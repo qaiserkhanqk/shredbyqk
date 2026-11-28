@@ -14,6 +14,8 @@
 // Content summarises mainstream clinical guidelines (NICE, JOSPT clinical practice guidelines, BJSM
 // consensus statements). It must be reviewed and signed off by a registered physiotherapist before release.
 
+import { strengthSummary, saneTrend, agreement, realChange, DYNAMOMETER_GROUPS, GROC, AGREEMENT_MIN_PAIRS } from './assess.js';
+
 // ---------------- Safety screening ----------------
 // level: 'emergency' (call 999 / A&E now), 'urgent' (see a doctor today), 'assess' (get diagnosed by a physio/doctor first)
 export const GENERAL_FLAGS = [
@@ -627,6 +629,24 @@ export function applyClinician(p, a, who, now = Date.now()) {
     logBy(p, who, `recorded ${a.surgeryAt != null ? `surgery ${new Date(a.surgeryAt).toDateString()}` : `injury ${new Date(a.injuryAt).toDateString()}`}.`, now);
   } else if (a.type === 'review') {
     p.nextReviewAt = a.at; logBy(p, who, `next review ${new Date(a.at).toDateString()}.`, now);
+  } else if (a.type === 'dynamometer') {
+    // Handheld dynamometer readings, entered by the clinician from their own device (kg, each side).
+    if (!DYNAMOMETER_GROUPS[a.group]) throw new Error('Pick a muscle group.');
+    const num = v => (v === '' || v == null || !Number.isFinite(+v) ? null : Math.round(+v * 10) / 10);
+    const L = num(a.L), R = num(a.R);
+    if (L == null && R == null) throw new Error('Enter a reading for at least one side.');
+    (p.strength ||= []).push({ at: now, test: 'dyn_' + a.group, L, R, method: 'dynamometer', by: who.name });
+    logBy(p, who, `dynamometer, ${DYNAMOMETER_GROUPS[a.group].toLowerCase()}: left ${L ?? '–'} kg, right ${R ?? '–'} kg.`, now);
+  } else if (a.type === 'goniometer') {
+    // Accuracy check: the clinician's goniometer reading of the same movement the app just measured.
+    const t = (p.tests || [])[a.index];
+    if (!t) throw new Error('Pick a measurement.');
+    const ref = +a.ref;
+    if (!Number.isFinite(ref) || ref < -30 || ref > 200) throw new Error('Enter the goniometer reading in degrees.');
+    const side = a.side || t.side || null, app = side && t[side] != null ? t[side] : t.value;
+    if (!Number.isFinite(app)) throw new Error('That measurement has no value for this side.');
+    (p.validation ||= []).push({ at: now, test: t.test, side, method: t.method || 'camera', app, ref, role: who.role });
+    logBy(p, who, `goniometer check: ${t.test}${side ? ` (${side === 'L' ? 'left' : 'right'})` : ''} app ${app}°, goniometer ${ref}°.`, now);
   } else if (a.type === 'note') {
     if (!a.text || !String(a.text).trim()) throw new Error('Write a note first.');
     logBy(p, who, String(a.text).trim(), now);
@@ -661,15 +681,18 @@ export function reportData(p, profile = {}, now = Date.now()) {
   for (const test of [...new Set((p.tests || []).map(t => t.test))]) {
     const [name, unit, higher] = TEST_NAMES[test] || [test, '', true];
     const rows = (p.tests || []).filter(t => t.test === test);
+    const methods = [...new Set(rows.map(t => t.method || 'camera'))];
     const sides = inj ? [inj] : ['L', 'R', null];
     for (const s of sides) {
-      const vals = rows.map(t => (s ? sideValue(t, s) : (!t.side && t.L == null && t.R == null ? t.value : null))).filter(v => v != null);
+      const recs = rows.map(t => ({ value: s ? sideValue(t, s) : (!t.side && t.L == null && t.R == null ? t.value : null), method: t.method || 'camera' })).filter(r => r.value != null);
+      const vals = recs.map(r => r.value);
       if (!vals.length) continue;
+      const ch = recs.length >= 2 ? realChange(test, recs[0], recs[recs.length - 1]) : null;
       const opp = s === inj ? other : s === 'L' ? 'R' : s === 'R' ? 'L' : null;
       const ov = opp ? rows.map(t => sideValue(t, opp)).filter(v => v != null).slice(-1)[0] ?? null : null;
       const latest = vals[vals.length - 1];
       const lsi = ov && latest ? Math.round((higher ? latest / ov : ov / latest) * 100) : null;
-      measurements.push({ test, name, unit, side: s, first: vals[0], latest, other: ov, lsi });
+      measurements.push({ test, name, unit, side: s, first: vals[0], latest, other: ov, lsi, methods, change: ch });
     }
   }
   const days = checkinDays(p.checkins || []);
@@ -683,11 +706,16 @@ export function reportData(p, profile = {}, now = Date.now()) {
     flareUps: days.filter(d => painLight({ ...d, usualMorning: p.usualMorning ?? null }, limit).light === 'red').length,
     psfs: ps.length ? { first: ps[0].score, latest: ps[ps.length - 1].score, activities: p.acts || [] } : null,
     findings: p.findings || [], notes: (p.notes || []).slice(-15), generatedAt: now,
+    strength: strengthSummary(p.strength || [], inj), sane: saneTrend(p.sane || []),
+    groc: (p.groc || []).length ? p.groc[p.groc.length - 1].value : null,
+    accuracy: (p.validation || []).length >= AGREEMENT_MIN_PAIRS ? agreement(p.validation) : null,
   };
 }
 
 const d8 = at => new Date(at).toISOString().slice(0, 10);
-export const REPORT_DISCLAIMER = 'Made by the Shred app from the patient\'s own entries and phone-camera estimates. It is not a diagnosis. Camera angles are estimates, not clinical measurements. Names entered in clinician mode are not verified by the app.';
+export const REPORT_DISCLAIMER = 'Made by the Shred app from the patient\'s own entries, phone-camera and phone-sensor estimates, and any readings typed in clinician mode. It is not a diagnosis. App angles are estimates, not clinical measurements, and the app\'s accuracy has not yet been tested in a study. Names and readings entered in clinician mode are not verified by the app.';
+const METHOD_WORD = { camera: 'camera', sensor: 'phone on limb' };
+export const grocLabel = v => (GROC.find(([k]) => k === v) || [, ''])[1];
 
 /** Plain-text version of the report, for sharing in a message. */
 export function reportText(d) {
@@ -699,10 +727,17 @@ export function reportText(d) {
   if (d.findings.length) { L.push('', 'Movement check (start):'); d.findings.forEach(f => L.push(`- ${f.text}`)); }
   if (d.measurements.length) {
     L.push('', 'Measurements (first → latest):');
-    d.measurements.forEach(m => L.push(`- ${m.name}${m.side ? ` (${m.side === 'L' ? 'left' : 'right'})` : ''}: ${m.first}${m.unit} → ${m.latest}${m.unit}${m.other != null ? ` · other side ${m.other}${m.unit}` : ''}${m.lsi != null ? ` · ${m.lsi}% of other side` : ''}`));
+    d.measurements.forEach(m => L.push(`- ${m.name}${m.side ? ` (${m.side === 'L' ? 'left' : 'right'})` : ''}: ${m.first}${m.unit} → ${m.latest}${m.unit}${m.change ? (m.change.real ? ' (change bigger than the app\'s working margin)' : ` (within the app\'s working margin of about ±${m.change.band}°)`) : ''}${m.other != null ? ` · other side ${m.other}${m.unit}` : ''}${m.lsi != null ? ` · ${m.lsi}% of other side` : ''} · ${(m.methods || ['camera']).map(x => METHOD_WORD[x] || x).join(' + ')}`));
+  }
+  if (d.strength?.length) {
+    L.push('', 'Strength (latest, left / right):');
+    d.strength.forEach(x => L.push(`- ${x.name}: ${x.latest.L ?? '–'} / ${x.latest.R ?? '–'} ${x.unit}${x.lsi != null ? ` · ${x.weaker === 'L' ? 'left' : 'right'} side ${x.lsi}% of the other` : ''}${x.method === 'dynamometer' ? ' · entered in clinician mode' : ' · counted or timed by the patient'}`));
   }
   if (d.painDays.length) L.push('', `Pain during exercise, last ${d.painDays.length} session days: ${d.painDays.map(x => x.during).join(', ')} · flare-ups so far: ${d.flareUps}`);
   if (d.psfs) L.push(`Daily activities (0–10): ${d.psfs.first} → ${d.psfs.latest}${d.psfs.activities.length ? ` (${d.psfs.activities.join(', ')})` : ''}`);
+  if (d.sane) L.push(`Patient rating, % of normal (SANE): ${d.sane.first} → ${d.sane.latest}`);
+  if (d.groc != null) L.push(`Compared with the start (patient's rating): ${grocLabel(d.groc).toLowerCase()}`);
+  if (d.accuracy?.n) L.push(`App vs goniometer on this patient: ${d.accuracy.n} readings, average difference ${d.accuracy.bias}°, 95% of differences between ${d.accuracy.loaLow}° and ${d.accuracy.loaHigh}° (one person only; not a test of the app's accuracy)`);
   if (d.notes.length) { L.push('', 'Programme log:'); d.notes.forEach(n => L.push(`- ${d8(n.at)} ${n.text}`)); }
   L.push('', d.REPORT_DISCLAIMER || REPORT_DISCLAIMER);
   return L.join('\n');

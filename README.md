@@ -38,9 +38,11 @@ All video is processed **on the phone** (MediaPipe Pose) and nothing is uploaded
   - an assessment that grades how easily the pain flares (irritability) and sets the starting dose, pain limit and sessions a week
   - phased programmes passed on measured criteria: the injured side's own results, 3 separate days with next-morning checks, and for ACL at least 9 months since surgery or injury
   - pain traffic lights, with a physio review advised and progression paused after 2 flare-ups in a row
-  - camera measurements (range of motion, hop test with left/right symmetry, calf-raise and sit-to-stand counts)
+  - measurements: phone on the limb (the phone's motion sensor used as an inclinometer; offered first for knee, ankle and shoulder angles), or the camera (range of motion, hop test with left/right symmetry, calf-raise and sit-to-stand counts). Every angle test is done 3 times; the camera rejects recordings where the limb isn't side-on (3D body points) and flags tries that disagree. A change only counts as progress when it's bigger than the measurement error (`js/assess.js` MEASURE_ERROR)
+  - strength checks without equipment (single-leg sit-to-stand, single-leg bridge, side plank, calf raises, arm hold), compared side to side; clinicians can add handheld dynamometer readings
+  - an overall rating each week: SANE (% of normal) and, after the first week, a global rating of change. Licensed questionnaires (KOOS, ODI, QuickDASH) are not built in until a licence is confirmed
   - weekly check-ins (warning signs rechecked, function re-rated) and a programme log
-  - clinician mode: a physio unlocks it on the patient's phone with their own PIN to confirm a diagnosis, set the phase, dose and pain limit, and require approval for phase changes; every change is logged under their name
+  - clinician mode: a physio unlocks it on the patient's phone with their own PIN to confirm a diagnosis, set the phase, dose and pain limit, require approval for phase changes, enter dynamometer readings, and compare their goniometer with the app's reading for that patient (no study collection or export until consent and ethics approval exist); every change is logged under their name
   - a shareable progress report (text or PDF) for the physio
 
   Wording rule: never call it a clinic, care plan, treatment or patient file (UAE health-facility advertising and medical-device risk; compliance review 2026-11-27).

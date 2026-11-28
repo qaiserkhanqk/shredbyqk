@@ -11,9 +11,11 @@ import { analyseSingleLegSquat } from './kneetest.js';
 import { BarTracker, estimate1RM, velocityZone } from './vbt.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps } from './measure.js';
 import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
-  screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER } from './rehab.js';
+  screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
 import { ROM_TESTS, runRomTest } from './rom.js';
 import { mountBody, focusFor } from './bodyviz.js';
+import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
+import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange } from './assess.js';
 import { readiness, recommendToday, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { cueList, saveClip, getClip, deleteClip, listClipIds, startRecording, exportClips } from './studio.js';
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
@@ -406,7 +408,7 @@ function loop(now) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const res = live.lm.detectForVideo(video, performance.now());
       const raw = res.landmarks?.[0];
-      if (raw) px = toPx(raw, canvas.width, canvas.height);
+      if (raw) { px = toPx(raw, canvas.width, canvas.height); px.world = res.worldLandmarks?.[0]; }
       else if (++live.lost === 45) say('I can\'t see you. Step back so your whole body is in the frame.', { id: 'not_visible', priority: 'high' });
     }
   }
@@ -1113,7 +1115,8 @@ function openScreenRunner(msg = '') {
     <div class="phase-track">${ik.queue.map((_, i) => `<i class="${i < ik.idx ? 'done' : i === ik.idx ? 'now' : ''}"></i>`).join('')}</div>
     ${msg ? `<p class="note" style="color:var(--warn);margin:0">${esc(msg)}</p>` : ''}
     <ol class="steps"><li>${esc(d.how)}</li>${step.side && d.view === 'side' ? `<li>Turn so your ${sideWord(step.side)} side is nearest the camera.</li>` : ''}<li>Recording lasts ${d.secs} seconds after a countdown. Only move as far as is comfortable: a small movement still counts, and it gets measured.</li></ol>
-    <button class="cta" type="button" id="scrGo">Start camera</button>
+    ${SENSOR_TESTS[step.test] ? `<button class="cta" type="button" id="scrSensor">Measure with the phone on your ${SENSOR_TESTS[step.test].where}</button>` : ''}
+    <button class="${SENSOR_TESTS[step.test] ? 'ghost' : 'cta'}" type="button" id="scrGo">Start camera</button>
     <label class="ghost">Upload a video instead<input type="file" id="scrFile" accept="video/*" hidden></label>
     <span class="eyebrow">Can't do this one?</span>
     <div class="btn-row"><button class="ghost" type="button" id="scrPain">Too painful</button><button class="ghost" type="button" id="scrCant">Can't get into position</button></div>
@@ -1124,6 +1127,7 @@ function openScreenRunner(msg = '') {
     startLive(source === 'file' ? { mode: 'rom', source: 'file', file } : { mode: 'rom', source: 'camera' });
   };
   $('#scrGo').onclick = () => go('camera');
+  $('#scrSensor') && ($('#scrSensor').onclick = () => openSensorRunner({ id: step.test, side: step.side, intake: true }));
   $('#scrFile').onchange = e => { const f = e.target.files[0]; if (f) go('file', f); };
   // Not being able to do a movement is recorded as a result: it changes how the programme starts.
   const skip = reason => { ik.results.push({ at: Date.now(), test: step.test, side: step.side, skipped: true, reason }); ik.idx++; persist(); openScreenRunner(); };
@@ -1186,7 +1190,7 @@ function rehabHero(p, c) {
     const d = ROM_TESTS[id]; if (!d || d.unit !== '°') continue;
     for (const t of [...p.tests].reverse().filter(x => x.test === id)) {
       const v = inj ? (t[inj] ?? (t.side === inj ? t.value : null)) : (t.value ?? t.L ?? t.R);
-      if (v != null) return { num: `${Math.round(v)}°`, label: `${inj ? sideWord(inj)[0].toUpperCase() + sideWord(inj).slice(1) + ' ' : ''}${d.name.toLowerCase()}, latest camera estimate`, ember: false };
+      if (v != null) return { num: `${Math.round(v)}°`, label: `${inj ? sideWord(inj)[0].toUpperCase() + sideWord(inj).slice(1) + ' ' : ''}${d.name.toLowerCase()}, latest ${t.method === 'sensor' ? 'phone-on-limb reading' : 'camera estimate'}`, ember: false };
     }
   }
   const day = checkinDays(p.checkins).slice(-1)[0];
@@ -1201,8 +1205,12 @@ function renderRehabDashboard() {
   const pending = p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3);
   const review = needsReview(c, p), due = Date.now() >= nextReassess(p);
   const latest = id => [...p.tests].reverse().find(t => t.test === id);
-  const testRow = id => { const d = ROM_TESTS[id], t = latest(id); const v = t ? (t.value != null ? `${t.value}${d.unit === '°' ? '°' : ' ' + d.unit}${t.side ? ` (${sideWord(t.side)})` : ''}` : `L ${t.L ?? '–'} · R ${t.R ?? '–'}`) : 'not tested'; return `<div class="row"><div><b class="small">${esc(d.name)}</b><br><span class="muted small">${esc(v)} · typical ${esc(d.norm)}</span></div><button type="button" class="ghost" data-romtest="${id}">Test</button></div>`; };
+  const testRow = id => { const d = ROM_TESTS[id], t = latest(id); const v = t ? (t.value != null ? `${t.value}${d.unit === '°' ? '°' : ' ' + d.unit}${t.side ? ` (${sideWord(t.side)})` : ''}` : `L ${t.L ?? '–'} · R ${t.R ?? '–'}`) + (t.method === 'sensor' ? ' · phone on limb' : ' · camera') : 'not tested'; return `<div class="row"><div><b class="small">${esc(d.name)}</b><br><span class="muted small">${esc(v)} · typical ${esc(d.norm)}</span></div><button type="button" class="ghost" data-romtest="${id}">Test</button></div>`; };
   const painSeries = checkinDays(p.checkins).slice(-12).map(k => k.during), psfsSeries = p.psfs.map(x => x.score);
+  const strIds = strengthFor(c.area), strSum = strengthSummary(p.strength || [], p.injured);
+  const strRow = id => { const x = strSum.find(y => y.test === id), t = STRENGTH_TESTS[id]; return `<div class="row"><div><b class="small">${esc(t.name)}</b><br><span class="muted small">${x ? `L ${x.latest.L ?? '–'} · R ${x.latest.R ?? '–'} ${t.unit}${x.lsi != null ? ` · ${sideWord(x.weaker)} side ${x.lsi}% of the other` : ''}` : 'not tested'}</span></div><button type="button" class="ghost" data-strength="${id}">Test</button></div>`; };
+  const dynRows = strSum.filter(x => x.method === 'dynamometer');
+  const sane = (p.sane || []).slice(-1)[0], groc = (p.groc || []).slice(-1)[0];
   const level = p.consult ? LEVEL_NAME[p.consult.irritability] : (p.doseLevel === 'gentle' ? 'Gentle start' : 'Standard start');
   const hero = rehabHero(p, c);
   $('#rehabStage').classList.remove('no-chips');
@@ -1236,6 +1244,11 @@ function renderRehabDashboard() {
     ${c.tests.length || ph.criteria.some(k => k.type === 'kneeTest') ? `<div class="card"><span class="eyebrow">Your measurements</span><div class="list" style="margin-top:6px">${c.tests.map(testRow).join('')}
       ${ph.criteria.some(k => k.type === 'kneeTest') ? `<div class="row"><div><b class="small">Single-leg squat knee test</b><br><span class="muted small">${p.kneeTests.length ? `L ${p.kneeTests.slice(-1)[0].L ?? '–'}° · R ${p.kneeTests.slice(-1)[0].R ?? '–'}°` : 'not tested'}</span></div><button type="button" class="ghost" id="goKneeTest">Test</button></div>` : ''}</div>
       <p class="muted small" style="margin:8px 0 0">Camera angles are estimates, not clinical measurements.</p></div>` : ''}
+    ${strIds.length || dynRows.length ? `<div class="card"><span class="eyebrow">Strength checks</span><div class="list" style="margin-top:6px">${strIds.map(strRow).join('')}
+      ${dynRows.map(x => `<div class="row"><div><b class="small">${esc(x.name)}</b><br><span class="muted small">L ${x.latest.L ?? '–'} · R ${x.latest.R ?? '–'} kg${x.lsi != null ? ` · ${sideWord(x.weaker)} side ${x.lsi}% of the other` : ''} · entered in clinician mode</span></div></div>`).join('')}</div>
+      <p class="muted small" style="margin:8px 0 0">Angles don't show strength. Test both sides, so they can be compared.</p></div>` : ''}
+    <div class="card stack"><div class="card-head" style="margin:0"><div><span class="eyebrow">How it is overall</span><div class="num" style="font-size:1.8rem;margin-top:4px">${sane ? sane.value + '%' : '–'}<small class="muted" style="font-size:.8rem"> of normal</small></div>${groc ? `<span class="muted small">Compared with the start: ${esc((GROC.find(([v]) => v === groc.value) || [, ''])[1].toLowerCase())}</span>` : ''}</div><button type="button" class="ghost" id="rateOverall">Rate it</button></div>
+      ${(p.sane || []).length >= 2 ? lineChart(p.sane.map(x => x.value), { min: 0, max: 100, labels: p.sane.map(x => fmtDate(x.at)) }) : '<span class="muted small">One question, rated each week, so you and your physio can see the trend.</span>'}</div>
     ${p.findings?.length ? `<details class="card"><summary>Movement check at the start</summary><ul class="findings">${p.findings.map(f => `<li class="small">${f.goal ? '<span class="pill cam">Goal</span> ' : ''}${esc(f.text)}</li>`).join('')}</ul></details>` : ''}
     <div class="card stack"><div class="card-head" style="margin:0"><div><span class="eyebrow">Daily activities</span><div class="num" style="font-size:1.8rem;margin-top:4px">${psfsSeries.length ? psfsSeries[psfsSeries.length - 1] + '/10' : '–'}</div></div><button type="button" class="ghost" id="rerate">Re-rate</button></div>
       ${psfsSeries.length >= 2 ? lineChart(psfsSeries, { min: 0, max: 10, labels: p.psfs.map(x => fmtDate(x.at)) }) : '<span class="muted small">Your weekly check-in re-rates these, so you can see progress.</span>'}
@@ -1257,6 +1270,52 @@ function renderRehabDashboard() {
   $('#rerate').onclick = openReassess;
   $('#goKneeTest') && ($('#goKneeTest').onclick = () => { tab('gait'); $('[data-test=sls]').click(); });
   $$('#rehabActive [data-romtest]').forEach(b => b.onclick = () => startRomTest(b.dataset.romtest));
+  $$('#rehabActive [data-strength]').forEach(b => b.onclick = () => openStrength(b.dataset.strength));
+  $('#rateOverall').onclick = () => openRating();
+}
+
+// Strength checks: reps the person counts, or holds the app times. One side at a time.
+function openStrength(id) {
+  const t = STRENGTH_TESTS[id], p = plan();
+  let side = p.injured || 'L', timer = null, startAt = 0, secs = 0;
+  openSheet(`<div><span class="eyebrow">Strength check</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(t.name)}</h2></div>
+    <ol class="steps"><li>${esc(t.how)}</li><li>Stop if pain goes above ${limitOf(p)}/10. Test your other side too.</li><li>Skip this check if your physio has told you not to load this area yet, or if you had surgery recently and haven't been cleared.</li></ol>
+    ${choice('stSide', 'Which side?', [['L', `Left${p.injured === 'L' ? ' (injured)' : ''}`], ['R', `Right${p.injured === 'R' ? ' (injured)' : ''}`]], side)}
+    ${t.kind === 'hold' ? `<div class="num" id="stClock" style="font-size:2.6rem">0 s</div><button class="cta" type="button" id="stTimer">Start timer</button>`
+      : `<label class="field">Reps done with good control<input id="stReps" type="number" inputmode="numeric" min="0" max="200"></label>`}
+    <button class="${t.kind === 'hold' ? 'ghost' : 'cta'}" type="button" id="stSave">Save</button><p class="note" id="stMsg"></p>`);
+  bindChoices($('#rsheetBody'));
+  const tick = () => { secs = Math.round((performance.now() - startAt) / 1000); if ($('#stClock')) $('#stClock').textContent = secs + ' s'; else clearInterval(timer); };
+  $('#stTimer') && ($('#stTimer').onclick = () => {
+    if (timer) { clearInterval(timer); timer = null; tick(); $('#stTimer').textContent = 'Start again'; say(`${secs} seconds.`, { id: 'st_' + Date.now(), priority: 'high' }); return; }
+    startAt = performance.now(); secs = 0; timer = setInterval(tick, 250); $('#stTimer').textContent = 'Stop'; say('Go.', { id: 'st_go_' + Date.now(), priority: 'high' });
+  });
+  $('#stSave').onclick = () => {
+    if (timer) { clearInterval(timer); timer = null; tick(); }
+    const v = t.kind === 'hold' ? secs : Math.round(+$('#stReps').value);
+    if (!(v > 0)) { $('#stMsg').textContent = t.kind === 'hold' ? 'Time a hold first.' : 'Enter how many reps you did.'; return; }
+    side = choiceOf('stSide') || side;
+    (p.strength ||= []).push({ at: Date.now(), test: id, [side]: v, method: 'self' });
+    note(p, `${t.name} (${sideWord(side)}): ${v} ${t.unit}.`);
+    persist(); closeSheet(); renderRehab(); toast(`${t.name}, ${sideWord(side)}: ${v} ${t.unit}`);
+  };
+}
+
+// One overall rating (SANE, % of normal) and, after the first week, how it compares with the start (GROC).
+function openRating() {
+  const p = plan(), c = condOf(p), lastS = (p.sane || []).slice(-1)[0]?.value ?? 50, week = Date.now() - p.startedAt > 6 * 864e5;
+  openSheet(`<div><span class="eyebrow">How it is overall</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Rate it today</h2></div>
+    <label class="field slider">${esc(saneQuestion(c.area))} <span class="val" id="saneV">${lastS}%</span><input type="range" min="0" max="100" step="5" value="${lastS}" id="sane"></label>
+    ${week ? `<label class="field">${esc(GROC_QUESTION)}<select id="groc">${GROC.map(([v, l]) => `<option value="${v}" ${v === 0 ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}
+    <button class="cta" type="button" id="rateSave">Save</button>`);
+  $('#sane').oninput = () => { $('#saneV').textContent = $('#sane').value + '%'; };
+  $('#rateSave').onclick = () => {
+    const now = Date.now(), v = +$('#sane').value;
+    (p.sane ||= []).push({ at: now, value: v });
+    if ($('#groc')) (p.groc ||= []).push({ at: now, value: +$('#groc').value });
+    note(p, `Overall rating: ${v}% of normal${$('#groc') ? `; compared with the start: ${(GROC.find(([k]) => k === +$('#groc').value) || [, ''])[1].toLowerCase()}` : ''}.`);
+    persist(); closeSheet(); renderRehab();
+  };
 }
 
 // One check-in per day: a second one updates today's record (the evaluator also keeps the worst of the day).
@@ -1310,7 +1369,7 @@ function openReassess() {
     if (level) { note(p, `Weekly check-in: warning sign reported (${level}). Programme paused until checked.`); persist(); renderRehab(); return showStop(level, flags.filter((f, i) => yes.has(i) && f.level === level)); }
     const r = acts.map((_, i) => +$('#rr' + i).value); p.psfs.push({ at: Date.now(), score: psfsScore(r), ratings: r });
     note(p, `Weekly check-in: no warning signs; daily activities ${psfsScore(r)}/10.`);
-    persist(); closeSheet(); renderRehab();
+    persist(); renderRehab(); openRating();
   };
 }
 
@@ -1356,6 +1415,8 @@ function openClinicianPanel(rec, msg = '') {
   const p = plan();
   if (!p) { openSheet(`<p id="rsheetTitle" class="small">Clinician access is set up for ${esc(rec.name)}. Start a programme first, then open clinician mode from it.</p><button class="cta" type="button" id="clDone">Close</button>`); $('#clDone').onclick = closeSheet; return; }
   const c = condOf(p), who = { name: rec.name, role: rec.role };
+  const degTests = p.tests.map((t, i) => ({ t, i })).filter(({ t }) => ROM_TESTS[t.test]?.unit.startsWith('°') && t.test !== 'landingFPPA').slice(-10).reverse();
+  const study = agreement(p.validation || []);
   const opts = CONDITIONS.filter(x => !x.general).map(x => `<option value="${x.id}" ${x.id === p.cond ? 'selected' : ''}>${esc(x.area)} · ${esc(x.name)}</option>`).join('');
   openSheet(`<div><span class="eyebrow">Clinician mode · ${esc(rec.name)}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(c.name)}</h2>
       <p class="muted small" style="margin:6px 0 0">Phase ${p.phase + 1} of ${c.phases.length} · ${p.diagnosed ? (p.confirmedBy ? `confirmed by ${esc(p.confirmedBy)}` : 'patient reports a diagnosis') : 'not confirmed'}${p.injured ? ` · ${sideWord(p.injured)} side` : ''}. Changes are logged under your name.</p></div>
@@ -1365,6 +1426,13 @@ function openClinicianPanel(rec, msg = '') {
     <div class="cl-block"><b class="small">Set the phase</b><select id="clPhase" aria-label="Phase">${c.phases.map((ph, i) => `<option value="${i}" ${i === p.phase ? 'selected' : ''}>Phase ${i + 1}: ${esc(ph.name)}</option>`).join('')}</select><input id="clReason" placeholder="Reason (required)" aria-label="Reason"><button class="ghost" type="button" id="clPh">Set phase</button></div>
     <div class="cl-block"><b class="small">Dose and pain limit</b>${choice('clDose', 'Dose', [['gentle', 'Gentle'], ['standard', 'Standard']], p.doseLevel || 'standard')}<label class="field">Pain limit during exercise (0–10)<input id="clLimit" type="number" min="0" max="10" value="${limitOf(p)}"></label><button class="ghost" type="button" id="clDoseSave">Save dose</button></div>
     <div class="cl-block">${choice('clAppr', 'Phase changes', [['0', 'Patient moves on when checks are met'], ['1', 'Need my approval']], p.requireApproval ? '1' : '0')}<button class="ghost" type="button" id="clApprSave">Save</button></div>
+    <div class="cl-block"><b class="small">Dynamometer reading (kg)</b><select id="clDynG" aria-label="Muscle group">${Object.entries(DYNAMOMETER_GROUPS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+      <div class="btn-row"><label class="field">Left<input id="clDynL" type="number" inputmode="decimal" min="0" step="0.1"></label><label class="field">Right<input id="clDynR" type="number" inputmode="decimal" min="0" step="0.1"></label></div><button class="ghost" type="button" id="clDynSave">Save reading</button></div>
+    ${degTests.length ? `<div class="cl-block"><b class="small">Compare with your goniometer</b><span class="muted small">Measure the same movement straight after the app did, and enter your reading, to compare the two for this patient.</span>
+      <select id="clValT" aria-label="App measurement">${degTests.map(({ t, i }) => `<option value="${i}">${esc(ROM_TESTS[t.test]?.name || t.test)}${t.side ? ` (${sideWord(t.side)})` : ''}: ${t.value ?? `L ${t.L} · R ${t.R}`}° · ${t.method === 'sensor' ? 'phone' : 'camera'} · ${fmtDate(t.at)}</option>`).join('')}</select>
+      ${choice('clValS', 'Side (for two-sided results)', [['', 'As recorded'], ['L', 'Left'], ['R', 'Right']], '')}
+      <label class="field">Goniometer reading (°)<input id="clValRef" type="number" inputmode="decimal" step="1"></label><button class="ghost" type="button" id="clValSave">Save pair</button>
+      ${study.n >= AGREEMENT_MIN_PAIRS ? `<span class="small">Pairs for this patient: ${study.n}. Average difference ${study.bias}° (app minus goniometer); 95% of differences between ${study.loaLow}° and ${study.loaHigh}°; average difference ignoring direction ${study.mae}°. A small number of readings: this is not a test of the app's accuracy.</span>` : study.n ? `<span class="small">Pairs for this patient: ${study.n}. A summary appears after ${AGREEMENT_MIN_PAIRS} pairs.</span>` : ''}</div>` : ''}
     <div class="cl-block"><b class="small">Note</b><textarea id="clNote" rows="3" aria-label="Note"></textarea><button class="ghost" type="button" id="clNoteSave">Add note</button></div>
     <p class="note" id="clMsg"></p>
     <button class="cta" type="button" id="clDone">Close clinician mode</button>`);
@@ -1376,6 +1444,10 @@ function openClinicianPanel(rec, msg = '') {
   $('#clDoseSave').onclick = () => act({ type: 'dose', doseLevel: choiceOf('clDose'), painLimit: +$('#clLimit').value }, 'Dose saved.');
   $('#clApprSave').onclick = () => act({ type: 'requireApproval', on: choiceOf('clAppr') === '1' }, 'Saved.');
   $('#clNoteSave').onclick = () => act({ type: 'note', text: $('#clNote').value }, 'Note added.');
+  $('#clDynSave').onclick = () => act({ type: 'dynamometer', group: $('#clDynG').value, L: $('#clDynL').value, R: $('#clDynR').value }, 'Dynamometer reading saved.');
+  $('#clValSave') && ($('#clValSave').onclick = () => {
+    act({ type: 'goniometer', index: +$('#clValT').value, side: choiceOf('clValS') || null, ref: $('#clValRef').value }, 'Pair saved.');
+  });
   $('#clDone').onclick = closeSheet;
 }
 
@@ -1390,7 +1462,10 @@ function reportHtml(d) {
       <tr><th>Side</th><td>${d.injured ? sideWord(d.injured) : 'both / not a limb'}</td></tr>
       <tr><th>Pain limit</th><td>${d.painLimit}/10 · ${d.doseLevel} dose${d.requireApproval ? ' · phase changes need clinician approval' : ''}</td></tr></table>
     ${d.findings.length ? `<h4>Movement check at the start</h4><ul>${d.findings.map(f => `<li>${esc(f.text)}</li>`).join('')}</ul>` : ''}
-    ${d.measurements.length ? `<h4>Measurements</h4><table class="rp"><tr><th>Test</th><th>First</th><th>Latest</th><th>Other side</th><th>Approx. % of other side</th></tr>${d.measurements.map(m => `<tr><td>${esc(m.name)}${m.side ? ` (${sideWord(m.side)})` : ''}</td><td>${m.first}${esc(m.unit)}</td><td>${m.latest}${esc(m.unit)}</td><td>${m.other ?? '–'}${m.other != null ? esc(m.unit) : ''}</td><td>${m.lsi != null ? m.lsi + '%' : '–'}</td></tr>`).join('')}</table>` : ''}
+    ${d.measurements.length ? `<h4>Measurements</h4><table class="rp"><tr><th>Test</th><th>First</th><th>Latest</th><th>Other side</th><th>Approx. % of other side</th><th>Method</th></tr>${d.measurements.map(m => `<tr><td>${esc(m.name)}${m.side ? ` (${sideWord(m.side)})` : ''}</td><td>${m.first}${esc(m.unit)}</td><td>${m.latest}${esc(m.unit)}${m.change ? `<br><small>${m.change.real ? 'bigger than the app\'s working margin' : `within the app\'s working margin (±${m.change.band}°)`}</small>` : ''}</td><td>${m.other ?? '–'}${m.other != null ? esc(m.unit) : ''}</td><td>${m.lsi != null ? m.lsi + '%' : '–'}</td><td>${(m.methods || ['camera']).map(x => (x === 'sensor' ? 'phone on limb' : 'camera')).join(' + ')}</td></tr>`).join('')}</table>` : ''}
+    ${d.strength?.length ? `<h4>Strength</h4><table class="rp"><tr><th>Check</th><th>Left</th><th>Right</th><th>Side to side</th><th>Source</th></tr>${d.strength.map(x => `<tr><td>${esc(x.name)}</td><td>${x.latest.L ?? '–'} ${esc(x.unit)}</td><td>${x.latest.R ?? '–'} ${esc(x.unit)}</td><td>${x.lsi != null ? `${sideWord(x.weaker)} side ${x.lsi}% of the other` : '–'}</td><td>${x.method === 'dynamometer' ? 'clinician mode' : 'patient'}</td></tr>`).join('')}</table>` : ''}
+    ${d.sane || d.groc != null ? `<h4>Patient's own rating</h4><p>${d.sane ? `${d.sane.first}% → ${d.sane.latest}% of normal (SANE)` : ''}${d.groc != null ? `${d.sane ? ' · ' : ''}compared with the start: ${esc(grocLabel(d.groc).toLowerCase())}` : ''}</p>` : ''}
+    ${d.accuracy?.n ? `<h4>App vs goniometer (this patient)</h4><p>${d.accuracy.n} readings · average difference ${d.accuracy.bias}° · 95% of differences between ${d.accuracy.loaLow}° and ${d.accuracy.loaHigh}°. Readings on one person only; not a test of the app's accuracy.</p>` : ''}
     ${d.painDays.length ? `<h4>Pain during exercise, last ${d.painDays.length} session days</h4><p>${d.painDays.map(x => x.during).join(' · ')} (0–10) · flare-ups so far: ${d.flareUps}</p>` : ''}
     ${d.psfs ? `<h4>Daily activities (0–10)</h4><p>${d.psfs.first} → ${d.psfs.latest}${d.psfs.activities.length ? ` · ${esc(d.psfs.activities.join(', '))}` : ''}</p>` : ''}
     ${d.notes.length ? `<h4>Programme log</h4><ul>${d.notes.map(n => `<li>${rpDate(n.at)}: ${esc(n.text)}</li>`).join('')}</ul>` : ''}
@@ -1414,8 +1489,8 @@ function openReport() {
 
 // 8. Camera measurement tests. For a one-sided injury, the person states which side is being tested,
 // because only the injured side's results can pass a phase check.
-function startRomTest(id) {
-  const d = ROM_TESTS[id], p = plan();
+function startRomTest(id, { camera = false } = {}) {
+  const d = ROM_TESTS[id], p = plan(), sensor = !!SENSOR_TESTS[id] && !camera;
   const askSide = !d.bothSides && (d.chooseSide || !!p?.injured);
   let side = p?.injured || 'L';
   const go = (source, file) => {
@@ -1426,11 +1501,13 @@ function startRomTest(id) {
   openSheet(`<div><span class="eyebrow">Measurement</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}</h2></div>
     <ol class="steps"><li>${esc(d.how)}</li><li>Recording lasts ${d.secs} seconds and starts after a countdown.</li>${d.view === 'side' && askSide ? '<li>Put the side you are testing nearest the camera.</li>' : ''}</ol>
     ${askSide ? choice('romSide', 'Which side are you testing?', [['L', `Left${p?.injured === 'L' ? ' (injured)' : ''}`], ['R', `Right${p?.injured === 'R' ? ' (injured)' : ''}`]], side) : ''}
-    <button class="cta" type="button" data-side="go">Start</button>
+    ${sensor ? `<button class="cta" type="button" id="romSensor">Measure with the phone on your ${SENSOR_TESTS[id].where}</button>` : ''}
+    <button class="${sensor ? 'ghost' : 'cta'}" type="button" data-side="go">${sensor ? 'Use the camera' : 'Start'}</button>
     <label class="ghost">Upload a video instead<input type="file" id="romFile" accept="video/*" hidden></label>
     <p class="muted small" style="margin:0">Camera angles are estimates, not clinical measurements.</p>`);
   bindChoices($('#rsheetBody'));
   const readSide = () => { if (askSide) side = choiceOf('romSide') || side; };
+  $('#romSensor') && ($('#romSensor').onclick = () => { readSide(); openSensorRunner({ id, side: askSide ? side : null }); });
   $('#rsheetBody [data-side]').onclick = () => { readSide(); go('camera'); };
   $('#romFile').onchange = e => { const f = e.target.files[0]; if (!f) return; readSide(); go('file', f); };
 }
@@ -1445,11 +1522,7 @@ async function finishRom(frames, q) {
   // During the movement check, results go into the check, and the next test follows.
   if (cfg.intake && S.rehab.intake) {
     if (bad) { say('The camera couldn\'t measure that one.', { id: 'rom_fail_' + Date.now(), priority: 'high' }); return openScreenRunner(`The camera couldn't measure that: ${msg} If the camera was the problem, start it again. If the movement itself was too hard, say so below: that's useful too.`); }
-    const ik = S.rehab.intake;
-    ik.results.push({ at: Date.now(), test: cfg.romId, side: cfg.side || r.side || null, value: r.value, L: r.L, R: r.R, quality: q.score });
-    ik.idx++; persist();
-    say(`${d.name}: done.`, { id: 'rom_' + Date.now(), priority: 'high' });
-    return openScreenRunner();
+    return storeRom(cfg, r, q.score);
   }
   if (bad) {
     say('The camera couldn\'t measure that one.', { id: 'rom_fail_' + Date.now(), priority: 'high' });
@@ -1465,11 +1538,92 @@ async function finishRom(frames, q) {
     $('#rfCant').onclick = () => log('couldn\'t do the movement');
     return;
   }
-  const rec = { at: Date.now(), test: cfg.romId, side: cfg.side || r.side || null, value: r.value, L: r.L, R: r.R, quality: q.score };
+  storeRom(cfg, r, q.score);
+}
+
+// Save one measurement, from the camera or the phone sensor, into the movement check or the programme.
+function storeRom(cfg, r, quality) {
+  const d = ROM_TESTS[cfg.romId], p = plan();
+  const rec = { at: Date.now(), test: cfg.romId, side: cfg.side || r.side || null, value: r.value, L: r.L, R: r.R, quality, method: r.method || 'camera',
+    ...(r.trials?.length ? { trials: r.trials } : {}), ...(r.spread != null ? { spread: r.spread } : {}) };
+  const unsure = r.issues?.[0] || '';
+  if (cfg.intake && S.rehab.intake) {
+    const ik = S.rehab.intake; ik.results.push(rec); ik.idx++; persist();
+    say(`${d.name}: done.`, { id: 'rom_' + Date.now(), priority: 'high' });
+    if (unsure) toast(unsure);
+    return openScreenRunner();
+  }
   const val = r.value != null ? `${r.value}${d.unit === '°' ? ' degrees' : ' ' + d.unit}` : `left ${r.L}, right ${r.R}`;
-  if (p) { p.tests.push(rec); note(p, `${d.name}: ${val}${rec.side ? ` (${sideWord(rec.side)})` : ''}.`); persist(); renderRehab(); }
+  if (p) {
+    const prev = [...p.tests].reverse().find(t => t.test === rec.test && (t.side || null) === rec.side && t.value != null);
+    p.tests.push(rec);
+    const ch = prev && rec.value != null && d.unit.startsWith('°') ? realChange(rec.test, prev, rec) : null;
+    note(p, `${d.name}: ${val}${rec.side ? ` (${sideWord(rec.side)})` : ''}${rec.method === 'sensor' ? ', phone on limb' : ', camera'}${ch ? (ch.real ? `; changed ${ch.change > 0 ? '+' : ''}${ch.change}°` : `; ${Math.abs(ch.change)}° from last time, too small for the app to count as a change (working margin ±${ch.band}°, not yet tested)`) : ''}.`);
+    persist(); renderRehab();
+  }
   say(`${d.name}: ${val}.`, { id: 'rom_' + Date.now(), priority: 'high' });
-  toast(`${d.name}: ${r.value != null ? r.value + (d.unit === '°' ? '°' : ' ' + d.unit) : `L ${r.L} · R ${r.R}`}`);
+  toast(`${d.name}: ${r.value != null ? r.value + (d.unit === '°' ? '°' : ' ' + d.unit) : `L ${r.L} · R ${r.R}`}${unsure ? '. ' + unsure : ''}`);
+}
+
+// 8b. Phone on the limb: the phone's motion sensor used as an inclinometer. Published studies favour it over a
+// single camera for knee angles, so it's offered first; the app makes no accuracy claim until its own study is run.
+function openSensorRunner({ id, side = null, intake = false }) {
+  const t = SENSOR_TESTS[id], d = ROM_TESTS[id], n = t.steps.length;
+  let tries = [], cur = [], tryIdx = 0, stepIdx = 0, samples = [], stop = null, armed = true, stepAt = 0, gotSample = false;
+  const where = t.where === 'leg' ? 'leg' : 'arm';
+  openSheet(`<div><span class="eyebrow">Measurement · phone on your ${where}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(t.name)}${side ? ` · ${sideWord(side)}` : ''}</h2>
+      <p class="muted small" style="margin:6px 0 0">The phone's motion sensor estimates the angle from how the phone tilts. You do it ${TRIES} times and the middle result is kept. Hold the phone flat against the limb, screen facing out. It buzzes when it has a steady reading.</p></div>
+    <div class="careplan sensor-box"><span class="eyebrow" id="snTry">Try 1 of ${TRIES} · position 1 of ${n}</span><p class="small" id="snStep" style="margin:0">${esc(t.steps[0].say)}</p>
+      <div class="num" id="snLive" style="font-size:2.6rem;margin-top:4px" aria-live="off">–</div><span class="muted small" id="snStatus" aria-live="polite">Tap start when you're in position.</span></div>
+    <button class="cta" type="button" id="snGo">Start</button>
+    <div class="btn-row"><button class="ghost" type="button" id="snCam">Use the camera instead</button>${intake ? '<button class="ghost" type="button" id="snPain">Too painful</button><button class="ghost" type="button" id="snCant">Can\'t get into position</button>' : ''}</div>
+    <p class="muted small" style="margin:0">Only move as far as is comfortable. Phone readings are estimates, not clinical measurements.</p>`);
+  const end = () => { stop?.(); stop = null; };
+  const showStep = () => {
+    $('#snTry').textContent = `Try ${tryIdx + 1} of ${TRIES} · position ${stepIdx + 1} of ${n}`;
+    $('#snStep').textContent = t.steps[stepIdx].say; stepAt = performance.now();
+    say(t.steps[stepIdx].say, { id: `sn_${id}_${tryIdx}_${stepIdx}`, priority: 'high' });
+  };
+  const done = () => {
+    end();
+    const r = sensorResult(id, tries);
+    if (!r.ok) { $('#snStatus').textContent = r.issues[0]; return; }
+    closeSheet();
+    storeRom({ romId: id, side, intake }, { ...r, side }, 100);
+  };
+  const onSample = smp => {
+    if (!$('#snLive')) return end(); // sheet closed
+    gotSample = true; samples.push(smp);
+    while (samples.length && samples[0].t < smp.t - 2500) samples.shift();
+    const live = stepIdx > 0 ? angleBetween(cur[0], smp) : n === 1 ? tiltFromVertical(smp) : null;
+    $('#snLive').textContent = live == null ? 'Hold still' : Math.round(live) + '°';
+    // After a reading, wait until the phone has clearly been moved before taking the next one.
+    if (!armed) { if (isMoving(samples)) { armed = true; $('#snStatus').textContent = 'Moving. Get into position and hold still.'; } return; }
+    const st = steadyReading(samples);
+    if (!st || smp.t - stepAt < 1500) return;
+    cur.push(st); armed = false;
+    navigator.vibrate?.(80);
+    stepIdx++;
+    if (stepIdx === n) {
+      tries.push(cur); cur = []; stepIdx = 0; tryIdx++;
+      const last = sensorResult(id, [tries[tries.length - 1]]);
+      $('#snStatus').textContent = `Try ${tryIdx}: ${last.ok ? last.value + '°' : 'no reading'}.${tryIdx < TRIES ? ' Relax, then do it again.' : ''}`;
+      if (tryIdx === TRIES) return done();
+    } else $('#snStatus').textContent = 'Got it.';
+    showStep();
+  };
+  $('#snGo').onclick = async () => {
+    try { stop = await listenGravity(onSample); }
+    catch (e) { $('#snStatus').textContent = e.message === 'sensor_denied' ? 'Motion access was not allowed. Allow it in your browser settings, or use the camera.' : 'This device has no motion sensor. Use the camera instead.'; return; }
+    $('#snGo').hidden = true; showStep();
+    setTimeout(() => { if (!gotSample && $('#snStatus')) { end(); $('#snStatus').textContent = 'No motion sensor readings came through. On a laptop, use the camera instead.'; $('#snGo').hidden = false; } }, 2000);
+  };
+  $('#snCam').onclick = () => { end(); intake ? openScreenRunner() : startRomTest(id, { camera: true }); };
+  if (intake) {
+    const skip = reason => { end(); const ik = S.rehab.intake; ik.results.push({ at: Date.now(), test: id, side, skipped: true, reason }); ik.idx++; persist(); openScreenRunner(); };
+    $('#snPain').onclick = () => skip('pain');
+    $('#snCant').onclick = () => skip('cant');
+  }
 }
 
 function renderRehabToday() {
