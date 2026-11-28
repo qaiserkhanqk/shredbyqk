@@ -1,4 +1,5 @@
 // Leaderboard score, mind check, Fitness Age lapse, broadcasts and the "Fitness Age went up" push.
+import { targets } from '../js/nutrition.js';
 import { weekScore, weekStart, weekKey, displayName, ranked, monthTotals, weeksOfMonth, gapLine, pointsPerDay, MAX } from '../js/leaderboard.js';
 import { poorDays, mindDue, goodNews, reply } from '../js/mind.js';
 import { liveFitAge, ifStopped, daysSinceTraining } from '../js/fitnessage.js';
@@ -13,6 +14,7 @@ const at = (d, h = 9) => WS + d * DAY + h * 3600e3; // d = 0 Monday
 
 // ---- Weekly score ----
 check('week key is the Monday', weekKey(NOW) === '2026-11-23', weekKey(NOW));
+const PROF = { weightKg: 80, heightCm: 178, age: 40, sex: 'male' }, KC = targets(PROF).kcal, PR = targets(PROF).protein;
 const full = {
   plan: { days: [1, 3, 5, 0] },
   sessions: [0, 2, 3, 4].map(d => ({ at: at(d), ex: 'squat', reps: 8 })),
@@ -20,8 +22,8 @@ const full = {
   readiness: [0, 1, 2, 3, 4].map(d => ({ at: at(d, 7), sleepQ: 1, fatigue: 1, soreness: 1, stress: 1 })),
   calm: [{ at: at(2, 21) }],
   // 2026-11-28: food and steps count too. 5 days with 2 meals and protein met; 5 days at the step goal.
-  profile: { weightKg: 80, heightCm: 178, age: 40, sex: 'male' },
-  food: { log: [0, 1, 2, 3, 4].flatMap(d => [{ at: at(d, 8), meal: 'Breakfast', kcal: 600, protein: 80, carbs: 50, fat: 20, low: 550, high: 650 }, { at: at(d, 19), meal: 'Dinner', kcal: 900, protein: 90, carbs: 80, fat: 30, low: 850, high: 950 }]),
+  profile: PROF,
+  food: { log: [0, 1, 2, 3, 4].flatMap(d => [{ at: at(d, 8), meal: 'Breakfast', kcal: KC * 0.4, protein: PR * 0.45, carbs: 50, fat: 20, low: 0, high: 0 }, { at: at(d, 19), meal: 'Dinner', kcal: KC * 0.6, protein: PR * 0.55, carbs: 80, fat: 30, low: 0, high: 0 }]),
     steps: Object.fromEntries([0, 1, 2, 3, 4].map(d => { const x = new Date(at(d)); return [`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`, 9000]; })) },
 };
 const f = weekScore(full, WS, NOW);
@@ -60,6 +62,10 @@ check('food: nothing logged → no food points, and the top tip says how to earn
 const lowProtein = weekScore({ ...full, food: { ...full.food, log: full.food.log.map(e => ({ ...e, protein: 20 })) } }, WS, NOW);
 check('food: meals logged but protein far short → no food points', lowProtein.parts.food === 0);
 const noSteps = weekScore({ ...full, food: { ...full.food, steps: {} } }, WS, NOW);
+const overEat = weekScore({ ...full, food: { ...full.food, log: full.food.log.map(e => ({ ...e, kcal: e.kcal * 1.3 })) } }, WS, NOW);
+check('food: protein hit but 30% over calories → not following the plan, no food points', overEat.parts.food === 0);
+const close = weekScore({ ...full, food: { ...full.food, log: full.food.log.map(e => ({ ...e, kcal: e.kcal * 0.93 })) } }, WS, NOW);
+check('food: 7% under calories, protein hit → still following the plan', close.parts.food === 20);
 check('steps: no step days → no step points', noSteps.parts.steps === 0 && noSteps.score === 90);
 check('the parts add up to 100', Object.values(MAX).reduce((a, b) => a + b, 0) === 100);
 

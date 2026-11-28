@@ -562,7 +562,7 @@ A health score out of 100 for each week (Monday to Sunday). The month board aver
 | Part | Points | How |
 |---|---|---|
 | Training | 30 | training days ÷ planned days (capped) |
-| Food | 20 | days with 2+ meals logged and protein at 80%+ of the target, ÷ 5 (capped) |
+| Following the food plan | 20 | days with 2+ meals logged, calories within ±10% of the target and protein at 80%+ of it, ÷ 5 (capped) |
 | Steps | 10 | days at or over the step goal (default 7,500), ÷ 5 (capped) |
 | Fitness Age | 10 | 10 years younger than your age = 10, 10 older = 0; a test older than 45 days scores 0 (retest monthly) |
 | Recovery | 10 | morning check fatigue/soreness (Hooper 1–7, 1 best), × days checked in ÷ 5 |
