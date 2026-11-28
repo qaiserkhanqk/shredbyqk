@@ -11,6 +11,7 @@
 // Ingredient values per 100 g are rounded from USDA FoodData Central SR Legacy (public domain, CC0)
 // unless noted. Fat per serving is a modelling assumption, checked against INDB home recipes
 // (tests/nutrition.test.mjs). See SCIENCE.md, "Food", and docs/NUTRITION.md.
+import { dailyBurnFromSteps } from './journey.js';
 import { INDB } from './foods-indb.js';
 
 // [kcal, protein, carbs, fat, fibre] per 100 g, raw unless noted.
@@ -712,8 +713,11 @@ export function maintenance(p) {
   if (!(w > 30 && h > 120 && a >= 14)) return null;
   const bmr = 10 * w + 6.25 * h - 5 * a + (p.sex === 'female' ? -161 : 5);
   const job = JOBS.find(j => j.id === p.job);
-  // Until the client says what their job is and how often they train, the older single activity setting applies.
-  const tdee = job ? bmr * job.f + Math.min(7, Math.max(0, +p.trainDays || 0)) * SESSION_KCAL_PER_KG * w / 7
+  const training = Math.min(7, Math.max(0, +p.trainDays || 0)) * SESSION_KCAL_PER_KG * w / 7;
+  // Sign-up's daily-steps answer (js/journey.js) comes first, then the job setting, then the older single setting.
+  const fromSteps = dailyBurnFromSteps(bmr, w, p.stepsBand);
+  if (fromSteps) return { bmr, tdee: fromSteps + training };
+  const tdee = job ? bmr * job.f + training
     : bmr * ({ low: 1.375, mid: 1.55, high: 1.725 }[p.activity] || 1.55);
   return { bmr, tdee };
 }
@@ -729,7 +733,7 @@ export function targets(p) {
   // far more than the lean mass needs. Reference = weight at BMI 25 plus 40% of the excess. Also never over 35% of kcal.
   const hM = +p.heightCm / 100, bmi = hM ? w / (hM * hM) : 0;
   const refW = bmi > 30 ? 25 * hM * hM + 0.4 * (w - 25 * hM * hM) : w;
-  const protein = Math.round(Math.min(refW * (dg === 'lose' ? 2.0 : 1.8), kcal * 0.35 / 4));
+  const protein = Math.round(Math.min(refW * (dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), kcal * 0.35 / 4)); // recomposition: high protein at maintenance (Barakat 2020)
   const fat = Math.round(kcal * 0.27 / 9);
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
   return { kcal, protein, fat, carbs, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10 };

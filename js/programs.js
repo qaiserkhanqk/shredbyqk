@@ -258,6 +258,7 @@ export const collectionOf = id => COLLECTIONS.find(c => c.ids.includes(id)) || n
 /** Sign-up goals and the program each one starts. `beginner` is used for people new to lifting. */
 export const GOALS = [
   { key: 'lose', label: 'Lose fat', sub: 'Gym circuits that burn', program: 'shredCircuit' },
+  { key: 'recomp', label: 'Lose fat and build muscle', sub: 'Body recomposition', program: 'hypertrophyLab', beginner: 'gainsEngine' },
   { key: 'muscle', label: 'Build muscle', sub: 'Size, shape and definition', program: 'hypertrophyLab', beginner: 'gainsEngine' },
   { key: 'powerbuild', label: 'Strong and muscular', sub: 'Power building', program: 'powerPump', beginner: 'gainsEngine' },
   { key: 'strength', label: 'Get stronger', sub: 'Heavy squat, bench, deadlift and press', program: 'strengthBuilder', beginner: 'gainsEngine' },

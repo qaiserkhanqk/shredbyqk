@@ -9,12 +9,13 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 //   plan: { days: [0..6] },              the client's training days (may be empty)
 //   focus: 'train' | 'recover' | 'calm', what they said they want help with
 //   readiness: 'go' | 'adjust' | 'recover' | null   (null = no check-in yet)
-//   trainedToday, calmedToday,
+//   trainedToday, calmedToday, neverTrained (no real session yet: today counts as a training day),
 //   rehab: null | { name, phase, phases, morningDue },
 //   workout: { name, minutes, count },
 // }
 export function nextStep(s) {
-  const planned = !s.plan?.days?.length || s.plan.days.includes(s.weekday);
+  // A new client's first session is today, whatever the weekday: being told "rest day" on day 1 loses people.
+  const planned = !s.plan?.days?.length || s.plan.days.includes(s.weekday) || !!s.neverTrained;
   const late = s.hour >= 21;
 
   if (s.rehab?.morningDue) return {

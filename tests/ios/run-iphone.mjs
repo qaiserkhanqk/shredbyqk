@@ -136,8 +136,17 @@ async function openCycle({ flags, consent = true } = {}) {
   await goCycle(true);
   if (consent) { await checkBox('#cyAgree'); await tap('[data-act=consent]', 500); await waitFor(() => exists('#cyLog'), 5000); }
 }
+// The 2026-11-28 sign-up: name → focus → goal → about you → height & weight → activity → plan.
+async function finishSignup({ area = 'physical', goal = 'lose' } = {}) {
+  if (!(await visible('#welcomeBtn'))) return;
+  await tap('#welcomeBtn', 300); await tap(`[data-area=${area}]`, 300);
+  if (area === 'physical') await tap(`[data-goal=${goal}]`, 300);
+  await tap('#aboutNext', 300);
+  await fill('#obHeightCm', '175'); await fill('#obWeight', '78'); await tap('#obBodyNext', 300);
+  await tap('[data-steps=active]', 400); await tap('#obDone', 600);
+}
 async function goCycle(welcome = false) {
-  if (welcome || await visible('#welcomeBtn')) await tap('#welcomeBtn', 300);
+  if (welcome || await visible('#welcomeBtn')) await finishSignup();
   await goTool('cycle', 600);
 }
 // Opens a tool screen the way a finger would: a visible [data-go=id] tile is tapped; if the tile is not on screen
@@ -154,7 +163,34 @@ async function goTool(id, waitMs = 500) {
 // and throws no JavaScript error.
 async function allScreens() {
   await resetSite(); await navigate(APP, 'all screens'); await waitFor(() => exists('#welcomeBtn'), 15000);
-  if (await visible('#welcomeBtn')) await tap('#welcomeBtn', 400);
+  // The sign-up itself, on the phone: every step, the plan, and the result.
+  section('Sign-up journey on the iPhone');
+  await fill('#welcomeName', 'Ali'); await tap('#welcomeBtn', 400);
+  check('sign-up: 4 focus areas', (await count$('#obAreas [data-area]')) === 4);
+  await tap('[data-area=physical]', 400); check('sign-up: 4 physical goals', (await count$('#obGoals [data-goal]')) === 4);
+  await tap('[data-goal=recomp]', 400); check('sign-up: about you, with an age box', await visible('#aboutYears'));
+  await tap('#aboutYou [data-about=gender][data-val=man]', 300); await fill('#aboutYears', '30'); await tap('#aboutNext', 400);
+  check('sign-up: height and weight with unit switches', await visible('[data-hu=ftin]') && await visible('[data-wu=lb]'));
+  await tap('[data-hu=ftin]', 200); await fill('#obHeightFt', '5'); await fill('#obHeightIn', '10'); await tap('[data-wu=lb]', 200); await fill('#obWeight', '170'); await tap('#obBodyNext', 400);
+  check('sign-up: 5 step bands plus "Not sure"', (await count$('#obSteps [data-steps]')) === 6);
+  await tap('[data-steps=very]', 600);
+  const plan = await text('#obPlan');
+  check('sign-up: the plan shows training, food (kcal) and mind', /Training/.test(plan) && /kcal/.test(plan) && /Mind/.test(plan), plan);
+  await fill('#welcomeEmail', 'ali@example.com'); await tap('#obDone', 900);
+  const prof = await run(() => window.__shred.S.profile);
+  check('sign-up: saved 178 cm, 77.1 kg, age 30, steps, email, recomposition', prof.heightCm === 178 && Math.abs(prof.weightKg - 77.1) < 0.2 && prof.age === 30 && prof.stepsBand === 'very' && prof.email === 'ali@example.com' && prof.goal === 'recomp', JSON.stringify(prof).slice(0, 300));
+  check('Today: day 1 is a workout, not a rest day', !/Rest is part of the plan/.test(await text('#nextCard')), await text('#nextCard'));
+  check('Today: no wall of empty scores on day 1', !(await visible('#scoreCard')));
+  check('Muhammad button above the tabs', await visible('#chatFab'));
+  await tap('#chatFab', 900);
+  check('Muhammad: chat opens from the button', await visible('#chatSheet'));
+  await fill('#chatText', 'show me my workout'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
+  check('Muhammad: "show me my workout" lists today\'s exercises', /1\./.test(await text('#chatThread')) && /minutes/.test(await text('#chatThread')), (await text('#chatThread')).slice(-300));
+  await fill('#chatText', 'add 2 roti and chicken karahi'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
+  check('Muhammad: "add 2 roti and chicken karahi" logs it', /Logged/.test(await text('#chatThread')) && /kcal/.test(await text('#chatThread')), (await text('#chatThread')).slice(-300));
+  await fill('#chatText', 'take me to quran'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(600);
+  await tap('#chatThread [data-chatgo=reader]', 900);
+  check('Muhammad: "take me to quran" → the Open button opens the Quran reader', await run(() => document.querySelector('.screen.on')?.id) === 'reader');
   const openOk = async (id, label) => {
     await sleep(300);
     const st = await run(q => { const el = document.getElementById(q); if (!el) return { missing: true };

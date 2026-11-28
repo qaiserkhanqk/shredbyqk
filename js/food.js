@@ -162,6 +162,27 @@ export function initFood(c) {
 }
 
 /* ---------- Today ---------- */
+/* ---------- For Muhammad (js/assist.js): log a meal from a chat message, and what's left to eat today ---------- */
+/** "add 2 roti and chicken karahi": reads the meal like the search box does and logs it now. */
+export function chatLogMeal(text) {
+  const r = parseMeal(text);
+  if (!r.items.length) return { logged: [], unknown: r.unknown, kcal: 0, protein: 0 };
+  const before = F().log.length;
+  logItems(r.items, 'chat');
+  const added = F().log.slice(before);
+  renderFood();
+  return { logged: added.map(e => `${e.label} ${e.name}`.trim()), unknown: r.unknown, kcal: Math.round(added.reduce((a, e) => a + e.kcal, 0)), protein: Math.round(added.reduce((a, e) => a + e.protein, 0)) };
+}
+/** Today's food in numbers, plus the diet plan's next meal if there is a plan. */
+export function chatFoodToday() {
+  const t = N.targets(ctx.S.profile), d = N.dayTotals(F().log, Date.now()), meal = nowMeal(), plan = F().plan;
+  const pm = plan?.meals?.find(m => m.name === meal) || null, o = pm?.options?.[0];
+  return {
+    target: t ? { kcal: t.kcal, protein: t.protein } : null,
+    eaten: { kcal: Math.round(d.kcal), protein: Math.round(d.protein), count: d.items.length },
+    meal, planMeal: o ? { name: pm.name, title: o.title, items: o.items.map(it => `${it.amountLabel} ${it.name}`) } : null,
+  };
+}
 export function renderFood() {
   const p = ctx.S.profile, t = N.targets(p), d = N.dayTotals(F().log, viewT()), today = viewDays === 0;
   const fibre = d.items.reduce((a, e) => a + fibreOf(e), 0), pn = today && t ? proteinNudge(t.protein - d.protein, Date.now(), F().noIdeas || []) : null;

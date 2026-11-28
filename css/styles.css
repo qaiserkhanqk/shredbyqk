@@ -1288,3 +1288,34 @@ body.no-scroll { overflow: hidden; }
   body.printing-report #reportPrint .muted { color: #444; }
   body.printing-report .rp th, body.printing-report .rp td { border-color: #ccc; }
 }
+
+/* ---------- Sign-up journey (js/journey.js) ---------- */
+.welcome.stepped { justify-content: flex-start; padding-top: max(28px, env(safe-area-inset-top)); }
+.welcome.stepped .orb-slot, .welcome.stepped .big { display: none; }
+.ob-progress { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 6px; text-align: left; font-size: .8rem; font-weight: 650; color: var(--muted); }
+.ob-progress i { display: block; height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.ob-progress b { display: block; height: 100%; width: 0; background: var(--z2); border-radius: inherit; transition: width .25s ease; }
+.ob-unit { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ob-row { display: flex; gap: 10px; }
+.ob-row .field { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; padding: 2px; background: var(--surface); }
+.seg button { border: 0; background: none; border-radius: 99px; padding: 8px 14px; min-height: 36px; font-weight: 650; font-size: .85rem; color: var(--muted); cursor: pointer; }
+.seg button.on { background: var(--text); color: var(--ink); }
+.ob-notsure { border-style: dashed !important; }
+.ob-plan { display: flex; flex-direction: column; gap: 10px; }
+.ob-plan-row { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); }
+.ob-plan-row b { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--z2); }
+.ob-plan-row span { font-size: .95rem; }
+.welcome .err { color: var(--bad, #c0392b); margin: 0; }
+.tools-head { margin: 14px 2px 2px; }
+.chat-go { margin-top: 6px; border: 0; border-radius: 99px; padding: 9px 16px; min-height: 40px; font-weight: 700; background: var(--z2); color: #fff; cursor: pointer; }
+
+/* Muhammad: chat button above the tabs (tap to type, hold to talk) */
+.chat-fab { position: fixed; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 21; width: 54px; height: 54px; border-radius: 50%; border: 0;
+  background: var(--z2); color: #fff; display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0,0,0,.22); cursor: pointer; -webkit-touch-callout: none; user-select: none; }
+.chat-fab svg { width: 26px; height: 26px; }
+.chat-fab:active { transform: scale(.94); }
+.chat-fab-dot { position: absolute; top: 8px; right: 9px; width: 11px; height: 11px; border-radius: 50%; background: #e74c3c; border: 2px solid #fff; }
+body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-fab, body:has(.sheet-wrap:not([hidden])) .chat-fab { display: none; }
+.chat-sheet { transition: transform .15s ease; }
+.chat-msg p { white-space: pre-line; }

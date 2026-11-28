@@ -59,7 +59,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { initFood, renderFood } from './food.js';
+import { initFood, renderFood, chatLogMeal, chatFoodToday } from './food.js';
 import { enablePush } from './push.js';
 import { renderScores } from './scoreview.js';
 import { initChat, checkReplies, renderCard as renderChatCard } from './chatui.js';
@@ -69,6 +69,8 @@ import { landmarksFrom, analyse, render, navyBodyFat, bfCategory, stanceProblem 
 import { personalise, GENDERS, AGES, PERIODS, NOT_NOW, NOTES as ABOUT_NOTES } from './onboarding.js';
 import { initCycle, renderCycle } from './cycle/ui.js';
 import { readFlags, setFlag } from './cycle/flags.js';
+import * as journey from './journey.js';
+import * as N from './nutrition.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -144,8 +146,16 @@ function tab(id) {
   if (id === 'lab') renderLab();
   if (id === 'food') renderFood();
   if (id === 'scan') $('#hipWrap').hidden = S.profile.sex === 'male';
-  if (id === 'body') { const first = { recover: 'rehab', calm: 'calm' }[S.profile.focus]; const t = first && $(`#body [data-go=${first}]`); if (t) $('#body .page-head').after(t); }
+  if (id === 'body') arrangeTools();
   window.scrollTo(0, 0);
+}
+// All tools: the client's main focus (js/journey.js) decides which tools sit on top under "For you"; nothing is hidden.
+function arrangeTools() {
+  const areaId = S.profile.area || journey.areaForFocus(S.profile.focus).id;
+  let at = $('#toolsFor');
+  for (const go of journey.toolsFor(areaId)) { const t = $(`#body .tile[data-go=${go}]`); if (t) { at.after(t); at = t; } }
+  if (readFlags().cycleTracking) { const c = $('#cycleTile'); if (c) { at.after(c); at = c; } }
+  at.after($('#toolsMore'));
 }
 $$('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.tab));
 document.addEventListener('click', e => {
@@ -274,6 +284,9 @@ function setRing(id, frac) {
 
 function renderToday() {
   renderScores($('#scoreCard'), S);
+  // Day 1: no wall of empty scores. They appear once there is something to score.
+  $('#scoreCard').hidden = !(S.sessions.some(x => !x.demo) || (S.checkins || []).length || (S.food?.log || []).length || (S.calm || []).length);
+  try { renderChatCard(); } catch {} // the Muhammad button's dot: a reply, or something he wants to say
   renderMemory();
   if (typeof renderRehabToday === 'function' && S.rehab) renderRehabToday();
   if (S.readiness) renderReady(); else renderNext(null);
@@ -363,6 +376,9 @@ function bindProfile() {
   const p = S.profile;
   $('#pName').value = p.name || ''; $('#pSex').value = p.sex || 'male'; $('#pHeight').value = p.heightCm || '';
   $('#pName').onchange = e => { p.name = e.target.value.trim(); persist(); renderToday(); };
+  // Their own name for the assistant (Muhammad by default): Jason, Ali, Sarah, Zara, Alicia…
+  $('#pBotName').value = S.prefs?.botName || '';
+  $('#pBotName').onchange = e => { const v = e.target.value.trim().replace(/[<>]/g, '').slice(0, 20); (S.prefs ||= {}).botName = v || undefined; persist(); renderChatCard(); };
   $('#pSex').onchange = e => { p.sex = e.target.value; persist(); };
   $('#pHeight').onchange = e => { p.heightCm = +e.target.value; persist(); };
   $('#pUnit').value = p.unit || 'kg';
@@ -1792,7 +1808,40 @@ $('#rsheetBody').addEventListener('click', e => {
 const cloud = cloudOn() ? new Cloud({ url: CLOUD.url, anonKey: CLOUD.anonKey, session: S.cloud?.session || null, onSession: s => { (S.cloud ||= {}).session = s; persist(); } }) : null;
 let syncing = false;
 PHOTO_CONFIG.getToken = () => cloud?.session?.access_token || null; // lets the photo server check it's a real client
-initChat({ cloud, S, persist, toast }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+// What Muhammad knows on the phone (js/assist.js): today's workout, food, the week and the last weigh-in.
+function assistCtx() {
+  const now = new Date(), today = dayKey(now.getTime()), real = S.sessions.filter(x => !x.demo);
+  const wk = new Date(now); wk.setHours(0, 0, 0, 0); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7));
+  const done = real.some(x => dayKey(x.at) === today), days = S.plan?.days || [];
+  const planned = !days.length || days.includes(now.getDay()) || !real.length;
+  const nextD = [1, 2, 3, 4, 5, 6, 7].map(d => (now.getDay() + d) % 7).find(d => days.includes(d));
+  const its = activeProgram() ? todayItems() : null;
+  const weights = (S.food?.weights || []).map(w => w.at).filter(Boolean);
+  const area = S.profile.area || journey.areaForFocus(S.profile.focus).id;
+  return {
+    now,
+    workout: its ? { name: todayName(), items: its.map(([id, rx]) => `${LIB[id]?.name || id} ${rx}`), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()),
+      done, rest: !planned, nextDay: nextD != null ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][nextD] : null } : null,
+    food: chatFoodToday(),
+    week: { done: new Set(real.filter(x => x.at >= wk.getTime()).map(x => dayKey(x.at))).size, goal: S.profile.weeklyGoal || days.length || 0 },
+    daysSinceWeighIn: weights.length ? Math.floor((Date.now() - Math.max(...weights)) / 864e5) : null,
+    rehab: null,
+    mind: journey.MIND_LINE[area]?.replace(/^Mind( first)?: /, '') || null,
+  };
+}
+// What Muhammad notices on his own (js/assist.js coachNotes): wins, and how they're sleeping and feeling.
+function coachCtx() {
+  const now = new Date(), real = S.sessions.filter(x => !x.demo), days = [...new Set(real.map(x => dayKey(x.at)))];
+  const wk = new Date(now); wk.setHours(0, 0, 0, 0); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7));
+  const t = N.targets(S.profile); let streak = 0;
+  if (t) for (let i = 1; i <= 14; i++) { const d = N.dayTotals(S.food?.log || [], Date.now() - i * 864e5); if (d.items.length && d.protein >= t.protein * 0.9) streak++; else break; }
+  return {
+    now, goal: S.profile.goal, weights: (S.food?.weights || []).map(w => ({ at: w.at, kg: +w.kg })),
+    week: { done: days.filter(k => k >= dayKey(wk.getTime())).length, goal: S.profile.weeklyGoal || S.plan?.days?.length || 0, key: dayKey(wk.getTime()) },
+    sessionsTotal: days.length, proteinStreak: streak, checkins: S.checkinLog || [], feel: S.readiness || [],
+  };
+}
+initChat({ cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 async function syncNow() {
   if (!cloud?.signedIn || !S.cloud?.coach || syncing || !navigator.onLine) return;
   syncing = true;
@@ -3066,6 +3115,7 @@ function renderNext(level) {
     hour: now.getHours(), weekday: now.getDay(), plan: S.plan || { days: [] }, focus: S.profile.focus || 'train', readiness: level,
     trainedToday: S.sessions.some(s => !s.demo && dayKey(s.at) === today) || S.checkins.some(x => dayKey(x.at) === today),
     calmedToday: (S.calm || []).some(x => dayKey(x.at) === today),
+    neverTrained: !S.sessions.some(x => !x.demo),
     rehab: p ? { name: c.name, phase: p.phase, phases: c.phases.length, morningDue: !!morningDue } : null,
     workout: { name: todayName(), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()), count: todayItems().length },
   });
@@ -3185,28 +3235,35 @@ $('#profileCycle').onchange = e => { setFlag('cycleTracking', e.target.checked);
    The period answer only sets the switches; it is not kept in the profile. */
 const about = {};
 const chips = (q, set) => `<div class="chips-wrap" role="group">${Object.entries(set).map(([v, l]) => `<button type="button" class="mchip ${about[q] === v ? 'on' : ''}" data-about="${q}" data-val="${v}" aria-pressed="${about[q] === v}">${l}</button>`).join('')}</div>`;
+// Sign-up asks everyone's age (the calorie formula needs it); the period rules still work on "under 18 / 18 or over".
+const ageBandOf = a => (a >= 18 ? '18+' : a > 0 ? 'under18' : undefined);
 function renderAbout() {
-  const r = personalise(about);
-  $('#aboutYou').innerHTML = `<div class="about-q"><b>Which best describes you?</b><span class="muted small">Optional. It lets the app show you only what's relevant.</span>${chips('gender', GENDERS)}</div>
-    <div class="about-q" id="aboutAge" ${r.ask.age ? '' : 'hidden'}><b>How old are you?</b>${chips('age', AGES)}</div>
+  about.age = ageBandOf(about.years);
+  const r = personalise({ gender: about.gender, age: about.age, periods: about.periods, notNow: about.notNow });
+  $('#aboutYou').innerHTML = `<div class="about-q"><b>Which best describes you?</b><span class="muted small">It lets the app show you only what's relevant.</span>${chips('gender', GENDERS)}</div>
+    <label class="field about-q" id="aboutAge"><b>How old are you?</b><input id="aboutYears" type="number" inputmode="numeric" min="13" max="99" placeholder="e.g. 30" value="${about.years || ''}"></label>
     <div class="about-q" id="aboutPeriods" ${r.ask.periods ? '' : 'hidden'}><b>Would you like to track your periods?</b>${chips('periods', PERIODS)}</div>
     <div class="about-q" id="aboutNotNow" ${r.ask.notNow ? '' : 'hidden'}><b>Which applies to you?</b>${chips('notNow', NOT_NOW)}</div>
     <p class="note" id="aboutNote" ${r.note ? '' : 'hidden'}>${esc(r.note || '')}</p>
-    <p class="note">Your answers stay on this phone. You can change this any time in You &gt; Profile.</p>`;
+    <p class="note">Your answers stay on this phone. You can change this any time in Me &gt; Profile.</p>`;
+  $('#aboutYears').onchange = e => { const v = Math.round(+e.target.value); about.years = v >= 13 && v <= 99 ? v : undefined; delete about.periods; delete about.notNow; renderAbout(); };
 }
 $('#aboutYou').onclick = e => {
   const b = e.target.closest('[data-about]'); if (!b) return;
   const q = b.dataset.about; about[q] = b.dataset.val;
-  for (const k of ({ gender: ['age', 'periods', 'notNow'], age: ['periods', 'notNow'], periods: ['notNow'] })[q] || []) delete about[k]; // later answers depend on this one
+  for (const k of ({ gender: ['periods', 'notNow'], periods: ['notNow'] })[q] || []) delete about[k]; // later answers depend on this one
   renderAbout();
 };
-/** Applies her answers when she taps Start. Returns where to go, or null if she skipped or left a question open. */
+/** Applies the answers when they tap Next. Returns where to go, or null if they skipped or left a question open. */
 function applyAbout() {
+  const yrs = Math.round(+$('#aboutYears')?.value); if (yrs >= 13 && yrs <= 99) { about.years = yrs; S.profile.age = yrs; $('#pAge') && ($('#pAge').value = yrs); persist(); }
+  about.age = ageBandOf(about.years);
   if (S.profile.aboutDone || !about.gender) return null;
-  const r = personalise(about);
-  if ((r.ask.age && !about.age) || (r.ask.periods && !about.periods) || (r.ask.notNow && !about.notNow)) return null; // not finished: ask again next time
+  const a = { gender: about.gender, age: about.age, periods: about.periods, notNow: about.notNow };
+  const r = personalise(a);
+  if ((r.ask.age && !a.age) || (r.ask.periods && !a.periods) || (r.ask.notNow && !a.notNow)) return null; // not finished: ask again next time
   for (const [k, v] of Object.entries(r.flags)) setFlag(k, v);
-  S.profile.gender = about.gender; S.profile.ageBand = about.age || null; S.profile.aboutDone = true;
+  S.profile.gender = about.gender; S.profile.ageBand = a.age || null; S.profile.aboutDone = true;
   if (r.sex) { S.profile.sex = r.sex; $('#pSex').value = r.sex; }
   persist(); applyCycleFlag();
   try { if (r.intent) localStorage.setItem('shred_onboard_intent', r.intent); } catch {}
@@ -3215,6 +3272,7 @@ function applyAbout() {
 initCycle({ root: $('#cycleRoot'), toast });
 
 /* ---------- Boot ---------- */
+$('#scoreCard').before($('#nextCard')); // Today leads with the one next step (js/today.js), then everything else
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
 if (S.profile.name) {
   // Returning client: straight to Today. The first tap anywhere wakes the voice (phones need a tap before sound).
@@ -3229,43 +3287,111 @@ else if (['food', 'train', 'today', 'progress'].includes(new URLSearchParams(loc
 if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')) && S.profile?.name) { $('#welcome').hidden = true; tab('food'); }
 // From a calendar reminder or the app-icon shortcut: ?start=today opens straight into today's workout.
 if (new URLSearchParams(location.search).get('start') === 'today' && S.profile.name) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
-// First run: three short questions, then straight to Today.
-const OB_STEPS = ['ob1', 'obAbout', 'ob2', 'ob3', 'obGoal', 'obExp'];
+// First run (js/journey.js): name, main focus, goal (physical health only), about you, height and weight, daily
+// activity, then the plan with training, food and mind, and an email to save it.
+const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obAbout', 'obBody', 'obActivity', 'ob3'];
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
-const obStep = n => { const id = typeof n === 'number' ? ['ob1', 'ob2', 'ob3'][n - 1] : n; OB_STEPS.forEach(x => $('#' + x).hidden = x !== id); $('#obIntro').hidden = id !== 'ob1'; };
+let obArea = null, obGoalKey = null;
+const obStep = n => {
+  const id = typeof n === 'number' ? ['ob1', 'ob2', 'ob3'][n - 1] : n;
+  OB_STEPS.forEach(x => $('#' + x).hidden = x !== id);
+  $('#obIntro').hidden = id !== 'ob1'; $('#welcome').classList.toggle('stepped', id !== 'ob1');
+  // Step counter: physical health has one more question (the goal).
+  const order = OB_STEPS.filter(x => x !== 'obGoal' || !obArea || obArea === 'physical'), i = order.indexOf(id);
+  $('#obProgress').hidden = id === 'ob1';
+  $('#obStepText').textContent = id === 'ob3' ? 'Last step' : `Step ${i + 1} of ${order.length}`;
+  $('#obBar').style.width = `${Math.round((i + 1) / order.length * 100)}%`;
+  $('#welcome').scrollTo?.(0, 0);
+};
 $('#welcomeBtn').onclick = () => {
   const nm = $('#welcomeName').value.trim();
   if (nm && !S.profile.name) { S.profile.name = nm; $('#pName').value = nm; persist(); }
-  // Our optional "about you" step (gender, age 18+, periods) comes right after the name, once.
-  if (!S.profile.aboutDone) { renderAbout(); obStep('obAbout'); } else obStep(2);
+  drawObAreas(); obStep(2);
   try { getVideoLandmarker().catch(() => {}); } catch {} // warm the model up in the background; never block the next step
 };
-$('#aboutNext').onclick = () => { obRoute = applyAbout(); obStep(2); };
+function drawObAreas() { $('#obAreas').innerHTML = journey.AREAS.map(a => `<button type="button" data-area="${a.id}" data-focus="${a.focus}"><b>${esc(a.label)}</b><span>${esc(a.sub)}</span></button>`).join(''); }
+const toAbout = () => { if (S.profile.aboutDone) return toBody(); renderAbout(); obStep('obAbout'); };
 $('#ob2').onclick = e => {
-  const b = e.target.closest('[data-focus]'); if (!b) return;
-  S.profile.focus = b.dataset.focus; persist();
-  if (b.dataset.focus === 'train') { drawObGoals(); return obStep('obGoal'); }
-  finishWelcome();
+  const b = e.target.closest('[data-area]'); if (!b) return;
+  obArea = b.dataset.area; S.profile.area = obArea; S.profile.focus = b.dataset.focus; persist();
+  if (obArea === 'physical') { drawObGoals(); return obStep('obGoal'); }
+  obGoalKey = journey.goalFor(obArea); if (obGoalKey) S.profile.goal = obGoalKey; persist();
+  toAbout();
 };
-// Goal → program. People new to lifting get the beginner program where the goal has one.
-let obGoalKey = null;
-function drawObGoals() { $('#obGoals').innerHTML = GOALS.map(g => `<button type="button" data-goal="${g.key}"><b>${esc(g.label)}</b><span>${esc(g.sub)}</span></button>`).join(''); }
+function drawObGoals() { $('#obGoals').innerHTML = journey.PHYSICAL_GOALS.map(g => `<button type="button" data-goal="${g.goal}"><b>${esc(g.label)}</b><span>${esc(g.sub)}</span></button>`).join(''); }
 $('#obGoals').onclick = e => {
   const b = e.target.closest('[data-goal]'); if (!b) return;
   obGoalKey = b.dataset.goal; S.profile.goal = obGoalKey; persist();
-  if (GOALS.find(g => g.key === obGoalKey)?.beginner) return obStep('obExp');
-  chooseProgram(pickProgram(obGoalKey));
+  toAbout();
 };
-$('#obExp').onclick = e => { const b = e.target.closest('[data-exp]'); if (!b) return; S.profile.experience = b.dataset.exp; persist(); chooseProgram(pickProgram(obGoalKey, b.dataset.exp === 'new')); };
-function chooseProgram(id) {
-  const p = programById(id); if (!p) return;
-  const nd = freq.defaultDaysFor(p);
-  S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(freq.canAdapt(p) ? { days: nd } : {}) };
-  if (!S.plan.days.length) { S.plan.days = defaultDays(nd); S.profile.weeklyGoal = nd; }
-  persist(); drawObDays();
-  $('#obDaysNote').textContent = `QK picked ${p.name}: ${p.tagline} It's ${nd} days a week, so QK suggested days. Change them to fit your life${freq.canAdapt(p) ? ': pick 3 to 6 and QK re-packs the program' : ''}.`;
-  drawObKnow(p);
-  obStep(3);
+$('#aboutNext').onclick = () => { obRoute = applyAbout(); toBody(); };
+// Height and weight, in cm or ft + in, kg or lb.
+let obHU = 'cm', obWU = 'kg';
+function toBody() {
+  if (S.profile.heightCm) { if (obHU === 'cm') $('#obHeightCm').value = S.profile.heightCm; else { const f = journey.ftInFromCm(S.profile.heightCm); $('#obHeightFt').value = f.ft; $('#obHeightIn').value = f.inch; } }
+  if (S.profile.weightKg) $('#obWeight').value = obWU === 'kg' ? S.profile.weightKg : journey.lbFromKg(S.profile.weightKg);
+  obStep('obBody');
+}
+const readBody = () => ({
+  heightCm: obHU === 'cm' ? Math.round(+$('#obHeightCm').value) : journey.cmFromFtIn($('#obHeightFt').value, $('#obHeightIn').value),
+  weightKg: obWU === 'kg' ? Math.round(+$('#obWeight').value * 10) / 10 : journey.kgFromLb($('#obWeight').value),
+});
+$('#obBody').onclick = e => {
+  const h = e.target.closest('[data-hu]'), w = e.target.closest('[data-wu]');
+  if (h && h.dataset.hu !== obHU) {
+    const cm = readBody().heightCm; obHU = h.dataset.hu;
+    $$('#obBody [data-hu]').forEach(x => { x.classList.toggle('on', x === h); x.setAttribute('aria-pressed', x === h); });
+    $('#obHcm').hidden = obHU !== 'cm'; $('#obHft').hidden = obHU === 'cm';
+    if (cm) { if (obHU === 'cm') $('#obHeightCm').value = cm; else { const f = journey.ftInFromCm(cm); $('#obHeightFt').value = f.ft; $('#obHeightIn').value = f.inch; } }
+  }
+  if (w && w.dataset.wu !== obWU) {
+    const kg = readBody().weightKg; obWU = w.dataset.wu;
+    $$('#obBody [data-wu]').forEach(x => { x.classList.toggle('on', x === w); x.setAttribute('aria-pressed', x === w); });
+    $('#obWeightUnit').textContent = obWU;
+    if (kg) $('#obWeight').value = obWU === 'kg' ? kg : journey.lbFromKg(kg);
+  }
+};
+$('#obBodyNext').onclick = () => {
+  const b = readBody(), err = journey.checkBody(b);
+  $('#obBodyErr').hidden = !err; $('#obBodyErr').textContent = err || '';
+  if (err) return;
+  S.profile.heightCm = b.heightCm; S.profile.weightKg = b.weightKg; if (obWU === 'lb' && S.profile.units == null) S.profile.units = 'lb';
+  persist(); drawObSteps(); obStep('obActivity');
+};
+$('#obBodySkip').onclick = () => { drawObSteps(); obStep('obActivity'); };
+function drawObSteps() {
+  $('#obSteps').innerHTML = journey.STEP_BANDS.map(s => `<button type="button" data-steps="${s.id}"><b>${esc(s.label)}</b><span>${esc(s.sub)}</span></button>`).join('')
+    + `<button type="button" class="ob-notsure" data-steps="${journey.NOT_SURE_BAND}" data-notsure="1"><b>Not sure</b><span>QK starts in the middle and adjusts from your weigh-ins</span></button>`;
+}
+$('#obSteps').onclick = e => {
+  const b = e.target.closest('[data-steps]'); if (!b) return;
+  S.profile.stepsBand = b.dataset.steps; persist();
+  toPlan();
+};
+// The plan: the program for their focus, food targets, and the mind line. Everyone gets all three.
+function toPlan() {
+  const id = obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true) : journey.AREA_PROGRAM[obArea];
+  const p = id && programById(id);
+  if (p) {
+    const nd = freq.defaultDaysFor(p);
+    S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(freq.canAdapt(p) ? { days: nd } : {}) };
+    if (!S.plan.days.length) { S.plan.days = defaultDays(nd); S.profile.weeklyGoal = nd; }
+    S.profile.trainDays = S.plan.days.length;
+    drawObDays(); drawObKnow(p);
+    $('#obDaysNote').textContent = `Your training days. Change them to fit your life${freq.canAdapt(p) ? ': pick 3 to 6 and QK re-packs the program' : ''}.`;
+  }
+  $('#obDays').hidden = $('#obDaysNote').hidden = !p; if (!p) $('#obKnowWrap').hidden = true;
+  persist(); drawObPlan(p); obStep(3);
+}
+function drawObPlan(p) {
+  const t = N.targets(S.profile), area = obArea || 'physical';
+  const training = p ? `${esc(p.name)}: ${S.plan.days.length} days a week. ${esc(p.tagline)}`
+    : area === 'rehab' ? 'Your rehab plan comes first: a few safety questions, then step-by-step exercises. Gym sessions open when rehab says you\'re ready.'
+    : 'Pick a program on the Train tab when you\'re ready.';
+  const food = t ? `${t.kcal.toLocaleString()} kcal and ${t.protein} g protein a day${S.profile.goal === 'lose' ? ', to lose fat steadily' : S.profile.goal === 'recomp' ? ', to lose fat and build muscle' : ''}.`
+    : 'Add your height, weight and age in Food > Your targets to get your daily calories.';
+  $('#obPlan').innerHTML = [['Training', training], ['Food', food], ['Mind', journey.MIND_LINE[area]]]
+    .map(([k, v]) => `<div class="ob-plan-row"><b>${k}</b><span>${v}</span></div>`).join('');
 }
 // "I know my numbers": the program's big lifts, weight × reps. QK turns them into day-1 working weights.
 function drawObKnow(p) {
@@ -3290,7 +3416,13 @@ function saveObKnow() {
 const OB_ORDER = [1, 2, 3, 4, 5, 6, 0], OB_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function drawObDays() { $('#obDays').innerHTML = OB_ORDER.map(d => `<button type="button" class="day ${S.plan.days.includes(d) ? 'on' : ''}" data-day="${d}" aria-pressed="${S.plan.days.includes(d)}">${OB_NAMES[d]}</button>`).join(''); }
 $('#obDays').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; const d = +b.dataset.day, i = S.plan.days.indexOf(d); i >= 0 ? S.plan.days.splice(i, 1) : S.plan.days.push(d); if (S.plan.days.length) S.profile.weeklyGoal = S.plan.days.length; persist(); drawObDays(); };
-$('#obDone').onclick = $('#obSkip').onclick = () => finishWelcome();
+$('#obDone').onclick = () => {
+  const em = $('#welcomeEmail').value.trim();
+  if (!journey.emailOk(em)) { $('#welcomeErr').hidden = false; $('#welcomeErr').textContent = 'That email doesn\'t look right. Check it, or leave it empty for now.'; return; }
+  if (em) { S.profile.email = em.toLowerCase(); persist(); } // kept on this phone; used to sign in once accounts are on
+  finishWelcome();
+};
+$('#obSkip').onclick = () => finishWelcome();
 function finishWelcome() {
   saveObKnow();
   if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan');

@@ -43,18 +43,32 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   if (!webgl) console.log('note: this browser has no WebGL here, so camera and photo pose analysis were NOT tested; the no-WebGL message was checked instead');
   check('welcome: asks for a first name', await p.isVisible('#welcomeName'));
   await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn');
-  // Merge 2026-11-27: our optional "about you" step (js/onboarding.js) comes right after the name; skipped here.
-  check('first run: an optional "which best describes you?" step', await p.isVisible('#obAbout') && /describes you/i.test(await p.textContent('#obAbout')));
-  await p.click('#aboutNext');
-  check('first run: asks what they want help with', await p.isVisible('[data-focus=train]') && await p.isVisible('[data-focus=recover]') && await p.isVisible('[data-focus=calm]'));
-  await p.click('[data-focus=train]');
-  check('first run: asks their goal', await p.isVisible('#obGoals') && (await p.$$('#obGoals [data-goal]')).length >= 10);
+  // 2026-11-28 journey (js/journey.js): name → main focus → goal → about you → height & weight → activity → plan + email.
+  check('first run: asks the main focus (4 areas)', (await p.$$('#obAreas [data-area]')).length === 4 && /Physical health/.test(await p.textContent('#obAreas')) && /Mental health/.test(await p.textContent('#obAreas')) && /Injury rehab/.test(await p.textContent('#obAreas')) && /Performance/.test(await p.textContent('#obAreas')));
+  check('first run: shows a step counter', /Step 2 of 7/.test(await p.textContent('#obProgress')), await p.textContent('#obProgress'));
+  await p.click('[data-area=physical]');
+  check('first run: physical health asks the goal (4 goals)', (await p.$$('#obGoals [data-goal]')).length === 4 && /recomposition/i.test(await p.textContent('#obGoals')));
   await p.click('[data-goal=muscle]');
-  check('first run: asks how long they have been lifting', await p.isVisible('[data-exp=new]'));
-  await p.click('[data-exp=trained]');
-  check('first run: picks the program and suggests days', /Hypertrophy Lab/.test(await p.textContent('#obDaysNote')), await p.textContent('#obDaysNote'));
-  check('first run: training → asks which days', await p.isVisible('#obDays'));
-  await p.click('#obDays [data-day="1"]'); await p.click('#obDays [data-day="3"]'); await p.click('#obDone');
+  check('first run: an optional "which best describes you?" step with age', await p.isVisible('#obAbout') && /describes you/i.test(await p.textContent('#obAbout')) && await p.isVisible('#aboutYears'));
+  await p.fill('#aboutYears', '30'); await p.click('#aboutNext');
+  check('first run: asks height and weight, cm/ft and kg/lb', await p.isVisible('#obBody') && await p.isVisible('[data-hu=ftin]') && await p.isVisible('[data-wu=lb]'));
+  await p.click('[data-hu=ftin]'); await p.fill('#obHeightFt', '5'); await p.fill('#obHeightIn', '6');
+  await p.click('[data-wu=lb]'); await p.fill('#obWeight', '140');
+  await p.click('[data-hu=cm]');
+  check('first run: switching ft+in → cm keeps the height (5 ft 6 in = 168 cm)', await p.inputValue('#obHeightCm') === '168', await p.inputValue('#obHeightCm'));
+  await p.fill('#obHeightCm', '40'); await p.click('#obBodyNext');
+  check('first run: an impossible height is refused in plain words', await p.isVisible('#obBodyErr') && /Height/.test(await p.textContent('#obBodyErr')));
+  await p.fill('#obHeightCm', '165'); await p.click('#obBodyNext');
+  check('first run: asks daily activity in step bands, with "Not sure"', (await p.$$('#obSteps [data-steps]')).length === 6 && /15,000\+/.test(await p.textContent('#obSteps')) && /Not sure/.test(await p.textContent('#obSteps')));
+  await p.click('[data-steps=active]');
+  check('plan: training, food and mind for everyone', /Training/.test(await p.textContent('#obPlan')) && /kcal/.test(await p.textContent('#obPlan')) && /Mind/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
+  check('plan: picks a program for the goal', /Gains Engine|Hypertrophy Lab/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
+  check('plan: training days to choose', await p.isVisible('#obDays'));
+  await p.click('#obDays [data-day="1"]'); await p.click('#obDays [data-day="3"]');
+  await p.fill('#welcomeEmail', 'sara@example'); await p.click('#obDone');
+  check('plan: a mistyped email is caught', await p.isVisible('#welcomeErr') && await p.isVisible('#obDone'));
+  await p.fill('#welcomeEmail', 'sara@example.com'); await p.click('#obDone');
+  check('sign-up saved height, weight (lb → kg), age, steps and email', await p.evaluate(() => { const p = window.__shred.S.profile; return p.heightCm === 165 && Math.abs(p.weightKg - 63.5) < 0.2 && p.age === 30 && p.stepsBand === 'active' && p.email === 'sara@example.com' && p.area === 'physical'; }), JSON.stringify(await p.evaluate(() => window.__shred.S.profile)));
   check('today: greets by name', /Sara/.test(await p.textContent('#hello')));
   // Merge 2026-11-27: the bar also holds a Cycle tab, hidden unless she chose to track her periods, so this counts the
   // visible tabs and checks the Cycle tab stays hidden for this user.
@@ -95,7 +109,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('library: core filter', new RegExp(`^${coreN} exercises`).test(await p.textContent('#exCount')) && coreN > 15, `${coreN}`);
 
   // 3. Live camera form check (fake camera, no person) starts without errors
-  await p.click('[data-muscle=All]'); await p.click('[data-train=squat]'); await p.click('#startCam'); await p.waitForTimeout(5000);
+  await p.click('[data-muscle=All]'); await p.click('#exGrid [data-train=squat]'); await p.click('#startCam'); await p.waitForTimeout(5000);
   if (webgl) check('camera: live squat session starts', await p.isVisible('#live') && (await p.textContent('#status')) === '');
   else check('camera: no WebGL → says the browser needs graphics acceleration (WebGL)', /WebGL/.test(await p.textContent('#status')), await p.textContent('#status'));
   check('camera: Calibrate button shown for barbell lift', await p.isVisible('#calBtn'));

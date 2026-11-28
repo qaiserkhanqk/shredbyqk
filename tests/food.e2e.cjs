@@ -41,8 +41,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const rows = () => p.$$('#foodLog .row');
 
   await p.goto('https://shred.local/');
-  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('#aboutNext'); /* merge 2026-11-27: skip the optional "about you" step */ await p.click('[data-focus=train]');
-  await p.click('[data-goal=muscle]'); await p.click('[data-exp=trained]');
+  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('[data-focus=train]'); await p.click('[data-goal=muscle]'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('[data-steps=light]'); /* 2026-11-28 journey */
   await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
   check('today: "Snap meal" quick button', await p.isVisible('#snapMeal'));
   await p.click('.tabs [data-tab=progress]'); await p.click('#profileCard summary');

@@ -38,8 +38,9 @@ async function finishSignUp(p, { tap = 'click' } = {}) {
   if (!(await p.isVisible('#welcome').catch(() => false))) return;
   if (await p.isVisible('#welcomeName').catch(() => false)) await p.fill('#welcomeName', 'Test');
   await p[tap]('#welcomeBtn');
-  if (await p.isVisible('#aboutNext').catch(() => false)) await p[tap]('#aboutNext');
-  if (await p.isVisible('#ob2 [data-focus=calm]').catch(() => false)) await p[tap]('#ob2 [data-focus=calm]');
+  // 2026-11-28 journey: focus → about you → body (skipped) → activity → plan.
+  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip', '[data-steps=light]', '#obDone'])
+    if (await p.isVisible(sel).catch(() => false)) await p[tap](sel);
   await p.waitForTimeout(200);
 }
 async function openCycle(p, { tap = 'click' } = {}) {

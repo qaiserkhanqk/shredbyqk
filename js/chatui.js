@@ -8,7 +8,10 @@ import * as CFG from './cloud-config.js';
 const CHAT = CFG.CHAT || {}; // an older cloud-config.js without CHAT still works
 import { PHOTO_CONFIG } from './foodphoto.js';
 import { getLang } from './food-ur.js';
-import { needsQK, handoverText, DEFAULT_NAME, DEMO_CHAT, speechLang } from './chatbot.js';
+import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang } from './chatbot.js';
+import { navIntent } from './journey.js';
+import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
+import { readFlags } from './cycle/flags.js';
 export { DEMO_CHAT };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,6 +20,8 @@ const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } 
 const time = iso => { const d = new Date(iso), today = new Date().toDateString() === d.toDateString(); return today ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
 const base = () => CHAT.endpoint || (PHOTO_CONFIG.endpoint ? PHOTO_CONFIG.endpoint.replace(/\/food-vision.*$|\/?$/, '/chat') : '');
 export const chatEndpoint = base;
+/** The assistant's name: the client's own choice, or Muhammad. */
+const botName = () => (X?.S?.prefs?.botName || BOT_DEFAULT);
 export const voiceEndpoint = () => CHAT.voiceEndpoint || (base() ? base().replace(/\/chat$/, '/chat-voice') : '');
 // Languages the mic listens in (the phone's speech recognition needs one).
 export const MIC_LANGS = [['ur-PK', 'اردو'], ['en-IN', 'English'], ['ar-AE', 'العربية'], ['hi-IN', 'हिन्दी'], ['pa-IN', 'ਪੰਜਾਬੀ']];
@@ -26,6 +31,24 @@ let X, rows = [], open = false, pollT = null, waitUntil = 0, rec = null, spoken 
 export function initChat(x) {
   X = x;
   $('#chatCard').onclick = openChat;
+  // The Muhammad button above the tabs: tap to chat, hold to talk (it opens the chat and starts listening).
+  const fab = $('#chatFab');
+  if (fab) {
+    let holdT = null, held = false;
+    fab.addEventListener('pointerdown', () => { held = false; holdT = setTimeout(async () => { held = true; await openChat(); listen(); }, 450); });
+    const up = () => { clearTimeout(holdT); if (held) { held = false; rec?.stop(); } };
+    fab.addEventListener('pointerup', up); fab.addEventListener('pointercancel', up); fab.addEventListener('pointerleave', up);
+    fab.addEventListener('click', e => { if (held) return e.preventDefault(); if (!open) openChat(); });
+    fab.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  // Pull the chat down to close it (from the grab bar or the header).
+  const sheet = $('#chatSheet .chat-sheet');
+  if (sheet) {
+    let y0 = null, dy = 0;
+    sheet.addEventListener('touchstart', e => { const t = e.target; y0 = t.closest('.grab, .chat-head') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+    sheet.addEventListener('touchmove', e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); sheet.style.transform = `translateY(${dy}px)`; }, { passive: true });
+    sheet.addEventListener('touchend', () => { if (y0 == null) return; sheet.style.transform = ''; if (dy > 90) closeChat(); y0 = null; dy = 0; });
+  }
   $('#chatSheet').onclick = e => { if (e.target.id === 'chatSheet' || e.target.closest('#chatClose')) closeChat(); };
   $('#chatForm').onsubmit = e => { e.preventDefault(); send(); };
   $('#chatText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
@@ -35,7 +58,10 @@ export function initChat(x) {
   $('#chatMicLang').onchange = e => { X.S.chatMicLang = e.target.value; X.persist(); };
   $('#chatSpeak').checked = !!X.S.chatSpeak;
   $('#chatSpeak').onchange = e => { X.S.chatSpeak = e.target.checked; X.persist(); if (e.target.checked) { const last = [...rows].reverse().find(r => r.sender !== 'client'); if (last) play(last); } };
-  $('#chatThread').onclick = e => { const b = e.target.closest('[data-play]'); if (b) play(rows.find(r => String(r.id) === b.dataset.play)); };
+  $('#chatThread').onclick = e => {
+    const g = e.target.closest('[data-chatgo]'); if (g) { closeChat(); X.go?.(g.dataset.chatgo); return; }
+    const b = e.target.closest('[data-play]'); if (b) play(rows.find(r => String(r.id) === b.dataset.play));
+  };
   renderCard();
 }
 const live = () => !!(X.cloud?.signedIn && X.S.cloud?.coach);
@@ -43,9 +69,10 @@ const coachName = () => (live() ? X.S.cloud.coach : 'QK').split(' ')[0];
 
 /** The Today card: shown when connected to a coach (or in preview with no server). */
 export function renderCard(unread = X?.S.chatUnread || 0) {
+  if ($('#chatFabDot')) $('#chatFabDot').hidden = !unread && !pendingNotes().length;
   const card = $('#chatCard'); if (!card || !X) return;
   card.hidden = !!X.cloud && !live();
-  card.innerHTML = `<span class="eyebrow">Questions?</span><b>Message ${esc(coachName())}</b><span class="muted small">Type or send a voice message, in any language. ${DEFAULT_NAME}, ${esc(coachName())}'s assistant, replies straight away; ${esc(coachName())} reads every chat.</span>${unread ? `<span class="chat-badge" aria-label="${unread} new">${unread}</span>` : ''}`;
+  card.innerHTML = `<span class="eyebrow">Questions?</span><b>Message ${esc(coachName())}</b><span class="muted small">Type or send a voice message, in any language. ${botName()}, ${esc(coachName())}'s assistant, replies straight away; ${esc(coachName())} reads every chat.</span>${unread ? `<span class="chat-badge" aria-label="${unread} new">${unread}</span>` : ''}`;
 }
 
 async function load() {
@@ -60,29 +87,42 @@ export async function checkReplies() {
   if (!live() || open) return;
   const before = X.S.chatUnread || 0;
   try { await load(); } catch { return; }
-  if ((X.S.chatUnread || 0) > before) { const last = [...rows].reverse().find(r => r.sender !== 'client'); X.toast(`${last?.sender === 'coach' ? coachName() : DEFAULT_NAME} replied: ${String(last?.body || '').slice(0, 80)}`); }
+  if ((X.S.chatUnread || 0) > before) { const last = [...rows].reverse().find(r => r.sender !== 'client'); X.toast(`${last?.sender === 'coach' ? coachName() : botName()} replied: ${String(last?.body || '').slice(0, 80)}`); }
 }
 
 function render() {
-  const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${DEFAULT_NAME}</span>` : '';
+  const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${botName()}</span>` : '';
   const body = $('#chatThread');
-  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}<p>${esc(r.body)}</p><time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
+  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}<p>${esc(r.body)}</p>${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
     : `<p class="muted small chat-empty">Ask anything about your food, training or plan, in any language. Type, or tap 🎤 and talk. Anything about pain, injuries, medicine or payments goes straight to ${esc(coachName())}.</p>`;
   const last = rows[rows.length - 1], waiting = Date.now() < waitUntil && last?.sender === 'client';
   // No reply yet (the server is busy or down): the message is safe, and QK sees every chat.
   const stale = !waiting && last?.sender === 'client' && Date.now() - Date.parse(last.created_at) > 45e3;
   $('#chatTyping').hidden = !waiting && !stale;
-  $('#chatTyping').textContent = waiting ? `${DEFAULT_NAME} is typing…` : `Sent. ${coachName()} sees every chat; you'll get a reply here.`;
+  $('#chatTyping').textContent = waiting ? `${botName()} is typing…` : `Sent. ${coachName()} sees every chat; you'll get a reply here.`;
   body.scrollTop = body.scrollHeight;
   // Voice replies on: read out each new reply once.
   if (X.S.chatSpeak && open) { const fresh = rows.filter(r => r.sender !== 'client' && !spoken.has(r.id) && Date.now() - Date.parse(r.created_at) < 120e3); fresh.forEach(r => spoken.add(r.id)); if (fresh.length) play(fresh[fresh.length - 1]); }
 }
+/** What Muhammad has noticed and not said yet. */
+function pendingNotes() {
+  try { return X?.coachCtx ? coachNotes(X.coachCtx(), new Set(X.S.assistSaid || [])) : []; } catch { return []; }
+}
+/** Says them in the chat, once each (the keys are kept, last 200). */
+function postNotes() {
+  const notes = pendingNotes(); if (!notes.length) return;
+  const now = new Date().toISOString();
+  notes.forEach((n, i) => rows.push({ id: `note${Date.now()}${i}`, sender: 'assistant', body: n.text, created_at: now, note: n.kind }));
+  X.S.assistSaid = [...(X.S.assistSaid || []), ...notes.map(n => n.key)].slice(-200); X.persist();
+  if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
+}
 async function openChat() {
   open = true; $('#chatSheet').hidden = false; $('#chatCoachName').textContent = coachName();
-  $('#chatNote').textContent = live() ? `${DEFAULT_NAME}, ${coachName()}'s assistant, replies straight away, in your language, from what the app knows about you. ${coachName()} reads every chat and replies himself when it matters.`
-    : `Preview on this phone. Once you're connected to your coach, ${DEFAULT_NAME}, QK's assistant, answers here straight away, in your language, and QK reads every chat.`;
+  $('#chatNote').textContent = live() ? `${botName()}, ${coachName()}'s assistant, replies straight away, in your language, from what the app knows about you. ${coachName()} reads every chat and replies himself when it matters.`
+    : `Preview on this phone. Once you're connected to your coach, ${botName()}, QK's assistant, answers here straight away, in your language, and QK reads every chat.`;
   try { await load(); } catch (e) { X.toast(`Couldn't load the chat: ${e.message}`); }
   rows.forEach(r => spoken.add(r.id)); // don't read out old messages on open
+  postNotes();
   render(); $('#chatText').focus();
   clearInterval(pollT); pollT = setInterval(async () => { if (!open || !live()) return; const n = rows.length; try { await load(); } catch {} if (rows.length !== n || $('#chatTyping').hidden === false) render(); }, 3000);
 }
@@ -92,6 +132,22 @@ async function send() {
   const text = $('#chatText').value.trim(); if (!text) return;
   $('#chatText').value = '';
   const mine = { id: 'local' + Date.now(), sender: 'client', body: text.slice(0, 2000), created_at: new Date().toISOString() };
+  // Everyday requests answered on the phone (js/assist.js): log food, today's workout, what to eat, how am I doing.
+  let nav = null;
+  const intent = needsQK(text) ? null : assistIntent(text);
+  if (intent && X.assistCtx) {
+    try {
+      const c = X.assistCtx();
+      if (intent === 'log-food') c.logged = X.logMeal(mealText(text)), c.food = X.assistCtx().food;
+      const a = assistAnswer(intent, c); if (a.reply) nav = { reply: a.reply, go: a.go, label: a.label };
+    } catch (e) { console.warn('assist', e); }
+  }
+  nav ||= needsQK(text) ? null : navIntent(text, { cycleOn: !!readFlags().cycleTracking });
+  if (nav) {
+    rows.push(mine, { id: 'nav' + Date.now(), sender: 'assistant', body: nav.reply, go: nav.go, goLabel: nav.label, created_at: new Date().toISOString() });
+    if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
+    return render();
+  }
   rows.push(mine); waitUntil = Date.now() + 45e3; render();
   if (!live()) return demoReply(text);
   try {

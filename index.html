@@ -163,6 +163,8 @@
   <section class="screen" id="body">
     <button type="button" class="back" data-home>‹ Today</button>
     <div class="page-head"><div><span class="eyebrow">Tools</span><h1 class="display h1">What do you need?</h1></div></div>
+    <h2 class="eyebrow tools-head" id="toolsFor">For you</h2>
+    <h2 class="eyebrow tools-head" id="toolsMore">More tools</h2>
     <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. QK learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
     <button type="button" class="tile" data-go="rehab"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-9-9.5C1.6 7.6 4.2 4 7.8 4c1.8 0 3.2 1 4.2 2.4C13 5 14.4 4 16.2 4 19.8 4 22.4 7.6 21 11.5 19 16.5 12 21 12 21z"/><path d="M9 12h6M12 9v6"/></svg></span><span><b>Rehab for a pain or injury</b><span>Back, shoulder, knee, ankle and more. A step-by-step exercise plan, with safety checks first.</span></span></button>
     <button type="button" class="tile" data-go="gait"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M8 4c2 0 3 2 3 4s-1 5-3 5-3-3-3-5 1-4 3-4zM16 9c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span><span><b>Test how you move</b><span>Walking and running, jump height, knee control.</span></span></button>
@@ -636,6 +638,7 @@
       <summary>Profile &amp; coach</summary>
       <div class="stack" style="margin-top:14px">
         <label class="field">Your name<input id="pName" placeholder="e.g. Sara" autocomplete="given-name"></label>
+        <label class="field">Your assistant's name<input id="pBotName" placeholder="Muhammad" maxlength="20" autocomplete="off"></label>
         <div class="grid2">
           <label class="field">Sex (body-fat formula)<select id="pSex"><option value="male">Male</option><option value="female">Female</option></select></label>
           <label class="field">Height (cm)<input id="pHeight" type="number" inputmode="decimal"></label>
@@ -742,6 +745,7 @@
   </section>
 </div>
 
+<button type="button" class="chat-fab" id="chatFab" aria-label="Chat with Muhammad. Tap to type, hold to talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="chat-fab-dot" id="chatFabDot" hidden></span></button>
 <div class="tabs">
   <nav aria-label="Main">
     <button type="button" class="on" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Today</button>
@@ -965,6 +969,7 @@
   <span class="orb-slot" data-size="132"></span>
   <h1 class="big"><i>SHRED</i></h1>
   <p id="obIntro">Your coach in your pocket. QK watches your form, counts your reps and talks you through every set.</p>
+  <div class="ob-progress" id="obProgress" hidden><span id="obStepText">Step 2 of 6</span><i><b id="obBar"></b></i></div>
   <div class="ob" id="ob1">
     <label class="field" id="welcomeNameWrap" style="width:100%;text-align:left">What should QK call you?<input id="welcomeName" placeholder="Your first name" autocomplete="given-name"></label>
     <button class="cta" type="button" id="welcomeBtn">Next</button>
@@ -973,35 +978,44 @@
     <div class="about" id="aboutYou"></div>
     <button class="cta" type="button" id="aboutNext">Next</button>
   </div>
+  <div class="ob" id="obBody" hidden>
+    <h2 class="display h2">Your height and weight</h2>
+    <p class="note" style="margin:0">QK uses these to work out how much you should eat.</p>
+    <div class="ob-unit"><b>Height</b><span class="seg" role="group" aria-label="Height unit"><button type="button" data-hu="cm" class="on" aria-pressed="true">cm</button><button type="button" data-hu="ftin" aria-pressed="false">ft + in</button></span></div>
+    <div class="ob-row" id="obHcm"><label class="field">cm<input id="obHeightCm" type="number" inputmode="decimal" min="120" max="230" placeholder="e.g. 175"></label></div>
+    <div class="ob-row" id="obHft" hidden><label class="field">ft<input id="obHeightFt" type="number" inputmode="numeric" min="3" max="7" placeholder="5"></label><label class="field">in<input id="obHeightIn" type="number" inputmode="numeric" min="0" max="11" placeholder="9"></label></div>
+    <div class="ob-unit"><b>Weight</b><span class="seg" role="group" aria-label="Weight unit"><button type="button" data-wu="kg" class="on" aria-pressed="true">kg</button><button type="button" data-wu="lb" aria-pressed="false">lb</button></span></div>
+    <div class="ob-row"><label class="field"><span id="obWeightUnit">kg</span><input id="obWeight" type="number" inputmode="decimal" min="30" max="660" placeholder="e.g. 75"></label></div>
+    <p class="err small" id="obBodyErr" role="alert" hidden></p>
+    <button class="cta" type="button" id="obBodyNext">Next</button>
+    <button class="linkbtn" type="button" id="obBodySkip">Skip for now</button>
+  </div>
+  <div class="ob" id="obActivity" hidden>
+    <h2 class="display h2">How active is a normal day?</h2>
+    <p class="note" style="margin:0">Not counting workouts. Just your everyday walking and moving.</p>
+    <div class="ob-pick" id="obSteps" role="group" aria-label="How active is a normal day?"></div>
+  </div>
   <div class="ob" id="ob2" hidden>
-    <h2 class="display h2">What do you want help with first?</h2>
-    <div class="ob-pick" role="group" aria-label="What do you want help with first?">
-      <button type="button" data-focus="train"><b>Get stronger and fitter</b><span>Workouts with live form coaching</span></button>
-      <button type="button" data-focus="recover"><b>Rehab for a pain or injury</b><span>A step-by-step exercise plan, with safety checks first</span></button>
-      <button type="button" data-focus="calm"><b>Feel calmer and sleep better</b><span>Breathing, Quran and dua</span></button>
-    </div>
-    <p class="note" style="margin:0">Everything else stays one tap away.</p>
+    <h2 class="display h2">What's your main focus?</h2>
+    <p class="note" style="margin:0">You still get training, food and mind support. This decides what comes first.</p>
+    <div class="ob-pick" id="obAreas" role="group" aria-label="What's your main focus?"></div>
   </div>
   <div class="ob" id="obGoal" hidden>
     <h2 class="display h2">What's your goal?</h2>
     <p class="note" style="margin:0">QK picks your program. You can change it any time on the Train tab.</p>
     <div class="ob-pick ob-goals" id="obGoals" role="group" aria-label="What's your goal?"></div>
   </div>
-  <div class="ob" id="obExp" hidden>
-    <h2 class="display h2">How long have you been lifting weights?</h2>
-    <div class="ob-pick" role="group" aria-label="How long have you been lifting weights?">
-      <button type="button" data-exp="new"><b>New, or under 6 months</b><span>QK starts you on the basics and adds weight every session</span></button>
-      <button type="button" data-exp="trained"><b>6 months or more</b><span>QK gives you a full program for your goal</span></button>
-    </div>
-  </div>
   <div class="ob" id="ob3" hidden>
-    <h2 class="display h2">Which days will you train?</h2>
-    <p class="note" style="margin:0" id="obDaysNote">Pick the days you can really make. People who plan their days are far more likely to keep going.</p>
+    <h2 class="display h2">Your plan</h2>
+    <div class="ob-plan" id="obPlan"></div>
+    <p class="note" style="margin:0" id="obDaysNote">Pick the days you can really make.</p>
     <div class="days" id="obDays"></div>
     <details class="ob-know" id="obKnowWrap" hidden><summary>I know my numbers <span class="muted small">(optional)</span></summary>
       <p class="muted small" style="margin:6px 0">Your usual weight and reps on the big lifts. QK fills in day 1 from these. Leave it and QK finds your weights with a light first set.</p>
       <div class="stack" id="obKnow"></div></details>
-    <button class="cta" type="button" id="obDone">Done</button>
+    <label class="field" style="width:100%;text-align:left">Email, to save your plan<input id="welcomeEmail" type="email" inputmode="email" placeholder="you@example.com" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
+    <p class="err small" id="welcomeErr" role="alert" hidden></p>
+    <button class="cta" type="button" id="obDone">Start</button>
     <button class="linkbtn" type="button" id="obSkip">Skip for now</button>
   </div>
   <p class="note">Camera footage is analysed on your phone and never uploaded.</p>
