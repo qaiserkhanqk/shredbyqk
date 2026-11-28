@@ -236,7 +236,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   { const vp = await p.textContent('#foodPlan');
     check('voice plan: built from their words, with what QK heard', /QK heard/.test(vp) && /no beef/.test(vp) && /3 meals a day/.test(vp) && (await p.$$('#foodPlan .plan-meal')).length === 3, vp.slice(0, 300));
     check('voice plan: no beef anywhere in it', !/beef/i.test(vp.replace(/no beef/gi, ''))); }
-  await p.click('#foodPlan [data-plan=edit]'); await p.waitForTimeout(150);
+  // Back to a blank questionnaire for the checks below (they start from the default answers).
+  await p.evaluate(() => { const F = window.__shred.S.food; delete F.plan; delete F.planAnswers; delete F.planHeard; localStorage.setItem('shred_qk_v1', JSON.stringify(window.__shred.S)); });
+  await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
   await p.click('#foodPlan [data-pdiet=nobeef]');
   await p.click('#foodPlan [data-plike="breakfast|cornflakes"]');
   for (const k of ['paratha', 'bread', 'peanutButter']) await p.click(`#foodPlan [data-plike="breakfast|${k}"]`); // untick: cereal, eggs and roti mornings
