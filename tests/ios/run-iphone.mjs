@@ -161,6 +161,66 @@ async function goTool(id, waitMs = 500) {
   if (await visible('[data-go=body]') && id !== 'body') { await tap('[data-go=body]', 300); if (await visible(sel)) return tap(sel, waitMs); }
   fallbacks.push(`${sel} (tile not on screen)`); await run(q => document.querySelector(q).click(), sel); await sleep(waitMs);
 }
+// Performance lab (3D biomechanics) and Injury rehab, worked through on the phone, with screenshots for the owner.
+const SHOTS = process.env.SHOTS_DIR || 'docs/test-logs/ios-shots';
+async function shot(name) { try { fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(await wd('GET', s('/screenshot')), 'base64')); } catch (e) { say(`note screenshot ${name} failed: ${e.message}`); } }
+async function labRehab() {
+  section('Performance lab (3D biomechanics) on the iPhone');
+  await resetSite(); await navigate(APP, 'lab'); await waitFor(() => exists('#welcomeBtn'), 15000);
+  await finishSignup({ area: 'performance' }); await sleep(1200);
+  check('athlete sign-up: the sport picker opens by itself', await run(() => [...document.querySelectorAll('.sheet-wrap')].some(x => !x.hidden)));
+  await shot('lab-0-athlete-sport');
+  await run(() => document.querySelectorAll('.sheet-wrap').forEach(x => { x.hidden = true; }));
+  await goTool('lab', 600);
+  check('lab: filming guide and 4 camera slots', (await count$('.lab-cams input[type=file]')) === 4 && /not 3D/.test(await text('#lab')));
+  await run(() => window.scrollTo(0, 0)); await shot('lab-1-setup');
+  await tap('#labDemo', 800);
+  await waitFor(() => visible('#labResult'), 30000);
+  const lt = await text('#labResult');
+  check('lab demo: cameras synced by the movement', /Synced by the movement/.test(lt), lt.slice(0, 200));
+  check('lab demo: 3D measurements (knee bend, hips, trunk)', /Knee bend/.test(lt) && (await count$('#labTable .lab-row:not(.head)')) >= 5, `${await count$('#labTable .lab-row:not(.head)')} rows`);
+  check('lab demo: what QK found (flags) in plain words', (await text('#labFlags')).trim().length > 20, (await text('#labFlags')).slice(0, 200));
+  const drawn = () => run(() => { const c = document.querySelector('#labCanvas'); if (!c || !c.width) return null; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 997) h = (h * 31 + d[i]) >>> 0; return d.some(x => x) ? h : null; });
+  const f1 = await drawn();
+  check('lab demo: 3D skeleton drawn on the phone', f1 != null);
+  await run(() => document.querySelector('#labResult').scrollIntoView({ block: 'start' })); await shot('lab-2-3d-result');
+  await fill('#labScrub', '60'); await sleep(400);
+  const f2 = await drawn();
+  check('lab demo: scrubbing moves the skeleton (a different frame)', f2 != null && f2 !== f1);
+  // Turn the 3D view: a drag on the canvas.
+  await run(() => { const c = document.querySelector('#labCanvas'); c.setPointerCapture = () => {}; /* a scripted pointer can't be captured */ const r = c.getBoundingClientRect(), mk = (t, x) => new PointerEvent(t, { bubbles: true, clientX: r.left + x, clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'touch', isPrimary: true });
+    c.dispatchEvent(mk('pointerdown', r.width * 0.3)); c.dispatchEvent(mk('pointermove', r.width * 0.55)); c.dispatchEvent(mk('pointermove', r.width * 0.8)); c.dispatchEvent(mk('pointerup', r.width * 0.8)); });
+  await sleep(300);
+  const f3 = await drawn();
+  check('lab demo: dragging turns the 3D view', f3 != null && f3 !== f2);
+  await shot('lab-3-turned');
+  await run(() => document.querySelector('#labFlags').scrollIntoView({ block: 'start' })); await shot('lab-4-findings');
+  check('lab demo: saved to the athlete history without any video', await run(() => { const l = JSON.parse(localStorage.getItem('shred_qk_v1') || '{}').lab || []; return l.length >= 1 && !('frames' in l[l.length - 1]); }));
+
+  section('Athlete Combine on the iPhone');
+  await goTool('combine', 600);
+  check('combine: the tests are listed', (await text('#combineRoot')).trim().length > 40, (await text('#combineRoot')).slice(0, 160));
+  await run(() => window.scrollTo(0, 0)); await shot('combine-1');
+
+  section('Injury rehab on the iPhone');
+  await goTool('rehab', 600);
+  await tap('[data-area=Knee]', 300); await tap('[data-cond=pfp]', 500);
+  await shot('rehab-1-safety');
+  const rows = await count$('#flagList .flag-q');
+  check('rehab: safety check questions first', rows >= 3, `${rows} questions`);
+  await run(() => { for (const r of document.querySelectorAll('#flagList .flag-q')) { const dx = r.getAttribute('data-i') === 'dx'; r.querySelector(dx ? '[data-v="1"]' : '[data-v="0"]').click(); } });
+  await tap('#safetyGo', 500);
+  check('rehab: movement check after the safety check', /Step 2 of 3/.test(await text('#rsheetBody')));
+  await fill('#act0', 'Walking downstairs'); await tap('#aSettle [data-v=nextDay]', 200); await tap('#seePlan', 500);
+  const plan = await text('#rsheetBody');
+  check('rehab: a phased plan with a gentle start', /Step 3 of 3/.test(plan) && /Gentle start/.test(plan), plan.slice(0, 200));
+  await shot('rehab-2-plan');
+  await tap('#startPlan', 600);
+  check('rehab: programme at phase 1 with exercises', /phase 1 of 3/i.test(await text('#rehabActive')) && (await count$('#rehabActive [data-train]')) >= 4);
+  check('rehab: phase goals listed (what unlocks phase 2)', (await count$('#rehabActive .crit')) >= 3);
+  await run(() => window.scrollTo(0, 0)); await shot('rehab-3-programme');
+  check('rehab: Today now leads with the rehab session', await run(() => { document.querySelector('.tabs [data-tab=today]').click(); return true; }) && /Rehab/.test(await text('#nextCard')), (await text('#nextCard')).slice(0, 120));
+}
 // Every part of the combined app opens on the real iPhone: the screen shows, has content, fits the width,
 // and throws no JavaScript error.
 async function allScreens() {
@@ -533,7 +593,7 @@ async function mobileLayout() {
     check('the app loaded over HTTPS with the local certificate trusted (secure context)', env.secure === true && /Shred/i.test(env.title + (await text('body')).slice(0, 2000)), JSON.stringify(env));
     check('Web Crypto (crypto.subtle) is available', env.crypto === true);
     if (!env.secure) throw new Error('not a secure context: the certificate is not trusted on the iPhone');
-    for (const [name, fn] of [['all screens', allScreens], ['cycle e2e', cycleE2E], ['pregnancy', pregnancy], ['companion', companion], ['adjust', adjust], ['privacy', privacy], ['mobile layout', mobileLayout]].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n))) {
+    for (const [name, fn] of [['all screens', allScreens], ['lab and rehab', labRehab], ['cycle e2e', cycleE2E], ['pregnancy', pregnancy], ['companion', companion], ['adjust', adjust], ['privacy', privacy], ['mobile layout', mobileLayout]].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n))) {
       try { await fn(); } catch (e) { check(`${name}: run completed`, false, e.message); try { await wd('POST', s('/alert/accept'), {}); } catch { /* no dialog */ } }
     }
   } catch (e) { check('run completed', false, e.message); }

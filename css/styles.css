@@ -1328,3 +1328,5 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .plan-mic { min-width: 48px; font-size: 1.2rem; }
 .plan-mic.listening { background: var(--z2); color: #fff; }
 .plan-heard { padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px dashed var(--line); }
+.chat-fab { transition: transform .22s ease, opacity .22s ease; }
+.chat-fab.away { transform: translateY(140px); opacity: 0; pointer-events: none; }

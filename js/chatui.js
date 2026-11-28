@@ -42,6 +42,15 @@ export function initChat(x) {
     fab.addEventListener('click', e => { if (held) return e.preventDefault(); if (!open) openChat(); });
     fab.addEventListener('contextmenu', e => e.preventDefault());
   }
+  // Reading: the button slides away while scrolling down (so it never covers text) and comes back on scroll up or at the end.
+  if (fab) {
+    let lastY = scrollY;
+    addEventListener('scroll', () => {
+      const y = scrollY, atEnd = innerHeight + y >= document.scrollingElement.scrollHeight - 40;
+      if (Math.abs(y - lastY) < 8) return;
+      fab.classList.toggle('away', y > lastY && y > 80 && !atEnd); lastY = y;
+    }, { passive: true });
+  }
   // Pull the chat down to close it (from the grab bar or the header).
   const sheet = $('#chatSheet .chat-sheet');
   if (sheet) {
