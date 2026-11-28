@@ -100,20 +100,32 @@ const PLACES = [
   ['body', 'All tools', /\b(all tools|tools|features|what can (you|this app|the app) do)\b/i, 'Tap Today, then All tools.'],
 ];
 // Only when they're asking to go somewhere or how to do something; a normal chat message goes to Muhammad as usual.
+// Urdu script and Hindi (Devanagari): place words and "where / how / open", checked without \b.
+const PLACES_NL = [
+  ['food', /(کھانا|کھانے|خوراک|کیلوری|खाना|भोजन|कैलोरी)/], ['reader', /(قرآن|سورہ|सूरह|क़ुरान|कुरान)/],
+  ['train', /(ورک\s*آؤٹ|ورزش|वर्कआउट|कसरत|व्यायाम)/], ['calm', /(سکون|نیند|सुकून|नींद|सांस|साँस)/],
+  ['rehab', /(ری\s*ہیب|فزیو|रिहैब|फिजियो)/], ['progress', /(پروفائل|سیٹنگ|प्रोफ़ाइल|प्रोफाइल|सेटिंग)/],
+];
+const ASKS_WAY_NL = /(کہاں|کیسے|کھولو|کھولیں|دکھاؤ|दिखाओ|कहाँ|कहां|कैसे|खोलो|खोलें)/;
+const OPEN_IT = { ur: l => `نیچے والا بٹن دبائیں، ${l} کھل جائے گا۔`, roman: l => `Neeche wala button dabayein, ${l} khul jayega.`, hi: l => `नीचे वाला बटन दबाएँ, ${l} खुल जाएगा।` };
 const ASKS_WAY = /\b(where|how (do|can) i|take me|go to|open|show me|find|i want to|i wanna|want to|can i|help me (find|use)|kahan|kahaan|kaise|kaisay|kholo|khol do|dikhao)\b|کہاں|کیسے/i;
 /**
  * @param {string} text the client's message
- * @param {{cycleOn?: boolean}} [opt]
+ * @param {{cycleOn?: boolean, lang?: 'en'|'ur'|'roman'|'hi'}} [opt]
  * @returns {null | {go: string, label: string, reply: string}}
  */
-export function navIntent(text, { cycleOn = false } = {}) {
+export function navIntent(text, { cycleOn = false, lang = 'en' } = {}) {
   const t = String(text || '').trim(); if (!t || t.length > 160) return null;
+  const say = r => (lang !== 'en' && OPEN_IT[lang] ? { ...r, reply: OPEN_IT[lang](r.label) } : r);
+  if (ASKS_WAY_NL.test(t) || t.split(/\s+/).length <= 2) {
+    for (const [go, re] of PLACES_NL) if (re.test(t)) { const p = PLACES.find(x => x[0] === go); return say({ go, label: p[1], reply: p[3] }); }
+  }
   const short = t.split(/\s+/).length <= 3;
   if (!ASKS_WAY.test(t) && !short) return null;
   for (const [go, label, re, reply] of PLACES) {
     if (!re.test(t)) continue;
-    if (go === 'cycle' && !cycleOn) return { go: 'progress', label: 'Me', reply: 'Period tracking is off. Tap Me, then Profile, and turn on period tracking. A Cycle tab then appears at the bottom.' };
-    return { go, label, reply };
+    if (go === 'cycle' && !cycleOn) return say({ go: 'progress', label: 'Me', reply: 'Period tracking is off. Tap Me, then Profile, and turn on period tracking. A Cycle tab then appears at the bottom.' });
+    return say({ go, label, reply });
   }
   return null;
 }

@@ -1,0 +1,58 @@
+// Muhammad's on-phone replies in the client's language: English, Urdu (Urdu script), Roman Urdu and Hindi.
+// The language is the one the client wrote in (js/chatbot.js langOf, plus Devanagari → Hindi).
+// NOTE for the product owner: these translations were written by Claude and need a native Urdu and Hindi speaker's
+// check before launch (tone, everyday words). Numbers stay in Western digits so kcal and grams are easy to read.
+import { langOf } from './chatbot.js';
+
+/** 'en' | 'ur' | 'roman' | 'hi' */
+export function replyLang(text) {
+  const t = String(text || '');
+  if (/[ऀ-ॿ]/.test(t)) return 'hi';
+  const l = langOf(t);
+  return l === 'ur' || l === 'roman' ? l : 'en';
+}
+
+const P = {
+  kcalLeft: { en: k => `${k} kcal left today`, ur: k => `آج ${k} کیلوریز باقی ہیں`, roman: k => `aaj ${k} kcal baqi hain`, hi: k => `आज ${k} kcal बाकी हैं` },
+  kcalOver: { en: k => `${k} kcal over today's target`, ur: k => `آج ہدف سے ${k} کیلوریز زیادہ`, roman: k => `aaj target se ${k} kcal zyada`, hi: k => `आज लक्ष्य से ${k} kcal ज़्यादा` },
+  proteinToGo: { en: g => `${g} g protein still to go`, ur: g => `${g} گرام پروٹین ابھی باقی ہے`, roman: g => `${g} g protein abhi baqi hai`, hi: g => `${g} ग्राम प्रोटीन अभी बाकी है` },
+  proteinDone: { en: () => 'your protein is done for today', ur: () => 'آج کا پروٹین پورا ہو گیا', roman: () => 'aaj ka protein poora ho gaya', hi: () => 'आज का प्रोटीन पूरा हो गया' },
+  and: { en: ', and ', ur: '، اور ', roman: ', aur ', hi: ', और ' },
+  noTargets: { en: 'Add your height, weight and age in Food > Your targets and I\'ll tell you exactly how much to eat.', ur: 'فوڈ میں اپنا قد، وزن اور عمر ڈالیں، پھر میں بتاؤں گا کہ کتنا کھانا ہے۔', roman: 'Food mein apna qad, wazan aur umar daalein, phir main bataunga kitna khana hai.', hi: 'Food में अपनी लंबाई, वज़न और उम्र डालें, फिर मैं बताऊँगा कि कितना खाना है।' },
+  planSays: { en: (m, it) => ` For ${m}, your plan says: ${it}.`, ur: (m, it) => ` ${m} کے لیے آپ کا پلان: ${it}۔`, roman: (m, it) => ` ${m} ke liye aap ka plan: ${it}.`, hi: (m, it) => ` ${m} के लिए आपका प्लान: ${it}।` },
+  logged: { en: (x, k, g) => `Logged: ${x}. About ${k} kcal and ${g} g protein.`, ur: (x, k, g) => `لکھ دیا: ${x}۔ تقریباً ${k} کیلوریز اور ${g} گرام پروٹین۔`, roman: (x, k, g) => `Likh diya: ${x}. Taqreeban ${k} kcal aur ${g} g protein.`, hi: (x, k, g) => `लिख दिया: ${x}। लगभग ${k} kcal और ${g} ग्राम प्रोटीन।` },
+  notFound: { en: x => `I couldn't find ${x} in the food list. Try the dish name the way you'd say it, like "2 roti and chicken karahi", or search it in Food.`, ur: x => `${x} کھانے کی فہرست میں نہیں ملا۔ ڈش کا نام ایسے لکھیں جیسے بولتے ہیں، جیسے "2 روٹی اور چکن کڑاہی"، یا فوڈ میں ڈھونڈیں۔`, roman: x => `${x} khane ki list mein nahi mila. Dish ka naam aise likhein jaise bolte hain, jaise "2 roti aur chicken karahi", ya Food mein dhoondein.`, hi: x => `${x} खाने की सूची में नहीं मिला। डिश का नाम वैसे लिखें जैसे बोलते हैं, जैसे "2 roti aur chicken karahi", या Food में खोजें।` },
+  partMissing: { en: x => ` I couldn't find ${x}, so add that in Food.`, ur: x => ` ${x} نہیں ملا، وہ فوڈ میں ڈال دیں۔`, roman: x => ` ${x} nahi mila, woh Food mein daal dein.`, hi: x => ` ${x} नहीं मिला, उसे Food में डाल दें।` },
+  that: { en: 'that', ur: 'یہ', roman: 'yeh', hi: 'यह' },
+  noProgram: { en: 'You don\'t have a program yet. Tap Train and pick one, or tell me your goal.', ur: 'ابھی آپ کا کوئی پروگرام نہیں۔ Train پر جا کر ایک چنیں، یا مجھے اپنا مقصد بتائیں۔', roman: 'Abhi aap ka koi program nahi. Train par ja kar ek chunein, ya mujhe apna goal batayein.', hi: 'अभी आपका कोई प्रोग्राम नहीं है। Train पर जाकर एक चुनें, या मुझे अपना लक्ष्य बताएँ।' },
+  trainedAlready: { en: (n, d) => `You've already trained today: ${n}. Rest and eat well; your next session is ${d}.`, ur: (n, d) => `آج آپ ٹریننگ کر چکے ہیں: ${n}۔ آرام کریں اور اچھا کھائیں؛ اگلا سیشن ${d}۔`, roman: (n, d) => `Aaj aap training kar chuke hain: ${n}. Aaram karein aur acha khayein; agla session ${d}.`, hi: (n, d) => `आज आप ट्रेनिंग कर चुके हैं: ${n}। आराम करें और अच्छा खाएँ; अगला सेशन ${d}।` },
+  nextDayFallback: { en: 'on your next training day', ur: 'اگلے ٹریننگ والے دن', roman: 'agle training wale din', hi: 'अगले ट्रेनिंग वाले दिन' },
+  workoutHead: { en: (rest, n, m) => `${rest ? 'Today is a rest day, but here\'s your next session if you want it' : 'Today'}: ${n}, about ${m} minutes.`, ur: (rest, n, m) => `${rest ? 'آج آرام کا دن ہے، لیکن اگر چاہیں تو اگلا سیشن یہ ہے' : 'آج'}: ${n}، تقریباً ${m} منٹ۔`, roman: (rest, n, m) => `${rest ? 'Aaj aaram ka din hai, lekin chahein to agla session yeh hai' : 'Aaj'}: ${n}, taqreeban ${m} minute.`, hi: (rest, n, m) => `${rest ? 'आज आराम का दिन है, लेकिन चाहें तो अगला सेशन यह है' : 'आज'}: ${n}, लगभग ${m} मिनट।` },
+  formCheck: { en: 'QK checks your form on camera.', ur: 'QK کیمرے پر آپ کی فارم چیک کرتا ہے۔', roman: 'QK camera par aap ki form check karta hai.', hi: 'QK कैमरे पर आपका फ़ॉर्म चेक करता है।' },
+  tTraining: { en: 'Training', ur: 'ٹریننگ', roman: 'Training', hi: 'ट्रेनिंग' },
+  tFood: { en: 'Food', ur: 'کھانا', roman: 'Khana', hi: 'खाना' },
+  tMind: { en: 'Mind', ur: 'ذہن', roman: 'Zehan', hi: 'मन' },
+  trainDone: { en: n => `done (${n}). Well done.`, ur: n => `ہو گئی (${n})۔ شاباش۔`, roman: n => `ho gayi (${n}). Shabash.`, hi: n => `हो गई (${n})। शाबाश।` },
+  trainRest: { en: 'rest day. A walk is plenty.', ur: 'آرام کا دن۔ تھوڑی سی واک کافی ہے۔', roman: 'aaram ka din. Thodi si walk kaafi hai.', hi: 'आराम का दिन। थोड़ी सी सैर काफ़ी है।' },
+  trainToday: { en: (n, m) => `${n}, about ${m} minutes.`, ur: (n, m) => `${n}، تقریباً ${m} منٹ۔`, roman: (n, m) => `${n}, taqreeban ${m} minute.`, hi: (n, m) => `${n}, लगभग ${m} मिनट।` },
+  trainNone: { en: 'pick a program on the Train tab.', ur: 'Train میں ایک پروگرام چنیں۔', roman: 'Train mein ek program chunein.', hi: 'Train में एक प्रोग्राम चुनें।' },
+  mindDefault: { en: 'three minutes of calm breathing.', ur: 'تین منٹ آرام سے سانس لیں۔', roman: 'teen minute aaram se saans lein.', hi: 'तीन मिनट आराम से साँस लें।' },
+  oneFix: { en: 'One thing to fix', ur: 'ایک چیز ٹھیک کرنی ہے', roman: 'Ek cheez theek karni hai', hi: 'एक चीज़ ठीक करनी है' },
+  fixHead: { en: 'Here\'s what to fix:', ur: 'یہ ٹھیک کرنا ہے:', roman: 'Yeh theek karna hai:', hi: 'यह ठीक करना है:' },
+  onTrack: { en: 'You\'re on track: sessions, food and check-ins all look right. Keep going.', ur: 'آپ ٹھیک جا رہے ہیں: سیشن، کھانا اور چیک اِن سب درست ہیں۔ جاری رکھیں۔', roman: 'Aap theek ja rahe hain: session, khana aur check-in sab sahi hain. Jaari rakhein.', hi: 'आप सही चल रहे हैं: सेशन, खाना और चेक-इन सब ठीक हैं। लगे रहिए।' },
+  // corrections
+  cRehab: { en: n => `Do your ${n} check-in first. It tells QK if yesterday's load was right before you do more.`, ur: n => `پہلے اپنا ${n} چیک اِن کریں۔ اس سے QK کو پتا چلتا ہے کہ کل کا بوجھ ٹھیک تھا۔`, roman: n => `Pehle apna ${n} check-in karein. Is se QK ko pata chalta hai ke kal ka load theek tha.`, hi: n => `पहले अपना ${n} चेक-इन करें। इससे QK को पता चलता है कि कल का लोड ठीक था।` },
+  cBehind: { en: (d, g) => `You've done ${d} of ${g} sessions this week and you're behind. Today's session gets you back on track.`, ur: (d, g) => `اس ہفتے ${g} میں سے ${d} سیشن ہوئے، آپ پیچھے ہیں۔ آج کا سیشن آپ کو واپس ٹریک پر لے آئے گا۔`, roman: (d, g) => `Is hafte ${g} mein se ${d} session hue, aap peeche hain. Aaj ka session aap ko wapas track par le aayega.`, hi: (d, g) => `इस हफ़्ते ${g} में से ${d} सेशन हुए, आप पीछे हैं। आज का सेशन आपको वापस ट्रैक पर ले आएगा।` },
+  cOver: { en: k => `You're ${k} kcal over today. No need to make up for it: just keep tomorrow on target.`, ur: k => `آج آپ ${k} کیلوریز زیادہ ہیں۔ پریشان نہ ہوں: بس کل ہدف پر رہیں۔`, roman: k => `Aaj aap ${k} kcal zyada hain. Pareshan na hon: bas kal target par rahein.`, hi: k => `आज आप ${k} kcal ज़्यादा हैं। चिंता न करें: बस कल लक्ष्य पर रहें।` },
+  cProtein: { en: (e, t) => `Protein is low: ${e} of ${t} g. Add a protein-heavy dinner (chicken, eggs, daal, yoghurt).`, ur: (e, t) => `پروٹین کم ہے: ${t} میں سے ${e} گرام۔ رات کے کھانے میں پروٹین بڑھائیں (چکن، انڈے، دال، دہی)۔`, roman: (e, t) => `Protein kam hai: ${t} mein se ${e} g. Raat ke khane mein protein barhayein (chicken, anday, daal, dahi).`, hi: (e, t) => `प्रोटीन कम है: ${t} में से ${e} ग्राम। रात के खाने में प्रोटीन बढ़ाएँ (चिकन, अंडे, दाल, दही)।` },
+  cNothing: { en: 'Nothing logged today. Tell me what you ate, like "add 2 roti and daal", and I\'ll log it.', ur: 'آج کچھ نہیں لکھا۔ مجھے بتائیں کیا کھایا، جیسے "2 روٹی اور دال"، میں لکھ دوں گا۔', roman: 'Aaj kuch nahi likha. Mujhe batayein kya khaya, jaise "2 roti aur daal", main likh dunga.', hi: 'आज कुछ नहीं लिखा। मुझे बताएँ क्या खाया, जैसे "2 roti aur daal", मैं लिख दूँगा।' },
+  cWeigh: { en: d => `No weigh-in for ${d} days. Weigh yourself tomorrow morning so QK can keep your food targets right.`, ur: d => `${d} دن سے وزن نہیں کیا۔ کل صبح وزن کریں تاکہ QK آپ کے کھانے کے ہدف درست رکھے۔`, roman: d => `${d} din se wazan nahi kiya. Kal subah wazan karein taa ke QK aap ke khane ke target sahi rakhe.`, hi: d => `${d} दिन से वज़न नहीं किया। कल सुबह वज़न करें ताकि QK आपके खाने के लक्ष्य सही रखे।` },
+};
+/** A phrase in the client's language (English if a translation is missing). */
+export function T(lang, key, ...args) {
+  const e = P[key]; if (!e) return key;
+  const v = e[lang] ?? e.en;
+  return typeof v === 'function' ? v(...args) : v;
+}
+export const PHRASE_KEYS = Object.keys(P);
+export const LANGS = ['en', 'ur', 'roman', 'hi'];

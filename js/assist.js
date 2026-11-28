@@ -7,6 +7,7 @@
 // Anything else (and anything about pain, medicine or payments, js/chatbot.js needsQK) goes to Muhammad/QK as before.
 // Pure: the app passes in a context object; tested by tests/assist.test.mjs.
 
+import { T } from './assist-i18n.js';
 const has = (re, t) => re.test(t);
 const LOG = /^\s*(please\s+)?(add|log|track|i\s+(just\s+)?(ate|had)|i'?ve\s+(eaten|had)|ate|had|maine|mainay|main\s+ne)\b/i;
 const FOOD = /\b(what (do|should|can) i (need to )?eat|what('?s| is) for (breakfast|lunch|dinner|iftar|sehri|suhoor)|how (many|much) (calories|kcal|protein)|calories (left|remaining)|protein (left|remaining)|diet plan|my diet|what to eat|kya khaun|kya khana|kya khaana)\b/i;
@@ -14,10 +15,21 @@ const WORKOUT = /\b((show|give|tell)( me)? (my |today'?s |the )?(workout|trainin
 const TODAY = /\b(what('?s| is) for today|what do i (need to )?do today|what do i need for today|my plan for today|plan for today|what'?s (my|the) plan|aaj kya (karna|hai)|aaj ka plan)\b/i;
 const CHECK = /\b(how am i doing|am i on track|what am i doing wrong|where am i going wrong|kaisa chal raha|theek ja raha)\b/i;
 
+const LOG_NL = /^\s*(میں\s*نے|مینے|मैंने|मैने)\s*/;
+const ATE_END = /\s*(khaya|khayi|khaye|khaaye|kha liya|kha liye|کھایا|کھائی|کھائے|کھا لیا|खाया|खाई|खाए|खा लिया)\s*[.!۔।]?\s*$/i;
+const WORKOUT_NL = /(ورک\s*آؤٹ|ورزش|وَرزش|वर्कआउट|कसरत|व्यायाम)/;
+const FOOD_NL = /(کیا\s*کھاؤں|کیا\s*کھانا|کتنی\s*کیلوریز|کتنا\s*پروٹین|क्या\s*खाऊँ|क्या\s*खाऊं|क्या\s*खाना|कितनी\s*कैलोरी|कितना\s*प्रोटीन)/;
+const TODAY_NL = /(آج\s*کیا|آج\s*کا\s*پلان|आज\s*क्या|आज\s*का\s*प्लान)/;
+const CHECK_NL = /(کیسا\s*چل\s*رہا|کیا\s*غلط|कैसा\s*चल\s*रहा|क्या\s*गलत)/;
 /** The request a message makes, or null. */
 export function assistIntent(text) {
   const t = String(text || '').trim(); if (!t || t.length > 200) return null;
   if (has(LOG, t) && t.replace(LOG, '').trim().length > 1) return 'log-food';
+  if (LOG_NL.test(t) && ATE_END.test(t) && t.replace(LOG_NL, '').replace(ATE_END, '').trim().length > 1) return 'log-food';
+  if (WORKOUT_NL.test(t)) return 'workout';
+  if (FOOD_NL.test(t)) return 'food';
+  if (TODAY_NL.test(t)) return 'today';
+  if (CHECK_NL.test(t)) return 'check';
   if (has(WORKOUT, t)) return 'workout';
   if (has(FOOD, t)) return 'food';
   if (has(TODAY, t)) return 'today';
@@ -25,74 +37,76 @@ export function assistIntent(text) {
   return null;
 }
 /** The meal words after "add / I ate / maine". */
-export const mealText = text => String(text || '').trim().replace(LOG, '').replace(/^\s*(a|an|some|the)\s+/i, '').replace(/\s+(today|for (breakfast|lunch|dinner))\s*$/i, '').trim();
+export const mealText = text => String(text || '').trim().replace(LOG, '').replace(LOG_NL, '').replace(ATE_END, '').replace(/^\s*(a|an|some|the)\s+/i, '').replace(/\s+(today|for (breakfast|lunch|dinner))\s*$/i, '').trim();
 
 const n = x => Math.round(x).toLocaleString('en-GB');
-function foodLine(f) {
-  if (!f?.target) return 'Add your height, weight and age in Food > Your targets and I\'ll tell you exactly how much to eat.';
+function foodLine(f, L = 'en') {
+  if (!f?.target) return T(L, 'noTargets');
   const kl = f.target.kcal - f.eaten.kcal, pl = f.target.protein - f.eaten.protein;
-  const left = kl >= 0 ? `${n(kl)} kcal left today` : `${n(-kl)} kcal over today's target`;
-  return `${left}, and ${pl > 0 ? `${n(pl)} g protein still to go` : 'your protein is done for today'}.`;
+  const left = kl >= 0 ? T(L, 'kcalLeft', n(kl)) : T(L, 'kcalOver', n(-kl));
+  return `${left}${T(L, 'and')}${pl > 0 ? T(L, 'proteinToGo', n(pl)) : T(L, 'proteinDone')}${L === 'ur' || L === 'hi' ? (L === 'ur' ? '۔' : '।') : '.'}`;
 }
-function planLine(f) {
+function planLine(f, L = 'en') {
   if (!f?.planMeal) return '';
-  return ` For ${f.planMeal.name.toLowerCase()}, your plan says: ${f.planMeal.items.slice(0, 5).join(', ')}.`;
+  return T(L, 'planSays', L === 'en' ? f.planMeal.name.toLowerCase() : f.planMeal.name, f.planMeal.items.slice(0, 5).join(', '));
 }
 
 /**
  * Things going wrong, in plain words, most important first (at most three).
  * @param {object} c context: { now: Date, week: {done, goal}, food: chatFoodToday(), daysSinceWeighIn, rehab: {due, name}|null }
+ * @param {string} [L] reply language (js/assist-i18n.js)
  */
-export function corrections(c) {
+export function corrections(c, L = 'en') {
   const out = [], hour = (c.now || new Date()).getHours(), f = c.food;
-  if (c.rehab?.due) out.push(`Do your ${c.rehab.name.toLowerCase()} check-in first. It tells QK if yesterday's load was right before you do more.`);
+  if (c.rehab?.due) out.push(T(L, 'cRehab', c.rehab.name.toLowerCase()));
   if (c.week && c.week.goal && c.week.done < c.week.goal) {
     const day = ((c.now || new Date()).getDay() + 6) % 7, expected = Math.floor(c.week.goal * (day + 1) / 7);
-    if (c.week.done < expected) out.push(`You've done ${c.week.done} of ${c.week.goal} sessions this week and you're behind. Today's session gets you back on track.`);
+    if (c.week.done < expected) out.push(T(L, 'cBehind', c.week.done, c.week.goal));
   }
   if (f?.target) {
-    if (f.eaten.kcal > f.target.kcal * 1.1) out.push(`You're ${n(f.eaten.kcal - f.target.kcal)} kcal over today. No need to make up for it: just keep tomorrow on target.`);
-    if (hour >= 17 && f.eaten.count && f.eaten.protein < f.target.protein * 0.6) out.push(`Protein is low: ${n(f.eaten.protein)} of ${n(f.target.protein)} g. Add a protein-heavy dinner (chicken, eggs, daal, yoghurt).`);
-    if (hour >= 20 && !f.eaten.count) out.push('Nothing logged today. Tell me what you ate, like "add 2 roti and daal", and I\'ll log it.');
+    if (f.eaten.kcal > f.target.kcal * 1.1) out.push(T(L, 'cOver', n(f.eaten.kcal - f.target.kcal)));
+    if (hour >= 17 && f.eaten.count && f.eaten.protein < f.target.protein * 0.6) out.push(T(L, 'cProtein', n(f.eaten.protein), n(f.target.protein)));
+    if (hour >= 20 && !f.eaten.count) out.push(T(L, 'cNothing'));
   }
-  if (c.daysSinceWeighIn != null && c.daysSinceWeighIn > 14) out.push(`No weigh-in for ${c.daysSinceWeighIn} days. Weigh yourself tomorrow morning so QK can keep your food targets right.`);
+  if (c.daysSinceWeighIn != null && c.daysSinceWeighIn > 14) out.push(T(L, 'cWeigh', c.daysSinceWeighIn));
   return out.slice(0, 3);
 }
 
 /**
- * The reply for an intent.
+ * The reply for an intent, in the client's language.
  * @param {string} intent from assistIntent
  * @param {object} c context: { workout: {name, items, minutes, planned, done, rest}|null, food, logged, week, now, rehab, mind }
+ * @param {string} [L] 'en' | 'ur' | 'roman' | 'hi' (js/assist-i18n.js replyLang)
  * @returns {{reply: string, go?: string, label?: string}}
  */
-export function answer(intent, c) {
-  const w = c.workout, f = c.food;
+export function answer(intent, c, L = 'en') {
+  const w = c.workout, f = c.food, q = x => `"${x}"`;
   if (intent === 'log-food') {
-    const L = c.logged;
-    if (!L || !L.logged.length) return { reply: `I couldn't find ${L?.unknown?.length ? `"${L.unknown.join('", "')}"` : 'that'} in the food list. Try the dish name the way you'd say it, like "2 roti and chicken karahi", or search it in Food.`, go: 'food', label: 'Food' };
-    const miss = L.unknown?.length ? ` I couldn't find "${L.unknown.join('", "')}", so add that in Food.` : '';
-    return { reply: `Logged: ${L.logged.join(', ')}. About ${n(L.kcal)} kcal and ${n(L.protein)} g protein.${miss} ${foodLine(f)}`, go: 'food', label: 'Food' };
+    const Lg = c.logged;
+    if (!Lg || !Lg.logged.length) return { reply: T(L, 'notFound', Lg?.unknown?.length ? Lg.unknown.map(q).join(', ') : T(L, 'that')), go: 'food', label: 'Food' };
+    const miss = Lg.unknown?.length ? T(L, 'partMissing', Lg.unknown.map(q).join(', ')) : '';
+    return { reply: `${T(L, 'logged', Lg.logged.join(', '), n(Lg.kcal), n(Lg.protein))}${miss} ${foodLine(f, L)}`, go: 'food', label: 'Food' };
   }
   if (intent === 'workout') {
-    if (!w) return { reply: 'You don\'t have a program yet. Tap Train and pick one, or tell me your goal.', go: 'train', label: 'Train' };
-    if (w.done) return { reply: `You've already trained today: ${w.name}. Rest and eat well; your next session is ${w.nextDay || 'on your next training day'}.`, go: 'progress', label: 'your progress' };
+    if (!w) return { reply: T(L, 'noProgram'), go: 'train', label: 'Train' };
+    if (w.done) return { reply: T(L, 'trainedAlready', w.name, w.nextDay || T(L, 'nextDayFallback')), go: 'progress', label: 'Me' };
     const list = w.items.slice(0, 8).map((x, i) => `${i + 1}. ${x}`).join('\n');
-    return { reply: `${w.rest ? 'Today is a rest day, but here\'s your next session if you want it' : 'Today'}: ${w.name}, about ${w.minutes} minutes.\n${list}\nQK checks your form on camera.`, go: 'train', label: 'Train' };
+    return { reply: `${T(L, 'workoutHead', w.rest, w.name, w.minutes)}\n${list}\n${T(L, 'formCheck')}`, go: 'train', label: 'Train' };
   }
-  if (intent === 'food') return { reply: `${foodLine(f)}${planLine(f)}`, go: 'food', label: 'Food' };
+  if (intent === 'food') return { reply: `${foodLine(f, L)}${planLine(f, L)}`, go: 'food', label: 'Food' };
   if (intent === 'today') {
     const t = [
-      w ? (w.done ? `Training: done (${w.name}). Well done.` : w.rest ? 'Training: rest day. A walk is plenty.' : `Training: ${w.name}, about ${w.minutes} minutes.`) : 'Training: pick a program on the Train tab.',
-      `Food: ${foodLine(f)}`,
-      `Mind: ${c.mind || 'three minutes of calm breathing.'}`,
+      `${T(L, 'tTraining')}: ${w ? (w.done ? T(L, 'trainDone', w.name) : w.rest ? T(L, 'trainRest') : T(L, 'trainToday', w.name, w.minutes)) : T(L, 'trainNone')}`,
+      `${T(L, 'tFood')}: ${foodLine(f, L)}`,
+      `${T(L, 'tMind')}: ${L === 'en' && c.mind ? c.mind : T(L, 'mindDefault')}`,
     ];
-    const fix = corrections(c);
-    return { reply: t.join('\n') + (fix.length ? `\nOne thing to fix: ${fix[0]}` : ''), go: 'today', label: 'Today' };
+    const fix = corrections(c, L);
+    return { reply: t.join('\n') + (fix.length ? `\n${T(L, 'oneFix')}: ${fix[0]}` : ''), go: 'today', label: 'Today' };
   }
   if (intent === 'check') {
-    const fix = corrections(c);
-    return fix.length ? { reply: `Here's what to fix:\n${fix.map((x, i) => `${i + 1}. ${x}`).join('\n')}`, go: 'today', label: 'Today' }
-      : { reply: 'You\'re on track: sessions, food and check-ins all look right. Keep going.', go: 'progress', label: 'your progress' };
+    const fix = corrections(c, L);
+    return fix.length ? { reply: `${T(L, 'fixHead')}\n${fix.map((x, i) => `${i + 1}. ${x}`).join('\n')}`, go: 'today', label: 'Today' }
+      : { reply: T(L, 'onTrack'), go: 'progress', label: 'Me' };
   }
   return { reply: '' };
 }

@@ -11,6 +11,7 @@ import { getLang } from './food-ur.js';
 import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang } from './chatbot.js';
 import { navIntent } from './journey.js';
 import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
+import { replyLang } from './assist-i18n.js';
 import { readFlags } from './cycle/flags.js';
 export { DEMO_CHAT };
 
@@ -139,10 +140,10 @@ async function send() {
     try {
       const c = X.assistCtx();
       if (intent === 'log-food') c.logged = X.logMeal(mealText(text)), c.food = X.assistCtx().food;
-      const a = assistAnswer(intent, c); if (a.reply) nav = { reply: a.reply, go: a.go, label: a.label };
+      const a = assistAnswer(intent, c, replyLang(text)); if (a.reply) nav = { reply: a.reply, go: a.go, label: a.label };
     } catch (e) { console.warn('assist', e); }
   }
-  nav ||= needsQK(text) ? null : navIntent(text, { cycleOn: !!readFlags().cycleTracking });
+  nav ||= needsQK(text) ? null : navIntent(text, { cycleOn: !!readFlags().cycleTracking, lang: replyLang(text) });
   if (nav) {
     rows.push(mine, { id: 'nav' + Date.now(), sender: 'assistant', body: nav.reply, go: nav.go, goLabel: nav.label, created_at: new Date().toISOString() });
     if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
