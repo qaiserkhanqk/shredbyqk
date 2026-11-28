@@ -64,7 +64,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('plan: training, food and mind for everyone', /Training/.test(await p.textContent('#obPlan')) && /kcal/.test(await p.textContent('#obPlan')) && /Mind/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
   check('plan: picks a program for the goal', /Gains Engine|Hypertrophy Lab/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
   check('plan: training days to choose', await p.isVisible('#obDays'));
-  await p.click('#obDays [data-day="1"]'); await p.click('#obDays [data-day="3"]');
+  await p.click('#obDays [data-day="1"]'); await p.click('#obDays [data-day="3"]'); await p.click('#obDays [data-day="2"]'); await p.click('#obDays [data-day="6"]'); // Tue, Fri, Sat (later checks rely on these days)
   await p.fill('#welcomeEmail', 'sara@example'); await p.click('#obDone');
   check('plan: a mistyped email is caught', await p.isVisible('#welcomeErr') && await p.isVisible('#obDone'));
   await p.fill('#welcomeEmail', 'sara@example.com'); await p.click('#obDone');

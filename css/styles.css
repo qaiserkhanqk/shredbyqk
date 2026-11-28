@@ -1298,9 +1298,9 @@ body.no-scroll { overflow: hidden; }
 .ob-unit { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .ob-row { display: flex; gap: 10px; }
 .ob-row .field { flex: 1; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; padding: 2px; background: var(--surface); }
-.seg button { border: 0; background: none; border-radius: 99px; padding: 8px 14px; min-height: 36px; font-weight: 650; font-size: .85rem; color: var(--muted); cursor: pointer; }
-.seg button.on { background: var(--text); color: var(--ink); }
+.ob-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; padding: 2px; background: var(--surface); }
+.ob-seg button { border: 0; background: none; border-radius: 99px; padding: 8px 14px; min-height: 36px; font-weight: 650; font-size: .85rem; color: var(--muted); cursor: pointer; }
+.ob-seg button.on { background: var(--text); color: var(--ink); }
 .ob-notsure { border-style: dashed !important; }
 .ob-plan { display: flex; flex-direction: column; gap: 10px; }
 .ob-plan-row { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); }

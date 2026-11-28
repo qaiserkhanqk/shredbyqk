@@ -53,7 +53,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodTargets summary');
   await p.fill('#tWeight', '80'); await p.dispatchEvent('#tWeight', 'change');
   await p.fill('#tAge', '30'); await p.dispatchEvent('#tAge', 'change');
-  check('targets shown (sign-up goal: build muscle → +10%)', /\/ 3,010/.test(await p.textContent('#foodToday')), await p.textContent('#tSummary'));
+  check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /\/ 2,610/.test(await p.textContent('#foodToday')), await p.textContent('#tSummary'));
 
   // Search → sheet → log
   await p.fill('#foodSearch', 'karahi');
@@ -239,7 +239,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('plan gives exact amounts (grams, rotis)', /\d+ g raw/.test(plan) && /\d rotis?/.test(plan), plan.slice(0, 200));
   check('plan includes the cereal they asked for', /Cereal and milk/.test(plan));
   check('no beef when they said no beef', !/Beef/.test(plan));
-  check('plan shows the target it was built for', /Target 3,010 kcal/.test(plan));
+  { const want = await p.evaluate(() => (document.querySelector('#tSummary')?.textContent.match(/[\d,]{4,6}(?= kcal)/) || [])[0]); check('plan shows the target it was built for (the client\'s current target)', !!want && plan.includes(`Target ${want} kcal`), `${want} | ${(plan.match(/Target [\d,]+ kcal/) || [])[0]}`); }
   await p.$eval('#foodPlan', el => el.scrollIntoView()); await shot('5-plan');
   const planBefore = (await rows()).length;
   await p.click('#foodPlan [data-plan=log]');

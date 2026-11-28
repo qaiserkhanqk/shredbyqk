@@ -190,6 +190,10 @@ async function allScreens() {
   check('Muhammad: "show me my workout" lists today\'s exercises', /1\./.test(await text('#chatThread')) && /minutes/.test(await text('#chatThread')), (await text('#chatThread')).slice(-300));
   await fill('#chatText', 'add 2 roti and chicken karahi'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
   check('Muhammad: "add 2 roti and chicken karahi" logs it', /Logged/.test(await text('#chatThread')) && /kcal/.test(await text('#chatThread')), (await text('#chatThread')).slice(-300));
+  await fill('#chatText', 'मेरा वर्कआउट दिखाओ'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
+  check('Muhammad: Hindi request → Hindi reply with the exercises', /[\u0900-\u097F]/.test((await text('#chatThread')).slice(-400)) && /1\./.test((await text('#chatThread')).slice(-400)), (await text('#chatThread')).slice(-300));
+  await fill('#chatText', 'میں کیا کھاؤں'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
+  check('Muhammad: Urdu request → Urdu reply with calories', /[\u0600-\u06FF]/.test((await text('#chatThread')).slice(-300)) && /\d/.test((await text('#chatThread')).slice(-300)), (await text('#chatThread')).slice(-300));
   await fill('#chatText', 'take me to quran'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(600);
   await tap('#chatThread [data-chatgo=reader]', 900);
   check('Muhammad: "take me to quran" → the Open button opens the Quran reader', await run(() => document.querySelector('.screen.on')?.id) === 'reader');
