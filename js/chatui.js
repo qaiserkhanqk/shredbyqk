@@ -12,6 +12,7 @@ import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLa
 import { navIntent } from './journey.js';
 import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
 import { replyLang, slang, SLANG_KIND } from './assist-i18n.js';
+import { saysDislike } from './dietvoice.js';
 import { readFlags } from './cycle/flags.js';
 export { DEMO_CHAT };
 
@@ -144,6 +145,15 @@ async function send() {
   const text = $('#chatText').value.trim(); if (!text) return;
   $('#chatText').value = '';
   const mine = { id: 'local' + Date.now(), sender: 'client', body: text.slice(0, 2000), created_at: new Date().toISOString() };
+  // "I don't like daal" / "fish nahi khata": remembered (food memory), and the plan stops suggesting it.
+  if (!needsQK(text) && X.dislike && saysDislike(text)) {
+    const added = X.dislike(text);
+    if (added.length) {
+      rows.push(mine, { id: 'dis' + Date.now(), sender: 'assistant', body: `Got it. No more ${added.join(', ').toLowerCase()} in your plan or suggestions. You can change this any time in Food > What QK has learned.`, go: 'food', goLabel: 'Food', created_at: new Date().toISOString() });
+      if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
+      return render();
+    }
+  }
   // Everyday requests answered on the phone (js/assist.js): log food, today's workout, what to eat, how am I doing.
   let nav = null;
   const intent = needsQK(text) ? null : assistIntent(text);

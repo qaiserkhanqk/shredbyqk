@@ -19,13 +19,17 @@ const full = {
   fitage: [{ at: NOW - 5 * DAY, fitnessAge: 30, age: 40 }],
   readiness: [0, 1, 2, 3, 4].map(d => ({ at: at(d, 7), sleepQ: 1, fatigue: 1, soreness: 1, stress: 1 })),
   calm: [{ at: at(2, 21) }],
+  // 2026-11-28: food and steps count too. 5 days with 2 meals and protein met; 5 days at the step goal.
+  profile: { weightKg: 80, heightCm: 178, age: 40, sex: 'male' },
+  food: { log: [0, 1, 2, 3, 4].flatMap(d => [{ at: at(d, 8), meal: 'Breakfast', kcal: 600, protein: 80, carbs: 50, fat: 20, low: 550, high: 650 }, { at: at(d, 19), meal: 'Dinner', kcal: 900, protein: 90, carbs: 80, fat: 30, low: 850, high: 950 }]),
+    steps: Object.fromEntries([0, 1, 2, 3, 4].map(d => { const x = new Date(at(d)); return [`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`, 9000]; })) },
 };
 const f = weekScore(full, WS, NOW);
 check('score: everything done → 100', f.score === 100, JSON.stringify(f));
 check('score: nothing logged → 0, with tips', weekScore({}, WS, NOW).score === 0 && weekScore({}, WS, NOW).tips.length >= 2);
 check('score: fair at any age: 10 years younger than your age = full fitness points at 60 or 25',
   weekScore({ fitage: [{ at: NOW, fitnessAge: 50, age: 60 }] }, WS, NOW).parts.fitness === weekScore({ fitage: [{ at: NOW, fitnessAge: 15, age: 25 }] }, WS, NOW).parts.fitness);
-check('score: Fitness Age older than you scores less', weekScore({ fitage: [{ at: NOW, fitnessAge: 45, age: 40 }] }, WS, NOW).parts.fitness === 5);
+check('score: Fitness Age older than you scores less', weekScore({ fitage: [{ at: NOW, fitnessAge: 45, age: 40 }] }, WS, NOW).parts.fitness === 3); // 5 years older: a quarter of the 10 points (2.5, rounded)
 check('score: a Fitness Age test over 45 days old earns nothing (retest monthly)', weekScore({ fitage: [{ at: NOW - 60 * DAY, fitnessAge: 30, age: 40 }] }, WS, NOW).parts.fitness === 0);
 check('score: training half the planned days → half the training points', weekScore({ plan: { days: [1, 3, 5, 0] }, sessions: [{ at: at(0) }, { at: at(1) }] }, WS, NOW).parts.train === Math.round(MAX.train / 2));
 check('score: last week\'s sessions don\'t count this week', weekScore({ sessions: [{ at: WS - DAY }] }, WS, NOW).parts.train === 0);
@@ -49,7 +53,15 @@ check('month: average a week from their first week, so a mid-month joiner can wi
 const board = [{ rank: 1, name: 'Sara A.', score: 80 }, { rank: 2, name: 'Omar', score: 71 }, { rank: 3, name: 'Ali K.', score: 65, me: true }];
 check('gap: how far to the next place, in training days', gapLine(board, { perDay: 9 }) === '7 points to pass #2. One training day gets you there.', gapLine(board, { perDay: 9 }));
 check('gap: #1 sees their lead', /You're #1\. Omar is 9 points behind you/.test(gapLine([{ rank: 1, name: 'Sara', score: 80, me: true }, { rank: 2, name: 'Omar', score: 71 }])));
-check('gap: one training day is worth 35 ÷ planned days', pointsPerDay({ plan: { days: [1, 2, 3, 4, 5] } }) === 7 && pointsPerDay({}) === 9);
+check('gap: one training day is worth 30 ÷ planned days', pointsPerDay({ plan: { days: [1, 2, 3, 4, 5] } }) === 6 && pointsPerDay({}) === 8);
+// Food and steps
+const noFood = weekScore({ ...full, food: { log: [], steps: full.food.steps } }, WS, NOW);
+check('food: nothing logged → no food points, and the top tip says how to earn them', noFood.parts.food === 0 && noFood.tips[0].part === 'food' && noFood.tips[0].pts === 20, JSON.stringify(noFood.tips));
+const lowProtein = weekScore({ ...full, food: { ...full.food, log: full.food.log.map(e => ({ ...e, protein: 20 })) } }, WS, NOW);
+check('food: meals logged but protein far short → no food points', lowProtein.parts.food === 0);
+const noSteps = weekScore({ ...full, food: { ...full.food, steps: {} } }, WS, NOW);
+check('steps: no step days → no step points', noSteps.parts.steps === 0 && noSteps.score === 90);
+check('the parts add up to 100', Object.values(MAX).reduce((a, b) => a + b, 0) === 100);
 
 // ---- Mind check ----
 const rough = { readiness: [{ at: NOW - DAY, sleepQ: 6, stress: 3 }, { at: NOW - 2 * DAY, sleepQ: 3, stress: 6 }] };

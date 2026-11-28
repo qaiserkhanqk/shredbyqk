@@ -236,6 +236,18 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   { const vp = await p.textContent('#foodPlan');
     check('voice plan: built from their words, with what QK heard', /QK heard/.test(vp) && /no beef/.test(vp) && /3 meals a day/.test(vp) && (await p.$$('#foodPlan .plan-meal')).length === 3, vp.slice(0, 300));
     check('voice plan: no beef anywhere in it', !/beef/i.test(vp.replace(/no beef/gi, ''))); }
+  // 2026-11-28 food memory: plan meals wait in the diary; Swap gives same-macro meals; the memory card learns.
+  { const diary = await p.textContent('#foodLog');
+    check('diary: plan meals still to eat today, with Ate it and Swap', /Still to eat today, from your plan/.test(diary) && (await p.$$('#foodLog [data-planate]')).length >= 1 && (await p.$$('#foodLog [data-planswap]')).length >= 1, diary.slice(0, 200)); }
+  const planned0 = await p.textContent('#foodLog .planned-row b');
+  await p.click('#foodLog [data-planswap] >> nth=0'); await p.waitForTimeout(200);
+  const swaps = await p.$$('#foodLog .swap-opt');
+  check('Swap: 2–3 meals with the same calories and protein', swaps.length >= 2, `${swaps.length}`);
+  if (swaps.length) { await swaps[0].click(); await p.waitForTimeout(200); }
+  check('Swap: the planned meal changes, and QK remembers it was swapped away', (await p.textContent('#foodLog .planned-row b')) !== planned0 && await p.evaluate(() => (window.__shred.S.food.memEvents || []).some(e => e.t === 'skip')), await p.textContent('#foodLog .planned-row b'));
+  await p.click('#foodLog [data-planate] >> nth=0'); await p.waitForTimeout(200);
+  check('Ate it: logged from the plan, remembered as a pick', await p.evaluate(() => (window.__shred.S.food.memEvents || []).some(e => e.t === 'pick')) && /from your plan|kcal/.test(await p.textContent('#foodLog')));
+  check('memory card: what QK has learned, from this phone\'s food', /What QK has learned about you/.test(await p.textContent('#foodMemory')));
   // Back to a blank questionnaire for the checks below (they start from the default answers).
   await p.evaluate(() => { const F = window.__shred.S.food; delete F.plan; delete F.planAnswers; delete F.planHeard; localStorage.setItem('shred_qk_v1', JSON.stringify(window.__shred.S)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);

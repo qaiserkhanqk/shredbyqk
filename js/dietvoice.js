@@ -64,3 +64,14 @@ export function prefsFromText(text) {
   if (refusedNames.length) heard.push(`not: ${refusedNames.join(', ')}`);
   return { answers: a, heard };
 }
+
+/** Foods the client says they don't eat or like ("I don't like daal", "fish nahi", "no mutton"): plan food ids. */
+import { FOODS, LIKE_FOODS } from './dietplan.js';
+export function refusedFoods(text) {
+  const t = String(text || '').toLowerCase().replace(/\s+/g, ' ');
+  const ids = new Set();
+  for (const k of Object.keys(WORDS)) if (negated(t, WORDS[k])) for (const id of (LIKE_FOODS[k] || [k])) if (FOODS[id]) ids.add(id);
+  return [...ids].map(id => ({ id, key: `${FOODS[id].ref.t}:${FOODS[id].ref.id}`, name: FOODS[id].name }));
+}
+/** "I don't like…" / "…nahi pasand": a message that tells QK what not to suggest. */
+export const saysDislike = text => /\b(don'?t|do not|never) (like|eat|want)|\bhate\b|\bnot a fan\b|nahi pasand|pasand nahi|nahi khata|nahi khati|نہیں کھاتا|پسند نہیں|पसंद नहीं|नहीं खाता/i.test(String(text || ''));

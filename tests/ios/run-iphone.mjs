@@ -258,9 +258,19 @@ async function allScreens() {
   check('Muhammad: Urdu request → Urdu reply with calories', /[\u0600-\u06FF]/.test((await text('#chatThread')).slice(-300)) && /\d/.test((await text('#chatThread')).slice(-300)), (await text('#chatThread')).slice(-300));
   await fill('#chatText', 'make me a diet plan, I like paratha and karahi, no beef, 3 meals'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(900);
   check('Muhammad: "make me a diet plan…" builds it, says what he heard', /diet plan is ready/.test((await text('#chatThread')).slice(-600)) && /no beef/.test((await text('#chatThread')).slice(-600)), (await text('#chatThread')).slice(-400));
+  await fill('#chatText', "I don't like daal"); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
+  check('Muhammad: "I don\'t like daal" is remembered', /No more daal/i.test((await text('#chatThread')).slice(-300)), (await text('#chatThread')).slice(-200));
   await fill('#chatText', 'take me to quran'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(600);
   await tap('#chatThread [data-chatgo=reader]', 900);
   check('Muhammad: "take me to quran" → the Open button opens the Quran reader', await run(() => document.querySelector('.screen.on')?.id) === 'reader');
+  // Food memory on the phone: plan meals in the diary, and what QK has learned.
+  await run(() => { document.querySelector('#chatSheet').hidden = true; });
+  await tap('.tabs [data-tab=food]', 700);
+  check('Food: plan meals still to eat today, with Ate it and Swap', /Still to eat today/.test(await text('#foodLog')) && (await count$('#foodLog [data-planswap]')) >= 1, (await text('#foodLog')).slice(0, 160));
+  await tap('#foodLog [data-planswap]', 500);
+  check('Food: Swap offers meals with the same calories and protein', (await count$('#foodLog .swap-opt')) >= 2, `${await count$('#foodLog .swap-opt')}`);
+  check('Food: What QK has learned shows "You don\'t eat: daal"', /What QK has learned/.test(await text('#foodMemory')) && /Daal/i.test(await text('#foodMemory')), (await text('#foodMemory')).slice(0, 200));
+  await run(() => document.querySelector('#foodMemory').scrollIntoView({ block: 'start' })); await shot('food-memory');
   const openOk = async (id, label) => {
     await sleep(300);
     const st = await run(q => { const el = document.getElementById(q); if (!el) return { missing: true };

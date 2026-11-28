@@ -8,8 +8,14 @@ const dayKey = t => new Date(t).toDateString();
 export function weekStart(t = Date.now()) { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
 export const weekKey = t => { const d = new Date(weekStart(t)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-export const MAX = { train: 35, fitness: 20, recovery: 15, sleep: 15, mind: 15 };
+// 2026-11-28 (product owner: "all the markers"): food and steps added; training 35 → 30, Fitness Age 20 → 10,
+// recovery/sleep/mind 15 → 10 each. Still 100.
+export const MAX = { train: 30, food: 20, steps: 10, fitness: 10, recovery: 10, sleep: 10, mind: 10 };
+// A food day: at least 2 meals logged and protein at 80%+ of the target (or 2+ meals when no target is set yet).
+// A steps day: the day's steps reached the step goal (S.profile.stepGoal, else 7,500: the 'somewhat active' band).
+const FOOD_DAYS = 5, STEP_DAYS = 5;
 
+import { dayTotals, targets } from './nutrition.js';
 /** Planned training days a week: the plan, else the program, else 4. */
 const target = S => Math.max(2, Math.min(6, S.plan?.days?.length || S.program?.days || 4));
 
@@ -27,7 +33,7 @@ export function weekScore(S, ws = weekStart(), now = Date.now()) {
 
   const fa = (S.fitage || []).filter(t => t.at < we).slice(-1)[0];
   const faFresh = fa && we - fa.at < 45 * DAY;
-  parts.fitness = faFresh ? Math.round(Math.max(0, Math.min(MAX.fitness, 10 - (fa.fitnessAge - fa.age)))) : 0;
+  parts.fitness = faFresh ? Math.round(Math.max(0, Math.min(MAX.fitness, MAX.fitness * (10 - (fa.fitnessAge - fa.age)) / 20))) : 0; // 10 years younger = full, 10 older = 0
 
   const checks = new Map();
   for (const r of S.readiness || []) if (inWeek(r.at)) checks.set(dayKey(r.at), r);
@@ -38,13 +44,22 @@ export function weekScore(S, ws = weekStart(), now = Date.now()) {
   const calm = (S.calm || []).filter(c => inWeek(c.at)).length;
   parts.mind = Math.round(Math.min(MAX.mind, MAX.mind * cover * q('stress') + calm * 2));
 
+  // Food: days this week eaten to plan (logged, protein reached).
+  const t = targets(S.profile || {}), foodDays = [];
+  for (let d = ws; d < Math.min(we, now + 1); d += DAY) { const x = dayTotals(S.food?.log || [], d + DAY / 2); const meals = new Set(x.items.map(e => e.meal)).size; if (meals >= 2 && (!t || x.protein >= 0.8 * t.protein)) foodDays.push(d); }
+  parts.food = Math.round(MAX.food * Math.min(1, foodDays.length / FOOD_DAYS));
+  // Steps: days at or over the step goal.
+  const goal = +S.profile?.stepGoal || 7500, stepDays = Object.entries(S.food?.steps || {}).filter(([k, n]) => { const at = new Date(k).getTime(); return at >= ws && at < we && +n >= goal; }).length;
+  parts.steps = Math.round(MAX.steps * Math.min(1, stepDays / STEP_DAYS));
   const score = Object.values(parts).reduce((a, b) => a + b, 0);
   const tips = [];
   if (parts.train < MAX.train) tips.push({ part: 'train', text: `Train ${target(S) - Math.min(target(S), trainDays)} more day${target(S) - trainDays === 1 ? '' : 's'} this week`, pts: MAX.train - parts.train });
-  if (!faFresh) tips.push({ part: 'fitness', text: fa ? 'Retest your Fitness Age (it is over a month old)' : 'Find your Fitness Age', pts: 10 });
+  if (!faFresh) tips.push({ part: 'fitness', text: fa ? 'Retest your Fitness Age (it is over a month old)' : 'Find your Fitness Age', pts: Math.round(MAX.fitness / 2) });
+  if (parts.food < MAX.food) tips.push({ part: 'food', text: `Log your meals and hit your protein on ${FOOD_DAYS - Math.min(FOOD_DAYS, foodDays.length)} more day${FOOD_DAYS - foodDays.length === 1 ? '' : 's'}`, pts: MAX.food - parts.food });
+  if (parts.steps < MAX.steps) tips.push({ part: 'steps', text: `Reach ${goal.toLocaleString('en-GB')} steps on ${STEP_DAYS - Math.min(STEP_DAYS, stepDays)} more day${STEP_DAYS - stepDays === 1 ? '' : 's'}`, pts: MAX.steps - parts.steps });
   if (days.length < 5) tips.push({ part: 'check', text: `Do the 10-second morning check on ${5 - days.length} more day${5 - days.length === 1 ? '' : 's'}`, pts: Math.round((MAX.recovery + MAX.sleep + MAX.mind) * (1 - cover) * 0.7) });
   if (!calm) tips.push({ part: 'mind', text: 'One calm session (2 bonus points each)', pts: 2 });
-  return { score, parts, tips: tips.filter(t => t.pts > 0).sort((a, b) => b.pts - a.pts).slice(0, 3), trainDays, checkDays: days.length };
+  return { score, parts, tips: tips.filter(t => t.pts > 0).sort((a, b) => b.pts - a.pts).slice(0, 3), trainDays, checkDays: days.length, foodDays: foodDays.length, stepDays };
 }
 
 /** What shows on the board: their nickname, or first name + last initial. Never the full name or email. */

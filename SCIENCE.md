@@ -561,13 +561,15 @@ A health score out of 100 for each week (Monday to Sunday). The month board aver
 
 | Part | Points | How |
 |---|---|---|
-| Training | 35 | training days ÷ planned days (capped) |
-| Fitness Age | 20 | 10 years younger than your age = 20, 10 older = 0; a test older than 45 days scores 0 (retest monthly) |
-| Recovery | 15 | morning check fatigue/soreness (Hooper 1–7, 1 best), × days checked in ÷ 5 |
-| Sleep | 15 | morning check sleep quality, same scaling |
-| Stress & mind | 15 | morning check stress, same scaling, +2 per calm session |
+| Training | 30 | training days ÷ planned days (capped) |
+| Food | 20 | days with 2+ meals logged and protein at 80%+ of the target, ÷ 5 (capped) |
+| Steps | 10 | days at or over the step goal (default 7,500), ÷ 5 (capped) |
+| Fitness Age | 10 | 10 years younger than your age = 10, 10 older = 0; a test older than 45 days scores 0 (retest monthly) |
+| Recovery | 10 | morning check fatigue/soreness (Hooper 1–7, 1 best), × days checked in ÷ 5 |
+| Sleep | 10 | morning check sleep quality, same scaling |
+| Stress & mind | 10 | morning check stress, same scaling, +2 per calm session |
 
-The app shows the five parts and the top ways to earn more this week.
+Food and steps were added on 28 November 2026 (product owner: the score should use all the markers). The app shows the parts and the top ways to earn more this week.
 
 - **Ranking:** done on the server, among one coach's clients. It returns the top 50 plus your own row, so someone in 70th place sees "#70".
 - **Board name:** nickname, else first name + last initial, or "Anonymous" if hidden. Scores' health details are never visible to other clients.

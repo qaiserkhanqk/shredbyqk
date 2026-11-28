@@ -138,6 +138,8 @@ export function coachNotes(c, said = new Set()) {
   if (c.sessionsTotal && SESSION_MILESTONES.includes(c.sessionsTotal)) push(`s-${c.sessionsTotal}`, c.sessionsTotal === 1 ? 'First session done! The hardest one is behind you.' : `${c.sessionsTotal} sessions done. Consistency like this is what changes bodies.`, 'win');
   if (c.week?.goal && c.week.done >= c.week.goal) push(`week-${c.week.key}`, `All ${c.week.goal} sessions done this week. Perfect week!`, 'win');
   if (c.proteinStreak >= 3) push(`protein-${c.proteinStreak >= 7 ? 7 : 3}-${c.week?.key || ''}`, `Protein target hit ${c.proteinStreak} days in a row. Your muscles are thanking you.`, 'win');
+  // Food memory: their usual food at this meal, offered once a day per meal (js/foodmemory.js usualAt).
+  if (c.usual?.names?.length) { const names = c.usual.names.map(x => x.toLowerCase()).join(' and '); push(`usual-${new Date(c.now || Date.now()).toDateString()}-${c.usual.meal}`, `You usually have ${names} at ${c.usual.meal.toLowerCase()}. Say "add ${names}" and I'll log it for you.`, 'habit'); }
   // Their own sleep and stress scores (sign-up, 1–10): said once, kindly, with one thing to try.
   if (c.mind?.sleep && c.mind.sleep <= 4) push(`mind-sleep-${c.mind.at}`, `You rated your sleep ${c.mind.sleep}/10. Let's fix that first: same bedtime every night, phone away 30 minutes before, and 3 minutes of slow breathing in bed. Better sleep makes every workout and every meal work harder.`, 'care');
   if (c.mind?.stress && c.mind.stress >= 8) push(`mind-stress-${c.mind.at}`, `You rated your stress ${c.mind.stress}/10. That's a lot to carry. Training helps, and so do short breaks: try 3 minutes of slow breathing in Calm today. If it ever feels too much, tell me and QK will reply himself.`, 'care');

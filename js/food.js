@@ -20,7 +20,8 @@ import { t as tr, setLang, getLang, translate } from './food-ur.js';
 import { readSignals, engagement, cycle, notifyLevel } from './signals.js';
 import { allWeights, checkinDue, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
 import { makePlan, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS } from './dietplan.js';
-import { prefsFromText } from './dietvoice.js';
+import { prefsFromText, refusedFoods } from './dietvoice.js';
+import * as MEM from './foodmemory.js';
 import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, isShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, MEALS, RAMADAN_MEALS, labelOf, EXTRAS, PROTEIN_IDEAS } from './foodquick.js';
 import { ramadanOn } from './personal.js';
 
@@ -58,6 +59,13 @@ const byId = id => F().log.find(x => x.id === id);
 export function initFood(c) {
   ctx = c; F();
   $('#foodPlan').onclick = onPlanClick;
+  $('#foodMemory') && ($('#foodMemory').onclick = e => {
+    const u = e.target.closest('[data-undislike]');
+    if (u) { F().dislikes = (F().dislikes || []).filter(d => d.key !== u.dataset.undislike); ctx.persist(); renderFood(); return; }
+    if (e.target.closest('[data-memforget]') && (typeof confirm !== 'function' || confirm('Forget what QK has learned about your food? Your food diary stays.'))) {
+      F().memEvents = []; F().dislikes = []; F().memSince = Date.now(); ctx.persist(); renderFood(); ctx.toast('QK starts learning afresh from today');
+    }
+  });
   $('#foodSearch').oninput = () => renderResults();
   $('#foodResults').onclick = e => {
     const m = e.target.closest('[data-menu]');
@@ -94,6 +102,7 @@ export function initFood(c) {
     if (e.target.id === 'dayIncomplete') { const k = dayKeyOf(viewT()); (F().incomplete ||= {})[k] = e.target.checked; if (!e.target.checked) delete F().incomplete[k]; ctx.persist(); renderWeek(); ctx.toast(e.target.checked ? 'Got it: this day won\'t count in your averages' : 'This day counts again'); }
   };
   $('#foodLog').onclick = e => {
+    if (onPlannedClick(e)) return;
     const x = e.target.closest('[data-extra]');
     if (x) { const [id, meal] = x.dataset.extra.split('|'), ex = EXTRA_BY_ID[id]; if (ex) { addEntry(ex.ref, { ...defaultOpts(ex.ref) }, 'extra', { meal, at: lastAtOf(meal) }); renderFood(); ctx.toast(`${N.DISH[ex.ref.id].name} added`); } return; }
     const sm = e.target.closest('[data-savemeal]');
@@ -163,6 +172,53 @@ export function initFood(c) {
 }
 
 /* ---------- Today ---------- */
+/* ---------- Food memory (js/foodmemory.js): learned from the log, picks, swaps and what they said ---------- */
+const memory = () => MEM.learn({ log: F().log.filter(e => !F().memSince || e.at >= F().memSince), events: F().memEvents || [], dislikes: F().dislikes || [] });
+const remember = ev => { (F().memEvents ||= []).push({ ...ev, at: Date.now() }); if (F().memEvents.length > 600) F().memEvents.splice(0, F().memEvents.length - 600); };
+/** makePlan, with each meal's options in this client's order (amounts are unchanged, so calories and protein still fit). */
+function personalPlan(a, t, seed = 0) {
+  const plan = makePlan(a, t, seed); if (!plan) return plan;
+  const mem = memory(); for (const m of plan.meals) m.options = MEM.rankOptions(mem, m.name, m.options);
+  return plan;
+}
+/** Swaps for one plan meal: other options of this plan and of other plans for the same answers, same macros. */
+function planSwaps(mi) {
+  const plan = F().plan, m = plan?.meals?.[mi], cur = m?.options?.[0]; if (!cur) return [];
+  const t = N.targets(ctx.S.profile), cands = [...m.options.slice(1)];
+  const a = F().planAnswers || DEFAULT_ANSWERS, mem = memory();
+  for (let seed = 1; seed <= 6 && t; seed++) cands.push(...(makePlan(a, t, (plan.seed || 0) + seed)?.meals.find(x => x.name === m.name)?.options || []));
+  // Compared with the meal's target (what the plan aims for), so an option that undershoots doesn't rule out good swaps.
+  const ref = { title: cur.title, total: m.target || cur.total };
+  let out = MEM.swapsFor(mem, m.name, ref, cands);
+  // Too few from the foods they ticked: also every food they haven't refused (same diet, allergies and dislikes).
+  if (out.length < 2 && t) {
+    const wide = { ...a, likes: Object.fromEntries(Object.keys(LIKES).map(k => [k, LIKES[k]])) };
+    for (let seed = 0; seed <= 8; seed++) cands.push(...(makePlan(wide, t, seed)?.meals.find(x => x.name === m.name)?.options || []));
+    out = MEM.swapsFor(mem, m.name, ref, cands);
+  }
+  return out;
+}
+let swapOpen = null, swapCache = [];
+/** Things they said they don't eat: remembered, and the plan stops suggesting them. Returns the names. */
+function addDislikes(list) {
+  const have = new Set((F().dislikes ||= []).map(d => d.key)), added = [];
+  for (const d of list) if (!have.has(d.key)) { F().dislikes.push({ key: d.key, name: d.name }); added.push(d.name); }
+  if (added.length && F().plan && !F().plan.byCoach) { const mem = memory(); for (const m of F().plan.meals) m.options = MEM.rankOptions(mem, m.name, m.options); }
+  return added;
+}
+/** The "What QK has learned" card. */
+function renderMemory() {
+  const box = $('#foodMemory'); if (!box) return;
+  const sm = MEM.summary(memory(), [...new Set([...(F().plan?.meals || []).map(m => m.name), 'Breakfast', 'Lunch', 'Snack', 'Dinner'])]);
+  const fav = Object.entries(sm.fav), none = !fav.length && !sm.dislikes.length;
+  box.innerHTML = `<div class="card-head"><b>What QK has learned about you</b><span class="muted small">${sm.days ? `from ${sm.days} day${sm.days > 1 ? 's' : ''} of food` : ''}</span></div>
+    ${none ? '<p class="muted small" style="margin:0">Log your meals for a few days and QK learns what you like. Your plan, swaps and suggestions then follow your taste. It all stays on this phone.</p>' : ''}
+    ${fav.map(([meal, list]) => `<div class="mem-row"><span class="eyebrow">${esc(tr(meal))}</span><span class="small">${list.map(f => `${esc(f.name)} <span class="muted">×${f.n}</span>`).join(', ')}</span></div>`).join('')}
+    ${sm.dislikes.length ? `<div class="mem-row"><span class="eyebrow">You don't eat</span><div class="chips-wrap">${sm.dislikes.map(d => `<button type="button" class="mchip" data-undislike="${esc(d.key)}" aria-label="Remove ${esc(d.name)} from the don't-eat list">${esc(d.name)} ✕</button>`).join('')}</div></div>` : ''}
+    ${sm.skipped.length ? `<p class="muted small" style="margin:0">You keep swapping away ${sm.skipped.map(x => `${esc(x.title)} (${esc(x.meal.toLowerCase())})`).join(', ')}, so QK stopped leading with ${sm.skipped.length > 1 ? 'them' : 'it'}.</p>` : ''}
+    ${none ? '' : '<button type="button" class="linkbtn" data-memforget>Forget what QK learned</button>'}`;
+}
+
 /* ---------- For Muhammad (js/assist.js): log a meal from a chat message, and what's left to eat today ---------- */
 /** "add 2 roti and chicken karahi": reads the meal like the search box does and logs it now. */
 export function chatLogMeal(text) {
@@ -188,8 +244,17 @@ export function chatFoodToday() {
 function planFromWords(text, t = N.targets(ctx.S.profile)) {
   if (!t) { ctx.toast('Add your weight and age under Your targets first, so QK knows your calories.'); return null; }
   const { answers, heard } = prefsFromText(text);
-  F().planAnswers = answers; F().plan = makePlan(answers, t, 0); F().planHeard = heard; planDraft = null; ctx.persist();
+  addDislikes(refusedFoods(text));
+  F().planAnswers = answers; F().plan = personalPlan(answers, t, 0); F().planHeard = heard; planDraft = null; ctx.persist();
   return { heard, plan: F().plan };
+}
+/** For Muhammad: "I don't like daal" → remembered; the plan stops suggesting it. Returns the names added. */
+export function chatDislike(text) { const added = addDislikes(refusedFoods(text)); if (added.length) { ctx.persist(); renderFood(); } return added; }
+/** For Muhammad's notes: their usual food at the meal now (3+ times), if they haven't logged that meal today. */
+export function chatUsual() {
+  const meal = nowMeal(), today = N.dayTotals(F().log, Date.now()).items.some(e => e.meal === meal);
+  if (today) return null;
+  const u = MEM.usualAt(memory(), meal); return u.length ? { meal, names: u.map(f => f.name) } : null;
 }
 /** For Muhammad: "make me a diet plan, I like…" → the plan, and a short summary of it. */
 export function chatMakePlan(text) {
@@ -251,12 +316,35 @@ export function renderFood() {
         <button type="button" class="linkbtn del" data-del="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button></div>`).join('')
       + (extras.length ? `<div class="extras"><span class="small muted">${tr('Anything else?')}</span><div class="chips-scroll">${extras.map(x => `<button type="button" class="mchip" data-extra="${x.id}|${esc(m)}">${esc(tr(x.label))}</button>`).join('')}</div></div>` : '');
   }).join('') : `<p class="muted small" style="margin:0">${today ? 'Nothing logged yet. Snap your meal, or search a dish or a place.' : `Nothing logged for ${esc(dayName(viewDays))}. Anything you add now goes on this day.`}</p>`)
+    + (today ? plannedRows(meals) : '')
     + (!today ? `<div class="day-tools">${L.length ? '<button type="button" class="ghost" data-copy="">Copy this whole day to today</button>' : ''}
       <label class="cc-toggle small"><input type="checkbox" id="dayIncomplete" ${F().incomplete?.[dayKeyOf(viewT())] ? 'checked' : ''}> I didn't log everything this day (leave it out of my averages)</label></div>` : '');
   renderQuick();
   renderWeight();
   renderPlan();
+  renderMemory();
   renderWeek();
+}
+
+/** Today's diet plan meals not logged yet, in the diary: one tap to log, or swap for one they like (same macros). */
+function plannedRows(loggedMeals) {
+  const plan = F().plan; if (!plan?.meals?.length) return '';
+  const rows = plan.meals.map((m, mi) => ({ m, mi, o: m.options[0] })).filter(x => x.o && !loggedMeals.includes(x.m.name));
+  if (!rows.length) return '';
+  return `<div class="planned"><span class="eyebrow">Still to eat today, from your plan</span>${rows.map(({ m, mi, o }) => `
+    <div class="planned-row"><div><b>${esc(tr(m.name))}: ${esc(o.title)}</b><div class="muted small">${o.items.map(i => `${esc(i.amountLabel)} ${esc(i.name)}`).slice(0, 4).join(' · ')}</div><div class="data small">${fmt(o.total.kcal)} kcal · P ${r0(o.total.protein)}</div></div>
+      <div class="planned-btns"><button type="button" class="ghost" data-planate="${mi}">Ate it</button><button type="button" class="linkbtn" data-planswap="${mi}">Swap</button></div></div>
+    ${swapOpen === mi ? `<div class="swap-list">${swapCache.length ? swapCache.map((c, k) => `<button type="button" class="swap-opt" data-planpick="${mi}|${k}"><b>${esc(c.title)}</b><span class="muted small">${fmt(c.total.kcal)} kcal · P ${r0(c.total.protein)} · ${c.items.map(i => esc(i.name)).slice(0, 3).join(', ')}</span></button>`).join('') : '<p class="muted small" style="margin:0">No swap with the same calories and protein right now. Tap <b>Change answers</b> on your plan to add foods you like.</p>'}</div>` : ''}`).join('')}</div>`;
+}
+function onPlannedClick(e) {
+  const a = e.target.closest('[data-planate]'), sw = e.target.closest('[data-planswap]'), pk = e.target.closest('[data-planpick]');
+  if (!a && !sw && !pk) return false;
+  const plan = F().plan;
+  if (a) { const m = plan.meals[+a.dataset.planate], o = m.options[0]; o.items.forEach(it => addEntry(it.ref, it.opts, 'plan', { name: it.name, meal: m.name })); remember({ t: 'pick', meal: m.name, title: o.title }); swapOpen = null; ctx.persist(); renderFood(); ctx.toast(`${o.title} logged`); return true; }
+  if (sw) { const mi = +sw.dataset.planswap; if (swapOpen === mi) { swapOpen = null; } else { swapOpen = mi; swapCache = planSwaps(mi); } renderFood(); return true; }
+  const [mi, k] = pk.dataset.planpick.split('|').map(Number), m = plan.meals[mi], from = m.options[0], to = swapCache[k];
+  if (to) { remember({ t: 'skip', meal: m.name, title: from.title }); m.options = [to, ...m.options.filter(o => o.title !== to.title)]; swapOpen = null; ctx.persist(); renderFood(); ctx.toast(`Swapped to ${to.title}: same calories and protein`); }
+  return true;
 }
 
 /* ---------- Search: places first, then foods ---------- */
@@ -798,21 +886,22 @@ function onPlanClick(e) {
     const said = ($('#planVoiceText')?.value || '').trim();
     if (!said) { ctx.toast('Tell QK what you like first: type it, or tap 🎤 and say it.'); return $('#planVoiceText')?.focus(); }
     const r = planFromWords(said, t); if (!r) return;
-    renderPlan(); ctx.toast('Your plan is ready'); return;
+    renderFood(); ctx.toast('Your plan is ready'); return;
   }
   if (d.plan === 'make') {
-    F().planAnswers = a; F().plan = makePlan(a, t, 0); F().planHeard = null; planDraft = null; ctx.persist(); renderPlan();
+    F().planAnswers = a; F().plan = personalPlan(a, t, 0); F().planHeard = null; planDraft = null; ctx.persist(); renderFood();
     ctx.toast('Your plan is ready'); return;
   }
   if (d.plan === 'edit') { planDraft = structuredClone(F().planAnswers || DEFAULT_ANSWERS); return renderPlan(); }
   if (d.plan === 'cancel') { planDraft = null; return renderPlan(); }
   if (d.plan === 'new' || d.plan === 'refresh') {
     const seed = (F().plan?.seed || 0) + (d.plan === 'new' ? 1 : 0);
-    F().plan = makePlan(F().planAnswers || DEFAULT_ANSWERS, t, seed); ctx.persist(); return renderPlan();
+    F().plan = personalPlan(F().planAnswers || DEFAULT_ANSWERS, t, seed); ctx.persist(); return renderFood();
   }
   if (d.plan === 'log') {
     const o = F().plan.meals[+d.m].options[+d.o];
     o.items.forEach(it => addEntry(it.ref, it.opts, 'plan', { name: it.name }));
+    remember({ t: 'pick', meal: F().plan.meals[+d.m].name, title: o.title });
     ctx.toast(`${o.title} logged`); renderFood();
   }
 }
@@ -894,7 +983,7 @@ function onWeightClick(e) {
     const ws = allWeights(ctx.S), chosen = applyChoice({ profile: ctx.S.profile, adapt: adaptState(), decision, choiceId: c.dataset.choice, weight: ws[ws.length - 1]?.kg });
     decision = null; ctx.persist();
     ctx.toast(chosen.delta ? `New target: ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day` : chosen.steps ? `New step goal: ${fmt(chosen.steps)} a day` : 'Got it. Same plan for two more weeks.');
-    if (F().plan && !F().plan.byCoach && chosen.delta) F().plan = makePlan(F().planAnswers || DEFAULT_ANSWERS, N.targets(ctx.S.profile), F().plan.seed || 0);
+    if (F().plan && !F().plan.byCoach && chosen.delta) F().plan = personalPlan(F().planAnswers || DEFAULT_ANSWERS, N.targets(ctx.S.profile), F().plan.seed || 0);
     return renderFood();
   }
   if (e.target.closest('#wkCal')) {

@@ -81,5 +81,9 @@ check('no note claims to diagnose or treat', notes({ checkins: [{ at: T0 - D, sl
 check('sleep 3/10 at sign-up → a kind, practical sleep note, once', notes({ mind: { at: 1, sleep: 3, stress: 4 } }).some(x => x.kind === 'care' && /sleep 3\/10/.test(x.text) && /bedtime/.test(x.text)));
 check('stress 9/10 → a calm note that QK will reply himself if needed', notes({ mind: { at: 1, sleep: 7, stress: 9 } }).some(x => /stress 9\/10/.test(x.text) && /QK will reply himself/.test(x.text)));
 check('sleep 7, stress 5 → nothing to say', !notes({ mind: { at: 1, sleep: 7, stress: 5 } }).some(x => /\/10/.test(x.text)));
+// Food memory: "You usually have…"
+const hab = notes({ usual: { meal: 'Breakfast', names: ['Chai', 'Paratha'] } });
+check('food memory: offers their usual breakfast once a day', hab.some(x => x.kind === 'habit' && /usually have chai and paratha at breakfast/.test(x.text) && /add chai and paratha/.test(x.text)));
+check('…and not again the same day', notes({ usual: { meal: 'Breakfast', names: ['Chai'] } }, new Set(hab.map(x => x.key))).filter(x => x.kind === 'habit').length === 0);
 console.log(fails ? `${fails} FAILED` : 'assist: all pass');
 process.exit(fails ? 1 : 0);
