@@ -1,0 +1,66 @@
+// "Tell QK what you like to eat": a voice note or a typed message becomes the diet plan's answers
+// (js/dietplan.js DEFAULT_ANSWERS shape), so the plan is built from the client's own words.
+//   "I like desi food, paratha and eggs in the morning, chicken karahi, daal, no beef, 3 meals"
+//   "subah anda paratha, dopehar ko chawal aur daal, beef nahi khata, doodh se allergy"
+// English, Roman Urdu and Urdu script. Pure; tested by tests/dietvoice.test.mjs.
+import { DEFAULT_ANSWERS, LIKES } from './dietplan.js';
+
+// Each chip in the plan form, and the words people use for it.
+const WORDS = {
+  paratha: /paratha|parata|parontha|پراٹھا/, eggs: /\beggs?\b|omelette?|anda|anday|ande|انڈ[ےا]/, roti: /\broti|chapati|chapatti|phulka|روٹی/,
+  bread: /\bbread|toast|double ?roti|ڈبل روٹی/, peanutButter: /peanut ?butter/, chai: /\bchai\b|\btea\b|چائے/, oats: /\boats|oatmeal|daliya|دلیہ/,
+  cornflakes: /cereal|corn ?flakes|cornflakes/, greekYogurt: /greek yog(h)?urt/, chanaChaat: /chana chaat|chaat/, lassi: /lassi|لسی/,
+  chicken: /chicken|murgh|murgi|مرغ|چکن/, bbq: /\bbbq\b|tikka|boti|barbecue|tandoori|تکہ/, karahi: /karahi|karhai|kadai|کڑاہی/,
+  chickenSalan: /salan|shorba|سالن/, kebabs: /kebab|kabab|seekh|shami|کباب/, qeema: /qeema|keema|kheema|قیمہ/,
+  beef: /\bbeef|bara gosht|gaye ka gosht|بیف/, mutton: /mutton|bakra|goat|lamb|مٹن/, fish: /\bfish|machli|machhli|مچھلی/,
+  daal: /\bdaal|\bdal\b|lentils?|دال/, cholay: /cholay|chole|chickpeas?|chanay|چنے/, sabzi: /sabzi|sabji|vegetables?|veggies|سبزی/,
+  paneer: /paneer|cottage cheese/, rice: /\brice|chawal|chawal|چاول/, biryani: /biryani|pulao|biriyani|بریانی|پلاؤ/,
+  salad: /salad|سلاد/, dahi: /\bdahi|raita|yog(h)?urt|دہی/, fruit: /fruit|phal|banana|kela|apple|seb|guava|amrood|dates|khajoor|پھل/,
+  nuts: /\bnuts|almonds?|badam|dry ?fruit|walnuts?|akhrot|بادام/, whey: /whey|protein shake|shake/,
+};
+// "no beef", "beef nahi", "don't like fish", "not a fan of daal", "بیف نہیں"
+const NOT = '(?:no|not|never|without|don\'?t (?:eat|like|want)|do not (?:eat|like)|hate|avoid|nahi|nahin|na)';
+const negated = (text, re) => {
+  const src = re.source;
+  return new RegExp(`${NOT}\\s+(?:\\w+\\s+){0,2}(?:${src})|(?:${src})\\s*(?:\\w+\\s+){0,2}(?:nahi|nahin|na|نہیں|se allergy|allergy)`, 'i').test(text);
+};
+
+/**
+ * What the client said, as diet plan answers.
+ * @returns {{answers: object, heard: string[]}} the answers (on top of the defaults) and what QK understood, in plain words
+ */
+export function prefsFromText(text) {
+  const t = String(text || '').toLowerCase().replace(/\s+/g, ' ');
+  const a = structuredClone(DEFAULT_ANSWERS), heard = [];
+  // What they eat at all
+  if (/vegetarian|veggie|veg only|sabzi khor|گوشت نہیں/.test(t) || /\bno meat\b|meat nahi|gosht nahi/.test(t)) a.diet = /eggs? (?:is |are )?(?:fine|ok|okay)|eat eggs|anday kha|but eggs|with eggs|plus eggs/.test(t) ? 'eggetarian' : 'veg';
+  else if (/(only|just) chicken (and|&) fish|chicken (and|&) fish only|no red meat|red meat nahi/.test(t)) a.diet = 'whitemeat';
+  else if (negated(t, WORDS.beef)) a.diet = 'nobeef';
+  if (a.diet !== 'all') heard.push({ nobeef: 'no beef', whitemeat: 'chicken and fish only', eggetarian: 'vegetarian, eggs are fine', veg: 'vegetarian' }[a.diet]);
+  // Allergies and foods they can't have
+  const av = new Set();
+  if (/lactose|dairy|milk allergy|doodh (?:se )?(?:allergy|nahi)|دودھ/.test(t)) av.add('dairy');
+  if (/gluten|celiac|coeliac|wheat allergy|gandum/.test(t)) av.add('gluten');
+  if (/nut allergy|allergic to nuts|nuts? (?:se )?allergy|no nuts/.test(t)) av.add('nuts');
+  if (/egg allergy|allergic to eggs?|no eggs|anday? nahi|ande nahi/.test(t)) av.add('egg');
+  a.avoid = [...av]; if (av.size) heard.push(`can't have: ${[...av].join(', ')}`);
+  // Meals a day
+  const m = t.match(/\b([2-6]|two|three|four|five|do|teen|char|paanch)\s*(?:meals?|times? a day|baar|waqt)/);
+  if (m) { const n = { two: 3, do: 3, three: 3, teen: 3, four: 4, char: 4, five: 5, paanch: 5 }[m[1]] ?? Math.min(5, Math.max(3, +m[1])); a.meals = n; heard.push(`${n} meals a day`); }
+  // Foods they like, per meal; anything they said no to comes out
+  const said = Object.keys(WORDS).filter(k => WORDS[k].test(t) && !negated(t, WORDS[k]));
+  const refused = Object.keys(WORDS).filter(k => negated(t, WORDS[k]));
+  for (const kind of Object.keys(LIKES)) {
+    const mine = LIKES[kind].filter(id => said.includes(id));
+    // Two or more for this meal: use theirs. One: add it to the usual picks. None: the usual picks.
+    let list = mine.length >= 2 ? mine : [...new Set([...mine, ...a.likes[kind]])];
+    list = list.filter(id => !refused.includes(id) && !(a.diet === 'nobeef' && id === 'beef') && !(['veg', 'eggetarian'].includes(a.diet) && ['chicken', 'bbq', 'karahi', 'chickenSalan', 'kebabs', 'qeema', 'beef', 'mutton', 'fish'].includes(id)) && !(a.diet === 'whitemeat' && ['beef', 'mutton', 'qeema'].includes(id)) && !(av.has('egg') && id === 'eggs') && !(av.has('dairy') && ['greekYogurt', 'lassi', 'dahi', 'paneer'].includes(id)) && !(av.has('nuts') && ['nuts', 'peanutButter'].includes(id)));
+    if (list.length < 2) list = [...new Set([...list, ...(kind === 'main' ? ['daal', 'sabzi', 'rice', 'roti'] : kind === 'breakfast' ? ['roti', 'oats', 'chai'] : ['fruit'])])];
+    a.likes[kind] = list;
+  }
+  const likedNames = said.filter(k => !refused.includes(k));
+  if (likedNames.length) heard.push(`likes: ${likedNames.join(', ')}`);
+  const refusedNames = refused.filter(k => k !== 'beef' || a.diet !== 'nobeef');
+  if (refusedNames.length) heard.push(`not: ${refusedNames.join(', ')}`);
+  return { answers: a, heard };
+}

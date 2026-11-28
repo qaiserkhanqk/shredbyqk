@@ -1319,3 +1319,12 @@ body.no-scroll { overflow: hidden; }
 body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-fab, body:has(.sheet-wrap:not([hidden])) .chat-fab { display: none; }
 .chat-sheet { transition: transform .15s ease; }
 .chat-msg p { white-space: pre-line; }
+.ob-scale { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.ob-scale button { min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; font-size: .9rem; color: var(--muted); cursor: pointer; padding: 0; }
+.ob-scale button.on { background: var(--z2); border-color: var(--z2); color: #fff; }
+.plan-voice { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.plan-voice-row { display: flex; gap: 8px; align-items: stretch; }
+.plan-voice-row textarea { flex: 1; min-width: 0; font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--ink); color: var(--text); resize: vertical; }
+.plan-mic { min-width: 48px; font-size: 1.2rem; }
+.plan-mic.listening { background: var(--z2); color: #fff; }
+.plan-heard { padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px dashed var(--line); }

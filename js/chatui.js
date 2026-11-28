@@ -11,7 +11,7 @@ import { getLang } from './food-ur.js';
 import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang } from './chatbot.js';
 import { navIntent } from './journey.js';
 import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
-import { replyLang } from './assist-i18n.js';
+import { replyLang, slang, SLANG_KIND } from './assist-i18n.js';
 import { readFlags } from './cycle/flags.js';
 export { DEMO_CHAT };
 
@@ -113,7 +113,9 @@ function pendingNotes() {
 function postNotes() {
   const notes = pendingNotes(); if (!notes.length) return;
   const now = new Date().toISOString();
-  notes.forEach((n, i) => rows.push({ id: `note${Date.now()}${i}`, sender: 'assistant', body: n.text, created_at: now, note: n.kind }));
+  const lastMine = [...rows].reverse().find(r => r.sender === 'client')?.body || '';
+  const winSlang = t => slang('win', { lang: replyLang(lastMine) === 'en' ? 'roman' : replyLang(lastMine), text: lastMine, style: X.S.prefs?.chatStyle || 'match' }) || '';
+  notes.forEach((n, i) => { const w = n.kind === 'win' ? winSlang(n.text) : ''; rows.push({ id: `note${Date.now()}${i}`, sender: 'assistant', body: w ? `${w} ${n.text}` : n.text, created_at: now, note: n.kind }); });
   X.S.assistSaid = [...(X.S.assistSaid || []), ...notes.map(n => n.key)].slice(-200); X.persist();
   if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
 }
@@ -140,7 +142,10 @@ async function send() {
     try {
       const c = X.assistCtx();
       if (intent === 'log-food') c.logged = X.logMeal(mealText(text)), c.food = X.assistCtx().food;
-      const a = assistAnswer(intent, c, replyLang(text)); if (a.reply) nav = { reply: a.reply, go: a.go, label: a.label };
+      if (intent === 'diet-plan') c.dietPlan = X.makePlan?.(text);
+      const L = replyLang(text), a = assistAnswer(intent, c, L);
+      const sl = SLANG_KIND[intent] ? slang(SLANG_KIND[intent], { lang: L, text, style: X.S.prefs?.chatStyle || 'match' }) : '';
+      if (a.reply) nav = { reply: sl ? `${sl} ${a.reply}` : a.reply, go: a.go, label: a.label };
     } catch (e) { console.warn('assist', e); }
   }
   nav ||= needsQK(text) ? null : navIntent(text, { cycleOn: !!readFlags().cycleTracking, lang: replyLang(text) });

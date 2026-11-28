@@ -20,6 +20,7 @@ import { t as tr, setLang, getLang, translate } from './food-ur.js';
 import { readSignals, engagement, cycle, notifyLevel } from './signals.js';
 import { allWeights, checkinDue, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
 import { makePlan, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS } from './dietplan.js';
+import { prefsFromText } from './dietvoice.js';
 import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, isShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, MEALS, RAMADAN_MEALS, labelOf, EXTRAS, PROTEIN_IDEAS } from './foodquick.js';
 import { ramadanOn } from './personal.js';
 
@@ -182,6 +183,20 @@ export function chatFoodToday() {
     eaten: { kcal: Math.round(d.kcal), protein: Math.round(d.protein), count: d.items.length },
     meal, planMeal: o ? { name: pm.name, title: o.title, items: o.items.map(it => `${it.amountLabel} ${it.name}`) } : null,
   };
+}
+/** A diet plan from the client's own words (js/dietvoice.js). Returns { heard, plan } or null without targets. */
+function planFromWords(text, t = N.targets(ctx.S.profile)) {
+  if (!t) { ctx.toast('Add your weight and age under Your targets first, so QK knows your calories.'); return null; }
+  const { answers, heard } = prefsFromText(text);
+  F().planAnswers = answers; F().plan = makePlan(answers, t, 0); F().planHeard = heard; planDraft = null; ctx.persist();
+  return { heard, plan: F().plan };
+}
+/** For Muhammad: "make me a diet plan, I like…" → the plan, and a short summary of it. */
+export function chatMakePlan(text) {
+  const t = N.targets(ctx.S.profile); if (!t) return { noTargets: true };
+  const r = planFromWords(text, t); if (!r) return { noTargets: true };
+  renderFood();
+  return { heard: r.heard, kcal: t.kcal, protein: t.protein, meals: r.plan.meals.map(m => ({ name: m.name, first: m.options?.[0]?.title || '' })) };
 }
 export function renderFood() {
   const p = ctx.S.profile, t = N.targets(p), d = N.dayTotals(F().log, viewT()), today = viewDays === 0;
@@ -727,6 +742,7 @@ function renderPlan() {
   const chip = (k, label) => `<span class="data">${label} ${fmt(plan.day[k])}${k === 'kcal' ? ' kcal' : ' g'}</span>${Math.abs(gap[k]) > 5 ? ` <span class="muted">(${gap[k] > 0 ? '+' : ''}${gap[k]}%)</span>` : ''}`;
   box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b>${plan.byCoach ? '<span class="ftag">Edited by QK</span>' : `<button type="button" class="linkbtn" data-plan="edit">${tr('Change answers')}</button>`}</div>
     ${plan.byCoach && plan.note ? `<p class="qk-line" style="margin:0"><span class="eyebrow">QK</span> ${esc(plan.note)}</p>` : ''}
+    ${!plan.byCoach && F().planHeard?.length ? `<p class="small plan-heard" style="margin:0"><b>QK heard:</b> ${esc(F().planHeard.join(' · '))}. Not right? Tap <b>Change answers</b>.</p>` : ''}
     <p class="muted small" style="margin:0">${chip('kcal', '')} · ${chip('protein', 'P')} · ${chip('carbs', 'C')} · ${chip('fat', 'F')}<br>Target ${fmt(t.kcal)} kcal · P ${t.protein} · C ${t.carbs} · F ${t.fat} g. Pick one option per meal: they're the same size.</p>
     ${plan.short ? `<p class="small plan-short">${plan.short === 'kcal' ? 'This plan comes out short of your calories with the foods you picked.' : 'This plan is low on protein with the foods you picked.'} Tap <b>Change answers</b> and add a few more foods${plan.short === 'protein' ? ' (eggs, chicken, dahi, daal, whey)' : ''}, or ask QK to adjust it.</p>` : ''}
     ${stale ? `<div class="plan-stale"><span class="small">Your targets changed since this plan was made.</span><button type="button" class="ghost" data-plan="refresh">Update the amounts</button></div>` : ''}
@@ -738,12 +754,28 @@ function renderPlan() {
     ${plan.byCoach ? '' : '<div class="row" style="gap:8px"><button type="button" class="ghost" data-plan="new">Show me other options</button></div>'}
     <p class="muted small" style="margin:0">Raw weights are before cooking; cook meat in the oil listed. Amounts come from USDA values and QK's home-cooking recipes.</p>`;
 }
+function planListen() {
+  const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition, box = $('#planVoiceText');
+  if (!SR || !box) return ctx.toast('Voice typing isn\'t available here. Use the 🎤 on your keyboard instead.');
+  const rec = new SR(); rec.lang = getLang() === 'ur' ? 'ur-PK' : 'en-IN'; rec.interimResults = true; rec.continuous = false;
+  const before = box.value.trim(); $('#planVoiceMic')?.classList.add('listening');
+  rec.onresult = e => { box.value = [before, [...e.results].map(r => r[0].transcript).join(' ')].filter(Boolean).join(' '); };
+  rec.onerror = () => ctx.toast('Couldn\'t hear that. Try again, or type it.');
+  rec.onend = () => $('#planVoiceMic')?.classList.remove('listening');
+  rec.start();
+}
 function renderPlanForm(box, a, first) {
   const chips = (attr, list, on) => `<div class="chips-wrap">${list.map(([id, label]) => `<button type="button" class="mchip ${on(id) ? 'on' : ''}" data-${attr}="${id}" aria-pressed="${!!on(id)}">${esc(label)}</button>`).join('')}</div>`;
   const likes = kind => chips('plike', LIKES[kind].map(id => [`${kind}|${id}`, LIKE_LABELS[id]]), k => a.likes[kind].includes(k.split('|')[1]));
   planDraft = a;
   box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b>${first ? '' : '<button type="button" class="linkbtn" data-plan="cancel">Cancel</button>'}</div>
-    <p class="muted small" style="margin:0">Tell QK what you like eating. Your plan gets exact amounts for your calories, protein, carbs and fat.</p>
+    <div class="plan-voice">
+      <span class="eyebrow">Tell QK what you like to eat</span>
+      <p class="muted small" style="margin:0">Say it or type it, in English or Urdu: foods you love, what you don't eat, allergies, how many meals. Like: "desi food, anda paratha for breakfast, chicken karahi and daal, no beef, 3 meals".</p>
+      <div class="plan-voice-row"><textarea id="planVoiceText" rows="3" placeholder="What do you like to eat?"></textarea><button type="button" class="ghost plan-mic" id="planVoiceMic" aria-label="Say it">🎤</button></div>
+      <button type="button" class="cta full" data-plan="voice">Make my plan from this</button>
+    </div>
+    <p class="muted small" style="margin:0">Or pick below. Your plan gets exact amounts for your calories, protein, carbs and fat.</p>
     <div class="fq"><span class="eyebrow">What do you eat?</span>${chips('pdiet', DIETS.map(d => [d.id, d.label]), id => a.diet === id)}</div>
     <div class="fq"><span class="eyebrow">Meals a day</span>${chips('pmeals', [[3, '3 meals'], [4, '3 meals + a snack'], [5, '3 meals + 2 snacks']], id => +a.meals === +id)}</div>
     <div class="fq"><span class="eyebrow">Breakfast you like</span>${likes('breakfast')}</div>
@@ -754,6 +786,7 @@ function renderPlanForm(box, a, first) {
 }
 function onPlanClick(e) {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'planVoiceMic') return planListen();
   const a = planDraft, d = b.dataset;
   const toggle = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
   if (a && d.pdiet) { a.diet = d.pdiet; return renderPlan(); }
@@ -761,8 +794,14 @@ function onPlanClick(e) {
   if (a && d.pavoid) { toggle(a.avoid, d.pavoid); return renderPlan(); }
   if (a && d.plike) { const [k, id] = d.plike.split('|'); toggle(a.likes[k], id); return renderPlan(); }
   const t = N.targets(ctx.S.profile);
+  if (d.plan === 'voice') {
+    const said = ($('#planVoiceText')?.value || '').trim();
+    if (!said) { ctx.toast('Tell QK what you like first: type it, or tap 🎤 and say it.'); return $('#planVoiceText')?.focus(); }
+    const r = planFromWords(said, t); if (!r) return;
+    renderPlan(); ctx.toast('Your plan is ready'); return;
+  }
   if (d.plan === 'make') {
-    F().planAnswers = a; F().plan = makePlan(a, t, 0); planDraft = null; ctx.persist(); renderPlan();
+    F().planAnswers = a; F().plan = makePlan(a, t, 0); F().planHeard = null; planDraft = null; ctx.persist(); renderPlan();
     ctx.toast('Your plan is ready'); return;
   }
   if (d.plan === 'edit') { planDraft = structuredClone(F().planAnswers || DEFAULT_ANSWERS); return renderPlan(); }

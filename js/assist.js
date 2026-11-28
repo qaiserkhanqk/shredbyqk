@@ -13,6 +13,8 @@ const LOG = /^\s*(please\s+)?(add|log|track|i\s+(just\s+)?(ate|had)|i'?ve\s+(eat
 const FOOD = /\b(what (do|should|can) i (need to )?eat|what('?s| is) for (breakfast|lunch|dinner|iftar|sehri|suhoor)|how (many|much) (calories|kcal|protein)|calories (left|remaining)|protein (left|remaining)|diet plan|my diet|what to eat|kya khaun|kya khana|kya khaana)\b/i;
 const WORKOUT = /\b((show|give|tell)( me)? (my |today'?s |the )?(workout|training|exercises|session)|what('?s| is) (my |today'?s )?(workout|session|training)|today'?s (workout|session|training)|aaj ki? (workout|exercise))\b/i;
 const TODAY = /\b(what('?s| is) for today|what do i (need to )?do today|what do i need for today|my plan for today|plan for today|what'?s (my|the) plan|aaj kya (karna|hai)|aaj ka plan)\b/i;
+// "make me a diet plan, I like …", "diet plan banao", "mera khane ka plan", "ڈائٹ پلان بنائیں", "डाइट प्लान बनाओ"
+const DIETPLAN = /\b((make|create|build|give|design|change|new)( me)?( a| my)? (diet|meal|food) plan|(diet|meal|khane ka|khanay ka) plan (banao|bana do|bana dein|chahiye)|plan (banao|bana do) .*(khana|diet))\b|ڈائٹ پلان|کھانے کا پلان|डाइट प्लान|खाने का प्लान/i;
 const CHECK = /\b(how am i doing|am i on track|what am i doing wrong|where am i going wrong|kaisa chal raha|theek ja raha)\b/i;
 
 const LOG_NL = /^\s*(میں\s*نے|مینے|मैंने|मैने)\s*/;
@@ -24,6 +26,7 @@ const CHECK_NL = /(کیسا\s*چل\s*رہا|کیا\s*غلط|कैसा\s*च�
 /** The request a message makes, or null. */
 export function assistIntent(text) {
   const t = String(text || '').trim(); if (!t || t.length > 200) return null;
+  if (DIETPLAN.test(t)) return 'diet-plan';
   if (has(LOG, t) && t.replace(LOG, '').trim().length > 1) return 'log-food';
   if (LOG_NL.test(t) && ATE_END.test(t) && t.replace(LOG_NL, '').replace(ATE_END, '').trim().length > 1) return 'log-food';
   if (WORKOUT_NL.test(t)) return 'workout';
@@ -93,6 +96,12 @@ export function answer(intent, c, L = 'en') {
     const list = w.items.slice(0, 8).map((x, i) => `${i + 1}. ${x}`).join('\n');
     return { reply: `${T(L, 'workoutHead', w.rest, w.name, w.minutes)}\n${list}\n${T(L, 'formCheck')}`, go: 'train', label: 'Train' };
   }
+  if (intent === 'diet-plan') {
+    const D = c.dietPlan;
+    if (!D || D.noTargets) return { reply: T(L, 'noTargets'), go: 'food', label: 'Food' };
+    const meals = D.meals.map(m => `${m.name}: ${m.first}`).join('\n');
+    return { reply: `${T(L, 'planReady', n(D.kcal), n(D.protein))}${D.heard?.length ? `\n${T(L, 'planHeard')}: ${D.heard.join(' · ')}` : ''}\n${meals}\n${T(L, 'planMore')}`, go: 'food', label: 'Food' };
+  }
   if (intent === 'food') return { reply: `${foodLine(f, L)}${planLine(f, L)}`, go: 'food', label: 'Food' };
   if (intent === 'today') {
     const t = [
@@ -129,6 +138,9 @@ export function coachNotes(c, said = new Set()) {
   if (c.sessionsTotal && SESSION_MILESTONES.includes(c.sessionsTotal)) push(`s-${c.sessionsTotal}`, c.sessionsTotal === 1 ? 'First session done! The hardest one is behind you.' : `${c.sessionsTotal} sessions done. Consistency like this is what changes bodies.`, 'win');
   if (c.week?.goal && c.week.done >= c.week.goal) push(`week-${c.week.key}`, `All ${c.week.goal} sessions done this week. Perfect week!`, 'win');
   if (c.proteinStreak >= 3) push(`protein-${c.proteinStreak >= 7 ? 7 : 3}-${c.week?.key || ''}`, `Protein target hit ${c.proteinStreak} days in a row. Your muscles are thanking you.`, 'win');
+  // Their own sleep and stress scores (sign-up, 1–10): said once, kindly, with one thing to try.
+  if (c.mind?.sleep && c.mind.sleep <= 4) push(`mind-sleep-${c.mind.at}`, `You rated your sleep ${c.mind.sleep}/10. Let's fix that first: same bedtime every night, phone away 30 minutes before, and 3 minutes of slow breathing in bed. Better sleep makes every workout and every meal work harder.`, 'care');
+  if (c.mind?.stress && c.mind.stress >= 8) push(`mind-stress-${c.mind.at}`, `You rated your stress ${c.mind.stress}/10. That's a lot to carry. Training helps, and so do short breaks: try 3 minutes of slow breathing in Calm today. If it ever feels too much, tell me and QK will reply himself.`, 'care');
   // How they're doing: the last 3 morning check-ins.
   const now = (c.now || new Date()).getTime(), recent = (c.checkins || []).filter(x => now - x.at < 3.5 * 864e5);
   const badSleep = recent.filter(x => x.sleep === 'bad').length, lowEnergy = recent.filter(x => x.energy === 'low' || x.level === 'rest').length;

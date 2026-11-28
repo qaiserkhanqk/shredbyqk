@@ -45,7 +45,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn');
   // 2026-11-28 journey (js/journey.js): name → main focus → goal → about you → height & weight → activity → plan + email.
   check('first run: asks the main focus (4 areas)', (await p.$$('#obAreas [data-area]')).length === 4 && /Physical health/.test(await p.textContent('#obAreas')) && /Mental health/.test(await p.textContent('#obAreas')) && /Injury rehab/.test(await p.textContent('#obAreas')) && /Performance/.test(await p.textContent('#obAreas')));
-  check('first run: shows a step counter', /Step 2 of 7/.test(await p.textContent('#obProgress')), await p.textContent('#obProgress'));
+  check('first run: shows a step counter', /Step 2 of 8/.test(await p.textContent('#obProgress')), await p.textContent('#obProgress'));
   await p.click('[data-area=physical]');
   check('first run: physical health asks the goal (4 goals)', (await p.$$('#obGoals [data-goal]')).length === 4 && /recomposition/i.test(await p.textContent('#obGoals')));
   await p.click('[data-goal=muscle]');
@@ -61,6 +61,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.fill('#obHeightCm', '165'); await p.click('#obBodyNext');
   check('first run: asks daily activity in step bands, with "Not sure"', (await p.$$('#obSteps [data-steps]')).length === 6 && /15,000\+/.test(await p.textContent('#obSteps')) && /Not sure/.test(await p.textContent('#obSteps')));
   await p.click('[data-steps=active]');
+  check('first run: asks sleep and stress, 1 to 10', (await p.$$('#obSleep [data-sleep]')).length === 10 && (await p.$$('#obStress [data-stress]')).length === 10);
+  await p.click('#obSleep [data-sleep="4"]'); await p.click('#obStress [data-stress="8"]'); await p.click('#obMindNext');
+  check('plan: poor sleep and high stress shape the Mind line', /sleep 4\/10 and stress 8\/10/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
   check('plan: training, food and mind for everyone', /Training/.test(await p.textContent('#obPlan')) && /kcal/.test(await p.textContent('#obPlan')) && /Mind/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
   check('plan: picks a program for the goal', /Gains Engine|Hypertrophy Lab/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
   check('plan: training days to choose', await p.isVisible('#obDays'));

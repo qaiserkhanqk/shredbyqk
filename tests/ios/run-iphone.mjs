@@ -145,7 +145,7 @@ async function finishSignup({ area = 'physical', goal = 'lose' } = {}) {
   if (area === 'physical') await tap(`[data-goal=${goal}]`, 300);
   await tap('#aboutNext', 300);
   await fill('#obHeightCm', '175'); await fill('#obWeight', '78'); await tap('#obBodyNext', 300);
-  await tap('[data-steps=active]', 400); await tap('#obDone', 600);
+  await tap('[data-steps=active]', 400); await tap('#obMindSkip', 300); await tap('#obDone', 600);
 }
 async function goCycle(welcome = false) {
   if (welcome || await visible('#welcomeBtn')) await finishSignup();
@@ -176,6 +176,8 @@ async function allScreens() {
   await tap('[data-hu=ftin]', 200); await fill('#obHeightFt', '5'); await fill('#obHeightIn', '10'); await tap('[data-wu=lb]', 200); await fill('#obWeight', '170'); await tap('#obBodyNext', 400);
   check('sign-up: 5 step bands plus "Not sure"', (await count$('#obSteps [data-steps]')) === 6);
   await tap('[data-steps=very]', 600);
+  check('sign-up: sleep and stress, 1 to 10', (await count$('#obSleep [data-sleep]')) === 10 && (await count$('#obStress [data-stress]')) === 10);
+  await tap('#obSleep [data-sleep="5"]', 200); await tap('#obStress [data-stress="7"]', 200); await tap('#obMindNext', 600);
   const plan = await text('#obPlan');
   check('sign-up: the plan shows training, food (kcal) and mind', /Training/.test(plan) && /kcal/.test(plan) && /Mind/.test(plan), plan);
   await fill('#welcomeEmail', 'ali@example.com'); await tap('#obDone', 900);
@@ -194,6 +196,8 @@ async function allScreens() {
   check('Muhammad: Hindi request → Hindi reply with the exercises', /[\u0900-\u097F]/.test((await text('#chatThread')).slice(-400)) && /1\./.test((await text('#chatThread')).slice(-400)), (await text('#chatThread')).slice(-300));
   await fill('#chatText', 'میں کیا کھاؤں'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
   check('Muhammad: Urdu request → Urdu reply with calories', /[\u0600-\u06FF]/.test((await text('#chatThread')).slice(-300)) && /\d/.test((await text('#chatThread')).slice(-300)), (await text('#chatThread')).slice(-300));
+  await fill('#chatText', 'make me a diet plan, I like paratha and karahi, no beef, 3 meals'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(900);
+  check('Muhammad: "make me a diet plan…" builds it, says what he heard', /diet plan is ready/.test((await text('#chatThread')).slice(-600)) && /no beef/.test((await text('#chatThread')).slice(-600)), (await text('#chatThread')).slice(-400));
   await fill('#chatText', 'take me to quran'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(600);
   await tap('#chatThread [data-chatgo=reader]', 900);
   check('Muhammad: "take me to quran" → the Open button opens the Quran reader', await run(() => document.querySelector('.screen.on')?.id) === 'reader');

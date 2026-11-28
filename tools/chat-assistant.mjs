@@ -98,13 +98,27 @@ export function wav(pcm, rate = 24000) {
   h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
   return Buffer.concat([h, pcm]);
 }
-export const voiceOn = () => !!(PROVIDER === 'mock' || E.GEMINI_API_KEY || (E.OPENAI_API_KEY && !/googleapis/.test(E.OPENAI_BASE_URL || '')));
+// QK's own cloned voice (product owner, 2026-11-28): ElevenLabs, when ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID are set.
+// Clone it once in ElevenLabs (Voices → Add voice → Instant clone, ~1 minute of QK speaking; only QK may clone QK's voice),
+// then put the voice id here. It's used before the other voices. Replies still say they come from QK's assistant.
+const CLONED = () => !!(E.ELEVENLABS_API_KEY && E.ELEVENLABS_VOICE_ID);
+export const voiceOn = () => !!(PROVIDER === 'mock' || CLONED() || E.GEMINI_API_KEY || (E.OPENAI_API_KEY && !/googleapis/.test(E.OPENAI_BASE_URL || '')));
 export async function speak(text, f = globalThis.fetch) {
   text = String(text || '').slice(0, 700).trim(); if (!text) throw new Error('bad request');
-  const key = crypto.createHash('sha1').update(VOICE + '|' + text).digest('hex');
+  const key = crypto.createHash('sha1').update((CLONED() ? 'el:' + E.ELEVENLABS_VOICE_ID : VOICE) + '|' + text).digest('hex');
   if (voiceCache.has(key)) return voiceCache.get(key);
   let audio;
-  if (PROVIDER === 'mock') audio = wav(Buffer.alloc(4800)); // 0.1 s of silence
+  if (PROVIDER === 'mock' && !CLONED()) audio = wav(Buffer.alloc(4800)); // 0.1 s of silence
+  else if (CLONED()) {
+    // Raw 24 kHz PCM back, wrapped as WAV like the other voices. eleven_multilingual_v2 speaks English, Hindi and
+    // Arabic-script languages; check Urdu sounds right with QK's voice before switching it on for everyone.
+    const r = await f(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(E.ELEVENLABS_VOICE_ID)}?output_format=pcm_24000`, {
+      method: 'POST', signal: AbortSignal.timeout(20e3), headers: { 'content-type': 'application/json', 'xi-api-key': E.ELEVENLABS_API_KEY },
+      body: JSON.stringify({ text, model_id: E.ELEVENLABS_MODEL || 'eleven_multilingual_v2', voice_settings: { stability: 0.5, similarity_boost: 0.8 } }),
+    });
+    if (!r.ok) throw new Error(`elevenlabs tts ${r.status}`);
+    audio = wav(Buffer.from(await r.arrayBuffer()), 24000);
+  }
   else if (E.GEMINI_API_KEY) {
     const r = await f(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(TTS_MODEL)}:generateContent`, {
       method: 'POST', signal: AbortSignal.timeout(20e3), headers: { 'content-type': 'application/json', 'x-goog-api-key': E.GEMINI_API_KEY },

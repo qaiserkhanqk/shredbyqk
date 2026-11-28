@@ -59,7 +59,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { initFood, renderFood, chatLogMeal, chatFoodToday } from './food.js';
+import { initFood, renderFood, chatLogMeal, chatFoodToday, chatMakePlan } from './food.js';
 import { enablePush } from './push.js';
 import { renderScores } from './scoreview.js';
 import { initChat, checkReplies, renderCard as renderChatCard } from './chatui.js';
@@ -378,6 +378,8 @@ function bindProfile() {
   $('#pName').onchange = e => { p.name = e.target.value.trim(); persist(); renderToday(); };
   // Their own name for the assistant (Muhammad by default): Jason, Ali, Sarah, Zara, Alicia…
   $('#pBotName').value = S.prefs?.botName || '';
+  $('#pChatStyle').value = S.prefs?.chatStyle || 'match';
+  $('#pChatStyle').onchange = e => { (S.prefs ||= {}).chatStyle = e.target.value; persist(); };
   $('#pBotName').onchange = e => { const v = e.target.value.trim().replace(/[<>]/g, '').slice(0, 20); (S.prefs ||= {}).botName = v || undefined; persist(); renderChatCard(); };
   $('#pSex').onchange = e => { p.sex = e.target.value; persist(); };
   $('#pHeight').onchange = e => { p.heightCm = +e.target.value; persist(); };
@@ -1838,10 +1840,10 @@ function coachCtx() {
   return {
     now, goal: S.profile.goal, weights: (S.food?.weights || []).map(w => ({ at: w.at, kg: +w.kg })),
     week: { done: days.filter(k => k >= dayKey(wk.getTime())).length, goal: S.profile.weeklyGoal || S.plan?.days?.length || 0, key: dayKey(wk.getTime()) },
-    sessionsTotal: days.length, proteinStreak: streak, checkins: S.checkinLog || [], feel: S.readiness || [],
+    sessionsTotal: days.length, proteinStreak: streak, checkins: S.checkinLog || [], feel: S.readiness || [], mind: (S.mindLog || []).slice(-1)[0] || null,
   };
 }
-initChat({ cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+initChat({ cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, makePlan: chatMakePlan }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 async function syncNow() {
   if (!cloud?.signedIn || !S.cloud?.coach || syncing || !navigator.onLine) return;
   syncing = true;
@@ -3289,7 +3291,7 @@ if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')
 if (new URLSearchParams(location.search).get('start') === 'today' && S.profile.name) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
 // First run (js/journey.js): name, main focus, goal (physical health only), about you, height and weight, daily
 // activity, then the plan with training, food and mind, and an email to save it.
-const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obAbout', 'obBody', 'obActivity', 'ob3'];
+const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obAbout', 'obBody', 'obActivity', 'obMind', 'ob3'];
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
 let obArea = null, obGoalKey = null;
 const obStep = n => {
@@ -3366,8 +3368,27 @@ function drawObSteps() {
 $('#obSteps').onclick = e => {
   const b = e.target.closest('[data-steps]'); if (!b) return;
   S.profile.stepsBand = b.dataset.steps; persist();
+  drawObMind(); obStep('obMind');
+};
+// Sleep and stress, 1 to 10: a starting point Muhammad and the Mind plan work from (js/assist.js coachNotes).
+const obMind = { sleep: null, stress: null };
+function drawObMind() {
+  const row = (k, sel) => { $(sel).innerHTML = Array.from({ length: 10 }, (_, i) => i + 1).map(n => `<button type="button" class="${obMind[k] === n ? 'on' : ''}" data-${k}="${n}" aria-pressed="${obMind[k] === n}">${n}</button>`).join(''); };
+  row('sleep', '#obSleep'); row('stress', '#obStress');
+}
+$('#obMind').onclick = e => {
+  const b = e.target.closest('[data-sleep], [data-stress]'); if (!b) return;
+  if (b.dataset.sleep) obMind.sleep = +b.dataset.sleep; else obMind.stress = +b.dataset.stress;
+  drawObMind();
+};
+$('#obMindNext').onclick = () => {
+  if (obMind.sleep || obMind.stress) {
+    S.profile.sleepScore = obMind.sleep || undefined; S.profile.stressScore = obMind.stress || undefined;
+    (S.mindLog ||= []).push({ at: Date.now(), sleep: obMind.sleep || null, stress: obMind.stress || null }); persist();
+  }
   toPlan();
 };
+$('#obMindSkip').onclick = () => toPlan();
 // The plan: the program for their focus, food targets, and the mind line. Everyone gets all three.
 function toPlan() {
   const id = obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true) : journey.AREA_PROGRAM[obArea];
@@ -3390,7 +3411,7 @@ function drawObPlan(p) {
     : 'Pick a program on the Train tab when you\'re ready.';
   const food = t ? `${t.kcal.toLocaleString()} kcal and ${t.protein} g protein a day${S.profile.goal === 'lose' ? ', to lose fat steadily' : S.profile.goal === 'recomp' ? ', to lose fat and build muscle' : ''}.`
     : 'Add your height, weight and age in Food > Your targets to get your daily calories.';
-  $('#obPlan').innerHTML = [['Training', training], ['Food', food], ['Mind', journey.MIND_LINE[area].replace(/^Mind( first)?: /, (m, f) => f ? 'Mind comes first: ' : '')]]
+  $('#obPlan').innerHTML = [['Training', training], ['Food', food], ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)]]
     .map(([k, v]) => `<div class="ob-plan-row"><b>${k}</b><span>${v}</span></div>`).join('');
 }
 // "I know my numbers": the program's big lifts, weight × reps. QK turns them into day-1 working weights.

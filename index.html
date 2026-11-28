@@ -639,6 +639,7 @@
       <div class="stack" style="margin-top:14px">
         <label class="field">Your name<input id="pName" placeholder="e.g. Sara" autocomplete="given-name"></label>
         <label class="field">Your assistant's name<input id="pBotName" placeholder="Muhammad" maxlength="20" autocomplete="off"></label>
+        <label class="field">How your assistant talks<select id="pChatStyle"><option value="match">Match my style (default)</option><option value="friendly">Friendly</option><option value="professional">Professional</option><option value="desi">Desi casual (Urdu slang)</option></select></label>
         <div class="grid2">
           <label class="field">Sex (body-fat formula)<select id="pSex"><option value="male">Male</option><option value="female">Female</option></select></label>
           <label class="field">Height (cm)<input id="pHeight" type="number" inputmode="decimal"></label>
@@ -1004,6 +1005,14 @@
     <h2 class="display h2">What's your goal?</h2>
     <p class="note" style="margin:0">QK picks your program. You can change it any time on the Train tab.</p>
     <div class="ob-pick ob-goals" id="obGoals" role="group" aria-label="What's your goal?"></div>
+  </div>
+  <div class="ob" id="obMind" hidden>
+    <h2 class="display h2">Sleep and stress</h2>
+    <p class="note" style="margin:0">Be honest: it shapes your plan, and Muhammad checks in on both.</p>
+    <div class="about-q"><b>How well do you sleep?</b><span class="muted small">1 = badly, 10 = great</span><div class="ob-scale" id="obSleep" role="group" aria-label="How well do you sleep, 1 to 10"></div></div>
+    <div class="about-q"><b>How stressed do you feel?</b><span class="muted small">1 = calm, 10 = very stressed</span><div class="ob-scale" id="obStress" role="group" aria-label="How stressed do you feel, 1 to 10"></div></div>
+    <button class="cta" type="button" id="obMindNext">Next</button>
+    <button class="linkbtn" type="button" id="obMindSkip">Skip for now</button>
   </div>
   <div class="ob" id="ob3" hidden>
     <h2 class="display h2">Your plan</h2>

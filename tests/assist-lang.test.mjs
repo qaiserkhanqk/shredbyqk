@@ -1,7 +1,7 @@
 // Muhammad in the client's language (js/assist-i18n.js): English, Urdu script, Roman Urdu and Hindi.
 // Run: node tests/assist-lang.test.mjs
 import { assistIntent, answer, corrections, mealText } from '../js/assist.js';
-import { replyLang, T, PHRASE_KEYS, LANGS } from '../js/assist-i18n.js';
+import { replyLang, T, PHRASE_KEYS, LANGS, slang } from '../js/assist-i18n.js';
 import { navIntent } from '../js/journey.js';
 
 let fails = 0;
@@ -48,5 +48,16 @@ check('Urdu: "قرآن کہاں ہے" → Quran reader, reply in Urdu', nu?.go =
 check('Hindi: "खाना कहाँ लिखूँ" → Food, reply in Hindi', nh?.go === 'food' && DEVA.test(nh.reply), JSON.stringify(nh));
 check('English navigation reply unchanged', /Tap Food/.test(navIntent('where do I log my food').reply));
 
+// Slang: match the client
+check('plain English → no slang', slang('done', { lang: 'en', text: 'add 2 roti' }) === '');
+check('casual Roman Urdu → one slang phrase', !!slang('done', { lang: 'roman', text: 'bhai 2 roti add karo' }));
+check('"yaar" in English → slang', !!slang('go', { lang: 'en', text: 'yaar show my workout' }));
+check('Urdu script casual → Urdu slang', /[\u0600-\u06FF]/.test(slang('win', { lang: 'ur', text: 'یار' })));
+check('Hindi casual → Hindi slang', /[\u0900-\u097F]/.test(slang('done', { lang: 'hi', text: 'भाई' })));
+check('Professional style → never', slang('done', { lang: 'roman', text: 'bhai', style: 'professional' }) === '');
+check('Friendly style → never', slang('done', { lang: 'roman', text: 'bhai', style: 'friendly' }) === '');
+check('Desi casual → even on plain English', !!slang('done', { lang: 'en', text: 'add 2 roti', style: 'desi' }));
+check('same message → same phrase (no random flip-flop)', slang('done', { lang: 'roman', text: 'bhai roti' }) === slang('done', { lang: 'roman', text: 'bhai roti' }));
+check('unknown moment → no slang', slang('pain', { lang: 'roman', text: 'bhai' }) === '');
 console.log(fails ? `${fails} FAILED` : 'assist-lang: all pass');
 process.exit(fails ? 1 : 0);

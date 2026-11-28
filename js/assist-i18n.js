@@ -40,6 +40,9 @@ const P = {
   oneFix: { en: 'One thing to fix', ur: 'ایک چیز ٹھیک کرنی ہے', roman: 'Ek cheez theek karni hai', hi: 'एक चीज़ ठीक करनी है' },
   fixHead: { en: 'Here\'s what to fix:', ur: 'یہ ٹھیک کرنا ہے:', roman: 'Yeh theek karna hai:', hi: 'यह ठीक करना है:' },
   onTrack: { en: 'You\'re on track: sessions, food and check-ins all look right. Keep going.', ur: 'آپ ٹھیک جا رہے ہیں: سیشن، کھانا اور چیک اِن سب درست ہیں۔ جاری رکھیں۔', roman: 'Aap theek ja rahe hain: session, khana aur check-in sab sahi hain. Jaari rakhein.', hi: 'आप सही चल रहे हैं: सेशन, खाना और चेक-इन सब ठीक हैं। लगे रहिए।' },
+  planReady: { en: (k, g) => `Your diet plan is ready: ${k} kcal and ${g} g protein a day, with exact amounts.`, ur: (k, g) => `آپ کا ڈائٹ پلان تیار ہے: روزانہ ${k} کیلوریز اور ${g} گرام پروٹین، پوری مقدار کے ساتھ۔`, roman: (k, g) => `Aap ka diet plan tayyar hai: rozana ${k} kcal aur ${g} g protein, poori miqdaar ke saath.`, hi: (k, g) => `आपका डाइट प्लान तैयार है: रोज़ ${k} kcal और ${g} ग्राम प्रोटीन, पूरी मात्रा के साथ।` },
+  planHeard: { en: 'I heard', ur: 'میں نے سنا', roman: 'Maine suna', hi: 'मैंने सुना' },
+  planMore: { en: 'Each meal has 2–3 options. Open Food to see them all, and tap "I ate this" to log one.', ur: 'ہر کھانے کے 2 سے 3 آپشن ہیں۔ سب دیکھنے کے لیے Food کھولیں، اور "I ate this" دبا کر لکھیں۔', roman: 'Har khane ke 2 se 3 option hain. Sab dekhne ke liye Food kholein, aur "I ate this" daba kar likhein.', hi: 'हर खाने के 2-3 विकल्प हैं। सब देखने के लिए Food खोलें, और "I ate this" दबाकर लिखें।' },
   // corrections
   cRehab: { en: n => `Do your ${n} check-in first. It tells QK if yesterday's load was right before you do more.`, ur: n => `پہلے اپنا ${n} چیک اِن کریں۔ اس سے QK کو پتا چلتا ہے کہ کل کا بوجھ ٹھیک تھا۔`, roman: n => `Pehle apna ${n} check-in karein. Is se QK ko pata chalta hai ke kal ka load theek tha.`, hi: n => `पहले अपना ${n} चेक-इन करें। इससे QK को पता चलता है कि कल का लोड ठीक था।` },
   cBehind: { en: (d, g) => `You've done ${d} of ${g} sessions this week and you're behind. Today's session gets you back on track.`, ur: (d, g) => `اس ہفتے ${g} میں سے ${d} سیشن ہوئے، آپ پیچھے ہیں۔ آج کا سیشن آپ کو واپس ٹریک پر لے آئے گا۔`, roman: (d, g) => `Is hafte ${g} mein se ${d} session hue, aap peeche hain. Aaj ka session aap ko wapas track par le aayega.`, hi: (d, g) => `इस हफ़्ते ${g} में से ${d} सेशन हुए, आप पीछे हैं। आज का सेशन आपको वापस ट्रैक पर ले आएगा।` },
@@ -56,3 +59,28 @@ export function T(lang, key, ...args) {
 }
 export const PHRASE_KEYS = Object.keys(P);
 export const LANGS = ['en', 'ur', 'roman', 'hi'];
+
+/* ---------- Style: match the client (product owner, 2026-11-28) ----------
+   One light phrase at most, only on everyday moments (food logged, plan ready, workout, wins), never on pain, rehab,
+   health worries, bad sleep or stress (those never reach these replies). Styles (Me > Profile):
+     match (default): slang only when the client writes casually (Roman Urdu, or bhai / yaar / boss / bro / jani…)
+     professional: never   friendly: never (warm, no slang)   desi: always (Roman Urdu phrase on English replies too)
+   NOTE for the product owner: phrases written by Claude; check they sound natural to your clients before launch. */
+const SLANG = {
+  done: { roman: ['Kaam ho gaya, boss! 👍', 'Ho gaya, jigar.', 'Done hai, bhai.', 'Likh diya, tension na lo.'], ur: ['کام ہو گیا، باس! 👍', 'ہو گیا، جگر۔', 'لکھ دیا، ٹینشن نہ لو۔'], hi: ['काम हो गया, बॉस! 👍', 'हो गया, भाई।', 'लिख दिया, टेंशन मत लो।'] },
+  go: { roman: ['Chalo phir, shuru karte hain! 💪', 'Aaj phaad dena!', 'Ready ho jao, boss.'], ur: ['چلو پھر، شروع کرتے ہیں! 💪', 'آج پھاڑ دینا!'], hi: ['चलो फिर, शुरू करते हैं! 💪', 'आज धमाल करना है!'] },
+  win: { roman: ['Shabash, jigar! 🔥', 'Zabardast!', 'Kya baat hai, boss!'], ur: ['شاباش، جگر! 🔥', 'زبردست!', 'کیا بات ہے!'], hi: ['शाबाश! 🔥', 'ज़बरदस्त!', 'क्या बात है!'] },
+};
+const CASUAL = /\b(bhai|bhae|yaar|yar|boss|bro|jani|jaani|jigar|scene|chal|chalo|acha|accha|haan|han ji|oye|paaji|pa ji)\b|یار|بھائی|جانی|भाई|यार/i;
+export const STYLES = ['match', 'professional', 'friendly', 'desi'];
+/** A slang phrase for this moment, or '' (deterministic: the same message gets the same phrase). */
+export function slang(kind, { lang = 'en', text = '', style = 'match' } = {}) {
+  const set = SLANG[kind]; if (!set || style === 'professional' || style === 'friendly') return '';
+  const casual = lang === 'roman' || CASUAL.test(String(text));
+  if (style !== 'desi' && !casual) return '';
+  const list = set[lang === 'ur' || lang === 'hi' ? lang : 'roman'];
+  let h = 0; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return list[h % list.length];
+}
+/** Which slang moment an on-phone reply is, or null (no slang). */
+export const SLANG_KIND = { 'log-food': 'done', 'diet-plan': 'done', workout: 'go', today: 'go' };

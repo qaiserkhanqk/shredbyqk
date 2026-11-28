@@ -77,5 +77,9 @@ const first = notes({ sessionsTotal: 10 });
 check('each note is said once: the same key is not repeated', notes({ sessionsTotal: 10 }, new Set(first.map(x => x.key))).length === 0);
 check('nothing to say → nothing said', notes({}).length === 0);
 check('no note claims to diagnose or treat', notes({ checkins: [{ at: T0 - D, sleep: 'bad' }, { at: T0, sleep: 'bad' }] }).every(x => !/\b(insomnia|depress|anxiety disorder|diagnos|treat)\w*/i.test(x.text)));
+// Sleep and stress from sign-up
+check('sleep 3/10 at sign-up → a kind, practical sleep note, once', notes({ mind: { at: 1, sleep: 3, stress: 4 } }).some(x => x.kind === 'care' && /sleep 3\/10/.test(x.text) && /bedtime/.test(x.text)));
+check('stress 9/10 → a calm note that QK will reply himself if needed', notes({ mind: { at: 1, sleep: 7, stress: 9 } }).some(x => /stress 9\/10/.test(x.text) && /QK will reply himself/.test(x.text)));
+check('sleep 7, stress 5 → nothing to say', !notes({ mind: { at: 1, sleep: 7, stress: 5 } }).some(x => /\/10/.test(x.text)));
 console.log(fails ? `${fails} FAILED` : 'assist: all pass');
 process.exit(fails ? 1 : 0);

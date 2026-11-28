@@ -41,7 +41,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const rows = () => p.$$('#foodLog .row');
 
   await p.goto('https://shred.local/');
-  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('[data-focus=train]'); await p.click('[data-goal=muscle]'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('[data-steps=light]'); /* 2026-11-28 journey */
+  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('[data-focus=train]'); await p.click('[data-goal=muscle]'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); /* 2026-11-28 journey */
   await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
   check('today: "Snap meal" quick button', await p.isVisible('#snapMeal'));
   await p.click('.tabs [data-tab=progress]'); await p.click('#profileCard summary');
@@ -230,6 +230,13 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('reminders default to just the essentials', (await p.inputValue('#tNotify')) === 'essential');
   // Diet plan: QK's questionnaire → exact amounts → one tap logs a meal.
   check('diet plan card offers the questionnaire', /Breakfast you like/.test(await p.textContent('#foodPlan')));
+  // 2026-11-28: "Tell QK what you like to eat" (voice or typed) builds the plan from their words.
+  check('diet plan card: tell QK what you like (voice or typing)', await p.isVisible('#planVoiceText') && await p.isVisible('#planVoiceMic'));
+  await p.fill('#planVoiceText', 'subah anda paratha aur chai, dopehar ko chawal aur daal, beef nahi khata, 3 meals'); await p.click('#foodPlan [data-plan=voice]'); await p.waitForTimeout(300);
+  { const vp = await p.textContent('#foodPlan');
+    check('voice plan: built from their words, with what QK heard', /QK heard/.test(vp) && /no beef/.test(vp) && /3 meals a day/.test(vp) && (await p.$$('#foodPlan .plan-meal')).length === 3, vp.slice(0, 300));
+    check('voice plan: no beef anywhere in it', !/beef/i.test(vp.replace(/no beef/gi, ''))); }
+  await p.click('#foodPlan [data-plan=edit]'); await p.waitForTimeout(150);
   await p.click('#foodPlan [data-pdiet=nobeef]');
   await p.click('#foodPlan [data-plike="breakfast|cornflakes"]');
   for (const k of ['paratha', 'bread', 'peanutButter']) await p.click(`#foodPlan [data-plike="breakfast|${k}"]`); // untick: cereal, eggs and roti mornings

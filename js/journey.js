@@ -145,3 +145,12 @@ export const MIND_LINE = Object.freeze({
 });
 /** The training goal (S.profile.goal) for an area and its goal answer. */
 export const goalFor = (areaId, goal) => areaId === 'physical' ? (PHYSICAL_GOALS.some(g => g.goal === goal) ? goal : 'lose') : AREA_GOAL[areaId] || null;
+
+/** The Mind line of the plan, using their sleep (1–10, higher is better) and stress (1–10, higher is worse). */
+export function mindPlanLine(areaId, sleep, stress) {
+  const base = (MIND_LINE[areaId] || MIND_LINE.physical).replace(/^Mind( first)?: /, (m, f) => (f ? 'Mind comes first: ' : ''));
+  const poorSleep = sleep && sleep <= 5, highStress = stress && stress >= 7;
+  if (!poorSleep && !highStress) return base;
+  const what = [poorSleep && `sleep ${sleep}/10`, highStress && `stress ${stress}/10`].filter(Boolean).join(' and ');
+  return `With ${what}, your plan starts with 3 minutes of slow breathing before bed, and Muhammad checks in on it each week. ${base}`;
+}

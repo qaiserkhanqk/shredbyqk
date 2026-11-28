@@ -66,5 +66,10 @@ check('period tracking off → explains how to turn it on', /turn on period trac
 check('period tracking on → Cycle', go('where is period tracking', { cycleOn: true }) === 'cycle');
 check('every reply says where to tap', ['food', 'reader', 'brain', 'calm', 'train'].every(k => /\bTap\b/.test(J.navIntent(`take me to ${k === 'reader' ? 'quran' : k === 'train' ? 'workout' : k}`)?.reply || '')));
 
+// Sleep and stress at sign-up shape the Mind line of the plan
+check('good sleep, low stress → the usual Mind line', !/\/10/.test(J.mindPlanLine('physical', 8, 3)));
+check('sleep 4/10 → starts with breathing before bed', /sleep 4\/10/.test(J.mindPlanLine('physical', 4, 3)) && /before bed/.test(J.mindPlanLine('physical', 4, 3)));
+check('stress 8/10 and sleep 5/10 → both named', /sleep 5\/10 and stress 8\/10/.test(J.mindPlanLine('mental', 5, 8)));
+check('skipped (no scores) → the usual line', J.mindPlanLine('rehab') === J.mindPlanLine('rehab', null, null) && !/\/10/.test(J.mindPlanLine('rehab')));
 console.log(fails ? `${fails} FAILED` : 'journey: all pass');
 process.exit(fails ? 1 : 0);
