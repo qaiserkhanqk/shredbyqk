@@ -101,6 +101,8 @@ async function tap(sel, waitMs = 350) {
   const ok = await run(q => { const el = document.querySelector(q); if (!el) return false; el.scrollIntoView({ block: 'center' }); return true; }, sel);
   if (!ok) throw new Error(`no element ${sel}`);
   await sleep(120);
+  // The self-test found WebDriver taps don't deliver a click on this iOS version: click by script (logged).
+  if (tapEvents.length && !tapEvents.includes('click')) { fallbacks.push(`${sel} (taps don't click on this iOS)`); await run(q => document.querySelector(q).click(), sel); await sleep(waitMs); return; }
   const { [EL]: id } = await wd('POST', s('/element'), { using: 'css selector', value: sel });
   try { await wd('POST', s(`/element/${id}/click`), {}); }
   catch (e) {

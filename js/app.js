@@ -3390,7 +3390,7 @@ function drawObPlan(p) {
     : 'Pick a program on the Train tab when you\'re ready.';
   const food = t ? `${t.kcal.toLocaleString()} kcal and ${t.protein} g protein a day${S.profile.goal === 'lose' ? ', to lose fat steadily' : S.profile.goal === 'recomp' ? ', to lose fat and build muscle' : ''}.`
     : 'Add your height, weight and age in Food > Your targets to get your daily calories.';
-  $('#obPlan').innerHTML = [['Training', training], ['Food', food], ['Mind', journey.MIND_LINE[area]]]
+  $('#obPlan').innerHTML = [['Training', training], ['Food', food], ['Mind', journey.MIND_LINE[area].replace(/^Mind( first)?: /, (m, f) => f ? 'Mind comes first: ' : '')]]
     .map(([k, v]) => `<div class="ob-plan-row"><b>${k}</b><span>${v}</span></div>`).join('');
 }
 // "I know my numbers": the program's big lifts, weight × reps. QK turns them into day-1 working weights.
