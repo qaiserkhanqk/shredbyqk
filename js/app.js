@@ -73,6 +73,9 @@ import * as sigMod from './signature.js';
 import * as liftFix from './liftfix.js';
 import * as runMod from './running.js';
 import * as lockMod from './lock.js';
+import * as heavier from './heavier.js';
+import * as goalsMod from './goals.js';
+import * as motivate from './motivate.js';
 import * as hydr from './hydration.js';
 import * as fightCamp from './fightcamp.js';
 import * as goalW from './goalweight.js';
@@ -232,10 +235,10 @@ const todayKey = () => new Date().toDateString();
 const avoidList = () => [...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])];
 function dayItemsRaw() {
   const d = programDay(); if (!d?.day) return null;
-  const p = activeProgram(), key = JSON.stringify([p.id, p.days, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), S.profile.pain, S.profile.age, S.profile.experience, avoidList(), S.todaySwap, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince]);
+  const p = activeProgram(), key = JSON.stringify([p.id, p.days, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), S.profile.pain, S.profile.age, S.profile.experience, heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
   let items = personal.startItems(d.day.items, LIB, S.profile, S.program.block || 1);
-  const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList() });
+  const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
   items = pd.items;
   const sw = S.todaySwap?.day === todayKey() ? S.todaySwap.map : {};
   items = items.map(it => (sw[it[0]] ? [sw[it[0]], ...it.slice(1)] : it));
@@ -243,7 +246,7 @@ function dayItemsRaw() {
   if (!d.doneToday && S.rescueOff !== todayKey() && p.plan.length > 1) {
     const b = personal.behind((S.program.log || []).slice(S.program.restartAt || 0), { perWeek: p.days, weekdays: S.plan?.days || [], since: S.program.daysSince || S.program.start });
     if (b) {
-      const ni = (d.index + 1) % p.plan.length, nextItems = personal.personalDay(p.plan[ni].items, LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList() }).items;
+      const ni = (d.index + 1) % p.plan.length, nextItems = personal.personalDay(p.plan[ni].items, LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) }).items;
       const r = personal.rescue(items, nextItems, LIB, { maxMinutes: Math.max(80, capToday() || 0) });
       if (r.added.length) { items = r.items; rescue = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added }; }
     }
@@ -4084,11 +4087,57 @@ function renderLifeCards() {
   const np = foodNight(now);
   if (OUT.eveningCheckDue(np, now, F2.eveningDay)) cards.push(`<div class="card stack" id="eveningCard"><span class="eyebrow">This evening</span><p style="margin:0">${esc(OUT.EVENING.ask)}</p><div class="chips-wrap">${OUT.EVENING.choices.map(c => `<button type="button" class="mchip" data-life="eve" data-id="${c.id}">${esc(c.label)}</button>`).join('')}</div></div>`);
   if (F2.eveningSaid?.day === OUT.dayKey(now)) { const c = OUT.EVENING.choices.find(x => x.id === F2.eveningSaid.id); if (c) cards.push(`<div class="card stack" id="eveningReply"><span class="eyebrow">This evening</span><p style="margin:0">${esc(c.reply)}</p>${c.go ? `<button type="button" class="cta" data-go="${c.go}">Open Calm</button>` : ''}${c.id === 'stressed' && (F2.stressedEvenings || 0) >= 3 ? `<p class="muted small" style="margin:0">${esc(OUT.EVENING.support)}</p>` : ''}</div>`); }
-  box.innerHTML = guideCard() + cards.join('');
+  // ----- This week's promise, and the way back after days off (js/motivate.js) -----
+  const top = [];
+  if (motivate.commitDue(S, now)) { const a = motivate.commitAsk(S); top.push(`<div class="card stack" id="commitCard"><span class="eyebrow">This week</span><p style="margin:0">${esc(a.text)}</p><div class="chips-wrap">${motivate.COMMIT_CHOICES.map(n => `<button type="button" class="mchip ${n === a.suggest ? 'on' : ''}" data-life="commit" data-n="${n}">${n}</button>`).join('')}</div></div>`); }
+  else { const w = motivate.weekStatus(S, now), kept = motivate.weeksKept(S, now); top.push(`<div class="card stack" id="weekCard" style="gap:6px"><div class="card-head"><b>This week: ${w.done} of ${w.target}</b><span class="muted small">${kept ? `${kept} week${kept === 1 ? '' : 's'} kept in a row` : 'your promise'}</span></div><div class="bar"><i style="width:${w.pct}%"></i></div><p class="small" style="margin:0">${esc(w.text)}</p><button type="button" class="ghost small" data-life="recommit" style="align-self:flex-start">Change this week's number</button></div>`); }
+  const back = motivate.comeback(S, now);
+  if (back) top.push(`<div class="card stack" id="comebackCard"><span class="eyebrow">${esc(back.title)}</span><p style="margin:0">${esc(back.text)}</p><button type="button" class="cta" data-life="gotab" data-tab="train">${esc(back.cta)}</button></div>`);
+  // ----- Also working on (js/goals.js) -----
+  const gp2 = goalsMod.plan(S.profile, S, now);
+  if (goalsMod.askDue(S.profile, now)) top.push(alsoPicker(true));
+  else if (gp2.today.length) top.push(`<div class="card stack" id="alsoCard" style="gap:6px"><div class="card-head"><b>Also today</b><span class="muted small">${gp2.today.length - gp2.left} of ${gp2.today.length} done</span></div>${gp2.today.map(t => `<button type="button" class="lf-row also-row ${t.done ? 'done' : ''}" ${t.go ? `data-go="${t.go}"` : `data-life="gotab" data-tab="${t.tab}"`}><span><b>${t.done ? '✓ ' : ''}${esc(t.title)}</b><span class="muted small" style="display:block">${esc(t.done ? 'Done today.' : t.sub)}</span></span></button>`).join('')}</div>`);
+  // ----- Heavier clients, hunger and diet breaks (js/heavier.js) -----
+  const hp = { ...S.profile, flags: F2.supp?.flags || [] }, doc = heavier.doctorNote(hp), losing = N.dietGoal(S.profile) === 'lose';
+  if (doc) cards.unshift(`<div class="card stack" id="doctorCard"><span class="eyebrow">${esc(doc.title)}</span><p style="margin:0">${esc(doc.text)}</p><div class="row" style="gap:8px"><button type="button" class="ghost" data-life="docack">${esc(doc.ack)}</button></div>${heavier.lowImpactOn(S.profile) ? `<p class="muted small" style="margin:0">${esc(heavier.TRAIN_NOTE)}</p>` : ''}</div>`);
+  if (losing) F2.dietSince ||= now; else F2.dietSince = null;
+  if (heavier.onBreak(S.profile, now)) cards.push(`<div class="card stack" id="breakCard"><span class="eyebrow">Diet break</span><p style="margin:0">${esc(heavier.breakLine(S.profile, now))}</p><button type="button" class="ghost small" data-life="breakend" style="align-self:flex-start">End the break now</button></div>`);
+  else { const bd = losing ? heavier.breakDue({ since: F2.dietSince, lastBreakEnd: F2.lastBreakEnd || 0, snoozedAt: F2.breakSnoozed || 0, now }) : null;
+    if (bd) cards.push(`<div class="card stack" id="breakOffer"><span class="eyebrow">${esc(bd.title)}</span><p style="margin:0">${esc(bd.text)}</p><div class="row" style="gap:8px"><button type="button" class="cta" data-life="breakyes">${esc(bd.yes)}</button><button type="button" class="ghost" data-life="breakno">${esc(bd.no)}</button></div></div>`); }
+  const hlog = F2.hunger || [];
+  if (losing && !heavier.onBreak(S.profile, now) && heavier.hungerDue(hlog, { goal: 'lose', now })) cards.push(`<div class="card stack" id="hungerCard"><span class="eyebrow">Weekly check</span><p style="margin:0">${esc(heavier.HUNGER.ask)}</p><div class="chips-wrap">${heavier.HUNGER.choices.map(c => `<button type="button" class="mchip" data-life="hunger" data-n="${c.level}">${esc(c.label)}</button>`).join('')}</div></div>`);
+  else if (hlog.length && OUT.dayKey(hlog[hlog.length - 1].at) === OUT.dayKey(now)) { const adv = heavier.hungerAdvice(hlog, { eased: F2.hungerEased || 0 }); if (adv) cards.push(`<div class="card stack" id="hungerReply"><span class="eyebrow">Hunger</span><p style="margin:0">${esc(adv.text)}</p>${adv.kind === 'ease' && !F2.hungerOffer ? `<div class="row" style="gap:8px"><button type="button" class="cta" data-life="hungeryes" data-n="${adv.delta}">Add ${adv.delta} kcal</button><button type="button" class="ghost" data-life="hungerno">Keep it as it is</button></div>` : ''}</div>`); }
+  box.innerHTML = guideCard() + top.join('') + cards.join('');
 }
+// "Also working on": the picker (Today, once; and Me).
+function alsoPicker(asCard) {
+  const mine = goalsMod.clean(S.profile.also || [], S.profile.goal), chips = goalsMod.ALSO.map(a => `<button type="button" class="mchip ${mine.includes(a.id) ? 'on' : ''}" data-life="also" data-id="${a.id}" aria-pressed="${mine.includes(a.id)}">${esc(a.label)}</button>`).join('');
+  return asCard ? `<div class="card stack" id="alsoAsk"><span class="eyebrow">More than one goal?</span><p style="margin:0">${esc(goalsMod.ASK)}</p><div class="chips-wrap">${chips}</div><button type="button" class="ghost small" data-life="alsodone" style="align-self:flex-start">${mine.length ? 'Done' : 'No, just my main goal'}</button></div>` : chips;
+}
+function renderAlsoSettings() {
+  const box = $('#pAlso'); if (!box) return;
+  box.innerHTML = alsoPicker(false);
+  const fits = goalsMod.plan(S.profile, S).today.filter(t => t.fit).map(t => `<p class="muted small" style="margin:0"><b>${esc(t.title)}:</b> ${esc(t.fit)}</p>`).join('');
+  $('#pAlsoFit').innerHTML = fits;
+  const li = $('#pLowImpact'); if (li) { $('#pLowImpactWrap').hidden = heavier.tier(S.profile) == null; li.checked = heavier.lowImpactOn(S.profile); }
+}
+document.addEventListener('change', e => { if (e.target?.id !== 'pLowImpact') return; S.profile.lowImpact = e.target.checked; persist(); try { renderToday(); } catch {} toast(e.target.checked ? 'Joint-friendly training is on.' : 'Joint-friendly training is off: jumps are back in your sessions.'); });
+try { renderAlsoSettings(); } catch {}
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-life]'); if (!b) return;
   const F2 = (S.food ||= {}), now = Date.now(), act = b.dataset.life;
+  if (act === 'commit') { const n = motivate.commit(S, +b.dataset.n, now); persist(); renderToday(); return toast(`${n} sessions this week. I'll keep count.`); }
+  if (act === 'recommit') { delete (S.commit ||= {})[motivate.weekKey(now)]; persist(); return renderToday(); }
+  if (act === 'gotab') { return document.querySelector(`.tabs [data-tab="${b.dataset.tab}"]`)?.click(); }
+  if (act === 'also') { S.profile.also = goalsMod.toggle(S.profile.also || [], b.dataset.id, S.profile.goal); if (!b.closest('#alsoAsk')) S.profile.alsoAsked = true; persist(); renderAlsoSettings(); return renderToday(); }
+  if (act === 'alsodone') { S.profile.alsoAsked = true; persist(); return renderToday(); }
+  if (act === 'docack') { S.profile.doctorAck = now; persist(); return renderToday(); }
+  if (act === 'hunger') { (F2.hunger ||= []).push({ at: now, level: +b.dataset.n }); F2.hunger = F2.hunger.slice(-60); F2.hungerOffer = null; persist(); return renderToday(); }
+  if (act === 'hungeryes') { const d = Math.min(+b.dataset.n || 0, heavier.HUNGER_MAX - (F2.hungerEased || 0)); if (d > 0) { S.profile.kcalAdjust = (+S.profile.kcalAdjust || 0) + d; F2.hungerEased = (F2.hungerEased || 0) + d; } F2.hungerOffer = 'yes'; persist(); renderToday(); try { renderFood(); } catch {} return toast(`Added ${d} kcal a day.`); }
+  if (act === 'hungerno') { F2.hungerOffer = 'no'; persist(); return renderToday(); }
+  if (act === 'breakyes') { S.profile.dietBreak = { from: now, until: heavier.breakUntil(now) }; persist(); renderToday(); try { renderFood(); } catch {} return toast('Diet break started. Your food target is at maintenance for 2 weeks.'); }
+  if (act === 'breakno') { F2.breakSnoozed = now; persist(); return renderToday(); }
+  if (act === 'breakend') { F2.lastBreakEnd = now; S.profile.dietBreak = null; persist(); renderToday(); try { renderFood(); } catch {} return toast('Break ended. Back to your plan.'); }
   if (act === 'goaloff') { S.profile.goalPlan = null; persist(); renderToday(); try { renderFood(); } catch {} return toast('Goal removed. Your food is back to the usual plan.'); }
   if (act === 'wknone') { F2.weekendAsked = OUT.weekendAskDue(now) || F2.weekendAsked; persist(); renderToday(); return toast('No changes. Enjoy the weekend.'); }
   if (act === 'wk' || act === 'wktext') {
@@ -4351,3 +4400,4 @@ document.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation();
   lockMod.unlock().then(ok => { if (!ok) return toast('Locked. Use Face ID to open it.'); g.dataset.unlocked = '1'; g.click(); delete g.dataset.unlocked; });
 }, true);
+(() => { const b = S.profile?.dietBreak; if (b && b.until <= Date.now()) { (S.food ||= {}).lastBreakEnd = b.until; S.profile.dietBreak = null; persist(); } })();

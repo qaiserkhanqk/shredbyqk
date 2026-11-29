@@ -1425,3 +1425,7 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .tool-off { display: none !important; }
 .run-sess { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
 .run-sess.done { opacity: .6; }
+
+/* Also today (extra goals) */
+.also-row { display: flex; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line, rgba(127,127,127,.25)); padding: 10px 0; color: inherit; font: inherit; min-height: 44px; cursor: pointer; }
+.also-row.done { opacity: .6; }

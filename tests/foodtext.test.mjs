@@ -52,6 +52,8 @@ check('"ice cream" is ice cream, "cola with ice" is just cola', parseMeal('ice c
 is('garlic sauce', '1×toum'); // was logged as garlic naan
 is('2 garlic sauce and kulcha', '2×toum 1×kulcha');
 is('garlic naan', '1×garlic_naan');
+is('anda curry and ice cream sundae', '1×anda_curry 1×sundae');
+is('2 ice cream', '2×ice_cream');
 is('2 coffee with cream and sugar and 1 naan', '2×coffee_cream_sugar 1×naan'); // a food with "with" and "and" in its own name stays one food
 is('teriyaki chicken with rice', '1×teriyaki_chicken_rice');
 is('steak with sauce and veg', '1×steak');

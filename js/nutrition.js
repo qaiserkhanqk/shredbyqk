@@ -458,7 +458,7 @@ export const DISHES = [
   D('creme_brulee', 'Crème brûlée', 'creme brulee crème brûlée burnt cream', 'sweet', 'ramekin', 120, null, [['cream', 70], ['egg', 20], ['sugar', 18], ['milk', 10]], NOFAT), // restaurant crème brûlée 330-400 kcal
   D('tom_yum', 'Tom yum soup', 'tom yum tom yam tomyum thai soup', 'side', 'bowl', 350, ['chicken', 60], [['mushroom', 50], ['tomato', 40], ['sugar', 5], ['soySauce', 15], ['spices', 5]], F('oil', 2, 3, 5)), // clear tom yum 100-200 kcal a bowl
   D('crepe', 'Crêpe (Nutella / chocolate)', 'crepe crepes crêpe nutella crepe chocolate crepe', 'sweet', 'plate', 175, null, [['maida', 40], ['milk', 70], ['egg', 25], ['sugar', 5], ['hazelnutSpread', 35]], F('butter', 5, 6, 8)), // café Nutella crêpes 450-600 kcal
-  D('sundae', 'Ice cream sundae', 'sundae sundaes hot fudge sundae', 'sweet', 'cup', 200, null, [['iceCream', 150], ['chocSauce', 30], ['cream', 15], ['nuts', 5]], NOFAT), // McDonald's hot fudge sundae 330 (180 g); café sundaes 450-550
+  D('sundae', 'Ice cream sundae', 'sundae sundaes hot fudge sundae icecream sundae', 'sweet', 'cup', 200, null, [['iceCream', 150], ['chocSauce', 30], ['cream', 15], ['nuts', 5]], NOFAT), // McDonald's hot fudge sundae 330 (180 g); café sundaes 450-550
   D('mint_lemonade', 'Mint lemonade (mint margarita)', 'mint lemonade mint margarita lemonade pudina lemonade podina margarita', 'drink', 'glass', 350, null, [['sugar', 40], ['parsley', 5]], NOFAT), // café mint margarita, sweetened: ~40-50 kcal/100 ml
   D('bubble_tea', 'Bubble tea (milk tea, pearls)', 'bubble tea boba boba tea pearl milk tea tapioca tea', 'drink', 'cup', 450, null, [['milk', 150], ['tapioca', 25], ['sugar', 25], ['cream', 10]], NOFAT), // Chatime / Boba Guys milk tea with pearls 300-450 kcal
   D('malai_boti', 'Malai tikka boti platter (8 pieces)', 'malai boti platter malai tikka reshmi boti cream boti platter', 'bbq', 'plate', 170, ['chickenBreast', 200], [['cream', 30], ['cheese', 10], ['dahi', 20], ['spices', 3]], F('oil', 8, 12, 16)), // FatSecret / restaurant malai boti 250-300 kcal/100 g
@@ -725,7 +725,8 @@ export function maintenance(p) {
 export function targets(p) {
   const m = maintenance(p); if (!m) return null;
   const w = +p.weightKg, { bmr, tdee } = m;
-  const dg = dietGoal(p), goal = { lose: -0.2, maintain: 0, gain: 0.1 }[dg];
+  // A planned diet break (js/heavier.js) is eaten at maintenance until its end date.
+  const dg = +p.dietBreak?.until > Date.now() && dietGoal(p) === 'lose' ? 'maintain' : dietGoal(p), goal = { lose: -0.2, maintain: 0, gain: 0.1 }[dg];
   // kcalAdjust comes from the two-weekly check-ins (js/adapt.js): bodies adapt, so targets move with the scale.
   // Safety floor: 90% of resting burn, and never under 1,500 (men) / 1,200 (women) kcal.
   const floor = kcalFloor(p.sex, bmr);

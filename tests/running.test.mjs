@@ -60,4 +60,6 @@ check('overstriding at 160: try 168–176 steps a minute, with a cue and a drill
 check('no fault: says there is no single correct step rate, and changes nothing', R.technique({ cadence: 172 })[0].id === 'ok' && /no single correct step rate/.test(R.technique({ cadence: 172 })[0].text));
 check('the app states what the camera cannot do', R.CAMERA_CLAIMS.cannot.some(x => /does not predict or prevent injuries/.test(x)) && R.CAMERA_CLAIMS.cannot.some(x => /foot strikes/.test(x)));
 check('no banned words or injury-prevention promises', !/unlock|elevate|game-changer|prevents? injur|injury[- ]proof|guarantee/i.test(JSON.stringify([f.notes, p5.notes, R.BANDS, R.conditioning('football', 'in')])));
+// Found by the deep scenario run: a small plan's last week must still be clearly lighter than its peak.
+for (const [id, weekly] of [['k5', 6], ['k10', 5], ['half', 4]]) { const pl = R.plan(id, { days: 4, weeklyKm: weekly, longest30Km: weekly, vdot: 45 }), peak = Math.max(...pl.weeks.filter(w => w.kind === 'build').map(w => w.km)), last = pl.weeks.at(-1).km; check(`${id} from ${weekly} km a week: the last week is at least 20% under the peak`, last <= peak * 0.8 + 0.5, `${last} vs ${peak}`); }
 console.log(fails ? `${fails} FAILED` : 'running: all pass'); if (fails) process.exit(1);

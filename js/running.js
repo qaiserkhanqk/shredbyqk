@@ -136,7 +136,9 @@ export function plan(id, o = {}) {
     };
     if (hardDays === 1) sessions.push(mkHard(id === 'marathon' ? (n % 2 ? 'threshold' : 'mp') : n % 2 ? 'interval' : 'threshold'));
     if (hardDays === 2) { sessions.push(mkHard(id === 'marathon' ? 'mp' : 'interval')); sessions.push(mkHard('threshold')); }
-    if (deload) sessions.splice(1); // an easy week keeps one short hard session
+    // An easy week keeps one short hard session. So does the taper of a small plan (under 25 km a week): two hard
+    // sessions with their warm-ups would leave the last week almost as long as the peak.
+    if (deload || (inTaper && build < 25)) sessions.splice(1);
     const hardKm = sessions.reduce((a, s) => a + s.km, 0), easyRuns = Math.max(1, days - 1 - sessions.length), easyKm = Math.max(inTaper || deload ? 2 : 3, r1((weekly - long - hardKm) / easyRuns));
     for (let e = 0; e < easyRuns; e++) sessions.push({ type: 'easy', title: `${easyKm} km easy${id === 'base' && e === 0 ? ' + strides' : ''}`, km: easyKm, band: 'easy', detail: `${easyKm} km at ${pace('easy')}${id === 'base' && e === 0 ? ' Finish with 4–6 strides: 15–20 seconds fast and relaxed, full recovery between.' : ''}` });
     sessions.push({ type: 'long', title: `${long} km long run`, km: long, band: 'easy', detail: `${long} km at ${pace('easy')} Slow enough to talk the whole way.${id === 'marathon' && n > 6 && !inTaper && !deload ? ' Run the last 3–5 km at your steady pace if you feel good.' : ''}` });

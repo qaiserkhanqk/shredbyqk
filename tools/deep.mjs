@@ -22,6 +22,9 @@ import { navyBodyFat, bfCategory } from '../js/bodyscan.js';
 import { makePopulation, personState } from '../js/cycle/synthpop.js';
 import { addDays } from '../js/cycle/dates.js';
 import { LIB } from '../js/library.js';
+import * as HV from '../js/heavier.js';
+import * as GL from '../js/goals.js';
+import * as MV from '../js/motivate.js';
 
 // Runs under Node (writes the report) and inside a browser on a real phone (tests/ios/run-iphone.mjs, 'deep'), where the
 // work is done in short steps so the page never blocks for long.
@@ -134,7 +137,7 @@ group('Performance lab: personalisation, running, movement tracking, lift coachi
       check('no exercise that loads the sore area stays in the session', work.every(it => !P.hurts(LIB, it[0], c.pain)), work.filter(it => P.hurts(LIB, it[0], c.pain)).map(it => it[0]));
       check('every exercise can be done with the equipment they have', work.every(it => P.canDo(LIB, it[0], c.have)), work.filter(it => !P.canDo(LIB, it[0], c.have)).map(it => it[0]));
       check('no exercise appears twice in one session', new Set(items.map(it => it[0])).size === items.length, items.map(it => it[0]));
-      check('every swap or removal is listed with a reason', swaps.every(s => ['equipment', 'pain', 'skipped'].includes(s.why)), swaps);
+      check('every swap or removal is listed with a reason', swaps.every(s => ['equipment', 'pain', 'impact', 'skipped'].includes(s.why)), swaps);
       check('every exercise has at least one set', items.every(it => it[1] >= 1), items);
       if (items.length) {
         const f = W.fitTo(items, c.cap);
@@ -272,13 +275,72 @@ group('Performance lab: personalisation, running, movement tracking, lift coachi
   group('Muhammad: what he understands', [part]);
 }
 
+/* ---------- Staying on the plan: weekly promise, the way back, extra goals, heavier clients ---------- */
+{
+  const DAYMS = 864e5, T0 = new Date(2026, 10, 2, 12).getTime(), GUILT = /lazy|fail|excuse|ashamed|disappoint|should have|lose all|pathetic/i;
+  const promise = run('The weekly promise and the way back: every week shape, any day of the week', 'random training histories over 10 weeks, checked on a random day', Math.ceil(TARGET * 0.4), () => ({ p: real(0, 1, 2), target: int(1, 7), usual: int(2, 6), day: int(0, 69), gap: int(0, 40) }), (c, check) => {
+    const now = T0 + c.day * DAYMS + int(0, 10) * 3600e3, S = { profile: { startedAt: T0 - 30 * DAYMS, weeklyGoal: c.usual }, sessions: [], classes: [], commit: {} };
+    for (let d = -20; d <= c.day - c.gap; d++) if (rnd() < c.p) (rnd() < 0.8 ? S.sessions : S.classes).push({ at: T0 + d * DAYMS + 3600e3, demo: false });
+    if (rnd() < 0.1) S.sessions.push({ at: now - 3600e3, demo: true });
+    for (let w = 0; w < 12; w++) if (rnd() < 0.7) S.commit[MV.weekKey(T0 + (w - 2) * 7 * DAYMS)] = c.target;
+    const days = MV.trainedDays(S, now), w = MV.weekStatus(S, now), t = MV.targetFor(S, now);
+    check('the app asks for a promise exactly when this week has none', MV.commitDue(S, now) === !t);
+    if (t) {
+      const inWk = days.filter(d => d >= MV.weekStart(now) && d < MV.weekStart(now) + 7 * DAYMS).length;
+      check('"done" is the days actually trained this week (demos never count)', w.done === inWk && w.left === Math.max(0, t - inWk), w);
+      check('the standing is one of the known states and the bar is 0 to 100%', ['kept', 'ahead', 'onTrack', 'tight', 'short'].includes(w.state) && w.pct >= 0 && w.pct <= 100, w);
+      check('"kept" only when the promise is met; "short" only when it can no longer fit', (w.state === 'kept') === (w.left === 0) && (w.state !== 'short' || w.left > w.daysLeft) && w.daysLeft >= 0 && w.daysLeft <= 7, w);
+      check('the words carry no guilt and no banned wording', !GUILT.test(w.text) && !BANNED.test(w.text), w.text);
+    } else check('no promise, no standing', w.state === 'none');
+    const cb = MV.comeback(S, now), last = days[days.length - 1], off = last == null ? null : Math.round((new Date(now).setHours(0, 0, 0, 0) - last) / DAYMS);
+    check('the way-back card shows exactly when there are 3 or more days since the last session (never for someone who has not started)', !!cb === (off != null && off >= 3), [off, cb?.level]);
+    if (cb) check('its level matches the days off, with no guilt, no invented numbers and a next step', cb.level === (off < 7 ? 1 : off < 14 ? 2 : 3) && !GUILT.test(cb.title + cb.text) && !/%/.test(cb.text) && !!cb.cta && !BANNED.test(cb.text), cb);
+    check('weeks kept is never negative and never counts this week', MV.weeksKept(S, now) >= 0);
+    const flag = MV.coachFlag(S, now); check('a coach flag is a short plain line or nothing', flag === null || (typeof flag === 'string' && flag.length < 60));
+  });
+  const heavy = run('Heavier clients: every body size, hunger history and diet length', 'random bodies, 30 weeks of hunger answers, random diet lengths', Math.ceil(TARGET * 0.4), () => ({ sex: pick(['male', 'female']), heightCm: int(145, 200), weightKg: real(45, 190), off: rnd() < 0.2, meds: rnd() < 0.2, pHungry: real(0, 1, 2), dietDays: int(0, 400), snoozeDays: int(0, 60) }), (c, check) => {
+    const p = { sex: c.sex, age: 35, heightCm: c.heightCm, weightKg: c.weightKg, lowImpact: c.off ? false : undefined, flags: c.meds ? ['meds'] : [] }, bmi = HV.bmiOf(p), t = HV.tier(p);
+    check('the size band follows BMI: 30, 35 and 40', t === (bmi < 30 ? null : bmi < 35 ? 'higher' : bmi < 40 ? 'high' : 'veryHigh'), [bmi, t]);
+    const ids = HV.impactIds(LIB, p);
+    check('high-impact moves are swapped only at BMI 30+, and never once switched off', (ids.length > 0) === (bmi >= 30 && !c.off), [bmi, c.off, ids.length]);
+    const doc = HV.doctorNote(p);
+    check('the doctor note shows at BMI 35+, or at 30+ with medication, and never under 30', !!doc === (bmi >= 35 || (bmi >= 30 && c.meds)), [bmi, c.meds, !!doc]);
+    if (doc) check('the doctor note uses no banned wording', !BANNED.test(doc.text));
+    const now = T0 + 300 * DAYMS, log = []; let eased = 0;
+    for (let wk = 30; wk >= 0; wk--) {
+      log.push({ at: now - wk * 7 * DAYMS, level: rnd() < c.pHungry ? int(4, 5) : int(1, 3) });
+      const a = HV.hungerAdvice(log, { eased }), l = log[log.length - 1], pr = log[log.length - 2];
+      check('more food is offered only after two hungry weeks in a row', a.kind !== 'ease' || (l.level >= 4 && pr && pr.level >= 4), [pr?.level, l.level, a.kind]);
+      check('not being hungry never changes the food', l.level >= 4 || (a.kind === 'fine' && !a.delta), a);
+      if (a.kind === 'ease') eased += a.delta;
+      check('hunger never adds more than 200 kcal in total', eased <= HV.HUNGER_MAX, eased);
+    }
+    const bd = HV.breakDue({ since: now - c.dietDays * DAYMS, snoozedAt: c.snoozeDays ? now - c.snoozeDays * DAYMS : 0, now });
+    check('a diet break is offered only after 12 full weeks, and not within 4 weeks of "Not now"', !!bd === (c.dietDays >= 84 && !(c.snoozeDays && c.snoozeDays < 28)), [c.dietDays, c.snoozeDays, !!bd]);
+    if (bd) check('the break offer promises nothing about faster fat loss', !/faster|speed|boost|metabolism/i.test(bd.text) && !BANNED.test(bd.text));
+  });
+  const ALSO = GL.ALSO.map(a => a.id), MAINS = ['lose', 'recomp', 'muscle', 'strength', 'powerlifting', 'mass', 'engine', 'home'];
+  const extra = run('More than one goal: every main goal with every mix of extras', 'random picks, with random things done today', Math.ceil(TARGET * 0.2), () => ({ main: pick(MAINS), also: subset([...ALSO, 'bogus'], 5), pain: rnd() < 0.4, calm: rnd() < 0.5, game: rnd() < 0.5, meals: int(0, 5) }), (c, check) => {
+    const now = T0 + 6 * 3600e3 /* 6 pm */, S = { calm: c.calm ? [{ at: now - 60e3 }] : [], brain: { games: c.game ? [{ at: now - 60e3 }] : [] }, food: { log: Array.from({ length: c.meals }, (_, i) => ({ at: now - (i + 1) * 60e3 })) } };
+    const pl = GL.plan({ goal: c.main, also: c.also, pain: c.pain ? ['knee'] : [] }, S, now);
+    check('never more than three extras, never an unknown one, never a repeat of the main goal', pl.today.length <= 3 && pl.today.every(x => ALSO.includes(x.id)) && new Set(pl.today.map(x => x.id)).size === pl.today.length && !(['lose', 'recomp'].includes(c.main) && pl.today.some(x => x.id === 'lose')), pl.today.map(x => x.id));
+    check('every extra has one small step and somewhere to go', pl.today.every(x => x.title && x.sub && (x.go || x.tab)));
+    check('"left" is the steps not yet done', pl.left === pl.today.filter(x => !x.done).length);
+    const m = pl.today.find(x => x.id === 'mind'), bg = pl.today.find(x => x.id === 'brain'), lo = pl.today.find(x => x.id === 'lose');
+    check('a step is ticked exactly when it was done today', (!m || m.done === c.calm) && (!bg || bg.done === c.game) && (!lo || lo.done === (c.meals >= 3)), [c.calm, c.game, c.meals]);
+    check('the wording promises nothing', pl.today.every(x => !BANNED.test(x.title + x.sub + x.fit)));
+  });
+  group('Staying on the plan: weekly promise, the way back, extra goals, heavier clients', [promise, heavy, extra]);
+}
+
 /* ---------- Whole users ---------- */
 group('Whole users: a full day of decisions each', [deepen('scale-50000-users', TARGET, `${TARGET.toLocaleString('en-GB')} different users, each put through a full day of decisions`)]);
 
 /* ================= Report (Node only) ================= */
 if (NODE && import.meta.url === `file://${process.argv[1]}`) {
 const { writeFileSync, mkdirSync } = await import('node:fs');
-for (let k = 0; k < parts.length; k++) { let r; do r = step(k, 60000); while (!r.done); console.log(`  ${r.title}: ${r.cases.toLocaleString('en-GB')} cases, ${r.broken} rule breaks, ${r.crashed} crashes, ${r.ms} ms`); }
+const only = ENV.DEEP_ONLY ? new Set(groups.filter(g => g.title.toLowerCase().includes(ENV.DEEP_ONLY.toLowerCase())).flatMap(g => g.parts)) : null;
+for (let k = 0; k < parts.length; k++) { if (only && !only.has(parts[k])) { parts[k].total = 0; continue; } let r; do r = step(k, 60000); while (!r.done); console.log(`  ${r.title}: ${r.cases.toLocaleString('en-GB')} cases, ${r.broken} rule breaks, ${r.crashed} crashes, ${r.ms} ms`); }
 const total = groups.reduce((a, g) => a + g.parts.reduce((x, p) => x + p.n, 0), 0), broken = groups.reduce((a, g) => a + g.parts.reduce((x, p) => x + Object.values(p.breaks).reduce((s, b) => s + b.n, 0), 0), 0);
 const num = n => n.toLocaleString('en-GB');
 let md = `# Deep scenario run: 100,000+ cases in every department\n\nGenerated ${new Date().toISOString().slice(0, 10)} by \`tools/deep.mjs\`.\n\n**${num(total)} cases across ${groups.length} departments. Rule breaks found: ${num(broken)}.**\n\n## What this is, and is not\n\n- Each case is one simulated person or situation, drawn at random from the whole range (any age, weight, time, heat, food, history), then run through the same code the app uses on the phone.\n- Each department has rules that must hold in every case. A "rule break" is a case where the app did something it must never do.\n- These are simulated cases, not real clients. They prove the app's decisions stay inside its rules. They cannot prove the advice is right for a real body, or that the camera measures a real movement correctly: those need real people and the professional reviews.\n\n## Summary\n\n| Department | Cases | Rule breaks | Crashes |\n|---|---|---|---|\n`;
