@@ -72,6 +72,7 @@ import * as scenes from './sportscenes.js';
 import * as sigMod from './signature.js';
 import * as liftFix from './liftfix.js';
 import * as runMod from './running.js';
+import * as lockMod from './lock.js';
 import * as hydr from './hydration.js';
 import * as fightCamp from './fightcamp.js';
 import * as goalW from './goalweight.js';
@@ -1459,12 +1460,13 @@ $('#scanFile').onchange = e => { runScan(e.target.files[0]); e.target.value = ''
 $('#scanFile2').onchange = e => { runScan(e.target.files[0]); e.target.value = ''; };
 
 $('#calcBf').onclick = () => {
-  const p = S.profile, v = id => parseFloat($(id).value);
+  const p = S.profile, raw = id => parseFloat($(id).value), inch = (S.prefs?.tapeUnit || 'cm') === 'in', TAPE = ['#bNeck', '#bWaist', '#bHip', '#bChest', '#bArm', '#bThigh'], v = id => (TAPE.includes(id) && inch ? Math.round(raw(id) * 2.54 * 10) / 10 : raw(id));
+  const known = raw('#bKnown');
   if (!p.heightCm) { $('#bfOut').innerHTML = '<p class="muted small">Add your height under Today → Profile &amp; coach first.</p>'; return; }
-  const bf = navyBodyFat({ sex: p.sex, heightCm: p.heightCm, neckCm: v('#bNeck'), waistCm: v('#bWaist'), hipCm: v('#bHip') });
+  const bf = known >= 3 && known <= 65 ? known : navyBodyFat({ sex: p.sex, heightCm: p.heightCm, neckCm: v('#bNeck'), waistCm: v('#bWaist'), hipCm: v('#bHip') });
   if (Number.isNaN(bf)) { $('#bfOut').innerHTML = `<p class="muted small">Check your neck and waist${p.sex === 'female' ? ' and hip' : ''} measurements.</p>`; return; }
   const wRaw = v('#bWeight'), wt = wRaw > 25 && wRaw < 350 ? wRaw : null, lean = wt ? wt * (1 - bf / 100) : null; // a typo here would feed the weight trend
-  S.scans.push({ at: Date.now(), bf, weight: wt || null, lean, water: v('#bWater') || null, muscle: v('#bMuscle') || null, waistCm: v('#bWaist') || null }); persist(); // waist also feeds fitness age
+  S.scans.push({ at: Date.now(), bf, bfFrom: known >= 3 && known <= 65 ? 'device' : 'tape', weight: wt || null, lean, water: v('#bWater') || null, muscle: v('#bMuscle') || null, waistCm: v('#bWaist') || null, neckCm: v('#bNeck') || null, hipCm: v('#bHip') || null, chestCm: v('#bChest') || null, armCm: v('#bArm') || null, thighCm: v('#bThigh') || null }); persist(); try { renderTape(); } catch {} // waist also feeds fitness age
   const prev = S.scans.filter(s => s.bf).slice(-2, -1)[0];
   const off = 176 * (1 - Math.min(40, bf) / 40);
   $('#bfOut').innerHTML = `<div class="gauge"><svg viewBox="0 0 132 80" role="img" aria-label="Body fat ${bf.toFixed(1)} percent"><path d="M10 72a56 56 0 0 1 112 0" fill="none" style="stroke:var(--surface-2)" stroke-width="12" stroke-linecap="round"/><path d="M10 72a56 56 0 0 1 112 0" fill="none" stroke="url(#zoneStroke)" stroke-width="12" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="${off}"/><text x="66" y="62" text-anchor="middle" style="fill:var(--text)" font-family="Archivo, sans-serif" font-weight="800" font-size="24">${bf.toFixed(1)}%</text><text x="66" y="76" text-anchor="middle" style="fill:var(--muted)" font-family="Figtree, sans-serif" font-size="9">body fat</text></svg>
@@ -4313,3 +4315,38 @@ document.addEventListener('click', e => {
   const d = e.target.closest('[data-rundone]');
   if (d) { const key = d.dataset.rundone; if (R.done[key]) { delete R.done[key]; R.log = R.log.filter(x => x.key !== key); } else { R.done[key] = Date.now(); const km = +d.dataset.km || Math.round((+d.dataset.min || 0) / 7 * 10) / 10; R.log.push({ at: Date.now(), km, key }); R.log = R.log.slice(-400); S.sessions.push({ at: Date.now(), ex: 'run', name: 'Run', reps: 0, secs: 0, good: 0, guided: true, kind: 'run', km }); } persist(); renderRun(); try { renderToday(); } catch {} }
 });
+/* ---------- Tape measurements: cm or inches, and the change since the first reading ---------- */
+function renderTape() {
+  const inch = (S.prefs?.tapeUnit || 'cm') === 'in', u = inch ? 'in' : 'cm', show = cm => (inch ? Math.round(cm / 2.54 * 10) / 10 : Math.round(cm * 10) / 10);
+  $$('[data-tapeunit]').forEach(x => { x.textContent = u; });
+  $$('[data-tape]').forEach(b => { const on = b.dataset.tape === u; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  const box = $('#tapeTrend'); if (!box) return;
+  const rows = [['waistCm', 'Waist'], ['hipCm', 'Hips'], ['chestCm', 'Chest'], ['armCm', 'Upper arm'], ['thighCm', 'Thigh'], ['neckCm', 'Neck']].map(([k, label]) => { const v = (S.scans || []).filter(x => x[k] > 0); return v.length ? { label, first: v[0][k], last: v[v.length - 1][k], n: v.length } : null; }).filter(Boolean);
+  box.innerHTML = rows.length ? `<span class="eyebrow">Your measurements</span>${rows.map(r => `<div class="lf-row"><span>${r.label}</span><span class="data">${r.n > 1 ? `<span class="muted">${show(r.first)}</span> → ` : ''}<b>${show(r.last)} ${u}</b>${r.n > 1 && Math.abs(r.last - r.first) >= 0.5 ? ` <span class="muted">(${r.last < r.first ? '−' : '+'}${show(Math.abs(r.last - r.first))})</span>` : ''}</span></div>`).join('')}` : '';
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-tape]'); if (!b) return; (S.prefs ||= {}).tapeUnit = b.dataset.tape; persist(); renderTape(); });
+try { renderTape(); } catch {}
+
+/* ---------- Face lock (js/lock.js): photos by default; journal and cycle if switched on ---------- */
+const LOCK_FOR = { skin: 'photos', scan: 'photos', cycle: 'cycle' };
+async function renderLock() {
+  const ok = await lockMod.lockSupported(), on = lockMod.lockIsOn(), areas = lockMod.lockAreas(), wrap = $('#pLockWrap'); if (!wrap) return;
+  $('#pLockNote').textContent = ok ? 'Keeps your photos behind this phone\'s own Face ID or fingerprint. The app never sees your face. Once opened, it stays open for 5 minutes.' : 'Face lock needs a phone with Face ID, a fingerprint reader or a screen lock, opened over a secure connection.';
+  $('#pLockBtn').hidden = !ok; $('#pLockBtn').textContent = on ? 'Turn off Face lock' : 'Turn on Face lock';
+  $('#pLockAreas').innerHTML = on ? lockMod.LOCK_AREAS.map(a => `<label class="tool-toggle"><input type="checkbox" data-lockarea="${a.id}" ${areas.includes(a.id) ? 'checked' : ''}><span>${esc(a.label)}</span></label>`).join('') : '';
+}
+$('#pLockBtn')?.addEventListener('click', async () => {
+  try { if (lockMod.lockIsOn()) { if (await lockMod.lockOff()) toast('Face lock is off.'); } else if (await lockMod.lockOn(['photos'], S.profile?.name || 'Shred')) toast('Face lock is on for your photos.'); }
+  catch { toast('Face lock isn\'t available on this phone or browser.'); }
+  renderLock();
+});
+document.addEventListener('change', async e => { const c = e.target.closest('[data-lockarea]'); if (!c) return; const areas = $$('[data-lockarea]').filter(x => x.checked).map(x => x.dataset.lockarea); if (!(await lockMod.setLockAreas(areas))) toast('Not changed.'); renderLock(); });
+renderLock();
+// Opening a locked screen asks the phone to check first. Capture phase, so it runs before the screen opens.
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go], [data-tab], [data-brain]'); if (!g || g.dataset.unlocked) return;
+  const area = g.dataset.brain ? (['journal', 'gratitude'].includes(g.dataset.brain) ? 'journal' : null) : LOCK_FOR[g.dataset.go || g.dataset.tab];
+  if (!area || !lockMod.isLocked(area)) return;
+  e.preventDefault(); e.stopPropagation();
+  lockMod.unlock().then(ok => { if (!ok) return toast('Locked. Use Face ID to open it.'); g.dataset.unlocked = '1'; g.click(); delete g.dataset.unlocked; });
+}, true);

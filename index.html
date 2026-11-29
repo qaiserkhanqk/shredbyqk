@@ -536,20 +536,30 @@
     <div class="card stack">
       <div class="card-head" style="margin:0"><div><span class="eyebrow">Body composition</span><h2 class="display h2">Body fat</h2></div><span class="muted small" style="text-align:right">Tape method<br>±3–4%</span></div>
       <p class="muted small" style="margin:0">Measure your neck just below the Adam's apple, your waist at the navel and your hips at the widest point.</p>
+      <div class="ob-unit"><b>Tape in</b><span class="ob-seg" role="group" aria-label="Tape unit"><button type="button" data-tape="cm" class="on" aria-pressed="true">cm</button><button type="button" data-tape="in" aria-pressed="false">inches</button></span></div>
       <div class="grid2">
         <label class="field">Weight (kg)<input id="bWeight" type="number" inputmode="decimal"></label>
-        <label class="field">Neck (cm)<input id="bNeck" type="number" inputmode="decimal"></label>
-        <label class="field">Waist (cm)<input id="bWaist" type="number" inputmode="decimal"></label>
-        <label class="field" id="hipWrap">Hips (cm)<input id="bHip" type="number" inputmode="decimal"></label>
+        <label class="field">Neck (<span data-tapeunit>cm</span>)<input id="bNeck" type="number" inputmode="decimal" step="0.1"></label>
+        <label class="field">Waist (<span data-tapeunit>cm</span>)<input id="bWaist" type="number" inputmode="decimal" step="0.1"></label>
+        <label class="field" id="hipWrap">Hips (<span data-tapeunit>cm</span>)<input id="bHip" type="number" inputmode="decimal" step="0.1"></label>
       </div>
       <details><summary class="small">Smart scale, InBody or DEXA readings</summary>
         <div class="grid2" style="margin-top:12px">
+          <label class="field">Body fat (%) from your scan or scale<input id="bKnown" type="number" inputmode="decimal" step="0.1" min="3" max="65"></label>
           <label class="field">Body water (%)<input id="bWater" type="number" inputmode="decimal"></label>
           <label class="field">Muscle mass (kg)<input id="bMuscle" type="number" inputmode="decimal"></label>
         </div>
         <p class="muted small">A camera can't measure body water or muscle mass, so Shred logs your device's readings and never guesses them.</p>
       </details>
+      <details><summary class="small">More measurements (optional)</summary>
+        <div class="grid2" style="margin-top:12px">
+          <label class="field">Chest (<span data-tapeunit>cm</span>)<input id="bChest" type="number" inputmode="decimal" step="0.1"></label>
+          <label class="field">Upper arm (<span data-tapeunit>cm</span>)<input id="bArm" type="number" inputmode="decimal" step="0.1"></label>
+          <label class="field">Thigh (<span data-tapeunit>cm</span>)<input id="bThigh" type="number" inputmode="decimal" step="0.1"></label>
+        </div>
+      </details>
       <button class="cta" type="button" id="calcBf">Calculate and save</button>
+      <div class="stack" id="tapeTrend" style="gap:4px"></div>
       <div id="bfOut"></div>
     </div>
   </section>
@@ -674,6 +684,7 @@
       <div class="stack" style="margin-top:14px">
         <label class="field">Your name<input id="pName" placeholder="e.g. Sara" autocomplete="given-name"></label>
         <label class="field">Your assistant's name<input id="pBotName" placeholder="Muhammad" maxlength="20" autocomplete="off"></label>
+        <div class="stack" id="pLockWrap" style="gap:6px"><span class="eyebrow">Face lock</span><p class="muted small" style="margin:0" id="pLockNote">Keeps your photos behind this phone's own Face ID or fingerprint. The app never sees your face.</p><div class="stack" id="pLockAreas" style="gap:4px"></div><button type="button" class="ghost" id="pLockBtn">Turn on Face lock</button></div>
         <div class="stack" id="pToolsWrap" style="gap:6px"><span class="eyebrow">What you see under Tools</span><p class="muted small" style="margin:0">Switch off anything you don't use. You can turn it back on here any time.</p><div class="stack" id="pTools" style="gap:4px"></div></div>
         <label class="field">How your assistant talks<select id="pChatStyle"><option value="match">Match my style (default)</option><option value="friendly">Friendly</option><option value="professional">Professional</option><option value="desi">Desi casual (Urdu slang)</option></select></label>
         <div class="grid2">
