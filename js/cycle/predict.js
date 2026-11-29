@@ -26,7 +26,10 @@ export const PARAMS = Object.freeze({ RECENT: 6, EARLY_MIN: 1, FULL_MIN: 3, VARI
 /** Calibrated range settings (set on the Marquette development group; see the method above). */
 export const RANGE = Object.freeze({ Z: 1.2, POP_SD: 2.94, PRIOR_CYCLES: 3, TARGET: 0.8,
   source: 'Marquette menstrual cycle data (Fehring 2012), development group of 44 women; held-out test group of 100 women', heldOutCoverage: 0.835 });
-export const OUTSIDE_NOTE = 'In a research dataset of real cycles, about 8 in 10 next periods started inside a range like this. It has not been validated for you or in a clinical study, and your period may come earlier or later.';
+// Wording qualified 2026-11-29 (docs/research/cycle-audit-2026-11-29.md, overclaim 1): the figure is said together with who it
+// was measured on (one US research group of women with fairly regular cycles), never on its own.
+export const MEASURED_ON = 'women with fairly regular cycles in one US study';
+export const OUTSIDE_NOTE = `In a research dataset of real cycles (${MEASURED_ON}), about 8 in 10 next periods started inside a range like this. It has not been validated for you or in a clinical study, and your period may come earlier or later.`;
 export const ALGORITHM_VERSION = 'dates-only-2.0.0'; // 2.0.0: calibrated range; 1.2.0: restart after a pregnancy; 1.1.0: no padding, overdue flag
 
 const sd = xs => { if (xs.length < 2) return 0; const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, v) => a + (v - m) ** 2, 0) / (xs.length - 1)); };
@@ -90,4 +93,4 @@ export function typicalPeriodLength(s) {
   return ls.length >= 2 ? median(ls) : null;
 }
 
-export const DISCLAIMER = 'The date comes only from your own logged periods. The range around it is set so that, in a research dataset of real cycles, about 8 in 10 next periods started inside it. It is not a guaranteed date and has not been clinically validated. Your period can come earlier or later. It cannot be used for contraception or to detect pregnancy.';
+export const DISCLAIMER = 'The date comes only from your own logged periods. The range around it is set so that, in a research dataset of real cycles (women with fairly regular cycles in one US study), about 8 in 10 next periods started inside it. That figure is not known for very variable cycles, after a pregnancy or around the menopause. It is not a guaranteed date and has not been clinically validated. Your period can come earlier or later. It cannot be used for contraception or to detect pregnancy.';

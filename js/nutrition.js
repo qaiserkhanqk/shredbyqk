@@ -131,6 +131,7 @@ export const ING = {
   tapioca: ['Tapioca pearls, dry', 358, 0.2, 88.7, 0, 0.9],
   miso: ['Miso paste', 198, 12.8, 26.5, 6, 5.4],
   tofu: ['Tofu', 76, 8.1, 1.9, 4.8, 0.3],
+  soyaChunks: ['Soya chunks (textured soy protein), dry', 345, 52, 33, 0.5, 13], // typical label value (Nutrela and similar)
   squid: ['Squid (calamari), raw', 92, 15.6, 3.1, 1.4, 0],
   liver: ['Liver, raw (chicken / goat kaleji)', 125, 18.5, 1.3, 4.9, 0], // SR chicken liver 119 / 16.9 / 0.7 / 4.8, lamb liver 139 / 20.4 / 1.8 / 5.0: the mean
   quail: ['Quail, meat and skin, raw', 192, 19.6, 0, 12.1, 0],

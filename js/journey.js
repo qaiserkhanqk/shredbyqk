@@ -90,6 +90,7 @@ const PLACES = [
   ['rehab', 'Rehab', /\b(rehab\w*|physio\w*|recovery plan)\b/i, 'Tap Today, then All tools, then Rehab. It asks a few safety questions first.'],
   ['scan', 'Posture and body fat', /\b(posture|body ?fat|body scan)\b/i, 'Tap Today, then All tools, then Posture and body fat.'],
   ['vitals', 'Body check', /\b(heart rate|hrv|pulse|vitals|body check)\b/i, 'Tap Today, then All tools, then Body check. Cover the back camera with your fingertip.'],
+  ['skin', 'Skin Log', /\b(skin|acne|breakouts?|sunscreen|spf|skincare|skin care)\b/i, 'Tap Today, then All tools, then Skin Log. Photos, your routine and a weekly check-in.'],
   ['longevity', 'Longevity', /\b(longevity|healthspan|blood tests?|blood results?|lab results?|cholesterol|hba1c|vitamin d|sit and rise|one[- ]leg)\b/i, 'Tap Today, then All tools, then Longevity. Your checks, score and blood test log are there.'],
   ['fitage', 'Fitness Age', /\b(fitness age|body age)\b/i, 'Tap Today, then All tools, then Fitness Age.'],
   ['gait', 'Test how you move', /\b(gait|walking test|running test|how i (walk|run|move))\b/i, 'Tap Today, then All tools, then Test how you move.'],

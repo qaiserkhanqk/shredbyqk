@@ -50,6 +50,17 @@ export const CATEGORIES = {
 export const NIGHT_DISRUPTORS = ['unwell', 'travel', 'alcohol', 'lateNight', 'hotOrColdRoom'];
 export const nightDisrupted = (s, date) => NIGHT_DISRUPTORS.some(k => s.days[date]?.[k] === true);
 export const BLEEDING = ['period', 'spotting', 'none'];
+/** How heavy the bleeding was on a period day, as she judges it (added 2026-11-29, docs/research/cycle-audit-2026-11-29.md
+ *  gap 2). Part of period logging (core consent), like `bleeding`; deliberately NOT a symptom category, so pattern,
+ *  suggestion and forecast code never scan it. No volume is measured or implied. */
+export const FLOW = { light: 'Light', medium: 'Medium', heavy: 'Heavy', very_heavy: 'Very heavy' };
+/** Yes/no answers to the two impact questions. NICE NG88 defines heavy bleeding by its effect on her life, and NICE
+ *  NG73 asks whether period pain affects daily activities: it is her judgement, so the app asks and never infers it.
+ *  `flowImpact` belongs to period logging; `painImpact` belongs to the Pain category (needs it on, is deleted with it). */
+export const IMPACT = { yes: 'Yes', no: 'No' };
+export const IMPACT_QUESTIONS = { flowImpact: 'Does your bleeding get in the way of your day?', painImpact: 'Did pain stop you doing your usual things?' };
+/** Day fields that are her own entries about bleeding or pain but are not symptom categories. */
+export const EXTRA_FIELDS = ['flow', 'flowImpact', 'painImpact'];
 /** Home ovulation-test (urinary LH) results, recorded exactly as the person read them. Research only, opt-in
  *  (consent scope 'lhTests'). Deliberately NOT a symptom category, so pattern, suggestion and forecast code never
  *  scan it, and nothing in the app interprets it: no fertile window, ovulation day or contraception advice. */
@@ -72,7 +83,7 @@ export const blankState = owner => ({
   schema: SCHEMA, owner,
   consent: { version: null, core: null, categories: {}, wearable: null, reminders: null, lhTests: null, log: [] },
   periods: [],           // [{id, start, end|null, missedBefore, createdAt, updatedAt}]
-  days: {},              // {'YYYY-MM-DD': {bleeding?, pain?, energy?, mood?, cravings?, sleep?, unwell?, travel?}}
+  days: {},              // {'YYYY-MM-DD': {bleeding?, flow?, flowImpact?, pain?, painImpact?, energy?, mood?, …, unwell?, travel?}}
   situation: {},         // keys of SITUATIONS → true (current)
   situationLog: [],      // [{key, on, at}] every change, for historical views (issue 4 reproduced in 29780c5)
   settings: { lockScreenDetail: false, quietHours: { start: '22:00', end: '07:00' }, remindersPausedUntil: null },
@@ -104,7 +115,7 @@ export function setCategory(s, cat, on, { purge = false, at = new Date().toISOSt
   if (!(cat in CATEGORIES)) throw new CycleError('INVALID_INPUT');
   if (on) s.consent.categories[cat] = at; else delete s.consent.categories[cat];
   stamp(s, `category:${cat}:${on ? 'on' : 'off'}${purge ? ':purged' : ''}`, at);
-  if (!on && purge) for (const d of Object.values(s.days)) delete d[cat];
+  if (!on && purge) for (const d of Object.values(s.days)) { delete d[cat]; if (cat === 'pain') delete d.painImpact; } // the impact answer reveals pain
   if (!on) invalidateDerived(s, cat, purge);
   pruneDays(s);
   return s;
@@ -243,6 +254,9 @@ export function logDay(s, date, fields, { today: t, source, at = new Date().toIS
   for (const [k, v] of Object.entries(fields)) {
     if (k === 'bleeding') { if (v != null && !BLEEDING.includes(v)) throw new CycleError('INVALID_INPUT'); }
     else if (k === 'lh') { if (!s.consent.lhTests) throw new CycleError('LH_OFF'); if (v != null && !(v in LH_RESULTS)) throw new CycleError('INVALID_INPUT'); }
+    else if (k === 'flow') { if (v != null && !(v in FLOW)) throw new CycleError('INVALID_INPUT'); }
+    else if (k === 'flowImpact') { if (v != null && !(v in IMPACT)) throw new CycleError('INVALID_INPUT'); }
+    else if (k === 'painImpact') { if (v != null && !categoryOn(s, 'pain')) throw new CycleError('CATEGORY_OFF'); if (v != null && !(v in IMPACT)) throw new CycleError('INVALID_INPUT'); }
     else if (NIGHT_DISRUPTORS.includes(k)) { if (v != null && typeof v !== 'boolean') throw new CycleError('INVALID_INPUT'); }
     else if (k in CATEGORIES) {
       if (!categoryOn(s, k)) throw new CycleError('CATEGORY_OFF');
@@ -254,7 +268,7 @@ export function logDay(s, date, fields, { today: t, source, at = new Date().toIS
       // historical views. A value written before history existed is seeded from its entry time.
       const h = ((d.hist ||= {})[k] ||= (d[k] != null && d.rec?.[k] ? [{ v: d[k], at: d.rec[k] }] : []));
       if (!h.length || h.at(-1).v !== v) h.push({ v, at });
-      d[k] = v; if (k in CATEGORIES || k === 'bleeding' || k === 'lh') (d.src ||= {})[k] = src(source); (d.rec ||= {})[k] = at;
+      d[k] = v; if (k in CATEGORIES || k === 'bleeding' || k === 'lh' || EXTRA_FIELDS.includes(k)) (d.src ||= {})[k] = src(source); (d.rec ||= {})[k] = at;
     }
   }
   s.days[date] = d; pruneDays(s); return d;
@@ -336,7 +350,7 @@ export function stateAsOf(s, asOf, { knownAt = `${asOf}T00:00:00.000Z` } = {}) {
       const hist = day.hist?.[k];
       if (hist?.length) { const known = hist.filter(x => x.at < knownAt).at(-1); if (known) kept[k] = known.v; continue; } // value as known then
       const at = day.rec?.[k];
-      if (at == null) { if (k in CATEGORIES || k === 'bleeding' || k === 'lh') unknownTime++; kept[k] = v; }
+      if (at == null) { if (k in CATEGORIES || k === 'bleeding' || k === 'lh' || EXTRA_FIELDS.includes(k)) unknownTime++; kept[k] = v; }
       else if (at < knownAt) kept[k] = v;
     }
     if (Object.keys(kept).length) days[d] = kept;

@@ -1,6 +1,8 @@
-// Brain screen: Brain score, today's brain step, games (Speed Flash, Memory Grid, Colour Clash, Verse Order),
-// Quran memorisation with spaced review, Sukoon, and 2-minute lessons. Logic lives in js/brain.js.
+// Brain screen: Brain score, today's brain step, games (Speed Flash, Memory Grid, Colour Clash, Verse Order), reflex games,
+// the reaction and attention lab, mind tools (worry time, grounding), Quran memorisation with spaced review, Sukoon,
+// and 2-minute lessons. Logic lives in js/brain.js and js/mind.js.
 import * as B from './brain.js';
+import * as M from './mind.js';
 import { band } from './scores.js';
 import { ayahUrls, RECITERS } from './sukoon.js';
 
@@ -76,7 +78,8 @@ export function initBrain(c) {
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-brain]'); if (!a) return;
     const [act, arg] = a.dataset.brain.split(':');
-    ({ speed: startSpeed, grid: startGrid, clash: startClash, lights: startLights, batak: startBatak, track: startTrack, order: () => startOrder(arg), lesson: () => openLesson(arg), recall: () => openRecall(arg),
+    ({ speed: startSpeed, grid: startGrid, clash: startClash, lights: startLights, batak: startBatak, track: startTrack,
+      pvt: startPvt, gonogo: startGoNoGo, choice: startChoice, edge: startEdge, timing: startTiming, nback: startNback, worry: openWorryTime, ground: openGrounding, order: () => startOrder(arg), lesson: () => openLesson(arg), recall: () => openRecall(arg),
       review: startReview, learn: () => startLearn(arg), set: () => { openSet = arg; getSet(arg).then(() => ctx.go('quran')).catch(() => ctx.toast('Couldn\'t load that surah. Check your connection.')); }, sets: () => { openSet = null; renderQuran(); },
       listen: () => listenSet(arg), play: () => { const [sid, n] = arg.split('-'); const set = setById(sid); playAyah(set.s, +n); }, reader: () => ctx.go('reader'),
       next: () => doNext(), games: () => $('#brainGames')?.scrollIntoView({ behavior: 'smooth' }), quran: () => { openSet = null; ctx.go('quran'); } }[act] || (() => {}))();
@@ -103,6 +106,12 @@ export async function renderBrain() {
   const dots = prog.of ? `<div class="bs-dots" aria-label="${prog.done} of ${prog.of} sessions">${Array.from({ length: prog.of }, (_, i) => `<i class="${i < prog.done ? 'on' : ''}"></i>`).join('')}</div>` : '';
   const lastTrack = [...b.games].filter(g => g.game === 'track').sort((x, y) => y.at - x.at)[0];
   const gameBest = { lights: best.lights != null ? `Best ${b.games.filter(g => g.game === 'lights' && g.best).reduce((m, g) => Math.min(m, g.best), 9999)} ms` : 'New', batak: best.batak != null ? `Best ${best.batak} hits` : 'New', track: best.track != null ? `Level ${lastTrack.score} · best ${best.track}` : 'New', speed: lastSpeed ? `Level ${lastSpeed.level}` : 'New', grid: best.grid ? `Best ${best.grid}` : 'New', clash: best.clash != null ? `Best ${best.clash}` : 'New', order: best.order != null ? `Best ${best.order}` : 'New' };
+  // Lab tiles: the last result of each task (these are not .game-card, they sit in their own list).
+  const lastOf = id => [...b.games].filter(g => g.game === id).sort((x, y) => y.at - x.at)[0];
+  const labLast = { pvt: g => `Last: median ${g.median} ms, ${g.lapses} lapse${g.lapses === 1 ? '' : 's'}`, gonogo: g => `Last: ${g.meanRT ?? '–'} ms, ${g.commissions} red tap${g.commissions === 1 ? '' : 's'}`, choice: g => `Last: ${g.meanRT ?? '–'} ms, ${g.accuracy}% right`,
+    edge: g => `Last: ${g.hits} hits, ${g.centrePct ?? '–'}% of stars`, timing: g => `Last: off by ${g.meanAbs} ms`, nback: g => `Last: ${g.n}-back, ${g.net} of 100` };
+  const pvtNow = B.pvtDue(b.games, now);
+  const labTile = g => { const l = lastOf(g.id); return `<button type="button" class="tile lab-tile" data-brain="${g.id}"><span class="tile-ic" style="color:var(--z1)">${LAB_IC[g.id]}</span><span><b>${esc(g.name)}${g.id === 'pvt' && pvtNow ? ' · <em style="font-style:normal;color:var(--z1);font-size:.8rem">good time for it</em>' : ''}</b><span>${esc(g.sub)} ${g.minutes} min.${l ? ` <strong>${esc(labLast[g.id](l))}.</strong>` : ''}</span></span></button>`; };
   const card = g => `<button type="button" class="game-card g-${g.id}" data-brain="${g.id}"><span class="game-ic">${GAME_IC[g.id]}</span><b>${esc(g.name)}</b><span class="small">${esc(g.sub)}</span><span class="game-best">${esc(gameBest[g.id])}${g.proven ? ' · <em>evidence</em>' : ''}</span></button>`;
   el.innerHTML = `
     <div class="card brain-score ${bd.id}">
@@ -119,12 +128,17 @@ export async function renderBrain() {
     <div class="card stack">
       <div class="card-head"><b>Speed training plan</b><span class="muted small">${prog.phase === 'block' ? 'First block' : prog.phase === 'booster' ? 'Booster' : 'Kept up'}</span></div>
       ${dots}
-      <p class="small muted" style="margin:0">${prog.phase === 'maintain' ? `Block done. Your next booster starts ${new Date(prog.nextAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. Play any time for fun.` : prog.phase === 'block' ? `${prog.done} of 10 sessions. Aim for 2–3 a week. In the ACTIVE trial, the protection came with booster sessions, so you'll get a short booster every 3 months.` : `${prog.done} of 4 booster sessions. Boosters are what made speed training protective in ACTIVE.`}</p>
+      <p class="small muted" style="margin:0">${prog.phase === 'maintain' ? `Block done. Your next booster starts ${new Date(prog.nextAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. Play any time for fun.` : prog.phase === 'block' ? `${prog.done} of 10 sessions. Aim for 2–3 a week. In the ACTIVE trial (adults 65+), only speed training with booster sessions was linked to fewer dementia diagnoses, so you'll get a short booster every 3 months.` : `${prog.done} of 4 booster sessions. In ACTIVE (adults 65+), only the group that did boosters showed the link to fewer dementia diagnoses.`}</p>
     </div>
     <div id="brainGames"><div class="card-head" style="padding:0 4px"><b>Brain games</b><span class="muted small">tap to play</span></div>
       <div class="game-grid">${B.GAMES.filter(g => !g.reflex).map(g => card(g)).join('')}</div></div>
-    <div id="reflexGames"><div class="card-head" style="padding:0 4px"><b>Reflex games</b><span class="muted small">how F1 drivers train</span></div>
+    <div id="reflexGames"><div class="card-head" style="padding:0 4px"><b>Reflex games</b><span class="muted small">reaction drills</span></div>
       <div class="game-grid">${B.GAMES.filter(g => g.reflex).map(g => card(g)).join('')}</div></div>
+    <div id="labGames" class="stack"><div class="card-head" style="padding:0 4px"><b>Reaction and attention lab</b><span class="muted small">each trains or measures one task</span></div>
+      ${B.LAB.map(labTile).join('')}</div>
+    <div id="mindTools" class="stack"><div class="card-head" style="padding:0 4px"><b>Mind tools</b><span class="muted small">small skills, a minute or two</span></div>
+      <button type="button" class="tile" data-brain="worry"><span class="tile-ic">${LAB_IC.worry}</span><span><b>Worry time</b><span id="worryLine">${esc(worryLine(now))}</span></span></button>
+      <button type="button" class="tile" data-brain="ground"><span class="tile-ic">${LAB_IC.ground}</span><span><b>1-minute grounding</b><span>5-4-3-2-1: a simple attention reset, one sense at a time.</span></span></button></div>
     <button type="button" class="tile quran-tile" data-brain="quran"><span class="tile-ic quran-ic">${QURAN_IC}</span><span><b>Quran memory</b><span>${due ? `<strong>${due} verse${due === 1 ? '' : 's'} to review today.</strong> ` : ''}${learning.length ? `Learning ${learning.length} surah${learning.length === 1 ? '' : 's'}, ${learning.reduce((a, x) => a + x.p.memorised, 0)} verses memorised.` : 'Learn short surahs and Ayat al-Kursi: listen, fade the words, recite, review.'}</span></span></button>
     <button type="button" class="tile" data-go="reader"><span class="tile-ic quran-ic">${QURAN_IC}</span><span><b>Read the Quran</b><span>All 114 surahs with translation and recitation.${ctx.S.reader?.last ? ` Continue: ${esc(ctx.S.reader.last.name)} ${ctx.S.reader.last.a}.` : ''}</span></span></button>
     <button type="button" class="tile" data-go="calm"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><span><b>Calm: Sukoon</b><span>Slow breathing, a recitation and a dua. Stress is what steals your focus.</span></span></button>
@@ -133,9 +147,11 @@ export async function renderBrain() {
       <div class="list">${B.LESSONS.map((l, i) => `<button type="button" class="row lesson-row ${b.lessons[l.id] ? 'read' : ''} ${lq.next?.id === l.id ? 'next' : ''}" data-brain="lesson:${l.id}"><span class="ln num">${b.lessons[l.id] ? '✓' : i + 1}</span><div><b>${esc(l.title)}</b></div><span class="r">${l.mins} min</span></button>`).join('')}</div></div>
     <details class="card"><summary><b>What's proven, and what isn't</b></summary><div class="stack small" style="margin-top:10px">
       <p style="margin:0"><b>Strongest:</b> regular exercise, good sleep, treating hearing loss, blood pressure and cholesterol, not smoking, and staying social. The Lancet Commission (2024) links 14 such factors to about 45% of dementia cases.</p>
-      <p style="margin:0"><b>Speed Flash:</b> modelled on the speed training in the ACTIVE trial, where 10 sessions plus boosters were linked to about 25% fewer dementia diagnoses 20 years later. Speed Flash is our own version, not the study's software.</p>
+      <p style="margin:0"><b>Speed Flash:</b> modelled on the speed training in the ACTIVE trial of adults 65 and over, where 10 sessions plus boosters were linked to about 25% fewer dementia diagnoses 20 years later. The trial did not test younger adults. Speed Flash is our own version, not the study's software.</p>
       <p style="margin:0"><b>Memory Grid and Colour Clash:</b> fun focus and memory games. Like most brain games, they mainly make you better at the game.</p>
-      <p style="margin:0"><b>Reflex games:</b> F1 drivers train on light boards like the Batak, react to start lights, and some use object-tracking drills like NeuroTracker. Reaction drills make you faster at reaction drills; studies of object tracking in athletes are mixed. Play them for fun and focus, not as a promise.</p>
+      <p style="margin:0"><b>Reflex games:</b> racing drivers train on light boards like the Batak and react to start lights; object-tracking drills like NeuroTracker are sold to athletes. Reaction drills make you faster at reaction drills; studies don't show object tracking carries over to sport. Play them for fun and focus, not as a promise.</p>
+      <p style="margin:0"><b>Reaction and attention lab:</b> the alertness check is a short version of a test sleep researchers use; it measures how alert you are today and is sensitive to sleep loss. Go / no-go, choice reaction, edge lights, time to contact and n-back each train that one task. Studies of n-back show people get better at n-back, not at thinking in general.</p>
+      <p style="margin:0"><b>Mind tools:</b> worry time has small support from a pooled analysis of 7 trials (it may help people worry less; no long-term data). The 5-4-3-2-1 grounding exercise has not been tested on its own, so we make no claim for it.</p>
       <p style="margin:0"><b>Quran memory:</b> uses spaced review, the most reliable way to remember anything long-term, and the way huffaz have always worked.</p>
       <p style="margin:0">None of this diagnoses or treats any condition. If you're worried about your memory, see a doctor.</p>
     </div></details>`;
@@ -233,7 +249,7 @@ function startSpeed() {
     const p2 = B.speedProgram(brain().drills);
     done.innerHTML = `<h2 class="display h2" style="margin:0">Speed level ${level}</h2>
       <div class="kv"><span>Flash you can catch</span><span class="num">${ms} ms</span><span>Right answers</span><span class="num">${acc}%</span>${prev ? `<span>Last time</span><span class="num">Level ${prev.level}</span>` : ''}</div>
-      <p style="margin:0">${prev ? (level > prev.level ? 'Faster than last time. Your brain is processing quicker.' : level === prev.level ? 'Same as last time. Steady practice moves it.' : 'A little slower today. Sleep and stress affect speed; it evens out over sessions.') : 'Your starting point. It usually improves over the first few sessions.'}</p>
+      <p style="margin:0">${prev ? (level > prev.level ? 'Faster than last time: you caught a shorter flash.' : level === prev.level ? 'Same as last time. Steady practice moves it.' : 'A little slower today. Sleep and stress affect speed; it evens out over sessions.') : 'Your starting point. It usually improves over the first few sessions.'}</p>
       <p class="muted small" style="margin:0">${p2.phase === 'block' ? `${p2.done} of 10 sessions in your first block.` : p2.phase === 'booster' ? `${p2.done} of 4 booster sessions.` : 'Block complete. Next booster in about 3 months.'}</p>
       <button class="cta" type="button" id="sfFin">Done</button>`;
     $('#sfFin').onclick = closeOverlay;
@@ -353,7 +369,7 @@ function startLights() {
     b.games.push({ game: 'lights', at: Date.now(), score: s.score, best: s.best, avg: s.avg, jumps: s.jumps }); ctx.persist();
     $('#loEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">${esc(s.label)}</h2>
       <div class="kv">${s.avg != null ? `<span>Average</span><span class="num">${(s.avg / 1000).toFixed(3)} s</span><span>Best</span><span class="num">${(s.best / 1000).toFixed(3)} s</span>` : ''}<span>Jump starts</span><span class="num">${s.jumps}</span></div>
-      <p class="muted small" style="margin:0">F1 drivers react in about 0.2 s, measured by the car. A phone screen and touch add their own delay, so beat your own best on this phone.${s.best && s.best < prev ? ' <b>New personal best!</b>' : ''}</p>
+      <p class="muted small" style="margin:0">Racing drivers' start reactions are usually a few tenths of a second. A phone screen and touch add their own delay, so beat your own best on this phone.${s.best && s.best < prev ? ' <b>New personal best!</b>' : ''}</p>
       <div class="btn-row"><button class="ghost" type="button" id="loAgain">Race again</button><button class="cta" type="button" id="loFin">Done</button></div></div>`;
     $('#loAgain').onclick = startLights; $('#loFin').onclick = closeOverlay;
     pad.hidden = true;
@@ -383,7 +399,7 @@ function startBatak() {
     const b = brain(), prev = B.bests(b.games).batak;
     b.games.push({ game: 'batak', at: Date.now(), score: hits, misses }); ctx.persist();
     $('#bkEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">${hits} hits</h2>
-      <p class="muted small" style="margin:0">${misses ? `${misses} wrong taps. ` : ''}${prev != null && hits > prev ? 'New personal best! ' : prev != null ? `Your best is ${prev}. ` : ''}That's ${(hits / B.BATAK.seconds).toFixed(1)} a second. Drivers use this kind of board to sharpen hand–eye speed and peripheral vision.</p>
+      <p class="muted small" style="margin:0">${misses ? `${misses} wrong taps. ` : ''}${prev != null && hits > prev ? 'New personal best! ' : prev != null ? `Your best is ${prev}. ` : ''}That's ${(hits / B.BATAK.seconds).toFixed(1)} a second. Racing drivers use light boards like this as a reaction drill. It trains this task.</p>
       <div class="btn-row"><button class="ghost" type="button" id="bkAgain">Play again</button><button class="cta" type="button" id="bkFin">Done</button></div></div>`;
     $('#bkAgain').onclick = startBatak; $('#bkFin').onclick = closeOverlay;
   }
@@ -423,11 +439,430 @@ function startTrack() {
     const level = B.trackLevel(bestSpeed || B.TRACK.min), prev = B.bests(brain().games).track;
     brain().games.push({ game: 'track', at: Date.now(), score: level, speed: bestSpeed || speed, perfect: perfectRounds }); ctx.persist();
     $('#tkEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">Tracking level ${level}</h2>
-      <p class="muted small" style="margin:0">${perfectRounds} of ${ROUNDS} rounds perfect. ${prev != null && level > prev ? 'New personal best! ' : ''}This trains holding attention on several moving things at once, like reading traffic or a game.</p>
+      <p class="muted small" style="margin:0">${perfectRounds} of ${ROUNDS} rounds perfect. ${prev != null && level > prev ? 'New personal best! ' : ''}This trains keeping track of several moving things in this game. Studies don't show it carries over to sport or driving.</p>
       <div class="btn-row"><button class="ghost" type="button" id="tkAgain">Play again</button><button class="cta" type="button" id="tkFin">Done</button></div></div>`;
     $('#tkAgain').onclick = startTrack; $('#tkFin').onclick = closeOverlay;
   }
   $('#tkGo').onclick = () => { $('#tkGo').hidden = true; playRound(); };
+}
+
+/* ---------- Reaction and attention lab: alertness check, go / no-go, choice reaction, edge lights, timing, n-back ----------
+   Logic and honest claims are in js/brain.js (LAB, PVT, GNG, CHOICE, EDGE, TTC, NBACK). Results go into the same
+   brain.games history as the other games. Styles reuse the reflex-game classes plus inline styles (no new CSS).
+   The browser test shortens things with globalThis.__shredLabTrials / __shredLabMaxWait / __shredPvtSeconds /
+   __shredEdgeSeconds / __shredNbackBlocks. */
+const LAB_IC = {
+  pvt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
+  gonogo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="5"/><circle cx="12" cy="8" r="2"/><circle cx="12" cy="16" r="2" fill="currentColor"/></svg>',
+  choice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2" fill="currentColor"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>',
+  edge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="2" width="20" height="20" rx="4"/><circle cx="12" cy="12" r="2.5"/><circle cx="5.5" cy="5.5" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/><circle cx="8" cy="18.5" r="1.3" fill="currentColor"/></svg>',
+  timing: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="3" fill="currentColor"/><path d="M10 12h3" stroke-dasharray="1 3"/><rect x="13" y="5" width="9" height="14" rx="2"/><path d="M19 5v14"/></svg>',
+  nback: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="6" height="10" rx="1.5"/><rect x="9" y="7" width="6" height="10" rx="1.5"/><rect x="16" y="7" width="6" height="10" rx="1.5"/><path d="M5 4c3-2.5 11-2.5 14 0M19 4l-2.5-.3M19 4l-.6 2.4"/></svg>',
+  worry: '<svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M5 3L2.5 5.5M19 3l2.5 2.5"/></svg>',
+  ground: '<svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11l4 4 4-4M4 20h16"/></svg>',
+};
+const capWait = ms => Math.min(ms, globalThis.__shredLabMaxWait || Infinity);
+const labTrials = n => globalThis.__shredLabTrials || n;
+const claim = id => `<p class="muted small" style="margin:0">${esc(B.LAB.find(g => g.id === id).claim)}</p>`;
+const saveGame = rec => { brain().games.push({ at: Date.now(), ...rec }); ctx.persist(); };
+const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const againDone = (id, again, word = 'Again') => { $(`#${id}Again`).onclick = again; $(`#${id}Fin`).onclick = closeOverlay; };
+const endRow = (id, word = 'Again') => `<div class="btn-row"><button class="ghost" type="button" id="${id}Again">${word}</button><button class="cta" type="button" id="${id}Fin">Done</button></div>`;
+/** Timers that stop when the overlay closes or another game starts. */
+function session() {
+  overlayCleanup?.();
+  const ss = { alive: true, timers: [] };
+  ss.later = (fn, ms) => { const t = setTimeout(() => ss.alive && fn(), ms); ss.timers.push(t); return t; };
+  overlayCleanup = () => { ss.alive = false; ss.timers.forEach(clearTimeout); };
+  return ss;
+}
+/** Hours slept last night, if the morning check logged it in the last day and a half. */
+function lastSleep() {
+  const r = [...(ctx.S.readiness || [])].filter(x => +x.sleepH > 0 && Date.now() - x.at < 1.5 * DAY).sort((a, b) => b.at - a.at)[0];
+  return r ? +r.sleepH : null;
+}
+
+/* Alertness check (PVT) */
+function startPvt() {
+  const ss = session(), before = B.pvtTrend(brain().games);
+  let trials = [], state = 'intro', sigAt = 0, endAt = 0, secs = B.PVT.seconds, waitT = null, outT = null;
+  openOverlay('Alertness check', `
+    <div class="stack" id="pvIntro">
+      <h2 class="display h2" style="margin:0">Tap the moment the counter starts</h2>
+      <p style="margin:0">Watch the box. After a wait of 2 to 10 seconds, a counter starts running. Tap as fast as you can. A tap before the counter is a false start.</p>
+      <p class="small" style="margin:0">Best in the morning, on the same phone each time, so your days compare.${before.last ? ` Last check: ${before.last.median} ms.` : ''}</p>
+      ${claim('pvt')}
+      <div class="btn-row"><button class="cta" type="button" data-pv="${B.PVT.seconds}">Start · 3 minutes</button><button class="ghost" type="button" data-pv="${B.PVT.shortSeconds}">Start · 2 minutes</button></div>
+    </div>
+    <button type="button" class="lo-pad" id="pvPad" hidden style="width:100%;min-height:260px;font-variant-numeric:tabular-nums">Wait…</button>
+    <div class="lo-times" id="pvLine" hidden></div>
+    <div id="pvEnd"></div>`);
+  const pad = $('#pvPad'), line = $('#pvLine');
+  const paint = on => { pad.classList.toggle('sig', on); pad.style.background = on ? '#f5b93a' : ''; pad.style.color = on ? '#10140f' : ''; };
+  const status = () => { const s = B.pvtScore(trials); line.innerHTML = `<span>Taps ${s.n}</span><span>Lapses ${s.lapses}</span><span class="${s.falseStarts ? 'jump' : ''}">False starts ${s.falseStarts}</span>`; };
+  const clock = () => { if (state === 'done' || state === 'intro') return; $('#bpClock').textContent = mmss(endAt - performance.now()); ss.later(clock, 250); };
+  function arm() {
+    if (performance.now() >= endAt) return finish();
+    state = 'wait'; paint(false); pad.textContent = 'Wait…';
+    waitT = ss.later(() => {
+      state = 'sig'; sigAt = performance.now(); paint(true);
+      const tick = () => { if (!ss.alive || state !== 'sig') return; pad.textContent = String(Math.round(performance.now() - sigAt)); requestAnimationFrame(tick); };
+      tick();
+      outT = ss.later(() => { if (state === 'sig') record(B.PVT.timeoutMs, 'No tap'); }, B.PVT.timeoutMs);
+    }, capWait(B.pvtWait()));
+  }
+  function record(rt, text) {
+    clearTimeout(waitT); clearTimeout(outT); trials.push(rt); state = 'show'; paint(false); pad.textContent = text; status();
+    ss.later(arm, 900);
+  }
+  pad.addEventListener('pointerdown', () => {
+    if (state === 'wait') { navigator.vibrate?.([30, 40, 30]); return record(null, 'Too soon. Wait for the counter.'); }
+    if (state === 'sig') { const rt = Math.round(performance.now() - sigAt); record(rt < 100 ? null : rt, rt < 100 ? 'Too quick to be real: false start' : `${rt} ms`); }
+  });
+  body().querySelectorAll('[data-pv]').forEach(btn => btn.onclick = () => {
+    secs = globalThis.__shredPvtSeconds || +btn.dataset.pv; endAt = performance.now() + secs * 1000;
+    $('#pvIntro').hidden = true; pad.hidden = false; line.hidden = false; status(); arm(); clock();
+  });
+  function finish() {
+    state = 'done'; pad.hidden = true; line.hidden = true; $('#bpClock').textContent = '';
+    const s = B.pvtScore(trials);
+    if (s.median == null) {
+      $('#pvEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">No clean taps</h2><p style="margin:0">Wait for the counter, then tap. Try again when you're ready.</p>${endRow('pv', 'Try again')}</div>`;
+      return againDone('pv', startPvt);
+    }
+    saveGame({ game: 'pvt', score: s.score, median: s.median, mean: s.mean, lapses: s.lapses, falseStarts: s.falseStarts, n: s.n, secs });
+    const t = B.pvtTrend(brain().games), sleep = lastSleep();
+    const verdict = t.verdict === 'baseline' ? 'This is a starting point. Do it on a few mornings to learn your usual.'
+      : t.verdict === 'slower' ? `${t.delta} ms slower than your usual. Slower days often follow short sleep.`
+      : t.verdict === 'faster' ? `${-t.delta} ms faster than your usual.` : 'About your usual.';
+    $('#pvEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">Median ${s.median} ms</h2>
+      <div class="kv"><span>Median reaction time</span><span class="num">${s.median} ms</span><span>Lapses (slower than 500 ms)</span><span class="num">${s.lapses}</span><span>False starts</span><span class="num">${s.falseStarts}</span><span>Taps counted</span><span class="num">${s.n}</span>${t.usual != null ? `<span>Your usual</span><span class="num">${t.usual} ms</span>` : ''}${sleep ? `<span>Sleep you logged</span><span class="num">${sleep} h</span>` : ''}</div>
+      <p style="margin:0">${esc(verdict)}</p>
+      ${t.days.length > 1 ? `<div><span class="eyebrow">Your last checks</span><div class="lo-times" id="pvTrend" style="justify-content:flex-start;margin-top:6px">${t.days.slice(-7).map(d => `<span>${new Date(d.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}: ${d.median} ms${d.lapses ? `, ${d.lapses} lapse${d.lapses === 1 ? '' : 's'}` : ''}</span>`).join('')}</div></div>` : ''}
+      ${claim('pvt')}
+      <p class="muted small" style="margin:0">This check is sensitive to sleep loss: after a short night, reaction times get slower and lapses go up. A phone adds its own delay, so compare with yourself, not with published numbers. It is not a medical test.</p>
+      ${endRow('pv')}</div>`;
+    againDone('pv', startPvt);
+  }
+}
+
+/* Go / no-go */
+const GN_LIGHT = 'width:150px;height:150px;margin:0 auto;display:grid;place-items:center;font:800 1.5rem/1 var(--f-display);border:3px solid var(--line-strong);transition:background .05s;';
+function startGoNoGo() {
+  const ss = session(), trials = B.gngTrials(Math.random, labTrials(B.GNG.trials));
+  let i = -1, state = 'intro', litAt = 0, results = [], t1 = null;
+  openOverlay('Go / no-go', `<p style="margin:0" id="gnMsg">Wait for the light. <b>Green: tap</b> as fast as you can. <b>Red: don't tap.</b> A tap before the light is a false start.</p>
+    <div id="gnLight" style="${GN_LIGHT}border-radius:50%;background:#0f1a16;color:var(--muted)">Ready</div>
+    <button type="button" class="lo-pad" id="gnPad" style="width:100%">Tap here to start</button>
+    <div class="mg-stat"><span>Greens hit <b class="num" id="gnHit">0</b></span><span>Reds tapped <b class="num" id="gnBad">0</b></span></div>
+    ${claim('gonogo')}<div id="gnEnd"></div>`);
+  const light = $('#gnLight'), pad = $('#gnPad');
+  // Green is a circle that says GO; red is a square that says STOP, so it doesn't depend on colour alone.
+  const show = k => { light.className = k; light.textContent = k === 'go' ? 'GO' : k === 'stop' ? 'STOP' : '…'; light.style.background = k === 'go' ? '#2fbf7a' : k === 'stop' ? '#e0201b' : '#0f1a16'; light.style.color = k === 'idle' ? 'var(--muted)' : '#fff'; light.style.borderRadius = k === 'stop' ? '16%' : '50%'; };
+  function next() {
+    if (++i >= trials.length) return finish();
+    $('#bpClock').textContent = `${i + 1} / ${trials.length}`; state = 'wait'; show('idle'); pad.textContent = 'Tap on green only';
+    t1 = ss.later(() => {
+      const tr = trials[i]; state = 'lit'; litAt = performance.now(); show(tr.go ? 'go' : 'stop');
+      t1 = ss.later(() => done({ go: tr.go, rt: null }, tr.go ? 'Missed that green' : 'Held back ✓'), B.GNG.windowMs);
+    }, capWait(trials[i].wait));
+  }
+  function done(r, text) {
+    clearTimeout(t1); results.push(r); state = 'show'; show('idle'); pad.textContent = text;
+    const s = B.gngScore(results); $('#gnHit').textContent = s.hits; $('#gnBad').textContent = s.commissions;
+    ss.later(next, 700);
+  }
+  pad.addEventListener('pointerdown', () => {
+    if (state === 'intro') return next();
+    if (state === 'wait') { navigator.vibrate?.([30, 40, 30]); return done({ go: trials[i].go, rt: null, early: true }, 'Too soon'); }
+    if (state !== 'lit') return;
+    const rt = Math.round(performance.now() - litAt);
+    if (trials[i].go) done({ go: true, rt }, `${rt} ms`); else { navigator.vibrate?.(40); done({ go: false, rt }, 'That was red'); }
+  });
+  function finish() {
+    state = 'done'; pad.hidden = true; light.hidden = true; $('#bpClock').textContent = '';
+    const s = B.gngScore(results), prev = B.bests(brain().games).gonogo;
+    saveGame({ game: 'gonogo', score: s.score, meanRT: s.meanRT, commissions: s.commissions, omissions: s.omissions, early: s.early, noGo: s.noGo });
+    $('#gnEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">${s.commissions === 0 && s.early === 0 ? 'Clean: no red taps' : `${s.commissions} red tap${s.commissions === 1 ? '' : 's'}`}</h2>
+      <div class="kv"><span>Average reaction on green</span><span class="num">${s.meanRT != null ? `${s.meanRT} ms` : '–'}</span><span>Greens hit</span><span class="num">${s.hits} of ${s.go}</span><span>Reds tapped (commission errors)</span><span class="num">${s.commissions} of ${s.noGo}</span><span>False starts</span><span class="num">${s.early}</span><span>Score</span><span class="num">${s.score}</span></div>
+      <p class="muted small" style="margin:0">${prev != null && s.score > prev ? 'New personal best. ' : prev != null ? `Your best score is ${prev}. ` : ''}Going faster usually means more red taps. The aim is fast and clean.</p>
+      ${claim('gonogo')}${endRow('gn')}</div>`;
+    againDone('gn', startGoNoGo);
+  }
+}
+
+/* Choice reaction */
+function startChoice() {
+  const ss = session(), trials = B.choiceTrials(Math.random, labTrials(B.CHOICE.trials));
+  let i = -1, state = 'intro', litAt = 0, results = [];
+  openOverlay('Choice reaction', `<p style="margin:0" id="crMsg">Four pads. One lights up after a short wait. <b>Tap the lit pad</b> as fast as you can. A wrong pad counts as an error.</p>
+    <div class="cc-btns" id="crPads">${Array.from({ length: B.CHOICE.targets }, (_, k) => `<button type="button" class="cc-b cr-b" data-k="${k}" style="--c:#0f1a16;height:112px" aria-label="Pad ${k + 1}"></button>`).join('')}</div>
+    <div class="mg-stat"><span>Right <b class="num" id="crRight">0</b></span><span>Wrong <b class="num" id="crWrong">0</b></span></div>
+    <button class="cta" type="button" id="crGo">Start</button>${claim('choice')}<div id="crEnd"></div>`);
+  const pads = [...$('#crPads').children];
+  const lightUp = k => pads.forEach((el, n) => { el.classList.toggle('on', n === k); el.style.setProperty('--c', n === k ? '#f5b93a' : '#0f1a16'); });
+  function next() {
+    if (++i >= trials.length) return finish();
+    $('#bpClock').textContent = `${i + 1} / ${trials.length}`; state = 'wait'; lightUp(-1);
+    ss.later(() => { state = 'lit'; litAt = performance.now(); lightUp(trials[i].target); }, capWait(trials[i].wait));
+  }
+  $('#crPads').addEventListener('pointerdown', e => {
+    const t = e.target.closest('[data-k]'); if (!t || state !== 'lit') return;
+    const ok = +t.dataset.k === trials[i].target; results.push({ ok, rt: Math.round(performance.now() - litAt) }); state = 'show';
+    if (!ok) navigator.vibrate?.(30);
+    $('#crRight').textContent = results.filter(r => r.ok).length; $('#crWrong').textContent = results.filter(r => !r.ok).length;
+    lightUp(-1); next();
+  });
+  $('#crGo').onclick = () => { $('#crGo').hidden = true; $('#crMsg').textContent = 'Tap the pad that lights up.'; next(); };
+  function finish() {
+    state = 'done'; $('#crPads').hidden = true; $('#bpClock').textContent = '';
+    const s = B.choiceScore(results), last = [...brain().games].filter(g => g.game === 'choice').sort((a, b) => b.at - a.at)[0];
+    saveGame({ game: 'choice', score: s.score, meanRT: s.meanRT, accuracy: s.accuracy });
+    $('#crEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">${s.meanRT != null ? `${s.meanRT} ms` : 'No right answers'}</h2>
+      <div class="kv"><span>Average reaction (right pads)</span><span class="num">${s.meanRT != null ? `${s.meanRT} ms` : '–'}</span><span>Accuracy</span><span class="num">${s.accuracy}%</span><span>Wrong pads</span><span class="num">${s.errors}</span>${last?.meanRT ? `<span>Last time</span><span class="num">${last.meanRT} ms</span>` : ''}</div>
+      <p class="muted small" style="margin:0">Choosing between four takes longer than reacting to one light: compare this with your Lights Out time.</p>
+      ${claim('choice')}${endRow('cr')}</div>`;
+    againDone('cr', startChoice);
+  }
+}
+
+/* Edge lights: the Reaction Wall with a centre task that holds the eyes */
+function startEdge() {
+  const ss = session(), SECS = globalThis.__shredEdgeSeconds || B.EDGE.seconds;
+  const P = [[9, 9], [50, 9], [91, 9], [91, 50], [91, 91], [50, 91], [9, 91], [9, 50]];
+  let lit = -1, litAt = 0, rts = [], wrong = 0, shown = 0, caught = 0, starOn = false, end = 0, cT = null;
+  openOverlay('Edge lights', `<p style="margin:0" id="egMsg"><b>Keep your eyes on the centre.</b> When it shows a star, tap it. Lights also come on at the edges: hit each one without looking away from the centre. ${SECS} seconds.</p>
+    <div class="tk-box" id="egBox" style="user-select:none;-webkit-user-select:none">
+      ${P.map(([x, y], n) => `<button type="button" class="bk-l" data-e="${n}" style="left:${x}%;top:${y}%;min-width:48px;padding:0" aria-label="Edge light ${n + 1}"></button>`).join('')}
+      <button type="button" id="egC" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26%;min-width:72px;aspect-ratio:1;border-radius:50%;border:2px solid var(--line-strong);background:var(--surface-2);color:var(--text);font:800 2rem/1 var(--f-display);padding:0;cursor:pointer" aria-label="Centre">+</button>
+    </div>
+    <div class="mg-stat"><span>Edge hits <b class="num" id="egHits">0</b></span><span>Stars caught <b class="num" id="egStars">0 of 0</b></span></div>
+    <button class="cta" type="button" id="egGo">Start</button>${claim('edge')}<div id="egEnd"></div>`);
+  const ls = [...$('#egBox').querySelectorAll('.bk-l')], c = $('#egC');
+  const star = on => { starOn = on; c.classList.toggle('star', on); c.textContent = on ? '★' : '+'; c.style.background = on ? '#f5b93a' : 'var(--surface-2)'; c.style.color = on ? '#10140f' : 'var(--text)'; $('#egStars').textContent = `${caught} of ${shown}`; };
+  const light = () => { if (lit >= 0) ls[lit].classList.remove('on'); lit = B.edgeNext(lit); ls[lit].classList.add('on'); litAt = performance.now(); };
+  const centre = () => { cT = ss.later(() => { if (!end) return; shown++; star(true); cT = ss.later(() => { star(false); centre(); }, B.EDGE.windowMs); }, capWait(B.edgeGap())); };
+  $('#egBox').addEventListener('pointerdown', e => {
+    if (!end) return;
+    if (e.target.closest('#egC')) { if (starOn) { caught++; clearTimeout(cT); star(false); centre(); } else { wrong++; navigator.vibrate?.(30); } return; }
+    const t = e.target.closest('[data-e]'); if (!t) return;
+    if (+t.dataset.e === lit) { rts.push(Math.round(performance.now() - litAt)); $('#egHits').textContent = rts.length; t.classList.add('hit'); setTimeout(() => t.classList.remove('hit'), 160); light(); }
+    else { wrong++; t.classList.add('miss'); setTimeout(() => t.classList.remove('miss'), 200); }
+  });
+  const tick = () => { const left = end - performance.now(); $('#bpClock').textContent = `${Math.max(0, Math.ceil(left / 1000))} s`; if (left <= 0) return finish(); ss.later(tick, 100); };
+  $('#egGo').onclick = () => { $('#egGo').hidden = true; $('#egMsg').innerHTML = '<b>Eyes on the centre.</b> Tap the star. Hit the edge lights.'; end = performance.now() + SECS * 1000; light(); centre(); tick(); };
+  function finish() {
+    end = 0; clearTimeout(cT); if (starOn) { shown--; star(false); } if (lit >= 0) ls[lit].classList.remove('on');
+    const s = B.edgeScore({ rts, wrong, centreShown: shown, centreHit: caught }), prev = B.bests(brain().games).edge;
+    saveGame({ game: 'edge', score: s.score, hits: s.hits, meanRT: s.meanRT, centrePct: s.centrePct, wrong: s.wrong });
+    $('#egBox').hidden = true; $('#bpClock').textContent = '';
+    $('#egEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">${s.hits} edge hits</h2>
+      <div class="kv"><span>Edge lights hit</span><span class="num">${s.hits}</span><span>Average time to hit</span><span class="num">${s.meanRT != null ? `${s.meanRT} ms` : '–'}</span><span>Centre stars caught</span><span class="num">${s.centreHit} of ${s.centreShown}</span><span>Wrong taps</span><span class="num">${s.wrong}</span><span>Score (hits × stars caught)</span><span class="num">${s.score}</span></div>
+      <p class="muted small" style="margin:0">${prev != null && s.score > prev ? 'New personal best. ' : prev != null ? `Your best score is ${prev}. ` : ''}Missed stars mean your eyes left the centre, so they lower the score.</p>
+      ${claim('edge')}${endRow('eg')}</div>`;
+    againDone('eg', startEdge);
+  }
+}
+
+/* Time to contact */
+function startTiming() {
+  const ss = session(), N = labTrials(B.TTC.trials);
+  let k = 0, errors = [], tr = null, t0 = 0, state = 'intro', lateT = null;
+  openOverlay('Time to contact', `<p style="margin:0" id="ttMsg">The ball rolls to the right and goes behind a cover. It keeps moving at the same speed. <b>Tap when it would reach the red line.</b></p>
+    <div id="ttTrack" style="position:relative;height:110px;border-radius:18px;border:1px solid var(--line);background:var(--surface);overflow:hidden">
+      <div id="ttBall" style="position:absolute;top:50%;left:0;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,#f5b93a 60%,#c47d10)"></div>
+      <div id="ttCover" style="position:absolute;top:0;bottom:0;right:0;left:45%;background:#1b2622;border-left:1px solid var(--line-strong)"></div>
+      <div aria-hidden="true" style="position:absolute;top:0;bottom:0;left:${B.TTC.line * 100}%;width:3px;margin-left:-1px;background:#ff5a4f"></div>
+    </div>
+    <button type="button" class="lo-pad" id="ttPad" style="width:100%">Tap here to start</button>
+    <div class="lo-times" id="ttLine"></div>${claim('timing')}<div id="ttEnd"></div>`);
+  const ball = $('#ttBall'), cover = $('#ttCover'), pad = $('#ttPad');
+  const fmt = e => e == null ? 'no tap' : `${e > 0 ? '+' : e < 0 ? '−' : ''}${Math.abs(e)} ms`;
+  function go() {
+    if (k >= N) return finish();
+    k++; $('#bpClock').textContent = `${k} / ${N}`; tr = B.ttcTrial();
+    cover.style.left = `${tr.coverAt * 100}%`; cover.style.opacity = 1; ball.style.left = '0%'; state = 'ready'; pad.textContent = 'Watch the ball…';
+    ss.later(() => {
+      state = 'run'; t0 = performance.now(); pad.textContent = 'Tap when it reaches the line';
+      const step = () => { if (!ss.alive || state !== 'run') return; ball.style.left = `${B.ttcX(tr, performance.now() - t0) * 100}%`; requestAnimationFrame(step); };
+      step();
+      lateT = ss.later(() => { if (state === 'run') land(null); }, tr.travelMs + B.TTC.lateMs);
+    }, 700);
+  }
+  function land(err) {
+    clearTimeout(lateT); state = 'show'; errors.push(err);
+    ball.style.left = `${B.ttcX(tr, tr.travelMs + (err ?? B.TTC.lateMs)) * 100}%`; cover.style.opacity = .25; // show where the ball really was
+    pad.textContent = err == null ? 'No tap that time' : Math.abs(err) < 50 ? `Spot on (${fmt(err)})` : err < 0 ? `${-err} ms early` : `${err} ms late`;
+    $('#ttLine').innerHTML = errors.map((e, n) => `<span class="${e == null ? 'jump' : ''}">${n + 1}. ${fmt(e)}</span>`).join('');
+    ss.later(go, globalThis.__shredLabMaxWait ? 200 : 1100);
+  }
+  pad.addEventListener('pointerdown', () => {
+    if (state === 'intro') return go();
+    if (state === 'run') land(Math.round(performance.now() - t0 - tr.travelMs));
+  });
+  function finish() {
+    state = 'done'; pad.hidden = true; $('#ttTrack').hidden = true; $('#bpClock').textContent = '';
+    const s = B.ttcScore(errors), last = [...brain().games].filter(g => g.game === 'timing').sort((a, b) => b.at - a.at)[0];
+    saveGame({ game: 'timing', score: s.score, meanAbs: s.meanAbs, bias: s.bias, missed: s.missed });
+    $('#ttEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">Off by ${s.meanAbs} ms on average</h2>
+      <div class="kv"><span>Average timing error</span><span class="num">${s.meanAbs} ms</span><span>You tend to tap</span><span class="num">${Math.abs(s.bias) < 30 ? 'on time' : s.bias < 0 ? `${-s.bias} ms early` : `${s.bias} ms late`}</span><span>Closest tap</span><span class="num">${s.best} ms</span><span>No tap</span><span class="num">${s.missed}</span>${last?.meanAbs != null ? `<span>Last time</span><span class="num">${last.meanAbs} ms</span>` : ''}</div>
+      ${claim('timing')}${endRow('tt')}</div>`;
+    againDone('tt', startTiming);
+  }
+}
+
+/* N-back */
+function startNback() {
+  const ss = session(), BLOCKS = globalThis.__shredNbackBlocks || B.NBACK.blocks;
+  let n = B.nbackStart(brain().games), block = 0, topN = n; const allT = [], allP = [];
+  const ex = k => k === 1 ? 'Example: B, <b>B</b> is a match.' : k === 2 ? 'Example: B, K, <b>B</b> is a match.' : k === 3 ? 'Example: B, K, T, <b>B</b> is a match.' : 'Example: B, K, T, M, <b>B</b> is a match.';
+  openOverlay('N-back', `<div class="stack" id="nbIntro">
+      <h2 class="display h2" style="margin:0">${n}-back</h2>
+      <p style="margin:0">Letters appear one at a time. Press <b>Match</b> when the letter is the same as the one <b>${n} back</b>. If it isn't, do nothing.</p>
+      <p class="small" style="margin:0">${ex(n)} ${BLOCKS} short blocks. It gets harder after a strong block and easier after a weak one.</p>
+      ${claim('nback')}<button class="cta" type="button" id="nbGo">Start</button></div>
+    <div class="stack" id="nbPlay" hidden>
+      <div id="nbLetter" aria-live="off" style="height:150px;display:grid;place-items:center;font:800 5.5rem/1 var(--f-display);border-radius:22px;border:1px solid var(--line);background:var(--surface)"></div>
+      <button type="button" class="lo-pad" id="nbPad" style="width:100%;min-height:130px">Match</button>
+      <p class="small muted" id="nbMsg" style="margin:0;text-align:center"></p></div>
+    <div id="nbEnd"></div>`);
+  const letter = $('#nbLetter'), pad = $('#nbPad'), fast = ms => Math.min(ms, globalThis.__shredLabMaxWait || Infinity);
+  async function runBlock() {
+    block++; topN = Math.max(topN, n);
+    const seq = B.nbackSeq(n), pressed = seq.items.map(() => false); let cur = -1;
+    $('#nbIntro').hidden = true; $('#nbEnd').innerHTML = ''; $('#nbPlay').hidden = false; $('#nbMsg').textContent = `${n}-back · block ${block} of ${BLOCKS}`;
+    pad.onpointerdown = () => {
+      if (cur < 0 || pressed[cur]) return;
+      pressed[cur] = true; const ok = seq.target[cur];
+      pad.textContent = ok ? 'Match ✓' : 'Match ✗'; pad.style.borderColor = ok ? 'var(--good)' : 'var(--bad)'; if (!ok) navigator.vibrate?.(30);
+    };
+    await wait(fast(800));
+    for (let i = 0; i < seq.items.length; i++) {
+      if (!ss.alive) return;
+      cur = i; pad.textContent = 'Match'; pad.style.borderColor = ''; $('#bpClock').textContent = `${i + 1} / ${seq.items.length}`;
+      letter.textContent = seq.items[i]; await wait(fast(B.NBACK.showMs));
+      letter.textContent = ''; await wait(fast(B.NBACK.gapMs));
+    }
+    if (!ss.alive) return;
+    cur = -1; pad.onpointerdown = null;
+    const s = B.nbackScore(seq.target, pressed, n), next = B.nbackNext(n, s.net);
+    allT.push(...seq.target.slice(n)); allP.push(...pressed.slice(n));
+    if (block >= BLOCKS) return finish(next);
+    $('#nbPlay').hidden = true;
+    $('#nbEnd').innerHTML = `<div class="stack"><b>Block ${block}: ${s.hits} of ${s.hits + s.misses} matches caught, ${s.falseAlarms} false alarm${s.falseAlarms === 1 ? '' : 's'}</b>
+      <p style="margin:0">${next > n ? `Strong block. Next is ${next}-back: match the letter ${next} back.` : next < n ? `That was hard. Next is ${next}-back: match the letter ${next} back.` : `Next block stays at ${n}-back.`}</p>
+      <button class="cta" type="button" id="nbNext">Next block</button></div>`;
+    n = next; $('#nbNext').onclick = runBlock;
+  }
+  $('#nbGo').onclick = runBlock;
+  function finish(next) {
+    $('#nbPlay').hidden = true; $('#bpClock').textContent = '';
+    const s = B.nbackScore(allT, allP), prev = B.bests(brain().games).nback, score = 100 * (topN - 1) + Math.max(0, s.net);
+    saveGame({ game: 'nback', score, n: topN, next, net: s.net, dprime: s.dprime, hits: s.hits, misses: s.misses, falseAlarms: s.falseAlarms });
+    $('#nbEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">Reached ${topN}-back</h2>
+      <div class="kv"><span>Matches caught (hits)</span><span class="num">${s.hits} of ${s.hits + s.misses}</span><span>False alarms</span><span class="num">${s.falseAlarms}</span><span>Hits minus false alarms</span><span class="num">${s.net} of 100</span><span>Sensitivity (d′)</span><span class="num">${s.dprime.toFixed(2)}</span><span>Accuracy</span><span class="num">${s.accuracy}%</span><span>Next time starts at</span><span class="num">${next}-back</span></div>
+      <p class="muted small" style="margin:0">${prev != null && score > prev ? 'New personal best. ' : ''}Hits minus false alarms: 100 is perfect, 0 is what guessing gets. d′ is the same idea on the scale researchers use (0 = guessing, above 2 = strong).</p>
+      ${claim('nback')}${endRow('nb')}</div>`;
+    againDone('nb', startNback);
+  }
+}
+
+/* ---------- Mind tools: worry time and 1-minute grounding (logic in js/mind.js) ----------
+   They live on the Brain screen and open in the same overlay, so any screen can open them: a button with
+   data-brain="worry" or data-brain="ground" works anywhere (e.g. on the Calm screen), or call the exports. */
+const TA_STYLE = 'background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:11px 12px;width:100%;color:var(--text);font:inherit;resize:vertical;min-height:64px';
+const getWorry = () => (ctx.S.worry = { ...M.worryBlank(), ...(ctx.S.worry || {}) });
+const setWorry = w => { ctx.S.worry = w; ctx.persist(); };
+/** One line for a tile: what's parked and when worry time is. */
+export function worryLine(now = Date.now()) {
+  const st = M.worryState(ctx.S.worry, now);
+  return st.phase === 'due' ? `It's worry time: ${st.open} parked ${st.open === 1 ? 'worry' : 'worries'} to look at. 15 minutes.`
+    : st.phase === 'parked' ? `${st.open} parked. Worry time today at ${st.slot}.`
+    : st.phase === 'done' ? (st.open ? `Done for today. ${st.open} kept for tomorrow at ${st.slot}.` : 'Worry time done for today.')
+    : 'Park a worry now, look at it in one 15-minute slot later. May help you worry less.';
+}
+export function openWorryTime() {
+  const ss = session(); let mode = 'home';
+  openOverlay('Worry time', '<div class="stack" id="wtBox"></div>');
+  const box = $('#wtBox');
+  function home(note = '') {
+    mode = 'home'; $('#bpClock').textContent = '';
+    const w = getWorry(), st = M.worryState(w), open = M.openWorries(w), steps = M.worrySteps(w);
+    box.innerHTML = `${note}
+      <h2 class="display h2" style="margin:0">Park it now. Look at it later.</h2>
+      <p style="margin:0">When a worry shows up, write it down here and carry on with your day. Then give your worries one 15-minute slot. In studies, putting worries off to a set time may help people spend less time worrying. The effect is small.</p>
+      <label class="field">A worry to park<textarea id="wtText" rows="2" maxlength="${M.WORRY.maxLen}" placeholder="One line is enough" style="${TA_STYLE}"></textarea></label>
+      <button class="cta" type="button" id="wtPark">Park it</button>
+      <div class="card stack"><div class="card-head"><b>Parked for worry time</b><span class="muted small num" id="wtCount">${open.length}</span></div>
+        ${open.length ? `<div class="list" id="wtList">${open.map(x => `<div class="row"><div>${esc(x.text)}</div><span class="r">${new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>` : '<p class="muted small" style="margin:0">Nothing parked.</p>'}
+        <label class="field">Your worry time each day<input type="time" id="wtSlot" value="${st.slot}"></label>
+        <p class="muted small" style="margin:0">Pick a time you can keep. Not the last hour before bed.</p>
+        ${open.length ? `<button class="${st.phase === 'due' ? 'cta' : 'ghost'}" type="button" id="wtStart">${st.phase === 'due' ? 'It\'s worry time: start 15 minutes' : st.phase === 'done' ? 'Look at them again now' : 'Start worry time now'}</button>` : ''}
+      </div>
+      ${steps.length ? `<div class="card stack"><b>Next steps you wrote this week</b><div class="list">${steps.map(x => `<div class="row"><div><b>${esc(x.step)}</b><span class="small muted" style="display:block">${esc(x.text)}</span></div></div>`).join('')}</div></div>` : ''}
+      <p class="muted small" style="margin:0">Your worries stay on this phone. This is a self-help skill, not treatment. If worry is taking over your days or your sleep, talk to a doctor or someone you trust.</p>
+      <button class="ghost" type="button" id="wtClose">Close</button>`;
+    $('#wtPark').onclick = () => {
+      const text = $('#wtText').value.trim(); if (!text) return ctx.toast('Write the worry first.');
+      setWorry(M.parkWorry(getWorry(), text));
+      home(`<div class="card stack" id="wtNote"><b>Parked.</b><p class="small" style="margin:0">It will be here at ${esc(M.worryState(getWorry()).slot)}. If it comes back before then, tell yourself: "Not now, later."</p></div>`);
+    };
+    $('#wtSlot').onchange = e => { setWorry(M.setWorrySlot(getWorry(), e.target.value)); ctx.toast(`Worry time set for ${getWorry().slot}.`); };
+    $('#wtStart')?.addEventListener('click', review);
+    $('#wtClose').onclick = closeOverlay;
+  }
+  function review() {
+    mode = 'review';
+    const endAt = Date.now() + (globalThis.__shredWorrySeconds || M.WORRY.minutes * 60) * 1000, queue = M.openWorries(getWorry()).map(x => x.id);
+    let i = 0;
+    const tick = () => { if (mode !== 'review') return; const left = endAt - Date.now(); $('#bpClock').textContent = mmss(left); if (left <= 0) return finish(true); ss.later(tick, 500); };
+    const finish = timeUp => {
+      setWorry(M.finishWorryTime(getWorry())); const left = M.openWorries(getWorry()).length;
+      home(`<div class="card stack" id="wtNote"><b>${timeUp ? 'Time\'s up' : 'Worry time done'}</b><p class="small" style="margin:0">${left ? `${left} kept for tomorrow. ` : ''}That's it for today. If a worry comes back, park it here and leave it until tomorrow's slot.</p></div>`);
+    };
+    const show = () => {
+      if (i >= queue.length) return finish(false);
+      const x = getWorry().items.find(y => y.id === queue[i]);
+      box.innerHTML = `<span class="eyebrow">Worry ${i + 1} of ${queue.length}</span>
+        <h2 class="display h2" style="margin:0" id="wtCur">${esc(x.text)}</h2>
+        <p style="margin:0">Give it your full attention now. Then decide: is there one thing you can do about it?</p>
+        <label class="field">One next step, if there is one<input type="text" id="wtStep" maxlength="${M.WORRY.maxLen}" placeholder="e.g. Call the bank at 9 tomorrow"></label>
+        <button class="cta" type="button" data-wt="step">Save this step</button>
+        <div class="btn-row"><button class="ghost" type="button" data-wt="letgo">Nothing I can do: let it go</button><button class="ghost" type="button" data-wt="keep">Keep it for tomorrow</button></div>`;
+      box.querySelectorAll('[data-wt]').forEach(btn => btn.onclick = () => {
+        const how = btn.dataset.wt, step = $('#wtStep').value.trim();
+        if (how === 'step' && !step) return ctx.toast('Write the step first, or pick another answer.');
+        setWorry(M.resolveWorry(getWorry(), x.id, how, step)); i++; show();
+      });
+    };
+    show(); tick();
+  }
+  home();
+}
+
+export function openGrounding() {
+  const ss = session(), steps = M.GROUNDING.steps, ms = globalThis.__shredGroundMs || M.groundingStepMs();
+  let i = -1, t = null;
+  openOverlay('1-minute grounding', `<div class="stack" id="grBox">
+    <h2 class="display h2" style="margin:0">5-4-3-2-1</h2>
+    <p style="margin:0">A simple attention reset. For one minute, point your attention at what is around you, one sense at a time. Name each thing aloud or in your head.</p>
+    <button class="cta" type="button" id="grGo">Start</button>
+    <p class="muted small" style="margin:0">This exercise has not been tested on its own in trials, so we make no claim about what it does.</p></div>`);
+  const box = $('#grBox');
+  const next = () => {
+    clearTimeout(t); if (++i >= steps.length) return done();
+    const s = steps[i]; $('#bpClock').textContent = `${i + 1} / ${steps.length}`;
+    box.innerHTML = `<div class="num" id="grN" style="font:800 6rem/1 var(--f-display);text-align:center">${s.n}</div>
+      <h2 class="display h2" style="margin:0;text-align:center" id="grText">${esc(s.text)}</h2>
+      <button class="ghost" type="button" id="grNext">${i === steps.length - 1 ? 'Finish' : 'Next'}</button>`;
+    $('#grNext').onclick = next; t = ss.later(next, ms);
+  };
+  const done = () => {
+    $('#bpClock').textContent = '';
+    box.innerHTML = `<h2 class="display h2" style="margin:0">That's the minute</h2><p style="margin:0">Carry on with your day, or go round once more.</p>${endRow('gr')}`;
+    againDone('gr', openGrounding);
+  };
+  $('#grGo').onclick = next;
 }
 
 /* ---------- Verse Order (Quran game) ---------- */

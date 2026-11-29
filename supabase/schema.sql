@@ -425,3 +425,7 @@ drop policy if exists "coach owns lab tests" on public.lab_tests;
 create policy "coach owns lab tests" on public.lab_tests for all
   using (coach_id = auth.uid())
   with check (coach_id = auth.uid() and exists (select 1 from public.athletes a where a.id = athlete_id and a.coach_id = auth.uid()));
+
+-- 2026-11-29: the coach can message groups (women, men, by main focus). The client's own sign-up answers.
+alter table public.profiles add column if not exists sex text check (sex in ('male', 'female'));
+alter table public.profiles add column if not exists area text check (area in ('physical', 'mental', 'rehab', 'performance'));

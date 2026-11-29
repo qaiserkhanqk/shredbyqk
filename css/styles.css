@@ -1377,3 +1377,10 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .supp { display: flex; flex-direction: column; gap: 3px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); }
 .supp.ask { border-style: dashed; }
 .supp-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.sk-rate { display: flex; flex-direction: column; gap: 6px; }
+.sk-scale { grid-template-columns: repeat(5, 1fr); }
+.sk-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sk-pair figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.sk-pair img { width: 100%; border-radius: var(--r-md); display: block; }
+.sk-file { display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.sk-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }

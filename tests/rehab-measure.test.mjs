@@ -149,7 +149,8 @@ await section('Clinician mode: dynamometer and goniometer', () => {
 
 await section('Wording', () => {
   const words = JSON.stringify([L.SENSOR_TESTS, A.STRENGTH_TESTS, A.GROC, A.saneQuestion('Knee')]);
-  check('every strength check has a stop rule that includes pain', Object.values(A.STRENGTH_TESTS).every(t => /Stop when/.test(t.how) && /pain goes above your limit/.test(t.how)));
+  // Checks that are only a number the person enters (a rating, a count of days) involve no movement, so they need no stop rule.
+  check('every strength check has a stop rule that includes pain', Object.values(A.STRENGTH_TESTS).filter(t => t.kind !== 'score').every(t => /Stop when/.test(t.how) && /pain goes above your limit/.test(t.how)));
   check('sensor steps say "comfortably" where the person pushes range', ['kneeFlexion', 'kneeExtension', 'ankleDorsiflexion', 'shoulderFlexion', 'shoulderAbduction'].every(id => L.SENSOR_TESTS[id].steps.some(s => /comfortabl/.test(s.say))));
   check('no diagnosis, treatment or cure wording in the new tests', !/diagnos|treat|cure|heal|fix/i.test(words));
 });

@@ -38,6 +38,8 @@ export function initCoachExtra(x) {
     if (w) award(w.dataset.award, +w.dataset.place);
   });
   ['#bcTitle', '#bcBody'].forEach(id => $(id).addEventListener('input', preview));
+  // Voice notes (speak → text → check → send): the mic buttons beside the broadcast box and the client message box.
+  document.addEventListener('click', e => { const b = e.target.closest('[data-dictate]'); if (b) dictate(b); });
   $('#bcSend').onclick = send;
   $('#cbSavePrizes').onclick = savePrizes;
 }
@@ -45,7 +47,7 @@ export function initCoachExtra(x) {
 /* ---------- Broadcast ---------- */
 // Everyone matching the chosen group (with how long they've been away); targets() = the ones still ticked.
 function listed() {
-  const { state } = X, P = state.raw?.profiles || [], clients = P.map(p => ({ id: p.id, name: p.name }));
+  const { state } = X, P = state.raw?.profiles || [], clients = P.map(p => ({ id: p.id, name: p.name, sex: p.sex || null, area: p.area || null }));
   const day = d => (d ? Date.parse(d) : 0);
   // Last training: sets from the last 70 days, else the profile's last_train (covers people away for months).
   const lastTrain = new Map(P.map(p => [p.id, day(p.last_train)]).filter(([, t]) => t));
@@ -144,4 +146,23 @@ async function award(clientId, place) {
     board.rewards = [...board.rewards.filter(r => r.client_id !== clientId), row];
     X.toast(`Recorded. Their app will celebrate ${medal(place)}${prize ? ` and show "${prize}"` : ''}.`); renderBoard();
   } catch (e) { X.toast(`Not recorded: ${e.message}`); }
+}
+
+/* ---------- Voice notes: the coach speaks, the phone writes it into the box, the coach checks it and sends ---------- */
+const DICT_LANGS = [['en-IN', 'English'], ['ur-PK', 'اردو'], ['hi-IN', 'हिन्दी'], ['ar-AE', 'العربية']];
+export const dictateHTML = target => `<span class="dictate"><button type="button" class="ghost dictate-btn" data-dictate="${target}" aria-label="Speak your message">🎤 Speak</button><select class="dictate-lang" data-dictlang aria-label="Language you will speak">${DICT_LANGS.map(([v, l]) => `<option value="${v}" ${v === (localStorage.getItem('qk_dict_lang') || 'en-IN') ? 'selected' : ''}>${l}</option>`).join('')}</select></span>`;
+let recog = null;
+function dictate(btn) {
+  const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition, box = document.querySelector(btn.dataset.dictate);
+  if (!box) return;
+  if (!SR) return X.toast('Voice typing isn\'t available in this browser. Tap the 🎤 on your keyboard instead.');
+  if (recog) { recog.stop(); return; }
+  const lang = btn.parentElement.querySelector('[data-dictlang]')?.value || 'en-IN'; try { localStorage.setItem('qk_dict_lang', lang); } catch {}
+  const before = box.value.trim(), max = +box.getAttribute('maxlength') || 500;
+  recog = new SR(); recog.lang = lang; recog.interimResults = true; recog.continuous = true;
+  btn.classList.add('listening'); btn.textContent = '■ Stop';
+  recog.onresult = e => { box.value = [before, [...e.results].map(r => r[0].transcript).join(' ')].filter(Boolean).join(' ').slice(0, max); box.dispatchEvent(new Event('input', { bubbles: true })); };
+  recog.onerror = e => { if (e.error !== 'aborted' && e.error !== 'no-speech') X.toast(e.error === 'not-allowed' ? 'Allow the microphone to speak your message.' : 'Couldn\'t hear that. Try again, or type it.'); };
+  recog.onend = () => { recog = null; btn.classList.remove('listening'); btn.textContent = '🎤 Speak'; box.focus(); X.toast('Check the text, then send.'); };
+  recog.start();
 }

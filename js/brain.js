@@ -2,8 +2,12 @@
 // Pure functions and data only, unit tested (tests/brain.test.mjs). The screen is js/brainui.js.
 //
 // What the evidence supports (SCIENCE.md §13):
-// - Speed-of-processing training is the one drill with long-term evidence (ACTIVE trial, 20-year follow-up, 2026):
-//   about 25% fewer dementia diagnoses, but only with booster sessions. Memory and reasoning drills showed no effect.
+// - Speed-of-processing training is the one drill with long-term evidence (ACTIVE trial, adults 65+, 20-year follow-up,
+//   2026): linked to about 25% fewer dementia diagnoses, but only with booster sessions. Memory and reasoning drills
+//   showed no effect. Speed Flash is modelled on the trial task; it is not the trial's software.
+// - The reaction and attention lab (alertness check, go / no-go, choice reaction, edge lights, timing, n-back) trains or
+//   measures the task itself. No claim that it carries over to sport, driving or thinking in general
+//   (docs/research/mind-brain-2026-11-29.md §3).
 // - General brain games improve the game itself, rarely anything else (Simons et al. 2016). They are here because
 //   they are fun and get people to come back; the app never claims they protect the brain.
 // - What protects the brain most is the rest of the app: exercise, sleep, calm, health checks and other people.
@@ -102,19 +106,20 @@ export function clashScore(trials) {
 }
 
 export const GAMES = [
-  { id: 'speed', name: 'Speed Flash', sub: 'Spot the car, find the star. The drill with long-term evidence.', minutes: 4, proven: true },
+  { id: 'speed', name: 'Speed Flash', sub: 'Spot the car, find the star. The drill with long-term evidence (in adults 65+).', minutes: 4, proven: true },
   { id: 'grid', name: 'Memory Grid', sub: 'Repeat the pattern. It grows each time you get it right.', minutes: 3 },
   { id: 'clash', name: 'Colour Clash', sub: 'Tap the ink, not the word. 45 seconds of focus.', minutes: 1 },
   { id: 'order', name: 'Verse Order', sub: 'Put the words of a verse you\'re learning back in order.', minutes: 2, quran: true },
-  // Reflex games: how F1 drivers and other athletes train reactions.
-  { id: 'lights', name: 'Lights Out', sub: 'Five red lights, then go. React to an F1 race start.', minutes: 1, reflex: true },
+  // Reflex games: reaction drills of the kind racing drivers and other athletes use.
+  { id: 'lights', name: 'Lights Out', sub: 'Five red lights, then go. React to a race start.', minutes: 1, reflex: true },
   { id: 'batak', name: 'Reaction Wall', sub: 'Hit each light as it appears, 30 seconds. Like the Batak board.', minutes: 1, reflex: true },
   { id: 'track', name: 'Tracker', sub: 'Follow 3 balls among 8 as they speed around.', minutes: 2, reflex: true },
 ];
 
 /* ---------- Reflex games ----------
-   Lights Out: the F1 start. 5 lights come on one a second, then all go out after a random 0.2–3 s hold.
-   Drivers react in about 0.2 s (measured by the car). A phone adds its own screen and touch delay (often 50–100 ms),
+   Lights Out: a race start. 5 lights come on one a second, then all go out after a random 0.2–3 s hold.
+   Racing drivers' start reactions are usually a few tenths of a second (no primary source for an exact figure, so the
+   app doesn't give one). A phone adds its own screen and touch delay (often 50–100 ms),
    so compare with yourself, on the same phone. Tapping before lights out is a jump start. */
 export const LIGHTS = { starts: 5, gap: 1000, holdMin: 200, holdMax: 3000, minHuman: 100 };
 export const lightsHold = (rand = Math.random) => Math.round(LIGHTS.holdMin + rand() * (LIGHTS.holdMax - LIGHTS.holdMin));
@@ -164,6 +169,164 @@ export function bests(games = []) {
   const b = {};
   for (const g of games) if (g.score != null && (b[g.game] == null || g.score > b[g.game])) b[g.game] = g.score;
   return b;
+}
+
+/* ---------- Reaction and attention lab ----------
+   Six short tasks. Each trains or measures that one task; the app makes no claim that it carries over to sport,
+   driving, school or thinking in general (docs/research/mind-brain-2026-11-29.md §3.3). All trial generation takes a
+   random source (rand), so tests can seed it. Times are in ms. A phone adds its own screen and touch delay, so
+   results are for comparing with yourself on the same phone. */
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const between = (lo, hi, rand) => Math.round(lo + rand() * (hi - lo));
+const shuffled = (arr, rand) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const HUMAN_MS = 100; // faster than this is a guess, not a reaction
+
+export const LAB = [
+  { id: 'pvt', name: 'Alertness check', minutes: 3, measure: true, sub: 'Tap the moment the counter starts. Best in the morning.',
+    claim: 'A short alertness check like the one sleep researchers use. Slower days often follow short sleep. It measures; it does not train.' },
+  { id: 'gonogo', name: 'Go / no-go', minutes: 1, sub: 'Tap on green. Hold back on red.',
+    claim: 'Practises holding back as well as going fast. You get better at this game; we don\'t claim it changes driving or sport.' },
+  { id: 'choice', name: 'Choice reaction', minutes: 1, sub: 'Four pads. Tap the one that lights up.',
+    claim: 'More options slow a decision. This trains and measures this task only.' },
+  { id: 'edge', name: 'Edge lights', minutes: 1, sub: 'Hit lights at the edges while you watch the centre.',
+    claim: 'Practises spotting things at the edge of vision, like light-board drills. Only small studies exist, and they measured the drill itself.' },
+  { id: 'timing', name: 'Time to contact', minutes: 1, sub: 'The ball goes behind a cover. Tap when it would reach the line.',
+    claim: 'Practises judging speed and timing, a skill used in batting and braking. It trains this task.' },
+  { id: 'nback', name: 'N-back', minutes: 3, sub: 'Does this letter match the one 2 back?',
+    claim: 'A working-memory challenge. Studies show people get better at n-back itself, not at thinking in general.' },
+];
+
+/** Alertness check (psychomotor vigilance task, PVT). A counter starts after a random 2–10 s wait; tap as fast as you can.
+ *  Reported: median reaction time, lapses (slower than 500 ms, or no tap at all) and false starts (tap before the
+ *  counter, or under 100 ms). The standard test is 10 minutes; 3-minute versions are used on phones. */
+export const PVT = { seconds: 180, shortSeconds: 120, waitMin: 2000, waitMax: 10000, lapseMs: 500, timeoutMs: 5000, changeMs: 25, morning: [5, 11] };
+export const pvtWait = (rand = Math.random) => between(PVT.waitMin, PVT.waitMax, rand);
+/** trials: reaction ms per signal; null = false start; PVT.timeoutMs = no tap (counted as a lapse). */
+export function pvtScore(trials) {
+  const ok = trials.filter(r => r != null && r >= HUMAN_MS), falseStarts = trials.length - ok.length;
+  const lapses = ok.filter(r => r > PVT.lapseMs).length, med = ok.length ? Math.round(median(ok)) : null;
+  return { n: ok.length, median: med, mean: ok.length ? Math.round(mean(ok)) : null, fastest: ok.length ? Math.min(...ok) : null, lapses, falseStarts,
+    score: med == null ? 0 : Math.max(0, Math.round(1000 - med) - 25 * (lapses + falseStarts)) };
+}
+/** Trend over days: the latest check of each day, your usual (median of up to 7 earlier checks, needs 2) and how today compares. */
+export function pvtTrend(games = [], now = Date.now(), days = 14) {
+  const all = games.filter(g => g.game === 'pvt' && g.median != null && g.at <= now).sort((a, b) => a.at - b.at);
+  const byDay = new Map(); for (const g of all) if (g.at > now - days * DAY) byDay.set(dayKey(g.at), g);
+  const last = all[all.length - 1] || null, before = all.slice(0, -1).slice(-7).map(g => g.median);
+  const usual = before.length >= 2 ? Math.round(median(before)) : null, delta = last && usual != null ? last.median - usual : null;
+  return { days: [...byDay.values()].map(g => ({ at: g.at, median: g.median, lapses: g.lapses || 0 })), last, usual, delta,
+    verdict: delta == null ? 'baseline' : delta > PVT.changeMs ? 'slower' : delta < -PVT.changeMs ? 'faster' : 'usual' };
+}
+/** Suggest the check in the morning (5–11 am) if it hasn't been done today. */
+export function pvtDue(games = [], now = Date.now()) {
+  const h = new Date(now).getHours();
+  return h >= PVT.morning[0] && h < PVT.morning[1] && !games.some(g => g.game === 'pvt' && dayKey(g.at) === dayKey(now));
+}
+
+/** Go / no-go: after a random wait the light turns green (tap) or red (don't). A quarter of the lights are red. */
+export const GNG = { trials: 20, noGo: 5, waitMin: 1000, waitMax: 3000, windowMs: 1000 };
+export function gngTrials(rand = Math.random, n = GNG.trials, noGo = Math.max(1, Math.round(n * GNG.noGo / GNG.trials))) {
+  const kinds = shuffled(Array.from({ length: n }, (_, i) => i >= Math.min(noGo, n - 1)), rand);
+  if (!kinds[0]) { const j = kinds.indexOf(true); kinds[0] = true; kinds[j] = false; } // the first light is always green
+  return kinds.map(go => ({ go, wait: between(GNG.waitMin, GNG.waitMax, rand) }));
+}
+/** results: { go, rt (ms after the light, null = no tap), early (tapped before the light) }.
+ *  Commission error = tapped on red. Omission = missed a green. */
+export function gngScore(results) {
+  const lit = results.filter(r => !r.early), go = lit.filter(r => r.go), nogo = lit.filter(r => !r.go);
+  const hits = go.filter(r => r.rt != null && r.rt >= HUMAN_MS).map(r => r.rt);
+  const commissions = nogo.filter(r => r.rt != null).length, omissions = go.length - hits.length, early = results.length - lit.length;
+  const meanRT = hits.length ? Math.round(mean(hits)) : null;
+  return { meanRT, median: hits.length ? Math.round(median(hits)) : null, hits: hits.length, go: go.length, noGo: nogo.length, held: nogo.length - commissions, commissions, omissions, early,
+    score: meanRT == null ? 0 : Math.max(0, Math.round(1000 - meanRT) - 100 * commissions - 50 * (omissions + early)) };
+}
+
+/** Choice reaction: 4 pads, one lights up after a random wait; tap it. */
+export const CHOICE = { targets: 4, trials: 20, waitMin: 700, waitMax: 1800 };
+export function choiceTrials(rand = Math.random, n = CHOICE.trials) {
+  return Array.from({ length: n }, () => ({ target: Math.floor(rand() * CHOICE.targets), wait: between(CHOICE.waitMin, CHOICE.waitMax, rand) }));
+}
+/** results: { ok (tapped the lit pad), rt }. Reaction time is taken from right answers only. */
+export function choiceScore(results) {
+  const right = results.filter(r => r.ok && r.rt >= HUMAN_MS).map(r => r.rt), accuracy = results.length ? Math.round(100 * right.length / results.length) : 0;
+  const meanRT = right.length ? Math.round(mean(right)) : null;
+  return { meanRT, median: right.length ? Math.round(median(right)) : null, accuracy, right: right.length, errors: results.length - right.length,
+    score: meanRT == null ? 0 : Math.max(0, Math.round((1000 - meanRT) * accuracy / 100)) };
+}
+
+/** Edge lights (the Reaction Wall with a centre task): 8 lights at the edges, one lit at a time, while a star shows
+ *  in the centre now and then for 1.2 s and must be tapped. The centre task is what keeps the eyes in the middle. */
+export const EDGE = { seconds: 40, spots: 8, gapMin: 2500, gapMax: 5000, windowMs: 1200 };
+export function edgeNext(prev, rand = Math.random) { let n; do n = Math.floor(rand() * EDGE.spots); while (n === prev); return n; }
+export const edgeGap = (rand = Math.random) => between(EDGE.gapMin, EDGE.gapMax, rand);
+/** Score = edge hits × share of centre stars caught, so looking away from the centre costs points. */
+export function edgeScore({ rts = [], wrong = 0, centreShown = 0, centreHit = 0 } = {}) {
+  const centrePct = centreShown ? Math.round(100 * centreHit / centreShown) : null;
+  return { hits: rts.length, meanRT: rts.length ? Math.round(mean(rts)) : null, wrong, centreShown, centreHit, centrePct,
+    score: Math.round(rts.length * (centrePct == null ? 1 : centrePct / 100)) };
+}
+
+/** Time to contact: a ball moves at a steady speed from the left (x = 0) to a line (x = TTC.line). From x = coverAt on
+ *  it is hidden behind a cover. Tap when it would reach the line. Error = tap time − true arrival time. */
+export const TTC = { trials: 10, minMs: 1400, maxMs: 3200, coverMin: 0.35, coverMax: 0.55, line: 0.9, lateMs: 1500 };
+export function ttcTrial(rand = Math.random) {
+  const travelMs = between(TTC.minMs, TTC.maxMs, rand), coverAt = Math.round(100 * (TTC.coverMin + rand() * (TTC.coverMax - TTC.coverMin))) / 100;
+  return { travelMs, coverAt, hiddenMs: Math.round(travelMs * (1 - coverAt / TTC.line)) };
+}
+/** Where the ball is (0–1 across the track) t ms after it set off. */
+export const ttcX = (trial, t) => Math.max(0, Math.min(1, TTC.line * t / trial.travelMs));
+/** errors: signed ms per trial (minus = early, plus = late), null = no tap (counted as TTC.lateMs late). */
+export function ttcScore(errors) {
+  const e = errors.map(x => x == null ? TTC.lateMs : x), missed = errors.filter(x => x == null).length;
+  const meanAbs = e.length ? Math.round(mean(e.map(Math.abs))) : null, bias = e.length ? Math.round(mean(e)) : null;
+  return { n: e.length, meanAbs, bias, missed, best: e.length ? Math.round(Math.min(...e.map(Math.abs))) : null, score: meanAbs == null ? 0 : Math.max(0, 500 - meanAbs) };
+}
+
+/** N-back: letters one at a time; press Match when the letter is the same as the one n back. Starts at 2-back and
+ *  moves up after a strong block, down after a weak one. */
+export const NBACK = { start: 2, min: 1, max: 4, scored: 20, targets: 6, blocks: 3, showMs: 600, gapMs: 1900, upAt: 80, downAt: 50, letters: 'BCDFGHJKLMNPQRSTVWXZ' };
+/** One block: n lead-in letters, then NBACK.scored letters of which NBACK.targets match the letter n back. */
+export function nbackSeq(n, rand = Math.random, scored = NBACK.scored, targets = NBACK.targets) {
+  const L = NBACK.letters, pick = () => L[Math.floor(rand() * L.length)];
+  const isT = shuffled(Array.from({ length: scored }, (_, i) => i < Math.min(targets, scored)), rand);
+  const items = [], target = [];
+  for (let i = 0; i < n + scored; i++) {
+    if (i < n) { items.push(pick()); target.push(false); continue; }
+    const t = isT[i - n]; let c = items[i - n];
+    if (!t) do c = pick(); while (c === items[i - n]);
+    items.push(c); target.push(t);
+  }
+  return { n, items, target };
+}
+// Inverse of the normal curve (Acklam's approximation), for d-prime.
+function zOf(p) {
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  const tail = q => (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+  if (p < 0.02425) return tail(Math.sqrt(-2 * Math.log(p)));
+  if (p > 1 - 0.02425) return -tail(Math.sqrt(-2 * Math.log(1 - p)));
+  const q = p - 0.5, r = q * q;
+  return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+/** target[i]: was item i a match; pressed[i]: did they press Match. Lead-in letters (which can't match) are skipped by
+ *  passing only the scored part, or the whole block with `skip` = n.
+ *  net = hit rate − false-alarm rate, in points (100 = perfect, 0 = guessing). dprime uses the log-linear correction. */
+export function nbackScore(target, pressed, skip = 0) {
+  let hits = 0, misses = 0, fa = 0, cr = 0;
+  for (let i = skip; i < target.length; i++) { if (target[i]) pressed[i] ? hits++ : misses++; else pressed[i] ? fa++ : cr++; }
+  const nT = hits + misses, nN = fa + cr, hitRate = nT ? hits / nT : 0, faRate = nN ? fa / nN : 0;
+  const dprime = Math.round(100 * (zOf((hits + 0.5) / (nT + 1)) - zOf((fa + 0.5) / (nN + 1)))) / 100;
+  return { hits, misses, falseAlarms: fa, correctRejections: cr, accuracy: nT + nN ? Math.round(100 * (hits + cr) / (nT + nN)) : 0, net: Math.round(100 * (hitRate - faRate)), dprime };
+}
+/** Next block's n: up after a strong block (net 80+), down after a weak one (under 50). */
+export const nbackNext = (n, net) => Math.max(NBACK.min, Math.min(NBACK.max, net >= NBACK.upAt ? n + 1 : net < NBACK.downAt ? n - 1 : n));
+/** Where to start today: the level the last session ended on. */
+export function nbackStart(games = []) {
+  const last = [...games].filter(g => g.game === 'nback').sort((a, b) => b.at - a.at)[0];
+  return last?.next ? Math.max(NBACK.min, Math.min(NBACK.max, last.next)) : NBACK.start;
 }
 
 /* ---------- Quran memorisation: spaced review ----------
@@ -226,7 +389,7 @@ export function chunks(ws, size = 8) {
 /* ---------- Lessons: one idea, one action, one recall question ---------- */
 export const LESSONS = [
   { id: 'plastic', title: 'Your brain can change', mins: 2, go: 'speed',
-    body: ['Your brain rewires itself every day. Connections you use get stronger; ones you don\'t, fade. This is called neuroplasticity, and it continues at every age.',
+    body: ['Your brain changes every day. Connections you use get stronger; ones you don\'t, fade. This is called neuroplasticity, and it continues at every age.',
       'It needs three things: a challenge just beyond what\'s easy, repetition, and sleep to lock it in.'],
     action: 'Do one Speed Flash session today.',
     quiz: { q: 'What locks in what your brain learned today?', options: ['Coffee', 'Sleep', 'Scrolling'], answer: 1 } },
@@ -235,24 +398,24 @@ export const LESSONS = [
       'Exercise raises BDNF, a protein that helps brain cells grow and connect. Cardio and strength training both count.'],
     action: 'Get your heart rate up for 20–30 minutes, three times this week.',
     quiz: { q: 'In the trial, what happened to the memory centre of people who did cardio?', options: ['It grew', 'It shrank', 'No change'], answer: 0 } },
-  { id: 'sleep', title: 'Sleep cleans and saves', mins: 2, go: null,
-    body: ['During deep sleep your brain replays the day and moves memories into long-term storage. It also clears waste that builds up while you\'re awake.',
+  { id: 'sleep', title: 'Sleep saves what you learned', mins: 2, go: null,
+    body: ['Sleep helps lock in what you learned: during deep sleep your brain replays the day and moves memories into long-term storage. After a short night, attention drops first.',
       'Adults need 7–9 hours. A fixed wake-up time helps most, even at weekends.'],
     action: 'Tonight: phone away 30 minutes before bed, same wake-up time tomorrow.',
     quiz: { q: 'How much sleep do most adults need?', options: ['5–6 hours', '7–9 hours', '10+ hours'], answer: 1 } },
   { id: 'stress', title: 'Stress steals your focus', mins: 2, go: 'calm',
     body: ['Under stress the brain shifts from careful thinking to quick reactions. Short bursts are normal; constant stress makes focus and memory worse.',
-      'Slow breathing, about 6 breaths a minute, calms the system within minutes. "Verily, in the remembrance of Allah do hearts find rest." (13:28)'],
+      'In studies, slow breathing, about 6 breaths a minute, is linked to calmer heart rhythms and lower stress ratings. "Verily, in the remembrance of Allah do hearts find rest." (13:28)'],
     action: 'Do a 5-minute Sukoon session when you feel tense.',
-    quiz: { q: 'What breathing pace calms the body fastest?', options: ['Fast and shallow', 'About 6 breaths a minute', 'Holding your breath'], answer: 1 } },
+    quiz: { q: 'Which breathing pace is linked to calmer heart rhythms?', options: ['Fast and shallow', 'About 6 breaths a minute', 'Holding your breath'], answer: 1 } },
   { id: 'speed', title: 'The one drill with long-term evidence', mins: 2, go: 'speed',
-    body: ['In the ACTIVE trial, 2,800 older adults did about 10 hours of speed training. Twenty years later, those who also did booster sessions had about 25% fewer dementia diagnoses.',
-      'Memory and reasoning drills in the same trial showed no effect, and speed training without boosters didn\'t either. That\'s why Speed Flash has a first block and then boosters.'],
+    body: ['In the ACTIVE trial, 2,800 adults aged 65 and over did about 10 hours of speed training. Twenty years later, speed training with booster sessions was linked to about 25% fewer dementia diagnoses. The trial did not test younger adults.',
+      'Memory and reasoning drills in the same trial showed no such link, and speed training without boosters didn\'t either. Speed Flash is modelled on the trial\'s task; it is our own version, not the trial\'s software. That\'s why it has a first block and then boosters.'],
     action: 'Finish your first block: 10 Speed Flash sessions.',
-    quiz: { q: 'In ACTIVE, what made speed training protective?', options: ['Booster sessions', 'Playing at night', 'Any brain game'], answer: 0 } },
+    quiz: { q: 'In ACTIVE, which speed-training group had fewer dementia diagnoses?', options: ['The one with booster sessions', 'The one that played at night', 'Anyone who played brain games'], answer: 0 } },
   { id: 'games', title: 'The truth about brain games', mins: 2, go: 'games',
     body: ['Most brain games make you better at that game, and not much else. A review of over 130 studies found little evidence that they improve everyday thinking. One big brain-games company was fined for claiming otherwise.',
-      'Play them because they\'re fun and get your brain working. Count on exercise, sleep and speed training to protect it.'],
+      'Play them because they\'re fun and get your brain working. Exercise and sleep have the strongest evidence for long-term brain health.'],
     action: 'Play one game for fun, then do something from your plan.',
     quiz: { q: 'What do most brain games mainly improve?', options: ['Everything', 'The game itself', 'Your IQ'], answer: 1 } },
   { id: 'spacing', title: 'Memory loves spacing', mins: 2, go: 'quran',
@@ -284,9 +447,15 @@ export function lessonQueue(lessons = {}, now = Date.now()) {
 }
 
 /* ---------- Brain score: how well this week looked after your brain ----------
-   It rewards the habits with evidence (exercise, sleep, calm, speed training, learning), not game scores. */
+   It rewards the habits with evidence (exercise, sleep, calm, speed training, learning), not game scores.
+   Weights: Move 30%, Sleep 20%, Calm 15%, Speed & games 20%, Learn 15% (a pillar with no data is left out).
+   "Speed & games" = (Speed Flash sessions + 0.5 × every other game or check this week) / 3, capped at 100.
+   The lab games (alertness check, go / no-go, choice reaction, edge lights, timing, n-back) are saved to the same
+   brain.games history and each counts as half a session, exactly like Memory Grid or Colour Clash: turning up counts,
+   the result does not. A fast or slow alertness check never moves the score, because it is a measurement, and a
+   slow morning after a short night should not be punished twice (the Sleep pillar already covers it). */
 const PILLARS = {
-  move: { name: 'Move', w: 0.3, fix: 'Train or do cardio three times this week. It\'s the strongest brain protector.' },
+  move: { name: 'Move', w: 0.3, fix: 'Train or do cardio three times this week. Exercise has the strongest evidence for brain health.' },
   sleep: { name: 'Sleep', w: 0.2, fix: 'Aim for 7–9 hours with a fixed wake-up time.' },
   calm: { name: 'Calm', w: 0.15, fix: 'Three 5-minute Sukoon sessions this week.' },
   drill: { name: 'Speed & games', w: 0.2, fix: 'Three Speed Flash sessions this week.' },
@@ -328,7 +497,7 @@ export function brainNext(S, quranSets = [], now = Date.now()) {
   const doneToday = list => (list || []).some(x => dayKey(x.at) === today);
   const prog = speedProgram(B.drills, now), due = dueCards(B.quran, now).length;
   if (prog.due && !(B.drills || []).some(d => d.kind === 'speed' && dayKey(d.at) === today))
-    return { kind: 'speed', title: prog.phase === 'block' ? `Speed Flash · session ${prog.done + 1} of ${prog.of}` : `Booster · session ${prog.done + 1} of ${prog.of}`, sub: 'About 4 minutes. The drill with long-term evidence.', cta: 'Start Speed Flash' };
+    return { kind: 'speed', title: prog.phase === 'block' ? `Speed Flash · session ${prog.done + 1} of ${prog.of}` : `Booster · session ${prog.done + 1} of ${prog.of}`, sub: 'About 4 minutes. The drill with long-term evidence (in adults 65+).', cta: 'Start Speed Flash' };
   if (due) return { kind: 'quran', title: `Review ${due} verse${due === 1 ? '' : 's'}`, sub: 'Due today. Recite from memory, then check.', cta: 'Review now' };
   const { next } = lessonQueue(B.lessons, now);
   if (next && !Object.values(B.lessons || {}).some(l => l.read && dayKey(l.read) === today)) return { kind: 'lesson', id: next.id, title: next.title, sub: `A ${next.mins}-minute lesson.`, cta: 'Read' };

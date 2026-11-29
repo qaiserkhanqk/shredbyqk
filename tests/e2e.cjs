@@ -538,6 +538,59 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.waitForSelector('#tkFin', { timeout: 8000 });
   check('tracker: picking the 3 followed balls gives a tracking level', /Tracking level \d+/.test(await p.textContent('#tkEnd')) && /1 of 1 rounds perfect/.test(await p.textContent('#tkEnd')));
   await p.click('#tkFin');
+  // Reaction and attention lab (2026-11-29): six tasks in their own list, shortened for the test. Mind tools: worry time, grounding.
+  check('brain lab: six tasks listed apart from the seven game cards, each with a tap target of 44 px or more', (await p.$$('#labGames [data-brain]')).length === 6 && (await p.$$eval('#labGames [data-brain]', els => els.every(el => el.getBoundingClientRect().height >= 44))) && (await p.$$('.game-card')).length === 7);
+  await p.evaluate(() => { window.__shredLabTrials = 3; window.__shredLabMaxWait = 250; window.__shredPvtSeconds = 2; window.__shredEdgeSeconds = 3; window.__shredNbackBlocks = 1; });
+  await tap('[data-brain=pvt]');
+  check('alertness check: says what it is and that it measures, not trains', /sleep researchers/.test(await p.textContent('#pvIntro')) && /does not train/.test(await p.textContent('#pvIntro')) && /morning/.test(await p.textContent('#pvIntro')));
+  await p.click('[data-pv="180"]'); await p.click('#pvPad'); // a tap before the counter starts
+  check('alertness check: a tap before the counter is a false start', /False starts 1/.test(await p.textContent('#pvLine')), await p.textContent('#pvLine'));
+  await p.waitForSelector('#pvPad.sig', { timeout: 8000 }); await p.waitForTimeout(120); await p.click('#pvPad');
+  await p.waitForSelector('#pvFin', { timeout: 15000 });
+  check('alertness check: result shows median, lapses and false starts, and is saved', /Median \d+ ms/.test(await p.textContent('#pvEnd')) && /Lapses \(slower than 500 ms\)/.test(await p.textContent('#pvEnd')) && /False starts/.test(await p.textContent('#pvEnd')) && /sensitive to sleep loss/.test(await p.textContent('#pvEnd')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).brain.games.some(g => g.game === 'pvt' && g.median > 0 && g.falseStarts >= 1)), await p.textContent('#pvEnd'));
+  await p.click('#pvFin');
+  check('brain lab: the tile shows the last alertness result', /Last: median \d+ ms/.test(await p.textContent('#labGames [data-brain=pvt]')));
+  await tap('[data-brain=gonogo]'); await p.click('#gnPad');
+  for (let i = 0; i < 3; i++) { await p.waitForSelector('#gnLight.go, #gnLight.stop', { timeout: 8000 }); if (await p.$('#gnLight.go')) { await p.waitForTimeout(120); await p.click('#gnPad'); } await p.waitForSelector('#gnLight.idle, #gnFin', { timeout: 8000 }); }
+  await p.waitForSelector('#gnFin', { timeout: 8000 });
+  check('go / no-go: greens tapped, the red left alone → no commission errors, with a reaction time', /Clean: no red taps/.test(await p.textContent('#gnEnd')) && /Greens hit\s*2 of 2/.test(await p.textContent('#gnEnd')) && /Reds tapped \(commission errors\)\s*0 of 1/.test(await p.textContent('#gnEnd')) && /Average reaction on green\s*\d+ ms/.test(await p.textContent('#gnEnd')), await p.textContent('#gnEnd'));
+  await p.click('#gnFin');
+  await tap('[data-brain=choice]'); await p.click('#crGo');
+  for (let i = 0; i < 3; i++) { await p.waitForSelector('.cr-b.on', { timeout: 8000 }); await p.waitForTimeout(120); await p.click(i === 2 ? '.cr-b:not(.on)' : '.cr-b.on'); }
+  await p.waitForSelector('#crFin', { timeout: 8000 });
+  check('choice reaction: four pads, reaction time and accuracy (2 of 3 right)', /Accuracy\s*67%/.test(await p.textContent('#crEnd')) && /Wrong pads\s*1/.test(await p.textContent('#crEnd')) && /^\s*\d+ ms/.test(await p.textContent('#crEnd h2')), await p.textContent('#crEnd'));
+  await p.click('#crFin');
+  await tap('[data-brain=edge]');
+  check('edge lights: edge targets are 44 px or more', await p.$$eval('#egBox .bk-l', els => els.length === 8 && els.every(el => el.getBoundingClientRect().width >= 44 && el.getBoundingClientRect().height >= 44)));
+  await p.click('#egGo');
+  for (let i = 0; i < 2; i++) await p.click('#egBox .bk-l.on');
+  await p.waitForSelector('#egC.star', { timeout: 8000 }); await p.click('#egC');
+  await p.waitForSelector('#egFin', { timeout: 10000 });
+  check('edge lights: counts edge hits and centre stars caught', /2 edge hits/.test(await p.textContent('#egEnd')) && /Centre stars caught\s*[1-9]\d* of \d+/.test(await p.textContent('#egEnd')), await p.textContent('#egEnd'));
+  await p.click('#egFin');
+  await tap('[data-brain=timing]'); await p.click('#ttPad');
+  for (let i = 0; i < 3; i++) { await p.waitForFunction(n => /Tap when it reaches/.test(document.querySelector('#ttPad')?.textContent || '') && document.querySelectorAll('#ttLine span').length === n, i, { timeout: 10000 }); await p.waitForTimeout(300); await p.click('#ttPad'); }
+  await p.waitForSelector('#ttFin', { timeout: 10000 });
+  check('time to contact: the result is a timing error in ms', /Off by \d+ ms on average/.test(await p.textContent('#ttEnd')) && /You tend to tap\s*\d+ ms early/.test(await p.textContent('#ttEnd')), await p.textContent('#ttEnd'));
+  await p.click('#ttFin');
+  await tap('[data-brain=nback]');
+  check('n-back: starts at 2-back and says what it does not do', /2-back/.test(await p.textContent('#nbIntro h2')) && /not at thinking in general/.test(await p.textContent('#nbIntro')));
+  await p.click('#nbGo'); await p.waitForSelector('#nbFin', { timeout: 30000 });
+  check('n-back: result shows hits, false alarms, hits minus false alarms and d-prime', /Matches caught \(hits\)\s*0 of 6/.test(await p.textContent('#nbEnd')) && /Hits minus false alarms\s*0 of 100/.test(await p.textContent('#nbEnd')) && /Sensitivity \(d′\)\s*-?\d+\.\d\d/.test(await p.textContent('#nbEnd')) && /Next time starts at\s*1-back/.test(await p.textContent('#nbEnd')), await p.textContent('#nbEnd'));
+  await p.click('#nbFin');
+  check('brain lab: all six results are in the same saved history as the other games', await p.evaluate(() => { const g = JSON.parse(localStorage.getItem('shred_qk_v1')).brain.games.map(x => x.game); return ['pvt', 'gonogo', 'choice', 'edge', 'timing', 'nback', 'lights', 'batak', 'track'].every(k => g.includes(k)); }));
+  await tap('[data-brain=worry]');
+  check('worry time: says "may help", small effect, and that it is not treatment', /may help/.test(await p.textContent('#wtBox')) && /The effect is small/.test(await p.textContent('#wtBox')) && /not treatment/.test(await p.textContent('#wtBox')));
+  await p.fill('#wtText', 'Rent is due on Friday'); await p.click('#wtPark');
+  check('worry time: a parked worry is listed and kept on the phone', /Rent is due on Friday/.test(await p.textContent('#wtList')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).worry.items.length === 1));
+  await p.click('#wtStart'); await p.fill('#wtStep', 'Pay it on Thursday'); await p.click('[data-wt=step]');
+  check('worry time: the 15-minute review saves one next step and clears the worry', /Worry time done/.test(await p.textContent('#wtNote')) && /Pay it on Thursday/.test(await p.textContent('#wtBox')) && /Nothing parked/.test(await p.textContent('#wtBox')));
+  await p.click('#wtClose');
+  await tap('[data-brain=ground]'); await p.click('#grGo');
+  check('grounding: starts with 5 things you can see, and makes no outcome claim', (await p.textContent('#grN')).trim() === '5' && /5 things you can see/.test(await p.textContent('#grText')));
+  for (let i = 0; i < 5; i++) await p.click('#grNext');
+  check('grounding: five steps, then done', /That's the minute/.test(await p.textContent('#grBox')));
+  await p.click('#grFin');
 
   await tap('[data-brain=quran]'); await p.waitForTimeout(400);
   check('quran: 23 surahs and passages to learn', (await p.$$('.q-row')).length === 23);
@@ -981,6 +1034,15 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('blood log: a wrong unit is refused in plain words', await p.isVisible('#lgbErr') && /unit/.test(await p.textContent('#lgbErr')));
   await p.selectOption('#lgbId', 'hb'); await p.selectOption('#lgbUnit', 'g/dL'); await p.fill('#lgbVal', '6.5'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
   check('blood log: a dangerous result shows the urgent card first, with what to do today', (await p.$$('#lgBloods .lg-blood.urgent')).length === 1 && /today/.test(await p.textContent('#lgBloods .lg-blood.urgent')) && /998/.test(await p.textContent('#lgBloods .lg-blood.urgent')));
+  // Skin Log: routine, weekly self-rating, sun prompt. The app never grades the skin.
+  await go('body'); await tap('[data-go=skin]'); await p.waitForTimeout(300);
+  check('skin log: routine, weekly rating, photos and "when to see a doctor"', await p.isVisible('#skRoutine') && await p.isVisible('#skRate') && await p.isVisible('#skPhotos') && /mole/.test(await p.textContent('#skDoctor')));
+  check('skin log: sun estimate uses the prayer-times city (set earlier), with what to do', /UV about|sun is down/.test(await p.textContent('#skSun')), await p.textContent('#skSun'));
+  await p.check('[data-skstep="am|Sunscreen (SPF 30+)"]'); await p.waitForTimeout(100);
+  check('skin log: ticking sunscreen counts toward the week', /Sunscreen on 1 of the last 7 days/.test(await p.textContent('#skSun')));
+  await p.click('[data-skrate="breakouts|2"]'); await p.click('[data-skrate="dryness|1"]'); await p.click('[data-sksave]'); await p.waitForTimeout(150);
+  check('skin log: their own weekly rating is saved and shown', /Breakouts\s*Some/.test(await p.textContent('#skRate')) && await p.evaluate(() => window.__shred.S.skin.ratings.length === 1), await p.textContent('#skRate'));
+  check('skin log: says plainly it does not measure hydration or vitamins', /does not measure hydration or vitamins/.test(await p.textContent('#skDoctor')));
   // 3D Lab: the demo athlete filmed by two cameras → synced, 3D skeleton, measurements and flags.
   await go('body'); await tap('[data-go=lab]'); await p.waitForTimeout(200);
   check('3D lab: filming guide, four camera slots, and "four separate videos are not 3D"', (await p.$$('.lab-cams input[type=file]')).length === 4 && /not 3D/.test(await p.textContent('#lab')));

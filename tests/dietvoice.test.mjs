@@ -39,5 +39,18 @@ const plan = makePlan(r, T, 0);
 check('a plan is built from a Roman Urdu note, with the meals they asked for', plan && plan.meals.length === 4 && plan.meals.every(m => m.options.length >= 1), plan?.meals.map(m => m.options.length).join());
 check('…and has no beef in it', !plan.meals.flatMap(m => m.options.flatMap(o => o.items.map(i => i.name))).some(n => /beef/i.test(n)));
 
+// Protein first for vegetarians (2026-11-29): their own picks stay, higher-protein foods they can eat are added
+const TV = { kcal: 2200, protein: 150, carbs: 230, fat: 65 };
+const names = pl => pl.meals.flatMap(m => m.options.map(o => o.title)).join(' | ');
+const vegPlan = makePlan({ ...P(''), diet: 'veg' }, TV, 0), eggPlan = makePlan({ ...P(''), diet: 'eggetarian' }, TV, 0), meat = makePlan(P(''), TV, 0);
+check('vegetarian: the day reaches at least 95% of the protein target', vegPlan.day.protein >= 0.95 * TV.protein, `${Math.round(vegPlan.day.protein)} of ${TV.protein}`);
+check('vegetarian: lunch and dinner lead with paneer, soya or tofu, not daal three times', /Paneer|Soya|Tofu/.test(vegPlan.meals.find(m => m.name === 'Lunch').options[0].title) && new Set(vegPlan.meals.find(m => m.name === 'Lunch').options.map(o => o.title)).size >= 2, names(vegPlan));
+check('vegetarian: the plan says which higher-protein foods were added', vegPlan.proteinBoost.includes('soya') && vegPlan.proteinBoost.includes('paneer'));
+check('vegetarian: still no meat, fish or eggs anywhere', !/chicken|beef|mutton|fish|qeema|kebab|anda|egg/i.test(vegPlan.meals.flatMap(m => m.options.flatMap(o => o.items.map(i => i.name))).join(' ')));
+check('vegetarian + eggs: reaches the protein target', eggPlan.day.protein >= 0.95 * TV.protein, `${Math.round(eggPlan.day.protein)}`);
+const noDairy = makePlan({ ...P(''), diet: 'veg', avoid: ['dairy'] }, TV, 0);
+check('vegetarian, no dairy: no paneer, yoghurt or whey; soya and tofu instead', !/paneer|yogurt|dahi|whey|lassi|milk/i.test(noDairy.meals.flatMap(m => m.options.flatMap(o => o.items.map(i => i.name))).join(' ')) && /Soya|Tofu/.test(names(noDairy)), names(noDairy));
+check('meat eaters on target are left exactly as before (no extras added)', !meat.proteinBoost && meat.day.protein >= 0.9 * TV.protein);
+check('each meal leads with the option closest to its protein target', vegPlan.meals.every(m => m.options.every((o, i) => !i || Math.abs(m.options[0].total.protein - m.target.protein) <= Math.abs(o.total.protein - m.target.protein) + 1e-9)));
 console.log(fails ? `${fails} FAILED` : 'dietvoice: all pass');
 process.exit(fails ? 1 : 0);

@@ -149,7 +149,7 @@ export async function pushAll(cloud, S, mark = {}) {
   } catch (e) { console.warn('leaderboard sync skipped:', e.message); }
   await cloud.updateMe({
     ...(food ? { food_week: food } : {}),
-    name: S.profile?.name || null, goal: S.profile?.goal || null, weekly_goal: S.profile?.weeklyGoal || null,
+    name: S.profile?.name || null, goal: S.profile?.goal || null, sex: S.profile?.sex || null, area: S.profile?.area || null, weekly_goal: S.profile?.weeklyGoal || null,
     plan: S.plan || null, program: S.program ? { id: S.program.id, name: (S.customPrograms || []).find(p => p.id === S.program.id)?.name, block: S.program.block || 1, start: S.program.start, blockStart: S.program.blockStart } : null,
     care: careSummary(S),
     last_seen: new Date().toISOString(),

@@ -73,6 +73,7 @@ import * as journey from './journey.js';
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 import { initLongevity, renderLongevity } from './longevity-ui.js';
+import { initSkin, renderSkin } from './skin-ui.js';
 import * as N from './nutrition.js';
 
 const $ = s => document.querySelector(s);
@@ -129,7 +130,7 @@ function mountOrbs() {
 function tab(id) {
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   const tabFor = id === 'cycle' && !$('#cycleTabBtn').hidden ? 'cycle'
-    : ['body', 'gait', 'scan', 'rehab', 'calm', 'vitals', 'fitage', 'longevity', 'brain', 'quran', 'reader', 'lab', 'combine', 'cycle'].includes(id) ? 'today' : ['board', 'report'].includes(id) ? 'progress' : id; // tools live under Today
+    : ['body', 'gait', 'scan', 'rehab', 'calm', 'vitals', 'fitage', 'longevity', 'skin', 'brain', 'quran', 'reader', 'lab', 'combine', 'cycle'].includes(id) ? 'today' : ['board', 'report'].includes(id) ? 'progress' : id; // tools live under Today
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
   if (id === 'today') renderToday();
   if (id === 'train') renderPrograms();
@@ -144,6 +145,7 @@ function tab(id) {
   if (id === 'reader') renderReader();
   if (id === 'fitage') renderFitAge();
   if (id === 'longevity') renderLongevity();
+  if (id === 'skin') renderSkin();
   if (id === 'combine') renderCombine();
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();
@@ -3341,6 +3343,7 @@ initCycle({ root: $('#cycleRoot'), toast });
 
 /* ---------- Boot ---------- */
 initLongevity({ S, persist: () => persist(), toast: m => toast(m) });
+initSkin({ S, persist: () => persist(), toast: m => toast(m), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; if (c.city === 'My location' && c.here) return { name: c.here.near ? `near ${c.here.near}` : 'your location', lat: c.here.lat, lng: c.here.lng }; const x = prayer.city(c.city); return x ? { name: x.name, lat: x.lat, lng: x.lng } : null; } });
 $('#scoreCard').before($('#nextCard')); // Today leads with the one next step (js/today.js), then everything else
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
 if (S.profile.name) {
