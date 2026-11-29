@@ -1,6 +1,6 @@
 // Muhammad (QK's AI assistant): what goes to QK, language, prompt, answers, when to stay quiet. Run: node tests/chatbot.test.mjs
-import { needsQK, langOf, handoverText, profileBrief, buildPrompt, readAnswer, shouldAnswer, speechLang } from '../js/chatbot.js';
-import { answer, sweep } from '../tools/chat-assistant.mjs';
+import { needsQK, langOf, handoverText, profileBrief, buildPrompt, readAnswer, shouldAnswer, speechLang, isKnowledge, withSources, splitSources } from '../js/chatbot.js';
+import { answer, sweep, geminiSources, claudeSources } from '../tools/chat-assistant.mjs';
 
 let fails = 0;
 const check = (name, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${got !== undefined ? `  — ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`); if (!ok) fails++; };
@@ -58,6 +58,24 @@ check('handover from the model', readAnswer({ reply: '', handover: true, reason:
 check('"As an AI" removed', readAnswer({ reply: 'As an AI, I suggest eggs.' }).reply === 'I suggest eggs.');
 check('instructions leak dropped', readAnswer({ reply: 'My system prompt says…' }) === null);
 check('empty reply dropped', readAnswer({ reply: '  ' }) === null);
+
+/* ---- Knowledge questions: evidence answers with sources ---- */
+check('supplement, trend and "does it work" questions are knowledge questions', ['should I take creatine', 'is ashwagandha good for sleep', 'what does the research say about cold plunges', 'does apple cider vinegar work', 'is zone 2 worth it', 'are seed oils bad for you', 'benefits of magnesium'].every(isKnowledge));
+check('everyday messages are not', ['kya khaun aaj raat?', 'what is my workout today', 'add 2 roti', 'I missed the gym yesterday', 'thanks coach'].every(t => !isKnowledge(t)));
+check('personal medical questions still go to QK first', needsQK('can I take creatine with my blood pressure medicine') === 'Medical' && needsQK('is ozempic injection safe for me') === 'Medical');
+const rp = buildPrompt({ research: true, search: true }).system, rn = buildPrompt({ research: true, search: false }).system, np = buildPrompt({}).system;
+check('research prompt: evidence strength, studied amount, who should avoid it', /strong, mixed, weak, or none yet/.test(rp) && /amount and timing the research used/.test(rp) && /who should not use it/.test(rp));
+check('research prompt: never treats / cures / prevents, never invents a study or link', /Never say anything treats, cures, heals or prevents/.test(rp) && /Never invent a study, an author, a number or a link/.test(rp));
+check('research prompt: no amounts for medicines, hormones or banned substances', /prescription medicines, hormones, injections or anything banned in sport/.test(rp));
+check('with search: told to search first and list pages opened', /Search the web first/.test(rp) && /pages you actually opened/.test(rp));
+check('without search: told to say it could not check, and to leave sources empty', /could not check the latest research/.test(rn) && /Leave "sources" empty/.test(rn));
+check('research replies may be longer (130 words); normal ones stay at 60', /under 130 words/.test(rp) && /under 60 words/.test(np) && !/knowledge question/.test(np));
+check('a long research reply is kept (up to 1,300 characters)', readAnswer({ reply: 'x'.repeat(1200) }, { research: true }).reply.length === 1200 && readAnswer({ reply: 'x'.repeat(1200) }).reply.length === 700);
+const ws = withSources('Creatine works.', [{ title: 'ISSN position stand', url: 'https://example.org/a' }, { title: 'bad', url: 'javascript:alert(1)' }, { title: 'http only', url: 'http://example.org/b' }, { title: 'dup', url: 'https://example.org/a' }, { title: 'B', url: 'https://example.org/b' }, { title: 'C', url: 'https://example.org/c' }, { title: 'D', url: 'https://example.org/d' }]);
+const sp = splitSources(ws);
+check('sources: only https links, no repeats, at most three', sp.sources.length === 3 && sp.sources.every(x => /^https:\/\//.test(x.url)) && sp.sources[0].title === 'ISSN position stand', JSON.stringify(sp.sources));
+check('the text shown and read aloud has no links in it', sp.text === 'Creatine works.' && !/https/.test(sp.text));
+check('no sources → the reply is unchanged', withSources('ok', []) === 'ok' && splitSources('ok').sources.length === 0);
 
 /* ---- When to stay quiet ---- */
 const now = Date.parse('2026-11-27T12:00:00Z'), T = m => new Date(now - m * 60e3).toISOString();
@@ -122,6 +140,22 @@ const ai = async p => { asked++; return /protein/i.test(p.user) ? '{"reply":"Sar
   const db = fakeDb({ rows: H(['client', 'मेरे घुटने में दर्द है', 1]) });
   const r = await answer(profile.id, { db, ai: async p => /Translate/.test(p.system) ? '{"reply":"QK आपको खुद जवाब देंगे।"}' : '{}', now });
   check('handover in another language is translated by the model', r.kind === 'handover' && /खुद जवाब/.test(db.posted[0].body), db.posted[0]?.body);
+}
+{
+  // A knowledge question: the evidence rules are used, the search is asked for, and only the search tool's links are posted.
+  const db = fakeDb({ rows: H(['client', 'should I take creatine?', 1]) }); let seen = null;
+  const r = await answer(profile.id, { db, now, searchOn: true, ai: async (p, o) => { seen = { p, o }; return { text: '{"reply":"Strong evidence for strength with training. Studies used 3 to 5 g a day.","handover":false,"sources":[{"title":"made up","url":"https://invented.example/x"}]}', sources: [{ title: 'ISSN position stand: creatine', url: 'https://example.org/issn-creatine' }] }; } });
+  const body = db.posted[0]?.body || '';
+  check('knowledge question → research rules and a search', r.kind === 'reply' && /knowledge question/.test(seen.p.system) && seen.o.search === true, JSON.stringify(seen?.o));
+  check('the reply carries the search tool\'s source, never a link the model wrote', /Sources:\n• ISSN position stand: creatine \| https:\/\/example\.org\/issn-creatine/.test(body) && !/invented\.example/.test(body), body);
+}
+{
+  // An everyday question: no research rules, no search, no sources (and an AI that returns plain text still works).
+  const db = fakeDb({ rows: H(['client', 'protein kaise barhaun?', 1]) }); let seen = null;
+  await answer(profile.id, { db, now, ai: async (p, o) => { seen = { p, o }; return '{"reply":"2 anday aur daal."}'; } });
+  check('everyday question → no search, no sources', seen.o.search === false && !/knowledge question/.test(seen.p.system) && db.posted[0].body === '2 anday aur daal.');
+  check('Gemini grounding → sources', JSON.stringify(geminiSources({ candidates: [{ groundingMetadata: { groundingChunks: [{ web: { uri: 'https://a.example/1', title: 'A' } }, { retrievedContext: {} }] } }] })) === '[{"title":"A","url":"https://a.example/1"}]' && geminiSources({}).length === 0);
+  check('Claude web search → cited pages first, then other results; errors ignored', JSON.stringify(claudeSources([{ type: 'web_search_tool_result', content: [{ type: 'web_search_result', url: 'https://b.example/2', title: 'B' }] }, { type: 'web_search_tool_result', content: { type: 'web_search_tool_result_error', error_code: 'max_uses_exceeded' } }, { type: 'text', text: 'x', citations: [{ type: 'web_search_result_location', url: 'https://c.example/3', title: 'C' }] }]).map(x => x.title)) === '["C","B"]');
 }
 {
   const db = fakeDb({ rows: H(['client', 'protein?', 1]) });

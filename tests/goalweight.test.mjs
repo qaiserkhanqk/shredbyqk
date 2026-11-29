@@ -27,4 +27,8 @@ check('an unsettable goal becomes a plan only once a realistic option is chosen'
 const said = [G.say(G.assess({ ...man80, targetKg: 70, days: 21 })), G.say(G.assess({ ...lean, targetKg: 64, days: 42 })), G.say(G.assess({ ...man80, targetKg: 76, days: 42 }))];
 check('Muhammad: impossible → options; aggressive → what to expect; steady → set', /Which one do you want\?/.test(said[0]) && /Expect:/.test(said[1]) && /steady pace/.test(said[2]), said.join(' || '));
 check('no banned words, no promise, no "regained faster" claim', !/unlock|elevate|guarantee|cure|treat|regain/i.test(said.join(' ')));
+// Found by the deep scenario run (tools/deep.mjs): the rounding tolerance carried a very heavy client past the absolute cap.
+const heavy = G.assess({ kg: 155, heightCm: 169, sex: 'male', targetKg: 145, days: 45, tdee: 3400, floor: 2000 });
+check('155 kg, 10 kg in 45 days (1.56 kg a week) is never "steady": above 1.5 kg a week needs a doctor', heavy.band === 'supervised' && !heavy.canSet, `${heavy.perWeekKg} ${heavy.band}`);
+check('…and 1.5 kg a week at that size is still allowed', G.assess({ kg: 155, heightCm: 169, sex: 'male', targetKg: 145.4, days: 45, tdee: 3400, floor: 2000 }).band !== 'supervised');
 console.log(fails ? `${fails} FAILED` : 'goalweight: all pass'); if (fails) process.exit(1);

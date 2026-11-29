@@ -62,7 +62,9 @@ export function assess(o) {
   const sus = paceLimit(kg, bmi ?? 27, 'sustainable'), agg = paceLimit(kg, bmi ?? 27, 'aggressive');
   // Judged on the exact pace, with a small tolerance so a goal that rounds to the band edge (0.7%, 1.0%) counts as inside it.
   const rawKg = Math.abs(change) / weeks, tol = kg * 0.0005;
-  let band = rawKg <= sus + tol ? 'sustainable' : rawKg <= agg + tol ? 'aggressive' : 'supervised';
+  // The tolerance never carries a pace past the absolute cap: anything that shows as more than 1.5 kg a week is supervised, at any size.
+  const edge = lim => Math.min(lim + tol, MAX_KG_WEEK + 0.049);
+  let band = rawKg <= edge(sus) ? 'sustainable' : rawKg <= edge(agg) ? 'aggressive' : 'supervised';
   const deficit = Math.round(Math.abs(change) * KCAL_PER_KG / days), needKcal = o.tdee ? Math.round((o.tdee - deficit) / 10) * 10 : null;
   const floor = o.floor || null;
   if (needKcal != null && needKcal < SUPERVISED_KCAL) band = 'supervised';

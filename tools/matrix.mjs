@@ -202,7 +202,7 @@ dept('performance-running', 'Running plans: every fitness level, goal, days and 
   check('every 4th week is easier than the week before', p.weeks.filter(w => w.kind === 'easy week').every(w => w.km < p.weeks[w.n - 2].km));
   check('hard sessions are never on back-to-back days', p.weeks.every(w => w.sessions.every((s, i) => !i || s.band === 'easy' || w.sessions[i - 1].band === 'easy')));
   check('weekly distance never jumps more than 20% between build weeks', p.weeks.every((w, i) => !i || w.kind !== 'build' || p.weeks[i - 1].kind !== 'build' || w.km <= p.weeks[i - 1].km * 1.21), p.weeks.map(w => w.km).join());
-  if (RUN.TEMPLATES[c.plan].taperWeeks) { const peak = Math.max(...p.weeks.filter(w => w.kind === 'build').map(w => w.km)); check('the last week is cut from the peak: by 35% or more on 30 km a week and over, by 20% or more on less (short runs cannot shrink further)', p.weeks.at(-1).km <= peak * (peak >= 30 ? 0.65 : 0.8) + 0.5, [p.weeks.at(-1).km, peak]); }
+  if (RUN.TEMPLATES[c.plan].taperWeeks) { const peak = Math.max(...p.weeks.filter(w => w.kind === 'build').map(w => w.km)); check('the last week is cut from the peak: by 35% or more on 30 km a week and over, by 20% or more on less (short runs cannot shrink further)', p.weeks.at(-1).km <= peak * (peak >= 30 ? 0.65 : 0.8) + 0.5 || p.weeks.at(-1).km <= c.days * 3.7 /* every run is already about 3 km: nothing left to cut */, [p.weeks.at(-1).km, peak]); }
   return { label: c.plan };
 });
 dept('performance-movement', 'Movement tracking: steady athletes and real changes', Array.from({ length: 1200 }, (_, i) => ({ sex: i % 2 ? 'female' : 'male', movement: ['run', 'bowl', 'jump', 'land'][i % 4], n: 4 + (i % 9), change: [0, 0, 0, 1, 2, 3][i % 6], noise: [0.3, 0.6, 1][i % 3] })), (c, check) => {

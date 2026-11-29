@@ -36,6 +36,7 @@ const UNIT = { liter: 1000, litre: 1000, l: 1000, ml: 1, g: 1, gm: 1, gram: 1, g
 const COUNT = new Set(['piece', 'pieces', 'pc', 'pcs', 'adad', 'slice', 'slices', 'number']);
 const FILLER = new Set(['from', 'at', 'se', 'say', 'wala', 'wali', 'walay', 'the', 'ke', 'ka', 'ki', 'of', 'and', 'aur', 'te', 'or', 'i', 'had', 'have', 'ate', 'eaten', 'drank', 'khaya', 'khayi', 'khai', 'khaye', 'piya', 'pi', 'pee', 'li', 'liya', 'mein', 'main', 'maine', 'mainay', 'nay', 'ne', 'some', 'kuch', 'thora', 'thori', 'my', 'me', 'for', 'today', 'aaj', 'subah', 'shaam', 'raat', 'dopehar', 'lunch', 'dinner', 'breakfast', 'nashta', 'nashte', 'snack', 'with', 'saath', 'bhi', 'ko', 'ka', 'aj', 'nashtay', 'nashtey', 'subha', 'subhah', 'kal', 'raat ko', 'khana', 'khane', 'khaana', 'mujhe', 'humne', 'hamne', 'yesterday', 'tonight', 'morning', 'evening', 'night', 'then', 'phir', 'also', 'tha', 'thi', 'hai', 'just', 'only', 'sirf', 'about', 'around', 'like']);
 // Extras on the side that aren't worth a separate entry (or are already in the dish, like sugar in chai).
+const CONDIMENT = new Set(['sauce', 'chutney', 'achar', 'achaar', 'ketchup', 'mayo']);
 const SIDE = new Set(['nosugar', 'sugar', 'cheeni', 'chini', 'chutney', 'achar', 'achaar', 'salt', 'namak', 'pepper', 'mirch', 'lemon', 'nimbu', 'ketchup', 'sauce', 'mayo', 'ice', 'baraf']);
 // Words that describe rather than name; a dish matched only through one of these isn't a match.
 const ADJ = new Set(['green', 'sweet', 'hot', 'plain', 'white', 'black', 'special', 'fried', 'boiled', 'cold', 'fresh', 'spicy', 'masala', 'desi', 'homemade', 'ghar', 'gharelu', 'crispy']);
@@ -181,13 +182,19 @@ const isNum = w => w in NUM && w !== 'a' && w !== 'an' || /^\d+(\.\d+)?$/.test(w
 const numOf = w => (w in NUM ? NUM[w] : +w);
 
 /** Split "do roti aur karahi, chai" into item phrases. */
+// A food whose own name has a joining word in it ("coffee with cream and sugar", "steak with sauce and veg",
+// "teriyaki chicken with rice") is one food: its joining words are taken out before the sentence is split.
+const JOINER = /\s+(?:and|with|n)\s+|\s*,\s*/g;
+const WHOLE = DISHES.map(d => norm(d.name.replace(/\s*\(.*?\)/g, '').split(' / ')[0])).filter(n => n.search(JOINER) > 0).sort((x, y) => y.length - x.length).flatMap(n => [[n, n.replace(JOINER, ' ')], ...(n.includes(',') ? [[n.replace(/\s*,\s*/g, ' '), n.replace(JOINER, ' ')]] : [])]);
 export function splitMeal(text) {
-  return norm(text).split(/\s*(?:,|\+|&|\band\b|\baur\b|\bte\b|\bwith\b|\bke saath\b|\bsaath\b|\bplus\b)\s*/).map(s => s.trim()).filter(Boolean);
+  let t = norm(text);
+  for (const [name, glued] of WHOLE) if (t.includes(name)) t = t.split(name).join(glued);
+  return t.split(/\s*(?:,|\+|&|\band\b|\baur\b|\bte\b|\bwith\b|\bke saath\b|\bsaath\b|\bplus\b)\s*/).map(s => s.trim()).filter(Boolean);
 }
 
 /** One phrase → { amount, unit, words }. */
 export function readPhrase(phrase) {
-  let amount = null, unit = null, mod = 0; const rest = [];
+  let amount = null, unit = null, mod = 0; const rest = [], all = [];
   for (const w of phrase.split(/\s+/)) {
     if (/^\d+(\.\d+)?$/.test(w)) amount = +w;
     else if (w === 'sawa') mod = 0.25;
@@ -196,10 +203,10 @@ export function readPhrase(phrase) {
     else if (w === 'a' || w === 'an') amount ??= 1;
     else if (w in UNIT) unit = w;
     else if (COUNT.has(w)) unit = 'piece';
-    else if (!FILLER.has(w) && !SIDE.has(w)) rest.push(w);
+    else if (!FILLER.has(w)) { all.push(w); if (!SIDE.has(w)) rest.push(w); }
   }
   if (mod) amount = (amount ?? 1) + mod;
-  return { amount: amount ?? 1, unit, words: rest };
+  return { amount: amount ?? 1, unit, words: rest, all };
 }
 
 /** "do roti aur aadhi plate biryani" → { items: [{ ref, opts: { servings }, name, said }], unknown: [...] }. */
@@ -252,9 +259,15 @@ export function parseMeal(text) {
 function parseMealPlain(text) {
   const items = [], unknown = [];
   for (const ph of splitMeal(text)) {
-    const { amount, unit, words: qw } = readPhrase(ph);
+    const { amount, unit, words: qw, all } = readPhrase(ph);
     if (!qw.length) continue;
-    let m = match(qw);
+    // "garlic sauce" is the sauce, not garlic naan: when a food is named exactly by all the words said, including a
+    // side word (sauce, chutney, achar…), that food wins over the shorter guess.
+    const whole = all.length > qw.length ? strict(all)[0] : null;
+    // "chilli sauce", "mango achar": a sauce or pickle we have no entry for comes back as "didn't catch", never as the
+    // nearest dish that shares a word (chilli chicken, a mango).
+    if (!whole && all.length > qw.length && CONDIMENT.has(all[all.length - 1])) { unknown.push(all.join(' ')); continue; }
+    let m = whole ? [one(whole.d.id)] : match(qw);
     if (!m) { const bare = qw.filter(w => !SIZE_WORDS.has(w)); if (bare.length && bare.length < qw.length) m = match(bare); }
     if (!m) { unknown.push(qw.join(' ')); continue; }
     const share = m.length > 1 && unit && UNIT[unit] ? 1 / m.length : 1; // "ek plate cholay chawal": the plate is shared

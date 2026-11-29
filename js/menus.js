@@ -162,13 +162,13 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
   const hit = (w, list) => list.some(x => x === w || (w.length >= 3 && x.startsWith(w)) || near(w, x));
   const named = (w, list) => list.some(x => typo(w, x));
   for (const p of allPlaces(custom)) {
-    const pw = norm(p.name).split(' '), cw = norm([p.city, p.area].filter(Boolean).join(' ')).split(' ').filter(Boolean);
+    const { pw, cw } = placeWords(p);
     const placeHit = words.filter(w => named(w, pw)), cityHit = words.filter(w => !placeHit.includes(w) && named(w, cw));
     for (const it of p.items || []) {
       if (!DISH[it.dish]) continue;
-      const iw0 = norm(it.name + ' ' + DISH[it.dish].name + ' ' + DISH[it.dish].alias).split(' '), iw = [...iw0, ...iw0.slice(1).map((x, i) => iw0[i] + x)]; // "bigmac" = "big mac"
       const rest = words.filter(w => !placeHit.includes(w) && !cityHit.includes(w));
       if (!placeHit.length && !cityHit.length && !rest.length) continue;
+      const iw = itemWords(it);
       if (!rest.every(w => hit(w, iw))) continue;
       if (!placeHit.length && !rest.length) continue; // a city alone isn't enough to list every item there
       const exactName = placeHit.filter(w => pw.includes(w)).length;
@@ -178,6 +178,19 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
   return out.sort((a, b) => b.score - a.score).slice(0, limit);
 }
 const STOP = new Set(['the', 'from', 'at', 'se', 'ka', 'ki', 'ke', 'wala', 'wali', 'of', 'in', 'mein']);
+// The words of each place and menu item, worked out once and kept (re-made if the name is edited). Reading a spoken
+// meal searches every place for every phrase, so this is what keeps "2 roti and daal" quick on a phone.
+const PLACE_WORDS = new WeakMap(), ITEM_WORDS = new WeakMap();
+function placeWords(p) {
+  const k = `${p.name}|${p.city || ''}|${p.area || ''}`; let v = PLACE_WORDS.get(p);
+  if (!v || v.k !== k) PLACE_WORDS.set(p, v = { k, pw: norm(p.name).split(' '), cw: norm([p.city, p.area].filter(Boolean).join(' ')).split(' ').filter(Boolean) });
+  return v;
+}
+function itemWords(it) {
+  const k = `${it.name}|${it.dish}`; let v = ITEM_WORDS.get(it);
+  if (!v || v.k !== k) { const iw0 = norm(it.name + ' ' + DISH[it.dish].name + ' ' + DISH[it.dish].alias).split(' '); ITEM_WORDS.set(it, v = { k, iw: [...iw0, ...iw0.slice(1).map((x, i) => iw0[i] + x)] }); } // "bigmac" = "big mac"
+  return v.iw;
+}
 
 /** Closest dish models for a new menu item a client is adding ("chicken cheese burger" → burgers). */
 // Ranks by how many of the words match, so extra words ("cheese", "special") don't hide the right family.

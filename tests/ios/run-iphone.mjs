@@ -366,6 +366,41 @@ async function newFeatures() {
   await run(() => { document.querySelector('#rsheet').hidden = true; });
   check('no sideways scrolling anywhere in this run', await run(() => document.documentElement.scrollWidth <= innerWidth + 1));
 }
+async function matrixOnPhone() {
+  section('Scenario matrix on the iPhone: every department, run by the phone itself');
+  await navigate(APP, 'matrix'); await sleep(800);
+  try { await wd('POST', s('/timeouts'), { script: 600000, pageLoad: 60000, implicit: 0 }); } catch { /* optional */ }
+  const count = await runAsync(async () => { window.__matrix = await import('./tools/matrix-core.mjs'); return window.__matrix.departmentCount(); });
+  check('the matrix loaded on the phone', count >= 30, String(count));
+  let total = 0, broken = 0, ms = 0;
+  for (let i = 0; i < count; i++) {
+    const d = await runAsync(async k => window.__matrix.runDept(k), i);
+    total += d.n; ms += d.ms; const nb = d.breaks.reduce((a, b) => a + b[1], 0); broken += nb;
+    check(`${d.title}: ${d.n.toLocaleString('en-GB')} cases on the phone, no rule broken (${d.ms} ms)`, nb === 0 && d.crashed === 0, d.breaks.slice(0, 3).map(b => `${b[0]} × ${b[1]} e.g. ${b[2]}`).join(' | '));
+  }
+  const t = await run(() => window.__matrix.userTimings());
+  say(`note matrix on the iPhone: ${total.toLocaleString('en-GB')} cases in ${(ms / 1000).toFixed(1)} s of phone processor time; ${broken} rule breaks.${t ? ` 50,000 simulated users: median ${t.median.toFixed(2)} ms each, 95% under ${t.p95.toFixed(2)} ms, slowest ${t.max.toFixed(1)} ms.` : ''}`);
+  check('at least 100,000 cases ran on the phone', total >= 100000, String(total));
+  try { await wd('POST', s('/timeouts'), { script: 60000, pageLoad: 60000, implicit: 0 }); } catch { /* optional */ }
+}
+async function deepOnPhone() {
+  section('Deep run on the iPhone: 100,000+ cases in every department, run by the phone itself');
+  await navigate(APP, 'deep'); await sleep(800);
+  try { await wd('POST', s('/timeouts'), { script: 120000, pageLoad: 60000, implicit: 0 }); } catch { /* optional */ }
+  const count = await runAsync(async () => { window.__deep = await import('./tools/deep.mjs'); return window.__deep.partCount(); });
+  check('the deep run loaded on the phone', count >= 20, String(count));
+  const t0 = Date.now();
+  for (let k = 0; k < count; k++) {
+    let d, last = 0;
+    do { d = await runAsync(async i => window.__deep.step(i, 5000), k); if (Date.now() - last > 60000) { last = Date.now(); if (!d.done) say(`note … ${d.title.slice(0, 50)}: ${d.at.toLocaleString('en-GB')} of ${d.total.toLocaleString('en-GB')}`); } } while (!d.done);
+    check(`${d.title}: ${d.cases.toLocaleString('en-GB')} cases on the phone, no rule broken (${(d.ms / 1000).toFixed(1)} s)`, d.broken === 0 && d.crashed === 0, d.breaks.slice(0, 3).map(b => `${b[0]} × ${b[1]} e.g. ${b[2]}`).join(' | '));
+    if (d.note) say(`note ${d.note}`);
+  }
+  const sum = await run(() => window.__deep.summary());
+  for (const g of sum) check(`${g.title}: at least 100,000 cases on the phone (${g.cases.toLocaleString('en-GB')})`, g.cases >= 100000 && g.broken === 0, `${g.cases} cases, ${g.broken} rule breaks`);
+  say(`note deep run on the iPhone: ${sum.reduce((a, g) => a + g.cases, 0).toLocaleString('en-GB')} cases across ${sum.length} departments in ${((Date.now() - t0) / 60000).toFixed(1)} minutes; ${sum.reduce((a, g) => a + g.broken, 0)} rule breaks.`);
+  try { await wd('POST', s('/timeouts'), { script: 60000, pageLoad: 60000, implicit: 0 }); } catch { /* optional */ }
+}
 async function reopenCycle(label) { await navigate(APP, label); await waitFor(() => exists('#welcomeBtn'), 15000); await goCycle(); await sleep(300); }
 
 // ---------- mobile-layout measurement (copied from tests/mobile-layout.cjs; runs in the page) ----------
@@ -679,7 +714,7 @@ async function mobileLayout() {
     check('the app loaded over HTTPS with the local certificate trusted (secure context)', env.secure === true && /Shred/i.test(env.title + (await text('body')).slice(0, 2000)), JSON.stringify(env));
     check('Web Crypto (crypto.subtle) is available', env.crypto === true);
     if (!env.secure) throw new Error('not a secure context: the certificate is not trusted on the iPhone');
-    for (const [name, fn] of [['all screens', allScreens], ['new features', newFeatures], ['lab and rehab', labRehab], ['cycle e2e', cycleE2E], ['pregnancy', pregnancy], ['companion', companion], ['adjust', adjust], ['privacy', privacy], ['mobile layout', mobileLayout]].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n))) {
+    for (const [name, fn] of [['all screens', allScreens], ['new features', newFeatures], ['matrix', matrixOnPhone], ['deep', deepOnPhone], ['lab and rehab', labRehab], ['cycle e2e', cycleE2E], ['pregnancy', pregnancy], ['companion', companion], ['adjust', adjust], ['privacy', privacy], ['mobile layout', mobileLayout]].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n))) {
       try { await fn(); } catch (e) { check(`${name}: run completed`, false, e.message); try { await wd('POST', s('/alert/accept'), {}); } catch { /* no dialog */ } }
     }
   } catch (e) { check('run completed', false, e.message); }

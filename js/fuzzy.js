@@ -3,7 +3,10 @@
 // common plural endings dropped. So parata = paratha = prathay, nahari ≈ nihari, karhai ≈ karahi,
 // samose = samosa, chapatiyan = chapati, burgr ≈ burger, cheezius ≈ cheezious.
 export const STEM = /(iyan|yan|ain|on|es|s)$/;
-export function skeleton(w) {
+// Skeletons are asked for again and again for the same few thousand words: keep them.
+const SKEL = new Map();
+export function skeleton(w) { let v = SKEL.get(w); if (v === undefined) { if (SKEL.size > 20000) SKEL.clear(); SKEL.set(w, v = skeletonOf(w)); } return v; }
+function skeletonOf(w) {
   let x = w.toLowerCase();
   if (x.length > 4) x = x.replace(STEM, '');
   x = x.replace(/th/g, 't').replace(/dh/g, 'd').replace(/bh/g, 'b').replace(/ph/g, 'p').replace(/jh/g, 'j').replace(/gh/g, 'g').replace(/kh/g, 'k').replace(/q/g, 'k').replace(/w/g, 'v');
@@ -32,7 +35,7 @@ export const sounds = (a, b) => {
   if (sa === sb) return sa.length >= 3 || (a.length >= 5 && b.length >= 5 && lev1(a, b.slice(0, a.length)) );
   return a.length > 4 && b.length > 4 && sa.length >= 4 && lev1(sa, sb);
 };
-export const near = (a, b) => exact(a, b) || sounds(a, b) || (a.length >= 5 && b.length >= 5 && rawLev(a, b) <= 2 && skeleton(a) === skeleton(b));
+export const near = (a, b) => exact(a, b) || sounds(a, b) || (a.length >= 5 && b.length >= 5 && Math.abs(a.length - b.length) <= 2 && skeleton(a) === skeleton(b) && rawLev(a, b) <= 2);
 export function rawLev(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;
@@ -43,4 +46,4 @@ export function rawLev(a, b) {
 
 /** For names (places, brands): exact, a prefix, or one or two typos, but never just "sounds alike"
  *  (bhindi must not find Bundu Khan). cheezius → cheezious, kababjes → kababjees, savor → savour. */
-export const typo = (w, x) => w === x || (w.length >= 3 && x.startsWith(w)) || (w.length >= 5 && x.length >= 5 && w[0] === x[0] && rawLev(w, x) <= (Math.min(w.length, x.length) >= 7 ? 2 : 1));
+export const typo = (w, x) => w === x || (w.length >= 3 && x.startsWith(w)) || (w.length >= 5 && x.length >= 5 && w[0] === x[0] && Math.abs(w.length - x.length) <= 2 && rawLev(w, x) <= (Math.min(w.length, x.length) >= 7 ? 2 : 1));

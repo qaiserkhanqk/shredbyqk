@@ -8,7 +8,7 @@ import * as CFG from './cloud-config.js';
 const CHAT = CFG.CHAT || {}; // an older cloud-config.js without CHAT still works
 import { PHOTO_CONFIG } from './foodphoto.js';
 import { getLang } from './food-ur.js';
-import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang } from './chatbot.js';
+import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge } from './chatbot.js';
 import { navIntent } from './journey.js';
 import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
 import { replyLang, slang, SLANG_KIND } from './assist-i18n.js';
@@ -104,7 +104,7 @@ export async function checkReplies() {
 function render() {
   const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${botName()}</span>` : '';
   const body = $('#chatThread');
-  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}<p>${esc(r.body)}</p>${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
+  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
     : `<p class="muted small chat-empty">Ask anything about your food, training or plan, in any language. Type, or tap 🎤 and talk. Anything about pain, injuries, medicine or payments goes straight to ${esc(coachName())}.</p>`;
   const last = rows[rows.length - 1], waiting = Date.now() < waitUntil && last?.sender === 'client';
   // No reply yet (the server is busy or down): the message is safe, and QK sees every chat.
@@ -124,7 +124,7 @@ function postNotes() {
   const notes = pendingNotes(); if (!notes.length) return;
   const now = new Date().toISOString();
   const lastMine = [...rows].reverse().find(r => r.sender === 'client')?.body || '';
-  const winSlang = t => slang('win', { lang: replyLang(lastMine) === 'en' ? 'roman' : replyLang(lastMine), text: lastMine, style: X.S.prefs?.chatStyle || 'match' }) || '';
+  const winSlang = t => slang('win', { lang: replyLang(lastMine) === 'en' ? 'roman' : replyLang(lastMine), text: lastMine, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age }) || '';
   notes.forEach((n, i) => { const w = n.kind === 'win' ? winSlang(n.text) : ''; rows.push({ id: `note${Date.now()}${i}`, sender: 'assistant', body: w ? `${w} ${n.text}` : n.text, created_at: now, note: n.kind }); });
   X.S.assistSaid = [...(X.S.assistSaid || []), ...notes.map(n => n.key)].slice(-200); X.persist();
   if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
@@ -166,7 +166,7 @@ async function send() {
       if (intent === 'diet-plan') c.dietPlan = X.makePlan?.(text);
       if (intent === 'supplements') c.supplements = X.supplements?.();
       const L = replyLang(text), a = assistAnswer(intent, c, L);
-      const sl = SLANG_KIND[intent] ? slang(SLANG_KIND[intent], { lang: L, text, style: X.S.prefs?.chatStyle || 'match' }) : '';
+      const sl = SLANG_KIND[intent] ? slang(SLANG_KIND[intent], { lang: L, text, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age }) : '';
       if (a.reply) nav = { reply: sl ? `${sl} ${a.reply}` : a.reply, go: a.go, label: a.label };
     } catch (e) { console.warn('assist', e); }
   }
@@ -211,11 +211,16 @@ async function play(r) {
   const url = voiceEndpoint(), token = X.cloud?.session?.access_token;
   if (url && token && live()) {
     try {
-      const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: r.body }) });
+      const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: splitSources(r.body).text }) });
       if (res.ok) { audio = new Audio(URL.createObjectURL(await res.blob())); await audio.play(); return; }
     } catch {}
   }
-  phoneVoice(r.body);
+  phoneVoice(splitSources(r.body).text);
+}
+// A message, with its sources (if any) as links under it.
+function msgHTML(r) {
+  const { text, sources } = r.sender === 'client' ? { text: r.body, sources: [] } : splitSources(r.body);
+  return `<p>${esc(text)}</p>${sources.length ? `<div class="chat-src"><span>Sources</span>${sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`).join('')}</div>` : ''}`;
 }
 export function phoneVoice(text) {
   const synth = globalThis.speechSynthesis; if (!synth || !globalThis.SpeechSynthesisUtterance) return X?.toast('This phone can\'t read messages aloud.');
@@ -232,7 +237,7 @@ function demoReply(text) {
   setTimeout(() => {
     const all = store.get(DEMO_CHAT) || [], now = new Date().toISOString();
     all.push({ id: Date.now(), sender: 'client', body: text, created_at: now, ...(reason ? { flagged: reason } : {}) });
-    all.push({ id: Date.now() + 1, sender: 'assistant', body: reason ? handoverText(text, reason, 'QK') : `(Preview) Once your coach is connected, I'll answer this from your profile in QK's style, in your language. QK reads every chat.`, created_at: new Date().toISOString() });
+    all.push({ id: Date.now() + 1, sender: 'assistant', body: reason ? handoverText(text, reason, 'QK') : isKnowledge(text) ? `(Preview) Once your coach is connected, I'll look up the latest research on this and answer with how strong the evidence is, the amount the studies used, who should avoid it, and the sources.` : `(Preview) Once your coach is connected, I'll answer this from your profile in QK's style, in your language. QK reads every chat.`, created_at: new Date().toISOString() });
     store.set(DEMO_CHAT, all.slice(-100)); rows = all; waitUntil = 0; render();
   }, 700);
 }

@@ -1137,6 +1137,9 @@ body.no-scroll { overflow: hidden; }
 .chat-msg { max-width: 82%; padding: 8px 12px; border-radius: 16px; background: var(--surface-2); align-self: flex-start; }
 .chat-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-msg time { display: block; font-size: .7rem; opacity: .6; margin-top: 2px; }
+.chat-src { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line, rgba(127,127,127,.3)); font-size: .78rem; }
+.chat-src span { opacity: .6; text-transform: uppercase; letter-spacing: .04em; font-size: .68rem; }
+.chat-src a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; }
 .chat-msg.client { align-self: flex-end; background: var(--cta); color: var(--on-cta); border-bottom-right-radius: 4px; }
 .chat-msg.assistant, .chat-msg.coach { border-bottom-left-radius: 4px; }
 .chat-msg.coach { border: 1px solid var(--good); }

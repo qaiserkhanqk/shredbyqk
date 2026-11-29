@@ -11,7 +11,7 @@
 // Needs: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (server only: it reads profiles and writes Muhammad's replies), and an
 // AI key: GEMINI_API_KEY (default, model CHAT_MODEL or gemini-3.1-flash-lite, falling back to gemini-3.8-flash when busy), OPENAI_API_KEY or ANTHROPIC_API_KEY.
 // CHAT_AI=mock gives canned replies with no AI (for testing).
-import { needsQK, handoverText, profileBrief, buildPrompt, readAnswer, shouldAnswer, DEFAULT_NAME, langOf, translatePrompt } from '../js/chatbot.js';
+import { needsQK, handoverText, profileBrief, buildPrompt, readAnswer, shouldAnswer, DEFAULT_NAME, langOf, translatePrompt, isKnowledge, withSources } from '../js/chatbot.js';
 import crypto from 'node:crypto';
 import { byId as programById } from '../js/programs.js';
 
@@ -48,15 +48,56 @@ const PROVIDER = E.CHAT_AI === 'mock' || E.FOOD_AI === 'mock' ? 'mock' : E.GEMIN
 const MODEL = E.CHAT_MODEL || { gemini: 'gemini-3.1-flash-lite' /* ~1 s, replies as good as Flash in tests */, openai: E.OPENAI_MODEL || 'gpt-4o', anthropic: 'claude-sonnet-5-5', mock: 'mock' }[PROVIDER];
 const CHAT_TIMEOUT = +E.CHAT_TIMEOUT_MS || 12e3; // a slow model gives way to the fallback
 const FALLBACK = E.CHAT_FALLBACK_MODEL ?? (PROVIDER === 'gemini' || /googleapis/.test(E.OPENAI_BASE_URL || '') ? (MODEL === 'gemini-3.8-flash' ? 'gemini-3.1-flash-lite' : 'gemini-3.8-flash') : '');
-/** Ask the model; when it's busy (429/5xx), wait a moment and try again, then try the lighter fallback model. */
-export async function think(prompt) {
+// Live research lookup for knowledge questions (supplements, trends, "what does the research say"): Gemini's Google
+// Search grounding or Claude's web search. CHAT_SEARCH=off turns it off (answers then come from the model's own
+// knowledge and say so). OpenAI's chat endpoint has no search here, so it also answers without.
+export const canSearch = () => E.CHAT_SEARCH !== 'off' && (PROVIDER === 'gemini' || PROVIDER === 'anthropic' || PROVIDER === 'mock');
+const SEARCH_TIMEOUT = +E.CHAT_SEARCH_TIMEOUT_MS || 40e3, SEARCH_MAX = +E.CHAT_SEARCH_MAX || 3;
+/** Ask the model; when it's busy (429/5xx), wait a moment and try again, then try the lighter fallback model.
+ *  With { search: true } it returns { text, sources: [{ title, url }] } (sources come from the search tool, not the model). */
+export async function think(prompt, opts = {}) {
   const tries = [MODEL, FALLBACK].filter(Boolean);
   for (let i = 0; i < tries.length; i++) {
-    try { return await thinkOnce(prompt, tries[i]); }
+    try { return await thinkOnce(prompt, tries[i], opts); }
     catch (e) { if (!(/ (429|5\d\d)$/.test(e.message) || e.name === 'TimeoutError') || i === tries.length - 1) throw e; }
   }
 }
-async function thinkOnce({ system, user }, MODEL) {
+/** Gemini search grounding → [{ title, url }]. */
+export const geminiSources = j => (j?.candidates?.[0]?.groundingMetadata?.groundingChunks || []).map(c => c.web && { title: c.web.title, url: c.web.uri }).filter(Boolean);
+/** Claude web search → [{ title, url }]: the pages it cited first, then the other results. */
+export function claudeSources(content = []) {
+  const cited = content.flatMap(c => (c.type === 'text' ? c.citations || [] : [])).filter(c => c.url).map(c => ({ title: c.title, url: c.url }));
+  const found = content.filter(c => c.type === 'web_search_tool_result' && Array.isArray(c.content)).flatMap(c => c.content).filter(r => r.type === 'web_search_result' && r.url).map(r => ({ title: r.title, url: r.url }));
+  return [...cited, ...found];
+}
+async function thinkOnce({ system, user }, MODEL, { search = false } = {}) {
+  if (PROVIDER === 'mock' && search) return { text: JSON.stringify({ reply: 'Creatine monohydrate has strong evidence for strength and muscle with training. The research used 3 to 5 g a day, any time. It can add a little water weight. Not for anyone with kidney disease unless their doctor agrees.', handover: false }), sources: [{ title: 'ISSN position stand: creatine', url: 'https://example.org/creatine' }] };
+  if (search && PROVIDER === 'gemini') {
+    // Search grounding cannot be combined with JSON mode, so the JSON is asked for in the prompt and read from the text.
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
+      method: 'POST', signal: AbortSignal.timeout(SEARCH_TIMEOUT), headers: { 'content-type': 'application/json', 'x-goog-api-key': E.GEMINI_API_KEY },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.3, maxOutputTokens: 1200 } }),
+    });
+    if (!r.ok) throw new Error(`gemini ${r.status}`);
+    const j = await r.json();
+    return { text: j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '', sources: geminiSources(j) };
+  }
+  if (search && PROVIDER === 'anthropic') {
+    // Server-side web search: Claude runs the searches itself and cites the pages. A long turn can pause; resume it.
+    const messages = [{ role: 'user', content: user }]; let content = [];
+    for (let turn = 0; turn < 3; turn++) {
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', signal: AbortSignal.timeout(SEARCH_TIMEOUT), headers: { 'content-type': 'application/json', 'x-api-key': E.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model: MODEL, system, max_tokens: 4000, messages, tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: SEARCH_MAX }] }),
+      });
+      if (!r.ok) throw new Error(`anthropic ${r.status}`);
+      const j = await r.json(); content = [...content, ...(j.content || [])];
+      if (j.stop_reason === 'refusal') return { text: '', sources: [] };
+      if (j.stop_reason !== 'pause_turn') break;
+      messages.push({ role: 'assistant', content: j.content });
+    }
+    return { text: content.map(c => (c.type === 'text' ? c.text : '')).join(''), sources: claudeSources(content) };
+  }
   if (PROVIDER === 'mock') return JSON.stringify({ reply: /protein/i.test(user) ? 'Add 2 eggs at breakfast and a katori of daal at lunch. Easy 25 g more protein.' : 'Got it. Keep logging every meal this week and we\'ll see the full picture at your check-in.', handover: false });
   if (PROVIDER === 'gemini') {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
@@ -77,10 +118,11 @@ async function thinkOnce({ system, user }, MODEL) {
   if (PROVIDER === 'anthropic') {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', signal: AbortSignal.timeout(CHAT_TIMEOUT), headers: { 'content-type': 'application/json', 'x-api-key': E.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: MODEL, system, max_tokens: 400, messages: [{ role: 'user', content: user }] }),
+      body: JSON.stringify({ model: MODEL, system, max_tokens: 2000 /* room for the model's own thinking before the short reply */, messages: [{ role: 'user', content: user }] }),
     });
     if (!r.ok) throw new Error(`anthropic ${r.status}`);
-    return (await r.json()).content?.map(c => c.text || '').join('') || '';
+    const j = await r.json(); if (j.stop_reason === 'refusal') return '';
+    return j.content?.map(c => (c.type === 'text' ? c.text : '')).join('') || '';
   }
   throw new Error('no AI key');
 }
@@ -147,7 +189,7 @@ const busy = new Set(); // one answer per client at a time (a client often sends
  * Answer what the client is waiting for, if Muhammad should. Returns { posted, kind: 'reply'|'handover'|null, why }.
  * deps lets the tests swap the database and the model.
  */
-export async function answer(clientId, { db = supabase(), ai = think, now = Date.now() } = {}) {
+export async function answer(clientId, { db = supabase(), ai = think, now = Date.now(), searchOn = canSearch() } = {}) {
   if (!/^[\w-]{1,64}$/.test(String(clientId))) return { posted: false, why: 'bad id' }; // goes into a query: letters, digits, - and _ only
   if (busy.has(clientId)) return { posted: false, why: 'already answering' };
   busy.add(clientId);
@@ -164,10 +206,12 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
     // 2. Otherwise ask the model, which can also hand over.
     if (!reason) {
       const examples = await db.examples(coach.id).catch(() => []);
-      const prompt = buildPrompt({ assistantName: name, coachName, style: cfg.style, examples, brief: profileBrief(profile, { programName: id => programById(id)?.name }), history });
-      const a = readAnswer(await ai(prompt));
+      // A knowledge question (supplements, trends, research) gets the evidence rules, and a live search when the AI can.
+      const research = isKnowledge(text), search = research && searchOn;
+      const prompt = buildPrompt({ assistantName: name, coachName, style: cfg.style, examples, brief: profileBrief(profile, { programName: id => programById(id)?.name }), history, research, search });
+      const out = await ai(prompt, { search }), a = readAnswer(typeof out === 'string' ? out : out?.text, { research });
       if (!a) return { posted: false, why: 'no usable answer' };
-      if (a.handover) reason = a.reason || 'Asked for QK'; else reply = a.reply;
+      if (a.handover) reason = a.reason || 'Asked for QK'; else reply = withSources(a.reply, typeof out === 'string' ? [] : out?.sources);
     }
     // The client may have written again, or QK may have replied, while we were thinking: check before posting.
     const latest = await db.history(clientId), lastNow = latest[latest.length - 1];

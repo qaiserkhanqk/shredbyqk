@@ -71,13 +71,29 @@ const SLANG = {
   go: { roman: ['Chalo phir, shuru karte hain! 💪', 'Aaj phaad dena!', 'Ready ho jao, boss.'], ur: ['چلو پھر، شروع کرتے ہیں! 💪', 'آج پھاڑ دینا!'], hi: ['चलो फिर, शुरू करते हैं! 💪', 'आज धमाल करना है!'] },
   win: { roman: ['Shabash, jigar! 🔥', 'Zabardast!', 'Kya baat hai, boss!'], ur: ['شاباش، جگر! 🔥', 'زبردست!', 'کیا بات ہے!'], hi: ['शाबाश! 🔥', 'ज़बरदस्त!', 'क्या बात है!'] },
 };
+// Gen Z lines (product owner, 2026-11-29: "Gen Z slang should all be sent to Gen Z"). English only, and only for
+// clients aged 13 to 29 (born 1997 or later): nobody older ever gets one. Same moments as above, same styles
+// (Professional and Friendly switch them off). NOTE for the product owner: written by Claude from current usage;
+// have someone of that age check they sound natural before launch, and re-check yearly: slang dates fast.
+const GENZ = {
+  done: ['Bet. Logged.', 'Say less. Done.', 'Logged. Easy W.', 'Done, no notes.'],
+  go: ['Lock in. 🔒', "Let's cook. 🔥", 'Main character session. Go.', 'Time to lock in, pookie.'],
+  win: ['You ate that. 🔥', 'No cap, that was clean.', 'Big W.', 'Clock it. 💅', 'Proud of you, pookie.', 'That was elite, fr.'],
+};
+export const GENZ_MAX_AGE = 29, GENZ_MIN_AGE = 13;
+export const isGenZ = age => Number.isFinite(+age) && +age >= GENZ_MIN_AGE && +age <= GENZ_MAX_AGE;
 const CASUAL = /\b(bhai|bhae|yaar|yar|boss|bro|jani|jaani|jigar|scene|chal|chalo|acha|accha|haan|han ji|oye|paaji|pa ji)\b|یار|بھائی|جانی|भाई|यार/i;
 export const STYLES = ['match', 'professional', 'friendly', 'desi'];
 /** A slang phrase for this moment, or '' (deterministic: the same message gets the same phrase). */
-export function slang(kind, { lang = 'en', text = '', style = 'match' } = {}) {
+export function slang(kind, { lang = 'en', text = '', style = 'match', age = null } = {}) {
   const set = SLANG[kind]; if (!set || style === 'professional' || style === 'friendly') return '';
   const casual = lang === 'roman' || CASUAL.test(String(text));
-  if (style !== 'desi' && !casual) return '';
+  // A Gen Z client writing plain English gets a Gen Z line; if they write in Roman Urdu or say bhai / yaar, the desi line wins.
+  if (style !== 'desi' && !casual) {
+    if (!isGenZ(age) || lang !== 'en') return '';
+    let g = 0; for (const ch of String(text)) g = (g * 31 + ch.charCodeAt(0)) >>> 0;
+    return GENZ[kind][g % GENZ[kind].length];
+  }
   const list = set[lang === 'ur' || lang === 'hi' ? lang : 'roman'];
   let h = 0; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return list[h % list.length];
@@ -89,6 +105,7 @@ export const SLANG_KIND = { 'log-food': 'done', 'diet-plan': 'done', workout: 'g
 export function fixedLines() {
   const out = [];
   for (const [k, v] of Object.entries(P)) for (const lang of ['en', 'ur', 'hi']) { const t = v[lang]; if (typeof t === 'string' && t.trim().length >= 14) out.push({ text: t.trim(), lang, kind: 'muhammad' }); }
+  for (const list of Object.values(GENZ)) for (const t of list) out.push({ text: t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim(), lang: 'en', kind: 'slang' });
   for (const set of Object.values(SLANG)) for (const lang of ['roman', 'ur', 'hi']) for (const t of set[lang] || []) out.push({ text: t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim(), lang: lang === 'roman' ? 'ur' : lang, kind: 'slang' });
   return out;
 }
