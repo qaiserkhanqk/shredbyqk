@@ -687,7 +687,9 @@ async function mobileLayout() {
 (async () => {
   let sessionCaps = null;
   try {
-    const sess = await wd('POST', '/session', { capabilities: { alwaysMatch: { platformName: 'iOS', browserName: 'Safari' } } });
+    // IOS_UDID names the phone. Without it safaridriver can refuse ("Some devices were found, but could not be used")
+    // when the Mac also sees another Apple device.
+    const sess = await wd('POST', '/session', { capabilities: { alwaysMatch: { platformName: 'iOS', browserName: 'Safari', ...(process.env.IOS_UDID ? { 'safari:deviceUDID': process.env.IOS_UDID } : {}) } } });
     sid = sess.sessionId; sessionCaps = sess.capabilities;
   } catch (e) { console.error(`Could not start Safari on the iPhone: ${e.message}`); say(`could not start a session: ${e.message}`); out.end(); process.exit(2); }
   try { await wd('POST', s('/timeouts'), { script: 60000, pageLoad: 60000, implicit: 0 }); } catch { /* optional */ }
