@@ -77,12 +77,16 @@ On the website the steps card says steps come in by themselves in the app. Like 
 not been compiled yet**: this Mac has only the Command Line Tools, not Xcode, and no Android SDK.
 
 **iPhone** (needs Xcode, from the Mac App Store, and your Apple ID signed in to Xcode):
-1. `npx cap add ios`, then `npx cap open ios`.
-2. Add `native/ios/StepsPlugin.swift`, `native/ios/PulseCameraPlugin.swift` and `native/ios/MainViewController.swift` to the App target.
-   In `Main.storyboard`, set the Bridge View Controller's Custom Class to `MainViewController`.
-3. *Signing & Capabilities* → **+ Capability → HealthKit** (`native/ios/App.entitlements` shows the expected result).
-4. `Info.plist`: **NSHealthShareUsageDescription** = "Shred reads your daily steps to plan your food and training and to show your Activity score. Shred never writes to Health and never shares your steps without your permission."
-5. Run on a real iPhone. The first time the Food tab opens, Apple's own Health screen asks to allow Steps.
+The project is already in the repo (`ios/`, made 2026-11-29 with Swift Package Manager, so CocoaPods is not needed).
+The three plugin files, the HealthKit capability (`ios/App/App/App.entitlements`), the permission texts in
+`Info.plist` and the storyboard's `MainViewController` are all wired in. What is left:
+1. Once: `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` (asks for your Mac password), then open
+   Xcode once to finish installing its parts.
+2. After any web change: `node tools/build-native-web.mjs && npx cap sync ios`.
+3. `npx cap open ios`, pick your team under *Signing & Capabilities*, plug in the iPhone and press Run.
+   (Capacitor 7.6 has a bug where `npx cap add ios --packagemanager SPM` asks for CocoaPods; only matters if `ios/`
+   is ever re-made.)
+4. Run on a real iPhone. The first time the Food tab opens, Apple's own Health screen asks to allow Steps.
 
 **Android** (needs Android Studio):
 1. `npx cap add android`, then `npx cap open android`.
