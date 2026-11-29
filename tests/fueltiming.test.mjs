@@ -20,7 +20,7 @@ check('…the first meal comes straight after the session, with a small-snack no
 check('…and a note on carbohydrate during a 90-minute session', morn.notes.some(n => /30–60 g an hour/.test(n)));
 const two = schedule(dayOf('wake at 6, training at 7 am, sparring at 1 pm, sleep at 10 pm'), split, T, 80);
 check('two sessions under 8 hours apart: a refuel note with grams for their weight', two.notes.some(n => /80–96 g of carbohydrate an hour/.test(n)), two.notes.join(' | '));
-check('fluid before each session, sized to body weight', two.fluids.length === 2 && two.fluids[0].before === '400–800 ml');
+check('fluid before each session, sized to body weight; an early session gets a glass on waking, not a 3 am alarm', two.fluids.length === 2 && two.fluids[0].before === '400–800 ml' && two.fluids[0].onWaking && /when you wake/.test(two.fluids[0].text) && /between 9 am and 11 am/.test(two.fluids[1].text), JSON.stringify(two.fluids.map(f => f.text)));
 const rest = schedule(complete({ wake: H(7), sleep: H(23), sessions: [] }), split, T, 80);
 check('no training in the day: the usual split, just with clock times', rest.shape.every((s, i) => Math.abs(s.carbs - split[i].share) < 0.01) && rest.meals[0].time === '7:45 am' && !rest.training, JSON.stringify(rest.shape.map(s => Math.round(s.carbs * 100))));
 const light = schedule(dayOf('wake at 7, easy walk at 6 pm, sleep at 11'), split, T, 80);

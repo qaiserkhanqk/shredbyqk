@@ -68,6 +68,9 @@ import { nextStep } from './today.js';
 import { initFood, renderFood, chatLogMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
+import * as scenes from './sportscenes.js';
+import * as hydr from './hydration.js';
+import * as fightCamp from './fightcamp.js';
 import * as goalW from './goalweight.js';
 import * as routineMod from './routine.js';
 import * as OUT from './eatout.js';
@@ -100,7 +103,7 @@ const persist = () => {
 ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
-initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id) });
+initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o) });
 initReader({ S, persist: () => persist(), toast: m => toast(m) });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
@@ -4007,7 +4010,26 @@ function lifeReply(text) {
   // A date after "by when?"
   if (S.pendingGoal && !S.pendingGoal.days) { const w = goalText.parseWhen(t); if (w && w.days > 0) { S.pendingGoal.days = w.days; return answerGoal(S.pendingGoal); } }
   if (!logging) {
-    const g = goalText.parseGoal(t, { currentKg: +S.profile.weightKg || null });
+    const kgNow = +S.profile.weightKg || null, sportNow = S.athlete?.sport || null, combat = scenes.SPORTS.find(x => x.id === sportNow)?.combat;
+    // A fight with a date and a weight class: the fight-camp plan (slow part + fight week), not a plain diet goal.
+    const fg = goalText.parseGoal(t, { currentKg: kgNow });
+    if (fg?.fight && fg.targetKg && fg.when?.days > 0 && kgNow) {
+      const rec = /same[- ]day|on the day|morning of/.test(low) ? 2 : 24, fp = fightCamp.plan({ kg: kgNow, classKg: fg.targetKg, daysToWeighIn: fg.when.days, recoveryHours: rec, age: S.profile.age });
+      if (fp) { S.fight = { classKg: fg.targetKg, weighIn: Date.now() + fg.when.days * 864e5, recoveryHours: rec, setAt: Date.now() }; persist();
+        if (fp.ok && fp.camp) { const a2 = goalW.assess({ ...goalInputs(), targetKg: fp.camp.endKg, days: Math.max(7, fg.when.days - 7) }); if (a2?.canSet) setGoalPlan(a2); }
+        return { reply: fp.minor ? fp.why : fp.ok ? `${fp.summary} I assumed a weigh-in ${rec === 24 ? 'the day before' : 'on the day'}; tell me if not. ${fp.warn[0] || ''} Open the plan for the day-by-day steps and what to avoid.`.replace(/\s+/g, ' ') : `${fp.why} ${fp.options.join(' Or: ')}`, go: 'train', label: 'Train' }; }
+    }
+    if (/\b(how much (water|should i drink)|electrolyte|ors\b|salt tablets?|sports drink|namkeen pani|pani kitna)\b/.test(low)) {
+      const mins = +(low.match(/(\d{2,3})\s*min/) || [])[1] || (/(two|2) hours?/.test(low) ? 120 : 60), hot = /\b(hot|heat|garmi|summer|outdoor)\b/.test(low), e2 = hydr.electrolytes({ mins, hot, sweatLph: hydr.SPORT_SWEAT[sportNow] ?? null, ill: /\b(vomit|diarrh|loose motion|stomach bug|ulti)\b/.test(low), flags: S.profile.health || {} });
+      const f2 = kgNow ? hydr.sessionFluid({ kg: kgNow, mins, hot }) : null;
+      return { reply: `${hydr.dailyDrinks(S.profile.sex).text} ${f2 ? `Before training: ${f2.before.ml[0]}–${f2.before.ml[1]} ml in the 2–4 hours before. ` : ''}${e2.text}` };
+    }
+    const sit = sportNow || /\b(ramadan|ramzan|roza)\b/.test(low) ? scenes.situationIn(t) : null;
+    if (sit && scenes.situationsFor(sportNow || 'football').some(x => x.id === sit)) {
+      const ad = scenes.advise({ sport: sportNow || 'football', situation: sit, kg: kgNow, age: S.profile.age, female: S.profile.sex === 'female', hot: /\b(hot|heat|garmi)\b/.test(low), flags: S.profile.health || {} });
+      if (ad) return { reply: `${ad.title}. ${ad.rows.slice(0, 4).map(r2 => `${r2.area}: ${r2.text}`).join(' ')}${ad.warnings[0] ? ' ' + ad.warnings[0] : ''}`, go: 'train', label: 'Train' };
+    }
+    const g = combat && fg?.fight && !fg.when ? null : goalText.parseGoal(t, { currentKg: +S.profile.weightKg || null });
     if (g && (g.kg || g.targetKg)) {
       const inp = goalInputs(); if (!inp) return { reply: 'Add your height, weight and age in Food > Your targets first, then tell me your goal again.', go: 'food', label: 'Food' };
       const targetKg = g.targetKg ?? Math.round((inp.kg + (g.kind === 'gain' ? g.kg : -g.kg)) * 10) / 10;
@@ -4082,4 +4104,54 @@ document.addEventListener('click', e => {
   const v = videoMod.playable().find(x => x.id === b.dataset.videodone); if (!v) return;
   S.sessions.push({ at: Date.now(), ex: 'video:' + v.id, name: v.title, reps: 0, secs: (v.minutes || 0) * 60, good: 0, guided: true, kind: v.kind === 'reformer' || v.kind === 'mat' ? 'pilates' : v.kind });
   persist(); closeSheet(); renderToday(); toast(`${v.title} done. Logged.`);
+});
+/* ---------- Sport situations, fluids and fight camp (sheet opened from Train) ---------- */
+let sitState = { sport: null, situation: 'match', hot: false, mins: 90 };
+function renderSituations() {
+  sitState.sport ||= S.athlete?.sport || 'football';
+  const sits = scenes.situationsFor(sitState.sport); if (!sits.some(x => x.id === sitState.situation)) sitState.situation = sits[0].id;
+  const kg = +S.profile.weightKg || null, opt = (list, cur) => list.map(x => `<option value="${x.id}" ${x.id === cur ? 'selected' : ''}>${esc(x.name || x.label)}</option>`).join('');
+  const ad = scenes.advise({ sport: sitState.sport, situation: sitState.situation, kg, age: S.profile.age, female: S.profile.sex === 'female', hot: sitState.hot, mins: sitState.mins, flags: S.profile.health || {} });
+  let extra = '';
+  if (sitState.situation === 'weightcut') {
+    const f = S.fight || {}, days = f.weighIn ? Math.max(0, Math.round((f.weighIn - Date.now()) / 864e5)) : '';
+    const fp = kg && f.classKg && days !== '' ? fightCamp.plan({ kg, classKg: f.classKg, daysToWeighIn: days, recoveryHours: f.recoveryHours || 24, age: S.profile.age }) : null;
+    extra = `<div class="card stack"><b>Fight camp</b>
+      <div class="grid2"><label class="field">Weight class (kg)<input id="fcClass" type="number" inputmode="decimal" step="0.1" value="${f.classKg || ''}"></label><label class="field">Days to weigh-in<input id="fcDays" type="number" inputmode="numeric" value="${days}"></label></div>
+      <label class="field">Weigh-in<select id="fcRec"><option value="24" ${(f.recoveryHours || 24) >= 12 ? 'selected' : ''}>The day before the fight</option><option value="2" ${(f.recoveryHours || 24) < 12 ? 'selected' : ''}>On the day of the fight</option></select></label>
+      <button type="button" class="cta" id="fcGo">Plan my cut</button>
+      ${!kg ? '<p class="muted small" style="margin:0">Add your current weight in Food > Your targets first.</p>' : ''}
+      ${fp ? (fp.ok ? `<p style="margin:0"><b>${esc(fp.summary)}</b></p>${fp.warn.map(w => `<div class="alert"><span class="small">${esc(w)}</span></div>`).join('')}
+        ${fp.camp ? `<span class="eyebrow">Camp</span><p class="small" style="margin:0">${fp.camp.kg} kg over ${Math.round(fp.camp.weeks)} weeks: about ${fp.camp.rateKg} kg (${fp.camp.ratePct}%) a week, down to ${fp.camp.endKg} kg. ${esc(fp.camp.note)}</p>` : ''}
+        ${fp.fightWeek ? `<span class="eyebrow">Fight week</span><ul class="small lf-todo">${fp.fightWeek.steps.map(st => `<li><b>${st.day} days:</b> ${esc(st.text)}</li>`).join('')}</ul>
+          <p class="small" style="margin:0">Check-points: no more than ${fp.fightWeek.checkpoints.map(c => `${c.maxKg} kg at ${c.hours} h`).join(', ')} before weigh-in.</p>
+          <span class="eyebrow">After weigh-in</span><p class="small" style="margin:0">${esc(fp.refuel.text)}</p>
+          <span class="eyebrow">Never</span><p class="small" style="margin:0">${fp.avoid.map(esc).join(' · ')}</p>
+          <span class="eyebrow">Stop and get help if</span><p class="small" style="margin:0">${fp.stopSigns.map(esc).join(' · ')}</p>
+          <p class="muted small" style="margin:0">People have died cutting weight by dehydration. Do the fight-week part with your coach present, and a doctor for anything above the plan.</p>` : ''}`
+        : `<div class="alert urgent"><b>Not planned</b><span class="small">${esc(fp.why)} ${(fp.options || []).map(esc).join(' Or: ')}</span></div>`) : ''}</div>`;
+  }
+  if (sitState.situation === 'heat' || sitState.situation === 'match') extra += `<div class="card stack"><b>Find your own sweat rate</b><p class="muted small" style="margin:0">Weigh yourself before and after one session, in the same clothes, towelled dry.</p>
+      <div class="grid2"><label class="field">Before (kg)<input id="swB" type="number" inputmode="decimal" step="0.1"></label><label class="field">After (kg)<input id="swA" type="number" inputmode="decimal" step="0.1"></label><label class="field">Drank (litres)<input id="swD" type="number" inputmode="decimal" step="0.1" value="0.5"></label><label class="field">Minutes<input id="swM" type="number" inputmode="numeric" value="${sitState.mins}"></label></div>
+      <button type="button" class="ghost" id="swGo">Work it out</button><p class="small" id="swOut" style="margin:0">${S.sweat ? esc(`Last test: ${S.sweat.rateLph} litres an hour.`) : ''}</p></div>`;
+  openSheet(`<h2 class="display h2">What to do when…</h2>
+    <div class="grid2"><label class="field">Sport<select id="sitSport">${opt(scenes.SPORTS, sitState.sport)}</select></label><label class="field">Situation<select id="sitWhat">${opt(sits, sitState.situation)}</select></label></div>
+    ${['match', 'heat', 'twoaday'].includes(sitState.situation) ? `<div class="grid2"><label class="field">How long (minutes)<input id="sitMins" type="number" inputmode="numeric" value="${sitState.mins}"></label><label class="field" style="flex-direction:row;align-items:center;gap:8px"><input id="sitHot" type="checkbox" ${sitState.hot ? 'checked' : ''}> It will be hot</label></div>` : ''}
+    ${ad?.demands ? `<p class="muted small" style="margin:0">${esc(ad.demands)}</p>` : ''}
+    <div class="stack" style="gap:8px" id="sitRows">${(ad?.rows || []).map(r2 => `<div class="lr-row"><span class="lr-tag">${esc(r2.area)}</span><span class="small">${esc(r2.text)}</span></div>`).join('')}</div>
+    ${(ad?.warnings || []).map(w => `<div class="alert"><span class="small">${esc(w)}</span></div>`).join('')}
+    ${(ad?.unknown || []).map(u => `<p class="muted small" style="margin:0">Not known: ${esc(u)}</p>`).join('')}
+    ${ad && !ad.programmes ? '<p class="muted small" style="margin:0">This sport has situation advice only for now; a full training programme for it is not in the app yet.</p>' : ''}
+    ${extra}`);
+}
+$('#situationsBtn')?.addEventListener('click', renderSituations);
+document.addEventListener('change', e => {
+  if (e.target.id === 'sitSport') { sitState.sport = e.target.value; renderSituations(); }
+  else if (e.target.id === 'sitWhat') { sitState.situation = e.target.value; renderSituations(); }
+  else if (e.target.id === 'sitHot') { sitState.hot = e.target.checked; renderSituations(); }
+  else if (e.target.id === 'sitMins') { sitState.mins = Math.max(10, Math.min(360, +e.target.value || 90)); renderSituations(); }
+});
+document.addEventListener('click', e => {
+  if (e.target.id === 'fcGo') { const cls = +$('#fcClass').value, d = +$('#fcDays').value; if (!(cls > 30) || !(d >= 0)) return toast('Enter your weight class and the days to weigh-in.'); S.fight = { classKg: cls, weighIn: Date.now() + d * 864e5, recoveryHours: +$('#fcRec').value, setAt: Date.now() }; persist(); renderSituations(); }
+  if (e.target.id === 'swGo') { const r2 = hydr.sweatTest({ beforeKg: +$('#swB').value, afterKg: +$('#swA').value, drankL: +$('#swD').value || 0, mins: +$('#swM').value }); if (!r2) return toast('Enter your weight before and after, and the minutes.'); S.sweat = { at: Date.now(), rateLph: r2.rateLph, lossPct: r2.lossPct }; persist(); $('#swOut').textContent = r2.text; }
 });

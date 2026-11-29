@@ -66,6 +66,12 @@ export function schedule(day, split, T, kg) {
   notes.push(`Last chai or coffee by ${fmtTime(caf)}: caffeine within 6 hours of bed cuts into sleep.`);
   const lateSession = sessions.find(s => awake - s.end < 120);
   if (lateSession) notes.push('You finish training close to bedtime. Keep the meal after it moderate and mostly protein and carbohydrate, so you can still sleep.');
-  const fluids = kg ? sessions.filter(s => s.kind !== 'light').map(s => ({ before: `${Math.round(kg * RULES.FLUID_PRE[0] / 50) * 50}–${Math.round(kg * RULES.FLUID_PRE[1] / 50) * 50} ml`, from: fmtTime(s.at - 240), to: fmtTime(s.at - 120), session: fmtTime(s.at) })) : [];
+  // Fluid before each session: 5–10 ml per kg in the 2–4 hours before. When they train soon after waking there is no
+  // such window, so it becomes a glass on waking.
+  const amount = `${Math.round(kg * RULES.FLUID_PRE[0] / 50) * 50}–${Math.round(kg * RULES.FLUID_PRE[1] / 50) * 50} ml`;
+  const fluids = kg ? sessions.filter(s => s.kind !== 'light').map(s => {
+    const soon = s.r < 120, from = Math.max(0, s.r - 240), to = Math.max(from + 30, s.r - 120);
+    return { before: amount, session: fmtTime(s.at), onWaking: soon, text: soon ? `Drink ${Math.round(kg * RULES.FLUID_PRE[0] / 50) * 50} ml of water when you wake, before your ${fmtTime(s.at)} session.` : `Drink ${amount} between ${fmtTime(wake + from)} and ${fmtTime(wake + to)}, before your ${fmtTime(s.at)} session.` };
+  }) : [];
   return { meals, shape, notes, fluids, training: sessions.length > 0 };
 }

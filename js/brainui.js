@@ -3,6 +3,7 @@
 // and 2-minute lessons. Logic lives in js/brain.js and js/mind.js.
 import * as B from './brain.js';
 import * as M from './mind.js';
+import * as RF from './reflect.js';
 import { band } from './scores.js';
 import { ayahUrls, RECITERS } from './sukoon.js';
 
@@ -79,7 +80,7 @@ export function initBrain(c) {
     const a = e.target.closest('[data-brain]'); if (!a) return;
     const [act, arg] = a.dataset.brain.split(':');
     ({ speed: startSpeed, grid: startGrid, clash: startClash, lights: startLights, batak: startBatak, track: startTrack,
-      pvt: startPvt, gonogo: startGoNoGo, choice: startChoice, edge: startEdge, timing: startTiming, nback: startNback, worry: openWorryTime, ground: openGrounding, order: () => startOrder(arg), lesson: () => openLesson(arg), recall: () => openRecall(arg),
+      pvt: startPvt, gonogo: startGoNoGo, choice: startChoice, edge: startEdge, timing: startTiming, nback: startNback, worry: openWorryTime, ground: openGrounding, gratitude: openGratitude, journal: openJournal, imagery: () => openImagery(arg), order: () => startOrder(arg), lesson: () => openLesson(arg), recall: () => openRecall(arg),
       review: startReview, learn: () => startLearn(arg), set: () => { openSet = arg; getSet(arg).then(() => ctx.go('quran')).catch(() => ctx.toast('Couldn\'t load that surah. Check your connection.')); }, sets: () => { openSet = null; renderQuran(); },
       listen: () => listenSet(arg), play: () => { const [sid, n] = arg.split('-'); const set = setById(sid); playAyah(set.s, +n); }, reader: () => ctx.go('reader'),
       next: () => doNext(), games: () => $('#brainGames')?.scrollIntoView({ behavior: 'smooth' }), quran: () => { openSet = null; ctx.go('quran'); } }[act] || (() => {}))();
@@ -138,7 +139,10 @@ export async function renderBrain() {
       ${B.LAB.map(labTile).join('')}</div>
     <div id="mindTools" class="stack"><div class="card-head" style="padding:0 4px"><b>Mind tools</b><span class="muted small">small skills, a minute or two</span></div>
       <button type="button" class="tile" data-brain="worry"><span class="tile-ic">${LAB_IC.worry}</span><span><b>Worry time</b><span id="worryLine">${esc(worryLine(now))}</span></span></button>
-      <button type="button" class="tile" data-brain="ground"><span class="tile-ic">${LAB_IC.ground}</span><span><b>1-minute grounding</b><span>5-4-3-2-1: a simple attention reset, one sense at a time.</span></span></button></div>
+      <button type="button" class="tile" data-brain="ground"><span class="tile-ic">${LAB_IC.ground}</span><span><b>1-minute grounding</b><span>5-4-3-2-1: a simple attention reset, one sense at a time.</span></span></button>
+      <button type="button" class="tile" data-brain="gratitude"><span class="tile-ic">🙏</span><span><b>Three good things</b><span id="gratLine">${esc(RF.summary(ctx.S.reflect, now).gratitude)}</span></span></button>
+      <button type="button" class="tile" data-brain="journal"><span class="tile-ic">📓</span><span><b>Journal</b><span>${esc(RF.summary(ctx.S.reflect, now).journal)}</span></span></button>
+      <button type="button" class="tile" data-brain="imagery"><span class="tile-ic">🎯</span><span><b>Visualise</b><span>${esc(RF.summary(ctx.S.reflect, now).imagery)}</span></span></button></div>
     <button type="button" class="tile quran-tile" data-brain="quran"><span class="tile-ic quran-ic">${QURAN_IC}</span><span><b>Quran memory</b><span>${due ? `<strong>${due} verse${due === 1 ? '' : 's'} to review today.</strong> ` : ''}${learning.length ? `Learning ${learning.length} surah${learning.length === 1 ? '' : 's'}, ${learning.reduce((a, x) => a + x.p.memorised, 0)} verses memorised.` : 'Learn short surahs and Ayat al-Kursi: listen, fade the words, recite, review.'}</span></span></button>
     <button type="button" class="tile" data-go="reader"><span class="tile-ic quran-ic">${QURAN_IC}</span><span><b>Read the Quran</b><span>All 114 surahs with translation and recitation.${ctx.S.reader?.last ? ` Continue: ${esc(ctx.S.reader.last.name)} ${ctx.S.reader.last.a}.` : ''}</span></span></button>
     <button type="button" class="tile" data-go="calm"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><span><b>Calm: Sukoon</b><span>Slow breathing, a recitation and a dua. Stress is what steals your focus.</span></span></button>
@@ -1082,4 +1086,68 @@ function openRecall(id) {
     $('#rcDone').hidden = false;
   };
   $('#rcDone').onclick = closeOverlay;
+}
+
+/* ---------- Gratitude, journal, visualisation (logic in js/reflect.js). Private: kept on this phone only. ---------- */
+const getRF = () => (ctx.S.reflect = { ...RF.blank(), ...(ctx.S.reflect || {}) });
+const setRF = r => { ctx.S.reflect = r; ctx.persist(); };
+export function openGratitude() {
+  const r = getRF(), today = RF.gratitudeToday(r), back = RF.lookBack(r);
+  openOverlay('Three good things', `<div class="stack" id="gtBox">
+    <h2 class="display h2" style="margin:0">Three good things from today</h2>
+    <p class="muted small" style="margin:0">Small counts. One line each. Alhamdulillah for…</p>
+    ${RF.GRATITUDE_PROMPTS.map((p, i) => `<label class="field">${esc(p)}<input type="text" id="gt${i}" maxlength="${RF.LIMITS.itemLen}" value="${esc(today?.items[i] || '')}" autocomplete="off"></label>`).join('')}
+    <p class="err small" id="gtErr" role="alert" hidden></p>
+    <button class="cta" type="button" id="gtSave">Save</button>
+    ${back ? `<p class="muted small" style="margin:0">From ${new Date(back.day + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}: “${esc(back.text)}”</p>` : ''}
+    <p class="muted small" style="margin:0">Only on this phone. In studies, writing these regularly lifts mood a little for many people. It is a habit, not a remedy.</p></div>`);
+  $('#gtSave').onclick = () => {
+    try { setRF(RF.addGratitude(getRF(), [0, 1, 2].map(i => $('#gt' + i).value))); } catch (e) { $('#gtErr').textContent = e.message; $('#gtErr').hidden = false; return; }
+    const st = RF.gratitudeStreak(getRF());
+    $('#gtBox').innerHTML = `<h2 class="display h2" style="margin:0">Saved</h2><p style="margin:0">${st > 1 ? `${st} days in a row.` : 'That is day one.'} Same time tomorrow.</p><button class="cta" type="button" id="gtFin">Done</button>`;
+    $('#gtFin').onclick = closeOverlay;
+  };
+}
+export function openJournal() {
+  let prompt = 'free';
+  const draw = () => {
+    const r = getRF(), p = RF.JOURNAL_PROMPTS.find(x => x.id === prompt), notes = [...r.notes].reverse().slice(0, 20);
+    openOverlay('Journal', `<div class="stack" id="jrBox">
+      <div class="chips-wrap">${RF.JOURNAL_PROMPTS.map(x => `<button type="button" class="mchip ${x.id === prompt ? 'on' : ''}" data-jp="${x.id}">${esc(x.label)}</button>`).join('')}</div>
+      <p class="muted small" style="margin:0">${esc(p.hint)}</p>
+      <textarea id="jrText" rows="7" maxlength="${RF.LIMITS.noteLen}" style="${TA_STYLE}" placeholder="Start writing…"></textarea>
+      <p class="err small" id="jrErr" role="alert" hidden></p>
+      <button class="cta" type="button" id="jrSave">Save</button>
+      <p class="muted small" style="margin:0">Only on this phone: not sent to QK or anywhere else. ${esc(RF.JOURNAL_CAUTION)}</p>
+      ${notes.length ? `<span class="eyebrow">Earlier</span><div class="stack" style="gap:8px">${notes.map(n => `<div class="card stack" style="gap:4px"><span class="muted small">${new Date(n.at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="small" style="white-space:pre-wrap">${esc(n.text)}</span><button type="button" class="linkbtn" data-jdel="${n.id}" style="align-self:flex-start">Delete</button></div>`).join('')}</div>` : ''}</div>`);
+    $('#jrBox').onclick = e => {
+      const jp = e.target.closest('[data-jp]'), del = e.target.closest('[data-jdel]');
+      if (jp) { prompt = jp.dataset.jp; draw(); }
+      if (del) { setRF(RF.deleteNote(getRF(), del.dataset.jdel)); draw(); }
+      if (e.target.id === 'jrSave') { try { setRF(RF.addNote(getRF(), $('#jrText').value, prompt)); ctx.toast('Saved. Only on this phone.'); draw(); } catch (err) { $('#jrErr').textContent = err.message; $('#jrErr').hidden = false; } }
+    };
+  };
+  draw();
+}
+export function openImagery(id = null) {
+  const list = RF.imageryFor({ sport: ctx.S.athlete?.sport || null, rehab: !!ctx.S.rehab?.active }), pick = id ? RF.IMAGERY.find(x => x.id === id) : null;
+  if (!pick) {
+    openOverlay('Visualise', `<div class="stack"><h2 class="display h2" style="margin:0">Rehearse it in your head</h2>
+      <p style="margin:0">Three minutes, eyes closed, at real speed, through your own eyes. QK talks you through it.</p>
+      <div class="list">${list.map(x => `<button type="button" class="row" data-brain="imagery:${x.id}"><span><b>${esc(x.name)}</b></span><span class="muted small">${RF.imageryMinutes(x)} min</span></button>`).join('')}</div>
+      <p class="muted small" style="margin:0">Athletes use this alongside real practice, not instead of it. It works best for a skill you already train.</p></div>`);
+    return;
+  }
+  const ss = session(); let i = -1, t = null;
+  openOverlay(pick.name, `<div class="stack" id="imBox"><h2 class="display h2" style="margin:0">${esc(pick.name)}</h2><p style="margin:0">Find a quiet spot. Close your eyes once you press start; QK will speak each step.</p><button class="cta" type="button" id="imGo">Start</button></div>`);
+  const box = $('#imBox');
+  const next = () => {
+    clearTimeout(t); if (++i >= pick.steps.length) return done();
+    const [sec, line] = pick.steps[i]; $('#bpClock').textContent = `${i + 1} / ${pick.steps.length}`;
+    box.innerHTML = `<h2 class="display h2" style="margin:0" id="imText">${esc(line)}</h2><button class="ghost" type="button" id="imNext">${i === pick.steps.length - 1 ? 'Finish' : 'Next'}</button>`;
+    $('#imNext').onclick = next; try { ctx.say?.(line, { priority: 'now' }); } catch {}
+    t = ss.later(next, (globalThis.__shredImageryMs || sec * 1000));
+  };
+  const done = () => { $('#bpClock').textContent = ''; setRF(RF.logImagery(getRF(), pick.id)); box.innerHTML = `<h2 class="display h2" style="margin:0">Done</h2><p style="margin:0">Now go and do it for real.</p>${endRow('im')}`; againDone('im', () => openImagery(pick.id)); };
+  $('#imGo').onclick = next;
 }
