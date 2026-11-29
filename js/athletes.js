@@ -8,6 +8,7 @@
 
 const role = (id, name, desc, picks, extra = {}) => ({ id, name, desc, ...picks, ...extra });
 
+import { BLOCKS, dose as blockDose } from './periodise.js';
 export const SPORTS = [
   {
     id: 'cricket', name: 'Cricket', icon: '🏏',
@@ -164,9 +165,9 @@ const DOSE = {
   pre: { power: [4, '3-5', 150], strength: [3, '3-5', 180], trunk: [3, '8/side', 60], protect: [2, '6', 60], condition: [1, '15 min', 0] },
   in: { power: [3, '3', 120], strength: [2, '3-5', 150], trunk: [2, '8/side', 45], protect: [2, '5', 45], condition: [1, '10 min', 0] },
 };
-const it = (lib, id, cat, phase, scale = 1) => {
+const it = (lib, id, cat, phase, scale = 1, blk = null) => {
   if (!lib[id]) return null;
-  let [sets, reps, rest] = DOSE[phase][cat];
+  let [sets, reps, rest] = blk ? blockDose(blk.block, cat, blk.week) : DOSE[phase][cat];
   const x = lib[id];
   if (x.hold) reps = `${x.hold}s`;
   if (x.coach === 'timer') reps = `${x.mins || 1} min`;
@@ -182,9 +183,11 @@ const uniq = xs => [...new Set(xs.filter(Boolean))];
  * The limiter's work opens every day (done fresh); up to two movement fixes follow it. Their ids win over
  * the role's own picks when both appear, so nothing is doubled.
  */
-export function buildProgram(sportId, roleId, phase, lib, focus = null) {
+export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {}) {
   const sp = sportById(sportId), r = roleOf(sportId, roleId); if (!sp || !r) return null;
-  const k = r.volume || 1, I = (id, cat) => it(lib, id, cat, phase, k);
+  // opts.block / opts.week: the season block the athlete is in (js/periodise.js) sets the sets × reps; without it, the phase's.
+  const blk = opts.block && BLOCKS[opts.block] ? { block: opts.block, week: opts.week || 1 } : null;
+  const k = r.volume || 1, I = (id, cat) => it(lib, id, cat, phase, k, blk);
   const protect = uniq([...(sp.protect || []), ...(r.protect || [])]);
   const P = r.power || [], S = r.strength || [], T = r.trunk || [];
   const days = [];
@@ -209,6 +212,7 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null) {
   return {
     id: `ath-${sportId}-${roleId}-${phase}`, name: `${sp.name}: ${r.name}`, goal: `${sp.name} · ${ph.name}`, level: 'Athlete',
     days: days.length, weeks: phase === 'in' ? 12 : 6, athlete: { sport: sportId, role: roleId, phase },
+    block: blk ? { id: blk.block, name: BLOCKS[blk.block].name, week: blk.week, emphasis: BLOCKS[blk.block].emphasis, rir: BLOCKS[blk.block].rir } : undefined,
     tagline: r.desc, method: `${sp.season[phase]} ${r.why || ''}${focusNote(focus)}`.trim(), flag: r.flag, focus: focus || undefined, gaps: [r.gaps, sp.gaps].filter(Boolean).join(' '),
     plan: days,
   };

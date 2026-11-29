@@ -70,7 +70,7 @@ export const AREA_GOAL = Object.freeze({ performance: 'athlete' });
 /* ---------- Which tools each area sees first ---------- */
 // Tool ids are the app's screen ids ([data-go=…]). The rest are on "All tools".
 export const TOOLS_FOR = Object.freeze({
-  physical: ['scan', 'fitage', 'vitals'],
+  physical: ['longevity', 'scan', 'fitage'],
   mental: ['brain', 'calm', 'reader'],
   rehab: ['rehab', 'gait', 'scan'],
   performance: ['combine', 'lab', 'gait'],
@@ -90,6 +90,7 @@ const PLACES = [
   ['rehab', 'Rehab', /\b(rehab\w*|physio\w*|recovery plan)\b/i, 'Tap Today, then All tools, then Rehab. It asks a few safety questions first.'],
   ['scan', 'Posture and body fat', /\b(posture|body ?fat|body scan)\b/i, 'Tap Today, then All tools, then Posture and body fat.'],
   ['vitals', 'Body check', /\b(heart rate|hrv|pulse|vitals|body check)\b/i, 'Tap Today, then All tools, then Body check. Cover the back camera with your fingertip.'],
+  ['longevity', 'Longevity', /\b(longevity|healthspan|blood tests?|blood results?|lab results?|cholesterol|hba1c|vitamin d|sit and rise|one[- ]leg)\b/i, 'Tap Today, then All tools, then Longevity. Your checks, score and blood test log are there.'],
   ['fitage', 'Fitness Age', /\b(fitness age|body age)\b/i, 'Tap Today, then All tools, then Fitness Age.'],
   ['gait', 'Test how you move', /\b(gait|walking test|running test|how i (walk|run|move))\b/i, 'Tap Today, then All tools, then Test how you move.'],
   ['cycle', 'Cycle', /\b(period|cycle tracking|menstrua\w*|ovulat\w*)\b/i, 'Tap Cycle at the bottom. If you don\'t see it, turn on period tracking in Me, then Profile.'],

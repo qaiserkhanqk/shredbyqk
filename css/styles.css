@@ -1348,3 +1348,29 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .water-custom input { width: 72px; min-height: 44px; font-size: 16px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 .prayer-line { display: block; margin-top: 4px; color: var(--z1); font-weight: 650; }
 .prayer-set { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.lg-big { font-size: 3.2rem; line-height: 1; }
+.lg-doms { display: flex; flex-direction: column; gap: 8px; }
+.lg-dom { display: grid; grid-template-columns: 1fr 90px 32px; gap: 8px; align-items: center; font-size: .88rem; }
+.lg-dom .bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.lg-dom .bar i { display: block; height: 100%; background: var(--z2); }
+.lg-dom b { text-align: right; }
+.lg-test { border-top: 1px solid var(--line); }
+.lg-test-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; min-height: 48px; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.lg-test-head > span:first-child { display: flex; flex-direction: column; gap: 2px; }
+.lg-test-body { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
+.lg-row { display: flex; gap: 10px; align-items: end; }
+.lg-row .field { flex: 1; } .lg-row .cta { flex: none; width: auto; padding: 0 20px; }
+.lg-blood { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: var(--r-md); border: 1px solid var(--line); }
+.lg-blood.urgent { border-color: #c0392b; background: rgba(192,57,43,.08); }
+.lg-blood.review { border-color: var(--warn, #b9770e); }
+.lg-blood-top { display: flex; justify-content: space-between; gap: 8px; }
+.lg-add { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.season { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.season-macro { display: flex; gap: 4px; }
+.season-block { min-width: 0; padding: 8px 6px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; font-size: .8rem; overflow: hidden; }
+.season-block.on { border-color: var(--z2); background: rgba(var(--z2-rgb), .12); }
+.season-block b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.season-week { display: flex; flex-direction: column; gap: 4px; }
+.season-day { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 8px; background: var(--surface); }
+.season-day.kX { background: rgba(var(--z2-rgb), .16); font-weight: 650; }
+.season-set { display: flex; flex-direction: column; gap: 8px; }

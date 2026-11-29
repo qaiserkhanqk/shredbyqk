@@ -71,6 +71,8 @@ import { initCycle, renderCycle } from './cycle/ui.js';
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as prayer from './prayer.js';
+import * as season from './periodise.js';
+import { initLongevity, renderLongevity } from './longevity-ui.js';
 import * as N from './nutrition.js';
 
 const $ = s => document.querySelector(s);
@@ -127,7 +129,7 @@ function mountOrbs() {
 function tab(id) {
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   const tabFor = id === 'cycle' && !$('#cycleTabBtn').hidden ? 'cycle'
-    : ['body', 'gait', 'scan', 'rehab', 'calm', 'vitals', 'fitage', 'brain', 'quran', 'reader', 'lab', 'combine', 'cycle'].includes(id) ? 'today' : ['board', 'report'].includes(id) ? 'progress' : id; // tools live under Today
+    : ['body', 'gait', 'scan', 'rehab', 'calm', 'vitals', 'fitage', 'longevity', 'brain', 'quran', 'reader', 'lab', 'combine', 'cycle'].includes(id) ? 'today' : ['board', 'report'].includes(id) ? 'progress' : id; // tools live under Today
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
   if (id === 'today') renderToday();
   if (id === 'train') renderPrograms();
@@ -141,6 +143,7 @@ function tab(id) {
   if (id !== 'reader') leaveReader();
   if (id === 'reader') renderReader();
   if (id === 'fitage') renderFitAge();
+  if (id === 'longevity') renderLongevity();
   if (id === 'combine') renderCombine();
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();
@@ -2058,7 +2061,35 @@ $('#cpRound').onclick = () => { if (!cls) return; cls.score++; $('#cpScore').tex
 // Built programs live in S.customPrograms and behave exactly like the built-in ones.
 const programById = id => builtinById(id) || (S.customPrograms || []).find(p => p.id === id) || athleteProgram(id) || null;
 // The Athlete Combine's limiter and movement fixes shape the programme when it's for the same sport and position.
-const athleteProgram = id => { const a = athletes.parseId(id); if (!a) return null; const c = S.combine, f = c?.sport === a.sport && c?.role === a.role ? currentFocus() : null; return athletes.buildProgram(a.sport, a.role, a.phase, LIB, f); };
+// The athlete's season (js/periodise.js): where the phase started, how long it is, match days and a key event.
+function athleteSeason(a = S.athlete) {
+  if (!a) return null;
+  const se = (a.season ||= {}), start = se.start || S.program?.start || Date.now();
+  const plan = season.seasonPlan({ phase: a.phase, start, weeks: +se.weeks || undefined, event: se.event || undefined });
+  return { plan, pos: season.position(plan), start, matchDays: se.matchDays || [], event: se.event || null };
+}
+const limiterKind = f => { const n = (f?.limiter?.name || '').toLowerCase(); return !n ? undefined : /speed|sprint|accel/.test(n) ? 'speed' : /agil|change|cut/.test(n) ? 'agility' : /power|reactive|jump|spring/.test(n) ? 'power' : /aerobic|engine|endur|fitness/.test(n) ? 'engine' : 'strength'; };
+const athleteProgram = id => { const a = athletes.parseId(id); if (!a) return null; const c = S.combine, f = c?.sport === a.sport && c?.role === a.role ? currentFocus() : null;
+  const mine = S.athlete && S.athlete.sport === a.sport && S.athlete.role === a.role && S.athlete.phase === a.phase, se = mine ? athleteSeason() : null;
+  return athletes.buildProgram(a.sport, a.role, a.phase, LIB, f, se ? { block: se.pos.block, week: se.pos.week } : {}); };
+/** The season card on an athlete programme: the season (macro), this block (meso) and this week (micro). */
+function seasonCardHTML(p) {
+  const a = S.athlete; if (!a || !p.athlete || a.sport !== p.athlete.sport || a.role !== p.athlete.role || a.phase !== p.athlete.phase) return '';
+  const se = athleteSeason(), pos = se.pos, b = season.BLOCKS[pos.block], c = S.combine, f = c?.sport === a.sport && c?.role === a.role ? currentFocus() : null;
+  const d = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const weeksToEvent = se.event ? Math.round((se.event - Date.now()) / (7 * 864e5)) : undefined;
+  const nb = season.nextBlock({ phase: a.phase, limiter: limiterKind(f), readiness: S.checkin?.r?.level === 'rest' ? 'recover' : undefined, weeksToEvent, lastBlock: pos.block });
+  const week = season.microcycle({ matchDays: se.matchDays, trainDays: S.plan?.days?.length ? S.plan.days : [1, 3, 5], block: pos.block });
+  const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  return `<div class="season" id="seasonCard"><span class="eyebrow">Your season</span>
+    <div class="season-macro">${se.plan.map((x, i) => `<div class="season-block ${i === pos.index ? 'on' : ''}" style="flex:${x.weeks}"><b>${esc(x.name)}</b><span class="muted small">${x.weeks} wk · ${d(x.start)}</span></div>`).join('')}</div>
+    <p class="small" style="margin:0" id="seasonNow"><b>${esc(b.name)} · week ${pos.week} of ${pos.of}${pos.deload ? ' · deload' : ''}.</b> ${esc(b.emphasis)}. Leave about ${b.rir} reps in the tank. ${esc(pos.deload ? season.DELOAD.note : b.why)}</p>
+    <div class="season-week" id="seasonWeek">${week.map(x => `<div class="season-day k${x.kind}"><b>${x.name.slice(0, 3)}</b><span class="small">${esc(x.text)}${x.md && x.md !== 'MD' ? ` <span class="muted">(${x.md})</span>` : ''}</span></div>`).join('')}</div>
+    <div class="season-set"><span class="small"><b>Match days</b></span><div class="chips-wrap" role="group" aria-label="Match days">${[1, 2, 3, 4, 5, 6, 0].map(n => `<button type="button" class="mchip ${se.matchDays.includes(n) ? 'on' : ''}" data-matchday="${n}" aria-pressed="${se.matchDays.includes(n)}">${DN[n]}</button>`).join('')}</div>
+      <div class="grid2"><label class="field">Weeks in this phase<input id="seasonWeeks" type="number" inputmode="numeric" min="2" max="40" placeholder="${se.plan.reduce((x, y) => x + y.weeks, 0)}" value="${a.season?.weeks || ''}"></label>
+        <label class="field">Key match or event<input id="seasonEvent" type="date" value="${se.event ? new Date(se.event).toISOString().slice(0, 10) : ''}"></label></div></div>
+    <p class="qk-line" style="margin:0" id="seasonNext"><span class="eyebrow">Next block</span> ${esc(season.BLOCKS[nb.block].name)}${nb.deload ? ' (after a deload week)' : ''}. ${esc(nb.reason)}</p></div>`;
+}
 let bd = null, bdDay = 0;
 function openBuilder(p) {
   bd = p ? JSON.parse(JSON.stringify(p)) : builder.blank();
@@ -2134,16 +2165,28 @@ function openAthlete(step = 'sport', pick = {}) {
     <div class="phase-list">${athletes.PHASES.map(ph => `<button type="button" data-phase="${ph.id}" data-psport="${sp.id}" data-prole="${pick.role}"><b>${ph.name}</b><span>${ph.sub} · ${esc(sp.season[ph.id])}</span></button>`).join('')}</div>`);
 }
 $('#athleteBtn').onclick = () => openAthlete('sport');
+$('#rsheetBody').addEventListener('click', e => {
+  const m = e.target.closest('[data-matchday]'); if (!m || !S.athlete) return;
+  const se = (S.athlete.season ||= {}), n = +m.dataset.matchday, md = new Set(se.matchDays || []);
+  md.has(n) ? md.delete(n) : md.size < 3 && md.add(n); se.matchDays = [...md]; persist(); showProgram(S.program?.id && athletes.parseId(S.program.id) ? S.program.id : `ath-${S.athlete.sport}-${S.athlete.role}-${S.athlete.phase}`);
+});
+$('#rsheetBody').addEventListener('change', e => {
+  if (!S.athlete || !['seasonWeeks', 'seasonEvent'].includes(e.target.id)) return;
+  const se = (S.athlete.season ||= {});
+  if (e.target.id === 'seasonWeeks') { const v = Math.round(+e.target.value); se.weeks = v >= 2 && v <= 40 ? v : undefined; }
+  else se.event = e.target.value ? new Date(e.target.value + 'T12:00').getTime() : undefined;
+  persist(); renderToday(); showProgram(`ath-${S.athlete.sport}-${S.athlete.role}-${S.athlete.phase}`);
+});
 // Open a sport screen from an athlete programme.
 $('#rsheetBody').addEventListener('click', e => { const b = e.target.closest('[data-screen]'); if (!b) return; closeSheet(); tab('gait'); const t = document.querySelector(`[data-test="${b.dataset.screen}"]`); t?.click(); if (b.dataset.screen === 'gait') document.querySelector('[data-gmode=run]')?.click(); });
 $('#rsheetBody').addEventListener('click', e => {
   const s1 = e.target.closest('[data-sport]'), r1 = e.target.closest('[data-role]'), p1 = e.target.closest('[data-phase]'), ph = e.target.closest('[data-athphase]');
   if (s1) openAthlete('role', { sport: s1.dataset.sport });
   else if (r1) openAthlete('phase', { sport: r1.dataset.rsport, role: r1.dataset.role });
-  else if (p1) { const id = `ath-${p1.dataset.psport}-${p1.dataset.prole}-${p1.dataset.phase}`; S.athlete = { sport: p1.dataset.psport, role: p1.dataset.prole, phase: p1.dataset.phase }; persist(); showProgram(id); }
+  else if (p1) { const id = `ath-${p1.dataset.psport}-${p1.dataset.prole}-${p1.dataset.phase}`; S.athlete = { sport: p1.dataset.psport, role: p1.dataset.prole, phase: p1.dataset.phase, season: { start: Date.now() } }; persist(); showProgram(id); }
   else if (ph) {
     const a = S.athlete || athletes.parseId(S.program?.id); if (!a) return;
-    const id = `ath-${a.sport}-${a.role}-${ph.dataset.athphase}`; S.athlete = { ...a, phase: ph.dataset.athphase };
+    const id = `ath-${a.sport}-${a.role}-${ph.dataset.athphase}`; S.athlete = { ...a, phase: ph.dataset.athphase, season: { start: Date.now(), matchDays: a.season?.matchDays || [] } };
     // On this programme already: switch phase in place (keeps the training log).
     if (athletes.parseId(S.program?.id)) { S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [] }; renderToday(); renderPrograms(); toast(`Switched to ${athletes.PHASES.find(x => x.id === ph.dataset.athphase).name}.`); }
     persist(); showProgram(id);
@@ -2249,6 +2292,7 @@ function showProgram(id) {
     ${p.gaps ? `<p class="ath-gaps">Evidence note: ${esc(p.gaps)}</p>` : ''}
     ${p.athlete ? `<div class="btn-row">${p.athlete.sport === 'cricket' && /^(fast|allrounder|spin)/.test(p.athlete.role) ? '<button class="ghost" type="button" data-screen="bowl">Check my bowling action</button>' : ''}<button class="ghost" type="button" data-screen="land">Landing test</button>${['football', 'hockey'].includes(p.athlete.sport) ? '<button class="ghost" type="button" data-screen="gait">Running form</button>' : ''}</div>` : ''}
     ${p.athlete ? `<div class="seg" role="group" aria-label="Season phase">${athletes.PHASES.map(ph => `<button type="button" data-athphase="${ph.id}" class="${ph.id === p.athlete.phase ? 'on' : ''}">${ph.name}</button>`).join('')}</div>` : ''}
+    ${seasonCardHTML(p)}
     ${p.plan.map(dd => { const lb = SS.labels(dd.items); return `<div class="prog-day"><h3>${esc(dd.name)} <span class="muted small">· ${esc(dd.focus)}</span></h3><ol>${dd.items.map((it, ix) => `<li>${lb[ix] ? `<span class="ss">${lb[ix]}</span> ` : ''}${esc(LIB[it[0]]?.name || it[0])} <span>${it[1]} × ${esc(it[2])}${it[3] ? ` · rest ${it[3] < 120 ? it[3] + ' s' : it[3] / 60 + ' min'}` : ''}</span>${it[4] ? `<br><span class="muted small">${esc(it[4])}</span>` : ''}</li>`).join('')}</ol></div>`; }).join('')}
     <div class="btn-row"><button class="ghost" type="button" data-progedit="${p.id}">${p.custom ? 'Edit' : 'Copy and edit'}</button>${p.custom && !on ? `<button class="ghost" type="button" data-progdel="${p.id}">Delete</button>` : ''}${on ? '<button class="ghost" type="button" data-progstop>Stop this program</button>' : ''}<button class="cta" type="button" data-progstart="${p.id}">${on ? 'Restart from day 1' : 'Start this program'}</button></div>`);
 }
@@ -3296,6 +3340,7 @@ function applyAbout() {
 initCycle({ root: $('#cycleRoot'), toast });
 
 /* ---------- Boot ---------- */
+initLongevity({ S, persist: () => persist(), toast: m => toast(m) });
 $('#scoreCard').before($('#nextCard')); // Today leads with the one next step (js/today.js), then everything else
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
 if (S.profile.name) {

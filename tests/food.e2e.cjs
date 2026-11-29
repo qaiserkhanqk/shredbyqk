@@ -150,11 +150,14 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('back to English', (await p.textContent('#food h1')) === 'What did you eat?');
 
   // One-tap photo: added straight away, no review step
-  const before = (await rows()).length;
+  // Counted in the saved log, not on screen: the test photo carries its own time of day, so before that time the rows
+  // sit under a later meal (found running at 6:30 am).
+  const logLen = () => p.evaluate(() => window.__shred.S.food.log.length);
+  const before = await logLen();
   await p.evaluate(async () => { (await import('/js/foodphoto.js')).PHOTO_CONFIG.endpoint = '/food-vision'; });
   await p.setInputFiles('#foodPhoto', path.join(ROOT, 'tests/pose.jpg'));
   await p.waitForSelector('#snapUndo', { timeout: 8000 });
-  check('photo: meal added to the log immediately', (await rows()).length === before + 2, `${before} → ${(await rows()).length}`);
+  check('photo: meal added to the log immediately', (await logLen()) === before + 2, `${before} → ${await logLen()}`);
   const names = await p.$$eval('#foodPhotoBox .row b', els => els.map(e => e.textContent));
   check('photo: consensus keeps karahi and naan, drops the one-off raita', names.join() === 'Chicken karahi,Naan', names.join());
   check('photo: remembered style used for karahi (restaurant)', /1 katori \(≈240 g\) · restaurant/.test(await p.textContent('#foodPhotoBox')));
