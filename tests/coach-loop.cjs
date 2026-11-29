@@ -18,15 +18,12 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const set = async fn => { await p.evaluate(fn); await p.evaluate(() => { const S = window.__shred.S; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); await p.reload(); await p.waitForTimeout(700); };
   const noSide = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 
-  // The weekly promise
-  check('a new client is asked how many sessions they promise this week', /promising yourself this week/.test(await text('#commitCard')));
-  await p.click('#commitCard [data-n="4"]'); await p.waitForTimeout(300);
-  check('…picking 4 shows "This week: 0 of 4" with their standing', /This week: 0 of 4/.test(await text('#weekCard')), await text('#weekCard')); // the line under it depends on the day of the week
-  check('…and it is saved', await p.evaluate(() => Object.values(window.__shred.S.commit || {})[0] === 4));
+  // The weekly number: never asked, their usual one, changeable
+  check('a new client is NOT asked for a number: the week card uses their usual one', !(await has('#commitCard')) && /This week: 0 of \d/.test(await text('#weekCard')) && /usual number/i.test(await text('#weekCard')), await text('#weekCard'));
   await p.click('#weekCard [data-life=recommit]'); await p.waitForTimeout(300);
-  check('"Change this week\'s number" asks again', await has('#commitCard'));
-  await p.click('#commitCard [data-n="3"]'); await p.waitForTimeout(300);
-
+  check('"Change this week\'s number" opens the choices in the same card', await has('#weekPick [data-n="4"]'));
+  await p.click('#weekPick [data-n="3"]'); await p.waitForTimeout(300);
+  check('…picking 3 shows "This week: 0 of 3" and saves it for this week', /This week: 0 of 3/.test(await text('#weekCard')) && await p.evaluate(() => Object.values(window.__shred.S.commit || {})[0] === 3), await text('#weekCard'));
   // Sessions logged → progress and no comeback card; then days off → the way back
   await set(() => { const S = window.__shred.S, now = Date.now(); S.sessions = [{ at: now - 3600e3, ex: 'squat', kg: 60, reps: 5, good: 5 }]; });
   check('a session today counts: "1 of 3", no comeback card', /This week: 1 of 3/.test(await text('#weekCard')) && !(await has('#comebackCard')), await text('#weekCard'));
@@ -49,9 +46,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
 
   // Heavier client, losing weight
   await set(() => { const S = window.__shred.S; Object.assign(S.profile, { sex: 'male', age: 35, heightCm: 175, weightKg: 118, goal: 'lose', dietGoal: 'lose', doctorAck: 0, lowImpact: undefined }); (S.food ||= {}).hunger = []; });
-  check('BMI 38: "Before you start: see your doctor", with the joint-friendly training note', /see your doctor/.test(await text('#doctorCard')) && /joint-friendly/.test(await text('#doctorCard')), await text('#doctorCard'));
-  await p.click('#doctorCard [data-life=docack]'); await p.waitForTimeout(300);
-  check('…it goes once they say they have', !(await has('#doctorCard')));
+  check('BMI 38: no "see your doctor first" card (they have already spoken to their doctor)', !(await has('#doctorCard')));
   check('the weekly hunger question shows while losing weight', /How hungry have you been/.test(await text('#hungerCard')));
   await set(() => { const S = window.__shred.S; S.food.hunger = [{ at: Date.now() - 7.5 * 864e5, level: 4 }]; });
   const before = await p.evaluate(() => +window.__shred.S.profile.kcalAdjust || 0);

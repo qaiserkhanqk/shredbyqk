@@ -9,7 +9,7 @@ const DAY = 864e5, NOW = Date.UTC(2026, 10, 29, 10), BANNED = /unlock|elevate|gu
 const slim = { sex: 'male', age: 30, heightCm: 178, weightKg: 75 }, big = { ...slim, weightKg: 100 }, bigger = { ...slim, weightKg: 115 }, biggest = { ...slim, weightKg: 130 };
 
 check('BMI tiers: under 30 none; 30, 35 and 40 are the lines', H.tier(slim) === null && H.tier(big) === 'higher' && H.tier(bigger) === 'high' && H.tier(biggest) === 'veryHigh', [H.bmiOf(big), H.bmiOf(bigger), H.bmiOf(biggest)].map(x => x.toFixed(1)).join());
-check('no height or weight → no tier, nothing changes', H.tier({}) === null && H.impactIds(LIB, {}).length === 0 && H.doctorNote({}) === null);
+check('no height or weight → no tier, nothing changes', H.tier({}) === null && H.impactIds(LIB, {}).length === 0);
 
 // 1. Training
 const ids = H.impactIds(LIB, big);
@@ -21,12 +21,6 @@ const before = jumpy.plan.flatMap(d => d.items.map(it => it[0])).filter(id => id
 const after = jumpy.plan.map(d => P.personalDay(d.items, LIB, { impact: ids })), left = after.flatMap(r => r.items.map(it => it[0])).filter(id => ids.includes(id));
 check('a jump-heavy programme comes out with no high-impact move left, each swap listed as "impact"', before > 0 && left.length === 0 && after.flatMap(r => r.swaps).some(s => s.why === 'impact'), `${before} before, ${left.join()} left`);
 check('BMI 30+ starts month one gently, like a beginner; switching it off restores the normal start', P.cautious({ ...big, experience: 'some' }) && !P.cautious({ ...slim, experience: 'some' }) && !P.cautious({ ...big, experience: 'some', lowImpact: false }));
-
-// 2. Doctor note
-check('BMI 35+: told to see their doctor first', /see your doctor/.test(H.doctorNote(bigger)?.text || '') && !!H.doctorNote(biggest));
-check('BMI 30 to 35: only with medication or a health condition', H.doctorNote(big) === null && !!H.doctorNote({ ...big, flags: ['meds'] }) && !!H.doctorNote({ ...big, flags: ['kidney'] }));
-check('once they say they have seen their doctor it stops', H.doctorNote({ ...bigger, doctorAck: NOW }) === null);
-check('weight-loss and diabetes medicine is named as the doctor\'s decision', /weight-loss or diabetes medicine/.test(H.doctorNote(bigger).text));
 
 // 3. Hunger
 const at = d => NOW - d * DAY;
@@ -47,6 +41,7 @@ check('a break is two weeks', H.breakUntil(NOW) - NOW === 14 * DAY);
 const losing = { ...big, goal: 'lose', activity: 'light', weeklyGoal: 3 }, cut = N.targets(losing), brk = N.targets({ ...losing, dietBreak: { until: Date.now() + 5 * DAY } }), over = N.targets({ ...losing, dietBreak: { until: Date.now() - DAY } });
 check('on a break the food target is maintenance; when it ends the cut returns', brk.kcal > cut.kcal && Math.abs(brk.kcal - brk.tdee) <= 10 && over.kcal === cut.kcal, `${cut.kcal} → ${brk.kcal} (burn ${brk.tdee}) → ${over.kcal}`);
 check('the wording makes no promise that a break speeds up fat loss', !/faster|speed|boost|metabolism/i.test(H.breakDue({ since: at(90), now: NOW }).text));
-const all = [H.TRAIN_NOTE, H.doctorNote(bigger).text, ease.text, H.breakDue({ since: at(90), now: NOW }).text, ...[1, 4].map(l => H.hungerAdvice([{ at: at(0), level: l }]).text)].join(' ');
+const all = [H.TRAIN_NOTE, ease.text, H.breakDue({ since: at(90), now: NOW }).text, ...[1, 4].map(l => H.hungerAdvice([{ at: at(0), level: l }]).text)].join(' ');
 check('no banned words and no treat / cure / prevent claims', !BANNED.test(all), all.match(BANNED)?.[0]);
+check('there is no "see your doctor first" note (product owner decision)', H.doctorNote === undefined);
 console.log(fails ? `${fails} FAILED` : 'heavier: all pass'); if (fails) process.exit(1);

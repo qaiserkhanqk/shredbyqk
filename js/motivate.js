@@ -16,12 +16,13 @@ export function trainedDays(S = {}, now = Date.now()) {
 }
 const inWeek = (days, t) => { const a = weekStart(t), b = a + 7 * DAY; return days.filter(d => d >= a && d < b).length; };
 
-/* ---------- The weekly promise ---------- */
+/* ---------- The weekly number ---------- */
 export const COMMIT_CHOICES = [2, 3, 4, 5, 6];
-export const targetFor = (S, now = Date.now()) => +S.commit?.[weekKey(now)] || null;
-/** Ask at the start of each week (any day, until answered), once they have signed up. */
-export const commitDue = (S, now = Date.now()) => !!S.profile?.startedAt && !targetFor(S, now);
-export const commitAsk = S => ({ text: 'How many sessions are you promising yourself this week?', suggest: Math.max(2, Math.min(6, +S.profile?.weeklyGoal || +S.profile?.trainDays || 3)) });
+/** Their usual number of sessions a week (from sign-up), 3 if unknown. */
+export const usual = S => Math.max(1, Math.min(7, +S.profile?.weeklyGoal || +S.profile?.trainDays || 3));
+/** This week's number: what they set for this week, otherwise their usual one. It is never asked for. */
+export const targetFor = (S, now = Date.now()) => +S.commit?.[weekKey(now)] || usual(S);
+export const isOwn = (S, now = Date.now()) => !!S.commit?.[weekKey(now)];
 export function commit(S, n, now = Date.now()) { const k = Math.max(1, Math.min(7, Math.round(n))); (S.commit ||= {})[weekKey(now)] = k; return k; }
 
 /**
@@ -30,7 +31,7 @@ export function commit(S, n, now = Date.now()) { const k = Math.max(1, Math.min(
  * state: 'kept' | 'ahead' | 'onTrack' | 'tight' (must train every remaining day) | 'short' (cannot all fit now) | 'none'
  */
 export function weekStatus(S, now = Date.now()) {
-  const target = targetFor(S, now); if (!target) return { target: null, state: 'none' };
+  const target = targetFor(S, now);
   const days = trainedDays(S, now), done = inWeek(days, now), left = Math.max(0, target - done);
   const trainedToday = days.includes(startOfDay(now)), daysLeft = 7 - ((new Date(now).getDay() + 6) % 7) - (trainedToday ? 1 : 0);
   const s = n => `${n} session${n === 1 ? '' : 's'}`;

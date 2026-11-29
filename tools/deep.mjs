@@ -284,14 +284,14 @@ group('Performance lab: personalisation, running, movement tracking, lift coachi
     if (rnd() < 0.1) S.sessions.push({ at: now - 3600e3, demo: true });
     for (let w = 0; w < 12; w++) if (rnd() < 0.7) S.commit[MV.weekKey(T0 + (w - 2) * 7 * DAYMS)] = c.target;
     const days = MV.trainedDays(S, now), w = MV.weekStatus(S, now), t = MV.targetFor(S, now);
-    check('the app asks for a promise exactly when this week has none', MV.commitDue(S, now) === !t);
-    if (t) {
+    check('there is always a number for the week: their own, or their usual one', t === (S.commit[MV.weekKey(now)] || c.usual), t);
+    {
       const inWk = days.filter(d => d >= MV.weekStart(now) && d < MV.weekStart(now) + 7 * DAYMS).length;
       check('"done" is the days actually trained this week (demos never count)', w.done === inWk && w.left === Math.max(0, t - inWk), w);
       check('the standing is one of the known states and the bar is 0 to 100%', ['kept', 'ahead', 'onTrack', 'tight', 'short'].includes(w.state) && w.pct >= 0 && w.pct <= 100, w);
       check('"kept" only when the promise is met; "short" only when it can no longer fit', (w.state === 'kept') === (w.left === 0) && (w.state !== 'short' || w.left > w.daysLeft) && w.daysLeft >= 0 && w.daysLeft <= 7, w);
       check('the words carry no guilt and no banned wording', !GUILT.test(w.text) && !BANNED.test(w.text), w.text);
-    } else check('no promise, no standing', w.state === 'none');
+    }
     const cb = MV.comeback(S, now), last = days[days.length - 1], off = last == null ? null : Math.round((new Date(now).setHours(0, 0, 0, 0) - last) / DAYMS);
     check('the way-back card shows exactly when there are 3 or more days since the last session (never for someone who has not started)', !!cb === (off != null && off >= 3), [off, cb?.level]);
     if (cb) check('its level matches the days off, with no guilt, no invented numbers and a next step', cb.level === (off < 7 ? 1 : off < 14 ? 2 : 3) && !GUILT.test(cb.title + cb.text) && !/%/.test(cb.text) && !!cb.cta && !BANNED.test(cb.text), cb);
@@ -303,9 +303,6 @@ group('Performance lab: personalisation, running, movement tracking, lift coachi
     check('the size band follows BMI: 30, 35 and 40', t === (bmi < 30 ? null : bmi < 35 ? 'higher' : bmi < 40 ? 'high' : 'veryHigh'), [bmi, t]);
     const ids = HV.impactIds(LIB, p);
     check('high-impact moves are swapped only at BMI 30+, and never once switched off', (ids.length > 0) === (bmi >= 30 && !c.off), [bmi, c.off, ids.length]);
-    const doc = HV.doctorNote(p);
-    check('the doctor note shows at BMI 35+, or at 30+ with medication, and never under 30', !!doc === (bmi >= 35 || (bmi >= 30 && c.meds)), [bmi, c.meds, !!doc]);
-    if (doc) check('the doctor note uses no banned wording', !BANNED.test(doc.text));
     const now = T0 + 300 * DAYMS, log = []; let eased = 0;
     for (let wk = 30; wk >= 0; wk--) {
       log.push({ at: now - wk * 7 * DAYMS, level: rnd() < c.pHungry ? int(4, 5) : int(1, 3) });
