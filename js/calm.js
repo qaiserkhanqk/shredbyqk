@@ -100,7 +100,7 @@ function askBefore() {
   const g = GOAL[goalId], p = prefs();
   openSheet(`<div><span class="eyebrow">${esc(g.name)} · ${p.minutes} min</span><h2 class="display h2" id="calmSheetTitle" style="margin-top:6px;font-size:1.3rem">How tense do you feel right now?</h2></div>
     ${scale('cBefore')}
-    ${p.tones !== 'off' && p.mode === 'binaural' ? '<p class="muted small" style="margin:0">Headphones in for the background tone. Keep the volume low.</p>' : ''}
+    ${p.tones !== 'off' ? `<p class="muted small" style="margin:0">${p.mode === 'binaural' && !g.pulse ? 'Headphones in for the background tone. ' : ''}Keep the volume low. If pulsing sounds or lights have ever caused you a seizure, turn the tone off.</p>` : ''}
     <button class="linkbtn" type="button" id="cGo">Skip and start</button>`);
   const start = async before => {
     unlockAudio(); // inside the tap: phones only allow sound that a tap started
@@ -119,7 +119,7 @@ function askBefore() {
 function showSupport(onContinue) {
   openSheet(`<div><span class="eyebrow" style="color:var(--warn)">You don't have to handle this alone</span><h2 class="display h2" id="calmSheetTitle" style="margin-top:6px;font-size:1.3rem">Get support now</h2></div>
     <div class="finding"><b>If you might hurt yourself or someone else, or you feel unsafe, call your emergency number now.</b>
-      <p>UK: 999, or Samaritans on 116 123 (free, 24/7). US: 988. Pakistan: 1122 or 15. Anywhere else: find a free helpline at findahelpline.com.</p></div>
+      <p>UAE: 998 for an ambulance, 999 for police. Pakistan: 1122 for an ambulance, 15 for police. UK: 999, or Samaritans on 116 123 (free, 24/7). US: 988. Anywhere else: find a free helpline at findahelpline.com.</p></div>
     <p class="muted small" style="margin:0">Sukoon is a short calming exercise. It isn't treatment for an anxiety disorder, depression or panic attacks. If you feel like this often, please talk to your doctor. Seeking treatment is part of tawakkul, not a lack of it: "Make use of medical treatment, for Allah has not made a disease without appointing a remedy for it." (Sunan Abi Dawud 3855)</p>
     <div class="btn-row"><a class="ghost" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline</a>${onContinue ? '<button class="cta" type="button" id="cCont">Continue to breathing</button>' : '<button class="cta" type="button" id="cCont">Close</button>'}</div>`);
   $('#cCont').onclick = () => { closeSheet(); onContinue?.(); };
@@ -155,7 +155,7 @@ function breathe() {
   const { g, p } = run;
   const cue = p.cue !== false, still = reducedMotion();
   setStep('breathe', `${g.name} · step 1 of 3`, cue ? 'Breathe with the sound, eyes closed if you like' : 'Breathe with the circle');
-  if (p.tones !== 'off') run.tonesOn = tones.start({ beat: g.beat, carrier: g.carrier, mode: p.mode, volume: 0.6 });
+  if (p.tones !== 'off') run.tonesOn = tones.start({ beat: g.beat, carrier: g.carrier, mode: g.pulse ? 'isochronic' : p.mode, volume: 0.6 }); // g.pulse: too fast to hear as a binaural beat
   const total = p.minutes * 60, start = performance.now(), pat = PATTERNS[p.breath] || PATTERNS.slow, sigh = pat === PATTERNS.sigh;
   const WORD = { in: sigh ? 'Breathe in through your nose' : 'Breathe in', top: 'Top up: one more short breath in', out: sigh ? 'Long, slow breath out' : 'Breathe out' };
   let phase = null;

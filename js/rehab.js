@@ -81,6 +81,9 @@ export function emergencyInfo({ timeZone, lang } = {}) {
   if (tz === 'Asia/Dubai' || /-AE$/i.test(lg)) return { region: 'UAE', number: '998',
     text: 'Call 998 for an ambulance (999 is police), or go to the nearest emergency department. Don\'t exercise.',
     urgent: `See a doctor today: a same-day GP appointment or an urgent care clinic. ${doctorToday}`, numberNote: 'UAE ambulance. 999 is police.' };
+  if (tz === 'Asia/Karachi' || /-PK$/i.test(lg)) return { region: 'Pakistan', number: '1122',
+    text: 'Call 1122 for an ambulance (Rescue 1122; 15 is police), or go to the nearest emergency department. Don\'t exercise.',
+    urgent: `See a doctor today. ${doctorToday}`, numberNote: 'Pakistan ambulance (Rescue 1122). 15 is police.' };
   if (tz === 'Europe/London' || /-GB$/i.test(lg)) return { region: 'UK', number: '999',
     text: 'Call 999 or go to A&E. Don\'t exercise.',
     urgent: `Contact your GP for a same-day appointment, or NHS 111. ${doctorToday}`, numberNote: 'UK emergency number.' };
@@ -88,7 +91,7 @@ export function emergencyInfo({ timeZone, lang } = {}) {
     text: 'Call 911 or go to the emergency room. Don\'t exercise.',
     urgent: `See a doctor today: your doctor or an urgent care clinic. ${doctorToday}`, numberNote: 'US and Canada emergency number.' };
   return { region: null, number: null,
-    text: 'Call your local emergency number (998 ambulance in the UAE, 999 in the UK, 911 in the US, 112 in the EU) or go to an emergency department. Don\'t exercise.',
+    text: 'Call your local emergency number (998 ambulance in the UAE, 1122 in Pakistan, 999 in the UK, 911 in the US, 112 in the EU) or go to an emergency department. Don\'t exercise.',
     urgent: `See a doctor today: a same-day appointment or an urgent care clinic. ${doctorToday}`, numberNote: '' };
 }
 

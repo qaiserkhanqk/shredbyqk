@@ -9,7 +9,7 @@
 import * as N from './nutrition.js';
 import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal } from './foodphoto.js';
 import { searchPlaces, allPlaces, itemNutrition, suggestDish } from './menus.js';
-import { weekReport, reportText, waterGoal, dayKey } from './weekly.js';
+import { weekReport, reportText, waterGoal, dayKey, fmtL, litres, WATER_UNIT_L } from './weekly.js';
 import { parseMeal, looksLikeMeal, bestTranscript } from './foodtext.js';
 import { askText } from './foodphoto.js';
 import { lookupBarcode, loadSaved, canScan, scanFrom } from './barcode.js';
@@ -122,6 +122,8 @@ export function initFood(c) {
     if (pi) { const i = PROTEIN_BY_ID[pi.dataset.pidea]; if (i) { addEntry(i.ref, { ...defaultOpts(i.ref), ...i.opts }, 'idea'); renderFood(); ctx.toast(`${i.label} added`); } return; }
     const w = e.target.closest('[data-water]');
     if (w) { const k = dayKey(Date.now()), W = F().water; W[k] = Math.max(0, (W[k] || 0) + +w.dataset.water); ctx.persist(); renderFood(); }
+    // Any amount in litres ("0.75"): stored in 250 ml units like the buttons.
+    if (e.target.closest('[data-wateradd]')) { const L = parseFloat($('#waterCustom')?.value); if (L > 0 && L <= 5) { const k = dayKey(Date.now()), W = F().water; W[k] = Math.min(60, (W[k] || 0) + L / WATER_UNIT_L); ctx.persist(); renderFood(); } else ctx.toast('Type the litres you drank, like 0.5 or 1.'); }
   };
   $('#foodWeek').onclick = onWeekClick;
   $('#foodWeight').onclick = onWeightClick;
@@ -284,9 +286,11 @@ export function renderFood() {
     ${pn ? `<div class="pnudge"><span class="small"><b>${tr('Protein left')} ${pn.left} g.</b> ${tr('One tap:')}</span><div class="chips-scroll">${pn.ideas.map(i => `<button type="button" class="mchip" data-pidea="${i.id}">${esc(i.label)} · ${i.protein} g</button>`).join('')}</div></div>` : ''}
     <div class="grid2">${bar(tr('Carbs'), d.carbs, t?.carbs, 'g')}${bar(tr('Fat'), d.fat, t?.fat, 'g')}</div>
     ${bar(tr('Fibre'), fibre, t ? fibreTarget(t.kcal) : fibreTarget(2000), 'g')}
-    ${today ? `<div class="water"><div><span class="eyebrow">${tr('Water')}</span><div class="glasses" aria-label="${glasses} of ${wGoal} glasses">${Array.from({ length: Math.max(wGoal, glasses) }, (_, i) => `<i class="${i < glasses ? 'on' : ''}"></i>`).join('')}</div>
-      <span class="muted small"><span class="data">${glasses} / ${wGoal}</span> ${tr('glasses')}${trainedToday ? ` (${tr('training day')})` : ''}</span></div>
-      <div class="water-btns"><button type="button" class="iconbtn" data-water="-1" aria-label="Remove a glass">−</button><button type="button" class="iconbtn plus" data-water="1" aria-label="Add a glass of water">+</button></div></div>
+    ${today ? `<div class="water water-l"><div class="water-top"><span class="eyebrow">${tr('Water')}</span><span class="data" id="waterNow">${fmtL(glasses)} / ${fmtL(wGoal)}</span></div>
+      <div class="bar water-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${litres(wGoal)}" aria-valuenow="${litres(glasses)}" aria-label="Water today, in litres"><i style="width:${Math.min(100, Math.round(glasses / wGoal * 100))}%"></i></div>
+      ${trainedToday ? `<span class="muted small">${tr('training day')}: half a litre more</span>` : ''}
+      <div class="water-btns"><button type="button" class="ghost" data-water="-1" aria-label="Remove 250 millilitres">−250 ml</button><button type="button" class="ghost plus" data-water="1" aria-label="Add 250 millilitres of water">+250 ml</button><button type="button" class="ghost plus" data-water="2" aria-label="Add 500 millilitres of water">+500 ml</button>
+        <label class="water-custom"><input id="waterCustom" type="number" inputmode="decimal" min="0.05" max="5" step="0.05" placeholder="L" aria-label="Litres to add"><button type="button" class="ghost" data-wateradd>Add</button></label></div></div>
     <div class="water steps"><div><span class="eyebrow">${tr('Steps today')}</span><span class="muted small">${tr(canSyncSteps() ? 'From your phone’s health app' : 'From your phone’s health app or watch')}</span></div>
       ${canSyncSteps() ? `<div class="water-btns"><b class="num">${fmt(F().steps[dayKey(Date.now())] || 0)}</b><button type="button" class="ghost" id="stepsSync">Sync</button></div>`
         : `<input id="stepsToday" type="number" inputmode="numeric" placeholder="e.g. 6500" value="${F().steps[dayKey(Date.now())] || ''}" aria-label="Steps today">`}</div>` : ''}
@@ -734,7 +738,7 @@ function renderWeek() {
   if (!r.enough) { el.innerHTML = `<div class="card-head"><div><span class="eyebrow">Your week</span><h2 class="display h2">QK's food report</h2></div></div><p class="muted small" style="margin:0">${esc(r.line)}</p>`; return; }
   const A = r.avg;
   el.innerHTML = `<div class="card-head"><div><span class="eyebrow">Your week · ${r.logged} days logged</span><h2 class="display h2">${tr("QK's food report")}</h2></div></div>
-    <div class="wk-stats"><div><b class="num">${fmt(A.kcal)}</b><span>kcal / day</span></div><div><b class="num">${fmt(A.protein)}</b><span>protein g</span></div><div><b class="num">${fmt(A.vegFruit)}</b><span>veg + fruit g</span></div><div><b class="num">${r.water.avg === null ? '–' : fmt(r.water.avg)}</b><span>glasses</span></div></div>
+    <div class="wk-stats"><div><b class="num">${fmt(A.kcal)}</b><span>kcal / day</span></div><div><b class="num">${fmt(A.protein)}</b><span>protein g</span></div><div><b class="num">${fmt(A.vegFruit)}</b><span>veg + fruit g</span></div><div><b class="num">${r.water.avg === null ? '–' : litres(r.water.avg).toLocaleString('en', { maximumFractionDigits: 1 })}</b><span>litres water</span></div></div>
     <div class="wk-block"><span class="eyebrow">${tr('Went well')}</span><ul class="wins">${r.wins.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>
     ${r.focus.length ? `<div class="wk-block"><span class="eyebrow">${tr('For next week')}</span>${r.focus.map(f => `<div class="focus"><b>${esc(f.title)}</b><p>${esc(f.why)}</p><p class="tip">${esc(f.tip)}</p>${f.nutrients ? `<div class="nut">${f.nutrients.map(n => `<span class="ftag">${esc(n)}</span>`).join('')}</div>` : ''}</div>`).join('')}</div>` : ''}
     ${r.notes.length ? `<div class="wk-block"><span class="eyebrow">${tr('Worth knowing')}</span>${r.notes.map(n => `<p class="muted small" style="margin:4px 0 0">${esc(n)}</p>`).join('')}</div>` : ''}

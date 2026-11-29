@@ -5,51 +5,53 @@
 //  1. Slow breathing at ~6 breaths/min raises vagal (parasympathetic) activity and heart-rate variability.
 //  2. Listening to Quran recitation lowered anxiety in most of the trials in a 28-study review (Ghiasi & Keramat 2018).
 //  3. Binaural beats: medium effect on anxiety in meta-analyses (Garcia-Argibay 2019, g = 0.45; Xiong 2025).
-//  4. Specific "healing" frequencies (432 Hz, 528 Hz, 7.83 Hz): small pilots only. Shown as weak in the app.
+//  4. Specific "healing" frequencies (432 Hz, 528 Hz, 7.83 Hz): no human trials. Not used (2026-11-29 audit).
 // No hadith or verse assigns a frequency to a surah. The pairings below match a surah's MEANING to a goal.
 
 export const SURAH = { 1: 'Al-Fatiha', 3: 'Al Imran', 30: 'Ar-Rum', 49: 'Al-Hujurat', 55: 'Ar-Rahman', 67: 'Al-Mulk', 94: 'Ash-Sharh', 96: 'Al-Alaq', 113: 'Al-Falaq', 114: 'An-Nas' };
 export const AYAH_COUNT = { 1: 7, 3: 200, 30: 60, 49: 18, 55: 78, 67: 30, 94: 8, 96: 19, 113: 5, 114: 6 };
 
 export const EVIDENCE = {
-  moderate: 'Binaural beats reduced anxiety with a medium effect in meta-analyses of 15–22 trials. Effects vary between people.',
-  weak: 'Only small pilot studies. Treat this tone as a preference, not a treatment. The breathing and the recitation carry the evidence.',
+  // 2026-11-29 evidence audit (docs/research/mind-brain-2026-11-29.md): the anxiety trials are mostly before surgery or
+  // dental work and disagree a lot (a 2026 trial found no effect), so "moderate" is said carefully and only for anxiety.
+  moderate: 'In trials, mostly before surgery or dental work, binaural beats lowered anxiety a little to moderately. Results vary a lot between studies and people.',
+  weak: 'Not tested for this in proper trials. Treat this tone as a preference. The breathing and the recitation carry the evidence.',
 };
 
 const BAND = f => f < 4 ? 'Delta' : f < 8 ? 'Theta' : f < 13 ? 'Alpha' : f < 30 ? 'Beta' : 'Gamma';
 
 // beat = brainwave band the tone pulses at; carrier = the audible pitch.
 export const GOALS = [
-  { id: 'anxiety', name: 'Anxiety', blurb: 'Racing thoughts, tight chest', beat: 6, carrier: 200, evidence: 'moderate',
+  { id: 'anxiety', name: 'Anxiety', blurb: 'Racing thoughts, tight chest', beat: 6, carrier: 300, evidence: 'moderate',
     passages: [[94, 1, 8]], key: '94:5–6', meaning: 'So surely with hardship comes ease. Surely with hardship comes ease.',
     dua: { t: "Allahumma inni a'udhu bika minal-hammi wal-hazan, wal-'ajzi wal-kasal, wal-bukhli wal-jubn, wa dala'id-dayni wa ghalabatir-rijal.",
       m: 'O Allah, I seek refuge in You from worry and grief, from weakness and laziness, from miserliness and cowardice, from the burden of debt and from being overpowered by men.', src: 'Sahih al-Bukhari 6369' } },
-  { id: 'reset', name: 'Mind reset', blurb: 'Overloaded, need a pause', beat: 10, carrier: 200, evidence: 'moderate',
+  { id: 'reset', name: 'Mind reset', blurb: 'Overloaded, need a pause', beat: 10, carrier: 300, evidence: 'weak',
     passages: [[55, 1, 13]], key: '55:13', meaning: 'Which, then, of the favours of your Lord will you both deny?',
     dua: { t: "Hasbunallahu wa ni'mal-wakil.", m: 'Allah is sufficient for us, and He is the best disposer of affairs.', src: "Quran 3:173" } },
-  { id: 'anger', name: 'Anger', blurb: 'Heated, about to react', beat: 10, carrier: 200, evidence: 'moderate',
+  { id: 'anger', name: 'Anger', blurb: 'Heated, about to react', beat: 10, carrier: 300, evidence: 'weak',
     passages: [[3, 133, 134]], key: '3:134', meaning: '…those who restrain their anger and pardon people. And Allah loves those who do good.',
     dua: { t: "A'udhu billahi minash-shaytanir-rajim.", m: 'I seek refuge in Allah from Satan, the outcast.', src: 'Sahih al-Bukhari 6115',
       also: 'If you are standing, sit down. If anger still does not leave, lie down. (Sunan Abi Dawud 4782)' } },
-  { id: 'envy', name: 'Jealousy', blurb: 'Comparing, feeling envious', beat: 6, carrier: 200, evidence: 'moderate',
+  { id: 'envy', name: 'Jealousy', blurb: 'Comparing, feeling envious', beat: 6, carrier: 300, evidence: 'weak',
     passages: [[113, 1, 5], [114, 1, 6]], key: '113:5', meaning: '…and from the evil of an envier when he envies.',
     dua: { t: "Ma sha'Allah, la quwwata illa billah.", m: 'What Allah wills. There is no power except with Allah.', src: 'Quran 18:39',
       also: 'When you admire what someone else has, ask Allah to bless it for them. (Sunan Ibn Majah 3509)' } },
-  { id: 'backbiting', name: 'Backbiting', blurb: 'After gossip or harsh words', beat: 10, carrier: 200, evidence: 'moderate',
+  { id: 'backbiting', name: 'Backbiting', blurb: 'After gossip or harsh words', beat: 10, carrier: 300, evidence: 'weak',
     passages: [[49, 11, 12]], key: '49:12', meaning: '…and do not spy on one another, and do not backbite one another.',
     dua: { t: "Subhanaka Allahumma wa bihamdik, ash-hadu an la ilaha illa ant, astaghfiruka wa atubu ilayk.",
       m: 'Glory be to You, O Allah, and praise. I bear witness that there is no god but You. I seek Your forgiveness and turn to You in repentance.', src: "Jami' at-Tirmidhi 3433" } },
-  { id: 'focus', name: 'Focus & study', blurb: 'Before reading or work', beat: 40, carrier: 200, evidence: 'weak',
+  { id: 'focus', name: 'Focus & study', blurb: 'Before reading or work', beat: 40, carrier: 400, pulse: true, evidence: 'weak',
     passages: [[96, 1, 5]], key: '96:1–5', meaning: 'Read in the name of your Lord who created… Read, and your Lord is the Most Generous, who taught by the pen, taught man what he did not know.',
     dua: { t: "Rabbi zidni 'ilma.", m: 'My Lord, increase me in knowledge.', src: 'Quran 20:114' } },
   { id: 'sleep', name: 'Deep sleep', blurb: 'Winding down in bed', beat: 2, carrier: 160, evidence: 'weak',
     passages: [[67, 1, 30]], key: '67:1', meaning: 'Blessed is He in whose hand is the dominion, and He has power over all things.',
     dua: { t: 'Bismika Allahumma amutu wa ahya.', m: 'In Your name, O Allah, I die and I live.', src: 'Sahih al-Bukhari 6324',
       also: 'The Prophet ﷺ recited Al-Mulk before sleeping (Tirmidhi 2892), and Al-Ikhlas, Al-Falaq and An-Nas (Bukhari 5017).' } },
-  { id: 'love', name: 'Love & connection', blurb: 'Softening the heart toward family', beat: 7.83, carrier: 528, evidence: 'weak',
+  { id: 'love', name: 'Love & connection', blurb: 'Softening the heart toward family', beat: 10, carrier: 300, evidence: 'weak',
     passages: [[30, 21, 21]], key: '30:21', meaning: 'And of His signs is that He created for you spouses from among yourselves so that you may find tranquillity in them, and He placed between you affection and mercy.',
     dua: { t: "Rabbana hab lana min azwajina wa dhurriyyatina qurrata a'yun.", m: 'Our Lord, grant us from our spouses and children the comfort of our eyes.', src: 'Quran 25:74' } },
-  { id: 'healing', name: 'Healing (shifa)', blurb: 'When unwell or in pain', beat: 7.83, carrier: 432, evidence: 'weak',
+  { id: 'healing', name: 'Comfort when unwell', blurb: 'When unwell or in pain', beat: 10, carrier: 300, evidence: 'weak',
     passages: [[1, 1, 7]], key: '17:82', why: true, meaning: 'And We send down of the Quran that which is healing and mercy for the believers.',
     dua: { t: "Allahumma Rabban-nas, adhhibil-ba's, ishfi antash-Shafi, la shifa'a illa shifa'uk, shifa'an la yughadiru saqama.",
       m: 'O Allah, Lord of mankind, remove the harm and heal, You are the Healer. There is no healing but Yours, a healing that leaves no illness.', src: 'Sahih al-Bukhari 5743',

@@ -106,7 +106,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 
   // Water
   await p.click('#foodToday [data-water="1"]'); await p.click('#foodToday [data-water="1"]');
-  check('water taps count glasses', /2 \/ 11 glasses/.test(await p.textContent('#foodToday')));
+  check('water is in litres: two +250 ml taps → 0.5 L of 2.75 L', /0\.5 L \/ 2\.75 L/.test(await p.textContent('#waterNow')), await p.textContent('#waterNow'));
+  await p.click('#foodToday [data-water="2"]'); await p.fill('#waterCustom', '0.75'); await p.click('#foodToday [data-wateradd]');
+  check('water: +500 ml and a typed 0.75 L add up (1.75 L)', /1\.75 L \/ 2\.75 L/.test(await p.textContent('#waterNow')), await p.textContent('#waterNow'));
 
 
   // Type (or say) the whole meal

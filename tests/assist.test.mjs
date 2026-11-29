@@ -85,5 +85,14 @@ check('sleep 7, stress 5 → nothing to say', !notes({ mind: { at: 1, sleep: 7, 
 const hab = notes({ usual: { meal: 'Breakfast', names: ['Chai', 'Paratha'] } });
 check('food memory: offers their usual breakfast once a day', hab.some(x => x.kind === 'habit' && /usually have chai and paratha at breakfast/.test(x.text) && /add chai and paratha/.test(x.text)));
 check('…and not again the same day', notes({ usual: { meal: 'Breakfast', names: ['Chai'] } }, new Set(hab.map(x => x.key))).filter(x => x.kind === 'habit').length === 0);
+// Prayer times and water
+check('"prayer times" → prayer', I('prayer times') === 'prayer' && I('when is maghrib') === 'prayer' && I('namaz ka waqt') === 'prayer' && I('iftar time?') === 'prayer');
+check('"what\'s for iftar" is still about food', I("what's for iftar") === 'food');
+const pr = answer('prayer', { ...ctx, prayer: { city: 'Dubai', ramadan: true, list: [{ name: 'Fajr', time: '5:24 am' }, { name: 'Maghrib', time: '5:31 pm' }], next: { name: 'Asr', time: '3:08 pm', in: 'in 38 min' }, suhoor: '5:24 am', iftar: '5:31 pm' } });
+check('prayer reply: today\'s times, suhoor and iftar in Ramadan, and the next one', /Fajr 5:24 am/.test(pr.reply) && /Iftar 5:31 pm/.test(pr.reply) && /Next: Asr 3:08 pm, in 38 min/.test(pr.reply), pr.reply);
+check('prayer times off → says how to turn them on', /Me, then Profile/.test(answer('prayer', { ...ctx, prayer: null }).reply));
+const at15 = new Date(2026, 10, 28, 16);
+check('water: far behind in the afternoon → one gentle nudge, in litres', notes({ now: at15, water: { litres: 0.5, goalL: 2.75 } }).some(x => /0\.5 L of water/.test(x.text) && /2\.75 L/.test(x.text)));
+check('water: on track, or still morning → no nudge', !notes({ now: at15, water: { litres: 2, goalL: 2.75 } }).some(x => /water/.test(x.text)) && !notes({ now: new Date(2026, 10, 28, 10), water: { litres: 0, goalL: 2.75 } }).some(x => /water/.test(x.text)));
 console.log(fails ? `${fails} FAILED` : 'assist: all pass');
 process.exit(fails ? 1 : 0);

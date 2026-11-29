@@ -15,6 +15,8 @@ const WORKOUT = /\b((show|give|tell)( me)? (my |today'?s |the )?(workout|trainin
 const TODAY = /\b(what('?s| is) for today|what do i (need to )?do today|what do i need for today|my plan for today|plan for today|what'?s (my|the) plan|aaj kya (karna|hai)|aaj ka plan)\b/i;
 // "make me a diet plan, I like …", "diet plan banao", "mera khane ka plan", "ڈائٹ پلان بنائیں", "डाइट प्लान बनाओ"
 const DIETPLAN = /\b((make|create|build|give|design|change|new)( me)?( a| my)? (diet|meal|food) plan|(diet|meal|khane ka|khanay ka) plan (banao|bana do|bana dein|chahiye)|plan (banao|bana do) .*(khana|diet))\b|ڈائٹ پلان|کھانے کا پلان|डाइट प्लान|खाने का प्लान/i;
+// "prayer times", "when is maghrib", "iftar time", "namaz ka waqt", "azan kab hai"
+const PRAYER = /\b(prayer times?|namaz|salah|salat|azan|adhan)\b|\b(when|what time|kab|waqt|time)\b.*\b(fajr|zuhr|dhuhr|asr|maghrib|isha|iftar|sehri|suhoor|suhur)\b|\b(fajr|zuhr|dhuhr|asr|maghrib|isha|iftar|sehri|suhoor|suhur)\b.*\b(time|kab|waqt|when)\b|نماز|اذان|افطار|سحری|नमाज़|नमाज|इफ़्तार|इफ्तार/i;
 const CHECK = /\b(how am i doing|am i on track|what am i doing wrong|where am i going wrong|kaisa chal raha|theek ja raha)\b/i;
 
 const LOG_NL = /^\s*(میں\s*نے|مینے|मैंने|मैने)\s*/;
@@ -26,6 +28,7 @@ const CHECK_NL = /(کیسا\s*چل\s*رہا|کیا\s*غلط|कैसा\s*च�
 /** The request a message makes, or null. */
 export function assistIntent(text) {
   const t = String(text || '').trim(); if (!t || t.length > 200) return null;
+  if (PRAYER.test(t)) return 'prayer';
   if (DIETPLAN.test(t)) return 'diet-plan';
   if (has(LOG, t) && t.replace(LOG, '').trim().length > 1) return 'log-food';
   if (LOG_NL.test(t) && ATE_END.test(t) && t.replace(LOG_NL, '').replace(ATE_END, '').trim().length > 1) return 'log-food';
@@ -96,6 +99,13 @@ export function answer(intent, c, L = 'en') {
     const list = w.items.slice(0, 8).map((x, i) => `${i + 1}. ${x}`).join('\n');
     return { reply: `${T(L, 'workoutHead', w.rest, w.name, w.minutes)}\n${list}\n${T(L, 'formCheck')}`, go: 'train', label: 'Train' };
   }
+  if (intent === 'prayer') {
+    const P = c.prayer;
+    if (!P) return { reply: 'Prayer times are off. Turn them on in Me, then Profile: pick your city and I\'ll show the next prayer on Today. You can also add alerts to your calendar there.', go: 'progress', label: 'Me' };
+    const list = P.list.map(x => `${x.name} ${x.time}`).join('\n');
+    const fast = P.ramadan ? `\nSuhoor ends ${P.suhoor} · Iftar ${P.iftar}` : '';
+    return { reply: `${P.city} today:\n${list}${fast}\nNext: ${P.next.name} ${P.next.time}, ${P.next.in}.`, go: 'today', label: 'Today' };
+  }
   if (intent === 'diet-plan') {
     const D = c.dietPlan;
     if (!D || D.noTargets) return { reply: T(L, 'noTargets'), go: 'food', label: 'Food' };
@@ -140,6 +150,8 @@ export function coachNotes(c, said = new Set()) {
   if (c.proteinStreak >= 3) push(`protein-${c.proteinStreak >= 7 ? 7 : 3}-${c.week?.key || ''}`, `Protein target hit ${c.proteinStreak} days in a row. Your muscles are thanking you.`, 'win');
   // Food memory: their usual food at this meal, offered once a day per meal (js/foodmemory.js usualAt).
   if (c.usual?.names?.length) { const names = c.usual.names.map(x => x.toLowerCase()).join(' and '); push(`usual-${new Date(c.now || Date.now()).toDateString()}-${c.usual.meal}`, `You usually have ${names} at ${c.usual.meal.toLowerCase()}. Say "add ${names}" and I'll log it for you.`, 'habit'); }
+  // Water: one gentle nudge a day, in the afternoon, only when they're far behind (no notification, just in the chat).
+  if (c.water && c.water.goalL > 0 && (c.now || new Date()).getHours() >= 15 && c.water.litres < 0.4 * c.water.goalL) push(`water-${new Date(c.now || Date.now()).toDateString()}`, `You've had ${c.water.litres} L of water so far; your day's ${c.water.goalL} L. A big glass now and one with dinner gets you most of the way.`, 'care');
   // Their own sleep and stress scores (sign-up, 1–10): said once, kindly, with one thing to try.
   if (c.mind?.sleep && c.mind.sleep <= 4) push(`mind-sleep-${c.mind.at}`, `You rated your sleep ${c.mind.sleep}/10. Let's fix that first: same bedtime every night, phone away 30 minutes before, and 3 minutes of slow breathing in bed. Better sleep makes every workout and every meal work harder.`, 'care');
   if (c.mind?.stress && c.mind.stress >= 8) push(`mind-stress-${c.mind.at}`, `You rated your stress ${c.mind.stress}/10. That's a lot to carry. Training helps, and so do short breaks: try 3 minutes of slow breathing in Calm today. If it ever feels too much, tell me and QK will reply himself.`, 'care');

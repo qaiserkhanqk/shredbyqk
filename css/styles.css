@@ -1337,3 +1337,14 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .swap-list { display: flex; flex-direction: column; gap: 6px; }
 .swap-opt { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
 .mem-row { display: flex; flex-direction: column; gap: 4px; }
+.water-l { flex-direction: column; align-items: stretch; gap: 8px; }
+.water-top { display: flex; justify-content: space-between; align-items: baseline; }
+.water-top .eyebrow { margin: 0; }
+.water-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.water-bar i { display: block; height: 100%; background: var(--z2); border-radius: inherit; }
+.water-l .water-btns { flex-wrap: wrap; }
+.water-l .water-btns .ghost { min-height: 44px; padding: 0 12px; }
+.water-custom { display: flex; gap: 6px; align-items: center; }
+.water-custom input { width: 72px; min-height: 44px; font-size: 16px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.prayer-line { display: block; margin-top: 4px; color: var(--z1); font-weight: 650; }
+.prayer-set { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); }

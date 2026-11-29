@@ -829,7 +829,16 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.fill('#pMaxDb', '20'); await p.press('#pMaxDb', 'Tab');
   await p.selectOption('#pTravel', 'none'); await p.waitForTimeout(150);
   check('travel: "No equipment" for a week, ends by itself', /until/.test(await p.textContent('#travelNote')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.travel.until > Date.now() + 6 * 864e5));
+  // Prayer times: off by default; on → today's times, a line on Today, and calendar alerts.
+  check('prayer times: off unless turned on (nothing on Today)', !(await p.isChecked('#pPrayerOn')) && await p.$eval('#prayerLine', e => e.hidden));
+  await p.click('#pPrayerOn'); await p.selectOption('#pPrayerCity', 'Karachi'); await p.waitForTimeout(150);
+  check('prayer times: Karachi picks the Karachi method and Hanafi Asr, and shows the five times', (await p.inputValue('#pPrayerMethod')) === 'karachi' && (await p.inputValue('#pPrayerAsr')) === 'hanafi' && /Fajr .+ Dhuhr .+ Asr .+ Maghrib .+ Isha/.test(await p.textContent('#prayerToday')), await p.textContent('#prayerToday'));
+  check('prayer times: the next prayer shows on Today', /^(Fajr|Dhuhr|Asr|Maghrib|Isha) \d{1,2}:\d{2} (am|pm) · in /.test(await p.$eval('#prayerLine', e => e.hidden ? '' : e.textContent)), await p.textContent('#prayerLine'));
+  { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 4000 }).catch(() => null), p.click('#prayerCal')]);
+    const ics = dl ? fs.readFileSync(await dl.path(), 'utf8') : '';
+    check('prayer times: calendar file with 30 days of alerts', (ics.match(/BEGIN:VEVENT/g) || []).length === 150 && /SUMMARY:Maghrib/.test(ics), ics.slice(0, 80)); }
   await p.selectOption('#pTravel', ''); await p.click('#pRamadan'); await p.waitForTimeout(150);
+  check('Ramadan + prayer times: Today shows iftar or suhoor', /Iftar|Suhoor ends/.test(await p.textContent('#prayerLine')), await p.textContent('#prayerLine'));
   check('Ramadan mode: on for 30 days, with the iftar tip', /45 minutes/.test(await p.textContent('#ramadanNote')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.ramadan.until > Date.now() + 29 * 864e5));
   await p.click('#pRamadan');
   // Knee pain → classes default to no jumping.

@@ -35,7 +35,7 @@
   <section class="screen on" id="today">
     <div class="hero">
       <span class="orb-slot" data-size="64" id="heroOrb"></span>
-      <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1></div>
+      <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1><span class="prayer-line small" id="prayerLine" hidden></span></div>
     </div>
 
     <div class="card stack" id="scoreCard"></div>
@@ -676,6 +676,17 @@
           <div class="grid2" style="margin-top:6px"><label class="field">Where<select id="pTravel"><option value="">Not travelling</option><option value="hotel">Hotel gym</option><option value="none">No equipment</option></select></label>
           <label class="field">For<select id="pTravelDays"><option value="3">3 days</option><option value="7" selected>1 week</option><option value="14">2 weeks</option></select></label></div>
           <p class="muted small" style="margin:4px 0 0" id="travelNote">QK switches your workouts to what you'll have, then back to your own gym by itself.</p></div>
+        <label class="check"><input type="checkbox" id="pPrayerOn"> Show prayer times (worked out on this phone)</label>
+        <div class="prayer-set" id="prayerSet" hidden>
+          <div class="grid2"><label class="field">City<select id="pPrayerCity"></select></label>
+            <label class="field">Asr<select id="pPrayerAsr"><option value="standard">Standard (Shafi, Maliki, Hanbali)</option><option value="hanafi">Hanafi</option></select></label></div>
+          <div class="grid2"><label class="field">Method<select id="pPrayerMethod"></select></label>
+            <label class="field">Adjust (minutes)<input id="pPrayerOffset" type="number" inputmode="numeric" min="-15" max="15" step="1" placeholder="0"></label></div>
+          <button type="button" class="linkbtn" id="prayerHere">Not in the list? Use my location (stays on this phone)</button>
+          <p class="muted small" style="margin:0" id="prayerToday"></p>
+          <button type="button" class="ghost" id="prayerCal">Add 30 days of prayer alerts to my calendar</button>
+          <p class="muted small" style="margin:0">The calendar alerts work with the app closed, and you can delete them any time. Your mosque may differ by a few minutes: use Adjust. Shred sends no prayer notifications of its own.</p>
+        </div>
         <label class="check"><input type="checkbox" id="pRamadan"> Ramadan mode (30 days): shorter sessions, a bit less volume</label>
         <p class="muted small" style="margin:0" id="ramadanNote">Train after iftar if you can: in a 2023 study, strength gains were better fed than fasted.</p>
         <label class="check"><input type="checkbox" id="pCheckin"> Ask how I feel before each workout (3 taps)</label>

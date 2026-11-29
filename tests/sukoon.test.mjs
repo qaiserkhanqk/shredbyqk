@@ -9,6 +9,11 @@ check('every passage is a real verse range', GOALS.every(g => g.passages.every((
 check('every goal has a meaning, a dua and a source', GOALS.every(g => g.meaning && g.key && g.dua?.t && g.dua?.m && /Bukhari|Tirmidhi|Quran|Dawud|Majah|Muslim/.test(g.dua.src)));
 check('every goal has an evidence rating with text', GOALS.every(g => EVIDENCE[g.evidence]));
 check('432 / 528 / 7.83 Hz are never rated better than weak', GOALS.filter(g => [432, 528].includes(g.carrier) || g.beat === 7.83).every(g => g.evidence === 'weak'));
+// 2026-11-29 evidence audit
+check('only anxiety is labelled "moderate"; nothing untested is', GOALS.filter(g => g.evidence === 'moderate').map(g => g.id).join() === 'anxiety', GOALS.filter(g => g.evidence === 'moderate').map(g => g.id).join());
+check('binaural goals: beat under 30 Hz on a 250–500 Hz carrier (where a beat is actually heard)', GOALS.filter(g => !g.pulse && g.beat >= 4).every(g => g.beat < 30 && g.carrier >= 250 && g.carrier <= 500), GOALS.filter(g => !g.pulse && g.beat >= 4 && !(g.beat < 30 && g.carrier >= 250 && g.carrier <= 500)).map(g => `${g.id} ${g.beat}/${g.carrier}`).join());
+check('40 Hz focus is a pulsing tone, not a binaural beat', GOALS.find(g => g.id === 'focus').pulse === true);
+check('no goal is named "healing"', !GOALS.some(g => /heal/i.test(g.name)));
 check('band names match beat rates', GOALS.every(g => ({ Delta: g.beat < 4, Theta: g.beat >= 4 && g.beat < 8, Alpha: g.beat >= 8 && g.beat < 13, Gamma: g.beat >= 30 })[g.band]));
 
 check('ayah URL format', ayahUrl(94, 5) === 'https://everyayah.com/data/Alafasy_128kbps/094005.mp3');

@@ -15,7 +15,13 @@ const FRIED_FAST = /zinger|chicken_burger|fried_chicken|broast|nuggets|fries|bun
 export const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const r0 = Math.round, fmt = v => r0(v).toLocaleString('en');
 
-/** Water target in 250 ml glasses: ~35 ml per kg, plus two glasses on training days (EFSA 2010 adequate intakes are 2.0–2.5 L/day from drinks and food). */
+// Water is shown in litres (product owner, 2026-11-28). It is stored in 250 ml units, as before, so old logs, the
+// weekly report and sync keep working; 0.25 L per unit.
+export const WATER_UNIT_L = 0.25;
+export const litres = units => Math.round((+units || 0) * WATER_UNIT_L * 100) / 100;
+/** "1.5 L", "0.75 L", "2 L". */
+export const fmtL = units => `${litres(units).toLocaleString('en', { maximumFractionDigits: 2 })} L`;
+/** Water target in 250 ml units: ~35 ml per kg, plus two glasses on training days (EFSA 2010 adequate intakes are 2.0–2.5 L/day from drinks and food). */
 export function waterGoal(kg, trained = false) {
   const base = kg > 30 ? Math.round(kg * 35 / 250) : 8;
   return Math.min(16, Math.max(8, base)) + (trained ? 2 : 0);
@@ -125,8 +131,8 @@ export function weekReport(o) {
   if (A.vegFruit < 300) F.push({ id: 'veg', score: 8, title: 'Add colour: salad or fruit with two meals',
     why: `About ${fmt(A.vegFruit)} g of veg and fruit a day. 400 g brings vitamin C, folate, potassium and fibre, which help energy, recovery and digestion.`,
     tip: 'A plate of kachumber with lunch and dinner, and a fruit (banana, apple, guava, orange) as a snack, gets you there.', nutrients: ['Vitamin C', 'Folate', 'Potassium', 'Fibre'] });
-  if (waterAvg !== null && waterAvg < report.water.goal * 0.75) F.push({ id: 'water', score: 7, title: 'A few more glasses of water',
-    why: `You averaged ${fmt(waterAvg)} glasses; about ${report.water.goal} suits your weight, plus 2 on training days. Even mild dehydration makes workouts feel harder.`,
+  if (waterAvg !== null && waterAvg < report.water.goal * 0.75) F.push({ id: 'water', score: 7, title: 'Drink a little more water',
+    why: `You averaged ${fmtL(waterAvg)} a day; about ${fmtL(report.water.goal)} suits your weight, plus half a litre on training days. Even mild dehydration makes workouts feel harder.`,
     tip: 'Keep a bottle where you can see it, have a glass with every meal, and one before and after training.' });
   if (t && goal === 'lose' && !o.rehab && A.kcal > t.kcal * 1.1) F.push({ id: 'kcal-high', score: 7, title: 'One easy swap a day',
     why: `Your days averaged ${fmt(A.kcal)} kcal against ${fmt(t.kcal)}. No need to cut anything you love, just trim the oil.`,
@@ -202,7 +208,7 @@ export function reportText(r, name = '') {
   if (!r.enough) return r.line;
   const L = [`${name ? name + "'s" : 'My'} week of food (${r.logged} days logged)`];
   L.push(`Average: ${fmt(r.avg.kcal)} kcal, ${fmt(r.avg.protein)} g protein, ${fmt(r.avg.vegFruit)} g veg and fruit a day.`);
-  if (r.water.avg !== null) L.push(`Water: ${fmt(r.water.avg)} glasses a day.`);
+  if (r.water.avg !== null) L.push(`Water: ${fmtL(r.water.avg)} a day.`);
   if (r.trend) L.push(`Weight: ${r.trend.perWeek > 0 ? '+' : ''}${r.trend.perWeek.toFixed(1)} kg a week.`);
   L.push('', 'Went well:', ...r.wins.map(w => '• ' + w));
   if (r.focus.length) L.push('', 'Next week:', ...r.focus.map(f => `• ${f.title}`));

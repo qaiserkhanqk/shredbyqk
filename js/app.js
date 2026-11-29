@@ -70,6 +70,7 @@ import { personalise, GENDERS, AGES, PERIODS, NOT_NOW, NOTES as ABOUT_NOTES } fr
 import { initCycle, renderCycle } from './cycle/ui.js';
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
+import * as prayer from './prayer.js';
 import * as N from './nutrition.js';
 
 const $ = s => document.querySelector(s);
@@ -148,6 +149,24 @@ function tab(id) {
   if (id === 'scan') $('#hipWrap').hidden = S.profile.sex === 'male';
   if (id === 'body') arrangeTools();
   window.scrollTo(0, 0);
+}
+// Prayer times (js/prayer.js): settings in Me > Profile. Today shows one line: the next prayer, or iftar and suhoor in Ramadan.
+function prayerOpts() {
+  const c = S.prefs?.prayer || {}, city = c.city === 'My location' && c.here ? { ...c.here, ...prayer.methodFor(c.here.lat, c.here.lng) } : prayer.city(c.city) || prayer.CITIES[0];
+  return { lat: city.lat, lng: city.lng, method: c.method || city.method, asr: c.asr || city.asr, offset: +c.offset || 0, ramadan: personal.ramadanOn(S.profile) };
+}
+function prayerInfo(now = new Date()) {
+  if (!S.prefs?.prayer?.on) return null;
+  const o = prayerOpts(), n = prayer.nextPrayer(now, o), t = prayer.prayerTimes(now, o);
+  return { next: n, times: t, city: S.prefs.prayer.city, ramadan: o.ramadan, fast: o.ramadan ? prayer.fasting(now, o) : null };
+}
+function renderPrayerLine() {
+  const el = $('#prayerLine'); if (!el) return;
+  const i = prayerInfo(); el.hidden = !i; if (!i) return;
+  const now = new Date();
+  if (i.ramadan && i.fast.iftar > now && now > i.fast.suhoorEnds) el.textContent = `Iftar ${prayer.fmtTime(i.fast.iftar)} (${prayer.fmtIn(Math.round((i.fast.iftar - now) / 60000))}) · next: ${i.next.name} ${prayer.fmtTime(i.next.at)}`;
+  else if (i.ramadan) { const tm = new Date(now); if (now > i.fast.iftar) tm.setDate(tm.getDate() + 1); const s2 = prayer.fasting(tm, prayerOpts()).suhoorEnds; el.textContent = `Suhoor ends ${prayer.fmtTime(s2)} · next: ${i.next.name} ${prayer.fmtTime(i.next.at)}`; }
+  else el.textContent = `${i.next.name} ${prayer.fmtTime(i.next.at)} · ${prayer.fmtIn(i.next.inMin)}`;
 }
 // All tools: the client's main focus (js/journey.js) decides which tools sit on top under "For you"; nothing is hidden.
 function arrangeTools() {
@@ -287,6 +306,7 @@ function renderToday() {
   // Day 1: no wall of empty scores. They appear once there is something to score.
   $('#scoreCard').hidden = !(S.sessions.some(x => !x.demo) || (S.checkins || []).length || (S.food?.log || []).length || (S.calm || []).length);
   try { renderChatCard(); } catch {} // the Muhammad button's dot: a reply, or something he wants to say
+  try { renderPrayerLine(); } catch {}
   renderMemory();
   if (typeof renderRehabToday === 'function' && S.rehab) renderRehabToday();
   if (S.readiness) renderReady(); else renderNext(null);
@@ -1829,6 +1849,8 @@ function assistCtx() {
     daysSinceWeighIn: weights.length ? Math.floor((Date.now() - Math.max(...weights)) / 864e5) : null,
     rehab: null,
     mind: journey.MIND_LINE[area]?.replace(/^Mind( first)?: /, '') || null,
+    prayer: (i => i && { city: i.city, ramadan: i.ramadan, list: prayer.PRAYERS.map(k => ({ name: prayer.NAMES[k], time: prayer.fmtTime(i.times[k]) })),
+      next: { name: i.next.name, time: prayer.fmtTime(i.next.at), in: prayer.fmtIn(i.next.inMin) }, suhoor: i.fast && prayer.fmtTime(i.fast.suhoorEnds), iftar: i.fast && prayer.fmtTime(i.fast.iftar) })(prayerInfo(now)),
   };
 }
 // What Muhammad notices on his own (js/assist.js coachNotes): wins, and how they're sleeping and feeling.
@@ -1840,7 +1862,7 @@ function coachCtx() {
   return {
     now, goal: S.profile.goal, weights: (S.food?.weights || []).map(w => ({ at: w.at, kg: +w.kg })),
     week: { done: days.filter(k => k >= dayKey(wk.getTime())).length, goal: S.profile.weeklyGoal || S.plan?.days?.length || 0, key: dayKey(wk.getTime()) },
-    sessionsTotal: days.length, proteinStreak: streak, checkins: S.checkinLog || [], feel: S.readiness || [], mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(),
+    sessionsTotal: days.length, proteinStreak: streak, checkins: S.checkinLog || [], feel: S.readiness || [], mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(), water: (() => { const u = S.food?.water?.[dayKey(Date.now())] || 0, kg = +S.profile.weightKg; return kg > 30 ? { litres: Math.round(u * 25) / 100, goalL: Math.round(Math.min(16, Math.max(8, Math.round(kg * 35 / 250))) * 25) / 100 } : null; })(),
   };
 }
 initChat({ cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, makePlan: chatMakePlan, dislike: chatDislike }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
@@ -3495,7 +3517,40 @@ function bindPersonal() {
   $('#pTravel').onchange = setTravel; $('#pTravelDays').onchange = () => { if ($('#pTravel').value) setTravel(); };
   trav();
   const ram = () => { const on = personal.ramadanOn(p); $('#pRamadan').checked = on; $('#ramadanNote').textContent = on ? `Ramadan mode until ${new Date(p.ramadan.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: sessions up to 45 minutes, one set fewer on the extras. Train after iftar if you can.` : 'Train after iftar if you can: in a 2023 study, strength gains were better fed than fasted.'; };
-  $('#pRamadan').onchange = e => { if (e.target.checked) p.ramadan = { until: Date.now() + 30 * 864e5 }; else if (p.ramadan) p.ramadan.until = Date.now() - 1; persist(); ram(); renderToday(); };
+  // Prayer times: off unless they turn it on; a city from the list (no location needed); the usual method for it.
+  const PR = () => (S.prefs ||= {}).prayer ||= { on: false, city: 'Dubai', method: 'dubai', asr: 'standard', offset: 0 };
+  const cityOpts = () => { $('#pPrayerCity').innerHTML = (PR().here ? '<option>My location</option>' : '') + prayer.CITIES.map(c => `<option>${esc(c.name)}</option>`).join(''); };
+  cityOpts();
+  $('#pPrayerMethod').innerHTML = Object.entries(prayer.METHODS).map(([k, m]) => `<option value="${k}">${esc(m.name)}</option>`).join('');
+  const drawPrayer = () => {
+    const c = PR(); $('#pPrayerOn').checked = !!c.on; $('#prayerSet').hidden = !c.on;
+    $('#pPrayerCity').value = c.city; $('#pPrayerMethod').value = c.method; $('#pPrayerAsr').value = c.asr; $('#pPrayerOffset').value = c.offset || '';
+    if (c.on) { const t = prayer.prayerTimes(new Date(), prayerOpts()); $('#prayerToday').textContent = `Today ${c.city === 'My location' ? `at your location${c.here?.near ? ` (near ${c.here.near})` : ''}` : `in ${c.city}`}, in this phone's time: ` + prayer.PRAYERS.map(k => `${prayer.NAMES[k]} ${prayer.fmtTime(t[k])}`).join(' · '); }
+    renderPrayerLine();
+  };
+  $('#pPrayerOn').onchange = e => { PR().on = e.target.checked; persist(); drawPrayer(); };
+  $('#pPrayerCity').onchange = e => { const o = PR(), c = e.target.value === 'My location' && o.here ? { name: 'My location', ...prayer.methodFor(o.here.lat, o.here.lng) } : prayer.city(e.target.value); o.city = c.name; o.method = c.method; o.asr = c.asr; persist(); drawPrayer(); };
+  // Anywhere on Earth: the phone's own location, rounded to about 1 km and kept on this phone only.
+  $('#prayerHere').onclick = () => {
+    if (!navigator.geolocation) return toast('This phone can\'t share its location here. Pick the nearest city.');
+    navigator.geolocation.getCurrentPosition(pos => {
+      const o = PR(), lat = Math.round(pos.coords.latitude * 100) / 100, lng = Math.round(pos.coords.longitude * 100) / 100, m = prayer.methodFor(lat, lng), near = prayer.nearestCity(lat, lng);
+      o.here = { lat, lng, near: near.km <= 60 ? near.city.name : '' }; o.city = 'My location'; o.method = m.method; o.asr = m.asr; persist(); cityOpts(); drawPrayer();
+      toast(`Prayer times set for your location${o.here.near ? ` (near ${o.here.near})` : ''}.`);
+    }, () => toast('Location wasn\'t shared. Pick the nearest city from the list.'), { maximumAge: 6e5, timeout: 15000 });
+  };
+  $('#pPrayerMethod').onchange = e => { PR().method = e.target.value; persist(); drawPrayer(); };
+  $('#pPrayerAsr').onchange = e => { PR().asr = e.target.value; persist(); drawPrayer(); };
+  $('#pPrayerOffset').onchange = e => { const v = Math.round(+e.target.value); PR().offset = v >= -15 && v <= 15 ? v : 0; persist(); drawPrayer(); };
+  $('#prayerCal').onclick = () => {
+    const text = prayer.prayerIcs(new Date(), { ...prayerOpts(), days: 30, place: PR().city });
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'shred-qk-prayer-times.ics'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast('Open the file to add the prayer alerts to your calendar.');
+  };
+  drawPrayer();
+  $('#pRamadan').onchange = e => { if (e.target.checked) p.ramadan = { until: Date.now() + 30 * 864e5 }; else if (p.ramadan) p.ramadan.until = Date.now() - 1; persist(); ram(); renderToday(); renderPrayerLine(); };
   ram();
   $('#pLogMode').value = P.logMode || 'quick'; $('#pLogMode').onchange = e => { P.logMode = e.target.value; persist(); };
   $('#pCheckin').checked = P.checkin !== false; $('#pCheckin').onchange = e => { P.checkin = e.target.checked; persist(); };
