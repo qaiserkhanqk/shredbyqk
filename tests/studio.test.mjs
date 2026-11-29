@@ -1,0 +1,21 @@
+// Studio: every fixed spoken line can be recorded in QK's own voice; lines are matched by their words.
+import { cueList, textId, recordable } from '../js/studio.js';
+import { SPOKEN } from '../js/studio-lines.js';
+import { readFileSync } from 'node:fs';
+let fails = 0;
+const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
+const cues = cueList(), groups = {}; for (const c of cues) groups[c.group] = (groups[c.group] || 0) + 1;
+check('the list has the workout cues plus the new groups', cues.length >= 300 && ['Coaching', 'Rep counts', 'Muhammad', 'Muhammad (Urdu)', 'Muhammad (Hindi)', 'Slang', 'Urdu: coaching', 'Rehab and body checks', 'Workout and checks'].every(g => groups[g] > 0), JSON.stringify(groups));
+check('every line has its own id', new Set(cues.map(c => c.id)).size === cues.length);
+check('ids are safe file names', cues.every(c => /^[A-Za-z0-9_]+$/.test(c.id)), cues.find(c => !/^[A-Za-z0-9_]+$/.test(c.id))?.id);
+check('no line with a live number is offered (it cannot be pre-recorded)', cues.filter(c => c.id.startsWith('t_')).every(c => !/\d/.test(c.text)));
+check('the body-check instructions are there', cues.some(c => /Rise up onto your toes/.test(c.text)) && cues.some(c => /three slow squats/.test(c.text)));
+check('the slang lines are there, without emoji', cues.some(c => c.text === 'Kaam ho gaya, boss!') && !cues.some(c => c.group === 'Slang' && /\p{Extended_Pictographic}/u.test(c.text)));
+check('a recording is found whatever the capitals, emoji or full stop', textId('Kaam ho gaya, boss! 👍') === textId('kaam ho gaya, boss') && textId('Paused.') === textId('paused'));
+check('different lines get different ids', textId('Go. Hold it.') !== textId('Go. Hold on.'));
+check('"recordable" refuses numbers, empty and very long lines', !recordable('Set done. 10 reps') && !recordable('') && !recordable('x'.repeat(300)) && recordable('Chest up.'));
+check('lines QK has heard in the app can be added', cueList(['A brand new line spoken somewhere.']).some(c => c.group === 'Heard in the app'));
+check('the generated list has no duplicates', new Set(SPOKEN.map(x => x[0])).size === SPOKEN.length);
+const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+check('the Studio is hidden unless switched on for that phone', /\$\('#studioCard'\)\.hidden = /.test(app) && /qk_studio/.test(app));
+console.log(fails ? `${fails} FAILED` : 'studio: all pass'); if (fails) process.exit(1);

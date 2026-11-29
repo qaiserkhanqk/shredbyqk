@@ -1,5 +1,5 @@
 import * as store from './store.js';
-import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice } from './coach.js';
+import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
 import * as personal from './personal.js';
 import * as memory from './memory.js';
 import { parse as parseVoice } from './voicecmd.js';
@@ -3272,9 +3272,9 @@ function renderLoad() {
 }
 
 /* ---------- Studio ---------- */
-let studioGroup = 'Coaching', studioRec = null, studioHave = new Set();
+let studioGroup = 'Coaching', studioRec = null, studioHave = new Set(), studioBusy = false;
 async function renderStudio() {
-  const cues = cueList(); studioHave = new Set(await listClipIds());
+  const cues = cueList(heardLines()); studioHave = new Set(await listClipIds());
   const groups = [...new Set(cues.map(c => c.group))];
   $('#studioGroups').innerHTML = groups.map(g => `<button type="button" class="mchip ${g === studioGroup ? 'on' : ''}" data-sg="${esc(g)}">${esc(g)}</button>`).join('');
   const done = cues.filter(c => studioHave.has(c.id)).length;
@@ -3284,11 +3284,16 @@ async function renderStudio() {
     <span class="acts"><button type="button" data-act="rec">${studioRec?.id === c.id ? 'Stop' : 'Record'}</button>${studioHave.has(c.id) ? '<button type="button" data-act="play">Play</button><button type="button" data-act="del">✕</button>' : ''}</span></div>`).join('');
   if (studioRec) $(`[data-cue="${studioRec.id}"] [data-act=rec]`)?.classList.add('rec');
 }
+// The Studio is QK's tool, not the client's: it shows only after the app is opened once with ?studio=1 on that phone.
+try { if (new URLSearchParams(location.search).has('studio')) localStorage.setItem('qk_studio', new URLSearchParams(location.search).get('studio') === '0' ? '0' : '1'); } catch {}
+$('#studioCard').hidden = (() => { try { return localStorage.getItem('qk_studio') !== '1'; } catch { return true; } })();
 $('#studioCard').addEventListener('toggle', () => { if ($('#studioCard').open) renderStudio(); });
 $('#studioGroups').onclick = e => { const b = e.target.closest('[data-sg]'); if (b) { studioGroup = b.dataset.sg; renderStudio(); } };
 $('#studioList').onclick = async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const id = b.closest('[data-cue]').dataset.cue, act = b.dataset.act;
+  if (studioBusy) return; // the microphone is still starting or a clip is still saving: a second tap must not start another recording
+  studioBusy = true; if (act === 'rec' && studioRec?.id !== id) b.textContent = 'Starting…';
   try {
     if (act === 'rec') {
       if (studioRec?.id === id) { const blob = await studioRec.r.stop(); studioRec = null; await saveClip(id, blob); toast('Saved'); }
@@ -3296,6 +3301,7 @@ $('#studioList').onclick = async e => {
     } else if (act === 'play') { const blob = await getClip(id); if (blob) new Audio(URL.createObjectURL(blob)).play(); }
     else if (act === 'del') { await deleteClip(id); }
   } catch (err) { toast(err?.message === 'recording_unsupported' ? 'This browser can\'t record audio. Try a recent Safari, Chrome or Firefox.' : 'Microphone not available. Allow microphone access for this site.'); studioRec = null; }
+  studioBusy = false;
   renderStudio();
 };
 $('#studioExport').onclick = async () => { const data = await exportClips(); if (!Object.keys(data.clips).length) return toast('Record some lines first.'); downloadJSON(`shred-voice-${Date.now()}.json`, data); };

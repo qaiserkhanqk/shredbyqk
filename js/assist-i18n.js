@@ -84,3 +84,11 @@ export function slang(kind, { lang = 'en', text = '', style = 'match' } = {}) {
 }
 /** Which slang moment an on-phone reply is, or null (no slang). */
 export const SLANG_KIND = { 'log-food': 'done', 'diet-plan': 'done', workout: 'go', today: 'go' };
+
+/** Muhammad's fixed lines (no numbers or names in them) and the slang lines, per spoken language, for the Studio. */
+export function fixedLines() {
+  const out = [];
+  for (const [k, v] of Object.entries(P)) for (const lang of ['en', 'ur', 'hi']) { const t = v[lang]; if (typeof t === 'string' && t.trim().length >= 14) out.push({ text: t.trim(), lang, kind: 'muhammad' }); }
+  for (const set of Object.values(SLANG)) for (const lang of ['roman', 'ur', 'hi']) for (const t of set[lang] || []) out.push({ text: t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim(), lang: lang === 'roman' ? 'ur' : lang, kind: 'slang' });
+  return out;
+}

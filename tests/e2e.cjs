@@ -281,6 +281,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.click('#logSession'); await p.fill('#mins', '60'); await p.click('#loadSave');
   await go('progress'); await p.waitForTimeout(300);
   check('load: weekly load shown in Progress', /300 points/.test(await p.textContent('#loadNow')) && !!(await p.$('#loadChart svg')));
+  check('studio: hidden from clients', await p.evaluate(() => document.querySelector('#studioCard').hidden));
+  await p.evaluate(() => { localStorage.setItem('qk_studio', '1'); document.querySelector('#studioCard').hidden = false; });
   await go('progress'); await tap('#studioCard summary'); await p.waitForTimeout(400);
   check('studio: lists coaching lines', /of \d+ lines recorded/.test(await p.textContent('#studioCount')));
   if (!(await p.evaluate(() => !!window.MediaRecorder))) {
@@ -290,7 +292,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await tap('#studioList [data-act=rec]'); await p.waitForTimeout(400);
     check('studio: a browser that can\'t record says so (not "allow microphone")', /can't record audio/.test(await p.textContent('#toast')), await p.textContent('#toast'));
   } else {
-  await tap('#studioList [data-act=rec]'); await p.waitForTimeout(1200); await tap('#studioList [data-act=rec]'); await p.waitForTimeout(600);
+  await tap('#studioList [data-act=rec]'); await p.waitForFunction(() => document.querySelector('#studioList [data-act=rec]')?.textContent === 'Stop', null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(800);
+  await tap('#studioList [data-act=rec]'); await p.waitForFunction(() => /^1 of/.test(document.querySelector('#studioCount')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
   check('studio: record with the microphone and save a clip', /1 of \d+ lines recorded/.test(await p.textContent('#studioCount')) && /recorded/.test(await p.textContent('#studioList')));
   }
 
