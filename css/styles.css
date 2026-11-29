@@ -970,7 +970,7 @@ details.adj[hidden] { display: none; }
 .sc-ring .lbl { font-size: 10px; text-anchor: middle; fill: var(--muted); }
 .sc-name { font-size: .78rem; color: var(--muted); font-weight: 650; display: block; }
 .sc-band { font-size: .78rem; font-weight: 650; display: block; }
-.sc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.sc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
 .sc-tile .num, .sc-fit .num { font-size: 1.5rem; line-height: 1.1; }
 .good .sc-band, .sc-tile.good .num, .sc-fit.good .num { color: #2f9e6b; }
 .mid .sc-band, .sc-tile.mid .num, .sc-fit.mid .num { color: #c98a14; }

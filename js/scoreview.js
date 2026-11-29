@@ -1,8 +1,9 @@
 // The score card on Today: health score ring, fitness age, and four scores. Tap one to see why and the one fix.
-import { allScores } from './scores.js';
+import { allScores, band } from './scores.js';
+import { brainScore } from './brain.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const NAMES = { nutrition: 'Nutrition', recovery: 'Recovery', activity: 'Activity', workout: 'Workout' };
+const NAMES = { nutrition: 'Nutrition', recovery: 'Recovery', activity: 'Activity', workout: 'Workout', brain: 'Brain' };
 let open = null;
 
 const ring = (score, cls) => {
@@ -15,6 +16,9 @@ const ring = (score, cls) => {
 export function renderScores(el, S, now = Date.now()) {
   if (!el) return;
   const s = allScores(S, now), h = s.health, fa = s.fitness;
+  // The Brain score sits beside the others on the main page. It is shown, not mixed into the Health score.
+  const br = brainScore(S, now), bd = br.detail;
+  s.brain = { score: br.score, band: band(br.score), fix: br.fix, why: br.score == null ? 'No brain training yet.' : `This week: moved on ${bd.moveDays} day${bd.moveDays === 1 ? '' : 's'}${bd.sleepH != null ? `, about ${bd.sleepH} hours of sleep` : ''}, ${bd.calm} calm session${bd.calm === 1 ? '' : 's'}, ${bd.speed + bd.games} brain drill${bd.speed + bd.games === 1 ? '' : 's'}.` };
   const tile = (key, v) => `<button type="button" class="sc-tile ${v.band.id} ${open === key ? 'open' : ''}" data-score="${key}" aria-expanded="${open === key}">
       <span class="sc-name">${NAMES[key]}</span><b class="num">${v.score ?? '–'}</b><span class="sc-band">${esc(v.band.label)}</span></button>`;
   const detail = key => {
