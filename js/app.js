@@ -47,7 +47,7 @@ import * as warm from './warmup.js';
 import * as freq from './frequency.js';
 import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
-import { initBrain, renderBrain, renderQuran } from './brainui.js';
+import { initBrain, renderBrain, renderQuran, openWorryTime } from './brainui.js';
 import { initLearn, renderLearn, learnedNow } from './learn-ui.js';
 import * as learnMod from './learn.js';
 import * as mindMod from './mind.js';
@@ -3968,3 +3968,4 @@ initLearn({ S, persist: () => persist(), lineChart,
   targets: () => { try { const t = N.targets(S.profile); return t ? { kcal: t.kcal, protein: t.protein } : null; } catch { return null; } },
   names: () => ({ ...Object.fromEntries(Object.values(LIB).map(x => [x.id, x.name])), ...Object.fromEntries([...BRAIN_GAMES, ...BRAIN_LAB].map(g => ['brain:' + g.id, g.name])) }),
   faultLabels: () => Object.fromEntries(Object.values(EXERCISES).flatMap(allRules).map(r => [r.id, r.cue || r.id])) });
+$('#worryDue')?.addEventListener('click', () => openWorryTime());
