@@ -557,6 +557,6 @@ These women are simulated from published cycle statistics. The figures show how 
 
 ## 50,000 users: speed
 
-Each user gets a full set of decisions (targets, goal check, eating-out day, meal timing, learning, sport advice, running plan, fluids, rehab pain light; a full diet plan for every 25th). Time per user on this Mac: median 0.11 ms, 95% under 0.40 ms, slowest 10.9 ms. Total for 50,000: 13.0 seconds on one processor core.
+Each user gets a full set of decisions (targets, goal check, eating-out day, meal timing, learning, sport advice, running plan, fluids, rehab pain light; a full diet plan for every 25th). Time per user on this Mac: median 0.11 ms, 95% under 0.39 ms, slowest 11.6 ms. Total for 50,000: 12.9 seconds on one processor core.
 
 This is the work each phone does for its own user. The app has no shared server doing these calculations, so 50,000 users means 50,000 phones each doing a few milliseconds of work, not one machine doing it all.
