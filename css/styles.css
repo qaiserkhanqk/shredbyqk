@@ -1405,3 +1405,7 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .lf-bars small { font-size: .56rem; color: var(--muted); }
 .lf-win { display: flex; gap: 10px; align-items: flex-start; }
 .lf-todo { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.video-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: var(--r-md); overflow: hidden; }
+.video-frame iframe, .video-frame video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.plan-timing { background: var(--surface-2); border-radius: var(--r-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.plan-timing ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }

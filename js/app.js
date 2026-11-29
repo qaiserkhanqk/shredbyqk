@@ -65,8 +65,9 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { initFood, renderFood, chatLogMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight } from './food.js';
+import { initFood, renderFood, chatLogMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine } from './food.js';
 import * as goalText from './goaltext.js';
+import * as videoMod from './videos.js';
 import * as goalW from './goalweight.js';
 import * as routineMod from './routine.js';
 import * as OUT from './eatout.js';
@@ -1947,7 +1948,7 @@ const routineById = id => routines.ROUTINES.find(r => r.id === id) || (id === 't
 function renderRecover() {
   const ids = todayRoutineIds(), wu = routines.warmupFor(ids, LIB), st = routines.stretchFor(ids, LIB);
   const card = (id, r, tag) => `<button type="button" role="listitem" class="prog-card class-card routine-card" data-routine="${id}"><span class="pgoal">${tag} · ${classes.minutes(r)} min</span><b>${esc(r.name)}</b><p>${esc(r.tagline)}</p><span class="meta">${r.blocks[0].moves.length} moves · QK guides you${r.equipment !== 'none' ? ' · ' + r.equipment : ''}</span></button>`;
-  $('#recoverStrip').innerHTML = [card('today-drills', wu, 'Before training'), card('today-stretch', st, 'After training'), ...routines.ROUTINES.map(r => card(r.id, r, r.calm ? 'Before bed' : 'Recovery'))].join('');
+  $('#recoverStrip').innerHTML = [card('today-drills', wu, 'Before training'), card('today-stretch', st, 'After training'), ...videoMod.playable().map(v => `<button type="button" role="listitem" class="prog-card class-card video-card" data-video="${esc(v.id)}"><span class="pgoal">${esc(videoMod.KIND_LABEL[v.kind] || 'Video class')} · ${v.minutes || '?'} min</span><b>${esc(v.title)}</b><p>${esc(v.note || 'Follow QK on video.')}</p><span class="meta">▶ Video · ${esc(v.level || 'All levels')}</span></button>`), ...routines.ROUTINES.map(r => card(r.id, r, r.kind === 'pilates' ? 'Pilates at home' : r.calm ? 'Before bed' : 'Recovery'))].join('');
   // Today: suggest recovery on a rest day, a rough check-in day, or late evening.
   const planned = (S.plan?.days || []).includes(new Date().getDay()), h = new Date().getHours();
   const rough = (S.readiness || []).some(r => new Date(r.at).toDateString() === new Date().toDateString() && /rough|red/i.test(r.feel || r.level || ''));
@@ -4023,8 +4024,9 @@ function lifeReply(text) {
     const r = /\b(wake|get up|uth|sleep|bed|sota|soti|train at|gym at|routine|schedule|my day)\b/.test(low) ? routineMod.parseRoutine(t) : null;
     if (r && (r.sessions.length + (r.wake != null) + (r.sleep != null) + (r.work ? 1 : 0)) >= 2) {
       const c = routineMod.complete(r); S.profile.routine = { ...c, at: Date.now() }; persist();
+      let replanned = false; try { replanned = replanForRoutine(); } catch (e) { console.warn('replan', e); }
       const ft = routineMod.fmtTime, parts = [`up at ${ft(c.wake)}`, ...c.sessions.map(s => `${s.kind === 'hard' ? 'a hard session' : s.kind === 'light' ? 'a light session' : 'training'} at ${ft(s.at)}`), c.work ? `work ${ft(c.work.from)} to ${ft(c.work.to)}` : '', `bed at ${ft(c.sleep)}`].filter(Boolean);
-      return { reply: `Got your day: ${parts.join(', ')}.${c.assumed.length ? ` I assumed your ${c.assumed.join(' and ')} time; tell me if that's wrong.` : ''} That is about ${c.sleepHours} hours in bed.${c.sleepHours < 7 ? ' That is short for someone training; an earlier night is the cheapest recovery there is.' : ''}` };
+      return { reply: `Got your day: ${parts.join(', ')}.${c.assumed.length ? ` I assumed your ${c.assumed.join(' and ')} time; tell me if that's wrong.` : ''} That is about ${c.sleepHours} hours in bed.${c.sleepHours < 7 ? ' That is short for someone training; an earlier night is the cheapest recovery there is.' : ''}${replanned ? ' Your food plan now has meal times and puts more of your carbs around training.' : ' Make a diet plan and it will follow these times.'}`, go: 'food', label: 'Food' };
     }
   }
   return null;
@@ -4066,4 +4068,18 @@ document.addEventListener('click', e => {
     return toast(`Planned: ${r.events.map(x => `${fmtDay(x.day)} ${x.meal}`).join(', ')}`);
   }
   if (act === 'eve') { F2.eveningDay = OUT.dayKey(now); F2.eveningSaid = { day: OUT.dayKey(now), id: b.dataset.id }; if (b.dataset.id === 'stressed') F2.stressedEvenings = (F2.stressedEvenings || 0) + 1; persist(); renderToday(); }
+});
+// QK's video classes: play in a sheet (the video stays on its host; the app embeds it).
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-video]'); if (!b) return;
+  const v = videoMod.playable().find(x => x.id === b.dataset.video), pl = v && videoMod.player(v.url); if (!pl) return;
+  openSheet(`<h2 class="display h2">${esc(v.title)}</h2><p class="muted small" style="margin:0">${esc(videoMod.KIND_LABEL[v.kind] || 'Video class')} · ${v.minutes || '?'} min · ${esc(v.level || 'All levels')}</p>
+    <div class="video-frame">${pl.type === 'video' ? `<video src="${esc(pl.src)}" controls playsinline preload="metadata"></video>` : `<iframe src="${esc(pl.src)}" title="${esc(v.title)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div>
+    <button type="button" class="cta" data-videodone="${esc(v.id)}">I finished this class</button>`);
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-videodone]'); if (!b) return;
+  const v = videoMod.playable().find(x => x.id === b.dataset.videodone); if (!v) return;
+  S.sessions.push({ at: Date.now(), ex: 'video:' + v.id, name: v.title, reps: 0, secs: (v.minutes || 0) * 60, good: 0, guided: true, kind: v.kind === 'reformer' || v.kind === 'mat' ? 'pilates' : v.kind });
+  persist(); closeSheet(); renderToday(); toast(`${v.title} done. Logged.`);
 });

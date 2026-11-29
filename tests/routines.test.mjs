@@ -8,7 +8,11 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} $
 
 check('every linked library exercise exists', Object.entries(R.MOVES).every(([, m]) => !m.lib || LIB[m.lib]), Object.entries(R.MOVES).filter(([, m]) => m.lib && !LIB[m.lib]).map(([k]) => k).join());
 check('routine moves are part of the class engine', Object.keys(R.MOVES).every(k => MOVES[k]));
-check('six recovery routines, 6–16 minutes each', R.ROUTINES.length === 6 && R.ROUTINES.every(r => minutes(r) >= 5 && minutes(r) <= 16), R.ROUTINES.map(r => `${r.id}:${minutes(r)}`).join());
+{ const rec = R.ROUTINES.filter(r => r.kind !== 'pilates');
+check('six recovery routines, 6–16 minutes each', rec.length === 6 && rec.every(r => minutes(r) >= 5 && minutes(r) <= 16), rec.map(r => `${r.id}:${minutes(r)}`).join());
+check('four home Pilates sessions, mat only, 10–30 minutes, beginner to intermediate', R.PILATES.length === 4 && R.PILATES.every(r => r.kind === 'pilates' && r.equipment === 'mat' && minutes(r) >= 9 && minutes(r) <= 30) && R.PILATES[0].level === 'Beginner', R.PILATES.map(r => `${r.id}:${minutes(r)}`).join());
+check('every Pilates move has a spoken cue and a library exercise', R.PILATES.every(r => r.blocks[0].moves.every(([m]) => R.MOVES[m]?.cue && (m[0] !== 'p' || R.MOVES[m].lib))));
+check('the beginner session has no advanced or balance-heavy moves', !R.PILATES[0].blocks[0].moves.some(([m]) => ['pTeaser', 'pNeckPull', 'pLegPullBack', 'pPushUp'].includes(m))); }
 
 const legDay = ['squat', 'rdl', 'lunge', 'calfRaise'], upperDay = ['benchPress', 'bentRow', 'press', 'curl'];
 check('session type: leg day', R.sessionType(legDay, LIB) === 'lower');

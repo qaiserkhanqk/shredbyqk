@@ -21,6 +21,7 @@ import { readSignals, engagement, cycle, notifyLevel } from './signals.js';
 import { allWeights, checkinDue, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
 import { makePlan, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor } from './dietplan.js';
 import * as OUT from './eatout.js';
+import * as FT from './fueltiming.js';
 import { prefsFromText, refusedFoods } from './dietvoice.js';
 import * as MEM from './foodmemory.js';
 import * as SUPP from './supplements.js';
@@ -187,7 +188,11 @@ function shopsIn() { const p = ctx.S.profile || {}; if (!p.shopsIn) { try { p.sh
 function freshAnswers() { return localise({ ...structuredClone(DEFAULT_ANSWERS), where: shopsIn(), budget: ctx.S.profile?.foodBudget || 'normal' }); }
 function personalPlan(a, t, seed = 0) {
   a.where ||= shopsIn(); a.budget ||= ctx.S.profile?.foodBudget || 'normal';
-  const plan = makePlan(a, t, seed); if (!plan) return plan;
+  // Their own day (told to Muhammad): meals get clock times and the carbs move towards training. A day shape passed
+  // in (a meal out) wins over this.
+  const day = ctx.S.profile?.routine, timing = !a.shape && day?.wake != null ? FT.schedule(day, splitFor(a.meals || 4), t, +ctx.S.profile.weightKg || null) : null;
+  const plan = makePlan(timing ? { ...a, shape: timing.shape } : a, t, seed); if (!plan) return plan;
+  if (timing) { plan.timing = { meals: timing.meals, notes: timing.notes, fluids: timing.fluids, training: timing.training }; plan.answers = { ...plan.answers, shape: undefined }; }
   const mem = memory(); for (const m of plan.meals) m.options = MEM.rankOptions(mem, m.name, m.options);
   return plan;
 }
@@ -879,7 +884,8 @@ function renderPlan() {
     <p class="muted small" style="margin:0">${chip('kcal', '')} · ${chip('protein', 'P')} · ${chip('carbs', 'C')} · ${chip('fat', 'F')}<br>Target ${fmt(t.kcal)} kcal · P ${t.protein} · C ${t.carbs} · F ${t.fat} g. Pick one option per meal: they're the same size.</p>
     ${plan.short ? `<p class="small plan-short">${plan.short === 'kcal' ? 'This plan comes out short of your calories with the foods you picked.' : 'This plan is low on protein with the foods you picked.'} Tap <b>Change answers</b> and add a few more foods${plan.short === 'protein' ? ' (eggs, chicken, dahi, daal, whey)' : ''}, or ask QK to adjust it.</p>` : ''}
     ${stale ? `<div class="plan-stale"><span class="small">Your targets changed since this plan was made.</span><button type="button" class="ghost" data-plan="refresh">Update the amounts</button></div>` : ''}
-    ${plan.meals.map((m, mi) => `<div class="plan-meal"><div class="meal-head"><span class="eyebrow">${esc(tr(m.name))}</span><span class="data small">${fmt(m.target.kcal)} kcal</span></div>
+    ${plan.timing ? `<div class="plan-timing" id="planTiming"><span class="eyebrow">Around your day</span>${plan.timing.training ? '<p class="small" style="margin:0">More of your carbs sit before and after training. Same calories and protein for the day.</p>' : ''}<ul class="small">${[...plan.timing.fluids.map(f => `Drink ${f.before} between ${f.from} and ${f.to}, before your ${f.session} session.`), ...plan.timing.notes].map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+    ${plan.meals.map((m, mi) => `<div class="plan-meal"><div class="meal-head"><span class="eyebrow">${esc(tr(m.name))}${plan.timing?.meals[mi] ? ` · ${esc(plan.timing.meals[mi].time)}${/^pre|both/.test(plan.timing.meals[mi].role) ? ' · before training' : /^post/.test(plan.timing.meals[mi].role) ? ' · after training' : ''}` : ''}</span><span class="data small">${fmt(m.target.kcal)} kcal</span></div>
       ${m.options.map((o, oi) => `<div class="plan-opt"><div class="row"><b>${m.options.length > 1 ? `${'ABC'[oi]}. ` : ''}${esc(o.title)}</b><span class="data small">${fmt(o.total.kcal)} kcal · P ${r0(o.total.protein)}</span></div>
         <ul>${o.items.map(it => `<li><span>${esc(it.name)}</span><span class="data">${esc(it.amountLabel)}</span></li>`).join('')}</ul>
         <button type="button" class="ghost" data-plan="log" data-m="${mi}" data-o="${oi}">${tr('I ate this')}</button></div>`).join('') || '<p class="muted small">Nothing fits your answers for this meal. Try adding a few foods you like.</p>'}
@@ -1161,3 +1167,5 @@ export function chatEatOut(text, now = Date.now()) {
 export const foodEvents = () => F().events || [];
 /** Late-evening eating pattern from the diary, for the evening check-in. */
 export const nightPattern = (now = Date.now()) => OUT.nightPattern(F().log, N.targets(ctx.S.profile)?.kcal || 0, now);
+/** After the routine changes (told to Muhammad): rebuild the plan around it. */
+export function replanForRoutine() { if (F().plan && !F().plan.byCoach) { F().plan = personalPlan(F().planAnswers || freshAnswers(), N.targets(ctx.S.profile), F().plan.seed || 0); F().outDay = null; ctx.persist(); renderFood(); return true; } return false; }
