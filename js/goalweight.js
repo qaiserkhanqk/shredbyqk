@@ -91,7 +91,7 @@ export function planFor(a, choice = null) {
   const pace = opt ? opt.perWeekKg : a.canSet ? a.perWeekKg : null;
   if (!pace) return null;
   const days = opt ? opt.days : a.days;
-  return { targetKg: a.targetKg, startKg: a.kg, perWeekKg: pace, days, deficit: Math.round(pace * KCAL_PER_KG / 7), band: opt ? opt.id : a.band };
+  return { targetKg: a.targetKg, startKg: a.kg, perWeekKg: pace, days, deficit: opt ? Math.round(pace * KCAL_PER_KG / 7) : a.deficit, band: opt ? opt.id : a.band };
 }
 
 const fmtDays = d => (d < 14 ? `${d} days` : d < 70 ? `${Math.round(d / 7)} weeks` : `${Math.round(d / 30.44)} months`);

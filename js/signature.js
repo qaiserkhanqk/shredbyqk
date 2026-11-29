@@ -20,7 +20,8 @@
 export const CAMERA_FLOOR = Object.freeze({ angleSide: 5, angleFront: 8, angle3d: 5, cadence: 2, timeMs: 17, pct: 3, cm: 2, speed: 0.15, ratio: 0.03 });
 export const MIN_BASELINE = 3;
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-const sd = a => { if (a.length < 2) return 0; const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, v) => x + (v - m) ** 2, 0) / (a.length - 1)); };
+// Spread that ignores a few odd readings: 1.4826 x the median distance from the median (equals the SD for bell-shaped data).
+const sd = a => { if (a.length < 2) return 0; const m = median(a); return 1.4826 * median(a.map(v => Math.abs(v - m))); };
 const r1 = v => Math.round(v * 10) / 10;
 
 /**

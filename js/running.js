@@ -126,16 +126,18 @@ export function plan(id, o = {}) {
     const capLong = longest * RULES.SESSION_CAP, wantLong = Math.min(T.longMax || 99, weekly * (days === 3 ? 0.4 : 0.33));
     const long = r1(Math.max(3, Math.min(wantLong, capLong))); if (!deload && !inTaper) longest = Math.max(longest, long);
     const hardDays = id === 'base' ? 0 : days === 3 || id === 'marathon' ? 1 : 2, sessions = [];
+    const hardBudget = Math.max(4, weekly * (days === 3 ? 0.3 : 0.25)); // a hard session is at most about a quarter to a third of the week
     const mkHard = kind => {
-      const i = Math.min(n, nWeeks - taper), reps4 = Math.min(6, 3 + Math.floor(i / 3)), tMin = Math.min(id === 'half' || id === 'marathon' ? 35 : 25, 12 + i * 2), cut = inTaper ? Math.max(0.45, k) : 1;
+      const i = Math.min(n, nWeeks - taper), cut = inTaper ? Math.max(0.45, k) : deload ? 0.7 : 1, ip = P ? P.interval.fast : 5, tp = P ? P.threshold.fast : 5.5, workKm = Math.max(1.5, hardBudget - 3.5);
+      const reps4 = Math.max(2, Math.min(6, 3 + Math.floor(i / 3), Math.floor(workKm / (4 / ip)))), tMin = Math.max(8, Math.min(id === 'half' || id === 'marathon' ? 35 : 25, 12 + i * 2, Math.floor(workKm * tp)));
       if (kind === 'interval') return { type: 'interval', title: `${Math.max(2, Math.round(reps4 * cut))} × 4 min hard`, km: r1(2 + Math.max(2, Math.round(reps4 * cut)) * 4 / (P ? P.interval.fast : 5) + 1.5), band: 'interval', detail: `Easy 10 min first. Then ${Math.max(2, Math.round(reps4 * cut))} × 4 minutes at ${pace('interval')} Jog 3 minutes between. Easy 10 min to finish.` };
-      if (kind === 'mp') { const mk = Math.max(4, Math.round(Math.min(12, 5 + i * 0.6) * (inTaper ? k + 0.15 : 1))); return { type: 'steady', title: `${mk} km steady`, km: r1(mk + 3), work: mk, band: 'marathon', detail: `Easy 2 km, then ${mk} km at ${pace('marathon')} Easy 1 km to finish.` }; }
+      if (kind === 'mp') { const mk = Math.max(3, Math.round(Math.min(12, 5 + i * 0.6, hardBudget - 3) * (inTaper ? k + 0.15 : 1))); return { type: 'steady', title: `${mk} km steady`, km: r1(mk + 3), work: mk, band: 'marathon', detail: `Easy 2 km, then ${mk} km at ${pace('marathon')} Easy 1 km to finish.` }; }
       return { type: 'threshold', title: `${inTaper ? Math.round(tMin * cut) : tMin} min threshold`, km: r1(2 + (tMin * cut) / (P ? P.threshold.fast : 5.5) + 1.5), band: 'threshold', detail: `Easy 10 min first. Then ${inTaper ? Math.round(tMin * cut) : tMin} minutes at ${pace('threshold')} Break it into 2 or 3 blocks with 2 minutes easy between if you need to. Easy 10 min to finish.` };
     };
     if (hardDays === 1) sessions.push(mkHard(id === 'marathon' ? (n % 2 ? 'threshold' : 'mp') : n % 2 ? 'interval' : 'threshold'));
     if (hardDays === 2) { sessions.push(mkHard(id === 'marathon' ? 'mp' : 'interval')); sessions.push(mkHard('threshold')); }
     if (deload) sessions.splice(1); // an easy week keeps one short hard session
-    const hardKm = sessions.reduce((a, s) => a + s.km, 0), easyRuns = Math.max(1, days - 1 - sessions.length), easyKm = Math.max(inTaper ? 2 : 3, r1((weekly - long - hardKm) / easyRuns));
+    const hardKm = sessions.reduce((a, s) => a + s.km, 0), easyRuns = Math.max(1, days - 1 - sessions.length), easyKm = Math.max(inTaper || deload ? 2 : 3, r1((weekly - long - hardKm) / easyRuns));
     for (let e = 0; e < easyRuns; e++) sessions.push({ type: 'easy', title: `${easyKm} km easy${id === 'base' && e === 0 ? ' + strides' : ''}`, km: easyKm, band: 'easy', detail: `${easyKm} km at ${pace('easy')}${id === 'base' && e === 0 ? ' Finish with 4–6 strides: 15–20 seconds fast and relaxed, full recovery between.' : ''}` });
     sessions.push({ type: 'long', title: `${long} km long run`, km: long, band: 'easy', detail: `${long} km at ${pace('easy')} Slow enough to talk the whole way.${id === 'marathon' && n > 6 && !inTaper && !deload ? ' Run the last 3–5 km at your steady pace if you feel good.' : ''}` });
     // Order: hard days never back to back; long run last.

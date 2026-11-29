@@ -326,7 +326,7 @@ function buildPlan(a, T, seed = 0) {
     // Lunch and dinner take turns through the proteins so they don't repeat. If nothing the client ticked fits this
     // meal (e.g. they avoid gluten and only ticked paratha and roti), try again with everything they're allowed to eat.
     const turns = kind === 'main' ? 3 : 2;
-    for (const aa of [a, { ...a, likes: { ...a.likes, [kind]: LIKES[kind] } }]) {
+    for (const aa of [a, { ...a, likes: { ...a.likes, [kind]: LIKES[kind].filter(id => a.likes[kind].includes(id) || !(id in limitedChips(a))) } }]) {
     if (options.length) break;
     for (let t = 0; t < turns && options.length < 3; t++) {
       for (let k = 0; k < tpls.length && options.length < 3; k++) {

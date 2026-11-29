@@ -106,6 +106,12 @@ export function evaluate(o) {
       choices: pick(lower(-100), keep) };
     return { kind: 'progress', change, title: 'Right on track', message: `${said}: a lean, steady gain. Keep training hard and eating the same.`, choices: [keep] };
   }
+  // Slow creep: each fortnight can look steady while the weight moves a kilo or more over two months.
+  // An 8-week look-back catches that (found by the one-year simulation, tools/year.mjs).
+  const long = weightTrend(o.weights || [], now, 56), creep = long && long.spanDays >= 42 ? long.perWeek * 8 : 0;
+  if (Math.abs(pct) <= 0.3 && Math.abs(creep) >= 0.75) return { kind: creep > 0 ? 'drift-up' : 'drift-down', change, title: creep > 0 ? 'Creeping up slowly' : 'Creeping down slowly',
+    message: `Each fortnight has looked steady, but over the last 8 weeks you are ${creep > 0 ? 'up' : 'down'} about ${r1(Math.abs(creep))} kg. A small change now is easier than a big one later.`,
+    choices: pick(lower(creep > 0 ? -100 : 100), creep > 0 ? moreSteps(1500) : null, keep) };
   if (Math.abs(pct) <= 0.3) return { kind: 'steady', change, title: 'Steady, as planned', message: `${said}. Your calories are right for staying where you are.`, choices: [keep] };
   return { kind: pct > 0 ? 'drift-up' : 'drift-down', change, title: pct > 0 ? 'Drifting up a little' : 'Drifting down a little',
     message: `${said}. A small change brings it back to steady.`,

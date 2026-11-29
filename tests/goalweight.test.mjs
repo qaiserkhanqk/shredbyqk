@@ -21,7 +21,7 @@ check('…the offered options never go under the floor', a.options.every(o => 18
 check('a target under the healthy range is flagged', G.assess({ kg: 55, heightCm: 175, tdee: 2000, floor: 1300, targetKg: 50, days: 90 }).notes.some(n => /under the healthy weight range/.test(n)));
 check('gaining is accepted but not rated', G.assess({ ...lean, targetKg: 72, days: 90 }).band === 'unrated');
 const p = G.planFor(G.assess({ ...man80, targetKg: 76, days: 42 }));
-check('a settable goal becomes a plan with a daily deficit', p && p.perWeekKg === 0.7 && p.deficit === 770, JSON.stringify(p));
+check('a settable goal becomes a plan with a daily deficit', p && p.perWeekKg === 0.7 && p.deficit === 733, JSON.stringify(p));
 const p2 = G.planFor(G.assess({ ...man80, targetKg: 70, days: 21 }), 'sustainable');
 check('an unsettable goal becomes a plan only once a realistic option is chosen', G.planFor(G.assess({ ...man80, targetKg: 70, days: 21 })) === null && p2.days === 88 && p2.deficit === 880);
 const said = [G.say(G.assess({ ...man80, targetKg: 70, days: 21 })), G.say(G.assess({ ...lean, targetKg: 64, days: 42 })), G.say(G.assess({ ...man80, targetKg: 76, days: 42 }))];

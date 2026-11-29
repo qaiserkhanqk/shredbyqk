@@ -69,5 +69,11 @@ check('calendar reminder repeats every two weeks', /RRULE:FREQ=WEEKLY;INTERVAL=2
   check('Ramadan check-in: no calorie change offered', r.kind === 'ramadan' && r.choices.every(c => !c.delta), JSON.stringify(r));
   check('Ramadan check-in says the drop mostly comes back', /comes back after Eid/.test(r.message));
 }
+// Slow creep in maintenance (2026-12-02): every fortnight looks steady, but 8 weeks adds up
+{ const { evaluate } = await import('../js/adapt.js'); const DAY = 864e5, now = 1.8e12;
+  const series = perWeek => Array.from({ length: 17 }, (_, i) => ({ at: now - (56 - i * 3.5) * DAY, kg: 80 + perWeek * (i * 3.5 / 7) }));
+  const up = evaluate({ weights: series(0.11), goal: 'maintain', target: { kcal: 2400 }, adapt: {}, now }), flat = evaluate({ weights: series(0.02), goal: 'maintain', target: { kcal: 2400 }, adapt: {}, now });
+  const ok = up.kind === 'drift-up' && /over the last 8 weeks you are up about 0\.9 kg/.test(up.message) && up.choices.some(c => c.delta === -100) && flat.kind === 'steady';
+  console.log(`${ok ? 'ok  ' : 'FAIL'} maintenance: a slow creep of 0.9 kg over 8 weeks is caught; a flat weight stays "steady"`); if (!ok) { console.log(JSON.stringify([up.kind, up.message, flat.kind])); fails++; } }
 console.log(fails ? `\n${fails} failed` : '\nall check-in checks pass');
 process.exit(fails ? 1 : 0);

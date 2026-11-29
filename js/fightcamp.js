@@ -36,7 +36,7 @@ export function plan(o) {
   // Prefer losing it slowly in camp (about 0.75% a week) and keep fight week small: at least the 2% that low-fibre food
   // and lower carbohydrate give without sweating, more only when camp time runs out.
   const campPreferred = campWeeks * 0.75;
-  const acutePct = r1(Math.min(totalPct, Math.max(2, totalPct - campPreferred, totalPct - campMaxPct)));
+  const acutePct = Math.min(CHECKPOINTS[0].pct, r1(Math.min(totalPct, Math.max(2, totalPct - campPreferred, totalPct - campMaxPct))));
   const campPct = r1(Math.max(0, totalPct - acutePct)), campRate = campWeeks > 0 ? r1(campPct / campWeeks) : 0;
   if (!reachable || days < 4) {
     const weeksNeeded = Math.ceil(Math.max(0, totalPct - acuteAdvised) / CAMP_RATE[1]) + 1, nowReach = r1(kg * (1 - (campMaxPct + acuteAdvised) / 100));

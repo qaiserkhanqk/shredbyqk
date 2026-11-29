@@ -4006,7 +4006,7 @@ function setGoalPlan(a, choice = null) {
 }
 /** What Muhammad does with a message about the person's life. Returns { reply, go, label } or null (not one of these). */
 function lifeReply(text) {
-  const t = String(text || ''), low = t.toLowerCase(), logging = /^\s*(add|log)\b|\b(i (ate|had)|maine|khaya|khayi|kha liya)\b/i.test(t);
+  const t = String(text || ''), low = t.toLowerCase(), logging = /^\s*((hey|hi|ok|okay|please|yaar|bhai|muhammad|plz|pls)[\s,]+){0,2}(add|log)\b|\b(i (ate|had)|maine|khaya|khayi|khaye|kha liya)\b/i.test(t);
   // A choice after an unrealistic goal: "the steady one" / "hard".
   if (S.pendingGoal && /\b(steady|slow|first|safe|sustainable|hard|fast|second|aggressive)\b/.test(low) && low.length < 60) {
     const a = goalW.assess(S.pendingGoal), choice = /hard|fast|second|aggressive/.test(low) ? 'aggressive' : 'sustainable', p = a && setGoalPlan(a, a.options.some(o => o.id === choice) ? choice : 'sustainable');
@@ -4024,7 +4024,7 @@ function lifeReply(text) {
         if (fp.ok && fp.camp) { const a2 = goalW.assess({ ...goalInputs(), targetKg: fp.camp.endKg, days: Math.max(7, fg.when.days - 7) }); if (a2?.canSet) setGoalPlan(a2); }
         return { reply: fp.minor ? fp.why : fp.ok ? `${fp.summary} I assumed a weigh-in ${rec === 24 ? 'the day before' : 'on the day'}; tell me if not. ${fp.warn[0] || ''} Open the plan for the day-by-day steps and what to avoid.`.replace(/\s+/g, ' ') : `${fp.why} ${fp.options.join(' Or: ')}`, go: 'train', label: 'Train' }; }
     }
-    if (/\b(how much (water|should i drink)|electrolyte|ors\b|salt tablets?|sports drink|namkeen pani|pani kitna)\b/.test(low)) {
+    if (/\b(how much (water|should i drink)|electrolytes?|ors|salt tablets?|sports drinks?|namkeen pani|pani kitna)\b/.test(low)) {
       const mins = +(low.match(/(\d{2,3})\s*min/) || [])[1] || (/(two|2) hours?/.test(low) ? 120 : 60), hot = /\b(hot|heat|garmi|summer|outdoor)\b/.test(low), e2 = hydr.electrolytes({ mins, hot, sweatLph: hydr.SPORT_SWEAT[sportNow] ?? null, ill: /\b(vomit|diarrh|loose motion|stomach bug|ulti)\b/.test(low), flags: S.profile.health || {} });
       const f2 = kgNow ? hydr.sessionFluid({ kg: kgNow, mins, hot }) : null;
       return { reply: `${hydr.dailyDrinks(S.profile.sex).text} ${f2 ? `Before training: ${f2.before.ml[0]}–${f2.before.ml[1]} ml in the 2–4 hours before. ` : ''}${e2.text}` };

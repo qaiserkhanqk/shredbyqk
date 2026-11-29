@@ -47,7 +47,8 @@ export function seasonPlan({ phase = 'off', start = Date.now(), weeks, event } =
   // Share the weeks between blocks, each kept inside its own range; any remainder goes to the last block.
   const out = []; let left = total, t = start;
   ids.forEach((id, i) => {
-    const b = BLOCKS[id], n = i === ids.length - 1 ? clampWeeks(left, [1, Math.max(b.weeks[1], left)]) : clampWeeks(Math.round(left / (ids.length - i)), b.weeks);
+    const b = BLOCKS[id], after = ids.length - 1 - i; // blocks still to come each need at least one week
+    const n = Math.max(1, Math.min(i === ids.length - 1 ? clampWeeks(left, [1, Math.max(b.weeks[1], left)]) : clampWeeks(Math.round(left / (ids.length - i)), b.weeks), left - after));
     const deloads = []; for (let w = DELOAD.every; w <= n; w += DELOAD.every) deloads.push(w);
     out.push({ block: id, name: b.name, emphasis: b.emphasis, why: b.why, start: t, end: t + n * WEEK, weeks: n, deloads });
     t += n * WEEK; left -= n;
