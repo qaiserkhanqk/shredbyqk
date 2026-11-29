@@ -1409,3 +1409,6 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .video-frame iframe, .video-frame video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .plan-timing { background: var(--surface-2); border-radius: var(--r-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .plan-timing ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.sig-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.sig-b { flex: none; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 3px 7px; border-radius: 6px; background: var(--surface-2); color: var(--muted); }
+.sig-b.up { background: var(--good); color: #fff; } .sig-b.watch { background: var(--warn, #b9770e); color: #fff; }

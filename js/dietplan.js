@@ -117,7 +117,9 @@ const SPLITS = {
 // The lists are the app's working judgement, not a price survey: the owner should confirm them for Pakistan.
 export const WHERE = [{ id: 'pk', label: 'Pakistan' }, { id: 'ae', label: 'UAE' }, { id: 'gulf', label: 'Saudi Arabia, Qatar or the Gulf' }, { id: 'uk', label: 'UK or Europe' }, { id: 'na', label: 'USA or Canada' }, { id: 'other', label: 'Somewhere else' }];
 /** Extra foods offered from the start where shops carry them (everywhere but Pakistan), when there is no budget limit. */
-export const WIDER = Object.freeze({ breakfast: ['oats', 'greekYogurt', 'avocado'], main: ['salmon'], snack: ['greekYogurt', 'berries'] });
+// Kept short on purpose: a meal shows at most 3 options, so every extra pre-ticked food pushes out one the client chose.
+// Avocado, oats and Greek yogurt stay as chips they can tick.
+export const WIDER = Object.freeze({ breakfast: [], main: ['salmon'], snack: ['berries'] });
 export const BUDGETS = [{ id: 'normal', label: 'No limit' }, { id: 'tight', label: 'Keep it affordable' }];
 /** chip → foods it stands for. rare: hard to find in ordinary shops there. costly: a lot of money for what it gives. */
 export const LOCAL = Object.freeze({

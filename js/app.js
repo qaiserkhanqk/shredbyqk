@@ -69,6 +69,8 @@ import { initFood, renderFood, chatLogMeal, chatFoodToday, chatMakePlan, chatDis
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
+import * as sigMod from './signature.js';
+import * as liftFix from './liftfix.js';
 import * as hydr from './hydration.js';
 import * as fightCamp from './fightcamp.js';
 import * as goalW from './goalweight.js';
@@ -614,7 +616,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
       else {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
         // Tests ask for 60 fps: event timing (jump flight, foot contacts) gets twice as precise.
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: mode === 'form' ? 30 : 60 } }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: mode === 'form' ? 1280 : 1920 }, height: { ideal: mode === 'form' ? 720 : 1080 }, frameRate: { ideal: mode === 'form' ? 30 : 60 } }, audio: false });
         video.removeAttribute('src'); video.srcObject = stream;
         $('#viewport').classList.toggle('mirror', facing === 'user');
 
@@ -757,7 +759,7 @@ function formFrame(px, ctx, t) {
   if (ex.view !== 'either' && view !== ex.view) { if (++live.wrong === 60) speak(ex.view === 'side' ? 'Turn side-on to the camera for this one.' : 'Face the camera for this one.', { id: 'wrong_view', priority: 'high' }); }
   else live.wrong = 0;
 
-  motion.push(raw.s[ex.track], torsoLen(px));
+  motion.push(raw.s[ex.track], torsoLen(px), t);
   if (!quiet) recorder2.push(t, px);
   // Bar speed: scale from the plate (if calibrated) or, for standing lifts, from the lifter's height.
   if (vbtOn()) {
@@ -967,6 +969,7 @@ function endSet() {
   const driftTxt = ['squat', 'rdl'].includes(ex.patternKey) ? `<span>Bar / hip path drift</span><span class="${drift > .25 ? 'hot' : 'ok'}">${Math.round(drift * 100)}% of torso</span>` : '';
   $('#sTable').innerHTML = `<span>Lowering time</span><span>${avg('ecc')} s</span><span>Lifting time</span><span>${avg('con')} s</span>
     <span>Slowing down by the end</span><span class="${vl >= .3 ? 'hot' : ''}">${Math.round(vl * 100)}%</span><span>Reps left in the tank</span><span>${tempo.length >= 3 ? estimateRIR(vl) : '–'}</span>${driftTxt}`;
+  try { renderLiftFix(ex, reps, tally, drift); } catch (e) { console.warn('lift fix', e); }
   renderVBT(ex, reps);
   renderSetReward({ reps, good, hold, demo: live?.source === 'demo' });
   recorder2.finish({ reps, good, faults: tally });
@@ -1331,7 +1334,7 @@ function finishTest() {
     const speed = parseFloat($('#tmSpeed').value);
     if (speed > 0 && r.cadence) r.strideCm = Math.round((speed / 3.6) / (r.cadence / 120) * 100); // stride length = speed ÷ strides per second
     if (!demo) { S.gaits.push({ at: Date.now(), mode: r.mode, view: r.view, cadence: r.cadence, strideCm: r.strideCm, findings: r.findings.map(f => f.title), quality: q.score }); persist(); }
-    box.innerHTML = qHTML + gaitHTML(r, demo);
+    box.innerHTML = qHTML + gaitHTML(r, demo) + (r.mode === 'run' ? sigBlock('run', gaitNumbers(r), demo) : '');
     const issues = r.findings.filter(f => !f.ok);
     say(issues.length ? `Gait check done. ${Math.round(r.cadence)} steps a minute. The main thing I noticed: ${issues[0].title}. Your fixes are below.` : `Gait check done. ${Math.round(r.cadence)} steps a minute, and your left and right sides are well matched.`, { id: 'gait_done_' + Date.now(), priority: 'high' });
   } else if (mode === 'jump') {
@@ -1339,13 +1342,13 @@ function finishTest() {
     S.jumps ||= [];
     const hist = S.jumps.map(j => j.cm), ready = jumpReadiness(r.best.heightCm, hist);
     if (!demo) { S.jumps.push({ at: Date.now(), cm: r.best.heightCm, fps: r.fps, quality: q.score }); persist(); }
-    box.innerHTML = qHTML + jumpHTML(r, ready);
+    box.innerHTML = qHTML + jumpHTML(r, ready) + sigBlock('jump', { height: r.best.heightCm }, demo);
     say(`Best jump ${Math.round(r.best.heightCm)} centimetres.${ready ? ready.status === 'ready' ? ' You\'re ready to train hard today.' : ` That's ${Math.abs(ready.pct)} percent below your usual, so keep today lighter.` : ''}`, { id: 'jump_done_' + Date.now(), priority: 'high' });
   } else if (mode === 'land' || mode === 'bowl') {
     if (!r.ok) return fail(r.issues[0]);
     const key = mode === 'land' ? 'landings' : 'bowls';
     if (!demo) { (S[key] ||= []).push(mode === 'land' ? { at: Date.now(), L: r.L, R: r.R, asym: r.asym } : { at: Date.now(), view: r.view, frontLeg: r.frontLeg, kneeFfc: r.kneeFfc, kneeRelease: r.kneeRelease, sideBend: r.sideBend, fps: r.fps }); persist(); }
-    box.innerHTML = qHTML + bioHTML(mode, r);
+    box.innerHTML = qHTML + bioHTML(mode, r) + (mode === 'bowl' ? sigBlock('bowl', { kneeFFC: r.kneeFfc, kneeRelease: r.kneeRelease, trunkSide: r.sideBend }, demo) : sigBlock('land', { kneeIn: Math.max(Math.abs(r.L ?? NaN), Math.abs(r.R ?? NaN)), asymmetry: r.asym }, demo));
     const issue = r.findings.find(f => !f.ok);
     say(`${mode === 'land' ? 'Landing test' : 'Bowling check'} done. ${issue ? issue.title + '. The fix is below.' : r.findings[0].title + '.'}`, { id: mode + '_done_' + Date.now(), priority: 'high' });
   } else {
@@ -4155,3 +4158,38 @@ document.addEventListener('click', e => {
   if (e.target.id === 'fcGo') { const cls = +$('#fcClass').value, d = +$('#fcDays').value; if (!(cls > 30) || !(d >= 0)) return toast('Enter your weight class and the days to weigh-in.'); S.fight = { classKg: cls, weighIn: Date.now() + d * 864e5, recoveryHours: +$('#fcRec').value, setAt: Date.now() }; persist(); renderSituations(); }
   if (e.target.id === 'swGo') { const r2 = hydr.sweatTest({ beforeKg: +$('#swB').value, afterKg: +$('#swA').value, drankL: +$('#swD').value || 0, mins: +$('#swM').value }); if (!r2) return toast('Enter your weight before and after, and the minutes.'); S.sweat = { at: Date.now(), rateLph: r2.rateLph, lossPct: r2.lossPct }; persist(); $('#swOut').textContent = r2.text; }
 });
+/* ---------- The athlete's own movement signature (js/signature.js) ---------- */
+/** Numbers from a running check, for the signature. */
+function gaitNumbers(r) {
+  const num = re => { const m = (r.metrics || []).find(x => re.test(x.label)); if (!m) return NaN; const n = String(m.value).match(/-?\d+(\.\d+)?/g); return n ? n.map(Number).reduce((a, b) => a + Math.abs(b), 0) / n.length : NaN; };
+  return { cadence: r.cadence, kneeContact: num(/knee.*(contact|landing)/i), trunkLean: num(/trunk|lean/i), pelvicDrop: num(/pelvic drop/i), asymmetry: num(/symmetry|left.?right/i) };
+}
+/** Save this recording to the athlete's signature and show it against their own normal. */
+function sigBlock(movement, values, demo) {
+  try {
+    if (!demo) { S.signature = sigMod.record(S.signature, movement, values); persist(); }
+    const rows = sigMod.compare(demo ? sigMod.record(S.signature, movement, values) : S.signature, movement); if (!rows.length) return '';
+    const tr = demo ? [] : sigMod.trends(S.signature, movement), kinds = [...new Set((sigMod.METRICS[movement] || []).filter(m => rows.some(x => x.id === m.id)).map(m => m.kind))];
+    const badge = x => x.learning ? '' : x.verdict === 'better' ? '<span class="sig-b up">better</span>' : x.verdict === 'worse' || x.verdict === 'watch' ? '<span class="sig-b watch">look</span>' : x.verdict === 'changed' ? '<span class="sig-b">changed</span>' : '<span class="sig-b same">your normal</span>';
+    return `<div class="card stack" id="sigCard"><div><span class="eyebrow">Against your own normal</span><b style="display:block">${rows.some(x => x.learning) ? 'Learning how you move' : rows.some(x => x.real) ? 'Something has changed' : 'Moving like yourself'}</b></div>
+      ${rows.map(x => `<div class="sig-row"><span class="small">${esc(x.text)}</span>${badge(x)}</div>`).join('')}
+      ${tr.map(t => `<div class="alert${t.better ? '' : ' soon'}"><span class="small"><b>${esc(t.label)}</b> has moved from ${t.from} to ${t.to} ${esc(t.unit)} over your last recordings${t.better ? ': a real improvement.' : '. Tell your coach.'}</span></div>`).join('')}
+      <details><summary class="small">How sure is the camera, and how to film well</summary><ul class="small lf-todo" style="margin-top:8px">${kinds.map(k => `<li>${esc(sigMod.confidence(k))}</li>`).join('')}${sigMod.RECORD_WELL.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details></div>`;
+  } catch (e) { console.warn('signature', e); return ''; }
+}
+/* ---------- What is holding this lift back (js/liftfix.js): squat, deadlift, bench ---------- */
+function renderLiftFix(ex, reps, tally, drift) {
+  let box = $('#liftFix'); if (!box) { box = document.createElement('div'); box.id = 'liftFix'; box.className = 'card stack'; $('#sTable').insertAdjacentElement('afterend', box); }
+  const pattern = ex.patternKey, sticking = liftFix.setSticking(motion.paths), list = reps >= 3 ? liftFix.diagnose({ pattern, faults: tally, reps, sticking, drift, have: id => !!LIB[id] }) : [];
+  box.hidden = !liftFix.LIFT_OF[pattern] || !reps;
+  if (box.hidden) return;
+  if (live?.source !== 'demo' && exKey) { S.signature = sigMod.record(S.signature, 'lift:' + exKey, { drift: Math.round(drift * 100), stick: sticking?.third ? { bottom: 1, middle: 2, top: 3 }[sticking.third] : 0 }); }
+  box.innerHTML = `<div><span class="eyebrow">Your lift, from the video</span><b style="display:block">${list.length ? 'What to work on' : sticking?.even ? 'Smooth all the way up' : 'Nothing stands out'}</b></div>
+    ${list.length ? list.map(x => `<div class="stack" style="gap:4px;border-top:1px solid var(--line);padding-top:8px"><b class="small">${esc(x.title)}</b>${x.seen ? `<span class="muted small">Seen in ${esc(x.seen)}.</span>` : ''}
+      <span class="small">${esc(x.often)}</span><span class="small"><b>Cue:</b> ${esc(x.cue)}</span><span class="small"><b>Drill:</b> ${esc(x.drill)}</span>
+      ${x.add.length ? `<span class="small"><b>Add:</b> ${x.add.map(id => esc(LIB[id].name)).join(', ')}</span>` : ''}</div>`).join('')
+      : `<p class="small" style="margin:0">${sticking?.even ? 'The bar moved at an even speed and your joints stayed in line. Add weight when the plan says so.' : 'Film from the side, whole body and bar in view, for at least 3 reps, and QK can read where the bar slows.'}</p>`}
+    <p class="muted small" style="margin:0">${esc(liftFix.HONEST)}</p>
+    <button type="button" class="ghost" id="liftUpload">Check a video of this lift instead</button>`;
+  $('#liftUpload').onclick = () => $('#videoFile')?.click();
+}

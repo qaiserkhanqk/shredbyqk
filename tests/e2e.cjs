@@ -962,7 +962,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
   // Warm up, stretch & recover: today's drills and cool-down, plus recovery routines, run by QK.
   await p.goto('https://shred.local/'); await go('train');
-  check('recover: drills, cool-down and 6 recovery routines on the Train tab', (await p.$$('#recoverStrip [data-routine]')).length === 8);
+  check('recover: drills, cool-down, 6 recovery routines and 4 home Pilates sessions on the Train tab', (await p.$$('#recoverStrip [data-routine]')).length === 12);
   await tap('[data-routine=today-stretch]'); await p.waitForTimeout(3200);
   check('recover: QK runs the cool-down stretch', await p.isVisible('#classPlayer') && /Hold/.test(await p.textContent('#cpKind')), await p.textContent('#cpKind'));
   await p.click('#cpEnd'); await p.waitForTimeout(200);
