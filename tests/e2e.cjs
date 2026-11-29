@@ -889,6 +889,13 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('athletes: 8 sports to choose from', (await p.$$('#rsheetBody [data-sport]')).length === 8);
   await p.click('[data-sport=cricket]'); await p.click('[data-role=fastMixed]'); await p.click('[data-phase=off]'); await p.waitForTimeout(200);
   check('athletes: mixed-action fast bowler programme, with the back-injury warning', /Fast bowler: mixed action/.test(await p.textContent('#rsheetBody')) && /lumbar stress/.test(await p.textContent('#rsheetBody')) && /Trap-Bar Deadlift/.test(await p.textContent('#rsheetBody')));
+  // Season planner: the season (macro), this block (meso), this week (micro), and the next block.
+  check('season: the off-season laid out as blocks, starting in general prep, week 1', (await p.$$('#seasonCard .season-block')).length === 2 && /General prep · week 1 of \d/.test(await p.textContent('#seasonNow')) && /reps in the tank/.test(await p.textContent('#seasonNow')), await p.textContent('#seasonNow'));
+  check('season: the block sets the reps (general prep: 8–10 on the main lifts)', /8-10/.test(await p.textContent('#rsheetBody .prog-day')));
+  await p.click('#seasonCard [data-matchday="6"]'); await p.waitForTimeout(200);
+  { const wk = await p.textContent('#seasonWeek');
+    check('season: a Saturday match → heavy Tuesday, power Thursday, primer Friday, match Saturday', /Tue\s*Strength/.test(wk) && /Thu\s*Power/.test(wk) && /Fri\s*Primer/.test(wk) && /Sat\s*Match day/.test(wk), wk); }
+  check('season: says what the next block is and why', /Next block/.test(await p.textContent('#seasonNext')) && (await p.textContent('#seasonNext')).length > 40, await p.textContent('#seasonNext'));
   await p.click('[data-progstart]'); await p.waitForTimeout(200);
   check('athletes: it runs like any programme', /On Cricket/.test(await p.textContent('#athleteSub')), await p.textContent('#athleteSub'));
   await tap('#progHero [data-prog]'); await p.waitForTimeout(200);

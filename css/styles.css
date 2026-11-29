@@ -1374,3 +1374,6 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .season-day { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 8px; background: var(--surface); }
 .season-day.kX { background: rgba(var(--z2-rgb), .16); font-weight: 650; }
 .season-set { display: flex; flex-direction: column; gap: 8px; }
+.supp { display: flex; flex-direction: column; gap: 3px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.supp.ask { border-style: dashed; }
+.supp-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }

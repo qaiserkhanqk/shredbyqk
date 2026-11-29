@@ -17,6 +17,7 @@ const TODAY = /\b(what('?s| is) for today|what do i (need to )?do today|what do 
 const DIETPLAN = /\b((make|create|build|give|design|change|new)( me)?( a| my)? (diet|meal|food) plan|(diet|meal|khane ka|khanay ka) plan (banao|bana do|bana dein|chahiye)|plan (banao|bana do) .*(khana|diet))\b|ڈائٹ پلان|کھانے کا پلان|डाइट प्लान|खाने का प्लान/i;
 // "prayer times", "when is maghrib", "iftar time", "namaz ka waqt", "azan kab hai"
 const PRAYER = /\b(prayer times?|namaz|salah|salat|azan|adhan)\b|\b(when|what time|kab|waqt|time)\b.*\b(fajr|zuhr|dhuhr|asr|maghrib|isha|iftar|sehri|suhoor|suhur)\b|\b(fajr|zuhr|dhuhr|asr|maghrib|isha|iftar|sehri|suhoor|suhur)\b.*\b(time|kab|waqt|when)\b|نماز|اذان|افطار|سحری|नमाज़|नमाज|इफ़्तार|इफ्तार/i;
+const SUPPS = /\b(supplements?|creatine|fish oil|omega[- ]?3|vitamin d|magnesium|whey|inositol|berberine|multivitamin)\b/i;
 const CHECK = /\b(how am i doing|am i on track|what am i doing wrong|where am i going wrong|kaisa chal raha|theek ja raha)\b/i;
 
 const LOG_NL = /^\s*(میں\s*نے|مینے|मैंने|मैने)\s*/;
@@ -30,6 +31,7 @@ export function assistIntent(text) {
   const t = String(text || '').trim(); if (!t || t.length > 200) return null;
   if (PRAYER.test(t)) return 'prayer';
   if (DIETPLAN.test(t)) return 'diet-plan';
+  if (SUPPS.test(t) && !/^\s*(add|log|i (had|ate|took))\b/i.test(t)) return 'supplements';
   if (has(LOG, t) && t.replace(LOG, '').trim().length > 1) return 'log-food';
   if (LOG_NL.test(t) && ATE_END.test(t) && t.replace(LOG_NL, '').replace(ATE_END, '').trim().length > 1) return 'log-food';
   if (WORKOUT_NL.test(t)) return 'workout';
@@ -105,6 +107,12 @@ export function answer(intent, c, L = 'en') {
     const list = P.list.map(x => `${x.name} ${x.time}`).join('\n');
     const fast = P.ramadan ? `\nSuhoor ends ${P.suhoor} · Iftar ${P.iftar}` : '';
     return { reply: `${P.city} today:\n${list}${fast}\nNext: ${P.next.name} ${P.next.time}, ${P.next.in}.`, go: 'today', label: 'Today' };
+  }
+  if (intent === 'supplements') {
+    const G = c.supplements;
+    if (!G) return { reply: 'Your supplement guide is on the Food tab, under your diet plan.', go: 'food', label: 'Food' };
+    if (G.blocked) return { reply: G.blocked, go: 'food', label: 'Food' };
+    return { reply: `From your training and food log, your guide is:\n${G.items.map((x, i) => `${i + 1}. ${x.name}: ${x.dose}`).join('\n')}\nFood first. The reasons, the evidence for each and the cautions are in Food. If you have a health condition or take medicine, check with your doctor before starting any of these.`, go: 'food', label: 'Food' };
   }
   if (intent === 'diet-plan') {
     const D = c.dietPlan;

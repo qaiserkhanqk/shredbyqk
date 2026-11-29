@@ -253,6 +253,14 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodLog [data-planate] >> nth=0'); await p.waitForTimeout(200);
   check('Ate it: logged from the plan, remembered as a pick', await p.evaluate(() => (window.__shred.S.food.memEvents || []).some(e => e.t === 'pick')) && /from your plan|kcal/.test(await p.textContent('#foodLog')));
   check('memory card: what QK has learned, from this phone\'s food', /What QK has learned about you/.test(await p.textContent('#foodMemory')));
+  // Supplement guide: from their training and food log; what they tell the app changes it.
+  { const sg = await p.textContent('#foodSupp');
+    check('supplement guide: a short list with doses and evidence labels, food first', /Your supplement guide/.test(sg) && /Vitamin D3/.test(sg) && /evidence/.test(sg) && /food first/i.test(sg), sg.slice(0, 200)); }
+  await p.click('#foodSupp [data-suppflag=pcos]'); await p.waitForTimeout(100);
+  check('supplement guide: PCOS adds myo-inositol, and berberine only as "ask your doctor"', /Myo-inositol/.test(await p.textContent('#foodSupp')) && /Only with your doctor/.test(await p.textContent('#foodSupp [data-supp=berberine]')));
+  await p.click('#foodSupp [data-suppflag=pregnant]'); await p.waitForTimeout(100);
+  check('supplement guide: pregnant → no list, the doctor or midwife decides', (await p.$$('#foodSupp .supp')).length === 0 && /doctor or midwife/.test(await p.textContent('#suppBlocked')));
+  await p.click('#foodSupp [data-suppflag=pregnant]'); await p.click('#foodSupp [data-suppflag=pcos]');
   // Back to a blank questionnaire for the checks below (they start from the default answers).
   await p.evaluate(() => { const F = window.__shred.S.food; delete F.plan; delete F.planAnswers; delete F.planHeard; localStorage.setItem('shred_qk_v1', JSON.stringify(window.__shred.S)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);

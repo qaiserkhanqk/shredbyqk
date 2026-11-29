@@ -94,5 +94,10 @@ check('prayer times off → says how to turn them on', /Me, then Profile/.test(a
 const at15 = new Date(2026, 10, 28, 16);
 check('water: far behind in the afternoon → one gentle nudge, in litres', notes({ now: at15, water: { litres: 0.5, goalL: 2.75 } }).some(x => /0\.5 L of water/.test(x.text) && /2\.75 L/.test(x.text)));
 check('water: on track, or still morning → no nudge', !notes({ now: at15, water: { litres: 2, goalL: 2.75 } }).some(x => /water/.test(x.text)) && !notes({ now: new Date(2026, 10, 28, 10), water: { litres: 0, goalL: 2.75 } }).some(x => /water/.test(x.text)));
+// Supplements
+check('"what supplements should I take" / "should I take creatine" → supplements', I('what supplements should I take') === 'supplements' && I('should I take creatine?') === 'supplements');
+const sg = answer('supplements', { ...ctx, supplements: { items: [{ name: 'Creatine monohydrate', dose: '3–5 g a day' }, { name: 'Vitamin D3', dose: '1,000–2,000 IU (25–50 µg) a day' }] } });
+check('supplements reply: the list with doses, food first, and the doctor line', /1\. Creatine monohydrate: 3–5 g a day/.test(sg.reply) && /Food first/.test(sg.reply) && /check with your doctor/.test(sg.reply) && sg.go === 'food', sg.reply);
+check('supplements: pregnancy → no list, the doctor decides', /midwife/.test(answer('supplements', { ...ctx, supplements: { blocked: 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take.' } }).reply));
 console.log(fails ? `${fails} FAILED` : 'assist: all pass');
 process.exit(fails ? 1 : 0);

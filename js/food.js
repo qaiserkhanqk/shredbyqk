@@ -22,6 +22,7 @@ import { allWeights, checkinDue, daysToCheckin, evaluate, applyChoice, weighInIc
 import { makePlan, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS } from './dietplan.js';
 import { prefsFromText, refusedFoods } from './dietvoice.js';
 import * as MEM from './foodmemory.js';
+import * as SUPP from './supplements.js';
 import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, isShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, MEALS, RAMADAN_MEALS, labelOf, EXTRAS, PROTEIN_IDEAS } from './foodquick.js';
 import { ramadanOn } from './personal.js';
 
@@ -59,6 +60,7 @@ const byId = id => F().log.find(x => x.id === id);
 export function initFood(c) {
   ctx = c; F();
   $('#foodPlan').onclick = onPlanClick;
+  $('#foodSupp') && ($('#foodSupp').onclick = e => { const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; ctx.persist(); renderSupp(); });
   $('#foodMemory') && ($('#foodMemory').onclick = e => {
     const u = e.target.closest('[data-undislike]');
     if (u) { F().dislikes = (F().dislikes || []).filter(d => d.key !== u.dataset.undislike); ctx.persist(); renderFood(); return; }
@@ -221,6 +223,31 @@ function renderMemory() {
     ${none ? '' : '<button type="button" class="linkbtn" data-memforget>Forget what QK learned</button>'}`;
 }
 
+/* ---------- Supplement guide (js/supplements.js): from their goal, training, food log and what they tell the app ---------- */
+function suppContext() {
+  const S = ctx.S, p = S.profile || {}, now = Date.now(), t = N.targets(p);
+  const days = [...new Set(F().log.filter(e => now - e.at <= 14 * 864e5).map(e => new Date(e.at).toDateString()))];
+  const last7 = [0, 1, 2, 3, 4, 5, 6].map(i => N.dayTotals(F().log, now - i * 864e5)).filter(d => d.items.length);
+  const checks = (S.checkinLog || []).filter(c => now - c.at <= 4 * 864e5), vitD = (S.longevity?.bloods || []).filter(b => b.id === 'vitd').sort((a, b) => b.at - a.at)[0];
+  const veg = ['veg', 'eggetarian'].includes(F().planAnswers?.diet);
+  return { age: +p.age || null, sex: p.sex, goal: p.goal, trainDays: S.plan?.days?.length || +p.trainDays || 0,
+    proteinAvg: last7.length >= 3 ? last7.reduce((a, d) => a + d.protein, 0) / last7.length : null, proteinTarget: t?.protein || null,
+    fishDays: SUPP.fishDays(F().log, now), loggedDays: days.length, sleepPoor: checks.filter(c => c.sleep === 'bad').length >= 2 || (S.profile.sleepScore || 10) <= 4,
+    vitD: vitD ? vitD.si : null, flags: [...new Set([...(F().supp?.flags || []), ...(veg ? ['veg'] : [])])] };
+}
+/** For Muhammad: the guide as a short list. */
+export function chatSupplements() { const g = SUPP.guide(suppContext()); return g.blocked ? { blocked: g.blocked } : { items: g.items.map(i => ({ name: i.name, dose: i.dose, askFirst: !!i.askFirst })) }; }
+function renderSupp() {
+  const box = $('#foodSupp'); if (!box) return;
+  const c = suppContext(), g = SUPP.guide(c), mine = new Set(F().supp?.flags || []);
+  box.innerHTML = `<div class="card-head"><b>Your supplement guide</b><span class="muted small">food first</span></div>
+    <div class="fq"><span class="eyebrow">Anything QK should know?</span><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
+    ${g.blocked ? `<p class="small" style="margin:0" id="suppBlocked">${esc(g.blocked)}</p>` : g.items.map(i => `<div class="supp ${i.askFirst ? 'ask' : ''}" data-supp="${i.id}"><div class="supp-top"><b>${esc(i.name)}</b><span class="ftag">${esc(i.evidence)}</span></div>
+      <span class="data small">${esc(i.dose)}</span><span class="small">${esc(i.when)} ${esc(i.why)}</span>${i.caution ? `<span class="muted small">${esc(i.caution)}</span>` : ''}</div>`).join('')}
+    ${g.notes.map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}
+    <p class="muted small" style="margin:0">This is general guidance from published research, not a prescription. If you have a health condition or take medicine, check with your doctor first.</p>`;
+}
+
 /* ---------- For Muhammad (js/assist.js): log a meal from a chat message, and what's left to eat today ---------- */
 /** "add 2 roti and chicken karahi": reads the meal like the search box does and logs it now. */
 export function chatLogMeal(text) {
@@ -327,6 +354,7 @@ export function renderFood() {
   renderWeight();
   renderPlan();
   renderMemory();
+  renderSupp();
   renderWeek();
 }
 

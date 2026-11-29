@@ -162,6 +162,7 @@ async function send() {
       const c = X.assistCtx();
       if (intent === 'log-food') c.logged = X.logMeal(mealText(text)), c.food = X.assistCtx().food;
       if (intent === 'diet-plan') c.dietPlan = X.makePlan?.(text);
+      if (intent === 'supplements') c.supplements = X.supplements?.();
       const L = replyLang(text), a = assistAnswer(intent, c, L);
       const sl = SLANG_KIND[intent] ? slang(SLANG_KIND[intent], { lang: L, text, style: X.S.prefs?.chatStyle || 'match' }) : '';
       if (a.reply) nav = { reply: sl ? `${sl} ${a.reply}` : a.reply, go: a.go, label: a.label };
