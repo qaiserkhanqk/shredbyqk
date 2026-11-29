@@ -138,7 +138,7 @@ export async function renderBrain() {
       <div class="game-grid">${B.GAMES.filter(g => g.reflex).map(g => card(g)).join('')}</div></div>
     <div id="labGames" class="stack"><div class="card-head" style="padding:0 4px"><b>Reaction and attention lab</b><span class="muted small">each trains or measures one task</span></div>
       ${B.LAB.map(labTile).join('')}</div>
-    <div id="sportReact" class="stack"><div class="card-head" style="padding:0 4px"><b>React faster in your sport</b><span class="muted small">the part that carries over</span></div>
+    <div id="sportReact" class="stack" ${ctx.S.athlete || ctx.S.profile?.area === 'performance' ? '' : 'hidden'}><div class="card-head" style="padding:0 4px"><b>React faster in your sport</b><span class="muted small">the part that carries over</span></div>
       <button type="button" class="tile" data-brain="drills"><span class="tile-ic">⚡</span><span><b>On-field reaction drills</b><span>${ctx.S.athlete?.sport ? 'Picked for your sport. A partner or a ball gives the signal.' : 'With a partner or a ball. Choose your sport in Train for your own list.'}</span></span></button>
       ${RP.clipsFor(ctx.S.athlete?.sport || '').length ? `<button type="button" class="tile" data-brain="readplay"><span class="tile-ic">🎬</span><span><b>Read the play</b><span>The clip stops before the key moment. Where is it going?</span></span></button>` : ''}</div>
     <div id="mindTools" class="stack"><div class="card-head" style="padding:0 4px"><b>Mind tools</b><span class="muted small">small skills, a minute or two</span></div>

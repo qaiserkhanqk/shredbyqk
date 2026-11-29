@@ -14,7 +14,10 @@
 // front-on angles; the floors below say so per kind of measure. Pure, unit tested (tests/signature.test.mjs).
 
 /** The smallest error the camera itself brings, by kind of measure (so a lucky quiet week can't make noise look like zero). */
-export const CAMERA_FLOOR = Object.freeze({ angleSide: 3, angleFront: 5, angle3d: 5, cadence: 2, timeMs: 17, pct: 2, cm: 2, speed: 0.15, ratio: 0.03 });
+// Side-view angles from phone video carry about 4–8° of error in validation studies (PMIDs 42936283, 36680411), so the
+// floor is 5°. Front-view hip and pelvis angles from one camera have poor validity (PMID 32066107), so their floor is
+// wide and the app calls them a rough guide.
+export const CAMERA_FLOOR = Object.freeze({ angleSide: 5, angleFront: 8, angle3d: 5, cadence: 2, timeMs: 17, pct: 3, cm: 2, speed: 0.15, ratio: 0.03 });
 export const MIN_BASELINE = 3;
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const sd = a => { if (a.length < 2) return 0; const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, v) => x + (v - m) ** 2, 0) / (a.length - 1)); };
@@ -92,7 +95,7 @@ export function trends(sig, movement) {
 }
 
 /** How sure the camera can be about one kind of measure, in plain words. */
-export const confidence = kind => ({ angleSide: 'Side-on angles: about ±3° on a phone.', angleFront: 'Front-on angles: about ±5°, and they shift if the camera is not square to you.', angle3d: 'Two-camera 3D angles: about ±5°.', cadence: 'Step rate: within about 2 steps a minute.', timeMs: 'Timing: one video frame, about 17 ms at 60 frames a second and 4 ms in 240 slow motion.', cm: 'Distances: about ±2 cm once your height is set.', pct: 'Left–right difference: about ±2 points.' }[kind] || '');
+export const confidence = kind => ({ angleSide: 'Side-on angles: about ±5° on a phone, so small differences mean nothing.', angleFront: 'Front-on hip and knee angles from one camera are a rough guide only: about ±8°, and they shift if the camera is not square to you.', angle3d: 'Two-camera 3D angles: about ±5°.', cadence: 'Step rate: within about 2 steps a minute.', timeMs: 'Timing: one video frame, about 17 ms at 60 frames a second and 4 ms in 240 slow motion.', cm: 'Distances: about ±2 cm once your height is set.', pct: 'Left–right difference: about ±3 points.' }[kind] || '');
 
 /** Recording advice that actually reduces error (resolution matters less than these). */
 export const RECORD_WELL = Object.freeze([

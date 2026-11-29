@@ -84,3 +84,107 @@ export function diagnose(o) {
   if (lift !== 'bench' && o.drift > 0.25 && !out.some(x => x.id === 'rdl_bar')) out.push({ kind: 'path', id: 'drift', title: 'The bar wanders forward and back instead of travelling straight up.', often: 'Often: the weight moving towards your toes or heels during the lift.', cue: 'Keep the bar over the middle of your foot.', drill: 'Film from the side with lighter weight and watch the line.', add: [], seen: `${Math.round(o.drift * 100)}% of your torso length` });
   return out.slice(0, 2);
 }
+
+/**
+ * A coaching possibility for every form rule the camera checks (ids from js/exercises.js): what the lifter may not
+ * be doing, said as a possibility, with the muscle or habit to think about. Shown only when the fault keeps showing.
+ */
+export const MAYBE = Object.freeze({
+  // Squat
+  sq_valgus: 'You may not be using your glutes to hold your knees out. Think "spread the floor" with your feet.',
+  sq_heels: 'Your ankles may be stiff, or your weight may be drifting to your toes. Sit between your heels and keep the whole foot down.',
+  sq_feet: 'Your stance may not suit your hips. Try feet a little wider with toes turned out slightly.',
+  sq_shift: 'You may be favouring your stronger leg. Press evenly through both feet and squeeze the glute on the weaker side.',
+  fsq_elbows: 'Your upper back may be letting go. Drive your elbows up and squeeze your shoulder blades.',
+  sq_chest: 'You may not be bracing your core before you go down. Big breath into your belly, ribs down, then squat.',
+  sq_depth: 'You may be cutting it short because the weight is heavy or the bottom feels unsteady. Go lighter and own the bottom.',
+  sq_hips_first: 'Your legs may be handing the work to your lower back. Push through your quads and lead with your chest.',
+  sq_lockout: 'You may not be finishing with your glutes. Squeeze them and stand all the way up.',
+  // Hip thrust
+  ht_arch: 'You may be lifting with your lower back instead of your glutes. Tuck your ribs, chin down, and squeeze your glutes at the top.',
+  ht_feet_far: 'Your feet may be too far away, which moves the work to your hamstrings. Bring them in until your shins are upright at the top.',
+  ht_feet_close: 'Your feet may be too close, which moves the work to your quads. Slide them out a little.',
+  ht_lockout: 'You may not be squeezing your glutes at the top. Pause for one second with your hips fully up.',
+  // Push-up
+  pu_depth: 'You may be stopping where it gets hard. Chest to a fist from the floor; use your knees or an incline to keep the range.',
+  pu_hands: 'Your hands may be too wide or too far forward, which loads the shoulders. Hands under your shoulders.',
+  pu_sag: 'You may not be bracing your core or squeezing your glutes. Make your body one plank before each rep.',
+  pu_pike: 'You may be lifting your hips to make it easier. Squeeze your glutes and keep a straight line.',
+  // Deadlift and Romanian deadlift
+  rdl_bar: 'You may not be using your lats to keep the bar close. Squeeze your armpits and drag the bar along your legs.',
+  rdl_arms: 'You may be pulling with your arms. Keep them long; your hips and hamstrings do the lifting.',
+  rdl_locked: 'Your knees may be locked, which takes your hamstrings and glutes out of it. Keep them soft.',
+  rdl_squat: 'You may be bending your knees too much and turning it into a squat. Push your hips back and feel your hamstrings stretch.',
+  rdl_short: 'You may be stopping before your hamstrings stretch. Go down until you feel them, with a flat back.',
+  dl_hips_first: 'You may not be driving with your legs off the floor. Push the floor away and keep your chest up.',
+  rdl_lockout: 'You may not be finishing with your glutes. Squeeze them and stand tall without leaning back.',
+  // Lunge
+  lu_stride: 'Your step may be too short or too long. Aim for both knees at about 90 degrees at the bottom.',
+  lu_torso: 'You may not be bracing your core. Stay tall, ribs over hips.',
+  lu_depth: 'You may be stopping short. Lower until your back knee is just above the floor.',
+  // Curl
+  cu_squeeze: 'You may be stopping before your biceps fully shorten. Squeeze hard at the top for a moment.',
+  cu_extend: 'You may not be lowering all the way. Straighten your arms each rep to work the full muscle.',
+  cu_body: 'You may be leaning back to move the weight. Go lighter, or stand against a wall.',
+  cu_swing: 'You may be using momentum, not your biceps. Elbows pinned to your sides, slow on the way down.',
+  // Overhead press
+  pr_stack: 'The bar may be travelling in front of you. Move your head through and finish with it over your shoulders and mid-foot.',
+  pr_even: 'One arm may be doing more. Press both hands up at the same speed; dumbbells help even it out.',
+  pr_lockout: 'You may not be finishing with your triceps and shoulders. Straighten your arms and shrug up slightly at the top.',
+  pr_lean: 'You may not be bracing your core or squeezing your glutes, so your back arches. Ribs down, glutes tight.',
+  // Row
+  row_angle: 'Your torso may be too upright, which turns the row into a shrug. Hinge forward and hold it.',
+  row_body: 'You may be using your back and hips to heave the weight. Stay still and pull with your elbows.',
+  row_short: 'You may be stopping before your shoulder blades squeeze. Pull your elbows past your ribs and pause.',
+  row_reach: 'You may not be letting your arms go long at the bottom. Reach fully to stretch your lats.',
+  // Pull-up and pulldown
+  vp_short: 'You may be pulling with your arms and stopping early. Drive your elbows down to your ribs and lift your chest.',
+  vp_even: 'One side may be pulling harder. Think about both elbows moving together.',
+  vp_hang: 'You may not be going back to a full hang. Straighten your arms each rep to use your lats through the whole range.',
+  // Bench press
+  bp_legs: 'You may not be using your legs. Plant your feet and push the floor away as you press.',
+  bp_head: 'Your head may be lifting, which loosens your upper back. Keep it on the bench.',
+  bp_depth: 'You may be stopping short of your chest. Lighter weight, touch every rep.',
+  bp_butt: 'You may be lifting your hips to finish the rep. Keep them down and drive your feet into the floor.',
+  bp_scap: 'You may be letting your shoulder blades slide forward. Pin them back and down and keep your chest high.',
+  bp_lockout: 'You may not be finishing with your triceps. Straighten your arms fully at the top.',
+  // Dip
+  dip_depth: 'You may be stopping high. Lower until your upper arms are level with the floor.',
+  dip_deep: 'You may be going deeper than your shoulders like. Stop at upper arms level.',
+  dip_lockout: 'You may not be finishing with your triceps. Straighten your arms at the top.',
+  // Fly
+  fly_bend: 'Your elbows may be bending and turning it into a press. Keep a soft, fixed bend and feel your chest stretch.',
+  // Triceps extension
+  tri_lockout: 'You may not be straightening your arms, so the triceps never fully shorten. Lock out and squeeze.',
+  tri_body: 'You may be using your shoulders or body. Keep your upper arms still; only the forearms move.',
+  // Lateral and front raise
+  raise_low: 'You may be stopping low. Lift until your arms are level with your shoulders.',
+  raise_high: 'You may be lifting too high, which brings in your traps. Stop at shoulder height.',
+  raise_body: 'You may be leaning or shrugging to lift it. Go lighter and keep your shoulders down.',
+  raise_swing: 'You may be swinging the weights. Slow down; lead with your elbows.',
+  // Calf raise, crunch, leg raise
+  calf_high: 'You may not be rising all the way onto your toes. Pause at the top and squeeze your calves.',
+  cr_short: 'You may be pulling with your neck or stopping early. Curl your ribs towards your hips and breathe out.',
+  lr_high: 'You may be using your hip flexors and swinging. Press your lower back down and lift slowly with your abs.',
+  // Machines
+  ke_lockout: 'You may not be straightening your knees. Squeeze your quads at the top for a moment.',
+  kf_short: 'You may be stopping short. Bring your heels all the way in and squeeze your hamstrings.',
+  kf_extend: 'You may be letting the weight drop. Lower slowly to a full stretch.',
+  // Plank
+  pl_sag: 'You may not be bracing your core or squeezing your glutes. Tuck your tail slightly and pull your ribs down.',
+  pl_pike: 'You may be lifting your hips to rest. Lower them until shoulders, hips and heels are in one line.',
+});
+export const GOOD_SET = Object.freeze(['Good set. Nothing to change.', 'Clean reps. Keep doing exactly that.', 'That looked right. Same again next set.']);
+
+/**
+ * One coaching tip from a set on any camera-checked exercise, or null when the set was fine.
+ * A fault counts when it showed in at least 30% of the reps (and at least 2 reps).
+ * @param rules [{ id, cue }] the exercise's rules; faults { id: count }
+ */
+export function tipFor(rules, faults, reps) {
+  if (!(reps > 0)) return null;
+  const top = Object.entries(faults || {}).filter(([id, n]) => n >= 2 && n / reps >= 0.3 && MAYBE[id]).sort((a, b) => b[1] - a[1])[0];
+  if (!top) return null;
+  const rule = (rules || []).find(r => r.id === top[0]);
+  return { id: top[0], seen: `${top[1]} of ${reps} reps`, cue: rule?.cue || '', maybe: MAYBE[top[0]] };
+}

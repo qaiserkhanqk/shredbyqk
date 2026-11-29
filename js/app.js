@@ -196,6 +196,7 @@ function arrangeTools() {
   for (const go of journey.toolsFor(areaId)) { const t = $(`#body .tile[data-go=${go}]`); if (t) { at.after(t); at = t; } }
   if (readFlags().cycleTracking) { const c = $('#cycleTile'); if (c) { at.after(c); at = c; } }
   at.after($('#toolsMore'));
+  try { applyToolPrefs(); } catch (e) { console.warn('tools', e); }
 }
 $$('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.tab));
 document.addEventListener('click', e => {
@@ -4079,7 +4080,7 @@ function renderLifeCards() {
   const np = foodNight(now);
   if (OUT.eveningCheckDue(np, now, F2.eveningDay)) cards.push(`<div class="card stack" id="eveningCard"><span class="eyebrow">This evening</span><p style="margin:0">${esc(OUT.EVENING.ask)}</p><div class="chips-wrap">${OUT.EVENING.choices.map(c => `<button type="button" class="mchip" data-life="eve" data-id="${c.id}">${esc(c.label)}</button>`).join('')}</div></div>`);
   if (F2.eveningSaid?.day === OUT.dayKey(now)) { const c = OUT.EVENING.choices.find(x => x.id === F2.eveningSaid.id); if (c) cards.push(`<div class="card stack" id="eveningReply"><span class="eyebrow">This evening</span><p style="margin:0">${esc(c.reply)}</p>${c.go ? `<button type="button" class="cta" data-go="${c.go}">Open Calm</button>` : ''}${c.id === 'stressed' && (F2.stressedEvenings || 0) >= 3 ? `<p class="muted small" style="margin:0">${esc(OUT.EVENING.support)}</p>` : ''}</div>`); }
-  box.innerHTML = cards.join('');
+  box.innerHTML = guideCard() + cards.join('');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-life]'); if (!b) return;
@@ -4180,16 +4181,67 @@ function sigBlock(movement, values, demo) {
 /* ---------- What is holding this lift back (js/liftfix.js): squat, deadlift, bench ---------- */
 function renderLiftFix(ex, reps, tally, drift) {
   let box = $('#liftFix'); if (!box) { box = document.createElement('div'); box.id = 'liftFix'; box.className = 'card stack'; $('#sTable').insertAdjacentElement('afterend', box); }
-  const pattern = ex.patternKey, sticking = liftFix.setSticking(motion.paths), list = reps >= 3 ? liftFix.diagnose({ pattern, faults: tally, reps, sticking, drift, have: id => !!LIB[id] }) : [];
-  box.hidden = !liftFix.LIFT_OF[pattern] || !reps;
-  if (box.hidden) return;
-  if (live?.source !== 'demo' && exKey) { S.signature = sigMod.record(S.signature, 'lift:' + exKey, { drift: Math.round(drift * 100), stick: sticking?.third ? { bottom: 1, middle: 2, top: 3 }[sticking.third] : 0 }); }
-  box.innerHTML = `<div><span class="eyebrow">Your lift, from the video</span><b style="display:block">${list.length ? 'What to work on' : sticking?.even ? 'Smooth all the way up' : 'Nothing stands out'}</b></div>
-    ${list.length ? list.map(x => `<div class="stack" style="gap:4px;border-top:1px solid var(--line);padding-top:8px"><b class="small">${esc(x.title)}</b>${x.seen ? `<span class="muted small">Seen in ${esc(x.seen)}.</span>` : ''}
-      <span class="small">${esc(x.often)}</span><span class="small"><b>Cue:</b> ${esc(x.cue)}</span><span class="small"><b>Drill:</b> ${esc(x.drill)}</span>
-      ${x.add.length ? `<span class="small"><b>Add:</b> ${x.add.map(id => esc(LIB[id].name)).join(', ')}</span>` : ''}</div>`).join('')
-      : `<p class="small" style="margin:0">${sticking?.even ? 'The bar moved at an even speed and your joints stayed in line. Add weight when the plan says so.' : 'Film from the side, whole body and bar in view, for at least 3 reps, and QK can read where the bar slows.'}</p>`}
-    <p class="muted small" style="margin:0">${esc(liftFix.HONEST)}</p>
-    <button type="button" class="ghost" id="liftUpload">Check a video of this lift instead</button>`;
-  $('#liftUpload').onclick = () => $('#videoFile')?.click();
+  box.hidden = !reps; if (!reps) return;
+  const pattern = ex.patternKey, big = !!liftFix.LIFT_OF[pattern], sticking = big ? liftFix.setSticking(motion.paths) : null;
+  const list = big && reps >= 3 ? liftFix.diagnose({ pattern, faults: tally, reps, sticking, drift, have: id => !!LIB[id] }) : [];
+  const tip = liftFix.tipFor(allRules(ex), tally, reps);
+  if (live?.source !== 'demo' && exKey && big) { S.signature = sigMod.record(S.signature, 'lift:' + exKey, { drift: Math.round(drift * 100), stick: sticking?.third ? { bottom: 1, middle: 2, top: 3 }[sticking.third] : 0 }); }
+  // Nothing wrong: say so and leave them alone.
+  if (!list.length && !tip) { box.innerHTML = `<div><span class="eyebrow">Your form</span><b style="display:block" id="liftGood">${esc(liftFix.GOOD_SET[reps % liftFix.GOOD_SET.length])}</b></div>`; return; }
+  const maybe = id => (liftFix.MAYBE[id] ? `<span class="small"><b>Possibly:</b> ${esc(liftFix.MAYBE[id])}</span>` : '');
+  box.innerHTML = `<div><span class="eyebrow">Your form, from the camera</span><b style="display:block">${list.length + (tip && !list.some(x => x.id === tip.id) ? 1 : 0) > 1 ? 'Two things to work on' : 'One thing to work on'}</b></div>
+    ${list.map(x => `<div class="stack" style="gap:4px;border-top:1px solid var(--line);padding-top:8px"><b class="small">${esc(x.title)}</b>${x.seen ? `<span class="muted small">Seen in ${esc(x.seen)}.</span>` : ''}
+      ${maybe(x.id) || `<span class="small"><b>Possibly:</b> ${esc(x.often.replace(/^Often: /, '').replace(/^./, c => c.toUpperCase()))}</span>`}<span class="small"><b>Cue:</b> ${esc(x.cue)}</span><span class="small"><b>Drill:</b> ${esc(x.drill)}</span>
+      ${x.add.length ? `<span class="small"><b>Add:</b> ${x.add.map(id => esc(LIB[id].name)).join(', ')}</span>` : ''}</div>`).join('')}
+    ${tip && !list.some(x => x.id === tip.id) && list.length < 2 ? `<div class="stack" style="gap:4px;border-top:1px solid var(--line);padding-top:8px"><b class="small">${esc(tip.cue || 'One thing')}</b><span class="muted small">Seen in ${esc(tip.seen)}.</span><span class="small"><b>Possibly:</b> ${esc(tip.maybe)}</span></div>` : ''}
+    <p class="muted small" style="margin:0">The camera sees your joints and the bar, not your muscles, so these are possibilities to try, not a verdict.</p>
+    ${big ? '<button type="button" class="ghost" id="liftUpload">Check a video of this lift instead</button>' : ''}`;
+  if (big) $('#liftUpload').onclick = () => $('#videoFile')?.click();
 }
+
+/* ---------- A calm first impression: show less, guide once ---------- */
+const isAthlete = () => !!S.athlete || S.profile?.area === 'performance';
+const toolName = t => (t.querySelector('b')?.textContent || t.textContent || '').trim().slice(0, 40);
+const toolKey = t => t.dataset.go || t.id || toolName(t);
+/** Hide tools the person switched off; fold "More tools" for new people; athlete-only buttons for athletes only. */
+function applyToolPrefs() {
+  const P = (S.prefs ||= {}), hidden = P.hiddenTools || {}, more = $('#toolsMore'), tiles = $$('#body .tile');
+  const after = tiles.filter(t => more.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING);
+  // New people start with "More tools" folded; anyone who was here before keeps it open until they fold it.
+  const open = P.moreOpen ?? !S.profile?.startedAt;
+  for (const t of tiles) t.classList.toggle('tool-off', !!hidden[toolKey(t)] || (!open && after.includes(t))); // a class, so tools the app itself hides or shows (cycle tracking) are left alone
+  more.setAttribute('aria-expanded', String(open));
+  const n = after.filter(t => !t.hidden && !hidden[toolKey(t)]).length;
+  $('#toolsMoreHint').textContent = open ? 'Hide' : `Show ${n} more`;
+  more.hidden = !n;
+  const sb = $('#situationsBtn'); if (sb) sb.hidden = !isAthlete();
+  const box = $('#pTools');
+  if (box) box.innerHTML = tiles.filter(t => !t.hidden).map(t => `<label class="tool-toggle"><input type="checkbox" data-tooltoggle="${esc(toolKey(t))}" ${hidden[toolKey(t)] ? '' : 'checked'}><span>${esc(toolName(t))}</span></label>`).join('');
+}
+$('#toolsMore')?.addEventListener('click', () => { const P = (S.prefs ||= {}); P.moreOpen = !(P.moreOpen ?? !S.profile?.startedAt); persist(); applyToolPrefs(); });
+document.addEventListener('change', e => { const c = e.target.closest('[data-tooltoggle]'); if (!c) return; const P = (S.prefs ||= {}); (P.hiddenTools ||= {})[c.dataset.tooltoggle] = !c.checked; persist(); applyToolPrefs(); });
+try { applyToolPrefs(); } catch {}
+
+/** Muhammad's first-day guide: three short steps on the Today screen, shown once to someone who has just signed up. */
+const GUIDE = [
+  { text: 'This is Today. Your workout, your food and one thing to do. Start here every day.', spot: '.tabs [data-tab="today"]' },
+  { text: 'This round button is me. Tap to type, hold to talk. Tell me what you ate, ask what to do, or ask where anything is.', spot: '#chatFab' },
+  { text: 'Everything else is behind the Tools button on this screen. Switch off what you don\'t use in your settings. That\'s all you need to know for now.', spot: '.quick-btn[data-go="body"]' },
+];
+function guideCard() {
+  const P = S.prefs || {}, st = S.profile?.startedAt;
+  if (P.guided || !st || Date.now() - st > 3 * 864e5) return '';
+  const i = Math.min(P.guideStep || 0, GUIDE.length - 1), g = GUIDE[i];
+  setTimeout(() => { $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); $(g.spot)?.classList.add('guide-spot'); }, 0);
+  return `<div class="card stack guide-card" id="guideCard"><span class="eyebrow">${esc(S.prefs?.botName || 'Muhammad')} · ${i + 1} of ${GUIDE.length}</span><p style="margin:0">${esc(g.text)}</p>
+    <div class="row" style="gap:8px"><button type="button" class="cta" data-guide="next">${i === GUIDE.length - 1 ? 'Got it' : 'Next'}</button>${i < GUIDE.length - 1 ? '<button type="button" class="linkbtn" data-guide="skip">Skip</button>' : ''}</div></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-guide]'); if (!b) return;
+  const P = (S.prefs ||= {});
+  if (b.dataset.guide === 'skip' || (P.guideStep || 0) >= GUIDE.length - 1) { P.guided = true; $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); }
+  else P.guideStep = (P.guideStep || 0) + 1;
+  persist(); renderToday();
+});
+// The cards above are defined late in this file; draw them once everything exists.
+try { renderLifeCards(); } catch (e) { console.warn('life cards', e); }

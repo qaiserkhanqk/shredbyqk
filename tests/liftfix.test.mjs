@@ -28,4 +28,11 @@ check('other exercises get no lift diagnosis', LF.diagnose({ pattern: 'curl', fa
 check('every entry has what it shows, what is often behind it, a cue and a drill', [...Object.values(LF.FAULTS), ...Object.values(LF.STICKING).flatMap(Object.values)].every(f => f.shows && /^Often/.test(f.often) && f.cue && f.drill));
 check('the app is honest that it sees joints, not muscles', /not your muscles/.test(LF.HONEST) && !/\b(proven|guarantee|will fix)\b/i.test(JSON.stringify([LF.FAULTS, LF.STICKING, LF.HONEST])));
 { const { LIB } = await import('../js/library.js'); const ids = [...new Set([...Object.values(LF.FAULTS), ...Object.values(LF.STICKING).flatMap(Object.values)].flatMap(f => f.add))]; check('every suggested exercise exists in the library', ids.every(id => LIB[id]), ids.filter(id => LIB[id] == null).join()); }
+{ const E = await import('../js/exercises.js'); const ids = [...new Set(Object.values(E.EXERCISES).flatMap(E.allRules).map(r => r.id))];
+  check('every form rule the camera checks has a coaching possibility (' + ids.length + ' rules)', ids.every(id => LF.MAYBE[id]), ids.filter(id => LF.MAYBE[id] == null).join());
+  check('each one is said as a possibility ("may"), with something to do', Object.values(LF.MAYBE).every(t => /\bmay\b/.test(t) && t.length > 50));
+  const rules = E.allRules(E.EXERCISES.curl || Object.values(E.EXERCISES).find(x => /Curl/.test(x.name)));
+  check('a fault in 4 of 10 reps gives one tip with the cue and the possibility', (() => { const t = LF.tipFor(rules, { cu_swing: 4, cu_body: 1 }, 10); return t && t.id === 'cu_swing' && /momentum/.test(t.maybe) && t.seen === '4 of 10 reps'; })());
+  check('a clean set, or a fault in 1 or 2 of 10 reps, gives no tip: the lifter is left alone', LF.tipFor(rules, {}, 10) === null && LF.tipFor(rules, { cu_swing: 1 }, 10) === null && LF.tipFor(rules, { cu_swing: 2 }, 10) === null);
+  check('praise lines are short and plain', LF.GOOD_SET.every(x => x.length < 45)); }
 console.log(fails ? `${fails} FAILED` : 'liftfix: all pass'); if (fails) process.exit(1);

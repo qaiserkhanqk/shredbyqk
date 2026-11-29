@@ -362,3 +362,344 @@ These one-line summaries are written from general knowledge of each coach's publ
 - Explosive strength is blunted when aerobic and strength work share a session. Separate them by 3 hours or more. **[M]** Schumann 2022.
 
 **Weekly placement [P].** In season: one or two conditioning sessions of 15–25 minutes at high intensity. Place the hardest one 3 or 4 days before the match. Nothing hard in the last 48 hours. Strength and conditioning on the same day only if 3 hours apart, strength first when power is the goal. Small-sided games can replace the running session where the sport allows it.
+
+---
+
+## D. What to build
+
+### D(i). Plan templates
+
+**Global rules (apply to every template).**
+
+| # | Rule | Value | Basis |
+|---|---|---|---|
+| G1 | Share of weekly running time that is easy | 75–85% (100% in the first-5K plan) | **[R][M][T]** Seiler 2010; Casado 2022; Muñoz 2014 |
+| G2 | Shape of the hard work | Pyramidal: more threshold than VO2max work | **[M][O]** Rosenblat 2025; Bonato 2026 |
+| G3 | Hard sessions per week | 1 on a 3-day plan, 2 on 4–5 days. Never on back-to-back days | **[C]** (hard/easy pattern described in Casado 2022) |
+| G4 | **Session cap** | No run longer than 110% of the longest run in the last 30 days | **[O]** Frandsen 2025 |
+| G5 | Weekly increase | Default +10%. Hard stop at +20% | **[C]** for 10% (no protective effect in Buist 2008). **[O]** for the stop (Damsted 2019; Nielsen 2014) |
+| G6 | Deload | Every 4th week, volume −20 to −30%, keep one short hard session | **[C]** |
+| G7 | Taper | Volume −41 to −60%, stepped down, keep intensity and number of runs | **[M]** Bosquet 2007 |
+| G8 | Slower track | Previous injury in the last 12 months, or BMI 30+, or age 45+ and new to running: longer plan version, +5% weekly steps | **[P]**, from Saragiotto 2014; Buist 2010; Kluitenberg 2015 |
+| G9 | BMI 30+ start | 3 km of running or less in week one | **[O][T]** Nielsen 2014 (PMID 24944852); Bertelsen 2018 |
+| G10 | Strength | 2 sessions a week, heavy lower-body lifts plus a small plyometric dose, 3 hours or more from a run | **[M]** Blagrove 2018; Llanos-Lagos 2024; Schumann 2022 |
+| G11 | Heat | Above WBGT 15 °C, run by effort. Show the pace allowance from A8 | **[O]** Mantzios 2022; **[P]** for the formula |
+| G12 | Pain | Pain that changes the stride, or lasts into the next day: stop the plan step and show "see a physio or doctor" | **[P]** |
+
+**Templates.** Weeks, days and session contents are **[P]** unless a source is named. No coach's plan is copied.
+
+| Template | Weeks | Days/week | Weekly structure | Easy share | Key sessions | Progression | Deload | Taper |
+|---|---|---|---|---|---|---|---|---|
+| **First 5K (run-walk)** | 9 standard, 12 on the slower track. 9 weeks and 3 days follow the NHS format **[C]** | 3 only, non-consecutive | Three run-walk sessions. Brisk 5-min walk first | 100% (talk test) | None. Run-walk repeats, e.g. week 1: 8 × (1 min run, 1.5 min walk) **[C]** | Raise total running minutes per session each week. Repeat a week if the last session felt harder than "can talk". End point: 30 min continuous **[C]** | Repeat-week rule replaces a fixed deload | None |
+| **Base building** | 6–8 | 3 / 4 / 5 | All easy runs. One longer run. Strides twice a week | 90–100% | Long run. Strides 4–6 × 15–20 s **[C]** | G4 and G5 | Week 4 | None |
+| **5K improve** | 8 | 3: 1 interval, 1 easy, 1 long. 4: add threshold. 5: add easy | Hard days separated by easy days | 75–80% | **Intervals:** 4 × 4 min at 90–95% HRmax, 3 min jog **[T]** Helgerud 2007. Or 30 s / 30 s at vVO2max **[O]** Billat 2000. **Threshold:** 3 × 8 min, building to 20 min, at 30-min-trial pace **[O]** McGehee 2005. Long run 60–75 min | Add one rep or 2–5 min of work per week | Week 4 | Last 7–10 days, volume −40 to −50% (shorter than Bosquet's 2 weeks: **[P]**) |
+| **10K** | 10 | 3 / 4 / 5 | As 5K. More threshold, slightly less interval work | 78–82% | Threshold to 2 × 15 min. Intervals 5 × 4 min. Long run to 90 min. Optional hill reps **[T]** Barnes 2013 | G4, G5 | Weeks 4 and 8 | Last 10–14 days, −41 to −60% |
+| **Half marathon** | 12 | 3 / 4 / 5 | Long run, threshold run, one faster session (4–5 days), rest easy | 80% | Long run building to 18–21 km. Peak week above 32 km where the user tolerates it **[O]** Fokkema 2020. Threshold to 30–40 min total | G4, G5. Long run +1–2 km a week | Weeks 4 and 8 | 2 weeks, −41 to −60% **[M]** |
+| **Marathon** | 16–18 | 4 / 5. Offer 3 with a warning: under 40 km/week goes with slower finishes **[O]** Fokkema 2020 | Long run, medium-long run, threshold or marathon-pace session, easy runs | 80–85% | Longest run at least 25 km **[O]** Fokkema 2020. Peak 30–32 km **[C]**. Marathon-pace blocks inside long runs **[C]**. Marathon pace target about 85% of critical speed, 79–93% by ability **[O]** Smyth 2020 | G4 is the binding rule: each long run at most 110% of the longest in the last 30 days | Every 4th week | **3 weeks, strict step-down** **[O]** Smyth & Lawlor 2021, with Bosquet volume cut |
+
+Notes for the build:
+- The 3/4/5 day options change the number of easy runs first. The key sessions stay.
+- G4 works on distance. For run-walk plans apply it to total running minutes. **[P]**
+- Race-day pace for the marathon must not come from plain Riegel. See D(ii).
+
+**Conditioning sessions for sport athletes** (plug into the existing sport programmes).
+
+| Session | Dose | Use | Basis |
+|---|---|---|---|
+| Long intervals | 4 × 4 min at 90–95% HRmax, 3 min active rest | Off-season and pre-season base | **[T]** Helgerud 2007; Impellizzeri 2006 |
+| Small-sided games | Same 4 × 4 min format | Football, hockey. Swap for the above | **[T][M]** Impellizzeri 2006; Moran 2019 |
+| Short intervals | 12–15 × 15 s at 120% MAS, 15 s rest | In season, 1–2 a week | **[T, not randomised]** Dupont 2004 |
+| 30/30 | 30 s at 100% MAS, 30 s at 50% | Pre-season | **[O]** Billat 2000 (acute data only) |
+| Repeated sprints | 6 × 30 m, 20 s rest; 2–3 sets. Use 15–25 m with 30 s rest to protect speed | Field and court sports | **[M]** Taylor 2015; Thurlow 2023 |
+| Sprint intervals | 2–4 × 20–30 s all-out, 3–4 min rest. Bike or hill | Time-poor weeks | **[M]** Vollaard 2017; Gist 2014 |
+| MMA rounds | 5-min rounds. Inside each, hard bursts and easy work at 1:2 to 1:4 | Fight camp | **[O]** Del Vecchio 2011 for the ratio; session is **[P]** |
+| Boxing rounds | 3 × 3 min, 1 min rest, about 20 punches a minute | Fight camp | **[O]** Davis 2015 for the profile; session is **[P]** |
+| Squash / racket | Bursts of 10–20 s with rest about half as long (squash play time is 70%) | Court sports | **[O]** Girard 2007 for squash; tennis and padel ratios unverified |
+| In-season keep | 2 sessions a week, 13–26 min each, intensity held | All sports | **[R]** Spiering 2021 |
+
+### D(ii). Formulas: one test to training paces
+
+**Step 1. Accept any one test.** 5 km race, 2.4 km or 2 km time trial, 1.2 km time trial, or Cooper 12-minute distance. Each is a distance `d` (metres) and a time `t` (minutes).
+
+**Step 2. Convert to VDOT** (works for any distance and time; meant for efforts of roughly 3.5 minutes and longer). **[C][2nd]**
+```
+v     = d / t                                   (metres per minute)
+VO2   = -4.60 + 0.182258*v + 0.000104*v^2
+F     = 0.8 + 0.1894393*exp(-0.012778*t) + 0.2989558*exp(-0.1932605*t)
+VDOT  = VO2 / F
+```
+
+**Step 3. Turn a target fraction `p` of VDOT back into a speed.**
+```
+target = p * VDOT
+v      = ( -0.182258 + sqrt( 0.182258^2 + 4*0.000104*(4.60 + target) ) ) / (2*0.000104)   (m/min)
+pace   = 1000 / v                                (min per km)
+```
+
+**Step 4. Pace bands.** These fractions are Daniels' convention as commonly reproduced. They were **not checked against the book** in this session. **[C]**, see section E.
+
+| Pace | Fraction of VDOT | Cross-check that has evidence |
+|---|---|---|
+| Easy | 0.59–0.74 | Full sentences; RPE 11–12 or lower (Persinger 2004; Scherr 2013) |
+| Marathon | 0.75–0.84 | About 85% of critical speed (Smyth 2020) |
+| Threshold | 0.83–0.88 | 30-minute time-trial pace (McGehee 2005); short phrases only; RPE 13–15 |
+| Interval | 0.95–1.00 | 90–95% HRmax in 4-minute reps (Helgerud 2007) |
+| Repetition / strides | 1.05–1.10 | None |
+
+**Worked example (arithmetic from the formulas above).** 5 km in 25:00. v = 200 m/min. VO2 = 36.0. F = 0.940. **VDOT = 38.3.** Easy 6:03–7:13 /km. Threshold 5:16–5:31 /km. Interval 4:45–4:57 /km.
+
+**Cooper 12-minute test.** Use `d` and `t = 12` in Step 2. Separately, `VO2max ≈ (d − 504.9) / 44.73` (d in metres). **[2nd]** From Cooper 1968, PMID 5694044 (no abstract; not read).
+
+**MAS for sport athletes.**
+```
+MAS (m/s) = 2000 / time for a 2,000 m time trial (s)          [O] Bellenger 2015
+15 s rep distance at 120% MAS = MAS * 1.2 * 15  (metres)      [T] Dupont 2004
+```
+Example: 2,000 m in 8:00 gives MAS 4.17 m/s (15.0 km/h). A 15-second rep at 120% is 75 m.
+- A 1,200 m time trial runs **faster** than MAS (Bellenger 2015). A 1,200 m **shuttle** reads about 0.77 m/s **below** treadmill MAS (Bennett 2024). Do not use either as MAS without saying so.
+- **[P]** fallback for a 1.2 km straight time trial: convert to a 2 km time with Riegel (`T2000 = T1200 × (2000/1200)^1.06`), then use the 2 km formula. Unvalidated.
+- A 2.4 km time trial was not tested by Bellenger (longest was 2,200 m). Use Step 2 instead.
+
+**Race prediction.**
+```
+T2 = T1 * (D2 / D1)^1.06          [2nd] Riegel; fine up to the half marathon ([O] Vickers 2016)
+```
+Example from 5 km in 25:00: 10 km 52:07, half marathon 1:55:00, marathon 3:59:46.
+- For the **marathon**, show the Riegel time as "best case". Half of recreational runners finish 10 minutes or more slower (Vickers 2016). **[P]** Show a range from the k = 1.06 result to the k = 1.10 result, and widen it when weekly volume is under 40 km.
+
+**Critical speed (optional second test).**
+```
+CS = (D2 - D1) / (T2 - T1)        two all-out runs, e.g. 1,200 m and 3,600 m, 30 min apart   [O] Galbraith 2014
+```
+Use CS as the upper edge of threshold pace. Marathon pace is about 0.85 × CS.
+
+**Heart rate.**
+```
+HRmax estimate = 208 - 0.7*age                    [M] Tanaka 2001      (standard error about 11 bpm, Nes 2013)
+target HR      = HRrest + p*(HRmax - HRrest)      Karvonen 1957
+```
+Do not publish fixed "zone = % of HRmax" bands as if they mark thresholds. They do not (Iannetta 2020).
+
+**Heat allowance. [P]**
+```
+slowdown % = 0.35 * (WBGT - 15)   for WBGT above 15 C      built on [O] Mantzios 2022 (0.3-0.4% per degree)
+```
+
+### D(iii). Claim sentences
+
+**The app may say (camera running analysis).**
+- "This is a coaching estimate from your phone video. It is not a medical or clinical assessment."
+- "Step rate from video has been shown to be reliable in research."
+- "Side-view angles are estimates. Research on similar camera methods finds errors of about 4 to 8 degrees, so we show a range, not an exact number."
+- "Hip and pelvis movement seen from the front or back is hard to measure from one camera. Treat this as a rough guide only."
+- "In lab studies, taking 5 to 10% more steps per minute at the same speed lowered the load on the knee and hip."
+- "There is no single correct step rate. Elite runners range from about 155 to over 200 steps a minute. We compare you with your own running at this speed."
+- "Most runners land on the heel. Research has not shown that one landing style is safer or more efficient."
+- "In short lab studies, runners who were asked to run more quietly landed with less impact."
+- "A lower bounce and less braking each step went with better running economy in one study of 97 runners."
+
+**The app may say (training and injury).**
+- "Most of your running is easy on purpose. Elite runners do about 80% of their training at low intensity."
+- "Your long run is capped at 10% more than your longest run in the last 30 days. In a study of 5,200 runners, bigger single-run jumps went with more overuse injuries."
+- "New runners get injured more often per hour than experienced runners. Building slowly and repeating a week is normal."
+- "A previous injury in the last year is the most consistent risk factor in research, so your plan builds more slowly."
+- "Strength training twice a week improved running economy in several studies."
+- "Heat slows everyone. On hot days run by effort, not pace."
+- "Race predictions are estimates. Marathon predictions from a shorter race are often too fast."
+- "If pain changes how you run, or is still there the next day, stop and see a physio or doctor."
+
+**The app must not say.**
+- That the plan, the camera check or any cue **prevents**, reduces your risk of, treats, cures or fixes injury or pain.
+- That the camera **measures** joint angles accurately, or matches a lab or 3D gait analysis. (No validation study of this app exists. D-013 is open.)
+- That a camera finding (hip drop, overstriding, low cadence, heel strike) means the user **will get** or **has** an injury or a named condition. The prospective evidence is sparse and inconsistent (Ceyssens 2019).
+- "Your ideal cadence is 180."
+- That forefoot or midfoot striking is safer or more efficient, or that the user should switch.
+- A 62% lower injury figure for the app's own coaching. That result (Chan 2018) came from a force treadmill with live feedback, in one trial.
+- That the 10% rule keeps runners injury-free. A trial found no difference.
+- A promised finish time, or a promised result in a set number of weeks.
+- That Couch to 5K style plans are "proven". The format has no trial behind it.
+- That a heart-rate zone from an age formula is the user's true threshold.
+- That fasted or Ramadan training plans are evidence-based. No trial of a plan exists.
+
+---
+
+## E. What could not be verified
+
+1. **Riegel 1981 primary text.** PubMed lists it (PMID 7235349) without an abstract. The exponent values and the 3.5–230 minute range come from Vickers 2016 and Wikipedia.
+2. **Vickers 2016 marathon model coefficients.** They are in a supplementary file that could not be opened.
+3. **VDOT equations.** Not read in Daniels & Gilbert 1979 (book, not online). Coefficients agree across several calculators and reproduce Daniels' tables (5 km in 25:00 gives VDOT 38).
+4. **Daniels' pace bands as % of VDOT** (E 59–74, M 75–84, T 83–88, I 95–100, R 105–110). Written from memory of *Daniels' Running Formula*. Check against the book before shipping.
+5. **Cooper formula.** `(d − 504.9) / 44.73` is from Wikipedia, derived from Cooper 1968. The original paper and its correlation were not read.
+6. **Karvonen 1957.** No abstract. Formula is as universally reproduced.
+7. **Yo-Yo IR1 to VO2max formula.** From a secondary source that attributes it to Bangsbo 2008.
+8. **Baker's MAS grids and "Eurofit" prescriptions.** Practitioner journals; full texts not read.
+9. **30-15 IFT percentage tables** (for example 15 s/15 s at 95% V_IFT). Not found in a primary source. One soccer study used 95% V_IFT for 15/15.
+10. **Buchheit & Laursen "Type 1–5" HIIT targets.** Not in the 2013 abstracts. They come from the later book.
+11. **Tennis work-to-rest ratio of 1:2 to 1:5.** Widely quoted. Not confirmed in the Kovacs 2007 or Fernandez 2006 abstracts.
+12. **Padel time-motion data.** Nothing found on PubMed.
+13. **Boxing work-to-rest inside a round.** Davis 2015 gives activity rates, not a ratio.
+14. **Cricket batters.** Petersen 2010 covers batting as a position, but the abstract gives numbers only for fast bowlers and wicketkeepers.
+15. **Footstrike or contact-time accuracy at 30 fps.** No study found. The Runmatic and Young 2023 abstracts do not state frame rate.
+16. **A MediaPipe/BlazePose running validation beyond one study.** Only Young 2023 was found. No validation of this app's own gait check exists.
+17. **Folland 2017 directions.** The abstract names the measures but not the direction of each.
+18. **Time to a first continuous 30 minutes.** No trial. Nine weeks is convention.
+19. **Marathon long-run cap (30–35 km, or 3 hours).** Convention. No trial found.
+20. **Return-to-running after a layoff.** No trial of a rule found.
+21. **Double-threshold training.** No controlled trial found. One narrative review.
+22. **Strides.** No trial of strides as such was found.
+23. **A running plan through Ramadan.** No trial found. Two small performance studies and one meta-analysis only.
+24. **Heat rule above WBGT 25 °C.** The linear 0.3–0.4% per degree comes from race data that rarely reach Gulf summer conditions, and from faster runners.
+25. **The five coaching frameworks in B7.** Summarised from general knowledge. Not checked against the books.
+26. **Sample size in Schücker 2009 and Scherr 2013.** Not shown in the abstract text retrieved.
+27. **Racinais 2015 heat consensus.** PMID confirmed (26069301). Content taken from the earlier sport-directory report, not re-read.
+28. Most claims rest on **abstracts**. Full text was read only for Vickers 2016 and Relph 2023.
+
+---
+
+## F. References
+
+According to PubMed. Format: PMID · first author, year · DOI link. "no DOI" means PubMed returned none.
+
+**A. Endurance structure**
+- 20861519 · Seiler 2010 · https://doi.org/10.1123/ijspp.5.3.276
+- 35418513 · Casado 2022 · https://doi.org/10.1123/ijspp.2021-0435
+- 24550842 · Stöggl 2014 · https://doi.org/10.3389/fphys.2014.00033
+- 29863593 · Rosenblat 2019 · https://doi.org/10.1519/JSC.0000000000002618
+- 38717713 · Silva Oliveira 2024 · https://doi.org/10.1007/s40279-024-02034-z
+- 39888556 · Rosenblat 2025 · https://doi.org/10.1007/s40279-024-02149-3
+- 42171506 · Li 2026 · https://doi.org/10.1519/JSC.0000000000005415
+- 23752040 · Muñoz 2014 · https://doi.org/10.1123/ijspp.2012-0350
+- 33344993 · Festa 2020 · https://doi.org/10.3389/fspor.2019.00070
+- 41765005 · Bonato 2026 · https://doi.org/10.1123/ijspp.2025-0348
+- 7235349 · Riegel 1981 · no DOI
+- 27570626 · Vickers 2016 · https://doi.org/10.1186/s13102-016-0052-y
+- 16095403 · McGehee 2005 · https://doi.org/10.1519/15444.1
+- 24622815 · Galbraith 2014 · https://doi.org/10.1123/ijspp.2013-0507
+- 32472926 · Smyth 2020 · https://doi.org/10.1249/MSS.0000000000002412
+- 15354048 · Persinger 2004 · no DOI
+- 25010379 · Reed 2014 · https://doi.org/10.1097/HCO.0000000000000097
+- 22615009 · Scherr 2013 · https://doi.org/10.1007/s00421-012-2421-x
+- 11153730 · Tanaka 2001 · https://doi.org/10.1016/s0735-1097(00)01054-8
+- 17468581 · Gellish 2007 · https://doi.org/10.1097/mss.0b013e31803349c6
+- 22376273 · Nes 2013 · https://doi.org/10.1111/j.1600-0838.2012.01445.x
+- 13470504 · Karvonen 1957 · no DOI
+- 31479001 · Iannetta 2020 · https://doi.org/10.1249/MSS.0000000000002147
+- 17414804 · Helgerud 2007 · https://doi.org/10.1249/mss.0b013e3180304570
+- 10638376 · Billat 2000 · https://doi.org/10.1007/s004210050029
+- 21812820 · Seiler 2013 · https://doi.org/10.1111/j.1600-0838.2011.01351.x
+- 23538293 · Barnes 2013 · https://doi.org/10.1123/ijspp.8.6.639
+- 36900796 · Casado 2023 · https://doi.org/10.3390/ijerph20053782
+- 17940147 · Buist 2008 · https://doi.org/10.1177/0363546507307505
+- 25155475 · Nielsen 2014 (JOSPT) · https://doi.org/10.2519/jospt.2014.5164
+- 30526231 · Damsted 2019 · https://doi.org/10.2519/jospt.2019.8541
+- 36113976 · Toresdahl 2023 · https://doi.org/10.1136/bjsports-2022-105670
+- 29895234 · Ramskov 2018 · https://doi.org/10.2519/jospt.2018.8062
+- 40623829 · Schuster Brandt Frandsen 2025 · https://doi.org/10.1136/bjsports-2024-109380
+- 25951917 · Videbæk 2015 · https://doi.org/10.1007/s40279-015-0333-8
+- 25438823 · Kluitenberg 2015 · https://doi.org/10.1111/sms.12346
+- 30268637 · Fokkema 2019 · https://doi.org/10.1016/j.jsams.2018.09.001
+- 24809248 · Saragiotto 2014 · https://doi.org/10.1007/s40279-014-0194-6
+- 19966104 · Buist 2010 · https://doi.org/10.1177/0363546509347985
+- 26535228 · Nielsen 2013 · https://doi.org/10.1177/2325967113487316
+- 10966148 · Mujika 2000 · https://doi.org/10.2165/00007256-200030020-00002
+- 37681822 · Relph 2023 · https://doi.org/10.3390/ijerph20176682
+- 25467199 · Hottenrott 2016 · https://doi.org/10.1016/j.jsams.2014.11.010
+- 24944852 · Nielsen 2014 (IJSPT) · no DOI · https://pubmed.ncbi.nlm.nih.gov/24944852/
+- 30534460 · Bertelsen 2018 · no DOI · https://pubmed.ncbi.nlm.nih.gov/30534460/
+- 17762369 · Bosquet 2007 · https://doi.org/10.1249/mss.0b013e31806010e0
+- 34651125 · Smyth & Lawlor 2021 · https://doi.org/10.3389/fspor.2021.735220
+- 32421886 · Fokkema 2020 · https://doi.org/10.1111/sms.13725
+- 31704026 · Doherty 2020 · https://doi.org/10.1016/j.jsams.2019.09.013
+- 40913707 · DeJong Lempke 2026 · https://doi.org/10.1007/s40279-025-02304-4
+- 26694507 · Balsalobre-Fernández 2016 · https://doi.org/10.1519/JSC.0000000000001316
+- 29249083 · Blagrove 2018 · https://doi.org/10.1007/s40279-017-0835-7
+- 38165636 · Llanos-Lagos 2024a · https://doi.org/10.1007/s40279-023-01978-y
+- 38627351 · Llanos-Lagos 2024b · https://doi.org/10.1007/s40279-024-02018-z
+- 22002517 · Wilson 2012 · https://doi.org/10.1519/JSC.0b013e31823a3e2d
+- 34757594 · Schumann 2022 · https://doi.org/10.1007/s40279-021-01587-7
+- 28917030 · Eddens 2018 · https://doi.org/10.1007/s40279-017-0784-1
+- 17473775 · Ely 2007 · https://doi.org/10.1249/mss.0b013e31802d3aba
+- 34652333 · Mantzios 2022 · https://doi.org/10.1249/MSS.0000000000002769
+- 22649525 · El Helou 2012 · https://doi.org/10.1371/journal.pone.0037407
+- 26069301 · Racinais 2015 · https://pubmed.ncbi.nlm.nih.gov/26069301/
+- 20519256 · Aziz 2010 · https://doi.org/10.1136/bjsm.2009.070425
+- 21857506 · Brisswalter 2011 · https://doi.org/10.1097/JSM.0b013e3182293891
+- 31960369 · Abaïdia 2020 · https://doi.org/10.1007/s40279-020-01257-0
+
+**B. Technique and camera**
+- 20581720 · Heiderscheit 2011 · https://doi.org/10.1249/MSS.0b013e3181ebedf4
+- 25652871 · Willy 2016 · https://doi.org/10.1111/sms.12413
+- 31657964 · Bramah 2019 · https://doi.org/10.1177/0363546519879693
+- 30543498 · Burns 2019 · https://doi.org/10.1152/japplphysiol.00374.2018
+- 29065279 · Chan 2018 · https://doi.org/10.1177/0363546517736277
+- 26105016 · Napier 2015 · https://doi.org/10.1136/bjsports-2014-094393
+- 31823338 · Anderson 2020 · https://doi.org/10.1007/s40279-019-01238-y
+- 30356626 · Hamill & Gruber 2017 · https://doi.org/10.1016/j.jshs.2017.02.004
+- 23681915 · Gruber 2013 · https://doi.org/10.1152/japplphysiol.01437.2012
+- 22217561 · Daoud 2012 · https://doi.org/10.1249/MSS.0b013e3182465115
+- 31028658 · Ceyssens 2019 · https://doi.org/10.1007/s40279-019-01110-z
+- 17728030 · Noehren 2007 · https://doi.org/10.1016/j.clinbiomech.2007.07.001
+- 23274607 · Noehren 2013 · https://doi.org/10.1249/MSS.0b013e31828249d2
+- 35247202 · Willwacher 2022 · https://doi.org/10.1007/s40279-022-01666-3
+- 30193080 · Bramah 2018 · https://doi.org/10.1177/0363546518793657
+- 28263283 · Folland 2017 · https://doi.org/10.1249/MSS.0000000000001245
+- 26816209 · Moore 2016 · https://doi.org/10.1007/s40279-016-0474-4
+- 19787539 · Schücker 2009 · https://doi.org/10.1080/02640410903150467
+- 31145650 · de Oliveira 2019 · https://doi.org/10.1177/1941738119844795
+- 28666810 · Esculier 2018 · https://doi.org/10.1016/j.ptsp.2016.11.003
+- 27918692 · Balsalobre-Fernández 2017 · https://doi.org/10.1123/jab.2016-0104
+- 36679494 · Young 2023 · https://doi.org/10.3390/s23020696
+- 42936283 · Gao 2026 · https://doi.org/10.3389/fbioe.2026.1915559
+- 36680411 · Van Hooren 2023 · https://doi.org/10.1111/sms.14319
+- 32705424 · Peebles 2021 · https://doi.org/10.1007/s10439-020-02569-y
+- 42318929 · Liang 2026 · https://doi.org/10.1080/14763141.2026.2689518
+- 41418503 · Verheul 2026 · https://doi.org/10.1016/j.jbiomech.2025.113133
+- 37541054 · Leporace 2023 · https://doi.org/10.1016/j.jbiomech.2023.111747
+- 32066107 · Neal 2020 · https://doi.org/10.1016/j.ptsp.2020.02.004
+- 25883862 · Maykut 2015 · no DOI · https://pubmed.ncbi.nlm.nih.gov/25883862/
+- 28642097 · Dingenen 2018 · https://doi.org/10.1016/j.ptsp.2017.02.001
+- 36087406 · Hensley 2022 · https://doi.org/10.1016/j.ptsp.2022.08.001
+- 27594087 · Phan 2017 · https://doi.org/10.1080/02640414.2016.1227466
+- 28683231 · Tate & Milner 2017 · https://doi.org/10.2519/jospt.2017.7275
+- 26026858 · Creaby 2016 · https://doi.org/10.1016/j.jsams.2015.05.003
+
+**C. Conditioning**
+- 26242778 · Bellenger 2015 · https://doi.org/10.1007/s00421-015-3233-6
+- 39018277 · Bennett 2024 · https://doi.org/10.1371/journal.pone.0306062
+- 38113901 · Leuschner 2024 · https://doi.org/10.1055/a-2206-5291
+- 36304572 · Thron 2022 · https://doi.org/10.3389/fphys.2022.1023257
+- 38252665 · Thron 2024 · https://doi.org/10.1371/journal.pone.0296866
+- 18550949 · Buchheit 2008 · https://doi.org/10.1519/JSC.0b013e3181635b2e
+- 12673156 · Krustrup 2003 · https://doi.org/10.1249/01.MSS.0000058441.94520.32
+- 18081366 · Bangsbo 2008 · https://doi.org/10.2165/00007256-200838010-00004
+- 15320689 · Dupont 2004 · https://pubmed.ncbi.nlm.nih.gov/15320689/
+- 16767613 · Impellizzeri 2006 · https://doi.org/10.1055/s-2005-865839
+- 30868441 · Moran 2019 · https://doi.org/10.1007/s40279-019-01086-w
+- 21395363 · Hill-Haas 2011 · https://doi.org/10.2165/11539740-000000000-00000
+- 25790793 · Taylor 2015 · https://doi.org/10.1007/s40279-015-0324-9
+- 37222864 · Thurlow 2023 · https://doi.org/10.1007/s40279-023-01853-w
+- 23539308 · Buchheit & Laursen 2013 part I · https://doi.org/10.1007/s40279-013-0029-x
+- 23832851 · Buchheit & Laursen 2013 part II · https://doi.org/10.1007/s40279-013-0066-5
+- 24129784 · Gist 2014 · https://doi.org/10.1007/s40279-013-0115-0
+- 28079707 · Vollaard 2017 · https://doi.org/10.1249/MSS.0000000000001204
+- 22124524 · Metcalfe 2012 · https://doi.org/10.1007/s00421-011-2254-z
+- 21667772 · Del Vecchio 2011 · https://doi.org/10.2466/05.25.PMS.112.2.639-648
+- 24912199 · Davis 2015 · https://doi.org/10.1123/ijspp.2013-0474
+- 28081033 · Slimani 2017 · https://doi.org/10.1519/JSC.0000000000001643
+- 30431531 · Franchini 2019 · https://doi.org/10.1519/JSC.0000000000002957
+- 31904713 · Vasconcelos 2020 · https://doi.org/10.1519/JSC.0000000000003255
+- 20013461 · Petersen 2010 · https://doi.org/10.1080/02640410903348665
+- 17685699 · Girard 2007 · https://doi.org/10.1519/R-20306.1
+- 17326695 · Kovacs 2007 · https://doi.org/10.2165/00007256-200737030-00001
+- 16632566 · Fernandez 2006 · https://doi.org/10.1136/bjsm.2005.023168
+- 33629972 · Spiering 2021 · https://doi.org/10.1519/JSC.0000000000003964
+- 3156841 · Hickson 1985 · https://doi.org/10.1152/jappl.1985.58.2.492
+
+**Web sources**
+- NHS Couch to 5K: https://www.nhs.uk/live-well/exercise/get-running-with-couch-to-5k/
+- Relph 2023 full text: https://pmc.ncbi.nlm.nih.gov/articles/PMC10487403/
+- Riegel formula (secondary): https://en.wikipedia.org/wiki/Peter_Riegel
+- Cooper test formula (secondary): https://en.wikipedia.org/wiki/Cooper_test
+- Yo-Yo formula (secondary): https://en.wikipedia.org/wiki/Yo-Yo_intermittent_test
+- VDOT equations (secondary): https://www.omnicalculator.com/sports/vo2-max-runners
+- Baker MAS methods (abstract only): https://ro.ecu.edu.au/ecuworkspost2013/6855

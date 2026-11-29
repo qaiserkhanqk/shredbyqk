@@ -1412,3 +1412,11 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .sig-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
 .sig-b { flex: none; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 3px 7px; border-radius: 6px; background: var(--surface-2); color: var(--muted); }
 .sig-b.up { background: var(--good); color: #fff; } .sig-b.watch { background: var(--warn, #b9770e); color: #fff; }
+.tools-more { display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; border: 0; padding: 10px 4px; color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
+.tool-toggle { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: .92rem; }
+.tool-toggle input { width: 20px; height: 20px; }
+.guide-card { border: 1px solid var(--z2); }
+.guide-spot { outline: 3px solid var(--z2); outline-offset: 3px; border-radius: 14px; animation: guidePulse 1.6s ease-in-out infinite; }
+@keyframes guidePulse { 50% { outline-offset: 7px; } }
+@media (prefers-reduced-motion: reduce) { .guide-spot { animation: none; } }
+.tool-off { display: none !important; }
