@@ -75,6 +75,7 @@ let overlayCleanup = null;
 function closeOverlay() { overlayCleanup?.(); overlayCleanup = null; stopAudio(); ov().hidden = true; ov().innerHTML = ''; renderBrain(); if ($('#quran')?.classList.contains('on')) renderQuran(); }
 const body = () => $('#bpBody');
 
+let quranAsked = false;
 export function initBrain(c) {
   ctx = c; brain();
   document.addEventListener('click', e => {
@@ -102,7 +103,8 @@ export async function renderBrain() {
   const sc = B.brainScore(S, now), bd = band(sc.score), nx = B.brainNext(S, [], now), prog = B.speedProgram(b.drills, now);
   const best = B.bests(b.games), lastSpeed = [...b.drills].filter(d => d.kind === 'speed').sort((x, y) => y.at - x.at)[0];
   const due = B.dueCards(b.quran, now).length, lq = B.lessonQueue(b.lessons, now);
-  try { await quran(); } catch {}
+  // Draw straight away; the Quran list fills in when its data arrives (on a slow connection this used to hold the whole screen back).
+  if (!Q && !quranAsked) { quranAsked = true; quran().then(() => renderBrain()).catch(() => {}); }
   const learning = Q ? Q.sets.map(s => ({ s, p: B.setProgress(s, b.quran) })).filter(x => x.p.started) : [];
   const pill = k => { const v = sc.pillars[k]; return `<div class="bs-pill"><span>${B.PILLAR_NAMES[k]}</span><span class="bs-bar"><i style="width:${v ?? 0}%"></i></span><b class="num">${v ?? '–'}</b></div>`; };
   const dots = prog.of ? `<div class="bs-dots" aria-label="${prog.done} of ${prog.of} sessions">${Array.from({ length: prog.of }, (_, i) => `<i class="${i < prog.done ? 'on' : ''}"></i>`).join('')}</div>` : '';

@@ -3553,6 +3553,7 @@ const OB_ORDER = [1, 2, 3, 4, 5, 6, 0], OB_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 
 function drawObDays() { $('#obDays').innerHTML = OB_ORDER.map(d => `<button type="button" class="day ${S.plan.days.includes(d) ? 'on' : ''}" data-day="${d}" aria-pressed="${S.plan.days.includes(d)}">${OB_NAMES[d]}</button>`).join(''); }
 $('#obDays').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; const d = +b.dataset.day, i = S.plan.days.indexOf(d); i >= 0 ? S.plan.days.splice(i, 1) : S.plan.days.push(d); if (S.plan.days.length) S.profile.weeklyGoal = S.plan.days.length; persist(); drawObDays(); };
 $('#obDone').onclick = () => {
+  S.profile.startedAt ||= Date.now(); // the day they joined, whichever questions they skipped (first-day guide, learning and the lifelong record start from it)
   const em = $('#welcomeEmail').value.trim();
   if (!journey.emailOk(em)) { $('#welcomeErr').hidden = false; $('#welcomeErr').textContent = 'That email doesn\'t look right. Check it, or leave it empty for now.'; return; }
   if (em) { S.profile.email = em.toLowerCase(); persist(); } // kept on this phone; used to sign in once accounts are on
@@ -4070,7 +4071,7 @@ function answerGoal(inp) {
 }
 /** Today screen: the Friday weekend question, today's meal out, the evening check-in, the active weight goal. */
 function renderLifeCards() {
-  const box = $('#lifeCards'); if (!box || !S.profile?.name) return;
+  const box = $('#lifeCards'); if (!box || !(S.profile?.name || S.profile?.startedAt)) return; // shown once they have signed up, with or without a name
   const now = Date.now(), cards = [], F2 = (S.food ||= {});
   const gp = S.profile.goalPlan;
   if (gp && gp.by > now && S.profile.weightKg) { const left = Math.max(0, Math.round((+S.profile.weightKg - gp.targetKg) * 10) / 10); cards.push(`<div class="card b-card" id="goalCard"><span><span class="eyebrow">Your goal</span><b style="display:block">${gp.targetKg} kg by ${new Date(gp.by).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</b><span class="muted small">${left ? `${left} kg to go · ${gp.perWeekKg} kg a week` : 'You are there. Tell Muhammad your next goal.'}</span></span><button type="button" class="linkbtn" data-life="goaloff">Remove</button></div>`); }

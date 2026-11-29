@@ -290,6 +290,82 @@ async function allScreens() {
     try { await goTool(id, 800); await openOk(id, label); } catch (e) { check(`${label} opens on the iPhone and shows content`, false, e.message); }
   }
 }
+async function newFeatures() {
+  section('Built on days 2 and 3: first-day guide, simpler tools, Muhammad, running, body, mind (real iPhone)');
+  await resetSite(); await navigate(APP, 'new features'); await waitFor(() => exists('#welcomeBtn'), 15000); await finishSignup({ area: 'physical', goal: 'lose' }); await sleep(600);
+  // The scripted sign-up skips the optional age question; a client who answers it has an age, which calorie targets need.
+  await run(() => { const S = window.__shred.S; S.profile.age = 30; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); await reload('with age'); await sleep(900);
+  const chat = async t => { await run(x => { const b = document.querySelector('#chatText'); b.value = x; document.querySelector('#chatForm').requestSubmit(); }, t); await sleep(900); return run(() => [...document.querySelector('#chatThread').children].slice(-1)[0]?.innerText || ''); };
+  check('sign-up asked where they live (prefilled) and saved it', !!(await run(() => window.__shred.S.profile.shopsIn)), await run(() => String(window.__shred.S.profile.shopsIn)));
+  check('first-day guide: Muhammad\'s step 1 of 3 shows on Today', /1 of 3/i.test(await text('#guideCard')), await run(async () => JSON.stringify({ startedAt: window.__shred.S.profile.startedAt || null, guided: window.__shred.S.prefs?.guided || null, cards: (document.querySelector('#lifeCards')?.innerHTML || 'no #lifeCards').slice(0, 80), runBtn: !!document.querySelector('#runBtn'), toolsMore: document.querySelector('#toolsMore')?.tagName, kids: [...document.querySelector('#today').children].map(x => x.id || x.className.split(' ')[0]).join(','), fresh: /id="lifeCards"/.test(await (await fetch('index.html', { cache: 'no-store' })).text()), cached: /id="lifeCards"/.test(await (await fetch('index.html', { cache: 'force-cache' })).text()) })));
+  await tap('[data-guide=next]', 300); await tap('[data-guide=next]', 300); await tap('[data-guide=next]', 400);
+  check('…and it goes away after three steps', !(await exists('#guideCard')) && (await run(() => window.__shred.S.prefs.guided === true)));
+  await goBody();
+  const shown = () => run(() => [...document.querySelectorAll('#body .tile')].filter(t => t.offsetParent !== null).length);
+  const n1 = await shown(); check('a new client sees only a few tools, with the rest behind "Show more"', n1 >= 2 && n1 <= 5 && /Show \d+ more/.test(await text('#toolsMoreHint')), `${n1} · ${await text('#toolsMoreHint')}`);
+  await tap('#toolsMore', 300); check('…tapping it shows the rest', (await shown()) > n1);
+  check('the recording Studio is hidden from clients', await run(() => document.querySelector('#studioCard').hidden === true));
+  // Muhammad
+  await tap('.tabs [data-tab=today]', 300); await tap('#chatFab', 600);
+  let r = await chat('I want to lose 10 kg in 3 weeks');
+  check('Muhammad: an unrealistic goal is explained and options are offered', /doctor supervising/.test(r) && /Which one do you want/.test(r), r.slice(0, 200));
+  r = await chat('the steady one');
+  check('…choosing "the steady one" sets the plan and the food target', /Your food targets are updated/.test(r) && (await run(() => !!window.__shred.S.profile.goalPlan?.deficit)), r.slice(0, 160));
+  r = await chat('I have a wedding on Sunday night');
+  check('Muhammad: a meal out is planned with calories saved for it', /Planned\./.test(r) && /kcal saved/.test(r) && (await run(() => (window.__shred.S.food.events || []).length >= 1)), r.slice(0, 160));
+  r = await chat('I wake up at 6, heavy training at 7 for 90 minutes, work 10 to 6, sleep at 11');
+  check('Muhammad: a daily routine is understood and saved', /Got your day/.test(r) && (await run(() => window.__shred.S.profile.routine?.sessions?.length === 1)), r.slice(0, 160));
+  r = await chat('how much water should I drink for a 90 min session in the heat');
+  check('Muhammad: fluids and salts answer', /litres of drinks a day/.test(r) && /sodium per litre/.test(r), r.slice(0, 160));
+  r = await chat('add 2 roti and daal');
+  check('Muhammad: logging food still works', /Logged:/.test(r), r.slice(0, 120));
+  r = await chat('kal raat shaadi hai');
+  check('Muhammad: Roman Urdu "kal raat shaadi hai" is understood as a meal out', /Planned\./.test(r), r.slice(0, 120));
+  await tap('#chatClose', 400);
+  check('Today shows the goal card', await exists('#goalCard'));
+  // Food: plan follows the routine
+  await run(async () => { const F = await import('./js/food.js'); F.chatMakePlan('desi food, chicken and daal, 4 meals'); }); await tap('.tabs [data-tab=food]', 700);
+  check('diet plan shows clock times and "after training"', /after training/i.test(await text('#foodPlan')) && await exists('#planTiming'), (await text('#foodPlan')).slice(0, 160));
+  // Running
+  await tap('.tabs [data-tab=train]', 400); await tap('#runBtn', 500);
+  await run(() => { document.querySelector('#runTestKind').value = '5000'; document.querySelector('#runTestKind').dispatchEvent(new Event('change', { bubbles: true })); }); await fill('#runTestTime', '25:00'); await tap('#runTestSave', 500);
+  check('running: a 5 km time sets the paces', /Your paces/.test(await text('#rsheetBody')) && /Threshold/.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 160));
+  await run(() => { document.querySelector('#runPlanId').value = 'k10'; }); await fill('#runLongest', '8'); await fill('#runWeekly', '20'); await tap('#runPlanStart', 500);
+  check('running: a 10K plan starts at week 1 with sessions to tick off', /Week 1 of 10/.test(await text('#rsheetBody')) && await exists('[data-rundone]'), (await text('#rsheetBody')).slice(0, 200));
+  check('running sheet fits the screen', await run(() => { const el = document.querySelector('#rsheetBody'); return el.scrollWidth <= el.clientWidth + 1; }));
+  await shot('new-running');
+  await run(() => { document.querySelector('#rsheet').hidden = true; });
+  check('athlete-only "situations" button is hidden for a non-athlete', await run(() => document.querySelector('#situationsBtn').offsetParent === null));
+  // Progress
+  await tap('.tabs [data-tab=progress]', 600);
+  check('Progress: "Personal to you" and "Your journey" cards', /Getting to know you|Learning your pattern|Built around you/.test(await text('#learnCard')) && /Your journey/i.test(await text('#lifeCard')));
+  // Body: inches, known body fat
+  await goTool('scan', 800); await tap('[data-tape=in]', 300);
+  check('body: the tape switches to inches', (await text('[data-tapeunit]')) === 'in');
+  await run(() => document.querySelectorAll('#scan details').forEach(d => { d.open = true; })); await fill('#bNeck', '15'); await fill('#bWaist', '34'); await fill('#bKnown', '18'); await tap('#calcBf', 400);
+  check('body: a known body-fat figure is used as given; the waist is saved in cm', await run(() => { const x = window.__shred.S.scans.at(-1); return x.bf === 18 && x.bfFrom === 'device' && Math.abs(x.waistCm - 86.4) < 0.2; }), await run(() => JSON.stringify(window.__shred.S.scans.at(-1))));
+  // Mind
+  await goTool('brain', 800); if (!(await exists('[data-brain=gratitude]'))) { await run(() => document.querySelector('[data-go=brain]')?.click()); await waitFor(() => exists('[data-brain=gratitude]'), 6000); }
+  check('mind tools are on the Brain screen', await exists('#brain [data-brain=gratitude]'), await run(() => JSON.stringify({ brainOn: document.querySelector('#brain')?.classList.contains('on'), tools: !!document.querySelector('#mindTools'), any: document.querySelectorAll('[data-brain]').length })));
+  await run(() => document.querySelector('[data-brain=gratitude]').click()); await sleep(500);
+  await fill('#gt0', 'Good session'); await tap('#gtSave', 400);
+  check('mind: three good things saves', /Saved/.test(await text('#gtBox')) && (await run(() => window.__shred.S.reflect.gratitude.length === 1)));
+  await tap('#gtFin', 300);
+  check('reaction drills for athletes are hidden for a non-athlete', await run(() => document.querySelector('#sportReact').offsetParent === null));
+  // Face lock
+  const lock = await run(async () => { const L = await import('./js/lock.js'); return { supported: await L.lockSupported(), secure: isSecureContext }; }).catch(() => null);
+  say(`note face lock: this iPhone ${lock?.supported ? 'supports' : 'does NOT report support for'} the phone's own Face ID lock in Safari (secure page: ${lock?.secure}). Turning it on needs a real Face ID scan, which automation cannot do: test by hand in Settings → Face lock.`);
+  check('face lock: the switch is offered in Settings when the phone supports it', !lock?.supported || (await run(() => !document.querySelector('#pLockBtn').hidden)));
+  // Athlete view
+  await run(() => { const S = window.__shred.S; S.athlete = { sport: 'cricket', role: 'spin', phase: 'pre' }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); await reload('athlete'); await sleep(900);
+  await tap('.tabs [data-tab=train]', 400); await tap('#situationsBtn', 500);
+  check('athlete: the situations sheet gives advice for their sport', /Carbohydrate|Training/i.test(await text('#sitRows')) && (await run(() => document.querySelector('#sitSport').value === 'cricket')), (await text('#sitRows')).slice(0, 160));
+  await run(() => { const el = document.querySelector('#sitWhat'); el.value = 'bowling'; el.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(400);
+  check('cricket: fast-bowling workload guidance shows', /balls a week|overs a spell/.test(await text('#sitRows')), (await text('#sitRows')).slice(0, 160));
+  await shot('new-situations');
+  await run(() => { document.querySelector('#rsheet').hidden = true; });
+  check('no sideways scrolling anywhere in this run', await run(() => document.documentElement.scrollWidth <= innerWidth + 1));
+}
 async function reopenCycle(label) { await navigate(APP, label); await waitFor(() => exists('#welcomeBtn'), 15000); await goCycle(); await sleep(300); }
 
 // ---------- mobile-layout measurement (copied from tests/mobile-layout.cjs; runs in the page) ----------
@@ -603,7 +679,7 @@ async function mobileLayout() {
     check('the app loaded over HTTPS with the local certificate trusted (secure context)', env.secure === true && /Shred/i.test(env.title + (await text('body')).slice(0, 2000)), JSON.stringify(env));
     check('Web Crypto (crypto.subtle) is available', env.crypto === true);
     if (!env.secure) throw new Error('not a secure context: the certificate is not trusted on the iPhone');
-    for (const [name, fn] of [['all screens', allScreens], ['lab and rehab', labRehab], ['cycle e2e', cycleE2E], ['pregnancy', pregnancy], ['companion', companion], ['adjust', adjust], ['privacy', privacy], ['mobile layout', mobileLayout]].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n))) {
+    for (const [name, fn] of [['all screens', allScreens], ['new features', newFeatures], ['lab and rehab', labRehab], ['cycle e2e', cycleE2E], ['pregnancy', pregnancy], ['companion', companion], ['adjust', adjust], ['privacy', privacy], ['mobile layout', mobileLayout]].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n))) {
       try { await fn(); } catch (e) { check(`${name}: run completed`, false, e.message); try { await wd('POST', s('/alert/accept'), {}); } catch { /* no dialog */ } }
     }
   } catch (e) { check('run completed', false, e.message); }
