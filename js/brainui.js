@@ -4,6 +4,7 @@
 import * as B from './brain.js';
 import * as M from './mind.js';
 import * as RF from './reflect.js';
+import * as RP from './readplay.js';
 import { band } from './scores.js';
 import { ayahUrls, RECITERS } from './sukoon.js';
 
@@ -80,7 +81,7 @@ export function initBrain(c) {
     const a = e.target.closest('[data-brain]'); if (!a) return;
     const [act, arg] = a.dataset.brain.split(':');
     ({ speed: startSpeed, grid: startGrid, clash: startClash, lights: startLights, batak: startBatak, track: startTrack,
-      pvt: startPvt, gonogo: startGoNoGo, choice: startChoice, edge: startEdge, timing: startTiming, nback: startNback, worry: openWorryTime, ground: openGrounding, gratitude: openGratitude, journal: openJournal, imagery: () => openImagery(arg), order: () => startOrder(arg), lesson: () => openLesson(arg), recall: () => openRecall(arg),
+      pvt: startPvt, gonogo: startGoNoGo, choice: startChoice, edge: startEdge, timing: startTiming, nback: startNback, worry: openWorryTime, ground: openGrounding, gratitude: openGratitude, journal: openJournal, imagery: () => openImagery(arg), drills: openDrills, readplay: openReadPlay, order: () => startOrder(arg), lesson: () => openLesson(arg), recall: () => openRecall(arg),
       review: startReview, learn: () => startLearn(arg), set: () => { openSet = arg; getSet(arg).then(() => ctx.go('quran')).catch(() => ctx.toast('Couldn\'t load that surah. Check your connection.')); }, sets: () => { openSet = null; renderQuran(); },
       listen: () => listenSet(arg), play: () => { const [sid, n] = arg.split('-'); const set = setById(sid); playAyah(set.s, +n); }, reader: () => ctx.go('reader'),
       next: () => doNext(), games: () => $('#brainGames')?.scrollIntoView({ behavior: 'smooth' }), quran: () => { openSet = null; ctx.go('quran'); } }[act] || (() => {}))();
@@ -137,6 +138,9 @@ export async function renderBrain() {
       <div class="game-grid">${B.GAMES.filter(g => g.reflex).map(g => card(g)).join('')}</div></div>
     <div id="labGames" class="stack"><div class="card-head" style="padding:0 4px"><b>Reaction and attention lab</b><span class="muted small">each trains or measures one task</span></div>
       ${B.LAB.map(labTile).join('')}</div>
+    <div id="sportReact" class="stack"><div class="card-head" style="padding:0 4px"><b>React faster in your sport</b><span class="muted small">the part that carries over</span></div>
+      <button type="button" class="tile" data-brain="drills"><span class="tile-ic">⚡</span><span><b>On-field reaction drills</b><span>${ctx.S.athlete?.sport ? 'Picked for your sport. A partner or a ball gives the signal.' : 'With a partner or a ball. Choose your sport in Train for your own list.'}</span></span></button>
+      ${RP.clipsFor(ctx.S.athlete?.sport || '').length ? `<button type="button" class="tile" data-brain="readplay"><span class="tile-ic">🎬</span><span><b>Read the play</b><span>The clip stops before the key moment. Where is it going?</span></span></button>` : ''}</div>
     <div id="mindTools" class="stack"><div class="card-head" style="padding:0 4px"><b>Mind tools</b><span class="muted small">small skills, a minute or two</span></div>
       <button type="button" class="tile" data-brain="worry"><span class="tile-ic">${LAB_IC.worry}</span><span><b>Worry time</b><span id="worryLine">${esc(worryLine(now))}</span></span></button>
       <button type="button" class="tile" data-brain="ground"><span class="tile-ic">${LAB_IC.ground}</span><span><b>1-minute grounding</b><span>5-4-3-2-1: a simple attention reset, one sense at a time.</span></span></button>
@@ -1150,4 +1154,40 @@ export function openImagery(id = null) {
   };
   const done = () => { $('#bpClock').textContent = ''; setRF(RF.logImagery(getRF(), pick.id)); box.innerHTML = `<h2 class="display h2" style="margin:0">Done</h2><p style="margin:0">Now go and do it for real.</p>${endRow('im')}`; againDone('im', () => openImagery(pick.id)); };
   $('#imGo').onclick = next;
+}
+
+/* ---------- React faster in your sport (js/readplay.js) ---------- */
+export function openDrills() {
+  const sport = ctx.S.athlete?.sport || 'all', list = RP.drillsFor(sport), WHO = { partner: 'With a partner', coach: 'With a coach', solo: 'On your own' };
+  openOverlay('Reaction drills', `<div class="stack"><h2 class="display h2" style="margin:0">On-field reaction drills</h2>
+    <p style="margin:0">In a match you react to a person or a ball, so that is what gives the signal here. Screen games make you faster at the screen game.</p>
+    <p class="muted small" style="margin:0">${esc(RP.DRILL_DOSE)}</p>
+    ${list.map(d => `<div class="card stack" style="gap:6px"><div class="row"><b>${esc(d.name)}</b><span class="muted small">${esc(WHO[d.who])}</span></div><p class="small" style="margin:0">${esc(d.how)}</p><span class="data small">${esc(d.dose)}</span></div>`).join('')}</div>`);
+}
+export function openReadPlay() {
+  const clips = RP.round(RP.clipsFor(ctx.S.athlete?.sport || ''), 10); if (!clips.length) return ctx.toast('No clips for your sport yet.');
+  const answers = []; let i = -1, t0 = 0;
+  openOverlay('Read the play', `<div class="stack" id="rpBox"><h2 class="display h2" style="margin:0">Read the play</h2><p style="margin:0">Each clip goes black just before the key moment. Tap where it is going, as fast as you are sure. Then you see what happened.</p><p class="muted small" style="margin:0">${esc(RP.CLAIM)}</p><button class="cta" type="button" id="rpGo">Start</button></div>`);
+  const box = $('#rpBox');
+  const next = () => {
+    if (++i >= clips.length) return done();
+    const c = clips[i]; $('#bpClock').textContent = `${i + 1} / ${clips.length}`;
+    box.innerHTML = `<p class="muted small" style="margin:0">${esc(c.skill || '')}</p><div class="video-frame" id="rpFrame"><video id="rpVid" src="${esc(c.url)}" playsinline muted preload="auto"></video></div><div class="chips-wrap" id="rpOpts" hidden>${c.options.map((o, k) => `<button type="button" class="mchip" data-rp="${k}">${esc(o)}</button>`).join('')}</div><p class="small" id="rpMsg" style="margin:0"></p>`;
+    const v = $('#rpVid'); let cut = false;
+    v.ontimeupdate = () => { if (!cut && v.currentTime >= c.cutAt) { cut = true; v.pause(); v.style.visibility = 'hidden'; $('#rpOpts').hidden = false; t0 = performance.now(); } };
+    v.onerror = () => { $('#rpMsg').textContent = 'This clip would not load. Skipping.'; setTimeout(next, 900); };
+    v.play().catch(() => { $('#rpMsg').textContent = 'Tap the video to start it.'; v.controls = true; });
+    $('#rpOpts').onclick = e => {
+      const b = e.target.closest('[data-rp]'); if (!b || answers.some(a => a.id === c.id)) return;
+      const pick = +b.dataset.rp, ok = pick === c.answer; answers.push({ id: c.id, pick, ms: Math.round(performance.now() - t0) });
+      $('#rpMsg').innerHTML = ok ? '<b>Right.</b> Watch how it finished.' : `<b>It went: ${esc(c.options[c.answer])}.</b> Watch what gave it away.`;
+      v.style.visibility = 'visible'; v.ontimeupdate = null; v.onended = () => setTimeout(next, 700); v.play().catch(() => setTimeout(next, 900));
+    };
+  };
+  const done = () => {
+    const r = RP.score(clips, answers); $('#bpClock').textContent = '';
+    brain().games.push({ game: 'readplay', at: Date.now(), score: r.pct, n: r.n, medianMs: r.medianMs, sport: ctx.S.athlete?.sport }); ctx.persist();
+    box.innerHTML = `<h2 class="display h2" style="margin:0">${r.pct}%</h2><p style="margin:0">${esc(r.text)}</p>${endRow('rp')}`; againDone('rp', openReadPlay);
+  };
+  $('#rpGo').onclick = next;
 }
