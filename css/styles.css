@@ -1420,3 +1420,5 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 @keyframes guidePulse { 50% { outline-offset: 7px; } }
 @media (prefers-reduced-motion: reduce) { .guide-spot { animation: none; } }
 .tool-off { display: none !important; }
+.run-sess { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
+.run-sess.done { opacity: .6; }

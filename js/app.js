@@ -71,6 +71,7 @@ import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
 import * as sigMod from './signature.js';
 import * as liftFix from './liftfix.js';
+import * as runMod from './running.js';
 import * as hydr from './hydration.js';
 import * as fightCamp from './fightcamp.js';
 import * as goalW from './goalweight.js';
@@ -1335,7 +1336,7 @@ function finishTest() {
     const speed = parseFloat($('#tmSpeed').value);
     if (speed > 0 && r.cadence) r.strideCm = Math.round((speed / 3.6) / (r.cadence / 120) * 100); // stride length = speed ÷ strides per second
     if (!demo) { S.gaits.push({ at: Date.now(), mode: r.mode, view: r.view, cadence: r.cadence, strideCm: r.strideCm, findings: r.findings.map(f => f.title), quality: q.score }); persist(); }
-    box.innerHTML = qHTML + gaitHTML(r, demo) + (r.mode === 'run' ? sigBlock('run', gaitNumbers(r), demo) : '');
+    box.innerHTML = qHTML + gaitHTML(r, demo) + (r.mode === 'run' ? runTechniqueHTML(r) + sigBlock('run', gaitNumbers(r), demo) : '');
     const issues = r.findings.filter(f => !f.ok);
     say(issues.length ? `Gait check done. ${Math.round(r.cadence)} steps a minute. The main thing I noticed: ${issues[0].title}. Your fixes are below.` : `Gait check done. ${Math.round(r.cadence)} steps a minute, and your left and right sides are well matched.`, { id: 'gait_done_' + Date.now(), priority: 'high' });
   } else if (mode === 'jump') {
@@ -4245,3 +4246,70 @@ document.addEventListener('click', e => {
 });
 // The cards above are defined late in this file; draw them once everything exists.
 try { renderLifeCards(); } catch (e) { console.warn('life cards', e); }
+
+/* ---------- Running: paces from a test, plans, conditioning (js/running.js) ---------- */
+const RUN = () => (S.run ||= { test: null, plan: null, done: {}, log: [] });
+const runLongest30 = () => Math.max(0, ...RUN().log.filter(x => Date.now() - x.at < 30 * 864e5).map(x => x.km));
+const runWeekly = () => Math.round(RUN().log.filter(x => Date.now() - x.at < 28 * 864e5).reduce((a, x) => a + x.km, 0) / 4 * 10) / 10;
+function runPlanNow() {
+  const R = RUN(); if (!R.plan) return null;
+  const hM = +S.profile.heightCm / 100, bmi = hM ? +S.profile.weightKg / (hM * hM) : null;
+  const pl = runMod.plan(R.plan.id, { days: R.plan.days, vdot: R.test?.vdot || null, weeklyKm: R.plan.weeklyKm, longest30Km: R.plan.longestKm, slower: R.plan.slower, bmi });
+  const week = Math.min(pl.weeks.length, Math.max(1, Math.floor((Date.now() - R.plan.startedAt) / (7 * 864e5)) + 1));
+  return { pl, week };
+}
+/** Coaching from a running check: one thing to try, or "nothing to change". */
+function runTechniqueHTML(r) {
+  try {
+    const over = (r.findings || []).some(f => !f.ok && /overstrid|ahead of|braking|low running cadence/i.test(f.title)), usual = sigMod.baseline(S.signature, 'run', 'cadence', { exclude: 0 });
+    const t = runMod.technique({ cadence: r.cadence, overstride: over, usual: usual.ready ? usual.value : null })[0]; if (!t) return '';
+    return `<div class="card stack" id="runTech"><div><span class="eyebrow">Your running</span><b style="display:block">${esc(t.title)}</b></div><p class="small" style="margin:0">${esc(t.text)}</p>${t.cue ? `<p class="small" style="margin:0"><b>Cue:</b> ${esc(t.cue)}</p><p class="small" style="margin:0"><b>Drill:</b> ${esc(t.drill)}</p>` : ''}
+      <details><summary class="small">What the camera can and can't tell you</summary><ul class="small lf-todo" style="margin-top:8px">${[...runMod.CAMERA_CLAIMS.can, ...runMod.CAMERA_CLAIMS.cannot].map(x => `<li>${esc(x)}</li>`).join('')}</ul></details></div>`;
+  } catch (e) { console.warn('run technique', e); return ''; }
+}
+function renderRun() {
+  const R = RUN(), P = R.test ? runMod.paces(R.test.vdot) : null, now = runPlanNow(), hM = +S.profile.heightCm / 100, bmi = hM ? +S.profile.weightKg / (hM * hM) : null;
+  const slow = runMod.slowerTrack({ injuredLastYear: !!R.injured, bmi, age: +S.profile.age || null, novice: !R.test && !R.log.length });
+  const pred = R.test ? runMod.predict(R.test.distM, R.test.secs, { weeklyKm: runWeekly() || null }) : null;
+  const TESTS = [[2000, '2 km as fast as you can'], [2400, '2.4 km as fast as you can'], [5000, 'A 5 km run or race'], [0, 'How far you get in 12 minutes']];
+  const mas = R.mas || null, cond = isAthlete() && S.athlete?.sport ? runMod.conditioning(S.athlete.sport, S.athlete.phase || 'pre', { mas }) : null;
+  openSheet(`<h2 class="display h2">Running</h2>
+    <div class="card stack"><b>${P ? 'Your paces' : 'Step 1: one test run'}</b>
+      ${P ? `<div class="stack" style="gap:6px">${Object.values(P).map(b => `<div class="lf-row"><span><b>${esc(b.name)}</b><br><span class="muted small">${esc(b.feel)}</span></span><span class="data">${esc(b.text)}</span></div>`).join('')}</div>
+        <p class="small" style="margin:0">From this, a 10 km is about ${pred.k10.text} and a half marathon about ${pred.half.text}. Marathon: ${esc(pred.marathon.text)}.</p><p class="muted small" style="margin:0">${esc(pred.marathon.note)} Paces follow a widely used coaching system; how each one should feel matters more than the number.</p>` : '<p class="muted small" style="margin:0">Warm up for 10 minutes, then run it all-out on a flat route. Your time sets every pace in your plan.</p>'}
+      <div class="grid2"><label class="field">Test<select id="runTestKind">${TESTS.map(([d, l]) => `<option value="${d}" ${R.test?.kind === d ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label class="field" id="runTimeWrap">Time (min:sec)<input id="runTestTime" type="text" inputmode="numeric" placeholder="25:00" value="${R.test && R.test.kind ? runMod.fmtTime(R.test.secs) : ''}"></label><label class="field" id="runDistWrap" hidden>Distance (metres)<input id="runTestDist" type="number" inputmode="numeric" placeholder="2400"></label></div>
+      <button type="button" class="${P ? 'ghost' : 'cta'}" id="runTestSave">${P ? 'Update from a new test' : 'Set my paces'}</button></div>
+    <div class="card stack"><b>${now ? esc(now.pl.name) : 'Step 2: pick a plan'}</b>
+      ${now ? `<p class="muted small" style="margin:0">Week ${now.week} of ${now.pl.weeks.length}${now.pl.weeks[now.week - 1].kind !== 'build' ? ` · ${now.pl.weeks[now.week - 1].kind}` : ''}${now.pl.weeks[now.week - 1].km ? ` · ${now.pl.weeks[now.week - 1].km} km` : ''}</p>
+        <div class="stack" style="gap:6px">${now.pl.weeks[now.week - 1].sessions.map((s2, i) => { const key = `${now.week}-${i}`, done = R.done[key]; return `<div class="run-sess ${done ? 'done' : ''}"><div class="row"><b>${esc(s2.title)}</b><button type="button" class="${done ? 'linkbtn' : 'ghost'}" data-rundone="${key}" data-km="${s2.km || ''}" data-min="${s2.runMin || ''}">${done ? 'Done ✓' : 'Done'}</button></div><span class="small">${esc(s2.detail)}</span></div>`; }).join('')}</div>
+        <ul class="small lf-todo">${now.pl.notes.slice(0, 4).map(n => `<li>${esc(n)}</li>`).join('')}</ul><button type="button" class="linkbtn" id="runPlanStop">Stop this plan</button>`
+        : `<div class="grid2"><label class="field">Goal<select id="runPlanId">${Object.entries(runMod.TEMPLATES).map(([id, t]) => `<option value="${id}">${esc(t.name)}</option>`).join('')}</select></label><label class="field">Days a week<select id="runPlanDays"><option>3</option><option>4</option><option>5</option></select></label></div>
+        <div class="grid2"><label class="field">Longest run in the last month (km)<input id="runLongest" type="number" inputmode="decimal" step="0.5" value="${runLongest30() || ''}" placeholder="0 if none"></label><label class="field">Usual km a week<input id="runWeekly" type="number" inputmode="decimal" value="${runWeekly() || ''}" placeholder="0 if none"></label></div>
+        <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input id="runInjured" type="checkbox" ${R.injured ? 'checked' : ''}> I had a running injury in the last 12 months</label>
+        ${slow.on ? `<p class="small" style="margin:0">You'll get the gentler version (longer, smaller steps) because ${esc(slow.why.join(' and '))}.</p>` : ''}
+        <button type="button" class="cta" id="runPlanStart">Start this plan</button>`}</div>
+    ${cond ? `<div class="card stack"><b>Conditioning for ${esc(scenes.SPORTS.find(x => x.id === S.athlete.sport)?.name || 'your sport')}</b><p class="small" style="margin:0">${esc(cond.test)}</p>
+      <div class="row" style="gap:8px"><label class="field" style="flex:1">2 km time (min:sec)<input id="runMasTime" type="text" inputmode="numeric" placeholder="8:30"></label><button type="button" class="ghost" id="runMasSave">Save</button></div>
+      ${cond.sessions.map(s2 => `<div class="run-sess"><b>${esc(s2.name)}</b><span class="small">${esc(s2.dose)}</span><span class="muted small">${esc(s2.why)}</span></div>`).join('')}<p class="muted small" style="margin:0">${cond.perWeek} sessions a week. ${esc(cond.note)}</p></div>` : ''}
+    <button type="button" class="ghost full" data-go="gait">Film my running for a technique check</button>`);
+  const kind = $('#runTestKind'), sync = () => { const c = +kind.value === 0; $('#runDistWrap').hidden = !c; $('#runTimeWrap').hidden = c; }; kind.onchange = sync; sync();
+}
+const parseClock = v => { const m = String(v || '').trim().match(/^(\d{1,3})[:.](\d{1,2})$/); return m ? +m[1] * 60 + +m[2] : null; };
+$('#runBtn')?.addEventListener('click', renderRun);
+document.addEventListener('click', e => {
+  const R = RUN(), id = e.target.id;
+  if (id === 'runTestSave') {
+    const kind = +$('#runTestKind').value, secs = kind ? parseClock($('#runTestTime').value) : 720, distM = kind || +$('#runTestDist').value, v = secs && distM > 0 ? runMod.vdot(distM, secs) : null;
+    if (!v || v < 15 || v > 90) return toast(kind ? 'Enter your time like 25:00.' : 'Enter how many metres you covered in 12 minutes.');
+    R.test = { at: Date.now(), kind, distM, secs, vdot: v }; persist(); renderRun(); return toast('Paces set from your test.');
+  }
+  if (id === 'runPlanStart') {
+    const hM = +S.profile.heightCm / 100, bmi = hM ? +S.profile.weightKg / (hM * hM) : null; R.injured = $('#runInjured').checked;
+    const slow = runMod.slowerTrack({ injuredLastYear: R.injured, bmi, age: +S.profile.age || null, novice: !R.test && !R.log.length });
+    R.plan = { id: $('#runPlanId').value, days: +$('#runPlanDays').value, startedAt: Date.now(), longestKm: +$('#runLongest').value || 0, weeklyKm: +$('#runWeekly').value || 0, slower: slow.on }; R.done = {}; persist(); return renderRun();
+  }
+  if (id === 'runPlanStop') { R.plan = null; R.done = {}; persist(); return renderRun(); }
+  if (id === 'runMasSave') { const secs = parseClock($('#runMasTime').value), m = runMod.masFrom2k(secs); if (!m || m < 2 || m > 7) return toast('Enter your 2 km time like 8:30.'); R.mas = m; persist(); return renderRun(); }
+  const d = e.target.closest('[data-rundone]');
+  if (d) { const key = d.dataset.rundone; if (R.done[key]) { delete R.done[key]; R.log = R.log.filter(x => x.key !== key); } else { R.done[key] = Date.now(); const km = +d.dataset.km || Math.round((+d.dataset.min || 0) / 7 * 10) / 10; R.log.push({ at: Date.now(), km, key }); R.log = R.log.slice(-400); S.sessions.push({ at: Date.now(), ex: 'run', name: 'Run', reps: 0, secs: 0, good: 0, guided: true, kind: 'run', km }); } persist(); renderRun(); try { renderToday(); } catch {} }
+});
