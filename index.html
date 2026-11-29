@@ -37,6 +37,7 @@
       <span class="orb-slot" data-size="64" id="heroOrb"></span>
       <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1><span class="prayer-line small" id="prayerLine" hidden></span></div>
     </div>
+    <button type="button" class="card b-card" id="worryDue" data-brain="worry" hidden></button>
 
     <div class="card stack" id="scoreCard"></div>
     <button type="button" class="card chat-card" id="chatCard" hidden></button>
@@ -388,6 +389,10 @@
     <div class="goal-grid" id="calmGoals" role="group" aria-label="What are you feeling?"></div>
     <div class="card stack" id="calmDetail"></div>
     <button class="cta" type="button" id="calmStart"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Start Sukoon</button>
+    <div class="grid2" id="calmTools">
+      <button type="button" class="tile" data-brain="worry"><span><b>Worry time</b><span>Park a worry now, look at it once, later.</span></span></button>
+      <button type="button" class="tile" data-brain="ground"><span><b>1-minute grounding</b><span>5-4-3-2-1, a quick reset.</span></span></button>
+    </div>
     <details class="card"><summary><b>Settings</b></summary><div class="stack" id="calmSettings" style="margin-top:10px"></div></details>
     <div class="card stack" id="calmHistory" hidden><span class="eyebrow">Your sessions</span><div id="calmTrend"></div><div class="list" id="calmList"></div></div>
     <details class="card"><summary><b>Why it works, and what's not proven</b></summary>
@@ -596,6 +601,8 @@
       <p class="muted small" style="margin:0" id="rwPerfect"></p>
     </div>
 
+    <div class="card stack" id="learnCard"></div>
+    <div class="card stack" id="lifeCard"></div>
     <div class="card stack" id="weakCard"><div><span class="eyebrow">Weak points</span><h2 class="display h2" id="weakTitle">Checking your lifts</h2></div><div class="stack" id="weakList"></div></div>
     <div class="card stack" id="strengthCard">
       <div class="card-head" style="margin:0"><div><span class="eyebrow">Strength</span><h2 class="display h2" id="stTitle">Your lifts</h2></div><span class="data small" id="stDelta"></span></div>

@@ -14,6 +14,7 @@ import { analyseJumps, jumpReadiness } from './jump.js';
 import { analyseSingleLegSquat } from './kneetest.js';
 import { BarTracker, estimate1RM, velocityZone } from './vbt.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps } from './measure.js';
+import { selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota } from './rehab.js';
 import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
   screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
 import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
@@ -47,6 +48,10 @@ import * as freq from './frequency.js';
 import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
 import { initBrain, renderBrain, renderQuran } from './brainui.js';
+import { initLearn, renderLearn, learnedNow } from './learn-ui.js';
+import * as learnMod from './learn.js';
+import * as mindMod from './mind.js';
+import { GAMES as BRAIN_GAMES, LAB as BRAIN_LAB } from './brain.js';
 import { initReader, renderReader, leaveReader } from './reader.js';
 import { WEIGHTED, lastLoad, weekSummary } from './share.js';
 import { initVitals, renderVitals } from './vitals.js';
@@ -244,7 +249,7 @@ function readyToday() {
 // Everything that changes today's load: how they feel, coming back from a break, Ramadan, how the last workouts felt.
 function todayAdjust() {
   const r = readyToday();
-  return personal.combine(r && r.load < 1 ? r : null, personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []));
+  return personal.combine(r && r.load < 1 ? r : null, personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })());
 }
 // One exercise's weight today: the day's adjustment, 80% for two weeks after a sore spot clears, the home-weights ceiling.
 function adjustKg(id, kg, cls) {
@@ -312,6 +317,7 @@ function renderToday() {
   $('#scoreCard').hidden = !(S.sessions.some(x => !x.demo) || (S.checkins || []).length || (S.food?.log || []).length || (S.calm || []).length);
   try { renderChatCard(); } catch {} // the Muhammad button's dot: a reply, or something he wants to say
   try { renderPrayerLine(); } catch {}
+  try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}
   renderMemory();
   if (typeof renderRehabToday === 'function' && S.rehab) renderRehabToday();
   if (S.readiness) renderReady(); else renderNext(null);
@@ -2356,7 +2362,7 @@ function renderRewards() {
 }
 
 function renderProgress() {
-  renderRewards(); renderStrength(); renderWeak();
+  renderRewards(); renderStrength(); renderWeak(); try { renderLearn(); } catch (e) { console.warn('learn', e); }
   const sets = S.sessions.filter(s => s.reps && !s.guided && !s.manual && s.good != null).slice(-12);
   const scores = sets.map(s => Math.round(s.good / s.reps * 100));
   $('#pfScore').textContent = scores.length ? scores[scores.length - 1] + '%' : '–';
@@ -2586,7 +2592,8 @@ function openSafety(c, opts = {}) {
     const hit = qs.filter((f, i) => ans[i] && f.level === level && !(ans.dx && (f.unchecked || f.level === 'assess')));
     if (level) return showStop(level, hit);
     if (!opts.screen && !ans.dx && structural) return showStop('assess', [{ q: 'This injury needs a confirmed diagnosis (often a scan) before rehab, because the right programme depends on what\'s damaged.' }]);
-    openAssessment(c, { diagnosed: !!ans.dx, postOp: !!ans.op, screen: !!opts.screen, area: opts.area || c.area });
+    const c2 = COND[pathwayFor(c.id, { postOp: c.postOp && !opts.screen ? !!ans.op : undefined })] || c; // no surgery → the non-operative pathway, where there is one
+    openAssessment(c2, { diagnosed: !!ans.dx, postOp: !!ans.op, screen: !!opts.screen, area: opts.area || c2.area });
   };
 }
 
@@ -2704,7 +2711,7 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
       ${cp.warnings.map(w => `<p class="small" style="margin:0;color:var(--warn)">${esc(w)}</p>`).join('')}
     </div>
     <span class="eyebrow">Phase 1 · ${esc(ph.name)}</span>
-    <div class="list">${ph.exercises.map(([id, d]) => `<div class="row"><b class="small">${esc(LIB[id].name)}</b><span class="muted small">${esc(dose(d, cp.doseLevel))}</span></div>`).join('')}</div>
+    <div class="list">${phaseExercises(c, 0, {}).map(([id, d]) => `<div class="row"><b class="small">${esc(LIB[id].name)}</b><span class="muted small">${esc(dose(d, cp.doseLevel))}</span></div>`).join('')}</div>
     <details><summary class="small">The sources behind this programme</summary><p class="muted small">${esc(c.evidence)}</p></details>
     <button class="cta" type="button" id="startPlan">Start programme</button>`);
   $('#startPlan').onclick = () => {
@@ -2725,14 +2732,16 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
 // 5. Your programme: exercises, check-ins, phase checks, measurements, weekly check-ins and the log.
 function renderRehabDashboard() {
   const p = plan(), c = condOf(p), ph = c.phases[p.phase], ev = evaluatePhase(c, p.phase, p), block = advanceBlock(p);
-  const last = p.checkins.slice(-1)[0], lightInfo = last ? painLight({ ...last, usualMorning: p.usualMorning }, limitOf(p)) : null;
+  const last = p.checkins.slice(-1)[0], lightInfo = last ? painLight({ ...last, usualMorning: p.usualMorning }, limitOf(p), { quota: isQuota(c, p) }) : null;
   const pending = p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3);
   const review = needsReview(c, p), due = Date.now() >= nextReassess(p);
   const latest = id => [...p.tests].reverse().find(t => t.test === id);
   const testRow = id => { const d = ROM_TESTS[id], t = latest(id); const v = t ? (t.value != null ? `${t.value}${d.unit === '°' ? '°' : ' ' + d.unit}${t.side ? ` (${sideWord(t.side)})` : ''}` : `L ${t.L ?? '–'} · R ${t.R ?? '–'}`) + (t.method === 'sensor' ? ' · phone on limb' : ' · camera') : 'not tested'; return `<div class="row"><div><b class="small">${esc(d.name)}</b><br><span class="muted small">${esc(v)} · typical ${esc(d.norm)}</span></div><button type="button" class="ghost" data-romtest="${id}">Test</button></div>`; };
   const painSeries = checkinDays(p.checkins).slice(-12).map(k => k.during), psfsSeries = p.psfs.map(x => x.score);
-  const strIds = strengthFor(c.area), strSum = strengthSummary(p.strength || [], p.injured);
-  const strRow = id => { const x = strSum.find(y => y.test === id), t = STRENGTH_TESTS[id]; return `<div class="row"><div><b class="small">${esc(t.name)}</b><br><span class="muted small">${x ? `L ${x.latest.L ?? '–'} · R ${x.latest.R ?? '–'} ${t.unit}${x.lsi != null ? ` · ${sideWord(x.weaker)} side ${x.lsi}% of the other` : ''}` : 'not tested'}</span></div><button type="button" class="ghost" data-strength="${id}">Test</button></div>`; };
+  const strIds = [...new Set([...checksFor(c), ...strengthFor(c.area)])].filter(id => STRENGTH_TESTS[id]), strSum = strengthSummary(p.strength || [], p.injured);
+  const oneVal = id => [...(p.strength || [])].reverse().find(r => r.test === id && r.value != null);
+  const selfChecks = selfChecksFor(c, p.phase, p), clinChecks = clinicianChecksFor(c, p.phase, p);
+  const strRow = id => { const x = strSum.find(y => y.test === id), t = STRENGTH_TESTS[id]; return `<div class="row"><div><b class="small">${esc(t.name)}</b><br><span class="muted small">${t.sides === false ? (oneVal(id) ? `${oneVal(id).value} ${t.unit}` : 'not entered') : x ? `L ${x.latest.L ?? '–'} · R ${x.latest.R ?? '–'} ${t.unit}${x.lsi != null ? ` · ${sideWord(x.weaker)} side ${x.lsi}% of the other` : ''}` : 'not tested'}</span></div><button type="button" class="ghost" data-strength="${id}">Test</button></div>`; };
   const dynRows = strSum.filter(x => x.method === 'dynamometer');
   const sane = (p.sane || []).slice(-1)[0], groc = (p.groc || []).slice(-1)[0];
   const level = p.consult ? LEVEL_NAME[p.consult.irritability] : (p.doseLevel === 'gentle' ? 'Gentle start' : 'Standard start');
@@ -2749,10 +2758,15 @@ function renderRehabDashboard() {
       <div class="btn-row"><button class="ghost" type="button" id="shareReport">Share report</button><button class="ghost" type="button" id="clinicianBtn">Clinician mode</button></div>
     </div>
     <div class="card"><span class="eyebrow">Today's exercises</span>
-      <div style="margin-top:4px">${ph.exercises.map(([id, d]) => { const x = LIB[id]; return `<button type="button" class="ex-row" data-train="${id}" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer;padding-inline:0"><span class="pic">${icon(iconKey(id))}</span><div><b>${esc(x.name)}</b><span class="tag" style="${x.pattern ? '' : 'color:var(--z3)'}">${x.pattern ? 'Form check on' : 'Tempo coaching on'}</span></div><span class="sets">${esc(dose(d, p.doseLevel))}</span></button>`; }).join('')}</div>
+      <div style="margin-top:4px">${phaseExercises(c, p.phase, p).map(([id, d]) => { const x = LIB[id]; return `<button type="button" class="ex-row" data-train="${id}" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer;padding-inline:0"><span class="pic">${icon(iconKey(id))}</span><div><b>${esc(x.name)}</b><span class="tag" style="${x.pattern ? '' : 'color:var(--z3)'}">${x.pattern ? 'Form check on' : 'Tempo coaching on'}</span></div><span class="sets">${esc(dose(d, p.doseLevel))}</span></button>`; }).join('')}</div>
       <div class="stack" style="margin-top:12px"><button class="cta" type="button" id="checkinRehab">${p.checkins.some(k => dayKey(k.at) === dayKey(Date.now())) ? 'Update today\'s check-in' : 'Check in after today\'s session'}</button></div>
       ${lightInfo ? `<p style="margin:12px 0 0"><span class="light ${lightInfo.light}">${lightInfo.light === 'green' ? 'On track' : lightInfo.light === 'amber' ? 'Hold the load' : 'Ease off'}</span><br><span class="muted small">${esc(lightInfo.advice)}</span></p>` : ''}
     </div>
+    ${p.paused ? `<div class="alert urgent" id="rehabPaused"><b>Programme paused</b><span class="small">${esc(p.paused.reason || 'A safety check stopped the programme.')} See your physio or doctor before doing more. They can restart it in Clinician mode.</span></div>` : ''}
+    ${selfChecks.length ? `<div class="card" id="selfChecks"><span class="eyebrow">Quick checks for this phase</span>
+      ${selfChecks.map(k => `<div class="self-check"><span class="small">${esc(k.label)}${k.last ? ` <span class="muted">· you said ${k.last.yes ? 'yes' : 'no'} on ${fmtDate(k.last.at)}</span>` : ''}</span><span class="yn"><button type="button" class="yes ${k.last?.yes === true ? 'on' : ''}" data-selfcheck="${esc(k.id)}" data-v="1">Yes</button><button type="button" class="no ${k.last?.yes === false ? 'on' : ''}" data-selfcheck="${esc(k.id)}" data-v="0">No</button></span></div>`).join('')}
+      <p class="muted small" style="margin:8px 0 0">Answer honestly: these decide when the next phase is safe.</p></div>` : ''}
+    ${clinChecks.length ? `<div class="card"><span class="eyebrow">Your clinician signs these off</span>${clinChecks.map(k => `<div class="crit ${k.signed ? 'met' : ''}"><span class="tick">${k.signed ? '✓' : ''}</span><span>${esc(k.label)}<small>${k.signed ? `Signed by ${esc(k.signed.by || 'your clinician')}` : 'In Clinician mode'}</small></span></div>`).join('')}</div>` : ''}
     <div class="card"><span class="eyebrow">To move to the next phase</span>
       <div style="margin-top:8px">${ev.items.map(i => `<div class="crit ${i.met ? 'met' : ''}"><span class="tick">${i.met ? '✓' : ''}</span><span>${esc(i.label)}<small>${esc(i.detail || '')}</small></span></div>`).join('')}</div>
       ${block && p.phase < c.phases.length - 1 ? `<p class="muted small" style="margin:10px 0 0">${esc(block)}</p>` : ''}
@@ -2777,6 +2791,7 @@ function renderRehabDashboard() {
     <div class="btn-row">${p.phase > 0 ? '<button class="ghost" type="button" id="prevPhase">Step back a phase</button>' : ''}<button class="ghost" type="button" id="endPlan">End programme</button></div>
     <p class="muted small" style="margin:0">Shred supports rehab exercise. It doesn't diagnose or treat, and no clinician reviews your answers unless one uses clinician mode with you. If symptoms get worse, or a warning sign appears, stop and get checked.</p>`;
   $('#checkinRehab').onclick = openCheckin;
+  $$('#rehabActive [data-selfcheck]').forEach(b => b.onclick = () => { try { recordSelfCheck(p, b.dataset.selfcheck, b.dataset.v === '1'); persist(); renderRehab(); if (p.paused) toast('Programme paused. See your physio or doctor before doing more.'); } catch (e) { toast(e.message); } });
   $('#morningBtn') && ($('#morningBtn').onclick = () => openMorning(pending));
   $('#reassessBtn') && ($('#reassessBtn').onclick = openReassess);
   $('#reviewAgain') && ($('#reviewAgain').onclick = () => openSafety(c, { area: c.area, screen: !!c.general }));
@@ -2798,9 +2813,9 @@ function openStrength(id) {
   let side = p.injured || 'L', timer = null, startAt = 0, secs = 0;
   openSheet(`<div><span class="eyebrow">Strength check</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(t.name)}</h2></div>
     <ol class="steps"><li>${esc(t.how)}</li><li>Stop if pain goes above ${limitOf(p)}/10. Test your other side too.</li><li>Skip this check if your physio has told you not to load this area yet, or if you had surgery recently and haven't been cleared.</li></ol>
-    ${choice('stSide', 'Which side?', [['L', `Left${p.injured === 'L' ? ' (injured)' : ''}`], ['R', `Right${p.injured === 'R' ? ' (injured)' : ''}`]], side)}
+    ${t.sides === false ? '' : choice('stSide', 'Which side?', [['L', `Left${p.injured === 'L' ? ' (injured)' : ''}`], ['R', `Right${p.injured === 'R' ? ' (injured)' : ''}`]], side)}
     ${t.kind === 'hold' ? `<div class="num" id="stClock" style="font-size:2.6rem">0 s</div><button class="cta" type="button" id="stTimer">Start timer</button>`
-      : `<label class="field">Reps done with good control<input id="stReps" type="number" inputmode="numeric" min="0" max="200"></label>`}
+      : `<label class="field">${t.kind === 'reps' || !t.kind ? 'Reps done with good control' : `${{ distance: 'Distance', weight: 'Weight', time: 'Time', score: 'Your number' }[t.kind] || 'Value'}${t.unit ? ` (${esc(t.unit)})` : ''}`}<input id="stReps" type="number" inputmode="decimal" min="0" max="${t.kind === 'reps' || !t.kind ? 200 : 100000}" step="${t.kind === 'time' || t.kind === 'weight' ? 0.1 : 1}"></label>`}
     <button class="${t.kind === 'hold' ? 'ghost' : 'cta'}" type="button" id="stSave">Save</button><p class="note" id="stMsg"></p>`);
   bindChoices($('#rsheetBody'));
   const tick = () => { secs = Math.round((performance.now() - startAt) / 1000); if ($('#stClock')) $('#stClock').textContent = secs + ' s'; else clearInterval(timer); };
@@ -2810,8 +2825,14 @@ function openStrength(id) {
   });
   $('#stSave').onclick = () => {
     if (timer) { clearInterval(timer); timer = null; tick(); }
-    const v = t.kind === 'hold' ? secs : Math.round(+$('#stReps').value);
-    if (!(v > 0)) { $('#stMsg').textContent = t.kind === 'hold' ? 'Time a hold first.' : 'Enter how many reps you did.'; return; }
+    const raw = $('#stReps')?.value, v = t.kind === 'hold' ? secs : (t.kind === 'time' || t.kind === 'weight' ? Math.round(+raw * 10) / 10 : Math.round(+raw));
+    const zeroOk = t.kind === 'score' && raw !== '' && raw != null;
+    if (!(v > 0) && !(zeroOk && v === 0)) { $('#stMsg').textContent = t.kind === 'hold' ? 'Time a hold first.' : t.kind === 'reps' || !t.kind ? 'Enter how many reps you did.' : 'Enter the number first.'; return; }
+    if (t.sides === false) {
+      (p.strength ||= []).push({ at: Date.now(), test: id, value: v, method: 'self' });
+      note(p, `${t.name}: ${v} ${t.unit}.`);
+      persist(); closeSheet(); renderRehab(); toast(`${t.name}: ${v} ${t.unit}`); return;
+    }
     side = choiceOf('stSide') || side;
     (p.strength ||= []).push({ at: Date.now(), test: id, [side]: v, method: 'self' });
     note(p, `${t.name} (${sideWord(side)}): ${v} ${t.unit}.`);
@@ -3453,7 +3474,7 @@ $('#obMind').onclick = e => {
 };
 $('#obMindNext').onclick = () => {
   if (obMind.sleep || obMind.stress) {
-    S.profile.sleepScore = obMind.sleep || undefined; S.profile.stressScore = obMind.stress || undefined;
+    S.profile.startedAt ||= Date.now(); S.profile.sleepScore = obMind.sleep || undefined; S.profile.stressScore = obMind.stress || undefined;
     (S.mindLog ||= []).push({ at: Date.now(), sleep: obMind.sleep || null, stress: obMind.stress || null }); persist();
   }
   toPlan();
@@ -3942,3 +3963,8 @@ document.addEventListener('click', e => {
   if (!wasRight.demo) acc.saveLabel(S, acc.makeLabel(wasRight));
   $('#wrThanks').hidden = false; persist();
 });
+// What QK has learned + the lifelong record (Progress screen). Names for lifts, camera cues and brain games.
+initLearn({ S, persist: () => persist(), lineChart,
+  targets: () => { try { const t = N.targets(S.profile); return t ? { kcal: t.kcal, protein: t.protein } : null; } catch { return null; } },
+  names: () => ({ ...Object.fromEntries(Object.values(LIB).map(x => [x.id, x.name])), ...Object.fromEntries([...BRAIN_GAMES, ...BRAIN_LAB].map(g => ['brain:' + g.id, g.name])) }),
+  faultLabels: () => Object.fromEntries(Object.values(EXERCISES).flatMap(allRules).map(r => [r.id, r.cue || r.id])) });

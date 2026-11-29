@@ -1384,3 +1384,24 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .sk-pair img { width: 100%; border-radius: var(--r-md); display: block; }
 .sk-file { display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .sk-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.self-check { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.self-check .yn { display: flex; gap: 6px; flex: none; }
+.self-check .yn button.on { background: var(--z2); color: #fff; border-color: var(--z2); }
+.alert.soon { border-color: var(--warn, #b9770e); }
+.lr-steps { display: flex; gap: 6px; flex-wrap: wrap; }
+.lr-step { font-size: .74rem; padding: 4px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.lr-step.done { color: var(--text); }
+.lr-step.on { background: var(--z2); border-color: var(--z2); color: #fff; font-weight: 700; }
+.lr-row { display: flex; gap: 10px; align-items: flex-start; }
+.lr-tag { flex: none; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 3px 7px; border-radius: 6px; background: var(--surface-2); color: var(--muted); min-width: 74px; text-align: center; }
+.lf-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.lf-tiles > div { background: var(--surface-2); border-radius: var(--r-sm); padding: 10px 4px; display: flex; flex-direction: column; gap: 2px; }
+.lf-tiles b { font-size: 1.3rem; } .lf-tiles span { font-size: .74rem; color: var(--muted); }
+.lf-row { display: flex; justify-content: space-between; gap: 10px; font-size: .9rem; padding: 6px 0; border-top: 1px solid var(--line); }
+.lf-row .up { color: var(--good); } .lf-row .down { color: var(--muted); }
+.lf-bars { display: flex; align-items: flex-end; gap: 3px; height: 84px; overflow-x: auto; }
+.lf-bars > span { flex: 1 0 14px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+.lf-bars i { width: 100%; background: var(--z2); border-radius: 3px 3px 0 0; display: block; }
+.lf-bars small { font-size: .56rem; color: var(--muted); }
+.lf-win { display: flex; gap: 10px; align-items: flex-start; }
+.lf-todo { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
