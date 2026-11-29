@@ -25,7 +25,12 @@ export const DRILLS = Object.freeze([
   { id: 'splitstep', name: 'Split step and go', sports: ['tennis', 'padel', 'squash'], who: 'partner', dose: '3 rounds of 10 feeds', how: 'Partner feeds to either side at random. Land your split step as they hit, then push off towards the ball. Time the hop to their swing, not to the bounce.' },
   { id: 'randomvolley', name: 'Random volleys', sports: ['tennis', 'padel'], who: 'partner', dose: '3 rounds of 12', how: 'At the net, partner feeds fast to forehand, backhand or body with no pattern. Short backswing, punch the ball deep.' },
 ]);
-export const DRILL_DOSE = 'Two short blocks a week, about 10 minutes, straight after the warm-up while you are fresh. Quality drops when you are tired, and so does the benefit.';
+// Dose: trials that improved reactive agility ran about 2 sessions a week of 15–25 minutes for 6–8 weeks (Zhao 2026
+// meta-analysis, g = 0.65, moderate-to-low certainty; Young & Rogers 2014; Serpell 2011). The rep schemes are convention.
+export const DRILL_DOSE = 'Two sessions a week, 15 to 20 minutes, straight after the warm-up while you are fresh. Give it 6 to 8 weeks. Keep your cone and sprint work for the physical side.';
+/** Sports with no published trial of video anticipation training (the app says so). */
+export const UNTESTED = Object.freeze(['boxing', 'mma', 'bjj', 'padel', 'squash']);
+export const READ_TIPS = Object.freeze(['Use the biggest screen you have, at arm\'s length.', 'Move as you would in play when you answer: step, set, or shadow the shot.', 'Watch the body, not the ball: hips, shoulder, the non-kicking foot, the wrist.', 'Two or three short rounds a week. The gain fades in about a month without practice.']);
 export const drillsFor = sport => { const own = DRILLS.filter(d => d.sports.includes(sport)), all = DRILLS.filter(d => d.sports.includes('all')); return [...own, ...all]; };
 
 /**
@@ -56,4 +61,7 @@ export function score(clips, answers) {
     aboveChance: done.length >= 8 && acc > chance + 0.15,
     text: !done.length ? '' : `${right.length} of ${done.length} read correctly (${Math.round(acc * 100)}%; guessing would get about ${Math.round(chance * 100)}%).${done.length < 8 ? ' A few more clips are needed before that means much.' : ''}` };
 }
-export const CLAIM = 'Practises reading this cue from video. It is one part of reacting in a match; the on-field drills are the other.';
+// What may be said (docs/research/reaction-anticipation-2026-11-30.md, section D): in small trials this kind of
+// training improved reading the action on video and in staged drills (Müller 2024: 12 trials, 248 athletes). No trial
+// used a phone, and match results were measured in only three small studies. Never: "improves reaction time".
+export const CLAIM = 'Trains reading this action on video. In small studies that carried into staged drills on the field; it has not been tested on a phone. Pair it with the on-field drills.';

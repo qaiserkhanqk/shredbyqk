@@ -1104,7 +1104,7 @@ export function openGratitude() {
     <p class="err small" id="gtErr" role="alert" hidden></p>
     <button class="cta" type="button" id="gtSave">Save</button>
     ${back ? `<p class="muted small" style="margin:0">From ${new Date(back.day + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}: “${esc(back.text)}”</p>` : ''}
-    <p class="muted small" style="margin:0">Only on this phone. In studies, writing these regularly lifts mood a little for many people. It is a habit, not a remedy.</p></div>`);
+    <p class="muted small" style="margin:0">Only on this phone. In studies the effect on mood is small. Many people still like ending the day this way.</p></div>`);
   $('#gtSave').onclick = () => {
     try { setRF(RF.addGratitude(getRF(), [0, 1, 2].map(i => $('#gt' + i).value))); } catch (e) { $('#gtErr').textContent = e.message; $('#gtErr').hidden = false; return; }
     const st = RF.gratitudeStreak(getRF());
@@ -1122,7 +1122,7 @@ export function openJournal() {
       <textarea id="jrText" rows="7" maxlength="${RF.LIMITS.noteLen}" style="${TA_STYLE}" placeholder="Start writing…"></textarea>
       <p class="err small" id="jrErr" role="alert" hidden></p>
       <button class="cta" type="button" id="jrSave">Save</button>
-      <p class="muted small" style="margin:0">Only on this phone: not sent to QK or anywhere else. ${esc(RF.JOURNAL_CAUTION)}</p>
+      <p class="muted small" style="margin:0">Only on this phone: not sent to QK or anywhere else. Writing helps some people a little and not others; a few days apart works better than every day. ${esc(RF.JOURNAL_CAUTION)}</p>
       ${notes.length ? `<span class="eyebrow">Earlier</span><div class="stack" style="gap:8px">${notes.map(n => `<div class="card stack" style="gap:4px"><span class="muted small">${new Date(n.at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="small" style="white-space:pre-wrap">${esc(n.text)}</span><button type="button" class="linkbtn" data-jdel="${n.id}" style="align-self:flex-start">Delete</button></div>`).join('')}</div>` : ''}</div>`);
     $('#jrBox').onclick = e => {
       const jp = e.target.closest('[data-jp]'), del = e.target.closest('[data-jdel]');
@@ -1139,7 +1139,7 @@ export function openImagery(id = null) {
     openOverlay('Visualise', `<div class="stack"><h2 class="display h2" style="margin:0">Rehearse it in your head</h2>
       <p style="margin:0">Three minutes, eyes closed, at real speed, through your own eyes. QK talks you through it.</p>
       <div class="list">${list.map(x => `<button type="button" class="row" data-brain="imagery:${x.id}"><span><b>${esc(x.name)}</b></span><span class="muted small">${RF.imageryMinutes(x)} min</span></button>`).join('')}</div>
-      <p class="muted small" style="margin:0">Athletes use this alongside real practice, not instead of it. It works best for a skill you already train.</p></div>`);
+      <p class="muted small" style="margin:0">Used alongside real practice, not instead of it: the two together did better than either alone in studies. About 10 minutes, 3 times a week.</p></div>`);
     return;
   }
   const ss = session(); let i = -1, t = null;
@@ -1160,14 +1160,14 @@ export function openImagery(id = null) {
 export function openDrills() {
   const sport = ctx.S.athlete?.sport || 'all', list = RP.drillsFor(sport), WHO = { partner: 'With a partner', coach: 'With a coach', solo: 'On your own' };
   openOverlay('Reaction drills', `<div class="stack"><h2 class="display h2" style="margin:0">On-field reaction drills</h2>
-    <p style="margin:0">In a match you react to a person or a ball, so that is what gives the signal here. Screen games make you faster at the screen game.</p>
+    <p style="margin:0">In a match you react to a person or a ball, so that is what gives the signal here. Much of what makes good players quick is reading the opponent early.</p>
     <p class="muted small" style="margin:0">${esc(RP.DRILL_DOSE)}</p>
     ${list.map(d => `<div class="card stack" style="gap:6px"><div class="row"><b>${esc(d.name)}</b><span class="muted small">${esc(WHO[d.who])}</span></div><p class="small" style="margin:0">${esc(d.how)}</p><span class="data small">${esc(d.dose)}</span></div>`).join('')}</div>`);
 }
 export function openReadPlay() {
   const clips = RP.round(RP.clipsFor(ctx.S.athlete?.sport || ''), 10); if (!clips.length) return ctx.toast('No clips for your sport yet.');
   const answers = []; let i = -1, t0 = 0;
-  openOverlay('Read the play', `<div class="stack" id="rpBox"><h2 class="display h2" style="margin:0">Read the play</h2><p style="margin:0">Each clip goes black just before the key moment. Tap where it is going, as fast as you are sure. Then you see what happened.</p><p class="muted small" style="margin:0">${esc(RP.CLAIM)}</p><button class="cta" type="button" id="rpGo">Start</button></div>`);
+  openOverlay('Read the play', `<div class="stack" id="rpBox"><h2 class="display h2" style="margin:0">Read the play</h2><p style="margin:0">Each clip goes black just before the key moment. Tap where it is going, as fast as you are sure. Then you see what happened.</p><p class="muted small" style="margin:0">${esc(RP.CLAIM)}${RP.UNTESTED.includes(ctx.S.athlete?.sport) ? ' No study has tested this for your sport yet.' : ''}</p><ul class="small lf-todo">${RP.READ_TIPS.map(t => `<li>${esc(t)}</li>`).join('')}</ul><button class="cta" type="button" id="rpGo">Start</button></div>`);
   const box = $('#rpBox');
   const next = () => {
     if (++i >= clips.length) return done();
