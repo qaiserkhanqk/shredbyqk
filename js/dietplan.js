@@ -316,7 +316,9 @@ function buildPlan(a, T, seed = 0) {
   const split = SPLITS[a.meals] || SPLITS[4];
   let mainTurn = seed;
   const meals = split.map(([name, share], mi) => {
-    const kind = kindOf(name), target = Object.fromEntries(KEYS.map(k => [k, T[k] * share]));
+    // a.shape (optional): this day's own share of each macro per meal (eating out, or food timed around training).
+    const sh = a.shape?.[mi], kind = kindOf(name), target = Object.fromEntries(KEYS.map(k => [k, T[k] * (sh ? sh[k] : share)]));
+    if (sh?.out) return { name, share: sh.kcal, target, options: [], out: sh.out }; // eaten out: a budget, not a recipe
     const tpls = TEMPLATES[kind];
     const options = [], seen = new Set();
     // Lunch and dinner take turns through the proteins so they don't repeat. If nothing the client ticked fits this
@@ -352,13 +354,15 @@ function buildPlan(a, T, seed = 0) {
     if (kind === 'main') mainTurn += 2;
     return { name, share, target, options };
   });
-  const day = meals.reduce((s, m) => { const o = m.options[0]; if (o) for (const k of KEYS) s[k] += o.total[k]; return s; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+  const day = meals.reduce((s, m) => { const o = m.options[0]; if (o) for (const k of KEYS) s[k] += o.total[k]; else if (m.out) for (const k of KEYS) s[k] += m.target[k]; return s; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
   // Honest about a plan that can't reach the target with what the client eats (shown in the app and to QK).
   const short = day.kcal < T.kcal * 0.9 ? 'kcal' : day.protein < T.protein * 0.85 ? 'protein' : null;
   return { at: Date.now(), seed, answers: a, target: { kcal: T.kcal, protein: T.protein, carbs: T.carbs, fat: T.fat }, meals, day, short };
 }
 
 /** How close the plan is to the targets, in percent: { kcal: -2, protein: +1, … }. */
+/** The meal names and usual shares for a number of meals a day (for day shapes). */
+export const splitFor = meals => (SPLITS[meals] || SPLITS[4]).map(([name, share]) => ({ name, share }));
 export const planGap = plan => Object.fromEntries(KEYS.map(k => [k, Math.round((plan.day[k] - plan.target[k]) / plan.target[k] * 100)]));
 
 // Short names for the questionnaire chips.

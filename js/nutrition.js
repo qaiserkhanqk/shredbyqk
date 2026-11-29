@@ -729,7 +729,9 @@ export function targets(p) {
   // kcalAdjust comes from the two-weekly check-ins (js/adapt.js): bodies adapt, so targets move with the scale.
   // Safety floor: 90% of resting burn, and never under 1,500 (men) / 1,200 (women) kcal.
   const floor = kcalFloor(p.sex, bmr);
-  const kcal = Math.max(Math.round(floor / 10) * 10, Math.round((tdee * (1 + goal) + (+p.kcalAdjust || 0)) / 10) * 10);
+  // A dated weight goal (js/goalweight.js) sets its own daily deficit in place of the usual 20%; the floor still holds.
+  const gp = dg === 'lose' && p.goalPlan?.deficit > 0 ? p.goalPlan : null;
+  const kcal = Math.max(Math.round(floor / 10) * 10, Math.round(((gp ? tdee - gp.deficit : tdee * (1 + goal)) + (+p.kcalAdjust || 0)) / 10) * 10);
   // Protein per kg uses a reference weight when BMI is over 30: at 130 kg, 2 g/kg of total weight would be 260 g,
   // far more than the lean mass needs. Reference = weight at BMI 25 plus 40% of the excess. Also never over 35% of kcal.
   const hM = +p.heightCm / 100, bmi = hM ? w / (hM * hM) : 0;

@@ -19,7 +19,8 @@ import { searchFatSecret } from './fatsecret.js';
 import { t as tr, setLang, getLang, translate } from './food-ur.js';
 import { readSignals, engagement, cycle, notifyLevel } from './signals.js';
 import { allWeights, checkinDue, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
-import { makePlan, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone } from './dietplan.js';
+import { makePlan, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor } from './dietplan.js';
+import * as OUT from './eatout.js';
 import { prefsFromText, refusedFoods } from './dietvoice.js';
 import * as MEM from './foodmemory.js';
 import * as SUPP from './supplements.js';
@@ -303,6 +304,7 @@ export function chatMakePlan(text) {
   return { heard: r.heard, kcal: t.kcal, protein: t.protein, meals: r.plan.meals.map(m => ({ name: m.name, first: m.options?.[0]?.title || '' })) };
 }
 export function renderFood() {
+  try { renderOutDay(); } catch (e) { console.warn('eat out', e); }
   const p = ctx.S.profile, t = N.targets(p), d = N.dayTotals(F().log, viewT()), today = viewDays === 0;
   const fibre = d.items.reduce((a, e) => a + fibreOf(e), 0), pn = today && t ? proteinNudge(t.protein - d.protein, Date.now(), F().noIdeas || []) : null;
   const bar = (label, v, goal, unit) => {
@@ -1120,3 +1122,42 @@ async function openShared() {
     runPhoto(new File([blob], 'shared.jpg', { type: blob.type || 'image/jpeg', lastModified: taken }));
   } catch {}
 }
+
+/* ---------- Eating out and weekends (js/eatout.js) ---------- */
+const eventsOn = day => (F().events || []).filter(e => e.day === day);
+/** Today's reshaped plan when a meal out is planned: lighter meals before it, a budget for it. Cached for the day. */
+function outDayPlan(day = OUT.dayKey(Date.now())) {
+  const ev = eventsOn(day)[0], t = N.targets(ctx.S.profile); if (!ev || !t) return null;
+  const c = F().outDay;
+  if (c && c.day === day && c.meal === ev.meal && c.kcal === t.kcal) return c;
+  const a = { ...structuredClone(F().planAnswers || freshAnswers()) }, split = splitFor(a.meals), shape = OUT.dayShape(split, ev, t);
+  const plan = personalPlan({ ...a, shape }, t, F().plan?.seed || 0);
+  return (F().outDay = { day, meal: ev.meal, kind: ev.kind, kcal: t.kcal, plan, budget: OUT.budget(t, shape) });
+}
+function renderOutDay() {
+  const box = $('#foodOut'); if (!box) return;
+  const od = viewDays === 0 ? outDayPlan() : null; box.hidden = !od; if (!od) return;
+  const b = od.budget, word = { wedding: 'a wedding', dawat: 'a dawat', buffet: 'a buffet', bbq: 'a BBQ', meeting: 'a meeting', restaurant: 'a meal out' }[od.kind] || 'a meal out';
+  box.innerHTML = `<div class="card-head"><div><span class="eyebrow">Today</span><b style="display:block">${esc(word[0].toUpperCase() + word.slice(1))} for ${esc(od.meal)}</b></div><button type="button" class="linkbtn" data-outcancel>Not going</button></div>
+    <p class="small" style="margin:0">Your other meals are lighter today, so <b>${fmt(b.kcal)} kcal</b> are saved for it. Same calories and protein for the day. Aim for about ${b.protein} g protein there.</p>
+    <p class="muted small" style="margin:0">${esc(b.tip)}</p>
+    ${od.plan.meals.map((m, mi) => m.out ? `<div class="plan-meal out-meal"><div class="meal-head"><span class="eyebrow">${esc(m.name)} · out</span><span class="data small">up to ${fmt(m.target.kcal)} kcal</span></div><p class="muted small" style="margin:0">Log what you ate afterwards: tell ${esc(ctx.botName?.() || 'Muhammad')} or search it.</p></div>`
+      : `<div class="plan-meal"><div class="meal-head"><span class="eyebrow">${esc(m.name)}</span><span class="data small">${fmt(m.target.kcal)} kcal</span></div>${m.options[0] ? `<div class="plan-opt"><div class="row"><b>${esc(m.options[0].title)}</b><span class="data small">${fmt(m.options[0].total.kcal)} kcal · P ${r0(m.options[0].total.protein)}</span></div>
+        <ul>${m.options[0].items.map(it => `<li><span>${esc(it.name)}</span><span class="data">${esc(it.amountLabel)}</span></li>`).join('')}</ul><button type="button" class="ghost" data-outate="${mi}">I ate this</button></div>` : ''}</div>`).join('')}`;
+  box.onclick = e => {
+    const ate = e.target.closest('[data-outate]'), no = e.target.closest('[data-outcancel]');
+    if (ate) { const m = od.plan.meals[+ate.dataset.outate], o = m.options[0]; o.items.forEach(it => addEntry(it.ref, it.opts, 'plan', { name: it.name, meal: m.name })); ctx.persist(); renderFood(); ctx.toast(`${o.title} logged`); }
+    if (no) { F().events = (F().events || []).filter(x => x.day !== od.day); F().outDay = null; ctx.persist(); renderFood(); ctx.toast('Back to your usual plan for today'); }
+  };
+}
+/** For Muhammad and the Friday card: "dinner out Saturday, wedding Sunday" → saved; returns what was understood. */
+export function chatEatOut(text, now = Date.now()) {
+  const ev = OUT.parseEvents(text, now); if (!ev.length) return { events: [] };
+  const keep = (F().events || []).filter(x => x.day >= OUT.dayKey(now) && !ev.some(e => e.day === x.day));
+  F().events = [...keep, ...ev].sort((a, b) => (a.day < b.day ? -1 : 1)).slice(-14); F().outDay = null; ctx.persist(); renderFood();
+  const t = N.targets(ctx.S.profile), a = F().planAnswers || freshAnswers();
+  return { events: ev.map(e => ({ ...e, budget: t ? OUT.budget(t, OUT.dayShape(splitFor(a.meals), e, t)) : null })) };
+}
+export const foodEvents = () => F().events || [];
+/** Late-evening eating pattern from the diary, for the evening check-in. */
+export const nightPattern = (now = Date.now()) => OUT.nightPattern(F().log, N.targets(ctx.S.profile)?.kcal || 0, now);

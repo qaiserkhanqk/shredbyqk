@@ -65,7 +65,11 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { initFood, renderFood, chatLogMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements } from './food.js';
+import { initFood, renderFood, chatLogMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight } from './food.js';
+import * as goalText from './goaltext.js';
+import * as goalW from './goalweight.js';
+import * as routineMod from './routine.js';
+import * as OUT from './eatout.js';
 import { enablePush } from './push.js';
 import { renderScores } from './scoreview.js';
 import { initChat, checkReplies, renderCard as renderChatCard } from './chatui.js';
@@ -318,6 +322,7 @@ function renderToday() {
   $('#scoreCard').hidden = !(S.sessions.some(x => !x.demo) || (S.checkins || []).length || (S.food?.log || []).length || (S.calm || []).length);
   try { renderChatCard(); } catch {} // the Muhammad button's dot: a reply, or something he wants to say
   try { renderPrayerLine(); } catch {}
+  try { renderLifeCards(); } catch (e) { console.warn('life cards', e); }
   try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}
   renderMemory();
   if (typeof renderRehabToday === 'function' && S.rehab) renderRehabToday();
@@ -1877,7 +1882,7 @@ function coachCtx() {
     sessionsTotal: days.length, proteinStreak: streak, checkins: S.checkinLog || [], feel: S.readiness || [], mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(), water: (() => { const u = S.food?.water?.[dayKey(Date.now())] || 0, kg = +S.profile.weightKg; return kg > 30 ? { litres: Math.round(u * 25) / 100, goalL: Math.round(Math.min(16, Math.max(8, Math.round(kg * 35 / 250))) * 25) / 100 } : null; })(),
   };
 }
-initChat({ cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+initChat({ lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 async function syncNow() {
   if (!cloud?.signedIn || !S.cloud?.coach || syncing || !navigator.onLine) return;
   syncing = true;
@@ -3980,3 +3985,85 @@ $('#worryDue')?.addEventListener('click', () => openWorryTime());
 // Sign-up: "Where do you live?" (starts on a guess from the phone's time zone; the food plan uses it).
 { const sel = $('#obCountry'); if (sel) { let guess = S.profile.shopsIn; if (!guess) { try { guess = dietWhere.whereFromZone(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { guess = 'other'; } }
   sel.innerHTML = dietWhere.WHERE.map(w => `<option value="${w.id}" ${w.id === guess ? 'selected' : ''}>${esc(w.label)}</option>`).join(''); } }
+
+/* ---------- Life: weight goal with a date, daily routine, eating out, evening check-in ---------- */
+const fmtDay = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'long' });
+function goalInputs() { const t = N.targets(S.profile); return t && S.profile.weightKg ? { kg: +S.profile.weightKg, heightCm: +S.profile.heightCm, sex: S.profile.sex, tdee: t.tdee, floor: t.floor } : null; }
+function setGoalPlan(a, choice = null) {
+  const p = goalW.planFor(a, choice); if (!p) return null;
+  S.profile.goalPlan = { ...p, setAt: Date.now(), by: Date.now() + p.days * 864e5 }; S.profile.dietGoal = 'lose'; S.pendingGoal = null; persist();
+  try { renderFood(); renderToday(); } catch {}
+  return p;
+}
+/** What Muhammad does with a message about the person's life. Returns { reply, go, label } or null (not one of these). */
+function lifeReply(text) {
+  const t = String(text || ''), low = t.toLowerCase(), logging = /^\s*(add|log)\b|\b(i (ate|had)|maine|khaya|khayi|kha liya)\b/i.test(t);
+  // A choice after an unrealistic goal: "the steady one" / "hard".
+  if (S.pendingGoal && /\b(steady|slow|first|safe|sustainable|hard|fast|second|aggressive)\b/.test(low) && low.length < 60) {
+    const a = goalW.assess(S.pendingGoal), choice = /hard|fast|second|aggressive/.test(low) ? 'aggressive' : 'sustainable', p = a && setGoalPlan(a, a.options.some(o => o.id === choice) ? choice : 'sustainable');
+    if (p) return { reply: `Done. ${p.perWeekKg} kg a week, reaching ${p.targetKg} kg in about ${Math.round(p.days / 7)} weeks. Your food targets are updated${choice === 'aggressive' ? '. If training or mood drops, tell me and I\'ll ease it' : ''}.`, go: 'food', label: 'Food' };
+  }
+  // A date after "by when?"
+  if (S.pendingGoal && !S.pendingGoal.days) { const w = goalText.parseWhen(t); if (w && w.days > 0) { S.pendingGoal.days = w.days; return answerGoal(S.pendingGoal); } }
+  if (!logging) {
+    const g = goalText.parseGoal(t, { currentKg: +S.profile.weightKg || null });
+    if (g && (g.kg || g.targetKg)) {
+      const inp = goalInputs(); if (!inp) return { reply: 'Add your height, weight and age in Food > Your targets first, then tell me your goal again.', go: 'food', label: 'Food' };
+      const targetKg = g.targetKg ?? Math.round((inp.kg + (g.kind === 'gain' ? g.kg : -g.kg)) * 10) / 10;
+      S.pendingGoal = { ...inp, targetKg, days: g.when?.days > 0 ? g.when.days : 0, fight: g.fight }; persist();
+      if (!S.pendingGoal.days) return { reply: `${targetKg} kg. By when? Give me a date or a number of weeks.` };
+      return answerGoal(S.pendingGoal);
+    }
+    const ev = /\b(tonight|tomorrow|kal|weekend|saturday|sunday|friday|monday|tuesday|wednesday|thursday|wedding|shaadi|dawat|buffet|going out|dinner out|lunch out|eating out)\b/.test(low) ? chatEatOut(t) : { events: [] };
+    if (ev.events.length) {
+      S.food.weekendAsked = OUT.weekendAskDue(Date.now()) || S.food.weekendAsked; persist(); try { renderToday(); } catch {}
+      const lines = ev.events.map(e => `${fmtDay(e.day)} ${e.meal}${e.budget ? `: ${e.budget.kcal.toLocaleString('en-GB')} kcal saved for it` : ''}`);
+      return { reply: `Planned. ${lines.join('; ')}. Your other meals that day are lighter, same calories and protein overall. ${ev.events[0].budget?.tip || ''}`.trim(), go: 'food', label: 'Food' };
+    }
+    const r = /\b(wake|get up|uth|sleep|bed|sota|soti|train at|gym at|routine|schedule|my day)\b/.test(low) ? routineMod.parseRoutine(t) : null;
+    if (r && (r.sessions.length + (r.wake != null) + (r.sleep != null) + (r.work ? 1 : 0)) >= 2) {
+      const c = routineMod.complete(r); S.profile.routine = { ...c, at: Date.now() }; persist();
+      const ft = routineMod.fmtTime, parts = [`up at ${ft(c.wake)}`, ...c.sessions.map(s => `${s.kind === 'hard' ? 'a hard session' : s.kind === 'light' ? 'a light session' : 'training'} at ${ft(s.at)}`), c.work ? `work ${ft(c.work.from)} to ${ft(c.work.to)}` : '', `bed at ${ft(c.sleep)}`].filter(Boolean);
+      return { reply: `Got your day: ${parts.join(', ')}.${c.assumed.length ? ` I assumed your ${c.assumed.join(' and ')} time; tell me if that's wrong.` : ''} That is about ${c.sleepHours} hours in bed.${c.sleepHours < 7 ? ' That is short for someone training; an earlier night is the cheapest recovery there is.' : ''}` };
+    }
+  }
+  return null;
+}
+function answerGoal(inp) {
+  const a = goalW.assess(inp); if (!a) return null;
+  let reply = goalW.say(a);
+  if (a.dir === 'lose' && a.canSet) setGoalPlan(a); else persist();
+  if (a.dir !== 'lose') S.pendingGoal = null;
+  if (inp.fight && a.dir === 'lose') reply += ' This is the fat-loss part only. Any last-week water cut is separate and is not planned here yet.';
+  return { reply, go: 'food', label: 'Food' };
+}
+/** Today screen: the Friday weekend question, today's meal out, the evening check-in, the active weight goal. */
+function renderLifeCards() {
+  const box = $('#lifeCards'); if (!box || !S.profile?.name) return;
+  const now = Date.now(), cards = [], F2 = (S.food ||= {});
+  const gp = S.profile.goalPlan;
+  if (gp && gp.by > now && S.profile.weightKg) { const left = Math.max(0, Math.round((+S.profile.weightKg - gp.targetKg) * 10) / 10); cards.push(`<div class="card b-card" id="goalCard"><span><span class="eyebrow">Your goal</span><b style="display:block">${gp.targetKg} kg by ${new Date(gp.by).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</b><span class="muted small">${left ? `${left} kg to go · ${gp.perWeekKg} kg a week` : 'You are there. Tell Muhammad your next goal.'}</span></span><button type="button" class="linkbtn" data-life="goaloff">Remove</button></div>`); }
+  const today = foodEvents().find(e => e.day === OUT.dayKey(now));
+  if (today) cards.push(`<button type="button" class="card b-card" data-go="food"><span><span class="eyebrow">Today</span><b style="display:block">${esc(today.kind === 'restaurant' ? 'Meal out' : today.kind[0].toUpperCase() + today.kind.slice(1))} for ${esc(today.meal)}</b><span class="muted small">Your other meals are lighter. Tap to see them.</span></span></button>`);
+  const wk = OUT.weekendAskDue(now, F2.weekendAsked);
+  if (wk) cards.push(`<div class="card stack" id="weekendCard"><span class="eyebrow">This weekend</span><p style="margin:0">${esc(OUT.WEEKEND_ASK)}</p>
+    <div class="chips-wrap"><button type="button" class="mchip" data-life="wk" data-say="dinner out on Saturday">Dinner out Saturday</button><button type="button" class="mchip" data-life="wk" data-say="lunch out on Sunday">Lunch out Sunday</button><button type="button" class="mchip" data-life="wk" data-say="wedding on Saturday night">A wedding or dawat</button><button type="button" class="mchip" data-life="wknone">No plans</button></div>
+    <div class="row" style="gap:8px"><input id="weekendText" type="text" placeholder="Or type it: BBQ Sunday night" style="flex:1;min-width:0"><button type="button" class="ghost" data-life="wktext">Plan it</button></div></div>`);
+  const np = foodNight(now);
+  if (OUT.eveningCheckDue(np, now, F2.eveningDay)) cards.push(`<div class="card stack" id="eveningCard"><span class="eyebrow">This evening</span><p style="margin:0">${esc(OUT.EVENING.ask)}</p><div class="chips-wrap">${OUT.EVENING.choices.map(c => `<button type="button" class="mchip" data-life="eve" data-id="${c.id}">${esc(c.label)}</button>`).join('')}</div></div>`);
+  if (F2.eveningSaid?.day === OUT.dayKey(now)) { const c = OUT.EVENING.choices.find(x => x.id === F2.eveningSaid.id); if (c) cards.push(`<div class="card stack" id="eveningReply"><span class="eyebrow">This evening</span><p style="margin:0">${esc(c.reply)}</p>${c.go ? `<button type="button" class="cta" data-go="${c.go}">Open Calm</button>` : ''}${c.id === 'stressed' && (F2.stressedEvenings || 0) >= 3 ? `<p class="muted small" style="margin:0">${esc(OUT.EVENING.support)}</p>` : ''}</div>`); }
+  box.innerHTML = cards.join('');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-life]'); if (!b) return;
+  const F2 = (S.food ||= {}), now = Date.now(), act = b.dataset.life;
+  if (act === 'goaloff') { S.profile.goalPlan = null; persist(); renderToday(); try { renderFood(); } catch {} return toast('Goal removed. Your food is back to the usual plan.'); }
+  if (act === 'wknone') { F2.weekendAsked = OUT.weekendAskDue(now) || F2.weekendAsked; persist(); renderToday(); return toast('No changes. Enjoy the weekend.'); }
+  if (act === 'wk' || act === 'wktext') {
+    const said = act === 'wk' ? b.dataset.say : ($('#weekendText')?.value || '').trim(); if (!said) return $('#weekendText')?.focus();
+    const r = chatEatOut(said, now); if (!r.events.length) return toast('I didn\'t catch a day or a meal. Try "dinner out Saturday".');
+    F2.weekendAsked = OUT.weekendAskDue(now) || F2.weekendAsked; persist(); renderToday();
+    return toast(`Planned: ${r.events.map(x => `${fmtDay(x.day)} ${x.meal}`).join(', ')}`);
+  }
+  if (act === 'eve') { F2.eveningDay = OUT.dayKey(now); F2.eveningSaid = { day: OUT.dayKey(now), id: b.dataset.id }; if (b.dataset.id === 'stressed') F2.stressedEvenings = (F2.stressedEvenings || 0) + 1; persist(); renderToday(); }
+});

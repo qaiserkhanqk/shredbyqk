@@ -156,7 +156,9 @@ async function send() {
   }
   // Everyday requests answered on the phone (js/assist.js): log food, today's workout, what to eat, how am I doing.
   let nav = null;
-  const intent = needsQK(text) ? null : assistIntent(text);
+  // Life changes said in plain words (js/app.js lifeReply): a weight goal with a date, a daily routine, plans to eat out.
+  if (!needsQK(text) && X.lifeReply) { try { nav = X.lifeReply(text); } catch (e) { console.warn('life', e); } }
+  const intent = nav || needsQK(text) ? null : assistIntent(text);
   if (intent && X.assistCtx) {
     try {
       const c = X.assistCtx();
