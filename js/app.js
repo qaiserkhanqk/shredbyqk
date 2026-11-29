@@ -49,6 +49,7 @@ import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
 import { initBrain, renderBrain, renderQuran, openWorryTime } from './brainui.js';
 import { initLearn, renderLearn, learnedNow } from './learn-ui.js';
+import * as dietWhere from './dietplan.js';
 import * as learnMod from './learn.js';
 import * as mindMod from './mind.js';
 import { GAMES as BRAIN_GAMES, LAB as BRAIN_LAB } from './brain.js';
@@ -3454,6 +3455,7 @@ $('#obBodyNext').onclick = () => {
   const b = readBody(), err = journey.checkBody(b);
   $('#obBodyErr').hidden = !err; $('#obBodyErr').textContent = err || '';
   if (err) return;
+  if ($('#obCountry')?.value) S.profile.shopsIn = $('#obCountry').value;
   S.profile.heightCm = b.heightCm; S.profile.weightKg = b.weightKg; if (obWU === 'lb' && S.profile.units == null) S.profile.units = 'lb';
   persist(); drawObSteps(); obStep('obActivity');
 };
@@ -3975,3 +3977,6 @@ initLearn({ S, persist: () => persist(), lineChart,
   names: () => ({ ...Object.fromEntries(Object.values(LIB).map(x => [x.id, x.name])), ...Object.fromEntries([...BRAIN_GAMES, ...BRAIN_LAB].map(g => ['brain:' + g.id, g.name])) }),
   faultLabels: () => Object.fromEntries(Object.values(EXERCISES).flatMap(allRules).map(r => [r.id, r.cue || r.id])) });
 $('#worryDue')?.addEventListener('click', () => openWorryTime());
+// Sign-up: "Where do you live?" (starts on a guess from the phone's time zone; the food plan uses it).
+{ const sel = $('#obCountry'); if (sel) { let guess = S.profile.shopsIn; if (!guess) { try { guess = dietWhere.whereFromZone(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { guess = 'other'; } }
+  sel.innerHTML = dietWhere.WHERE.map(w => `<option value="${w.id}" ${w.id === guess ? 'selected' : ''}>${esc(w.label)}</option>`).join(''); } }

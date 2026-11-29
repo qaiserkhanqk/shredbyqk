@@ -1020,6 +1020,8 @@
   <div class="ob" id="obBody" hidden>
     <h2 class="display h2">Your height and weight</h2>
     <p class="note" style="margin:0">QK uses these to work out how much you should eat.</p>
+    <label class="field">Where do you live?<select id="obCountry" aria-describedby="obCountryWhy"></select></label>
+    <p class="note" id="obCountryWhy" style="margin:0">So your food plan uses what you can buy there.</p>
     <div class="ob-unit"><b>Height</b><span class="ob-seg" role="group" aria-label="Height unit"><button type="button" data-hu="cm" class="on" aria-pressed="true">cm</button><button type="button" data-hu="ftin" aria-pressed="false">ft + in</button></span></div>
     <div class="ob-row" id="obHcm"><label class="field">cm<input id="obHeightCm" type="number" inputmode="decimal" min="120" max="230" placeholder="e.g. 175"></label></div>
     <div class="ob-row" id="obHft" hidden><label class="field">ft<input id="obHeightFt" type="number" inputmode="numeric" min="3" max="7" placeholder="5"></label><label class="field">in<input id="obHeightIn" type="number" inputmode="numeric" min="0" max="11" placeholder="9"></label></div>

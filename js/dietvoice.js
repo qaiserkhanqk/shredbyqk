@@ -44,6 +44,10 @@ export function prefsFromText(text) {
   if (/nut allergy|allergic to nuts|nuts? (?:se )?allergy|no nuts/.test(t)) av.add('nuts');
   if (/egg allergy|allergic to eggs?|no eggs|anday? nahi|ande nahi/.test(t)) av.add('egg');
   a.avoid = [...av]; if (av.size) heard.push(`can't have: ${[...av].join(', ')}`);
+  // Where they shop and budget
+  if (/\b(pakistan|karachi|lahore|islamabad|rawalpindi|peshawar|faisalabad|multan|quetta|sialkot|hyderabad)\b|پاکستان/.test(t)) { a.where = 'pk'; heard.push('shopping in Pakistan'); }
+  else if (/\b(dubai|abu dhabi|sharjah|ajman|uae|emirates|al ain)\b/.test(t)) { a.where = 'ae'; heard.push('shopping in the UAE'); }
+  if (/\b(budget|cheap|affordable|afford|sasta|sasti|saste|mehnga|mehenga|expensive|low cost|student|tight on money|paisay kam|paise kam)\b|سستا|مہنگا/.test(t)) { a.budget = 'tight'; heard.push('keep it affordable'); }
   // Meals a day
   const m = t.match(/\b([2-6]|two|three|four|five|do|teen|char|paanch)\s*(?:meals?|times? a day|baar|waqt)/);
   if (m) { const n = { two: 3, do: 3, three: 3, teen: 3, four: 4, char: 4, five: 5, paanch: 5 }[m[1]] ?? Math.min(5, Math.max(3, +m[1])); a.meals = n; heard.push(`${n} meals a day`); }

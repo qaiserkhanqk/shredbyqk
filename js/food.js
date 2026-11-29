@@ -19,7 +19,7 @@ import { searchFatSecret } from './fatsecret.js';
 import { t as tr, setLang, getLang, translate } from './food-ur.js';
 import { readSignals, engagement, cycle, notifyLevel } from './signals.js';
 import { allWeights, checkinDue, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
-import { makePlan, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS } from './dietplan.js';
+import { makePlan, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone } from './dietplan.js';
 import { prefsFromText, refusedFoods } from './dietvoice.js';
 import * as MEM from './foodmemory.js';
 import * as SUPP from './supplements.js';
@@ -180,7 +180,12 @@ export function initFood(c) {
 const memory = () => MEM.learn({ log: F().log.filter(e => !F().memSince || e.at >= F().memSince), events: F().memEvents || [], dislikes: F().dislikes || [] });
 const remember = ev => { (F().memEvents ||= []).push({ ...ev, at: Date.now() }); if (F().memEvents.length > 600) F().memEvents.splice(0, F().memEvents.length - 600); };
 /** makePlan, with each meal's options in this client's order (amounts are unchanged, so calories and protein still fit). */
+/** Where this client shops: what they chose, else a guess from the phone's time zone. */
+function shopsIn() { const p = ctx.S.profile || {}; if (!p.shopsIn) { try { p.shopsIn = whereFromZone(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { p.shopsIn = 'other'; } } return p.shopsIn; }
+/** Fresh plan answers for this client: the defaults, minus foods that are rare or costly for them. */
+function freshAnswers() { return localise({ ...structuredClone(DEFAULT_ANSWERS), where: shopsIn(), budget: ctx.S.profile?.foodBudget || 'normal' }); }
 function personalPlan(a, t, seed = 0) {
+  a.where ||= shopsIn(); a.budget ||= ctx.S.profile?.foodBudget || 'normal';
   const plan = makePlan(a, t, seed); if (!plan) return plan;
   const mem = memory(); for (const m of plan.meals) m.options = MEM.rankOptions(mem, m.name, m.options);
   return plan;
@@ -273,6 +278,11 @@ export function chatFoodToday() {
 function planFromWords(text, t = N.targets(ctx.S.profile)) {
   if (!t) { ctx.toast('Add your weight and age under Your targets first, so QK knows your calories.'); return null; }
   const { answers, heard } = prefsFromText(text);
+  answers.where ||= shopsIn(); answers.budget ||= ctx.S.profile?.foodBudget || 'normal';
+  if (answers.where !== shopsIn()) ctx.S.profile.shopsIn = answers.where;
+  if (answers.budget === 'tight') ctx.S.profile.foodBudget = 'tight';
+  { const said = String(text).toLowerCase(), named = id => said.includes((LIKE_LABELS[id] || id).toLowerCase()) || said.includes(id.toLowerCase()), loc = localise(answers);
+    for (const k of Object.keys(answers.likes)) answers.likes[k] = answers.likes[k].filter(id => loc.likes[k].includes(id) || named(id)); }
   addDislikes(refusedFoods(text));
   F().planAnswers = answers; F().plan = personalPlan(answers, t, 0); F().planHeard = heard; planDraft = null; ctx.persist();
   return { heard, plan: F().plan };
@@ -857,7 +867,7 @@ const planHash = t => t ? `${t.kcal}|${t.protein}|${t.carbs}|${t.fat}` : '';
 function renderPlan() {
   const box = $('#foodPlan'), t = N.targets(ctx.S.profile), plan = F().plan;
   if (!t) { box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="muted small" style="margin:0">Add your weight and age under <b>Your targets</b> and QK builds a plan with exact amounts for you.</p>`; return; }
-  if (planDraft || !plan) return renderPlanForm(box, planDraft || F().planAnswers || structuredClone(DEFAULT_ANSWERS), !plan);
+  if (planDraft || !plan) return renderPlanForm(box, planDraft || F().planAnswers || freshAnswers(), !plan);
   const gap = planGap(plan), stale = !plan.byCoach && planHash(plan.target) !== planHash(t);
   const chip = (k, label) => `<span class="data">${label} ${fmt(plan.day[k])}${k === 'kcal' ? ' kcal' : ' g'}</span>${Math.abs(gap[k]) > 5 ? ` <span class="muted">(${gap[k] > 0 ? '+' : ''}${gap[k]}%)</span>` : ''}`;
   box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b>${plan.byCoach ? '<span class="ftag">Edited by QK</span>' : `<button type="button" class="linkbtn" data-plan="edit">${tr('Change answers')}</button>`}</div>
@@ -902,6 +912,9 @@ function renderPlanForm(box, a, first) {
     <div class="fq"><span class="eyebrow">Breakfast you like</span>${likes('breakfast')}</div>
     <div class="fq"><span class="eyebrow">Lunch and dinner you like</span>${likes('main')}</div>
     ${+a.meals > 3 ? `<div class="fq"><span class="eyebrow">Snacks you like</span>${likes('snack')}</div>` : ''}
+    <div class="fq" id="planWhere"><span class="eyebrow">Where do you buy your food?</span>${chips('pwhere', WHERE.map(w => [w.id, w.label]), id => (a.where || shopsIn()) === id)}</div>
+    <div class="fq" id="planBudget"><span class="eyebrow">Budget</span>${chips('pbudget', BUDGETS.map(w => [w.id, w.label]), id => (a.budget || 'normal') === id)}
+      <p class="muted small" style="margin:4px 0 0">${(a.where || shopsIn()) === 'pk' || a.budget === 'tight' ? 'QK leaves out foods that are hard to find or costly there, like Greek yogurt, tofu' + (a.budget === 'tight' ? ', whey, nuts and mutton' : '') + ', unless you tick them above.' : 'Choose "Keep it affordable" and QK builds the plan from everyday staples.'}</p></div>
     <div class="fq"><span class="eyebrow">Anything you can't eat?</span>${chips('pavoid', AVOID.map(x => [x.id, x.label]), id => a.avoid.includes(id))}</div>
     <button type="button" class="cta full" data-plan="make">${tr('Make my plan')}</button>`;
 }
@@ -912,6 +925,10 @@ function onPlanClick(e) {
   const toggle = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
   if (a && d.pdiet) { a.diet = d.pdiet; return renderPlan(); }
   if (a && d.pmeals) { a.meals = +d.pmeals; return renderPlan(); }
+  if (a && (d.pwhere || d.pbudget)) { // changing where they shop or the budget drops the foods that no longer fit; they can tick any back
+    if (d.pwhere) { a.where = d.pwhere; ctx.S.profile.shopsIn = d.pwhere; } else { a.budget = d.pbudget; ctx.S.profile.foodBudget = d.pbudget; }
+    const loc = localise(a); a.likes = loc.likes; ctx.persist(); return renderPlan();
+  }
   if (a && d.pavoid) { toggle(a.avoid, d.pavoid); return renderPlan(); }
   if (a && d.plike) { const [k, id] = d.plike.split('|'); toggle(a.likes[k], id); return renderPlan(); }
   const t = N.targets(ctx.S.profile);
@@ -925,7 +942,7 @@ function onPlanClick(e) {
     F().planAnswers = a; F().plan = personalPlan(a, t, 0); F().planHeard = null; planDraft = null; ctx.persist(); renderFood();
     ctx.toast('Your plan is ready'); return;
   }
-  if (d.plan === 'edit') { planDraft = structuredClone(F().planAnswers || DEFAULT_ANSWERS); return renderPlan(); }
+  if (d.plan === 'edit') { planDraft = structuredClone(F().planAnswers || freshAnswers()); return renderPlan(); }
   if (d.plan === 'cancel') { planDraft = null; return renderPlan(); }
   if (d.plan === 'new' || d.plan === 'refresh') {
     const seed = (F().plan?.seed || 0) + (d.plan === 'new' ? 1 : 0);

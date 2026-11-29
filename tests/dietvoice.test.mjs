@@ -52,5 +52,26 @@ const noDairy = makePlan({ ...P(''), diet: 'veg', avoid: ['dairy'] }, TV, 0);
 check('vegetarian, no dairy: no paneer, yoghurt or whey; soya and tofu instead', !/paneer|yogurt|dahi|whey|lassi|milk/i.test(noDairy.meals.flatMap(m => m.options.flatMap(o => o.items.map(i => i.name))).join(' ')) && /Soya|Tofu/.test(names(noDairy)), names(noDairy));
 check('meat eaters on target are left exactly as before (no extras added)', !meat.proteinBoost && meat.day.protein >= 0.9 * TV.protein);
 check('each meal leads with the option closest to its protein target', vegPlan.meals.every(m => m.options.every((o, i) => !i || Math.abs(m.options[0].total.protein - m.target.protein) <= Math.abs(o.total.protein - m.target.protein) + 1e-9)));
+// Where they shop and budget (2026-11-30): no food they can't find or afford, unless they picked it
+{ const D = await import('../js/dietplan.js');
+  const T2 = { kcal: 2200, protein: 150, carbs: 230, fat: 65 }, items = pl => pl.meals.flatMap(m => m.options.flatMap(o => o.items.map(i => i.id || i.name))).join(' ');
+  const base = structuredClone(D.DEFAULT_ANSWERS);
+  const pk = D.makePlan(D.localise({ ...base, where: 'pk' }), T2, 0), pkTight = D.makePlan(D.localise({ ...base, where: 'pk', budget: 'tight' }), T2, 0), ae = D.makePlan({ ...base, where: 'ae' }, T2, 0);
+  check('Pakistan: no Greek yogurt or tofu anywhere in the plan', !/greek|tofu/i.test(items(pk)), items(pk).match(/\S*(greek|tofu)\S*/i)?.[0]);
+  check('Pakistan, affordable: also no whey, nuts, peanut butter or mutton', !/greek|tofu|whey|nuts|peanut|mutton/i.test(items(pkTight)), items(pkTight).match(/\S*(whey|nuts|peanut|mutton)\S*/i)?.[0]);
+  check('Pakistan, affordable: the plan still reaches 90% of protein from staples', pkTight.day.protein >= 0.9 * T2.protein, String(Math.round(pkTight.day.protein)));
+  check('UAE with no budget limit: nothing is left out', D.leftOut({ ...base, where: 'ae' }).size === 0 && !!ae);
+  const wants = D.localise({ ...base, where: 'pk', budget: 'tight' }); wants.likes.snack.push('whey');
+  check('a food they tick themselves is kept (whey), the rest stay out', !D.leftOut(wants).has('whey') && D.leftOut(wants).has('nuts') && D.leftOut(wants).has('tofu'));
+  const vegPk = D.makePlan(D.localise({ ...base, diet: 'veg', where: 'pk', budget: 'tight' }), T2, 0);
+  check('vegetarian in Pakistan on a budget: protein comes from soya, paneer, daal, dahi, not tofu or whey', !/tofu|whey|greek|salmon|avocado|berries/i.test(items(vegPk)) && vegPk.day.protein >= 0.8 * T2.protein, `${Math.round(vegPk.day.protein)} g · ${items(vegPk).match(/\S*(tofu|whey|greek)\S*/i)?.[0] || ''}`);
+  const uk = D.localise({ ...base, where: 'uk' }), ukPlan = D.makePlan(uk, T2, 0);
+  check('UK or abroad: more variety from the start (oats, Greek yogurt, salmon, berries, avocado)', uk.likes.main.includes('salmon') && uk.likes.breakfast.includes('avocado') && uk.likes.snack.includes('berries') && /salmon|avocado|berries|greek/i.test(items(ukPlan)), items(ukPlan).slice(0, 200));
+  check('Pakistan never gets salmon, avocado or berries unless picked', !/salmon|avocado|berries/i.test(items(pk)) && ['salmon', 'avocado', 'berries'].every(f => D.leftOut({ ...base, where: 'pk' }).has(f)));
+  check('abroad on a tight budget: no wider foods added', !D.localise({ ...base, where: 'uk', budget: 'tight' }).likes.main.includes('salmon'));
+  check('the phone time zone gives the starting guess', D.whereFromZone('Asia/Karachi') === 'pk' && D.whereFromZone('Asia/Dubai') === 'ae' && D.whereFromZone('Europe/London') === 'uk' && D.whereFromZone('Asia/Riyadh') === 'gulf' && D.whereFromZone('Africa/Cairo') === 'other');
+  const v = prefsFromText('I live in Lahore, keep it sasta, I like anda paratha and daal chawal');
+  check('said by voice: "in Lahore, keep it sasta"', v.answers.where === 'pk' && v.answers.budget === 'tight' && v.heard.includes('keep it affordable'), JSON.stringify(v.heard));
+}
 console.log(fails ? `${fails} FAILED` : 'dietvoice: all pass');
 process.exit(fails ? 1 : 0);
