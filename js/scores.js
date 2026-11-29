@@ -64,7 +64,7 @@ export function recoveryScore(S, now = Date.now()) {
 export function activityScore(S, now = Date.now()) {
   const st = S.food?.steps || {}, keys = Array.from({ length: 7 }, (_, i) => dayKey(now - i * DAY));
   const v = keys.map(k => +st[k]).filter(n => n > 0);
-  if (v.length < 3) return out(null, 'Add your steps on 3 days (or connect your phone\'s health app) to see this.', 'Sync steps on Food → Steps today.');
+  if (v.length < 3) return out(null, 'Needs 3 days of steps. In the Shred app they come in by themselves from Apple Health or Health Connect.', 'Use the Shred app on your phone, and allow it to read your steps.');
   // The check-in's step goal once set; until then 8,000 a day (around where the health benefit of steps levels off
   // for most adults, Paluch et al., Lancet Public Health 2022), not what they already walk.
   const avg = mean(v), goal = S.food?.adapt?.stepGoal || 8000;

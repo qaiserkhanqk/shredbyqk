@@ -1,0 +1,10 @@
+// Copy to ios/App/App/MainViewController.swift after `npx cap add ios`, add it to the App target, and set the
+// Bridge View Controller's Custom Class to MainViewController in Main.storyboard. NOT YET COMPILED.
+import Capacitor
+
+class MainViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(PulseCameraPlugin())
+        bridge?.registerPluginInstance(StepsPlugin())
+    }
+}

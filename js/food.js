@@ -14,7 +14,7 @@ import { parseMeal, looksLikeMeal, bestTranscript } from './foodtext.js';
 import { askText } from './foodphoto.js';
 import { lookupBarcode, loadSaved, canScan, scanFrom } from './barcode.js';
 import { portionFactor, factors, studyCSV, studySummary } from './calibrate.js';
-import { canSyncSteps, syncSteps } from './activity.js';
+import { canSyncSteps, syncSteps, syncDue, stepsHelp, storeName, askPermission, healthStore } from './activity.js';
 import { searchFatSecret } from './fatsecret.js';
 import { t as tr, setLang, getLang, translate } from './food-ur.js';
 import { readSignals, engagement, cycle, notifyLevel } from './signals.js';
@@ -59,6 +59,22 @@ const F = () => {
 const prefFor = ref => (ref.t === 'dish' ? F().prefs[ref.id] : null) || {};
 const byId = id => F().log.find(x => x.id === id);
 
+/* ---------- Steps: read automatically, never typed (js/activity.js) ---------- */
+let stepsBusy = false;
+async function refreshSteps(force = false) {
+  const info = (F().stepsInfo ||= {});
+  if (!canSyncSteps() || stepsBusy || (!force && !syncDue(info))) return;
+  stepsBusy = true;
+  try { const r = await syncSteps(F().steps); F().stepsInfo = { at: Date.now(), status: r.status }; ctx.persist(); renderFood(); } finally { stepsBusy = false; }
+}
+function stepsCard() {
+  const st = canSyncSteps() ? (F().stepsInfo?.status || 'ok') : 'web', today = F().steps[dayKey(Date.now())] || 0, at = F().stepsInfo?.at;
+  const help = st === 'ok' ? '' : stepsHelp(st);
+  return `<div class="water steps" id="stepsBox"><div><span class="eyebrow">${tr('Steps today')}</span><span class="muted small">${canSyncSteps() ? `${tr('From')} ${storeName()}${at && st === 'ok' ? ` · ${new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}` : tr('In the Shred app')}</span></div>
+    ${canSyncSteps() ? `<div class="water-btns"><b class="num">${fmt(today)}</b><button type="button" class="ghost" id="stepsSync" aria-label="Read steps again">${tr('Update')}</button></div>` : ''}
+    ${help ? `<p class="muted small" id="stepsHelp" style="margin:4px 0 0">${esc(help)}</p>` : ''}
+    ${st === 'permission' && healthStore() === 'android' ? `<button type="button" class="cta" id="stepsAllow">${tr('Allow steps')}</button>` : ''}</div>`;
+}
 export function initFood(c) {
   ctx = c; F();
   $('#foodPlan').onclick = onPlanClick;
@@ -118,10 +134,12 @@ export function initFood(c) {
     const ed = e.target.closest('[data-edit]'); if (ed) editEntry(ed.dataset.edit);
   };
   $('#foodPhotoBox').onclick = onSnapClick;
-  $('#foodToday').onchange = e => { if (e.target.id === 'stepsToday') { const n = Math.round(+e.target.value); if (n >= 0 && n < 100000) { F().steps[dayKey(Date.now())] = n; ctx.persist(); } } };
-  if (canSyncSteps()) syncSteps(F().steps).then(n => { if (n) { ctx.persist(); renderFood(); } }).catch(() => {});
+  // Steps are read from Apple Health / Health Connect when the app opens and whenever it comes back to the front.
+  refreshSteps();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshSteps(); });
   $('#foodToday').onclick = e => {
-    if (e.target.closest('#stepsSync')) { syncSteps(F().steps).then(() => { ctx.persist(); renderFood(); }).catch(() => ctx.toast('Allow Shred to read steps in your health app')); return; }
+    if (e.target.closest('#stepsAllow')) { askPermission().then(() => refreshSteps(true)); return; }
+    if (e.target.closest('#stepsSync')) { refreshSteps(true); return; }
     const pi = e.target.closest('[data-pidea]');
     if (pi) { const i = PROTEIN_BY_ID[pi.dataset.pidea]; if (i) { addEntry(i.ref, { ...defaultOpts(i.ref), ...i.opts }, 'idea'); renderFood(); ctx.toast(`${i.label} added`); } return; }
     const w = e.target.closest('[data-water]');
@@ -335,9 +353,7 @@ export function renderFood() {
       ${trainedToday ? `<span class="muted small">${tr('training day')}: half a litre more</span>` : ''}
       <div class="water-btns"><button type="button" class="ghost" data-water="-1" aria-label="Remove 250 millilitres">−250 ml</button><button type="button" class="ghost plus" data-water="1" aria-label="Add 250 millilitres of water">+250 ml</button><button type="button" class="ghost plus" data-water="2" aria-label="Add 500 millilitres of water">+500 ml</button>
         <label class="water-custom"><input id="waterCustom" type="number" inputmode="decimal" min="0.05" max="5" step="0.05" placeholder="L" aria-label="Litres to add"><button type="button" class="ghost" data-wateradd>Add</button></label></div></div>
-    <div class="water steps"><div><span class="eyebrow">${tr('Steps today')}</span><span class="muted small">${tr(canSyncSteps() ? 'From your phone’s health app' : 'From your phone’s health app or watch')}</span></div>
-      ${canSyncSteps() ? `<div class="water-btns"><b class="num">${fmt(F().steps[dayKey(Date.now())] || 0)}</b><button type="button" class="ghost" id="stepsSync">Sync</button></div>`
-        : `<input id="stepsToday" type="number" inputmode="numeric" placeholder="e.g. 6500" value="${F().steps[dayKey(Date.now())] || ''}" aria-label="Steps today">`}</div>` : ''}
+    ${stepsCard()}` : ''}
     ${t ? '' : '<p class="muted small" style="margin:0">Add your weight and age under <b>Your targets</b> to see how much to eat.</p>'}
     ${welcomeBack()}`;
   const cal = factors(F().log), sum = studySummary(F().log);

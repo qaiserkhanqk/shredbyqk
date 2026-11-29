@@ -70,19 +70,26 @@ npx cap sync
 
 ## Steps (Apple Health / Health Connect)
 
-`native/ios/StepsPlugin.swift` and `native/android/StepsPlugin.kt` give the Food tab each day's step count. QK's weekly report uses it (a walk suggestion, and a check on the "How active" setting). Like the pulse camera, they **have not been compiled yet**. On the web the client types their steps in.
+Clients never type their steps (product owner, 2026-11-29). In the store app the Food tab reads them by itself when the
+app opens and every time it comes back to the front: from **Apple Health** on iPhone and **Health Connect** on Android
+(where Google Fit, Samsung Health, Fitbit and most watches put their steps). A watch that syncs to either comes along.
+On the website the steps card says steps come in by themselves in the app. Like the pulse camera, the plugins **have
+not been compiled yet**: this Mac has only the Command Line Tools, not Xcode, and no Android SDK.
 
-**iPhone:**
-1. Add `StepsPlugin.swift` to the App target.
-2. Register it next to the pulse camera: `bridge?.registerPluginInstance(StepsPlugin())`.
-3. In *Signing & Capabilities*, add **HealthKit**.
-4. In `Info.plist`, add `NSHealthShareUsageDescription` ("Shred reads your daily steps to plan your food and training.").
+**iPhone** (needs Xcode, from the Mac App Store, and your Apple ID signed in to Xcode):
+1. `npx cap add ios`, then `npx cap open ios`.
+2. Add `native/ios/StepsPlugin.swift`, `native/ios/PulseCameraPlugin.swift` and `native/ios/MainViewController.swift` to the App target.
+   In `Main.storyboard`, set the Bridge View Controller's Custom Class to `MainViewController`.
+3. *Signing & Capabilities* → **+ Capability → HealthKit** (`native/ios/App.entitlements` shows the expected result).
+4. `Info.plist`: **NSHealthShareUsageDescription** = "Shred reads your daily steps to plan your food and training and to show your Activity score. Shred never writes to Health and never shares your steps without your permission."
+5. Run on a real iPhone. The first time the Food tab opens, Apple's own Health screen asks to allow Steps.
 
-**Android:**
-1. Add `implementation "androidx.health.connect:connect-client:1.1.0"` to `app/build.gradle`.
-2. Copy `StepsPlugin.kt` into `android/app/src/main/java/com/shredbyqk/app/`.
-3. Register it in `MainActivity` with `registerPlugin(StepsPlugin::class.java)`.
-4. Add `<uses-permission android:name="android.permission.health.READ_STEPS"/>` to the manifest.
-5. Ask for the permission once from `MainActivity` with `PermissionController.createRequestPermissionResultContract()`. The plugin only reads, and returns "permission" until it's granted.
+**Android** (needs Android Studio):
+1. `npx cap add android`, then `npx cap open android`.
+2. Copy `StepsPlugin.kt`, `PulseCameraPlugin.kt` and `MainActivity.kt` from `native/android/` into `android/app/src/main/java/com/shredbyqk/app/`.
+3. Add the lines in `native/android/AndroidManifest-health.xml` to the manifest and to `app/build.gradle`.
+4. Run on a real phone with Health Connect installed. The steps card shows **Allow steps**, which opens Health Connect's own screen.
+5. Google Play asks every app that reads Health Connect to fill in a health-data declaration before release.
 
+**Both:** Apple and Google require a privacy policy that says how step data is used. The lawyer should cover it.
 Check a day's count against the Health / Fit app before release.

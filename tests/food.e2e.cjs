@@ -138,8 +138,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#foodSearch', ''); await p.dispatchEvent('#foodSearch', 'input');
 
   // Steps
-  await p.fill('#stepsToday', '6500'); await p.dispatchEvent('#stepsToday', 'change');
-  check('steps typed in are saved', await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shred_qk_v1')).food.steps).includes(6500)));
+  check('steps are never typed in: no steps box to type into on the website', !(await p.isVisible('#stepsToday').catch(() => false)) && !(await p.$('#stepsBox input')));
+  check('…the website says steps come in by themselves in the app', /come in by themselves/.test(await p.textContent('#stepsBox').catch(() => '')));
+  await p.evaluate(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { Steps: { dailySteps: async ({ days }) => ({ days: Array.from({ length: days }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (days - 1 - i)); return { date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, steps: 6500 + i }; }) }) } } }; });
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(400);
+  check('in the app: steps are read from Apple Health by themselves when the app comes to the front', await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shred_qk_v1')).food.steps).length >= 14) && /From Apple Health/.test(await p.textContent('#stepsBox')), await p.textContent('#stepsBox'));
+  await p.evaluate(() => { delete window.Capacitor; });
 
   // Urdu
   await p.click('#foodLang');

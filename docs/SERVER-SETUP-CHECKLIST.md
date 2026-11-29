@@ -18,6 +18,7 @@ The app works today with no server: everything stays on the phone. The server ad
 | Notifications when the app is closed (check-ins, Friday weekend question, evening check-in, comeback message) | Supabase + push keys + GitHub secrets |
 | Muhammad speaking in QK's own voice for open answers | ElevenLabs (optional; the recorded Studio lines need no server) |
 | Wider packaged-food search | FatSecret (optional) |
+| Steps read automatically from Apple Health and Health Connect | The store app, not a server: Xcode and an Apple Developer account (iPhone), Android Studio and a Google Play developer account (Android). Steps in `native/README.md` |
 
 ## 2. Accounts to create (you create them; I never type passwords or keys)
 

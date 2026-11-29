@@ -1,4 +1,8 @@
-// Daily step counts from Apple Health, for the food targets and QK's weekly report.
+// Daily step counts from Apple Health (the iPhone's own count, plus Apple Watch and any app that writes steps to
+// Health), for the food targets, the Activity score and QK's weekly report. Health's statistics query removes double
+// counting when the phone and a watch both record the same walk.
+// Apple never tells an app whether reading was refused: a refused app just sees 0 steps. The app's JS treats
+// "every day 0" as "probably not allowed" and shows how to allow it.
 // NOT YET COMPILED: build on a Mac with Xcode (see native/README.md, "Steps").
 // Needs the HealthKit capability and NSHealthShareUsageDescription in Info.plist.
 import Capacitor
