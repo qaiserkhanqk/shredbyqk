@@ -34,4 +34,13 @@ check('plank: head held well (160°) → quiet', !/head in line/.test(pl(160)), 
 const tri = d => set('pushdown', 165, 70, f => ({ upperArmSwing: 5 + d * f })); // arms straight → bent → straight
 check('triceps: elbows drift 25° → "keep your elbows still"', /elbows still/i.test(tri(25)), tri(25));
 check('triceps: elbows move 12° → quiet', !/elbows still/i.test(tri(12)), tri(12));
+// Quiet coach (QK: "a coach only points out when you do something wrong"): clean reps say nothing.
+{ const fb = new FeedbackCoach({ countAloud: false }), f = { id: 'x', priority: 2, cue: 'Fix it.', yes: 'That\'s it.' };
+  const out = [1, 2, 3].map(r => fb.onRep({ reps: r, faults: [], live: [] }));
+  check('quiet coach: clean reps are silent', out.every(x => x === null), JSON.stringify(out));
+  fb.onRep({ reps: 4, faults: [f], live: [] }); const cue = fb.onRep({ reps: 5, faults: [f], live: [] });
+  check('quiet coach: a fault on two reps in a row is still said', cue?.text === 'Fix it.', JSON.stringify(cue));
+  const fixed = fb.onRep({ reps: 6, faults: [], live: [] });
+  check('quiet coach: when it\'s fixed, a short "that\'s it" with no count', fixed?.text === "That's it.", JSON.stringify(fixed));
+  check('counting aloud is still there for people who want it', new FeedbackCoach({ countAloud: true }).onRep({ reps: 1, faults: [], live: [] })?.text?.length > 0); }
 console.log(fails ? `${fails} FAILED` : 'nsca: all pass'); if (fails) process.exit(1);

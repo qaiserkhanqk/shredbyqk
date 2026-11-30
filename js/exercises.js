@@ -222,6 +222,9 @@ export const EXERCISES = {
 
   rdl: {
     track: 'wr', name: 'Romanian Deadlift', view: 'side', primary: 'hip', downT: 120, upT: 165, concentric: 'up',
+    // A hinge keeps the knees soft: a squat (knees well bent at the bottom) is not an RDL rep. Not for lifts that start
+    // from the floor with bent knees (deadlift, clean and snatch deadlifts, swings, pull-throughs).
+    shape: (_t, bottom, ex) => bottom?.knee == null || ex?.skipRules?.includes('rdl_squat') || /clean|snatch/i.test(ex?.name || '') || bottom.knee >= SHAPE.hingeKneeMin,
     setup: 'Side-on, camera at hip height, whole body in frame.',
     metrics(p) {
       const m = common(p), s = m.s, T = dist(s.sh, s.hip) || 1;
@@ -264,6 +267,53 @@ export const EXERCISES = {
       { id: 'rdl_lockout', priority: 3, test: (m, c) => m.hip < lim(c, 'lockHip', 168),
         cue: 'Stand tall and bring your hips to the bar.', yes: 'Locked out.',
         why: 'Finishing the hinge completes glute and hamstring contraction.' },
+    ],
+  },
+
+  // Clean and snatch family, filmed side-on (NSCA S1/S2 technique checkpoints a single camera can see). A rep counts
+  // when the hips reach full extension; the catch and stand in the next 3 s are not a second rep (afterRepMs). The catch,
+  // the jerk and bar speed are not judged here.
+  olyPull: {
+    track: 'wr', name: 'Olympic Pull', view: 'side', primary: 'hip', downT: 120, upT: 165, concentric: 'up', afterRepMs: 3000,
+    // From the hang or blocks the hips start only partly bent (bar at the thigh), so the start line is higher.
+    downTFor: ex => (/hang|block/i.test(ex.name || '') && !/below the knee|below knees/i.test(ex.name || '') ? 148 : 120),
+    setup: 'Side-on, camera at hip height, about three metres away, whole body and bar in frame.',
+    metrics(p) {
+      const m = common(p), s = m.s, T = dist(s.sh, s.hip) || 1;
+      const mf = s.he && s.ft ? mid(s.he, s.ft) : s.an;
+      m.barOff = Math.abs(s.wr.x - mf.x) / T;
+      // Facing direction from the foot (heel → toe), so "shoulders ahead of the bar" works whichever way they face.
+      const dir = s.ft && s.he ? Math.sign(s.ft.x - s.he.x) || 1 : 1;
+      m.shAhead = (s.sh.x - s.wr.x) * dir / T;       // > 0: shoulders in front of the bar
+      m.hipsLow = (s.hip.y - s.kn.y) / T;            // > 0: hips below the knees
+      m.barAboveKnee = s.wr.y < s.kn.y;
+      return m;
+    },
+    bottom: [
+      { id: 'oly_hips_low', only: ex => !/hang|block/i.test(ex.name || ''), priority: 2, src: 'S1', test: m => m.hipsLow > 0.05,
+        cue: 'Start with your hips a little higher, above your knees, like a deadlift.', yes: 'Good start position.', tag: 'Hips up',
+        why: 'Starting with the hips below the knees turns the first pull into a squat and the bar swings around the knees.' },
+      { id: 'oly_shoulders', priority: 2, src: 'S1', test: m => m.shAhead < -0.08,
+        cue: 'Shoulders over the bar, or just in front of it.', yes: 'Shoulders over the bar.', tag: 'Shoulders over',
+        why: 'With the shoulders behind the bar, it drifts forward off the floor and the pull goes out instead of up.' },
+      { id: 'oly_arms', priority: 2, src: 'S1', test: m => m.elbow < 160,
+        cue: 'Arms long and straight at the start. They are hooks, not the engine.', yes: 'Long arms. Good.', tag: 'Long arms',
+        why: 'Bent arms at the start shorten the pull and take power away from the legs and hips.' },
+    ],
+    ascent: [
+      { id: 'oly_hips_first', only: ex => !/hang|block/i.test(ex.name || ''), priority: 2, continuous: true, src: 'S2',
+        test: (m, c) => c?.bottom && !m.barAboveKnee && m.knee - c.bottom.knee > 25 && c.bottom.torsoLean - m.torsoLean < 5,
+        cue: 'Off the floor, hips and chest rise together. Keep your back angle.', yes: 'Together. That\'s the first pull.', tag: 'Chest up',
+        why: 'When the hips shoot up first, the back does the lifting and the bar drifts away.' },
+      { id: 'oly_bar_away', priority: 2, continuous: true, src: 'S1', test: m => m.barOff > 0.45,
+        cue: 'Keep the bar close. Brush your thighs on the way up.', yes: 'Bar close. Good.', tag: 'Bar close',
+        why: 'A bar that swings away has to be chased forward, which costs height and makes the catch hard.' },
+      { id: 'oly_early_arms', priority: 2, continuous: true, src: 'S1', test: m => m.elbow < 150 && m.hip < 155,
+        cue: 'Arms stay straight until your hips have opened all the way.', yes: 'Patient arms. Good.', tag: 'Straight arms',
+        why: 'Bending the arms early cuts the hip drive short, the most powerful part of the lift.' },
+      { id: 'oly_extension', priority: 2, continuous: true, src: 'S1', test: m => m.hip > 160 && m.knee < 145,
+        cue: 'Finish the pull: stand all the way tall, hips and knees, before you drop under.', yes: 'Full extension. That\'s it.', tag: 'Finish tall',
+        why: 'Pulling under before the hips and knees fully extend leaves power behind, so the bar doesn\'t get high enough.' },
     ],
   },
 
@@ -634,14 +684,14 @@ export const allRules = ex => [...(ex.bottom || []), ...(ex.ascent || []), ...(e
 // joint at least this far. Lying exercises need the torso at least this far from upright.
 const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T', 'armOut'];
 /** Movement fingerprints (degrees of upper arm from the body, at the straight-arm end of the rep). */
-export const SHAPE = { curlMax: 45, pressMin: 55, overheadMin: 120, WRONG_REPS: 2 };
+export const SHAPE = { curlMax: 45, pressMin: 55, overheadMin: 120, hingeKneeMin: 110, WRONG_REPS: 2 };
 export const MIN_REP_MS = 500, MIN_ROM_DEG = 25, LYING_MIN = 40, WRONG_POSE_FRAMES = 45; // 40: an incline bench (up to 45° from flat) still counts
 
 export class RepEngine {
   /** @param P personal thresholds from the lifter's body map (bodymap.js), or null for defaults */
   constructor(ex, view, P = null) {
     this.ex = ex; this.view = view; this.P = P;
-    this.downT = P?.downT ?? ex.downT; this.upT = P?.upT ?? ex.upT;
+    this.downT = P?.downT ?? ex.downTFor?.(ex) ?? ex.downT; this.upT = P?.upT ?? ex.upT;
     this.phase = 'top'; this.reps = 0; this.goodReps = 0;
     this.bottomSnap = null; this.topSnap = null; this.alwaysCount = {};
     this.faultTally = {}; this.tempo = []; // [{ecc, con}] seconds per rep
@@ -720,7 +770,7 @@ export class RepEngine {
         if (r.continuous && !r.screen && !m.unsure && !this.liveSeen.has(r.id) && r.test(m, lc)) { this.liveSeen.add(r.id); events.push({ type: 'live', faults: [r] }); }
       }
       // Not a rep: too fast to be a real one, or too small a movement (jitter that crossed both thresholds).
-      if (v > this.upT && ((t - (this.tLeaveTop ?? t)) < MIN_REP_MS || Math.abs(v - this.bottomSnap[ex.primary]) < MIN_ROM_DEG)) {
+      if (v > this.upT && ((t - (this.tLeaveTop ?? t)) < MIN_REP_MS || (ex.afterRepMs && t - (this.tCounted ?? -1e9) < ex.afterRepMs) || Math.abs(v - this.bottomSnap[ex.primary]) < MIN_ROM_DEG)) {
         this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
       }
       // A different movement that bends the elbow the same way (curls while set for a press): not a rep of this
@@ -730,7 +780,7 @@ export class RepEngine {
         if ((this.wrongShape = (this.wrongShape || 0) + 1) === SHAPE.WRONG_REPS) events.push({ type: 'posture', need: 'shape' });
       }
       else if (v > this.upT) {
-        this.wrongShape = 0;
+        this.wrongShape = 0; this.tCounted = t;
         this.phase = 'top';
         this.reps++;
         // Phase durations: top→bottom and bottom→top. Which is "lifting" depends on the exercise.

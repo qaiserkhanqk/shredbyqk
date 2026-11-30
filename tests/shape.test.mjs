@@ -34,4 +34,17 @@ check('preacher curl (arm forward on the pad) is still counted', run('preacherCu
 check('incline curl (arm hangs behind the body) is still counted', run('xInclineDumbbellCurl', { straight: 48, bent: 40 }).reps === 6);
 check('incline bench press (arm up from a reclined body) is counted', run('inclinePress', { straight: 130, bent: 70 }, { lying: true }).reps === 6);
 check('a shaky camera (±10° on the arm) doesn\'t lose real reps', run('benchPress', PRESS, { lying: true, jitter: 10 }).reps === 6 && run('curl', CURL, { jitter: 10 }).reps === 6);
+// Lower body: a squat while set for RDLs (hips AND knees bend) isn't counted; RDLs with soft knees are.
+function hinge(libId, kneeBottom) {
+  const ex = exFor(libId), eng = new RepEngine(ex, 'side'); let t = 0;
+  for (let r = 0; r < 5; r++) for (let i = 0; i <= 60; i++) {
+    const f = Math.sin(Math.PI * i / 60);
+    eng.update({ hip: 175 - 85 * f, knee: 170 - (170 - kneeBottom) * f, torsoLean: 5 + 60 * f, barOff: 0.1, armOut: 10, neck: 165, elbow: 175 }, t += 33);
+  }
+  return eng.reps;
+}
+check('RDL with soft knees (150° at the bottom): 5 reps', hinge('rdl', 150) === 5);
+check('squats while set for RDL (knees 80°): 0 reps', hinge('rdl', 80) === 0);
+check('deadlift from the floor (knees bend, 95°) is still counted', hinge('deadlift', 95) === 5);
+check('clean deadlift from the floor is still counted', hinge('yCleanDeadlift', 95) === 5);
 console.log(fails ? `${fails} FAILED` : 'shape: all pass'); if (fails) process.exit(1);

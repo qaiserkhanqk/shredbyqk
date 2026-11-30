@@ -17,11 +17,14 @@
 //   - the same cue wasn't given in the last 3 reps, and
 //   - it has been said fewer than 3 times this set (after that it stays on screen only).
 // Clean reps get a count, and praise now and then. Nothing else.
+// Quiet coach (QK, 2026-11-30: "a coach only points out when you do something wrong"): with countAloud false, clean
+// reps are silent (the count is on screen), a fixed fault gets a short "that's it", and only corrections are spoken.
 import { countWord, praise } from './coach.js';
 export const GAP_REPS = 3, MAX_PER_SET = 3;
 
 export class FeedbackCoach {
-  constructor() {
+  constructor({ countAloud = true } = {}) {
+    this.countAloud = countAloud;
     this.cuedCount = {}; this.lastCuedRep = {}; this.streak = {}; this.awaitingFix = null;
     this.saidFatigue = 0; this.fastEcc = 0; this.lastSummary = null;
     this.liveTimes = {}; this.reps = 0;
@@ -66,7 +69,7 @@ export class FeedbackCoach {
     if (this.awaitingFix && !ids.has(this.awaitingFix.id)) {
       const r = this.awaitingFix; this.awaitingFix = null;
       this.lastSummary = r.yes;
-      return { text: `${countWord(reps)}. ${r.yes}`, id: `yes_${r.id}`, priority: 'high' };
+      return { text: this.countAloud ? `${countWord(reps)}. ${r.yes}` : r.yes, id: `yes_${r.id}`, priority: 'high' };
     }
 
     // 5. Fatigue first: velocity loss over ~40% = grinding reps, where form breaks down.
@@ -74,7 +77,7 @@ export class FeedbackCoach {
       this.saidFatigue = 2;
       return { text: 'Your reps have slowed right down. That\'s a great place to end the set. Quality over quantity.', id: 'vl40', priority: 'high' };
     }
-    if (vl >= 0.25 && this.saidFatigue < 1) {
+    if (vl >= 0.25 && this.saidFatigue < 1 && this.countAloud) {
       this.saidFatigue = 1;
       return { text: `${countWord(reps)}. It\'s getting hard now. Two more strong reps.`, id: 'vl25', priority: 'high' };
     }
@@ -91,10 +94,11 @@ export class FeedbackCoach {
 
     if (!ev.faults.length) {
       this.lastSummary = 'That rep was clean.';
+      if (!this.countAloud) return null;
       // Plain counts carry an id (n1…n20) so QK's own recorded voice is used when it exists.
       return reps % 3 === 0 ? { text: `${countWord(reps)}. ${praise()}`, priority: 'low' } : { text: countWord(reps), id: reps <= 20 ? `n${reps}` : undefined, priority: 'low' };
     }
-    return { text: countWord(reps), id: reps <= 20 ? `n${reps}` : undefined, priority: 'low' };
+    return this.countAloud ? { text: countWord(reps), id: reps <= 20 ? `n${reps}` : undefined, priority: 'low' } : null;
   }
 
   // A hold (plank, wall sit) has no reps, so "seen on two reps in a row" can never happen: a fault held for ~0.3 s is

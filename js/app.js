@@ -458,8 +458,12 @@ function downscale(file, max) {
 
 let muted = false;
 try { muted = localStorage.getItem('qk_muted') === '1'; } catch {}
-const applyMute = () => { setMuted(muted); $('#spk').style.opacity = muted ? .35 : 1; $('#muteBtn').setAttribute('aria-label', muted ? 'Unmute coach voice' : 'Mute coach voice'); };
-$('#muteBtn').onclick = () => { muted = !muted; try { localStorage.setItem('qk_muted', muted ? '1' : '0'); } catch {} applyMute(); toast(muted ? 'Coach muted. Captions still show.' : 'Coach voice on'); };
+const applyMute = () => {
+  setMuted(muted); $('#spk').style.opacity = muted ? .35 : 1; $('#muteBtn').setAttribute('aria-label', muted ? 'Unmute coach voice' : 'Mute coach voice');
+  const lv = $('#liveVoice'); if (lv) { lv.setAttribute('aria-pressed', String(muted)); lv.querySelector('span').textContent = muted ? 'Voice off' : 'Voice'; lv.setAttribute('aria-label', muted ? 'Coach voice off. Tap to turn it on.' : 'Coach voice on. Tap to turn it off (play your music).'); }
+};
+$('#liveVoice').onclick = () => $('#muteBtn').click(); // the same switch, on the camera screen
+$('#muteBtn').onclick = () => { muted = !muted; try { localStorage.setItem('qk_muted', muted ? '1' : '0'); } catch {} applyMute(); toast(muted ? 'Voice off. Play your music: QK still counts and shows corrections on screen.' : 'Coach voice on'); };
 
 /* ---------- Train picker + setup ---------- */
 const WATCH = { squat: 'Depth, chest, knees', hipThrust: 'Foot position, lockout, back arch', pushUp: 'Depth, body line', rdl: 'Hinge, lockout, bar path', lunge: 'Depth, torso', curl: 'Elbow swing, range', press: 'Lockout, evenness',
@@ -750,7 +754,7 @@ function formFrame(px, ctx, t) {
     // NSCA (TSAC Report 80): with a painful or unstable shoulder, avoid full arm extension in pulldowns.
     const shoulderRehab = S.rehab?.active && COND[S.rehab.active.cond]?.area === 'Shoulder';
     if (shoulderRehab && ex.patternKey === 'vPull') live.P = { ...(live.P || {}), lockElbow: Math.min(live.P?.lockElbow ?? 155, 140), upT: Math.min(live.P?.upT ?? 150, 135) };
-    engine = new RepEngine(ex, ex.view === 'either' ? view : ex.view, live.P); fb = new FeedbackCoach();
+    engine = new RepEngine(ex, ex.view === 'either' ? view : ex.view, live.P); fb = new FeedbackCoach({ countAloud: !!S.prefs?.countAloud });
     live.cleanBase = rewards.lifetimeClean(S.sessions, isHoldId); // reward milestones count from here
   }
   const raw = ex.metrics(px, engine.view), m = { ...raw };
@@ -3676,6 +3680,7 @@ function bindPersonal() {
   ram();
   $('#pLogMode').value = P.logMode || 'quick'; $('#pLogMode').onchange = e => { P.logMode = e.target.value; persist(); };
   $('#pCheckin').checked = P.checkin !== false; $('#pCheckin').onchange = e => { P.checkin = e.target.checked; persist(); };
+  $('#pCountAloud').checked = !!P.countAloud; $('#pCountAloud').onchange = e => { P.countAloud = e.target.checked; persist(); };
   const SR = canListen();
   $('#pVoiceCmd').checked = !!P.voiceCmd; $('#pVoiceCmd').disabled = !SR;
   if (!SR) $('#voiceCmdNote').textContent = 'This browser has no speech recognition, so voice commands are off. Chrome on Android supports them.';

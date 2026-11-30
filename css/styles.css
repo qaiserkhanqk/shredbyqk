@@ -192,6 +192,14 @@ details[open] > summary::after { content: "–"; }
 .live-inner.scroll { overflow: auto; }
 .live-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .live-top .set { font-weight: 650; }
+/* Coach voice on/off on the camera screen: off lets people train to their own music; captions still show. */
+.live-top-r { display: flex; align-items: center; gap: 8px; }
+.live-voice { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line, rgba(255,255,255,.2)); background: var(--surface-2, rgba(255,255,255,.08)); color: inherit; font: inherit; font-size: .85rem; touch-action: manipulation; }
+.live-voice svg { width: 18px; height: 18px; }
+.live-voice .x { display: none; }
+.live-voice[aria-pressed="true"] { opacity: .75; }
+.live-voice[aria-pressed="true"] .w { display: none; }
+.live-voice[aria-pressed="true"] .x { display: inline; }
 .rec { display: inline-flex; gap: 6px; align-items: center; font: 600 .72rem var(--f-body); letter-spacing: .1em; text-transform: uppercase; color: var(--bad); }
 .rec::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); animation: blink 1.2s infinite; }
 @keyframes blink { 50% { opacity: .25; } }
