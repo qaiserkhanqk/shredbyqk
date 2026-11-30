@@ -7,5 +7,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PulseCameraPlugin())
         bridge?.registerPluginInstance(StepsPlugin())
         bridge?.registerPluginInstance(SpeechPlugin())
+        bridge?.registerPluginInstance(BarcodePlugin())
     }
 }

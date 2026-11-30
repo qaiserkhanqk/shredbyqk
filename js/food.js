@@ -14,7 +14,7 @@ import { searchPlaces, allPlaces, itemNutrition, suggestDish } from './menus.js'
 import { weekReport, reportText, waterGoal, dayKey, fmtL, litres, WATER_UNIT_L } from './weekly.js';
 import { parseMeal, looksLikeMeal, bestTranscript, removeRequest } from './foodtext.js';
 import { askText } from './foodphoto.js';
-import { lookupBarcode, loadSaved, canScan, scanFrom } from './barcode.js';
+import { lookupBarcode, loadSaved, canScan, scanFrom, canScanNative, scanNative } from './barcode.js';
 import { portionFactor, factors, studyCSV, studySummary } from './calibrate.js';
 import { listen, listening, stopListening, canListen } from './listen.js';
 import { canSyncSteps, syncSteps, syncDue, stepsHelp, storeName, askPermission, healthStore } from './activity.js';
@@ -934,12 +934,18 @@ let scanStop = null;
 function openScanSheet() {
   cur = { mode: 'scan' };
   $('#foodSheetBody').innerHTML = `<div class="grab"></div><div><span class="eyebrow">Packaged food</span><h2 class="display h2" style="margin-top:6px">Scan the barcode</h2></div>
-    ${canScan() ? '<div class="scan-view"><video id="scanVideo" playsinline muted></video><i></i></div>' : ''}
+    ${canScanNative() ? '<button type="button" class="cta full" id="scanNative">📷 Scan with the camera</button>' : canScan() ? '<div class="scan-view"><video id="scanVideo" playsinline muted></video><i></i></div>' : ''}
     <div class="weigh"><label class="field">Or type the number under the bars<input id="scanCode" inputmode="numeric" placeholder="e.g. 8964000123456"></label><button type="button" class="ghost" id="scanLook">Look up</button></div>
-    <p class="muted small" id="scanMsg" style="margin:0">${canScan() ? 'Point the camera at the barcode.' : 'This browser can’t scan with the camera, so type the number instead.'}</p>`;
+    <p class="muted small" id="scanMsg" style="margin:0">${canScanNative() ? 'Point the camera at the barcode, or use Photo to read it from a picture.' : canScan() ? 'Point the camera at the barcode.' : 'This browser can’t scan with the camera, so type the number instead.'}</p>`;
   $('#foodSheet').hidden = false;
   $('#scanLook').onclick = () => findProduct($('#scanCode').value);
-  if (canScan()) startCamera();
+  if (canScanNative()) { const go = () => nativeScan(); $('#scanNative').onclick = go; go(); }
+  else if (canScan()) startCamera();
+}
+// The iPhone scanner opens straight away; the button opens it again after a cancel.
+async function nativeScan() {
+  try { const code = await scanNative(); if (code) { $('#scanCode').value = code; findProduct(code); } }
+  catch (e) { const m = $('#scanMsg'); if (m) m.textContent = /denied/.test(e.message) ? 'Camera access is off. Allow it in Settings → Shred, or type the number.' : 'Couldn’t open the camera. Type the number instead.'; }
 }
 async function startCamera() {
   const video = $('#scanVideo'), ac = new AbortController();
