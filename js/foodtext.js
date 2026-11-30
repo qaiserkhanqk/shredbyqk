@@ -34,7 +34,8 @@ const NUM = {
 // Container units in grams, so "a plate of karahi" becomes 1½ katori.
 const UNIT = { liter: 1000, litre: 1000, l: 1000, ml: 1, g: 1, gm: 1, gram: 1, grams: 1, kg: 1000, kilo: 1000, kilos: 1000, mutthi: 30, muthi: 30, mutthee: 30, handful: 30, katori: 240, katoray: 240, bowl: 250, plate: 300, cup: 160, cups: 160, glass: 250, glasses: 250, piyala: 250, pyala: 250, pyali: 160, pao: 250 };
 const COUNT = new Set(['piece', 'pieces', 'pc', 'pcs', 'adad', 'slice', 'slices', 'number']);
-const FILLER = new Set(['khae', 'khaee', 'khaaye', 'khaaya', 'khaai', 'hain', 'he', 'hein', 'sath', 'saath', 'kiya', 'kiye', 'pia', 'piye', 'teaspoon', 'tsp', 'chamach', 'chammach', 'from', 'at', 'se', 'say', 'wala', 'wali', 'walay', 'the', 'ke', 'ka', 'ki', 'of', 'and', 'aur', 'te', 'or', 'i', 'had', 'have', 'ate', 'eaten', 'drank', 'khaya', 'khayi', 'khai', 'khaye', 'piya', 'pi', 'pee', 'li', 'liya', 'mein', 'main', 'maine', 'mainay', 'nay', 'ne', 'some', 'kuch', 'thora', 'thori', 'my', 'me', 'for', 'today', 'aaj', 'subah', 'shaam', 'raat', 'dopehar', 'lunch', 'dinner', 'breakfast', 'nashta', 'nashte', 'snack', 'with', 'saath', 'bhi', 'ko', 'ka', 'aj', 'nashtay', 'nashtey', 'subha', 'subhah', 'kal', 'raat ko', 'khana', 'khane', 'khaana', 'mujhe', 'humne', 'hamne', 'yesterday', 'tonight', 'morning', 'evening', 'night', 'then', 'phir', 'also', 'tha', 'thi', 'hai', 'just', 'only', 'sirf', 'about', 'around', 'like']);
+// Said on QK's phone, 2026-11-30: "Yaar Mohammad maine do parathe khaya", "ek chicken tikka kay aahe", "aadab bol maine daal khaiye".
+const FILLER = new Set(['yaar', 'yar', 'mohammad', 'muhammad', 'mohammed', 'bhai', 'jani', 'aadab', 'adab', 'salam', 'salaam', 'bol', 'suno', 'dekho', 'kay', 'aahe', 'ahe', 'khaiye', 'khaaiye', 'khaayi', 'khaaye', 'khaa', 'kha', 'liye', 'piya', 'khae', 'khaee', 'khaaye', 'khaaya', 'khaai', 'hain', 'he', 'hein', 'sath', 'saath', 'kiya', 'kiye', 'pia', 'piye', 'teaspoon', 'tsp', 'chamach', 'chammach', 'from', 'at', 'se', 'say', 'wala', 'wali', 'walay', 'the', 'ke', 'ka', 'ki', 'of', 'and', 'aur', 'te', 'or', 'i', 'had', 'have', 'ate', 'eaten', 'drank', 'khaya', 'khayi', 'khai', 'khaye', 'piya', 'pi', 'pee', 'li', 'liya', 'mein', 'main', 'maine', 'mainay', 'nay', 'ne', 'some', 'kuch', 'thora', 'thori', 'my', 'me', 'for', 'today', 'aaj', 'subah', 'shaam', 'raat', 'dopehar', 'lunch', 'dinner', 'breakfast', 'nashta', 'nashte', 'snack', 'with', 'saath', 'bhi', 'ko', 'ka', 'aj', 'nashtay', 'nashtey', 'subha', 'subhah', 'kal', 'raat ko', 'khana', 'khane', 'khaana', 'mujhe', 'humne', 'hamne', 'yesterday', 'tonight', 'morning', 'evening', 'night', 'then', 'phir', 'also', 'tha', 'thi', 'hai', 'just', 'only', 'sirf', 'about', 'around', 'like']);
 // Extras on the side that aren't worth a separate entry (or are already in the dish, like sugar in chai).
 const CONDIMENT = new Set(['sauce', 'chutney', 'achar', 'achaar', 'ketchup', 'mayo']);
 const SIDE = new Set(['nosugar', 'sugar', 'cheeni', 'chini', 'chutney', 'achar', 'achaar', 'salt', 'namak', 'pepper', 'mirch', 'lemon', 'nimbu', 'ketchup', 'sauce', 'mayo', 'ice', 'baraf']);
@@ -249,12 +250,23 @@ function atPlace(it, ctx) {
 }
 
 export function parseMeal(text) {
+  // The iPhone's recogniser adds full stops and question marks ("keema khaya."): they are not part of any dish.
+  text = String(text || '').replace(/[.?!।؟]+(\s|$)/g, ', ').replace(/[,\s]+$/, '');
   const ctx = placeContext(text);
   if (ctx) {
     const r = parseMealPlain(ctx.rest);
     return { items: r.items.map(it => it.name?.includes(' · ') && !ctx.unknownPlace && !ctx.place ? it : atPlace(it, ctx)), unknown: r.unknown, place: ctx.place?.name || ctx.unknownPlace || null, style: ctx.style };
   }
   return parseMealPlain(text);
+}
+let VOCAB = null;
+/** Every word any dish name or alias uses. */
+const vocab = () => VOCAB ||= new Set(DISHES.flatMap(d => norm(`${d.name} ${d.alias}`).split(' ')).filter(w => w.length > 1));
+/** "2 chai pm maine ek roti khai hai ek keema" → ["2 chai pm maine", "ek roti khai hai", "ek keema"]. */
+function splitAtAmounts(ph) {
+  const w = norm(ph).split(' ').filter(Boolean), out = [];
+  for (const x of w) { if ((NUM[x] != null && !['a', 'an'].includes(x) || /^\d+$/.test(x)) && out.length && out[out.length - 1].length) out.push([x]); else (out[out.length - 1] ||= (out.push([]), out[out.length - 1])).push(x); }
+  return out.filter(p => p.length).map(p => p.join(' '));
 }
 function parseMealPlain(text) {
   const items = [], unknown = [];
@@ -269,6 +281,14 @@ function parseMealPlain(text) {
     if (!whole && all.length > qw.length && CONDIMENT.has(all[all.length - 1])) { unknown.push(all.join(' ')); continue; }
     let m = whole ? [one(whole.d.id)] : match(qw);
     if (!m) { const bare = qw.filter(w => !SIZE_WORDS.has(w)); if (bare.length && bare.length < qw.length) m = match(bare); }
+    // One long breath with no "aur" or comma ("2 chai pm maine ek roti khai hai ek keema khaya", QK's phone,
+    // 2026-11-30): split it where a new amount starts and read each part; then ignore words no dish uses (a misheard
+    // "pi hain" → "PM" shouldn't lose the roti and keema next to it).
+    if (!m && !ph.includes(', ')) {
+      const parts = splitAtAmounts(ph);
+      if (parts.length > 1) { const r = parseMealPlain(parts.join(', ')); items.push(...r.items); unknown.push(...r.unknown); continue; }
+    }
+    if (!m) { const known = qw.filter(w => vocab().has(w) || NUM[w] != null); if (known.length && known.length < qw.length) m = match(known); }
     if (!m) { unknown.push(qw.join(' ')); continue; }
     const share = m.length > 1 && unit && UNIT[unit] ? 1 / m.length : 1; // "ek plate cholay chawal": the plate is shared
     m.forEach((it, i) => {

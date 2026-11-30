@@ -386,24 +386,35 @@ export const EXERCISES = {
       m.upperArm = dist(s.sh, s.el); m.torso = dist(s.sh, s.hip);
       m.shY = s.sh.y; m.hipY = s.hip.y;
       m.feetUp = s.an.y < s.hip.y; // ankles above the bench line = feet off the floor
-      m.headY = s.ear.y;
+      m.headY = s.ear.y; m.headX = s.ear.x;
       return m;
     },
     bottom: [
       { id: 'bp_legs', only: FEET_DOWN_PRESS, priority: 2, test: m => m.knee > 140 || m.feetUp,
         cue: 'Pull your feet back under your knees and drive them into the floor.', yes: 'Feet set. Good leg drive.', tag: 'Leg drive',
         why: 'Planted feet give a stable base and transfer force from the legs into the press.' },
-      { id: 'bp_head', only: ex => !!ex.bench, priority: 2, test: (m, c) => c?.base && (c.base.headY - m.headY) / (m.torso || 1) > 0.15,
+      // Head and hips off the bench are said the first time they're seen (priority 1): QK lifted both on purpose on his
+      // phone (2026-11-30) and heard nothing, because other faults wait for two reps in a row.
+      { id: 'bp_head', only: ex => !!ex.bench, priority: 1, live: true, test: (m, c) => c?.base && (c.base.headY - m.headY) / (m.torso || 1) > 0.1, // ~5 cm: a head lifted off the bench
         cue: 'Keep your head down on the bench.', yes: 'Head down. Five points of contact.', tag: 'Head down', src: 'S1',
         why: 'Head, upper back, buttocks and both feet stay in contact for a stable base.' },
       { id: 'bp_depth', priority: 3, test: (m, c) => m.elbow > lim(c, 'pressDepth', 100), cue: 'Bring the weight all the way down to your chest.', yes: 'Good depth.', tag: 'Touch chest',
         why: 'Full range loads the chest in its stretched position, where much of the growth comes from.' },
     ],
     ascent: [
-      { id: 'bp_butt', only: FEET_DOWN_PRESS, priority: 2,
+      { id: 'bp_butt', only: BENCH_PRESS, priority: 1, continuous: true,
         test: (m, c) => c?.base && (c.base.hipY - m.hipY) / (m.torso || 1) > 0.1,
         cue: 'Keep your glutes on the bench. Push with your legs, not your hips.', yes: 'Glutes down. That\'s it.', tag: 'Glutes down',
         why: 'Lifting the hips shortens the press and puts the lower back in extension under load.' },
+      // Seated machine or cable press: hips stay on the seat, head and back on the pad.
+      { id: 'bp_seat', only: ex => !ex.bench, priority: 1, continuous: true,
+        test: (m, c) => c?.base && (c.base.hipY - m.hipY) / (m.torso || 1) > 0.1,
+        cue: 'Keep your hips on the seat and your back on the pad.', yes: 'Back on the pad. Good.', tag: 'Back on the pad',
+        why: 'Lifting off the seat turns the chest press into a whole-body push and takes the load off the chest.' },
+      { id: 'bp_seat_head', only: ex => !ex.bench, priority: 1, continuous: true,
+        test: (m, c) => c?.base && Math.hypot(c.base.headX - m.headX, c.base.headY - m.headY) / (m.torso || 1) > 0.2,
+        cue: 'Keep your head back against the pad.', yes: 'Head back. Good.', tag: 'Head back',
+        why: 'Pushing the head forward strains the neck and usually means the shoulders are rolling forward.' },
     ],
     top: [
       // 2D proxy for scapular retraction: if the shoulder rises off the bench as the arms lock out,

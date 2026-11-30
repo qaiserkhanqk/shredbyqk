@@ -17,6 +17,10 @@ L.listen({ lang: 'en-IN', onText: t => { text = t; }, onEnd: h => { ended = h; }
 check('asks the phone to listen in the language given', P.calls[0]?.[0] === 'listen' && P.calls[0][1] === 'en-IN' && L.listening());
 P.emit('partial', { text: 'do parathe' }); P.emit('final', { text: 'do parathe aur chai' }); P.emit('end');
 check('words arrive as they are spoken, then the final sentence', text === 'do parathe aur chai' && ended === true && !L.listening());
+{ let got = '', alts = []; L.listen({ onText: (t, f, a) => { if (f) { got = t; alts = a; } } }); await wait(5);
+  P.emit('partial', { text: 'Yaar Mohammad Maine Do Parathe Khaya' }); P.emit('final', { text: 'Yaar Mohammad Maine Do Par Khaya' }); P.emit('end');
+  check('when iOS cuts a word short in its final guess ("Par" for "Parathe"), the fuller one is kept', got === 'Yaar Mohammad Maine Do Parathe Khaya' && alts.length === 2, got); }
+check('…but a genuinely longer final wins', L.fuller('do roti', 'do roti aur chai') === 'do roti aur chai');
 // works again and again (the old one worked once)
 for (let i = 0; i < 3; i++) { let got = ''; L.listen({ onText: t => { got = t; } }); await wait(5); P.emit('final', { text: 'roti ' + i }); P.emit('end'); check(`try ${i + 2}: still hears (the bug was "only the first time")`, got === 'roti ' + i && !L.listening()); }
 // tapping again while listening stops it

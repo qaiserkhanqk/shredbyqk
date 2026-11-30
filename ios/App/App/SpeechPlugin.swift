@@ -21,6 +21,8 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var silence: Timer?
+    // How long a pause ends the listening. Food asks for longer: people stop to think between dishes (QK, 2026-11-30).
+    private var pause: Double = 1.5
 
     @objc func locales(_ call: CAPPluginCall) {
         call.resolve(["locales": SFSpeechRecognizer.supportedLocales().map { $0.identifier }])
@@ -34,6 +36,7 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
     /// { lang: "en-IN", interim: true } → resolves { lang } once listening has started (the words come as events).
     @objc func listen(_ call: CAPPluginCall) {
         let want = call.getString("lang") ?? "en-US"
+        pause = max(0.8, min(8, (call.getDouble("pauseMs") ?? 1500) / 1000))
         SFSpeechRecognizer.requestAuthorization { status in
             guard status == .authorized else { call.reject("not-allowed"); return }
             let go: (Bool) -> Void = { ok in
@@ -76,10 +79,10 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
                     let text = r.bestTranscription.formattedString
                     self.notifyListeners(r.isFinal ? "final" : "partial", data: ["text": text])
                     if r.isFinal { self.finish(error: nil); return }
-                    // Stop 1.5 s after the person stops talking.
+                    // Stop once the person has been quiet for `pause` seconds.
                     DispatchQueue.main.async {
                         self.silence?.invalidate()
-                        self.silence = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { _ in self.request?.endAudio() }
+                        self.silence = Timer.scheduledTimer(withTimeInterval: self.pause, repeats: false) { _ in self.request?.endAudio() }
                     }
                 }
                 if let e = error { self.finish(error: (e as NSError).localizedDescription) }

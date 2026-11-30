@@ -180,7 +180,7 @@ export function initFood(c) {
   $('#foodSheetBody').oninput = e => {
     if (e.target.id === 'fsGrams') { cur.opts.grams = Math.max(1, +e.target.value || 0); renderSheetResult(); }
     if (e.target.id === 'fsWeighed') { const g = +e.target.value; cur.weighedG = g > 0 ? g : null; if (g > 0) cur.opts.grams = g; else delete cur.opts.grams; renderSheetResult(); }
-    if (e.target.id === 'plItem') renderSuggestions();
+    if (e.target.id === 'plItem' || e.target.id === 'plName') renderSuggestions();
     if (e.target.id === 'fsMenuKcal') { const k = +e.target.value; cur.official = k > 20 && k < 5000 ? menuOfficial(cur.ref, { ...cur.opts, servings: cur.opts.menuBase || 1 }, k) : null; renderSheetResult(); }
   };
   const p = ctx.S.profile;
@@ -633,20 +633,45 @@ function openPlaceSheet(q = '') {
   $('#foodSheetBody').innerHTML = `<div class="grab"></div><div><span class="eyebrow">Add a place</span><h2 class="display h2" style="margin-top:6px">Where did you eat?</h2></div>
     <label class="field">Place<input id="plName" list="plList" placeholder="e.g. Ali's dhaba, the cart outside the gym" value=""><datalist id="plList">${places}</datalist></label>
     <label class="field">What you had<input id="plItem" placeholder="e.g. Chicken cheese burger" value="${esc(q)}"></label>
-    <div class="fq"><span class="eyebrow">Closest to</span><div class="chips-scroll" id="plSuggest" role="group"></div>
+    <div class="meal-card" id="plMeal" hidden></div>
+    <div class="fq"><span class="eyebrow">Or pick the closest dish</span><div class="chips-scroll" id="plSuggest" role="group"></div>
       <p class="muted small fq-why">QK builds the calories from the closest dish, so they stay realistic. You can set the portion next.</p></div>
     <button type="button" class="cta" id="plNext" disabled>Next: portion</button>`;
   $('#foodSheet').hidden = false;
   renderSuggestions();
 }
+// "Home" isn't a restaurant: home food is home-cooked (less oil than a restaurant).
+const HOME_PLACE = /^\s*(home|ghar|ghar ka|ghar pe|ghar par|at home|my home|house|ammi|ami|mom'?s|گھر)\b/i;
 function renderSuggestions() {
   const name = $('#plItem')?.value || '', box = $('#plSuggest'); if (!box) return;
+  // Say or type the whole meal ("do roti, keema khaya"): read it like the search box does and log it in one tap,
+  // instead of guessing one restaurant dish from the letters (QK's phone, 2026-11-30: got pad thai and juje kebab).
+  const meal = name.trim() ? parseMeal(name) : { items: [] }, home = HOME_PLACE.test($('#plName')?.value || '');
+  const mc = $('#plMeal');
+  if (mc) {
+    const show = meal.items.length && (meal.items.length > 1 || home || !meal.unknown.length);
+    mc.hidden = !show;
+    if (show) {
+      cur.meal = meal.items.map(it => ({ ...it, opts: { ...defaultOpts(it.ref), ...it.opts, ...(home ? { style: 'home', styleKnown: true } : {}) } }));
+      const kc = it => N.estimate(it.ref, it.opts).kcal, tot = cur.meal.reduce((a, it) => a + kc(it), 0);
+      mc.innerHTML = `<span class="eyebrow">${home ? 'Home-cooked' : 'What you had'}</span>
+        <div class="list">${cur.meal.map(it => `<div class="row"><div><b>${esc(it.name)}</b><div class="muted small">${esc(N.serveLabel(N.DISH[it.ref.id], it.opts.servings))}</div></div><span class="r data">${fmt(kc(it))}</span></div>`).join('')}</div>
+        ${meal.unknown.length ? `<p class="muted small" style="margin:0">Didn’t catch: ${meal.unknown.map(esc).join(', ')}</p>` : ''}
+        <button type="button" class="cta" id="plAddMeal">Add ${cur.meal.length > 1 ? 'all' : 'it'} · ${fmt(tot)} kcal</button>`;
+    } else cur.meal = null;
+  }
   const list = suggestDish(name, 6);
   if (cur.dish && !list.some(d => d.id === cur.dish)) cur.dish = null;
   box.innerHTML = list.length ? list.map(d => `<button type="button" class="mchip ${d.id === cur.dish ? 'on' : ''}" data-pick="${d.id}">${esc(d.name)}</button>`).join('') : '<span class="muted small">Type what you had to see matches.</span>';
   $('#plNext').disabled = !cur.dish;
 }
 function onPlaceClick(e) {
+  if (e.target.closest('#plAddMeal') && cur.meal?.length) {
+    const placeName = ($('#plName').value || '').trim() || 'Home', meal = cur.meal;
+    logItems(meal, 'place'); closeSheet();
+    ctx.toast(`Added ${meal.length > 1 ? `${meal.length} items` : meal[0].name} · ${placeName}`);
+    $('#foodSearch').value = ''; return renderResults();
+  }
   const pk = e.target.closest('[data-pick]');
   if (pk) { cur.dish = pk.dataset.pick; return renderSuggestions(); }
   if (e.target.closest('#plNext')) {
@@ -826,11 +851,15 @@ function startVoice() {
   // If the phone can't do the language (no iPhone can do Urdu), js/listen.js moves to the next one by itself.
   const lang = F().voiceLang || (getLang() === 'ur' ? 'ur-PK' : 'en-IN');
   btn.classList.add('listening'); label.textContent = tr('Listening… tap to stop');
+  // Tapping again adds to what's already there instead of starting over (QK, 2026-11-30: a pause stopped it, and the
+  // next tap wiped the first half).
+  const before = input.value.trim();
+  const join = t => [before, t].filter(Boolean).join(', ');
   listen({
-    lang,
+    lang, pauseMs: 3500,
     // Each piece of speech comes with a few guesses: keep the one that names the most foods.
     // The iPhone writes Hindi words in Hindi letters ("घी"): the food list reads Roman Urdu ("ghee").
-    onText: (text, final, alts) => { alts = alts.map(hindiToRoman); input.value = final && alts.length > 1 ? bestTranscript(alts) : hindiToRoman(text); renderResults(); },
+    onText: (text, final, alts) => { alts = alts.map(hindiToRoman); input.value = join(final && alts.length > 1 ? bestTranscript(alts) : hindiToRoman(text)); renderResults(); },
     onEnd: heard => {
       btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); renderResults();
       if (!heard) ctx.toast('Didn’t catch anything. Tap the mic and say it again.');

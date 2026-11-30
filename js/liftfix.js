@@ -146,6 +146,8 @@ export const MAYBE = Object.freeze({
   bp_head: 'Your head may be lifting, which loosens your upper back. Keep it on the bench.',
   bp_depth: 'You may be stopping short of your chest. Lighter weight, touch every rep.',
   bp_butt: 'You may be lifting your hips to finish the rep. Keep them down and drive your feet into the floor.',
+  bp_seat: 'You may be lifting off the seat to push. Keep your hips down and your back on the pad, and lighten the weight if needed.',
+  bp_seat_head: 'Your head may be pushing forward. Keep it back against the pad and your chest up.',
   bp_scap: 'You may be letting your shoulder blades slide forward. Pin them back and down and keep your chest high.',
   bp_lockout: 'You may not be finishing with your triceps. Straighten your arms fully at the top.',
   // Dip

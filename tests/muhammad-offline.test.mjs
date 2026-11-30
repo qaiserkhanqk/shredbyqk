@@ -17,4 +17,9 @@ check('English text is left alone', hindiToRoman('two roti and daal') === 'two r
 const meal = parseMeal(said);
 check('QK\'s spoken meal is read: 2 kebab, 1 roti, 1 tsp ghee, chai', meal.items.map(i => `${i.opts.servings}×${i.ref.id}`).join(' ') === '2×seekh_kebab 1×roti 1×ghee_tsp 1×chai' && !meal.unknown.length, JSON.stringify(meal.items.map(i => i.ref.id)) + JSON.stringify(meal.unknown));
 check('common words come out the Roman Urdu way', hindiToRoman('मुझे ऐप के बारे में बताओ') === 'mujhe app ke bare mein batao' && hindiToRoman('करना') === 'karna', hindiToRoman('मुझे ऐप के बारे में बताओ'));
+for (const [said, want] of [['Do roti, keema khaya.', '2×roti 1×qeema'], ['Yaar Mohammad maine do parathe khaya?', '2×paratha'], ['ek chicken tikka kay aahe aur', '1×chicken_tikka'], ['Aadab bol maine daal khaiye', '1×daal_masoor'],
+  ['2 Chai PM Maine ek Roti Khai Hai ek Keema Khaaya', '2×chai 1×roti 1×qeema']]) {
+  const got = parseMeal(said).items.map(i => `${i.opts.servings}×${i.ref.id}`).join(' ');
+  check(`said on QK's phone: "${said}" → ${want}`, got === want, got);
+}
 console.log(fails ? `${fails} FAILED` : 'muhammad-offline: all pass'); if (fails) process.exit(1);

@@ -216,7 +216,7 @@ function listen() {
   btn.classList.add('listening'); btn.setAttribute('aria-pressed', 'true');
   // js/listen.js: never stuck after the first use; sends when you stop talking.
   listenOnce({
-    lang: $('#chatMicLang').value,
+    lang: $('#chatMicLang').value, pauseMs: 2500,
     // No iPhone listens in Urdu: it hears Hindi and writes Hindi letters, so Urdu and Punjabi come back as Roman Urdu.
     onText: text => { if (/^(ur|pa)/.test($('#chatMicLang').value)) text = hindiToRoman(text); $('#chatText').value = [before, text].filter(Boolean).join(' '); },
     onError: () => X.toast('Couldn\'t hear that. Try again, or type it.'),

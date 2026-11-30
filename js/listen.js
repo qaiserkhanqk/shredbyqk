@@ -10,6 +10,12 @@ const NATIVE = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.C
 export const canListen = () => !!(NATIVE() || SR());
 let cur = null; // { rec, done }
 
+/** Of the last words heard and the final words, the fuller one (same number of words, more letters → the final cut a word short). */
+export function fuller(heard, fin) {
+  const w = x => String(x || '').trim().split(/\s+/).filter(Boolean);
+  if (!heard) return fin; if (!fin) return heard;
+  return w(heard).length >= w(fin).length && heard.length > fin.length + 2 ? heard : fin;
+}
 function listenNative(P, o) {
   let heard = false, done = false, handles = [], last = '';
   const me = {
@@ -25,10 +31,12 @@ function listenNative(P, o) {
   const on = (ev, fn) => Promise.resolve(P.addListener(ev, fn)).then(h => { if (done) h?.remove?.(); else handles.push(h); });
   Promise.all([
     on('partial', d => { heard = true; last = d.text || last; console.log(`[voice] heard: ${last}`); o.onText?.(last, false, [last]); }),
-    on('final', d => { heard = true; last = d.text || last; console.log(`[voice] final: ${last}`); o.onText?.(last, true, [last]); }),
+    // iOS sometimes "corrects" the last guess for the worse (QK's phone, 2026-11-30: heard "do parathe khaya", final
+    // "do Par khaya"). Keep the fuller one, and pass both on so the food page can pick the one that names more foods.
+    on('final', d => { heard = true; const fin = d.text || last, pick = fuller(last, fin); console.log(`[voice] final: ${fin}${pick !== fin ? ` (kept: ${pick})` : ''}`); o.onText?.(pick, true, [...new Set([pick, fin])]); last = pick; }),
     on('error', d => { console.warn(`[voice] error: ${d.code}`); if (!heard) o.onError?.(d.code); }),
     on('end', () => me.finish()),
-  ]).then(() => P.listen({ lang: o.lang || 'en-IN', interim: o.interim !== false }))
+  ]).then(() => P.listen({ lang: o.lang || 'en-IN', interim: o.interim !== false, pauseMs: o.pauseMs || 1500 }))
     .then(r => console.log(`[voice] listening in ${r?.lang}`))
     .catch(e => { const code = String(e?.message || e); console.warn(`[voice] could not start: ${code}`); o.onError?.(code); me.finish(); });
   return true;
