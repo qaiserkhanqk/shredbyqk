@@ -829,6 +829,9 @@ function formFrame(px, ctx, t) {
     if (sec !== live.lastSec) { live.lastSec = sec; $('#repNum').textContent = sec; if (sec && sec % 10 === 0) speak(`${sec} seconds.${bad ? '' : ' Solid.'}`, { priority: 'low' }); }
     $('#cleanCt').textContent = `${Math.floor(live.goodHeld || 0)} s good`;
   }
+  // Phone log, twice a second: what the counter sees (QK, 2026-11-30: a seated arm raise still counted once).
+  if (globalThis.Capacitor?.isNativePlatform?.() && (live.traceN = (live.traceN || 0) + 1) % 15 === 0)
+    console.log(`[trace] ${ex.patternKey} ${engine.phase}${engine.armed ? '' : ' (not armed)'} ${ex.primary}=${Math.round(m[ex.primary])} knee=${Math.round(m.knee)} standH=${m.standH?.toFixed(2)} ref=${engine.standRef?.toFixed(2)} thigh=${m.thighDrop?.toFixed(2)} hipY=${Math.round(raw.s.hip.y)} view=${view} rej=${engine.rejected || 0}`);
   let flagged = false;
   for (const ev of engine.update(m, t)) {
     // Wrong body position for this exercise (e.g. standing while it's set for a bench press): no reps counted. Said once.
@@ -848,7 +851,7 @@ function formFrame(px, ctx, t) {
       continue;
     }
     if (ev.type === 'rep') {
-      if (globalThis.Capacitor?.isNativePlatform?.()) console.log(`[rep] ${ex.name} #${ev.reps} faults=${(ev.faults || []).map(f => f.id).join(',') || '-'}`);
+      if (globalThis.Capacitor?.isNativePlatform?.()) console.log(`[rep] ${ex.name} #${ev.reps} view=${engine.view}/${view} locked=${!!live.locked} ${JSON.stringify(engine.lastCount || {})} faults=${(ev.faults || []).map(f => f.id).join(',') || '-'}`);
       live.lastRepT = t;
       ev.drift = motion.endRep();
       $('#repNum').textContent = engine.reps;

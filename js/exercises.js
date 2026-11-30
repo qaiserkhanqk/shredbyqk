@@ -285,6 +285,9 @@ export const EXERCISES = {
     downTFor: ex => (/hang|block/i.test(ex.name || '') && !/below the knee|below knees/i.test(ex.name || '') ? 148 : 120),
     // From the floor the hips rise about a thigh's length to full extension; from the hang, much less.
     minHipRise: ex => (/hang|block/i.test(ex.name || '') ? 0.06 : 0.15),
+    // NSCA start (floor or hang): chest over the bar, torso leaning forward, hands (the bar) below the hips. Sitting
+    // upright on a chair and then standing up also raises the hips, but starts upright with nothing in the hands low.
+    startOk: b => (b.torsoLean == null || b.torsoLean >= 20) && (!b.s?.wr || !b.s?.hip || b.s.wr.y > b.s.hip.y),
     setup: 'Side-on, camera at hip height, about three metres away, whole body and bar in frame.',
     metrics(p) {
       const m = common(p), s = m.s, T = dist(s.sh, s.hip) || 1;
@@ -816,7 +819,7 @@ export class RepEngine {
       // A standing exercise done sitting (QK's phone: seated, arms lifted, counted as a rep): not counted. Said once.
       // An Olympic pull is triple extension (NSCA): the hips have to travel UP, not just open. Arms raised while seated
       // or leaning back in a chair opens the hip angle without lifting anything.
-      else if (v > this.upT && ((standingFor(ex) && notStanding(m, ex, this.standRef)) || (ex.minHipRise && !this.hipsRose(m)))) {
+      else if (v > this.upT && ((standingFor(ex) && notStanding(m, ex, this.standRef)) || (ex.minHipRise && !this.hipsRose(m)) || (ex.startOk && this.bottomSnap && !ex.startOk(this.bottomSnap)))) {
         this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
         if ((this.sitting = (this.sitting || 0) + 1) === 1) events.push({ type: 'posture', need: 'standing' });
       }
@@ -826,6 +829,9 @@ export class RepEngine {
       }
       else if (v > this.upT) {
         this.wrongShape = 0; this.tCounted = t;
+        const bs = this.bottomSnap, r2 = x => x == null ? null : Math.round(x * 100) / 100;
+        this.lastCount = { bottom: Math.round(bs[ex.primary]), top: Math.round(v), standH: r2(m.standH), standRef: r2(this.standRef), thighDrop: r2(m.thighDrop),
+          rise: bs?.s?.hip && m.s?.hip ? r2((bs.s.hip.y - m.s.hip.y) / (bs.T || 1)) : null, knee: Math.round(m.knee ?? -1) }; // for the phone log
         this.phase = 'top';
         this.reps++;
         // Phase durations: top→bottom and bottom→top. Which is "lifting" depends on the exercise.

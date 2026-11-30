@@ -38,6 +38,11 @@ const sat = run(pc, seat, { standRef: ref });
 check('seated, arms raised and back straightened 3 times: 0 reps', sat.reps === 0, JSON.stringify(sat));
 const satNoMap = run(pc, seat);
 check('same, before any body map: 0 reps', satNoMap.reps === 0, JSON.stringify(satNoMap));
+// Sitting upright, arms raised, then standing up from the chair (hips rise for real): not a clean either.
+const STOOD = { ...STAND, el: [300, 300], wr: [300, 190] };
+const SIT_ARMS = { ...SIT, el: [295, 290], wr: [300, 190] };
+const up = run(pc, [[SIT, SIT, 30], [SIT, SIT_ARMS, 15], [SIT_ARMS, STOOD, 25], [STOOD, STOOD, 40]], { standRef: ref });
+check('seated, arms up, then standing up from the chair: 0 reps', up.reps === 0, JSON.stringify(up));
 // Facing the camera on a chair the thigh points at the lens: knee only a little below the hip, ankles a shin below.
 const T = 230, m = (kneeDrop, ankle) => ({ thighDrop: kneeDrop / T, standH: ankle / T });
 check('front view, seated (knee looks low, hips a shin above the ankles): not standing', notStanding(m(120, 250), pc, ref));
