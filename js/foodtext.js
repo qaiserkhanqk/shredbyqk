@@ -179,6 +179,7 @@ const norm = s => String(s).toLowerCase()
   // "do anday ka omelette": the number counts eggs, and one omelette is 2 eggs.
   .replace(/\b([a-z]+|\d+(?:\.\d+)?)\s+(?:anday|ande|anda|eggs?)\s+(?:ka|ki|ke|wala|wali|walay)?\s*(omelette|omlet|amlet|amlate|omelet)\b/g, (m, n, o) => (isNum(n) ? ` ${Math.max(0.5, numOf(n) / 2)} ${o} ` : m))
   // "chai bina cheeni", "without sugar": the side is dropped (the no-sugar chai is its own dish).
+  .replace(/\bice[\s-]?cream\s+(?:shake|milk ?shake)\b/g, ' milkshake ') // "ice cream shake" is one drink
   .replace(/\bice[\s-]?creams?\b/g, ' icecream ') // "ice" alone is a side (ice in a drink), "ice cream" is a dessert
   .replace(/\b(chai|tea)\s+(?:bina|without|no)\s+(?:cheeni|chini|shakar|sugar)\b|\b(?:sugar\s*free|pheeki)\s+(chai|tea)\b/g, ' pheekichai ')
   .replace(/\b(?:bina|without|no)\s+(?:cheeni|chini|shakar|sugar)\b|\bsugar\s*free\b/g, ' nosugar ')
@@ -280,9 +281,21 @@ export function parseMeal(text) {
         r.items.splice(before, 0, { ref: { t: 'dish', id }, opts: { servings: Math.round(g / 4.5 * 100) / 100 } /* in teaspoons: each entry is one teaspoon of that fat */, name: base.name.replace(/\(1 teaspoon\)/, `(${n} ${f[2].toLowerCase()})`), said: f[0].trim() });
       }
     }
-    return r;
+    return once(r);
   }
-  return parseMealOnce(said);
+  return once(parseMealOnce(said));
+}
+/** The same food named twice in one breath with no number ("french toast khaya… tea french toast", QK's phone): the
+ *  recogniser repeated it, so it's counted once. "do roti … ek roti aur" (a number each time) stays as said. */
+const counted = it => /^(\d|ek|aik|ik|one|do|two|teen|three|char|four|aadh|half|dedh|dhai|wan)\b/.test(String(it.said || '').trim());
+function once(r) {
+  const seen = new Map(), items = [];
+  for (const it of r.items) {
+    const k = `${it.ref?.t}:${it.ref?.id}|${it.name}|${String(it.said || '').toLowerCase().split(/\s+/).filter(w => w && !FILLER.has(w) && !(w in NUM)).join(' ')}`, prev = seen.get(k); // same food words said again
+    if (prev && !(counted(prev) && counted(it))) continue;
+    seen.set(k, it); items.push(it);
+  }
+  return { ...r, items };
 }
 function parseMealOnce(text) {
   // The iPhone's recogniser adds full stops and question marks ("keema khaya."): they are not part of any dish.

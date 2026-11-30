@@ -35,7 +35,7 @@ const negated = (text, re) => {
 export function allergiesIn(text) {
   const t = String(text || '').toLowerCase(), av = [];
   if (/lactose|dairy|milk allergy|doodh (?:se )?(?:allergy|nahi)|دودھ/.test(t)) av.push('dairy');
-  if (/gluten|celiac|coeliac|wheat allergy|gandum/.test(t)) av.push('gluten');
+  if (/gluten|celiac|coeliac|wheat allergy|gandum|\b(?:wheat|wat|weet) (?:nahi|nahin|not|can'?t)|can'?t (?:eat|have) wheat|no wheat/.test(t)) av.push('gluten');
   if (/nut allergy|allergic to nuts|nuts? (?:se )?allergy|no nuts/.test(t)) av.push('nuts');
   if (/egg allergy|allergic to eggs?|no eggs|anday? nahi|ande nahi/.test(t)) av.push('egg');
   return av;
