@@ -23,7 +23,9 @@ export function standingInView(px, w = Infinity, h = Infinity) {
 export function proportions(px) {
   const T = dist(mid(px[11], px[12]), mid(px[23], px[24])) || 1;
   const side = (a, b) => Math.max(dist(px[a], px[b]), dist(px[a + 1], px[b + 1])) / T;
-  return { thigh: side(23, 25), shin: side(25, 27), upperArm: side(11, 13) };
+  // standH: hips above the ankles when standing, in torso lengths. A rep of a standing lift has to get back near this.
+  const hip = mid(px[23], px[24]), an = mid(px[27], px[28]);
+  return { thigh: side(23, 25), shin: side(25, 27), upperArm: side(11, 13), standH: (an.y - hip.y) / T };
 }
 
 /** A frame worth counting from: no segment more than 40% longer than the mapped body (shorter is just foreshortening). */

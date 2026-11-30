@@ -811,6 +811,7 @@ function formFrame(px, ctx, t) {
     return;
   }
   if (live.bodyRef && !plausible(live.bodyRef, px)) { live.odd = (live.odd || 0) + 1; drawPose(ctx, px, { color: 'rgba(237,240,246,.35)' }); return; } // not this person's body: ignored
+  if (live.bodyRef && engine) engine.standRef = live.bodyRef.standH; // standing height from the map, for 'not standing' reps
   motion.push(raw.s[ex.track], torsoLen(px), t);
   if (!quiet) recorder2.push(t, px);
   // Bar speed: scale from the plate (if calibrated) or, for standing lifts, from the lifter's height.

@@ -10,8 +10,10 @@ function run(libId, mv, { reps = 6, lying = false, jitter = 0 } = {}) {
   const ex = exFor(libId), eng = new RepEngine(ex, ex.view === 'either' ? 'side' : ex.view), ev = []; let t = 0, seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 2;
   const curl = ex.patternKey === 'curl';
-  for (let r = 0; r < reps; r++) for (let i = 0; i <= 60; i++) {
-    const f = Math.sin(Math.PI * i / 60); // 0 straight → 1 bent → 0
+  // Held still at the start for a moment first (counting starts after a steady start, like on the phone).
+  for (let r = -1; r < reps; r++) for (let i = 0; i <= 60; i++) {
+    if (r < 0 && i > 20) break;
+    const f = r < 0 ? 0 : Math.sin(Math.PI * i / 60); // 0 straight → 1 bent → 0
     const elbow = curl ? 165 - 125 * f : 175 - 95 * f;
     const armOut = mv.straight + (mv.bent - mv.straight) * f + jitter * rnd();
     const m = { elbow, armOut, knee: 90, torsoLean: lying ? 85 : 5, torso: 100, upperArm: 60, shY: 300, hipY: 300, headY: 300, headX: 100, feetUp: false, wristDiff: 0, stack: 0, upperArmSwing: 5 };

@@ -60,6 +60,10 @@ function common(p) {
     armOut: angle(s.hip, s.sh, s.el),
     // Knee below the hip, in torso lengths: ~0.8–1 standing, ~0–0.3 sitting (thigh level), in side and front views.
     thighDrop: s.kn && s.hip && s.kn.v >= 0.5 && s.hip.v >= 0.5 ? (s.kn.y - s.hip.y) / (dist(s.sh, s.hip) || 1) : null,
+    // Hips above the ankles, in torso lengths: ~1.6-2 standing, ~0.7-1.1 sitting. Unlike thighDrop this works facing the
+    // camera too, where a seated thigh points at the lens and the knee can look as low as when standing (QK's phone,
+    // 2026-11-30: seated, arms up, counted as a power clean). null when the legs aren't clearly seen.
+    standH: s.an && s.hip && s.kn && s.an.v >= 0.5 && s.hip.v >= 0.5 && s.kn.v >= 0.5 ? (s.an.y - s.hip.y) / (dist(s.sh, s.hip) || 1) : null,
     // Head in line with the back: ear-shoulder-hip, ~170-180 neutral; looking up hard or letting the head drop bends it.
     neck: s.ear && s.ear.v >= 0.5 ? angle(s.ear, s.sh, s.hip) : null,
     torsoLean: fromVertical(s.hip, s.sh),
@@ -279,6 +283,8 @@ export const EXERCISES = {
     track: 'wr', name: 'Olympic Pull', view: 'side', primary: 'hip', downT: 120, upT: 165, concentric: 'up', afterRepMs: 3000,
     // From the hang or blocks the hips start only partly bent (bar at the thigh), so the start line is higher.
     downTFor: ex => (/hang|block/i.test(ex.name || '') && !/below the knee|below knees/i.test(ex.name || '') ? 148 : 120),
+    // From the floor the hips rise about a thigh's length to full extension; from the hang, much less.
+    minHipRise: ex => (/hang|block/i.test(ex.name || '') ? 0.06 : 0.15),
     setup: 'Side-on, camera at hip height, about three metres away, whole body and bar in frame.',
     metrics(p) {
       const m = common(p), s = m.s, T = dist(s.sh, s.hip) || 1;
@@ -687,7 +693,13 @@ export const allRules = ex => [...(ex.bottom || []), ...(ex.ascent || []), ...(e
 const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T', 'armOut'];
 /** Movement fingerprints (degrees of upper arm from the body, at the straight-arm end of the rep). */
 /** Counting starts only after this many steady frames in the start position (a new camera's first frames jump). */
-export const READY_FRAMES = 15, SIT_MAX_DROP = 0.45;
+export const READY_FRAMES = 15, SIT_MAX_DROP = 0.45, STAND_MIN = 1.3, STAND_OF_MAP = 0.8;
+/** Not standing at the top of a standing exercise: knee level with the hip (side view), or hips too close to the ankles
+ *  (any view; against the lifter's own mapped standing height when there is one). Legs blurred: counted, not judged. */
+export function notStanding(m, ex, standRef) {
+  if (m.thighDrop != null && m.thighDrop < SIT_MAX_DROP) return true;
+  return m.standH != null && m.standH < (standRef ? standRef * STAND_OF_MAP : STAND_MIN);
+}
 export const SHAPE = { curlMax: 45, pressMin: 55, overheadMin: 120, hingeKneeMin: 110, WRONG_REPS: 2 };
 export const MIN_REP_MS = 500, MIN_ROM_DEG = 25, LYING_MIN = 40, WRONG_POSE_FRAMES = 45; // 40: an incline bench (up to 45° from flat) still counts
 
@@ -714,6 +726,12 @@ export class RepEngine {
   rules(list) {
     const ex = this.ex;
     return (list || []).filter(r => (!r.view || r.view === this.view) && (!r.only || r.only(ex)) && !ex.skipRules?.includes(r.id));
+  }
+  /** Hips rose from the bottom of the rep by the exercise's minimum, in torso lengths (true when it can't be measured). */
+  hipsRose(m) {
+    const b = this.bottomSnap, r = typeof this.ex.minHipRise === 'function' ? this.ex.minHipRise(this.ex) : this.ex.minHipRise;
+    if (!b?.s?.hip || !m.s?.hip) return true;
+    return (b.s.hip.y - m.s.hip.y) / (b.T || 1) >= r;
   }
   /** The body was lost from view: the next rep needs the start position again. */
   disarm() { this.armed = false; this.readyN = 0; this.hist = []; }
@@ -796,7 +814,9 @@ export class RepEngine {
       // A different movement that bends the elbow the same way (curls while set for a press): not a rep of this
       // exercise. Said once, after two in a row.
       // A standing exercise done sitting (QK's phone: seated, arms lifted, counted as a rep): not counted. Said once.
-      else if (v > this.upT && standingFor(ex) && m.thighDrop != null && m.thighDrop < SIT_MAX_DROP) {
+      // An Olympic pull is triple extension (NSCA): the hips have to travel UP, not just open. Arms raised while seated
+      // or leaning back in a chair opens the hip angle without lifting anything.
+      else if (v > this.upT && ((standingFor(ex) && notStanding(m, ex, this.standRef)) || (ex.minHipRise && !this.hipsRose(m)))) {
         this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
         if ((this.sitting = (this.sitting || 0) + 1) === 1) events.push({ type: 'posture', need: 'standing' });
       }

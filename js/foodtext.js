@@ -50,7 +50,7 @@ const SIZE_WORDS = new Set(['small', 'medium', 'regular', 'large', 'chota', 'chh
 // Everyday words dish names don't contain.
 const SAY = { chawal: 'plain rice', doodh: 'milk', milk: 'milk', bread: 'bread slice', toast: 'bread slice', egg: 'boiled egg', eggs: 'boiled egg', tea: 'chai', coke: 'cola', pepsi: 'cola', sprite: 'cola' };
 // What a bare word usually means at a Pakistani table (the most common version of the dish).
-const DEFAULT = { biryani: 'chicken_biryani', karahi: 'chicken_karahi', qorma: 'chicken_qorma', korma: 'chicken_qorma', pulao: 'chicken_pulao', samosa: 'samosa',
+const DEFAULT = { juice: 'fresh_juice', biryani: 'chicken_biryani', karahi: 'chicken_karahi', qorma: 'chicken_qorma', korma: 'chicken_qorma', pulao: 'chicken_pulao', samosa: 'samosa',
   pheekichai: 'chai_no_sugar', icecream: 'ice_cream', qeema: 'qeema', keema: 'qeema', chapati: 'roti', roti: 'roti', rotiyan: 'roti', rotian: 'roti', rotiya: 'roti', paratha: 'paratha', naan: 'naan', kebab: 'seekh_kebab', kabab: 'seekh_kebab', tikka: 'chicken_tikka',
   salan: 'chicken_salan', daal: 'daal_masoor', dal: 'daal_masoor', chawal: 'plain_rice', rice: 'plain_rice', anday: 'boiled_egg', anda: 'anda_fry', egg: 'boiled_egg',
   burger: 'zinger_burger', pizza: 'pizza_slice', lassi: 'sweet_lassi', halwa: 'suji_halwa', chane: 'cholay', chanay: 'cholay', sabzi: 'mix_sabzi', chai: 'chai',
@@ -67,6 +67,8 @@ const INDEX = DISHES.map(d => ({ d, name: words(d.name), alias: words(d.alias) }
 const PRIORITY = new Set(Object.values(DEFAULT));
 
 /** Dishes containing every word of the query; best first. `fuzzy` allows sound-alike words. */
+// Container words are never a sound-alike of a food ("dabba juice", a carton, is not "ganna juice", sugarcane).
+const NO_FUZZY = new Set(['dabba', 'dabbay', 'dabbe', 'dibba', 'carton', 'pack', 'packet', 'tetra', 'bottle', 'botal', 'can']);
 function strict(qw, fuzzy = false) {
   if (!qw.length) return [];
   const eq = fuzzy ? near : exact, out = [];
@@ -75,8 +77,8 @@ function strict(qw, fuzzy = false) {
     for (const w of qw) {
       if (e.name.some(n => exact(w, n))) score += 3.5;
       else if (e.alias.some(n => exact(w, n))) score += 2.5;
-      else if (fuzzy && e.name.some(n => eq(w, n))) score += 3;
-      else if (fuzzy && e.alias.some(n => eq(w, n))) score += 2;
+      else if (fuzzy && !NO_FUZZY.has(w) && e.name.some(n => eq(w, n))) score += 3;
+      else if (fuzzy && !NO_FUZZY.has(w) && e.alias.some(n => eq(w, n))) score += 2;
       else { ok = false; break; }
     }
     if (!ok || qw.every(w => ADJ.has(w))) continue;
@@ -94,7 +96,7 @@ function standalone(w) {
   return e ? e.d.id : null;
 }
 
-const GENERIC = new Set(['any', 'the', 'and', 'pizza', 'burger', 'burgers', 'roll', 'cart', 'stall', 'shop', 'foods', 'food', 'cafe', 'roadside', 'hotel', 'dhaba', 'halwa', 'samosa', 'chaat', 'bhutta', 'broast', 'fried', 'fish', 'nihari', 'karahi', 'biryani', 'king', 'house', 'point', 'corner', 'centre', 'center', 'restaurant', 'tikka', 'kebab', 'kabab', 'chicken', 'paratha', 'chai', 'sweets', 'bakers', 'special']);
+const GENERIC = new Set(['any', 'the', 'and', 'hungry', 'pizza', 'burger', 'burgers', 'roll', 'cart', 'stall', 'shop', 'foods', 'food', 'cafe', 'roadside', 'hotel', 'dhaba', 'halwa', 'samosa', 'chaat', 'bhutta', 'broast', 'fried', 'fish', 'nihari', 'karahi', 'biryani', 'king', 'house', 'point', 'corner', 'centre', 'center', 'restaurant', 'tikka', 'kebab', 'kabab', 'chicken', 'paratha', 'chai', 'sweets', 'bakers', 'special']);
 // A place's own word (Nagina, Cheezious, Kala Khan), not a food or describing word ("Corner Sweet House" is
 // named by "corner"/"house", not "sweet"; "Haleem Ghar" not by "haleem").
 const FOOD_WORDS = new Set(INDEX.flatMap(e => [...e.name, ...e.alias]));
@@ -302,6 +304,8 @@ function parseMealPlain(text) {
   for (const ph of splitMeal(text)) {
     const { amount, unit, words: qw, all } = readPhrase(ph);
     if (!qw.length) continue;
+    // Carton juice ("ek dabba juice") is a different drink from a fresh glass, and brands differ a lot: ask, don't guess.
+    if (all.includes('juice') && all.some(w => ['dabba', 'dabbay', 'dabbe', 'dibba', 'carton', 'tetra'].includes(w))) { unknown.push(all.join(' ')); continue; }
     // "garlic sauce" is the sauce, not garlic naan: when a food is named exactly by all the words said, including a
     // side word (sauce, chutney, achar…), that food wins over the shorter guess.
     const whole = all.length > qw.length ? strict(all)[0] : null;
