@@ -517,7 +517,7 @@ function renderResults() {
     fsTimer = setTimeout(() => searchFatSecret(PHOTO_CONFIG.searchEndpoint, q.trim()).then(list => { fsCache = { q, list }; if ($('#foodSearch').value === q) renderResults(); }).catch(() => {}), 450);
   }
   const savedRows = findSaved(F().meals, q).map(m => `<button type="button" class="row food-hit" data-saved="${esc(m.id)}"><div><b>${esc(m.name)}</b><div class="muted small"><span class="ftag place">Your saved meal</span> ${esc(labelOf(m.items))}</div></div><span class="r data">${fmt(m.kcal)} kcal</span></button>`).join('');
-  box.innerHTML = mealCard + `${savedRows || menuRows || foodRows || prodRows || fsRows ? `<div class="list">${savedRows}${prodRows}${menuRows}${foodRows}${fsRows}</div>` : `<p class="muted small" style="margin:0">No match for “${esc(q)}”. Try the Urdu or Hindi name, or the main ingredient.</p>`}
+  box.innerHTML = mealCard + `${savedRows || menuRows || foodRows || prodRows || fsRows ? `<div class="list">${savedRows}${prodRows}${menuRows}${foodRows}${fsRows}</div>` : mealCard ? '' : `<p class="muted small" style="margin:0">No match for “${esc(q)}”. Try the Urdu or Hindi name, or the main ingredient.</p>`}
     <button type="button" class="ghost full add-place" id="addPlaceBtn">+ Add a place or menu item</button>`;
 }
 

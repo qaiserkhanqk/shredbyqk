@@ -115,6 +115,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 
 
   // Type (or say) the whole meal
+  // QK's phone, 2026-11-30: a list with no numbers or "aur", typed or in Hindi script, said "No match" for all of it.
+  for (const list of ['nihari paratha pancakes french toast lassi chai', 'निहारी पराठा पैनकेक फ्रेंच टोस्ट लस्सी चाय']) {
+    await p.fill('#foodSearch', list); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
+    const card = await p.isVisible('#mealAddAll') ? await p.innerText('#foodResults') : '';
+    check(`list "${list}" → one card with all 6 foods`, ['Nihari', 'paratha', 'Pancakes', 'French toast', 'lassi', 'Chai'].every(w => card.toLowerCase().includes(w.toLowerCase())) && !/No match/.test(await p.textContent('#foodResults')), card.slice(0, 200));
+  }
   await p.fill('#foodSearch', 'do roti aur kfc zinger'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {}); // search runs at once, then at most every 160 ms while typing
   check('typed meal → one "Log this meal" card', await p.isVisible('#mealAddAll') && /KFC · Zinger Burger/.test(await p.textContent('#foodResults .meal-card')));
   await p.click('#mealAddAll');

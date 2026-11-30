@@ -379,7 +379,13 @@ function parseMealPlain(text) {
 }
 
 /** True when the search box text looks like a whole meal rather than one food. */
-export const looksLikeMeal = text => splitMeal(text).length > 1 || /^\s*(\d|ek|aik|do|teen|char|aadh|half|dedh|dhai|sawa|paune|one|two|three|a couple)\b/i.test(norm(text));
+// Also a meal: two or more foods said one after another with no number or "aur" ("nihari paratha pancakes chai",
+// QK's phone 2026-11-30: the list was read right, but the screen searched it as one dish and said "no match").
+export const looksLikeMeal = text => {
+  if (/[\u0900-\u097F]/.test(text || '')) text = hindiToRoman(text);
+  return splitMeal(text).length > 1 || /^\s*(\d|ek|aik|do|teen|char|aadh|half|dedh|dhai|sawa|paune|one|two|three|a couple)\b/i.test(norm(text))
+    || (norm(text).split(' ').length >= 2 && parseMeal(text).items.length >= 2);
+};
 
 /** Speech recognisers return a few guesses ("do roti aur karahi" / "the roti or karahi"); keep the one we understand best. */
 export function bestTranscript(alternatives) {

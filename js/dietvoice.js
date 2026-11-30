@@ -56,6 +56,9 @@ export function prefsFromText(text) {
   // Foods they like, per meal; anything they said no to comes out
   const said = Object.keys(WORDS).filter(k => WORDS[k].test(t) && !negated(t, WORDS[k]));
   const refused = Object.keys(WORDS).filter(k => negated(t, WORDS[k]));
+  // "I don't like chicken" means no chicken dish at all (karahi, tikka, boti), not just the plain chicken pick
+  // (QK's phone, 2026-11-30: chicken tikka still came at lunch).
+  a.noTags = refused.filter(k => ['chicken', 'fish', 'beef', 'mutton', 'eggs'].includes(k)).map(k => (k === 'eggs' ? 'egg' : k));
   for (const kind of Object.keys(LIKES)) {
     const mine = LIKES[kind].filter(id => said.includes(id));
     // Two or more for this meal: use theirs. One: add it to the usual picks. None: the usual picks.

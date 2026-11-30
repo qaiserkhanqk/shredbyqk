@@ -17,6 +17,17 @@ for (const said of ["I don't like eggs, I like chicken, I like sweets", 'mujhe a
   check(`"${said}": chicken in the plan`, /chicken/i.test(names));
   check(`"${said}": something sweet in the plan`, /mithai|kheer|sweet|halwa|gulab/i.test(names), names.slice(0, 300));
 }
+// QK's phone, 2026-11-30: no chicken, no eggs, likes daal and fruit, gluten allergy, lactose intolerant. Chicken tikka
+// still came at lunch. English and Hindi script (as the phone writes it).
+const { hindiToRoman } = await import('../js/translit.js');
+for (const said0 of ["I don't like chicken, I like daal, I like fruits, I don't like eggs, I have a gluten allergy and I'm lactose intolerant",
+  'मुझे चिकन पसंद नहीं है दाल पसंद है फ्रूट्स पसंद है अंडे पसंद नहीं मुझे ग्लूटेन एलर्जी है और मैं लैक्टोज इनटॉलरेंट हूं']) {
+  const said = /[\u0900-\u097F]/.test(said0) ? hindiToRoman(said0) : said0, { answers } = prefsFromText(said);
+  const refuse = refuseFrom(refusedFoods(said).map(d => d.key));
+  const bad = [1, 2, 3, 4].flatMap(seed => makePlan({ ...answers, where: 'pk', refuse }, T, seed).meals.flatMap(m => m.options.flatMap(o => o.items.map(i => i.name))))
+    .filter(n => /chicken|egg|anda|roti|paratha|naan|bread|milk|dahi|yog|lassi|paneer|raita|whey|cheese|doodh/i.test(n));
+  check(`"${said0.slice(0, 40)}…": no chicken, eggs, wheat or dairy in 4 plans`, !bad.length, [...new Set(bad)].join(', '));
+}
 // "QK has learned: you don't eat fried / boiled / omelette eggs" → no egg whites either.
 check('no whole eggs means no egg whites', refuseFrom(['dish:anda_fry', 'ing:egg', 'dish:boiled_egg']).includes('eggWhites'));
 // Asking again gives a different plan (the first option of some meal changes).

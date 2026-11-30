@@ -158,6 +158,7 @@ export function allowed(food, a) {
   const t = food.tags, d = a.diet || 'all';
   if (leftOut(a).has(food.id)) return false;
   if ((a.refuse || []).includes(food.id)) return false; // they said they don't eat it
+  if ((a.noTags || []).some(x => food.tags.includes(x))) return false; // a whole kind they said no to (all chicken)
   if ((a.avoid || []).some(x => t.includes(x))) return false;
   if (d === 'nobeef' && t.includes('beef')) return false;
   if (d === 'whitemeat' && t.includes('redmeat')) return false;
