@@ -458,7 +458,7 @@ function onPlannedClick(e) {
 
 /* ---------- Search: places first, then foods ---------- */
 function renderResults() {
-  const q = $('#foodSearch').value, box = $('#foodResults');
+  const raw = $('#foodSearch').value, q = /[\u0900-\u097F]/.test(raw) ? hindiToRoman(raw) : raw, box = $('#foodResults');
   if ($('#foodClear')) $('#foodClear').hidden = !q;
   box.hidden = !q.trim();
   if (!q.trim()) return;

@@ -209,7 +209,7 @@ function nameSet(w) {
   if (!set) { if (NAMES.size > 2000) NAMES.clear(); set = new Set(); for (const x of BASE_NAMES) if (typo(w, x)) set.add(x); NAMES.set(w, set); }
   return set;
 }
-const closeTo = (w, x) => x === w || (w.length >= 3 && x.startsWith(w)) || near(w, x);
+const closeTo = (w, x) => x === w || (!GLUED.has(x) && ((w.length >= 3 && x.startsWith(w)) || near(w, x)));
 /** The built-in menu words this query word matches (built once over the distinct words, then kept per word). */
 function matchSet(w) {
   if (!BASE_WORDS) { const u = new Set(); for (const p of [...ALL, ...ABROAD]) for (const it of p.items || []) if (DISH[it.dish]) for (const x of itemWords(it)) u.add(x); BASE_WORDS = u; }
@@ -221,6 +221,8 @@ const STOP = new Set(['the', 'from', 'at', 'se', 'ka', 'ki', 'ke', 'wala', 'wali
 // The words of each place and menu item, worked out once and kept (re-made if the name is edited). Reading a spoken
 // meal searches every place for every phrase, so this is what keeps "2 roti and daal" quick on a phone.
 const PLACE_WORDS = new WeakMap(), ITEM_WORDS = new WeakMap();
+// Two menu words glued together match only exactly ("pepsi coke" glued is not a typo of "pancakes", QK's phone 2026-11-30).
+const GLUED = new Set();
 function placeWords(p) {
   const k = `${p.name}|${p.city || ''}|${p.area || ''}`; let v = PLACE_WORDS.get(p);
   if (!v || v.k !== k) PLACE_WORDS.set(p, v = { k, pw: norm(p.name).split(' '), cw: norm([p.city, p.area].filter(Boolean).join(' ')).split(' ').filter(Boolean) });
@@ -228,7 +230,7 @@ function placeWords(p) {
 }
 function itemWords(it) {
   const k = `${it.name}|${it.dish}`; let v = ITEM_WORDS.get(it);
-  if (!v || v.k !== k) { const iw0 = norm(it.name + ' ' + DISH[it.dish].name + ' ' + DISH[it.dish].alias).split(' '); ITEM_WORDS.set(it, v = { k, iw: [...iw0, ...iw0.slice(1).map((x, i) => iw0[i] + x)] }); } // "bigmac" = "big mac"
+  if (!v || v.k !== k) { const iw0 = norm(it.name + ' ' + DISH[it.dish].name + ' ' + DISH[it.dish].alias).split(' '); const glued = iw0.slice(1).map((x, i) => iw0[i] + x); glued.forEach(x => GLUED.add(x)); ITEM_WORDS.set(it, v = { k, iw: [...iw0, ...glued] }); } // "bigmac" = "big mac"
   return v.iw;
 }
 

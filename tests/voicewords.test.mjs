@@ -3,6 +3,7 @@
 import { hindiToRoman } from '../js/translit.js';
 import { parseMeal } from '../js/foodtext.js';
 import { prefsFromText } from '../js/dietvoice.js';
+import { searchPlaces } from '../js/menus.js';
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
 const meal = t => { const p = parseMeal(hindiToRoman(t)); return { ids: p.items.map(i => `${i.opts.servings}×${i.ref.id}`), unknown: p.unknown }; };
 // A menu read out with no "aur": every food heard is logged, nothing invented.
@@ -12,6 +13,12 @@ const long = meal('यार में चाहे खाना गया थ�
 check('"do parathe khayen": 2 parathas', long.ids.includes('2×paratha'), JSON.stringify(long));
 check('misheard words are asked about, not guessed (no lassi from "chahe", no behari boti from "bhari")', !long.ids.some(x => /lassi|behari/.test(x)), JSON.stringify(long));
 check('"wan nihari" = one nihari', meal('वन निहारी').ids.join() === '1×nihari');
+// Typed into the search box in Hindi script (no mic): read the same way.
+const typed = parseMeal('मैंने एक प्लेट निहारी खाई, एक पराठा खाया, 2 पैनकेक खाया, एक फ्रेंच टोस्ट खाया, lassi, meaty lassi');
+check('typed in Hindi script: nihari, paratha, pancakes, french toast, 2 lassi, nothing missed', typed.items.length === 6 && !typed.unknown.length, JSON.stringify(typed.items.map(i => i.ref.id)) + JSON.stringify(typed.unknown));
+// "pancakes" in search: pancakes only, no soft drinks ("pepsi coke" glued together is not a typo of it).
+const pc = searchPlaces('pancakes', [], 8).map(r => r.item.name);
+check('search "pancakes": no soft drinks or sodas', pc.length && !pc.some(n => /drink|soda/i.test(n)), pc.join(' | '));
 const said = t => prefsFromText(/[ऀ-ॿ]/.test(t) ? hindiToRoman(t) : t).heard.join(' | ');
 for (const t of ['मुझे अंडे पसंद नहीं हैं चिकन पसंद है मीठा पसंद है', 'मैं अंडे नहीं खाता मुझे चिकन और मिठाई पसंद है', 'आई डोंट लाइक एग्स आई लाइक चिकन आई लाइक स्वीट्स', "I don't like eggs, I like chicken, I like sweets"]) {
   const h = said(t); check(`plan: "${t}" → likes chicken and sweets, not eggs`, /likes: .*chicken.*sweet/.test(h) && /not: eggs|can't have: egg/.test(h) && !/not: .*chicken/.test(h), h);

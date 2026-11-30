@@ -59,6 +59,7 @@ const DEFAULT = { juice: 'fresh_juice', biryani: 'chicken_biryani', karahi: 'chi
   salad: 'salad', chips: 'fries', soup: 'corn_soup', pasta: 'creamy_pasta' };
 
 import { skeleton, exact, near, rawLev } from './fuzzy.js';
+import { hindiToRoman } from './translit.js';
 export { skeleton };
 
 /* ---------- dish index ---------- */
@@ -171,6 +172,7 @@ const norm = s => String(s).toLowerCase()
   .replace(/\bhot\s+(?:and|n|&)\s+sour\b/g, 'hot sour').replace(/\bscones?\s+(?:with|and|&)\s+(?:cream|jam)(?:\s+(?:and|&)\s+(?:cream|jam))?\b/g, 'scones')
   .replace(/\bcold\s*brew(?:ed)?\s+coffee\b/g, 'cold brew') // "cold coffee" is a blended shake, so coffee stays off the cold brew
   .replace(/\b(cereal|cornflakes|corn\s+flakes|oats|oatmeal|porridge|granola)\s+(?:with|and|&|aur)\s+(milk|doodh|yogh?urt|dahi)\b/g, (m, a, b) => a === 'granola' || !/milk|doodh/.test(b) ? ' granola yogurt ' : /cereal|flakes/.test(a) ? ' cereal milk ' : ' oatmeal ')
+  .replace(/\bplet\b/g, 'plate').replace(/\b(?:meaty|meethi|mithi|meeti)\s+lassi\b/g, 'sweet lassi')
   .replace(/\bek dedh\b/g, 'dedh').replace(/['’]/g, '').replace(/[^\p{L}\p{N}.,+&]+/gu, ' ')
   // "do se teen roti", "2-3 roti", "2 ya 3": a range is its middle, not a place called "Do".
   .replace(/\b([a-z]+|\d+(?:\.\d+)?)\s+(?:se|say|sy|to|ya|-)\s+([a-z]+|\d+(?:\.\d+)?)\b/g, (m, a, b) => (isNum(a) && isNum(b) ? ` ${(numOf(a) + numOf(b)) / 2} ` : m))
@@ -258,6 +260,8 @@ const FAT_SAID = /(\d+(?:\.\d+)?|half|aadha|aadhi|ek|aik|one|a|an|do|two|teen|th
 const SPOON_G = u => (/^t(ea|sp)/i.test(u) ? 4.5 : /^(table|tbsp)/i.test(u) ? 13.5 : 7);
 const FAT_TYPE = w => (/ghee/i.test(w) ? 'ghee' : /butter|makk?han/i.test(w) ? 'butter' : 'oil');
 export function parseMeal(text) {
+  // Typed or pasted in Hindi script ("मैंने एक प्लेट निहारी खाई", QK's phone 2026-11-30): read as Roman Urdu, like the mic.
+  if (/[\u0900-\u097F]/.test(text || '')) text = hindiToRoman(text);
   // Oil or ghee said with a dish ("omelette, 1 teaspoon oil mein") sets that dish's cooking fat instead of adding
   // more on top: the omelette already includes ~2 tsp. Said on its own, it's logged as oil/ghee/butter by the spoon.
   const said = String(text || ''), fats = [...said.matchAll(FAT_SAID)];
