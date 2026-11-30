@@ -3,7 +3,8 @@
 import { cpSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 const root = new URL('..', import.meta.url).pathname, out = root + 'www/';
 rmSync(out, { recursive: true, force: true }); mkdirSync(out);
-const items = ['index.html', 'manifest.webmanifest', 'css', 'js', 'vendor', 'models', 'audio', 'icons'];
+// Every page the app links to must be here, or the link opens a blank "no such file" page in the store app.
+const items = ['index.html', 'coach.html', 'manifest.webmanifest', 'css', 'js', 'vendor', 'models', 'audio', 'icons'];
 for (const it of items) if (existsSync(root + it)) cpSync(root + it, out + it, { recursive: true });
 // The service worker is for the website (offline caching); a native app ships its files inside, so it's left out.
 console.log(`www/ ready: ${items.filter(i => existsSync(root + i)).join(', ')}`);

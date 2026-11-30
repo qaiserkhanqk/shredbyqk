@@ -10,22 +10,40 @@
 //  4. Self-controlled feedback (Chiviacowsky & Wulf 2002): the lifter can tap the coach to ask
 //     "how was that?" — learners who choose when to get feedback retain skills better.
 //  5. Fatigue/tempo from velocity loss — stop the set on quality, not just a rep number.
+//
+// When to speak (product owner, 2026-11-30, after a real set: "I was doing it properly and it kept saying it… give
+// cues when the person is doing it wrong"). A phone camera can misread a single rep, so a fault is spoken only when:
+//   - it showed on 2 reps in a row (a safety fault, priority 1, on the first),
+//   - the same cue wasn't given in the last 3 reps, and
+//   - it has been said fewer than 3 times this set (after that it stays on screen only).
+// Clean reps get a count, and praise now and then. Nothing else.
 import { countWord, praise } from './coach.js';
+export const GAP_REPS = 3, MAX_PER_SET = 3;
 
 export class FeedbackCoach {
   constructor() {
     this.cuedCount = {}; this.lastCuedRep = {}; this.streak = {}; this.awaitingFix = null;
     this.saidFatigue = 0; this.fastEcc = 0; this.lastSummary = null;
-    this.liveTimes = {};
+    this.liveTimes = {}; this.reps = 0;
+  }
+
+  /** May this fault be spoken now? mid: called mid-rep (the streak doesn't include this rep yet). */
+  mayCue(f, mid) {
+    const seen = (this.streak[f.id] || 0) + (mid ? 1 : 0);
+    if (f.priority !== 1 && seen < 2) return false;
+    if ((this.cuedCount[f.id] || 0) >= MAX_PER_SET) return false;
+    const last = this.lastCuedRep[f.id];
+    return last == null || this.reps - last >= GAP_REPS;
   }
 
   /**
    * A fault seen mid-rep. Said immediately, interrupting whatever QK is saying, like a coach
-   * standing next to you. The first two times use the full cue; after that QK uses the short
-   * coach's shout ("Knees out!"), because the lifter already knows what it means and a short cue
-   * lands before the rep is over.
+   * standing next to you, but only when mayCue() allows it. The first two times use the full cue;
+   * after that QK uses the short shout ("Knees out!").
    */
-  onLive(f) {
+  onLive(f, mid = true) {
+    if (!this.mayCue(f, mid)) return null;
+    this.lastCuedRep[f.id] = this.reps;
     const n = this.liveTimes[f.id] = (this.liveTimes[f.id] || 0) + 1;
     this.cuedCount[f.id] = (this.cuedCount[f.id] || 0) + 1;
     this.awaitingFix = f; this.lastSummary = f.cue;
@@ -36,6 +54,7 @@ export class FeedbackCoach {
   // Returns { text, id, priority } or null.
   onRep(ev) {
     const { reps, tempo, vl } = ev;
+    this.reps = reps;
     // Faults already called out live during this rep aren't repeated at the end of it.
     const faults = ev.faults.filter(f => !(ev.live || []).includes(f.id));
     // Track consecutive occurrences per fault.
@@ -60,9 +79,10 @@ export class FeedbackCoach {
       return { text: `${countWord(reps)}. It\'s getting hard now. Two more strong reps.`, id: 'vl25', priority: 'high' };
     }
 
-    // 1. Coach-style: every faulty rep gets corrected straight away, highest priority first
-    //    (full cue the first two times, then the short shout).
-    if (faults.length) return this.onLive(faults[0]);
+    // 1. A fault seen on two reps in a row (safety: one) is corrected, highest priority first. A one-off is left
+    //    alone: it may be the camera, not the lifter.
+    const sayFault = faults.find(f => this.mayCue(f, false));
+    if (sayFault) return this.onLive(sayFault, false);
 
     // Tempo: a dropped eccentric (<0.6 s) twice running loses control and time under tension.
     if (tempo && tempo.ecc > 0 && tempo.ecc < 0.6) {

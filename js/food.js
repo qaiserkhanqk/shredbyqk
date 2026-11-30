@@ -14,6 +14,7 @@ import { parseMeal, looksLikeMeal, bestTranscript } from './foodtext.js';
 import { askText } from './foodphoto.js';
 import { lookupBarcode, loadSaved, canScan, scanFrom } from './barcode.js';
 import { portionFactor, factors, studyCSV, studySummary } from './calibrate.js';
+import { listen, listening, stopListening, canListen } from './listen.js';
 import { canSyncSteps, syncSteps, syncDue, stepsHelp, storeName, askPermission, healthStore } from './activity.js';
 import { searchFatSecret } from './fatsecret.js';
 import { t as tr, setLang, getLang, translate } from './food-ur.js';
@@ -815,26 +816,25 @@ async function onWeekClick(e) {
 }
 
 /* ---------- Say it ---------- */
-let rec = null;
+// js/listen.js keeps the microphone from getting stuck after the first use (found on a real iPhone).
 function startVoice() {
-  const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
-  const input = $('#foodSearch');
-  if (!SR) { input.focus(); input.placeholder = 'Type it: do roti aur chicken karahi'; ctx.toast('Type what you ate, e.g. “do roti aur karahi”'); return; }
-  if (rec) { rec.abort(); rec = null; }
+  const input = $('#foodSearch'), btn = $('#foodVoice'), label = btn.querySelector('span');
+  if (listening()) { stopListening(); return; }
+  if (!canListen()) { input.focus(); input.placeholder = 'Type it: do roti aur chicken karahi'; ctx.toast('Type what you ate, e.g. “do roti aur karahi”'); return; }
   // Urdu screen → Urdu speech; otherwise Indian English, which hears desi dish names and Roman Urdu best.
+  // If the phone can't do the language (no iPhone can do Urdu), js/listen.js moves to the next one by itself.
   const lang = F().voiceLang || (getLang() === 'ur' ? 'ur-PK' : 'en-IN');
-  rec = new SR(); rec.lang = lang; rec.interimResults = true; rec.maxAlternatives = 3;
-  const btn = $('#foodVoice'), label = btn.querySelector('span');
   btn.classList.add('listening'); label.textContent = tr('Listening… tap to stop');
-  rec.onresult = e => {
+  listen({
+    lang,
     // Each piece of speech comes with a few guesses: keep the one that names the most foods.
-    input.value = [...e.results].map(r => r.isFinal ? bestTranscript([...r].map(a => a.transcript)) : r[0].transcript).join(' ');
-    renderResults();
-  };
-  rec.onend = () => { btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); rec = null; renderResults(); };
-  rec.onerror = () => ctx.toast('Couldn’t hear that. Try again, or type it.');
-  btn.onclick = () => { if (rec) { rec.stop(); } else startVoice(); };
-  rec.start();
+    onText: (text, final, alts) => { input.value = final && alts.length > 1 ? bestTranscript(alts) : text; renderResults(); },
+    onEnd: heard => {
+      btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); renderResults();
+      if (!heard) ctx.toast('Didn’t catch anything. Tap the mic and say it again.');
+    },
+    onError: () => ctx.toast('Couldn’t hear that. Try again, or type it.'),
+  });
 }
 
 /* ---------- Scan a barcode ---------- */

@@ -67,8 +67,11 @@ function common(p) {
 // a little off-centre or leaning slightly by build is never flagged, only movement during the rep.
 function steadiness(p, s) {
   const T = dist(s.sh, s.hip) || 1, mh = mid(p[23], p[24]), ms = mid(p[11], p[12]), ma = mid(p[27], p[28]);
-  return { hipXn: s.hip.x / T, anXn: s.an.x / T, shiftXn: (mh.x - ma.x) / T, sideTilt: fromVertical(mh, ms) };
+  return { hipXn: s.hip.x / T, anXn: s.an.x / T, shiftXn: (mh.x - ma.x) / T, sideTilt: fromVertical(mh, ms), anX: s.an.x, T };
 }
+// The feet barely move, but the torso looks shorter as the lifter leans (most of all facing the camera), so the
+// ankle is measured in STANDING torso lengths (the start-of-rep reference), not in the current, shrinking one.
+const feetMoved = (m, c, lim) => !!c?.top && c.top.anX != null && c.top.T > 0 && Math.abs(m.anX - c.top.anX) / c.top.T > lim;
 // Facing the camera the knees bend towards the lens, so the 2D knee angle hardly changes. Depth is read
 // from how far the hips drop towards the ankles instead, scaled by shin length (the shin stays nearly
 // upright, so it barely foreshortens): standing ≈ 180°, hips near knee height ≈ 85°. Mapped to a knee
@@ -120,7 +123,7 @@ export const EXERCISES = {
         test: (m, c) => m.heelLift != null && c?.base?.heelLift != null && m.heelLift - c.base.heelLift > 0.3,
         cue: 'Keep your whole foot down and push the floor away through your heels.', yes: 'Heels down. Much better.', tag: 'Heels down', src: 'S1',
         why: 'When the heels lift, the weight rolls onto the toes and the knees take load the hips should share.' },
-      { id: 'sq_feet', priority: 2, test: (m, c) => movedBy(m, c, 'anXn', 0.2),
+      { id: 'sq_feet', priority: 2, test: (m, c) => feetMoved(m, c, 0.2),
         cue: 'Keep your feet planted. Stay rooted to the floor.', yes: 'Feet planted. Good.', tag: 'Feet planted',
         why: 'Feet that shift mid-rep mean the balance is off, and the load moves somewhere it shouldn\'t.' },
       { id: 'sq_shift', view: 'front', priority: 2, test: (m, c) => movedBy(m, c, 'shiftXn', 0.12),
@@ -376,7 +379,7 @@ export const EXERCISES = {
   },
 
   bench: {
-    track: 'wr', name: 'Press', view: 'side', primary: 'elbow', downT: 105, upT: 150, concentric: 'up',
+    track: 'wr', name: 'Press', view: 'side', primary: 'elbow', downT: 105, upT: 150, concentric: 'up', lying: true,
     setup: 'Side-on, camera at bench height, about two metres away.',
     metrics(p) {
       const m = common(p), s = m.s;
@@ -589,6 +592,11 @@ export const allRules = ex => [...(ex.bottom || []), ...(ex.ascent || []), ...(e
  * Rep counter, fault detector and tempo/fatigue tracker.
  * Feed it smoothed metrics + a timestamp (ms) every frame; it returns events.
  */
+// A rep takes at least this long from leaving the top to getting back (fast reps are ~0.8–1 s), and moves the main
+// joint at least this far. Lying exercises need the torso at least this far from upright.
+const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T'];
+export const MIN_REP_MS = 500, MIN_ROM_DEG = 25, LYING_MIN = 40, WRONG_POSE_FRAMES = 45; // 40: an incline bench (up to 45° from flat) still counts
+
 export class RepEngine {
   /** @param P personal thresholds from the lifter's body map (bodymap.js), or null for defaults */
   constructor(ex, view, P = null) {
@@ -611,6 +619,14 @@ export class RepEngine {
     return (list || []).filter(r => (!r.view || r.view === this.view) && (!r.only || r.only(ex)) && !ex.skipRules?.includes(r.id));
   }
   ctx() { return { base: this.base, bottom: this.bottomSnap, top: this.topSnap, ascent: this.ascentSnap, P: this.P }; }
+  // The start-of-rep reference for the "moving too much" checks: positions averaged over the last 8 frames, so one
+  // shaky frame from a real phone camera doesn't become the reference (a single noisy frame caused false
+  // "feet moving" cues on shaky footage).
+  steadySnap(m) {
+    const snap = { ...m }, r = this.recent || [];
+    for (const k of STEADY_KEYS) { const v = r.map(x => x[k]).filter(Number.isFinite); if (v.length) snap[k] = v.reduce((a, b) => a + b, 0) / v.length; }
+    return snap;
+  }
 
   // Velocity loss within a set (Sánchez-Medina & González-Badillo 2011): slowing of the lifting
   // phase vs the fastest of the first reps tracks how close the set is to failure.
@@ -622,11 +638,25 @@ export class RepEngine {
   }
 
   update(m, t) {
-    const ex = this.ex, v = m[ex.primary], events = [];
-    if (v == null || Number.isNaN(v)) return events;
+    const ex = this.ex, raw = m[ex.primary], events = [];
+    if (raw == null || Number.isNaN(raw)) return events;
+    // Found on a real iPhone (2026-11-30): ~10 bodyweight reps were counted as 45, because a jittery joint angle
+    // crossed the rep thresholds again and again. Now: the angle is smoothed (median of the last 5 frames); a lying
+    // exercise (bench press) needs the body lying down; and a
+    // rep must cover a real range and take a real amount of time (checked when it ends, below).
+    (this.hist ||= []).push(raw); if (this.hist.length > 5) this.hist.shift();
+    const v = [...this.hist].sort((a, b) => a - b)[this.hist.length >> 1];
+    m = { ...m, [ex.primary]: v }; // snapshots keep the same smoothed value the thresholds use
+    (this.recent ||= []).push(m); if (this.recent.length > 8) this.recent.shift();
+    if (ex.lying && m.torsoLean != null && m.torsoLean < LYING_MIN) {
+      if (++this.wrongPose === WRONG_POSE_FRAMES) events.push({ type: 'posture', need: 'lying' });
+      this.phase = 'top'; this.topSnap = null; this.hist = [];
+      return events;
+    }
+    this.wrongPose = 0;
 
     if (this.phase === 'top') {
-      if (!this.topSnap || v > this.topSnap[ex.primary]) { this.topSnap = { ...m }; this.tLeaveTop = t; }
+      if (!this.topSnap || v > this.topSnap[ex.primary]) { this.topSnap = this.steadySnap(m); this.tLeaveTop = t; }
       if (v < this.downT) { this.base ||= { ...this.topSnap }; this.phase = 'bottom'; this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {}; }
     } else {
       if (v < this.bottomSnap[ex.primary]) { this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; }
@@ -649,7 +679,11 @@ export class RepEngine {
       if (rising) for (const r of this.rules(ex.ascent)) {
         if (r.continuous && !r.screen && !m.unsure && !this.liveSeen.has(r.id) && r.test(m, lc)) { this.liveSeen.add(r.id); events.push({ type: 'live', faults: [r] }); }
       }
-      if (v > this.upT) {
+      // Not a rep: too fast to be a real one, or too small a movement (jitter that crossed both thresholds).
+      if (v > this.upT && ((t - (this.tLeaveTop ?? t)) < MIN_REP_MS || Math.abs(v - this.bottomSnap[ex.primary]) < MIN_ROM_DEG)) {
+        this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
+      }
+      else if (v > this.upT) {
         this.phase = 'top';
         this.reps++;
         // Phase durations: top→bottom and bottom→top. Which is "lifting" depends on the exercise.
@@ -664,13 +698,13 @@ export class RepEngine {
         for (const r of all) if (this.liveSeen.has(r.id) && !this.repFaults.includes(r)) this.repFaults.push(r);
         this.repLive = [...this.liveSeen];
         this.repBottom = this.bottomSnap;
-        this.pendingTop = true; this.topSnap = { ...m }; this.topFrames = 0; this.tLeaveTop = t;
+        this.pendingTop = true; this.topSnap = this.steadySnap(m); this.topFrames = 0; this.tLeaveTop = t;
       }
     }
 
     // Give ~12 frames at the top to reach full lockout before judging it.
     if (this.pendingTop) {
-      if (v > this.topSnap[ex.primary]) { this.topSnap = { ...m }; this.tLeaveTop = t; }
+      if (v > this.topSnap[ex.primary]) { this.topSnap = this.steadySnap(m); this.tLeaveTop = t; }
       if (++this.topFrames >= 12 || this.phase === 'bottom') {
         this.pendingTop = false;
         const c = { ...this.ctx(), bottom: this.repBottom };

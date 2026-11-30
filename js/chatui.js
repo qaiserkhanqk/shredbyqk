@@ -8,6 +8,7 @@ import * as CFG from './cloud-config.js';
 const CHAT = CFG.CHAT || {}; // an older cloud-config.js without CHAT still works
 import { PHOTO_CONFIG } from './foodphoto.js';
 import { getLang } from './food-ur.js';
+import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge } from './chatbot.js';
 import { navIntent } from './journey.js';
 import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
@@ -38,7 +39,7 @@ export function initChat(x) {
   if (fab) {
     let holdT = null, held = false;
     fab.addEventListener('pointerdown', () => { held = false; holdT = setTimeout(async () => { held = true; await openChat(); listen(); }, 450); });
-    const up = () => { clearTimeout(holdT); if (held) { held = false; rec?.stop(); } };
+    const up = () => { clearTimeout(holdT); if (held) { held = false; stopListening(); } };
     fab.addEventListener('pointerup', up); fab.addEventListener('pointercancel', up); fab.addEventListener('pointerleave', up);
     fab.addEventListener('click', e => { if (held) return e.preventDefault(); if (!open) openChat(); });
     fab.addEventListener('contextmenu', e => e.preventDefault());
@@ -136,10 +137,26 @@ async function openChat() {
   try { await load(); } catch (e) { X.toast(`Couldn't load the chat: ${e.message}`); }
   rows.forEach(r => spoken.add(r.id)); // don't read out old messages on open
   postNotes();
-  render(); $('#chatText').focus();
+  // On a phone the keyboard is not opened for them: it pushed the chat up and squashed it, and many clients talk
+  // rather than type (found on a real iPhone, 2026-11-30). On a computer the box is ready to type in.
+  render(); if (!matchMedia('(pointer: coarse)').matches) $('#chatText').focus();
+  fitToKeyboard();
   clearInterval(pollT); pollT = setInterval(async () => { if (!open || !live()) return; const n = rows.length; try { await load(); } catch {} if (rows.length !== n || $('#chatTyping').hidden === false) render(); }, 3000);
 }
-function closeChat() { open = false; $('#chatSheet').hidden = true; clearInterval(pollT); rec?.abort(); stopAudio(); renderCard(); }
+function closeChat() { open = false; $('#chatSheet').hidden = true; clearInterval(pollT); stopListening(); stopAudio(); renderCard(); }
+// The chat always fits the part of the screen the keyboard leaves free: iPhone keeps the page's full height when the
+// keyboard opens and scrolls the page up, which pushed the chat's title under the clock and squashed the messages.
+function fitToKeyboard() {
+  const vv = globalThis.visualViewport, wrap = $('#chatSheet'), sheet = wrap?.querySelector('.chat-sheet'); if (!vv || !sheet) return;
+  const fit = () => {
+    if (!open) return;
+    wrap.style.height = `${vv.height}px`; wrap.style.top = `${vv.offsetTop}px`; wrap.style.bottom = 'auto';
+    sheet.style.height = `${Math.round(vv.height * (vv.height < innerHeight * 0.8 ? 0.98 : 0.88))}px`;
+    $('#chatThread').scrollTop = 1e9;
+  };
+  if (!fitToKeyboard.on) { fitToKeyboard.on = true; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  fit();
+}
 
 async function send() {
   const text = $('#chatText').value.trim(); if (!text) return;
@@ -190,17 +207,19 @@ async function send() {
 /* ---------- Voice ---------- */
 // Talk: the phone's speech recognition types it into the box in the chosen language; it sends when you stop talking.
 function listen() {
-  const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition, btn = $('#chatMic');
-  if (!SR) return X.toast('Voice typing isn\'t available in this browser. Use the 🎤 on your keyboard instead.');
-  if (rec) { rec.stop(); return; }
+  const btn = $('#chatMic');
+  if (!canListen()) return X.toast('Voice typing isn\'t available in this browser. Use the 🎤 on your keyboard instead.');
+  if (listening()) { stopListening(); return; }
   stopAudio();
-  rec = new SR(); rec.lang = $('#chatMicLang').value; rec.interimResults = true; rec.continuous = false;
   const before = $('#chatText').value.trim();
   btn.classList.add('listening'); btn.setAttribute('aria-pressed', 'true');
-  rec.onresult = e => { $('#chatText').value = [before, [...e.results].map(r => r[0].transcript).join(' ')].filter(Boolean).join(' '); };
-  rec.onerror = e => { if (e.error !== 'aborted' && e.error !== 'no-speech') X.toast('Couldn\'t hear that. Try again, or type it.'); };
-  rec.onend = () => { btn.classList.remove('listening'); btn.setAttribute('aria-pressed', 'false'); rec = null; if ($('#chatText').value.trim() && $('#chatText').value.trim() !== before) send(); };
-  rec.start();
+  // js/listen.js: never stuck after the first use; sends when you stop talking.
+  listenOnce({
+    lang: $('#chatMicLang').value,
+    onText: text => { $('#chatText').value = [before, text].filter(Boolean).join(' '); },
+    onError: () => X.toast('Couldn\'t hear that. Try again, or type it.'),
+    onEnd: () => { btn.classList.remove('listening'); btn.setAttribute('aria-pressed', 'false'); if ($('#chatText').value.trim() && $('#chatText').value.trim() !== before) send(); },
+  });
 }
 
 // Play: Muhammad's own voice from the server when it's set up, else the phone's voice in the message's language.

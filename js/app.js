@@ -715,13 +715,21 @@ function loop(now) {
     if (ts > lastTs || live.source === 'camera') {
       lastTs = ts; t = live.source === 'file' ? ts : now;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const res = live.lm.detectForVideo(video, performance.now());
-      const raw = res.landmarks?.[0];
-      if (raw) { px = toPx(raw, canvas.width, canvas.height); px.world = res.worldLandmarks?.[0]; }
-      else if (++live.lost === 45) say('I can\'t see you. Step back so your whole body is in the frame.', { id: 'not_visible', priority: 'high' });
+      // A throw here used to end the loop for good, so the camera looked frozen. Count it and keep going.
+      let res = null;
+      try { res = live.lm.detectForVideo(video, performance.now()); }
+      catch (e) { live.errs = (live.errs || 0) + 1; if (live.errs <= 3) console.error('[cam] pose detection failed:', e?.message || e); if (live.errs === 60) $('#status').textContent = 'The camera tracker stopped working. Close the camera and open it again.'; }
+      const raw = res?.landmarks?.[0];
+      if (raw) { px = toPx(raw, canvas.width, canvas.height); px.world = res.worldLandmarks?.[0]; live.seen = (live.seen || 0) + 1; }
+      else if (res && ++live.lost === 45) say('I can\'t see you. Step back so your whole body is in the frame.', { id: 'not_visible', priority: 'high' });
+      live.camN = (live.camN || 0) + 1;
     }
   }
-  if (px) { live.times.push(t); live.mode === 'form' ? formFrame(px, ctx, t) : testFrame(px, ctx, t); }
+  // In the store app, a line in the device log every 3 s (how many frames were read and how many found a body), so a
+  // frozen camera can be diagnosed from the phone's log. Not shown to the client.
+  if (globalThis.Capacitor?.isNativePlatform?.() && now - (live.logAt || 0) > 3000) { live.logAt = now; console.log(`[cam] ready=${video.readyState} size=${video.videoWidth}x${video.videoHeight} t=${video.currentTime?.toFixed?.(2)} paused=${video.paused} frames=${live.camN || 0} body=${live.seen || 0} errors=${live.errs || 0}`); }
+  if (px) { try { live.times.push(t); live.mode === 'form' ? formFrame(px, ctx, t) : testFrame(px, ctx, t); } catch (e) { live.ferrs = (live.ferrs || 0) + 1; if (live.ferrs <= 3) console.error('[cam] frame step failed:', e?.message || e, e?.stack?.split('\n')[1] || ''); } }
+  if (!live || live.done) return;
   drawComposite();
   if (!live || live.done) return;
   if (live.source === 'file' && video.ended) return live.mode === 'form' ? endSet() : finishTest();
@@ -784,6 +792,12 @@ function formFrame(px, ctx, t) {
   }
   let flagged = false;
   for (const ev of engine.update(m, t)) {
+    // Wrong body position for this exercise (e.g. standing while it's set for a bench press): no reps counted. Said once.
+    if (ev.type === 'posture') {
+      $('#repLine').textContent = `Set for ${ex.name}: done lying on a bench. Reps aren't counted standing.`; $('#repLine').className = 'rep-line u';
+      if (!quiet) say(`I'm set for ${ex.name}, which is done lying on a bench, so I'm not counting these. Lie on the bench side-on to the camera, or change the exercise.`, { id: 'posture_lying', priority: 'high' });
+      continue;
+    }
     if (ev.type === 'rep') {
       live.lastRepT = t;
       ev.drift = motion.endRep();
