@@ -147,9 +147,17 @@ export function localise(a) {
 /** Where someone most likely shops, from the phone's time zone (they can change it). */
 export const whereFromZone = tz => (/^Asia\/Karachi$/.test(tz || '') ? 'pk' : /^Asia\/Dubai$/.test(tz || '') ? 'ae' : /^Asia\/(Riyadh|Qatar|Kuwait|Bahrain|Muscat)$/.test(tz || '') ? 'gulf' : /^Europe\//.test(tz || '') ? 'uk' : /^America\//.test(tz || '') ? 'na' : 'other');
 
+/** Plan foods the client said they don't eat, from their "don't eat" list (keys like "dish:anda_fry"). No whole eggs
+ *  at all means no egg whites either (QK's phone, 2026-11-30: "I don't eat eggs", and the plan still had eggs). */
+export function refuseFrom(keys = []) {
+  const k = new Set(keys), out = Object.keys(FOODS).filter(id => k.has(`${FOODS[id].ref.t}:${FOODS[id].ref.id}`));
+  if (['andaFry', 'eggs', 'boiledEgg'].every(id => out.includes(id))) out.push('eggWhites');
+  return [...new Set(out)];
+}
 export function allowed(food, a) {
   const t = food.tags, d = a.diet || 'all';
   if (leftOut(a).has(food.id)) return false;
+  if ((a.refuse || []).includes(food.id)) return false; // they said they don't eat it
   if ((a.avoid || []).some(x => t.includes(x))) return false;
   if (d === 'nobeef' && t.includes('beef')) return false;
   if (d === 'whitemeat' && t.includes('redmeat')) return false;

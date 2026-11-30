@@ -22,7 +22,7 @@ import { searchFatSecret } from './fatsecret.js';
 import { t as tr, setLang, getLang, translate } from './food-ur.js';
 import { readSignals, engagement, cycle, notifyLevel } from './signals.js';
 import { allWeights, checkinDue, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
-import { makePlan, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor } from './dietplan.js';
+import { makePlan, refuseFrom, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor } from './dietplan.js';
 import * as OUT from './eatout.js';
 import * as FT from './fueltiming.js';
 import { prefsFromText, refusedFoods } from './dietvoice.js';
@@ -229,14 +229,18 @@ const remember = ev => { (F().memEvents ||= []).push({ ...ev, at: Date.now() });
 function shopsIn() { const p = ctx.S.profile || {}; if (!p.shopsIn) { try { p.shopsIn = whereFromZone(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { p.shopsIn = 'other'; } } return p.shopsIn; }
 /** Fresh plan answers for this client: the defaults, minus foods that are rare or costly for them. */
 function freshAnswers() { return localise({ ...structuredClone(DEFAULT_ANSWERS), where: shopsIn(), budget: ctx.S.profile?.foodBudget || 'normal' }); }
+/** Every new plan they ask for starts from a new rotation, so it isn't the same plan each time. */
+const nextSeed = () => (F().planN = ((F().planN || 0) + 1) % 997);
 function personalPlan(a, t, seed = 0) {
   a.where ||= shopsIn(); a.budget ||= ctx.S.profile?.foodBudget || 'normal';
   // Their own day (told to Muhammad): meals get clock times and the carbs move towards training. A day shape passed
   // in (a meal out) wins over this.
   const day = ctx.S.profile?.routine, timing = !a.shape && day?.wake != null ? FT.schedule(day, splitFor(a.meals || 4), t, +ctx.S.profile.weightKg || null) : null;
+  a = { ...a, refuse: refuseFrom((F().dislikes || []).map(d => d.key)) }; // never a food they said they don't eat
   const plan = makePlan(timing ? { ...a, shape: timing.shape } : a, t, seed); if (!plan) return plan;
   if (timing) { plan.timing = { meals: timing.meals, notes: timing.notes, fluids: timing.fluids, training: timing.training }; plan.answers = { ...plan.answers, shape: undefined }; }
-  const mem = memory(); for (const m of plan.meals) m.options = MEM.rankOptions(mem, m.name, m.options);
+  const mem = memory();
+  for (const m of plan.meals) { const r = MEM.rankOptions(mem, m.name, m.options), ok = r.filter(o => MEM.optionScore(mem, m.name, o) !== -Infinity); m.options = ok.length ? ok : r; }
   return plan;
 }
 /** Swaps for one plan meal: other options of this plan and of other plans for the same answers, same macros. */
@@ -345,7 +349,7 @@ function planFromWords(text, t = N.targets(ctx.S.profile)) {
   { const said = String(text).toLowerCase(), named = id => said.includes((LIKE_LABELS[id] || id).toLowerCase()) || said.includes(id.toLowerCase()), loc = localise(answers);
     for (const k of Object.keys(answers.likes)) answers.likes[k] = answers.likes[k].filter(id => loc.likes[k].includes(id) || named(id)); }
   addDislikes(refusedFoods(text));
-  F().planAnswers = answers; F().plan = personalPlan(answers, t, 0); F().planHeard = heard; planDraft = null; ctx.persist();
+  F().planAnswers = answers; F().plan = personalPlan(answers, t, nextSeed()); F().planHeard = heard; planDraft = null; ctx.persist();
   return { heard, plan: F().plan };
 }
 /** For Muhammad: "I don't like daal" → remembered; the plan stops suggesting it. Returns the names added. */
@@ -1077,7 +1081,7 @@ function onPlanClick(e) {
     renderFood(); ctx.toast('Your plan is ready'); return;
   }
   if (d.plan === 'make') {
-    F().planAnswers = a; F().plan = personalPlan(a, t, 0); F().planHeard = null; planDraft = null; ctx.persist(); renderFood();
+    F().planAnswers = a; F().plan = personalPlan(a, t, nextSeed()); F().planHeard = null; planDraft = null; ctx.persist(); renderFood();
     ctx.toast('Your plan is ready'); return;
   }
   if (d.plan === 'edit') { planDraft = structuredClone(F().planAnswers || freshAnswers()); return renderPlan(); }
