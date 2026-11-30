@@ -81,7 +81,7 @@ export const toolsFor = areaId => TOOLS_FOR[areaId] || TOOLS_FOR.physical;
 // A client asks where something is or how to do it; Muhammad answers with the steps and a button that opens it.
 // Checked on the phone before anything is sent, so it works offline. Order matters: the first match wins.
 const PLACES = [
-  ['food', 'Food', /\b(food|meals?|ate|eat(ing)?|calories?|kcal|macros?|protein|log (a |my )?(meal|food)|barcode|khana|khaana)\b/i, 'Tap Food at the bottom. Snap your meal, say what you ate, or search a dish.'],
+  ['food', 'Food', /\b(food|meals?|ate|eat(ing)?|calories?|kcal|macros?|protein|log (a |my )?(meal|food)|barcode|khana|khaana)\b/i, 'Tap Food at the bottom. Say what you ate, or search a dish.'],
   ['reader', 'Quran reader', /\b(quran|qur'?an|surah|ayah|tilawat|recitation)\b|قرآن/i, 'Tap Today, then All tools, then Read the Quran. It continues where you left off.'],
   ['brain', 'Brain', /\b(brain|memory|focus games?|reaction|reflex|dimagh)\b/i, 'Tap Today, then Brain. Start with the speed drill.'],
   ['calm', 'Calm', /\b(calm|breath(e|ing)?|relax|sleep|stress(ed)?|sukoon|dua)\b/i, 'Tap Today, then Calm now. Breathe along for a few minutes.'],

@@ -25,7 +25,7 @@ import { allWeights, checkinDue, daysToCheckin, evaluate, applyChoice, weighInIc
 import { makePlan, refuseFrom, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor } from './dietplan.js';
 import * as OUT from './eatout.js';
 import * as FT from './fueltiming.js';
-import { prefsFromText, refusedFoods } from './dietvoice.js';
+import { prefsFromText, refusedFoods, allergiesIn, kindsRefused } from './dietvoice.js';
 import * as MEM from './foodmemory.js';
 import * as SUPP from './supplements.js';
 import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, isShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, MEALS, RAMADAN_MEALS, labelOf, EXTRAS, PROTEIN_IDEAS } from './foodquick.js';
@@ -92,10 +92,12 @@ export function initFood(c) {
   $('#foodPlan').onclick = onPlanClick;
   $('#foodSupp') && ($('#foodSupp').onclick = e => { const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; ctx.persist(); renderSupp(); });
   $('#foodMemory') && ($('#foodMemory').onclick = e => {
+    const ur = e.target.closest('[data-unrestrict]');
+    if (ur) { const [k, x] = ur.dataset.unrestrict.split(':'), r = F().restrict || {}; const key = k === 'a' ? 'avoid' : 'noTags'; r[key] = (r[key] || []).filter(y => y !== x); if (F().plan && !F().plan.byCoach && N.targets(ctx.S.profile)) F().plan = personalPlan(F().planAnswers || freshAnswers(), N.targets(ctx.S.profile), F().plan.seed || 0); ctx.persist(); renderFood(); return; }
     const u = e.target.closest('[data-undislike]');
     if (u) { F().dislikes = (F().dislikes || []).filter(d => d.key !== u.dataset.undislike); ctx.persist(); renderFood(); return; }
     if (e.target.closest('[data-memforget]') && (typeof confirm !== 'function' || confirm('Forget what QK has learned about your food? Your food diary stays.'))) {
-      F().memEvents = []; F().dislikes = []; F().memSince = Date.now(); ctx.persist(); renderFood(); ctx.toast('QK starts learning afresh from today');
+      F().memEvents = []; F().dislikes = []; F().restrict = { avoid: [], noTags: [] }; F().memSince = Date.now(); ctx.persist(); renderFood(); ctx.toast('QK starts learning afresh from today');
     }
   });
   // Typing waits for a short pause before searching, so each letter doesn't redo the whole search (QK's phone, 2026-11-30: lag).
@@ -239,7 +241,7 @@ function personalPlan(a, t, seed = 0) {
   // Their own day (told to Muhammad): meals get clock times and the carbs move towards training. A day shape passed
   // in (a meal out) wins over this.
   const day = ctx.S.profile?.routine, timing = !a.shape && day?.wake != null ? FT.schedule(day, splitFor(a.meals || 4), t, +ctx.S.profile.weightKg || null) : null;
-  a = { ...a, refuse: refuseFrom((F().dislikes || []).map(d => d.key)) }; // never a food they said they don't eat
+  a = { ...withRestrictions(a), refuse: refuseFrom((F().dislikes || []).map(d => d.key)) }; // never a food they said they don't eat, nor an allergy
   const plan = makePlan(timing ? { ...a, shape: timing.shape } : a, t, seed); if (!plan) return plan;
   if (timing) { plan.timing = { meals: timing.meals, notes: timing.notes, fluids: timing.fluids, training: timing.training }; plan.answers = { ...plan.answers, shape: undefined }; }
   const mem = memory();
@@ -250,7 +252,7 @@ function personalPlan(a, t, seed = 0) {
 function planSwaps(mi) {
   const plan = F().plan, m = plan?.meals?.[mi], cur = m?.options?.[0]; if (!cur) return [];
   const t = N.targets(ctx.S.profile), cands = [...m.options.slice(1)];
-  const a = F().planAnswers || DEFAULT_ANSWERS, mem = memory();
+  const a = { ...withRestrictions(F().planAnswers || DEFAULT_ANSWERS), refuse: refuseFrom((F().dislikes || []).map(d => d.key)) }, mem = memory();
   for (let seed = 1; seed <= 6 && t; seed++) cands.push(...(makePlan(a, t, (plan.seed || 0) + seed)?.meals.find(x => x.name === m.name)?.options || []));
   // Compared with the meal's target (what the plan aims for), so an option that undershoots doesn't rule out good swaps.
   const ref = { title: cur.title, total: m.target || cur.total };
@@ -271,14 +273,26 @@ function addDislikes(list) {
   if (added.length && F().plan && !F().plan.byCoach) { const mem = memory(); for (const m of F().plan.meals) m.options = MEM.rankOptions(mem, m.name, m.options); }
   return added;
 }
+/** Allergies and whole kinds of food they said no to, from anything they told QK (plan or Muhammad). Kept, shown under
+ *  "What QK has learned", and applied to every plan and swap (QK, 2026-11-30: "factoring everything in"). */
+const LABEL = { dairy: 'Dairy (lactose)', gluten: 'Gluten (wheat)', nuts: 'Nuts', egg: 'Eggs', chicken: 'Chicken', fish: 'Fish', beef: 'Beef', mutton: 'Mutton' };
+function addRestrictions(text) {
+  const r = (F().restrict ||= { avoid: [], noTags: [] }), added = [];
+  for (const x of allergiesIn(text)) if (!r.avoid.includes(x)) { r.avoid.push(x); added.push(LABEL[x] || x); }
+  for (const x of kindsRefused(text)) if (!r.noTags.includes(x) && !r.avoid.includes(x)) { r.noTags.push(x); added.push(LABEL[x] || x); }
+  return added;
+}
+const withRestrictions = a => { const r = F().restrict || {}; return { ...a, avoid: [...new Set([...(a.avoid || []), ...(r.avoid || [])])], noTags: [...new Set([...(a.noTags || []), ...(r.noTags || [])])] }; };
 /** The "What QK has learned" card. */
 function renderMemory() {
   const box = $('#foodMemory'); if (!box) return;
   const sm = MEM.summary(memory(), [...new Set([...(F().plan?.meals || []).map(m => m.name), 'Breakfast', 'Lunch', 'Snack', 'Dinner'])]);
-  const fav = Object.entries(sm.fav), none = !fav.length && !sm.dislikes.length;
+  const r = F().restrict || {}, cant = [...(r.avoid || []).map(x => ['a', x]), ...(r.noTags || []).map(x => ['k', x])];
+  const fav = Object.entries(sm.fav), none = !fav.length && !sm.dislikes.length && !cant.length;
   box.innerHTML = `<div class="card-head"><b>What QK has learned about you</b><span class="muted small">${sm.days ? `from ${sm.days} day${sm.days > 1 ? 's' : ''} of food` : ''}</span></div>
     ${none ? '<p class="muted small" style="margin:0">Log your meals for a few days and QK learns what you like. Your plan, swaps and suggestions then follow your taste. It all stays on this phone.</p>' : ''}
     ${fav.map(([meal, list]) => `<div class="mem-row"><span class="eyebrow">${esc(tr(meal))}</span><span class="small">${list.map(f => `${esc(f.name)} <span class="muted">×${f.n}</span>`).join(', ')}</span></div>`).join('')}
+    ${cant.length ? `<div class="mem-row"><span class="eyebrow">Kept out of your plan</span><div class="chips-wrap">${cant.map(([k, x]) => `<button type="button" class="mchip" data-unrestrict="${k}:${esc(x)}" aria-label="Allow ${esc(LABEL[x] || x)} again">${esc(k === 'a' ? (LABEL[x] || x) + ' · allergy' : 'All ' + (LABEL[x] || x).toLowerCase())} ✕</button>`).join('')}</div></div>` : ''}
     ${sm.dislikes.length ? `<div class="mem-row"><span class="eyebrow">You don't eat</span><div class="chips-wrap">${sm.dislikes.map(d => `<button type="button" class="mchip" data-undislike="${esc(d.key)}" aria-label="Remove ${esc(d.name)} from the don't-eat list">${esc(d.name)} ✕</button>`).join('')}</div></div>` : ''}
     ${sm.skipped.length ? `<p class="muted small" style="margin:0">You keep swapping away ${sm.skipped.map(x => `${esc(x.title)} (${esc(x.meal.toLowerCase())})`).join(', ')}, so QK stopped leading with ${sm.skipped.length > 1 ? 'them' : 'it'}.</p>` : ''}
     ${none ? '' : '<button type="button" class="linkbtn" data-memforget>Forget what QK learned</button>'}`;
@@ -351,12 +365,16 @@ function planFromWords(text, t = N.targets(ctx.S.profile)) {
   if (answers.budget === 'tight') ctx.S.profile.foodBudget = 'tight';
   { const said = String(text).toLowerCase(), named = id => said.includes((LIKE_LABELS[id] || id).toLowerCase()) || said.includes(id.toLowerCase()), loc = localise(answers);
     for (const k of Object.keys(answers.likes)) answers.likes[k] = answers.likes[k].filter(id => loc.likes[k].includes(id) || named(id)); }
-  addDislikes(refusedFoods(text));
+  addDislikes(refusedFoods(text)); addRestrictions(text);
   F().planAnswers = answers; F().plan = personalPlan(answers, t, nextSeed()); F().planHeard = heard; planDraft = null; ctx.persist();
   return { heard, plan: F().plan };
 }
 /** For Muhammad: "I don't like daal" → remembered; the plan stops suggesting it. Returns the names added. */
-export function chatDislike(text) { const added = addDislikes(refusedFoods(text)); if (added.length) { ctx.persist(); renderFood(); } return added; }
+export function chatDislike(text) {
+  const added = [...addRestrictions(text), ...addDislikes(refusedFoods(text))];
+  if (added.length) { if (F().plan && !F().plan.byCoach && N.targets(ctx.S.profile)) F().plan = personalPlan(F().planAnswers || freshAnswers(), N.targets(ctx.S.profile), F().plan.seed || 0); ctx.persist(); renderFood(); }
+  return added;
+}
 /** For Muhammad's notes: their usual food at the meal now (3+ times), if they haven't logged that meal today. */
 export function chatUsual() {
   const meal = nowMeal(), today = N.dayTotals(F().log, Date.now()).items.some(e => e.meal === meal);
@@ -423,7 +441,7 @@ export function renderFood() {
         <span class="r data">${fmt(e.kcal)}</span></button>
         <button type="button" class="linkbtn del" data-del="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button></div>`).join('')
       + (extras.length ? `<div class="extras"><span class="small muted">${tr('Anything else?')}</span><div class="chips-scroll">${extras.map(x => `<button type="button" class="mchip" data-extra="${x.id}|${esc(m)}">${esc(tr(x.label))}</button>`).join('')}</div></div>` : '');
-  }).join('') : `<p class="muted small" style="margin:0">${today ? 'Nothing logged yet. Snap your meal, or search a dish or a place.' : `Nothing logged for ${esc(dayName(viewDays))}. Anything you add now goes on this day.`}</p>`)
+  }).join('') : `<p class="muted small" style="margin:0">${today ? 'Nothing logged yet. Say what you ate, or search a dish or a place.' : `Nothing logged for ${esc(dayName(viewDays))}. Anything you add now goes on this day.`}</p>`)
     + (today ? plannedRows(meals) : '')
     + (!today ? `<div class="day-tools">${L.length ? '<button type="button" class="ghost" data-copy="">Copy this whole day to today</button>' : ''}
       <label class="cc-toggle small"><input type="checkbox" id="dayIncomplete" ${F().incomplete?.[dayKeyOf(viewT())] ? 'checked' : ''}> I didn't log everything this day (leave it out of my averages)</label></div>` : '');

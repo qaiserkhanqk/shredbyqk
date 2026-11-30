@@ -57,7 +57,7 @@ check('women with little iron-rich food → iron advice mentions chai timing (fo
 
 // Too few days → no judgement, just encouragement.
 const few = weekReport({ log: [E(0, 'chicken_karahi'), E(0, 'roti', { servings: 2 })], profile, now: NOW });
-check('under 3 full days → no report yet, friendly line', !few.enough && /Snap your meals/.test(few.line));
+check('under 3 full days → no report yet, friendly line', !few.enough && /Log your meals/.test(few.line));
 check('half-logged days are not counted as days', weekReport({ log: [E(1, 'chai'), E(2, 'chai'), E(3, 'chai')], profile, now: NOW }).logged === 0);
 
 // Weight trend and real maintenance.

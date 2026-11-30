@@ -297,6 +297,17 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodPlan [data-plan=new]');
   check('"Show me other options" keeps the plan', (await p.$$('#foodPlan .plan-meal')).length === 4);
   await p.click('#foodPlan [data-plan=edit]');
+  // QK's phone, 2026-11-30: "I don't like eggs… yogurt… lactose intolerant… allergic to gluten" must all show under
+  // "What QK has learned" and shape the plan.
+  await p.fill('#planVoiceText', "I don't like eggs. I like chicken breast and chicken tikka. I don't like yogurt. I am lactose intolerant. I am allergic to gluten.");
+  await p.click('#foodPlan [data-plan=voice]'); await p.waitForTimeout(400);
+  const memT = await p.innerText('#foodMemory'), planT = (await p.innerText('#foodPlan')).replace(/QK heard:[^\n]*/, '');
+  check('learned: gluten and dairy allergies, all eggs, yogurt', /Gluten.*allergy/i.test(memT) && /Dairy.*allergy/i.test(memT) && /All eggs/i.test(memT) && /Dahi/i.test(memT), memT.slice(0, 400));
+  check('plan: no eggs, dairy or wheat', !/\b(egg|anda|dahi|yogurt|raita|milk|lassi|paneer|roti|paratha|naan|bread|chapati)\b/i.test(planT), planT.slice(0, 600));
+  // Back to the earlier answers for the checks that follow (and the allergies off again from the learned card).
+  for (const b of await p.$$('#foodMemory [data-unrestrict]')) await b.click().catch(() => {});
+  await p.click('#foodPlan [data-plan=edit]'); await p.fill('#planVoiceText', 'subah anda paratha aur chai, dopehar ko chawal aur daal, beef nahi khata, 3 meals'); await p.click('#foodPlan [data-plan=voice]'); await p.waitForTimeout(300);
+  await p.click('#foodPlan [data-plan=edit]');
   check('answers can be changed', /Meals a day/.test(await p.textContent('#foodPlan')) && (await p.$eval('#foodPlan [data-pdiet=nobeef]', el => el.classList.contains('on'))));
   await p.click('#foodPlan [data-plan=cancel]');
   // Weight graph over years, and the two-weekly check-in.

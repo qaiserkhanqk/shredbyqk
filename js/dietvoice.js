@@ -31,6 +31,20 @@ const negated = (text, re) => {
  * What the client said, as diet plan answers.
  * @returns {{answers: object, heard: string[]}} the answers (on top of the defaults) and what QK understood, in plain words
  */
+/** Allergies and intolerances said in a sentence: plan tags ('dairy', 'gluten', 'nuts', 'egg'). */
+export function allergiesIn(text) {
+  const t = String(text || '').toLowerCase(), av = [];
+  if (/lactose|dairy|milk allergy|doodh (?:se )?(?:allergy|nahi)|دودھ/.test(t)) av.push('dairy');
+  if (/gluten|celiac|coeliac|wheat allergy|gandum/.test(t)) av.push('gluten');
+  if (/nut allergy|allergic to nuts|nuts? (?:se )?allergy|no nuts/.test(t)) av.push('nuts');
+  if (/egg allergy|allergic to eggs?|no eggs|anday? nahi|ande nahi/.test(t)) av.push('egg');
+  return av;
+}
+/** Whole kinds of food they said no to ("I don't like chicken" = no chicken dish at all): plan tags. */
+export function kindsRefused(text) {
+  const t = String(text || '').toLowerCase().replace(/\s+/g, ' ');
+  return ['chicken', 'fish', 'beef', 'mutton', 'eggs'].filter(k => WORDS[k] && negated(t, WORDS[k])).map(k => (k === 'eggs' ? 'egg' : k));
+}
 export function prefsFromText(text) {
   const t = String(text || '').toLowerCase().replace(/\s+/g, ' ');
   const a = structuredClone(DEFAULT_ANSWERS), heard = [];
@@ -40,11 +54,7 @@ export function prefsFromText(text) {
   else if (negated(t, WORDS.beef)) a.diet = 'nobeef';
   if (a.diet !== 'all') heard.push({ nobeef: 'no beef', whitemeat: 'chicken and fish only', eggetarian: 'vegetarian, eggs are fine', veg: 'vegetarian' }[a.diet]);
   // Allergies and foods they can't have
-  const av = new Set();
-  if (/lactose|dairy|milk allergy|doodh (?:se )?(?:allergy|nahi)|دودھ/.test(t)) av.add('dairy');
-  if (/gluten|celiac|coeliac|wheat allergy|gandum/.test(t)) av.add('gluten');
-  if (/nut allergy|allergic to nuts|nuts? (?:se )?allergy|no nuts/.test(t)) av.add('nuts');
-  if (/egg allergy|allergic to eggs?|no eggs|anday? nahi|ande nahi/.test(t)) av.add('egg');
+  const av = new Set(allergiesIn(t));
   a.avoid = [...av]; if (av.size) heard.push(`can't have: ${[...av].join(', ')}`);
   // Where they shop and budget
   if (/\b(pakistan|karachi|lahore|islamabad|rawalpindi|peshawar|faisalabad|multan|quetta|sialkot|hyderabad)\b|پاکستان/.test(t)) { a.where = 'pk'; heard.push('shopping in Pakistan'); }
@@ -58,7 +68,7 @@ export function prefsFromText(text) {
   const refused = Object.keys(WORDS).filter(k => negated(t, WORDS[k]));
   // "I don't like chicken" means no chicken dish at all (karahi, tikka, boti), not just the plain chicken pick
   // (QK's phone, 2026-11-30: chicken tikka still came at lunch).
-  a.noTags = refused.filter(k => ['chicken', 'fish', 'beef', 'mutton', 'eggs'].includes(k)).map(k => (k === 'eggs' ? 'egg' : k));
+  a.noTags = kindsRefused(t);
   for (const kind of Object.keys(LIKES)) {
     const mine = LIKES[kind].filter(id => said.includes(id));
     // Two or more for this meal: use theirs. One: add it to the usual picks. None: the usual picks.
@@ -84,4 +94,4 @@ export function refusedFoods(text) {
   return [...ids].map(id => ({ id, key: `${FOODS[id].ref.t}:${FOODS[id].ref.id}`, name: FOODS[id].name }));
 }
 /** "I don't like…" / "…nahi pasand": a message that tells QK what not to suggest. */
-export const saysDislike = text => /\b(don'?t|do not|never) (like|eat|want)|\bhate\b|\bnot a fan\b|nahi pasand|pasand nahi|nahi khata|nahi khati|نہیں کھاتا|پسند نہیں|पसंद नहीं|नहीं खाता/i.test(String(text || ''));
+export const saysDislike = text => /lactose|gluten|allerg|intoleran|celiac|coeliac|\b(don'?t|dont|do not|never) (like|eat|want)|\bhate\b|\bnot a fan\b|nahi pasand|pasand nahi|nahi khata|nahi khati|نہیں کھاتا|پسند نہیں|पसंद नहीं|नहीं खाता/i.test(String(text || ''));

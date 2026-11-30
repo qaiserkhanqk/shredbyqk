@@ -102,7 +102,7 @@ export function weekReport(o) {
   const steps = avgSteps(o.steps || {}, keys);
   const report = { days: keys, logged: n, trained: trainDays.size, avg: A, week, target: t, goal, trend, water: { avg: waterAvg, okDays: waterOk, goal: waterGoal(kg) }, steps, wins: [], focus: [], notes: [], enough: n >= 3 };
   if (!report.enough) {
-    report.line = n ? `${n} full day${n > 1 ? 's' : ''} logged so far. Snap your meals for a few more days and QK will read your week.` : 'Snap your meals this week and QK will read your week for you.';
+    report.line = n ? `${n} full day${n > 1 ? 's' : ''} logged so far. Log your meals for a few more days and QK will read your week.` : 'Log your meals this week and QK will read your week for you.';
     return report;
   }
 
