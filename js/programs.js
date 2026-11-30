@@ -90,7 +90,7 @@ export const PROGRAMS = [
     // while fresh, then core multi-joint strength lifts, then assistance. Power: 3–5 reps (multiple-effort) at ~75–90%
     // of 1RM; strength: ≤6 reps at ≥85%; 2–5 min rest on the main lifts.
     id: 'powerStrength', name: 'Power & Strength', goal: 'Athletic power', level: 'Intermediate', days: 4, weeks: 8,
-    tagline: 'Cleans, snatches and jumps first. Then squat, deadlift, press, pull. Programmed the way strength coaches train athletes.',
+    tagline: 'Cleans, snatches and jumps first. Then squat, deadlift, press, pull.',
     method: 'Each day starts with an explosive lift while you are fresh (3 fast reps, never to failure), then a heavy compound lift (4–6 reps), then assistance work. Long rests on the main lifts so every rep is fast and clean. The camera checks your clean and snatch positions.',
     plan: [
       d('Lower power', 'Power clean, jump, squat', [['yPowerClean', 5, '3', 180, 'Power first, while fresh. Fast and crisp, stop before it gets slow'], ['yFrontBoxJump', 3, '3', 120, 'Step down, don\'t jump down'], ['squat', 4, '4', 180], ['rdl', 3, '6', 120], ['pallof', 3, '10/side', 45]]),

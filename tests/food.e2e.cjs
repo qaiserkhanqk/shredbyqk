@@ -408,6 +408,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#chatText', "I'm an athlete, I play cricket and I'm a fast bowler"); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
   check('PA: Muhammad sets the sport plan up himself and says so', /Done/.test(await p.textContent('#chatThread')) && /Fast bowler/.test(await p.textContent('#chatThread')) && /^ath-cricket-fast/.test(await p.evaluate(() => window.__shred.S.program?.id || '')), (await p.textContent('#chatThread')).slice(-260));
   check('PA: one tap to start today\'s session, or change it', /Start today's session/.test(await p.textContent('#chatThread')) && /Change/.test(await p.textContent('#chatThread')));
+  // Muhammad knows who he's talking to, even on "hi" (QK, 2026-11-30): this client is now a cricket fast bowler.
+  await p.fill('#chatText', 'salam Muhammad'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
+  { const th = await p.textContent('#chatThread');
+    check('PA: "salam" gets Wa alaikum salam, their sport and the Performance Lab', /Wa alaikum salam/.test(th.slice(-400)) && /Cricket/.test(th.slice(-400)) && /Performance Lab/.test(th.slice(-300)), th.slice(-300)); }
   check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.getAttribute('#chatFab', 'aria-label')));
   await p.fill('#chatText', 'میرے گھٹنے میں درد ہے'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   check('Urdu in → Urdu handover', /آپ کو خود جواب دیں گے/.test(await p.textContent('#chatThread')));

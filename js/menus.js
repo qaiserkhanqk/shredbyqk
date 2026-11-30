@@ -23,6 +23,10 @@ import { PSH_PLACES } from './places-psh.js';
 import { ASIAN_PLACES } from './places-asian.js';
 import { CHAINS2, CHAIN_ITEMS_MORE } from './places-chains2.js';
 import { KHI3_PLACES } from './places-khi3.js';
+import { KHI4_PLACES } from './places-khi4.js';
+import { LHE4_PLACES } from './places-lhe4.js';
+import { PK2_PLACES } from './places-pk2.js';
+import { ISB3_PLACES } from './places-isb3.js';
 import { LHE3_PLACES } from './places-lhe3.js';
 import { DXB2_PLACES } from './places-dxb2.js';
 import { HALAL_PLACES } from './places-halal.js';
@@ -135,7 +139,7 @@ function buildPlaces() {
   const chains = [...PLACES, ...CHAINS2.filter(c => !PLACES.some(p => key(p.name) === key(c.name)))];
   const byChain = new Map(chains.map(c => [key(c.name), c]));
   const out = new Map();
-  for (const p of [...LOCAL_PLACES, ...ISB_PLACES, ...ISB2_PLACES, ...LHE_PLACES, ...LHE2_PLACES, ...LHE3_PLACES, ...KHI_PLACES, ...KHI2_PLACES, ...KHI3_PLACES, ...PSH_PLACES, ...ASIAN_PLACES]) {
+  for (const p of [...LOCAL_PLACES, ...ISB_PLACES, ...ISB2_PLACES, ...ISB3_PLACES, ...LHE_PLACES, ...LHE2_PLACES, ...LHE3_PLACES, ...LHE4_PLACES, ...KHI_PLACES, ...KHI2_PLACES, ...KHI3_PLACES, ...KHI4_PLACES, ...PSH_PLACES, ...PK2_PLACES, ...ASIAN_PLACES]) {
     const ch = byChain.get(key(p.name));
     if (ch && CHAINS2.includes(ch)) { ch.items = mergeItems(ch.items, p.items); ch.cities = [...new Set([...(ch.cities || []), p.city])]; continue; }
     const k = key(p.name) + '|' + p.city;

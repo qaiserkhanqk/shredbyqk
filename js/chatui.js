@@ -75,6 +75,8 @@ export function initChat(x) {
   $('#chatSpeak').onchange = e => { X.S.chatSpeak = e.target.checked; X.persist(); if (e.target.checked) { const last = [...rows].reverse().find(r => r.sender !== 'client'); if (last) play(last); } };
   $('#chatThread').onclick = e => {
     const g = e.target.closest('[data-chatgo]'); if (g) { closeChat(); X.go?.(g.dataset.chatgo); return; }
+    const pa = e.target.closest('[data-chatpa]');
+    if (pa) { const [id, i] = pa.dataset.chatpa.split('|'), r = rows.find(x => String(x.id) === id), act = r?.acts?.[+i]; if (!act) return; closeChat(); X.paDo?.(act.a); return; }
     const ac = e.target.closest('[data-chatact]'), fx = e.target.closest('[data-chatfix]');
     if (ac || fx) {
       const r = rows.find(x => String(x.id) === (ac || fx).dataset[ac ? 'chatact' : 'chatfix']); if (!r?.act) return;
@@ -117,7 +119,7 @@ export async function checkReplies() {
 function render() {
   const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${botName()}</span>` : '';
   const body = $('#chatThread');
-  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
+  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
     : `<p class="muted small chat-empty">Ask anything about your food, training or plan, in any language. Type, or tap 🎤 and talk. Anything about pain, injuries, medicine or payments goes straight to ${esc(coachName())}.</p>`;
   const last = rows[rows.length - 1], waiting = Date.now() < waitUntil && last?.sender === 'client';
   // No reply yet (the server is busy or down): the message is safe, and QK sees every chat.
@@ -185,6 +187,18 @@ async function send() {
   }
   // Everyday requests answered on the phone (js/assist.js): log food, today's workout, what to eat, how am I doing.
   let nav = null;
+  // Muhammad reads who they are first (js/pa.js): a "hi" gets their day; "I'm an athlete" gets the sport question and the
+  // Performance Lab; coming back from injury gets Rehab (and QK still sees the message: it stays flagged).
+  if (X.triage) {
+    let tr0 = null; try { tr0 = X.triage(text, replyLang(text) === 'en' ? 'en' : 'roman'); } catch (e) { console.warn('pa', e); }
+    if (tr0) {
+      const flag = needsQK(text); if (flag) mine.flagged = flag;
+      rows.push(mine, { id: 'pa' + Date.now(), sender: 'assistant', body: tr0.reply, acts: tr0.acts, created_at: new Date().toISOString() });
+      if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
+      if (live() && flag) { try { await X.cloud.sendChat(mine.body, X.S.cloud.coachId); } catch {} }
+      return render();
+    }
+  }
   // "I'm an athlete, I play cricket, I'm a fast bowler": Muhammad sets the plan up himself (js/pa.js).
   if (!needsQK(text) && X.sport) {
     let done = null; try { done = X.sport(text, replyLang(text) === 'en' ? 'en' : 'roman'); } catch (e) { console.warn('pa', e); }

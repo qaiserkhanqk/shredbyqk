@@ -57,6 +57,26 @@ export const SPORT_TESTS = {
 };
 export const testsFor = sport => (SPORT_TESTS[sport] || '').split(' ').filter(Boolean);
 
+/* ---------- Quick check (QK, 2026-11-30: "9 tests… most people won't do this; make it easy, results still top class") ----------
+   3 tests that need no cones, no partner, no track and no audio, chosen for the qualities this position needs most, plus
+   3 questions for what can't be tested indoors (speed, turning, fitness). Self-ratings are labelled and count half. */
+export const EASY = ['cmj', 'slHop', 'hops', 'sidePlank', 'pushups', 'deadHang', 'copenhagen'];
+export function quickTestsFor(sport, role, n = 3) {
+  const w = weightsFor(sport, role);
+  return testsFor(sport).filter(id => EASY.includes(id))
+    .sort((a, b) => ((w[TESTS[b].quality] || 0) - (w[TESTS[a].quality] || 0)) || EASY.indexOf(a) - EASY.indexOf(b)).slice(0, n);
+}
+export const SELF_Q = {
+  speed: 'Your top sprinting speed, compared with players at your level?',
+  agility: 'How quickly you stop, turn and go again, compared with players at your level?',
+  aerobic: 'How well you keep sprinting late in a game, compared with players at your level?',
+};
+export const SELF_A = [['Slower than most', 25], ['About average', 50], ['Faster than most', 72], ['Among the best', 88]];
+/** Which self-rating questions this position gets (the qualities it needs that the quick tests can't measure). */
+export const selfQsFor = (sport, role) => Object.keys(SELF_Q).filter(q => (weightsFor(sport, role)[q] || 0) >= 2);
+/** quick unless they chose the full combine (or already did tests outside the quick ones). */
+export const modeOf = c => c.mode || (Object.keys(c.results || {}).some(id => c.results[id] != null && !quickTestsFor(c.sport, c.role).includes(id)) ? 'full' : 'quick');
+
 // Position weights, keyed sport:role (role ids from athletes.js). 3 = key quality, 0/absent = not weighted.
 const w = s => Object.fromEntries(s.split(' ').map(p => { const [k, v] = p.split(':'); return [k, +v]; }));
 export const WEIGHTS = {
@@ -136,17 +156,22 @@ export const bandName = s => s == null ? '–' : s >= 90 ? 'Elite' : s >= 70 ? '
  * @param c { sport, role, sex: 'm'|'f', age, results: { testId: {value} | {L,R} } }
  */
 export function profile(c) {
-  const tests = testsFor(c.sport), weights = weightsFor(c.sport, c.role);
+  const mode = modeOf(c), tests = mode === 'full' ? testsFor(c.sport) : quickTestsFor(c.sport, c.role), weights = weightsFor(c.sport, c.role);
   const youth = c.age > 0 && c.age < 16;
   const qualities = tests.map(id => {
     const t = TESTS[id], value = valueOf(id, c.results?.[id]);
     return { test: id, quality: t.quality, value, score: youth ? null : scoreTest(id, value, c.sex), weight: weights[t.quality] || 0 };
   });
+  // Self-ratings fill in what the quick tests can't measure: labelled, and half the weight of a measured result.
+  if (mode === 'quick' && !youth) for (const q of selfQsFor(c.sport, c.role)) {
+    const a = c.self?.[q]; if (a == null || qualities.some(x => x.quality === q && x.value != null)) continue;
+    qualities.push({ test: 'self_' + q, quality: q, value: SELF_A[a][0], score: SELF_A[a][1], weight: (weights[q] || 0) / 2, self: true });
+  }
   const ranked = qualities.filter(q => q.score != null && q.weight > 0).map(q => ({ ...q, gap: q.weight * (100 - q.score) })).sort((a, b) => b.gap - a.gap);
   const asym = qualities.find(q => q.test === 'slHop' && q.value != null && q.value > 15);
   if (asym && !youth) { const i = ranked.findIndex(q => q.test === 'slHop'); if (i > 0) ranked.unshift(...ranked.splice(i, 1)); }
   return {
-    tests, qualities, youth, done: qualities.filter(q => q.value != null).length, total: tests.length,
+    mode, tests, qualities, youth, done: qualities.filter(q => q.value != null && !q.self).length, total: tests.length, selfQs: mode === 'quick' ? selfQsFor(c.sport, c.role) : [],
     limiter: ranked[0]?.gap > 0 ? ranked[0] : null,
     next: ranked.slice(1, 3).filter(q => q.gap > 0),
     strengths: qualities.filter(q => q.score >= 70).sort((a, b) => b.score - a.score).slice(0, 2),

@@ -28,7 +28,7 @@ import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
 import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
 import { analyseBodyMap, personalFor, explainBodyMap, fitLines } from './bodymap.js';
 import { BodyMapCoach } from './bmcoach.js';
-import { sportIntent, sportReply } from './pa.js';
+import { sportIntent, sportReply, isGreeting, athleteNoSport, rehabTalk, greetReply, athleteReply, rehabReply } from './pa.js';
 import { ProView } from './prolab.js';
 import { FormFX, drawDepthArc } from './fx.js';
 import { TrackHUD } from './hud.js';
@@ -1951,10 +1951,31 @@ function paSport(text, lang) {
   const d = programDay(), today = (d?.day?.items || d?.items || []).map(x => LIB[x[0]]?.name).filter(Boolean);
   return { reply: sportReply(it, { programName: activeProgram()?.name, today, lang }), act: { type: 'start' } };
 }
+// What Muhammad knows about this client before he answers anything, even "hi" (js/pa.js greetReply).
+function paCtx() {
+  const a = S.athlete && athletes.parseId(S.program?.id) ? S.athlete : null, sp = a && athletes.sportById(a.sport), r = a && athletes.roleOf(a.sport, a.role);
+  const rp = S.rehab?.active, c = rp && COND[rp.cond], ph = c?.phases?.[rp.phase];
+  const ac = assistCtx(), fd = ac.food;
+  return {
+    name: (S.profile.name || '').split(' ')[0], goal: S.profile.goal || '',
+    athlete: a && sp && r ? { label: `${sp.name} · ${r.name}, ${athletes.PHASES.find(p => p.id === a.phase)?.name.toLowerCase() || ''}`.replace(/, $/, '') } : null,
+    rehab: c && ph ? { name: c.name, phase: rp.phase + 1, phases: c.phases.length, phaseName: ph.name, painLimit: c.painLimit, today: ph.exercises.map(([id, rx]) => `${LIB[id]?.name || id} ${rx}`) } : null,
+    workout: ac.workout, food: fd?.target ? { kcalLeft: Math.max(0, Math.round(fd.target.kcal - fd.eaten.kcal)), proteinLeft: Math.max(0, Math.round(fd.target.protein - fd.eaten.protein)) } : null,
+  };
+}
+/** Muhammad's first look at a message: a greeting, "I'm an athlete", or coming back from injury. null = not one of those. */
+function paTriage(text, lang) {
+  if (isGreeting(text)) return greetReply(paCtx(), lang, text);
+  if (athleteNoSport(text)) return athleteReply(lang);
+  if (rehabTalk(text) && !S.rehab?.active) return rehabReply(lang);
+  return null;
+}
+// Muhammad's buttons: start today, change the sport, or open a screen.
+function paDo(a) { if (a === 'start') return paStart(); if (a === 'sport') return paChange(); if (a?.startsWith('go:')) tab(a.slice(3)); }
 // Muhammad's Start and Change buttons.
 function paStart() { tab('today'); setTimeout(() => $('#nextBtn')?.click(), 250); }
 function paChange() { tab('train'); setTimeout(() => openAthlete('sport'), 250); }
-initChat({ sport: paSport, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+initChat({ sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 async function syncNow() {
   if (!cloud?.signedIn || !S.cloud?.coach || syncing || !navigator.onLine) return;
   syncing = true;
