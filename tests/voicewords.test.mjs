@@ -1,0 +1,20 @@
+// What QK's phone actually heard (2026-11-30), through the same Urdu → Roman step the app uses.
+// Run: node tests/voicewords.test.mjs
+import { hindiToRoman } from '../js/translit.js';
+import { parseMeal } from '../js/foodtext.js';
+import { prefsFromText } from '../js/dietvoice.js';
+let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
+const meal = t => { const p = parseMeal(hindiToRoman(t)); return { ids: p.items.map(i => `${i.opts.servings}×${i.ref.id}`), unknown: p.unknown }; };
+// A menu read out with no "aur": every food heard is logged, nothing invented.
+const menu = meal('वन्य हरित फ्रेंच टोस्ट तो पराठे लस्सी नमकीन लस्सी चाय फ्रेश');
+check('menu read out in one go: french toast, paratha, 2 lassi, chai', ['french_toast', 'paratha', 'salted_lassi', 'sweet_lassi', 'chai'].every(id => menu.ids.some(x => x.endsWith('×' + id))), JSON.stringify(menu));
+const long = meal('यार में चाहे खाना गया था भी वाहन मैंने दो पराठे खायें हैं एक कमा खाया उसके बाद मेरे भारी खाई है मैंने दो खाई है एक वो खाए टोस्ट खा एक चाय');
+check('"do parathe khayen": 2 parathas', long.ids.includes('2×paratha'), JSON.stringify(long));
+check('misheard words are asked about, not guessed (no lassi from "chahe", no behari boti from "bhari")', !long.ids.some(x => /lassi|behari/.test(x)), JSON.stringify(long));
+check('"wan nihari" = one nihari', meal('वन निहारी').ids.join() === '1×nihari');
+const said = t => prefsFromText(/[ऀ-ॿ]/.test(t) ? hindiToRoman(t) : t).heard.join(' | ');
+for (const t of ['मुझे अंडे पसंद नहीं हैं चिकन पसंद है मीठा पसंद है', 'मैं अंडे नहीं खाता मुझे चिकन और मिठाई पसंद है', 'आई डोंट लाइक एग्स आई लाइक चिकन आई लाइक स्वीट्स', "I don't like eggs, I like chicken, I like sweets"]) {
+  const h = said(t); check(`plan: "${t}" → likes chicken and sweets, not eggs`, /likes: .*chicken.*sweet/.test(h) && /not: eggs|can't have: egg/.test(h) && !/not: .*chicken/.test(h), h);
+}
+check('plan: "not a fan of daal" → not daal', /not: daal/.test(said('not a fan of daal')));
+console.log(fails ? `${fails} FAILED` : 'voicewords: all pass'); if (fails) process.exit(1);

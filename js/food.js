@@ -135,6 +135,9 @@ export function initFood(c) {
   };
   const snapIt = () => { if (!PHOTO_CONFIG.endpoint) return showNoEndpoint(); $('#foodPhoto').click(); };
   $('#foodPhotoBtn').onclick = snapIt;
+  // No photo server yet (docs/SERVER-SETUP-CHECKLIST.md): hide Snap rather than show a button that does nothing useful
+  // (QK's phone, 2026-11-30: "I'm tapping on it, but it's not working").
+  if (!PHOTO_CONFIG.endpoint) for (const id of ['#foodPhotoBtn', '#snapMeal']) { const b = $(id); if (b) b.hidden = true; }
   // From Today: switch to Food and open the camera in the same tap (browsers need the tap for the file picker).
   const sm = $('#snapMeal'); if (sm) sm.onclick = () => { $('.tabs [data-tab=food]').click(); snapIt(); };
   $('#foodPhoto').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) runPhoto(f); };

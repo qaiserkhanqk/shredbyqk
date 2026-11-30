@@ -45,7 +45,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.goto('https://shred.local/');
   await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('[data-focus=train]'); await p.click('[data-goal=muscle]'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); /* 2026-11-28 journey */
   await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
-  check('today: "Snap meal" quick button', await p.isVisible('#snapMeal'));
+  // No photo server yet: Snap is hidden rather than shown and useless (QK's phone, 2026-11-30).
+  check('today: "Snap meal" hidden until the photo server is set up', !(await p.isVisible('#snapMeal')));
   await p.click('.tabs [data-tab=progress]'); await p.click('#profileCard summary');
   await p.fill('#pHeight', '178'); await p.dispatchEvent('#pHeight', 'change');
 
