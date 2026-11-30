@@ -112,7 +112,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 
 
   // Type (or say) the whole meal
-  await p.fill('#foodSearch', 'do roti aur kfc zinger');
+  await p.fill('#foodSearch', 'do roti aur kfc zinger'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {}); // search runs at once, then at most every 160 ms while typing
   check('typed meal → one "Log this meal" card', await p.isVisible('#mealAddAll') && /KFC · Zinger Burger/.test(await p.textContent('#foodResults .meal-card')));
   await p.click('#mealAddAll');
   check('Add all logs every item', /KFC · Zinger Burger/.test(await p.textContent('#foodLog')) && /Roti \/ chapati/.test(await p.textContent('#foodLog')));
@@ -390,7 +390,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const th = await p.textContent('#chatThread');
   check('injury → "QK will reply to you himself. I\'ve forwarded your message"', /QK will reply to you himself\. I've forwarded your message to him/.test(th), th.slice(-160));
   await p.fill('#chatText', 'kitni roti kha sakta hoon?'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(1100);
-  check('other questions get an answer (preview says so)', /\(Preview\)/.test(await p.textContent('#chatThread')));
+  check('other questions get a real, warm answer (no "preview" or "once connected")', /Acha sawal hai/.test(await p.textContent('#chatThread')) && !/\(Preview\)|once your coach is connected/i.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-200));
   check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.textContent('#chatCard')));
   await p.fill('#chatText', 'میرے گھٹنے میں درد ہے'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   check('Urdu in → Urdu handover', /آپ کو خود جواب دیں گے/.test(await p.textContent('#chatThread')));

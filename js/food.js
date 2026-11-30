@@ -39,7 +39,16 @@ const dayKeyOf = t => { const x = new Date(t); return `${x.getFullYear()}-${Stri
 let ctx; // { S, persist, toast, rehab: () => bool }
 let cur = null; // the sheet: { mode: 'food'|'place', ref, opts, name, official, onSave, saveLabel }
 let fsCache = { q: '', list: [] }, fsTimer = null;
-let sugT = null, mealPending = null, aiExtra = null, pendingPhoto = null; // parsed sentence waiting for "Add all"
+/** Runs at once, then at most every `ms` while typing continues, and once more after the last letter. */
+function throttled(fn, ms = 160) {
+  let last = 0, t = null;
+  return () => {
+    const now = Date.now(); clearTimeout(t);
+    if (now - last >= ms) { last = now; fn(); } else t = setTimeout(() => { last = Date.now(); fn(); }, ms - (now - last));
+  };
+}
+const sugThrottled = throttled(() => renderSuggestions(), 180);
+let mealPending = null, aiExtra = null, pendingPhoto = null; // parsed sentence waiting for "Add all"
 let wRange = '3m', decision = null; // weight chart range; the check-in being answered
 let planDraft = null; // questionnaire answers being edited, or null when the plan is showing
 let snap = null; // the last photo added: { dataUrl, ids, unsure, unknown, setting }
@@ -89,8 +98,7 @@ export function initFood(c) {
     }
   });
   // Typing waits for a short pause before searching, so each letter doesn't redo the whole search (QK's phone, 2026-11-30: lag).
-  let typeT = null;
-  $('#foodSearch').oninput = () => { clearTimeout(typeT); typeT = setTimeout(renderResults, 160); };
+  $('#foodSearch').oninput = throttled(renderResults);
   $('#foodResults').onclick = e => {
     const m = e.target.closest('[data-menu]');
     if (m) { const [pid, i] = m.dataset.menu.split('|'); const place = allPlaces(F().places).find(p => p.id === pid); return openMenuItem(place, place.items[+i]); }
@@ -187,7 +195,7 @@ export function initFood(c) {
   $('#foodSheetBody').oninput = e => {
     if (e.target.id === 'fsGrams') { cur.opts.grams = Math.max(1, +e.target.value || 0); renderSheetResult(); }
     if (e.target.id === 'fsWeighed') { const g = +e.target.value; cur.weighedG = g > 0 ? g : null; if (g > 0) cur.opts.grams = g; else delete cur.opts.grams; renderSheetResult(); }
-    if (e.target.id === 'plItem' || e.target.id === 'plName') { clearTimeout(sugT); sugT = setTimeout(renderSuggestions, 180); }
+    if (e.target.id === 'plItem' || e.target.id === 'plName') sugThrottled();
     if (e.target.id === 'fsMenuKcal') { const k = +e.target.value; cur.official = k > 20 && k < 5000 ? menuOfficial(cur.ref, { ...cur.opts, servings: cur.opts.menuBase || 1 }, k) : null; renderSheetResult(); }
   };
   const p = ctx.S.profile;
