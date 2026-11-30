@@ -26,6 +26,7 @@ import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnost
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
 import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
 import { analyseBodyMap, personalFor, explainBodyMap, fitLines } from './bodymap.js';
+import { BodyMapCoach } from './bmcoach.js';
 import { FormFX, drawDepthArc } from './fx.js';
 import { TrackHUD } from './hud.js';
 import * as rewards from './rewards.js';
@@ -864,7 +865,7 @@ function setupLine(ex) {
   if (target && P.briefWeek !== wk) { const sum = brief.summary(planToday().filter(r => r.rx)); if (sum) target = ` New week. ${sum}` + target; P.briefWeek = wk; persist(); }
   const tips = (TIPS[ex.patternKey] || []).map(t => t[0]).join(' ');
   const heavy = LOADED.includes(ex.patternKey);
-  const safety = heavy && !saidBreathSafety ? (saidBreathSafety = true, ' ' + BREATHING.safety) : '';
+  const safety = ''; // QK, 2026-11-30: no health warnings spoken before a set.
   return `${ex.name}.${target} ${ex.setup} ${tips}${safety} ${heavy ? BREATHING.cue : 'Start when you\'re ready.'}`.replace(/\s+/g, ' ');
 }
 
@@ -1302,9 +1303,13 @@ function testFrame(px, ctx, t) {
   if (live.mode === 'bodymap' && live.source !== 'file') {
     const steps = cfg.steps(live.source === 'demo'), i = steps.filter(x => el >= x[0]).length - 1, [line, label] = BM_STEP[steps[i][1]];
     if (i !== live.step) { live.step = i; $('#liveTitle').textContent = `Step ${i + 1} of ${steps.length} · ${label}`; if (line) say(line, { id: 'bm_' + steps[i][1], priority: 'now' }); }
+    // Watches each step: counts the squats and hinges it asked for, and says "back into position" only when they're off.
+    live.bmCoach ||= new BodyMapCoach();
+    const ev = live.bmCoach.frame(px, steps[i][1], el, ctx.canvas.width, ctx.canvas.height);
+    if (ev) { say(ev.say, { id: ev.id, priority: ev.count ? 'now' : 'high' }); if (ev.count) live.bmCount = `${ev.count} done`; }
     $('#gProg').style.width = Math.min(100, el / (live.source === 'demo' ? BODYMAP_SECS : cfg.secs) * 100) + '%';
     if (el >= (live.source === 'demo' ? BODYMAP_SECS : cfg.secs)) return finishTest();
-    $('#gSteps').textContent = Math.round(el) + ' s';
+    $('#gSteps').textContent = live.bmCoach?.reps && live.bmCount ? live.bmCount : Math.round(el) + ' s';
     return;
   }
   if (live.source !== 'file') {

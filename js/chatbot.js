@@ -213,3 +213,44 @@ export function translatePrompt(english, clientText) {
 export function speechLang(text) {
   return { en: 'en-IN', roman: 'hi-IN', ur: 'ur-PK', ar: 'ar-AE' }[langOf(text)] || (/[ऀ-ॿ]/.test(text) ? 'hi-IN' : 'en-US');
 }
+
+/* ---------- Muhammad on the phone (no server yet, or the server can't be reached) ----------
+   QK's ask (2026-11-30): Muhammad must be warm and actually answer, never "once your coach is connected". Anything
+   medical or personal goes to QK (needsQK → handoverText). Everything else gets a real, short answer here. */
+const HELP = [
+  ['app', /\b(what can i do|what (does|can) (this|the) app|how (do i|to) use|guide me|help me|kya kar sakta|kya kar sakti|kya kya|app (kya|ka)|kaise use|samjhao|bata(o|en|ein)|features?)\b/i,
+    { en: n => `Of course${n}! Here's what you can do: log your food by talking or a photo on the Food page, train with the camera counting your reps and checking your form, track water and sleep, and your steps come in by themselves from Apple Health. Tell me your goal and I'll show you where to start.`,
+      roman: n => `Zaroor${n}! Aap yeh kar sakte hain: Food page par bol kar ya photo se khana log karein, Train mein camera aap ke reps ginta hai aur form check karta hai, paani aur neend track karein, aur steps Apple Health se khud aa jate hain. Apna goal batayein, main bataun ga kahan se shuru karein.` }],
+  ['food', /\b(log (my )?(food|meal)|what (should|can) i eat|diet|calories?|protein|khana|kya khaun|kya khaon|meal plan)\b/i,
+    { en: n => `Easy${n}: open Food, tap the mic and say what you ate, like "two roti and daal". I'll work out the calories and protein. Try to get some protein in every meal.`,
+      roman: n => `Asaan hai${n}: Food kholein, mic dabayein aur bolein kya khaya, jaise "do roti aur daal". Main calories aur protein nikal dun ga. Har khane mein thora protein zaroor rakhein.` }],
+  ['train', /\b(workout|train(ing)?|exercise|gym|reps?|sets?|camera|form|warzish|kasrat)\b/i,
+    { en: n => `Let's go${n}! Open Train, pick today's session and stand side-on to the camera. I'll count your reps and only speak up if your form slips.`,
+      roman: n => `Chalein${n}! Train kholein, aaj ka session chunein aur camera ke side par khare hon. Main reps ginun ga aur sirf tab bolun ga jab form ghalat ho.` }],
+  ['steps', /\b(steps?|walk(ing)?|chalna|qadam)\b/i,
+    { en: n => `Your steps come in by themselves from Apple Health${n}, so there's nothing to type. A short walk after meals is one of the easiest wins.`,
+      roman: n => `Aap ke steps Apple Health se khud aa jate hain${n}, kuch type nahi karna. Khane ke baad thori walk sab se asaan faida hai.` }],
+  ['water', /\b(water|paani|pani|hydrat\w*)\b/i,
+    { en: n => `Tap the water button each time you finish a glass${n}. Keep a bottle near you and it gets easy.`,
+      roman: n => `Har glass ke baad water button dabayein${n}. Paas bottle rakhein to asaan ho jata hai.` }],
+  ['sleep', /\b(sleep|neend|tired|thaka|thaki)\b/i,
+    { en: n => `Sleep is where the progress happens${n}. Aim for the same bedtime most nights, and keep the phone away for the last half hour.`,
+      roman: n => `Asal progress neend mein hoti hai${n}. Roz same time par sone ki koshish karein, aur sone se aadha ghanta pehle phone door rakhein.` }],
+  ['thanks', /\b(thanks?|thank you|shukriya|shukria|jazakallah|jazak allah)\b/i,
+    { en: n => `Anytime${n}! I'm here whenever you need me.`, roman: n => `Koi baat nahi${n}! Jab zaroorat ho main yahin hoon.` }],
+  ['hello', /\b(hi|hello|hey|salam|salaam|assalam\w*|aoa|kaise ho|kya haal|kia haal|how are you)\b/i,
+    { en: n => `Wa alaikum salam${n}! Good to hear from you. How are you feeling today, and what can I help with?`,
+      roman: n => `Wa alaikum salam${n}! Aap se baat kar ke acha laga. Aaj kaisa feel kar rahe hain, aur main kis cheez mein madad karun?` }],
+];
+/** Muhammad's reply when the server isn't there to answer. { body, topic, forQK } */
+export function offlineReply(text, { name = '', coachName = 'QK' } = {}) {
+  const reason = needsQK(text);
+  if (reason) return { body: handoverText(text, reason, coachName), topic: 'qk', forQK: reason };
+  const lang = langOf(text) === 'roman' || langOf(text) === 'ur' ? 'roman' : 'en';
+  const n = name ? ` ${name}` : '';
+  const hit = HELP.find(([, re]) => re.test(text));
+  if (hit) return { body: hit[2][lang](n), topic: hit[0] };
+  return { body: lang === 'roman'
+    ? `Shukriya batane ka${n}. Main ne yeh ${coachName} ko bhi dikha diya hai, woh dekh lein ge. Tab tak batayein, aaj khana, training ya kisi aur cheez mein madad chahiye?`
+    : `Thanks for telling me${n}. I've shown this to ${coachName} as well so he can look at it. Meanwhile, is there anything I can help with today: food, training, or something else?`, topic: 'other' };
+}

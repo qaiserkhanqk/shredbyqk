@@ -9,7 +9,8 @@ const CHAT = CFG.CHAT || {}; // an older cloud-config.js without CHAT still work
 import { PHOTO_CONFIG } from './foodphoto.js';
 import { getLang } from './food-ur.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
-import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge } from './chatbot.js';
+import { hindiToRoman } from './translit.js';
+import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply } from './chatbot.js';
 import { navIntent } from './journey.js';
 import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
 import { replyLang, slang, SLANG_KIND } from './assist-i18n.js';
@@ -133,7 +134,7 @@ function postNotes() {
 async function openChat() {
   open = true; $('#chatSheet').hidden = false; $('#chatCoachName').textContent = coachName();
   $('#chatNote').textContent = live() ? `${botName()}, ${coachName()}'s assistant, replies straight away, in your language, from what the app knows about you. ${coachName()} reads every chat and replies himself when it matters.`
-    : `Preview on this phone. Once you're connected to your coach, ${botName()}, QK's assistant, answers here straight away, in your language, and QK reads every chat.`;
+    : `${botName()}, QK's assistant, replies straight away. Anything medical or personal goes to QK, and he replies himself.`;
   try { await load(); } catch (e) { X.toast(`Couldn't load the chat: ${e.message}`); }
   rows.forEach(r => spoken.add(r.id)); // don't read out old messages on open
   postNotes();
@@ -216,7 +217,8 @@ function listen() {
   // js/listen.js: never stuck after the first use; sends when you stop talking.
   listenOnce({
     lang: $('#chatMicLang').value,
-    onText: text => { $('#chatText').value = [before, text].filter(Boolean).join(' '); },
+    // No iPhone listens in Urdu: it hears Hindi and writes Hindi letters, so Urdu and Punjabi come back as Roman Urdu.
+    onText: text => { if (/^(ur|pa)/.test($('#chatMicLang').value)) text = hindiToRoman(text); $('#chatText').value = [before, text].filter(Boolean).join(' '); },
     onError: () => X.toast('Couldn\'t hear that. Try again, or type it.'),
     onEnd: () => { btn.classList.remove('listening'); btn.setAttribute('aria-pressed', 'false'); if ($('#chatText').value.trim() && $('#chatText').value.trim() !== before) send(); },
   });
@@ -256,7 +258,8 @@ function demoReply(text) {
   setTimeout(() => {
     const all = store.get(DEMO_CHAT) || [], now = new Date().toISOString();
     all.push({ id: Date.now(), sender: 'client', body: text, created_at: now, ...(reason ? { flagged: reason } : {}) });
-    all.push({ id: Date.now() + 1, sender: 'assistant', body: reason ? handoverText(text, reason, 'QK') : isKnowledge(text) ? `(Preview) Once your coach is connected, I'll look up the latest research on this and answer with how strong the evidence is, the amount the studies used, who should avoid it, and the sources.` : `(Preview) Once your coach is connected, I'll answer this from your profile in QK's style, in your language. QK reads every chat.`, created_at: new Date().toISOString() });
+    const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK' });
+    all.push({ id: Date.now() + 1, sender: 'assistant', body: r.body, created_at: new Date().toISOString() });
     store.set(DEMO_CHAT, all.slice(-100)); rows = all; waitUntil = 0; render();
   }, 700);
 }

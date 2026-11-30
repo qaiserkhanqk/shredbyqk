@@ -7,6 +7,7 @@
 //  - Add a place: clients add their own dhaba or cart; each item is tied to a dish model.
 //  - Water taps, weigh-ins, and QK's weekly report (js/weekly.js).
 import * as N from './nutrition.js';
+import { hindiToRoman } from './translit.js';
 import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal } from './foodphoto.js';
 import { searchPlaces, allPlaces, itemNutrition, suggestDish } from './menus.js';
 import { weekReport, reportText, waterGoal, dayKey, fmtL, litres, WATER_UNIT_L } from './weekly.js';
@@ -828,7 +829,8 @@ function startVoice() {
   listen({
     lang,
     // Each piece of speech comes with a few guesses: keep the one that names the most foods.
-    onText: (text, final, alts) => { input.value = final && alts.length > 1 ? bestTranscript(alts) : text; renderResults(); },
+    // The iPhone writes Hindi words in Hindi letters ("घी"): the food list reads Roman Urdu ("ghee").
+    onText: (text, final, alts) => { alts = alts.map(hindiToRoman); input.value = final && alts.length > 1 ? bestTranscript(alts) : hindiToRoman(text); renderResults(); },
     onEnd: heard => {
       btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); renderResults();
       if (!heard) ctx.toast('Didn’t catch anything. Tap the mic and say it again.');

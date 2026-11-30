@@ -1,4 +1,5 @@
 // Desi nutrition engine and photo consensus. Run: node tests/nutrition.test.mjs
+const PURE_FAT = new Set(['ghee_tsp', 'butter_tsp']); // a spoon of ghee or butter on its own is nearly all fat
 const SAUCES = new Set(['toum']); // oil-based sauces are legitimately denser than any cooked dish
 const BLACK = new Set(['americano', 'cold_brew']); // black coffee is ~2 kcal/100 g
 import * as N from '../js/nutrition.js';
@@ -20,7 +21,7 @@ for (const d of N.DISHES) {
       if (Math.abs(atw - e.kcal) / e.kcal > 0.12) bad.push(`${d.id} atwater ${Math.round(atw)} vs ${Math.round(e.kcal)}`);
       // Energy density should be possible for cooked food (water-rich drinks to fried snacks).
       const per100 = e.kcal / e.grams * 100;
-      if (per100 < (BLACK.has(d.id) ? 1 : 5) || per100 > (SAUCES.has(d.id) ? 700 : 520)) bad.push(`${d.id} ${Math.round(per100)} kcal/100 g`);
+      if (per100 < (BLACK.has(d.id) ? 1 : 5) || per100 > (PURE_FAT.has(d.id) ? 900 : SAUCES.has(d.id) ? 700 : 520)) bad.push(`${d.id} ${Math.round(per100)} kcal/100 g`);
     }
     if (d.fat.home > d.fat.restaurant || d.fat.restaurant > d.fat.shaadi) bad.push(d.id + ' fat order');
   } catch (e) { bad.push(d.id + ': ' + e.message); }

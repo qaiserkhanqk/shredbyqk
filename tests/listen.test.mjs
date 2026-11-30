@@ -1,0 +1,28 @@
+// Voice: the iPhone app's own recogniser is used when present, and nothing gets stuck. Run: node tests/listen.test.mjs
+import * as L from '../js/listen.js';
+let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function fakeNative({ fail } = {}) {
+  const ls = {}, calls = [];
+  return { calls, emit: (ev, d = {}) => (ls[ev] || []).forEach(f => f(d)),
+    addListener: (ev, fn) => { (ls[ev] ||= []).push(fn); return Promise.resolve({ remove: () => { ls[ev] = (ls[ev] || []).filter(x => x !== fn); } }); },
+    listen: o => { calls.push(['listen', o.lang]); return fail ? Promise.reject(new Error(fail)) : Promise.resolve({ lang: o.lang }); },
+    stop: () => { calls.push(['stop']); return Promise.resolve(); } };
+}
+globalThis.Capacitor = { isNativePlatform: () => true, Plugins: { Speech: fakeNative() } };
+const P = globalThis.Capacitor.Plugins.Speech;
+check('in the store app, voice is available through the phone\'s own recogniser', L.canListen());
+let text = '', ended = null;
+L.listen({ lang: 'en-IN', onText: t => { text = t; }, onEnd: h => { ended = h; } }); await wait(10);
+check('asks the phone to listen in the language given', P.calls[0]?.[0] === 'listen' && P.calls[0][1] === 'en-IN' && L.listening());
+P.emit('partial', { text: 'do parathe' }); P.emit('final', { text: 'do parathe aur chai' }); P.emit('end');
+check('words arrive as they are spoken, then the final sentence', text === 'do parathe aur chai' && ended === true && !L.listening());
+// works again and again (the old one worked once)
+for (let i = 0; i < 3; i++) { let got = ''; L.listen({ onText: t => { got = t; } }); await wait(5); P.emit('final', { text: 'roti ' + i }); P.emit('end'); check(`try ${i + 2}: still hears (the bug was "only the first time")`, got === 'roti ' + i && !L.listening()); }
+// tapping again while listening stops it
+L.listen({}); await wait(5); L.stopListening(); check('tapping the mic while listening stops it', !L.listening() && P.calls.some(c => c[0] === 'stop'));
+// a permission refusal is reported, and nothing is left stuck
+globalThis.Capacitor.Plugins.Speech = fakeNative({ fail: 'not-allowed' }); let err = '';
+L.listen({ onError: c => { err = c; } }); await wait(10);
+check('if microphone or speech is not allowed, it says so and is not stuck', /not-allowed/.test(err) && !L.listening(), err);
+console.log(fails ? `${fails} FAILED` : 'listen: all pass'); if (fails) process.exit(1);

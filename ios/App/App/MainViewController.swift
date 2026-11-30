@@ -6,5 +6,6 @@ class MainViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(PulseCameraPlugin())
         bridge?.registerPluginInstance(StepsPlugin())
+        bridge?.registerPluginInstance(SpeechPlugin())
     }
 }

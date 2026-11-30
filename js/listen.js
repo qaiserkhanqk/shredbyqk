@@ -4,8 +4,35 @@
 // Here every outcome (end, error, a final result, or nothing at all for a while) cleans up, and a new tap always
 // starts a fresh recogniser.
 const SR = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
-export const canListen = () => !!SR();
+// In the store app the iPhone's own recogniser is used (native/ios/SpeechPlugin.swift): the web one did not start at
+// all inside the app on a real iPhone (2026-11-30).
+const NATIVE = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Speech) || null;
+export const canListen = () => !!(NATIVE() || SR());
 let cur = null; // { rec, done }
+
+function listenNative(P, o) {
+  let heard = false, done = false, handles = [], last = '';
+  const me = {
+    rec: { stop: () => P.stop(), abort: () => P.stop() }, done: false,
+    finish(silent = false) {
+      if (done) return; done = me.done = true;
+      handles.forEach(h => h?.remove?.()); handles = [];
+      if (cur === me) cur = null;
+      if (!silent) o.onEnd?.(heard);
+    },
+  };
+  cur = me;
+  const on = (ev, fn) => Promise.resolve(P.addListener(ev, fn)).then(h => { if (done) h?.remove?.(); else handles.push(h); });
+  Promise.all([
+    on('partial', d => { heard = true; last = d.text || last; console.log(`[voice] heard: ${last}`); o.onText?.(last, false, [last]); }),
+    on('final', d => { heard = true; last = d.text || last; console.log(`[voice] final: ${last}`); o.onText?.(last, true, [last]); }),
+    on('error', d => { console.warn(`[voice] error: ${d.code}`); if (!heard) o.onError?.(d.code); }),
+    on('end', () => me.finish()),
+  ]).then(() => P.listen({ lang: o.lang || 'en-IN', interim: o.interim !== false }))
+    .then(r => console.log(`[voice] listening in ${r?.lang}`))
+    .catch(e => { const code = String(e?.message || e); console.warn(`[voice] could not start: ${code}`); o.onError?.(code); me.finish(); });
+  return true;
+}
 
 // Languages to try in order when the phone can't do the one asked for. Urdu → Hindi in English letters (the same
 // spoken language, written the way Roman Urdu is), then Hindi, then English. Found on a real iPhone, 2026-11-30.
@@ -32,8 +59,9 @@ export function stopListening() { if (cur) { try { cur.rec.stop(); } catch {} cu
  * @returns false when this phone has no speech recognition.
  */
 export function listen(o = {}) {
-  const Ctor = SR(); if (!Ctor) return false;
   if (cur) { try { cur.rec.abort(); } catch {} cur.finish(true); }
+  const P = NATIVE(); if (P) return listenNative(P, o);
+  const Ctor = SR(); if (!Ctor) return false;
   const want = o.lang || 'en-IN', lang = usable(want), started = Date.now();
   const rec = new Ctor();
   rec.lang = lang; rec.interimResults = o.interim !== false; rec.maxAlternatives = o.alternatives || 3; rec.continuous = false;
