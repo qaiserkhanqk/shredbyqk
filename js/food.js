@@ -970,14 +970,19 @@ function renderPlan() {
     <p class="muted small" style="margin:0">Raw weights are before cooking; cook meat in the oil listed. Amounts come from USDA values and QK's home-cooking recipes.</p>`;
 }
 function planListen() {
-  const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition, box = $('#planVoiceText');
-  if (!SR || !box) return ctx.toast('Voice typing isn\'t available here. Use the 🎤 on your keyboard instead.');
-  const rec = new SR(); rec.lang = getLang() === 'ur' ? 'ur-PK' : 'en-IN'; rec.interimResults = true; rec.continuous = false;
-  const before = box.value.trim(); $('#planVoiceMic')?.classList.add('listening');
-  rec.onresult = e => { box.value = [before, [...e.results].map(r => r[0].transcript).join(' ')].filter(Boolean).join(' '); };
-  rec.onerror = () => ctx.toast('Couldn\'t hear that. Try again, or type it.');
-  rec.onend = () => $('#planVoiceMic')?.classList.remove('listening');
-  rec.start();
+  // Same voice as "Say what you ate" (js/listen.js): the iPhone's own recogniser in the app. The old web one never
+  // started inside the app (QK's phone, 2026-11-30: "couldn't register what I said in Make my plan").
+  const box = $('#planVoiceText'), mic = $('#planVoiceMic');
+  if (!box) return;
+  if (listening()) { stopListening(); return; }
+  if (!canListen()) return ctx.toast('Voice typing isn\'t available here. Use the 🎤 on your keyboard instead.');
+  const before = box.value.trim(); mic?.classList.add('listening');
+  listen({
+    lang: F().voiceLang || (getLang() === 'ur' ? 'ur-PK' : 'en-IN'), pauseMs: 3500,
+    onText: text => { box.value = [before, hindiToRoman(text)].filter(Boolean).join(' '); },
+    onError: () => ctx.toast('Couldn\'t hear that. Try again, or type it.'),
+    onEnd: heard => { mic?.classList.remove('listening'); if (!heard) ctx.toast('Didn’t catch anything. Tap the mic and say it again.'); },
+  });
 }
 function renderPlanForm(box, a, first) {
   const chips = (attr, list, on) => `<div class="chips-wrap">${list.map(([id, label]) => `<button type="button" class="mchip ${on(id) ? 'on' : ''}" data-${attr}="${id}" aria-pressed="${!!on(id)}">${esc(label)}</button>`).join('')}</div>`;

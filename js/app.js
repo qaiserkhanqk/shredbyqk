@@ -1,3 +1,4 @@
+import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
 import * as personal from './personal.js';
@@ -794,6 +795,11 @@ function formFrame(px, ctx, t) {
   let flagged = false;
   for (const ev of engine.update(m, t)) {
     // Wrong body position for this exercise (e.g. standing while it's set for a bench press): no reps counted. Said once.
+    if (ev.type === 'posture' && ev.need === 'shape') {
+      $('#repLine').textContent = `That doesn't look like ${ex.name}, so it isn't counted.`; $('#repLine').className = 'rep-line u';
+      if (!quiet) say(`That doesn't look like ${ex.name}, so I'm not counting it. Change the exercise if you've switched.`, { id: 'posture_shape', priority: 'high' });
+      continue;
+    }
     if (ev.type === 'posture') {
       $('#repLine').textContent = `Set for ${ex.name}: done lying on a bench. Reps aren't counted standing.`; $('#repLine').className = 'rep-line u';
       if (!quiet) say(`I'm set for ${ex.name}, which is done lying on a bench, so I'm not counting these. Lie on the bench side-on to the camera, or change the exercise.`, { id: 'posture_lying', priority: 'high' });
@@ -3670,7 +3676,7 @@ function bindPersonal() {
   ram();
   $('#pLogMode').value = P.logMode || 'quick'; $('#pLogMode').onchange = e => { P.logMode = e.target.value; persist(); };
   $('#pCheckin').checked = P.checkin !== false; $('#pCheckin').onchange = e => { P.checkin = e.target.checked; persist(); };
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SR = canListen();
   $('#pVoiceCmd').checked = !!P.voiceCmd; $('#pVoiceCmd').disabled = !SR;
   if (!SR) $('#voiceCmdNote').textContent = 'This browser has no speech recognition, so voice commands are off. Chrome on Android supports them.';
   $('#pVoiceCmd').onchange = e => { P.voiceCmd = e.target.checked; persist(); if (!P.voiceCmd) voiceListen(false); };
@@ -3759,15 +3765,20 @@ function renderWeak() {
 }
 
 // Hands-free voice commands (opt-in). The parser is in voicecmd.js.
+// Listens a phrase at a time with the iPhone's own recogniser in the app (js/listen.js) and starts again after each,
+// while voice commands are on and a workout is running.
 let recog = null;
 function voiceListen(on) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!on) { const r = recog; recog = null; try { r?.stop(); } catch {} return; }
-  if (!SR || recog || !S.prefs?.voiceCmd) return;
-  recog = new SR(); recog.continuous = true; recog.interimResults = false; recog.lang = S.profile.coachLang === 'ur' ? 'ur-PK' : 'en-US';
-  recog.onresult = e => handleVoice(e.results[e.results.length - 1][0].transcript);
-  recog.onend = () => { if (recog && flow) try { recog.start(); } catch {} };
-  try { recog.start(); } catch { recog = null; }
+  if (!on) { recog = null; if (listening()) stopListening(); return; }
+  if (!canListen() || recog || !S.prefs?.voiceCmd) return;
+  recog = true;
+  const once = () => {
+    if (!recog || !S.prefs?.voiceCmd) { recog = null; return; }
+    listenOnce({ lang: S.profile.coachLang === 'ur' ? 'ur-PK' : 'en-US', interim: false, pauseMs: 1200,
+      onText: (t, fin) => { if (fin) handleVoice(t); },
+      onEnd: () => setTimeout(() => { if (recog && flow) once(); else recog = null; }, 300) });
+  };
+  once();
 }
 function handleVoice(text) {
   const c = parseVoice(text); if (!c) return null;

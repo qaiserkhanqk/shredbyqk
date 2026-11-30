@@ -1,4 +1,6 @@
 // Coach dashboard extras: broadcast a notification to everyone (or a group), and the leaderboard with monthly prizes.
+import { listen, listening, stopListening, canListen } from './listen.js';
+import { hindiToRoman } from './translit.js';
 import { AUDIENCES, AWAY, awayText, audienceOf, BROADCAST_TEMPLATES, BROADCAST_MAX, fill } from './dash.js';
 import { weekKey, monthTotals, ranked, displayName } from './leaderboard.js';
 import { accuracy, needsTuning } from './accuracy.js';
@@ -151,18 +153,19 @@ async function award(clientId, place) {
 /* ---------- Voice notes: the coach speaks, the phone writes it into the box, the coach checks it and sends ---------- */
 const DICT_LANGS = [['en-IN', 'English'], ['ur-PK', 'اردو'], ['hi-IN', 'हिन्दी'], ['ar-AE', 'العربية']];
 export const dictateHTML = target => `<span class="dictate"><button type="button" class="ghost dictate-btn" data-dictate="${target}" aria-label="Speak your message">🎤 Speak</button><select class="dictate-lang" data-dictlang aria-label="Language you will speak">${DICT_LANGS.map(([v, l]) => `<option value="${v}" ${v === (localStorage.getItem('qk_dict_lang') || 'en-IN') ? 'selected' : ''}>${l}</option>`).join('')}</select></span>`;
-let recog = null;
+// The iPhone's own recogniser in the app (js/listen.js); the old web one never started inside the app.
 function dictate(btn) {
-  const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition, box = document.querySelector(btn.dataset.dictate);
+  const box = document.querySelector(btn.dataset.dictate);
   if (!box) return;
-  if (!SR) return X.toast('Voice typing isn\'t available in this browser. Tap the 🎤 on your keyboard instead.');
-  if (recog) { recog.stop(); return; }
+  if (!canListen()) return X.toast('Voice typing isn\'t available in this browser. Tap the 🎤 on your keyboard instead.');
+  if (listening()) { stopListening(); return; }
   const lang = btn.parentElement.querySelector('[data-dictlang]')?.value || 'en-IN'; try { localStorage.setItem('qk_dict_lang', lang); } catch {}
   const before = box.value.trim(), max = +box.getAttribute('maxlength') || 500;
-  recog = new SR(); recog.lang = lang; recog.interimResults = true; recog.continuous = true;
   btn.classList.add('listening'); btn.textContent = '■ Stop';
-  recog.onresult = e => { box.value = [before, [...e.results].map(r => r[0].transcript).join(' ')].filter(Boolean).join(' ').slice(0, max); box.dispatchEvent(new Event('input', { bubbles: true })); };
-  recog.onerror = e => { if (e.error !== 'aborted' && e.error !== 'no-speech') X.toast(e.error === 'not-allowed' ? 'Allow the microphone to speak your message.' : 'Couldn\'t hear that. Try again, or type it.'); };
-  recog.onend = () => { recog = null; btn.classList.remove('listening'); btn.textContent = '🎤 Speak'; box.focus(); X.toast('Check the text, then send.'); };
-  recog.start();
+  listen({
+    lang, pauseMs: 3500,
+    onText: text => { box.value = [before, /^(ur|pa)/.test(lang) ? hindiToRoman(text) : text].filter(Boolean).join(' ').slice(0, max); box.dispatchEvent(new Event('input', { bubbles: true })); },
+    onError: code => X.toast(/not-allowed/.test(code) ? 'Allow the microphone to speak your message.' : 'Couldn\'t hear that. Try again, or type it.'),
+    onEnd: () => { btn.classList.remove('listening'); btn.textContent = '🎤 Speak'; box.focus(); X.toast('Check the text, then send.'); },
+  });
 }

@@ -55,6 +55,9 @@ function common(p) {
     knee: angle(s.hip, s.kn, s.an),
     hip: angle(s.sh, s.hip, s.kn),
     elbow: angle(s.sh, s.el, s.wr),
+    // Where the upper arm points from the body: ~0 down by the side, ~90 straight out in front or up from a bench, ~170
+    // overhead. A press ends with the arm away from the body; a curl keeps it by the side.
+    armOut: angle(s.hip, s.sh, s.el),
     torsoLean: fromVertical(s.hip, s.sh),
     // Segment ratios: limb proportions change "correct" positions from person to person.
     femurTorso: dist(s.hip, s.kn) / (dist(s.sh, s.hip) || 1),
@@ -279,6 +282,9 @@ export const EXERCISES = {
 
   curl: {
     track: 'wr', name: 'Bicep Curl', view: 'either', primary: 'elbow', downT: 60, upT: 145, concentric: 'down',
+    // The arm hangs by the side when straight: a press (arm pointing away when straight) is not a curl.
+    // Not for curls done with the arm on a pad or behind the body (preacher, spider, machine, concentration, incline).
+    shape: (top, _b, ex) => top.armOut == null || /preacher|spider|machine|concentration|incline/i.test(ex?.name || '') || top.armOut <= SHAPE.curlMax,
     setup: 'Side-on or facing the camera, upper body clearly visible.',
     metrics(p) {
       const m = common(p);
@@ -307,6 +313,7 @@ export const EXERCISES = {
 
   press: {
     track: 'wr', name: 'Overhead Press', view: 'front', primary: 'elbow', downT: 95, upT: 155, concentric: 'up',
+    shape: top => top.armOut == null || top.armOut >= SHAPE.overheadMin,
     setup: 'Facing the camera, upper body and arms fully in frame.',
     metrics(p) {
       const m = common(p);
@@ -380,6 +387,9 @@ export const EXERCISES = {
 
   bench: {
     track: 'wr', name: 'Press', view: 'side', primary: 'elbow', downT: 105, upT: 150, concentric: 'up', lying: true,
+    // Arms finish pointing away from the body: a curl done in the same position (arm by the side) is not a press
+    // (QK's phone, 2026-11-30: curls on the bench were counted as presses).
+    shape: top => top.armOut == null || top.armOut >= SHAPE.pressMin,
     setup: 'Side-on, camera at bench height, about two metres away.',
     metrics(p) {
       const m = common(p), s = m.s;
@@ -605,7 +615,9 @@ export const allRules = ex => [...(ex.bottom || []), ...(ex.ascent || []), ...(e
  */
 // A rep takes at least this long from leaving the top to getting back (fast reps are ~0.8–1 s), and moves the main
 // joint at least this far. Lying exercises need the torso at least this far from upright.
-const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T'];
+const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T', 'armOut'];
+/** Movement fingerprints (degrees of upper arm from the body, at the straight-arm end of the rep). */
+export const SHAPE = { curlMax: 45, pressMin: 55, overheadMin: 120, WRONG_REPS: 2 };
 export const MIN_REP_MS = 500, MIN_ROM_DEG = 25, LYING_MIN = 40, WRONG_POSE_FRAMES = 45; // 40: an incline bench (up to 45° from flat) still counts
 
 export class RepEngine {
@@ -694,7 +706,14 @@ export class RepEngine {
       if (v > this.upT && ((t - (this.tLeaveTop ?? t)) < MIN_REP_MS || Math.abs(v - this.bottomSnap[ex.primary]) < MIN_ROM_DEG)) {
         this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
       }
+      // A different movement that bends the elbow the same way (curls while set for a press): not a rep of this
+      // exercise. Said once, after two in a row.
+      else if (v > this.upT && ex.shape && !ex.shape(this.steadySnap(m), this.bottomSnap, ex)) {
+        this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
+        if ((this.wrongShape = (this.wrongShape || 0) + 1) === SHAPE.WRONG_REPS) events.push({ type: 'posture', need: 'shape' });
+      }
       else if (v > this.upT) {
+        this.wrongShape = 0;
         this.phase = 'top';
         this.reps++;
         // Phase durations: top→bottom and bottom→top. Which is "lifting" depends on the exercise.
