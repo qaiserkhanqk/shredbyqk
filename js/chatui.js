@@ -174,6 +174,17 @@ async function send() {
   }
   // Everyday requests answered on the phone (js/assist.js): log food, today's workout, what to eat, how am I doing.
   let nav = null;
+  // "take out sweet lassi": taken off today's food, never logged again (QK's phone, 2026-11-30).
+  const rm = !needsQK(text) && X.removeFood ? X.removeFood(text) : null;
+  if (rm) {
+    const roman = /\b(hata|nikal|mita|nahi)/i.test(text);
+    const body = rm.removed.length
+      ? (roman ? `Theek hai, ${rm.removed.join(' aur ')} nikal diya.` : `Done, I took out ${rm.removed.join(' and ')}.`)
+      : (roman ? `Aaj ke log mein ${rm.asked.join(', ') || 'yeh'} nahi mila.` : `I couldn't find ${rm.asked.join(', ') || 'that'} in today's food.`);
+    rows.push(mine, { id: 'rm' + Date.now(), sender: 'assistant', body, go: 'food', goLabel: 'Food', created_at: new Date().toISOString() });
+    if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
+    return render();
+  }
   // Life changes said in plain words (js/app.js lifeReply): a weight goal with a date, a daily routine, plans to eat out.
   if (!needsQK(text) && X.lifeReply) { try { nav = X.lifeReply(text); } catch (e) { console.warn('life', e); } }
   const intent = nav || needsQK(text) ? null : assistIntent(text);

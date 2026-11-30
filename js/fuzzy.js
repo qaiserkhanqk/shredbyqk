@@ -24,7 +24,11 @@ export function lev1(a, b) { // edit distance ≤ 1
   }
   return e + (a.length - i) + (b.length - j) <= 1;
 }
-export const stem = w => (w.length > 4 ? w.replace(STEM, '') : w.length > 3 ? w.replace(/s$/, '') : w);
+// Kept like skeletons: reading one spoken meal compares each word with every menu word, so the same few thousand
+// words are stemmed over and over (most of a 250 ms parse on QK's phone test, 2026-11-30).
+const STEMS = new Map();
+const stemOf = w => (w.length > 4 ? w.replace(STEM, '') : w.length > 3 ? w.replace(/s$/, '') : w);
+export const stem = w => { let v = STEMS.get(w); if (v === undefined) { if (STEMS.size > 20000) STEMS.clear(); STEMS.set(w, v = stemOf(w)); } return v; };
 // Exact (or plural): roti = rotis, egg = eggs. Sound-alike: same skeleton when it's long enough to be
 // distinctive (paratha = prathay), or one edit apart on longer words (nahari ≈ nihari, karhai ≈ karahi).
 export const exact = (a, b) => a === b || stem(a) === stem(b);

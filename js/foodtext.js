@@ -323,3 +323,16 @@ export function bestTranscript(alternatives) {
   }
   return best;
 }
+
+/* ---------- "Take out the sweet lassi" ----------
+   QK's phone, 2026-11-30: he said "take out sweet lassi" and the app logged another sweet lassi. A request to remove
+   is read first; the foods named are taken off today's log instead of added. */
+const REMOVE = /\b(take (it )?out|take off|remove|delete|cancel|undo|scratch( that)?|hata ?(o|do|dein|den|dena|dijiye)?|nikal ?(o|do|dein|den|dijiye)?|mita ?(o|do|dein)?|minus|i did ?n['’]?t (have|eat|drink)|nahi (khaya|khayi|khai|piya|pi|li|liya))\b/i;
+const REMOVE_FILLER = /\b(the|wala|wali|walay|from|today|aaj|my|log|list|woh|wo|yeh|ye|please|plz|okay|ok|actually|na|ko|se|bhi)\b/gi;
+/** null, or { items } the person wants taken out ("take out sweet lassi", "sweet lassi hata do"). */
+export function removeRequest(text) {
+  const t = String(text || '');
+  if (!REMOVE.test(t)) return null;
+  const r = parseMeal(t.replace(REMOVE, ' ').replace(REMOVE_FILLER, ' '));
+  return { items: r.items, unknown: r.unknown };
+}

@@ -11,7 +11,7 @@ import { hindiToRoman } from './translit.js';
 import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal } from './foodphoto.js';
 import { searchPlaces, allPlaces, itemNutrition, suggestDish } from './menus.js';
 import { weekReport, reportText, waterGoal, dayKey, fmtL, litres, WATER_UNIT_L } from './weekly.js';
-import { parseMeal, looksLikeMeal, bestTranscript } from './foodtext.js';
+import { parseMeal, looksLikeMeal, bestTranscript, removeRequest } from './foodtext.js';
 import { askText } from './foodphoto.js';
 import { lookupBarcode, loadSaved, canScan, scanFrom } from './barcode.js';
 import { portionFactor, factors, studyCSV, studySummary } from './calibrate.js';
@@ -39,7 +39,7 @@ const dayKeyOf = t => { const x = new Date(t); return `${x.getFullYear()}-${Stri
 let ctx; // { S, persist, toast, rehab: () => bool }
 let cur = null; // the sheet: { mode: 'food'|'place', ref, opts, name, official, onSave, saveLabel }
 let fsCache = { q: '', list: [] }, fsTimer = null;
-let mealPending = null, aiExtra = null, pendingPhoto = null; // parsed sentence waiting for "Add all"
+let sugT = null, mealPending = null, aiExtra = null, pendingPhoto = null; // parsed sentence waiting for "Add all"
 let wRange = '3m', decision = null; // weight chart range; the check-in being answered
 let planDraft = null; // questionnaire answers being edited, or null when the plan is showing
 let snap = null; // the last photo added: { dataUrl, ids, unsure, unknown, setting }
@@ -88,7 +88,9 @@ export function initFood(c) {
       F().memEvents = []; F().dislikes = []; F().memSince = Date.now(); ctx.persist(); renderFood(); ctx.toast('QK starts learning afresh from today');
     }
   });
-  $('#foodSearch').oninput = () => renderResults();
+  // Typing waits for a short pause before searching, so each letter doesn't redo the whole search (QK's phone, 2026-11-30: lag).
+  let typeT = null;
+  $('#foodSearch').oninput = () => { clearTimeout(typeT); typeT = setTimeout(renderResults, 160); };
   $('#foodResults').onclick = e => {
     const m = e.target.closest('[data-menu]');
     if (m) { const [pid, i] = m.dataset.menu.split('|'); const place = allPlaces(F().places).find(p => p.id === pid); return openMenuItem(place, place.items[+i]); }
@@ -104,6 +106,11 @@ export function initFood(c) {
         aiExtra = { q, items: found.map(it => ({ ref: { t: 'dish', id: it.dish }, opts: { servings: it.servings, meat: it.meat, oil: it.oil }, name: N.DISH[it.dish].name })) };
         renderResults();
       }).catch(() => { ctx.toast('Couldn’t reach QK’s AI.'); renderResults(); });
+      return;
+    }
+    if (e.target.closest('#mealRemove') && removePending?.length) {
+      const n = removePending.length; removeEntries(removePending); removePending = null;
+      $('#foodSearch').value = ''; renderResults(); ctx.toast(n > 1 ? `Took out ${n} items` : 'Taken out');
       return;
     }
     if (e.target.closest('#mealAddAll') && mealPending) {
@@ -180,7 +187,7 @@ export function initFood(c) {
   $('#foodSheetBody').oninput = e => {
     if (e.target.id === 'fsGrams') { cur.opts.grams = Math.max(1, +e.target.value || 0); renderSheetResult(); }
     if (e.target.id === 'fsWeighed') { const g = +e.target.value; cur.weighedG = g > 0 ? g : null; if (g > 0) cur.opts.grams = g; else delete cur.opts.grams; renderSheetResult(); }
-    if (e.target.id === 'plItem' || e.target.id === 'plName') renderSuggestions();
+    if (e.target.id === 'plItem' || e.target.id === 'plName') { clearTimeout(sugT); sugT = setTimeout(renderSuggestions, 180); }
     if (e.target.id === 'fsMenuKcal') { const k = +e.target.value; cur.official = k > 20 && k < 5000 ? menuOfficial(cur.ref, { ...cur.opts, servings: cur.opts.menuBase || 1 }, k) : null; renderSheetResult(); }
   };
   const p = ctx.S.profile;
@@ -419,8 +426,19 @@ function renderResults() {
   const q = $('#foodSearch').value, box = $('#foodResults');
   box.hidden = !q.trim();
   if (!q.trim()) return;
-  // A whole sentence ("do roti aur karahi") becomes one card that logs everything in one tap.
+  // "take out sweet lassi": the foods named come off today's log, they aren't added again.
+  const rm = removeRequest(q);
   let mealCard = '';
+  if (rm) {
+    const found = findToRemove(rm.items);
+    removePending = found.map(e => e.id);
+    mealCard = `<div class="meal-card"><span class="eyebrow">Take out of ${viewDays ? 'that day' : 'today'}</span>
+      ${found.length ? `<div class="list">${found.map(e => `<div class="row"><div><b>${esc(e.name)}</b><div class="muted small">${esc(e.label || '')}</div></div><span class="r data">−${fmt(e.kcal)}</span></div>`).join('')}</div>
+      <button type="button" class="cta" id="mealRemove">Take out${found.length > 1 ? ` all ${found.length}` : ''}</button>`
+      : `<p class="muted small" style="margin:0">${rm.items.length ? `No ${esc(rm.items.map(i => i.name).join(', '))} in ${viewDays ? 'that day' : 'today'}'s log.` : 'Say which food to take out, e.g. “take out sweet lassi”.'}</p>`}</div>`;
+    box.innerHTML = mealCard; return;
+  }
+  // A whole sentence ("do roti aur karahi") becomes one card that logs everything in one tap.
   if (looksLikeMeal(q)) {
     const m = parseMeal(q);
     if (m.items.length) {
@@ -660,8 +678,11 @@ function renderSuggestions() {
         <button type="button" class="cta" id="plAddMeal">Add ${cur.meal.length > 1 ? 'all' : 'it'} · ${fmt(tot)} kcal</button>`;
     } else cur.meal = null;
   }
-  const list = suggestDish(name, 6);
+  // The dishes read from the sentence first, then sound-alike matches; the first is picked for you so "Next" always
+  // works (QK, 2026-11-30: couldn't get past this page). Tap another to change it.
+  const seen = new Set(), list = [...meal.items.map(it => N.DISH[it.ref.id]).filter(Boolean), ...suggestDish(name, 6)].filter(d => !seen.has(d.id) && seen.add(d.id)).slice(0, 6);
   if (cur.dish && !list.some(d => d.id === cur.dish)) cur.dish = null;
+  if (!cur.dish && list.length) cur.dish = list[0].id;
   box.innerHTML = list.length ? list.map(d => `<button type="button" class="mchip ${d.id === cur.dish ? 'on' : ''}" data-pick="${d.id}">${esc(d.name)}</button>`).join('') : '<span class="muted small">Type what you had to see matches.</span>';
   $('#plNext').disabled = !cur.dish;
 }
@@ -1120,6 +1141,26 @@ function welcomeBack() {
 /* ---------- Fewer taps: your usual meals, saved meals, copy, extras ---------- */
 const EXTRA_BY_ID = Object.fromEntries(EXTRAS.map(x => [x.id, x])), PROTEIN_BY_ID = Object.fromEntries(PROTEIN_IDEAS.map(x => [x.id, x]));
 const dayItems = () => N.dayTotals(F().log, viewT()).items;
+let removePending = null;
+/** The latest entry for each food named (today, or the day being viewed). A dish with the same name family counts:
+ *  "lassi" finds the sweet lassi when that's the only lassi logged. */
+function findToRemove(items) {
+  const day = [...dayItems()].sort((a, b) => (b.at || 0) - (a.at || 0)), out = [];
+  for (const it of items) {
+    const want = it.ref?.id, word = (N.DISH[want]?.name || '').split(/[ (]/)[0].toLowerCase();
+    const e = day.find(x => !out.includes(x) && x.ref?.id === want)
+      || day.filter(x => !out.includes(x) && (N.lookup(x.ref)?.name || '').toLowerCase().includes(word)).at(0);
+    if (e) out.push(e);
+  }
+  return out;
+}
+/** For Muhammad: "take out sweet lassi" in chat. null when it isn't a request to remove food. */
+export function chatRemoveFood(text) {
+  const rm = removeRequest(text); if (!rm) return null;
+  const found = findToRemove(rm.items);
+  if (found.length) { removeEntries(found.map(e => e.id)); }
+  return { removed: found.map(e => e.name), asked: rm.items.map(i => i.name) };
+}
 const lastAtOf = meal => { const its = dayItems().filter(e => e.meal === meal); return its.length ? Math.max(...its.map(e => e.at)) + 1000 : undefined; };
 /** Log several items at once (a usual meal, a saved meal, yesterday's lunch). keepMeals: copy a day meal by meal. */
 function logItems(items, source, keepMeals = false) {

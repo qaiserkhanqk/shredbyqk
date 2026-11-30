@@ -159,7 +159,11 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
   const words = norm(q).split(' ').filter(w => w && !STOP.has(w));
   if (!words.length) return [];
   const out = [];
-  const hit = (w, list) => list.some(x => x === w || (w.length >= 3 && x.startsWith(w)) || near(w, x));
+  // For each query word, the set of menu words it matches, worked out once over the distinct words and kept: the same
+  // menu words repeat across hundreds of places, and typing a place or meal searches again on every letter (the
+  // place box lagged on QK's phone, 2026-11-30).
+  // Words only in places the person added aren't in the built-in list: those are compared directly.
+  const hit = (w, list) => { const set = matchSet(w); return list.some(x => set.has(x) || (!BASE_WORDS.has(x) && closeTo(w, x))); };
   const named = (w, list) => list.some(x => typo(w, x));
   for (const p of allPlaces(custom)) {
     const { pw, cw } = placeWords(p);
@@ -176,6 +180,16 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
     }
   }
   return out.sort((a, b) => b.score - a.score).slice(0, limit);
+}
+const CLOSE = new Map();
+let BASE_WORDS = null;
+const closeTo = (w, x) => x === w || (w.length >= 3 && x.startsWith(w)) || near(w, x);
+/** The built-in menu words this query word matches (built once over the distinct words, then kept per word). */
+function matchSet(w) {
+  if (!BASE_WORDS) { const u = new Set(); for (const p of [...ALL, ...UAE_PLACES]) for (const it of p.items || []) if (DISH[it.dish]) for (const x of itemWords(it)) u.add(x); BASE_WORDS = u; }
+  let set = CLOSE.get(w);
+  if (!set) { if (CLOSE.size > 2000) CLOSE.clear(); set = new Set(); for (const x of BASE_WORDS) if (closeTo(w, x)) set.add(x); CLOSE.set(w, set); }
+  return set;
 }
 const STOP = new Set(['the', 'from', 'at', 'se', 'ka', 'ki', 'ke', 'wala', 'wali', 'of', 'in', 'mein']);
 // The words of each place and menu item, worked out once and kept (re-made if the name is edited). Reading a spoken
@@ -195,7 +209,13 @@ function itemWords(it) {
 /** Closest dish models for a new menu item a client is adding ("chicken cheese burger" → burgers). */
 // Ranks by how many of the words match, so extra words ("cheese", "special") don't hide the right family.
 export function suggestDish(name, n = 5) {
+  // Whole words, matched by sound ("parathe" = paratha, "nahari" = nihari), not letters inside other words: "two
+  // parathe" used to suggest karak chai (QK's phone, 2026-11-30).
   const words = norm(name).split(' ').filter(w => w.length > 2);
-  return DISHES.map(d => { const hay = norm(d.name + ' ' + d.alias); return { d, score: words.filter(w => hay.includes(w)).length - hay.length / 500 }; })
-    .filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, n).map(x => x.d);
+  if (!words.length) return [];
+  return DISHES.map(d => {
+    const hay = norm(d.name + ' ' + d.alias).split(' ').filter(Boolean);
+    const hits = words.filter(w => hay.some(x => x === w || near(w, x) || (w.length >= 4 && x.startsWith(w)))).length;
+    return { d, score: hits - hay.length / 500 };
+  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, n).map(x => x.d);
 }

@@ -2,7 +2,8 @@
 // iPhone's recogniser come back as Roman Urdu. Found on QK's phone, 2026-11-30. Run: node tests/muhammad-offline.test.mjs
 import { offlineReply } from '../js/chatbot.js';
 import { hindiToRoman } from '../js/translit.js';
-import { parseMeal } from '../js/foodtext.js';
+import { parseMeal, removeRequest } from '../js/foodtext.js';
+import { suggestDish } from '../js/menus.js';
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
 const r = q => offlineReply(q, { name: 'Qaiser' }).body;
 check('"what can I do with the app" gets a real answer', /Food page/.test(r('what can I do with this app?')) && !/once your coach|connected/i.test(r('what can I do with this app?')));
@@ -22,4 +23,11 @@ for (const [said, want] of [['Do roti, keema khaya.', '2×roti 1×qeema'], ['Yaa
   const got = parseMeal(said).items.map(i => `${i.opts.servings}×${i.ref.id}`).join(' ');
   check(`said on QK's phone: "${said}" → ${want}`, got === want, got);
 }
+// "Take out sweet lassi" logged another sweet lassi (QK's phone, 2026-11-30).
+for (const [said, want] of [['take out sweet lassi', 'sweet_lassi'], ['sweet lassi hata do', 'sweet_lassi'], ['remove the naan', 'naan'], ['sweet lassi nahi piya', 'sweet_lassi']])
+  check(`"${said}" is a request to take ${want} out, not to add it`, removeRequest(said)?.items.map(i => i.ref.id).join() === want);
+check('a normal meal is not a removal', removeRequest('maine beef nihari khaya, naan aur lassi') === null);
+check('Add a place: "two parathe" suggests paratha, not karak chai', suggestDish('two parathe', 6).some(d => d.id === 'paratha') && !suggestDish('two parathe', 6).some(d => /chai/.test(d.id)));
+{ parseMeal('warm up'); const t0 = performance.now(); for (let i = 0; i < 10; i++) parseMeal('maine beef nihari khaya, naan aur lassi'); const ms = (performance.now() - t0) / 10;
+  check('a spoken meal is read fast (was 180 ms on a Mac, slower on a phone)', ms < 80, `${Math.round(ms)} ms`); }
 console.log(fails ? `${fails} FAILED` : 'muhammad-offline: all pass'); if (fails) process.exit(1);
