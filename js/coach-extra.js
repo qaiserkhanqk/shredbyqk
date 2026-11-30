@@ -151,7 +151,7 @@ async function award(clientId, place) {
 }
 
 /* ---------- Voice notes: the coach speaks, the phone writes it into the box, the coach checks it and sends ---------- */
-const DICT_LANGS = [['en-IN', 'English'], ['ur-PK', 'اردو'], ['hi-IN', 'हिन्दी'], ['ar-AE', 'العربية']];
+const DICT_LANGS = [['en-IN', 'English'], ['ur-PK', 'Urdu · اردو'], ['ar-AE', 'Arabic · العربية']];
 export const dictateHTML = target => `<span class="dictate"><button type="button" class="ghost dictate-btn" data-dictate="${target}" aria-label="Speak your message">🎤 Speak</button><select class="dictate-lang" data-dictlang aria-label="Language you will speak">${DICT_LANGS.map(([v, l]) => `<option value="${v}" ${v === (localStorage.getItem('qk_dict_lang') || 'en-IN') ? 'selected' : ''}>${l}</option>`).join('')}</select></span>`;
 // The iPhone's own recogniser in the app (js/listen.js); the old web one never started inside the app.
 function dictate(btn) {
@@ -164,7 +164,7 @@ function dictate(btn) {
   btn.classList.add('listening'); btn.textContent = '■ Stop';
   listen({
     lang, pauseMs: 3000,
-    onText: text => { box.value = [before, lang === 'hi-IN' ? text : hindiToRoman(text)].filter(Boolean).join(' ').slice(0, max); box.dispatchEvent(new Event('input', { bubbles: true })); },
+    onText: text => { box.value = [before, hindiToRoman(text)].filter(Boolean).join(' ').slice(0, max); box.dispatchEvent(new Event('input', { bubbles: true })); },
     onError: code => X.toast(/not-allowed/.test(code) ? 'Allow the microphone to speak your message.' : 'Couldn\'t hear that. Try again, or type it.'),
     onEnd: () => { btn.classList.remove('listening'); btn.textContent = '🎤 Speak'; box.focus(); X.toast('Check the text, then send.'); },
   });

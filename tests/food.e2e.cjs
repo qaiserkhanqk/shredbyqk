@@ -394,6 +394,14 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('injury → "QK will reply to you himself. I\'ve forwarded your message"', /QK will reply to you himself\. I've forwarded your message to him/.test(th), th.slice(-160));
   await p.fill('#chatText', 'kitni roti kha sakta hoon?'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(1100);
   check('other questions get a real, warm answer (no "preview" or "once connected")', /Acha sawal hai/.test(await p.textContent('#chatThread')) && !/\(Preview\)|once your coach is connected/i.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-200));
+  // Food is never logged from chat without a tap (QK, 2026-11-30: a misheard meal means wrong calories).
+  const logBefore = await p.evaluate(() => window.__shred.S.food?.log?.length || 0);
+  await p.fill('#chatText', 'maine 2 roti aur daal khayi'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
+  const heard = await p.textContent('#chatThread');
+  check('chat food: Muhammad says what he heard, with calories, and asks first', /Suna: .*roti/i.test(heard) && /kcal/.test(heard) && await p.isVisible('[data-chatact]'), heard.slice(-220));
+  check('chat food: nothing is logged before the tap', (await p.evaluate(() => window.__shred.S.food?.log?.length || 0)) === logBefore);
+  await p.click('[data-chatact]'); await p.waitForTimeout(300);
+  check('chat food: "Add to today" logs it and says so', (await p.evaluate(() => window.__shred.S.food?.log?.length || 0)) > logBefore && /Added/.test(await p.textContent('#chatThread')));
   check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.textContent('#chatCard')));
   await p.fill('#chatText', 'میرے گھٹنے میں درد ہے'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   check('Urdu in → Urdu handover', /آپ کو خود جواب دیں گے/.test(await p.textContent('#chatThread')));

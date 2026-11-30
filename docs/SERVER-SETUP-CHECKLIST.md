@@ -101,3 +101,21 @@ Optional tuning (leave unset to start): `CHAT_MODEL`, `CHAT_FALLBACK_MODEL`, `CH
 
 Email sign-in with a two-device limit, real push notifications, Muhammad's research answers, food from a photo,
 QK's cloned voice for open answers.
+
+## 8. Needs building on the server: proper Urdu and English speech (added 2026-11-30)
+
+Why: no iPhone has an Urdu speech recogniser. Today the app listens with the iPhone's Hindi and English (India)
+recognisers side by side and keeps the one it was surer of (native/ios/SpeechPlugin.swift), then turns Hindi letters into
+Roman Urdu. It is much better than before but still mishears mixed Urdu–English ("yaar Muhammad, maine aaj…"), and a
+misheard meal means wrong calories. (Chat food is never logged without a tap, so a mishearing can be fixed first.)
+
+To build when the server exists:
+1. A `/transcribe` endpoint: the phone records the audio while listening (M4A, mono, 16 kHz), uploads it, and gets back
+   text. Candidate models, all of which handle Urdu and Urdu–English mixing: OpenAI `gpt-4o-transcribe` /
+   Whisper, Google Speech-to-Text `ur-PK`, Azure Speech `ur-PK`. Ask for Roman Urdu output (or transliterate).
+2. Keep the on-phone recogniser for the live words while speaking (instant); replace the final text with the server's
+   when it arrives (usually 1–2 s). Without signal, the on-phone text is used.
+3. Muhammad's replies matching the person's style (casual, Gen Z or formal, in their language) come from the AI
+   model on the server (tools/chat-assistant.mjs); on the phone he uses short fixed replies.
+Keys: one speech key (OpenAI, Google or Azure) in the server's secrets, never in the app.
+Cost: roughly US$0.003–0.006 per minute of speech at 2026 list prices (check before choosing).

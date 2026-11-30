@@ -304,6 +304,16 @@ function renderSupp() {
 
 /* ---------- For Muhammad (js/assist.js): log a meal from a chat message, and what's left to eat today ---------- */
 /** "add 2 roti and chicken karahi": reads the meal like the search box does and logs it now. */
+/** What Muhammad heard, before anything is logged (QK, 2026-11-30: a misheard meal means wrong calories, so he
+ *  says what he understood and the person taps Add). { items: [{ name, amount, kcal }], kcal, unknown } or null. */
+export function chatPreviewMeal(text) {
+  const r = parseMeal(text);
+  if (!r.items.length) return null;
+  const items = r.items.map(it => { const o = { ...defaultOpts(it.ref), ...it.opts }; return { name: it.name, amount: N.serveLabel(N.DISH[it.ref.id], o.servings), kcal: Math.round(N.estimate(it.ref, o).kcal) }; });
+  return { items, kcal: items.reduce((a, x) => a + x.kcal, 0), unknown: r.unknown };
+}
+/** "Fix it": open the food page with the words filled in, so the meal card can be checked and changed. */
+export function chatFixMeal(text) { const i = $('#foodSearch'); if (i) { i.value = text; i.dispatchEvent(new Event('input')); } }
 export function chatLogMeal(text) {
   const r = parseMeal(text);
   if (!r.items.length) return { logged: [], unknown: r.unknown, kcal: 0, protein: 0 };

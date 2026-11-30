@@ -28,7 +28,9 @@ export const chatEndpoint = base;
 const botName = () => (X?.S?.prefs?.botName || BOT_DEFAULT);
 export const voiceEndpoint = () => CHAT.voiceEndpoint || (base() ? base().replace(/\/chat$/, '/chat-voice') : '');
 // Languages the mic listens in (the phone's speech recognition needs one).
-export const MIC_LANGS = [['ur-PK', 'اردو'], ['en-IN', 'English'], ['ar-AE', 'العربية'], ['hi-IN', 'हिन्दी'], ['pa-IN', 'ਪੰਜਾਬੀ']];
+// Urdu, English and Arabic (QK, 2026-11-30: Hindi confused Urdu speakers). Urdu still listens through the iPhone's Hindi
+// recogniser behind the scenes (there is no Urdu one) and always comes out as Roman Urdu.
+export const MIC_LANGS = [['ur-PK', 'Urdu · اردو'], ['en-IN', 'English'], ['ar-AE', 'Arabic · العربية']];
 
 let X, rows = [], open = false, pollT = null, waitUntil = 0, rec = null, spoken = new Set();
 /** x: { cloud (or null), S, persist, toast } */
@@ -67,12 +69,20 @@ export function initChat(x) {
   $('#chatText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
   $('#chatMic').onclick = listen;
   $('#chatMicLang').innerHTML = MIC_LANGS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
-  $('#chatMicLang').value = X.S.chatMicLang || (getLang() === 'ur' ? 'ur-PK' : 'en-IN');
+  $('#chatMicLang').value = MIC_LANGS.some(([v]) => v === X.S.chatMicLang) ? X.S.chatMicLang : /^(hi|pa)/.test(X.S.chatMicLang || '') || getLang() === 'ur' ? 'ur-PK' : 'en-IN';
   $('#chatMicLang').onchange = e => { X.S.chatMicLang = e.target.value; X.persist(); };
   $('#chatSpeak').checked = !!X.S.chatSpeak;
   $('#chatSpeak').onchange = e => { X.S.chatSpeak = e.target.checked; X.persist(); if (e.target.checked) { const last = [...rows].reverse().find(r => r.sender !== 'client'); if (last) play(last); } };
   $('#chatThread').onclick = e => {
     const g = e.target.closest('[data-chatgo]'); if (g) { closeChat(); X.go?.(g.dataset.chatgo); return; }
+    const ac = e.target.closest('[data-chatact]'), fx = e.target.closest('[data-chatfix]');
+    if (ac || fx) {
+      const r = rows.find(x => String(x.id) === (ac || fx).dataset[ac ? 'chatact' : 'chatfix']); if (!r?.act) return;
+      if (ac) { const got = X.logMeal(r.act.text); r.actDone = got?.logged?.length ? `✓ Added: ${got.kcal.toLocaleString('en-GB')} kcal` : 'Couldn\'t add that. Tap Fix it.'; }
+      else { r.actDone = 'Opened in Food to fix'; closeChat(); X.go?.('food'); setTimeout(() => X.fixMeal?.(r.act.text), 50); }
+      if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
+      return render();
+    }
     const b = e.target.closest('[data-play]'); if (b) play(rows.find(r => String(r.id) === b.dataset.play));
   };
   renderCard();
@@ -106,7 +116,7 @@ export async function checkReplies() {
 function render() {
   const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${botName()}</span>` : '';
   const body = $('#chatThread');
-  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
+  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">Add to today</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">Fix it</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
     : `<p class="muted small chat-empty">Ask anything about your food, training or plan, in any language. Type, or tap 🎤 and talk. Anything about pain, injuries, medicine or payments goes straight to ${esc(coachName())}.</p>`;
   const last = rows[rows.length - 1], waiting = Date.now() < waitUntil && last?.sender === 'client';
   // No reply yet (the server is busy or down): the message is safe, and QK sees every chat.
@@ -192,17 +202,28 @@ async function send() {
   if (intent && X.assistCtx) {
     try {
       const c = X.assistCtx();
-      if (intent === 'log-food') c.logged = X.logMeal(mealText(text)), c.food = X.assistCtx().food;
+      // Food is never logged from chat without a tap: Muhammad says what he heard, with Add and Fix buttons.
+      if (intent === 'log-food' && X.previewMeal) {
+        const t = mealText(text), pv = X.previewMeal(t), roman = replyLang(text) !== 'en';
+        if (pv) {
+          // "2 rotis", "1 katori daal masoor": the amount alone when it already names the food.
+          const said = x => { const amt = x.amount.replace(/\s*\(.*?\)/g, ''), nm = x.name.replace(/\s*\(.*?\)/g, '').split(/\s*[/·]\s*/)[0].trim(); return new RegExp(`\\b${nm.split(' ')[0].slice(0, 4)}`, 'i').test(amt) ? amt : `${amt} ${nm.toLowerCase()}`; };
+          const list = pv.items.map(said).join(', ');
+          const miss = pv.unknown.length ? (roman ? ` "${pv.unknown.join(', ')}" samajh nahi aaya.` : ` I didn't catch "${pv.unknown.join(', ')}".`) : '';
+          nav = { reply: roman ? `Suna: ${list}. Taqreeban ${pv.kcal.toLocaleString('en-GB')} kcal.${miss} Add kar dun?` : `Here's what I heard: ${list}. About ${pv.kcal.toLocaleString('en-GB')} kcal.${miss} Shall I add it?`, act: { type: 'log', text: t } };
+        }
+      }
+      if (intent === 'log-food' && !nav && !X.previewMeal) c.logged = X.logMeal(mealText(text)), c.food = X.assistCtx().food;
       if (intent === 'diet-plan') c.dietPlan = X.makePlan?.(text);
       if (intent === 'supplements') c.supplements = X.supplements?.();
       const L = replyLang(text), a = assistAnswer(intent, c, L);
       const sl = SLANG_KIND[intent] ? slang(SLANG_KIND[intent], { lang: L, text, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age }) : '';
-      if (a.reply) nav = { reply: sl ? `${sl} ${a.reply}` : a.reply, go: a.go, label: a.label };
+      if (a.reply && !nav) nav = { reply: sl ? `${sl} ${a.reply}` : a.reply, go: a.go, label: a.label };
     } catch (e) { console.warn('assist', e); }
   }
   nav ||= needsQK(text) ? null : navIntent(text, { cycleOn: !!readFlags().cycleTracking, lang: replyLang(text) });
   if (nav) {
-    rows.push(mine, { id: 'nav' + Date.now(), sender: 'assistant', body: nav.reply, go: nav.go, goLabel: nav.label, created_at: new Date().toISOString() });
+    rows.push(mine, { id: 'nav' + Date.now(), sender: 'assistant', body: nav.reply, go: nav.go, goLabel: nav.label, ...(nav.act ? { act: nav.act } : {}), created_at: new Date().toISOString() });
     if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
     return render();
   }
@@ -229,8 +250,9 @@ function listen() {
   // js/listen.js: never stuck after the first use; sends when you stop talking.
   listenOnce({
     lang: $('#chatMicLang').value, pauseMs: 3000, // done after a 3-second pause, or a tap (QK, 2026-11-30)
-    // No iPhone listens in Urdu: it hears Hindi and writes Hindi letters, so Urdu and Punjabi come back as Roman Urdu.
-    onText: text => { text = hindiToRoman(text); // whichever language won, Hindi letters become Roman Urdu $('#chatText').value = [before, text].filter(Boolean).join(' '); },
+    // No iPhone listens in Urdu: it hears Hindi and writes Hindi letters, so Urdu comes back as Roman Urdu.
+    // Whichever language won, Hindi letters become Roman Urdu.
+    onText: text => { text = hindiToRoman(text); $('#chatText').value = [before, text].filter(Boolean).join(' '); },
     onError: () => X.toast('Couldn\'t hear that. Try again, or type it.'),
     onEnd: () => { btn.classList.remove('listening'); btn.setAttribute('aria-pressed', 'false'); if ($('#chatText').value.trim() && $('#chatText').value.trim() !== before) send(); },
   });

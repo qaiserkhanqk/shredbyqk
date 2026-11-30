@@ -42,7 +42,7 @@ const URDU_ONLY = /[ٹڈڑںےۓھگکیپچژ]/; // ٹ ڈ ڑ ں ے ۓ ھ گ ک 
 const PASHTO_ONLY = /[ښځڅټډړږګڼۍې]/;           // ښ ځ څ ټ ډ ړ ږ ګ ڼ ۍ ې
 const ARABIC_ONLY = /[ةكيىإأ]/;                                         // ة ك ي ى إ أ
 const OTHER_SCRIPT = /[ऀ-෿Ѐ-ӿ一-鿿぀-ヿ가-힯฀-๿]/; // Devanagari…, Cyrillic, CJK, Korean, Thai
-const ROMAN_URDU = /\b(hai|hain|kya|kia|kaise|kese|mein|main|mujhe|mujhay|nahi|nahin|aap|ap|tum|kar|karo|karna|krna|raha|rahi|hoon|hun|bhai|yar|yaar|acha|accha|theek|thik|kal|aaj|khana|khaya|roti|chawal|kitna|kitni|kyun|kyu|sahi|bohat|bohot|bahut|shukriya|jee|ji)\b/gi;
+const ROMAN_URDU = /\b(hai|hain|kya|kia|kaise|kese|mein|main|mujhe|mujhay|nahi|nahin|aap|ap|tum|kar|karo|karna|krna|raha|rahi|hoon|hun|bhai|yar|yaar|acha|accha|theek|thik|kal|aaj|khana|khaya|khayi|khai|khaye|piya|pee|kiya|kiye|karna|maine|mainne|humne|aur|abhi|bhi|yeh|ye|woh|wo|nahin|thoda|thora|zyada|kam|roti|chawal|kitna|kitni|kyun|kyu|sahi|bohat|bohot|bahut|shukriya|jee|ji)\b/gi;
 /** 'en' | 'roman' (Roman Urdu) | 'ur' | 'ar' | 'other' (anything else: the model writes it in their language). */
 export function langOf(text) {
   const t = String(text || '');
