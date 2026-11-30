@@ -17,7 +17,7 @@ export function fuller(heard, fin) {
   return w(heard).length >= w(fin).length && heard.length > fin.length + 2 ? heard : fin;
 }
 function listenNative(P, o) {
-  let heard = false, done = false, handles = [], last = '';
+  let heard = false, done = false, handles = [], last = '', firstLang = null;
   const me = {
     native: true, rec: { stop: () => P.stop(), abort: () => P.stop() }, done: false,
     finish(silent = false) {
@@ -37,11 +37,19 @@ function listenNative(P, o) {
     on('partial', d => { pet(); heard = true; last = d.text || last; console.log(`[voice] heard: ${last}`); o.onText?.(last, false, [last]); }),
     // iOS sometimes "corrects" the last guess for the worse (QK's phone, 2026-11-30: heard "do parathe khaya", final
     // "do Par khaya"). Keep the fuller one, and pass both on so the food page can pick the one that names more foods.
-    on('final', d => { heard = true; const fin = d.text || last, pick = fuller(last, fin); console.log(`[voice] final: ${fin}${pick !== fin ? ` (kept: ${pick})` : ''}`); o.onText?.(pick, true, [...new Set([pick, fin])]); last = pick; }),
+    // Two languages at once (native/ios/SpeechPlugin.swift): d.text is the one iOS was surest of, d.alts has both.
+    // The "fuller" check (a word cut short in the final guess) only applies when the winner is the language whose
+    // words were showing while speaking.
+    on('final', d => {
+      heard = true; const fin = d.text || last, sameLane = !d.lang || d.lang === firstLang, pick = sameLane ? fuller(last, fin) : fin;
+      const alts = [...new Set([pick, ...(d.alts || []), fin])];
+      console.log(`[voice] final (${d.lang || '?'}): ${pick}${alts.length > 1 ? ` | also: ${alts.slice(1).join(' | ')}` : ''}`);
+      o.onText?.(pick, true, alts); last = pick;
+    }),
     on('error', d => { console.warn(`[voice] error: ${d.code}`); if (!heard) o.onError?.(d.code); }),
     on('end', () => me.finish()),
-  ]).then(() => P.listen({ lang: o.lang || 'en-IN', interim: o.interim !== false, pauseMs: o.pauseMs || 1500 }))
-    .then(r => console.log(`[voice] listening in ${r?.lang}`))
+  ]).then(() => P.listen({ lang: o.lang || 'en-IN', interim: o.interim !== false, pauseMs: o.pauseMs || 1500, dual: o.dual !== false }))
+    .then(r => { firstLang = r?.lang; console.log(`[voice] listening in ${(r?.langs || [r?.lang]).join(' + ')}`); })
     .catch(e => { const code = String(e?.message || e); console.warn(`[voice] could not start: ${code}`); o.onError?.(code); me.finish(); });
   return true;
 }

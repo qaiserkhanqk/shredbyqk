@@ -164,7 +164,7 @@ function dictate(btn) {
   btn.classList.add('listening'); btn.textContent = '■ Stop';
   listen({
     lang, pauseMs: 3000,
-    onText: text => { box.value = [before, /^(ur|pa)/.test(lang) ? hindiToRoman(text) : text].filter(Boolean).join(' ').slice(0, max); box.dispatchEvent(new Event('input', { bubbles: true })); },
+    onText: text => { box.value = [before, lang === 'hi-IN' ? text : hindiToRoman(text)].filter(Boolean).join(' ').slice(0, max); box.dispatchEvent(new Event('input', { bubbles: true })); },
     onError: code => X.toast(/not-allowed/.test(code) ? 'Allow the microphone to speak your message.' : 'Couldn\'t hear that. Try again, or type it.'),
     onEnd: () => { btn.classList.remove('listening'); btn.textContent = '🎤 Speak'; box.focus(); X.toast('Check the text, then send.'); },
   });

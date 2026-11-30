@@ -21,6 +21,13 @@ check('words arrive as they are spoken, then the final sentence', text === 'do p
   P.emit('partial', { text: 'Yaar Mohammad Maine Do Parathe Khaya' }); P.emit('final', { text: 'Yaar Mohammad Maine Do Par Khaya' }); P.emit('end');
   check('when iOS cuts a word short in its final guess ("Par" for "Parathe"), the fuller one is kept', got === 'Yaar Mohammad Maine Do Parathe Khaya' && alts.length === 2, got); }
 check('…but a genuinely longer final wins', L.fuller('do roti', 'do roti aur chai') === 'do roti aur chai');
+// Two languages at once: Hindi (shown while speaking) and English (India). English won (iOS was surer of it): its words are used,
+// not the longer Hindi partial; both versions are passed on.
+{ const P2 = globalThis.Capacitor.Plugins.Speech; P2.listen = o => { P2.calls.push(['listen', o.lang, o.dual]); return Promise.resolve({ lang: 'hi-IN', langs: ['hi-IN', 'en-IN'] }); };
+  let got = '', alts = []; L.listen({ lang: 'ur-PK', onText: (t, f, a) => { if (f) { got = t; alts = a; } } }); await wait(5);
+  P2.emit('partial', { text: 'यार मुहम्मद मैंने आज वर्कआउट किया बहुत अच्छा' }); P2.emit('final', { text: 'yaar Muhammad maine aaj workout kiya', alts: ['yaar Muhammad maine aaj workout kiya', 'यार मुहम्मद मैंने आज वर्कआउट किया बहुत अच्छा'], lang: 'en-IN' }); P2.emit('end');
+  check('two languages: the version iOS was surer of is used, both are kept', got === 'yaar Muhammad maine aaj workout kiya' && alts.length === 2, got);
+  check('two languages: both are asked for (dual)', P2.calls.some(c => c[0] === 'listen' && c[1] === 'ur-PK' && c[2] === true)); }
 // works again and again (the old one worked once)
 for (let i = 0; i < 3; i++) { let got = ''; L.listen({ onText: t => { got = t; } }); await wait(5); P.emit('final', { text: 'roti ' + i }); P.emit('end'); check(`try ${i + 2}: still hears (the bug was "only the first time")`, got === 'roti ' + i && !L.listening()); }
 // tapping again while listening stops it

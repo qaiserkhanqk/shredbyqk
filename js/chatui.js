@@ -230,7 +230,7 @@ function listen() {
   listenOnce({
     lang: $('#chatMicLang').value, pauseMs: 3000, // done after a 3-second pause, or a tap (QK, 2026-11-30)
     // No iPhone listens in Urdu: it hears Hindi and writes Hindi letters, so Urdu and Punjabi come back as Roman Urdu.
-    onText: text => { if (/^(ur|pa)/.test($('#chatMicLang').value)) text = hindiToRoman(text); $('#chatText').value = [before, text].filter(Boolean).join(' '); },
+    onText: text => { text = hindiToRoman(text); // whichever language won, Hindi letters become Roman Urdu $('#chatText').value = [before, text].filter(Boolean).join(' '); },
     onError: () => X.toast('Couldn\'t hear that. Try again, or type it.'),
     onEnd: () => { btn.classList.remove('listening'); btn.setAttribute('aria-pressed', 'false'); if ($('#chatText').value.trim() && $('#chatText').value.trim() !== before) send(); },
   });

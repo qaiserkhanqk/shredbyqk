@@ -2,11 +2,33 @@
 // Why: inside the store app, the web page's speech recognition did not start at all on a real iPhone (2026-11-30:
 // nothing heard, no error). This plugin is used instead when present (js/listen.js); the web version stays for the
 // website.
-// JS: Speech.listen({ lang, interim }) → events "partial" { text } and "final" { text }, "end" {}, "error" { code }.
-//     Speech.stop(), Speech.locales() → { locales: [...] }.
+//
+// Two languages at once (QK, 2026-11-30: "yaar Muhammad, maine aaj ye kiya" and "yaar Muhammad, I did this" must
+// both be understood). No iPhone recognises Urdu. Hindi hears spoken Urdu well but mangles English words; English
+// (India) hears English and garbles Urdu. So both listen to the same microphone side by side ("lanes"), and when the
+// person stops, the lane whose words iOS was more confident about wins. Both texts are passed on, so the food page can
+// pick the one that names more dishes. Each lane is told the words it is likely to hear (contextualStrings).
+//
+// JS: Speech.listen({ lang, interim, pauseMs, dual }) → events "partial" { text }, "final" { text, alts: [...],
+//     lang }, "end" {}, "error" { code }. Speech.stop() keeps the words so far. Speech.locales() → { locales }.
+// Listening runs until the person has been quiet for `pauseMs` (or taps stop); no overall time limit. When iOS ends a
+// recognition by itself mid-speech, the words are kept and a new one carries on from the same microphone.
 import Capacitor
 import Speech
 import AVFoundation
+
+private final class Lane {
+    let rec: SFSpeechRecognizer
+    var request: SFSpeechAudioBufferRecognitionRequest?
+    var task: SFSpeechRecognitionTask?
+    var committed = ""          // words from earlier recognitions in this listen
+    var latest = ""             // committed + the current recognition's words
+    var confSum: Float = 0      // iOS's confidence for each final word, summed
+    var confN = 0
+    var done = false            // this lane gave its last words
+    init(_ rec: SFSpeechRecognizer) { self.rec = rec }
+    var score: Float { confN > 0 ? confSum / Float(confN) : 0 }
+}
 
 @objc(SpeechPlugin)
 public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -18,111 +40,126 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "locales", returnType: CAPPluginReturnPromise),
     ]
     private let engine = AVAudioEngine()
-    private var request: SFSpeechAudioBufferRecognitionRequest?
-    private var task: SFSpeechRecognitionTask?
+    private var lanes: [Lane] = []
     private var silence: Timer?
-    // How long a pause ends the listening. Food asks for longer: people stop to think between dishes (QK, 2026-11-30).
     private var pause: Double = 1.5
+    private var interim = true
+    private var ending = false
+    private var running = false
+
+    // Words people say to Muhammad and when logging food or training. Latin for English (India), Hindi letters for
+    // the Hindi lane (the app turns those back into Roman Urdu).
+    private static let hintsLatin = ["yaar", "yar", "Muhammad", "QK", "bhai", "nahi", "kiya", "kya", "khaya", "khayi", "piya", "maine",
+        "aaj", "kal", "abhi", "theek", "acha", "shukriya", "inshallah", "mashallah", "roti", "paratha", "parathe", "chai", "daal", "karahi",
+        "qeema", "keema", "biryani", "pulao", "nihari", "haleem", "kebab", "tikka", "lassi", "anda", "omelette", "sabzi", "chawal",
+        "squat", "deadlift", "bench press", "workout", "reps", "sets"]
+    private static let hintsHindi = ["यार", "मुहम्मद", "नहीं", "किया", "खाया", "पिया", "मैंने", "आज", "अभी", "रोटी", "पराठा", "चाय", "दाल",
+        "कड़ाही", "कीमा", "बिरयानी", "वर्कआउट"]
 
     @objc func locales(_ call: CAPPluginCall) {
         call.resolve(["locales": SFSpeechRecognizer.supportedLocales().map { $0.identifier }])
     }
 
     @objc func stop(_ call: CAPPluginCall) {
-        DispatchQueue.main.async { if !self.latest.isEmpty && self.task != nil { self.notifyListeners("final", data: ["text": self.latest]) }; self.finish(error: nil) }
+        DispatchQueue.main.async { if self.running { self.sendFinal() }; self.finish(error: nil) }
         call.resolve()
     }
 
-    /// { lang: "en-IN", interim: true } → resolves { lang } once listening has started (the words come as events).
+    /// { lang: "en-IN", interim: true, pauseMs, dual } → resolves { lang, langs } once listening has started.
     @objc func listen(_ call: CAPPluginCall) {
         let want = call.getString("lang") ?? "en-US"
+        let dual = call.getBool("dual") ?? true
         pause = max(0.8, min(8, (call.getDouble("pauseMs") ?? 1500) / 1000))
+        interim = call.getBool("interim") ?? true
         SFSpeechRecognizer.requestAuthorization { status in
             guard status == .authorized else { call.reject("not-allowed"); return }
             let go: (Bool) -> Void = { ok in
                 guard ok else { call.reject("not-allowed"); return }
-                DispatchQueue.main.async { self.start(call, want: want) }
+                DispatchQueue.main.async { self.start(call, want: want, dual: dual) }
             }
             if #available(iOS 17.0, *) { AVAudioApplication.requestRecordPermission(completionHandler: go) }
             else { AVAudioSession.sharedInstance().requestRecordPermission(go) }
         }
     }
 
-    // The language asked for, or the nearest one this phone has (no iPhone has Urdu: Hindi is the closest spoken match).
-    private func recognizer(for want: String) -> SFSpeechRecognizer? {
-        let fallbacks: [String: [String]] = ["ur-PK": ["hi-IN", "en-IN"], "pa-IN": ["hi-IN", "en-IN"], "hi-IN-translit": ["hi-IN", "en-IN"]]
-        for id in [want] + (fallbacks[want] ?? []) + ["en-IN", "en-US"] {
-            if let r = SFSpeechRecognizer(locale: Locale(identifier: id)), r.isAvailable { return r }
+    private func make(_ id: String) -> SFSpeechRecognizer? {
+        if let r = SFSpeechRecognizer(locale: Locale(identifier: id)), r.isAvailable { return r }
+        return nil
+    }
+    // The languages to listen in. Urdu, Punjabi, Hindi and Indian English → Hindi + English (India), the asked-for one
+    // first (its words show while speaking). Anything else → that language alone (or the nearest one).
+    private func recognizers(for want: String, dual: Bool) -> [SFSpeechRecognizer] {
+        let south = ["ur-PK", "pa-IN", "hi-IN", "hi-IN-translit", "en-IN", "en-PK"]
+        if south.contains(want) {
+            let first = want.hasPrefix("en") ? "en-IN" : "hi-IN", second = first == "en-IN" ? "hi-IN" : "en-IN"
+            return ([first] + (dual ? [second] : [])).compactMap { make($0) }
         }
-        return SFSpeechRecognizer()
+        for id in [want, "en-IN", "en-US"] { if let r = make(id) { return [r] } }
+        return SFSpeechRecognizer().map { [$0] } ?? []
     }
 
-    // Listening runs until the person has been quiet for `pause` seconds (or taps stop). No overall time limit.
-    // iOS sometimes ends a recognition by itself mid-speech (a "final" after a short breath, or its ~1 minute cap):
-    // the words so far are kept and a new recognition carries on from the same microphone (QK, 2026-11-30: "speak for
-    // 7–8 seconds, then it switches off").
-    private var rec: SFSpeechRecognizer?
-    private var committed = ""     // words from earlier recognitions in this listen
-    private var latest = ""        // committed + the current recognition's words
-    private var ending = false     // the pause timer fired or stop was tapped: the next final is the last
-    private var interim = true
-
-    private func start(_ call: CAPPluginCall, want: String) {
+    private func start(_ call: CAPPluginCall, want: String, dual: Bool) {
         finish(error: nil, silent: true)
-        guard let r = recognizer(for: want) else { call.reject("language-not-supported"); return }
-        rec = r; committed = ""; latest = ""; ending = false; interim = call.getBool("interim") ?? true
+        let recs = recognizers(for: want, dual: dual)
+        guard !recs.isEmpty else { call.reject("language-not-supported"); return }
+        lanes = recs.map { Lane($0) }; ending = false
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker, .allowBluetoothHFP])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
             let input = engine.inputNode
             input.removeTap(onBus: 0)
-            // The tap feeds whichever recognition is current, so a new one can take over without stopping the mic.
-            input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { [weak self] buf, _ in self?.request?.append(buf) }
+            // One microphone feeds every lane's current recognition, so a lane can restart without stopping the mic.
+            input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { [weak self] buf, _ in
+                self?.lanes.forEach { $0.request?.append(buf) }
+            }
             engine.prepare()
             try engine.start()
-            newTask()
-            // Nothing said at all: stop after 10 s.
-            armSilence(10)
-            call.resolve(["lang": r.locale.identifier])
+            running = true
+            lanes.forEach { newTask($0) }
+            armSilence(10) // nothing said at all: stop after 10 s
+            call.resolve(["lang": recs[0].locale.identifier, "langs": recs.map { $0.locale.identifier }])
         } catch {
             finish(error: error.localizedDescription, silent: true)
             call.reject("audio-capture")
         }
     }
 
-    private func newTask() {
-        guard let r = rec else { return }
+    private func newTask(_ lane: Lane) {
         let req = SFSpeechAudioBufferRecognitionRequest()
         req.shouldReportPartialResults = interim
-        if r.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = false } // allow the server when it's better
-        request = req
-        task = r.recognitionTask(with: req) { [weak self] result, error in
-            DispatchQueue.main.async { self?.handle(result, error, from: req) }
+        if lane.rec.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = false } // allow the server when it's better
+        req.contextualStrings = lane.rec.locale.identifier.hasPrefix("hi") ? Self.hintsHindi + Self.hintsLatin : Self.hintsLatin
+        if #available(iOS 16.0, *) { req.addsPunctuation = false }
+        lane.request = req
+        lane.task = lane.rec.recognitionTask(with: req) { [weak self] result, error in
+            DispatchQueue.main.async { self?.handle(lane, result, error, from: req) }
         }
     }
 
-    private func handle(_ result: SFSpeechRecognitionResult?, _ error: Error?, from req: SFSpeechAudioBufferRecognitionRequest) {
-        guard req === request else { return } // an older recognition finishing late
+    private func handle(_ lane: Lane, _ result: SFSpeechRecognitionResult?, _ error: Error?, from req: SFSpeechAudioBufferRecognitionRequest) {
+        guard running, req === lane.request else { return } // an older recognition finishing late
         if let r = result {
             let words = r.bestTranscription.formattedString
-            latest = [committed, words].filter { !$0.isEmpty }.joined(separator: " ")
+            lane.latest = [lane.committed, words].filter { !$0.isEmpty }.joined(separator: " ")
             if r.isFinal {
-                if ending { notifyListeners("final", data: ["text": latest]); finish(error: nil); return }
-                // iOS ended it early: keep the words and carry on listening.
-                committed = latest
-                task = nil; request = nil
-                newTask()
+                for s in r.bestTranscription.segments where s.confidence > 0 { lane.confSum += s.confidence; lane.confN += 1 }
+                if ending { lane.done = true; lane.request = nil; lane.task = nil; if lanes.allSatisfy({ $0.done }) { sendFinal(); finish(error: nil) }; return }
+                // iOS ended it early: keep the words and carry on listening in this language.
+                lane.committed = lane.latest
+                newTask(lane)
                 return
             }
-            notifyListeners("partial", data: ["text": latest])
-            armSilence(pause) // quiet for `pause` seconds from the last word = done
+            if lane === lanes.first { notifyListeners("partial", data: ["text": lane.latest]) }
+            armSilence(pause) // quiet for `pause` seconds from the last word (in any language) = done
             return
         }
-        if let e = error {
-            if !latest.isEmpty && !ending { committed = latest; task = nil; request = nil; newTask(); return } // a hiccup mid-speech: carry on
-            if !latest.isEmpty { notifyListeners("final", data: ["text": latest]); finish(error: nil); return }
-            finish(error: (e as NSError).localizedDescription)
+        if error != nil {
+            if ending { lane.done = true; if lanes.allSatisfy({ $0.done }) { sendFinal(); finish(error: nil) }; return }
+            if !lane.latest.isEmpty { lane.committed = lane.latest; newTask(lane); return } // a hiccup mid-speech: carry on
+            // This lane can't listen (e.g. language unavailable): drop it, keep the others.
+            lane.done = true; lane.request = nil; lane.task = nil
+            if lanes.allSatisfy({ $0.done && $0.latest.isEmpty }) { finish(error: (error! as NSError).localizedDescription) }
         }
     }
 
@@ -131,26 +168,34 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         silence = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in self?.wrapUp() }
     }
 
-    // Done listening: ask for the last words, and finish even if iOS never answers.
+    // Done listening: ask every lane for its last words, and finish even if iOS never answers.
     private func wrapUp() {
-        guard request != nil, !ending else { return }
+        guard running, !ending else { return }
         ending = true
-        request?.endAudio()
+        for l in lanes { if l.request == nil { l.done = true } else { l.request?.endAudio() } }
+        if lanes.allSatisfy({ $0.done }) { sendFinal(); finish(error: nil); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            guard let self = self, self.ending, self.task != nil else { return }
-            if !self.latest.isEmpty { self.notifyListeners("final", data: ["text": self.latest]) }
-            self.finish(error: nil)
+            guard let self = self, self.running, self.ending else { return }
+            self.sendFinal(); self.finish(error: nil)
         }
+    }
+
+    // The winner: the lane iOS was most confident about (ties → the first, the language asked for). Text in both.
+    private func sendFinal() {
+        let heard = lanes.filter { !$0.latest.isEmpty }
+        guard let best = heard.max(by: { a, b in a.score == b.score ? lanes.firstIndex { $0 === a }! > lanes.firstIndex { $0 === b }! : a.score < b.score }) else { return }
+        let alts = [best.latest] + heard.filter { $0 !== best }.map { $0.latest }
+        notifyListeners("final", data: ["text": best.latest, "alts": alts, "lang": best.rec.locale.identifier])
     }
 
     private func finish(error: String?, silent: Bool = false) {
         silence?.invalidate(); silence = nil
         if engine.isRunning { engine.stop() }
         engine.inputNode.removeTap(onBus: 0)
-        request?.endAudio(); request = nil
-        let had = task != nil
-        task?.cancel(); task = nil
-        ending = false
+        let had = running
+        running = false; ending = false
+        for l in lanes { l.request?.endAudio(); l.task?.cancel(); l.request = nil; l.task = nil }
+        lanes = []
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         if silent || !had { return }
         if let e = error { notifyListeners("error", data: ["code": e]) }
