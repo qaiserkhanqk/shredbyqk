@@ -1466,3 +1466,11 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 #suppDet > summary::-webkit-details-marker { display: none; }
 #suppDet > summary::after { content: '+'; font-size: 1.3rem; opacity: .6; margin-left: 8px; }
 #suppDet[open] > summary::after { content: '–'; }
+
+/* Diet plan card: the plan, then its supplement guide, in one card; all meal options fold. */
+.plan-supp { border-top: 1px solid var(--line, rgba(0,0,0,.08)); padding-top: 12px; }
+.plan-all > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-weight: 650; }
+.plan-all > summary::-webkit-details-marker { display: none; }
+.plan-all > summary::after { content: '+'; font-size: 1.3rem; opacity: .6; }
+.plan-all[open] > summary::after { content: '–'; }
+.plan-all[open] > :not(summary) { margin-top: 10px; }

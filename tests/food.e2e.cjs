@@ -249,7 +249,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('voice plan: no beef anywhere in it', !/beef/i.test(vp.replace(/no beef/gi, ''))); }
   // 2026-11-28 food memory: plan meals wait in the diary; Swap gives same-macro meals; the memory card learns.
   { const diary = await p.textContent('#foodLog');
-    check('diary: plan meals still to eat today, with Ate it and Swap', /Still to eat today, from your plan/.test(diary) && (await p.$$('#foodLog [data-planate]')).length >= 1 && (await p.$$('#foodLog [data-planswap]')).length >= 1, diary.slice(0, 200)); }
+    check('diary: plan meals still to eat today, with Ate it and Swap', /Still to eat today/.test(diary) && (await p.$$('#foodLog [data-planate]')).length >= 1 && (await p.$$('#foodLog [data-planswap]')).length >= 1, diary.slice(0, 200)); }
   const planned0 = await p.textContent('#foodLog .planned-row b');
   await p.click('#foodLog [data-planswap] >> nth=0'); await p.waitForTimeout(200);
   const swaps = await p.$$('#foodLog .swap-opt');
@@ -261,7 +261,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('memory card: what QK has learned, from this phone\'s food', /What QK has learned about you/.test(await p.textContent('#foodMemory')));
   // Supplement guide: from their training and food log; what they tell the app changes it.
   { const sg = await p.textContent('#foodSupp');
-    check('supplement guide: a short list with doses and evidence labels, food first', /Your supplement guide/.test(sg) && /Vitamin D3/.test(sg) && /evidence/.test(sg) && /food first/i.test(sg), sg.slice(0, 200)); }
+    check('supplement guide: a short list with doses, food first, no evidence labels, one-line guidance note', /Your supplement guide/.test(sg) && /Vitamin D3/.test(sg) && !/evidence/i.test(sg) && /food first/i.test(sg) && /General guidance from published research\./.test(sg) && !/prescription/.test(sg), sg.slice(0, 200)); }
   await p.click('#foodSupp [data-suppflag=pcos]'); await p.waitForTimeout(100);
   check('supplement guide: PCOS adds myo-inositol, and berberine only as "ask your doctor"', /Myo-inositol/.test(await p.textContent('#foodSupp')) && /Only with your doctor/.test(await p.textContent('#foodSupp [data-supp=berberine]')));
   await p.click('#foodSupp [data-suppflag=pregnant]'); await p.waitForTimeout(100);

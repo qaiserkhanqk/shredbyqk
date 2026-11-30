@@ -74,5 +74,18 @@ check('each meal leads with the option closest to its protein target', vegPlan.m
   const v = prefsFromText('I live in Lahore, keep it sasta, I like anda paratha and daal chawal');
   check('said by voice: "in Lahore, keep it sasta"', v.answers.where === 'pk' && v.answers.budget === 'tight' && v.heard.includes('keep it affordable'), JSON.stringify(v.heard));
 }
+// QK, 2026-11-30: "I like lobia, I like sweets, I like chicken" — the plan had none of them.
+{
+  const { makePlan } = await import('../js/dietplan.js');
+  const N = await import('../js/nutrition.js');
+  const r = prefsFromText('I like lobia, I like sweets, I like chicken');
+  const T = N.targets({ weightKg: 80, heightCm: 178, age: 30, sex: 'male', goal: 'muscle', job: 'desk', trainDays: 4 });
+  const plan = makePlan(r.answers, T, 0), first = n => plan.meals.find(m => m.name === n)?.options[0]?.title || '';
+  const ok = (n, c, d = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c && d ? '  — ' + d : ''}`); if (!c) fails++; };
+  ok('lobia, sweets and chicken are all heard', /chicken/.test(r.heard.join()) && /rajma/.test(r.heard.join()) && /sweet/.test(r.heard.join()), r.heard.join());
+  ok('lunch and dinner lead with the foods they named, and differ', /Rajma|Chicken/.test(first('Lunch')) && /Rajma|Chicken/.test(first('Dinner')) && first('Lunch') !== first('Dinner'), first('Lunch') + ' / ' + first('Dinner'));
+  ok('the snack offers something sweet first (measured)', first('Snack') === 'Something sweet', first('Snack'));
+  ok('the day still meets protein', plan.day.protein >= 0.9 * T.protein, `${Math.round(plan.day.protein)} / ${T.protein}`);
+}
 console.log(fails ? `${fails} FAILED` : 'dietvoice: all pass');
 process.exit(fails ? 1 : 0);

@@ -297,10 +297,10 @@ function renderSupp() {
   // Folded until opened (QK, 2026-11-30: less on the Food page); stays open while they change their answers.
   box.innerHTML = `<details id="suppDet"${suppOpen || document.body.classList.contains('unfold') ? ' open' : ''}><summary class="card-head fold-sum"><b>Your supplement guide</b><span class="muted small">food first</span></summary>
     <div class="fq"><span class="eyebrow">Anything QK should know?</span><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
-    ${g.blocked ? `<p class="small" style="margin:0" id="suppBlocked">${esc(g.blocked)}</p>` : g.items.map(i => `<div class="supp ${i.askFirst ? 'ask' : ''}" data-supp="${i.id}"><div class="supp-top"><b>${esc(i.name)}</b><span class="ftag">${esc(i.evidence)}</span></div>
+    ${g.blocked ? `<p class="small" style="margin:0" id="suppBlocked">${esc(g.blocked)}</p>` : g.items.map(i => `<div class="supp ${i.askFirst ? 'ask' : ''}" data-supp="${i.id}"><div class="supp-top"><b>${esc(i.name)}</b></div>
       <span class="data small">${esc(i.dose)}</span><span class="small">${esc(i.when)} ${esc(i.why)}</span>${i.caution ? `<span class="muted small">${esc(i.caution)}</span>` : ''}</div>`).join('')}
     ${g.notes.map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}
-    <p class="muted small" style="margin:0">This is general guidance from published research, not a prescription. If you have a health condition or take medicine, check with your doctor first.</p></details>`;
+    <p class="muted small" style="margin:0">General guidance from published research.</p></details>`;
   $('#suppDet').ontoggle = e => { suppOpen = e.target.open; };
 }
 
@@ -433,7 +433,7 @@ function plannedRows(loggedMeals) {
   const plan = F().plan; if (!plan?.meals?.length) return '';
   const rows = plan.meals.map((m, mi) => ({ m, mi, o: m.options[0] })).filter(x => x.o && !loggedMeals.includes(x.m.name));
   if (!rows.length) return '';
-  return `<div class="planned"><span class="eyebrow">Still to eat today, from your plan</span>${rows.map(({ m, mi, o }) => `
+  return `<div class="planned"><span class="eyebrow">Still to eat today · your plan</span>${rows.map(({ m, mi, o }) => `
     <div class="planned-row"><div><b>${esc(tr(m.name))}: ${esc(o.title)}</b><div class="muted small">${o.items.map(i => `${esc(i.amountLabel)} ${esc(i.name)}`).slice(0, 4).join(' · ')}</div><div class="data small">${fmt(o.total.kcal)} kcal · P ${r0(o.total.protein)}</div></div>
       <div class="planned-btns"><button type="button" class="ghost" data-planate="${mi}">Ate it</button><button type="button" class="linkbtn" data-planswap="${mi}">Swap</button></div></div>
     ${swapOpen === mi ? `<div class="swap-list">${swapCache.length ? swapCache.map((c, k) => `<button type="button" class="swap-opt" data-planpick="${mi}|${k}"><b>${esc(c.title)}</b><span class="muted small">${fmt(c.total.kcal)} kcal · P ${r0(c.total.protein)} · ${c.items.map(i => esc(i.name)).slice(0, 3).join(', ')}</span></button>`).join('') : '<p class="muted small" style="margin:0">No swap with the same calories and protein right now. Tap <b>Change answers</b> on your plan to add foods you like.</p>'}</div>` : ''}`).join('')}</div>`;
@@ -1004,6 +1004,8 @@ function renderPlan() {
     ${plan.short ? `<p class="small plan-short">${plan.short === 'kcal' ? 'This plan comes out short of your calories with the foods you picked.' : 'This plan is low on protein with the foods you picked.'} Tap <b>Change answers</b> and add a few more foods${plan.short === 'protein' ? ' (eggs, chicken, dahi, daal, whey)' : ''}, or ask QK to adjust it.</p>` : ''}
     ${stale ? `<div class="plan-stale"><span class="small">Your targets changed since this plan was made.</span><button type="button" class="ghost" data-plan="refresh">Update the amounts</button></div>` : ''}
     ${plan.timing ? `<div class="plan-timing" id="planTiming"><span class="eyebrow">Around your day</span>${plan.timing.training ? '<p class="small" style="margin:0">More of your carbs sit before and after training. Same calories and protein for the day.</p>' : ''}<ul class="small">${[...plan.timing.fluids.map(f => f.text), ...plan.timing.notes].map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+    <!-- Today's meals from the plan are already in Today ("still to eat"); the full list folds here. -->
+    <details class="plan-all"${document.body.classList.contains('unfold') ? ' open' : ''}><summary>${tr('All meal options')}</summary>
     ${plan.meals.map((m, mi) => `<div class="plan-meal"><div class="meal-head"><span class="eyebrow">${esc(tr(m.name))}${plan.timing?.meals[mi] ? ` · ${esc(plan.timing.meals[mi].time)}${/^pre|both/.test(plan.timing.meals[mi].role) ? ' · before training' : /^post/.test(plan.timing.meals[mi].role) ? ' · after training' : ''}` : ''}</span><span class="data small">${fmt(m.target.kcal)} kcal</span></div>
       ${m.options.map((o, oi) => `<div class="plan-opt"${oi > 0 && !planMore.has(mi) ? ' hidden' : ''}><div class="row"><b>${m.options.length > 1 ? `${'ABC'[oi]}. ` : ''}${esc(o.title)}</b><span class="data small">${fmt(o.total.kcal)} kcal · P ${r0(o.total.protein)}</span></div>
         <ul>${o.items.map(it => `<li><span>${esc(it.name)}</span><span class="data">${esc(it.amountLabel)}</span></li>`).join('')}</ul>
@@ -1011,7 +1013,7 @@ function renderPlan() {
       ${m.options.length > 1 ? `<button type="button" class="linkbtn" data-plan="more" data-m="${mi}">${planMore.has(mi) ? 'Show fewer' : `${m.options.length - 1} more option${m.options.length > 2 ? 's' : ''}`}</button>` : ''}
     </div>`).join('')}
     ${plan.byCoach ? '' : '<div class="row" style="gap:8px"><button type="button" class="ghost" data-plan="new">Show me other options</button></div>'}
-    <p class="muted small" style="margin:0">Raw weights are before cooking; cook meat in the oil listed.</p>`;
+    <p class="muted small" style="margin:0">Raw weights are before cooking; cook meat in the oil listed.</p></details>`;
 }
 function planListen() {
   // Same voice as "Say what you ate" (js/listen.js): the iPhone's own recogniser in the app. The old web one never

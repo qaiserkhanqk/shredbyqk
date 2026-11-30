@@ -13,7 +13,7 @@ const WORDS = {
   chicken: /chicken|murgh|murgi|مرغ|چکن/, bbq: /\bbbq\b|tikka|boti|barbecue|tandoori|تکہ/, karahi: /karahi|karhai|kadai|کڑاہی/,
   chickenSalan: /salan|shorba|سالن/, kebabs: /kebab|kabab|seekh|shami|کباب/, qeema: /qeema|keema|kheema|قیمہ/,
   beef: /\bbeef|bara gosht|gaye ka gosht|بیف/, mutton: /mutton|bakra|goat|lamb|مٹن/, fish: /\bfish|machli|machhli|مچھلی/,
-  daal: /\bdaal|\bdal\b|lentils?|دال/, cholay: /cholay|chole|chickpeas?|chanay|چنے/, sabzi: /sabzi|sabji|vegetables?|veggies|سبزی/,
+  daal: /\bdaal|\bdal\b|lentils?|دال/, cholay: /cholay|chole|chickpeas?|chanay|چنے/, rajma: /rajma|lobia|lobhia|lobiya|black[- ]?eyed|kidney beans?|beans? curry|راجما|لوبیا/, sweet: /\bsweets?\b|mithai|meetha|meethi|dessert|kheer|gulab jamun|halwa|ras ?malai|barfi|میٹھا|مٹھائی/, sabzi: /sabzi|sabji|vegetables?|veggies|سبزی/,
   paneer: /paneer|cottage cheese/, rice: /\brice|chawal|chawal|چاول/, biryani: /biryani|pulao|biriyani|بریانی|پلاؤ/,
   salad: /salad|سلاد/, dahi: /\bdahi|raita|yog(h)?urt|دہی/, fruit: /fruit|phal|banana|kela|apple|seb|guava|amrood|dates|khajoor|پھل/,
   nuts: /\bnuts|almonds?|badam|dry ?fruit|walnuts?|akhrot|بادام/, whey: /whey|protein shake|shake/,
@@ -63,6 +63,7 @@ export function prefsFromText(text) {
     a.likes[kind] = list;
   }
   const likedNames = said.filter(k => !refused.includes(k));
+  a.prefer = likedNames; // named foods lead the plan (dietplan.js)
   if (likedNames.length) heard.push(`likes: ${likedNames.join(', ')}`);
   const refusedNames = refused.filter(k => k !== 'beef' || a.diet !== 'nobeef');
   if (refusedNames.length) heard.push(`not: ${refusedNames.join(', ')}`);

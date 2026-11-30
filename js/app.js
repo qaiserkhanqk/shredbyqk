@@ -640,7 +640,11 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
       else {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
         // Tests ask for 60 fps: event timing (jump flight, foot contacts) gets twice as precise.
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: mode === 'form' ? 1280 : 1920 }, height: { ideal: mode === 'form' ? 720 : 1080 }, frameRate: { ideal: mode === 'form' ? 30 : 60 } }, audio: false });
+        // Ask for the camera they chose by name (an iPhone may otherwise hand back the front one), then fall back gently.
+        const want = { width: { ideal: mode === 'form' ? 1280 : 1920 }, height: { ideal: mode === 'form' ? 720 : 1080 }, frameRate: { ideal: mode === 'form' ? 30 : 60 } };
+        try { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: { exact: facing } }, audio: false }); }
+        catch { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: facing }, audio: false }); }
+        console.log(`[cam] opened ${facing}: ${stream.getVideoTracks()[0]?.label || '?'} ${JSON.stringify(stream.getVideoTracks()[0]?.getSettings?.() || {})}`);
         video.removeAttribute('src'); video.srcObject = stream;
         $('#viewport').classList.toggle('mirror', facing === 'user');
 
@@ -1077,7 +1081,8 @@ $('#readout').hidden = !showAngles();
 $('#anglesBtn').onclick = () => { const on = !showAngles(); try { localStorage.setItem('qk_angles', on ? '1' : '0'); } catch {} $('#readout').hidden = !on; $('#anglesBtn').textContent = on ? 'Hide angles' : 'Angles'; };
 $('#anglesBtn').textContent = showAngles() ? 'Hide angles' : 'Angles';
 $('#endLive').onclick = () => { if (!live) return; ['gait', 'jump', 'sls', 'rom', 'land', 'bowl', ...COMBINE_MODES].includes(live.mode) ? finishTest() : endSet(); };
-$('#flipCam').onclick = () => { const m = live?.mode || 'form'; live && (live.done = true); facing = facing === 'user' ? 'environment' : 'user'; stopLive(); live = null; startLive({ mode: m, source: 'camera' }); };
+// Switching cameras: let go of the old one fully before opening the other (an iPhone can return a black picture otherwise).
+$('#flipCam').onclick = () => { const m = live?.mode || 'form'; live && (live.done = true); facing = facing === 'user' ? 'environment' : 'user'; stopLive(); live = null; const v = $('#video'); v.srcObject = null; setTimeout(() => startLive({ mode: m, source: 'camera' }), 400); };
 $('#doneBtn').onclick = () => { flow = null; stopRest(); keepAwake(false); $('#summary').hidden = true; tab('today'); };
 // After a camera set the phone is already placed, so the next set starts straight away.
 $('#nextSet').onclick = () => { if (flow) return nextInFlow(); stopRest(); $('#summary').hidden = true; if (lastSource === 'camera' && curEx()) startLive({ mode: 'form', source: 'camera' }); else openSetup(exKey); };
@@ -1323,6 +1328,8 @@ function testFrame(px, ctx, t) {
   live.frames.push({ t, px }); recorder2.push(t, px);
   if (live.mode === 'gait') { footTrails.L.push(px[31], 1); footTrails.R.push(px[32], 1); footTrails.L.draw(ctx); footTrails.R.draw(ctx); }
   drawPose(ctx, px, { color: '#9FD0B6' });
+  // Pro view on the lab and test screens too (QK, 2026-11-30: "I entered Pro but it's still the same").
+  if (S.prefs?.proView !== false) { const sd = bestSide(px); pro.draw(ctx, px, t, { value: angle(sd.hip, sd.kn, sd.an), name: 'knee', mirror: $('#viewport').classList.contains('mirror') }); }
   if (live.gates.length) { ctx.save(); ctx.strokeStyle = '#d8e66c'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); for (const x of live.gates) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ctx.canvas.height); ctx.stroke(); } ctx.restore(); }
   const cfg = TEST[live.mode], el = (t - (live.source === 'file' ? 0 : live.t0)) / 1000;
   if (live.mode === 'bodymap' && live.source !== 'file') {
