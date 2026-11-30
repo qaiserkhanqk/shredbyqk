@@ -58,6 +58,8 @@ function common(p) {
     // Where the upper arm points from the body: ~0 down by the side, ~90 straight out in front or up from a bench, ~170
     // overhead. A press ends with the arm away from the body; a curl keeps it by the side.
     armOut: angle(s.hip, s.sh, s.el),
+    // Knee below the hip, in torso lengths: ~0.8–1 standing, ~0–0.3 sitting (thigh level), in side and front views.
+    thighDrop: s.kn && s.hip && s.kn.v >= 0.5 && s.hip.v >= 0.5 ? (s.kn.y - s.hip.y) / (dist(s.sh, s.hip) || 1) : null,
     // Head in line with the back: ear-shoulder-hip, ~170-180 neutral; looking up hard or letting the head drop bends it.
     neck: s.ear && s.ear.v >= 0.5 ? angle(s.ear, s.sh, s.hip) : null,
     torsoLean: fromVertical(s.hip, s.sh),
@@ -684,9 +686,14 @@ export const allRules = ex => [...(ex.bottom || []), ...(ex.ascent || []), ...(e
 // joint at least this far. Lying exercises need the torso at least this far from upright.
 const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T', 'armOut'];
 /** Movement fingerprints (degrees of upper arm from the body, at the straight-arm end of the rep). */
+/** Counting starts only after this many steady frames in the start position (a new camera's first frames jump). */
+export const READY_FRAMES = 15, SIT_MAX_DROP = 0.45;
 export const SHAPE = { curlMax: 45, pressMin: 55, overheadMin: 120, hingeKneeMin: 110, WRONG_REPS: 2 };
 export const MIN_REP_MS = 500, MIN_ROM_DEG = 25, LYING_MIN = 40, WRONG_POSE_FRAMES = 45; // 40: an incline bench (up to 45° from flat) still counts
 
+/** Is this exercise done standing? Leg patterns always; arm patterns unless the name says seated, bench, machine… */
+export const standingFor = ex => ['squat', 'rdl', 'lunge', 'calf', 'olyPull'].includes(ex.patternKey || '') ||
+  (['curl', 'press', 'raise', 'row', 'triExt'].includes(ex.patternKey || '') && !/seated|sitting|bench|machine|incline|preacher|lying|kneel|floor|cable|smith|spider|concentration|bent|chest supported|lat pull|pulldown/i.test(ex.name || ''));
 export class RepEngine {
   /** @param P personal thresholds from the lifter's body map (bodymap.js), or null for defaults */
   constructor(ex, view, P = null) {
@@ -708,6 +715,8 @@ export class RepEngine {
     const ex = this.ex;
     return (list || []).filter(r => (!r.view || r.view === this.view) && (!r.only || r.only(ex)) && !ex.skipRules?.includes(r.id));
   }
+  /** The body was lost from view: the next rep needs the start position again. */
+  disarm() { this.armed = false; this.readyN = 0; this.hist = []; }
   ctx() { return { base: this.base, bottom: this.bottomSnap, top: this.topSnap, ascent: this.ascentSnap, P: this.P }; }
   // The start-of-rep reference for the "moving too much" checks: positions averaged over the last 8 frames, so one
   // shaky frame from a real phone camera doesn't become the reference (a single noisy frame caused false
@@ -744,6 +753,17 @@ export class RepEngine {
       return events;
     }
     this.wrongPose = 0;
+    // Start position first (QK's phone, 2026-11-30: switching camera counted 2 reps): nothing counts until the lifter
+    // has been seen steadily at the start of the movement for READY_FRAMES frames. Re-armed after losing the body.
+    if (!this.armed) {
+      // Steady: the last frames within a few degrees (set-up can be at the top, like a press, or the bottom, like a hip
+      // thrust; what matters is that the picture has settled after the camera started).
+      const h = this.hist, steady = h.length >= 5 && Math.max(...h) - Math.min(...h) < 8;
+      this.readyN = steady && !m.unsure ? (this.readyN || 0) + 1 : 0;
+      this.topSnap = this.steadySnap(m); this.tLeaveTop = t;
+      if (this.readyN >= READY_FRAMES) { this.armed = true; this.phase = v < this.downT ? 'bottom' : 'top'; if (this.phase === 'bottom') { this.base ||= { ...this.topSnap }; this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {}; } }
+      return events;
+    }
 
     if (this.phase === 'top') {
       if (!this.topSnap || v > this.topSnap[ex.primary]) { this.topSnap = this.steadySnap(m); this.tLeaveTop = t; }
@@ -775,6 +795,11 @@ export class RepEngine {
       }
       // A different movement that bends the elbow the same way (curls while set for a press): not a rep of this
       // exercise. Said once, after two in a row.
+      // A standing exercise done sitting (QK's phone: seated, arms lifted, counted as a rep): not counted. Said once.
+      else if (v > this.upT && standingFor(ex) && m.thighDrop != null && m.thighDrop < SIT_MAX_DROP) {
+        this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
+        if ((this.sitting = (this.sitting || 0) + 1) === 1) events.push({ type: 'posture', need: 'standing' });
+      }
       else if (v > this.upT && ex.shape && !ex.shape(this.steadySnap(m), this.bottomSnap, ex)) {
         this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
         if ((this.wrongShape = (this.wrongShape || 0) + 1) === SHAPE.WRONG_REPS) events.push({ type: 'posture', need: 'shape' });

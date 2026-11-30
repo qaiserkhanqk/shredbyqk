@@ -20,6 +20,9 @@ function lift(o = {}) {
 }
 function session(libId, o = {}, lifts = 3) {
   const ex = exFor(libId), eng = new RepEngine(ex, 'side'), fb = new FeedbackCoach({ countAloud: false }), said = []; let t = 0;
+  // The lifter stands still for a moment before the first lift (counting starts after that).
+  const stand = { hip: 175, knee: 175, torsoLean: 3, elbow: 175, barOff: 0.15, hipsLow: -0.6, shAhead: 0.05, barAboveKnee: true, armOut: 20, neck: 165 };
+  for (let i = 0; i < 20; i++) eng.update(stand, t += 33);
   for (let l = 0; l < lifts; l++) for (const m of lift(o)) for (const ev of eng.update(m, t += 33)) {
     const line = ev.type === 'live' ? fb.onLive(ev.faults[0]) : ev.type === 'fault' ? fb.onContinuousFault(ev.faults[0]) : ev.type === 'rep' ? fb.onRep(ev) : null;
     if (line?.text) said.push(line.text);

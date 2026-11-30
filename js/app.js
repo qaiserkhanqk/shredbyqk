@@ -788,7 +788,8 @@ function formFrame(px, ctx, t) {
 
   // Confidence gate: low-confidence landmarks give wrong angles, so stay quiet instead.
   if (raw.s.conf < 0.55) {
-    if (++live.lost === 45) speak('Move back a little. I need to see your whole body.', { id: 'not_visible', priority: 'high' });
+    if (++live.lost === 10) engine?.disarm?.(); // out of view: the next rep needs the start position again
+    if (live.lost === 45) speak('Move back a little. I need to see your whole body.', { id: 'not_visible', priority: 'high' });
     drawPose(ctx, px, { color: 'rgba(237,240,246,.35)' }); if (!quiet) hudFrame(ctx, px, raw.s, t, false); return;
   }
   live.lost = 0;
@@ -815,6 +816,11 @@ function formFrame(px, ctx, t) {
   let flagged = false;
   for (const ev of engine.update(m, t)) {
     // Wrong body position for this exercise (e.g. standing while it's set for a bench press): no reps counted. Said once.
+    if (ev.type === 'posture' && ev.need === 'standing') {
+      $('#repLine').textContent = `${ex.name} is done standing, so seated reps aren't counted.`; $('#repLine').className = 'rep-line u';
+      if (!quiet) say(`${ex.name} is done standing, so I'm not counting reps while you're sitting.`, { id: 'posture_standing', priority: 'high' });
+      continue;
+    }
     if (ev.type === 'posture' && ev.need === 'shape') {
       $('#repLine').textContent = `That doesn't look like ${ex.name}, so it isn't counted.`; $('#repLine').className = 'rep-line u';
       if (!quiet) say(`That doesn't look like ${ex.name}, so I'm not counting it. Change the exercise if you've switched.`, { id: 'posture_shape', priority: 'high' });
@@ -826,6 +832,7 @@ function formFrame(px, ctx, t) {
       continue;
     }
     if (ev.type === 'rep') {
+      if (globalThis.Capacitor?.isNativePlatform?.()) console.log(`[rep] ${ex.name} #${ev.reps} faults=${(ev.faults || []).map(f => f.id).join(',') || '-'}`);
       live.lastRepT = t;
       ev.drift = motion.endRep();
       $('#repNum').textContent = engine.reps;

@@ -8,8 +8,9 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
 // reps of the primary angle from `top` to `bottom`; `edit(frac)` sets the rest of the body during each rep.
 function set(libId, top, bottom, edit, { reps = 5, hold = false } = {}) {
   const ex = exFor(libId), eng = new RepEngine(ex, ex.view === 'either' ? 'side' : ex.view), fb = new FeedbackCoach(), said = []; let t = 0;
-  for (let r = 0; r < reps; r++) for (let i = 0; i <= 60; i++) {
-    const f = Math.sin(Math.PI * i / 60), v = hold ? top : top + (bottom - top) * f;
+  // r = -1: the lifter holds the start for a moment before the first rep (counting starts after that).
+  for (let r = -1; r < reps; r++) for (let i = 0; i <= (r < 0 ? 20 : 60); i++) {
+    const f = r < 0 ? 0 : Math.sin(Math.PI * i / 60), v = hold ? top : top + (bottom - top) * f;
     const m = { knee: 165, hip: 170, elbow: 170, torsoLean: 5, line: 175, sag: 0, armOut: 90, upperArmSwing: 5, barOff: 0, neck: 172, torso: 100, ...edit(f, r), [ex.primary]: v };
     for (const ev of eng.update(m, t += 33)) {
       const line = ev.type === 'fault' ? fb.onContinuousFault(ev.faults[0], !!ex.hold) : ev.type === 'live' ? fb.onLive(ev.faults[0]) : ev.type === 'rep' ? fb.onRep(ev) : null;

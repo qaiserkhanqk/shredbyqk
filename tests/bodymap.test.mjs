@@ -77,7 +77,8 @@ function stream(pattern, libEx, Pers, seq, extra = {}) {
   }
   return { reps: eng.reps, faults: [...faults] };
 }
-const reps = (top, bottom, n = 3) => Array.from({ length: n }, () => [[top, bottom], [bottom, top]]).flat().concat([[top, top]]);
+// A lifter holds the start position for a moment before the first rep (counting starts after that).
+const reps = (top, bottom, n = 3) => [[top, top], ...Array.from({ length: n }, () => [[top, bottom], [bottom, top]]).flat(), [top, top]];
 // RDL, tight hamstrings: hinges to 112°. Textbook never asks for depth; deeper hinge cue only exists with a body map.
 const rdlP = personalFor('rdl', b), rdlShallow = stream('rdl', EXERCISES.rdl, rdlP, reps(175, 124));
 check('RDL: a hinge short of THEIR range (124° vs their 98°) is counted and cued "hips back"', rdlShallow.reps === 3 && rdlShallow.faults.includes('rdl_short'), JSON.stringify(rdlShallow));
