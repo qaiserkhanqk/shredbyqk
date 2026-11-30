@@ -19,7 +19,7 @@ export function fuller(heard, fin) {
 function listenNative(P, o) {
   let heard = false, done = false, handles = [], last = '';
   const me = {
-    rec: { stop: () => P.stop(), abort: () => P.stop() }, done: false,
+    native: true, rec: { stop: () => P.stop(), abort: () => P.stop() }, done: false,
     finish(silent = false) {
       if (done) return; done = me.done = true;
       handles.forEach(h => h?.remove?.()); handles = [];
@@ -57,7 +57,13 @@ const next = (want, l) => { const c = chainOf(want), i = c.indexOf(l); return c.
 /** Is a recogniser listening right now? */
 export const listening = () => !!cur;
 /** Stop listening (keeps what was heard so far). */
-export function stopListening() { if (cur) { try { cur.rec.stop(); } catch {} cur.finish(); } }
+export function stopListening() {
+  if (!cur) return;
+  const me = cur;
+  try { me.rec.stop(); } catch {}
+  // The iPhone sends the last words, then "end": wait for them (at most 1.5 s) instead of dropping them.
+  if (me.native) setTimeout(() => me.finish(), 1500); else me.finish();
+}
 
 /**
  * Listen once.

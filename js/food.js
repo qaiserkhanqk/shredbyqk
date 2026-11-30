@@ -660,7 +660,8 @@ function openPlaceSheet(q = '') {
     <label class="field">Place<input id="plName" list="plList" placeholder="e.g. Ali's dhaba, the cart outside the gym" value=""><datalist id="plList">${places}</datalist></label>
     <label class="field">What you had<input id="plItem" placeholder="e.g. Chicken cheese burger" value="${esc(q)}"></label>
     <div class="meal-card" id="plMeal" hidden></div>
-    <div class="fq"><span class="eyebrow">Or pick the closest dish</span><div class="chips-scroll" id="plSuggest" role="group"></div>
+    <button type="button" class="linkbtn" id="plOneBtn" hidden>Not right? Pick one dish instead</button>
+    <div class="fq" id="plOne"><span class="eyebrow">Or pick the closest dish</span><div class="chips-scroll" id="plSuggest" role="group"></div>
       <p class="muted small fq-why">QK builds the calories from the closest dish, so they stay realistic. You can set the portion next.</p></div>
     <button type="button" class="cta" id="plNext" disabled>Next: portion</button>`;
   $('#foodSheet').hidden = false;
@@ -693,6 +694,12 @@ function renderSuggestions() {
   if (!cur.dish && list.length) cur.dish = list[0].id;
   box.innerHTML = list.length ? list.map(d => `<button type="button" class="mchip ${d.id === cur.dish ? 'on' : ''}" data-pick="${d.id}">${esc(d.name)}</button>`).join('') : '<span class="muted small">Type what you had to see matches.</span>';
   $('#plNext').disabled = !cur.dish;
+  // Several foods said: "Add all" is the only main button (QK, 2026-11-30: "Next" took just the banana bread and left
+  // the parathas). Picking one dish stays possible behind a link.
+  const many = (cur.meal?.length || 0) > 1;
+  if (!many) cur.pickOne = false;
+  const showOne = !many || cur.pickOne;
+  $('#plOne').hidden = !showOne; $('#plNext').hidden = !showOne; $('#plOneBtn').hidden = showOne;
 }
 function onPlaceClick(e) {
   if (e.target.closest('#plAddMeal') && cur.meal?.length) {
@@ -701,6 +708,7 @@ function onPlaceClick(e) {
     ctx.toast(`Added ${meal.length > 1 ? `${meal.length} items` : meal[0].name} · ${placeName}`);
     $('#foodSearch').value = ''; return renderResults();
   }
+  if (e.target.closest('#plOneBtn')) { cur.pickOne = true; return renderSuggestions(); }
   const pk = e.target.closest('[data-pick]');
   if (pk) { cur.dish = pk.dataset.pick; return renderSuggestions(); }
   if (e.target.closest('#plNext')) {
@@ -885,7 +893,7 @@ function startVoice() {
   const before = input.value.trim();
   const join = t => [before, t].filter(Boolean).join(', ');
   listen({
-    lang, pauseMs: 3500,
+    lang, pauseMs: 3000,
     // Each piece of speech comes with a few guesses: keep the one that names the most foods.
     // The iPhone writes Hindi words in Hindi letters ("घी"): the food list reads Roman Urdu ("ghee").
     onText: (text, final, alts) => { alts = alts.map(hindiToRoman); input.value = join(final && alts.length > 1 ? bestTranscript(alts) : hindiToRoman(text)); renderResults(); },
@@ -978,7 +986,7 @@ function planListen() {
   if (!canListen()) return ctx.toast('Voice typing isn\'t available here. Use the 🎤 on your keyboard instead.');
   const before = box.value.trim(); mic?.classList.add('listening');
   listen({
-    lang: F().voiceLang || (getLang() === 'ur' ? 'ur-PK' : 'en-IN'), pauseMs: 3500,
+    lang: F().voiceLang || (getLang() === 'ur' ? 'ur-PK' : 'en-IN'), pauseMs: 3000,
     onText: text => { box.value = [before, hindiToRoman(text)].filter(Boolean).join(' '); },
     onError: () => ctx.toast('Couldn\'t hear that. Try again, or type it.'),
     onEnd: heard => { mic?.classList.remove('listening'); if (!heard) ctx.toast('Didn’t catch anything. Tap the mic and say it again.'); },

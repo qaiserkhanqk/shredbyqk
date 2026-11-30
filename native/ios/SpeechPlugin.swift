@@ -29,7 +29,7 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func stop(_ call: CAPPluginCall) {
-        DispatchQueue.main.async { self.finish(error: nil) }
+        DispatchQueue.main.async { if !self.latest.isEmpty && self.task != nil { self.notifyListeners("final", data: ["text": self.latest]) }; self.finish(error: nil) }
         call.resolve()
     }
 
@@ -57,42 +57,89 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         return SFSpeechRecognizer()
     }
 
+    // Listening runs until the person has been quiet for `pause` seconds (or taps stop). No overall time limit.
+    // iOS sometimes ends a recognition by itself mid-speech (a "final" after a short breath, or its ~1 minute cap):
+    // the words so far are kept and a new recognition carries on from the same microphone (QK, 2026-11-30: "speak for
+    // 7–8 seconds, then it switches off").
+    private var rec: SFSpeechRecognizer?
+    private var committed = ""     // words from earlier recognitions in this listen
+    private var latest = ""        // committed + the current recognition's words
+    private var ending = false     // the pause timer fired or stop was tapped: the next final is the last
+    private var interim = true
+
     private func start(_ call: CAPPluginCall, want: String) {
         finish(error: nil, silent: true)
-        guard let rec = recognizer(for: want) else { call.reject("language-not-supported"); return }
+        guard let r = recognizer(for: want) else { call.reject("language-not-supported"); return }
+        rec = r; committed = ""; latest = ""; ending = false; interim = call.getBool("interim") ?? true
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker, .allowBluetoothHFP])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
-            let req = SFSpeechAudioBufferRecognitionRequest()
-            req.shouldReportPartialResults = call.getBool("interim") ?? true
-            if rec.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = false } // allow the server when it's better
-            request = req
             let input = engine.inputNode
             input.removeTap(onBus: 0)
-            input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buf, _ in req.append(buf) }
+            // The tap feeds whichever recognition is current, so a new one can take over without stopping the mic.
+            input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { [weak self] buf, _ in self?.request?.append(buf) }
             engine.prepare()
             try engine.start()
-            task = rec.recognitionTask(with: req) { [weak self] result, error in
-                guard let self = self else { return }
-                if let r = result {
-                    let text = r.bestTranscription.formattedString
-                    self.notifyListeners(r.isFinal ? "final" : "partial", data: ["text": text])
-                    if r.isFinal { self.finish(error: nil); return }
-                    // Stop once the person has been quiet for `pause` seconds.
-                    DispatchQueue.main.async {
-                        self.silence?.invalidate()
-                        self.silence = Timer.scheduledTimer(withTimeInterval: self.pause, repeats: false) { _ in self.request?.endAudio() }
-                    }
-                }
-                if let e = error { self.finish(error: (e as NSError).localizedDescription) }
-            }
-            // Nothing said at all: stop after 8 s.
-            silence = Timer.scheduledTimer(withTimeInterval: 8, repeats: false) { [weak self] _ in self?.request?.endAudio() }
-            call.resolve(["lang": rec.locale.identifier])
+            newTask()
+            // Nothing said at all: stop after 10 s.
+            armSilence(10)
+            call.resolve(["lang": r.locale.identifier])
         } catch {
             finish(error: error.localizedDescription, silent: true)
             call.reject("audio-capture")
+        }
+    }
+
+    private func newTask() {
+        guard let r = rec else { return }
+        let req = SFSpeechAudioBufferRecognitionRequest()
+        req.shouldReportPartialResults = interim
+        if r.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = false } // allow the server when it's better
+        request = req
+        task = r.recognitionTask(with: req) { [weak self] result, error in
+            DispatchQueue.main.async { self?.handle(result, error, from: req) }
+        }
+    }
+
+    private func handle(_ result: SFSpeechRecognitionResult?, _ error: Error?, from req: SFSpeechAudioBufferRecognitionRequest) {
+        guard req === request else { return } // an older recognition finishing late
+        if let r = result {
+            let words = r.bestTranscription.formattedString
+            latest = [committed, words].filter { !$0.isEmpty }.joined(separator: " ")
+            if r.isFinal {
+                if ending { notifyListeners("final", data: ["text": latest]); finish(error: nil); return }
+                // iOS ended it early: keep the words and carry on listening.
+                committed = latest
+                task = nil; request = nil
+                newTask()
+                return
+            }
+            notifyListeners("partial", data: ["text": latest])
+            armSilence(pause) // quiet for `pause` seconds from the last word = done
+            return
+        }
+        if let e = error {
+            if !latest.isEmpty && !ending { committed = latest; task = nil; request = nil; newTask(); return } // a hiccup mid-speech: carry on
+            if !latest.isEmpty { notifyListeners("final", data: ["text": latest]); finish(error: nil); return }
+            finish(error: (e as NSError).localizedDescription)
+        }
+    }
+
+    private func armSilence(_ seconds: Double) {
+        silence?.invalidate()
+        silence = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in self?.wrapUp() }
+    }
+
+    // Done listening: ask for the last words, and finish even if iOS never answers.
+    private func wrapUp() {
+        guard request != nil, !ending else { return }
+        ending = true
+        request?.endAudio()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self = self, self.ending, self.task != nil else { return }
+            if !self.latest.isEmpty { self.notifyListeners("final", data: ["text": self.latest]) }
+            self.finish(error: nil)
         }
     }
 
@@ -103,6 +150,7 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         request?.endAudio(); request = nil
         let had = task != nil
         task?.cancel(); task = nil
+        ending = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         if silent || !had { return }
         if let e = error { notifyListeners("error", data: ["code": e]) }

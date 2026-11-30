@@ -249,7 +249,35 @@ function atPlace(it, ctx) {
   return { ...it, opts: { ...it.opts, style: ctx.style, styleKnown: true } };
 }
 
+// "1 teaspoon of oil", "ek chamach ghee", "1 tbsp olive oil": grams of cooking fat. A spoon/chamach is taken as a
+// dessert spoon (~7 g), between a teaspoon (4.5 g) and a tablespoon (13.5 g).
+const FAT_SAID = /(\d+(?:\.\d+)?|half|aadha|aadhi|ek|aik|one|a|an|do|two|teen|three)?\s*(tea ?spoons?|tsp|table ?spoons?|tbsps?|chamm?ach|spoons?)\s+(?:of\s+)?(olive oil|desi ghee|cooking oil|oil|tel|ghee|butter|makk?han)\b(?:\s+(?:mein|me|main|men|ke saath|ke sath|with|in))?/gi;
+const SPOON_G = u => (/^t(ea|sp)/i.test(u) ? 4.5 : /^(table|tbsp)/i.test(u) ? 13.5 : 7);
+const FAT_TYPE = w => (/ghee/i.test(w) ? 'ghee' : /butter|makk?han/i.test(w) ? 'butter' : 'oil');
 export function parseMeal(text) {
+  // Oil or ghee said with a dish ("omelette, 1 teaspoon oil mein") sets that dish's cooking fat instead of adding
+  // more on top: the omelette already includes ~2 tsp. Said on its own, it's logged as oil/ghee/butter by the spoon.
+  const said = String(text || ''), fats = [...said.matchAll(FAT_SAID)];
+  if (fats.length) {
+    const rest = said.replace(FAT_SAID, ', ');
+    const r = parseMealOnce(rest);
+    for (const f of fats) {
+      const n = f[1] ? (/half|aadh/i.test(f[1]) ? 0.5 : Number(f[1]) || NUM[f[1].toLowerCase()] || 1) : 1, g = n * SPOON_G(f[2]), type = FAT_TYPE(f[3]);
+      const before = parseMealOnce(said.slice(0, f.index).replace(FAT_SAID, ', ')).items.length;
+      const dish = r.items[before - 1], d = dish && DISH[dish.ref?.id];
+      if (d && d.fat && Math.max(d.fat.home, d.fat.restaurant) > 0 && dish.opts?.fatTotal == null) {
+        dish.opts = { ...dish.opts, fatTotal: g, fatType: type };
+        dish.name = `${dish.name} · ${n === 0.5 ? 'half' : n} ${SPOON_G(f[2]) === 4.5 ? 'tsp' : SPOON_G(f[2]) === 13.5 ? 'tbsp' : 'spoon'} ${type}`;
+      } else {
+        const id = type === 'ghee' ? 'ghee_tsp' : type === 'butter' ? 'butter_tsp' : 'oil_tsp', base = DISH[id];
+        r.items.splice(before, 0, { ref: { t: 'dish', id }, opts: { servings: Math.round(g / base.cooked * 100) / 100 }, name: base.name.replace(/\(1 teaspoon\)/, `(${n} ${f[2].toLowerCase()})`), said: f[0].trim() });
+      }
+    }
+    return r;
+  }
+  return parseMealOnce(said);
+}
+function parseMealOnce(text) {
   // The iPhone's recogniser adds full stops and question marks ("keema khaya."): they are not part of any dish.
   text = String(text || '').replace(/[.?!।؟]+(\s|$)/g, ', ').replace(/[,\s]+$/, '');
   const ctx = placeContext(text);

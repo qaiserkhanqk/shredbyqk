@@ -4,6 +4,7 @@ import { offlineReply } from '../js/chatbot.js';
 import { hindiToRoman } from '../js/translit.js';
 import { parseMeal, removeRequest } from '../js/foodtext.js';
 import { suggestDish } from '../js/menus.js';
+import { estimate } from '../js/nutrition.js';
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
 const r = q => offlineReply(q, { name: 'Qaiser' }).body;
 check('"what can I do with the app" gets a real answer', /Food page/.test(r('what can I do with this app?')) && !/once your coach|connected/i.test(r('what can I do with this app?')));
@@ -30,4 +31,11 @@ check('a normal meal is not a removal', removeRequest('maine beef nihari khaya, 
 check('Add a place: "two parathe" suggests paratha, not karak chai', suggestDish('two parathe', 6).some(d => d.id === 'paratha') && !suggestDish('two parathe', 6).some(d => /chai/.test(d.id)));
 { parseMeal('warm up'); const t0 = performance.now(); for (let i = 0; i < 10; i++) parseMeal('maine beef nihari khaya, naan aur lassi'); const ms = (performance.now() - t0) / 10;
   check('a spoken meal is read fast (was 180 ms on a Mac, slower on a phone)', ms < 80, `${Math.round(ms)} ms`); }
+// Oil (QK's phone, 2026-11-30): with a dish it replaces the recipe's oil (an omelette already has ~2 tsp); alone it's logged.
+{ const r = parseMeal('do parathe, omelette 1 teaspoon oil mein, aur ek banana bread'), om = r.items.find(i => i.ref.id === 'omelette');
+  check('"omelette, 1 teaspoon oil mein": the omelette is cooked in 4.5 g of oil, not 9 g plus another teaspoon', om?.opts.fatTotal === 4.5 && r.items.length === 3 && !r.items.some(i => i.ref.id === 'oil_tsp'), JSON.stringify(r.items.map(i => [i.ref.id, i.opts])));
+  check('…which lowers its calories (234 → 194)', Math.round(estimate(om.ref, om.opts).kcal) < Math.round(estimate({ t: 'dish', id: 'omelette' }, { servings: 1 }).kcal));
+  check('"1 tablespoon oil" on its own is logged as 3 teaspoons of oil', parseMeal('1 tablespoon oil').items.map(i => `${i.opts.servings}×${i.ref.id}`).join() === '3×oil_tsp');
+  check('"1 teaspoon of oil" on its own is logged', parseMeal('1 teaspoon of oil').items[0]?.ref.id === 'oil_tsp');
+  check('"ek chamach ghee" is logged as ghee', parseMeal('ek chamach ghee').items[0]?.ref.id === 'ghee_tsp'); }
 console.log(fails ? `${fails} FAILED` : 'muhammad-offline: all pass'); if (fails) process.exit(1);

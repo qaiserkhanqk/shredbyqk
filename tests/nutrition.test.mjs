@@ -1,5 +1,5 @@
 // Desi nutrition engine and photo consensus. Run: node tests/nutrition.test.mjs
-const PURE_FAT = new Set(['ghee_tsp', 'butter_tsp']); // a spoon of ghee or butter on its own is nearly all fat
+const PURE_FAT = new Set(['ghee_tsp', 'butter_tsp', 'oil_tsp']); // a spoon of ghee or butter on its own is nearly all fat
 const SAUCES = new Set(['toum']); // oil-based sauces are legitimately denser than any cooked dish
 const BLACK = new Set(['americano', 'cold_brew']); // black coffee is ~2 kcal/100 g
 import * as N from '../js/nutrition.js';

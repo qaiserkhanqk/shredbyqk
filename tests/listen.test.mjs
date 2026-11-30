@@ -24,7 +24,9 @@ check('…but a genuinely longer final wins', L.fuller('do roti', 'do roti aur c
 // works again and again (the old one worked once)
 for (let i = 0; i < 3; i++) { let got = ''; L.listen({ onText: t => { got = t; } }); await wait(5); P.emit('final', { text: 'roti ' + i }); P.emit('end'); check(`try ${i + 2}: still hears (the bug was "only the first time")`, got === 'roti ' + i && !L.listening()); }
 // tapping again while listening stops it
-L.listen({}); await wait(5); L.stopListening(); check('tapping the mic while listening stops it', !L.listening() && P.calls.some(c => c[0] === 'stop'));
+{ let got = '', ended = false; L.listen({ onText: t => { got = t; }, onEnd: () => { ended = true; } }); await wait(5);
+  P.emit('partial', { text: 'do roti aur' }); L.stopListening(); P.emit('final', { text: 'do roti aur daal' }); P.emit('end');
+  check('tapping the mic while listening stops it, keeping the last words', ended && got === 'do roti aur daal' && !L.listening() && P.calls.some(c => c[0] === 'stop'), got); }
 // a permission refusal is reported, and nothing is left stuck
 globalThis.Capacitor.Plugins.Speech = fakeNative({ fail: 'not-allowed' }); let err = '';
 L.listen({ onError: c => { err = c; } }); await wait(10);

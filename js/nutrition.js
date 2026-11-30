@@ -343,6 +343,8 @@ export const DISHES = [
   D('boiled_egg', 'Boiled egg', 'ublay anday egg', 'egg', 'egg', 50, ['egg', 50], [], NOFAT),
   D('raita', 'Raita', 'raita yogurt', 'side', 'katori', 100, null, [['dahi', 90], ['cucumber', 15]], NOFAT),
   // Spoken as an extra: "1 teaspoon ghee ke saath" (QK on his phone, 2026-11-30). 1 tsp ghee ≈ 5 g (USDA SR 171411).
+  // Cooking oil said on its own ("1 teaspoon of oil", QK's phone, 2026-11-30). 1 tsp ≈ 4.5 g of oil (5 ml × 0.92 g/ml).
+  D('oil_tsp', 'Cooking oil (1 teaspoon)', 'oil cooking oil olive oil tel teaspoon oil tsp oil', 'side', 'tsp', 4.5, null, [['oil', 4.5]], NOFAT),
   D('ghee_tsp', 'Ghee (1 teaspoon)', 'ghee desi ghee teaspoon ghee tsp ghee chamach ghee chammach ghee', 'side', 'tsp', 5, null, [['ghee', 5]], NOFAT),
   D('butter_tsp', 'Butter (1 teaspoon)', 'butter makhan makkhan teaspoon butter', 'side', 'tsp', 5, null, [['butter', 5]], NOFAT),
   D('dahi', 'Dahi (plain yogurt)', 'yogurt curd', 'side', 'katori', 150, null, [['dahi', 150]], NOFAT),
@@ -577,8 +579,9 @@ export function dishParts(d, opts = {}) {
     const meatCooked = d.meat[1] * MEAT_YIELD;
     gravyF = Math.max(0.2, (d.cooked - meatCooked * meatF) / (d.cooked - meatCooked));
   }
-  const fatG = d.fat[style] * oilF * (d.kind === 'curry' ? 0.3 + 0.7 * gravyF : gravyF);
-  const fat = [[d.fat.type, fatG]];
+  // fatTotal: the person said how much oil/ghee went in ("omelette, 1 teaspoon oil"): that replaces the recipe's own.
+  const fatG = Number.isFinite(opts.fatTotal) ? opts.fatTotal / Math.max(0.01, servings) : d.fat[style] * oilF * (d.kind === 'curry' ? 0.3 + 0.7 * gravyF : gravyF);
+  const fat = [[Number.isFinite(opts.fatTotal) && opts.fatType ? opts.fatType : d.fat.type, fatG]];
   if (opts.topping && d.topping) fat.push([d.topping[0], d.topping[1]]);
   return {
     servings,
