@@ -8,6 +8,7 @@
 //  - Water taps, weigh-ins, and QK's weekly report (js/weekly.js).
 import * as N from './nutrition.js';
 import { hindiToRoman } from './translit.js';
+import { cityOptions } from './cities.js';
 import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal } from './foodphoto.js';
 import { searchPlaces, allPlaces, itemNutrition, suggestDish } from './menus.js';
 import { weekReport, reportText, waterGoal, dayKey, fmtL, litres, WATER_UNIT_L } from './weekly.js';
@@ -206,7 +207,8 @@ export function initFood(c) {
   };
   const p = ctx.S.profile;
   const pl = $('#tPlate'); pl.value = F().plateCm || ''; pl.onchange = () => { F().plateCm = pl.value; ctx.persist(); };
-  const ct = $('#tCity'); ct.value = F().city || ''; ct.onchange = () => { F().city = ct.value; ctx.persist(); };
+  // Cities of the country they live in only (js/cities.js), redrawn when the country changes.
+  const ct = $('#tCity'); ct.innerHTML = cityOptions(shopsIn(), F().city || ''); ct.onchange = () => { F().city = ct.value; ctx.persist(); };
   if (p.trainDays == null && ctx.S.plan?.days?.length) p.trainDays = ctx.S.plan.days.length; // from the training plan picked at sign-up
   for (const [id, key] of [['#tWeight', 'weightKg'], ['#tAge', 'age'], ['#tGoal', 'dietGoal'], ['#tJob', 'job'], ['#tTrain', 'trainDays'], ['#tNotify', 'notify']]) {
     const el = $(id); el.value = key === 'dietGoal' ? N.dietGoal(p) : p[key] ?? el.value;
@@ -980,9 +982,10 @@ function renderPlan() {
     ${stale ? `<div class="plan-stale"><span class="small">Your targets changed since this plan was made.</span><button type="button" class="ghost" data-plan="refresh">Update the amounts</button></div>` : ''}
     ${plan.timing ? `<div class="plan-timing" id="planTiming"><span class="eyebrow">Around your day</span>${plan.timing.training ? '<p class="small" style="margin:0">More of your carbs sit before and after training. Same calories and protein for the day.</p>' : ''}<ul class="small">${[...plan.timing.fluids.map(f => f.text), ...plan.timing.notes].map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
     ${plan.meals.map((m, mi) => `<div class="plan-meal"><div class="meal-head"><span class="eyebrow">${esc(tr(m.name))}${plan.timing?.meals[mi] ? ` · ${esc(plan.timing.meals[mi].time)}${/^pre|both/.test(plan.timing.meals[mi].role) ? ' · before training' : /^post/.test(plan.timing.meals[mi].role) ? ' · after training' : ''}` : ''}</span><span class="data small">${fmt(m.target.kcal)} kcal</span></div>
-      ${m.options.map((o, oi) => `<div class="plan-opt"><div class="row"><b>${m.options.length > 1 ? `${'ABC'[oi]}. ` : ''}${esc(o.title)}</b><span class="data small">${fmt(o.total.kcal)} kcal · P ${r0(o.total.protein)}</span></div>
+      ${m.options.map((o, oi) => `<div class="plan-opt"${oi > 0 && !planMore.has(mi) ? ' hidden' : ''}><div class="row"><b>${m.options.length > 1 ? `${'ABC'[oi]}. ` : ''}${esc(o.title)}</b><span class="data small">${fmt(o.total.kcal)} kcal · P ${r0(o.total.protein)}</span></div>
         <ul>${o.items.map(it => `<li><span>${esc(it.name)}</span><span class="data">${esc(it.amountLabel)}</span></li>`).join('')}</ul>
         <button type="button" class="ghost" data-plan="log" data-m="${mi}" data-o="${oi}">${tr('I ate this')}</button></div>`).join('') || '<p class="muted small">Nothing fits your answers for this meal. Try adding a few foods you like.</p>'}
+      ${m.options.length > 1 ? `<button type="button" class="linkbtn" data-plan="more" data-m="${mi}">${planMore.has(mi) ? 'Show fewer' : `${m.options.length - 1} more option${m.options.length > 2 ? 's' : ''}`}</button>` : ''}
     </div>`).join('')}
     ${plan.byCoach ? '' : '<div class="row" style="gap:8px"><button type="button" class="ghost" data-plan="new">Show me other options</button></div>'}
     <p class="muted small" style="margin:0">Raw weights are before cooking; cook meat in the oil listed.</p>`;
@@ -1029,12 +1032,13 @@ function renderPlanForm(box, a, first) {
 function onPlanClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'planVoiceMic') return planListen();
+  if (b.dataset.plan === 'more') { const mi = +b.dataset.m; if (planMore.has(mi)) planMore.delete(mi); else planMore.add(mi); return renderPlan(); }
   const a = planDraft, d = b.dataset;
   const toggle = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
   if (a && d.pdiet) { a.diet = d.pdiet; return renderPlan(); }
   if (a && d.pmeals) { a.meals = +d.pmeals; return renderPlan(); }
   if (a && (d.pwhere || d.pbudget)) { // changing where they shop or the budget drops the foods that no longer fit; they can tick any back
-    if (d.pwhere) { a.where = d.pwhere; ctx.S.profile.shopsIn = d.pwhere; } else { a.budget = d.pbudget; ctx.S.profile.foodBudget = d.pbudget; }
+    if (d.pwhere) { a.where = d.pwhere; ctx.S.profile.shopsIn = d.pwhere; if ($('#tCity')) $('#tCity').innerHTML = cityOptions(d.pwhere, F().city || ''); } else { a.budget = d.pbudget; ctx.S.profile.foodBudget = d.pbudget; }
     const loc = localise(a); a.likes = loc.likes; ctx.persist(); return renderPlan();
   }
   if (a && d.pavoid) { toggle(a.avoid, d.pavoid); return renderPlan(); }
@@ -1174,6 +1178,8 @@ function welcomeBack() {
 const EXTRA_BY_ID = Object.fromEntries(EXTRAS.map(x => [x.id, x])), PROTEIN_BY_ID = Object.fromEntries(PROTEIN_IDEAS.map(x => [x.id, x]));
 const dayItems = () => N.dayTotals(F().log, viewT()).items;
 let removePending = null, addPending = null;
+// Diet plan: each meal shows its first option; the others open with "more options" (QK, 2026-11-30: the page got too long).
+const planMore = new Set();
 /** The latest entry for each food named (today, or the day being viewed). A dish with the same name family counts:
  *  "lassi" finds the sweet lassi when that's the only lassi logged. */
 function findToRemove(items) {
