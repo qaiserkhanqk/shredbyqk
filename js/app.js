@@ -465,8 +465,10 @@ const applyMute = () => {
 };
 $('#liveVoice').onclick = () => $('#muteBtn').click(); // the same switch, on the camera screen
 // Pro view on/off, remembered.
-const applyPro = () => { const b = $('#livePro'); if (b) b.setAttribute('aria-pressed', String(!!S.prefs?.proView)); };
-$('#livePro').onclick = () => { (S.prefs ||= {}).proView = !S.prefs.proView; persist(); pro.reset(); applyPro(); toast(S.prefs.proView ? 'Pro view: live angles, paths, 3D and bar speed' : 'Pro view off'); };
+// On by default (QK, 2026-11-30: "should have all these things automatically"); the button only turns it off.
+const proOn = () => S.prefs?.proView !== false;
+const applyPro = () => { const b = $('#livePro'); if (b) b.setAttribute('aria-pressed', String(proOn())); };
+$('#livePro').onclick = () => { (S.prefs ||= {}).proView = !proOn(); persist(); pro.reset(); applyPro(); toast(proOn() ? 'Pro view: live angles, paths, 3D and bar speed' : 'Pro view off'); };
 setTimeout(applyPro);
 $('#muteBtn').onclick = () => { muted = !muted; try { localStorage.setItem('qk_muted', muted ? '1' : '0'); } catch {} applyMute(); toast(muted ? 'Voice off. Play your music: QK still counts and shows corrections on screen.' : 'Coach voice on'); };
 
@@ -859,13 +861,13 @@ function formFrame(px, ctx, t) {
   const s = raw.s;
   if (live.badUntil > performance.now()) flagged = true; // skeleton stays red while the fault is on screen
   // With Pro view on, its own angle arcs replace these labels (no angle shown twice).
-  drawPose(ctx, px, { color: flagged ? '#E46E66' : '#9FD0B6', labels: S.prefs?.proView ? [] : [{ at: s.kn, value: m.knee }, { at: s.hip, value: m.hip }, ...(ex.primary === 'elbow' ? [{ at: s.el, value: m.elbow }] : [])] });
+  drawPose(ctx, px, { color: flagged ? '#E46E66' : '#9FD0B6', labels: S.prefs?.proView !== false ? [] : [{ at: s.kn, value: m.knee }, { at: s.hip, value: m.hip }, ...(ex.primary === 'elbow' ? [{ at: s.el, value: m.elbow }] : [])] });
   if (ex.primary === 'knee') drawDepthArc(ctx, s.kn, s.hip, s.an, m.knee, { start: ex.upT + 10, target: 100 });
   else if (ex.primary === 'elbow') drawDepthArc(ctx, s.el, s.sh, s.wr, m.elbow, { start: ex.upT + 15, target: 95 });
   fx.draw(ctx, px, s, t, { mirror: $('#viewport').classList.contains('mirror') });
   hudFrame(ctx, px, s, t, true);
   // Pro view (camera screen toggle): live angles, paths, telemetry strip, 3D skeleton and bar speed (js/prolab.js).
-  if (S.prefs?.proView && !quiet) pro.draw(ctx, px, t, { value: m[ex.primary], downT: engine.downT, upT: engine.upT, name: ex.primary, mirror: $('#viewport').classList.contains('mirror') });
+  if (S.prefs?.proView !== false && !quiet) pro.draw(ctx, px, t, { value: m[ex.primary], downT: engine.downT, upT: engine.upT, name: ex.primary, mirror: $('#viewport').classList.contains('mirror') });
   const keys = ex.primary === 'elbow' ? ['elbow', 'hip'] : ['hip', 'knee'];
   $('#readout').innerHTML = keys.map(k => `<span>${k} ${fmtA(m[k])}</span>`).join('') + (live.lastV ? `<span>${live.lastV.mcv.toFixed(2)} m/s</span>` : '') + `<span class="muted">${engine.view} view</span>` + (live.P ? '<span class="fit">fit to your body</span>' : '');
 }
