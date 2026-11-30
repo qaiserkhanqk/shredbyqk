@@ -43,6 +43,7 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
     private var lanes: [Lane] = []
     private var silence: Timer?
     private var pause: Double = 1.5
+    private var manual = false
     private var interim = true
     private var ending = false
     private var running = false
@@ -74,7 +75,11 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func listen(_ call: CAPPluginCall) {
         let want = call.getString("lang") ?? "en-US"
         let dual = call.getBool("dual") ?? true
-        pause = max(0.8, min(8, (call.getDouble("pauseMs") ?? 1500) / 1000))
+        // pauseMs <= 0: the person stops it with a tap (QK, 2026-11-30: a pause mid-list switched the mic off). Still
+        // closes after 3 minutes of silence so it can't stay on by mistake.
+        let pm = call.getDouble("pauseMs") ?? 1500
+        manual = pm <= 0
+        pause = manual ? 180 : max(0.8, min(8, pm / 1000))
         interim = call.getBool("interim") ?? true
         SFSpeechRecognizer.requestAuthorization { status in
             guard status == .authorized else { call.reject("not-allowed"); return }
@@ -122,7 +127,7 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
             try engine.start()
             running = true
             lanes.forEach { newTask($0) }
-            armSilence(10) // nothing said at all: stop after 10 s
+            armSilence(manual ? 180 : 10) // nothing said at all: stop after 10 s (3 min when stopped by tap)
             call.resolve(["lang": recs[0].locale.identifier, "langs": recs.map { $0.locale.identifier }])
         } catch {
             finish(error: error.localizedDescription, silent: true)

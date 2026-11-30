@@ -924,7 +924,8 @@ function startVoice() {
   const before = input.value.trim();
   const join = t => [before, t].filter(Boolean).join(', ');
   listen({
-    lang, pauseMs: 3000,
+    // Stops only when they tap the mic again: a pause while remembering the next food doesn't end it.
+    lang, manual: true,
     // Each piece of speech comes with a few guesses: keep the one that names the most foods.
     // The iPhone writes Hindi words in Hindi letters ("घी"): the food list reads Roman Urdu ("ghee").
     onText: (text, final, alts) => { alts = alts.map(hindiToRoman); input.value = join(final && alts.length > 1 ? bestTranscript(alts) : hindiToRoman(text)); $('#foodClear').hidden = !input.value; renderResults(); },
@@ -1032,7 +1033,7 @@ function planListen() {
   if (!canListen()) return ctx.toast('Voice typing isn\'t available here. Use the 🎤 on your keyboard instead.');
   const before = box.value.trim(); mic?.classList.add('listening');
   listen({
-    lang: F().voiceLang || (getLang() === 'ur' ? 'ur-PK' : 'en-IN'), pauseMs: 3000,
+    lang: F().voiceLang || (getLang() === 'ur' ? 'ur-PK' : 'en-IN'), manual: true, // stops on a tap, not a pause
     onText: text => { box.value = [before, hindiToRoman(text)].filter(Boolean).join(' '); },
     onError: () => ctx.toast('Couldn\'t hear that. Try again, or type it.'),
     onEnd: heard => { mic?.classList.remove('listening'); if (!heard) ctx.toast('Didn’t catch anything. Tap the mic and say it again.'); },

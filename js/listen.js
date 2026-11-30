@@ -30,7 +30,7 @@ function listenNative(P, o) {
   cur = me;
   // Safety: if the iPhone goes silent (no words, no "end") for 20 s, close this listen so the mic never stays stuck
   // and every later tap doesn't just "stop" it.
-  let dog = null; const pet = () => { clearTimeout(dog); dog = setTimeout(() => { try { P.stop(); } catch {} me.finish(); }, 20000); };
+  let dog = null; const pet = () => { clearTimeout(dog); dog = setTimeout(() => { try { P.stop(); } catch {} me.finish(); }, o.manual ? 200000 : 20000); };
   const fin0 = me.finish; me.finish = s2 => { clearTimeout(dog); fin0(s2); }; pet();
   const on = (ev, fn) => Promise.resolve(P.addListener(ev, fn)).then(h => { if (done) h?.remove?.(); else handles.push(h); });
   Promise.all([
@@ -48,7 +48,7 @@ function listenNative(P, o) {
     }),
     on('error', d => { console.warn(`[voice] error: ${d.code}`); if (!heard) o.onError?.(d.code); }),
     on('end', () => me.finish()),
-  ]).then(() => P.listen({ lang: o.lang || 'en-IN', interim: o.interim !== false, pauseMs: o.pauseMs || 1500, dual: o.dual !== false }))
+  ]).then(() => P.listen({ lang: o.lang || 'en-IN', interim: o.interim !== false, pauseMs: o.manual ? 0 : o.pauseMs || 1500, dual: o.dual !== false }))
     .then(r => { firstLang = r?.lang; console.log(`[voice] listening in ${(r?.langs || [r?.lang]).join(' + ')}`); })
     .catch(e => { const code = String(e?.message || e); console.warn(`[voice] could not start: ${code}`); o.onError?.(code); me.finish(); });
   return true;

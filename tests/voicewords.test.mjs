@@ -19,6 +19,8 @@ check('typed in Hindi script: nihari, paratha, pancakes, french toast, 2 lassi, 
 // "pancakes" in search: pancakes only, no soft drinks ("pepsi coke" glued together is not a typo of it).
 const pc = searchPlaces('pancakes', [], 8).map(r => r.item.name);
 check('search "pancakes": no soft drinks or sodas', pc.length && !pc.some(n => /drink|soda/i.test(n)), pc.join(' | '));
+for (const [t, id] of [['चिकन कढ़ाई', 'chicken_karahi'], ['चिकन कड़ाही', 'chicken_karahi'], ['chicken kadahi', 'chicken_karahi'], ['alwa puri', 'halwa_puri']])
+  check(`"${t}" → ${id}`, meal(t).ids.some(x => x.endsWith('×' + id)), JSON.stringify(meal(t)));
 const said = t => prefsFromText(/[ऀ-ॿ]/.test(t) ? hindiToRoman(t) : t).heard.join(' | ');
 for (const t of ['मुझे अंडे पसंद नहीं हैं चिकन पसंद है मीठा पसंद है', 'मैं अंडे नहीं खाता मुझे चिकन और मिठाई पसंद है', 'आई डोंट लाइक एग्स आई लाइक चिकन आई लाइक स्वीट्स', "I don't like eggs, I like chicken, I like sweets"]) {
   const h = said(t); check(`plan: "${t}" → likes chicken and sweets, not eggs`, /likes: .*chicken.*sweet/.test(h) && /not: eggs|can't have: egg/.test(h) && !/not: .*chicken/.test(h), h);
