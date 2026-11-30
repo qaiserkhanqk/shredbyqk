@@ -67,6 +67,7 @@ export const FOODS = Object.fromEntries([
   f('chickenKarahi', 'Chicken karahi (home, light oil)', dish('chicken_karahi'), 'katori', 0.5, 1, 2, { tags: ['chicken'] }),
   f('muttonKarahi', 'Mutton karahi (home)', dish('mutton_karahi'), 'katori', 0.5, 1, 2, { tags: ['mutton', 'redmeat'] }),
   f('qeema', 'Qeema (home)', dish('qeema'), 'katori', 0.5, 0.5, 1.5, { tags: ['beef', 'redmeat'] }),
+  f('chickenQeema', 'Chicken qeema (home)', dish('chicken_qeema'), 'katori', 0.5, 0.5, 1.5, { tags: ['chicken'] }),
   f('biryani', 'Chicken biryani (home)', dish('chicken_biryani'), 'plate', 0.5, 0.5, 1.5, { tags: ['chicken'] }),
   f('chanaChaat', 'Chana chaat', dish('chana_chaat'), 'plate', 0.5, 0.5, 1, {}),
   f('raita', 'Raita', dish('raita'), 'katori', 1, 1, 1, { tags: ['dairy'] }),
@@ -100,9 +101,14 @@ export const LIKES = {
 export const LIKE_FOODS = {
   eggs: ['andaFry', 'eggs', 'boiledEgg'], paratha: ['paratha', 'alooParatha'], roti: ['roti', 'chapati'],
   chicken: ['chicken', 'chickenTikka'], bbq: ['chickenTikka', 'chickenTikkaChest', 'chickenBoti', 'seekhKebab'], karahi: ['chickenKarahi', 'muttonKarahi'],
-  kebabs: ['seekhKebab', 'shamiKebab'], fruit: ['banana', 'apple', 'orange', 'guava', 'dates'], lassi: ['lassi', 'sweetLassi'],
+  qeema: ['qeema', 'chickenQeema'], kebabs: ['seekhKebab', 'shamiKebab'], fruit: ['banana', 'apple', 'orange', 'guava', 'dates'], lassi: ['lassi', 'sweetLassi'],
   greekYogurt: ['greekYogurt', 'dahi'], dahi: ['dahi', 'raita'], daal: ['daal', 'daalMoong'], paneer: ['paneer', 'palakPaneer'], sweet: ['mithai', 'kheer'],
 };
+/** The food the client ticked that an option is built on ("Chicken qeema" and "Qeema" are both the keema pick). */
+export function familyOf(opt) {
+  const id = opt?.items?.[0]?.id; if (!id) return opt?.title;
+  return Object.keys(LIKE_FOODS).find(k => LIKE_FOODS[k].includes(id)) || id;
+}
 export const DEFAULT_ANSWERS = {
   diet: 'all', meals: 4, avoid: [],
   likes: { breakfast: ['paratha', 'eggs', 'roti', 'bread', 'peanutButter', 'chai'], main: ['chicken', 'bbq', 'karahi', 'daal', 'roti', 'rice', 'salad', 'dahi'], snack: ['fruit', 'nuts', 'chai'] },
@@ -190,7 +196,7 @@ const TEMPLATES = {
   ],
   main: [
     // One template per protein; the carb alternates between the client's choices.
-    ...['chickenTikka', 'chickenTikkaChest', 'chicken', 'chickenKarahi', 'chickenBoti', 'seekhKebab', 'chickenSalan', 'muttonKarahi', 'qeema', 'shamiKebab', 'fish', 'salmon', 'beef', 'mutton', 'paneer', 'tofu', 'soya', 'palakPaneer'].map(p => ({
+    ...['chickenTikka', 'chickenTikkaChest', 'chicken', 'chickenKarahi', 'chickenBoti', 'seekhKebab', 'chickenSalan', 'muttonKarahi', 'qeema', 'chickenQeema', 'shamiKebab', 'fish', 'salmon', 'beef', 'mutton', 'paneer', 'tofu', 'soya', 'palakPaneer'].map(p => ({
       name: FOODS[p].name.replace(/ \(.*\)$/, ''), slots: [{ foods: [p], key: true }, { foods: ['roti', 'chapati', 'rice'], carb: true }, SIDE, { foods: ['raita', 'dahi'], liked: true, opt: true }, { foods: ['chicken', 'eggWhites', 'soya', 'tofu', 'greekYogurt'], boost: true, opt: true }],
     })),
     { name: 'Biryani day', slots: [{ foods: ['biryani'], key: true }, { foods: ['raita'], fixed: true, opt: true }, { foods: ['salad'], fixed: true, opt: true }, { foods: ['chickenTikka', 'chicken'], boost: true, opt: true }] },
@@ -372,8 +378,9 @@ function buildPlan(a, T, seed = 0) {
     // A named food gets more room (30%): a small sweet won't match a snack's size exactly.
     for (let i = options.length - 1; i > 0; i--) if (off(options[i]) > (options[i].named ? 0.3 : 0.15)) options.splice(i, 1);
     // Dinner doesn't open with the same meal as lunch.
-    if (kind === 'main' && lastMain && options[0]?.title === lastMain && options.length > 1) [options[0], options[1]] = [options[1], options[0]];
-    if (kind === 'main') { mainTurn += 2; lastMain = options[0]?.title; }
+    // Lunch and dinner lead with different dishes (QK ticked keema and chane and got chane twice).
+    if (kind === 'main' && lastMain && familyOf(options[0]) === lastMain) { const i = options.findIndex(o => familyOf(o) !== lastMain); if (i > 0) options.unshift(...options.splice(i, 1)); }
+    if (kind === 'main') { mainTurn += 2; lastMain = familyOf(options[0]); }
     return { name, share, target, options };
   });
   const day = meals.reduce((s, m) => { const o = m.options[0]; if (o) for (const k of KEYS) s[k] += o.total[k]; else if (m.out) for (const k of KEYS) s[k] += m.target[k]; return s; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });

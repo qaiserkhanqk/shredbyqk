@@ -35,4 +35,11 @@ const { answers } = prefsFromText('I like chicken, daal, roti and sweets');
 const first = s => makePlan({ ...answers, where: 'pk' }, T, s).meals.map(m => m.options[0]?.title).join(' | ');
 const distinct = new Set([1, 2, 3, 4].map(first));
 check('four plans asked for in a row are not all the same', distinct.size >= 3, [...distinct].join('\n   '));
+// QK ticked only keema and chane for lunch and dinner and got chane twice, no keema.
+{ const { DEFAULT_ANSWERS } = await import('../js/dietplan.js');
+  for (const diet of ['all', 'nobeef']) {
+    const a = structuredClone(DEFAULT_ANSWERS); a.where = 'pk'; a.diet = diet; a.likes.main = ['qeema', 'cholay'];
+    const p = makePlan(a, T, 1), lead = p.meals.filter(m => /Lunch|Dinner/.test(m.name)).map(m => m.options[0]?.title || '');
+    check(`keema + chane (${diet}): one meal keema, the other chane`, lead.length === 2 && lead.some(x => /qeema/i.test(x)) && lead.some(x => /cholay/i.test(x)), lead.join(' / '));
+  } }
 console.log(fails ? `${fails} FAILED` : 'planrefuse: all pass'); if (fails) process.exit(1);

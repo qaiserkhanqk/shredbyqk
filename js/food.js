@@ -22,7 +22,7 @@ import { searchFatSecret } from './fatsecret.js';
 import { t as tr, setLang, getLang, translate } from './food-ur.js';
 import { readSignals, engagement, cycle, notifyLevel } from './signals.js';
 import { allWeights, checkinDue, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
-import { makePlan, refuseFrom, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor } from './dietplan.js';
+import { makePlan, refuseFrom, familyOf, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor } from './dietplan.js';
 import * as OUT from './eatout.js';
 import * as FT from './fueltiming.js';
 import { prefsFromText, refusedFoods, allergiesIn, kindsRefused } from './dietvoice.js';
@@ -50,6 +50,9 @@ function throttled(fn, ms = 160) {
 }
 const sugThrottled = throttled(() => renderSuggestions(), 180);
 let mealPending = null, aiExtra = null, pendingPhoto = null; // parsed sentence waiting for "Add all"
+// A meal read from a sentence but not added yet stays on screen while they search for something it missed (QK's phone,
+// 2026-11-30: searched one missing food, tapped it, and the other six were gone).
+let heldMeal = null;
 let wRange = '3m', decision = null; // weight chart range; the check-in being answered
 let planDraft = null; // questionnaire answers being edited, or null when the plan is showing
 let snap = null; // the last photo added: { dataUrl, ids, unsure, unknown, setting }
@@ -132,8 +135,13 @@ export function initFood(c) {
     }
     if (e.target.closest('#mealAddAll') && mealPending) {
       mealPending.forEach(it => addEntry(it.ref, it.opts, 'text', { name: it.name !== N.DISH[it.ref.id]?.name ? it.name : null, official: it.official }));
-      mealPending = null; $('#foodSearch').value = ''; renderResults(); renderFood(); ctx.toast('Meal added');
+      mealPending = null; heldMeal = null; $('#foodSearch').value = ''; renderResults(); renderFood(); ctx.toast('Meal added');
     }
+    if (e.target.closest('#heldAdd') && heldMeal) {
+      heldMeal.items.forEach(it => addEntry(it.ref, it.opts, 'text', { name: it.name !== N.DISH[it.ref.id]?.name ? it.name : null, official: it.official }));
+      const n = heldMeal.items.length; heldMeal = null; renderResults(); renderFood(); ctx.toast(`${n} food${n > 1 ? 's' : ''} added`);
+    }
+    if (e.target.closest('#heldDrop')) { heldMeal = null; renderResults(); }
   };
   const snapIt = () => { if (!PHOTO_CONFIG.endpoint) return showNoEndpoint(); $('#foodPhoto').click(); };
   $('#foodPhotoBtn').onclick = snapIt;
@@ -246,6 +254,13 @@ function personalPlan(a, t, seed = 0) {
   if (timing) { plan.timing = { meals: timing.meals, notes: timing.notes, fluids: timing.fluids, training: timing.training }; plan.answers = { ...plan.answers, shape: undefined }; }
   const mem = memory();
   for (const m of plan.meals) { const r = MEM.rankOptions(mem, m.name, m.options), ok = r.filter(o => MEM.optionScore(mem, m.name, o) !== -Infinity); m.options = ok.length ? ok : r; }
+  // Ranking by taste can put the same dish first at lunch and dinner again: the next main leads with a different one.
+  let prevMain = null;
+  for (const m of plan.meals) {
+    if (!/lunch|dinner/i.test(m.name)) continue;
+    if (prevMain && familyOf(m.options[0]) === prevMain) { const i = m.options.findIndex(o => familyOf(o) !== prevMain); if (i > 0) m.options.unshift(...m.options.splice(i, 1)); }
+    prevMain = familyOf(m.options[0]);
+  }
   return plan;
 }
 /** Swaps for one plan meal: other options of this plan and of other plans for the same answers, same macros. */
@@ -478,8 +493,12 @@ function onPlannedClick(e) {
 function renderResults() {
   const raw = $('#foodSearch').value, q = /[\u0900-\u097F]/.test(raw) ? hindiToRoman(raw) : raw, box = $('#foodResults');
   if ($('#foodClear')) $('#foodClear').hidden = !q;
-  box.hidden = !q.trim();
-  if (!q.trim()) return;
+  const heldCard = () => `<div class="meal-card held"><span class="eyebrow">Not added yet</span>
+    <p class="small" style="margin:0">${heldMeal.items.map(it => esc(it.name)).join(', ')}</p>
+    <div class="row" style="gap:8px"><button type="button" class="cta" id="heldAdd">Add these ${heldMeal.items.length}</button><button type="button" class="linkbtn" id="heldDrop">Discard</button></div></div>`;
+  // Empty box: still show a meal that was read but not added (after searching and adding one food it missed).
+  if (!q.trim()) { box.hidden = !heldMeal?.items.length; box.innerHTML = heldMeal?.items.length ? heldCard() : ''; return; }
+  box.hidden = false;
   // "take out sweet lassi": the foods named come off today's log, they aren't added again.
   const rm = removeRequest(q);
   let mealCard = '';
@@ -505,6 +524,7 @@ function renderResults() {
       const people = sharedCount(q);
       mealPending = splitShared([...m.items, ...extra].map(it => ({ ...it, opts: { ...defaultOpts(it.ref), ...it.opts } })), people);
       mealPending.people = people;
+      heldMeal = { q, items: mealPending };
       const kc = it => it.official ? it.official.kcal * (it.opts.servings || 1) / (it.official.base || 1) : N.estimate(it.ref, it.opts).kcal;
       const tot = mealPending.reduce((a, it) => a + kc(it), 0);
       mealCard = `<div class="meal-card"><span class="eyebrow">${tr('Log this meal')}</span>
@@ -535,6 +555,7 @@ function renderResults() {
     fsTimer = setTimeout(() => searchFatSecret(PHOTO_CONFIG.searchEndpoint, q.trim()).then(list => { fsCache = { q, list }; if ($('#foodSearch').value === q) renderResults(); }).catch(() => {}), 450);
   }
   const savedRows = findSaved(F().meals, q).map(m => `<button type="button" class="row food-hit" data-saved="${esc(m.id)}"><div><b>${esc(m.name)}</b><div class="muted small"><span class="ftag place">Your saved meal</span> ${esc(labelOf(m.items))}</div></div><span class="r data">${fmt(m.kcal)} kcal</span></button>`).join('');
+  if (!mealCard && heldMeal && heldMeal.q !== q && heldMeal.items.length) mealCard = heldCard();
   box.innerHTML = mealCard + `${savedRows || menuRows || foodRows || prodRows || fsRows ? `<div class="list">${savedRows}${prodRows}${menuRows}${foodRows}${fsRows}</div>` : mealCard ? '' : `<p class="muted small" style="margin:0">No match for “${esc(q)}”. Try the Urdu or Hindi name, or the main ingredient.</p>`}
     <button type="button" class="ghost full add-place" id="addPlaceBtn">+ Add a place or menu item</button>`;
 }

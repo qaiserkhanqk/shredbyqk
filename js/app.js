@@ -2583,7 +2583,7 @@ $('#viewport').addEventListener('click', e => {
   live.calPts = null; $('#viewport').classList.remove('calibrating');
   if (!s) { $('#status').textContent = 'Those points were too close. Tap Calibrate and try again.'; setTimeout(() => live && ($('#status').textContent = ''), 2500); return; }
   live.mPerPx = s; live.calibrated = true; bar.reset();
-  $('#status').textContent = 'Calibrated. Bar speed is now exact.'; setTimeout(() => live && ($('#status').textContent = ''), 1800);
+  $('#status').textContent = 'Calibrated. Bar speed is now exact.'; setTimeout(() => live && ($('#status').textContent = ''), 3000);
 });
 
 /* ---------- Guided two-view posture screen ---------- */

@@ -23,6 +23,7 @@ private final class Lane {
     var task: SFSpeechRecognitionTask?
     var committed = ""          // words from earlier recognitions in this listen
     var latest = ""             // committed + the current recognition's words
+    var taskWords = ""          // the current recognition's words, to spot iOS starting over after a pause
     var confSum: Float = 0      // iOS's confidence for each final word, summed
     var confN = 0
     var done = false            // this lane gave its last words
@@ -135,7 +136,15 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// iOS dropped the earlier words: the new guess is shorter and its first word isn't the old first word.
+    static func startedOver(_ prev: String, _ now: String) -> Bool {
+        let p = prev.lowercased().split(separator: " "), n = now.lowercased().split(separator: " ")
+        guard p.count >= 2, !n.isEmpty, n.count < p.count else { return false }
+        return n[0] != p[0]
+    }
+
     private func newTask(_ lane: Lane) {
+        lane.taskWords = ""
         let req = SFSpeechAudioBufferRecognitionRequest()
         req.shouldReportPartialResults = interim
         if lane.rec.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = false } // allow the server when it's better
@@ -151,6 +160,13 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         guard running, req === lane.request else { return } // an older recognition finishing late
         if let r = result {
             let words = r.bestTranscription.formattedString
+            // Newer iOS starts the text over after a pause without saying the first part was final (QK's phone,
+            // 2026-11-30: "it understands two sentences and then it disappears"). When the new text no longer starts
+            // like the old one and is shorter, the old words were a finished sentence: keep them.
+            if Self.startedOver(lane.taskWords, words) {
+                lane.committed = [lane.committed, lane.taskWords].filter { !$0.isEmpty }.joined(separator: " ")
+            }
+            lane.taskWords = words
             lane.latest = [lane.committed, words].filter { !$0.isEmpty }.joined(separator: " ")
             if r.isFinal {
                 for s in r.bestTranscription.segments where s.confidence > 0 { lane.confSum += s.confidence; lane.confN += 1 }

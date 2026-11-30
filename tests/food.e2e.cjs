@@ -121,6 +121,15 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     const card = await p.isVisible('#mealAddAll') ? await p.innerText('#foodResults') : '';
     check(`list "${list}" → one card with all 6 foods`, ['Nihari', 'paratha', 'Pancakes', 'French toast', 'lassi', 'Chai'].every(w => card.toLowerCase().includes(w.toLowerCase())) && !/No match/.test(await p.textContent('#foodResults')), card.slice(0, 200));
   }
+  // QK's phone, 2026-11-30: the meal card, then a search for one food it missed: the meal must not vanish.
+  await p.fill('#foodSearch', 'nihari paratha chai'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
+  await p.fill('#foodSearch', 'samosa'); await p.waitForTimeout(300);
+  check('meal not added yet stays on screen while searching another food', await p.isVisible('#heldAdd') && /nihari/i.test(await p.innerText('#foodResults')));
+  await p.fill('#foodSearch', ''); await p.dispatchEvent('#foodSearch', 'input'); await p.waitForTimeout(200);
+  check('…and with the search box empty', await p.isVisible('#heldAdd'));
+  { const before = (await rows()).length; await p.click('#heldAdd'); await p.waitForTimeout(300);
+    check('"Add these 3" logs the held meal', (await rows()).length === before + 3 && !(await p.isVisible('#heldAdd')), `${before} → ${(await rows()).length}`);
+    for (let i = 0; i < 3; i++) { const del = await p.$('#foodLog .row [data-del]'); if (del) { await del.click(); await p.waitForTimeout(80); } } }
   await p.fill('#foodSearch', 'do roti aur kfc zinger'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {}); // search runs at once, then at most every 160 ms while typing
   check('typed meal → one "Log this meal" card', await p.isVisible('#mealAddAll') && /KFC · Zinger Burger/.test(await p.textContent('#foodResults .meal-card')));
   await p.click('#mealAddAll');
