@@ -143,6 +143,10 @@ export const MAYBE = Object.freeze({
   vp_hang: 'You may not be going back to a full hang. Straighten your arms each rep to use your lats through the whole range.',
   // Bench press
   bp_legs: 'You may not be using your legs. Plant your feet and push the floor away as you press.',
+  rdl_head: 'You may be looking up as you hinge. Keep your head in line with your back.',
+  pu_head: 'Your head may be dropping. Keep it in line with your body.',
+  pl_head: 'Your head may be dropping or craning up. Keep it in line with your body.',
+  tri_elbow: 'Your elbows may be moving. Keep your upper arms still and let only your forearms move.',
   bp_head: 'Your head may be lifting, which loosens your upper back. Keep it on the bench.',
   bp_depth: 'You may be stopping short of your chest. Lighter weight, touch every rep.',
   bp_butt: 'You may be lifting your hips to finish the rep. Keep them down and drive your feet into the floor.',

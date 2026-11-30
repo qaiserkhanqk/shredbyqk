@@ -58,6 +58,8 @@ function common(p) {
     // Where the upper arm points from the body: ~0 down by the side, ~90 straight out in front or up from a bench, ~170
     // overhead. A press ends with the arm away from the body; a curl keeps it by the side.
     armOut: angle(s.hip, s.sh, s.el),
+    // Head in line with the back: ear-shoulder-hip, ~170-180 neutral; looking up hard or letting the head drop bends it.
+    neck: s.ear && s.ear.v >= 0.5 ? angle(s.ear, s.sh, s.hip) : null,
     torsoLean: fromVertical(s.hip, s.sh),
     // Segment ratios: limb proportions change "correct" positions from person to person.
     femurTorso: dist(s.hip, s.kn) / (dist(s.sh, s.hip) || 1),
@@ -200,6 +202,10 @@ export const EXERCISES = {
         why: 'Hands under the shoulders keeps the push straight and spares the shoulder joint.' },
     ],
     bottom: [
+      // NSCA technique checkpoints (S1): neutral neck, head in line with the spine.
+      { id: 'pu_head', view: 'side', priority: 2, live: true, src: 'S1', test: m => m.neck != null && m.neck < 140,
+        cue: "Keep your head in line with your body. Don't let it drop.", yes: 'Head in line. Good.', tag: 'Head in line',
+        why: "A dropping head is usually the first sign the body line is breaking." },
       { id: 'pu_depth', priority: 3, test: (m, c) => m.elbow > lim(c, 'pressDepth', 100),
         cue: 'Bring your chest to the floor.', yes: 'Good depth.',
         why: 'Full range trains the chest through its stretched position.' },
@@ -225,6 +231,10 @@ export const EXERCISES = {
       return m;
     },
     bottom: [
+      // NSCA technique checkpoints (S1): neutral neck, head in line with the spine.
+      { id: 'rdl_head', view: 'side', priority: 2, live: true, src: 'S1', test: m => m.neck != null && m.neck < 125, // only a hard look-up: eyes a little ahead is fine
+        cue: "Keep your head in line with your back. Eyes on the floor a little ahead.", yes: 'Head in line. Good.', tag: 'Head in line',
+        why: "Looking up hard while hinging arches the neck; keeping it neutral keeps the whole spine in line." },
       { id: 'rdl_bar', only: ex => !ex.barOnBack && !ex.swing, priority: 2, test: m => m.barOff > 0.35,
         cue: 'Keep the bar close. Slide it down your legs.', yes: 'Bar close. Good.', tag: 'Bar close', src: 'S2',
         why: 'A bar drifting away from the legs loads the lower back far more for the same weight.' },
@@ -471,6 +481,10 @@ export const EXERCISES = {
     setup: 'Side-on, camera at chest height. Shoulder, elbow and hand in frame.',
     metrics(p) { const m = common(p); m.upperArmSwing = fromVertical(m.s.sh, m.s.el); return m; },
     always: [
+      // NSCA (S1): upper arms stay still; only the forearms move.
+      { id: 'tri_elbow', priority: 2, src: 'S1', test: (m, c) => c?.base?.upperArmSwing != null && Math.abs(m.upperArmSwing - c.base.upperArmSwing) > 22,
+        cue: 'Keep your elbows still. Only your forearms move.', yes: 'Elbows still. Perfect.', tag: 'Elbows still',
+        why: 'When the upper arm moves, the shoulder and lats take over from the triceps.' },
       { id: 'tri_body', priority: 2, test: (m, c) => bodySway(m, c),
         cue: 'Smooth curl: the weight travels, your body stays put.', yes: 'Steady. Good.', tag: 'Body still',
         why: 'Leaning into the rep lets the shoulders and body weight do the triceps\' job.' },
@@ -566,6 +580,9 @@ export const EXERCISES = {
       return m;
     },
     always: [
+      { id: 'pl_head', priority: 2, src: 'S1', test: m => m.neck != null && m.neck < 145,
+        cue: 'Keep your head in line with your body. Eyes on the floor.', yes: 'Head in line. Good.', tag: 'Head in line',
+        why: 'Letting the head drop or crane up strains the neck and breaks the straight line.' },
       { id: 'pl_sag', priority: 1, test: (m, c) => m.line < lim(c, 'line', 162) && m.sag > 0, cue: 'Lift your hips. Squeeze your glutes and brace like someone\'s about to poke your stomach.', yes: 'Solid. Hold it.',
         why: 'Sagging hips put the load on your lower back instead of your core.' },
       { id: 'pl_pike', priority: 2, test: (m, c) => m.line < lim(c, 'line', 162) && m.sag < 0, cue: 'Lower your hips into one straight line.', yes: 'Straight line, good.',

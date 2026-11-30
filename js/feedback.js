@@ -97,7 +97,14 @@ export class FeedbackCoach {
     return { text: countWord(reps), id: reps <= 20 ? `n${reps}` : undefined, priority: 'low' };
   }
 
-  onContinuousFault(f) { return this.onLive(f); }
+  // A hold (plank, wall sit) has no reps, so "seen on two reps in a row" can never happen: a fault held for ~0.3 s is
+  // said straight away, still at most once every 3 cues and 3 times a set.
+  // Faults watched all the time (body swing, elbows drifting) never appear in a rep's own faults, so "two reps in a
+  // row" never built up and they were never said (found 2026-11-30). Now: said the second time they show in a set.
+  onContinuousFault(f, hold = false) {
+    const n = (this.contSeen ||= {})[f.id] = (this.contSeen[f.id] || 0) + 1;
+    return this.onLive(hold || n >= 2 || f.priority === 1 ? { ...f, priority: 1 } : f);
+  }
 
   // 4. Learner asked for feedback.
   onRequest() {

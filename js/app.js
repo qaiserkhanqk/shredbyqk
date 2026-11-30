@@ -826,7 +826,7 @@ function formFrame(px, ctx, t) {
     if (quiet) continue; // replaying the reps seen while recognising the exercise: count them, don't re-coach
     if (ev.faults.length && ev.type !== 'rep') flagged = true;
     const awaiting = fb.awaitingFix;
-    const line = ev.type === 'live' ? fb.onLive(ev.faults[0]) : ev.type === 'rep' ? fb.onRep(ev) : fb.onContinuousFault(ev.faults[0]);
+    const line = ev.type === 'live' ? fb.onLive(ev.faults[0]) : ev.type === 'rep' ? fb.onRep(ev) : fb.onContinuousFault(ev.faults[0], !!ex.hold);
     if (line) say(line.text, line);
     // Front-view screening flags (knee cave): a gentle check once per set, never counted as a fault.
     else if (ev.type === 'rep' && ev.checks?.length && !live.checkSaid) { live.checkSaid = true; say(`Worth a look on the replay: ${ev.checks[0].cue}`, { id: 'check_' + Date.now(), priority: 'low' }); }
