@@ -1,0 +1,35 @@
+// "Map me first" (QK, 2026-11-30): sitting on a chair and moving it was counted as reps. Before any set on the real
+// camera, the person stands in front of it, whole body in view, for ~1.5 s. That map (their proportions) is then used to
+// ignore frames where the "skeleton" doesn't match them (a chair, a shadow, someone walking past).
+// Pure functions; tests/lockon.test.mjs.
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, v: Math.min(a.v, b.v) });
+export const LOCK_FRAMES = 45, LOCK_VIS = 0.6, MISMATCH = 0.4;
+const KEY = [0, 11, 12, 23, 24, 25, 26, 27, 28];
+
+/** Whole body in view (head to ankles, inside the picture) and standing up straight. */
+export function standingInView(px, w = Infinity, h = Infinity) {
+  if (!px?.length) return { ok: false, why: 'none' };
+  const inside = p => p.x >= 0 && p.y >= 0 && p.x <= w && p.y <= h;
+  if (!KEY.every(i => px[i] && px[i].v >= LOCK_VIS && inside(px[i]))) return { ok: false, why: 'view' };
+  const sh = mid(px[11], px[12]), hip = mid(px[23], px[24]), kn = mid(px[25], px[26]), an = mid(px[27], px[28]), T = dist(sh, hip) || 1;
+  // Standing: head above shoulders above hips above knees above ankles, and knees well below the hips.
+  const ordered = px[0].y < sh.y && sh.y < hip.y && hip.y < kn.y && kn.y < an.y;
+  if (!ordered || (kn.y - hip.y) / T < 0.6) return { ok: false, why: 'stand' };
+  return { ok: true };
+}
+
+/** This person's proportions, as multiples of their torso length (side or front view). */
+export function proportions(px) {
+  const T = dist(mid(px[11], px[12]), mid(px[23], px[24])) || 1;
+  const side = (a, b) => Math.max(dist(px[a], px[b]), dist(px[a + 1], px[b + 1])) / T;
+  return { thigh: side(23, 25), shin: side(25, 27), upperArm: side(11, 13) };
+}
+
+/** A frame worth counting from: no segment more than 40% longer than the mapped body (shorter is just foreshortening). */
+export function plausible(ref, px) {
+  if (!ref) return true;
+  const T = dist(mid(px[11], px[12]), mid(px[23], px[24])) || 1;
+  const too = (k, a, b) => [[a, b], [a + 1, b + 1]].some(([i, j]) => px[i]?.v >= 0.5 && px[j]?.v >= 0.5 && dist(px[i], px[j]) / T > ref[k] * (1 + MISMATCH));
+  return !(too('thigh', 23, 25) || too('shin', 25, 27) || too('upperArm', 11, 13));
+}

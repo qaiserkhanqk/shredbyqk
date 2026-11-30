@@ -30,6 +30,7 @@ import { analyseBodyMap, personalFor, explainBodyMap, fitLines } from './bodymap
 import { BodyMapCoach } from './bmcoach.js';
 import { sportIntent, sportReply, isGreeting, athleteNoSport, rehabTalk, greetReply, athleteReply, rehabReply } from './pa.js';
 import { ProView } from './prolab.js';
+import { standingInView, proportions, plausible, LOCK_FRAMES } from './lockon.js';
 import { FormFX, drawDepthArc } from './fx.js';
 import { TrackHUD } from './hud.js';
 import * as rewards from './rewards.js';
@@ -796,6 +797,20 @@ function formFrame(px, ctx, t) {
   if (ex.view !== 'either' && view !== ex.view) { if (++live.wrong === 60) speak(ex.view === 'side' ? 'Turn side-on to the camera for this one.' : 'Face the camera for this one.', { id: 'wrong_view', priority: 'high' }); }
   else live.wrong = 0;
 
+  // Map me first (QK, 2026-11-30): on the real camera nothing counts until the person has stood in full view for ~1.5 s.
+  // Their proportions then filter out frames that aren't them (a chair moving, someone walking past).
+  if (live.source === 'camera' && !live.locked) {
+    const st = standingInView(px, ctx.canvas.width, ctx.canvas.height);
+    live.lockN = st.ok ? (live.lockN || 0) + 1 : 0;
+    const left = Math.max(0, LOCK_FRAMES - live.lockN);
+    $('#status').textContent = st.ok ? `Hold still… mapping you` : st.why === 'view' ? 'Stand in front of the camera, whole body in view, head to feet' : 'Stand up straight for a moment so I can map you';
+    if (!live.lockSaid) { live.lockSaid = true; speak('Stand in front of the camera so I can see you head to feet. Then we start.', { id: 'lock_start', priority: 'high' }); }
+    drawPose(ctx, px, { color: st.ok ? '#9FD0B6' : 'rgba(237,240,246,.45)' });
+    if (st.ok) { ctx.save(); ctx.strokeStyle = '#9FD0B6'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(ctx.canvas.width / 2, ctx.canvas.height * 0.12, 26, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * (1 - left / LOCK_FRAMES)); ctx.stroke(); ctx.restore(); }
+    if (left === 0) { live.locked = true; live.bodyRef = proportions(px); $('#status').textContent = ''; engine?.disarm?.(); speak('Got you. Start when you\'re ready.', { id: 'lock_done', priority: 'high' }); }
+    return;
+  }
+  if (live.bodyRef && !plausible(live.bodyRef, px)) { live.odd = (live.odd || 0) + 1; drawPose(ctx, px, { color: 'rgba(237,240,246,.35)' }); return; } // not this person's body: ignored
   motion.push(raw.s[ex.track], torsoLen(px), t);
   if (!quiet) recorder2.push(t, px);
   // Bar speed: scale from the plate (if calibrated) or, for standing lifts, from the lifter's height.
