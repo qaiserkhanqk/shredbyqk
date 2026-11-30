@@ -37,9 +37,9 @@
       <span class="orb-slot" data-size="64" id="heroOrb"></span>
       <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1><span class="prayer-line small" id="prayerLine" hidden></span></div>
     </div>
+    <div class="card stack" id="scoreCard"></div>
     <button type="button" class="card b-card" id="worryDue" hidden></button>
 
-    <div class="card stack" id="scoreCard"></div>
     <button type="button" class="card chat-card" id="chatCard" hidden></button>
     <div class="card stack" id="readyCard">
       <div class="ready-q"><span class="eyebrow">How do you feel today?</span><button type="button" class="linkbtn" id="readyChange" hidden>Change</button></div>
@@ -144,10 +144,14 @@
          QK has learned, then your plan with the supplement guide inside it; weight and the weekly report below. -->
     <div class="card"><div class="card-head day-head"><b id="foodDayTitle">Today’s food</b><div class="day-nav" id="foodDayNav"></div></div><div class="list" id="foodLog"></div></div>
     <div class="card stack" id="foodOut" hidden></div>
-    <div class="card stack" id="foodMemory"></div>
     <div class="card stack plan-card"><div class="stack" id="foodPlan"></div><div class="stack plan-supp" id="foodSupp"></div></div>
-    <div class="card stack" id="foodWeight"></div>
-    <div class="card stack" id="foodWeek"></div>
+    <div class="card stack" id="foodMemory"></div>
+    <!-- Simpler Food page (QK, 2026-11-30: "I get lost… where is my plan? what do I have to eat?"): the day, the search,
+         today's food with the plan's meals still to eat, the plan. Weight, the weekly report and targets fold here. -->
+    <details class="card fold food-more" id="foodMore"><summary><b>Weight, weekly report and targets</b></summary>
+    <div class="stack" style="margin-top:12px">
+    <div class="stack" id="foodWeight"></div>
+    <div class="stack" id="foodWeek"></div>
     <details class="card" id="foodTargets">
       <summary><span data-t>Your targets</span> <span class="muted small" id="tSummary"></span></summary>
       <div class="stack" style="margin-top:14px">
@@ -166,6 +170,7 @@
         <div id="calInfo"></div>
       </div>
     </details>
+    </div></details>
   </section>
 
   <!-- BODY hub -->
@@ -193,7 +198,7 @@
   <!-- BRAIN -->
   <section class="screen" id="brain">
     <button type="button" class="back" data-home>‹ Today</button>
-    <div class="page-head"><div><span class="eyebrow">Brain</span><h1 class="display h1">Train your brain</h1></div></div>
+    <div class="scene-hero neuro"><canvas class="hero-canvas" data-hero="neurons" aria-hidden="true"></canvas><div class="scene-copy"><span class="eyebrow">Brain</span><h1 class="display h1">Train your brain</h1></div></div>
     <div class="stack" id="brainMain"></div>
   </section>
 
@@ -504,7 +509,7 @@
   <!-- SCAN -->
   <section class="screen" id="combine">
     <button type="button" class="back" data-back>‹ Tools</button>
-    <div class="page-head"><div><span class="eyebrow">Athlete Combine</span><h1 class="display h1">Test yourself like an athlete</h1></div></div>
+    <div class="scene-hero labscene"><canvas class="hero-canvas" data-hero="lab" aria-hidden="true"></canvas><div class="scene-copy"><span class="eyebrow">Performance lab</span><h1 class="display h1">Test yourself like an athlete</h1></div></div>
     <div id="combineResult" class="stack" hidden></div>
     <div id="combineRoot" class="stack"></div>
   </section>

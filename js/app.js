@@ -31,6 +31,7 @@ import { BodyMapCoach } from './bmcoach.js';
 import { sportIntent, sportReply, isGreeting, athleteNoSport, rehabTalk, greetReply, athleteReply, rehabReply } from './pa.js';
 import { ProView } from './prolab.js';
 import { standingInView, proportions, plausible, LOCK_FRAMES } from './lockon.js';
+import { heroScan } from './hero.js';
 import { FormFX, drawDepthArc } from './fx.js';
 import { TrackHUD } from './hud.js';
 import * as rewards from './rewards.js';
@@ -571,6 +572,7 @@ const hud = new TrackHUD(), pro = new ProView();
 // One workout card on Today: QK's plan (sets, weights, short-on-time) lives inside "Today's exercises".
 { const plan = $('#qkPlan'), det = $('#todayDetails'); if (plan && det) { det.appendChild(plan); plan.classList.add('in-next'); } }
 // Test runs open every folded section (like qk_demo, a switch only the test sets).
+try { heroScan(); } catch (e) { console.warn('hero', e); }
 try { if (localStorage.getItem('qk_unfold') === '1') { document.body.classList.add('unfold'); document.querySelectorAll('details.fold, #todayDetails').forEach(d => { d.open = true; }); } } catch {}
 let chipT = 0;
 function hudFrame(ctx, px, s, t, seen) {
@@ -2503,6 +2505,12 @@ function renderProgress() {
   // Charts wait for data: a new account sees one line instead of eight empty cards.
   { const has = S.sessions.some(x => !x.demo) || (S.checkins || []).length > 1; if ($('#statsWrap')) { $('#statsWrap').hidden = !has && !document.body.classList.contains('unfold'); $('#statsEmpty').hidden = has || document.body.classList.contains('unfold'); } }
   renderRewards(); renderStrength(); renderWeak(); try { renderLearn(); } catch (e) { console.warn('learn', e); }
+  // Me, simpler (QK, 2026-11-30): before the first workout, the leaderboard (0 points), rewards (0 reps) and the empty
+  // charts line are left out; they appear with the first real session.
+  { const fresh = !S.sessions.some(x => !x.demo) && !document.body.classList.contains('unfold');
+    const board = document.querySelector('#progress [data-go=board]'); if (board) board.hidden = fresh;
+    if ($('#rewardsCard')) $('#rewardsCard').hidden = fresh;
+    if ($('#statsEmpty') && fresh) $('#statsEmpty').hidden = true; }
   const sets = S.sessions.filter(s => s.reps && !s.guided && !s.manual && s.good != null).slice(-12);
   const scores = sets.map(s => Math.round(s.good / s.reps * 100));
   $('#pfScore').textContent = scores.length ? scores[scores.length - 1] + '%' : '–';

@@ -265,7 +265,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('voice plan: no beef anywhere in it', !/beef/i.test(vp.replace(/no beef/gi, ''))); }
   // 2026-11-28 food memory: plan meals wait in the diary; Swap gives same-macro meals; the memory card learns.
   { const diary = await p.textContent('#foodLog');
-    check('diary: plan meals still to eat today, with Ate it and Swap', /Still to eat today/.test(diary) && (await p.$$('#foodLog [data-planate]')).length >= 1 && (await p.$$('#foodLog [data-planswap]')).length >= 1, diary.slice(0, 200)); }
+    check('diary: plan meals still to eat today, with Ate it and Swap', /still to eat today/i.test(diary) && (await p.$$('#foodLog [data-planate]')).length >= 1 && (await p.$$('#foodLog [data-planswap]')).length >= 1, diary.slice(0, 200)); }
   const planned0 = await p.textContent('#foodLog .planned-row b');
   await p.click('#foodLog [data-planswap] >> nth=0'); await p.waitForTimeout(200);
   const swaps = await p.$$('#foodLog .swap-opt');

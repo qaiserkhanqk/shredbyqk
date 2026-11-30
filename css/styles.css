@@ -1474,3 +1474,33 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .plan-all > summary::after { content: '+'; font-size: 1.3rem; opacity: .6; }
 .plan-all[open] > summary::after { content: '–'; }
 .plan-all[open] > :not(summary) { margin-top: 10px; }
+
+/* ---------- Living heroes (js/hero.js): genes on Today, neurons on Brain, a lab on Performance lab ---------- */
+.hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; pointer-events: none; }
+.dna-card { position: relative; overflow: hidden; background: #070505; border: 1px solid rgba(255,150,70,.22); color: #F6EDE4;
+  --text: #F6EDE4; --text-2: #E5D3C4; --muted: #BFA796; --surface: rgba(255,255,255,.06); --surface-2: rgba(255,255,255,.1); --line: rgba(255,190,140,.18); }
+.dna-card > *:not(.hero-canvas) { position: relative; z-index: 1; }
+.dna-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 150px; }
+.dna-age { all: unset; cursor: pointer; display: grid; place-items: center; text-align: center; width: 132px; height: 132px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(10,6,4,.92) 55%, rgba(255,140,60,.25) 72%, transparent 74%); box-shadow: 0 0 40px rgba(255,140,60,.35), inset 0 0 24px rgba(255,160,80,.25); }
+.dna-age .sc-name { font-size: 11px; color: #E9CBB2; letter-spacing: .02em; margin-top: 18px; }
+.dna-age b { font-size: 46px; line-height: 1; color: #fff; text-shadow: 0 0 18px rgba(255,170,90,.6); }
+.dna-age span:last-child { font-size: 10px; color: #E2C4AC; padding: 0 16px 16px; line-height: 1.2; }
+.dna-when { font-size: 12px; color: #D9BFAA; align-self: flex-start; text-align: right; }
+.dna-card .sc-fit { display: none; }
+.dna-card .sc-health, .dna-card .sc-tile { background: rgba(20,12,8,.55); border-color: rgba(255,170,110,.2); color: #F6EDE4; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.dna-card .sc-band, .dna-card .sc-name { color: #E2C9B5; }
+.dna-card .sc-detail { background: rgba(20,12,8,.75); color: #F6EDE4; }
+.scene-hero { position: relative; overflow: hidden; border-radius: var(--r-lg); min-height: 170px; margin: 4px 0 14px; display: flex; align-items: flex-end; padding: 18px; }
+.scene-hero .scene-copy { position: relative; z-index: 1; color: #fff; }
+.scene-hero .scene-copy .eyebrow { color: rgba(255,255,255,.75); }
+.scene-hero .scene-copy h1 { color: #fff; margin: 2px 0 0; text-shadow: 0 2px 18px rgba(0,0,0,.5); }
+.scene-hero.neuro { background: #020617; box-shadow: 0 10px 40px rgba(40,90,255,.25); }
+.scene-hero.labscene { background: #03141a; box-shadow: 0 10px 40px rgba(40,200,190,.2); }
+.dna-wait { margin: 0; color: #D9BFAA; }
+.dna-card .sc-top { grid-template-columns: 1fr; }
+.planned-what { flex: 1; min-width: 0; }
+.planned-what > summary { list-style: none; cursor: pointer; display: grid; gap: 2px; }
+.planned-what > summary::-webkit-details-marker { display: none; }
+.planned-what ul { margin: 6px 0 0; padding-left: 16px; color: var(--text-2); }
+.mem-fold > summary { cursor: pointer; }
