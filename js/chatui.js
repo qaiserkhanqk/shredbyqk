@@ -178,9 +178,10 @@ async function send() {
   const rm = !needsQK(text) && X.removeFood ? X.removeFood(text) : null;
   if (rm) {
     const roman = /\b(hata|nikal|mita|nahi)/i.test(text);
-    const body = rm.removed.length
+    const add = rm.added?.length ? (roman ? ` ${rm.added.join(' aur ')} add kar diya.` : ` Added ${rm.added.join(' and ')} instead.`) : '';
+    const body = (rm.removed.length
       ? (roman ? `Theek hai, ${rm.removed.join(' aur ')} nikal diya.` : `Done, I took out ${rm.removed.join(' and ')}.`)
-      : (roman ? `Aaj ke log mein ${rm.asked.join(', ') || 'yeh'} nahi mila.` : `I couldn't find ${rm.asked.join(', ') || 'that'} in today's food.`);
+      : rm.added?.length ? '' : (roman ? `Aaj ke log mein ${rm.asked.join(', ') || 'yeh'} nahi mila.` : `I couldn't find ${rm.asked.join(', ') || 'that'} in today's food.`)) + add;
     rows.push(mine, { id: 'rm' + Date.now(), sender: 'assistant', body, go: 'food', goLabel: 'Food', created_at: new Date().toISOString() });
     if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
     return render();
@@ -221,7 +222,7 @@ async function send() {
 function listen() {
   const btn = $('#chatMic');
   if (!canListen()) return X.toast('Voice typing isn\'t available in this browser. Use the 🎤 on your keyboard instead.');
-  if (listening()) { stopListening(); return; }
+  if (listening() && btn.classList.contains('listening')) { stopListening(); return; }
   stopAudio();
   const before = $('#chatText').value.trim();
   btn.classList.add('listening'); btn.setAttribute('aria-pressed', 'true');

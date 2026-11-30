@@ -57,7 +57,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 
   // Search → sheet → log
   await p.fill('#foodSearch', 'karahi');
-  check('search shows desi models', /Desi model/.test(await p.textContent('#foodResults')));
+  check('search shows QK estimates (not "Desi model")', /QK estimate/.test(await p.textContent('#foodResults')) && !/Desi model/.test(await p.textContent('#foodResults')));
   await p.click('#foodResults [data-ref*="chicken_karahi"]');
   const home = await sheetKcal();
   await p.click('#foodSheet [data-key=style] [data-v=restaurant]');

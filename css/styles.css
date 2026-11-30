@@ -1442,3 +1442,9 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 /* Also today (extra goals) */
 .also-row { display: flex; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line, rgba(127,127,127,.25)); padding: 10px 0; color: inherit; font: inherit; min-height: 44px; cursor: pointer; }
 .also-row.done { opacity: .6; }
+
+/* Food search: one tap clears the whole sentence (QK, 2026-11-30: "there's no erase button"). */
+.search-wrap { position: relative; display: block; }
+.search-wrap input { padding-right: 48px; width: 100%; }
+.search-wrap input::-webkit-search-cancel-button { display: none; }
+.search-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--surface-2, rgba(0,0,0,.08)); color: inherit; font-size: 22px; line-height: 1; touch-action: manipulation; }

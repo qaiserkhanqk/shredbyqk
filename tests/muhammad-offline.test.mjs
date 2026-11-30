@@ -38,4 +38,16 @@ check('Add a place: "two parathe" suggests paratha, not karak chai', suggestDish
   check('"1 tablespoon oil" on its own is logged as 3 teaspoons of oil', parseMeal('1 tablespoon oil').items.map(i => `${i.opts.servings}×${i.ref.id}`).join() === '3×oil_tsp');
   check('"1 teaspoon of oil" on its own is logged', parseMeal('1 teaspoon of oil').items[0]?.ref.id === 'oil_tsp');
   check('"ek chamach ghee" is logged as ghee', parseMeal('ek chamach ghee').items[0]?.ref.id === 'ghee_tsp'); }
+// QK's phone, 2026-11-30: Hindi letters, "abhi" read as a place, chicken keema, pancake, corrections.
+{ const r = parseMeal(hindiToRoman('अभी मैंने खाया चाय अभी मैंने चाय खाना से एक कीमा खाया, पराठा खाया, पैनकेक खाए, फ्रेंच टोस्ट खाए, चाय पी'));
+  check('Hindi-letter meal: keema, paratha, pancakes, French toast and chai, nothing missed', ['qeema', 'paratha', 'pancakes', 'french_toast', 'chai'].every(id => r.items.some(i => i.ref.id === id)) && !r.unknown.length, JSON.stringify([r.items.map(i => i.ref.id), r.unknown]));
+  check('…and no made-up place ("Abhi Chai") on the items', !r.items.some(i => /abhi/i.test(i.name)) && !r.place, r.items.map(i => i.name).join(' | '));
+  check('"abhi chai se chicken karahi" is not a restaurant called Abhi Chai', !parseMeal('abhi chai se chicken karahi').items.some(i => /abhi/i.test(i.name)));
+  check('"chicken keema" is chicken qeema (not chicken karahi + beef keema)', parseMeal('chicken keema').items.map(i => i.ref.id).join() === 'chicken_qeema');
+  check('"pancake" is pancakes, not the Emirati chebab', parseMeal('pancake').items[0]?.ref.id === 'pancakes');
+  for (const q of ["I didn't eat beef keema, I ate chicken keema", 'maine beef keema nahi khaya, chicken keema khaya', 'beef keema nahi, chicken keema']) {
+    const rm = removeRequest(q);
+    check(`correction "${q}": take out beef keema, add chicken keema`, rm?.items.map(i => i.ref.id).join() === 'qeema' && rm.add.map(i => i.ref.id).join() === 'chicken_qeema', JSON.stringify(rm && [rm.items.map(i => i.ref.id), rm.add.map(i => i.ref.id)]));
+  }
+  check('"not hungry" is not a correction', removeRequest('not hungry') === null); }
 console.log(fails ? `${fails} FAILED` : 'muhammad-offline: all pass'); if (fails) process.exit(1);

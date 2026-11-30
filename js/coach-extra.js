@@ -158,7 +158,7 @@ function dictate(btn) {
   const box = document.querySelector(btn.dataset.dictate);
   if (!box) return;
   if (!canListen()) return X.toast('Voice typing isn\'t available in this browser. Tap the 🎤 on your keyboard instead.');
-  if (listening()) { stopListening(); return; }
+  if (listening() && btn.classList.contains('listening')) { stopListening(); return; }
   const lang = btn.parentElement.querySelector('[data-dictlang]')?.value || 'en-IN'; try { localStorage.setItem('qk_dict_lang', lang); } catch {}
   const before = box.value.trim(), max = +box.getAttribute('maxlength') || 500;
   btn.classList.add('listening'); btn.textContent = '■ Stop';

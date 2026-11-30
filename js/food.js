@@ -98,7 +98,10 @@ export function initFood(c) {
     }
   });
   // Typing waits for a short pause before searching, so each letter doesn't redo the whole search (QK's phone, 2026-11-30: lag).
-  $('#foodSearch').oninput = throttled(renderResults);
+  const showClear = () => { $('#foodClear').hidden = !$('#foodSearch').value; };
+  const searchNow = throttled(renderResults);
+  $('#foodSearch').oninput = () => { showClear(); searchNow(); };
+  $('#foodClear').onclick = () => { if (listening()) stopListening(); $('#foodSearch').value = ''; mealPending = null; aiExtra = null; removePending = null; addPending = null; showClear(); renderResults(); $('#foodSearch').focus(); };
   $('#foodResults').onclick = e => {
     const m = e.target.closest('[data-menu]');
     if (m) { const [pid, i] = m.dataset.menu.split('|'); const place = allPlaces(F().places).find(p => p.id === pid); return openMenuItem(place, place.items[+i]); }
@@ -116,9 +119,12 @@ export function initFood(c) {
       }).catch(() => { ctx.toast('Couldn’t reach QK’s AI.'); renderResults(); });
       return;
     }
-    if (e.target.closest('#mealRemove') && removePending?.length) {
-      const n = removePending.length; removeEntries(removePending); removePending = null;
-      $('#foodSearch').value = ''; renderResults(); ctx.toast(n > 1 ? `Took out ${n} items` : 'Taken out');
+    if (e.target.closest('#mealRemove') && (removePending?.length || addPending?.length)) {
+      const n = removePending?.length || 0, a = addPending?.length || 0;
+      if (n) removeEntries(removePending, true);
+      if (a) logItems(addPending, 'text');
+      removePending = null; addPending = null;
+      $('#foodSearch').value = ''; renderResults(); renderFood(); ctx.toast(n && a ? 'Swapped' : n > 1 ? `Took out ${n} items` : n ? 'Taken out' : 'Added');
       return;
     }
     if (e.target.closest('#mealAddAll') && mealPending) {
@@ -432,18 +438,22 @@ function onPlannedClick(e) {
 /* ---------- Search: places first, then foods ---------- */
 function renderResults() {
   const q = $('#foodSearch').value, box = $('#foodResults');
+  if ($('#foodClear')) $('#foodClear').hidden = !q;
   box.hidden = !q.trim();
   if (!q.trim()) return;
   // "take out sweet lassi": the foods named come off today's log, they aren't added again.
   const rm = removeRequest(q);
   let mealCard = '';
   if (rm) {
-    const found = findToRemove(rm.items);
-    removePending = found.map(e => e.id);
-    mealCard = `<div class="meal-card"><span class="eyebrow">Take out of ${viewDays ? 'that day' : 'today'}</span>
-      ${found.length ? `<div class="list">${found.map(e => `<div class="row"><div><b>${esc(e.name)}</b><div class="muted small">${esc(e.label || '')}</div></div><span class="r data">−${fmt(e.kcal)}</span></div>`).join('')}</div>
-      <button type="button" class="cta" id="mealRemove">Take out${found.length > 1 ? ` all ${found.length}` : ''}</button>`
-      : `<p class="muted small" style="margin:0">${rm.items.length ? `No ${esc(rm.items.map(i => i.name).join(', '))} in ${viewDays ? 'that day' : 'today'}'s log.` : 'Say which food to take out, e.g. “take out sweet lassi”.'}</p>`}</div>`;
+    // A correction ("I didn't eat beef keema, I ate chicken keema"): take one out and log the other, in one tap.
+    const found = findToRemove(rm.items), add = (rm.add || []).map(it => ({ ...it, opts: { ...defaultOpts(it.ref), ...it.opts } }));
+    removePending = found.map(e => e.id); addPending = add;
+    const day = viewDays ? 'that day' : 'today';
+    const row = (name, sub, kcal, sign) => `<div class="row"><div><b>${esc(name)}</b><div class="muted small">${esc(sub || '')}</div></div><span class="r data">${sign}${fmt(kcal)}</span></div>`;
+    mealCard = `<div class="meal-card"><span class="eyebrow">${add.length ? 'Fix ' + day + '’s log' : 'Take out of ' + day}</span>
+      ${found.length ? `<div class="list">${found.map(e => row(e.name, 'take out', e.kcal, '−')).join('')}</div>` : `<p class="muted small" style="margin:0">${rm.items.length ? `No ${esc(rm.items.map(i => i.name).join(', '))} in ${day}'s log.` : 'Say which food to take out, e.g. “take out sweet lassi”.'}</p>`}
+      ${add.length ? `<div class="list">${add.map(it => row(it.name, 'add instead', N.estimate(it.ref, it.opts).kcal, '+')).join('')}</div>` : ''}
+      ${found.length || add.length ? `<button type="button" class="cta" id="mealRemove">${found.length && add.length ? 'Swap them' : found.length ? `Take out${found.length > 1 ? ` all ${found.length}` : ''}` : 'Add instead'}</button>` : ''}</div>`;
     box.innerHTML = mealCard; return;
   }
   // A whole sentence ("do roti aur karahi") becomes one card that logs everything in one tap.
@@ -468,7 +478,7 @@ function renderResults() {
   const prods = Object.values(F().products || {}).filter(p => p.name.toLowerCase().includes(q.toLowerCase().trim())).slice(0, 5);
   const menu = searchPlaces(q, F().places, 8, F().city);
   const res = N.search(q, 20);
-  const tag = e => e.ref.t === 'dish' ? '<span class="ftag desi">Desi model</span>' : e.ref.t === 'indb' ? `<span class="ftag">Indian recipe${e.fried ? ' · fried' : ''}</span>` : '<span class="ftag">Ingredient</span>';
+  const tag = e => e.ref.t === 'dish' ? '<span class="ftag desi">QK estimate</span>' : e.ref.t === 'indb' ? `<span class="ftag">Indian recipe${e.fried ? ' · fried' : ''}</span>` : '<span class="ftag">Ingredient</span>';
   const menuRows = menu.map(({ place, item }) => {
     const n = itemNutrition(item);
     return `<button type="button" class="row food-hit" data-menu="${esc(place.id)}|${place.items.indexOf(item)}"><div><b>${esc(item.name)}</b><div class="muted small"><span class="ftag place">${esc(place.name)}${place.city ? ' · ' + esc(place.city) : ''}</span> ${n.official ? 'official values' : 'QK estimate'}</div></div><span class="r data">${fmt(n.kcal)} kcal</span></button>`;
@@ -524,7 +534,7 @@ const seg = (key, items, val) => `<div class="seg fseg" data-key="${key}" role="
 function renderSheet() {
   const { ref, hit, opts } = cur, d = ref.t === 'dish' ? hit.food : null;
   const title = cur.name || hit.name;
-  const eyebrow = cur.official?.fromMenu ? `${esc(cur.place || '')} · calories from the menu` : cur.official ? `${esc(cur.place || '')} · official values (${esc(cur.official.source)})` : cur.place ? `${esc(cur.place)} · QK estimate from the recipe` : ref.t === 'dish' ? 'Desi model · computed from ingredients' : ref.t === 'indb' ? 'Indian Nutrient Databank' : ref.t === 'bc' ? (hit.food.source === 'FatSecret' ? 'FatSecret (live search)' : 'Packaged food · label values (Open Food Facts)') : 'Ingredient (USDA)';
+  const eyebrow = cur.official?.fromMenu ? `${esc(cur.place || '')} · calories from the menu` : cur.official ? `${esc(cur.place || '')} · official values (${esc(cur.official.source)})` : cur.place ? `${esc(cur.place)} · QK estimate from the recipe` : ref.t === 'dish' ? 'QK estimate · worked out from the ingredients' : ref.t === 'indb' ? 'Indian Nutrient Databank' : ref.t === 'bc' ? (hit.food.source === 'FatSecret' ? 'FatSecret (live search)' : 'Packaged food · label values (Open Food Facts)') : 'Ingredient (USDA)';
   let html = `<div class="grab"></div><div><span class="eyebrow">${eyebrow}</span><h2 class="display h2" style="margin-top:6px">${esc(title)}</h2></div>`;
   // "Roti" can mean a naan or a roghni naan: one tap to say which one.
   const fam = N.family(d);
@@ -572,7 +582,7 @@ function renderSheetResult() {
     <div class="split" aria-label="Where the calories come from"><i class="sf" style="width:${pf}%"></i><i class="sm" style="width:${pm}%"></i><i class="sr" style="width:${Math.max(0, 100 - pf - pm)}%"></i></div>
     <p class="muted small" style="margin:0">${d && e.fatGrams > 0 ? `${e.fatLabel}: ${r0(e.fatGrams)} g, ${r0(pf)}% of the calories. ` : `Fat gives ${r0(pf)}% of the calories. `}${pm > 0 ? `Meat or protein: ${r0(pm)}%.` : ''}</p>
     ${cur.official?.fromMenu ? '<p class="muted small" style="margin:0">From the calories on the menu. Protein, carbs and fat are split the way this dish usually is.</p>' : cur.official ? `<p class="muted small" style="margin:0">Published by the chain for ${esc(cur.official.source)}. No chain publishes Pakistan values yet, and portions here can differ, so the range is ±10%.</p>` : ''}
-    ${e.fried ? '<p class="warn-note small">This recipe counts all the frying oil as eaten, so it reads too high. For samosas, pakoray and puris use the Desi model instead.</p>' : ''}`;
+    ${e.fried ? '<p class="warn-note small">This recipe counts all the frying oil as eaten, so it reads too high. For samosas, pakoray and puris use the QK estimate instead.</p>' : ''}`;
 }
 
 function onSheetClick(e) {
@@ -882,7 +892,7 @@ async function onWeekClick(e) {
 // js/listen.js keeps the microphone from getting stuck after the first use (found on a real iPhone).
 function startVoice() {
   const input = $('#foodSearch'), btn = $('#foodVoice'), label = btn.querySelector('span');
-  if (listening()) { stopListening(); return; }
+  if (listening() && btn.classList.contains('listening')) { stopListening(); return; }
   if (!canListen()) { input.focus(); input.placeholder = 'Type it: do roti aur chicken karahi'; ctx.toast('Type what you ate, e.g. “do roti aur karahi”'); return; }
   // Urdu screen → Urdu speech; otherwise Indian English, which hears desi dish names and Roman Urdu best.
   // If the phone can't do the language (no iPhone can do Urdu), js/listen.js moves to the next one by itself.
@@ -896,7 +906,7 @@ function startVoice() {
     lang, pauseMs: 3000,
     // Each piece of speech comes with a few guesses: keep the one that names the most foods.
     // The iPhone writes Hindi words in Hindi letters ("घी"): the food list reads Roman Urdu ("ghee").
-    onText: (text, final, alts) => { alts = alts.map(hindiToRoman); input.value = join(final && alts.length > 1 ? bestTranscript(alts) : hindiToRoman(text)); renderResults(); },
+    onText: (text, final, alts) => { alts = alts.map(hindiToRoman); input.value = join(final && alts.length > 1 ? bestTranscript(alts) : hindiToRoman(text)); $('#foodClear').hidden = !input.value; renderResults(); },
     onEnd: heard => {
       btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); renderResults();
       if (!heard) ctx.toast('Didn’t catch anything. Tap the mic and say it again.');
@@ -975,14 +985,15 @@ function renderPlan() {
         <button type="button" class="ghost" data-plan="log" data-m="${mi}" data-o="${oi}">${tr('I ate this')}</button></div>`).join('') || '<p class="muted small">Nothing fits your answers for this meal. Try adding a few foods you like.</p>'}
     </div>`).join('')}
     ${plan.byCoach ? '' : '<div class="row" style="gap:8px"><button type="button" class="ghost" data-plan="new">Show me other options</button></div>'}
-    <p class="muted small" style="margin:0">Raw weights are before cooking; cook meat in the oil listed. Amounts come from USDA values and QK's home-cooking recipes.</p>`;
+    <p class="muted small" style="margin:0">Raw weights are before cooking; cook meat in the oil listed.</p>`;
 }
 function planListen() {
   // Same voice as "Say what you ate" (js/listen.js): the iPhone's own recogniser in the app. The old web one never
   // started inside the app (QK's phone, 2026-11-30: "couldn't register what I said in Make my plan").
   const box = $('#planVoiceText'), mic = $('#planVoiceMic');
   if (!box) return;
-  if (listening()) { stopListening(); return; }
+  // Only stop when THIS mic is the one listening; any other listen is replaced by this one.
+  if (listening() && mic?.classList.contains('listening')) { stopListening(); return; }
   if (!canListen()) return ctx.toast('Voice typing isn\'t available here. Use the 🎤 on your keyboard instead.');
   const before = box.value.trim(); mic?.classList.add('listening');
   listen({
@@ -1162,7 +1173,7 @@ function welcomeBack() {
 /* ---------- Fewer taps: your usual meals, saved meals, copy, extras ---------- */
 const EXTRA_BY_ID = Object.fromEntries(EXTRAS.map(x => [x.id, x])), PROTEIN_BY_ID = Object.fromEntries(PROTEIN_IDEAS.map(x => [x.id, x]));
 const dayItems = () => N.dayTotals(F().log, viewT()).items;
-let removePending = null;
+let removePending = null, addPending = null;
 /** The latest entry for each food named (today, or the day being viewed). A dish with the same name family counts:
  *  "lassi" finds the sweet lassi when that's the only lassi logged. */
 function findToRemove(items) {
@@ -1179,8 +1190,15 @@ function findToRemove(items) {
 export function chatRemoveFood(text) {
   const rm = removeRequest(text); if (!rm) return null;
   const found = findToRemove(rm.items);
-  if (found.length) { removeEntries(found.map(e => e.id)); }
-  return { removed: found.map(e => e.name), asked: rm.items.map(i => i.name) };
+  // Chat acts at once, so a bare "not / nahi" counts only as a correction ("beef keema nahi, chicken keema") of something
+  // logged today; "I'm not eating chicken these days" changes nothing.
+  if (!rm.explicit && !(found.length && rm.add?.length)) return null;
+  if (found.length) removeEntries(found.map(e => e.id), true);
+  // "…I ate chicken keema": log what they actually had.
+  const before = F().log.length;
+  if (rm.add?.length) logItems(rm.add, 'chat');
+  renderFood();
+  return { removed: found.map(e => e.name), asked: rm.items.map(i => i.name), added: F().log.slice(before).map(e => e.name) };
 }
 const lastAtOf = meal => { const its = dayItems().filter(e => e.meal === meal); return its.length ? Math.max(...its.map(e => e.at)) + 1000 : undefined; };
 /** Log several items at once (a usual meal, a saved meal, yesterday's lunch). keepMeals: copy a day meal by meal. */

@@ -28,9 +28,13 @@ function listenNative(P, o) {
     },
   };
   cur = me;
+  // Safety: if the iPhone goes silent (no words, no "end") for 20 s, close this listen so the mic never stays stuck
+  // and every later tap doesn't just "stop" it.
+  let dog = null; const pet = () => { clearTimeout(dog); dog = setTimeout(() => { try { P.stop(); } catch {} me.finish(); }, 20000); };
+  const fin0 = me.finish; me.finish = s2 => { clearTimeout(dog); fin0(s2); }; pet();
   const on = (ev, fn) => Promise.resolve(P.addListener(ev, fn)).then(h => { if (done) h?.remove?.(); else handles.push(h); });
   Promise.all([
-    on('partial', d => { heard = true; last = d.text || last; console.log(`[voice] heard: ${last}`); o.onText?.(last, false, [last]); }),
+    on('partial', d => { pet(); heard = true; last = d.text || last; console.log(`[voice] heard: ${last}`); o.onText?.(last, false, [last]); }),
     // iOS sometimes "corrects" the last guess for the worse (QK's phone, 2026-11-30: heard "do parathe khaya", final
     // "do Par khaya"). Keep the fuller one, and pass both on so the food page can pick the one that names more foods.
     on('final', d => { heard = true; const fin = d.text || last, pick = fuller(last, fin); console.log(`[voice] final: ${fin}${pick !== fin ? ` (kept: ${pick})` : ''}`); o.onText?.(pick, true, [...new Set([pick, fin])]); last = pick; }),
