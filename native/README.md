@@ -86,7 +86,14 @@ The three plugin files, the HealthKit capability (`ios/App/App/App.entitlements`
 3. `npx cap open ios`, pick your team under *Signing & Capabilities*, plug in the iPhone and press Run.
    (Capacitor 7.6 has a bug where `npx cap add ios --packagemanager SPM` asks for CocoaPods; only matters if `ios/`
    is ever re-made.)
-4. Run on a real iPhone. The first time the Food tab opens, Apple's own Health screen asks to allow Steps.
+4. Run on a real iPhone.
+
+iOS 27 refuses to start an app without the UIScene life cycle ("UIScene life cycle is required for apps": the app
+shows a black screen or closes). Capacitor 7's template has none, so `ios/` adds `SceneDelegate.swift`
+(`native/ios/SceneDelegate.swift`) and a `UIApplicationSceneManifest` in `Info.plist` that loads `Main.storyboard`.
+Minimum iOS is 15 (Xcode 27 no longer builds for 14). Free Apple ID: pass `DEVELOPMENT_TEAM=<your team>` when
+building (kept out of the repo); the phone must trust the developer profile once and the app stops opening after
+7 days until reinstalled. The first time the Food tab opens, Apple's own Health screen asks to allow Steps.
 
 **Android** (needs Android Studio):
 1. `npx cap add android`, then `npx cap open android`.
