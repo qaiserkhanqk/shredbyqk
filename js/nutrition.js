@@ -380,6 +380,9 @@ export const DISHES = [
   D('khameer', 'Khameer bread', 'khameer khamir emirati bread', 'bread', 'bread', 80, null, [['maida', 50], ['sugar', 5]], F('ghee', 4, 5, 6)),
   D('khubz', 'Khubz / Arabic bread', 'khubz khubus kuboos pita arabic bread lebanese bread', 'bread', 'piece', 70, null, [['pita', 70]], NOFAT),
   D('regag', 'Regag (plain)', 'regag rigag emirati thin bread', 'bread', 'sheet', 60, null, [['maida', 40]], F('ghee', 2, 3, 4)),
+  // South Indian (Dubai researchers found none in the list, 2026-11-30). Fermented rice + urad batter; IFCT 2017 ranges.
+  D('masala_dosa', 'Masala dosa', 'dosa masala dosa plain dosa rava dosa ghee roast podi dosa mysore dosa', 'bread', 'dosa', 200, null, [['rice', 55], ['mash', 15], ['potato', 80], ['onion', 15], ['spices', 3]], F('oil', 8, 12, 15)),
+  D('idli', 'Idli (2)', 'idli idly idlis podi idli thatte idli', 'bread', 'idli', 120, null, [['rice', 28], ['mash', 10]], NOFAT),
   D('chebab', 'Chebab (Emirati)', 'chebab chabab emirati chebab', 'bread', 'pancake', 50, null, [['maida', 20], ['egg', 8], ['sugar', 3]], F('butter', 3, 4, 5)),
   D('kerala_parotta', 'Kerala parotta', 'parotta porotta malabar paratha', 'bread', 'parotta', 90, null, [['maida', 55]], F('oil', 10, 12, 14)),
   D('bun_maska', 'Bun maska', 'bun maska butter bun', 'bread', 'bun', 80, null, [['bun', 65]], F('butter', 10, 15, 18)),

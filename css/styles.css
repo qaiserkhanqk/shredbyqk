@@ -1448,3 +1448,21 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .search-wrap input { padding-right: 48px; width: 100%; }
 .search-wrap input::-webkit-search-cancel-button { display: none; }
 .search-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--surface-2, rgba(0,0,0,.08)); color: inherit; font-size: 22px; line-height: 1; touch-action: manipulation; }
+
+/* Folded sections (QK, 2026-11-30: "unslop it"): the page shows what matters; the rest is one tap away. */
+.fold { border-radius: var(--r-lg, 18px); background: var(--surface, #fff); border: 1px solid var(--line, rgba(0,0,0,.08)); padding: 4px 16px; }
+.fold > summary { list-style: none; cursor: pointer; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 650; touch-action: manipulation; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: '+'; font-size: 1.3rem; opacity: .6; }
+.fold[open] > summary::after { content: '–'; }
+.fold[open] { padding-bottom: 14px; }
+.fold[open] > :not(summary) { margin-top: 10px; }
+#statsWrap { gap: inherit; }
+/* QK's plan sits inside "Today's exercises" on the main workout card, so there is one card and one Start button. */
+#qkPlan.in-next { border: 0; box-shadow: none; background: none; padding: 0; margin-top: 10px; }
+#qkPlan.in-next > .card-head, body:not(.unfold) #qkPlan.in-next #planStart { display: none; }
+#todayDetails:has(#qkPlan.in-next:not([hidden])) #todayList { display: none; }
+#suppDet > summary { list-style: none; cursor: pointer; min-height: 44px; }
+#suppDet > summary::-webkit-details-marker { display: none; }
+#suppDet > summary::after { content: '+'; font-size: 1.3rem; opacity: .6; margin-left: 8px; }
+#suppDet[open] > summary::after { content: '–'; }

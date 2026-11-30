@@ -22,6 +22,10 @@ import { ISB2_PLACES } from './places-isb2.js';
 import { PSH_PLACES } from './places-psh.js';
 import { ASIAN_PLACES } from './places-asian.js';
 import { CHAINS2, CHAIN_ITEMS_MORE } from './places-chains2.js';
+import { KHI3_PLACES } from './places-khi3.js';
+import { LHE3_PLACES } from './places-lhe3.js';
+import { DXB2_PLACES } from './places-dxb2.js';
+import { HALAL_PLACES } from './places-halal.js';
 const UAE_CITIES = new Set(['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Al Ain', 'Ras Al Khaimah', 'Fujairah', 'UAE']);
 // In the UAE, the UAE branch of a chain and local UAE places come first; in Pakistan, the reverse.
 const nearBoost = (p, myCity) => !myCity ? 0 : p.city === myCity ? 0.8 : UAE_CITIES.has(myCity) === (p.country === 'UAE') ? (p.country === 'UAE' ? 0.6 : 0) : -0.6;
@@ -131,7 +135,7 @@ function buildPlaces() {
   const chains = [...PLACES, ...CHAINS2.filter(c => !PLACES.some(p => key(p.name) === key(c.name)))];
   const byChain = new Map(chains.map(c => [key(c.name), c]));
   const out = new Map();
-  for (const p of [...LOCAL_PLACES, ...ISB_PLACES, ...ISB2_PLACES, ...LHE_PLACES, ...LHE2_PLACES, ...KHI_PLACES, ...KHI2_PLACES, ...PSH_PLACES, ...ASIAN_PLACES]) {
+  for (const p of [...LOCAL_PLACES, ...ISB_PLACES, ...ISB2_PLACES, ...LHE_PLACES, ...LHE2_PLACES, ...LHE3_PLACES, ...KHI_PLACES, ...KHI2_PLACES, ...KHI3_PLACES, ...PSH_PLACES, ...ASIAN_PLACES]) {
     const ch = byChain.get(key(p.name));
     if (ch && CHAINS2.includes(ch)) { ch.items = mergeItems(ch.items, p.items); ch.cities = [...new Set([...(ch.cities || []), p.city])]; continue; }
     const k = key(p.name) + '|' + p.city;
@@ -141,7 +145,9 @@ function buildPlaces() {
   return [...chains, ...out.values()];
 }
 const ALL = buildPlaces();
-export const allPlaces = (custom = []) => [...ALL, ...UAE_PLACES, ...custom.map(p => ({ ...p, type: p.type || 'Added by you', custom: true }))];
+// UAE (batches 1–2) and halal chains abroad (UK, USA, Canada, Australia) sit beside the Pakistan list.
+const ABROAD = [...UAE_PLACES, ...DXB2_PLACES, ...HALAL_PLACES];
+export const allPlaces = (custom = []) => [...ALL, ...ABROAD, ...custom.map(p => ({ ...p, type: p.type || 'Added by you', custom: true }))];
 
 /** Nutrition for a menu item: the chain's official numbers if present, else the dish model. */
 export function itemNutrition(item) {
@@ -164,10 +170,13 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
   // place box lagged on QK's phone, 2026-11-30).
   // Words only in places the person added aren't in the built-in list: those are compared directly.
   const hit = (w, list) => { const set = matchSet(w); return list.some(x => set.has(x) || (!BASE_WORDS.has(x) && closeTo(w, x))); };
-  const named = (w, list) => list.some(x => typo(w, x));
+  const named = (w, list) => { const set = nameSet(w); return list.some(x => set.has(x) || (!BASE_NAMES.has(x) && typo(w, x))); };
+  // Items that can match the first word (when it isn't a place or city name): everything else is skipped.
+  const P0 = postings(), cand = new Set(); for (const x of matchSet(words[0])) for (const it of P0.get(x) || []) cand.add(it);
   for (const p of allPlaces(custom)) {
     const { pw, cw } = placeWords(p);
     const placeHit = words.filter(w => named(w, pw)), cityHit = words.filter(w => !placeHit.includes(w) && named(w, cw));
+    if (!placeHit.length && !cityHit.length && !p.custom && !(p.items || []).some(it => cand.has(it))) continue;
     for (const it of p.items || []) {
       if (!DISH[it.dish]) continue;
       const rest = words.filter(w => !placeHit.includes(w) && !cityHit.includes(w));
@@ -182,11 +191,24 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
   return out.sort((a, b) => b.score - a.score).slice(0, limit);
 }
 const CLOSE = new Map();
-let BASE_WORDS = null;
+let BASE_WORDS = null, BASE_NAMES = null, POST = null;
+/** Menu word → the built-in items that use it, so a search only looks at items that can match. */
+function postings() {
+  if (!POST) { POST = new Map(); for (const p of [...ALL, ...ABROAD]) for (const it of p.items || []) if (DISH[it.dish]) for (const x of itemWords(it)) { let set = POST.get(x); if (!set) POST.set(x, set = new Set()); set.add(it); } }
+  return POST;
+}
+const NAMES = new Map();
+/** The built-in place-name and city words this query word matches by name rules (exact, prefix, a typo or two). */
+function nameSet(w) {
+  if (!BASE_NAMES) { const u = new Set(); for (const p of [...ALL, ...ABROAD]) { const { pw, cw } = placeWords(p); pw.forEach(x => u.add(x)); cw.forEach(x => u.add(x)); } BASE_NAMES = u; }
+  let set = NAMES.get(w);
+  if (!set) { if (NAMES.size > 2000) NAMES.clear(); set = new Set(); for (const x of BASE_NAMES) if (typo(w, x)) set.add(x); NAMES.set(w, set); }
+  return set;
+}
 const closeTo = (w, x) => x === w || (w.length >= 3 && x.startsWith(w)) || near(w, x);
 /** The built-in menu words this query word matches (built once over the distinct words, then kept per word). */
 function matchSet(w) {
-  if (!BASE_WORDS) { const u = new Set(); for (const p of [...ALL, ...UAE_PLACES]) for (const it of p.items || []) if (DISH[it.dish]) for (const x of itemWords(it)) u.add(x); BASE_WORDS = u; }
+  if (!BASE_WORDS) { const u = new Set(); for (const p of [...ALL, ...ABROAD]) for (const it of p.items || []) if (DISH[it.dish]) for (const x of itemWords(it)) u.add(x); BASE_WORDS = u; }
   let set = CLOSE.get(w);
   if (!set) { if (CLOSE.size > 2000) CLOSE.clear(); set = new Set(); for (const x of BASE_WORDS) if (closeTo(w, x)) set.add(x); CLOSE.set(w, set); }
   return set;

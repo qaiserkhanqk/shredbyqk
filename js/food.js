@@ -294,12 +294,14 @@ export function chatSupplements() { const g = SUPP.guide(suppContext()); return 
 function renderSupp() {
   const box = $('#foodSupp'); if (!box) return;
   const c = suppContext(), g = SUPP.guide(c), mine = new Set(F().supp?.flags || []);
-  box.innerHTML = `<div class="card-head"><b>Your supplement guide</b><span class="muted small">food first</span></div>
+  // Folded until opened (QK, 2026-11-30: less on the Food page); stays open while they change their answers.
+  box.innerHTML = `<details id="suppDet"${suppOpen || document.body.classList.contains('unfold') ? ' open' : ''}><summary class="card-head fold-sum"><b>Your supplement guide</b><span class="muted small">food first</span></summary>
     <div class="fq"><span class="eyebrow">Anything QK should know?</span><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
     ${g.blocked ? `<p class="small" style="margin:0" id="suppBlocked">${esc(g.blocked)}</p>` : g.items.map(i => `<div class="supp ${i.askFirst ? 'ask' : ''}" data-supp="${i.id}"><div class="supp-top"><b>${esc(i.name)}</b><span class="ftag">${esc(i.evidence)}</span></div>
       <span class="data small">${esc(i.dose)}</span><span class="small">${esc(i.when)} ${esc(i.why)}</span>${i.caution ? `<span class="muted small">${esc(i.caution)}</span>` : ''}</div>`).join('')}
     ${g.notes.map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}
-    <p class="muted small" style="margin:0">This is general guidance from published research, not a prescription. If you have a health condition or take medicine, check with your doctor first.</p>`;
+    <p class="muted small" style="margin:0">This is general guidance from published research, not a prescription. If you have a health condition or take medicine, check with your doctor first.</p></details>`;
+  $('#suppDet').ontoggle = e => { suppOpen = e.target.open; };
 }
 
 /* ---------- For Muhammad (js/assist.js): log a meal from a chat message, and what's left to eat today ---------- */
@@ -980,6 +982,11 @@ const planHash = t => t ? `${t.kcal}|${t.protein}|${t.carbs}|${t.fat}` : '';
 function renderPlan() {
   const box = $('#foodPlan'), t = N.targets(ctx.S.profile), plan = F().plan;
   if (!t) { box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="muted small" style="margin:0">Add your weight and age under <b>Your targets</b> and QK builds a plan with exact amounts for you.</p>`; return; }
+  // No plan yet: one line and a button; the long form opens when they ask for it (QK, 2026-11-30: "too much").
+  if (!plan && !planDraft && !planFormOpen && !document.body.classList.contains('unfold')) {
+    box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="muted small" style="margin:0">Tell QK what you like to eat and get exact amounts for your calories and protein.</p><button type="button" class="cta full" data-plan="start">${tr('Make my diet plan')}</button>`;
+    return;
+  }
   if (planDraft || !plan) return renderPlanForm(box, planDraft || F().planAnswers || freshAnswers(), !plan);
   const gap = planGap(plan), stale = !plan.byCoach && planHash(plan.target) !== planHash(t);
   const chip = (k, label) => `<span class="data">${label} ${fmt(plan.day[k])}${k === 'kcal' ? ' kcal' : ' g'}</span>${Math.abs(gap[k]) > 5 ? ` <span class="muted">(${gap[k] > 0 ? '+' : ''}${gap[k]}%)</span>` : ''}`;
@@ -1042,6 +1049,7 @@ function renderPlanForm(box, a, first) {
 function onPlanClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'planVoiceMic') return planListen();
+  if (b.dataset.plan === 'start') { planFormOpen = true; return renderPlan(); }
   if (b.dataset.plan === 'more') { const mi = +b.dataset.m; if (planMore.has(mi)) planMore.delete(mi); else planMore.add(mi); return renderPlan(); }
   const a = planDraft, d = b.dataset;
   const toggle = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
@@ -1190,6 +1198,7 @@ const dayItems = () => N.dayTotals(F().log, viewT()).items;
 let removePending = null, addPending = null;
 // Diet plan: each meal shows its first option; the others open with "more options" (QK, 2026-11-30: the page got too long).
 const planMore = new Set();
+let planFormOpen = false, suppOpen = false;
 /** The latest entry for each food named (today, or the day being viewed). A dish with the same name family counts:
  *  "lassi" finds the sweet lassi when that's the only lassi logged. */
 function findToRemove(items) {
@@ -1241,10 +1250,15 @@ function renderQuick() {
   const y = copyOf(log, 1, meal, Date.now()), ySig = y.map(i => i.ref.id).sort().join();
   const showY = y.length && !usualCache.some(u => u.items.map(i => i.ref.id).sort().join() === ySig) && !dayItems().some(e => e.meal === meal);
   const saved = (F().meals || []).slice(0, 4);
+  // Whole of yesterday in one tap (QK, 2026-11-30: people serious about their physique eat the same most days).
+  // Offered while today is still empty; each item keeps yesterday's meal (breakfast stays breakfast).
+  const yDay = !dayItems().length ? copyOf(log, 1, null, Date.now()) : [];
+  const yDayKcal = Math.round(log.filter(e => e.ref && yDay.length && new Date(e.at).toDateString() === new Date(Date.now() - 864e5).toDateString()).reduce((a, e) => a + (e.kcal || 0), 0));
   const iftar = ramadan() && meal === 'Iftar' ? ['dates', 'pakora', 'samosa', 'fruit_chaat'].filter(id => N.DISH[id]) : [];
-  if (!usualCache.length && !showY && !saved.length && !iftar.length) { box.hidden = true; box.innerHTML = ''; return; }
+  if (!usualCache.length && !showY && !saved.length && !iftar.length && !yDay.length) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
   box.innerHTML = `<span class="eyebrow">${tr('One tap')} · ${esc(tr(meal))}</span>
+    ${yDay.length ? `<button type="button" class="ghost full quick-day" data-qday="1">${tr('Same as yesterday, all day')} · ${yDay.length} items · ${fmt(yDayKcal)} kcal</button>` : ''}
     <div class="chips-scroll quick-chips">${usualCache.map((u, i) => `<button type="button" class="mchip" data-qusual="${i}">${esc(u.label)}${u.kcal ? ` · ${fmt(u.kcal)}` : ''}</button>`).join('')}
       ${showY ? `<button type="button" class="mchip" data-qyest="1">${tr('Same as yesterday')} · ${esc(labelOf(y))}</button>` : ''}
       ${saved.map(m => `<button type="button" class="mchip saved" data-qsaved="${esc(m.id)}">★ ${esc(m.name)} · ${fmt(m.kcal)}</button>`).join('')}
@@ -1254,6 +1268,7 @@ function onQuickClick(e) {
   const u = e.target.closest('[data-qusual]'), y = e.target.closest('[data-qyest]'), sv = e.target.closest('[data-qsaved]'), r = e.target.closest('[data-qref]');
   if (u) { const it = usualCache[+u.dataset.qusual]; if (it) { logItems(it.items, 'usual'); ctx.toast(`${it.label} added`); } }
   else if (y) { logItems(copyOf(F().log, 1, nowMeal(), Date.now()), 'copy'); ctx.toast('Same as yesterday, added'); }
+  else if (e.target.closest('[data-qday]')) { const all = copyOf(F().log, 1, null, Date.now()); logItems(all, 'copy', true); ctx.toast(`All of yesterday added: ${all.length} items. Tap any to change it.`); }
   else if (sv) { const m = (F().meals || []).find(x => x.id === sv.dataset.qsaved); if (m) { logItems(m.items, 'saved'); ctx.toast(`${m.name} added`); } }
   else if (r) { const ref = { t: 'dish', id: r.dataset.qref }; addEntry(ref, defaultOpts(ref), 'quick'); ctx.toast(`${N.DISH[ref.id].name} added`); }
   else return;

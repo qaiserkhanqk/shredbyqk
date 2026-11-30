@@ -28,6 +28,7 @@ import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
 import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
 import { analyseBodyMap, personalFor, explainBodyMap, fitLines } from './bodymap.js';
 import { BodyMapCoach } from './bmcoach.js';
+import { sportIntent, sportReply } from './pa.js';
 import { ProView } from './prolab.js';
 import { FormFX, drawDepthArc } from './fx.js';
 import { TrackHUD } from './hud.js';
@@ -566,6 +567,10 @@ const smooth = new OneEuro(); // adaptive: steady when still, no lag when moving
 const fx = new FormFX();
 // Visible tracking: lock-on scan, body brackets, rep read-out and the LIVE chip (see hud.js).
 const hud = new TrackHUD(), pro = new ProView();
+// One workout card on Today: QK's plan (sets, weights, short-on-time) lives inside "Today's exercises".
+{ const plan = $('#qkPlan'), det = $('#todayDetails'); if (plan && det) { det.appendChild(plan); plan.classList.add('in-next'); } }
+// Test runs open every folded section (like qk_demo, a switch only the test sets).
+try { if (localStorage.getItem('qk_unfold') === '1') { document.body.classList.add('unfold'); document.querySelectorAll('details.fold, #todayDetails').forEach(d => { d.open = true; }); } } catch {}
 let chipT = 0;
 function hudFrame(ctx, px, s, t, seen) {
   const mirror = $('#viewport').classList.contains('mirror');
@@ -1935,7 +1940,21 @@ function coachCtx() {
     sessionsTotal: days.length, proteinStreak: streak, checkins: S.checkinLog || [], feel: S.readiness || [], mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(), water: (() => { const u = S.food?.water?.[dayKey(Date.now())] || 0, kg = +S.profile.weightKg; return kg > 30 ? { litres: Math.round(u * 25) / 100, goalL: Math.round(Math.min(16, Math.max(8, Math.round(kg * 35 / 250))) * 25) / 100 } : null; })(),
   };
 }
-initChat({ lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+// Muhammad as PA (js/pa.js): "I play cricket, I'm a fast bowler" sets up that sport plan straight away, like the
+// Train for your sport sheet would, and he says what he set and what today's session is.
+function paSport(text, lang) {
+  const it = sportIntent(text); if (!it) return null;
+  const id = `ath-${it.sport}-${it.role}-${it.phase}`;
+  S.athlete = { sport: it.sport, role: it.role, phase: it.phase, season: { start: Date.now() } };
+  S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [] };
+  persist(); renderPrograms(); renderToday();
+  const d = programDay(), today = (d?.day?.items || d?.items || []).map(x => LIB[x[0]]?.name).filter(Boolean);
+  return { reply: sportReply(it, { programName: activeProgram()?.name, today, lang }), act: { type: 'start' } };
+}
+// Muhammad's Start and Change buttons.
+function paStart() { tab('today'); setTimeout(() => $('#nextBtn')?.click(), 250); }
+function paChange() { tab('train'); setTimeout(() => openAthlete('sport'), 250); }
+initChat({ sport: paSport, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 async function syncNow() {
   if (!cloud?.signedIn || !S.cloud?.coach || syncing || !navigator.onLine) return;
   syncing = true;
@@ -2005,7 +2024,10 @@ function renderRecover() {
   const planned = (S.plan?.days || []).includes(new Date().getDay()), h = new Date().getHours();
   const rough = (S.readiness || []).some(r => new Date(r.at).toDateString() === new Date().toDateString() && /rough|red/i.test(r.feel || r.level || ''));
   const trainedLegs = S.sessions.some(x => Date.now() - x.at < 2 * 864e5 && /Quads|Hamstrings|Glutes/.test((LIB[x.ex]?.muscles || [])[0] || ''));
-  const pick = h >= 20 ? 'bedtime' : rough ? 'restDay15' : !planned ? (trainedLegs ? 'foamRoll10' : 'restDay15') : null;
+  // Only when it's the clear choice (QK, 2026-11-30: less on Today): rough today, or the evening. On a plain rest day the
+  // workout card already says what's next, and rest-day mobility is under Train > Warm up, stretch & recover.
+  void planned; void trainedLegs;
+  const pick = h >= 20 ? 'bedtime' : rough ? 'restDay15' : null;
   const r = pick && routines.ROUTINES.find(x => x.id === pick), box = $('#recoverCard');
   box.hidden = !r;
   if (r) { box.dataset.routine = r.id; $('#recoverEyebrow').textContent = h >= 20 ? 'Wind down' : rough ? 'Feeling rough? Recover instead' : 'Rest day'; $('#recoverTitle').textContent = `${r.name} · ${classes.minutes(r)} min`; $('#recoverSub').textContent = r.tagline; }
@@ -2331,7 +2353,10 @@ function renderPrograms() {
   renderAthleteBtn(); renderHero();
   const act = activeProgram(), d = programDay();
   $('#progActive').textContent = act ? `On ${act.name} · ${d.doneToday ? 'today done ✓' : 'next: ' + d.day.name}` : '';
-  $('#pickEyebrow').textContent = act ? 'Switch program' : 'Choose your program';
+  $('#pickEyebrow').textContent = act ? 'Change program' : 'Choose your program';
+  // No program yet: the list is open to choose from; with one, it folds away behind "Change program".
+  // Opens or closes only when that changes, so tapping it open by hand isn't undone on the next redraw.
+  const pf = $('#pickFold'); if (pf && pf.dataset.act !== String(!!act) && !document.body.classList.contains('unfold')) { pf.dataset.act = String(!!act); pf.open = !act; }
   const mine = S.customPrograms || [], recId = !act && S.profile.goal ? pickProgram(S.profile.goal) : null;
   const groups = [...(mine.length ? [{ key: 'yours', name: 'Yours', sub: 'Programs you built', list: mine }] : []), ...COLLECTIONS.map(c => ({ ...c, list: c.ids.map(builtinById) }))]
     .map(g => ({ ...g, list: g.list.filter(p => p && p.id !== act?.id) })).filter(g => g.list.length);
@@ -2421,6 +2446,8 @@ function renderRewards() {
 }
 
 function renderProgress() {
+  // Charts wait for data: a new account sees one line instead of eight empty cards.
+  { const has = S.sessions.some(x => !x.demo) || (S.checkins || []).length > 1; if ($('#statsWrap')) { $('#statsWrap').hidden = !has && !document.body.classList.contains('unfold'); $('#statsEmpty').hidden = has || document.body.classList.contains('unfold'); } }
   renderRewards(); renderStrength(); renderWeak(); try { renderLearn(); } catch (e) { console.warn('learn', e); }
   const sets = S.sessions.filter(s => s.reps && !s.guided && !s.manual && s.good != null).slice(-12);
   const scores = sets.map(s => Math.round(s.good / s.reps * 100));
@@ -3272,6 +3299,10 @@ function renderNext(level) {
   $('#nextCard').dataset.kind = step.kind;
   $('#nextEyebrow').textContent = step.eyebrow; $('#nextTitle').textContent = step.title; $('#nextSub').textContent = step.sub; $('#nextCta').textContent = step.cta;
   $('#todayDetails').hidden = step.kind !== 'workout';
+  // QK's plan sits inside "Today's exercises" when the main card is today's workout; otherwise it stands on its own.
+  { const plan = $('#qkPlan'), det = $('#todayDetails'), inside = !det.hidden;
+    if (inside && plan.parentElement !== det) { det.appendChild(plan); plan.classList.add('in-next'); }
+    else if (!inside && plan.parentElement === det) { $('#nextCard').after(plan); plan.classList.remove('in-next'); } }
   $('#nextAlt').hidden = !step.secondary; $('#nextAlt').textContent = step.secondary || '';
   const go = {
     'rehab-morning': () => { tab('rehab'); openMorning(morningDue); },

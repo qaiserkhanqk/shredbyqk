@@ -78,6 +78,7 @@ export function initChat(x) {
     const ac = e.target.closest('[data-chatact]'), fx = e.target.closest('[data-chatfix]');
     if (ac || fx) {
       const r = rows.find(x => String(x.id) === (ac || fx).dataset[ac ? 'chatact' : 'chatfix']); if (!r?.act) return;
+      if (r.act.type === 'start') { r.actDone = ac ? 'Starting…' : 'Opened to change'; if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); render(); closeChat(); (ac ? X.startToday : X.changeSport)?.(); return; }
       if (ac) { const got = X.logMeal(r.act.text); r.actDone = got?.logged?.length ? `✓ Added: ${got.kcal.toLocaleString('en-GB')} kcal` : 'Couldn\'t add that. Tap Fix it.'; }
       else { r.actDone = 'Opened in Food to fix'; closeChat(); X.go?.('food'); setTimeout(() => X.fixMeal?.(r.act.text), 50); }
       if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
@@ -94,7 +95,7 @@ const coachName = () => (live() ? X.S.cloud.coach : 'QK').split(' ')[0];
 export function renderCard(unread = X?.S.chatUnread || 0) {
   if ($('#chatFabDot')) $('#chatFabDot').hidden = !unread && !pendingNotes().length;
   const card = $('#chatCard'); if (!card || !X) return;
-  card.hidden = !!X.cloud && !live();
+  card.hidden = true; // the floating chat button opens Muhammad from every screen (QK, 2026-11-30: less on Today)
   card.innerHTML = `<span class="eyebrow">Questions?</span><b>Message ${esc(coachName())}</b><span class="muted small">Type or send a voice message, in any language. ${botName()}, ${esc(coachName())}'s assistant, replies straight away; ${esc(coachName())} reads every chat.</span>${unread ? `<span class="chat-badge" aria-label="${unread} new">${unread}</span>` : ''}`;
 }
 
@@ -116,7 +117,7 @@ export async function checkReplies() {
 function render() {
   const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${botName()}</span>` : '';
   const body = $('#chatThread');
-  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">Add to today</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">Fix it</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
+  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
     : `<p class="muted small chat-empty">Ask anything about your food, training or plan, in any language. Type, or tap 🎤 and talk. Anything about pain, injuries, medicine or payments goes straight to ${esc(coachName())}.</p>`;
   const last = rows[rows.length - 1], waiting = Date.now() < waitUntil && last?.sender === 'client';
   // No reply yet (the server is busy or down): the message is safe, and QK sees every chat.
@@ -184,6 +185,15 @@ async function send() {
   }
   // Everyday requests answered on the phone (js/assist.js): log food, today's workout, what to eat, how am I doing.
   let nav = null;
+  // "I'm an athlete, I play cricket, I'm a fast bowler": Muhammad sets the plan up himself (js/pa.js).
+  if (!needsQK(text) && X.sport) {
+    let done = null; try { done = X.sport(text, replyLang(text) === 'en' ? 'en' : 'roman'); } catch (e) { console.warn('pa', e); }
+    if (done) {
+      rows.push(mine, { id: 'pa' + Date.now(), sender: 'assistant', body: done.reply, act: done.act, created_at: new Date().toISOString() });
+      if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
+      return render();
+    }
+  }
   // "take out sweet lassi": taken off today's food, never logged again (QK's phone, 2026-11-30).
   const rm = !needsQK(text) && X.removeFood ? X.removeFood(text) : null;
   if (rm) {

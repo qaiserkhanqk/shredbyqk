@@ -52,9 +52,14 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
     private static let hintsLatin = ["yaar", "yar", "Muhammad", "QK", "bhai", "nahi", "kiya", "kya", "khaya", "khayi", "piya", "maine",
         "aaj", "kal", "abhi", "theek", "acha", "shukriya", "inshallah", "mashallah", "roti", "paratha", "parathe", "chai", "daal", "karahi",
         "qeema", "keema", "biryani", "pulao", "nihari", "haleem", "kebab", "tikka", "lassi", "anda", "omelette", "sabzi", "chawal",
-        "squat", "deadlift", "bench press", "workout", "reps", "sets"]
+        "squat", "deadlift", "bench press", "workout", "reps", "sets",
+        // Training talk (QK, 2026-11-30: "I'm an athlete, I need to increase my speed" came out as "arm T").
+        "athlete", "I'm an athlete", "speed", "increase my speed", "sprint", "agility", "stamina", "endurance", "strength",
+        "power", "explosive", "conditioning", "mobility", "flexibility", "cardio", "running", "football", "cricket",
+        "boxing", "MMA", "fat loss", "lose weight", "gain weight", "muscle", "bulk", "cut", "protein", "calories",
+        "macros", "carbs", "injury", "knee", "shoulder", "back pain", "recovery", "sleep", "steps", "diet plan"]
     private static let hintsHindi = ["यार", "मुहम्मद", "नहीं", "किया", "खाया", "पिया", "मैंने", "आज", "अभी", "रोटी", "पराठा", "चाय", "दाल",
-        "कड़ाही", "कीमा", "बिरयानी", "वर्कआउट"]
+        "कड़ाही", "कीमा", "बिरयानी", "वर्कआउट", "एथलीट", "स्पीड", "स्टैमिना", "डाइट", "प्रोटीन", "कैलोरी", "जिम"]
 
     @objc func locales(_ call: CAPPluginCall) {
         call.resolve(["locales": SFSpeechRecognizer.supportedLocales().map { $0.identifier }])
@@ -154,6 +159,7 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
             armSilence(pause) // quiet for `pause` seconds from the last word (in any language) = done
             return
         }
+        if let e = error { NSLog("[voice-native] %@ error: %@", lane.rec.locale.identifier, (e as NSError).localizedDescription) }
         if error != nil {
             if ending { lane.done = true; if lanes.allSatisfy({ $0.done }) { sendFinal(); finish(error: nil) }; return }
             if !lane.latest.isEmpty { lane.committed = lane.latest; newTask(lane); return } // a hiccup mid-speech: carry on
@@ -182,6 +188,7 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // The winner: the lane iOS was most confident about (ties → the first, the language asked for). Text in both.
     private func sendFinal() {
+        for l in lanes { NSLog("[voice-native] %@ score %.2f: %@", l.rec.locale.identifier, l.score, l.latest) }
         let heard = lanes.filter { !$0.latest.isEmpty }
         guard let best = heard.max(by: { a, b in a.score == b.score ? lanes.firstIndex { $0 === a }! > lanes.firstIndex { $0 === b }! : a.score < b.score }) else { return }
         let alts = [best.latest] + heard.filter { $0 !== best }.map { $0.latest }

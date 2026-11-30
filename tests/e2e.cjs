@@ -24,6 +24,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await ctx.route('https://shred.local/**', serve);
   // Simulated demo lifters are hidden in the app; this switch turns them on for the test run only.
   await ctx.addInitScript(() => { try { localStorage.setItem('qk_demo', '1'); } catch {} });
+  // Folded sections (Train extras, diet-plan form, supplement guide) open for the test run: it checks what's inside them.
+  await ctx.addInitScript(() => { try { localStorage.setItem('qk_unfold', '1'); } catch {} });
   // Quick log (weight, reps, how it felt) is the app's default. Most checks below exercise the camera flow, so they
   // run with camera logging chosen; the quick-log block switches back to the default and checks it.
   await ctx.addInitScript(() => { try { const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k) || '{}'); S.prefs ||= {}; if (!S.prefs.logMode) { S.prefs.logMode = 'camera'; localStorage.setItem(k, JSON.stringify(S)); } } catch {} });

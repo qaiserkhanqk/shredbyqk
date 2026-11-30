@@ -100,12 +100,14 @@
     <div class="page-head"><div><span class="eyebrow">Train</span><h1 class="display h1" id="trainTitle">Your program</h1></div></div>
     <div id="progHero"></div>
 
-    <div class="prog-head" id="pickHead"><span class="eyebrow" id="pickEyebrow">Choose your program</span><span class="muted small" id="progActive"></span></div>
+    <!-- Folded away so the page starts with your own program (QK, 2026-11-30: "too much going on"). -->
+    <details class="fold" id="pickFold"><summary><span id="pickEyebrow">Choose your program</span><span class="muted small" id="progActive"></span></summary>
     <div class="chips-scroll" id="collChips" role="group" aria-label="Program type"></div>
     <div class="prog-list" id="progStrip" role="list"></div>
     <button class="ghost build-btn" type="button" id="buildNew">+ Build your own program</button>
+    </details>
 
-    <div class="prog-head more-head"><span class="eyebrow">More ways to train</span></div>
+    <details class="fold" id="moreFold"><summary>Sport, running, classes and home workouts</summary>
     <button type="button" class="cam-start athlete-start" id="athleteBtn"><span class="cam-ic">🏆</span><span><b>Train for your sport</b><span id="athleteSub">Cricket, football, MMA, boxing, padel, tennis, hockey, squash. Built for your position.</span></span></button>
     <button type="button" class="ghost full" data-go="combine">Test yourself first: Athlete Combine</button>
     <button type="button" class="ghost full" id="runBtn">Running: your paces and a plan</button>
@@ -116,6 +118,7 @@
     <div class="prog-strip" id="homeStrip" role="list"></div>
     <div class="prog-head"><span class="eyebrow">Warm up, stretch &amp; recover</span></div>
     <div class="prog-strip" id="recoverStrip" role="list"></div>
+    </details>
 
     <div class="prog-head more-head"><span class="eyebrow">Single exercises</span><span class="muted small">Train one move with the camera</span></div>
     <button type="button" class="cam-start" id="camCoach2"><span class="cam-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5zM1 5h15v14H1z"/></svg></span><span><b>Just start moving</b><span>Open the camera and do your exercise. QK recognises it and corrects you live.</span></span></button>
@@ -619,6 +622,8 @@
 
     <div class="card stack" id="learnCard"></div>
     <div class="card stack" id="lifeCard"></div>
+    <div class="card stack" id="statsEmpty" hidden><span class="eyebrow">Your charts</span><p class="muted" style="margin:0">Strength, form score, consistency and the rest fill in here after your first workouts.</p></div>
+    <div id="statsWrap" class="stack">
     <div class="card stack" id="weakCard"><div><span class="eyebrow">Weak points</span><h2 class="display h2" id="weakTitle">Checking your lifts</h2></div><div class="stack" id="weakList"></div></div>
     <div class="card stack" id="strengthCard">
       <div class="card-head" style="margin:0"><div><span class="eyebrow">Strength</span><h2 class="display h2" id="stTitle">Your lifts</h2></div><span class="data small" id="stDelta"></span></div>
@@ -661,6 +666,7 @@
     <div class="card">
       <span class="eyebrow">Faults QK is working on</span>
       <div class="list" id="faultList" style="margin-top:6px"><p class="empty">Form faults from your sets will show here, and fade as you fix them.</p></div>
+    </div>
     </div>
     <span class="eyebrow" style="padding:8px 2px 0">Settings</span>
     <details class="card" id="planCard">

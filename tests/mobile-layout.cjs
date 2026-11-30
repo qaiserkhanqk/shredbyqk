@@ -58,6 +58,7 @@ function measure() {
     await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } })); // no network in tests
     await c.addInitScript(f => localStorage.setItem('shred_flags_v1', JSON.stringify(f)), FLAGS);
+    await c.addInitScript(() => { try { localStorage.setItem('qk_unfold', '1'); } catch {} });
     const p = await c.newPage(); p.on('pageerror', e => errs.push(`${phone}: ${e.message}`)); p.on('dialog', x => x.accept());
     const screen = async label => {
       await p.waitForTimeout(350);

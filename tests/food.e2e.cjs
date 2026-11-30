@@ -12,6 +12,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
+  // Folded sections (diet-plan form, supplement guide) open for the test run: it checks what's inside them.
+  await ctx.addInitScript(() => { try { localStorage.setItem('qk_unfold', '1'); } catch {} });
   let visionCalls = 0, lastVision = null;
   await ctx.route('https://shred.local/**', r => {
     let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html';
@@ -385,8 +387,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('the roti went to breakfast', await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('shred_qk_v1')).food.log; return l[l.length - 1].meal === 'Breakfast'; }));
   // Chat: the client messages QK (preview mode on this phone); Muhammad answers or hands over to QK.
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200);
-  check('Today shows Message QK (voice or text, any language)', /Message QK/.test(await p.textContent('#chatCard')) && /any language/.test(await p.textContent('#chatCard')));
-  await p.click('#chatCard');
+  check('the chat button (on every screen) is for Muhammad', /Muhammad/.test(await p.getAttribute('#chatFab', 'aria-label')));
+  await p.click('#chatFab');
   check('chat introduces Muhammad as QK\'s assistant', /Muhammad, QK's assistant/.test(await p.textContent('#chatNote')));
   check('mic languages: Urdu, English, Arabic…', /اردو/.test(await p.textContent('#chatMicLang')) && /العربية/.test(await p.textContent('#chatMicLang')));
   await p.fill('#chatText', 'My knee hurts when I squat'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
@@ -402,7 +404,11 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('chat food: nothing is logged before the tap', (await p.evaluate(() => window.__shred.S.food?.log?.length || 0)) === logBefore);
   await p.click('[data-chatact]'); await p.waitForTimeout(300);
   check('chat food: "Add to today" logs it and says so', (await p.evaluate(() => window.__shred.S.food?.log?.length || 0)) > logBefore && /Added/.test(await p.textContent('#chatThread')));
-  check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.textContent('#chatCard')));
+  // Muhammad as PA: "I play cricket, I'm a fast bowler" sets the plan up himself (QK, 2026-11-30).
+  await p.fill('#chatText', "I'm an athlete, I play cricket and I'm a fast bowler"); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
+  check('PA: Muhammad sets the sport plan up himself and says so', /Done/.test(await p.textContent('#chatThread')) && /Fast bowler/.test(await p.textContent('#chatThread')) && /^ath-cricket-fast/.test(await p.evaluate(() => window.__shred.S.program?.id || '')), (await p.textContent('#chatThread')).slice(-260));
+  check('PA: one tap to start today\'s session, or change it', /Start today's session/.test(await p.textContent('#chatThread')) && /Change/.test(await p.textContent('#chatThread')));
+  check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.getAttribute('#chatFab', 'aria-label')));
   await p.fill('#chatText', 'میرے گھٹنے میں درد ہے'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   check('Urdu in → Urdu handover', /آپ کو خود جواب دیں گے/.test(await p.textContent('#chatThread')));
   // Play a reply aloud: no server here, so the phone's own voice reads it in the message's language.
@@ -429,7 +435,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('QK can switch Muhammad off for one client', !(await p.$eval('#ccOff', b => b.checked)));
   await p.fill('#ccStyle', 'Short, Roman Urdu, call them champ.'); await p.click('#ccSave'); await p.waitForTimeout(100);
   check('Muhammad\'s style saves', /Short, Roman Urdu/.test(await p.evaluate(() => localStorage.getItem('qk_demo_assistant'))));
-  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('#chatCard'); await p.waitForTimeout(300);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('#chatFab'); await p.waitForTimeout(300);
   check('client sees QK\'s own reply, labelled QK', /QK\s*Rest it 3 days/.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-120));
   await p.click('#chatClose');
   await p.goto('https://shred.local/coach.html'); await p.waitForTimeout(800);
