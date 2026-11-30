@@ -28,6 +28,7 @@ import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
 import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
 import { analyseBodyMap, personalFor, explainBodyMap, fitLines } from './bodymap.js';
 import { BodyMapCoach } from './bmcoach.js';
+import { ProView } from './prolab.js';
 import { FormFX, drawDepthArc } from './fx.js';
 import { TrackHUD } from './hud.js';
 import * as rewards from './rewards.js';
@@ -463,6 +464,10 @@ const applyMute = () => {
   const lv = $('#liveVoice'); if (lv) { lv.setAttribute('aria-pressed', String(muted)); lv.querySelector('span').textContent = muted ? 'Voice off' : 'Voice'; lv.setAttribute('aria-label', muted ? 'Coach voice off. Tap to turn it on.' : 'Coach voice on. Tap to turn it off (play your music).'); }
 };
 $('#liveVoice').onclick = () => $('#muteBtn').click(); // the same switch, on the camera screen
+// Pro view on/off, remembered.
+const applyPro = () => { const b = $('#livePro'); if (b) b.setAttribute('aria-pressed', String(!!S.prefs?.proView)); };
+$('#livePro').onclick = () => { (S.prefs ||= {}).proView = !S.prefs.proView; persist(); pro.reset(); applyPro(); toast(S.prefs.proView ? 'Pro view: live angles, paths, 3D and bar speed' : 'Pro view off'); };
+setTimeout(applyPro);
 $('#muteBtn').onclick = () => { muted = !muted; try { localStorage.setItem('qk_muted', muted ? '1' : '0'); } catch {} applyMute(); toast(muted ? 'Voice off. Play your music: QK still counts and shows corrections on screen.' : 'Coach voice on'); };
 
 /* ---------- Train picker + setup ---------- */
@@ -558,7 +563,7 @@ let live = null, fb = null, engine = null, stream = null, recorder = null, chunk
 const smooth = new OneEuro(); // adaptive: steady when still, no lag when moving (see angles.js)
 const fx = new FormFX();
 // Visible tracking: lock-on scan, body brackets, rep read-out and the LIVE chip (see hud.js).
-const hud = new TrackHUD();
+const hud = new TrackHUD(), pro = new ProView();
 let chipT = 0;
 function hudFrame(ctx, px, s, t, seen) {
   const mirror = $('#viewport').classList.contains('mirror');
@@ -591,7 +596,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   live = { rx, mode, source, opts, gates: [], timeScale: 1, frames: [], t0: null, lost: 0, wrong: 0, setupFrames: 0, demo: null, done: false, steps: 0, mPerPx: null, standFrames: [], times: [],
     auto, det: auto ? new ExerciseDetector() : null, buf: [], sets: [], lastRepT: 0 };
   bar.reset(); recorder2.start({ kind: mode, exercise: mode === 'form' && !auto ? exKey : undefined, gaitMode: mode === 'gait' ? gaitMode : undefined, source, loadKg: mode === 'form' ? parseFloat($('#loadKg').value) || null : undefined });
-  engine = null; fb = null; smooth.reset(); motion.reset(); fx.reset(); hud.reset(); comp = null; recorder = null; $('#trackChip').innerHTML = '<i></i>Finding you…'; $('#trackChip').classList.remove('on'); $('#faultBanner').hidden = true;
+  engine = null; fb = null; smooth.reset(); motion.reset(); fx.reset(); hud.reset(); pro.reset(); comp = null; recorder = null; $('#trackChip').innerHTML = '<i></i>Finding you…'; $('#trackChip').classList.remove('on'); $('#faultBanner').hidden = true;
   $('#formMeters').hidden = mode !== 'form'; $('#gaitMeters').hidden = mode === 'form';
   $('#repBig').hidden = mode !== 'form'; $('#trackChip').hidden = mode !== 'form'; $('#cueHint').hidden = mode !== 'form';
   $('#repNum').textContent = '0'; $('#repLbl').textContent = ex?.hold ? 'seconds' : 'reps'; $('#dots').innerHTML = ''; $('#repLine').textContent = ''; $('#repLine').className = 'rep-line'; $('#cleanCt').textContent = '0 clean'; $('#vlKnob').style.left = '0%'; $('#vlTxt').textContent = 'fresh';
@@ -853,11 +858,14 @@ function formFrame(px, ctx, t) {
   motion.draw(ctx);
   const s = raw.s;
   if (live.badUntil > performance.now()) flagged = true; // skeleton stays red while the fault is on screen
-  drawPose(ctx, px, { color: flagged ? '#E46E66' : '#9FD0B6', labels: [{ at: s.kn, value: m.knee }, { at: s.hip, value: m.hip }, ...(ex.primary === 'elbow' ? [{ at: s.el, value: m.elbow }] : [])] });
+  // With Pro view on, its own angle arcs replace these labels (no angle shown twice).
+  drawPose(ctx, px, { color: flagged ? '#E46E66' : '#9FD0B6', labels: S.prefs?.proView ? [] : [{ at: s.kn, value: m.knee }, { at: s.hip, value: m.hip }, ...(ex.primary === 'elbow' ? [{ at: s.el, value: m.elbow }] : [])] });
   if (ex.primary === 'knee') drawDepthArc(ctx, s.kn, s.hip, s.an, m.knee, { start: ex.upT + 10, target: 100 });
   else if (ex.primary === 'elbow') drawDepthArc(ctx, s.el, s.sh, s.wr, m.elbow, { start: ex.upT + 15, target: 95 });
   fx.draw(ctx, px, s, t, { mirror: $('#viewport').classList.contains('mirror') });
   hudFrame(ctx, px, s, t, true);
+  // Pro view (camera screen toggle): live angles, paths, telemetry strip, 3D skeleton and bar speed (js/prolab.js).
+  if (S.prefs?.proView && !quiet) pro.draw(ctx, px, t, { value: m[ex.primary], downT: engine.downT, upT: engine.upT, name: ex.primary, mirror: $('#viewport').classList.contains('mirror') });
   const keys = ex.primary === 'elbow' ? ['elbow', 'hip'] : ['hip', 'knee'];
   $('#readout').innerHTML = keys.map(k => `<span>${k} ${fmtA(m[k])}</span>`).join('') + (live.lastV ? `<span>${live.lastV.mcv.toFixed(2)} m/s</span>` : '') + `<span class="muted">${engine.view} view</span>` + (live.P ? '<span class="fit">fit to your body</span>' : '');
 }

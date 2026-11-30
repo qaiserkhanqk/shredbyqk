@@ -198,6 +198,7 @@ details[open] > summary::after { content: "–"; }
 .live-voice svg { width: 18px; height: 18px; }
 .live-voice .x { display: none; }
 .live-voice[aria-pressed="true"] { opacity: .75; }
+#livePro[aria-pressed="true"] { opacity: 1; background: var(--accent, #2F7568); border-color: transparent; color: #fff; }
 .live-voice[aria-pressed="true"] .w { display: none; }
 .live-voice[aria-pressed="true"] .x { display: inline; }
 .rec { display: inline-flex; gap: 6px; align-items: center; font: 600 .72rem var(--f-body); letter-spacing: .1em; text-transform: uppercase; color: var(--bad); }
