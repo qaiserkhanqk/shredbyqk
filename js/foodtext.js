@@ -318,6 +318,7 @@ function splitAtAmounts(ph) {
 }
 /** One word that names a food exactly: a default ("chawal" → rice), a known way of saying it, or a dish's first name. */
 function exactOne(w) {
+  if (['french', 'frenchh'].includes(w)) return null; // "french" alone could be toast or fries: ask
   const key = Object.keys(DEFAULT).find(k => exact(w, k)); if (key) return [one(DEFAULT[key])];
   if (SAY[w]) { const r = match(words(SAY[w]), 3); if (r) return r; }
   const e = INDEX.find(x => exact(w, x.name[0])); if (e) return [one(e.d.id)];

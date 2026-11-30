@@ -24,9 +24,13 @@ for (const [t, id] of [['चिकन कढ़ाई', 'chicken_karahi'], ['च
 // QK's phone, 14:33: a long sentence with pauses, all kept; ice cream shake is one drink.
 { const r = meal('मैंने एक पराठे खाया एक कचौड़ी खाई एक अल्लू मुझे खाई एक चिनाई की प्लेट खाई खायें मैंने फ्रेंच टोस्ट खाया टी फ्रेंच टोस्ट मैंने आइस क्रीम शेक पिया और मैंने चाय पी');
   check('long spoken meal: paratha, kachori, cholay, french toast, milkshake, chai', ['paratha', 'kachori', 'cholay', 'french_toast', 'milkshake', 'chai'].every(id => r.ids.some(x => x.endsWith('×' + id))) && !r.unknown.length, JSON.stringify(r)); }
+{ const r = meal('मैंने एक मराठी खाया है एक अल्लू की भी एक रोटी निहारी फ्रेंच पैनकेक चाय और लस्सी');
+  check('"मराठी" heard for paratha; "french" alone asked about, not fries', r.ids.includes('1×paratha') && !r.ids.some(x => /fries/.test(x)) && r.unknown.includes('french'), JSON.stringify(r)); }
 const said = t => prefsFromText(/[ऀ-ॿ]/.test(t) ? hindiToRoman(t) : t).heard.join(' | ');
 for (const t of ['मुझे अंडे पसंद नहीं हैं चिकन पसंद है मीठा पसंद है', 'मैं अंडे नहीं खाता मुझे चिकन और मिठाई पसंद है', 'आई डोंट लाइक एग्स आई लाइक चिकन आई लाइक स्वीट्स', "I don't like eggs, I like chicken, I like sweets"]) {
   const h = said(t); check(`plan: "${t}" → likes chicken and sweets, not eggs`, /likes: .*chicken.*sweet/.test(h) && /not: eggs|can't have: egg/.test(h) && !/not: .*chicken/.test(h), h);
 }
 check('plan: "not a fan of daal" → not daal', /not: daal/.test(said('not a fan of daal')));
+{ const h = said('मुझे मिल्स चाहिए मुझे नहीं पसंद आई डोंट लाइक आई डोंट आई डोंट इस चना कैंट इसे ताँत तो ग्लूटेन');
+  check('"i dont is chana" (eat misheard as is) → no chana; gluten heard', /not: .*cholay/.test(h) && /gluten/.test(h), h); }
 console.log(fails ? `${fails} FAILED` : 'voicewords: all pass'); if (fails) process.exit(1);

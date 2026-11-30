@@ -13,7 +13,7 @@ const WORDS = {
   chicken: /chicken|murgh|murgi|مرغ|چکن/, bbq: /\bbbq\b|tikka|boti|barbecue|tandoori|تکہ/, karahi: /karahi|karhai|kadai|کڑاہی/,
   chickenSalan: /salan|shorba|سالن/, kebabs: /kebab|kabab|seekh|shami|کباب/, qeema: /qeema|keema|kheema|قیمہ/,
   beef: /\bbeef|bara gosht|gaye ka gosht|بیف/, mutton: /mutton|bakra|goat|lamb|مٹن/, fish: /\bfish|machli|machhli|مچھلی/,
-  daal: /\bdaal|\bdal\b|lentils?|دال/, cholay: /cholay|chole|chickpeas?|chanay|چنے/, rajma: /rajma|lobia|lobhia|lobiya|black[- ]?eyed|kidney beans?|beans? curry|راجما|لوبیا/, sweet: /\bsweets?\b|mithai|meetha|meethi|\bmitha\b|\bmithi\b|dessert|kheer|gulab jamun|halwa|ras ?malai|barfi|میٹھا|مٹھائی/, sabzi: /sabzi|sabji|vegetables?|veggies|سبزی/,
+  daal: /\bdaal|\bdal\b|lentils?|دال/, cholay: /cholay|chole|chickpeas?|chanay|\bchan[ae]\b|چنے/, rajma: /rajma|lobia|lobhia|lobiya|black[- ]?eyed|kidney beans?|beans? curry|راجما|لوبیا/, sweet: /\bsweets?\b|mithai|meetha|meethi|\bmitha\b|\bmithi\b|dessert|kheer|gulab jamun|halwa|ras ?malai|barfi|میٹھا|مٹھائی/, sabzi: /sabzi|sabji|vegetables?|veggies|سبزی/,
   paneer: /paneer|cottage cheese/, rice: /\brice|chawal|chawal|چاول/, biryani: /biryani|pulao|biriyani|بریانی|پلاؤ/,
   salad: /salad|سلاد/, dahi: /\bdahi|raita|yog(h)?urt|دہی/, fruit: /fruit|phal|banana|kela|apple|seb|guava|amrood|dates|khajoor|پھل/,
   nuts: /\bnuts|almonds?|badam|dry ?fruit|walnuts?|akhrot|بادام/, whey: /whey|protein shake|shake/,
@@ -21,7 +21,7 @@ const WORDS = {
 // "no beef", "beef nahi", "don't like fish", "not a fan of daal", "بیف نہیں"
 // Before the food: English ("no beef", "don't like fish"). After it: Urdu ("beef nahi", "ande pasand nahi"). An Urdu "nahi"
 // never reaches forward into the next clause ("ande pasand nahi hain, chicken pasand hai": chicken is liked).
-const NOT = '(?:no|not|never|without|don\'?t (?:eat|like|want)|dont (?:eat|like|want)|do not (?:eat|like)|not a fan of|hate|avoid)';
+const NOT = '(?:no|not|never|without|don\'?t (?:eat|like|want)|dont (?:eat|like|want|is|it|eet|eat)|do not (?:eat|like)|not a fan of|hate|avoid)';
 const negated = (text, re) => {
   const src = re.source;
   return new RegExp(`${NOT}\\s+(?:\\w+\\s+){0,2}(?:${src})|(?:${src})\\s*(?:\\w+\\s+){0,2}(?:nahi|nahin|na|نہیں|se allergy|allergy)`, 'i').test(text);
