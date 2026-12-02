@@ -46,7 +46,7 @@ check('English unchanged when no language is given', /800 kcal left today/.test(
 const nu = navIntent('قرآن کہاں ہے', { lang: 'ur' }), nh = navIntent('खाना कहाँ लिखूँ', { lang: 'hi' });
 check('Urdu: "قرآن کہاں ہے" → Quran reader, reply in Urdu', nu?.go === 'reader' && URDU.test(nu.reply), JSON.stringify(nu));
 check('Hindi: "खाना कहाँ लिखूँ" → Food, reply in Hindi', nh?.go === 'food' && DEVA.test(nh.reply), JSON.stringify(nh));
-check('English navigation reply unchanged', /Tap Food/.test(navIntent('where do I log my food').reply));
+check('English navigation reply unchanged', /Tap Nutrition/.test(navIntent('where do I log my food').reply));
 
 // Slang: match the client
 check('plain English → no slang', slang('done', { lang: 'en', text: 'add 2 roti' }) === '');

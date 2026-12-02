@@ -27,6 +27,7 @@
 <div class="app">
   <header class="topbar">
     <div class="wordmark lab-mark" aria-label="Health – Human Performance Lab"><i>HEALTH</i><span class="wm-dash">–</span><b>HUMAN PERFORMANCE LAB</b></div>
+    <button class="iconbtn me-btn" id="meBtn" type="button" aria-label="Me: your progress, profile and settings"><span id="meInitial">Me</span></button>
     <button class="iconbtn" id="muteBtn" type="button" aria-label="Mute coach voice">
       <svg id="spk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
     </button>
@@ -40,6 +41,7 @@
     </div>
     <div class="card stack" id="scoreCard"></div>
     <button type="button" class="card b-card" id="worryDue" hidden></button>
+    <button type="button" class="card b-card home-cycle" data-go="cycle" id="homeCycle" hidden><span><span class="eyebrow">Your cycle</span><b>Log today</b><span class="muted small">See your phase and how it shapes training and food.</span></span></button>
     <div class="card stack" id="bloodDue" hidden></div>
 
     <button type="button" class="card chat-card" id="chatCard" hidden></button>
@@ -200,8 +202,12 @@
 
   <!-- BRAIN -->
   <section class="screen" id="brain">
-    <button type="button" class="back" data-home>‹ Today</button>
-    <div class="scene-hero neuro"><canvas class="hero-canvas" data-hero="neurons" aria-hidden="true"></canvas><div class="scene-copy"><span class="eyebrow">Brain</span><h1 class="display h1">Train your brain</h1></div></div>
+    <div class="scene-hero neuro"><canvas class="hero-canvas" data-hero="neurons" aria-hidden="true"></canvas><div class="scene-copy"><span class="eyebrow">Mind</span><h1 class="display h1">Mind and brain</h1></div></div>
+    <div class="mind-quick" role="group" aria-label="Mind">
+      <button type="button" class="quick-btn" data-go="calm">Calm now</button>
+      <button type="button" class="quick-btn" data-go="quran">Quran</button>
+      <button type="button" class="quick-btn" data-go="reader">Read</button>
+    </div>
     <div class="stack" id="brainMain"></div>
   </section>
 
@@ -309,8 +315,14 @@
     <div class="card stack" id="skDoctor"></div>
   </section>
   <section class="screen" id="longevity">
-    <button type="button" class="back" data-back>‹ Tools</button>
     <div class="page-head"><div><span class="eyebrow">Longevity</span><h1 class="display h1">Fit for the long run</h1></div></div>
+    <button type="button" class="card b-card lg-links" data-go="cycle" id="lgCycle" hidden><span><span class="eyebrow">Your cycle</span><b class="display h2" style="display:block">Log today and see your phase</b><span class="muted small">Training and food follow your cycle.</span></span></button>
+    <div class="lg-tools" role="group" aria-label="Longevity tools">
+      <button type="button" class="quick-btn" data-go="fitage">Fitness age</button>
+      <button type="button" class="quick-btn" data-go="vitals">Heart and breathing</button>
+      <button type="button" class="quick-btn" data-go="scan">Posture</button>
+      <button type="button" class="quick-btn" data-go="skin">Skin</button>
+    </div>
     <div class="card stack" id="lgScore"></div>
     <div class="card stack" id="lgTests"></div>
     <div class="card stack" id="lgBloods"></div>
@@ -321,7 +333,7 @@
     <p class="muted" style="margin:0">Built on the HUNT Study, which measured the fitness of over 4,600 healthy adults. Three things you know about yourself give your fitness, and your Fitness Age is the age whose average matches it.</p>
     <div class="card stack" id="faResult" hidden></div>
     <div class="card stack">
-      <p class="muted small" id="faNeed" style="margin:0" hidden>Add your age and sex under Today → Profile first.</p>
+      <p class="muted small" id="faNeed" style="margin:0" hidden>Add your age and sex under Me → Profile first.</p>
       <label class="field">Waist at the belly button, relaxed (cm, or inches: 34 = 34 in)<input type="number" inputmode="decimal" id="faWaist" min="20" max="200" step="0.5"></label>
       <div class="stack" style="gap:6px"><label class="field">Resting heart rate (beats a minute)<input type="number" inputmode="numeric" id="faRhr" min="30" max="130"></label>
         <button type="button" class="ghost" id="faRhrBtn">Measure with the camera</button></div>
@@ -822,11 +834,14 @@
 <button type="button" class="chat-fab" id="chatFab" aria-label="Chat with Muhammad. Tap to type, hold to talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="chat-fab-dot" id="chatFabDot" hidden></span></button>
 <div class="tabs">
   <nav aria-label="Main">
-    <button type="button" class="on" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Today</button>
-    <button type="button" data-tab="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>Train</button>
-    <button type="button" data-tab="food"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 7c0-1.5 1-2 1-3.5M14 7c0-1.5 1-2 1-3.5"/></svg>Food</button>
-    <button type="button" data-tab="cycle" id="cycleTabBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16"/></svg>Cycle</button>
-    <button type="button" data-tab="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Me</button>
+    <!-- Five tabs (QK, 2026-12-02): Training · Nutrition · Home in the middle · Longevity · Mind. "Me" is the avatar on Home;
+         cycle tracking lives in Longevity (and on Home for women who track). -->
+    <button type="button" data-tab="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>Training</button>
+    <button type="button" data-tab="food"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 7c0-1.5 1-2 1-3.5M14 7c0-1.5 1-2 1-3.5"/></svg>Nutrition</button>
+    <button type="button" class="on tab-home" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Home</button>
+    <button type="button" data-tab="longevity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3c0 6 10 6 10 12s-10 6-10 6"/><path d="M17 3c0 6-10 6-10 12s10 6 10 6"/><path d="M8.5 7h7M8.5 17h7"/></svg>Longevity</button>
+    <button type="button" data-tab="brain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h1V4z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h-1V4z"/></svg>Mind</button>
+    <span id="cycleTabBtn" hidden></span>
   </nav>
 </div>
 
@@ -1080,8 +1095,23 @@
   </div>
   <div class="ob" id="obGoal" hidden>
     <h2 class="display h2">What's your goal?</h2>
-    <p class="note" style="margin:0">QK picks your program. You can change it any time on the Train tab.</p>
+    <p class="note" style="margin:0">QK picks your program. You can change it any time on the Training tab.</p>
     <div class="ob-pick ob-goals" id="obGoals" role="group" aria-label="What's your goal?"></div>
+  </div>
+  <div class="ob" id="obSport" hidden>
+    <h2 class="display h2">Your sport</h2>
+    <p class="note" style="margin:0">Your programme, tests and season are built for it.</p>
+    <div class="ob-pick" id="obSports" role="group" aria-label="Your sport"></div>
+  </div>
+  <div class="ob" id="obRole" hidden>
+    <h2 class="display h2" id="obRoleTitle">Your position</h2>
+    <p class="note" style="margin:0">So the programme trains what your position needs.</p>
+    <div class="ob-pick" id="obRoles" role="group" aria-label="Your position"></div>
+  </div>
+  <div class="ob" id="obInjury" hidden>
+    <h2 class="display h2">Where is the injury?</h2>
+    <p class="note" style="margin:0">A few safety questions come first, then a step-by-step plan.</p>
+    <div class="ob-pick" id="obInjuries" role="group" aria-label="Where is the injury?"></div>
   </div>
   <div class="ob" id="obMind" hidden>
     <h2 class="display h2">Sleep and stress</h2>

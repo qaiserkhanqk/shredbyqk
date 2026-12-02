@@ -75,7 +75,7 @@ function calculate() {
   const i = inputs(), miss = FA.missing(i);
   if (i.active === null) miss.push('activity');
   if (miss.length) {
-    const words = { sex: 'your sex', age: 'your age (Today → Profile)', waist: 'your waist in cm', rhr: 'your resting heart rate', activity: 'whether you are active' };
+    const words = { sex: 'your sex', age: 'your age (Me → Profile)', waist: 'your waist in cm', rhr: 'your resting heart rate', activity: 'whether you are active' };
     ctx.toast(`Add ${miss.map(m => words[m]).join(', ')} first.`); return;
   }
   const r = FA.fitnessAge(i), prev = ctx.S.fitage.slice(-1)[0];

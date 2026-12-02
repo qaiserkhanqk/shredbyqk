@@ -74,7 +74,7 @@ function measure() {
     // Merge 2026-11-27: the first launch is a multi-step sign-up and the tabs are Today, Train, Food, Me (+ Cycle when on);
     // Body is reached from Today.
     await finishSignUp(p, { tap: 'tap' });
-    for (const tab of ['today', 'train', 'food', 'progress']) { await p.tap(`.tabs [data-tab=${tab}]`); await screen(`${tab} tab`); }
+    for (const tab of ['today', 'train', 'food', 'longevity', 'brain', 'progress']) { await p.tap((tab === 'progress' ? '#meBtn' : `.tabs [data-tab=${tab}]`)); await screen(`${tab} tab`); }
     await p.tap('.tabs [data-tab=today]'); await p.tap('#today [data-go=body]'); await screen('body hub');
     await openCycle(p, { tap: 'tap' }); await screen('cycle consent');
     await p.check('#cyAgree'); await p.tap('[data-act=consent]'); await p.waitForTimeout(400);

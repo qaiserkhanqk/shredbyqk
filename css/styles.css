@@ -1574,3 +1574,18 @@ select, input, textarea { max-width: 100%; min-width: 0; }
 .lg-found.outside b, .lg-found.review b { color: var(--warn); }
 .lg-found.urgent b { color: var(--bad); }
 .lg-add-fold > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+/* The name shrinks before the sound button does (iPhone SE: the button was squeezed to 20 px). */
+.topbar .wordmark.lab-mark { min-width: 0; flex: 1 1 auto; overflow: hidden; font-size: clamp(.72rem, 3.4vw, .98rem); }
+.topbar .wordmark.lab-mark b { overflow: hidden; text-overflow: ellipsis; }
+.topbar > .iconbtn { flex: 0 0 auto; }
+
+/* Five tabs, Home raised in the middle (QK, 2026-12-02). */
+.tabs nav { display: grid; grid-template-columns: repeat(5, 1fr); }
+.tabs nav button { font-size: .7rem; min-width: 0; }
+.tabs nav .tab-home svg { width: 26px; height: 26px; }
+.tabs nav .tab-home { position: relative; }
+.tabs nav .tab-home::before { content: ""; position: absolute; inset: 2px 10%; border-radius: 16px; background: rgba(var(--glow-rgb), .1); z-index: -1; }
+.me-btn { font: 700 .85rem var(--f-body); width: 40px; height: 40px; border-radius: 50%; background: rgba(var(--glow-rgb), .18); color: var(--z1); border: 1px solid rgba(var(--glow-rgb), .45); }
+.topbar { gap: 8px; }
+.mind-quick, .lg-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.mind-quick .quick-btn, .lg-tools .quick-btn { flex: 1 1 auto; min-height: 44px; }

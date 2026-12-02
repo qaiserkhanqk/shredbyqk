@@ -26,8 +26,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   if (await p.isVisible('#planVoiceText')) { await p.fill('#planVoiceText', 'I like chicken, daal, roti and fruit, no beef, 4 meals'); await p.click('#foodPlan [data-plan=voice]'); await p.waitForTimeout(400); }
   await p.fill('#foodSearch', 'do roti aur chicken karahi'); await p.waitForTimeout(300);
   if (await p.isVisible('#mealAddAll')) await p.click('#mealAddAll');
-  for (const tab of ['today', 'train', 'food', 'progress']) {
-    await p.click(`.tabs [data-tab=${tab}]`); await p.waitForTimeout(500);
+  for (const tab of ['today', 'train', 'food', 'longevity', 'brain', 'progress']) {
+    await p.click(tab === 'progress' ? '#meBtn' : `.tabs [data-tab=${tab}]`); await p.waitForTimeout(500);
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.screenshot({ path: path.join(OUT, `${tab}.png`), fullPage: true });
     const h = await p.evaluate(() => document.scrollingElement.scrollHeight);

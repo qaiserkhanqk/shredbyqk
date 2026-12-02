@@ -52,9 +52,9 @@ export const emailOk = e => !e || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e)
 // here claims to treat or cure a condition (CLAUDE.md, health-claims rule).
 export const AREAS = Object.freeze([
   { id: 'physical', focus: 'train', label: 'Physical health', sub: 'Lose fat, build muscle, get stronger. Workouts with live form coaching and food tracking' },
-  { id: 'mental', focus: 'calm', label: 'Mental health', sub: 'Brain training, calm breathing, sleep, Quran and dua' },
+  { id: 'mental', focus: 'calm', label: 'Mainly mind and sleep', sub: 'Calm, sleep, focus and brain training first' },
   { id: 'rehab', focus: 'recover', label: 'Injury rehab', sub: 'A step-by-step plan for a pain or injury, with safety checks first' },
-  { id: 'performance', focus: 'athlete', label: 'Performance', sub: 'For athletes: speed, power and agility tests, 3D movement lab, sport programme' },
+  { id: 'performance', focus: 'athlete', label: 'Professional athlete', sub: 'Your sport and position, quick tests, and a programme for your season' },
 ]);
 export const PHYSICAL_GOALS = Object.freeze([
   { goal: 'lose', label: 'Fat loss', sub: 'Lose fat, keep your muscle' },
@@ -81,25 +81,25 @@ export const toolsFor = areaId => TOOLS_FOR[areaId] || TOOLS_FOR.physical;
 // A client asks where something is or how to do it; Muhammad answers with the steps and a button that opens it.
 // Checked on the phone before anything is sent, so it works offline. Order matters: the first match wins.
 const PLACES = [
-  ['food', 'Food', /\b(food|meals?|ate|eat(ing)?|calories?|kcal|macros?|protein|log (a |my )?(meal|food)|barcode|khana|khaana)\b/i, 'Tap Food at the bottom. Say what you ate, or search a dish.'],
-  ['reader', 'Quran reader', /\b(quran|qur'?an|surah|ayah|tilawat|recitation)\b|قرآن/i, 'Tap Today, then All tools, then Read the Quran. It continues where you left off.'],
-  ['brain', 'Brain', /\b(brain|memory|focus games?|reaction|reflex|dimagh)\b/i, 'Tap Today, then Brain. Start with the speed drill.'],
-  ['calm', 'Calm', /\b(calm|breath(e|ing)?|relax|sleep|stress(ed)?|sukoon|dua)\b/i, 'Tap Today, then Calm now. Breathe along for a few minutes.'],
-  ['combine', 'Athlete Combine', /\b(combine|sprint|agility|5-0-5|jump test|vertical jump|speed test|athlete test)\b/i, 'Tap Today, then All tools, then Athlete Combine. Prop the phone up and follow the steps.'],
-  ['lab', '3D Lab', /\b(3d|lab|biomechanic\w*|two cameras?|four cameras?|skeleton)\b/i, 'Tap Today, then All tools, then 3D Lab.'],
-  ['rehab', 'Rehab', /\b(rehab\w*|physio\w*|recovery plan)\b/i, 'Tap Today, then All tools, then Rehab. It asks a few safety questions first.'],
-  ['scan', 'Posture and body fat', /\b(posture|body ?fat|body scan)\b/i, 'Tap Today, then All tools, then Posture and body fat.'],
-  ['vitals', 'Body check', /\b(heart rate|hrv|pulse|vitals|body check)\b/i, 'Tap Today, then All tools, then Body check. Cover the back camera with your fingertip.'],
-  ['skin', 'Skin Log', /\b(skin|acne|breakouts?|sunscreen|spf|skincare|skin care)\b/i, 'Tap Today, then All tools, then Skin Log. Photos, your routine and a weekly check-in.'],
+  ['food', 'Food', /\b(food|meals?|ate|eat(ing)?|calories?|kcal|macros?|protein|log (a |my )?(meal|food)|barcode|khana|khaana)\b/i, 'Tap Nutrition at the bottom. Say what you ate, or search a dish or a place.'],
+  ['reader', 'Quran reader', /\b(quran|qur'?an|surah|ayah|tilawat|recitation)\b|قرآن/i, 'Tap Mind at the bottom, then Quran.'],
+  ['brain', 'Brain', /\b(brain|memory|focus games?|reaction|reflex|dimagh)\b/i, 'Tap Mind at the bottom. Start with the speed drill.'],
+  ['calm', 'Calm', /\b(calm|breath(e|ing)?|relax|sleep|stress(ed)?|sukoon|dua)\b/i, 'Tap Mind at the bottom, then Calm now. Breathe along for a few minutes.'],
+  ['combine', 'Athlete Combine', /\b(combine|sprint|agility|5-0-5|jump test|vertical jump|speed test|athlete test)\b/i, 'Tap Training at the bottom, then the Performance lab.'],
+  ['lab', '3D Lab', /\b(3d|lab|biomechanic\w*|two cameras?|four cameras?|skeleton)\b/i, 'Tap Home, then All tools, then 3D Lab.'],
+  ['rehab', 'Rehab', /\b(rehab\w*|physio\w*|recovery plan)\b/i, 'Tap Home, then All tools, then Rehab. It asks a few safety questions first.'],
+  ['scan', 'Posture and body fat', /\b(posture|body ?fat|body scan)\b/i, 'Tap Longevity at the bottom, then Posture.'],
+  ['vitals', 'Body check', /\b(heart rate|hrv|pulse|vitals|body check)\b/i, 'Tap Longevity at the bottom, then Heart and breathing.'],
+  ['skin', 'Skin Log', /\b(skin|acne|breakouts?|sunscreen|spf|skincare|skin care)\b/i, 'Tap Longevity at the bottom, then Skin.'],
   ['longevity', 'Longevity', /\b(longevity|healthspan|blood tests?|blood results?|lab results?|cholesterol|hba1c|vitamin d|sit and rise|one[- ]leg)\b/i, 'Tap Today, then All tools, then Longevity. Your checks, score and blood test log are there.'],
   ['fitage', 'Fitness Age', /\b(fitness age|body age)\b/i, 'Tap Today, then All tools, then Fitness Age.'],
-  ['gait', 'Test how you move', /\b(gait|walking test|running test|how i (walk|run|move))\b/i, 'Tap Today, then All tools, then Test how you move.'],
-  ['cycle', 'Cycle', /\b(period|cycle tracking|menstrua\w*|ovulat\w*)\b/i, 'Tap Cycle at the bottom. If you don\'t see it, turn on period tracking in Me, then Profile.'],
-  ['board', 'Leaderboard', /\b(leaderboard|rank(ing)?|points)\b/i, 'Tap Me, then Leaderboard.'],
-  ['report', 'Weekly report', /\b(weekly report|week in review|report)\b/i, 'Tap Me, then Your week in review.'],
-  ['progress', 'Me', /\b(progress|my weight|weigh[- ]?in|profile|settings?|my name|my details|units?)\b/i, 'Tap Me at the bottom.'],
-  ['train', 'Train', /\b(workouts?|train(ing)?|program(me)?|exercises?|gym|session|sets?|reps?|form check|camera)\b/i, 'Tap Train at the bottom, then Start workout.'],
-  ['body', 'All tools', /\b(all tools|tools|features|what can (you|this app|the app) do)\b/i, 'Tap Today, then All tools.'],
+  ['gait', 'Test how you move', /\b(gait|walking test|running test|how i (walk|run|move))\b/i, 'Tap Home, then All tools, then Test how you move.'],
+  ['cycle', 'Cycle', /\b(period|cycle tracking|menstrua\w*|ovulat\w*)\b/i, 'Tap Longevity at the bottom, then Your cycle. If you don\'t see it, turn on period tracking in Me (the round button at the top), then Profile.'],
+  ['board', 'Leaderboard', /\b(leaderboard|rank(ing)?|points)\b/i, 'Tap Me (the round button at the top), then Leaderboard.'],
+  ['report', 'Weekly report', /\b(weekly report|week in review|report)\b/i, 'Tap Me (the round button at the top), then Your week in review.'],
+  ['progress', 'Me', /\b(progress|my weight|weigh[- ]?in|profile|settings?|my name|my details|units?)\b/i, 'Tap Me, the round button at the top of Home.'],
+  ['train', 'Train', /\b(workouts?|train(ing)?|program(me)?|exercises?|gym|session|sets?|reps?|form check|camera)\b/i, 'Tap Training at the bottom, then Start workout.'],
+  ['body', 'All tools', /\b(all tools|tools|features|what can (you|this app|the app) do)\b/i, 'Tap Home, then All tools.'],
 ];
 // Only when they're asking to go somewhere or how to do something; a normal chat message goes to Muhammad as usual.
 // Urdu script and Hindi (Devanagari): place words and "where / how / open", checked without \b.

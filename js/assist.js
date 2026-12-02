@@ -110,7 +110,7 @@ export function answer(intent, c, L = 'en') {
   }
   if (intent === 'supplements') {
     const G = c.supplements;
-    if (!G) return { reply: 'Your supplement guide is on the Food tab, under your diet plan.', go: 'food', label: 'Food' };
+    if (!G) return { reply: 'Your supplement guide is on the Nutrition tab, under your diet plan.', go: 'food', label: 'Nutrition' };
     if (G.blocked) return { reply: G.blocked, go: 'food', label: 'Food' };
     return { reply: `From your training and food log, your guide is:\n${G.items.map((x, i) => `${i + 1}. ${x.name}: ${x.dose}`).join('\n')}\nFood first. The reasons, the evidence for each and the cautions are in Food. If you have a health condition or take medicine, check with your doctor before starting any of these.`, go: 'food', label: 'Food' };
   }

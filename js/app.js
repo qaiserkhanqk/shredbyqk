@@ -155,13 +155,17 @@ function mountOrbs() {
 }
 
 /* ---------- Navigation ---------- */
+$('#meBtn').onclick = () => tab('progress');
+function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial').textContent = n ? n[0].toUpperCase() : 'Me'; }
 function tab(id) {
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   // Each part of the app glows in its own colour (css: body[data-sec]).
   document.body.dataset.sec = ['train', 'lab', 'combine', 'gait', 'scan', 'rehab', 'vitals'].includes(id) ? 'lab'
     : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'neuro' : id === 'food' ? 'food' : id === 'cycle' ? 'cycle' : 'genes';
-  const tabFor = id === 'cycle' && !$('#cycleTabBtn').hidden ? 'cycle'
-    : ['body', 'gait', 'scan', 'rehab', 'calm', 'vitals', 'fitage', 'longevity', 'skin', 'brain', 'quran', 'reader', 'lab', 'combine', 'cycle'].includes(id) ? 'today' : ['board', 'report'].includes(id) ? 'progress' : id; // tools live under Today
+  // Five tabs: each screen lights the tab it belongs to (Me and the tools hub belong to Home).
+  const tabFor = ['train', 'gait', 'rehab', 'lab', 'combine'].includes(id) ? 'train'
+    : ['longevity', 'fitage', 'vitals', 'skin', 'cycle', 'scan'].includes(id) ? 'longevity'
+    : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today'; // tools live under Today
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
   if (id === 'today') renderToday();
   if (id === 'train') renderPrograms();
@@ -317,7 +321,7 @@ function nudgeLine() {
   const since = store.daysSinceLast(S), st = store.streak(S), wk = store.thisWeek(S), goal = S.profile.weeklyGoal || 4;
   const plan = S.plan || {}, planned = (plan.days || []).includes(new Date().getDay());
   const when = plan.time ? ` at ${plan.time}` : '', where = plan.place ? ` at ${plan.place}` : '';
-  if (since === null) return plan.days?.length ? 'Your plan is set. First session today, and I\'ll be right here with you.' : 'Tap Train with QK and let\'s do your first session together. You can set your training days under You.';
+  if (since === null) return plan.days?.length ? 'Your plan is set. First session today, and I\'ll be right here with you.' : 'Tap Training with QK and let\'s do your first session together. You can set your training days under You.';
   if (since === 0) return st > 1 ? `${st} days on plan. This is who you are now.` : 'Session done today. That\'s a vote for the person you\'re becoming.';
   if (planned) return `Today's a training day${when}${where}. You planned it, so let's keep that promise to yourself.`;
   if (since === 1) return wk >= goal ? 'Weekly goal hit. Recovery is where the muscle is built.' : `${goal - wk} more session${goal - wk > 1 ? 's' : ''} this week gets you to your goal.`;
@@ -351,6 +355,7 @@ function renderBloodDue() {
     tab('longevity'); setTimeout(() => document.querySelector('[data-lgbscan]')?.scrollIntoView({ block: 'center' }), 200); };
 }
 function renderToday() {
+  try { meInitial(); } catch {}
   try { renderBloodDue(); } catch (e) { console.warn('blood due', e); }
   renderScores($('#scoreCard'), S);
   // Day 1: no wall of empty scores. They appear once there is something to score.
@@ -1565,7 +1570,7 @@ $('#scanFile2').onchange = e => { runScan(e.target.files[0]); e.target.value = '
 $('#calcBf').onclick = () => {
   const p = S.profile, raw = id => parseFloat($(id).value), inch = (S.prefs?.tapeUnit || 'cm') === 'in', TAPE = ['#bNeck', '#bWaist', '#bHip', '#bChest', '#bArm', '#bThigh'], v = id => (TAPE.includes(id) && inch ? Math.round(raw(id) * 2.54 * 10) / 10 : raw(id));
   const known = raw('#bKnown');
-  if (!p.heightCm) { $('#bfOut').innerHTML = '<p class="muted small">Add your height under Today → Profile &amp; coach first.</p>'; return; }
+  if (!p.heightCm) { $('#bfOut').innerHTML = '<p class="muted small">Add your height under Me (the round button at the top) → Profile &amp; coach first.</p>'; return; }
   const bf = known >= 3 && known <= 65 ? known : navyBodyFat({ sex: p.sex, heightCm: p.heightCm, neckCm: v('#bNeck'), waistCm: v('#bWaist'), hipCm: v('#bHip') });
   if (Number.isNaN(bf)) { $('#bfOut').innerHTML = `<p class="muted small">Check your neck and waist${p.sex === 'female' ? ' and hip' : ''} measurements.</p>`; return; }
   const wRaw = v('#bWeight'), wt = wRaw > 25 && wRaw < 350 ? wRaw : null, lean = wt ? wt * (1 - bf / 100) : null; // a typo here would feed the weight trend
@@ -3517,7 +3522,7 @@ function applyCycleFlag() {
   const minor = S.profile.ageBand === 'under18';
   if (minor && readFlags().cycleTracking) setFlag('cycleTracking', false);
   $('#profileCycle').disabled = minor; $('#profileCycleNote').hidden = !minor; $('#profileCycleNote').textContent = minor ? ABOUT_NOTES.under18 : '';
-  const on = readFlags().cycleTracking; $('#cycleTile').hidden = !on; $('#cycleTabBtn').hidden = !on; $('#cycle .back').hidden = on; /* it has its own tab when on */ $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
+  const on = readFlags().cycleTracking; $('#cycleTile').hidden = !on; $('#cycleTabBtn').hidden = true; if ($('#lgCycle')) $('#lgCycle').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = false; /* in Longevity and on Home, not a tab */ $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
 $('#flagCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 $('#profileCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 
@@ -3583,7 +3588,7 @@ if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')
 if (new URLSearchParams(location.search).get('start') === 'today' && S.profile.name) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
 // First run (js/journey.js): name, main focus, goal (physical health only), about you, height and weight, daily
 // activity, then the plan with training, food and mind, and an email to save it.
-const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obAbout', 'obBody', 'obActivity', 'obMind', 'ob3'];
+const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obAbout', 'obBody', 'obActivity', 'obMind', 'ob3'];
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
 let obArea = null, obGoalKey = null;
 const obStep = n => {
@@ -3591,7 +3596,8 @@ const obStep = n => {
   OB_STEPS.forEach(x => $('#' + x).hidden = x !== id);
   $('#obIntro').hidden = id !== 'ob1'; $('#welcome').classList.toggle('stepped', id !== 'ob1');
   // Step counter: physical health has one more question (the goal).
-  const order = OB_STEPS.filter(x => x !== 'obGoal' || !obArea || obArea === 'physical'), i = order.indexOf(id);
+  // Each branch has its own questions: physical health the goal, athletes their sport and position, rehab the injury.
+  const order = OB_STEPS.filter(x => (x !== 'obGoal' || !obArea || obArea === 'physical') && (!['obSport', 'obRole'].includes(x) || obArea === 'performance') && (x !== 'obInjury' || obArea === 'rehab')), i = order.indexOf(id);
   $('#obProgress').hidden = id === 'ob1';
   $('#obStepText').textContent = id === 'ob3' ? 'Last step' : `Step ${i + 1} of ${order.length}`;
   $('#obBar').style.width = `${Math.round((i + 1) / order.length * 100)}%`;
@@ -3603,14 +3609,38 @@ $('#welcomeBtn').onclick = () => {
   drawObAreas(); obStep(2);
   try { getVideoLandmarker().catch(() => {}); } catch {} // warm the model up in the background; never block the next step
 };
-function drawObAreas() { $('#obAreas').innerHTML = journey.AREAS.map(a => `<button type="button" data-area="${a.id}" data-focus="${a.focus}"><b>${esc(a.label)}</b><span>${esc(a.sub)}</span></button>`).join(''); }
+// Three main ways in (QK, 2026-12-02): physical health, professional athlete, injury rehab; mind is part of every plan
+// (the sleep and stress step and the Mind tab). "Mainly mind and sleep" stays as a last, quieter option.
+function drawObAreas() { $('#obAreas').innerHTML = [...journey.AREAS.filter(a => a.id !== 'mental'), ...journey.AREAS.filter(a => a.id === 'mental')].map(a => `<button type="button" data-area="${a.id}" data-focus="${a.focus}"><b>${esc(a.label)}</b><span>${esc(a.sub)}</span></button>`).join(''); }
 const toAbout = () => { if (S.profile.aboutDone) return toBody(); renderAbout(); obStep('obAbout'); };
 $('#ob2').onclick = e => {
   const b = e.target.closest('[data-area]'); if (!b) return;
   obArea = b.dataset.area; S.profile.area = obArea; S.profile.focus = b.dataset.focus; persist();
   if (obArea === 'physical') { drawObGoals(); return obStep('obGoal'); }
+  if (obArea === 'performance') { drawObSports(); return obStep('obSport'); }
+  if (obArea === 'rehab') { drawObInjuries(); return obStep('obInjury'); }
   obGoalKey = journey.goalFor(obArea); if (obGoalKey) S.profile.goal = obGoalKey; persist();
   toAbout();
+};
+let obSportId = null;
+function drawObSports() { $('#obSports').innerHTML = athletes.SPORTS.map(sp => `<button type="button" data-obsport="${sp.id}"><b>${sp.icon || ''} ${esc(sp.name)}</b></button>`).join(''); }
+$('#obSports').onclick = e => {
+  const b = e.target.closest('[data-obsport]'); if (!b) return; obSportId = b.dataset.obsport; const sp = athletes.sportById(obSportId);
+  $('#obRoleTitle').textContent = `Your position in ${sp.name.toLowerCase()}`;
+  $('#obRoles').innerHTML = sp.roles.map(r => `<button type="button" data-obrole="${r.id}"><b>${esc(r.name)}</b></button>`).join(''); obStep('obRole');
+};
+$('#obRoles').onclick = e => {
+  const b = e.target.closest('[data-obrole]'); if (!b || !obSportId) return;
+  // Their sport sets the programme and the Performance lab (one place, so they can't disagree).
+  S.athlete = { sport: obSportId, role: b.dataset.obrole, phase: 'pre', season: { start: Date.now(), matchDays: [] } };
+  S.combine = { ...(S.combine || {}), sport: obSportId, role: b.dataset.obrole };
+  obGoalKey = journey.goalFor('performance'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toAbout();
+};
+function drawObInjuries() { $('#obInjuries').innerHTML = AREAS.map(a => `<button type="button" data-obinjury="${esc(a)}"><b>${esc(a)}</b></button>`).join(''); }
+$('#obInjuries').onclick = e => {
+  const b = e.target.closest('[data-obinjury]'); if (!b) return;
+  S.profile.injuryArea = b.dataset.obinjury; rehabArea = b.dataset.obinjury;
+  obGoalKey = journey.goalFor('rehab'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toAbout();
 };
 function drawObGoals() { $('#obGoals').innerHTML = journey.PHYSICAL_GOALS.map(g => `<button type="button" data-goal="${g.goal}"><b>${esc(g.label)}</b><span>${esc(g.sub)}</span></button>`).join(''); }
 $('#obGoals').onclick = e => {
@@ -3684,7 +3714,7 @@ $('#obMindNext').onclick = () => {
 $('#obMindSkip').onclick = () => toPlan();
 // The plan: the program for their focus, food targets, and the mind line. Everyone gets all three.
 function toPlan() {
-  const id = obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true) : journey.AREA_PROGRAM[obArea];
+  const id = obArea === 'performance' && S.athlete ? `ath-${S.athlete.sport}-${S.athlete.role}-${S.athlete.phase}` : obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true) : journey.AREA_PROGRAM[obArea];
   const p = id && programById(id);
   if (p) {
     const nd = freq.defaultDaysFor(p);
@@ -3701,9 +3731,9 @@ function drawObPlan(p) {
   const t = N.targets(S.profile), area = obArea || 'physical';
   const training = p ? `${esc(p.name)}: ${S.plan.days.length} days a week. ${esc(p.tagline)}`
     : area === 'rehab' ? 'Your rehab plan comes first: a few safety questions, then step-by-step exercises. Gym sessions open when rehab says you\'re ready.'
-    : 'Pick a program on the Train tab when you\'re ready.';
+    : 'Pick a program on the Training tab when you\'re ready.';
   const food = t ? `${t.kcal.toLocaleString()} kcal and ${t.protein} g protein a day${S.profile.goal === 'lose' ? ', to lose fat steadily' : S.profile.goal === 'recomp' ? ', to lose fat and build muscle' : ''}.`
-    : 'Add your height, weight and age in Food > Your targets to get your daily calories.';
+    : 'Add your height, weight and age in Nutrition > Your targets to get your daily calories.';
   $('#obPlan').innerHTML = [['Training', training], ['Food', food], ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)]]
     .map(([k, v]) => `<div class="ob-plan-row"><b>${k}</b><span>${v}</span></div>`).join('');
 }
@@ -3743,6 +3773,7 @@ function finishWelcome() {
   if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan');
   $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday(); tab(obRoute === 'cycle' ? 'cycle' : 'today');
   if (S.profile.goal === 'athlete' && !S.athlete) setTimeout(() => { tab('train'); openAthlete('sport'); }, 600);
+  if (obArea === 'rehab' && S.profile.injuryArea) setTimeout(() => { rehabArea = S.profile.injuryArea; tab('rehab'); }, 600);
   say(`${greeting(S.profile.name)} ${nudgeLine()}`, { id: 'greet', priority: 'high' });
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
@@ -4224,7 +4255,7 @@ function lifeReply(text) {
     }
     const g = combat && fg?.fight && !fg.when ? null : goalText.parseGoal(t, { currentKg: +S.profile.weightKg || null });
     if (g && (g.kg || g.targetKg)) {
-      const inp = goalInputs(); if (!inp) return { reply: 'Add your height, weight and age in Food > Your targets first, then tell me your goal again.', go: 'food', label: 'Food' };
+      const inp = goalInputs(); if (!inp) return { reply: 'Add your height, weight and age in Nutrition > Your targets first, then tell me your goal again.', go: 'food', label: 'Food' };
       const targetKg = g.targetKg ?? Math.round((inp.kg + (g.kind === 'gain' ? g.kg : -g.kg)) * 10) / 10;
       S.pendingGoal = { ...inp, targetKg, days: g.when?.days > 0 ? g.when.days : 0, fight: g.fight }; persist();
       if (!S.pendingGoal.days) return { reply: `${targetKg} kg. By when? Give me a date or a number of weeks.` };
@@ -4358,7 +4389,7 @@ function renderSituations() {
       <div class="grid2"><label class="field">Weight class (kg)<input id="fcClass" type="number" inputmode="decimal" step="0.1" value="${f.classKg || ''}"></label><label class="field">Days to weigh-in<input id="fcDays" type="number" inputmode="numeric" value="${days}"></label></div>
       <label class="field">Weigh-in<select id="fcRec"><option value="24" ${(f.recoveryHours || 24) >= 12 ? 'selected' : ''}>The day before the fight</option><option value="2" ${(f.recoveryHours || 24) < 12 ? 'selected' : ''}>On the day of the fight</option></select></label>
       <button type="button" class="cta" id="fcGo">Plan my cut</button>
-      ${!kg ? '<p class="muted small" style="margin:0">Add your current weight in Food > Your targets first.</p>' : ''}
+      ${!kg ? '<p class="muted small" style="margin:0">Add your current weight in Nutrition > Your targets first.</p>' : ''}
       ${fp ? (fp.ok ? `<p style="margin:0"><b>${esc(fp.summary)}</b></p>${fp.warn.map(w => `<div class="alert"><span class="small">${esc(w)}</span></div>`).join('')}
         ${fp.camp ? `<span class="eyebrow">Camp</span><p class="small" style="margin:0">${fp.camp.kg} kg over ${Math.round(fp.camp.weeks)} weeks: about ${fp.camp.rateKg} kg (${fp.camp.ratePct}%) a week, down to ${fp.camp.endKg} kg. ${esc(fp.camp.note)}</p>` : ''}
         ${fp.fightWeek ? `<span class="eyebrow">Fight week</span><ul class="small lf-todo">${fp.fightWeek.steps.map(st => `<li><b>${st.day} days:</b> ${esc(st.text)}</li>`).join('')}</ul>

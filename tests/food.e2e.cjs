@@ -47,7 +47,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
   // No photo server yet: Snap is hidden rather than shown and useless (QK's phone, 2026-11-30).
   check('today: "Snap meal" hidden until the photo server is set up', !(await p.isVisible('#snapMeal')));
-  await p.click('.tabs [data-tab=progress]'); await p.click('#profileCard summary');
+  await p.click('#meBtn'); await p.click('#profileCard summary');
   await p.fill('#pHeight', '178'); await p.dispatchEvent('#pHeight', 'change');
 
   await p.click('.tabs [data-tab=food]');
