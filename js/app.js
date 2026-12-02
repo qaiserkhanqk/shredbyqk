@@ -156,6 +156,9 @@ function mountOrbs() {
 /* ---------- Navigation ---------- */
 function tab(id) {
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  // Each part of the app glows in its own colour (css: body[data-sec]).
+  document.body.dataset.sec = ['train', 'lab', 'combine', 'gait', 'scan', 'rehab', 'vitals'].includes(id) ? 'lab'
+    : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'neuro' : id === 'food' ? 'food' : id === 'cycle' ? 'cycle' : 'genes';
   const tabFor = id === 'cycle' && !$('#cycleTabBtn').hidden ? 'cycle'
     : ['body', 'gait', 'scan', 'rehab', 'calm', 'vitals', 'fitage', 'longevity', 'skin', 'brain', 'quran', 'reader', 'lab', 'combine', 'cycle'].includes(id) ? 'today' : ['board', 'report'].includes(id) ? 'progress' : id; // tools live under Today
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));

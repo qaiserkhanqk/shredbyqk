@@ -110,7 +110,17 @@ function lab(ctx, w, h, t) {
   ctx.globalCompositeOperation = 'source-over';
 }
 
-const SCENES = { helix, neurons, lab };
+// Behind every screen: slow sparks in the colour of the part of the app that's open (--glow-rgb on <body>).
+function ambient(ctx, w, h, t, st) {
+  if (!st.p || st.w !== w) { const r = rng(5); st.w = w; st.p = Array.from({ length: 70 }, () => ({ x: r() * w, y: r() * h, s: r() * 1.4 + 0.4, v: r() * 6 + 2, ph: r() * TAU })); }
+  ctx.clearRect(0, 0, w, h);
+  const rgb = (getComputedStyle(document.body).getPropertyValue('--glow-rgb') || '255,150,70').trim();
+  for (const d of st.p) {
+    const y = ((d.y - t * d.v) % h + h) % h, a = 0.18 + 0.18 * Math.sin(t * 0.9 + d.ph);
+    ctx.fillStyle = `rgba(${rgb},${a})`; ctx.beginPath(); ctx.arc(d.x + Math.sin(t * 0.3 + d.ph) * 6, y, d.s, 0, TAU); ctx.fill();
+  }
+}
+const SCENES = { helix, neurons, lab, ambient };
 const live = new Set();
 let raf = 0;
 function frame(now) {

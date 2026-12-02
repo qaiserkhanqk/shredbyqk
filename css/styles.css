@@ -1504,3 +1504,45 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .planned-what > summary::-webkit-details-marker { display: none; }
 .planned-what ul { margin: 6px 0 0; padding-left: 16px; color: var(--text-2); }
 .mem-fold > summary { cursor: pointer; }
+
+/* ===================== Whole-app look (QK, 2026-11-30: "yes, whole app") =====================
+   Dark, cinematic, glass cards; each part of the app glows in its own colour, like the hero scenes:
+   genes (Today, Me, body) amber · lab (Train, tests, rehab) teal · neuro (Brain, calm, Quran) electric blue ·
+   food warm green · cycle rose. The camera screens (.live) keep their own palette. */
+:root {
+  --ink: #07090B; --surface: rgba(255,255,255,.055); --surface-2: rgba(255,255,255,.09); --line: rgba(255,255,255,.1); --line-strong: rgba(255,255,255,.2);
+  --text: #F1F3F2; --text-2: #C9D1CD; --muted: #8F9B96;
+  --good: #5CC394; --warn: #E5A84C; --bad: #E46E66;
+  --good-rgb: 92,195,148; --warn-rgb: 229,168,76; --bad-rgb: 228,110,102;
+  --surface-rgb: 22,26,28; --scrim-rgb: 0,0,0;
+  --night: #07090B; --night-2: #101417;
+  color-scheme: dark;
+  /* default glow: genes */
+  --z1: #FFD08A; --z2: #FF9A3C; --z3: #FF6A2B; --z1-rgb: 255,208,138; --z2-rgb: 255,154,60; --z3-rgb: 255,106,43;
+  --glow-rgb: 255,150,70; --accent: #FF9A3C;
+  --cta: linear-gradient(120deg, #FFB45E, #E8662A); --on-cta: #1A0E06; --cta-glow: rgba(255,140,60,.38);
+}
+body[data-sec="lab"] { --z1: #8FF5E4; --z2: #2FD3C0; --z3: #F2A65A; --z1-rgb: 143,245,228; --z2-rgb: 47,211,192; --z3-rgb: 242,166,90;
+  --glow-rgb: 47,211,192; --accent: #2FD3C0; --cta: linear-gradient(120deg, #5FE6D3, #1C9C8E); --on-cta: #02110F; --cta-glow: rgba(47,211,192,.35); }
+body[data-sec="neuro"] { --z1: #A9C8FF; --z2: #4C86FF; --z3: #8A6BFF; --z1-rgb: 169,200,255; --z2-rgb: 76,134,255; --z3-rgb: 138,107,255;
+  --glow-rgb: 76,134,255; --accent: #6E9BFF; --cta: linear-gradient(120deg, #7AA6FF, #3A5FE0); --on-cta: #030818; --cta-glow: rgba(76,134,255,.38); }
+body[data-sec="food"] { --z1: #C8F29A; --z2: #7BD389; --z3: #FFB45E; --z1-rgb: 200,242,154; --z2-rgb: 123,211,137; --z3-rgb: 255,180,94;
+  --glow-rgb: 123,211,137; --accent: #7BD389; --cta: linear-gradient(120deg, #9BE58F, #3E9E5C); --on-cta: #04120A; --cta-glow: rgba(123,211,137,.33); }
+body[data-sec="cycle"] { --z1: #FFC4D6; --z2: #F07AA0; --z3: #B98CFF; --z1-rgb: 255,196,214; --z2-rgb: 240,122,160; --z3-rgb: 185,140,255;
+  --glow-rgb: 240,122,160; --accent: #F07AA0; --cta: linear-gradient(120deg, #FF9DBE, #C9507A); --on-cta: #1A0610; --cta-glow: rgba(240,122,160,.35); }
+body { background: radial-gradient(120% 60% at 80% -10%, rgba(var(--glow-rgb),.16), transparent 60%), radial-gradient(90% 50% at 0% 100%, rgba(var(--glow-rgb),.08), transparent 70%), var(--ink); background-attachment: fixed; transition: background-color .4s; }
+#ambient { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; opacity: .9; }
+.card, details.card { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.035)); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
+.eyebrow { color: rgba(var(--z1-rgb), .85); }
+input, select, textarea { background: rgba(255,255,255,.06); color: var(--text); border-color: var(--line); }
+input::placeholder, textarea::placeholder { color: var(--muted); }
+.tabs { background: rgba(12,14,16,.78) !important; border: 1px solid var(--line); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.tabs button.on { background: rgba(var(--glow-rgb), .18) !important; color: var(--z1) !important; }
+.mchip, .ghost { background: rgba(255,255,255,.07); color: var(--text); border-color: var(--line); }
+.mchip.on { background: rgba(var(--glow-rgb), .25); color: var(--text); border-color: rgba(var(--glow-rgb), .6); }
+.mbar i, .bar { background: rgba(255,255,255,.08); }
+.mbar i b, .bar i { background: linear-gradient(90deg, var(--z2), var(--z1)); box-shadow: 0 0 12px rgba(var(--glow-rgb), .5); }
+/* Gradient-border cards: the inside must be solid, or the border gradient shows through the glass. */
+.card.next { background: linear-gradient(#111416, #0D1012) padding-box, linear-gradient(140deg, rgba(var(--z1-rgb),.7), rgba(var(--z2-rgb),.6) 50%, rgba(var(--z3-rgb),.4)) border-box; box-shadow: 0 14px 40px rgba(var(--glow-rgb),.18); }
+.goal.on { background: linear-gradient(#141819, #101314) padding-box, var(--zone) border-box; }

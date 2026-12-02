@@ -90,7 +90,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('menu item sheet is labelled with the place', /KFC/.test(await p.textContent('#foodSheetBody .eyebrow')));
   await p.click('#fsSave');
   check('menu item logged with the place name', /KFC · Zinger Burger/.test(await p.textContent('#foodLog')));
-  await p.fill('#foodSearch', 'gol gappay');
+  await p.fill('#foodSearch', 'gol gappay'); await p.waitForFunction(() => /gol gappay cart/.test(document.querySelector('#foodResults')?.textContent || ''), null, { timeout: 3000 }).catch(() => {});
   check('street cart items are searchable', /Chaat and gol gappay cart/.test(await p.textContent('#foodResults')));
 
   // Add a place
