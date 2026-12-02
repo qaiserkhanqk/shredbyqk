@@ -156,8 +156,10 @@ function mountOrbs() {
 
 /* ---------- Navigation ---------- */
 $('#meBtn').onclick = () => tab('progress');
+$('#exLibTile').onclick = () => { document.body.classList.add('ex-open'); tab('train'); setTimeout(() => $('#exArea')?.scrollIntoView({ block: 'start' }), 150); };
 function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial').textContent = n ? n[0].toUpperCase() : 'Me'; }
 function tab(id) {
+  if (id !== 'train') document.body.classList.remove('ex-open');
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   // Each part of the app glows in its own colour (css: body[data-sec]).
   document.body.dataset.sec = ['train', 'lab', 'combine', 'gait', 'scan', 'rehab', 'vitals'].includes(id) ? 'lab'
@@ -302,7 +304,16 @@ function fitToday(items, cap) {
   const f = warm.fitTo(paired, cap, warmCount(paired));
   return { items: f.items, cut: f.cut, paired: np };
 }
-const dayItems = () => { let raw = dayItemsRaw(); if (!raw) return null; raw = personal.readyItems(raw, todayAdjust(), LIB); return fitToday(raw, capToday()).items; };
+const dayItems = () => { let raw = dayItemsRaw(); if (!raw) return null; raw = personal.readyItems(raw, todayAdjust(), LIB); return withCardio(fitToday(raw, capToday()).items); };
+// Easy cardio closes every gym workout, by goal: fat loss 20 min, recomposition 15, muscle building 10 (QK,
+// 2026-12-02). Not for athlete, rehab or running plans, and not when the day already has cardio in it.
+function withCardio(items) {
+  const g = S.profile?.goal, id = { lose: 'cardio20', recomp: 'cardio15', muscle: 'cardio10' }[g], p = activeProgram();
+  if (!id || !LIB[id] || !items?.length || p?.athlete || /run|rehab/i.test(p?.id || '')) return items;
+  const isCardio = id => { const x = LIB[id]; return !!x && (x.finisher || x.kind === 'run' || x.kind === 'cardio' || x.coach === 'timer' || x.coach === 'intervals' || /^(run|bike|walk$|hyrox|y(Walking|Jogging|Running|Bicycling|Elliptical|Recumbent|TrailRunning))/.test(id)); };
+  if (items.some(it => isCardio(it[0]))) return items;
+  return [...items, [id, 1, `${LIB[id].hold / 60} min`, 0]];
+}
 const todayItems = () => { const items = dayItems(); return items ? items.map(it => [it[0], `${it[1]}×${it[2]}`]) : TODAY_DEFAULT; };
 const todayName = () => { const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Glute Builder'; };
 const ICONS = {
@@ -2451,7 +2462,7 @@ function renderPrograms() {
   // Opens or closes only when that changes, so tapping it open by hand isn't undone on the next redraw.
   const pf = $('#pickFold'); if (pf && pf.dataset.act !== String(!!act) && !document.body.classList.contains('unfold')) { pf.dataset.act = String(!!act); pf.open = !act; }
   const mine = S.customPrograms || [], recId = !act && S.profile.goal ? pickProgram(S.profile.goal) : null;
-  const groups = [...(mine.length ? [{ key: 'yours', name: 'Yours', sub: 'Programs you built', list: mine }] : []), ...COLLECTIONS.map(c => ({ ...c, list: c.ids.map(builtinById) }))]
+  const groups = [...(mine.length ? [{ key: 'yours', name: 'Yours', sub: 'Programs you built', list: mine }] : []), ...COLLECTIONS.filter(c => c.key !== 'engine').map(c => ({ ...c, list: c.ids.map(builtinById) }))]
     .map(g => ({ ...g, list: g.list.filter(p => p && p.id !== act?.id) })).filter(g => g.list.length);
   if (collFilter !== 'all' && !groups.some(g => g.key === collFilter)) collFilter = 'all';
   $('#collChips').innerHTML = [{ key: 'all', name: 'All' }, ...groups].map(g => `<button type="button" class="mchip ${g.key === collFilter ? 'on' : ''}" data-coll="${g.key}" aria-pressed="${g.key === collFilter}">${esc(g.name)}</button>`).join('');

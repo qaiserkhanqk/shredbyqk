@@ -322,6 +322,7 @@ function suppContext() {
   const veg = ['veg', 'eggetarian'].includes(F().planAnswers?.diet);
   return { age: +p.age || null, sex: p.sex, goal: p.goal, trainDays: S.plan?.days?.length || +p.trainDays || 0,
     proteinAvg: last7.length >= 3 ? last7.reduce((a, d) => a + d.protein, 0) / last7.length : null, proteinTarget: t?.protein || null,
+    weightKg: +p.weightKg || null, stressHigh: (p.stressScore || 0) >= 7 || checks.filter(c => c.stress === 'high' || c.mood === 'stressed').length >= 2,
     fishDays: SUPP.fishDays(F().log, now), loggedDays: days.length, sleepPoor: checks.filter(c => c.sleep === 'bad').length >= 2 || (S.profile.sleepScore || 10) <= 4,
     vitD: vitD ? vitD.si : null, flags: [...new Set([...(F().supp?.flags || []), ...(veg ? ['veg'] : [])])] };
 }

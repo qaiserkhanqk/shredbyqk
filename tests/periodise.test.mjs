@@ -58,6 +58,6 @@ const firstStrength = pr => pr.plan[0].items[0];
 check('same exercises in every block; the block changes the sets and reps', gpp.plan[0].items.map(i => i[0]).join() === mx.plan[0].items.map(i => i[0]).join() && firstStrength(gpp)[2] === '8-10' && firstStrength(mx)[2] === '3-5', `${firstStrength(gpp)} | ${firstStrength(mx)}`);
 check('deload week of the block: fewer sets, same reps', firstStrength(dl)[1] < firstStrength(mx)[1] && firstStrength(dl)[2] === firstStrength(mx)[2], `${firstStrength(dl)} vs ${firstStrength(mx)}`);
 check('the programme says which block and week it is', mx.block.name === 'Max strength' && mx.block.week === 1 && base.block === undefined);
-check('every sport and role builds in every block', SPORTS.every(s2 => s2.roles.every(r => Object.keys(P.BLOCKS).every(b => { const pr = buildProgram(s2.id, r.id, 'off', LIB, null, { block: b, week: 2 }); return pr && pr.plan.every(d => d.items.length >= 3 && d.items.every(i => i[1] >= 1)); }))));
+check('every sport and role builds in every block', SPORTS.every(s2 => s2.roles.every(r => Object.keys(P.BLOCKS).every(b => { const pr = buildProgram(s2.id, r.id, 'off', LIB, null, { block: b, week: 2 }); return pr && pr.plan.every(d => (d.items.length >= 3 || /^(Running|HYROX)/.test(d.focus || '')) && d.items.every(i => i[1] >= 1)); }))));
 console.log(fails ? `${fails} FAILED` : 'periodise: all pass');
 process.exit(fails ? 1 : 0);

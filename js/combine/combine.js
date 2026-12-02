@@ -53,7 +53,9 @@ const T = 'cmj hops fly10 s505 nordic slHop yoyo';
 export const SPORT_TESTS = {
   cricket: `${T} sidePlank pushups`, football: `${T} copenhagen sidePlank`, hockey: 'cmj fly10 s505 nordic slHop yoyo copenhagen sidePlank',
   mma: 'cmj hops slHop yoyo pushups deadHang sidePlank', boxing: 'cmj hops slHop yoyo pushups sidePlank',
-  padel: 'cmj hops s505 slHop yoyo sidePlank', tennis: 'cmj hops s505 slHop yoyo sidePlank pushups', squash: 'cmj hops s505 slHop yoyo sidePlank copenhagen',
+  padel: 'cmj hops s505 slHop yoyo sidePlank',
+  // Endurance and hybrid racing (2026-12-02): springiness and single-leg control for running economy, trunk, aerobic.
+  marathon: 'cmj hops slHop fly10 yoyo sidePlank copenhagen', hyrox: 'cmj hops slHop yoyo pushups deadHang sidePlank', tennis: 'cmj hops s505 slHop yoyo sidePlank pushups', squash: 'cmj hops s505 slHop yoyo sidePlank copenhagen',
 };
 export const testsFor = sport => (SPORT_TESTS[sport] || '').split(' ').filter(Boolean);
 
@@ -80,6 +82,12 @@ export const modeOf = c => c.mode || (Object.keys(c.results || {}).some(id => c.
 // Position weights, keyed sport:role (role ids from athletes.js). 3 = key quality, 0/absent = not weighted.
 const w = s => Object.fromEntries(s.split(' ').map(p => { const [k, v] = p.split(':'); return [k, +v]; }));
 export const WEIGHTS = {
+  'marathon:first': w('aerobic:3 reactive:2 symmetry:3 trunk:2 power:1 groin:1'),
+  'marathon:time': w('aerobic:3 reactive:3 symmetry:2 trunk:2 power:2 speed:1 groin:1'),
+  'marathon:ultra': w('aerobic:3 symmetry:3 trunk:3 reactive:2 power:1 groin:2'),
+  'hyrox:open': w('aerobic:3 power:2 upper:2 grip:2 trunk:2 symmetry:1 reactive:1'),
+  'hyrox:pro': w('aerobic:3 power:3 upper:2 grip:3 trunk:2 symmetry:1 reactive:1'),
+  'hyrox:doubles': w('aerobic:3 power:3 upper:2 grip:2 trunk:2 reactive:2'),
   'cricket:fastSide': w('power:2 reactive:2 hamstring:2 symmetry:3 trunk:3 aerobic:2 speed:1 upper:1 groin:1'),
   'cricket:fastFront': w('power:2 reactive:2 hamstring:2 symmetry:3 trunk:3 aerobic:2 speed:1 upper:1 groin:1'),
   'cricket:fastMixed': w('power:2 reactive:2 hamstring:2 symmetry:3 trunk:3 aerobic:2 speed:1 upper:1 groin:1'),

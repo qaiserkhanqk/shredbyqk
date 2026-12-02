@@ -1589,3 +1589,6 @@ select, input, textarea { max-width: 100%; min-width: 0; }
 .topbar { gap: 8px; }
 .mind-quick, .lg-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .mind-quick .quick-btn, .lg-tools .quick-btn { flex: 1 1 auto; min-height: 44px; }
+/* Single exercises: only when opened from All tools (or in test runs that open every fold). */
+#exArea { display: none; }
+body.ex-open #exArea, body.unfold #exArea { display: block; }
