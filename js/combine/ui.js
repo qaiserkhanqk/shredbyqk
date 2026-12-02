@@ -166,7 +166,9 @@ function onClick(ev) {
   if (t.dataset.cact === 'save') {
     readInputs();
     if (!(c.age >= 8 && c.age <= 80)) return renderCombine('Enter your age. Under-16s get a different, technique-first plan.');
-    c.ready = true; c.editing = false; H.persist(); return renderCombine();
+    c.ready = true; c.editing = false; H.persist();
+    if (H.setAthlete?.(c.sport, c.role)) H.toast?.(`Your training programme is now ${athletes.sportById(c.sport)?.name}: ${athletes.roleOf(c.sport, c.role)?.name}.`);
+    return renderCombine();
   }
   if (t.dataset.cact === 'edit') { c.editing = true; return renderCombine(); }
   if (t.dataset.cact === 'mode') { c.mode = profile(c).mode === 'quick' ? 'full' : 'quick'; H.persist(); return renderCombine(); }

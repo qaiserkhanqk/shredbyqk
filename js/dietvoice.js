@@ -56,6 +56,9 @@ export function prefsFromText(text) {
   // Allergies and foods they can't have
   const av = new Set(allergiesIn(t));
   a.avoid = [...av]; if (av.size) heard.push(`can't have: ${[...av].join(', ')}`);
+  // Cuisine, not where they shop: "I want Pakistani food, not Indian" (the plan is desi already; this is said back so
+  // they know it was heard).
+  if (/\b(pakistani|desi)\s+(food|khana|foods|plan|dishes)\b|\bpakistani\b/.test(t)) heard.push('Pakistani (desi) food');
   // Where they shop and budget
   if (/\b(pakistan|karachi|lahore|islamabad|rawalpindi|peshawar|faisalabad|multan|quetta|sialkot|hyderabad)\b|پاکستان/.test(t)) { a.where = 'pk'; heard.push('shopping in Pakistan'); }
   else if (/\b(dubai|abu dhabi|sharjah|ajman|uae|emirates|al ain)\b/.test(t)) { a.where = 'ae'; heard.push('shopping in the UAE'); }

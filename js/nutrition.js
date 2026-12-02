@@ -727,10 +727,14 @@ export function maintenance(p) {
   const training = Math.min(7, Math.max(0, +p.trainDays || 0)) * SESSION_KCAL_PER_KG * w / 7;
   // Sign-up's daily-steps answer (js/journey.js) comes first, then the job setting, then the older single setting.
   const fromSteps = dailyBurnFromSteps(bmr, w, p.stepsBand);
-  if (fromSteps) return { bmr, tdee: fromSteps + training };
-  const tdee = job ? bmr * job.f + training
-    : bmr * ({ low: 1.375, mid: 1.55, high: 1.725 }[p.activity] || 1.55);
-  return { bmr, tdee };
+  // Recent dieting (MacroFactor asks this too; QK, 2026-12-02): after weeks of eating less, the body burns somewhat less
+  // than the formula predicts (adaptive thermogenesis; Rosenbaum & Leibel 2010). A modest starting allowance only:
+  // the check-ins correct it from their own weight trend.
+  const adapt = { recent: 0.95, long: 0.92 }[p.dieted] || 1;
+  if (fromSteps) return { bmr, tdee: (fromSteps + training) * adapt, adapt };
+  const tdee = (job ? bmr * job.f + training
+    : bmr * ({ low: 1.375, mid: 1.55, high: 1.725 }[p.activity] || 1.55)) * adapt;
+  return { bmr, tdee, adapt };
 }
 export function targets(p) {
   const m = maintenance(p); if (!m) return null;

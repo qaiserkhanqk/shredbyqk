@@ -2,8 +2,9 @@
 // Logic lives in js/longevity.js and js/bloods.js; this file only draws and saves. Everything stays on the phone.
 import * as L from './longevity.js';
 import * as B from './bloods.js';
+import { readReport } from './bloodread.js';
 
-let X = null, openTest = null;
+let X = null, openTest = null, reading = null; // reading: { found, unreadable, keep:Set } after a report upload
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -51,19 +52,39 @@ export function renderLongevity() {
       return `<div class="lg-blood ${r.level}"><div class="lg-blood-top"><b>${esc(r.marker.name)}</b><span class="data">${B.show(r.marker, u, r.entry.si)} ${esc(u)}</span></div>
         <span class="small">${esc(r.text)}</span><span class="muted small">${day(r.entry.at)}${prev ? ` · last time ${B.show(r.marker, u, prev.si)} ${esc(u)}` : ''}</span>
         <button type="button" class="linkbtn del" data-lgdel="${r.entry.id}|${r.entry.at}" aria-label="Remove this ${esc(r.marker.name)} result">Remove</button></div>`; }).join('')}
+    <div class="lg-upload">
+      <button type="button" class="cta" data-lgbscan>Upload your lab report</button>
+      <span class="muted small">A photo of each page, or the PDF. Your phone reads it; nothing is uploaded anywhere.</span>
+      ${reading ? `<div class="lg-review"><span class="eyebrow">Found on your report</span>
+        ${reading.found.length ? reading.found.map((f, i) => { const a = B.assess(f.entry, X.S.profile?.sex); return `<label class="lg-found ${a.level}"><input type="checkbox" data-lgkeep="${i}" ${reading.keep.has(i) ? 'checked' : ''}><span><b>${esc(f.name)}</b> <span class="data">${f.value} ${esc(f.unit)}</span>${f.labLow != null || f.labHigh != null ? ` <span class="muted small">(lab: ${f.labLow ?? ''}${f.labLow != null && f.labHigh != null ? '–' : f.labHigh != null ? 'up to ' : ' and above'}${f.labHigh ?? ''})</span>` : ''}<br><span class="small">${esc(a.text)}</span></span></label>`; }).join('') : '<p class="small" style="margin:0">No results I could read. Try a sharper photo, flat and in good light, or type them below.</p>'}
+        ${reading.unreadable.length ? `<p class="muted small" style="margin:0">Couldn't read: ${esc(reading.unreadable.join(', '))}. Type ${reading.unreadable.length > 1 ? 'them' : 'it'} below.</p>` : ''}
+        ${reading.found.length ? `<p class="muted small" style="margin:0">Check each number against your report before saving.</p><div class="row" style="gap:8px"><button type="button" class="cta" data-lgbkeep>Save ${reading.keep.size} result${reading.keep.size === 1 ? '' : 's'}</button><button type="button" class="linkbtn" data-lgbdrop>Discard</button></div>` : ''}</div>` : ''}
+    </div>
+    <details class="lg-add-fold"${reading?.found?.length ? '' : ''}><summary>Type a result instead</summary>
     <div class="lg-add"><span class="eyebrow">Add a result</span>
       <div class="grid2"><label class="field">Test<select id="lgbId">${B.MARKERS.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></label>
         <label class="field">Unit<select id="lgbUnit"></select></label></div>
       <div class="grid2"><label class="field">Result<input id="lgbVal" type="number" inputmode="decimal" step="any"></label><label class="field">Date<input id="lgbDate" type="date"></label></div>
       <div class="grid2"><label class="field">Lab's range: low<input id="lgbLo" type="number" inputmode="decimal" step="any" placeholder="optional"></label><label class="field">Lab's range: high<input id="lgbHi" type="number" inputmode="decimal" step="any" placeholder="optional"></label></div>
       <p class="err small" id="lgbErr" role="alert" hidden></p>
-      <button type="button" class="cta" data-lgbadd>Save result</button></div>
+      <button type="button" class="cta" data-lgbadd>Save result</button></div></details>
     <p class="muted small" style="margin:0">The app compares each result with your lab's range (or a typical adult range) and keeps the trend. It does not diagnose and does not recommend supplements or medicine: take results to your doctor. Results stay on this phone.</p>`;
   const sel = $('#lgbId'), units = () => { $('#lgbUnit').innerHTML = B.marker(sel.value).units.map(u => `<option>${esc(u)}</option>`).join(''); };
   sel.onchange = units; units();
   $('#lgbDate').value = new Date().toISOString().slice(0, 10);
 }
 
+/** The phone reads the report (native TextScan); the results it finds wait for the person to check and save. */
+async function scanReport() {
+  const TS = globalThis.Capacitor?.Plugins?.TextScan;
+  if (!TS) return X.toast('Reading a report works in the app on your phone. Here, type the results below.');
+  try {
+    const r = await TS.scan(), out = readReport(r.lines || []);
+    reading = { ...out, keep: new Set(out.found.map((_, i) => i)) };
+    console.log(`[bloods] read ${r.lines?.length || 0} lines, found ${out.found.map(f => f.id).join(',') || 'none'}`);
+  } catch (e) { if (!/cancel/i.test(String(e?.message || e))) X.toast('Couldn\'t read that. Try a sharper photo, flat and in good light.'); return; }
+  renderLongevity();
+}
 function onClick(e) {
   const st = store(), o = e.target.closest('[data-lgopen]'), s = e.target.closest('[data-lgsave]'), del = e.target.closest('[data-lgdel]');
   if (o) { openTest = openTest === o.dataset.lgopen ? null : o.dataset.lgopen; return renderLongevity(); }
@@ -72,6 +93,17 @@ function onClick(e) {
     if (!(v >= t.min && v <= t.max)) return X.toast(`Enter a number from ${t.min} to ${t.max}.`);
     st.tests.push({ id: t.id, value: v, at: Date.now() }); if (st.tests.length > 400) st.tests.splice(0, st.tests.length - 400);
     openTest = null; X.persist(); renderLongevity(); return X.toast(`${t.name} saved`);
+  }
+  if (e.target.closest('[data-lgbscan]')) return scanReport();
+  const kp = e.target.closest('[data-lgkeep]');
+  if (kp && reading) { const i = +kp.dataset.lgkeep; kp.checked ? reading.keep.add(i) : reading.keep.delete(i); const b = document.querySelector('[data-lgbkeep]'); if (b) b.textContent = `Save ${reading.keep.size} result${reading.keep.size === 1 ? '' : 's'}`; return; }
+  if (e.target.closest('[data-lgbdrop]')) { reading = null; return renderLongevity(); }
+  if (e.target.closest('[data-lgbkeep]') && reading) {
+    const at = Date.now(), saved = reading.found.filter((_, i) => reading.keep.has(i)).map(f => ({ ...f.entry, at }));
+    st.bloods.push(...saved); st.lastReportAt = at; reading = null; X.persist(); renderLongevity();
+    X.toast(`${saved.length} result${saved.length === 1 ? '' : 's'} saved. QK will check in a month from now.`);
+    if (saved.some(x => B.assess(x, X.S.profile?.sex).level === 'urgent')) X.toast('One result needs medical attention today. See its card.');
+    return;
   }
   if (e.target.closest('[data-lgbadd]')) {
     const at = $('#lgbDate').value ? new Date($('#lgbDate').value + 'T12:00').getTime() : Date.now();

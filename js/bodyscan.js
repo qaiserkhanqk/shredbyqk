@@ -64,8 +64,8 @@ export function stanceProblem(px, view) {
   return null;
 }
 
-export function analyse(px) {
-  const view = viewOf(px);
+/** @param view 'front' | 'side' when the person told us which photo it is (the guess from shoulder width can be wrong). */
+export function analyse(px, view = viewOf(px)) {
   const findings = [], metrics = [], labels = [];
   const add = (f) => findings.push(f);
 

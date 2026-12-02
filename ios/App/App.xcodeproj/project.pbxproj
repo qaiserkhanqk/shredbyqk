@@ -21,6 +21,7 @@
 		A1C0DE0000000000000000B4 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000A4 /* SceneDelegate.swift */; };
 		A1C0DE0000000000000000B5 /* SpeechPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000A5 /* SpeechPlugin.swift */; };
 		A1C0DE0000000000000000B6 /* BarcodePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000A6 /* BarcodePlugin.swift */; };
+		A1C0DE0000000000000000B7 /* TextScanPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000A7 /* TextScanPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -41,6 +42,7 @@
 		A1C0DE0000000000000000A4 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		A1C0DE0000000000000000A5 /* SpeechPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechPlugin.swift; sourceTree = "<group>"; };
 		A1C0DE0000000000000000A6 /* BarcodePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodePlugin.swift; sourceTree = "<group>"; };
+		A1C0DE0000000000000000A7 /* TextScanPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextScanPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -79,6 +81,7 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				A1C0DE0000000000000000A5 /* SpeechPlugin.swift */,
 				A1C0DE0000000000000000A6 /* BarcodePlugin.swift */,
+				A1C0DE0000000000000000A7 /* TextScanPlugin.swift */,
 				A1C0DE0000000000000000A4 /* SceneDelegate.swift */,
 				A1C0DE0000000000000000A1 /* StepsPlugin.swift */,
 				A1C0DE0000000000000000A2 /* PulseCameraPlugin.swift */,
@@ -178,6 +181,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				A1C0DE0000000000000000B5 /* SpeechPlugin.swift in Sources */,
 				A1C0DE0000000000000000B6 /* BarcodePlugin.swift in Sources */,
+				A1C0DE0000000000000000B7 /* TextScanPlugin.swift in Sources */,
 				A1C0DE0000000000000000B4 /* SceneDelegate.swift in Sources */,
 				A1C0DE0000000000000000B1 /* StepsPlugin.swift in Sources */,
 				A1C0DE0000000000000000B2 /* PulseCameraPlugin.swift in Sources */,

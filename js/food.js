@@ -223,7 +223,7 @@ export function initFood(c) {
   // Cities of the country they live in only (js/cities.js), redrawn when the country changes.
   const ct = $('#tCity'); ct.innerHTML = cityOptions(shopsIn(), F().city || ''); ct.onchange = () => { F().city = ct.value; ctx.persist(); };
   if (p.trainDays == null && ctx.S.plan?.days?.length) p.trainDays = ctx.S.plan.days.length; // from the training plan picked at sign-up
-  for (const [id, key] of [['#tWeight', 'weightKg'], ['#tAge', 'age'], ['#tGoal', 'dietGoal'], ['#tJob', 'job'], ['#tTrain', 'trainDays'], ['#tNotify', 'notify']]) {
+  for (const [id, key] of [['#tWeight', 'weightKg'], ['#tAge', 'age'], ['#tGoal', 'dietGoal'], ['#tJob', 'job'], ['#tDieted', 'dieted'], ['#tTrain', 'trainDays'], ['#tNotify', 'notify']]) {
     const el = $(id); el.value = key === 'dietGoal' ? N.dietGoal(p) : p[key] ?? el.value;
     el.onchange = () => {
       // A new goal starts fresh: check-in calorie changes were for the old goal.

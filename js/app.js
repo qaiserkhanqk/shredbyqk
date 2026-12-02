@@ -32,6 +32,7 @@ import { sportIntent, sportReply, isGreeting, athleteNoSport, rehabTalk, greetRe
 import { ProView } from './prolab.js';
 import { standingInView, proportions, plausible, LOCK_FRAMES } from './lockon.js';
 import { heroScan } from './hero.js';
+import { followUpDue } from './bloodread.js';
 import { FormFX, drawDepthArc } from './fx.js';
 import { TrackHUD } from './hud.js';
 import * as rewards from './rewards.js';
@@ -337,7 +338,20 @@ function setRing(id, frac) {
   requestAnimationFrame(() => requestAnimationFrame(() => { c.style.strokeDashoffset = L * (1 - Math.max(0, Math.min(1, frac))); }));
 }
 
+// A month after a lab report: "got new blood work?" (QK, 2026-12-02). "Not yet" asks again in a week.
+function renderBloodDue() {
+  const box = $('#bloodDue'); if (!box) return;
+  const lg = S.longevity || {}, due = followUpDue(lg.lastReportAt) && !(lg.bloodSnooze > Date.now());
+  box.hidden = !due; if (!due) return;
+  box.innerHTML = `<span class="eyebrow">Blood work</span><b>It's been a month since your last lab report.</b>
+    <p class="small" style="margin:0">Had your blood work done again? Upload the new report and QK shows what changed.</p>
+    <div class="row" style="gap:8px"><button type="button" class="cta" data-blooddue="go">Upload new report</button><button type="button" class="ghost" data-blooddue="later">Not yet</button></div>`;
+  box.onclick = e => { const b = e.target.closest('[data-blooddue]'); if (!b) return;
+    if (b.dataset.blooddue === 'later') { (S.longevity ||= {}).bloodSnooze = Date.now() + 7 * 864e5; persist(); box.hidden = true; return toast('QK will ask again next week.'); }
+    tab('longevity'); setTimeout(() => document.querySelector('[data-lgbscan]')?.scrollIntoView({ block: 'center' }), 200); };
+}
 function renderToday() {
+  try { renderBloodDue(); } catch (e) { console.warn('blood due', e); }
   renderScores($('#scoreCard'), S);
   // Day 1: no wall of empty scores. They appear once there is something to score.
   $('#scoreCard').hidden = !(S.sessions.some(x => !x.demo) || (S.checkins || []).length || (S.food?.log || []).length || (S.calm || []).length);
@@ -1138,7 +1152,11 @@ $('#restBtn').onclick = () => {
   restTimer = setInterval(() => {
     restLeft = Math.max(0, restLeft - 1); drawRest();
     if (restLeft === 10) say('Ten seconds. Get set up.', { id: 'rest10_' + Date.now(), priority: 'high' });
-    if (restLeft === 0) { stopRest(); restLeft = restTotal; if (flow && !$('#summary').hidden) return nextInFlow(); say('Rest over. Let\'s go again.', { id: 'rest0_' + Date.now(), priority: 'high' }); }
+    // Rest over: say so, then wait. The next set starts only when they tap (QK, 2026-12-02: looking at the graph, the
+    // timer ended and it jumped to the next set; some people want 3 minutes).
+    if (restLeft === 0) { stopRest(); restLeft = restTotal; drawRest(); $('#restBtn').textContent = 'Rest more';
+      if (flow && !$('#summary').hidden && $('#flowNext')) { const eb = $('#flowNext .eyebrow'); if (eb) eb.textContent = 'Up next · rest is over, go when ready'; }
+      say('Rest over. Go when you\'re ready.', { id: 'rest0_' + Date.now(), priority: 'high' }); }
   }, 1000);
 };
 
@@ -2230,7 +2248,8 @@ function seasonCardHTML(p) {
   const week = season.microcycle({ matchDays: se.matchDays, trainDays: S.plan?.days?.length ? S.plan.days : [1, 3, 5], block: pos.block });
   const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   return `<div class="season" id="seasonCard"><span class="eyebrow">Your season</span>
-    <div class="season-macro">${se.plan.map((x, i) => `<div class="season-block ${i === pos.index ? 'on' : ''}" style="flex:${x.weeks}"><b>${esc(x.name)}</b><span class="muted small">${x.weeks} wk · ${d(x.start)}</span></div>`).join('')}</div>
+    <div class="season-macro">${se.plan.map((x, i) => `<button type="button" class="season-block ${i === pos.index ? 'on' : ''}" style="flex:${x.weeks}" data-sblock="${i}" aria-label="${esc(x.name)}: what this block is"><b>${esc(x.name)}</b><span class="muted small">${x.weeks} wk · ${d(x.start)}</span></button>`).join('')}</div>
+    <p class="small season-peek" id="seasonPeek" hidden></p>
     <p class="small" style="margin:0" id="seasonNow"><b>${esc(b.name)} · week ${pos.week} of ${pos.of}${pos.deload ? ' · deload' : ''}.</b> ${esc(b.emphasis)}. Leave about ${b.rir} reps in the tank. ${esc(pos.deload ? season.DELOAD.note : b.why)}</p>
     <div class="season-week" id="seasonWeek">${week.map(x => `<div class="season-day k${x.kind}"><b>${x.name.slice(0, 3)}</b><span class="small">${esc(x.text)}${x.md && x.md !== 'MD' ? ` <span class="muted">(${x.md})</span>` : ''}</span></div>`).join('')}</div>
     <div class="season-set"><span class="small"><b>Match days</b></span><div class="chips-wrap" role="group" aria-label="Match days">${[1, 2, 3, 4, 5, 6, 0].map(n => `<button type="button" class="mchip ${se.matchDays.includes(n) ? 'on' : ''}" data-matchday="${n}" aria-pressed="${se.matchDays.includes(n)}">${DN[n]}</button>`).join('')}</div>
@@ -2314,9 +2333,19 @@ function openAthlete(step = 'sport', pick = {}) {
 }
 $('#athleteBtn').onclick = () => openAthlete('sport');
 $('#rsheetBody').addEventListener('click', e => {
+  // A block in the season timeline: what it is and when it starts (they looked like buttons and did nothing).
+  const sb = e.target.closest('[data-sblock]');
+  if (sb && S.athlete) {
+    const se2 = athleteSeason(), x = se2.plan[+sb.dataset.sblock], B = Object.values(season.BLOCKS).find(b => b.name === x?.name) || season.BLOCKS[x?.block], pk = $('#seasonPeek');
+    if (x && B && pk) { const now = +sb.dataset.sblock === se2.pos.index; pk.hidden = false;
+      pk.innerHTML = `<b>${esc(B.name)}${now ? ' · now' : ` · starts ${new Date(x.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}, ${x.weeks} weeks.</b> ${esc(B.emphasis)}. ${B.days} training days a week, about ${B.rir} reps left in the tank. ${esc(B.why || '')}`;
+      document.querySelectorAll('#seasonCard [data-sblock]').forEach(b => b.classList.toggle('peek', b === sb)); }
+    return;
+  }
   const m = e.target.closest('[data-matchday]'); if (!m || !S.athlete) return;
   const se = (S.athlete.season ||= {}), n = +m.dataset.matchday, md = new Set(se.matchDays || []);
-  md.has(n) ? md.delete(n) : md.size < 3 && md.add(n); se.matchDays = [...md]; persist(); showProgram(S.program?.id && athletes.parseId(S.program.id) ? S.program.id : `ath-${S.athlete.sport}-${S.athlete.role}-${S.athlete.phase}`);
+  if (!md.has(n) && md.size >= 3) { toast('Up to 3 match days a week. Tap one to take it off first.'); return; }
+  md.has(n) ? md.delete(n) : md.add(n); se.matchDays = [...md]; persist(); showProgram(S.program?.id && athletes.parseId(S.program.id) ? S.program.id : `ath-${S.athlete.sport}-${S.athlete.role}-${S.athlete.phase}`);
 });
 $('#rsheetBody').addEventListener('change', e => {
   if (!S.athlete || !['seasonWeeks', 'seasonEvent'].includes(e.target.id)) return;
@@ -2606,9 +2635,11 @@ async function guidedScan(file, want) {
     const { w, h, lms } = await landmarksFrom(file);
     if (!lms) return toast('No full body found. Stand further back in good light.');
     const px = toPx(lms, w, h), view = viewOf(px);
-    if (view !== want) return toast(want === 'front' ? 'That looks side-on. Face the camera for photo 1.' : 'That looks front-on. Turn side-on for photo 2.');
-    const problem = stanceProblem(px, view); if (problem) return toast(problem);
-    fullScan[want] = analyse(px);
+    // Trust the slot they tapped (QK's phone, 2026-12-02: the shoulder-width guess took a side photo as the front and
+    // refused the real front one). A mismatch is only mentioned, never a refusal.
+    if (view !== want) toast(want === 'front' ? 'Saved as the front photo. If it was side-on, take it again facing the camera.' : 'Saved as the side photo. If it was facing the camera, take it again side-on.');
+    const problem = stanceProblem(px, want); if (problem) return toast(problem);
+    fullScan[want] = analyse(px, want);
     slot.firstChild.textContent = (want === 'front' ? '1 · Front ✓' : '2 · Side ✓');
     renderFullScan();
   } catch (e) { if (noWebGL(e)) return toast(NO_WEBGL); console.error(e); toast('That file couldn\'t be read. Try a JPG photo.'); }
@@ -3466,6 +3497,15 @@ function tapGates(prompts) {
   return new Promise(res => { live.gateWait = { prompts, res }; $('#viewport').classList.add('calibrating'); $('#status').textContent = prompts[0]; });
 }
 initCombine({ $, esc, S, persist, say, toast, lib: LIB,
+  // The sport and position picked in the Performance lab is the training programme's too (QK, 2026-12-02: picked
+  // defensive midfielder, the programme stayed cricket all-rounder from an earlier chat).
+  setAthlete: (sport, role) => {
+    if (!sport || !role || (S.athlete?.sport === sport && S.athlete?.role === role)) return false;
+    const phase = S.athlete?.phase || 'pre';
+    S.athlete = { sport, role, phase, season: { start: Date.now(), matchDays: [] } };
+    S.program = { id: `ath-${sport}-${role}-${phase}`, start: Date.now(), blockStart: Date.now(), block: 1, log: [] };
+    persist(); renderPrograms(); renderToday(); return true;
+  },
   startTest: (mode, source, file, opts) => { if (source === 'file' && !file) return; startLive({ mode, source, file, opts }); },
   openProgram: id => showProgram(id) });
 
@@ -4103,8 +4143,9 @@ function qlRest(secs, then) {
   const draw = () => { $('#qlRestT').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; };
   draw();
   const end = () => { clearInterval(qlTimer); qlTimer = null; box.hidden = true; then(); };
-  $('#qlRestSkip').onclick = end;
-  qlTimer = setInterval(() => { left--; draw(); if (left === 10) say('Ten seconds.', { priority: 'low' }); if (left <= 0) end(); }, 1000);
+  $('#qlRestSkip').onclick = end; $('#qlRestSkip').textContent = 'Skip';
+  // At zero it waits for a tap rather than moving on by itself.
+  qlTimer = setInterval(() => { left--; if (left <= 0) { clearInterval(qlTimer); qlTimer = null; $('#qlRestT').textContent = 'Ready'; $('#qlRestSkip').textContent = 'Go'; say('Rest over. Go when you\'re ready.', { priority: 'high' }); return; } draw(); if (left === 10) say('Ten seconds.', { priority: 'low' }); }, 1000);
 }
 
 document.addEventListener('click', e => { if (e.target.id === 'planAllBtn') { planAll = true; renderToday(); } });

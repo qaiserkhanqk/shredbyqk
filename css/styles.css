@@ -1546,3 +1546,31 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 /* Gradient-border cards: the inside must be solid, or the border gradient shows through the glass. */
 .card.next { background: linear-gradient(#111416, #0D1012) padding-box, linear-gradient(140deg, rgba(var(--z1-rgb),.7), rgba(var(--z2-rgb),.6) 50%, rgba(var(--z3-rgb),.4)) border-box; box-shadow: 0 14px 40px rgba(var(--glow-rgb),.18); }
 .goal.on { background: linear-gradient(#141819, #101314) padding-box, var(--zone) border-box; }
+button.season-block { font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; }
+button.season-block.peek { outline: 2px solid rgba(var(--glow-rgb), .7); outline-offset: 1px; }
+.season-peek { margin: 0; padding: 10px 12px; border-radius: var(--r-sm); background: rgba(var(--glow-rgb), .08); }
+/* iPhone Safari sizes a <select> to its longest option, which pushed the Performance lab wider than the screen
+   (QK's phone, 2026-12-02). Fields never exceed their column, and no screen scrolls sideways. */
+select, input, textarea { max-width: 100%; min-width: 0; }
+.field select { width: 100%; text-overflow: ellipsis; }
+.screen { overflow-x: clip; }
+.stack > *, .card > * { min-width: 0; }
+
+/* Name and lettering (QK, 2026-12-02, from his Looka design): HEALTH – HUMAN PERFORMANCE LAB, a semi-condensed sans
+   in brushed gold on the dark app. Archivo's width axis (already loaded) gives the condensed cut. */
+.lab-mark { --gold: linear-gradient(100deg, #8C6A2B 0%, #E9C46A 32%, #FFF0B8 50%, #D4A646 68%, #8C6A2B 100%); }
+.wordmark.lab-mark { gap: 6px; font-stretch: 78%; font-weight: 700; letter-spacing: .05em; font-size: .98rem; white-space: nowrap; }
+.lab-mark i, .lab-mark b { font-style: normal; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lab-mark i { font-weight: 800; }
+.lab-mark b { font-weight: 600; }
+.lab-mark .wm-dash { color: #C9A24E; opacity: .8; }
+.lab-big { display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: var(--f-display); font-stretch: 78%; letter-spacing: .06em; }
+.lab-big i { font-size: 3rem; line-height: 1; }
+.lab-big b { font-size: 1rem; letter-spacing: .14em; }
+.lg-upload { display: grid; gap: 8px; }
+.lg-review { display: grid; gap: 8px; padding: 12px; border-radius: var(--r-md); background: rgba(var(--glow-rgb), .06); border: 1px solid var(--line); }
+.lg-found { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.lg-found input { margin-top: 4px; width: 20px; height: 20px; }
+.lg-found.outside b, .lg-found.review b { color: var(--warn); }
+.lg-found.urgent b { color: var(--bad); }
+.lg-add-fold > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }

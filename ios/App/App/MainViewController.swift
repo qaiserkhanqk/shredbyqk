@@ -8,5 +8,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(StepsPlugin())
         bridge?.registerPluginInstance(SpeechPlugin())
         bridge?.registerPluginInstance(BarcodePlugin())
+        bridge?.registerPluginInstance(TextScanPlugin())
     }
 }

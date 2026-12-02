@@ -63,7 +63,7 @@ function common(p) {
     // Hips above the ankles, in torso lengths: ~1.6-2 standing, ~0.7-1.1 sitting. Unlike thighDrop this works facing the
     // camera too, where a seated thigh points at the lens and the knee can look as low as when standing (QK's phone,
     // 2026-11-30: seated, arms up, counted as a power clean). null when the legs aren't clearly seen.
-    standH: s.an && s.hip && s.kn && s.an.v >= 0.5 && s.hip.v >= 0.5 && s.kn.v >= 0.5 ? (s.an.y - s.hip.y) / (dist(s.sh, s.hip) || 1) : null,
+    standH: s.an && s.hip && s.kn && s.an.v >= 0.5 && s.hip.v >= 0.5 && s.kn.v >= 0.5 ? (Math.max(s.an.y, p[27]?.v >= 0.5 ? p[27].y : -Infinity, p[28]?.v >= 0.5 ? p[28].y : -Infinity) - s.hip.y) / (dist(s.sh, s.hip) || 1) : null, // the foot on the floor (a split squat's back foot is up on a bench)
     // Head in line with the back: ear-shoulder-hip, ~170-180 neutral; looking up hard or letting the head drop bends it.
     neck: s.ear && s.ear.v >= 0.5 ? angle(s.ear, s.sh, s.hip) : null,
     torsoLean: fromVertical(s.hip, s.sh),
@@ -333,13 +333,16 @@ export const EXERCISES = {
     setup: 'Side-on, camera at hip height. Leave room in frame for the step.',
     metrics(p) {
       const m = common(p), s = m.s;
-      m.knee = Math.min(angle(p[23], p[25], p[27]), angle(p[24], p[26], p[28]));
+      // Split squats (Bulgarian, rear foot up): the back knee never straightens, so the rep is judged on the FRONT knee,
+      // the leg whose foot is on the floor (lower ankle on screen). QK's phone, 2026-12-02: 5 Bulgarians, 1 counted.
+      const kL = angle(p[23], p[25], p[27]), kR = angle(p[24], p[26], p[28]);
+      m.knee = /split|bulgarian|rear.?foot/i.test(this?.name || '') && p[27].v >= 0.4 && p[28].v >= 0.4 ? (p[27].y > p[28].y ? kL : kR) : Math.min(kL, kR);
       // Stride: distance between the feet, in leg lengths (only when both ankles are clearly seen).
       if (p[27].v > 0.5 && p[28].v > 0.5) m.stride = Math.abs(p[27].x - p[28].x) / ((dist(s.hip, s.kn) + dist(s.kn, s.an)) || 1);
       return m;
     },
     bottom: [
-      { id: 'lu_stride', only: ex => !ex.step, priority: 2, test: m => m.stride != null && m.stride < 0.6,
+      { id: 'lu_stride', only: ex => !ex.step && !/bulgarian|rear.?foot|elevated/i.test(ex.name || ''), priority: 2, test: m => m.stride != null && m.stride < 0.6,
         cue: 'Take a longer step, so both knees can bend to ninety degrees.', yes: 'Good stride.', tag: 'Longer step', src: 'S7',
         why: 'With the feet too close the front knee takes much more stress.' },
       { id: 'lu_torso', priority: 2, test: (m, c) => m.torsoLean > lim(c, 'luLean', 25),
