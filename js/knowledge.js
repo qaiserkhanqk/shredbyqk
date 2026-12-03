@@ -10,7 +10,7 @@
 // Rules: never a diagnosis or a treatment claim (UAE health-claim rules); "no evidence on file" when there is none;
 // never a made-up study. Red-flag symptoms point to a doctor. Pure; no network.
 import { CONDITIONS } from './rehab.js';
-import { BLOCKS, DELOAD } from './periodise.js';
+import { BLOCKS } from './periodise.js';
 import { TESTS as LONGEVITY_TESTS } from './longevity.js';
 import { MARKERS } from './bloods.js';
 import { LAB } from './brain.js';
@@ -20,158 +20,176 @@ const first = (s, n = 1) => (String(s || '').match(/[^.!?]+[.!?]+/g) || [String(
 const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9؀-ۿ% -]/g, ' ').split(/\s+/).filter(Boolean);
 
 /* ---------- Written entries ----------
-   id, topic, keys (phrases that mean this question), a (the answer), src (the source as the code cites it), from (file).
-   strength: how good the evidence is, in Muhammad's words: strong | moderate | limited | none (a coaching default). */
+   Client-facing (QK, 2026-12-03): Muhammad explains the science and what it means for the person. He never explains
+   how the app works inside (formulas, thresholds, scoring, file names): that is QK's know-how, not the client's.
+   id, topic, keys (phrases that mean this question), a (the answer), more (the follow-up when they ask "why?" again),
+   src (a public source: author and year, guideline, PMID; null when it's coaching practice), strength. */
 const WRITTEN = [
   // ---------- Nutrition ----------
   { id: 'tdee', topic: 'nutrition', keys: ['tdee', 'maintenance calories', 'calorie target', 'how are my calories', 'calories calculated', 'how many calories', 'bmr', 'mifflin', 'calorie formula', 'daily calories', 'calories worked out'],
-    a: 'Your calories start from your resting burn (the Mifflin-St Jeor equation), times your daily movement (steps or job), plus about 4 kcal per kg for each training session. Fat loss takes about 20% off that; muscle gain adds about 10%.',
-    src: 'Frankenfield 2005 (Mifflin-St Jeor is the most accurate common equation for non-obese adults)', from: 'js/nutrition.js', strength: 'strong' },
+    a: 'Your calories are estimated from your weight, height, age and how active you are, using the equation research rates most accurate for adults. Then your own weigh-ins fine-tune it, because every body burns a little differently.',
+    more: 'No equation is exact for one person. Your weight trend over a few weeks is the real test, and that is what your plan listens to.',
+    src: 'Frankenfield 2005 (Mifflin-St Jeor equation)', strength: 'strong' },
   { id: 'adaptive', topic: 'nutrition', keys: ['recently dieted', 'dieting before', 'adaptive thermogenesis', 'metabolic adaptation', 'metabolism slow', 'slow metabolism', 'been on a diet', 'dieted', 'diet history', 'starvation mode'],
-    a: 'If you have been dieting recently, your body burns a little less than the formula predicts, so the app starts you 5% lower (8% after a long diet). Your check-ins then correct it from your real weight trend.',
-    src: 'Rosenbaum & Leibel 2010 (adaptive thermogenesis after weight loss)', from: 'js/nutrition.js', strength: 'moderate' },
+    a: 'After a stretch of dieting, the body tends to burn a bit less than the equations predict. That is why recent dieting is taken into account, and your weigh-ins correct it from there.',
+    more: 'It is a modest effect, not "starvation mode": eating a little less than you burn still works.',
+    src: 'Rosenbaum & Leibel 2010 (adaptive thermogenesis)', strength: 'moderate' },
   { id: 'protein', topic: 'nutrition', keys: ['protein target', 'how much protein', 'protein per kg', 'why so much protein', 'protein grams', 'g/kg', 'protein high'],
-    a: 'Protein is set at 1.8 g per kg (2.0 when cutting or recomposing), capped at 35% of calories. Above BMI 30 it uses a reference weight, so it isn\'t inflated; with kidney disease it drops to 0.8 g/kg.',
-    src: 'Morton 2018 meta-analysis; ISSN position stand (Jäger 2017); Barakat 2020 (recomposition)', from: 'js/nutrition.js', strength: 'strong' },
-  { id: 'floor', topic: 'nutrition', keys: ['minimum calories', 'calorie floor', 'lowest calories', 'too low calories', 'deficit safe', 'safe deficit', 'deficit safety', 'how low', '1200', '1500', 'starving'],
-    a: 'Calories never go below 90% of your resting burn, and never under 1,500 (men) or 1,200 (women). Weight loss is capped at 1% of body weight a week.',
-    src: 'Shred safety rule (accuracy audit, 3 Dec 2026); pace limit in js/goalweight.js', from: 'js/nutrition.js', strength: 'none' },
+    a: 'Research shows about 1.6–2.2 g of protein per kg a day gives the most muscle from training, and the higher end helps you keep muscle while cutting. Your target sits in that range.',
+    more: 'Spread it over 3–4 meals of 20–40 g each. Eggs, chicken, daal, yoghurt and a shake on busy days all count.',
+    src: 'Morton 2018 meta-analysis; ISSN position stand (Jäger 2017)', strength: 'strong' },
+  { id: 'floor', topic: 'nutrition', keys: ['minimum calories', 'calorie floor', 'lowest calories', 'too low calories', 'deficit safe', 'safe deficit', 'deficit safety', 'how low', 'starving', 'eat less faster'],
+    a: 'Your calories are never set so low that you would lose muscle, energy or hormone health. A steady pace keeps more of the loss as fat and is far easier to stick to.',
+    more: 'Very low intakes mostly bring hunger, tiredness and lost muscle, and the weight tends to come back.',
+    src: null, strength: 'none' },
   { id: 'noDeficit', topic: 'nutrition', keys: ['no deficit', 'why maintenance', 'why won\'t it let me cut', 'under 18', 'teenager diet', 'underweight', 'cut held', 'pregnant diet', 'breastfeeding diet'],
-    a: 'Under 18s, anyone under BMI 18.5, and pregnancy or breastfeeding never get a calorie cut: they eat at maintenance. Growing bodies and pregnancy need a doctor\'s plan, not a deficit.',
-    src: 'Lloyd 2014 (youth); WHO BMI bands; Shred accuracy audit, 3 Dec 2026', from: 'js/nutrition.js', strength: 'moderate' },
+    a: 'Under 18, already underweight, pregnant or breastfeeding: cutting calories isn\'t safe, so your plan stays at maintenance and focuses on training and good food. Your doctor is the right person for any weight plan then.',
+    src: 'WHO BMI categories; youth training guidance (Lloyd 2014)', strength: 'moderate' },
   { id: 'caldrop', topic: 'nutrition', keys: ['calories drop', 'calories dropped', 'calories went down', 'calories lower', 'target changed', 'calories changed', 'why less calories', 'reduced my calories', 'kam calories', 'calories kam'],
-    a: 'Targets move every 14 days with your weigh-in trend: if weight held while cutting, you were offered 100–150 kcal less or more steps. As you get lighter you also burn less, so maintenance falls. Changes are small and never go below the safety floor.',
-    src: 'Two-weekly check-in rules (js/adapt.js); Rosenbaum & Leibel 2010', from: 'js/adapt.js', strength: 'moderate' },
+    a: 'As you get lighter your body needs less energy, so your target follows your progress. Small changes every couple of weeks keep you moving without big drops.',
+    more: 'When it offers a change you can often pick more steps instead of less food.',
+    src: 'Rosenbaum & Leibel 2010', strength: 'moderate' },
   { id: 'checkin', topic: 'nutrition', keys: ['check-in', 'checkin', 'every two weeks', '14 days', 'weigh-in', 'weigh in', 'weekly weight'],
-    a: 'Every 14 days a morning weigh-in sets the next step. Losing over 1% of body weight a week means eat a little more to keep muscle; a stall means more steps first, then a small cut.',
-    src: 'Two-weekly check-in rules (js/adapt.js)', from: 'js/adapt.js', strength: 'none' },
+    a: 'A morning weigh-in every two weeks shows your real trend. Two weeks smooths out water and food swings, so changes follow fat, not noise.',
+    more: 'Weigh in after the toilet, before food or water, so each reading is comparable.',
+    src: null, strength: 'none' },
   { id: 'dietbreak', topic: 'nutrition', keys: ['diet break', 'break from diet', 'refeed', 'maintenance break', 'two weeks maintenance', '12 weeks dieting'],
-    a: 'After 12 weeks of dieting the app offers 2 weeks at maintenance. Trials disagree on whether breaks speed up fat loss, so the app only says it makes a long diet easier to keep.',
-    src: 'Diet-break trials disagree (noted in js/heavier.js); 12 and 2 weeks are provisional defaults', from: 'js/heavier.js', strength: 'limited' },
+    a: 'After a long diet, a couple of weeks at maintenance can make it easier to keep going. Research hasn\'t shown it speeds up fat loss, but it helps many people stay consistent.',
+    src: 'Diet-break trials (results are mixed)', strength: 'limited' },
   { id: 'ramadan', topic: 'nutrition', keys: ['ramadan', 'roza', 'fasting weight', 'eid weight'],
-    a: 'In Ramadan weight usually dips 1–1.5 kg, mostly water and less food in the gut, and comes back within weeks of Eid. So the app never offers a cut while you fast.',
-    src: 'Sadeghirad 2014; Fernando 2019 (Ramadan weight meta-analyses)', from: 'js/adapt.js', strength: 'moderate' },
+    a: 'In Ramadan weight usually dips 1–1.5 kg, mostly water and less food in the gut, and comes back within weeks of Eid. So it is not the time to cut harder.',
+    src: 'Sadeghirad 2014; Fernando 2019 (Ramadan weight meta-analyses)', strength: 'moderate' },
   { id: 'periodweight', topic: 'cycle', keys: ['period weight', 'weight up period', 'water weight period', 'before my period', 'bloated period'],
-    a: 'Around the start of a period the body can hold 1–2 kg of water, which hides fat loss. The check-in doesn\'t change anything that week; the next weigh-in shows the real trend.',
-    src: 'Shred check-in rule (js/adapt.js)', from: 'js/adapt.js', strength: 'limited' },
+    a: 'Around the start of a period the body can hold 1–2 kg of water, which hides fat loss. Judge your progress on the next weigh-in, not this one.',
+    src: null, strength: 'limited' },
   // ---------- Cardio after lifting ----------
-  { id: 'cardio', topic: 'training', keys: ['20 minutes cardio', '20 min cardio', 'cardio after', 'after lifting', 'after weights', 'easy cardio', 'incline walk', 'why cardio', 'cardio kill gains', 'cardio muscle', '10 minutes cardio', 'interference'],
-    a: 'Easy cardio after lifting is 20 minutes for fat loss, 15 for recomposition and 10 for muscle, as an incline walk or bike. It doesn\'t blunt muscle growth, and each extra 30 minutes a week brings about 0.5 kg and 0.6 cm of waist off.',
-    src: 'Schumann 2022 (PMID 34757594); Jayedi 2024 (PMID 39724371); running interferes more than cycling (Wilson 2012)', from: 'js/library.js', strength: 'strong' },
-  // ---------- Training rules ----------
+  { id: 'cardio', topic: 'training', keys: ['20 minutes cardio', '20 min cardio', 'cardio after', 'after lifting', 'after weights', 'easy cardio', 'incline walk', 'why cardio', 'cardio kill gains', 'cardio muscle', '10 minutes cardio', '15 minutes cardio', 'interference'],
+    a: 'Easy cardio after weights helps fat loss and heart health without hurting muscle growth, and each extra 30 minutes a week takes off about half a kilo and half a centimetre of waist. That is why fat loss gets about 20 minutes and muscle building about 10.',
+    more: 'Walking or cycling interferes least with your lifting, which is why it is an incline walk or bike rather than a run.',
+    src: 'Schumann 2022 (PMID 34757594); Jayedi 2024 (PMID 39724371); Wilson 2012', strength: 'strong' },
+  // ---------- Training ----------
   { id: 'progression', topic: 'training', keys: ['next weight', 'add weight', 'progression', 'why heavier', 'weight increase', 'double progression', 'how does it pick weight'],
-    a: 'Beginners add weight each session while reps are clean. After two misses a barbell lift moves to a weekly heavy-medium-light wave; dumbbell and machine lifts use double progression in 8–12 reps.',
-    src: 'Moesgaard 2022, Sports Med (doi 10.1007/s40279-021-01636-1); Plotkin 2022, PeerJ', from: 'js/progression.js', strength: 'moderate' },
+    a: 'You add weight when you hit your reps cleanly, and when progress stalls the way you train changes rather than just adding more weight. That is how strength keeps climbing in the research.',
+    more: 'Clean reps first, then load: it builds strength and keeps joints happy.',
+    src: 'Moesgaard 2022, Sports Med; Plotkin 2022, PeerJ', strength: 'moderate' },
   { id: 'deloadLight', topic: 'training', keys: ['light week', 'deload', 'why lighter week', 'fewer sets this week'],
-    a: `A light week comes every ~7 training weeks, or when lifts keep backing off: same weights, a third fewer sets. In athlete blocks: ${DELOAD.note}`,
-    src: 'Coleman 2024, PeerJ (a full week off cost strength); De Marco 2024', from: 'js/progression.js', strength: 'limited' },
+    a: 'A lighter week now and then lets your body absorb the hard work: same weights, fewer sets. Fatigue drops and the fitness you built shows up.',
+    more: 'A full week off can cost strength; a lighter week keeps it.',
+    src: 'Coleman 2024, PeerJ; De Marco 2024', strength: 'limited' },
   { id: 'readiness', topic: 'training', keys: ['recovery day', 'train lighter', 'readiness', 'why recovery', 'hrv low'],
-    a: 'On a poor-readiness day the plan cuts volume by about a third, or swaps in walking, mobility and easy cardio. It reads how you slept and feel, not a lab test.',
-    src: 'Shred readiness rule (js/load.js)', from: 'js/load.js', strength: 'limited' },
+    a: 'On days you slept badly or feel run down, a lighter session gets you more from the week than forcing a hard one.',
+    src: null, strength: 'limited' },
   // ---------- Athletes ----------
   { id: 'md1', topic: 'athletes', keys: ['md-1', 'md1', 'md -1', 'match day', 'matchday', 'day before match', 'primer', 'md-2', 'md-4', 'md+1', 'game week'],
-    a: 'MD means match day. MD-4 is the heavy session, MD-2 power, MD-1 a 15-minute primer to feel sharp, MD+1 recovery. With two games a week there is one strength session, on the free day furthest from the next game.',
-    src: 'Football match-week research summarised in docs/research/athlete-periodisation-2026-11-29.md', from: 'js/periodise.js', strength: 'moderate' },
+    a: 'MD means match day. MD-4 is the heavy session, MD-2 power, MD-1 a short primer to feel sharp, and MD+1 recovery.',
+    more: 'Heavy work far from the game, fast work closer to it: you get strong without carrying fatigue into the match.',
+    src: 'Football match-week research', strength: 'moderate' },
   { id: 'inseason', topic: 'athletes', keys: ['in-season', 'in season strength', 'once a week strength', 'season strength', 'during season'],
-    a: 'In season you never drop below one strength session a week. Once a week held strength and sprint speed for 12 weeks; once a fortnight lost both.',
-    src: 'Rønnestad 2011 (small study)', from: 'js/periodise.js', strength: 'limited' },
+    a: 'In season, one strength session a week is enough to keep your strength and sprint speed. Dropping to once a fortnight lost both.',
+    src: 'Rønnestad 2011 (small study)', strength: 'limited' },
   { id: 'taperRule', topic: 'athletes', keys: ['taper', 'before the event', 'before race', 'race week'],
-    a: 'A taper cuts the amount of work by about half over the last 2 weeks and keeps the weights heavy, so you arrive fresh.',
-    src: 'Bosquet 2007 meta-analysis', from: 'js/periodise.js', strength: 'strong' },
+    a: 'A taper cuts your training by about half over the last 2 weeks while keeping the weights heavy, so you arrive fresh and sharp.',
+    src: 'Bosquet 2007 meta-analysis', strength: 'strong' },
   { id: 'season', topic: 'athletes', keys: ['periodisation', 'periodization', 'season plan', 'off-season', 'pre-season', 'block', 'phases of training', 'general prep', 'max strength', 'strength-speed', 'speed-strength'],
-    a: 'The season runs transition → off-season (general prep, then max strength) → pre-season (strength-speed, speed-strength, speed) → in-season. Each block has one emphasis and the 4th week is a deload.',
-    src: 'Shred periodisation spec (docs/research/athlete-periodisation-2026-11-29.md)', from: 'js/periodise.js', strength: 'moderate' },
+    a: 'Your season builds in order: muscle and base first, then maximum strength, then turning it into speed and power, then staying fresh for games. Each block focuses on one thing so it actually improves.',
+    more: 'Strength built in the off-season is what speed work later turns into faster sprints and higher jumps.',
+    src: 'Sports-science periodisation research', strength: 'moderate' },
   { id: 'marathon', topic: 'athletes', keys: ['marathon', 'running plan', 'easy runs', 'polarised', 'polarized', '80/20', 'long run', 'strength for runners'],
-    a: 'Marathon plans are mostly easy running, one quality session and a long run each week, plus two short gym sessions. Heavy and plyometric strength improves running economy by about 2–8%.',
-    src: 'Seiler 2010; Stöggl & Sperlich 2014 (polarised training); Balsalobre-Fernández 2016', from: 'js/athletes.js', strength: 'moderate' },
+    a: 'Most of your running is easy, with one harder session and a long run each week. Easy miles build the engine with less injury risk, and strength work improves running economy by about 2–8%.',
+    src: 'Seiler 2010; Stöggl & Sperlich 2014; Balsalobre-Fernández 2016', strength: 'moderate' },
   { id: 'running10', topic: 'athletes', keys: ['10% rule', 'mileage increase', 'how much more running', 'weekly km'],
-    a: 'Weekly running goes up by at most 10%, no single run is over 10% longer than your longest in the last 30 days, and every 4th week is 25% lighter. About 75–85% of running is easy.',
-    src: 'Shred running rules (js/running.js RULES)', from: 'js/running.js', strength: 'limited' },
+    a: 'Running builds slowly, with most runs easy and a lighter week every month. Muscles adapt faster than tendons and bones, so a gradual build keeps you running.',
+    src: null, strength: 'limited' },
   { id: 'hyrox', topic: 'athletes', keys: ['hyrox', 'hybrid race', 'sled push', 'wall balls'],
-    a: 'HYROX blocks mix running with the stations at race weight, plus strength. HYROX-specific research is new, so it\'s built from hybrid and concurrent-training studies and race demands.',
-    src: 'Concurrent-training research (noted in js/athletes.js); no HYROX trials yet', from: 'js/athletes.js', strength: 'limited' },
+    a: 'HYROX training mixes running with the stations at race weight, plus strength. HYROX-specific research is new, so it draws on hybrid-training studies and race demands.',
+    src: 'Concurrent-training research', strength: 'limited' },
   // ---------- Rehab ----------
   { id: 'painlimit', topic: 'rehab', keys: ['pain limit', 'pain scale', '3/10', '3 out of 10', 'pain during exercise', 'traffic light', 'pain rule', 'how much pain', 'okay to feel pain'],
-    a: 'During rehab exercise, pain up to your limit (usually 3/10) is fine if it settles by the next morning. A bit above it: keep the load the same. Much higher, or worse next morning: drop the load.',
-    src: 'Pain-monitoring model used in tendon and knee rehab (Silbernagel 2007); Shred painLight rule', from: 'js/rehab.js', strength: 'moderate' },
+    a: 'Some mild pain during rehab exercise is okay if it settles by the next morning: that is how tissues get stronger. If it flares or is worse the next day, ease off.',
+    more: 'Complete rest weakens tissue; the right amount of load rebuilds it.',
+    src: 'Pain-monitoring model (Silbernagel 2007)', strength: 'moderate' },
   { id: 'phases', topic: 'rehab', keys: ['rehab phases', 'next phase', 'move to phase', 'progress rehab', 'why can\'t i progress', 'phase checks', 'criteria'],
-    a: 'You move to the next phase when its checks are met (pain, daily activities score, strength or range), not just by time. Each phase also has a minimum number of weeks.',
-    src: 'Criteria-based progression, per programme in js/rehab.js (each programme cites its guideline)', from: 'js/rehab.js', strength: 'moderate' },
+    a: 'You move on when your body is ready, not just when time passes: less pain, better daily function, more strength. That keeps setbacks rare.',
+    src: 'Criteria-based rehab guidelines', strength: 'moderate' },
   { id: 'persistent', topic: 'rehab', keys: ['persistent pain', 'chronic pain', 'pain for months', 'quota', 'graded activity', 'hurt does not mean harm'],
-    a: 'For pain over 3 months, progress follows a planned amount of activity, not pain on the day. Only a flare that\'s still there the next morning changes the plan.',
-    src: 'NICE NG59 (graded activity); NICE NG193', from: 'js/rehab.js', strength: 'moderate' },
+    a: 'With pain that has lasted over 3 months, how much it hurts on the day is a poor guide to harm. Building activity step by step, to plan, works better than going by pain.',
+    src: 'NICE NG59 (graded activity); NICE NG193', strength: 'moderate' },
   { id: 'triage', topic: 'rehab', keys: ['safety questions', 'triage', 'red flags', 'why so many questions', 'screening questions', 'rehab questions'],
-    a: 'Before a programme the app asks safety questions: emergency signs send you to urgent care, others to a doctor or physio first. Only then does exercise start.',
-    src: 'GIRFT cauda equina pathway (2023); NICE NG59; ASAS inflammatory back pain criteria', from: 'js/rehab.js', strength: 'strong' },
-  // ---------- Supplements without a guide() item ----------
+    a: 'The safety questions make sure exercise is the right start for you, and that anything needing a doctor is seen first.',
+    src: 'NICE NG59; GIRFT cauda equina pathway (2023)', strength: 'strong' },
+  // ---------- Supplements ----------
   { id: 'vitd', topic: 'supplements', keys: ['vitamin d', 'vit d', 'd3'],
-    a: 'Vitamin D3 is 1,000–2,000 IU a day with a fatty meal; low levels are very common in the UAE and Pakistan. Don\'t go above 4,000 IU unless your doctor says so.',
-    src: 'EFSA 2012; IOM 2011 (upper level 4,000 IU)', from: 'js/supplements.js', strength: 'moderate' },
+    a: 'Low vitamin D is very common in the UAE and Pakistan, even with the sun. The usual amount is 1,000–2,000 IU a day with a meal; don\'t go above 4,000 IU unless your doctor says so.',
+    more: 'A blood test tells you your level, so you know whether you need it.',
+    src: 'EFSA 2012; IOM 2011', strength: 'moderate' },
   { id: 'omega3', topic: 'supplements', keys: ['omega 3', 'omega-3', 'fish oil', 'algae oil'],
-    a: 'Omega-3 is 500 mg to 1 g of EPA + DHA a day, only if you eat oily fish less than twice a week. Ask a doctor first if you take blood thinners.',
-    src: 'EFSA (250 mg minimum EPA + DHA)', from: 'js/supplements.js', strength: 'moderate' },
+    a: 'Two oily-fish meals a week cover your omega-3. If you eat less fish, 500 mg to 1 g of EPA + DHA a day fills the gap; ask your doctor first if you take blood thinners.',
+    src: 'EFSA', strength: 'moderate' },
   { id: 'whey', topic: 'supplements', keys: ['whey', 'protein powder', 'protein shake', 'spiked protein', 'protein spiking'],
-    a: 'A 25–30 g shake only when food falls short of your protein target; food first. Buy third-party tested powders: in India, about 1 in 2 whey powders tested were spiked.',
-    src: 'ISSN (Jäger 2017); Philips 2025, Medicine 104(46):e45970 (34 powders tested in India)', from: 'js/supplements.js', strength: 'strong' },
+    a: 'A shake is just convenient protein for days food falls short. Buy third-party tested powders: in India, about 1 in 2 whey powders tested were spiked.',
+    src: 'ISSN (Jäger 2017); Philips 2025, Medicine 104(46):e45970 (34 powders tested in India)', strength: 'strong' },
   { id: 'huberman', topic: 'supplements', keys: ['huberman', 'sleep stack', 'apigenin', 'magnesium threonate'],
-    a: 'Huberman\'s sleep stack (magnesium threonate, theanine, apigenin) did no better than placebo in a 2026 trial, so the app leaves apigenin out.',
-    src: 'RCT, PMID 42829807', from: 'js/supplements.js', strength: 'moderate' },
-  // ---------- Longevity, fitness age, bloods ----------
+    a: 'The popular sleep stack (magnesium threonate, theanine, apigenin) did no better than placebo in a 2026 trial, so it isn\'t worth the money.',
+    src: 'RCT, PMID 42829807', strength: 'moderate' },
+  // ---------- Longevity and bloods ----------
   { id: 'fitage', topic: 'longevity', keys: ['fitness age', 'vo2', 'vo2max', 'hunt', 'how is fitness age'],
-    a: 'Fitness Age estimates your aerobic fitness from age, waist, resting pulse and activity, then shows the age whose healthy average matches it. It describes fitness today; it is not a lifespan prediction.',
-    src: 'HUNT non-exercise model (Nauman 2017); Aspenes 2011, PLOS ONE (HUNT 3 norms)', from: 'js/fitnessage.js', strength: 'moderate' },
+    a: 'Fitness Age compares your aerobic fitness with healthy people of each age. It describes your fitness today, not how long you will live, and it improves with training.',
+    more: 'Aerobic fitness is one of the strongest health markers in research, which is why it is worth tracking.',
+    src: 'HUNT fitness study (Nauman 2017); Aspenes 2011', strength: 'moderate' },
   { id: 'healthspan', topic: 'longevity', keys: ['healthspan', 'longevity score', 'longevity tests', 'why these tests', 'healthspan score'],
-    a: 'The Healthspan score combines simple tests with strong population research: fitness, push-ups, sit-and-rise, one-leg stand, steps, waist and resting pulse. It describes fitness today, not your lifespan or a risk figure.',
-    src: 'Kodama 2009, JAMA; Brito/Araújo 2014; Araújo 2022, BJSM; Paluch 2022 (weights are provisional)', from: 'js/longevity.js', strength: 'moderate' },
+    a: 'These simple tests (fitness, push-ups, sit-and-rise, balance, steps, waist, resting pulse) are linked to long-term health in large studies. They show where to focus, not your lifespan.',
+    src: 'Kodama 2009, JAMA; Brito/Araújo 2014; Araújo 2022, BJSM; Paluch 2022', strength: 'moderate' },
   { id: 'bloodsrule', topic: 'bloods', keys: ['blood test range', 'blood results', 'lab range', 'reference range', 'my bloods', 'blood marker', 'why typical range'],
-    a: 'Each result is compared with your lab\'s own range when you enter it (labs differ), otherwise with a typical adult range. The app only says within, above or below, worth discussing with your doctor; it never names a condition.',
-    src: 'General adult reference ranges (provisional until the clinical team approves them)', from: 'js/bloods.js', strength: 'none' },
+    a: 'Each result is compared with your lab\'s own range, since labs differ. Anything outside it is worth a chat with your doctor; it isn\'t a diagnosis.',
+    src: null, strength: 'none' },
   // ---------- Brain ----------
   { id: 'active', topic: 'brain', keys: ['active trial', 'speed flash', 'speed training', 'dementia', 'brain training work', 'processing speed', 'booster'],
-    a: 'Speed Flash is modelled on the speed task from the ACTIVE trial (adults 65+). With booster sessions about 25% fewer people were diagnosed with dementia over 20 years, but that came from a secondary analysis and the trial sessions were much longer.',
-    src: 'Coe 2026 (doi 10.1002/trc2.70197); Dickens 2026 (doi 10.1002/trc2.70280)', from: 'js/brain.js', strength: 'limited' },
+    a: 'Speed Flash is modelled on the speed task from the ACTIVE trial in adults 65+. With booster sessions, about 25% fewer people were diagnosed with dementia over 20 years, though that came from a secondary analysis.',
+    src: 'Coe 2026 (doi 10.1002/trc2.70197); Dickens 2026 (doi 10.1002/trc2.70280)', strength: 'limited' },
   { id: 'lancet', topic: 'brain', keys: ['lancet', 'lancet 2024', 'risk factors', 'brain health', 'protect my brain', '14 factors', 'hearing'],
-    a: 'The Lancet Commission 2024 lists 14 changeable factors linked to dementia, such as inactivity, hearing loss, high blood pressure and loneliness. It\'s observational, so the app counts exercise, sleep and people as brain habits, not as protection.',
-    src: 'Livingston et al., Lancet Commission 2024 (observational)', from: 'js/brain.js', strength: 'moderate' },
+    a: 'The Lancet Commission 2024 lists 14 changeable factors linked to dementia, such as inactivity, hearing loss, high blood pressure and loneliness. Exercise, sleep and time with people are the habits with the best support.',
+    src: 'Livingston et al., Lancet Commission 2024 (observational)', strength: 'moderate' },
   { id: 'brainGames', topic: 'brain', keys: ['brain games', 'do brain games work', 'lumosity', 'n-back', 'reaction games'],
-    a: 'Brain games make you better at the game itself, rarely at anything else. They\'re in the app because they\'re fun, not as brain protection.',
-    src: 'Simons et al. 2016; Melby-Lervåg 2016', from: 'js/brain.js', strength: 'strong' },
+    a: 'Brain games make you better at the game itself, rarely at anything else. Enjoy them, but exercise and sleep do more for your brain.',
+    src: 'Simons et al. 2016; Melby-Lervåg 2016', strength: 'strong' },
   // ---------- Cycle ----------
   { id: 'cyclephase', topic: 'cycle', keys: ['cycle phase', 'cycle syncing', 'luteal', 'follicular', 'train by cycle', 'period training', 'phase adjustment', 'cycle training', 'ovulation'],
-    a: 'The app doesn\'t change training or food by cycle phase: dates alone can\'t show when ovulation happened, and the evidence for phase-based training is weak. Train by how you feel that day.',
-    src: 'Shred cycle rules: no phase is guessed from dates alone (js/cycle/phase.js)', from: 'js/cycle/phase.js', strength: 'limited' },
+    a: 'Your plan doesn\'t change by cycle phase: research on phase-based training shows small, unclear effects, and timing varies a lot between women. Train by how you feel each day.',
+    more: 'If a day feels heavy, go lighter; if you feel strong, go for it. Your own pattern matters more than the calendar.',
+    src: 'McNulty 2020 meta-analysis', strength: 'limited' },
   { id: 'cyclepredict', topic: 'cycle', keys: ['period prediction', 'next period', 'how accurate period', 'predict period'],
-    a: 'The next period is the median of your last 6 cycles, with a range set by your own variability. On real data it was off by about 2 days on average.',
-    src: 'Marquette dataset, 159 women, 1,637 cycles (docs/ACCURACY-AUDIT.md §3.8); Bull 2019', from: 'js/cycle/predict.js', strength: 'moderate' },
+    a: 'Predictions come from your own past cycles, and a range shows the uncertainty. From dates alone they are usually within a couple of days.',
+    src: 'Bull 2019 (600,000 cycles)', strength: 'moderate' },
   // ---------- Posture and camera ----------
   { id: 'posture', topic: 'posture', keys: ['posture', 'posture check', 'uneven shoulders', 'hip tilt', 'forward head', 'rounded shoulders', 'body scan', 'knees inward'],
-    a: 'The posture check flags shoulder or hip tilt over 3°, knees drifting in, head forward, or rounded shoulders, from one relaxed photo. It\'s a snapshot for choosing exercises, not a diagnosis, and front-view angles are only rough.',
-    src: 'Front-view 2D angles are poor vs 3D (PMID 32066107); thresholds are Shred defaults (js/bodyscan.js)', from: 'js/bodyscan.js', strength: 'limited' },
+    a: 'The posture photo shows how you stand at rest, so your exercises can target any imbalance. It is a training guide, not a diagnosis, and posture changes through the day.',
+    src: null, strength: 'limited' },
   { id: 'camera', topic: 'camera', keys: ['camera accuracy', 'how accurate camera', 'rep counting accurate', 'camera angles', 'form check accurate', 'mediapipe', 'is the camera right'],
-    a: 'Phone cameras count reps well (about 97% in research) and side-view hip and knee angles are the most reliable. Front-view and rotation angles are rough, so the app uses them as checks, not measurements.',
-    src: 'Sousa 2026 (doi 10.3390/jfmk11020162); Scataglini 2024 meta-analysis; Asaeda 2024', from: 'SCIENCE.md (Camera accuracy)', strength: 'moderate' },
+    a: 'Phone cameras count reps well (about 97% in research), and side-on hip and knee angles are the most reliable. Front-view angles are rough, so take those cues as a heads-up.',
+    more: 'Film side-on, in good light, with your whole body in frame for the best read.',
+    src: 'Sousa 2026 (doi 10.3390/jfmk11020162); Scataglini 2024 meta-analysis', strength: 'moderate' },
   { id: 'limb', topic: 'camera', keys: ['phone on leg', 'phone on limb', 'sensor angle', 'goniometer'],
-    a: 'With the phone strapped to your limb, its sensors measure joint angles about as well as a physio\'s goniometer (within 2–4°).',
-    src: 'Knee ICC 0.75–0.95 (PMID 38812867); PMID 38714213', from: 'js/limb.js', strength: 'moderate' },
-  { id: 'audit', topic: 'camera', keys: ['accuracy audit', 'how accurate is the app', 'validated', 'is this validated', 'accuracy'],
-    a: 'An audit compared each part of the app with a lab, a physio and a dietitian. Rep counting and the phone-on-limb sensor are close to par; camera angles, jump height and pulse figures aren\'t validated on real people yet.',
-    src: 'Shred accuracy audit, 3 Dec 2026 (docs/ACCURACY-AUDIT.md)', from: 'docs/ACCURACY-AUDIT.md', strength: 'none' },
+    a: 'With the phone strapped to your limb, its sensors measure joint angles about as well as a physio\'s goniometer.',
+    src: 'PMID 38812867; PMID 38714213', strength: 'moderate' },
+  { id: 'audit', topic: 'camera', keys: ['how accurate is the app', 'validated', 'is this validated', 'accuracy', 'how accurate'],
+    a: 'Rep counting and side-on joint angles are reliable. Front-view angles, jump height and phone pulse are estimates, and we say so when a number is one.',
+    src: null, strength: 'none' },
   { id: 'hr', topic: 'camera', keys: ['heart rate camera', 'pulse camera', 'finger pulse', 'hrv accurate', 'body check accurate'],
-    a: 'Fingertip pulse apps are usually within 2–4.5 beats of an ECG at rest, less reliable with an irregular rhythm. Shred\'s own reading hasn\'t been validated yet, and it never checks for heart conditions.',
-    src: 'Coppetti 2017 (PMID 28464700); Plews 2017 (PMID 28290720)', from: 'js/hr.js', strength: 'moderate' },
+    a: 'Fingertip pulse readings are usually within a few beats of an ECG at rest, less so with an irregular rhythm. Take it as an estimate; it doesn\'t check for heart conditions.',
+    src: 'Coppetti 2017 (PMID 28464700); Plews 2017 (PMID 28290720)', strength: 'moderate' },
 ];
 
 /* ---------- Generated entries ---------- */
 // Rehab programmes: the module's own "about" and "evidence" strings.
 const fromRehab = () => CONDITIONS.filter(c => c.evidence).map(c => ({
   id: `rehab:${c.id}`, topic: 'rehab', keys: [c.name.toLowerCase().replace(/\s*\(.*?\)/g, ''), ...(c.name.match(/\(([^)]+)\)/)?.[1] ? [c.name.match(/\(([^)]+)\)/)[1].toLowerCase()] : []), `${c.area.toLowerCase()} rehab`],
-  a: `${first(c.about, 2)} Pain limit ${c.painLimit}/10, ${c.phases?.length || 0} phases.`, src: first(c.evidence), from: 'js/rehab.js', strength: 'moderate',
+  a: first(c.about, 2), src: first(c.evidence), from: 'js/rehab.js', strength: 'moderate',
 }));
 // Athlete blocks: name, emphasis and the block's own reason.
 const fromBlocks = () => Object.entries(BLOCKS).map(([id, b]) => ({
   id: `block:${id}`, topic: 'athletes', keys: [b.name.toLowerCase(), `${b.name.toLowerCase()} block`, `${b.name.toLowerCase()} phase`],
   a: `${b.name} (${b.weeks[0]}–${b.weeks[1]} weeks): ${b.emphasis.toLowerCase()}. ${b.why}`,
-  src: { taper: 'Bosquet 2007 meta-analysis', maintain: 'Rønnestad 2011 (small study)' }[id] || 'Shred periodisation spec (docs/research/athlete-periodisation-2026-11-29.md)',
+  src: { taper: 'Bosquet 2007 meta-analysis', maintain: 'Rønnestad 2011 (small study)' }[id] || 'Sports-science periodisation research',
   from: 'js/periodise.js', strength: id === 'taper' ? 'strong' : 'moderate',
 }));
 // Longevity tests: each with the population study the module cites for it.
@@ -187,7 +205,7 @@ const rng = (m, sex) => { const t = Array.isArray(m.typical) ? m.typical : m.typ
 const fromBloods = () => MARKERS.map(m => ({
   id: `blood:${m.id}`, topic: 'bloods', keys: [m.name.toLowerCase().replace(/\s*\(.*?\)/, ''), m.id],
   a: `${m.name}: the app compares it with your lab's range first, otherwise a typical adult range of ${Array.isArray(m.typical) ? rng(m) : `${rng(m, 'male')} (men), ${rng(m, 'female')} (women)`} ${m.units[0]}. Outside it means worth discussing with your doctor, not a diagnosis.`,
-  src: 'General adult reference ranges (provisional until the clinical team approves them)', from: 'js/bloods.js', strength: 'none',
+  src: 'General adult reference ranges', from: 'js/bloods.js', strength: 'none',
 }));
 // Brain lab: each drill's own honest claim.
 const fromLab = () => LAB.map(g => ({ id: `lab:${g.id}`, topic: 'brain', keys: [g.name.toLowerCase()], a: g.claim,
@@ -245,9 +263,11 @@ export function rank(text, { limit = 3 } = {}) {
 /** The one best entry, or null when nothing in the app's rules answers it. */
 export function best(text) { const r = rank(text, { limit: 1 }); return r[0]?.e || null; }
 
-const STRENGTH = { strong: 'Strong evidence.', moderate: 'Moderate evidence.', limited: 'Limited evidence.', none: 'A Shred rule, not a trial result.' };
+const STRENGTH = { strong: 'Strong evidence.', moderate: 'Moderate evidence.', limited: 'Limited evidence.', none: '' };
 /** Muhammad's short answer with its source. */
-export function answerText(e) { return `${e.a}\nSource: ${e.src}. ${STRENGTH[e.strength] || ''}`.trim(); }
+export function answerText(e) { return e.src ? `${e.a}\nSource: ${e.src}. ${STRENGTH[e.strength] || ''}`.trim() : e.a; }
+/** What a client may never see: how the app works inside (QK, 2026-12-03). */
+export const LEAKS = /js\/|docs\/|\.md\b|\bShred (rule|spec)|provisional|kcal per kg|threshold|algorithm|the app starts|scoring weight/i;
 export const NO_EVIDENCE = {
   en: 'I don\'t have evidence on file for that, so I won\'t guess. QK can look into it.',
   roman: 'Is ke bare mein mere paas koi evidence nahi hai, is liye andaza nahi lagaun ga. QK dekh lein ge.',
@@ -256,5 +276,5 @@ export const NO_EVIDENCE = {
 /** For the online model: the most relevant entries as grounding text, each with its source to cite. */
 export function grounding(text, limit = 4) {
   const r = rank(text, { limit });
-  return r.length ? r.map(({ e }) => `- ${e.a} [Source: ${e.src}. Evidence: ${e.strength}]`).join('\n') : '';
+  return r.length ? r.map(({ e }) => `- ${e.a}${e.more ? ' ' + e.more : ''} [Source: ${e.src || 'coaching practice'}. Evidence: ${e.strength}]`).join('\n') : '';
 }

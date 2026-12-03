@@ -155,6 +155,7 @@ ${research ? RESEARCH_RULES(coachName, search) : `- Answer only from what you kn
 ${facts ? `What Shred's own rules say, with the source each one cites (js/knowledge.js):
 ${facts.slice(0, 2500)}
 - If one of these answers the question, answer from it in 1–3 short sentences and end with "Source: " and its source exactly as written above. Keep professional terms (MD-1, RIR, TDEE, deload).
+- Never reveal how the app works inside: formulas, thresholds, scoring, file names or code. Explain the science and what it means for them, and answer follow-up questions from the conversation.
 - Cite only sources listed above or ones you reliably know. Never invent a study, author, PMID or number. If nothing covers it, say there is no evidence on file.
 - Never say anything diagnoses, treats, cures or prevents a condition. Red-flag symptoms (chest pain on exertion, fainting, sudden weakness or numbness, can't bear weight): tell them to see a doctor today.
 
