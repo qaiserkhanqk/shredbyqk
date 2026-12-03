@@ -13,8 +13,8 @@ The app works today with no server: everything stays on the phone. The server ad
 | Coach dashboard (`coach.html`): see clients, send cheers, edit plans | Supabase |
 | Chat with QK, and Muhammad answering open questions | Supabase + AI key + the server running |
 | Muhammad's science-backed answers with sources (supplements, trends, research) | AI key from Google Gemini or Anthropic Claude (these two can search the web) |
-| Food from a photo | AI key + the server running |
-| Meal descriptions the phone could not understand | AI key + the server running |
+| Food from a photo | Supabase + a Gemini key (runs as a Supabase Edge Function: `supabase/README.md` step 9) |
+| Meal descriptions the phone could not understand | Supabase + a Gemini key (same Edge Function) |
 | Notifications when the app is closed (check-ins, Friday weekend question, evening check-in, comeback message) | Supabase + push keys + GitHub secrets |
 | Muhammad speaking in QK's own voice for open answers | ElevenLabs (optional; the recorded Studio lines need no server) |
 | Wider packaged-food search | FatSecret (optional) |
@@ -42,7 +42,8 @@ The app works today with no server: everything stays on the phone. The server ad
 | `PUSH.vapidPublicKey` | `node tools/webpush.mjs keys` (the public one) |
 | `CHAT.endpoint` | the server's address + `/chat` (leave empty to use the photo server's address) |
 
-Also set `PHOTO_CONFIG.endpoint` in `js/foodphoto.js` to the server's address + `/food-vision`.
+Food photos need no app setting: with `CLOUD` set, the app uses the Supabase Edge Function `food-vision`.
+The Gemini key goes in **Supabase → Edge Functions → Secrets** as `GEMINI_API_KEY` (step 9 of `supabase/README.md`).
 
 **On the server (secret, never in the app or the repository)**
 

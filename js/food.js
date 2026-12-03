@@ -832,7 +832,7 @@ async function runPhoto(file, hint = null) {
     } };
     renderReview();
   } catch (err) {
-    const why = { 'no-endpoint': 'Photo recognition isn’t switched on yet.', offline: 'You’re offline, and reading a photo needs the internet. Search or say what you ate instead: that works without a signal.', busy: 'Lots of people are snapping right now (or today’s free photo limit is used up). Try again later, or search or say what you ate.' }[err.message] || 'Check your connection and try again, or search for the dish.';
+    const why = { 'no-endpoint': 'Photo recognition isn’t switched on yet.', 'sign-in': 'Reading photos needs you signed in to Shred (Me → Your coach). Until then, search or say what you ate.', offline: 'You’re offline, and reading a photo needs the internet. Search or say what you ate instead: that works without a signal.', busy: 'Lots of people are snapping right now (or today’s free photo limit is used up). Try again later, or search or say what you ate.' }[err.message] || 'Check your connection and try again, or search for the dish.';
     box.innerHTML = `<div class="card stack"><b>Couldn’t read the photo</b><p class="muted small" style="margin:0">${esc(why)}</p><div class="btn-row"><button type="button" class="ghost" id="snapSearch">Search instead</button></div></div>`;
   }
   function place(r) {

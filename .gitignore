@@ -10,3 +10,8 @@ tests/load/tokens.json
 
 # Every case from the scenario matrix (regenerate with: node tools/matrix.mjs)
 docs/scenarios/matrix/*.csv
+
+# Edge Function secrets for local runs (the Gemini key): never commit
+supabase/functions/.env
+supabase/.env
+.env

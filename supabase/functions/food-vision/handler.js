@@ -1,0 +1,129 @@
+// Food photo, meal text and menu board → Google Gemini, run as a Supabase Edge Function next to the app's database.
+// The Gemini key lives only in this function's secrets (`supabase secrets set GEMINI_API_KEY=...`), never in the app.
+// Plain JavaScript with web-standard APIs only, so the same code runs on Supabase (Deno) and in the Node tests.
+//
+//   POST /functions/v1/food-vision        { image, samples: 'fast'|'refine'|'auto', hint, plateCm, usual } → { samples, refine? }
+//   POST /functions/v1/food-vision/text   { text }        → { samples }
+//   POST /functions/v1/food-vision/menu   { image, item } → { name, kcal }
+//
+// Every call needs a signed-in client's Supabase token (Authorization: Bearer ...), so only your clients can spend
+// your Gemini quota. Errors never pass Google's text (or the key) back to the phone.
+import CATALOGUE from '../_shared/catalogue.js';
+import { STATIC_PHOTO, PHOTO_CONTEXT, STATIC_TEXT, TEXT_CONTEXT, thinkingConfig, geminiRequest, geminiAnswer, photoInputs, isPhoto, imageOf, menuPrompt, cleanMenu, checkAnswer, sureEnough } from '../_shared/foodvision.js';
+
+const IDS = CATALOGUE.map(c => c.id);
+const MAX_BODY = 1.5e6; // a 640 px photo is ~100 KB
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const json = (status, obj, extra = {}) => new Response(JSON.stringify(obj), { status, headers: { ...CORS, 'content-type': 'application/json', ...extra } });
+
+/**
+ * env(name) → value; fetch: the network (a fake one in tests); now: the clock.
+ * Returns (Request) → Promise<Response>.
+ */
+export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
+  const MODEL = env('GEMINI_MODEL') || 'gemini-3.8-flash';
+  const FAST = env('FAST_MODEL') ?? 'gemini-3.1-flash-lite';
+  const THINKING = env('GEMINI_THINKING') || 'off';
+  const PER_MIN = +env('RATE_PER_MIN') || 20;
+  const authUrl = (env('SUPABASE_URL') || '').replace(/\/$/, '');
+  let publishable = env('SUPABASE_ANON_KEY') || '';
+  try { publishable = JSON.parse(env('SUPABASE_PUBLISHABLE_KEYS') || '{}').default || publishable; } catch {}
+
+  // Who is asking: a real signed-in client, checked with Supabase Auth (cached 10 minutes per token).
+  const seen = new Map();
+  async function caller(req) {
+    const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!token || !authUrl) return null;
+    const hit = seen.get(token);
+    if (hit && hit.until > now()) return hit.id;
+    try {
+      const r = await fetch(`${authUrl}/auth/v1/user`, { headers: { apikey: publishable, authorization: `Bearer ${token}` } });
+      if (!r.ok) return null;
+      const id = (await r.json())?.id; if (!id) return null;
+      seen.set(token, { id, until: now() + 10 * 60e3 }); if (seen.size > 5000) seen.delete(seen.keys().next().value);
+      return id;
+    } catch { return null; }
+  }
+  // At most PER_MIN requests a minute per client on this worker (Gemini's own quota is the hard stop behind it).
+  const hits = new Map();
+  function allow(who) {
+    const list = (hits.get(who) || []).filter(t => t > now() - 60e3);
+    if (list.length >= PER_MIN) { hits.set(who, list); return false; }
+    list.push(now()); hits.set(who, list); return true;
+  }
+
+  async function gemini(model, body, timeoutMs) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
+      body: JSON.stringify(body), ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
+    });
+    if (!r.ok) {
+      const text = await r.text().catch(() => ''), e = new Error(`gemini ${r.status}`); e.status = r.status;
+      const d = text.match(/retryDelay"?:\s*"?(\d+)s/); e.retryAfter = d ? +d[1] : 0;
+      console.error(`gemini ${model} ${r.status}: ${text.slice(0, 200)}`); // to the function's logs only
+      throw e;
+    }
+    return geminiAnswer(await r.json()).answer;
+  }
+  // One answer from one model: one retry for a brief overload, then the fast model stands in for the main one
+  // (free-tier quotas are per model, so the other one may still have room).
+  async function askOne(job, model, timeoutMs = 30e3, fallback = true) {
+    const body = geminiRequest({ ...job, ids: IDS, thinking: thinkingConfig(model, THINKING) });
+    for (let i = 0; ; i++) {
+      try { return checkAnswer(await gemini(model, body, timeoutMs), IDS); }
+      catch (e) {
+        const retry = [500, 502, 503, 504].includes(e.status) || (e.status === 429 && e.retryAfter <= 3);
+        if (i === 0 && retry) { await sleep(e.retryAfter ? e.retryAfter * 1000 : 600); continue; }
+        if (fallback && FAST && model !== FAST && [429, 500, 503].includes(e.status)) return askOne(job, FAST, timeoutMs, false);
+        throw e;
+      }
+    }
+  }
+  async function photo(q) {
+    const job = { stat: STATIC_PHOTO(CATALOGUE), text: PHOTO_CONTEXT(photoInputs(q)), image: q.image };
+    const samples = ['fast', 'refine', 'auto'].includes(q.samples) ? q.samples : 'auto';
+    if (samples === 'fast') { // one quick answer; the app asks 'refine' in the background when it's unsure
+      const a = await (FAST ? askOne(job, FAST, 12e3).catch(() => askOne(job, MODEL, 30e3, false)) : askOne(job, MODEL));
+      return { samples: [a], refine: !sureEnough(a) };
+    }
+    const many = async k => (await Promise.allSettled(Array.from({ length: k }, () => askOne(job, MODEL)))).filter(s => s.status === 'fulfilled' && s.value).map(s => s.value);
+    let out = await many(samples === 'refine' ? 2 : 1);
+    if (samples === 'auto' && !(out.length && sureEnough(out[0]))) out = [...out, ...await many(2)];
+    if (!out.length) { const e = new Error('no answers'); e.status = 502; throw e; }
+    return { samples: out };
+  }
+  async function text(q) {
+    if (typeof q.text !== 'string' || !q.text.trim()) throw Object.assign(new Error('bad request'), { bad: true });
+    return { samples: [await askOne({ stat: STATIC_TEXT(CATALOGUE), text: TEXT_CONTEXT(q.text.slice(0, 300)) }, MODEL)] };
+  }
+  async function menu(q) {
+    const item = typeof q.item === 'string' ? q.item.slice(0, 80) : '', { mime, data } = imageOf(q.image);
+    const body = { contents: [{ role: 'user', parts: [{ text: menuPrompt(item) }, { inline_data: { mime_type: mime, data } }] }], generationConfig: { responseMimeType: 'application/json' } };
+    return cleanMenu(await gemini(FAST || MODEL, body, 20e3), item);
+  }
+
+  return async function handle(req) {
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (req.method !== 'POST') return json(405, { error: 'post only' });
+    if (!env('GEMINI_API_KEY')) return json(503, { error: 'not configured' });
+    const len = +req.headers.get('content-length') || 0;
+    if (len > MAX_BODY) return json(413, { error: 'too big' });
+    const who = await caller(req);
+    if (!who) return json(401, { error: 'sign in' });
+    if (!allow(who)) return json(429, { error: 'busy' }, { 'Retry-After': '30' });
+    const raw = await req.text();
+    if (raw.length > MAX_BODY) return json(413, { error: 'too big' });
+    let q; try { q = JSON.parse(raw); } catch { return json(400, { error: 'bad request' }); }
+    if (!q || typeof q !== 'object') return json(400, { error: 'bad request' });
+    const route = new URL(req.url).pathname.replace(/\/+$/, '').split('/').pop();
+    try {
+      if (route === 'text') return json(200, await text(q));
+      if (!isPhoto(q.image)) return json(400, { error: 'bad request' });
+      return json(200, route === 'menu' ? await menu(q) : await photo(q));
+    } catch (e) {
+      if (e.bad) return json(400, { error: 'bad request' });
+      const limited = e.status === 429 || e.status === 503;
+      return limited ? json(503, { error: 'busy' }, { 'Retry-After': '10' }) : json(502, { error: 'failed' });
+    }
+  };
+}

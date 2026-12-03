@@ -12,12 +12,13 @@
 //   - results are cached by a hash of the image, so the same photo always returns the same answer
 //   - the user confirms who cooked it, the one thing a camera can't see, and the app remembers it per dish
 import { DISHES, DISH, estimateDish } from './nutrition.js';
+import { CLOUD } from './cloud-config.js';
 
 export const PHOTO_CONFIG = {
-  // ⚠️ HOSTING DECISION PENDING (QK). Photo reading uses Google Gemini through tools/food-vision-server.mjs, which
-  // holds the Gemini key in its own environment. The key must NEVER go in this file, the app bundle or any web JS:
-  // anything shipped to a phone can be read out of it. Once the server runs somewhere, put its address here,
-  // e.g. 'https://<host>/food-vision'. Empty = Snap stays hidden and people search or say their food instead.
+  // Photo reading uses Google Gemini through the Supabase Edge Function supabase/functions/food-vision (QK's choice,
+  // 2026-12-03), which holds the Gemini key in its own secrets. The key must NEVER go in this file, the app bundle or
+  // any web JS: anything shipped to a phone can be read out of it. With the Supabase project set in js/cloud-config.js
+  // the address is filled in below; '' here means that. Set it only to use another server (tools/food-vision-server.mjs).
   endpoint: '',
   // Optional live fallback search (FatSecret) on the same server, e.g. 'https://your-server/food-search'.
   searchEndpoint: '',
@@ -27,6 +28,12 @@ export const PHOTO_CONFIG = {
   // Set by the app when the client is signed in: the server can require it (tools/food-vision-server.mjs).
   getToken: () => null, // smaller uploads faster on mobile data; plenty to count rotis and read a plate
 };
+
+// No address set but the Supabase project is: use its food-vision Edge Function.
+if (!PHOTO_CONFIG.endpoint && CLOUD.url && CLOUD.anonKey) PHOTO_CONFIG.endpoint = CLOUD.url.replace(/\/$/, '') + '/functions/v1/food-vision';
+const onSupabase = () => /\/functions\/v1\/food-vision$/.test(PHOTO_CONFIG.endpoint);
+/** Where meal text and menu photos go: /food-vision/text on Supabase, /food-text on the Node server. */
+export const routeFor = name => onSupabase() ? `${PHOTO_CONFIG.endpoint}/${name}` : PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-' + name);
 
 // The catalogue the model must choose from, with what one serving means, so portions come back in our units.
 export const catalogue = () => DISHES.map(d => ({ id: d.id, name: d.name, serving: `1 ${d.serve} ≈ ${d.cooked} g` }));
@@ -103,10 +110,10 @@ function writeCache(hash, result) {
 async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   for (let attempt = 0; ; attempt++) {
     const token = PHOTO_CONFIG.getToken?.();
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(onSupabase() && CLOUD.anonKey ? { apikey: CLOUD.anonKey } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
     if (r.ok) return r;
     if (r.status === 503 && attempt === 0) { await wait(Math.min(12, +r.headers.get('Retry-After') || 5) * 1000 * (0.8 + Math.random() * 0.4)); continue; }
-    throw new Error(r.status === 503 ? 'busy' : 'server ' + r.status);
+    throw new Error(r.status === 503 || r.status === 429 ? 'busy' : r.status === 401 ? 'sign-in' : 'server ' + r.status);
   }
 }
 
@@ -161,12 +168,12 @@ export function imageQuality(pixels, w, h) {
 export async function readMenuKcal(file, item) {
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl } = await prepareImage(file);
-  const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, item });
+  const r = await postBusyAware(routeFor('menu'), { image: dataUrl, item });
   return r.json();
 }
 export async function askText(text) {
   if (!PHOTO_CONFIG.endpoint || !text.trim()) return [];
-  const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-text'), { text });
+  const r = await postBusyAware(routeFor('text'), { text });
   return consensus((await r.json()).samples).items.filter(i => i.dish);
 }
 
