@@ -730,25 +730,57 @@ export function maintenance(p) {
     : bmr * ({ low: 1.375, mid: 1.55, high: 1.725 }[p.activity] || 1.55)) * adapt;
   return { bmr, tdee, adapt };
 }
+// Who never gets a calorie deficit, whatever they chose (accuracy audit, 2026-12-03): under 18s are still growing and
+// adult equations and deficits don't apply (Lloyd 2014; eating-disorder risk); BMI under 18.5 is already underweight
+// (WHO); pregnancy and breastfeeding need a doctor or midwife, not a cut. They eat at maintenance, with a reason shown.
+export const DEFICIT_HELD = Object.freeze({
+  under18: 'Under 18 your body is still growing, so the app keeps you at maintenance and focuses on training and good food. If weight worries you, talk to a parent or your doctor.',
+  underweight: 'Your weight is already below the healthy range for your height, so the app won\'t set a calorie cut. Please talk to your doctor before trying to lose weight.',
+  pregnant: 'In pregnancy and while breastfeeding, the app doesn\'t set a calorie cut. Your doctor or midwife decides what you need.',
+  break: 'Diet break: eating at maintenance until it ends.',
+});
+export function deficitHeld(p = {}, now = Date.now()) {
+  const a = +p.age, w = +p.weightKg, hM = +p.heightCm / 100;
+  if (a && a < 18) return 'under18';
+  if (w && hM && w / (hM * hM) < 18.5) return 'underweight';
+  if ((p.healthFlags || []).includes('pregnant') || p.pregnant === true) return 'pregnant';
+  if (+p.dietBreak?.until > now) return 'break';
+  return null;
+}
+/** The food goal the numbers actually use: "lose" turns into "maintain" when a deficit is held back (see above). */
+export function effectiveGoal(p = {}, now = Date.now()) {
+  const g = dietGoal(p);
+  return g === 'lose' && deficitHeld(p, now) ? 'maintain' : g;
+}
+/** Daily calories before check-in adjustments and the safety floor. js/adapt.js uses the same base. */
+export function baseKcal(p, tdee, now = Date.now()) {
+  const dg = effectiveGoal(p, now), goal = { lose: -0.2, maintain: 0, gain: 0.1 }[dg];
+  // A dated weight goal (js/goalweight.js) sets its own daily deficit in place of the usual 20%; the floor still holds.
+  const gp = dg === 'lose' && p.goalPlan?.deficit > 0 ? p.goalPlan : null;
+  return gp ? tdee - gp.deficit : tdee * (1 + goal);
+}
 export function targets(p) {
   const m = maintenance(p); if (!m) return null;
   const w = +p.weightKg, { bmr, tdee } = m;
-  // A planned diet break (js/heavier.js) is eaten at maintenance until its end date.
-  const dg = +p.dietBreak?.until > Date.now() && dietGoal(p) === 'lose' ? 'maintain' : dietGoal(p), goal = { lose: -0.2, maintain: 0, gain: 0.1 }[dg];
+  // A planned diet break (js/heavier.js) is eaten at maintenance until its end date; so are the groups in DEFICIT_HELD.
+  const dg = effectiveGoal(p), dgChosen = dietGoal(p);
+  const held = dgChosen === 'lose' ? deficitHeld(p) : null;
   // kcalAdjust comes from the two-weekly check-ins (js/adapt.js): bodies adapt, so targets move with the scale.
+  // When a cut is held back, a negative adjustment can't sneak one back in.
+  const adj = held && held !== 'break' ? Math.max(0, +p.kcalAdjust || 0) : (+p.kcalAdjust || 0);
   // Safety floor: 90% of resting burn, and never under 1,500 (men) / 1,200 (women) kcal.
   const floor = kcalFloor(p.sex, bmr);
-  // A dated weight goal (js/goalweight.js) sets its own daily deficit in place of the usual 20%; the floor still holds.
-  const gp = dg === 'lose' && p.goalPlan?.deficit > 0 ? p.goalPlan : null;
-  const kcal = Math.max(Math.round(floor / 10) * 10, Math.round(((gp ? tdee - gp.deficit : tdee * (1 + goal)) + (+p.kcalAdjust || 0)) / 10) * 10);
+  const kcal = Math.max(Math.round(floor / 10) * 10, Math.round((baseKcal(p, tdee) + adj) / 10) * 10);
   // Protein per kg uses a reference weight when BMI is over 30: at 130 kg, 2 g/kg of total weight would be 260 g,
   // far more than the lean mass needs. Reference = weight at BMI 25 plus 40% of the excess. Also never over 35% of kcal.
   const hM = +p.heightCm / 100, bmi = hM ? w / (hM * hM) : 0;
   const refW = bmi > 30 ? 25 * hM * hM + 0.4 * (w - 25 * hM * hM) : w;
-  const protein = Math.round(Math.min(refW * (dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), kcal * 0.35 / 4)); // recomposition: high protein at maintenance (Barakat 2020)
+  // Kidney disease: no high-protein target. The general adult amount (0.8 g/kg) only; the kidney doctor sets the real number.
+  const kidney = (p.healthFlags || []).includes('kidney');
+  const protein = Math.round(Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), kcal * 0.35 / 4)); // recomposition: high protein at maintenance (Barakat 2020)
   const fat = Math.round(kcal * 0.27 / 9);
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-  return { kcal, protein, fat, carbs, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10 };
+  return { kcal, protein, fat, carbs, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}) };
 }
 
 const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };

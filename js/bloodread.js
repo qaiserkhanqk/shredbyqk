@@ -35,6 +35,11 @@ const UNITS = [
 const num = s => parseFloat(String(s).replace(/,/g, ''));
 const NUMBER = /(\d{1,5}(?:[.,]\d+)?)/g;
 
+/** The unit printed right after the result (up to the next number), so "18 ng/mL (45 nmol/L)" reads as ng/mL. */
+function unitAfter(text, at, m) {
+  const seg = text.slice(at).replace(/^\d{1,5}(?:[.,]\d+)?/, '').split(/\d/)[0];
+  return unitIn(seg, m);
+}
 function unitIn(text, m) {
   for (const [re, u] of UNITS) if (re.test(text) && m.units.includes(u)) return u;
   // Ferritin's ng/mL is the same number as µg/L.
@@ -75,7 +80,8 @@ export function readReport(lines = []) {
         .filter(n => !(range && n.at >= range.at)) // numbers inside the range aren't the result
         .filter(n => !(m.id === 'b12' && n.v === 12) && !(m.id === 'hba1c' && n.v === 1) && !(m.id === 'vitd' && n.v === 25) && !(m.id === 'egfr' && n.v === 1.73));
       if (!nums.length) { unreadable.push(m.name); continue; }
-      const unit = unitIn(ctx, m) || m.units[0];
+      // Reports often print both units ("18 ng/mL (45 nmol/L)"): take the unit next to the number first.
+      const unit = unitAfter(ctx, nums[0].at, m) || unitIn(ctx, m) || m.units[0];
       const value = nums[0].v;
       const r = readResult({ id: m.id, value, unit, labLow: range?.lo ?? '', labHigh: range?.hi ?? '' });
       if (!r.ok) { unreadable.push(m.name); continue; }

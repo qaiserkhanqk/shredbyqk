@@ -5,7 +5,7 @@
 //  - movement paths: the hands (bar) and hips over the last 3 s, coloured by speed;
 //  - a telemetry strip: the main joint angle over the last 6 s with the rep limits marked;
 //  - a live 3D skeleton from MediaPipe's world landmarks (metres, hip-centred), slowly turning, on a floor grid;
-//  - live numbers: hand (bar) speed in m/s and the left/right knee difference.
+//  - live numbers: hand speed as a share of the session's best (not a bar speed in m/s) and the left/right knee difference.
 // Kinematics only (movement). Forces and muscle loads need several cameras and a musculoskeletal model (OpenCap /
 // OpenSim): not done here. The maths functions are exported and unit tested (tests/prolab.test.mjs).
 import { angle, fromVertical, bestSide, SKELETON } from './angles.js';
@@ -25,6 +25,11 @@ export function handSpeed(prev, cur, dt) {
   if (!prev || !cur || !(dt > 0)) return null;
   const d = i => Math.hypot(cur[i].x - prev[i].x, cur[i].y - prev[i].y, (cur[i].z || 0) - (prev[i].z || 0));
   return (d(15) + d(16)) / 2 / dt;
+}
+/** Hand speed as a share of this session's fastest, for the live readout ("–" until there is a best to compare). */
+export function relSpeed(speed, peak) {
+  if (speed == null || !(peak > 0)) return '–';
+  return `${Math.round(Math.min(1, speed / peak) * 100)}% of best`;
 }
 /** Left/right knee angle difference in degrees (front or side), or null when a leg isn't seen. */
 export function kneeDiff(px) {
@@ -164,8 +169,9 @@ function skeleton3d(ctx, world, t, W, u) {
 }
 function numbers(ctx, n, W, u) {
   const items = [
-    ['BAR SPEED', n.speed == null ? '–' : `${n.speed.toFixed(2)} m/s`],
-    ['PEAK', n.peak ? `${n.peak.toFixed(2)} m/s` : '–'],
+    // Accuracy audit (2026-12-03): wrist speed from one camera's estimated 3D points is not a measured bar speed, and
+    // a number in m/s invites comparison with velocity-trainer zones. Show it only relative to this session's best.
+    ['HAND SPEED', relSpeed(n.speed, n.peak)],
     ['KNEE L/R', n.knee == null ? '–' : `${Math.round(n.knee)}°`],
   ];
   const w = 150 * u, h = 22 * u, x0 = W - w - 12 * u; let y = 60 * u + 190 * u + 10 * u;

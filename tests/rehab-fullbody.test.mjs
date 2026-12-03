@@ -88,7 +88,7 @@ section('Wording', () => {
 
 // ---------------- 3. Red flags route to the right level ----------------
 section('Red flags', () => {
-  const level = (cond, re, opts) => { const qs = [...COND[cond].flags, ...GENERAL_FLAGS]; const hit = qs.filter(f => re.test(f.q)); if (!hit.length) return 'NO SUCH QUESTION'; return triage(qs.map(f => ({ yes: re.test(f.q), level: f.level, unchecked: f.unchecked })), opts); };
+  const level = (cond, re, opts) => { const qs = [...COND[cond].flags, ...GENERAL_FLAGS]; const hit = qs.filter(f => re.test(f.q)); if (!hit.length) return 'NO SUCH QUESTION'; return triage(qs.map(f => ({ ...f, yes: re.test(f.q) })), opts); };
   check('back: urine or bowel change → emergency', level('lbp', /passing urine/) === 'emergency');
   check('back: saddle numbness or sexual change → emergency', level('lbp', /genitals or back passage.*sexual function/) === 'emergency');
   check('back: the first back question is an emergency one (the browser test answers yes to it)', COND.lbp.flags[0].level === 'emergency' && /bladder|bowel/.test(COND.lbp.flags[0].q));
@@ -100,13 +100,13 @@ section('Red flags', () => {
   check('a 2-week referral still applies to someone already diagnosed', triage([{ yes: true, level: 'soon' }], { diagnosed: true }) === 'soon');
   check('every flag level has advice', ['emergency', 'urgent', 'soon', 'assess'].every(l => R.FLAG_ADVICE[l]?.title && R.FLAG_ADVICE[l].text));
   check('the same back questions cover sciatica, stenosis, high hamstring, bone health and pelvis', ['sciatica', 'stenosis', 'proxHamstring', 'boneHealth', 'pelvicGirdle'].every(id => level(id, /passing urine/) === 'emergency'));
-  check('neck: trauma → emergency for an unassessed injury', level('neck', /fall, crash or blow to the head/) === 'emergency' && level('neck', /fall, crash or blow to the head/, { diagnosed: true }) === null);
+  check('neck: trauma → emergency, even after a self-reported diagnosis; skipped only once a clinician confirms it', level('neck', /fall, crash or blow to the head/) === 'emergency' && level('neck', /fall, crash or blow to the head/, { diagnosed: true }) === 'emergency' && level('neck', /fall, crash or blow to the head/, { diagnosed: true, confirmed: true }) === null);
   check('neck: spinal cord signs → urgent, on every neck and upper-back programme', ['neck', 'neckHeadache', 'cervicalRadic', 'whiplash', 'thoracic'].every(id => level(id, /Clumsy hands/) === 'urgent' && level(id, /Arm weakness that is getting worse/) === 'urgent'));
   check('headache: thunderclap and neurological signs → emergency', level('neckHeadache', /worst within a minute/) === 'emergency' && level('neckHeadache', /speech or vision changes/) === 'emergency');
   check('headache: new after 50, or worse lying down → urgent; changed pattern → assess', level('neckHeadache', /after age 50/) === 'urgent' && level('neckHeadache', /worse lying down/) === 'urgent' && level('neckHeadache', /pattern that has clearly changed/) === 'assess');
   check('whiplash: C-spine rule item → urgent', level('whiplash', /65 or older.*45°/) === 'urgent');
   check('upper back: chest symptoms → emergency', level('thoracic', /breathlessness, chest tightness/) === 'emergency');
-  check('wrist: scaphoid tenderness → urgent (not for an already assessed injury)', level('wristSprain', /base of the thumb/) === 'urgent' && level('wristSprain', /base of the thumb/, { diagnosed: true }) === null);
+  check('wrist: scaphoid tenderness → urgent, even after a self-reported diagnosis; skipped once a clinician confirms it', level('wristSprain', /base of the thumb/) === 'urgent' && level('wristSprain', /base of the thumb/, { diagnosed: true }) === 'urgent' && level('wristSprain', /base of the thumb/, { diagnosed: true, confirmed: true }) === null);
   check('wrist: deformity and infection → emergency; constant numbness → assess', level('wristSprain', /out of shape/) === 'emergency' && level('carpalTunnel', /cut or bite/) === 'emergency' && level('carpalTunnel', /Constant numbness/) === 'assess');
   check('knee: Ottawa knee items (55+, 4 steps, kneecap, fibula head, 90° bend) → urgent', level('pfp', /55 or older.*4 steps.*kneecap.*outside just below the knee.*right angle/) === 'urgent');
   check('ankle: Ottawa ankle wording (back edge or tip, lower 6 cm) and midfoot item → urgent', level('ankleSprain', /back edge or tip of either ankle bone \(the lower 6 cm\)/) === 'urgent' && level('ankleSprain', /outside middle of the foot.*inside top of the foot/) === 'urgent');

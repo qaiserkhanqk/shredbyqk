@@ -35,6 +35,8 @@ export const GENERAL_FLAGS = [
 
 const DVT = { q: 'Is your calf swollen, hot or tender, especially after surgery, a cast or a long journey?', level: 'emergency', why: 'This can be a blood clot (DVT).' };
 const PE = { q: 'Sudden breathlessness, chest pain or coughing up blood, especially since surgery or a spell of not moving much?', level: 'emergency', why: 'This can be a blood clot in the lung.' };
+// Osteoarthritis is only called that at 45 or over (NICE NG226). Younger: find the cause first. A diagnosis skips it.
+const OA_AGE = { q: 'Are you under 45?', level: 'assess', why: 'Under 45, knee or hip pain is less likely to be osteoarthritis, so a physio or doctor should find the cause first.' };
 const WOUND = { q: 'After surgery: fever, or a wound that is red, hot, swelling, leaking or opening?', level: 'urgent', why: 'This can be a wound or joint infection.' };
 
 const R = {
@@ -86,7 +88,8 @@ const R = {
     DVT,
   ],
   knee: [
-    { unchecked: true, q: 'Is your knee locked (you can\'t straighten it), or did it swell up within a few hours of an injury?', level: 'urgent', why: 'A locked knee or fast swelling can mean a ligament, meniscus or bone injury that needs a scan.' },
+    { q: 'Is your knee locked right now (you can\'t straighten it fully)?', level: 'urgent', why: 'A locked knee can mean a torn meniscus is caught in the joint and needs to be seen soon.' },
+    { unchecked: true, coveredByDiagnosis: true, q: 'Did your knee swell up within a few hours of an injury?', level: 'urgent', why: 'Fast swelling can mean a ligament, meniscus or bone injury that needs a scan.' },
     { unchecked: true, q: 'After an injury, any of these: you are 55 or older, you can\'t take 4 steps, it is tender on the kneecap only or on the bony bump on the outside just below the knee, or you can\'t bend the knee to a right angle?', level: 'urgent', why: 'This can be a fracture and needs an X-ray (Ottawa knee rules).' },
     DVT,
   ],
@@ -172,14 +175,64 @@ export const FLAG_ADVICE = Object.fromEntries(['emergency', 'urgent', 'soon', 'a
  * send an UNASSESSED injury to a clinician, so they don't block someone whose injury has already been
  * diagnosed. Symptom flags (bladder changes, DVT, chest pain, fever) always apply.
  */
-export function triage(answers, { diagnosed = false } = {}) {
+export function triage(answers, { diagnosed = false, confirmed = false } = {}) {
   const order = { emergency: 4, urgent: 3, soon: 2, assess: 1 };
+  const groupYes = {};
+  for (const a of answers) if (a.yes && a.group) groupYes[a.group] = (groupYes[a.group] || 0) + 1;
   let worst = null;
   for (const a of answers) {
-    if (!a.yes || (diagnosed && (a.unchecked || a.level === 'assess'))) continue;
+    if (!a.yes || skipWhenDiagnosed(a, { diagnosed, confirmed })) continue;
+    if (a.group && groupYes[a.group] < (GROUP_NEEDS[a.group] || 1)) continue;
     if (!worst || order[a.level] > order[worst]) worst = a.level;
   }
   return worst;
+}
+
+/**
+ * Which "yes" answers a diagnosis lets through (accuracy audit, 2026-12-03).
+ * A diagnosis the person only reports (one tap, nobody checks it) skips the "get it checked first" items and the
+ * injury-history items that the diagnosis itself covers (a fast-swelling knee for a diagnosed ACL). It does NOT skip
+ * the fracture and trauma items at emergency or urgent level (deformed wrist, can't weight-bear, Ottawa rules,
+ * Achilles snap, neck pain after a fall): a sprain diagnosis can miss a scaphoid or ankle fracture, and these are the
+ * items where a miss does harm. A diagnosis marked confirmed by a clinician (clinician mode) keeps the old rule.
+ * Needs physiotherapist sign-off.
+ */
+export function skipWhenDiagnosed(f, { diagnosed = false, confirmed = false } = {}) {
+  if (!diagnosed || f.alwaysAsk) return false;
+  if (f.level === 'assess' || f.coveredByDiagnosis) return true;
+  if (!f.unchecked) return false;
+  return confirmed || !['emergency', 'urgent'].includes(f.level);
+}
+
+// How many "yes" answers a group of questions needs before it counts. Single questions are weak on their own.
+const GROUP_NEEDS = { inflam: 2 };
+
+/**
+ * Inflammatory-arthritis screen, asked for every area and never skipped by a diagnosis. Two or more "yes" answers →
+ * see a doctor within 2 weeks. Built from the EULAR early-arthritis referral signs (Emery 2002, PMID 11874828:
+ * 3+ swollen joints, a positive squeeze test, morning stiffness of 30 minutes or more), NICE NG100 and the ASAS and
+ * Berlin features of inflammatory back pain (PMID 19147614, 16447233). Knee and hip osteoarthritis are only called
+ * that at 45 or over with stiffness of 30 minutes or less (NICE NG226), so stiffness is asked here and age is asked
+ * in the osteoarthritis programmes. Wording and the 2-of-4 rule need rheumatologist sign-off.
+ */
+export const INFLAM_SCREEN = [
+  { group: 'inflam', alwaysAsk: true, q: 'Are your joints or back stiff for more than 30 minutes after you wake up?', level: 'soon', why: 'Long morning stiffness is a sign of joint inflammation rather than wear.' },
+  { group: 'inflam', alwaysAsk: true, q: 'Are three or more joints swollen, or do the same joints hurt on both sides (for example both wrists, or the knuckles of both hands)?', level: 'soon', why: 'Swelling in several joints, or in the hands on both sides, is an early arthritis sign that needs a doctor within weeks.' },
+  { group: 'inflam', alwaysAsk: true, q: 'Do you or a parent, brother or sister have psoriasis, Crohn\'s disease or colitis, an inflamed eye (uveitis), or an inflammatory arthritis?', level: 'soon', why: 'These conditions often run alongside inflammatory arthritis.' },
+  { group: 'inflam', alwaysAsk: true, q: 'Does back or joint pain wake you in the second half of the night and ease once you get up and move?', level: 'soon', why: 'Pain that is worst at rest and better with movement points to inflammation.' },
+];
+
+/** Every question the start-of-programme safety check asks for a programme. */
+export const safetyQuestions = c => [...c.flags, ...GENERAL_FLAGS, ...INFLAM_SCREEN];
+
+/** Result of the safety check: the worst level, and the questions that caused it (to show on the stop screen). */
+export function safetyResult(qs, ans, opts = {}) {
+  const answers = qs.map((f, i) => ({ ...f, yes: !!ans[i] }));
+  const level = triage(answers, opts);
+  const groupYes = {};
+  answers.forEach(a => { if (a.yes && a.group) groupYes[a.group] = (groupYes[a.group] || 0) + 1; });
+  const hits = level ? qs.filter((f, i) => ans[i] && f.level === level && !skipWhenDiagnosed(f, opts) && !(f.group && groupYes[f.group] < (GROUP_NEEDS[f.group] || 1))) : [];
+  return { level, hits };
 }
 
 // ---------------- Pain monitoring ----------------
@@ -463,7 +516,7 @@ export const CONDITIONS = [
         [pain(3), count('slBalance', 30, 'Stand on the sore leg for 30 seconds'), ask('stanceOk', 'Standing on the sore leg for 30 seconds brings on pain of 2/10 or less'), psfs(7)]),
       P('Full function', 4, 'Single-leg strength and return to running.', [['bulgarian', '3×8'], ['singleLegRdl', '3×8'], ['hipThrust', '3×10']], [pain(2), psfs(9)]),
     ] },
-  { id: 'hipOA', name: 'Hip osteoarthritis', area: 'Hip', flags: R.hip, painLimit: 4, tests: ['chairStand30'],
+  { id: 'hipOA', name: 'Hip osteoarthritis', area: 'Hip', flags: [...R.hip, OA_AGE], painLimit: 4, tests: ['chairStand30'],
     about: 'Joint changes that are very common with age. Pain doesn\'t always mean more damage. Guidelines recommend strengthening and staying active first. Tai chi is one option that guidelines support.',
     evidence: 'NICE NG226 (2022): therapeutic exercise for everyone with osteoarthritis (local strengthening plus general aerobic activity) and weight management where relevant; any weight loss helps and more is likely to help more. The 2019 American College of Rheumatology/Arthritis Foundation guideline (Kolasinski et al., Arthritis Care Res 2020) strongly recommends exercise, self-management, tai chi and a walking stick where needed for hip and knee osteoarthritis.',
     education: ['Pain during exercise that settles by the next morning is expected and is not a sign of harm.', 'If you carry extra weight, losing some can ease the load on the joint. Any amount helps. Ask your doctor or a dietitian for support.'],
@@ -519,7 +572,7 @@ export const CONDITIONS = [
     ] },
 
   // ---------- Knee ----------
-  { id: 'kneeOA', name: 'Knee osteoarthritis', area: 'Knee', flags: R.knee, painLimit: 4, tests: ['chairStand30', 'kneeFlexion'],
+  { id: 'kneeOA', name: 'Knee osteoarthritis', area: 'Knee', flags: [...R.knee, OA_AGE], painLimit: 4, tests: ['chairStand30', 'kneeFlexion'],
     about: 'Joint changes that are very common with age. Pain doesn\'t always mean more damage. Guidelines recommend strengthening and staying active first. Tai chi is one option that guidelines support.',
     evidence: 'NICE NG226 (2022): therapeutic exercise for everyone with osteoarthritis (local strengthening plus general aerobic activity) and weight management where relevant; any weight loss helps and more is likely to help more. Arthroscopic washout is not recommended. The 2019 American College of Rheumatology/Arthritis Foundation guideline (Kolasinski et al., Arthritis Care Res 2020) strongly recommends exercise, self-management, tai chi and a walking stick where needed for hip and knee osteoarthritis.',
     education: ['Pain during exercise that settles by the next morning is expected and is not a sign of harm.', 'If you carry extra weight, losing some can ease the load on the joint. Any amount helps. Ask your doctor or a dietitian for support.'],

@@ -1,5 +1,5 @@
 // Pro view maths (js/prolab.js). Run: node tests/prolab.test.mjs
-import { handSpeed, kneeDiff, jointAngles, project } from '../js/prolab.js';
+import { handSpeed, kneeDiff, jointAngles, project, relSpeed } from '../js/prolab.js';
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
 const P = (x, y, v = 1) => ({ x, y, v });
 const body = () => Array.from({ length: 33 }, () => P(0, 0));
@@ -7,6 +7,7 @@ const body = () => Array.from({ length: 33 }, () => P(0, 0));
 const a = body(), b = body(); b[15] = { x: 0.1, y: 0, z: 0 }; b[16] = { x: 0, y: -0.1, z: 0 };
 check('bar speed: 0.1 m in 0.1 s = 1.0 m/s', Math.abs(handSpeed(a, b, 0.1) - 1) < 1e-9, handSpeed(a, b, 0.1));
 check('bar speed: no time passed → no number', handSpeed(a, b, 0) === null);
+check('live readout: hand speed shown as % of best, never m/s', relSpeed(0.5, 1) === '50% of best' && relSpeed(1.2, 1) === '100% of best' && relSpeed(null, 1) === '–' && relSpeed(0.5, 0) === '–');
 // A standing leg (straight) and a bent leg (90°): difference 90°.
 const px = body();
 px[23] = P(100, 100); px[25] = P(100, 200); px[27] = P(100, 300);   // left: straight

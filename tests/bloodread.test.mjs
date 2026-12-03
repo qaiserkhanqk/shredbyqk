@@ -37,5 +37,20 @@ check('creatinine in µmol/L', by(ae, 'creat')?.value === 88 && by(ae, 'creat')?
 const bad = readReport(['Haemoglobin 1410 g/dL', 'Random text 55']);
 check('impossible value refused, nothing invented', !bad.found.length && bad.unreadable.includes('Haemoglobin'), JSON.stringify(bad));
 
+// Reports that print both units on one line (common in the UAE): the unit next to the number wins (accuracy audit, 2026-12-03).
+const dual = readReport([
+  'Vitamin D 18 ng/mL (45 nmol/L)',
+  'Vitamin B12 250 pg/mL (185 pmol/L)',
+  'HbA1c 6.1 % (43 mmol/mol)',
+  'Fasting glucose 99 mg/dL (5.5 mmol/L)',
+  'Testosterone 450 ng/dL (15.6 nmol/L)',
+]);
+check('dual units: vitamin D 18 is ng/mL, not nmol/L', by(dual, 'vitd')?.value === 18 && by(dual, 'vitd')?.unit === 'ng/mL', JSON.stringify(by(dual, 'vitd')));
+check('dual units: B12 250 is pg/mL', by(dual, 'b12')?.value === 250 && by(dual, 'b12')?.unit === 'pg/mL', JSON.stringify(by(dual, 'b12')));
+check('dual units: HbA1c 6.1 % is read', by(dual, 'hba1c')?.value === 6.1 && by(dual, 'hba1c')?.unit === '%', JSON.stringify(dual));
+check('dual units: glucose 99 mg/dL is read', by(dual, 'glucose')?.value === 99 && by(dual, 'glucose')?.unit === 'mg/dL', JSON.stringify(dual));
+check('dual units: testosterone 450 ng/dL is read', by(dual, 'testo')?.value === 450 && by(dual, 'testo')?.unit === 'ng/dL', JSON.stringify(dual));
+check('dual units: nothing left unreadable', !dual.unreadable.length, JSON.stringify(dual.unreadable));
+
 check('follow-up: due after 30 days, not before', followUpDue(Date.now() - 31 * 864e5) && !followUpDue(Date.now() - 10 * 864e5) && !followUpDue(null));
 console.log(fails ? `${fails} FAILED` : 'bloodread: all pass'); if (fails) process.exit(1);

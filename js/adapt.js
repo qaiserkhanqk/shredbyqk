@@ -125,8 +125,8 @@ export function applyChoice({ profile, adapt, decision, choiceId, weight, now = 
     const before = N.targets(profile), m = N.maintenance(profile);
     if (before && m) {
       // The adjustment that puts the target exactly `delta` from where it is now, even if it sat on the safety floor.
-      const goalF = { lose: -0.2, maintain: 0, gain: 0.1 }[N.dietGoal(profile)];
-      profile.kcalAdjust = Math.round(Math.max(-600, Math.min(600, before.kcal + c.delta - m.tdee * (1 + goalF))));
+      // Same base as N.targets (diet break, dated goal plan, held-back cuts), so +100 means +100 (accuracy audit, 2026-12-03).
+      profile.kcalAdjust = Math.round(Math.max(-600, Math.min(600, before.kcal + c.delta - N.baseKcal(profile, m.tdee, now))));
     } else profile.kcalAdjust = Math.max(-600, Math.min(600, (+profile.kcalAdjust || 0) + c.delta));
   }
   if (c.steps) adapt.stepGoal = c.steps;

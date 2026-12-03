@@ -35,7 +35,7 @@ check('triage: all no → clear', triage([{ yes: false, level: 'emergency' }, { 
 check('triage: worst level wins', triage([{ yes: true, level: 'assess' }, { yes: true, level: 'emergency' }, { yes: true, level: 'urgent' }]) === 'emergency');
 {
   const acl = CONDITIONS.find(c => c.id === 'acl'), qs = [...acl.flags, ...GENERAL_FLAGS];
-  const ans = qs.map(f => ({ yes: /fall, crash|swell up within/.test(f.q), level: f.level, unchecked: f.unchecked }));
+  const ans = qs.map(f => ({ ...f, yes: /fall, crash|swell up within/.test(f.q) }));
   check('triage: diagnosed ACL with injury history → not blocked', triage(ans, { diagnosed: true }) === null);
   check('triage: same answers, NOT diagnosed → sent for assessment', triage(ans, { diagnosed: false }) === 'urgent');
   const dvt = qs.map(f => ({ yes: /calf swollen/.test(f.q), level: f.level, unchecked: f.unchecked }));
