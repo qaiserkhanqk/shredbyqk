@@ -9,7 +9,7 @@
 import * as N from './nutrition.js';
 import { hindiToRoman } from './translit.js';
 import { cityOptions } from './cities.js';
-import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal } from './foodphoto.js';
+import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal, reviewRows, editRow, applyReview } from './foodphoto.js';
 import { searchPlaces, allPlaces, itemNutrition, suggestDish } from './menus.js';
 import { weekReport, reportText, waterGoal, dayKey, fmtL, litres, WATER_UNIT_L } from './weekly.js';
 import { parseMeal, looksLikeMeal, bestTranscript, removeRequest } from './foodtext.js';
@@ -56,6 +56,7 @@ let heldMeal = null;
 let wRange = '3m', decision = null; // weight chart range; the check-in being answered
 let planDraft = null; // questionnaire answers being edited, or null when the plan is showing
 let snap = null; // the last photo added: { dataUrl, ids, unsure, unknown, setting }
+let review = null; // a photo read waiting to be checked: { file, hint, r, rows, readId, touched, log(r) }
 let viewDays = 0; // 0 = today, 1 = yesterday… (log and copy earlier days)
 const DAYMS = 864e5;
 const ramadan = () => ramadanOn(ctx.S.profile);
@@ -816,15 +817,23 @@ async function runPhoto(file, hint = null) {
   const readId = uid(); // which read this is: a late double-check of an earlier read must not replace it
   try {
     const r = await recognise(file, { hint, plateCm: +F().plateCm || null, usual: usualDishes() }, better => {
-      // QK's double-check came back. Swap it in only if it differs and they haven't touched the entries.
-      if (snap?.file !== file || snap.readId !== readId || snap.touched || sameRead(snapRead, better)) return;
+      // QK's double-check came back. Still being checked: refresh the list if they haven't edited it.
+      if (review?.readId === readId) { if (!review.touched && !sameRead(review.r, better)) { review.r = better; review.rows = reviewRows(better); renderReview(); } return; }
+      // Already logged: swap it in only if it differs and they haven't touched the entries.
+      if (snap?.file !== file || snap.readId !== readId || snap.touched || snap.reviewed || sameRead(snapRead, better)) return; // what they checked stays
       removeEntries(snap.ids, true); place(better); ctx.toast('QK double-checked your plate and updated it');
     });
     let snapRead = r;
-    if (snap?.file === file) removeEntries(snap.ids, true); // re-reading the same photo with a note replaces the first try
-    place(r);
+    // Cooking, a stall or no food: that card asks first. Everything else: check the list, then log.
+    if (['cooking_or_display', 'not_food'].includes(r.scene) && !snap?.force) return place(r);
+    review = { file, hint, r, rows: reviewRows(r), readId, touched: false, log: checked => {
+      if (snap?.file === file) removeEntries(snap.ids, true); // re-reading the same photo with a note replaces the first try
+      snapRead = checked; place(checked);
+    } };
+    renderReview();
   } catch (err) {
-    box.innerHTML = `<div class="card"><b>Couldn’t read the photo</b><p class="muted small" style="margin:6px 0 0">${esc(err.message === 'no-endpoint' ? 'Photo recognition isn’t switched on yet.' : err.message === 'busy' ? 'Lots of people are snapping right now. Try again in a minute, or say or search what you ate.' : 'Check your connection and try again, or search for the dish.')}</p></div>`;
+    const why = { 'no-endpoint': 'Photo recognition isn’t switched on yet.', offline: 'You’re offline, and reading a photo needs the internet. Search or say what you ate instead: that works without a signal.', busy: 'Lots of people are snapping right now (or today’s free photo limit is used up). Try again later, or search or say what you ate.' }[err.message] || 'Check your connection and try again, or search for the dish.';
+    box.innerHTML = `<div class="card stack"><b>Couldn’t read the photo</b><p class="muted small" style="margin:0">${esc(why)}</p><div class="btn-row"><button type="button" class="ghost" id="snapSearch">Search instead</button></div></div>`;
   }
   function place(r) {
     // Food on a stove or a stall's display isn't a meal yet: don't log it unless the person says so.
@@ -854,11 +863,39 @@ async function runPhoto(file, hint = null) {
     ctx.persist();
     const tot = ids.map(byId).reduce((a, e) => a + e.kcal, 0);
     const share = needsShareCheck(r.scene, ids.map(byId).map(e => ({ kind: N.DISH[e.ref.id].kind, servings: e.opts.servings })), tot);
-    snap = { file, hint, share, dataUrl: r.dataUrl, ids, quality: r.quality, unsure: r.agreement < 0.75 || r.items.some(i => i.confidence < 0.6), unknown: r.items.filter(i => !i.dish).map(i => i.otherName) };
+    snap = { file, hint, share, reviewed: !!r.reviewed, dataUrl: r.dataUrl, ids, quality: r.quality, unsure: r.agreement < 0.75 || r.items.some(i => i.confidence < 0.6), unknown: r.items.filter(i => !i.dish).map(i => i.otherName) };
     snap.refining = !!r.refining; snap.readId = readId;
     renderFood(); renderSnap();
     box.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   }
+}
+/** The photo's foods to check before anything is logged. Every number is an estimate from our dish data. */
+function renderReview() {
+  const box = $('#foodPhotoBox'); if (!review) return;
+  const rows = review.rows, kept = rows.filter(x => x.keep && x.dish), low = kept.reduce((a, x) => a + x.low, 0), high = kept.reduce((a, x) => a + x.high, 0);
+  const total = kept.reduce((a, x) => a + x.kcal, 0);
+  box.hidden = false;
+  box.innerHTML = `<div class="card stack snap-card review-card">
+    <div class="photo-head"><img src="${review.r.dataUrl}" alt="Your photo"><div><span class="eyebrow">Estimate · check before logging</span>
+      <div class="kbig num">≈ ${fmt(total)}<small> kcal</small></div><span class="muted small">Likely ${fmt(low)}–${fmt(high)} kcal. Fix anything QK got wrong.</span></div></div>
+    <div class="list">${rows.map(x => x.dish ? `<div class="row review-row${x.keep ? '' : ' off'}"><div><b>${esc(x.name)}</b>${x.suggested ? ` <span class="ftag">QK’s match for “${esc(x.saidName)}”</span>` : ''}
+        <div class="muted small">≈ ${fmt(x.kcal)} kcal (estimate)</div></div>
+        <div class="stepper" role="group" aria-label="Servings of ${esc(x.name)}"><button type="button" class="ghost" data-rv="${x.key}" data-d="-0.5" aria-label="Less ${esc(x.name)}">−</button><span class="num">${x.servings}</span><button type="button" class="ghost" data-rv="${x.key}" data-d="0.5" aria-label="More ${esc(x.name)}">+</button></div>
+        <button type="button" class="linkbtn del" data-rvkeep="${x.key}" aria-label="${x.keep ? 'Leave out' : 'Put back'} ${esc(x.name)}">${x.keep ? '✕' : '↺'}</button></div>
+      ${x.keep && x.alternative && N.DISH[x.alternative] ? `<button type="button" class="alt-chip" data-rvswap="${x.key}">or ${esc(N.DISH[x.alternative].name)}?</button>` : ''}`
+      : `<div class="row review-row off"><div><b>${esc(x.name)}</b><div class="muted small">Not in QK’s foods yet: search to add it</div></div></div>`).join('')}</div>
+    <p class="muted small" style="margin:0">Calories come from QK’s own recipes for these portions, not from the AI, and are estimates, not exact.</p>
+    <div class="btn-row"><button type="button" class="ghost" id="rvCancel">Cancel</button><button type="button" class="cta" id="rvLog"${kept.length ? '' : ' disabled'}>Log ${kept.length === 1 ? 'this' : `these ${kept.length}`}</button></div></div>`;
+}
+function onReviewClick(e) {
+  if (!review) return false;
+  const set = (key, change) => { review.rows = review.rows.map(x => x.key === key ? editRow(x, change) : x); review.touched = true; renderReview(); };
+  const st = e.target.closest('[data-rv]'); if (st) { const x = review.rows.find(y => y.key === st.dataset.rv); set(x.key, { servings: x.servings + +st.dataset.d }); return true; }
+  const k = e.target.closest('[data-rvkeep]'); if (k) { const x = review.rows.find(y => y.key === k.dataset.rvkeep); set(x.key, { keep: !x.keep }); return true; }
+  const sw = e.target.closest('[data-rvswap]'); if (sw) { set(sw.dataset.rvswap, { swap: true }); return true; }
+  if (e.target.closest('#rvCancel')) { review = null; $('#foodPhotoBox').hidden = true; $('#foodPhotoBox').innerHTML = ''; return true; }
+  if (e.target.closest('#rvLog')) { const v = review; review = null; v.log(applyReview(v.r, v.rows)); return true; }
+  return false;
 }
 // Same dishes and portions? Then the double-check changes nothing on screen.
 const sameRead = (a, b) => JSON.stringify((a?.items || []).map(i => [i.dish, i.servings]).sort()) === JSON.stringify((b?.items || []).map(i => [i.dish, i.servings]).sort());
@@ -872,7 +909,7 @@ function renderSnap() {
   const ask = !F().styleAsked && items.some(e => N.DISH[e.ref.id] && N.hasFatChoice(N.DISH[e.ref.id]) && !e.opts.styleKnown);
   box.hidden = false;
   box.innerHTML = `<div class="card stack snap-card">
-    <div class="photo-head"><img src="${snap.dataUrl}" alt="Your meal"><div><span class="eyebrow">${snap.unsure ? 'Added · please check' : 'Added to ' + esc(items[0]?.meal?.toLowerCase() || 'today')}</span><div class="kbig num">${fmt(total)}<small> kcal</small></div>
+    <div class="photo-head"><img src="${snap.dataUrl}" alt="Your meal"><div><span class="eyebrow">${snap.unsure && !snap.reviewed ? 'Added · please check' : 'Added to ' + esc(items[0]?.meal?.toLowerCase() || 'today')}</span><div class="kbig num">≈ ${fmt(total)}<small> kcal · estimate</small></div>
       <span class="muted small">Tap a dish if QK got it wrong.</span></div></div>
     <div class="list">${items.map(e => `<div class="row"><button type="button" class="food-hit" data-sedit="${e.id}"><div><b>${esc(e.name)}</b><div class="muted small">${esc(e.label)}${N.hasFatChoice(N.DISH[e.ref.id]) && !e.opts.styleKnown ? ' (guess)' : ''}</div></div><span class="r data">${fmt(e.kcal)}</span></button>
       <button type="button" class="linkbtn del" data-sdel="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button></div>
@@ -886,6 +923,8 @@ function renderSnap() {
     <div class="btn-row"><button type="button" class="ghost" id="snapUndo">${tr('Undo')}</button><button type="button" class="ghost" id="snapDone">${tr('Done')}</button></div></div>`;
 }
 function onSnapClick(e) {
+  if (onReviewClick(e)) return;
+  if (e.target.closest('#snapSearch')) { $('#foodPhotoBox').hidden = true; $('#foodSearch').focus(); return; }
   if (e.target.closest('#snapCancel')) { pendingPhoto = null; $('#foodPhotoBox').hidden = true; return; }
   if (e.target.closest('#snapForce') && pendingPhoto) { const p = pendingPhoto; pendingPhoto = null; snap = { force: true, file: null }; return runPhoto(p.file, p.hint); }
   if (!snap) return;

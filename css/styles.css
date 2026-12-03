@@ -822,6 +822,9 @@ button.row.food-hit { padding: 11px 0; }
 .ur .eyebrow { text-transform: none; font-size: .8rem; }
 .ur .display { line-height: 1.6; }
 .ur .num, .ur .data, .ur .kbig { font-family: var(--f-display); direction: ltr; unicode-bidi: isolate; }
+.review-row .stepper { grid-template-columns: 36px 28px 36px; gap: 4px; }
+.review-row .stepper button { width: 36px; height: 36px; font-size: 1.1rem; }
+.review-row.off { opacity: .5; }
 .alt-chip { align-self: flex-start; margin: -4px 0 8px; border: 1px dashed var(--z2); background: none; color: var(--z2); border-radius: 99px; padding: 4px 10px; font: 600 .78rem var(--f-body); cursor: pointer; }
 .snap-note { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .snap-note input { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 12px; color: var(--text); min-width: 0; }
