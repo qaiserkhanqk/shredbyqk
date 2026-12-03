@@ -404,6 +404,7 @@ async function runWorker({ from, to, js, stories }) {
 
   const add = (dim, val, m, v) => { if (v == null || Number.isNaN(v)) return; const g = ((agg.groups[dim] ||= {})[val] ||= {}); const s = (g[m] ||= { sum: 0, n: 0 }); s.sum += v; s.n++; };
   for (let i = from; i < to; i++) {
+    if ((i - from) % 5000 === 4999) parentPort?.postMessage({ progress: 5000 });
     const u = person(i); let r;
     try { r = simulate(u); } catch (e) { note(agg.find, 'Crash in the app code', `${e.message} ${JSON.stringify(u)} ${e.stack?.split('\n')[1] || ''}`); continue; }
     if (!r) continue;
@@ -443,9 +444,12 @@ if (isMainThread) {
   const N = +arg('--n', 800000), W = Math.max(1, Math.min(+arg('--workers', cpus().length), N)), js = resolve(arg('--js', resolve(ROOT, 'js')));
   const t0 = Date.now(), per = Math.ceil(N / W);
   console.log(`Simulating ${N.toLocaleString('en-GB')} people for 26 weeks on ${W} threads (modules: ${js})`);
+  let done = 0, shown = 0; // progress: one line per 5% (long runs take hours on a hot laptop)
   const parts = await Promise.all(Array.from({ length: W }, (_, k) => new Promise((ok, bad) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: { from: k * per, to: Math.min(N, (k + 1) * per), js, stories: k === 0 } });
-    w.on('message', ok); w.on('error', bad);
+    w.on('message', m => { if (!m?.progress) return ok(m); done += m.progress; const pc = Math.floor(done / N * 20) * 5;
+      if (pc > shown) { shown = pc; const s = (Date.now() - t0) / 1000; console.log(`${pc}% (${done.toLocaleString('en-GB')}) after ${Math.round(s / 60)} min, about ${Math.round(s / done * (N - done) / 60)} min to go`); } });
+    w.on('error', bad);
   })));
   const R = merge(parts); R.ms = Date.now() - t0; R.n = N; R.js = js;
   const out = resolve(ROOT, 'docs/scenarios/six-month'); mkdirSync(out, { recursive: true });
