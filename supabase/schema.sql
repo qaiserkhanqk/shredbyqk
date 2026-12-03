@@ -429,3 +429,7 @@ create policy "coach owns lab tests" on public.lab_tests for all
 -- 2026-11-29: the coach can message groups (women, men, by main focus). The client's own sign-up answers.
 alter table public.profiles add column if not exists sex text check (sex in ('male', 'female'));
 alter table public.profiles add column if not exists area text check (area in ('physical', 'mental', 'rehab', 'performance'));
+
+-- 2026-12-03: age in whole years, from the client's own profile. Muhammad (online) needs it to address them in Urdu:
+-- "aap" for women, men over 30 and anyone unknown; "tum/tu" only for men 30 or under (QK's rule).
+alter table public.profiles add column if not exists age smallint check (age between 13 and 100);
