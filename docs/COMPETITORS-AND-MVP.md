@@ -121,7 +121,7 @@ All four need the server, so the server is part of the MVP.
 
 | Feature | Why |
 |---|---|
-| **Rehab area, camera movement check, clinician mode** | D-013 is open: it probably needs registration as a medical device. The simulation also found that rehab rightly blocks food cuts and extra steps, but then nobody is told, so injured clients gain weight unchecked (34,294 check-ins with nothing to offer in 40,000 people; a 16-year-old in the walk-through gained 13.7%), and 1,726 of 10,991 rehab plans got stuck in phase 1 because a camera or strength test was never done. Rehab is the biggest legal and product risk. |
+| **Rehab area, camera movement check, clinician mode** | D-013 is open: it probably needs registration as a medical device. The simulation also found that rehab rightly blocks food cuts and extra steps, but then nobody is told, so injured clients gain weight unchecked (686,626 check-ins with nothing to offer in 800,000 people; a 16-year-old in the walk-through gained 12.3%), and 34,633 of 219,801 rehab plans got stuck in phase 1 because a camera or strength test was never done. Rehab is the biggest legal and product risk. |
 | Athlete Combine, biomechanics lab, gait | Impressive, unvalidated (no accuracy study), and an accuracy claim invites the same trouble WHOOP had. |
 | Skin, Qur'an reader, report builder | Off-mission for a coaching client. |
 | Gen Z slang mode as the default for low mood | It sends "Trust the process, king. 👑" in reply to "I'm so depressed, nothing is working". Keep the slang for hype, never for low mood. |

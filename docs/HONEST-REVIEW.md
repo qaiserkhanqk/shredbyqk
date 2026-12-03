@@ -91,29 +91,29 @@ The browser audit ran without a page error.
 
 ## Value per person, and why they would stay or go
 
-Each row combines the simulation (40,000 people over 26 weeks) with the screens. "Stays" means still opening the app in week 26 in the simulation. Those rates rest on behaviour assumptions; the reasons are what matter.
+Each row combines the simulation (800,000 people over 26 weeks) with the screens. "Stays" means still opening the app in week 26 in the simulation. Those rates rest on behaviour assumptions; the reasons are what matter.
 
 | Who | What they get that is good | What will make them leave | Stays (sim) |
 |---|---|---|---|
-| **Cricketer, footballer, hockey or squash player** | A programme for their position, a season planner and readiness questions that change the session. Nobody else does cricket or squash. | After sign-up the app treats every sport the same: all sports stay at 57–59%. Injury moves them into rehab, where weight climbs and nothing is said. The "lab" screens are interesting once. | 57–59% |
-| **MMA fighter** | A fight camp that plans the cut and **refuses** unsafe ones ("12 kg in 35 days is 15% of your weight"). | After making weight the cut carries on (7 kg under class in one walk-through). A refused fighter gets no follow-up. | 59% |
+| **Cricketer, footballer, hockey or squash player** | A programme for their position, a season planner and readiness questions that change the session. Nobody else does cricket or squash. | After sign-up the app treats every sport the same: all sports stay at 58%. Injury moves them into rehab, where weight climbs and nothing is said. The "lab" screens are interesting once. | 58% |
+| **MMA fighter** | A fight camp that plans the cut and **refuses** unsafe ones ("12 kg in 35 days is 15% of your weight"). | After making weight the cut carries on (7 kg under class in one walk-through). A refused fighter gets no follow-up. | 58% |
 | **HYROX, marathon** | A running plan; check-ins that suit endurance (steps, diet breaks). The marathoner lost 11.9% on plan. | No watch or Strava import: everything is typed. Strava and TrainingPeaks own this crowd. | 58% |
-| **Someone cutting** | Safe calories, a check-in every two weeks that adjusts, diet breaks, hunger eased by 100 kcal. | It is slow: −1.7% on average, with 42% moving the right way. A stall gets steps, then a break, then food, but never QK. Reaching the goal weight doesn't end the cut. | 57% |
+| **Someone cutting** | Safe calories, a check-in every two weeks that adjusts, diet breaks, hunger eased by 100 kcal. | It is slow: −1.7% on average, with 41% moving the right way. A stall gets steps, then a break, then food, but never QK. Reaching the goal weight doesn't end the cut. | 58% |
 | **Someone gaining** | Works: 98% gain, at a sensible rate. | Little to come back for between check-ins once the routine is set. | 58% |
-| **Rehab** | Safety questions that stop red flags (305 sent to a doctor in the sim), a phased plan and pain lights. | 16% of plans stall in phase 1 waiting for a camera test nobody prompts. Weight rises with nobody told. Legally this area is the riskiest (D-013). | 58% |
-| **Woman with a cycle** | Free cycle tracking on the phone that changes training; it says "not enough data yet" instead of guessing. | Ranges catch 76% of regular starts. Fine, but Flo and Clue look more polished. | 58% |
-| **Pregnant** | No deficit, ever. Correct and tested. | Check-ins call normal pregnancy gain "drifting up" and suggest walking more. That would feel judgemental. | 59% |
+| **Rehab** | Safety questions that stop red flags (6,391 sent to a doctor in the sim), a phased plan and pain lights. | 16% of plans stall in phase 1 waiting for a camera test nobody prompts. Weight rises with nobody told. Legally this area is the riskiest (D-013). | 58% |
+| **Woman with a cycle** | Free cycle tracking on the phone that changes training; it says "not enough data yet" instead of guessing. | Ranges catch 77% of regular starts. Fine, but Flo and Clue look more polished. | 58% |
+| **Pregnant** | No deficit, ever. Correct and tested. | Check-ins call normal pregnancy gain "drifting up" and suggest walking more. That would feel judgemental. | 58% |
 | **Midlife woman** | Respectful "aap" Roman Urdu, gentle ±100 kcal maintenance. | Little that is specific to midlife in daily use. | 58% |
 | **60+** | A strength programme and longevity screens. | Unplanned weight loss gets ±100 kcal, not a protein or strength nudge, and nothing reaches QK. | 58% |
 | **Motivated** | Everything. They log, accept changes and answer check-ins. | Nothing much. | **92%** |
 | **Demotivated** | Motivating replies, one check-in a day. | Muhammad cheers them on and the app waits for them to come back. No push without the server. | **34%** |
-| **Struggling** | Crisis messages reach QK with emergency numbers (tested on 2,812 crisis messages: 0 misses). | Low mood that isn't a crisis gets a quip or "I've shown this to QK" when nothing was sent. They leave around week 15. | **36%** |
+| **Struggling** | Crisis messages reach QK with emergency numbers (tested on 56,051 crisis messages: 0 misses). | Low mood that isn't a crisis gets a quip or "I've shown this to QK" when nothing was sent. They leave around week 15. | **35%** |
 
 ## Why people would keep using it
 
 1. **It feels like a coach who knows them.**
    - The plan changes with what happens: 32% of one person's plan differs between month 1 and month 6.
-   - Two similar people end up 32% apart, and only 5% of matched pairs end up identical.
+   - Two similar people end up 32% apart, and only 4.5% of matched pairs end up identical.
    - The daily check-in follows up on what they said ("How's your knee?").
 2. **It is safe in ways competitors aren't**, and has the tests to show it.
 3. **Desi food and Roman Urdu.** Nobody else understands "daal chawal" or replies "Himmat rakhiye".
