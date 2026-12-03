@@ -101,6 +101,8 @@ async function tap(sel, waitMs = 350) {
   const ok = await run(q => { const el = document.querySelector(q); if (!el) return false; el.scrollIntoView({ block: 'center' }); return true; }, sel);
   if (!ok) throw new Error(`no element ${sel}`);
   await sleep(120);
+  // The self-test found WebDriver taps don't deliver a click on this iOS version: click by script (logged).
+  if (tapEvents.length && !tapEvents.includes('click')) { fallbacks.push(`${sel} (taps don't click on this iOS)`); await run(q => document.querySelector(q).click(), sel); await sleep(waitMs); return; }
   const { [EL]: id } = await wd('POST', s('/element'), { using: 'css selector', value: sel });
   try { await wd('POST', s(`/element/${id}/click`), {}); }
   catch (e) {
@@ -136,8 +138,17 @@ async function openCycle({ flags, consent = true } = {}) {
   await goCycle(true);
   if (consent) { await checkBox('#cyAgree'); await tap('[data-act=consent]', 500); await waitFor(() => exists('#cyLog'), 5000); }
 }
+// The 2026-11-28 sign-up: name → focus → goal → about you → height & weight → activity → plan.
+async function finishSignup({ area = 'physical', goal = 'lose' } = {}) {
+  if (!(await visible('#welcomeBtn'))) return;
+  await tap('#welcomeBtn', 300); await tap(`[data-area=${area}]`, 300);
+  if (area === 'physical') await tap(`[data-goal=${goal}]`, 300);
+  await tap('#aboutNext', 300);
+  await fill('#obHeightCm', '175'); await fill('#obWeight', '78'); await tap('#obBodyNext', 300);
+  await tap('[data-steps=active]', 400); await tap('#obMindSkip', 300); await tap('#obDone', 600);
+}
 async function goCycle(welcome = false) {
-  if (welcome || await visible('#welcomeBtn')) await tap('#welcomeBtn', 300);
+  if (welcome || await visible('#welcomeBtn')) await finishSignup();
   await goTool('cycle', 600);
 }
 // Opens a tool screen the way a finger would: a visible [data-go=id] tile is tapped; if the tile is not on screen
@@ -150,11 +161,116 @@ async function goTool(id, waitMs = 500) {
   if (await visible('[data-go=body]') && id !== 'body') { await tap('[data-go=body]', 300); if (await visible(sel)) return tap(sel, waitMs); }
   fallbacks.push(`${sel} (tile not on screen)`); await run(q => document.querySelector(q).click(), sel); await sleep(waitMs);
 }
+// Performance lab (3D biomechanics) and Injury rehab, worked through on the phone, with screenshots for the owner.
+const SHOTS = process.env.SHOTS_DIR || 'docs/test-logs/ios-shots';
+async function shot(name) { try { fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(await wd('GET', s('/screenshot')), 'base64')); } catch (e) { say(`note screenshot ${name} failed: ${e.message}`); } }
+async function labRehab() {
+  section('Performance lab (3D biomechanics) on the iPhone');
+  await resetSite(); await navigate(APP, 'lab'); await waitFor(() => exists('#welcomeBtn'), 15000);
+  await finishSignup({ area: 'performance' }); await sleep(1200);
+  check('athlete sign-up: the sport picker opens by itself', await run(() => [...document.querySelectorAll('.sheet-wrap')].some(x => !x.hidden)));
+  await shot('lab-0-athlete-sport');
+  await run(() => document.querySelectorAll('.sheet-wrap').forEach(x => { x.hidden = true; }));
+  await goTool('lab', 600);
+  check('lab: filming guide and 4 camera slots', (await count$('.lab-cams input[type=file]')) === 4 && /not 3D/.test(await text('#lab')));
+  await run(() => window.scrollTo(0, 0)); await shot('lab-1-setup');
+  await tap('#labDemo', 800);
+  await waitFor(() => visible('#labResult'), 30000);
+  const lt = await text('#labResult');
+  check('lab demo: cameras synced by the movement', /Synced by the movement/.test(lt), lt.slice(0, 200));
+  check('lab demo: 3D measurements (knee bend, hips, trunk)', /Knee bend/.test(lt) && (await count$('#labTable .lab-row:not(.head)')) >= 5, `${await count$('#labTable .lab-row:not(.head)')} rows`);
+  check('lab demo: what QK found (flags) in plain words', (await text('#labFlags')).trim().length > 20, (await text('#labFlags')).slice(0, 200));
+  const drawn = () => run(() => { const c = document.querySelector('#labCanvas'); if (!c || !c.width) return null; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 997) h = (h * 31 + d[i]) >>> 0; return d.some(x => x) ? h : null; });
+  const f1 = await drawn();
+  check('lab demo: 3D skeleton drawn on the phone', f1 != null);
+  await run(() => document.querySelector('#labResult').scrollIntoView({ block: 'start' })); await shot('lab-2-3d-result');
+  await fill('#labScrub', '60'); await sleep(400);
+  const f2 = await drawn();
+  check('lab demo: scrubbing moves the skeleton (a different frame)', f2 != null && f2 !== f1);
+  // Turn the 3D view: a drag on the canvas.
+  await run(() => { const c = document.querySelector('#labCanvas'); c.setPointerCapture = () => {}; /* a scripted pointer can't be captured */ const r = c.getBoundingClientRect(), mk = (t, x) => new PointerEvent(t, { bubbles: true, clientX: r.left + x, clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'touch', isPrimary: true });
+    c.dispatchEvent(mk('pointerdown', r.width * 0.3)); c.dispatchEvent(mk('pointermove', r.width * 0.55)); c.dispatchEvent(mk('pointermove', r.width * 0.8)); c.dispatchEvent(mk('pointerup', r.width * 0.8)); });
+  await sleep(300);
+  const f3 = await drawn();
+  check('lab demo: dragging turns the 3D view', f3 != null && f3 !== f2);
+  await shot('lab-3-turned');
+  await run(() => document.querySelector('#labFlags').scrollIntoView({ block: 'start' })); await shot('lab-4-findings');
+  check('lab demo: saved to the athlete history without any video', await run(() => { const l = JSON.parse(localStorage.getItem('shred_qk_v1') || '{}').lab || []; return l.length >= 1 && !('frames' in l[l.length - 1]); }));
+
+  section('Athlete Combine on the iPhone');
+  await goTool('combine', 600);
+  check('combine: the tests are listed', (await text('#combineRoot')).trim().length > 40, (await text('#combineRoot')).slice(0, 160));
+  await run(() => window.scrollTo(0, 0)); await shot('combine-1');
+
+  section('Injury rehab on the iPhone');
+  await goTool('rehab', 600);
+  await tap('[data-area=Knee]', 300); await tap('[data-cond=pfp]', 500);
+  await shot('rehab-1-safety');
+  const rows = await count$('#flagList .flag-q');
+  check('rehab: safety check questions first', rows >= 3, `${rows} questions`);
+  await run(() => { for (const r of document.querySelectorAll('#flagList .flag-q')) { const dx = r.getAttribute('data-i') === 'dx'; r.querySelector(dx ? '[data-v="1"]' : '[data-v="0"]').click(); } });
+  await tap('#safetyGo', 500);
+  check('rehab: movement check after the safety check', /Step 2 of 3/.test(await text('#rsheetBody')));
+  await fill('#act0', 'Walking downstairs'); await tap('#aSettle [data-v=nextDay]', 200); await tap('#seePlan', 500);
+  const plan = await text('#rsheetBody');
+  check('rehab: a phased plan with a gentle start', /Step 3 of 3/.test(plan) && /Gentle start/.test(plan), plan.slice(0, 200));
+  await shot('rehab-2-plan');
+  await tap('#startPlan', 600);
+  check('rehab: programme at phase 1 with exercises', /phase 1 of 3/i.test(await text('#rehabActive')) && (await count$('#rehabActive [data-train]')) >= 4);
+  check('rehab: phase goals listed (what unlocks phase 2)', (await count$('#rehabActive .crit')) >= 3);
+  await run(() => window.scrollTo(0, 0)); await shot('rehab-3-programme');
+  check('rehab: Today now leads with the rehab session', await run(() => { document.querySelector('.tabs [data-tab=today]').click(); return true; }) && /Rehab/.test(await text('#nextCard')), (await text('#nextCard')).slice(0, 120));
+}
 // Every part of the combined app opens on the real iPhone: the screen shows, has content, fits the width,
 // and throws no JavaScript error.
 async function allScreens() {
   await resetSite(); await navigate(APP, 'all screens'); await waitFor(() => exists('#welcomeBtn'), 15000);
-  if (await visible('#welcomeBtn')) await tap('#welcomeBtn', 400);
+  // The sign-up itself, on the phone: every step, the plan, and the result.
+  section('Sign-up journey on the iPhone');
+  await fill('#welcomeName', 'Ali'); await tap('#welcomeBtn', 400);
+  check('sign-up: 4 focus areas', (await count$('#obAreas [data-area]')) === 4);
+  await tap('[data-area=physical]', 400); check('sign-up: 4 physical goals', (await count$('#obGoals [data-goal]')) === 4);
+  await tap('[data-goal=recomp]', 400); check('sign-up: about you, with an age box', await visible('#aboutYears'));
+  await tap('#aboutYou [data-about=gender][data-val=man]', 300); await fill('#aboutYears', '30'); await tap('#aboutNext', 400);
+  check('sign-up: height and weight with unit switches', await visible('[data-hu=ftin]') && await visible('[data-wu=lb]'));
+  await tap('[data-hu=ftin]', 200); await fill('#obHeightFt', '5'); await fill('#obHeightIn', '10'); await tap('[data-wu=lb]', 200); await fill('#obWeight', '170'); await tap('#obBodyNext', 400);
+  check('sign-up: 5 step bands plus "Not sure"', (await count$('#obSteps [data-steps]')) === 6);
+  await tap('[data-steps=very]', 600);
+  check('sign-up: sleep and stress, 1 to 10', (await count$('#obSleep [data-sleep]')) === 10 && (await count$('#obStress [data-stress]')) === 10);
+  await tap('#obSleep [data-sleep="5"]', 200); await tap('#obStress [data-stress="7"]', 200); await tap('#obMindNext', 600);
+  const plan = await text('#obPlan');
+  check('sign-up: the plan shows training, food (kcal) and mind', /Training/.test(plan) && /kcal/.test(plan) && /Mind/.test(plan), plan);
+  await fill('#welcomeEmail', 'ali@example.com'); await tap('#obDone', 900);
+  const prof = await run(() => window.__shred.S.profile);
+  check('sign-up: saved 178 cm, 77.1 kg, age 30, steps, email, recomposition', prof.heightCm === 178 && Math.abs(prof.weightKg - 77.1) < 0.2 && prof.age === 30 && prof.stepsBand === 'very' && prof.email === 'ali@example.com' && prof.goal === 'recomp', JSON.stringify(prof).slice(0, 300));
+  check('Today: day 1 is a workout, not a rest day', !/Rest is part of the plan/.test(await text('#nextCard')), await text('#nextCard'));
+  check('Today: no wall of empty scores on day 1', !(await visible('#scoreCard')));
+  check('Muhammad button above the tabs', await visible('#chatFab'));
+  await tap('#chatFab', 900);
+  check('Muhammad: chat opens from the button', await visible('#chatSheet'));
+  await fill('#chatText', 'show me my workout'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
+  check('Muhammad: "show me my workout" lists today\'s exercises', /1\./.test(await text('#chatThread')) && /minutes/.test(await text('#chatThread')), (await text('#chatThread')).slice(-300));
+  await fill('#chatText', 'add 2 roti and chicken karahi'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
+  check('Muhammad: "add 2 roti and chicken karahi" logs it', /Logged/.test(await text('#chatThread')) && /kcal/.test(await text('#chatThread')), (await text('#chatThread')).slice(-300));
+  await fill('#chatText', 'मेरा वर्कआउट दिखाओ'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
+  check('Muhammad: Hindi request → Hindi reply with the exercises', /[\u0900-\u097F]/.test((await text('#chatThread')).slice(-400)) && /1\./.test((await text('#chatThread')).slice(-400)), (await text('#chatThread')).slice(-300));
+  await fill('#chatText', 'میں کیا کھاؤں'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
+  check('Muhammad: Urdu request → Urdu reply with calories', /[\u0600-\u06FF]/.test((await text('#chatThread')).slice(-300)) && /\d/.test((await text('#chatThread')).slice(-300)), (await text('#chatThread')).slice(-300));
+  await fill('#chatText', 'make me a diet plan, I like paratha and karahi, no beef, 3 meals'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(900);
+  check('Muhammad: "make me a diet plan…" builds it, says what he heard', /diet plan is ready/.test((await text('#chatThread')).slice(-600)) && /no beef/.test((await text('#chatThread')).slice(-600)), (await text('#chatThread')).slice(-400));
+  await fill('#chatText', "I don't like daal"); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
+  check('Muhammad: "I don\'t like daal" is remembered', /No more daal/i.test((await text('#chatThread')).slice(-300)), (await text('#chatThread')).slice(-200));
+  await fill('#chatText', 'take me to quran'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(600);
+  await tap('#chatThread [data-chatgo=reader]', 900);
+  check('Muhammad: "take me to quran" → the Open button opens the Quran reader', await run(() => document.querySelector('.screen.on')?.id) === 'reader');
+  // Food memory on the phone: plan meals in the diary, and what QK has learned.
+  await run(() => { document.querySelector('#chatSheet').hidden = true; });
+  await tap('.tabs [data-tab=food]', 700);
+  check('Food: plan meals still to eat today, with Ate it and Swap', /Still to eat today/.test(await text('#foodLog')) && (await count$('#foodLog [data-planswap]')) >= 1, (await text('#foodLog')).slice(0, 160));
+  await tap('#foodLog [data-planswap]', 500);
+  check('Food: Swap offers meals with the same calories and protein', (await count$('#foodLog .swap-opt')) >= 2, `${await count$('#foodLog .swap-opt')}`);
+  check('Food: What QK has learned shows "You don\'t eat: daal"', /What QK has learned/.test(await text('#foodMemory')) && /Daal/i.test(await text('#foodMemory')), (await text('#foodMemory')).slice(0, 200));
+  await run(() => document.querySelector('#foodMemory').scrollIntoView({ block: 'start' })); await shot('food-memory');
   const openOk = async (id, label) => {
     await sleep(300);
     const st = await run(q => { const el = document.getElementById(q); if (!el) return { missing: true };
@@ -173,6 +289,117 @@ async function allScreens() {
     ['reader', 'Quran reader'], ['board', 'Leaderboard'], ['report', 'Weekly report']]) {
     try { await goTool(id, 800); await openOk(id, label); } catch (e) { check(`${label} opens on the iPhone and shows content`, false, e.message); }
   }
+}
+async function newFeatures() {
+  section('Built on days 2 and 3: first-day guide, simpler tools, Muhammad, running, body, mind (real iPhone)');
+  await resetSite(); await navigate(APP, 'new features'); await waitFor(() => exists('#welcomeBtn'), 15000); await finishSignup({ area: 'physical', goal: 'lose' }); await sleep(600);
+  // The scripted sign-up skips the optional age question; a client who answers it has an age, which calorie targets need.
+  await run(() => { const S = window.__shred.S; S.profile.age = 30; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); await reload('with age'); await sleep(900);
+  const chat = async t => { await run(x => { const b = document.querySelector('#chatText'); b.value = x; document.querySelector('#chatForm').requestSubmit(); }, t); await sleep(900); return run(() => [...document.querySelector('#chatThread').children].slice(-1)[0]?.innerText || ''); };
+  check('sign-up asked where they live (prefilled) and saved it', !!(await run(() => window.__shred.S.profile.shopsIn)), await run(() => String(window.__shred.S.profile.shopsIn)));
+  check('first-day guide: Muhammad\'s step 1 of 3 shows on Today', /1 of 3/i.test(await text('#guideCard')), await run(async () => JSON.stringify({ startedAt: window.__shred.S.profile.startedAt || null, guided: window.__shred.S.prefs?.guided || null, cards: (document.querySelector('#lifeCards')?.innerHTML || 'no #lifeCards').slice(0, 80), runBtn: !!document.querySelector('#runBtn'), toolsMore: document.querySelector('#toolsMore')?.tagName, kids: [...document.querySelector('#today').children].map(x => x.id || x.className.split(' ')[0]).join(','), fresh: /id="lifeCards"/.test(await (await fetch('index.html', { cache: 'no-store' })).text()), cached: /id="lifeCards"/.test(await (await fetch('index.html', { cache: 'force-cache' })).text()) })));
+  await tap('[data-guide=next]', 300); await tap('[data-guide=next]', 300); await tap('[data-guide=next]', 400);
+  check('…and it goes away after three steps', !(await exists('#guideCard')) && (await run(() => window.__shred.S.prefs.guided === true)));
+  await goBody();
+  const shown = () => run(() => [...document.querySelectorAll('#body .tile')].filter(t => t.offsetParent !== null).length);
+  const n1 = await shown(); check('a new client sees only a few tools, with the rest behind "Show more"', n1 >= 2 && n1 <= 5 && /Show \d+ more/.test(await text('#toolsMoreHint')), `${n1} · ${await text('#toolsMoreHint')}`);
+  await tap('#toolsMore', 300); check('…tapping it shows the rest', (await shown()) > n1);
+  check('the recording Studio is hidden from clients', await run(() => document.querySelector('#studioCard').hidden === true));
+  // Muhammad
+  await tap('.tabs [data-tab=today]', 300); await tap('#chatFab', 600);
+  let r = await chat('I want to lose 10 kg in 3 weeks');
+  check('Muhammad: an unrealistic goal is explained and options are offered', /doctor supervising/.test(r) && /Which one do you want/.test(r), r.slice(0, 200));
+  r = await chat('the steady one');
+  check('…choosing "the steady one" sets the plan and the food target', /Your food targets are updated/.test(r) && (await run(() => !!window.__shred.S.profile.goalPlan?.deficit)), r.slice(0, 160));
+  r = await chat('I have a wedding on Sunday night');
+  check('Muhammad: a meal out is planned with calories saved for it', /Planned\./.test(r) && /kcal saved/.test(r) && (await run(() => (window.__shred.S.food.events || []).length >= 1)), r.slice(0, 160));
+  r = await chat('I wake up at 6, heavy training at 7 for 90 minutes, work 10 to 6, sleep at 11');
+  check('Muhammad: a daily routine is understood and saved', /Got your day/.test(r) && (await run(() => window.__shred.S.profile.routine?.sessions?.length === 1)), r.slice(0, 160));
+  r = await chat('how much water should I drink for a 90 min session in the heat');
+  check('Muhammad: fluids and salts answer', /litres of drinks a day/.test(r) && /sodium per litre/.test(r), r.slice(0, 160));
+  r = await chat('add 2 roti and daal');
+  check('Muhammad: logging food still works', /Logged:/.test(r), r.slice(0, 120));
+  r = await chat('kal raat shaadi hai');
+  check('Muhammad: Roman Urdu "kal raat shaadi hai" is understood as a meal out', /Planned\./.test(r), r.slice(0, 120));
+  await tap('#chatClose', 400);
+  check('Today shows the goal card', await exists('#goalCard'));
+  // Food: plan follows the routine
+  await run(async () => { const F = await import('./js/food.js'); F.chatMakePlan('desi food, chicken and daal, 4 meals'); }); await tap('.tabs [data-tab=food]', 700);
+  check('diet plan shows clock times and "after training"', /after training/i.test(await text('#foodPlan')) && await exists('#planTiming'), (await text('#foodPlan')).slice(0, 160));
+  // Running
+  await tap('.tabs [data-tab=train]', 400); await tap('#runBtn', 500);
+  await run(() => { document.querySelector('#runTestKind').value = '5000'; document.querySelector('#runTestKind').dispatchEvent(new Event('change', { bubbles: true })); }); await fill('#runTestTime', '25:00'); await tap('#runTestSave', 500);
+  check('running: a 5 km time sets the paces', /Your paces/.test(await text('#rsheetBody')) && /Threshold/.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 160));
+  await run(() => { document.querySelector('#runPlanId').value = 'k10'; }); await fill('#runLongest', '8'); await fill('#runWeekly', '20'); await tap('#runPlanStart', 500);
+  check('running: a 10K plan starts at week 1 with sessions to tick off', /Week 1 of 10/.test(await text('#rsheetBody')) && await exists('[data-rundone]'), (await text('#rsheetBody')).slice(0, 200));
+  check('running sheet fits the screen', await run(() => { const el = document.querySelector('#rsheetBody'); return el.scrollWidth <= el.clientWidth + 1; }));
+  await shot('new-running');
+  await run(() => { document.querySelector('#rsheet').hidden = true; });
+  check('athlete-only "situations" button is hidden for a non-athlete', await run(() => document.querySelector('#situationsBtn').offsetParent === null));
+  // Progress
+  await tap('.tabs [data-tab=progress]', 600);
+  check('Progress: "Personal to you" and "Your journey" cards', /Getting to know you|Learning your pattern|Built around you/.test(await text('#learnCard')) && /Your journey/i.test(await text('#lifeCard')));
+  // Body: inches, known body fat
+  await goTool('scan', 800); await tap('[data-tape=in]', 300);
+  check('body: the tape switches to inches', (await text('[data-tapeunit]')) === 'in');
+  await run(() => document.querySelectorAll('#scan details').forEach(d => { d.open = true; })); await fill('#bNeck', '15'); await fill('#bWaist', '34'); await fill('#bKnown', '18'); await tap('#calcBf', 400);
+  check('body: a known body-fat figure is used as given; the waist is saved in cm', await run(() => { const x = window.__shred.S.scans.at(-1); return x.bf === 18 && x.bfFrom === 'device' && Math.abs(x.waistCm - 86.4) < 0.2; }), await run(() => JSON.stringify(window.__shred.S.scans.at(-1))));
+  // Mind
+  await goTool('brain', 800); if (!(await exists('[data-brain=gratitude]'))) { await run(() => document.querySelector('[data-go=brain]')?.click()); await waitFor(() => exists('[data-brain=gratitude]'), 6000); }
+  check('mind tools are on the Brain screen', await exists('#brain [data-brain=gratitude]'), await run(() => JSON.stringify({ brainOn: document.querySelector('#brain')?.classList.contains('on'), tools: !!document.querySelector('#mindTools'), any: document.querySelectorAll('[data-brain]').length })));
+  await run(() => document.querySelector('[data-brain=gratitude]').click()); await sleep(500);
+  await fill('#gt0', 'Good session'); await tap('#gtSave', 400);
+  check('mind: three good things saves', /Saved/.test(await text('#gtBox')) && (await run(() => window.__shred.S.reflect.gratitude.length === 1)));
+  await tap('#gtFin', 300);
+  check('reaction drills for athletes are hidden for a non-athlete', await run(() => document.querySelector('#sportReact').offsetParent === null));
+  // Face lock
+  const lock = await run(async () => { const L = await import('./js/lock.js'); return { supported: await L.lockSupported(), secure: isSecureContext }; }).catch(() => null);
+  say(`note face lock: this iPhone ${lock?.supported ? 'supports' : 'does NOT report support for'} the phone's own Face ID lock in Safari (secure page: ${lock?.secure}). Turning it on needs a real Face ID scan, which automation cannot do: test by hand in Settings → Face lock.`);
+  check('face lock: the switch is offered in Settings when the phone supports it', !lock?.supported || (await run(() => !document.querySelector('#pLockBtn').hidden)));
+  // Athlete view
+  await run(() => { const S = window.__shred.S; S.athlete = { sport: 'cricket', role: 'spin', phase: 'pre' }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); await reload('athlete'); await sleep(900);
+  await tap('.tabs [data-tab=train]', 400); await tap('#situationsBtn', 500);
+  check('athlete: the situations sheet gives advice for their sport', /Carbohydrate|Training/i.test(await text('#sitRows')) && (await run(() => document.querySelector('#sitSport').value === 'cricket')), (await text('#sitRows')).slice(0, 160));
+  await run(() => { const el = document.querySelector('#sitWhat'); el.value = 'bowling'; el.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(400);
+  check('cricket: fast-bowling workload guidance shows', /balls a week|overs a spell/.test(await text('#sitRows')), (await text('#sitRows')).slice(0, 160));
+  await shot('new-situations');
+  await run(() => { document.querySelector('#rsheet').hidden = true; });
+  check('no sideways scrolling anywhere in this run', await run(() => document.documentElement.scrollWidth <= innerWidth + 1));
+}
+async function matrixOnPhone() {
+  section('Scenario matrix on the iPhone: every department, run by the phone itself');
+  await navigate(APP, 'matrix'); await sleep(800);
+  try { await wd('POST', s('/timeouts'), { script: 600000, pageLoad: 60000, implicit: 0 }); } catch { /* optional */ }
+  const count = await runAsync(async () => { window.__matrix = await import('./tools/matrix-core.mjs'); return window.__matrix.departmentCount(); });
+  check('the matrix loaded on the phone', count >= 30, String(count));
+  let total = 0, broken = 0, ms = 0;
+  for (let i = 0; i < count; i++) {
+    const d = await runAsync(async k => window.__matrix.runDept(k), i);
+    total += d.n; ms += d.ms; const nb = d.breaks.reduce((a, b) => a + b[1], 0); broken += nb;
+    check(`${d.title}: ${d.n.toLocaleString('en-GB')} cases on the phone, no rule broken (${d.ms} ms)`, nb === 0 && d.crashed === 0, d.breaks.slice(0, 3).map(b => `${b[0]} × ${b[1]} e.g. ${b[2]}`).join(' | '));
+  }
+  const t = await run(() => window.__matrix.userTimings());
+  say(`note matrix on the iPhone: ${total.toLocaleString('en-GB')} cases in ${(ms / 1000).toFixed(1)} s of phone processor time; ${broken} rule breaks.${t ? ` 50,000 simulated users: median ${t.median.toFixed(2)} ms each, 95% under ${t.p95.toFixed(2)} ms, slowest ${t.max.toFixed(1)} ms.` : ''}`);
+  check('at least 100,000 cases ran on the phone', total >= 100000, String(total));
+  try { await wd('POST', s('/timeouts'), { script: 60000, pageLoad: 60000, implicit: 0 }); } catch { /* optional */ }
+}
+async function deepOnPhone() {
+  section('Deep run on the iPhone: 100,000+ cases in every department, run by the phone itself');
+  await navigate(APP, 'deep'); await sleep(800);
+  try { await wd('POST', s('/timeouts'), { script: 120000, pageLoad: 60000, implicit: 0 }); } catch { /* optional */ }
+  const count = await runAsync(async () => { window.__deep = await import('./tools/deep.mjs'); return window.__deep.partCount(); });
+  check('the deep run loaded on the phone', count >= 20, String(count));
+  const t0 = Date.now();
+  for (let k = 0; k < count; k++) {
+    let d, last = 0;
+    do { d = await runAsync(async i => window.__deep.step(i, 5000), k); if (Date.now() - last > 60000) { last = Date.now(); if (!d.done) say(`note … ${d.title.slice(0, 50)}: ${d.at.toLocaleString('en-GB')} of ${d.total.toLocaleString('en-GB')}`); } } while (!d.done);
+    check(`${d.title}: ${d.cases.toLocaleString('en-GB')} cases on the phone, no rule broken (${(d.ms / 1000).toFixed(1)} s)`, d.broken === 0 && d.crashed === 0, d.breaks.slice(0, 3).map(b => `${b[0]} × ${b[1]} e.g. ${b[2]}`).join(' | '));
+    if (d.note) say(`note ${d.note}`);
+  }
+  const sum = await run(() => window.__deep.summary());
+  for (const g of sum) check(`${g.title}: at least 100,000 cases on the phone (${g.cases.toLocaleString('en-GB')})`, g.cases >= 100000 && g.broken === 0, `${g.cases} cases, ${g.broken} rule breaks`);
+  say(`note deep run on the iPhone: ${sum.reduce((a, g) => a + g.cases, 0).toLocaleString('en-GB')} cases across ${sum.length} departments in ${((Date.now() - t0) / 60000).toFixed(1)} minutes; ${sum.reduce((a, g) => a + g.broken, 0)} rule breaks.`);
+  try { await wd('POST', s('/timeouts'), { script: 60000, pageLoad: 60000, implicit: 0 }); } catch { /* optional */ }
 }
 async function reopenCycle(label) { await navigate(APP, label); await waitFor(() => exists('#welcomeBtn'), 15000); await goCycle(); await sleep(300); }
 
@@ -460,7 +687,9 @@ async function mobileLayout() {
 (async () => {
   let sessionCaps = null;
   try {
-    const sess = await wd('POST', '/session', { capabilities: { alwaysMatch: { platformName: 'iOS', browserName: 'Safari' } } });
+    // IOS_UDID names the phone. Without it safaridriver can refuse ("Some devices were found, but could not be used")
+    // when the Mac also sees another Apple device.
+    const sess = await wd('POST', '/session', { capabilities: { alwaysMatch: { platformName: 'iOS', browserName: 'Safari', ...(process.env.IOS_UDID ? { 'safari:deviceUDID': process.env.IOS_UDID } : {}) } } });
     sid = sess.sessionId; sessionCaps = sess.capabilities;
   } catch (e) { console.error(`Could not start Safari on the iPhone: ${e.message}`); say(`could not start a session: ${e.message}`); out.end(); process.exit(2); }
   try { await wd('POST', s('/timeouts'), { script: 60000, pageLoad: 60000, implicit: 0 }); } catch { /* optional */ }
@@ -487,7 +716,7 @@ async function mobileLayout() {
     check('the app loaded over HTTPS with the local certificate trusted (secure context)', env.secure === true && /Shred/i.test(env.title + (await text('body')).slice(0, 2000)), JSON.stringify(env));
     check('Web Crypto (crypto.subtle) is available', env.crypto === true);
     if (!env.secure) throw new Error('not a secure context: the certificate is not trusted on the iPhone');
-    for (const [name, fn] of [['all screens', allScreens], ['cycle e2e', cycleE2E], ['pregnancy', pregnancy], ['companion', companion], ['adjust', adjust], ['privacy', privacy], ['mobile layout', mobileLayout]].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n))) {
+    for (const [name, fn] of [['all screens', allScreens], ['new features', newFeatures], ['matrix', matrixOnPhone], ['deep', deepOnPhone], ['lab and rehab', labRehab], ['cycle e2e', cycleE2E], ['pregnancy', pregnancy], ['companion', companion], ['adjust', adjust], ['privacy', privacy], ['mobile layout', mobileLayout]].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n))) {
       try { await fn(); } catch (e) { check(`${name}: run completed`, false, e.message); try { await wd('POST', s('/alert/accept'), {}); } catch { /* no dialog */ } }
     }
   } catch (e) { check('run completed', false, e.message); }

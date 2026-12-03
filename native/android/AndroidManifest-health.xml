@@ -1,0 +1,33 @@
+<!-- Lines to add to android/app/src/main/AndroidManifest.xml for steps from Health Connect. NOT YET COMPILED. -->
+
+<!-- 1. Inside <manifest>, next to the other permissions: -->
+<uses-permission android:name="android.permission.health.READ_STEPS" />
+<!-- Android 11 to 13: lets the app find the Health Connect app. -->
+<queries>
+    <package android:name="com.google.android.apps.healthdata" />
+</queries>
+
+<!-- 2. Inside <application>. Health Connect will not show its permission screen without these: the app must say
+     how it uses the data. Point it at a page in the app that shows the privacy policy (steps section). -->
+<activity
+    android:name=".MainActivity"
+    android:exported="true">
+    <intent-filter>
+        <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+    </intent-filter>
+</activity>
+<activity-alias
+    android:name="ViewPermissionUsageActivity"
+    android:exported="true"
+    android:targetActivity=".MainActivity"
+    android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+    <intent-filter>
+        <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+        <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+    </intent-filter>
+</activity-alias>
+
+<!-- 3. In android/app/build.gradle, dependencies { … }:
+     implementation "androidx.health.connect:connect-client:1.1.0"
+     implementation "androidx.activity:activity-ktx:1.9.3"
+     Check both for the newest stable version when building. Health Connect needs minSdk 26 or higher. -->

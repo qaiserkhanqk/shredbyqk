@@ -561,13 +561,15 @@ A health score out of 100 for each week (Monday to Sunday). The month board aver
 
 | Part | Points | How |
 |---|---|---|
-| Training | 35 | training days ÷ planned days (capped) |
-| Fitness Age | 20 | 10 years younger than your age = 20, 10 older = 0; a test older than 45 days scores 0 (retest monthly) |
-| Recovery | 15 | morning check fatigue/soreness (Hooper 1–7, 1 best), × days checked in ÷ 5 |
-| Sleep | 15 | morning check sleep quality, same scaling |
-| Stress & mind | 15 | morning check stress, same scaling, +2 per calm session |
+| Training | 30 | training days ÷ planned days (capped) |
+| Following the food plan | 20 | days with 2+ meals logged, calories within ±10% of the target and protein at 80%+ of it, ÷ 5 (capped) |
+| Steps | 10 | days at or over the step goal (default 7,500), ÷ 5 (capped) |
+| Fitness Age | 10 | 10 years younger than your age = 10, 10 older = 0; a test older than 45 days scores 0 (retest monthly) |
+| Recovery | 10 | morning check fatigue/soreness (Hooper 1–7, 1 best), × days checked in ÷ 5 |
+| Sleep | 10 | morning check sleep quality, same scaling |
+| Stress & mind | 10 | morning check stress, same scaling, +2 per calm session |
 
-The app shows the five parts and the top ways to earn more this week.
+Food and steps were added on 28 November 2026 (product owner: the score should use all the markers). The app shows the parts and the top ways to earn more this week.
 
 - **Ranking:** done on the server, among one coach's clients. It returns the top 50 plus your own row, so someone in 70th place sees "#70".
 - **Board name:** nickname, else first name + last initial, or "Anonymous" if hidden. Scores' health details are never visible to other clients.
@@ -730,3 +732,15 @@ Tested on the synthetic athlete with far-side limbs hidden (±45 px noise, visib
 - **Per athlete:** each measurement over time.
 - **Squad comparison:** each athlete's latest value, the squad mean ± SD, change since their first test, and anyone more than 1.5 SD from the squad (with 4+ athletes) marked "look": a reason to look closer, never a verdict.
 - **CSV:** one row per test, every measurement, for physios and sports scientists.
+
+## Muhammad's knowledge base (`js/knowledge.js`)
+
+**What it is.** Every rule the app uses, in one or two plain sentences, each with the source the code cites. When someone asks Muhammad "why?" or "what's the evidence?", he answers from it: 1–3 sentences, then "Source: …" and how strong the evidence is. Offline the phone picks the best entry; online the server passes the best few entries to the model and asks it to cite them (`tools/chat-assistant.mjs`). No entry and asked for evidence: "I don't have evidence on file for that." Tested by `tests/knowledge.test.mjs` (38 sample questions, the numbers checked against the code, and every PMID or DOI checked against the app's own files).
+
+**Generated, so it stays in sync:** rehab programmes (`about` and `evidence` per condition), athlete blocks (`periodise.js`), longevity tests, blood markers, brain-lab claims and supplement doses (`supplements.guide`).
+
+**Safety.** A general rule question that mentions pain or a condition is answered ("what is the pain limit in rehab?"). A personal one ("my knee hurts", "I have thyroid disease…") still goes to QK. Red flags (chest pain on exertion, fainting, a pop and can't bear weight, a hot swollen calf, saddle numbness) add "see a doctor today; emergency 999 / 1122 if sudden or severe". Pregnancy, eating problems and feeling unsafe are never answered from rules. No entry claims to diagnose, treat, cure or prevent anything.
+
+**Sources added here (researched 2026-12-02, PubMed):**
+- Cardio after lifting: it doesn't blunt muscle growth (Schumann 2022, PMID 34757594); running interferes more than cycling or walking (Wilson 2012). Each extra 30 min of cardio a week brings about −0.5 kg and −0.6 cm of waist (Jayedi 2024, PMID 39724371). Prescribed as an incline walk or bike: 20 min for fat loss, 10 min for muscle.
+- Ashwagandha: liver-injury and thyroid case reports (PMIDs 31991029, 38559552).

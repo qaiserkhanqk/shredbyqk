@@ -48,5 +48,18 @@ check('splits on aur / and / , / + / te / ke saath', splitMeal('roti aur daal, c
 check('a meal sentence is recognised', looksLikeMeal('do roti aur daal') && looksLikeMeal('2 samosa') && !looksLikeMeal('karahi'));
 
 check('"ice cream" is ice cream, "cola with ice" is just cola', parseMeal('ice cream').items[0]?.ref.id === 'ice_cream' && parseMeal('cola with ice').items.map(i => i.ref.id).join() === 'cola');
+// Found by the deep scenario run (tools/deep.mjs).
+is('garlic sauce', '1×toum'); // was logged as garlic naan
+is('2 garlic sauce and kulcha', '2×toum 1×kulcha');
+is('garlic naan', '1×garlic_naan');
+is('anda curry and ice cream sundae', '1×anda_curry 1×sundae');
+is('2 ice cream', '2×ice_cream');
+is('2 coffee with cream and sugar and 1 naan', '2×coffee_cream_sugar 1×naan'); // a food with "with" and "and" in its own name stays one food
+is('teriyaki chicken with rice', '1×teriyaki_chicken_rice');
+is('steak with sauce and veg', '1×steak');
+is('grilled chicken with sauce rice and veg', '1×grilled_chicken_meal');
+is('fish and rice with salad', '1×fried_fish 1×plain_rice 1×salad'.replace('fried_fish', parseMeal('fish').items[0].ref.id));
+check('"chilli sauce" and "mango achar" are not turned into chilli chicken or a mango', parseMeal('chilli sauce').items.length === 0 && parseMeal('chilli sauce').unknown.length === 1 && parseMeal('mango achar').items.length === 0);
+{ const t0 = Date.now(); for (let i = 0; i < 20; i++) parseMeal('a samosa chaat with two cream of mushroom soup'); check('a spoken meal is read in well under a quarter of a second', (Date.now() - t0) / 20 < 250, `${Math.round((Date.now() - t0) / 20)} ms`); }
 console.log(fails ? `\n${fails} FAILED` : '\nall meal-text checks passed');
 process.exit(fails ? 1 : 0);

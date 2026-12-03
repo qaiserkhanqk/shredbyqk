@@ -1,0 +1,84 @@
+// The three ways into the app (QK, 2026-12-02): physical health → goal; professional athlete → sport → position (the
+// programme is that sport's); injury rehab → which area (lands on the rehab plan). Plus the five-tab bar.
+// Run: node tests/signup-branches.cjs
+const { launch } = require('./browser.cjs');
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream' };
+let fails = 0;
+const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
+(async () => {
+  const b = await launch(), errs = [];
+  const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
+    if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
+  async function fresh() {
+    const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+    await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
+    const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+    await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test'); await p.click('#welcomeBtn'); return { c, p };
+  }
+  const finish = async p => { await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(900); };
+  const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
+  const screenOn = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
+  try {
+    // The choices, in order, with mind last and quieter.
+    { const { c, p } = await fresh();
+      const areas = await p.$$eval('#obAreas [data-area] b', bs => bs.map(b => b.textContent.trim()));
+      check('sign-up: physical health, professional athlete, injury rehab, then mind and sleep', areas.join('|') === 'Physical health|Injury rehab|Professional athlete|Mainly mind and sleep' || areas.join('|') === 'Physical health|Professional athlete|Injury rehab|Mainly mind and sleep', areas.join('|'));
+      await c.close(); }
+    // Athlete: sport → position → their sport's programme.
+    { const { c, p } = await fresh();
+      await p.click('#obAreas [data-area=performance]'); await p.waitForTimeout(150);
+      check('athlete: asked for the sport', await p.isVisible('#obSport'));
+      await p.click('#obSports [data-obsport=football]'); await p.waitForTimeout(150);
+      const roles = await p.$$eval('#obRoles [data-obrole]', bs => bs.map(b => b.dataset.obrole));
+      check('athlete: then the position (football positions)', await p.isVisible('#obRole') && roles.length > 1, roles.join());
+      const role = roles.find(r => /mid/i.test(r)) || roles[0];
+      await p.click(`#obRoles [data-obrole="${role}"]`); await p.waitForTimeout(150); await finish(p);
+      const st = await S(p);
+      check('athlete: programme is football for that position (not another sport)', st.athlete?.sport === 'football' && st.athlete?.role === role && String(st.program?.id || '').startsWith(`ath-football-${role}`), JSON.stringify({ a: st.athlete, p: st.program?.id }));
+      check('athlete: Performance lab has the same sport and position', st.combine?.sport === 'football' && st.combine?.role === role);
+      await c.close(); }
+    // Rehab: which area → the rehab plan.
+    { const { c, p } = await fresh();
+      await p.click('#obAreas [data-area=rehab]'); await p.waitForTimeout(150);
+      check('rehab: asked where the injury is', await p.isVisible('#obInjury'));
+      const first = await p.$eval('#obInjuries [data-obinjury]', b => b.dataset.obinjury);
+      await p.click('#obInjuries [data-obinjury]'); await p.waitForTimeout(150); await finish(p); await p.waitForTimeout(800);
+      check('rehab: lands on the rehab plan for that area', (await screenOn(p)) === 'rehab' && (await S(p)).profile?.injuryArea === first, `${await screenOn(p)} ${first}`);
+      check('rehab: Training is the lit tab', await p.$eval('.tabs [data-tab=train]', b => b.classList.contains('on')));
+      await c.close(); }
+    // Posture check for everyone (QK, 2026-12-03): offered at sign-up; "check" opens the camera check right after.
+    { const { c, p } = await fresh();
+      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]'); await p.click('#aboutNext'); await p.click('#obBodySkip');
+      check('posture: offered at sign-up', await p.isVisible('#obPosture'));
+      await p.click('#obPostureGo'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(1200);
+      check('posture: "check" opens the posture camera check after sign-up', (await screenOn(p)) === 'scan', await screenOn(p));
+      await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
+      check('posture: until it is done, Home shows one small card to start it', await p.isVisible('#homePosture') && /Check how you stand/.test(await p.textContent('#homePosture')));
+      await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.posture = { at: Date.now(), findings: ['Rounded shoulders / upper-back lean'], routine: [['bandPullApart', '2×15'], ['proneThoracicExt', '2×10']], physio: false, done: [] }; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
+      await p.reload(); await p.waitForTimeout(800); await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
+      check('posture: after the check, Home shows the daily fix', /Posture routine/.test(await p.textContent('#homePosture')) && /Band Pull-apart/.test(await p.textContent('#homePosture')));
+      await p.click('#postureDone'); await p.waitForTimeout(200);
+      check('posture: "Done today" is saved', /Done today/.test(await p.textContent('#homePosture')) && (await S(p)).posture.done.length === 1);
+      await c.close(); }
+    // Five tabs, Me on Home.
+    { const { c, p } = await fresh();
+      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=lose]'); await finish(p);
+      await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200); if (!(await p.$eval('#todayDetails', d => d.open))) await p.click('#todayDetails summary'); await p.waitForTimeout(300);
+      const todayTxt = await p.evaluate(() => document.querySelector('#todayDetails')?.textContent || '');
+      check('fat loss: today\'s workout ends with 20 min easy cardio', /Easy Cardio · 20 min/.test(todayTxt), todayTxt.slice(0, 300));
+      const tabs = await p.$$eval('.tabs button:not([hidden])', bs => bs.map(b => b.textContent.trim()));
+      check('five tabs: Training, Nutrition, Home, Longevity, Mind', tabs.join() === 'Training,Nutrition,Home,Longevity,Mind', tabs.join());
+      for (const [t, screen] of [['train', 'train'], ['food', 'food'], ['longevity', 'longevity'], ['brain', 'brain'], ['today', 'today']]) {
+        await p.click(`.tabs [data-tab=${t}]`); await p.waitForTimeout(250);
+        check(`tab ${t} opens ${screen}`, (await screenOn(p)) === screen);
+      }
+      await p.click('#meBtn'); await p.waitForTimeout(250);
+      check('the avatar opens Me (progress, profile, settings)', (await screenOn(p)) === 'progress');
+      await c.close(); }
+    check('no page errors', !errs.length, errs.join(' | '));
+  } catch (e) { console.error(e); fails++; }
+  await b.close();
+  console.log(fails ? `${fails} FAILED` : 'signup-branches: all pass'); process.exit(fails ? 1 : 0);
+})();

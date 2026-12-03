@@ -26,7 +26,7 @@ export const SOURCES = {
   cdcWarningSigns: { title: 'CDC Hear Her: urgent maternal warning signs', url: 'https://www.cdc.gov/hearher/maternal-warning-signs/index.html' },
 };
 
-export const WARNING_INTRO = 'Get medical help now if you have any of these. Call your maternity unit, midwife or doctor, or emergency services (999 in the UK, 911 in the US). Don\'t wait for your next appointment.';
+export const WARNING_INTRO = 'Get medical help now if you have any of these. Call your maternity unit, midwife or doctor, or emergency services (998 for an ambulance in the UAE, 1122 in Pakistan, 999 in the UK, 911 in the US). Don\'t wait for your next appointment.';
 const COMMON_SIGNS = [
   'A headache that won\'t go away or gets worse',
   'Dizziness or fainting',

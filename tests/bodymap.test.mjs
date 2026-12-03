@@ -77,7 +77,8 @@ function stream(pattern, libEx, Pers, seq, extra = {}) {
   }
   return { reps: eng.reps, faults: [...faults] };
 }
-const reps = (top, bottom, n = 3) => Array.from({ length: n }, () => [[top, bottom], [bottom, top]]).flat().concat([[top, top]]);
+// A lifter holds the start position for a moment before the first rep (counting starts after that).
+const reps = (top, bottom, n = 3) => [[top, top], ...Array.from({ length: n }, () => [[top, bottom], [bottom, top]]).flat(), [top, top]];
 // RDL, tight hamstrings: hinges to 112°. Textbook never asks for depth; deeper hinge cue only exists with a body map.
 const rdlP = personalFor('rdl', b), rdlShallow = stream('rdl', EXERCISES.rdl, rdlP, reps(175, 124));
 check('RDL: a hinge short of THEIR range (124° vs their 98°) is counted and cued "hips back"', rdlShallow.reps === 3 && rdlShallow.faults.includes('rdl_short'), JSON.stringify(rdlShallow));
@@ -86,9 +87,11 @@ check('RDL: hinging to their range is clean', rdlGood.reps === 3 && !rdlGood.fau
 check('RDL: textbook limits would not count the 124° hinge at all', stream('rdl', EXERCISES.rdl, null, reps(175, 124)).reps === 0);
 // Bench, short arms: bar reaches the chest at 110° of elbow bend.
 const bpP = personalFor('bench', b);
-check('bench: short arms → textbook limits never count their full reps', stream('bench', EXERCISES.bench, null, reps(175, 110), { feetUp: false, knee: 90 }).reps === 0);
-const bpMe = stream('bench', EXERCISES.bench, bpP, reps(175, 110), { feetUp: false, knee: 90 });
+// torsoLean 85: lying on the bench (a bench press done standing is never counted, see below).
+check('bench: short arms → textbook limits never count their full reps', stream('bench', EXERCISES.bench, null, reps(175, 110), { feetUp: false, knee: 90, torsoLean: 85 }).reps === 0);
+const bpMe = stream('bench', EXERCISES.bench, bpP, reps(175, 110), { feetUp: false, knee: 90, torsoLean: 85 });
 check('bench: their body map counts them, clean', bpMe.reps === 3 && !bpMe.faults.length, JSON.stringify(bpMe));
+check('bench: the same arm movement done standing up counts no reps (found on a real phone: 45 reps for 10)', stream('bench', EXERCISES.bench, bpP, reps(175, 110), { feetUp: false, knee: 90, torsoLean: 5 }).reps === 0);
 // Overhead press, elbows that only straighten to 158°.
 const stiff = { ...b, elbowStraight: 158 }, prP = personalFor('press', stiff);
 const prText = stream('press', EXERCISES.press, null, reps(156, 80), { wristDiff: 0 }), prMe = stream('press', EXERCISES.press, prP, reps(156, 80), { wristDiff: 0 });

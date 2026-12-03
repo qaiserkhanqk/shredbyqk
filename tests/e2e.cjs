@@ -28,17 +28,20 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await ctx.route('https://shred.local/**', serve);
   // Simulated demo lifters are hidden in the app; this switch turns them on for the test run only.
   await ctx.addInitScript(() => { try { localStorage.setItem('qk_demo', '1'); } catch {} });
+  // Folded sections (Train extras, diet-plan form, supplement guide) open for the test run: it checks what's inside them.
+  await ctx.addInitScript(() => { try { localStorage.setItem('qk_unfold', '1'); } catch {} });
   // Quick log (weight, reps, how it felt) is the app's default. Most checks below exercise the camera flow, so they
   // run with camera logging chosen; the quick-log block switches back to the default and checks it.
   await ctx.addInitScript(() => { try { const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k) || '{}'); S.prefs ||= {}; if (!S.prefs.logMode) { S.prefs.logMode = 'camera'; localStorage.setItem(k, JSON.stringify(S)); } } catch {} });
   const p = await ctx.newPage(); const errs = [];
-  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/favicon|fonts\.g/.test(m.text()) && errs.push(m.text()));
+  p.on('crash', () => console.log('PAGE CRASHED')); p.on('close', () => console.log('PAGE CLOSED'));
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/favicon|fonts\.g|everyayah\.com/.test(m.text() + ' ' + (m.location() && m.location().url || '')) && errs.push(m.text())); // everyayah.com: outside recitation host, can drop connections; the app falls back
   // Centre an element before tapping it, so the fixed tab bar never covers it.
-  const tap = async sel => { await p.$eval(sel, el => el.scrollIntoView({ block: 'center' })); await p.click(sel); };
+  const tap = async sel => { await p.$eval(sel, el => { for (let d = (el.tagName === 'SUMMARY' ? el.parentElement.parentElement : el)?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; el.scrollIntoView({ block: 'center' }); }); await p.click(sel); };
   const go = async id => {
     if (id === 'body') { await go('today'); await p.click('#today [data-go=body]'); }
-    else if (['gait', 'scan', 'rehab', 'calm', 'vitals', 'reader'].includes(id)) { await go('body'); await p.click(`#body [data-go=${id}]`); }
-    else await p.click(`.tabs [data-tab=${id}]`);
+    else if (['gait', 'scan', 'rehab', 'calm', 'vitals', 'reader'].includes(id)) { await go('body'); await p.evaluate(() => { const m = document.querySelector('#toolsMore'); if (m && m.getAttribute('aria-expanded') === 'false') m.click(); }); await p.click(`#body [data-go=${id}]`); }
+    else if (id === 'progress') await p.click('#meBtn'); else await p.click(`.tabs [data-tab=${id}]`);
   };
   await p.goto('https://shred.local/');
   // The pose features need WebGL. Headless Firefox here has none, so in that case the honest message is checked
@@ -47,22 +50,41 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   if (!webgl) console.log('note: this browser has no WebGL here, so camera and photo pose analysis were NOT tested; the no-WebGL message was checked instead');
   check('welcome: asks for a first name', await p.isVisible('#welcomeName'));
   await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn');
-  // Merge 2026-11-27: our optional "about you" step (js/onboarding.js) comes right after the name; skipped here.
-  check('first run: an optional "which best describes you?" step', await p.isVisible('#obAbout') && /describes you/i.test(await p.textContent('#obAbout')));
-  await p.click('#aboutNext');
-  check('first run: asks what they want help with', await p.isVisible('[data-focus=train]') && await p.isVisible('[data-focus=recover]') && await p.isVisible('[data-focus=calm]'));
-  await p.click('[data-focus=train]');
-  check('first run: asks their goal', await p.isVisible('#obGoals') && (await p.$$('#obGoals [data-goal]')).length >= 10);
+  // 2026-11-28 journey (js/journey.js): name → main focus → goal → about you → height & weight → activity → plan + email.
+  check('first run: asks the main focus (4 areas)', (await p.$$('#obAreas [data-area]')).length === 4 && /Physical health/.test(await p.textContent('#obAreas')) && /Mainly mind and sleep/.test(await p.textContent('#obAreas')) && /Injury rehab/.test(await p.textContent('#obAreas')) && /Professional athlete/.test(await p.textContent('#obAreas')));
+  check('first run: shows a step counter', /Step 2 of \d+/.test(await p.textContent('#obProgress')), await p.textContent('#obProgress'));
+  await p.click('[data-area=physical]');
+  check('first run: physical health asks the goal (4 goals)', (await p.$$('#obGoals [data-goal]')).length === 4 && /recomposition/i.test(await p.textContent('#obGoals')));
   await p.click('[data-goal=muscle]');
-  check('first run: asks how long they have been lifting', await p.isVisible('[data-exp=new]'));
-  await p.click('[data-exp=trained]');
-  check('first run: picks the program and suggests days', /Hypertrophy Lab/.test(await p.textContent('#obDaysNote')), await p.textContent('#obDaysNote'));
-  check('first run: training → asks which days', await p.isVisible('#obDays'));
-  await p.click('#obDays [data-day="1"]'); await p.click('#obDays [data-day="3"]'); await p.click('#obDone');
+  check('first run: an optional "which best describes you?" step with age', await p.isVisible('#obAbout') && /describes you/i.test(await p.textContent('#obAbout')) && await p.isVisible('#aboutYears'));
+  await p.fill('#aboutYears', '30'); await p.click('#aboutNext');
+  check('first run: asks height and weight, cm/ft and kg/lb', await p.isVisible('#obBody') && await p.isVisible('[data-hu=ftin]') && await p.isVisible('[data-wu=lb]'));
+  await p.click('[data-hu=ftin]'); await p.fill('#obHeightFt', '5'); await p.fill('#obHeightIn', '6');
+  await p.click('[data-wu=lb]'); await p.fill('#obWeight', '140');
+  await p.click('[data-hu=cm]');
+  check('first run: switching ft+in → cm keeps the height (5 ft 6 in = 168 cm)', await p.inputValue('#obHeightCm') === '168', await p.inputValue('#obHeightCm'));
+  await p.fill('#obHeightCm', '40'); await p.click('#obBodyNext');
+  check('first run: an impossible height is refused in plain words', await p.isVisible('#obBodyErr') && /Height/.test(await p.textContent('#obBodyErr')));
+  await p.fill('#obHeightCm', '165'); await p.click('#obBodyNext');
+  check('first run: posture check offered to everyone, with a skip', await p.isVisible('#obPosture') && await p.isVisible('#obPostureSkip'));
+  await p.click('#obPostureSkip');
+  check('first run: asks daily activity in step bands, with "Not sure"', (await p.$$('#obSteps [data-steps]')).length === 6 && /15,000\+/.test(await p.textContent('#obSteps')) && /Not sure/.test(await p.textContent('#obSteps')));
+  await p.click('[data-steps=active]');
+  check('first run: asks sleep and stress, 1 to 10', (await p.$$('#obSleep [data-sleep]')).length === 10 && (await p.$$('#obStress [data-stress]')).length === 10);
+  await p.click('#obSleep [data-sleep="4"]'); await p.click('#obStress [data-stress="8"]'); await p.click('#obMindNext');
+  check('plan: poor sleep and high stress shape the Mind line', /sleep 4\/10 and stress 8\/10/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
+  check('plan: training, food and mind for everyone', /Training/.test(await p.textContent('#obPlan')) && /kcal/.test(await p.textContent('#obPlan')) && /Mind/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
+  check('plan: picks a program for the goal', /Gains Engine|Hypertrophy Lab/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
+  check('plan: training days to choose', await p.isVisible('#obDays'));
+  await p.click('#obDays [data-day="1"]'); await p.click('#obDays [data-day="3"]'); await p.click('#obDays [data-day="2"]'); await p.click('#obDays [data-day="6"]'); // Tue, Fri, Sat (later checks rely on these days)
+  await p.fill('#welcomeEmail', 'sara@example'); await p.click('#obDone');
+  check('plan: a mistyped email is caught', await p.isVisible('#welcomeErr') && await p.isVisible('#obDone'));
+  await p.fill('#welcomeEmail', 'sara@example.com'); await p.click('#obDone');
+  check('sign-up saved height, weight (lb → kg), age, steps and email', await p.evaluate(() => { const p = window.__shred.S.profile; return p.heightCm === 165 && Math.abs(p.weightKg - 63.5) < 0.2 && p.age === 30 && p.stepsBand === 'active' && p.email === 'sara@example.com' && p.area === 'physical'; }), JSON.stringify(await p.evaluate(() => window.__shred.S.profile)));
   check('today: greets by name', /Sara/.test(await p.textContent('#hello')));
   // Merge 2026-11-27: the bar also holds a Cycle tab, hidden unless she chose to track her periods, so this counts the
   // visible tabs and checks the Cycle tab stays hidden for this user.
-  check('navigation: 4 tabs (Today, Train, Food, Me); the Cycle tab stays hidden', (await p.$$('.tabs button:not([hidden])')).length === 4 && /Food/.test(await p.textContent('.tabs')) && await p.$eval('.tabs [data-tab=cycle]', b => b.hidden));
+  check('navigation: 5 tabs (Training, Nutrition, Home, Longevity, Mind), Home in the middle; Me is the avatar', (await p.$$eval('.tabs button:not([hidden])', bs => bs.map(b => b.textContent.trim()).join())) === 'Training,Nutrition,Home,Longevity,Mind' && await p.isVisible('#meBtn'));
   check('today: one next step with one main button', await p.isVisible('#nextCard') && (await p.textContent('#nextCta')).length > 0, await p.textContent('#nextTitle'));
   check('today: quick buttons for calm, brain and all tools', await p.isVisible('#today [data-go=calm-now]') && await p.isVisible('#today [data-go=brain]') && await p.isVisible('#today [data-go=body]'));
   await p.click('[data-feel=great]');
@@ -99,7 +121,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('library: core filter', new RegExp(`^${coreN} exercises`).test(await p.textContent('#exCount')) && coreN > 15, `${coreN}`);
 
   // 3. Live camera form check (fake camera, no person) starts without errors
-  await p.click('[data-muscle=All]'); await p.click('[data-train=squat]'); await p.click('#startCam'); await p.waitForTimeout(5000);
+  await p.click('[data-muscle=All]'); await p.click('#exGrid [data-train=squat]'); await p.click('#startCam'); await p.waitForTimeout(5000); await p.waitForFunction(() => !/Loading/.test(document.querySelector('#status')?.textContent || ''), null, { timeout: 30000 }).catch(() => {}); // a slow machine loads the pose model slowly
   if (webgl) check('camera: live squat session starts', await p.isVisible('#live') && (await p.textContent('#status')) === '');
   else check('camera: no WebGL → says the browser needs graphics acceleration (WebGL)', /WebGL/.test(await p.textContent('#status')), await p.textContent('#status'));
   check('camera: Calibrate button shown for barbell lift', await p.isVisible('#calBtn'));
@@ -160,6 +182,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('rehab: safety screen requires every answer', /answer every/.test(await p.textContent('#safetyMsg')));
   await answerAll(); await p.click('#safetyGo');
   check('rehab: assessment step follows the safety check', /Step 2 of 3/.test(await p.textContent('#rsheetBody')));
+  await p.evaluate(() => document.querySelectorAll('#rsheetBody details.fold').forEach(d => d.open = true)); // activities sit in "Sharpen your plan"
   await p.fill('#act0', 'Walking downstairs');
   await p.click('#aSettle [data-v=nextDay]'); await p.click('#seePlan');
   const planText = await p.textContent('#rsheetBody');
@@ -192,6 +215,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('movement check: safety screen has no "diagnosed?" question', !(await p.$('#flagList [data-i=dx]')));
   await answerAll(); await p.click('#safetyGo');
   check('movement check: 4 steps', /Step 2 of 4/.test(await p.textContent('#rsheetBody')));
+  await p.evaluate(() => document.querySelectorAll('#rsheetBody details.fold').forEach(d => d.open = true));
   await p.click('#actHints [data-hint=Stairs]');
   check('movement check: tapping an activity fills it in', (await p.inputValue('#act0')) === 'Stairs');
   await p.click('#seePlan');
@@ -214,7 +238,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#romSensor'); await p.click('#snGo');
   await p.evaluate(async () => {
     const g = 9.81, r = d => d * Math.PI / 180, wait = ms => new Promise(res => setTimeout(res, ms));
-    const emit = async (deg, ms, wobble = 0) => { const end = performance.now() + ms; let i = 0; while (performance.now() < end) { const d = deg + (wobble ? Math.sin(i++) * wobble : 0); window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0, y: g * Math.cos(r(d)), z: g * Math.sin(r(d)) } })); await wait(16); } };
+    // 2026-11-28: desktop WebKit refuses to construct a DeviceMotionEvent ("Illegal constructor"), which stopped the
+    // whole WebKit run here. There the same readings go on a plain "devicemotion" event; phones send the real event.
+    const motion = init => { try { return new DeviceMotionEvent('devicemotion', init); } catch { return Object.assign(new Event('devicemotion'), init); } };
+    const emit = async (deg, ms, wobble = 0) => { const end = performance.now() + ms; let i = 0; while (performance.now() < end) { const d = deg + (wobble ? Math.sin(i++) * wobble : 0); window.dispatchEvent(motion({ accelerationIncludingGravity: { x: 0, y: g * Math.cos(r(d)), z: g * Math.sin(r(d)) } })); await wait(16); } };
     for (let t = 0; t < 3; t++) { await emit(90, 2300); await emit(30, 400, 40); await emit(-30 - t, 2300); await emit(30, 400, 40); }
   });
   await p.waitForTimeout(400);
@@ -268,6 +295,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#logSession'); await p.fill('#mins', '60'); await p.click('#loadSave');
   await go('progress'); await p.waitForTimeout(300);
   check('load: weekly load shown in Progress', /300 points/.test(await p.textContent('#loadNow')) && !!(await p.$('#loadChart svg')));
+  check('studio: hidden from clients', await p.evaluate(() => document.querySelector('#studioCard').hidden));
+  await p.evaluate(() => { localStorage.setItem('qk_studio', '1'); document.querySelector('#studioCard').hidden = false; });
   await go('progress'); await tap('#studioCard summary'); await p.waitForTimeout(400);
   check('studio: lists coaching lines', /of \d+ lines recorded/.test(await p.textContent('#studioCount')));
   if (!(await p.evaluate(() => !!window.MediaRecorder))) {
@@ -277,7 +306,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
     await tap('#studioList [data-act=rec]'); await p.waitForTimeout(400);
     check('studio: a browser that can\'t record says so (not "allow microphone")', /can't record audio/.test(await p.textContent('#toast')), await p.textContent('#toast'));
   } else {
-  await tap('#studioList [data-act=rec]'); await p.waitForTimeout(1200); await tap('#studioList [data-act=rec]'); await p.waitForTimeout(600);
+  await tap('#studioList [data-act=rec]'); await p.waitForFunction(() => document.querySelector('#studioList [data-act=rec]')?.textContent === 'Stop', null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(800);
+  await tap('#studioList [data-act=rec]'); await p.waitForFunction(() => /^1 of/.test(document.querySelector('#studioCount')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
   check('studio: record with the microphone and save a clip', /1 of \d+ lines recorded/.test(await p.textContent('#studioCount')) && /recorded/.test(await p.textContent('#studioList')));
   }
 
@@ -289,7 +319,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('cycle: hidden by default (flag off)', !(await p.isVisible('#cycleTile')));
   await go('progress'); await tap('#diagCard summary'); await tap('#flagCycle'); await tap('#diagCard summary');
   await go('body'); check('cycle: tile shown once the prototype flag is on', await p.isVisible('#cycleTile'));
-  await p.click('[data-go=cycle]'); await p.waitForSelector('#cyConsent');
+  await p.click('#cycleTile'); await p.waitForSelector('#cyConsent');
   check('cycle: consent screen first, says no sharing and not contraception', /not contraception/.test(await p.textContent('#cyConsent')) && /Nothing is shared/.test(await p.textContent('#cyConsent')));
   await cy('[data-act=consent]');
   check('cycle: consent needs the box ticked', await p.isVisible('#cyConsent'));
@@ -433,7 +463,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await go('calm');
   check('sukoon: 9 goals listed', (await p.$$('#calmGoals [data-goal]')).length === 9);
   await p.click('[data-goal=anger]');
-  check('sukoon: goal shows its surah and evidence rating', /Al Imran 3:133–134/.test(await p.textContent('#calmDetail')) && /Evidence: moderate/.test(await p.textContent('#calmSettings')));
+  check('sukoon: goal shows its surah and evidence rating', /Al Imran 3:133–134/.test(await p.textContent('#calmDetail')) && /Evidence: weak/.test(await p.textContent('#calmSettings'))); // 2026-11-29 audit: only anxiety has trial evidence
+  await p.click('[data-goal=anxiety]');
+  check('sukoon: anxiety is the only goal rated moderate, worded carefully', /Evidence: moderate/.test(await p.textContent('#calmSettings')) && /vary a lot/.test(await p.textContent('#calmSettings')), await p.textContent('#calmSettings'));
+  await p.click('[data-goal=anger]');
   await p.click('[data-goal=healing]');
   check('sukoon: 432 Hz goal is labelled weak evidence', /Evidence: weak/.test(await p.textContent('#calmSettings')));
   await p.click('[data-goal=anxiety]'); await tap('#calmStart'); await p.click('#cBefore [data-v="10"]');
@@ -522,6 +555,61 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.waitForSelector('#tkFin', { timeout: 8000 });
   check('tracker: picking the 3 followed balls gives a tracking level', /Tracking level \d+/.test(await p.textContent('#tkEnd')) && /1 of 1 rounds perfect/.test(await p.textContent('#tkEnd')));
   await p.click('#tkFin');
+  // Reaction and attention lab (2026-11-29): six tasks in their own list, shortened for the test. Mind tools: worry time, grounding.
+  await p.evaluate(() => document.querySelectorAll('#brain details.fold').forEach(d => d.open = true)); 
+  check('brain lab: six tasks listed apart from the seven game cards, each with a tap target of 44 px or more', (await p.$$('#labGames [data-brain]')).length === 6 && (await p.$$eval('#labGames [data-brain]', els => els.every(el => el.getBoundingClientRect().height >= 44))) && (await p.$$('.game-card')).length === 7);
+  await p.evaluate(() => { window.__shredLabTrials = 3; window.__shredLabMaxWait = 250; window.__shredPvtSeconds = 2; window.__shredEdgeSeconds = 3; window.__shredNbackBlocks = 1; });
+  await tap('[data-brain=pvt]');
+  check('alertness check: says what it is and that it measures, not trains', /sleep researchers/.test(await p.textContent('#pvIntro')) && /does not train/.test(await p.textContent('#pvIntro')) && /morning/.test(await p.textContent('#pvIntro')));
+  await p.click('[data-pv="180"]'); await p.click('#pvPad'); // a tap before the counter starts
+  check('alertness check: a tap before the counter is a false start', /False starts 1/.test(await p.textContent('#pvLine')), await p.textContent('#pvLine'));
+  await p.waitForSelector('#pvPad.sig', { timeout: 8000 }); await p.waitForTimeout(120); await p.click('#pvPad');
+  await p.waitForSelector('#pvFin', { timeout: 15000 });
+  check('alertness check: result shows median, lapses and false starts, and is saved', /Median \d+ ms/.test(await p.textContent('#pvEnd')) && /Lapses \(slower than 500 ms\)/.test(await p.textContent('#pvEnd')) && /False starts/.test(await p.textContent('#pvEnd')) && /sensitive to sleep loss/.test(await p.textContent('#pvEnd')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).brain.games.some(g => g.game === 'pvt' && g.median > 0 && g.falseStarts >= 1)), await p.textContent('#pvEnd'));
+  await p.click('#pvFin');
+  await p.evaluate(() => document.querySelectorAll('#brain details.fold').forEach(d => d.open = true)); 
+  check('brain lab: the tile shows the last alertness result', /Last: median \d+ ms/.test(await p.textContent('#labGames [data-brain=pvt]')));
+  await tap('[data-brain=gonogo]'); await p.click('#gnPad');
+  for (let i = 0; i < 3; i++) { await p.waitForSelector('#gnLight.go, #gnLight.stop', { timeout: 8000 }); if (await p.$('#gnLight.go')) { await p.waitForTimeout(120); await p.click('#gnPad'); } await p.waitForSelector('#gnLight.idle, #gnFin', { timeout: 8000 }); }
+  await p.waitForSelector('#gnFin', { timeout: 8000 });
+  check('go / no-go: greens tapped, the red left alone → no commission errors, with a reaction time', /Clean: no red taps/.test(await p.textContent('#gnEnd')) && /Greens hit\s*2 of 2/.test(await p.textContent('#gnEnd')) && /Reds tapped \(commission errors\)\s*0 of 1/.test(await p.textContent('#gnEnd')) && /Average reaction on green\s*\d+ ms/.test(await p.textContent('#gnEnd')), await p.textContent('#gnEnd'));
+  await p.click('#gnFin');
+  await tap('[data-brain=choice]'); await p.click('#crGo');
+  for (let i = 0; i < 3; i++) { await p.waitForSelector('.cr-b.on', { timeout: 8000 }); await p.waitForTimeout(120); await p.click(i === 2 ? '.cr-b:not(.on)' : '.cr-b.on'); }
+  await p.waitForSelector('#crFin', { timeout: 8000 });
+  check('choice reaction: four pads, reaction time and accuracy (2 of 3 right)', /Accuracy\s*67%/.test(await p.textContent('#crEnd')) && /Wrong pads\s*1/.test(await p.textContent('#crEnd')) && /^\s*\d+ ms/.test(await p.textContent('#crEnd h2')), await p.textContent('#crEnd'));
+  await p.click('#crFin');
+  await tap('[data-brain=edge]');
+  check('edge lights: edge targets are 44 px or more', await p.$$eval('#egBox .bk-l', els => els.length === 8 && els.every(el => el.getBoundingClientRect().width >= 44 && el.getBoundingClientRect().height >= 44)));
+  await p.click('#egGo');
+  for (let i = 0; i < 2; i++) await p.click('#egBox .bk-l.on');
+  await p.waitForSelector('#egC.star', { timeout: 8000 }); await p.click('#egC');
+  await p.waitForSelector('#egFin', { timeout: 10000 });
+  check('edge lights: counts edge hits and centre stars caught', /2 edge hits/.test(await p.textContent('#egEnd')) && /Centre stars caught\s*[1-9]\d* of \d+/.test(await p.textContent('#egEnd')), await p.textContent('#egEnd'));
+  await p.click('#egFin');
+  await tap('[data-brain=timing]'); await p.click('#ttPad');
+  for (let i = 0; i < 3; i++) { await p.waitForFunction(n => /Tap when it reaches/.test(document.querySelector('#ttPad')?.textContent || '') && document.querySelectorAll('#ttLine span').length === n, i, { timeout: 10000 }); await p.waitForTimeout(300); await p.click('#ttPad'); }
+  await p.waitForSelector('#ttFin', { timeout: 10000 });
+  check('time to contact: the result is a timing error in ms', /Off by \d+ ms on average/.test(await p.textContent('#ttEnd')) && /You tend to tap\s*\d+ ms early/.test(await p.textContent('#ttEnd')), await p.textContent('#ttEnd'));
+  await p.click('#ttFin');
+  await tap('[data-brain=nback]');
+  check('n-back: starts at 2-back and says what it does not do', /2-back/.test(await p.textContent('#nbIntro h2')) && /not at thinking in general/.test(await p.textContent('#nbIntro')));
+  await p.click('#nbGo'); await p.waitForSelector('#nbFin', { timeout: 30000 });
+  check('n-back: result shows hits, false alarms, hits minus false alarms and d-prime', /Matches caught \(hits\)\s*0 of 6/.test(await p.textContent('#nbEnd')) && /Hits minus false alarms\s*0 of 100/.test(await p.textContent('#nbEnd')) && /Sensitivity \(d′\)\s*-?\d+\.\d\d/.test(await p.textContent('#nbEnd')) && /Next time starts at\s*1-back/.test(await p.textContent('#nbEnd')), await p.textContent('#nbEnd'));
+  await p.click('#nbFin');
+  check('brain lab: all six results are in the same saved history as the other games', await p.evaluate(() => { const g = JSON.parse(localStorage.getItem('shred_qk_v1')).brain.games.map(x => x.game); return ['pvt', 'gonogo', 'choice', 'edge', 'timing', 'nback', 'lights', 'batak', 'track'].every(k => g.includes(k)); }));
+  await tap('[data-brain=worry]');
+  check('worry time: says "may help", small effect, and that it is not treatment', /may help/.test(await p.textContent('#wtBox')) && /The effect is small/.test(await p.textContent('#wtBox')) && /not treatment/.test(await p.textContent('#wtBox')));
+  await p.fill('#wtText', 'Rent is due on Friday'); await p.click('#wtPark');
+  check('worry time: a parked worry is listed and kept on the phone', /Rent is due on Friday/.test(await p.textContent('#wtList')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).worry.items.length === 1));
+  await p.click('#wtStart'); await p.fill('#wtStep', 'Pay it on Thursday'); await p.click('[data-wt=step]');
+  check('worry time: the 15-minute review saves one next step and clears the worry', /Worry time done/.test(await p.textContent('#wtNote')) && /Pay it on Thursday/.test(await p.textContent('#wtBox')) && /Nothing parked/.test(await p.textContent('#wtBox')));
+  await p.click('#wtClose');
+  await tap('[data-brain=ground]'); await p.click('#grGo');
+  check('grounding: starts with 5 things you can see, and makes no outcome claim', (await p.textContent('#grN')).trim() === '5' && /5 things you can see/.test(await p.textContent('#grText')));
+  for (let i = 0; i < 5; i++) await p.click('#grNext');
+  check('grounding: five steps, then done', /That's the minute/.test(await p.textContent('#grBox')));
+  await p.click('#grFin');
 
   await tap('[data-brain=quran]'); await p.waitForTimeout(400);
   check('quran: 23 surahs and passages to learn', (await p.$$('.q-row')).length === 23);
@@ -539,13 +627,14 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   const due = await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); for (const c of Object.values(S.brain.quran)) c.due = Date.now() - 1000; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); return Object.keys(S.brain.quran).length; });
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today'); await tap('#today [data-go=brain]'); await p.waitForTimeout(400);
   check('brain: due verses become the next step', new RegExp(`Review ${due} verse`).test(await p.textContent('.next-brain')), await p.textContent('.next-brain'));
+  await p.evaluate(() => document.querySelectorAll('#brain details.fold').forEach(d => d.open = true)); 
   await tap('[data-brain="lesson:plastic"]'); await p.click('[data-q="1"]');
   check('lesson: quiz marks the right answer', await p.isVisible('#lqBox .right'));
   await p.click('#lsDone');
 
   // Quran reader: all 114 surahs, search, a long surah, bookmark, continue reading, memorise any verse.
   await p.goto('https://shred.local/'); await p.waitForTimeout(500);
-  await go('body'); await p.click('#body [data-go=reader]'); await p.waitForTimeout(600);
+  await go('body'); await p.evaluate(() => { const m = document.querySelector('#toolsMore'); if (m && m.getAttribute('aria-expanded') === 'false') m.click(); }); await p.click('#body [data-go=reader]'); await p.waitForTimeout(600);
   check('reader: lists all 114 surahs', (await p.$$('#rdList .q-row')).length === 114);
   await p.fill('#rdSearch', 'cave');
   check('reader: search by meaning finds Al-Kahf', (await p.$$('#rdList .q-row')).length === 1 && /Al-Kahf/.test(await p.textContent('#rdList')));
@@ -596,7 +685,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await tap('#vHr'); await p.waitForTimeout(2500);
   check('camera pulse: asks for a fingertip when none is on the camera', await p.isVisible('#measure') && /fingertip|camera/i.test(await p.textContent('#mStatus')), await p.textContent('#mStatus'));
   await p.waitForSelector('#mTap:not([hidden])', { timeout: 12000 }).catch(() => {});
-  check('camera pulse: after 8 s with no finger, explains and offers tap-along', await p.isVisible('#mTap') && /finger|dark/i.test(await p.textContent('#mStatus')), await p.textContent('#mStatus'));
+  check('camera pulse: after 8 s with no finger, explains and offers tap-along', await p.isVisible('#mTap') && /finger|dark|camera isn't available/i.test(await p.textContent('#mStatus')), await p.textContent('#mStatus'));
   await p.click('#mTap');
   // 2026-11-28: the browser's own tap times are recorded, because the gap between taps is the 750 ms wait PLUS the
   // time each click takes, which is longer in WebKit and Firefox (the old check expected 80 bpm and failed there with
@@ -733,6 +822,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
     const S = JSON.parse(localStorage.getItem('shred_qk_v1')), DAY = 864e5, mon = new Date(); mon.setHours(10, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
     const log = []; for (let w = 4; w >= 1; w--) for (const k of (w === 4 ? [0, 1, 2, 3, 4] : [0, 2, 4])) log.push({ day: log.length % 5, at: mon.getTime() - w * 7 * DAY + k * DAY });
     Object.assign(S.program, { days: 5, start: mon.getTime() - 5 * 7 * DAY, daysSince: undefined, restartAt: 0, log, daysNote: undefined, daysHold: 0 });
+    S.care = { ...(S.care || {}), pausedUntil: Date.now() + 864e5 }; // Home shows one notice at a time; a check-in would sit above this one
     new Function('S', src)(S);
     localStorage.setItem('shred_qk_v1', JSON.stringify(S));
   }, REVIEW_SEEN);
@@ -790,18 +880,37 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // QK remembers: a sore shoulder 4 days ago → "How's your shoulder?"; Better brings the moves back at 80%.
   const setS = f => p.evaluate(src => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); new Function('S', src)(S); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }, f);
-  await setS(`S.profile.equip = []; S.profile.pain = ['shoulder']; S.profile.painSince = { shoulder: Date.now() - 4 * 864e5 }; delete S.plan.minutes; S.memory = { done: {} };` + REVIEW_SEEN);
+  await setS(`S.profile.equip = []; S.profile.pain = ['shoulder']; S.profile.painSince = { shoulder: Date.now() - 4 * 864e5 }; delete S.plan.minutes; S.memory = { done: {} }; S.care = { ...(S.care || {}), pausedUntil: 0, slot: null };` + REVIEW_SEEN); // a new day: today's one check-in is free
   await p.goto('https://shred.local/'); await p.waitForTimeout(600); await go('today');
   check('remembers: "How\'s your shoulder?" 4 days after it was marked sore', await p.isVisible('#memCard') && /How's your shoulder/.test(await p.textContent('#memCard')) && /You told me it hurt on/.test(await p.textContent('#memCard')), await p.textContent('#memCard'));
   await tap('#memCard [data-mem="pain:shoulder:better"]'); await p.waitForTimeout(250);
   const cleared = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile);
   check('remembers: "Better" clears it and starts the 2-week 80% return', !cleared.pain.includes('shoulder') && cleared.painCleared.shoulder > 0 && !(await p.isVisible('#memCard')));
   // A rough day yesterday → asked the next day.
+  // One check-in a day: the shoulder took today's slot, so nothing else shows until tomorrow.
   await setS(`S.checkinLog = [{ at: Date.now() - 864e5, level: 'rest' }];`);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
+  check('one a day: after answering one check-in, no second one the same day', !(await p.isVisible('#memCard')));
+  await setS(`S.care.slot = null;`); // a new day
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
   check('remembers: rough day yesterday → "Feeling better today?"', /Feeling better today/.test(await p.textContent('#memCard')));
   await tap('#memCard [data-mem="rough:tired"]'); await p.waitForTimeout(200);
   check('remembers: "Still tired" → today is lighter', await p.isVisible('#readyNote') && /lighter|5% off/.test(await p.textContent('#readyNote')), await p.textContent('#readyNote'));
+  // Something said in chat 3 days ago → "How's the hip today?"; Worse → a rehab plan, and workouts work around it.
+  await setS(`S.care = { heard: [{ id: 'pain-hip-1', kind: 'pain', key: 'hip', at: Date.now() - 3 * 864e5, nextAt: Date.now() - 3600e3, asks: 0 }] }; S.checkinLog = [];`);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
+  check('chat memory: "How\'s the hip today?" 3 days after it was mentioned', /How's the hip today\?/.test(await p.textContent('#memCard')) && /You mentioned it on/.test(await p.textContent('#memCard')), await p.textContent('#memCard'));
+  await tap('#memCard [data-mem="heard:pain-hip-1:worse"]'); await p.waitForTimeout(250);
+  { const st = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
+    check('chat memory: "Worse" (no major-injury signs) offers a rehab plan, not a doctor, and works around the hip', /rehab plan/.test(await p.textContent('#toast').catch(() => '')) && !/doctor/.test(await p.textContent('#toast').catch(() => '')) && st.profile.pain.includes('hip') && st.care.heard[0].closed > 0, await p.textContent('#toast').catch(() => '')); }
+  await go('today');
+  // Pause: one tap stops check-ins for a week; the switch in Make it yours turns them off.
+  await setS(`S.care.slot = null; S.longevity = { lastReportAt: Date.now() - 40 * 864e5 };`);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
+  check('labs: a month after the report, "New blood work yet?" takes the daily slot (no second card)', /New blood work yet/.test(await p.textContent('#memCard')) && await p.$eval('#bloodDue', e => e.hidden));
+  await tap('#memCard [data-mem="pause"]'); await p.waitForTimeout(200);
+  check('pause: "Pause check-ins for a week" hides the card for 7 days', !(await p.isVisible('#memCard')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).care.pausedUntil > Date.now() + 6 * 864e5));
+  await setS(`S.care.pausedUntil = 0; S.care.slot = null; S.longevity = {}; S.profile.pain = (S.profile.pain || []).filter(a => a !== 'hip');`);
   // Three rough days this week → an early light week offer.
   await setS(`S.checkinLog = [0, 1, 2].map(d => ({ at: Date.now() - d * 864e5 - 3600e3, level: 'easy' })); S.memory.done = Object.fromEntries([0,1,2,3].map(d => { const x = new Date(Date.now() - d * 864e5); x.setHours(0,0,0,0); return ['rough:' + x.getTime(), 1]; })); (S.prog ||= {}).lightAt = 0; S.prog.lightOfferAt = 0;`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500);
@@ -814,10 +923,23 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await go('progress'); await tap('#meCard summary'); await p.waitForTimeout(150);
   await tap('#moreOpts summary'); await p.waitForTimeout(100);
   check('settings: essentials first, the rest under "More options"', await p.isVisible('#painChips') && await p.isVisible('#pLogMode'));
+  check('settings: "Check-ins from QK" is on by default', await p.isChecked('#pCareOn'));
+  await p.click('#pCareOn'); await p.waitForTimeout(100);
+  check('settings: unticking turns check-ins off', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.careOff === true));
+  await p.click('#pCareOn'); await p.waitForTimeout(100);
   await p.fill('#pMaxDb', '20'); await p.press('#pMaxDb', 'Tab');
   await p.selectOption('#pTravel', 'none'); await p.waitForTimeout(150);
   check('travel: "No equipment" for a week, ends by itself', /until/.test(await p.textContent('#travelNote')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.travel.until > Date.now() + 6 * 864e5));
+  // Prayer times: off by default; on → today's times, a line on Today, and calendar alerts.
+  check('prayer times: off unless turned on (nothing on Today)', !(await p.isChecked('#pPrayerOn')) && await p.$eval('#prayerLine', e => e.hidden));
+  await p.click('#pPrayerOn'); await p.selectOption('#pPrayerCity', 'Karachi'); await p.waitForTimeout(150);
+  check('prayer times: Karachi picks the Karachi method and Hanafi Asr, and shows the five times', (await p.inputValue('#pPrayerMethod')) === 'karachi' && (await p.inputValue('#pPrayerAsr')) === 'hanafi' && /Fajr .+ Dhuhr .+ Asr .+ Maghrib .+ Isha/.test(await p.textContent('#prayerToday')), await p.textContent('#prayerToday'));
+  check('prayer times: the next prayer shows on Today', /^(Fajr|Dhuhr|Asr|Maghrib|Isha) \d{1,2}:\d{2} (am|pm) · in /.test(await p.$eval('#prayerLine', e => e.hidden ? '' : e.textContent)), await p.textContent('#prayerLine'));
+  { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 4000 }).catch(() => null), p.click('#prayerCal')]);
+    const ics = dl ? fs.readFileSync(await dl.path(), 'utf8') : '';
+    check('prayer times: calendar file with 30 days of alerts', (ics.match(/BEGIN:VEVENT/g) || []).length === 150 && /SUMMARY:Maghrib/.test(ics), ics.slice(0, 80)); }
   await p.selectOption('#pTravel', ''); await p.click('#pRamadan'); await p.waitForTimeout(150);
+  check('Ramadan + prayer times: Today shows iftar or suhoor', /Iftar|Suhoor ends/.test(await p.textContent('#prayerLine')), await p.textContent('#prayerLine'));
   check('Ramadan mode: on for 30 days, with the iftar tip', /45 minutes/.test(await p.textContent('#ramadanNote')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.ramadan.until > Date.now() + 29 * 864e5));
   await p.click('#pRamadan');
   // Knee pain → classes default to no jumping.
@@ -862,9 +984,16 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // Athletes: sport → position → season builds a programme; mixed-action bowlers get a warning.
   await p.goto('https://shred.local/'); await go('train'); await tap('#athleteBtn');
-  check('athletes: 8 sports to choose from', (await p.$$('#rsheetBody [data-sport]')).length === 8);
+  check('athletes: every sport to choose from (10 with marathon and HYROX)', (await p.$$('#rsheetBody [data-sport]')).length === 10);
   await p.click('[data-sport=cricket]'); await p.click('[data-role=fastMixed]'); await p.click('[data-phase=off]'); await p.waitForTimeout(200);
   check('athletes: mixed-action fast bowler programme, with the back-injury warning', /Fast bowler: mixed action/.test(await p.textContent('#rsheetBody')) && /lumbar stress/.test(await p.textContent('#rsheetBody')) && /Trap-Bar Deadlift/.test(await p.textContent('#rsheetBody')));
+  // Season planner: the season (macro), this block (meso), this week (micro), and the next block.
+  check('season: the off-season laid out as blocks, starting in general prep, week 1', (await p.$$('#seasonCard .season-block')).length === 2 && /General prep · week 1 of \d/.test(await p.textContent('#seasonNow')) && /reps in the tank/.test(await p.textContent('#seasonNow')), await p.textContent('#seasonNow'));
+  check('season: the block sets the reps (general prep: 8–10 on the main lifts)', /8-10/.test(await p.textContent('#rsheetBody .prog-day')));
+  await p.click('#seasonCard [data-matchday="6"]'); await p.waitForTimeout(200);
+  { const wk = await p.textContent('#seasonWeek');
+    check('season: a Saturday match → heavy Tuesday, power Thursday, primer Friday, match Saturday', /Tue\s*Strength/.test(wk) && /Thu\s*Power/.test(wk) && /Fri\s*Primer/.test(wk) && /Sat\s*Match day/.test(wk), wk); }
+  check('season: says what the next block is and why', /Next block/.test(await p.textContent('#seasonNext')) && (await p.textContent('#seasonNext')).length > 40, await p.textContent('#seasonNext'));
   await p.click('[data-progstart]'); await p.waitForTimeout(200);
   check('athletes: it runs like any programme', /On Cricket/.test(await p.textContent('#athleteSub')), await p.textContent('#athleteSub'));
   await tap('#progHero [data-prog]'); await p.waitForTimeout(200);
@@ -875,7 +1004,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // Warm up, stretch & recover: today's drills and cool-down, plus recovery routines, run by QK.
   await p.goto('https://shred.local/'); await go('train');
-  check('recover: drills, cool-down and 6 recovery routines on the Train tab', (await p.$$('#recoverStrip [data-routine]')).length === 8);
+  check('recover: drills, cool-down, 6 recovery routines and 4 home Pilates sessions on the Train tab', (await p.$$('#recoverStrip [data-routine]')).length === 12);
   await tap('[data-routine=today-stretch]'); await p.waitForTimeout(3200);
   check('recover: QK runs the cool-down stretch', await p.isVisible('#classPlayer') && /Hold/.test(await p.textContent('#cpKind')), await p.textContent('#cpKind'));
   await p.click('#cpEnd'); await p.waitForTimeout(200);
@@ -901,7 +1030,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('fitness age: a number, compared with their age, plus levers', /older than your age|younger than your age|Right on your age/.test(faTxt) && /What would make you younger/.test(faTxt) && /150 minutes/.test(faTxt), faTxt.slice(0, 200));
   check('fitness age: no medical disclaimer on the screen', !/not a medical|medical test|not medically|diagnos/i.test(await p.textContent('#fitage')));
   // Mind check: two rough mornings → QK asks; "Struggling" → support and a person to talk to.
-  await setS(`S.readiness = [{ at: Date.now() - 864e5, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }, { at: Date.now() - 2 * 864e5, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }]; S.memory = { done: {} }; S.profile.pain = []; S.mind = [];`);
+  await setS(`S.readiness = [{ at: Date.now() - 864e5, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }, { at: Date.now() - 2 * 864e5, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }]; S.memory = { done: {} }; S.profile.pain = []; S.mind = []; S.care = { ...(S.care || {}), slot: null };`); // a new day: today's one check-in is free
   await p.reload(); await p.waitForTimeout(600); await go('today'); await p.waitForTimeout(300);
   check('mind: after rough nights QK asks how they are, honestly', await p.isVisible('#memCard') && /How are you doing, honestly/.test(await p.textContent('#memCard')), await p.textContent('#memCard').catch(() => ''));
   await p.click('#memCard [data-mem="mind:struggling"]'); await p.waitForTimeout(300);
@@ -910,7 +1039,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#memCard [data-mem="mindshare"]'); await p.waitForTimeout(200);
   check('mind: sharing tells the coach only "asked for support"', await p.evaluate(async () => { const { careSummary, careChips } = await import('/js/dash.js'); return careChips(careSummary(JSON.parse(localStorage.getItem('shred_qk_v1')))).includes('Asked for support'); }));
   // Fitness Age slips after two weeks without training.
-  await setS(`S.memory = { done: {} }; S.readiness = []; S.checkinLog = []; S.checkin = null; S.mindReply = null; S.fitage = [{ at: Date.now() - 40 * 864e5, sex: 'male', age: 40, waist: 90, rhr: 62, active: true, fitnessAge: 36 }]; S.sessions = S.sessions.map(x => ({ ...x, at: Math.min(x.at, Date.now() - 18 * 864e5) })); S.classes = [];` + REVIEW_SEEN);
+  await setS(`S.memory = { done: {} }; S.readiness = []; S.checkinLog = []; S.checkin = null; S.mindReply = null; S.fitage = [{ at: Date.now() - 40 * 864e5, sex: 'male', age: 40, waist: 90, rhr: 62, active: true, fitnessAge: 36 }]; S.sessions = S.sessions.map(x => ({ ...x, at: Math.min(x.at, Date.now() - 18 * 864e5) })); S.classes = []; S.care = { ...(S.care || {}), pausedUntil: 0, slot: null };` + REVIEW_SEEN); // a new day: today's one check-in is free
   await p.reload(); await p.waitForTimeout(600); await go('today'); await p.waitForTimeout(300);
   check('lapse: "Your Fitness Age has gone up" after 18 days off', /Your Fitness Age has gone up to \d+/.test(await p.textContent('#memCard')), await p.textContent('#memCard').catch(() => ''));
   // Leaderboard: the score card on Progress opens the board with points, parts and how to earn more.
@@ -938,6 +1067,27 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('[data-rweek=this]'); await p.waitForTimeout(200);
   const rt = await p.textContent('#report');
   check('weekly report: wins, training with kg lifted, health, sleep & mind, one focus', /Wins/.test(rt) && /kg lifted|tonnes lifted/.test(rt) && /Your health/.test(rt) && /Sleep & mind/.test(rt) && /Next week, one thing/.test(rt), rt.slice(0, 300));
+  // Longevity: checks, an honest score, and the blood test log.
+  await go('body'); await tap('[data-go=longevity]'); await p.waitForTimeout(200);
+  check('longevity: the screen opens with the score card, checks and blood log', await p.isVisible('#lgScore') && await p.isVisible('#lgTests') && await p.isVisible('#lgBloods'));
+  for (const [id, v] of [['srt', '8'], ['oneLeg', '10'], ['pushups', '25'], ['waist', '84'], ['restHr', '62']]) { await p.click(`[data-lgopen=${id}]`); await p.fill('#lgVal', v); await p.click(`[data-lgsave=${id}]`); await p.waitForTimeout(80); }
+  check('longevity: after the checks a score out of 100 appears, with the six areas', /^\d{1,3}$/.test(((await p.textContent('#lgNumber', { timeout: 3000 }).catch(() => '')) || '').trim()) && (await p.$$('#lgScore .lg-dom')).length === 6, (await p.textContent('#lgScore')).replace(/\s+/g, ' ').slice(0, 200) + ' | ' + JSON.stringify(await p.evaluate(() => { const S = window.__shred.S; return { lg: S.longevity, h: S.profile.heightCm, age: S.profile.age }; })).slice(0, 400));
+  check('longevity: says it is not a lifespan prediction', /Not a lifespan prediction/.test(await p.textContent('#lgScore')));
+  await p.selectOption('#lgbId', 'glucose'); await p.selectOption('#lgbUnit', 'mg/dL'); await p.fill('#lgbVal', '99'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
+  check('blood log: glucose 99 mg/dL saved, within the typical range', /Fasting glucose/.test(await p.textContent('#lgBloods')) && /Within the typical adult range/.test(await p.textContent('#lgBloods')), (await p.textContent('#lgBloods')).slice(0, 200));
+  await p.selectOption('#lgbId', 'glucose'); await p.selectOption('#lgbUnit', 'mmol/L'); await p.fill('#lgbVal', '99'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
+  check('blood log: a wrong unit is refused in plain words', await p.isVisible('#lgbErr') && /unit/.test(await p.textContent('#lgbErr')));
+  await p.selectOption('#lgbId', 'hb'); await p.selectOption('#lgbUnit', 'g/dL'); await p.fill('#lgbVal', '6.5'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
+  check('blood log: a dangerous result shows the urgent card first, with what to do today', (await p.$$('#lgBloods .lg-blood.urgent')).length === 1 && /today/.test(await p.textContent('#lgBloods .lg-blood.urgent')) && /998/.test(await p.textContent('#lgBloods .lg-blood.urgent')));
+  // Skin Log: routine, weekly self-rating, sun prompt. The app never grades the skin.
+  await go('body'); await tap('[data-go=skin]'); await p.waitForTimeout(300);
+  check('skin log: routine, weekly rating, photos and "when to see a doctor"', await p.isVisible('#skRoutine') && await p.isVisible('#skRate') && await p.isVisible('#skPhotos') && /mole/.test(await p.textContent('#skDoctor')));
+  check('skin log: sun estimate uses the prayer-times city (set earlier), with what to do', /UV about|sun is down/.test(await p.textContent('#skSun')), await p.textContent('#skSun'));
+  await p.check('[data-skstep="am|Sunscreen (SPF 30+)"]'); await p.waitForTimeout(100);
+  check('skin log: ticking sunscreen counts toward the week', /Sunscreen on 1 of the last 7 days/.test(await p.textContent('#skSun')));
+  await p.click('[data-skrate="breakouts|2"]'); await p.click('[data-skrate="dryness|1"]'); await p.click('[data-sksave]'); await p.waitForTimeout(150);
+  check('skin log: their own weekly rating is saved and shown', /Breakouts\s*Some/.test(await p.textContent('#skRate')) && await p.evaluate(() => window.__shred.S.skin.ratings.length === 1), await p.textContent('#skRate'));
+  check('skin log: says plainly it does not measure hydration or vitamins', /does not measure hydration or vitamins/.test(await p.textContent('#skDoctor')));
   // 3D Lab: the demo athlete filmed by two cameras → synced, 3D skeleton, measurements and flags.
   await go('body'); await tap('[data-go=lab]'); await p.waitForTimeout(200);
   check('3D lab: filming guide, four camera slots, and "four separate videos are not 3D"', (await p.$$('.lab-cams input[type=file]')).length === 4 && /not 3D/.test(await p.textContent('#lab')));

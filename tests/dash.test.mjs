@@ -46,5 +46,28 @@ check('demo has every status', st.Lena === 'inactive' && st.Jon === 'inactive' &
   check('care: nothing to flag → null', careSummary({ profile: {} }, now) === null);
   check('care: latest Fitness Age shown to the coach', careChips(careSummary({ profile: {}, fitage: [{ at: now, fitnessAge: 31, age: 35 }] }, now)).join() === 'Fitness Age 31 (-4)');
 }
+// Needs you today
+{ const { needsYou } = await import('../js/dash.js');
+  const cs = [
+    { id: 'a', name: 'Aisha', status: 'on track', prs: [1], care: {}, daysTrained: 3, weeklyGoal: 3 },
+    { id: 'b', name: 'Bilal', status: 'slipping', prs: [], care: { pain: ['knee'], rough7: 2 }, daysTrained: 1, weeklyGoal: 4 },
+    { id: 'c', name: 'Dawood', status: 'inactive', prs: [], care: {}, daysAway: 6, daysTrained: 0, weeklyGoal: 3 },
+    { id: 'd', name: 'Hina', status: 'slipping', prs: [], care: {}, daysTrained: 1, weeklyGoal: 4 },
+    { id: 'e', name: 'Zain', status: 'on track', prs: [], care: {}, daysTrained: 2, weeklyGoal: 3 },
+  ];
+  const ny = needsYou(cs);
+  check('needs you: sore or rough days first, then quiet, then slipping, then a personal best', ny.map(x => x.id).join() === 'b,c,d,a', ny.map(x => x.id).join());
+  check('needs you: each line has one plain reason and one action', /sore knee · 2 rough days/.test(ny[0].why) && ny[0].action === 'Check in' && /quiet for 6 days/.test(ny[1].why) && /1 of 4 sessions/.test(ny[2].why) && ny[3].action === 'Send a cheer');
+  check('needs you: people on track with nothing new are left out; never more than 6', !ny.some(x => x.id === 'e') && needsYou(Array.from({ length: 20 }, (_, i) => ({ id: 'x' + i, name: 'N' + i, status: 'inactive', prs: [], care: {}, daysAway: 5 }))).length === 6);
+}
+// Groups: women, men, by main focus
+{ const { audienceOf: aud, AUDIENCES: A, demoData: demo } = await import('../js/dash.js');
+  const cl = [{ id: '1', name: 'Sara', sex: 'female', area: 'physical' }, { id: '2', name: 'Omar', sex: 'male', area: 'performance' }, { id: '3', name: 'Hina', sex: 'female', area: 'rehab' }, { id: '4', name: 'Ali', sex: null, area: null }];
+  check('groups: women and men', aud(cl, 'women').map(c => c.name).join() === 'Sara,Hina' && aud(cl, 'men').map(c => c.name).join() === 'Omar');
+  check('groups: by main focus (athletes, rehab)', aud(cl, 'performance').map(c => c.name).join() === 'Omar' && aud(cl, 'rehab').map(c => c.name).join() === 'Hina');
+  check('groups: someone who did not say is only in "Everyone"', aud(cl, 'all').length === 4 && !aud(cl, 'women').concat(aud(cl, 'men')).some(c => c.name === 'Ali'));
+  check('groups are offered in the "Who gets it" list', ['women', 'men', 'performance', 'rehab', 'mental', 'physical'].every(id => A.some(a => a.id === id)));
+  check('sample clients have a sex and focus so the groups can be tried', demo().profiles.filter(p => p.sex).length >= 5);
+}
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('dash: all pass');

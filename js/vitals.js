@@ -71,6 +71,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     };
     const retryLater = msg => {
       $('#mStatus').textContent = msg;
+      $('#mTap').hidden = mode !== 'hr'; // tap-along needs no camera
       $('#mRetry').hidden = false; $('#mRetry').onclick = () => { ov.hidden = true; measureCamera({ mode, title }).then(resolve); };
       $('#mCancel').onclick = () => { ov.hidden = true; resolve(null); };
     };

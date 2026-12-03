@@ -8,6 +8,7 @@
 
 const role = (id, name, desc, picks, extra = {}) => ({ id, name, desc, ...picks, ...extra });
 
+import { BLOCKS, dose as blockDose } from './periodise.js';
 export const SPORTS = [
   {
     id: 'cricket', name: 'Cricket', icon: '🏏',
@@ -147,6 +148,46 @@ export const SPORTS = [
     gaps: 'No studies compare squash styles.',
     season: { off: 'Aerobic intervals 2–3 times a week and lunge strength.', pre: 'Repeated sprints and ghosting-style change of direction.', in: '1–2 short heavy sessions; hydrate well (indoor heat).' },
   },
+  // Endurance and hybrid racing (QK, 2026-12-02: "marathon in athletes, with marathon workouts"; HYROX moved here from
+  // the general programmes). Gym days keep the legs and trunk strong enough to hold form for hours; run days carry the
+  // engine (polarised: mostly easy, one quality session, one long run; Seiler 2010, Stöggl & Sperlich 2014).
+  {
+    id: 'marathon', name: 'Marathon', icon: '🏃',
+    intro: 'Most running injuries are overuse: calf, Achilles, shin and knee. Strength twice a week cuts that risk and improves running economy.',
+    protect: ['tibRaise', 'singleCalf', 'copenhagen'],
+    roles: [
+      role('first', 'First marathon', 'Finish strong and healthy: build mileage slowly, long run every week, two short gym sessions.',
+        { power: ['pogoJumps'], strength: ['bulgarian', 'singleLegRdl', 'stepUp'], trunk: ['sidePlank', 'deadBug'], protect: ['tibRaise', 'singleCalf'], condition: null,
+          runs: { off: [['Easy run', 'runEasy'], ['Long run', 'runLong']], pre: [['Easy run', 'runEasy'], ['Tempo run', 'runTempo'], ['Long run', 'runLong']], in: [['Easy run', 'runEasy'], ['Long run', 'runLong']] } }),
+      role('time', 'Racing a time', 'A goal time: one interval or tempo session, one long run, the rest easy; heavier strength for economy.',
+        { power: ['pogoJumps', 'jumpSquat'], strength: ['trapBarDeadlift', 'bulgarian', 'singleLegRdl'], trunk: ['sidePlank', 'pallof'], protect: ['tibRaise', 'singleCalf'], condition: null,
+          runs: { off: [['Easy run', 'runEasy'], ['Long run', 'runLong']], pre: [['Intervals', 'runIntervals'], ['Tempo run', 'runTempo'], ['Long run', 'runLong']], in: [['Tempo run', 'runTempo'], ['Long run', 'runLong']] } },
+        { why: 'Heavy and plyometric strength improves running economy by about 2–8% in trained runners (Balsalobre-Fernández 2016).' }),
+      role('ultra', 'Ultra / trail', 'Long hours on feet and hills: more single-leg strength, ankles and downhill control.',
+        { power: ['pogoJumps'], strength: ['stepUp', 'bulgarian', 'singleLegRdl'], trunk: ['suitcaseCarry', 'sidePlank'], protect: ['tibRaise', 'singleCalf'], condition: null,
+          runs: { off: [['Easy run', 'runEasy'], ['Long run', 'runLong']], pre: [['Easy run', 'runEasy'], ['Hill tempo', 'runTempo'], ['Long run', 'runLong']], in: [['Easy run', 'runEasy'], ['Long run', 'runLong']] } }),
+    ],
+    gaps: 'Strength-for-runners trials are mostly in trained runners over 6–12 weeks.',
+    season: { off: 'Base: easy miles and strength.', pre: 'Build: one quality run, the long run grows, strength holds.', in: 'Race block: keep the quality, cut gym volume, taper before race day.' },
+  },
+  {
+    id: 'hyrox', name: 'HYROX', icon: '🏋️',
+    intro: '8 × 1 km runs, each followed by a station: ski, sled push, sled pull, burpee broad jumps, row, farmer\'s carry, sandbag lunges, wall balls.',
+    protect: ['tibRaise', 'copenhagen'],
+    roles: [
+      role('open', 'Open', 'Finish well: run engine first, then the stations at race weights.',
+        { power: ['jumpSquat'], strength: ['trapBarDeadlift', 'bulgarian', 'farmerCarry'], trunk: ['pallof', 'suitcaseCarry'], protect: ['tibRaise'], condition: 'hyroxRun',
+          runs: { off: [['Easy run', 'runEasy'], ['Stations', 'hyroxSledPush', 'hyroxWallBalls', 'hyroxRow']], pre: [['Run + station', 'hyroxRun', 'hyroxSki', 'hyroxSledPull'], ['Stations', 'hyroxSledPush', 'hyroxBurpeeBJ', 'hyroxWallBalls'], ['Long run', 'runLong']], in: [['Race practice', 'hyroxRun', 'hyroxLunges', 'hyroxWallBalls'], ['Easy run', 'runEasy']] } }),
+      role('pro', 'Pro', 'Heavier sleds and faster splits: more strength, more race-pace running.',
+        { power: ['jumpSquat', 'pogoJumps'], strength: ['trapBarDeadlift', 'frontSquat', 'farmerCarry'], trunk: ['pallof', 'suitcaseCarry'], protect: ['tibRaise'], condition: 'hyroxRun',
+          runs: { off: [['Intervals', 'runIntervals'], ['Stations', 'hyroxSledPush', 'hyroxSledPull', 'hyroxWallBalls']], pre: [['Run + station', 'hyroxRun', 'hyroxSki', 'hyroxSledPush'], ['Stations', 'hyroxSledPull', 'hyroxBurpeeBJ', 'hyroxFarmers'], ['Tempo run', 'runTempo']], in: [['Race practice', 'hyroxRun', 'hyroxRow', 'hyroxWallBalls'], ['Easy run', 'runEasy']] } }),
+      role('doubles', 'Doubles / relay', 'Shared stations, faster efforts: repeat high-intensity work with short rests.',
+        { power: ['jumpSquat'], strength: ['trapBarDeadlift', 'bulgarian', 'farmerCarry'], trunk: ['pallof'], protect: ['tibRaise'], condition: 'runIntervals',
+          runs: { off: [['Easy run', 'runEasy'], ['Stations', 'hyroxSledPush', 'hyroxWallBalls']], pre: [['Intervals', 'runIntervals'], ['Stations', 'hyroxSki', 'hyroxSledPull', 'hyroxBurpeeBJ']], in: [['Race practice', 'hyroxRun', 'hyroxWallBalls'], ['Easy run', 'runEasy']] } }),
+    ],
+    gaps: 'HYROX-specific research is new; built from hybrid and concurrent-training studies and race demands.',
+    season: { off: 'Engine and strength base.', pre: 'Race-specific: runs paired with stations.', in: 'Race practice, fresh legs for race day.' },
+  },
 ];
 
 export const PHASES = [
@@ -164,9 +205,9 @@ const DOSE = {
   pre: { power: [4, '3-5', 150], strength: [3, '3-5', 180], trunk: [3, '8/side', 60], protect: [2, '6', 60], condition: [1, '15 min', 0] },
   in: { power: [3, '3', 120], strength: [2, '3-5', 150], trunk: [2, '8/side', 45], protect: [2, '5', 45], condition: [1, '10 min', 0] },
 };
-const it = (lib, id, cat, phase, scale = 1) => {
+const it = (lib, id, cat, phase, scale = 1, blk = null) => {
   if (!lib[id]) return null;
-  let [sets, reps, rest] = DOSE[phase][cat];
+  let [sets, reps, rest] = blk ? blockDose(blk.block, cat, blk.week) : DOSE[phase][cat];
   const x = lib[id];
   if (x.hold) reps = `${x.hold}s`;
   if (x.coach === 'timer') reps = `${x.mins || 1} min`;
@@ -182,9 +223,11 @@ const uniq = xs => [...new Set(xs.filter(Boolean))];
  * The limiter's work opens every day (done fresh); up to two movement fixes follow it. Their ids win over
  * the role's own picks when both appear, so nothing is doubled.
  */
-export function buildProgram(sportId, roleId, phase, lib, focus = null) {
+export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {}) {
   const sp = sportById(sportId), r = roleOf(sportId, roleId); if (!sp || !r) return null;
-  const k = r.volume || 1, I = (id, cat) => it(lib, id, cat, phase, k);
+  // opts.block / opts.week: the season block the athlete is in (js/periodise.js) sets the sets × reps; without it, the phase's.
+  const blk = opts.block && BLOCKS[opts.block] ? { block: opts.block, week: opts.week || 1 } : null;
+  const k = r.volume || 1, I = (id, cat) => it(lib, id, cat, phase, k, blk);
   const protect = uniq([...(sp.protect || []), ...(r.protect || [])]);
   const P = r.power || [], S = r.strength || [], T = r.trunk || [];
   const days = [];
@@ -199,6 +242,11 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null) {
     days.push({ name: 'Maintain A', focus: 'Short and heavy, early in the week', items: [I(S[0], 'strength'), I(P[0], 'power'), I(T[0], 'trunk'), I(protect[0], 'protect')] });
     days.push({ name: 'Maintain B', focus: 'Prevention dose and a primer', items: [I(S[1] || S[0], 'strength'), ...protect.slice(1, 3).map(x => I(x, 'protect')), I(P[1] || P[0], 'power')] });
   }
+  // Endurance sports: their run (and station) days follow the gym days, one day each.
+  for (const [name, ...ids] of (r.runs?.[phase] || [])) {
+    const items = ids.map(id => lib[id] ? [id, 1, lib[id].kind === 'run' || /^run/.test(id) ? (id === 'runLong' ? (phase === 'off' ? '60–75 min easy' : '75–120 min easy') : id === 'runEasy' ? '30–45 min easy' : id === 'runTempo' ? '20–30 min steady-hard' : id === 'runIntervals' ? '6 × 2 min hard' : '1 km') : id === 'hyroxRun' ? '1 km' : '1 round', 0] : null).filter(Boolean);
+    if (items.length) days.push({ name, focus: ids.some(x => /^hyrox/.test(x)) ? 'HYROX stations at race weight' : 'Running', items });
+  }
   if (focus) {
     const lim = focus.limiter ? focus.limiter.ex.map(x => I(x, focus.limiter.cat)) : [];
     const fix = uniq((focus.fixes || []).flatMap(f => f.ex)).slice(0, 2).map(x => I(x, 'protect'));
@@ -209,6 +257,7 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null) {
   return {
     id: `ath-${sportId}-${roleId}-${phase}`, name: `${sp.name}: ${r.name}`, goal: `${sp.name} · ${ph.name}`, level: 'Athlete',
     days: days.length, weeks: phase === 'in' ? 12 : 6, athlete: { sport: sportId, role: roleId, phase },
+    block: blk ? { id: blk.block, name: BLOCKS[blk.block].name, week: blk.week, emphasis: BLOCKS[blk.block].emphasis, rir: BLOCKS[blk.block].rir } : undefined,
     tagline: r.desc, method: `${sp.season[phase]} ${r.why || ''}${focusNote(focus)}`.trim(), flag: r.flag, focus: focus || undefined, gaps: [r.gaps, sp.gaps].filter(Boolean).join(' '),
     plan: days,
   };

@@ -8,6 +8,14 @@
 //     opened showing 0 reps next to "Rep 10". It must start empty, like the rep dots.
 // Run: node tests/camera-live.cjs   (E2E_BROWSER=chromium|firefox|webkit)
 const { launch, finishSignUp } = require('./browser.cjs');
+// Single exercises live behind the exercise library tile (body.ex-open), not on the Training tab itself.
+async function openSquat(p) {
+  if (await p.isVisible('#exLibTile').catch(() => false)) await p.click('#exLibTile');
+  else { await p.click('.tabs [data-tab=train]'); await p.evaluate(() => document.body.classList.add('ex-open')); }
+  await p.waitForTimeout(200);
+  if (await p.isVisible('#exOpen').catch(() => false)) await p.click('#exOpen');
+  await p.click('[data-muscle=All]'); await p.click('#exGrid [data-train=squat]');
+}
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
@@ -27,13 +35,13 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     check('the camera video can never be popped out into Picture-in-Picture',
       await p.$eval('#video', v => v.hasAttribute('disablepictureinpicture') && (!('disablePictureInPicture' in v) || v.disablePictureInPicture === true)));
     // A demo set fills the rep line, then a new live camera set starts.
-    await p.click('.tabs [data-tab=train]'); await p.click('[data-muscle=All]'); await p.click('[data-train=squat]');
+    await openSquat(p);
     if (await p.isVisible('#loadKg')) await p.fill('#loadKg', '80');
     await p.click('#startDemo');
     await p.waitForSelector('#summary:not([hidden])', { timeout: 60000 });
     const before = await p.textContent('#repLine');
     await p.click('#doneBtn');
-    await p.click('.tabs [data-tab=train]'); await p.click('[data-muscle=All]'); await p.click('[data-train=squat]'); await p.click('#startCam'); await p.waitForTimeout(2500);
+    await openSquat(p); await p.click('#startCam'); await p.waitForTimeout(2500);
     const after = (await p.textContent('#repLine')).trim();
     check('a new set starts with an empty rep line (not the last set\'s "Rep 10 · …")', /Rep \d+/.test(before) && after === '' && (await p.textContent('#repNum')) === '0', `before: "${before}", new set: "${after}"`);
   } catch (e) { check('run completed', false, e.stack); }

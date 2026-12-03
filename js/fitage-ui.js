@@ -30,7 +30,9 @@ export function restingFromVitals(vitals = [], now = Date.now()) {
 
 function inputs() {
   const { S } = ctx, p = S.profile || {}, last = (S.fitage || []).slice(-1)[0];
-  const waist = parseFloat($('#faWaist').value) || null;
+  // A waist under 50 is inches (QK typed 34 into the cm box): convert it, and say so.
+  let waist = parseFloat($('#faWaist').value) || null;
+  if (waist >= 20 && waist < 50) { const cm = Math.round(waist * 2.54); ctx.toast?.(`Read ${waist} as inches: ${cm} cm.`); $('#faWaist').value = cm; waist = cm; }
   const rhr = parseFloat($('#faRhr').value) || null;
   const fromLog = FA.meetsGuideline({ weeks: weeksFromLog(S.sessions || []), minsPerSession: Math.max(30, S.timeCap || 50) });
   const active = activeOverride ?? fromLog ?? last?.active ?? null;
@@ -73,7 +75,7 @@ function calculate() {
   const i = inputs(), miss = FA.missing(i);
   if (i.active === null) miss.push('activity');
   if (miss.length) {
-    const words = { sex: 'your sex', age: 'your age (Today → Profile)', waist: 'your waist in cm', rhr: 'your resting heart rate', activity: 'whether you are active' };
+    const words = { sex: 'your sex', age: 'your age (Me → Profile)', waist: 'your waist in cm', rhr: 'your resting heart rate', activity: 'whether you are active' };
     ctx.toast(`Add ${miss.map(m => words[m]).join(', ')} first.`); return;
   }
   const r = FA.fitnessAge(i), prev = ctx.S.fitage.slice(-1)[0];

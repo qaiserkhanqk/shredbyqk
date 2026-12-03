@@ -68,6 +68,23 @@ export function overview(cards) {
 }
 
 /**
+ * "Needs you today": the few clients worth the coach's time right now, most urgent first, each with one reason and
+ * one thing to do. Order: sore or rough days (look after them), gone quiet (3+ days), slipping this week, then a
+ * personal best to cheer. At most `max`, one line per client.
+ */
+export function needsYou(cards = [], { max = 6 } = {}) {
+  const out = [];
+  for (const c of cards) {
+    const care = c.care || {};
+    if (care.pain?.length || care.rough7 >= 2) out.push({ id: c.id, name: c.name, rank: 0, why: [care.pain?.length ? `sore ${care.pain.join(', ')}` : '', care.rough7 >= 2 ? `${care.rough7} rough days this week` : ''].filter(Boolean).join(' · '), action: 'Check in' });
+    else if (c.status === 'inactive') out.push({ id: c.id, name: c.name, rank: 1, why: c.daysAway == null ? 'has not started yet' : `quiet for ${c.daysAway} days`, action: 'Send a nudge' });
+    else if (c.status === 'slipping') out.push({ id: c.id, name: c.name, rank: 2, why: `${c.daysTrained} of ${c.weeklyGoal} sessions this week`, action: 'Encourage' });
+    else if (c.prs?.length) out.push({ id: c.id, name: c.name, rank: 3, why: `${c.prs.length} personal best${c.prs.length > 1 ? 's' : ''} this week`, action: 'Send a cheer' });
+  }
+  return out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)).slice(0, max);
+}
+
+/**
  * What the coach should know to look after the client: sore areas, rough days this week, travel, Ramadan.
  * Labels and counts only (the same privacy rule as everything else: no videos, no free text).
  */
@@ -103,6 +120,8 @@ export const fill = (t, name) => t.replace(/\{name\}/g, (name || '').split(' ')[
 export function demoData(now = Date.now()) {
   const P = (id, name, goal, program, wg, extra = {}) => ({ id, name, goal, program: { id: program, block: 2 }, weekly_goal: wg, ...extra });
   const profiles = [P('d1', 'Sara Ahmed', 'muscle', 'hypertrophyLab', 4), P('d2', 'Omar Khan', 'hyrox', 'raceReady', 4), P('d3', 'Lena Fischer', 'lose', 'shredCircuit', 3), P('d4', 'Bilal Raza', 'strength', 'platformPrep', 4), P('d5', 'Maya Chen', 'glutes', 'gluteLab', 3), P('d6', 'Jon Park', 'powerbuild', 'powerPump', 4)];
+  const WHO = { d1: ['female', 'physical'], d2: ['male', 'performance'], d3: ['female', 'physical'], d4: ['male', 'rehab'], d5: ['female', 'mental'], d6: ['male', 'physical'] };
+  for (const pr of profiles) if (WHO[pr.id]) [pr.sex, pr.area] = WHO[pr.id];
   const sets = [], opens = [];
   const train = (id, daysAgo, ex, name, kg, reps, good) => { for (let i = 0; i < 3; i++) sets.push({ client_id: id, at: now - daysAgo * D + i * 4e5, ex, name, kg, reps, good: good ?? reps, faults: good < reps ? { sq_depth: reps - good } : null }); opens.push({ client_id: id, at: now - daysAgo * D }); };
   const wd = Math.floor((now - weekStart(now)) / D); // days since Monday
@@ -136,7 +155,7 @@ export function localClient(S, now = Date.now()) {
   if (!S?.profile?.name && !(S?.sessions || []).length) return null;
   const sets = [...(S.sessions || []).filter(s => !s.demo), ...(S.classes || []).map(classRow)].map(s => ({ ...s, client_id: LOCAL_ID }));
   const opens = [{ client_id: LOCAL_ID, at: now }]; // you're looking at it on this device right now
-  const profile = { id: LOCAL_ID, name: `${S.profile?.name || 'You'} (this phone)`, goal: S.profile?.goal, weekly_goal: S.profile?.weeklyGoal || S.plan?.days?.length || 3, plan: S.plan,
+  const profile = { id: LOCAL_ID, name: `${S.profile?.name || 'You'} (this phone)`, goal: S.profile?.goal, sex: S.profile?.sex || null, area: S.profile?.area || null, weekly_goal: S.profile?.weeklyGoal || S.plan?.days?.length || 3, plan: S.plan,
     program: S.program ? { id: S.program.id, block: S.program.block || 1, name: (S.customPrograms || []).find(p => p.id === S.program.id)?.name } : null };
   profile.food_week = foodWeekSummary(S, now);
   profile.care = careSummary(S, now);
@@ -152,6 +171,12 @@ export const AUDIENCES = [
   { id: 'noopen', label: 'Hasn\'t opened the app for…' },
   { id: 'active', label: 'Trained this week' },
   { id: 'top', label: 'This week\'s top 10' },
+  { id: 'women', label: 'Women' },
+  { id: 'men', label: 'Men' },
+  { id: 'physical', label: 'Focus: physical health' },
+  { id: 'mental', label: 'Focus: mental health' },
+  { id: 'rehab', label: 'Focus: injury rehab' },
+  { id: 'performance', label: 'Focus: performance (athletes)' },
 ];
 export const AWAY = [[3, '3 days'], [4, '4 days'], [5, '5 days'], [7, '1 week'], [14, '2 weeks'], [30, '1 month'], [90, '3 months']];
 /** "12 days", "3 weeks", "2 months", or "never". */
@@ -169,13 +194,16 @@ export function audienceOf(clients = [], id = 'all', { lastTrain = new Map(), la
 function audienceOfRest(clients, id, { days, top }) {
   if (id === 'active') return clients.filter(c => days(c) < 7);
   if (id === 'top') return clients.filter(c => top.has(c.id));
+  if (id === 'women') return clients.filter(c => c.sex === 'female');
+  if (id === 'men') return clients.filter(c => c.sex === 'male');
+  if (['physical', 'mental', 'rehab', 'performance'].includes(id)) return clients.filter(c => c.area === id);
   return clients;
 }
 /** Ready-made, with {name}. Funny ones in Roman Urdu and English: QK's voice, not a robot's. */
 export const BROADCAST_TEMPLATES = [
-  { title: 'Dr. Doom aa gaya', body: 'Dr. Doom aa gaya lekin tum gym nahi aaye, {name}? Villain bhi time pe aata hai. Aaj ka session ready hai.' },
+  { title: 'Dr. Doom aa gaya', body: 'Dr. Doom aa gaya lekin aap gym nahi aaye, {name}? Villain bhi time pe aata hai. Aaj ka session ready hai.' },
   { title: 'Movie night?', body: 'Movie dekhni hai? Pehle 20 minute ka session, phir popcorn guilt-free, {name}.' },
-  { title: 'Biryani alert', body: 'Shaadi season hai, {name}. Biryani khao, lekin kal gym zaroor aana. Deal?' },
+  { title: 'Biryani alert', body: 'Shaadi season hai, {name}. Biryani khaiye, lekin kal gym zaroor aaiye. Deal?' },
   { title: 'Monday motivation', body: 'Naya hafta, naya record, {name}. Your plan is set. Just press Start.' },
   { title: 'Weekend warrior', body: 'Weekend pe bhi 1 session, {name}? Your leaderboard rank will thank you.' },
   { title: 'Ramadan', body: 'Ramadan Mubarak, {name}! Ramadan mode is in the app: shorter sessions, timed around iftar.' },

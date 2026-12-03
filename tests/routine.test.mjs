@@ -1,0 +1,18 @@
+import { parseRoutine, complete, fmtTime } from '../js/routine.js';
+let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
+const H = (h, m = 0) => h * 60 + m;
+let r = parseRoutine('I wake up at 5:30, train at 6, work 9 to 5, PT at 7 pm and sleep at 11');
+check('wake, two sessions, work hours and sleep from one sentence', r && r.wake === H(5, 30) && r.sessions.length === 2 && r.sessions[0].at === H(6) && r.sessions[1].at === H(19) && r.work?.from === H(9) && r.work.to === H(17) && r.sleep === H(23), JSON.stringify(r));
+r = parseRoutine('subah 6 baje uthta hoon, sham 7 baje gym, raat 11 baje sota hoon');
+check('Roman Urdu: subah / sham / raat', r && r.wake === H(6) && r.sessions[0]?.at === H(19) && r.sleep === H(23), JSON.stringify(r));
+r = parseRoutine('Up at 6am. Heavy lifting at 7am for 90 minutes. Sparring at 6pm. Bed by 10:30pm');
+check('hard sessions and their length are kept', r && r.sessions[0].kind === 'hard' && r.sessions[0].mins === 90 && r.sessions[1].kind === 'hard' && r.sleep === H(22, 30), JSON.stringify(r));
+r = parseRoutine('I do an easy recovery run at 6 in the morning then nets from 4 to 6 pm');
+check('light session, and a session given as a range', r && r.sessions[0].kind === 'light' && r.sessions[1].at === H(16) && r.sessions[1].mins === 120, JSON.stringify(r));
+r = parseRoutine('I train at 5 am');
+const c = complete(r);
+check('missing parts are filled with ordinary assumptions and named', c.wake === H(4, 15) && c.assumed.includes('wake') && c.assumed.includes('sleep') && c.sleepHours === 8, JSON.stringify(c));
+check('a night worker sleeping at 2 am is understood', parseRoutine('I sleep at 2 am and wake at 10 am')?.sleep === H(2) && parseRoutine('I sleep at 2 am and wake at 10 am').wake === H(10));
+check('no time of day: not a routine', parseRoutine('add 2 roti and daal') === null && parseRoutine('I want to lose 10 kg in 3 weeks') === null, JSON.stringify(parseRoutine('I want to lose 10 kg in 3 weeks')));
+check('times read back plainly', fmtTime(H(5, 30)) === '5:30 am' && fmtTime(H(19)) === '7 pm' && fmtTime(0) === '12 am');
+console.log(fails ? `${fails} FAILED` : 'routine: all pass'); if (fails) process.exit(1);

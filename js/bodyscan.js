@@ -64,8 +64,8 @@ export function stanceProblem(px, view) {
   return null;
 }
 
-export function analyse(px) {
-  const view = viewOf(px);
+/** @param view 'front' | 'side' when the person told us which photo it is (the guess from shoulder width can be wrong). */
+export function analyse(px, view = viewOf(px)) {
   const findings = [], metrics = [], labels = [];
   const add = (f) => findings.push(f);
 
@@ -94,16 +94,24 @@ export function analyse(px) {
 
     if (shTilt > 3) add({ title: `Uneven shoulders (${lowShoulder} side lower)`,
       why: 'Often linked to a tighter lat or weaker upper back on one side, or carrying bags on one shoulder.',
-      fix: ['Single-arm dumbbell rows (start with the weaker side)', 'Suitcase carries', 'Side planks'] });
+      fix: ['Single-arm dumbbell rows (start with the weaker side)', 'Suitcase carries', 'Side planks'],
+      ids: [['dbRow', '2×10 each, weaker side first'], ['suitcaseCarry', '2×20 m each side'], ['sidePlank', '2×20 s each side']] });
     if (hpTilt > 3) add({ title: `Hip tilt (${lowHip} hip lower)`,
-      why: 'A lateral pelvic tilt usually points to glute medius weakness on one side.',
-      fix: ['Side-lying hip abduction', 'Single-leg Romanian deadlift', 'Copenhagen plank'] });
+      why: 'Hip strength work on the lower side is a common place to start.',
+      fix: ['Side-lying hip abduction', 'Single-leg Romanian deadlift', 'Copenhagen plank'],
+      ids: [['sideLyingAbd', '2×12 each side'], ['clamshell', '2×12 each side'], ['copenhagenShort', '2×15 s each side']] });
     if (lKnee > 4 || rKnee > 4) add({ title: `Knees drifting inward (${[lKnee > 4 && 'left', rKnee > 4 && 'right'].filter(Boolean).join(' & ')})`,
-      why: 'Knee valgus while standing suggests weak hip abductors/external rotators or flat feet.',
-      fix: ['Banded lateral walks', 'Clamshells', 'Short-foot drill for arch strength'] });
+      why: 'Hip and foot strength work is a common place to start.',
+      fix: ['Banded lateral walks', 'Clamshells', 'Short-foot drill for arch strength'],
+      ids: [['bandedWalk', '2×10 steps each way'], ['clamshell', '2×12 each side']] });
     if (Math.abs(shift) > 12) add({ title: `Weight shifted to the ${shift > 0 ? 'left' : 'right'}`,
       why: 'Standing with weight favouring one leg can hide a strength imbalance.',
-      fix: ['Bulgarian split squats, weaker leg first', 'Single-leg balance holds'] });
+      fix: ['Bulgarian split squats, weaker leg first', 'Single-leg balance holds'],
+      ids: [['singleLegBridge', '2×10 each, weaker side first'], ['bandedWalk', '2×10 steps each way']] });
+    // No condition named and no exercises here (compliance review 2026-12-03): a camera can't tell why, so refer.
+    if (shTilt > 5 && hpTilt > 5) add({ title: 'Shoulders and hips both look uneven', physio: true,
+      why: 'A camera can\'t tell why. A physio can check it.',
+      fix: ['See a physio before adding exercises for this.'], ids: [] });
   } else {
     const s = bestSide(px);
     const headFwd = (s.ear.x - s.sh.x) * Math.sign(s.ft.x - s.an.x); // ear ahead of shoulder (direction the feet point)
@@ -112,24 +120,34 @@ export function analyse(px) {
     const neckAngle = fromVertical(s.sh, s.ear);
     const shFwd = (s.sh.x - s.hip.x) * Math.sign(s.ft.x - s.an.x) / torso * 100;
     const knee = angle(s.hip, s.kn, s.an);
+    const hipFwd = (s.hip.x - s.an.x) * Math.sign(s.ft.x - s.an.x) / torso * 100; // hips ahead of the ankles
 
     metrics.push(['Head position', `${headPct > 0 ? 'forward' : 'back'} ${Math.abs(headPct).toFixed(0)}% of torso`, headPct > 12]);
     metrics.push(['Neck angle from vertical', `${neckAngle.toFixed(0)}°`, neckAngle > 20]);
     metrics.push(['Shoulders vs hips', `${shFwd > 0 ? 'forward' : 'back'} ${Math.abs(shFwd).toFixed(0)}%`, shFwd > 10]);
     metrics.push(['Knee angle', `${knee.toFixed(0)}°`, knee < 170]);
+    metrics.push(['Hips vs ankles', `${hipFwd > 0 ? 'forward' : 'back'} ${Math.abs(hipFwd).toFixed(0)}%`, hipFwd > 12 && shFwd < 0]);
     labels.push({ at: s.ear, value: neckAngle, bad: neckAngle > 20 }, { at: s.kn, value: knee, bad: knee < 170 }, { at: s.hip, value: angle(s.sh, s.hip, s.kn), bad: false });
 
     if (headPct > 12 || neckAngle > 20) add({ title: 'Forward head posture',
       why: 'Head sits ahead of the shoulders — common with desk and phone time. Loads the neck and upper traps.',
-      fix: ['Chin tucks, 3×10 daily', 'Deep neck flexor holds', 'Thoracic extensions over a foam roller'] });
+      fix: ['Chin tucks, 3×10 daily', 'Deep neck flexor holds', 'Thoracic extensions over a foam roller'],
+      ids: [['chinTuck', '2×10'], ['thoracicExt', '1×10']] });
     if (shFwd > 10) add({ title: 'Rounded shoulders / upper-back lean',
       why: 'Shoulders sit forward of the hips — often tight chest and weak mid-back.',
-      fix: ['Face pulls', 'Band pull-aparts', 'Doorway pec stretch'] });
+      fix: ['Face pulls', 'Band pull-aparts', 'Doorway pec stretch'],
+      ids: [['bandPullApart', '2×15'], ['proneThoracicExt', '2×10'], ['facePull', '2×12']] });
     if (knee < 170) add({ title: 'Soft knees when standing',
       why: 'Standing with bent knees can mean tight hip flexors or hamstrings.',
-      fix: ['Half-kneeling hip-flexor stretch', 'Hamstring floss / stretch'] });
+      fix: ['Half-kneeling hip-flexor stretch', 'Hamstring floss / stretch'],
+      ids: [['yKneelingHipFlexor', '2×30 s each side'], ['yHamstringStretch', '2×30 s each side']] });
+    // Hips pushed ahead of the ankles with the shoulders behind them: a sway-back stance.
+    if (hipFwd > 12 && shFwd < 0) add({ title: 'Hips pushed forward (sway-back)',
+      why: 'Hips sit ahead of your ankles and shoulders lean back. Glute and core work is a common place to start.',
+      fix: ['Glute bridge', 'Dead bug', 'Kneeling hip-flexor stretch'],
+      ids: [['gluteBridge', '2×12'], ['deadBug', '2×8 each side'], ['yKneelingHipFlexor', '2×30 s each side']] });
   }
-  if (!findings.length) add({ title: 'No major alignment issues detected', why: 'Nice — keep it that way with balanced training.', fix: [], good: true });
+  if (!findings.length) add({ title: 'Nothing stood out in these photos', why: 'Nice — keep it that way with balanced training.', fix: [], good: true });
   return { view, findings, metrics, labels };
 }
 

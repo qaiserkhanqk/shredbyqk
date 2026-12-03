@@ -86,6 +86,20 @@ export const PROGRAMS = [
     ],
   },
   {
+    // NSCA programming (Essentials of Strength Training and Conditioning, 4th ed., ch. 17): power exercises first,
+    // while fresh, then core multi-joint strength lifts, then assistance. Power: 3–5 reps (multiple-effort) at ~75–90%
+    // of 1RM; strength: ≤6 reps at ≥85%; 2–5 min rest on the main lifts.
+    id: 'powerStrength', name: 'Power & Strength', goal: 'Athletic power', level: 'Intermediate', days: 4, weeks: 8,
+    tagline: 'Cleans, snatches and jumps first. Then squat, deadlift, press, pull.',
+    method: 'Each day starts with an explosive lift while you are fresh (3 fast reps, never to failure), then a heavy compound lift (4–6 reps), then assistance work. Long rests on the main lifts so every rep is fast and clean. The camera checks your clean and snatch positions.',
+    plan: [
+      d('Lower power', 'Power clean, jump, squat', [['yPowerClean', 5, '3', 180, 'Power first, while fresh. Fast and crisp, stop before it gets slow'], ['yFrontBoxJump', 3, '3', 120, 'Step down, don\'t jump down'], ['squat', 4, '4', 180], ['rdl', 3, '6', 120], ['pallof', 3, '10/side', 45]]),
+      d('Upper power', 'Push press, throw, bench, row', [['yPushPress', 5, '3', 150, 'Dip and drive with the legs'], ['yMedicineBallChestPass', 3, '5', 90, 'Throw it as fast as you can'], ['benchPress', 4, '4', 180], ['bentRow', 4, '6', 120], ['pullUp', 3, '6', 120]]),
+      d('Total power', 'Hang clean, bound, deadlift', [['yHangPowerClean', 4, '3', 150], ['yLateralBound', 3, '4/side', 90, 'Stick each landing for a second'], ['deadlift', 4, '3', 210], ['frontSquat', 3, '5', 150], ['farmerCarry', 3, '30m', 90]]),
+      d('Speed + strength', 'Snatch, pull, single leg, press', [['yPowerSnatch', 4, '2', 150, 'Light and fast: technique before load'], ['yCleanPull', 3, '3', 150, 'A little heavier than your clean'], ['bulgarian', 3, '6/side', 120], ['press', 3, '5', 150], ['deadBug', 3, '10/side', 45]]),
+    ],
+  },
+  {
     id: 'springLoaded', name: 'Spring Loaded', goal: 'Plyometrics', level: 'Intermediate', days: 2, weeks: 6,
     tagline: 'Jump higher, run faster. Low reps, full rest, every rep fast.',
     method: 'Progressive plyometrics: foot contacts build from about 80 to 120 per session, from low-intensity hops to bounds and depth jumps, with full recovery.',
@@ -247,7 +261,7 @@ export const COLLECTIONS = [
   { key: 'muscle', name: 'Build muscle', sub: 'Size, shape and definition', ids: ['massMonster', 'elitePhysique', 'hypertrophyLab', 'inferno', 'gainsEngine'] },
   { key: 'strength', name: 'Get strong', sub: 'Heavier every week', ids: ['strengthBuilder', 'powerPump', 'platformPrep'] },
   { key: 'lean', name: 'Lose fat', sub: 'Burn hard, keep your muscle', ids: ['shredCircuit'] },
-  { key: 'athletic', name: 'Athletic', sub: 'Power, speed and spring', ids: ['athleteMode', 'springLoaded', 'barSpeed'] },
+  { key: 'athletic', name: 'Athletic', sub: 'Power, speed and spring', ids: ['powerStrength', 'athleteMode', 'springLoaded', 'barSpeed'] },
   { key: 'engine', name: 'Fitness & races', sub: 'HYROX and hybrid', ids: ['raceReady', 'engineIron'] },
   { key: 'shape', name: 'Shape & mobility', sub: 'Glutes, core and hips', ids: ['gluteLab', 'coreControl'] },
   { key: 'home', name: 'At home', sub: 'No gym needed', ids: ['anywhereBurn', 'dumbbellDen', 'bandStrong'] },
@@ -258,6 +272,7 @@ export const collectionOf = id => COLLECTIONS.find(c => c.ids.includes(id)) || n
 /** Sign-up goals and the program each one starts. `beginner` is used for people new to lifting. */
 export const GOALS = [
   { key: 'lose', label: 'Lose fat', sub: 'Gym circuits that burn', program: 'shredCircuit' },
+  { key: 'recomp', label: 'Lose fat and build muscle', sub: 'Body recomposition', program: 'hypertrophyLab', beginner: 'gainsEngine' },
   { key: 'muscle', label: 'Build muscle', sub: 'Size, shape and definition', program: 'hypertrophyLab', beginner: 'gainsEngine' },
   { key: 'powerbuild', label: 'Strong and muscular', sub: 'Power building', program: 'powerPump', beginner: 'gainsEngine' },
   { key: 'strength', label: 'Get stronger', sub: 'Heavy squat, bench, deadlift and press', program: 'strengthBuilder', beginner: 'gainsEngine' },
@@ -265,6 +280,7 @@ export const GOALS = [
   { key: 'mass', label: 'Get bigger, fast', sub: 'Heavy, high-volume mass training', program: 'massMonster', beginner: 'gainsEngine' },
   { key: 'physique', label: 'Aesthetic physique', sub: 'Shoulders, chest, back and arms: the V-taper', program: 'elitePhysique', beginner: 'gainsEngine' },
   { key: 'athlete', label: 'Perform better at my sport', sub: 'Cricket, football, MMA, boxing, padel and more', program: 'athleteMode' },
+  { key: 'power', label: 'Explosive power', sub: 'Cleans, snatches, jumps and heavy compounds', program: 'powerStrength' },
   { key: 'hyrox', label: 'Race HYROX', sub: 'Running and stations', program: 'raceReady' },
   { key: 'hybrid', label: 'Strong and fit', sub: 'Lifting and running together', program: 'engineIron' },
   { key: 'glutes', label: 'Build my glutes', sub: 'Glute-focused training', program: 'gluteLab' },

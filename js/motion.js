@@ -6,19 +6,21 @@
 import { dist } from './angles.js';
 
 export class MotionTracker {
-  constructor(maxPoints = 75) { this.trail = []; this.max = maxPoints; this.repPath = []; this.drifts = []; }
-  reset() { this.trail = []; this.repPath = []; this.drifts = []; }
+  constructor(maxPoints = 75) { this.trail = []; this.max = maxPoints; this.repPath = []; this.drifts = []; this.paths = []; }
+  reset() { this.trail = []; this.repPath = []; this.drifts = []; this.paths = []; }
 
-  push(p, scale) {
+  /** t (ms, optional): when given, each rep's path is kept with its timing, for the sticking point (js/liftfix.js). */
+  push(p, scale, t = null) {
     if (!p || p.v < 0.5) return;
     this.trail.push({ x: p.x, y: p.y }); if (this.trail.length > this.max) this.trail.shift();
-    this.repPath.push({ x: p.x, y: p.y }); this.scale = scale;
+    this.repPath.push({ x: p.x, y: p.y, t }); this.scale = scale;
   }
 
   // Close the current rep's path; returns sideways drift as a fraction of torso length.
   endRep() {
     const xs = this.repPath.map(p => p.x);
     const d = xs.length > 4 ? (Math.max(...xs) - Math.min(...xs)) / (this.scale || 1) : 0;
+    if (this.repPath.length >= 8 && this.repPath[0].t != null) { this.paths.push(this.repPath.map(q => ({ t: q.t, y: q.y }))); if (this.paths.length > 30) this.paths.shift(); }
     this.drifts.push(d); this.repPath = [];
     return d;
   }

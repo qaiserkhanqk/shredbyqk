@@ -1,7 +1,10 @@
 // Her premenstrual pattern: symptoms that come back before her periods, from her OWN logs only (flag
 // premenstrualPatterns, off by default; product owner, 2026-11-27).
 //
-// The app uses the C-PASS rule (Eisenlohr-Moul et al. 2017, calibrated against expert clinical diagnosis): in each of
+// The app uses a rule ADAPTED FROM C-PASS (Eisenlohr-Moul et al. 2017). C-PASS itself was calibrated against expert
+// clinical diagnosis on daily 1–6 ratings of specific items; here its windows and 30% rise are applied to this app's
+// 3–4 level scales and yes/no "notable" scores, which C-PASS was not tested on (cycle audit 2026-11-29, overclaim 2).
+// The adapted rule: in each of
 // her last 3 cycles with logs, the average on days -7..-1 before her period is at least 30% of the scale above the
 // average on cycle days 4..10. Chosen over the strict ACOG rule below after the synthetic comparison
 // (docs/premenstrual-patterns.md): both kept false patterns below 1%, but the strict rule found only 13-16% of
@@ -29,7 +32,7 @@ export const PMS_RULE = Object.freeze({ BEFORE_DAYS: 5, AFTER_FROM_DAY: 5, AFTER
  *  of the scale's range above the average on cycle days 4..10. Kept here for the synthetic comparison
  *  (tools/premenstrual-eval.mjs); which rule the app uses is the product owner's decision. */
 export const CPASS_RULE = Object.freeze({ BEFORE_DAYS: 7, AFTER_FROM_DAY: 4, AFTER_TO_DAY: 10, ELEVATION: 0.30, MIN_CYCLES: 3, RECENT: 6,
-  note: 'Windows and the 30% elevation from C-PASS (calibrated against expert diagnosis); 3 cycles from ACOG (C-PASS needs 2).' });
+  note: 'Adapted from C-PASS: its windows and 30% elevation, applied to this app\'s shorter scales (C-PASS used daily 1–6 ratings and was calibrated against expert diagnosis; this adaptation was not); 3 cycles from ACOG (C-PASS needs 2).' });
 /** Severity scores for the C-PASS comparison: graded symptoms use their order; the others count 1 for a notable answer. */
 const GRADED = { cravings: ['none', 'some', 'strong'], pain: ['none', 'mild', 'moderate', 'severe'], bloating: ['none', 'mild', 'moderate', 'severe'], breasts: ['none', 'mild', 'moderate', 'severe'], headache: ['none', 'mild', 'moderate', 'severe'] };
 const score = (cat, v) => GRADED[cat] ? GRADED[cat].indexOf(v) / (GRADED[cat].length - 1) : (CATEGORIES[cat].notable.includes(v) ? 1 : 0);
@@ -45,7 +48,7 @@ export const SOURCES = [
 /** Symptoms this looks at (not training, and not the pregnancy, postpartum or midlife groups). */
 export const SYMPTOMS = Object.freeze(['cravings', 'appetite', 'sleep', 'mood', 'energy', 'pain', 'bloating', 'breasts', 'headache']);
 const NOT_APPLICABLE = ['pregnant', 'postpartum', 'hormonalContraception'];
-export const PMDD_NOTE = 'Mood changes that come back before your period every cycle, and get in the way of daily life, have a name: premenstrual dysphoric disorder (PMDD). Treatments help, so it is worth talking to a doctor. If you ever have thoughts of harming yourself, get help straight away.';
+export const PMDD_NOTE = 'Mood changes that come back before your period every cycle, and get in the way of daily life, have a name: premenstrual dysphoric disorder (PMDD). A doctor can talk through what may help, so it is worth mentioning to one. If you ever have thoughts of harming yourself, get help straight away.';
 export const OTHER_CAUSES = 'Stress, illness, travel, alcohol or a bad night can cause the same things.';
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;

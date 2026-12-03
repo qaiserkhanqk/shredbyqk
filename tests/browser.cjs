@@ -35,16 +35,19 @@ async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
  *  "Test", the optional step skipped, "calm" as the focus, which finishes the sign-up at once) and opens the cycle
  *  screen: the Cycle tab when shown, otherwise Today > Body > Cycle. */
 async function finishSignUp(p, { tap = 'click' } = {}) {
+  // Right after goto the app may not have shown the sign-up yet; checking too early skipped it and left it covering the page.
+  await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(400);
   if (!(await p.isVisible('#welcome').catch(() => false))) return;
   if (await p.isVisible('#welcomeName').catch(() => false)) await p.fill('#welcomeName', 'Test');
   await p[tap]('#welcomeBtn');
-  if (await p.isVisible('#aboutNext').catch(() => false)) await p[tap]('#aboutNext');
-  if (await p.isVisible('#ob2 [data-focus=calm]').catch(() => false)) await p[tap]('#ob2 [data-focus=calm]');
+  // 2026-11-28 journey: focus → about you → body (skipped) → activity → plan.
+  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obMindSkip', '#obDone'])
+    if (await p.isVisible(sel).catch(() => false)) await p[tap](sel);
   await p.waitForTimeout(200);
 }
 async function openCycle(p, { tap = 'click' } = {}) {
   await finishSignUp(p, { tap });
   if (await p.isVisible('.tabs [data-tab=cycle]').catch(() => false)) await p[tap]('.tabs [data-tab=cycle]');
-  else { await p[tap]('.tabs [data-tab=today]'); await p[tap]('#today [data-go=body]'); await p[tap]('#body [data-go=cycle]'); }
+  else { await p[tap]('.tabs [data-tab=today]'); await p[tap]('#today [data-go=body]'); await p.evaluate(() => { const m = document.querySelector('#toolsMore'); if (m && m.getAttribute('aria-expanded') === 'false') m.click(); }); await p[tap]('#body [data-go=cycle]'); }
 }
 module.exports = { launch, chosen, NAMES, finishSignUp, openCycle };

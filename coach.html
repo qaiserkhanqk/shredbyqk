@@ -31,6 +31,13 @@
   </section>
 
   <section id="cdMain" hidden>
+    <nav class="cd-nav" id="cdNav" aria-label="Sections">
+      <a href="#cdToday">Today</a><a href="#ccInboxCard">Messages</a><a href="#cdClients">Clients</a><a href="#cdBroadcast">Send</a><a href="#cdBoard">Leaderboard</a><a href="#cdSquad">Squad</a>
+    </nav>
+    <section class="card stack" id="cdToday">
+      <div class="card-head"><div><span class="eyebrow">Today</span><h2 class="display h2">Needs you today</h2></div><span class="cc-count" id="cdTodayCount"></span></div>
+      <div class="stack" id="cdTodayList" style="gap:6px"></div>
+    </section>
     <div class="cd-stats" id="cdStats"></div>
     <div class="cd-grid cd-extra cc-top">
       <section class="card stack" id="ccInboxCard">
@@ -46,7 +53,7 @@
         <button type="button" class="ghost" id="ccSave">Save</button>
       </section>
     </div>
-    <div class="cd-tools">
+    <div class="cd-tools" id="cdClients">
       <div class="seg" id="cdFilter" role="group" aria-label="Filter clients">
         <button type="button" data-f="all" class="on">All</button><button type="button" data-f="inactive">Inactive</button><button type="button" data-f="slipping">Slipping</button><button type="button" data-f="on track">On track</button>
       </div>
@@ -63,6 +70,7 @@
         <div class="chip-wrap" id="bcTpl"></div>
         <label class="field">Title<input id="bcTitle" maxlength="60" placeholder="Dr. Doom aa gaya"></label>
         <label class="field">Message <span class="muted small" id="bcLeft">300</span><textarea id="bcBody" rows="3" maxlength="300" placeholder="Dr. Doom aa gaya lekin tum gym nahi aaye, {name}?"></textarea></label>
+        <span class="dictate"><button type="button" class="ghost dictate-btn" data-dictate="#bcBody" aria-label="Speak your message">🎤 Speak</button><select class="dictate-lang" data-dictlang aria-label="Language you will speak"><option value="en-IN">English</option><option value="ur-PK">اردو</option><option value="hi-IN">हिन्दी</option><option value="ar-AE">العربية</option></select><span class="muted small">Speak, check the text, then send.</span></span>
         <label class="field">Who gets it<select id="bcAud"></select></label>
         <label class="field" id="bcAwayWrap" hidden>For how long<select id="bcAway"></select></label>
         <div class="stack" style="gap:6px"><span class="eyebrow" id="bcCount"></span><div id="bcWho"></div></div>

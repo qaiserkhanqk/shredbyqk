@@ -2,7 +2,7 @@
 // one-phone movement checks → the athlete programme, with the limiter and fixes at the top of each day.
 // Camera capture stays in app.js (startLive / finishTest); this module renders and stores results.
 import * as athletes from '../athletes.js';
-import { QUALITIES, TESTS, testsFor, profile, valueOf, bandName, programFocus } from './combine.js';
+import { QUALITIES, TESTS, testsFor, profile, valueOf, bandName, programFocus, SELF_Q, SELF_A } from './combine.js';
 import { analyseHops, analyseFlyingSprint, analyseShuttle, analyseNordic, peakPowerSayers } from './tests.js';
 import { SCREENS, ANALYSE, screensFor, topFixes } from './screens.js';
 import { analyseJumps } from '../jump.js';
@@ -49,7 +49,7 @@ export function renderCombine(msg = '') {
 function setupHTML(c) {
   const sp = athletes.sportById(c.sport);
   const opt = (k, v, label, on) => `<button type="button" class="mchip ${on ? 'on' : ''}" data-cset="${k}" data-v="${e(v)}" aria-pressed="${on}">${e(label)}</button>`;
-  return `<div class="card stack"><p style="margin:0">Ten minutes of tests on your phone camera. You get a profile against your position, your <b>#1 limiter</b>, and your athlete programme rebuilt around it. Retest every 4–6 weeks.</p></div>
+  return `<div class="card stack"><p style="margin:0"><b>Quick check: 3 tests and 3 questions, about 5 minutes.</b> No cones, no partner, just your phone. You get a profile against your position, your <b>#1 limiter</b>, and your athlete programme rebuilt around it. The full combine is there whenever you want the complete picture.</p></div>
     <span class="eyebrow">Your sport</span>
     <div class="chips-scroll" role="group" aria-label="Sport">${athletes.SPORTS.map(s => opt('sport', s.id, `${s.icon} ${s.name}`, c.sport === s.id)).join('')}</div>
     ${sp ? `<span class="eyebrow">Your position or style</span>
@@ -58,7 +58,7 @@ function setupHTML(c) {
       <div class="field"><span>Sex (sets the guide bands)</span><div class="mode-switch" role="group" aria-label="Sex">${[['m', 'Male'], ['f', 'Female']].map(([v, t]) => `<button type="button" data-cset="sex" data-v="${v}" class="${c.sex === v ? 'on' : ''}" aria-pressed="${c.sex === v}">${t}</button>`).join('')}</div></div>
       <label class="field">Age<input id="cAge" type="number" inputmode="numeric" min="8" max="80" value="${e(c.age)}" placeholder="e.g. 22"></label>
       <label class="field">Body weight (kg, for power in watts)<input id="cMass" type="number" inputmode="decimal" value="${e(c.massKg)}" placeholder="e.g. 75"></label>
-      <button class="cta" type="button" data-cact="save">Start my combine</button></div>` : ''}`;
+      <button class="cta" type="button" data-cact="save">Start the quick check</button></div>` : ''}`;
 }
 
 /* ---------- dashboard ---------- */
@@ -74,8 +74,11 @@ function dashHTML(c) {
     ${p.done ? profileHTML(p) : ''}
     <label class="field">Uploading a slow-motion video? <select id="combSlow" aria-label="Upload speed">
       <option value="1">It plays at normal speed</option><option value="4">It plays slowed down (120 fps slow-mo)</option><option value="8">It plays slowed down (240 fps slow-mo)</option></select></label>
-    <span class="eyebrow">The tests</span>
+    <span class="eyebrow">${p.mode === 'quick' ? 'Your 3 tests' : 'The tests'}</span>
     <div class="stack">${p.tests.map(id => testCard(id, c)).join('')}</div>
+    ${p.selfQs.length ? `<div class="card stack"><span class="eyebrow">3 quick questions</span><p class="muted small" style="margin:0">For what needs a track or cones to test. Your answers count half as much as a test, and say "self-rated".</p>
+      ${p.selfQs.map(q => `<div class="fq"><span class="small"><b>${e(SELF_Q[q])}</b></span><div class="chips-wrap">${SELF_A.map(([label], i) => `<button type="button" class="mchip ${c.self?.[q] === i ? 'on' : ''}" data-cself="${q}" data-v="${i}" aria-pressed="${c.self?.[q] === i}">${e(label)}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
+    <button class="linkbtn" type="button" data-cact="mode">${p.mode === 'quick' ? `Want the complete picture? Do the full combine (${testsFor(c.sport).length} tests, needs cones and space)` : 'Back to the quick check (3 tests)'}</button>
     ${checksHTML(c)}
     <div class="card stack"><b>Your programme</b>
       <p class="muted small" style="margin:0">${focus ? `Your ${e(sp.name)} programme now opens every session with ${[focus.limiter && `work for your #1 limiter (${e(focus.limiter.name.toLowerCase())})`, focus.fixes.length && `movement work for ${e(focus.fixes.map(f => f.title.toLowerCase()).join(' and '))}`].filter(Boolean).join(', then ')}.` : 'Do a few tests and your programme will be rebuilt around what you need most.'}</p>
@@ -89,13 +92,13 @@ function limiterHTML(p, r) {
   if (!p.limiter) return p.done ? '' : `<div class="card stack"><b>Do your first test</b><p class="muted small" style="margin:0">Start with the jump: it takes 30 seconds.</p></div>`;
   const q = QUALITIES[p.limiter.quality];
   return `<div class="one-thing"><span class="eyebrow" style="color:var(--warn)">Your #1 limiter</span><p><b>${e(q.name)}</b>: ${e(bandName(p.limiter.score).toLowerCase())} for a ${e(r.name.toLowerCase())}.</p>
-    <p class="why">${e(q.why)} Its work now opens every session of your programme.${p.next.length ? ` Next: ${p.next.map(n => e(QUALITIES[n.quality].short)).join(', ')}.` : ''}</p></div>`;
+    <p class="why">${e(q.why)}${p.limiter.self ? ' This comes from your own rating: the full combine can confirm it.' : ''} Its work now opens every session of your programme.${p.next.length ? ` Next: ${p.next.map(n => e(QUALITIES[n.quality].short)).join(', ')}.` : ''}</p></div>`;
 }
 
 function profileHTML(p) {
   const rows = p.qualities.filter(q => q.value != null).sort((a, b) => b.weight - a.weight);
   return `<div class="card stack"><span class="eyebrow">Your profile · weighted for your position</span>
-    ${rows.map(q => `<div><div style="display:flex;justify-content:space-between;gap:8px"><span>${e(QUALITIES[q.quality].short)}${q.weight >= 3 ? ' <span class="pill cam">key</span>' : ''}</span><span class="small">${fmt(q.test, q.value)} · ${q.score == null ? 'tracked' : bandName(q.score)}</span></div>
+    ${rows.map(q => `<div><div style="display:flex;justify-content:space-between;gap:8px"><span>${e(QUALITIES[q.quality].short)}${q.weight >= 3 ? ' <span class="pill cam">key</span>' : ''}</span><span class="small">${q.self ? `${e(q.value)} (self-rated)` : fmt(q.test, q.value)} · ${q.score == null ? 'tracked' : bandName(q.score)}</span></div>
       ${q.score == null ? '' : `<div class="bar" style="margin-top:6px"><i style="width:${q.score}%"></i></div>`}</div>`).join('')}
     ${p.strengths.length ? `<span class="muted small">Strengths: ${p.strengths.map(q => e(QUALITIES[q.quality].short)).join(', ')}.</span>` : ''}</div>`;
 }
@@ -152,6 +155,8 @@ function readInputs() {
   if (m) c.massKg = m.value ? +m.value : '';
 }
 function onClick(ev) {
+  const sq = ev.target.closest('[data-cself]');
+  if (sq) { const c0 = C(); (c0.self ||= {})[sq.dataset.cself] = +sq.dataset.v; H.persist(); H.refreshProgram?.(); return renderCombine(); }
   const c = C(), t = ev.target.closest('[data-cset],[data-cact],[data-crec],[data-cman],[data-cprog]'); if (!t) return;
   if (t.dataset.cset) {
     readInputs(); const k = t.dataset.cset; c[k] = t.dataset.v;
@@ -161,9 +166,12 @@ function onClick(ev) {
   if (t.dataset.cact === 'save') {
     readInputs();
     if (!(c.age >= 8 && c.age <= 80)) return renderCombine('Enter your age. Under-16s get a different, technique-first plan.');
-    c.ready = true; c.editing = false; H.persist(); return renderCombine();
+    c.ready = true; c.editing = false; H.persist();
+    if (H.setAthlete?.(c.sport, c.role)) H.toast?.(`Your training programme is now ${athletes.sportById(c.sport)?.name}: ${athletes.roleOf(c.sport, c.role)?.name}.`);
+    return renderCombine();
   }
   if (t.dataset.cact === 'edit') { c.editing = true; return renderCombine(); }
+  if (t.dataset.cact === 'mode') { c.mode = profile(c).mode === 'quick' ? 'full' : 'quick'; H.persist(); return renderCombine(); }
   if (t.dataset.cact === 'share') return share();
   if (t.dataset.cprog) return H.openProgram(t.dataset.cprog);
   if (t.dataset.crec) return H.startTest(t.dataset.crec, 'camera', null, { side: t.dataset.side });

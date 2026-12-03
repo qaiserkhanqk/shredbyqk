@@ -84,12 +84,13 @@ export function hurts(lib, id, areas = []) {
  * skipping are swapped for the closest alternative; pain areas get two rehab moves first.
  * @returns { items, swaps: [{ from, to, why }] }
  */
-export function personalDay(items, lib, { have, pain = [], avoid = [] } = {}) {
+export function personalDay(items, lib, { have, pain = [], avoid = [], impact = [] } = {}) {
   const swaps = [], used = new Set(items.map(it => it[0]));
-  const ok = id => canDo(lib, id, have) && !hurts(lib, id, pain) && !avoid.includes(id);
+  // impact: high-impact moves to swap out for clients carrying a lot of extra weight (js/heavier.js); treated like a sore area.
+  const ok = id => canDo(lib, id, have) && !hurts(lib, id, pain) && !avoid.includes(id) && !impact.includes(id);
   const out = items.map(it => {
     if (ok(it[0])) return it;
-    const why = !canDo(lib, it[0], have) ? 'equipment' : hurts(lib, it[0], pain) ? 'pain' : 'skipped';
+    const why = !canDo(lib, it[0], have) ? 'equipment' : hurts(lib, it[0], pain) ? 'pain' : impact.includes(it[0]) ? 'impact' : 'skipped';
     const exclude = [...used];
     let to = alternatives(it[0], lib, { avoid, exclude, n: 20 }).find(ok);
     if (!to) {
@@ -121,7 +122,9 @@ export function favourites(sessions = [], { now = Date.now() } = {}) {
 
 // ---------- 5. Where to start: age and experience ----------
 /** New lifters and those 50+ start month 1 with one set fewer on the extras, and get a light week every 5 weeks. */
-export const cautious = (p = {}) => p.experience === 'new' || (p.age || 0) >= 50;
+const bmiOf = p => { const h = +p.heightCm / 100, w = +p.weightKg; return h > 0 && w > 0 ? w / (h * h) : 0; };
+// New to training, 50 or older, or BMI 30+ (unless they switched the gentler start off): month one starts with fewer sets.
+export const cautious = (p = {}) => p.experience === 'new' || (p.age || 0) >= 50 || (bmiOf(p) >= 30 && p.lowImpact !== false);
 export const lightEvery = (p = {}) => ((p.age || 0) >= 50 ? 5 : 7);
 export function startItems(items, lib, profile, block = 1) {
   if (block > 1 || !cautious(profile)) return items;

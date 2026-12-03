@@ -134,6 +134,9 @@ export function personalFor(pattern, b) {
       if (b.hingeMin != null) { P.hingeDepth = b.hingeMin + 20; P.downT = Math.max(120, b.hingeMin + 30); }
       P.upT = hipTop(165); P.lockHip = hipLock(168);
       break;
+    // Cleans and snatches: full extension judged against how far their hips actually open (the start line stays the
+    // lift's own: floor, hang or blocks).
+    case 'olyPull': P.upT = hipTop(165); break;
     case 'hipThrust': P.upT = hipTop(155); P.lockHip = hipLock(165); break;
     case 'bench': P.pressDepth = pressDepth; P.downT = Math.max(105, pressDepth + 5); P.upT = elbowTop(150); P.lockElbow = elbowLock(155); break;
     case 'pushUp': P.pressDepth = pressDepth; P.downT = Math.max(105, pressDepth + 5); P.upT = elbowTop(150); P.line = line(160); break;

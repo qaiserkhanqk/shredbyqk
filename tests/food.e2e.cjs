@@ -12,6 +12,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
+  // Folded sections (diet-plan form, supplement guide) open for the test run: it checks what's inside them.
+  await ctx.addInitScript(() => { try { localStorage.setItem('qk_unfold', '1'); } catch {} });
   let visionCalls = 0, lastVision = null;
   await ctx.route('https://shred.local/**', r => {
     let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html';
@@ -41,11 +43,11 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const rows = () => p.$$('#foodLog .row');
 
   await p.goto('https://shred.local/');
-  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('#aboutNext'); /* merge 2026-11-27: skip the optional "about you" step */ await p.click('[data-focus=train]');
-  await p.click('[data-goal=muscle]'); await p.click('[data-exp=trained]');
+  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('[data-focus=train]'); await p.click('[data-goal=muscle]'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); /* 2026-11-28 journey */
   await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
-  check('today: "Snap meal" quick button', await p.isVisible('#snapMeal'));
-  await p.click('.tabs [data-tab=progress]'); await p.click('#profileCard summary');
+  // No photo server yet: Snap is hidden rather than shown and useless (QK's phone, 2026-11-30).
+  check('today: "Snap meal" hidden until the photo server is set up', !(await p.isVisible('#snapMeal')));
+  await p.click('#meBtn'); await p.click('#profileCard summary');
   await p.fill('#pHeight', '178'); await p.dispatchEvent('#pHeight', 'change');
 
   await p.click('.tabs [data-tab=food]');
@@ -54,11 +56,11 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodTargets summary');
   await p.fill('#tWeight', '80'); await p.dispatchEvent('#tWeight', 'change');
   await p.fill('#tAge', '30'); await p.dispatchEvent('#tAge', 'change');
-  check('targets shown (sign-up goal: build muscle → +10%)', /\/ 3,010/.test(await p.textContent('#foodToday')), await p.textContent('#tSummary'));
+  check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /\/ 2,610/.test(await p.textContent('#foodToday')), await p.textContent('#tSummary'));
 
   // Search → sheet → log
   await p.fill('#foodSearch', 'karahi');
-  check('search shows desi models', /Desi model/.test(await p.textContent('#foodResults')));
+  check('search shows QK estimates (not "Desi model")', /QK estimate/.test(await p.textContent('#foodResults')) && !/Desi model/.test(await p.textContent('#foodResults')));
   await p.click('#foodResults [data-ref*="chicken_karahi"]');
   const home = await sheetKcal();
   await p.click('#foodSheet [data-key=style] [data-v=restaurant]');
@@ -88,7 +90,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('menu item sheet is labelled with the place', /KFC/.test(await p.textContent('#foodSheetBody .eyebrow')));
   await p.click('#fsSave');
   check('menu item logged with the place name', /KFC · Zinger Burger/.test(await p.textContent('#foodLog')));
-  await p.fill('#foodSearch', 'gol gappay');
+  await p.fill('#foodSearch', 'gol gappay'); await p.waitForFunction(() => /gol gappay cart/.test(document.querySelector('#foodResults')?.textContent || ''), null, { timeout: 3000 }).catch(() => {});
   check('street cart items are searchable', /Chaat and gol gappay cart/.test(await p.textContent('#foodResults')));
 
   // Add a place
@@ -107,11 +109,28 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 
   // Water
   await p.click('#foodToday [data-water="1"]'); await p.click('#foodToday [data-water="1"]');
-  check('water taps count glasses', /2 \/ 11 glasses/.test(await p.textContent('#foodToday')));
+  check('water is in litres: two +250 ml taps → 0.5 L of 2.75 L', /0\.5 L \/ 2\.75 L/.test(await p.textContent('#waterNow')), await p.textContent('#waterNow'));
+  await p.click('#foodToday [data-water="2"]'); await p.fill('#waterCustom', '0.75'); await p.click('#foodToday [data-wateradd]');
+  check('water: +500 ml and a typed 0.75 L add up (1.75 L)', /1\.75 L \/ 2\.75 L/.test(await p.textContent('#waterNow')), await p.textContent('#waterNow'));
 
 
   // Type (or say) the whole meal
-  await p.fill('#foodSearch', 'do roti aur kfc zinger');
+  // QK's phone, 2026-11-30: a list with no numbers or "aur", typed or in Hindi script, said "No match" for all of it.
+  for (const list of ['nihari paratha pancakes french toast lassi chai', 'निहारी पराठा पैनकेक फ्रेंच टोस्ट लस्सी चाय']) {
+    await p.fill('#foodSearch', list); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
+    const card = await p.isVisible('#mealAddAll') ? await p.innerText('#foodResults') : '';
+    check(`list "${list}" → one card with all 6 foods`, ['Nihari', 'paratha', 'Pancakes', 'French toast', 'lassi', 'Chai'].every(w => card.toLowerCase().includes(w.toLowerCase())) && !/No match/.test(await p.textContent('#foodResults')), card.slice(0, 200));
+  }
+  // QK's phone, 2026-11-30: the meal card, then a search for one food it missed: the meal must not vanish.
+  await p.fill('#foodSearch', 'nihari paratha chai'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
+  await p.fill('#foodSearch', 'samosa'); await p.waitForTimeout(300);
+  check('meal not added yet stays on screen while searching another food', await p.isVisible('#heldAdd') && /nihari/i.test(await p.innerText('#foodResults')));
+  await p.fill('#foodSearch', ''); await p.dispatchEvent('#foodSearch', 'input'); await p.waitForTimeout(200);
+  check('…and with the search box empty', await p.isVisible('#heldAdd'));
+  { const before = (await rows()).length; await p.click('#heldAdd'); await p.waitForTimeout(300);
+    check('"Add these 3" logs the held meal', (await rows()).length === before + 3 && !(await p.isVisible('#heldAdd')), `${before} → ${(await rows()).length}`);
+    for (let i = 0; i < 3; i++) { const del = await p.$('#foodLog .row [data-del]'); if (del) { await del.click(); await p.waitForTimeout(80); } } }
+  await p.fill('#foodSearch', 'do roti aur kfc zinger'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {}); // search runs at once, then at most every 160 ms while typing
   check('typed meal → one "Log this meal" card', await p.isVisible('#mealAddAll') && /KFC · Zinger Burger/.test(await p.textContent('#foodResults .meal-card')));
   await p.click('#mealAddAll');
   check('Add all logs every item', /KFC · Zinger Burger/.test(await p.textContent('#foodLog')) && /Roti \/ chapati/.test(await p.textContent('#foodLog')));
@@ -137,8 +156,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#foodSearch', ''); await p.dispatchEvent('#foodSearch', 'input');
 
   // Steps
-  await p.fill('#stepsToday', '6500'); await p.dispatchEvent('#stepsToday', 'change');
-  check('steps typed in are saved', await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shred_qk_v1')).food.steps).includes(6500)));
+  check('steps are never typed in: no steps box to type into on the website', !(await p.isVisible('#stepsToday').catch(() => false)) && !(await p.$('#stepsBox input')));
+  check('…the website says steps come in by themselves in the app', /come in by themselves/.test(await p.textContent('#stepsBox').catch(() => '')));
+  await p.evaluate(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { Steps: { dailySteps: async ({ days }) => ({ days: Array.from({ length: days }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (days - 1 - i)); return { date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, steps: 6500 + i }; }) }) } } }; });
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(400);
+  check('in the app: steps are read from Apple Health by themselves when the app comes to the front', await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shred_qk_v1')).food.steps).length >= 14) && /From Apple Health/.test(await p.textContent('#stepsBox')), await p.textContent('#stepsBox'));
+  await p.evaluate(() => { delete window.Capacitor; });
 
   // Urdu
   await p.click('#foodLang');
@@ -149,11 +172,14 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('back to English', (await p.textContent('#food h1')) === 'What did you eat?');
 
   // One-tap photo: added straight away, no review step
-  const before = (await rows()).length;
+  // Counted in the saved log, not on screen: the test photo carries its own time of day, so before that time the rows
+  // sit under a later meal (found running at 6:30 am).
+  const logLen = () => p.evaluate(() => window.__shred.S.food.log.length);
+  const before = await logLen();
   await p.evaluate(async () => { (await import('/js/foodphoto.js')).PHOTO_CONFIG.endpoint = '/food-vision'; });
   await p.setInputFiles('#foodPhoto', path.join(ROOT, 'tests/pose.jpg'));
   await p.waitForSelector('#snapUndo', { timeout: 8000 });
-  check('photo: meal added to the log immediately', (await rows()).length === before + 2, `${before} → ${(await rows()).length}`);
+  check('photo: meal added to the log immediately', (await logLen()) === before + 2, `${before} → ${await logLen()}`);
   const names = await p.$$eval('#foodPhotoBox .row b', els => els.map(e => e.textContent));
   check('photo: consensus keeps karahi and naan, drops the one-off raita', names.join() === 'Chicken karahi,Naan', names.join());
   check('photo: remembered style used for karahi (restaurant)', /1 katori \(≈240 g\) · restaurant/.test(await p.textContent('#foodPhotoBox')));
@@ -231,22 +257,65 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('reminders default to just the essentials', (await p.inputValue('#tNotify')) === 'essential');
   // Diet plan: QK's questionnaire → exact amounts → one tap logs a meal.
   check('diet plan card offers the questionnaire', /Breakfast you like/.test(await p.textContent('#foodPlan')));
+  // 2026-11-28: "Tell QK what you like to eat" (voice or typed) builds the plan from their words.
+  check('diet plan card: tell QK what you like (voice or typing)', await p.isVisible('#planVoiceText') && await p.isVisible('#planVoiceMic'));
+  await p.fill('#planVoiceText', 'subah anda paratha aur chai, dopehar ko chawal aur daal, beef nahi khata, 3 meals'); await p.click('#foodPlan [data-plan=voice]'); await p.waitForTimeout(300);
+  { const vp = await p.textContent('#foodPlan');
+    check('voice plan: built from their words, with what QK heard', /QK heard/.test(vp) && /no beef/.test(vp) && /3 meals a day/.test(vp) && (await p.$$('#foodPlan .plan-meal')).length === 3, vp.slice(0, 300));
+    check('voice plan: no beef anywhere in it', !/beef/i.test(vp.replace(/no beef/gi, ''))); }
+  // 2026-11-28 food memory: plan meals wait in the diary; Swap gives same-macro meals; the memory card learns.
+  { const diary = await p.textContent('#foodLog');
+    check('diary: plan meals still to eat today, with Ate it and Swap', /still to eat today/i.test(diary) && (await p.$$('#foodLog [data-planate]')).length >= 1 && (await p.$$('#foodLog [data-planswap]')).length >= 1, diary.slice(0, 200)); }
+  const planned0 = await p.textContent('#foodLog .planned-row b');
+  await p.click('#foodLog [data-planswap] >> nth=0'); await p.waitForTimeout(200);
+  const swaps = await p.$$('#foodLog .swap-opt');
+  check('Swap: 2–3 meals with the same calories and protein', swaps.length >= 2, `${swaps.length}`);
+  if (swaps.length) { await swaps[0].click(); await p.waitForTimeout(200); }
+  check('Swap: the planned meal changes, and QK remembers it was swapped away', (await p.textContent('#foodLog .planned-row b')) !== planned0 && await p.evaluate(() => (window.__shred.S.food.memEvents || []).some(e => e.t === 'skip')), await p.textContent('#foodLog .planned-row b'));
+  await p.click('#foodLog [data-planate] >> nth=0'); await p.waitForTimeout(200);
+  check('Ate it: logged from the plan, remembered as a pick', await p.evaluate(() => (window.__shred.S.food.memEvents || []).some(e => e.t === 'pick')) && /from your plan|kcal/.test(await p.textContent('#foodLog')));
+  check('memory card: what QK has learned, from this phone\'s food', /What QK has learned about you/.test(await p.textContent('#foodMemory')));
+  // Supplement guide: from their training and food log; what they tell the app changes it.
+  { const sg = await p.textContent('#foodSupp');
+    check('supplement guide: a short list with doses, food first, no evidence labels, one-line guidance note', /Your supplement guide/.test(sg) && /Vitamin D3/.test(sg) && !/evidence/i.test(sg) && /food first/i.test(sg) && /General guidance from published research\./.test(sg) && !/prescription/.test(sg), sg.slice(0, 200)); }
+  await p.click('#foodSupp [data-suppflag=pcos]'); await p.waitForTimeout(100);
+  check('supplement guide: PCOS adds myo-inositol, and berberine only as "ask your doctor"', /Myo-inositol/.test(await p.textContent('#foodSupp')) && /Only with your doctor/.test(await p.textContent('#foodSupp [data-supp=berberine]')));
+  await p.click('#foodSupp [data-suppflag=pregnant]'); await p.waitForTimeout(100);
+  check('supplement guide: pregnant → no list, the doctor or midwife decides', (await p.$$('#foodSupp .supp')).length === 0 && /doctor or midwife/.test(await p.textContent('#suppBlocked')));
+  await p.click('#foodSupp [data-suppflag=pregnant]'); await p.click('#foodSupp [data-suppflag=pcos]');
+  // Back to a blank questionnaire for the checks below (they start from the default answers).
+  await p.evaluate(() => { const F = window.__shred.S.food; delete F.plan; delete F.planAnswers; delete F.planHeard; localStorage.setItem('shred_qk_v1', JSON.stringify(window.__shred.S)); });
+  await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
   await p.click('#foodPlan [data-pdiet=nobeef]');
   await p.click('#foodPlan [data-plike="breakfast|cornflakes"]');
   for (const k of ['paratha', 'bread', 'peanutButter']) await p.click(`#foodPlan [data-plike="breakfast|${k}"]`); // untick: cereal, eggs and roti mornings
   await p.click('#foodPlan [data-plan=make]');
   const plan = await p.textContent('#foodPlan');
   check('plan has 4 meals with options', (await p.$$('#foodPlan .plan-meal')).length === 4 && (await p.$$('#foodPlan .plan-opt')).length >= 6);
+  check('plan: one option per meal shows; the rest open with "more options" (shorter page)', (await p.$$('#foodPlan .plan-opt:not([hidden])')).length === 4 && await p.isVisible('#foodPlan [data-plan=more]'));
+  await p.click('#foodPlan [data-plan=more][data-m="0"]');
+  check('plan: "more options" opens that meal\'s other options', (await p.$$('#foodPlan .plan-opt:not([hidden])')).length > 4);
   check('plan gives exact amounts (grams, rotis)', /\d+ g raw/.test(plan) && /\d rotis?/.test(plan), plan.slice(0, 200));
   check('plan includes the cereal they asked for', /Cereal and milk/.test(plan));
   check('no beef when they said no beef', !/Beef/.test(plan));
-  check('plan shows the target it was built for', /Target 3,010 kcal/.test(plan));
+  { const want = await p.evaluate(() => (document.querySelector('#tSummary')?.textContent.match(/[\d,]{4,6}(?= kcal)/) || [])[0]); check('plan shows the target it was built for (the client\'s current target)', !!want && plan.includes(`Target ${want} kcal`), `${want} | ${(plan.match(/Target [\d,]+ kcal/) || [])[0]}`); }
   await p.$eval('#foodPlan', el => el.scrollIntoView()); await shot('5-plan');
   const planBefore = (await rows()).length;
   await p.click('#foodPlan [data-plan=log]');
   check('"I ate this" logs every food in that option', (await rows()).length > planBefore + 1, `${planBefore} → ${(await rows()).length}`);
   await p.click('#foodPlan [data-plan=new]');
   check('"Show me other options" keeps the plan', (await p.$$('#foodPlan .plan-meal')).length === 4);
+  await p.click('#foodPlan [data-plan=edit]');
+  // QK's phone, 2026-11-30: "I don't like eggs… yogurt… lactose intolerant… allergic to gluten" must all show under
+  // "What QK has learned" and shape the plan.
+  await p.fill('#planVoiceText', "I don't like eggs. I like chicken breast and chicken tikka. I don't like yogurt. I am lactose intolerant. I am allergic to gluten.");
+  await p.click('#foodPlan [data-plan=voice]'); await p.waitForTimeout(400);
+  const memT = await p.innerText('#foodMemory'), planT = (await p.innerText('#foodPlan')).replace(/QK heard:[^\n]*/, '');
+  check('learned: gluten and dairy allergies, all eggs, yogurt', /Gluten.*allergy/i.test(memT) && /Dairy.*allergy/i.test(memT) && /All eggs/i.test(memT) && /Dahi/i.test(memT), memT.slice(0, 400));
+  check('plan: no eggs, dairy or wheat', !/\b(egg|anda|dahi|yogurt|raita|milk|lassi|paneer|roti|paratha|naan|bread|chapati)\b/i.test(planT), planT.slice(0, 600));
+  // Back to the earlier answers for the checks that follow (and the allergies off again from the learned card).
+  for (const b of await p.$$('#foodMemory [data-unrestrict]')) await b.click().catch(() => {});
+  await p.click('#foodPlan [data-plan=edit]'); await p.fill('#planVoiceText', 'subah anda paratha aur chai, dopehar ko chawal aur daal, beef nahi khata, 3 meals'); await p.click('#foodPlan [data-plan=voice]'); await p.waitForTimeout(300);
   await p.click('#foodPlan [data-plan=edit]');
   check('answers can be changed', /Meals a day/.test(await p.textContent('#foodPlan')) && (await p.$eval('#foodPlan [data-pdiet=nobeef]', el => el.classList.contains('on'))));
   await p.click('#foodPlan [data-plan=cancel]');
@@ -366,16 +435,33 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
   // Chat: the client messages QK (preview mode on this phone); Muhammad answers or hands over to QK.
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200);
-  check('Today shows Message QK (voice or text, any language)', /Message QK/.test(await p.textContent('#chatCard')) && /any language/.test(await p.textContent('#chatCard')));
-  await p.click('#chatCard');
+  check('the chat button (on every screen) is for Muhammad', /Muhammad/.test(await p.getAttribute('#chatFab', 'aria-label')));
+  await p.click('#chatFab');
   check('chat introduces Muhammad as QK\'s assistant', /Muhammad, QK's assistant/.test(await p.textContent('#chatNote')));
   check('mic languages: Urdu, English, Arabic…', /اردو/.test(await p.textContent('#chatMicLang')) && /العربية/.test(await p.textContent('#chatMicLang')));
   await p.fill('#chatText', 'My knee hurts when I squat'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   const th = await p.textContent('#chatThread');
   check('injury → "QK will reply to you himself. I\'ve forwarded your message"', /QK will reply to you himself\. I've forwarded your message to him/.test(th), th.slice(-160));
+  check('chat: "my knee hurts" is remembered so QK can check on it in a few days (js/care.js)', await p.evaluate(() => (JSON.parse(localStorage.getItem('shred_qk_v1')).care?.heard || []).some(h => h.kind === 'pain' && h.key === 'knee' && h.nextAt > Date.now() + 2 * 864e5)));
   await p.fill('#chatText', 'kitni roti kha sakta hoon?'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(1100);
-  check('other questions get an answer (preview says so)', /\(Preview\)/.test(await p.textContent('#chatThread')));
-  check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.textContent('#chatCard')));
+  check('other questions get a real, warm answer (no "preview" or "once connected")', /Acha sawal hai/.test(await p.textContent('#chatThread')) && !/\(Preview\)|once your coach is connected/i.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-200));
+  // Food is never logged from chat without a tap (QK, 2026-11-30: a misheard meal means wrong calories).
+  const logBefore = await p.evaluate(() => window.__shred.S.food?.log?.length || 0);
+  await p.fill('#chatText', 'maine 2 roti aur daal khayi'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
+  const heard = await p.textContent('#chatThread');
+  check('chat food: Muhammad says what he heard, with calories, and asks first', /Suna: .*roti/i.test(heard) && /kcal/.test(heard) && await p.isVisible('[data-chatact]'), heard.slice(-220));
+  check('chat food: nothing is logged before the tap', (await p.evaluate(() => window.__shred.S.food?.log?.length || 0)) === logBefore);
+  await p.click('[data-chatact]'); await p.waitForTimeout(300);
+  check('chat food: "Add to today" logs it and says so', (await p.evaluate(() => window.__shred.S.food?.log?.length || 0)) > logBefore && /Added/.test(await p.textContent('#chatThread')));
+  // Muhammad as PA: "I play cricket, I'm a fast bowler" sets the plan up himself (QK, 2026-11-30).
+  await p.fill('#chatText', "I'm an athlete, I play cricket and I'm a fast bowler"); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
+  check('PA: Muhammad sets the sport plan up himself and says so', /Done/.test(await p.textContent('#chatThread')) && /Fast bowler/.test(await p.textContent('#chatThread')) && /^ath-cricket-fast/.test(await p.evaluate(() => window.__shred.S.program?.id || '')), (await p.textContent('#chatThread')).slice(-260));
+  check('PA: one tap to start today\'s session, or change it', /Start today's session/.test(await p.textContent('#chatThread')) && /Change/.test(await p.textContent('#chatThread')));
+  // Muhammad knows who he's talking to, even on "hi" (QK, 2026-11-30): this client is now a cricket fast bowler.
+  await p.fill('#chatText', 'salam Muhammad'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
+  { const th = await p.textContent('#chatThread');
+    check('PA: "salam" gets Wa alaikum salam, their sport and the Performance Lab', /Wa alaikum salam/.test(th.slice(-400)) && /Cricket/.test(th.slice(-400)) && /Performance Lab/.test(th.slice(-300)), th.slice(-300)); }
+  check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.getAttribute('#chatFab', 'aria-label')));
   await p.fill('#chatText', 'میرے گھٹنے میں درد ہے'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   check('Urdu in → Urdu handover', /آپ کو خود جواب دیں گے/.test(await p.textContent('#chatThread')));
   // Play a reply aloud: no server here, so the phone's own voice reads it in the message's language.
@@ -402,7 +488,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('QK can switch Muhammad off for one client', !(await p.$eval('#ccOff', b => b.checked)));
   await p.fill('#ccStyle', 'Short, Roman Urdu, call them champ.'); await p.click('#ccSave'); await p.waitForTimeout(100);
   check('Muhammad\'s style saves', /Short, Roman Urdu/.test(await p.evaluate(() => localStorage.getItem('qk_demo_assistant'))));
-  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('#chatCard'); await p.waitForTimeout(300);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('#chatFab'); await p.waitForTimeout(300);
   check('client sees QK\'s own reply, labelled QK', /QK\s*Rest it 3 days/.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-120));
   await p.click('#chatClose');
   await p.goto('https://shred.local/coach.html'); await p.waitForTimeout(800);

@@ -104,7 +104,7 @@ Flags live in `localStorage['shred_flags_v1']` because they are not health data.
 
 ## Her premenstrual pattern and the question budget (flag `premenstrualPatterns`, off; 2026-11-27)
 - **New optional symptoms:** appetite, bloating, breast tenderness and headache.
-- **The rule:** after 3 cycles with logs before and after her period, a symptom that was clearly stronger in the 7 days before her period than on cycle days 4 to 10 is "her pattern". This is the published C-PASS rule; the counts are always shown.
+- **The rule:** after 3 cycles with logs before and after her period, a symptom that was clearly stronger in the 7 days before her period than on cycle days 4 to 10 is "her pattern". This is adapted from the C-PASS rule (C-PASS used daily 1–6 ratings of set items; the app applies its windows and 30% rise to its own shorter scales, which has not been validated); the counts are always shown.
 - **In the 7 days before her expected period:** a gentle in-app note ("may be part of that pattern"; other causes named) and at most 3 one-tap questions.
 - **PMDD note:** shown for a mood pattern.
 - **Never:** labels, diets or calories.
@@ -149,7 +149,8 @@ Flags live in `localStorage['shred_flags_v1']` because they are not health data.
 > - The **date** is unchanged: last start + the median of the last ≤ 6 usable cycles.
 > - The **range** is the date ± 1.20 × her cycle-to-cycle spread, rounded to whole days. The spread is steadied by a population spread of 2.94 days, worth 3 cycles, so early ranges aren't falsely narrow.
 > - **How it was set:** both numbers were tuned on the development group of real data (Marquette, 44 women). On the held-out test group (100 women), the real next start fell inside the range **83.5%** of the time, and 80–85% at every history length. The old shortest-to-longest window managed 20% after one cycle and 69% overall (`docs/design-comparison-marquette.md`).
-> - **What users are told:** "About 8 in 10 periods start inside a range like this", plus that it isn't validated for her or clinically, and may be earlier or later.
+> - **What users are told (reworded 2026-11-29, audit overclaim 1):** "In a research group of women with fairly regular cycles, about 8 in 10 periods started inside a range like this. Yours may come earlier or later." The figure is never shown without who it was measured on. When her cycles are labelled "variable", the card adds that we don't know how often it holds for her. The detail text and the disclaimer say the same, plus that it isn't validated for her or clinically.
+> - **The range does not update as the cycle goes on (audit gap 7, deliberately not built on 2026-11-29).** See "Flow logging and doctor checks" below for why.
 > - **What stays the same:** no population cycle length ever sets the date, and there is no date before one completed cycle.
 > - **On the result:** it carries `calibrated: true`, `intervalSource: 'calibrated-80'`, the settings, the source and the held-out coverage.
 > - **Not yet done:** confirmation on a second dataset, such as mcPHASES.
@@ -269,7 +270,34 @@ See [docs/wearable-sdk-requirements.md](docs/wearable-sdk-requirements.md).
 - Details: `docs/fixes-21317c5.md`.
 
 ## Summary for a doctor
-Settings → "Summary for a doctor" builds a plain-text summary of the person's own entries **only when they ask** (`js/cycle/summary.js`). It can be printed or saved as a local text file. Nothing is stored or sent. It contains no estimates, patterns, wearable or fertility content. Details and tests: `docs/cycle-summary-lh.md`.
+Settings → "Summary for a doctor" builds a plain-text summary of the person's own entries **only when they ask** (`js/cycle/summary.js`). It can be printed or saved as a local text file. Nothing is stored or sent. It contains no estimates, patterns, wearable or fertility content. Since 2026-11-29 it also lists flow by level, her answers to the two impact questions, and the "worth talking to a doctor" points with their figures (or says that none was met, or why they are paused). Details and tests: `docs/cycle-summary-lh.md`.
+
+## Flow logging and doctor checks (2026-11-29)
+
+Built from `docs/research/cycle-audit-2026-11-29.md` (gaps 2, 3, 5, 6 and the overclaim list). Always on with cycle tracking; no separate flag. **All wording and every threshold await the gynaecologists' review.** Details: `docs/cycle-doctor-checks.md`.
+
+- **Flow.** On any day she can log flow (light, medium, heavy, very heavy) and answer "Does your bleeding get in the way of your day?" (yes or no; NICE NG88 judges heavy bleeding by its effect on her life). Both are part of period logging (core consent), stored in the encrypted store like other day entries, with the same history, export and delete. They are not symptom categories, so pattern and forecast code never read them.
+- **Pain impact.** With the Pain category on, the log also asks "Did pain stop you doing your usual things?" (NICE NG73 uses impact, not severity). It is deleted with the Pain category.
+- **Checks** (`js/cycle/doctorchecks.js`, pure, `doctor-checks-0.1.0`). Over about the last 6 months of her own logs:
+
+  | Check | Rule | Source |
+  |---|---|---|
+  | Cycle length | 2 or more usable cycles shorter than 24 or longer than 38 days | FIGO 2018 |
+  | Variation | 3 or more usable cycles, shortest and longest more than 9 days apart | FIGO 2018 |
+  | No period | 90 days or more since her last logged start | ACOG CO 651; StatPearls NBK431055 |
+  | Long periods | 2 or more periods longer than 8 days (logged ends only) | FIGO 2018 |
+  | Spotting | spotting between periods in 2 or more cycles | Apple's "persistent spotting" |
+  | Heavy flow | heavy or very heavy flow that got in the way of her day, in 2 or more cycles | NICE NG88 |
+  | Pain | pain that stopped her usual things, in 2 or more cycles | NICE NG73 |
+
+  - Each says "This is worth talking to a doctor about" and what was seen, in numbers. No condition is named and nothing is diagnosed.
+  - **Paused** while she is pregnant, recently gave birth or breastfeeding, or using hormonal contraception. In perimenopause or menopause the three timing checks are off (the midlife card covers them).
+  - Gaps marked as a missed log, gaps that contain a pregnancy and logs from before her last pregnancy ended are not counted. A blank day is unknown; an unanswered impact question is never read as "yes".
+  - The card is calm (no alert styling), links its sources, offers the doctor summary, and has "Hide for now" (30 days, or until something new appears). The summary always lists the checks.
+- **Overdue next step.** When her period is later than her range: "If there's a chance you could be pregnant, a home pregnancy test can tell you", and to talk to a doctor if it has not come 3 months after her last one. From 90 days it says this is worth talking to a doctor about. The app never says or suggests she is pregnant. Not shown in pregnancy or postpartum.
+- **The day form now shows the chosen date's entries.** Picking another date in the log loads what is saved for that date. Before, saving another date could overwrite or clear that date's entries.
+- **Not built: a range that updates as the cycle goes on (audit gap 7).** The calibrated range (z = 1.20, 83.5% held-out coverage) was measured for a range fixed at her last start. Cutting it at today, or recomputing it on "no period yet", changes what the "8 in 10" figure means: once early days have passed without a period, fewer than 8 in 10 of the remaining starts fall inside what is left. A new conditional range needs its own tuning and held-out check on the Marquette data before any figure is shown, and `checkins.js`, reminders and the overdue flag all read the range's end. Doing it without that validation would break the calibration tests' meaning, so it was left out. Next step: evaluate a conditional range in `tools/` on the Marquette development group, then decide.
+- **Not built, by design:** phase-based training or calorie rules (the audit's evidence review does not support them).
 
 ## Reminders
 
@@ -400,6 +428,7 @@ It reports:
 - **Cycle-day alignment is coarse for variable cycles.** Patterns are aligned from day 1, so pre-period symptoms in variable cycles may be missed.
 - **Reminders can't arrive while the app is closed.**
 - **The UI is functional rather than polished,** and has not been through an accessibility audit.
+- **The doctor checks are unreviewed.** Thresholds (FIGO 24–38 days rather than 21–35; 2 or more times; 90 days; 6-month look-back), exclusions and wording are in one place (`THRESHOLDS` in `js/cycle/doctorchecks.js`) for the gynaecologists to change. Whether data-driven "talk to a doctor" prompts make this medical-device software in the UAE is not assessed (audit section 8, item 13).
 - **Some phrasing still needs review:** the "Not yet" check-in, the "usual range has passed" message and the consent copy need clinical, legal and plain-language review.
 
 ## Open items and blockers

@@ -57,6 +57,42 @@ export const MOVES = {
 
 const R = (id, name, tagline, moves, extra = {}) => ({ id, name, tagline, level: 'All levels', equipment: 'none', routine: true, warmup: [], cooldown: [], blocks: [{ type: 'flow', name, moves }], ...extra });
 
+// Pilates mat moves (classical order; cues are short versions of the library guides). All done on a mat at home.
+Object.assign(MOVES, {
+  pHundred: { name: 'The Hundred', cue: 'Head and shoulders up, legs in tabletop. Pump your arms: in for five, out for five.', lib: 'pilHundred' },
+  pRollUp: { name: 'Roll up', cue: 'Peel up one bone at a time, reach for your toes, roll down just as slowly. Bend your knees if you need to.', lib: 'pilRollUp' },
+  pLegCircle: { name: 'One leg circle', cue: 'One leg to the ceiling. Small circles, hips completely still.', lib: 'pilLegCircle', sides: true },
+  pRolling: { name: 'Rolling like a ball', cue: 'Tight ball. Roll back to your shoulder blades, not your neck, and up to balance.', lib: 'pilRolling' },
+  pOneLeg: { name: 'One leg stretch', cue: 'Hug one knee in, the other leg long. Switch with control, lower back on the mat.', lib: 'pilOneLegStretch' },
+  pDoubleLeg: { name: 'Double leg stretch', cue: 'Reach arms and legs away together, circle the arms and hug back in.', lib: 'pilDoubleLegStretch' },
+  pSpineStretch: { name: 'Spine stretch forward', cue: 'Sit tall. Breathe out and round forward as if over a beach ball, then stack back up.', lib: 'pilSpineStretch' },
+  pSaw: { name: 'The saw', cue: 'Legs wide, arms out. Twist, reach past the opposite little toe, stack up, other side.', lib: 'pilSaw' },
+  pSwan: { name: 'Swan', cue: 'Face down. Press up into a long arch. Lengthen, don\'t crunch your lower back.', lib: 'pilSwan' },
+  pOneLegKick: { name: 'One leg kick', cue: 'On your forearms, belly lifted. Kick one heel in twice, then switch.', lib: 'pilOneLegKick' },
+  pDoubleKick: { name: 'Double kick', cue: 'Hands clasped on your back. Kick both heels in three times, then stretch long and lift your chest.', lib: 'pilDoubleKick' },
+  pNeckPull: { name: 'Neck pull', cue: 'Hands light behind your head, never pulling. Roll up, hinge back flat, roll down slowly.', lib: 'pilNeckPull' },
+  pBridge: { name: 'Shoulder bridge', cue: 'Peel your spine up into a bridge, lower it one bone at a time.', lib: 'pilShoulderBridge' },
+  pSpineTwist: { name: 'Spine twist', cue: 'Sit tall, arms out. Breathe out to twist from the waist, hips still.', lib: 'pilSpineTwist' },
+  pSideKick: { name: 'Side kick', cue: 'On your side in a straight line. Top leg forward twice, back once. Body still.', lib: 'pilSideKick', sides: true },
+  pTeaser: { name: 'Teaser', cue: 'Roll up into a V on your sit bones, arms reaching. Roll down with control. Bend your knees to make it easier.', lib: 'pilTeaser' },
+  pSwimming: { name: 'Swimming', cue: 'Face down, lift arms, chest and legs. Flutter opposite arm and leg, light and quick.', lib: 'pilSwimming' },
+  pLegPullFront: { name: 'Leg pull front', cue: 'Straight plank. Lift one leg at a time, hips level.', lib: 'pilLegPullFront' },
+  pLegPullBack: { name: 'Leg pull back', cue: 'Reverse plank, one straight line. Kick one leg up, hips high.', lib: 'pilLegPullBack' },
+  pSideBend: { name: 'Side bend', cue: 'From a side sit, press up to a side plank and arc your top arm over.', lib: 'pilSideBend', sides: true },
+  pSeal: { name: 'The seal', cue: 'Hold your ankles, clap your feet three times, roll back and up to balance.', lib: 'pilSeal' },
+  pPushUp: { name: 'Pilates push-up', cue: 'Roll down, walk out to a plank, three slow push-ups with elbows close, walk back and roll up.', lib: 'pilPushUp' },
+  pChestLift: { name: 'Chest lift', cue: 'Knees bent, hands behind your head. Breathe out to curl up, lower back stays down.', lib: 'pilChestLift' },
+  pCrissCross: { name: 'Criss-cross', cue: 'Ribs turn towards the opposite knee as the other leg reaches long. Turn from the waist.', lib: 'pilCrissCross' },
+});
+
+/** Pilates at home: mat only, no equipment. QK talks you through each move. */
+export const PILATES = [
+  R('pilStart12', 'Pilates Start', 'New to Pilates: the basics, slowly, in about twelve minutes.', [['pHundred', 60], ['pRollUp', 60], ['pLegCircle', 40], ['pRolling', 45], ['pOneLeg', 60], ['pSpineStretch', 60], ['pBridge', 60], ['pSwimming', 45], ['pChestLift', 45], ['pSeal', 45], ['childPose', 60]], { kind: 'pilates', level: 'Beginner', equipment: 'mat' }),
+  R('pilCore20', 'Pilates Core', 'Twenty minutes for a strong middle: abs, waist and lower back.', [['pHundred', 100], ['pRollUp', 90], ['pOneLeg', 80], ['pDoubleLeg', 80], ['pCrissCross', 80], ['pChestLift', 70], ['pTeaser', 80], ['pLegPullFront', 70], ['pSideKick', 60], ['pSwimming', 80], ['pSpineTwist', 80], ['pBridge', 90], ['pSeal', 60], ['childPose', 80]], { kind: 'pilates', level: 'All levels', equipment: 'mat' }),
+  R('pilPosture15', 'Pilates for Posture', 'For desk backs: open the chest, wake up the upper back, lengthen the spine.', [['pSpineStretch', 80], ['pSaw', 80], ['pSwan', 75], ['pOneLegKick', 75], ['pDoubleKick', 75], ['pSwimming', 75], ['pBridge', 90], ['pSpineTwist', 80], ['pSideBend', 50], ['catCow', 75], ['childPose', 75]], { kind: 'pilates', level: 'All levels', equipment: 'mat' }),
+  R('pilClassic30', 'Classical Mat', 'The classical mat order, thirty minutes, for when the basics feel easy.', [['pHundred', 100], ['pRollUp', 75], ['pLegCircle', 45], ['pRolling', 45], ['pOneLeg', 60], ['pDoubleLeg', 60], ['pSpineStretch', 60], ['pSaw', 60], ['pSwan', 60], ['pOneLegKick', 60], ['pDoubleKick', 60], ['pNeckPull', 75], ['pBridge', 75], ['pSpineTwist', 60], ['pSideKick', 50], ['pTeaser', 75], ['pSwimming', 60], ['pLegPullFront', 60], ['pLegPullBack', 60], ['pSideBend', 45], ['pSeal', 60], ['pPushUp', 90]], { kind: 'pilates', level: 'Intermediate', equipment: 'mat' }),
+];
+
 /** Recovery routines for rest days. */
 export const ROUTINES = [
   R('restDay15', 'Rest-Day Mobility', 'Fifteen easy minutes to loosen everything up on a rest day.', [['catCow', 60], ['worldsGreatest', 45], ['hipOpeners', 40], ['figure4', 45], ['hipFlexor', 45], ['hamStretch', 60], ['latStretch', 40], ['chestDoor', 40], ['spinalTwist', 45], ['childPose', 60], ['breathe', 60]], { kind: 'recovery' }),
@@ -65,6 +101,7 @@ export const ROUTINES = [
   R('deskReset', 'Desk Back & Neck', 'For desk days: neck, upper back and shoulders, seven minutes.', [['shoulderRolls', 40], ['neckSide', 30], ['chestDoor', 40], ['crossBody', 35], ['catCow', 60], ['latStretch', 35], ['childPose', 60], ['breathe', 40]], { kind: 'recovery' }),
   R('runnerRecovery', 'Runner\'s Recovery', 'After a run: calves, hamstrings, hips and quads.', [['calfWall', 45], ['runnerStretch', 45], ['quadStretch', 40], ['hipFlexor', 45], ['figure4', 45], ['kneesToChest', 45], ['breathe', 45]], { kind: 'recovery' }),
   R('bedtime', 'Bedtime Stretch', 'Slow, quiet stretches to switch off before sleep.', [['childPose', 60], ['kneesToChest', 60], ['spinalTwist', 50], ['figure4', 45], ['butterfly', 60], ['breathe', 90]], { kind: 'recovery', calm: true }),
+  ...PILATES,
 ];
 
 const LOWER = ['Quads', 'Hamstrings', 'Glutes', 'Calves'];

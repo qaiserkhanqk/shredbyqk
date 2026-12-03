@@ -1,0 +1,52 @@
+# Shred by QK — real iPhone Safari run, Sun Nov 29 2026 11:03:07 GMT+0400 (Gulf Standard Time)
+app: https://10.20.3.86:8443/  (served from this Mac over HTTPS on the local network; synthetic data only)
+safaridriver session capabilities: {"safari:deviceName":"QK","safari:platformVersion":"27.2.1","safari:automaticInspection":false,"webkit:WebRTC":{"DisableICECandidateFiltering":false,"DisableInsecureMediaCapture":false},"webkit:alwaysAllowAutoplay":false,"browserVersion":"27.2","safari:deviceType":"iPhone","strictFileInteractability":false,"browserName":"Safari","safari:useSimulator":false,"safari:platformBuildVersion":"24B156","setWindowRect":false,"safari:deviceUDID":"00008101-00156DD40105001E","safari:automaticProfiling":false,"acceptInsecureCerts":false,"safari:experimentalWebSocketUrl":false,"platformName":"iOS","safari:diagnose":false}
+device: {"secure":true,"crypto":true,"standalone":false,"ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","h":781,"dpr":3,"title":"Shred by QK","sw":true,"idb":true,"w":428,"notif":"undefined"}
+note tap self-test: a WebDriver tap did NOT deliver a click on this phone (events seen: touchstart). This is a safaridriver limitation, so taps below fall back to script clicks; finger taps are covered by the manual checklist instead.
+
+## Secure context
+ok   the app loaded over HTTPS with the local certificate trusted (secure context)
+ok   Web Crypto (crypto.subtle) is available
+
+## Scenario matrix on the iPhone: every department, run by the phone itself
+ok   the matrix loaded on the phone
+ok   Cricket: every situation: 7,200 cases on the phone, no rule broken (89 ms)
+ok   Football: every situation: 6,300 cases on the phone, no rule broken (70 ms)
+ok   Hockey: every situation: 6,300 cases on the phone, no rule broken (66 ms)
+ok   MMA: every situation: 7,200 cases on the phone, no rule broken (100 ms)
+ok   Boxing: every situation: 7,200 cases on the phone, no rule broken (87 ms)
+ok   Padel: every situation: 6,300 cases on the phone, no rule broken (75 ms)
+ok   Tennis: every situation: 6,300 cases on the phone, no rule broken (73 ms)
+ok   Squash: every situation: 6,300 cases on the phone, no rule broken (66 ms)
+ok   Running: every situation: 6,300 cases on the phone, no rule broken (71 ms)
+ok   Swimming: every situation: 6,300 cases on the phone, no rule broken (77 ms)
+ok   Jiu-jitsu: every situation: 7,200 cases on the phone, no rule broken (84 ms)
+ok   Basketball: every situation: 6,300 cases on the phone, no rule broken (64 ms)
+ok   Volleyball: every situation: 6,300 cases on the phone, no rule broken (74 ms)
+ok   Making weight: every weight, class, time and weigh-in type: 12,096 cases on the phone, no rule broken (14 ms)
+ok   Daily calories and protein for every body: 5,600 cases on the phone, no rule broken (6 ms)
+ok   Weight goal with a date: every size, target and deadline: 1,512 cases on the phone, no rule broken (39 ms)
+ok   Diet plans: every diet, country, budget, allergy and size: 1,800 cases on the phone, no rule broken (3016 ms)
+ok   Eating out: every occasion, meal and plan size: 1,620 cases on the phone, no rule broken (8 ms)
+ok   Meals timed around the day: every wake time, session time and meal count: 2,430 cases on the phone, no rule broken (19 ms)
+ok   Fluids and salts: every session length, heat, sweat rate and health flag: 4,480 cases on the phone, no rule broken (1 ms)
+ok   Personalisation: every training history, recovery and effort level: 5,670 cases on the phone, no rule broken (663 ms)
+ok   Running plans: every fitness level, goal, days and starting point: 5,184 cases on the phone, no rule broken (96 ms)
+ok   Movement tracking: steady athletes and real changes: 1,200 cases on the phone, no rule broken (12 ms)
+ok   Lift coaching: every exercise fault, how often it showed, and where the bar slowed: 4,752 cases on the phone, no rule broken (13 ms)
+ok   Season planning: every phase, length and event date: 3,840 cases on the phone, no rule broken (5 ms)
+ok   Menstrual cycle: 1,000 simulated women, every period over 14 cycles: 1,000 cases on the phone, no rule broken (341 ms)
+ok   Injury rehab: every programme and phase: 176 cases on the phone, no rule broken (4 ms)
+ok   Injury rehab: every pain reading during, after and the next morning: 8,316 cases on the phone, no rule broken (2 ms)
+ok   Injury rehab: every combination of safety answers: 2,048 cases on the phone, no rule broken (106 ms)
+ok   Muhammad: what he understands, in English and Roman Urdu: 300 cases on the phone, no rule broken (6 ms)
+ok   Gratitude, journal, visualisation and worry time: random use over 60 days: 1,000 cases on the phone, no rule broken (540 ms)
+ok   50,000 different users, each put through a full day of decisions: 50,000 cases on the phone, no rule broken (9530 ms)
+note matrix on the iPhone: 198,524 cases in 15.4 s of phone processor time; 0 rule breaks. 50,000 simulated users: median 0.00 ms each, 95% under 1.00 ms, slowest 5.0 ms.
+ok   at least 100,000 cases ran on the phone
+
+## Whole run
+ok   no JavaScript errors (collected after each page load)
+note every tap was a real WebDriver tap (no script-click fallbacks)
+
+ALL PASS (37) in 0.4 min
