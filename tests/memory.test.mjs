@@ -15,7 +15,7 @@ const f3 = followUps(painS(3), { now: NOW, lib: LIB })[0];
 check('pain: day 3 → "How\'s your knee, Ali?" with Better / Same / Worse and the date they told QK', f3?.kind === 'pain' && /How's your knee, Ali\?/.test(f3.title) && f3.actions.map(a => a.label).join() === 'Better,Same,Worse' && /You told me it hurt on/.test(f3.text), JSON.stringify(f3));
 check('pain: answered → not asked again the same week', !kinds({ ...painS(5), profile: { ...painS(5).profile, painAsked: { knee: NOW - 2 * DAY }, painAskCount: { knee: 1 } } }).includes('pain'));
 check('pain: a week after the last answer → asked again', kinds({ ...painS(12), profile: { ...painS(12).profile, painAsked: { knee: NOW - 7 * DAY }, painAskCount: { knee: 1 } } }).includes('pain'));
-check('pain: "same" before → suggests a physio', /see a physio/.test(followUps({ ...painS(12), profile: { ...painS(12).profile, painAsked: { knee: NOW - 8 * DAY }, painAskCount: { knee: 1 }, painSame: { knee: 1 } } }, { now: NOW, lib: LIB })[0].text));
+check('pain: "same" before → suggests a rehab plan, not a doctor', /rehab plan/.test(followUps({ ...painS(12), profile: { ...painS(12).profile, painAsked: { knee: NOW - 8 * DAY }, painAskCount: { knee: 1 }, painSame: { knee: 1 } } }, { now: NOW, lib: LIB })[0].text));
 check('pain: marked done → gone', !kinds({ ...painS(3), memory: { done: { 'pain:knee:0': NOW } } }).includes('pain'));
 
 // Rough yesterday.

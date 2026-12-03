@@ -421,6 +421,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#chatText', 'My knee hurts when I squat'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   const th = await p.textContent('#chatThread');
   check('injury → "QK will reply to you himself. I\'ve forwarded your message"', /QK will reply to you himself\. I've forwarded your message to him/.test(th), th.slice(-160));
+  check('chat: "my knee hurts" is remembered so QK can check on it in a few days (js/care.js)', await p.evaluate(() => (JSON.parse(localStorage.getItem('shred_qk_v1')).care?.heard || []).some(h => h.kind === 'pain' && h.key === 'knee' && h.nextAt > Date.now() + 2 * 864e5)));
   await p.fill('#chatText', 'kitni roti kha sakta hoon?'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(1100);
   check('other questions get a real, warm answer (no "preview" or "once connected")', /Acha sawal hai/.test(await p.textContent('#chatThread')) && !/\(Preview\)|once your coach is connected/i.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-200));
   // Food is never logged from chat without a tap (QK, 2026-11-30: a misheard meal means wrong calories).

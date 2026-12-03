@@ -2,6 +2,7 @@
 // Logic lives in js/learn.js and js/lifelog.js; this file only draws.
 import * as learn from './learn.js';
 import * as lifelog from './lifelog.js';
+import * as care from './care.js';
 
 let ctx = null, showAll = false;
 const $ = s => document.querySelector(s);
@@ -15,10 +16,18 @@ export function initLearn(c) {
   ctx = c;
   try { lifelog.keep(c.S, { names: c.names(), goal: c.S.profile?.goal }); if (lifelog.slim(c.S)) c.persist(); else c.persist(); } catch (e) { console.warn('lifelog', e); }
   document.addEventListener('click', e => { if (e.target.closest('#lifeMore')) { showAll = !showAll; renderLearn(); } });
+  // "Forget this": something they mentioned in chat that QK was going to ask about.
+  document.addEventListener('click', e => { const b = e.target.closest('[data-careforget]'); if (!b) return; care.forget(ctx.S, b.dataset.careforget); ctx.persist(); renderLearn(); });
 }
 /** What QK has learned, for other parts of the app (today's workout, Muhammad). */
 export const learnedNow = () => learn.learned(ctx.S, { targets: ctx.targets?.() || null });
 
+/** What QK is keeping an eye on (js/care.js watching), with Forget on things said in chat. */
+function watchHTML(S) {
+  const w = care.watching(S, { areaOf: ctx.areaOf }); if (!w.length) return '';
+  return `<span class="eyebrow">Keeping an eye on</span><div class="stack" style="gap:6px" id="careWatch">${w.map(x => `<div class="lr-row"><span class="small" style="flex:1">${esc(x.text)}</span>${x.forget ? `<button type="button" class="linkbtn small" data-careforget="${esc(x.id)}">Forget</button>` : ''}</div>`).join('')}</div>
+    <p class="muted small" style="margin:0">${care.isOff(S) ? 'Check-ins are off. Turn them on in Make it yours.' : 'One check-in a day at most. Turn off in Make it yours.'}</p>`;
+}
 export function renderLearn() {
   if (!ctx || !$('#learnCard')) return;
   const S = ctx.S, L = learnedNow(), st = L.stage, names = ctx.names();
@@ -28,7 +37,7 @@ export function renderLearn() {
   $('#learnCard').innerHTML = `<div><span class="eyebrow">Personal to you</span><h2 class="display h2">${esc(st.label)}</h2></div>
     <div class="lr-steps">${steps}</div><div class="bar"><i style="width:${Math.round(st.progress * 100)}%"></i></div>
     <p class="muted small" style="margin:0">${st.id === 'new' ? `QK is watching how you train, eat, sleep and move. First changes come after ${need || 'a few more workouts'}.` : st.id === 'learning' ? `QK is making small changes from what it has seen in ${L.trainDays} workouts. Full changes after ${need || 'a little more data'}.` : `Your plan is now shaped by ${L.trainDays} workouts over ${L.weeks} weeks, and it keeps changing every month.`}</p>
-    ${ins.length ? `<div class="stack" style="gap:8px">${ins.map(i => `<div class="lr-row"><span class="lr-tag">${esc(AREA[i.area] || i.area)}</span><span class="small">${esc(i.text)}</span></div>`).join('')}</div>` : ''}`;
+    ${ins.length ? `<div class="stack" style="gap:8px">${ins.map(i => `<div class="lr-row"><span class="lr-tag">${esc(AREA[i.area] || i.area)}</span><span class="small">${esc(i.text)}</span></div>`).join('')}</div>` : ''}${watchHTML(S)}`;
 
   try { if (lifelog.keep(S, { names, goal: S.profile?.goal }).length) ctx.persist(); } catch {}
   const story = lifelog.story(S, { names }), keepGoing = lifelog.consistency(S, { names }), todo = learn.toImprove(L, { labels: ctx.faultLabels(), goal: S.profile?.goal });

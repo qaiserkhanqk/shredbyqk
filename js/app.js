@@ -3,6 +3,7 @@ import * as store from './store.js';
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
 import * as personal from './personal.js';
 import * as memory from './memory.js';
+import * as care from './care.js';
 import { parse as parseVoice } from './voicecmd.js';
 import { EXERCISES, RepEngine, allRules, estimateRIR, TIPS, BREATHING } from './exercises.js';
 import { FeedbackCoach, restSeconds } from './feedback.js';
@@ -356,7 +357,8 @@ function setRing(id, frac) {
 // A month after a lab report: "got new blood work?" (QK, 2026-12-02). "Not yet" asks again in a week.
 function renderBloodDue() {
   const box = $('#bloodDue'); if (!box) return;
-  const lg = S.longevity || {}, due = followUpDue(lg.lastReportAt) && !(lg.bloodSnooze > Date.now());
+  // Now one of the daily check-ins (js/care.js, kind 'labs'), so it never shows next to another one.
+  const due = false;
   box.hidden = !due; if (!due) return;
   box.innerHTML = `<span class="eyebrow">Blood work</span><b>It's been a month since your last lab report.</b>
     <p class="small" style="margin:0">Had your blood work done again? Upload the new report and QK shows what changed.</p>
@@ -2047,7 +2049,7 @@ function paDo(a) { if (a === 'start') return paStart(); if (a === 'sport') retur
 // Muhammad's Start and Change buttons.
 function paStart() { tab('today'); setTimeout(() => $('#nextBtn')?.click(), 250); }
 function paChange() { tab('train'); setTimeout(() => openAthlete('sport'), 250); }
-initChat({ sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+initChat({ hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 async function syncNow() {
   if (!cloud?.signedIn || !S.cloud?.coach || syncing || !navigator.onLine) return;
   syncing = true;
@@ -3878,6 +3880,7 @@ function bindPersonal() {
   ram();
   $('#pLogMode').value = P.logMode || 'quick'; $('#pLogMode').onchange = e => { P.logMode = e.target.value; persist(); };
   $('#pCheckin').checked = P.checkin !== false; $('#pCheckin').onchange = e => { P.checkin = e.target.checked; persist(); };
+  if ($('#pCareOn')) { $('#pCareOn').checked = !care.isOff(S); $('#pCareOn').onchange = e => { S.profile.careOff = !e.target.checked; if (e.target.checked && S.care) S.care.pausedUntil = 0; persist(); renderToday(); }; }
   $('#pCountAloud').checked = !!P.countAloud; $('#pCountAloud').onchange = e => { P.countAloud = e.target.checked; persist(); };
   const SR = canListen();
   $('#pVoiceCmd').checked = !!P.voiceCmd; $('#pVoiceCmd').disabled = !SR;
@@ -4007,12 +4010,15 @@ window.__qkVoice = handleVoice;
 
 
 /* ---------- QK remembers: one follow-up at a time, said once ---------- */
+function careAreaOf(c) { return COND[c]?.area; }
 function renderMemory() {
   const box = $('#memCard'); if (!box) return;
-  const f = memory.followUps(S, { lib: LIB, program: activeProgram() })[0];
+  // At most one check-in a day (js/care.js pickToday); paused or turned off in Make it yours: none.
+  const f = memory.todayCheckin(S, { lib: LIB, program: activeProgram(), areaOf: careAreaOf });
   box.hidden = !f; if (!f) return;
-  box.dataset.id = f.id;
-  box.innerHTML = `<span class="eyebrow">QK remembers</span><b>${esc(f.title)}</b><p class="muted small" style="margin:0">${esc(f.text)}</p><div class="btn-row">${f.actions.map(a => `<button type="button" class="${a === f.actions[0] ? 'cta' : 'ghost'}" data-mem="${esc(a.act)}">${esc(a.label)}</button>`).join('')}</div>`;
+  if (care.markShown(S, f)) persist();
+  box.dataset.id = f.id; box.dataset.heard = f.heard || '';
+  box.innerHTML = `<span class="eyebrow">Checking in</span><b>${esc(f.title)}</b><p class="muted small" style="margin:0">${esc(f.text)}</p><div class="btn-row">${f.actions.map(a => `<button type="button" class="${a === f.actions[0] ? 'cta' : 'ghost'}" data-mem="${esc(a.act)}">${esc(a.label)}</button>`).join('')}</div>${f.kind === 'mindReply' ? '' : '<button type="button" class="linkbtn small" data-mem="pause" style="align-self:flex-start">Pause check-ins for a week</button>'}`;
   const M = (S.memory ||= { done: {} }); M.said ||= {};
   if (!M.said[f.id] && S.profile.name) { M.said[f.id] = Date.now(); persist(); setTimeout(() => say(f.say, { id: 'mem_' + f.id, priority: 'high' }), 1200); }
 }
@@ -4031,9 +4037,10 @@ document.addEventListener('click', e => {
       toast(`Great news. ${personal.PAIN[a]?.label} moves come back at 80% for two weeks.`);
     } else {
       p.painSame = { ...(p.painSame || {}), [a]: (p.painSame?.[a] || 0) + 1 };
-      const physio = v === 'worse' || p.painSame[a] >= 2;
-      toast(physio ? `Please see a physio or doctor about your ${label}. QK keeps working around it.` : `OK. QK keeps working around your ${label} and asks again next week.`);
-      if (physio) say(`I'm sorry it's not improving. Please get your ${label} checked by a physio or doctor. I'll keep working around it.`, { priority: 'high' });
+      // Not easing: the app's rehab plan works on it (its safety questions send major injuries to a doctor).
+      const rehabNow = v === 'worse' || p.painSame[a] >= 2;
+      toast(rehabNow ? `Let's work on your ${label}: start a rehab plan.` : `OK. QK keeps working around your ${label} and asks again next week.`);
+      if (rehabNow) { say(`Let's work on your ${label} with a rehab plan.`, { priority: 'high' }); if (!S.rehab?.active) setTimeout(() => tab('rehab'), 400); }
     }
   } else if (kind === 'rough') {
     if (a === 'tired') { S.checkin = { day: todayKey(), a: { sleep: 'bad', sore: 'some', energy: 'ok' }, r: personal.readiness({ sleep: 'bad', sore: 'some', energy: 'ok' }) }; toast('OK. Today is a little lighter.'); }
@@ -4056,6 +4063,27 @@ document.addEventListener('click', e => {
     toast('QK will know you could use some support. Only that, none of your details.'); setTimeout(() => syncNow(), 0);
   } else if (kind === 'helpline') {
     window.open('https://findahelpline.com', '_blank', 'noopener');
+  } else if (kind === 'heard') {
+    // Something they said in chat or by voice (js/care.js): a pain, an event, a bad night.
+    const r = care.answerHeard(S, a, v, now), h = (S.care?.heard || []).find(x => x.id === a), label = care.AREAS[h?.key]?.label || 'it';
+    if (r.workAround && personal.PAIN[r.workAround] && !(p.pain || []).includes(r.workAround)) { p.pain = [...(p.pain || []), r.workAround]; p.painSince = { ...(p.painSince || {}), [r.workAround]: now }; }
+    if (r.doctor) { toast(`Please get your ${label} checked by a doctor.`); say(`That sounds like more than a niggle. Please get your ${label} checked by a doctor.`, { priority: 'high' }); }
+    else if (r.rehab) { toast(`Let's work on your ${label}: start a rehab plan.`); say(`Let's work on your ${label} with a rehab plan.`, { priority: 'high' }); if (!S.rehab?.active) setTimeout(() => tab('rehab'), 400); }
+    else if (h?.kind === 'pain') toast(v === 'better' ? 'Good to hear.' : `OK. QK asks again in a few days.`);
+    else if (v === 'good') say('Love that. Well done.', { priority: 'high' });
+    else if (v === 'meh') say('Next one is yours. Proud of you for showing up.', { priority: 'high' });
+    else if (v === 'tired') { S.checkin = { day: todayKey(), a: { sleep: 'bad', sore: 'none', energy: 'ok' }, r: personal.readiness({ sleep: 'bad', sore: 'none', energy: 'ok' }) }; toast('OK. Today is a little lighter.'); }
+  } else if (kind === 'lighter') {
+    S.checkin = { day: todayKey(), a: { sleep: 'bad', sore: 'none', energy: 'ok' }, r: personal.readiness({ sleep: 'bad', sore: 'none', energy: 'ok' }) }; toast('OK. Today is a little lighter.');
+  } else if (kind === 'go') {
+    tab(a);
+  } else if (kind === 'foodbreak') {
+    (S.care ||= { heard: [] }).foodBreakUntil = now + 14 * 864e5; toast('Enjoy the break. QK won\'t ask about food for two weeks.');
+  } else if (kind === 'labs') {
+    if (a === 'later') { (S.longevity ||= {}).bloodSnooze = now + 7 * 864e5; toast('QK will ask again next week.'); }
+    else { tab('longevity'); setTimeout(() => document.querySelector('[data-lgbscan]')?.scrollIntoView({ block: 'center' }), 200); }
+  } else if (kind === 'pause') {
+    care.pause(S, now); toast('Check-ins paused for a week. Turn them off in Make it yours.');
   } else if (kind === 'skip' && v === 'swap') {
     const P = (S.prefs ||= {}); P.avoid = [...new Set([...(P.avoid || []), a])]; toast(`Swapped for good: no more ${LIB[a]?.name}.`);
   }
@@ -4226,7 +4254,7 @@ document.addEventListener('click', e => {
   $('#wrThanks').hidden = false; persist();
 });
 // What QK has learned + the lifelong record (Progress screen). Names for lifts, camera cues and brain games.
-initLearn({ S, persist: () => persist(), lineChart,
+initLearn({ S, persist: () => persist(), lineChart, areaOf: careAreaOf,
   targets: () => { try { const t = N.targets(S.profile); return t ? { kcal: t.kcal, protein: t.protein } : null; } catch { return null; } },
   names: () => ({ ...Object.fromEntries(Object.values(LIB).map(x => [x.id, x.name])), ...Object.fromEntries([...BRAIN_GAMES, ...BRAIN_LAB].map(g => ['brain:' + g.id, g.name])) }),
   faultLabels: () => Object.fromEntries(Object.values(EXERCISES).flatMap(allRules).map(r => [r.id, r.cue || r.id])) });
