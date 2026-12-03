@@ -35,11 +35,13 @@ async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
  *  "Test", the optional step skipped, "calm" as the focus, which finishes the sign-up at once) and opens the cycle
  *  screen: the Cycle tab when shown, otherwise Today > Body > Cycle. */
 async function finishSignUp(p, { tap = 'click' } = {}) {
+  // Right after goto the app may not have shown the sign-up yet; checking too early skipped it and left it covering the page.
+  await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(400);
   if (!(await p.isVisible('#welcome').catch(() => false))) return;
   if (await p.isVisible('#welcomeName').catch(() => false)) await p.fill('#welcomeName', 'Test');
   await p[tap]('#welcomeBtn');
   // 2026-11-28 journey: focus → about you → body (skipped) → activity → plan.
-  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip', '[data-steps=light]', '#obMindSkip', '#obDone'])
+  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obMindSkip', '#obDone'])
     if (await p.isVisible(sel).catch(() => false)) await p[tap](sel);
   await p.waitForTimeout(200);
 }

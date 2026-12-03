@@ -95,6 +95,7 @@ import { initChat, checkReplies, renderCard as renderChatCard } from './chatui.j
 import { sanitizePlan } from './dietplan.js';
 import { PHOTO_CONFIG } from './foodphoto.js';
 import { landmarksFrom, analyse, render, navyBodyFat, bfCategory, stanceProblem } from './bodyscan.js';
+import { postureRoutine, needsPhysio, streak as postureStreak } from './posturefix.js';
 import { personalise, GENDERS, AGES, PERIODS, NOT_NOW, NOTES as ABOUT_NOTES } from './onboarding.js';
 import { initCycle, renderCycle } from './cycle/ui.js';
 import { readFlags, setFlag } from './cycle/flags.js';
@@ -361,7 +362,7 @@ function renderBloodDue() {
   const due = false;
   box.hidden = !due; if (!due) return;
   box.innerHTML = `<span class="eyebrow">Blood work</span><b>It's been a month since your last lab report.</b>
-    <p class="small" style="margin:0">Had your blood work done again? Upload the new report and QK shows what changed.</p>
+    <p class="small" style="margin:0">Had your blood work done again? Add the new report and QK shows what changed.</p>
     <div class="row" style="gap:8px"><button type="button" class="cta" data-blooddue="go">Upload new report</button><button type="button" class="ghost" data-blooddue="later">Not yet</button></div>`;
   box.onclick = e => { const b = e.target.closest('[data-blooddue]'); if (!b) return;
     if (b.dataset.blooddue === 'later') { (S.longevity ||= {}).bloodSnooze = Date.now() + 7 * 864e5; persist(); box.hidden = true; return toast('QK will ask again next week.'); }
@@ -370,6 +371,7 @@ function renderBloodDue() {
 function renderToday() {
   try { meInitial(); } catch {}
   try { renderBloodDue(); } catch (e) { console.warn('blood due', e); }
+  try { renderPostureCard(); } catch (e) { console.warn('posture card', e); }
   renderScores($('#scoreCard'), S);
   // Day 1: no wall of empty scores. They appear once there is something to score.
   $('#scoreCard').hidden = !(S.sessions.some(x => !x.demo) || (S.checkins || []).length || (S.food?.log || []).length || (S.calm || []).length);
@@ -2644,6 +2646,28 @@ $('#viewport').addEventListener('click', e => {
   $('#status').textContent = 'Calibrated. Bar speed is now exact.'; setTimeout(() => live && ($('#status').textContent = ''), 3000);
 });
 
+/* ---------- Daily posture fix on Home (js/posturefix.js) ---------- */
+function renderPostureCard() {
+  const el = $('#homePosture'); if (!el) return;
+  const P = S.posture, today = new Date().toISOString().slice(0, 10);
+  if (!P) { // no check yet: one quiet card until they do it
+    el.hidden = false;
+    el.innerHTML = `<span class="eyebrow">Posture</span><b>Check how you stand</b><span class="muted small">Two photos. 1 minute.</span><button class="ghost" type="button" data-go="scan">Start</button>`;
+    return;
+  }
+  // Shoulders and hips both uneven: only the physio line, no routine (compliance review 2026-12-03: exercises for a
+  // possible spine curve read as treatment).
+  if (P.physio) { el.hidden = false; el.innerHTML = `<span class="eyebrow">Posture</span><b>Shoulders and hips both look uneven</b><span class="muted small">A camera can't tell why. A physio can check it.</span><button class="linkbtn" type="button" data-go="scan">Retake check</button>`; return; }
+  if (!P.routine?.length) { el.hidden = true; return; } // nothing stood out: no daily routine
+  const done = (P.done || []).includes(today), n = postureStreak(P.done || []);
+  el.hidden = false;
+  el.innerHTML = `<div class="card-head" style="margin:0"><div><span class="eyebrow">Posture routine · 5 min</span><b>${done ? 'Done today' : 'Today’s posture routine'}</b></div>${n ? `<span class="pill">${n} day${n === 1 ? '' : 's'}</span>` : ''}</div>
+    <div class="list">${P.routine.map(([id, d]) => `<div class="row"><b class="small">${esc(LIB[id]?.name || id)}</b><span class="muted small">${esc(d)}</span></div>`).join('')}</div>
+    ${done ? '' : '<button class="cta" type="button" id="postureDone">Done today</button>'}
+    <button class="linkbtn" type="button" data-go="scan">Retake check</button>`;
+  $('#postureDone') && ($('#postureDone').onclick = () => { P.done = [...new Set([...(P.done || []), today])].slice(-120); persist(); renderPostureCard(); say('Posture routine done. Nice.', { id: 'posture_done' }); });
+}
+
 /* ---------- Guided two-view posture screen ---------- */
 const fullScan = {};
 async function guidedScan(file, want) {
@@ -2669,7 +2693,7 @@ function renderFullScan() {
   box.innerHTML = `${!f || !sd ? `<p class="muted small" style="margin:0">${f ? 'Now add the side photo.' : 'Now add the front photo.'}</p>` : ''}
     <div class="kv">${[...(f?.metrics || []), ...(sd?.metrics || [])].map(([k, v, bad]) => `<span>${esc(k)}</span><span class="${bad ? 'hot' : 'ok'}">${esc(v)}</span>`).join('')}</div>
     ${issues.length ? findingsHTML(issues.map(x => ({ ...x, ok: false }))) : f && sd ? findingsHTML([{ ok: true, title: 'Balanced posture from both views', why: 'No alignment issues beyond normal ranges.', fix: [] }]) : ''}`;
-  if (f && sd) { S.scans.push({ at: Date.now(), view: 'both', findings: issues.map(x => x.title) }); persist(); say(issues.length ? `Full screen done. ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on, starting with ${issues[0].title}.` : 'Full screen done. Your posture looks balanced from the front and the side.', { id: 'fullscan_' + Date.now(), priority: 'high' }); }
+  if (f && sd) { S.scans.push({ at: Date.now(), view: 'both', findings: issues.map(x => x.title) }); S.posture = { at: Date.now(), findings: issues.map(x => x.title), routine: postureRoutine(issues), physio: needsPhysio(issues), done: S.posture?.done || [] }; S.profile.postureNext = false; persist(); say(issues.length ? `Full screen done. ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on, starting with ${issues[0].title}.` : 'Full screen done. Your posture looks balanced from the front and the side.', { id: 'fullscan_' + Date.now(), priority: 'high' }); }
 }
 $('#scanFront').onchange = e => { guidedScan(e.target.files[0], 'front'); e.target.value = ''; };
 $('#scanSide').onchange = e => { guidedScan(e.target.files[0], 'side'); e.target.value = ''; };
@@ -3610,7 +3634,7 @@ if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')
 if (new URLSearchParams(location.search).get('start') === 'today' && S.profile.name) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
 // First run (js/journey.js): name, main focus, goal (physical health only), about you, height and weight, daily
 // activity, then the plan with training, food and mind, and an email to save it.
-const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obAbout', 'obBody', 'obActivity', 'obMind', 'ob3'];
+const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obAbout', 'obBody', 'obPosture', 'obActivity', 'obMind', 'ob3'];
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
 let obArea = null, obGoalKey = null;
 const obStep = n => {
@@ -3703,9 +3727,12 @@ $('#obBodyNext').onclick = () => {
   if (err) return;
   if ($('#obCountry')?.value) S.profile.shopsIn = $('#obCountry').value;
   S.profile.heightCm = b.heightCm; S.profile.weightKg = b.weightKg; if (obWU === 'lb' && S.profile.units == null) S.profile.units = 'lb';
-  persist(); drawObSteps(); obStep('obActivity');
+  persist(); obStep('obPosture');
 };
-$('#obBodySkip').onclick = () => { drawObSteps(); obStep('obActivity'); };
+$('#obBodySkip').onclick = () => obStep('obPosture');
+// Posture check for everyone, whatever the goal (QK, 2026-12-03). The camera part runs right after sign-up.
+$('#obPostureGo').onclick = () => { S.profile.postureNext = true; persist(); drawObSteps(); obStep('obActivity'); };
+$('#obPostureSkip').onclick = () => { S.profile.postureNext = false; persist(); drawObSteps(); obStep('obActivity'); };
 function drawObSteps() {
   $('#obSteps').innerHTML = journey.STEP_BANDS.map(s => `<button type="button" data-steps="${s.id}"><b>${esc(s.label)}</b><span>${esc(s.sub)}</span></button>`).join('')
     + `<button type="button" class="ob-notsure" data-steps="${journey.NOT_SURE_BAND}" data-notsure="1"><b>Not sure</b><span>QK starts in the middle and adjusts</span></button>`;
@@ -3796,6 +3823,7 @@ function finishWelcome() {
   $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday(); tab(obRoute === 'cycle' ? 'cycle' : 'today');
   if (S.profile.goal === 'athlete' && !S.athlete) setTimeout(() => { tab('train'); openAthlete('sport'); }, 600);
   if (obArea === 'rehab' && S.profile.injuryArea) setTimeout(() => { rehabArea = S.profile.injuryArea; tab('rehab'); }, 600);
+  else if (S.profile.postureNext && obRoute !== 'cycle') setTimeout(() => tab('scan'), 600);
   say(`${greeting(S.profile.name)} ${nudgeLine()}`, { id: 'greet', priority: 'high' });
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.

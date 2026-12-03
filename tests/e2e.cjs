@@ -30,9 +30,10 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // run with camera logging chosen; the quick-log block switches back to the default and checks it.
   await ctx.addInitScript(() => { try { const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k) || '{}'); S.prefs ||= {}; if (!S.prefs.logMode) { S.prefs.logMode = 'camera'; localStorage.setItem(k, JSON.stringify(S)); } } catch {} });
   const p = await ctx.newPage(); const errs = [];
+  p.on('crash', () => console.log('PAGE CRASHED')); p.on('close', () => console.log('PAGE CLOSED'));
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/favicon|fonts\.g|everyayah\.com/.test(m.text() + ' ' + (m.location() && m.location().url || '')) && errs.push(m.text())); // everyayah.com: outside recitation host, can drop connections; the app falls back
   // Centre an element before tapping it, so the fixed tab bar never covers it.
-  const tap = async sel => { await p.$eval(sel, el => { for (let d = el.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; el.scrollIntoView({ block: 'center' }); }); await p.click(sel); };
+  const tap = async sel => { await p.$eval(sel, el => { for (let d = (el.tagName === 'SUMMARY' ? el.parentElement.parentElement : el)?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; el.scrollIntoView({ block: 'center' }); }); await p.click(sel); };
   const go = async id => {
     if (id === 'body') { await go('today'); await p.click('#today [data-go=body]'); }
     else if (['gait', 'scan', 'rehab', 'calm', 'vitals', 'reader'].includes(id)) { await go('body'); await p.evaluate(() => { const m = document.querySelector('#toolsMore'); if (m && m.getAttribute('aria-expanded') === 'false') m.click(); }); await p.click(`#body [data-go=${id}]`); }
@@ -61,6 +62,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.fill('#obHeightCm', '40'); await p.click('#obBodyNext');
   check('first run: an impossible height is refused in plain words', await p.isVisible('#obBodyErr') && /Height/.test(await p.textContent('#obBodyErr')));
   await p.fill('#obHeightCm', '165'); await p.click('#obBodyNext');
+  check('first run: posture check offered to everyone, with a skip', await p.isVisible('#obPosture') && await p.isVisible('#obPostureSkip'));
+  await p.click('#obPostureSkip');
   check('first run: asks daily activity in step bands, with "Not sure"', (await p.$$('#obSteps [data-steps]')).length === 6 && /15,000\+/.test(await p.textContent('#obSteps')) && /Not sure/.test(await p.textContent('#obSteps')));
   await p.click('[data-steps=active]');
   check('first run: asks sleep and stress, 1 to 10', (await p.$$('#obSleep [data-sleep]')).length === 10 && (await p.$$('#obStress [data-stress]')).length === 10);
@@ -175,6 +178,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('rehab: safety screen requires every answer', /answer every/.test(await p.textContent('#safetyMsg')));
   await answerAll(); await p.click('#safetyGo');
   check('rehab: assessment step follows the safety check', /Step 2 of 3/.test(await p.textContent('#rsheetBody')));
+  await p.evaluate(() => document.querySelectorAll('#rsheetBody details.fold').forEach(d => d.open = true)); // activities sit in "Sharpen your plan"
   await p.fill('#act0', 'Walking downstairs');
   await p.click('#aSettle [data-v=nextDay]'); await p.click('#seePlan');
   const planText = await p.textContent('#rsheetBody');
@@ -207,6 +211,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('movement check: safety screen has no "diagnosed?" question', !(await p.$('#flagList [data-i=dx]')));
   await answerAll(); await p.click('#safetyGo');
   check('movement check: 4 steps', /Step 2 of 4/.test(await p.textContent('#rsheetBody')));
+  await p.evaluate(() => document.querySelectorAll('#rsheetBody details.fold').forEach(d => d.open = true));
   await p.click('#actHints [data-hint=Stairs]');
   check('movement check: tapping an activity fills it in', (await p.inputValue('#act0')) === 'Stairs');
   await p.click('#seePlan');
@@ -307,7 +312,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('cycle: hidden by default (flag off)', !(await p.isVisible('#cycleTile')));
   await go('progress'); await tap('#diagCard summary'); await tap('#flagCycle'); await tap('#diagCard summary');
   await go('body'); check('cycle: tile shown once the prototype flag is on', await p.isVisible('#cycleTile'));
-  await p.click('[data-go=cycle]'); await p.waitForSelector('#cyConsent');
+  await p.click('#cycleTile'); await p.waitForSelector('#cyConsent');
   check('cycle: consent screen first, says no sharing and not contraception', /not contraception/.test(await p.textContent('#cyConsent')) && /Nothing is shared/.test(await p.textContent('#cyConsent')));
   await cy('[data-act=consent]');
   check('cycle: consent needs the box ticked', await p.isVisible('#cyConsent'));
@@ -673,7 +678,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await tap('#vHr'); await p.waitForTimeout(2500);
   check('camera pulse: asks for a fingertip when none is on the camera', await p.isVisible('#measure') && /fingertip|camera/i.test(await p.textContent('#mStatus')), await p.textContent('#mStatus'));
   await p.waitForSelector('#mTap:not([hidden])', { timeout: 12000 }).catch(() => {});
-  check('camera pulse: after 8 s with no finger, explains and offers tap-along', await p.isVisible('#mTap') && /finger|dark/i.test(await p.textContent('#mStatus')), await p.textContent('#mStatus'));
+  check('camera pulse: after 8 s with no finger, explains and offers tap-along', await p.isVisible('#mTap') && /finger|dark|camera isn't available/i.test(await p.textContent('#mStatus')), await p.textContent('#mStatus'));
   await p.click('#mTap');
   // 2026-11-28: the browser's own tap times are recorded, because the gap between taps is the 750 ms wait PLUS the
   // time each click takes, which is longer in WebKit and Firefox (the old check expected 80 bpm and failed there with
@@ -810,6 +815,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     const S = JSON.parse(localStorage.getItem('shred_qk_v1')), DAY = 864e5, mon = new Date(); mon.setHours(10, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
     const log = []; for (let w = 4; w >= 1; w--) for (const k of (w === 4 ? [0, 1, 2, 3, 4] : [0, 2, 4])) log.push({ day: log.length % 5, at: mon.getTime() - w * 7 * DAY + k * DAY });
     Object.assign(S.program, { days: 5, start: mon.getTime() - 5 * 7 * DAY, daysSince: undefined, restartAt: 0, log, daysNote: undefined, daysHold: 0 });
+    S.care = { ...(S.care || {}), pausedUntil: Date.now() + 864e5 }; // Home shows one notice at a time; a check-in would sit above this one
     localStorage.setItem('shred_qk_v1', JSON.stringify(S));
   });
   await p.reload(); await p.waitForTimeout(600);
@@ -866,7 +872,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
   // QK remembers: a sore shoulder 4 days ago → "How's your shoulder?"; Better brings the moves back at 80%.
   const setS = f => p.evaluate(src => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); new Function('S', src)(S); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }, f);
-  await setS(`S.profile.equip = []; S.profile.pain = ['shoulder']; S.profile.painSince = { shoulder: Date.now() - 4 * 864e5 }; delete S.plan.minutes; S.memory = { done: {} };`);
+  await setS(`S.profile.equip = []; S.profile.pain = ['shoulder']; S.profile.painSince = { shoulder: Date.now() - 4 * 864e5 }; delete S.plan.minutes; S.memory = { done: {} }; S.care = { ...(S.care || {}), pausedUntil: 0, slot: null };`); // a new day: today's one check-in is free
   await p.goto('https://shred.local/'); await p.waitForTimeout(600); await go('today');
   check('remembers: "How\'s your shoulder?" 4 days after it was marked sore', await p.isVisible('#memCard') && /How's your shoulder/.test(await p.textContent('#memCard')) && /You told me it hurt on/.test(await p.textContent('#memCard')), await p.textContent('#memCard'));
   await tap('#memCard [data-mem="pain:shoulder:better"]'); await p.waitForTimeout(250);

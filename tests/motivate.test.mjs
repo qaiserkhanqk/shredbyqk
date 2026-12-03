@@ -11,7 +11,7 @@ check('the weekly number is never asked: it is their usual one (3 if unknown)', 
 check('they can change it for one week; next week goes back to the usual', M.commit(S, 5, MON) === 5 && M.targetFor(S, SUN) === 5 && M.isOwn(S, WED) && M.targetFor(S, at(2026, 11, 30)) === 4 && M.commit(S, 4, MON) === 4);
 let w = M.weekStatus(S, MON); check('Monday, nothing done: 0 of 4, on track', w.done === 0 && w.left === 4 && w.daysLeft === 7 && w.state === 'onTrack', JSON.stringify(w));
 S.sessions = sets(MON, WED); w = M.weekStatus(S, WED);
-check('Wednesday, 2 of 4 done: ahead, in their own numbers', w.done === 2 && w.state === 'ahead' && /2 of 4 done, 2 sessions to go/.test(w.text), w.text);
+check('Wednesday, 2 of 4 done: ahead, in their own numbers', w.done === 2 && w.state === 'ahead' && /^2 sessions to go/.test(w.text), w.text);
 S.sessions = sets(MON); w = M.weekStatus(S, at(2026, 11, 27));
 check('Friday, 1 of 4: tight (three left, three days left)', w.state === 'tight' && w.left === 3 && w.daysLeft === 3, JSON.stringify(w));
 w = M.weekStatus(S, SAT); check('Saturday, 1 of 4: cannot all fit, so it asks for what still fits, with no guilt', w.state === 'short' && /2 sessions still fit/.test(w.text) && !/fail|lazy|excuse|behind|should have/i.test(w.text), w.text);

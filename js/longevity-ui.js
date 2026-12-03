@@ -33,18 +33,18 @@ export function renderLongevity() {
   const S = X.S, d = inputs(S), dom = L.domains(d), sc = L.score(dom), act = L.nextAction(dom), warn = L.cautions(d), st = store();
   const bar = k => `<div class="lg-dom"><span>${L.LABELS[k]}</span><div class="bar"><i style="width:${dom[k] ?? 0}%"></i></div><b>${dom[k] ?? '–'}</b></div>`;
   $('#lgScore').innerHTML = `<div class="card-head"><b>Healthspan fitness score</b><span class="muted small">out of 100</span></div>
-    ${sc.score != null ? `<div class="num lg-big" id="lgNumber">${sc.score}</div>` : `<p class="muted" id="lgNeed" style="margin:0">Do ${sc.need} more of the checks below and your score appears. It needs at least 4 of the 6 areas.</p>`}
+    ${sc.score != null ? `<div class="num lg-big" id="lgNumber">${sc.score}</div>` : `<p class="muted" id="lgNeed" style="margin:0">Do ${sc.need} more checks below to see your score.</p>`}
     <div class="lg-doms">${Object.keys(L.WEIGHTS).map(bar).join('')}</div>
     ${act ? `<p class="qk-line" style="margin:0"><span class="eyebrow">Next step</span> ${esc(act.text)}</p>` : ''}
     ${warn.map(w => `<p class="small plan-short" style="margin:0">${esc(w)}</p>`).join('')}
-    <p class="muted small" style="margin:0">This describes your fitness today, from tests that research links with staying healthy for longer. It is not a prediction of how long you will live, and it is not medical advice.</p>`;
+    <p class="muted small" style="margin:0">Your fitness today, from tests linked to staying healthy for longer. Not a lifespan prediction or medical advice.</p>`;
 
   $('#lgTests').innerHTML = `<div class="card-head"><b>Your checks</b><span class="muted small">retest every 4–12 weeks</span></div>` + L.TESTS.map(t => {
     const last = L.latest(st.tests, t.id), open = openTest === t.id;
     return `<div class="lg-test"><button type="button" class="lg-test-head" data-lgopen="${t.id}" aria-expanded="${open}"><span><b>${esc(t.name)}</b><span class="muted small">${last ? `${last.value} ${esc(t.unit.split(',')[0].split(' (')[0])} · ${day(last.at)}` : 'Not done yet'}</span></span><span aria-hidden="true">${open ? '−' : '+'}</span></button>
       ${open ? `<div class="lg-test-body"><p class="small" style="margin:0">${esc(t.how)}</p>
         <div class="lg-row"><label class="field">${esc(t.unit)}<input id="lgVal" type="number" inputmode="decimal" min="${t.min}" max="${t.max}" step="${t.step}"></label><button type="button" class="cta" data-lgsave="${t.id}">Save</button></div></div>` : ''}</div>`;
-  }).join('') + `<p class="muted small" style="margin:0">Also used: your Fitness Age, your steps, your training days and your morning sleep ratings, from the rest of the app.</p>`;
+  }).join('') + `<p class="muted small" style="margin:0">Also uses your steps, training and sleep.</p>`;
 
   const latest = B.latestAll(st.bloods, S.profile?.sex);
   $('#lgBloods').innerHTML = `<div class="card-head"><b>Blood tests</b><span class="muted small">from your lab report</span></div>
@@ -54,7 +54,7 @@ export function renderLongevity() {
         <button type="button" class="linkbtn del" data-lgdel="${r.entry.id}|${r.entry.at}" aria-label="Remove this ${esc(r.marker.name)} result">Remove</button></div>`; }).join('')}
     <div class="lg-upload">
       <button type="button" class="cta" data-lgbscan>Upload your lab report</button>
-      <span class="muted small">A photo of each page, or the PDF. Your phone reads it; nothing is uploaded anywhere.</span>
+      <span class="muted small">Photo or PDF. Read on your phone, never uploaded.</span>
       ${reading ? `<div class="lg-review"><span class="eyebrow">Found on your report</span>
         ${reading.found.length ? reading.found.map((f, i) => { const a = B.assess(f.entry, X.S.profile?.sex); return `<label class="lg-found ${a.level}"><input type="checkbox" data-lgkeep="${i}" ${reading.keep.has(i) ? 'checked' : ''}><span><b>${esc(f.name)}</b> <span class="data">${f.value} ${esc(f.unit)}</span>${f.labLow != null || f.labHigh != null ? ` <span class="muted small">(lab: ${f.labLow ?? ''}${f.labLow != null && f.labHigh != null ? '–' : f.labHigh != null ? 'up to ' : ' and above'}${f.labHigh ?? ''})</span>` : ''}<br><span class="small">${esc(a.text)}</span></span></label>`; }).join('') : '<p class="small" style="margin:0">No results I could read. Try a sharper photo, flat and in good light, or type them below.</p>'}
         ${reading.unreadable.length ? `<p class="muted small" style="margin:0">Couldn't read: ${esc(reading.unreadable.join(', '))}. Type ${reading.unreadable.length > 1 ? 'them' : 'it'} below.</p>` : ''}
@@ -68,7 +68,7 @@ export function renderLongevity() {
       <div class="grid2"><label class="field">Lab's range: low<input id="lgbLo" type="number" inputmode="decimal" step="any" placeholder="optional"></label><label class="field">Lab's range: high<input id="lgbHi" type="number" inputmode="decimal" step="any" placeholder="optional"></label></div>
       <p class="err small" id="lgbErr" role="alert" hidden></p>
       <button type="button" class="cta" data-lgbadd>Save result</button></div></details>
-    <p class="muted small" style="margin:0">The app compares each result with your lab's range (or a typical adult range) and keeps the trend. It does not diagnose and does not recommend supplements or medicine: take results to your doctor. Results stay on this phone.</p>`;
+    <p class="muted small" style="margin:0">Compared with your lab's range, or a typical adult range. Not a diagnosis, and no medicine or supplement advice: take results to your doctor. Stays on this phone.</p>`;
   const sel = $('#lgbId'), units = () => { $('#lgbUnit').innerHTML = B.marker(sel.value).units.map(u => `<option>${esc(u)}</option>`).join(''); };
   sel.onchange = units; units();
   $('#lgbDate').value = new Date().toISOString().slice(0, 10);

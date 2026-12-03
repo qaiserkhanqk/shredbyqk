@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test'); await p.click('#welcomeBtn'); return { c, p };
   }
-  const finish = async p => { await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(900); };
+  const finish = async p => { await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(900); };
   const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
   const screenOn = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
   try {
@@ -47,6 +47,20 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await p.click('#obInjuries [data-obinjury]'); await p.waitForTimeout(150); await finish(p); await p.waitForTimeout(800);
       check('rehab: lands on the rehab plan for that area', (await screenOn(p)) === 'rehab' && (await S(p)).profile?.injuryArea === first, `${await screenOn(p)} ${first}`);
       check('rehab: Training is the lit tab', await p.$eval('.tabs [data-tab=train]', b => b.classList.contains('on')));
+      await c.close(); }
+    // Posture check for everyone (QK, 2026-12-03): offered at sign-up; "check" opens the camera check right after.
+    { const { c, p } = await fresh();
+      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]'); await p.click('#aboutNext'); await p.click('#obBodySkip');
+      check('posture: offered at sign-up', await p.isVisible('#obPosture'));
+      await p.click('#obPostureGo'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(1200);
+      check('posture: "check" opens the posture camera check after sign-up', (await screenOn(p)) === 'scan', await screenOn(p));
+      await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
+      check('posture: until it is done, Home shows one small card to start it', await p.isVisible('#homePosture') && /Check how you stand/.test(await p.textContent('#homePosture')));
+      await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.posture = { at: Date.now(), findings: ['Rounded shoulders / upper-back lean'], routine: [['bandPullApart', '2×15'], ['proneThoracicExt', '2×10']], physio: false, done: [] }; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
+      await p.reload(); await p.waitForTimeout(800); await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
+      check('posture: after the check, Home shows the daily fix', /Posture routine/.test(await p.textContent('#homePosture')) && /Band Pull-apart/.test(await p.textContent('#homePosture')));
+      await p.click('#postureDone'); await p.waitForTimeout(200);
+      check('posture: "Done today" is saved', /Done today/.test(await p.textContent('#homePosture')) && (await S(p)).posture.done.length === 1);
       await c.close(); }
     // Five tabs, Me on Home.
     { const { c, p } = await fresh();

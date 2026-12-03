@@ -41,6 +41,7 @@
     </div>
     <div class="card stack" id="scoreCard"></div>
     <button type="button" class="card b-card" id="worryDue" hidden></button>
+    <div class="card stack home-posture" id="homePosture" hidden></div>
     <button type="button" class="card b-card home-cycle" data-go="cycle" id="homeCycle" hidden><span><span class="eyebrow">Your cycle</span><b>Log today</b><span class="muted small">See your phase and how it shapes training and food.</span></span></button>
     <div class="card stack" id="bloodDue" hidden></div>
 
@@ -1087,6 +1088,13 @@
     <p class="err small" id="obBodyErr" role="alert" hidden></p>
     <button class="cta" type="button" id="obBodyNext">Next</button>
     <button class="linkbtn" type="button" id="obBodySkip">Skip for now</button>
+  </div>
+  <div class="ob" id="obPosture" hidden>
+    <h2 class="display h2">Quick posture check</h2>
+    <p class="note" style="margin:0">Two photos, front and side. You get a 5-minute daily routine.</p>
+    <ul class="small muted ob-list" style="margin:0;padding-left:18px"><li>Rounded shoulders, forward head</li><li>Uneven shoulders or hips</li><li>Hip shift or sway-back</li></ul>
+    <button class="cta" type="button" id="obPostureGo">Check my posture after sign-up</button>
+    <button class="linkbtn" type="button" id="obPostureSkip">Skip for now</button>
   </div>
   <div class="ob" id="obActivity" hidden>
     <h2 class="display h2">How active is a normal day?</h2>

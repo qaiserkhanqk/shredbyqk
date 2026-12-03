@@ -208,7 +208,7 @@ export function careFollowUps(S, { now = Date.now(), areaOf, done = S.memory?.do
   const lg = S.longevity || {};
   if (followUpDue(lg.lastReportAt, now) && !(lg.bloodSnooze > now))
     add({ id: `labs:${lg.lastReportAt}:${lg.bloodSnooze || 0}`, kind: 'labs', title: 'New blood work yet?', text: 'Your last lab report was a month ago. Upload the new one to compare.',
-      say: 'It\'s been a month since your lab report. Had new blood work done?', actions: [{ label: 'Upload report', act: 'labs' }, { label: 'Not yet', act: 'labs:later' }] });
+      say: 'It\'s been a month since your lab report. Had new blood work done?', actions: [{ label: 'Add report', act: 'labs' }, { label: 'Not yet', act: 'labs:later' }] });
   return out;
 }
 

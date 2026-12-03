@@ -53,7 +53,7 @@ export const emailOk = e => !e || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e)
 export const AREAS = Object.freeze([
   { id: 'physical', focus: 'train', label: 'Physical health', sub: 'Lose fat, build muscle, get stronger' },
   { id: 'mental', focus: 'calm', label: 'Mainly mind and sleep', sub: 'Calm, sleep, focus and brain training first' },
-  { id: 'rehab', focus: 'recover', label: 'Injury rehab', sub: 'A safe, step-by-step plan for pain or injury' },
+  { id: 'rehab', focus: 'recover', label: 'Injury rehab', sub: 'A step-by-step plan for pain or injury, safety checks first' },
   { id: 'performance', focus: 'athlete', label: 'Professional athlete', sub: 'A programme for your sport and position' },
 ]);
 export const PHYSICAL_GOALS = Object.freeze([

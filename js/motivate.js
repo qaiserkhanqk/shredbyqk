@@ -38,8 +38,8 @@ export function weekStatus(S, now = Date.now()) {
   let state, text;
   if (!left) { state = 'kept'; text = done > target ? `${done} done this week: more than the ${target} you promised.` : `All ${target} done. You kept your word this week.`; }
   else if (left > daysLeft) { state = 'short'; text = daysLeft > 0 ? `${done} of ${target} done. ${s(daysLeft)} still fit${daysLeft === 1 ? "s" : ""} this week: do ${daysLeft === 1 ? 'that one' : 'those'}, and it is a better week than stopping here.` : `${done} of ${target} this week. A new week starts tomorrow.`; }
-  else if (left === daysLeft) { state = 'tight'; text = `${done} of ${target} done, ${s(left)} to go and ${daysLeft} day${daysLeft === 1 ? '' : 's'} left. ${trainedToday ? 'Every remaining day counts.' : 'Today is one of them.'}`; }
-  else { const expected = target * (((new Date(now).getDay() + 6) % 7) + 1) / 7; state = done >= expected ? 'ahead' : 'onTrack'; text = `${done} of ${target} done, ${s(left)} to go with ${daysLeft} day${daysLeft === 1 ? '' : 's'} left.`; }
+  else if (left === daysLeft) { state = 'tight'; text = `${s(left)} to go, ${daysLeft} day${daysLeft === 1 ? '' : 's'} left. ${trainedToday ? 'Every day counts.' : 'Today is one.'}`; }
+  else { const expected = target * (((new Date(now).getDay() + 6) % 7) + 1) / 7; state = done >= expected ? 'ahead' : 'onTrack'; text = `${s(left)} to go, ${daysLeft} day${daysLeft === 1 ? '' : 's'} left.`; }
   return { target, done, left, daysLeft, state, text, pct: Math.min(100, Math.round(100 * done / target)) };
 }
 
