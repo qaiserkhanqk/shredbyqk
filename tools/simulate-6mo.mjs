@@ -4,6 +4,8 @@
 //   node tools/simulate-6mo.mjs --n 20000       → a quick run
 //   node tools/simulate-6mo.mjs --js ../other/js → run the same people through another checkout's js/ (to test a branch)
 //   node tools/simulate-6mo.mjs --n 8000 --out /tmp/sim  → write the report somewhere else (a quick check without touching docs/)
+//   node tools/simulate-6mo.mjs --scenarios     → 24 people as full app states at weeks 1, 4, 12, 26 in data/scenarios/
+//                                                  (QK's Scenarios viewer, js/scenarios.js). Seconds, not hours.
 // Writes docs/scenarios/six-month/results.json, docs/scenarios/six-month/report.md and one story log per persona.
 //
 // What is real: every target, check-in, diet break, hunger answer, rehab safety result, pain light, phase check,
@@ -72,10 +74,11 @@ function report(R) {
 }
 
 /* =============================== the worker =============================== */
-async function runWorker({ from, to, js, stories }) {
+async function runWorker({ from, to, js, stories, scenarios }) {
   const imp = f => import(pathToFileURL(resolve(js, f)).href);
   const [N, G, AD, PH, HV, CA, ME, CB, ON, PR, AT, PE, RH, PF, BS, LG, FC, SG, CM, CP, DT, LIBM, PS] = await Promise.all(['nutrition.js', 'goalweight.js', 'adapt.js', 'phase.js', 'heavier.js', 'care.js', 'memory.js', 'chatbot.js', 'onboarding.js', 'programs.js', 'athletes.js', 'periodise.js', 'rehab.js', 'posturefix.js', 'bodyscan.js', 'longevity.js', 'fightcamp.js', 'signals.js', 'cycle/model.js', 'cycle/predict.js', 'cycle/dates.js', 'library.js', 'personal.js'].map(imp));
   const LIB = LIBM.LIB;
+  const FQ = await imp('foodquick.js');
   // The app reads the clock in many places (diet breaks, held cuts, check-in slots): the simulation owns it.
   let NOW = 0; const realNow = Date.now; Date.now = () => NOW || realNow();
   // Speed only: the app formats dates with toLocaleDateString, which builds a new Intl formatter on every call. Cache
@@ -84,6 +87,7 @@ async function runWorker({ from, to, js, stories }) {
   Date.prototype.toLocaleDateString = function (loc, opts) { const k = `${loc}|${JSON.stringify(opts || {})}`; let f = fmts.get(k); if (!f) fmts.set(k, f = new Intl.DateTimeFormat(loc, opts)); return f.format(this); };
 
   const DAY = 864e5, WEEK = 7 * DAY, START = new Date('2026-01-05T00:00:00').getTime(), DAYS = 182;
+  const SNAP_DAYS = [6, 27, 83, 181]; // the last day of weeks 1, 4, 12 and 26 (scenario snapshots)
   const RAMADAN = [new Date('2026-02-18T00:00:00').getTime(), new Date('2026-03-20T00:00:00').getTime()];
   const at = (d, h) => START + d * DAY + h * 36e5, r1 = v => Math.round(v * 10) / 10;
   let seed = 1; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
@@ -155,11 +159,12 @@ async function runWorker({ from, to, js, stories }) {
     return { ...prog, plan };
   }
 
-  function simulate(u, log = null) {
+  function simulate(u, log = null, hook = null) {
+    const keep = !!hook; // snapshot personas keep their whole history (the big run trims it for speed)
     const B = BEHAVE[u.mood], say = log ? (d, s) => log.push(`Day ${d + 1} (week ${Math.floor(d / 7) + 1}): ${s}`) : () => {};
     const out = { checkins: 0, kcalChanges: 0, dietBreaks: 0, careShown: 0, careAnswered: 0, careDays: 0, injured: 0, rehabPhases: null, lastActiveWeek: 0 };
     // ---- Sign-up: what the onboarding sets ----
-    const ob = ON.personalise({ gender: u.sex === 'male' ? 'man' : 'woman', age: u.age < 18 ? 'under18' : '18+', periods: u.stage === 'female-cycle' ? (chance(0.7) ? 'yes' : 'no') : u.stage === 'male' ? undefined : 'notNow', notNow: u.stage === 'pregnant' ? 'pregnant' : u.stage === 'midlife' ? 'menopause' : undefined });
+    const ob = ON.personalise({ gender: u.sex === 'male' ? 'man' : 'woman', age: u.age < 18 ? 'under18' : '18+', periods: u.stage === 'female-cycle' ? ((u.cycleRegular != null || chance(0.7)) ? 'yes' : 'no') : u.stage === 'male' ? undefined : 'notNow', notNow: u.stage === 'pregnant' ? 'pregnant' : u.stage === 'midlife' ? 'menopause' : undefined });
     const dietGoal = { lose: 'lose', gain: 'gain', maintain: 'maintain', recomp: 'maintain', rehab: 'maintain' }[u.goal];
     const profile = { name: '', sex: u.sex, age: u.age, heightCm: u.heightCm, weightKg: u.kg, goal: u.goal === 'recomp' ? 'recomp' : u.goal === 'gain' ? 'muscle' : u.goal, dietGoal, trainDays: u.sport === 'general' ? 3 : 4, stepsBand: pick(['under4k', '4to8k', '8to12k', 'over12k']), startedAt: START, pain: [], painSince: {}, painAsked: {}, painAskCount: {}, painSame: {}, healthFlags: u.stage === 'pregnant' ? ['pregnant'] : [], pregnant: u.stage === 'pregnant' };
     const S = { profile, sessions: [], readiness: [], food: { log: [], weights: [{ at: at(0, 7), kg: u.kg }] }, adapt: {}, care: { heard: [] }, memory: { done: {} } };
@@ -196,15 +201,15 @@ async function runWorker({ from, to, js, stories }) {
     // Cycle tracking
     const tracks = u.stage === 'female-cycle' && ob?.cycle !== false && ob?.periods !== false && u.age >= 13;
     let cyc = null;
-    if (tracks && chance(0.7)) {
-      const regular = chance(0.75), mean = 26 + Math.floor(rnd() * 7), s = CM.blankState('u' + u.i); CM.giveConsent(s, new Date(START).toISOString());
+    if (tracks && (u.cycleRegular != null || chance(0.7))) {
+      const regular = u.cycleRegular ?? chance(0.75), mean = 26 + Math.floor(rnd() * 7), s = CM.blankState('u' + u.i); CM.giveConsent(s, new Date(START).toISOString());
       let start = DT.addDays('2026-01-05', -Math.floor(rnd() * mean)); CM.logPeriodStart(s, start, { today: start, at: new Date(START).toISOString() });
       cyc = { regular, mean, s, next: DT.addDays(start, mean + Math.round(gauss() * (regular ? 1.3 : 5))) };
     }
     const longevity0 = LG.score(LG.domains({ age: u.age, sex: u.sex, fitnessAge: u.age + gauss() * 6 + (u.kg / (u.heightCm / 100) ** 2 - 24) * 0.6, pushups: Math.max(0, Math.round((u.sex === 'male' ? 18 : 8) + gauss() * 6)), strengthPerWeek: 0, srt: Math.max(0, Math.min(10, 6.5 + gauss())), oneLeg: Math.max(0, 6 + gauss() * 2), steps: 5000, waist: u.kg * 0.95 + 10, heightCm: u.heightCm, restHr: 72 + gauss() * 6 }));
 
     // ---- The body ----
-    let trueKg = u.kg, tdeeErr = 1 + gauss() * 0.07, adaptation = 1, underReport = dietGoal === 'lose' && chance(0.15) ? 300 + rnd() * 250 : 0, overStrict = dietGoal === 'lose' && chance(0.08);
+    let trueKg = u.kg, tdeeErr = 1 + gauss() * 0.07, adaptation = 1, underReport = u.underReport ?? (dietGoal === 'lose' && chance(0.15) ? 300 + rnd() * 250 : 0), overStrict = dietGoal === 'lose' && chance(0.08);
     let quitDay = Math.min(DAYS, Math.round((B.quitW + gauss() * B.quitW * 0.4) * 7 * (0.6 + rnd() * 0.8))), comeback = chance(u.mood === 'motivated' ? 0.2 : 0.35) ? quitDay + 14 + Math.floor(rnd() * 40) : Infinity;
     const injuryDay = chance(u.sport === 'general' ? 0.1 : 0.2) ? 7 + Math.floor(rnd() * 160) : null, illness = chance(0.3) ? Math.floor(rnd() * 170) : null, travel = chance(0.3) ? Math.floor(rnd() * 170) : null;
     let rehab = u.goal === 'rehab' ? { start: 0, area: u.rehabArea } : null, fastWeeks = 0, maxFast = 0, stallWeeks = 0, maxStall = 0, lastWkKg = u.kg, hungerLog = [], hungerEased = 0, breakSince = START;
@@ -242,13 +247,13 @@ async function runWorker({ from, to, js, stories }) {
       trueKg += (eaten - trueTdee) / 7700;
       const logged = active && chance(B.log) && !ill;
       if (logged) S.food.log.push({ at: at(d, 13), kcal: Math.round(eaten - underReport), protein: Math.round(T.protein * (0.8 + rnd() * 0.3)) });
-      if (S.food.log.length > 30) S.food.log.splice(0, S.food.log.length - 30);
+      if (!keep && S.food.log.length > 30) S.food.log.splice(0, S.food.log.length - 30);
       const sleepH = u.mood === 'struggling' ? 5.6 + gauss() * 0.8 : u.mood === 'demotivated' ? 6.3 + gauss() * 0.7 : 7 + gauss() * 0.6;
       if (active && chance(0.6)) S.readiness.push({ at: at(d, 7), feel: chance(u.mood === 'struggling' ? 0.5 : 0.12) || ill ? 'rough' : 'ok', sleepH, sleepQ: 3, fatigue: 3, stress: u.mood === 'struggling' ? 6 : 3 });
-      if (S.readiness.length > 12) S.readiness.splice(0, S.readiness.length - 12);
+      if (!keep && S.readiness.length > 12) S.readiness.splice(0, S.readiness.length - 12);
       const trainsToday = active && !ill && [1, 3, 5, 6].slice(0, profile.trainDays).includes(dow) && chance(B.train) && !(rehab && rehab.stopped);
-      if (trainsToday) { const lift = (u.sex === 'male' ? 60 : 35) * (1 + Math.min(0.35, d / 182 * (u.mood === 'motivated' ? 0.4 : 0.2))) * (dietGoal === 'lose' && trueKg < u.kg * 0.93 ? 0.96 : 1); S.sessions.push({ at: at(d, 18), ex: 'squat', name: 'Squat', kg: r1(lift), reps: 8, rir: 2, good: 7, faults: {} }); }
-      if (S.sessions.length > 80) S.sessions.splice(0, S.sessions.length - 80);
+      if (trainsToday) { const lift = (u.sex === 'male' ? 60 : 35) * (1 + Math.min(0.35, d / 182 * (u.mood === 'motivated' ? 0.4 : 0.2))) * (dietGoal === 'lose' && trueKg < u.kg * 0.93 ? 0.96 : 1); S.sessions.push({ at: at(d, 18), ex: 'squat', name: 'Squat', kg: r1(lift), reps: 8, rir: 2, good: 7, faults: {}, ...(keep && prog ? { pid: prog.id } : {}) }); if (keep && prog) (S._progs ||= {})[prog.id] = prog; }
+      if (!keep && S.sessions.length > 80) S.sessions.splice(0, S.sessions.length - 80);
       if (active) out.lastActiveWeek = week;
       // The scale: water swings (period week, Ramadan, salty food, a diet break's glycogen)
       const cycleWater = cyc && cyc.next && DT.diffDays(DT.addDays('2026-01-05', d), cyc.next) >= -3 && DT.diffDays(DT.addDays('2026-01-05', d), cyc.next) <= 1 ? 1.0 : 0;
@@ -279,7 +284,7 @@ async function runWorker({ from, to, js, stories }) {
       if (rehab?.cond && !rehab.stopped && active && dow % 2 === 1) {
         const days = d - rehab.start, pain = Math.max(0, rehab.pain0 * Math.exp(-rehab.heal * days) + gauss() * 0.8 + (chance(0.05) ? 3 : 0));
         const ck = { at: NOW, during: Math.round(Math.max(0, pain)), after: Math.round(Math.max(0, pain - 0.5)), nextMorning: Math.round(Math.max(0, pain - 1 + gauss() * 0.5)) };
-        rehab.plan.checkins.push(ck); if (rehab.plan.checkins.length > 30) rehab.plan.checkins.shift();
+        rehab.plan.checkins.push(ck); if (!keep && rehab.plan.checkins.length > 30) rehab.plan.checkins.shift();
         const light = RH.painLight(ck, rehab.cond.painLimit ?? 3, { quota: RH.isQuota?.(rehab.cond, rehab.plan) });
         bump(`Rehab pain lights: ${light.light}`);
         if (dow === 1) { rehab.plan.psfs.push({ at: NOW, score: Math.min(10, Math.round(3 + days * rehab.heal * 5 + gauss())) }); }
@@ -387,6 +392,7 @@ async function runWorker({ from, to, js, stories }) {
         const blk = PE.position(season, NOW);
         if (!blk || blk.done) { phase = { off: 'pre', pre: 'in', in: 'off' }[phase]; season = PE.seasonPlan({ phase, start: NOW }); prog = programFor(u, S, phase); if (u.sport !== 'general') say(d, `Season moves to ${phase}: new programme ${prog?.name || ''}.`); }
       }
+      if (hook && SNAP_DAYS.includes(d)) hook({ d, week: Math.floor(d / 7) + 1, NOW, S, profile, u, rehab, cyc, prog, phase, active });
       if (d === 27) m1 = fingerprint(S, prog, N.targets(profile));
       if (d === DAYS - 1) m6 = fingerprint(S, programFor(u, S, phase), N.targets(profile));
       if (d === 90 && log) say(d, `Month 3: weight ${r1(trueKg)} kg (scale ${profile.weightKg}), target ${N.targets(profile).kcal} kcal${profile.kcalAdjust ? ` (adjusted ${profile.kcalAdjust > 0 ? '+' : ''}${profile.kcalAdjust})` : ''}.`);
@@ -421,6 +427,70 @@ async function runWorker({ from, to, js, stories }) {
     const r = simulate(u, log);
     agg.stories.push({ id: st.id, title: st.title, who: `${u.sex}, ${u.age}, ${u.kg} kg, ${u.sport}${u.role ? ` (${u.role})` : ''}, goal ${u.goal}, ${u.mood}${u.lang === 'roman' ? ', writes in Roman Urdu' : ''}. After 26 weeks: ${r ? `${r1(r.trueKg)} kg (${r1(r.weightChangePct)}%), ${r.checkins} check-ins, ${r.kcalChanges} calorie changes, ${r.dietBreaks} diet breaks, last active week ${r.lastActiveWeek}` : 'no targets'}.`, log });
   }
+  /* ---------- Scenario snapshots: the whole app state (localStorage shred_qk_v1) at weeks 1, 4, 12 and 26 ---------- */
+  // js/scenarios.js loads these on QK's phone. Shapes follow what js/app.js and js/food.js write, so the app reads
+  // them as it reads its own data. Everything is synthetic.
+  if (scenarios) {
+    const FEEL = { great: { sleepQ: 2, fatigue: 2, stress: 2, soreness: 2 }, ok: { sleepQ: 4, fatigue: 4, stress: 3, soreness: 3 }, rough: { sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 } };
+    const MENU = { Breakfast: ['paratha', 'omelette', 'anda paratha', 'oats'], Lunch: ['daal chawal', 'chicken biryani', 'chicken karahi', 'chana'], Snack: ['banana', 'chai', 'apple'], Dinner: ['chicken karahi', 'daal masoor', 'roti', 'chicken qorma'] };
+    const refs = {}; for (const [meal, qs] of Object.entries(MENU)) refs[meal] = qs.map(q => N.search(q, 1)[0]).filter(Boolean);
+    const HOUR = { Breakfast: 8, Lunch: 13, Snack: 16, Dinner: 20 }, SPLIT = { Breakfast: 0.25, Lunch: 0.35, Snack: 0.1, Dinner: 0.3 };
+    let idn = 0; const uid = () => (++idn).toString(36).padStart(6, '0');
+    const r2 = v => Math.round(v * 10) / 10; // one decimal: keeps each snapshot under about 300 KB
+    function foodEntries(day) { // one simulated day ({ at, kcal, protein }) as the meals js/food.js would log
+      const out = [], d0 = new Date(day.at); d0.setHours(0, 0, 0, 0); const dn = Math.floor(day.at / DAY);
+      for (const meal of Object.keys(SPLIT)) {
+        if (meal === 'Snack' && dn % 2) continue;
+        const list = refs[meal]; if (!list.length) continue;
+        const hit = list[dn % list.length], one = N.estimate(hit.ref, { servings: 1 }); if (!one?.kcal) continue;
+        const servings = Math.max(0.5, Math.round(day.kcal * SPLIT[meal] / one.kcal * 4) / 4), e = N.estimate(hit.ref, { servings });
+        let label = `${servings} ×`; try { const f = N.lookup(hit.ref)?.food; if (hit.ref.t === 'dish' && f) label = N.serveLabel(f, servings); } catch {}
+        out.push({ id: uid(), at: d0.getTime() + HOUR[meal] * 36e5, meal, source: 'search', ref: hit.ref, opts: { servings }, name: hit.name, label, kcal: Math.round(e.kcal), protein: r2(e.protein), carbs: r2(e.carbs), fat: r2(e.fat), fibre: r2(e.fibre || 0), low: Math.round(e.low ?? e.kcal * 0.85), high: Math.round(e.high ?? e.kcal * 1.15) });
+      }
+      return out;
+    }
+    const repsOf = r => { const m = String(r ?? '').match(/\d+/); return m ? +m[0] : 8; };
+    function appState(x, persona) {
+      const { u, S, profile, rehab, cyc, prog, phase, NOW } = x;
+      const P = JSON.parse(JSON.stringify(profile));
+      Object.assign(P, { name: persona.name, gender: u.sex === 'male' ? 'man' : 'woman', ageBand: u.age < 18 ? 'under18' : '18+', aboutDone: true, area: u.goal === 'rehab' ? 'rehab' : 'physical', weeklyGoal: profile.trainDays, coachLang: 'en' });
+      if (u.goal === 'rehab') P.injuryArea = u.rehabArea;
+      // Training: each simulated session becomes the sets of that day of the programme they were on.
+      const sessions = [], progLog = {}, count = {};
+      for (const s of S.sessions) {
+        const pr = (s.pid && S._progs?.[s.pid]) || prog; if (!pr?.plan?.length) continue;
+        const k = (count[pr.id] = (count[pr.id] || 0) + 1) - 1, di = k % pr.plan.length, items = pr.plan[di].items || [];
+        (progLog[pr.id] ||= []).push({ day: di, at: s.at + 50 * 60e3 });
+        let t = s.at;
+        items.forEach((it, j) => {
+          const [ex, sets, reps] = Array.isArray(it) ? it : [it.id || it.ex, it.sets, it.reps], timed = /s$/.test(String(reps)), n = repsOf(reps);
+          for (let k2 = 0; k2 < Math.min(+sets || 3, 3); k2++) { t += 150e3; sessions.push({ at: t, ex, name: LIB[ex]?.name || ex, reps: timed ? 0 : n, ...(timed ? { secs: n } : {}), good: timed ? 0 : n, guided: true, ...(j === 0 && s.kg ? { kg: s.kg } : {}) }); }
+        });
+      }
+      const pid = prog?.id, plan = { days: [1, 3, 5, 6].slice(0, profile.trainDays), time: '', place: '' };
+      const firstAt = (progLog[pid] || [])[0]?.at ?? START;
+      const block = 1 + Math.floor(Math.max(0, NOW - firstAt) / (28 * DAY)); // the month they are in; blockStart inside it, or the app moves on a month as it opens
+      const program = pid ? { id: pid, start: firstAt, blockStart: firstAt + (block - 1) * 28 * DAY, block, log: progLog[pid] || [] } : null;
+      const athlete = u.sport !== 'general' && u.goal !== 'rehab' ? { sport: u.sport, role: u.role, phase, season: { start: START, matchDays: [] } } : null;
+      const food = { log: S.food.log.flatMap(foodEntries), prefs: {}, style: 'home', weights: S.food.weights.map(w => ({ ...w })), adapt: JSON.parse(JSON.stringify(S.adapt || {})) };
+      const readiness = S.readiness.map(r => ({ at: r.at, sleepH: Math.round(r.sleepH * 10) / 10, feel: r.feel, ...FEEL[r.feel] }));
+      let rehabState = { active: null, history: [] };
+      if (rehab?.cond && !rehab.stopped) rehabState.active = { cond: rehab.cond.id, startedAt: rehab.plan.startedAt, phase: rehab.idx, phaseStartedAt: rehab.plan.phaseStartedAt, injured: 'left', acts: [], psfs: rehab.plan.psfs.map(p => ({ ...p, ratings: [] })), usualMorning: 1,
+        checkins: rehab.plan.checkins.map(c => ({ ...c })), tests: [], kneeTests: [], notes: [], painLimit: rehab.cond.painLimit ?? 3, doseLevel: 1, sessionsPerWeek: 3, lastReassessAt: rehab.plan.startedAt, screened: false, findings: [], extraCriteria: [], physioAdvised: false };
+      const state = { profile: P, sessions, scans: [], checkins: [], coachPhoto: null, plan, program, athlete, food, readiness, rehab: rehabState, care: JSON.parse(JSON.stringify(S.care)), memory: JSON.parse(JSON.stringify(S.memory)), prefs: {}, gaits: [] };
+      if (!athlete) delete state.athlete; if (!program) delete state.program;
+      const snap = { __meta: { simNow: NOW, id: persona.id, week: x.week, synthetic: true, source: 'tools/simulate-6mo.mjs', active: x.active }, ...state };
+      if (cyc) snap.__cycle = JSON.parse(JSON.stringify(cyc.s));
+      return snap;
+    }
+    const snaps = [];
+    for (const persona of scenarioList()) {
+      const base = person(persona.seedFrom), u = { ...base, ...persona.u }; u.kg = persona.u.kg ?? base.kg;
+      const weeks = {}, r = simulate(u, null, x => { weeks[x.week] = appState(x, persona); });
+      snaps.push({ id: persona.id, title: persona.title, name: persona.name, u, r: r && { trueKg: r1(r.trueKg), weightChangePct: r1(r.weightChangePct), lastActiveWeek: r.lastActiveWeek, checkins: r.checkins, kcalChanges: r.kcalChanges, dietBreaks: r.dietBreaks }, weeks });
+    }
+    return { snaps };
+  }
   return agg;
 }
 
@@ -443,8 +513,54 @@ function storyList() { return [
   { id: 'older', title: 'Man, 67, maintain, normal mood', seedFrom: 8 * 33 + 7, u: { sport: 'general', role: null, goal: 'maintain', sex: 'male', stage: 'male', age: 67, band: '60+', mood: 'normal', heightCm: 168, kg: 76, lang: 'roman' } },
 ]; }
 
+// The people QK can open on his phone (Scenarios, js/scenarios.js). seedFrom picks their random events; the ones that
+// share an id with a story above use the same seed, so the walk-through and the snapshots tell the same story.
+function scenarioList() { const S = Object.fromEntries(storyList().map(s => [s.id, s])), from = (id, name, extra = {}) => ({ ...S[id], name, ...extra, u: { ...S[id].u, ...(extra.u || {}) } });
+  const M = (age, band) => ({ sex: 'male', stage: 'male', age, band }), F = (age, band, stage = 'female-cycle') => ({ sex: 'female', stage, age, band });
+  return [
+    from('cricketer', 'Hamza', { id: 'cricket-fast-bowler' }),
+    from('footballer', 'Ali', { id: 'football-gain' }),
+    { id: 'football-woman', title: 'Footballer, woman, 20, maintain through the season', name: 'Amna', seedFrom: 8 * 140 + 1, u: { sport: 'football', role: 'cdm', goal: 'maintain', ...F(20, '18-29'), mood: 'normal', heightCm: 164, kg: 58, lang: 'en' } },
+    from('mma-cut', 'Bilal', { id: 'mma-making-weight' }),
+    from('mma-cut-too-far', 'Faisal', { id: 'mma-cut-refused' }),
+    from('squash', 'Hira', { id: 'squash-recomp' }),
+    from('hockey', 'Ahmed', { id: 'hockey-teen', title: 'Hockey player, 16 (teen), wants to lose weight' }),
+    from('hyrox', 'Sara', { id: 'hyrox-woman' }),
+    from('marathon', 'Imran', { id: 'marathon-first' }),
+    { id: 'general-fitness', title: 'General fitness, man, 30, keep fit', name: 'Usman', seedFrom: 8 * 90 + 7, u: { sport: 'general', role: null, goal: 'maintain', ...M(30, '30-44'), mood: 'normal', heightCm: 176, kg: 77, lang: 'en' } },
+    { id: 'cut-works', title: 'Cut that works: man, 32, logs honestly', name: 'Kashif', seedFrom: 8 * 160 + 7, u: { sport: 'general', role: null, goal: 'lose', ...M(32, '30-44'), mood: 'motivated', heightCm: 178, kg: 92, lang: 'roman', underReport: 0 } },
+    { id: 'cut-stalls', title: 'Cut that stalls: man, 38, under-logs about 450 kcal a day', name: 'Tariq', seedFrom: 8 * 161 + 7, u: { sport: 'general', role: null, goal: 'lose', ...M(38, '30-44'), mood: 'normal', heightCm: 173, kg: 95, lang: 'roman', underReport: 450 } },
+    { id: 'gain-skinny', title: 'Gaining: man, 23, thin and wants size', name: 'Zain', seedFrom: 8 * 170 + 7, u: { sport: 'general', role: null, goal: 'gain', ...M(23, '18-29'), mood: 'normal', heightCm: 180, kg: 62, lang: 'en' } },
+    { id: 'cycle-regular', title: 'Woman, 27, regular cycle, tracks it, maintain', name: 'Ayesha', seedFrom: 8 * 180 + 7, u: { sport: 'general', role: null, goal: 'maintain', ...F(27, '18-29'), mood: 'normal', heightCm: 162, kg: 60, lang: 'roman', cycleRegular: true } },
+    { id: 'cycle-irregular', title: 'Woman, 24, irregular cycle, tracks it, losing', name: 'Mariam', seedFrom: 8 * 181 + 7, u: { sport: 'general', role: null, goal: 'lose', ...F(24, '18-29'), mood: 'normal', heightCm: 158, kg: 70, lang: 'en', cycleRegular: false } },
+    from('pregnant', 'Fatima', { id: 'pregnant' }),
+    from('midlife', 'Nadia', { id: 'midlife' }),
+    { id: 'rehab-back', title: 'Rehab, man, 39, low back pain', name: 'Rashid', seedFrom: 8 * 62 + 7, u: { sport: 'general', role: null, goal: 'rehab', ...M(39, '30-44'), mood: 'normal', heightCm: 175, kg: 84, lang: 'roman', rehabArea: 'back' } },
+    from('rehab-knee', 'Javed', { id: 'rehab-knee' }),
+    from('motivated', 'Zara', { id: 'very-motivated' }),
+    from('heavier', 'Shahid', { id: 'demotivated' }),
+    from('depressed', 'Kamran', { id: 'struggling' }),
+    { id: 'man-55', title: 'Man, 55, wants to lose a little and get stronger', name: 'Asif', seedFrom: 8 * 190 + 7, u: { sport: 'general', role: null, goal: 'lose', ...M(55, '45-59'), mood: 'normal', heightCm: 171, kg: 88, lang: 'roman' } },
+    from('older', 'Rafiq', { id: 'man-67' }),
+  ];
+}
+
 /* =============================== main thread =============================== */
-if (isMainThread) {
+if (isMainThread && process.argv.includes('--scenarios')) {
+  // node tools/simulate-6mo.mjs --scenarios [--scen-out dir]  → data/scenarios/<id>/w<N>.json and index.json (QK's viewer)
+  const js = resolve(arg('--js', resolve(ROOT, 'js'))), dir = resolve(arg('--scen-out', resolve(ROOT, 'data/scenarios')));
+  const { snaps } = await new Promise((ok, bad) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { from: 0, to: 0, js, scenarios: true } }); w.on('message', ok); w.on('error', bad); });
+  const personas = [], pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  for (const p of snaps) {
+    mkdirSync(resolve(dir, p.id), { recursive: true });
+    for (const [w, st] of Object.entries(p.weeks)) writeFileSync(resolve(dir, p.id, `w${w}.json`), JSON.stringify(st));
+    const r = p.r, u = p.u;
+    const summary = r ? `${p.name}: ${u.sex === 'male' ? 'man' : 'woman'}, ${u.age}, ${u.heightCm} cm, ${u.kg} kg at the start. After 26 weeks ${r.trueKg} kg (${r.weightChangePct > 0 ? '+' : ''}${r.weightChangePct}%), ${pl(r.checkins, 'check-in')}, ${pl(r.kcalChanges, 'calorie change')}, ${pl(r.dietBreaks, 'diet break')}; ${r.lastActiveWeek >= 26 ? 'still using the app' : `last opened the app in week ${r.lastActiveWeek}`}. Synthetic person.` : 'Synthetic person.';
+    personas.push({ id: p.id, title: p.title, summary, weeks: Object.keys(p.weeks).map(Number) });
+  }
+  writeFileSync(resolve(dir, 'index.json'), JSON.stringify({ generated: 'tools/simulate-6mo.mjs --scenarios', synthetic: true, personas }, null, 1));
+  console.log(`Wrote ${personas.length} scenarios to ${dir}`);
+} else if (isMainThread) {
   const N = +arg('--n', 800000), W = Math.max(1, Math.min(+arg('--workers', cpus().length), N)), js = resolve(arg('--js', resolve(ROOT, 'js')));
   const t0 = Date.now(), per = Math.ceil(N / W);
   console.log(`Simulating ${N.toLocaleString('en-GB')} people for 26 weeks on ${W} threads (modules: ${js})`);
