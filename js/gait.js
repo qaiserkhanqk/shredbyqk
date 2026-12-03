@@ -71,16 +71,25 @@ function sideView(frames, fps, mode) {
     per[k] = { fwd, knee, thigh, hs, to };
   }
 
-  const allHS = [...per.L.hs.map(i => ({ i, s: 'L' })), ...per.R.hs.map(i => ({ i, s: 'R' }))].sort((a, b) => a.i - b.i);
-  if (allHS.length < 4) return { ok: false, reason: 'I couldn\'t pick out enough steps. Walk side-on to the camera for at least 6 seconds, or use a treadmill.' };
+  // Audit B6: side-on, the far leg is hidden behind the body and the tracker mostly guesses it. A leg counts only when
+  // its hip, knee and ankle are seen at a median confidence of 0.6 or more; otherwise it gets no numbers and no
+  // left/right comparison is made (a guessed leg produced asymmetries that were never there).
+  const seen = {};
+  for (const [k, s] of Object.entries(SIDE)) seen[k] = median(frames.map(f => Math.min(f.px[s.hip].v, f.px[s.knee].v, f.px[s.ankle].v))) >= 0.6;
+  if (!seen.L && !seen.R) return { ok: false, reason: 'I couldn\'t see your legs clearly. Film side-on in good light, with your whole body in view.' };
+  const both = seen.L && seen.R;
+  const allHS = [...(seen.L ? per.L.hs.map(i => ({ i, s: 'L' })) : []), ...(seen.R ? per.R.hs.map(i => ({ i, s: 'R' })) : [])].sort((a, b) => a.i - b.i);
+  if (allHS.length < (both ? 4 : 2)) return { ok: false, reason: 'I couldn\'t pick out enough steps. Walk side-on to the camera for at least 6 seconds, or use a treadmill.' };
 
-  const stepTimes = []; for (let j = 1; j < allHS.length; j++) stepTimes.push(T[allHS[j].i] - T[allHS[j - 1].i]);
+  // One leg seen: its heel strikes are a full stride apart, so steps per minute is twice the strides.
+  const stepTimes = []; for (let j = 1; j < allHS.length; j++) stepTimes.push((T[allHS[j].i] - T[allHS[j - 1].i]) / (both ? 1 : 2));
   const cadence = 60 / median(stepTimes.filter(x => x > 0.15 && x < 1.5));
 
   const stats = {};
   const curves = {};
   for (const k of ['L', 'R']) {
     const o = k === 'L' ? 'R' : 'L', p = per[k], q = per[o];
+    if (!seen[k]) { stats[k] = { stance: NaN, swingKnee: NaN, contactKnee: NaN, hipExt: NaN, stepLen: NaN, strike: NaN, n: 0 }; curves[k] = []; continue; }
     const stance = [], swingKnee = [], contactKnee = [], hipExt = [], stepLen = [], strike = [], cycles = [];
     for (let j = 0; j < p.hs.length - 1; j++) {
       const a = p.hs[j], b = p.hs[j + 1], dur = T[b] - T[a];
@@ -92,7 +101,7 @@ function sideView(frames, fps, mode) {
         hipExt.push(-Math.min(...p.thigh.slice(a, toe + 1)));
       }
       contactKnee.push(p.knee[a]);
-      stepLen.push(p.fwd[a] - q.fwd[a]);
+      if (both) stepLen.push(p.fwd[a] - q.fwd[a]); // needs the other leg's position
       strike.push(p.fwd[a]);
       // Knee curve over one gait cycle, resampled to 0–100 %.
       cycles.push(Array.from({ length: 51 }, (_, n) => { const x = a + (b - a) * n / 50, lo = Math.floor(x), hi = Math.min(b, lo + 1); return p.knee[lo] + (p.knee[hi] - p.knee[lo]) * (x - lo); }));
@@ -109,6 +118,7 @@ function sideView(frames, fps, mode) {
   const inRange = (v, [lo, hi]) => v >= lo && v <= hi;
   const fmt = (v, d = 0) => Number.isFinite(v) ? v.toFixed(d) : '–';
   const avg = key => mean([stats.L[key], stats.R[key]].filter(Number.isFinite));
+  const lowest = key => Math.min(...[stats.L[key], stats.R[key]].filter(Number.isFinite));
   const m = (label, value, unit, norm, ok, si) => metrics.push({ label, value, unit, norm, ok, si });
 
   m('Cadence', fmt(cadence), 'steps/min', `${N.cadence[0]}–${N.cadence[1]}`, inRange(cadence, N.cadence));
@@ -119,22 +129,23 @@ function sideView(frames, fps, mode) {
   const skSI = symmetry(stats.L.swingKnee, stats.R.swingKnee);
   m('Knee bend in swing', `${fmt(stats.L.swingKnee)}° / ${fmt(stats.R.swingKnee)}°`, 'L / R', `${N.swingKnee[0]}–${N.swingKnee[1]}°`, inRange(avg('swingKnee'), N.swingKnee) && !(skSI > 10), skSI);
   const heSI = symmetry(stats.L.hipExt, stats.R.hipExt);
-  m('Hip extension', `${fmt(stats.L.hipExt)}° / ${fmt(stats.R.hipExt)}°`, 'L / R', `${N.hipExt[0]}°+`, Math.min(stats.L.hipExt, stats.R.hipExt) >= N.hipExt[0], heSI);
+  m('Hip extension', `${fmt(stats.L.hipExt)}° / ${fmt(stats.R.hipExt)}°`, 'L / R', `${N.hipExt[0]}°+`, lowest('hipExt') >= N.hipExt[0], heSI);
   m('Trunk lean', fmt(trunk), '° forward', `${N.trunk[0]}–${N.trunk[1]}°`, inRange(trunk, N.trunk));
   if (mode === 'run') m('Knee bend at landing', `${fmt(stats.L.contactKnee)}° / ${fmt(stats.R.contactKnee)}°`, 'L / R', `${N.contactKnee[0]}°+`, avg('contactKnee') >= N.contactKnee[0]);
 
-  const weaker = (a, b) => (stats.L[a] < stats.R[a] ? 'left' : 'right');
+  const weaker = a => (!both ? (seen.L ? 'left' : 'right') : stats.L[a] < stats.R[a] ? 'left' : 'right');
   if (cadence < N.cadence[0]) findings.push(mode === 'run'
     ? { title: 'Low running cadence', why: 'Fewer, longer steps raise braking and impact loads at the knee and hip. A 5–10% cadence increase lowers them (Heiderscheit 2011).', fix: [`Run to a ${Math.round(cadence * 1.07)} bpm metronome`, 'Shorter, quicker steps', 'Land with the foot under the hip'] }
     : { title: 'Slow cadence', why: 'Slower stepping is linked to lower walking confidence and leg power.', fix: ['Brisk walking intervals', 'Calf raises 3×15', 'Step-ups'] });
   if (mode === 'run' && (stats.L.strike > 0.32 || stats.R.strike > 0.32 || avg('contactKnee') < N.contactKnee[0])) findings.push({ title: 'Overstriding', why: 'The foot lands well ahead of the hips with a near-straight knee, which acts like a brake on every step.', fix: ['Raise cadence 5–10%', 'Think "land under you"', 'A-skips and quick-feet drills'] });
-  if (Math.min(stats.L.hipExt, stats.R.hipExt) < N.hipExt[0]) findings.push({ title: `Limited hip extension (${weaker('hipExt')} side)`, why: 'The thigh doesn\'t travel far enough behind the body at push-off. Common with tight hip flexors from sitting and under-active glutes; it shortens the stride.', fix: ['Half-kneeling hip-flexor stretch 2×45 s', 'Glute bridges and hip thrusts', 'Split squats'] });
+  if (lowest('hipExt') < N.hipExt[0]) findings.push({ title: `Limited hip extension (${weaker('hipExt')} side)`, why: 'The thigh doesn\'t travel far enough behind the body at push-off. Common with tight hip flexors from sitting and under-active glutes; it shortens the stride.', fix: ['Half-kneeling hip-flexor stretch 2×45 s', 'Glute bridges and hip thrusts', 'Split squats'] });
   if (avg('swingKnee') < N.swingKnee[0]) findings.push({ title: 'Stiff-knee swing', why: 'The knee doesn\'t bend enough while the leg swings through, which reduces toe clearance and can mean tight quads or weak hip flexors.', fix: ['Quad stretch', 'High-knee marching', 'Hamstring curls'] });
   if (slSI > 10 || stSI > 10) findings.push({ title: `Uneven steps (${slSI > 10 ? 'step length' : 'stance time'} differs ${fmt(Math.max(slSI || 0, stSI || 0))}%)`, why: 'One leg is doing more work, or one side is being protected. Asymmetry over 10% is worth addressing, and over 15% after an injury suggests incomplete rehab.', fix: ['Single-leg work, weaker side first', 'Single-leg balance 3×30 s', 'See a physio if there was an injury'] });
   if (trunk > N.trunk[1]) findings.push({ title: 'Leaning forward', why: 'Extra forward trunk lean often compensates for weak glutes or limited hip extension.', fix: ['Tall posture cue: "head to the ceiling"', 'Glute and back-extensor strength'] });
   if (!findings.length) findings.push({ ok: true, title: 'Balanced, efficient gait', why: 'All measures are inside typical ranges and your left and right sides are well matched.', fix: [] });
 
-  return { ok: true, view: 'side', mode, metrics, findings, curves, cadence, steps: allHS.length, cycles: stats.L.n + stats.R.n };
+  if (!both) findings.push({ title: `Only your ${seen.L ? 'left' : 'right'} leg was seen clearly`, why: 'Side-on, the far leg is hidden behind the body, so its numbers would be guesses. Left/right comparison is left out.', fix: [`Film again walking the other way to measure your ${seen.L ? 'right' : 'left'} leg, then compare`] });
+  return { ok: true, view: 'side', mode, metrics, findings, curves, cadence, steps: allHS.length, cycles: stats.L.n + stats.R.n, legs: both ? 'both' : seen.L ? 'L' : 'R' };
 }
 
 function frontView(frames, fps, mode) {
@@ -180,7 +191,7 @@ function frontView(frames, fps, mode) {
 // ---------- Simulated walker (demo mode + tests) ----------
 // Sagittal-plane forward kinematics with textbook joint-angle patterns. The right leg is given
 // reduced hip extension so the demo has something real to find.
-export function simulateWalker(t, { cycle = 1.1, w = 720, h = 600, asym = true } = {}) {
+export function simulateWalker(t, { cycle = 1.1, w = 720, h = 600, asym = true, farVis = 1 } = {}) {
   const g = (p, c, s) => { let d = Math.abs(p - c); d = Math.min(d, 1 - d); return Math.exp(-(d * d) / (2 * s * s)); };
   const T = 125, S = 120, Lt = 150;
   const H = { x: w * 0.45, y: h * 0.42 + 4 * Math.cos(4 * Math.PI * t / cycle) };
@@ -203,6 +214,6 @@ export function simulateWalker(t, { cycle = 1.1, w = 720, h = 600, asym = true }
   arm((p + 0.5) % 1, 13); arm(p, 14);
   px[23] = pt(H); px[24] = pt({ x: H.x + 3, y: H.y });
   px[25] = pt(L.K); px[27] = pt(L.A); px[29] = pt(L.heel); px[31] = pt(L.toe);
-  px[26] = pt(R.K); px[28] = pt(R.A); px[30] = pt(R.heel); px[32] = pt(R.toe);
+  px[26] = pt(R.K, farVis); px[28] = pt(R.A, farVis); px[30] = pt(R.heel, farVis); px[32] = pt(R.toe, farVis);
   return px;
 }
