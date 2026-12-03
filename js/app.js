@@ -110,6 +110,7 @@ import * as N from './nutrition.js';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 let S = store.load();
+let pickingWeek = false; // the number chips under "This week" are open (declared early: renderLifeCards runs at boot)
 renderScenBanner(); // a loaded scenario says so from the first frame (js/scenarios.js)
 // Screenshot runs on the Mac's iPhone simulator: ?scenario=<id>&week=<n> loads that person. Only on this computer (localhost).
 { const q = new URLSearchParams(location.search), id = q.get('scenario');
@@ -4409,7 +4410,6 @@ function renderLifeCards() {
   else if (hlog.length && OUT.dayKey(hlog[hlog.length - 1].at) === OUT.dayKey(now)) { const adv = heavier.hungerAdvice(hlog, { eased: F2.hungerEased || 0 }); if (adv) cards.push(`<div class="card stack" id="hungerReply"><span class="eyebrow">Hunger</span><p style="margin:0">${esc(adv.text)}</p>${adv.kind === 'ease' && !F2.hungerOffer ? `<div class="row" style="gap:8px"><button type="button" class="cta" data-life="hungeryes" data-n="${adv.delta}">Add ${adv.delta} kcal</button><button type="button" class="ghost" data-life="hungerno">Keep it as it is</button></div>` : ''}</div>`); }
   box.innerHTML = guideCard() + top.join('') + cards.join('');
 }
-let pickingWeek = false; // the number chips under "This week" are open
 // "Also working on": the picker (Today, once; and Me).
 function alsoPicker(asCard) {
   const mine = goalsMod.clean(S.profile.also || [], S.profile.goal), chips = goalsMod.ALSO.map(a => `<button type="button" class="mchip ${mine.includes(a.id) ? 'on' : ''}" data-life="also" data-id="${a.id}" aria-pressed="${mine.includes(a.id)}">${esc(a.label)}</button>`).join('');
