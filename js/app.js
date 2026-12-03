@@ -97,7 +97,8 @@ import { PHOTO_CONFIG } from './foodphoto.js';
 import { landmarksFrom, analyse, render, navyBodyFat, bfCategory, stanceProblem } from './bodyscan.js';
 import { postureRoutine, needsPhysio, streak as postureStreak } from './posturefix.js';
 import { personalise, GENDERS, AGES, PERIODS, NOT_NOW, NOTES as ABOUT_NOTES } from './onboarding.js';
-import { initCycle, renderCycle } from './cycle/ui.js';
+import { initCycle, renderCycle, energyCard, energyAnswer, lighterToday } from './cycle/ui.js';
+import { LIGHTER as CYCLE_LIGHTER } from './cycle/energy.js';
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as prayer from './prayer.js';
@@ -109,6 +110,9 @@ import * as N from './nutrition.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
+// In the iPhone/Android app, page zoom is off: a stray pinch left the whole app zoomed in with no way back (QK,
+// 2026-12-03). The web version keeps pinch-zoom for people who need it.
+try { if (window.Capacitor?.isNativePlatform?.()) document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'); } catch { /* no native bridge */ }
 let S = store.load();
 let pickingWeek = false; // the number chips under "This week" are open (declared early: renderLifeCards runs at boot)
 renderScenBanner(); // a loaded scenario says so from the first frame (js/scenarios.js)
@@ -182,7 +186,7 @@ function tab(id) {
     : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today'; // tools live under Today
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
   if (id === 'today') renderToday();
-  if (id === 'train') renderPrograms();
+  if (id === 'train') { renderPrograms(); renderEnergyCard(); }
   if (id === 'progress') { renderProgress(); renderLoad(); renderToday(); $('#youName').textContent = S.profile.name || 'You'; renderBoardCard(); }
   if (id === 'rehab') renderRehab();
   if (id === 'cycle') renderCycle();
@@ -289,12 +293,12 @@ function readyToday() {
   if (S.checkin?.day === todayKey()) return S.checkin.r;
   const c = (S.readiness || []).find(x => dayKey(x.at) === dayKey(Date.now())); if (!c) return null;
   const lvl = recommendToday({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads || [] }).level, a = MORNING[lvl];
-  return a ? { ...personal.readiness(a), note: lvl === 'recover' ? 'Your morning check says recover. QK made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.' : 'Your morning check says go lighter: 5% off and one set fewer on the extras. Main lifts stay.' } : null;
+  return a ? { ...personal.readiness(a), note: lvl === 'recover' ? 'Your morning check says recover. QK made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.' : 'Your morning check says go lighter: 5% off every lift and one set fewer on the extras. Main lifts keep all their sets.' } : null;
 }
 // Everything that changes today's load: how they feel, coming back from a break, Ramadan, how the last workouts felt.
 function todayAdjust() {
   const r = readyToday();
-  return personal.combine(r && r.load < 1 ? r : null, personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })());
+  return personal.combine(r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })());
 }
 // One exercise's weight today: the day's adjustment, 80% for two weeks after a sore spot clears, the home-weights ceiling.
 function adjustKg(id, kg, cls) {
@@ -4728,3 +4732,25 @@ document.addEventListener('click', async e => {
   }
 });
 document.addEventListener('change', e => { if (e.target.id === 'scenPick') { scenChosen = e.target.value; renderScenCard(); } });
+
+/* ---------- Energy days (js/cycle/energy.js, flag energyTraining) ----------
+   A card on Training from her own cycle logs: offer a lighter session, or on her period days ask how her energy is.
+   The card text comes from the encrypted cycle store each time; nothing of it is kept in S or synced. */
+async function renderEnergyCard() {
+  const box = $('#energyCard'); if (!box) return;
+  let c = null; try { c = await energyCard(); } catch { c = null; }
+  box.hidden = !c; if (!c) { box.innerHTML = ''; return; }
+  box.innerHTML = `<span class="eyebrow">Energy</span><b>${esc(c.title)}</b><p class="small" style="margin:0">${esc(c.text)}</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${c.offer
+      ? `<button type="button" class="cta small" data-energy="lighter">Lighter session</button>${c.rest ? '<button type="button" class="ghost small" data-energy="rest">Rest today</button>' : ''}<button type="button" class="ghost small" data-energy="keep">Keep the plan</button>`
+      : [['low', 'Lower than usual'], ['usual', 'Usual'], ['high', 'Higher than usual']].map(([v, l]) => `<button type="button" class="ghost small" data-energy="energy" data-v="${v}">${l}</button>`).join('')}</div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-energy]'); if (!b) return;
+  const a = b.dataset.energy, ok = await energyAnswer(a, b.dataset.v);
+  if (!ok) return toast('That didn\'t save. Nothing was changed.');
+  if (a === 'lighter') toast('Lighter session set for today.');
+  if (a === 'keep') toast('Plan kept.');
+  if (a === 'rest') toast('Rest today. Training will be here tomorrow.');
+  renderPrograms(); renderToday(); renderEnergyCard();
+});
