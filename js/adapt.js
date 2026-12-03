@@ -64,6 +64,8 @@ export function evaluate(o) {
   const said = kg <= -0.05 ? `You're down ${r1(-kg)} kg over the last two weeks` : kg >= 0.05 ? `You're up ${r1(kg)} kg over the last two weeks` : 'Your weight has held steady over the last two weeks';
   const lower = d => {
     if (o.rehab && d < 0) return null;
+    // The check-in adjustment is capped at ±600 kcal (applyChoice): past the cap the button would do nothing.
+    if (o.target && Math.abs((+o.target.adjust || 0) + d) > 600 && Math.sign(d) === Math.sign(+o.target.adjust || 0)) return null;
     return o.target && d < 0 && o.target.kcal + d < (o.target.floor || 1200) ? null : { id: 'kcal', label: `Eat ${Math.abs(d)} kcal ${d < 0 ? 'less' : 'more'} a day`, delta: d };
   };
   // No step increase past 15,000 a day, and none during rehab (the physio sets activity then).

@@ -75,5 +75,14 @@ check('calendar reminder repeats every two weeks', /RRULE:FREQ=WEEKLY;INTERVAL=2
   const up = evaluate({ weights: series(0.11), goal: 'maintain', target: { kcal: 2400 }, adapt: {}, now }), flat = evaluate({ weights: series(0.02), goal: 'maintain', target: { kcal: 2400 }, adapt: {}, now });
   const ok = up.kind === 'drift-up' && /over the last 8 weeks you are up about 0\.9 kg/.test(up.message) && up.choices.some(c => c.delta === -100) && flat.kind === 'steady';
   console.log(`${ok ? 'ok  ' : 'FAIL'} maintenance: a slow creep of 0.9 kg over 8 weeks is caught; a flat weight stays "steady"`); if (!ok) { console.log(JSON.stringify([up.kind, up.message, flat.kind])); fails++; } }
+// Six-month simulation (2026-12-03): once the check-in adjustment has reached its ±600 kcal cap, "eat 100 kcal less"
+// does nothing, so it must not be offered.
+{
+  const D = 864e5, t0 = Date.parse('2026-06-01T08:00:00Z'), ws = [0, 4, 8, 11, 14].map(d => ({ at: t0 - (14 - d) * D, kg: 90 + d * 0.06 }));
+  const capped = evaluate({ weights: ws, goal: 'maintain', target: { kcal: 2400, floor: 1500, adjust: -600 }, adapt: {}, avgSteps: 15000, now: t0 });
+  const free = evaluate({ weights: ws, goal: 'maintain', target: { kcal: 2400, floor: 1500, adjust: -200 }, adapt: {}, avgSteps: 15000, now: t0 });
+  const less = d => (d.choices || []).some(c => c.delta < 0);
+  if (!(less(free) && !less(capped))) { console.log('FAIL adjustment at -600: no "eat less" offered', JSON.stringify([free.kind, free.choices, capped.choices])); fails++; } else console.log('ok   adjustment at -600: no "eat less" offered');
+}
 console.log(fails ? `\n${fails} failed` : '\nall check-in checks pass');
 process.exit(fails ? 1 : 0);

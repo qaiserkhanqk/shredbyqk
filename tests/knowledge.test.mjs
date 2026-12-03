@@ -78,6 +78,11 @@ check('feeling unsafe is never answered from rules', r('I want to die, what is t
 for (const q of ['I get chest pain when I run', 'I fainted at the gym yesterday', 'heard a pop in my knee and can\'t bear weight', 'my calf is swollen and hot after the flight'])
   check(`red flag "${q}" → see a doctor`, redFlag(q) && /see a doctor today/.test(r(q).body) && r(q).forQK, r(q).body);
 check('red flag in Roman Urdu gets the doctor line in Roman Urdu', /doctor ko dikhayein/.test(r('kal behosh ho gaya tha gym mein').body));
+// Six-month simulation (2026-12-03): signs of a serious injury or a head knock that got no doctor line.
+for (const q of ['my knee popped and swelled up straight away', 'I hit my head sparring and now I feel sick and confused', 'chakkar aa gaya aur gir gaya gym mein', 'ankle swelled up straight away after I rolled it', 'numbness going down my leg and my foot feels weak'])
+  check(`red flag "${q}" → see a doctor`, redFlag(q) && /doctor/i.test(r(q).body) && !!r(q).forQK, r(q).body);
+for (const q of ['popped in for a quick session', 'my head is not in it today', 'is swelling after leg day normal?', "I'm confused about macros", 'mera weight 2 kg gir gaya'])
+  check(`not a red flag: "${q}"`, !redFlag(q));
 const BANNED = /\b(cures?|heals?|treats?|treatment|diagnos(e|es)|prevents?|unlock|elevate|revolutionis\w*|game-changer|guarantee\w*)\b/i;
 check('no entry claims to cure, treat, diagnose or prevent', KNOWLEDGE.every(e => !BANNED.test(e.a.replace(/not a diagnosis|not as protection/gi, ''))), KNOWLEDGE.filter(e => BANNED.test(e.a.replace(/not a diagnosis|not as protection/gi, ''))).map(e => e.id).join());
 

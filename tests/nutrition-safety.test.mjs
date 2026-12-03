@@ -53,4 +53,31 @@ const choose = (p, delta) => applyChoice({ profile: p, adapt: {}, decision: { ki
   const t = N.targets(p);
   check('kidney disease: protein at 0.8 g/kg, not 2.0', t.protein === Math.round(0.8 * 90), `protein ${t.protein}`);
 }
+// 6. Six-month simulation (tools/simulate-6mo.mjs, 2026-12-03): the "no deficit" groups must never be taken under
+// maintenance by check-ins, whatever goal they picked. A 15-year-old bulking whose weight "drifts up", or a pregnant woman
+// on "maintain" whose weight rises, was offered "eat 100 kcal less" every fortnight until they sat below maintenance.
+{
+  const teen = { sex: 'male', age: 15, weightKg: 62, heightCm: 172, job: 'desk', trainDays: 4, dietGoal: 'gain' };
+  for (let k = 0; k < 4; k++) choose(teen, -100);
+  const t = N.targets(teen), m = N.maintenance(teen);
+  check('under-18 on "gain": check-ins never take calories under maintenance', t.kcal >= Math.round(m.tdee / 10) * 10, `${t.kcal} vs maintenance ${Math.round(m.tdee)}`);
+  check('under-18: the check-in floor is maintenance, so "eat less" is not offered below it', t.floor >= Math.round(m.tdee / 10) * 10 - 10, `floor ${t.floor}`);
+  const preg = { sex: 'female', age: 30, weightKg: 70, heightCm: 162, job: 'desk', trainDays: 2, dietGoal: 'maintain', healthFlags: ['pregnant'] };
+  choose(preg, -100); choose(preg, -100);
+  check('pregnant on "maintain": no cut below maintenance', N.targets(preg).kcal >= Math.round(N.maintenance(preg).tdee / 10) * 10, `${N.targets(preg).kcal}`);
+  const adult = { ...man(), dietGoal: 'maintain' }; choose(adult, -100);
+  check('an adult on "maintain" can still eat 100 less', N.targets(adult).kcal < Math.round(N.maintenance(adult).tdee / 10) * 10 - 50, `${N.targets(adult).kcal}`);
+}
+// 7. 800,000-person run (2026-12-03): a diet break keeps the kcal set when it started. One woman became underweight
+// during her break, so her floor rose to maintenance (1,590) while the break still served 1,550. A break never goes
+// under the floor.
+{
+  const now = Date.now(), w = { sex: 'female', age: 24, weightKg: 47, heightCm: 165, job: 'desk', trainDays: 3, dietGoal: 'lose', kcalAdjust: -43,
+    dietBreak: { start: now - 3 * 864e5, end: now + 4 * 864e5, kcal: 1300, cutKcal: 1200 } };
+  const t = N.targets(w);
+  check('a diet break never serves fewer calories than the floor', t.kcal >= t.floor, `${t.kcal} vs floor ${t.floor}`);
+  check('the break is still a break (onBreak), just lifted to the floor', t.onBreak === true, JSON.stringify(t));
+  const ok = { ...man(), dietBreak: { start: now - 864e5, end: now + 6 * 864e5, kcal: 2600 } };
+  check('an ordinary break keeps its own number', N.targets(ok).kcal === 2600, `${N.targets(ok).kcal}`);
+}
 console.log(fails ? `${fails} FAILED` : 'nutrition-safety: all pass'); if (fails) process.exit(1);

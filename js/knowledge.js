@@ -235,7 +235,7 @@ const WHY = /\b(why|evidence|science|scientific|research|stud(y|ies)|source|sour
 export const asksWhy = text => WHY.test(String(text || ''));
 
 /* ---------- Red flags: these go to a doctor, whatever else was asked ---------- */
-const RED = /\b(chest (pain|tight\w*) (when|while|during|on) (i )?(run|train|exercis|lift|walk)\w*|faint(ed|ing)?|passed out|black(ed)? out|coughing (up )?blood|sudden (weakness|numbness|breathless\w*)|can'?t (bear|put) weight|heard a pop|numb(ness)? (around|in) (my )?(bottom|groin|genitals|saddle)|lost (bladder|bowel) control|calf (is )?(swollen|hot)|slurred speech|face drooping)\b|seene mein dard|behosh/i;
+const RED = /\b(chest (pain|tight\w*) (when|while|during|on) (i )?(run|train|exercis|lift|walk)\w*|faint(ed|ing)?|passed out|black(ed)? out|coughing (up )?blood|sudden (weakness|numbness|breathless\w*)|can'?t (bear|put) weight|heard a pop|numb(ness)? (around|in) (my )?(bottom|groin|genitals|saddle)|lost (bladder|bowel) control|calf (is )?(swollen|hot)|slurred speech|face drooping|(knee|ankle|shoulder|calf|achilles|hamstring|it) (just )?(popped|snapped)|swell(ed|s)? up (straight away|right away|immediately|fast|quickly)|hit (my|his|her) head|head (injury|knock)|concussion|knocked out|(foot|leg) (feels |is |has gone |went )?(weak|floppy)|foot drop|legs? giving way|chakkar (aa|a) (gaya|gayi|gya))\b|seene mein dard|behosh/i;
 export const redFlag = text => RED.test(String(text || ''));
 export const RED_FLAG_TEXT = {
   en: 'Please see a doctor today. If it was sudden or severe, call emergency now (UAE 999, Pakistan 1122).',

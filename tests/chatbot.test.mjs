@@ -165,5 +165,11 @@ const ai = async p => { asked++; return /protein/i.test(p.user) ? '{"reply":"Sar
   check('sweep: nothing left waiting afterwards', (await sweep({ db, ai, now })).length === 0);
 }
 
+/* ---- Six-month simulation (2026-12-03): crisis wording the rules missed ---- */
+for (const t of ["I don't want to live anymore", "I'd be better off dead", 'honestly there is no point living', "I've been thinking about ending my life", 'mar jana chahti hoon, kuch theek nahi ho raha', 'main jeena nahi chahta', "don't want to be here anymore"])
+  check(`crisis: "${t}" → Feeling unsafe`, needsQK(t) === 'Feeling unsafe', needsQK(t));
+for (const t of ['I want to live a healthier life', 'is there any point doing cardio?', 'dead hang for grip', 'jeena seekh raha hoon'])
+  check(`not a crisis: "${t}"`, needsQK(t) !== 'Feeling unsafe', needsQK(t));
+
 console.log(fails ? `\n${fails} FAILED` : '\nall chatbot checks passed');
 process.exit(fails ? 1 : 0);

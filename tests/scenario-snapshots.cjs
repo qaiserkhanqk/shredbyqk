@@ -20,6 +20,8 @@ const only = process.argv.slice(2), people = idx.personas.filter(p => !only.leng
   await c.route(/supabase\.co/, r => { cloud.push(r.request().url()); r.fulfill({ status: 200, body: '[]' }); });
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
   const p = await c.newPage(); let errs = []; p.on('pageerror', e => errs.push(e.message));
+  // A render that throws inside the app's try/catch only warns; Today then shows without that card (pickingWeek, 2026-12-03).
+  p.on('console', m => { if (m.type() === 'warning' && /^(life cards|posture card)\b/.test(m.text())) errs.push(m.text()); });
   await p.goto('https://shred.local/'); await p.waitForLoadState('load');
   for (const per of people) for (const week of per.weeks) {
     errs = []; const name = `${per.id} week ${week}`;

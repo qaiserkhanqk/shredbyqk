@@ -70,7 +70,7 @@ export function breakAdvice(o) {
   const p = o.profile || {}, A = o.adapt || {}, now = o.now ?? Date.now(), mode = p.breakMode || 'auto';
   const no = why => ({ due: false, why });
   if (mode === 'off') return no('off');
-  if (N.dietGoal(p) !== 'lose') return no('not cutting');
+  if (N.effectiveGoal(p, now) !== 'lose') return no('not cutting'); // includes a held cut (under 18, pregnant, underweight)
   if (o.rehab) return no('rehab'); // the physio sets food and training while healing
   if (activeBreak(p, now)) return no('on a break');
   if (o.ramadan) return no('ramadan');
