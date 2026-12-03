@@ -176,6 +176,8 @@ async function send() {
   const text = $('#chatText').value.trim(); if (!text) return;
   $('#chatText').value = '';
   const mine = { id: 'local' + Date.now(), sender: 'client', body: text.slice(0, 2000), created_at: new Date().toISOString() };
+  // Remember what they mention (a sore hip, a match on Saturday, a bad night) so QK can check on it later (js/care.js).
+  try { X.hear?.(text); } catch {}
   // "I don't like daal" / "fish nahi khata": remembered (food memory), and the plan stops suggesting it.
   if (!needsQK(text) && X.dislike && saysDislike(text)) {
     const added = X.dislike(text);

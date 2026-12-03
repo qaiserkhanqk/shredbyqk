@@ -873,11 +873,30 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const cleared = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile);
   check('remembers: "Better" clears it and starts the 2-week 80% return', !cleared.pain.includes('shoulder') && cleared.painCleared.shoulder > 0 && !(await p.isVisible('#memCard')));
   // A rough day yesterday → asked the next day.
+  // One check-in a day: the shoulder took today's slot, so nothing else shows until tomorrow.
   await setS(`S.checkinLog = [{ at: Date.now() - 864e5, level: 'rest' }];`);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
+  check('one a day: after answering one check-in, no second one the same day', !(await p.isVisible('#memCard')));
+  await setS(`S.care.slot = null;`); // a new day
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
   check('remembers: rough day yesterday → "Feeling better today?"', /Feeling better today/.test(await p.textContent('#memCard')));
   await tap('#memCard [data-mem="rough:tired"]'); await p.waitForTimeout(200);
   check('remembers: "Still tired" → today is lighter', await p.isVisible('#readyNote') && /lighter|5% off/.test(await p.textContent('#readyNote')), await p.textContent('#readyNote'));
+  // Something said in chat 3 days ago → "How's the hip today?"; Worse → a rehab plan, and workouts work around it.
+  await setS(`S.care = { heard: [{ id: 'pain-hip-1', kind: 'pain', key: 'hip', at: Date.now() - 3 * 864e5, nextAt: Date.now() - 3600e3, asks: 0 }] }; S.checkinLog = [];`);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
+  check('chat memory: "How\'s the hip today?" 3 days after it was mentioned', /How's the hip today\?/.test(await p.textContent('#memCard')) && /You mentioned it on/.test(await p.textContent('#memCard')), await p.textContent('#memCard'));
+  await tap('#memCard [data-mem="heard:pain-hip-1:worse"]'); await p.waitForTimeout(250);
+  { const st = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
+    check('chat memory: "Worse" (no major-injury signs) offers a rehab plan, not a doctor, and works around the hip', /rehab plan/.test(await p.textContent('#toast').catch(() => '')) && !/doctor/.test(await p.textContent('#toast').catch(() => '')) && st.profile.pain.includes('hip') && st.care.heard[0].closed > 0, await p.textContent('#toast').catch(() => '')); }
+  await go('today');
+  // Pause: one tap stops check-ins for a week; the switch in Make it yours turns them off.
+  await setS(`S.care.slot = null; S.longevity = { lastReportAt: Date.now() - 40 * 864e5 };`);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
+  check('labs: a month after the report, "New blood work yet?" takes the daily slot (no second card)', /New blood work yet/.test(await p.textContent('#memCard')) && await p.$eval('#bloodDue', e => e.hidden));
+  await tap('#memCard [data-mem="pause"]'); await p.waitForTimeout(200);
+  check('pause: "Pause check-ins for a week" hides the card for 7 days', !(await p.isVisible('#memCard')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).care.pausedUntil > Date.now() + 6 * 864e5));
+  await setS(`S.care.pausedUntil = 0; S.care.slot = null; S.longevity = {}; S.profile.pain = (S.profile.pain || []).filter(a => a !== 'hip');`);
   // Three rough days this week → an early light week offer.
   await setS(`S.checkinLog = [0, 1, 2].map(d => ({ at: Date.now() - d * 864e5 - 3600e3, level: 'easy' })); S.memory.done = Object.fromEntries([0,1,2,3].map(d => { const x = new Date(Date.now() - d * 864e5); x.setHours(0,0,0,0); return ['rough:' + x.getTime(), 1]; })); (S.prog ||= {}).lightAt = 0; S.prog.lightOfferAt = 0;`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500);
@@ -890,6 +909,10 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await go('progress'); await tap('#meCard summary'); await p.waitForTimeout(150);
   await tap('#moreOpts summary'); await p.waitForTimeout(100);
   check('settings: essentials first, the rest under "More options"', await p.isVisible('#painChips') && await p.isVisible('#pLogMode'));
+  check('settings: "Check-ins from QK" is on by default', await p.isChecked('#pCareOn'));
+  await p.click('#pCareOn'); await p.waitForTimeout(100);
+  check('settings: unticking turns check-ins off', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.careOff === true));
+  await p.click('#pCareOn'); await p.waitForTimeout(100);
   await p.fill('#pMaxDb', '20'); await p.press('#pMaxDb', 'Tab');
   await p.selectOption('#pTravel', 'none'); await p.waitForTimeout(150);
   check('travel: "No equipment" for a week, ends by itself', /until/.test(await p.textContent('#travelNote')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.travel.until > Date.now() + 6 * 864e5));
