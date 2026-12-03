@@ -103,12 +103,14 @@ import * as journey from './journey.js';
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 import { initLongevity, renderLongevity } from './longevity-ui.js';
+import * as scen from './scenarios.js';
 import { initSkin, renderSkin } from './skin-ui.js';
 import * as N from './nutrition.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 let S = store.load();
+renderScenBanner(); // a loaded scenario says so from the first frame (js/scenarios.js)
 S.gaits ||= [];
 let persistAsked = false;
 const persist = () => {
@@ -1978,7 +1980,8 @@ $('#rsheetBody').addEventListener('click', e => {
 
 /* ---------- Coach connection: sync numbers, hear the coach's messages ---------- */
 // Off unless the server is configured (js/cloud-config.js). Everything works offline; sync catches up later.
-const cloud = cloudOn() ? new Cloud({ url: CLOUD.url, anonKey: CLOUD.anonKey, session: S.cloud?.session || null, onSession: s => { (S.cloud ||= {}).session = s; persist(); } }) : null;
+// A loaded scenario (js/scenarios.js) is simulated data: no cloud client, so nothing of it reaches the coach server.
+const cloud = cloudOn() && !scen.scenarioOn() ? new Cloud({ url: CLOUD.url, anonKey: CLOUD.anonKey, session: S.cloud?.session || null, onSession: s => { (S.cloud ||= {}).session = s; persist(); } }) : null;
 let syncing = false;
 PHOTO_CONFIG.getToken = () => cloud?.session?.access_token || null; // lets the photo server check it's a real client
 // What Muhammad knows on the phone (js/assist.js): today's workout, food, the week and the last weigh-in.
@@ -2554,6 +2557,7 @@ function renderRewards() {
 }
 
 function renderProgress() {
+  renderScenCard();
   // Charts wait for data: a new account sees one line instead of eight empty cards.
   { const has = S.sessions.some(x => !x.demo) || (S.checkins || []).length > 1; if ($('#statsWrap')) { $('#statsWrap').hidden = !has && !document.body.classList.contains('unfold'); $('#statsEmpty').hidden = has || document.body.classList.contains('unfold'); } }
   renderRewards(); renderStrength(); renderWeak(); try { renderLearn(); } catch (e) { console.warn('learn', e); }
@@ -4690,3 +4694,30 @@ document.addEventListener('click', e => {
   lockMod.unlock().then(ok => { if (!ok) return toast('Locked. Use Face ID to open it.'); g.dataset.unlocked = '1'; g.click(); delete g.dataset.unlocked; });
 }, true);
 (() => { const b = S.profile?.dietBreak; if (b && b.until <= Date.now()) { (S.food ||= {}).lastBreakEnd = b.until; S.profile.dietBreak = null; persist(); } })();
+
+/* ---------- Scenario viewer (QK only, js/scenarios.js) ---------- */
+// Five quick taps on "Your progress" turn the picker on or off. A loaded scenario shows a banner on every screen.
+var scenIndex = null, scenChosen = null, scenTaps = []; // var: renderProgress can run before this line
+async function renderScenCard() {
+  const box = $('#scenCard'); if (!box) return;
+  box.hidden = !scen.ownerOn() && !scen.scenarioOn(); if (box.hidden) return;
+  if (!scenIndex) { try { scenIndex = await scen.scenarioIndex(); } catch { scenIndex = []; } }
+  box.innerHTML = scen.pickerHTML(scenIndex, scen.scenarioOn(), scenChosen || scen.scenarioOn()?.id);
+}
+function renderScenBanner() {
+  let b = $('#scenBanner'); const html = scen.bannerHTML();
+  if (!html) { b?.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'scenBanner'; document.body.prepend(b); }
+  b.innerHTML = html;
+}
+document.addEventListener('click', async e => {
+  const h = e.target.closest('#progress .page-head h1');
+  if (h) { const t = Date.now(); scenTaps = [...scenTaps.filter(x => t - x < 3000), t]; if (scenTaps.length >= 5) { scenTaps = []; toast(scen.toggleOwner() ? 'Scenarios on' : 'Scenarios off'); renderScenCard(); } return; }
+  const b = e.target.closest('[data-scen]'); if (!b) return;
+  if (b.dataset.scen === 'exit') return scen.exitScenario();
+  if (b.dataset.scen === 'load') {
+    const list = scenIndex?.personas || scenIndex || [], id = $('#scenPick')?.value, p = list.find(x => x.id === id); if (!p) return;
+    try { toast('Loading…'); await scen.loadScenario({ id: p.id, week: +b.dataset.week, title: p.title }); } catch (err) { toast('That scenario could not be loaded.'); console.warn('scenario', err); }
+  }
+});
+document.addEventListener('change', e => { if (e.target.id === 'scenPick') { scenChosen = e.target.value; renderScenCard(); } });

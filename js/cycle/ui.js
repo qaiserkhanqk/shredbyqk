@@ -64,9 +64,14 @@ function release() {
   if (pendingRedraw) { pendingRedraw = false; setTimeout(fromOtherTab, 0); } // after this tap's click has run
 }
 let channel = null;
-const storage = indexedDbStorage(), keys = indexedDbKeys();
+// Scenario viewer (js/scenarios.js): a simulated person's cycle lives in its own encrypted store, never in the real one.
+const SCEN = (() => { try { return JSON.parse(localStorage.getItem('shred_scenario') || 'null'); } catch { return null; } })();
+const SCEN_DB = 'shred_cycle_keys_scenario';
+const storage = SCEN ? indexedDbStorage(SCEN_DB) : indexedDbStorage(), keys = SCEN ? indexedDbKeys(SCEN_DB) : indexedDbKeys();
+const uidNow = () => (SCEN ? 'scenario' : localStorage.getItem('shred_cycle_uid'));
 /** The device's user ID, created atomically in IndexedDB (an existing localStorage ID is kept), mirrored to localStorage. */
 async function deviceUserId() {
+  if (SCEN) return storage.userId('scenario'); // leaves the real ID in localStorage alone
   const id = await storage.userId(localStorage.getItem('shred_cycle_uid') || undefined);
   if (localStorage.getItem('shred_cycle_uid') !== id) localStorage.setItem('shred_cycle_uid', id);
   return id;
@@ -74,12 +79,18 @@ async function deviceUserId() {
 const repoOpts = async () => { const userId = await deviceUserId(); return { storage, keys, userId, lock: webLock(`shred-cycle-${userId}`), notify: () => channel?.postMessage('changed') }; };
 async function reopen() { repo = null; openErr = null; }
 async function ensureRepo() {
-  if (repo && repo.userId !== localStorage.getItem('shred_cycle_uid')) repo = null; // user switched elsewhere
+  if (repo && repo.userId !== uidNow()) repo = null; // user switched elsewhere
   if (repo || openErr) return;
   try {
     const o = await repoOpts();
-    await migrateLegacyLocalStorage({ storage, userId: o.userId }); // records from earlier prototype versions
+    if (!SCEN) await migrateLegacyLocalStorage({ storage, userId: o.userId }); // records from earlier prototype versions
     repo = await openCycleRepo(o);
+    // Scenario: replace the scenario store's contents with this person's cycle, once per person and week.
+    const mark = SCEN && `${SCEN.id}:${SCEN.week}`;
+    if (SCEN && localStorage.getItem('shred_scenario_cycle') !== mark) {
+      await repo.update(d => { const owner = d.owner; for (const k of Object.keys(d)) if (k !== 'owner') delete d[k]; Object.assign(d, M.blankState(owner), structuredClone(SCEN.cycle || {})); d.owner = owner; });
+      localStorage.setItem('shred_scenario_cycle', mark);
+    }
   } catch (e) { openErr = e.code || 'UNKNOWN'; }
 }
 async function act(fn, ok) {

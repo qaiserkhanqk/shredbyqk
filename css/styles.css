@@ -1592,3 +1592,8 @@ select, input, textarea { max-width: 100%; min-width: 0; }
 /* Single exercises: only when opened from All tools (or in test runs that open every fold). */
 #exArea { display: none; }
 body.ex-open #exArea, body.unfold #exArea { display: block; }
+
+/* Scenario viewer banner (js/scenarios.js) */
+#scenBanner { position: sticky; top: 0; z-index: 60; }
+.scen-banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px; background: var(--z3); color: #111; font-size: .82rem; }
+.scen-banner .linkbtn { color: #111; text-decoration: underline; }
