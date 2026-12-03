@@ -96,6 +96,7 @@ export const blankState = owner => ({
   pregnancies: [],       // ended pregnancies [{dueDate, endDate, outcome: 'birth'|'ended'}]
   postpartum: null,      // {birthDate} while postpartum mode is on
   comfort: { tries: [] }, // comfort options she tried and whether they helped (js/cycle/comfort.js)
+  energyDays: { done: {} }, // date → 'lighter'|'keep': her choice on the Training energy card (js/cycle/energy.js)
 });
 
 let seq = 0;

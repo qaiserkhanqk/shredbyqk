@@ -30,7 +30,7 @@ export function readiness(a = {}, { restHr, baseHr } = {}) {
   if (hrHigh) score -= 1;
   const hr = hrHigh ? ` Your resting heart rate is ${restHr - baseHr} beats above your usual.` : '';
   if (score <= -4) return { level: 'rest', score, load: 0.9, setDelta: -1, note: `Rough day.${hr} QK made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.` };
-  if (score <= -2) return { level: 'easy', score, load: 0.95, setDelta: -1, note: `Not your best day.${hr} QK took 5% off and one set off the extras. Main lifts stay.` };
+  if (score <= -2) return { level: 'easy', score, load: 0.95, setDelta: -1, note: `Not your best day.${hr} QK took 5% off every lift and one set off the extras. Main lifts keep all their sets.` };
   if (score >= 2) return { level: 'ready', score, load: 1, setDelta: 0, note: 'You feel great. Weights as planned: if the last reps fly, QK adds weight next time.' };
   return { level: 'normal', score, load: 1, setDelta: 0, note: 'Normal day. Weights as planned.' };
 }

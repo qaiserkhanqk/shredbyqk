@@ -22,6 +22,7 @@ import { ZARA_WELCOME } from '../onboarding.js';
 import { midlifeObservations, SOURCES as MIDLIFE_SOURCES, INTRO as MIDLIFE_INTRO } from './midlife.js';
 import { doctorCard, hideDoctorChecks, overdueNextStep, TITLE as DOCTOR_TITLE, SOURCES as DOCTOR_SOURCES } from './doctorchecks.js';
 import { comfortSuggestions, pendingComfortQuestions, logComfortTry, answerComfort, deleteComfort, ANSWERS, REVIEW_STATUS } from './comfort.js';
+import { energyToday, markEnergyChoice } from './energy.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MSG = {
@@ -100,6 +101,34 @@ async function act(fn, ok) {
     if (e.code === 'STALE_SESSION') { await reopen(); return renderCycle(); }
   }
   render();
+}
+
+/* ---------- Energy days on the Training screen (js/cycle/energy.js, flag energyTraining) ----------
+   Training gets only today's card text and her choice. No cycle data enters the main app store or the coach voice:
+   the lighter-day choice is a date in its own localStorage key, read by app.js todayAdjust(). */
+const LIGHTER_KEY = 'shred_energy_lighter';
+export async function energyCard() {
+  const f = flags(); if (!f.cycleTracking || !f.energyTraining) return null;
+  await ensureRepo(); if (!repo) return null;
+  try { return energyToday(repo.read(), now().today); } catch { return null; }
+}
+/** action: 'lighter' | 'rest' | 'keep' | 'energy' (value: 'low'|'usual'|'high'). Returns true when saved. */
+export async function energyAnswer(action, value) {
+  await ensureRepo(); if (!repo) return false;
+  const t = now().today;
+  try {
+    if (action === 'energy') await repo.update(s => { M.logDay(s, t, { energy: value }, { today: t }); });
+    else {
+      await repo.update(s => { markEnergyChoice(s, t, action); });
+      try { action === 'lighter' ? localStorage.setItem(LIGHTER_KEY, t) : localStorage.removeItem(LIGHTER_KEY); } catch { /* blocked storage: no lighter day */ }
+    }
+    return true;
+  } catch { return false; }
+}
+/** Did she choose a lighter day today? Sync, for app.js todayAdjust(). Off when the flag is off. */
+export function lighterToday() {
+  const f = flags(); if (!f.cycleTracking || !f.energyTraining) return false;
+  try { return localStorage.getItem(LIGHTER_KEY) === now().today; } catch { return false; }
 }
 
 export async function renderCycle() {
