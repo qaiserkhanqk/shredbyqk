@@ -15,7 +15,6 @@ import { TESTS as LONGEVITY_TESTS } from './longevity.js';
 import { MARKERS } from './bloods.js';
 import { LAB } from './brain.js';
 import { guide } from './supplements.js';
-import { PHASE_EDUCATION } from './cycle/phase.js';
 
 const first = (s, n = 1) => (String(s || '').match(/[^.!?]+[.!?]+/g) || [String(s || '')]).slice(0, n).map(x => x.trim()).join(' ');
 const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9؀-ۿ% -]/g, ' ').split(/\s+/).filter(Boolean);
@@ -140,7 +139,7 @@ const WRITTEN = [
   // ---------- Cycle ----------
   { id: 'cyclephase', topic: 'cycle', keys: ['cycle phase', 'cycle syncing', 'luteal', 'follicular', 'train by cycle', 'period training', 'phase adjustment', 'cycle training', 'ovulation'],
     a: 'The app doesn\'t change training or food by cycle phase: dates alone can\'t show when ovulation happened, and the evidence for phase-based training is weak. Train by how you feel that day.',
-    src: `Shred cycle rules (js/cycle/phase.js). ${first(PHASE_EDUCATION)}`, from: 'js/cycle/phase.js', strength: 'limited' },
+    src: 'Shred cycle rules: no phase is guessed from dates alone (js/cycle/phase.js)', from: 'js/cycle/phase.js', strength: 'limited' },
   { id: 'cyclepredict', topic: 'cycle', keys: ['period prediction', 'next period', 'how accurate period', 'predict period'],
     a: 'The next period is the median of your last 6 cycles, with a range set by your own variability. On real data it was off by about 2 days on average.',
     src: 'Marquette dataset, 159 women, 1,637 cycles (docs/ACCURACY-AUDIT.md §3.8); Bull 2019', from: 'js/cycle/predict.js', strength: 'moderate' },
@@ -205,7 +204,7 @@ const fromSupplements = () => {
   const seen = new Set();
   return items.filter(i => SUPP_SRC[i.id] && !seen.has(i.id) && seen.add(i.id)).map(i => ({
     id: `supp:${i.id}`, topic: 'supplements', keys: SUPP_KEYS[i.id],
-    a: `${i.name}: ${i.id === 'caffeine' ? '3 mg per kg of body weight' : i.dose}, ${i.when.replace(/\.$/, '').toLowerCase()}. ${i.evidence}.${i.caution ? ' ' + first(i.caution, i.id === 'ashwagandha' ? 2 : 1) : ''}`,
+    a: `${i.name}: ${i.id === 'caffeine' ? '3 mg per kg of body weight' : i.dose}, ${i.when[0].toLowerCase()}${i.when.slice(1).replace(/\.$/, '')}.${i.caution ? ' ' + first(i.caution, i.id === 'ashwagandha' ? 2 : 1) : ''}`,
     src: SUPP_SRC[i.id], from: 'js/supplements.js', strength: /Strong/.test(i.evidence) ? 'strong' : /Moderate/.test(i.evidence) ? 'moderate' : 'limited',
   }));
 };
@@ -214,7 +213,7 @@ export const KNOWLEDGE = Object.freeze([...WRITTEN, ...fromRehab(), ...fromBlock
 export const entry = id => KNOWLEDGE.find(e => e.id === id) || null;
 
 /* ---------- Is this a "why / evidence / what is" question? ---------- */
-const WHY = /\b(why|evidence|science|scientific|research|stud(y|ies)|source|sources|proof|proven|backing|based on|how (does|do|is|are) (the app|it|my|this|shred)|how (accurate|reliable)|what (is|are|does|'s)|whats|explain|is (it|this|\w+) (safe|true|okay|ok)|is \w+ safe|kyun|kyu|kis wajah|dalil|science kya)\b/i;
+const WHY = /\b(why|evidence|science|scientific|research|stud(y|ies)|source|sources|proof|proven|backing|based on|how (does|do|is|are) (the app|it|my|this|shred)|how (accurate|reliable)|what (is|are|does|'s)|whats|explain|(does|do) (\w+ ){1,3}(work|help)|worth it|is (it|this|\w+) (safe|true|okay|ok)|is \w+ safe|kyun|kyu|kis wajah|dalil|science kya)\b/i;
 export const asksWhy = text => WHY.test(String(text || ''));
 
 /* ---------- Red flags: these go to a doctor, whatever else was asked ---------- */

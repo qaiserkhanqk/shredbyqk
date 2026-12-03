@@ -51,6 +51,7 @@ const QA = [
   ['how accurate is the posture check?', 'posture', /not a diagnosis/],
   ['what did the accuracy audit find?', 'audit', /audit/],
   ['why vitamin d?', 'vitd', /4,000 IU/],
+  ['does cycle syncing work?', 'cyclephase', /doesn't change/],
   ['what is the evidence for Huberman sleep stack?', 'huberman', /placebo/],
 ];
 for (const [q, id, want] of QA) {
