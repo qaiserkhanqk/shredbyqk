@@ -12,6 +12,18 @@ const p95 = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); re
 const p05 = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length * 0.05)] : NaN; };
 const vis = (px, ids) => ids.every(i => px[i] && px[i].v >= 0.6);
 const sideName = s => (s === 'left' || s === 'L' ? 'L' : 'R');
+// Side-on leg tests (audit B5): the side is fixed for the whole recording (the side the camera saw best overall), and
+// a frame counts only when the joints the test uses are seen with confidence 0.6 or more. Before, each frame picked its
+// own side and low-confidence guesses counted; that confidence gate is what lifts camera knee agreement with a
+// goniometer in published work. Returns [side, frames as { hip, kn, an } or null when not seen clearly].
+const MIN_CLEAR = 10;
+const LEG = { left: { hip: 23, kn: 25, an: 27 }, right: { hip: 24, kn: 26, an: 28 } };
+export function legFrames(frames, need = ['hip', 'kn', 'an']) {
+  const tot = side => frames.reduce((s, f) => s + Object.values(LEG[side]).reduce((t, i) => t + (f.px[i]?.v || 0), 0), 0);
+  const side = tot('left') >= tot('right') ? 'left' : 'right', ids = LEG[side];
+  const L = frames.map(f => { const j = { hip: f.px[ids.hip], kn: f.px[ids.kn], an: f.px[ids.an] }; return need.every(k => j[k] && j[k].v >= 0.6) ? j : null; });
+  return [side, L.filter(Boolean).length >= MIN_CLEAR ? L : L.map(() => null)]; // too few clear frames: no result, not a guess
+}
 
 /** Count repetitions of a signal crossing low→high thresholds (hysteresis), e.g. sit-to-stands. */
 function countCycles(sig, lowT, highT) {
@@ -87,20 +99,20 @@ export const ROM_TESTS = {
   kneeFlexion: {
     name: 'Knee bend', view: 'side', unit: '°', secs: 12, norm: '135°+ (full bend)', higher: true,
     how: 'Lie or sit side-on, the knee to test nearest the camera. Slide your heel towards your bottom as far as you can, 3 times.',
-    measure: frames => { const s = bestSide(frames[0].px).side; const v = frames.map(f => { const b = bestSide(f.px); return 180 - angle(b.hip, b.kn, b.an); }); return { value: p95(v), side: sideName(s), trials: repPeaks(v) }; },
+    measure: frames => { const [s, L] = legFrames(frames); const v = L.map(j => (j ? 180 - angle(j.hip, j.kn, j.an) : NaN)); return { value: p95(v), side: sideName(s), trials: repPeaks(v) }; },
   },
   kneeExtension: {
     name: 'Knee straightening', view: 'side', unit: '° short of straight', secs: 10, norm: '0° (fully straight)', higher: false,
     how: 'Sit or lie side-on, the knee to test nearest the camera. Straighten the knee as fully as you can and hold for 3 seconds, twice.',
-    measure: frames => { const s = bestSide(frames[0].px).side; return { value: Math.max(0, 180 - p95(frames.map(f => { const b = bestSide(f.px); return angle(b.hip, b.kn, b.an); }))), side: sideName(s) }; },
+    measure: frames => { const [s, L] = legFrames(frames); return { value: Math.max(0, 180 - p95(L.map(j => (j ? angle(j.hip, j.kn, j.an) : NaN)))), side: sideName(s) }; },
   },
   ankleDorsiflexion: {
     name: 'Knee-to-wall ankle bend', view: 'side', unit: '° shin angle', secs: 12, norm: 'about 35°+; compare sides', higher: true,
     how: 'Side-on, facing a wall, test foot in front. Keeping your heel down, push your knee forward towards the wall as far as you can, 3 times.',
     measure: frames => {
       // The front leg's shin angle from vertical at its most forward point (weight-bearing lunge test).
-      const s = bestSide(frames[0].px).side;
-      const v = frames.map(f => { const b = bestSide(f.px); return fromVertical(b.an, b.kn); });
+      const [s, L] = legFrames(frames, ['kn', 'an']);
+      const v = L.map(j => (j ? fromVertical(j.an, j.kn) : NaN));
       return { value: p95(v), side: sideName(s), trials: repPeaks(v) };
     },
   },
