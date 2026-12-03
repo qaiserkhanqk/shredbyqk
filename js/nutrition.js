@@ -13,6 +13,7 @@
 // (tests/nutrition.test.mjs). See SCIENCE.md, "Food", and docs/NUTRITION.md.
 import { dailyBurnFromSteps } from './journey.js';
 import { INDB } from './foods-indb.js';
+import { rankHits } from './foodrank.js';
 
 // [kcal, protein, carbs, fat, fibre] per 100 g, raw unless noted.
 export const ING = {
@@ -680,24 +681,17 @@ export function estimateProduct(p, opts = {}) {
 // Search: desi dish models first (they handle oil and portions), then INDB recipes, then ingredients.
 const norm = s => String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const INDEX = [
-  ...DISHES.map(d => ({ ref: { t: 'dish', id: d.id }, name: d.name, hay: norm(d.name + ' ' + d.alias), rank: 0 })),
+  ...DISHES.map(d => ({ ref: { t: 'dish', id: d.id }, name: d.name, alias: d.alias, hay: norm(d.name + ' ' + d.alias), rank: 0 })),
   ...INDB.map(r => ({ ref: { t: 'indb', id: r[0] }, name: r[1], hay: norm(r[1]), rank: 1, fried: !!r[9] })),
   ...Object.entries(ING).map(([id, r]) => ({ ref: { t: 'ing', id }, name: r[0], hay: norm(r[0] + ' ' + id), rank: 2 })),
 ];
+// Every typed word must be in the name or its aliases; then ranked by how the NAME matches (js/foodrank.js): the
+// food typed first ("apple" → Apple, not apple pie), desi models before recipes within a tier.
 export function search(q, limit = 30) {
   const words = norm(q).split(' ').filter(Boolean);
   if (!words.length) return [];
-  const out = [];
-  for (const e of INDEX) {
-    let score = 0;
-    for (const w of words) {
-      const i = e.hay.indexOf(w);
-      if (i < 0) { score = -1; break; }
-      score += (i === 0 ? 3 : e.hay[i - 1] === ' ' ? 2 : 1);
-    }
-    if (score > 0) out.push({ ...e, score: score - e.rank * 2.5 - e.hay.length / 200 });
-  }
-  return out.sort((a, b) => b.score - a.score).slice(0, limit);
+  const hits = INDEX.filter(e => words.every(w => e.hay.includes(w))).map(e => ({ ...e, kind: e.ref.t, key: `${e.ref.t}:${e.ref.id}` }));
+  return rankHits(q, hits).slice(0, limit);
 }
 
 /* ---------- Targets ---------- */
