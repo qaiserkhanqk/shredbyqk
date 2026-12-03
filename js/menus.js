@@ -30,6 +30,10 @@ import { ISB3_PLACES } from './places-isb3.js';
 import { LHE3_PLACES } from './places-lhe3.js';
 import { DXB2_PLACES } from './places-dxb2.js';
 import { HALAL_PLACES } from './places-halal.js';
+import { ISB4_PLACES } from './places-isb4.js';
+import { KHI5_PLACES } from './places-khi5.js';
+import { LHE5_PLACES } from './places-lhe5.js';
+import { PSH2_PLACES } from './places-psh2.js';
 const UAE_CITIES = new Set(['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Al Ain', 'Ras Al Khaimah', 'Fujairah', 'UAE']);
 // In the UAE, the UAE branch of a chain and local UAE places come first; in Pakistan, the reverse.
 const nearBoost = (p, myCity) => !myCity ? 0 : p.city === myCity ? 0.8 : UAE_CITIES.has(myCity) === (p.country === 'UAE') ? (p.country === 'UAE' ? 0.6 : 0) : -0.6;
@@ -139,7 +143,7 @@ function buildPlaces() {
   const chains = [...PLACES, ...CHAINS2.filter(c => !PLACES.some(p => key(p.name) === key(c.name)))];
   const byChain = new Map(chains.map(c => [key(c.name), c]));
   const out = new Map();
-  for (const p of [...LOCAL_PLACES, ...ISB_PLACES, ...ISB2_PLACES, ...ISB3_PLACES, ...LHE_PLACES, ...LHE2_PLACES, ...LHE3_PLACES, ...LHE4_PLACES, ...KHI_PLACES, ...KHI2_PLACES, ...KHI3_PLACES, ...KHI4_PLACES, ...PSH_PLACES, ...PK2_PLACES, ...ASIAN_PLACES]) {
+  for (const p of [...LOCAL_PLACES, ...ISB_PLACES, ...ISB2_PLACES, ...ISB3_PLACES, ...LHE_PLACES, ...LHE2_PLACES, ...LHE3_PLACES, ...LHE4_PLACES, ...KHI_PLACES, ...KHI2_PLACES, ...KHI3_PLACES, ...KHI4_PLACES, ...PSH_PLACES, ...ISB4_PLACES, ...KHI5_PLACES, ...LHE5_PLACES, ...PSH2_PLACES, ...PK2_PLACES, ...ASIAN_PLACES]) {
     const ch = byChain.get(key(p.name));
     if (ch && CHAINS2.includes(ch)) { ch.items = mergeItems(ch.items, p.items); ch.cities = [...new Set([...(ch.cities || []), p.city])]; continue; }
     const k = key(p.name) + '|' + p.city;
@@ -179,7 +183,8 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
   const P0 = postings(), cand = new Set(); for (const x of matchSet(words[0])) for (const it of P0.get(x) || []) cand.add(it);
   for (const p of allPlaces(custom)) {
     const { pw, cw } = placeWords(p);
-    const placeHit = words.filter(w => named(w, pw)), cityHit = words.filter(w => !placeHit.includes(w) && named(w, cw));
+    // A city typed in full ("peshawar chapli") names the city, not a shop elsewhere called "Peshawari Chapli".
+    const placeHit = words.filter(w => named(w, pw) && (!cityNames().has(w) || pw.includes(w))), cityHit = words.filter(w => !placeHit.includes(w) && named(w, cw));
     if (!placeHit.length && !cityHit.length && !p.custom && !(p.items || []).some(it => cand.has(it))) continue;
     for (const it of p.items || []) {
       if (!DISH[it.dish]) continue;
@@ -201,6 +206,8 @@ function postings() {
   if (!POST) { POST = new Map(); for (const p of [...ALL, ...ABROAD]) for (const it of p.items || []) if (DISH[it.dish]) for (const x of itemWords(it)) { let set = POST.get(x); if (!set) POST.set(x, set = new Set()); set.add(it); } }
   return POST;
 }
+let CITY_NAMES = null;
+const cityNames = () => CITY_NAMES || (CITY_NAMES = new Set([...ALL, ...ABROAD].map(p => norm(p.city || '')).filter(Boolean)));
 const NAMES = new Map();
 /** The built-in place-name and city words this query word matches by name rules (exact, prefix, a typo or two). */
 function nameSet(w) {
