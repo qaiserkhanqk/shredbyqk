@@ -12,7 +12,7 @@
 // - Any language: he answers in the client's language and script (Urdu, Roman Urdu, English, Arabic, Pashto, Punjabi…),
 //   and can read his replies aloud (tools/chat-assistant.mjs speak(), or the phone's own voice).
 
-import { slang } from './assist-i18n.js';
+import { slang, isGenZ, CASUAL as CASUAL_RE, NO_PROGRESS_LINE } from './assist-i18n.js';
 import { rank, entry, asksWhy, redFlag, answerText, RED_FLAG_TEXT, NO_EVIDENCE, grounding } from './knowledge.js';
 
 export const DEFAULT_NAME = 'Muhammad';
@@ -294,7 +294,10 @@ export function knowledgeReply(text, { reason = needsQK(text), last = null } = {
    A light line in their own style (desi: "jigra rakh", "jigar"; Gen Z for English-writing under-30s: "no cap"),
    then one small step. Never guilt, never fear. The style setting (Me > Profile) still rules: Professional and
    Friendly get no slang. Low mood beyond training (feeling unsafe) never reaches here: needsQK hands it to QK. */
-const LOW = /\b(demotivat\w*|unmotivat\w*|no motivation|not motivated|lost (my )?motivation|can'?t be bothered|feel(ing)? lazy|so lazy|don'?t feel like (it|training|going|working out)|want to (give up|quit)|giving up|thinking of quitting|what'?s the point|no results|not seeing (any )?results|nothing is working|stuck|plateau\w*|fell off|missed (a week|the gym|my workouts)|man nahi|mann nahi|dil nahi|himmat nahi|bilkul (mann|dil) nahi|chhor (dun|doon|du)|chor (dun|doon|du)|thak gaya|thak gayi|bore ho gaya|bore ho gayi|koi faida nahi)\b/i;
+const LOW = /\b(demotivat\w*|unmotivat\w*|no motivation|not motivated|lost (my )?motivation|can'?t be bothered|feel(ing)? lazy|so lazy|don'?t feel like (it|training|going|working out)|want to (give up|quit)|giving up|thinking of quitting|what'?s the point|no results|not seeing (any )?results|no progress|not progressing|nothing is working|stuck|plateau\w*|fell off|missed (a week|the gym|my workouts)|man nahi|mann nahi|dil nahi|himmat nahi|bilkul (mann|dil) nahi|chhor (dun|doon|du)|chor (dun|doon|du)|thak gaya|thak gayi|bore ho gaya|bore ho gayi|koi faida nahi|koi farq nahi|(result|progress|farq) nahi( aa)?( raha| rahi| hua| ho raha)?|kuch nahi ho raha)\b/i;
+// No progress (as opposed to no motivation): a man gets QK's own line first, "Meri jaan, tu kar sakta hai".
+const NOPROG = /\b(no results|not seeing (any )?results|no progress|not progressing|nothing is working|stuck|plateau\w*|koi faida nahi|koi farq nahi|(result|progress|farq) nahi|kuch nahi ho raha)\b/i;
+export const noProgress = text => NOPROG.test(String(text || ''));
 export const isLow = text => LOW.test(String(text || ''));
 const LIFT = {
   en: n => [`Low days happen to everyone${n}. Don't wait to feel like it: do just 10 minutes today, and the motivation usually shows up once you've started.`,
@@ -308,23 +311,25 @@ const LIFT = {
     `Tum is se mushkil kaam kar chuke ho${n}. Aaj sirf 10 minute ke liye aa jao, bas itna hi kaam hai.`],
 };
 /** { body } when they sound demotivated, else null. o: { name, age, style } */
-export function motivateReply(text, { name = '', age = null, style = 'match' } = {}) {
+export function motivateReply(text, { name = '', age = null, style = 'match', sex = null } = {}) {
   const t = String(text || ''); if (!isLow(t) || needsQK(t)) return null;
   const L = langOf(t), lang = L === 'roman' || L === 'ur' ? 'roman' : 'en';
   const n = name ? `, ${name}` : '';
-  const sl = slang('lift', { lang: lang === 'roman' ? 'roman' : 'en', text: t, style, age });
-  const genz = lang === 'en' && sl && !/jigar|jigra|boss|yaar/i.test(sl);
+  const sx = sex === 'male' || sex === 'female' ? sex : null;
+  let sl = slang('lift', { lang: lang === 'roman' ? 'roman' : 'en', text: t, style, age, sex: sx });
+  const genz = !!sl && isGenZ(age) && lang === 'en' && style !== 'desi' && !CASUAL_RE.test(t);
+  if (sl && sx && noProgress(t)) sl = NO_PROGRESS_LINE[sx][genz ? 'genz' : 'roman'];
   const list = (genz ? LIFT.genz : LIFT[lang])(n);
   let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return { body: `${sl ? sl + ' ' : ''}${list[h % list.length]}` };
 }
 
 /** Muhammad's reply when the server isn't there to answer. { body, topic, forQK } */
-export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, style = 'match' } = {}) {
+export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match' } = {}) {
   const reason = needsQK(text);
   const k = knowledgeReply(text, { reason, last });
   if (k) return { body: k.body, topic: 'why', entry: k.entry };
-  const m = motivateReply(text, { name, age, style });
+  const m = motivateReply(text, { name, age, sex, style });
   if (m) return { body: m.body, topic: 'lift' };
   if (reason) return { body: handoverText(text, reason, coachName), topic: 'qk', forQK: reason };
   const lang = langOf(text) === 'roman' || langOf(text) === 'ur' ? 'roman' : 'en';

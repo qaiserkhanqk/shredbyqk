@@ -68,35 +68,48 @@ export const LANGS = ['en', 'ur', 'roman', 'hi'];
    NOTE for the product owner: phrases written by Claude; check they sound natural to your clients before launch. */
 const SLANG = {
   done: { roman: ['Kaam ho gaya, boss! 👍', 'Ho gaya, jigar.', 'Done hai, bhai.', 'Likh diya, tension na lo.'], ur: ['کام ہو گیا، باس! 👍', 'ہو گیا، جگر۔', 'لکھ دیا، ٹینشن نہ لو۔'], hi: ['काम हो गया, बॉस! 👍', 'हो गया, भाई।', 'लिख दिया, टेंशन मत लो।'] },
-  go: { roman: ['Chalo phir, shuru karte hain! 💪', 'Aaj phaad dena!', 'Ready ho jao, boss.'], ur: ['چلو پھر، شروع کرتے ہیں! 💪', 'آج پھاڑ دینا!'], hi: ['चलो फिर, शुरू करते हैं! 💪', 'आज धमाल करना है!'] },
-  lift: { roman: ['Oye jigar, sun.', 'Jigra rakh, yaar. 💪', 'Tension na le, boss.', 'Chal jigar, himmat na haar.'], ur: ['جگرا رکھ، یار۔ 💪', 'ٹینشن نہ لے، جگر۔'], hi: ['जिगरा रख, यार। 💪', 'टेंशन मत ले, भाई।'] },
-  win: { roman: ['Shabash, jigar! 🔥', 'Zabardast!', 'Kya baat hai, boss!'], ur: ['شاباش، جگر! 🔥', 'زبردست!', 'کیا بات ہے!'], hi: ['शाबाश! 🔥', 'ज़बरदस्त!', 'क्या बात है!'] },
+  go: { roman: ['Chalo phir, shuru karte hain! 💪', 'Aaj phaad dena!', 'Ready ho jao, boss.', 'Scene on hai! 🔥', 'Full josh, chalo!'], ur: ['چلو پھر، شروع کرتے ہیں! 💪', 'آج پھاڑ دینا!'], hi: ['चलो फिर, शुरू करते हैं! 💪', 'आज धमाल करना है!'] },
+  lift: { roman: ['Oye jigar, sun.', 'Jigra rakh, yaar. 💪', 'Tension na le, boss.', 'Chal jigar, himmat na haar.', 'Picture abhi baaki hai, mere dost. 🎬', 'Ab rukna nahi hai.', 'Jee jaan laga de, yaar.'], ur: ['جگرا رکھ، یار۔ 💪', 'ٹینشن نہ لے، جگر۔'], hi: ['जिगरा रख, यार। 💪', 'टेंशन मत ले, भाई।'] },
+  win: { roman: ['Shabash, jigar! 🔥', 'Zabardast!', 'Kya baat hai, boss!', 'Kamaal kar diya! 🔥', 'Chha gaye, boss!'], ur: ['شاباش، جگر! 🔥', 'زبردست!', 'کیا بات ہے!'], hi: ['शाबाश! 🔥', 'ज़बरदस्त!', 'क्या बात है!'] },
 };
+// Lines that only fit one sex (Urdu/Hindi verbs are gendered: "kar sakta" / "kar sakti"). Used only when the profile
+// says male or female; otherwise the neutral lines above. Product owner, 2026-12-03: men who see no progress get
+// "Meri jaan, tu kar sakta hai". Women get no "meri jaan" from a male-named coach (can read as flirting): check with QK.
+const SLANG_SEX = {
+  lift: { male: { roman: ['Meri jaan, tu kar sakta hai. 💪', 'Jigra rakh, sher. 🦁', 'Bhai tu legend hai, rukna nahi.'], ur: ['میری جان، تو کر سکتا ہے۔ 💪', 'جگرا رکھ، شیر۔ 🦁'], hi: ['मेरी जान, तू कर सकता है। 💪', 'जिगरा रख, शेर। 🦁'] },
+    female: { roman: ['Tu kar sakti hai, champ. 💪', 'Jigra rakh, sherni. 🦁', 'Tu queen hai, rukna nahi.'], ur: ['تو کر سکتی ہے، چیمپ۔ 💪', 'جگرا رکھ، شیرنی۔ 🦁'], hi: ['तू कर सकती है, चैंप। 💪', 'जिगरा रख, शेरनी। 🦁'] } },
+};
+/** The line a man who sees no progress gets first (product owner's own words), per language. */
+export const NO_PROGRESS_LINE = { male: { roman: 'Meri jaan, tu kar sakta hai. 💪', ur: 'میری جان، تو کر سکتا ہے۔ 💪', hi: 'मेरी जान, तू कर सकता है। 💪', genz: 'Trust the process, king. 👑' },
+  female: { roman: 'Tu kar sakti hai, champ. 💪', ur: 'تو کر سکتی ہے، چیمپ۔ 💪', hi: 'तू कर सकती है, चैंप। 💪', genz: 'Trust the process, queen. 👑' } };
 // Gen Z lines (product owner, 2026-11-29: "Gen Z slang should all be sent to Gen Z"). English only, and only for
 // clients aged 13 to 29 (born 1997 or later): nobody older ever gets one. Same moments as above, same styles
 // (Professional and Friendly switch them off). NOTE for the product owner: written by Claude from current usage;
 // have someone of that age check they sound natural before launch, and re-check yearly: slang dates fast.
 const GENZ = {
   done: ['Bet. Logged.', 'Say less. Done.', 'Logged. Easy W.', 'Done, no notes.'],
-  go: ['Lock in. 🔒', "Let's cook. 🔥", 'Main character session. Go.', 'Time to lock in, pookie.'],
-  lift: ['Not you doubting yourself rn. 😤', "Lowkey it's giving comeback arc.", 'You got this, no cap.', 'Main character energy, fr.'],
-  win: ['You ate that. 🔥', 'No cap, that was clean.', 'Big W.', 'Clock it. 💅', 'Proud of you, pookie.', 'That was elite, fr.'],
+  go: ['Lock in. 🔒', "Let's cook. 🔥", 'Main character session. Go.', 'Time to lock in, pookie.', 'Gym arc starts now.', "It's giving PR day."],
+  lift: ['Not you doubting yourself rn. 😤', "Lowkey it's giving comeback arc.", 'You got this, no cap.', 'Main character energy, fr.', "We're so back. 🔥", 'Gym arc loading…', 'Stay hard. 😤', 'Built different, fr.', 'Trust the process, no cap.'],
+  win: ['You ate that. 🔥', 'No cap, that was clean.', 'Big W.', 'Clock it. 💅', 'Proud of you, pookie.', 'That was elite, fr.', 'Ate and left no crumbs. 🔥', 'Slay. 💅'],
 };
+const GENZ_SEX = { lift: { male: ['Let him cook. 🔥', 'One more rep, king. 👑'], female: ['Let her cook. 🔥', 'One more rep, queen. 👑'] } };
 export const GENZ_MAX_AGE = 29, GENZ_MIN_AGE = 13;
 export const isGenZ = age => Number.isFinite(+age) && +age >= GENZ_MIN_AGE && +age <= GENZ_MAX_AGE;
-const CASUAL = /\b(bhai|bhae|yaar|yar|boss|bro|jani|jaani|jigar|scene|chal|chalo|acha|accha|haan|han ji|oye|paaji|pa ji)\b|یار|بھائی|جانی|भाई|यार/i;
+export const CASUAL = /\b(bhai|bhae|yaar|yar|boss|bro|jani|jaani|jigar|scene|chal|chalo|acha|accha|haan|han ji|oye|paaji|pa ji)\b|یار|بھائی|جانی|भाई|यार/i;
 export const STYLES = ['match', 'professional', 'friendly', 'desi'];
 /** A slang phrase for this moment, or '' (deterministic: the same message gets the same phrase). */
-export function slang(kind, { lang = 'en', text = '', style = 'match', age = null } = {}) {
+export function slang(kind, { lang = 'en', text = '', style = 'match', age = null, sex = null } = {}) {
   const set = SLANG[kind]; if (!set || style === 'professional' || style === 'friendly') return '';
   const casual = lang === 'roman' || CASUAL.test(String(text));
   // A Gen Z client writing plain English gets a Gen Z line; if they write in Roman Urdu or say bhai / yaar, the desi line wins.
   if (style !== 'desi' && !casual) {
     if (!isGenZ(age) || lang !== 'en') return '';
     let g = 0; for (const ch of String(text)) g = (g * 31 + ch.charCodeAt(0)) >>> 0;
-    return GENZ[kind][g % GENZ[kind].length];
+    const gl = [...GENZ[kind], ...(GENZ_SEX[kind]?.[sex] || [])];
+    return gl[g % gl.length];
   }
-  const list = set[lang === 'ur' || lang === 'hi' ? lang : 'roman'];
+  const L = lang === 'ur' || lang === 'hi' ? lang : 'roman';
+  const list = [...set[L], ...(SLANG_SEX[kind]?.[sex]?.[L] || [])];
   let h = 0; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return list[h % list.length];
 }
@@ -107,7 +120,7 @@ export const SLANG_KIND = { 'log-food': 'done', 'diet-plan': 'done', workout: 'g
 export function fixedLines() {
   const out = [];
   for (const [k, v] of Object.entries(P)) for (const lang of ['en', 'ur', 'hi']) { const t = v[lang]; if (typeof t === 'string' && t.trim().length >= 14) out.push({ text: t.trim(), lang, kind: 'muhammad' }); }
-  for (const list of Object.values(GENZ)) for (const t of list) out.push({ text: t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim(), lang: 'en', kind: 'slang' });
-  for (const set of Object.values(SLANG)) for (const lang of ['roman', 'ur', 'hi']) for (const t of set[lang] || []) out.push({ text: t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim(), lang: lang === 'roman' ? 'ur' : lang, kind: 'slang' });
+  for (const list of [...Object.values(GENZ), ...Object.values(GENZ_SEX).flatMap(Object.values)]) for (const t of list) out.push({ text: t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim(), lang: 'en', kind: 'slang' });
+  for (const set of [...Object.values(SLANG), ...Object.values(SLANG_SEX).flatMap(Object.values)]) for (const lang of ['roman', 'ur', 'hi']) for (const t of set[lang] || []) out.push({ text: t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim(), lang: lang === 'roman' ? 'ur' : lang, kind: 'slang' });
   return out;
 }

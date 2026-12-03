@@ -3,7 +3,7 @@
 // Run: node tests/knowledge.test.mjs
 import fs from 'node:fs';
 import { KNOWLEDGE, LEAKS, entry, rank, asksWhy, redFlag, grounding } from '../js/knowledge.js';
-import { offlineReply, knowledgeReply, needsQK, buildPrompt, motivateReply, isLow } from '../js/chatbot.js';
+import { offlineReply, knowledgeReply, needsQK, buildPrompt, motivateReply, isLow, noProgress } from '../js/chatbot.js';
 import * as N from '../js/nutrition.js';
 import { RULES as RUN } from '../js/running.js';
 import { DELOAD } from '../js/periodise.js';
@@ -123,7 +123,7 @@ check('asksWhy spots why / evidence / what is', ['why?', 'whats the evidence', '
 const low = ['I feel so demotivated', 'I want to give up', 'not seeing any results, what is the point', 'yaar bilkul mann nahi kar raha', 'gym chhor dun kya', 'I fell off this month', 'feeling lazy today'];
 check('demotivation is spotted (English and Roman Urdu)', low.every(isLow) && !isLow('log 2 roti') && !isLow('what is MD-1?'));
 const genz = motivateReply('I feel so demotivated', { name: 'Ali', age: 21 }).body;
-check('a Gen Z client gets a Gen Z line and one small step', /no cap|comeback arc|main character|doubting yourself/i.test(genz) && /10 minutes|one small session/i.test(genz), genz);
+check('a Gen Z client gets a Gen Z line and one small step', /no cap|comeback arc|main character|doubting yourself|so back|gym arc|stay hard|built different|trust the process/i.test(genz) && /10 minutes|one small session/i.test(genz), genz);
 const desi = motivateReply('yaar bilkul mann nahi kar raha gym jane ka', { name: 'Ali' }).body;
 check('Roman Urdu gets the desi line (jigar / jigra rakh) in Roman Urdu', /jigar|jigra|boss/i.test(desi) && /10 minute|session/i.test(desi), desi);
 const older = motivateReply('I feel so demotivated', { name: 'Ali', age: 45 }).body;
@@ -131,6 +131,13 @@ check('over 30, plain English: warm, no Gen Z slang', !/no cap|fr\b|pookie|arc/i
 check('style Professional: no slang at all', !/jigar|jigra|no cap|boss/i.test(motivateReply('yaar mann nahi kar raha', { style: 'professional', age: 20 }).body));
 check('never guilt or fear', low.every(q => !/lazy|should be ashamed|disappoint|fat|you failed|no excuses/i.test(motivateReply(q, { age: 20 })?.body || 'x') || /feeling lazy/.test(q)));
 check('feeling unsafe still goes to QK with the emergency line, never a pep talk', !motivateReply('I want to give up on life, I want to die') && /emergency/.test(offlineReply('I want to give up on life, I want to die').body));
+check('no progress is spotted (English and Roman Urdu)', ['no progress', 'stuck at the same weight', 'koi farq nahi para', 'yaar progress nahi ho raha'].every(q => noProgress(q) && isLow(q)) && !noProgress('mann nahi kar raha'));
+check('a man with no progress gets "Meri jaan, tu kar sakta hai"', /^Meri jaan, tu kar sakta hai/.test(motivateReply('yaar koi progress nahi ho raha', { sex: 'male' }).body));
+check('offline path passes sex through too', /^Meri jaan/.test(offlineReply('bhai koi farq nahi para', { sex: 'male' }).body));
+check('a woman gets "tu kar sakti hai", never "meri jaan"', ['yaar koi progress nahi ho raha', 'bhai mann nahi kar raha', 'yaar chhor dun kya'].every(q => !/meri jaan|sakta\b|sher\b|king/i.test(motivateReply(q, { sex: 'female' }).body)) && /kar sakti hai/.test(motivateReply('yaar koi progress nahi ho raha', { sex: 'female' }).body));
+check('Gen Z man / woman with no progress: king / queen', /king/.test(motivateReply('no progress, so stuck', { sex: 'male', age: 22 }).body) && /queen/.test(motivateReply('no progress, so stuck', { sex: 'female', age: 22 }).body));
+check('sex unknown: neutral lines only', !/meri jaan|sakta|sakti|king|queen|sher/i.test(motivateReply('yaar koi progress nahi ho raha').body));
+check('the "no progress" line still respects Professional style', !/meri jaan/i.test(motivateReply('yaar koi progress nahi ho raha', { sex: 'male', style: 'professional' }).body));
 check('offline reply uses it', offlineReply('I want to give up', { age: 22 }).topic === 'lift');
 check('the online model is told to be a friend and use their slang', /Be their friend/.test(buildPrompt({ history: [] }).system) && /jigra rakh/.test(buildPrompt({ history: [] }).system));
 
