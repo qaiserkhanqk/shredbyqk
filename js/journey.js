@@ -14,11 +14,11 @@
 // active, 10,000+ active, 12,500+ highly active. "On the go" (15,000+) is the product owner's top band for people
 // who walk all day for work. `mid` is the band's typical daily steps, used for energy.
 export const STEP_BANDS = Object.freeze([
-  { id: 'sitting', label: 'Mostly sitting', sub: 'Under 5,000 steps a day. Desk job, driving, studying', mid: 3500 },
-  { id: 'light', label: 'Lightly active', sub: '5,000 to 7,500 steps. Some walking, errands, housework', mid: 6250 },
-  { id: 'active', label: 'Active', sub: '7,500 to 10,000 steps. On your feet a fair bit: teacher, shop, nurse', mid: 8750 },
-  { id: 'very', label: 'Very active', sub: '10,000 to 15,000 steps. Walking a lot most days, or a physical job', mid: 12500 },
-  { id: 'onthego', label: 'On the go', sub: '15,000+ steps. On your feet all day: delivery, waiting tables, building sites', mid: 17500 },
+  { id: 'sitting', label: 'Mostly sitting', sub: 'Under 5,000 steps · desk job, driving', mid: 3500 },
+  { id: 'light', label: 'Lightly active', sub: '5,000–7,500 steps · errands, housework', mid: 6250 },
+  { id: 'active', label: 'Active', sub: '7,500–10,000 steps · teacher, nurse', mid: 8750 },
+  { id: 'very', label: 'Very active', sub: '10,000–15,000 steps · physical job', mid: 12500 },
+  { id: 'onthego', label: 'On the go', sub: '15,000+ steps · on your feet all day', mid: 17500 },
 ]);
 // "Not sure" counts as lightly active: a middle guess that the two-weekly check-ins correct (js/adapt.js).
 export const NOT_SURE_BAND = 'light';
@@ -51,10 +51,10 @@ export const emailOk = e => !e || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e)
 // focus: the value the rest of the app already uses (S.profile.focus). Wording says what each area does; nothing
 // here claims to treat or cure a condition (CLAUDE.md, health-claims rule).
 export const AREAS = Object.freeze([
-  { id: 'physical', focus: 'train', label: 'Physical health', sub: 'Lose fat, build muscle, get stronger. Workouts with live form coaching and food tracking' },
+  { id: 'physical', focus: 'train', label: 'Physical health', sub: 'Lose fat, build muscle, get stronger' },
   { id: 'mental', focus: 'calm', label: 'Mainly mind and sleep', sub: 'Calm, sleep, focus and brain training first' },
-  { id: 'rehab', focus: 'recover', label: 'Injury rehab', sub: 'A step-by-step plan for a pain or injury, with safety checks first' },
-  { id: 'performance', focus: 'athlete', label: 'Professional athlete', sub: 'Your sport and position, quick tests, and a programme for your season' },
+  { id: 'rehab', focus: 'recover', label: 'Injury rehab', sub: 'A safe, step-by-step plan for pain or injury' },
+  { id: 'performance', focus: 'athlete', label: 'Professional athlete', sub: 'A programme for your sport and position' },
 ]);
 export const PHYSICAL_GOALS = Object.freeze([
   { goal: 'lose', label: 'Fat loss', sub: 'Lose fat, keep your muscle' },

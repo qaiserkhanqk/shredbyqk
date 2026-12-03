@@ -32,7 +32,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/favicon|fonts\.g|everyayah\.com/.test(m.text() + ' ' + (m.location() && m.location().url || '')) && errs.push(m.text())); // everyayah.com: outside recitation host, can drop connections; the app falls back
   // Centre an element before tapping it, so the fixed tab bar never covers it.
-  const tap = async sel => { await p.$eval(sel, el => el.scrollIntoView({ block: 'center' })); await p.click(sel); };
+  const tap = async sel => { await p.$eval(sel, el => { for (let d = el.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; el.scrollIntoView({ block: 'center' }); }); await p.click(sel); };
   const go = async id => {
     if (id === 'body') { await go('today'); await p.click('#today [data-go=body]'); }
     else if (['gait', 'scan', 'rehab', 'calm', 'vitals', 'reader'].includes(id)) { await go('body'); await p.evaluate(() => { const m = document.querySelector('#toolsMore'); if (m && m.getAttribute('aria-expanded') === 'false') m.click(); }); await p.click(`#body [data-go=${id}]`); }
@@ -544,6 +544,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('tracker: picking the 3 followed balls gives a tracking level', /Tracking level \d+/.test(await p.textContent('#tkEnd')) && /1 of 1 rounds perfect/.test(await p.textContent('#tkEnd')));
   await p.click('#tkFin');
   // Reaction and attention lab (2026-11-29): six tasks in their own list, shortened for the test. Mind tools: worry time, grounding.
+  await p.evaluate(() => document.querySelectorAll('#brain details.fold').forEach(d => d.open = true)); 
   check('brain lab: six tasks listed apart from the seven game cards, each with a tap target of 44 px or more', (await p.$$('#labGames [data-brain]')).length === 6 && (await p.$$eval('#labGames [data-brain]', els => els.every(el => el.getBoundingClientRect().height >= 44))) && (await p.$$('.game-card')).length === 7);
   await p.evaluate(() => { window.__shredLabTrials = 3; window.__shredLabMaxWait = 250; window.__shredPvtSeconds = 2; window.__shredEdgeSeconds = 3; window.__shredNbackBlocks = 1; });
   await tap('[data-brain=pvt]');
@@ -554,6 +555,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.waitForSelector('#pvFin', { timeout: 15000 });
   check('alertness check: result shows median, lapses and false starts, and is saved', /Median \d+ ms/.test(await p.textContent('#pvEnd')) && /Lapses \(slower than 500 ms\)/.test(await p.textContent('#pvEnd')) && /False starts/.test(await p.textContent('#pvEnd')) && /sensitive to sleep loss/.test(await p.textContent('#pvEnd')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).brain.games.some(g => g.game === 'pvt' && g.median > 0 && g.falseStarts >= 1)), await p.textContent('#pvEnd'));
   await p.click('#pvFin');
+  await p.evaluate(() => document.querySelectorAll('#brain details.fold').forEach(d => d.open = true)); 
   check('brain lab: the tile shows the last alertness result', /Last: median \d+ ms/.test(await p.textContent('#labGames [data-brain=pvt]')));
   await tap('[data-brain=gonogo]'); await p.click('#gnPad');
   for (let i = 0; i < 3; i++) { await p.waitForSelector('#gnLight.go, #gnLight.stop', { timeout: 8000 }); if (await p.$('#gnLight.go')) { await p.waitForTimeout(120); await p.click('#gnPad'); } await p.waitForSelector('#gnLight.idle, #gnFin', { timeout: 8000 }); }
@@ -613,6 +615,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const due = await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); for (const c of Object.values(S.brain.quran)) c.due = Date.now() - 1000; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); return Object.keys(S.brain.quran).length; });
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today'); await tap('#today [data-go=brain]'); await p.waitForTimeout(400);
   check('brain: due verses become the next step', new RegExp(`Review ${due} verse`).test(await p.textContent('.next-brain')), await p.textContent('.next-brain'));
+  await p.evaluate(() => document.querySelectorAll('#brain details.fold').forEach(d => d.open = true)); 
   await tap('[data-brain="lesson:plastic"]'); await p.click('[data-q="1"]');
   check('lesson: quiz marks the right answer', await p.isVisible('#lqBox .right'));
   await p.click('#lsDone');

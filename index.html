@@ -1075,9 +1075,9 @@
   </div>
   <div class="ob" id="obBody" hidden>
     <h2 class="display h2">Your height and weight</h2>
-    <p class="note" style="margin:0">QK uses these to work out how much you should eat.</p>
+    <p class="note" style="margin:0">Sets your daily food targets.</p>
     <label class="field">Where do you live?<select id="obCountry" aria-describedby="obCountryWhy"></select></label>
-    <p class="note" id="obCountryWhy" style="margin:0">So your food plan uses what you can buy there.</p>
+    <p class="note" id="obCountryWhy" style="margin:0" hidden>So your food plan uses what you can buy there.</p>
     <div class="ob-unit"><b>Height</b><span class="ob-seg" role="group" aria-label="Height unit"><button type="button" data-hu="cm" class="on" aria-pressed="true">cm</button><button type="button" data-hu="ftin" aria-pressed="false">ft + in</button></span></div>
     <div class="ob-row" id="obHcm"><label class="field">cm<input id="obHeightCm" type="number" inputmode="decimal" min="120" max="230" placeholder="e.g. 175"></label></div>
     <div class="ob-row" id="obHft" hidden><label class="field">ft<input id="obHeightFt" type="number" inputmode="numeric" min="3" max="7" placeholder="5"></label><label class="field">in<input id="obHeightIn" type="number" inputmode="numeric" min="0" max="11" placeholder="9"></label></div>
@@ -1089,17 +1089,17 @@
   </div>
   <div class="ob" id="obActivity" hidden>
     <h2 class="display h2">How active is a normal day?</h2>
-    <p class="note" style="margin:0">Not counting workouts. Just your everyday walking and moving.</p>
+    <p class="note" style="margin:0">Not counting workouts.</p>
     <div class="ob-pick" id="obSteps" role="group" aria-label="How active is a normal day?"></div>
   </div>
   <div class="ob" id="ob2" hidden>
     <h2 class="display h2">What's your main focus?</h2>
-    <p class="note" style="margin:0">You still get training, food and mind support. This decides what comes first.</p>
+    <p class="note" style="margin:0">This decides what comes first. You still get everything.</p>
     <div class="ob-pick" id="obAreas" role="group" aria-label="What's your main focus?"></div>
   </div>
   <div class="ob" id="obGoal" hidden>
     <h2 class="display h2">What's your goal?</h2>
-    <p class="note" style="margin:0">QK picks your program. You can change it any time on the Training tab.</p>
+    <p class="note" style="margin:0">You can change it any time.</p>
     <div class="ob-pick ob-goals" id="obGoals" role="group" aria-label="What's your goal?"></div>
   </div>
   <div class="ob" id="obSport" hidden>
@@ -1119,7 +1119,7 @@
   </div>
   <div class="ob" id="obMind" hidden>
     <h2 class="display h2">Sleep and stress</h2>
-    <p class="note" style="margin:0">Be honest: it shapes your plan, and Muhammad checks in on both.</p>
+    <p class="note" style="margin:0">It shapes your plan.</p>
     <div class="about-q"><b>How well do you sleep?</b><span class="muted small">1 = badly, 10 = great</span><div class="ob-scale" id="obSleep" role="group" aria-label="How well do you sleep, 1 to 10"></div></div>
     <div class="about-q"><b>How stressed do you feel?</b><span class="muted small">1 = calm, 10 = very stressed</span><div class="ob-scale" id="obStress" role="group" aria-label="How stressed do you feel, 1 to 10"></div></div>
     <button class="cta" type="button" id="obMindNext">Next</button>
@@ -1138,7 +1138,7 @@
     <button class="cta" type="button" id="obDone">Start</button>
     <button class="linkbtn" type="button" id="obSkip">Skip for now</button>
   </div>
-  <p class="note">Camera footage is analysed on your phone and never uploaded.</p>
+  <p class="note" id="obPrivacy">Camera footage is analysed on your phone and never uploaded.</p>
 </div>
 
 <div class="sheet-wrap" id="foodSheet" hidden>

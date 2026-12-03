@@ -121,7 +121,7 @@ export async function renderBrain() {
     <div class="card brain-score ${bd.id}">
       <div class="bs-top">${ring(sc.score, bd.id)}<div><span class="eyebrow">Brain score · last 7 days</span><b class="bs-band">${esc(sc.score == null ? 'Not started' : bd.label)}</b><p class="small muted" style="margin:4px 0 0">${esc(sc.fix)}</p></div></div>
       <div class="bs-pills">${['move', 'sleep', 'calm', 'drill', 'learn'].map(pill).join('')}</div>
-      <p class="muted small" style="margin:0">It scores the habits that protect your brain, not game points: exercise counts most.</p>
+      <p class="muted small" style="margin:0">Scores habits, not game points. Exercise counts most.</p>
     </div>
     <div class="card stack next-brain">
       <span class="eyebrow">Your brain step today</span>
@@ -132,14 +132,14 @@ export async function renderBrain() {
     <div class="card stack">
       <div class="card-head"><b>Speed training plan</b><span class="muted small">${prog.phase === 'block' ? 'First block' : prog.phase === 'booster' ? 'Booster' : 'Kept up'}</span></div>
       ${dots}
-      <p class="small muted" style="margin:0">${prog.phase === 'maintain' ? `Block done. Your next booster starts ${new Date(prog.nextAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. Play any time for fun.` : prog.phase === 'block' ? `${prog.done} of 10 sessions. Aim for 2–3 a week. In the ACTIVE trial (adults 65+), only speed training with booster sessions was linked to fewer dementia diagnoses, so you'll get a short booster every 3 months.` : `${prog.done} of 4 booster sessions. In ACTIVE (adults 65+), only the group that did boosters showed the link to fewer dementia diagnoses.`}</p>
+      <p class="small muted" style="margin:0">${prog.phase === 'maintain' ? `Block done. Your next booster starts ${new Date(prog.nextAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. Play any time for fun.` : prog.phase === 'block' ? `${prog.done} of 10 sessions · 2–3 a week, then a short booster every 3 months.` : `${prog.done} of 4 booster sessions.`}</p>
     </div>
     <div id="brainGames"><div class="card-head" style="padding:0 4px"><b>Brain games</b><span class="muted small">tap to play</span></div>
       <div class="game-grid">${B.GAMES.filter(g => !g.reflex).map(g => card(g)).join('')}</div></div>
     <div id="reflexGames"><div class="card-head" style="padding:0 4px"><b>Reflex games</b><span class="muted small">reaction drills</span></div>
       <div class="game-grid">${B.GAMES.filter(g => g.reflex).map(g => card(g)).join('')}</div></div>
-    <div id="labGames" class="stack"><div class="card-head" style="padding:0 4px"><b>Reaction and attention lab</b><span class="muted small">each trains or measures one task</span></div>
-      ${B.LAB.map(labTile).join('')}</div>
+    <details class="card fold" id="labFold"><summary><b>Reaction and attention lab</b> <span class="muted small">${B.LAB.length} tasks</span></summary>
+      <div id="labGames" class="stack" style="margin-top:10px">${B.LAB.map(labTile).join('')}</div></details>
     <div id="sportReact" class="stack" ${ctx.S.athlete || ctx.S.profile?.area === 'performance' ? '' : 'hidden'}><div class="card-head" style="padding:0 4px"><b>React faster in your sport</b><span class="muted small">the part that carries over</span></div>
       <button type="button" class="tile" data-brain="drills"><span class="tile-ic">⚡</span><span><b>On-field reaction drills</b><span>${ctx.S.athlete?.sport ? 'Picked for your sport. A partner or a ball gives the signal.' : 'With a partner or a ball. Choose your sport in Train for your own list.'}</span></span></button>
       ${RP.clipsFor(ctx.S.athlete?.sport || '').length ? `<button type="button" class="tile" data-brain="readplay"><span class="tile-ic">🎬</span><span><b>Read the play</b><span>The clip stops before the key moment. Where is it going?</span></span></button>` : ''}</div>
@@ -153,8 +153,8 @@ export async function renderBrain() {
     <button type="button" class="tile" data-go="reader"><span class="tile-ic quran-ic">${QURAN_IC}</span><span><b>Read the Quran</b><span>All 114 surahs with translation and recitation.${ctx.S.reader?.last ? ` Continue: ${esc(ctx.S.reader.last.name)} ${ctx.S.reader.last.a}.` : ''}</span></span></button>
     <button type="button" class="tile" data-go="calm"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><span><b>Calm: Sukoon</b><span>Slow breathing, a recitation and a dua. Stress is what steals your focus.</span></span></button>
     ${lq.recall.length ? `<div class="card stack recall"><span class="eyebrow">Quick recall</span><p style="margin:0">Remember <b>${esc(lq.recall[0].title.toLowerCase())}</b>? Answering from memory makes it stick.</p><button class="ghost" type="button" data-brain="recall:${lq.recall[0].id}">Answer one question</button></div>` : ''}
-    <div class="card stack"><div class="card-head"><b>Learn your brain</b><span class="muted small">${lq.read} of ${B.LESSONS.length} read</span></div>
-      <div class="list">${B.LESSONS.map((l, i) => `<button type="button" class="row lesson-row ${b.lessons[l.id] ? 'read' : ''} ${lq.next?.id === l.id ? 'next' : ''}" data-brain="lesson:${l.id}"><span class="ln num">${b.lessons[l.id] ? '✓' : i + 1}</span><div><b>${esc(l.title)}</b></div><span class="r">${l.mins} min</span></button>`).join('')}</div></div>
+    <details class="card fold" id="lessonFold"><summary><b>Learn your brain</b> <span class="muted small">${lq.read} of ${B.LESSONS.length} read</span></summary>
+      <div class="list" style="margin-top:10px">${B.LESSONS.map((l, i) => `<button type="button" class="row lesson-row ${b.lessons[l.id] ? 'read' : ''} ${lq.next?.id === l.id ? 'next' : ''}" data-brain="lesson:${l.id}"><span class="ln num">${b.lessons[l.id] ? '✓' : i + 1}</span><div><b>${esc(l.title)}</b></div><span class="r">${l.mins} min</span></button>`).join('')}</div></details>
     <details class="card"><summary><b>What's proven, and what isn't</b></summary><div class="stack small" style="margin-top:10px">
       <p style="margin:0"><b>Strongest:</b> regular exercise, good sleep, treating hearing loss, blood pressure and cholesterol, not smoking, and staying social. The Lancet Commission (2024) links 14 such factors to about 45% of dementia cases.</p>
       <p style="margin:0"><b>Speed Flash:</b> modelled on the speed training in the ACTIVE trial of adults 65 and over, where 10 sessions plus boosters were linked to about 25% fewer dementia diagnoses 20 years later. The trial did not test younger adults. Speed Flash is our own version, not the study's software.</p>

@@ -3557,12 +3557,12 @@ const ageBandOf = a => (a >= 18 ? '18+' : a > 0 ? 'under18' : undefined);
 function renderAbout() {
   about.age = ageBandOf(about.years);
   const r = personalise({ gender: about.gender, age: about.age, periods: about.periods, notNow: about.notNow });
-  $('#aboutYou').innerHTML = `<div class="about-q"><b>Which best describes you?</b><span class="muted small">It lets the app show you only what's relevant.</span>${chips('gender', GENDERS)}</div>
+  $('#aboutYou').innerHTML = `<div class="about-q"><b>Which best describes you?</b>${chips('gender', GENDERS)}</div>
     <label class="field about-q" id="aboutAge"><b>How old are you?</b><input id="aboutYears" type="number" inputmode="numeric" min="13" max="99" placeholder="e.g. 30" value="${about.years || ''}"></label>
     <div class="about-q" id="aboutPeriods" ${r.ask.periods ? '' : 'hidden'}><b>Would you like to track your periods?</b>${chips('periods', PERIODS)}</div>
     <div class="about-q" id="aboutNotNow" ${r.ask.notNow ? '' : 'hidden'}><b>Which applies to you?</b>${chips('notNow', NOT_NOW)}</div>
     <p class="note" id="aboutNote" ${r.note ? '' : 'hidden'}>${esc(r.note || '')}</p>
-    <p class="note">Your answers stay on this phone. You can change this any time in Me &gt; Profile.</p>`;
+    <p class="note">Stays on this phone. Change it any time.</p>`;
   $('#aboutYears').onchange = e => { const v = Math.round(+e.target.value); about.years = v >= 13 && v <= 99 ? v : undefined; delete about.periods; delete about.notNow; renderAbout(); };
 }
 $('#aboutYou').onclick = e => {
@@ -3618,7 +3618,7 @@ const obStep = n => {
   // Step counter: physical health has one more question (the goal).
   // Each branch has its own questions: physical health the goal, athletes their sport and position, rehab the injury.
   const order = OB_STEPS.filter(x => (x !== 'obGoal' || !obArea || obArea === 'physical') && (!['obSport', 'obRole'].includes(x) || obArea === 'performance') && (x !== 'obInjury' || obArea === 'rehab')), i = order.indexOf(id);
-  $('#obProgress').hidden = id === 'ob1';
+  $('#obProgress').hidden = id === 'ob1'; if ($('#obPrivacy')) $('#obPrivacy').hidden = id !== 'ob1';
   $('#obStepText').textContent = id === 'ob3' ? 'Last step' : `Step ${i + 1} of ${order.length}`;
   $('#obBar').style.width = `${Math.round((i + 1) / order.length * 100)}%`;
   $('#welcome').scrollTo?.(0, 0);
@@ -3706,7 +3706,7 @@ $('#obBodyNext').onclick = () => {
 $('#obBodySkip').onclick = () => { drawObSteps(); obStep('obActivity'); };
 function drawObSteps() {
   $('#obSteps').innerHTML = journey.STEP_BANDS.map(s => `<button type="button" data-steps="${s.id}"><b>${esc(s.label)}</b><span>${esc(s.sub)}</span></button>`).join('')
-    + `<button type="button" class="ob-notsure" data-steps="${journey.NOT_SURE_BAND}" data-notsure="1"><b>Not sure</b><span>QK starts in the middle and adjusts from your weigh-ins</span></button>`;
+    + `<button type="button" class="ob-notsure" data-steps="${journey.NOT_SURE_BAND}" data-notsure="1"><b>Not sure</b><span>QK starts in the middle and adjusts</span></button>`;
 }
 $('#obSteps').onclick = e => {
   const b = e.target.closest('[data-steps]'); if (!b) return;
