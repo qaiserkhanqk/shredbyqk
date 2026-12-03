@@ -92,6 +92,8 @@ export function profileBrief(p = {}, extra = {}) {
   if (f.checkin?.last) lines.push(`Last check-in (${f.checkin.last.day}): ${f.checkin.last.choice || ''}${f.checkin.last.delta ? ` calories ${f.checkin.last.delta > 0 ? '+' : ''}${f.checkin.last.delta}` : ''}`);
   if (f.checkin?.stepGoal) lines.push(`Step goal: ${n(f.checkin.stepGoal)} a day`);
   if (p.next_checkin) lines.push(`Next weigh-in check-in: ${p.next_checkin}`);
+  if (f.phase?.id === 'break') lines.push(`On a diet break (day ${n(f.phase.day)} of ${n(f.phase.days)}), eating about ${n(f.phase.kcal)} kcal at maintenance; the scale rising 0.5–1.5 kg is expected water`);
+  else if (f.phase?.id === 'cut') lines.push(`Cutting for ${n(f.phase.weeks)} weeks`);
   const plan = p.diet_plan;
   if (plan?.meals?.length) lines.push(`Diet plan: ${plan.meals.map(m => `${m.name}: ${(m.options?.[0]?.items || []).slice(0, 4).map(i => `${i.amount ?? ''} ${i.name || i.id}`.trim()).join(', ')}`).join(' | ')}`);
   const sc = p.scores;

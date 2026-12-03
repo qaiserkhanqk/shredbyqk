@@ -3,6 +3,7 @@
 // sees only their own rows, a coach only their clients'. Photos are never sent.
 import { dayKey, weekReport } from './weekly.js';
 import { readSignals } from './signals.js';
+import { phaseOf, intervalOf } from './phase.js';
 
 const r = v => Math.round(v || 0);
 
@@ -28,6 +29,7 @@ export function foodWeekSummary(S, now = Date.now()) {
   const rep = weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile || {}, rehab: !!S.rehab?.active, now });
   return {
     at: new Date(now).toISOString(), logged: rep.logged, enough: rep.enough,
+    phase: { ...phaseOf(S.profile || {}, f.adapt || {}, weights, now), every: intervalOf(S.profile || {}, f.adapt || {}), breaks: (f.adapt?.breaks || []).length },
     kcal: r(rep.avg.kcal), protein: r(rep.avg.protein), vegFruit: r(rep.avg.vegFruit), water: rep.water.avg == null ? null : Math.round(rep.water.avg * 10) / 10, steps: rep.steps,
     target: rep.target ? { kcal: rep.target.kcal, protein: rep.target.protein } : null,
     weightPerWeek: rep.trend ? Math.round(rep.trend.perWeek * 100) / 100 : null, maintenance: rep.maintenance || null,
@@ -57,7 +59,7 @@ export function foodCard(week, rows = [], now = Date.now()) {
     daysLogged: recent.length, avgKcal: recent.length ? r(recent.reduce((a, x) => a + x.kcal, 0) / recent.length) : null,
     avgProtein: recent.length ? r(recent.reduce((a, x) => a + x.protein, 0) / recent.length) : null,
     target: week?.target || null, focus: week?.focus || [], wins: week?.wins || [], weightPerWeek: week?.weightPerWeek ?? null,
-    maintenance: week?.maintenance ?? null, lastDay: last, plan: week?.plan || null, checkin: week?.checkin || null, signals: week?.signals || null,
+    maintenance: week?.maintenance ?? null, lastDay: last, plan: week?.plan || null, checkin: week?.checkin || null, signals: week?.signals || null, phase: week?.phase || null,
   };
 }
 
