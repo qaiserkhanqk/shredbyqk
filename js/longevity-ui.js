@@ -8,7 +8,8 @@ let X = null, openTest = null, reading = null; // reading: { found, unreadable, 
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
-const store = () => (X.S.longevity ||= { tests: [], bloods: [] });
+// Other screens also write here (bloodSnooze, lastReportAt), so make sure both lists exist before pushing to them.
+const store = () => { const s = (X.S.longevity ||= {}); s.tests ||= []; s.bloods ||= []; return s; };
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Everything the score uses, from what the app already knows plus the tests logged here. */
