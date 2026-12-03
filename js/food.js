@@ -9,7 +9,8 @@
 import * as N from './nutrition.js';
 import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal } from './foodphoto.js';
 import { searchPlaces, allPlaces, itemNutrition, suggestDish } from './menus.js';
-import { weekReport, reportText, waterGoal, dayKey } from './weekly.js';
+import { weekReport, reportText, waterGoal, dayKey, weightTrend } from './weekly.js';
+import { breakAdvice, breakCheckin, withBreak, startBreak, endBreak, tick as phaseTick, learn as phaseLearn, activeBreak, weeksCutting, trendWeights, BREAK_WHY } from './phase.js';
 import { parseMeal, looksLikeMeal, bestTranscript } from './foodtext.js';
 import { askText } from './foodphoto.js';
 import { lookupBarcode, loadSaved, canScan, scanFrom } from './barcode.js';
@@ -108,6 +109,15 @@ export function initFood(c) {
   if (canSyncSteps()) syncSteps(F().steps).then(n => { if (n) { ctx.persist(); renderFood(); } }).catch(() => {});
   $('#foodToday').onclick = e => {
     if (e.target.closest('#stepsSync')) { syncSteps(F().steps).then(() => { ctx.persist(); renderFood(); }).catch(() => ctx.toast('Allow Shred to read steps in your health app')); return; }
+    const bk = e.target.closest('[data-brk]');
+    if (bk) {
+      const a = bk.dataset.brk;
+      if (a === 'start') { const adv = breakNow(); return beginBreak(adv.weeks || 1, adv.kcal); }
+      if (a === 'later') { adaptState().breakSnoozeUntil = Date.now() + 14 * 864e5; ctx.persist(); ctx.toast('OK. QK will check again in two weeks.'); return renderFood(); }
+      if (a === 'end' && (typeof confirm !== 'function' || confirm('End the diet break now and go back to your cut?'))) { endBreak({ profile: ctx.S.profile, adapt: adaptState() }); ctx.persist(); ctx.toast(`Back to ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day`); return renderFood(); }
+      if (a === 'why') { const w = bk.closest('.checkin')?.querySelector('[data-brk-why]'); if (w) { w.hidden = !w.hidden; bk.setAttribute('aria-expanded', String(!w.hidden)); } return; }
+      return;
+    }
     const pi = e.target.closest('[data-pidea]');
     if (pi) { const i = PROTEIN_BY_ID[pi.dataset.pidea]; if (i) { addEntry(i.ref, { ...defaultOpts(i.ref), ...i.opts }, 'idea'); renderFood(); ctx.toast(`${i.label} added`); } return; }
     const w = e.target.closest('[data-water]');
@@ -151,11 +161,13 @@ export function initFood(c) {
   const pl = $('#tPlate'); pl.value = F().plateCm || ''; pl.onchange = () => { F().plateCm = pl.value; ctx.persist(); };
   const ct = $('#tCity'); ct.value = F().city || ''; ct.onchange = () => { F().city = ct.value; ctx.persist(); };
   if (p.trainDays == null && ctx.S.plan?.days?.length) p.trainDays = ctx.S.plan.days.length; // from the training plan picked at sign-up
-  for (const [id, key] of [['#tWeight', 'weightKg'], ['#tAge', 'age'], ['#tGoal', 'dietGoal'], ['#tJob', 'job'], ['#tTrain', 'trainDays'], ['#tNotify', 'notify']]) {
+  for (const [id, key] of [['#tWeight', 'weightKg'], ['#tAge', 'age'], ['#tGoal', 'dietGoal'], ['#tJob', 'job'], ['#tTrain', 'trainDays'], ['#tNotify', 'notify'], ['#tBreaks', 'breakMode']]) {
     const el = $(id); el.value = key === 'dietGoal' ? N.dietGoal(p) : p[key] ?? el.value;
     el.onchange = () => {
       // A new goal starts fresh: check-in calorie changes were for the old goal.
       if (key === 'dietGoal' && p.dietGoal !== el.value && +p.kcalAdjust) { p.kcalAdjust = 0; adaptState().lastAt = Date.now(); ctx.toast('New goal: QK reset your check-in changes'); }
+      // A new cut starts its own clock for diet breaks; leaving the cut ends any break.
+      if (key === 'dietGoal' && p.dietGoal !== el.value) { if (el.value === 'lose') adaptState().cutStart = Date.now(); if (p.dietBreak) endBreak({ profile: p, adapt: adaptState() }); }
       p[key] = el.value; ctx.persist(); renderFood();
     };
   }
@@ -163,6 +175,8 @@ export function initFood(c) {
 
 /* ---------- Today ---------- */
 export function renderFood() {
+  if (phaseTick({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S) }) === 'ended') { ctx.persist(); setTimeout(() => ctx.toast(`Diet break done. Back to ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day: let's go.`), 300); }
+  learnFromBreak();
   const p = ctx.S.profile, t = N.targets(p), d = N.dayTotals(F().log, viewT()), today = viewDays === 0;
   const fibre = d.items.reduce((a, e) => a + fibreOf(e), 0), pn = today && t ? proteinNudge(t.protein - d.protein, Date.now(), F().noIdeas || []) : null;
   const bar = (label, v, goal, unit) => {
@@ -190,6 +204,7 @@ export function renderFood() {
       ${canSyncSteps() ? `<div class="water-btns"><b class="num">${fmt(F().steps[dayKey(Date.now())] || 0)}</b><button type="button" class="ghost" id="stepsSync">Sync</button></div>`
         : `<input id="stepsToday" type="number" inputmode="numeric" placeholder="e.g. 6500" value="${F().steps[dayKey(Date.now())] || ''}" aria-label="Steps today">`}</div>` : ''}
     ${t ? '' : '<p class="muted small" style="margin:0">Add your weight and age under <b>Your targets</b> to see how much to eat.</p>'}
+    ${today ? breakCard() : ''}
     ${welcomeBack()}`;
   const cal = factors(F().log), sum = studySummary(F().log);
   $('#calInfo').innerHTML = sum ? `<span class="eyebrow">Your portions</span>
@@ -762,7 +777,30 @@ const avgStepsNow = () => { const v = Object.entries(F().steps).filter(([k]) => 
 const adaptState = () => (F().adapt ||= {});
 function currentDecision() {
   const p = ctx.S.profile;
-  return evaluate({ weights: allWeights(ctx.S), goal: N.dietGoal(p), target: N.targets(p), adapt: adaptState(), avgSteps: avgStepsNow(), rehab: !!ctx.rehab?.(), ramadan: ramadan(),
+  const onBreak = breakCheckin(p); if (onBreak) return onBreak;
+  return withBreak(evaluateNow(), breakNow());
+}
+// The diet-break picture now: trend, signals, the real maintenance from the weekly report.
+const trendPctNow = () => { const t = weightTrend(trendWeights(allWeights(ctx.S), adaptState(), ctx.S.profile), Date.now(), 21); return t && t.spanDays >= 10 ? t.perWeek / t.latest * 100 : null; };
+function breakNow() {
+  return breakAdvice({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S), signals: readSignals(ctx.S), trendPct: trendPctNow(),
+    rehab: !!ctx.rehab?.(), ramadan: ramadan(), maintenance: report().maintenance || null });
+}
+function breakBefore() {
+  const s = readSignals(ctx.S), t = N.targets(ctx.S.profile);
+  return { lossPct: trendPctNow(), foodDays14: s.engagement?.foodDays14 ?? null, strength: s.strength?.change ?? null, poor: !!s.wellbeing?.poor, cutKcal: t?.kcal ?? null,
+    weeksCut: Math.floor(weeksCutting(adaptState(), allWeights(ctx.S))) };
+}
+function beginBreak(weeks, kcal) {
+  const p = ctx.S.profile, k = kcal || breakNow().kcal; if (!k) return ctx.toast('Add your weight, height and age under Your targets first.');
+  const b = startBreak({ profile: p, adapt: adaptState(), weeks, kcal: k, before: breakBefore() });
+  decision = null; ctx.persist();
+  ctx.toast(`Diet break until ${new Date(b.end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: about ${fmt(b.kcal)} kcal a day`);
+  renderFood();
+}
+function evaluateNow() {
+  const p = ctx.S.profile;
+  return evaluate({ weights: trendWeights(allWeights(ctx.S), adaptState(), p), goal: N.dietGoal(p), target: N.targets(p), adapt: adaptState(), avgSteps: avgStepsNow(), rehab: !!ctx.rehab?.(), ramadan: ramadan(),
     signals: readSignals(ctx.S), female: p.sex === 'female' && !!F().cycleOn });
 }
 function chartSVG(ser) {
@@ -828,7 +866,11 @@ function onWeightClick(e) {
     const last = allWeights(ctx.S).pop(); if (last) { ctx.S.profile.weightKg = last.kg; $('#tWeight').value = last.kg; }
     decision = null; ctx.persist(); ctx.toast('Last weigh-in deleted'); return renderFood();
   }
+  if (c && decision && c.dataset.choice === 'break') { const ch = decision.choices.find(x => x.id === 'break'), ws = allWeights(ctx.S); recordCheckin(); applyChoice({ profile: ctx.S.profile, adapt: adaptState(), decision, choiceId: 'break', weight: ws[ws.length - 1]?.kg }); return beginBreak(ch?.weeks || 1, ch?.kcal); }
+  if (c && decision && decision.kind === 'on-break') { decision = null; adaptState().lastAt = Date.now(); ctx.persist(); return renderFood(); }
   if (c && decision) {
+    recordCheckin();
+    if (decision.breakWhy) adaptState().breakSnoozeUntil = Date.now() + 14 * 864e5; // they chose something else: don't re-offer it today
     const why = c.dataset.choice === 'period';
     if (why && !(F().periods || []).some(t => t > Date.now() - 10 * 864e5)) (F().periods ||= []).push(Date.now());
     const ws = allWeights(ctx.S), chosen = applyChoice({ profile: ctx.S.profile, adapt: adaptState(), decision, choiceId: c.dataset.choice, weight: ws[ws.length - 1]?.kg });
@@ -920,4 +962,30 @@ async function openShared() {
     if (!PHOTO_CONFIG.endpoint) return showNoEndpoint();
     runPhoto(new File([blob], 'shared.jpg', { type: blob.type || 'image/jpeg', lastModified: taken }));
   } catch {}
+}
+
+/* ---------- Diet breaks (js/phase.js) ---------- */
+// On a break: day X of Y, the maintenance target, the water-weight heads-up, end early. Due: QK suggests one.
+function breakCard() {
+  const p = ctx.S.profile, b = activeBreak(p);
+  if (b) {
+    const day = Math.floor((Date.now() - b.start) / 864e5) + 1, days = Math.round((b.end - b.start) / 864e5);
+    return `<div class="checkin"><span class="eyebrow">Diet break · day ${day} of ${days}</span><b>Eat about ${fmt(b.kcal)} kcal a day${b.cutKcal ? ` (your cut was ${fmt(b.cutKcal)})` : ''}</b>
+      <p class="small">Same protein and training. Extra roti, rice or fruit is the easiest way to eat the difference. The scale may rise 0.5–1.5 kg: water and glycogen, not fat. It drops in your first week back.</p>
+      <button type="button" class="ghost full" data-brk="end">End the break early</button></div>`;
+  }
+  if (decision || checkinDue(allWeights(ctx.S), adaptState())) return ''; // a check-in is showing (or due): the break is offered there
+  const adv = breakNow(); if (!adv.due) return '';
+  return `<div class="checkin"><span class="eyebrow">QK suggests</span><b>A ${adv.weeks}-week diet break</b>
+    <p class="small">${esc(adv.why[0].toUpperCase() + adv.why.slice(1))}. Eating at maintenance (about ${fmt(adv.kcal)} kcal) for ${adv.weeks === 1 ? 'a week' : 'two weeks'} resets hunger and energy; in studies breaks didn't cost muscle or slow fat loss. <button type="button" class="linkbtn" data-brk="why" aria-expanded="false">Why?</button></p>
+    <p class="small muted" data-brk-why hidden>${esc(BREAK_WHY)}</p>
+    <button type="button" class="cta full" data-brk="start">Start my diet break</button><button type="button" class="ghost full" data-brk="later">Not now</button></div>`;
+}
+// Remembered at every check-in, so QK can see logging dropping off next time.
+function recordCheckin() { const s = readSignals(ctx.S); if (s.engagement?.foodDays14 != null) adaptState().prevFoodDays14 = s.engagement.foodDays14; }
+// Three weeks after a break, QK compares before and after and moves the next break sooner or later.
+function learnFromBreak() {
+  const A = adaptState(); if (!(A.breaks || []).some(b => b.endedAt && !b.outcome)) return;
+  const s = readSignals(ctx.S), out = phaseLearn({ profile: ctx.S.profile, adapt: A, after: { lossPct: trendPctNow(), foodDays14: s.engagement?.foodDays14 ?? null, strength: s.strength?.change ?? null } });
+  if (out) ctx.persist();
 }

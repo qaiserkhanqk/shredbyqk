@@ -343,6 +343,27 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('save button follows the meal', /breakfast/i.test(await p.textContent('#fsSave')));
   await p.click('#fsSave'); await p.waitForTimeout(150);
   check('the roti went to breakfast', await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('shred_qk_v1')).food.log; return l[l.length - 1].meal === 'Breakfast'; }));
+  // Diet breaks: 13 weeks into a cut with no break, QK suggests one; starting it moves the target to maintenance.
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.dietGoal = 'lose'; s.profile.breakMode = 'auto'; s.profile.dietBreak = null;
+    s.food.adapt = { ...(s.food.adapt || {}), cutStart: Date.now() - 13 * 7 * 864e5, lastAt: Date.now(), breakSnoozeUntil: null };
+    s.food.weights = [Date.now() - 864e5]. map(at => ({ at, kg: 80 })); localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
+  await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
+  const ft = await p.textContent('#foodToday');
+  check('13 weeks of cutting: QK suggests a diet break', /QK suggests/.test(ft) && /diet break/.test(ft) && /13 weeks of cutting/.test(ft), ft.match(/QK suggests.{0,160}/)?.[0]);
+  check('diet breaks setting is there (QK suggests by default)', (await p.$eval('#tBreaks', el => el.value)) === 'auto');
+  const cutK = await p.evaluate(async () => (await import('/js/nutrition.js')).targets(JSON.parse(localStorage.getItem('shred_qk_v1')).profile).kcal);
+  await p.click('#foodToday [data-brk="start"]'); await p.waitForTimeout(250);
+  const ft2 = await p.textContent('#foodToday');
+  check('on the break: day 1, maintenance calories, water-weight heads-up', /Diet break · day 1 of 14/.test(ft2) && /not fat/.test(ft2), ft2.match(/Diet break.{0,120}/)?.[0]);
+  const brkK = await p.evaluate(async () => (await import('/js/nutrition.js')).targets(JSON.parse(localStorage.getItem('shred_qk_v1')).profile).kcal);
+  check('the calorie target rises to maintenance during the break', brkK > cutK, `${cutK} → ${brkK}`);
+  p.once('dialog', d => d.accept());
+  await p.click('#foodToday [data-brk="end"]'); await p.waitForTimeout(250);
+  const back = await p.evaluate(async () => (await import('/js/nutrition.js')).targets(JSON.parse(localStorage.getItem('shred_qk_v1')).profile).kcal);
+  check('ending early goes back to the cut', back === cutK && !/Diet break · day/.test(await p.textContent('#foodToday')), `${back}`);
+  check('the break is remembered for learning', await p.evaluate(() => (JSON.parse(localStorage.getItem('shred_qk_v1')).food.adapt.breaks || []).length === 1));
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.dietGoal = 'maintain'; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
+  await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
   // Chat: the client messages QK (preview mode on this phone); Muhammad answers or hands over to QK.
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200);
   check('Today shows Message QK (voice or text, any language)', /Message QK/.test(await p.textContent('#chatCard')) && /any language/.test(await p.textContent('#chatCard')));

@@ -298,6 +298,34 @@ reference is beside each dish in js/nutrition.js). 167 more cafés and restauran
 (js/places-isb.js, places-lhe.js, places-khi.js), 879 menu items, each with its source link. Places marked `check` were
 weakly sourced or may have closed.
 
+## Diet breaks (December 2026)
+
+A diet break is 1–2 weeks eating at **maintenance** with the same protein and training, then back to the cut.
+
+**The evidence.** MATADOR (Byrne 2018, men with obesity): alternating 2 weeks cutting with 2 weeks at maintenance lost
+more fat than cutting straight through, and kept more off six months later (small trial). ICECAP (Peos 2021,
+resistance-trained): 1-week breaks every 3 weeks gave the same fat loss and muscle as a continuous cut, with less hunger
+and irritability after the breaks. Dr Layne Norton's position: breaks aren't a metabolic trick; their value is
+psychological and for adherence, they aren't needed while someone loses steadily and feels fine, leaner dieters need them
+sooner, and a break means maintenance calories, "no more, no less". The scale usually rises 0.5–1.5 kg during a break:
+water and glycogen, not fat.
+
+**How the app does it (js/phase.js).**
+- It knows the phase (cutting, diet break, maintaining, building) and how many weeks the current cut has run.
+- The interval starts at 6 weeks for lean clients (BMI under 22, 21 for women), 8 for most, 12 for BMI 27+.
+- "QK suggests" (default): from 2 weeks before the interval, when the client's own signals slide (short sleep or rough
+  mornings, lifts down 5%+, weight stalled while logging well, logging dropping off): two signals before the interval,
+  one at it, or none after interval + 4 weeks of cutting. Never in the first 4 weeks, when gaining (logging comes first),
+  in Ramadan, in rehab, or without targets. "Planned" gives one at each interval; "Off" never.
+- Length: 1 week, or 2 after 12+ weeks of cutting or for BMI 27+ (MATADOR).
+- Calories: the real maintenance from the client's logs and scale when known, else the formula's maintenance with the
+  same check-in adjustment the cut had; protein stays at the cut level. It's offered as the first check-in choice and on
+  the Food screen; "Not now" waits two weeks.
+- During the break the check-in changes nothing, and weigh-ins from the break and the week after are left out of trends.
+- **Learning:** three weeks after each break QK compares weight trend, logging and lifts with before the break. If it
+  helped, the next one comes a week sooner; if it made no difference, two weeks later (6–16 weeks).
+- The coach sees the phase on the dashboard ("Cutting, week 9 · breaks every ~8 weeks"), and the chat assistant knows it.
+
 ## Making it more accurate over time
 
 - **Weigh real plates.** Order or cook each top dish a few times, weigh the katori, and skim and weigh the oil. Then adjust the fat grams in `DISHES`. This is the single biggest accuracy gain, and the tests show how far each change moves away from INDB.
