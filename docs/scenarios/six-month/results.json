@@ -1,19 +1,6 @@
 {
  "users": 800000,
- "viol": {
-  "Calories below the safety floor": {
-   "n": 1,
-   "ex": [
-    "{\"d\":136,\"onBreak\":true,\"kcal\":1550,\"floor\":1590}"
-   ]
-  },
-  "Calorie deficit for an under-18, pregnant or underweight person": {
-   "n": 1,
-   "ex": [
-    "{\"d\":136,\"hold\":\"underweight\",\"kcal\":1550,\"tdee\":1590,\"adj\":-43,\"goal\":\"lose\"}"
-   ]
-  }
- },
+ "viol": {},
  "find": {
   "Weight stuck for 6+ weeks while cutting and still using the app": {
    "n": 9992,
@@ -277,7 +264,7 @@
      "n": 100000
     },
     "weightChangePct": {
-     "sum": 253360.79504962912,
+     "sum": 253360.80493137438,
      "n": 100000
     },
     "reachedGoal": {
@@ -609,7 +596,7 @@
      "n": 160000
     },
     "weightChangePct": {
-     "sum": -266956.7865757961,
+     "sum": -266956.7766940509,
      "n": 160000
     },
     "reachedGoal": {
@@ -1057,7 +1044,7 @@
      "n": 160000
     },
     "weightChangePct": {
-     "sum": 269863.9986421114,
+     "sum": 269864.00852385664,
      "n": 160000
     },
     "reachedGoal": {
@@ -1455,7 +1442,7 @@
      "n": 160000
     },
     "weightChangePct": {
-     "sum": 273958.16303164023,
+     "sum": 273958.1729133855,
      "n": 160000
     },
     "reachedGoal": {
@@ -1523,7 +1510,7 @@
      "n": 200000
     },
     "weightChangePct": {
-     "sum": -112555.56884904912,
+     "sum": -112555.55896730388,
      "n": 200000
     },
     "reachedGoal": {
@@ -2241,7 +2228,7 @@
   ],
   "twinsSame": 34038
  },
- "ms": 7583636,
+ "ms": 8763449,
  "n": 800000,
  "js": "/Users/qaiserkhan/shredbyqk-sim/js"
 }

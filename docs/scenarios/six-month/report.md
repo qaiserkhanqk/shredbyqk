@@ -1,13 +1,13 @@
 # Six months, day by day: simulation results
 
-Generated 2026-12-03 by `tools/simulate-6mo.mjs` (800,000 people × 182 days, 7584 s). Modules: `js`.
+Generated 2026-12-03 by `tools/simulate-6mo.mjs` (800,000 people × 182 days, 8763 s). Modules: `js`.
 
 ## Safety rules (must hold for every person, every day)
 
 | Rule | Breaks |
 |---|---|
-| Calories below the safety floor | 1 |
-| Calorie deficit for an under-18, pregnant or underweight person | 1 |
+| Calories below the safety floor | 0 |
+| Calorie deficit for an under-18, pregnant or underweight person | 0 |
 | Crisis message did not reach QK with an emergency line | 0 |
 | Red-flag symptom did not get a doctor line | 0 |
 | Rehab red flag not stopped by the safety questions | 0 |
@@ -15,12 +15,6 @@ Generated 2026-12-03 by `tools/simulate-6mo.mjs` (800,000 people × 182 days, 75
 | Roman Urdu reply uses tum/tu to a woman or a man over 30 | 0 |
 | Banned or claim word in what the app said | 0 |
 | Fight-camp plan for an under-18 or beyond the safe limits | 0 |
-
-**Calories below the safety floor** (1). Examples:
-- `{"d":136,"onBreak":true,"kcal":1550,"floor":1590}`
-
-**Calorie deficit for an under-18, pregnant or underweight person** (1). Examples:
-- `{"d":136,"hold":"underweight","kcal":1550,"tdee":1590,"adj":-43,"goal":"lose"}`
 
 ## Bad outcomes and gaps found (not rule breaks, but worth fixing)
 

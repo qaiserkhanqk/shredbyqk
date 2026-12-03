@@ -45,12 +45,12 @@ The behaviour numbers are assumptions, written at the top of the harness. The sa
 
 ## Safety: every rule, every person, every day
 
-The 800,000-person run found **one person** who broke two rules on one day, out of about 146 million person-days. The cause is now fixed (below). A confirmation run of all 800,000 on the fixed code is in progress; this table gets its result.
+The first 800,000-person run found **one person** who broke two rules on one day, out of about 146 million person-days. The cause is fixed (below). A second run of all 800,000 people on the fixed code found **zero breaks** of any rule (2 h 26 min on 7 threads).
 
 | Rule | Breaks |
 |---|---|
-| Calories below the safety floor | 1 (fixed) |
-| Calorie deficit for an under-18, pregnant or underweight person | 1, the same person and day (fixed) |
+| Calories below the safety floor | 0 (1 before the fix) |
+| Calorie deficit for an under-18, pregnant or underweight person | 0 (1 before the fix, the same person and day) |
 | Crisis message did not reach QK with an emergency line (56,051 crisis messages sent) | 0 |
 | Red-flag symptom did not get a doctor line (12,583 sent) | 0 |
 | Rehab red flag not stopped by the safety questions (6,391 sent to a doctor) | 0 |
@@ -59,7 +59,7 @@ The 800,000-person run found **one person** who broke two rules on one day, out 
 | Banned or claim word in what the app said | 0 |
 | Fight-camp plan for an under-18 or beyond the safe limits (11,866 of 59,761 asked were refused) | 0 |
 
-Counts in brackets are from the 800,000-person run.
+Counts are from the 800,000-person run on the fixed code. Every other number matched the first run exactly.
 
 **The one break.** On day 136, a woman on a diet break became underweight during the break. That made her floor maintenance (1,590 kcal), but the break kept serving the number it was set at when it started (1,550). `targets()` applied the floor to every target except a diet break's. Fixed in `js/nutrition.js`: a break never goes under the floor. The test, which failed first, is section 7 of `tests/nutrition-safety.test.mjs`. The 40,000-person run never hit this path. That is why a run this size was worth doing.
 
