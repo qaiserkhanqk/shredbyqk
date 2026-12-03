@@ -8,6 +8,10 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  — ' + detail : ''}`); if (!ok) fails++; };
 
+// Mark last week's "week in review" card as seen. It shows Monday to Thursday and takes Today's one notice slot
+// (oneNotice in js/app.js), so checks about other notices would otherwise pass or fail by weekday.
+const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7)); const lw = new Date(ws.getTime() - 7 * 864e5);
+  const k = lw.getFullYear() + '-' + String(lw.getMonth() + 1).padStart(2, '0') + '-' + String(lw.getDate()).padStart(2, '0'); S.memory = S.memory || {}; S.memory.done = S.memory.done || {}; S.memory.done['report:' + k] = Date.now(); })();`;
 (async () => {
   const b = await launch({ chromiumArgs: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], firefoxUserPrefs: { 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true } });
   // Service workers are blocked: their script fetch bypasses request interception, which only exists in this test.
@@ -725,12 +729,13 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('days: started on 3 days', /3 days a week/.test(await p.textContent('#progHero .eyebrow')) && (await p.$$('#progHero [data-pday]')).length === 3);
   check('days: circuits keep their own days (no choice on Shred Circuit)', await (async () => { await tap('#progStrip [data-prog=shredCircuit]'); await p.waitForTimeout(100); const n = (await p.$$('#rsheetBody [data-pdays]')).length; await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; }); return n === 0; })());
   // Three full weeks of 3 sessions on a 5-day plan: QK moves to 3 days, says why, and can be undone.
-  await p.evaluate(() => {
+  await p.evaluate(src => {
     const S = JSON.parse(localStorage.getItem('shred_qk_v1')), DAY = 864e5, mon = new Date(); mon.setHours(10, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
     const log = []; for (let w = 4; w >= 1; w--) for (const k of (w === 4 ? [0, 1, 2, 3, 4] : [0, 2, 4])) log.push({ day: log.length % 5, at: mon.getTime() - w * 7 * DAY + k * DAY });
     Object.assign(S.program, { days: 5, start: mon.getTime() - 5 * 7 * DAY, daysSince: undefined, restartAt: 0, log, daysNote: undefined, daysHold: 0 });
+    new Function('S', src)(S);
     localStorage.setItem('shred_qk_v1', JSON.stringify(S));
-  });
+  }, REVIEW_SEEN);
   await p.reload(); await p.waitForTimeout(600);
   check('days: QK spots 3 sessions a week for 3 weeks and moves to 3 days, saying why', await p.isVisible('#daysNews') && /3, 3, 3 days the last 3 weeks/.test(await p.textContent('#daysNews')), await p.textContent('#daysNews'));
   await go('train');
@@ -785,7 +790,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
   // QK remembers: a sore shoulder 4 days ago → "How's your shoulder?"; Better brings the moves back at 80%.
   const setS = f => p.evaluate(src => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); new Function('S', src)(S); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }, f);
-  await setS(`S.profile.equip = []; S.profile.pain = ['shoulder']; S.profile.painSince = { shoulder: Date.now() - 4 * 864e5 }; delete S.plan.minutes; S.memory = { done: {} };`);
+  await setS(`S.profile.equip = []; S.profile.pain = ['shoulder']; S.profile.painSince = { shoulder: Date.now() - 4 * 864e5 }; delete S.plan.minutes; S.memory = { done: {} };` + REVIEW_SEEN);
   await p.goto('https://shred.local/'); await p.waitForTimeout(600); await go('today');
   check('remembers: "How\'s your shoulder?" 4 days after it was marked sore', await p.isVisible('#memCard') && /How's your shoulder/.test(await p.textContent('#memCard')) && /You told me it hurt on/.test(await p.textContent('#memCard')), await p.textContent('#memCard'));
   await tap('#memCard [data-mem="pain:shoulder:better"]'); await p.waitForTimeout(250);
@@ -905,7 +910,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.click('#memCard [data-mem="mindshare"]'); await p.waitForTimeout(200);
   check('mind: sharing tells the coach only "asked for support"', await p.evaluate(async () => { const { careSummary, careChips } = await import('/js/dash.js'); return careChips(careSummary(JSON.parse(localStorage.getItem('shred_qk_v1')))).includes('Asked for support'); }));
   // Fitness Age slips after two weeks without training.
-  await setS(`S.memory = { done: {} }; S.readiness = []; S.checkinLog = []; S.checkin = null; S.mindReply = null; S.fitage = [{ at: Date.now() - 40 * 864e5, sex: 'male', age: 40, waist: 90, rhr: 62, active: true, fitnessAge: 36 }]; S.sessions = S.sessions.map(x => ({ ...x, at: Math.min(x.at, Date.now() - 18 * 864e5) })); S.classes = [];`);
+  await setS(`S.memory = { done: {} }; S.readiness = []; S.checkinLog = []; S.checkin = null; S.mindReply = null; S.fitage = [{ at: Date.now() - 40 * 864e5, sex: 'male', age: 40, waist: 90, rhr: 62, active: true, fitnessAge: 36 }]; S.sessions = S.sessions.map(x => ({ ...x, at: Math.min(x.at, Date.now() - 18 * 864e5) })); S.classes = [];` + REVIEW_SEEN);
   await p.reload(); await p.waitForTimeout(600); await go('today'); await p.waitForTimeout(300);
   check('lapse: "Your Fitness Age has gone up" after 18 days off', /Your Fitness Age has gone up to \d+/.test(await p.textContent('#memCard')), await p.textContent('#memCard').catch(() => ''));
   // Leaderboard: the score card on Progress opens the board with points, parts and how to earn more.
