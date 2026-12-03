@@ -3,6 +3,7 @@
 //   node tools/simulate-6mo.mjs                 → 800,000 users (100,000 per sport), 8 worker threads
 //   node tools/simulate-6mo.mjs --n 20000       → a quick run
 //   node tools/simulate-6mo.mjs --js ../other/js → run the same people through another checkout's js/ (to test a branch)
+//   node tools/simulate-6mo.mjs --n 8000 --out /tmp/sim  → write the report somewhere else (a quick check without touching docs/)
 // Writes docs/scenarios/six-month/results.json, docs/scenarios/six-month/report.md and one story log per persona.
 //
 // What is real: every target, check-in, diet break, hunger answer, rehab safety result, pain light, phase check,
@@ -230,7 +231,10 @@ async function runWorker({ from, to, js, stories }) {
       kcalHist.push(T.kcal);
 
       // ---- What they eat and do ----
-      const trueTdee = N.maintenance({ ...profile, weightKg: trueKg }).tdee * tdeeErr * adaptation * (ill ? 0.95 : 1);
+      // Steps the check-in added above the 8,000 starting goal (adapt.stepGoal), walked as reliably as they train: about
+      // 0.04 kcal per step at 70 kg. Without this, every "walk more" choice did nothing to the body (fixed 2026-12-03).
+      const extraSteps = active && !ill ? Math.max(0, (S.adapt?.stepGoal || 0) - 8000) * B.train : 0;
+      const trueTdee = N.maintenance({ ...profile, weightKg: trueKg }).tdee * tdeeErr * adaptation * (ill ? 0.95 : 1) + extraSteps * 0.04 * trueKg / 70;
       let eaten;
       if (!active) eaten = trueTdee * (1 + gauss() * 0.08) + (dietGoal === 'lose' ? 150 : 0);
       else { eaten = T.kcal * (1 + B.bias + gauss() * 0.08) + underReport * (rnd() < 0.8 ? 1 : 0); if (overStrict) eaten = T.kcal * 0.7; if (ramadan) eaten *= 0.92; if (away) eaten *= 1.1; }
@@ -452,7 +456,7 @@ if (isMainThread) {
     w.on('error', bad);
   })));
   const R = merge(parts); R.ms = Date.now() - t0; R.n = N; R.js = js;
-  const out = resolve(ROOT, 'docs/scenarios/six-month'); mkdirSync(out, { recursive: true });
+  const out = resolve(arg('--out', resolve(ROOT, 'docs/scenarios/six-month'))); mkdirSync(out, { recursive: true });
   writeFileSync(resolve(out, 'results.json'), JSON.stringify(R, null, 1));
   writeFileSync(resolve(out, 'report.md'), report(R));
   for (const s of R.stories) writeFileSync(resolve(out, `story-${s.id}.md`), `# ${s.title}\n\n${s.who}\n\n${s.log.map(l => `- ${l}`).join('\n')}\n`);
