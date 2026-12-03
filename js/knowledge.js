@@ -124,7 +124,7 @@ const WRITTEN = [
     src: 'EFSA 2012; IOM 2011', strength: 'moderate' },
   { id: 'omega3', topic: 'supplements', keys: ['omega 3', 'omega-3', 'fish oil', 'algae oil'],
     a: 'Two oily-fish meals a week cover your omega-3. If you eat less fish, 500 mg to 1 g of EPA + DHA a day fills the gap; ask your doctor first if you take blood thinners.',
-    src: 'EFSA', strength: 'moderate' },
+    src: 'EFSA (EPA + DHA guidance)', strength: 'moderate' },
   { id: 'whey', topic: 'supplements', keys: ['whey', 'protein powder', 'protein shake', 'spiked protein', 'protein spiking'],
     a: 'A shake is just convenient protein for days food falls short. Buy third-party tested powders: in India, about 1 in 2 whey powders tested were spiked.',
     src: 'ISSN (Jäger 2017); Philips 2025, Medicine 104(46):e45970 (34 powders tested in India)', strength: 'strong' },

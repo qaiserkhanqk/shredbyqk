@@ -3,7 +3,7 @@
 // Run: node tests/knowledge.test.mjs
 import fs from 'node:fs';
 import { KNOWLEDGE, LEAKS, entry, rank, asksWhy, redFlag, grounding } from '../js/knowledge.js';
-import { offlineReply, knowledgeReply, needsQK, buildPrompt } from '../js/chatbot.js';
+import { offlineReply, knowledgeReply, needsQK, buildPrompt, motivateReply, isLow } from '../js/chatbot.js';
 import * as N from '../js/nutrition.js';
 import { RULES as RUN } from '../js/running.js';
 import { DELOAD } from '../js/periodise.js';
@@ -109,5 +109,29 @@ const p = buildPrompt({ research: true, facts, history: [{ sender: 'client', bod
 check('the prompt includes the rules, asks for "Source:", and forbids made-up studies', p.system.includes('Schumann 2022') && /end with "Source: "/.test(p.system) && /Never invent a study/.test(p.system));
 check('no facts → no rules block (other prompts unchanged)', !buildPrompt({ history: [] }).system.includes("Shred's own rules say"));
 check('asksWhy spots why / evidence / what is', ['why?', 'whats the evidence', 'is creatine safe', 'what is MD-1', 'kyun'].every(asksWhy) && !asksWhy('log 2 roti'));
+
+/* ---------- 7. Follow-ups: "why?" after an answer gets the next layer, "source?" the source ---------- */
+{ const a = offlineReply('why 20 minutes cardio?');
+  check('the answer remembers which rule it was', a.entry === 'cardio');
+  check('"why?" next gets the deeper reason, not a repeat', /interferes least/.test(offlineReply('why?', { last: a.entry }).body));
+  check('"source?" next gets the source', /^Source: Schumann 2022/.test(offlineReply('source?', { last: a.entry }).body));
+  check('"kyun?" and "tell me more" work too', ['kyun?', 'tell me more', 'really?'].every(q => offlineReply(q, { last: 'protein' }).entry === 'protein'));
+  check('no "more" line: falls back to the research behind it', /research behind it: Bosquet 2007/.test(offlineReply('why?', { last: 'taperRule' }).body));
+  check('"why?" with nothing before it is not answered from a rule', !knowledgeReply('why?')); }
+
+/* ---------- 8. Low on motivation: a friend first, slang in their style, one small step ---------- */
+const low = ['I feel so demotivated', 'I want to give up', 'not seeing any results, what is the point', 'yaar bilkul mann nahi kar raha', 'gym chhor dun kya', 'I fell off this month', 'feeling lazy today'];
+check('demotivation is spotted (English and Roman Urdu)', low.every(isLow) && !isLow('log 2 roti') && !isLow('what is MD-1?'));
+const genz = motivateReply('I feel so demotivated', { name: 'Ali', age: 21 }).body;
+check('a Gen Z client gets a Gen Z line and one small step', /no cap|comeback arc|main character|doubting yourself/i.test(genz) && /10 minutes|one small session/i.test(genz), genz);
+const desi = motivateReply('yaar bilkul mann nahi kar raha gym jane ka', { name: 'Ali' }).body;
+check('Roman Urdu gets the desi line (jigar / jigra rakh) in Roman Urdu', /jigar|jigra|boss/i.test(desi) && /10 minute|session/i.test(desi), desi);
+const older = motivateReply('I feel so demotivated', { name: 'Ali', age: 45 }).body;
+check('over 30, plain English: warm, no Gen Z slang', !/no cap|fr\b|pookie|arc/i.test(older) && /Ali/.test(older), older);
+check('style Professional: no slang at all', !/jigar|jigra|no cap|boss/i.test(motivateReply('yaar mann nahi kar raha', { style: 'professional', age: 20 }).body));
+check('never guilt or fear', low.every(q => !/lazy|should be ashamed|disappoint|fat|you failed|no excuses/i.test(motivateReply(q, { age: 20 })?.body || 'x') || /feeling lazy/.test(q)));
+check('feeling unsafe still goes to QK with the emergency line, never a pep talk', !motivateReply('I want to give up on life, I want to die') && /emergency/.test(offlineReply('I want to give up on life, I want to die').body));
+check('offline reply uses it', offlineReply('I want to give up', { age: 22 }).topic === 'lift');
+check('the online model is told to be a friend and use their slang', /Be their friend/.test(buildPrompt({ history: [] }).system) && /jigra rakh/.test(buildPrompt({ history: [] }).system));
 
 console.log(fails ? `${fails} FAILED` : 'knowledge: all pass'); if (fails) process.exit(1);

@@ -12,7 +12,8 @@
 // - Any language: he answers in the client's language and script (Urdu, Roman Urdu, English, Arabic, Pashto, Punjabi…),
 //   and can read his replies aloud (tools/chat-assistant.mjs speak(), or the phone's own voice).
 
-import { rank, asksWhy, redFlag, answerText, RED_FLAG_TEXT, NO_EVIDENCE, grounding } from './knowledge.js';
+import { slang } from './assist-i18n.js';
+import { rank, entry, asksWhy, redFlag, answerText, RED_FLAG_TEXT, NO_EVIDENCE, grounding } from './knowledge.js';
 
 export const DEFAULT_NAME = 'Muhammad';
 export const DEMO_CHAT = 'qk_demo_chat'; // the preview chat on this phone (no server)
@@ -118,7 +119,8 @@ export const DEFAULT_STYLE = `Short and warm, like a WhatsApp message from a coa
 Reply in the client's own language and script, whatever it is: Roman Urdu to Roman Urdu, Urdu script to Urdu script, English, Arabic, Pashto, Punjabi, Hindi… Mix in English the way they do.
 Call them by first name now and then, not every time. Use "bhai" or "yaar" only if the client talks that way.
 Be direct: give the one thing to do next. Praise real effort, specifically. No lectures, no guilt.
-Desi food is normal food: work with roti, daal, chawal, chai, not against them.`;
+Desi food is normal food: work with roti, daal, chawal, chai, not against them.
+Be their friend. If they sound low or demotivated: one light line in their own style first (desi: "jigar", "jigra rakh", "tension na le, boss"; Gen Z if they're under 30 and write English: "no cap", "lock in", "comeback arc"), then one small step for today. Never guilt or fear.`;
 
 /* ---------- Knowledge questions: supplements, trends, "does X work", "what does the research say" ----------
    These get a longer, evidence-based answer with sources (tools/chat-assistant.mjs looks the research up live when the
@@ -269,8 +271,16 @@ const PERSONAL = /\b(hurts?|hurting|swollen|swelling|sprain\w*|torn|numb\w*|ting
 const ASKS_EVIDENCE = /\b(evidence|research|stud(y|ies)|science|scientific|proof|proven|source)\b/i;
 const MAY_ANSWER = new Set(['Pain or injury', 'Medical']);
 /** { body, entry } from the knowledge base, or null (let the other replies handle it). */
-export function knowledgeReply(text, { reason = needsQK(text) } = {}) {
+// A short follow-up to Muhammad's last answer: "why?", "source?", "tell me more", "kyun?", "sach mein?".
+const FOLLOW = /^\s*(why|why\?|how( come)?|really|is that true|source|sources|proof|evidence|tell me more|more|explain|and|kyun|kyu|kaise|sach( mein)?|aur batao|wajah)\s*[?!.]*\s*$/i;
+const ASKS_SOURCE = /\b(source|sources|proof|evidence|study|research)\b/i;
+export function knowledgeReply(text, { reason = needsQK(text), last = null } = {}) {
   const t = String(text || ''), why = asksWhy(t);
+  const prev = last && entry(last);
+  if (prev && !reason && FOLLOW.test(t)) {
+    if (ASKS_SOURCE.test(t)) return { body: prev.src ? `Source: ${prev.src}.` : 'That one comes from coaching practice rather than a single study.', entry: prev.id };
+    return { body: prev.more || (prev.src ? `That's the main reason. The research behind it: ${prev.src}.` : 'That\'s the main reason: it\'s what works best in practice.'), entry: prev.id };
+  }
   if (reason && !(MAY_ANSWER.has(reason) && why && !PERSONAL.test(t))) return null;
   // "What is my protein target?" is about their own numbers: the assistant answers that (js/assist.js), not a rule.
   if (/\bwhat(?:'s| is| are)? (?:is |are )?(?:my|mera|meri|mere)\b/i.test(t) && !/\b(why|evidence|research|science|source|kyun|kyu)\b/i.test(t)) return null;
@@ -280,11 +290,42 @@ export function knowledgeReply(text, { reason = needsQK(text) } = {}) {
   return null;
 }
 
+/* ---------- Low on motivation: be their friend first (QK, 2026-12-03) ----------
+   A light line in their own style (desi: "jigra rakh", "jigar"; Gen Z for English-writing under-30s: "no cap"),
+   then one small step. Never guilt, never fear. The style setting (Me > Profile) still rules: Professional and
+   Friendly get no slang. Low mood beyond training (feeling unsafe) never reaches here: needsQK hands it to QK. */
+const LOW = /\b(demotivat\w*|unmotivat\w*|no motivation|not motivated|lost (my )?motivation|can'?t be bothered|feel(ing)? lazy|so lazy|don'?t feel like (it|training|going|working out)|want to (give up|quit)|giving up|thinking of quitting|what'?s the point|no results|not seeing (any )?results|nothing is working|stuck|plateau\w*|fell off|missed (a week|the gym|my workouts)|man nahi|mann nahi|dil nahi|himmat nahi|bilkul (mann|dil) nahi|chhor (dun|doon|du)|chor (dun|doon|du)|thak gaya|thak gayi|bore ho gaya|bore ho gayi|koi faida nahi)\b/i;
+export const isLow = text => LOW.test(String(text || ''));
+const LIFT = {
+  en: n => [`Low days happen to everyone${n}. Don't wait to feel like it: do just 10 minutes today, and the motivation usually shows up once you've started.`,
+    `Progress isn't a straight line${n}. One session this week keeps the habit alive, and the habit is what wins long term.`,
+    `You've already done harder things than this${n}. Today, just show up for 10 minutes. That's the whole job.`],
+  genz: n => [`Motivation is mid, habits are elite${n}. Just do 10 minutes today and let the momentum cook.`,
+    `Off days are part of the arc${n}. One small session this week and you're back, fr.`,
+    `Nobody feels it every day${n}. Lock in for 10 minutes, that's literally it.`],
+  roman: n => [`Kabhi kabhi mann nahi karta${n}, sab ke saath hota hai. Bas aaj 10 minute kar lo, shuru karte hi mood ban jata hai.`,
+    `Progress seedhi line mein nahi hoti${n}. Is hafte ek session kar lo, aadat zinda rahe gi, aur aadat hi jeetti hai.`,
+    `Tum is se mushkil kaam kar chuke ho${n}. Aaj sirf 10 minute ke liye aa jao, bas itna hi kaam hai.`],
+};
+/** { body } when they sound demotivated, else null. o: { name, age, style } */
+export function motivateReply(text, { name = '', age = null, style = 'match' } = {}) {
+  const t = String(text || ''); if (!isLow(t) || needsQK(t)) return null;
+  const L = langOf(t), lang = L === 'roman' || L === 'ur' ? 'roman' : 'en';
+  const n = name ? `, ${name}` : '';
+  const sl = slang('lift', { lang: lang === 'roman' ? 'roman' : 'en', text: t, style, age });
+  const genz = lang === 'en' && sl && !/jigar|jigra|boss|yaar/i.test(sl);
+  const list = (genz ? LIFT.genz : LIFT[lang])(n);
+  let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return { body: `${sl ? sl + ' ' : ''}${list[h % list.length]}` };
+}
+
 /** Muhammad's reply when the server isn't there to answer. { body, topic, forQK } */
-export function offlineReply(text, { name = '', coachName = 'QK' } = {}) {
+export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, style = 'match' } = {}) {
   const reason = needsQK(text);
-  const k = knowledgeReply(text, { reason });
+  const k = knowledgeReply(text, { reason, last });
   if (k) return { body: k.body, topic: 'why', entry: k.entry };
+  const m = motivateReply(text, { name, age, style });
+  if (m) return { body: m.body, topic: 'lift' };
   if (reason) return { body: handoverText(text, reason, coachName), topic: 'qk', forQK: reason };
   const lang = langOf(text) === 'roman' || langOf(text) === 'ur' ? 'roman' : 'en';
   const n = name ? ` ${name}` : '';

@@ -10,7 +10,7 @@ import { PHOTO_CONFIG } from './foodphoto.js';
 import { getLang } from './food-ur.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import { hindiToRoman } from './translit.js';
-import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply, knowledgeReply } from './chatbot.js';
+import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply, knowledgeReply, motivateReply } from './chatbot.js';
 import { navIntent } from './journey.js';
 import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
 import { replyLang, slang, SLANG_KIND } from './assist-i18n.js';
@@ -223,7 +223,10 @@ async function send() {
   // Life changes said in plain words (js/app.js lifeReply): a weight goal with a date, a daily routine, plans to eat out.
   if (!needsQK(text) && X.lifeReply) { try { nav = X.lifeReply(text); } catch (e) { console.warn('life', e); } }
   // "Why?" / "what's the evidence?" about the app's own rules: answered here with the source, live or offline (js/knowledge.js).
-  if (!nav) { const k = knowledgeReply(text); if (k) nav = { reply: k.body }; }
+  const lastKb = [...rows].reverse().find(r => r.sender !== 'client')?.kb || null;
+  if (!nav) { const k = knowledgeReply(text, { last: lastKb }); if (k) nav = { reply: k.body, kb: k.entry }; }
+  // Low on motivation: a friend's line in their style, then one small step (QK, 2026-12-03).
+  if (!nav) { const m = motivateReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], age: X.S.profile?.age, style: X.S.prefs?.chatStyle || 'match' }); if (m) nav = { reply: m.body }; }
   const intent = nav || needsQK(text) ? null : assistIntent(text);
   if (intent && X.assistCtx) {
     try {
@@ -249,7 +252,7 @@ async function send() {
   }
   nav ||= needsQK(text) ? null : navIntent(text, { cycleOn: !!readFlags().cycleTracking, lang: replyLang(text) });
   if (nav) {
-    rows.push(mine, { id: 'nav' + Date.now(), sender: 'assistant', body: nav.reply, go: nav.go, goLabel: nav.label, ...(nav.act ? { act: nav.act } : {}), created_at: new Date().toISOString() });
+    rows.push(mine, { id: 'nav' + Date.now(), sender: 'assistant', body: nav.reply, go: nav.go, goLabel: nav.label, ...(nav.act ? { act: nav.act } : {}), ...(nav.kb ? { kb: nav.kb } : {}), created_at: new Date().toISOString() });
     if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
     return render();
   }
@@ -318,8 +321,9 @@ function demoReply(text) {
   setTimeout(() => {
     const all = store.get(DEMO_CHAT) || [], now = new Date().toISOString();
     all.push({ id: Date.now(), sender: 'client', body: text, created_at: now, ...(reason ? { flagged: reason } : {}) });
-    const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK' });
-    all.push({ id: Date.now() + 1, sender: 'assistant', body: r.body, created_at: new Date().toISOString() });
+    const last = [...all].reverse().find(m => m.sender !== 'client')?.kb || null;
+    const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK', last, age: X.S.profile?.age, style: X.S.prefs?.chatStyle || 'match' });
+    all.push({ id: Date.now() + 1, sender: 'assistant', body: r.body, ...(r.entry ? { kb: r.entry } : {}), created_at: new Date().toISOString() });
     store.set(DEMO_CHAT, all.slice(-100)); rows = all; waitUntil = 0; render();
   }, 700);
 }
