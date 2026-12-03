@@ -111,6 +111,13 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 let S = store.load();
 renderScenBanner(); // a loaded scenario says so from the first frame (js/scenarios.js)
+// Screenshot runs on the Mac's iPhone simulator: ?scenario=<id>&week=<n> loads that person. Only on this computer (localhost).
+{ const q = new URLSearchParams(location.search), id = q.get('scenario');
+  if (id && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    const on = scen.scenarioOn(), week = +q.get('week') || 26;
+    if (id === 'exit') scen.exitScenario({ reload: () => location.replace(location.pathname) });
+    else if (!on || on.id !== id || +on.week !== week) scen.loadScenario({ id, week, title: q.get('title') || id }, { reload: () => location.replace(location.pathname + '?scenario=' + encodeURIComponent(id) + '&week=' + week) }).catch(e => console.warn('scenario', e));
+  } }
 S.gaits ||= [];
 let persistAsked = false;
 const persist = () => {
