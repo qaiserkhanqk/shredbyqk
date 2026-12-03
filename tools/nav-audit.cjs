@@ -31,19 +31,19 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   let taps = 0; const tap = async (sel, opt = {}) => { await p.click(sel, { timeout: 10000, ...opt }); taps++; await p.waitForTimeout(400); };
   const type = async (sel, v) => { await p.fill(sel, v, { timeout: 10000 }); taps++; };
 
-  /* ---------- Sign-up: a real person's path. Focus "physical", first goal offered, age, height, weight; optional
+  /* ---------- Sign-up: a real person's path (a man of 29). Focus "physical", first goal offered, age, height, weight; optional
      steps (posture photo, sleep and stress) skipped. Each round reads which step is showing and answers it. ---------- */
   const steps = [];
   const visibleStep = () => p.evaluate(() => { const w = document.querySelector('#welcome'); const ob = [...document.querySelectorAll('.ob')].find(x => !x.hidden && x.offsetParent);
     const el = ob || null; return el ? { id: el.id, words: (el.innerText.match(/[A-Za-z0-9']+/g) || []).length } : null; });
   const vis = sel => p.isVisible(sel).catch(() => false);
   const answer = {
-    ob1: async () => { if (await vis('#welcomeName')) await type('#welcomeName', 'Ayesha'); await tap('#welcomeBtn'); },
+    ob1: async () => { if (await vis('#welcomeName')) await type('#welcomeName', 'Ali'); await tap('#welcomeBtn'); },
     ob2: async () => tap('[data-area=physical]'),
     obGoal: async () => tap('#obGoals [data-goal] >> nth=0'),
     obSport: async () => tap('#obSports [data-obsport] >> nth=0'),
     obRole: async () => tap('#obRoles [data-obrole] >> nth=0'),
-    obAbout: async () => { const g = await p.$('#aboutYou [data-about=gender] >> nth=1') || await p.$('#aboutYou [data-about=gender]'); if (g) { await g.click(); taps++; }
+    obAbout: async () => { const g = await p.$('#aboutYou [data-about=gender][data-val=man]') || await p.$('#aboutYou [data-about=gender]'); if (g) { await g.click(); taps++; }
       if (await vis('#aboutYears')) { await type('#aboutYears', '29'); await p.dispatchEvent('#aboutYears', 'change'); }
       const per = await p.$('#aboutYou [data-about=periods]'); if (per && await per.isVisible()) { await per.click(); taps++; } await tap('#aboutNext'); },
     obBody: async () => { if (await vis('#obHeightCm')) await type('#obHeightCm', '163'); if (await vis('#obWeight')) await type('#obWeight', '72'); await tap('#obBodyNext'); },

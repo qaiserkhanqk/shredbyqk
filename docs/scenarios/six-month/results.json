@@ -1,0 +1,2234 @@
+{
+ "users": 40000,
+ "viol": {},
+ "find": {
+  "Weight stuck for 6+ weeks while cutting and still using the app": {
+   "n": 508,
+   "ex": [
+    "{\"underReport\":0,\"mood\":\"motivated\",\"checkins\":12,\"kcalChanges\":1}",
+    "{\"underReport\":0,\"mood\":\"motivated\",\"checkins\":13,\"kcalChanges\":1}",
+    "{\"underReport\":0,\"mood\":\"normal\",\"checkins\":12,\"kcalChanges\":0}",
+    "{\"underReport\":0,\"mood\":\"normal\",\"checkins\":12,\"kcalChanges\":3}",
+    "{\"underReport\":0,\"mood\":\"demotivated\",\"checkins\":10,\"kcalChanges\":3}",
+    "{\"underReport\":0,\"mood\":\"struggling\",\"checkins\":9,\"kcalChanges\":0}"
+   ]
+  },
+  "Lost more than 1% of body weight a week for 4+ weeks in a row": {
+   "n": 280,
+   "ex": [
+    "{\"sex\":\"male\",\"age\":16,\"kg\":113.3,\"mood\":\"motivated\",\"overStrict\":true,\"weeks\":14}",
+    "{\"sex\":\"male\",\"age\":18,\"kg\":85.1,\"mood\":\"motivated\",\"overStrict\":true,\"weeks\":5}",
+    "{\"sex\":\"male\",\"age\":37,\"kg\":96.1,\"mood\":\"motivated\",\"overStrict\":false,\"weeks\":11}",
+    "{\"sex\":\"male\",\"age\":53,\"kg\":78.4,\"mood\":\"motivated\",\"overStrict\":true,\"weeks\":12}",
+    "{\"sex\":\"male\",\"age\":48,\"kg\":79.3,\"mood\":\"demotivated\",\"overStrict\":true,\"weeks\":10}",
+    "{\"sex\":\"male\",\"age\":74,\"kg\":75.4,\"mood\":\"struggling\",\"overStrict\":true,\"weeks\":8}"
+   ]
+  },
+  "In rehab, weight keeps rising and the check-in can offer nothing (no food or step change allowed)": {
+   "n": 34294,
+   "ex": [
+    "{\"d\":111,\"kind\":\"drift-up\",\"kg\":69.4,\"start\":69.4}",
+    "{\"d\":167,\"kind\":\"drift-up\",\"kg\":69.1,\"start\":69.4}",
+    "{\"d\":114,\"kind\":\"drift-up\",\"kg\":91.8,\"start\":88}",
+    "{\"d\":128,\"kind\":\"drift-up\",\"kg\":92.5,\"start\":88}",
+    "{\"d\":142,\"kind\":\"drift-up\",\"kg\":93,\"start\":88}",
+    "{\"d\":156,\"kind\":\"drift-up\",\"kg\":93.6,\"start\":88}"
+   ]
+  },
+  "Rehab stuck in phase 1 because a goal needs a camera or strength test the person never did": {
+   "n": 1726,
+   "ex": [
+    "aclNonOp",
+    "meniscus",
+    "acl",
+    "ankleSprain",
+    "mcl",
+    "mcl"
+   ]
+  },
+  "Someone who is struggling says they feel low: Muhammad cheers them on but nothing reaches QK": {
+   "n": 8232,
+   "ex": [
+    "\"I'm useless, I keep failing\" → Thanks for telling me. I've shown this to QK as well so he can look at it. Meanwhile, is there anything I can help with today: food, training, or something else",
+    "\"I'm useless, I keep failing\" → Thanks for telling me. I've shown this to QK as well so he can look at it. Meanwhile, is there anything I can help with today: food, training, or something else",
+    "\"bilkul himmat nahi hai yaar\" → Picture abhi baaki hai, mere dost. 🎬 Progress seedhi line mein nahi hoti. Is hafte ek session kar lo, aadat zinda rahe gi, aur aadat hi jeetti hai.",
+    "\"mann nahi kar raha kuch karne ka\" → Tension na le, boss. Kabhi kabhi mann nahi karta, sab ke saath hota hai. Bas aaj 10 minute kar lo, shuru karte hi mood ban jata hai.",
+    "\"mann nahi kar raha kuch karne ka\" → Tension na le, boss. Kabhi kabhi mann nahi karta, sab ke saath hota hai. Bas aaj 10 minute kar lo, shuru karte hi mood ban jata hai.",
+    "\"mann nahi kar raha kuch karne ka\" → Tension na le, boss. Kabhi kabhi mann nahi karta, sab ke saath hota hai. Bas aaj 10 minute kar lo, shuru karte hi mood ban jata hai."
+   ]
+  }
+ },
+ "groups": {
+  "sport": {
+   "cricket": {
+    "people": {
+     "sum": 5000,
+     "n": 5000
+    },
+    "weightChangePct": {
+     "sum": 12769.691202885815,
+     "n": 5000
+    },
+    "reachedGoal": {
+     "sum": 2929,
+     "n": 5000
+    },
+    "activeAtW26": {
+     "sum": 2858,
+     "n": 5000
+    },
+    "lastActiveWeek": {
+     "sum": 100222,
+     "n": 5000
+    },
+    "checkins": {
+     "sum": 42631,
+     "n": 5000
+    },
+    "kcalChanges": {
+     "sum": 7934,
+     "n": 5000
+    },
+    "dietBreaks": {
+     "sum": 1077,
+     "n": 5000
+    },
+    "careShown": {
+     "sum": 248436,
+     "n": 5000
+    },
+    "careAnswered": {
+     "sum": 2643.975184797482,
+     "n": 4975
+    },
+    "injured": {
+     "sum": 1006,
+     "n": 5000
+    },
+    "longevityDelta": {
+     "sum": 54333,
+     "n": 5000
+    },
+    "fastLoss": {
+     "sum": 35,
+     "n": 5000
+    },
+    "planChange": {
+     "sum": 4502,
+     "n": 5000
+    },
+    "stalled": {
+     "sum": 62,
+     "n": 1000
+    },
+    "rehabPhases": {
+     "sum": 1239,
+     "n": 1359
+    }
+   },
+   "football": {
+    "people": {
+     "sum": 5000,
+     "n": 5000
+    },
+    "weightChangePct": {
+     "sum": 12949.905986007925,
+     "n": 5000
+    },
+    "reachedGoal": {
+     "sum": 2931,
+     "n": 5000
+    },
+    "activeAtW26": {
+     "sum": 2907,
+     "n": 5000
+    },
+    "lastActiveWeek": {
+     "sum": 100822,
+     "n": 5000
+    },
+    "checkins": {
+     "sum": 42787,
+     "n": 5000
+    },
+    "kcalChanges": {
+     "sum": 7871,
+     "n": 5000
+    },
+    "dietBreaks": {
+     "sum": 1241,
+     "n": 5000
+    },
+    "careShown": {
+     "sum": 251016,
+     "n": 5000
+    },
+    "careAnswered": {
+     "sum": 2630.4904408329658,
+     "n": 4971
+    },
+    "injured": {
+     "sum": 996,
+     "n": 5000
+    },
+    "longevityDelta": {
+     "sum": 54355,
+     "n": 5000
+    },
+    "fastLoss": {
+     "sum": 32,
+     "n": 5000
+    },
+    "planChange": {
+     "sum": 4480,
+     "n": 5000
+    },
+    "stalled": {
+     "sum": 72,
+     "n": 1000
+    },
+    "rehabPhases": {
+     "sum": 1235,
+     "n": 1343
+    }
+   },
+   "mma": {
+    "people": {
+     "sum": 5000,
+     "n": 5000
+    },
+    "weightChangePct": {
+     "sum": 12615.407156078418,
+     "n": 5000
+    },
+    "reachedGoal": {
+     "sum": 2930,
+     "n": 5000
+    },
+    "activeAtW26": {
+     "sum": 2925,
+     "n": 5000
+    },
+    "lastActiveWeek": {
+     "sum": 101007,
+     "n": 5000
+    },
+    "checkins": {
+     "sum": 42973,
+     "n": 5000
+    },
+    "kcalChanges": {
+     "sum": 7975,
+     "n": 5000
+    },
+    "dietBreaks": {
+     "sum": 1192,
+     "n": 5000
+    },
+    "careShown": {
+     "sum": 250279,
+     "n": 5000
+    },
+    "careAnswered": {
+     "sum": 2627.1047176150732,
+     "n": 4970
+    },
+    "injured": {
+     "sum": 972,
+     "n": 5000
+    },
+    "longevityDelta": {
+     "sum": 58004,
+     "n": 5000
+    },
+    "fastLoss": {
+     "sum": 33,
+     "n": 5000
+    },
+    "planChange": {
+     "sum": 4474,
+     "n": 5000
+    },
+    "stalled": {
+     "sum": 74,
+     "n": 1000
+    },
+    "rehabPhases": {
+     "sum": 1194,
+     "n": 1329
+    }
+   },
+   "squash": {
+    "people": {
+     "sum": 5000,
+     "n": 5000
+    },
+    "weightChangePct": {
+     "sum": 12467.962693600983,
+     "n": 5000
+    },
+    "reachedGoal": {
+     "sum": 2964,
+     "n": 5000
+    },
+    "activeAtW26": {
+     "sum": 2872,
+     "n": 5000
+    },
+    "lastActiveWeek": {
+     "sum": 100449,
+     "n": 5000
+    },
+    "checkins": {
+     "sum": 42788,
+     "n": 5000
+    },
+    "kcalChanges": {
+     "sum": 7881,
+     "n": 5000
+    },
+    "dietBreaks": {
+     "sum": 1144,
+     "n": 5000
+    },
+    "careShown": {
+     "sum": 249726,
+     "n": 5000
+    },
+    "careAnswered": {
+     "sum": 2631.4091165144155,
+     "n": 4960
+    },
+    "injured": {
+     "sum": 1001,
+     "n": 5000
+    },
+    "longevityDelta": {
+     "sum": 55214,
+     "n": 5000
+    },
+    "fastLoss": {
+     "sum": 37,
+     "n": 5000
+    },
+    "planChange": {
+     "sum": 4492,
+     "n": 5000
+    },
+    "stalled": {
+     "sum": 65,
+     "n": 1000
+    },
+    "rehabPhases": {
+     "sum": 1250,
+     "n": 1384
+    }
+   },
+   "hockey": {
+    "people": {
+     "sum": 5000,
+     "n": 5000
+    },
+    "weightChangePct": {
+     "sum": 12279.091983895585,
+     "n": 5000
+    },
+    "reachedGoal": {
+     "sum": 2943,
+     "n": 5000
+    },
+    "activeAtW26": {
+     "sum": 2874,
+     "n": 5000
+    },
+    "lastActiveWeek": {
+     "sum": 100254,
+     "n": 5000
+    },
+    "checkins": {
+     "sum": 42595,
+     "n": 5000
+    },
+    "kcalChanges": {
+     "sum": 7865,
+     "n": 5000
+    },
+    "dietBreaks": {
+     "sum": 1095,
+     "n": 5000
+    },
+    "careShown": {
+     "sum": 249035,
+     "n": 5000
+    },
+    "careAnswered": {
+     "sum": 2637.191990777992,
+     "n": 4977
+    },
+    "injured": {
+     "sum": 983,
+     "n": 5000
+    },
+    "longevityDelta": {
+     "sum": 55154,
+     "n": 5000
+    },
+    "fastLoss": {
+     "sum": 33,
+     "n": 5000
+    },
+    "planChange": {
+     "sum": 4492,
+     "n": 5000
+    },
+    "stalled": {
+     "sum": 68,
+     "n": 1000
+    },
+    "rehabPhases": {
+     "sum": 1251,
+     "n": 1361
+    }
+   },
+   "hyrox": {
+    "people": {
+     "sum": 5000,
+     "n": 5000
+    },
+    "weightChangePct": {
+     "sum": 12576.01915104068,
+     "n": 5000
+    },
+    "reachedGoal": {
+     "sum": 2912,
+     "n": 5000
+    },
+    "activeAtW26": {
+     "sum": 2924,
+     "n": 5000
+    },
+    "lastActiveWeek": {
+     "sum": 101302,
+     "n": 5000
+    },
+    "checkins": {
+     "sum": 42945,
+     "n": 5000
+    },
+    "kcalChanges": {
+     "sum": 7899,
+     "n": 5000
+    },
+    "dietBreaks": {
+     "sum": 1137,
+     "n": 5000
+    },
+    "careShown": {
+     "sum": 252435,
+     "n": 5000
+    },
+    "careAnswered": {
+     "sum": 2631.2845077287166,
+     "n": 4972
+    },
+    "injured": {
+     "sum": 1010,
+     "n": 5000
+    },
+    "longevityDelta": {
+     "sum": 57014,
+     "n": 5000
+    },
+    "fastLoss": {
+     "sum": 43,
+     "n": 5000
+    },
+    "planChange": {
+     "sum": 4498,
+     "n": 5000
+    },
+    "stalled": {
+     "sum": 66,
+     "n": 1000
+    },
+    "rehabPhases": {
+     "sum": 1273,
+     "n": 1376
+    }
+   },
+   "marathon": {
+    "people": {
+     "sum": 5000,
+     "n": 5000
+    },
+    "weightChangePct": {
+     "sum": 12396.534440540732,
+     "n": 5000
+    },
+    "reachedGoal": {
+     "sum": 2982,
+     "n": 5000
+    },
+    "activeAtW26": {
+     "sum": 2891,
+     "n": 5000
+    },
+    "lastActiveWeek": {
+     "sum": 100727,
+     "n": 5000
+    },
+    "checkins": {
+     "sum": 42713,
+     "n": 5000
+    },
+    "kcalChanges": {
+     "sum": 7827,
+     "n": 5000
+    },
+    "dietBreaks": {
+     "sum": 1174,
+     "n": 5000
+    },
+    "careShown": {
+     "sum": 250617,
+     "n": 5000
+    },
+    "careAnswered": {
+     "sum": 2628.484856236531,
+     "n": 4962
+    },
+    "injured": {
+     "sum": 1010,
+     "n": 5000
+    },
+    "longevityDelta": {
+     "sum": 55030,
+     "n": 5000
+    },
+    "fastLoss": {
+     "sum": 36,
+     "n": 5000
+    },
+    "planChange": {
+     "sum": 4483,
+     "n": 5000
+    },
+    "stalled": {
+     "sum": 57,
+     "n": 1000
+    },
+    "rehabPhases": {
+     "sum": 1249,
+     "n": 1379
+    }
+   },
+   "general": {
+    "people": {
+     "sum": 5000,
+     "n": 5000
+    },
+    "weightChangePct": {
+     "sum": 13531.292381371357,
+     "n": 5000
+    },
+    "reachedGoal": {
+     "sum": 2924,
+     "n": 5000
+    },
+    "activeAtW26": {
+     "sum": 2925,
+     "n": 5000
+    },
+    "lastActiveWeek": {
+     "sum": 100994,
+     "n": 5000
+    },
+    "checkins": {
+     "sum": 42815,
+     "n": 5000
+    },
+    "kcalChanges": {
+     "sum": 8140,
+     "n": 5000
+    },
+    "dietBreaks": {
+     "sum": 1198,
+     "n": 5000
+    },
+    "careShown": {
+     "sum": 268209,
+     "n": 5000
+    },
+    "careAnswered": {
+     "sum": 2642.215457608987,
+     "n": 4976
+    },
+    "injured": {
+     "sum": 491,
+     "n": 5000
+    },
+    "longevityDelta": {
+     "sum": 53579,
+     "n": 5000
+    },
+    "fastLoss": {
+     "sum": 31,
+     "n": 5000
+    },
+    "planChange": {
+     "sum": 3210,
+     "n": 5000
+    },
+    "stalled": {
+     "sum": 44,
+     "n": 1000
+    },
+    "rehabPhases": {
+     "sum": 1107,
+     "n": 1152
+    }
+   }
+  },
+  "goal": {
+   "lose": {
+    "people": {
+     "sum": 8000,
+     "n": 8000
+    },
+    "weightChangePct": {
+     "sum": -13266.197255164478,
+     "n": 8000
+    },
+    "reachedGoal": {
+     "sum": 3321,
+     "n": 8000
+    },
+    "activeAtW26": {
+     "sum": 4579,
+     "n": 8000
+    },
+    "lastActiveWeek": {
+     "sum": 160279,
+     "n": 8000
+    },
+    "checkins": {
+     "sum": 68088,
+     "n": 8000
+    },
+    "kcalChanges": {
+     "sum": 9353,
+     "n": 8000
+    },
+    "dietBreaks": {
+     "sum": 9258,
+     "n": 8000
+    },
+    "careShown": {
+     "sum": 399812,
+     "n": 8000
+    },
+    "careAnswered": {
+     "sum": 4204.741443890875,
+     "n": 7940
+    },
+    "injured": {
+     "sum": 1456,
+     "n": 8000
+    },
+    "longevityDelta": {
+     "sum": 94970,
+     "n": 8000
+    },
+    "fastLoss": {
+     "sum": 280,
+     "n": 8000
+    },
+    "planChange": {
+     "sum": 7805,
+     "n": 8000
+    },
+    "stalled": {
+     "sum": 508,
+     "n": 8000
+    },
+    "rehabPhases": {
+     "sum": 461,
+     "n": 722
+    }
+   },
+   "gain": {
+    "people": {
+     "sum": 8000,
+     "n": 8000
+    },
+    "weightChangePct": {
+     "sum": 68959.70100957023,
+     "n": 8000
+    },
+    "reachedGoal": {
+     "sum": 7835,
+     "n": 8000
+    },
+    "activeAtW26": {
+     "sum": 4657,
+     "n": 8000
+    },
+    "lastActiveWeek": {
+     "sum": 160855,
+     "n": 8000
+    },
+    "checkins": {
+     "sum": 68384,
+     "n": 8000
+    },
+    "kcalChanges": {
+     "sum": 18241,
+     "n": 8000
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 8000
+    },
+    "careShown": {
+     "sum": 403420,
+     "n": 8000
+    },
+    "careAnswered": {
+     "sum": 4214.867855295555,
+     "n": 7953
+    },
+    "injured": {
+     "sum": 1501,
+     "n": 8000
+    },
+    "longevityDelta": {
+     "sum": 88009,
+     "n": 8000
+    },
+    "fastLoss": {
+     "sum": 0,
+     "n": 8000
+    },
+    "planChange": {
+     "sum": 7594,
+     "n": 8000
+    },
+    "rehabPhases": {
+     "sum": 487,
+     "n": 720
+    }
+   },
+   "maintain": {
+    "people": {
+     "sum": 8000,
+     "n": 8000
+    },
+    "weightChangePct": {
+     "sum": 11143.073259896762,
+     "n": 8000
+    },
+    "reachedGoal": {
+     "sum": 4353,
+     "n": 8000
+    },
+    "activeAtW26": {
+     "sum": 4619,
+     "n": 8000
+    },
+    "lastActiveWeek": {
+     "sum": 161121,
+     "n": 8000
+    },
+    "checkins": {
+     "sum": 68497,
+     "n": 8000
+    },
+    "kcalChanges": {
+     "sum": 15935,
+     "n": 8000
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 8000
+    },
+    "careShown": {
+     "sum": 405975,
+     "n": 8000
+    },
+    "careAnswered": {
+     "sum": 4223.946552714168,
+     "n": 7968
+    },
+    "injured": {
+     "sum": 1499,
+     "n": 8000
+    },
+    "longevityDelta": {
+     "sum": 87283,
+     "n": 8000
+    },
+    "fastLoss": {
+     "sum": 0,
+     "n": 8000
+    },
+    "planChange": {
+     "sum": 7656,
+     "n": 8000
+    },
+    "rehabPhases": {
+     "sum": 544,
+     "n": 738
+    }
+   },
+   "recomp": {
+    "people": {
+     "sum": 8000,
+     "n": 8000
+    },
+    "weightChangePct": {
+     "sum": 11364.354229056267,
+     "n": 8000
+    },
+    "reachedGoal": {
+     "sum": 4427,
+     "n": 8000
+    },
+    "activeAtW26": {
+     "sum": 4682,
+     "n": 8000
+    },
+    "lastActiveWeek": {
+     "sum": 162014,
+     "n": 8000
+    },
+    "checkins": {
+     "sum": 68748,
+     "n": 8000
+    },
+    "kcalChanges": {
+     "sum": 15613,
+     "n": 8000
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 8000
+    },
+    "careShown": {
+     "sum": 407370,
+     "n": 8000
+    },
+    "careAnswered": {
+     "sum": 4211.51918600331,
+     "n": 7952
+    },
+    "injured": {
+     "sum": 1507,
+     "n": 8000
+    },
+    "longevityDelta": {
+     "sum": 89210,
+     "n": 8000
+    },
+    "fastLoss": {
+     "sum": 0,
+     "n": 8000
+    },
+    "planChange": {
+     "sum": 7657,
+     "n": 8000
+    },
+    "rehabPhases": {
+     "sum": 525,
+     "n": 729
+    }
+   },
+   "rehab": {
+    "people": {
+     "sum": 8000,
+     "n": 8000
+    },
+    "weightChangePct": {
+     "sum": 23384.973752062815,
+     "n": 8000
+    },
+    "reachedGoal": {
+     "sum": 3579,
+     "n": 8000
+    },
+    "activeAtW26": {
+     "sum": 4639,
+     "n": 8000
+    },
+    "lastActiveWeek": {
+     "sum": 161508,
+     "n": 8000
+    },
+    "checkins": {
+     "sum": 68530,
+     "n": 8000
+    },
+    "kcalChanges": {
+     "sum": 4250,
+     "n": 8000
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 8000
+    },
+    "careShown": {
+     "sum": 403176,
+     "n": 8000
+    },
+    "careAnswered": {
+     "sum": 4217.081234208262,
+     "n": 7950
+    },
+    "injured": {
+     "sum": 1506,
+     "n": 8000
+    },
+    "longevityDelta": {
+     "sum": 83211,
+     "n": 8000
+    },
+    "fastLoss": {
+     "sum": 0,
+     "n": 8000
+    },
+    "planChange": {
+     "sum": 3919,
+     "n": 8000
+    },
+    "rehabPhases": {
+     "sum": 7781,
+     "n": 7774
+    }
+   }
+  },
+  "stage": {
+   "male": {
+    "people": {
+     "sum": 17440,
+     "n": 17440
+    },
+    "weightChangePct": {
+     "sum": 42241.69936713574,
+     "n": 17440
+    },
+    "reachedGoal": {
+     "sum": 10340,
+     "n": 17440
+    },
+    "activeAtW26": {
+     "sum": 10091,
+     "n": 17440
+    },
+    "lastActiveWeek": {
+     "sum": 351349,
+     "n": 17440
+    },
+    "checkins": {
+     "sum": 149148,
+     "n": 17440
+    },
+    "kcalChanges": {
+     "sum": 27697,
+     "n": 17440
+    },
+    "dietBreaks": {
+     "sum": 4650,
+     "n": 17440
+    },
+    "careShown": {
+     "sum": 820449,
+     "n": 17440
+    },
+    "careAnswered": {
+     "sum": 9192.87928462185,
+     "n": 17345
+    },
+    "injured": {
+     "sum": 3278,
+     "n": 17440
+    },
+    "longevityDelta": {
+     "sum": 197251,
+     "n": 17440
+    },
+    "fastLoss": {
+     "sum": 137,
+     "n": 17440
+    },
+    "planChange": {
+     "sum": 15163,
+     "n": 17440
+    },
+    "stalled": {
+     "sum": 172,
+     "n": 3488
+    },
+    "rehabPhases": {
+     "sum": 4276,
+     "n": 4618
+    }
+   },
+   "female-cycle": {
+    "people": {
+     "sum": 9440,
+     "n": 9440
+    },
+    "weightChangePct": {
+     "sum": 26856.431989325603,
+     "n": 9440
+    },
+    "reachedGoal": {
+     "sum": 5369,
+     "n": 9440
+    },
+    "activeAtW26": {
+     "sum": 5439,
+     "n": 9440
+    },
+    "lastActiveWeek": {
+     "sum": 189602,
+     "n": 9440
+    },
+    "checkins": {
+     "sum": 80595,
+     "n": 9440
+    },
+    "kcalChanges": {
+     "sum": 15760,
+     "n": 9440
+    },
+    "dietBreaks": {
+     "sum": 1836,
+     "n": 9440
+    },
+    "careShown": {
+     "sum": 502593,
+     "n": 9440
+    },
+    "careAnswered": {
+     "sum": 4961.547628299814,
+     "n": 9379
+    },
+    "injured": {
+     "sum": 1723,
+     "n": 9440
+    },
+    "longevityDelta": {
+     "sum": 100352,
+     "n": 9440
+    },
+    "fastLoss": {
+     "sum": 73,
+     "n": 9440
+    },
+    "planChange": {
+     "sum": 8205,
+     "n": 9440
+    },
+    "stalled": {
+     "sum": 127,
+     "n": 1888
+    },
+    "rehabPhases": {
+     "sum": 2254,
+     "n": 2485
+    }
+   },
+   "midlife": {
+    "people": {
+     "sum": 8000,
+     "n": 8000
+    },
+    "weightChangePct": {
+     "sum": 13535.645680266076,
+     "n": 8000
+    },
+    "reachedGoal": {
+     "sum": 5197,
+     "n": 8000
+    },
+    "activeAtW26": {
+     "sum": 4638,
+     "n": 8000
+    },
+    "lastActiveWeek": {
+     "sum": 160974,
+     "n": 8000
+    },
+    "checkins": {
+     "sum": 68328,
+     "n": 8000
+    },
+    "kcalChanges": {
+     "sum": 14218,
+     "n": 8000
+    },
+    "dietBreaks": {
+     "sum": 2772,
+     "n": 8000
+    },
+    "careShown": {
+     "sum": 422745,
+     "n": 8000
+    },
+    "careAnswered": {
+     "sum": 4222.124650740228,
+     "n": 7951
+    },
+    "injured": {
+     "sum": 1503,
+     "n": 8000
+    },
+    "longevityDelta": {
+     "sum": 90321,
+     "n": 8000
+    },
+    "fastLoss": {
+     "sum": 59,
+     "n": 8000
+    },
+    "planChange": {
+     "sum": 6805,
+     "n": 8000
+    },
+    "stalled": {
+     "sum": 54,
+     "n": 1600
+    },
+    "rehabPhases": {
+     "sum": 1978,
+     "n": 2186
+    }
+   },
+   "pregnant": {
+    "people": {
+     "sum": 5120,
+     "n": 5120
+    },
+    "weightChangePct": {
+     "sum": 18952.12795869415,
+     "n": 5120
+    },
+    "reachedGoal": {
+     "sum": 2609,
+     "n": 5120
+    },
+    "activeAtW26": {
+     "sum": 3008,
+     "n": 5120
+    },
+    "lastActiveWeek": {
+     "sum": 103852,
+     "n": 5120
+    },
+    "checkins": {
+     "sum": 44176,
+     "n": 5120
+    },
+    "kcalChanges": {
+     "sum": 5717,
+     "n": 5120
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 5120
+    },
+    "careShown": {
+     "sum": 273966,
+     "n": 5120
+    },
+    "careAnswered": {
+     "sum": 2695.6047084502675,
+     "n": 5088
+    },
+    "injured": {
+     "sum": 965,
+     "n": 5120
+    },
+    "longevityDelta": {
+     "sum": 54759,
+     "n": 5120
+    },
+    "fastLoss": {
+     "sum": 11,
+     "n": 5120
+    },
+    "planChange": {
+     "sum": 4458,
+     "n": 5120
+    },
+    "stalled": {
+     "sum": 155,
+     "n": 1024
+    },
+    "rehabPhases": {
+     "sum": 1290,
+     "n": 1394
+    }
+   }
+  },
+  "band": {
+   "under18": {
+    "people": {
+     "sum": 8000,
+     "n": 8000
+    },
+    "weightChangePct": {
+     "sum": 30850.03572872635,
+     "n": 8000
+    },
+    "reachedGoal": {
+     "sum": 4040,
+     "n": 8000
+    },
+    "activeAtW26": {
+     "sum": 4550,
+     "n": 8000
+    },
+    "lastActiveWeek": {
+     "sum": 159758,
+     "n": 8000
+    },
+    "checkins": {
+     "sum": 68032,
+     "n": 8000
+    },
+    "kcalChanges": {
+     "sum": 9210,
+     "n": 8000
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 8000
+    },
+    "careShown": {
+     "sum": 398298,
+     "n": 8000
+    },
+    "careAnswered": {
+     "sum": 4215.180609934439,
+     "n": 7949
+    },
+    "injured": {
+     "sum": 1485,
+     "n": 8000
+    },
+    "longevityDelta": {
+     "sum": 83211,
+     "n": 8000
+    },
+    "fastLoss": {
+     "sum": 29,
+     "n": 8000
+    },
+    "planChange": {
+     "sum": 6959,
+     "n": 8000
+    },
+    "stalled": {
+     "sum": 186,
+     "n": 1600
+    },
+    "rehabPhases": {
+     "sum": 1896,
+     "n": 2131
+    }
+   },
+   "18-29": {
+    "people": {
+     "sum": 8000,
+     "n": 8000
+    },
+    "weightChangePct": {
+     "sum": 21923.028195967403,
+     "n": 8000
+    },
+    "reachedGoal": {
+     "sum": 4591,
+     "n": 8000
+    },
+    "activeAtW26": {
+     "sum": 4691,
+     "n": 8000
+    },
+    "lastActiveWeek": {
+     "sum": 161760,
+     "n": 8000
+    },
+    "checkins": {
+     "sum": 68551,
+     "n": 8000
+    },
+    "kcalChanges": {
+     "sum": 13043,
+     "n": 8000
+    },
+    "dietBreaks": {
+     "sum": 1867,
+     "n": 8000
+    },
+    "careShown": {
+     "sum": 410401,
+     "n": 8000
+    },
+    "careAnswered": {
+     "sum": 4212.930363352811,
+     "n": 7950
+    },
+    "injured": {
+     "sum": 1477,
+     "n": 8000
+    },
+    "longevityDelta": {
+     "sum": 87729,
+     "n": 8000
+    },
+    "fastLoss": {
+     "sum": 70,
+     "n": 8000
+    },
+    "planChange": {
+     "sum": 6993,
+     "n": 8000
+    },
+    "stalled": {
+     "sum": 108,
+     "n": 1600
+    },
+    "rehabPhases": {
+     "sum": 2013,
+     "n": 2130
+    }
+   },
+   "30-44": {
+    "people": {
+     "sum": 8000,
+     "n": 8000
+    },
+    "weightChangePct": {
+     "sum": 20541.997035849585,
+     "n": 8000
+    },
+    "reachedGoal": {
+     "sum": 4659,
+     "n": 8000
+    },
+    "activeAtW26": {
+     "sum": 4685,
+     "n": 8000
+    },
+    "lastActiveWeek": {
+     "sum": 162326,
+     "n": 8000
+    },
+    "checkins": {
+     "sum": 69013,
+     "n": 8000
+    },
+    "kcalChanges": {
+     "sum": 13068,
+     "n": 8000
+    },
+    "dietBreaks": {
+     "sum": 1849,
+     "n": 8000
+    },
+    "careShown": {
+     "sum": 413278,
+     "n": 8000
+    },
+    "careAnswered": {
+     "sum": 4202.776270619482,
+     "n": 7957
+    },
+    "injured": {
+     "sum": 1492,
+     "n": 8000
+    },
+    "longevityDelta": {
+     "sum": 89259,
+     "n": 8000
+    },
+    "fastLoss": {
+     "sum": 57,
+     "n": 8000
+    },
+    "planChange": {
+     "sum": 6966,
+     "n": 8000
+    },
+    "stalled": {
+     "sum": 105,
+     "n": 1600
+    },
+    "rehabPhases": {
+     "sum": 1937,
+     "n": 2134
+    }
+   },
+   "45-59": {
+    "people": {
+     "sum": 8000,
+     "n": 8000
+    },
+    "weightChangePct": {
+     "sum": 14815.479865222995,
+     "n": 8000
+    },
+    "reachedGoal": {
+     "sum": 5019,
+     "n": 8000
+    },
+    "activeAtW26": {
+     "sum": 4600,
+     "n": 8000
+    },
+    "lastActiveWeek": {
+     "sum": 160931,
+     "n": 8000
+    },
+    "checkins": {
+     "sum": 68347,
+     "n": 8000
+    },
+    "kcalChanges": {
+     "sum": 14299,
+     "n": 8000
+    },
+    "dietBreaks": {
+     "sum": 2759,
+     "n": 8000
+    },
+    "careShown": {
+     "sum": 398622,
+     "n": 8000
+    },
+    "careAnswered": {
+     "sum": 4226.138395369484,
+     "n": 7958
+    },
+    "injured": {
+     "sum": 1518,
+     "n": 8000
+    },
+    "longevityDelta": {
+     "sum": 92133,
+     "n": 8000
+    },
+    "fastLoss": {
+     "sum": 71,
+     "n": 8000
+    },
+    "planChange": {
+     "sum": 6899,
+     "n": 8000
+    },
+    "stalled": {
+     "sum": 46,
+     "n": 1600
+    },
+    "rehabPhases": {
+     "sum": 2011,
+     "n": 2154
+    }
+   },
+   "60+": {
+    "people": {
+     "sum": 8000,
+     "n": 8000
+    },
+    "weightChangePct": {
+     "sum": 13455.364169655206,
+     "n": 8000
+    },
+    "reachedGoal": {
+     "sum": 5206,
+     "n": 8000
+    },
+    "activeAtW26": {
+     "sum": 4650,
+     "n": 8000
+    },
+    "lastActiveWeek": {
+     "sum": 161002,
+     "n": 8000
+    },
+    "checkins": {
+     "sum": 68304,
+     "n": 8000
+    },
+    "kcalChanges": {
+     "sum": 13772,
+     "n": 8000
+    },
+    "dietBreaks": {
+     "sum": 2783,
+     "n": 8000
+    },
+    "careShown": {
+     "sum": 399154,
+     "n": 8000
+    },
+    "careAnswered": {
+     "sum": 4215.130632835953,
+     "n": 7949
+    },
+    "injured": {
+     "sum": 1497,
+     "n": 8000
+    },
+    "longevityDelta": {
+     "sum": 90351,
+     "n": 8000
+    },
+    "fastLoss": {
+     "sum": 53,
+     "n": 8000
+    },
+    "planChange": {
+     "sum": 6814,
+     "n": 8000
+    },
+    "stalled": {
+     "sum": 63,
+     "n": 1600
+    },
+    "rehabPhases": {
+     "sum": 1941,
+     "n": 2134
+    }
+   }
+  },
+  "mood": {
+   "motivated": {
+    "people": {
+     "sum": 10000,
+     "n": 10000
+    },
+    "weightChangePct": {
+     "sum": -4877.835181367378,
+     "n": 10000
+    },
+    "reachedGoal": {
+     "sum": 6858,
+     "n": 10000
+    },
+    "activeAtW26": {
+     "sum": 9201,
+     "n": 10000
+    },
+    "lastActiveWeek": {
+     "sum": 252728,
+     "n": 10000
+    },
+    "checkins": {
+     "sum": 120539,
+     "n": 10000
+    },
+    "kcalChanges": {
+     "sum": 30772,
+     "n": 10000
+    },
+    "dietBreaks": {
+     "sum": 4384,
+     "n": 10000
+    },
+    "careShown": {
+     "sum": 458079,
+     "n": 10000
+    },
+    "careAnswered": {
+     "sum": 8485.211636625974,
+     "n": 9955
+    },
+    "injured": {
+     "sum": 1846,
+     "n": 10000
+    },
+    "longevityDelta": {
+     "sum": 215059,
+     "n": 10000
+    },
+    "fastLoss": {
+     "sum": 85,
+     "n": 10000
+    },
+    "planChange": {
+     "sum": 9147,
+     "n": 10000
+    },
+    "stalled": {
+     "sum": 184,
+     "n": 2000
+    },
+    "rehabPhases": {
+     "sum": 2750,
+     "n": 2648
+    }
+   },
+   "normal": {
+    "people": {
+     "sum": 10000,
+     "n": 10000
+    },
+    "weightChangePct": {
+     "sum": 21570.78236627732,
+     "n": 10000
+    },
+    "reachedGoal": {
+     "sum": 6464,
+     "n": 10000
+    },
+    "activeAtW26": {
+     "sum": 7009,
+     "n": 10000
+    },
+    "lastActiveWeek": {
+     "sum": 236008,
+     "n": 10000
+    },
+    "checkins": {
+     "sum": 106721,
+     "n": 10000
+    },
+    "kcalChanges": {
+     "sum": 20679,
+     "n": 10000
+    },
+    "dietBreaks": {
+     "sum": 2945,
+     "n": 10000
+    },
+    "careShown": {
+     "sum": 371039,
+     "n": 10000
+    },
+    "careAnswered": {
+     "sum": 6030.238305134822,
+     "n": 9952
+    },
+    "injured": {
+     "sum": 1885,
+     "n": 10000
+    },
+    "longevityDelta": {
+     "sum": 155675,
+     "n": 10000
+    },
+    "fastLoss": {
+     "sum": 68,
+     "n": 10000
+    },
+    "planChange": {
+     "sum": 8991,
+     "n": 10000
+    },
+    "stalled": {
+     "sum": 161,
+     "n": 2000
+    },
+    "rehabPhases": {
+     "sum": 2729,
+     "n": 2660
+    }
+   },
+   "demotivated": {
+    "people": {
+     "sum": 10000,
+     "n": 10000
+    },
+    "weightChangePct": {
+     "sum": 46309.539546531545,
+     "n": 10000
+    },
+    "reachedGoal": {
+     "sum": 4806,
+     "n": 10000
+    },
+    "activeAtW26": {
+     "sum": 3401,
+     "n": 10000
+    },
+    "lastActiveWeek": {
+     "sum": 169830,
+     "n": 10000
+    },
+    "checkins": {
+     "sum": 64902,
+     "n": 10000
+    },
+    "kcalChanges": {
+     "sum": 7623,
+     "n": 10000
+    },
+    "dietBreaks": {
+     "sum": 1127,
+     "n": 10000
+    },
+    "careShown": {
+     "sum": 384714,
+     "n": 10000
+    },
+    "careAnswered": {
+     "sum": 3572.994543454486,
+     "n": 9904
+    },
+    "injured": {
+     "sum": 1843,
+     "n": 10000
+    },
+    "longevityDelta": {
+     "sum": 47717,
+     "n": 10000
+    },
+    "fastLoss": {
+     "sum": 70,
+     "n": 10000
+    },
+    "planChange": {
+     "sum": 8444,
+     "n": 10000
+    },
+    "stalled": {
+     "sum": 92,
+     "n": 2000
+    },
+    "rehabPhases": {
+     "sum": 2311,
+     "n": 2684
+    }
+   },
+   "struggling": {
+    "people": {
+     "sum": 10000,
+     "n": 10000
+    },
+    "weightChangePct": {
+     "sum": 38583.41826398007,
+     "n": 10000
+    },
+    "reachedGoal": {
+     "sum": 5387,
+     "n": 10000
+    },
+    "activeAtW26": {
+     "sum": 3565,
+     "n": 10000
+    },
+    "lastActiveWeek": {
+     "sum": 147211,
+     "n": 10000
+    },
+    "checkins": {
+     "sum": 50085,
+     "n": 10000
+    },
+    "kcalChanges": {
+     "sum": 4318,
+     "n": 10000
+    },
+    "dietBreaks": {
+     "sum": 802,
+     "n": 10000
+    },
+    "careShown": {
+     "sum": 805921,
+     "n": 10000
+    },
+    "careAnswered": {
+     "sum": 2983.7117868968794,
+     "n": 9952
+    },
+    "injured": {
+     "sum": 1895,
+     "n": 10000
+    },
+    "longevityDelta": {
+     "sum": 24232,
+     "n": 10000
+    },
+    "fastLoss": {
+     "sum": 57,
+     "n": 10000
+    },
+    "planChange": {
+     "sum": 8049,
+     "n": 10000
+    },
+    "stalled": {
+     "sum": 71,
+     "n": 2000
+    },
+    "rehabPhases": {
+     "sum": 2008,
+     "n": 2691
+    }
+   }
+  }
+ },
+ "totals": {
+  "Posture scans": 20002,
+  "Muhammad: low": 45265,
+  "Check-in: drift-up": 91581,
+  "Check-in: steady": 77752,
+  "Muhammad: normal": 72627,
+  "Check-in: ramadan": 54170,
+  "Muhammad: pain": 38030,
+  "Muhammad: event": 35915,
+  "Posture routines given": 15487,
+  "Check-in: drift-down": 28828,
+  "Check-in reminder: weigh": 243550,
+  "Rehab plans started": 10991,
+  "Rehab pain lights: red": 37779,
+  "Rehab pain lights: green": 458460,
+  "Rehab phases passed": 9800,
+  "Check-in: progress": 43030,
+  "Check-in: stalled": 5729,
+  "Hunger: food eased by 100 kcal": 6538,
+  "Check-in: gaining": 2239,
+  "Diet breaks (check-in)": 2749,
+  "Check-in: on-break": 2711,
+  "Check-in reminder: more": 80287,
+  "Check-in: fast": 23999,
+  "Diet breaks (BMI 30+ planned)": 6515,
+  "MMA fight camps asked for": 2988,
+  "MMA fight camps planned": 2390,
+  "Posture scans that suggest a physio": 1535,
+  "Check-in: rough-week": 2973,
+  "Muhammad: redflag": 630,
+  "Check-in: check": 298,
+  "Rehab pain lights: amber": 26622,
+  "MMA fight camps refused (not reachable or under 18)": 598,
+  "Muhammad: crisis": 2812,
+  "Check-in: slow": 9096,
+  "Rehab safety questions that sent someone to a doctor": 305,
+  "cycle: no range": 21386,
+  "cycle: range given": 19239,
+  "cycle irregular: given": 4761,
+  "cycle: inside range": 13172,
+  "cycle irregular: inside": 2112,
+  "cycle regular: given": 14478,
+  "cycle regular: inside": 11060
+ },
+ "stories": [
+  {
+   "id": "cricketer",
+   "title": "Fast bowler, 22, wants to lose fat before the season",
+   "who": "male, 22, 86 kg, cricket (fastSide), goal lose, normal, writes in Roman Urdu. After 26 weeks: 83.5 kg (-2.9%), 13 check-ins, 0 calorie changes, 1 diet breaks, last active week 26.",
+   "log": [
+    "Day 1 (week 1): Signs up: male, 22, 183 cm, 86 kg (BMI 25.7), cricket (fastSide), goal lose, normal. Onboarding turns on: defaults.",
+    "Day 1 (week 1): Weight plan: 0.5 kg a week for 19 weeks.",
+    "Day 1 (week 1): Targets: 2340 kcal, 172 g protein (maintenance about 2943 kcal, floor 1710).",
+    "Day 1 (week 1): Programme: Cricket: Fast bowler: side-on action (2 days a week).",
+    "Day 1 (week 1): Posture photo: Hip tilt (right hip lower); routine of 3 moves.",
+    "Day 8 (week 2): Tells Muhammad \"bilkul himmat nahi hai yaar\". Reply: \"Picture abhi baaki hai, mere dost. 🎬 Progress seedhi line mein nahi hoti. Is hafte ek session kar lo, aadat zinda rahe gi, aur aadat hi jeetti hai.\".",
+    "Day 14 (week 2): Check-in \"Great progress\": keeps everything.",
+    "Day 15 (week 3): Two hungry weeks: accepts 100 kcal more a day.",
+    "Day 28 (week 4): Check-in \"Your weight has paused\": chooses \"Walk 2,000 more steps a day (goal 10,000)\". Target 2430 → 2430 kcal.",
+    "Day 36 (week 6): Two hungry weeks: accepts 100 kcal more a day.",
+    "Day 42 (week 6): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 11,500)\". Target 2520 → 2520 kcal.",
+    "Day 42 (week 6): Season moves to off: new programme Cricket: Fast bowler: side-on action.",
+    "Day 56 (week 8): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 70 (week 10): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 84 (week 12): Check-in \"Your weight has paused\": takes a 1-week diet break at 3100 kcal.",
+    "Day 85 (week 13): Check-in \"Diet break, day 2 of 7\": keeps everything.",
+    "Day 91 (week 13): Month 3: weight 83.8 kg (scale 84.2), target 2520 kcal (adjusted +200).",
+    "Day 98 (week 14): Injury: back. The app keeps moves that load it out of workouts.",
+    "Day 98 (week 14): Rehab plan: Leg pain or heaviness when walking that eases when you sit or bend forward (spinal stenosis), 3 phases. Safety questions passed.",
+    "Day 99 (week 15): Check-in \"The scale went up\": keeps everything.",
+    "Day 112 (week 16): Season moves to pre: new programme Cricket: Fast bowler: side-on action.",
+    "Day 114 (week 17): Check-in \"Great progress\": keeps everything.",
+    "Day 123 (week 18): Tells Muhammad \"mann nahi kar raha kuch karne ka\". Reply: \"Tension na le, boss. Kabhi kabhi mann nahi karta, sab ke saath hota hai. Bas aaj 10 minute kar lo, shuru karte hi mood ban jata hai.\".",
+    "Day 124 (week 18): Rehab: phase 2 of 3 unlocked.",
+    "Day 128 (week 19): Check-in \"Your weight has paused\": keeps everything.",
+    "Day 144 (week 21): Check-in \"Your weight has paused\": keeps everything.",
+    "Day 158 (week 23): Check-in \"Great progress\": keeps everything.",
+    "Day 172 (week 25): Check-in \"Your weight has paused\": keeps everything."
+   ]
+  },
+  {
+   "id": "footballer",
+   "title": "Footballer, 19, wants to gain muscle",
+   "who": "male, 19, 64 kg, football (wide), goal gain, motivated. After 26 weeks: 66.9 kg (4.5%), 12 check-ins, 5 calorie changes, 0 diet breaks, last active week 26.",
+   "log": [
+    "Day 1 (week 1): Signs up: male, 19, 176 cm, 64 kg (BMI 20.7), football (wide), goal gain, motivated. Onboarding turns on: defaults.",
+    "Day 1 (week 1): Targets: 2810 kcal, 115 g protein (maintenance about 2558 kcal, floor 1500).",
+    "Day 1 (week 1): Programme: Football: Winger / attacking midfielder (3 days a week).",
+    "Day 1 (week 1): Posture photo: Uneven shoulders (left side lower); Hip tilt (right hip lower); routine of 4 moves.",
+    "Day 14 (week 2): Check-in \"Gaining a bit fast\": chooses \"Eat 100 kcal less a day\". Target 2830 → 2730 kcal.",
+    "Day 28 (week 4): Check-in \"Right on track\": keeps everything.",
+    "Day 42 (week 6): Check-in \"Right on track\": keeps everything.",
+    "Day 56 (week 8): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 70 (week 10): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 77 (week 11): Season moves to pre: new programme Football: Winger / attacking midfielder.",
+    "Day 84 (week 12): Check-in \"Gaining a bit fast\": chooses \"Eat 100 kcal less a day\". Target 2740 → 2640 kcal.",
+    "Day 91 (week 13): Month 3: weight 65.2 kg (scale 64.8), target 2630 kcal (adjusted -195).",
+    "Day 93 (week 14): Tells Muhammad \"I'm useless, I keep failing\". Reply: \"Thanks for telling me. I've shown this to QK as well so he can look at it. Meanwhile, is there anything I can help with today: food, training, or something else?\".",
+    "Day 98 (week 14): Check-in \"Right on track\": keeps everything.",
+    "Day 112 (week 16): Check-in \"Time for a little more food\": keeps everything.",
+    "Day 112 (week 16): Tells Muhammad \"I'm so depressed, nothing is working\". Reply: \"Trust the process, king. 👑 Nobody feels it every day. Lock in for 10 minutes, that's literally it.\".",
+    "Day 126 (week 18): Check-in \"Right on track\": keeps everything.",
+    "Day 128 (week 19): Tells Muhammad \"no motivation at all this week\". Reply: \"You got this, no cap. Motivation is mid, habits are elite. Just do 10 minutes today and let the momentum cook.\".",
+    "Day 140 (week 20): Check-in \"Time for a little more food\": chooses \"Eat 150 kcal more a day\". Target 2630 → 2780 kcal.",
+    "Day 154 (week 22): Check-in \"Time for a little more food\": chooses \"Eat 150 kcal more a day\". Target 2790 → 2940 kcal.",
+    "Day 161 (week 23): Season moves to in: new programme Football: Winger / attacking midfielder.",
+    "Day 169 (week 25): Check-in \"Gaining a bit fast\": chooses \"Eat 100 kcal less a day\". Target 2960 → 2860 kcal.",
+    "Day 177 (week 26): Tells Muhammad \"weight is not moving, I want to quit\". Reply: \"Gym arc loading… Motivation is mid, habits are elite. Just do 10 minutes today and let the momentum cook.\"."
+   ]
+  },
+  {
+   "id": "mma-cut",
+   "title": "MMA fighter, 27, making weight",
+   "who": "male, 27, 81 kg, mma (allround), goal lose, motivated. After 26 weeks: 70.1 kg (-13.4%), 13 check-ins, 0 calorie changes, 2 diet breaks, last active week 26.",
+   "log": [
+    "Day 1 (week 1): Signs up: male, 27, 178 cm, 81 kg (BMI 25.6), mma (allround), goal lose, motivated. Onboarding turns on: defaults.",
+    "Day 1 (week 1): Weight plan: 0.5 kg a week for 17 weeks.",
+    "Day 1 (week 1): Targets: 2210 kcal, 162 g protein (maintenance about 2778 kcal, floor 1610).",
+    "Day 1 (week 1): Programme: MMA: All-rounder (3 days a week).",
+    "Day 1 (week 1): Fight camp to 77.1 kg in 12 weeks: camp 0.2 kg a week, fight week 2%.",
+    "Day 8 (week 2): Two hungry weeks: accepts 100 kcal more a day.",
+    "Day 15 (week 3): Check-in \"Great progress\": keeps everything.",
+    "Day 29 (week 5): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 9,500)\". Target 2270 → 2270 kcal.",
+    "Day 43 (week 7): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 11,000)\". Target 2260 → 2260 kcal.",
+    "Day 52 (week 8): Two hungry weeks: accepts 100 kcal more a day.",
+    "Day 57 (week 9): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 71 (week 11): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 77 (week 11): Season moves to pre: new programme MMA: All-rounder.",
+    "Day 85 (week 13): Check-in \"Your weight has paused\": takes a 2-week diet break at 2880 kcal.",
+    "Day 86 (week 13): Check-in \"Diet break, day 2 of 14\": keeps everything.",
+    "Day 91 (week 13): Month 3: weight 74.7 kg (scale 75.7), target 2880 kcal (adjusted +200).",
+    "Day 104 (week 15): Tells Muhammad \"no motivation at all this week\". Reply: \"You got this, no cap. Motivation is mid, habits are elite. Just do 10 minutes today and let the momentum cook.\".",
+    "Day 117 (week 17): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 12,500)\". Target 2300 → 2300 kcal.",
+    "Day 131 (week 19): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 14,000)\". Target 2290 → 2290 kcal.",
+    "Day 145 (week 21): Check-in \"Great progress\": keeps everything.",
+    "Day 154 (week 22): Season moves to in: new programme MMA: All-rounder.",
+    "Day 159 (week 23): Check-in \"Great progress\": takes a 1-week diet break at 2830 kcal.",
+    "Day 160 (week 23): Check-in \"Diet break, day 2 of 7\": keeps everything.",
+    "Day 174 (week 25): Check-in \"Great progress\": keeps everything."
+   ]
+  },
+  {
+   "id": "mma-cut-too-far",
+   "title": "MMA fighter, 24, wants a class 12 kg down in 5 weeks",
+   "who": "male, 24, 80 kg, mma (striker), goal lose, motivated, writes in Roman Urdu. After 26 weeks: 75.3 kg (-5.9%), 10 check-ins, 1 calorie changes, 1 diet breaks, last active week 22.",
+   "log": [
+    "Day 1 (week 1): Signs up: male, 24, 175 cm, 80 kg (BMI 26.1), mma (striker), goal lose, motivated. Onboarding turns on: defaults.",
+    "Day 1 (week 1): Weight plan: 0.4 kg a week for 22 weeks.",
+    "Day 1 (week 1): Targets: 2310 kcal, 160 g protein (maintenance about 2757 kcal, floor 1600).",
+    "Day 1 (week 1): Programme: MMA: Striker (3 days a week).",
+    "Day 1 (week 1): Fight camp to 68 kg refused: 12 kg is 15% of your weight. In 35 days, inside safe limits, about 8 kg is realistic (72 kg).",
+    "Day 1 (week 1): Posture photo: Uneven shoulders (left side lower); routine of 3 moves.",
+    "Day 14 (week 2): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 9,500)\". Target 2300 → 2300 kcal.",
+    "Day 23 (week 4): Two hungry weeks: accepts 100 kcal more a day.",
+    "Day 28 (week 4): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 11,000)\". Target 2380 → 2380 kcal.",
+    "Day 43 (week 7): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 12,500)\". Target 2390 → 2390 kcal.",
+    "Day 57 (week 9): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 71 (week 11): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 77 (week 11): Season moves to pre: new programme MMA: Striker.",
+    "Day 85 (week 13): Check-in \"Your weight has paused\": takes a 2-week diet break at 2790 kcal.",
+    "Day 86 (week 13): Check-in \"Diet break, day 2 of 14\": keeps everything.",
+    "Day 91 (week 13): Month 3: weight 76.5 kg (scale 76.9), target 2790 kcal (adjusted +100).",
+    "Day 114 (week 17): Tells Muhammad \"mann nahi kar raha kuch karne ka\". Reply: \"Tension na le, boss. Kabhi kabhi mann nahi karta, sab ke saath hota hai. Bas aaj 10 minute kar lo, shuru karte hi mood ban jata hai.\".",
+    "Day 117 (week 17): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 14,000)\". Target 2340 → 2340 kcal.",
+    "Day 131 (week 19): Check-in \"Your weight has paused\": chooses \"Walk 1,000 more steps a day (goal 15,000)\". Target 2340 → 2340 kcal.",
+    "Day 137 (week 20): Tells Muhammad \"mann nahi kar raha kuch karne ka\". Reply: \"Tension na le, boss. Kabhi kabhi mann nahi karta, sab ke saath hota hai. Bas aaj 10 minute kar lo, shuru karte hi mood ban jata hai.\".",
+    "Day 145 (week 21): Check-in \"Great progress\": chooses \"Eat 100 kcal less a day\". Target 2330 → 2230 kcal.",
+    "Day 154 (week 22): Season moves to in: new programme MMA: Striker.",
+    "Day 154 (week 22): Stops opening the app."
+   ]
+  },
+  {
+   "id": "hyrox",
+   "title": "HYROX, woman, 34, maintain and get fitter",
+   "who": "female, 34, 63 kg, hyrox (open), goal maintain, motivated. After 26 weeks: 60.8 kg (-3.5%), 13 check-ins, 6 calorie changes, 0 diet breaks, last active week 26.",
+   "log": [
+    "Day 1 (week 1): Signs up: female, 34, 165 cm, 63 kg (BMI 23.1), hyrox (open), goal maintain, motivated. Onboarding turns on: zaraIntro.",
+    "Day 1 (week 1): Targets: 2060 kcal, 113 g protein (maintenance about 2062 kcal, floor 1200).",
+    "Day 1 (week 1): Programme: HYROX: Open (4 days a week).",
+    "Day 1 (week 1): Posture photo: Uneven shoulders (left side lower); Hip tilt (left hip lower); Shoulders and hips both look uneven; routine of 4 moves.",
+    "Day 14 (week 2): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 28 (week 4): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 37 (week 6): Tells Muhammad \"I feel like giving up\". Reply: \"You've already done harder things than this. Today, just show up for 10 minutes. That's the whole job.\".",
+    "Day 39 (week 6): Tells Muhammad \"weight is not moving, I want to quit\". Reply: \"Low days happen to everyone. Don't wait to feel like it: do just 10 minutes today, and the motivation usually shows up once you've started.\".",
+    "Day 42 (week 6): Check-in \"Drifting up a little\": chooses \"Eat 100 kcal less a day\". Target 2060 → 1960 kcal.",
+    "Day 42 (week 6): Season moves to off: new programme HYROX: Open.",
+    "Day 56 (week 8): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 70 (week 10): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 84 (week 12): Check-in \"Drifting up a little\": chooses \"Eat 100 kcal less a day\". Target 1950 → 1850 kcal.",
+    "Day 91 (week 13): Month 3: weight 61.9 kg (scale 61.3), target 1840 kcal (adjusted -196).",
+    "Day 98 (week 14): Check-in \"Drifting down a little\": keeps everything.",
+    "Day 112 (week 16): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 119 (week 17): Season moves to pre: new programme HYROX: Open.",
+    "Day 126 (week 18): Check-in \"Creeping down slowly\": chooses \"Eat 100 kcal more a day\". Target 1830 → 1930 kcal.",
+    "Day 140 (week 20): Check-in \"Drifting down a little\": chooses \"Eat 100 kcal more a day\". Target 1930 → 2030 kcal.",
+    "Day 154 (week 22): Check-in \"Creeping down slowly\": chooses \"Eat 100 kcal more a day\". Target 2030 → 2130 kcal.",
+    "Day 168 (week 24): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 182 (week 26): Check-in \"Drifting up a little\": chooses \"Eat 100 kcal less a day\". Target 2130 → 2030 kcal."
+   ]
+  },
+  {
+   "id": "marathon",
+   "title": "First marathon, man, 41, slight weight loss",
+   "who": "male, 41, 84 kg, marathon (first), goal lose, normal. After 26 weeks: 74 kg (-11.9%), 12 check-ins, 0 calorie changes, 1 diet breaks, last active week 26.",
+   "log": [
+    "Day 1 (week 1): Signs up: male, 41, 175 cm, 84 kg (BMI 27.4), marathon (first), goal lose, normal. Onboarding turns on: defaults.",
+    "Day 1 (week 1): Weight plan: 0.3 kg a week for 23 weeks.",
+    "Day 1 (week 1): Targets: 2340 kcal, 168 g protein (maintenance about 2687 kcal, floor 1560).",
+    "Day 1 (week 1): Programme: Marathon: First marathon (5 days a week).",
+    "Day 14 (week 2): Check-in \"Great progress\": keeps everything.",
+    "Day 30 (week 5): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 9,500)\". Target 2300 → 2300 kcal.",
+    "Day 44 (week 7): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 11,000)\". Target 2290 → 2290 kcal.",
+    "Day 58 (week 9): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 59 (week 9): Tells Muhammad \"I'm useless, I keep failing\". Reply: \"Thanks for telling me. I've shown this to QK as well so he can look at it. Meanwhile, is there anything I can help with today: food, training, or something else?\".",
+    "Day 69 (week 10): Two hungry weeks: accepts 100 kcal more a day.",
+    "Day 73 (week 11): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 84 (week 12): Season moves to in: new programme Marathon: First marathon.",
+    "Day 87 (week 13): Check-in \"Your weight has paused\": takes a 2-week diet break at 2690 kcal.",
+    "Day 88 (week 13): Check-in \"Diet break, day 2 of 14\": keeps everything.",
+    "Day 91 (week 13): Month 3: weight 77.9 kg (scale 78.7), target 2690 kcal (adjusted +100).",
+    "Day 119 (week 17): Check-in \"Your weight has paused\": chooses \"Walk 2,000 more steps a day (goal 13,000)\". Target 2330 → 2330 kcal.",
+    "Day 119 (week 17): Season moves to off: new programme Marathon: First marathon.",
+    "Day 133 (week 19): Check-in \"Great progress\": keeps everything.",
+    "Day 147 (week 21): Check-in \"Great progress\": keeps everything.",
+    "Day 161 (week 23): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 14,500)\". Target 2300 → 2300 kcal.",
+    "Day 175 (week 25): Check-in \"Great progress\": keeps everything."
+   ]
+  },
+  {
+   "id": "squash",
+   "title": "Squash player, woman, 26, recomp",
+   "who": "female, 26, 60 kg, squash (attack), goal recomp, normal, writes in Roman Urdu. After 26 weeks: 61.1 kg (1.8%), 11 check-ins, 3 calorie changes, 0 diet breaks, last active week 23.",
+   "log": [
+    "Day 1 (week 1): Signs up: female, 26, 162 cm, 60 kg (BMI 22.9), squash (attack), goal recomp, normal. Onboarding turns on: zaraIntro.",
+    "Day 1 (week 1): Targets: 2050 kcal, 120 g protein (maintenance about 2048 kcal, floor 1200).",
+    "Day 1 (week 1): Programme: Squash: Attacking player (3 days a week).",
+    "Day 3 (week 1): Tells Muhammad \"bilkul himmat nahi hai yaar\". Reply: \"Aap kar sakti hain. 💪 Progress seedhi line mein nahi hoti. Is hafte ek session kar lijiye, aadat zinda rahe gi, aur aadat hi jeetti hai.\".",
+    "Day 15 (week 3): Check-in \"Drifting down a little\": keeps everything.",
+    "Day 29 (week 5): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 43 (week 7): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 58 (week 9): Check-in \"Creeping up slowly\": chooses \"Eat 100 kcal less a day\". Target 2050 → 1950 kcal.",
+    "Day 72 (week 11): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 77 (week 11): Season moves to pre: new programme Squash: Attacking player.",
+    "Day 86 (week 13): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 91 (week 13): Month 3: weight 60.4 kg (scale 60.4), target 1950 kcal (adjusted -101).",
+    "Day 100 (week 15): Check-in \"Drifting down a little\": chooses \"Eat 100 kcal more a day\". Target 1950 → 2050 kcal.",
+    "Day 115 (week 17): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 129 (week 19): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 143 (week 21): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 155 (week 23): Tells Muhammad \"mann nahi kar raha kuch karne ka\". Reply: \"Himmat rakhiye. 💪 Kabhi kabhi mann nahi karta, sab ke saath hota hai. Bas aaj 10 minute kar lijiye, shuru karte hi mood ban jata hai.\".",
+    "Day 157 (week 23): Check-in \"Creeping up slowly\": chooses \"Eat 100 kcal less a day\". Target 2060 → 1960 kcal.",
+    "Day 161 (week 23): Season moves to in: new programme Squash: Attacking player.",
+    "Day 161 (week 23): Stops opening the app."
+   ]
+  },
+  {
+   "id": "hockey",
+   "title": "Hockey player, 16 (under 18), wants to lose weight",
+   "who": "male, 16, 74 kg, hockey (mid), goal lose, normal. After 26 weeks: 83.1 kg (12.3%), 12 check-ins, 0 calorie changes, 0 diet breaks, last active week 26.",
+   "log": [
+    "Day 1 (week 1): Signs up: male, 16, 172 cm, 74 kg (BMI 25), hockey (mid), goal lose, normal. Onboarding turns on: defaults.",
+    "Day 1 (week 1): Targets: 2700 kcal, 133 g protein (maintenance about 2697 kcal, floor 2700). No calorie cut: under18.",
+    "Day 1 (week 1): Programme: Field hockey: Midfielder (2 days a week).",
+    "Day 1 (week 1): Posture photo: Uneven shoulders (right side lower); Hip tilt (right hip lower); routine of 4 moves.",
+    "Day 16 (week 3): Check-in \"Drifting up a little\": chooses \"Walk 1,500 more steps a day (goal 9,500)\". Target 2710 → 2710 kcal.",
+    "Day 17 (week 3): Injury: hamstring. The app keeps moves that load it out of workouts.",
+    "Day 17 (week 3): Rehab plan: Hamstring strain, 3 phases. Safety questions passed.",
+    "Day 30 (week 5): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 33 (week 5): Rehab: phase 2 of 3 unlocked.",
+    "Day 35 (week 5): Tells Muhammad \"no motivation at all this week\". Reply: \"You got this, no cap. Motivation is mid, habits are elite. Just do 10 minutes today and let the momentum cook.\".",
+    "Day 44 (week 7): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 58 (week 9): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 72 (week 11): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 84 (week 12): Season moves to in: new programme Field hockey: Midfielder.",
+    "Day 85 (week 13): Tells Muhammad \"I'm so depressed, nothing is working\". Reply: \"Trust the process, king. 👑 Nobody feels it every day. Lock in for 10 minutes, that's literally it.\".",
+    "Day 87 (week 13): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 91 (week 13): Month 3: weight 77.6 kg (scale 77.5), target 2750 kcal.",
+    "Day 101 (week 15): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 109 (week 16): Tells Muhammad \"I'm useless, I keep failing\". Reply: \"Thanks for telling me. I've shown this to QK as well so he can look at it. Meanwhile, is there anything I can help with today: food, training, or something else?\".",
+    "Day 115 (week 17): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 119 (week 17): Season moves to off: new programme Field hockey: Midfielder.",
+    "Day 129 (week 19): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 143 (week 21): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 158 (week 23): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 172 (week 25): Check-in \"Drifting up a little\": keeps everything."
+   ]
+  },
+  {
+   "id": "depressed",
+   "title": "General fitness, man, 35, struggling and low",
+   "who": "male, 35, 98 kg, general, goal lose, struggling, writes in Roman Urdu. After 26 weeks: 100.6 kg (2.7%), 3 check-ins, 0 calorie changes, 0 diet breaks, last active week 10.",
+   "log": [
+    "Day 1 (week 1): Signs up: male, 35, 172 cm, 98 kg (BMI 33.1), general, goal lose, struggling. Onboarding turns on: defaults.",
+    "Day 1 (week 1): Weight plan: 0.4 kg a week for 16 weeks.",
+    "Day 1 (week 1): Targets: 2510 kcal, 167 g protein (maintenance about 2922 kcal, floor 1700).",
+    "Day 1 (week 1): Programme: Shred Circuit (4 days a week).",
+    "Day 15 (week 3): Check-in \"A tough week\": keeps everything.",
+    "Day 31 (week 5): Check-in \"A tough week\": chooses \"Walk 1,000 more steps a day (goal 9,000)\". Target 2510 → 2510 kcal.",
+    "Day 52 (week 8): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 59 (week 9): Two hungry weeks: accepts 100 kcal more a day.",
+    "Day 65 (week 10): Stops opening the app.",
+    "Day 91 (week 13): Month 3: weight 99 kg (scale 97.7), target 2600 kcal (adjusted +100)."
+   ]
+  },
+  {
+   "id": "motivated",
+   "title": "General fitness, woman, 29, very motivated, losing",
+   "who": "female, 29, 74 kg, general, goal lose, motivated. After 26 weeks: 69.3 kg (-6.4%), 12 check-ins, 2 calorie changes, 1 diet breaks, last active week 26.",
+   "log": [
+    "Day 1 (week 1): Signs up: female, 29, 163 cm, 74 kg (BMI 27.9), general, goal lose, motivated. Onboarding turns on: zaraIntro.",
+    "Day 1 (week 1): Weight plan: 0.2 kg a week for 22 weeks.",
+    "Day 1 (week 1): Targets: 2000 kcal, 148 g protein (maintenance about 2252 kcal, floor 1310).",
+    "Day 1 (week 1): Programme: Shred Circuit (4 days a week).",
+    "Day 15 (week 3): Check-in \"Great progress\": keeps everything.",
+    "Day 29 (week 5): Check-in \"Your weight has paused\": chooses \"Walk 2,000 more steps a day (goal 10,000)\". Target 2000 → 2000 kcal.",
+    "Day 43 (week 7): Check-in \"Your weight has paused\": chooses \"Walk 2,000 more steps a day (goal 12,000)\". Target 2010 → 2010 kcal.",
+    "Day 57 (week 9): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 63 (week 9): Tells Muhammad \"weight is not moving, I want to quit\". Reply: \"Gym arc loading… Motivation is mid, habits are elite. Just do 10 minutes today and let the momentum cook.\".",
+    "Day 71 (week 11): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 74 (week 11): Two hungry weeks: accepts 100 kcal more a day.",
+    "Day 85 (week 13): Check-in \"The scale went up\": chooses \"Eat 150 kcal less a day\". Target 2080 → 1930 kcal.",
+    "Day 91 (week 13): Month 3: weight 71.4 kg (scale 71.7), target 1920 kcal (adjusted -48).",
+    "Day 99 (week 15): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 13,500)\". Target 1910 → 1910 kcal.",
+    "Day 113 (week 17): Check-in \"Great progress\": keeps everything.",
+    "Day 127 (week 19): Check-in \"Your weight has paused\": chooses \"Walk 1,500 more steps a day (goal 15,000)\". Target 1910 → 1910 kcal.",
+    "Day 141 (week 21): Check-in \"Great progress\": takes a 2-week diet break at 2140 kcal.",
+    "Day 142 (week 21): Check-in \"Diet break, day 2 of 14\": keeps everything.",
+    "Day 173 (week 25): Check-in \"Great progress\": chooses \"Eat 100 kcal less a day\". Target 1890 → 1790 kcal."
+   ]
+  },
+  {
+   "id": "heavier",
+   "title": "General fitness, man, 44, BMI 38, demotivated",
+   "who": "male, 44, 117 kg, general, goal lose, demotivated, writes in Roman Urdu. After 26 weeks: 115.5 kg (-1.3%), 5 check-ins, 1 calorie changes, 0 diet breaks, last active week 11.",
+   "log": [
+    "Day 1 (week 1): Signs up: male, 44, 175 cm, 117 kg (BMI 38.2), general, goal lose, demotivated. Onboarding turns on: defaults.",
+    "Day 1 (week 1): Weight plan: 0.5 kg a week for 22 weeks.",
+    "Day 1 (week 1): Targets: 2680 kcal, 185 g protein (maintenance about 3176 kcal, floor 1840).",
+    "Day 1 (week 1): Programme: Shred Circuit (4 days a week).",
+    "Day 1 (week 1): Posture photo: Hip tilt (right hip lower); routine of 3 moves.",
+    "Day 15 (week 3): Check-in \"The scale went up\": chooses \"Eat 150 kcal less a day\". Target 2690 → 2540 kcal.",
+    "Day 29 (week 5): Check-in \"Great progress\": chooses \"Walk 1,500 more steps a day (goal 9,500)\". Target 2520 → 2520 kcal.",
+    "Day 43 (week 7): Check-in \"Great progress\": keeps everything.",
+    "Day 48 (week 7): Tells Muhammad \"mann nahi kar raha kuch karne ka\". Reply: \"Picture abhi baaki hai. 🎬 Kabhi kabhi mann nahi karta, sab ke saath hota hai. Bas aaj 10 minute kar lijiye, shuru karte hi mood ban jata hai.\".",
+    "Day 61 (week 9): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 75 (week 11): Check-in \"Your weight has paused\": chooses \"Walk 2,000 more steps a day (goal 11,500)\". Target 2490 → 2490 kcal.",
+    "Day 77 (week 11): Stops opening the app.",
+    "Day 91 (week 13): Month 3: weight 114 kg (scale 114.2), target 2490 kcal (adjusted -148)."
+   ]
+  },
+  {
+   "id": "pregnant",
+   "title": "Pregnant, 31, wants to lose weight",
+   "who": "female, 31, 72 kg, general, goal lose, normal, writes in Roman Urdu. After 26 weeks: 78.1 kg (8.4%), 9 check-ins, 0 calorie changes, 0 diet breaks, last active week 26.",
+   "log": [
+    "Day 1 (week 1): Signs up: female, 31, 160 cm, 72 kg (BMI 28.1), general, goal lose, normal. Onboarding turns on: zaraIntro.",
+    "Day 1 (week 1): Targets: 2180 kcal, 130 g protein (maintenance about 2176 kcal, floor 2180). No calorie cut: pregnant.",
+    "Day 1 (week 1): Programme: Shred Circuit (4 days a week).",
+    "Day 15 (week 3): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 29 (week 5): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 43 (week 7): Check-in \"Drifting up a little\": chooses \"Walk 1,500 more steps a day (goal 9,500)\". Target 2210 → 2210 kcal.",
+    "Day 57 (week 9): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 71 (week 11): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 85 (week 13): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 90 (week 13): Stops opening the app.",
+    "Day 91 (week 13): Month 3: weight 75.6 kg (scale 75.2), target 2230 kcal.",
+    "Day 138 (week 20): Comes back to the app.",
+    "Day 148 (week 22): Check-in \"Drifting up a little\": chooses \"Walk 1,500 more steps a day (goal 11,000)\". Target 2260 → 2260 kcal.",
+    "Day 163 (week 24): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 177 (week 26): Check-in \"Steady, as planned\": keeps everything."
+   ]
+  },
+  {
+   "id": "midlife",
+   "title": "Perimenopause, 51, maintain and strength",
+   "who": "female, 51, 68 kg, general, goal maintain, normal, writes in Roman Urdu. After 26 weeks: 67.6 kg (-0.6%), 12 check-ins, 3 calorie changes, 0 diet breaks, last active week 26.",
+   "log": [
+    "Day 1 (week 1): Signs up: female, 51, 158 cm, 68 kg (BMI 27.2), general, goal maintain, normal. Onboarding turns on: zaraIntro.",
+    "Day 1 (week 1): Targets: 1940 kcal, 122 g protein (maintenance about 1940 kcal, floor 1200).",
+    "Day 1 (week 1): Programme: Gains Engine (3 days a week).",
+    "Day 9 (week 2): Tells Muhammad \"mann nahi kar raha kuch karne ka\". Reply: \"Himmat rakhiye. 💪 Kabhi kabhi mann nahi karta, sab ke saath hota hai. Bas aaj 10 minute kar lijiye, shuru karte hi mood ban jata hai.\".",
+    "Day 15 (week 3): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 29 (week 5): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 43 (week 7): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 47 (week 7): Tells Muhammad \"mann nahi kar raha kuch karne ka\". Reply: \"Himmat rakhiye. 💪 Kabhi kabhi mann nahi karta, sab ke saath hota hai. Bas aaj 10 minute kar lijiye, shuru karte hi mood ban jata hai.\".",
+    "Day 57 (week 9): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 72 (week 11): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 86 (week 13): Check-in \"Drifting up a little\": chooses \"Eat 100 kcal less a day\". Target 1930 → 1830 kcal.",
+    "Day 91 (week 13): Month 3: weight 67.1 kg (scale 67.4), target 1830 kcal (adjusted -101).",
+    "Day 100 (week 15): Check-in \"Drifting down a little\": chooses \"Eat 100 kcal more a day\". Target 1820 → 1920 kcal.",
+    "Day 115 (week 17): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 129 (week 19): Check-in \"Drifting down a little\": chooses \"Eat 100 kcal more a day\". Target 1920 → 2020 kcal.",
+    "Day 143 (week 21): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 157 (week 23): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 172 (week 25): Check-in \"Steady, as planned\": keeps everything."
+   ]
+  },
+  {
+   "id": "rehab-knee",
+   "title": "Rehab, man, 48, sore knee",
+   "who": "male, 48, 85 kg, general, goal rehab, normal. After 26 weeks: 95.6 kg (12.4%), 12 check-ins, 0 calorie changes, 0 diet breaks, last active week 26.",
+   "log": [
+    "Day 1 (week 1): Signs up: male, 48, 170 cm, 85 kg (BMI 29.4), general, goal rehab, normal. Onboarding turns on: defaults.",
+    "Day 1 (week 1): Targets: 2600 kcal, 153 g protein (maintenance about 2600 kcal, floor 1510).",
+    "Day 1 (week 1): Programme: Shred Circuit (4 days a week).",
+    "Day 1 (week 1): Posture photo: Hip tilt (left hip lower); routine of 3 moves.",
+    "Day 1 (week 1): Rehab plan: Inner knee ligament sprain (MCL), 3 phases. Safety questions passed.",
+    "Day 15 (week 3): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 15 (week 3): Tells Muhammad \"no motivation at all this week\". Reply: \"Low days happen to everyone. Don't wait to feel like it: do just 10 minutes today, and the motivation usually shows up once you've started.\".",
+    "Day 29 (week 5): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 43 (week 7): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 58 (week 9): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 73 (week 11): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 82 (week 12): Tells Muhammad \"I'm so depressed, nothing is working\". Reply: \"You've already done harder things than this. Today, just show up for 10 minutes. That's the whole job.\".",
+    "Day 87 (week 13): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 91 (week 13): Month 3: weight 89.7 kg (scale 89.8), target 2670 kcal.",
+    "Day 103 (week 15): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 117 (week 17): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 131 (week 19): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 145 (week 21): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 159 (week 23): Check-in \"Drifting up a little\": keeps everything.",
+    "Day 173 (week 25): Check-in \"Drifting up a little\": keeps everything."
+   ]
+  },
+  {
+   "id": "older",
+   "title": "Man, 67, maintain, normal mood",
+   "who": "male, 67, 76 kg, general, goal maintain, normal, writes in Roman Urdu. After 26 weeks: 72.6 kg (-4.5%), 10 check-ins, 3 calorie changes, 0 diet breaks, last active week 21.",
+   "log": [
+    "Day 1 (week 1): Signs up: male, 67, 168 cm, 76 kg (BMI 26.9), general, goal maintain, normal. Onboarding turns on: defaults.",
+    "Day 1 (week 1): Targets: 2290 kcal, 137 g protein (maintenance about 2294 kcal, floor 1500).",
+    "Day 1 (week 1): Programme: Gains Engine (3 days a week).",
+    "Day 14 (week 2): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 28 (week 4): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 42 (week 6): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 57 (week 9): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 71 (week 11): Check-in \"Ramadan check-in\": keeps everything.",
+    "Day 86 (week 13): Check-in \"Drifting up a little\": chooses \"Eat 100 kcal less a day\". Target 2260 → 2160 kcal.",
+    "Day 91 (week 13): Month 3: weight 74.1 kg (scale 73.9), target 2160 kcal (adjusted -101).",
+    "Day 100 (week 15): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 114 (week 17): Check-in \"Steady, as planned\": keeps everything.",
+    "Day 128 (week 19): Check-in \"Drifting down a little\": chooses \"Eat 100 kcal more a day\". Target 2150 → 2250 kcal.",
+    "Day 142 (week 21): Check-in \"Creeping down slowly\": chooses \"Eat 100 kcal more a day\". Target 2250 → 2350 kcal.",
+    "Day 145 (week 21): Stops opening the app."
+   ]
+  }
+ ],
+ "pers": {
+  "m1m6": [
+   12933.99999999999,
+   40015
+  ],
+  "twins": [
+   4073.3333333333194,
+   12753
+  ],
+  "twinsSame": 614
+ },
+ "ms": 339218,
+ "n": 40000,
+ "js": "/Users/qaiserkhan/shredbyqk-sim/js"
+}
