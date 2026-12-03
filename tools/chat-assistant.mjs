@@ -11,6 +11,7 @@
 // Needs: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (server only: it reads profiles and writes Muhammad's replies), and an
 // AI key: GEMINI_API_KEY (default, model CHAT_MODEL or gemini-3.1-flash-lite, falling back to gemini-3.8-flash when busy), OPENAI_API_KEY or ANTHROPIC_API_KEY.
 // CHAT_AI=mock gives canned replies with no AI (for testing).
+import { familiar } from '../js/assist-i18n.js';
 import { needsQK, handoverText, profileBrief, buildPrompt, readAnswer, shouldAnswer, DEFAULT_NAME, langOf, translatePrompt, isKnowledge, withSources, factsFor, asksWhy } from '../js/chatbot.js';
 import crypto from 'node:crypto';
 import { byId as programById } from '../js/programs.js';
@@ -209,7 +210,7 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
       // A knowledge question (supplements, trends, research) gets the evidence rules, and a live search when the AI can.
       // "Why?" questions about the app's own rules get those rules and their sources as grounding (js/knowledge.js).
       const facts = factsFor(text), research = isKnowledge(text) || (asksWhy(text) && !!facts), search = research && searchOn;
-      const prompt = buildPrompt({ assistantName: name, coachName, style: cfg.style, examples, brief: profileBrief(profile, { programName: id => programById(id)?.name }), history, research, search, facts });
+      const prompt = buildPrompt({ assistantName: name, coachName, style: cfg.style, examples, brief: profileBrief(profile, { programName: id => programById(id)?.name }), history, research, search, facts, familiar: familiar({ age: profile?.age, sex: profile?.sex }) });
       const out = await ai(prompt, { search }), a = readAnswer(typeof out === 'string' ? out : out?.text, { research });
       if (!a) return { posted: false, why: 'no usable answer' };
       if (a.handover) reason = a.reason || 'Asked for QK'; else reply = withSources(a.reply, typeof out === 'string' ? [] : out?.sources);

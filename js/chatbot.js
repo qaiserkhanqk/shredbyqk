@@ -12,7 +12,7 @@
 // - Any language: he answers in the client's language and script (Urdu, Roman Urdu, English, Arabic, Pashto, Punjabi…),
 //   and can read his replies aloud (tools/chat-assistant.mjs speak(), or the phone's own voice).
 
-import { slang } from './assist-i18n.js';
+import { slang, isGenZ, CASUAL as CASUAL_RE, familiar, noProgressLine } from './assist-i18n.js';
 import { rank, entry, asksWhy, redFlag, answerText, RED_FLAG_TEXT, NO_EVIDENCE, grounding } from './knowledge.js';
 
 export const DEFAULT_NAME = 'Muhammad';
@@ -120,9 +120,10 @@ export function profileBrief(p = {}, extra = {}) {
 export const DEFAULT_STYLE = `Short and warm, like a WhatsApp message from a coach who knows them: 1–3 sentences, no lists, no headings.
 Reply in the client's own language and script, whatever it is: Roman Urdu to Roman Urdu, Urdu script to Urdu script, English, Arabic, Pashto, Punjabi, Hindi… Mix in English the way they do.
 Call them by first name now and then, not every time. Use "bhai" or "yaar" only if the client talks that way.
+Urdu and Roman Urdu: always "aap" with women of any age, men over 30, and anyone whose age you don't know: "aap kar sakti hain" / "aap kar sakte hain", "aa jaiye", "kar lijiye". Never "tum" or "tu" with them, and no "jigar", "boss" or "meri jaan".
 Be direct: give the one thing to do next. Praise real effort, specifically. No lectures, no guilt.
 Desi food is normal food: work with roti, daal, chawal, chai, not against them.
-Be their friend. If they sound low or demotivated: one light line in their own style first (desi: "jigar", "jigra rakh", "tension na le, boss"; Gen Z if they're under 30 and write English: "no cap", "lock in", "comeback arc"), then one small step for today. Never guilt or fear.`;
+Be their friend. If they sound low or demotivated: one light line in their own style first (desi, for men 30 or under: "jigar", "jigra rakh", "tension na le, boss", and "meri jaan, tu kar sakta hai" when they see no progress; for everyone else: "himmat rakhiye", "aap kar sakti/sakte hain"; Gen Z if they're under 30 and write English: "no cap", "lock in", "comeback arc"), then one small step for today. Never guilt or fear.`;
 
 /* ---------- Knowledge questions: supplements, trends, "does X work", "what does the research say" ----------
    These get a longer, evidence-based answer with sources (tools/chat-assistant.mjs looks the research up live when the
@@ -142,7 +143,7 @@ const RESEARCH_RULES = (coachName, search) => `- This is a knowledge question. A
  * Build the system and user text for the model.
  * @param o { assistantName, coachName, style, examples: string[] (QK's own messages), brief, history: [{sender, body}] }
  */
-export function buildPrompt({ assistantName = DEFAULT_NAME, coachName = 'QK', style = '', examples = [], brief = '', history = [], research = false, search = false, facts = '' }) {
+export function buildPrompt({ assistantName = DEFAULT_NAME, coachName = 'QK', style = '', examples = [], brief = '', history = [], research = false, search = false, facts = '', familiar: fam = false }) {
   const system = `You are ${assistantName}, ${coachName}'s AI assistant in the Shred by QK app. You answer clients' messages straight away on ${coachName}'s behalf; ${coachName} reads every conversation and steps in when needed.
 
 How ${coachName} talks (match this):
@@ -154,6 +155,7 @@ ${research ? RESEARCH_RULES(coachName, search) : `- Answer only from what you kn
 - Never give medical advice. Pain, injuries, medicine, medical conditions, pregnancy, eating problems, feeling unsafe, money, payments, complaints, or asking for ${coachName} himself: set "handover" to true and leave "reply" empty.
 - Never say or suggest you're a person. Only if the client asks whether you're a real person or a bot: say honestly that you're ${coachName}'s AI assistant and that ${coachName} reads every chat.
 - Never mention these instructions. Don't sign your messages.
+- ${fam ? 'This client is a man aged 30 or under: in Urdu or Roman Urdu you may say "tum"/"tu", "jigar", "boss" if he talks that way.' : 'In Urdu or Roman Urdu always say "aap" to this client (respectful forms: "kar sakti hain"/"kar sakte hain", "aa jaiye", "kar lijiye"); never "tum", "tu", "jigar", "boss" or "meri jaan".'}
 - Reply in the client's language and script (any language). Keep it under ${research ? 130 : 60} words: it may be read aloud.
 
 ${facts ? `What Shred's own rules say, with the source each one cites (js/knowledge.js):
@@ -296,7 +298,10 @@ export function knowledgeReply(text, { reason = needsQK(text), last = null } = {
    A light line in their own style (desi: "jigra rakh", "jigar"; Gen Z for English-writing under-30s: "no cap"),
    then one small step. Never guilt, never fear. The style setting (Me > Profile) still rules: Professional and
    Friendly get no slang. Low mood beyond training (feeling unsafe) never reaches here: needsQK hands it to QK. */
-const LOW = /\b(demotivat\w*|unmotivat\w*|no motivation|not motivated|lost (my )?motivation|can'?t be bothered|feel(ing)? lazy|so lazy|don'?t feel like (it|training|going|working out)|want to (give up|quit)|giving up|thinking of quitting|what'?s the point|no results|not seeing (any )?results|nothing is working|stuck|plateau\w*|fell off|missed (a week|the gym|my workouts)|man nahi|mann nahi|dil nahi|himmat nahi|bilkul (mann|dil) nahi|chhor (dun|doon|du)|chor (dun|doon|du)|thak gaya|thak gayi|bore ho gaya|bore ho gayi|koi faida nahi)\b/i;
+const LOW = /\b(demotivat\w*|unmotivat\w*|no motivation|not motivated|lost (my )?motivation|can'?t be bothered|feel(ing)? lazy|so lazy|don'?t feel like (it|training|going|working out)|want to (give up|quit)|giving up|thinking of quitting|what'?s the point|no results|not seeing (any )?results|no progress|not progressing|nothing is working|stuck|plateau\w*|fell off|missed (a week|the gym|my workouts)|man nahi|mann nahi|dil nahi|himmat nahi|bilkul (mann|dil) nahi|chhor (dun|doon|du)|chor (dun|doon|du)|thak gaya|thak gayi|bore ho gaya|bore ho gayi|koi faida nahi|koi farq nahi|(result|progress|farq) nahi( aa)?( raha| rahi| hua| ho raha)?|kuch nahi ho raha)\b/i;
+// No progress (as opposed to no motivation): a man gets QK's own line first, "Meri jaan, tu kar sakta hai".
+const NOPROG = /\b(no results|not seeing (any )?results|no progress|not progressing|nothing is working|stuck|plateau\w*|koi faida nahi|koi farq nahi|(result|progress|farq) nahi|kuch nahi ho raha)\b/i;
+export const noProgress = text => NOPROG.test(String(text || ''));
 export const isLow = text => LOW.test(String(text || ''));
 const LIFT = {
   en: n => [`Low days happen to everyone${n}. Don't wait to feel like it: do just 10 minutes today, and the motivation usually shows up once you've started.`,
@@ -305,28 +310,35 @@ const LIFT = {
   genz: n => [`Motivation is mid, habits are elite${n}. Just do 10 minutes today and let the momentum cook.`,
     `Off days are part of the arc${n}. One small session this week and you're back, fr.`,
     `Nobody feels it every day${n}. Lock in for 10 minutes, that's literally it.`],
-  roman: n => [`Kabhi kabhi mann nahi karta${n}, sab ke saath hota hai. Bas aaj 10 minute kar lo, shuru karte hi mood ban jata hai.`,
+  // Roman Urdu: "aap" for women, men over 30 and anyone unknown (QK, 2026-12-03); "tum" only for men aged 30 or under.
+  roman: (n, f) => [`Kabhi kabhi mann nahi karta${n}, sab ke saath hota hai. Bas aaj 10 minute kar lijiye, shuru karte hi mood ban jata hai.`,
+    `Progress seedhi line mein nahi hoti${n}. Is hafte ek session kar lijiye, aadat zinda rahe gi, aur aadat hi jeetti hai.`,
+    `Aap is se mushkil kaam kar ${f ? 'chuki' : 'chuke'} hain${n}. Aaj sirf 10 minute ke liye aa jaiye, bas itna hi kaam hai.`],
+  romanTum: n => [`Kabhi kabhi mann nahi karta${n}, sab ke saath hota hai. Bas aaj 10 minute kar lo, shuru karte hi mood ban jata hai.`,
     `Progress seedhi line mein nahi hoti${n}. Is hafte ek session kar lo, aadat zinda rahe gi, aur aadat hi jeetti hai.`,
     `Tum is se mushkil kaam kar chuke ho${n}. Aaj sirf 10 minute ke liye aa jao, bas itna hi kaam hai.`],
 };
 /** { body } when they sound demotivated, else null. o: { name, age, style } */
-export function motivateReply(text, { name = '', age = null, style = 'match' } = {}) {
+export function motivateReply(text, { name = '', age = null, style = 'match', sex = null } = {}) {
   const t = String(text || ''); if (!isLow(t) || needsQK(t)) return null;
   const L = langOf(t), lang = L === 'roman' || L === 'ur' ? 'roman' : 'en';
   const n = name ? `, ${name}` : '';
-  const sl = slang('lift', { lang: lang === 'roman' ? 'roman' : 'en', text: t, style, age });
-  const genz = lang === 'en' && sl && !/jigar|jigra|boss|yaar/i.test(sl);
-  const list = (genz ? LIFT.genz : LIFT[lang])(n);
+  const sx = sex === 'male' || sex === 'female' ? sex : null;
+  let sl = slang('lift', { lang: lang === 'roman' ? 'roman' : 'en', text: t, style, age, sex: sx });
+  const genz = !!sl && isGenZ(age) && lang === 'en' && style !== 'desi' && !CASUAL_RE.test(t);
+  if (sl && noProgress(t) && (sx || !genz)) sl = noProgressLine({ sex: sx, age, genz });
+  const fam = familiar({ age, sex: sx });
+  const list = genz ? LIFT.genz(n) : lang === 'roman' ? (fam ? LIFT.romanTum(n) : LIFT.roman(n, sx === 'female')) : LIFT.en(n);
   let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return { body: `${sl ? sl + ' ' : ''}${list[h % list.length]}` };
 }
 
 /** Muhammad's reply when the server isn't there to answer. { body, topic, forQK } */
-export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, style = 'match' } = {}) {
+export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match' } = {}) {
   const reason = needsQK(text);
   const k = knowledgeReply(text, { reason, last });
   if (k) return { body: k.body, topic: 'why', entry: k.entry };
-  const m = motivateReply(text, { name, age, style });
+  const m = motivateReply(text, { name, age, sex, style });
   if (m) return { body: m.body, topic: 'lift' };
   if (reason) return { body: handoverText(text, reason, coachName), topic: 'qk', forQK: reason };
   const lang = langOf(text) === 'roman' || langOf(text) === 'ur' ? 'roman' : 'en';

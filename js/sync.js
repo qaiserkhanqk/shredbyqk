@@ -114,6 +114,11 @@ export const sessionRow = (uid, s) => ({
  * Push everything new since the last sync. Returns the new high-water marks.
  * @param S app state, @param mark { sessions, checkins } timestamps already pushed
  */
+/** Age as the server stores it: a whole number 13 to 100, else null (anything else would break the column's check). */
+export function syncAge(age) {
+  const a = Math.round(+age);
+  return age != null && age !== '' && Number.isFinite(a) && a >= 13 && a <= 100 ? a : null;
+}
 export async function pushAll(cloud, S, mark = {}) {
   const uid = cloud.uid; if (!uid) return mark;
   const classSets = (S.classes || []).filter(c => c.at > (mark.classes || 0)).map(c => ({ at: c.at, ex: 'class:' + c.class, name: c.name, reps: 0, good: 0, secs: (c.minutes || 0) * 60, guided: true }));
@@ -147,6 +152,8 @@ export async function pushAll(cloud, S, mark = {}) {
     const reps = Object.values(S.reports || {}).sort((a, b) => (a.week < b.week ? -1 : 1));
     if (reps.length) await cloud.updateMe({ week_report: reps[reps.length - 1], lifetime_kg: Math.round(S.totals?.kg || 0) });
   } catch (e) { console.warn('leaderboard sync skipped:', e.message); }
+  // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
+  try { await cloud.updateMe({ age: syncAge(S.profile?.age) }); } catch (e) { console.warn('age sync skipped:', e.message); }
   await cloud.updateMe({
     ...(food ? { food_week: food } : {}),
     name: S.profile?.name || null, goal: S.profile?.goal || null, sex: S.profile?.sex || null, area: S.profile?.area || null, weekly_goal: S.profile?.weeklyGoal || null,

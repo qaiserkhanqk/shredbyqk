@@ -64,7 +64,8 @@ check('Gen Z client, plain English → a Gen Z line', /Bet|Say less|Easy W|no no
 check('30 or older → never a Gen Z line', [30, 31, 45, 60].every(age => ['done', 'go', 'win'].every(k => slang(k, { lang: 'en', text: 'add 2 eggs', age }) === '')));
 check('age not known → never a Gen Z line', slang('win', { lang: 'en', text: 'done my workout' }) === '' && slang('win', { lang: 'en', text: 'done', age: null }) === '');
 check('under 13 → never', slang('win', { lang: 'en', text: 'done', age: 12 }) === '');
-check('Gen Z who writes "bhai" → the desi line, not the Gen Z one', /boss|jigar|bhai|tension/i.test(slang('done', { lang: 'en', text: 'bhai add 2 eggs', age: 22 })));
+check('Gen Z man who writes "bhai" → the desi line, not the Gen Z one', /boss|jigar|bhai|tension/i.test(slang('done', { lang: 'en', text: 'bhai add 2 eggs', age: 22, sex: 'male' })));
+check('Gen Z woman (or sex unknown) who writes "bhai" → the respectful "aap" desi line, not the Gen Z one', ['female', null].every(sex => { const l = slang('done', { lang: 'en', text: 'bhai add 2 eggs', age: 22, sex }); return l && !/boss|jigar|bhai|tension na lo|Bet|Say less/i.test(l); }));
 check('Gen Z + Professional or Friendly style → never', slang('win', { lang: 'en', text: 'x', age: 22, style: 'professional' }) === '' && slang('win', { lang: 'en', text: 'x', age: 22, style: 'friendly' }) === '');
 check('Gen Z lines are never used in Urdu or Hindi replies', slang('win', { lang: 'ur', text: 'ٹھیک', age: 22 }) === '' && slang('win', { lang: 'hi', text: 'ठीक', age: 22 }) === '');
 check('same message → same Gen Z line', slang('win', { lang: 'en', text: 'done', age: 20 }) === slang('win', { lang: 'en', text: 'done', age: 20 }));

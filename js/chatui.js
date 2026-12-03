@@ -139,7 +139,7 @@ function postNotes() {
   const notes = pendingNotes(); if (!notes.length) return;
   const now = new Date().toISOString();
   const lastMine = [...rows].reverse().find(r => r.sender === 'client')?.body || '';
-  const winSlang = t => slang('win', { lang: replyLang(lastMine) === 'en' ? 'roman' : replyLang(lastMine), text: lastMine, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age }) || '';
+  const winSlang = t => slang('win', { lang: replyLang(lastMine) === 'en' ? 'roman' : replyLang(lastMine), text: lastMine, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age, sex: X.S.profile?.sex }) || '';
   notes.forEach((n, i) => { const w = n.kind === 'win' ? winSlang(n.text) : ''; rows.push({ id: `note${Date.now()}${i}`, sender: 'assistant', body: w ? `${w} ${n.text}` : n.text, created_at: now, note: n.kind }); });
   X.S.assistSaid = [...(X.S.assistSaid || []), ...notes.map(n => n.key)].slice(-200); X.persist();
   if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
@@ -228,7 +228,7 @@ async function send() {
   const lastKb = [...rows].reverse().find(r => r.sender !== 'client')?.kb || null;
   if (!nav) { const k = knowledgeReply(text, { last: lastKb }); if (k) nav = { reply: k.body, kb: k.entry }; }
   // Low on motivation: a friend's line in their style, then one small step (QK, 2026-12-03).
-  if (!nav) { const m = motivateReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], age: X.S.profile?.age, style: X.S.prefs?.chatStyle || 'match' }); if (m) nav = { reply: m.body }; }
+  if (!nav) { const m = motivateReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match' }); if (m) nav = { reply: m.body }; }
   const intent = nav || needsQK(text) ? null : assistIntent(text);
   if (intent && X.assistCtx) {
     try {
@@ -248,7 +248,7 @@ async function send() {
       if (intent === 'diet-plan') c.dietPlan = X.makePlan?.(text);
       if (intent === 'supplements') c.supplements = X.supplements?.();
       const L = replyLang(text), a = assistAnswer(intent, c, L);
-      const sl = SLANG_KIND[intent] ? slang(SLANG_KIND[intent], { lang: L, text, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age }) : '';
+      const sl = SLANG_KIND[intent] ? slang(SLANG_KIND[intent], { lang: L, text, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age, sex: X.S.profile?.sex }) : '';
       if (a.reply && !nav) nav = { reply: sl ? `${sl} ${a.reply}` : a.reply, go: a.go, label: a.label };
     } catch (e) { console.warn('assist', e); }
   }
@@ -324,7 +324,7 @@ function demoReply(text) {
     const all = store.get(DEMO_CHAT) || [], now = new Date().toISOString();
     all.push({ id: Date.now(), sender: 'client', body: text, created_at: now, ...(reason ? { flagged: reason } : {}) });
     const last = [...all].reverse().find(m => m.sender !== 'client')?.kb || null;
-    const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK', last, age: X.S.profile?.age, style: X.S.prefs?.chatStyle || 'match' });
+    const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK', last, age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match' });
     all.push({ id: Date.now() + 1, sender: 'assistant', body: r.body, ...(r.entry ? { kb: r.entry } : {}), created_at: new Date().toISOString() });
     store.set(DEMO_CHAT, all.slice(-100)); rows = all; waitUntil = 0; render();
   }, 700);

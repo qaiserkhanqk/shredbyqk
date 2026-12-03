@@ -201,9 +201,9 @@ function audienceOfRest(clients, id, { days, top }) {
 }
 /** Ready-made, with {name}. Funny ones in Roman Urdu and English: QK's voice, not a robot's. */
 export const BROADCAST_TEMPLATES = [
-  { title: 'Dr. Doom aa gaya', body: 'Dr. Doom aa gaya lekin tum gym nahi aaye, {name}? Villain bhi time pe aata hai. Aaj ka session ready hai.' },
+  { title: 'Dr. Doom aa gaya', body: 'Dr. Doom aa gaya lekin aap gym nahi aaye, {name}? Villain bhi time pe aata hai. Aaj ka session ready hai.' },
   { title: 'Movie night?', body: 'Movie dekhni hai? Pehle 20 minute ka session, phir popcorn guilt-free, {name}.' },
-  { title: 'Biryani alert', body: 'Shaadi season hai, {name}. Biryani khao, lekin kal gym zaroor aana. Deal?' },
+  { title: 'Biryani alert', body: 'Shaadi season hai, {name}. Biryani khaiye, lekin kal gym zaroor aaiye. Deal?' },
   { title: 'Monday motivation', body: 'Naya hafta, naya record, {name}. Your plan is set. Just press Start.' },
   { title: 'Weekend warrior', body: 'Weekend pe bhi 1 session, {name}? Your leaderboard rank will thank you.' },
   { title: 'Ramadan', body: 'Ramadan Mubarak, {name}! Ramadan mode is in the app: shorter sessions, timed around iftar.' },
