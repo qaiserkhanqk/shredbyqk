@@ -23,7 +23,7 @@ export const QUIET_AFTER_COACH_MS = 20 * 60e3;
 // Checked on the client's own words before any AI is asked (fast, predictable), and the AI can also hand over.
 // English, Roman Urdu and Urdu. Each rule: [reason shown to QK, pattern].
 const RULES = [
-  ['Feeling unsafe', /\b(suicid\w*|kill myself|end (it|my life)|self[- ]?harm|hurt myself|want to die|khud ?kushi|mar(na|ne) (chahta|chahti)|zindagi khatam)\b|خودکشی/i],
+  ['Feeling unsafe', /\b(suicid\w*|kill myself|end(ing)? (it all|my life)|end it|self[- ]?harm|hurt myself|want to die|(don'?t|do not) want to (live|be alive|be here)|better off dead|no (point|reason) (in )?living|khud ?kushi|mar(na|ne) (chahta|chahti)|mar ja(na|un|aun|ana) chah(ta|ti)|jeena nahi?n? chah(ta|ti)|zindagi khatam)\b|خودکشی/i],
   ['Red flag', { test: t => redFlag(t) }], // js/knowledge.js: signs of something serious get a doctor line, not only QK
   ['Pain or injury', /\b(pain(ful)?|hurts?|hurting|injur\w*|sprain\w*|strain(ed)?|tear|torn|swollen|swelling|fracture\w*|dislocat\w*|numb(ness)?|tingl\w*|dard|chot|moch|sujan|soojan|zakhm|zakham|kamar dard|ghutne)\b|درد|چوٹ|موچ|ألم|يؤلم|تؤلم|إصابة|दर्द|चोट|मोच/i],
   ['Medical', /\b(doctor|dr\.|medicine|medication|meds|tablet|pills?|insulin|diabet\w*|sugar (ka )?(mareez|patient)|blood pressure|\bbp\b|thyroid|pcos|pcod|cholesterol|heart (problem|condition|disease|attack|patient)|palpitation\w*|chest (pain|tight\w*)|dizz\w*|faint\w*|chakkar|behosh|vomit\w*|ulti|asthma|surgery|operation|steroids?|sarms?|test(osterone)? (cycle|booster)|injection|dawa(i|ee)?|dawai|bimar\w*|bukhar|fever|allerg\w*|kidney|liver|blood test)\b|دوائی|دوا|ڈاکٹر|بیمار|دواء|طبيب|مريض|दवा|डॉक्टर|बीमार/i],

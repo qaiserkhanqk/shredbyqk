@@ -768,8 +768,11 @@ export function targets(p) {
   // kcalAdjust comes from the two-weekly check-ins (js/adapt.js): bodies adapt, so targets move with the scale.
   // When a cut is held back, a negative adjustment can't sneak one back in.
   const adj = held && held !== 'break' ? Math.max(0, +p.kcalAdjust || 0) : (+p.kcalAdjust || 0);
-  // Safety floor: 90% of resting burn, and never under 1,500 (men) / 1,200 (women) kcal.
-  const floor = kcalFloor(p.sex, bmr);
+  // Safety floor: 90% of resting burn, and never under 1,500 (men) / 1,200 (women) kcal. Under-18s, pregnancy and
+  // underweight never go under maintenance, whatever goal they picked: check-ins on "gain" or "maintain" could otherwise
+  // walk them into a deficit 100 kcal at a time (found by tools/simulate-6mo.mjs, 2026-12-03).
+  const noCut = ['under18', 'underweight', 'pregnant'].includes(deficitHeld(p));
+  const floor = Math.max(kcalFloor(p.sex, bmr), noCut ? tdee : 0);
   // A diet break (js/phase.js) sets the day's calories to maintenance for 1–2 weeks; protein stays where it was.
   const brk = p.dietBreak && p.dietBreak.start <= Date.now() && Date.now() < p.dietBreak.end && +p.dietBreak.kcal > 0 ? +p.dietBreak.kcal : null;
   const kcal = brk ? Math.round(brk / 10) * 10 : Math.max(Math.round(floor / 10) * 10, Math.round((baseKcal(p, tdee) + adj) / 10) * 10);

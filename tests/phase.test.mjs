@@ -91,5 +91,15 @@ check('the phase reaches the coach card', foodCard({ phase: { id: 'cut', weeks: 
 const tired2 = breakAdvice({ profile: P(), adapt: A(7), signals: { wellbeing: { poor: true, sleepH: 5 }, strength: { change: -6 }, engagement: { foodDays14: 12 } }, trendPct: -0.3, now });
 check('check-in wording: "QK noticed short sleep and lifts dipping"', /QK noticed short sleep and lifts dipping/.test(withBreak({ kind: 'stalled', message: 'Paused.', choices: [] }, tired2).message));
 
+// Six-month simulation (2026-12-03): someone whose cut is held back (under 18, pregnant, underweight) eats at maintenance
+// already, so a diet break makes no sense; it was offered at "maintenance + 150 kcal".
+{
+  const teen = P({ age: 16, weightKg: 70, heightCm: 172 }), A = { cutStart: now - 20 * WEEK };
+  const adv = breakAdvice({ profile: teen, adapt: A, weights: [], signals: { wellbeing: { poor: true, sleepH: 5 } }, trendPct: -0.3, now });
+  check('no diet break offered to an under-18 (their cut is held)', !adv.due, adv);
+  const adult = breakAdvice({ profile: P(), adapt: A, weights: [], signals: { wellbeing: { poor: true, sleepH: 5 } }, trendPct: -0.3, now });
+  check('an adult cutting 20 weeks and sleeping badly is still offered one', adult.due, adult);
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall diet-break checks passed');
 process.exit(fails ? 1 : 0);
