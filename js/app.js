@@ -2746,6 +2746,7 @@ function renderRehab() {
   $('#rehabStart').hidden = !!p; $('#rehabActive').hidden = !p;
   $('#rehabTitle').textContent = p ? condOf(p).name : 'Start a rehab programme';
   if (p) return renderRehabDashboard();
+  if (!S.rehab?.active && $('#rehabTitle')) $('#rehabTitle').textContent = S.profile?.injuryArea ? `Rehab for your ${S.profile.injuryArea.toLowerCase()}` : 'Start a rehab programme';
   $('#areaChips').innerHTML = AREAS.map(a => `<button type="button" class="mchip ${a === rehabArea ? 'on' : ''}" data-area="${a}">${a}</button>`).join('');
   const q = screenQueue(rehabArea), secs = q.reduce((s, x) => s + ROM_TESTS[x.test].secs, 0);
   const named = CONDITIONS.filter(c => c.area === rehabArea && !c.general);
@@ -2756,7 +2757,7 @@ function renderRehab() {
         <span class="tags"><span class="pill cam">${q.length} camera tests</span><span class="pill">No typing needed</span></span></button>`
       : '<p class="muted small" style="margin:0">There\'s no camera movement check for this area yet. Choose your diagnosis below, or see a physio first.</p>'}
     ${named.length ? `<span class="eyebrow">Already diagnosed by a physio or doctor?</span>` : ''}
-    ${named.map(c => `<button type="button" class="cond" data-cond="${c.id}"><b>${esc(c.name)}</b><span>${esc(c.about)}</span>
+    ${named.map(c => `<button type="button" class="cond" data-cond="${c.id}"><b>${esc(c.name)}</b><span>${esc(String(c.about || '').split(/(?<=\.)\s/)[0])}</span>
       <span class="tags"><span class="pill">${c.phases.length} phases</span>${c.tests.length ? `<span class="pill cam">${c.tests.length} camera test${c.tests.length > 1 ? 's' : ''}</span>` : ''}${c.postOp ? '<span class="pill voice">After surgery: follow your physio</span>' : ''}</span></button>`).join('')}`;
 }
 $('#areaChips').onclick = e => { const b = e.target.closest('[data-area]'); if (b) { rehabArea = b.dataset.area; renderRehab(); } };
@@ -2772,6 +2773,7 @@ function openSafety(c, opts = {}) {
   const qs = [...c.flags, ...GENERAL_FLAGS], total = opts.screen ? 4 : 3;
   const structural = ['acl', 'pcl', 'meniscus'].includes(c.id);
   openSheet(`<div><span class="eyebrow">Step 1 of ${total} · safety check</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(opts.screen ? `${opts.area} pain` : c.name)}</h2>
+    ${!opts.screen && c.about ? `<p class="small" style="margin:6px 0 0">${esc(c.about)}</p>` : ''}
     <p class="muted small" style="margin:6px 0 0">These questions check for some warning signs that need a doctor, not exercise. They can't rule everything out.</p></div>
     <div id="flagList">${qs.map((f, i) => `<div class="flag-q" data-i="${i}"><span>${esc(f.q)}</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>`).join('')}
     ${opts.screen ? '' : `<div class="flag-q" data-i="dx"><span>Has a physio or doctor diagnosed this problem?</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>`}
@@ -2817,6 +2819,7 @@ function openAssessment(c, info) {
     ${choice('aDur', 'How long have you had it?', [['acute', 'Under 6 weeks'], ['subacute', '6 weeks–3 months'], ['persistent', 'Over 3 months']], 'subacute')}
     ${c.needsDate ? `<label class="field">Date of surgery (or injury, if no surgery)<input type="date" id="aDate" max="${new Date().toISOString().slice(0, 10)}"></label>` : ''}
     ${limb ? choice('sideSel', 'Which side hurts?', [['L', 'Left'], ['R', 'Right'], ['', 'Both / not sure']], '') : ''}
+    <details class="fold"><summary class="small"><b>Sharpen your plan</b> <span class="muted">(optional, about 1 minute)</span></summary><div class="stack" style="margin-top:8px">
     ${choice('aGoal', 'What do you want to get back to?', [['daily', 'Everyday life'], ['gym', 'Gym training'], ['sport', 'My sport']], 'daily')}
     ${slider('aDays', 'Days a week you can do your rehab', 3).replace('max="10"', 'max="7"').replace('min="0"', 'min="1"')}
     <span class="eyebrow">What does it stop you doing?</span>
@@ -2825,9 +2828,11 @@ function openAssessment(c, info) {
     ${[0, 1, 2].map(i => `<div class="grid2"><label class="field">Activity ${i + 1}<input id="act${i}" placeholder="${['e.g. Walking upstairs', 'e.g. Running 5 km', 'e.g. Squatting to lift'][i]}"></label>
       <label class="field slider">Ability <span class="val" id="actv${i}">5</span><input type="range" min="0" max="10" value="5" id="actr${i}"></label></div>`).join('')}
     ${slider('um', 'Pain or stiffness first thing in the morning (usual)', 2)}
+    </div></details>
     ${info.postOp ? '<div class="alert assess"><b>After surgery</b><span class="small">Follow your surgeon\'s and physio\'s protocol first: their timelines and restrictions override this programme. Use Shred to track your measurements and do the exercises they approve.</span></div>' : ''}
     ${!info.screen && !info.diagnosed ? '<div class="alert assess"><b>Not confirmed yet</b><span class="small">You picked this condition yourself, so it may not be the right match. A physio or doctor can confirm it. If you start meanwhile, you stay in phase 1, and stop if anything gets worse. The camera movement check is the other option: it doesn\'t need a diagnosis.</span></div>' : ''}
-    <button class="cta" type="button" id="seePlan">${info.screen ? 'Next: movement check' : 'See my plan'}</button><p class="note" id="assessMsg"></p>`);
+    <button class="cta" type="button" id="seePlan">${info.screen ? 'Next: movement check' : 'See my plan'}</button>
+    ${info.screen ? '<button class="ghost full" type="button" id="skipCam">Start without the camera for now</button><p class="muted small" style="margin:0">You start gently, and you can do the movement check later from your programme.</p>' : ''}<p class="note" id="assessMsg"></p>`);
   bindChoices($('#rsheetBody'));
   bindSliders(['aRest', 'aWorst', 'aDays', 'um']);
   [0, 1, 2].forEach(i => $('#actr' + i).oninput = e => $('#actv' + i).textContent = e.target.value);
@@ -2836,13 +2841,18 @@ function openAssessment(c, info) {
     const empty = [0, 1, 2].map(i => $('#act' + i)).find(x => !x.value.trim());
     if (empty && ![0, 1, 2].some(i => $('#act' + i).value === b.dataset.hint)) { empty.value = b.dataset.hint; b.classList.add('on'); }
   });
-  $('#seePlan').onclick = () => {
+  const collect = () => {
     const dateVal = c.needsDate ? $('#aDate').value : '';
     if (c.needsDate && !dateVal) { $('#assessMsg').textContent = 'Add the date of your surgery or injury. Return to sport is timed from it.'; return; }
     const answers = { restPain: +$('#aRest').value, worstPain: +$('#aWorst').value, settle: choiceOf('aSettle'), nightPain: choiceOf('aNight') === '1',
       duration: choiceOf('aDur'), goal: choiceOf('aGoal'), daysAvailable: +$('#aDays').value };
     const acts = [0, 1, 2].map(i => ({ name: $('#act' + i).value.trim(), v: +$('#actr' + i).value })).filter(a => a.name);
     const a = { answers, acts, side: limb ? choiceOf('sideSel') || null : null, dateAt: dateVal ? new Date(dateVal + 'T12:00').getTime() : null, usualMorning: +$('#um').value };
+    return a;
+  };
+  $('#skipCam') && ($('#skipCam').onclick = () => { const a = collect(); if (a) showPlan(c, { ...info, screen: false }, a, [], [], { gentle: true, physioAdvised: false, reasons: ['You skipped the movement check, so you start gently.'] }); });
+  $('#seePlan').onclick = () => {
+    const a = collect(); if (!a) return;
     if (!info.screen) return showPlan(c, info, a);
     S.rehab.intake = { cond: c.id, info, a, queue: screenQueue(info.area), idx: 0, results: [], startedAt: Date.now() };
     persist(); openScreenRunner();
@@ -2943,7 +2953,7 @@ function renderRehabDashboard() {
   const dynRows = strSum.filter(x => x.method === 'dynamometer');
   const sane = (p.sane || []).slice(-1)[0], groc = (p.groc || []).slice(-1)[0];
   const level = p.consult ? LEVEL_NAME[p.consult.irritability] : (p.doseLevel === 'gentle' ? 'Gentle start' : 'Standard start');
-  const status = p.diagnosed ? (p.confirmedBy ? `Marked confirmed by ${esc(p.confirmedBy)} (clinician mode)` : 'Diagnosed') : c.general || p.screened ? 'From your movement check' : 'Not confirmed';
+  const status = p.diagnosed ? (p.confirmedBy ? `Marked confirmed by ${esc(p.confirmedBy)} (clinician mode)` : 'Diagnosed') : p.screened ? 'From your movement check' : c.general ? 'Not diagnosed yet' : 'Not confirmed';
   $('#rehabActive').innerHTML = `
     ${review ? `<div class="alert urgent"><b>Get your plan reviewed by a physio</b><span class="small">Your last 2 sessions were flare-ups. Ease off to the exercises that don't flare it, and ask a physiotherapist to review the plan before you progress. If anything new or worrying appears, repeat the safety check.</span><button class="ghost" type="button" id="reviewAgain">Repeat the safety check</button></div>` : ''}
     ${pending ? `<button type="button" class="card rehab-today" id="morningBtn"><span class="eyebrow" style="color:var(--warn)">Quick check</span><b>How does it feel this morning?</b><span class="muted small">This tells the app whether yesterday's load was right. Phase checks only count days with a morning answer.</span></button>` : ''}
@@ -3191,7 +3201,7 @@ function openClinicianPanel(rec, msg = '') {
 // 7. Report to share with a physio before or at a visit.
 const rpDate = at => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 function reportHtml(d) {
-  const status = d.diagnosed ? (d.confirmedBy ? `marked confirmed in clinician mode as "${esc(d.confirmedBy)}"; the app can't verify who entered this` : 'patient reports a diagnosis') : d.general || d.screened ? 'from the movement check, no diagnosis' : 'picked by the patient, not confirmed';
+  const status = d.diagnosed ? (d.confirmedBy ? `marked confirmed in clinician mode as "${esc(d.confirmedBy)}"; the app can't verify who entered this` : 'patient reports a diagnosis') : d.screened ? 'from the movement check, no diagnosis' : d.general ? 'no diagnosis, no movement check yet' : 'picked by the patient, not confirmed';
   return `<div class="report"><h3>Rehab progress report${d.name ? ` · ${esc(d.name)}` : ''}</h3><p class="small muted">${rpDate(d.generatedAt)}</p>
     <table class="rp"><tr><th>Programme</th><td>${esc(d.condition)} (${status})</td></tr>
       <tr><th>Phase</th><td>${d.phase} of ${d.phases}: ${esc(d.phaseName)}</td></tr>
