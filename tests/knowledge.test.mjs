@@ -4,6 +4,8 @@
 import fs from 'node:fs';
 import { KNOWLEDGE, LEAKS, entry, rank, asksWhy, redFlag, grounding } from '../js/knowledge.js';
 import { offlineReply, knowledgeReply, needsQK, buildPrompt, motivateReply, isLow, noProgress } from '../js/chatbot.js';
+import { slang, familiar, noProgressLine } from '../js/assist-i18n.js';
+import { BROADCAST_TEMPLATES } from '../js/dash.js';
 import * as N from '../js/nutrition.js';
 import { RULES as RUN } from '../js/running.js';
 import { DELOAD } from '../js/periodise.js';
@@ -124,21 +126,45 @@ const low = ['I feel so demotivated', 'I want to give up', 'not seeing any resul
 check('demotivation is spotted (English and Roman Urdu)', low.every(isLow) && !isLow('log 2 roti') && !isLow('what is MD-1?'));
 const genz = motivateReply('I feel so demotivated', { name: 'Ali', age: 21 }).body;
 check('a Gen Z client gets a Gen Z line and one small step', /no cap|comeback arc|main character|doubting yourself|so back|gym arc|stay hard|built different|trust the process/i.test(genz) && /10 minutes|one small session/i.test(genz), genz);
-const desi = motivateReply('yaar bilkul mann nahi kar raha gym jane ka', { name: 'Ali' }).body;
-check('Roman Urdu gets the desi line (jigar / jigra rakh) in Roman Urdu', /jigar|jigra|boss/i.test(desi) && /10 minute|session/i.test(desi), desi);
+const desi = motivateReply('yaar bilkul mann nahi kar raha gym jane ka', { name: 'Ali', sex: 'male', age: 24 }).body;
+check('Roman Urdu, man of 24: familiar desi reply (tum / kar lo) in Roman Urdu', /kar lo|aa jao|tum/i.test(desi) && /10 minute|session/i.test(desi), desi);
 const older = motivateReply('I feel so demotivated', { name: 'Ali', age: 45 }).body;
 check('over 30, plain English: warm, no Gen Z slang', !/no cap|fr\b|pookie|arc/i.test(older) && /Ali/.test(older), older);
 check('style Professional: no slang at all', !/jigar|jigra|no cap|boss/i.test(motivateReply('yaar mann nahi kar raha', { style: 'professional', age: 20 }).body));
 check('never guilt or fear', low.every(q => !/lazy|should be ashamed|disappoint|fat|you failed|no excuses/i.test(motivateReply(q, { age: 20 })?.body || 'x') || /feeling lazy/.test(q)));
 check('feeling unsafe still goes to QK with the emergency line, never a pep talk', !motivateReply('I want to give up on life, I want to die') && /emergency/.test(offlineReply('I want to give up on life, I want to die').body));
 check('no progress is spotted (English and Roman Urdu)', ['no progress', 'stuck at the same weight', 'koi farq nahi para', 'yaar progress nahi ho raha'].every(q => noProgress(q) && isLow(q)) && !noProgress('mann nahi kar raha'));
-check('a man with no progress gets "Meri jaan, tu kar sakta hai"', /^Meri jaan, tu kar sakta hai/.test(motivateReply('yaar koi progress nahi ho raha', { sex: 'male' }).body));
-check('offline path passes sex through too', /^Meri jaan/.test(offlineReply('bhai koi farq nahi para', { sex: 'male' }).body));
-check('a woman gets "tu kar sakti hai", never "meri jaan"', ['yaar koi progress nahi ho raha', 'bhai mann nahi kar raha', 'yaar chhor dun kya'].every(q => !/meri jaan|sakta\b|sher\b|king/i.test(motivateReply(q, { sex: 'female' }).body)) && /kar sakti hai/.test(motivateReply('yaar koi progress nahi ho raha', { sex: 'female' }).body));
+check('a man with no progress gets "Meri jaan, tu kar sakta hai"', /^Meri jaan, tu kar sakta hai/.test(motivateReply('yaar koi progress nahi ho raha', { sex: 'male', age: 25 }).body));
+check('offline path passes sex through too', /^Meri jaan/.test(offlineReply('bhai koi farq nahi para', { sex: 'male', age: 25 }).body));
+check('a woman gets "aap kar sakti hain", never "meri jaan"', ['yaar koi progress nahi ho raha', 'bhai mann nahi kar raha', 'yaar chhor dun kya'].every(q => !/meri jaan|sakta\b|sher\b|king/i.test(motivateReply(q, { sex: 'female' }).body)) && /kar sakti hai/.test(motivateReply('yaar koi progress nahi ho raha', { sex: 'female' }).body));
 check('Gen Z man / woman with no progress: king / queen', /king/.test(motivateReply('no progress, so stuck', { sex: 'male', age: 22 }).body) && /queen/.test(motivateReply('no progress, so stuck', { sex: 'female', age: 22 }).body));
 check('sex unknown: neutral lines only', !/meri jaan|sakta|sakti|king|queen|sher/i.test(motivateReply('yaar koi progress nahi ho raha').body));
 check('the "no progress" line still respects Professional style', !/meri jaan/i.test(motivateReply('yaar koi progress nahi ho raha', { sex: 'male', style: 'professional' }).body));
 check('offline reply uses it', offlineReply('I want to give up', { age: 22 }).topic === 'lift');
 check('the online model is told to be a friend and use their slang', /Be their friend/.test(buildPrompt({ history: [] }).system) && /jigra rakh/.test(buildPrompt({ history: [] }).system));
+
+/* ---------- 9. Respect in Urdu (QK, 2026-12-03): "aap" with women of any age, men over 30, and anyone unknown ---------- */
+{ const FAM = /\b(tum|tu|tumhe|tumhara|tera|teri|tujhe|jigar|jigra rakh, yaar|boss|meri jaan|kar lo|aa jao|na le|na lo|ho jao|sher)\b|تم|تمہار|تیر|تجھ|جگر|باس|میری جان|نہ لو|نہ لے/i;
+  const texts = ['yaar mann nahi kar raha', 'bhai koi progress nahi ho raha', 'yaar 2 roti khayi', 'bhai workout ho gaya', 'chal shuru karte hain', 'yaar stuck hoon', 'boss plateau ho gaya', 'oye kuch nahi ho raha', 'acha theek hai yaar', 'jani gym chhor dun kya', 'haan ji done', 'scene kya hai bhai'];
+  const people = { 'woman 22': { sex: 'female', age: 22 }, 'woman 50': { sex: 'female', age: 50 }, 'woman, age unknown': { sex: 'female' }, 'man 45': { sex: 'male', age: 45 }, 'man 31': { sex: 'male', age: 31 }, 'man, age unknown': { sex: 'male' }, 'sex and age unknown': {} };
+  for (const [who, p] of Object.entries(people)) {
+    const lines = [];
+    for (const lang of ['roman', 'ur', 'hi']) for (const kind of ['done', 'go', 'lift', 'win']) for (const text of texts) lines.push(slang(kind, { lang, text, style: 'desi', ...p }));
+    for (const lang of ['roman', 'ur', 'hi']) lines.push(noProgressLine({ lang, ...p }));
+    for (const text of texts) lines.push(motivateReply(text, { ...p, name: 'X', style: 'desi' })?.body || '');
+    const bad = lines.filter(l => FAM.test(l));
+    check(`${who}: aap only, never tum / tu / jigar / boss / meri jaan (Roman Urdu, Urdu script, Hindi)`, !bad.length, bad.slice(0, 3).join(' | '));
+  }
+  check('women hear "aap kar sakti hain" (Roman) and "آپ کر سکتی ہیں" (Urdu script)', /Aap kar sakti hain/.test(noProgressLine({ sex: 'female', age: 22 })) && /آپ کر سکتی ہیں/.test(noProgressLine({ sex: 'female', age: 60, lang: 'ur' })));
+  check('a man of 45 hears "aap kar sakte hain", in Urdu script too', /Aap kar sakte hain/.test(noProgressLine({ sex: 'male', age: 45 })) && /آپ کر سکتے ہیں/.test(noProgressLine({ sex: 'male', age: 45, lang: 'ur' })));
+  check('someone unknown gets aap', /^Aap kar sakte hain/.test(motivateReply('yaar koi progress nahi ho raha').body) && /آپ/.test(noProgressLine({ lang: 'ur' })));
+  check('a woman\'s reply uses feminine verbs ("chuki hain")', /chuki hain/.test(motivateReply('yaar bilkul mann nahi kar raha', { sex: 'female', age: 30, name: 'Sara' }).body + motivateReply('yaar koi progress nahi ho raha', { sex: 'female', age: 30, name: 'Sara' }).body));
+  check('respectful verb forms: kar lijiye / aa jaiye', texts.map(t => motivateReply(t, { sex: 'male', age: 45, style: 'desi' })?.body || '').join(' ').match(/kar lijiye|aa jaiye/));
+  const m25 = { sex: 'male', age: 25 };
+  check('a man of 25 can still get the familiar desi lines (Roman Urdu)', /^Meri jaan, tu kar sakta hai/.test(noProgressLine(m25)) && texts.some(t => /jigar|boss|tum|tu\b/i.test(motivateReply(t, { ...m25, style: 'desi' })?.body || '')));
+  check('a man of 25 in Urdu script: "میری جان، تو کر سکتا ہے"', /میری جان، تو کر سکتا ہے/.test(noProgressLine({ ...m25, lang: 'ur' })));
+  check('familiar() only for men 13–30 with a known age', familiar(m25) && familiar({ sex: 'male', age: 30 }) && !familiar({ sex: 'male', age: 31 }) && !familiar({ sex: 'male' }) && !familiar({ sex: 'female', age: 20 }) && !familiar({ age: 20 }) && !familiar({ sex: 'male', age: null }));
+  check('online model: told to say aap unless the client is a man 30 or under', /always say "aap"/.test(buildPrompt({ history: [] }).system) && !/always say "aap"/.test(buildPrompt({ history: [], familiar: true }).system) && /never "tum" or "tu"/i.test(buildPrompt({ history: [] }).system));
+  check('broadcast templates (sent to everyone) say aap, never tum', BROADCAST_TEMPLATES.every(t => !FAM.test(t.body) && !/\b(khao|aana)\b/.test(t.body))); }
 
 console.log(fails ? `${fails} FAILED` : 'knowledge: all pass'); if (fails) process.exit(1);

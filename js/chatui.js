@@ -139,7 +139,7 @@ function postNotes() {
   const notes = pendingNotes(); if (!notes.length) return;
   const now = new Date().toISOString();
   const lastMine = [...rows].reverse().find(r => r.sender === 'client')?.body || '';
-  const winSlang = t => slang('win', { lang: replyLang(lastMine) === 'en' ? 'roman' : replyLang(lastMine), text: lastMine, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age }) || '';
+  const winSlang = t => slang('win', { lang: replyLang(lastMine) === 'en' ? 'roman' : replyLang(lastMine), text: lastMine, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age, sex: X.S.profile?.sex }) || '';
   notes.forEach((n, i) => { const w = n.kind === 'win' ? winSlang(n.text) : ''; rows.push({ id: `note${Date.now()}${i}`, sender: 'assistant', body: w ? `${w} ${n.text}` : n.text, created_at: now, note: n.kind }); });
   X.S.assistSaid = [...(X.S.assistSaid || []), ...notes.map(n => n.key)].slice(-200); X.persist();
   if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
@@ -246,7 +246,7 @@ async function send() {
       if (intent === 'diet-plan') c.dietPlan = X.makePlan?.(text);
       if (intent === 'supplements') c.supplements = X.supplements?.();
       const L = replyLang(text), a = assistAnswer(intent, c, L);
-      const sl = SLANG_KIND[intent] ? slang(SLANG_KIND[intent], { lang: L, text, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age }) : '';
+      const sl = SLANG_KIND[intent] ? slang(SLANG_KIND[intent], { lang: L, text, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age, sex: X.S.profile?.sex }) : '';
       if (a.reply && !nav) nav = { reply: sl ? `${sl} ${a.reply}` : a.reply, go: a.go, label: a.label };
     } catch (e) { console.warn('assist', e); }
   }
