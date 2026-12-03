@@ -1,6 +1,6 @@
 // Coach dashboard extras: broadcast a notification to everyone (or a group), and the leaderboard with monthly prizes.
 import { AUDIENCES, AWAY, awayText, audienceOf, BROADCAST_TEMPLATES, BROADCAST_MAX, fill } from './dash.js';
-import { weekKey, monthTotals, ranked, displayName } from './leaderboard.js';
+import { weekKey, monthTotals, ranked, displayName, monthOfWeek } from './leaderboard.js';
 import { accuracy, needsTuning } from './accuracy.js';
 import { WRONG as RULE_NAMES } from './exercises.js';
 
@@ -119,7 +119,7 @@ const weekRows = () => ranked(board.scores.filter(s => s.week === weekKey(Date.n
 function renderBoard() {
   document.querySelectorAll('[data-cbrange]').forEach(b => b.classList.toggle('on', b.dataset.cbrange === board.range));
   const P = new Map((X.state.raw?.profiles || []).map(p => [p.id, p]));
-  const rows = board.range === 'week' ? weekRows() : monthTotals(board.scores, monthKey(), { asOf: weekKey(Date.now()) });
+  const rows = board.range === 'week' ? weekRows() : monthTotals(board.scores, monthOfWeek(), { asOf: weekKey(Date.now()) });
   const mvp = board.range === 'week' && rows[0] ? P.get(rows[0].client_id) : null;
   $('#cbMvp').hidden = !mvp; if (mvp) $('#cbMvp').dataset.mvp = `${displayName(mvp)}|${rows[0].score}`;
   const won = new Map(board.rewards.map(r => [r.client_id, r]));

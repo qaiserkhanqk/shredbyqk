@@ -39,6 +39,7 @@ check('score: tips say how to earn more, biggest first', twoChecks.tips[0].pts >
 check('board name: nickname wins', displayName({ name: 'Ali Khan', nickname: 'Beast Mode' }) === 'Beast Mode');
 check('board name: otherwise first name + initial, never the full name', displayName({ name: 'Ali Raza Khan' }) === 'Ali R.' && displayName({}) === 'Shredder');
 check('ranking: ties share a rank', ranked([{ score: 80 }, { score: 90 }, { score: 80 }, { score: 70 }]).map(r => r.rank).join() === '1,2,2,4');
+check('month: a month that starts mid-week has a board from day one (1 Dec 2026 is a Tuesday: the week of 30 Nov is December)', weeksOfMonth('2026-12', '2026-11-30').join() === '2026-11-30' && !weeksOfMonth('2026-11').includes('2026-11-30'));
 check('month: weeks are the Mondays in the month, up to this week', weeksOfMonth('2026-11', '2026-11-23').join() === '2026-11-02,2026-11-09,2026-11-16,2026-11-23');
 const mt = monthTotals([
   { client_id: 'steady', week: '2026-11-02', score: 60 }, { client_id: 'steady', week: '2026-11-09', score: 60 }, { client_id: 'steady', week: '2026-11-16', score: 60 }, { client_id: 'steady', week: '2026-11-23', score: 60 },
