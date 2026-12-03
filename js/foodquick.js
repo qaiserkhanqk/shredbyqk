@@ -59,7 +59,9 @@ export function usualMeals(log = [], meal, now = Date.now(), max = 5) {
   // Single dishes logged in this slot on 3+ days (a chai every morning).
   const single = new Map();
   for (const g of groups) for (const e of g.items) { const s = sig([e]); const x = single.get(s) || { days: new Set(), last: e }; x.days.add(g.day); if (e.at > x.last.at) x.last = e; single.set(s, x); }
-  const singles = [...single.entries()].filter(([s, x]) => x.days.size >= 3 && !whole.some(w => w.key === s)).sort((a, b) => b[1].days.size - a[1].days.size)
+  // A dish already inside one of the whole usual meals isn't offered again on its own ("Anda paratha + Chai", not also "Anda paratha").
+  const inWhole = new Set(whole.flatMap(w => w.items.map(i => sig([i]))));
+  const singles = [...single.entries()].filter(([s, x]) => x.days.size >= 3 && !whole.some(w => w.key === s) && !inWhole.has(s)).sort((a, b) => b[1].days.size - a[1].days.size)
     .map(([s, x]) => ({ key: s, items: [itemOf(x.last)], days: x.days.size }));
   return [...whole, ...singles].slice(0, max).map(u => ({ ...u, label: labelOf(u.items), kcal: Math.round(u.items.reduce((a, i) => a + (kcalOf(i, log) || 0), 0)) }));
 }
@@ -102,6 +104,17 @@ export function sharedCount(text = '') {
     /\bshared?\s+(?:it\s+)?(?:with|between|among)\s+(\d+|\w+)/, /\bsplit\s+(?:between|among|with|in)\s+(\d+|\w+)/, /\bfamily of\s+(\d+|\w+)/, /\bfor\s+(\d+|\w+)\s+people\b/];
   for (const re of pats) { const m = t.match(re); const n = m && num(m[1]); if (n >= 2 && n <= 20) return /with/.test(m[0]) && !/between|among|people|family/.test(m[0]) ? n + 1 : n; }
   return /\b(shared|sharing|family style|family karahi|mil ke|mil kar|milkar)\b/.test(t) ? 2 : 1;
+}
+/** The text without the "who ate it" part ("hum 4 the", "shared with 2 friends"), so it isn't read as a food. */
+export function stripShared(text = '') {
+  return String(text)
+    .replace(/\b(?:hum|we were)\s+(\d+|\w+)\s+(?:the|thay|thi|log|logon|bande|dost)\b/gi, ' ')
+    .replace(/\b(?:shared?|split)\s+(?:it\s+)?(?:with|between|among|in)\s+(\d+|\w+)(?:\s+(?:friends|dost|dosto[nm]?|people|log|logon|bande))?\b/gi, ' ')
+    .replace(/\b(?:with|ke saath|ke sath)\s+(\d+|\w+)\s+(?:friends|dost|dosto[nm]?|people|log|logon|bande)\b/gi, ' ')
+    .replace(/\b(\d+|\w+)\s+(?:logon|log|bandon|bande|dosto[nm]?|dost|people|persons|friends)\s+(?:ne|mein|ke saath|ke sath)\b/gi, ' ')
+    .replace(/\bfamily of\s+(\d+|\w+)\b|\bfor\s+(\d+|\w+)\s+people\b/gi, ' ')
+    .replace(/\b(?:shared|sharing|family style|family|mil ke|mil kar|milkar)\b/gi, ' ')
+    .replace(/\s*[,;]\s*(?=[,;]|$)/g, ' ').replace(/^\s*[,;]\s*/, '').replace(/\s{2,}/g, ' ').trim();
 }
 /** Divide the shared dishes of parsed meal items by the number of people. */
 export function splitShared(items, n) {

@@ -21,7 +21,7 @@ import { t as tr, setLang, getLang, translate } from './food-ur.js';
 import { readSignals, engagement, cycle, notifyLevel } from './signals.js';
 import { allWeights, checkinDue, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
 import { makePlan, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS } from './dietplan.js';
-import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, isShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, MEALS, RAMADAN_MEALS, labelOf, EXTRAS, PROTEIN_IDEAS } from './foodquick.js';
+import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, stripShared, isShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, MEALS, RAMADAN_MEALS, labelOf, EXTRAS, PROTEIN_IDEAS } from './foodquick.js';
 import { ramadanOn } from './personal.js';
 
 const $ = s => document.querySelector(s);
@@ -245,13 +245,14 @@ function renderResults() {
   if (!q.trim()) return;
   // A whole sentence ("do roti aur karahi") becomes one card that logs everything in one tap.
   let mealCard = '';
-  if (looksLikeMeal(q)) {
-    const m = parseMeal(q);
+  // "hum 4 the, karahi aur 2 roti": who ate it is read separately, so "hum 4 the" isn't taken for a food.
+  const people = sharedCount(q), mq = people > 1 ? stripShared(q) : q;
+  if (looksLikeMeal(mq) || (people > 1 && mq)) {
+    const m = parseMeal(mq);
     if (m.items.length) {
       const extra = aiExtra?.q === q ? aiExtra.items : [];
       if (extra.length) m.unknown = [];
       // "hum 4 the" / "shared with 3": the pot dishes are divided, rotis and kebabs stay theirs.
-      const people = sharedCount(q);
       mealPending = splitShared([...m.items, ...extra].map(it => ({ ...it, opts: { ...defaultOpts(it.ref), ...it.opts } })), people);
       mealPending.people = people;
       const kc = it => it.official ? it.official.kcal * (it.opts.servings || 1) / (it.official.base || 1) : N.estimate(it.ref, it.opts).kcal;
@@ -284,7 +285,7 @@ function renderResults() {
     fsTimer = setTimeout(() => searchFatSecret(PHOTO_CONFIG.searchEndpoint, q.trim()).then(list => { fsCache = { q, list }; if ($('#foodSearch').value === q) renderResults(); }).catch(() => {}), 450);
   }
   const savedRows = findSaved(F().meals, q).map(m => `<button type="button" class="row food-hit" data-saved="${esc(m.id)}"><div><b>${esc(m.name)}</b><div class="muted small"><span class="ftag place">Your saved meal</span> ${esc(labelOf(m.items))}</div></div><span class="r data">${fmt(m.kcal)} kcal</span></button>`).join('');
-  box.innerHTML = mealCard + `${savedRows || menuRows || foodRows || prodRows || fsRows ? `<div class="list">${savedRows}${prodRows}${menuRows}${foodRows}${fsRows}</div>` : `<p class="muted small" style="margin:0">No match for “${esc(q)}”. Try the Urdu or Hindi name, or the main ingredient.</p>`}
+  box.innerHTML = mealCard + `${savedRows || menuRows || foodRows || prodRows || fsRows ? `<div class="list">${savedRows}${prodRows}${menuRows}${foodRows}${fsRows}</div>` : mealCard ? '' : `<p class="muted small" style="margin:0">No match for “${esc(q)}”. Try the Urdu or Hindi name, or the main ingredient.</p>`}
     <button type="button" class="ghost full add-place" id="addPlaceBtn">+ Add a place or menu item</button>`;
 }
 

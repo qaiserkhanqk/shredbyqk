@@ -146,6 +146,8 @@ check('broken samples are ignored', consensus([null, { error: 'x' }, s([it('chai
   check('new kebabs and Peshawari dishes have families', ['reshmi_kebab', 'gola_kebab', 'behari_boti'].every(id => N.DISH[id].fam === 'Kebab') && N.DISH.lamb_tikka.fam === N.DISH.lamb_sajji.fam);
 }
 
+check('portions read to the nearest quarter (a shared karahi is ¼ katori, not 0)', [0.25, 0.5, 0.75, 1.5, 2.75].map(N.fmtN).join(' ') === '¼ ½ ¾ 1½ 2¾' && N.serveLabel(N.DISH.chicken_karahi, 0.25).startsWith('¼ katori'));
+
 console.log(fails ? `\n${fails} FAILED` : '\nall nutrition checks passed');
 process.exit(fails ? 1 : 0);
 

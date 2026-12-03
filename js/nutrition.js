@@ -543,7 +543,11 @@ export function serveLabel(d, n = 1) {
   const grams = ['katori', 'bowl', 'plate', 'cup', 'glass', 'portion'].includes(u) ? ` (≈${Math.round(d.cooked * n)} g)` : '';
   return `${fmtN(n)} ${word}${grams}`;
 }
-export const fmtN = n => { const w = Math.floor(n), h = n - w >= 0.5; return w === 0 && h ? '½' : `${w}${h ? '½' : ''}`; };
+// Portions to the nearest quarter: ¼ katori of a shared karahi must not read "0 katori".
+export const fmtN = n => {
+  const q = Math.round((+n || 0) * 4) / 4, w = Math.floor(q), f = q - w, frac = f === 0.25 ? '¼' : f === 0.5 ? '½' : f === 0.75 ? '¾' : '';
+  return w === 0 && frac ? frac : `${w}${frac}`;
+};
 
 // Size multipliers for breads people make in many sizes.
 export const SIZES = [{ id: 's', label: 'Small', f: 0.7 }, { id: 'm', label: 'Medium', f: 1 }, { id: 'l', label: 'Large', f: 1.5 }];

@@ -333,6 +333,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('saved meal found in search', /Ammi's lunch/.test(await p.textContent('#foodResults')) && /Your saved meal/.test(await p.textContent('#foodResults')));
   await p.fill('#foodSearch', 'hum 4 the, karahi aur 2 roti'); await p.waitForTimeout(150);
   check('"hum 4 the": karahi divided by 4, rotis stay yours', /Shared by 4/.test(await p.textContent('#foodResults')) && /2 roti/i.test(await p.textContent('#foodResults')), (await p.textContent('#foodResults')).slice(0, 200));
+  check('"hum 4 the" is not read as a food, the karahi reads ¼ katori, no "No match" line', !/Didn’t catch/.test(await p.textContent('#foodResults')) && /¼ katori/.test(await p.textContent('#foodResults')) && !/No match for/.test(await p.textContent('#foodResults')), (await p.textContent('#foodResults')).slice(0, 220));
   await p.fill('#foodSearch', '');
   const sel = await p.$('#foodLog [data-sharemeal]');
   if (sel) { const k0 = await p.textContent('#foodToday .kbig'); await sel.selectOption('3'); await p.waitForTimeout(200); check('"Shared? 3 people" lowers the meal', (await p.textContent('#foodToday .kbig')) !== k0, `${k0} → ${await p.textContent('#foodToday .kbig')}`); }
