@@ -27,6 +27,7 @@ import * as OUT from './eatout.js';
 import * as FT from './fueltiming.js';
 import { prefsFromText, refusedFoods, allergiesIn, kindsRefused } from './dietvoice.js';
 import * as MEM from './foodmemory.js';
+import { rankHits, usesFrom } from './foodrank.js';
 import * as SUPP from './supplements.js';
 import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, isShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, MEALS, RAMADAN_MEALS, labelOf, EXTRAS, PROTEIN_IDEAS } from './foodquick.js';
 import { ramadanOn } from './personal.js';
@@ -541,25 +542,33 @@ function renderResults() {
   const menu = searchPlaces(q, F().places, 8, F().city);
   const res = N.search(q, 20);
   const tag = e => e.ref.t === 'dish' ? '<span class="ftag desi">QK estimate</span>' : e.ref.t === 'indb' ? `<span class="ftag">Indian recipe${e.fried ? ' · fried' : ''}</span>` : '<span class="ftag">Ingredient</span>';
-  const menuRows = menu.map(({ place, item }) => {
+  // One list, ranked by how each name matches what was typed (js/foodrank.js): "apple" puts the fruit first, not a
+  // café's apple iced tea (QK, 2026-12-03). The person's own foods move up only within their tier.
+  const menuHits = menu.map(({ place, item }) => {
     const n = itemNutrition(item);
-    return `<button type="button" class="row food-hit" data-menu="${esc(place.id)}|${place.items.indexOf(item)}"><div><b>${esc(item.name)}</b><div class="muted small"><span class="ftag place">${esc(place.name)}${place.city ? ' · ' + esc(place.city) : ''}</span> ${n.official ? 'official values' : 'QK estimate'}</div></div><span class="r data">${fmt(n.kcal)} kcal</span></button>`;
-  }).join('');
-  const foodRows = res.map(e => {
+    return { name: item.name, kind: 'menu', key: `menu:${place.name} · ${item.name}`, also: `${place.name} ${place.city || ''}`,
+      html: `<button type="button" class="row food-hit" data-menu="${esc(place.id)}|${place.items.indexOf(item)}"><div><b>${esc(item.name)}</b><div class="muted small"><span class="ftag place">${esc(place.name)}${place.city ? ' · ' + esc(place.city) : ''}</span> ${n.official ? 'official values' : 'QK estimate'}</div></div><span class="r data">${fmt(n.kcal)} kcal</span></button>` };
+  });
+  const foodHits = res.map(e => {
     const est = N.estimate(e.ref, defaultOpts(e.ref));
     const unit = e.ref.t === 'dish' ? N.serveLabel(N.DISH[e.ref.id], 1) : e.ref.t === 'indb' ? (N.lookup(e.ref).food[7] || 'serving') : '100 g';
-    return `<button type="button" class="row food-hit" data-ref='${JSON.stringify(e.ref)}'><div><b>${esc(e.name)}</b><div class="muted small">${tag(e)} ${esc(unit)}</div></div><span class="r data">${fmt(est.kcal)} kcal</span></button>`;
-  }).join('');
-  const prodRows = prods.map(p => `<button type="button" class="row food-hit" data-ref='${JSON.stringify({ t: 'bc', id: p.code })}'><div><b>${esc(p.name)}</b><div class="muted small"><span class="ftag">Barcode</span> ${p.servingLabel ? esc(p.servingLabel) : '100 g'}</div></div><span class="r data">${fmt(N.estimate({ t: 'bc', id: p.code }, {}).kcal)} kcal</span></button>`).join('');
+    return { name: e.name, kind: e.ref.t, key: e.key, alias: e.alias,
+      html: `<button type="button" class="row food-hit" data-ref='${JSON.stringify(e.ref)}'><div><b>${esc(e.name)}</b><div class="muted small">${tag(e)} ${esc(unit)}</div></div><span class="r data">${fmt(est.kcal)} kcal</span></button>` };
+  });
+  const bcHit = (p, label, kind) => ({ name: p.name, kind, key: `bc:${p.code}`,
+    html: `<button type="button" class="row food-hit" data-ref='${JSON.stringify({ t: 'bc', id: p.code })}'><div><b>${esc(p.name)}</b><div class="muted small"><span class="ftag">${label}</span> ${esc(p.servingLabel || '100 g')}</div></div><span class="r data">${fmt(N.estimate({ t: 'bc', id: p.code }, {}).kcal)} kcal</span></button>` });
+  const prodHits = prods.map(p => bcHit(p, 'Barcode', 'bc'));
   // Thin local results: ask FatSecret live (when the server is set up).
-  const fsRows = (fsCache.q === q ? fsCache.list : []).map(p => `<button type="button" class="row food-hit" data-ref='${JSON.stringify({ t: 'bc', id: p.code })}'><div><b>${esc(p.name)}</b><div class="muted small"><span class="ftag">FatSecret</span> ${esc(p.servingLabel || '100 g')}</div></div><span class="r data">${fmt(N.estimate({ t: 'bc', id: p.code }, {}).kcal)} kcal</span></button>`).join('');
+  const fsHits = (fsCache.q === q ? fsCache.list : []).map(p => bcHit(p, 'FatSecret', 'fs'));
   if (PHOTO_CONFIG.searchEndpoint && menu.length + res.filter(e => e.ref.t === 'dish').length < 3 && q.trim().length > 2 && fsCache.q !== q) {
     clearTimeout(fsTimer);
     fsTimer = setTimeout(() => searchFatSecret(PHOTO_CONFIG.searchEndpoint, q.trim()).then(list => { fsCache = { q, list }; if ($('#foodSearch').value === q) renderResults(); }).catch(() => {}), 450);
   }
-  const savedRows = findSaved(F().meals, q).map(m => `<button type="button" class="row food-hit" data-saved="${esc(m.id)}"><div><b>${esc(m.name)}</b><div class="muted small"><span class="ftag place">Your saved meal</span> ${esc(labelOf(m.items))}</div></div><span class="r data">${fmt(m.kcal)} kcal</span></button>`).join('');
+  const savedHits = findSaved(F().meals, q).map(m => ({ name: m.name, kind: 'saved', key: `saved:${m.id}`,
+    html: `<button type="button" class="row food-hit" data-saved="${esc(m.id)}"><div><b>${esc(m.name)}</b><div class="muted small"><span class="ftag place">Your saved meal</span> ${esc(labelOf(m.items))}</div></div><span class="r data">${fmt(m.kcal)} kcal</span></button>` }));
+  const rows = rankHits(q, [...savedHits, ...prodHits, ...foodHits, ...menuHits, ...fsHits], usesFrom(F().log)).map(h => h.html).join('');
   if (!mealCard && heldMeal && heldMeal.q !== q && heldMeal.items.length) mealCard = heldCard();
-  box.innerHTML = mealCard + `${savedRows || menuRows || foodRows || prodRows || fsRows ? `<div class="list">${savedRows}${prodRows}${menuRows}${foodRows}${fsRows}</div>` : mealCard ? '' : `<p class="muted small" style="margin:0">No match for “${esc(q)}”. Try the Urdu or Hindi name, or the main ingredient.</p>`}
+  box.innerHTML = mealCard + `${rows ? `<div class="list">${rows}</div>` : mealCard ? '' : `<p class="muted small" style="margin:0">No match for “${esc(q)}”. Try the Urdu or Hindi name, or the main ingredient.</p>`}
     <button type="button" class="ghost full add-place" id="addPlaceBtn">+ Add a place or menu item</button>`;
 }
 
