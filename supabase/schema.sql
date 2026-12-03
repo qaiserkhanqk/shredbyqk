@@ -276,11 +276,12 @@ create or replace function public.leaderboard(wk date, months int default 0)
 returns table (rank bigint, name text, score bigint, me boolean, players bigint)
 language sql stable security definer set search_path = public as $$
   with caller as (select coalesce(case when role = 'coach' then id end, coach_id) as cid from public.profiles where id = auth.uid()),
-  -- Month mode: the Mondays of wk's month up to wk. Score = average points per week, counted from their first week
-  -- on the board (weeks skipped after that count as 0), so someone who joins on the 15th can still win.
-  m as (select date_trunc('month', wk)::date as m0),
-  weeks as (select g::date as w from m, generate_series((m0 + ((8 - extract(isodow from m0)::int) % 7))::timestamp, wk::timestamp, interval '7 days') g
-            where g::date < (m0 + interval '1 month')::date),
+  -- Month mode: the weeks of wk's month up to wk, a week belonging to the month its Thursday falls in (so a month that
+  -- starts mid-week has a board from day one, and no week counts twice). Score = average points per week, counted from
+  -- their first week on the board (weeks skipped after that count as 0), so someone who joins on the 15th can still win.
+  m as (select date_trunc('month', wk + 3)::date as m0),
+  weeks as (select g::date as w from m, generate_series(date_trunc('week', m0)::timestamp, wk::timestamp, interval '7 days') g
+            where date_trunc('month', g + interval '3 days')::date = m0),
   totals as (
     select s.client_id, s.score::bigint as score from public.scores s join public.profiles p on p.id = s.client_id
     where months = 0 and p.coach_id = (select cid from caller) and s.week = wk

@@ -79,13 +79,23 @@ export function ranked(rows = []) {
 }
 
 /** The Mondays of a month (weeks that start in it), up to and including the week asOf ('YYYY-MM-DD'). */
+// A week (Monday to Sunday) belongs to the month its Thursday falls in, as calendars count weeks: every week is in
+// exactly one month, and a month that starts mid-week (1 December 2026 is a Tuesday) has a board from day one.
 export function weeksOfMonth(month /* 'YYYY-MM' */, asOf) {
   const [y, m] = month.split('-').map(Number), out = [];
-  for (let d = new Date(y, m - 1, 1); d.getMonth() === m - 1; d.setDate(d.getDate() + 1)) {
+  const d = new Date(y, m - 1, 1, 12); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // the Monday on or before the 1st
+  for (; ; d.setDate(d.getDate() + 7)) {
+    const thu = new Date(d); thu.setDate(thu.getDate() + 3);
+    if (thu.getFullYear() > y || (thu.getFullYear() === y && thu.getMonth() > m - 1)) break;
     const k = weekKey(d.getTime());
-    if (d.getDay() === 1 && (!asOf || k <= asOf)) out.push(k);
+    if (thu.getMonth() === m - 1 && (!asOf || k <= asOf)) out.push(k);
   }
   return out;
+}
+/** The board month a week belongs to ('YYYY-MM' of its Thursday). */
+export function monthOfWeek(t = Date.now()) {
+  const d = new Date(weekStart(t)); d.setDate(d.getDate() + 3);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 /**
  * Month standings, fair to people who joined mid-month: average points per week over the month's weeks so far,

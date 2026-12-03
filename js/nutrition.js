@@ -770,17 +770,19 @@ export function targets(p) {
   const adj = held && held !== 'break' ? Math.max(0, +p.kcalAdjust || 0) : (+p.kcalAdjust || 0);
   // Safety floor: 90% of resting burn, and never under 1,500 (men) / 1,200 (women) kcal.
   const floor = kcalFloor(p.sex, bmr);
-  const kcal = Math.max(Math.round(floor / 10) * 10, Math.round((baseKcal(p, tdee) + adj) / 10) * 10);
+  // A diet break (js/phase.js) sets the day's calories to maintenance for 1–2 weeks; protein stays where it was.
+  const brk = p.dietBreak && p.dietBreak.start <= Date.now() && Date.now() < p.dietBreak.end && +p.dietBreak.kcal > 0 ? +p.dietBreak.kcal : null;
+  const kcal = brk ? Math.round(brk / 10) * 10 : Math.max(Math.round(floor / 10) * 10, Math.round((baseKcal(p, tdee) + adj) / 10) * 10);
   // Protein per kg uses a reference weight when BMI is over 30: at 130 kg, 2 g/kg of total weight would be 260 g,
   // far more than the lean mass needs. Reference = weight at BMI 25 plus 40% of the excess. Also never over 35% of kcal.
   const hM = +p.heightCm / 100, bmi = hM ? w / (hM * hM) : 0;
   const refW = bmi > 30 ? 25 * hM * hM + 0.4 * (w - 25 * hM * hM) : w;
   // Kidney disease: no high-protein target. The general adult amount (0.8 g/kg) only; the kidney doctor sets the real number.
   const kidney = (p.healthFlags || []).includes('kidney');
-  const protein = Math.round(Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), kcal * 0.35 / 4)); // recomposition: high protein at maintenance (Barakat 2020)
+  const protein = Math.round(Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4)); // recomposition: high protein at maintenance (Barakat 2020)
   const fat = Math.round(kcal * 0.27 / 9);
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-  return { kcal, protein, fat, carbs, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}) };
+  return { kcal, protein, fat, carbs, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}) };
 }
 
 const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
