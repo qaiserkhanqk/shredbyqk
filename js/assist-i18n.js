@@ -69,6 +69,7 @@ export const LANGS = ['en', 'ur', 'roman', 'hi'];
 const SLANG = {
   done: { roman: ['Kaam ho gaya, boss! 👍', 'Ho gaya, jigar.', 'Done hai, bhai.', 'Likh diya, tension na lo.'], ur: ['کام ہو گیا، باس! 👍', 'ہو گیا، جگر۔', 'لکھ دیا، ٹینشن نہ لو۔'], hi: ['काम हो गया, बॉस! 👍', 'हो गया, भाई।', 'लिख दिया, टेंशन मत लो।'] },
   go: { roman: ['Chalo phir, shuru karte hain! 💪', 'Aaj phaad dena!', 'Ready ho jao, boss.'], ur: ['چلو پھر، شروع کرتے ہیں! 💪', 'آج پھاڑ دینا!'], hi: ['चलो फिर, शुरू करते हैं! 💪', 'आज धमाल करना है!'] },
+  lift: { roman: ['Oye jigar, sun.', 'Jigra rakh, yaar. 💪', 'Tension na le, boss.', 'Chal jigar, himmat na haar.'], ur: ['جگرا رکھ، یار۔ 💪', 'ٹینشن نہ لے، جگر۔'], hi: ['जिगरा रख, यार। 💪', 'टेंशन मत ले, भाई।'] },
   win: { roman: ['Shabash, jigar! 🔥', 'Zabardast!', 'Kya baat hai, boss!'], ur: ['شاباش، جگر! 🔥', 'زبردست!', 'کیا بات ہے!'], hi: ['शाबाश! 🔥', 'ज़बरदस्त!', 'क्या बात है!'] },
 };
 // Gen Z lines (product owner, 2026-11-29: "Gen Z slang should all be sent to Gen Z"). English only, and only for
@@ -78,6 +79,7 @@ const SLANG = {
 const GENZ = {
   done: ['Bet. Logged.', 'Say less. Done.', 'Logged. Easy W.', 'Done, no notes.'],
   go: ['Lock in. 🔒', "Let's cook. 🔥", 'Main character session. Go.', 'Time to lock in, pookie.'],
+  lift: ['Not you doubting yourself rn. 😤', "Lowkey it's giving comeback arc.", 'You got this, no cap.', 'Main character energy, fr.'],
   win: ['You ate that. 🔥', 'No cap, that was clean.', 'Big W.', 'Clock it. 💅', 'Proud of you, pookie.', 'That was elite, fr.'],
 };
 export const GENZ_MAX_AGE = 29, GENZ_MIN_AGE = 13;
