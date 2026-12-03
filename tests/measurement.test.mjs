@@ -82,6 +82,11 @@ for (const [fps, tol] of [[240, 1.0], [120, 1.5], [60, 2.5], [30, 5]]) {
 {
   const r = analyseJumps(jumpFrames({ fps: 120, noisePx: 1.5, jumps: 3 }), { mPerPx: 0.002 });
   check('3 noisy jumps at 120 fps: all found, each within ±2 cm', r.jumps.length === 3 && r.jumps.every(j => Math.abs(j.heightCm - 40) <= 2), r.jumps.map(j => j.heightCm).join(', '));
+  // The Combine records without a scale (accuracy audit, 2026-12-03): it must still correct for the detection height.
+  for (const [fps, tol] of [[240, 1.0], [120, 1.5], [60, 2.5]]) {
+    const ns = analyseJumps(jumpFrames({ fps }), {}), sc = analyseJumps(jumpFrames({ fps }), { mPerPx: 0.002 });
+    check(`no scale, 40 cm at ${fps} fps: within ±${tol} cm and close to the scaled result`, ns.ok && Math.abs(ns.best.heightCm - 40) <= tol && Math.abs(ns.best.heightCm - sc.best.heightCm) <= tol, `${ns.best?.heightCm} vs ${sc.best?.heightCm}`);
+  }
   check('30 fps warns to use slow-motion', analyseJumps(jumpFrames({ fps: 30 })).issues.some(s => /slow-motion/.test(s)));
   check('no jump → clear message', !analyseJumps(jumpFrames({ fps: 60, jumps: 0 })).ok);
   const rd = jumpReadiness(34, [40, 41, 39, 40, 42, 40]);

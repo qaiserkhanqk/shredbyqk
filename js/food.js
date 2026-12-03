@@ -94,7 +94,7 @@ function stepsCard() {
 export function initFood(c) {
   ctx = c; F();
   $('#foodPlan').onclick = onPlanClick;
-  $('#foodSupp') && ($('#foodSupp').onclick = e => { const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; ctx.persist(); renderSupp(); });
+  $('#foodSupp') && ($('#foodSupp').onclick = e => { const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; if (ctx.S.profile) ctx.S.profile.healthFlags = [...fl].filter(x => ['pregnant', 'kidney'].includes(x)); ctx.persist(); renderSupp(); });
   $('#foodMemory') && ($('#foodMemory').onclick = e => {
     const ur = e.target.closest('[data-unrestrict]');
     if (ur) { const [k, x] = ur.dataset.unrestrict.split(':'), r = F().restrict || {}; const key = k === 'a' ? 'avoid' : 'noTags'; r[key] = (r[key] || []).filter(y => y !== x); if (F().plan && !F().plan.byCoach && N.targets(ctx.S.profile)) F().plan = personalPlan(F().planAnswers || freshAnswers(), N.targets(ctx.S.profile), F().plan.seed || 0); ctx.persist(); renderFood(); return; }
@@ -423,6 +423,7 @@ export function renderFood() {
       ${t ? `<div class="left"><span class="eyebrow">${tr(left >= 0 ? 'Left' : 'Over')}</span><div class="num ${left >= 0 ? '' : 'over'}">${fmt(Math.abs(left))}</div><span class="muted small data">/ ${fmt(t.kcal)}</span></div>` : ''}
     </div>
     ${t ? bar(tr('Calories'), d.kcal, t.kcal, 'kcal') : ''}
+    ${t?.held && t.held !== 'break' ? `<p class="muted small" id="heldWhy" style="margin:4px 0">${esc(t.heldWhy)}</p>` : ''}
     ${bar(tr('Protein'), d.protein, t?.protein, 'g')}
     ${pn ? `<div class="pnudge"><span class="small"><b>${tr('Protein left')} ${pn.left} g.</b> ${tr('One tap:')}</span><div class="chips-scroll">${pn.ideas.map(i => `<button type="button" class="mchip" data-pidea="${i.id}">${esc(i.label)} · ${i.protein} g</button>`).join('')}</div></div>` : ''}
     ${today ? `<div class="water water-l"><div class="water-top"><span class="eyebrow">${tr('Water')}</span><span class="data" id="waterNow">${fmtL(glasses)} / ${fmtL(wGoal)}</span></div>
@@ -1159,7 +1160,7 @@ const avgStepsNow = () => { const v = Object.entries(F().steps).filter(([k]) => 
 const adaptState = () => (F().adapt ||= {});
 function currentDecision() {
   const p = ctx.S.profile;
-  return evaluate({ weights: allWeights(ctx.S), goal: N.dietGoal(p), target: N.targets(p), adapt: adaptState(), avgSteps: avgStepsNow(), rehab: !!ctx.rehab?.(), ramadan: ramadan(),
+  return evaluate({ weights: allWeights(ctx.S), goal: N.effectiveGoal(p), target: N.targets(p), adapt: adaptState(), avgSteps: avgStepsNow(), rehab: !!ctx.rehab?.(), ramadan: ramadan(),
     signals: readSignals(ctx.S), female: p.sex === 'female' && !!F().cycleOn });
 }
 function chartSVG(ser) {

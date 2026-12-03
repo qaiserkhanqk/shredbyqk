@@ -33,6 +33,15 @@ export function analyseJumps(frames, { mPerPx = null } = {}) {
   // Find take-off (foot rises past threshold) and landing (back below it), interpolated between frames.
   const lift = frames.map(f => ground - footY(f.px)); // + = above floor
   const jumps = [];
+  // Time (s) to add at both ends: from the threshold crossing back to the floor, using the 2×threshold crossing.
+  const floorPad = (i, j, th, tOff, tOn) => {
+    let up = null, dn = null;
+    for (let k = i; k < j; k++) if (lift[k - 1] < 2 * th && lift[k] >= 2 * th) { up = interp(frames[k - 1].t, frames[k].t, lift[k - 1], lift[k], 2 * th); break; }
+    for (let k = j; k > i; k--) if (lift[k - 1] >= 2 * th && lift[k] < 2 * th) { dn = interp(frames[k - 1].t, frames[k].t, lift[k - 1], lift[k], 2 * th); break; }
+    const a = up != null && up > tOff && (dn == null || up < dn) ? up - tOff : 0;
+    const b = dn != null && dn < tOn && (up == null || dn > up) ? tOn - dn : 0;
+    return (a + b) / 1000;
+  };
   for (let i = 1; i < frames.length; i++) {
     if (lift[i - 1] < thresh && lift[i] >= thresh) {
       const tOff = interp(frames[i - 1].t, frames[i].t, lift[i - 1], lift[i], thresh);
@@ -44,8 +53,10 @@ export function analyseJumps(frames, { mPerPx = null } = {}) {
         // Each event is detected when the foot is `thresh` above the floor, which trims a little flight
         // time at both ends. The foot passes that height at about take-off speed v = g·t/2, so each end
         // loses ≈ threshold ÷ v. Needs the scale to convert the threshold to metres.
-        const corr = mPerPx ? 2 * (thresh * mPerPx) / (G * flight / 2) : 0;
-        const t = flight + corr;
+        // Without a scale (the Combine records with none), extrapolate each event back to the floor instead: near the
+        // floor the foot moves at about constant speed, so 2×threshold → threshold takes as long as threshold → floor.
+        // Before this, no-scale jumps got no correction and read ~1–3 cm low (accuracy audit, 2026-12-03).
+        const t = mPerPx ? flight + 2 * (thresh * mPerPx) / (G * flight / 2) : flight + floorPad(i, j, thresh, tOff, tOn);
         const heightCm = (G * t * t) / 8 * 100;
         const jump = { heightCm: +heightCm.toFixed(1), flightMs: Math.round(t * 1000) };
         if (mPerPx) {

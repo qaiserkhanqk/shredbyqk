@@ -7,7 +7,7 @@
 //
 // Inputs come from what the app already has: the food log, water taps, weigh-ins, training sessions,
 // the training plan, the profile (targets) and whether the person is in rehab.
-import { targets, dietGoal, ingredientsOf, GROUP_OF, MILK_EQ, DISH, estimate } from './nutrition.js';
+import { targets, dietGoal, effectiveGoal, ingredientsOf, GROUP_OF, MILK_EQ, DISH, estimate } from './nutrition.js';
 import { avgSteps, activityFromSteps } from './activity.js';
 
 const DAY = 864e5;
@@ -65,7 +65,7 @@ export function dayStats(entries) {
  * @param o { log, water: {dayKey: glasses}, weights: [{at, kg}], sessions: [{at}], profile, rehab: bool, now }
  */
 export function weekReport(o) {
-  const now = o.now ?? Date.now(), p = o.profile || {}, t = targets(p), goal = dietGoal(p);
+  const now = o.now ?? Date.now(), p = o.profile || {}, t = targets(p), goal = effectiveGoal(p);
   const keys = Array.from({ length: 7 }, (_, i) => dayKey(now - (6 - i) * DAY));
   const byDay = Object.fromEntries(keys.map(k => [k, []]));
   for (const e of o.log || []) { const k = dayKey(e.at); if (byDay[k]) byDay[k].push(e); }
