@@ -63,7 +63,9 @@ import * as dietWhere from './dietplan.js';
 import * as learnMod from './learn.js';
 import * as mindMod from './mind.js';
 import { GAMES as BRAIN_GAMES, LAB as BRAIN_LAB } from './brain.js';
-import { initReader, renderReader, leaveReader } from './reader.js';
+import { initReader, renderReader, leaveReader, openReaderAt } from './reader.js';
+import * as dailyName from './dailyname.js';
+import { loadSurah, quranIndex } from './brainui.js';
 import { WEIGHTED, lastLoad, weekSummary } from './share.js';
 import { initVitals, renderVitals } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
@@ -275,6 +277,69 @@ function renderPrayerLine() {
   else if (i.ramadan) { const tm = new Date(now); if (now > i.fast.iftar) tm.setDate(tm.getDate() + 1); const s2 = prayer.fasting(tm, prayerOpts()).suhoorEnds; el.textContent = `Suhoor ends ${prayer.fmtTime(s2)} · next: ${i.next.name} ${prayer.fmtTime(i.next.at)}`; }
   else el.textContent = `${i.next.name} ${prayer.fmtTime(i.next.at)} · ${prayer.fmtIn(i.next.inMin)}`;
 }
+// Daily name of Allah (js/dailyname.js): small card under the greeting. Tap to open: the reflection,
+// a short verse from the bundled Quran (Saheeh International), the morning reminder and "hide".
+function renderFaithCard() {
+  const el = $('#faithCard'); if (!el) return;
+  const F = (S.faith ||= {});
+  el.hidden = F.hide === true; if (el.hidden) return;
+  const { day, name, verse } = dailyName.pickForDay(), open = F.openDay === day;
+  el.innerHTML = `<button type="button" class="faith-head" data-faith="toggle" aria-expanded="${open}">
+      <span class="faith-top"><span class="eyebrow">Name of Allah · ${name.n} of 99</span><span class="faith-chev" aria-hidden="true">${open ? '−' : '+'}</span></span>
+      <span class="faith-name"><span class="ar" dir="rtl" lang="ar">${esc(name.ar)}</span><span><b>${esc(name.tr)}</b><span class="muted small">${esc(name.en)}</span></span></span>
+    </button>
+    <div class="faith-more"${open ? '' : ' hidden'}>
+      <p class="faith-help">${esc(name.help)}</p>
+      <div class="faith-verse" id="faithVerse"></div>
+      <div class="faith-actions"><label class="check small"><input type="checkbox" data-faith="notify"${F.notify ? ' checked' : ''}> Morning reminder</label><button type="button" class="linkbtn small" data-faith="hide">Hide</button></div>
+      <p class="muted small faith-src">${esc(dailyName.SOURCE_NOTE)}</p>
+    </div>`;
+  if (open) fillFaithVerse(verse);
+}
+async function fillFaithVerse({ s, a }) {
+  const box = $('#faithVerse'); if (!box) return;
+  try {
+    const d = await loadSurah(s), v = d.ayahs[a - 1], idx = await quranIndex().catch(() => null);
+    const sname = idx?.surahs?.[s - 1]?.name || `Surah ${s}`;
+    if (!v || !$('#faithVerse')) return;
+    box.innerHTML = `<p class="ar faith-ar" dir="rtl" lang="ar">${esc(v.ar.replace(/۞\s*/, ""))}</p><p class="faith-en">${esc(v.en)}</p>
+      <button type="button" class="linkbtn small" data-faith="read" data-s="${s}" data-a="${a}">${esc(sname)} ${s}:${a} · open in the Quran reader</button>`;
+  } catch { box.innerHTML = ''; } // offline before the surah was ever opened: the name alone is enough
+}
+$('#faithCard')?.addEventListener('click', e => {
+  const t = e.target.closest('[data-faith]'); if (!t) return;
+  const F = (S.faith ||= {}), act = t.dataset.faith;
+  if (act === 'toggle') { const d = dailyName.dayNumber(); F.openDay = F.openDay === d ? null : d; persist(); return renderFaithCard(); }
+  if (act === 'hide') { F.hide = true; persist(); renderFaithCard(); syncFaithSetting(); return toast('Hidden. Turn it back on in Me → Settings.'); }
+  if (act === 'read') { openReaderAt(+t.dataset.s, +t.dataset.a); return tab('reader'); }
+});
+$('#faithCard')?.addEventListener('change', async e => {
+  if (e.target.dataset.faith !== 'notify') return;
+  const F = (S.faith ||= {});
+  if (!e.target.checked) { F.notify = false; persist(); return; }
+  if (!('Notification' in window)) { e.target.checked = false; return toast('This phone doesn\'t support app notifications.'); }
+  const p = await Notification.requestPermission();
+  F.notify = p === 'granted'; e.target.checked = F.notify; persist();
+  toast(F.notify ? 'Done. When you open the app in the morning, today\'s name will pop up.' : 'Notifications are off on this phone.');
+  checkFaithNotify();
+});
+function syncFaithSetting() { const c = $('#faithShow'); if (c) c.checked = S.faith?.hide !== true; }
+$('#faithShow')?.addEventListener('change', e => { (S.faith ||= {}).hide = !e.target.checked; persist(); renderFaithCard(); });
+syncFaithSetting();
+// Morning notification for today's name, shown once a day when the app is opened or running (same path as checkReminder).
+async function checkFaithNotify() {
+  const F = S.faith || {};
+  if (F.hide || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!dailyName.notifyDue({ enabled: !!F.notify, notifiedOn: F.notifiedOn })) return;
+  const { title, body } = dailyName.notificationText(dailyName.pickForDay());
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration?.();
+    reg ? reg.showNotification(title, { body, icon: 'icons/icon-192.png', tag: 'qk-name' }) : new Notification(title, { body, tag: 'qk-name' });
+    (S.faith ||= {}).notifiedOn = dailyName.dayNumber(); persist();
+  } catch {}
+}
+setTimeout(checkFaithNotify, 1500); setInterval(checkFaithNotify, 5 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkFaithNotify(); });
 // All tools: the client's main focus (js/journey.js) decides which tools sit on top under "For you"; nothing is hidden.
 function arrangeTools() {
   const areaId = S.profile.area || journey.areaForFocus(S.profile.focus).id;
@@ -440,6 +505,7 @@ function renderToday() {
   $('#scoreCard').hidden = !(S.sessions.some(x => !x.demo) || (S.checkins || []).length || (S.food?.log || []).length || (S.calm || []).length);
   try { renderChatCard(); } catch {} // the Muhammad button's dot: a reply, or something he wants to say
   try { renderPrayerLine(); } catch {}
+  try { renderFaithCard(); } catch (e) { console.warn('faith card', e); }
   try { renderLifeCards(); } catch (e) { console.warn('life cards', e); }
   try { renderWalkCard(); } catch (e) { console.warn('walk card', e); }
   try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}

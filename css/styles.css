@@ -1680,3 +1680,21 @@ body::before { background: transparent; }
 .meal-step { display: flex; align-items: center; gap: 6px; }
 .meal-step .ql-step { width: 34px; height: 34px; font-size: 1.1rem; }
 .meal-step .data { min-width: 44px; text-align: center; }
+/* Daily name of Allah card on Home (js/dailyname.js). Tokens only, so it follows whichever theme is live. */
+.faith-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.faith-card[hidden] { display: none; }
+.faith-head { display: flex; flex-direction: column; gap: 6px; width: 100%; background: none; border: 0; padding: 0; text-align: left; color: var(--text); font: inherit; cursor: pointer; }
+.faith-top { display: flex; justify-content: space-between; align-items: center; }
+.faith-chev { color: var(--muted); font-size: 1.1rem; line-height: 1; }
+.faith-name { display: flex; align-items: center; gap: 14px; }
+.faith-name .ar { font-size: 1.7rem; line-height: 1.5; color: var(--z1); flex: none; }
+.faith-name b { display: block; font: 700 1.05rem var(--f-display, inherit); }
+.faith-more { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.faith-more[hidden] { display: none; }
+.faith-help { margin: 0; color: var(--text-2); line-height: 1.45; }
+.faith-verse { display: flex; flex-direction: column; gap: 4px; }
+.faith-verse:empty { display: none; }
+.faith-ar { margin: 0; font-size: 1.35rem; line-height: 1.9; text-align: right; color: var(--text); }
+.faith-en { margin: 0; color: var(--text-2); font-style: italic; line-height: 1.45; }
+.faith-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.faith-src { margin: 0; }
