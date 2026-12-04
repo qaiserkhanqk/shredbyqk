@@ -2805,7 +2805,7 @@ function renderHero() {
     <div class="wk-row"><span class="wk-dots" aria-hidden="true">${Array.from({ length: p.days }, (_, i) => `<i class="${i < done.length ? 'on' : ''}"></i>`).join('')}</span><span class="small">${done.length} of ${p.days} sessions this week</span></div>
     ${d.doneToday ? '<button class="cta" type="button" data-dayreview>See or change today\'s workout</button>' : `<button class="cta" type="button" data-daystart="${d.index}">Start ${esc(d.day.name)}</button>`}
     <div class="hero-next"><span class="eyebrow">${d.doneToday ? 'Done today ✓' : 'Today'}</span><b>${esc(d.day.name)}</b><span class="muted small">${esc(d.day.focus)} · ${items.length} exercises · about ${mins} min</span></div>
-    <div class="hero-days">${p.plan.map((dd, i) => `<button type="button" class="hero-day ${i === d.index && !d.doneToday ? 'next' : ''}" data-pday="${i}"><span class="n">${i + 1}</span><span><b>${esc(dd.name)}</b><span class="muted small">${esc(dd.focus)}</span>${i === fresh && !done.includes(i) ? '<span class="fresh">Freshest muscles</span>' : ''}</span><span class="tag">${done.includes(i) ? '✓' : i === d.index && !d.doneToday ? 'Next' : `${warm.dayMinutes(dd.items, warmCount(dd.items))} min`}</span></button>`).join('')}</div>
+    <div class="hero-days">${p.plan.map((dd, i) => `<button type="button" class="hero-day ${i === d.index && !d.doneToday ? 'next' : ''}" data-pday="${i}"><span class="n">${i + 1}</span><span><b>${esc(dd.name)}</b><span class="muted small">${esc(dd.focus)}</span>${i === fresh && !done.includes(i) ? '<span class="fresh">Most rested</span>' : ''}</span><span class="tag">${done.includes(i) ? '✓' : i === d.index && !d.doneToday ? 'Next' : `${warm.dayMinutes(dd.items, warmCount(dd.items))} min`}</span></button>`).join('')}</div>
     ${p.athlete ? `<button class="ghost" type="button" data-prog="${p.id}">Season and tests</button>` : ''}</div>`;
   renderDaysNews(); renderHistLine();
   $('#progLine').onclick = () => openSheet(heroWeek); // sessions and "Season and tests" are handled on #rsheetBody below
@@ -2860,7 +2860,7 @@ let histMonth = null, histDay = null;
 function openHistory(month = histMonth, day = histDay) {
   const now = new Date(); histMonth = month || { y: now.getFullYear(), m: now.getMonth() }; histDay = day || HIST.dayKey(Date.now());
   const real = (S.sessions || []).filter(s => !s.demo), wk = HIST.weekMuscles(real, LIB), rec = HIST.recovery(real, LIB);
-  const bars = wk.map(m => `<div class="mb-row ${m.status}"><span>${esc(m.muscle)}</span><span class="mb-bar"><i style="width:${Math.min(100, m.sets / HIST.RANGE.hi * 100)}%"></i><b class="lo"></b><b class="hi"></b></span><span class="small">${m.sets ? (m.sets % 1 ? m.sets.toFixed(1) : m.sets) : '–'}${rec[m.muscle] < 0.95 ? ' <span class="rest" title="Still recovering">●</span>' : ''}</span></div>`).join('');
+  const bars = wk.map(m => `<div class="mb-row ${m.status}"><span>${esc(m.muscle)}</span><span class="mb-bar"><i style="width:${Math.min(100, m.sets / HIST.RANGE.hi * 100)}%"></i><b class="lo"></b><b class="hi"></b></span><span class="small">${m.sets ? (m.sets % 1 ? m.sets.toFixed(1) : m.sets) : '–'}${rec[m.muscle] < 0.5 ? ' <span class="rest r-hi" title="Trained hard in the last day">●</span>' : rec[m.muscle] < 0.95 ? ' <span class="rest r-mid" title="Trained hard in the last 2–3 days">●</span>' : ''}</span></div>`).join('');
   const grid = HIST.monthGrid(histMonth.y, histMonth.m, real), today = HIST.dayKey(Date.now());
   const title = new Date(histMonth.y, histMonth.m, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   const cal = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<span class="cal-h">${d}</span>`).join('') + grid.map(c => c
@@ -2875,7 +2875,8 @@ function openHistory(month = histMonth, day = histDay) {
     : '<p class="muted small" style="margin:0">No training logged this day.</p>';
   openSheet(`<div class="stack" style="gap:14px">
     <div><span class="eyebrow">This week · sets per muscle</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">History</h2>
-      <p class="muted small" style="margin:4px 0 0">Most people building muscle do about ${HIST.RANGE.lo}–${HIST.RANGE.hi} hard sets a week per muscle. Warm-up sets don't count. ● means still recovering from the last session.</p></div>
+      <p class="muted small" style="margin:4px 0 0">A common guideline for building muscle is about ${HIST.RANGE.lo}–${HIST.RANGE.hi} hard sets a week per muscle. Warm-up sets don't count.</p>
+      <p class="rest-key small"><span><span class="rest r-hi">●</span> trained hard in the last day</span><span><span class="rest r-mid">●</span> in the last 2–3 days</span><span>no dot: rested</span></p></div>
     <div class="mbars">${bars}</div>
     <div class="cal-nav"><button type="button" class="linkbtn" data-histm="-1" aria-label="Previous month">‹</button><b>${esc(title)}</b><button type="button" class="linkbtn" data-histm="1" aria-label="Next month">›</button></div>
     <div class="cal">${cal}</div>

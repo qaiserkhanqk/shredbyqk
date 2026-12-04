@@ -21,7 +21,7 @@ async function render() {
   const pr = P.pair(list, pose, from), dates = P.datesFor(list, pose);
   const img = p => { const u = URL.createObjectURL(p.blob); urls.push(u); return `<figure><img src="${u}" alt="${esc(P.POSES.find(x => x.id === p.pose).name)} photo, ${fmt(p.at)}"><figcaption>${fmt(p.at)}</figcaption></figure>`; };
   card.innerHTML = `<div class="card-head" style="margin:0"><div><span class="eyebrow">Progress photos</span><h2 class="display h2">Compare how you look</h2></div></div>
-    <p class="muted small" style="margin:0">Same spot, same light, same time of day works best. Photos stay on this phone and are never uploaded.</p>
+    <p class="muted small" style="margin:0">Same spot, same light, same time of day works best. Photos are kept only in this app on your phone. The app never sends them anywhere.</p>
     <div class="seg ph-seg" role="group" aria-label="Pose">${P.POSES.map(p => `<button type="button" data-ppose="${p.id}" class="${p.id === pose ? 'on' : ''}">${p.name}</button>`).join('')}</div>
     ${pr ? `<div class="ph-pair${pr.same ? ' one' : ''}">${pr.same ? img(pr.last) : img(pr.first) + img(pr.last)}</div>
       ${pr.same ? '<p class="muted small" style="margin:0">Take another one in a few weeks to compare.</p>' : `<p class="muted small" style="margin:0">${pr.days} days apart.</p>`}

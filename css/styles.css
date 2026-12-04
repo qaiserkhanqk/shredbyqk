@@ -1799,7 +1799,9 @@ body::before { background: transparent; }
 .mb-row.high .mb-bar i { background: var(--warn, #f5a524); }
 .mb-bar b { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text); opacity: .35; }
 .mb-bar b.lo { left: 50%; } .mb-bar b.hi { right: 0; }
-.mb-row .rest { color: var(--warn, #f5a524); font-size: .7rem; }
+.rest { font-size: .75rem; }
+.rest.r-hi { color: var(--bad, #E0837D); } .rest.r-mid { color: var(--warn, #D9A05F); }
+.rest-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; opacity: .85; }
 .cal-nav { display: flex; align-items: center; justify-content: space-between; }
 .cal-nav .linkbtn { font-size: 1.3rem; padding: 4px 12px; }
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
@@ -1823,3 +1825,5 @@ body::before { background: transparent; }
 .ph-add { display: flex; justify-content: center; cursor: pointer; }
 .ph-seg { align-self: stretch; }
 .ph-seg button { font: 600 .9rem var(--f-body); padding: 9px 0; min-height: 40px; }
+.rest-key > span { display: inline-flex; align-items: center; gap: 4px; }
+.rest-key .rest { display: inline; }

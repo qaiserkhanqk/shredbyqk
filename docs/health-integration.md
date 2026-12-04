@@ -34,7 +34,7 @@ Rules (`js/health.js`):
 > This app reads your steps, sleep, resting heart rate, heart rate variability, breathing rate, heart rate and active calories during workouts and, if you turn on cycle tracking, wrist temperature, to adjust your training and food and to estimate the calories of each workout. Sleep, heart, breathing and temperature data stay on your iPhone; daily step totals are shared only with a coach you choose to join.
 
 **`NSHealthUpdateUsageDescription`** (added 2026-12-04, when finished workouts started being saved):
-> This app saves each workout you finish to Apple Health as Strength Training, with its estimated calories, so it counts in your Activity rings. It writes nothing else.
+> This app saves each workout you finish to Apple Health as Strength Training, with its estimated calories, so it counts toward your Move ring. It writes nothing else.
 
 What is written: one Strength Training workout per finished session, and an Active Energy sample for it only when no watch recorded the session (a watch already wrote its own, so it is never counted twice).
 

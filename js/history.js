@@ -6,7 +6,7 @@
 // about 10–20 hard sets per muscle, is the range most hypertrophy research works in (e.g. Schoenfeld et al. 2017,
 // J Sports Sci 35:1073–1082, more weekly sets → more growth, up to roughly 20).
 // Recovery: a muscle trained hard needs roughly 48–72 hours before it is trained hard again; more sets that day,
-// longer. This is a simple guide for picking the freshest session, not a measurement.
+// longer. This is a simple time rule for picking the most rested session, not a measurement.
 const DAY = 864e5;
 export const MUSCLES = Object.freeze(['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Core', 'Quads', 'Hamstrings', 'Glutes', 'Calves']);
 export const RANGE = Object.freeze({ lo: 10, hi: 20 });
