@@ -26,7 +26,9 @@ import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isM
 import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand } from './assess.js';
 import { ROM_TESTS, runRomTest } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
-import { initHealthUI, bandToday, bandHTML } from './health-ui.js';
+import { initHealthUI, bandToday, bandHTML, askWorkoutTypes } from './health-ui.js';
+import { readWorkout } from './health.js';
+import * as BURN from './burn.js';
 import { cueList, saveClip, getClip, deleteClip, listClipIds, startRecording, exportClips } from './studio.js';
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
@@ -73,7 +75,7 @@ import { WEIGHTED, lastLoad, weekSummary } from './share.js';
 import { initVitals, renderVitals } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
 import { initBoard, renderBoard, renderBoardCard } from './board-ui.js';
-import { initDone, showDone } from './done-ui.js';
+import { initDone, showDone, updateBurn } from './done-ui.js';
 import * as walkMod from './walk-rewards.js';
 import { initReport, renderReport, weeklyTick } from './report-ui.js';
 import { initLab, renderLab } from './lab-ui.js';
@@ -2151,6 +2153,7 @@ function ovClick(e) {
 document.addEventListener('change', e => { if (e.target.id === 'ovWarm') { (S.prog ||= {}).skipDrills = !e.target.checked; persist(); } });
 // Start: warm-up first if it is ticked (QK picks the moves), then the sets.
 function runFlow() {
+  askWorkoutTypes().catch(() => {}); // connected to Apple Health before workout calories existed: ask once for them
   $('#rsheetBody').onclick = null;
   if (!readyDone()) { S.checkin = { day: todayKey(), r: null }; persist(); } // left the optional question: not asked again today
   const ids = todayItems().map(x => x[0]);
@@ -2173,7 +2176,8 @@ function nextInFlow(first, finish) {
   function finishFlow() {
     const trained = flow.items; flow = null; voiceListen(false); keepAwake(false); tab('train'); renderToday();
     const st = routines.stretchFor(trained, LIB);
-    if (showDone({ rate: { stretch: `${classes.minutes(st)} min`, onRate: saveFeel, onNote: saveWorkoutNote, onStretch: () => startClass(st) } })) return;
+    const b = workoutBurn();
+    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: saveFeel, onNote: saveWorkoutNote, onStretch: () => startClass(st) } })) { b.later(); return; }
     say('Workout done. Every set is logged and your next session is already planned. Cool-down stretch? Six minutes.', { id: 'flow_done', priority: 'high' });
     toast('Workout done ✓ Next session is planned.');
     cooldownOffer(trained);
@@ -4834,6 +4838,16 @@ async function restAlert(secs) {
     if (perm.display !== 'granted') return;
     await LN.schedule({ notifications: [{ id: REST_ID, title: 'Rest over', body: 'Next set when you\'re ready.', schedule: { at: new Date(Date.now() + secs * 1000) } }] });
   } catch (e) { console.warn('rest alert', e); }
+}
+/** Calories for the workout just finished: the estimate now, then the watch or heart-rate number when Apple Health
+ *  answers (js/burn.js). Kept in S.burns for Progress and QK. */
+function workoutBurn() {
+  const to = Date.now(), today = S.sessions.filter(x => !x.demo && new Date(x.at).toDateString() === todayKey());
+  const from = Math.min(S.wl?.day === todayKey() ? S.wl.start : to, ...today.map(x => x.at - 3 * 60e3));
+  const who = { kg: S.profile.weightKg, age: S.profile.age, sex: S.profile.sex, sets: today, cardio: today.filter(x => x.machine) };
+  const save = r => { if (!r) return; (S.burns ||= []).push({ at: to, kcal: r.kcal, how: r.how }); S.burns = S.burns.filter((x, i, a) => !(i < a.length - 1 && new Date(x.at).toDateString() === new Date(to).toDateString())).slice(-120); persist(); };
+  const now = BURN.sessionBurn({ from, to, ...who }); save(now);
+  return { now, later: () => readWorkout(from, to).then(samples => { const r = BURN.sessionBurn({ samples, from, to, ...who }); if (r && r.how !== 'estimate') { updateBurn(r); save(r); } }).catch(() => {}) };
 }
 /** The cardio finisher in the set list: pick a machine and the minutes, tap Done, see about how many calories. */
 function cardioBlock(e, it, how) {

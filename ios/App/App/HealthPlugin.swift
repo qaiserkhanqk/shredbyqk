@@ -25,6 +25,9 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         case "resting_hr": return HKQuantityType.quantityType(forIdentifier: .restingHeartRate).map { ($0, HKUnit.count().unitDivided(by: .minute())) }
         case "hrv_sdnn": return HKQuantityType.quantityType(forIdentifier: .heartRateVariabilitySDNN).map { ($0, HKUnit.secondUnit(with: .milli)) }
         case "breathing_rate": return HKQuantityType.quantityType(forIdentifier: .respiratoryRate).map { ($0, HKUnit.count().unitDivided(by: .minute())) }
+        // Workout calories (2026-12-04): what a watch or band wrote during the workout.
+        case "active_kcal": return HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned).map { ($0, HKUnit.kilocalorie()) }
+        case "heart_rate": return HKQuantityType.quantityType(forIdentifier: .heartRate).map { ($0, HKUnit.count().unitDivided(by: .minute())) }
         case "skin_temp":
             if #available(iOS 16.0, *) { return HKQuantityType.quantityType(forIdentifier: .appleSleepingWristTemperature).map { ($0, HKUnit.degreeCelsius()) } }
             return nil
@@ -36,7 +39,7 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         return quantity(name)?.0
     }
     private func unitName(_ name: String) -> String {
-        switch name { case "hrv_sdnn": return "ms"; case "breathing_rate": return "brpm"; case "skin_temp": return "degC"; default: return "bpm" }
+        switch name { case "active_kcal": return "kcal"; case "hrv_sdnn": return "ms"; case "breathing_rate": return "brpm"; case "skin_temp": return "degC"; default: return "bpm" }
     }
 
     @objc func isAvailable(_ call: CAPPluginCall) { call.resolve(["available": HKHealthStore.isHealthDataAvailable()]) }

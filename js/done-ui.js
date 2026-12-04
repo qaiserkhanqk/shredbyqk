@@ -42,7 +42,7 @@ export function todaySummary(S, now = Date.now()) {
 /** Show the screen. then: what happens after "Continue". rate (after a workout): { stretch, onRate, onNote, onStretch }
  *  puts "How was today's workout?", a note for QK and the cool-down on this one screen (Everfit-style, 2026-12-04). */
 let rateCtx = null;
-export function showDone({ then, replay = false, rate = null } = {}) {
+export function showDone({ then, replay = false, rate = null, burn = null } = {}) {
   const S = ctx.S, w = todaySummary(S);
   if (!w) { then?.(); return false; }
   after = then; last = w; rateCtx = replay ? null : rate;
@@ -68,6 +68,7 @@ export function showDone({ then, replay = false, rate = null } = {}) {
     <span class="eyebrow">Workout #${w.number}${w.minutes ? ` · ${w.minutes} min` : ''}</span>
     <h1 class="display h1 done-title">${esc(title)}</h1>
     ${w.kg > 0 ? `<div class="done-kg"><span class="num" id="doneKg" data-to="${Math.round(ctx.toUnit(w.kg, u))}">0</span><span>${u} lifted today</span></div>` : `<div class="done-kg"><span class="num">${w.reps}</span><span>reps today</span></div>`}
+    <div class="done-burn" id="doneBurn"${burn ? '' : ' hidden'}>${burn ? burnHTML(burn) : ''}</div>
     ${T ? `<div class="done-obj" title="${esc(T.thing.source)}"><span class="e" aria-hidden="true">${T.emoji}</span><p class="done-eq">That's ${esc(T.text)}</p><span class="muted small">${T.count} × ${T.kg.toLocaleString()} kg${T.count === 1 ? '' : ' each'}${T.count * T.kg < w.kg ? ' · and then some' : ''}</span></div>` : ''}
     <div class="done-stats">
       <div><b class="num">${w.sets}</b><span>sets</span></div>
@@ -125,3 +126,8 @@ async function share() {
   const text = [...lines, 'Trained with QK'].join('\n');
   try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); ctx.toast?.('Copied. Paste it anywhere.'); } } catch {}
 }
+
+/** Calories for this workout: the number, and where it came from (watch, heart rate or estimate). */
+const burnHTML = b => `<span class="e" aria-hidden="true">🔥</span><span><b><span class="num">about ${b.kcal.toLocaleString()}</span> kcal</b><span class="muted small">${esc(b.line)}</span></span>`;
+/** A better source arrived after the screen opened (Apple Health answers a moment later). */
+export function updateBurn(b) { const el = document.querySelector('#doneBurn'); if (!el || !b) return; el.innerHTML = burnHTML(b); el.hidden = false; }

@@ -25,7 +25,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
   for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
   // A fresh morning: no check-in yet, so the overview asks (optionally).
-  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.readiness = []; delete S.checkin; S.checkinLog = []; S.program = { id: 'strengthBuilder', start: Date.now(), blockStart: Date.now(), block: 1, log: [], days: 4 }; S.prefs.logMode = 'quick'; S.profile.pain = []; S.profile.equip = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.readiness = []; delete S.checkin; S.checkinLog = []; S.program = { id: 'strengthBuilder', start: Date.now(), blockStart: Date.now(), block: 1, log: [], days: 4 }; S.prefs.logMode = 'quick'; S.profile.pain = []; S.profile.weightKg = 80; S.profile.equip = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700);
   await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
 
@@ -72,6 +72,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
   await tap('#nextAlt'); await p.waitForTimeout(600);
   check('End workout: one finish screen with the rating, a note for QK and the cool-down', await vis('#done') && await vis('#done #feelSeg') && await vis('#doneNote') && await vis('#doneStretch'));
+  check('…and about how many calories, saying where the number comes from (no watch here: an estimate)', await vis('#doneBurn') && /about \d+ kcal/.test(await text('#doneBurn')) && /Estimate from your weight, time and effort/.test(await text('#doneBurn')), await text('#doneBurn'));
   await p.click('#done [data-feelr=right]'); await p.fill('#doneNote', 'Left shoulder a bit tight on the last set'); await p.click('#doneClose'); await p.waitForTimeout(400);
   const s = await S();
   check('…the rating and the note are saved for QK', s.feels?.slice(-1)[0]?.rating === 'right' && /shoulder/.test(s.workoutNotes?.slice(-1)[0]?.text || ''), JSON.stringify({ f: s.feels, n: s.workoutNotes }));
