@@ -1116,6 +1116,45 @@ details.adj[hidden] { display: none; }
 .done-ms { font-weight: 800; margin: 0; }
 .done-next { margin: 0; }
 .done-btns { max-width: 520px; width: 100%; margin: 0 auto; }
+/* Reward loop (js/reward-loop.js): the object, badges, streak + week, unlocks, totals, walking, next time. */
+/* Long reward screens scroll from the top instead of being clipped by centring; short ones stay centred. */
+#done { justify-content: flex-start; }
+#done > .done-card { margin-top: auto; }
+#done > .done-btns { margin-bottom: auto; }
+.done-obj { display: flex; flex-direction: column; align-items: center; gap: 2px; animation: pop .5s cubic-bezier(.2, 1.6, .4, 1) both .3s; }
+.done-obj .e { font-size: 2.6rem; line-height: 1.1; }
+.done-obj .done-eq { font-size: 1.1rem; color: var(--text); }
+.done-badges { display: grid; gap: 8px; text-align: left; }
+.done-badge-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.done-badge { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); animation: pop .5s cubic-bezier(.2, 1.6, .4, 1) both .5s; }
+.done-badge .e { grid-row: span 2; font-size: 1.6rem; }
+.done-badge b { font-size: .92rem; }
+.done-loop { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.done-loop > div { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.done-streak .e { font-size: 1.6rem; }
+.done-streak > span:last-child { display: flex; flex-direction: column; align-items: flex-start; }
+.done-streak .num { font-size: 1.35rem; }
+.done-goal { flex-direction: column; }
+.done-goal .dots { display: flex; gap: 6px; }
+.done-goal .dots i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--z2); background: transparent; box-shadow: none; }
+.done-goal .dots i.on { background: var(--z2); }
+.done-unlock { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; text-align: left; }
+.done-unlock li { padding-left: 24px; position: relative; font-size: .92rem; color: var(--text-2); }
+.done-unlock li::before { content: '🔓'; position: absolute; left: 0; font-size: .85rem; }
+.done-tots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; }
+.done-tot { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.done-tot .e { font-size: 1.5rem; }
+.done-tot > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.done-tot b { font-size: .88rem; line-height: 1.25; }
+.done-walk, .done-teaser { display: grid; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.done-walk .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.done-walk .bar i { display: block; height: 100%; background: var(--z2); border-radius: 3px; }
+.done-teaser { border-color: var(--z2); }
+@media (prefers-reduced-motion: reduce) { .done-obj, .done-badge { animation: none; } }
+/* Walking card on Today (js/walk-rewards.js) */
+.walk-card .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 6px 0 4px; }
+.walk-card .bar i { display: block; height: 100%; background: var(--z2); border-radius: 3px; }
+
 .done-btns > * { flex: 1; }
 .done-confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .done-confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: fall linear forwards; }
