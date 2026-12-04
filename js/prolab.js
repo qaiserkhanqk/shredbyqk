@@ -9,8 +9,11 @@
 // Kinematics only (movement). Forces and muscle loads need several cameras and a musculoskeletal model (OpenCap /
 // OpenSim): not done here. The maths functions are exported and unit tested (tests/prolab.test.mjs).
 import { angle, fromVertical, bestSide, SKELETON } from './angles.js';
+import { col as tc, rgba as trgba } from './theme.js';
 
-const C = { line: '#9FD0B6', good: '#5CC394', warn: '#E5A84C', bad: '#E46E66', text: '#F4F1EA', glass: 'rgba(12,16,20,0.62)', grid: 'rgba(159,208,182,0.18)' };
+// Theme colours (css/styles.css via js/theme.js), read when drawn.
+const C = { get line() { return tc('accent'); }, get good() { return tc('good'); }, get warn() { return tc('warn'); }, get bad() { return tc('bad'); }, get text() { return tc('text'); },
+  get glass() { return trgba('ink', 0.62); }, get grid() { return trgba('accent', 0.18); }, get side() { return trgba('info', 0.9); } };
 const TRAIL_S = 3, STRIP_S = 6;
 // The front camera's picture is mirrored with CSS, which would mirror canvas text too: text is drawn flipped back.
 let MIRROR = false;
@@ -81,7 +84,7 @@ export class ProView {
     ctx.save(); ctx.lineCap = 'round';
     for (const key of ['wr', 'hip']) for (let i = 1; i < this.trail.length; i++) {
       const a = this.trail[i - 1], b = this.trail[i], age = (t - b.t) / (TRAIL_S * 1000);
-      ctx.globalAlpha = 0.85 * (1 - age); ctx.strokeStyle = key === 'wr' ? speedColour(b.v) : 'rgba(127,184,230,0.9)'; ctx.lineWidth = (key === 'wr' ? 4 : 2.5) * u;
+      ctx.globalAlpha = 0.85 * (1 - age); ctx.strokeStyle = key === 'wr' ? speedColour(b.v) : C.side; ctx.lineWidth = (key === 'wr' ? 4 : 2.5) * u;
       ctx.beginPath(); ctx.moveTo(a[key].x, a[key].y); ctx.lineTo(b[key].x, b[key].y); ctx.stroke();
     }
     ctx.restore();
@@ -105,21 +108,21 @@ function pseudoWorld(px) {
   return px.map(p => ({ x: (p.x - hx) * k, y: (p.y - hy) * k, z: 0, v: p.v }));
 }
 function glass(ctx, x, y, w, h, r) {
-  ctx.fillStyle = C.glass; ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1;
+  ctx.fillStyle = C.glass; ctx.strokeStyle = trgba('hi', 0.12); ctx.lineWidth = 1;
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
 }
 function arc(ctx, j, u) {
   const r = 26 * u, a1 = Math.atan2(j.a.y - j.at.y, j.a.x - j.at.x), a2 = Math.atan2(j.c.y - j.at.y, j.c.x - j.at.x);
   let d = a2 - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
   ctx.save();
-  ctx.strokeStyle = j.trunk ? 'rgba(127,184,230,0.95)' : C.line; ctx.lineWidth = 3 * u; ctx.globalAlpha = 0.95;
+  ctx.strokeStyle = j.trunk ? trgba('info', 0.95) : C.line; ctx.lineWidth = 3 * u; ctx.globalAlpha = 0.95;
   ctx.beginPath(); ctx.arc(j.at.x, j.at.y, r, a1, a1 + d, d < 0); ctx.stroke();
   const mid = a1 + d / 2, lx = j.at.x + Math.cos(mid) * (r + 22 * u), ly = j.at.y + Math.sin(mid) * (r + 22 * u);
   const txt = `${j.value}°`; ctx.font = `700 ${14 * u}px Archivo, system-ui, sans-serif`;
   const w = ctx.measureText(txt).width + 12 * u;
   glass(ctx, lx - w / 2, ly - 11 * u, w, 22 * u, 6 * u);
   ctx.fillStyle = C.text; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; text(ctx, txt, lx, ly + 1);
-  ctx.font = `600 ${9 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = 'rgba(244,241,234,0.7)'; text(ctx, j.label.toUpperCase(), lx, ly - 17 * u);
+  ctx.font = `600 ${9 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = trgba('text', 0.7); text(ctx, j.label.toUpperCase(), lx, ly - 17 * u);
   ctx.restore();
 }
 function strip(ctx, pts, t, o, W, H, u) {
@@ -135,7 +138,7 @@ function strip(ctx, pts, t, o, W, H, u) {
   pts.forEach((p, i) => (i ? ctx.lineTo(X(p.t), Y(p.v)) : ctx.moveTo(X(p.t), Y(p.v)))); ctx.stroke();
   const last = pts[pts.length - 1];
   if (last) { ctx.fillStyle = C.text; ctx.beginPath(); ctx.arc(X(last.t), Y(last.v), 4 * u, 0, Math.PI * 2); ctx.fill(); }
-  ctx.font = `700 ${11 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = 'rgba(244,241,234,0.85)'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.font = `700 ${11 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = trgba('text', 0.85); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   text(ctx, `${(o.name || 'Main joint').toUpperCase()} · ${last ? Math.round(last.v) + '°' : '–'}`, x0 + 10 * u, y0 + 7 * u);
   ctx.restore();
 }
@@ -159,12 +162,12 @@ function skeleton3d(ctx, world, t, W, u) {
   ctx.lineCap = 'round'; ctx.lineWidth = 3 * u;
   for (const [a, b] of SKELETON) {
     if ((world[a]?.v ?? 1) < 0.4 || (world[b]?.v ?? 1) < 0.4) continue;
-    ctx.strokeStyle = a % 2 ? 'rgba(159,208,182,0.95)' : 'rgba(127,184,230,0.95)'; // left side green, right side blue
+    ctx.strokeStyle = a % 2 ? trgba('accent', 0.95) : trgba('info', 0.95); // left side accent, right side blue
     ctx.beginPath(); ctx.moveTo(P[a].x, P[a].y); ctx.lineTo(P[b].x, P[b].y); ctx.stroke();
   }
   ctx.fillStyle = C.text; for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) if ((world[i]?.v ?? 1) >= 0.4) { ctx.beginPath(); ctx.arc(P[i].x, P[i].y, 2.6 * u, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
-  ctx.font = `700 ${9 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = 'rgba(244,241,234,0.7)'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.font = `700 ${9 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = trgba('text', 0.7); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   text(ctx, '3D · LIVE', x0 + 10 * u, y0 + 8 * u);
 }
 function numbers(ctx, n, W, u) {
@@ -178,10 +181,10 @@ function numbers(ctx, n, W, u) {
   ctx.save();
   for (const [k, v] of items) {
     glass(ctx, x0, y, w, h, 7 * u);
-    ctx.font = `600 ${9 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = 'rgba(244,241,234,0.7)'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; text(ctx, k, x0 + 9 * u, y + h / 2);
+    ctx.font = `600 ${9 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = trgba('text', 0.7); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; text(ctx, k, x0 + 9 * u, y + h / 2);
     ctx.font = `700 ${12 * u}px Archivo, system-ui, sans-serif`; ctx.fillStyle = C.text; ctx.textAlign = 'right'; text(ctx, v, x0 + w - 9 * u, y + h / 2);
     y += h + 6 * u;
   }
-  if (n.fromCamera) { ctx.font = `500 ${8.5 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = 'rgba(244,241,234,0.55)'; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; text(ctx, 'speed estimated from the picture', x0 + w, y); }
+  if (n.fromCamera) { ctx.font = `500 ${8.5 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = trgba('text', 0.55); ctx.textAlign = 'right'; ctx.textBaseline = 'top'; text(ctx, 'speed estimated from the picture', x0 + w, y); }
   ctx.restore();
 }

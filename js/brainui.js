@@ -508,7 +508,7 @@ function startPvt() {
     <div class="lo-times" id="pvLine" hidden></div>
     <div id="pvEnd"></div>`);
   const pad = $('#pvPad'), line = $('#pvLine');
-  const paint = on => { pad.classList.toggle('sig', on); pad.style.background = on ? '#f5b93a' : ''; pad.style.color = on ? '#10140f' : ''; };
+  const paint = on => { pad.classList.toggle('sig', on); pad.style.background = on ? 'var(--warn)' : ''; pad.style.color = on ? 'var(--on-accent)' : ''; };
   const status = () => { const s = B.pvtScore(trials); line.innerHTML = `<span>Taps ${s.n}</span><span>Lapses ${s.lapses}</span><span class="${s.falseStarts ? 'jump' : ''}">False starts ${s.falseStarts}</span>`; };
   const clock = () => { if (state === 'done' || state === 'intro') return; $('#bpClock').textContent = mmss(endAt - performance.now()); ss.later(clock, 250); };
   function arm() {
@@ -562,13 +562,13 @@ function startGoNoGo() {
   const ss = session(), trials = B.gngTrials(Math.random, labTrials(B.GNG.trials));
   let i = -1, state = 'intro', litAt = 0, results = [], t1 = null;
   openOverlay('Go / no-go', `<p style="margin:0" id="gnMsg">Wait for the light. <b>Green: tap</b> as fast as you can. <b>Red: don't tap.</b> A tap before the light is a false start.</p>
-    <div id="gnLight" style="${GN_LIGHT}border-radius:50%;background:#0f1a16;color:var(--muted)">Ready</div>
+    <div id="gnLight" style="${GN_LIGHT}border-radius:50%;background:var(--surface-2);color:var(--muted)">Ready</div>
     <button type="button" class="lo-pad" id="gnPad" style="width:100%">Tap here to start</button>
     <div class="mg-stat"><span>Greens hit <b class="num" id="gnHit">0</b></span><span>Reds tapped <b class="num" id="gnBad">0</b></span></div>
     ${claim('gonogo')}<div id="gnEnd"></div>`);
   const light = $('#gnLight'), pad = $('#gnPad');
   // Green is a circle that says GO; red is a square that says STOP, so it doesn't depend on colour alone.
-  const show = k => { light.className = k; light.textContent = k === 'go' ? 'GO' : k === 'stop' ? 'STOP' : '…'; light.style.background = k === 'go' ? '#2fbf7a' : k === 'stop' ? '#e0201b' : '#0f1a16'; light.style.color = k === 'idle' ? 'var(--muted)' : '#fff'; light.style.borderRadius = k === 'stop' ? '16%' : '50%'; };
+  const show = k => { light.className = k; light.textContent = k === 'go' ? 'GO' : k === 'stop' ? 'STOP' : '…'; light.style.background = k === 'go' ? 'var(--good)' : k === 'stop' ? 'var(--bad)' : 'var(--surface-2)'; light.style.color = k === 'idle' ? 'var(--muted)' : 'var(--on-accent)'; light.style.borderRadius = k === 'stop' ? '16%' : '50%'; };
   function next() {
     if (++i >= trials.length) return finish();
     $('#bpClock').textContent = `${i + 1} / ${trials.length}`; state = 'wait'; show('idle'); pad.textContent = 'Tap on green only';
@@ -606,11 +606,11 @@ function startChoice() {
   const ss = session(), trials = B.choiceTrials(Math.random, labTrials(B.CHOICE.trials));
   let i = -1, state = 'intro', litAt = 0, results = [];
   openOverlay('Choice reaction', `<p style="margin:0" id="crMsg">Four pads. One lights up after a short wait. <b>Tap the lit pad</b> as fast as you can. A wrong pad counts as an error.</p>
-    <div class="cc-btns" id="crPads">${Array.from({ length: B.CHOICE.targets }, (_, k) => `<button type="button" class="cc-b cr-b" data-k="${k}" style="--c:#0f1a16;height:112px" aria-label="Pad ${k + 1}"></button>`).join('')}</div>
+    <div class="cc-btns" id="crPads">${Array.from({ length: B.CHOICE.targets }, (_, k) => `<button type="button" class="cc-b cr-b" data-k="${k}" style="--c:var(--surface-2);height:112px" aria-label="Pad ${k + 1}"></button>`).join('')}</div>
     <div class="mg-stat"><span>Right <b class="num" id="crRight">0</b></span><span>Wrong <b class="num" id="crWrong">0</b></span></div>
     <button class="cta" type="button" id="crGo">Start</button>${claim('choice')}<div id="crEnd"></div>`);
   const pads = [...$('#crPads').children];
-  const lightUp = k => pads.forEach((el, n) => { el.classList.toggle('on', n === k); el.style.setProperty('--c', n === k ? '#f5b93a' : '#0f1a16'); });
+  const lightUp = k => pads.forEach((el, n) => { el.classList.toggle('on', n === k); el.style.setProperty('--c', n === k ? 'var(--warn)' : 'var(--surface-2)'); });
   function next() {
     if (++i >= trials.length) return finish();
     $('#bpClock').textContent = `${i + 1} / ${trials.length}`; state = 'wait'; lightUp(-1);
@@ -649,7 +649,7 @@ function startEdge() {
     <div class="mg-stat"><span>Edge hits <b class="num" id="egHits">0</b></span><span>Stars caught <b class="num" id="egStars">0 of 0</b></span></div>
     <button class="cta" type="button" id="egGo">Start</button>${claim('edge')}<div id="egEnd"></div>`);
   const ls = [...$('#egBox').querySelectorAll('.bk-l')], c = $('#egC');
-  const star = on => { starOn = on; c.classList.toggle('star', on); c.textContent = on ? '★' : '+'; c.style.background = on ? '#f5b93a' : 'var(--surface-2)'; c.style.color = on ? '#10140f' : 'var(--text)'; $('#egStars').textContent = `${caught} of ${shown}`; };
+  const star = on => { starOn = on; c.classList.toggle('star', on); c.textContent = on ? '★' : '+'; c.style.background = on ? 'var(--warn)' : 'var(--surface-2)'; c.style.color = on ? 'var(--on-accent)' : 'var(--text)'; $('#egStars').textContent = `${caught} of ${shown}`; };
   const light = () => { if (lit >= 0) ls[lit].classList.remove('on'); lit = B.edgeNext(lit); ls[lit].classList.add('on'); litAt = performance.now(); };
   const centre = () => { cT = ss.later(() => { if (!end) return; shown++; star(true); cT = ss.later(() => { star(false); centre(); }, B.EDGE.windowMs); }, capWait(B.edgeGap())); };
   $('#egBox').addEventListener('pointerdown', e => {
@@ -680,9 +680,9 @@ function startTiming() {
   let k = 0, errors = [], tr = null, t0 = 0, state = 'intro', lateT = null;
   openOverlay('Time to contact', `<p style="margin:0" id="ttMsg">The ball rolls to the right and goes behind a cover. It keeps moving at the same speed. <b>Tap when it would reach the red line.</b></p>
     <div id="ttTrack" style="position:relative;height:110px;border-radius:18px;border:1px solid var(--line);background:var(--surface);overflow:hidden">
-      <div id="ttBall" style="position:absolute;top:50%;left:0;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,#f5b93a 60%,#c47d10)"></div>
-      <div id="ttCover" style="position:absolute;top:0;bottom:0;right:0;left:45%;background:#1b2622;border-left:1px solid var(--line-strong)"></div>
-      <div aria-hidden="true" style="position:absolute;top:0;bottom:0;left:${B.TTC.line * 100}%;width:3px;margin-left:-1px;background:#ff5a4f"></div>
+      <div id="ttBall" style="position:absolute;top:50%;left:0;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--warn)"></div>
+      <div id="ttCover" style="position:absolute;top:0;bottom:0;right:0;left:45%;background:var(--surface-3);border-left:1px solid var(--line-strong)"></div>
+      <div aria-hidden="true" style="position:absolute;top:0;bottom:0;left:${B.TTC.line * 100}%;width:3px;margin-left:-1px;background:var(--bad)"></div>
     </div>
     <button type="button" class="lo-pad" id="ttPad" style="width:100%">Tap here to start</button>
     <div class="lo-times" id="ttLine"></div>${claim('timing')}<div id="ttEnd"></div>`);

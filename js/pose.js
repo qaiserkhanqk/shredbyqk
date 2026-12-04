@@ -7,6 +7,7 @@
 //                  where accuracy matters more than real-time speed.
 import { PoseLandmarker, FilesetResolver } from '../vendor/vision_bundle.mjs';
 import { SKELETON } from './angles.js';
+import { col, rgba } from './theme.js';
 
 const cache = {};
 let fileset;
@@ -49,14 +50,14 @@ export function getImageLandmarker(model = 'heavy') {
 export const liveModelName = () => preferredLiveModel();
 
 export function drawPose(ctx, px, opts = {}) {
-  const { good = '#9FD0B6', color = good, labels = [] } = opts;
+  const { good = col('accent'), color = good, labels = [] } = opts;
   ctx.lineWidth = Math.max(3, ctx.canvas.width / 220);
   ctx.strokeStyle = color; ctx.lineCap = 'round';
   for (const [a, b] of SKELETON) {
     if (px[a].v < 0.4 || px[b].v < 0.4) continue;
     ctx.beginPath(); ctx.moveTo(px[a].x, px[a].y); ctx.lineTo(px[b].x, px[b].y); ctx.stroke();
   }
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = col('text');
   for (let i = 11; i < 33; i++) {
     if (px[i].v < 0.4) continue;
     ctx.beginPath(); ctx.arc(px[i].x, px[i].y, ctx.lineWidth * 1.3, 0, Math.PI * 2); ctx.fill();
@@ -67,9 +68,9 @@ export function drawPose(ctx, px, opts = {}) {
     if (!l.at || l.value == null || Number.isNaN(l.value)) continue;
     const txt = l.text ?? `${Math.round(l.value)}°`;
     const w = ctx.measureText(txt).width + 12;
-    ctx.fillStyle = l.bad ? 'rgba(228,110,102,.92)' : 'rgba(11,19,17,.78)';
+    ctx.fillStyle = l.bad ? rgba('bad', .92) : rgba('ink', .78);
     ctx.fillRect(l.at.x + 10, l.at.y - fs, w, fs * 1.35);
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = l.bad ? col('on-accent') : col('text');
     ctx.fillText(txt, l.at.x + 16, l.at.y + fs * 0.1);
   }
 }

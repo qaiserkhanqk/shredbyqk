@@ -3,6 +3,7 @@
 import { getVideoLandmarker } from './pose.js';
 import { SKELETON } from './angles.js';
 import * as lab from './lab3d.js';
+import { col } from './theme.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -121,12 +122,12 @@ function draw() {
   const fr = cur.rec.frames[view.i], P = fr.P, y = (view.yaw * Math.PI) / 180, pitch = 0.18;
   const pr = p => { const x = p.x * Math.cos(y) + p.z * Math.sin(y), z = -p.x * Math.sin(y) + p.z * Math.cos(y); return { u: W / 2 + x * H * 0.42, v: H * 0.92 - (p.y * Math.cos(pitch) + z * Math.sin(pitch)) * H * 0.42, d: z }; };
   g.clearRect(0, 0, W, H);
-  g.strokeStyle = getComputedStyle(document.body).getPropertyValue('--line') || '#ccc'; g.lineWidth = 1;
+  g.strokeStyle = getComputedStyle(document.body).getPropertyValue('--line') || col('line'); g.lineWidth = 1;
   for (let k = -1; k <= 1; k += 0.5) { const a = pr({ x: k, y: 0, z: -1 }), b = pr({ x: k, y: 0, z: 1 }), c = pr({ x: -1, y: 0, z: k }), d = pr({ x: 1, y: 0, z: k }); g.beginPath(); g.moveTo(a.u, a.v); g.lineTo(b.u, b.v); g.moveTo(c.u, c.v); g.lineTo(d.u, d.v); g.stroke(); }
   g.lineCap = 'round'; g.lineWidth = Math.max(3, W / 160);
   const Q = P.map(pr);
-  for (const [a, b] of SKELETON) { const left = [11, 13, 15, 23, 25, 27, 29, 31].includes(a); g.strokeStyle = left ? '#2F7568' : '#D99A5B'; g.beginPath(); g.moveTo(Q[a].u, Q[a].v); g.lineTo(Q[b].u, Q[b].v); g.stroke(); }
-  g.fillStyle = '#12201B'; for (let i = 11; i < 33; i++) { g.beginPath(); g.arc(Q[i].u, Q[i].v, g.lineWidth * 0.8, 0, 7); g.fill(); }
+  for (const [a, b] of SKELETON) { const left = [11, 13, 15, 23, 25, 27, 29, 31].includes(a); g.strokeStyle = left ? col('accent') : col('info'); g.beginPath(); g.moveTo(Q[a].u, Q[a].v); g.lineTo(Q[b].u, Q[b].v); g.stroke(); }
+  g.fillStyle = col('text'); for (let i = 11; i < 33; i++) { g.beginPath(); g.arc(Q[i].u, Q[i].v, g.lineWidth * 0.8, 0, 7); g.fill(); }
   const m = cur.rep.series[view.i];
   $('#labNow').textContent = `${fr.t.toFixed(2)} s · knees ${Math.round(m.kneeL)}° / ${Math.round(m.kneeR)}° · trunk ${Math.round(m.trunkLean)}° · separation ${Math.round(m.separation)}°`;
 }
