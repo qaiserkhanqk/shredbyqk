@@ -1246,7 +1246,7 @@ function setupLine(ex) {
   let target = row?.rx ? ' ' + brief.spokenTarget(row, unit()) : '';
   if (row?.rx && !setsToday(ex.libId)) { const wu = warm.warmupSpeech(warm.warmupSets(LIB[ex.libId], row.rx.kg, unit()), unit()); if (wu) target += ' ' + wu; }
   const wk = brief.weekOf(Date.now()), P = (S.prog ||= {});
-  if (target && P.briefWeek !== wk) { const sum = brief.summary(planToday().filter(r => r.rx)); if (sum) target = ` New week. ${sum}` + target; P.briefWeek = wk; persist(); }
+  if (target && P.briefWeek !== wk) { const sum = brief.summary(planToday().filter(r => r.rx), { deload: deloadWeek() }); if (sum) target = ` New week. ${sum}` + target; P.briefWeek = wk; persist(); }
   const tips = (TIPS[ex.patternKey] || []).map(t => t[0]).join(' ');
   const heavy = LOADED.includes(ex.patternKey);
   const safety = ''; // QK, 2026-11-30: no health warnings spoken before a set.
@@ -1896,16 +1896,25 @@ function unitLabels() {
   if (!$('#progress').hidden) renderStrength();
 }
 // Light week: starts by itself when due (every ~7 training weeks, or after 2 lifts backed off) and lasts 7 days.
+/** Week of the programme's month block, 1–4. */
+function blockWeek() { return S.program ? Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1) : 0; }
+/** Week 4 of a gym programme's month is a deload: same weights (strength: back to week 1's %), about 2/3 of the sets.
+ *  Athlete programmes plan their own deloads (periodise.js). (QK, 2026-12-04) */
+function deloadWeek() { const p = S.program && activeProgram(); return !!p && !p.athlete && blockWeek() === 4; }
+/** Strength programmes ("Get strong"): this week's target in % of the estimated max. */
+const PCT_WAVE = [0.75, 0.825, 0.9, 0.75];
+function strengthPct() { const p = S.program && activeProgram(); return p && collectionOf(S.program.id)?.key === 'strength' ? PCT_WAVE[blockWeek() - 1] : null; }
 function lightWeek() {
   const P = (S.prog ||= {}), now = Date.now(), W = 7 * 864e5;
+  if (deloadWeek()) { if (now - (P.lastDeload || 0) > W) { P.lastDeload = now; persist(); } return true; }
   if (P.lightAt && now - P.lightAt < W) return true;
-  if (prog.lightWeekDue(S.sessions, { now, lastLight: P.lightAt || 0, resets: P.resets || [], every: personal.lightEvery(S.profile) })) { P.lightAt = now; persist(); return true; }
+  if (prog.lightWeekDue(S.sessions, { now, lastLight: Math.max(P.lightAt || 0, P.lastDeload || 0), resets: P.resets || [], every: personal.lightEvery(S.profile) })) { P.lightAt = now; persist(); return true; }
   return false;
 }
 // The prescription for an exercise, with a coach/lifter override if one was set since the last session.
 function rxFor(k) {
   const item = LIB[k]; if (!item) return null;
-  const r = prog.nextFor(item, S.sessions, { unit: unit(), light: lightWeek(), scheme: programScheme(k), micro: !!S.profile.micro });
+  const r = prog.nextFor(item, S.sessions, { unit: unit(), light: lightWeek(), scheme: programScheme(k), micro: !!S.profile.micro, pct: strengthPct(), week: blockWeek() });
   const o = S.prog?.override?.[k], lastAt = Math.max(0, ...S.sessions.filter(s => s.ex === k).map(s => s.at));
   if (o && o.at > lastAt) {
     const base = r || { reps: prog.liftClass(item) === 'small' || prog.liftClass(item) === 'mid' ? prog.RANGE.lo : 8, sets: 3, mode: 'linear', cls: prog.liftClass(item) };
@@ -1995,7 +2004,7 @@ $('#stRange').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) r
 
 /* ---------- QK's plan: every weight decided before the lifter asks ---------- */
 const planToday = () => {
-  const rows = brief.planRows(todayItems().map(x => x[0]), { lib: LIB, sets: S.sessions, unit: unit(), light: lightWeek(), schemeFor: programScheme, micro: !!S.profile.micro });
+  const rows = brief.planRows(todayItems().map(x => x[0]), { lib: LIB, sets: S.sessions, unit: unit(), light: lightWeek(), schemeFor: programScheme, micro: !!S.profile.micro, pct: strengthPct(), week: blockWeek() });
   return rows.map(x => { if (!x.rx) return x; const a = adjustKg(x.id, x.rx.kg, x.rx.cls); if (!a.changed) return x; return { ...x, rx: { ...x.rx, kg: a.kg }, change: x.change === 'up' ? 'same' : x.change, tag: 'adjusted today', line: `${x.rx.sets} × ${x.rx.reps} · ${prog.fmtW(a.kg, unit())}`, why: a.note }; });
 };
 let planAll = false;
@@ -2008,11 +2017,11 @@ function renderPlan(rows) {
   card.hidden = false;
   const p = activeProgram(), newWeek = (S.prog?.briefWeek ?? -1) !== brief.weekOf(Date.now());
   const mw = p ? Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1) : 0, pw = null;
-  $('#planEyebrow').textContent = p ? `${p.name} · month ${S.program.block || 1} · week ${mw} of 4` : 'QK\'s plan for today';
+  $('#planEyebrow').textContent = p ? `${p.name} · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}` : 'QK\'s plan for today';
   renderNews();
   const known = lifts.filter(r => r.rx), needW = lifts.some(r => r.change === 'new');
   $('#planTitle').textContent = known.length ? (newWeek ? 'New week. Your weights are set.' : 'Your weights are set') : needW ? 'Pick your starting weights' : `Today: ${programDay()?.day?.name || 'your workout'}`;
-  $('#planSummary').textContent = (brief.summary(known) + (known.length ? ' Based on how your last session went. Just follow the numbers.' : needW ? ' Do your first set and QK plans every one after it.' : ' Tap Start workout and follow QK.')).trim();
+  $('#planSummary').textContent = (brief.summary(known, { deload: deloadWeek() }) + (known.length ? ' Based on how your last session went. Just follow the numbers.' : needW ? ' Do your first set and QK plans every one after it.' : ' Tap Start workout and follow QK.')).trim();
   if (needW && quickMode() && !known.length) { $('#planTitle').textContent = 'First week: QK finds your weights'; $('#planSummary').textContent = 'Start each new exercise light and tap how it felt. QK sets the rest of your sets from that.'; }
   const dItems = dayItems() || [], lab = Object.fromEntries(SS.labels(dItems).map((l, i) => [dItems[i][0], l]));
   const raw = dayItemsRaw(), cap = capToday();
@@ -2036,7 +2045,7 @@ const platesFor = r => { const pl = r.rx && r.rx.cls?.startsWith('big') ? prog.p
 function planSpeech() {
   const rows = planToday().filter(r => r.rx);
   if (!rows.length) return '';
-  return `${brief.summary(rows)} ${rows.map(r => `${r.name}: ${brief.spokenTarget(r, unit()).replace(/^Today: /, '')}`).join(' ')}`;
+  return `${brief.summary(rows, { deload: deloadWeek() })} ${rows.map(r => `${r.name}: ${brief.spokenTarget(r, unit()).replace(/^Today: /, '')}`).join(' ')}`;
 }
 $('#planTime').onclick = e => {
   const b = e.target.closest('[data-cap]'); if (!b) return;
@@ -2778,7 +2787,7 @@ function renderHero() {
   const items = d.day.items, mins = warm.dayMinutes(items, warmCount(items));
   // Training shows the programme as one line (Everfit-style, QK 2026-12-04); a tap opens the full week.
   box.innerHTML = `<button type="button" class="prog-line" id="progLine" aria-label="Your programme: ${esc(p.name)}. Opens the full week.">
-    <span><span class="eyebrow">Your programme · month ${S.program.block || 1} · week ${mw} of 4</span><b id="heroName">${esc(p.name)}</b>
+    <span><span class="eyebrow">Your programme · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}</span><b id="heroName">${esc(p.name)}</b>
     <span class="muted small">${done.length} of ${p.days} sessions this week · ${d.doneToday ? 'next time' : 'today'}: ${esc(d.day.name)}</span></span><span class="chev" aria-hidden="true">›</span></button>
     <div class="news" id="heroDaysNews" hidden></div>`;
   heroWeek = `<div class="hero-prog" data-coll="${collectionOf(p.id)?.key || 'yours'}">
@@ -4801,17 +4810,17 @@ $('#wlList').addEventListener('click', e => {
     }
     const v = wlRowVals(row), plan = wlPlan(k);
     if (!v.reps) return toast('Enter the reps first.');
-    // A big jump over today's planned weight is usually a typo (60 for 20). Ask once; a second tap logs it.
-    const key = `${k}|${row.dataset.wln}|${v.kg}`;
-    const base = WL.todaySets(S.sessions, k).filter(x => x.kg > 0).pop()?.kg ?? plan.kg; // after a confirmed heavy set, compare with that
-    if (plan.cls && WL.bigJump(v.kg, base) && wl.jumpOk !== key) { wl.jumpOk = key; return toast(`${prog.fmtW(v.kg, unit())} is a lot more than ${prog.fmtW(base, unit())}. Tap ✓ again to log it.`); }
+    // No typo question: what they lift is what they lift (QK, 2026-12-04).
     const s = { at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: 2.5, manual: true, target: plan.reps };
     S.sessions.push(lastSet = s); logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
     delete wl.edit[k]?.[row.dataset.wln];
     // Ask how it felt only where it matters: a lift's first set ever (sets the working weight) and the last
     // planned set (how close to the limit). Middle sets keep the default. (QK, 2026-12-04: fewer taps.)
     const firstEver = S.sessions.filter(x => x.ex === k && !x.demo).length === 1;
-    wl.feel = firstEver || setsToday(k) >= plan.sets ? s.at : null;
+    // Set 1 far from the plan (40 kg where QK planned 20): ask how it felt now, and the rest of today follows it.
+    const farOff = WL.farOff(plan.kg, s.kg) && setsToday(k) === 1;
+    if (farOff) (wl.reset ||= {})[k] = s.at;
+    wl.feel = firstEver || farOff || setsToday(k) >= plan.sets ? s.at : null;
     const rest = (dayItems() || []).find(x => x[0] === k)?.[3] || 90;
     wlRest(rest); say(`Set ${row.dataset.wln} logged.`, { priority: 'high' });
     return renderWorkLog();
@@ -4822,7 +4831,8 @@ $('#wlList').addEventListener('click', e => {
     const rir = +feel.dataset.wlfeel; s.rir = rir;
     const plan = wlPlan(k);
     // First time on a lift: how the first set felt sets the working weight (same rule as the quick log).
-    if (plan.cls && S.sessions.filter(x => x.ex === k && !x.demo).length === 1 && s.kg != null) {
+    // Or set 1 today was far from the plan: the same rule resets the rest of today and the next sessions.
+    if (plan.cls && (S.sessions.filter(x => x.ex === k && !x.demo).length === 1 || wl.reset?.[k] === at) && s.kg != null) {
       const newb = S.profile.experience === 'new', st = prog.stepKg(plan.cls, unit(), !!S.profile.micro);
       let kg = personal.rirKg(s.kg, s.reps, rir, plan.reps, { beginner: newb });
       if (rir >= 4) kg = Math.max(kg, s.kg * (newb ? 1.1 : 1.25), s.kg + (newb ? 1 : 2) * st);

@@ -81,6 +81,26 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
   check('a gym programme hides the Performance lab, even after a sport was picked once', !(await vis('#athleteTools')) && !(await vis('#situationsBtn')));
   check('Training tools: map my body, test how you move, check how you stand', await vis('#bodyMapTile') && await vis('#train [data-go=gait]') && await vis('#postureTile'));
+
+  // Next day, set 1 far heavier than planned (QK, 2026-12-04): no typo question; "How did it feel?" re-plans the rest.
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.sessions.forEach(x => { x.at -= 864e5; }); delete S.wl; delete S.checkin; S.prog = { ...(S.prog || {}), override: {} }; S.program.log = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  await tap('#nextBtn'); if (await p.isChecked('#ovWarm').catch(() => false)) await p.click('#ovWarm'); await tap('#planStart'); await p.waitForTimeout(400);
+  const r1 = `[data-wlex="${ex}"] .wl-row[data-wln="1"]`, r2 = `[data-wlex="${ex}"] .wl-row[data-wln="2"]`;
+  const planKg = +(await p.inputValue(`${r1} [data-wlf=kg]`));
+  await p.fill(`${r1} [data-wlf=kg]`, String(planKg * 2)); await tap(`${r1} [data-wltick]`);
+  check('set 1 at double the plan is logged on the first tap (no typo question)', await p.evaluate(s => document.querySelector(s)?.classList.contains('done'), r1), `plan ${planKg}`);
+  check('…and QK asks how it felt, though the lift is not new', await vis(`${r1} .wl-feel`));
+  await tap(`${r1} [data-wlfeel="2.5"]`);
+  const next = +(await p.inputValue(`${r2} [data-wlf=kg]`));
+  check('…"Good" re-plans set 2 from the heavier set, not the old plan', next > planKg * 1.5, `plan ${planKg}, set 2 ${next}`);
+  // Week 4 of the month is a deload in a gym programme; Strength Builder (Get strong) waves in % of the estimated max.
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.program.blockStart = Date.now() - 22 * 864e5; S.sessions.forEach(x => { x.at -= 2 * 864e5; }); delete S.wl; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  check('week 4 of the month: the programme line says deload', /week 4 of 4 · deload/i.test(await text('#progLine')), await text('#progLine'));
+  await tap('#nextBtn');
+  check('…and the plan says why: deload week, fewer sets', /Deload week, the last week of the month: fewer sets/.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 400));
+  await tap('#rsheetBack');
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(fails ? `train-flow: ${fails} FAILED` : 'train-flow: all pass'); process.exit(fails ? 1 : 0);

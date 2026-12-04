@@ -1,5 +1,5 @@
 // Workout list rows and the month lock (js/worklog.js). Run: node tests/worklog.test.mjs
-import { exerciseRows, previousSets, todaySets, progress, volume, lockState, reasonAction, BLOCK_DAYS, bigJump } from '../js/worklog.js';
+import { exerciseRows, previousSets, todaySets, progress, volume, lockState, reasonAction, BLOCK_DAYS, farOff } from '../js/worklog.js';
 
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
 const now = new Date(2026, 11, 4, 18, 0).getTime(), H = 36e5, D = 864e5;
@@ -54,9 +54,9 @@ const plan = { sets: 4, kg: 62.5, reps: 8 };
   check('goal change is allowed', reasonAction('goal') === 'allow');
 }
 // A typed weight far above the plan (60 for 20) asks once before logging; normal jumps don't.
-check('60 kg on a 20 kg plan is a big jump', bigJump(60, 20));
-check('25 kg on a 20 kg plan is not', !bigJump(25, 20));
-check('100 kg on an 80 kg plan is not (under 1.5×)', !bigJump(100, 80));
-check('no plan weight: never asks', !bigJump(60, null));
+check('40 kg on a 20 kg plan is far off: ask how it felt', farOff(20, 40));
+check('15 kg on a 20 kg plan is far off too (25% under)', farOff(20, 15));
+check('22.5 kg on a 20 kg plan is close enough', !farOff(20, 22.5));
+check('no plan weight: never far off', !farOff(null, 60));
 console.log(fails ? `worklog: ${fails} FAILED` : 'worklog: all pass');
 process.exitCode = fails ? 1 : 0;
