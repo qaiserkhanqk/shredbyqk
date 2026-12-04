@@ -1,7 +1,7 @@
 // Apple Health / Health Connect on screen: the settings card (per-type Connected / Not connected / No data) and the
 // lines on Today's readiness card. The logic is in js/health.js. Everything stays in the phone's own app store
 // (S.health); it is not part of what js/sync.js sends to the coach.
-import { TODAY_TYPES, TYPES, canReadHealth, platform, storeName, typesFor, typeStatus, STATUS_LABEL, statusHelp, askHealth, syncHealth, healthSignals } from './health.js';
+import { TODAY_TYPES, TYPES, canReadHealth, platform, storeName, typesFor, typeStatus, STATUS_LABEL, statusHelp, askHealth, syncHealth, healthSignals, SAMSUNG_HINT } from './health.js';
 import { dayKey } from './load.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ async function connect() {
 /** Settings card body. */
 export function healthCardHTML(S, now = Date.now()) {
   const p = platform(), h = S.health || {}, today = dayKey(now);
-  const head = `<p class="muted small" style="margin:0">${p ? `Reads what your band, ring or watch (WHOOP, Oura, Fitbit, Garmin, Apple Watch and others) writes to ${storeName(p)}. It stays on this phone and is not sent to your coach.` : 'In the iPhone and Android app, this reads what your band, ring or watch writes to Apple Health or Health Connect. A website can\'t.'}</p>`;
+  const head = `<p class="muted small" style="margin:0">${p ? `Reads what your band, ring or watch (${p === 'android' ? 'Galaxy Watch, Galaxy Ring, Fitbit, Oura, Garmin, WHOOP' : 'WHOOP, Oura, Fitbit, Garmin, Apple Watch'} and others) writes to ${storeName(p)}. It stays on this phone and is not sent to your coach.${p === 'android' ? ` ${SAMSUNG_HINT}` : ''}` : 'In the iPhone and Android app, this reads what your band, ring or watch writes to Apple Health or Health Connect. A website can\'t.'}</p>`;
   const rows = typesFor(p || 'ios').map(t => {
     const st = typeStatus(t, { p, asked: h.asked || {}, granted: h.granted, health: h.data || {}, today }), help = statusHelp(t, st, p);
     return `<div class="hrow" data-htype="${t}"><div><b>${esc(TYPES[t].label)}</b>${help ? `<span class="muted small" style="display:block">${esc(help)}</span>` : ''}</div><span class="chip hstatus ${st}" data-status="${st}">${STATUS_LABEL[st]}</span></div>`;

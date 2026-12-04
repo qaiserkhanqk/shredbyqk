@@ -2,7 +2,6 @@
 // sleep sessions and skin temperature. Oura, Fitbit, Samsung Health, Garmin and WHOOP (through their apps) write
 // these to Health Connect. Same JS interface as ios/App/App/HealthPlugin.swift; js/health.js does the checking and
 // keeps only nightly and daily summaries on the phone. This plugin only READS.
-// NOT YET COMPILED: there is no android/ project yet (see docs/health-integration.md, "Android: what is left").
 // Needs androidx.health.connect:connect-client 1.1.0 or newer (SkinTemperatureRecord), the READ_* permissions in
 // native/android/AndroidManifest-health.xml, and Google Play's health-data declaration before release.
 package com.shredbyqk.app
@@ -74,8 +73,14 @@ class HealthPlugin : Plugin() {
         }
     }
 
+    // Health Connect names the app that wrote a reading only by its package; show people the app's name.
+    private val appNames = mapOf(
+        "com.sec.android.app.shealth" to "Samsung Health", "com.google.android.apps.fitness" to "Google Fit",
+        "com.fitbit.FitbitMobile" to "Fitbit", "com.ouraring.oura" to "Oura", "com.garmin.android.apps.connectmobile" to "Garmin Connect",
+        "com.whoop.android" to "WHOOP", "com.withings.wiscale2" to "Withings", "com.google.android.apps.healthdata" to "Health Connect",
+    )
     private fun source(m: Metadata): JSObject = JSObject()
-        .put("name", m.dataOrigin.packageName).put("bundleId", m.dataOrigin.packageName)
+        .put("name", appNames[m.dataOrigin.packageName] ?: m.dataOrigin.packageName).put("bundleId", m.dataOrigin.packageName)
         .put("model", m.device?.model ?: JSObject.NULL).put("firmware", JSObject.NULL)
     private fun row(type: String, start: Instant, end: Instant, offset: ZoneOffset?, m: Metadata): JSObject {
         // The device's UTC offset when recorded, as Health Connect stores it; otherwise this phone's rules for that moment.

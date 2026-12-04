@@ -251,9 +251,12 @@ export function typeStatus(type, { p = platform(), asked = {}, granted = null, h
   const allowed = p === 'android' ? !!granted?.includes(type) : !!asked[type];
   return allowed ? 'nodata' : 'off';
 }
+/** Galaxy Watch and Galaxy Ring data reaches Health Connect only once Samsung Health is told to share it. */
+export const SAMSUNG_HINT = 'Galaxy Watch or Galaxy Ring: open Samsung Health → Settings → Health Connect and allow Samsung Health to share your sleep, heart rate and steps.';
 export const STATUS_LABEL = { connected: 'Connected', nodata: 'No data', off: 'Not connected', web: 'In the phone app' };
 export function statusHelp(type, status, p = platform()) {
-  if (status === 'nodata') return p === 'android' ? 'Allowed, but nothing came in for 14 days. Check your band\'s app is sharing this with Health Connect.'
+  // The Samsung steps are in the card's heading, once; repeating them on every row buried the rows (Android emulator, 2026-12-04).
+  if (status === 'nodata') return p === 'android' ? 'Allowed, but nothing came in for 14 days. Check your band\'s app is sharing this with Health Connect (Galaxy: see above).'
     : 'Nothing came in for 14 days. Either your band doesn\'t write this to Apple Health, or reading it is turned off: Settings → Health → Data Access & Devices → this app.';
   if (status === 'web') return 'A website can\'t read Apple Health or Health Connect. This works in the iPhone and Android app.';
   return '';

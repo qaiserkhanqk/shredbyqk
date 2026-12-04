@@ -34,8 +34,38 @@ async function create(mode, model) {
   // detect() throws "GLctx is undefined" (found in headless Firefox, 2026-11-25). Fail early with a clear reason so
   // the app can say what is wrong instead of "that file couldn't be read".
   if (!hasWebGL()) throw new Error('webgl_unavailable');
-  try { return await PoseLandmarker.createFromOptions(fileset, opts('GPU')); }
-  catch { return await PoseLandmarker.createFromOptions(fileset, opts('CPU')); }
+  if (await gpuFindsPeople()) {
+    try { return await PoseLandmarker.createFromOptions(fileset, opts('GPU')); } catch {}
+  }
+  return await PoseLandmarker.createFromOptions(fileset, opts('CPU'));
+}
+
+// Android only. Android phones have many GPU makers and drivers; on some, MediaPipe's GPU delegate starts without an
+// error and then finds nobody, so the form check would never see the user (seen on the Android emulator, 2026-12-04:
+// GPU found 0 people in tests/pose.jpg, CPU found the person). Once per phone and WebView version, read a small photo
+// of a person (data/pose-probe.jpg) with the GPU; if it finds no one, this phone uses the CPU. iPhone and the website
+// skip this and keep the GPU, as before.
+let gpuCheck;
+function gpuFindsPeople() {
+  const C = globalThis.Capacitor;
+  if (!(C && C.getPlatform && C.getPlatform() === 'android')) return Promise.resolve(true);
+  const key = 'qk_pose_gpu:' + navigator.userAgent;
+  try { const v = localStorage.getItem(key); if (v) return Promise.resolve(v === '1'); } catch {}
+  return (gpuCheck ||= (async () => {
+    const img = new Image();
+    img.src = new URL('../data/pose-probe.jpg', import.meta.url).href;
+    try { await img.decode(); } catch { return true; } // no probe photo: nothing learned, keep the GPU and don't remember
+    let ok;
+    try {
+      const probe = await PoseLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: new URL('../models/pose_landmarker_lite.task', import.meta.url).href, delegate: 'GPU' },
+        runningMode: 'IMAGE', numPoses: 1,
+      });
+      try { ok = probe.detect(img).landmarks.length > 0; } finally { probe.close(); }
+    } catch { ok = false; }
+    try { localStorage.setItem(key, ok ? '1' : '0'); } catch {}
+    return ok;
+  })());
 }
 
 /** @param {'lite'|'full'|'heavy'} [model] defaults to the device-appropriate live model */

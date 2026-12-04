@@ -42,20 +42,8 @@ npx cap add android
 4. `npx cap open ios`, choose your team under Signing, run on a real iPhone (the simulator has no camera).
 
 ### Android
-1. Copy `native/android/PulseCameraPlugin.kt` into `android/app/src/main/java/com/shredbyqk/app/`.
-2. Register it in `MainActivity` (same folder):
-   ```kotlin
-   class MainActivity : BridgeActivity() {
-       override fun onCreate(savedInstanceState: Bundle?) {
-           registerPlugin(PulseCameraPlugin::class.java)
-           super.onCreate(savedInstanceState)
-       }
-   }
-   ```
-   (If `MainActivity` is Java, write `registerPlugin(PulseCameraPlugin.class);` before `super.onCreate`.)
-   Kotlin must be enabled in the app module; Android Studio offers to add it when you open a `.kt` file.
-3. `android/app/src/main/AndroidManifest.xml` needs `<uses-permission android:name="android.permission.CAMERA" />` and `<uses-permission android:name="android.permission.RECORD_AUDIO" />` (voice Studio).
-4. `npx cap open android` and run on a real phone.
+The project is in the repo (`android/`, made 2026-12-04) with every plugin wired in. Build, run and Play Store
+steps: [`docs/ANDROID.md`](../docs/ANDROID.md).
 
 ## Every time the web app changes
 ```bash
@@ -95,18 +83,14 @@ Minimum iOS is 15 (Xcode 27 no longer builds for 14). Free Apple ID: pass `DEVEL
 building (kept out of the repo); the phone must trust the developer profile once and the app stops opening after
 7 days until reinstalled. The first time the Food tab opens, Apple's own Health screen asks to allow Steps.
 
-**Android** (needs Android Studio):
-1. `npx cap add android`, then `npx cap open android`.
-2. Copy `StepsPlugin.kt`, `PulseCameraPlugin.kt` and `MainActivity.kt` from `native/android/` into `android/app/src/main/java/com/shredbyqk/app/`.
-3. Add the lines in `native/android/AndroidManifest-health.xml` to the manifest and to `app/build.gradle`.
-4. Run on a real phone with Health Connect installed. The steps card shows **Allow steps**, which opens Health Connect's own screen.
-5. Google Play asks every app that reads Health Connect to fill in a health-data declaration before release.
+**Android:** wired in (`android/`), not yet compiled; see [`docs/ANDROID.md`](../docs/ANDROID.md). Galaxy Watch and Ring
+steps reach Health Connect once Samsung Health → Settings → Health Connect sharing is on.
 
 **Both:** Apple and Google require a privacy policy that says how step data is used. The lawyer should cover it.
 Check a day's count against the Health / Fit app before release.
 
 ## Overnight data from bands and rings (Apple Health / Health Connect)
 
-`HealthPlugin.swift` (iPhone, already in the Xcode project and registered) and `HealthPlugin.kt` (Android, not yet
-compiled) read resting heart rate, HRV, breathing rate, sleep and wrist temperature. What it does, the App Store text,
+`HealthPlugin.swift` (iPhone, already in the Xcode project and registered) and `HealthPlugin.kt` (Android, wired into
+`android/`, not yet compiled) read resting heart rate, HRV, breathing rate, sleep and wrist temperature. What it does, the App Store text,
 and the on-phone checks: `docs/health-integration.md`.

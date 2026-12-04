@@ -1,4 +1,4 @@
-<!-- Lines to add to android/app/src/main/AndroidManifest.xml for steps from Health Connect. NOT YET COMPILED. -->
+<!-- Already applied to android/app/src/main/AndroidManifest.xml (2026-12-04); kept as the list of Health Connect lines. -->
 
 <!-- 1. Inside <manifest>, next to the other permissions: -->
 <uses-permission android:name="android.permission.health.READ_STEPS" />

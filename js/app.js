@@ -3976,6 +3976,9 @@ if (S.profile.name) {
   $('#welcome').hidden = true;
   document.addEventListener('pointerdown', () => { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {} getVideoLandmarker().catch(() => {}); }, { once: true });
 }
+// Android: Health Connect's "why does Shred need this?" link opens the app here (native/android/MainActivity.kt):
+// the Health Connect card in Me, which says what is read and that it stays on the phone.
+globalThis.__shredShowHealth = () => { $('#welcome').hidden = true; tab('progress'); const c = $('#healthCard'); if (c) { c.open = true; setTimeout(() => c.scrollIntoView({ block: 'start' }), 150); } };
 // Home-screen shortcut or a shared link: ?calm=now opens Sukoon.
 if (new URLSearchParams(location.search).has('calm') || location.hash === '#calm') { $('#welcome').hidden = true; tab('calm'); startCalmNow(); }
 // A notification tap: ?tab=food opens Food (check-in day, or a plan QK updated).

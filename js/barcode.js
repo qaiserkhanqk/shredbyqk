@@ -50,6 +50,12 @@ export async function scanNative() {
   try { return (await NATIVE().scan())?.code || null; }
   catch (e) { const m = String(e?.message || e); if (/cancel/.test(m)) return null; throw new Error(m); }
 }
+/** Android: read a barcode from a photo (taken now or from the gallery), like the iPhone scanner's Photo button. */
+export const canScanPhoto = () => !!NATIVE()?.photo;
+export async function scanPhoto() {
+  try { return (await NATIVE().photo())?.code || null; }
+  catch (e) { const m = String(e?.message || e); if (/cancel/.test(m)) return null; throw new Error(m); }
+}
 export async function scanFrom(video, { signal } = {}) {
   const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
   while (!signal?.aborted) {
