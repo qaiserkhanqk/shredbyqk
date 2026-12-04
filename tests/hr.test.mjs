@@ -1,5 +1,5 @@
 // Heart rate, HRV and alertness maths, on signals with a known true answer. Run: node tests/hr.test.mjs
-import { cleanRR, rmssd, hrvReading, fingerOn, ppgHeartRate, ppgHrv, vitalNotes, frameRate, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from '../js/hr.js';
+import { cleanRR, rmssd, hrvReading, fingerOn, noFingerTip, ppgHeartRate, ppgHrv, vitalNotes, frameRate, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from '../js/hr.js';
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  — ' + detail : ''}`); if (!ok) fails++; };
 let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -96,6 +96,15 @@ check('correction: removes most of a known bias', fit.ok && fit.maeAfter < fit.m
 check('correction: applied value close to the strap', Math.abs(applyCorrection(25, fit) - 20) < 3, `${applyCorrection(25, fit)}`);
 check('correction: no fit → value unchanged', applyCorrection(33.3, null) === 33.3);
 check('CSV for npm run validate', validationCsv([{ kind: 'hrv', cam: 30, ref: 25 }, { kind: 'hr', cam: 64, ref: 63 }]) === 'subject,metric,app,reference\nme,hrv_rmssd_ms,30,25\nme,heart_rate_bpm,64,63');
+
+// --- What to fix when no fingertip is seen (QK's iPhone, 2026-12-04: the screen must say plainly what to change)
+const torchFinger = { r: 200, g: 40, b: 25 };
+check('fingertip lit by the flash is recognised', fingerOn(torchFinger));
+check('burnt-out picture is not a fingertip, and is called too bright', !fingerOn({ r: 255, g: 252, b: 246 }) && /too bright/i.test(noFingerTip({ r: 255, g: 252, b: 246 }, true)));
+check('dark picture with the flash on: the flash is not reaching the fingertip', /flash isn't reaching/.test(noFingerTip({ r: 5, g: 3, b: 3 }, true)));
+check('dark picture without a flash: face a lamp or window', /lamp or window/.test(noFingerTip({ r: 5, g: 3, b: 3 }, false)));
+check('uncovered lens: cover the lens and the flash (flash on) / the whole lens (no flash)',
+  /lens and the flash/.test(noFingerTip({ r: 120, g: 118, b: 110 }, true)) && /whole lens/.test(noFingerTip({ r: 120, g: 118, b: 110 }, false)));
 
 // --- Alertness test (PVT-B rules)
 check('PVT-B timing: 3 minutes, stimulus every 2–5 s', PVT.seconds === 180 && nextDelay(() => 0) === 2000 && nextDelay(() => 1) === 5000);

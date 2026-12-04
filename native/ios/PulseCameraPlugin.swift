@@ -14,7 +14,9 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
     public let jsName = "PulseCamera"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "lock", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "unlock", returnType: CAPPluginReturnPromise)
     ]
 
     private let session = AVCaptureSession()
@@ -32,15 +34,27 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
                 do {
                     let fps = try self.configure(wanted: wanted)
                     self.session.startRunning()
-                    self.setTorch(on: true)
-                    // Let auto-exposure settle on the lit fingertip, then freeze it: re-adjustments look like pulse waves.
-                    self.queue.asyncAfter(deadline: .now() + 1.5) { self.lockCamera() }
-                    call.resolve(["fps": fps])
+                    self.unlockCamera()  // auto exposure until a fingertip is on the lens (a previous reading may have locked it)
+                    let torch = self.setTorch(on: true)
+                    // Exposure is NOT frozen here. It used to be frozen 1.5 s after start, before the fingertip was on, so it
+                    // stayed set for the open room: the torch-lit fingertip then burnt out every colour and no pulse was ever
+                    // found (QK, 2026-12-04). js/vitals.js calls lock() once it has seen the fingertip for 1.5 s.
+                    call.resolve(["fps": fps, "torch": torch])
                 } catch {
                     call.reject("Camera setup failed: \(error.localizedDescription)")
                 }
             }
         }
+    }
+
+    // Freeze exposure, white balance and focus on the lit fingertip: re-adjustments during a reading look like pulse waves.
+    @objc func lock(_ call: CAPPluginCall) {
+        queue.async { self.lockCamera(); call.resolve() }
+    }
+
+    // Back to automatic, when the fingertip comes off and the reading starts over.
+    @objc func unlock(_ call: CAPPluginCall) {
+        queue.async { self.unlockCamera(); call.resolve() }
     }
 
     @objc func stop(_ call: CAPPluginCall) {
@@ -90,20 +104,25 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         guard let format = best, bestRate > 0 else { return 30 }
         try dev.lockForConfiguration()
         dev.activeFormat = format
-        let frame = CMTime(value: 1, timescale: CMTimeScale(bestRate))
-        dev.activeVideoMinFrameDuration = frame
-        dev.activeVideoMaxFrameDuration = frame
+        // Use the format's own frame durations: a duration outside its supported range is an exception that closes the app.
+        if let range = format.videoSupportedFrameRateRanges.first(where: { $0.maxFrameRate >= bestRate }) {
+            let frame = bestRate >= range.maxFrameRate ? range.minFrameDuration : CMTime(value: 1, timescale: CMTimeScale(bestRate))
+            dev.activeVideoMinFrameDuration = frame
+            dev.activeVideoMaxFrameDuration = frame
+        }
         dev.unlockForConfiguration()
         return bestRate
     }
 
-    private func setTorch(on: Bool) {
-        guard let dev = device, dev.hasTorch else { return }
+    @discardableResult
+    private func setTorch(on: Bool) -> Bool {
+        guard let dev = device, dev.hasTorch, dev.isTorchAvailable else { return false }
         do {
             try dev.lockForConfiguration()
             if on { try dev.setTorchModeOn(level: min(1.0, AVCaptureDevice.maxAvailableTorchLevel)) } else { dev.torchMode = .off }
             dev.unlockForConfiguration()
-        } catch {}
+        } catch { return false }
+        return on && dev.torchMode == .on
     }
 
     private func lockCamera() {
@@ -113,6 +132,17 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
             if dev.isExposureModeSupported(.locked) { dev.exposureMode = .locked }
             if dev.isWhiteBalanceModeSupported(.locked) { dev.whiteBalanceMode = .locked }
             if dev.isFocusModeSupported(.locked) { dev.focusMode = .locked }
+            dev.unlockForConfiguration()
+        } catch {}
+    }
+
+    private func unlockCamera() {
+        guard let dev = device else { return }
+        do {
+            try dev.lockForConfiguration()
+            if dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
+            if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
+            if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus }
             dev.unlockForConfiguration()
         } catch {}
     }
