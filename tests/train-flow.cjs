@@ -77,7 +77,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('…the rating and the note are saved for QK', s.feels?.slice(-1)[0]?.rating === 'right' && /shoulder/.test(s.workoutNotes?.slice(-1)[0]?.text || ''), JSON.stringify({ f: s.feels, n: s.workoutNotes }));
   check('…the workout is closed: no Continue, and no second sheet afterwards', s.wl?.done === true && !/Continue/.test(await text('#nextBtn')) && await p.evaluate(() => document.querySelector('#rsheet').hidden));
   // Done today: the session stays in the programme, open to check or change; every session can be opened and started.
-  check('done today: the programme still shows today\'s session, with "See or change your sets"', await vis('#nextCard') && /done/i.test(await text('#nextEyebrow')) && /See or change your sets/.test(await text('#nextBtn')) && /Pick another session/.test(await text('#nextAlt')));
+  check('done today: the programme still shows today\'s session: "Done today", Today\'s workout, no play icon', await vis('#nextCard') && /done today/i.test(await text('#nextEyebrow')) && /Today's workout/.test(await text('#nextBtn')) && !(await vis('#nextBtn svg')) && /Pick another session/.test(await text('#nextAlt')) && !/Open it to/.test(await text('#nextCard')));
   check('…below the programme line, not above it', await p.evaluate(() => !!(document.querySelector('#progHero').compareDocumentPosition(document.querySelector('#nextCard')) & Node.DOCUMENT_POSITION_FOLLOWING)));
   await tap('#nextBtn');
   check('"See or change" reopens today\'s sets, ticked and editable', await vis('#workout') && (await p.$$(`[data-wlex="${ex}"] .wl-row.done`)).length >= 2 && /Save changes/.test(await text('#wlFinish')));
@@ -95,7 +95,17 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.click('#rsheet [data-daystart="1"]'); await p.waitForTimeout(400);
   check('…and it starts today, after today\'s session was done', await vis('#rsheet #planStart') && (await text('#rsheetTitle')).includes(t1.split(':').pop().trim()), await text('#rsheetTitle'));
   await tap('#rsheetBack');
-  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); delete S.program.pick; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.evaluate(() => { delete window.__shred.S.program.pick; const S = JSON.parse(localStorage.getItem("shred_qk_v1")); delete S.program.pick; localStorage.setItem("shred_qk_v1", JSON.stringify(S)); });
+  // Cardio after the weights: pick the machine and minutes, Done, about how many calories (same in every workout).
+  await p.evaluate(() => { window.__shred.S.profile.weightKg = 80; window.__shred.openWorkLog(['cardio20']); }); await p.waitForTimeout(300);
+  check('the workout screen lights Training in the tab bar, not Home', await p.evaluate(() => document.querySelector('.tabs [data-tab=train]').classList.contains('on')));
+  const cd = '[data-wlcardio="cardio20"]';
+  check('cardio: every machine to pick, minutes, no timer', (await p.$$(`${cd} [data-cdm]`)).length >= 6 && (await p.$$(`${cd} [data-cdmin]`)).length >= 4 && !/QK coaches this one with a timer/.test(await text(cd)));
+  await p.click(`${cd} [data-cdm=treadmill]`); await p.click(`${cd} [data-cdmin="10"]`); await p.waitForTimeout(150);
+  check('…80 kg, 10 min treadmill: about 70 kcal', /About 70 kcal for 80 kg/.test(await text(cd)), await text(cd));
+  await p.click(`${cd} [data-cddone]`); await p.waitForTimeout(200);
+  check('…Done logs it and keeps the calories', /Done ✓/.test(await text(cd)) && /Treadmill · 10 min/.test(await text(cd)) && /about 70 kcal/.test(await text(cd)) && (await S()).sessions.some(x => x.ex === 'cardio20' && x.kcal === 70));
+  await tap('#wlBack');
   // A sport picked once, then a gym programme: no sport tools on Training (QK, 2026-12-04).
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.athlete = { sport: 'cricket', role: 'fast', phase: 'off', season: { start: Date.now() } }; if (S.profile.area === 'performance') S.profile.area = 'physical'; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
@@ -103,7 +113,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('Training tools: map my body, test how you move, check how you stand', await vis('#bodyMapTile') && await vis('#train [data-go=gait]') && await vis('#postureTile'));
 
   // Next day, set 1 far heavier than planned (QK, 2026-12-04): no typo question; "How did it feel?" re-plans the rest.
-  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.sessions.forEach(x => { x.at -= 864e5; }); delete S.wl; delete S.checkin; S.prog = { ...(S.prog || {}), override: {} }; S.program.log = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.sessions.forEach(x => { x.at -= 864e5; }); delete S.wl; delete S.checkin; S.prog = { ...(S.prog || {}), override: {} }; S.program.log = []; delete S.program.pick; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
   await tap('#nextBtn'); if (await p.isChecked('#ovWarm').catch(() => false)) await p.click('#ovWarm'); await tap('#planStart'); await p.waitForTimeout(400);
   const r1 = `[data-wlex="${ex}"] .wl-row[data-wln="1"]`, r2 = `[data-wlex="${ex}"] .wl-row[data-wln="2"]`;

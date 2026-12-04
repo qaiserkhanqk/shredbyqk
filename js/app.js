@@ -3,6 +3,7 @@ import * as store from './store.js';
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
 import * as personal from './personal.js';
 import * as WL from './worklog.js';
+import * as CARDIO from './cardio.js';
 import * as memory from './memory.js';
 import * as care from './care.js';
 import { parse as parseVoice } from './voicecmd.js';
@@ -228,8 +229,8 @@ $('#meBtn').onclick = () => tab('progress');
 $('#exLibTile').onclick = () => { document.body.classList.add('ex-open'); tab('train'); setTimeout(() => $('#exArea')?.scrollIntoView({ block: 'start' }), 150); };
 function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial').textContent = n ? n[0].toUpperCase() : 'Me'; }
 // Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
-const hubOf = id => ['train', 'gait', 'rehab', 'lab', 'combine'].includes(id) ? 'train'
-  : ['longevity', 'fitage', 'vitals', 'skin', 'cycle', 'scan'].includes(id) ? 'longevity'
+const hubOf = id => ['train', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
+  : ['longevity', 'fitage', 'vitals', 'skin', 'cycle'].includes(id) ? 'longevity'
   : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
 // Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
 let cameFrom = null;
@@ -3885,8 +3886,9 @@ function renderNext(level) {
   });
   // Today's programme session already done: it stays in the programme, open to check or change (QK, 2026-12-04).
   const pd = S.program && programDay();
-  if ((step.kind === 'done' || step.kind === 'calm') && pd?.doneToday) Object.assign(step, { kind: 'reviewDay', eyebrow: 'Today · done ✓', title: pd.day.name,
-    sub: `${pd.day.items.length} exercises. Open it to check or change a set.`, cta: 'See or change your sets', secondary: 'Pick another session' });
+  if ((step.kind === 'done' || step.kind === 'calm') && pd?.doneToday) Object.assign(step, { kind: 'reviewDay', eyebrow: 'Done today ✓', title: pd.day.name,
+    sub: `${pd.day.items.length} exercises`, cta: 'Today\'s workout', secondary: 'Pick another session' });
+  $('#nextBtn').classList.toggle('no-ic', step.kind === 'reviewDay');
   $('#nextCard').dataset.kind = step.kind;
   // QK 2026-12-04: Training shows training. "Done for today" and calm cards are not here; calm lives in Mind.
   $('#nextCard').hidden = step.kind === 'done' || step.kind === 'calm';
@@ -4304,7 +4306,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, openOverview: () => openOverview() };
+window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids) };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */
@@ -4787,6 +4789,7 @@ function renderWorkLog() {
     const tools = [exFor(e.k) ? `<button type="button" class="ghost" data-wlcam="${e.k}">Form check</button>` : '', inPlan(e.k) ? `<button type="button" class="ghost" data-wlswap="${e.k}">Swap</button>` : ''].join('');
     const note = `${first ? 'First time: start light. Tap how the first set felt and QK sets your working weight. ' : ''}${S.prefs?.restTimer === false ? `Rest ${rest} s between sets. ` : ''}`;
     const how = it.guide ? `<details class="fold"><summary class="muted small">How to do it</summary><p class="small" style="margin:6px 0 0">${esc(it.guide)}</p></details>` : '';
+    if (CARDIO.isCardio(e.k, it)) return cardioBlock(e, it, how);
     if (!e.loggable) return `<div class="wl-ex${e.complete ? ' complete' : ''}"><div class="wl-exhead"><b>${esc(it.name)}</b><span class="muted small">${e.doneCount}/${e.planned} done</span></div>
       <p class="muted small" style="margin:0">${esc(String(item(e.k)?.[1] || e.planned))} × ${esc(String(item(e.k)?.[2] || ''))}. QK coaches this one with a timer.</p>${how}
       <div class="wl-tools"><button type="button" class="cta" data-wlcoach="${e.k}">${e.complete ? 'Do it again' : 'Start with QK'}</button></div></div>`;
@@ -4832,13 +4835,43 @@ async function restAlert(secs) {
     await LN.schedule({ notifications: [{ id: REST_ID, title: 'Rest over', body: 'Next set when you\'re ready.', schedule: { at: new Date(Date.now() + secs * 1000) } }] });
   } catch (e) { console.warn('rest alert', e); }
 }
+/** The cardio finisher in the set list: pick a machine and the minutes, tap Done, see about how many calories. */
+function cardioBlock(e, it, how) {
+  const c = ((wl.cardio ||= {})[e.k] ||= { m: S.prefs?.cardioMachine || 'treadmill', min: CARDIO.plannedMinutes(it) });
+  const kg = S.profile.weightKg, done = S.sessions.filter(x => x.ex === e.k && !x.demo && new Date(x.at).toDateString() === todayKey()).pop();
+  if (done) return `<div class="wl-ex complete cardio" data-wlcardio="${e.k}"><div class="wl-exhead"><b>Cardio</b><span class="muted small">Done ✓</span></div>
+    <p style="margin:0"><b>${esc(CARDIO.byId(done.machine).name)} · ${done.mins} min</b>${done.kcal ? ` · about ${done.kcal} kcal` : ''}</p>
+    <button type="button" class="linkbtn" data-cdundo="${done.at}">Undo</button></div>`;
+  const est = CARDIO.kcal(c.m, c.min, kg);
+  return `<div class="wl-ex cardio" data-wlcardio="${e.k}"><div class="wl-exhead"><b>Cardio · ${c.min} min</b><span class="muted small">0/1 done</span></div>
+    <p class="muted small" style="margin:0">Easy pace: you can talk, but not sing.</p>
+    <div class="cd-chips" role="group" aria-label="Machine">${CARDIO.MACHINES.map(m => `<button type="button" data-cdm="${m.id}" class="${m.id === c.m ? 'on' : ''}" aria-pressed="${m.id === c.m}">${esc(m.name)}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="Minutes">${CARDIO.MINUTES.map(n => `<button type="button" data-cdmin="${n}" class="${n === c.min ? 'on' : ''}">${n} min</button>`).join('')}</div>
+    <p class="muted small" style="margin:0">${esc(CARDIO.byId(c.m).how)}. ${est ? `About <b>${est} kcal</b> for ${Math.round(kg)} kg.` : 'Add your weight in Me to see the calories.'}</p>
+    ${how}
+    <button type="button" class="cta" data-cddone>Done</button></div>`;
+}
 function wlRowVals(row) {
   const kgIn = row.querySelector('[data-wlf="kg"]'), rIn = row.querySelector('[data-wlf="reps"]');
   const kg = kgIn ? parseFloat(kgIn.value) : NaN, reps = parseInt(rIn.value, 10);
   return { kg: kgIn && kg >= 0 ? prog.fromUnit(kg, unit()) : undefined, reps: reps > 0 ? reps : null };
 }
 $('#wlList').addEventListener('click', e => {
-  const t = e.target;
+  const t = e.target, cdBox = t.closest('[data-wlcardio]');
+  if (cdBox) {
+    const k = cdBox.dataset.wlcardio, c = ((wl.cardio ||= {})[k] ||= { m: 'treadmill', min: CARDIO.plannedMinutes(LIB[k]) });
+    const m = t.closest('[data-cdm]'); if (m) { c.m = m.dataset.cdm; (S.prefs ||= {}).cardioMachine = c.m; persist(); return renderWorkLog(); }
+    const mn = t.closest('[data-cdmin]'); if (mn) { c.min = +mn.dataset.cdmin; return renderWorkLog(); }
+    if (t.closest('[data-cddone]')) {
+      const kcal = CARDIO.kcal(c.m, c.min, S.profile.weightKg);
+      S.sessions.push({ at: Date.now(), ex: k, name: LIB[k].name, reps: 1, mins: c.min, machine: c.m, kcal, manual: true });
+      logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
+      say(kcal ? `${c.min} minutes done. About ${kcal} calories.` : `${c.min} minutes of cardio done.`, { priority: 'high' });
+      return renderWorkLog();
+    }
+    const un = t.closest('[data-cdundo]'); if (un) { S.sessions = S.sessions.filter(x => !(x.ex === k && x.at === +un.dataset.cdundo)); persist(); return renderWorkLog(); }
+    if (!t.closest('summary')) return;
+  }
   const tick = t.closest('[data-wltick]');
   if (tick) {
     const row = tick.closest('.wl-row'), k = row.dataset.wlk, at = +row.dataset.wlat || 0;

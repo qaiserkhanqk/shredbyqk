@@ -1769,3 +1769,10 @@ body::before { background: transparent; }
 .day-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .day-nav span { display: flex; gap: 16px; }
 .day-nav .linkbtn { font-weight: 600; }
+
+/* Cardio finisher: machine chips (QK, 2026-12-04) */
+.cd-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cd-chips button { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .9rem; cursor: pointer; }
+.cd-chips button.on { border-color: var(--accent, currentColor); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent, currentColor); }
+.wl-ex.cardio .seg { flex-wrap: wrap; }
+#nextBtn.no-ic svg { display: none; }
