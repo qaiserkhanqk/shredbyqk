@@ -2759,6 +2759,7 @@ $('#progHero').addEventListener('click', e => { const day = e.target.closest('[d
 function renderPrograms() {
   renderAthleteBtn(); renderHero();
   { const rp = S.run?.plan; $('#runOwn').hidden = !rp; } // a running plan they started stays one tap away
+  try { applyToolPrefs(); } catch {} // sport and rehab sections follow the sign-up answers
   const act = activeProgram(), d = programDay();
   $('#progActive').textContent = act ? `On ${act.name} · ${d.doneToday ? 'today done ✓' : 'next: ' + d.day.name}` : '';
   $('#pickEyebrow').textContent = act ? 'Change program' : 'Choose your program';
@@ -3084,6 +3085,8 @@ const condOf = p => COND[p.cond];
 const limitOf = p => p.painLimit ?? condOf(p).painLimit;
 const openSheet = html => { $('#rsheetBody').innerHTML = html; $('#rsheet').hidden = false; };
 const closeSheet = () => { $('#rsheet').hidden = true; };
+$('#rsheetBack').onclick = closeSheet;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#rsheet').hidden) closeSheet(); });
 $('#rsheet').onclick = e => { if (e.target.id === 'rsheet') closeSheet(); };
 const note = (p, text) => { (p.notes ||= []).push({ at: Date.now(), text }); };
 const fmtDate = at => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -3789,6 +3792,9 @@ function renderNext(level) {
     workout: { name: todayName(), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()), count: todayItems().length },
   });
   $('#nextCard').dataset.kind = step.kind;
+  // QK 2026-12-04: Training shows training. "Done for today" and calm cards are not here; calm lives in Mind.
+  $('#nextCard').hidden = step.kind === 'done' || step.kind === 'calm';
+  $('#train').classList.toggle('day-done', $('#nextCard').hidden); // and no "Start workout" plan once today's work is done
   $('#nextEyebrow').textContent = step.eyebrow; $('#nextTitle').textContent = step.title; $('#nextSub').textContent = step.sub; $('#nextCta').textContent = step.cta;
   $('#todayDetails').hidden = step.kind !== 'workout';
   // QK's plan sits inside "Today's exercises" when the main card is today's workout; otherwise it stands on its own.
@@ -4890,7 +4896,8 @@ function renderLifeCards() {
   const back = motivate.comeback(S, now);
   if (back) top.push(`<div class="card stack" id="comebackCard"><span class="eyebrow">${esc(back.title)}</span><p style="margin:0">${esc(back.text)}</p><button type="button" class="cta" data-life="gotab" data-tab="train">${esc(back.cta)}</button></div>`);
   // ----- Also working on (js/goals.js): asked in Me > Profile; today's small steps sit in Training -----
-  const gp2 = goalsMod.plan(S.profile, S, now), train = [top.shift()];
+  top.shift(); // the week card: the programme card already shows this week's sessions (QK, 2026-12-04)
+  const gp2 = goalsMod.plan(S.profile, S, now), train = [];
   if (gp2.today.length) train.push(`<div class="card stack" id="alsoCard" style="gap:6px"><div class="card-head"><b>Also today</b><span class="muted small">${gp2.today.length - gp2.left} of ${gp2.today.length} done</span></div>${gp2.today.map(t => `<button type="button" class="lf-row also-row ${t.done ? 'done' : ''}" ${t.go ? `data-go="${t.go}"` : `data-life="gotab" data-tab="${t.tab}"`}><span><b>${t.done ? '✓ ' : ''}${esc(t.title)}</b><span class="muted small" style="display:block">${esc(t.done ? 'Done today.' : t.sub)}</span></span></button>`).join('')}</div>`);
   // ----- Heavier clients, hunger and diet breaks (js/heavier.js) -----
   const losing = N.effectiveGoal(S.profile, now) === 'lose'; // a held cut (under 18, pregnant, underweight) gets no hunger question or break offer
@@ -5051,7 +5058,9 @@ const isAthlete = () => !!S.athlete || S.profile?.area === 'performance';
 const toolName = t => (t.querySelector('b')?.textContent || t.textContent || '').trim().slice(0, 40);
 const toolKey = t => t.dataset.go || t.id || toolName(t);
 /** Athlete-only buttons for athletes only. */
-function applyToolPrefs() { const sb = $('#situationsBtn'); if (sb) sb.hidden = !isAthlete(); }
+const isRehab = () => S.profile?.area === 'rehab' || !!S.rehab?.active || (S.profile?.also || []).includes('rehab');
+/** Training shows the sport section to athletes only and the rehab section to people in rehab only (QK, 2026-12-04). */
+function applyToolPrefs() { const a = $('#athleteTools'), r = $('#rehabTools'); if (a) a.hidden = !isAthlete(); if (r) r.hidden = !isRehab(); }
 try { applyToolPrefs(); } catch {}
 
 /** Muhammad's first-day guide: three short steps on the Today screen, shown once to someone who has just signed up. */

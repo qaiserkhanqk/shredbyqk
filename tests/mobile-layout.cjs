@@ -75,7 +75,7 @@ function measure() {
     // Body is reached from Today.
     await finishSignUp(p, { tap: 'tap' });
     for (const tab of ['today', 'train', 'food', 'longevity', 'brain', 'progress']) { await p.tap((tab === 'progress' ? '#meBtn' : `.tabs [data-tab=${tab}]`)); await screen(`${tab} tab`); }
-    await p.tap('.tabs [data-tab=train]'); await p.evaluate(() => document.querySelector('#train .train-tools').scrollIntoView()); await screen('training tools');
+    await p.tap('.tabs [data-tab=train]'); await p.evaluate(() => document.querySelector('#train .train-tools:not([hidden])').scrollIntoView()); await screen('training tools');
     await openCycle(p, { tap: 'tap' }); await screen('cycle consent');
     await p.check('#cyAgree'); await p.tap('[data-act=consent]'); await p.waitForTimeout(400);
     await p.evaluate(async today => {
