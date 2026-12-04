@@ -1112,7 +1112,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Dashboard: broadcast with the Dr. Doom template, preview with a name, and the board with prizes.
   check('dashboard: broadcast templates ready', (await p.$$('[data-bctpl]')).length >= 6);
   await p.click('[data-bctpl="0"]'); await p.waitForTimeout(100);
-  check('dashboard: broadcast preview fills in the name', /Dr\. Doom aa gaya lekin tum gym nahi aaye, \w+/.test(await p.textContent('#bcPreview')), await p.textContent('#bcPreview'));
+  check('dashboard: broadcast preview fills in the name', /Dr\. Doom aa gaya lekin aap gym nahi aaye, \w+/.test(await p.textContent('#bcPreview')), await p.textContent('#bcPreview'));
   await p.selectOption('#bcAud', 'notrain'); await p.selectOption('#bcAway', '3'); await p.waitForTimeout(100);
   const away = await p.$$('#bcWho [data-bcwho]:not([data-bcwho="*"])');
   check('dashboard: "hasn\'t trained for 3 days" lists who, with how long they\'ve been away', away.length >= 1 && /trained .* ago|trained never/.test(await p.textContent('#bcWho')), await p.textContent('#bcWho'));
