@@ -27,12 +27,15 @@ function fakeNative() {
       // Exposure frozen on the room before the finger arrived (the old plugin did this 1.5 s after starting):
       // the torch-lit fingertip burns out every colour.
       case 'burnt': return { r: 255, g: 252, b: 246 };
+      // QK, 2026-12-04: ~35 s of good signal, a shake lifts the finger for 2 s, then it goes back on.
+      case 'slip': { const e = simT - st.startT; return e > 38 && e < 40 ? { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() } : { r: 200 - 3 * pulse + noise(), g: 40 - 0.8 * pulse + noise(), b: 25 + noise() }; }
+      case 'lateslip': { const e = simT - st.startT; return e > 52 ? { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() } : { r: 200 - 3 * pulse + noise(), g: 40 - 0.8 * pulse + noise(), b: 25 + noise() }; }
       case 'uncovered': return { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() };
       case 'dark': return { r: 6 + noise(), g: 3, b: 3 };
     }
   };
   const PulseCamera = {
-    async start(o) { st.starts++; st.fps = o.fps; if (st.kind === 'silent') return { fps: 240, torch: true };
+    async start(o) { st.starts++; st.startT = simT; st.fps = o.fps; if (st.kind === 'silent') return { fps: 240, torch: true };
       clearInterval(timer); timer = setInterval(() => { // every 25 ms real = 250 ms of camera time
         const d = { t: [], r: [], g: [], b: [] };
         for (let i = 0; i < fps / 4; i++) { const s = sample(); d.t.push(simT); d.r.push(s.r); d.g.push(s.g); d.b.push(s.b); }
@@ -60,7 +63,7 @@ function fakeNative() {
     await p.evaluate(s => document.querySelector(s).click(), btn);
     const got = await p.waitForSelector('#mResult:not([hidden])', { timeout: ms }).then(() => true).catch(() => false);
     const out = { got, value: got ? await p.textContent('#mValue') : '', status: await p.textContent('#mStatus'), quality: await p.textContent('#mQuality'),
-      retry: await p.isVisible('#mRetry'), st: await p.evaluate(() => ({ ...window.__pulse })),
+      retry: await p.isVisible('#mRetry'), guide: await p.isVisible('#mGuide'), found: await p.textContent('#mFound'), st: await p.evaluate(() => ({ ...window.__pulse })),
       wave: await p.evaluate(() => { const cv = document.querySelector('#mWave'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }) };
     await p.evaluate(() => { const ov = document.querySelector('#measure'); if (!ov.hidden) (document.querySelector('#mResult').hidden ? document.querySelector('#mCancel') : document.querySelector('#mDone')).click(); });
     return out;
@@ -71,6 +74,7 @@ function fakeNative() {
 
     let r = await run('good', '#vHrv', 20000);
     check('1-minute HRV with a steady fingertip gives a reading', r.got && /ms/.test(r.value), JSON.stringify({ value: r.value, status: r.status }));
+    check('reading done: the guide is out of the way', !r.guide);
     check('the pulse wave is drawn while measuring', r.wave > 50, `${r.wave} painted pixels`);
     check('the camera is stopped afterwards', r.st.stops >= 1);
     check('exposure is frozen only once the fingertip is on (the app asks for it)', r.st.locks >= 1, `locks ${r.st.locks}`);
@@ -78,12 +82,21 @@ function fakeNative() {
     r = await run('good', '#vHrv2', 30000);
     check('2-minute HRV gives a reading', r.got && /ms/.test(r.value), JSON.stringify({ value: r.value, status: r.status }));
 
+    r = await run('slip', '#vHrv', 30000);
+    check('a 2-second slip after 35 s: the reading still finishes', r.got && /ms/.test(r.value), JSON.stringify({ value: r.value, status: r.status, quality: r.quality }));
+
+    r = await run('lateslip', '#vHrv', 20000);
+    check('finger slips off after ~48 s of signal: the reading is worked out from what was recorded', r.got && /ms/.test(r.value) && /first \d+ seconds/.test(await p.textContent('#mWhat')), JSON.stringify({ value: r.value, status: r.status }));
+    const lg = await p.evaluate(() => JSON.parse(localStorage.getItem('pulseLog') || 'null'));
+    check('what the camera saw is kept on the phone for checking', lg && lg.native && lg.log.some(x => x.what === 'finger lost'), JSON.stringify(lg && { how: lg.how, n: lg.log.length }));
+
     r = await run('silent', '#vHrv', 9000);
     check('camera started but sent nothing: the screen says so and offers a retry', !r.got && /camera/i.test(r.status) && r.retry, JSON.stringify({ status: r.status, retry: r.retry }));
 
     await p.evaluate(() => { window.__pulse.locks = 0; });
     r = await run('uncovered', '#vHrv', 9000);
     check('no fingertip: says to cover the lens and the flash', !r.got && /lens/i.test(r.status) && /flash/i.test(r.status), r.status);
+    check('no fingertip: the placement guide is showing', r.guide && /Looking/.test(r.found), JSON.stringify({ guide: r.guide, found: r.found }));
     check('exposure is not frozen while no fingertip is on', r.st.locks === 0, `locks ${r.st.locks}`);
 
     await p.evaluate(() => { window.__pulse.locks = 0; });
