@@ -4,7 +4,13 @@
 //   npx playwright install firefox webkit
 // If the chosen browser is not installed, the test stops with exit code 1 and says so: it never silently falls back
 // to another browser or reports a skipped run as passed.
-const pw = require('playwright');
+// Playwright is a pinned devDependency (package.json). A new checkout or worktree needs `npm run test:setup` once.
+let pw;
+try { pw = require('playwright'); } catch (e) {
+  if (e.code !== 'MODULE_NOT_FOUND') throw e;
+  console.error('Playwright is not installed in this checkout. Run once:  npm run test:setup');
+  process.exit(1);
+}
 
 const NAMES = ['chromium', 'firefox', 'webkit'];
 function chosen() {

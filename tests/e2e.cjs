@@ -773,6 +773,11 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.goto('https://shred.local/'); await go('train');
   check('programs: 10+ programs on the Train tab', (await p.$$('#progStrip [data-prog]')).length >= 10);
   await tap('[data-prog=powerPump]'); await p.click('[data-progstart=powerPump]'); await p.waitForTimeout(300);
+  // Month lock (PR #68): switching from a programme still in its first 4 weeks asks why first. "My goal has changed" lets the switch go ahead.
+  if (await p.isVisible('[data-lockwhy="goal"]')) {
+    check('programs: switching inside the 4-week block asks the reason first', /What's the reason/.test(await p.textContent('#rsheet')));
+    await p.click('[data-lockwhy="goal"]'); await p.waitForTimeout(300);
+  }
   check('programs: starting one shows it as active', /On Power & Pump/.test(await p.textContent('#progActive')), await p.textContent('#progActive'));
   // Train tab, program first: the hero shows the month, today's session and every session in order.
   // This lifter already trains Tue/Fri/Sat, so the program starts on 3 days (re-packed from 4).

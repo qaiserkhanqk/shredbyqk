@@ -39,6 +39,8 @@
       <span class="orb-slot" data-size="64" id="heroOrb"></span>
       <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1><span class="prayer-line small" id="prayerLine" hidden></span></div>
     </div>
+    <!-- Daily name of Allah (js/dailyname.js, renderFaithCard in js/app.js): one self-contained slot. -->
+    <div class="card faith-card" id="faithCard" hidden></div>
     <div class="card stack" id="scoreCard"></div>
     <div class="card stack" id="readyCard">
       <div class="ready-q"><span class="eyebrow">How do you feel today?</span><button type="button" class="linkbtn" id="readyChange" hidden>Change</button></div>
@@ -678,6 +680,8 @@
       <div id="loadChart"><p class="empty">Log your session effort after training to see your weekly load.</p></div>
       <p class="muted small" style="margin:8px 0 0" id="loadNote"></p>
     </div>
+    <div class="card walk-card" id="walkCard" hidden></div>
+
     <div class="card" id="focusCard" hidden>
       <span class="eyebrow">Your focus</span>
       <div style="display:flex;justify-content:space-between;gap:12px;margin:10px 0 8px"><b id="focusTitle"></b><span class="data muted" id="focusNum"></span></div>
@@ -710,6 +714,7 @@
         <p class="muted small" style="margin:0" id="remindNote">Your calendar reminds you on training days, 30 minutes before. The app also pops up today's plan when it's open.</p>
       </div>
     </details>
+    <label class="card check" id="faithSetting"><input type="checkbox" id="faithShow"> Show a name of Allah on Home each day</label>
     <details class="card" id="profileCard">
       <summary>Profile &amp; coach</summary>
       <div class="stack" style="margin-top:14px">

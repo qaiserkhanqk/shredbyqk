@@ -66,6 +66,13 @@ const change = el => el.dispatchEvent(new Event('change', { bubbles: true }));
     await p.click('#wlFinish'); await p.waitForTimeout(800);
     const done = await p.textContent('#done').catch(() => '');
     check('Finish ends the workout: the workout-complete screen shows the logged sets', await p.isVisible('#done') && /1\s*sets?/.test(done.replace(/\s+/g, ' ')), done.replace(/\s+/g, ' ').slice(0, 200));
+    // Reward loop on the done screen (js/reward-loop.js): streak + weekly goal, what it unlocked, next time.
+    check('done screen shows streak and weekly goal', await p.isVisible('#done .done-streak') && await p.isVisible('#done .done-goal'));
+    check('done screen says what this session unlocked', /Session \d of \d in week \d of 4/.test(await p.textContent('#done .done-unlock').catch(() => '')));
+    check('done screen teases the next session', await p.isVisible('#done .done-teaser'));
+    const obj = await p.textContent('#done .done-obj').catch(() => '');
+    check('any lift comparison shows its arithmetic (count × kg)', !obj || /\d(\.5)? × [\d,]+ kg/.test(obj), obj);
+    S = await state(); check('the comparison shown is remembered so the next one differs', !obj || (S.liftSeen || []).length >= 1, S.liftSeen);
     await p.evaluate(() => document.querySelector('#done button.cta, #doneGo, #doneBtn')?.click()); await p.waitForTimeout(500);
     await p.evaluate(() => document.querySelector('#cdSkip')?.click()); await p.waitForTimeout(300);
     await p.evaluate(() => { const d = document.querySelector('#done'); if (d) d.hidden = true; });

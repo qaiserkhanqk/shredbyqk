@@ -1117,6 +1117,45 @@ details.adj[hidden] { display: none; }
 .done-ms { font-weight: 800; margin: 0; }
 .done-next { margin: 0; }
 .done-btns { max-width: 520px; width: 100%; margin: 0 auto; }
+/* Reward loop (js/reward-loop.js): the object, badges, streak + week, unlocks, totals, walking, next time. */
+/* Long reward screens scroll from the top instead of being clipped by centring; short ones stay centred. */
+#done { justify-content: flex-start; }
+#done > .done-card { margin-top: auto; }
+#done > .done-btns { margin-bottom: auto; }
+.done-obj { display: flex; flex-direction: column; align-items: center; gap: 2px; animation: pop .5s cubic-bezier(.2, 1.6, .4, 1) both .3s; }
+.done-obj .e { font-size: 2.6rem; line-height: 1.1; }
+.done-obj .done-eq { font-size: 1.1rem; color: var(--text); }
+.done-badges { display: grid; gap: 8px; text-align: left; }
+.done-badge-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.done-badge { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); animation: pop .5s cubic-bezier(.2, 1.6, .4, 1) both .5s; }
+.done-badge .e { grid-row: span 2; font-size: 1.6rem; }
+.done-badge b { font-size: .92rem; }
+.done-loop { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.done-loop > div { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.done-streak .e { font-size: 1.6rem; }
+.done-streak > span:last-child { display: flex; flex-direction: column; align-items: flex-start; }
+.done-streak .num { font-size: 1.35rem; }
+.done-goal { flex-direction: column; }
+.done-goal .dots { display: flex; gap: 6px; }
+.done-goal .dots i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--z2); background: transparent; box-shadow: none; }
+.done-goal .dots i.on { background: var(--z2); }
+.done-unlock { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; text-align: left; }
+.done-unlock li { padding-left: 24px; position: relative; font-size: .92rem; color: var(--text-2); }
+.done-unlock li::before { content: '🔓'; position: absolute; left: 0; font-size: .85rem; }
+.done-tots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; }
+.done-tot { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.done-tot .e { font-size: 1.5rem; }
+.done-tot > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.done-tot b { font-size: .88rem; line-height: 1.25; }
+.done-walk, .done-teaser { display: grid; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.done-walk .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.done-walk .bar i { display: block; height: 100%; background: var(--z2); border-radius: 3px; }
+.done-teaser { border-color: var(--z2); }
+@media (prefers-reduced-motion: reduce) { .done-obj, .done-badge { animation: none; } }
+/* Walking card on Today (js/walk-rewards.js) */
+.walk-card .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 6px 0 4px; }
+.walk-card .bar i { display: block; height: 100%; background: var(--z2); border-radius: 3px; }
+
 .done-btns > * { flex: 1; }
 .done-confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .done-confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: fall linear forwards; }
@@ -1607,7 +1646,6 @@ body::before { background: transparent; }
 .mbar i, .bar { background: rgba(var(--hi-rgb), .08); }
 .welcome { background: radial-gradient(70% 45% at 30% 12%, rgba(var(--aurora-1), .2), transparent 70%),
   radial-gradient(60% 40% at 80% 18%, rgba(var(--aurora-2), .14), transparent 70%), var(--ink); }
-=======
 
 /* Workout list (js/worklog.js): today's whole session, one row per set */
 .wl-stats { display: flex; gap: 14px; flex-wrap: wrap; font: 600 .82rem var(--f-data); color: var(--muted); }
@@ -1620,17 +1658,17 @@ body::before { background: transparent; }
 .wl-tools button { font-size: .78rem; padding: 6px 10px; }
 .wl-grid { display: grid; grid-template-columns: 34px 1fr 64px 52px 44px; gap: 6px; align-items: center; }
 .wl-grid.head { font: 700 .7rem var(--f-data); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.wl-grid input { width: 100%; min-width: 0; box-sizing: border-box; text-align: center; font: 700 .95rem var(--f-data); padding: 8px 2px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.25)); background: var(--surface); color: var(--text); }
+.wl-grid input { width: 100%; min-width: 0; box-sizing: border-box; text-align: center; font: 700 .95rem var(--f-data); padding: 8px 2px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 .wl-grid .prev { font: 600 .8rem var(--f-data); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wl-grid .n { font: 700 .9rem var(--f-data); text-align: center; }
-.wl-tick { width: 40px; height: 36px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.25)); background: var(--surface); color: var(--muted); font-size: 1.1rem; cursor: pointer; }
-.wl-row.done .wl-tick { background: var(--ok, #2f9e6b); border-color: transparent; color: #fff; }
+.wl-tick { width: 40px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 1.1rem; cursor: pointer; }
+.wl-row.done .wl-tick { background: var(--good); border-color: transparent; color: var(--on-accent); }
 .wl-row.done input { border-color: transparent; background: transparent; }
 .wl-feel { grid-column: 1 / -1; display: flex; gap: 4px; align-items: center; font-size: .78rem; color: var(--muted); }
 .wl-feel button { border: 0; border-radius: 99px; padding: 4px 9px; background: var(--surface); color: var(--muted); font: 700 .74rem var(--f-data); cursor: pointer; }
 .wl-feel button.on { background: var(--text); color: var(--surface); }
 .wl-add { align-self: flex-start; font-size: .8rem; }
-.wl-rest { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.wl-rest { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--hair); box-shadow: 0 8px 24px rgba(var(--scrim-rgb),.45); }
 .wl-rest[hidden] { display: none; }
 .wl-rest b { font: 800 1.2rem var(--f-data); margin-right: auto; }
 /* "Log this meal" card: each food can be changed before adding (js/food.js mealStep / mealEditFull) */
@@ -1639,3 +1677,21 @@ body::before { background: transparent; }
 .meal-step { display: flex; align-items: center; gap: 6px; }
 .meal-step .ql-step { width: 34px; height: 34px; font-size: 1.1rem; }
 .meal-step .data { min-width: 44px; text-align: center; }
+/* Daily name of Allah card on Home (js/dailyname.js). Tokens only, so it follows whichever theme is live. */
+.faith-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.faith-card[hidden] { display: none; }
+.faith-head { display: flex; flex-direction: column; gap: 6px; width: 100%; background: none; border: 0; padding: 0; text-align: left; color: var(--text); font: inherit; cursor: pointer; }
+.faith-top { display: flex; justify-content: space-between; align-items: center; }
+.faith-chev { color: var(--muted); font-size: 1.1rem; line-height: 1; }
+.faith-name { display: flex; align-items: center; gap: 14px; }
+.faith-name .ar { font-size: 1.7rem; line-height: 1.5; color: var(--z1); flex: none; }
+.faith-name b { display: block; font: 700 1.05rem var(--f-display, inherit); }
+.faith-more { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.faith-more[hidden] { display: none; }
+.faith-help { margin: 0; color: var(--text-2); line-height: 1.45; }
+.faith-verse { display: flex; flex-direction: column; gap: 4px; }
+.faith-verse:empty { display: none; }
+.faith-ar { margin: 0; font-size: 1.35rem; line-height: 1.9; text-align: right; color: var(--text); }
+.faith-en { margin: 0; color: var(--text-2); font-style: italic; line-height: 1.45; }
+.faith-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.faith-src { margin: 0; }
