@@ -2,6 +2,12 @@
 
 <!-- 1. Inside <manifest>, next to the other permissions: -->
 <uses-permission android:name="android.permission.health.READ_STEPS" />
+<!-- Overnight data for HealthPlugin.kt (resting heart rate, HRV, breathing, sleep, skin temperature). -->
+<uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+<uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+<uses-permission android:name="android.permission.health.READ_RESPIRATORY_RATE" />
+<uses-permission android:name="android.permission.health.READ_SLEEP" />
+<uses-permission android:name="android.permission.health.READ_SKIN_TEMPERATURE" />
 <!-- Android 11 to 13: lets the app find the Health Connect app. -->
 <queries>
     <package android:name="com.google.android.apps.healthdata" />
@@ -28,6 +34,6 @@
 </activity-alias>
 
 <!-- 3. In android/app/build.gradle, dependencies { … }:
-     implementation "androidx.health.connect:connect-client:1.1.0"
+     implementation "androidx.health.connect:connect-client:1.1.0"  (1.1.0 or newer: SkinTemperatureRecord)
      implementation "androidx.activity:activity-ktx:1.9.3"
      Check both for the newest stable version when building. Health Connect needs minSdk 26 or higher. -->

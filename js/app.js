@@ -24,7 +24,8 @@ import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, 
 import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
 import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand } from './assess.js';
 import { ROM_TESTS, runRomTest } from './rom.js';
-import { readiness, recommendToday, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
+import { readiness, recommendToday, withBandSleep, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
+import { initHealthUI, bandToday, bandHTML } from './health-ui.js';
 import { cueList, saveClip, getClip, deleteClip, listClipIds, startRecording, exportClips } from './studio.js';
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
@@ -3591,6 +3592,7 @@ function renderRehabToday() {
 
 /* ---------- Readiness and training load ---------- */
 S.readiness ||= []; S.loads ||= [];
+initHealthUI({ S, persist: () => persist(), onChange: () => renderReady() });
 const todayCheck = () => S.readiness.find(c => dayKey(c.at) === dayKey(Date.now()));
 function renderReady() {
   const c = todayCheck(), hist = S.readiness.filter(x => x !== c);
@@ -3598,18 +3600,21 @@ function renderReady() {
   const jr = lastJump && dayKey(lastJump.at) === dayKey(Date.now()) ? jumpReadiness(lastJump.cm, jumpHist) : null;
   const rk = S.rehab?.active?.checkins?.slice(-1)[0];
   const rl = rk ? painLight({ ...rk, usualMorning: S.rehab.active.usualMorning }, COND[S.rehab.active.cond].painLimit).light : null;
-  const rec = recommendToday({ check: c, history: hist, sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl });
+  const band = bandToday(S); // Apple Health / Health Connect (js/health.js)
+  const rec = recommendToday({ check: c, history: hist, sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band });
   const card = $('#readyCard'); card.className = 'card stack ' + (c ? rec.level + ' answered' : '');
   $('#readyChange').hidden = !c;
   $('#readyResult').hidden = !c;
   $$('[data-feel]').forEach(b => b.classList.toggle('on', !!c && c.feel === b.dataset.feel));
   $('#readyTitle').textContent = c ? rec.title : '';
-  $('#readyScore').textContent = c ? readiness(c, hist).score + '/100' : '';
+  $('#readyScore').textContent = c ? readiness(withBandSleep(c, band), hist).score + '/100' : '';
+  { const bh = bandHTML(band), el = $('#readyBand'); el.innerHTML = bh; el.hidden = !bh; }
   // Today's camera HRV and alertness test, compared with the client's own normal, add to the reasons.
   const vn = vitalNotes(S.vitals, Date.now()).map(n => n.text);
   $('#readyReasons').innerHTML = c ? [...rec.reasons, ...vn].map(r => '<li>' + esc(r) + '</li>').join('') : '';
   $('#morningCheck').textContent = c ? 'Change or add detail' : 'Add more detail';
-  renderNext(c ? rec.level : null);
+  // Without a check-in, Health alone can only say "go lighter" (never a recovery day).
+  renderNext(c ? rec.level : band.lighter ? 'adjust' : null);
 }
 $('#readyChange').onclick = () => { $('#readyCard').classList.remove('answered'); $('#readyChange').hidden = true; };
 
@@ -3618,7 +3623,7 @@ function renderNext(level) {
   const today = dayKey(Date.now()), now = new Date();
   const p = S.rehab?.active, c = p && COND[p.cond];
   const morningDue = p ? p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3) : null;
-  if (level === undefined) { const t = todayCheck(); level = t ? recommendToday({ check: t, history: S.readiness.filter(x => x !== t), sessions: S.loads }).level : null; }
+  if (level === undefined) { const t = todayCheck(), band = bandToday(S); level = t ? recommendToday({ check: t, history: S.readiness.filter(x => x !== t), sessions: S.loads, band }).level : band.lighter ? 'adjust' : null; }
   const step = nextStep({
     hour: now.getHours(), weekday: now.getDay(), plan: S.plan || { days: [] }, focus: S.profile.focus || 'train', readiness: level,
     trainedToday: S.sessions.some(s => !s.demo && dayKey(s.at) === today) || S.checkins.some(x => dayKey(x.at) === today),

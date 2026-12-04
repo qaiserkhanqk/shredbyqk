@@ -7,6 +7,7 @@ import { phaseInfo, PHASE_EDUCATION } from './phase.js';
 import { KINDS, addReminder, updateReminder, deleteReminder, nextFire, dueNow, markDelivered, notificationContent } from './reminders.js';
 import { MockWearable, SwlDs07Adapter, HumeBandAdapter, normalise, summariseNights, mergeNights, nightTable, METRICS } from './wearables.js';
 import { retrospectiveShift } from './tempshift.js';
+import { HealthAdapter, canReadHealth, cycleTempNights, storeName as healthStoreName } from '../health.js';
 import { openCycleRepo, indexedDbKeys, indexedDbStorage, migrateLegacyLocalStorage, webLock, resetCycleStorage } from './store.js';
 import { today as localToday, localMinutes, addDays, diffDays, human, deviceTimeZone } from './dates.js';
 import { readFlags, setFlag, FLAG_DEFS } from './flags.js';
@@ -485,15 +486,15 @@ function remindersHTML(s, est, today, nowMin) {
 function wearableHTML(s, today, f, tempShift) {
   const ds07 = new SwlDs07Adapter(), hume = new HumeBandAdapter();
   if (!s.consent.wearable) return `<div class="card stack" id="cyWearable"><span class="eyebrow">Wearable · off</span><p class="small">Optional. Adds nightly wrist skin temperature and heart data, kept as nightly summaries. A watch can't detect a period and isn't used for your estimate.</p>
-    <button class="ghost" type="button" data-act="wearableOn">Turn on and connect demo device (synthetic data)</button><p class="muted small"><b>${esc(ds07.displayName)}:</b> ${esc(ds07.status)}</p><p class="muted small"><b>${esc(hume.displayName)}:</b> ${esc(hume.status)}</p></div>`;
+    <button class="ghost" type="button" data-act="wearableOn">${canReadHealth() ? `Turn on and read wrist temperature from ${esc(healthStoreName())}` : 'Turn on and connect demo device (synthetic data)'}</button><p class="muted small"><b>${esc(ds07.displayName)}:</b> ${esc(ds07.status)}</p><p class="muted small"><b>${esc(hume.displayName)}:</b> ${esc(hume.status)}</p></div>`;
   const dev = s.wearable.devices[0], from = addDays(today, -7), tbl = nightTable(s.wearable.nights, from, addDays(today, -1));
   const hr = new Map(s.wearable.nights.filter(n => n.metric === 'heart_rate').map(n => [n.night, n]));
   return `<div class="card stack" id="cyWearable"><span class="eyebrow">Wearable · last 7 nights</span>
-    ${dev ? `<p class="small"><b>${esc(dev.model)}</b> · firmware ${esc(dev.firmware)} · ${dev.verified ? 'verified' : '<b>synthetic demo, not your measurements</b>'}</p>` : '<p class="small">No device connected.</p>'}
+    ${dev ? `<p class="small"><b>${esc(dev.model)}</b> · firmware ${esc(dev.firmware)} · ${dev.verified ? 'verified' : dev.adapter === 'health' ? '<b>worked out by your band, ring or watch (vendor-derived); not checked against a reference device</b>' : '<b>synthetic demo, not your measurements</b>'}</p>` : '<p class="small">No device connected.</p>'}
     <div class="kv" id="cyNights">${tbl.map(n => `<span>${human(n.night)}</span><span>${n.status === 'ok' ? `${n.value.toFixed(2)} °C${hr.get(n.night)?.value ? ` · ${Math.round(hr.get(n.night).value)} bpm` : ''}` : n.status === 'no_data' ? 'No data' : n.status === 'insufficient_wear' ? 'Too little wear' : 'No usable data'}${n.rejected ? ` · ${n.rejected} rejected` : ''}${(n.flags || []).filter(x => ['tz_change', 'device_change', 'firmware_change'].includes(x)).map(x => ' · ' + ({ tz_change: 'time zone changed', device_change: 'new device', firmware_change: 'new firmware' })[x]).join('')}</span>`).join('')}</div>
     <p class="muted small">${esc(METRICS.skin_temp.note)} Raw values as reported by the device; heart-rate variability is vendor-derived. Gaps are never filled in.</p>
     ${f.temperatureResearch ? `<p class="small" id="cyShift"><b>Research:</b> ${esc(tempShift?.detected ? `A sustained rise in wrist skin temperature was seen from ${human(tempShift.firstHighNight)}. This may be consistent with ovulation having already happened. It is not proof, it is not a warning in advance, and it is not used for your period estimate.` : tempShift?.why || 'No data.')}</p>` : ''}
-    <div class="btn-row"><button class="ghost" type="button" data-act="syncWearable">Sync demo data</button><button class="ghost" type="button" data-act="wearableOff">Disconnect &amp; delete wearable data</button></div>
+    <div class="btn-row"><button class="ghost" type="button" data-act="syncWearable">${dev?.adapter === 'health' ? 'Read again' : 'Sync demo data'}</button><button class="ghost" type="button" data-act="wearableOff">Disconnect &amp; delete wearable data</button></div>
     <p class="muted small"><b>${esc(ds07.displayName)}:</b> ${esc(ds07.status)}</p><p class="muted small"><b>${esc(hume.displayName)}:</b> ${esc(hume.status)}</p></div>`;
 }
 
@@ -653,6 +654,16 @@ async function onClick(e) {
 }
 async function sync() {
   const { today } = now();
+  // In the phone app: wrist temperature from Apple Health / Health Connect, one vendor-derived value per night
+  // (js/health.js cycleTempNights). Shown in the night table; only the research switches ever use it.
+  if (canReadHealth()) {
+    const dev = new HealthAdapter();
+    let info, samples;
+    try { info = await dev.connect(); samples = await dev.fetchSamples({ from: addDays(today, -45), to: today }); }
+    catch { toast('Couldn\'t read wrist temperature from your health app just now.'); return; }
+    await act(s => { if (!s.consent.wearable) throw new M.CycleError('NO_CONSENT'); s.wearable.devices = [{ ...info, adapter: dev.id, verified: dev.verified, connectedAt: today }]; s.wearable.nights = mergeNights(s.wearable.nights, cycleTempNights(samples)); }, 'Wrist temperature read');
+    return;
+  }
   const dev = new MockWearable({ seed: 7, highFrom: n => { const s = repo.read(); const st = s.periods.map(p => p.start).filter(x => x <= n).at(-1); return !!st && diffDays(st, n) >= 15; } });
   const info = await dev.connect();
   const { readings } = normalise(await dev.fetchPackets({ from: addDays(today, -21), to: addDays(today, -1) }));
