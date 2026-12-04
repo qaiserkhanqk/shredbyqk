@@ -67,6 +67,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
       if (done) return; done = true; stopAll();
       if (r === undefined) { ov.hidden = true; resolve(null); }
       else if (r.ok) { r = showResult(mode, r); $('#mDone').onclick = () => { ov.hidden = true; saveValidation(mode, r); resolve(r); }; }
+      else if (r.lowFps) { $('#mStatus').textContent = r.reason; $('#mRetry').hidden = true; } // retrying won't speed the camera up
       else { $('#mStatus').textContent = r.reason; $('#mRetry').hidden = false; $('#mRetry').onclick = () => { ov.hidden = true; measureCamera({ mode, title }).then(resolve); }; }
     };
     const retryLater = msg => {
