@@ -120,6 +120,8 @@ async function playFrom(a) {
   step(a);
 }
 /** Leaving the reader stops its recitation. */
+// Open a surah at a verse from elsewhere in the app (e.g. the daily card on Home). Call before tab('reader').
+export function openReaderAt(s, a = null) { view = { s, jump: a }; }
 export function leaveReader() { if (playing) stopPlay(); }
 function stopPlay() {
   if (playing) stopAudio();
