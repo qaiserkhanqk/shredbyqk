@@ -4,10 +4,13 @@
 //   Speech.listen({ lang, interim, pauseMs, dual }) → resolves { lang, langs } once listening has started;
 //   events "partial" { text }, "final" { text, alts, lang }, "end" {}, "error" { code }.
 //   Speech.stop() keeps the words so far. Speech.locales() → { locales: [] } (Android can't list them quickly).
-// Differences from iPhone (honest): Android runs ONE language at a time, so `dual` is ignored; the other guesses the
-// recogniser offers go in `alts`, which the food page already uses to pick the one naming more dishes. Android ends a
-// recognition by itself after a short pause; with pauseMs <= 0 (tap to stop) it is restarted and the words carried on.
-// NOT YET COMPILED (no Android SDK on the Mac this was written on): see docs/ANDROID.md.
+// Two languages at once (QK, 2026-11-30: "yaar Muhammad, maine aaj ye kiya" and "yaar Muhammad, I did this" must both
+// be understood). iPhone runs an English and a Hindi recogniser side by side. Android 14+ does the same job inside one
+// recogniser: language detection plus language switching between the two allowed languages, so a sentence that moves
+// from Urdu to English mid-way is followed. `final.lang` is the language it heard most; the recogniser's other guesses
+// go in `alts`, which the food page uses to pick the one naming more dishes. Android 13 and older: one language.
+// Android ends a recognition by itself after a short pause; with pauseMs <= 0 (tap to stop) it is restarted and the
+// words carried on.
 package com.shredbyqk.app
 
 import android.Manifest
@@ -33,6 +36,8 @@ class SpeechPlugin : Plugin() {
     private val main = Handler(Looper.getMainLooper())
     private var rec: SpeechRecognizer? = null
     private var lang = "en-US"
+    private var second: String? = null // the other language when listening in two
+    private var heardLang: String? = null
     private var interim = true
     private var manual = false
     private var committed = ""       // words from earlier recognitions in this listen (tap-to-stop mode)
@@ -70,12 +75,16 @@ class SpeechPlugin : Plugin() {
         lang = (call.getString("lang") ?: "en-US").removeSuffix("-translit")
         interim = call.getBoolean("interim", true) ?: true
         manual = (call.getInt("pauseMs") ?: 1500) <= 0
+        // The same pair as the iPhone: Hindi (hears spoken Urdu) with English (India), or English with Hindi.
+        second = if (call.getBoolean("dual", true) != false && android.os.Build.VERSION.SDK_INT >= 34)
+            (if (lang.startsWith("en")) "hi-IN" else if (lang.startsWith("hi") || lang.startsWith("ur")) "en-IN" else null) else null
+        heardLang = null
         main.post {
             if (!SpeechRecognizer.isRecognitionAvailable(context)) { call.reject("unavailable"); return@post }
             finish(silent = true)
             committed = ""; latest = ""; alts = emptyList(); running = true; stopping = false
             try { begin() } catch (e: Exception) { running = false; call.reject("start-failed"); return@post }
-            call.resolve(JSObject().put("lang", lang).put("langs", JSArray(listOf(lang))))
+            call.resolve(JSObject().put("lang", lang).put("langs", JSArray(listOfNotNull(lang, second))))
         }
     }
 
@@ -86,6 +95,13 @@ class SpeechPlugin : Plugin() {
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, interim)
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
         putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+        second?.let { two ->
+            val both = arrayListOf(lang, two)
+            putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, both)
+            putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, both)
+        }
     }
 
     private fun begin() {
@@ -103,6 +119,9 @@ class SpeechPlugin : Plugin() {
         override fun onBufferReceived(b: ByteArray?) {}
         override fun onEndOfSpeech() {}
         override fun onEvent(t: Int, p: Bundle?) {}
+        override fun onLanguageDetection(b: Bundle) {
+            b.getString(SpeechRecognizer.DETECTED_LANGUAGE)?.let { if (it.isNotBlank()) heardLang = it }
+        }
         override fun onPartialResults(b: Bundle?) {
             val words = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
             if (words.isBlank()) return
@@ -139,7 +158,7 @@ class SpeechPlugin : Plugin() {
 
     private fun sendFinal() {
         if (latest.isBlank()) return
-        notifyListeners("final", JSObject().put("text", latest).put("alts", JSArray(listOf(latest) + alts)).put("lang", lang))
+        notifyListeners("final", JSObject().put("text", latest).put("alts", JSArray(listOf(latest) + alts)).put("lang", heardLang ?: lang))
         latest = ""
     }
 

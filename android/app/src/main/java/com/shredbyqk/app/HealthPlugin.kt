@@ -2,7 +2,6 @@
 // sleep sessions and skin temperature. Oura, Fitbit, Samsung Health, Garmin and WHOOP (through their apps) write
 // these to Health Connect. Same JS interface as ios/App/App/HealthPlugin.swift; js/health.js does the checking and
 // keeps only nightly and daily summaries on the phone. This plugin only READS.
-// NOT YET COMPILED: android/ exists now but this Mac has no Android SDK (docs/ANDROID.md).
 // Needs androidx.health.connect:connect-client 1.1.0 or newer (SkinTemperatureRecord), the READ_* permissions in
 // native/android/AndroidManifest-health.xml, and Google Play's health-data declaration before release.
 package com.shredbyqk.app

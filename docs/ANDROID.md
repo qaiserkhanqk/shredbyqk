@@ -1,10 +1,10 @@
 # The Android app (Samsung and every other Android phone)
 
 The Android app is the same web app as the iPhone app, wrapped with Capacitor 7 in `android/`. Every native feature
-the iPhone app has now has an Android version. **None of the Android code has been compiled or run yet**: on
-2026-12-04 this Mac had no Java, no Android SDK and no Android phone attached. The first build will probably need
-small fixes (wrong import, changed library field name). Before calling it done, go through "First build" and
-"Check on a phone" below.
+the iPhone app has has an Android version. On 2026-12-04 it was built on this Mac (debug APK) and run on the Android 15
+emulator (Pixel, Google Play image): sign-up, Start workout → tick a set, the camera form check, keep-awake and all
+seven plugins were checked there; screenshots are in `docs/android-screens/`. What an emulator cannot show (real
+camera and torch, Samsung Health data, microphone quality) is listed at the end and needs a real phone.
 
 ## What is where
 
@@ -12,12 +12,13 @@ small fixes (wrong import, changed library field name). Before calling it done, 
 |---|---|---|
 | Steps (Food tab) | `StepsPlugin.swift` (Apple Health) | `StepsPlugin.kt` (Health Connect) |
 | Sleep, resting HR, HRV, breathing, wrist temperature | `HealthPlugin.swift` | `HealthPlugin.kt` (Health Connect) |
-| Fingertip pulse and HRV: torch, high frame rate | `PulseCameraPlugin.swift` | `PulseCameraPlugin.kt` (Camera2) |
-| Voice input (food voice log, Muhammad) | `SpeechPlugin.swift` | `SpeechPlugin.kt` (the phone's recogniser: Google's, or Samsung's on Galaxy) |
-| Barcode scanner | `BarcodePlugin.swift` | `BarcodePlugin.kt` (Google's code scanner, Play services) |
-| Reading a lab report (photo or PDF) | `TextScanPlugin.swift` (Vision) | `TextScanPlugin.kt` (ML Kit, Play services) |
+| Fingertip pulse and HRV: torch, high frame rate | `PulseCameraPlugin.swift` (up to 240 fps) | `PulseCameraPlugin.kt` (Camera2; 120–240 fps high-speed mode where the phone has it, else 60/30) |
+| Voice input (food voice log, Muhammad) | `SpeechPlugin.swift` (English + Hindi side by side) | `SpeechPlugin.kt` (the phone's recogniser; Android 14+ listens for both languages and follows a switch mid-sentence) |
+| Barcode scanner | `BarcodePlugin.swift` (camera + photo) | `BarcodePlugin.kt` (Google's scanner; photo or gallery read by ML Kit bundled in the app; phones without Google Play take a photo instead) |
+| Reading a lab report (photo or PDF) | `TextScanPlugin.swift` (Vision) | `TextScanPlugin.kt` (ML Kit text model bundled in the app) |
 | Share sheet, notifications, keep-awake, read aloud | the iPhone web view has them | `AndroidExtrasPlugin.kt` + `js/android.js` |
-| Camera form check (MediaPipe) | in the web view | in the web view (WebGL, `models/*.task` shipped inside the app) |
+| Notch and home-bar spacing | `env(safe-area-inset-*)` | the real status-bar and gesture-bar heights from Android (`--sat` / `--sab` in `css/styles.css`) |
+| Camera form check (MediaPipe) | in the web view (GPU) | in the web view; GPU, checked once per phone against `data/pose-probe.jpg`, CPU if the GPU finds no one |
 | Photo and video upload | in the web view | in the web view (Capacitor's file chooser) |
 | Offline | files ship inside the app | files ship inside the app |
 
@@ -27,7 +28,9 @@ iPhone has a plugin Android lacks.
 
 `js/android.js` runs only in the Android app. Android's WebView has no `navigator.share`, no `Notification`, no
 working `speechSynthesis` and an unreliable wake lock; the file puts Android-backed versions in their place, so the
-rest of the app is unchanged. The service worker stays off in the store apps (`js/app.js`): the app's files are
+rest of the app is unchanged. It also fixes two things only Android does: Android 15 draws the app under the gesture
+bar but tells the page the bottom inset is 0 (the tab bar and sheet buttons sat under it), and the WebView paints a
+grey play button on the camera view until the first frame. The service worker stays off in the store apps (`js/app.js`): the app's files are
 inside the APK, so it works offline without one.
 
 ## Samsung Galaxy Watch and Galaxy Ring
@@ -45,22 +48,29 @@ steps and sleep (with stages) yes. Resting heart rate and HRV (RMSSD) only if Sa
 types; if it writes only raw heart-rate samples, the app shows "No data" for them, because the app uses the
 watch's own resting HR and HRV and never works them out itself (`js/health.js`, honesty rules).
 
-## What QK must install (once)
+## What is installed on this Mac (2026-12-04)
 
-1. **Android Studio** (free): https://developer.android.com/studio. Open it once and let the setup wizard install
-   the Android SDK (Platform 35), the SDK build tools and the platform tools. It brings its own Java (JDK 21), which
-   is what Capacitor 7 needs.
-2. Tell the terminal where they are (add to `~/.zshrc`, then open a new terminal):
-   ```bash
-   export ANDROID_HOME="$HOME/Library/Android/sdk"
-   export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-   export PATH="$PATH:$ANDROID_HOME/platform-tools"
-   ```
+Without Android Studio, from Homebrew: Java 21 (`openjdk@21`), the Android command-line tools
+(`android-commandlinetools`), and through them platforms 35 and 36, build-tools 35, platform-tools, the emulator and
+an Android 15 Google Play system image (AVD `shred35`, 4 GB data partition: the disk had 11 GB free). To use them in a
+terminal (add to `~/.zshrc`):
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
+export PATH="$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator"
+```
+Start the emulator with `emulator -avd shred35 -gpu host -no-snapshot`. `-gpu host` matters: with software drawing
+the emulator took over the Mac's CPU. Android Studio (https://developer.android.com/studio) works too and is easier
+for debugging; it is optional.
+
+## What QK must do (once)
+
+1. Nothing to install any more (see above).
 3. **An Android phone with USB debugging**, ideally a Samsung Galaxy (the main target): Settings → About phone →
    Software information → tap *Build number* 7 times → back to Settings → Developer options → *USB debugging* on.
    Plug it in with a USB cable and accept "Allow USB debugging?" on the phone. `adb devices` should list it.
    An emulator works for most screens but has no real camera, torch, Health Connect data or microphone quality.
-4. For release: a **Google Play developer account** (one-off $25) in QK's name or the company's.
+3. For release: a **Google Play developer account** (one-off $25) in QK's name or the company's.
 
 ## First build
 
@@ -76,11 +86,16 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 Or open Android Studio (`npx cap open android`) and press Run.
 
-If the build stops on a Kotlin error, it is almost certainly in a file that was never compiled: fix it in
-`native/android/`, copy it into `android/app/src/main/java/com/shredbyqk/app/`, and build again. Library versions are
-in `android/app/build.gradle` (Health Connect `connect-client` must stay 1.1.0 or newer for skin temperature).
+Kotlin is edited in `native/android/` and copied into `android/app/src/main/java/com/shredbyqk/app/`
+(`for f in native/android/*.kt; do cp $f android/app/src/main/java/com/shredbyqk/app/; done`). Library versions are in
+`android/app/build.gradle`. Health Connect `connect-client` 1.1.0 (needed for skin temperature) requires compileSdk 36
+and Android Gradle Plugin 8.9+, which is why those are set.
 
-After every web change: `node tools/build-native-web.mjs && npx cap sync android`, then build again.
+After `npx cap sync`, check `android/capacitor.settings.gradle` still says `'../node_modules/@capacitor/android/capacitor'`
+(in a worktree whose `node_modules` is a link, sync writes an absolute path; `npx cap copy android` doesn't touch it).
+
+After every web change: `node tools/build-native-web.mjs && npx cap copy android`, then build again. Without it the
+APK keeps the old web files (`www/` is a generated copy).
 After a logo change (e.g. the rename): `node tools/render-android-icons.cjs` redraws the launcher icons.
 
 ## Check on a phone (in this order)
@@ -92,7 +107,7 @@ After a logo change (e.g. the rename): `node tools/render-android-icons.cjs` red
    Android phones only give 30 fps to apps outside slow-motion video, and then the app says HRV can't be read on this
    phone (heart rate still works). Note the fps on each test phone.
 4. Food → voice log: allow the microphone, say "do parathe aur chai". Check English and Urdu/Hindi.
-5. Food → barcode: the full-screen scanner opens and fills in the number.
+5. Food → barcode: the full-screen scanner opens and fills in the number. Then "Read it from a photo".
 6. Me → Health Connect: Connect, allow the types, then *Read again*. On a Galaxy, turn on Samsung Health → Settings →
    Health Connect first. Steps on Food should match Samsung Health's count for today.
 7. Longevity → read a lab report from a photo and from a PDF.
@@ -117,19 +132,43 @@ After a logo change (e.g. the rename): `node tools/render-android-icons.cjs` red
 - Target API level must be the one Google currently requires (35 in 2026; raise `targetSdkVersion` in
   `android/variables.gradle` when Google asks).
 
+## Checked on the emulator (2026-12-04)
+
+- Builds with Gradle (compileSdk 36, AGP 8.9.1, Kotlin 2.1); all Kotlin compiled.
+- The app opens; all seven plugins are registered (`Capacitor.Plugins`: Steps, Health, Barcode, AndroidExtras, Speech,
+  PulseCamera, TextScan) and the shim gives `navigator.share`, `Notification`, `navigator.wakeLock`, `speechSynthesis`.
+- Sign-up (9 steps), Start workout → before-you-train sheet → workout list → tick a set with a real tap (1/20 sets,
+  rest timer starts). Screenshots `docs/android-screens/`.
+- Keep-awake: Android's `FLAG_KEEP_SCREEN_ON` is set on the window during the workout.
+- Camera form check: the camera opens (720×1280), frames go through MediaPipe, no errors. The emulator's camera is a
+  computer-drawn room with no person in it, so it finds no one there. On `tests/pose.jpg` inside the Android WebView,
+  MediaPipe on the CPU finds the person (nose and ankles in the right places); on the emulator's GPU it finds no one,
+  which is why the per-phone GPU check was added.
+- Gesture-bar spacing: the WebView reported 0; the app now gets 24 px from Android and the tab bar and sheet buttons
+  clear the bar (`fix-before-gesture-bar.png` is before).
+- Pose GPU check: on the emulator the check answered "GPU finds no one", so the form check ran on the CPU, without errors.
+- Food voice log: "Listening… tap to stop", the recogniser started with English + Hindi on Android 15; with no
+  microphone audio in the emulator it ended with "Didn't catch anything", as it should.
+- Body check pulse: the native camera streams the colour signal at 30 fps and says "No fingertip found" with no finger.
+  Asked for 240 fps on a camera without a high-speed mode, it answers `{ fps: 30, mode: "normal" }`.
+- Health Connect: the card shows the Galaxy Watch / Ring steps; with permissions allowed it reads Health Connect and
+  shows "No data" (an emulator has no watch).
+- Barcode: Google's scanner couldn't start on the emulator (its module comes through the Play Store), so the app took a
+  photo with the camera app instead, as on a phone without Google Play; "Read it from a photo" → Android's photo
+  picker → ML Kit read a generated EAN-13 (8964000123454) and the app looked it up.
+- Share opens Android's share sheet; a notification is posted natively (Android 13+ permission granted).
+
 ## Not done or not known yet (honest list)
 
-- **Nothing compiled.** No JDK or Android SDK on this Mac on 2026-12-04, so no APK and no screenshots.
-- **HRV frame rate:** Android apps usually get 30 fps from the camera outside slow-motion video. Where the phone offers
-  only 30, HRV is refused (by design, `js/hr.js`); heart rate works. Getting 60–240 fps needs Camera2's high-speed
-  session, which isn't written.
-- **Voice in two languages at once:** iPhone listens in English and Hindi side by side and keeps the better one.
-  Android's recogniser does one language at a time; the app passes the recogniser's other guesses to the food page.
-- **Samsung's own data types:** which ones Samsung Health writes to Health Connect is to be checked on a Galaxy Watch
-  and Ring (see above).
-- **Barcode from a photo:** Google's scanner reads from the camera only; the iPhone's "Photo" button has no Android
-  twin yet. Typing the number still works.
+Needs a real Android phone (ideally a Galaxy):
+- **HRV frame rate and the torch in high-speed mode.** The 120–240 fps mode is built and compiles; whether a given
+  phone keeps the torch on in that mode is checked after 2.5 s, and the app falls back to the normal 60/30 fps mode if
+  not. HRV is refused below 55 fps (by design, `js/hr.js`). Note the fps each test phone reaches.
+- **Samsung's own data types:** which ones Samsung Health writes to Health Connect (see above).
+- **Voice:** recognition quality, and the two-language mode (Android 14+ only; Android 13 and older hear one language).
+- **Form check speed** on a real phone (the emulator ran at under 1 frame a second because the Mac was overloaded).
+- **Barcode** camera scan, photo read, and the no-Google-Play fallback: compiled, not run with a real barcode.
+
+Different from iPhone by design:
 - **Notifications** are shown while the app is open (as on the website and iPhone). Scheduled reminders when the app
-  is closed would need Android's alarm or push setup.
-- **Phones without Google Play services** (Huawei, some phones sold in China): barcode and lab-report reading don't
-  work there; everything else does.
+  is closed would need Android's alarm or push setup, as they would on iPhone.

@@ -41,12 +41,24 @@ check('sw.js caches js/android.js', read('sw.js').includes("'js/android.js'"));
 const calls = [], handlers = {};
 const X = new Proxy({}, { get: (_, k) => k === 'addListener' ? (ev, fn) => { handlers[ev] = fn; return Promise.resolve({ remove() {} }); }
   : k === 'voices' ? () => Promise.resolve({ voices: [{ name: 'en-gb-x-1', lang: 'en-GB' }] })
+  : k === 'insets' ? () => Promise.resolve({ top: 52.4, bottom: 24 })
   : k === 'notifyState' ? () => Promise.resolve({ granted: false }) : k === 'notifyPermission' ? () => Promise.resolve({ granted: true })
   : (a => { calls.push([k, a]); return Promise.resolve({}); }) });
-const doc = { hidden: false, addEventListener() {} };
-const ctx = { navigator: {}, document: doc, Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { AndroidExtras: X } } };
+const cssVars = {}, observed = [];
+const doc = { hidden: false, addEventListener() {}, documentElement: { style: { setProperty: (k, v) => { cssVars[k] = v; } } } };
+class FakeObserver { constructor(fn) { this.fn = fn; } observe() { observed.push(this.fn); } }
+const ctx = { navigator: {}, document: doc, MutationObserver: FakeObserver, Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { AndroidExtras: X } } };
 ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(read('js/android.js'), ctx);
 await new Promise(r => setTimeout(r, 0));
+check('Android: the gesture bar and status bar heights reach the CSS', cssVars['--sab'] === '24px' && cssVars['--sat'] === '52px');
+handlers.insets({ top: 0, bottom: 48 }); check('Android: they follow a switch to 3-button navigation', cssVars['--sab'] === '48px');
+const vid = { tagName: 'VIDEO', attrs: {}, getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = v; } };
+observed[0]([{ addedNodes: [vid] }]); check('Android: a new camera <video> gets a see-through poster', vid.attrs.poster?.startsWith('data:image/gif'));
+check('styles.css uses the Android insets before env()', (read('css/styles.css').match(/env\(safe-area-inset-(top|bottom)/g) || []).length === (read('css/styles.css').match(/var\(--sa[tb], env\(safe-area-inset-(top|bottom), 0px\)\)/g) || []).length);
+check('Speech asks Android 14+ for both languages', /EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES/.test(read('native/android/SpeechPlugin.kt')));
+check('Barcode reads photos with the bundled ML Kit model', /fun photo\(/.test(read('native/android/BarcodePlugin.kt')) && /com\.google\.mlkit:barcode-scanning/.test(read('android/app/build.gradle')));
+check('Pulse uses the 120-240 fps camera mode when the phone has it', /createConstrainedHighSpeedCaptureSession/.test(read('native/android/PulseCameraPlugin.kt')));
+check('Android checks the pose GPU once against data/pose-probe.jpg', /pose-probe\.jpg/.test(read('js/pose.js')) && existsSync(join(root, 'data/pose-probe.jpg')));
 check('Android: speechSynthesis and SpeechSynthesisUtterance exist', !!ctx.speechSynthesis && typeof ctx.SpeechSynthesisUtterance === 'function');
 check('Android: the phone\'s voices are listed', ctx.speechSynthesis.getVoices()[0]?.lang === 'en-GB');
 const u = new ctx.SpeechSynthesisUtterance('Feet planted'); let ended = false; u.onend = () => { ended = true; };

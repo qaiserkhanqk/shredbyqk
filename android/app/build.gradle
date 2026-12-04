@@ -49,9 +49,11 @@ dependencies {
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
     // Health Connect: steps, sleep, resting heart rate, HRV, breathing, skin temperature (1.1.0+ for SkinTemperatureRecord).
     implementation "androidx.health.connect:connect-client:1.1.0"
-    // Barcode scanner (Google's full-screen scanner, no camera permission) and on-phone text reading of lab reports.
+    // Barcode: Google's full-screen scanner (Play services, no camera permission), plus ML Kit's barcode and text models
+    // bundled in the app, so photos of barcodes and lab reports are read on any phone, with or without Google Play.
     implementation "com.google.android.gms:play-services-code-scanner:16.1.0"
-    implementation "com.google.android.gms:play-services-mlkit-text-recognition:19.0.1"
+    implementation "com.google.mlkit:barcode-scanning:17.3.0"
+    implementation "com.google.mlkit:text-recognition:16.0.1"
 }
 
 apply from: 'capacitor.build.gradle'

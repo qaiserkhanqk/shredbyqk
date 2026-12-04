@@ -1,8 +1,7 @@
 // Read the text of a lab report, the Android twin of native/ios/TextScanPlugin.swift. The person takes a photo, picks
-// one from their photos, or picks a PDF; Google's on-phone text reader (ML Kit, through Play services) returns the lines
+// one from their photos, or picks a PDF; ML Kit's text reader, bundled in the app (works without Google Play), returns the lines
 // in reading order, with pieces on the same row joined. Nothing leaves the phone.
 // JS: TextScan.scan() → { lines: [string], pages } | rejects "cancelled" / "no-text".
-// NOT YET COMPILED (no Android SDK on the Mac this was written on): see docs/ANDROID.md.
 package com.shredbyqk.app
 
 import android.app.AlertDialog

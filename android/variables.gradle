@@ -1,7 +1,7 @@
 ext {
     kotlin_version = '2.1.0' // the app's plugins are Kotlin (native/android/); Capacitor's own module follows this too
     minSdkVersion = 26 // Health Connect needs Android 8 (API 26) or newer
-    compileSdkVersion = 35
+    compileSdkVersion = 36
     targetSdkVersion = 35
     androidxActivityVersion = '1.9.2'
     androidxAppCompatVersion = '1.7.0'

@@ -4,6 +4,8 @@
 //   Notification         → Android notifications (the app shows them while it is open, as on the website)
 //   navigator.wakeLock   → keeps the screen on (form check, breathing, timers)
 //   speechSynthesis      → the phone's own speech engine (Google's or Samsung's), for Muhammad's voice and read-aloud
+//   screen-edge insets   → the CSS variables --sat / --sab (Android 15 draws under the gesture bar but tells the page 0)
+//   <video> poster       → none (Android draws a grey play button on the camera view until the first frame)
 // The native side is native/android/AndroidExtrasPlugin.kt. On the website and on iPhone this file does nothing.
 // A classic script, loaded before js/app.js, so everything that checks `'speechSynthesis' in window` sees it.
 (function () {
@@ -11,6 +13,26 @@
   if (!C || !C.isNativePlatform || !C.isNativePlatform() || C.getPlatform() !== 'android') return;
   const X = C.Plugins && C.Plugins.AndroidExtras;
   if (!X) return;
+
+  /* ---------- Screen edges ---------- */
+  const setInsets = i => {
+    if (!i || !document.documentElement) return;
+    const s = document.documentElement.style;
+    s.setProperty('--sat', Math.max(0, Math.round(i.top || 0)) + 'px');
+    s.setProperty('--sab', Math.max(0, Math.round(i.bottom || 0)) + 'px');
+  };
+  if (X.insets) { X.insets().then(setInsets).catch(() => {}); X.addListener('insets', setInsets); }
+
+  /* ---------- Camera view: no grey play button ---------- */
+  // Android's WebView paints a grey play-button picture on a <video> with no poster until its first frame, so the form
+  // check showed it for a second or two while the camera started. A see-through poster shows nothing, as on iPhone.
+  const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+  const blank = v => { if (!v.getAttribute('poster')) v.setAttribute('poster', BLANK); };
+  const scan = n => { if (n.tagName === 'VIDEO') blank(n); else if (n.querySelectorAll) n.querySelectorAll('video').forEach(blank); };
+  if (typeof MutationObserver === 'function' && document.documentElement) {
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(scan))).observe(document.documentElement, { childList: true, subtree: true });
+    document.addEventListener('DOMContentLoaded', () => scan(document.documentElement));
+  }
 
   /* ---------- Share ---------- */
   if (!navigator.share) {

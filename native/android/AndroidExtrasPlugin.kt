@@ -1,13 +1,17 @@
 // What the Android WebView lacks but the iPhone's web view has, so js/android.js can fill the gaps without the rest of
 // the app knowing: the share sheet (navigator.share), notifications (new Notification), keeping the screen on
 // (navigator.wakeLock) and reading aloud (speechSynthesis). Android's WebView has none of the four, or not reliably.
+// Also the screen-edge insets: Android 15 draws the app under the status bar and the gesture bar, and the WebView
+// reports the gesture bar as env(safe-area-inset-bottom) = 0, so tabs and sheet buttons sat under it. The real sizes go
+// to js/android.js, which sets the CSS variables --sat / --sab that css/styles.css uses before env().
 // JS (through js/android.js only):
 //   share({ text, title }) → {}                    notify({ title, body, tag }) → {}
 //   notifyPermission() → { granted }                notifyState() → { granted }
 //   keepAwake({ on }) → {}
 //   voices() → { voices: [{ name, lang }] }         speak({ id, text, lang, voice, rate, pitch }) → {}   stopSpeaking() → {}
-//   events "tts" { id, event: "start" | "end" | "error" }, "voices" {} (once the phone's speech engine is ready)
-// NOT YET COMPILED (no Android SDK on the Mac this was written on): see docs/ANDROID.md.
+//   insets() → { top, bottom } in CSS pixels
+//   events "tts" { id, event: "start" | "end" | "error" }, "voices" {} (once the phone's speech engine is ready),
+//          "insets" { top, bottom } (rotation, switching gesture / 3-button navigation)
 package com.shredbyqk.app
 
 import android.Manifest
@@ -23,6 +27,8 @@ import android.speech.tts.UtteranceProgressListener
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
@@ -42,6 +48,8 @@ class AndroidExtrasPlugin : Plugin() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private val channel = "shred"
+    private var insetTop = 0f
+    private var insetBottom = 0f
 
     override fun load() {
         tts = TextToSpeech(context) { status ->
@@ -58,7 +66,23 @@ class AndroidExtrasPlugin : Plugin() {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(NotificationChannel(channel, "Reminders", NotificationManager.IMPORTANCE_DEFAULT))
         }
+        // The insets that actually reach the WebView: 0 when Android already keeps the app clear of the bars (Android 14
+        // and older), the bar heights when the app is drawn under them (Android 15+). The WebView's own handling still runs.
+        val wv = bridge.webView
+        ViewCompat.setOnApplyWindowInsetsListener(wv) { v, ins ->
+            val bars = ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val d = v.resources.displayMetrics.density
+            val top = bars.top / d; val bottom = bars.bottom / d
+            if (top != insetTop || bottom != insetBottom) { insetTop = top; insetBottom = bottom; notifyListeners("insets", insetsObj()) }
+            ViewCompat.onApplyWindowInsets(v, ins)
+        }
+        wv.post { ViewCompat.requestApplyInsets(wv) }
     }
+
+    private fun insetsObj() = JSObject().put("top", insetTop.toDouble()).put("bottom", insetBottom.toDouble())
+
+    @PluginMethod
+    fun insets(call: PluginCall) { call.resolve(insetsObj()) }
 
     override fun handleOnDestroy() { tts?.shutdown(); tts = null }
 
