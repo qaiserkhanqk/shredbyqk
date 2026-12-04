@@ -10,3 +10,9 @@ tests/load/tokens.json
 
 # Every case from the scenario matrix (regenerate with: node tools/matrix.mjs)
 docs/scenarios/matrix/*.csv
+
+# Android: signing keys and store uploads never go in the repo (keys live in ~/.shred-secrets)
+*.jks
+*.keystore
+android/keystore.properties
+android/app/release/

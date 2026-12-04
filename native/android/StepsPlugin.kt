@@ -1,6 +1,6 @@
 // Daily step counts from Health Connect (where Google Fit, Samsung Health, Fitbit and most Android watches put their
 // steps), for the food targets, the Activity score and QK's weekly report.
-// NOT YET COMPILED: build with Android Studio (see native/README.md, "Steps").
+// NOT YET COMPILED: android/ exists now but this Mac has no Android SDK (docs/ANDROID.md).
 // Needs androidx.health.connect:connect-client, the READ_STEPS permission and the privacy-policy activity in
 // AndroidManifest.xml (native/android/AndroidManifest-health.xml shows the lines).
 package com.shredbyqk.app

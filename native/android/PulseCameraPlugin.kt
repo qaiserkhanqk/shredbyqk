@@ -2,7 +2,7 @@
 // Why native: the flash stays on, the highest steady frame rate the phone offers is used (often 60 fps),
 // and auto-exposure / white balance are locked once the fingertip settles.
 // It streams average colours to js/vitals.js, which runs the same tested maths as the web app (js/hr.js).
-// Install: native/README.md. Not compiled in CI: build and test it on a real phone.
+// Copied into android/ (tests/native-sync.test.mjs). Not compiled yet: no Android SDK on this Mac (docs/ANDROID.md).
 package com.shredbyqk.app
 
 import android.Manifest
@@ -64,7 +64,12 @@ class PulseCameraPlugin : Plugin() {
 
             thread = HandlerThread("pulse-camera").also { it.start() }
             handler = Handler(thread!!.looper)
-            reader = ImageReader.newInstance(320, 240, ImageFormat.YUV_420_888, 4).apply {
+            // The smallest YUV size this camera offers that is at least 320x240 (a size it doesn't offer fails to start,
+            // e.g. on some Galaxy phones). Only the average colour is used, so small is best.
+            val sizes = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)?.getOutputSizes(ImageFormat.YUV_420_888) ?: arrayOf()
+            val size = sizes.filter { it.width >= 320 && it.height >= 240 }.minByOrNull { it.width * it.height } ?: sizes.minByOrNull { it.width * it.height }
+                ?: android.util.Size(320, 240)
+            reader = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 4).apply {
                 setOnImageAvailableListener({ r -> r.acquireLatestImage()?.let { img -> onImage(img); img.close() } }, handler)
             }
             mgr.openCamera(id, object : CameraDevice.StateCallback() {

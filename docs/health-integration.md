@@ -56,11 +56,13 @@ Google Play: the **Health apps declaration** in Play Console must list each Heal
 - Tests: `tests/health.test.mjs` (Node), `tests/health-ui.cjs` (Chromium, fake plugin), data from `tests/fixtures/fake-health.mjs` (synthetic).
 
 ## Android: what is left
-There is no `android/` project yet. To finish:
-1. `npx cap add android`, then copy `StepsPlugin.kt`, `HealthPlugin.kt`, `PulseCameraPlugin.kt` and `MainActivity.kt` from `native/android/`.
-2. Add the permissions and activities from `native/android/AndroidManifest-health.xml`; add `androidx.health.connect:connect-client` **1.1.0 or newer** (needed for `SkinTemperatureRecord`) and enable Kotlin.
-3. Compile. `HealthPlugin.kt` has never been compiled; field names in the Health Connect client (e.g. `SkinTemperatureRecord.deltas`, `baseline`) should be checked against the version used.
-4. Fill in Google Play's health-data declaration.
+`android/` exists (2026-12-04) with `HealthPlugin.kt`, `StepsPlugin.kt`, the permissions, the rationale activity and
+`connect-client` 1.1.0 wired in. Still to do (details in `docs/ANDROID.md`):
+1. Compile. `HealthPlugin.kt` has never been compiled; field names in the Health Connect client (e.g.
+   `SkinTemperatureRecord.deltas`, `baseline`) should be checked against the version used.
+2. On a Galaxy Watch / Galaxy Ring: check which types Samsung Health writes to Health Connect (after Samsung Health →
+   Settings → Health Connect sharing is on). Resting HR and HRV show "No data" if Samsung writes only raw heart rate.
+3. Fill in Google Play's health-data declaration.
 
 ## Only checkable on a real phone with a real band
 1. **iPhone build:** `HealthPlugin.swift` compiles in Xcode and Apple's permission sheet lists the five types (plus wrist temperature from the cycle page).
