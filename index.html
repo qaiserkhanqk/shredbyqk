@@ -39,6 +39,8 @@
       <span class="orb-slot" data-size="64" id="heroOrb"></span>
       <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1><span class="prayer-line small" id="prayerLine" hidden></span></div>
     </div>
+    <!-- Daily name of Allah (js/dailyname.js, renderFaithCard in js/app.js): one self-contained slot. -->
+    <div class="card faith-card" id="faithCard" hidden></div>
     <div class="card stack" id="scoreCard"></div>
     <button type="button" class="card b-card" id="worryDue" hidden></button>
     <div class="card stack home-posture" id="homePosture" hidden></div>
@@ -712,6 +714,7 @@
         <p class="muted small" style="margin:0" id="remindNote">Your calendar reminds you on training days, 30 minutes before. The app also pops up today's plan when it's open.</p>
       </div>
     </details>
+    <label class="card check" id="faithSetting"><input type="checkbox" id="faithShow"> Show a name of Allah on Home each day</label>
     <details class="card" id="profileCard">
       <summary>Profile &amp; coach</summary>
       <div class="stack" style="margin-top:14px">
