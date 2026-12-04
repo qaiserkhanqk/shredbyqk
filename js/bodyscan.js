@@ -6,6 +6,7 @@
 // bioimpedance (smart scale / InBody) or DEXA — the app lets clients log those readings instead.
 import { getImageLandmarker, drawPose } from './pose.js';
 import { toPx, tilt, angle, dist, mid, viewOf, bestSide, fromVertical } from './angles.js';
+import { col, rgba } from './theme.js';
 
 const median = arr => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 
@@ -156,14 +157,14 @@ export function render(canvas, source, w, h, px, labels, view) {
   canvas.width = w * scale; canvas.height = h * scale;
   const ctx = canvas.getContext('2d');
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = rgba('ink', .25); ctx.fillRect(0, 0, canvas.width, canvas.height);
   const sp = px.map(p => ({ ...p, x: p.x * scale, y: p.y * scale }));
   // Plumb line: through ankle midpoint (front) or ankle (side).
   const base = view === 'front' ? mid(sp[27], sp[28]) : bestSide(sp).an;
-  ctx.setLineDash([8, 8]); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2;
+  ctx.setLineDash([8, 8]); ctx.strokeStyle = rgba('text', .7); ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(base.x, 0); ctx.lineTo(base.x, canvas.height); ctx.stroke(); ctx.setLineDash([]);
   if (view === 'front') {
-    ctx.strokeStyle = 'rgba(255,200,0,.9)';
+    ctx.strokeStyle = rgba('warn', .9);
     for (const [a, b] of [[11, 12], [23, 24]]) { ctx.beginPath(); ctx.moveTo(sp[a].x, sp[a].y); ctx.lineTo(sp[b].x, sp[b].y); ctx.stroke(); }
   }
   drawPose(ctx, sp, { labels: labels.map(l => ({ ...l, at: { x: l.at.x * scale, y: l.at.y * scale } })) });
