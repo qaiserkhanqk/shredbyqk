@@ -1,0 +1,73 @@
+// Apple Health / Health Connect on screen: the settings card (per-type Connected / Not connected / No data) and the
+// lines on Today's readiness card. The logic is in js/health.js. Everything stays in the phone's own app store
+// (S.health); it is not part of what js/sync.js sends to the coach.
+import { TODAY_TYPES, TYPES, canReadHealth, platform, storeName, typesFor, typeStatus, STATUS_LABEL, statusHelp, askHealth, syncHealth, healthSignals } from './health.js';
+import { dayKey } from './load.js';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let ctx = null, busy = false;
+const H = () => (ctx.S.health ||= { data: {}, asked: {}, granted: null, at: 0, status: null });
+
+/** What Today uses from Health right now (see healthSignals). */
+export const bandToday = (S, now = Date.now()) => healthSignals(S.health?.data, dayKey(now));
+
+/** Read again if the last read is older than 15 minutes (or when forced). */
+export async function refreshHealth(force = false) {
+  if (!ctx || !canReadHealth() || busy) return;
+  const h = H(); if (!force && h.at && Date.now() - h.at < 15 * 60e3) return;
+  const types = typesFor(platform()).filter(t => platform() === 'android' ? true : h.asked[t]);
+  if (!types.length) return; // nothing asked for yet: wait for the person to press Connect
+  busy = true;
+  try {
+    const r = await syncHealth(h.data, { types, today: dayKey(Date.now()) });
+    Object.assign(h, { data: r.health, at: Date.now(), status: r.status });
+    ctx.persist(); ctx.onChange?.(); renderHealthCard();
+  } finally { busy = false; }
+}
+
+async function connect() {
+  const p = platform(), types = typesFor(p), h = H();
+  const r = await askHealth(types);
+  if (r.ok) { for (const t of types) h.asked[t] = true; if (r.granted) h.granted = r.granted; }
+  else h.status = r.status;
+  ctx.persist(); await refreshHealth(true); renderHealthCard();
+}
+
+/** Settings card body. */
+export function healthCardHTML(S, now = Date.now()) {
+  const p = platform(), h = S.health || {}, today = dayKey(now);
+  const head = `<p class="muted small" style="margin:0">${p ? `Reads what your band, ring or watch (WHOOP, Oura, Fitbit, Garmin, Apple Watch and others) writes to ${storeName(p)}. It stays on this phone and is not sent to your coach.` : 'In the iPhone and Android app, this reads what your band, ring or watch writes to Apple Health or Health Connect. A website can\'t.'}</p>`;
+  const rows = typesFor(p || 'ios').map(t => {
+    const st = typeStatus(t, { p, asked: h.asked || {}, granted: h.granted, health: h.data || {}, today }), help = statusHelp(t, st, p);
+    return `<div class="hrow" data-htype="${t}"><div><b>${esc(TYPES[t].label)}</b>${help ? `<span class="muted small" style="display:block">${esc(help)}</span>` : ''}</div><span class="chip hstatus ${st}" data-status="${st}">${STATUS_LABEL[st]}</span></div>`;
+  }).join('');
+  const temp = `<div class="hrow" data-htype="skin_temp"><div><b>${esc(TYPES.skin_temp.label)}</b><span class="muted small" style="display:block">Read only on the cycle page, and used only by its research switch. It never changes period dates.</span></div></div>`;
+  const what = '<p class="muted small" style="margin:0">Resting heart rate and HRV are compared with your own normal (after 14 nights). If they are clearly off, Today says "go lighter" and tells you why. Sleep fills in your hours if you didn\'t type them. Breathing rate is shown only.</p>';
+  const btns = p ? `<div class="btn-row"><button type="button" class="ghost" id="healthConnect">${Object.keys(h.asked || {}).length || h.granted?.length ? 'Choose what to share' : `Connect ${storeName(p)}`}</button><button type="button" class="ghost" id="healthSync">Read again</button></div>` : '';
+  const err = h.status && h.status !== 'ok' ? `<p class="muted small" style="margin:0" id="healthErr">${esc(h.status === 'unavailable' ? (p === 'android' ? 'This phone needs the Health Connect app from the Play Store.' : 'Apple Health isn\'t available on this device.') : 'Couldn\'t read just now. It tries again next time you open the app.')}</p>` : '';
+  return head + `<div class="stack" style="gap:8px">${rows}${temp}</div>` + what + btns + err;
+}
+export function renderHealthCard() {
+  const el = globalThis.document?.getElementById('healthBody'); if (!el || !ctx) return;
+  el.innerHTML = healthCardHTML(ctx.S);
+  const sum = globalThis.document.getElementById('healthTitle'); if (sum) sum.textContent = canReadHealth() ? storeName() : 'Apple Health / Health Connect';
+}
+
+/** Lines for Today's readiness card. */
+export function bandHTML(sig) {
+  if (!sig?.any && !sig?.learning?.length) return '';
+  return `<span class="eyebrow">From ${esc(storeName())}</span><ul class="issues" style="margin-top:4px">${sig.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
+}
+
+export function initHealthUI(c) {
+  ctx = c; H();
+  renderHealthCard();
+  const doc = globalThis.document;
+  doc?.addEventListener('click', e => {
+    if (e.target.closest?.('#healthConnect')) { connect(); return; }
+    if (e.target.closest?.('#healthSync')) { refreshHealth(true); }
+  });
+  doc?.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') refreshHealth(); });
+  refreshHealth();
+}
+export { TODAY_TYPES };

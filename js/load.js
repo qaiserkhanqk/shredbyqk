@@ -66,14 +66,26 @@ export function loadSpike(sessions, now = Date.now()) {
  * Today's recommendation.
  * @returns { level: 'go'|'adjust'|'recover', title, reasons[] }
  */
-export function recommendToday({ check, history = [], sessions = [], jumpStatus = null, rehabLight = null, now = Date.now() }) {
+/**
+ * Morning check-in with hours slept filled in from Apple Health / Health Connect when the person didn't type them.
+ * A typed number always wins. The band's sleep is never written into the stored check-in (check-ins sync to the coach).
+ */
+export const withBandSleep = (check, band) => (check && check.sleepH == null && band?.sleep?.hours != null ? { ...check, sleepH: band.sleep.hours, sleepFrom: band.sleep.source } : check);
+
+export function recommendToday({ check, history = [], sessions = [], jumpStatus = null, rehabLight = null, band = null, now = Date.now() }) {
   const reasons = []; let level = 'go';
   const bump = l => { if (l === 'recover' || (l === 'adjust' && level === 'go')) level = l; };
+  check = withBandSleep(check, band);
   if (check) {
     const r = readiness(check, history);
     if (r.score < 40) { bump('recover'); reasons.push(`Readiness is low today (${r.score}/100).`); }
     else if (r.score < 60) { bump('adjust'); reasons.push(`Readiness is below your usual (${r.score}/100).`); }
-    if (check.sleepH != null && check.sleepH < 6) reasons.push(`Only ${check.sleepH} h of sleep: short sleep is linked to higher injury risk.`);
+    if (check.sleepH != null && check.sleepH < 6) reasons.push(`Only ${check.sleepH} h of sleep${check.sleepFrom ? ` (from ${check.sleepFrom})` : ''}: short sleep is linked to higher injury risk.`);
+  } else if (band?.sleep && band.sleep.hours < 6) reasons.push(`Only ${band.sleep.hours} h of sleep (from ${band.sleep.source}): short sleep is linked to higher injury risk.`);
+  // Apple Health / Health Connect (js/health.js): resting heart rate or HRV clearly off the person's own normal can make
+  // the day lighter, never a recovery day on its own. Only the morning check-in can make it a recovery day.
+  if (band?.lighter) { bump('adjust'); reasons.push(...band.reasons); }
+  if (check) {
     if (check.soreness >= 6) { bump('adjust'); reasons.push('Muscles are very sore: avoid heavy work on the sore areas.'); }
   }
   const sp = loadSpike(sessions, now);
