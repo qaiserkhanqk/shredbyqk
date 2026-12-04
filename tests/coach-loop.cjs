@@ -18,16 +18,11 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const set = async fn => { await p.evaluate(fn); await p.evaluate(() => { const S = window.__shred.S; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); await p.reload(); await p.waitForTimeout(700); };
   const noSide = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 
-  // The weekly number: never asked, their usual one, changeable. It sits in Training, under the programme (2026-12-04).
+  // The week card left Training (QK, 2026-12-04): the programme card already shows this week's sessions.
   await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(300);
-  check('a new client is NOT asked for a number: the week card uses their usual one', !(await has('#commitCard')) && /This week: 0 of \d/.test(await text('#weekCard')) && /usual number/i.test(await text('#weekCard')), await text('#weekCard'));
-  await p.click('#weekCard [data-life=recommit]'); await p.waitForTimeout(300);
-  check('"Change this week\'s number" opens the choices in the same card', await has('#weekPick [data-n="4"]'));
-  await p.click('#weekPick [data-n="3"]'); await p.waitForTimeout(300);
-  check('…picking 3 shows "This week: 0 of 3" and saves it for this week', /This week: 0 of 3/.test(await text('#weekCard')) && await p.evaluate(() => Object.values(window.__shred.S.commit || {})[0] === 3), await text('#weekCard'));
-  // Sessions logged → progress and no comeback card; then days off → the way back
+  check('Training has no separate week card; the programme card shows the week', !(await has('#weekCard')) && /sessions this week/.test(await text('#progHero')), await text('#progHero'));
   await set(() => { const S = window.__shred.S, now = Date.now(); S.sessions = [{ at: now - 3600e3, ex: 'squat', kg: 60, reps: 5, good: 5 }]; });
-  check('a session today counts: "1 of 3", no comeback card', /This week: 1 of 3/.test(await text('#weekCard')) && !(await has('#comebackCard')), await text('#weekCard'));
+  check('a session today: no comeback card', !(await has('#comebackCard')));
   await set(() => { const S = window.__shred.S, now = Date.now(); S.sessions = Array.from({ length: 6 }, (_, i) => ({ at: now - (8 + i * 2) * 864e5, ex: 'squat', kg: 60, reps: 5, good: 5 })); });
   check('8 days off: "A week off", 10 minutes, their own session count, a button to Train', /A week off/i.test(await text('#comebackCard')) && /10 minutes/.test(await text('#comebackCard')) && /6 sessions behind you/.test(await text('#comebackCard')), await text('#comebackCard'));
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);

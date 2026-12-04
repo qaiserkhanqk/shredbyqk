@@ -112,7 +112,6 @@
     <div class="card stack" id="energyCard" hidden></div>
 
     <button type="button" class="ghost full" id="runOwn" hidden>Your running plan</button>
-    <button type="button" class="ghost full" id="situationsBtn" hidden>Match day, heat, Ramadan, making weight: what to do</button>
 
     <!-- Off the Train tab (QK, 2026-12-04): the programme comes from the sign-up answers (goal, where you train, days a week),
          so clients don't browse, copy or swap programmes. Kept in the page for QK's own use and the tests. -->
@@ -136,14 +135,23 @@
     </details>
     </div>
 
-    <div class="prog-head"><span class="eyebrow">Tools</span><span class="muted small">Test, map and fix how you move</span></div>
-    <div class="stack train-tools" style="gap:10px">
-      <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. QK learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
+    <!-- Training sections by sign-up (QK, 2026-12-04): rehab tools only for people who chose injury rehab,
+         sport tools only for athletes. Everyone gets Map my body and Test how you move. -->
+    <div class="stack train-tools" id="rehabTools" style="gap:10px" hidden>
+    <div class="prog-head"><span class="eyebrow">Rehab</span><span class="muted small">Your pain or injury, step by step</span></div>
       <button type="button" class="tile" data-go="rehab"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-9-9.5C1.6 7.6 4.2 4 7.8 4c1.8 0 3.2 1 4.2 2.4C13 5 14.4 4 16.2 4 19.8 4 22.4 7.6 21 11.5 19 16.5 12 21 12 21z"/><path d="M9 12h6M12 9v6"/></svg></span><span><b>Rehab for a pain or injury</b><span>Back, shoulder, knee, ankle and more. A step-by-step exercise plan, with safety checks first.</span></span></button>
-      <button type="button" class="tile" data-go="gait"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M8 4c2 0 3 2 3 4s-1 5-3 5-3-3-3-5 1-4 3-4zM16 9c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span><span><b>Test how you move</b><span>Walking and running, jump height, knee control.</span></span></button>
+    </div>
+    <div class="stack train-tools" id="athleteTools" style="gap:10px" hidden>
+    <div class="prog-head"><span class="eyebrow">Your sport</span><span class="muted small">Test, measure and plan for match day</span></div>
       <button type="button" class="tile" data-go="combine"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4a2 2 0 1 0 0 .01M8 21l3-6 3 2v4M11 15l-1-5 4-1 3 3 3 1M10 10l-4 2"/></svg></span><span><b>Athlete Combine</b><span>Test power, speed and agility on camera, find your #1 limiter, and get your sport programme built around it.</span></span></button>
       <button type="button" class="tile" data-go="lab"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/></svg></span><span><b>3D Lab · athletes</b><span>Two cameras, one movement: a 3D skeleton, rotations, knee alignment and a report. For bowlers, footballers and anyone.</span></span></button>
-      <button type="button" class="tile" id="exLibTile"><span class="tile-ic"></span><span><b>Exercise library</b><span>Any single exercise, with the camera checking your form.</span></span></button>
+    <button type="button" class="ghost full" id="situationsBtn">Match day, heat, Ramadan, making weight: what to do</button>
+    </div>
+    <div class="prog-head"><span class="eyebrow">Tools</span><span class="muted small">Map and test how you move</span></div>
+    <div class="stack train-tools" style="gap:10px">
+      <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. QK learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
+      <button type="button" class="tile" data-go="gait"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M8 4c2 0 3 2 3 4s-1 5-3 5-3-3-3-5 1-4 3-4zM16 9c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span><span><b>Test how you move</b><span>Walking and running, jump height, knee control.</span></span></button>
+      <button type="button" class="tile" id="exLibTile" hidden><span class="tile-ic"></span><span><b>Exercise library</b><span>Any single exercise, with the camera checking your form.</span></span></button>
     </div>
     <div class="ex-area" id="exArea">
     <div class="prog-head more-head"><span class="eyebrow">Single exercises</span><span class="muted small">Train one move with the camera</span></div>
@@ -918,6 +926,7 @@
 <div class="sheet-wrap" id="rsheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rsheetTitle">
     <div class="grab"></div>
+    <button type="button" class="sheet-back" id="rsheetBack">&#8249; Back</button>
     <div id="rsheetBody" class="stack"></div>
   </div>
 </div>
