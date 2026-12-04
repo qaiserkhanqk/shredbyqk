@@ -47,6 +47,9 @@ export function exerciseRows(sessions, k, plan, { extra = 0, now = Date.now(), n
   return { k, rows, doneCount: done.length, planned: plan.sets + extra, complete: done.length >= plan.sets + extra };
 }
 
+/** True when a typed weight is far above the planned one (over 1.5× and at least 10 kg more): likely a typo. */
+export const bigJump = (kg, planKg) => kg > 0 && planKg > 0 && kg > planKg * 1.5 && kg - planKg >= 10;
+
 /** How far through today's session: { done, total }. */
 export const progress = exs => ({ done: exs.reduce((a, e) => a + Math.min(e.doneCount, e.planned), 0), total: exs.reduce((a, e) => a + e.planned, 0) });
 

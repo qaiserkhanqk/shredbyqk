@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test'); await p.click('#welcomeBtn'); return { c, p };
   }
-  const finish = async p => { await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(900); };
+  const finish = async p => { if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(900); };
   const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
   const screenOn = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
   try {
@@ -50,7 +50,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await c.close(); }
     // Posture check for everyone (QK, 2026-12-03): offered at sign-up; "check" opens the camera check right after.
     { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]'); await p.click('#aboutNext'); await p.click('#obBodySkip');
+      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]'); await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip');
       check('posture: offered at sign-up', await p.isVisible('#obPosture'));
       await p.click('#obPostureGo'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(1200);
       check('posture: "check" opens the posture camera check after sign-up', (await screenOn(p)) === 'scan', await screenOn(p));
@@ -61,6 +61,18 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       check('posture: after the check, Home shows the daily fix', /Posture routine/.test(await p.textContent('#homePosture')) && /Band Pull-apart/.test(await p.textContent('#homePosture')));
       await p.click('#postureDone'); await p.waitForTimeout(200);
       check('posture: "Done today" is saved', /Done today/.test(await p.textContent('#homePosture')) && (await S(p)).posture.done.length === 1);
+      await c.close(); }
+    // Where you train and days a week (QK, 2026-12-04): home with dumbbells gets the dumbbell programme; 5 days re-packs a gym one.
+    { const { c, p } = await fresh();
+      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]');
+      await p.click('#obWhere [data-where=dumbbells]'); await p.click('#obDaysN [data-daysn="3"]'); await finish(p);
+      check('home with dumbbells: starts Dumbbell Den', (await S(p)).program?.id === 'dumbbellDen', (await S(p)).program?.id);
+      await c.close(); }
+    { const { c, p } = await fresh();
+      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]');
+      await p.click('#obDaysN [data-daysn="5"]'); await finish(p);
+      const st = await S(p);
+      check('gym, 5 days: the goal\'s programme on 5 days, 5 training days picked', st.program?.days === 5 && st.plan?.days?.length === 5, JSON.stringify([st.program, st.plan?.days]));
       await c.close(); }
     // Five tabs, Me on Home.
     { const { c, p } = await fresh();

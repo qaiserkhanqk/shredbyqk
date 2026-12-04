@@ -43,7 +43,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const rows = () => p.$$('#foodLog .row');
 
   await p.goto('https://shred.local/');
-  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('[data-focus=train]'); await p.click('[data-goal=muscle]'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); /* 2026-11-28 journey */
+  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('[data-focus=train]'); await p.click('[data-goal=muscle]'); await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); /* 2026-11-28 journey */
   await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
   // No photo server yet: Snap is hidden rather than shown and useless (QK's phone, 2026-11-30).
   check('today: "Snap meal" hidden until the photo server is set up', !(await p.isVisible('#snapMeal')));

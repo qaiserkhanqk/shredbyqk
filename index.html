@@ -111,7 +111,12 @@
     <div class="stack" id="trainWeek" style="gap:10px"></div>
     <div class="card stack" id="energyCard" hidden></div>
 
-    <!-- Folded away so the page starts with your own program (QK, 2026-11-30: "too much going on"). -->
+    <button type="button" class="ghost full" id="runOwn" hidden>Your running plan</button>
+    <button type="button" class="ghost full" id="situationsBtn" hidden>Match day, heat, Ramadan, making weight: what to do</button>
+
+    <!-- Off the Train tab (QK, 2026-12-04): the programme comes from the sign-up answers (goal, where you train, days a week),
+         so clients don't browse, copy or swap programmes. Kept in the page for QK's own use and the tests. -->
+    <div id="trainLibrary" hidden>
     <details class="fold" id="pickFold"><summary><span id="pickEyebrow">Choose your program</span><span class="muted small" id="progActive"></span></summary>
     <div class="chips-scroll" id="collChips" role="group" aria-label="Program type"></div>
     <div class="prog-list" id="progStrip" role="list"></div>
@@ -122,7 +127,6 @@
     <button type="button" class="cam-start athlete-start" id="athleteBtn"><span class="cam-ic">🏆</span><span><b>Train for your sport</b><span id="athleteSub">Cricket, football, MMA, boxing, padel, tennis, hockey, squash. Built for your position.</span></span></button>
     <button type="button" class="ghost full" data-go="combine">Test yourself first: Athlete Combine</button>
     <button type="button" class="ghost full" id="runBtn">Running: your paces and a plan</button>
-    <button type="button" class="ghost full" id="situationsBtn">Match day, heat, Ramadan, making weight: what to do</button>
     <div class="prog-head"><span class="eyebrow">Classes · QK runs them, any time</span></div>
     <div class="prog-strip" id="classStrip" role="list"></div>
     <div class="prog-head"><span class="eyebrow">At home · no gym needed</span></div>
@@ -130,6 +134,7 @@
     <div class="prog-head"><span class="eyebrow">Warm up, stretch &amp; recover</span></div>
     <div class="prog-strip" id="recoverStrip" role="list"></div>
     </details>
+    </div>
 
     <div class="prog-head"><span class="eyebrow">Tools</span><span class="muted small">Test, map and fix how you move</span></div>
     <div class="stack train-tools" style="gap:10px">
@@ -1158,6 +1163,13 @@
     <h2 class="display h2" id="obRoleTitle">Your position</h2>
     <p class="note" style="margin:0">So the programme trains what your position needs.</p>
     <div class="ob-pick" id="obRoles" role="group" aria-label="Your position"></div>
+  </div>
+  <div class="ob" id="obTrain" hidden>
+    <h2 class="display h2">How you'll train</h2>
+    <p class="note" style="margin:0">Your programme is built from this.</p>
+    <div class="about-q" id="obWhereQ"><b>Where do you train?</b><div class="ob-pick" id="obWhere" role="group" aria-label="Where do you train?"></div></div>
+    <div class="about-q"><b>How many days a week?</b><span class="muted small">Pick what you can really make.</span><div class="ob-scale" id="obDaysN" role="group" aria-label="Days a week"></div></div>
+    <button class="cta" type="button" id="obTrainNext">Next</button>
   </div>
   <div class="ob" id="obInjury" hidden>
     <h2 class="display h2">Where is the injury?</h2>
