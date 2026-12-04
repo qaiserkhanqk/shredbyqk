@@ -769,8 +769,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('setup: one short instruction, no wall of text', (await p.$$('#setupSteps li')).length === 1);
   check('progression: first weighted set asks for a starting weight', /First time/.test(await p.textContent('#rxLine')), await p.textContent('#rxLine'));
   await p.click('#startCam');
-  await p.waitForFunction(() => /Brace, and go/.test(document.querySelector('[data-coach-caption]')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
-  const spoken = await p.textContent('[data-coach-caption]');
+  // The line is said once the pose model has loaded, which can take well over 10 s on a busy machine. Keep the
+  // caption text at the moment the line shows: later lines replace it.
+  const spoken = await p.waitForFunction(() => { const t = document.querySelector('[data-coach-caption]')?.textContent || ''; return /Brace, and go/.test(t) && t; }, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(async () => await p.textContent('[data-coach-caption]'));
   // 2026-11-28: needs WebGL, like the other camera checks (the camera coaching can't start without it; see the note above).
   if (webgl) check('set start: QK tells you what to do ("Bar close to your shins ... Brace, and go.")', /Bar close to your shins/.test(spoken) && /Brace, and go/.test(spoken), spoken);
   check('no "NSCA" anywhere on screen', !/NSCA/.test(await p.textContent('body')));
@@ -977,7 +978,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await tap(await p.isVisible('#nextBtn') && (await p.getAttribute('#nextCard', 'data-kind')) === 'workout' ? '#nextBtn' : '#planStart'); await p.waitForTimeout(600);
   check('quick log: Start workout opens the workout list', await p.isVisible('[data-wlex]'), await p.evaluate(() => document.querySelector('#nextCard')?.dataset.kind));
   // The set-by-set quick log is what a single exercise opens (any [data-train] button, e.g. the exercise library).
-  await p.evaluate(() => { const b = document.createElement('button'); b.dataset.train = document.querySelector('[data-wlex]').dataset.wlex; document.body.appendChild(b); b.click(); b.remove(); }); await p.waitForTimeout(500);
+  // Opened outside a workout: inside one, a finished rest goes back to the workout list (nextInFlow in js/app.js).
+  const qlId = await p.getAttribute('[data-wlex]', 'data-wlex');
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('train');
+  await p.evaluate(id => { const b = document.createElement('button'); b.dataset.train = id; document.body.appendChild(b); b.click(); b.remove(); }, qlId); await p.waitForTimeout(500);
   check('quick log: one exercise opens the set-by-set quick log, camera is the second option', await p.isVisible('#qlog') && /Check my form with the camera/.test(await p.textContent('#startCam')) && !(await p.isVisible('#setupSteps')));
   const qlEx = await p.evaluate(() => document.querySelector('#setupEyebrow').textContent.split(' · ')[0]);
   check('quick log: weight and reps already filled in', +(await p.inputValue('#qlReps')) > 0 && (await p.isHidden('#qlKgRow') || +(await p.inputValue('#qlKg')) > 0));
@@ -1020,6 +1024,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
     check('season: a Saturday match → heavy Tuesday, power Thursday, primer Friday, match Saturday', /Tue\s*Strength/.test(wk) && /Thu\s*Power/.test(wk) && /Fri\s*Primer/.test(wk) && /Sat\s*Match day/.test(wk), wk); }
   check('season: says what the next block is and why', /Next block/.test(await p.textContent('#seasonNext')) && (await p.textContent('#seasonNext')).length > 40, await p.textContent('#seasonNext'));
   await p.click('[data-progstart]'); await p.waitForTimeout(200);
+  // Month lock (PR #68): QK Signature, started just above, is in its first 4 weeks, so switching asks why first.
+  if (await p.isVisible('[data-lockwhy="goal"]')) { await p.click('[data-lockwhy="goal"]'); await p.waitForTimeout(300); }
   check('athletes: it runs like any programme', /On Cricket/.test(await p.textContent('#athleteSub')), await p.textContent('#athleteSub'));
   await tap('#progHero [data-prog]'); await p.waitForTimeout(200);
   check('athletes: fast bowler sheet links the bowling check', await p.isVisible('#rsheetBody [data-screen=bowl]'));
@@ -1084,7 +1090,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.waitForTimeout(1300);
   const dt = await p.textContent('#done');
   check('workout complete: full-screen celebration with kg lifted (counted up)', await p.isVisible('#done') && +(await p.textContent('#doneKg')).replace(/,/g, '') >= 1280, dt.slice(0, 160));
-  check('workout complete: personal best with a medal, and a fun comparison', /Personal bests/.test(dt) && /Heaviest ever: 80 kg/.test(dt) && /That's about/.test(dt), dt.slice(0, 300));
+  check('workout complete: personal best with a medal, and a fun comparison', /Personal bests/.test(dt) && /Heaviest ever: 80 kg/.test(dt) && /That's .+/.test(await p.textContent('#done .done-eq').catch(() => '')), dt.slice(0, 300)); // the comparison is a real object with no "about" (js/lift-compare.js, ef7e207): "That's 1.5 Suzuki Mehrans"
   check('workout complete: confetti only because there was a real PR', await p.evaluate(() => document.querySelector('#done').classList.contains('big')));
   await p.click('#doneClose'); await p.waitForTimeout(150);
   check('workout complete: Continue closes it and moves on (cool-down offer)', !(await p.isVisible('#done')) && await p.evaluate(() => window.__afterDone === true));
