@@ -9,10 +9,11 @@
 //    reward's name, so the moment is felt, not just logged.
 // Cheap on purpose: a few arcs and lines per frame, no allocations in the hot path beyond small arrays.
 import { tag } from './fx.js';
+import { col as tc, rgba as trgba } from './theme.js';
 
-const C = { good: '#5CC394', bad: '#E46E66', aim: '#9FD0B6' };
+const C = { get good() { return tc('good'); }, get bad() { return tc('bad'); }, get aim() { return tc('accent'); } }; // theme colours (js/theme.js)
 const LOCK_MS = 1100, REP_MS = 1300, LOST_MS = 1500, PARTY_MS = 2800;
-const CONFETTI = ['#5CC394', '#9FD0B6', '#E5A84C', '#F2D06B', '#ffffff', '#7FB8E6'];
+const CONFETTI = ['z1', 'z2', 'z3', 'good', 'text-2', 'info']; // theme token names, resolved when drawn
 const JOINTS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32];
 const easeOut = x => 1 - Math.pow(1 - x, 3);
 
@@ -74,7 +75,7 @@ export class TrackHUD {
     const y = b[1] + (b[3] - b[1]) * easeOut(Math.min(1, k * 1.4));
     // Scan line with a soft trailing glow.
     const g = ctx.createLinearGradient(0, y - u * 6, 0, y);
-    g.addColorStop(0, 'rgba(159,208,182,0)'); g.addColorStop(1, 'rgba(159,208,182,.28)');
+    g.addColorStop(0, trgba('accent', 0)); g.addColorStop(1, trgba('accent', .28));
     ctx.fillStyle = g; ctx.fillRect(b[0], Math.max(b[1], y - u * 6), b[2] - b[0], Math.min(u * 6, y - b[1]));
     ctx.strokeStyle = C.aim; ctx.lineWidth = u * 0.22; ctx.shadowColor = C.aim; ctx.shadowBlur = u;
     ctx.beginPath(); ctx.moveTo(b[0], y); ctx.lineTo(b[2], y); ctx.stroke(); ctx.shadowBlur = 0;
@@ -119,7 +120,7 @@ export class TrackHUD {
       const x = head.x, y = Math.max(u * 5, head.y - u * 5 - k * u * 4), fs = u * 5.5 * sc;
       ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.translate(x, y); if (o.mirror) ctx.scale(-1, 1);
       ctx.font = `900 ${fs}px "Archivo", "Arial Narrow", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = fs * 0.12; ctx.strokeStyle = 'rgba(11,19,17,.85)'; ctx.strokeText(String(p.n), 0, 0);
+      ctx.lineWidth = fs * 0.12; ctx.strokeStyle = trgba('ink', .85); ctx.strokeText(String(p.n), 0, 0);
       ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = u * 1.5; ctx.fillText(String(p.n), 0, 0);
       ctx.restore();
       if (p.streak >= 2 && k > 0.12) { ctx.globalAlpha = Math.max(0, a); tag(ctx, { x: x - u * 4, y: y + u * 4.2 }, `${p.streak} clean in a row`, C.good, u * 1.1, o); }
@@ -136,18 +137,18 @@ TrackHUD.prototype.drawParty = function (ctx, b, u, t, o) {
   for (const q of p.bits) {
     const d = easeOut(Math.min(1, k * 1.6)) * R * q.v, x = cx + Math.cos(q.a) * d, y = cy + Math.sin(q.a) * d + k * k * R * 0.9;
     ctx.save(); ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3; ctx.translate(x, y); ctx.rotate(q.spin * k);
-    ctx.fillStyle = q.c; ctx.fillRect(-u * 0.45 * q.s, -u * 0.2 * q.s, u * 0.9 * q.s, u * 0.4 * q.s); ctx.restore();
+    ctx.fillStyle = tc(q.c); ctx.fillRect(-u * 0.45 * q.s, -u * 0.2 * q.s, u * 0.9 * q.s, u * 0.4 * q.s); ctx.restore();
   }
   // Badge: a ring that draws itself, with the reward's name.
   const a = k < 0.1 ? k / 0.1 : k > 0.8 ? (1 - k) / 0.2 : 1, by = Math.max(u * 9, b[1] - u * 2);
   ctx.save(); ctx.globalAlpha = Math.max(0, a);
-  ctx.strokeStyle = '#F2D06B'; ctx.lineWidth = u * 0.5; ctx.shadowColor = '#F2D06B'; ctx.shadowBlur = u * 2;
+  ctx.strokeStyle = tc('accent'); ctx.lineWidth = u * 0.5; ctx.shadowColor = tc('accent'); ctx.shadowBlur = u * 2;
   ctx.beginPath(); ctx.arc(cx, by - u * 4, u * 3, -Math.PI / 2, -Math.PI / 2 + easeOut(Math.min(1, k * 3)) * Math.PI * 2); ctx.stroke();
   ctx.shadowBlur = 0; ctx.translate(cx, by - u * 4); if (o.mirror) ctx.scale(-1, 1);
-  ctx.fillStyle = '#F2D06B'; ctx.font = `900 ${u * 3}px "Archivo", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('★', 0, u * 0.2);
+  ctx.fillStyle = tc('accent'); ctx.font = `900 ${u * 3}px "Archivo", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('★', 0, u * 0.2);
   ctx.restore();
   ctx.globalAlpha = Math.max(0, a);
-  tag(ctx, { x: cx - u * 7, y: by + u * 0.6 }, p.title, '#F2D06B', u * 1.5, o);
+  tag(ctx, { x: cx - u * 7, y: by + u * 0.6 }, p.title, tc('accent'), u * 1.5, o);
   if (p.sub) tag(ctx, { x: cx - u * 6, y: by + u * 3.4 }, p.sub, C.good, u * 1.1, o);
   ctx.globalAlpha = 1;
 };

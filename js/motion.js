@@ -4,6 +4,7 @@
 //    should travel close to vertically over mid-foot; wandering wastes force and loads the back.
 //  - ROM consistency: a rep that is less than ~85% of the set's best range is a partial rep.
 import { dist } from './angles.js';
+import { col } from './theme.js';
 
 export class MotionTracker {
   constructor(maxPoints = 75) { this.trail = []; this.max = maxPoints; this.repPath = []; this.drifts = []; this.paths = []; }
@@ -30,12 +31,12 @@ export class MotionTracker {
     const w = Math.max(3, ctx.canvas.width / 200);
     for (let i = 1; i < t.length; i++) {
       const a = i / t.length;
-      ctx.strokeStyle = `rgba(${Math.round(159 + a * 71)}, ${Math.round(208 - a * 34)}, ${Math.round(182 - a * 64)}, ${a * 0.9})`; // sage → sand
+      ctx.strokeStyle = `rgba(${Math.round(226 - a * 68)}, ${Math.round(212 - a * 74)}, ${Math.round(180 - a * 78)}, ${a * 0.9})`; // the accent, light → deep (css --z1 → --z3)
       ctx.lineWidth = w * (0.4 + a); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(t[i - 1].x, t[i - 1].y); ctx.lineTo(t[i].x, t[i].y); ctx.stroke();
     }
     const e = t[t.length - 1];
-    ctx.fillStyle = '#E6AE76'; ctx.beginPath(); ctx.arc(e.x, e.y, w * 1.8, 0, 7); ctx.fill();
+    ctx.fillStyle = col('z3'); ctx.beginPath(); ctx.arc(e.x, e.y, w * 1.8, 0, 7); ctx.fill();
   }
 }
 

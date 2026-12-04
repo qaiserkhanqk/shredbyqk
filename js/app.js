@@ -110,6 +110,7 @@ import { initLongevity, renderLongevity } from './longevity-ui.js';
 import * as scen from './scenarios.js';
 import { initSkin, renderSkin } from './skin-ui.js';
 import * as N from './nutrition.js';
+import { col, rgba } from './theme.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -805,7 +806,7 @@ function drawComposite() {
   if (!comp || !recorder || recorder.state !== 'recording') return;
   const { c, ctx, src, mirror } = comp, ov = $('#overlay');
   ctx.save(); if (mirror) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
-  if (src.tagName === 'VIDEO') ctx.drawImage(src, 0, 0, c.width, c.height); else { ctx.fillStyle = '#07090f'; ctx.fillRect(0, 0, c.width, c.height); }
+  if (src.tagName === 'VIDEO') ctx.drawImage(src, 0, 0, c.width, c.height); else { ctx.fillStyle = col('night'); ctx.fillRect(0, 0, c.width, c.height); }
   ctx.drawImage(ov, 0, 0, c.width, c.height); ctx.restore();
 }
 // Every correction is marked on the recording so the lifter can jump straight to it afterwards.
@@ -893,7 +894,7 @@ function formFrame(px, ctx, t) {
   if (raw.s.conf < 0.55) {
     if (++live.lost === 10) engine?.disarm?.(); // out of view: the next rep needs the start position again
     if (live.lost === 45) speak('Move back a little. I need to see your whole body.', { id: 'not_visible', priority: 'high' });
-    drawPose(ctx, px, { color: 'rgba(237,240,246,.35)' }); if (!quiet) hudFrame(ctx, px, raw.s, t, false); return;
+    drawPose(ctx, px, { color: rgba('text', .35) }); if (!quiet) hudFrame(ctx, px, raw.s, t, false); return;
   }
   live.lost = 0;
   if (ex.view !== 'either' && view !== ex.view) { if (++live.wrong === 60) speak(ex.view === 'side' ? 'Turn side-on to the camera for this one.' : 'Face the camera for this one.', { id: 'wrong_view', priority: 'high' }); }
@@ -907,12 +908,12 @@ function formFrame(px, ctx, t) {
     const left = Math.max(0, LOCK_FRAMES - live.lockN);
     $('#status').textContent = st.ok ? `Hold still… mapping you` : st.why === 'view' ? 'Stand in front of the camera, whole body in view, head to feet' : 'Stand up straight for a moment so I can map you';
     if (!live.lockSaid) { live.lockSaid = true; speak('Stand in front of the camera so I can see you head to feet. Then we start.', { id: 'lock_start', priority: 'high' }); }
-    drawPose(ctx, px, { color: st.ok ? '#9FD0B6' : 'rgba(237,240,246,.45)' });
-    if (st.ok) { ctx.save(); ctx.strokeStyle = '#9FD0B6'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(ctx.canvas.width / 2, ctx.canvas.height * 0.12, 26, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * (1 - left / LOCK_FRAMES)); ctx.stroke(); ctx.restore(); }
+    drawPose(ctx, px, { color: st.ok ? col('accent') : rgba('text', .45) });
+    if (st.ok) { ctx.save(); ctx.strokeStyle = col('accent'); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(ctx.canvas.width / 2, ctx.canvas.height * 0.12, 26, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * (1 - left / LOCK_FRAMES)); ctx.stroke(); ctx.restore(); }
     if (left === 0) { live.locked = true; live.bodyRef = proportions(px); $('#status').textContent = ''; engine?.disarm?.(); speak('Got you. Start when you\'re ready.', { id: 'lock_done', priority: 'high' }); }
     return;
   }
-  if (live.bodyRef && !plausible(live.bodyRef, px)) { live.odd = (live.odd || 0) + 1; drawPose(ctx, px, { color: 'rgba(237,240,246,.35)' }); return; } // not this person's body: ignored
+  if (live.bodyRef && !plausible(live.bodyRef, px)) { live.odd = (live.odd || 0) + 1; drawPose(ctx, px, { color: rgba('text', .35) }); return; } // not this person's body: ignored
   if (live.bodyRef && engine) engine.standRef = live.bodyRef.standH; // standing height from the map, for 'not standing' reps
   motion.push(raw.s[ex.track], torsoLen(px), t);
   if (!quiet) recorder2.push(t, px);
@@ -1003,7 +1004,7 @@ function formFrame(px, ctx, t) {
   const s = raw.s;
   if (live.badUntil > performance.now()) flagged = true; // skeleton stays red while the fault is on screen
   // With Pro view on, its own angle arcs replace these labels (no angle shown twice).
-  drawPose(ctx, px, { color: flagged ? '#E46E66' : '#9FD0B6', labels: S.prefs?.proView !== false ? [] : [{ at: s.kn, value: m.knee }, { at: s.hip, value: m.hip }, ...(ex.primary === 'elbow' ? [{ at: s.el, value: m.elbow }] : [])] });
+  drawPose(ctx, px, { color: flagged ? col('bad') : col('accent'), labels: S.prefs?.proView !== false ? [] : [{ at: s.kn, value: m.knee }, { at: s.hip, value: m.hip }, ...(ex.primary === 'elbow' ? [{ at: s.el, value: m.elbow }] : [])] });
   if (ex.primary === 'knee') drawDepthArc(ctx, s.kn, s.hip, s.an, m.knee, { start: ex.upT + 10, target: 100 });
   else if (ex.primary === 'elbow') drawDepthArc(ctx, s.el, s.sh, s.wr, m.elbow, { start: ex.upT + 15, target: 95 });
   fx.draw(ctx, px, s, t, { mirror: $('#viewport').classList.contains('mirror') });
@@ -1045,7 +1046,7 @@ function autoFrame(px, ctx, t) {
   if (!exKey) {
     recorder2.push(t, px);
     const s = bestSide(px), seen = s.conf >= 0.55;
-    drawPose(ctx, px, { color: seen ? '#9FD0B6' : 'rgba(237,240,246,.35)', labels: seen ? [{ at: s.kn, value: angle(s.hip, s.kn, s.an) }, { at: s.hip, value: angle(s.sh, s.hip, s.kn) }, { at: s.el, value: angle(s.sh, s.el, s.wr) }] : [] });
+    drawPose(ctx, px, { color: seen ? col('accent') : rgba('text', .35), labels: seen ? [{ at: s.kn, value: angle(s.hip, s.kn, s.an) }, { at: s.hip, value: angle(s.sh, s.hip, s.kn) }, { at: s.el, value: angle(s.sh, s.el, s.wr) }] : [] });
     hudFrame(ctx, px, s, t, seen);
     if (!seen) { if (++live.lost === 45) say('Step back so I can see your whole body, head to feet.', { id: 'not_visible', priority: 'high' }); }
     else live.lost = 0;
@@ -1064,7 +1065,7 @@ function autoFrame(px, ctx, t) {
   if (live.other) {
     if (t - live.lastRepT > 3000 && t - live.other.since > 600) { const next = live.other; live.other = null; saveQuietSet(); adoptExercise(next, t, true); return true; }
     const s = bestSide(px);
-    drawPose(ctx, px, { color: '#9FD0B6', labels: [{ at: s.kn, value: angle(s.hip, s.kn, s.an) }, { at: s.el, value: angle(s.sh, s.el, s.wr) }] });
+    drawPose(ctx, px, { color: col('accent'), labels: [{ at: s.kn, value: angle(s.hip, s.kn, s.an) }, { at: s.el, value: angle(s.sh, s.el, s.wr) }] });
     $('#detectTxt').textContent = `${live.other.label}?`;
     return true;
   }
@@ -1464,10 +1465,10 @@ const footTrails = { L: new MotionTracker(40), R: new MotionTracker(40) };
 function testFrame(px, ctx, t) {
   live.frames.push({ t, px }); recorder2.push(t, px);
   if (live.mode === 'gait') { footTrails.L.push(px[31], 1); footTrails.R.push(px[32], 1); footTrails.L.draw(ctx); footTrails.R.draw(ctx); }
-  drawPose(ctx, px, { color: '#9FD0B6' });
+  drawPose(ctx, px, { color: col('accent') });
   // Pro view on the lab and test screens too (QK, 2026-11-30: "I entered Pro but it's still the same").
   if (S.prefs?.proView !== false) { const sd = bestSide(px); pro.draw(ctx, px, t, { value: angle(sd.hip, sd.kn, sd.an), name: 'knee', mirror: $('#viewport').classList.contains('mirror') }); }
-  if (live.gates.length) { ctx.save(); ctx.strokeStyle = '#d8e66c'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); for (const x of live.gates) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ctx.canvas.height); ctx.stroke(); } ctx.restore(); }
+  if (live.gates.length) { ctx.save(); ctx.strokeStyle = col('warn'); ctx.lineWidth = 3; ctx.setLineDash([10, 8]); for (const x of live.gates) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ctx.canvas.height); ctx.stroke(); } ctx.restore(); }
   const cfg = TEST[live.mode], el = (t - (live.source === 'file' ? 0 : live.t0)) / 1000;
   if (live.mode === 'bodymap' && live.source !== 'file') {
     const steps = cfg.steps(live.source === 'demo'), i = steps.filter(x => el >= x[0]).length - 1, [line, label] = BM_STEP[steps[i][1]];
@@ -1621,8 +1622,8 @@ function kneeChart(curves, mode) {
   for (let v = 0; v <= max; v += mode === 'run' ? 40 : 20) s += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end" style="fill:var(--muted)" font-size="10" font-family="IBM Plex Mono, monospace">${v}°</text>`;
   [0, 25, 50, 75, 100].forEach(p => { s += `<text x="${X(p / 2)}" y="${H - 6}" text-anchor="middle" style="fill:var(--muted)" font-size="10" font-family="IBM Plex Mono, monospace">${p}%</text>`; });
   s += `<path d="${band.map((v, i) => `${i ? 'L' : 'M'}${X(i)} ${Y(Math.min(max, v + 8))}`).join(' ')} ${band.map((v, i) => `L${X(50 - i)} ${Y(Math.max(0, band[50 - i] - 8))}`).join(' ')} Z" style="fill:rgba(var(--z2-rgb),.2)"/>`;
-  const line = (c, col) => c.length ? `<path d="${c.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(Math.max(0, Math.min(max, v))).toFixed(1)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : '';
-  s += line(curves.L, '#5FB39D') + line(curves.R, '#D99A5B') + '</svg>';
+  const line = (c, col) => c.length ? `<path d="${c.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(Math.max(0, Math.min(max, v))).toFixed(1)}`).join(' ')}" fill="none" style="stroke:${col}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : '';
+  s += line(curves.L, 'var(--accent)') + line(curves.R, 'var(--info)') + '</svg>';
   return s;
 }
 
@@ -2619,7 +2620,7 @@ function lineChart(vals, { min, max, suffix = '', labels, marks }) {
   labels.forEach((lb, i) => { if (n <= 8 || i % Math.ceil(n / 6) === 0 || i === n - 1) s += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle" style="fill:var(--muted)" font-size="10" font-family="IBM Plex Mono, monospace">${lb}</text>`; });
   const path = vals.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ');
   s += `<path d="${path} L${X(n - 1)} ${H - b} L${X(0)} ${H - b} Z" fill="url(#fillG)"/><path d="${path}" fill="none" stroke="url(#zoneStroke)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
-  if (marks) vals.forEach((v, i) => { if (marks[i]) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="#E5A84C"/>`; });
+  if (marks) vals.forEach((v, i) => { if (marks[i]) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="4" style="fill:var(--warn)"/>`; });
   s += `<circle cx="${X(n - 1)}" cy="${Y(vals[n - 1])}" r="9" style="fill:var(--z3)" fill-opacity=".25"/><circle cx="${X(n - 1)}" cy="${Y(vals[n - 1])}" r="4.5" style="fill:var(--text)"/></svg>`;
   return s;
 }
