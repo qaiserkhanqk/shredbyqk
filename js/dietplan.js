@@ -299,7 +299,15 @@ function describe(it) {
   if (fd.unit === 'g') return `${Math.round(a)} g${fd.raw ? ' raw' : ''}${fd.yield ? ` (about ${Math.round(a * fd.yield / 5) * 5} g cooked)` : ''}`;
   if (fd.unit === 'ml') return `${Math.round(a)} ml`;
   const n = N.fmtN(a), plural = a <= 1 || ['katori', 'tsp'].includes(fd.unit) ? fd.unit : fd.unit + 's';
-  return `${n} ${plural}${fd.per > 1 && fd.ref.t === 'ing' ? ` (${Math.round(a * fd.per)} g)` : ''}`;
+  // Grams next to every count (QK, 2026-12-04: "one plate can be 100 grams, so tell them grams"). Dishes: the weight as served.
+  const per = gramsPerUnit(it.id), g = fd.unit === 'tsp' ? Math.round(a * per) : Math.round(a * per / 5) * 5;
+  return `${n} ${plural}${g >= 5 ? ` (${fd.ref.t === 'dish' ? `about ${g} ${fd.unit === 'cup' ? 'ml' : 'g'}` : `${g} g`})` : ''}`;
+}
+/** Grams in one unit of a plan food: a dish's cooked serving, or the food's own grams per unit. */
+function gramsPerUnit(id) {
+  const fd = FOODS[id];
+  if (fd.ref.t !== 'dish') return fd.per > 1 ? fd.per : 0;
+  return N.estimate(fd.ref, { servings: 1, style: 'home', styleKnown: true, size: fd.size || 'm' })?.grams || 0;
 }
 
 /** Build the plan. a: questionnaire answers; T: N.targets(profile). seed rotates the options for "Make another". */

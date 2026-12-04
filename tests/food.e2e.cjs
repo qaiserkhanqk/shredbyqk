@@ -275,15 +275,19 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('reminders default to just the essentials', (await p.inputValue('#tNotify')) === 'essential');
   // Diet plan: QK's questionnaire → exact amounts → one tap logs a meal.
   check('diet plan card offers the questionnaire', /Breakfast you like/.test(await p.textContent('#foodPlan')));
-  // 2026-11-28: "Tell QK what you like to eat" (voice or typed) builds the plan from their words.
-  check('diet plan card: tell QK what you like (voice or typing)', await p.isVisible('#planVoiceText') && await p.isVisible('#planVoiceMic'));
-  await p.fill('#planVoiceText', 'subah anda paratha aur chai, dopehar ko chawal aur daal, beef nahi khata, 3 meals'); await p.click('#foodPlan [data-plan=voice]'); await p.waitForTimeout(300);
-  { const vp = await p.textContent('#foodPlan');
-    check('voice plan: built from their words, with what QK heard', /QK heard/.test(vp) && /no beef/.test(vp) && /3 meals a day/.test(vp) && (await p.$$('#foodPlan .plan-meal')).length === 3, vp.slice(0, 300));
-    check('voice plan: no beef anywhere in it', !/beef/i.test(vp.replace(/no beef/gi, ''))); }
+  // 2026-12-04 (QK): no mic or free text in the plan form, just the questions; before a plan the card sits at the top.
+  check('diet plan: the questions only, no mic or typing box', !(await p.$('#planVoiceText')) && !(await p.$('#planVoiceMic')));
+  check('diet plan: before a plan exists, it is the first card on Nutrition', await p.evaluate(() => document.querySelector('#foodPlan').closest('.plan-card').nextElementSibling?.id === 'foodToday'));
+  await p.click('#foodPlan [data-pdiet=nobeef]'); await p.click('#foodPlan [data-pmeals="3"]'); await p.click('#foodPlan [data-plan=make]'); await p.waitForTimeout(300);
+  { const fp = await p.textContent('#foodPlan');
+    check('plan made: no "All meal options" list; the meals are in Today\'s food', !/All meal options/.test(fp) && !(await p.$('#foodPlan .plan-meal')) && /Today's food/.test(fp), fp.slice(0, 200));
+    check('plan made: the card moves below Today\'s food', await p.evaluate(() => document.querySelector('#foodPlan').closest('.plan-card').previousElementSibling?.id === 'foodOut'));
+    check('plan made: 3 meals, no beef', await p.evaluate(() => { const pl = window.__shred.S.food.plan; return pl.meals.length === 3 && !JSON.stringify(pl).includes('Beef'); })); }
   // 2026-11-28 food memory: plan meals wait in the diary; Swap gives same-macro meals; the memory card learns.
   { const diary = await p.textContent('#foodLog');
     check('diary: plan meals still to eat today, with Ate it and Swap', /still to eat today/i.test(diary) && (await p.$$('#foodLog [data-planate]')).length >= 1 && (await p.$$('#foodLog [data-planswap]')).length >= 1, diary.slice(0, 200)); }
+  { const amts = await p.$$eval('#foodLog .planned-what li', ls => ls.map(l => l.textContent));
+    check('diary: every planned food says its grams (or ml)', amts.length > 0 && amts.every(t => /\d+ (g|ml)\b/.test(t)), amts.join(' | ')); }
   const planned0 = await p.textContent('#foodLog .planned-row b');
   await p.click('#foodLog [data-planswap] >> nth=0'); await p.waitForTimeout(200);
   const swaps = await p.$$('#foodLog .swap-opt');
@@ -308,32 +312,16 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodPlan [data-plike="breakfast|cornflakes"]');
   for (const k of ['paratha', 'bread', 'peanutButter']) await p.click(`#foodPlan [data-plike="breakfast|${k}"]`); // untick: cereal, eggs and roti mornings
   await p.click('#foodPlan [data-plan=make]');
-  const plan = await p.textContent('#foodPlan');
-  check('plan has 4 meals with options', (await p.$$('#foodPlan .plan-meal')).length === 4 && (await p.$$('#foodPlan .plan-opt')).length >= 6);
-  check('plan: one option per meal shows; the rest open with "more options" (shorter page)', (await p.$$('#foodPlan .plan-opt:not([hidden])')).length === 4 && await p.isVisible('#foodPlan [data-plan=more]'));
-  await p.click('#foodPlan [data-plan=more][data-m="0"]');
-  check('plan: "more options" opens that meal\'s other options', (await p.$$('#foodPlan .plan-opt:not([hidden])')).length > 4);
-  check('plan gives exact amounts (grams, rotis)', /\d+ g raw/.test(plan) && /\d rotis?/.test(plan), plan.slice(0, 200));
-  check('plan includes the cereal they asked for', /Cereal and milk/.test(plan));
-  check('no beef when they said no beef', !/Beef/.test(plan));
-  { const want = await p.evaluate(() => (document.querySelector('#tSummary')?.textContent.match(/[\d,]{4,6}(?= kcal)/) || [])[0]); check('plan shows the target it was built for (the client\'s current target)', !!want && plan.includes(`Target ${want} kcal`), `${want} | ${(plan.match(/Target [\d,]+ kcal/) || [])[0]}`); }
+  await p.waitForTimeout(300);
+  { const pl = await p.evaluate(() => window.__shred.S.food.plan), txt = JSON.stringify(pl), diary = await p.textContent('#foodLog');
+    check('plan has 4 meals with options', pl.meals.length === 4 && pl.meals.reduce((n, m) => n + m.options.length, 0) >= 6);
+    check('plan gives exact amounts (grams, rotis)', /\d+ g raw/.test(txt) && /\d rotis?/.test(txt), txt.slice(0, 200));
+    check('plan includes the cereal they asked for', /Cereal and milk/.test(txt));
+    check('no beef when they said no beef', !/Beef/.test(txt));
+    check('the plan is in Today\'s food, still to eat', /still to eat today/i.test(diary));
+    const want = await p.evaluate(() => (document.querySelector('#tSummary')?.textContent.match(/[\d,]{4,6}(?= kcal)/) || [])[0]);
+    check('plan was built for the client\'s current target', !!want && +want.replace(/,/g, '') === pl.target.kcal, `${want} | ${pl.target.kcal}`); }
   await p.$eval('#foodPlan', el => el.scrollIntoView()); await shot('5-plan');
-  const planBefore = (await rows()).length;
-  await p.click('#foodPlan [data-plan=log]');
-  check('"I ate this" logs every food in that option', (await rows()).length > planBefore + 1, `${planBefore} → ${(await rows()).length}`);
-  await p.click('#foodPlan [data-plan=new]');
-  check('"Show me other options" keeps the plan', (await p.$$('#foodPlan .plan-meal')).length === 4);
-  await p.click('#foodPlan [data-plan=edit]');
-  // QK's phone, 2026-11-30: "I don't like eggs… yogurt… lactose intolerant… allergic to gluten" must all show under
-  // "What QK has learned" and shape the plan.
-  await p.fill('#planVoiceText', "I don't like eggs. I like chicken breast and chicken tikka. I don't like yogurt. I am lactose intolerant. I am allergic to gluten.");
-  await p.click('#foodPlan [data-plan=voice]'); await p.waitForTimeout(400);
-  const memT = await p.innerText('#foodMemory'), planT = (await p.innerText('#foodPlan')).replace(/QK heard:[^\n]*/, '');
-  check('learned: gluten and dairy allergies, all eggs, yogurt', /Gluten.*allergy/i.test(memT) && /Dairy.*allergy/i.test(memT) && /All eggs/i.test(memT) && /Dahi/i.test(memT), memT.slice(0, 400));
-  check('plan: no eggs, dairy or wheat', !/\b(egg|anda|dahi|yogurt|raita|milk|lassi|paneer|roti|paratha|naan|bread|chapati)\b/i.test(planT), planT.slice(0, 600));
-  // Back to the earlier answers for the checks that follow (and the allergies off again from the learned card).
-  for (const b of await p.$$('#foodMemory [data-unrestrict]')) await b.click().catch(() => {});
-  await p.click('#foodPlan [data-plan=edit]'); await p.fill('#planVoiceText', 'subah anda paratha aur chai, dopehar ko chawal aur daal, beef nahi khata, 3 meals'); await p.click('#foodPlan [data-plan=voice]'); await p.waitForTimeout(300);
   await p.click('#foodPlan [data-plan=edit]');
   check('answers can be changed', /Meals a day/.test(await p.textContent('#foodPlan')) && (await p.$eval('#foodPlan [data-pdiet=nobeef]', el => el.classList.contains('on'))));
   await p.click('#foodPlan [data-plan=cancel]');
