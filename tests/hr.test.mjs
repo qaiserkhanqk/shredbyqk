@@ -36,8 +36,8 @@ for (const bpm of [48, 62, 75, 98, 130, 165]) {
 check('camera: pure noise is rejected, not reported as a heart rate', !ppgHeartRate(Array.from({ length: 450 }, (_, i) => ({ t: i / 30, v: 200 + 2 * gauss() }))).ok);
 check('camera: too short is rejected', !ppgHeartRate(ppg(70, 2)).ok);
 
-// HRV from the camera: beats with known variable spacing (breathing-linked), rendered at a jittery ~30 fps.
-function ppgBeats(rrMs, noise = 0.15, fps = 30) {
+// HRV from the camera: beats with known variable spacing (breathing-linked), rendered at a jittery ~60 fps (HRV needs 60+).
+function ppgBeats(rrMs, noise = 0.15, fps = 60) {
   const beats = []; let tb = 0.5; for (const r of rrMs) { beats.push(tb); tb += r / 1000; }
   const out = []; let t = 0;
   while (t < tb) {
@@ -71,15 +71,21 @@ check('baseline: ignores readings older than 30 days', vsBaseline(51, hist.map(h
 
 // --- Accuracy upgrades
 const low = Array.from({ length: 75 }, (_, i) => 850 + 15 * Math.sin(i / 2.2) + 4.5 * gauss()), lowTrue = rmssd(low);
-const at30 = ppgHrv(ppgBeats(low, 0.15, 30)), at60 = ppgHrv(ppgBeats(low, 0.15, 60));
+const at30 = ppgHrv(ppgBeats(low, 0.15, 30), { allowLowFps: true }), at60 = ppgHrv(ppgBeats(low, 0.15, 60));
 check('frame rate detected (30 vs 60 fps)', frameRate(ppgBeats(low.slice(0, 20), 0.15, 30)) === 30 && frameRate(ppgBeats(low.slice(0, 20), 0.15, 60)) === 60);
 check('60 fps reads low HRV closer to the truth than 30 fps', at30.ok && at60.ok && Math.abs(at60.rmssd - lowTrue) < Math.abs(at30.rmssd - lowTrue), `true ${lowTrue.toFixed(1)}: 30 fps ${at30.rmssd}, 60 fps ${at60.rmssd}`);
+// Audit B8: at 30 fps HRV is refused (it would read high), heart rate still given.
+{ const r30 = ppgHrv(ppgBeats(low, 0.15, 30));
+  check('HRV at 30 fps: refused, says why, still gives heart rate', !r30.ok && r30.lowFps && r30.bpm > 0 && /60 frames a second/.test(r30.reason), JSON.stringify(r30));
+  check('HRV at 60 fps: given', at60.ok);
+  check('HRV via best channel at 30 fps: refused too', !ppgBest(ppgBeats(low, 0.15, 30).map(s => ({ t: s.t, r: s.v, g: s.v })), ppgHrv).ok); }
 const both = ppgBeats(Array.from({ length: 30 }, () => 850)).map(s => ({ t: s.t, r: 255, g: s.v - 120 })); // red maxed out by the flash
 const pick = ppgBest(both);
 check('best channel: uses green when red is maxed out', pick.ok && pick.channel === 'g' && Math.abs(pick.bpm - 71) <= 2, `${pick.channel} ${pick.bpm}`);
 const rg = ppgBeats(Array.from({ length: 12 }, () => 850)).map(s => ({ t: s.t, r: s.v, g: s.v - 100 }));
 check('signal quality: steady pulse → good', signalQuality(rg).level === 'good', JSON.stringify(signalQuality(rg)));
 check('signal quality: big jumps → hold still', signalQuality(rg.map((s, i) => ({ ...s, r: s.r + (i % 40 < 20 ? 0 : 25) }))).level === 'noisy');
+check('signal quality: flat noise is never called a good pulse (40 tries)', Array.from({ length: 40 }, () => signalQuality(rg.map(s => ({ ...s, r: 200 + 0.05 * gauss() })))).every(q => q.level !== 'good'));
 check('signal quality: flat → too faint, press lighter', /lighter/.test(signalQuality(rg.map(s => ({ ...s, r: 200 + 0.05 * gauss() }))).tip));
 const V7 = [40, 50, 60].map((v, i) => ({ at: now - i * DAY - 1000, kind: 'hrv', ln: Math.log(v) }));
 check('7-day HRV average (geometric mean of RMSSD)', rollingHrv(V7, now).rmssd === 49.3 && rollingHrv(V7.slice(0, 2), now) === null);
