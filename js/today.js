@@ -22,6 +22,11 @@ export function nextStep(s) {
     kind: 'rehab-morning', eyebrow: 'Rehab · quick check', title: `How does your ${s.rehab.name.toLowerCase()} feel this morning?`,
     sub: 'Ten seconds. It tells QK whether yesterday\'s load was right.', cta: 'Check in',
   };
+  // A workout started today and not finished: pick it up (Everfit's Continue / Cancel).
+  if (s.inProgress) return {
+    kind: 'continue', eyebrow: 'Workout in progress', title: s.workout?.name || 'Today\'s workout',
+    sub: `${s.inProgress.done} of ${s.inProgress.total} sets done. Pick up where you left off.`, cta: 'Continue workout', secondary: 'End workout',
+  };
   if (s.readiness === 'recover' && !s.trainedToday) return s.rehab ? {
     kind: 'rehab', eyebrow: 'Recovery day', title: `Gentle rehab: ${s.rehab.name}`,
     sub: 'Your check-in says rest today. Your rehab exercises are light enough to keep going.', cta: 'Start rehab',
@@ -56,6 +61,6 @@ export function nextStep(s) {
   const nextDay = [1, 2, 3, 4, 5, 6, 7].map(d => (s.weekday + d) % 7).find(d => s.plan.days.includes(d));
   return {
     kind: 'rest', eyebrow: 'Rest day', title: 'Rest is part of the plan',
-    sub: `Next workout: ${DAY_NAMES[nextDay]}. A short calm session or a walk is all you need today.`, cta: 'Calm now', secondary: 'Train anyway',
+    sub: `Next workout: ${DAY_NAMES[nextDay]}. A short calm session or a walk is all you need today. Missed a day? Your next session waits for you.`, cta: 'Calm now', secondary: 'Train anyway',
   };
 }

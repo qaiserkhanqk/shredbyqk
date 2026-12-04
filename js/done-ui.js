@@ -16,9 +16,17 @@ export function initDone(c) {
   ctx = c;
   $('#doneClose').onclick = () => close();
   $('#doneShare').onclick = share;
+  $('#doneBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-feelr]');
+    if (b && rateCtx) { $('#feelSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return rateCtx.onRate?.(b.dataset.feelr); }
+    if (e.target.closest('#doneStretch') && rateCtx) { const go = rateCtx.onStretch; close(); go?.(); }
+  });
 }
 let after = null, last = null, lastR = null;
-function close() { $('#done').hidden = true; document.body.classList.remove('no-scroll'); const f = after; after = null; f?.(); }
+function close() {
+  const r = rateCtx; rateCtx = null; r?.onNote?.($('#doneNote')?.value || '');
+  $('#done').hidden = true; document.body.classList.remove('no-scroll'); const f = after; after = null; f?.();
+}
 
 /** Today's summary. Saves it once a day in S.workouts (small: one row per workout). */
 export function todaySummary(S, now = Date.now()) {
@@ -31,11 +39,13 @@ export function todaySummary(S, now = Date.now()) {
   return { ...w, milestones: ms, workoutsTotal: T.workouts, lifetimeKg: Math.round(T.kg), weekKg: Math.round(T.weeks[Object.keys(T.weeks).sort().pop()]?.kg || 0), monthKg: Math.round(T.months[monthKey(now)]?.kg || 0) };
 }
 
-/** Show the screen. then: what happens after "Continue" (the cool-down offer). */
-export function showDone({ then, replay = false } = {}) {
+/** Show the screen. then: what happens after "Continue". rate (after a workout): { stretch, onRate, onNote, onStretch }
+ *  puts "How was today's workout?", a note for QK and the cool-down on this one screen (Everfit-style, 2026-12-04). */
+let rateCtx = null;
+export function showDone({ then, replay = false, rate = null } = {}) {
   const S = ctx.S, w = todaySummary(S);
   if (!w) { then?.(); return false; }
-  after = then; last = w;
+  after = then; last = w; rateCtx = replay ? null : rate;
   if (!replay) {
     S.workouts ||= [];
     const row = { at: Date.now(), day: dayKey(Date.now()), kg: w.kg, sets: w.sets, reps: w.reps, prs: w.prs.length, minutes: w.minutes, number: w.number };
@@ -75,7 +85,13 @@ export function showDone({ then, replay = false } = {}) {
     ${r.month || r.life ? `<div class="done-tots">${cmp(r.month, 'This month', w.monthKg)}${cmp(r.life, 'Lifetime', w.lifetimeKg)}</div>` : ''}
     ${walk ? `<div class="done-walk"><span class="eyebrow">Walking</span><b>${esc(walk.headline)}</b>${walk.nextLine ? `<div class="bar" aria-hidden="true"><i style="width:${walk.progress.pct}%"></i></div><span class="muted small">${esc(walk.nextLine)}</span>` : ''}${walk.lines[0] ? `<span class="muted small">${esc(walk.lines[0])}</span>` : ''}</div>` : ''}
     ${r.next ? `<div class="done-teaser"><span class="eyebrow">Next time</span><b>${esc(r.next.replace(/^Next (up|session): /, ''))}</b></div>` : ''}
-    <p class="muted small done-next">This week: ${kgTxt(w.weekKg)} ${u} · lifetime: ${esc(w.lifetimeKg >= 10000 ? fmtKg(w.lifetimeKg) : `${kgTxt(w.lifetimeKg)} ${u}`)}</p>`;
+    <p class="muted small done-next">This week: ${kgTxt(w.weekKg)} ${u} · lifetime: ${esc(w.lifetimeKg >= 10000 ? fmtKg(w.lifetimeKg) : `${kgTxt(w.lifetimeKg)} ${u}`)}</p>
+    ${rateCtx ? `<div class="done-rate stack">
+      <span class="eyebrow">How was today's workout?</span>
+      <div class="seg" id="feelSeg">${[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']].map(([v, l]) => `<button type="button" data-feelr="${v}">${l}</button>`).join('')}</div>
+      <label class="field"><span class="small">A note for QK <span class="muted">(optional)</span></span><textarea id="doneNote" rows="2" maxlength="500" placeholder="e.g. left shoulder felt tight on bench"></textarea></label>
+      ${rateCtx.stretch ? `<button type="button" class="ghost" id="doneStretch">Cool-down stretch with QK · ${esc(rateCtx.stretch)}</button>` : ''}
+    </div>` : ''}`;
   $('#done').classList.toggle('big', !!big);
   $('#done').hidden = false; document.body.classList.add('no-scroll');
   $('#done').scrollTop = 0;

@@ -177,7 +177,7 @@ details[open] > summary::after { content: "–"; }
   display: flex; flex-direction: column; gap: 14px; animation: up .35s cubic-bezier(.2,.8,.2,1); }
 @keyframes up { from { transform: translateY(40px); } to { transform: none; } }
 .grab { width: 40px; height: 5px; border-radius: 99px; background: var(--line); margin: 0 auto 4px; }
-.sheet-back { position: sticky; top: 0; z-index: 2; align-self: flex-start; margin: -4px 0 4px; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-weight: 600; font-size: .9rem; font-family: inherit; cursor: pointer; }
+.sheet-back { position: sticky; top: -1px; z-index: 3; display: block; width: 100%; text-align: left; margin: -4px 0 4px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--text); font-weight: 600; font-size: .95rem; font-family: inherit; cursor: pointer; }
 #train.day-done #qkPlan { display: none; }
 .setup-fig { background: var(--surface-2); border-radius: var(--r-md); padding: 10px; }
 .setup-fig svg { width: 100%; height: auto; display: block; }
@@ -1749,3 +1749,18 @@ body::before { background: transparent; }
 .rh-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
 .rh-row + .rh-row { border-top: 1px solid var(--line); }
 .rh-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 0; color: var(--text); font: inherit; cursor: pointer; }
+/* Everfit-style Training (QK, 2026-12-04): the programme as one line, the workout overview, history, one finish screen */
+.prog-line { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 16px; border-radius: var(--r-lg, 18px); border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.prog-line > span:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.prog-line b { font-size: 1.05rem; }
+.chev { color: var(--muted); font-size: 1.3rem; line-height: 1; flex: none; }
+#qkPlan.in-ov { background: none; border: 0; padding: 0; box-shadow: none; }
+.ov-ready { padding: 12px; border-radius: var(--r-md, 14px); background: var(--surface-2); gap: 10px; }
+.ov-warm { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: var(--r-md, 14px); border: 1px solid var(--line); cursor: pointer; }
+.ov-warm input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--accent, currentColor); }
+.ov-warm > span { display: flex; flex-direction: column; gap: 2px; }
+#rsheetBody > #planStart { margin-top: 4px; }
+.wl-name { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; text-align: left; min-width: 0; }
+.wl-name .chev { font-size: 1.05rem; }
+.done-rate { gap: 10px; padding: 14px; border-radius: var(--r-md, 14px); background: var(--surface-2); text-align: left; }
+.done-rate textarea { width: 100%; font: inherit; font-size: 16px; }

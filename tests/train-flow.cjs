@@ -1,0 +1,82 @@
+// Training, Everfit-style (QK, 2026-12-04): one card and one programme line on the tab; Start opens a workout
+// overview (plan, optional "How are you today?", warm-up choice); the set list asks how a set felt only on a lift's
+// first and last set; tapping an exercise shows its history; Back returns to Training, which offers "Continue
+// workout" (also after the app is closed) or "End workout"; the finish is one screen with the rating and a note.
+// Run: node tests/train-flow.cjs   (E2E_BROWSER=chromium|firefox|webkit)
+const { launch, finishSignUp } = require('./browser.cjs');
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
+let fails = 0;
+const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + String(detail).slice(0, 300) : ''}`); if (!ok) fails++; };
+
+(async () => {
+  const b = await launch();
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
+  await c.route(/supabase\.co/, r => r.fulfill({ status: 200, body: '' }));
+  const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+  // Visible: rendered and not inside anything hidden (offsetParent is null for fixed overlays, so check rects).
+  const vis = s => p.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, s);
+  const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
+  const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
+  const tap = async sel => { await p.$eval(sel, el => el.scrollIntoView({ block: 'center' })); await p.click(sel); await p.waitForTimeout(350); };
+
+  await p.goto('https://shred.local/'); await p.waitForTimeout(800);
+  for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
+  // A fresh morning: no check-in yet, so the overview asks (optionally).
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.readiness = []; delete S.checkin; S.checkinLog = []; S.program = { id: 'strengthBuilder', start: Date.now(), blockStart: Date.now(), block: 1, log: [], days: 4 }; S.prefs.logMode = 'quick'; S.profile.pain = []; S.profile.equip = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700);
+  await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
+
+  check('Training: one workout card with Start, no exercise fold on it', await vis('#nextCard') && /Start/.test(await text('#nextBtn')) && !(await vis('#todayDetails')) && !(await vis('#qkPlan')));
+  check('Training: the programme is one line, not the list of every session', await vis('#progLine') && /sessions this week/.test(await text('#progLine')) && !(await vis('#train .hero-day')));
+  await tap('#progLine');
+  check('…the line opens the full week with every session', await vis('#rsheet .hero-day') && (await p.$$('#rsheet .hero-day')).length >= 2);
+  await tap('#rsheetBack');
+
+  await tap('#nextBtn');
+  check('Start opens the workout overview: today\'s exercises and minutes in one place', await vis('#rsheet #qkPlan') && (await p.$$('#rsheet #planRows .plan-row')).length > 0 && /min/.test(await text('#planMins')));
+  check('…"How are you today?" is on it, optional (3 questions), not a pop-up', await vis('#ovReady') && (await p.$$('#ovReady [data-rq]')).length === 9);
+  check('…the warm-up is a switch, on by default', await vis('#ovWarm') && await p.isChecked('#ovWarm'));
+  check('…one Start button at the bottom, and Log it for training done elsewhere', await vis('#rsheetBody > #planStart') && await vis('#rsheet [data-ovlog=log]'));
+  check('…and the camera coach, for training without a plan', await vis('#rsheet [data-ovcam]'));
+  await p.click('#ovWarm'); await p.waitForTimeout(150);
+  check('…turning the warm-up off is remembered', (await S()).prog?.skipDrills === true);
+  await tap('#rsheetBack');
+  check('closing the overview puts QK\'s plan back off the tab', !(await vis('#qkPlan')) && await p.evaluate(() => document.querySelector('#qkPlan').parentElement.id === 'qkHome'));
+
+  await tap('#nextBtn'); await tap('#planStart'); await p.waitForTimeout(400);
+  check('Start goes straight to the set list (no warm-up, no question pop-up)', await vis('#workout') && await vis('[data-wlex]') && await p.evaluate(() => document.querySelector('#rsheet').hidden));
+  check('…the skipped question is not asked again today', (await S()).checkin?.day === await p.evaluate(() => new Date().toDateString()));
+  check('the help line shows for a first workout', await vis('#wlHelp'));
+  const ex = await p.evaluate(() => [...document.querySelectorAll('[data-wlex]')].find(e => e.querySelectorAll('.wl-row').length >= 3)?.dataset.wlex); // set 2 must be a middle set
+  const row = n => `[data-wlex="${ex}"] .wl-row[data-wln="${n}"]`;
+  await tap(`${row(1)} [data-wltick]`);
+  check('first set of a new lift: "How did it feel?" (it sets the working weight)', await vis(`${row(1)} .wl-feel`));
+  await tap(`${row(1)} [data-wlfeel="2.5"]`);
+  await tap(`${row(2)} [data-wltick]`);
+  check('a middle set: no feel question', !(await p.$(`[data-wlex="${ex}"] .wl-feel`)));
+  await tap(`[data-wlex="${ex}"] [data-wlhist]`);
+  check('tapping the exercise name shows its history and best set', await p.evaluate(() => !document.querySelector('#rsheet').hidden) && /history/i.test(await text('#rsheetBody')) && /Best set/.test(await text('#rsheetBody')), await text('#rsheetBody') + ' / ' + ex);
+  await tap('#rsheetBack');
+
+  await tap('#wlBack');
+  check('Back from the workout goes to Training', await p.evaluate(() => document.querySelector('#train').classList.contains('on')));
+  check('…which now says Continue workout, with End workout', /Continue workout/.test(await text('#nextBtn')) && /End workout/.test(await text('#nextAlt')) && /2 of \d+ sets done/.test(await text('#nextSub')), await text('#nextCard'));
+  await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  check('closing the app keeps the workout: still Continue workout after a reload', /Continue workout/.test(await text('#nextBtn')));
+  await tap('#nextBtn');
+  check('Continue reopens the set list with the ticked sets', await vis('#workout') && (await p.$$(`[data-wlex="${ex}"] .wl-row.done`)).length === 2);
+  await tap('#wlBack');
+
+  await tap('#nextAlt'); await p.waitForTimeout(600);
+  check('End workout: one finish screen with the rating, a note for QK and the cool-down', await vis('#done') && await vis('#done #feelSeg') && await vis('#doneNote') && await vis('#doneStretch'));
+  await p.click('#done [data-feelr=right]'); await p.fill('#doneNote', 'Left shoulder a bit tight on the last set'); await p.click('#doneClose'); await p.waitForTimeout(400);
+  const s = await S();
+  check('…the rating and the note are saved for QK', s.feels?.slice(-1)[0]?.rating === 'right' && /shoulder/.test(s.workoutNotes?.slice(-1)[0]?.text || ''), JSON.stringify({ f: s.feels, n: s.workoutNotes }));
+  check('…the workout is closed: no Continue, and no second sheet afterwards', s.wl?.done === true && !/Continue/.test(await text('#nextBtn')) && await p.evaluate(() => document.querySelector('#rsheet').hidden));
+  check('no page errors', !errs.length, errs.join(' | '));
+  await b.close();
+  console.log(fails ? `train-flow: ${fails} FAILED` : 'train-flow: all pass'); process.exit(fails ? 1 : 0);
+})();
