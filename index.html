@@ -618,6 +618,15 @@
   </section>
 
   <!-- PROGRESS -->
+  <section class="screen" id="workout">
+    <button type="button" class="back" id="wlBack">‹ Today</button>
+    <div class="page-head"><div><span class="eyebrow" id="wlEyebrow">Today's workout</span><h1 class="display h1" id="wlTitle">Workout</h1></div></div>
+    <div class="wl-stats"><span><b id="wlDone">0/0</b> sets</span><span><b id="wlVol">0</b> <span id="wlVolU">kg</span> volume</span><span><b id="wlTime">0:00</b> time</span><button type="button" class="linkbtn" id="wlRestToggle">Rest timer: on</button></div>
+    <p class="muted small" style="margin:0">Weights are filled in from your plan. Tap ✓ when a set is done. Tap a ticked set to undo it. Do the sets in any order.</p>
+    <div class="wl-rest" id="wlRest" hidden><span>Rest</span><b id="wlRestT">1:30</b><button type="button" class="linkbtn" id="wlRestAdd">+15 s</button><button type="button" class="linkbtn" id="wlRestSkip">Skip</button></div>
+    <div id="wlList" class="stack"></div>
+    <button class="cta" type="button" id="wlFinish">Finish workout</button>
+  </section>
   <section class="screen" id="progress">
     <div class="page-head"><div><span class="eyebrow" id="youName">You</span><h1 class="display h1">Your progress</h1></div></div>
     <div class="card stack" id="scenCard" hidden></div>

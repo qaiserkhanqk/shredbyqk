@@ -67,6 +67,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
       if (done) return; done = true; stopAll();
       if (r === undefined) { ov.hidden = true; resolve(null); }
       else if (r.ok) { r = showResult(mode, r); $('#mDone').onclick = () => { ov.hidden = true; saveValidation(mode, r); resolve(r); }; }
+      else if (r.lowFps) { $('#mStatus').textContent = r.reason; $('#mRetry').hidden = true; } // retrying won't speed the camera up
       else { $('#mStatus').textContent = r.reason; $('#mRetry').hidden = false; $('#mRetry').onclick = () => { ov.hidden = true; measureCamera({ mode, title }).then(resolve); }; }
     };
     const retryLater = msg => {
@@ -215,7 +216,7 @@ function showResult(mode, r) {
   $('#mValue').textContent = hrv ? `${r.rmssd} ms` : `${r.bpm} bpm`;
   $('#mWhat').textContent = hrv
     ? `HRV (RMSSD), heart rate ${r.bpm} bpm. ${r.corrected ? `Corrected using ${fit.n} chest-strap comparisons (camera read ${r.raw} ms).` : 'A phone camera reads HRV a little high, so Shred only compares it with your own readings.'}`
-    : 'Heart rate from your fingertip. Phone readings are usually within a few beats of a medical monitor.';
+    : 'Heart rate from your fingertip, about ±3 bpm sitting still (working figure from published phone studies, not yet tested for this app).';
   const val = !!ctx.S.validation?.on && r.source !== 'taps';
   $('#mRef').hidden = !val; $('#mRefVal').value = '';
   $('#mRefLbl').textContent = hrv ? 'Chest strap HRV (RMSSD, ms) for the same minute' : 'Chest strap heart rate (bpm) right now';

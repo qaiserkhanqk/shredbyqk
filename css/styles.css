@@ -1598,6 +1598,36 @@ body.ex-open #exArea, body.unfold #exArea { display: block; }
 .scen-banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px; background: var(--z3); color: #111; font-size: .82rem; }
 .scen-banner .linkbtn { color: #111; text-decoration: underline; }
 
+/* Workout list (js/worklog.js): today's whole session, one row per set */
+.wl-stats { display: flex; gap: 14px; flex-wrap: wrap; font: 600 .82rem var(--f-data); color: var(--muted); }
+.wl-stats b { color: var(--text); }
+.wl-ex { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 16px; background: var(--surface-2); }
+.wl-ex.complete { opacity: .78; }
+.wl-exhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.wl-exhead b { font-size: 1rem; }
+.wl-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.wl-tools button { font-size: .78rem; padding: 6px 10px; }
+.wl-grid { display: grid; grid-template-columns: 34px 1fr 64px 52px 44px; gap: 6px; align-items: center; }
+.wl-grid.head { font: 700 .7rem var(--f-data); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.wl-grid input { width: 100%; min-width: 0; box-sizing: border-box; text-align: center; font: 700 .95rem var(--f-data); padding: 8px 2px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.25)); background: var(--surface); color: var(--text); }
+.wl-grid .prev { font: 600 .8rem var(--f-data); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-grid .n { font: 700 .9rem var(--f-data); text-align: center; }
+.wl-tick { width: 40px; height: 36px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.25)); background: var(--surface); color: var(--muted); font-size: 1.1rem; cursor: pointer; }
+.wl-row.done .wl-tick { background: var(--ok, #2f9e6b); border-color: transparent; color: #fff; }
+.wl-row.done input { border-color: transparent; background: transparent; }
+.wl-feel { grid-column: 1 / -1; display: flex; gap: 4px; align-items: center; font-size: .78rem; color: var(--muted); }
+.wl-feel button { border: 0; border-radius: 99px; padding: 4px 9px; background: var(--surface); color: var(--muted); font: 700 .74rem var(--f-data); cursor: pointer; }
+.wl-feel button.on { background: var(--text); color: var(--surface); }
+.wl-add { align-self: flex-start; font-size: .8rem; }
+.wl-rest { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.wl-rest[hidden] { display: none; }
+.wl-rest b { font: 800 1.2rem var(--f-data); margin-right: auto; }
+/* "Log this meal" card: each food can be changed before adding (js/food.js mealStep / mealEditFull) */
+.meal-item { gap: 8px; }
+.meal-item .food-hit { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.meal-step { display: flex; align-items: center; gap: 6px; }
+.meal-step .ql-step { width: 34px; height: 34px; font-size: 1.1rem; }
+.meal-step .data { min-width: 44px; text-align: center; }
 /* Daily name of Allah card on Home (js/dailyname.js). Tokens only, so it follows whichever theme is live. */
 .faith-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
 .faith-card[hidden] { display: none; }

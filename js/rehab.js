@@ -1104,6 +1104,46 @@ export function needsReview(cond, plan) {
 /** Quota (planned-activity) progression: always for some programmes, and for back, neck and upper-back pain lasting over 3 months. */
 export const isQuota = (cond, plan = {}) => cond?.progression === 'quota' || (!!cond?.quotaOk && (plan.progression === 'quota' || plan.consult?.duration === 'persistent'));
 /** After surgery or a fracture, the surgeon's plan sets the phases. 'always' = the programme is only for after surgery. */
+// ---------------- Test gates ----------------
+// Some movement and strength checks load a healing joint hard (a maximum hop, a maximum knee bend, a straight-arm
+// raise). They stay hidden until the phase and the time since surgery or injury allow them. Source: the rehab
+// evidence review of 2026-12-04 (docs/rehab-evidence/), checked against published post-operative protocols
+// (HSS, MOON, Mass General Brigham, Aspetar). Working values for clinician review, not a substitute for the
+// surgeon's own limits. minPhase is 0-based (0 = the first phase).
+const HOPS = ['hop', 'hopSingle', 'hopTriple', 'hopCrossover', 'hopTimed6m', 'sideHop', 'figure8Hop'];
+const gate = (ids, g) => Object.fromEntries(ids.map(id => [id, g]));
+export const TEST_GATES = {
+  acl: { ...gate(HOPS, { minPhase: 2, minWeeks: 12 }), landingFPPA: { minPhase: 2, minWeeks: 12 } },
+  pcl: { ...gate(HOPS, { minPhase: 2, minWeeks: 16 }), kneeFlexion: { minPhase: 1, minWeeks: 6 } },
+  postMeniscusRepair: { ...gate(HOPS, { minWeeks: 16 }), kneeFlexion: { minWeeks: 6 } },
+  postTKR: gate(['chairStand30', 'slSitToStand', 'stepDown30', ...HOPS], { minWeeks: 6 }),
+  postTHR: gate(['chairStand30', 'slSitToStand', 'stepDown30', ...HOPS], { minWeeks: 6 }),
+  postCuffRepair: { shoulderFlexion: { minWeeks: 6 }, shoulderAbduction: { minWeeks: 6 }, armHold: { minWeeks: 12 } },
+  postAnkleFracture: { ...gate(['ankleDorsiflexion', 'kneeToWall', 'calfRaiseEndurance', 'calfRaiseCount', 'slBalance', 'slBalanceEC', 'starReach'], { minPhase: 1, minWeeks: 8 }), ...gate(HOPS, { minPhase: 2, minWeeks: 16 }) },
+  shoulderInstability: { shoulderAbduction: { minPhase: 1 }, armHold: { minPhase: 1 } },
+  acJoint: { shoulderFlexion: { minPhase: 1 }, shoulderAbduction: { minPhase: 1 }, armHold: { minPhase: 1 } },
+  calfStrain: { calfRaiseEndurance: { minPhase: 1 }, calfRaiseCount: { minPhase: 1 } },
+  achilles: gate(HOPS, { minPhase: 2 }),
+  achillesInsertional: gate(HOPS, { minPhase: 2 }),
+  ankleSprain: gate(HOPS, { minPhase: 1 }),
+};
+/**
+ * Can this check be offered now? { ok, why?, cap? }. cap = the surgeon's knee-bend limit in degrees, shown as "stop at".
+ * Any hop after surgery waits at least 12 weeks even where no gate is listed.
+ */
+export function testGate(cond, testId, plan = {}, now = Date.now()) {
+  if (!cond) return { ok: true };
+  let g = TEST_GATES[cond.id]?.[testId];
+  if (!g && cond.postOp && HOPS.includes(testId) && (plan.surgeryAt != null || cond.surgeonLed === 'always')) g = { minWeeks: 12 };
+  const cap = testId === 'kneeFlexion' ? plan.restrictions?.fields?.flexionLimitDeg : undefined;
+  if (!g) return { ok: true, ...(cap ? { cap } : {}) };
+  const from = plan.surgeryAt ?? plan.injuryAt ?? plan.startedAt ?? now, weeks = (now - from) / (7 * DAY), phase = plan.phase || 0;
+  const needPhase = g.minPhase != null && phase < g.minPhase, needWeeks = g.minWeeks != null && weeks < g.minWeeks;
+  if (!needPhase && !needWeeks) return { ok: true, ...(cap ? { cap } : {}) };
+  const when = [needPhase ? `phase ${g.minPhase + 1}` : '', needWeeks ? `${g.minWeeks} weeks after ${plan.surgeryAt != null ? 'surgery' : plan.injuryAt != null ? 'the injury' : 'you started'}` : ''].filter(Boolean).join(' and ');
+  return { ok: false, why: `Not yet: this check loads the joint hard. It opens at ${when}, or earlier only if your surgeon or physio clears it.` };
+}
+
 export const isSurgeonLed = (cond, plan = {}) => cond?.surgeonLed === 'always' || (!!cond?.surgeonLed && (!!plan.postOp || plan.surgeryAt != null));
 
 /** Latest reading per side of a strength-channel check. dyn_* checks only count readings a clinician entered. */

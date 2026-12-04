@@ -2,6 +2,7 @@ import { listen as listenOnce, listening, stopListening, canListen } from './lis
 import * as store from './store.js';
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
 import * as personal from './personal.js';
+import * as WL from './worklog.js';
 import * as memory from './memory.js';
 import * as care from './care.js';
 import { parse as parseVoice } from './voicecmd.js';
@@ -16,11 +17,12 @@ import { analyseJumps, jumpReadiness } from './jump.js';
 import { analyseSingleLegSquat } from './kneetest.js';
 import { BarTracker, estimate1RM, velocityZone } from './vbt.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps } from './measure.js';
-import { selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult } from './rehab.js';
+import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
+import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult } from './rehab.js';
 import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
   screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
 import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
-import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange } from './assess.js';
+import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand } from './assess.js';
 import { ROM_TESTS, runRomTest } from './rom.js';
 import { readiness, recommendToday, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { cueList, saveClip, getClip, deleteClip, listClipIds, startRecording, exportClips } from './studio.js';
@@ -936,7 +938,12 @@ function formFrame(px, ctx, t) {
   // Bar speed: scale from the plate (if calibrated) or, for standing lifts, from the lifter's height.
   if (vbtOn()) {
     if (!live.mPerPx && live.standFrames.length < 20) { live.standFrames.push({ px }); if (live.standFrames.length === 20 && STANDING_LIFTS.includes(ex.patternKey)) live.mPerPx = scaleFromHeight(live.standFrames, (S.profile.heightCm || 0) / 100); }
-    const p = ex.patternKey === 'squat' ? { y: (px[11].y + px[12].y) / 2 } : raw.s.wr;
+    let p = null;
+    if (live.plate) { // after calibration the plate itself is followed (js/platetrack.js), not a body point
+      const img = grabGray(live.plateF), r = img && live.plate.track(img);
+      if (r?.ok) { p = { y: r.y * live.plateF }; live.plateLost = 0; ctx.save(); ctx.strokeStyle = '#9FD0B6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(r.x * live.plateF, p.y, live.plateR, 0, 2 * Math.PI); ctx.stroke(); ctx.restore(); }
+      else if (++live.plateLost === 15) { $('#status').textContent = 'Plate out of sight: bar speed paused. Keep the plate side-on to the camera.'; setTimeout(() => live && ($('#status').textContent = ''), 3000); }
+    } else p = ex.patternKey === 'squat' ? { y: (px[11].y + px[12].y) / 2 } : raw.s.wr;
     if (p) bar.push(t, p.y, live.mPerPx);
   }
   // Holds (plank): time in position, and time in GOOD position, instead of reps.
@@ -986,7 +993,7 @@ function formFrame(px, ctx, t) {
       $('#cleanCt').textContent = `${engine.goodReps} clean`;
       $('#vlKnob').style.left = Math.min(100, ev.vl / .5 * 100) + '%';
       $('#vlTxt').textContent = ev.vl < .1 ? 'fresh' : ev.vl < .25 ? `−${Math.round(ev.vl * 100)}%` : `−${Math.round(ev.vl * 100)}% · near failure`;
-      if (vbtOn() && live.mPerPx) { const v = bar.closeRep(); if (v) { live.lastV = v; $('#vlTxt').textContent = `${v.mcv.toFixed(2)} m/s`; } }
+      if (vbtOn() && live.mPerPx) { const v = bar.closeRep(); if (v) { live.lastV = v; $('#vlTxt').textContent = `${v.mcv.toFixed(2)} m/s ${live.plate ? '±0.05' : '(est.)'}`; } }
     }
     if (quiet) continue; // replaying the reps seen while recognising the exercise: count them, don't re-coach
     if (ev.faults.length && ev.type !== 'rep') flagged = true;
@@ -1894,14 +1901,18 @@ function startFlow() {
 }
 function beginFlow(ids) {
   flow = { items: ids }; voiceListen(true);
+  if (quickMode()) { say(`Let's go. ${ids.length} exercises today. Your weights are filled in. Tick each set as you finish it.`, { id: 'flow_start', priority: 'high' }); return openWorkLog(ids); }
   say(`Let's go. ${flow.items.length} exercises today. I'll take you through every set.`, { id: 'flow_start', priority: 'high' });
   nextInFlow(true);
 }
-function nextInFlow(first) {
+function nextInFlow(first, finish) {
   if (!flow) return;
   const k = flowNextId();
   stopRest(); $('#summary').hidden = true; $('#flowNext').hidden = true;
-  if (!k) {
+  // Workout list on: after a camera set or a coached exercise, go back to the list (the list finishes the workout).
+  if (!finish && wl && wl.day === todayKey() && quickMode()) { $('#setup').hidden = true; tab('workout'); return renderWorkLog(); }
+  if (!k || finish) return finishFlow();
+  function finishFlow() {
     const trained = flow.items; flow = null; voiceListen(false); keepAwake(false); tab('today'); renderToday();
     if (showDone({ then: () => cooldownOffer(trained) })) return;
     say('Workout done. Every set is logged and your next session is already planned. Cool-down stretch? Six minutes.', { id: 'flow_done', priority: 'high' });
@@ -2587,13 +2598,36 @@ $('#rsheetBody').addEventListener('click', e => {
 });
 $('#rsheetBody').addEventListener('click', e => {
   const st = e.target.closest('[data-progstart]'), sp = e.target.closest('[data-progstop]');
-  if (st) {
-    const sid = st.dataset.progstart, d0 = programById(sid), nd = freq.canAdapt(d0) ? startDays(d0) : undefined;
-    S.program = { id: sid, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(nd ? { days: nd } : {}) };
-    if (nd && S.plan && S.plan.days.length !== nd) { S.plan.days = freq.fitWeekdays(S.plan.days, nd); S.profile.weeklyGoal = nd; }
-    persist(); closeSheet(); renderPrograms(); renderToday(); const p = activeProgram(); toast(`${p.name} started. Day 1 is on your Today screen.`); say(`${p.name}. Let's go. Day one is ready on your Today screen.`, { priority: 'high' }); }
-  if (sp) { S.program = null; persist(); closeSheet(); renderPrograms(); renderToday(); toast('Program stopped.'); }
+  if (st) { const sid = st.dataset.progstart; if (S.program?.id && S.program.id !== sid && WL.lockState(S.program).locked) return monthLock(() => startProgram(sid)); return startProgram(sid); }
+  if (sp) { if (WL.lockState(S.program).locked) return monthLock(stopProgram, true); stopProgram(); }
 });
+function startProgram(sid) {
+  const d0 = programById(sid), nd = freq.canAdapt(d0) ? startDays(d0) : undefined;
+  S.program = { id: sid, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(nd ? { days: nd } : {}) };
+  if (nd && S.plan && S.plan.days.length !== nd) { S.plan.days = freq.fitWeekdays(S.plan.days, nd); S.profile.weeklyGoal = nd; }
+  persist(); closeSheet(); renderPrograms(); renderToday(); const p = activeProgram(); toast(`${p.name} started. Day 1 is on your Today screen.`); say(`${p.name}. Let's go. Day one is ready on your Today screen.`, { priority: 'high' });
+}
+function stopProgram() { S.program = null; persist(); closeSheet(); renderPrograms(); renderToday(); toast('Program stopped.'); }
+
+// The month lock: a programme runs for 4 weeks so progress is measured on the same lifts. Changing early asks why.
+// Pain or missing equipment: swap the exercise and keep the month. Too hard: QK already lightens weights from how sets feel.
+function monthLock(proceed, stopping) {
+  const l = WL.lockState(S.program), p = activeProgram();
+  openSheet(`<div><span class="eyebrow">Week ${l.week} of 4 · ${l.daysLeft} days left</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${stopping ? 'Stop' : 'Change'} ${esc(p?.name || 'your programme')}?</h2></div>
+    <p class="muted small" style="margin:0">QK measures progress on the same exercises for 4 weeks. Changing now starts that over. What's the reason?</p>
+    <div class="swap-list">${WL.CHANGE_REASONS.map(r => `<button type="button" class="ghost" data-lockwhy="${r.key}"><b>${esc(r.label)}</b></button>`).join('')}</div>
+    <button type="button" class="ghost" id="lockKeep">Keep my programme</button>`);
+  $('#rsheetBody').onclick = e => {
+    if (e.target.id === 'lockKeep') { $('#rsheetBody').onclick = null; return closeSheet(); }
+    const b = e.target.closest('[data-lockwhy]'); if (!b) return;
+    const why = b.dataset.lockwhy, act = WL.reasonAction(why);
+    (S.prog ||= {}).changeLog ||= []; S.prog.changeLog.push({ at: Date.now(), from: S.program?.id, why, act }); persist();
+    $('#rsheetBody').onclick = null;
+    if (act === 'swap') { closeSheet(); return toast(why === 'pain' ? 'Keep the programme: on the day, tap "This hurts" or Swap on that exercise. QK picks one for the same muscles.' : 'Keep the programme: tap Swap on any exercise you can\'t do and QK picks one for the same muscles with your equipment.'); }
+    if (act === 'ease') { closeSheet(); return toast('Keep the programme: tap Hard or Max after a set and QK lowers the weight. Answer "rough" in the check-in for a lighter day.'); }
+    closeSheet(); proceed();
+  };
+}
 
 /* ---------- Progress ---------- */
 function lineChart(vals, { min, max, suffix = '', labels, marks }) {
@@ -2696,11 +2730,20 @@ function renderVBT(ex, reps) {
   $('#vbtTable').innerHTML = `<span>Mean speed, first rep</span><span>${vr[0].mcv.toFixed(2)} m/s</span><span>Peak speed</span><span>${Math.max(...vr.map(r => r.peak)).toFixed(2)} m/s</span>
     <span>Bar travel</span><span>${Math.round(vr[0].romM * 100)} cm</span><span>Speed loss in the set</span><span class="${loss >= .3 ? 'hot' : ''}">${Math.round(loss * 100)}%</span>
     ${e ? `<span>Estimated 1-rep max</span><span class="${e.reliable ? 'ok' : 'hot'}">${Math.round(e.e1rm)} kg${e.reliable ? '' : ' (rough)'}</span>` : ''}`;
-  $('#vbtNote').textContent = (live?.mPerPx && live.calibrated ? 'Calibrated with the plate. ' : 'Scaled from your height (±5%). Calibrate with the plate for exact speed. ')
+  $('#vbtNote').textContent = (live?.plate ? 'Bar speed followed from the plate: about ±0.05 m/s (working figure, not yet tested against a lab sensor). ' : live?.mPerPx && live.calibrated ? 'Scaled from the plate, speed from your body (estimate). ' : 'Estimate: scaled from your height (±5%) and your body, not the bar. Calibrate with the plate for bar speed. ')
     + (e ? (e.reliable ? '' : 'Log sets at 3+ different weights, at least 20% apart, for a reliable 1-rep max.') : load ? 'Log this lift at another weight to estimate your 1-rep max.' : 'Enter the weight before a set to build your load–speed profile.');
 }
 
 /* ---------- Plate calibration: tap the top and bottom edge of a 45 cm plate ---------- */
+const plateCanvas = document.createElement('canvas');
+/** The current camera frame as grey pixels, scaled down by f (for the plate tracker). */
+function grabGray(f) {
+  const v = $('#video'), w = Math.floor(v.videoWidth / f), h = Math.floor(v.videoHeight / f);
+  if (!w || !h) return null;
+  if (plateCanvas.width !== w || plateCanvas.height !== h) { plateCanvas.width = w; plateCanvas.height = h; }
+  const c = plateCanvas.getContext('2d', { willReadFrequently: true }); c.drawImage(v, 0, 0, w, h);
+  return toGray(c.getImageData(0, 0, w, h).data, w, h, 1);
+}
 $('#calBtn').onclick = () => {
   if (!live) return; live.calPts = []; $('#viewport').classList.add('calibrating');
   $('#status').textContent = 'Tap the TOP edge of a 45 cm plate';
@@ -2721,11 +2764,14 @@ $('#viewport').addEventListener('click', e => {
   let x = e.clientX - r.left; if ($('#viewport').classList.contains('mirror')) x = r.width - x; // undo the selfie mirror
   live.calPts.push({ x: (x - ox) / k, y: (e.clientY - r.top - oy) / k });
   if (live.calPts.length === 1) { $('#status').textContent = 'Now tap the BOTTOM edge of the same plate'; return; }
-  const s = scaleFromPlate(live.calPts[0], live.calPts[1]);
+  const s = scaleFromPlate(live.calPts[0], live.calPts[1]), pl = plateFromTaps(live.calPts[0], live.calPts[1]);
   live.calPts = null; $('#viewport').classList.remove('calibrating');
   if (!s) { $('#status').textContent = 'Those points were too close. Tap Calibrate and try again.'; setTimeout(() => live && ($('#status').textContent = ''), 2500); return; }
   live.mPerPx = s; live.calibrated = true; bar.reset();
-  $('#status').textContent = 'Calibrated. Bar speed is now exact.'; setTimeout(() => live && ($('#status').textContent = ''), 3000);
+  // Follow the plate from now on. Work on a smaller copy of the frame (plate about 22 px across the radius) for speed.
+  if (pl) { live.plateF = Math.max(1, pl.r / 22); live.plateR = pl.r; live.plateLost = 0; const img = grabGray(live.plateF);
+    live.plate = img ? new PlateTracker(img, { x: pl.x / live.plateF, y: pl.y / live.plateF, r: pl.r / live.plateF }) : null; }
+  $('#status').textContent = live.plate ? 'Plate found. Bar speed now follows the plate.' : 'Scale set from the plate.'; setTimeout(() => live && ($('#status').textContent = ''), 3000);
 });
 
 /* ---------- Daily posture fix on Home (js/posturefix.js) ---------- */
@@ -3051,12 +3097,12 @@ function renderRehabDashboard() {
   const pending = p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3);
   const review = needsReview(c, p), due = Date.now() >= nextReassess(p);
   const latest = id => [...p.tests].reverse().find(t => t.test === id);
-  const testRow = id => { const d = ROM_TESTS[id], t = latest(id); const v = t ? (t.value != null ? `${t.value}${d.unit === '°' ? '°' : ' ' + d.unit}${t.side ? ` (${sideWord(t.side)})` : ''}` : `L ${t.L ?? '–'} · R ${t.R ?? '–'}`) + (t.method === 'sensor' ? ' · phone on limb' : ' · camera') : 'not tested'; return `<div class="row"><div><b class="small">${esc(d.name)}</b><br><span class="muted small">${esc(v)} · typical ${esc(d.norm)}</span></div><button type="button" class="ghost" data-romtest="${id}">Test</button></div>`; };
+  const testRow = id => { const d = ROM_TESTS[id], t = latest(id); const v = t ? (t.value != null ? `${t.value}${d.unit === '°' ? '°' : ' ' + d.unit}${t.side ? ` (${sideWord(t.side)})` : ''}` : `L ${t.L ?? '–'} · R ${t.R ?? '–'}`) + (t.method === 'sensor' ? ' · phone on limb' : ' · camera') + (errorBand(id, t.method) ? ` · ±${errorBand(id, t.method)}° working margin` : '') : 'not tested'; const gt = testGate(c, id, p); return `<div class="row"><div><b class="small">${esc(d.name)}</b><br><span class="muted small">${esc(v)} · typical ${esc(d.norm)}${gt.cap ? ` · stop at ${gt.cap}° (your surgeon's limit)` : ''}</span>${gt.ok ? '' : `<br><span class="muted small">${esc(gt.why)}</span>`}</div>${gt.ok ? `<button type="button" class="ghost" data-romtest="${id}">Test</button>` : '<span class="muted small">Later</span>'}</div>`; };
   const painSeries = checkinDays(p.checkins).slice(-12).map(k => k.during), psfsSeries = p.psfs.map(x => x.score);
   const strIds = [...new Set([...checksFor(c), ...strengthFor(c.area)])].filter(id => STRENGTH_TESTS[id]), strSum = strengthSummary(p.strength || [], p.injured);
   const oneVal = id => [...(p.strength || [])].reverse().find(r => r.test === id && r.value != null);
   const selfChecks = selfChecksFor(c, p.phase, p), clinChecks = clinicianChecksFor(c, p.phase, p);
-  const strRow = id => { const x = strSum.find(y => y.test === id), t = STRENGTH_TESTS[id]; return `<div class="row"><div><b class="small">${esc(t.name)}</b><br><span class="muted small">${t.sides === false ? (oneVal(id) ? `${oneVal(id).value} ${t.unit}` : 'not entered') : x ? `L ${x.latest.L ?? '–'} · R ${x.latest.R ?? '–'} ${t.unit}${x.lsi != null ? ` · ${sideWord(x.weaker)} side ${x.lsi}% of the other` : ''}` : 'not tested'}</span></div><button type="button" class="ghost" data-strength="${id}">Test</button></div>`; };
+  const strRow = id => { const x = strSum.find(y => y.test === id), t = STRENGTH_TESTS[id]; return `<div class="row"><div><b class="small">${esc(t.name)}</b><br><span class="muted small">${t.sides === false ? (oneVal(id) ? `${oneVal(id).value} ${t.unit}` : 'not entered') : x ? `L ${x.latest.L ?? '–'} · R ${x.latest.R ?? '–'} ${t.unit}${x.lsi != null ? ` · ${sideWord(x.weaker)} side ${x.lsi}% of the other` : ''}` : 'not tested'}</span>${testGate(c, id, p).ok ? '' : `<br><span class="muted small">${esc(testGate(c, id, p).why)}</span>`}</div>${testGate(c, id, p).ok ? `<button type="button" class="ghost" data-strength="${id}">Test</button>` : '<span class="muted small">Later</span>'}</div>`; };
   const dynRows = strSum.filter(x => x.method === 'dynamometer');
   const sane = (p.sane || []).slice(-1)[0], groc = (p.groc || []).slice(-1)[0];
   const level = p.consult ? LEVEL_NAME[p.consult.irritability] : (p.doseLevel === 'gentle' ? 'Gentle start' : 'Standard start');
@@ -3124,6 +3170,7 @@ function renderRehabDashboard() {
 
 // Strength checks: reps the person counts, or holds the app times. One side at a time.
 function openStrength(id) {
+  { const rp = S.rehab?.active, g = rp && COND[rp.cond] ? testGate(COND[rp.cond], id, rp) : { ok: true }; if (!g.ok) return toast(g.why); }
   const t = STRENGTH_TESTS[id], p = plan();
   let side = p.injured || 'L', timer = null, startAt = 0, secs = 0;
   openSheet(`<div><span class="eyebrow">Strength check</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(t.name)}</h2></div>
@@ -3344,6 +3391,7 @@ function openReport() {
 // 8. Camera measurement tests. For a one-sided injury, the person states which side is being tested,
 // because only the injured side's results can pass a phase check.
 function startRomTest(id, { camera = false } = {}) {
+  { const rp = S.rehab?.active, g = rp && COND[rp.cond] ? testGate(COND[rp.cond], id, rp) : { ok: true }; if (!g.ok) return toast(g.why); }
   const d = ROM_TESTS[id], p = plan(), sensor = !!SENSOR_TESTS[id] && !camera;
   const askSide = !d.bothSides && (d.chooseSide || !!p?.injured);
   let side = p?.injured || 'L';
@@ -4336,6 +4384,131 @@ function qlRest(secs, then) {
   // At zero it waits for a tap rather than moving on by itself.
   qlTimer = setInterval(() => { left--; if (left <= 0) { clearInterval(qlTimer); qlTimer = null; $('#qlRestT').textContent = 'Ready'; $('#qlRestSkip').textContent = 'Go'; say('Rest over. Go when you\'re ready.', { priority: 'high' }); return; } draw(); if (left === 10) say('Ten seconds.', { priority: 'low' }); }, 1000);
 }
+
+/* ---------- Workout list: today's whole session on one screen (Hevy / Everfit style) ---------- */
+// Every exercise and set row is visible. Weights come from QK's plan; ✓ logs a set, tapping it again undoes it.
+// Sets go in any order, can be edited after logging, and the camera form check is an option per exercise.
+let wl = null, wlTimer = null, wlClock = null;
+const wlLoggable = k => {
+  const it = LIB[k]; if (!it) return false;
+  const item = (dayItems() || []).find(x => x[0] === k), cls = prog.liftClass(it);
+  const timed = item && /s$|min|m$|km|rounds/.test(String(item[2])) || it.kind === 'run' || it.kind === 'hyrox';
+  return !timed && !isHoldId(k) && !['hold', 'intervals', 'stopwatch'].includes(coachOf(it)) && (!!cls || !!exFor(k) || (it.kind || 'gym') === 'gym');
+};
+function wlPlan(k) {
+  const cls = prog.liftClass(LIB[k]), r = cls ? rxFor(k) : null, sc = programScheme(k), bw = !cls ? personal.bwTarget(S.sessions, k, sc) : null;
+  return { sets: plannedSets(k), kg: cls ? (r?.kg ?? qlStartKg(k)) : null, reps: sc?.lo ?? r?.reps ?? bw?.reps ?? 8, cls };
+}
+const wlFirstTime = k => !!prog.liftClass(LIB[k]) && !S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && new Date(s.at).toDateString() !== todayKey());
+function openWorkLog(ids) {
+  if (!wl || wl.day !== todayKey()) wl = { day: todayKey(), start: Date.now(), extra: {}, edit: {}, next: {}, feel: null };
+  wl.ids = ids; tab('workout'); renderWorkLog(); keepAwake?.(true);
+  clearInterval(wlClock); wlClock = setInterval(() => { if (!$('#workout').classList.contains('on')) return; const s = Math.floor((Date.now() - wl.start) / 1000); $('#wlTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+}
+function renderWorkLog() {
+  if (!wl) return;
+  const u = unit(), show = kg => (kg == null ? '' : +prog.toUnit(kg, u).toFixed(2));
+  const exs = wl.ids.filter(k => LIB[k]).map(k => {
+    const plan = wlPlan(k), e = WL.exerciseRows(S.sessions, k, plan, { extra: wl.extra[k] || 0, nextKg: wl.next[k] ?? null });
+    e.rows.forEach(r => { const ed = wl.edit[k]?.[r.n]; if (ed && !r.done) Object.assign(r, ed); });
+    return { ...e, plan, loggable: wlLoggable(k) };
+  });
+  const p = WL.progress(exs);
+  $('#wlTitle').textContent = todayName?.() || 'Workout';
+  $('#wlDone').textContent = `${p.done}/${p.total}`; $('#wlVol').textContent = Math.round(prog.toUnit(WL.volume(exs), u)); $('#wlVolU').textContent = u;
+  const item = k => (dayItems() || []).find(x => x[0] === k);
+  $('#wlList').innerHTML = exs.map(e => {
+    const it = LIB[e.k], rest = item(e.k)?.[3] || 90, first = wlFirstTime(e.k) && !e.doneCount;
+    const tools = [exFor(e.k) ? `<button type="button" class="ghost" data-wlcam="${e.k}">Form check</button>` : '', inPlan(e.k) ? `<button type="button" class="ghost" data-wlswap="${e.k}">Swap</button>` : ''].join('');
+    const note = `${first ? 'First time: start light. Tap how the first set felt and QK sets your working weight. ' : ''}${S.prefs?.restTimer === false ? `Rest ${rest} s between sets. ` : ''}`;
+    const how = it.guide ? `<details class="fold"><summary class="muted small">How to do it</summary><p class="small" style="margin:6px 0 0">${esc(it.guide)}</p></details>` : '';
+    if (!e.loggable) return `<div class="wl-ex${e.complete ? ' complete' : ''}"><div class="wl-exhead"><b>${esc(it.name)}</b><span class="muted small">${e.doneCount}/${e.planned} done</span></div>
+      <p class="muted small" style="margin:0">${esc(String(item(e.k)?.[1] || e.planned))} × ${esc(String(item(e.k)?.[2] || ''))}. QK coaches this one with a timer.</p>${how}
+      <div class="wl-tools"><button type="button" class="cta" data-wlcoach="${e.k}">${e.complete ? 'Do it again' : 'Start with QK'}</button></div></div>`;
+    return `<div class="wl-ex${e.complete ? ' complete' : ''}" data-wlex="${e.k}">
+      <div class="wl-exhead"><b>${esc(it.name)}</b><div class="wl-tools">${tools}</div></div>
+      ${note ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${how}
+      <div class="wl-grid head"><span>Set</span><span>Previous</span><span>${e.plan.cls ? u : ''}</span><span>Reps</span><span>✓</span></div>
+      ${e.rows.map(r => `<div class="wl-grid wl-row${r.done ? ' done' : ''}" data-wlk="${e.k}" data-wln="${r.n}" ${r.done ? `data-wlat="${r.at}"` : ''}>
+        <span class="n">${r.n}</span><span class="prev">${r.prev ? (r.prev.kg != null ? `${show(r.prev.kg)} ${u} × ${r.prev.reps}` : `${r.prev.reps} reps`) : '–'}</span>
+        ${e.plan.cls ? `<input type="number" inputmode="decimal" step="0.5" min="0" data-wlf="kg" value="${show(r.kg)}" aria-label="Weight, set ${r.n}">` : '<span></span>'}
+        <input type="number" inputmode="numeric" min="1" data-wlf="reps" value="${r.reps ?? ''}" aria-label="Reps, set ${r.n}">
+        <button type="button" class="wl-tick" data-wltick aria-label="${r.done ? `Undo set ${r.n}` : `Log set ${r.n}`}">✓</button>
+        ${r.done && wl.feel === r.at ? `<div class="wl-feel"><span>How did it feel?</span>${[[4, 'Easy'], [2.5, 'Good'], [1, 'Hard'], [0, 'Max']].map(([v, l]) => `<button type="button" data-wlfeel="${v}" class="${r.rir === v ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
+      </div>`).join('')}
+      <button type="button" class="linkbtn wl-add" data-wladd="${e.k}">+ Add set</button>
+    </div>`;
+  }).join('');
+  $('#wlRestToggle').textContent = `Rest timer: ${S.prefs?.restTimer === false ? 'off' : 'on'}`;
+  $('#wlFinish').textContent = p.done >= p.total && p.total ? 'Finish workout ✓' : 'Finish workout';
+}
+function wlRest(secs) {
+  clearInterval(wlTimer); if (S.prefs?.restTimer === false) return;
+  let left = secs; const box = $('#wlRest'); box.hidden = false;
+  const draw = () => { $('#wlRestT').textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Ready'; };
+  draw();
+  $('#wlRestSkip').onclick = () => { clearInterval(wlTimer); box.hidden = true; };
+  $('#wlRestAdd').onclick = () => { left += 15; draw(); };
+  wlTimer = setInterval(() => { left--; draw(); if (left === 10) say('Ten seconds.', { priority: 'low' }); if (left <= 0) { clearInterval(wlTimer); say('Rest over. Next set when you\'re ready.', { priority: 'high' }); setTimeout(() => { box.hidden = true; }, 8000); } }, 1000);
+}
+function wlRowVals(row) {
+  const kgIn = row.querySelector('[data-wlf="kg"]'), rIn = row.querySelector('[data-wlf="reps"]');
+  const kg = kgIn ? parseFloat(kgIn.value) : NaN, reps = parseInt(rIn.value, 10);
+  return { kg: kgIn && kg >= 0 ? prog.fromUnit(kg, unit()) : undefined, reps: reps > 0 ? reps : null };
+}
+$('#wlList').addEventListener('click', e => {
+  const t = e.target;
+  const tick = t.closest('[data-wltick]');
+  if (tick) {
+    const row = tick.closest('.wl-row'), k = row.dataset.wlk, at = +row.dataset.wlat || 0;
+    if (at) { // undo
+      S.sessions = S.sessions.filter(s => !(s.ex === k && s.at === at)); persist(); setTimeout(() => syncNow?.(), 2000);
+      if (wl.feel === at) wl.feel = null; renderWorkLog(); return toast(`Set ${row.dataset.wln} undone.`);
+    }
+    const v = wlRowVals(row), plan = wlPlan(k);
+    if (!v.reps) return toast('Enter the reps first.');
+    const s = { at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: 2.5, manual: true, target: plan.reps };
+    S.sessions.push(lastSet = s); logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
+    delete wl.edit[k]?.[row.dataset.wln]; wl.feel = s.at;
+    const rest = (dayItems() || []).find(x => x[0] === k)?.[3] || 90;
+    wlRest(rest); say(`Set ${row.dataset.wln} logged.`, { priority: 'high' });
+    return renderWorkLog();
+  }
+  const feel = t.closest('[data-wlfeel]');
+  if (feel) {
+    const row = feel.closest('.wl-row'), k = row.dataset.wlk, at = +row.dataset.wlat, s = S.sessions.find(x => x.ex === k && x.at === at); if (!s) return;
+    const rir = +feel.dataset.wlfeel; s.rir = rir;
+    const plan = wlPlan(k);
+    // First time on a lift: how the first set felt sets the working weight (same rule as the quick log).
+    if (plan.cls && S.sessions.filter(x => x.ex === k && !x.demo).length === 1 && s.kg != null) {
+      const newb = S.profile.experience === 'new', st = prog.stepKg(plan.cls, unit(), !!S.profile.micro);
+      let kg = personal.rirKg(s.kg, s.reps, rir, plan.reps, { beginner: newb });
+      if (rir >= 4) kg = Math.max(kg, s.kg * (newb ? 1.1 : 1.25), s.kg + (newb ? 1 : 2) * st);
+      kg = prog.roundLoad(kg, plan.cls, unit(), !!S.profile.micro);
+      (S.prog ||= {}).override ||= {}; S.prog.override[k] = { kg, at: Date.now() + 1 }; wl.next[k] = kg;
+      toast(Math.abs(kg - s.kg) < 0.01 ? 'Spot on: this is your working weight.' : `Next set: ${prog.fmtW(kg, unit())}.`);
+    }
+    persist(); wl.feel = null; return renderWorkLog();
+  }
+  const add = t.closest('[data-wladd]'); if (add) { wl.extra[add.dataset.wladd] = (wl.extra[add.dataset.wladd] || 0) + 1; return renderWorkLog(); }
+  const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; return startLive({ mode: 'form', source: 'camera' }); }
+  const coach = t.closest('[data-wlcoach]'); if (coach) return openSetup(coach.dataset.wlcoach);
+  const sw = t.closest('[data-wlswap]'); if (sw) { exKey = sw.dataset.wlswap; return $('#busyBtn').onclick(); }
+});
+$('#wlList').addEventListener('change', e => {
+  const inp = e.target.closest('[data-wlf]'); if (!inp) return;
+  const row = inp.closest('.wl-row'), k = row.dataset.wlk, n = row.dataset.wln, at = +row.dataset.wlat || 0, v = wlRowVals(row);
+  if (at) { const s = S.sessions.find(x => x.ex === k && x.at === at); if (s) { if (v.reps) s.reps = v.reps; if (v.kg !== undefined) s.kg = v.kg; persist(); renderWorkLog(); } return; }
+  ((wl.edit[k] ||= {})[n] = { ...(v.kg !== undefined ? { kg: v.kg } : {}), ...(v.reps ? { reps: v.reps } : {}) });
+});
+$('#wlBack').onclick = () => tab('today');
+$('#wlRestToggle').onclick = () => { const P = (S.prefs ||= {}); P.restTimer = P.restTimer === false; persist(); if (P.restTimer === false) { clearInterval(wlTimer); $('#wlRest').hidden = true; } renderWorkLog(); };
+$('#wlFinish').onclick = () => {
+  const done = wl?.ids.some(k => setsToday(k) > 0);
+  if (!done) return toast('Log at least one set first, or go back to Today.');
+  clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true;
+  if (flow) { flow.items = flow.items.filter(k => setsToday(k) > 0); nextInFlow(false, true); } else { tab('today'); renderToday(); }
+};
 
 document.addEventListener('click', e => { if (e.target.id === 'planAllBtn') { planAll = true; renderToday(); } });
 // One notice at a time on Today: the most important shows, the rest wait their turn.
