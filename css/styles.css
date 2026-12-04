@@ -540,7 +540,7 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .card.next details summary .small { margin-left: auto; }
 .qk-says { display: flex; gap: 8px; align-items: baseline; border-top: 1px solid var(--line); padding-top: 10px; font-size: .9rem; color: var(--text-2); }
 .qk-says #nudge { flex: 1; min-width: 0; }
-.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.quick { display: flex; gap: 8px; } .quick > .quick-btn { flex: 1 1 0; } /* shares the row with however many shortcuts show (Snap meal hides without photo logging) */
 .quick-btn { min-width: 0; text-align: center; }
 .quick-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); font-weight: 650; font-size: .88rem; cursor: pointer; }
 .quick-btn svg { width: 22px; height: 22px; color: var(--z1); }
@@ -956,6 +956,7 @@ details.adj[hidden] { display: none; }
 
 /* Leaderboard */
 .b-card { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; cursor: pointer; border: 1px solid var(--line); }
+.home-workout > span:first-child > * { display: block; } .home-workout b { margin: 2px 0; } /* Home: one line about today's training, tap for Training */
 .b-chev { font-size: 1.6rem; color: var(--muted); }
 .b-row { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-top: 1px solid var(--line); }
 .b-row:first-child { border-top: 0; }
@@ -1315,7 +1316,6 @@ body.no-scroll { overflow: hidden; }
 .ob-plan-row b { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--z2); }
 .ob-plan-row span { font-size: .95rem; }
 .welcome .err { color: var(--bad); margin: 0; }
-.tools-head { margin: 14px 2px 2px; }
 .chat-go { margin-top: 6px; border: 0; border-radius: 99px; padding: 9px 16px; min-height: 40px; font-weight: 700; background: var(--z2); color: var(--on-accent); cursor: pointer; }
 
 /* Muhammad: chat button above the tabs (tap to type, hold to talk) */
@@ -1420,14 +1420,10 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .sig-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
 .sig-b { flex: none; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 3px 7px; border-radius: 6px; background: var(--surface-2); color: var(--muted); }
 .sig-b.up { background: var(--good); color: var(--on-accent); } .sig-b.watch { background: var(--warn); color: var(--on-accent); }
-.tools-more { display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; border: 0; padding: 10px 4px; color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
-.tool-toggle { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: .92rem; }
-.tool-toggle input { width: 20px; height: 20px; }
 .guide-card { border: 1px solid var(--z2); }
 .guide-spot { outline: 3px solid var(--z2); outline-offset: 3px; border-radius: 14px; animation: guidePulse 1.6s ease-in-out infinite; }
 @keyframes guidePulse { 50% { outline-offset: 7px; } }
 @media (prefers-reduced-motion: reduce) { .guide-spot { animation: none; } }
-.tool-off { display: none !important; }
 .run-sess { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
 .run-sess.done { opacity: .6; }
 
@@ -1557,12 +1553,14 @@ select, input, textarea { max-width: 100%; min-width: 0; }
 .topbar { gap: 8px; }
 .mind-quick, .lg-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .mind-quick .quick-btn, .lg-tools .quick-btn { flex: 1 1 auto; min-height: 44px; }
-/* Single exercises: only when opened from All tools (or in test runs that open every fold). */
+/* Single exercises: only when opened from Exercise library under Training > Tools (or in test runs that open every fold). */
 #exArea { display: none; }
 body.ex-open #exArea, body.unfold #exArea { display: block; }
 
 /* Scenario viewer banner (js/scenarios.js) */
 #scenBanner { position: sticky; top: 0; z-index: 60; }
+/* Back stays in reach while you scroll (QK, 2026-12-04). */
+.screen > .back { position: sticky; top: 0; z-index: 20; background: var(--ink); padding: 8px 10px 8px 2px; border-radius: 0 0 var(--r-sm) 0; }
 .scen-banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px; background: var(--surface-3); color: var(--text); border-bottom: 1px solid rgba(var(--accent-rgb),.5); font-size: .82rem; }
 .scen-banner .linkbtn { color: var(--accent); text-decoration: underline; }
 

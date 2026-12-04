@@ -40,12 +40,6 @@
       <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1><span class="prayer-line small" id="prayerLine" hidden></span></div>
     </div>
     <div class="card stack" id="scoreCard"></div>
-    <button type="button" class="card b-card" id="worryDue" hidden></button>
-    <div class="card stack home-posture" id="homePosture" hidden></div>
-    <button type="button" class="card b-card home-cycle" data-go="cycle" id="homeCycle" hidden><span><span class="eyebrow">Your cycle</span><b>Log today</b><span class="muted small">See your phase and how it shapes training and food.</span></span></button>
-    <div class="card stack" id="bloodDue" hidden></div>
-
-    <button type="button" class="card chat-card" id="chatCard" hidden></button>
     <div class="card stack" id="readyCard">
       <div class="ready-q"><span class="eyebrow">How do you feel today?</span><button type="button" class="linkbtn" id="readyChange" hidden>Change</button></div>
       <div class="feel" role="group" aria-label="How do you feel today?">
@@ -56,12 +50,31 @@
       <div id="readyResult" hidden><b id="readyTitle"></b> <span class="ready-score num" id="readyScore"></span><ul class="issues" id="readyReasons" style="margin-top:6px"></ul></div>
       <button type="button" class="linkbtn" id="morningCheck">Add more detail</button>
     </div>
-
+    <div class="card stack home-posture" id="homePosture" hidden></div>
+    <!-- Home is about the person (QK, 2026-12-04): greeting, scores, how you feel, posture until it's done, then one line
+         about today's training. The full workout card lives in Training. -->
+    <button type="button" class="card b-card home-workout" id="homeWorkout" data-tabgo="train"><span><span class="eyebrow" id="hwEyebrow">Today</span><b id="hwTitle"></b><span class="muted small" id="hwSub"></span></span><span class="b-chev">›</span></button>
+    <button type="button" class="card b-card" id="worryDue" hidden></button>
+    <button type="button" class="card b-card home-cycle" data-go="cycle" id="homeCycle" hidden><span><span class="eyebrow">Your cycle</span><b>Log today</b><span class="muted small">See your phase and how it shapes training and food.</span></span></button>
+    <div class="card stack" id="bloodDue" hidden></div>
+    <button type="button" class="card chat-card" id="chatCard" hidden></button>
     <button type="button" class="card recover-card" id="recoverCard" hidden><span class="eyebrow" id="recoverEyebrow">Recovery</span><b id="recoverTitle"></b><span class="muted small" id="recoverSub"></span></button>
 
     <div class="card mem-card" id="memCard" hidden></div>
 
     <div class="stack" id="lifeCards" style="gap:10px"></div>
+    <div class="quick" role="group" aria-label="Quick tools">
+      <button type="button" class="quick-btn" id="snapMeal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Snap meal</button>
+      <button type="button" class="quick-btn" data-go="calm-now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Peace</button>
+      <button type="button" class="quick-btn" data-go="brain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg>Brain optimisation</button>
+    </div>
+    <button type="button" id="rehabToday" hidden></button>
+  </section>
+
+  <!-- TRAIN -->
+  <section class="screen" id="train">
+    <div class="page-head"><div><span class="eyebrow">Train</span><h1 class="display h1" id="trainTitle">Your program</h1></div></div>
+    <!-- Today's workout moved here from Home (QK, 2026-12-04: "the workout belongs in Training"). -->
     <div class="card next" id="nextCard">
       <span class="eyebrow" id="nextEyebrow"></span>
       <h2 class="display h2" id="nextTitle"></h2>
@@ -74,7 +87,6 @@
       <button type="button" class="cam-line" id="camCoach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5zM1 5h15v14H1z"/></svg>Or just start moving: the camera recognises your exercise</button>
       <div class="qk-says"><span class="eyebrow">QK</span><span id="nudge"></span><button class="linkbtn" id="listenBtn" type="button" aria-label="Listen to QK"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Listen</button></div>
     </div>
-
     <div class="card stack" id="qkPlan" hidden>
       <div class="card-head" style="margin:0"><div><span class="eyebrow" id="planEyebrow">QK's plan for today</span><h2 class="display h2" id="planTitle">Your weights are set</h2></div><button class="linkbtn" type="button" id="planListen" aria-label="Hear the plan"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Hear it</button></div>
       <div class="news" id="daysNews" hidden></div>
@@ -89,21 +101,9 @@
       <div class="plan-rows" id="planRows"></div>
       <button class="cta" type="button" id="planStart"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Start workout</button>
     </div>
-
-    <div class="quick" role="group" aria-label="Quick tools">
-      <button type="button" class="quick-btn" id="snapMeal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Snap meal</button>
-      <button type="button" class="quick-btn" data-go="calm-now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Calm now</button>
-      <button type="button" class="quick-btn" data-go="brain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg>Brain</button>
-      <button type="button" class="quick-btn" data-go="body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>All tools</button>
-    </div>
     <p class="log-line">Trained without the app? <button class="linkbtn" type="button" id="checkinBtn">Log it</button> · <button class="linkbtn" type="button" id="logSession">Rate effort</button></p>
-    <button type="button" id="rehabToday" hidden></button>
-  </section>
-
-  <!-- TRAIN -->
-  <section class="screen" id="train">
-    <div class="page-head"><div><span class="eyebrow">Train</span><h1 class="display h1" id="trainTitle">Your program</h1></div></div>
     <div id="progHero"></div>
+    <div class="stack" id="trainWeek" style="gap:10px"></div>
     <div class="card stack" id="energyCard" hidden></div>
 
     <!-- Folded away so the page starts with your own program (QK, 2026-11-30: "too much going on"). -->
@@ -126,6 +126,15 @@
     <div class="prog-strip" id="recoverStrip" role="list"></div>
     </details>
 
+    <div class="prog-head"><span class="eyebrow">Tools</span><span class="muted small">Test, map and fix how you move</span></div>
+    <div class="stack train-tools" style="gap:10px">
+      <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. QK learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
+      <button type="button" class="tile" data-go="rehab"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-9-9.5C1.6 7.6 4.2 4 7.8 4c1.8 0 3.2 1 4.2 2.4C13 5 14.4 4 16.2 4 19.8 4 22.4 7.6 21 11.5 19 16.5 12 21 12 21z"/><path d="M9 12h6M12 9v6"/></svg></span><span><b>Rehab for a pain or injury</b><span>Back, shoulder, knee, ankle and more. A step-by-step exercise plan, with safety checks first.</span></span></button>
+      <button type="button" class="tile" data-go="gait"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M8 4c2 0 3 2 3 4s-1 5-3 5-3-3-3-5 1-4 3-4zM16 9c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span><span><b>Test how you move</b><span>Walking and running, jump height, knee control.</span></span></button>
+      <button type="button" class="tile" data-go="combine"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4a2 2 0 1 0 0 .01M8 21l3-6 3 2v4M11 15l-1-5 4-1 3 3 3 1M10 10l-4 2"/></svg></span><span><b>Athlete Combine</b><span>Test power, speed and agility on camera, find your #1 limiter, and get your sport programme built around it.</span></span></button>
+      <button type="button" class="tile" data-go="lab"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/></svg></span><span><b>3D Lab · athletes</b><span>Two cameras, one movement: a 3D skeleton, rotations, knee alignment and a report. For bowlers, footballers and anyone.</span></span></button>
+      <button type="button" class="tile" id="exLibTile"><span class="tile-ic"></span><span><b>Exercise library</b><span>Any single exercise, with the camera checking your form.</span></span></button>
+    </div>
     <div class="ex-area" id="exArea">
     <div class="prog-head more-head"><span class="eyebrow">Single exercises</span><span class="muted small">Train one move with the camera</span></div>
     <button type="button" class="cam-start" id="camCoach2"><span class="cam-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5zM1 5h15v14H1z"/></svg></span><span><b>Just start moving</b><span>Open the camera and do your exercise. QK recognises it and corrects you live.</span></span></button>
@@ -183,50 +192,30 @@
     </div></details>
   </section>
 
-  <!-- BODY hub -->
-  <section class="screen" id="body">
-    <button type="button" class="back" data-home>‹ Today</button>
-    <div class="page-head"><div><span class="eyebrow">Tools</span><h1 class="display h1">What do you need?</h1></div></div>
-    <h2 class="eyebrow tools-head" id="toolsFor">For you</h2>
-    <button type="button" class="tools-more" id="toolsMore" aria-expanded="true"><span class="eyebrow">More tools</span><span class="muted small" id="toolsMoreHint"></span></button>
-    <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. QK learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
-    <button type="button" class="tile" data-go="rehab"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-9-9.5C1.6 7.6 4.2 4 7.8 4c1.8 0 3.2 1 4.2 2.4C13 5 14.4 4 16.2 4 19.8 4 22.4 7.6 21 11.5 19 16.5 12 21 12 21z"/><path d="M9 12h6M12 9v6"/></svg></span><span><b>Rehab for a pain or injury</b><span>Back, shoulder, knee, ankle and more. A step-by-step exercise plan, with safety checks first.</span></span></button>
-    <button type="button" class="tile" data-go="gait"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M8 4c2 0 3 2 3 4s-1 5-3 5-3-3-3-5 1-4 3-4zM16 9c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span><span><b>Test how you move</b><span>Walking and running, jump height, knee control.</span></span></button>
-    <button type="button" class="tile" data-go="scan"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="3"/></svg></span><span><b>Posture &amp; body fat</b><span>A photo check of how you stand, plus body fat.</span></span></button>
-    <button type="button" class="tile" data-go="combine"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4a2 2 0 1 0 0 .01M8 21l3-6 3 2v4M11 15l-1-5 4-1 3 3 3 1M10 10l-4 2"/></svg></span><span><b>Athlete Combine</b><span>Test power, speed and agility on camera, find your #1 limiter, and get your sport programme built around it.</span></span></button>
-    <button type="button" class="tile" id="exLibTile"><span class="tile-ic"></span><span><b>Exercise library</b><span>Any single exercise, with the camera checking your form.</span></span></button>
-    <button type="button" class="tile" data-go="lab"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/></svg></span><span><b>3D Lab · athletes</b><span>Two cameras, one movement: a 3D skeleton, rotations, knee alignment and a report. For bowlers, footballers and anyone.</span></span></button>
-    <button type="button" class="tile" data-go="fitage"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span><b>Fitness Age</b><span>How old your body really is, from the HUNT fitness research. Plus what would make you younger.</span></span></button>
-    <button type="button" class="tile" data-go="longevity"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></span><span><b>Longevity</b><span>Simple checks research links with staying healthy for longer, one score, and your blood test log.</span></span></button>
-    <button type="button" class="tile" data-go="skin"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span><span><b>Skin Log</b><span>Progress photos, your routine, a weekly check-in and when to wear sunscreen. Stays on this phone.</span></span></button>
-    <button type="button" class="tile" data-go="vitals"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></span><span><b>Body check</b><span>Heart rate and HRV with your fingertip on the camera, plus a 3-minute alertness test.</span></span></button>
-    <button type="button" class="tile" data-go="reader"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/></svg></span><span><b>Read the Quran</b><span>All 114 surahs with translation and recitation. Continue where you left off.</span></span></button>
-    <button type="button" class="tile" data-go="brain"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg></span><span><b>Train your brain</b><span>Speed drill, brain games, Quran memory and 2-minute lessons, with your Brain score.</span></span></button>
-    <button type="button" class="tile" data-go="calm"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><span><b>Calm your mind</b><span>Sukoon: slow breathing, Quran and dua for anxiety, anger, sleep and more.</span></span></button>
-    <button type="button" class="tile" data-go="cycle" id="cycleTile" hidden><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16"/><circle cx="12" cy="4" r="1.6" fill="currentColor"/></svg></span><span><b>Cycle tracking</b><span>Prototype. Log periods and symptoms, see a transparent estimate.</span></span></button>
-  </section>
 
   <!-- BRAIN -->
   <section class="screen" id="brain">
+    <button type="button" class="back" data-back="" hidden>‹ Back</button>
     <div class="scene-hero neuro"><canvas class="hero-canvas" data-hero="neurons" aria-hidden="true"></canvas><div class="scene-copy"><span class="eyebrow">Mind</span><h1 class="display h1">Mind and brain</h1></div></div>
     <div class="mind-quick" role="group" aria-label="Mind">
-      <button type="button" class="quick-btn" data-go="calm">Calm now</button>
-      <button type="button" class="quick-btn" data-go="quran">Quran</button>
-      <button type="button" class="quick-btn" data-go="reader">Read</button>
+      <!-- Three ways in (QK, 2026-12-04): Peace, Quran (reading and memory were two buttons), Brain optimisation. -->
+      <button type="button" class="quick-btn" data-go="calm">Peace</button>
+      <button type="button" class="quick-btn" data-go="reader">Quran</button>
+      <button type="button" class="quick-btn" data-scrollto="#brainMain .next-brain">Brain optimisation</button>
     </div>
     <div class="stack" id="brainMain"></div>
   </section>
 
   <!-- QURAN READER -->
   <section class="screen" id="reader">
-    <button type="button" class="back" data-back>‹ Tools</button>
+    <button type="button" class="back" data-back="brain">‹ Mind</button>
     <div class="page-head"><div><span class="eyebrow">Quran</span><h1 class="display h1">Read the Quran</h1></div></div>
     <div class="stack" id="readerMain"></div>
   </section>
 
   <!-- QURAN MEMORY -->
   <section class="screen" id="quran">
-    <button type="button" class="back" data-go="brain">‹ Brain</button>
+    <button type="button" class="back" data-back="brain">‹ Mind</button>
     <div class="page-head"><div><span class="eyebrow">Quran memory</span><h1 class="display h1">Learn and keep it</h1></div></div>
     <div class="stack" id="quranMain"></div>
   </section>
@@ -268,7 +257,7 @@
 
   <!-- 3D LAB -->
   <section class="screen" id="lab">
-    <button type="button" class="back" data-back>‹ Tools</button>
+    <button type="button" class="back" data-back="train">‹ Training</button>
     <div class="page-head"><div><span class="eyebrow">QK Athlete Biomechanics Lab</span><h1 class="display h1">Two cameras. One movement. 3D.</h1></div></div>
     <details class="card" open><summary><b>How to film (2 minutes)</b></summary>
       <ol class="small lab-steps">
@@ -312,7 +301,7 @@
 
   <!-- FITNESS AGE -->
   <section class="screen" id="skin">
-    <button type="button" class="back" data-back>‹ Tools</button>
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Skin Log</span><h1 class="display h1">Your skin, week by week</h1></div></div>
     <div class="card stack" id="skSun"></div>
     <div class="card stack" id="skRoutine"></div>
@@ -334,7 +323,7 @@
     <div class="card stack" id="lgBloods"></div>
   </section>
   <section class="screen" id="fitage">
-    <button type="button" class="back" data-back>‹ Tools</button>
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Fitness Age</span><h1 class="display h1">How old is your body, really?</h1></div></div>
     <p class="muted" style="margin:0">Built on the HUNT Study, which measured the fitness of over 4,600 healthy adults. Three things you know about yourself give your fitness, and your Fitness Age is the age whose average matches it.</p>
     <div class="card stack" id="faResult" hidden></div>
@@ -370,7 +359,7 @@
 
   <!-- BODY CHECK (vitals) -->
   <section class="screen" id="vitals">
-    <button type="button" class="back" data-back>‹ Tools</button>
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Body check</span><h1 class="display h1">How's your system today?</h1></div></div>
     <p class="muted" style="margin:0">Uses only your phone's camera and screen. Readings are compared with your own normal, never with other people.</p>
     <div class="card stack vital-card">
@@ -414,7 +403,7 @@
 
   <!-- SUKOON (calm) -->
   <section class="screen" id="calm">
-    <button type="button" class="back" data-back>‹ Tools</button>
+    <button type="button" class="back" data-back="brain">‹ Mind</button>
     <div class="page-head"><div><span class="eyebrow">Sukoon</span><h1 class="display h1">Calm your mind</h1></div></div>
     <button class="cta calm-now" type="button" id="calmNow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Calm now</button>
     <p class="muted" style="margin:0">Or pick what you're feeling. You'll breathe slowly, listen to a short recitation, then make a dua from the Sunnah.</p>
@@ -444,14 +433,14 @@
 
   <!-- CYCLE (prototype, behind the cycleTracking flag) -->
   <section class="screen" id="cycle">
-    <button type="button" class="back" data-back>‹ Tools</button>
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Cycle tracking</span><h1 class="display h1">Your cycle</h1></div></div>
     <div id="cycleRoot" class="stack"></div>
   </section>
 
   <!-- TESTS -->
   <section class="screen" id="gait">
-    <button type="button" class="back" data-back>‹ Tools</button>
+    <button type="button" class="back" data-back="train">‹ Training</button>
     <div class="page-head"><div><span class="eyebrow">Movement tests</span><h1 class="display h1">Test how you move</h1></div></div>
     <div class="mode-switch five" role="group" aria-label="Choose a test">
       <button type="button" class="on" data-test="gait">Gait</button>
@@ -529,14 +518,14 @@
 
   <!-- SCAN -->
   <section class="screen" id="combine">
-    <button type="button" class="back" data-back>‹ Tools</button>
+    <button type="button" class="back" data-back="train">‹ Training</button>
     <div class="scene-hero labscene"><canvas class="hero-canvas" data-hero="lab" aria-hidden="true"></canvas><div class="scene-copy"><span class="eyebrow">Performance lab</span><h1 class="display h1">Test yourself like an athlete</h1></div></div>
     <div id="combineResult" class="stack" hidden></div>
     <div id="combineRoot" class="stack"></div>
   </section>
 
   <section class="screen" id="scan">
-    <button type="button" class="back" data-back>‹ Tools</button>
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Body scan</span><h1 class="display h1">How you stand</h1></div></div>
     <div class="card stack">
       <p class="muted small" style="margin:0">Stand relaxed with arms by your sides and your whole body in frame, in fitted clothes. Do one photo facing the camera and one side-on.</p>
@@ -594,7 +583,7 @@
 
   <!-- REHAB PROGRAMMES -->
   <section class="screen" id="rehab">
-    <button type="button" class="back" data-back>‹ Tools</button>
+    <button type="button" class="back" data-back="train">‹ Training</button>
     <div class="page-head"><div><span class="eyebrow">Shred Rehab</span><h1 class="display h1" id="rehabTitle">Start a rehab programme</h1></div></div>
     <div id="rehabStart" class="stack">
       <p class="muted small rehab-oneliner" style="margin:0">A safety check, a few questions, then a step-by-step exercise plan. It supports rehab exercise; it doesn't diagnose or treat.</p>
@@ -719,7 +708,6 @@
         <label class="field">Your assistant's name<input id="pBotName" placeholder="Muhammad" maxlength="20" autocomplete="off"></label>
         <div class="stack" id="pLockWrap" style="gap:6px"><span class="eyebrow">Face lock</span><p class="muted small" style="margin:0" id="pLockNote">Keeps your photos behind this phone's own Face ID or fingerprint. The app never sees your face.</p><div class="stack" id="pLockAreas" style="gap:4px"></div><button type="button" class="ghost" id="pLockBtn">Turn on Face lock</button></div>
         <div class="stack" id="pAlsoWrap" style="gap:6px"><span class="eyebrow">Also working on</span><p class="muted small" style="margin:0">Your main goal sets your programme and food. Pick up to three more: each adds one small step to your day.</p><div class="chips-wrap" id="pAlso"></div><div class="stack" id="pAlsoFit" style="gap:4px"></div><label class="tool-toggle" id="pLowImpactWrap" hidden><input type="checkbox" id="pLowImpact"><span>Joint-friendly training (no jumps, gentler first month)</span></label></div>
-        <div class="stack" id="pToolsWrap" style="gap:6px"><span class="eyebrow">What you see under Tools</span><p class="muted small" style="margin:0">Switch off anything you don't use. You can turn it back on here any time.</p><div class="stack" id="pTools" style="gap:4px"></div></div>
         <label class="field">How your assistant talks<select id="pChatStyle"><option value="match">Match my style (default)</option><option value="friendly">Friendly</option><option value="professional">Professional</option><option value="desi">Desi casual (Urdu slang)</option></select></label>
         <div class="grid2">
           <label class="field">Sex (body-fat formula)<select id="pSex"><option value="male">Male</option><option value="female">Female</option></select></label>

@@ -42,10 +42,10 @@ check('performance → athlete program', J.goalFor('performance') === 'athlete' 
 check('mental health still gets a gentle program', J.AREA_PROGRAM.mental === 'coreControl');
 check('rehab: no gym program until rehab clears them', J.AREA_PROGRAM.rehab === null);
 check('every area has a mind line', J.AREAS.every(a => J.MIND_LINE[a.id]));
-check('tools: athletes see Combine and the 3D Lab first', J.toolsFor('performance').slice(0, 2).join() === 'combine,lab');
-check('tools: mental health sees Brain, Calm and the Quran', J.toolsFor('mental').join() === 'brain,calm,reader');
-check('tools: rehab sees Rehab first', J.toolsFor('rehab')[0] === 'rehab');
-check('tools: unknown area falls back to physical', J.toolsFor('nope').join() === J.toolsFor('physical').join());
+// Every tool lives in its tab (QK, 2026-12-04): no "All tools" page any more.
+check('tools: rehab, 3D Lab and the movement test are under Training', ['rehab', 'lab', 'gait'].every(k => /Tap Training/.test(J.navIntent(`where is ${k === 'lab' ? '3d lab' : k === 'gait' ? 'gait' : 'rehab'}`)?.reply || '')));
+check('tools: Longevity and Fitness age are under the Longevity tab', /Tap Longevity/.test(J.navIntent('where is longevity')?.reply) && /Tap Longevity/.test(J.navIntent('where is fitness age')?.reply));
+check('tools: "where are all the tools" points at the tabs, not a catch-all page', /tab at the bottom/.test(J.navIntent('where are all the tools')?.reply) && !/All tools/.test(J.navIntent('where are all the tools')?.reply));
 
 // Food targets for the new goals
 const t = g => targets({ ...man, stepsBand: 'active', goal: g });
