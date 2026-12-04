@@ -534,7 +534,7 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .m-guide .m-glow { fill: #e0483e; opacity: 0; animation: m-glow 4s ease-in-out infinite; }
 .m-guide .m-finger { fill: #d7a07c; opacity: .88; animation: m-finger 4s ease-in-out infinite; }
 .m-guide .m-nail { fill: #f0c9b0; }
-@keyframes m-finger { 0%, 25% { transform: translateY(150px); } 50%, 85% { transform: translateY(0); } 100% { transform: translateY(150px); } }
+@keyframes m-finger { 0%, 25% { transform: translateX(130px); } 50%, 85% { transform: translateX(0); } 100% { transform: translateX(130px); } }
 @keyframes m-glow { 0%, 45% { opacity: 0; } 55%, 85% { opacity: .45; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .m-guide .m-finger { animation: none; } .m-guide .m-glow { animation: none; opacity: .3; } }
 .m-steps { margin: 0; padding-left: 1.3em; text-align: left; font-size: .88rem; display: grid; gap: 2px; }

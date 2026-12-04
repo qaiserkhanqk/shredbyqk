@@ -100,6 +100,9 @@ check('CSV for npm run validate', validationCsv([{ kind: 'hrv', cam: 30, ref: 25
 // --- What to fix when no fingertip is seen (QK's iPhone, 2026-12-04: the screen must say plainly what to change)
 const torchFinger = { r: 200, g: 40, b: 25 };
 check('fingertip lit by the flash is recognised', fingerOn(torchFinger));
+// QK's iPhone log, 2026-12-04: a half-covered lens with the flash on let room light in and gave no pulse.
+check('flash on: a half-covered lens is not a fingertip', [{ r: 145, g: 80, b: 76 }, { r: 139, g: 93, b: 93 }, { r: 205, g: 153, b: 147 }].every(c => !fingerOn(c, { torch: true })));
+check('flash on: a fully covered lens is a fingertip', [{ r: 160, g: 0, b: 23 }, { r: 236, g: 29, b: 12 }, { r: 166, g: 0, b: 3 }, { r: 255, g: 170, b: 120 }].every(c => fingerOn(c, { torch: true })));
 check('burnt-out picture is not a fingertip, and is called too bright', !fingerOn({ r: 255, g: 252, b: 246 }) && /too bright/i.test(noFingerTip({ r: 255, g: 252, b: 246 }, true)));
 check('dark picture with the flash on: the flash is not reaching the fingertip', /flash isn't reaching/.test(noFingerTip({ r: 5, g: 3, b: 3 }, true)));
 check('dark picture without a flash: face a lamp or window', /lamp or window/.test(noFingerTip({ r: 5, g: 3, b: 3 }, false)));

@@ -72,7 +72,12 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     guide(true); found(false);
     // A short log of what the camera saw, kept on the phone so a failed reading can be looked at afterwards.
     const log = [], note = (pn, what, rgb) => { log.push({ s: Math.round((pn - firstAt) / 100) / 10, what, ...(rgb && { r: Math.round(rgb.r), g: Math.round(rgb.g), b: Math.round(rgb.b) }), locked }); if (log.length > 600) log.shift(); };
-    const keepLog = how => { try { localStorage.setItem('pulseLog', JSON.stringify({ at: new Date().toISOString(), mode, fps, torch, native: !!nat, how, log })); } catch {} };
+    const keepLog = how => { try {
+      localStorage.setItem('pulseLog', JSON.stringify({ at: new Date().toISOString(), mode, fps, torch, native: !!nat, how, log }));
+      // The raw signal of the last stretch measured, so a "no clear pulse" can be examined (about 400 kB at most).
+      const t0 = samples[0]?.t || 0;
+      localStorage.setItem('pulseRaw', JSON.stringify({ t: samples.map(s => Math.round((s.t - t0) * 1e4) / 1e4), r: samples.map(s => Math.round(s.r * 100) / 100), g: samples.map(s => Math.round(s.g * 100) / 100) }));
+    } catch {} };
     const stopAll = () => { cancelAnimationFrame(raf); cancelAnimationFrame(waveRaf); clearTimeout(noSignal); stream?.getTracks().forEach(t => t.stop()); stopNative?.(); };
     const finish = r => {
       if (done) return; done = true; stopAll();
@@ -92,7 +97,8 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     $('#mTap').hidden = true;
     // Hand over to tap-along: stop the camera without ending the measurement, then return the tap result instead.
     $('#mTap').onclick = () => { if (mode !== 'hr' || done) return; done = true; stopAll(); ov.hidden = true; tapPulse().then(resolve); };
-    $('#mTap').textContent = mode === 'hr' ? 'Can\'t get a reading? Tap along with your pulse instead' : '';
+    // Only offered when there is no camera at all (QK found it confusing next to the camera reading).
+    $('#mTap').textContent = mode === 'hr' ? 'No camera? Count your pulse by hand instead' : '';
     $('#mStatus').textContent = 'Cover the back camera with your fingertip. Press gently.';
 
     let frames = 0, firstAt = performance.now(), locked = false, lastQ = 0, lastSig = 0, lastLog = 0, fps = 0;
@@ -110,7 +116,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
       const pn = performance.now();
       // At 240 fps (native app) updating the screen on every frame is wasted work: four times a second is plenty.
       if (pn - lastSig > 250) { lastSig = pn; $('#mSignal').textContent = `Signal: red ${Math.round(rgb.r)} · green ${Math.round(rgb.g)} · blue ${Math.round(rgb.b)} · ${fps || Math.round(frames / Math.max(0.001, (pn - firstAt) / 1000))} fps`; }
-      const on = fingerOn(rgb);
+      const on = fingerOn(rgb, { torch: !!nat && torch });
       if (pn - lastLog > 500) { lastLog = pn; note(pn, on ? (fingerSince != null && now - fingerSince >= settle ? 'measuring' : 'finger') : 'no finger', rgb); }
       if (on) {
         lostSince = null;
@@ -145,7 +151,6 @@ export function measureCamera({ mode = 'hr', title } = {}) {
         }
       } else if (pn - firstAt > 5000) {
         $('#mStatus').textContent = noFingerTip(rgb, torch);
-        $('#mTap').hidden = mode !== 'hr';
       }
     };
 

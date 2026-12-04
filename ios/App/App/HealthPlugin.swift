@@ -70,9 +70,13 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
             var tz = TimeZone.current.secondsFromGMT(for: s.startDate) / 60
             if let id = s.metadata?[HKMetadataKeyTimeZone] as? String, let z = TimeZone(identifier: id) { tz = z.secondsFromGMT(for: s.startDate) / 60 }
             let src = s.sourceRevision.source
-            return ["type": name, "start": s.startDate.timeIntervalSince1970 * 1000, "end": s.endDate.timeIntervalSince1970 * 1000, "tzOffsetMin": tz,
-                    "source": ["name": src.name, "bundleId": src.bundleIdentifier, "model": s.device?.model ?? s.sourceRevision.productType ?? NSNull(),
-                               "firmware": s.device?.firmwareVersion ?? s.device?.softwareVersion ?? NSNull()]]
+            // Built in typed steps: as one literal the Swift compiler gave up type-checking it ("unable to type-check
+            // this expression in reasonable time"), which stopped the whole app from building.
+            let model: Any = s.device?.model ?? s.sourceRevision.productType ?? NSNull()
+            let firmware: Any = s.device?.firmwareVersion ?? s.device?.softwareVersion ?? NSNull()
+            let source: [String: Any] = ["name": src.name, "bundleId": src.bundleIdentifier, "model": model, "firmware": firmware]
+            let start: Double = s.startDate.timeIntervalSince1970 * 1000, end: Double = s.endDate.timeIntervalSince1970 * 1000
+            return ["type": name, "start": start, "end": end, "tzOffsetMin": tz, "source": source]
         }
         for name in names {
             if name == "sleep" {

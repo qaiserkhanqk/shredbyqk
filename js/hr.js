@@ -37,7 +37,13 @@ export function hrvReading(rawRR, { minBeats = 40, maxArtefacts = 0.1 } = {}) {
 // The fingertip covers the camera and flash; each heartbeat briefly darkens the image.
 // Red clearly dominant. Loose enough for a strong flash, where green and blue also brighten.
 // Without a flash (iPhone browsers can't switch it on) room light through a fingertip is dim, so the brightness bar is low.
-export function fingerOn({ r, g, b }) { return r > 20 && r > 1.3 * g && r > 1.3 * b; }
+// With the flash on (native app) a fully covered lens is deep red with almost no green (QK's iPhone 12 Pro Max:
+// red 150-240, green 0-30). A half-covered lens lets room light in (red 145, green 80) and gives no usable pulse, so
+// it must not count: red has to be at least 3 times green and blue, unless red is maxed out by the flash.
+export function fingerOn({ r, g, b }, { torch = false } = {}) {
+  if (torch && r < 250) return r > 40 && r > 3 * g && r > 3 * b;
+  return r > 20 && r > 1.3 * g && r > 1.3 * b;
+}
 
 // What to fix when no fingertip is seen, judged from the picture's average colour. torch: the flash is on.
 // "Too bright" is the burnt-out picture QK's iPhone gave when exposure had been frozen before the finger arrived.
