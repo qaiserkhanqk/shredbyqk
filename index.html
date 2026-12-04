@@ -41,6 +41,8 @@
     </div>
     <!-- Daily name of Allah (js/dailyname.js, renderFaithCard in js/app.js): one self-contained slot. -->
     <div class="card faith-card" id="faithCard" hidden></div>
+    <!-- Ramadan worship pinned from Mind (js/ramadanworship.js, renderRamadanHome in js/app.js): empty unless the person pins a card. -->
+    <div class="card stack rh-card" id="ramadanHome" hidden></div>
     <div class="card stack" id="scoreCard"></div>
     <button type="button" class="card b-card" id="worryDue" hidden></button>
     <div class="card stack home-posture" id="homePosture" hidden></div>
@@ -215,6 +217,12 @@
       <button type="button" class="quick-btn" data-go="calm">Calm now</button>
       <button type="button" class="quick-btn" data-go="quran">Quran</button>
       <button type="button" class="quick-btn" data-go="reader">Read</button>
+    </div>
+    <!-- Ramadan worship (js/ramadanworship.js, renderRamadanMind in js/app.js): only while Ramadan mode is on or a khatam plan is open. Each card can be pinned to Home. -->
+    <div class="stack" id="ramadanMind" hidden>
+      <div class="card stack rmd-card" id="ramadanDayCard" hidden></div>
+      <div class="card stack kh-card" id="khatamCard" hidden></div>
+      <div class="card stack wk-card" id="worshipCard" hidden></div>
     </div>
     <div class="stack" id="brainMain"></div>
   </section>

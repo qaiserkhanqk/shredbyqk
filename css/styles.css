@@ -1646,3 +1646,29 @@ body.ex-open #exArea, body.unfold #exArea { display: block; }
 .faith-en { margin: 0; color: var(--text-2); font-style: italic; line-height: 1.45; }
 .faith-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .faith-src { margin: 0; }
+/* Ramadan worship (js/ramadanworship.js): day count and dua in the faith card, khatam planner, private check-in. Tokens only. */
+.rmd { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.rmd-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.rmd-day { font: 700 1rem var(--f-display, inherit); color: var(--text); }
+.rmd-adj summary { list-style: none; }
+.rmd-adj summary::-webkit-details-marker { display: none; }
+.rmd-adj-row { display: flex; gap: 8px; margin-top: 8px; }
+.rmd-dua { display: flex; flex-direction: column; gap: 4px; }
+.rmd-tr { margin: 0; font-style: italic; }
+.kh-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.kh-start { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+.kh-start .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .kh-start select { width: 100%; } .kh-start .cta { padding-inline: 28px; }
+.kh-bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.kh-bar i { display: block; height: 100%; background: var(--z1); border-radius: inherit; }
+.kh-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.kh-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.kh-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 0; color: var(--text); font: inherit; cursor: pointer; }
+.kh-row .ghost.sm { flex: none; min-width: 96px; }
+.wk-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.wk-grid .ghost.sm { padding: 8px 12px; }
+.rmd-card .rmd { border-bottom: 0; padding-bottom: 0; }
+.rmd-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rh-card { gap: 6px; }
+.rh-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.rh-row + .rh-row { border-top: 1px solid var(--line); }
+.rh-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 0; color: var(--text); font: inherit; cursor: pointer; }
