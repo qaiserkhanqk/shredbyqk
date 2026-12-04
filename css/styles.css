@@ -524,6 +524,22 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .m-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .m-ring video { position: absolute; inset: 22%; width: 56%; height: 56%; object-fit: cover; border-radius: 50%; }
 #mWave { width: min(300px, 100%); height: 70px; }
+/* Finger placement guide on the camera pulse screen: a finger slides over the camera block and flash, which glows red. */
+.m-guide { display: grid; justify-items: center; gap: 8px; max-width: 340px; }
+.m-guide svg { width: 130px; height: auto; }
+.m-guide .m-phone { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 2; }
+.m-guide .m-bump rect { fill: var(--surface); stroke: var(--line, rgba(127,127,127,.35)); }
+.m-guide .m-lens { fill: #1b1d22; stroke: #555a63; stroke-width: 2; }
+.m-guide .m-flash { fill: #f4e7b0; }
+.m-guide .m-glow { fill: #e0483e; opacity: 0; animation: m-glow 4s ease-in-out infinite; }
+.m-guide .m-finger { fill: #d7a07c; opacity: .88; animation: m-finger 4s ease-in-out infinite; }
+.m-guide .m-nail { fill: #f0c9b0; }
+@keyframes m-finger { 0%, 25% { transform: translateY(150px); } 50%, 85% { transform: translateY(0); } 100% { transform: translateY(150px); } }
+@keyframes m-glow { 0%, 45% { opacity: 0; } 55%, 85% { opacity: .45; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .m-guide .m-finger { animation: none; } .m-guide .m-glow { animation: none; opacity: .3; } }
+.m-steps { margin: 0; padding-left: 1.3em; text-align: left; font-size: .88rem; display: grid; gap: 2px; }
+.m-found { margin: 0; font-weight: 650; }
+.m-found.good { color: var(--good); }
 .m-value { font-size: 3.4rem; }
 .pvt-area { flex: 1; min-height: 240px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 #pvtIntro:not([hidden]) ~ .pvt-area, #pvtResult:not([hidden]) ~ .pvt-area { display: none; }
