@@ -69,10 +69,18 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
             // time-zone rules for that moment are used (correct unless the person was in another time zone then).
             var tz = TimeZone.current.secondsFromGMT(for: s.startDate) / 60
             if let id = s.metadata?[HKMetadataKeyTimeZone] as? String, let z = TimeZone(identifier: id) { tz = z.secondsFromGMT(for: s.startDate) / 60 }
+            // Built in steps with explicit types: as one literal, Xcode gave up type-checking it ("unable to type-check
+            // this expression in reasonable time", first device build on 2026-12-04).
             let src = s.sourceRevision.source
-            return ["type": name, "start": s.startDate.timeIntervalSince1970 * 1000, "end": s.endDate.timeIntervalSince1970 * 1000, "tzOffsetMin": tz,
-                    "source": ["name": src.name, "bundleId": src.bundleIdentifier, "model": s.device?.model ?? s.sourceRevision.productType ?? NSNull(),
-                               "firmware": s.device?.firmwareVersion ?? s.device?.softwareVersion ?? NSNull()]]
+            let model: Any = s.device?.model ?? s.sourceRevision.productType ?? NSNull()
+            let firmware: Any = s.device?.firmwareVersion ?? s.device?.softwareVersion ?? NSNull()
+            let source: [String: Any] = ["name": src.name, "bundleId": src.bundleIdentifier, "model": model, "firmware": firmware]
+            let start: Double = s.startDate.timeIntervalSince1970 * 1000
+            let end: Double = s.endDate.timeIntervalSince1970 * 1000
+            var row: [String: Any] = ["type": name, "start": start, "end": end]
+            row["tzOffsetMin"] = tz
+            row["source"] = source
+            return row
         }
         for name in names {
             if name == "sleep" {
