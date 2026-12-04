@@ -846,7 +846,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
     new Function('S', src)(S);
     localStorage.setItem('shred_qk_v1', JSON.stringify(S));
   }, REVIEW_SEEN);
-  await p.reload(); await p.waitForTimeout(600);
+  await p.reload(); await p.waitForTimeout(600); await go('train'); // QK's plan card lives in Training since #71
   check('days: QK spots 3 sessions a week for 3 weeks and moves to 3 days, saying why', await p.isVisible('#daysNews') && /3, 3, 3 days the last 3 weeks/.test(await p.textContent('#daysNews')), await p.textContent('#daysNews'));
   await go('train');
   check('days: the program now has 3 sessions', /3 days a week/.test(await p.textContent('#progHero .eyebrow')) && (await p.$$('#progHero [data-pday]')).length === 3);
@@ -972,8 +972,13 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Quick log (the default): weight and reps pre-filled, one tap on how it felt logs the set, QK rests and moves on.
   await setS(`S.prefs.logMode = 'quick'; S.prog ||= {}; S.prog.skipDrills = true; S.checkin = { day: new Date().toDateString(), r: null }; S.program = { id: 'strengthBuilder', start: Date.now(), blockStart: Date.now(), block: 1, log: [], days: 4 }; S.profile.pain = []; S.profile.equip = [];`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('train');
-  await tap('#planStart'); await p.waitForTimeout(500);
-  check('quick log: Start workout opens the quick log, camera is the second option', await p.isVisible('#qlog') && /Check my form with the camera/.test(await p.textContent('#startCam')) && !(await p.isVisible('#setupSteps')));
+  // Quick mode: Start workout opens the workout list (weights filled in, tick each set); "Start with QK" on an
+  // exercise opens the set-by-set quick log. Start is on the workout card, or on QK's plan once today's card is something else.
+  await tap(await p.isVisible('#nextBtn') && (await p.getAttribute('#nextCard', 'data-kind')) === 'workout' ? '#nextBtn' : '#planStart'); await p.waitForTimeout(600);
+  check('quick log: Start workout opens the workout list', await p.isVisible('[data-wlex]'), await p.evaluate(() => document.querySelector('#nextCard')?.dataset.kind));
+  // The set-by-set quick log is what a single exercise opens (any [data-train] button, e.g. the exercise library).
+  await p.evaluate(() => { const b = document.createElement('button'); b.dataset.train = document.querySelector('[data-wlex]').dataset.wlex; document.body.appendChild(b); b.click(); b.remove(); }); await p.waitForTimeout(500);
+  check('quick log: one exercise opens the set-by-set quick log, camera is the second option', await p.isVisible('#qlog') && /Check my form with the camera/.test(await p.textContent('#startCam')) && !(await p.isVisible('#setupSteps')));
   const qlEx = await p.evaluate(() => document.querySelector('#setupEyebrow').textContent.split(' · ')[0]);
   check('quick log: weight and reps already filled in', +(await p.inputValue('#qlReps')) > 0 && (await p.isHidden('#qlKgRow') || +(await p.inputValue('#qlKg')) > 0));
   const setNo = async () => +((await p.textContent('#qlSet')).match(/Set (\d+)/) || [])[1];
