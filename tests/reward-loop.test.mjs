@@ -1,7 +1,7 @@
 // Lift comparisons, walking journeys and the post-workout reward loop: arithmetic, honesty and rotation.
 // Run: node tests/reward-loop.test.mjs
 import { OBJECTS, countOf, candidates, pick, biggest, remember, phrase, MAX_COUNT } from '../js/lift-compare.js';
-import { JOURNEYS, kmFromSteps, stepLengthM, stepTotals, journeyProgress, crossed, walkSummary } from '../js/walk-rewards.js';
+import { walkKcal, JOURNEYS, kmFromSteps, stepLengthM, stepTotals, journeyProgress, crossed, walkSummary } from '../js/walk-rewards.js';
 import { buildRewards, STREAK_BADGES } from '../js/reward-loop.js';
 import { equivalent } from '../js/volume.js';
 
@@ -64,6 +64,17 @@ const ws = walkSummary(store, 175, NOW);
 check('walk summary: first 10,000-step day and best day badges', ws.badges.map(b => b.name).join() === 'First 10,000-step day,Your best day yet', ws.badges);
 check('walk summary headline names a real journey and a next one', /half marathon|marathon|Dubai/.test(ws.headline + ws.nextLine) && /% of the way/.test(ws.nextLine), [ws.headline, ws.nextLine]);
 check('no steps: no walking card', walkSummary({}, 175, NOW) === null);
+
+// ---- Walking calories: net of resting burn, same constant as the food target, rounded down, hidden when it shouldn't show.
+check('70 kg, 10,000 steps at 175 cm (7 km) ≈ 245 kcal', walkKcal(kmFromSteps(10000, 175), { weightKg: 70 }) === 245, walkKcal(kmFromSteps(10000, 175), { weightKg: 70 }));
+check('heavier person, same walk, more kcal (90 kg → 315)', walkKcal(7, { weightKg: 90 }) === 315);
+check('rounded down to 5 kcal', walkKcal(1, { weightKg: 71 }) === 35);
+check('no weight, no calories', walkKcal(7, {}) === null);
+check('under 18: no calories', walkKcal(7, { weightKg: 60, age: 16 }) === null && walkKcal(7, { weightKg: 60, age: 18 }) === 210);
+const wk70 = walkSummary(store, 175, NOW, { weightKg: 70, age: 30 });
+check('walking lines show km and kcal; the note names the source', /12,000 steps today \(about 8\.4 km, ~290 kcal\)/.test(wk70.lines[0]) && /Compendium of Physical Activities/.test(wk70.note), [wk70.lines, wk70.note]);
+check('without a weight the walking lines carry no kcal', !/kcal/.test(walkSummary(store, 175, NOW).lines.join(' ') + walkSummary(store, 175, NOW).note));
+check('kcal wording never frames food as earned or burned off', !/earn|burn off|burned off|work off|guilt|cheat/i.test(JSON.stringify(wk70)));
 
 // ---- Reward loop.
 const base = { name: 'Ali Khan', kg: 2600, number: 12, prs: [], milestones: [], weekKg: 6000, monthKg: 14000, lifetimeKg: 90000, workoutsTotal: 12, streak: 4, weekDone: 2, weekGoal: 4, cleanBefore: 90, cleanAfter: 110, program: { name: 'Mass Monster', block: 1, week: 2, perWeek: 4, doneThisWeek: 2, next: { name: 'Legs', focus: 'quads and glutes' } }, recent: [] };

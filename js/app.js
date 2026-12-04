@@ -147,7 +147,7 @@ initDone({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say
 // The card on Today, and a cheer from QK the first time a journey or a day badge is reached (each one once).
 function renderWalkCard() {
   const box = $('#walkCard'); if (!box) return;
-  const w = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null);
+  const w = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null });
   box.hidden = !w; if (!w) return;
   box.innerHTML = `<span class="eyebrow">Walking</span><h2 class="display h2" style="margin:6px 0 2px;font-size:1.2rem">${esc(w.headline)}</h2>
     ${w.nextLine ? `<div class="bar" aria-hidden="true"><i style="width:${w.progress.pct}%"></i></div><p class="small" style="margin:0">${esc(w.nextLine)}</p>` : ''}
@@ -155,7 +155,7 @@ function renderWalkCard() {
     <p class="muted small" style="margin:6px 0 0;font-size:.72rem">${esc(w.note)}</p>`;
 }
 function walkNews() {
-  const w = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null); if (!w) return;
+  const w = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null }); if (!w) return;
   const today = dayKey(Date.now()), seen = (S.walkSeen ||= []);
   const fresh = [...w.justReached.map(j => ({ id: 'j_' + j.id, text: j.from ? `You've walked the distance from ${j.from} to ${j.to}!` : `You've walked ${j.name}!` })),
     ...w.badges.map(b => ({ id: `b_${b.name}_${today}`, text: `${b.name}! ${b.why}.` }))].filter(x => !seen.includes(x.id));
@@ -183,7 +183,7 @@ function doneFacts() {
   const days = S.plan?.days || [], names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   let nextPlanned = null;
   if (!program && days.length) for (let i = 1; i <= 7; i++) { const wd = (new Date().getDay() + i) % 7; if (days.includes(wd)) { nextPlanned = i === 1 ? 'tomorrow' : names[wd]; break; } }
-  let walk = null; try { walk = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null); } catch {}
+  let walk = null; try { walk = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null }); } catch {}
   // With a programme, the week is the programme's week (same numbers as the Train tab); otherwise the weekly goal.
   return { streak: store.streak(S), weekDone: program ? program.doneThisWeek : store.thisWeek(S), weekGoal: program ? program.perWeek : S.profile.weeklyGoal || 4, cleanBefore, cleanAfter, program, nextPlanned, walk };
 }
