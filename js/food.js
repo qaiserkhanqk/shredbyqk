@@ -1097,6 +1097,8 @@ function applyLang() {
 const planHash = t => t ? `${t.kcal}|${t.protein}|${t.carbs}|${t.fat}` : '';
 function renderPlan() {
   const box = $('#foodPlan'), t = N.targets(ctx.S.profile), plan = F().plan;
+  { const card = box.closest('.plan-card'), top = $('#foodToday'), home = $('#foodOut');
+    if (card && top && home) { if (!plan) { if (card.nextElementSibling !== top) top.before(card); } else if (home.nextElementSibling !== card) home.after(card); } }
   if (!t) { box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="muted small" style="margin:0">Set <b>Your targets</b> and QK builds your plan.</p>`; return; }
   // No plan yet: one line and a button; the long form opens when they ask for it (QK, 2026-11-30: "too much").
   if (!plan && !planDraft && !planFormOpen && !document.body.classList.contains('unfold')) {
@@ -1112,19 +1114,7 @@ function renderPlan() {
     <p class="small" style="margin:0"><b>${fmt(plan.day.kcal)} kcal · ${fmt(plan.day.protein)} g protein a day.</b> <span class="muted">Today's meals are in Today's food above.</span></p>
     ${plan.short ? `<p class="small plan-short">${plan.short === 'kcal' ? 'This plan comes out short of your calories with the foods you picked.' : 'This plan is low on protein with the foods you picked.'} Tap <b>Change answers</b> and add a few more foods${plan.short === 'protein' ? ' (eggs, chicken, dahi, daal, whey)' : ''}, or ask QK to adjust it.</p>` : ''}
     ${stale ? `<div class="plan-stale"><span class="small">Your targets changed since this plan was made.</span><button type="button" class="ghost" data-plan="refresh">Update the amounts</button></div>` : ''}
-    <!-- Today's meals from the plan are already in Today ("still to eat"); the full list folds here. -->
-    <details class="plan-all"${document.body.classList.contains('unfold') ? ' open' : ''}><summary>${tr('All meal options')}</summary>
-    ${!plan.byCoach && F().planHeard?.length ? `<p class="small plan-heard" style="margin:0"><b>QK heard:</b> ${esc(F().planHeard.join(' · '))}. Not right? Tap <b>Change answers</b>.</p>` : ''}
-    <p class="muted small" style="margin:0">${chip('kcal', '')} · ${chip('protein', 'P')} · ${chip('carbs', 'C')} · ${chip('fat', 'F')}<br>Target ${fmt(t.kcal)} kcal · P ${t.protein} · C ${t.carbs} · F ${t.fat} g. Pick one option per meal: they're the same size.</p>
-    ${plan.timing ? `<div class="plan-timing" id="planTiming"><span class="eyebrow">Around your day</span>${plan.timing.training ? '<p class="small" style="margin:0">More of your carbs sit before and after training. Same calories and protein for the day.</p>' : ''}<ul class="small">${[...plan.timing.fluids.map(f => f.text), ...plan.timing.notes].map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
-    ${plan.meals.map((m, mi) => `<div class="plan-meal"><div class="meal-head"><span class="eyebrow">${esc(tr(m.name))}${plan.timing?.meals[mi] ? ` · ${esc(plan.timing.meals[mi].time)}${/^pre|both/.test(plan.timing.meals[mi].role) ? ' · before training' : /^post/.test(plan.timing.meals[mi].role) ? ' · after training' : ''}` : ''}</span><span class="data small">${fmt(m.target.kcal)} kcal</span></div>
-      ${m.options.map((o, oi) => `<div class="plan-opt"${oi > 0 && !planMore.has(mi) ? ' hidden' : ''}><div class="row"><b>${m.options.length > 1 ? `${'ABC'[oi]}. ` : ''}${esc(o.title)}</b><span class="data small">${fmt(o.total.kcal)} kcal · P ${r0(o.total.protein)}</span></div>
-        <ul>${o.items.map(it => `<li><span>${esc(it.name)}</span><span class="data">${esc(it.amountLabel)}</span></li>`).join('')}</ul>
-        <button type="button" class="ghost" data-plan="log" data-m="${mi}" data-o="${oi}">${tr('I ate this')}</button></div>`).join('') || '<p class="muted small">Nothing fits your answers for this meal. Try adding a few foods you like.</p>'}
-      ${m.options.length > 1 ? `<button type="button" class="linkbtn" data-plan="more" data-m="${mi}">${planMore.has(mi) ? 'Show fewer' : `${m.options.length - 1} more option${m.options.length > 2 ? 's' : ''}`}</button>` : ''}
-    </div>`).join('')}
-    ${plan.byCoach ? '' : '<div class="row" style="gap:8px"><button type="button" class="ghost" data-plan="new">Show me other options</button></div>'}
-    <p class="muted small" style="margin:0">Raw weights are before cooking; cook meat in the oil listed.</p></details>`;
+    <p class="muted small" style="margin:0">Swap a meal or tap <b>Ate it</b> in Today's food. Amounts are in grams; raw weights are before cooking.</p>`;
 }
 function planListen() {
   // Same voice as "Say what you ate" (js/listen.js): the iPhone's own recogniser in the app. The old web one never
@@ -1147,13 +1137,7 @@ function renderPlanForm(box, a, first) {
   const likes = kind => chips('plike', LIKES[kind].map(id => [`${kind}|${id}`, LIKE_LABELS[id]]), k => a.likes[kind].includes(k.split('|')[1]));
   planDraft = a;
   box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b>${first ? '' : '<button type="button" class="linkbtn" data-plan="cancel">Cancel</button>'}</div>
-    <div class="plan-voice">
-      <span class="eyebrow">Tell QK what you like to eat</span>
-      <p class="muted small" style="margin:0">Say it or type it, in English or Urdu: foods you love, what you don't eat, allergies, how many meals. Like: "desi food, anda paratha for breakfast, chicken karahi and daal, no beef, 3 meals".</p>
-      <div class="plan-voice-row"><textarea id="planVoiceText" rows="3" placeholder="What do you like to eat?"></textarea><button type="button" class="ghost plan-mic" id="planVoiceMic" aria-label="Say it">🎤</button></div>
-      <button type="button" class="cta full" data-plan="voice">Make my plan from this</button>
-    </div>
-    <p class="muted small" style="margin:0">Or pick below. Your plan gets exact amounts for your calories, protein, carbs and fat.</p>
+    <p class="muted small" style="margin:0">Pick what you eat, how many meals and what you like. QK builds your plan with exact grams for your calories and protein.</p>
     <div class="fq"><span class="eyebrow">What do you eat?</span>${chips('pdiet', DIETS.map(d => [d.id, d.label]), id => a.diet === id)}</div>
     <div class="fq"><span class="eyebrow">Meals a day</span>${chips('pmeals', [[3, '3 meals'], [4, '3 meals + a snack'], [5, '3 meals + 2 snacks']], id => +a.meals === +id)}</div>
     <div class="fq"><span class="eyebrow">Breakfast you like</span>${likes('breakfast')}</div>

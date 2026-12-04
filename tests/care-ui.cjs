@@ -25,7 +25,7 @@ const DAY = 864e5;
 
     // Sign up the short way.
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Sara');
-    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obMindSkip', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
+    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obMindSkip', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
     check('signed up and on the app', (await read()).profile?.name === 'Sara');
 
     // 1. Chat memory: said 3 days ago → "How's the hip today?"; "Worse" (no major signs) → rehab plan, not a doctor.

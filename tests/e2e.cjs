@@ -38,12 +38,14 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/favicon|fonts\.g|everyayah\.com/.test(m.text() + ' ' + (m.location() && m.location().url || '')) && errs.push(m.text())); // everyayah.com: outside recitation host, can drop connections; the app falls back
   // Centre an element before tapping it, so the fixed tab bar never covers it.
   const tap = async sel => { await p.$eval(sel, el => { for (let d = (el.tagName === 'SUMMARY' ? el.parentElement.parentElement : el)?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; el.scrollIntoView({ block: 'center' }); }); await p.click(sel); };
+  let libOpen = false;
   const go = async id => {
     // Every tool lives in its tab (2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
     if (['gait', 'rehab', 'lab', 'combine'].includes(id)) { await go('train'); await tap(`#train .train-tools [data-go=${id}]`); }
     else if (['scan', 'vitals', 'fitage', 'skin'].includes(id)) { await go('longevity'); await tap(`#longevity .lg-tools [data-go=${id}]`); }
     else if (['calm', 'reader'].includes(id)) { await go('brain'); await tap(`#brain .mind-quick [data-go=${id}]`); }
     else if (id === 'progress') await p.click('#meBtn'); else await p.click(`.tabs [data-tab=${id}]`);
+    if (id === 'train' && libOpen) await p.evaluate(() => { const l = document.querySelector('#trainLibrary'); if (l) l.hidden = false; });
   };
   await p.goto('https://shred.local/');
   // The pose features need WebGL. Headless Firefox here has none, so in that case the honest message is checked
@@ -58,6 +60,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('[data-area=physical]');
   check('first run: physical health asks the goal (4 goals)', (await p.$$('#obGoals [data-goal]')).length === 4 && /recomposition/i.test(await p.textContent('#obGoals')));
   await p.click('[data-goal=muscle]');
+  check('first run: asks where you train (gym or 3 home options) and days a week (3–6)', await p.isVisible('#obTrain') && (await p.$$('#obWhere [data-where]')).length === 4 && (await p.$$('#obDaysN [data-daysn]')).length === 4);
+  await p.click('#obDaysN [data-daysn="4"]'); await p.click('#obTrainNext');
   check('first run: an optional "which best describes you?" step with age', await p.isVisible('#obAbout') && /describes you/i.test(await p.textContent('#obAbout')) && await p.isVisible('#aboutYears'));
   await p.fill('#aboutYears', '30'); await p.click('#aboutNext');
   check('first run: asks height and weight, cm/ft and kg/lb', await p.isVisible('#obBody') && await p.isVisible('[data-hu=ftin]') && await p.isVisible('[data-wu=lb]'));
@@ -99,7 +103,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await go('progress'); await tap('#profileCard summary'); await p.fill('#pHeight', '178'); await p.press('#pHeight', 'Tab'); await go('today');
 
   // 1. Demo set through the real engine
-  await go('train'); await tap('#exOpen'); await p.click('.ex-card.feature');
+  await go('train');
+  check('train: no programme list, copy or swap for clients (one programme from the sign-up answers)', !(await p.isVisible('#pickFold')) && !(await p.isVisible('#moreFold')) && !/change or stop/i.test(await p.textContent('#progHero')));
+  libOpen = true;
+  await tap('#exOpen'); await p.click('.ex-card.feature');
   check('setup: weight field shown for a barbell lift', await p.isVisible('#loadWrap'));
   await p.fill('#loadKg', '80'); await p.click('#startDemo');
   await p.waitForSelector('#summary:not([hidden])', { timeout: 60000 });
@@ -803,7 +810,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('short on time: 30 minutes pairs extras into supersets first, then trims; main lifts kept', /supersets/.test(await p.textContent('#planCut')) && /trimmed from/.test(await p.textContent('#planMins')) && /Main lifts stay/.test(await p.textContent('#planCut')) && /Barbell Bench Press/.test(await p.textContent('#todayList')), await p.textContent('#planCut'));
   await p.click('#planTime [data-cap="30"]'); await p.waitForTimeout(150);
   check("QK's plan: today's lifts are listed with what to do", await p.isVisible('#qkPlan') && /Power & Pump · month 1 · week 1 of 4/.test(await p.textContent('#planEyebrow')) && /Barbell Bench Press/.test(await p.textContent('#planRows')), await p.textContent('#qkPlan'));
-  await go('train'); await tap('[data-prog=powerPump]'); await p.click('[data-progstop]'); await p.waitForTimeout(200);
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.program = null; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); // no Stop button for clients since 2026-12-04
 
   // One-tap workout: Start workout opens the first exercise's setup with its target filled in.
   await p.goto('https://shred.local/'); await p.waitForTimeout(400); await go('train');
@@ -846,7 +853,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('days: one tap keeps 5 days', /5 days a week/.test(await p.textContent('#progHero .eyebrow')) && !(await p.isVisible('#heroDaysNews')));
   await p.reload(); await p.waitForTimeout(500); await go('train');
   check('days: after keeping 5, QK does not change it again straight away', /5 days a week/.test(await p.textContent('#progHero .eyebrow')) && !(await p.isVisible('#daysNews')));
-  await tap('#progHero [data-prog]'); await p.click('[data-progstop]'); await p.waitForTimeout(200);
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.program = null; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); // no Stop button for clients since 2026-12-04
 
   // Make it yours: equipment, pain, check-in, machine taken, skip, voice, weak points, time per day, reminder link.
   await p.goto('https://shred.local/'); await go('train'); await tap('#progStrip [data-prog=massMonster]'); await p.waitForTimeout(150);
@@ -984,18 +991,18 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await setS(`S.prefs.logMode = 'camera'; S.program = null; delete S.checkin;`);
 
   // Workout builder: build a two-exercise program, save it, start it; day 1 becomes today's workout.
-  await p.goto('https://shred.local/'); await go('train'); await tap('#buildNew');
+  await p.goto('https://shred.local/'); await go('train'); await p.evaluate(() => { document.querySelector('#trainLibrary').hidden = false; }); await tap('#buildNew');
   await p.fill('#bdName', 'QK Signature'); await p.click('[data-add="0"]'); await p.fill('#bdQ', 'bench press'); await p.waitForTimeout(150);
   await p.click('#bdResults [data-pick=benchPress]'); await p.click('#bdSearchClose'); await p.click('#bdSave'); await p.waitForTimeout(300);
   check('builder: a saved program opens ready to start', /QK Signature/.test(await p.textContent('#rsheetBody')) && await p.isVisible('[data-progstart]'));
   await p.click('[data-progstart]'); await p.waitForTimeout(300);
-  await go('train'); await tap('#progStrip [data-prog=powerPump]'); await p.waitForTimeout(150);
+  await go('train'); await p.evaluate(() => { document.querySelector('#trainLibrary').hidden = false; }); await tap('#progStrip [data-prog=powerPump]'); await p.waitForTimeout(150);
   check('supersets: programs show A1/A2 pairs', /A1 Triceps Pushdown[\s\S]*A2 Hammer Curl/.test(await p.textContent('#rsheetBody')));
   await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; });
   check('builder: your program runs like any other', /On QK Signature/.test(await p.textContent('#progActive')), await p.textContent('#progActive'));
 
   // Athletes: sport → position → season builds a programme; mixed-action bowlers get a warning.
-  await p.goto('https://shred.local/'); await go('train'); await tap('#athleteBtn');
+  await p.goto('https://shred.local/'); await go('train'); await p.evaluate(() => { document.querySelector('#trainLibrary').hidden = false; }); await tap('#athleteBtn');
   check('athletes: every sport to choose from (10 with marathon and HYROX)', (await p.$$('#rsheetBody [data-sport]')).length === 10);
   await p.click('[data-sport=cricket]'); await p.click('[data-role=fastMixed]'); await p.click('[data-phase=off]'); await p.waitForTimeout(200);
   check('athletes: mixed-action fast bowler programme, with the back-injury warning', /Fast bowler: mixed action/.test(await p.textContent('#rsheetBody')) && /lumbar stress/.test(await p.textContent('#rsheetBody')) && /Trap-Bar Deadlift/.test(await p.textContent('#rsheetBody')));
@@ -1012,17 +1019,19 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('athletes: fast bowler sheet links the bowling check', await p.isVisible('#rsheetBody [data-screen=bowl]'));
   await p.click('#rsheetBody [data-screen=bowl]'); await p.waitForTimeout(300);
   check('athletes: link opens the bowling check', await p.isVisible('[data-panel=bowl]'));
-  await go('train'); await tap('#progHero [data-prog]'); await p.click('[data-progstop]'); await p.waitForTimeout(200);
+  await go('train'); await tap('#progHero [data-prog]'); await p.waitForTimeout(200);
+  check('programme sheet: no copy, edit, stop or restart, and a Back button', !(await p.$('#rsheetBody [data-progedit], #rsheetBody [data-progstop], #rsheetBody [data-progstart]')) && await p.isVisible('#rsheetBody [data-sheetback]'));
+  await p.click('#rsheetBody [data-sheetback]'); await setS(`S.program = null;`);
 
   // Warm up, stretch & recover: today's drills and cool-down, plus recovery routines, run by QK.
-  await p.goto('https://shred.local/'); await go('train');
+  await p.goto('https://shred.local/'); await go('train'); await p.evaluate(() => { document.querySelector('#trainLibrary').hidden = false; }); 
   check('recover: drills, cool-down, 6 recovery routines and 4 home Pilates sessions on the Train tab', (await p.$$('#recoverStrip [data-routine]')).length === 12);
   await tap('[data-routine=today-stretch]'); await p.waitForTimeout(3200);
   check('recover: QK runs the cool-down stretch', await p.isVisible('#classPlayer') && /Hold/.test(await p.textContent('#cpKind')), await p.textContent('#cpKind'));
   await p.click('#cpEnd'); await p.waitForTimeout(200);
 
   // QK classes: start a HIIT class, QK runs it, the finisher is scored and saved.
-  await p.goto('https://shred.local/'); await go('train');
+  await p.goto('https://shred.local/'); await go('train'); await p.evaluate(() => { document.querySelector('#trainLibrary').hidden = false; }); 
   check('classes: HIIT classes on the Train tab', (await p.$$('#classStrip [data-class]')).length >= 6);
   check('home: an At home row with home programs and home sessions', (await p.$$('#homeStrip [data-prog]')).length >= 3 && (await p.$$('#homeStrip [data-class]')).length >= 5);
   await tap('[data-class=ignite20]'); await p.click('[data-classstart]'); await p.waitForTimeout(3200);

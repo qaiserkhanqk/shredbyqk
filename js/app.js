@@ -2691,6 +2691,8 @@ function renderAthleteBtn() {
 }
 
 /* ---------- Programs ---------- */
+// The home programme for where they said they train at sign-up (gym uses their goal's programme).
+function homeProgram(place) { return { none: 'anywhereBurn', dumbbells: 'dumbbellDen', bands: 'bandStrong' }[place] || null; } // a function: renderHero runs before this line at start-up
 // The program's rep target for an exercise on today's program day (feeds the progression engine).
 function programScheme(k) {
   const it = (dayItems() || []).find(x => x[0] === k);
@@ -2721,10 +2723,10 @@ function weekDone() {
 function renderHero() {
   const p = activeProgram(), box = $('#progHero');
   if (!p) {
-    const recId = S.profile.goal ? pickProgram(S.profile.goal) : null, rec = recId && programById(recId);
-    box.innerHTML = `<div class="hero-prog pick"><span class="eyebrow">How it works</span><h2 class="display h2">Pick a month-long program</h2>
-      <p>QK plans every session and every weight. Press start and follow along. Each month you get a fresh block of the same type.</p>
-      ${rec ? `<button type="button" class="hero-rec" data-prog="${rec.id}"><span class="eyebrow">Recommended for your goal</span><b>${esc(rec.name)}</b><span>${esc(rec.tagline)}</span></button>` : ''}</div>`;
+    const recId = homeProgram(S.profile.trainPlace) || (S.profile.goal ? pickProgram(S.profile.goal) : null), rec = recId && programById(recId);
+    box.innerHTML = `<div class="hero-prog pick"><span class="eyebrow">How it works</span><h2 class="display h2">Your programme is ready</h2>
+      <p>Built from your goal and where you train. QK plans every session and every weight. Each month you get a fresh block of the same type.</p>
+      ${rec ? `<button type="button" class="hero-rec" data-prog="${rec.id}"><span class="eyebrow">Your programme</span><b>${esc(rec.name)}</b><span>${esc(rec.tagline)}</span></button>` : ''}</div>`;
     return;
   }
   const d = programDay(), done = weekDone(), mw = Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1);
@@ -2738,7 +2740,7 @@ function renderHero() {
     <div class="hero-next"><span class="eyebrow">${d.doneToday ? 'Done today ✓ · next time' : 'Today'}</span><b>${esc(d.day.name)}</b><span class="muted small">${esc(d.day.focus)} · ${items.length} exercises · about ${mins} min</span></div>
     <button class="cta" type="button" id="heroStart">${d.doneToday ? 'See today\'s summary' : 'Start workout'}</button>
     <div class="hero-days">${p.plan.map((dd, i) => `<button type="button" class="hero-day ${i === d.index && !d.doneToday ? 'next' : ''}" data-pday="${i}"><span class="n">${i + 1}</span><span><b>${esc(dd.name)}</b><span class="muted small">${esc(dd.focus)}</span></span><span class="tag">${done.includes(i) ? '✓' : i === d.index && !d.doneToday ? 'Next' : `${warm.dayMinutes(dd.items, warmCount(dd.items))} min`}</span></button>`).join('')}</div>
-    <button class="ghost" type="button" data-prog="${p.id}">Program details · change or stop</button></div>`;
+    ${p.athlete ? `<button class="ghost" type="button" data-prog="${p.id}">Season and tests</button>` : ''}</div>`;
   renderDaysNews();
   $('#heroStart').onclick = () => { if (programDay()?.doneToday) { if (!showDone({ replay: true })) tab('today'); return; } tab('train'); startFlow(); };
   $('#heroStart').hidden = true; // Start lives on today's workout card, just above (QK, 2026-12-04)
@@ -2756,6 +2758,7 @@ function showDay(i) {
 $('#progHero').addEventListener('click', e => { const day = e.target.closest('[data-pday]'), pr = e.target.closest('[data-prog]'); if (day) showDay(+day.dataset.pday); else if (pr) showProgram(pr.dataset.prog); });
 function renderPrograms() {
   renderAthleteBtn(); renderHero();
+  { const rp = S.run?.plan; $('#runOwn').hidden = !rp; } // a running plan they started stays one tap away
   const act = activeProgram(), d = programDay();
   $('#progActive').textContent = act ? `On ${act.name} · ${d.doneToday ? 'today done ✓' : 'next: ' + d.day.name}` : '';
   $('#pickEyebrow').textContent = act ? 'Change program' : 'Choose your program';
@@ -2783,7 +2786,7 @@ function showProgram(id) {
   openSheet(`<div><span class="eyebrow">${esc(p.goal)} · ${esc(p.level)}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(p.name)}</h2></div>
     <p style="margin:0">${esc(progText(p))}</p>
     <p class="muted small" style="margin:0"><b>How it works:</b> ${esc(p.method)} QK picks your weights from how each session went.</p>
-    ${daysHTML}
+    ${on ? '' : daysHTML}
     <p class="data small" style="margin:0">${p.days} days a week · about ${progMins(p)} min a session · ${p.weeks} weeks · about ${Math.round(weeklySets(p))} working sets a week</p>
     ${p.flag ? `<p class="ath-flag">⚠️ ${esc(p.flag)}</p>` : ''}
     ${p.gaps ? `<p class="ath-gaps">Evidence note: ${esc(p.gaps)}</p>` : ''}
@@ -2791,8 +2794,11 @@ function showProgram(id) {
     ${p.athlete ? `<div class="seg" role="group" aria-label="Season phase">${athletes.PHASES.map(ph => `<button type="button" data-athphase="${ph.id}" class="${ph.id === p.athlete.phase ? 'on' : ''}">${ph.name}</button>`).join('')}</div>` : ''}
     ${seasonCardHTML(p)}
     ${p.plan.map(dd => { const lb = SS.labels(dd.items); return `<div class="prog-day"><h3>${esc(dd.name)} <span class="muted small">· ${esc(dd.focus)}</span></h3><ol>${dd.items.map((it, ix) => `<li>${lb[ix] ? `<span class="ss">${lb[ix]}</span> ` : ''}${esc(LIB[it[0]]?.name || it[0])} <span>${it[1]} × ${esc(it[2])}${it[3] ? ` · rest ${it[3] < 120 ? it[3] + ' s' : it[3] / 60 + ' min'}` : ''}</span>${it[4] ? `<br><span class="muted small">${esc(it[4])}</span>` : ''}</li>`).join('')}</ol></div>`; }).join('')}
-    <div class="btn-row"><button class="ghost" type="button" data-progedit="${p.id}">${p.custom ? 'Edit' : 'Copy and edit'}</button>${p.custom && !on ? `<button class="ghost" type="button" data-progdel="${p.id}">Delete</button>` : ''}${on ? '<button class="ghost" type="button" data-progstop>Stop this program</button>' : ''}<button class="cta" type="button" data-progstart="${p.id}">${on ? 'Restart from day 1' : 'Start this program'}</button></div>`);
+    <div class="btn-row"><button class="ghost" type="button" data-sheetback>Back</button>${on ? '' : `<button class="cta" type="button" data-progstart="${p.id}">Start this programme</button>`}</div>`);
+  // No copy, edit, stop or restart here (QK, 2026-12-04: "confusing" and "unnecessary"): the programme was built from
+  // their answers, the month lock keeps it 4 weeks, and Swap on any exercise covers pain or missing equipment.
 }
+$('#rsheetBody').addEventListener('click', e => { if (e.target.closest('[data-sheetback]')) closeSheet(); });
 $('#progStrip').onclick = e => { const b = e.target.closest('[data-prog]'); if (b) showProgram(b.dataset.prog); };
 $('#rsheetBody').addEventListener('click', e => {
   const b = e.target.closest('[data-pdays]'); if (!b) return;
@@ -3986,7 +3992,7 @@ if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')
 if (new URLSearchParams(location.search).get('start') === 'today' && S.profile.name) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
 // First run (js/journey.js): name, main focus, goal (physical health only), about you, height and weight, daily
 // activity, then the plan with training, food and mind, and an email to save it.
-const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obAbout', 'obBody', 'obPosture', 'obActivity', 'obMind', 'ob3'];
+const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obSport', 'obRole', 'obTrain', 'obInjury', 'obAbout', 'obBody', 'obPosture', 'obActivity', 'obMind', 'ob3'];
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
 let obArea = null, obGoalKey = null;
 const obStep = n => {
@@ -3995,7 +4001,7 @@ const obStep = n => {
   $('#obIntro').hidden = id !== 'ob1'; $('#welcome').classList.toggle('stepped', id !== 'ob1');
   // Step counter: physical health has one more question (the goal).
   // Each branch has its own questions: physical health the goal, athletes their sport and position, rehab the injury.
-  const order = OB_STEPS.filter(x => (x !== 'obGoal' || !obArea || obArea === 'physical') && (!['obSport', 'obRole'].includes(x) || obArea === 'performance') && (x !== 'obInjury' || obArea === 'rehab')), i = order.indexOf(id);
+  const order = OB_STEPS.filter(x => (x !== 'obGoal' || !obArea || obArea === 'physical') && (!['obSport', 'obRole'].includes(x) || obArea === 'performance') && (x !== 'obInjury' || obArea === 'rehab') && (x !== 'obTrain' || !obArea || obArea === 'physical' || obArea === 'performance')), i = order.indexOf(id);
   $('#obProgress').hidden = id === 'ob1'; if ($('#obPrivacy')) $('#obPrivacy').hidden = id !== 'ob1';
   $('#obStepText').textContent = id === 'ob3' ? 'Last step' : `Step ${i + 1} of ${order.length}`;
   $('#obBar').style.width = `${Math.round((i + 1) / order.length * 100)}%`;
@@ -4032,7 +4038,7 @@ $('#obRoles').onclick = e => {
   // Their sport sets the programme and the Performance lab (one place, so they can't disagree).
   S.athlete = { sport: obSportId, role: b.dataset.obrole, phase: 'pre', season: { start: Date.now(), matchDays: [] } };
   S.combine = { ...(S.combine || {}), sport: obSportId, role: b.dataset.obrole };
-  obGoalKey = journey.goalFor('performance'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toAbout();
+  obGoalKey = journey.goalFor('performance'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toTrain();
 };
 function drawObInjuries() { $('#obInjuries').innerHTML = AREAS.map(a => `<button type="button" data-obinjury="${esc(a)}"><b>${esc(a)}</b></button>`).join(''); }
 $('#obInjuries').onclick = e => {
@@ -4044,8 +4050,25 @@ function drawObGoals() { $('#obGoals').innerHTML = journey.PHYSICAL_GOALS.map(g 
 $('#obGoals').onclick = e => {
   const b = e.target.closest('[data-goal]'); if (!b) return;
   obGoalKey = b.dataset.goal; S.profile.goal = obGoalKey; persist();
-  toAbout();
+  toTrain();
 };
+// Where they train and how many days a week (QK, 2026-12-04): asked once here, so the Train tab shows one programme
+// built for them instead of a list to choose from. Athletes train where their sport puts them, so only days are asked.
+const OB_WHERE = [['gym', 'In a gym', 'Machines, barbells and dumbbells'], ['none', 'At home, no equipment', 'Bodyweight only'],
+  ['dumbbells', 'At home with dumbbells', 'A pair of dumbbells'], ['bands', 'At home with bands', 'Resistance bands']];
+function drawObTrain() {
+  const where = S.profile.trainPlace || 'gym', n = S.profile.daysWanted || 3;
+  $('#obWhereQ').hidden = obArea === 'performance';
+  $('#obWhere').innerHTML = OB_WHERE.map(([k, l, sub]) => `<button type="button" data-where="${k}" class="${k === where ? 'on' : ''}" aria-pressed="${k === where}"><b>${l}</b><span>${sub}</span></button>`).join('');
+  $('#obDaysN').innerHTML = freq.DAY_CHOICES.map(d => `<button type="button" data-daysn="${d}" class="${d === n ? 'on' : ''}" aria-pressed="${d === n}">${d}</button>`).join('');
+}
+const toTrain = () => { drawObTrain(); obStep('obTrain'); };
+$('#obTrain').onclick = e => {
+  const w = e.target.closest('[data-where]'), d = e.target.closest('[data-daysn]');
+  if (w) S.profile.trainPlace = w.dataset.where; else if (d) S.profile.daysWanted = +d.dataset.daysn; else return;
+  persist(); drawObTrain();
+};
+$('#obTrainNext').onclick = () => { S.profile.trainPlace ||= 'gym'; S.profile.daysWanted ||= 3; persist(); toAbout(); };
 $('#aboutNext').onclick = () => { obRoute = applyAbout(); toBody(); };
 // Height and weight, in cm or ft + in, kg or lb.
 let obHU = 'cm', obWU = 'kg';
@@ -4115,15 +4138,18 @@ $('#obMindNext').onclick = () => {
 $('#obMindSkip').onclick = () => toPlan();
 // The plan: the program for their focus, food targets, and the mind line. Everyone gets all three.
 function toPlan() {
-  const id = obArea === 'performance' && S.athlete ? `ath-${S.athlete.sport}-${S.athlete.role}-${S.athlete.phase}` : obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true) : journey.AREA_PROGRAM[obArea];
+  const home = obArea === 'physical' && homeProgram(S.profile.trainPlace);
+  const id = obArea === 'performance' && S.athlete ? `ath-${S.athlete.sport}-${S.athlete.role}-${S.athlete.phase}` : home || (obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true) : journey.AREA_PROGRAM[obArea]);
   const p = id && programById(id);
   if (p) {
-    const nd = freq.defaultDaysFor(p);
+    // Their days a week when the programme can be re-packed; otherwise the programme's own number of days.
+    const nd = freq.canAdapt(p) && S.profile.daysWanted ? freq.clampDays(S.profile.daysWanted) : freq.defaultDaysFor(p);
+    if (S.plan.days.length && S.plan.days.length !== (freq.canAdapt(p) ? nd : p.days)) S.plan.days = [];
     S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(freq.canAdapt(p) ? { days: nd } : {}) };
     if (!S.plan.days.length) { S.plan.days = defaultDays(nd); S.profile.weeklyGoal = nd; }
     S.profile.trainDays = S.plan.days.length;
     drawObDays(); drawObKnow(p);
-    $('#obDaysNote').textContent = `Your training days. Change them to fit your life${freq.canAdapt(p) ? ': pick 3 to 6 and QK re-packs the program' : ''}.`;
+    $('#obDaysNote').textContent = freq.canAdapt(p) || !S.profile.daysWanted || S.profile.daysWanted === p.days ? 'Your training days. Tap to move them.' : `This programme is built for ${p.days} days a week. Your training days, tap to move them:`;
   }
   $('#obDays').hidden = $('#obDaysNote').hidden = !p; if (!p) $('#obKnowWrap').hidden = true;
   persist(); drawObPlan(p); obStep(3);
@@ -4689,6 +4715,10 @@ $('#wlList').addEventListener('click', e => {
     }
     const v = wlRowVals(row), plan = wlPlan(k);
     if (!v.reps) return toast('Enter the reps first.');
+    // A big jump over today's planned weight is usually a typo (60 for 20). Ask once; a second tap logs it.
+    const key = `${k}|${row.dataset.wln}|${v.kg}`;
+    const base = WL.todaySets(S.sessions, k).filter(x => x.kg > 0).pop()?.kg ?? plan.kg; // after a confirmed heavy set, compare with that
+    if (plan.cls && WL.bigJump(v.kg, base) && wl.jumpOk !== key) { wl.jumpOk = key; return toast(`${prog.fmtW(v.kg, unit())} is a lot more than ${prog.fmtW(base, unit())}. Tap ✓ again to log it.`); }
     const s = { at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: 2.5, manual: true, target: plan.reps };
     S.sessions.push(lastSet = s); logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
     delete wl.edit[k]?.[row.dataset.wln]; wl.feel = s.at;
@@ -5097,6 +5127,7 @@ function renderRun() {
 }
 const parseClock = v => { const m = String(v || '').trim().match(/^(\d{1,3})[:.](\d{1,2})$/); return m ? +m[1] * 60 + +m[2] : null; };
 $('#runBtn')?.addEventListener('click', renderRun);
+$('#runOwn')?.addEventListener('click', renderRun);
 document.addEventListener('click', e => {
   const R = RUN(), id = e.target.id;
   if (id === 'runTestSave') {
