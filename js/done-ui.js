@@ -77,7 +77,7 @@ function countUp(el) {
 function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const box = $('#doneConfetti'); box.innerHTML = '';
-  const colors = ['var(--z1)', 'var(--z2)', 'var(--z3)', 'var(--good)', '#f2c94c'];
+  const colors = ['var(--z1)', 'var(--z2)', 'var(--z3)', 'var(--good)', 'var(--text-2)'];
   for (let i = 0; i < 60; i++) {
     const p = document.createElement('i');
     p.style.cssText = `left:${Math.random() * 100}%;background:${colors[i % colors.length]};animation-delay:${Math.random() * 0.4}s;animation-duration:${1.6 + Math.random() * 1.2}s;transform:rotate(${Math.random() * 360}deg)`;
