@@ -76,6 +76,26 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const s = await S();
   check('…the rating and the note are saved for QK', s.feels?.slice(-1)[0]?.rating === 'right' && /shoulder/.test(s.workoutNotes?.slice(-1)[0]?.text || ''), JSON.stringify({ f: s.feels, n: s.workoutNotes }));
   check('…the workout is closed: no Continue, and no second sheet afterwards', s.wl?.done === true && !/Continue/.test(await text('#nextBtn')) && await p.evaluate(() => document.querySelector('#rsheet').hidden));
+  // Done today: the session stays in the programme, open to check or change; every session can be opened and started.
+  check('done today: the programme still shows today\'s session, with "See or change your sets"', await vis('#nextCard') && /done/i.test(await text('#nextEyebrow')) && /See or change your sets/.test(await text('#nextBtn')) && /Pick another session/.test(await text('#nextAlt')));
+  check('…below the programme line, not above it', await p.evaluate(() => !!(document.querySelector('#progHero').compareDocumentPosition(document.querySelector('#nextCard')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  await tap('#nextBtn');
+  check('"See or change" reopens today\'s sets, ticked and editable', await vis('#workout') && (await p.$$(`[data-wlex="${ex}"] .wl-row.done`)).length >= 2 && /Save changes/.test(await text('#wlFinish')));
+  await p.fill(`[data-wlex="${ex}"] .wl-row[data-wln="1"] [data-wlf=reps]`, '7'); await p.dispatchEvent(`[data-wlex="${ex}"] .wl-row[data-wln="1"] [data-wlf=reps]`, 'change');
+  await tap('#wlFinish');
+  check('…a change is saved, with no second finish screen', (await S()).sessions.filter(x => x.ex === ex).some(x => x.reps === 7) && !(await vis('#done')) && await p.evaluate(() => document.querySelector('#train').classList.contains('on')));
+  await tap('#progLine');
+  check('the week opens with today\'s session on top', await vis('#rsheet [data-dayreview]'));
+  await p.click('#rsheet [data-pday="1"]'); await p.waitForTimeout(250);
+  check('another session: Start this workout, with Previous / Next and back to the week', await vis('#rsheet [data-daystart="1"]') && /Start this workout/.test(await text('#rsheet [data-daystart="1"]')) && await vis('#rsheet [data-daygo]') && await vis('#rsheet [data-dayweek]'));
+  const t1 = await text('#rsheetTitle'); await p.click('#rsheet [data-daygo="2"]'); await p.waitForTimeout(200);
+  check('…Next goes to the next session', (await text('#rsheetTitle')) !== t1 && /session 3 of/i.test(await text('#rsheetBody')), t1 + ' → ' + (await text('#rsheetBody')).slice(0, 200));
+  await p.click('#rsheet [aria-label="Previous session"]'); await p.waitForTimeout(200);
+  check('…Previous goes back', (await text('#rsheetTitle')) === t1, await text('#rsheetTitle'));
+  await p.click('#rsheet [data-daystart="1"]'); await p.waitForTimeout(400);
+  check('…and it starts today, after today\'s session was done', await vis('#rsheet #planStart') && (await text('#rsheetTitle')).includes(t1.split(':').pop().trim()), await text('#rsheetTitle'));
+  await tap('#rsheetBack');
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); delete S.program.pick; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   // A sport picked once, then a gym programme: no sport tools on Training (QK, 2026-12-04).
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.athlete = { sport: 'cricket', role: 'fast', phase: 'off', season: { start: Date.now() } }; if (S.profile.area === 'performance') S.profile.area = 'physical'; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);

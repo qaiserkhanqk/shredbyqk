@@ -2788,14 +2788,15 @@ function renderHero() {
   // Training shows the programme as one line (Everfit-style, QK 2026-12-04); a tap opens the full week.
   box.innerHTML = `<button type="button" class="prog-line" id="progLine" aria-label="Your programme: ${esc(p.name)}. Opens the full week.">
     <span><span class="eyebrow">Your programme · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}</span><b id="heroName">${esc(p.name)}</b>
-    <span class="muted small">${done.length} of ${p.days} sessions this week · ${d.doneToday ? 'next time' : 'today'}: ${esc(d.day.name)}</span></span><span class="chev" aria-hidden="true">›</span></button>
+    <span class="muted small">${done.length} of ${p.days} sessions this week · ${d.doneToday ? 'done today' : 'today'}: ${esc(d.day.name)}</span></span><span class="chev" aria-hidden="true">›</span></button>
     <div class="news" id="heroDaysNews" hidden></div>`;
   heroWeek = `<div class="hero-prog" data-coll="${collectionOf(p.id)?.key || 'yours'}">
     <span class="eyebrow">Month ${S.program.block || 1} · week ${mw} of 4 · ${p.days} days a week</span>
     <h2 class="display h2" id="rsheetTitle">${esc(p.name)}</h2>
     <p class="hero-sub">${esc(progText(p))}</p>
     <div class="wk-row"><span class="wk-dots" aria-hidden="true">${Array.from({ length: p.days }, (_, i) => `<i class="${i < done.length ? 'on' : ''}"></i>`).join('')}</span><span class="small">${done.length} of ${p.days} sessions this week</span></div>
-    <div class="hero-next"><span class="eyebrow">${d.doneToday ? 'Done today ✓ · next time' : 'Today'}</span><b>${esc(d.day.name)}</b><span class="muted small">${esc(d.day.focus)} · ${items.length} exercises · about ${mins} min</span></div>
+    ${d.doneToday ? '<button class="cta" type="button" data-dayreview>See or change today\'s workout</button>' : `<button class="cta" type="button" data-daystart="${d.index}">Start ${esc(d.day.name)}</button>`}
+    <div class="hero-next"><span class="eyebrow">${d.doneToday ? 'Done today ✓' : 'Today'}</span><b>${esc(d.day.name)}</b><span class="muted small">${esc(d.day.focus)} · ${items.length} exercises · about ${mins} min</span></div>
     <div class="hero-days">${p.plan.map((dd, i) => `<button type="button" class="hero-day ${i === d.index && !d.doneToday ? 'next' : ''}" data-pday="${i}"><span class="n">${i + 1}</span><span><b>${esc(dd.name)}</b><span class="muted small">${esc(dd.focus)}</span></span><span class="tag">${done.includes(i) ? '✓' : i === d.index && !d.doneToday ? 'Next' : `${warm.dayMinutes(dd.items, warmCount(dd.items))} min`}</span></button>`).join('')}</div>
     ${p.athlete ? `<button class="ghost" type="button" data-prog="${p.id}">Season and tests</button>` : ''}</div>`;
   renderDaysNews();
@@ -2804,17 +2805,50 @@ function renderHero() {
 // One program day: what's in it, in order.
 function showDay(i) {
   const p = activeProgram(), dd = p?.plan[i]; if (!dd) return;
-  const lb = SS.labels(dd.items), d = programDay();
-  openSheet(`<div><span class="eyebrow">${esc(p.name)} · session ${i + 1} of ${p.plan.length}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(dd.name)}</h2></div>
-    <p class="muted small" style="margin:0">${esc(dd.focus)} · about ${warm.dayMinutes(dd.items, warmCount(dd.items))} min. QK runs the sessions in order and picks every weight.</p>
+  const lb = SS.labels(dd.items), d = programDay(), n = p.plan.length;
+  // When this session was last done this week (QK, 2026-12-04: a done session can be opened, checked and changed).
+  const wk = brief.weekOf(Date.now()), hit = (S.program.log || []).filter(l => l.day === i && brief.weekOf(l.at) === wk).pop();
+  const today = hit && new Date(hit.at).toDateString() === todayKey(), dayOf = t => new Date(t).toDateString();
+  const logged = hit && !today ? dd.items.map(it => {
+    const sets = S.sessions.filter(x => x.ex === it[0] && !x.demo && dayOf(x.at) === dayOf(hit.at));
+    return sets.length ? `<li>${esc(LIB[it[0]]?.name || it[0])} <span>${sets.map(x => x.kg ? `${prog.fmtW(x.kg, unit())} × ${x.reps}` : `${x.reps} reps`).join(', ')}</span></li>` : '';
+  }).join('') : '';
+  const when = hit ? (today ? 'Done today ✓' : `Done ${new Date(hit.at).toLocaleDateString('en-GB', { weekday: 'long' })} ✓`) : i === d.index && !d.doneToday ? 'Today' : '';
+  const actions = today
+    ? '<button class="cta" type="button" data-dayreview>See or change your sets</button>'
+    : `<button class="cta" type="button" data-daystart="${i}">${hit ? 'Do it again today' : 'Start this workout'}</button>`;
+  openSheet(`<div class="day-nav"><button type="button" class="linkbtn" data-dayweek>‹ Week</button><span>
+      <button type="button" class="linkbtn" data-daygo="${(i + n - 1) % n}" aria-label="Previous session">‹ Previous</button>
+      <button type="button" class="linkbtn" data-daygo="${(i + 1) % n}" aria-label="Next session">Next ›</button></span></div>
+    <div><span class="eyebrow">${esc(p.name)} · session ${i + 1} of ${n}${when ? ` · ${when}` : ''}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(dd.name)}</h2></div>
+    <p class="muted small" style="margin:0">${esc(dd.focus)} · about ${warm.dayMinutes(dd.items, warmCount(dd.items))} min. QK picks every weight.</p>
+    ${logged ? `<div class="prog-day"><span class="eyebrow">What you did</span><ol>${logged}</ol></div>` : ''}
     <div class="prog-day"><ol>${dd.items.map((it, ix) => `<li>${lb[ix] ? `<span class="ss">${lb[ix]}</span> ` : ''}${esc(LIB[it[0]]?.name || it[0])} <span>${it[1]} × ${esc(it[2])}${it[3] ? ` · rest ${it[3] < 120 ? it[3] + ' s' : it[3] / 60 + ' min'}` : ''}</span>${it[4] ? `<br><span class="muted small">${esc(it[4])}</span>` : ''}</li>`).join('')}</ol></div>
-    ${i === d.index && !d.doneToday ? '<button class="cta" type="button" id="dayStart">Start this workout</button>' : `<p class="muted small" style="margin:0">${i === d.index ? 'Done today ✓' : `Up next: ${esc(d.day.name)}.`}</p>`}`);
-  $('#dayStart')?.addEventListener('click', () => { closeSheet(); tab('train'); startFlow(); });
+    ${actions}`);
+}
+/** Start session i today: the next one in order, or any other picked from the week. */
+function startDay(i) {
+  const d = programDay();
+  if (!(i === d.index && !d.doneToday)) { S.program.pick = { day: i, at: Date.now() }; if (S.wl && !S.wl.done) S.wl.done = true; persist(); }
+  closeSheet(); tab('train'); renderToday(); startFlow();
+}
+/** Today's finished workout, open again: every set can be changed, undone or added to. */
+function reviewToday() {
+  const ids = (dayItems() || []).map(x => x[0]); if (!ids.length) return;
+  closeSheet(); flow = { items: ids };
+  wl = { ...(S.wl?.day === todayKey() ? S.wl : { day: todayKey(), start: Date.now(), extra: {}, edit: {}, next: {}, feel: null }), ids, done: true, review: true };
+  S.wl = wl; persist(); tab('workout'); renderWorkLog();
 }
 var heroWeek; // var, no value: renderHero fills it at start-up, before this line runs
 const heroClick = e => { const day = e.target.closest('[data-pday]'), pr = e.target.closest('[data-prog]'); if (day) showDay(+day.dataset.pday); else if (pr) showProgram(pr.dataset.prog); };
 $('#progHero').addEventListener('click', heroClick);
-$('#rsheetBody').addEventListener('click', e => { if (e.target.closest('.hero-prog')) heroClick(e); });
+$('#rsheetBody').addEventListener('click', e => {
+  const st = e.target.closest('[data-daystart]'); if (st) return startDay(+st.dataset.daystart);
+  if (e.target.closest('[data-dayreview]')) return reviewToday();
+  const go = e.target.closest('[data-daygo]'); if (go) return showDay(+go.dataset.daygo);
+  if (e.target.closest('[data-dayweek]')) return openSheet(heroWeek);
+  if (e.target.closest('.hero-prog')) heroClick(e);
+});
 function renderPrograms() {
   renderAthleteBtn(); renderHero();
   { const rp = S.run?.plan; $('#runOwn').hidden = !rp; } // a running plan they started stays one tap away
@@ -3849,6 +3883,10 @@ function renderNext(level) {
     workout: { name: todayName(), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()), count: todayItems().length },
     inProgress: wlOpen(),
   });
+  // Today's programme session already done: it stays in the programme, open to check or change (QK, 2026-12-04).
+  const pd = S.program && programDay();
+  if ((step.kind === 'done' || step.kind === 'calm') && pd?.doneToday) Object.assign(step, { kind: 'reviewDay', eyebrow: 'Today · done ✓', title: pd.day.name,
+    sub: `${pd.day.items.length} exercises. Open it to check or change a set.`, cta: 'See or change your sets', secondary: 'Pick another session' });
   $('#nextCard').dataset.kind = step.kind;
   // QK 2026-12-04: Training shows training. "Done for today" and calm cards are not here; calm lives in Mind.
   $('#nextCard').hidden = step.kind === 'done' || step.kind === 'calm';
@@ -3861,10 +3899,10 @@ function renderNext(level) {
     'rehab-morning': () => { tab('rehab'); openMorning(morningDue); },
     rehab: () => tab('rehab'), 'rehab-start': () => tab('rehab'),
     calm: () => { tab('calm'); startCalmNow(); }, rest: () => { tab('calm'); startCalmNow(); },
-    done: () => tab('progress'), workout: () => openOverview(), continue: () => resumeWorkout(),
+    done: () => tab('progress'), workout: () => openOverview(), continue: () => resumeWorkout(), reviewDay: () => reviewToday(),
   };
   $('#nextBtn').onclick = go[step.kind];
-  $('#nextAlt').onclick = step.kind === 'continue' ? endWorkout : () => openSetup(todayItems()[0][0]);
+  $('#nextAlt').onclick = step.kind === 'continue' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : () => openSetup(todayItems()[0][0]);
 }
 // Home's one line about training (QK, 2026-12-04): plan, day, minutes and this week's count; a tap opens Training.
 function renderHomeWorkout(step) {
@@ -4768,7 +4806,7 @@ function renderWorkLog() {
   }).join('');
   $('#wlRestToggle').textContent = `Rest timer: ${S.prefs?.restTimer === false ? 'off' : 'on'}`;
   $('#wlHelp').hidden = (S.workouts || []).length >= 2; // after two workouts the ✓ explains itself
-  $('#wlFinish').textContent = p.done >= p.total && p.total ? 'Finish workout ✓' : 'Finish workout';
+  $('#wlFinish').textContent = wl.review ? 'Save changes' : p.done >= p.total && p.total ? 'Finish workout ✓' : 'Finish workout';
 }
 function wlRest(secs) {
   clearInterval(wlTimer); if (S.prefs?.restTimer === false) return;
@@ -4870,6 +4908,7 @@ $('#wlList').addEventListener('change', e => {
 $('#wlBack').onclick = () => { tab('train'); renderToday(); };
 $('#wlRestToggle').onclick = () => { const P = (S.prefs ||= {}); P.restTimer = P.restTimer === false; persist(); if (P.restTimer === false) { clearInterval(wlTimer); $('#wlRest').hidden = true; } renderWorkLog(); };
 $('#wlFinish').onclick = () => {
+  if (wl?.review) { clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); delete wl.review; persist(); tab('train'); renderToday(); return toast('Changes saved.'); }
   const done = wl?.ids.some(k => setsToday(k) > 0);
   if (!done) return toast('Log at least one set first, or go back to Today.');
   clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0);

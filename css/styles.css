@@ -1764,3 +1764,8 @@ body::before { background: transparent; }
 .wl-name .chev { font-size: 1.05rem; }
 .done-rate { gap: 10px; padding: 14px; border-radius: var(--r-md, 14px); background: var(--surface-2); text-align: left; }
 .done-rate textarea { width: 100%; font: inherit; font-size: 16px; }
+
+/* Session sheet: back to the week, previous and next session (QK, 2026-12-04) */
+.day-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.day-nav span { display: flex; gap: 16px; }
+.day-nav .linkbtn { font-weight: 600; }
