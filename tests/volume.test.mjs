@@ -48,5 +48,7 @@ big.sessions.push({ at: NOW + 1, ex: 'squat', kg: 60, reps: 8 });
 t = performance.now(); rollup(big); const next = performance.now() - t;
 check(`speed: 20,000 sets in ${first.toFixed(0)} ms, then ${next.toFixed(1)} ms per new set`, first < 400 && next < 15, `${first} / ${next}`);
 
+{ const w = workoutSummary([{ ex: 'squat', at: NOW, kg: 40, reps: 10, type: 'W' }, { ex: 'squat', at: NOW + 6e4, kg: 100, reps: 5 }], [], {});
+  check('warm-up sets are not in the kg lifted or the set count', w.kg === 500 && w.sets === 1, JSON.stringify({ kg: w.kg, sets: w.sets })); }
 if (fail) { console.log(`\n${fail} failed`); process.exit(1); }
 console.log('\nvolume: all passed');

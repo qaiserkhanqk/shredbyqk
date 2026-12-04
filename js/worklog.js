@@ -41,7 +41,7 @@ export function exerciseRows(sessions, k, plan, { extra = 0, now = Date.now(), n
   for (let i = 0; i < n; i++) {
     const d = done[i], p = prev[i] || null;
     rows.push(d
-      ? { n: i + 1, done: true, at: d.at, kg: d.kg ?? null, reps: d.reps, rir: d.rir ?? null, prev: p && { kg: p.kg ?? null, reps: p.reps } }
+      ? { n: i + 1, done: true, at: d.at, kg: d.kg ?? null, reps: d.reps, rir: d.rir ?? null, type: d.type || '', prev: p && { kg: p.kg ?? null, reps: p.reps } }
       : { n: i + 1, done: false, kg: nextKg ?? last?.kg ?? plan.kg ?? null, reps: plan.reps, rir: null, prev: p && { kg: p.kg ?? null, reps: p.reps } });
   }
   return { k, rows, doneCount: done.length, planned: plan.sets + extra, complete: done.length >= plan.sets + extra };
@@ -54,7 +54,7 @@ export const farOff = (planKg, kg) => planKg > 0 && kg > 0 && Math.abs(kg - plan
 export const progress = exs => ({ done: exs.reduce((a, e) => a + Math.min(e.doneCount, e.planned), 0), total: exs.reduce((a, e) => a + e.planned, 0) });
 
 /** Volume today (kg × reps over logged weighted sets). */
-export const volume = exs => Math.round(exs.reduce((a, e) => a + e.rows.filter(r => r.done && r.kg).reduce((b, r) => b + r.kg * r.reps, 0), 0));
+export const volume = exs => Math.round(exs.reduce((a, e) => a + e.rows.filter(r => r.done && r.kg && r.type !== 'W').reduce((b, r) => b + r.kg * r.reps, 0), 0));
 
 /* ---------------- Month lock ---------------- */
 
@@ -79,3 +79,9 @@ export const CHANGE_REASONS = [
   { key: 'bored', label: 'I don\'t enjoy it', action: 'allow' },
 ];
 export const reasonAction = key => CHANGE_REASONS.find(r => r.key === key)?.action || 'allow';
+
+/* ---------- Set types (2026-12-04) ---------- */
+/** Tap the set number to cycle: working → W (warm-up) → D (drop set) → F (to failure) → working. */
+export const SET_TYPES = Object.freeze(['', 'W', 'D', 'F']);
+export const SET_TYPE_NAME = Object.freeze({ '': 'Working set', W: 'Warm-up set: not counted in totals or personal bests', D: 'Drop set', F: 'To failure' });
+export const nextType = t => SET_TYPES[(SET_TYPES.indexOf(t || '') + 1) % SET_TYPES.length];

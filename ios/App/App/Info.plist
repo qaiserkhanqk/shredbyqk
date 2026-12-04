@@ -25,13 +25,15 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>To read a barcode from a photo you choose. The photo stays on your phone.</string>
+	<string>To read a barcode from a photo you choose, or to add a progress photo. Photos stay on your phone.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Shred uses the camera to check your form and to read your pulse from your fingertip. Video never leaves your phone.</string>
+	<string>Shred uses the camera to check your form, read your pulse from your fingertip and take progress photos. Video and photos never leave your phone.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Shred uses Face ID to keep your body photos private.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>This app reads your steps, sleep, resting heart rate, heart rate variability, breathing rate and, if you turn on cycle tracking, wrist temperature, to adjust your training and food. It never writes to Health. Sleep, heart, breathing and temperature data stay on your iPhone; daily step totals are shared only with a coach you choose to join.</string>
+	<string>This app reads your steps, sleep, resting heart rate, heart rate variability, breathing rate, heart rate and active calories during workouts and, if you turn on cycle tracking, wrist temperature, to adjust your training and food and to estimate the calories of each workout. Sleep, heart, breathing and temperature data stay on your iPhone; daily step totals are shared only with a coach you choose to join.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>This app saves each workout you finish to Apple Health as Strength Training, with its estimated calories, so it counts in your Activity rings. It writes nothing else.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Shred uses the microphone when you talk to Muhammad or log food by voice.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

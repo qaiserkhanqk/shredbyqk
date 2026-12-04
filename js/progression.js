@@ -76,7 +76,7 @@ const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getM
 export function sessionsOf(sets, ex) {
   const days = new Map();
   for (const s of sets) {
-    if (s.ex !== ex || s.demo || s.guided || !(s.kg > 0) || !s.reps) continue;
+    if (s.ex !== ex || s.demo || s.guided || s.type === 'W' || !(s.kg > 0) || !s.reps) continue;
     const k = dayKey(s.at); if (!days.has(k)) days.set(k, []); days.get(k).push(s);
   }
   return [...days.values()];
@@ -187,7 +187,7 @@ export const bestE1 = days => Math.max(0, ...days.flat().map(x => e1rm(x.kg, Mat
 export function strengthSeries(sets, ex, range = '3M', now = Date.now()) {
   const DAY = 864e5, span = { '1M': 31, '3M': 92, '1Y': 366, ALL: 1e6 }[range] * DAY;
   const bucket = range === '1M' ? t => dayKey(t) : range === '3M' ? t => Math.floor((t - 4 * DAY) / (7 * DAY)) : t => { const d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); };
-  const rows = sets.filter(s => s.ex === ex && !s.demo && !s.guided && s.kg > 0 && s.reps).sort((a, b) => a.at - b.at);
+  const rows = sets.filter(s => s.ex === ex && !s.demo && !s.guided && s.type !== 'W' && s.kg > 0 && s.reps).sort((a, b) => a.at - b.at);
   const map = new Map();
   for (const s of rows) {
     if (s.at < now - span) continue;

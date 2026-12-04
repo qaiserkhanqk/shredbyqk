@@ -7,7 +7,7 @@ import { e1rm } from './progression.js';
 import { biggest } from './lift-compare.js';
 
 const DAY = 864e5;
-const real = s => s && !s.demo;
+const real = s => s && !s.demo && s.type !== 'W'; // warm-up sets are not counted (2026-12-04)
 export const setKg = s => (real(s) && s.kg > 0 && s.reps > 0 ? s.kg * s.reps : 0);
 const pad = n => String(n).padStart(2, '0');
 const local = t => new Date(t);

@@ -27,8 +27,10 @@ import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQ
 import { ROM_TESTS, runRomTest } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { initHealthUI, bandToday, bandHTML, askWorkoutTypes } from './health-ui.js';
-import { readWorkout } from './health.js';
+import { readWorkout, saveWorkoutToHealth } from './health.js';
 import * as BURN from './burn.js';
+import * as HIST from './history.js';
+import './photos-ui.js'; // progress photos card (stays on the phone)
 import { cueList, saveClip, getClip, deleteClip, listClipIds, startRecording, exportClips } from './studio.js';
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
@@ -2790,6 +2792,7 @@ function renderHero() {
   }
   const d = programDay(), done = weekDone(), mw = Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1);
   const items = d.day.items, mins = warm.dayMinutes(items, warmCount(items));
+  const fresh = HIST.freshest(p.plan, HIST.recovery(S.sessions, LIB), LIB, { skip: done }); // the session whose main muscles are most rested
   // Training shows the programme as one line (Everfit-style, QK 2026-12-04); a tap opens the full week.
   box.innerHTML = `<button type="button" class="prog-line" id="progLine" aria-label="Your programme: ${esc(p.name)}. Opens the full week.">
     <span><span class="eyebrow">Your programme · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}</span><b id="heroName">${esc(p.name)}</b>
@@ -2802,9 +2805,9 @@ function renderHero() {
     <div class="wk-row"><span class="wk-dots" aria-hidden="true">${Array.from({ length: p.days }, (_, i) => `<i class="${i < done.length ? 'on' : ''}"></i>`).join('')}</span><span class="small">${done.length} of ${p.days} sessions this week</span></div>
     ${d.doneToday ? '<button class="cta" type="button" data-dayreview>See or change today\'s workout</button>' : `<button class="cta" type="button" data-daystart="${d.index}">Start ${esc(d.day.name)}</button>`}
     <div class="hero-next"><span class="eyebrow">${d.doneToday ? 'Done today ✓' : 'Today'}</span><b>${esc(d.day.name)}</b><span class="muted small">${esc(d.day.focus)} · ${items.length} exercises · about ${mins} min</span></div>
-    <div class="hero-days">${p.plan.map((dd, i) => `<button type="button" class="hero-day ${i === d.index && !d.doneToday ? 'next' : ''}" data-pday="${i}"><span class="n">${i + 1}</span><span><b>${esc(dd.name)}</b><span class="muted small">${esc(dd.focus)}</span></span><span class="tag">${done.includes(i) ? '✓' : i === d.index && !d.doneToday ? 'Next' : `${warm.dayMinutes(dd.items, warmCount(dd.items))} min`}</span></button>`).join('')}</div>
+    <div class="hero-days">${p.plan.map((dd, i) => `<button type="button" class="hero-day ${i === d.index && !d.doneToday ? 'next' : ''}" data-pday="${i}"><span class="n">${i + 1}</span><span><b>${esc(dd.name)}</b><span class="muted small">${esc(dd.focus)}</span>${i === fresh && !done.includes(i) ? '<span class="fresh">Freshest muscles</span>' : ''}</span><span class="tag">${done.includes(i) ? '✓' : i === d.index && !d.doneToday ? 'Next' : `${warm.dayMinutes(dd.items, warmCount(dd.items))} min`}</span></button>`).join('')}</div>
     ${p.athlete ? `<button class="ghost" type="button" data-prog="${p.id}">Season and tests</button>` : ''}</div>`;
-  renderDaysNews();
+  renderDaysNews(); renderHistLine();
   $('#progLine').onclick = () => openSheet(heroWeek); // sessions and "Season and tests" are handled on #rsheetBody below
 }
 // One program day: what's in it, in order.
@@ -2844,6 +2847,45 @@ function reviewToday() {
   wl = { ...(S.wl?.day === todayKey() ? S.wl : { day: todayKey(), start: Date.now(), extra: {}, edit: {}, next: {}, feel: null }), ids, done: true, review: true };
   S.wl = wl; persist(); tab('workout'); renderWorkLog();
 }
+/* ---------- History: calendar, sets per muscle this week, recovery (js/history.js) ---------- */
+function renderHistLine() {
+  const b = $('#histLine'); if (!b) return;
+  const real = (S.sessions || []).filter(s => !s.demo);
+  b.hidden = !real.length; if (!real.length) return;
+  const wk = HIST.weekMuscles(real, LIB), hit = wk.filter(m => m.sets > 0).length;
+  const days = new Set(real.filter(s => s.at >= HIST.weekStart(Date.now())).map(s => HIST.dayKey(s.at))).size;
+  $('#histSub').textContent = `${days} ${days === 1 ? 'day' : 'days'} trained this week · ${hit} of ${wk.length} muscle groups worked`;
+}
+let histMonth = null, histDay = null;
+function openHistory(month = histMonth, day = histDay) {
+  const now = new Date(); histMonth = month || { y: now.getFullYear(), m: now.getMonth() }; histDay = day || HIST.dayKey(Date.now());
+  const real = (S.sessions || []).filter(s => !s.demo), wk = HIST.weekMuscles(real, LIB), rec = HIST.recovery(real, LIB);
+  const bars = wk.map(m => `<div class="mb-row ${m.status}"><span>${esc(m.muscle)}</span><span class="mb-bar"><i style="width:${Math.min(100, m.sets / HIST.RANGE.hi * 100)}%"></i><b class="lo"></b><b class="hi"></b></span><span class="small">${m.sets ? (m.sets % 1 ? m.sets.toFixed(1) : m.sets) : '–'}${rec[m.muscle] < 0.95 ? ' <span class="rest" title="Still recovering">●</span>' : ''}</span></div>`).join('');
+  const grid = HIST.monthGrid(histMonth.y, histMonth.m, real), today = HIST.dayKey(Date.now());
+  const title = new Date(histMonth.y, histMonth.m, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const cal = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<span class="cal-h">${d}</span>`).join('') + grid.map(c => c
+    ? `<button type="button" class="cal-d${c.trained ? ' on' : ''}${c.key === today ? ' today' : ''}${c.key === histDay ? ' sel' : ''}" data-histd="${c.key}" aria-label="${c.key}${c.trained ? ', trained' : ''}">${c.day}</button>`
+    : '<span></span>').join('');
+  const det = HIST.dayDetail(real, histDay, LIB), burn = (S.burns || []).find(b => HIST.dayKey(b.at) === histDay);
+  const kg = det.reduce((a, e) => a + e.sets.filter(x => x.kg && x.type !== 'W').reduce((b, x) => b + x.kg * x.reps, 0), 0);
+  const setTxt = x => (x.type ? `<span class="st t-${x.type}">${x.type}</span>` : '') + (x.mins ? `${x.mins} min${x.machine ? ' ' + esc(CARDIO.byId(x.machine).name) : ''}` : x.kg ? `${prog.fmtW(x.kg, unit())} × ${x.reps}` : `${x.reps} reps`);
+  const dayHTML = det.length
+    ? `<p class="muted small" style="margin:0">${det.reduce((a, e) => a + e.sets.length, 0)} sets${kg ? ` · ${prog.fmtW(Math.round(kg), unit())} lifted` : ''}${burn ? ` · about ${burn.kcal} kcal` : ''}</p>
+       <ol class="hist-day">${det.map(e => `<li><b>${esc(e.name)}</b><span>${e.sets.map(setTxt).join(', ')}</span></li>`).join('')}</ol>`
+    : '<p class="muted small" style="margin:0">No training logged this day.</p>';
+  openSheet(`<div class="stack" style="gap:14px">
+    <div><span class="eyebrow">This week · sets per muscle</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">History</h2>
+      <p class="muted small" style="margin:4px 0 0">Most people building muscle do about ${HIST.RANGE.lo}–${HIST.RANGE.hi} hard sets a week per muscle. Warm-up sets don't count. ● means still recovering from the last session.</p></div>
+    <div class="mbars">${bars}</div>
+    <div class="cal-nav"><button type="button" class="linkbtn" data-histm="-1" aria-label="Previous month">‹</button><b>${esc(title)}</b><button type="button" class="linkbtn" data-histm="1" aria-label="Next month">›</button></div>
+    <div class="cal">${cal}</div>
+    <div id="histDayBox"><span class="eyebrow">${esc(new Date(histDay + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</span>${dayHTML}</div></div>`);
+}
+$('#histLine')?.addEventListener('click', () => openHistory(null, null));
+$('#rsheetBody').addEventListener('click', e => {
+  const m = e.target.closest('[data-histm]'); if (m) { const d = new Date(histMonth.y, histMonth.m + +m.dataset.histm, 1); return openHistory({ y: d.getFullYear(), m: d.getMonth() }, histDay); }
+  const d = e.target.closest('[data-histd]'); if (d) { openHistory(histMonth, d.dataset.histd); $('#histDayBox')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+});
 var heroWeek; // var, no value: renderHero fills it at start-up, before this line runs
 const heroClick = e => { const day = e.target.closest('[data-pday]'), pr = e.target.closest('[data-prog]'); if (day) showDay(+day.dataset.pday); else if (pr) showProgram(pr.dataset.prog); };
 $('#progHero').addEventListener('click', heroClick);
@@ -4802,7 +4844,7 @@ function renderWorkLog() {
       ${note ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${how}
       <div class="wl-grid head"><span>Set</span><span>Previous</span><span>${e.plan.cls ? u : ''}</span><span>Reps</span><span>✓</span></div>
       ${e.rows.map(r => `<div class="wl-grid wl-row${r.done ? ' done' : ''}" data-wlk="${e.k}" data-wln="${r.n}" ${r.done ? `data-wlat="${r.at}"` : ''}>
-        <span class="n">${r.n}</span><span class="prev">${r.prev ? (r.prev.kg != null ? `${show(r.prev.kg)} ${u} × ${r.prev.reps}` : `${r.prev.reps} reps`) : '–'}</span>
+        <button type="button" class="n wl-type${(r.type || wl.types?.[e.k]?.[r.n]) ? ' t-' + (r.type || wl.types[e.k][r.n]) : ''}" data-wltype aria-label="Set ${r.n}: ${esc(WL.SET_TYPE_NAME[r.type || wl.types?.[e.k]?.[r.n] || ''])}. Tap to change the set type.">${r.type || wl.types?.[e.k]?.[r.n] || r.n}</button><span class="prev">${r.prev ? (r.prev.kg != null ? `${show(r.prev.kg)} ${u} × ${r.prev.reps}` : `${r.prev.reps} reps`) : '–'}</span>
         ${e.plan.cls ? `<input type="number" inputmode="decimal" step="0.5" min="0" data-wlf="kg" value="${show(r.kg)}" aria-label="Weight, set ${r.n}">` : '<span></span>'}
         <input type="number" inputmode="numeric" min="1" data-wlf="reps" value="${r.reps ?? ''}" aria-label="Reps, set ${r.n}">
         <button type="button" class="wl-tick" data-wltick aria-label="${r.done ? `Undo set ${r.n}` : `Log set ${r.n}`}">✓</button>
@@ -4847,7 +4889,12 @@ function workoutBurn() {
   const who = { kg: S.profile.weightKg, age: S.profile.age, sex: S.profile.sex, sets: today, cardio: today.filter(x => x.machine) };
   const save = r => { if (!r) return; (S.burns ||= []).push({ at: to, kcal: r.kcal, how: r.how }); S.burns = S.burns.filter((x, i, a) => !(i < a.length - 1 && new Date(x.at).toDateString() === new Date(to).toDateString())).slice(-120); persist(); };
   const now = BURN.sessionBurn({ from, to, ...who }); save(now);
-  return { now, later: () => readWorkout(from, to).then(samples => { const r = BURN.sessionBurn({ samples, from, to, ...who }); if (r && r.how !== 'estimate') { updateBurn(r); save(r); } }).catch(() => {}) };
+  // Then save the workout to Apple Health as Strength Training (Activity rings). Active calories go in only when
+  // no watch recorded the session, so they are never counted twice: estimate minus the resting 1 kcal/kg/hour.
+  const toHealth = r => { if (!S.health?.asked?.saveWorkout) return; const best = r || now;
+    const active = best && best.how !== 'watch' && S.profile.weightKg ? Math.max(0, Math.round(best.kcal - S.profile.weightKg * (to - from) / 3600e3)) : 0;
+    saveWorkoutToHealth({ start: from, end: to, kcal: best?.kcal || 0, activeKcal: active }).then(ok => { if (ok) { (S.healthSaved ||= []).push(to); S.healthSaved = S.healthSaved.slice(-60); persist(); } }); };
+  return { now, later: () => readWorkout(from, to).then(samples => { const r = BURN.sessionBurn({ samples, from, to, ...who }); if (r && r.how !== 'estimate') { updateBurn(r); save(r); } toHealth(r && r.how !== 'estimate' ? r : null); }).catch(() => toHealth(null)) };
 }
 /** The cardio finisher in the set list: pick a machine and the minutes, tap Done, see about how many calories. */
 function cardioBlock(e, it, how) {
@@ -4896,14 +4943,15 @@ $('#wlList').addEventListener('click', e => {
     const v = wlRowVals(row), plan = wlPlan(k);
     if (!v.reps) return toast('Enter the reps first.');
     // No typo question: what they lift is what they lift (QK, 2026-12-04).
-    const s = { at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: 2.5, manual: true, target: plan.reps };
+    const ty = wl.types?.[k]?.[row.dataset.wln] || '';
+    const s = { at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: ty === 'F' ? 0 : 2.5, manual: true, target: plan.reps, ...(ty ? { type: ty } : {}) };
     S.sessions.push(lastSet = s); logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
     delete wl.edit[k]?.[row.dataset.wln];
     // Ask how it felt only where it matters: a lift's first set ever (sets the working weight) and the last
     // planned set (how close to the limit). Middle sets keep the default. (QK, 2026-12-04: fewer taps.)
     const firstEver = S.sessions.filter(x => x.ex === k && !x.demo).length === 1;
     // Set 1 far from the plan (40 kg where QK planned 20): ask how it felt now, and the rest of today follows it.
-    const farOff = WL.farOff(plan.kg, s.kg) && setsToday(k) === 1;
+    const farOff = s.type !== 'W' && WL.farOff(plan.kg, s.kg) && setsToday(k) === 1;
     if (farOff) (wl.reset ||= {})[k] = s.at;
     wl.feel = firstEver || farOff || setsToday(k) >= plan.sets ? s.at : null;
     const rest = (dayItems() || []).find(x => x[0] === k)?.[3] || 90;
@@ -4926,6 +4974,14 @@ $('#wlList').addEventListener('click', e => {
       toast(Math.abs(kg - s.kg) < 0.01 ? 'Spot on: this is your working weight.' : `Next set: ${prog.fmtW(kg, unit())}.`);
     }
     persist(); wl.feel = null; return renderWorkLog();
+  }
+  const ty = t.closest('[data-wltype]');
+  if (ty) { // set type: working → warm-up → drop → to failure
+    const row = ty.closest('.wl-row'), k = row.dataset.wlk, n = row.dataset.wln, at = +row.dataset.wlat || 0;
+    const cur = at ? S.sessions.find(x => x.ex === k && x.at === at)?.type || '' : wl.types?.[k]?.[n] || '', nx = WL.nextType(cur);
+    if (at) { const x = S.sessions.find(y => y.ex === k && y.at === at); if (x) { if (nx) x.type = nx; else delete x.type; if (nx === 'F') x.rir = 0; persist(); } }
+    else ((wl.types ||= {})[k] ||= {})[n] = nx;
+    toast(WL.SET_TYPE_NAME[nx]); return renderWorkLog();
   }
   const add = t.closest('[data-wladd]'); if (add) { wl.extra[add.dataset.wladd] = (wl.extra[add.dataset.wladd] || 0) + 1; return renderWorkLog(); }
   const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; return startLive({ mode: 'form', source: 'camera' }); }

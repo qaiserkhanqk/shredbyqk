@@ -341,3 +341,14 @@ export async function readWorkout(from, to, P = plugin()) {
       .map(s => ({ type: s.type, start: s.start, end: s.end, value: s.value, model: s.source?.model || null, sourceName: s.source?.name || null }));
   } catch { return []; }
 }
+
+/** Ask to save workouts (and their active calories) to Apple Health. */
+export async function askSaveWorkouts(P = plugin()) {
+  if (!P || platform() !== 'ios') return { ok: false };
+  try { await P.requestAuthorization({ types: WORKOUT_TYPES, write: ['workout', 'active_kcal'] }); return { ok: true }; } catch { return { ok: false }; }
+}
+/** Save one finished workout. Returns true when Health took it. */
+export async function saveWorkoutToHealth({ start, end, kcal, activeKcal }, P = plugin()) {
+  if (!P || platform() !== 'ios' || !P.saveWorkout) return false;
+  try { const r = await P.saveWorkout({ start, end, kcal: kcal || 0, activeKcal: activeKcal || 0 }); return !!r?.saved; } catch { return false; }
+}

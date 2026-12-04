@@ -20,6 +20,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const vis = s => p.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, s);
   const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
   const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
+  const shot = n => process.env.SHOTS ? p.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }) : null; // SHOTS=dir to save screens
   const tap = async sel => { await p.$eval(sel, el => el.scrollIntoView({ block: 'center' })); await p.click(sel); await p.waitForTimeout(350); };
 
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
@@ -128,10 +129,34 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // Week 4 of the month is a deload in a gym programme; Strength Builder (Get strong) waves in % of the estimated max.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.program.blockStart = Date.now() - 22 * 864e5; S.sessions.forEach(x => { x.at -= 2 * 864e5; }); delete S.wl; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  await shot('training');
   check('week 4 of the month: the programme line says deload', /week 4 of 4 · deload/i.test(await text('#progLine')), await text('#progLine'));
   await tap('#nextBtn');
   check('…and the plan says why: deload week, fewer sets', /Deload week, the last week of the month: fewer sets/.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 400));
   await tap('#rsheetBack');
+  // History: calendar with trained days, sets per muscle this week, one day's sets.
+  check('History line shows on Training once something is logged', await vis('#histLine'), await text('#histLine'));
+  await tap('#histLine');
+  check('…opens sets per muscle (all groups) and a month calendar', (await p.$$('#rsheetBody .mb-row')).length === 11 && (await p.$$('#rsheetBody .cal-d')).length >= 28);
+  check('…trained days carry a dot', (await p.$$('#rsheetBody .cal-d.on')).length >= 1);
+  await shot('history-week');
+  await tap('#rsheetBody .cal-d.on');
+  await shot('history-day');
+  check('…tapping a trained day lists its exercises and sets', (await p.$$('#rsheetBody .hist-day li')).length >= 1, (await text('#rsheetBody')).slice(-300));
+  await tap('#rsheetBody [data-histm="-1"]');
+  check('…and the month can be changed', (await p.$$('#rsheetBody .cal-d')).length >= 28);
+  await tap('#rsheetBack');
+  // Progress photos: add one, it shows; a second pose starts empty.
+  await p.click('#meBtn'); await p.waitForTimeout(500);
+  check('Progress has the photos card, front first', await vis('#photoCard') && /No photo yet/.test(await text('#photoCard')));
+  const png = await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; const g = c.getContext('2d'); g.fillStyle = '#c55'; g.fillRect(0, 0, 900, 1200); return c.toDataURL('image/png').split(',')[1]; });
+  await p.setInputFiles('#phFile', { name: 'front.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await p.waitForTimeout(900);
+  check('…a photo is saved, shrunk, and shown with its date', (await p.$$('#photoCard .ph-pair img')).length === 1 && /Take another one/.test(await text('#photoCard')), await text('#photoCard'));
+  check('…stored on the phone only, not in the synced data', !JSON.stringify(await S()).includes('front.png') && !(await S()).photos);
+  await p.$eval('#photoCard', e => e.scrollIntoView()); await shot('photos');
+  await tap('#photoCard [data-ppose=side]');
+  check('…the side pose has its own photos', /No photo yet/.test(await text('#photoCard')));
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(fails ? `train-flow: ${fails} FAILED` : 'train-flow: all pass'); process.exit(fails ? 1 : 0);

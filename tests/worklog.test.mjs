@@ -1,5 +1,5 @@
 // Workout list rows and the month lock (js/worklog.js). Run: node tests/worklog.test.mjs
-import { exerciseRows, previousSets, todaySets, progress, volume, lockState, reasonAction, BLOCK_DAYS, farOff } from '../js/worklog.js';
+import { exerciseRows, previousSets, todaySets, progress, volume, lockState, reasonAction, BLOCK_DAYS, farOff, nextType } from '../js/worklog.js';
 
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
 const now = new Date(2026, 11, 4, 18, 0).getTime(), H = 36e5, D = 864e5;
@@ -53,10 +53,13 @@ const plan = { sets: 4, kg: 62.5, reps: 8 };
   check('pain and equipment route to a swap, not a new programme', reasonAction('pain') === 'swap' && reasonAction('equipment') === 'swap');
   check('goal change is allowed', reasonAction('goal') === 'allow');
 }
-// A typed weight far above the plan (60 for 20) asks once before logging; normal jumps don't.
+// Set 1 far from the plan (either way) asks how it felt, so QK re-plans; no typo question (2026-12-04).
 check('40 kg on a 20 kg plan is far off: ask how it felt', farOff(20, 40));
 check('15 kg on a 20 kg plan is far off too (25% under)', farOff(20, 15));
 check('22.5 kg on a 20 kg plan is close enough', !farOff(20, 22.5));
 check('no plan weight: never far off', !farOff(null, 60));
+// Set types: tap the set number to cycle working → warm-up → drop → to failure.
+check('set types cycle: working → W → D → F → working', nextType('') === 'W' && nextType('W') === 'D' && nextType('D') === 'F' && nextType('F') === '');
+check('a warm-up row is left out of today\'s volume', volume([{ rows: [{ done: true, kg: 40, reps: 10, type: 'W' }, { done: true, kg: 60, reps: 8, type: '' }] }]) === 480);
 console.log(fails ? `worklog: ${fails} FAILED` : 'worklog: all pass');
 process.exitCode = fails ? 1 : 0;

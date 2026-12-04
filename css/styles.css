@@ -1781,3 +1781,45 @@ body::before { background: transparent; }
 .done-burn { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .done-burn .e { font-size: 1.6rem; }
 .done-burn b { display: block; font-size: 1.1rem; }
+
+/* Set types: tap the set number (W warm-up, D drop set, F to failure) */
+.wl-type { border: 0; background: none; color: inherit; font: 700 .9rem var(--f-data); cursor: pointer; padding: 4px 0; min-width: 28px; }
+.wl-type.t-W { color: var(--warn, #f5a524); }
+.wl-type.t-D { color: var(--accent, #7c5cff); }
+.wl-type.t-F { color: var(--danger, #ef4444); }
+
+/* History: sets per muscle, calendar, one day (2026-12-04) */
+#histLine { margin-top: 10px; }
+.hero-day .fresh { display: block; color: var(--ok, #22c55e); font-size: .75rem; font-weight: 600; margin-top: 2px; }
+.mbars { display: grid; gap: 6px; }
+.mb-row { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 8px; font-size: .85rem; }
+.mb-bar { position: relative; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.mb-bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent, #7c5cff); border-radius: 4px; }
+.mb-row.in .mb-bar i { background: var(--ok, #22c55e); }
+.mb-row.high .mb-bar i { background: var(--warn, #f5a524); }
+.mb-bar b { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text); opacity: .35; }
+.mb-bar b.lo { left: 50%; } .mb-bar b.hi { right: 0; }
+.mb-row .rest { color: var(--warn, #f5a524); font-size: .7rem; }
+.cal-nav { display: flex; align-items: center; justify-content: space-between; }
+.cal-nav .linkbtn { font-size: 1.3rem; padding: 4px 12px; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.cal-h { font-size: .7rem; opacity: .6; }
+.cal-d { aspect-ratio: 1; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; font-size: .85rem; cursor: pointer; position: relative; min-height: 32px; }
+.cal-d.on::after { content: ''; position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent, #7c5cff); }
+.cal-d.today { box-shadow: inset 0 0 0 1px var(--line); }
+.cal-d.sel { background: var(--accent, #7c5cff); color: #fff; }
+.cal-d.sel::after { background: #fff; }
+.hist-day { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.hist-day li span { display: block; font-size: .8rem; opacity: .75; }
+.hist-day .st { font-weight: 700; margin-right: 3px; }
+.st.t-W { color: var(--warn, #f5a524); } .st.t-D { color: var(--accent, #7c5cff); } .st.t-F { color: var(--danger, #ef4444); }
+
+/* Progress photos (2026-12-04) */
+.ph-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ph-pair.one { grid-template-columns: 1fr; max-width: 60%; }
+.ph-pair figure { margin: 0; }
+.ph-pair img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; background: var(--surface-2); display: block; }
+.ph-pair figcaption { font-size: .75rem; opacity: .7; margin-top: 4px; text-align: center; }
+.ph-add { display: flex; justify-content: center; cursor: pointer; }
+.ph-seg { align-self: stretch; }
+.ph-seg button { font: 600 .9rem var(--f-body); padding: 9px 0; min-height: 40px; }

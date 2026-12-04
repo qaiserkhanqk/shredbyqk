@@ -16,6 +16,7 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "isAvailable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "read", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveWorkout", returnType: CAPPluginReturnPromise),
     ]
     private let store = HKHealthStore()
 
@@ -49,8 +50,15 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         guard HKHealthStore.isHealthDataAvailable() else { call.reject("Health data unavailable"); return }
         let names = call.getArray("types", String.self) ?? []
         let types = Set(names.compactMap { objectType($0) })
-        if types.isEmpty { call.resolve(["granted": NSNull()]); return }
-        store.requestAuthorization(toShare: nil, read: types) { _, error in
+        // Writing (2026-12-04): each finished workout is saved as Strength Training, with its calories.
+        let writeNames = call.getArray("write", String.self) ?? []
+        var share = Set<HKSampleType>()
+        for w in writeNames {
+            if w == "workout" { share.insert(HKObjectType.workoutType()) }
+            else if let q = quantity(w)?.0 { share.insert(q) }
+        }
+        if types.isEmpty && share.isEmpty { call.resolve(["granted": NSNull()]); return }
+        store.requestAuthorization(toShare: share.isEmpty ? nil : share, read: types) { _, error in
             if let error = error { call.reject(error.localizedDescription); return }
             call.resolve(["granted": NSNull()])
         }
@@ -118,5 +126,28 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
             })
         }
         group.notify(queue: .main) { call.resolve(["samples": out]) }
+    }
+}
+
+extension HealthPlugin {
+    /// { start, end (ms), kcal, activeKcal? } → saves a Strength Training workout. activeKcal is added as an Active
+    /// Energy sample only when no watch recorded the session (so Activity rings are not counted twice).
+    @objc func saveWorkout(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.reject("Health data unavailable"); return }
+        guard let s = call.getDouble("start"), let e = call.getDouble("end"), e > s else { call.reject("Bad times"); return }
+        let start = Date(timeIntervalSince1970: s / 1000), end = Date(timeIntervalSince1970: e / 1000)
+        if store.authorizationStatus(for: HKObjectType.workoutType()) != .sharingAuthorized { call.reject("permission"); return }
+        let kcal = call.getDouble("kcal") ?? 0
+        let energy: HKQuantity? = kcal > 0 ? HKQuantity(unit: .kilocalorie(), doubleValue: kcal) : nil
+        let workout = HKWorkout(activityType: .traditionalStrengthTraining, start: start, end: end, duration: end.timeIntervalSince(start),
+                                totalEnergyBurned: energy, totalDistance: nil, metadata: [HKMetadataKeyIndoorWorkout: true])
+        store.save(workout) { ok, error in
+            if let error = error { call.reject(error.localizedDescription); return }
+            let active = call.getDouble("activeKcal") ?? 0
+            guard ok, active > 0, let t = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned),
+                  self.store.authorizationStatus(for: t) == .sharingAuthorized else { call.resolve(["saved": ok]); return }
+            let sample = HKQuantitySample(type: t, quantity: HKQuantity(unit: .kilocalorie(), doubleValue: active), start: start, end: end)
+            self.store.add([sample], to: workout) { _, _ in call.resolve(["saved": true]) }
+        }
     }
 }

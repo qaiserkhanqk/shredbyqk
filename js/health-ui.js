@@ -1,7 +1,7 @@
 // Apple Health / Health Connect on screen: the settings card (per-type Connected / Not connected / No data) and the
 // lines on Today's readiness card. The logic is in js/health.js. Everything stays in the phone's own app store
 // (S.health); it is not part of what js/sync.js sends to the coach.
-import { TODAY_TYPES, TYPES, canReadHealth, platform, storeName, typesFor, typeStatus, STATUS_LABEL, statusHelp, askHealth, syncHealth, healthSignals, WORKOUT_TYPES } from './health.js';
+import { TODAY_TYPES, TYPES, canReadHealth, platform, storeName, typesFor, typeStatus, STATUS_LABEL, statusHelp, askHealth, syncHealth, healthSignals, WORKOUT_TYPES, askSaveWorkouts } from './health.js';
 import { dayKey } from './load.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29,6 +29,7 @@ async function connect() {
   const p = platform(), types = typesFor(p), h = H(), extra = p === 'ios' ? WORKOUT_TYPES : [];
   const r = await askHealth([...types, ...extra]);
   if (r.ok) { for (const t of [...types, ...extra]) h.asked[t] = true; if (r.granted) h.granted = r.granted; }
+  if (p === 'ios' && (await askSaveWorkouts()).ok) h.asked.saveWorkout = true;
   else h.status = r.status;
   ctx.persist(); await refreshHealth(true); renderHealthCard();
 }
@@ -76,7 +77,7 @@ export { TODAY_TYPES };
  *  sheet only for the new types). Called when a workout starts. */
 export async function askWorkoutTypes() {
   if (!ctx || platform() !== 'ios') return;
-  const h = H(); if (!Object.values(h.asked || {}).some(Boolean) || WORKOUT_TYPES.every(t => h.asked[t])) return;
-  const r = await askHealth(WORKOUT_TYPES);
-  if (r.ok) { for (const t of WORKOUT_TYPES) h.asked[t] = true; ctx.persist(); }
+  const h = H(); if (!Object.values(h.asked || {}).some(Boolean) || (WORKOUT_TYPES.every(t => h.asked[t]) && h.asked.saveWorkout)) return;
+  const r = await askSaveWorkouts(); // reading active calories and heart rate, and saving workouts, in one Apple sheet
+  if (r.ok) { for (const t of WORKOUT_TYPES) h.asked[t] = true; h.asked.saveWorkout = true; ctx.persist(); }
 }
