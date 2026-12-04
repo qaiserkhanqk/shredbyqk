@@ -69,6 +69,7 @@ import { initVitals, renderVitals } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
 import { initBoard, renderBoard, renderBoardCard } from './board-ui.js';
 import { initDone, showDone } from './done-ui.js';
+import * as walkMod from './walk-rewards.js';
 import { initReport, renderReport, weeklyTick } from './report-ui.js';
 import { initLab, renderLab } from './lab-ui.js';
 import * as volume from './volume.js';
@@ -140,12 +141,57 @@ initReader({ S, persist: () => persist(), toast: m => toast(m) });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
 initDone({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), lib: LIB, unit: () => unit(), toUnit: prog.toUnit,
-  rewardsLine: () => { const p = rewards.progress(rewards.lifetimeClean(S.sessions, isHoldId)); return p.next ? `${p.left} clean reps to ${p.next.name}` : null; } });
+  rewardsLine: () => { const p = rewards.progress(rewards.lifetimeClean(S.sessions, isHoldId)); return p.next ? `${p.left} clean reps to ${p.next.name}` : null; },
+  rewardFacts: () => doneFacts() });
+// Walking rewards (js/walk-rewards.js): steps from Apple Health / Health Connect become journeys people know.
+// The card on Today, and a cheer from QK the first time a journey or a day badge is reached (each one once).
+function renderWalkCard() {
+  const box = $('#walkCard'); if (!box) return;
+  const w = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null);
+  box.hidden = !w; if (!w) return;
+  box.innerHTML = `<span class="eyebrow">Walking</span><h2 class="display h2" style="margin:6px 0 2px;font-size:1.2rem">${esc(w.headline)}</h2>
+    ${w.nextLine ? `<div class="bar" aria-hidden="true"><i style="width:${w.progress.pct}%"></i></div><p class="small" style="margin:0">${esc(w.nextLine)}</p>` : ''}
+    ${w.lines.length ? `<p class="muted small" style="margin:4px 0 0">${esc(w.lines.join(' · '))}</p>` : ''}
+    <p class="muted small" style="margin:6px 0 0;font-size:.72rem">${esc(w.note)}</p>`;
+}
+function walkNews() {
+  const w = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null); if (!w) return;
+  const today = dayKey(Date.now()), seen = (S.walkSeen ||= []);
+  const fresh = [...w.justReached.map(j => ({ id: 'j_' + j.id, text: j.from ? `You've walked the distance from ${j.from} to ${j.to}!` : `You've walked ${j.name}!` })),
+    ...w.badges.map(b => ({ id: `b_${b.name}_${today}`, text: `${b.name}! ${b.why}.` }))].filter(x => !seen.includes(x.id));
+  if (fresh.length) {
+    S.walkSeen = [...seen, ...fresh.map(x => x.id)].slice(-60); persist();
+    const nm = S.profile.name ? S.profile.name.split(' ')[0] : '';
+    say(`${nm ? `Shabash ${nm}! ` : 'Shabash! '}${fresh[0].text}${w.nextLine ? ` Next stop: ${w.progress.next.name}.` : ''}`, { id: 'walk_' + fresh[0].id, priority: 'high' });
+    toast(`${w.progress.done.at(-1)?.emoji || '🚶'} ${fresh[0].text}`);
+  }
+  try { renderWalkCard(); } catch {}
+}
+// Facts for the reward loop on the workout-complete screen (js/reward-loop.js): all from the client's own log.
+function doneFacts() {
+  const today = dayKey(Date.now());
+  const cleanAfter = rewards.lifetimeClean(S.sessions, isHoldId), cleanBefore = rewards.lifetimeClean(S.sessions.filter(s => dayKey(s.at) < today), isHoldId);
+  let program = null;
+  const p = activeProgram(), d = programDay();
+  if (p && d) {
+    const done = weekDone(), week = Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1);
+    const nextDay = d.doneToday ? p.plan[(d.index + 1) % p.plan.length] : d.day;
+    const nb = new Date((S.program.blockStart || S.program.start) + MONTH);
+    program = { name: p.name, block: S.program.block || 1, week, perWeek: p.days, doneThisWeek: done.length, next: nextDay ? { name: nextDay.name, focus: nextDay.focus } : null,
+      nextBlockOn: nb.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) };
+  }
+  const days = S.plan?.days || [], names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  let nextPlanned = null;
+  if (!program && days.length) for (let i = 1; i <= 7; i++) { const wd = (new Date().getDay() + i) % 7; if (days.includes(wd)) { nextPlanned = i === 1 ? 'tomorrow' : names[wd]; break; } }
+  let walk = null; try { walk = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null); } catch {}
+  // With a programme, the week is the programme's week (same numbers as the Train tab); otherwise the weekly goal.
+  return { streak: store.streak(S), weekDone: program ? program.doneThisWeek : store.thisWeek(S), weekGoal: program ? program.perWeek : S.profile.weeklyGoal || 4, cleanBefore, cleanAfter, program, nextPlanned, walk };
+}
 initReport({ S, persist: () => persist(), lib: LIB, say: (t, o) => say(t, o) });
 initLab({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), cloud: () => cloud });
 $('#labDemo').onclick = async () => { const { demoVideos4 } = await import('./lab-demo.js'); if (!$('#labName').value) $('#labName').value = 'Demo athlete'; window.__qkLab.analyse(demoVideos4()); };
 setTimeout(() => { try { if (weeklyTick()) renderToday(); } catch (e) { console.warn('weekly report:', e); } }, 1200);
-initFood({ S, persist: () => persist(), toast: m => toast(m), rehab: () => !!S.rehab?.active });
+initFood({ S, persist: () => persist(), toast: m => toast(m), rehab: () => !!S.rehab?.active, onSteps: () => walkNews() });
 const recorder2 = new SessionRecorder();
 const bar = new BarTracker();
 const VBT_EQUIP = ['Barbell', 'Dumbbell', 'Dumbbells', 'EZ bar', 'Kettlebell'];
@@ -394,6 +440,7 @@ function renderToday() {
   try { renderChatCard(); } catch {} // the Muhammad button's dot: a reply, or something he wants to say
   try { renderPrayerLine(); } catch {}
   try { renderLifeCards(); } catch (e) { console.warn('life cards', e); }
+  try { renderWalkCard(); } catch (e) { console.warn('walk card', e); }
   try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}
   renderMemory();
   if (typeof renderRehabToday === 'function' && S.rehab) renderRehabToday();
