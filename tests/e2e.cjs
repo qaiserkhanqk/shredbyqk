@@ -61,7 +61,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('first run: physical health asks the goal (4 goals)', (await p.$$('#obGoals [data-goal]')).length === 4 && /recomposition/i.test(await p.textContent('#obGoals')));
   await p.click('[data-goal=muscle]');
   check('first run: asks where you train (gym or 3 home options) and days a week (3–6)', await p.isVisible('#obTrain') && (await p.$$('#obWhere [data-where]')).length === 4 && (await p.$$('#obDaysN [data-daysn]')).length === 4);
-  await p.click('#obDaysN [data-daysn="4"]'); await p.click('#obTrainNext');
+  await p.click('#obDaysN [data-daysn="3"]'); await p.click('#obTrainNext');
   check('first run: an optional "which best describes you?" step with age', await p.isVisible('#obAbout') && /describes you/i.test(await p.textContent('#obAbout')) && await p.isVisible('#aboutYears'));
   await p.fill('#aboutYears', '30'); await p.click('#aboutNext');
   check('first run: asks height and weight, cm/ft and kg/lb', await p.isVisible('#obBody') && await p.isVisible('[data-hu=ftin]') && await p.isVisible('[data-wu=lb]'));
@@ -768,8 +768,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await tap('[data-train=deadlift]');
   check('setup: one short instruction, no wall of text', (await p.$$('#setupSteps li')).length === 1);
   check('progression: first weighted set asks for a starting weight', /First time/.test(await p.textContent('#rxLine')), await p.textContent('#rxLine'));
-  await p.click('#startCam'); await p.waitForTimeout(1500);
-  const spoken = await p.textContent('[data-coach-caption]');
+  await p.click('#startCam');
+  // The line is said once the pose model has loaded, which can take well over 10 s on a busy machine. Keep the
+  // caption text at the moment the line shows: later lines replace it.
+  const spoken = await p.waitForFunction(() => { const t = document.querySelector('[data-coach-caption]')?.textContent || ''; return /Brace, and go/.test(t) && t; }, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(async () => await p.textContent('[data-coach-caption]'));
   // 2026-11-28: needs WebGL, like the other camera checks (the camera coaching can't start without it; see the note above).
   if (webgl) check('set start: QK tells you what to do ("Bar close to your shins ... Brace, and go.")', /Bar close to your shins/.test(spoken) && /Brace, and go/.test(spoken), spoken);
   check('no "NSCA" anywhere on screen', !/NSCA/.test(await p.textContent('body')));
@@ -845,7 +847,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
     new Function('S', src)(S);
     localStorage.setItem('shred_qk_v1', JSON.stringify(S));
   }, REVIEW_SEEN);
-  await p.reload(); await p.waitForTimeout(600);
+  await p.reload(); await p.waitForTimeout(600); await go('train'); // QK's plan card lives in Training since #71
   check('days: QK spots 3 sessions a week for 3 weeks and moves to 3 days, saying why', await p.isVisible('#daysNews') && /3, 3, 3 days the last 3 weeks/.test(await p.textContent('#daysNews')), await p.textContent('#daysNews'));
   await go('train');
   check('days: the program now has 3 sessions', /3 days a week/.test(await p.textContent('#progHero .eyebrow')) && (await p.$$('#progHero [data-pday]')).length === 3);
@@ -872,7 +874,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('check-in: Start workout asks how you are (sleep, soreness, energy)', /How are you today/.test(await p.textContent('#rsheetBody')) && (await p.$$('#rsheetBody [data-rq]')).length === 9);
   await p.click('[data-rq="sleep:bad"]'); await p.click('[data-rq="sore:very"]'); await p.click('[data-rq="energy:low"]'); await p.waitForTimeout(100);
   check('check-in: a rough day → lighter, with a recovery option', /10% less weight/.test(await p.textContent('#rsheetBody')) && await p.isVisible('#rqRecover'));
-  await p.click('#rqGo'); await p.waitForTimeout(300); await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; }); await go('today');
+  await p.click('#rqGo'); await p.waitForTimeout(300); await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; }); await go('train'); // QK's plan card lives in Training since #71
   check('check-in: Today shows why it is lighter', await p.isVisible('#readyNote') && /lighter/.test(await p.textContent('#readyNote')));
   // Machine taken and voice on a dumbbell lift.
   const dbLift = await p.evaluate(async () => { const { LIB } = await import('/js/library.js'); return [...document.querySelectorAll('#todayList [data-train]')].map(b => b.dataset.train).find(id => /^Dumbbells?$/.test(LIB[id].equipment) && !/Rehab/.test(id)); });
@@ -913,7 +915,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await setS(`S.care.slot = null;`); // a new day
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
   check('remembers: rough day yesterday → "Feeling better today?"', /Feeling better today/.test(await p.textContent('#memCard')));
-  await tap('#memCard [data-mem="rough:tired"]'); await p.waitForTimeout(200);
+  await tap('#memCard [data-mem="rough:tired"]'); await p.waitForTimeout(200); await go('train');
   check('remembers: "Still tired" → today is lighter', await p.isVisible('#readyNote') && /lighter|5% off/.test(await p.textContent('#readyNote')), await p.textContent('#readyNote'));
   // Something said in chat 3 days ago → "How's the hip today?"; Worse → a rehab plan, and workouts work around it.
   await setS(`S.care = { heard: [{ id: 'pain-hip-1', kind: 'pain', key: 'hip', at: Date.now() - 3 * 864e5, nextAt: Date.now() - 3600e3, asks: 0 }] }; S.checkinLog = [];`);
@@ -934,7 +936,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await setS(`S.checkinLog = [0, 1, 2].map(d => ({ at: Date.now() - d * 864e5 - 3600e3, level: 'easy' })); S.memory.done = Object.fromEntries([0,1,2,3].map(d => { const x = new Date(Date.now() - d * 864e5); x.setHours(0,0,0,0); return ['rough:' + x.getTime(), 1]; })); (S.prog ||= {}).lightAt = 0; S.prog.lightOfferAt = 0;`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500);
   await p.evaluate(async () => { const { followUps } = await import('/js/memory.js'); const { LIB } = await import('/js/library.js'); const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.memory ||= { done: {} }; S.memory.done ||= {}; for (const f of followUps(S, { lib: LIB })) S.memory.done[f.id] = 1; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
-  await p.reload(); await p.waitForTimeout(500); await go('today');
+  await p.reload(); await p.waitForTimeout(500); await go('train');
   check('fatigue: 3 rough days this week → "Take a light week" offered', await p.isVisible('#lightNews') && /rough days this week/.test(await p.textContent('#lightNews')));
   await tap('#lightNews [data-lw=yes]'); await p.waitForTimeout(200);
   check('fatigue: one tap starts the light week', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).prog.lightAt > 0) && !(await p.isVisible('#lightNews')));
@@ -971,8 +973,16 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Quick log (the default): weight and reps pre-filled, one tap on how it felt logs the set, QK rests and moves on.
   await setS(`S.prefs.logMode = 'quick'; S.prog ||= {}; S.prog.skipDrills = true; S.checkin = { day: new Date().toDateString(), r: null }; S.program = { id: 'strengthBuilder', start: Date.now(), blockStart: Date.now(), block: 1, log: [], days: 4 }; S.profile.pain = []; S.profile.equip = [];`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('train');
-  await tap('#planStart'); await p.waitForTimeout(500);
-  check('quick log: Start workout opens the quick log, camera is the second option', await p.isVisible('#qlog') && /Check my form with the camera/.test(await p.textContent('#startCam')) && !(await p.isVisible('#setupSteps')));
+  // Quick mode: Start workout opens the workout list (weights filled in, tick each set); "Start with QK" on an
+  // exercise opens the set-by-set quick log. Start is on the workout card, or on QK's plan once today's card is something else.
+  await tap(await p.isVisible('#nextBtn') && (await p.getAttribute('#nextCard', 'data-kind')) === 'workout' ? '#nextBtn' : '#planStart'); await p.waitForTimeout(600);
+  check('quick log: Start workout opens the workout list', await p.isVisible('[data-wlex]'), await p.evaluate(() => document.querySelector('#nextCard')?.dataset.kind));
+  // The set-by-set quick log is what a single exercise opens (any [data-train] button, e.g. the exercise library).
+  // Opened outside a workout: inside one, a finished rest goes back to the workout list (nextInFlow in js/app.js).
+  const qlId = await p.getAttribute('[data-wlex]', 'data-wlex');
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('train');
+  await p.evaluate(id => { const b = document.createElement('button'); b.dataset.train = id; document.body.appendChild(b); b.click(); b.remove(); }, qlId); await p.waitForTimeout(500);
+  check('quick log: one exercise opens the set-by-set quick log, camera is the second option', await p.isVisible('#qlog') && /Check my form with the camera/.test(await p.textContent('#startCam')) && !(await p.isVisible('#setupSteps')));
   const qlEx = await p.evaluate(() => document.querySelector('#setupEyebrow').textContent.split(' · ')[0]);
   check('quick log: weight and reps already filled in', +(await p.inputValue('#qlReps')) > 0 && (await p.isHidden('#qlKgRow') || +(await p.inputValue('#qlKg')) > 0));
   const setNo = async () => +((await p.textContent('#qlSet')).match(/Set (\d+)/) || [])[1];
@@ -1014,6 +1024,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
     check('season: a Saturday match → heavy Tuesday, power Thursday, primer Friday, match Saturday', /Tue\s*Strength/.test(wk) && /Thu\s*Power/.test(wk) && /Fri\s*Primer/.test(wk) && /Sat\s*Match day/.test(wk), wk); }
   check('season: says what the next block is and why', /Next block/.test(await p.textContent('#seasonNext')) && (await p.textContent('#seasonNext')).length > 40, await p.textContent('#seasonNext'));
   await p.click('[data-progstart]'); await p.waitForTimeout(200);
+  // Month lock (PR #68): QK Signature, started just above, is in its first 4 weeks, so switching asks why first.
+  if (await p.isVisible('[data-lockwhy="goal"]')) { await p.click('[data-lockwhy="goal"]'); await p.waitForTimeout(300); }
   check('athletes: it runs like any programme', /On Cricket/.test(await p.textContent('#athleteSub')), await p.textContent('#athleteSub'));
   await tap('#progHero [data-prog]'); await p.waitForTimeout(200);
   check('athletes: fast bowler sheet links the bowling check', await p.isVisible('#rsheetBody [data-screen=bowl]'));
@@ -1078,7 +1090,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.waitForTimeout(1300);
   const dt = await p.textContent('#done');
   check('workout complete: full-screen celebration with kg lifted (counted up)', await p.isVisible('#done') && +(await p.textContent('#doneKg')).replace(/,/g, '') >= 1280, dt.slice(0, 160));
-  check('workout complete: personal best with a medal, and a fun comparison', /Personal bests/.test(dt) && /Heaviest ever: 80 kg/.test(dt) && /That's about/.test(dt), dt.slice(0, 300));
+  check('workout complete: personal best with a medal, and a fun comparison', /Personal bests/.test(dt) && /Heaviest ever: 80 kg/.test(dt) && /That's .+/.test(await p.textContent('#done .done-eq').catch(() => '')), dt.slice(0, 300)); // the comparison is a real object with no "about" (js/lift-compare.js, ef7e207): "That's 1.5 Suzuki Mehrans"
   check('workout complete: confetti only because there was a real PR', await p.evaluate(() => document.querySelector('#done').classList.contains('big')));
   await p.click('#doneClose'); await p.waitForTimeout(150);
   check('workout complete: Continue closes it and moves on (cool-down offer)', !(await p.isVisible('#done')) && await p.evaluate(() => window.__afterDone === true));
