@@ -2,6 +2,7 @@
 // "You've walked from Lahore to Islamabad." QK, 2026-12-04: if someone walks a lot, they should get rewards.
 // Pure functions, tested in tests/walk-rewards.test.mjs. Steps come from Apple Health / Health Connect
 // (js/activity.js, stored in S.food.steps as { 'YYYY-MM-DD': count }); they are never typed in.
+import { KCAL_PER_KG_PER_KM } from './journey.js';
 //
 // Honest by design:
 //  - Step length = 0.40 × height. Studies put walking step length at about 0.41–0.45 of height (Scientific
@@ -9,10 +10,20 @@
 //    Without a height we assume 0.65 m (0.40 × 163 cm).
 //  - Journeys use the LONGER published road distance, so "you've reached Islamabad" is never early.
 //  - Totals count only the days Shred has read steps for ("since Shred started counting").
+//  - Calories (QK, 2026-12-04): walking uses about 0.5 kcal per kg per km ON TOP of resting burn (Compendium of
+//    Physical Activities, ~3.5 METs at a normal pace; the same constant the food target uses, js/journey.js), so
+//    70 kg × 10,000 steps (7 km at 175 cm) ≈ 245 kcal. Net, not gross: we don't count what the body would use
+//    sitting anyway. Shown as an estimate, plainly: never as food "earned" or "burned off". Not shown under 18
+//    (the app keeps calorie talk away from teenagers, like the food plan does) or without a weight.
 
 export const STEP_FRACTION = 0.40, DEFAULT_STEP_M = 0.65;
 export const stepLengthM = heightCm => (heightCm >= 120 && heightCm <= 230 ? Math.round(heightCm * STEP_FRACTION) / 100 : DEFAULT_STEP_M);
 export const kmFromSteps = (steps, heightCm) => Math.max(0, steps || 0) * stepLengthM(heightCm) / 1000;
+/** Calories used walking, above resting burn, rounded down to 5 kcal. null when it shouldn't be shown. */
+export function walkKcal(km, { weightKg, age } = {}) {
+  if (!(weightKg >= 30 && weightKg <= 300) || (age && age < 18) || !(km > 0)) return null;
+  return Math.floor(km * KCAL_PER_KG_PER_KM * weightKg / 5) * 5;
+}
 
 export const JOURNEYS = [
   { id: '5k', km: 5, name: 'a 5K', from: null, to: null, emoji: '👟', source: '5 km: the standard parkrun distance.' },
@@ -70,7 +81,7 @@ const journeyLine = j => (j.from ? `from ${j.from} to ${j.to}` : j.name);
  * Everything for the walking card and the done screen. store: S.food.steps, heightCm from the profile.
  * Returns null when there are no steps yet.
  */
-export function walkSummary(store, heightCm, now = Date.now()) {
+export function walkSummary(store, heightCm, now = Date.now(), body = {}) {
   const t = stepTotals(store, now); if (!t.lifetime) return null;
   const km = kmFromSteps(t.lifetime, heightCm), monthKm = kmFromSteps(t.month, heightCm), todayKm = kmFromSteps(t.today, heightCm);
   const pr = journeyProgress(km), last = pr.done[pr.done.length - 1];
@@ -81,8 +92,10 @@ export function walkSummary(store, heightCm, now = Date.now()) {
   return {
     totals: t, km, monthKm, todayKm, headline, nextLine, progress: pr,
     justReached: crossed(before, km), badges: dayBadges(t),
-    lines: [t.today ? `${t.today.toLocaleString()} steps today (about ${kmTxt(todayKm)} km)` : null, t.month ? `This month: ${kmTxt(monthKm)} km` : null].filter(Boolean),
-    note: `Distance from your steps × a step length of ${Math.round(stepLengthM(heightCm) * 100)} cm${heightCm ? ' (40% of your height)' : ''}. Counted since Shred started reading your steps.`,
+    kcal: { today: walkKcal(todayKm, body), month: walkKcal(monthKm, body), lifetime: walkKcal(km, body) },
+    lines: [t.today ? `${t.today.toLocaleString()} steps today (about ${kmTxt(todayKm)} km${walkKcal(todayKm, body) ? `, ~${walkKcal(todayKm, body).toLocaleString()} kcal` : ''})` : null,
+      t.month ? `This month: ${kmTxt(monthKm)} km${walkKcal(monthKm, body) ? `, ~${walkKcal(monthKm, body).toLocaleString()} kcal` : ''}` : null].filter(Boolean),
+    note: `Distance from your steps × a step length of ${Math.round(stepLengthM(heightCm) * 100)} cm${heightCm ? ' (40% of your height)' : ''}.${walkKcal(km, body) ? ` Calories: about ${KCAL_PER_KG_PER_KM} kcal per kg per km on top of what your body uses at rest (Compendium of Physical Activities); an estimate.` : ''} Counted since Shred started reading your steps.`,
   };
 }
 export { kmTxt };
