@@ -9,6 +9,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(PulseCameraPlugin::class.java)
         registerPlugin(StepsPlugin::class.java)
+        registerPlugin(HealthPlugin::class.java)
         super.onCreate(savedInstanceState)
     }
 }

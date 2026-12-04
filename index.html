@@ -54,6 +54,7 @@
         <button type="button" data-feel="rough"><b>Rough</b><span>Sore or drained</span></button>
       </div>
       <div id="readyResult" hidden><b id="readyTitle"></b> <span class="ready-score num" id="readyScore"></span><ul class="issues" id="readyReasons" style="margin-top:6px"></ul></div>
+      <div id="readyBand" hidden></div>
       <button type="button" class="linkbtn" id="morningCheck">Add more detail</button>
     </div>
 
@@ -722,6 +723,10 @@
         <div class="btn-row"><button class="ghost" type="button" id="remindCal">Add reminders to my calendar</button><button class="ghost" type="button" id="remindNotify">Remind me in the app</button></div>
         <p class="muted small" style="margin:0" id="remindNote">Your calendar reminds you on training days, 30 minutes before. The app also pops up today's plan when it's open.</p>
       </div>
+    </details>
+    <details class="card" id="healthCard">
+      <summary id="healthTitle">Apple Health / Health Connect</summary>
+      <div class="stack" id="healthBody" style="margin-top:14px"></div>
     </details>
     <details class="card" id="profileCard">
       <summary>Profile &amp; coach</summary>

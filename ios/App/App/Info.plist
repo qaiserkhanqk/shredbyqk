@@ -31,7 +31,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Shred uses Face ID to keep your body photos private.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Shred reads your daily steps to plan your food and training and to show your Activity score. Shred never writes to Health and never shares your steps without your permission.</string>
+	<string>This app reads your steps, sleep, resting heart rate, heart rate variability, breathing rate and, if you turn on cycle tracking, wrist temperature, to adjust your training and food. It never writes to Health. Sleep, heart, breathing and temperature data stay on your iPhone; daily step totals are shared only with a coach you choose to join.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Shred uses the microphone when you talk to Muhammad or log food by voice.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
