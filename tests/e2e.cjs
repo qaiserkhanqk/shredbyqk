@@ -793,7 +793,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('train: single exercises start folded away', !(await p.isVisible('#exGrid')) && await p.isVisible('#exOpen'));
   await tap('#exOpen'); await p.waitForTimeout(100);
   check('train: "Browse all exercises" opens the library', await p.isVisible('#exGrid') && /exercises/.test(await p.textContent('#exCount')));
-  await tap('#nextBtn'); await p.waitForTimeout(600); // Start sits on the workout card at the top of Training
+  await p.$eval('#planStart', b => b.click()); await p.waitForTimeout(600); // Start workout in QK's plan, at the top of Training (the hero's own Start is hidden since 2026-12-04)
   check('train: Start workout runs the whole session (warm-up offer, then the sets)', /Before you lift/.test(await p.textContent('#rsheetBody')) || await p.isVisible('#setup') || await p.isVisible('#live'));
   await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; });
   await go('train');

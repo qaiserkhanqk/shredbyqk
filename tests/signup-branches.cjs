@@ -65,7 +65,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // Five tabs, Me on Home.
     { const { c, p } = await fresh();
       await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=lose]'); await finish(p);
-      await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200); if (!(await p.$eval('#todayDetails', d => d.open))) await p.click('#todayDetails summary'); await p.waitForTimeout(300);
+      await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(200); /* today's workout card lives in Training (2026-12-04) */ if (!(await p.$eval('#todayDetails', d => d.open))) await p.click('#todayDetails summary'); await p.waitForTimeout(300);
       const todayTxt = await p.evaluate(() => document.querySelector('#todayDetails')?.textContent || '');
       check('fat loss: today\'s workout ends with 20 min easy cardio', /Easy Cardio · 20 min/.test(todayTxt), todayTxt.slice(0, 300));
       const tabs = await p.$$eval('.tabs button:not([hidden])', bs => bs.map(b => b.textContent.trim()));
