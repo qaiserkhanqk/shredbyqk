@@ -66,6 +66,7 @@ import * as mindMod from './mind.js';
 import { GAMES as BRAIN_GAMES, LAB as BRAIN_LAB } from './brain.js';
 import { initReader, renderReader, leaveReader, openReaderAt } from './reader.js';
 import * as dailyName from './dailyname.js';
+import * as worship from './ramadanworship.js';
 import { loadSurah, quranIndex } from './brainui.js';
 import { WEIGHTED, lastLoad, weekSummary } from './share.js';
 import { initVitals, renderVitals } from './vitals.js';
@@ -258,7 +259,7 @@ function tab(id) {
   if (id === 'cycle') renderCycle();
   if (id === 'calm') renderCalm();
   if (id === 'vitals') renderVitals();
-  if (id === 'brain') renderBrain();
+  if (id === 'brain') { renderBrain(); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
   if (id === 'quran') renderQuran();
   if (id !== 'reader') leaveReader();
   if (id === 'reader') renderReader();
@@ -340,6 +341,154 @@ $('#faithCard')?.addEventListener('change', async e => {
 function syncFaithSetting() { const c = $('#faithShow'); if (c) c.checked = S.faith?.hide !== true; }
 $('#faithShow')?.addEventListener('change', e => { (S.faith ||= {}).hide = !e.target.checked; persist(); renderFaithCard(); });
 syncFaithSetting();
+
+// Ramadan worship (js/ramadanworship.js). It lives in Mind, not on Home: the app is for everyone, so faith is opt-in.
+// - #ramadanDayCard: the Ramadan day count and a sourced dua for the moment, and Eid after it.
+// - #khatamCard: a plan to finish the Quran, today's pages split around the prayers, and "continue reading".
+// - #worshipCard: a private check-in for today (nothing is synced, nothing is counted across days).
+// Each card has a "Show on Home" switch (off by default); pinned cards appear on Home as one short line each (#ramadanHome).
+const pins = () => (S.ramadanPins ||= {});
+const pinHtml = k => `<label class="check small rmd-pin"><input type="checkbox" data-pin="${k}"${pins()[k] ? ' checked' : ''}> Show on Home</label>`;
+function renderRamadanDay() {
+  const el = $('#ramadanDayCard'); if (!el) return;
+  const html = ramadanBlock(); el.hidden = !html;
+  el.innerHTML = html ? html + pinHtml('day') : '';
+}
+function renderRamadanMind() {
+  renderRamadanDay(); renderKhatamCard(); renderWorshipCard();
+  const box = $('#ramadanMind'); if (box) box.hidden = ['#ramadanDayCard', '#khatamCard', '#worshipCard'].every(q => $(q)?.hidden !== false);
+}
+// Home: one short line per pinned card. Tapping a line opens Mind; "Continue" opens the reader at the next page.
+function renderRamadanHome() {
+  const el = $('#ramadanHome'); if (!el) return;
+  const P = pins(), r = S.profile?.ramadan, ram = personal.ramadanOn(S.profile), rows = [];
+  const row = (title, sub, extra = '') => rows.push(`<div class="rh-row"><button type="button" class="rh-open" data-rh="mind"><b>${esc(title)}</b>${sub ? `<span class="muted small">${esc(sub)}</span>` : ''}</button>${extra}</div>`);
+  if (P.day && r && worship.eidOn(r)) row('Eid Mubarak', worship.DUAS.eid.tr);
+  else if (P.day && ram) { const mg = prayerInfo()?.times?.maghrib || null, d = worship.ramadanDay(r, Date.now(), { afterMaghrib: mg ? Date.now() >= +mg : new Date().getHours() >= 18 }), dua = worship.duaNow(d, Date.now(), mg); row(d.label, dua ? `${dua.when}: ${dua.tr}` : ''); }
+  if (P.khatam && S.khatam?.plan) {
+    const k = worship.todayPortion(S.khatam.plan);
+    if (k.finished) row('Quran khatam', 'The whole Quran, read. Alhamdulillah.');
+    else row(k.doneToday ? 'Today\'s Quran pages are read' : `Quran: pages ${k.from}–${k.to} today`, `${worship.reached(S.khatam.plan)} of ${worship.TOTAL_PAGES} pages`, k.next ? `<button type="button" class="ghost sm" data-rh="read:${k.next}">Continue</button>` : '');
+  }
+  if (P.checkin && ram) { const day = (S.worship || {})[worship.dayKey()] || {}, n = worship.CHECKS.filter(c => day[c.id]).length; row('Today, just for you', n ? `${n} of ${worship.CHECKS.length} ticked` : 'Nothing ticked yet'); }
+  el.hidden = !rows.length;
+  el.innerHTML = rows.length ? `<span class="eyebrow">${r && worship.eidOn(r) ? 'Eid' : ram ? 'Ramadan' : 'Quran'}</span>${rows.join('')}` : '';
+}
+$('#ramadanHome')?.addEventListener('click', async e => {
+  const t = e.target.closest('[data-rh]'); if (!t) return;
+  const [act, a] = t.dataset.rh.split(':');
+  if (act === 'mind') return tab('brain');
+  if (act === 'read') { const x = worship.pageStart(await loadPages(), +a); if (x) { openReaderAt(x.s, x.a); tab('reader'); } }
+});
+$('#ramadanMind')?.addEventListener('change', e => {
+  const k = e.target.dataset?.pin; if (!k) return;
+  pins()[k] = e.target.checked; persist(); renderRamadanHome();
+  toast(e.target.checked ? 'Shown on Home too.' : 'Only here in Mind now.');
+});
+$('#ramadanDayCard')?.addEventListener('click', e => {
+  const t = e.target.closest('[data-rday]'); if (!t) return;
+  const r = S.profile.ramadan, d = +t.dataset.rday * 864e5;
+  r.start = new Date(worship.ramadanStart(r) + 'T00:00').getTime() + d; r.until += d; persist();
+  renderRamadanMind(); renderRamadanHome(); toast(`Day ${worship.ramadanDay(r).day} of Ramadan`);
+});
+function duaHtml(d) {
+  return `<div class="rmd-dua"><span class="eyebrow">${esc(d.when)}</span><p class="ar faith-ar" dir="rtl" lang="ar">${esc(d.ar)}</p>
+    <p class="small muted rmd-tr">${esc(d.tr)}</p><p class="faith-en">${esc(d.en)}</p><p class="muted small faith-src">${esc(d.source)}</p></div>`;
+}
+function ramadanBlock() {
+  const r = S.profile?.ramadan; if (!r) return '';
+  const now = Date.now();
+  if (worship.eidOn(r, now)) return `<div class="rmd">${duaHtml(worship.DUAS.eid)}</div>`;
+  if (!personal.ramadanOn(S.profile)) return '';
+  const mg = prayerInfo()?.times?.maghrib || null;
+  const d = worship.ramadanDay(r, now, { afterMaghrib: mg ? now >= +mg : new Date().getHours() >= 18 }), dua = worship.duaNow(d, now, mg);
+  return `<div class="rmd"><div class="rmd-top"><b class="rmd-day">${esc(d.label)}</b>
+      <details class="rmd-adj"><summary class="linkbtn small">Change day</summary><span class="rmd-adj-row">
+        <button type="button" class="ghost sm" data-rday="1">− 1 day</button><button type="button" class="ghost sm" data-rday="-1">+ 1 day</button></span></details></div>
+    ${dua ? duaHtml(dua) : ''}
+    <p class="muted small faith-src">Counting 30 days. The month ends with the sighting of the new moon.</p></div>`;
+}
+
+// Day options for a new plan; in Ramadan the first (and default) is "to the end of Ramadan", today included.
+function khDayOptions(ram) {
+  const left = ram ? worship.ramadanDay(S.profile.ramadan).left + 1 : 0, opts = left ? [left, ...worship.PLAN_DAYS.filter(n => n !== left)] : worship.PLAN_DAYS;
+  return opts.map((n, i) => `<option value="${n}"${(left ? i === 0 : n === 30) ? ' selected' : ''}>${n} days${left && i === 0 ? ', to Eid' : ''}</option>`).join('');
+}
+let quranPages = null;
+const loadPages = () => quranPages ? Promise.resolve(quranPages) : fetch('data/quran/pages.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => (quranPages = j));
+function renderKhatamCard() {
+  const el = $('#khatamCard'); if (!el) return;
+  const K = (S.khatam ||= {}), ram = personal.ramadanOn(S.profile);
+  el.hidden = !K.plan && (!ram || K.offerOff === worship.dayKey(S.profile.ramadan?.until || 0));
+  if (el.hidden) return;
+  if (!K.plan) {
+    el.innerHTML = `<span class="eyebrow">Quran khatam</span><b>Read the whole Quran this Ramadan</b>
+      <p class="muted small" style="margin:0">604 pages, split into a few pages after each prayer. If a day is quiet, the rest is spread over the days ahead.</p>
+      <div class="kh-start"><label class="field small">Finish in<select id="khDays">${khDayOptions(ram)}</select></label>
+        <button type="button" class="cta" data-kh="start">Start</button></div>
+      <button type="button" class="linkbtn small" data-kh="later" style="align-self:flex-start">Not now</button>`;
+    return;
+  }
+  if (!quranPages) { el.innerHTML = '<span class="eyebrow">Quran khatam</span><p class="muted small" style="margin:0">Loading…</p>'; loadPages().then(renderKhatamCard).catch(() => { el.innerHTML = '<span class="eyebrow">Quran khatam</span><p class="muted small" style="margin:0">Couldn\'t load the page list. Check your connection and try again.</p>'; }); return; }
+  const T = quranPages, P = worship.todayPortion(K.plan), got = worship.reached(K.plan);
+  if (P.finished) {
+    el.innerHTML = `<span class="eyebrow">Quran khatam</span><b>${esc(worship.planLine(P))}</b>
+      <div class="btn-row"><button type="button" class="ghost" data-kh="stop">Close the plan</button><button type="button" class="cta" data-kh="again">Start another</button></div>`;
+    return;
+  }
+  const at = p => worship.pageStart(T, p), ref = p => { const x = at(p); return x ? `${x.s}:${x.a}` : ''; };
+  const pieces = worship.splitAroundPrayers(P.from, P.to);
+  // Where the reader stopped, if it is inside today's portion and further than what is ticked.
+  const last = S.reader?.last, lp = last && last.at >= new Date().setHours(0, 0, 0, 0) ? worship.pageOf(T, last.s, last.a) : null;
+  const offerMark = lp && lp > got && lp >= P.from && lp <= P.to ? lp : null;
+  el.innerHTML = `<div class="kh-top"><span class="eyebrow">Quran khatam · ${P.day > P.of ? 'your pace' : `day ${P.day} of ${P.of}`}</span><span class="muted small num">${got} / ${worship.TOTAL_PAGES}</span></div>
+    <b>${P.doneToday ? 'Today\'s pages are read' : `Today: pages ${P.from}–${P.to}`}</b>
+    <span class="muted small">${esc(worship.juzLabel(T, P.from, P.to))} · starts at ${esc(ref(P.from))}</span>
+    <div class="kh-bar" role="progressbar" aria-label="Pages read" aria-valuemin="0" aria-valuemax="${worship.TOTAL_PAGES}" aria-valuenow="${got}"><i style="width:${(got / worship.TOTAL_PAGES * 100).toFixed(1)}%"></i></div>
+    ${P.next ? `<button type="button" class="cta" data-kh="read:${P.next}">Continue reading · page ${P.next}</button>` : ''}
+    ${offerMark ? `<button type="button" class="linkbtn small" data-kh="tick:${offerMark}:0">You stopped on page ${offerMark}. Mark up to there as read</button>` : ''}
+    <ul class="kh-list">${pieces.map(x => { const done = got >= x.to; return `<li class="kh-row">
+      <button type="button" class="kh-open" data-kh="read:${x.from}"><b>${esc(x.label)}</b><span class="muted small">${x.from === x.to ? `Page ${x.from}` : `Pages ${x.from}–${x.to}`} · ${esc(ref(x.from))}</span></button>
+      <button type="button" class="ghost sm" data-kh="tick:${x.to}:${x.from}" aria-pressed="${done}">${done ? 'Read ✓' : 'Mark read'}</button></li>`; }).join('')}</ul>
+    <p class="muted small" style="margin:0">${esc(worship.planLine(P))}</p>
+    <div class="rmd-foot">${pinHtml('khatam')}<button type="button" class="linkbtn small" data-kh="stop">Stop the plan</button></div>`;
+}
+$('#khatamCard')?.addEventListener('click', e => {
+  const t = e.target.closest('[data-kh]'); if (!t) return;
+  const K = (S.khatam ||= {}), [act, a, b] = t.dataset.kh.split(':');
+  if (act === 'start' || act === 'again') { K.plan = worship.newPlan({ days: +($('#khDays')?.value || K.plan?.days || 30) }); persist(); renderRamadanMind(); return renderRamadanHome(); }
+  if (act === 'later') { K.offerOff = worship.dayKey(S.profile.ramadan?.until || 0); persist(); renderRamadanMind(); return renderRamadanHome(); }
+  if (act === 'stop') { if (!confirm('Stop this khatam plan? The pages you marked are cleared.')) return; delete K.plan; persist(); renderRamadanMind(); return renderRamadanHome(); }
+  if (act === 'read') { const x = worship.pageStart(quranPages, +a); if (!x) return; openReaderAt(x.s, x.a); return tab('reader'); }
+  if (act === 'tick') {
+    const to = +a, from = +b, done = t.getAttribute('aria-pressed') === 'true';
+    K.plan = done ? worship.unmarkTo(K.plan, from - 1) : worship.markRead(K.plan, to);
+    const P = worship.todayPortion(K.plan), day = (S.worship || {})[worship.dayKey()] || {};
+    if (P.doneToday && !day.quran && personal.ramadanOn(S.profile)) S.worship = worship.toggleCheck(S.worship || {}, 'quran');
+    persist(); renderKhatamCard(); renderWorshipCard(); renderRamadanHome();
+    if (!done && P.doneToday) toast(P.finished ? 'The whole Quran, read. Alhamdulillah.' : 'Today\'s portion is read. Alhamdulillah.');
+  }
+});
+
+function renderWorshipCard() {
+  const el = $('#worshipCard'); if (!el) return;
+  el.hidden = !personal.ramadanOn(S.profile); if (el.hidden) return;
+  const day = (S.worship || {})[worship.dayKey()] || {};
+  el.innerHTML = `<span class="eyebrow">Today, just for you</span>
+    <div class="wk-grid" role="group" aria-label="Today's worship check-in">${worship.CHECKS.map(c => `<button type="button" class="ghost sm" data-wk="${c.id}" aria-pressed="${!!day[c.id]}">${esc(c.label)}</button>`).join('')}</div>
+    <p class="small" style="margin:0">${esc(worship.checkLine(day))}</p>
+    <p class="muted small" style="margin:0">Kept on this phone only. Never synced, never counted across days.</p>${pinHtml('checkin')}`;
+}
+$('#worshipCard')?.addEventListener('click', e => {
+  const t = e.target.closest('[data-wk]'); if (!t) return;
+  S.worship = worship.toggleCheck(S.worship || {}, t.dataset.wk); persist(); renderWorshipCard(); renderRamadanHome();
+});
+/** Ramadan: when to train today around iftar and taraweeh, from the prayer times (empty if those are off). */
+function ramadanTrainLine() {
+  if (!personal.ramadanOn(S.profile)) return '';
+  const tw = worship.trainingWindow(prayerInfo()?.times);
+  return tw ? ' ' + tw.line : '';
+}
 // Morning notification for today's name, shown once a day when the app is opened or running (same path as checkReminder).
 async function checkFaithNotify() {
   const F = S.faith || {};
@@ -512,6 +661,7 @@ function renderToday() {
   try { renderChatCard(); } catch {} // the Muhammad button's dot: a reply, or something he wants to say
   try { renderPrayerLine(); } catch {}
   try { renderFaithCard(); } catch (e) { console.warn('faith card', e); }
+  try { renderRamadanMind(); renderRamadanHome(); } catch (e) { console.warn('ramadan cards', e); }
   try { renderLifeCards(); } catch (e) { console.warn('life cards', e); }
   try { renderWalkCard(); } catch (e) { console.warn('walk card', e); }
   try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}
@@ -4105,7 +4255,7 @@ function bindPersonal() {
     toast('Open the file to add the prayer alerts to your calendar.');
   };
   drawPrayer();
-  $('#pRamadan').onchange = e => { if (e.target.checked) p.ramadan = { until: Date.now() + 30 * 864e5 }; else if (p.ramadan) p.ramadan.until = Date.now() - 1; persist(); ram(); renderToday(); renderPrayerLine(); };
+  $('#pRamadan').onchange = e => { if (e.target.checked) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); p.ramadan = { start: d0.getTime(), until: d0.getTime() + 30 * 864e5 }; } else if (p.ramadan) p.ramadan.until = Date.now() - 1; persist(); ram(); renderToday(); renderPrayerLine(); };
   ram();
   $('#pLogMode').value = P.logMode || 'quick'; $('#pLogMode').onchange = e => { P.logMode = e.target.value; persist(); };
   $('#pCheckin').checked = P.checkin !== false; $('#pCheckin').onchange = e => { P.checkin = e.target.checked; persist(); };
@@ -4138,7 +4288,7 @@ function renderPersonalNotes() {
   $('#swapNote').textContent = sw.length ? 'Fitted to you: ' + sw.map(x => (x.to ? `${LIB[x.from]?.name} → ${LIB[x.to]?.name} (${why[x.why]})` : `${LIB[x.from]?.name} left out (nothing similar for ${why[x.why]})`)).join('; ') + '.' : '';
   const adj = todayAdjust();
   $('#readyNote').hidden = !adj?.note;
-  if (adj?.note) { $('#readyNote').textContent = adj.note; $('#readyNote').className = 'ready-note ' + (adj.load < 0.9 ? 'rest' : adj.load < 1 || adj.setDelta < 0 ? 'easy' : 'normal'); }
+  if (adj?.note) { $('#readyNote').textContent = adj.note + ramadanTrainLine(); $('#readyNote').className = 'ready-note ' + (adj.load < 0.9 ? 'rest' : adj.load < 1 || adj.setDelta < 0 ? 'easy' : 'normal'); }
   // An early light week: three rough days this week, or every lift stalled.
   const P = (S.prog ||= {}), lw = !lightWeek() && Date.now() - (P.lightOfferAt || 0) > 7 * 864e5
     ? personal.lightWeekOffer(S.sessions, [...(S.checkinLog || []), ...(S.readiness || []).filter(c => /rough/.test(c.feel || '')).map(c => ({ at: c.at, level: 'rest' }))]) : null;

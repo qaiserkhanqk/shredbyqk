@@ -41,6 +41,8 @@
     </div>
     <!-- Daily name of Allah (js/dailyname.js, renderFaithCard in js/app.js): one self-contained slot. -->
     <div class="card faith-card" id="faithCard" hidden></div>
+    <!-- Ramadan worship pinned from Mind (js/ramadanworship.js, renderRamadanHome in js/app.js): empty unless the person pins a card. -->
+    <div class="card stack rh-card" id="ramadanHome" hidden></div>
     <div class="card stack" id="scoreCard"></div>
     <div class="card stack" id="readyCard">
       <div class="ready-q"><span class="eyebrow">How do you feel today?</span><button type="button" class="linkbtn" id="readyChange" hidden>Change</button></div>
@@ -205,6 +207,12 @@
       <button type="button" class="quick-btn" data-go="calm">Peace</button>
       <button type="button" class="quick-btn" data-go="reader">Quran</button>
       <button type="button" class="quick-btn" data-scrollto="#brainMain .next-brain">Brain optimisation</button>
+    </div>
+    <!-- Ramadan worship (js/ramadanworship.js, renderRamadanMind in js/app.js): only while Ramadan mode is on or a khatam plan is open. Each card can be pinned to Home. -->
+    <div class="stack" id="ramadanMind" hidden>
+      <div class="card stack rmd-card" id="ramadanDayCard" hidden></div>
+      <div class="card stack kh-card" id="khatamCard" hidden></div>
+      <div class="card stack wk-card" id="worshipCard" hidden></div>
     </div>
     <div class="stack" id="brainMain"></div>
   </section>
@@ -1025,7 +1033,27 @@
     <div class="live-top"><div><span class="eyebrow">Body check</span><div class="set" id="mTitle"></div></div><button type="button" class="linkbtn" id="mCancel">Cancel</button></div>
     <div class="calm-stage">
       <div class="stack" id="mLive" style="align-items:center;text-align:center">
-        <div class="m-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" style="stroke:var(--surface-2)" stroke-width="7"/><circle id="mArc" cx="50" cy="50" r="40" fill="none" stroke="url(#zoneStroke)" stroke-width="7" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="251" transform="rotate(-90 50 50)"/></svg><video id="mVideo" playsinline muted></video></div>
+        <!-- How to place the finger (QK, 2026-12-04: "I'm not sure which camera I need to put my finger on"). Shown until the
+             fingertip is found, and again if it comes off. A loop of the finger laid over the camera block and flash. -->
+        <div class="m-guide" id="mGuide">
+          <svg viewBox="0 0 160 200" role="img" aria-label="The flat pad of a finger laid over the camera block and the flash on the back of the phone">
+            <defs><clipPath id="mPhoneClip"><rect x="18" y="6" width="124" height="188" rx="20"/></clipPath></defs>
+            <rect x="18" y="6" width="124" height="188" rx="20" class="m-phone"/>
+            <g class="m-bump"><rect x="28" y="16" width="62" height="62" rx="14"/>
+              <circle cx="45" cy="33" r="10" class="m-lens"/><circle cx="45" cy="61" r="10" class="m-lens"/><circle cx="73" cy="47" r="10" class="m-lens"/>
+              <circle cx="74" cy="27" r="4.5" class="m-flash"/><circle cx="74" cy="67" r="4" class="m-lens"/></g>
+            <g clip-path="url(#mPhoneClip)"><circle cx="59" cy="47" r="40" class="m-glow"/>
+            <g class="m-finger"><rect x="22" y="10" width="74" height="200" rx="37"/><ellipse cx="59" cy="40" rx="20" ry="16" class="m-nail"/></g></g>
+          </svg>
+          <ol class="m-steps">
+            <li>Rest your hand and the phone on a table.</li>
+            <li>Lay the flat pad of your index finger over the camera block on the back, covering the lenses <b>and the flash</b>.</li>
+            <li>Just rest it there. No tapping, no pressing hard.</li>
+            <li>Stay still until the circle fills.</li>
+          </ol>
+          <p class="m-found" id="mFound">Looking for your fingertip…</p>
+        </div>
+        <div class="m-ring" id="mRing"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" style="stroke:var(--surface-2)" stroke-width="7"/><circle id="mArc" cx="50" cy="50" r="40" fill="none" stroke="url(#zoneStroke)" stroke-width="7" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="251" transform="rotate(-90 50 50)"/></svg><video id="mVideo" playsinline muted></video></div>
         <canvas id="mWave" width="300" height="70"></canvas>
         <p id="mStatus" style="margin:0;font-weight:600"></p>
         <p class="muted small" id="mTip" style="margin:0"></p>

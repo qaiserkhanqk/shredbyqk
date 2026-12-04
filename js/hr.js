@@ -39,6 +39,15 @@ export function hrvReading(rawRR, { minBeats = 40, maxArtefacts = 0.1 } = {}) {
 // Without a flash (iPhone browsers can't switch it on) room light through a fingertip is dim, so the brightness bar is low.
 export function fingerOn({ r, g, b }) { return r > 20 && r > 1.3 * g && r > 1.3 * b; }
 
+// What to fix when no fingertip is seen, judged from the picture's average colour. torch: the flash is on.
+// "Too bright" is the burnt-out picture QK's iPhone gave when exposure had been frozen before the finger arrived.
+export function noFingerTip({ r, g, b }, torch) {
+  const cover = torch ? 'the lens and the flash next to it' : 'the whole lens';
+  if (r < 20) return torch ? `Too dark: the flash isn't reaching your fingertip. Cover ${cover} with one fingertip.` : 'Too dark. Face a bright lamp or window so light shines through your fingertip.';
+  if (r > 230 && g > 0.77 * r) return `Too bright to see your pulse. Keep ${cover} covered, press gently and hold still while the camera adjusts.`;
+  return `No fingertip found. Cover ${cover} with the pad of one finger.`;
+}
+
 function movAvg(x, w) {
   const out = new Float64Array(x.length), h = w >> 1; let s = 0, lo = 0, hi = -1;
   for (let i = 0; i < x.length; i++) {
