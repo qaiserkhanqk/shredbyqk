@@ -2102,7 +2102,8 @@ function openOverview() {
     <div id="ovPlan"></div>
     <div class="ov-ready stack" id="ovReady" hidden></div>
     ${wu ? `<label class="ov-warm"><input type="checkbox" id="ovWarm" ${S.prog?.skipDrills ? '' : 'checked'}><span><b>Warm up first</b><span class="muted small">${esc(wu.name)} · ${classes.minutes(wu)} min, picked for today</span></span></label>` : ''}
-    <p class="log-line" style="margin:0">Trained without the app? <button class="linkbtn" type="button" data-ovlog="log">Log it</button> · <button class="linkbtn" type="button" data-ovlog="rate">Rate effort</button></p>`);
+    <p class="log-line" style="margin:0">Trained without the app? <button class="linkbtn" type="button" data-ovlog="log">Log it</button> · <button class="linkbtn" type="button" data-ovlog="rate">Rate effort</button></p>
+    <button type="button" class="cam-line" data-ovcam>Or just start moving: the camera recognises your exercise</button>`);
   const plan = $('#qkPlan'); $('#ovPlan').appendChild(plan); plan.classList.add('in-ov');
   $('#rsheetBody').appendChild($('#planStart'));
   drawOvReady();
@@ -2134,6 +2135,7 @@ function ovClick(e) {
     return drawOvReady();
   }
   if (e.target.id === 'rqRecover') { closeSheet(); return startClass(routineById('restDay15')); }
+  if (e.target.closest('[data-ovcam]')) { closeSheet(); return startAuto(); }
   const lg = e.target.closest('[data-ovlog]'); if (lg) { closeSheet(); return $(lg.dataset.ovlog === 'log' ? '#checkinBtn' : '#logSession').click(); }
 }
 document.addEventListener('change', e => { if (e.target.id === 'ovWarm') { (S.prog ||= {}).skipDrills = !e.target.checked; persist(); } });

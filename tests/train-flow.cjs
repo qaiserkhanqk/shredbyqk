@@ -40,6 +40,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('…"How are you today?" is on it, optional (3 questions), not a pop-up', await vis('#ovReady') && (await p.$$('#ovReady [data-rq]')).length === 9);
   check('…the warm-up is a switch, on by default', await vis('#ovWarm') && await p.isChecked('#ovWarm'));
   check('…one Start button at the bottom, and Log it for training done elsewhere', await vis('#rsheetBody > #planStart') && await vis('#rsheet [data-ovlog=log]'));
+  check('…and the camera coach, for training without a plan', await vis('#rsheet [data-ovcam]'));
   await p.click('#ovWarm'); await p.waitForTimeout(150);
   check('…turning the warm-up off is remembered', (await S()).prog?.skipDrills === true);
   await tap('#rsheetBack');

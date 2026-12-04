@@ -39,6 +39,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Centre an element before tapping it, so the fixed tab bar never covers it.
   const tap = async sel => { await p.$eval(sel, el => { for (let d = (el.tagName === 'SUMMARY' ? el.parentElement.parentElement : el)?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; el.scrollIntoView({ block: 'center' }); }); await p.click(sel); };
   let libOpen = false;
+  const wk = () => p.evaluate(() => { document.querySelector('#progLine').click(); const b = document.querySelector('#rsheetBody'); const r = { t: b.textContent, n: b.querySelectorAll('[data-pday]').length, next: b.querySelector('.hero-day.next')?.textContent || '', hn: b.querySelector('.hero-next')?.textContent || '' }; document.querySelector('#rsheetBack').click(); return r; });
+  // QK's plan, its notices, the time cap and the check-in sit in the workout overview (Start on Training) since 2026-12-04.
+  const ov = async () => { await p.evaluate(() => window.__shred.openOverview()); await p.waitForTimeout(250); };
+  const ovClose = async () => { await p.evaluate(() => document.querySelector('#rsheetBack')?.click()); await p.waitForTimeout(150); };
   const go = async id => {
     // Every tool lives in its tab (2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
     // Rehab and the sport tools show only for rehab and athlete sign-ups (2026-12-04); this run's client is neither, so open them here.
@@ -306,7 +310,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   for (const id of ['#rdS', '#rdF', '#rdT', '#rdM']) await p.fill(id, '6');
   await p.fill('#rdH', '5'); await p.click('#rdSave');
   check('readiness: poor check-in → lighter or recovery day', /lighter|Recovery/.test(await p.textContent('#readyTitle')), await p.textContent('#readyTitle'));
-  await go('train'); await tap('#logSession'); await p.fill('#mins', '60'); await p.click('#loadSave');
+  await go('train'); await ov(); await p.click('#rsheet [data-ovlog=rate]'); await p.fill('#mins', '60'); await p.click('#loadSave');
   await go('progress'); await p.waitForTimeout(300);
   check('load: weekly load shown in Progress', /300 points/.test(await p.textContent('#loadNow')) && !!(await p.$('#loadChart svg')));
   check('studio: hidden from clients', await p.evaluate(() => document.querySelector('#studioCard').hidden));
@@ -729,13 +733,13 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // A simulated lifter stands in for the camera: curls with a body swing, then squats.
   await p.goto('https://shred.local/'); await p.waitForTimeout(500);
   await go('train');
-  check('camera coach: one tap from Training', await p.isVisible('#camCoach'));
+  await ov(); check('camera coach: one tap from the workout overview', await p.isVisible('#rsheet [data-ovcam]'));
   await p.evaluate(async () => {
     const { frameAt } = await import('/tests/synth.mjs'); let t0 = null;
     window.__qkFeed = now => { t0 ??= now; const t = (now - t0) / 1000;
       return t < 9 ? frameAt('curl', t, { extra: (tt, k) => (tt > 3 && tt < 8 ? { t: -18 * Math.sin(Math.PI * k) } : {}) }) : frameAt('squat', t - 9); };
   });
-  await tap('#camCoach');
+  await p.click('#rsheet [data-ovcam]'); await p.waitForTimeout(300);
   check('camera coach: opens straight into the camera, looking for the exercise', await p.isVisible('#live') && /recognise/.test(await p.textContent('#detectTxt')));
   await p.waitForFunction(() => /Biceps curls/.test(document.querySelector('#detectTxt').textContent), null, { timeout: 8000 }).catch(() => {});
   check('camera coach: LIVE chip shows QK has locked on and is tracking', /Live · \d+ points · \d+ fps/.test(await p.textContent('#trackChip')), await p.textContent('#trackChip'));
@@ -792,10 +796,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('programs: starting one shows it as active', /On Power & Pump/.test(await p.textContent('#progActive')), await p.textContent('#progActive'));
   // Train tab, program first: the hero shows the month, today's session and every session in order.
   // This lifter already trains Tue/Fri/Sat, so the program starts on 3 days (re-packed from 4).
-  check('train: program hero with month, week, days a week and today\'s session', /Month 1 · week 1 of 4 · 3 days a week/.test(await p.textContent('#progHero')) && /about \d+ min/.test(await p.textContent('#progHero .hero-next')), await p.textContent('#progHero'));
-  check('train: all 3 sessions listed, the next one marked', (await p.$$('#progHero [data-pday]')).length === 3 && /Next/.test(await p.textContent('#progHero .hero-day.next')));
+  check('train: program hero with month, week, days a week and today\'s session', /Month 1 · week 1 of 4 · 3 days a week/.test((await wk()).t) && /about \d+ min/.test((await wk()).hn), (await wk()).t);
+  check('train: all 3 sessions listed, the next one marked', (await wk()).n === 3 && /Next/.test((await wk()).next));
   check('train: the active program leaves the switch list', !(await p.$('#progStrip [data-prog=powerPump]')));
-  await tap('#progHero [data-pday="1"]'); await p.waitForTimeout(150);
+  await tap('#progLine'); await p.click('#rsheet [data-pday="1"]'); await p.waitForTimeout(150);
   check('train: a session opens with its exercises', /session 2 of 3/.test(await p.textContent('#rsheetBody')) && (await p.$$('#rsheetBody .prog-day li')).length >= 4);
   await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; });
   await p.click('#collChips [data-coll=muscle]'); await p.waitForTimeout(100);
@@ -804,23 +808,27 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('train: single exercises start folded away', !(await p.isVisible('#exGrid')) && await p.isVisible('#exOpen'));
   await tap('#exOpen'); await p.waitForTimeout(100);
   check('train: "Browse all exercises" opens the library', await p.isVisible('#exGrid') && /exercises/.test(await p.textContent('#exCount')));
-  await p.$eval('#planStart', b => b.click()); await p.waitForTimeout(600); // Start workout in QK's plan, at the top of Training (the hero's own Start is hidden since 2026-12-04)
-  check('train: Start workout runs the whole session (warm-up offer, then the sets)', /Before you lift/.test(await p.textContent('#rsheetBody')) || await p.isVisible('#setup') || await p.isVisible('#live'));
-  await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; });
+  await p.evaluate(() => { (window.__shred.S.prog ||= {}).skipDrills = true; }); // warm-up switch off (it sits on the overview)
+  await p.$eval('#planStart', b => b.click()); await p.waitForTimeout(600); // Start in the workout overview
+  check('train: Start workout runs the whole session (straight to the sets)', await p.isVisible('#setup') || await p.isVisible('#live') || await p.isVisible('#workout'));
+  await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; document.querySelector('#setup').hidden = true; });
   await go('train');
   check("programs: day 1 is today's workout", /Barbell Bench Press[\s\S]*4×4-6/.test(await p.textContent('#todayList')));
+  await ov();
   check('workout length: Today shows how long the workout takes', /About \d+ min/.test(await p.textContent('#planMins')), await p.textContent('#planMins'));
   await p.click('#planTime [data-cap="30"]'); await p.waitForTimeout(200);
   check('short on time: 30 minutes pairs extras into supersets first, then trims; main lifts kept', /supersets/.test(await p.textContent('#planCut')) && /trimmed from/.test(await p.textContent('#planMins')) && /Main lifts stay/.test(await p.textContent('#planCut')) && /Barbell Bench Press/.test(await p.textContent('#todayList')), await p.textContent('#planCut'));
   await p.click('#planTime [data-cap="30"]'); await p.waitForTimeout(150);
-  check("QK's plan: today's lifts are listed with what to do", await p.isVisible('#qkPlan') && /Power & Pump · month 1 · week 1 of 4/.test(await p.textContent('#planEyebrow')) && /Barbell Bench Press/.test(await p.textContent('#planRows')), await p.textContent('#qkPlan'));
+  check("QK's plan: today's lifts are listed with what to do (in the workout overview)", await p.isVisible('#qkPlan') && /Power & Pump · month 1 · week 1 of 4/.test(await p.textContent('#planEyebrow')) && /Barbell Bench Press/.test(await p.textContent('#planRows')), await p.textContent('#qkPlan'));
+  await ovClose();
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.program = null; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); // no Stop button for clients since 2026-12-04
 
   // One-tap workout: Start workout opens the first exercise's setup with its target filled in.
   await p.goto('https://shred.local/'); await p.waitForTimeout(400); await go('train');
-  await p.$eval('#planStart', el => el.scrollIntoView({ block: 'center' })); await p.click('#planStart'); await p.waitForTimeout(300);
-  check('workout mode: offers warm-up drills picked for today first', /warm-up drills/.test(await p.textContent('#rsheetTitle')), await p.textContent('#rsheetTitle'));
-  await p.click('#drillSkip'); await p.waitForTimeout(300);
+  await ov();
+  check('workout mode: the overview offers warm-up drills picked for today, as a switch', await p.isVisible('#ovWarm') && /warm up first/i.test(await p.textContent('.ov-warm')), await p.textContent('#rsheetBody'));
+  if (await p.isChecked('#ovWarm')) await p.click('#ovWarm');
+  await p.click('#planStart'); await p.waitForTimeout(300);
   check('workout mode: Start workout opens the next exercise to do (resumes if some sets are done)', await p.isVisible('#setup') && /set \d/.test(await p.textContent('#setupEyebrow')) && await p.isVisible('#rxBox'), await p.textContent('#setupEyebrow'));
   await p.evaluate(() => { document.querySelector('#setup').hidden = true; });
   // Training-day reminders: a calendar file for the planned days.
@@ -837,7 +845,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('[data-pdays="3"]'); await p.waitForTimeout(150);
   check('days: 3 days re-packs into 3 sessions, same weekly sets', (await p.$$('#rsheetBody .prog-day')).length === 3 && /same weekly sets/.test(await p.textContent('#daysWhy')));
   await p.click('[data-progstart=massMonster]'); await p.waitForTimeout(300);
-  check('days: started on 3 days', /3 days a week/.test(await p.textContent('#progHero .eyebrow')) && (await p.$$('#progHero [data-pday]')).length === 3);
+  check('days: started on 3 days', await (async () => { const w = await wk(); return /3 days a week/.test(w.t) && w.n === 3; })());
   await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; }); // the programme sheet stays open after starting; close it before opening the next card
   check('days: circuits keep their own days (no choice on Shred Circuit)', await (async () => { await tap('#progStrip [data-prog=shredCircuit]'); await p.waitForTimeout(100); const n = (await p.$$('#rsheetBody [data-pdays]')).length; await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; }); return n === 0; })());
   // Three full weeks of 3 sessions on a 5-day plan: QK moves to 3 days, says why, and can be undone.
@@ -850,13 +858,15 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
     localStorage.setItem('shred_qk_v1', JSON.stringify(S));
   }, REVIEW_SEEN);
   await p.reload(); await p.waitForTimeout(600); await go('train'); // QK's plan card lives in Training since #71
+  await ov();
   check('days: QK spots 3 sessions a week for 3 weeks and moves to 3 days, saying why', await p.isVisible('#daysNews') && /3, 3, 3 days the last 3 weeks/.test(await p.textContent('#daysNews')), await p.textContent('#daysNews'));
+  await ovClose();
   await go('train');
-  check('days: the program now has 3 sessions', /3 days a week/.test(await p.textContent('#progHero .eyebrow')) && (await p.$$('#progHero [data-pday]')).length === 3);
+  check('days: the program now has 3 sessions', await (async () => { const w = await wk(); return /3 days a week/.test(w.t) && w.n === 3; })());
   await tap('#progHero [data-daysundo]'); await p.waitForTimeout(200);
-  check('days: one tap keeps 5 days', /5 days a week/.test(await p.textContent('#progHero .eyebrow')) && !(await p.isVisible('#heroDaysNews')));
+  check('days: one tap keeps 5 days', /5 days a week/.test((await wk()).t) && !(await p.isVisible('#heroDaysNews')));
   await p.reload(); await p.waitForTimeout(500); await go('train');
-  check('days: after keeping 5, QK does not change it again straight away', /5 days a week/.test(await p.textContent('#progHero .eyebrow')) && !(await p.isVisible('#daysNews')));
+  check('days: after keeping 5, QK does not change it again straight away', /5 days a week/.test((await wk()).t) && !(await p.isVisible('#daysNews')));
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.program = null; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); // no Stop button for clients since 2026-12-04
 
   // Make it yours: equipment, pain, check-in, machine taken, skip, voice, weak points, time per day, reminder link.
@@ -872,12 +882,13 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Check-in: clear today's morning answer, then Start workout asks three questions and lightens a rough day.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.readiness = []; delete S.checkin; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(500); await go('train');
-  await tap('#planStart'); await p.waitForTimeout(250);
+  await ov();
   check('check-in: Start workout asks how you are (sleep, soreness, energy)', /How are you today/.test(await p.textContent('#rsheetBody')) && (await p.$$('#rsheetBody [data-rq]')).length === 9);
   await p.click('[data-rq="sleep:bad"]'); await p.click('[data-rq="sore:very"]'); await p.click('[data-rq="energy:low"]'); await p.waitForTimeout(100);
   check('check-in: a rough day → lighter, with a recovery option', /10% less weight/.test(await p.textContent('#rsheetBody')) && await p.isVisible('#rqRecover'));
-  await p.click('#rqGo'); await p.waitForTimeout(300); await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; }); await go('train'); // QK's plan card lives in Training since #71
+  await ovClose(); await go('train'); await ov(); // the third answer saves it; the overview shows why today is lighter // QK's plan card lives in Training since #71
   check('check-in: Today shows why it is lighter', await p.isVisible('#readyNote') && /lighter/.test(await p.textContent('#readyNote')));
+  await ovClose();
   // Machine taken and voice on a dumbbell lift.
   const dbLift = await p.evaluate(async () => { const { LIB } = await import('/js/library.js'); return [...document.querySelectorAll('#todayList [data-train]')].map(b => b.dataset.train).find(id => /^Dumbbells?$/.test(LIB[id].equipment) && !/Rehab/.test(id)); });
   // (After a rough check-in Today leads with recovery and folds the list away, so open the exercise directly.)
@@ -918,7 +929,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
   check('remembers: rough day yesterday → "Feeling better today?"', /Feeling better today/.test(await p.textContent('#memCard')));
   await tap('#memCard [data-mem="rough:tired"]'); await p.waitForTimeout(200); await go('train');
+  await ov();
   check('remembers: "Still tired" → today is lighter', await p.isVisible('#readyNote') && /lighter|5% off/.test(await p.textContent('#readyNote')), await p.textContent('#readyNote'));
+  await ovClose();
   // Something said in chat 3 days ago → "How's the hip today?"; Worse → a rehab plan, and workouts work around it.
   await setS(`S.care = { heard: [{ id: 'pain-hip-1', kind: 'pain', key: 'hip', at: Date.now() - 3 * 864e5, nextAt: Date.now() - 3600e3, asks: 0 }] }; S.checkinLog = [];`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
@@ -939,9 +952,11 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.goto('https://shred.local/'); await p.waitForTimeout(500);
   await p.evaluate(async () => { const { followUps } = await import('/js/memory.js'); const { LIB } = await import('/js/library.js'); const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.memory ||= { done: {} }; S.memory.done ||= {}; for (const f of followUps(S, { lib: LIB })) S.memory.done[f.id] = 1; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(500); await go('train');
+  await ov();
   check('fatigue: 3 rough days this week → "Take a light week" offered', await p.isVisible('#lightNews') && /rough days this week/.test(await p.textContent('#lightNews')));
   await tap('#lightNews [data-lw=yes]'); await p.waitForTimeout(200);
   check('fatigue: one tap starts the light week', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).prog.lightAt > 0) && !(await p.isVisible('#lightNews')));
+  await ovClose();
   // Make it yours extras: dumbbell ceiling, travel, Ramadan.
   await go('progress'); await tap('#meCard summary'); await p.waitForTimeout(150);
   await tap('#moreOpts summary'); await p.waitForTimeout(100);
@@ -977,7 +992,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('train');
   // Quick mode: Start workout opens the workout list (weights filled in, tick each set); "Start with QK" on an
   // exercise opens the set-by-set quick log. Start is on the workout card, or on QK's plan once today's card is something else.
-  await tap(await p.isVisible('#nextBtn') && (await p.getAttribute('#nextCard', 'data-kind')) === 'workout' ? '#nextBtn' : '#planStart'); await p.waitForTimeout(600);
+  await ov(); await tap('#planStart'); await p.waitForTimeout(600); // Start → the overview → Start
   check('quick log: Start workout opens the workout list', await p.isVisible('[data-wlex]'), await p.evaluate(() => document.querySelector('#nextCard')?.dataset.kind));
   // The set-by-set quick log is what a single exercise opens (any [data-train] button, e.g. the exercise library).
   // Opened outside a workout: inside one, a finished rest goes back to the workout list (nextInFlow in js/app.js).
@@ -1029,11 +1044,11 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Month lock (PR #68): QK Signature, started just above, is in its first 4 weeks, so switching asks why first.
   if (await p.isVisible('[data-lockwhy="goal"]')) { await p.click('[data-lockwhy="goal"]'); await p.waitForTimeout(300); }
   check('athletes: it runs like any programme', /On Cricket/.test(await p.textContent('#athleteSub')), await p.textContent('#athleteSub'));
-  await tap('#progHero [data-prog]'); await p.waitForTimeout(200);
+  await tap('#progLine'); await p.click('#rsheet [data-prog]'); await p.waitForTimeout(200);
   check('athletes: fast bowler sheet links the bowling check', await p.isVisible('#rsheetBody [data-screen=bowl]'));
   await p.click('#rsheetBody [data-screen=bowl]'); await p.waitForTimeout(300);
   check('athletes: link opens the bowling check', await p.isVisible('[data-panel=bowl]'));
-  await go('train'); await tap('#progHero [data-prog]'); await p.waitForTimeout(200);
+  await go('train'); await tap('#progLine'); await p.click('#rsheet [data-prog]'); await p.waitForTimeout(200);
   check('programme sheet: no copy, edit, stop or restart, and a Back button', !(await p.$('#rsheetBody [data-progedit], #rsheetBody [data-progstop], #rsheetBody [data-progstart]')) && await p.isVisible('#rsheetBody [data-sheetback]'));
   await p.click('#rsheetBody [data-sheetback]'); await setS(`S.program = null;`);
 
