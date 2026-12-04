@@ -1,6 +1,6 @@
 // Body check: heart rate and HRV from a fingertip on the phone camera, and a 3-minute alertness test.
 // Everything stays on the phone. Maths lives in hr.js (unit tested); this file is the camera, timing and screens.
-import { fingerOn, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from './hr.js';
+import { fingerOn, noFingerTip, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from './hr.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -55,14 +55,14 @@ export function measureCamera({ mode = 'hr', title } = {}) {
   const secs = DURATION[mode] || 15, settle = 3, hrv = mode !== 'hr';
   return new Promise(async resolve => {
     const ov = $('#measure'), wave = $('#mWave'), g = wave.getContext('2d');
-    let stream = null, track = null, done = false, samples = [], fingerSince = null, lostSince = null, raf = 0, stopNative = null;
+    let stream = null, track = null, done = false, samples = [], fingerSince = null, lostSince = null, raf = 0, stopNative = null, nat = null, torch = false, waveRaf = 0, noSignal = 0;
     $('#mTitle').textContent = title || (mode === 'hrv2' ? 'HRV · 2 minutes' : mode === 'hrv' ? 'HRV · 1 minute' : 'Heart rate · 15 seconds');
     $('#mResult').hidden = true; $('#mLive').hidden = false; $('#mRetry').hidden = true; $('#mQuality').textContent = ''; $('#mQuality').className = 'm-quality';
     $('#mTip').textContent = hrv
       ? 'Sit still, rest your hand on a table and breathe normally. Best done each morning before coffee, in the same position.'
       : 'Rest your hand and keep still.';
     setProg(0); ov.hidden = false;
-    const stopAll = () => { cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); stopNative?.(); };
+    const stopAll = () => { cancelAnimationFrame(raf); cancelAnimationFrame(waveRaf); clearTimeout(noSignal); stream?.getTracks().forEach(t => t.stop()); stopNative?.(); };
     const finish = r => {
       if (done) return; done = true; stopAll();
       if (r === undefined) { ov.hidden = true; resolve(null); }
@@ -83,23 +83,31 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     $('#mTap').textContent = mode === 'hr' ? 'Can\'t get a reading? Tap along with your pulse instead' : '';
     $('#mStatus').textContent = 'Cover the back camera with your fingertip. Press gently.';
 
-    let frames = 0, firstAt = performance.now(), locked = false, lastQ = 0, fps = 0;
+    let frames = 0, firstAt = performance.now(), locked = false, lastQ = 0, lastSig = 0, fps = 0;
+    // Exposure frozen (native app: by the plugin; browser: Android Chrome only) once the fingertip has been on for 1.5 s,
+    // and back to automatic when it comes off, so the camera can adjust to the lit fingertip next time.
+    const lock = () => { locked = true; if (nat) nat.lock?.().catch?.(() => {}); else lockCamera(track); };
+    const unlock = () => { if (!locked) return; locked = false; if (nat) nat.unlock?.().catch?.(() => {}); };
+    // Nothing from the camera at all: say so instead of waiting for ever (QK's iPhone, 2026-12-04).
+    // Started once the camera is running, so a first-time "allow camera access?" question doesn't count against it.
+    const watchNoSignal = () => { clearTimeout(noSignal); noSignal = setTimeout(() => { if (!done && !frames) { done = true; stopAll(); retryLater('The camera started but sent no picture. Close any other app using the camera, then try again.'); } }, 5000); };
     // One camera frame's average colour → progress, live quality and, at the end, the result.
     const onSample = (now, rgb) => {
       if (done) return;
       frames++;
       const pn = performance.now();
-      $('#mSignal').textContent = `Signal: red ${Math.round(rgb.r)} · green ${Math.round(rgb.g)} · blue ${Math.round(rgb.b)} · ${fps || Math.round(frames / Math.max(0.001, (pn - firstAt) / 1000))} fps`;
+      // At 240 fps (native app) updating the screen on every frame is wasted work: four times a second is plenty.
+      if (pn - lastSig > 250) { lastSig = pn; $('#mSignal').textContent = `Signal: red ${Math.round(rgb.r)} · green ${Math.round(rgb.g)} · blue ${Math.round(rgb.b)} · ${fps || Math.round(frames / Math.max(0.001, (pn - firstAt) / 1000))} fps`; }
       if (fingerOn(rgb)) {
         lostSince = null;
         fingerSince ??= now;
         const t = now - fingerSince;
         // Once the finger is on, stop the camera re-adjusting brightness and colour: those adjustments look like pulse waves.
-        if (!locked && t > 1.5) { locked = true; lockCamera(track); }
+        if (!locked && t > 1.5) lock();
         if (t >= settle) {
           samples.push({ t: now, r: rgb.r, g: rgb.g });
           setProg((t - settle) / secs);
-          drawWave(g, wave, samples);
+          waveRaf ||= requestAnimationFrame(() => { waveRaf = 0; if (!done) drawWave(g, wave, samples, rgb.r > 245 ? 'g' : 'r'); });
           if (pn - lastQ > 1000) { lastQ = pn; const q = signalQuality(samples, rgb.r > 245 ? 'g' : 'r'); $('#mQuality').textContent = q.tip; $('#mQuality').className = 'm-quality ' + q.level; $('#mStatus').textContent = ''; }
           if (t - settle >= secs) {
             globalThis.__shredLastPulse = samples.map(s => ({ t: s.t, v: s.r })); // read by tests/camera-pulse.cjs
@@ -108,35 +116,39 @@ export function measureCamera({ mode = 'hr', title } = {}) {
         } else $('#mStatus').textContent = 'Finding your pulse…';
       } else if (fingerSince != null) {
         lostSince ??= now;
-        if (now - lostSince > 1) { fingerSince = null; samples = []; locked = false; setProg(0); $('#mQuality').textContent = ''; $('#mStatus').textContent = 'Finger moved. Cover the camera again and it starts over.'; }
-      } else if (pn - firstAt > 8000) {
-        $('#mStatus').textContent = rgb.r < 20 ? 'Too dark. Face a bright lamp or window so light shines through your fingertip.' : 'No fingertip found. Cover the whole camera with the pad of your finger.';
+        if (now - lostSince > 1) { fingerSince = null; samples = []; unlock(); setProg(0); $('#mQuality').textContent = ''; $('#mStatus').textContent = `Finger moved. Cover the ${torch ? 'lens and the flash' : 'lens'} again and it starts over.`; }
+      } else if (pn - firstAt > 5000) {
+        $('#mStatus').textContent = noFingerTip(rgb, torch);
         $('#mTap').hidden = mode !== 'hr';
       }
     };
 
     // Native app: the plugin streams colour averages with the flash on and a high frame rate.
-    const nat = nativeCam();
+    nat = nativeCam() || null;
     if (nat) {
       try {
-        const info = await nat.start({ fps: hrv ? 240 : 60 });
-        fps = Math.round(info?.fps || 0); $('#mLight').hidden = true; $('#mVideo').hidden = true;
+        // Listen first, so no early frames are lost.
         const h = await nat.addListener('samples', d => { for (let i = 0; i < d.t.length; i++) onSample(d.t[i], { r: d.r[i], g: d.g[i], b: d.b[i] }); });
         stopNative = () => { h?.remove?.(); nat.stop().catch(() => {}); };
+        const info = await nat.start({ fps: hrv ? 240 : 60 });
+        if (done) { nat.stop().catch(() => {}); return; } // cancelled while the camera was starting
+        fps = Math.round(info?.fps || 0); torch = info?.torch !== false; $('#mLight').hidden = true; $('#mVideo').hidden = true;
+        $('#mStatus').textContent = torch ? 'Cover the back camera lens and the flash next to it with one fingertip. Press gently.' : $('#mStatus').textContent;
+        watchNoSignal(); // the clock starts once the camera is running
         return;
-      } catch { /* fall back to the browser camera */ }
+      } catch { stopNative?.(); stopNative = null; nat = null; /* fall back to the browser camera */ }
     }
 
     try {
       // 60 fps where the phone allows it: beats are timed twice as finely as at 30 fps.
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 60 } }, audio: false });
-    } catch { return retryLater('The camera isn\'t available. Allow camera access for Shred and try again.'); }
+    } catch { clearTimeout(noSignal); return retryLater('The camera isn\'t available. Allow camera access for this app in Settings, then try again.'); }
     track = stream.getVideoTracks()[0];
     fps = Math.round(track.getSettings?.().frameRate || 0);
-    let torch = false;
     try { if (track.getCapabilities?.().torch) { await track.applyConstraints({ advanced: [{ torch: true }] }); torch = true; } } catch {}
     $('#mLight').hidden = torch;
     const v = $('#mVideo'); v.hidden = false; v.srcObject = stream; await v.play().catch(() => {});
+    watchNoSignal();
     // iPhone: frames read before the camera has started are blank, so wait until the video has a size.
     if (!v.videoWidth) await new Promise(res => { const t = setTimeout(res, 3000); v.addEventListener('loadeddata', () => { clearTimeout(t); res(); }, { once: true }); });
     // Average many pixels: each pixel is noisy, the mean of thousands is not.
@@ -198,8 +210,12 @@ function tapPulse() {
 }
 
 function setProg(f) { $('#mArc').style.strokeDashoffset = 251 * (1 - Math.max(0, Math.min(1, f))); }
-function drawWave(g, cv, s) {
-  const W = cv.width, H = cv.height, last = s.filter(p => p.t > s.at(-1).t - 4);
+// Last 4 s of the colour channel being measured (samples are {t, r, g}). Only the tail is scanned: a 2-minute
+// reading at 240 fps holds nearly 30,000 samples.
+function drawWave(g, cv, s, ch = 'r') {
+  const W = cv.width, H = cv.height, end = s.at(-1).t, last = [];
+  for (let i = s.length - 1; i >= 0 && s[i].t > end - 4; i--) last.push({ t: s[i].t, v: s[i][ch] });
+  last.reverse();
   if (last.length < 3) return;
   const m = last.reduce((a, p) => a + p.v, 0) / last.length, span = Math.max(1, ...last.map(p => Math.abs(p.v - m)));
   g.clearRect(0, 0, W, H); g.strokeStyle = '#9FD0B6'; g.lineWidth = 2; g.beginPath();
