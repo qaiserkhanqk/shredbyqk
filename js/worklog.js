@@ -33,16 +33,26 @@ export function previousSets(sessions, k, now = Date.now()) {
  * Not-yet-done rows carry the weight forward from the last logged set today (what you'd type in Hevy anyway),
  * otherwise QK's planned weight.
  */
-export function exerciseRows(sessions, k, plan, { extra = 0, now = Date.now(), nextKg = null } = {}) {
-  const done = todaySets(sessions, k, now), prev = previousSets(sessions, k, now);
+export function exerciseRows(sessions, k, plan, { extra = 0, now = Date.now(), nextKg = null, types = {} } = {}) {
+  // Warm-ups (type W) are left out of "Previous" and of the weight carried forward, so working sets line up.
+  const done = todaySets(sessions, k, now), prev = previousSets(sessions, k, now).filter(s => s.type !== 'W');
   const n = Math.max(plan.sets + extra, done.length);
-  const last = done[done.length - 1];
+  const last = done.filter(d => d.type !== 'W').pop();
+  // Each row has a planned type (W rows come from "Add warm-up sets" or a tap on the set number). Done warm-ups
+  // fill the W rows in order and done working sets fill the other rows, so skipping a warm-up, or ticking a
+  // working set first, never puts a working set in a warm-up row. Sets with no matching row take the next free one.
+  const slot = i => (types[i + 1] === 'W' ? 'W' : '');
+  const at = new Array(n).fill(null), pools = { W: done.filter(d => d.type === 'W'), '': done.filter(d => d.type !== 'W') };
+  for (let i = 0; i < n; i++) at[i] = pools[slot(i)].shift() || null;
+  const rest = [...pools.W, ...pools['']].sort((a, b) => a.at - b.at);
+  for (let i = 0; i < n && rest.length; i++) if (!at[i]) at[i] = rest.shift();
   const rows = [];
+  let w = 0;
   for (let i = 0; i < n; i++) {
-    const d = done[i], p = prev[i] || null;
+    const d = at[i], ty = d ? d.type || '' : types[i + 1] || '', p = ty === 'W' ? null : prev[w++] || null, wn = ty === 'W' ? null : w; // working sets count 1, 2, 3 after warm-ups
     rows.push(d
-      ? { n: i + 1, done: true, at: d.at, kg: d.kg ?? null, reps: d.reps, rir: d.rir ?? null, type: d.type || '', prev: p && { kg: p.kg ?? null, reps: p.reps } }
-      : { n: i + 1, done: false, kg: nextKg ?? last?.kg ?? plan.kg ?? null, reps: plan.reps, rir: null, prev: p && { kg: p.kg ?? null, reps: p.reps } });
+      ? { n: i + 1, wn, done: true, at: d.at, kg: d.kg ?? null, reps: d.reps, rir: d.rir ?? null, type: d.type || '', prev: p && { kg: p.kg ?? null, reps: p.reps } }
+      : { n: i + 1, wn, done: false, kg: nextKg ?? last?.kg ?? plan.kg ?? null, reps: plan.reps, rir: null, type: ty, prev: p && { kg: p.kg ?? null, reps: p.reps } });
   }
   return { k, rows, doneCount: done.length, planned: plan.sets + extra, complete: done.length >= plan.sets + extra };
 }
@@ -85,3 +95,18 @@ export const reasonAction = key => CHANGE_REASONS.find(r => r.key === key)?.acti
 export const SET_TYPES = Object.freeze(['', 'W', 'D', 'F']);
 export const SET_TYPE_NAME = Object.freeze({ '': 'Working set', W: 'Warm-up set: not counted in totals or personal bests', D: 'Drop set', F: 'To failure' });
 export const nextType = t => SET_TYPES[(SET_TYPES.indexOf(t || '') + 1) % SET_TYPES.length];
+
+/* ---------- Warm-up sets (2026-12-04) ---------- */
+/** Suggested warm-ups before a heavy barbell lift: about 40% × 8, 60% × 5, 80% × 3 of the working weight,
+ *  rounded down to the plates, never below the empty bar (20 kg) and never repeating a weight.
+ *  Only for barbell lifts ('big-…' classes) with a working weight of 40 kg or more; [] otherwise. */
+export function warmupSets(workKg, cls, { grain = 2.5, bar = 20 } = {}) {
+  if (!cls?.startsWith('big') || !(workKg >= 40)) return [];
+  const out = [];
+  for (const [f, reps] of [[0.4, 8], [0.6, 5], [0.8, 3]]) {
+    const kg = Math.max(bar, Math.floor(workKg * f / grain + 1e-9) * grain);
+    if (kg >= workKg || out.some(w => w.kg === kg)) continue;
+    out.push({ kg, reps });
+  }
+  return out;
+}

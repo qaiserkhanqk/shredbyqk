@@ -61,5 +61,10 @@ check('no plan weight: never far off', !farOff(null, 60));
 // Set types: tap the set number to cycle working → warm-up → drop → to failure.
 check('set types cycle: working → W → D → F → working', nextType('') === 'W' && nextType('W') === 'D' && nextType('D') === 'F' && nextType('F') === '');
 check('a warm-up row is left out of today\'s volume', volume([{ rows: [{ done: true, kg: 40, reps: 10, type: 'W' }, { done: true, kg: 60, reps: 8, type: '' }] }]) === 480);
+// Warm-up rows: a working set ticked before the warm-ups are done goes to a working row, not a W row.
+{ const now = Date.now(), t = new Date(now); t.setHours(10, 0, 0, 0); const T = t.getTime();
+  const ss = [{ ex: 'squat', at: T, kg: 40, reps: 8, type: 'W' }, { ex: 'squat', at: T + 6e4, kg: 100, reps: 5 }];
+  const r = exerciseRows(ss, 'squat', { sets: 3, kg: 100, reps: 5 }, { extra: 3, now: T + 1e5, types: { 1: 'W', 2: 'W', 3: 'W' } }).rows;
+  check('warm-ups fill W rows, working sets fill working rows, in any tick order', r[0].done && r[0].type === 'W' && !r[1].done && r[1].type === 'W' && !r[2].done && r[3].done && r[3].kg === 100 && !r[4].done && r[4].kg === 100, JSON.stringify(r.map(x => [x.done, x.type, x.kg]))); }
 console.log(fails ? `worklog: ${fails} FAILED` : 'worklog: all pass');
 process.exitCode = fails ? 1 : 0;

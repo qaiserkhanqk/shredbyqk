@@ -122,6 +122,13 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const planKg = +(await p.inputValue(`${r1} [data-wlf=kg]`));
   await p.fill(`${r1} [data-wlf=kg]`, String(planKg * 2)); await tap(`${r1} [data-wltick]`);
   check('set 1 at double the plan is logged on the first tap (no typo question)', await p.evaluate(s => document.querySelector(s)?.classList.contains('done'), r1), `plan ${planKg}`);
+  // Personal best: heavier than ever on this exercise → a 🏆 line under the set.
+  check('…and it is marked as a new best (heaviest weight)', /New best · Heaviest weight/.test(await text(`${r1} .wl-pbline`)), await text(`[data-wlex="${ex}"]`));
+  // Exercise notes stay for next time.
+  await tap(`[data-wlex="${ex}"] [data-wlnote]`);
+  await p.fill(`[data-wlnotein="${ex}"]`, 'Seat on hole 4'); await p.press(`[data-wlnotein="${ex}"]`, 'Enter'); await p.waitForTimeout(300);
+  await p.$eval(`[data-wlex="${ex}"]`, e => e.scrollIntoView()); await shot('best-note');
+  check('a note on an exercise is saved and shown on its card', /Seat on hole 4/.test(await text(`[data-wlex="${ex}"] .wl-note`)) && (await S()).exNotes?.[ex] === 'Seat on hole 4');
   check('…and QK asks how it felt, though the lift is not new', await vis(`${r1} .wl-feel`));
   await tap(`${r1} [data-wlfeel="2.5"]`);
   const next = +(await p.inputValue(`${r2} [data-wlf=kg]`));
@@ -146,6 +153,25 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await tap('#rsheetBody [data-histm="-1"]');
   check('…and the month can be changed', (await p.$$('#rsheetBody .cal-d')).length >= 28);
   await tap('#rsheetBack');
+  // Warm-up suggestion before a heavy barbell lift: back squat, 100 kg × 5 last time.
+  await p.evaluate(() => { const S = window.__shred.S, t = Date.now() - 3 * 864e5; S.sessions = S.sessions.filter(x => x.ex !== 'squat');
+    for (let i = 0; i < 3; i++) S.sessions.push({ ex: 'squat', name: 'Back Squat', at: t + i * 6e4, kg: 100, reps: 5, rir: 2.5, manual: true });
+    (S.prog ||= {}).override = { squat: { kg: 100, at: Date.now() } }; window.__shred.openWorkLog(['squat']); });
+  await p.waitForTimeout(500);
+  const sq = '[data-wlex="squat"]';
+  await p.$eval(sq, e => e.scrollIntoView()); await shot('warmup');
+  check('a heavy barbell lift suggests warm-ups: 40 × 8, 60 × 5, 80 × 3', /Warm up first: 40 kg × 8 · 60 kg × 5 · 80 kg × 3/.test(await text(`${sq} .wl-warm`)), await text(sq));
+  await tap(`${sq} [data-wlwarm]`);
+  const rowKg = n => p.inputValue(`${sq} .wl-row[data-wln="${n}"] [data-wlf=kg]`);
+  check('…Add puts them first as W rows, then the working sets at 100 kg', (await text(`${sq} .wl-row[data-wln="1"] .wl-type`)) === 'W' && await rowKg(1) === '40' && await rowKg(3) === '80' && await rowKg(4) === '100', `${await rowKg(1)} ${await rowKg(3)} ${await rowKg(4)}`);
+  check('…and "Previous" lines up with the working sets', /100 kg × 5/.test(await text(`${sq} .wl-row[data-wln="4"] .prev`)) && (await text(`${sq} .wl-row[data-wln="1"] .prev`)) === '–');
+  await tap(`${sq} .wl-row[data-wln="1"] [data-wltick]`);
+  check('…a ticked warm-up is not a best and asks nothing', !(await p.$(`${sq} .wl-pbline`)) && !(await p.$(`${sq} .wl-feel`)) && !(await vis(`${sq} .wl-warm`)));
+  await tap(`${sq} .wl-row[data-wln="4"] [data-wltick]`);
+  await p.$eval(sq, e => e.scrollIntoView()); await shot('warmup-added');
+  check('…the first working set after warm-ups keeps 100 kg (not the warm-up weight)', await rowKg(5) === '100', await rowKg(5));
+  check('…and the working set stays in its own row while warm-ups 2 and 3 wait', await p.evaluate(s => { const r = n => document.querySelector(`${s} .wl-row[data-wln="${n}"]`); return !r(2).classList.contains('done') && !r(3).classList.contains('done') && r(4).classList.contains('done') && r(2).querySelector('.wl-type').textContent === 'W'; }, sq));
+  await tap('#wlBack');
   // Progress photos: add one, it shows; a second pose starts empty.
   await p.click('#meBtn'); await p.waitForTimeout(500);
   check('Progress has the photos card, front first', await vis('#photoCard') && /No photo yet/.test(await text('#photoCard')));

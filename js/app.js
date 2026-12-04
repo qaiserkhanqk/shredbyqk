@@ -30,6 +30,7 @@ import { initHealthUI, bandToday, bandHTML, askWorkoutTypes } from './health-ui.
 import { readWorkout, saveWorkoutToHealth } from './health.js';
 import * as BURN from './burn.js';
 import * as HIST from './history.js';
+import * as BESTS from './bests.js';
 import './photos-ui.js'; // progress photos card (stays on the phone)
 import { cueList, saveClip, getClip, deleteClip, listClipIds, startRecording, exportClips } from './studio.js';
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
@@ -4819,11 +4820,34 @@ function openWorkLog(ids) {
   wl.ids = ids; S.wl = wl; persist(); tab('workout'); renderWorkLog(); keepAwake?.(true);
   clearInterval(wlClock); wlClock = setInterval(() => { if (!$('#workout').classList.contains('on')) return; const s = Math.floor((Date.now() - wl.start) / 1000); $('#wlTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
 }
+/** Working sets logged today for one exercise (warm-ups left out). */
+const workToday = k => { const d = new Date(); d.setHours(0, 0, 0, 0); return S.sessions.filter(s => s.ex === k && s.at >= d.getTime() && s.type !== 'W').length; };
+/** "🏆 New best" under a logged set that beat everything before it on that exercise (js/bests.js). */
+function pbLine(k, at) {
+  const s = S.sessions.find(x => x.ex === k && x.at === at), b = s && BESTS.newBests(S.sessions, s)[0];
+  return b ? `<div class="wl-pbline">🏆 New best · ${esc(b.label)}</div>` : '';
+}
+/** The exercise's own note (seat, grip...), or the field to write it. */
+function exNote(k) {
+  const t = S.exNotes?.[k];
+  if (wl.noteEdit === k) return `<input type="text" class="wl-notein" data-wlnotein="${k}" value="${esc(t || '')}" maxlength="140" placeholder="Seat height, grip, cues… (kept for next time)" aria-label="Note for this exercise">`;
+  return t ? `<button type="button" class="wl-note" data-wlnote="${k}" aria-label="Your note: ${esc(t)}. Tap to change.">📝 ${esc(t)}</button>` : '';
+}
+/** Warm-up suggestion before a heavy barbell lift, until it is added or dismissed (not on a lift's first time). */
+function warmLine(e, first) {
+  if (first || e.doneCount || wl.warm?.[e.k] || !e.plan.cls) return '';
+  const u = unit(), mic = !!S.profile.micro, seen = new Set();
+  const list = WL.warmupSets(e.rows[0]?.kg, e.plan.cls).map(x => ({ kg: prog.floorLoad(x.kg, e.plan.cls, u, mic), reps: x.reps }))
+    .filter(x => x.kg < e.rows[0].kg && !seen.has(x.kg) && seen.add(x.kg));
+  if (!list.length) return '';
+  return `<div class="wl-warm"><span class="small">Warm up first: ${list.map(x => `${esc(prog.fmtW(x.kg, u))} × ${x.reps}`).join(' · ')}</span>
+    <span><button type="button" class="linkbtn" data-wlwarm="${e.k}" data-sets='${JSON.stringify(list)}'>Add warm-up sets</button><button type="button" class="linkbtn muted" data-wlwarmno="${e.k}">No thanks</button></span></div>`;
+}
 function renderWorkLog() {
   if (!wl) return;
   const u = unit(), show = kg => (kg == null ? '' : +prog.toUnit(kg, u).toFixed(2));
   const exs = wl.ids.filter(k => LIB[k]).map(k => {
-    const plan = wlPlan(k), e = WL.exerciseRows(S.sessions, k, plan, { extra: wl.extra[k] || 0, nextKg: wl.next[k] ?? null });
+    const plan = wlPlan(k), e = WL.exerciseRows(S.sessions, k, plan, { extra: wl.extra[k] || 0, nextKg: wl.next[k] ?? null, types: wl.types?.[k] || {} });
     e.rows.forEach(r => { const ed = wl.edit[k]?.[r.n]; if (ed && !r.done) Object.assign(r, ed); });
     return { ...e, plan, loggable: wlLoggable(k) };
   });
@@ -4842,16 +4866,17 @@ function renderWorkLog() {
       <div class="wl-tools"><button type="button" class="cta" data-wlcoach="${e.k}">${e.complete ? 'Do it again' : 'Start with QK'}</button></div></div>`;
     return `<div class="wl-ex${e.complete ? ' complete' : ''}" data-wlex="${e.k}">
       <div class="wl-exhead"><button type="button" class="wl-name" data-wlhist="${e.k}" aria-label="${esc(it.name)}: history"><b>${esc(it.name)}</b><span class="chev" aria-hidden="true">›</span></button><div class="wl-tools">${tools}</div></div>
-      ${note ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${how}
+      ${note ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${exNote(e.k)}${warmLine(e, first)}${how}
       <div class="wl-grid head"><span>Set</span><span>Previous</span><span>${e.plan.cls ? u : ''}</span><span>Reps</span><span>✓</span></div>
       ${e.rows.map(r => `<div class="wl-grid wl-row${r.done ? ' done' : ''}" data-wlk="${e.k}" data-wln="${r.n}" ${r.done ? `data-wlat="${r.at}"` : ''}>
-        <button type="button" class="n wl-type${(r.type || wl.types?.[e.k]?.[r.n]) ? ' t-' + (r.type || wl.types[e.k][r.n]) : ''}" data-wltype aria-label="Set ${r.n}: ${esc(WL.SET_TYPE_NAME[r.type || wl.types?.[e.k]?.[r.n] || ''])}. Tap to change the set type.">${r.type || wl.types?.[e.k]?.[r.n] || r.n}</button><span class="prev">${r.prev ? (r.prev.kg != null ? `${show(r.prev.kg)} ${u} × ${r.prev.reps}` : `${r.prev.reps} reps`) : '–'}</span>
+        <button type="button" class="n wl-type${r.type ? ' t-' + r.type : ''}" data-wltype aria-label="Set ${r.n}: ${esc(WL.SET_TYPE_NAME[r.type || ''])}. Tap to change the set type.">${r.type || r.wn || r.n}</button><span class="prev">${r.prev ? (r.prev.kg != null ? `${show(r.prev.kg)} ${u} × ${r.prev.reps}` : `${r.prev.reps} reps`) : '–'}</span>
         ${e.plan.cls ? `<input type="number" inputmode="decimal" step="0.5" min="0" data-wlf="kg" value="${show(r.kg)}" aria-label="Weight, set ${r.n}">` : '<span></span>'}
         <input type="number" inputmode="numeric" min="1" data-wlf="reps" value="${r.reps ?? ''}" aria-label="Reps, set ${r.n}">
         <button type="button" class="wl-tick" data-wltick aria-label="${r.done ? `Undo set ${r.n}` : `Log set ${r.n}`}">✓</button>
+        ${r.done ? pbLine(e.k, r.at) : ''}
         ${r.done && wl.feel === r.at ? `<div class="wl-feel"><span>How did it feel?</span>${[[4, 'Easy'], [2.5, 'Good'], [1, 'Hard'], [0, 'Max']].map(([v, l]) => `<button type="button" data-wlfeel="${v}" class="${r.rir === v ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
       </div>`).join('')}
-      <button type="button" class="linkbtn wl-add" data-wladd="${e.k}">+ Add set</button>
+      <div class="wl-foot"><button type="button" class="linkbtn wl-add" data-wladd="${e.k}">+ Add set</button>${S.exNotes?.[e.k] || wl.noteEdit === e.k ? '' : `<button type="button" class="linkbtn wl-add" data-wlnote="${e.k}">+ Note</button>`}</div>
     </div>`;
   }).join('');
   $('#wlRestToggle').textContent = `Rest timer: ${S.prefs?.restTimer === false ? 'off' : 'on'}`;
@@ -4952,11 +4977,14 @@ $('#wlList').addEventListener('click', e => {
     // planned set (how close to the limit). Middle sets keep the default. (QK, 2026-12-04: fewer taps.)
     const firstEver = S.sessions.filter(x => x.ex === k && !x.demo).length === 1;
     // Set 1 far from the plan (40 kg where QK planned 20): ask how it felt now, and the rest of today follows it.
-    const farOff = s.type !== 'W' && WL.farOff(plan.kg, s.kg) && setsToday(k) === 1;
+    const farOff = s.type !== 'W' && WL.farOff(plan.kg, s.kg) && workToday(k) === 1;
     if (farOff) (wl.reset ||= {})[k] = s.at;
-    wl.feel = firstEver || farOff || setsToday(k) >= plan.sets ? s.at : null;
-    const rest = (dayItems() || []).find(x => x[0] === k)?.[3] || 90;
-    wlRest(rest); say(`Set ${row.dataset.wln} logged.`, { priority: 'high' });
+    wl.feel = s.type !== 'W' && (firstEver || farOff || workToday(k) >= plan.sets) ? s.at : null;
+    const rest = s.type === 'W' ? 60 : (dayItems() || []).find(x => x[0] === k)?.[3] || 90; // a minute after a warm-up
+    wlRest(rest);
+    const pb = BESTS.newBests(S.sessions, s)[0];
+    if (pb) { const what = s.kg > 0 ? `${prog.fmtW(s.kg, unit())} × ${s.reps}` : `${s.reps} reps`; toast(`🏆 New best: ${what}. ${pb.label}.`); say(`New personal best! ${pb.label}.`, { priority: 'high' }); }
+    else say(`Set ${row.dataset.wln} logged.`, { priority: 'high' });
     return renderWorkLog();
   }
   const feel = t.closest('[data-wlfeel]');
@@ -4984,6 +5012,15 @@ $('#wlList').addEventListener('click', e => {
     else ((wl.types ||= {})[k] ||= {})[n] = nx;
     toast(WL.SET_TYPE_NAME[nx]); return renderWorkLog();
   }
+  const wu = t.closest('[data-wlwarm]');
+  if (wu) { // put the suggested warm-ups in front of the working sets, as W rows
+    const k = wu.dataset.wlwarm, list = JSON.parse(wu.dataset.sets), m = list.length, shift = o => Object.fromEntries(Object.entries(o || {}).map(([n, v]) => [+n + m, v]));
+    wl.types ||= {}; wl.types[k] = shift(wl.types[k]); wl.edit[k] = shift(wl.edit[k]);
+    list.forEach((x, i) => { wl.types[k][i + 1] = 'W'; wl.edit[k][i + 1] = { kg: x.kg, reps: x.reps }; });
+    wl.extra[k] = (wl.extra[k] || 0) + m; (wl.warm ||= {})[k] = m; persist(); return renderWorkLog();
+  }
+  const wuNo = t.closest('[data-wlwarmno]'); if (wuNo) { (wl.warm ||= {})[wuNo.dataset.wlwarmno] = -1; return renderWorkLog(); }
+  const nt = t.closest('[data-wlnote]'); if (nt) { wl.noteEdit = nt.dataset.wlnote; renderWorkLog(); const i = $(`[data-wlnotein="${nt.dataset.wlnote}"]`); i?.focus(); return; }
   const add = t.closest('[data-wladd]'); if (add) { wl.extra[add.dataset.wladd] = (wl.extra[add.dataset.wladd] || 0) + 1; return renderWorkLog(); }
   const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; return startLive({ mode: 'form', source: 'camera' }); }
   const coach = t.closest('[data-wlcoach]'); if (coach) return openSetup(coach.dataset.wlcoach);
@@ -4999,10 +5036,21 @@ function showExHistory(k) {
   const set = s => s.kg > 0 ? `${prog.fmtW(s.kg, u)} × ${s.reps}` : `${s.reps} reps`;
   openSheet(`<div><span class="eyebrow">History</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(LIB[k]?.name || k)}</h2></div>
     ${best ? `<p style="margin:0">Best set: <b>${esc(set(best))}</b> <span class="muted small">${new Date(best.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></p>` : ''}
+    ${(() => { const r = BESTS.bestsFor(S.sessions, k), e1 = r.bestE1 && BESTS.e1rm(r.bestE1.kg, r.bestE1.reps); return e1 ? `<p class="muted small" style="margin:0">🏆 Estimated 1-rep max: <b>${esc(prog.fmtW(Math.round(e1 * 2) / 2, u))}</b>, from ${esc(set(r.bestE1))}</p>` : ''; })()}
+    ${S.exNotes?.[k] ? `<p class="small" style="margin:0">📝 ${esc(S.exNotes[k])}</p>` : ''}
     ${list.length ? `<div class="stack" style="gap:8px">${list.map(([d, ss]) => `<div class="lr-row"><span class="lr-tag">${new Date(ss[0].at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><span class="small">${ss.map(s => esc(set(s))).join(' · ')}</span></div>`).join('')}</div>` : '<p class="muted small" style="margin:0">No sets logged yet. Your first one shows here.</p>'}
     <button type="button" class="ghost" id="histProgress">All your charts in Progress</button>`);
   $('#histProgress').onclick = () => { closeSheet(); tab('progress'); };
 }
+// Exercise notes that stay (seat height, grip...): saved when the field is left or Enter is pressed.
+function saveNote(inp) {
+  if (!inp?.isConnected || wl?.noteEdit !== inp.dataset.wlnotein) return;
+  const k = inp.dataset.wlnotein, v = inp.value.trim().slice(0, 140); S.exNotes ||= {};
+  if (v) S.exNotes[k] = v; else delete S.exNotes[k];
+  wl.noteEdit = null; persist(); renderWorkLog();
+}
+$('#wlList').addEventListener('focusout', e => { const i = e.target.closest?.('[data-wlnotein]'); if (i) saveNote(i); });
+$('#wlList').addEventListener('keydown', e => { const i = e.target.closest?.('[data-wlnotein]'); if (i && e.key === 'Enter') { e.preventDefault(); saveNote(i); } });
 $('#wlList').addEventListener('change', e => {
   const inp = e.target.closest('[data-wlf]'); if (!inp) return;
   const row = inp.closest('.wl-row'), k = row.dataset.wlk, n = row.dataset.wln, at = +row.dataset.wlat || 0, v = wlRowVals(row);
