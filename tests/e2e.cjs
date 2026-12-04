@@ -767,6 +767,11 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.goto('https://shred.local/'); await go('train');
   check('programs: 10+ programs on the Train tab', (await p.$$('#progStrip [data-prog]')).length >= 10);
   await tap('[data-prog=powerPump]'); await p.click('[data-progstart=powerPump]'); await p.waitForTimeout(300);
+  // Month lock (PR #68): switching from a programme still in its first 4 weeks asks why first. "My goal has changed" lets the switch go ahead.
+  if (await p.isVisible('[data-lockwhy="goal"]')) {
+    check('programs: switching inside the 4-week block asks the reason first', /What's the reason/.test(await p.textContent('#rsheet')));
+    await p.click('[data-lockwhy="goal"]'); await p.waitForTimeout(300);
+  }
   check('programs: starting one shows it as active', /On Power & Pump/.test(await p.textContent('#progActive')), await p.textContent('#progActive'));
   // Train tab, program first: the hero shows the month, today's session and every session in order.
   // This lifter already trains Tue/Fri/Sat, so the program starts on 3 days (re-packed from 4).
@@ -1073,11 +1078,13 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   for (const [id, v] of [['srt', '8'], ['oneLeg', '10'], ['pushups', '25'], ['waist', '84'], ['restHr', '62']]) { await p.click(`[data-lgopen=${id}]`); await p.fill('#lgVal', v); await p.click(`[data-lgsave=${id}]`); await p.waitForTimeout(80); }
   check('longevity: after the checks a score out of 100 appears, with the six areas', /^\d{1,3}$/.test(((await p.textContent('#lgNumber', { timeout: 3000 }).catch(() => '')) || '').trim()) && (await p.$$('#lgScore .lg-dom')).length === 6, (await p.textContent('#lgScore')).replace(/\s+/g, ' ').slice(0, 200) + ' | ' + JSON.stringify(await p.evaluate(() => { const S = window.__shred.S; return { lg: S.longevity, h: S.profile.heightCm, age: S.profile.age }; })).slice(0, 400));
   check('longevity: says it is not a lifespan prediction', /Not a lifespan prediction/.test(await p.textContent('#lgScore')));
-  await p.selectOption('#lgbId', 'glucose'); await p.selectOption('#lgbUnit', 'mg/dL'); await p.fill('#lgbVal', '99'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
+  // The typed entry sits in a fold ("Type a result instead"); open it as a user would, and again after each save redraws it.
+  const openAdd = async () => { if (!(await p.isVisible('#lgbId'))) await p.click('.lg-add-fold > summary'); };
+  await openAdd(); await p.selectOption('#lgbId', 'glucose'); await p.selectOption('#lgbUnit', 'mg/dL'); await p.fill('#lgbVal', '99'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
   check('blood log: glucose 99 mg/dL saved, within the typical range', /Fasting glucose/.test(await p.textContent('#lgBloods')) && /Within the typical adult range/.test(await p.textContent('#lgBloods')), (await p.textContent('#lgBloods')).slice(0, 200));
-  await p.selectOption('#lgbId', 'glucose'); await p.selectOption('#lgbUnit', 'mmol/L'); await p.fill('#lgbVal', '99'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
+  await openAdd(); await p.selectOption('#lgbId', 'glucose'); await p.selectOption('#lgbUnit', 'mmol/L'); await p.fill('#lgbVal', '99'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
   check('blood log: a wrong unit is refused in plain words', await p.isVisible('#lgbErr') && /unit/.test(await p.textContent('#lgbErr')));
-  await p.selectOption('#lgbId', 'hb'); await p.selectOption('#lgbUnit', 'g/dL'); await p.fill('#lgbVal', '6.5'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
+  await openAdd(); await p.selectOption('#lgbId', 'hb'); await p.selectOption('#lgbUnit', 'g/dL'); await p.fill('#lgbVal', '6.5'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
   check('blood log: a dangerous result shows the urgent card first, with what to do today', (await p.$$('#lgBloods .lg-blood.urgent')).length === 1 && /today/.test(await p.textContent('#lgBloods .lg-blood.urgent')) && /998/.test(await p.textContent('#lgBloods .lg-blood.urgent')));
   // Skin Log: routine, weekly self-rating, sun prompt. The app never grades the skin.
   await go('body'); await tap('[data-go=skin]'); await p.waitForTimeout(300);
@@ -1104,7 +1111,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Dashboard: broadcast with the Dr. Doom template, preview with a name, and the board with prizes.
   check('dashboard: broadcast templates ready', (await p.$$('[data-bctpl]')).length >= 6);
   await p.click('[data-bctpl="0"]'); await p.waitForTimeout(100);
-  check('dashboard: broadcast preview fills in the name', /Dr\. Doom aa gaya lekin tum gym nahi aaye, \w+/.test(await p.textContent('#bcPreview')), await p.textContent('#bcPreview'));
+  check('dashboard: broadcast preview fills in the name', /Dr\. Doom aa gaya lekin aap gym nahi aaye, \w+/.test(await p.textContent('#bcPreview')), await p.textContent('#bcPreview'));
   await p.selectOption('#bcAud', 'notrain'); await p.selectOption('#bcAway', '3'); await p.waitForTimeout(100);
   const away = await p.$$('#bcWho [data-bcwho]:not([data-bcwho="*"])');
   check('dashboard: "hasn\'t trained for 3 days" lists who, with how long they\'ve been away', away.length >= 1 && /trained .* ago|trained never/.test(await p.textContent('#bcWho')), await p.textContent('#bcWho'));

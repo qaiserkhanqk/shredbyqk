@@ -69,6 +69,7 @@ import { initVitals, renderVitals } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
 import { initBoard, renderBoard, renderBoardCard } from './board-ui.js';
 import { initDone, showDone } from './done-ui.js';
+import * as walkMod from './walk-rewards.js';
 import { initReport, renderReport, weeklyTick } from './report-ui.js';
 import { initLab, renderLab } from './lab-ui.js';
 import * as volume from './volume.js';
@@ -109,6 +110,7 @@ import { initLongevity, renderLongevity } from './longevity-ui.js';
 import * as scen from './scenarios.js';
 import { initSkin, renderSkin } from './skin-ui.js';
 import * as N from './nutrition.js';
+import { col, rgba } from './theme.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -140,12 +142,57 @@ initReader({ S, persist: () => persist(), toast: m => toast(m) });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
 initDone({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), lib: LIB, unit: () => unit(), toUnit: prog.toUnit,
-  rewardsLine: () => { const p = rewards.progress(rewards.lifetimeClean(S.sessions, isHoldId)); return p.next ? `${p.left} clean reps to ${p.next.name}` : null; } });
+  rewardsLine: () => { const p = rewards.progress(rewards.lifetimeClean(S.sessions, isHoldId)); return p.next ? `${p.left} clean reps to ${p.next.name}` : null; },
+  rewardFacts: () => doneFacts() });
+// Walking rewards (js/walk-rewards.js): steps from Apple Health / Health Connect become journeys people know.
+// The card on Today, and a cheer from QK the first time a journey or a day badge is reached (each one once).
+function renderWalkCard() {
+  const box = $('#walkCard'); if (!box) return;
+  const w = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null });
+  box.hidden = !w; if (!w) return;
+  box.innerHTML = `<span class="eyebrow">Walking</span><h2 class="display h2" style="margin:6px 0 2px;font-size:1.2rem">${esc(w.headline)}</h2>
+    ${w.nextLine ? `<div class="bar" aria-hidden="true"><i style="width:${w.progress.pct}%"></i></div><p class="small" style="margin:0">${esc(w.nextLine)}</p>` : ''}
+    ${w.lines.length ? `<p class="muted small" style="margin:4px 0 0">${esc(w.lines.join(' · '))}</p>` : ''}
+    <p class="muted small" style="margin:6px 0 0;font-size:.72rem">${esc(w.note)}</p>`;
+}
+function walkNews() {
+  const w = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null }); if (!w) return;
+  const today = dayKey(Date.now()), seen = (S.walkSeen ||= []);
+  const fresh = [...w.justReached.map(j => ({ id: 'j_' + j.id, text: j.from ? `You've walked the distance from ${j.from} to ${j.to}!` : `You've walked ${j.name}!` })),
+    ...w.badges.map(b => ({ id: `b_${b.name}_${today}`, text: `${b.name}! ${b.why}.` }))].filter(x => !seen.includes(x.id));
+  if (fresh.length) {
+    S.walkSeen = [...seen, ...fresh.map(x => x.id)].slice(-60); persist();
+    const nm = S.profile.name ? S.profile.name.split(' ')[0] : '';
+    say(`${nm ? `Shabash ${nm}! ` : 'Shabash! '}${fresh[0].text}${w.nextLine ? ` Next stop: ${w.progress.next.name}.` : ''}`, { id: 'walk_' + fresh[0].id, priority: 'high' });
+    toast(`${w.progress.done.at(-1)?.emoji || '🚶'} ${fresh[0].text}`);
+  }
+  try { renderWalkCard(); } catch {}
+}
+// Facts for the reward loop on the workout-complete screen (js/reward-loop.js): all from the client's own log.
+function doneFacts() {
+  const today = dayKey(Date.now());
+  const cleanAfter = rewards.lifetimeClean(S.sessions, isHoldId), cleanBefore = rewards.lifetimeClean(S.sessions.filter(s => dayKey(s.at) < today), isHoldId);
+  let program = null;
+  const p = activeProgram(), d = programDay();
+  if (p && d) {
+    const done = weekDone(), week = Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1);
+    const nextDay = d.doneToday ? p.plan[(d.index + 1) % p.plan.length] : d.day;
+    const nb = new Date((S.program.blockStart || S.program.start) + MONTH);
+    program = { name: p.name, block: S.program.block || 1, week, perWeek: p.days, doneThisWeek: done.length, next: nextDay ? { name: nextDay.name, focus: nextDay.focus } : null,
+      nextBlockOn: nb.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) };
+  }
+  const days = S.plan?.days || [], names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  let nextPlanned = null;
+  if (!program && days.length) for (let i = 1; i <= 7; i++) { const wd = (new Date().getDay() + i) % 7; if (days.includes(wd)) { nextPlanned = i === 1 ? 'tomorrow' : names[wd]; break; } }
+  let walk = null; try { walk = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null }); } catch {}
+  // With a programme, the week is the programme's week (same numbers as the Train tab); otherwise the weekly goal.
+  return { streak: store.streak(S), weekDone: program ? program.doneThisWeek : store.thisWeek(S), weekGoal: program ? program.perWeek : S.profile.weeklyGoal || 4, cleanBefore, cleanAfter, program, nextPlanned, walk };
+}
 initReport({ S, persist: () => persist(), lib: LIB, say: (t, o) => say(t, o) });
 initLab({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), cloud: () => cloud });
 $('#labDemo').onclick = async () => { const { demoVideos4 } = await import('./lab-demo.js'); if (!$('#labName').value) $('#labName').value = 'Demo athlete'; window.__qkLab.analyse(demoVideos4()); };
 setTimeout(() => { try { if (weeklyTick()) renderToday(); } catch (e) { console.warn('weekly report:', e); } }, 1200);
-initFood({ S, persist: () => persist(), toast: m => toast(m), rehab: () => !!S.rehab?.active });
+initFood({ S, persist: () => persist(), toast: m => toast(m), rehab: () => !!S.rehab?.active, onSteps: () => walkNews() });
 const recorder2 = new SessionRecorder();
 const bar = new BarTracker();
 const VBT_EQUIP = ['Barbell', 'Dumbbell', 'Dumbbells', 'EZ bar', 'Kettlebell'];
@@ -394,6 +441,7 @@ function renderToday() {
   try { renderChatCard(); } catch {} // the Muhammad button's dot: a reply, or something he wants to say
   try { renderPrayerLine(); } catch {}
   try { renderLifeCards(); } catch (e) { console.warn('life cards', e); }
+  try { renderWalkCard(); } catch (e) { console.warn('walk card', e); }
   try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}
   renderMemory();
   if (typeof renderRehabToday === 'function' && S.rehab) renderRehabToday();
@@ -758,7 +806,7 @@ function drawComposite() {
   if (!comp || !recorder || recorder.state !== 'recording') return;
   const { c, ctx, src, mirror } = comp, ov = $('#overlay');
   ctx.save(); if (mirror) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
-  if (src.tagName === 'VIDEO') ctx.drawImage(src, 0, 0, c.width, c.height); else { ctx.fillStyle = '#07090f'; ctx.fillRect(0, 0, c.width, c.height); }
+  if (src.tagName === 'VIDEO') ctx.drawImage(src, 0, 0, c.width, c.height); else { ctx.fillStyle = col('night'); ctx.fillRect(0, 0, c.width, c.height); }
   ctx.drawImage(ov, 0, 0, c.width, c.height); ctx.restore();
 }
 // Every correction is marked on the recording so the lifter can jump straight to it afterwards.
@@ -846,7 +894,7 @@ function formFrame(px, ctx, t) {
   if (raw.s.conf < 0.55) {
     if (++live.lost === 10) engine?.disarm?.(); // out of view: the next rep needs the start position again
     if (live.lost === 45) speak('Move back a little. I need to see your whole body.', { id: 'not_visible', priority: 'high' });
-    drawPose(ctx, px, { color: 'rgba(237,240,246,.35)' }); if (!quiet) hudFrame(ctx, px, raw.s, t, false); return;
+    drawPose(ctx, px, { color: rgba('text', .35) }); if (!quiet) hudFrame(ctx, px, raw.s, t, false); return;
   }
   live.lost = 0;
   if (ex.view !== 'either' && view !== ex.view) { if (++live.wrong === 60) speak(ex.view === 'side' ? 'Turn side-on to the camera for this one.' : 'Face the camera for this one.', { id: 'wrong_view', priority: 'high' }); }
@@ -860,12 +908,12 @@ function formFrame(px, ctx, t) {
     const left = Math.max(0, LOCK_FRAMES - live.lockN);
     $('#status').textContent = st.ok ? `Hold still… mapping you` : st.why === 'view' ? 'Stand in front of the camera, whole body in view, head to feet' : 'Stand up straight for a moment so I can map you';
     if (!live.lockSaid) { live.lockSaid = true; speak('Stand in front of the camera so I can see you head to feet. Then we start.', { id: 'lock_start', priority: 'high' }); }
-    drawPose(ctx, px, { color: st.ok ? '#9FD0B6' : 'rgba(237,240,246,.45)' });
-    if (st.ok) { ctx.save(); ctx.strokeStyle = '#9FD0B6'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(ctx.canvas.width / 2, ctx.canvas.height * 0.12, 26, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * (1 - left / LOCK_FRAMES)); ctx.stroke(); ctx.restore(); }
+    drawPose(ctx, px, { color: st.ok ? col('accent') : rgba('text', .45) });
+    if (st.ok) { ctx.save(); ctx.strokeStyle = col('accent'); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(ctx.canvas.width / 2, ctx.canvas.height * 0.12, 26, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * (1 - left / LOCK_FRAMES)); ctx.stroke(); ctx.restore(); }
     if (left === 0) { live.locked = true; live.bodyRef = proportions(px); $('#status').textContent = ''; engine?.disarm?.(); speak('Got you. Start when you\'re ready.', { id: 'lock_done', priority: 'high' }); }
     return;
   }
-  if (live.bodyRef && !plausible(live.bodyRef, px)) { live.odd = (live.odd || 0) + 1; drawPose(ctx, px, { color: 'rgba(237,240,246,.35)' }); return; } // not this person's body: ignored
+  if (live.bodyRef && !plausible(live.bodyRef, px)) { live.odd = (live.odd || 0) + 1; drawPose(ctx, px, { color: rgba('text', .35) }); return; } // not this person's body: ignored
   if (live.bodyRef && engine) engine.standRef = live.bodyRef.standH; // standing height from the map, for 'not standing' reps
   motion.push(raw.s[ex.track], torsoLen(px), t);
   if (!quiet) recorder2.push(t, px);
@@ -956,7 +1004,7 @@ function formFrame(px, ctx, t) {
   const s = raw.s;
   if (live.badUntil > performance.now()) flagged = true; // skeleton stays red while the fault is on screen
   // With Pro view on, its own angle arcs replace these labels (no angle shown twice).
-  drawPose(ctx, px, { color: flagged ? '#E46E66' : '#9FD0B6', labels: S.prefs?.proView !== false ? [] : [{ at: s.kn, value: m.knee }, { at: s.hip, value: m.hip }, ...(ex.primary === 'elbow' ? [{ at: s.el, value: m.elbow }] : [])] });
+  drawPose(ctx, px, { color: flagged ? col('bad') : col('accent'), labels: S.prefs?.proView !== false ? [] : [{ at: s.kn, value: m.knee }, { at: s.hip, value: m.hip }, ...(ex.primary === 'elbow' ? [{ at: s.el, value: m.elbow }] : [])] });
   if (ex.primary === 'knee') drawDepthArc(ctx, s.kn, s.hip, s.an, m.knee, { start: ex.upT + 10, target: 100 });
   else if (ex.primary === 'elbow') drawDepthArc(ctx, s.el, s.sh, s.wr, m.elbow, { start: ex.upT + 15, target: 95 });
   fx.draw(ctx, px, s, t, { mirror: $('#viewport').classList.contains('mirror') });
@@ -998,7 +1046,7 @@ function autoFrame(px, ctx, t) {
   if (!exKey) {
     recorder2.push(t, px);
     const s = bestSide(px), seen = s.conf >= 0.55;
-    drawPose(ctx, px, { color: seen ? '#9FD0B6' : 'rgba(237,240,246,.35)', labels: seen ? [{ at: s.kn, value: angle(s.hip, s.kn, s.an) }, { at: s.hip, value: angle(s.sh, s.hip, s.kn) }, { at: s.el, value: angle(s.sh, s.el, s.wr) }] : [] });
+    drawPose(ctx, px, { color: seen ? col('accent') : rgba('text', .35), labels: seen ? [{ at: s.kn, value: angle(s.hip, s.kn, s.an) }, { at: s.hip, value: angle(s.sh, s.hip, s.kn) }, { at: s.el, value: angle(s.sh, s.el, s.wr) }] : [] });
     hudFrame(ctx, px, s, t, seen);
     if (!seen) { if (++live.lost === 45) say('Step back so I can see your whole body, head to feet.', { id: 'not_visible', priority: 'high' }); }
     else live.lost = 0;
@@ -1017,7 +1065,7 @@ function autoFrame(px, ctx, t) {
   if (live.other) {
     if (t - live.lastRepT > 3000 && t - live.other.since > 600) { const next = live.other; live.other = null; saveQuietSet(); adoptExercise(next, t, true); return true; }
     const s = bestSide(px);
-    drawPose(ctx, px, { color: '#9FD0B6', labels: [{ at: s.kn, value: angle(s.hip, s.kn, s.an) }, { at: s.el, value: angle(s.sh, s.el, s.wr) }] });
+    drawPose(ctx, px, { color: col('accent'), labels: [{ at: s.kn, value: angle(s.hip, s.kn, s.an) }, { at: s.el, value: angle(s.sh, s.el, s.wr) }] });
     $('#detectTxt').textContent = `${live.other.label}?`;
     return true;
   }
@@ -1417,10 +1465,10 @@ const footTrails = { L: new MotionTracker(40), R: new MotionTracker(40) };
 function testFrame(px, ctx, t) {
   live.frames.push({ t, px }); recorder2.push(t, px);
   if (live.mode === 'gait') { footTrails.L.push(px[31], 1); footTrails.R.push(px[32], 1); footTrails.L.draw(ctx); footTrails.R.draw(ctx); }
-  drawPose(ctx, px, { color: '#9FD0B6' });
+  drawPose(ctx, px, { color: col('accent') });
   // Pro view on the lab and test screens too (QK, 2026-11-30: "I entered Pro but it's still the same").
   if (S.prefs?.proView !== false) { const sd = bestSide(px); pro.draw(ctx, px, t, { value: angle(sd.hip, sd.kn, sd.an), name: 'knee', mirror: $('#viewport').classList.contains('mirror') }); }
-  if (live.gates.length) { ctx.save(); ctx.strokeStyle = '#d8e66c'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); for (const x of live.gates) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ctx.canvas.height); ctx.stroke(); } ctx.restore(); }
+  if (live.gates.length) { ctx.save(); ctx.strokeStyle = col('warn'); ctx.lineWidth = 3; ctx.setLineDash([10, 8]); for (const x of live.gates) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ctx.canvas.height); ctx.stroke(); } ctx.restore(); }
   const cfg = TEST[live.mode], el = (t - (live.source === 'file' ? 0 : live.t0)) / 1000;
   if (live.mode === 'bodymap' && live.source !== 'file') {
     const steps = cfg.steps(live.source === 'demo'), i = steps.filter(x => el >= x[0]).length - 1, [line, label] = BM_STEP[steps[i][1]];
@@ -1574,8 +1622,8 @@ function kneeChart(curves, mode) {
   for (let v = 0; v <= max; v += mode === 'run' ? 40 : 20) s += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end" style="fill:var(--muted)" font-size="10" font-family="IBM Plex Mono, monospace">${v}°</text>`;
   [0, 25, 50, 75, 100].forEach(p => { s += `<text x="${X(p / 2)}" y="${H - 6}" text-anchor="middle" style="fill:var(--muted)" font-size="10" font-family="IBM Plex Mono, monospace">${p}%</text>`; });
   s += `<path d="${band.map((v, i) => `${i ? 'L' : 'M'}${X(i)} ${Y(Math.min(max, v + 8))}`).join(' ')} ${band.map((v, i) => `L${X(50 - i)} ${Y(Math.max(0, band[50 - i] - 8))}`).join(' ')} Z" style="fill:rgba(var(--z2-rgb),.2)"/>`;
-  const line = (c, col) => c.length ? `<path d="${c.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(Math.max(0, Math.min(max, v))).toFixed(1)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : '';
-  s += line(curves.L, '#5FB39D') + line(curves.R, '#D99A5B') + '</svg>';
+  const line = (c, col) => c.length ? `<path d="${c.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(Math.max(0, Math.min(max, v))).toFixed(1)}`).join(' ')}" fill="none" style="stroke:${col}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : '';
+  s += line(curves.L, 'var(--accent)') + line(curves.R, 'var(--info)') + '</svg>';
   return s;
 }
 
@@ -2572,7 +2620,7 @@ function lineChart(vals, { min, max, suffix = '', labels, marks }) {
   labels.forEach((lb, i) => { if (n <= 8 || i % Math.ceil(n / 6) === 0 || i === n - 1) s += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle" style="fill:var(--muted)" font-size="10" font-family="IBM Plex Mono, monospace">${lb}</text>`; });
   const path = vals.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ');
   s += `<path d="${path} L${X(n - 1)} ${H - b} L${X(0)} ${H - b} Z" fill="url(#fillG)"/><path d="${path}" fill="none" stroke="url(#zoneStroke)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
-  if (marks) vals.forEach((v, i) => { if (marks[i]) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="#E5A84C"/>`; });
+  if (marks) vals.forEach((v, i) => { if (marks[i]) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="4" style="fill:var(--warn)"/>`; });
   s += `<circle cx="${X(n - 1)}" cy="${Y(vals[n - 1])}" r="9" style="fill:var(--z3)" fill-opacity=".25"/><circle cx="${X(n - 1)}" cy="${Y(vals[n - 1])}" r="4.5" style="fill:var(--text)"/></svg>`;
   return s;
 }

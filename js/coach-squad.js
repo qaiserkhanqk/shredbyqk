@@ -71,7 +71,7 @@ function drawDetail() {
 function chart(s) {
   const W = 320, H = 90, lo = Math.min(...s.map(p => p.v)) - 3, hi = Math.max(...s.map(p => p.v)) + 3;
   const x = i => (s.length === 1 ? W / 2 : 12 + i * (W - 24) / (s.length - 1)), y = v => 8 + (1 - (v - lo) / (hi - lo || 1)) * (H - 24);
-  return `<svg viewBox="0 0 ${W} ${H}" class="sq-chart" role="img" aria-label="Trend"><polyline fill="none" stroke="#2F7568" stroke-width="2.5" points="${s.map((p, i) => `${x(i)},${y(p.v)}`).join(' ')}"/>${s.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="#2F7568"/><text x="${x(i)}" y="${H - 4}" font-size="9" text-anchor="middle" fill="#6E7B73">${new Date(p.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</text><text x="${x(i)}" y="${y(p.v) - 7}" font-size="10" text-anchor="middle" fill="#12201B">${Math.round(p.v)}°</text>`).join('')}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="sq-chart" role="img" aria-label="Trend"><polyline fill="none" style="stroke:var(--accent)" stroke-width="2.5" points="${s.map((p, i) => `${x(i)},${y(p.v)}`).join(' ')}"/>${s.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="4" style="fill:var(--accent)"/><text x="${x(i)}" y="${H - 4}" font-size="9" text-anchor="middle" style="fill:var(--muted)">${new Date(p.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</text><text x="${x(i)}" y="${y(p.v) - 7}" font-size="10" text-anchor="middle" fill="#12201B">${Math.round(p.v)}°</text>`).join('')}</svg>`;
 }
 
 async function add() {
