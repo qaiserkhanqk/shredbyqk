@@ -98,6 +98,8 @@ check('micro plates: bench goes up 1 kg, squat 2.5 kg', P.stepKg('big-upper', 'k
   const easy = P.nextFor(LIB.benchPress, hand(2.5), {}), maxed = P.nextFor(LIB.benchPress, hand(0), {});
   check('hand-logged: all reps done at "Good" → add weight', easy.kg > 60, JSON.stringify(easy));
   check('hand-logged: reps done but "Max" on 2+ sets → same weight', maxed.kg === 60, JSON.stringify(maxed));
+  const lastMax = P.nextFor(LIB.benchPress, hand(2.5).map((s, i, a) => (i === a.length - 1 ? { ...s, rir: 0 } : s)), {});
+  check('hand-logged: only the last set is asked; "Max" there → same weight', lastMax.kg === 60, JSON.stringify(lastMax));
 }
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('progression: all pass');

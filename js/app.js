@@ -892,8 +892,7 @@ const smooth = new OneEuro(); // adaptive: steady when still, no lag when moving
 const fx = new FormFX();
 // Visible tracking: lock-on scan, body brackets, rep read-out and the LIVE chip (see hud.js).
 const hud = new TrackHUD(), pro = new ProView();
-// One workout card on Today: QK's plan (sets, weights, short-on-time) lives inside "Today's exercises".
-{ const plan = $('#qkPlan'), det = $('#todayDetails'); if (plan && det) { det.appendChild(plan); plan.classList.add('in-next'); } }
+// QK's plan (sets, weights, short-on-time) waits in #qkHome, off the tab; the workout overview borrows it (2026-12-04).
 // Test runs open every folded section (like qk_demo, a switch only the test sets).
 try { heroScan(); } catch (e) { console.warn('hero', e); }
 try { if (localStorage.getItem('qk_unfold') === '1') { document.body.classList.add('unfold'); document.querySelectorAll('details.fold, #todayDetails').forEach(d => { d.open = true; }); } } catch {}
@@ -2087,20 +2086,63 @@ function askReadiness(then) {
   };
   draw();
 }
-function startFlow() {
-  const morning = (S.readiness || []).some(x => dayKey(x.at) === dayKey(Date.now())); // already answered on Today
-  if (S.prefs?.checkin !== false && S.checkin?.day !== todayKey() && !morning && activeProgram()) return askReadiness(startFlow);
-  $('#rsheetBody').onclick = null;
-  const ids = todayItems().map(x => x[0]);
-  if (!S.prog?.skipDrills && !(S.classes || []).some(r => r.routine === 'drills' && new Date(r.at).toDateString() === new Date().toDateString())) {
-    const wu = routines.warmupFor(ids, LIB);
-    openSheet(`<div><span class="eyebrow">Before you lift</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(wu.name)} · ${classes.minutes(wu)} min</h2></div>
-      <p class="muted small" style="margin:0">Dynamic moves picked for today's workout. QK keeps the static stretching for after.</p>
-      <div class="btn-row"><button class="ghost" type="button" id="drillSkip">Skip</button><button class="cta" type="button" id="drillGo">Warm up with QK</button></div>`);
-    $('#drillGo').onclick = () => { closeSheet(); startClass(wu, { then: () => beginFlow(ids) }); };
-    $('#drillSkip').onclick = () => { closeSheet(); beginFlow(ids); };
-    return;
+/* ---------- Workout overview (Everfit-style, QK 2026-12-04) ----------
+   Start on the Training card opens one screen: QK's plan for today (exercises, minutes, the time cap, notices,
+   Hear it), "How are you today?" when it wasn't answered today (optional; it adjusts the weights), the warm-up
+   choice (remembered), and Log it. One Start button, then straight to the sets: no pop-ups in between. */
+let ovReady = null;
+const warmedToday = () => (S.classes || []).some(r => r.routine === 'drills' && new Date(r.at).toDateString() === new Date().toDateString());
+const readyDone = () => S.prefs?.checkin === false || !activeProgram() || S.checkin?.day === todayKey() || (S.readiness || []).some(x => dayKey(x.at) === dayKey(Date.now()));
+function startFlow() { openOverview(); }
+function openOverview() {
+  const ids = todayItems().map(x => x[0]); if (!ids.length) return runFlow();
+  const wu = warmedToday() ? null : routines.warmupFor(ids, LIB);
+  ovReady = readyDone() ? null : {};
+  openSheet(`<div><span class="eyebrow">Today's workout</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(todayName?.() || 'Your workout')}</h2></div>
+    <div id="ovPlan"></div>
+    <div class="ov-ready stack" id="ovReady" hidden></div>
+    ${wu ? `<label class="ov-warm"><input type="checkbox" id="ovWarm" ${S.prog?.skipDrills ? '' : 'checked'}><span><b>Warm up first</b><span class="muted small">${esc(wu.name)} · ${classes.minutes(wu)} min, picked for today</span></span></label>` : ''}
+    <p class="log-line" style="margin:0">Trained without the app? <button class="linkbtn" type="button" data-ovlog="log">Log it</button> · <button class="linkbtn" type="button" data-ovlog="rate">Rate effort</button></p>`);
+  const plan = $('#qkPlan'); $('#ovPlan').appendChild(plan); plan.classList.add('in-ov');
+  $('#rsheetBody').appendChild($('#planStart'));
+  drawOvReady();
+  $('#rsheetBody').onclick = ovClick;
+}
+// The overview borrows QK's plan card and its Start button; give them back whenever the sheet closes or changes.
+function homePlan() {
+  const pl = $('#qkPlan'), st = $('#planStart'); if (!pl) return;
+  if (st && st.parentElement !== pl) pl.appendChild(st);
+  if (pl.parentElement?.id !== 'qkHome') { $('#qkHome').appendChild(pl); pl.classList.remove('in-ov'); }
+}
+function drawOvReady() {
+  const box = $('#ovReady'); if (!box) return;
+  box.hidden = !ovReady; if (!ovReady) return;
+  const a = ovReady, done = personal.READY_Q.every(q => a[q.key]), r = done ? personal.readiness(a, hrToday()) : null;
+  box.innerHTML = `<div><b>How are you today?</b> <span class="muted small">Optional. QK adjusts today's weights.</span></div>
+    ${personal.READY_Q.map(q => `<div class="rq"><span class="small">${esc(q.label)}</span><div class="seg">${q.opts.map(([v, l]) => `<button type="button" data-rq="${q.key}:${v}" class="${a[q.key] === v ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>`).join('')}
+    ${r ? `<p class="ready-note ${r.level}" style="margin:0">${esc(r.note)}</p>${r.level === 'rest' ? '<button class="ghost" type="button" id="rqRecover">Recovery session instead</button>' : ''}` : ''}`;
+}
+function ovClick(e) {
+  const b = e.target.closest('[data-rq]');
+  if (b && ovReady) {
+    const [k, v] = b.dataset.rq.split(':'); ovReady[k] = v;
+    if (personal.READY_Q.every(q => ovReady[q.key])) { // all three answered: save, and today's weights follow
+      const r = personal.readiness(ovReady, hrToday()), log = (S.checkinLog ||= []), row = { at: Date.now(), ...ovReady, level: r.level };
+      if (S.checkin?.day === todayKey() && S.checkin.a && log.length) log[log.length - 1] = row; else log.push(row);
+      S.checkin = { day: todayKey(), a: { ...ovReady }, r }; persist(); renderToday();
+    }
+    return drawOvReady();
   }
+  if (e.target.id === 'rqRecover') { closeSheet(); return startClass(routineById('restDay15')); }
+  const lg = e.target.closest('[data-ovlog]'); if (lg) { closeSheet(); return $(lg.dataset.ovlog === 'log' ? '#checkinBtn' : '#logSession').click(); }
+}
+document.addEventListener('change', e => { if (e.target.id === 'ovWarm') { (S.prog ||= {}).skipDrills = !e.target.checked; persist(); } });
+// Start: warm-up first if it is ticked (QK picks the moves), then the sets.
+function runFlow() {
+  $('#rsheetBody').onclick = null;
+  if (!readyDone()) { S.checkin = { day: todayKey(), r: null }; persist(); } // left the optional question: not asked again today
+  const ids = todayItems().map(x => x[0]);
+  if (!S.prog?.skipDrills && !warmedToday()) return startClass(routines.warmupFor(ids, LIB), { then: () => beginFlow(ids) });
   beginFlow(ids);
 }
 function beginFlow(ids) {
@@ -2117,8 +2159,9 @@ function nextInFlow(first, finish) {
   if (!finish && wl && wl.day === todayKey() && quickMode()) { $('#setup').hidden = true; tab('workout'); return renderWorkLog(); }
   if (!k || finish) return finishFlow();
   function finishFlow() {
-    const trained = flow.items; flow = null; voiceListen(false); keepAwake(false); tab('today'); renderToday();
-    if (showDone({ then: () => cooldownOffer(trained) })) return;
+    const trained = flow.items; flow = null; voiceListen(false); keepAwake(false); tab('train'); renderToday();
+    const st = routines.stretchFor(trained, LIB);
+    if (showDone({ rate: { stretch: `${classes.minutes(st)} min`, onRate: saveFeel, onNote: saveWorkoutNote, onStretch: () => startClass(st) } })) return;
     say('Workout done. Every set is logged and your next session is already planned. Cool-down stretch? Six minutes.', { id: 'flow_done', priority: 'high' });
     toast('Workout done ✓ Next session is planned.');
     cooldownOffer(trained);
@@ -2154,7 +2197,7 @@ function showFlowNext() {
   $('#flowNextSub').textContent = k === exKey ? `${LIB[k].name}${row?.rx ? ' · ' + row.line : ''}` : `${of} sets${row?.rx ? ' · ' + row.line : ''}. Set up your phone for it while you rest.`;
 }
 $('#flowGo').onclick = () => nextInFlow();
-$('#planStart').onclick = () => startFlow();
+$('#planStart').onclick = () => { closeSheet(); runFlow(); };
 
 /* ---------- Training-day reminders ---------- */
 $('#remindCal').onclick = () => {
@@ -2309,7 +2352,7 @@ function coachCtx() {
   return {
     now, goal: S.profile.goal, weights: (S.food?.weights || []).map(w => ({ at: w.at, kg: +w.kg })),
     week: { done: days.filter(k => k >= dayKey(wk.getTime())).length, goal: S.profile.weeklyGoal || S.plan?.days?.length || 0, key: dayKey(wk.getTime()) },
-    sessionsTotal: days.length, proteinStreak: streak, checkins: S.checkinLog || [], feel: S.readiness || [], mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(), water: (() => { const u = S.food?.water?.[dayKey(Date.now())] || 0, kg = +S.profile.weightKg; return kg > 30 ? { litres: Math.round(u * 25) / 100, goalL: Math.round(Math.min(16, Math.max(8, Math.round(kg * 35 / 250))) * 25) / 100 } : null; })(),
+    sessionsTotal: days.length, proteinStreak: streak, checkins: S.checkinLog || [], feel: S.readiness || [], workoutNotes: (S.workoutNotes || []).slice(-3), mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(), water: (() => { const u = S.food?.water?.[dayKey(Date.now())] || 0, kg = +S.profile.weightKg; return kg > 30 ? { litres: Math.round(u * 25) / 100, goalL: Math.round(Math.min(16, Math.max(8, Math.round(kg * 35 / 250))) * 25) / 100 } : null; })(),
   };
 }
 // Muhammad as PA (js/pa.js): "I play cricket, I'm a fast bowler" sets up that sport plan straight away, like the
@@ -2731,19 +2774,21 @@ function renderHero() {
   }
   const d = programDay(), done = weekDone(), mw = Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1);
   const items = d.day.items, mins = warm.dayMinutes(items, warmCount(items));
-  box.innerHTML = `<div class="hero-prog" data-coll="${collectionOf(p.id)?.key || 'yours'}">
+  // Training shows the programme as one line (Everfit-style, QK 2026-12-04); a tap opens the full week.
+  box.innerHTML = `<button type="button" class="prog-line" id="progLine" aria-label="Your programme: ${esc(p.name)}. Opens the full week.">
+    <span><span class="eyebrow">Your programme · month ${S.program.block || 1} · week ${mw} of 4</span><b id="heroName">${esc(p.name)}</b>
+    <span class="muted small">${done.length} of ${p.days} sessions this week · ${d.doneToday ? 'next time' : 'today'}: ${esc(d.day.name)}</span></span><span class="chev" aria-hidden="true">›</span></button>
+    <div class="news" id="heroDaysNews" hidden></div>`;
+  heroWeek = `<div class="hero-prog" data-coll="${collectionOf(p.id)?.key || 'yours'}">
     <span class="eyebrow">Month ${S.program.block || 1} · week ${mw} of 4 · ${p.days} days a week</span>
-    <h2 class="display h2" id="heroName">${esc(p.name)}</h2>
-    <div class="news" id="heroDaysNews" hidden></div>
+    <h2 class="display h2" id="rsheetTitle">${esc(p.name)}</h2>
     <p class="hero-sub">${esc(progText(p))}</p>
     <div class="wk-row"><span class="wk-dots" aria-hidden="true">${Array.from({ length: p.days }, (_, i) => `<i class="${i < done.length ? 'on' : ''}"></i>`).join('')}</span><span class="small">${done.length} of ${p.days} sessions this week</span></div>
     <div class="hero-next"><span class="eyebrow">${d.doneToday ? 'Done today ✓ · next time' : 'Today'}</span><b>${esc(d.day.name)}</b><span class="muted small">${esc(d.day.focus)} · ${items.length} exercises · about ${mins} min</span></div>
-    <button class="cta" type="button" id="heroStart">${d.doneToday ? 'See today\'s summary' : 'Start workout'}</button>
     <div class="hero-days">${p.plan.map((dd, i) => `<button type="button" class="hero-day ${i === d.index && !d.doneToday ? 'next' : ''}" data-pday="${i}"><span class="n">${i + 1}</span><span><b>${esc(dd.name)}</b><span class="muted small">${esc(dd.focus)}</span></span><span class="tag">${done.includes(i) ? '✓' : i === d.index && !d.doneToday ? 'Next' : `${warm.dayMinutes(dd.items, warmCount(dd.items))} min`}</span></button>`).join('')}</div>
     ${p.athlete ? `<button class="ghost" type="button" data-prog="${p.id}">Season and tests</button>` : ''}</div>`;
   renderDaysNews();
-  $('#heroStart').onclick = () => { if (programDay()?.doneToday) { if (!showDone({ replay: true })) tab('today'); return; } tab('train'); startFlow(); };
-  $('#heroStart').hidden = true; // Start lives on today's workout card, just above (QK, 2026-12-04)
+  $('#progLine').onclick = () => openSheet(heroWeek); // sessions and "Season and tests" are handled on #rsheetBody below
 }
 // One program day: what's in it, in order.
 function showDay(i) {
@@ -2755,7 +2800,10 @@ function showDay(i) {
     ${i === d.index && !d.doneToday ? '<button class="cta" type="button" id="dayStart">Start this workout</button>' : `<p class="muted small" style="margin:0">${i === d.index ? 'Done today ✓' : `Up next: ${esc(d.day.name)}.`}</p>`}`);
   $('#dayStart')?.addEventListener('click', () => { closeSheet(); tab('train'); startFlow(); });
 }
-$('#progHero').addEventListener('click', e => { const day = e.target.closest('[data-pday]'), pr = e.target.closest('[data-prog]'); if (day) showDay(+day.dataset.pday); else if (pr) showProgram(pr.dataset.prog); });
+var heroWeek; // var, no value: renderHero fills it at start-up, before this line runs
+const heroClick = e => { const day = e.target.closest('[data-pday]'), pr = e.target.closest('[data-prog]'); if (day) showDay(+day.dataset.pday); else if (pr) showProgram(pr.dataset.prog); };
+$('#progHero').addEventListener('click', heroClick);
+$('#rsheetBody').addEventListener('click', e => { if (e.target.closest('.hero-prog')) heroClick(e); });
 function renderPrograms() {
   renderAthleteBtn(); renderHero();
   { const rp = S.run?.plan; $('#runOwn').hidden = !rp; } // a running plan they started stays one tap away
@@ -3083,8 +3131,8 @@ let rehabArea = 'Knee';
 const plan = () => S.rehab.active;
 const condOf = p => COND[p.cond];
 const limitOf = p => p.painLimit ?? condOf(p).painLimit;
-const openSheet = html => { $('#rsheetBody').innerHTML = html; $('#rsheet').hidden = false; };
-const closeSheet = () => { $('#rsheet').hidden = true; };
+const openSheet = html => { homePlan(); $('#rsheetBody').innerHTML = html; $('#rsheet').hidden = false; };
+const closeSheet = () => { $('#rsheet').hidden = true; homePlan(); };
 $('#rsheetBack').onclick = closeSheet;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#rsheet').hidden) closeSheet(); });
 $('#rsheet').onclick = e => { if (e.target.id === 'rsheet') closeSheet(); };
@@ -3790,6 +3838,7 @@ function renderNext(level) {
     neverTrained: !S.sessions.some(x => !x.demo),
     rehab: p ? { name: c.name, phase: p.phase, phases: c.phases.length, morningDue: !!morningDue } : null,
     workout: { name: todayName(), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()), count: todayItems().length },
+    inProgress: wlOpen(),
   });
   $('#nextCard').dataset.kind = step.kind;
   // QK 2026-12-04: Training shows training. "Done for today" and calm cards are not here; calm lives in Mind.
@@ -3797,20 +3846,16 @@ function renderNext(level) {
   $('#train').classList.toggle('day-done', $('#nextCard').hidden); // and no "Start workout" plan once today's work is done
   $('#nextEyebrow').textContent = step.eyebrow; $('#nextTitle').textContent = step.title; $('#nextSub').textContent = step.sub; $('#nextCta').textContent = step.cta;
   $('#todayDetails').hidden = step.kind !== 'workout';
-  // QK's plan sits inside "Today's exercises" when the main card is today's workout; otherwise it stands on its own.
-  { const plan = $('#qkPlan'), det = $('#todayDetails'), inside = !det.hidden;
-    if (inside && plan.parentElement !== det) { det.appendChild(plan); plan.classList.add('in-next'); }
-    else if (!inside && plan.parentElement === det) { $('#nextCard').after(plan); plan.classList.remove('in-next'); } }
   $('#nextAlt').hidden = !step.secondary; $('#nextAlt').textContent = step.secondary || '';
   renderHomeWorkout(step);
   const go = {
     'rehab-morning': () => { tab('rehab'); openMorning(morningDue); },
     rehab: () => tab('rehab'), 'rehab-start': () => tab('rehab'),
     calm: () => { tab('calm'); startCalmNow(); }, rest: () => { tab('calm'); startCalmNow(); },
-    done: () => tab('progress'), workout: () => startFlow(),
+    done: () => tab('progress'), workout: () => openOverview(), continue: () => resumeWorkout(),
   };
   $('#nextBtn').onclick = go[step.kind];
-  $('#nextAlt').onclick = () => openSetup(todayItems()[0][0]);
+  $('#nextAlt').onclick = step.kind === 'continue' ? endWorkout : () => openSetup(todayItems()[0][0]);
 }
 // Home's one line about training (QK, 2026-12-04): plan, day, minutes and this week's count; a tap opens Training.
 function renderHomeWorkout(step) {
@@ -4212,7 +4257,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG };
+window.__shred = { S, CONFIG, openOverview: () => openOverview() };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */
@@ -4511,11 +4556,21 @@ document.addEventListener('click', e => {
 // "How was it?" after a workout.
 $('#rsheetBody').addEventListener('click', e => {
   const b = e.target.closest('[data-feelr]'); if (!b) return;
-  (S.feels ||= []).push({ at: Date.now(), rating: b.dataset.feelr }); persist();
   $$('#feelSeg button').forEach(x => x.classList.toggle('on', x === b));
+  saveFeel(b.dataset.feelr);
+});
+// One rating per workout (tapping again changes it), and an optional note for QK.
+function saveFeel(rating) {
+  const F = (S.feels ||= []), last = F[F.length - 1];
+  if (last && dayKey(last.at) === dayKey(Date.now())) last.rating = rating; else F.push({ at: Date.now(), rating });
+  persist();
   const f = memory.sessionFeel(S.feels);
   toast(f ? f.note : 'Got it. QK remembers how each workout felt.');
-});
+}
+function saveWorkoutNote(text) {
+  const t = String(text || '').trim().slice(0, 500); if (!t) return;
+  (S.workoutNotes ||= []).push({ at: Date.now(), text: t }); S.workoutNotes = S.workoutNotes.slice(-30); persist();
+}
 // Classes follow the client: no jumping with a sore knee or hip; no dumbbell classes without dumbbells.
 function sorePounding() { const a = (S.profile.pain || []).find(x => x === 'knee' || x === 'hip'); return a ? personal.PAIN[a].label.toLowerCase() : ''; }
 function classOk(c) { const eq = personal.equipNow(S.profile); return !(c.equipment === 'dumbbells' && eq && eq.length && !eq.includes('dumbbells')); }
@@ -4642,7 +4697,16 @@ function qlRest(secs, then) {
 /* ---------- Workout list: today's whole session on one screen (Hevy / Everfit style) ---------- */
 // Every exercise and set row is visible. Weights come from QK's plan; ✓ logs a set, tapping it again undoes it.
 // Sets go in any order, can be edited after logging, and the camera form check is an option per exercise.
-let wl = null, wlTimer = null, wlClock = null;
+// The open workout is kept in S.wl, so closing the app never loses it: Training then says "Continue workout".
+let wl = S.wl?.day === new Date().toDateString() && !S.wl.done ? S.wl : null, wlTimer = null, wlClock = null;
+/** Today's started, unfinished workout: { done, total } sets, or null. */
+function wlOpen() {
+  const w = S.wl; if (!w || w.done || w.day !== todayKey() || !w.ids?.length) return null;
+  const done = w.ids.reduce((a, k) => a + setsToday(k), 0); if (!done) return null;
+  return { done, total: Math.max(done, w.ids.reduce((a, k) => a + plannedSets(k), 0)) };
+}
+function resumeWorkout() { if (!S.wl) return openOverview(); flow = { items: S.wl.ids }; voiceListen(true); openWorkLog(S.wl.ids); }
+function endWorkout() { if (!S.wl) return; wl = S.wl; flow ||= { items: S.wl.ids }; $('#wlFinish').onclick(); }
 const wlLoggable = k => {
   const it = LIB[k]; if (!it) return false;
   const item = (dayItems() || []).find(x => x[0] === k), cls = prog.liftClass(it);
@@ -4655,8 +4719,8 @@ function wlPlan(k) {
 }
 const wlFirstTime = k => !!prog.liftClass(LIB[k]) && !S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && new Date(s.at).toDateString() !== todayKey());
 function openWorkLog(ids) {
-  if (!wl || wl.day !== todayKey()) wl = { day: todayKey(), start: Date.now(), extra: {}, edit: {}, next: {}, feel: null };
-  wl.ids = ids; tab('workout'); renderWorkLog(); keepAwake?.(true);
+  if (!wl || wl.day !== todayKey() || wl.done) wl = { day: todayKey(), start: Date.now(), extra: {}, edit: {}, next: {}, feel: null };
+  wl.ids = ids; S.wl = wl; persist(); tab('workout'); renderWorkLog(); keepAwake?.(true);
   clearInterval(wlClock); wlClock = setInterval(() => { if (!$('#workout').classList.contains('on')) return; const s = Math.floor((Date.now() - wl.start) / 1000); $('#wlTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
 }
 function renderWorkLog() {
@@ -4680,7 +4744,7 @@ function renderWorkLog() {
       <p class="muted small" style="margin:0">${esc(String(item(e.k)?.[1] || e.planned))} × ${esc(String(item(e.k)?.[2] || ''))}. QK coaches this one with a timer.</p>${how}
       <div class="wl-tools"><button type="button" class="cta" data-wlcoach="${e.k}">${e.complete ? 'Do it again' : 'Start with QK'}</button></div></div>`;
     return `<div class="wl-ex${e.complete ? ' complete' : ''}" data-wlex="${e.k}">
-      <div class="wl-exhead"><b>${esc(it.name)}</b><div class="wl-tools">${tools}</div></div>
+      <div class="wl-exhead"><button type="button" class="wl-name" data-wlhist="${e.k}" aria-label="${esc(it.name)}: history"><b>${esc(it.name)}</b><span class="chev" aria-hidden="true">›</span></button><div class="wl-tools">${tools}</div></div>
       ${note ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${how}
       <div class="wl-grid head"><span>Set</span><span>Previous</span><span>${e.plan.cls ? u : ''}</span><span>Reps</span><span>✓</span></div>
       ${e.rows.map(r => `<div class="wl-grid wl-row${r.done ? ' done' : ''}" data-wlk="${e.k}" data-wln="${r.n}" ${r.done ? `data-wlat="${r.at}"` : ''}>
@@ -4694,6 +4758,7 @@ function renderWorkLog() {
     </div>`;
   }).join('');
   $('#wlRestToggle').textContent = `Rest timer: ${S.prefs?.restTimer === false ? 'off' : 'on'}`;
+  $('#wlHelp').hidden = (S.workouts || []).length >= 2; // after two workouts the ✓ explains itself
   $('#wlFinish').textContent = p.done >= p.total && p.total ? 'Finish workout ✓' : 'Finish workout';
 }
 function wlRest(secs) {
@@ -4701,9 +4766,24 @@ function wlRest(secs) {
   let left = secs; const box = $('#wlRest'); box.hidden = false;
   const draw = () => { $('#wlRestT').textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Ready'; };
   draw();
-  $('#wlRestSkip').onclick = () => { clearInterval(wlTimer); box.hidden = true; };
-  $('#wlRestAdd').onclick = () => { left += 15; draw(); };
+  restAlert(secs);
+  $('#wlRestSkip').onclick = () => { clearInterval(wlTimer); box.hidden = true; restAlert(0); };
+  $('#wlRestAdd').onclick = () => { left += 15; draw(); restAlert(left); };
   wlTimer = setInterval(() => { left--; draw(); if (left === 10) say('Ten seconds.', { priority: 'low' }); if (left <= 0) { clearInterval(wlTimer); say('Rest over. Next set when you\'re ready.', { priority: 'high' }); setTimeout(() => { box.hidden = true; }, 8000); } }, 1000);
+}
+// The voice says "Rest over" while the app is open; with the phone locked or another app in front, a local
+// notification does. secs 0 cancels it. Web and Android without the plugin: nothing happens.
+const REST_ID = 7001;
+async function restAlert(secs) {
+  const LN = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; if (!LN) return;
+  try {
+    await LN.cancel({ notifications: [{ id: REST_ID }] });
+    if (!(secs > 0)) return;
+    let perm = await LN.checkPermissions();
+    if (perm.display === 'prompt' || perm.display === 'prompt-with-rationale') perm = await LN.requestPermissions();
+    if (perm.display !== 'granted') return;
+    await LN.schedule({ notifications: [{ id: REST_ID, title: 'Rest over', body: 'Next set when you\'re ready.', schedule: { at: new Date(Date.now() + secs * 1000) } }] });
+  } catch (e) { console.warn('rest alert', e); }
 }
 function wlRowVals(row) {
   const kgIn = row.querySelector('[data-wlf="kg"]'), rIn = row.querySelector('[data-wlf="reps"]');
@@ -4717,7 +4797,7 @@ $('#wlList').addEventListener('click', e => {
     const row = tick.closest('.wl-row'), k = row.dataset.wlk, at = +row.dataset.wlat || 0;
     if (at) { // undo
       S.sessions = S.sessions.filter(s => !(s.ex === k && s.at === at)); persist(); setTimeout(() => syncNow?.(), 2000);
-      if (wl.feel === at) wl.feel = null; renderWorkLog(); return toast(`Set ${row.dataset.wln} undone.`);
+      if (wl.feel === at) wl.feel = null; restAlert(0); renderWorkLog(); return toast(`Set ${row.dataset.wln} undone.`);
     }
     const v = wlRowVals(row), plan = wlPlan(k);
     if (!v.reps) return toast('Enter the reps first.');
@@ -4727,7 +4807,11 @@ $('#wlList').addEventListener('click', e => {
     if (plan.cls && WL.bigJump(v.kg, base) && wl.jumpOk !== key) { wl.jumpOk = key; return toast(`${prog.fmtW(v.kg, unit())} is a lot more than ${prog.fmtW(base, unit())}. Tap ✓ again to log it.`); }
     const s = { at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: 2.5, manual: true, target: plan.reps };
     S.sessions.push(lastSet = s); logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
-    delete wl.edit[k]?.[row.dataset.wln]; wl.feel = s.at;
+    delete wl.edit[k]?.[row.dataset.wln];
+    // Ask how it felt only where it matters: a lift's first set ever (sets the working weight) and the last
+    // planned set (how close to the limit). Middle sets keep the default. (QK, 2026-12-04: fewer taps.)
+    const firstEver = S.sessions.filter(x => x.ex === k && !x.demo).length === 1;
+    wl.feel = firstEver || setsToday(k) >= plan.sets ? s.at : null;
     const rest = (dayItems() || []).find(x => x[0] === k)?.[3] || 90;
     wlRest(rest); say(`Set ${row.dataset.wln} logged.`, { priority: 'high' });
     return renderWorkLog();
@@ -4752,19 +4836,34 @@ $('#wlList').addEventListener('click', e => {
   const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; return startLive({ mode: 'form', source: 'camera' }); }
   const coach = t.closest('[data-wlcoach]'); if (coach) return openSetup(coach.dataset.wlcoach);
   const sw = t.closest('[data-wlswap]'); if (sw) { exKey = sw.dataset.wlswap; return $('#busyBtn').onclick(); }
+  const hist = t.closest('[data-wlhist]'); if (hist) return showExHistory(hist.dataset.wlhist);
 });
+/** One exercise's past sessions (newest first) and best set; the charts live in Progress. */
+function showExHistory(k) {
+  const u = unit(), days = new Map();
+  for (const s of S.sessions) if (s.ex === k && !s.demo && s.reps) { const d = new Date(s.at).toDateString(); if (!days.has(d)) days.set(d, []); days.get(d).push(s); }
+  const list = [...days.entries()].sort((a, b) => b[1][0].at - a[1][0].at).slice(0, 8);
+  const all = [...days.values()].flat(), best = all.filter(s => s.kg > 0).sort((a, b) => b.kg - a.kg || b.reps - a.reps)[0];
+  const set = s => s.kg > 0 ? `${prog.fmtW(s.kg, u)} × ${s.reps}` : `${s.reps} reps`;
+  openSheet(`<div><span class="eyebrow">History</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(LIB[k]?.name || k)}</h2></div>
+    ${best ? `<p style="margin:0">Best set: <b>${esc(set(best))}</b> <span class="muted small">${new Date(best.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></p>` : ''}
+    ${list.length ? `<div class="stack" style="gap:8px">${list.map(([d, ss]) => `<div class="lr-row"><span class="lr-tag">${new Date(ss[0].at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><span class="small">${ss.map(s => esc(set(s))).join(' · ')}</span></div>`).join('')}</div>` : '<p class="muted small" style="margin:0">No sets logged yet. Your first one shows here.</p>'}
+    <button type="button" class="ghost" id="histProgress">All your charts in Progress</button>`);
+  $('#histProgress').onclick = () => { closeSheet(); tab('progress'); };
+}
 $('#wlList').addEventListener('change', e => {
   const inp = e.target.closest('[data-wlf]'); if (!inp) return;
   const row = inp.closest('.wl-row'), k = row.dataset.wlk, n = row.dataset.wln, at = +row.dataset.wlat || 0, v = wlRowVals(row);
   if (at) { const s = S.sessions.find(x => x.ex === k && x.at === at); if (s) { if (v.reps) s.reps = v.reps; if (v.kg !== undefined) s.kg = v.kg; persist(); renderWorkLog(); } return; }
   ((wl.edit[k] ||= {})[n] = { ...(v.kg !== undefined ? { kg: v.kg } : {}), ...(v.reps ? { reps: v.reps } : {}) });
 });
-$('#wlBack').onclick = () => tab('today');
+$('#wlBack').onclick = () => { tab('train'); renderToday(); };
 $('#wlRestToggle').onclick = () => { const P = (S.prefs ||= {}); P.restTimer = P.restTimer === false; persist(); if (P.restTimer === false) { clearInterval(wlTimer); $('#wlRest').hidden = true; } renderWorkLog(); };
 $('#wlFinish').onclick = () => {
   const done = wl?.ids.some(k => setsToday(k) > 0);
   if (!done) return toast('Log at least one set first, or go back to Today.');
-  clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true;
+  clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0);
+  if (wl) { wl.done = true; S.wl = wl; persist(); }
   if (flow) { flow.items = flow.items.filter(k => setsToday(k) > 0); nextInFlow(false, true); } else { tab('today'); renderToday(); }
 };
 
@@ -4909,8 +5008,8 @@ function renderLifeCards() {
   const hlog = F2.hunger || [];
   if (losing && !heavier.onBreak(S.profile, now) && heavier.hungerDue(hlog, { goal: 'lose', now })) cards.push(`<div class="card stack" id="hungerCard"><span class="eyebrow">Weekly check</span><p style="margin:0">${esc(heavier.HUNGER.ask)}</p><div class="chips-wrap">${heavier.HUNGER.choices.map(c => `<button type="button" class="mchip" data-life="hunger" data-n="${c.level}">${esc(c.label)}</button>`).join('')}</div></div>`);
   else if (hlog.length && OUT.dayKey(hlog[hlog.length - 1].at) === OUT.dayKey(now)) { const adv = heavier.hungerAdvice(hlog, { eased: F2.hungerEased || 0 }); if (adv) cards.push(`<div class="card stack" id="hungerReply"><span class="eyebrow">Hunger</span><p style="margin:0">${esc(adv.text)}</p>${adv.kind === 'ease' && !F2.hungerOffer ? `<div class="row" style="gap:8px"><button type="button" class="cta" data-life="hungeryes" data-n="${adv.delta}">Add ${adv.delta} kcal</button><button type="button" class="ghost" data-life="hungerno">Keep it as it is</button></div>` : ''}</div>`); }
-  box.innerHTML = guideCard() + top.join('') + cards.join('');
-  const tw = $('#trainWeek'); if (tw) tw.innerHTML = train.join('');
+  box.innerHTML = guideCard() + top.join('') + train.join('') + cards.join(''); // "Also today" sits on Home, like Everfit's tasks (2026-12-04)
+  const tw = $('#trainWeek'); if (tw) tw.innerHTML = '';
 }
 // "Also working on": the picker, in Me > Profile (it left Home on 2026-12-04: QK found it confusing there).
 function alsoPicker() {
