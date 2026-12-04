@@ -82,7 +82,7 @@ async function refreshSteps(force = false) {
   const info = (F().stepsInfo ||= {});
   if (!canSyncSteps() || stepsBusy || (!force && !syncDue(info))) return;
   stepsBusy = true;
-  try { const r = await syncSteps(F().steps); F().stepsInfo = { at: Date.now(), status: r.status }; ctx.persist(); renderFood(); } finally { stepsBusy = false; }
+  try { const r = await syncSteps(F().steps); F().stepsInfo = { at: Date.now(), status: r.status }; ctx.persist(); renderFood(); try { ctx.onSteps?.(); } catch (e) { console.warn('walk rewards', e); } } finally { stepsBusy = false; }
 }
 function stepsCard() {
   const st = canSyncSteps() ? (F().stepsInfo?.status || 'ok') : 'web', today = F().steps[dayKey(Date.now())] || 0, at = F().stepsInfo?.at;
