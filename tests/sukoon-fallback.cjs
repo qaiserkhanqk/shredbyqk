@@ -34,7 +34,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     }, behaviour);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
     await p.goto('https://shred.local/'); await finishSignUp(p);
-    await p.click('.tabs [data-tab=today]'); await p.click('#today [data-go=body]'); await p.evaluate(() => { const m = document.querySelector('#toolsMore'); if (m && m.getAttribute('aria-expanded') === 'false') m.click(); }); await p.click('#body [data-go=calm]');
+    await p.click('.tabs [data-tab=brain]'); await p.click('#brain .mind-quick [data-go=calm]');
     await p.click('[data-goal=anxiety]'); await p.click('#calmStart'); await p.click('#cBefore [data-v="3"]').catch(() => {});
     await p.click('#cCont').catch(() => {}); await p.waitForTimeout(1200);
     await p.click('#calmSkip'); // breathing → listen

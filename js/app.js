@@ -227,16 +227,30 @@ function mountOrbs() {
 $('#meBtn').onclick = () => tab('progress');
 $('#exLibTile').onclick = () => { document.body.classList.add('ex-open'); tab('train'); setTimeout(() => $('#exArea')?.scrollIntoView({ block: 'start' }), 150); };
 function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial').textContent = n ? n[0].toUpperCase() : 'Me'; }
+// Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
+const hubOf = id => ['train', 'gait', 'rehab', 'lab', 'combine'].includes(id) ? 'train'
+  : ['longevity', 'fitage', 'vitals', 'skin', 'cycle', 'scan'].includes(id) ? 'longevity'
+  : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
+// Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
+let cameFrom = null;
+const HUB_NAME = { today: 'Home', train: 'Training', food: 'Nutrition', longevity: 'Longevity', brain: 'Mind', progress: 'Me' };
+function setBacks(id, from) {
+  for (const b of $$(`#${id} > .back[data-back]`)) {
+    const to = from && hubOf(from) !== hubOf(id) ? from : b.dataset.back; // within one tab, back means that tab
+    b.hidden = !to; if (!to) continue;
+    b.dataset.to = to; b.textContent = `‹ ${HUB_NAME[to] || HUB_NAME[hubOf(to)] || 'Back'}`;
+  }
+}
 function tab(id) {
+  const from = cameFrom; cameFrom = null;
   if (id !== 'train') document.body.classList.remove('ex-open');
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  try { setBacks(id, from); } catch {}
   // Each part of the app glows in its own colour (css: body[data-sec]).
   document.body.dataset.sec = ['train', 'lab', 'combine', 'gait', 'scan', 'rehab', 'vitals'].includes(id) ? 'lab'
     : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'neuro' : id === 'food' ? 'food' : id === 'cycle' ? 'cycle' : 'genes';
-  // Five tabs: each screen lights the tab it belongs to (Me and the tools hub belong to Home).
-  const tabFor = ['train', 'gait', 'rehab', 'lab', 'combine'].includes(id) ? 'train'
-    : ['longevity', 'fitage', 'vitals', 'skin', 'cycle', 'scan'].includes(id) ? 'longevity'
-    : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today'; // tools live under Today
+  // Five tabs: each screen lights the tab it belongs to (Me belongs to Home).
+  const tabFor = hubOf(id);
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
   if (id === 'today') renderToday();
   if (id === 'train') { renderPrograms(); renderEnergyCard(); }
@@ -258,7 +272,6 @@ function tab(id) {
   if (id === 'lab') renderLab();
   if (id === 'food') renderFood();
   if (id === 'scan') $('#hipWrap').hidden = S.profile.sex === 'male';
-  if (id === 'body') arrangeTools();
   window.scrollTo(0, 0);
 }
 // Prayer times (js/prayer.js): settings in Me > Profile. Today shows one line: the next prayer, or iftar and suhoor in Ramadan.
@@ -490,22 +503,14 @@ async function checkFaithNotify() {
 }
 setTimeout(checkFaithNotify, 1500); setInterval(checkFaithNotify, 5 * 60e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkFaithNotify(); });
-// All tools: the client's main focus (js/journey.js) decides which tools sit on top under "For you"; nothing is hidden.
-function arrangeTools() {
-  const areaId = S.profile.area || journey.areaForFocus(S.profile.focus).id;
-  let at = $('#toolsFor');
-  for (const go of journey.toolsFor(areaId)) { const t = $(`#body .tile[data-go=${go}]`); if (t) { at.after(t); at = t; } }
-  if (readFlags().cycleTracking) { const c = $('#cycleTile'); if (c) { at.after(c); at = c; } }
-  at.after($('#toolsMore'));
-  try { applyToolPrefs(); } catch (e) { console.warn('tools', e); }
-}
 $$('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.tab));
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
-  if (g) { if (g.dataset.go === 'calm-now') { tab('calm'); return startCalmNow(); } return tab(g.dataset.go); }
-  if (e.target.closest('[data-back]')) tab('body');
+  if (g) { cameFrom = $('.screen.on')?.id || null; if (g.dataset.go === 'calm-now') { tab('calm'); return startCalmNow(); } return tab(g.dataset.go); }
+  const bk = e.target.closest('[data-back]'); if (bk) tab(bk.dataset.to || bk.dataset.back || 'today');
   if (e.target.closest('[data-home]')) tab('today');
   const tg = e.target.closest('[data-tabgo]'); if (tg) tab(tg.dataset.tabgo);
+  const st = e.target.closest('[data-scrollto]'); if (st) document.querySelector(st.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 /* ---------- Today ---------- */
@@ -1641,7 +1646,7 @@ function renderBodyMapTile() {
 }
 function finishBodyMap(frames, demo) {
   const b = analyseBodyMap(frames);
-  tab('body');
+  tab('train');
   if (!b.ok) {
     say(b.issues[0], { id: 'bm_fail_' + Date.now(), priority: 'high' });
     return openSheet(`<div><span class="eyebrow">Map my body</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Let's try that again</h2></div><p class="muted" style="margin:0">${esc(b.issues[0])}</p><div class="btn-row"><button class="ghost" type="button" data-bm="close">Not now</button><button class="cta" type="button" data-bm="again">Try again</button></div>`);
@@ -2134,7 +2139,7 @@ function nextInFlow(first, finish) {
     say(`Set ${n} of ${of}.`, { id: 'flow_set_' + Date.now(), priority: 'high' });
     return startLive({ mode: 'form', source: 'camera' });
   }
-  if (!first) tab('today');
+  if (!first) tab('train');
   openSetup(k);
 }
 function showFlowNext() {
@@ -2340,7 +2345,7 @@ function paTriage(text, lang) {
 // Muhammad's buttons: start today, change the sport, or open a screen.
 function paDo(a) { if (a === 'start') return paStart(); if (a === 'sport') return paChange(); if (a?.startsWith('go:')) tab(a.slice(3)); }
 // Muhammad's Start and Change buttons.
-function paStart() { tab('today'); setTimeout(() => $('#nextBtn')?.click(), 250); }
+function paStart() { tab('train'); setTimeout(() => $('#nextBtn')?.click(), 250); }
 function paChange() { tab('train'); setTimeout(() => openAthlete('sport'), 250); }
 initChat({ hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 async function syncNow() {
@@ -2735,7 +2740,8 @@ function renderHero() {
     <div class="hero-days">${p.plan.map((dd, i) => `<button type="button" class="hero-day ${i === d.index && !d.doneToday ? 'next' : ''}" data-pday="${i}"><span class="n">${i + 1}</span><span><b>${esc(dd.name)}</b><span class="muted small">${esc(dd.focus)}</span></span><span class="tag">${done.includes(i) ? '✓' : i === d.index && !d.doneToday ? 'Next' : `${warm.dayMinutes(dd.items, warmCount(dd.items))} min`}</span></button>`).join('')}</div>
     <button class="ghost" type="button" data-prog="${p.id}">Program details · change or stop</button></div>`;
   renderDaysNews();
-  $('#heroStart').onclick = () => { if (programDay()?.doneToday) { if (!showDone({ replay: true })) tab('today'); return; } tab('today'); startFlow(); };
+  $('#heroStart').onclick = () => { if (programDay()?.doneToday) { if (!showDone({ replay: true })) tab('today'); return; } tab('train'); startFlow(); };
+  $('#heroStart').hidden = true; // Start lives on today's workout card, just above (QK, 2026-12-04)
 }
 // One program day: what's in it, in order.
 function showDay(i) {
@@ -2745,7 +2751,7 @@ function showDay(i) {
     <p class="muted small" style="margin:0">${esc(dd.focus)} · about ${warm.dayMinutes(dd.items, warmCount(dd.items))} min. QK runs the sessions in order and picks every weight.</p>
     <div class="prog-day"><ol>${dd.items.map((it, ix) => `<li>${lb[ix] ? `<span class="ss">${lb[ix]}</span> ` : ''}${esc(LIB[it[0]]?.name || it[0])} <span>${it[1]} × ${esc(it[2])}${it[3] ? ` · rest ${it[3] < 120 ? it[3] + ' s' : it[3] / 60 + ' min'}` : ''}</span>${it[4] ? `<br><span class="muted small">${esc(it[4])}</span>` : ''}</li>`).join('')}</ol></div>
     ${i === d.index && !d.doneToday ? '<button class="cta" type="button" id="dayStart">Start this workout</button>' : `<p class="muted small" style="margin:0">${i === d.index ? 'Done today ✓' : `Up next: ${esc(d.day.name)}.`}</p>`}`);
-  $('#dayStart')?.addEventListener('click', () => { closeSheet(); tab('today'); startFlow(); });
+  $('#dayStart')?.addEventListener('click', () => { closeSheet(); tab('train'); startFlow(); });
 }
 $('#progHero').addEventListener('click', e => { const day = e.target.closest('[data-pday]'), pr = e.target.closest('[data-prog]'); if (day) showDay(+day.dataset.pday); else if (pr) showProgram(pr.dataset.prog); });
 function renderPrograms() {
@@ -3784,6 +3790,7 @@ function renderNext(level) {
     if (inside && plan.parentElement !== det) { det.appendChild(plan); plan.classList.add('in-next'); }
     else if (!inside && plan.parentElement === det) { $('#nextCard').after(plan); plan.classList.remove('in-next'); } }
   $('#nextAlt').hidden = !step.secondary; $('#nextAlt').textContent = step.secondary || '';
+  renderHomeWorkout(step);
   const go = {
     'rehab-morning': () => { tab('rehab'); openMorning(morningDue); },
     rehab: () => tab('rehab'), 'rehab-start': () => tab('rehab'),
@@ -3792,6 +3799,19 @@ function renderNext(level) {
   };
   $('#nextBtn').onclick = go[step.kind];
   $('#nextAlt').onclick = () => openSetup(todayItems()[0][0]);
+}
+// Home's one line about training (QK, 2026-12-04): plan, day, minutes and this week's count; a tap opens Training.
+function renderHomeWorkout(step) {
+  const el = $('#homeWorkout'); if (!el) return;
+  const w = motivate.weekStatus(S, Date.now()), wk = `${w.done} of ${w.target} this week`;
+  const p = activeProgram(), d = p ? programDay() : null;
+  $('#hwEyebrow').textContent = step.eyebrow;
+  if (step.kind === 'workout') {
+    const mins = (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems());
+    $('#hwTitle').textContent = p ? p.name : todayName();
+    $('#hwSub').textContent = [d?.day?.name, `about ${mins} min`, wk].filter(Boolean).join(' · ');
+  } else { $('#hwTitle').textContent = step.title; $('#hwSub').textContent = wk; }
+  el.setAttribute('aria-label', `${step.eyebrow}: ${$('#hwTitle').textContent}, ${$('#hwSub').textContent}. Opens Training.`);
 }
 const scale7 = (id, label, lo, hi, v = 3) => `<label class="field slider">${label} <span class="val" id="${id}v">${v}</span><input type="range" min="1" max="7" value="${v}" id="${id}"><span class="muted small" style="display:flex;justify-content:space-between"><span>${lo}</span><span>${hi}</span></span></label>`;
 // One tap: Great / OK / Rough maps onto the Hooper scale (1 = very good ... 7 = very bad).
@@ -3901,7 +3921,7 @@ function applyCycleFlag() {
   const minor = S.profile.ageBand === 'under18';
   if (minor && readFlags().cycleTracking) setFlag('cycleTracking', false);
   $('#profileCycle').disabled = minor; $('#profileCycleNote').hidden = !minor; $('#profileCycleNote').textContent = minor ? ABOUT_NOTES.under18 : '';
-  const on = readFlags().cycleTracking; $('#cycleTile').hidden = !on; $('#cycleTabBtn').hidden = true; if ($('#lgCycle')) $('#lgCycle').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = false; /* in Longevity and on Home, not a tab */ $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
+  const on = readFlags().cycleTracking; $('#cycleTabBtn').hidden = true; if ($('#lgCycle')) $('#lgCycle').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = false; /* in Longevity and on Home, not a tab */ $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
 $('#flagCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 $('#profileCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 
@@ -3950,7 +3970,6 @@ initCycle({ root: $('#cycleRoot'), toast });
 /* ---------- Boot ---------- */
 initLongevity({ S, persist: () => persist(), toast: m => toast(m) });
 initSkin({ S, persist: () => persist(), toast: m => toast(m), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; if (c.city === 'My location' && c.here) return { name: c.here.near ? `near ${c.here.near}` : 'your location', lat: c.here.lat, lng: c.here.lng }; const x = prayer.city(c.city); return x ? { name: x.name, lat: x.lat, lng: x.lng } : null; } });
-$('#scoreCard').before($('#nextCard')); // Today leads with the one next step (js/today.js), then everything else
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
 if (S.profile.name) {
   // Returning client: straight to Today. The first tap anywhere wakes the voice (phones need a tap before sound).
@@ -4840,10 +4859,9 @@ function renderLifeCards() {
     top.push(`<div class="card stack" id="weekCard" style="gap:6px"><div class="card-head"><b>This week: ${w.done} of ${w.target}</b><span class="muted small">${kept ? `${kept} week${kept === 1 ? '' : 's'} kept in a row` : motivate.isOwn(S, now) ? 'your number this week' : 'your usual number'}</span></div><div class="bar"><i style="width:${w.pct}%"></i></div><p class="small" style="margin:0">${esc(w.text)}</p>${pickingWeek ? `<div class="chips-wrap" id="weekPick">${motivate.COMMIT_CHOICES.map(n => `<button type="button" class="mchip ${n === w.target ? 'on' : ''}" data-life="commit" data-n="${n}">${n}</button>`).join('')}</div>` : `<button type="button" class="ghost small" data-life="recommit" style="align-self:flex-start">Change this week's number</button>`}</div>`); }
   const back = motivate.comeback(S, now);
   if (back) top.push(`<div class="card stack" id="comebackCard"><span class="eyebrow">${esc(back.title)}</span><p style="margin:0">${esc(back.text)}</p><button type="button" class="cta" data-life="gotab" data-tab="train">${esc(back.cta)}</button></div>`);
-  // ----- Also working on (js/goals.js) -----
-  const gp2 = goalsMod.plan(S.profile, S, now);
-  if (goalsMod.askDue(S.profile, now)) top.push(alsoPicker(true));
-  else if (gp2.today.length) top.push(`<div class="card stack" id="alsoCard" style="gap:6px"><div class="card-head"><b>Also today</b><span class="muted small">${gp2.today.length - gp2.left} of ${gp2.today.length} done</span></div>${gp2.today.map(t => `<button type="button" class="lf-row also-row ${t.done ? 'done' : ''}" ${t.go ? `data-go="${t.go}"` : `data-life="gotab" data-tab="${t.tab}"`}><span><b>${t.done ? '✓ ' : ''}${esc(t.title)}</b><span class="muted small" style="display:block">${esc(t.done ? 'Done today.' : t.sub)}</span></span></button>`).join('')}</div>`);
+  // ----- Also working on (js/goals.js): asked in Me > Profile; today's small steps sit in Training -----
+  const gp2 = goalsMod.plan(S.profile, S, now), train = [top.shift()];
+  if (gp2.today.length) train.push(`<div class="card stack" id="alsoCard" style="gap:6px"><div class="card-head"><b>Also today</b><span class="muted small">${gp2.today.length - gp2.left} of ${gp2.today.length} done</span></div>${gp2.today.map(t => `<button type="button" class="lf-row also-row ${t.done ? 'done' : ''}" ${t.go ? `data-go="${t.go}"` : `data-life="gotab" data-tab="${t.tab}"`}><span><b>${t.done ? '✓ ' : ''}${esc(t.title)}</b><span class="muted small" style="display:block">${esc(t.done ? 'Done today.' : t.sub)}</span></span></button>`).join('')}</div>`);
   // ----- Heavier clients, hunger and diet breaks (js/heavier.js) -----
   const losing = N.effectiveGoal(S.profile, now) === 'lose'; // a held cut (under 18, pregnant, underweight) gets no hunger question or break offer
   if (losing) F2.dietSince ||= now; else F2.dietSince = null;
@@ -4855,15 +4873,16 @@ function renderLifeCards() {
   if (losing && !heavier.onBreak(S.profile, now) && heavier.hungerDue(hlog, { goal: 'lose', now })) cards.push(`<div class="card stack" id="hungerCard"><span class="eyebrow">Weekly check</span><p style="margin:0">${esc(heavier.HUNGER.ask)}</p><div class="chips-wrap">${heavier.HUNGER.choices.map(c => `<button type="button" class="mchip" data-life="hunger" data-n="${c.level}">${esc(c.label)}</button>`).join('')}</div></div>`);
   else if (hlog.length && OUT.dayKey(hlog[hlog.length - 1].at) === OUT.dayKey(now)) { const adv = heavier.hungerAdvice(hlog, { eased: F2.hungerEased || 0 }); if (adv) cards.push(`<div class="card stack" id="hungerReply"><span class="eyebrow">Hunger</span><p style="margin:0">${esc(adv.text)}</p>${adv.kind === 'ease' && !F2.hungerOffer ? `<div class="row" style="gap:8px"><button type="button" class="cta" data-life="hungeryes" data-n="${adv.delta}">Add ${adv.delta} kcal</button><button type="button" class="ghost" data-life="hungerno">Keep it as it is</button></div>` : ''}</div>`); }
   box.innerHTML = guideCard() + top.join('') + cards.join('');
+  const tw = $('#trainWeek'); if (tw) tw.innerHTML = train.join('');
 }
-// "Also working on": the picker (Today, once; and Me).
-function alsoPicker(asCard) {
+// "Also working on": the picker, in Me > Profile (it left Home on 2026-12-04: QK found it confusing there).
+function alsoPicker() {
   const mine = goalsMod.clean(S.profile.also || [], S.profile.goal), chips = goalsMod.ALSO.map(a => `<button type="button" class="mchip ${mine.includes(a.id) ? 'on' : ''}" data-life="also" data-id="${a.id}" aria-pressed="${mine.includes(a.id)}">${esc(a.label)}</button>`).join('');
-  return asCard ? `<div class="card stack" id="alsoAsk"><span class="eyebrow">More than one goal?</span><p style="margin:0">${esc(goalsMod.ASK)}</p><div class="chips-wrap">${chips}</div><button type="button" class="ghost small" data-life="alsodone" style="align-self:flex-start">${mine.length ? 'Done' : 'No, just my main goal'}</button></div>` : chips;
+  return chips;
 }
 function renderAlsoSettings() {
   const box = $('#pAlso'); if (!box) return;
-  box.innerHTML = alsoPicker(false);
+  box.innerHTML = alsoPicker();
   const fits = goalsMod.plan(S.profile, S).today.filter(t => t.fit).map(t => `<p class="muted small" style="margin:0"><b>${esc(t.title)}:</b> ${esc(t.fit)}</p>`).join('');
   $('#pAlsoFit').innerHTML = fits;
   const li = $('#pLowImpact'); if (li) { $('#pLowImpactWrap').hidden = heavier.tier(S.profile) == null; li.checked = heavier.lowImpactOn(S.profile); }
@@ -4876,8 +4895,7 @@ document.addEventListener('click', e => {
   if (act === 'commit') { const n = motivate.commit(S, +b.dataset.n, now); pickingWeek = false; persist(); renderToday(); return toast(`${n} sessions this week. I'll keep count.`); }
   if (act === 'recommit') { pickingWeek = true; return renderToday(); }
   if (act === 'gotab') { return document.querySelector(`.tabs [data-tab="${b.dataset.tab}"]`)?.click(); }
-  if (act === 'also') { S.profile.also = goalsMod.toggle(S.profile.also || [], b.dataset.id, S.profile.goal); if (!b.closest('#alsoAsk')) S.profile.alsoAsked = true; persist(); renderAlsoSettings(); return renderToday(); }
-  if (act === 'alsodone') { S.profile.alsoAsked = true; persist(); return renderToday(); }
+  if (act === 'also') { S.profile.also = goalsMod.toggle(S.profile.also || [], b.dataset.id, S.profile.goal); S.profile.alsoAsked = true; persist(); renderAlsoSettings(); return renderToday(); }
   if (act === 'hunger') { (F2.hunger ||= []).push({ at: now, level: +b.dataset.n }); F2.hunger = F2.hunger.slice(-60); F2.hungerOffer = null; persist(); return renderToday(); }
   if (act === 'hungeryes') { const d = Math.min(+b.dataset.n || 0, heavier.HUNGER_MAX - (F2.hungerEased || 0)); if (d > 0) { S.profile.kcalAdjust = (+S.profile.kcalAdjust || 0) + d; F2.hungerEased = (F2.hungerEased || 0) + d; } F2.hungerOffer = 'yes'; persist(); renderToday(); try { renderFood(); } catch {} return toast(`Added ${d} kcal a day.`); }
   if (act === 'hungerno') { F2.hungerOffer = 'no'; persist(); return renderToday(); }
@@ -5002,30 +5020,15 @@ function renderLiftFix(ex, reps, tally, drift) {
 const isAthlete = () => !!S.athlete || S.profile?.area === 'performance';
 const toolName = t => (t.querySelector('b')?.textContent || t.textContent || '').trim().slice(0, 40);
 const toolKey = t => t.dataset.go || t.id || toolName(t);
-/** Hide tools the person switched off; fold "More tools" for new people; athlete-only buttons for athletes only. */
-function applyToolPrefs() {
-  const P = (S.prefs ||= {}), hidden = P.hiddenTools || {}, more = $('#toolsMore'), tiles = $$('#body .tile');
-  const after = tiles.filter(t => more.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING);
-  // New people start with "More tools" folded; anyone who was here before keeps it open until they fold it.
-  const open = P.moreOpen ?? !S.profile?.startedAt;
-  for (const t of tiles) t.classList.toggle('tool-off', !!hidden[toolKey(t)] || (!open && after.includes(t))); // a class, so tools the app itself hides or shows (cycle tracking) are left alone
-  more.setAttribute('aria-expanded', String(open));
-  const n = after.filter(t => !t.hidden && !hidden[toolKey(t)]).length;
-  $('#toolsMoreHint').textContent = open ? 'Hide' : `Show ${n} more`;
-  more.hidden = !n;
-  const sb = $('#situationsBtn'); if (sb) sb.hidden = !isAthlete();
-  const box = $('#pTools');
-  if (box) box.innerHTML = tiles.filter(t => !t.hidden).map(t => `<label class="tool-toggle"><input type="checkbox" data-tooltoggle="${esc(toolKey(t))}" ${hidden[toolKey(t)] ? '' : 'checked'}><span>${esc(toolName(t))}</span></label>`).join('');
-}
-$('#toolsMore')?.addEventListener('click', () => { const P = (S.prefs ||= {}); P.moreOpen = !(P.moreOpen ?? !S.profile?.startedAt); persist(); applyToolPrefs(); });
-document.addEventListener('change', e => { const c = e.target.closest('[data-tooltoggle]'); if (!c) return; const P = (S.prefs ||= {}); (P.hiddenTools ||= {})[c.dataset.tooltoggle] = !c.checked; persist(); applyToolPrefs(); });
+/** Athlete-only buttons for athletes only. */
+function applyToolPrefs() { const sb = $('#situationsBtn'); if (sb) sb.hidden = !isAthlete(); }
 try { applyToolPrefs(); } catch {}
 
 /** Muhammad's first-day guide: three short steps on the Today screen, shown once to someone who has just signed up. */
 const GUIDE = [
-  { text: 'This is Today. Your workout, your food and one thing to do. Start here every day.', spot: '.tabs [data-tab="today"]' },
+  { text: 'This is Home. Your scores, how you feel, and today\'s training in one line. Start here every day.', spot: '.tabs [data-tab="today"]' },
   { text: 'This round button is me. Tap to type, hold to talk. Tell me what you ate, ask what to do, or ask where anything is.', spot: '#chatFab' },
-  { text: 'Everything else is behind the Tools button on this screen. Switch off what you don\'t use in your settings. That\'s all you need to know for now.', spot: '.quick-btn[data-go="body"]' },
+  { text: 'Every tool sits in its own tab at the bottom: Training, Nutrition, Longevity and Mind. That\'s all you need to know for now.', spot: '.tabs' },
 ];
 function guideCard() {
   const P = S.prefs || {}, st = S.profile?.startedAt;

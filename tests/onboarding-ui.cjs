@@ -36,7 +36,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       check('man: asked his age (for calories) but never the period question', await visible(p, '#aboutAge') && !(await visible(p, '#aboutPeriods')));
       await finish(p);
       const f = await flags(p);
-      check('man: lands on Today, with no cycle card and no cycle tile', (await screenOn(p)) === 'today' && !(await visible(p, '#homeCycle')) && (await p.$eval('#cycleTile', e => e.hidden)) && f.cycleTracking !== true, JSON.stringify(f));
+      check('man: lands on Today, with no cycle card and no cycle tile', (await screenOn(p)) === 'today' && !(await visible(p, '#homeCycle')) && (await p.$eval('#lgCycle', e => e.hidden)) && f.cycleTracking !== true, JSON.stringify(f));
       await p.reload(); await p.waitForTimeout(400);
       check('second launch: the questions are not asked again (returning users skip the sign-up)', !(await visible(p, '#aboutYou')) && !(await visible(p, '#welcome')));
       await c.close();

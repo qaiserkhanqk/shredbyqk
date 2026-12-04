@@ -20,7 +20,7 @@ const seeded = (seed = 1) => () => (seed = (seed * 16807) % 2147483647) / 214748
   check('copy: alertness check is called a measurement, not training', /measures; it does not train/.test(B.LAB.find(g => g.id === 'pvt').claim));
   const speed = B.LESSONS.find(l => l.id === 'speed').body.join(' ');
   check('copy: ACTIVE lesson says 65 and over, "linked to", and modelled on the trial task', /65 and over/.test(speed) && /linked to/.test(speed) && /modelled on/.test(speed));
-  check('copy: Speed Flash card says the evidence is in adults 65+', /65\+/.test(B.GAMES.find(g => g.id === 'speed').sub));
+  check('copy: no evidence or source lines on the game cards (QK, 2026-12-04)', B.GAMES.every(g => !/evidence|trial|stud(y|ies)|65\+/i.test(g.sub)));
   check('copy: sleep lesson no longer claims waste clearance', !/waste/.test(B.LESSONS.find(l => l.id === 'sleep').body.join(' ')) && /attention drops first/.test(B.LESSONS.find(l => l.id === 'sleep').body[0]));
   check('copy: stress quiz asks about calmer heart rhythms, not "fastest"', /linked to calmer heart rhythms/.test(B.LESSONS.find(l => l.id === 'stress').quiz.q));
 }

@@ -106,7 +106,7 @@ export function clashScore(trials) {
 }
 
 export const GAMES = [
-  { id: 'speed', name: 'Speed Flash', sub: 'Spot the car, find the star. The drill with long-term evidence (in adults 65+).', minutes: 4, proven: true },
+  { id: 'speed', name: 'Speed Flash', sub: 'Spot the car, find the star. Trains how fast you take things in.', minutes: 4, proven: true },
   { id: 'grid', name: 'Memory Grid', sub: 'Repeat the pattern. It grows each time you get it right.', minutes: 3 },
   { id: 'clash', name: 'Colour Clash', sub: 'Tap the ink, not the word. 45 seconds of focus.', minutes: 1 },
   { id: 'order', name: 'Verse Order', sub: 'Put the words of a verse you\'re learning back in order.', minutes: 2, quran: true },
@@ -455,7 +455,7 @@ export function lessonQueue(lessons = {}, now = Date.now()) {
    the result does not. A fast or slow alertness check never moves the score, because it is a measurement, and a
    slow morning after a short night should not be punished twice (the Sleep pillar already covers it). */
 const PILLARS = {
-  move: { name: 'Move', w: 0.3, fix: 'Train or do cardio three times this week. Exercise has the strongest evidence for brain health.' },
+  move: { name: 'Move', w: 0.3, fix: 'Train or do cardio three times this week. Exercise does the most for your brain.' },
   sleep: { name: 'Sleep', w: 0.2, fix: 'Aim for 7–9 hours with a fixed wake-up time.' },
   calm: { name: 'Calm', w: 0.15, fix: 'Three 5-minute Sukoon sessions this week.' },
   drill: { name: 'Speed & games', w: 0.2, fix: 'Three Speed Flash sessions this week.' },
@@ -497,7 +497,7 @@ export function brainNext(S, quranSets = [], now = Date.now()) {
   const doneToday = list => (list || []).some(x => dayKey(x.at) === today);
   const prog = speedProgram(B.drills, now), due = dueCards(B.quran, now).length;
   if (prog.due && !(B.drills || []).some(d => d.kind === 'speed' && dayKey(d.at) === today))
-    return { kind: 'speed', title: prog.phase === 'block' ? `Speed Flash · session ${prog.done + 1} of ${prog.of}` : `Booster · session ${prog.done + 1} of ${prog.of}`, sub: 'About 4 minutes. The drill with long-term evidence (in adults 65+).', cta: 'Start Speed Flash' };
+    return { kind: 'speed', title: prog.phase === 'block' ? `Speed Flash · session ${prog.done + 1} of ${prog.of}` : `Booster · session ${prog.done + 1} of ${prog.of}`, sub: 'About 4 minutes. Trains how fast you take things in.', cta: 'Start Speed Flash' };
   if (due) return { kind: 'quran', title: `Review ${due} verse${due === 1 ? '' : 's'}`, sub: 'Due today. Recite from memory, then check.', cta: 'Review now' };
   const { next } = lessonQueue(B.lessons, now);
   if (next && !Object.values(B.lessons || {}).some(l => l.read && dayKey(l.read) === today)) return { kind: 'lesson', id: next.id, title: next.title, sub: `A ${next.mins}-minute lesson.`, cta: 'Read' };

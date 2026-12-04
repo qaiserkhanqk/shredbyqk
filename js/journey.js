@@ -5,7 +5,6 @@
 //   4. About you (sex, age; periods for women 18+, js/onboarding.js)   5. Height and weight   6. Daily activity (steps)
 //   7. Your plan: training, food (calories, protein) and mind, the days, and an email to save it. Start.
 // Everyone gets training, food and mind; the focus only decides what comes first.
-// The area decides which tools are shown up front; every other tool stays on the "All tools" page.
 // Pure logic, no DOM: tested by tests/journey.test.mjs.
 
 /* ---------- Daily activity: step bands ---------- */
@@ -68,16 +67,6 @@ export const areaForFocus = focus => AREAS.find(a => a.focus === focus) || AREAS
 /** The training goal (S.profile.goal) an area sets when it has no goal question of its own. */
 export const AREA_GOAL = Object.freeze({ performance: 'athlete' });
 
-/* ---------- Which tools each area sees first ---------- */
-// Tool ids are the app's screen ids ([data-go=…]). The rest are on "All tools".
-export const TOOLS_FOR = Object.freeze({
-  physical: ['longevity', 'scan', 'fitage'],
-  mental: ['brain', 'calm', 'reader'],
-  rehab: ['rehab', 'gait', 'scan'],
-  performance: ['combine', 'lab', 'gait'],
-});
-export const toolsFor = areaId => TOOLS_FOR[areaId] || TOOLS_FOR.physical;
-
 /* ---------- Muhammad: "take me to…" ---------- */
 // A client asks where something is or how to do it; Muhammad answers with the steps and a button that opens it.
 // Checked on the phone before anything is sent, so it works offline. Order matters: the first match wins.
@@ -86,21 +75,21 @@ const PLACES = [
   ['reader', 'Quran reader', /\b(quran|qur'?an|surah|ayah|tilawat|recitation)\b|قرآن/i, 'Tap Mind at the bottom, then Quran.'],
   ['brain', 'Brain', /\b(brain|memory|focus games?|reaction|reflex|dimagh)\b/i, 'Tap Mind at the bottom. Start with the speed drill.'],
   ['calm', 'Calm', /\b(calm|breath(e|ing)?|relax|sleep|stress(ed)?|sukoon|dua)\b/i, 'Tap Mind at the bottom, then Calm now. Breathe along for a few minutes.'],
-  ['combine', 'Athlete Combine', /\b(combine|sprint|agility|5-0-5|jump test|vertical jump|speed test|athlete test)\b/i, 'Tap Training at the bottom, then the Performance lab.'],
-  ['lab', '3D Lab', /\b(3d|lab|biomechanic\w*|two cameras?|four cameras?|skeleton)\b/i, 'Tap Home, then All tools, then 3D Lab.'],
-  ['rehab', 'Rehab', /\b(rehab\w*|physio\w*|recovery plan)\b/i, 'Tap Home, then All tools, then Rehab. It asks a few safety questions first.'],
+  ['combine', 'Athlete Combine', /\b(combine|sprint|agility|5-0-5|jump test|vertical jump|speed test|athlete test)\b/i, 'Tap Training at the bottom, then Athlete Combine under Tools.'],
+  ['lab', '3D Lab', /\b(3d|lab|biomechanic\w*|two cameras?|four cameras?|skeleton)\b/i, 'Tap Training at the bottom, then 3D Lab under Tools.'],
+  ['rehab', 'Rehab', /\b(rehab\w*|physio\w*|recovery plan)\b/i, 'Tap Training at the bottom, then Rehab under Tools. It asks a few safety questions first.'],
   ['scan', 'Posture and body fat', /\b(posture|body ?fat|body scan)\b/i, 'Tap Longevity at the bottom, then Posture.'],
   ['vitals', 'Body check', /\b(heart rate|hrv|pulse|vitals|body check)\b/i, 'Tap Longevity at the bottom, then Heart and breathing.'],
   ['skin', 'Skin Log', /\b(skin|acne|breakouts?|sunscreen|spf|skincare|skin care)\b/i, 'Tap Longevity at the bottom, then Skin.'],
-  ['longevity', 'Longevity', /\b(longevity|healthspan|blood tests?|blood results?|lab results?|cholesterol|hba1c|vitamin d|sit and rise|one[- ]leg)\b/i, 'Tap Today, then All tools, then Longevity. Your checks, score and blood test log are there.'],
-  ['fitage', 'Fitness Age', /\b(fitness age|body age)\b/i, 'Tap Today, then All tools, then Fitness Age.'],
-  ['gait', 'Test how you move', /\b(gait|walking test|running test|how i (walk|run|move))\b/i, 'Tap Home, then All tools, then Test how you move.'],
+  ['longevity', 'Longevity', /\b(longevity|healthspan|blood tests?|blood results?|lab results?|cholesterol|hba1c|vitamin d|sit and rise|one[- ]leg)\b/i, 'Tap Longevity at the bottom. Your checks, score and blood test log are there.'],
+  ['fitage', 'Fitness Age', /\b(fitness age|body age)\b/i, 'Tap Longevity at the bottom, then Fitness age.'],
+  ['gait', 'Test how you move', /\b(gait|walking test|running test|how i (walk|run|move))\b/i, 'Tap Training at the bottom, then Test how you move under Tools.'],
   ['cycle', 'Cycle', /\b(period|cycle tracking|menstrua\w*|ovulat\w*)\b/i, 'Tap Longevity at the bottom, then Your cycle. If you don\'t see it, turn on period tracking in Me (the round button at the top), then Profile.'],
   ['board', 'Leaderboard', /\b(leaderboard|rank(ing)?|points)\b/i, 'Tap Me (the round button at the top), then Leaderboard.'],
   ['report', 'Weekly report', /\b(weekly report|week in review|report)\b/i, 'Tap Me (the round button at the top), then Your week in review.'],
   ['progress', 'Me', /\b(progress|my weight|weigh[- ]?in|profile|settings?|my name|my details|units?)\b/i, 'Tap Me, the round button at the top of Home.'],
   ['train', 'Train', /\b(workouts?|train(ing)?|program(me)?|exercises?|gym|session|sets?|reps?|form check|camera)\b/i, 'Tap Training at the bottom, then Start workout.'],
-  ['body', 'All tools', /\b(all tools|tools|features|what can (you|this app|the app) do)\b/i, 'Tap Home, then All tools.'],
+  ['today', 'Home', /\b(all tools|tools|features|what can (you|this app|the app) do)\b/i, 'Every tool sits in its tab at the bottom: Training, Nutrition, Longevity and Mind. Home shows your scores and today in one line.'],
 ];
 // Only when they're asking to go somewhere or how to do something; a normal chat message goes to Muhammad as usual.
 // Urdu script and Hindi (Devanagari): place words and "where / how / open", checked without \b.

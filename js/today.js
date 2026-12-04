@@ -1,6 +1,6 @@
 // "Your next step": the one thing Today shows. Pure function, unit tested.
 // The rule: never make the client choose between several things. Pick the single most useful action now,
-// explain why in one line, and keep everything else one tap away under Tools.
+// explain why in one line, and keep everything else one tap away in its tab.
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 

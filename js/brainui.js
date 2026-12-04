@@ -116,13 +116,23 @@ export async function renderBrain() {
     edge: g => `Last: ${g.hits} hits, ${g.centrePct ?? '–'}% of stars`, timing: g => `Last: off by ${g.meanAbs} ms`, nback: g => `Last: ${g.n}-back, ${g.net} of 100` };
   const pvtNow = B.pvtDue(b.games, now);
   const labTile = g => { const l = lastOf(g.id); return `<button type="button" class="tile lab-tile" data-brain="${g.id}"><span class="tile-ic" style="color:var(--z1)">${LAB_IC[g.id]}</span><span><b>${esc(g.name)}${g.id === 'pvt' && pvtNow ? ' · <em style="font-style:normal;color:var(--z1);font-size:.8rem">good time for it</em>' : ''}</b><span>${esc(g.sub)} ${g.minutes} min.${l ? ` <strong>${esc(labLast[g.id](l))}.</strong>` : ''}</span></span></button>`; };
-  const card = g => `<button type="button" class="game-card g-${g.id}" data-brain="${g.id}"><span class="game-ic">${GAME_IC[g.id]}</span><b>${esc(g.name)}</b><span class="small">${esc(g.sub)}</span><span class="game-best">${esc(gameBest[g.id])}${g.proven ? ' · <em>evidence</em>' : ''}</span></button>`;
+  const card = g => `<button type="button" class="game-card g-${g.id}" data-brain="${g.id}"><span class="game-ic">${GAME_IC[g.id]}</span><b>${esc(g.name)}</b><span class="small">${esc(g.sub)}</span><span class="game-best">${esc(gameBest[g.id])}</span></button>`;
   el.innerHTML = `
+    <!-- Mind screen order (QK, 2026-12-04): Brain score, Mind tools, then the brain step and games; Learn your brain last. -->
     <div class="card brain-score ${bd.id}">
       <div class="bs-top">${ring(sc.score, bd.id)}<div><span class="eyebrow">Brain score · last 7 days</span><b class="bs-band">${esc(sc.score == null ? 'Not started' : bd.label)}</b><p class="small muted" style="margin:4px 0 0">${esc(sc.fix)}</p></div></div>
       <div class="bs-pills">${['move', 'sleep', 'calm', 'drill', 'learn'].map(pill).join('')}</div>
       <p class="muted small" style="margin:0">Scores habits, not game points. Exercise counts most.</p>
     </div>
+    <div id="mindTools" class="stack"><div class="card-head" style="padding:0 4px"><b>Mind tools</b><span class="muted small">small skills, a minute or two</span></div>
+      <button type="button" class="tile" data-brain="worry"><span class="tile-ic">${LAB_IC.worry}</span><span><b>Worry time</b><span id="worryLine">${esc(worryLine(now))}</span></span></button>
+      <button type="button" class="tile" data-brain="ground"><span class="tile-ic">${LAB_IC.ground}</span><span><b>1-minute grounding</b><span>5-4-3-2-1: a simple attention reset, one sense at a time.</span></span></button>
+      <button type="button" class="tile" data-brain="gratitude"><span class="tile-ic">🙏</span><span><b>Three good things</b><span id="gratLine">${esc(RF.summary(ctx.S.reflect, now).gratitude)}</span></span></button>
+      <button type="button" class="tile" data-brain="journal"><span class="tile-ic">📓</span><span><b>Journal</b><span>${esc(RF.summary(ctx.S.reflect, now).journal)}</span></span></button>
+      <button type="button" class="tile" data-brain="imagery"><span class="tile-ic">🎯</span><span><b>Visualise</b><span>${esc(RF.summary(ctx.S.reflect, now).imagery)}</span></span></button></div>
+    <button type="button" class="tile quran-tile" data-brain="quran"><span class="tile-ic quran-ic">${QURAN_IC}</span><span><b>Quran memory</b><span>${due ? `<strong>${due} verse${due === 1 ? '' : 's'} to review today.</strong> ` : ''}${learning.length ? `Learning ${learning.length} surah${learning.length === 1 ? '' : 's'}, ${learning.reduce((a, x) => a + x.p.memorised, 0)} verses memorised.` : 'Learn short surahs and Ayat al-Kursi: listen, fade the words, recite, review.'}</span></span></button>
+    <button type="button" class="tile" data-go="reader"><span class="tile-ic quran-ic">${QURAN_IC}</span><span><b>Read the Quran</b><span>All 114 surahs with translation and recitation.${ctx.S.reader?.last ? ` Continue: ${esc(ctx.S.reader.last.name)} ${ctx.S.reader.last.a}.` : ''}</span></span></button>
+    <button type="button" class="tile" data-go="calm"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><span><b>Calm: Sukoon</b><span>Slow breathing, a recitation and a dua. Stress is what steals your focus.</span></span></button>
     <div class="card stack next-brain">
       <span class="eyebrow">Your brain step today</span>
       <h2 class="display h2" style="margin:0">${esc(nx.title)}</h2>
@@ -140,31 +150,10 @@ export async function renderBrain() {
       <div class="game-grid">${B.GAMES.filter(g => g.reflex).map(g => card(g)).join('')}</div></div>
     <details class="card fold" id="labFold"><summary><b>Reaction and attention lab</b> <span class="muted small">${B.LAB.length} tasks</span></summary>
       <div id="labGames" class="stack" style="margin-top:10px">${B.LAB.map(labTile).join('')}</div></details>
-    <div id="sportReact" class="stack" ${ctx.S.athlete || ctx.S.profile?.area === 'performance' ? '' : 'hidden'}><div class="card-head" style="padding:0 4px"><b>React faster in your sport</b><span class="muted small">the part that carries over</span></div>
-      <button type="button" class="tile" data-brain="drills"><span class="tile-ic">⚡</span><span><b>On-field reaction drills</b><span>${ctx.S.athlete?.sport ? 'Picked for your sport. A partner or a ball gives the signal.' : 'With a partner or a ball. Choose your sport in Train for your own list.'}</span></span></button>
-      ${RP.clipsFor(ctx.S.athlete?.sport || '').length ? `<button type="button" class="tile" data-brain="readplay"><span class="tile-ic">🎬</span><span><b>Read the play</b><span>The clip stops before the key moment. Where is it going?</span></span></button>` : ''}</div>
-    <div id="mindTools" class="stack"><div class="card-head" style="padding:0 4px"><b>Mind tools</b><span class="muted small">small skills, a minute or two</span></div>
-      <button type="button" class="tile" data-brain="worry"><span class="tile-ic">${LAB_IC.worry}</span><span><b>Worry time</b><span id="worryLine">${esc(worryLine(now))}</span></span></button>
-      <button type="button" class="tile" data-brain="ground"><span class="tile-ic">${LAB_IC.ground}</span><span><b>1-minute grounding</b><span>5-4-3-2-1: a simple attention reset, one sense at a time.</span></span></button>
-      <button type="button" class="tile" data-brain="gratitude"><span class="tile-ic">🙏</span><span><b>Three good things</b><span id="gratLine">${esc(RF.summary(ctx.S.reflect, now).gratitude)}</span></span></button>
-      <button type="button" class="tile" data-brain="journal"><span class="tile-ic">📓</span><span><b>Journal</b><span>${esc(RF.summary(ctx.S.reflect, now).journal)}</span></span></button>
-      <button type="button" class="tile" data-brain="imagery"><span class="tile-ic">🎯</span><span><b>Visualise</b><span>${esc(RF.summary(ctx.S.reflect, now).imagery)}</span></span></button></div>
-    <button type="button" class="tile quran-tile" data-brain="quran"><span class="tile-ic quran-ic">${QURAN_IC}</span><span><b>Quran memory</b><span>${due ? `<strong>${due} verse${due === 1 ? '' : 's'} to review today.</strong> ` : ''}${learning.length ? `Learning ${learning.length} surah${learning.length === 1 ? '' : 's'}, ${learning.reduce((a, x) => a + x.p.memorised, 0)} verses memorised.` : 'Learn short surahs and Ayat al-Kursi: listen, fade the words, recite, review.'}</span></span></button>
-    <button type="button" class="tile" data-go="reader"><span class="tile-ic quran-ic">${QURAN_IC}</span><span><b>Read the Quran</b><span>All 114 surahs with translation and recitation.${ctx.S.reader?.last ? ` Continue: ${esc(ctx.S.reader.last.name)} ${ctx.S.reader.last.a}.` : ''}</span></span></button>
-    <button type="button" class="tile" data-go="calm"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><span><b>Calm: Sukoon</b><span>Slow breathing, a recitation and a dua. Stress is what steals your focus.</span></span></button>
     ${lq.recall.length ? `<div class="card stack recall"><span class="eyebrow">Quick recall</span><p style="margin:0">Remember <b>${esc(lq.recall[0].title.toLowerCase())}</b>? Answering from memory makes it stick.</p><button class="ghost" type="button" data-brain="recall:${lq.recall[0].id}">Answer one question</button></div>` : ''}
     <details class="card fold" id="lessonFold"><summary><b>Learn your brain</b> <span class="muted small">${lq.read} of ${B.LESSONS.length} read</span></summary>
       <div class="list" style="margin-top:10px">${B.LESSONS.map((l, i) => `<button type="button" class="row lesson-row ${b.lessons[l.id] ? 'read' : ''} ${lq.next?.id === l.id ? 'next' : ''}" data-brain="lesson:${l.id}"><span class="ln num">${b.lessons[l.id] ? '✓' : i + 1}</span><div><b>${esc(l.title)}</b></div><span class="r">${l.mins} min</span></button>`).join('')}</div></details>
-    <details class="card"><summary><b>What's proven, and what isn't</b></summary><div class="stack small" style="margin-top:10px">
-      <p style="margin:0"><b>Strongest:</b> regular exercise, good sleep, treating hearing loss, blood pressure and cholesterol, not smoking, and staying social. The Lancet Commission (2024) links 14 such factors to about 45% of dementia cases.</p>
-      <p style="margin:0"><b>Speed Flash:</b> modelled on the speed training in the ACTIVE trial of adults 65 and over, where 10 sessions plus boosters were linked to about 25% fewer dementia diagnoses 20 years later. The trial did not test younger adults. Speed Flash is our own version, not the study's software.</p>
-      <p style="margin:0"><b>Memory Grid and Colour Clash:</b> fun focus and memory games. Like most brain games, they mainly make you better at the game.</p>
-      <p style="margin:0"><b>Reflex games:</b> racing drivers train on light boards like the Batak and react to start lights; object-tracking drills like NeuroTracker are sold to athletes. Reaction drills make you faster at reaction drills; studies don't show object tracking carries over to sport. Play them for fun and focus, not as a promise.</p>
-      <p style="margin:0"><b>Reaction and attention lab:</b> the alertness check is a short version of a test sleep researchers use; it measures how alert you are today and is sensitive to sleep loss. Go / no-go, choice reaction, edge lights, time to contact and n-back each train that one task. Studies of n-back show people get better at n-back, not at thinking in general.</p>
-      <p style="margin:0"><b>Mind tools:</b> worry time has small support from a pooled analysis of 7 trials (it may help people worry less; no long-term data). The 5-4-3-2-1 grounding exercise has not been tested on its own, so we make no claim for it.</p>
-      <p style="margin:0"><b>Quran memory:</b> uses spaced review, the most reliable way to remember anything long-term, and the way huffaz have always worked.</p>
-      <p style="margin:0">None of this diagnoses or treats any condition. If you're worried about your memory, see a doctor.</p>
-    </div></details>`;
+    <p class="muted small" style="margin:0 4px">None of this diagnoses or treats any condition. If you're worried about your memory or your mood, see a doctor.</p>`;
 }
 
 function doNext() {

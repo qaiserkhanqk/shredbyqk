@@ -54,6 +54,6 @@ async function finishSignUp(p, { tap = 'click' } = {}) {
 async function openCycle(p, { tap = 'click' } = {}) {
   await finishSignUp(p, { tap });
   if (await p.isVisible('.tabs [data-tab=cycle]').catch(() => false)) await p[tap]('.tabs [data-tab=cycle]');
-  else { await p[tap]('.tabs [data-tab=today]'); await p[tap]('#today [data-go=body]'); await p.evaluate(() => { const m = document.querySelector('#toolsMore'); if (m && m.getAttribute('aria-expanded') === 'false') m.click(); }); await p[tap]('#body [data-go=cycle]'); }
+  else { await p[tap]('.tabs [data-tab=longevity]'); await p[tap]('#lgCycle'); } // the cycle lives in Longevity (no All tools page since 2026-12-04)
 }
 module.exports = { launch, chosen, NAMES, finishSignUp, openCycle };

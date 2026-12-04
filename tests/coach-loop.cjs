@@ -18,7 +18,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const set = async fn => { await p.evaluate(fn); await p.evaluate(() => { const S = window.__shred.S; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); await p.reload(); await p.waitForTimeout(700); };
   const noSide = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 
-  // The weekly number: never asked, their usual one, changeable
+  // The weekly number: never asked, their usual one, changeable. It sits in Training, under the programme (2026-12-04).
+  await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(300);
   check('a new client is NOT asked for a number: the week card uses their usual one', !(await has('#commitCard')) && /This week: 0 of \d/.test(await text('#weekCard')) && /usual number/i.test(await text('#weekCard')), await text('#weekCard'));
   await p.click('#weekCard [data-life=recommit]'); await p.waitForTimeout(300);
   check('"Change this week\'s number" opens the choices in the same card', await has('#weekPick [data-n="4"]'));
@@ -29,16 +30,19 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('a session today counts: "1 of 3", no comeback card', /This week: 1 of 3/.test(await text('#weekCard')) && !(await has('#comebackCard')), await text('#weekCard'));
   await set(() => { const S = window.__shred.S, now = Date.now(); S.sessions = Array.from({ length: 6 }, (_, i) => ({ at: now - (8 + i * 2) * 864e5, ex: 'squat', kg: 60, reps: 5, good: 5 })); });
   check('8 days off: "A week off", 10 minutes, their own session count, a button to Train', /A week off/i.test(await text('#comebackCard')) && /10 minutes/.test(await text('#comebackCard')) && /6 sessions behind you/.test(await text('#comebackCard')), await text('#comebackCard'));
+  await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
   await p.click('#comebackCard [data-life=gotab]'); await p.waitForTimeout(400);
   check('…the button opens Train', await p.evaluate(() => document.querySelector('.tabs [data-tab=train]')?.classList.contains('active') || document.querySelector('#train')?.offsetParent !== null));
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
 
   // Extra goals
   await set(() => { const S = window.__shred.S; S.profile.startedAt = Date.now() - 3 * 864e5; S.profile.alsoAsked = false; S.profile.also = []; S.sessions = [{ at: Date.now() - 3600e3, ex: 'squat', kg: 60, reps: 5, good: 5 }]; });
-  check('a few days in, the client is asked about other goals', /Working on anything else/.test(await text('#alsoAsk')));
-  await p.click('#alsoAsk [data-id=mind]'); await p.waitForTimeout(250); await p.click('#alsoAsk [data-id=rehab]'); await p.waitForTimeout(250);
-  check('…the picker stays open while choosing and shows both picked', (await p.evaluate(() => [...document.querySelectorAll('#alsoAsk .mchip.on')].map(x => x.dataset.id).join())) === 'mind,rehab');
-  await p.click('#alsoAsk [data-life=alsodone]'); await p.waitForTimeout(300);
+  // "More than one goal?" left Home (QK, 2026-12-04): it is picked in Me > Profile; "Also today" sits in Training.
+  check('Home no longer asks about other goals', !(await has('#alsoAsk')) && !(await has('#today #alsoCard')));
+  await p.click('#meBtn'); await p.waitForTimeout(300);
+  await p.$eval('#pAlso [data-id=mind]', el => { for (let d = el.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; el.click(); }); await p.waitForTimeout(250);
+  await p.$eval('#pAlso [data-id=rehab]', el => el.click()); await p.waitForTimeout(250);
+  check('…Me > Profile picks them and shows both picked', (await p.evaluate(() => [...document.querySelectorAll('#pAlso .mchip.on')].map(x => x.dataset.id).join())) === 'mind,rehab');
   check('…then "Also today" lists one small step for each: calm and rehab', /Also today/.test(await text('#alsoCard')) && /5 minutes of calm/.test(await text('#alsoCard')) && /rehab/i.test(await text('#alsoCard')) && /0 of 2 done/.test(await text('#alsoCard')), await text('#alsoCard'));
   await set(() => { const S = window.__shred.S; (S.calm ||= []).push({ at: Date.now() - 60e3, kind: 'breath', minutes: 5 }); });
   check('a calm session today ticks its step: "1 of 2 done"', /1 of 2 done/.test(await text('#alsoCard')), await text('#alsoCard'));
