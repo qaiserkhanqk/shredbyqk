@@ -3040,11 +3040,9 @@ $('#viewport').addEventListener('click', e => {
 function renderPostureCard() {
   const el = $('#homePosture'); if (!el) return;
   const P = S.posture, today = new Date().toISOString().slice(0, 10);
-  if (!P) { // no check yet: one quiet card until they do it
-    el.hidden = false;
-    el.innerHTML = `<span class="eyebrow">Posture</span><b>Check how you stand</b><span class="muted small">Two photos. 1 minute.</span><button class="ghost" type="button" data-go="scan">Start</button>`;
-    return;
-  }
+  // Posture lives on Training (QK, 2026-12-04): the "Check how you stand" tile starts it; this card is the daily fix after.
+  $('#postureTile') && ($('#postureTile').querySelector('b').textContent = P ? 'Check how you stand again' : 'Check how you stand');
+  if (!P) { el.hidden = true; return; }
   // Shoulders and hips both uneven: only the physio line, no routine (compliance review 2026-12-03: exercises for a
   // possible spine curve read as treatment).
   if (P.physio) { el.hidden = false; el.innerHTML = `<span class="eyebrow">Posture</span><b>Shoulders and hips both look uneven</b><span class="muted small">A camera can't tell why. A physio can check it.</span><button class="linkbtn" type="button" data-go="scan">Retake check</button>`; return; }
@@ -5155,7 +5153,9 @@ function renderLiftFix(ex, reps, tally, drift) {
 }
 
 /* ---------- A calm first impression: show less, guide once ---------- */
-const isAthlete = () => !!S.athlete || S.profile?.area === 'performance';
+// An athlete: signed up for performance, or running a sport programme now. A sport picked once and then left for
+// a gym programme (Mass Monster, fat loss) no longer counts, so that lifter sees no sport tools. (QK, 2026-12-04)
+const isAthlete = () => S.profile?.area === 'performance' || (S.program ? !!activeProgram()?.athlete : !!S.athlete);
 const toolName = t => (t.querySelector('b')?.textContent || t.textContent || '').trim().slice(0, 40);
 const toolKey = t => t.dataset.go || t.id || toolName(t);
 /** Athlete-only buttons for athletes only. */

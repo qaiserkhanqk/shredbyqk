@@ -54,11 +54,11 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       check('posture: offered at sign-up', await p.isVisible('#obPosture'));
       await p.click('#obPostureGo'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(1200);
       check('posture: "check" opens the posture camera check after sign-up', (await screenOn(p)) === 'scan', await screenOn(p));
-      await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
-      check('posture: until it is done, Home shows one small card to start it', await p.isVisible('#homePosture') && /Check how you stand/.test(await p.textContent('#homePosture')));
+      await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(300);
+      check('posture: a Training tool, not a Home card (QK, 2026-12-04)', await p.isVisible('#postureTile') && /Check how you stand/.test(await p.textContent('#postureTile')) && !(await p.isVisible('#homePosture')));
       await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.posture = { at: Date.now(), findings: ['Rounded shoulders / upper-back lean'], routine: [['bandPullApart', '2×15'], ['proneThoracicExt', '2×10']], physio: false, done: [] }; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
-      await p.reload(); await p.waitForTimeout(800); await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
-      check('posture: after the check, Home shows the daily fix', /Posture routine/.test(await p.textContent('#homePosture')) && /Band Pull-apart/.test(await p.textContent('#homePosture')));
+      await p.reload(); await p.waitForTimeout(800); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(300);
+      check('posture: after the check, Training shows the daily fix', /Posture routine/.test(await p.textContent('#homePosture')) && /Band Pull-apart/.test(await p.textContent('#homePosture')));
       await p.click('#postureDone'); await p.waitForTimeout(200);
       check('posture: "Done today" is saved', /Done today/.test(await p.textContent('#homePosture')) && (await S(p)).posture.done.length === 1);
       await c.close(); }
@@ -77,8 +77,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // Five tabs, Me on Home.
     { const { c, p } = await fresh();
       await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=lose]'); await finish(p);
-      await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(200); /* today's workout card lives in Training (2026-12-04) */ if (!(await p.$eval('#todayDetails', d => d.open))) await p.click('#todayDetails summary'); await p.waitForTimeout(300);
-      const todayTxt = await p.evaluate(() => document.querySelector('#todayDetails')?.textContent || '');
+      await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(200); /* today's exercises are in the workout overview (Start on Training, 2026-12-04) */
+      const todayTxt = await p.evaluate(() => { window.__shred.openOverview(); const t = document.querySelector('#rsheetBody')?.textContent || ''; document.querySelector('#rsheetBack').click(); return t; });
       check('fat loss: today\'s workout ends with 20 min easy cardio', /Easy Cardio · 20 min/.test(todayTxt), todayTxt.slice(0, 300));
       const tabs = await p.$$eval('.tabs button:not([hidden])', bs => bs.map(b => b.textContent.trim()));
       check('five tabs: Training, Nutrition, Home, Longevity, Mind', tabs.join() === 'Training,Nutrition,Home,Longevity,Mind', tabs.join());

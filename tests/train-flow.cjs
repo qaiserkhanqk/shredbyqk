@@ -76,6 +76,11 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const s = await S();
   check('…the rating and the note are saved for QK', s.feels?.slice(-1)[0]?.rating === 'right' && /shoulder/.test(s.workoutNotes?.slice(-1)[0]?.text || ''), JSON.stringify({ f: s.feels, n: s.workoutNotes }));
   check('…the workout is closed: no Continue, and no second sheet afterwards', s.wl?.done === true && !/Continue/.test(await text('#nextBtn')) && await p.evaluate(() => document.querySelector('#rsheet').hidden));
+  // A sport picked once, then a gym programme: no sport tools on Training (QK, 2026-12-04).
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.athlete = { sport: 'cricket', role: 'fast', phase: 'off', season: { start: Date.now() } }; if (S.profile.area === 'performance') S.profile.area = 'physical'; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  check('a gym programme hides the Performance lab, even after a sport was picked once', !(await vis('#athleteTools')) && !(await vis('#situationsBtn')));
+  check('Training tools: map my body, test how you move, check how you stand', await vis('#bodyMapTile') && await vis('#train [data-go=gait]') && await vis('#postureTile'));
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(fails ? `train-flow: ${fails} FAILED` : 'train-flow: all pass'); process.exit(fails ? 1 : 0);
