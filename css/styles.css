@@ -1573,6 +1573,8 @@ button.season-block.peek { outline: 2px solid rgba(var(--glow-rgb), .7); outline
 select, input, textarea { max-width: 100%; min-width: 0; }
 .field select { width: 100%; text-overflow: ellipsis; }
 .screen { overflow-x: clip; }
+/* The QK ring on Home reaches 5 px past the orb, about 10 px while QK talks: keep it inside the clipped screen (QK, 2026-12-04). */
+.hero .orb-slot { margin-inline-start: 8px; }
 .stack > *, .card > * { min-width: 0; }
 
 /* Name and lettering (QK, 2026-12-02, from his Looka design): HEALTH – HUMAN PERFORMANCE LAB, a semi-condensed sans
