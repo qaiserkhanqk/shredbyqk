@@ -104,3 +104,9 @@ building (kept out of the repo); the phone must trust the developer profile once
 
 **Both:** Apple and Google require a privacy policy that says how step data is used. The lawyer should cover it.
 Check a day's count against the Health / Fit app before release.
+
+## Overnight data from bands and rings (Apple Health / Health Connect)
+
+`HealthPlugin.swift` (iPhone, already in the Xcode project and registered) and `HealthPlugin.kt` (Android, not yet
+compiled) read resting heart rate, HRV, breathing rate, sleep and wrist temperature. What it does, the App Store text,
+and the on-phone checks: `docs/health-integration.md`.
