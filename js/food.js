@@ -51,7 +51,7 @@ function throttled(fn, ms = 160) {
   };
 }
 const sugThrottled = throttled(() => renderSuggestions(), 180);
-let mealPending = null, aiExtra = null, pendingPhoto = null; // parsed sentence waiting for "Add all"
+let mealPending = null, aiExtra = null, pendingPhoto = null, mealEdit = { q: null, items: {} }; // mealEdit: servings changed on the card, by row // parsed sentence waiting for "Add all"
 // A meal read from a sentence but not added yet stays on screen while they search for something it missed (QK's phone,
 // 2026-11-30: searched one missing food, tapped it, and the other six were gone).
 let heldMeal = null;
@@ -135,9 +135,11 @@ export function initFood(c) {
       $('#foodSearch').value = ''; renderResults(); renderFood(); ctx.toast(n && a ? 'Swapped' : n > 1 ? `Took out ${n} items` : n ? 'Taken out' : 'Added');
       return;
     }
+    const mst = e.target.closest('[data-mealstep]'); if (mst) { const [i, d] = mst.dataset.mealstep.split(':'); return mealStep(+i, +d); }
+    const med = e.target.closest('[data-mealedit]'); if (med) return mealEditFull(+med.dataset.mealedit);
     if (e.target.closest('#mealAddAll') && mealPending) {
       mealPending.forEach(it => addEntry(it.ref, it.opts, 'text', { name: it.name !== N.DISH[it.ref.id]?.name ? it.name : null, official: it.official }));
-      mealPending = null; heldMeal = null; $('#foodSearch').value = ''; renderResults(); renderFood(); ctx.toast('Meal added');
+      mealPending = null; heldMeal = null; mealEdit = { q: null, items: {} }; $('#foodSearch').value = ''; renderResults(); renderFood(); ctx.toast('Meal added');
     }
     if (e.target.closest('#heldAdd') && heldMeal) {
       heldMeal.items.forEach(it => addEntry(it.ref, it.opts, 'text', { name: it.name !== N.DISH[it.ref.id]?.name ? it.name : null, official: it.official }));
@@ -544,11 +546,16 @@ function renderResults() {
       const people = sharedCount(q);
       mealPending = splitShared([...m.items, ...extra].map(it => ({ ...it, opts: { ...defaultOpts(it.ref), ...it.opts } })), people);
       mealPending.people = people;
+      // Changes made on the card (− / + or the full food sheet) survive the card being redrawn.
+      if (mealEdit.q !== q) mealEdit = { q, items: {} };
+      mealPending.forEach((it, i) => { const ed = mealEdit.items[i]; if (ed) { if (ed.ref) it.ref = ed.ref; it.opts = { ...it.opts, ...ed.opts }; if (ed.name !== undefined) it.name = ed.name || N.lookup(it.ref)?.name || it.name; } });
       heldMeal = { q, items: mealPending };
       const kc = it => it.official ? it.official.kcal * (it.opts.servings || 1) / (it.official.base || 1) : N.estimate(it.ref, it.opts).kcal;
       const tot = mealPending.reduce((a, it) => a + kc(it), 0);
       mealCard = `<div class="meal-card"><span class="eyebrow">${tr('Log this meal')}</span>
-        <div class="list">${mealPending.map(it => `<div class="row"><div><b>${esc(it.name)}</b><div class="muted small">${esc(N.serveLabel(N.DISH[it.ref.id], it.opts.servings))}</div></div><span class="r data">${fmt(kc(it))}</span></div>`).join('')}</div>
+        <p class="muted small" style="margin:0">${tr('Tap a food to change it, or use − and + for the amount.')}</p>
+        <div class="list">${mealPending.map((it, i) => `<div class="row meal-item"><button type="button" class="food-hit" data-mealedit="${i}" aria-label="Change ${esc(it.name)}"><div><b>${esc(it.name)}</b><div class="muted small">${esc(amountLabel(it))}</div></div></button>
+          <span class="meal-step"><button type="button" class="ql-step" data-mealstep="${i}:-1" aria-label="Less ${esc(it.name)}">−</button><span class="r data">${fmt(kc(it))}</span><button type="button" class="ql-step" data-mealstep="${i}:1" aria-label="More ${esc(it.name)}">+</button></span></div>`).join('')}</div>
         ${mealPending.people > 1 ? `<p class="muted small" style="margin:0">Shared by ${mealPending.people}: dishes from the pot are divided by ${mealPending.people}; rotis and pieces you counted are yours.</p>` : ''}
         ${m.unknown.length ? `<p class="muted small" style="margin:0">Didn’t catch: ${m.unknown.map(esc).join(', ')}${PHOTO_CONFIG.endpoint ? ` · <button type="button" class="linkbtn" id="mealAskAI">Ask QK’s AI</button>` : ''}</p>` : ''}
         <button type="button" class="cta" id="mealAddAll">${tr('Add all')} · ${fmt(tot)} kcal</button></div>`;
@@ -586,6 +593,34 @@ function renderResults() {
   if (!mealCard && heldMeal && heldMeal.q !== q && heldMeal.items.length) mealCard = heldCard();
   box.innerHTML = mealCard + `${rows ? `<div class="list">${rows}</div>` : mealCard ? '' : `<p class="muted small" style="margin:0">No match for “${esc(q)}”. Try the Urdu or Hindi name, or the main ingredient.</p>`}
     <button type="button" class="ghost full add-place" id="addPlaceBtn">+ Add a place or menu item</button>`;
+}
+
+/* ---------- Changing one food on the "Log this meal" card ---------- */
+// What the amount reads as: "2 roti", "1 plate", "150 g".
+function amountLabel(it) {
+  if (it.opts.grams != null && !it.opts.servings) return `${r0(it.opts.grams)} g`;
+  const hit = N.lookup(it.ref);
+  return it.ref.t === 'dish' && hit ? N.serveLabel(hit.food, it.opts.servings || 1) : `${N.fmtN(it.opts.servings || 1)} × ${hit?.food?.[7] || hit?.food?.servingLabel || 'serving'}`;
+}
+// Step: counted foods (roti, kebab, egg) go up by one; plates and bowls by a half; grams by 25 g.
+function mealStep(i, dir) {
+  const it = mealPending?.[i]; if (!it) return;
+  const ed = (mealEdit.items[i] ||= { opts: {} });
+  if (it.opts.grams != null && !it.opts.servings) { ed.opts.grams = Math.max(25, (it.opts.grams || 100) + dir * 25); }
+  else {
+    const cur = it.opts.servings || 1, whole = Number.isInteger(cur) && cur >= 1 && /roti|naan|paratha|kebab|egg|anda|piece|slice|samosa|pakora|tikka|boti/i.test(it.name + ' ' + (it.ref.id || ''));
+    const step = whole ? 1 : 0.5, next = Math.round((cur + dir * step) * 2) / 2;
+    if (next <= 0) return ctx.toast(`${it.name}: tap Discard or say it again without it to leave it out.`);
+    ed.opts.servings = next;
+  }
+  renderResults();
+}
+function mealEditFull(i) {
+  const it = mealPending?.[i]; if (!it || !N.lookup(it.ref)) return;
+  openSheet(it.ref, it.opts, (o, ref, extra) => {
+    mealEdit.items[i] = { ref, opts: { ...o }, name: ref.id !== it.ref.id ? null : (extra.name ?? undefined) };
+    renderResults();
+  }, 'Done', { name: it.name !== N.lookup(it.ref)?.name ? it.name : null, official: it.official });
 }
 
 /* ---------- Sheet ---------- */

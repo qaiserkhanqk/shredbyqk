@@ -1570,8 +1570,7 @@ body.ex-open #exArea, body.unfold #exArea { display: block; }
 input[type="file"] { color: var(--text-2); }
 input[type="file"]::file-selector-button { margin-right: 10px; border: 1px solid var(--line); background: var(--surface-3); color: var(--text); border-radius: 999px; padding: 6px 12px; font: 600 .8rem var(--f-body); cursor: pointer; }
 
-/* ===================== Premium finish (2026-12-04) =====================
-   Modelled on the Oura app (QK's pick, after comparing WHOOP, Oura and SEVEN+): an almost-black ground under one
+/* ===================== Premium finish (2026-12-04) ==============   Modelled on the Oura app (QK's pick, after comparing WHOOP, Oura and SEVEN+): an almost-black ground under one
    soft cool light, surfaces lit from above with hairline borders, page titles in a quiet editorial serif, light
    large numerals, wide-tracked small capitals, a soft off-white main button and outlined secondary buttons.
    The champagne accent stays for the name, selected states and progress. Layout and wording are unchanged. */
@@ -1608,3 +1607,35 @@ body::before { background: transparent; }
 .mbar i, .bar { background: rgba(var(--hi-rgb), .08); }
 .welcome { background: radial-gradient(70% 45% at 30% 12%, rgba(var(--aurora-1), .2), transparent 70%),
   radial-gradient(60% 40% at 80% 18%, rgba(var(--aurora-2), .14), transparent 70%), var(--ink); }
+=======
+
+/* Workout list (js/worklog.js): today's whole session, one row per set */
+.wl-stats { display: flex; gap: 14px; flex-wrap: wrap; font: 600 .82rem var(--f-data); color: var(--muted); }
+.wl-stats b { color: var(--text); }
+.wl-ex { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 16px; background: var(--surface-2); }
+.wl-ex.complete { opacity: .78; }
+.wl-exhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.wl-exhead b { font-size: 1rem; }
+.wl-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.wl-tools button { font-size: .78rem; padding: 6px 10px; }
+.wl-grid { display: grid; grid-template-columns: 34px 1fr 64px 52px 44px; gap: 6px; align-items: center; }
+.wl-grid.head { font: 700 .7rem var(--f-data); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.wl-grid input { width: 100%; min-width: 0; box-sizing: border-box; text-align: center; font: 700 .95rem var(--f-data); padding: 8px 2px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.25)); background: var(--surface); color: var(--text); }
+.wl-grid .prev { font: 600 .8rem var(--f-data); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-grid .n { font: 700 .9rem var(--f-data); text-align: center; }
+.wl-tick { width: 40px; height: 36px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.25)); background: var(--surface); color: var(--muted); font-size: 1.1rem; cursor: pointer; }
+.wl-row.done .wl-tick { background: var(--ok, #2f9e6b); border-color: transparent; color: #fff; }
+.wl-row.done input { border-color: transparent; background: transparent; }
+.wl-feel { grid-column: 1 / -1; display: flex; gap: 4px; align-items: center; font-size: .78rem; color: var(--muted); }
+.wl-feel button { border: 0; border-radius: 99px; padding: 4px 9px; background: var(--surface); color: var(--muted); font: 700 .74rem var(--f-data); cursor: pointer; }
+.wl-feel button.on { background: var(--text); color: var(--surface); }
+.wl-add { align-self: flex-start; font-size: .8rem; }
+.wl-rest { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.wl-rest[hidden] { display: none; }
+.wl-rest b { font: 800 1.2rem var(--f-data); margin-right: auto; }
+/* "Log this meal" card: each food can be changed before adding (js/food.js mealStep / mealEditFull) */
+.meal-item { gap: 8px; }
+.meal-item .food-hit { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.meal-step { display: flex; align-items: center; gap: 6px; }
+.meal-step .ql-step { width: 34px; height: 34px; font-size: 1.1rem; }
+.meal-step .data { min-width: 44px; text-align: center; }
