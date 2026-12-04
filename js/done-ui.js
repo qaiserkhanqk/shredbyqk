@@ -73,7 +73,7 @@ export function showDone({ then, replay = false } = {}) {
     </div>
     ${r.unlocked.length ? `<ul class="done-unlock">${r.unlocked.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${r.month || r.life ? `<div class="done-tots">${cmp(r.month, 'This month', w.monthKg)}${cmp(r.life, 'Lifetime', w.lifetimeKg)}</div>` : ''}
-    ${walk ? `<div class="done-walk"><span class="eyebrow">Walking</span><b>${esc(walk.headline)}</b>${walk.nextLine ? `<div class="bar" aria-hidden="true"><i style="width:${walk.progress.pct}%"></i></div><span class="muted small">${esc(walk.nextLine)}</span>` : ''}</div>` : ''}
+    ${walk ? `<div class="done-walk"><span class="eyebrow">Walking</span><b>${esc(walk.headline)}</b>${walk.nextLine ? `<div class="bar" aria-hidden="true"><i style="width:${walk.progress.pct}%"></i></div><span class="muted small">${esc(walk.nextLine)}</span>` : ''}${walk.lines[0] ? `<span class="muted small">${esc(walk.lines[0])}</span>` : ''}</div>` : ''}
     ${r.next ? `<div class="done-teaser"><span class="eyebrow">Next time</span><b>${esc(r.next.replace(/^Next (up|session): /, ''))}</b></div>` : ''}
     <p class="muted small done-next">This week: ${kgTxt(w.weekKg)} ${u} · lifetime: ${esc(w.lifetimeKg >= 10000 ? fmtKg(w.lifetimeKg) : `${kgTxt(w.lifetimeKg)} ${u}`)}</p>`;
   $('#done').classList.toggle('big', !!big);
