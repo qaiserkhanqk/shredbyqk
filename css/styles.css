@@ -8,7 +8,7 @@
    Every text token meets WCAG AA (4.5:1) on every surface; text on a filled accent/good/warn/bad uses --on-accent.
    Canvas and SVG drawings read these same tokens through js/theme.js. */
 :root {
-  --ink: #08090A; --surface: #15171A; --surface-2: #1D2024; --surface-3: #262A2F;
+  --ink: #060708; --surface: #15171A; --surface-2: #1D2024; --surface-3: #262A2F;
   --line: #2B2F35; --line-strong: #4B5159;
   --text: #E9EAEC; --text-2: #B6BBC2; --muted: #8E949C;
   --accent: #CDB68A; --on-accent: #121009;
@@ -16,7 +16,7 @@
   --good: #8CC49F; --warn: #D9A05F; --bad: #E0837D; --info: #97AFD0;
   --accent-rgb: 205,182,138; --z1-rgb: 226,212,180; --z2-rgb: 205,182,138; --z3-rgb: 158,138,102; --glow-rgb: 205,182,138;
   --good-rgb: 140,196,159; --warn-rgb: 217,160,95; --bad-rgb: 224,131,125; --info-rgb: 151,175,208;
-  --text-rgb: 233,234,236; --ink-rgb: 8,9,10;
+  --text-rgb: 233,234,236; --ink-rgb: 6,7,8;
   --hi-rgb: 255,255,255; /* neutral highlight for hairlines and hover washes on dark */
   --surface-rgb: 21,23,26; --scrim-rgb: 0,0,0;
   --zone: linear-gradient(110deg, var(--z1), var(--z2) 55%, var(--z3));
@@ -1573,13 +1573,16 @@ input[type="file"] { color: var(--text-2); }
 input[type="file"]::file-selector-button { margin-right: 10px; border: 1px solid var(--line); background: var(--surface-3); color: var(--text); border-radius: 999px; padding: 6px 12px; font: 600 .8rem var(--f-body); cursor: pointer; }
 
 /* ===================== Premium finish (2026-12-04) =====================
-   Taken from what WHOOP, Oura and SEVEN+ share: a near-black ground lit by one soft warm light, surfaces lit
-   from above instead of shadowed, hairline borders, light large numerals, wide-tracked small capitals, and
-   outlined secondary buttons so only the one main action is filled. Layout and wording are unchanged. */
-:root { --ink: #08090A; --hair: rgba(var(--hi-rgb), .07); --hair-strong: rgba(var(--hi-rgb), .12);
+   Modelled on the Oura app (QK's pick, after comparing WHOOP, Oura and SEVEN+): an almost-black ground under one
+   soft cool light, surfaces lit from above with hairline borders, page titles in a quiet editorial serif, light
+   large numerals, wide-tracked small capitals, a soft off-white main button and outlined secondary buttons.
+   The champagne accent stays for the name, selected states and progress. Layout and wording are unchanged. */
+:root { --ink: #060708; --f-serif: "Instrument Serif", "Iowan Old Style", "Palatino", Georgia, serif;
+  --cta: #ECEBE7; --aurora-1: 112,170,176; --aurora-2: 120,136,190; --hair: rgba(var(--hi-rgb), .07); --hair-strong: rgba(var(--hi-rgb), .12);
   --lit: linear-gradient(180deg, rgba(var(--hi-rgb), .045), rgba(var(--hi-rgb), .012) 42%, rgba(var(--hi-rgb), 0)); }
 body { background-color: var(--ink);
-  background-image: radial-gradient(120% 55% at 50% -12%, rgba(var(--z3-rgb), .16), rgba(var(--z3-rgb), .05) 45%, transparent 70%);
+  background-image: radial-gradient(90% 45% at 22% -10%, rgba(var(--aurora-1), .17), transparent 70%),
+    radial-gradient(80% 40% at 88% -8%, rgba(var(--aurora-2), .13), transparent 70%);
   background-attachment: fixed; background-repeat: no-repeat; }
 body::before { background: transparent; }
 #ambient { opacity: .28; }
@@ -1592,8 +1595,10 @@ body::before { background: transparent; }
 .num, .big-result { font-weight: 500; letter-spacing: -.02em; }
 .eyebrow { font-size: .66rem; letter-spacing: .2em; font-weight: 600; }
 /* One filled action per view: a flat champagne button with no glow; everything else is outlined. */
-.cta { background: var(--z2); background-size: auto; box-shadow: inset 0 1px 0 rgba(var(--hi-rgb), .35); letter-spacing: .01em; font-weight: 650; }
-.cta:hover { background: var(--z1); }
+.cta { background: var(--cta); background-size: auto; box-shadow: none; letter-spacing: .005em; font-weight: 600; }
+.cta:hover { background: #fff; }
+/* Page titles and the greeting: an editorial serif, as Oura sets its headlines. Card titles stay in the sans. */
+.display.h1 { font-family: var(--f-serif); font-weight: 400; font-stretch: normal; letter-spacing: -.005em; font-size: 2.15rem; line-height: 1.06; }
 .ghost, .mchip, .chip { background: transparent; border-color: var(--hair-strong); }
 .ghost:hover, .mchip:hover, .chip:hover { border-color: rgba(var(--accent-rgb), .45); }
 /* Tab bar: deeper glass, hairline edge. */
@@ -1603,3 +1608,5 @@ body::before { background: transparent; }
 .scene-hero, .dna-card { border: 1px solid var(--hair); }
 /* Progress bars: a fine track, like the readiness bars in the reference apps. */
 .mbar i, .bar { background: rgba(var(--hi-rgb), .08); }
+.welcome { background: radial-gradient(70% 45% at 30% 12%, rgba(var(--aurora-1), .2), transparent 70%),
+  radial-gradient(60% 40% at 80% 18%, rgba(var(--aurora-2), .14), transparent 70%), var(--ink); }
