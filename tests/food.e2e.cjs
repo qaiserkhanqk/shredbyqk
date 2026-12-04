@@ -130,6 +130,24 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   { const before = (await rows()).length; await p.click('#heldAdd'); await p.waitForTimeout(300);
     check('"Add these 3" logs the held meal', (await rows()).length === before + 3 && !(await p.isVisible('#heldAdd')), `${before} → ${(await rows()).length}`);
     for (let i = 0; i < 3; i++) { const del = await p.$('#foodLog .row [data-del]'); if (del) { await del.click(); await p.waitForTimeout(80); } } }
+  // Said several foods: each one can be changed on the card before adding (QK, 2026-12-04: "no option to tap on chole or biryani").
+  { await p.fill('#foodSearch', 'do roti chole aur biryani'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
+    const items = await p.$$('#foodResults .meal-item');
+    check('voice/typed meal: every food has its own − / + and can be tapped', items.length === 3 && (await p.$$('#foodResults [data-mealstep]')).length === 6 && (await p.$$('#foodResults [data-mealedit]')).length === 3, `${items.length} items`);
+    const itemText = i => p.$$eval('#foodResults .meal-item', (els, j) => els[j].textContent, i);
+    const idx = re => p.$$eval('#foodResults .meal-item', (els, src) => els.findIndex(e => new RegExp(src, 'i').test(e.textContent)), re);
+    const ri = await idx('roti'), bi = await idx('biryani');
+    await p.click(`#foodResults [data-mealstep="${ri}:1"]`); await p.waitForTimeout(250);
+    check('+ on roti: 2 → 3 roti', /3\s*roti/i.test(await itemText(ri)), await itemText(ri));
+    await p.click(`#foodResults [data-mealstep="${bi}:-1"]`); await p.waitForTimeout(250);
+    check('− on biryani: half a plate', /½|0\.5|half/i.test(await itemText(bi)), await itemText(bi));
+    await p.click(`#foodResults [data-mealedit="${ri}"]`); await p.waitForTimeout(250);
+    check('tapping a food opens its full food sheet', await p.isVisible('#foodSheet'));
+    await p.evaluate(() => { document.querySelector('#foodSheet').hidden = true; });
+    const before = (await rows()).length; await p.click('#mealAddAll'); await p.waitForTimeout(300);
+    const log = await p.innerText('#foodLog');
+    check('Add all logs the changed amounts', (await rows()).length === before + 3 && /3\s*roti/i.test(log), log.slice(0, 300));
+    for (let i = 0; i < 3; i++) { const x = await p.$('#foodLog .row [data-del]'); if (x) { await x.click(); await p.waitForTimeout(80); } } }
   await p.fill('#foodSearch', 'do roti aur kfc zinger'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {}); // search runs at once, then at most every 160 ms while typing
   check('typed meal → one "Log this meal" card', await p.isVisible('#mealAddAll') && /KFC · Zinger Burger/.test(await p.textContent('#foodResults .meal-card')));
   await p.click('#mealAddAll');
