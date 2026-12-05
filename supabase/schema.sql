@@ -455,4 +455,5 @@ create policy "coach writes habits" on public.coach_habits for all using (public
 drop policy if exists "client reads own habits" on public.coach_habits;
 create policy "client reads own habits" on public.coach_habits for select using (client_id = auth.uid());
 alter table public.profiles add column if not exists habits jsonb;  -- { list, log: last 14 days of ticks } from the client's app
-alter table public.profiles add column if not exists sleep jsonb;   -- { avg7, n7, avg28, n28 }: average hours a night, last 7 and 28 days
+alter table public.profiles add column if not exists sleep jsonb;
+alter table public.profiles add column if not exists pain_flags jsonb; -- [{ at, ex, joint }]: joint-pain flags from the last 14 days   -- { avg7, n7, avg28, n28 }: average hours a night, last 7 and 28 days

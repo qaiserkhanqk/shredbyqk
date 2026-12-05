@@ -79,7 +79,7 @@ export function weeklySummary(x = {}, { now = Date.now() } = {}) {
   }
 
   // 3. Joint-pain flags (from sets or a separate list) and sore areas the client marked.
-  const flags = [...(x.painFlags || []), ...sets.filter(s => s.pain || s.painFlag).map(s => ({ at: s.at, ex: s.name || s.ex, joint: s.joint || s.pain }))]
+  const flags = [...(x.painFlags || []).filter(f => Number.isFinite(ms(f.at)) && inWeek(dayKey(ms(f.at)))), ...sets.filter(s => s.pain || s.painFlag).map(s => ({ at: s.at, ex: s.name || s.ex, joint: s.joint || s.pain }))]
     .map(f => ({ ...f, at: ms(f.at) })).filter(f => Number.isFinite(f.at) && inWeek(dayKey(f.at))).sort((a, b) => a.at - b.at);
   if (flags.length) {
     const what = [...new Set(flags.map(f => [typeof f.joint === 'string' ? f.joint : '', f.ex ? `(${f.ex})` : ''].filter(Boolean).join(' ')).filter(Boolean))];

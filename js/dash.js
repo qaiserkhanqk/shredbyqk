@@ -3,6 +3,8 @@
 //   inactive  – hasn't opened the app in 3+ days
 //   slipping  – opens the app but is behind this week's training days, or form dropped 10+ points
 //   on track  – everything else
+import { forSync as painForSync } from './jointflag.js';
+import { LIB as PAIN_LIB } from './library.js';
 import { lifetimeClean, progress as rewardProgress } from './rewards.js';
 import { allScores, scoreSummary } from './scores.js';
 import { e1rm } from './progression.js';
@@ -171,6 +173,7 @@ export function localClient(S, now = Date.now()) {
   profile.scores = scoreSummary(allScores(S, now));
   profile.habits = habitsForSync(S.habits, now);
   profile.sleep = sleepBaseline(S, now);
+  profile.pain_flags = painForSync(S.jointFlags, PAIN_LIB, { now });
   return { profile, sets, opens, checks: (S.checkins || []).map(c => ({ ...c, client_id: LOCAL_ID })), food: foodDayRows(LOCAL_ID, S, now) };
 }
 

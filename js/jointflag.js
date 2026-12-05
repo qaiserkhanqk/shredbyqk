@@ -19,6 +19,14 @@ export const AREAS = Object.freeze([
 export const areaLabel = key => AREAS.find(a => a.key === key)?.label || key;
 /** How long a flag still prompts a swap offer (6 weeks). */
 export const FRESH_DAYS = 42;
+
+/** Joint-pain flags for the coach (profiles.pain_flags): the last `days` days, newest first, with the exercise's name and
+ *  the area in words, in the { at, ex, joint } shape the weekly summary reads. */
+export function forSync(list, lib = {}, { now = Date.now(), days = 14 } = {}) {
+  return (list || []).filter(f => f && f.at <= now && now - f.at <= days * 864e5)
+    .sort((a, b) => b.at - a.at).slice(0, 40)
+    .map(f => ({ at: f.at, ex: lib[f.ex]?.name || f.ex, joint: areaLabel(f.area).toLowerCase() }));
+}
 const dayOf = t => new Date(t).toDateString();
 
 /** Record a flag: one per exercise per day (tapping another area changes it; area null removes it). New list. */

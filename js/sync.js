@@ -12,6 +12,8 @@ import { allWeights, daysToCheckin, checkinDue } from './adapt.js';
 import { notifyLevel, sleepBaseline } from './signals.js';
 import { allScores, scoreSummary } from './scores.js';
 import { forSync as habitsForSync } from './habits.js';
+import { forSync as painForSync } from './jointflag.js';
+import { LIB as PAIN_LIB } from './library.js';
 
 export class Cloud {
   /** @param o { url, anonKey, fetch, session: { access_token, refresh_token, expires_at, user } | null, onSession } */
@@ -161,6 +163,8 @@ export async function pushAll(cloud, S, mark = {}) {
   } catch (e) { console.warn('leaderboard sync skipped:', e.message); }
   // Habits QK assigned and the last 14 days of ticks. Servers without the habits column just skip this.
   try { await cloud.updateMe({ habits: habitsForSync(S.habits) }); } catch (e) { console.warn('habits sync skipped:', e.message); }
+  // Joint-pain flags from the end of a workout (last 14 days), for the coach's weekly summary. Own try for older servers.
+  try { await cloud.updateMe({ pain_flags: painForSync(S.jointFlags, PAIN_LIB) }); } catch (e) { console.warn('pain flag sync skipped:', e.message); }
   // Sleep: 7-day and 28-day averages, so the weekly summary can say "slept less than usual". Own try for older servers.
   try { await cloud.updateMe({ sleep: sleepBaseline(S) }); } catch (e) { console.warn('sleep sync skipped:', e.message); }
   // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
