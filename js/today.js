@@ -61,6 +61,6 @@ export function nextStep(s) {
   const nextDay = [1, 2, 3, 4, 5, 6, 7].map(d => (s.weekday + d) % 7).find(d => s.plan.days.includes(d));
   return {
     kind: 'rest', eyebrow: 'Rest day', title: 'Rest is part of the plan',
-    sub: `Next workout: ${DAY_NAMES[nextDay]}. A short calm session or a walk is all you need today. Missed a day? Your next session waits for you.`, cta: 'Calm now', secondary: 'Train anyway',
+    sub: `Next workout: ${DAY_NAMES[nextDay]}. If you want to move today, a short walk or a calm session is plenty. Missed a day? Your next session waits for you.`, cta: 'Calm now', secondary: 'Train anyway',
   };
 }

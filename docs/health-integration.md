@@ -31,9 +31,12 @@ Rules (`js/health.js`):
 ## App Store text (drafts; no old app name)
 
 **`NSHealthShareUsageDescription`** (in `ios/App/App/Info.plist`):
-> This app reads your steps, sleep, resting heart rate, heart rate variability, breathing rate and, if you turn on cycle tracking, wrist temperature, to adjust your training and food. It never writes to Health. Sleep, heart, breathing and temperature data stay on your iPhone; daily step totals are shared only with a coach you choose to join.
+> This app reads your steps, sleep, resting heart rate, heart rate variability, breathing rate, heart rate and active calories during workouts and, if you turn on cycle tracking, wrist temperature, to adjust your training and food and to estimate the calories of each workout. Sleep, heart, breathing and temperature data stay on your iPhone; daily step totals are shared only with a coach you choose to join.
 
-`NSHealthUpdateUsageDescription` is not needed: the app never writes to Health.
+**`NSHealthUpdateUsageDescription`** (added 2026-12-04, when finished workouts started being saved):
+> This app saves each workout you finish to Apple Health as Strength Training, with its estimated calories, so it counts toward your Move ring. It writes nothing else.
+
+What is written: one Strength Training workout per finished session, and an Active Energy sample for it only when no watch recorded the session (a watch already wrote its own, so it is never counted twice).
 
 **App Privacy ("nutrition label") answers:**
 - *Health & Fitness → Health*: collected? **No** for sleep, heart, HRV, breathing and temperature: they stay on the device, and Apple counts only data sent off the device as "collected".

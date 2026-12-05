@@ -21,12 +21,12 @@ export function lastKg(sets, id) {
  * @returns [{ id, name, rx, prevKg, delta, change: 'up'|'down'|'same'|'reps'|'new'|'light'|'none', line, why }]
  */
 export function planRows(ids, o) {
-  const { lib, sets, unit = 'kg', light = false, schemeFor = () => undefined, micro = false } = o;
+  const { lib, sets, unit = 'kg', light = false, schemeFor = () => undefined, micro = false, pct = null, week = null } = o;
   return ids.map(id => {
     const item = lib[id]; if (!item) return null;
     const cls = liftClass(item), sc = schemeFor(id);
     if (!cls) return { id, name: item.name, change: 'none' };
-    const rx = nextFor(item, sets, { unit, light, scheme: sc, micro }), prevKg = lastKg(sets, id);
+    const rx = nextFor(item, sets, { unit, light, scheme: sc, micro, pct, week }), prevKg = lastKg(sets, id);
     if (!rx) {
       const target = sc ? `${sc.sets} × ${sc.lo === sc.hi ? sc.lo : sc.lo + '–' + sc.hi}` : '3 × 8';
       return { id, name: item.name, change: 'new', line: `${target} · pick weight`, why: 'First time: choose a weight you can do with good form. QK takes it from there.' };
@@ -40,15 +40,18 @@ export function planRows(ids, o) {
 }
 
 /** "3 lifts go up, 1 stays the same, 1 backs off." */
-export function summary(rows) {
+export function summary(rows, { deload = false } = {}) {
   const n = k => rows.filter(r => r.change === k).length, parts = [];
-  if (rows.some(r => r.change === 'light')) return 'Light week: same weights, fewer sets. Recover and come back stronger.';
+  if (rows.some(r => r.change === 'light')) return deload || rows.some(r => /^Deload week/.test(r.why || ''))
+    ? `Deload week, the last week of the month: fewer sets${rows.some(r => /^Deload week/.test(r.why || '')) ? ', main lifts at about 75% of your estimated max' : ', same weights'}. Recover and come back stronger.`
+    : 'Light week: same weights, fewer sets. Recover and come back stronger.';
+  const pc = rows.find(r => r.rx?.action === 'pct'), pre = pc ? `${pc.why.replace(/ \(.*$/, '').replace(/\.$/, '')} on the main lifts. ` : '';
   const up = n('up'), reps = n('reps'), same = n('same'), down = n('down');
   if (up) parts.push(`${up} lift${up > 1 ? 's go' : ' goes'} up`);
   if (reps) parts.push(`${reps} add${reps > 1 ? '' : 's'} reps`);
   if (same) parts.push(`${same} stay${same > 1 ? '' : 's'} the same`);
   if (down) parts.push(`${down} back${down > 1 ? '' : 's'} off`);
-  return parts.length ? parts.join(', ').replace(/^\w/, c => c.toUpperCase()) + '.' : '';
+  return pre + (parts.length ? parts.join(', ').replace(/^\w/, c => c.toUpperCase()) + '.' : '');
 }
 
 const say = (kg, unit) => { const v = Math.round(toUnit(kg, unit) * 4) / 4; return `${v} ${unit === 'lb' ? 'pounds' : 'kilos'}`; };

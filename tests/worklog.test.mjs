@@ -1,5 +1,5 @@
 // Workout list rows and the month lock (js/worklog.js). Run: node tests/worklog.test.mjs
-import { exerciseRows, previousSets, todaySets, progress, volume, lockState, reasonAction, BLOCK_DAYS, bigJump } from '../js/worklog.js';
+import { exerciseRows, previousSets, todaySets, progress, volume, lockState, reasonAction, BLOCK_DAYS, farOff, nextType } from '../js/worklog.js';
 
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
 const now = new Date(2026, 11, 4, 18, 0).getTime(), H = 36e5, D = 864e5;
@@ -53,10 +53,18 @@ const plan = { sets: 4, kg: 62.5, reps: 8 };
   check('pain and equipment route to a swap, not a new programme', reasonAction('pain') === 'swap' && reasonAction('equipment') === 'swap');
   check('goal change is allowed', reasonAction('goal') === 'allow');
 }
-// A typed weight far above the plan (60 for 20) asks once before logging; normal jumps don't.
-check('60 kg on a 20 kg plan is a big jump', bigJump(60, 20));
-check('25 kg on a 20 kg plan is not', !bigJump(25, 20));
-check('100 kg on an 80 kg plan is not (under 1.5×)', !bigJump(100, 80));
-check('no plan weight: never asks', !bigJump(60, null));
+// Set 1 far from the plan (either way) asks how it felt, so QK re-plans; no typo question (2026-12-04).
+check('40 kg on a 20 kg plan is far off: ask how it felt', farOff(20, 40));
+check('15 kg on a 20 kg plan is far off too (25% under)', farOff(20, 15));
+check('22.5 kg on a 20 kg plan is close enough', !farOff(20, 22.5));
+check('no plan weight: never far off', !farOff(null, 60));
+// Set types: tap the set number to cycle working → warm-up → drop → to failure.
+check('set types cycle: working → W → D → F → working', nextType('') === 'W' && nextType('W') === 'D' && nextType('D') === 'F' && nextType('F') === '');
+check('a warm-up row is left out of today\'s volume', volume([{ rows: [{ done: true, kg: 40, reps: 10, type: 'W' }, { done: true, kg: 60, reps: 8, type: '' }] }]) === 480);
+// Warm-up rows: a working set ticked before the warm-ups are done goes to a working row, not a W row.
+{ const now = Date.now(), t = new Date(now); t.setHours(10, 0, 0, 0); const T = t.getTime();
+  const ss = [{ ex: 'squat', at: T, kg: 40, reps: 8, type: 'W' }, { ex: 'squat', at: T + 6e4, kg: 100, reps: 5 }];
+  const r = exerciseRows(ss, 'squat', { sets: 3, kg: 100, reps: 5 }, { extra: 3, now: T + 1e5, types: { 1: 'W', 2: 'W', 3: 'W' } }).rows;
+  check('warm-ups fill W rows, working sets fill working rows, in any tick order', r[0].done && r[0].type === 'W' && !r[1].done && r[1].type === 'W' && !r[2].done && r[3].done && r[3].kg === 100 && !r[4].done && r[4].kg === 100, JSON.stringify(r.map(x => [x.done, x.type, x.kg]))); }
 console.log(fails ? `worklog: ${fails} FAILED` : 'worklog: all pass');
 process.exitCode = fails ? 1 : 0;

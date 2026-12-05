@@ -327,3 +327,28 @@ export class HealthAdapter extends WearableAdapter {
       tStart: s.start, tEnd: s.end, tzOffsetMin: s.tzOffsetMin, kind: 'vendor_derived', sleepSessionId: `health:${s.source}:${s.start}`, sleepMain: true }));
   }
 }
+
+/* ---------- Workout calories (2026-12-04) ---------- */
+/** Read only on iPhone for now: active calories and heart rate around one workout (see js/burn.js). */
+export const WORKOUT_TYPES = ['active_kcal', 'heart_rate'];
+/** Raw samples for [from, to] (ms), flattened for js/burn.js: { type, start, end, value, model, sourceName }. */
+export async function readWorkout(from, to, P = plugin()) {
+  if (!P || platform() !== 'ios') return [];
+  const day = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  try {
+    const r = await P.read({ from: day(from), to: day(to), types: WORKOUT_TYPES });
+    return (r?.samples || []).filter(s => Number.isFinite(s.value) && s.end >= from - 60e3 && s.start <= to + 60e3)
+      .map(s => ({ type: s.type, start: s.start, end: s.end, value: s.value, model: s.source?.model || null, sourceName: s.source?.name || null }));
+  } catch { return []; }
+}
+
+/** Ask to save workouts (and their active calories) to Apple Health. */
+export async function askSaveWorkouts(P = plugin()) {
+  if (!P || platform() !== 'ios') return { ok: false };
+  try { await P.requestAuthorization({ types: WORKOUT_TYPES, write: ['workout', 'active_kcal'] }); return { ok: true }; } catch { return { ok: false }; }
+}
+/** Save one finished workout. Returns true when Health took it. */
+export async function saveWorkoutToHealth({ start, end, kcal, activeKcal }, P = plugin()) {
+  if (!P || platform() !== 'ios' || !P.saveWorkout) return false;
+  try { const r = await P.saveWorkout({ start, end, kcal: kcal || 0, activeKcal: activeKcal || 0 }); return !!r?.saved; } catch { return false; }
+}

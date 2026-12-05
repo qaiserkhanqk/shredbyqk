@@ -244,6 +244,9 @@ export function currentDay(prog, active) {
   // After the days a week change, the rotation restarts at session 1 (log entries before `restartAt` are history).
   const log = (active.log || []).slice(active.restartAt || 0), today = new Date().toDateString();
   const last = log[log.length - 1];
+  // A session picked from the week (QK, 2026-12-04: any session can be started) runs today until it is logged.
+  const pk = active.pick;
+  if (pk && new Date(pk.at).toDateString() === today && !(last && last.at > pk.at) && prog.plan[pk.day]) return { index: pk.day, day: prog.plan[pk.day], doneToday: false, n: log.length, picked: true };
   if (last && new Date(last.at).toDateString() === today) { const i = last.day % prog.plan.length; return { index: i, day: prog.plan[i], doneToday: true, n: log.length }; }
   // A rescued day (today plus the next session's main lifts) moves the rotation past both.
   const index = log.length ? ((last.merged ?? last.day) + 1) % prog.plan.length : 0;

@@ -59,6 +59,12 @@ const change = el => el.dispatchEvent(new Event('change', { bubbles: true }));
     await p.click(`#wlList [data-wladd="${k}"]`); await p.waitForTimeout(200);
     check('+ Add set adds a row', (await p.$$(`#wlList .wl-row[data-wlk="${k}"]`)).length >= 5);
     check('Form check is an option on the exercise, not a step', (await p.$$('#wlList [data-wlcam]')).length >= 1);
+    // Form check from the workout, end the set, Done: back to the workout, not Home.
+    await p.click('#wlList [data-wlcam]'); await p.waitForTimeout(1500);
+    await p.evaluate(() => document.querySelector('#endLive').click()); await p.waitForTimeout(600);
+    check('ending a form-check set shows the set summary', await p.isVisible('#summary'));
+    await p.evaluate(() => document.querySelector('#doneBtn').click()); await p.waitForTimeout(400);
+    check('Done after a form check returns to the workout', await p.evaluate(() => document.querySelector('#workout').classList.contains('on')) && await p.isVisible('#wlList'));
     check('volume and set count update', /\d+\/\d+/.test(await p.textContent('#wlDone')) && +(await p.textContent('#wlVol')) > 0);
     // Back to Today and in again: nothing lost.
     await p.click('#wlBack'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelector('#planStart').click()); await p.waitForTimeout(800);

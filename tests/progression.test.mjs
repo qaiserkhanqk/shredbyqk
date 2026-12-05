@@ -101,5 +101,21 @@ check('micro plates: bench goes up 1 kg, squat 2.5 kg', P.stepKg('big-upper', 'k
   const lastMax = P.nextFor(LIB.benchPress, hand(2.5).map((s, i, a) => (i === a.length - 1 ? { ...s, rir: 0 } : s)), {});
   check('hand-logged: only the last set is asked; "Max" there → same weight', lastMax.kg === 60, JSON.stringify(lastMax));
 }
+// Strength programmes: a weekly wave in % of the estimated max (QK, 2026-12-04). 100 kg × 5 → about 117 kg max.
+{ const sq5 = day('squat', 0, 100, 5, { n: 5, target: 5 }), sc = { sets: 5, lo: 5, hi: 5 };
+  check('estimated max from 100 kg × 5 is about 117 kg', near(P.bestE1([sq5]), 116.67, 0.1), P.bestE1([sq5]));
+  let w = P.nextFor(SQ, sq5, { scheme: sc, pct: 0.75, week: 1 });
+  check('strength week 1: 75% of the max → 87.5 kg for 5', w.kg === 85 || w.kg === 87.5 && w.reps === 5 && w.action === 'pct' && /75% of your estimated max/.test(w.why), JSON.stringify(w));
+  w = P.nextFor(SQ, sq5, { scheme: sc, pct: 0.825, week: 2 });
+  check('strength week 2: 82.5% rounds down → 95 kg', w.kg === 95, w.kg);
+  w = P.nextFor(SQ, sq5, { scheme: sc, pct: 0.9, week: 3 });
+  check('strength week 3: 90% is capped so 5 reps leave one in the tank (97.2 → 95 kg)', w.kg === 95 && /one in the tank/.test(w.why), JSON.stringify(w));
+  w = P.nextFor(SQ, sq5, { scheme: sc, pct: 0.75, week: 4, light: true });
+  check('deload week: fewer sets at week 1\'s weight', w.kg === 87.5 && w.sets === 3 && w.action === 'light' && /Deload week/.test(w.why), JSON.stringify(w));
+  const rated = sq5.map(x => ({ ...x, rir: 2 }));
+  check('2 reps left in the tank raise the estimate (100 × 7)', near(P.bestE1([rated]), 123.33, 0.1), P.bestE1([rated]));
+  w = P.nextFor(CURL, day('curl', 0, 12, 10, { target: 10 }), { scheme: { sets: 3, lo: 8, hi: 12 }, pct: 0.9, week: 3 });
+  check('accessories keep reps-based progression (no %)', w.action !== 'pct', JSON.stringify(w));
+}
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('progression: all pass');

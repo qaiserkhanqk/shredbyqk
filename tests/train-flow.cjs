@@ -20,12 +20,13 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const vis = s => p.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, s);
   const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
   const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
+  const shot = n => process.env.SHOTS ? p.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }) : null; // SHOTS=dir to save screens
   const tap = async sel => { await p.$eval(sel, el => el.scrollIntoView({ block: 'center' })); await p.click(sel); await p.waitForTimeout(350); };
 
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
   for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
   // A fresh morning: no check-in yet, so the overview asks (optionally).
-  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.readiness = []; delete S.checkin; S.checkinLog = []; S.program = { id: 'strengthBuilder', start: Date.now(), blockStart: Date.now(), block: 1, log: [], days: 4 }; S.prefs.logMode = 'quick'; S.profile.pain = []; S.profile.equip = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.readiness = []; delete S.checkin; S.checkinLog = []; S.program = { id: 'strengthBuilder', start: Date.now(), blockStart: Date.now(), block: 1, log: [], days: 4 }; S.prefs.logMode = 'quick'; S.profile.pain = []; S.profile.weightKg = 80; S.profile.equip = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700);
   await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
 
@@ -72,10 +73,194 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
   await tap('#nextAlt'); await p.waitForTimeout(600);
   check('End workout: one finish screen with the rating, a note for QK and the cool-down', await vis('#done') && await vis('#done #feelSeg') && await vis('#doneNote') && await vis('#doneStretch'));
-  await p.click('#done [data-feelr=right]'); await p.fill('#doneNote', 'Left shoulder a bit tight on the last set'); await p.click('#doneClose'); await p.waitForTimeout(400);
+  check('…and about how many calories, saying where the number comes from (no watch here: an estimate)', await vis('#doneBurn') && /about \d+ kcal/.test(await text('#doneBurn')) && /Estimate from your weight, time and effort/.test(await text('#doneBurn')), await text('#doneBurn'));
+  // How each muscle felt (QK, 2026-12-05): one row per main muscle trained; answers set next time's sets.
+  const mrows = await p.$$eval('#done .mf-row > span', els => els.map(e => e.textContent));
+  check('…it asks how each main muscle felt (one tap each)', mrows.length >= 1 && mrows.length <= 4, mrows.join());
+  await p.$eval('#done .mf-rows', e => e.scrollIntoView({ block: 'center' })); await shot('muscle-feel');
+  await p.click('#done .mf-row:first-child [data-v="1"]'); await p.waitForTimeout(200);
+  const mf1 = (await S()).muscleFeel || [];
+  check('…"Easy" on a muscle is saved and says +1 set next time', mf1.length === 1 && mf1[0].v === 1 && mf1[0].muscle === mrows[0] && /\+1 set/.test(await text('#toast')), JSON.stringify(mf1) + ' ' + await text('#toast'));
+  for (const sel of await p.$$('#done .mf-row:not(:first-child) [data-v="0"]')) await sel.click();
+  await p.fill('#doneNote', 'Left shoulder a bit tight on the last set'); await p.click('#doneClose'); await p.waitForTimeout(400);
   const s = await S();
-  check('…the rating and the note are saved for QK', s.feels?.slice(-1)[0]?.rating === 'right' && /shoulder/.test(s.workoutNotes?.slice(-1)[0]?.text || ''), JSON.stringify({ f: s.feels, n: s.workoutNotes }));
+  check('…the rating and the note are saved for QK', s.feels?.slice(-1)[0]?.rating === (mrows.length > 1 ? 'right' : 'easy') && /shoulder/.test(s.workoutNotes?.slice(-1)[0]?.text || ''), JSON.stringify({ f: s.feels, n: s.workoutNotes }));
   check('…the workout is closed: no Continue, and no second sheet afterwards', s.wl?.done === true && !/Continue/.test(await text('#nextBtn')) && await p.evaluate(() => document.querySelector('#rsheet').hidden));
+  // Done today: the session stays in the programme, open to check or change; every session can be opened and started.
+  check('done today: the programme still shows today\'s session: "Done today", Today\'s workout, no play icon', await vis('#nextCard') && /done today/i.test(await text('#nextEyebrow')) && /Today's workout/.test(await text('#nextBtn')) && !(await vis('#nextBtn svg')) && /Pick another session/.test(await text('#nextAlt')) && !/Open it to/.test(await text('#nextCard')));
+  check('…below the programme line, not above it', await p.evaluate(() => !!(document.querySelector('#progHero').compareDocumentPosition(document.querySelector('#nextCard')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  await tap('#nextBtn');
+  check('"See or change" reopens today\'s sets, ticked and editable', await vis('#workout') && (await p.$$(`[data-wlex="${ex}"] .wl-row.done`)).length >= 2 && /Save changes/.test(await text('#wlFinish')));
+  await p.fill(`[data-wlex="${ex}"] .wl-row[data-wln="1"] [data-wlf=reps]`, '7'); await p.dispatchEvent(`[data-wlex="${ex}"] .wl-row[data-wln="1"] [data-wlf=reps]`, 'change');
+  await tap('#wlFinish');
+  check('…a change is saved, with no second finish screen', (await S()).sessions.filter(x => x.ex === ex).some(x => x.reps === 7) && !(await vis('#done')) && await p.evaluate(() => document.querySelector('#train').classList.contains('on')));
+  await tap('#progLine');
+  check('the week opens with today\'s session on top', await vis('#rsheet [data-dayreview]'));
+  await p.click('#rsheet [data-pday="1"]'); await p.waitForTimeout(250);
+  check('another session: Start this workout, with Previous / Next and back to the week', await vis('#rsheet [data-daystart="1"]') && /Start this workout/.test(await text('#rsheet [data-daystart="1"]')) && await vis('#rsheet [data-daygo]') && await vis('#rsheet [data-dayweek]'));
+  const t1 = await text('#rsheetTitle'); await p.click('#rsheet [data-daygo="2"]'); await p.waitForTimeout(200);
+  check('…Next goes to the next session', (await text('#rsheetTitle')) !== t1 && /session 3 of/i.test(await text('#rsheetBody')), t1 + ' → ' + (await text('#rsheetBody')).slice(0, 200));
+  await p.click('#rsheet [aria-label="Previous session"]'); await p.waitForTimeout(200);
+  check('…Previous goes back', (await text('#rsheetTitle')) === t1, await text('#rsheetTitle'));
+  await p.click('#rsheet [data-daystart="1"]'); await p.waitForTimeout(400);
+  check('…and it starts today, after today\'s session was done', await vis('#rsheet #planStart') && (await text('#rsheetTitle')).includes(t1.split(':').pop().trim()), await text('#rsheetTitle'));
+  await tap('#rsheetBack');
+  await p.evaluate(() => { delete window.__shred.S.program.pick; const S = JSON.parse(localStorage.getItem("shred_qk_v1")); delete S.program.pick; localStorage.setItem("shred_qk_v1", JSON.stringify(S)); });
+  // Cardio after the weights: pick the machine and minutes, Done, about how many calories (same in every workout).
+  await p.evaluate(() => { window.__shred.S.profile.weightKg = 80; window.__shred.openWorkLog(['cardio20']); }); await p.waitForTimeout(300);
+  check('the workout screen lights Training in the tab bar, not Home', await p.evaluate(() => document.querySelector('.tabs [data-tab=train]').classList.contains('on')));
+  const cd = '[data-wlcardio="cardio20"]';
+  check('cardio: every machine to pick, minutes, no timer', (await p.$$(`${cd} [data-cdm]`)).length >= 6 && (await p.$$(`${cd} [data-cdmin]`)).length >= 4 && !/QK coaches this one with a timer/.test(await text(cd)));
+  await p.click(`${cd} [data-cdm=treadmill]`); await p.click(`${cd} [data-cdmin="10"]`); await p.waitForTimeout(150);
+  check('…80 kg, 10 min treadmill: about 70 kcal', /About 70 kcal for 80 kg/.test(await text(cd)), await text(cd));
+  await p.click(`${cd} [data-cddone]`); await p.waitForTimeout(200);
+  check('…Done logs it and keeps the calories', /Done ✓/.test(await text(cd)) && /Treadmill · 10 min/.test(await text(cd)) && /about 70 kcal/.test(await text(cd)) && (await S()).sessions.some(x => x.ex === 'cardio20' && x.kcal === 70));
+  await tap('#wlBack');
+  // A sport picked once, then a gym programme: no sport tools on Training (QK, 2026-12-04).
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.athlete = { sport: 'cricket', role: 'fast', phase: 'off', season: { start: Date.now() } }; if (S.profile.area === 'performance') S.profile.area = 'physical'; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  check('a gym programme hides the Performance lab, even after a sport was picked once', !(await vis('#athleteTools')) && !(await vis('#situationsBtn')));
+  check('Training tools: map my body, test how you move, check how you stand', await vis('#bodyMapTile') && await vis('#train [data-go=gait]') && await vis('#postureTile'));
+
+  // Next day, set 1 far heavier than planned (QK, 2026-12-04): no typo question; "How did it feel?" re-plans the rest.
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.sessions.forEach(x => { x.at -= 864e5; }); delete S.wl; delete S.checkin; S.prog = { ...(S.prog || {}), override: {} }; S.program.log = []; delete S.program.pick; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  await tap('#nextBtn'); if (await p.isChecked('#ovWarm').catch(() => false)) await p.click('#ovWarm'); await tap('#planStart'); await p.waitForTimeout(400);
+  const r1 = `[data-wlex="${ex}"] .wl-row[data-wln="1"]`, r2 = `[data-wlex="${ex}"] .wl-row[data-wln="2"]`;
+  const planKg = +(await p.inputValue(`${r1} [data-wlf=kg]`));
+  await p.fill(`${r1} [data-wlf=kg]`, String(planKg * 2)); await tap(`${r1} [data-wltick]`);
+  check('set 1 at double the plan is logged on the first tap (no typo question)', await p.evaluate(s => document.querySelector(s)?.classList.contains('done'), r1), `plan ${planKg}`);
+  // Personal best: heavier than ever on this exercise → a 🏆 line under the set.
+  check('…and it is marked as a new best (heaviest weight)', /New best · Heaviest weight/.test(await text(`${r1} .wl-pbline`)), await text(`[data-wlex="${ex}"]`));
+  // Exercise notes stay for next time.
+  await tap(`[data-wlex="${ex}"] [data-wlnote]`);
+  await p.fill(`[data-wlnotein="${ex}"]`, 'Seat on hole 4'); await p.press(`[data-wlnotein="${ex}"]`, 'Enter'); await p.waitForTimeout(300);
+  await p.$eval(`[data-wlex="${ex}"]`, e => e.scrollIntoView()); await shot('best-note');
+  check('a note on an exercise is saved and shown on its card', /Seat on hole 4/.test(await text(`[data-wlex="${ex}"] .wl-note`)) && (await S()).exNotes?.[ex] === 'Seat on hole 4');
+  check('…and QK asks how it felt, though the lift is not new', await vis(`${r1} .wl-feel`));
+  await tap(`${r1} [data-wlfeel="2.5"]`);
+  const next = +(await p.inputValue(`${r2} [data-wlf=kg]`));
+  check('…"Good" re-plans set 2 from the heavier set, not the old plan', next > planKg * 1.5, `plan ${planKg}, set 2 ${next}`);
+  // Week 4 of the month is a deload in a gym programme; Strength Builder (Get strong) waves in % of the estimated max.
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.program.blockStart = Date.now() - 22 * 864e5; S.sessions.forEach(x => { x.at -= 2 * 864e5; }); S.program.log = []; delete S.wl; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  await shot('training');
+  check('week 4 of the month: the programme line says deload', /week 4 of 4 · deload/i.test(await text('#progLine')), await text('#progLine'));
+  await tap('#nextBtn');
+  check('…and the plan says why: deload week, fewer sets', /Deload week, the last week of the month: fewer sets/.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 400));
+  await tap('#rsheetBack');
+  // Day calendar on top of Training (QK, 2026-12-05): 21 days, today selected, trained days ticked, splits shown.
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.plan = { ...(S.plan || {}), days: [1, 2, 3, 4, 5, 6, 0] }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  check('day calendar sits on top of Training, above the programme', await vis('#trainCal') && await p.evaluate(() => { const c = document.querySelector('#trainCal'), h = document.querySelector('#progHero'); return !!(c.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+  check('…21 days: two weeks back, today, one week ahead', (await p.$$('#trainCal .tcal-d')).length === 21, (await p.$$('#trainCal .tcal-d')).length);
+  check('…today is selected and in view', await p.evaluate(() => { const t = document.querySelector('#trainCal .tcal-d.sel'), s = document.querySelector('#trainCal .tcal-strip'); if (!t || t.dataset.tcal !== '0' || !/Today/.test(t.innerText)) return false; const a = t.getBoundingClientRect(), b = s.getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }));
+  check('…the date shows on every day', await p.evaluate(() => [...document.querySelectorAll('#trainCal .tcal-n')].every(n => /^\d{1,2}$/.test(n.textContent))));
+  check('…a trained day is ticked', (await p.$$('#trainCal .tcal-d.done')).length >= 1 && /✓/.test(await text('#trainCal .tcal-d.done')), await text('#trainCal'));
+  const splits = await p.evaluate(() => [...document.querySelectorAll('#trainCal .tcal-d.plan .tcal-s')].map(x => x.textContent));
+  check('…coming training days show the split planned (Squat, Bench, Deadlift, Press)', splits.length >= 4 && splits.every(x => /Squat|Bench|Deadlift|Press/.test(x)), splits.join(','));
+  await shot('training-calendar');
+  await tap('#progLine');
+  const whens = await p.evaluate(() => [...document.querySelectorAll('#rsheet .hero-when')].map(x => x.textContent));
+  check('…the week\'s sessions carry their dates', whens.length >= 2 && whens.every(x => /\b\d{1,2} [A-Z][a-z]{2}\b/.test(x)), whens.join(' | '));
+  await tap('#rsheetBack');
+  await tap('#trainCal .tcal-d.done');
+  check('…tapping a trained day opens that day in History, with its sets', await vis('#rsheet #histDayBox') && (await p.$$('#rsheetBody .hist-day li')).length >= 1 && (await p.$$('#rsheetBody .cal-d.sel')).length === 1, (await text('#rsheetBody')).slice(-200));
+  await tap('#rsheetBack');
+  await tap('#trainCal .tcal-d.plan.fut');
+  check('…tapping a coming day shows its planned session and date', await vis('#rsheet .prog-day') && /Planned [a-z]{3} \d{1,2} [a-z]{3}/i.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 200));
+  await tap('#rsheetBack');
+  // Months back (QK, 2026-12-05: "if I want to go to 3 months back… it should have that yearly calendar as well").
+  await p.evaluate(() => { const S = window.__shred.S, t = new Date(); t.setMonth(t.getMonth() - 3); t.setDate(10); t.setHours(18, 0, 0, 0);
+    for (let i = 0; i < 3; i++) S.sessions.push({ ex: 'benchPress', name: 'Bench Press', at: t.getTime() + i * 6e4, kg: 60, reps: 8, manual: true }); });
+  const old3 = await p.evaluate(() => { const t = new Date(); t.setMonth(t.getMonth() - 3); t.setDate(10); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-10`; });
+  await tap('#trainCal [data-tcalpick]');
+  check('the month title opens a month calendar with today marked', await vis('#rsheet #cpBox .cp-grid') && (await p.$$('#rsheetBody .cp-d.now')).length === 1);
+  for (let i = 0; i < 3; i++) await tap('#rsheetBody [data-cpnav="-1"]');
+  check('…‹ three times goes back three months, and the trained day there is dotted', (await p.$$(`#rsheetBody .cp-d.on[data-cpday="${old3}"]`)).length === 1, await text('#cpBox'));
+  await tap('#rsheetBody [data-cpview="year"]');
+  check('…the title shows the whole year: 12 small months', (await p.$$('#rsheetBody .cp-mini')).length === 12);
+  await tap(`#rsheetBody [data-cpmonth="${+old3.slice(0, 4)}-${+old3.slice(5, 7) - 1}"]`);
+  await tap(`#rsheetBody [data-cpday="${old3}"]`);
+  check('…picking that day opens it in History with its sets', await vis('#rsheet #histDayBox') && /Bench Press/.test(await text('#histDayBox')), (await text('#rsheetBody')).slice(-200));
+  await tap('#rsheetBack');
+  await p.evaluate(() => { const S = window.__shred.S; S.sessions = S.sessions.filter(x => !(x.ex === 'benchPress' && x.manual)); });
+  const before = (await p.$$('#trainCal .tcal-d')).length;
+  await p.$eval('#trainCal .tcal-strip', s => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(250);
+  check('swiping the strip to its start loads two more weeks', (await p.$$('#trainCal .tcal-d')).length === before + 14, `${before} → ${(await p.$$('#trainCal .tcal-d')).length}`);
+  // History: calendar with trained days, sets per muscle this week, one day's sets.
+  check('History line shows on Training once something is logged', await vis('#histLine') && /muscles hit this week/.test(await text('#histLine')), await text('#histLine'));
+  await tap('#histLine');
+  check('…opens sets per muscle (all groups) and a month calendar', (await p.$$('#rsheetBody .mb-row')).length === 11 && (await p.$$('#rsheetBody .cal-d')).length >= 28);
+  check('…trained days carry a dot', (await p.$$('#rsheetBody .cal-d.on')).length >= 1);
+  await shot('history-week');
+  await tap('#rsheetBody .cal-d.on');
+  await shot('history-day');
+  check('…tapping a trained day lists its exercises and sets', (await p.$$('#rsheetBody .hist-day li')).length >= 1, (await text('#rsheetBody')).slice(-300));
+  await tap('#rsheetBody [data-histm="-1"]');
+  check('…and the month can be changed', (await p.$$('#rsheetBody .cal-d')).length >= 28);
+  await tap('#rsheetBack');
+  // Warm-up suggestion before a heavy barbell lift: back squat, 100 kg × 5 last time.
+  await p.evaluate(() => { const S = window.__shred.S, t = Date.now() - 3 * 864e5; S.sessions = S.sessions.filter(x => x.ex !== 'squat');
+    for (let i = 0; i < 3; i++) S.sessions.push({ ex: 'squat', name: 'Back Squat', at: t + i * 6e4, kg: 100, reps: 5, rir: 2.5, manual: true });
+    (S.prog ||= {}).override = { squat: { kg: 100, at: Date.now() } }; window.__shred.openWorkLog(['squat']); });
+  await p.waitForTimeout(500);
+  const sq = '[data-wlex="squat"]';
+  await p.$eval(sq, e => e.scrollIntoView()); await shot('warmup');
+  check('a heavy barbell lift suggests warm-ups: 40 × 8, 60 × 5, 80 × 3', /Warm up first: 40 kg × 8 · 60 kg × 5 · 80 kg × 3/.test(await text(`${sq} .wl-warm`)), await text(sq));
+  await tap(`${sq} [data-wlwarm]`);
+  const rowKg = n => p.inputValue(`${sq} .wl-row[data-wln="${n}"] [data-wlf=kg]`);
+  check('…Add puts them first as W rows, then the working sets at 100 kg', (await text(`${sq} .wl-row[data-wln="1"] .wl-type`)) === 'W' && await rowKg(1) === '40' && await rowKg(3) === '80' && await rowKg(4) === '100', `${await rowKg(1)} ${await rowKg(3)} ${await rowKg(4)}`);
+  check('…and "Previous" lines up with the working sets', /100 kg × 5/.test(await text(`${sq} .wl-row[data-wln="4"] .prev`)) && (await text(`${sq} .wl-row[data-wln="1"] .prev`)) === '–');
+  await tap(`${sq} .wl-row[data-wln="1"] [data-wltick]`);
+  check('…a ticked warm-up is not a best and asks nothing', !(await p.$(`${sq} .wl-pbline`)) && !(await p.$(`${sq} .wl-feel`)) && !(await vis(`${sq} .wl-warm`)));
+  await tap(`${sq} .wl-row[data-wln="4"] [data-wltick]`);
+  await p.$eval(sq, e => e.scrollIntoView()); await shot('warmup-added');
+  check('…the first working set after warm-ups keeps 100 kg (not the warm-up weight)', await rowKg(5) === '100', await rowKg(5));
+  check('…and the working set stays in its own row while warm-ups 2 and 3 wait', await p.evaluate(s => { const r = n => document.querySelector(`${s} .wl-row[data-wln="${n}"]`); return !r(2).classList.contains('done') && !r(3).classList.contains('done') && r(4).classList.contains('done') && r(2).querySelector('.wl-type').textContent === 'W'; }, sq));
+  await tap('#wlBack');
+  // Progress photos: add one, it shows; a second pose starts empty.
+  // How each muscle felt changes the sets: "Easy" twice on today's first muscle → +2 sets on its first exercise.
+  // Week 1 of a fresh month (the deload check above left it in week 4, where the change is off on purpose).
+  const adj = await p.evaluate(() => { const S = window.__shred.S; S.program.blockStart = Date.now() - 2 * 864e5; S.prog.lastDeload = 0; S.prog.lightAt = 0; S.muscleFeel = []; const before = window.__shred.dayItems().map(x => [x[0], +x[1]]); return { before, first: before[0][0] }; });
+  const firstMuscle = await p.evaluate(async id => (await import('./js/library.js')).LIB[id].muscles[0], adj.first);
+  const after = await p.evaluate(m => { const H = window.__shred, now = Date.now(); H.S.muscleFeel = [{ at: now - 2 * 864e5, muscle: m, v: 1 }, { at: now - 864e5, muscle: m, v: 1 }]; return H.dayItems().map(x => [x[0], +x[1]]); }, firstMuscle);
+  check('…two "Easy" answers on a muscle: its first exercise gets +2 sets', after[0][1] === adj.before[0][1] + 2, `${firstMuscle} ${JSON.stringify(adj.before[0])} → ${JSON.stringify(after[0])}`);
+  const deloadAfter = await p.evaluate(() => { const S = window.__shred.S; S.program.blockStart = Date.now() - 22 * 864e5; return window.__shred.dayItems().map(x => +x[1])[0]; });
+  check('…but not in the deload week', deloadAfter <= adj.before[0][1], `${deloadAfter} vs ${adj.before[0][1]}`);
+  check('…other exercises keep their sets', after.slice(1).every((x, i) => x[0] !== adj.before[i + 1][0] || x[1] === adj.before[i + 1][1] || adj.before.findIndex(y => y[0] === x[0]) === 0));
+  await p.evaluate(() => { window.__shred.S.muscleFeel = []; });
+  // A lift stuck for 3 sessions: offer a 10% reset or a swap.
+  await p.evaluate(() => { const S = window.__shred.S, t = Date.now() - 12 * 864e5; S.sessions = S.sessions.filter(x => x.ex !== 'squat'); (S.prog ||= {}).resets = []; delete S.prog.stallSeen; S.prog.override = {};
+    for (let d = 0; d < 4; d++) for (let i = 0; i < 3; i++) S.sessions.push({ ex: 'squat', name: 'Back Squat', at: t + d * 3 * 864e5 + i * 6e4, kg: 100, reps: 5, rir: 2.5, manual: true });
+    window.__shred.openWorkLog(['squat']); });
+  await p.waitForTimeout(500);
+  check('a lift flat for 3 sessions: "Stuck for 3 sessions" with a reset and a swap', /Stuck for 3 sessions/.test(await text('[data-wlex="squat"] .wl-stall')) && /Reset to 90 kg/.test(await text('[data-wlex="squat"] .wl-stall')), await text('[data-wlex="squat"]'));
+  await p.$eval('[data-wlex="squat"]', e => e.scrollIntoView()); await shot('stall');
+  await tap('[data-wlex="squat"] [data-wlstall=reset]');
+  const firstWork = await p.evaluate(() => [...document.querySelectorAll('[data-wlex="squat"] .wl-row')].find(r => r.querySelector('.wl-type').textContent !== 'W')?.querySelector('[data-wlf=kg]').value);
+  check('…Reset sets today\'s working sets at 90 kg and the prompt goes', firstWork === '90' && !(await p.$('[data-wlex="squat"] .wl-stall')), firstWork);
+  await tap('#wlBack');
+  // Rest day (QK, 2026-12-05): "Train anyway" opens the whole workout, not one exercise on its own.
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')), wd = new Date().getDay(); S.plan = { ...(S.plan || {}), days: [(wd + 2) % 7, (wd + 4) % 7] };
+    S.sessions.forEach(x => { x.at -= 3 * 864e5; }); delete S.wl; S.program.log = []; delete S.program.pick; S.checkinLog = []; S.readiness = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  check('rest day on Training: the card says rest day and offers Train anyway first', /Rest day/i.test(await text('#nextEyebrow')) && /Train anyway/.test(await text('#nextCta')) && /Calm now/.test(await text('#nextAlt')), `${await text('#nextEyebrow')} | ${await text('#nextCta')} | ${await text('#nextAlt')}`);
+  await tap('#nextBtn');
+  check('…Train anyway opens the workout overview with every exercise', (await vis('#planStart')) && !(await vis('#setup')), (await text('#rsheetBody')).slice(0, 200));
+  await tap('#planStart'); await p.waitForTimeout(400);
+  check('…and starting it shows the whole workout list', (await p.$$('#wlList .wl-ex')).length >= 3, String((await p.$$('#wlList .wl-ex')).length));
+  await tap('#wlBack');
+  await p.click('#meBtn'); await p.waitForTimeout(500);
+  check('Progress has the photos card, front first', await vis('#photoCard') && /No photo yet/.test(await text('#photoCard')));
+  const png = await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; const g = c.getContext('2d'); g.fillStyle = '#c55'; g.fillRect(0, 0, 900, 1200); return c.toDataURL('image/png').split(',')[1]; });
+  await p.setInputFiles('#phFile', { name: 'front.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await p.waitForTimeout(900);
+  check('…a photo is saved, shrunk, and shown with its date', (await p.$$('#photoCard .ph-pair img')).length === 1 && /Take another one/.test(await text('#photoCard')), await text('#photoCard'));
+  check('…stored on the phone only, not in the synced data', !JSON.stringify(await S()).includes('front.png') && !(await S()).photos);
+  await p.$eval('#photoCard', e => e.scrollIntoView()); await shot('photos');
+  await tap('#photoCard [data-ppose=side]');
+  check('…the side pose has its own photos', /No photo yet/.test(await text('#photoCard')));
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(fails ? `train-flow: ${fails} FAILED` : 'train-flow: all pass'); process.exit(fails ? 1 : 0);
