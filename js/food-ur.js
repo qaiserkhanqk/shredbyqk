@@ -6,7 +6,7 @@ const UR = {
   'Food': 'کھانا', 'What did you eat?': 'آپ نے کیا کھایا؟', 'Snap your meal': 'کھانے کی تصویر لیں',
   'One photo and it’s logged. QK names each dish and counts the portions; tap to fix anything.': 'ایک تصویر اور کھانا درج۔ QK ہر ڈش پہچانتا اور مقدار گنتا ہے؛ غلطی ہو تو ٹیپ کر کے درست کریں۔',
   'Say what you ate': 'بول کر بتائیں', 'Scan barcode': 'بارکوڈ اسکین', 'Search, or type the whole meal': 'تلاش کریں، یا پورا کھانا لکھیں',
-  'Today’s food': 'آج کا کھانا', 'Your targets': 'آپ کے ہدف', 'Eaten today': 'آج کھایا', 'Left': 'باقی', 'Over': 'زیادہ',
+  'Today’s food': 'آج کا کھانا', 'Your targets': 'آپ کے ہدف', 'Eaten today': 'آج کھایا', 'Left': 'باقی', 'Over': 'زیادہ', 'Above': 'زیادہ', 'Add': 'شامل کریں', 'Recent': 'حالیہ', 'Favourites': 'پسندیدہ', 'left': 'باقی', 'above': 'زیادہ',
   'Calories': 'کیلوریز', 'Protein': 'پروٹین', 'Carbs': 'کاربز', 'Fat': 'چکنائی', 'Water': 'پانی', 'glasses': 'گلاس', 'Steps today': 'آج کے قدم',
   'Which one?': 'کون سی؟', 'Who cooked it?': 'کس نے پکایا؟', 'Home': 'گھر', 'Restaurant': 'ریسٹورنٹ', 'Shaadi / dhaba': 'شادی / ڈھابہ',
   'Meat or gravy?': 'بوٹیاں یا شوربہ؟', 'Meat or rice?': 'بوٹیاں یا چاول؟', 'Mostly gravy': 'زیادہ شوربہ', 'Even': 'برابر', 'Mostly meat': 'زیادہ بوٹیاں', 'Mostly rice': 'زیادہ چاول',

@@ -19,7 +19,7 @@ export const STEP_BANDS = Object.freeze([
   { id: 'very', label: 'Very active', sub: '10,000–15,000 steps · physical job', mid: 12500 },
   { id: 'onthego', label: 'On the go', sub: '15,000+ steps · on your feet all day', mid: 17500 },
 ]);
-// "Not sure" counts as lightly active: a middle guess that the two-weekly check-ins correct (js/adapt.js).
+// "Not sure" counts as lightly active: a middle guess that the weekly check-ins correct (js/adapt.js).
 export const NOT_SURE_BAND = 'light';
 // Energy from steps: walking costs about 0.5 kcal per kg per km (Compendium of Physical Activities, ~3.5 METs at a
 // normal pace), and 1,000 steps is about 0.75 km, so ≈ 0.4 kcal per kg per 1,000 steps on top of resting burn.

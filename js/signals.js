@@ -68,11 +68,11 @@ export function readSignals(S, now = Date.now()) {
 }
 
 /* ---------- Notifications: few, kind, and the client decides ---------- */
-// 'essential' (default): the two-weekly check-in and QK's plan updates only.
+// 'essential' (default): the weekly check-in and QK's plan updates only.
 // 'normal': plus at most one gentle nudge a week after 3 quiet days. 'off': nothing.
 // Never more than one notification a day, and never a nudge on a check-in day.
 export const NOTIFY_LEVELS = [
-  { id: 'essential', label: 'Just the essentials', sub: 'Check-in every two weeks, and when QK updates your plan' },
+  { id: 'essential', label: 'Just the essentials', sub: 'A weekly check-in, and when your plan changes' },
   { id: 'normal', label: 'A gentle nudge too', sub: 'Plus at most one reminder a week if you go quiet' },
   { id: 'off', label: 'Off', sub: 'No notifications' },
 ];

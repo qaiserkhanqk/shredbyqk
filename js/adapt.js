@@ -1,7 +1,9 @@
-// Two-weekly check-ins: the scale decides what changes next, the client chooses how.
+// Weekly check-ins (MacroFactor-style, QK 2026-12-05; were every two weeks): the scale decides what changes next, the client chooses how.
 //
 // Bodies adapt. As someone gets lighter they burn less, so a target that worked for a month stops working.
-// Every 14 days the app asks for a morning weigh-in, reads the trend, and offers a small next step:
+// Every 7 days the app asks for a morning weigh-in, reads the trend of the last 2–3 weeks (never one week: water
+// swings hide the real change), and offers a small next step. After a change, the next week only lets it settle,
+// so the body gets two weeks to show what a change did before another one is offered:
 //   - weight held steady while cutting → first, gently, more movement (steps); eating less is the second option
 //   - losing at a healthy pace → "keep going as you are", or a small nudge: 100 kcal less or 1,500 more steps
 //   - losing too fast (over 1% of body weight a week) → eat a little more, to keep muscle
@@ -12,7 +14,8 @@ import { weightTrend, dayKey } from './weekly.js';
 import * as N from './nutrition.js';
 
 const DAY = 864e5;
-export const CHECKIN_DAYS = 14;
+export const CHECKIN_DAYS = 7;
+export const SETTLE_DAYS = 13; // after a calorie or step change, wait this long before offering another
 const r1 = v => Math.round(v * 10) / 10;
 const fmt = v => Math.round(v).toLocaleString('en');
 
@@ -20,7 +23,7 @@ const fmt = v => Math.round(v).toLocaleString('en');
 export const allWeights = S => [...(S.food?.weights || []), ...(S.scans || []).filter(s => +s.weight > 0).map(s => ({ at: s.at, kg: +s.weight }))]
   .filter(w => w.kg > 0).sort((a, b) => a.at - b.at);
 
-/** Is a check-in due? Due 14 days after the last one (or after the first weigh-in), or now if they never weighed in. */
+/** Is a check-in due? Due 7 days after the last one (or after the first weigh-in), or now if they never weighed in. */
 export function checkinDue(weights, adapt = {}, now = Date.now()) {
   const from = adapt.lastAt || (weights.length ? weights[0].at : null);
   if (from == null) return true;
@@ -52,6 +55,11 @@ export function evaluate(o) {
   if (!trend || trend.spanDays < 10) return { kind: 'more', title: 'Thanks for weighing in', message: 'QK needs about two weeks of weigh-ins to see a trend through the day-to-day ups and downs (water, salt, a big dinner). Weigh in once or twice a week and QK will check in again.', change: null, choices: [] };
 
   const kg = trend.perWeek * 2, pct = trend.perWeek / trend.latest * 100;
+  // Weekly check-ins, but a change needs about two weeks to show on the scale: the week after one, just let it settle.
+  const lastChange = [...(adapt.history || [])].reverse().find(h => h.delta || h.choice === 'steps');
+  if (lastChange && now - lastChange.at < SETTLE_DAYS * DAY && !o.ramadan && Math.abs(pct) <= 1) return { kind: 'settle', change: { kg: r1(kg), days: 14 }, title: 'Letting last week\'s change settle',
+    message: `Last week you chose to ${lastChange.delta ? `eat ${Math.abs(lastChange.delta)} kcal ${lastChange.delta < 0 ? 'less' : 'more'} a day` : 'walk more'}. The scale often takes about two weeks to reflect a change, so the app keeps everything as it is this week.`,
+    choices: [{ id: 'keep', label: 'Keep going' }] };
   // More than 2% of body weight a week is almost always a typo (or pounds typed as kg), not the body: no advice on it.
   if (Math.abs(pct) > 2) return { kind: 'check', change: { kg: r1(kg), days: 14 }, title: 'One weigh-in looks off',
     message: 'Your weigh-ins jump more than a body really changes in two weeks, so one of them is probably a typo (or pounds typed as kg). If it was the last one, delete it here; then weigh in again tomorrow morning.', choices: [{ id: 'undo', label: 'Delete my last weigh-in' }, { id: 'keep', label: 'It\'s right, keep it' }] };
@@ -78,7 +86,7 @@ export function evaluate(o) {
     message: `${said}. In the days before and at the start of a period the body holds 1–2 kg of water${goal === 'lose' ? ', which hides fat loss' : ''}. Nothing to change: weigh in again next week and the real trend shows.`,
     choices: [{ id: 'keep', label: 'Keep everything as it is' }] };
   if (goal === 'lose' && flat && well?.poor) return { kind: 'rough-week', change, title: 'A tough week',
-    message: `${said}. ${well.sleepH != null && well.sleepH < 6 ? `You slept about ${well.sleepH} hours a night` : 'Your mornings felt rough'} this week. Poor sleep and stress hold water and raise hunger, so the scale stalls even when you're doing well. Keep your food the same and protect your sleep; QK checks again in two weeks.`,
+    message: `${said}. ${well.sleepH != null && well.sleepH < 6 ? `You slept about ${well.sleepH} hours a night` : 'Your mornings felt rough'} this week. Short sleep and stress can make you hold water and feel hungrier. That can hide progress on the scale for a week or so. Keep your food the same and protect your sleep; the app checks again next week.`,
     choices: pick({ id: 'keep', label: 'Keep everything as it is' }, moreSteps(1000)) };
   if (goal === 'lose' && !flat && str?.change != null && str.change <= -5) return { kind: 'strength-drop', change, title: 'Your lifts are dipping',
     message: `${said}, but your strength is down about ${Math.abs(str.change)}% over the same weeks. That's a sign the cut is a bit steep. A little more food keeps the muscle you're working for.`,
@@ -96,7 +104,7 @@ export function evaluate(o) {
       message: `${said}, more than 1% of your weight a week. Going this fast can cost muscle and energy. A little more food keeps the progress and protects your training.`,
       choices: pick(lower(150), keep) };
     return { kind: 'progress', change, title: 'Great progress',
-      message: `${said}. That's a healthy pace. As you get lighter, your body burns a little less each day, so to keep it going you can take one small step now, or keep everything the same for another two weeks.`,
+      message: `${said}. That's within the pace the app aims for. As you get lighter, you burn a little less each day. You can take one small step now, or keep everything the same for another week.`,
       choices: pick(keep, moreSteps(1500), lower(-100)) };
   }
   if (goal === 'gain') {
@@ -121,7 +129,7 @@ export function evaluate(o) {
 }
 
 /** Apply the client's choice. Mutates profile (kcalAdjust) and adapt (stepGoal, lastAt, history). */
-export function applyChoice({ profile, adapt, decision, choiceId, weight, now = Date.now() }) {
+export function applyChoice({ profile, adapt, decision, choiceId, weight, burn = null, now = Date.now() }) {
   const c = (decision.choices || []).find(x => x.id === choiceId) || { id: 'keep' };
   if (c.delta) {
     const before = N.targets(profile), m = N.maintenance(profile);
@@ -133,19 +141,19 @@ export function applyChoice({ profile, adapt, decision, choiceId, weight, now = 
   }
   if (c.steps) adapt.stepGoal = c.steps;
   adapt.lastAt = now;
-  (adapt.history ||= []).push({ at: now, day: dayKey(now), kind: decision.kind, choice: c.id, delta: c.delta || 0, stepGoal: adapt.stepGoal || null, kg: weight ?? null });
+  (adapt.history ||= []).push({ at: now, day: dayKey(now), kind: decision.kind, choice: c.id, delta: c.delta || 0, stepGoal: adapt.stepGoal || null, kg: weight ?? null, ...(burn ? { burn } : {}) });
   if (adapt.history.length > 200) adapt.history.splice(0, adapt.history.length - 200);
   return c;
 }
 
-/** A repeating calendar reminder to weigh in every two weeks (works when the app is closed). */
+/** A repeating weekly calendar reminder to weigh in (works when the app is closed). */
 export function weighInIcs(now = Date.now(), url = '') {
   const d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0);
   const p = n => String(n).padStart(2, '0'), dt = x => `${x.getFullYear()}${p(x.getMonth() + 1)}${p(x.getDate())}T${p(x.getHours())}${p(x.getMinutes())}00`;
   const s = new Date(now), stamp = `${s.getUTCFullYear()}${p(s.getUTCMonth() + 1)}${p(s.getUTCDate())}T${p(s.getUTCHours())}${p(s.getUTCMinutes())}00Z`;
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Shred by QK//Check-ins//EN', 'BEGIN:VEVENT', 'UID:shred-qk-weigh-in@shredbyqk', `DTSTAMP:${stamp}`,
-    `DTSTART:${dt(d)}`, `DTEND:${dt(new Date(d.getTime() + 15 * 60e3))}`, 'RRULE:FREQ=WEEKLY;INTERVAL=2', 'SUMMARY:Weigh-in with QK',
-    `DESCRIPTION:Weigh yourself before breakfast and enter it in Shred by QK. QK reads your two weeks and suggests your next step.${url ? '\\n' + url : ''}`,
+    `DTSTART:${dt(d)}`, `DTEND:${dt(new Date(d.getTime() + 15 * 60e3))}`, 'RRULE:FREQ=WEEKLY;INTERVAL=1', 'SUMMARY:Shred weigh-in',
+    `DESCRIPTION:Weigh yourself before breakfast and enter it in Shred by QK. The app reads your last few weeks and suggests your next step.${url ? '\\n' + url : ''}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Check-in day: weigh yourself before breakfast', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n';
 }
 

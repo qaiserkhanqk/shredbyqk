@@ -43,7 +43,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const rows = () => p.$$('#foodLog .row');
 
   await p.goto('https://shred.local/');
-  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('[data-focus=train]'); await p.click('[data-goal=muscle]'); await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); /* 2026-11-28 journey */
+  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('[data-focus=train]'); await p.click('[data-goal=muscle]'); await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); /* 2026-11-28 journey */
   await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
   // No photo server yet: Snap is hidden rather than shown and useless (QK's phone, 2026-11-30).
   check('today: "Snap meal" hidden until the photo server is set up', !(await p.isVisible('#snapMeal')));
@@ -285,7 +285,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('plan made: 3 meals, no beef', await p.evaluate(() => { const pl = window.__shred.S.food.plan; return pl.meals.length === 3 && !JSON.stringify(pl).includes('Beef'); })); }
   // 2026-11-28 food memory: plan meals wait in the diary; Swap gives same-macro meals; the memory card learns.
   { const diary = await p.textContent('#foodLog');
-    check('diary: plan meals still to eat today, with Ate it and Swap', /still to eat today/i.test(diary) && (await p.$$('#foodLog [data-planate]')).length >= 1 && (await p.$$('#foodLog [data-planswap]')).length >= 1, diary.slice(0, 200)); }
+    check('diary: plan meals still to eat today (under their empty meal), with Ate it and Swap', /still to eat today|From your plan/i.test(diary) && (await p.$$('#foodLog [data-planate]')).length >= 1 && (await p.$$('#foodLog [data-planswap]')).length >= 1, diary.slice(0, 200)); }
   { const amts = await p.$$eval('#foodLog .planned-what li', ls => ls.map(l => l.textContent));
     check('diary: every planned food says its grams (or ml)', amts.length > 0 && amts.every(t => /\d+ (g|ml)\b/.test(t)), amts.join(' | ')); }
   const planned0 = await p.textContent('#foodLog .planned-row b');
@@ -318,14 +318,14 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('plan gives exact amounts (grams, rotis)', /\d+ g raw/.test(txt) && /\d rotis?/.test(txt), txt.slice(0, 200));
     check('plan includes the cereal they asked for', /Cereal and milk/.test(txt));
     check('no beef when they said no beef', !/Beef/.test(txt));
-    check('the plan is in Today\'s food, still to eat', /still to eat today/i.test(diary));
+    check('the plan is in Today\'s food, still to eat', /still to eat today|From your plan/i.test(diary));
     const want = await p.evaluate(() => (document.querySelector('#tSummary')?.textContent.match(/[\d,]{4,6}(?= kcal)/) || [])[0]);
     check('plan was built for the client\'s current target', !!want && +want.replace(/,/g, '') === pl.target.kcal, `${want} | ${pl.target.kcal}`); }
   await p.$eval('#foodPlan', el => el.scrollIntoView()); await shot('5-plan');
   await p.click('#foodPlan [data-plan=edit]');
   check('answers can be changed', /Meals a day/.test(await p.textContent('#foodPlan')) && (await p.$eval('#foodPlan [data-pdiet=nobeef]', el => el.classList.contains('on'))));
   await p.click('#foodPlan [data-plan=cancel]');
-  // Weight graph over years, and the two-weekly check-in.
+  // Weight graph over years, and the weekly check-in.
   await p.evaluate(() => {
     const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k)), D = 864e5, now = Date.now();
     // 18 months of weigh-ins from 92 kg down, then a flat last fortnight (a plateau).
@@ -349,8 +349,47 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodWeight [data-choice=kcal]');
   const kcalAfter = await tk();
   check('choosing "eat 150 less" lowers the target by 150', kcalBefore - kcalAfter === 150, `${kcalBefore} → ${kcalAfter}`);
-  check('next check-in is in two weeks', /Next check-in in 1[34] days/.test(await p.textContent('#foodWeight')));
+  check('next check-in is in a week', /Next check-in in [67] days/.test(await p.textContent('#foodWeight')));
   await p.$eval('#foodWeight', el => el.scrollIntoView()); await shot('7-weight');
+  check('weight shows the trend next to the scale', /trend \d/.test(await p.textContent('#foodWeight')));
+  check('burn is explained from logs and weight (never "accurate")', /burn/i.test(await p.textContent('#foodWeight')) && !/accurate/i.test(await p.textContent('#foodWeight')));
+  // 2026-12-05 (MyFitnessPal ease, MacroFactor science): fixed meals with + Add, Quick add, stars, recipes, nutrients, groceries, big meals.
+  await p.$eval('#foodToday', el => el.scrollIntoView());
+  for (let i = 0; i < 7 && await p.isEnabled('#foodDayNav [data-day="-1"]'); i++) await p.click('#foodDayNav [data-day="-1"]');
+  check('diary: every meal shown with + Add, even empty ones', (await p.$$('#foodLog [data-addmeal]')).length >= 4);
+  check('no red "Over": the top says Left or Above', /Left|Above/.test(await p.textContent('#foodToday')) && !/\bOver\b/.test(await p.textContent('#foodToday')));
+  await p.click('#foodLog [data-addmeal=Snack]'); await p.waitForTimeout(150);
+  check('+ Add opens the add panel for that meal', await p.isVisible('#foodAdd') && /Adding to Snack/.test(await p.textContent('#foodAdd')));
+  await p.click('#foodAdd [data-plus=quick]');
+  await p.fill('#qkKcal', '320'); await p.fill('#qkP', '25'); await p.click('[data-psave=quick]'); await p.waitForTimeout(150);
+  { const log = await p.textContent('#foodLog'), i = log.indexOf('Snack'), j = log.indexOf('Dinner');
+    check('Quick add logs straight to the meal tapped', /Quick add · 320 kcal/.test(log.slice(i, j > i ? j : undefined)), log.slice(i, i + 120)); }
+  check('the add panel closes after adding', await p.isHidden('#foodAdd') || !/Adding to/.test(await p.textContent('#foodAdd')));
+  await p.fill('#foodSearch', 'roti'); await p.waitForTimeout(250); await p.click('#foodResults [data-ref]'); await p.click('#fsStar');
+  check('star a food in its sheet', await p.getAttribute('#fsStar', 'aria-pressed') === 'true');
+  await p.click('#foodSheet', { position: { x: 5, y: 5 } }); await p.fill('#foodSearch', ''); await p.focus('#foodSearch'); await p.waitForTimeout(150);
+  check('favourites and recent show when adding', /Favourites/.test(await p.textContent('#foodAdd')) && /Recent/.test(await p.textContent('#foodAdd')));
+  await p.click('#foodAdd [data-plus=recipes]'); await p.click('[data-precipe-new]');
+  await p.fill('#prName', 'Ammi pulao'); await p.fill('#prServ', '4'); await p.fill('#prSearch', 'chicken'); await p.waitForTimeout(450);
+  await p.click('#foodSheetBody [data-padd]'); await p.click('[data-psave=recipe]'); await p.waitForTimeout(150);
+  check('recipe saved with kcal a plate', /Ammi pulao/.test(await p.textContent('#foodSheetBody')) && /kcal · P \d+ g a plate · makes 4/.test(await p.textContent('#foodSheetBody')));
+  await p.click('[data-precipe-log]'); await p.waitForTimeout(150);
+  check('log a plate of your recipe', /Ammi pulao/.test(await p.textContent('#foodLog')));
+  await p.fill('#foodSearch', 'pulao'); await p.waitForTimeout(250);
+  check('your recipe is in search', /Your recipe/.test(await p.textContent('#foodResults')));
+  await p.fill('#foodSearch', ''); await p.click('#foodDayTitle');
+  await p.$eval('#foodToday .sum-more', d => { d.open = true; }); await p.click('#foodToday [data-nutrient=iron]');
+  check('foods high in iron, with the daily amount', /iron/i.test(await p.textContent('#foodSheetBody')) && /a day/.test(await p.textContent('#foodSheetBody')));
+  await p.click('#foodSheetBody [data-pback]');
+  if (await p.$('#foodPlan [data-plan=grocery]')) {
+    await p.click('#foodPlan [data-plan=grocery]');
+    check('shopping list from the plan, by aisle', /Shopping list/.test(await p.textContent('#foodSheetBody')) && (await p.$$('#foodSheetBody [data-pgot]')).length > 2);
+    await p.click('#foodSheetBody [data-pback]');
+  }
+  if ((await p.getAttribute('#foodMore', 'open')) === null) await p.click('#foodMore > summary');
+  await p.selectOption('#evExtra', '500'); await p.selectOption('#evDay', { index: 5 }); await p.click('#evAdd'); await p.waitForTimeout(150);
+  check('big meal planned: extra that day, a little less the days before', /\+500 kcal that day/.test(await p.textContent('#foodEvents')) && /less on the \d days? before/.test(await p.textContent('#foodEvents')), await p.textContent('#foodEvents'));
+  check('targets offer diet style and training-day calories', (await p.$$('#tStyle option')).length === 4 && (await p.$$('#tTrainShift option')).length === 2);
   // Scores on Today: shown with what unlocks them; tapping one explains it.
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200);
   const sc = await p.textContent('#scoreCard');

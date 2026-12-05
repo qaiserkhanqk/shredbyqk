@@ -1764,3 +1764,38 @@ body::before { background: transparent; }
 .wl-name .chev { font-size: 1.05rem; }
 .done-rate { gap: 10px; padding: 14px; border-radius: var(--r-md, 14px); background: var(--surface-2); text-align: left; }
 .done-rate textarea { width: 100%; font: inherit; font-size: 16px; }
+
+/* ---------- Food additions 2026-12-05 (MyFitnessPal ease, MacroFactor science) ---------- */
+.meal-head-r { display: flex; align-items: baseline; gap: 10px; }
+.add-btn { font-weight: 700; color: var(--text); padding: 4px 2px; }
+.add-btn.on { text-decoration: underline; }
+.planned.inline { margin-top: 4px; padding-top: 0; border-top: 0; gap: 4px; }
+.streak-chip { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); font-size: .72rem; font-weight: 650; color: var(--text-2); vertical-align: middle; }
+.left-bar { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 50%; transform: translateX(-50%); z-index: 30; width: min(560px, calc(100% - 24px));
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line);
+  background: var(--surface); box-shadow: 0 6px 20px rgba(0, 0, 0, .12); font-size: .85rem; }
+.left-bar.off, .left-bar:empty { display: none; }
+.add-panel { gap: 8px; }
+.add-panel .eyebrow { margin-top: 4px; }
+.add-to { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: var(--r-md); background: var(--surface-2); }
+.add-row { display: flex; align-items: center; gap: 8px; }
+.add-row .food-hit { flex: 1; min-width: 0; }
+.add-row .ql-step, .row-btns .ql-step { width: 36px; height: 36px; font-size: 1.15rem; flex: none; }
+.row-btns { display: flex; align-items: center; gap: 8px; flex: none; }
+.sheet-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.star { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); font-size: 1.3rem; line-height: 1; cursor: pointer; color: var(--muted); }
+.star.on { color: #e0a100; border-color: #e0a100; }
+.nut-chips { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.recipe-item .amt { width: 70px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; }
+.recipe-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px; border-radius: var(--r-md); background: var(--surface-2); }
+.recipe-sum > div { display: flex; flex-direction: column; gap: 2px; }
+.stack-s { display: flex; flex-direction: column; gap: 6px; }
+.grocery-item { display: flex; align-items: center; gap: 8px; }
+.grocery-item .r { margin-left: auto; }
+.grocery-item.got span:not(.r) { text-decoration: line-through; color: var(--muted); }
+.event-form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: end; }
+.event-form .ghost { grid-column: 1 / -1; }
+@media (max-width: 380px) { .event-form { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 330px) { .grid3 { grid-template-columns: 1fr 1fr; } }
+.ob-pick button.on { border-color: var(--z2); background: rgba(var(--accent-rgb), .12); }

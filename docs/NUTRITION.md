@@ -122,7 +122,7 @@ Every item points at a dish model with that place's portion and oil level. When 
 - **Goal:** −20% to lose, +10% to gain. Protein is 2.0 g/kg when losing and 1.8 g/kg otherwise.
 - **Floor:** never below 90% of resting burn, and never below 1,500 kcal (men) or 1,200 kcal (women).
 
-**Two-weekly check-ins** (`js/adapt.js`). Bodies adapt: a lighter body burns less, so a target that worked stops working. Every 14 days the app asks for a morning weigh-in and reads the trend from the last 2–3 weeks of weigh-ins, ignoring day-to-day water swings. Then it offers a small next step, and the client chooses:
+**Weekly check-ins** (`js/adapt.js`; every two weeks until December 2026). Bodies adapt: a lighter body burns less, so a target that worked stops working. Every 7 days the app asks for a morning weigh-in and reads the trend from the last 2–3 weeks of weigh-ins, ignoring day-to-day water swings. Then it offers a small next step, and the client chooses:
 
 | Last two weeks | What QK offers |
 |---|---|
@@ -137,7 +137,7 @@ Guardrails:
 - "Eat less" is never offered below the floor or during rehab.
 - Messages are worded to motivate, never to blame.
 
-Reminders reach the phone even when the app is closed. Web Push (`js/push.js`, `tools/webpush.mjs`, `tools/push-checkins.mjs`) runs from a daily GitHub Actions job, with no server to keep running; setup is in supabase/README.md, step 6. There's also an in-app notice and an optional calendar reminder every two weeks. QK sees each client's last check-in choice on the dashboard.
+Reminders reach the phone even when the app is closed. Web Push (`js/push.js`, `tools/webpush.mjs`, `tools/push-checkins.mjs`) runs from a daily GitHub Actions job, with no server to keep running; setup is in supabase/README.md, step 6. There's also an in-app notice and an optional weekly calendar reminder. QK sees each client's last check-in choice on the dashboard.
 
 **Weight graph:** every weigh-in is kept, with ranges of 1 month, 3 months, 1 year and all time, a 7-day smoothed trend line, and the change over the range and since the client started.
 
@@ -218,7 +218,7 @@ The app reads the small signals a coach watches, from what clients already do (`
 QK sees logging, sleep, rough mornings and strength on the dashboard. The cycle is never synced.
 
 **Notifications stay few.** Clients choose under Your targets → Reminders from QK:
-- **Just the essentials** (the default): the check-in every two weeks, and QK's plan updates.
+- **Just the essentials** (the default): the weekly check-in, and QK's plan updates.
 - **A gentle nudge too:** adds at most one reminder a week, only after 3 days without logging food, never on a check-in day. The wording never blames.
 - **Off.**
 
@@ -325,6 +325,30 @@ water and glycogen, not fat.
 - **Learning:** three weeks after each break QK compares weight trend, logging and lifts with before the break. If it
   helped, the next one comes a week sooner; if it made no difference, two weeks later (6–16 weeks).
 - The coach sees the phase on the dashboard ("Cutting, week 9 · breaks every ~8 weeks"), and the chat assistant knows it.
+
+## MyFitnessPal's ease, MacroFactor's method (December 2026)
+
+From the comparison in `docs/research/nutrition-compare-2026-12-05.md`. QK's rule: don't crowd the Food tab, and put choices that need the client's answer in sign-up. Logic is in `js/foodplus.js` (tested by `tests/foodplus.test.mjs`); the sheets are in `js/foodplus-ui.js`.
+
+**On the Food tab, nothing new until it's used**
+- **Four fixed meals.** Breakfast, Lunch, Snack and Dinner (Sehri, Iftar and Late in Ramadan) are always shown with their kcal and **+ Add**. "+ Add" sends what's added next to that meal. An empty meal shows the plan's meal under it.
+- **The add panel** appears only when search is tapped or "+ Add" is used: Quick add, My recipes, Scan a label, ★ Favourites and Recent (tap to open, + to log in one tap). Star any food in its sheet.
+- **A thin "left" bar** (kcal, protein, carbs, fat left) appears at the top once the numbers scroll out of view.
+- **No guilt.** "Over" in a warning style is gone: it says "Above", and "That's fine: QK looks at your week, not one day."
+- **Logging streak** by the "Today's food" title: days in a row with anything logged, never "days on target".
+- **Plate check.** The photo card has − and + on each dish. Photos still log straight away (QK's earlier decision).
+- **Foods high in a nutrient** (iron, calcium, fibre, vitamin D, B12): chips inside "Carbs, fat, fibre". Per-portion values from USDA FoodData Central, daily amounts from NIH ODS. Vegetarian plans hide meat.
+- **Shopping list** on the diet plan card: 3 or 7 days of the plan's first options, home dishes broken into raw ingredients, by aisle, with share or copy.
+
+**Your own foods.** Quick adds, label foods and recipes are stored as products in `S.food.custom` (synced) and registered on start, so the log, edits and the weekly report treat them like barcode foods. One serving is stored as `per100` with `servingG` 100 (quick adds and recipes). Label scan uses the photo server's `/food-label` route (`readLabel` in `tools/food-vision-server.mjs`): it reads the printed numbers only, never guesses, and the client checks them before saving. Labels whose calories and macros don't add up (more than 25% off) get a warning; over 950 kcal per 100 g is refused.
+
+**The method**
+- **Weekly check-ins.** After a calorie or step change, the next week only lets it settle ("Letting last week's change settle"): a change needs about two weeks to show on the scale.
+- **Burn.** Average daily burn = average intake on fully logged days (last 21 days, at least 7, days marked incomplete left out) − the weight trend × 7,700 kcal/kg ÷ 7. Shown in the check-in and the weight card, with the change since the last check-in (stored in `adapt.history[].burn`). Wording: "The app works it out from what you logged and your weight trend" (not "QK": automatic changes must not read as a coach's). Never "accurate".
+- **Trend weight** next to the scale weight: the 7-day average, also listed for recent weigh-ins.
+- **Diet style** (sign-up, and Your targets): balanced (default, the old 27% fat), more protein (×1.15, up to 40% of kcal), lower carb (40% fat), lower fat (20% fat). Calories never change; protein never drops; kidney flag gets no protein boost. The diet plan is rebuilt when it changes.
+- **Training-day calories** (sign-up, and Your targets): about 10% more on training days, rest days give the same total back; neither day moves more than 10%, rest days never go under the floor.
+- **Shaadi or dawat** (in "Weight, weekly report and targets"): up to +1,000 kcal on the day; up to 5 days before give at most 12% each, starting the day after it's planned. Protein stays the same. Held targets (under 18, pregnancy, rehab holds) and diet breaks are never reshaped.
 
 ## Making it more accurate over time
 

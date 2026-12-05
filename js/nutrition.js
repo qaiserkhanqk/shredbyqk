@@ -759,13 +759,32 @@ export function baseKcal(p, tdee, now = Date.now()) {
   const gp = dg === 'lose' && p.goalPlan?.deficit > 0 ? p.goalPlan : null;
   return gp ? tdee - gp.deficit : tdee * (1 + goal);
 }
+/* ---------- Diet style (js/foodplus.js re-exports these) ---------- */
+// Fat between 20% and 40% of calories keeps essential fats and fat-soluble vitamins covered (Dietary Guidelines /
+// EFSA: 20–35%; low-carb diets run higher). Protein comes from targets() and only ever goes up (to 35% of calories, 40% for the protein-leaning styles).
+export const DIET_STYLES = Object.freeze([
+  { id: 'balanced', label: 'Balanced', sub: 'A normal mix of roti, rice, protein and fat', fat: 0.27, protein: 1 },
+  { id: 'protein', label: 'More protein', sub: 'A bit more meat, eggs, dahi and daal', fat: 0.25, protein: 1.15 },
+  { id: 'lowcarb', label: 'Lower carb', sub: 'Less roti and rice, more protein and fat', fat: 0.4, protein: 1.1 },
+  { id: 'lowfat', label: 'Lower fat', sub: 'Less oil and ghee, more carbs', fat: 0.2, protein: 1 },
+]);
+export const dietStyle = id => DIET_STYLES.find(s => s.id === id) || DIET_STYLES[0];
+/** Split a day's calories by style. protein: grams from targets(); noBoost: kidney flag (no extra protein). */
+export function splitMacros(kcal, protein, styleId = 'balanced', { noBoost = false } = {}) {
+  const s = dietStyle(styleId);
+  const p = Math.round(Math.min(protein * (noBoost ? 1 : s.protein), Math.max(protein, kcal * (s.protein > 1 ? 0.4 : 0.35) / 4))); // up to 40% of kcal (about 2.3 g/kg on a cut: ISSN 2017)
+  const fat = Math.round(kcal * s.fat / 9);
+  const carbs = Math.max(0, Math.round((kcal - p * 4 - fat * 9) / 4));
+  return { protein: p, fat, carbs };
+}
+
 export function targets(p) {
   const m = maintenance(p); if (!m) return null;
   const w = +p.weightKg, { bmr, tdee } = m;
   // A planned diet break (js/heavier.js) is eaten at maintenance until its end date; so are the groups in DEFICIT_HELD.
   const dg = effectiveGoal(p), dgChosen = dietGoal(p);
   const held = dgChosen === 'lose' ? deficitHeld(p) : null;
-  // kcalAdjust comes from the two-weekly check-ins (js/adapt.js): bodies adapt, so targets move with the scale.
+  // kcalAdjust comes from the weekly check-ins (js/adapt.js): bodies adapt, so targets move with the scale.
   // When a cut is held back, a negative adjustment can't sneak one back in.
   const adj = held && held !== 'break' ? Math.max(0, +p.kcalAdjust || 0) : (+p.kcalAdjust || 0);
   // Safety floor: 90% of resting burn, and never under 1,500 (men) / 1,200 (women) kcal. Under-18s, pregnancy and
@@ -784,9 +803,9 @@ export function targets(p) {
   // Kidney disease: no high-protein target. The general adult amount (0.8 g/kg) only; the kidney doctor sets the real number.
   const kidney = (p.healthFlags || []).includes('kidney');
   const protein = Math.round(Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4)); // recomposition: high protein at maintenance (Barakat 2020)
-  const fat = Math.round(kcal * 0.27 / 9);
-  const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-  return { kcal, protein, fat, carbs, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}) };
+  // Diet style (balanced, more protein, lower carb, lower fat; chosen at sign-up or under Your targets). Kidney: no extra protein.
+  const sp = splitMacros(kcal, protein, p.dietStyle, { noBoost: kidney }), fat = sp.fat, carbs = sp.carbs;
+  return { kcal, protein: sp.protein, fat, carbs, style: dietStyle(p.dietStyle).id, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}) };
 }
 
 const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
