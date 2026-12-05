@@ -38,6 +38,7 @@ import * as FP from './foodplus.js';
 import * as PLUS from './foodplus-ui.js';
 import * as TAGS from './daytags.js';
 import * as NOTE from './weeknote.js';
+import * as MR from './mealremind.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -232,6 +233,9 @@ export function initFood(c) {
   $('#foodWeight').onclick = onWeightClick;
   $('#foodWeight').addEventListener('change', e => { if (e.target.id !== 'wkNoteText') return; NOTE.setText(adaptState(), e.target.value); decision = null; ctx.persist(); renderWeight(); });
   setInterval(checkinNotice, 30 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkinNotice(); });
+  setInterval(mealReminders, 5 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) mealReminders(); });
+  const mr = $('#tMealRemind');
+  if (mr) { mr.value = F().mealRemind || ''; mr.onchange = async () => { if (mr.value) F().mealRemind = mr.value; else delete F().mealRemind; ctx.persist(); if (mr.value === 'on') await askNotify(); mealReminders(); renderMealRemindInfo(); ctx.toast(mr.value === 'off' ? 'Meal reminders off' : 'Meal reminders on'); }; }
   $('#calInfo').onclick = e => { if (e.target.closest('#calExport')) download('shred-food-accuracy.csv', studyCSV(F().log), 'text/csv'); };
   loadSaved();
   // Opened from the "Log a meal" shortcut (the camera needs a tap) or with a photo shared from the gallery.
@@ -761,6 +765,7 @@ export function renderFood() {
   renderWeight();
   renderPlan();
   renderMemory();
+  clearTimeout(mrTimer); mrTimer = setTimeout(mealReminders, 400); renderMealRemindInfo();
   renderSupp();
   renderWeek();
 }
@@ -1726,6 +1731,64 @@ function onWeightClick(e) {
     const a = document.createElement('a'); a.href = url; a.download = 'shred-qk-check-ins.ics'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000); ctx.toast('Open the file to add it to your calendar.');
   }
+}
+/* ---------- Meal reminders at this person's usual times (js/mealremind.js) ---------- */
+// Native app: local notifications scheduled for the rest of today and tomorrow (they fire with the app closed) and
+// rescheduled every time food is logged, so a logged meal's reminder is cancelled. Web: shown while the app is open.
+// One per meal per day (fixed ids per day and slot; F().remindSent). The training-day reminders are separate and unchanged.
+let mrTimer = null;
+const LN = () => globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications;
+async function askNotify() {
+  try {
+    const ln = LN();
+    if (ln) { let p = await ln.checkPermissions(); if (p.display === 'prompt' || p.display === 'prompt-with-rationale') p = await ln.requestPermissions(); return p.display === 'granted'; }
+    if ('Notification' in window) return (Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission) === 'granted';
+  } catch {}
+  return false;
+}
+const mrOn = usual => MR.enabled(F().mealRemind, usual) && notifyLevel(ctx.S) !== 'off';
+const loggedSlots = t => new Set(F().log.filter(e => dayKeyOf(e.at) === dayKeyOf(t)).map(e => e.meal));
+async function mealReminders() {
+  if (!ctx) return;
+  const now = Date.now(), today = dayKeyOf(now), f = F(), usual = MR.usualTimes(f.log, now);
+  // Anything scheduled earlier whose time has passed has gone out: count it as sent, so it never repeats today.
+  const sent = (f.remindSent ||= {}), planned = f.remindPlanned || {};
+  for (const [k, slots] of Object.entries(planned)) for (const [slot, at] of Object.entries(slots)) if (at <= now) { const l = (sent[k] ||= []); if (!l.includes(slot)) l.push(slot); }
+  for (const k of Object.keys(sent)) if (k < dayKeyOf(now - 2 * DAYMS)) delete sent[k];
+  const on = mrOn(usual), base = { usual, now, ramadan: ramadan(), on };
+  const todayPlan = MR.plan({ ...base, day: now, logged: loggedSlots(now), sent: sent[today] || [] });
+  const tomorrow = now + DAYMS, tomorrowPlan = MR.plan({ ...base, day: tomorrow, logged: loggedSlots(tomorrow), sent: [] });
+  const ln = LN();
+  try {
+    if (ln) {
+      await ln.cancel({ notifications: MR.ALL_IDS.map(id => ({ id })) });
+      f.remindPlanned = {};
+      if (!on || (await ln.checkPermissions()).display !== 'granted') { ctx.persist(); return; }
+      const list = [...todayPlan.map(x => ({ ...x, off: 0 })), ...tomorrowPlan.map(x => ({ ...x, off: 1 }))].map(x => ({ ...x, at: x.due ? now + 2000 : x.at }));
+      if (list.length) await ln.schedule({ notifications: list.map(x => ({ id: MR.notifId(x.slot, x.off), ...MR.message(x.slot), schedule: { at: new Date(x.at) }, extra: { url: './?tab=food' } })) });
+      for (const x of list) ((f.remindPlanned[dayKeyOf(x.at)] ||= {})[x.slot] = x.at);
+      ctx.persist(); return;
+    }
+    // Web: only while the app is open, only what's due now.
+    if (!on || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const due = todayPlan.filter(x => x.due); if (!due.length) return;
+    const reg = await navigator.serviceWorker?.getRegistration?.();
+    for (const x of due.slice(0, 1)) { // at most one at a time; the next waits for the next check
+      const m = MR.message(x.slot);
+      reg ? reg.showNotification(m.title, { body: m.body, icon: 'icons/icon-192.png', tag: 'qk-meal-' + x.slot }) : new Notification(m.title, { body: m.body, tag: 'qk-meal-' + x.slot });
+      (sent[today] ||= []).push(x.slot);
+    }
+    ctx.persist();
+  } catch (e) { console.warn('meal reminders', e); }
+}
+function renderMealRemindInfo() {
+  const el = $('#mealRemindInfo'); if (!el) return;
+  const usual = MR.usualTimes(F().log), known = MR.SLOTS.filter(s => usual[s]);
+  const set = F().mealRemind || '';
+  el.textContent = ramadan() ? 'Paused during Ramadan: meal times change while fasting.'
+    : set === 'off' ? 'Off. Your training-day and check-in reminders are separate.'
+    : known.length ? `You usually log ${known.map(s => `${s.toLowerCase()} around ${MR.fmtMin(usual[s].min)}`).join(', ')}. If one isn't logged ${MR.GRACE_MIN} minutes after that, the app sends one gentle reminder that day (never 11 pm–8 am).${notifyLevel(ctx.S) === 'off' ? ' Reminders are off above, so none go out.' : ''}`
+    : `The app learns your usual meal times from your logs: about ${MR.MIN_LOGS} days of a meal in the last two weeks. Until then, no meal reminders.`;
 }
 // While the app is open on a check-in day, a notification (once a day) if they turned notifications on.
 async function checkinNotice() {

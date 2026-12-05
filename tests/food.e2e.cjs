@@ -316,6 +316,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodSheet .grab').catch(() => {}); await p.evaluate(() => { document.querySelector('#foodSheet').hidden = true; });
   await p.fill('#foodSearch', '');
   check('reminders default to just the essentials', (await p.inputValue('#tNotify')) === 'essential');
+  check('meal reminders: default waits for usual times, says how it learns', (await p.inputValue('#tMealRemind')) === '' && /learns your usual meal times|You usually log/.test(await p.textContent('#mealRemindInfo')), await p.textContent('#mealRemindInfo'));
+  await p.$eval('#tMealRemind', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'off'); await p.waitForTimeout(100);
+  check('meal reminders can be turned off', /^Off\./.test(await p.textContent('#mealRemindInfo')), await p.textContent('#mealRemindInfo'));
+  await p.$eval('#tMealRemind', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, ''); await p.waitForTimeout(100);
   // Diet plan: QK's questionnaire → exact amounts → one tap logs a meal.
   check('diet plan card offers the questionnaire', /Breakfast you like/.test(await p.textContent('#foodPlan')));
   // 2026-12-04 (QK): no mic or free text in the plan form, just the questions; before a plan the card sits at the top.
