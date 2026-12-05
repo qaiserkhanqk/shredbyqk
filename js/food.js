@@ -36,6 +36,7 @@ import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, isSh
 import { ramadanOn } from './personal.js';
 import * as FP from './foodplus.js';
 import * as PLUS from './foodplus-ui.js';
+import * as TAGS from './daytags.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -115,8 +116,8 @@ export function initFood(c) {
     if (ur) { const [k, x] = ur.dataset.unrestrict.split(':'), r = F().restrict || {}; const key = k === 'a' ? 'avoid' : 'noTags'; r[key] = (r[key] || []).filter(y => y !== x); if (F().plan && !F().plan.byCoach && N.targets(ctx.S.profile)) F().plan = personalPlan(F().planAnswers || freshAnswers(), N.targets(ctx.S.profile), F().plan.seed || 0); ctx.persist(); renderFood(); return; }
     const u = e.target.closest('[data-undislike]');
     if (u) { F().dislikes = (F().dislikes || []).filter(d => d.key !== u.dataset.undislike); ctx.persist(); renderFood(); return; }
-    if (e.target.closest('[data-memforget]') && (typeof confirm !== 'function' || confirm('Forget what QK has learned about your food? Your food diary stays.'))) {
-      F().memEvents = []; F().dislikes = []; F().restrict = { avoid: [], noTags: [] }; F().memSince = Date.now(); ctx.persist(); renderFood(); ctx.toast('QK starts learning afresh from today');
+    if (e.target.closest('[data-memforget]') && (typeof confirm !== 'function' || confirm('Forget what the app has learned about your food? Your food diary stays.'))) {
+      F().memEvents = []; F().dislikes = []; F().restrict = { avoid: [], noTags: [] }; F().memSince = Date.now(); ctx.persist(); renderFood(); ctx.toast('The app starts learning afresh from today');
     }
   });
   // Typing waits for a short pause before searching, so each letter doesn't redo the whole search (QK's phone, 2026-11-30: lag).
@@ -212,7 +213,7 @@ export function initFood(c) {
     if (bk) {
       const a = bk.dataset.brk;
       if (a === 'start') { const adv = breakNow(); return beginBreak(adv.weeks || 1, adv.kcal); }
-      if (a === 'later') { adaptState().breakSnoozeUntil = Date.now() + 14 * 864e5; ctx.persist(); ctx.toast('OK. QK will check again in two weeks.'); return renderFood(); }
+      if (a === 'later') { adaptState().breakSnoozeUntil = Date.now() + 14 * 864e5; ctx.persist(); ctx.toast('OK. The app will check again in two weeks.'); return renderFood(); }
       if (a === 'end' && (typeof confirm !== 'function' || confirm('End the diet break now and go back to your cut?'))) { endBreak({ profile: ctx.S.profile, adapt: adaptState() }); ctx.persist(); ctx.toast(`Back to ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day`); return renderFood(); }
       if (a === 'why') { const w = bk.closest('.checkin')?.querySelector('[data-brk-why]'); if (w) { w.hidden = !w.hidden; bk.setAttribute('aria-expanded', String(!w.hidden)); } return; }
       return;
@@ -225,6 +226,7 @@ export function initFood(c) {
     // Any amount in litres ("0.75"): stored in 250 ml units like the buttons.
     if (e.target.closest('[data-wateradd]')) { const L = parseFloat($('#waterCustom')?.value); if (L > 0 && L <= 5) { const k = dayKey(Date.now()), W = F().water; W[k] = Math.min(60, (W[k] || 0) + L / WATER_UNIT_L); ctx.persist(); renderFood(); } else ctx.toast('Type the litres you drank, like 0.5 or 1.'); }
   };
+  $('#foodTags') && ($('#foodTags').onclick = onTagsClick);
   $('#foodWeek').onclick = onWeekClick;
   $('#foodWeight').onclick = onWeightClick;
   setInterval(checkinNotice, 30 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkinNotice(); });
@@ -280,7 +282,7 @@ export function initFood(c) {
     const el = $(id); el.value = key === 'dietGoal' ? N.dietGoal(p) : p[key] ?? el.value;
     el.onchange = () => {
       // A new goal starts fresh: check-in calorie changes were for the old goal.
-      if (key === 'dietGoal' && p.dietGoal !== el.value && +p.kcalAdjust) { p.kcalAdjust = 0; adaptState().lastAt = Date.now(); ctx.toast('New goal: QK reset your check-in changes'); }
+      if (key === 'dietGoal' && p.dietGoal !== el.value && +p.kcalAdjust) { p.kcalAdjust = 0; adaptState().lastAt = Date.now(); ctx.toast('New goal: the app reset your check-in changes'); }
       // A new cut starts its own clock for diet breaks; leaving the cut ends any break.
       if (key === 'dietGoal' && p.dietGoal !== el.value) { if (el.value === 'lose') adaptState().cutStart = Date.now(); if (p.dietBreak) endBreak({ profile: p, adapt: adaptState() }); }
       p[key] = el.value;
@@ -289,6 +291,44 @@ export function initFood(c) {
       ctx.persist(); renderFood();
     };
   }
+}
+
+/* ---------- Day tags and the patterns they show (js/daytags.js) ---------- */
+// One tap per tag for the day being looked at. Stored in F().dayTags { dayKey: [ids] }; custom tags in F().customTags.
+const tagTargetFor = k => { const days = Math.round((Date.parse(FP.dayKey(Date.now()) + 'T12:00') - Date.parse(k + 'T12:00')) / DAYMS); return dayT(days)?.kcal; };
+/** The day patterns now. The coach and Muhammad get the same lines through js/foodsync.js (food_week.patterns). */
+const dayPatterns = () => TAGS.patternsFromState(ctx.S, { targetFor: tagTargetFor });
+function renderTags() {
+  const box = $('#foodTags'); if (!box) return;
+  if (viewDays < 0) { box.hidden = true; return; } // a coming day can't be tagged yet
+  box.hidden = false;
+  const k = dayKeyOf(viewT()), on = new Set((F().dayTags || {})[k] || []), custom = F().customTags || [];
+  const all = [...TAGS.TAGS, ...custom.map(c => ({ id: c.id, label: c.label }))];
+  const P = dayPatterns(), n = P.insights.length;
+  const chips = all.map(t => `<button type="button" class="mchip${on.has(t.id) ? ' on' : ''}" data-daytag="${esc(t.id)}" aria-pressed="${on.has(t.id)}">${esc(t.label)}</button>`).join('');
+  const body = n || P.progress.length
+    ? `${P.insights.map(i => `<p class="small" style="margin:0">${esc(i.line)}</p>`).join('')}
+       ${P.progress.slice(0, 4).map(p => `<p class="muted small" style="margin:0">${esc(p.line)}</p>`).join('')}
+       <p class="muted small" style="margin:0">Patterns from your own logs over the last 90 days. A pattern shows what usually happens together; it doesn't prove one thing causes another.</p>`
+    : '<p class="muted small" style="margin:0">Tag a few days. Once a tag has 5 days (and there are 5 days without it), the app shows what usually follows: your next-morning weight, how you felt, your sleep and your calories.</p>';
+  box.innerHTML = `<div class="card-head"><b>${viewDays === 0 ? 'Tag today' : `Tag ${esc(dayName(viewDays))}`}</b><span class="muted small">Optional, one tap each</span></div>
+    <div class="tag-row" role="group" aria-label="Day tags">${chips}<button type="button" class="mchip" data-daytag-add>+ Your own</button></div>
+    <details class="fold" id="tagPatterns"${n ? ' open' : ''}><summary class="small">Your day patterns${n ? ` (${n})` : ''}</summary><div class="stack" style="margin-top:8px">${body}</div></details>`;
+}
+function onTagsClick(e) {
+  const k = dayKeyOf(viewT());
+  if (e.target.closest('[data-daytag-add]')) {
+    const label = typeof prompt === 'function' ? prompt('Name your tag (e.g. Gym at night, Office lunch)') : null;
+    const clean = String(label || '').trim().slice(0, 30); if (!clean) return;
+    const id = TAGS.customId(clean); if (id === 'c:') return;
+    const list = (F().customTags ||= []);
+    if (!list.some(c => c.id === id)) { if (list.length >= TAGS.MAX_CUSTOM) return ctx.toast(`Up to ${TAGS.MAX_CUSTOM} of your own tags`); list.push({ id, label: clean }); }
+    const tags = (F().dayTags ||= {}); if (!(tags[k] || []).includes(id)) TAGS.toggleTag(tags, k, id);
+    ctx.persist(); return renderTags();
+  }
+  const b = e.target.closest('[data-daytag]'); if (!b) return;
+  TAGS.toggleTag((F().dayTags ||= {}), k, b.dataset.daytag);
+  ctx.persist(); renderTags();
 }
 
 /* ---------- Today ---------- */
@@ -347,7 +387,7 @@ function addDislikes(list) {
   return added;
 }
 /** Allergies and whole kinds of food they said no to, from anything they told QK (plan or Muhammad). Kept, shown under
- *  "What QK has learned", and applied to every plan and swap (QK, 2026-11-30: "factoring everything in"). */
+ *  "What the app has learned", and applied to every plan and swap (QK, 2026-11-30: "factoring everything in"). */
 const LABEL = { dairy: 'Dairy (lactose)', gluten: 'Gluten (wheat)', nuts: 'Nuts', egg: 'Eggs', chicken: 'Chicken', fish: 'Fish', beef: 'Beef', mutton: 'Mutton' };
 function addRestrictions(text) {
   const r = (F().restrict ||= { avoid: [], noTags: [] }), added = [];
@@ -356,19 +396,19 @@ function addRestrictions(text) {
   return added;
 }
 const withRestrictions = a => { const r = F().restrict || {}; return { ...a, avoid: [...new Set([...(a.avoid || []), ...(r.avoid || [])])], noTags: [...new Set([...(a.noTags || []), ...(r.noTags || [])])] }; };
-/** The "What QK has learned" card. */
+/** The "What the app has learned" card. */
 function renderMemory() {
   const box = $('#foodMemory'); if (!box) return;
   const sm = MEM.summary(memory(), [...new Set([...(F().plan?.meals || []).map(m => m.name), 'Breakfast', 'Lunch', 'Snack', 'Dinner'])]);
   const r = F().restrict || {}, cant = [...(r.avoid || []).map(x => ['a', x]), ...(r.noTags || []).map(x => ['k', x])];
   const fav = Object.entries(sm.fav), none = !fav.length && !sm.dislikes.length && !cant.length;
-  box.innerHTML = `<details class="mem-fold"${document.body.classList.contains('unfold') ? ' open' : ''}><summary><b>What QK has learned about you</b>${cant.length || sm.dislikes.length ? ` <span class="muted small">${cant.length + sm.dislikes.length} kept out</span>` : ''}</summary><div class="stack" style="margin-top:10px">
-    ${none ? '<p class="muted small" style="margin:0">Log your meals for a few days and QK learns what you like. Your plan, swaps and suggestions then follow your taste. It all stays on this phone.</p>' : ''}
+  box.innerHTML = `<details class="mem-fold"${document.body.classList.contains('unfold') ? ' open' : ''}><summary><b>What the app has learned about you</b>${cant.length || sm.dislikes.length ? ` <span class="muted small">${cant.length + sm.dislikes.length} kept out</span>` : ''}</summary><div class="stack" style="margin-top:10px">
+    ${none ? '<p class="muted small" style="margin:0">Log your meals for a few days and the app learns what you like. Your plan, swaps and suggestions then follow your taste. It all stays on this phone.</p>' : ''}
     ${fav.map(([meal, list]) => `<div class="mem-row"><span class="eyebrow">${esc(tr(meal))}</span><span class="small">${list.map(f => `${esc(f.name)} <span class="muted">×${f.n}</span>`).join(', ')}</span></div>`).join('')}
     ${cant.length ? `<div class="mem-row"><span class="eyebrow">Kept out of your plan</span><div class="chips-wrap">${cant.map(([k, x]) => `<button type="button" class="mchip" data-unrestrict="${k}:${esc(x)}" aria-label="Allow ${esc(LABEL[x] || x)} again">${esc(k === 'a' ? (LABEL[x] || x) + ' · allergy' : 'All ' + (LABEL[x] || x).toLowerCase())} ✕</button>`).join('')}</div></div>` : ''}
     ${sm.dislikes.length ? `<div class="mem-row"><span class="eyebrow">You don't eat</span><div class="chips-wrap">${sm.dislikes.map(d => `<button type="button" class="mchip" data-undislike="${esc(d.key)}" aria-label="Remove ${esc(d.name)} from the don't-eat list">${esc(d.name)} ✕</button>`).join('')}</div></div>` : ''}
-    ${sm.skipped.length ? `<p class="muted small" style="margin:0">You keep swapping away ${sm.skipped.map(x => `${esc(x.title)} (${esc(x.meal.toLowerCase())})`).join(', ')}, so QK stopped leading with ${sm.skipped.length > 1 ? 'them' : 'it'}.</p>` : ''}
-    ${none ? '' : '<button type="button" class="linkbtn" data-memforget>Forget what QK learned</button>'}</div></details>`;
+    ${sm.skipped.length ? `<p class="muted small" style="margin:0">You keep swapping away ${sm.skipped.map(x => `${esc(x.title)} (${esc(x.meal.toLowerCase())})`).join(', ')}, so the app stopped leading with ${sm.skipped.length > 1 ? 'them' : 'it'}.</p>` : ''}
+    ${none ? '' : '<button type="button" class="linkbtn" data-memforget>Forget what the app learned</button>'}</div></details>`;
 }
 
 /* ---------- Supplement guide (js/supplements.js): from their goal, training, food log and what they tell the app ---------- */
@@ -671,8 +711,8 @@ export function renderFood() {
     ${welcomeBack()}`;
   const cal = factors(F().log), sum = studySummary(F().log);
   $('#calInfo').innerHTML = sum ? `<span class="eyebrow">Your portions</span>
-    <p class="muted small" style="margin:4px 0 8px">${sum.n} weighed photo meal${sum.n > 1 ? 's' : ''}; photo portions were off by ${sum.medianPortionError}% (median). ${Object.entries(cal).filter(([, v]) => v.factor !== 1).map(([k, v]) => `QK now adjusts your ${k} photos ×${v.factor.toFixed(2)}.`).join(' ') || 'Weigh 3 of a kind and QK starts adjusting.'}</p>
-    <button type="button" class="ghost" id="calExport">Export accuracy data (CSV)</button>` : '<p class="muted small" style="margin:0">Got a kitchen scale? Tap a photo meal and enter its weight. After 3 of a kind, QK learns your portion sizes.</p>';
+    <p class="muted small" style="margin:4px 0 8px">${sum.n} weighed photo meal${sum.n > 1 ? 's' : ''}; photo portions were off by ${sum.medianPortionError}% (median). ${Object.entries(cal).filter(([, v]) => v.factor !== 1).map(([k, v]) => `The app now adjusts your ${k} photos ×${v.factor.toFixed(2)}.`).join(' ') || 'Weigh 3 of a kind and QK starts adjusting.'}</p>
+    <button type="button" class="ghost" id="calExport">Export accuracy data (CSV)</button>` : '<p class="muted small" style="margin:0">Got a kitchen scale? Tap a photo meal and enter its weight. After 3 of a kind, the app learns your portion sizes.</p>';
   // Sign-up can set these after the form was first filled in: keep the form showing what's saved.
   if ($('#tStyle')) $('#tStyle').value = p.dietStyle || 'balanced';
   if ($('#tTrainShift')) $('#tTrainShift').value = p.trainShift || '';
@@ -712,6 +752,7 @@ export function renderFood() {
     + (!today ? `<div class="day-tools">${L.length ? '<button type="button" class="ghost" data-copy="">Copy this whole day to today</button>' : ''}
       <label class="cc-toggle small"><input type="checkbox" id="dayIncomplete" ${F().incomplete?.[dayKeyOf(viewT())] ? 'checked' : ''}> I didn't log everything this day (leave it out of my averages)</label></div>` : '');
   renderLeftBar(t, d);
+  renderTags();
   renderAdd();
   if ($('#foodEvents')) $('#foodEvents').innerHTML = PLUS.eventsHTML();
   renderQuick();
@@ -928,7 +969,7 @@ function renderSheet() {
     if (d.topping) html += `<label class="check"><input type="checkbox" id="fsTop" ${opts.topping ? 'checked' : ''}> ${esc(d.topping[2])}</label>`;
   }
   if (cur.weigh) html += `<label class="field">Weighed it? Plate contents in grams (optional)<input id="fsWeighed" type="number" inputmode="decimal" placeholder="e.g. 260" value="${cur.weighedG || ''}"></label>
-    <p class="muted small fq-why" style="margin-top:-6px">Weigh a few photo meals and QK learns your portion sizes, so every photo after that is closer.</p>`;
+    <p class="muted small fq-why" style="margin-top:-6px">Weigh a few photo meals and the app learns your portion sizes, so every photo after that is closer.</p>`;
   if (cur.menuKey) html += `<div class="menu-kcal"><label class="field">${tr('Menu shows calories?')} (optional)<input id="fsMenuKcal" type="number" inputmode="numeric" placeholder="e.g. 550" value="${cur.official?.fromMenu ? cur.official.kcal : ''}"></label>${PHOTO_CONFIG.endpoint ? `<button type="button" class="ghost" id="fsMenuSnap" aria-label="Snap the menu to read the calories">📷 Snap menu</button><input type="file" accept="image/*" capture="environment" id="fsMenuPhoto" hidden>` : ''}</div>`;
   if (cur.menuKey) html += `
     <p class="muted small fq-why" style="margin-top:-6px">In the UAE, chain menus must show calories. Type the number and QK uses it, for you now and next time. QK reviews it too.</p>`;
@@ -1138,7 +1179,7 @@ async function runPhoto(file, hint = null) {
     const r = await recognise(file, { hint, plateCm: +F().plateCm || null, usual: usualDishes() }, better => {
       // QK's double-check came back. Swap it in only if it differs and they haven't touched the entries.
       if (snap?.file !== file || snap.readId !== readId || snap.touched || sameRead(snapRead, better)) return;
-      removeEntries(snap.ids, true); place(better); ctx.toast('QK double-checked your plate and updated it');
+      removeEntries(snap.ids, true); place(better); ctx.toast('The app double-checked your plate and updated it');
     });
     let snapRead = r;
     if (snap?.file === file) removeEntries(snap.ids, true); // re-reading the same photo with a note replaces the first try
@@ -1431,7 +1472,7 @@ function renderPlan() {
   const chip = (k, label) => `<span class="data">${label} ${fmt(plan.day[k])}${k === 'kcal' ? ' kcal' : ' g'}</span>${Math.abs(gap[k]) > 5 ? ` <span class="muted">(${gap[k] > 0 ? '+' : ''}${gap[k]}%)</span>` : ''}`;
   box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b>${plan.byCoach ? '<span class="ftag">Edited by QK</span>' : `<button type="button" class="linkbtn" data-plan="edit">${tr('Change answers')}</button>`}</div>
     ${plan.byCoach && plan.note ? `<p class="qk-line" style="margin:0"><span class="eyebrow">QK</span> ${esc(plan.note)}</p>` : ''}
-    ${plan.proteinBoost?.length ? `<p class="small plan-heard" style="margin:0" id="planBoost"><b>Protein first:</b> your picks alone left you short on protein, so QK added ${plan.proteinBoost.map(id => esc((LIKE_LABELS[id] || id).toLowerCase())).join(', ')}. Tap <b>Change answers</b> to take any out.</p>` : ''}
+    ${plan.proteinBoost?.length ? `<p class="small plan-heard" style="margin:0" id="planBoost"><b>Protein first:</b> your picks alone left you short on protein, so the app added ${plan.proteinBoost.map(id => esc((LIKE_LABELS[id] || id).toLowerCase())).join(', ')}. Tap <b>Change answers</b> to take any out.</p>` : ''}
     <p class="small" style="margin:0"><b>${fmt(plan.day.kcal)} kcal · ${fmt(plan.day.protein)} g protein a day.</b> <span class="muted">Today's meals are in Today's food above.</span></p>
     ${plan.short ? `<p class="small plan-short">${plan.short === 'kcal' ? 'This plan comes out short of your calories with the foods you picked.' : 'This plan is low on protein with the foods you picked.'} Tap <b>Change answers</b> and add a few more foods${plan.short === 'protein' ? ' (eggs, chicken, dahi, daal, whey)' : ''}, or ask QK to adjust it.</p>` : ''}
     ${stale ? `<div class="plan-stale"><span class="small">Your targets changed since this plan was made.</span><button type="button" class="ghost" data-plan="refresh">Update the amounts</button></div>` : ''}
@@ -1598,10 +1639,10 @@ function renderWeight() {
   const fmtKg = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)} kg`;
   const p = ctx.S.profile, t = N.targets(p);
   if (due && !decision && last && last.at > Date.now() - 2 * 864e5) decision = currentDecision();
-  const ci = decision && decision.kind !== 'weigh' ? `<div class="checkin"><span class="eyebrow">QK check-in</span><b>${esc(decision.title)}</b><p class="small">${esc(decision.message)}</p>${burnHTML()}${weekInsightHTML()}
+  const ci = decision && decision.kind !== 'weigh' ? `<div class="checkin"><span class="eyebrow">Weekly check-in</span><b>${esc(decision.title)}</b><p class="small">${esc(decision.message)}</p>${burnHTML()}${weekInsightHTML()}
       ${decision.choices.map(c => `<button type="button" class="${c.id === decision.choices[0].id ? 'cta' : 'ghost'} full" data-choice="${c.id}">${esc(c.label)}</button>`).join('')}
       ${decision.choices.length ? '' : '<button type="button" class="ghost full" data-choice="ok">OK</button>'}</div>`
-    : due ? `<div class="checkin"><span class="eyebrow">QK check-in</span><b>${ws.length ? 'Check-in day' : 'Your first weigh-in'}</b><p class="small">Weigh yourself in the morning, after the toilet and before breakfast, and enter it below. Every week the app reads your weight trend and suggests your next step.</p></div>` : '';
+    : due ? `<div class="checkin"><span class="eyebrow">Weekly check-in</span><b>${ws.length ? 'Check-in day' : 'Your first weigh-in'}</b><p class="small">Weigh yourself in the morning, after the toilet and before breakfast, and enter it below. Every week the app reads your weight trend and suggests your next step.</p></div>` : '';
   const recentW = ws.slice(-7).reverse();
   box.innerHTML = `<div class="card-head"><b>${tr('Your weight')}</b>${last ? `<span class="data">${last.kg} kg${trendNow != null ? ` <span class="muted">· trend ${trendNow}</span>` : ''}</span>` : ''}</div>
     ${ci}
@@ -1839,7 +1880,7 @@ function breakCard() {
   if (+p.dietBreak?.until > Date.now()) return ''; // a break started from Home (js/heavier.js) is running
   if (decision || checkinDue(allWeights(ctx.S), adaptState())) return ''; // a check-in is showing (or due): the break is offered there
   const adv = breakNow(); if (!adv.due) return '';
-  return `<div class="checkin"><span class="eyebrow">QK suggests</span><b>A ${adv.weeks}-week diet break</b>
+  return `<div class="checkin"><span class="eyebrow">The app suggests</span><b>A ${adv.weeks}-week diet break</b>
     <p class="small">${esc(adv.why[0].toUpperCase() + adv.why.slice(1))}. Eating at maintenance (about ${fmt(adv.kcal)} kcal) for ${adv.weeks === 1 ? 'a week' : 'two weeks'} resets hunger and energy; in studies breaks didn't cost muscle or slow fat loss. <button type="button" class="linkbtn" data-brk="why" aria-expanded="false">Why?</button></p>
     <p class="small muted" data-brk-why hidden>${esc(BREAK_WHY)}</p>
     <button type="button" class="cta full" data-brk="start">Start my diet break</button><button type="button" class="ghost full" data-brk="later">Not now</button></div>`;

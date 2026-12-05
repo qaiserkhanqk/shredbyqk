@@ -4,6 +4,8 @@
 import { dayKey, weekReport } from './weekly.js';
 import { readSignals } from './signals.js';
 import { phaseOf, intervalOf } from './phase.js';
+import { targets } from './nutrition.js';
+import { patternsFromState } from './daytags.js';
 
 const r = v => Math.round(v || 0);
 
@@ -37,6 +39,8 @@ export function foodWeekSummary(S, now = Date.now()) {
     signals: (() => { const g = readSignals(S, now); return { foodDays14: g.engagement.foodDays14, daysSinceFood: g.engagement.daysSinceFood, sleepH: g.wellbeing.sleepH, rough: g.wellbeing.rough, stressed: g.wellbeing.stressed, mornings: g.wellbeing.days, strength: g.strength.change }; })(),
     // Cycle-related check-ins stay on the phone (the app promises it): the coach sees a plain 'kept the plan'.
     checkin: f.adapt?.history?.length ? { last: privateCycle(f.adapt.history[f.adapt.history.length - 1]), kcalAdjust: +(S.profile?.kcalAdjust || 0), stepGoal: f.adapt.stepGoal || null } : null,
+    // Day-tag patterns (js/daytags.js): the same plain lines the client sees, for the coach and Muhammad.
+    patterns: (() => { try { const t = targets(S.profile || {}); return patternsFromState(S, { targetFor: () => t?.kcal, now }).insights.slice(0, 4).map(i => ({ tag: i.tag, label: i.label, outcome: i.outcome, line: i.line })); } catch { return []; } })(),
     plan: f.plan ? { at: new Date(f.plan.at).toISOString(), kcal: r(f.plan.day.kcal), protein: r(f.plan.day.protein), meals: f.plan.meals.length, diet: f.plan.answers?.diet || 'all' } : null,
   };
 }

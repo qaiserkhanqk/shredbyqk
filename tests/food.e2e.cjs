@@ -339,7 +339,27 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('Swap: the planned meal changes, and QK remembers it was swapped away', (await p.textContent('#foodLog .planned-row b')) !== planned0 && await p.evaluate(() => (window.__shred.S.food.memEvents || []).some(e => e.t === 'skip')), await p.textContent('#foodLog .planned-row b'));
   await p.click('#foodLog [data-planate] >> nth=0'); await p.waitForTimeout(200);
   check('Ate it: logged from the plan, remembered as a pick', await p.evaluate(() => (window.__shred.S.food.memEvents || []).some(e => e.t === 'pick')) && /from your plan|kcal/.test(await p.textContent('#foodLog')));
-  check('memory card: what QK has learned, from this phone\'s food', /What QK has learned about you/.test(await p.textContent('#foodMemory')));
+  check('memory card: what the app has learned, from this phone\'s food', /What the app has learned about you/.test(await p.textContent('#foodMemory')));
+  // Day tags (js/daytags.js): one tap per tag for the day, stored per day; the patterns block says what it needs.
+  { const tg = await p.textContent('#foodTags');
+    check('day tags: desi tags for today, no alcohol', /Tag today/.test(tg) && /Late dinner/.test(tg) && /Dawat/.test(tg) && /Chai after 6pm/.test(tg) && /Sweets \/ mithai/.test(tg) && !/alcohol/i.test(tg), tg.slice(0, 200));
+    await p.click('#foodTags [data-daytag="dawat"]'); await p.waitForTimeout(100);
+    const saved = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')).food.dayTags || {}; return Object.values(s).flat(); });
+    check('day tags: a tap is saved on that day', saved.includes('dawat') && await p.$eval('#foodTags [data-daytag="dawat"]', b => b.getAttribute('aria-pressed') === 'true'), saved);
+    await p.click('#foodTags [data-daytag="dawat"]'); await p.waitForTimeout(100);
+    check('day tags: a second tap takes it off', !(await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shred_qk_v1')).food.dayTags || {}).flat())).includes('dawat'));
+    // 6 tagged days with a higher next-morning weight, among 30 days of weigh-ins → a pattern line, worded as a pattern.
+    await p.evaluate(() => {
+      const S = window.__shred.S, D = 864e5, k = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+      const old = { tags: S.food.dayTags, w: S.food.weights.slice() }; window.__tagsOld = old;
+      S.food.dayTags = {}; S.food.weights = [];
+      for (let n = 30; n >= 1; n--) { if (n % 4 === 0) S.food.dayTags[k(Date.now() - n * D)] = ['late-dinner']; }
+      for (let n = 30; n >= 0; n--) { const d = new Date(Date.now() - n * D); d.setHours(7, 0, 0, 0); const prev = (S.food.dayTags[k(d.getTime() - D)] || []).includes('late-dinner'); S.food.weights.push({ at: d.getTime(), kg: 80 + (prev ? 0.6 : 0) + (n % 3) * 0.05 }); }
+    });
+    await p.click('#foodTags [data-daytag="late-dinner"]'); await p.click('#foodTags [data-daytag="late-dinner"]'); await p.waitForTimeout(100);
+    const pat = await p.textContent('#foodTags');
+    check('day patterns: "On late-dinner days, your next-morning weight was usually … higher", never "cause" as a claim', /On late-dinner days, your next-morning weight was usually [\d.]+ kg higher/.test(pat) && /doesn't prove one thing causes another/.test(pat), pat.match(/On late-dinner.{0,90}/)?.[0]);
+    await p.evaluate(() => { const S = window.__shred.S; S.food.dayTags = window.__tagsOld.tags || {}; S.food.weights = window.__tagsOld.w; }); }
   // Supplement guide: from their training and food log; what they tell the app changes it.
   { const sg = await p.textContent('#foodSupp');
     check('supplement guide: a short list with doses, food first, no evidence labels, one-line guidance note', /Your supplement guide/.test(sg) && /Vitamin D3/.test(sg) && !/evidence/i.test(sg) && /food first/i.test(sg) && /General guidance from published research\./.test(sg) && !/prescription/.test(sg), sg.slice(0, 200)); }
@@ -605,7 +625,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     s.food.weights = [Date.now() - 864e5]. map(at => ({ at, kg: 80 })); localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
   const ft = await p.textContent('#foodToday');
-  check('13 weeks of cutting: QK suggests a diet break', /QK suggests/.test(ft) && /diet break/.test(ft) && /13 weeks of cutting/.test(ft), ft.match(/QK suggests.{0,160}/)?.[0]);
+  check('13 weeks of cutting: the app suggests a diet break', /The app suggests/.test(ft) && /diet break/.test(ft) && /13 weeks of cutting/.test(ft), ft.match(/The app suggests.{0,160}/)?.[0]);
   check('diet breaks setting is there (QK suggests by default)', (await p.$eval('#tBreaks', el => el.value)) === 'auto');
   const cutK = await p.evaluate(async () => (await import('/js/nutrition.js')).targets(JSON.parse(localStorage.getItem('shred_qk_v1')).profile).kcal);
   await p.click('#foodToday [data-brk="start"]'); await p.waitForTimeout(250);
