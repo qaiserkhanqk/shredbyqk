@@ -3,6 +3,7 @@ import * as store from './store.js';
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
 import * as personal from './personal.js';
 import * as WL from './worklog.js';
+import * as JF from './jointflag.js';
 import * as CARDIO from './cardio.js';
 import * as memory from './memory.js';
 import * as care from './care.js';
@@ -1993,7 +1994,8 @@ function showNext() {
 function progressionLines() {
   const W = 7 * 864e5, ids = [...new Set(S.sessions.filter(s => s.kg > 0 && !s.demo && Date.now() - s.at < W).map(s => s.ex))];
   const lines = ids.map(k => { const r = prog.nextFor(LIB[k], S.sessions, { unit: unit() }); return r && LIB[k] ? `${LIB[k].name}: ${rxLine(r)} (${r.why})` : null; }).filter(Boolean);
-  return lines.length ? '\nNext session targets:\n' + lines.join('\n') : '';
+  const joints = JF.coachLines(S.jointFlags, LIB);
+  return (lines.length ? '\nNext session targets:\n' + lines.join('\n') : '') + (joints.length ? '\nJoint pain flagged by the client this week:\n' + joints.join('\n') : '');
 }
 let stRange = '3M';
 function renderStrength() {
@@ -2192,8 +2194,9 @@ function nextInFlow(first, finish) {
     const trained = flow.items; flow = null; voiceListen(false); keepAwake(false); tab('train'); renderToday();
     const st = routines.stretchFor(trained, LIB);
     const b = workoutBurn();
-    const mus = MF.mainMuscles([...new Set(S.sessions.filter(s => !s.demo && dayKey(s.at) === dayKey(Date.now()) && s.type !== 'W').map(s => s.ex))], LIB);
-    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel } })) { b.later(); return; }
+    const doneIds = [...new Set(S.sessions.filter(s => !s.demo && dayKey(s.at) === dayKey(Date.now()) && s.type !== 'W').map(s => s.ex))];
+    const mus = MF.mainMuscles(doneIds, LIB), joints = doneIds.filter(id => LIB[id] && (LIB[id].kind || 'gym') === 'gym' && !CARDIO.isCardio(id, LIB[id])).map(id => ({ id, name: LIB[id].name }));
+    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel, joints, onJoint: saveJointFlag } })) { b.later(); return; }
     say('Workout done. Every set is logged and your next session is already planned. Cool-down stretch? Six minutes.', { id: 'flow_done', priority: 'high' });
     toast('Workout done ✓ Next session is planned.');
     cooldownOffer(trained);
@@ -4436,7 +4439,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw() };
+window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines() };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */
@@ -4749,6 +4752,15 @@ function saveMuscleFeel(muscle, v) {
   const d = MF.setAdjust(S.muscleFeel, S.program.blockStart || S.program.start || 0)[muscle] || 0, m = muscle.toLowerCase();
   toast(d > 0 ? `Next ${m} sessions: +${d} set${d > 1 ? 's' : ''} on the first ${m} exercise.` : d < 0 ? `Next ${m} sessions: ${-d} set${d < -1 ? 's' : ''} fewer, for more recovery time.` : `${muscle}: staying with the plan.`);
 }
+/** Joint pain on one exercise after a workout (js/jointflag.js). Returns the line to show under the buttons. */
+function saveJointFlag(ex, area) {
+  S.jointFlags = JF.record(S.jointFlags, ex, area); persist();
+  if (!area) return 'Taken off.';
+  const rep = jointStreaks().find(x => x.area === area);
+  return rep ? JF.patternNote(rep) : `Noted. Next time ${LIB[ex]?.name || 'this exercise'} comes up, the app offers a swap that loads your ${JF.areaLabel(area).toLowerCase()} differently.`;
+}
+/** Areas flagged in the last 2+ training sessions in a row. */
+const jointStreaks = ({ beforeToday = false } = {}) => JF.streaks(S.jointFlags, (S.sessions || []).filter(s => !s.demo && (!beforeToday || dayKey(s.at) !== dayKey(Date.now()))).map(s => s.at));
 function saveFeel(rating, quiet = false) {
   const F = (S.feels ||= []), last = F[F.length - 1];
   if (last && dayKey(last.at) === dayKey(Date.now())) last.rating = rating; else F.push({ at: Date.now(), rating });
@@ -4937,6 +4949,18 @@ function stallLine(e) {
   return `<div class="wl-stall"><span class="small"><b>Stuck for 3 sessions.</b> A common option is a short step back: about 10% lighter, then build back up. Or try a similar exercise.</span>
     <span><button type="button" class="linkbtn" data-wlstall="reset" data-k="${e.k}" data-kg="${kg}">Reset to ${esc(prog.fmtW(kg, unit()))}</button><button type="button" class="linkbtn" data-wlstall="swap" data-k="${e.k}">Swap exercise</button><button type="button" class="linkbtn muted" data-wlstall="keep" data-k="${e.k}">Keep going</button></span></div>`;
 }
+/** Joint pain flagged on this exercise last time: offer a related exercise that loads that joint differently, or keep
+ *  it. The same joint flagged in 2+ sessions in a row adds a calm note pointing to Rehab and a professional. */
+function jointLine(e) {
+  if (e.doneCount) return '';
+  const f = JF.openFlag(S.jointFlags, e.k, { keep: S.jointKeep?.[e.k] || 0 }); if (!f) return '';
+  const area = JF.areaLabel(f.area).toLowerCase(), name = LIB[e.k].name;
+  const to = JF.swapFor(LIB, e.k, f.area, { avoid: avoidList(), exclude: wl.ids, ok: id => personal.canDo(LIB, id, personal.equipNow(S.profile)) && !personal.hurts(LIB, id, S.profile.pain || []) })[0];
+  const rep = jointStreaks({ beforeToday: true }).find(x => x.area === f.area); // today's session isn't over yet
+  return `<div class="wl-joint" data-wljointbox="${e.k}"><span class="small"><b>${esc(JF.areaLabel(f.area))} pain flagged here last time.</b> ${to ? `${esc(LIB[to].name)} works the same muscles and loads your ${esc(area)} differently.` : `No close swap with your equipment. A lighter weight or a smaller range is an option today.`}</span>
+    <span>${to ? `<button type="button" class="linkbtn" data-wljoint="swap" data-k="${e.k}" data-to="${to}">Swap for today</button>` : ''}<button type="button" class="linkbtn muted" data-wljoint="keep" data-k="${e.k}">Keep ${esc(name)}</button></span>
+    ${rep ? `<span class="small jnote">${esc(JF.patternNote(rep))} <button type="button" class="linkbtn" data-wljoint="rehab">Open Rehab</button></span>` : ''}</div>`;
+}
 /** Warm-up suggestion before a heavy barbell lift, until it is added or dismissed (not on a lift's first time). */
 function warmLine(e, first) {
   if (first || e.doneCount || wl.warm?.[e.k] || !e.plan.cls) return '';
@@ -4970,7 +4994,7 @@ function renderWorkLog() {
       <div class="wl-tools"><button type="button" class="cta" data-wlcoach="${e.k}">${e.complete ? 'Do it again' : 'Start with QK'}</button></div></div>`;
     return `<div class="wl-ex${e.complete ? ' complete' : ''}" data-wlex="${e.k}">
       <div class="wl-exhead"><button type="button" class="wl-name" data-wlhist="${e.k}" aria-label="${esc(it.name)}: history"><b>${esc(it.name)}</b><span class="chev" aria-hidden="true">›</span></button><div class="wl-tools">${tools}</div></div>
-      ${note ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${exNote(e.k)}${stallLine(e)}${warmLine(e, first)}${how}
+      ${note ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${exNote(e.k)}${jointLine(e)}${stallLine(e)}${warmLine(e, first)}${how}
       <div class="wl-grid head"><span>Set</span><span>Previous</span><span>${e.plan.cls ? u : ''}</span><span>Reps</span><span>✓</span></div>
       ${e.rows.map(r => `<div class="wl-grid wl-row${r.done ? ' done' : ''}" data-wlk="${e.k}" data-wln="${r.n}" ${r.done ? `data-wlat="${r.at}"` : ''}>
         <button type="button" class="n wl-type${r.type ? ' t-' + r.type : ''}" data-wltype aria-label="Set ${r.n}: ${esc(WL.SET_TYPE_NAME[r.type || ''])}. Tap to change the set type.">${r.type || r.wn || r.n}</button><span class="prev">${r.prev ? (r.prev.kg != null ? `${show(r.prev.kg)} ${u} × ${r.prev.reps}` : `${r.prev.reps} reps`) : '–'}</span>
@@ -5123,6 +5147,18 @@ $('#wlList').addEventListener('click', e => {
     persist();
     if (stl.dataset.wlstall === 'swap') { exKey = k; return $('#swapBtn').onclick(); }
     return renderWorkLog();
+  }
+  const jt = t.closest('[data-wljoint]');
+  if (jt) {
+    if (jt.dataset.wljoint === 'rehab') return tab('rehab');
+    const k = jt.dataset.k;
+    if (jt.dataset.wljoint === 'keep') { (S.jointKeep ||= {})[k] = Date.now(); persist(); renderWorkLog(); return toast(`Keeping ${LIB[k].name}. Go by feel and stop if it hurts.`); }
+    const to = jt.dataset.to, day = todayKey(); if (!LIB[to]) return;
+    if (S.todaySwap?.day !== day) S.todaySwap = { day, map: {} };
+    const orig = Object.keys(S.todaySwap.map).find(o => S.todaySwap.map[o] === k) || k;
+    S.todaySwap.map[orig] = to; (S.jointKeep ||= {})[k] = Date.now();
+    wl.ids = wl.ids.map(x => (x === k ? to : x)); if (flow) flow.items = flow.items.map(x => (x === k ? to : x));
+    persist(); renderWorkLog(); return toast(`${LIB[to].name} today. ${LIB[k].name} is back next time.`);
   }
   const wu = t.closest('[data-wlwarm]');
   if (wu) { // put the suggested warm-ups in front of the working sets, as W rows

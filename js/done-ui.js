@@ -5,6 +5,7 @@
 // (js/walk-rewards.js), a spoken line from QK and a teaser for next time (js/reward-loop.js).
 // Confetti only for something real (a personal best or a badge), so it keeps meaning something. Maths: volume.js.
 import { FEEL, overall } from './musclefeel.js';
+import { AREAS } from './jointflag.js';
 import { workoutSummary, rollup, milestones, dayKey, monthKey } from './volume.js';
 import { fmtKg } from './report.js';
 import { buildRewards } from './reward-loop.js';
@@ -23,6 +24,14 @@ export function initDone(c) {
       mf.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === mf));
       (rateCtx.answers ||= {})[mf.dataset.feelm] = +mf.dataset.v; rateCtx.onMuscle?.(mf.dataset.feelm, +mf.dataset.v);
       const o = overall(rateCtx.answers); if (o) rateCtx.onRate?.(o); return;
+    }
+    const jf = e.target.closest('[data-jf]');
+    if (jf && rateCtx) { // joint pain on one exercise: one tap on the area; the same tap again takes it off
+      const on = !jf.classList.contains('on');
+      jf.parentElement.querySelectorAll('button').forEach(x => { x.classList.toggle('on', on && x === jf); x.setAttribute('aria-pressed', String(on && x === jf)); });
+      const msg = rateCtx.onJoint?.(jf.dataset.jf, on ? jf.dataset.area : null);
+      const n = $('#jfNote'); if (n) { n.textContent = msg || ''; n.hidden = !msg; }
+      return;
     }
     const b = e.target.closest('[data-feelr]');
     if (b && rateCtx) { $('#feelSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return rateCtx.onRate?.(b.dataset.feelr); }
@@ -100,6 +109,10 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
       <div class="mf-rows" id="feelSeg">${rateCtx.muscles.map(m => `<div class="mf-row"><span>${esc(m)}</span><div class="seg">${FEEL.map(f => `<button type="button" data-feelm="${esc(m)}" data-v="${f.v}">${f.label}</button>`).join('')}</div></div>`).join('')}</div>`
       : `<span class="eyebrow">How was today's workout?</span>
       <div class="seg" id="feelSeg">${[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']].map(([v, l]) => `<button type="button" data-feelr="${v}">${l}</button>`).join('')}</div>`}
+      ${rateCtx.joints?.length ? `<details class="fold jf"><summary class="small"><b>Any joint pain?</b> <span class="muted">Optional</span></summary>
+        <p class="muted small" style="margin:6px 0">Tap where, on the exercise it happened. Next time the app offers a similar exercise that loads that joint differently. You can always keep the original.</p>
+        <div class="jf-rows">${rateCtx.joints.map(j => `<div class="jf-row"><span class="small">${esc(j.name)}</span><div class="jf-areas" role="group" aria-label="Joint pain on ${esc(j.name)}">${AREAS.map(a => `<button type="button" data-jf="${esc(j.id)}" data-area="${a.key}" aria-pressed="false">${a.label}</button>`).join('')}</div></div>`).join('')}</div>
+        <p class="muted small jf-note" id="jfNote" role="status" hidden></p></details>` : ''}
       <label class="field"><span class="small">A note for QK <span class="muted">(optional)</span></span><textarea id="doneNote" rows="2" maxlength="500" placeholder="e.g. left shoulder felt tight on bench"></textarea></label>
       ${rateCtx.stretch ? `<button type="button" class="ghost" id="doneStretch">Cool-down stretch with QK · ${esc(rateCtx.stretch)}</button>` : ''}
     </div>` : ''}`;

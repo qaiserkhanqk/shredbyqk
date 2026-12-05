@@ -82,6 +82,14 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const mf1 = (await S()).muscleFeel || [];
   check('…"Easy" on a muscle is saved and says +1 set next time', mf1.length === 1 && mf1[0].v === 1 && mf1[0].muscle === mrows[0] && /\+1 set/.test(await text('#toast')), JSON.stringify(mf1) + ' ' + await text('#toast'));
   for (const sel of await p.$$('#done .mf-row:not(:first-child) [data-v="0"]')) await sel.click();
+  // Joint pain (2026-12-05): optional, one tap on the area per exercise.
+  check('…an optional "Any joint pain?" fold lists today\'s exercises with the six areas', await p.$('#done details.jf') && (await p.$$('#done .jf-row')).length >= 1 && (await p.$$('#done .jf-row:first-child [data-jf]')).length === 6);
+  await p.$eval('#done details.jf', d => { d.open = true; d.scrollIntoView({ block: 'center' }); });
+  const jfEx = await p.$eval('#done .jf-row:first-child [data-jf]', b => b.dataset.jf);
+  await p.click('#done .jf-row:first-child [data-area="elbow"]'); await p.waitForTimeout(200);
+  check('…one tap flags elbow pain on that exercise and says what happens next time', (await S()).jointFlags?.some(f => f.ex === jfEx && f.area === 'elbow') && /offers a swap/.test(await text('#jfNote')), JSON.stringify((await S()).jointFlags) + ' ' + await text('#jfNote'));
+  await p.click('#done .jf-row:first-child [data-area="elbow"]'); await p.waitForTimeout(200);
+  check('…tapping it again takes it off', !(await S()).jointFlags?.length);
   await p.fill('#doneNote', 'Left shoulder a bit tight on the last set'); await p.click('#doneClose'); await p.waitForTimeout(400);
   const s = await S();
   check('…the rating and the note are saved for QK', s.feels?.slice(-1)[0]?.rating === (mrows.length > 1 ? 'right' : 'easy') && /shoulder/.test(s.workoutNotes?.slice(-1)[0]?.text || ''), JSON.stringify({ f: s.feels, n: s.workoutNotes }));
@@ -228,6 +236,29 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await tap(`${sq} [data-wlwarm]`);
   for (const n of [1, 2, 3]) await tap(`${sq} .wl-row[data-wln="${n}"] [data-wltick]`);
   check('…older days at 80 kg: after all three warm-ups the first working set is still 100 kg', await rowKg(4) === '100', await rowKg(4));
+  await tap('#wlBack');
+  // Joint pain flagged on bench press last session: next time a swap that loads the elbow differently, or keep it.
+  await p.evaluate(() => { const S = window.__shred.S, t = Date.now() - 2 * 864e5; S.sessions = S.sessions.filter(x => x.ex !== 'benchPress'); delete S.jointKeep; delete S.todaySwap;
+    S.sessions.push({ ex: 'benchPress', name: 'Bench Press', at: t, kg: 60, reps: 8, rir: 2.5, manual: true }); S.jointFlags = [{ at: t + 6e4, ex: 'benchPress', area: 'elbow' }];
+    window.__shred.openWorkLog(['benchPress']); });
+  await p.waitForTimeout(400);
+  const bp = '[data-wlex="benchPress"]';
+  check('joint pain last time: the exercise offers a swap for the same muscles that loads the elbow differently', /Elbow pain flagged here last time/.test(await text(`${bp} .wl-joint`)) && /loads your elbow differently/.test(await text(`${bp} .wl-joint`)) && await vis(`${bp} [data-wljoint=swap]`) && await vis(`${bp} [data-wljoint=keep]`), await text(bp));
+  check('…one session only: no pattern note yet', !(await p.$(`${bp} .jnote`)));
+  await shot('joint-swap');
+  const swapTo = await p.$eval(`${bp} [data-wljoint=swap]`, b => b.dataset.to);
+  await tap(`${bp} [data-wljoint=swap]`);
+  check('…Swap for today puts the related exercise in the list for today', await p.evaluate(to => window.__shred.S.wl.ids.includes(to) && !window.__shred.S.wl.ids.includes('benchPress') && window.__shred.S.todaySwap?.map?.benchPress === to, swapTo) && !!(await p.$(`[data-wlex="${swapTo}"]`)), swapTo);
+  // Same joint in the last two sessions: a calm note pointing to Rehab and a professional; Keep leaves the exercise in.
+  await p.evaluate(() => { const S = window.__shred.S, t = Date.now() - 864e5; delete S.todaySwap; delete S.jointKeep;
+    S.sessions.push({ ex: 'benchPress', name: 'Bench Press', at: t, kg: 60, reps: 8, rir: 2.5, manual: true }); S.jointFlags.push({ at: t + 6e4, ex: 'benchPress', area: 'elbow' });
+    S.wl.ids = ['benchPress']; window.__shred.openWorkLog(['benchPress']); });
+  await p.waitForTimeout(400);
+  check('…elbow flagged 2 sessions in a row: a calm note with Rehab and a physiotherapist or doctor', /pattern worth checking/.test(await text(`${bp} .jnote`)) && /physiotherapist or doctor/.test(await text(`${bp} .jnote`)) && await vis(`${bp} [data-wljoint=rehab]`), await text(bp));
+  await tap(`${bp} [data-wljoint=keep]`);
+  check('…Keep leaves bench press in and the offer goes', !!(await p.$(bp)) && !(await p.$(`${bp} .wl-joint`)) && (await S()).jointKeep?.benchPress > 0);
+  check('…the flags go in the weekly lines for the coach', await p.evaluate(() => window.__shred.progressionLines()).then(t => /Joint pain flagged by the client this week:\n(Barbell )?Bench Press: elbow pain flagged \(2 sessions\)/.test(t)));
+  await p.evaluate(() => { const S = window.__shred.S; S.jointFlags = []; S.sessions = S.sessions.filter(x => x.ex !== 'benchPress'); });
   await tap('#wlBack');
   // Progress photos: add one, it shows; a second pose starts empty.
   // How each muscle felt changes the sets: "Easy" twice on today's first muscle → +2 sets on its first exercise.

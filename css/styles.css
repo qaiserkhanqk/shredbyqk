@@ -1891,3 +1891,14 @@ body::before { background: transparent; }
 .cp-dots i.pad { background: none; }
 .cp-dots i.on { background: var(--good); }
 .cp-dots i.now { box-shadow: 0 0 0 1px var(--accent); }
+
+/* Joint pain flags after a workout, and the swap offer next time (2026-12-05) */
+.jf-rows { display: grid; gap: 10px; padding-bottom: 8px; }
+.jf-row { display: grid; gap: 4px; }
+.jf-areas { display: flex; flex-wrap: wrap; gap: 6px; }
+.jf-areas button { font: 600 .78rem var(--f-body); padding: 6px 10px; min-height: 34px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
+.jf-areas button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.jf-note { margin: 4px 0 8px; }
+.wl-joint { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border-left: 3px solid var(--line); }
+.wl-joint .linkbtn { margin-right: 10px; }
+.wl-joint .jnote { flex-basis: 100%; }
