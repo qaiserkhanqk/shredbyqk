@@ -174,7 +174,7 @@ export function insights(L, { labels = {}, goal = null } = {}) {
   const add = (area, text) => out.push({ area, text, sure });
   const d = dial(L);
   if (d.dir === 'ease') add('training', `Easing your training: ${list(d.why.slice(0, 2))}. Less load now so you keep progressing.`);
-  if (d.dir === 'push') add('training', sure ? `Adding work: ${list(d.why.slice(0, 2))}.` : `You look ready for more: ${list(d.why.slice(0, 2))}. QK adds work once it has 4 weeks of your training.`);
+  if (d.dir === 'push') add('training', sure ? `Adding work: ${list(d.why.slice(0, 2))}.` : `You look ready for more: ${list(d.why.slice(0, 2))}. The app adds work once it has 4 weeks of your training.`);
   if (L.strength.fastest && L.strength.fastest.pct >= 3) add('training', `${L.strength.fastest.name} is your fastest mover: up ${L.strength.fastest.pct}% in 3 weeks.`);
   for (const s of L.strength.stuck.slice(0, 1)) add('training', `${s.name} has not moved in 6 weeks. QK changes its sets and reps to get it going.`);
 
@@ -190,7 +190,7 @@ export function insights(L, { labels = {}, goal = null } = {}) {
 
   const f = L.food;
   if (f.onProtein != null && f.onProtein < 0.5) add('food', `You reach your protein on ${Math.round(f.onProtein * 100)}% of days. QK puts protein first in every meal option.`);
-  if (f.weekendExtra != null && f.weekendExtra >= 300) add('food', `Friday to Sunday you eat about ${Math.round(f.weekendExtra / 50) * 50} kcal more a day than on weekdays. QK plans those days around it instead of fighting it.`);
+  if (f.weekendExtra != null && f.weekendExtra >= 300) add('food', `Friday to Sunday you eat about ${Math.round(f.weekendExtra / 50) * 50} kcal more a day than on weekdays. The app plans those days around it instead of fighting it.`);
   if (f.onKcal != null && f.onKcal >= 0.7 && (f.onProtein ?? 0) >= 0.7) add('food', 'Your food is on plan most days. Nothing to change.');
   if (f.days > 0 && f.days < 5 && L.days >= 14) add('food', `You logged food on ${f.days} of the last 14 days. The more QK sees, the closer your plan gets.`);
   if (L.body.perWeek != null && goal === 'lose' && L.body.perWeek > -0.1) add('food', 'Your weight has held for 4 weeks. Your next check-in will offer a small change.');

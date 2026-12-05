@@ -345,7 +345,16 @@ export async function readWorkout(from, to, P = plugin()) {
 /** Ask to save workouts (and their active calories) to Apple Health. */
 export async function askSaveWorkouts(P = plugin()) {
   if (!P || platform() !== 'ios') return { ok: false };
-  try { await P.requestAuthorization({ types: WORKOUT_TYPES, write: ['workout', 'active_kcal'] }); return { ok: true }; } catch { return { ok: false }; }
+  try { await P.requestAuthorization({ types: [...WORKOUT_TYPES, ...OUTSIDE_TYPES], write: ['workout', 'active_kcal'] }); return { ok: true }; } catch { return { ok: false }; }
+}
+
+/* ---------- Outside workouts (2026-12-05): what other apps and watches saved (js/outside.js) ---------- */
+/** Read permission for other apps' workouts; asked in the same Apple sheet as workout calories. */
+export const OUTSIDE_TYPES = ['workout'];
+/** Raw workouts of the last `days` days (iPhone only), or null if the read failed. Web and Android: []. */
+export async function readOutsideWorkouts(days = 14, P = plugin()) {
+  if (!P || platform() !== 'ios' || !P.readWorkouts) return [];
+  try { const r = await P.readWorkouts({ days }); return Array.isArray(r?.workouts) ? r.workouts : []; } catch { return null; }
 }
 /** Save one finished workout. Returns true when Health took it. */
 export async function saveWorkoutToHealth({ start, end, kcal, activeKcal }, P = plugin()) {

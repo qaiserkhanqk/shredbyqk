@@ -213,7 +213,7 @@ export function explainBodyMap(b) {
   // Trunk-to-thigh angle in a soft-knee hinge. A straight-leg raise under 80° (trunk-thigh > 100°
   // with straight legs) marks reduced hamstring length (NSCA PTQ 7.1); soft knees add ~15°, so > 85° here.
   if (b.hingeMin != null) out.push(b.hingeMin > 85
-    ? { title: 'Tight hamstrings', detail: `In a hinge your trunk only folds to ${b.hingeMin}° from your thighs, which points to short hamstrings. QK sets your Romanian deadlift depth to your range (folding to ${b.hingeMin + 20}° or deeper) and won't ask you to go lower than your back can stay flat. Hamstring stretches and slow RDLs will raise it.`, fix: true }
+    ? { title: 'Tight hamstrings', detail: `In a hinge your trunk only folds to ${b.hingeMin}° from your thighs, which points to short hamstrings. The app sets your Romanian deadlift depth to your range (folding to ${b.hingeMin + 20}° or deeper) and won't ask you to go lower than your back can stay flat. Hamstring stretches and slow RDLs will raise it.`, fix: true }
     : { title: 'Hamstrings', detail: `You hinge to ${b.hingeMin}° with soft knees: good hamstring length. QK expects you to fold to ${b.hingeMin + 20}° or deeper on Romanian deadlifts.` });
   if (b.shoulderFlex != null) out.push(b.shoulderFlex < 160
     ? { title: 'Limited overhead reach', detail: `Your arms reach ${b.shoulderFlex}° overhead (about 170–180° is typical). In overhead presses and pull-downs your lower back may arch to make up for it. Keep your ribs down, press slightly in front of your head, and work on lat and chest stretches.`, fix: true }
@@ -222,8 +222,8 @@ export function explainBodyMap(b) {
   if (b.kneeRatioStand != null) {
     const caved = b.kneeRatioBottom != null && b.kneeRatioBottom < sq.sqValgus;
     out.push(caved
-      ? { title: 'Knees drift in at the bottom', detail: `Your knees came in to ${Math.round(b.kneeRatioBottom * 100)}% of your foot width at the bottom, even with no weight. QK will watch this closely in squats and lunges. Strengthen the outside of your hips (banded side steps, 3 × 15) and think "spread the floor".`, fix: true }
-      : { title: 'Knees track well', detail: `Your knees stay in line with your feet as you squat. QK will call it out if that changes under load.` });
+      ? { title: 'Knees drift in at the bottom', detail: `Your knees came in to ${Math.round(b.kneeRatioBottom * 100)}% of your foot width at the bottom, even with no weight. The app will watch this closely in squats and lunges. Strengthen the outside of your hips (banded side steps, 3 × 15) and think "spread the floor".`, fix: true }
+      : { title: 'Knees track well', detail: `Your knees stay in line with your feet as you squat. The app will call it out if that changes under load.` });
   }
   return out;
 }
