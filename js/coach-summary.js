@@ -26,7 +26,7 @@ export function inputFor(p, c, raw) {
     id: p.id, name: c?.name || p.name, goal: p.goal, weeklyGoal: c?.weeklyGoal || p.weekly_goal, planDays: p.plan?.days || [],
     sets: by(raw.sets), muscleOf, regions: prog ? plannedRegions(prog, muscleOf) : null,
     food: by(raw.food), target: p.food_week?.target || c?.food?.target || null, weightPerWeek: p.food_week?.weightPerWeek ?? c?.food?.weightPerWeek ?? null,
-    signals: p.food_week?.signals || null, care: p.care || null, lastSeen: c?.lastSeen ?? null,
+    signals: p.food_week?.signals || null, sleep: p.sleep || null, care: p.care || null, lastSeen: c?.lastSeen ?? null,
     checkin: ci ? { note: ci.note, text: ci.text, labels: ci.labels, reasons: ci.reasons, at: ci.at, held: !!ci.held } : null, painFlags: p.pain_flags || [],
     patterns: Array.isArray(p.food_week?.patterns) ? p.food_week.patterns : [],
     ...extraInput(p, c),

@@ -1,6 +1,7 @@
 // Weekly client summary (coach dashboard): every line comes from a logged number; missing data is said as missing.
 // Run: node tests/weekly-summary.test.mjs
 import { weeklySummary, rankSummaries, dayRegion, plannedRegions, dayKey } from '../js/weekly-summary.js';
+import { sleepBaseline } from '../js/signals.js';
 
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
@@ -75,12 +76,26 @@ const open1 = weeklySummary(inputFor({ id: 'o', food_week: { checkin: { note: { 
 check('week still open: "Week marked: sick." (no "held" claimed), last can be null', line(open1, 'checkin')?.text === 'Week marked: sick.', line(open1, 'checkin')?.text);
 check('no food_week at all: no check-in or pattern line', (() => { const z = weeklySummary(inputFor({ id: 'z' }, { lastSeen: now }, { sets: [], food: [], checks: [] }), { now }); return !line(z, 'checkin') && !line(z, 'patterns'); })());
 
+// Sleep against the client's usual (profiles.sleep from js/signals.js sleepBaseline).
+const card = (d, h) => ({ at: at(d, 7), sleepH: h });
+const nights = [...[0, 1, 2, 3, 4].map(d => card(d, 6)), ...Array.from({ length: 15 }, (_, i) => card(8 + i, 7.5))];
+const bl = sleepBaseline({ readiness: [...nights, card(1, 5) /* earlier card the same day */, { at: at(1, 9), sleepH: 6 }, card(40, 9) /* too old */] }, now);
+check('sleepBaseline: 5 nights this week, 20 in 28 days, one per day, old cards out', bl.n7 === 5 && bl.n28 === 20 && bl.avg7 === 6 && bl.avg28 === 7.13, JSON.stringify(bl));
+check('sleepBaseline: nothing logged → null', sleepBaseline({ readiness: [] }, now) === null && sleepBaseline({}, now) === null);
+const sl = b => line(weeklySummary({ id: 'q', sleep: b, lastSeen: now }, { now }), 'sleep-usual');
+check('slept less than usual: 6 h vs 7.1 h (68 min gap)', sl(bl)?.text === 'Slept less than usual: 6 h a night vs 7.1 h over 4 weeks.' && sl(bl).level === 'warn' && sl(bl).facts.some(([k, v]) => k === 'Difference' && v === '68 min a night'), JSON.stringify(sl(bl)));
+check('slept more than usual: 8 h vs 7.5 h (exactly 30 min counts)', sl({ avg7: 8, n7: 4, avg28: 7.5, n28: 12 })?.text === 'Slept more than usual: 8 h a night vs 7.5 h over 4 weeks.', JSON.stringify(sl({ avg7: 8, n7: 4, avg28: 7.5, n28: 12 })));
+check('gap under 30 min → no line', !sl({ avg7: 7, n7: 6, avg28: 7.48, n28: 20 }));
+check('fewer than 4 nights this week → no line', !sl({ avg7: 5, n7: 3, avg28: 7.5, n28: 20 }));
+check('fewer than 4 nights in 28 days → no line', !sl({ avg7: 5, n7: 3, avg28: 5, n28: 3 }) && !sl({ avg7: 5, n7: 4, avg28: 7, n28: 3 }));
+check('no baseline synced → no line', !sl(null) && !sl(undefined));
+
 // Ranking: needs attention first.
 const ranked = rankSummaries([s, empty, opt, weeklySummary({ id: 'd', name: 'Ace', weeklyGoal: 1, sets: legDay(0), food: [{ at: dayKey(now), kcal: 2000, protein: 150 }], target: { protein: 140, kcal: 2000 }, weightPerWeek: 0, signals: { sleepH: 8 }, lastSeen: now }, { now })]);
 check('rank: never-opened client first, best week last', ranked[0].id === 'b' && ranked[ranked.length - 1].id === 'd', ranked.map(r => `${r.id}:${r.score}`).join(' '));
 check('same input → same output (deterministic)', JSON.stringify(weeklySummary({ id: 'a', sets, food, lastSeen: now }, { now })) === JSON.stringify(weeklySummary({ id: 'a', sets, food, lastSeen: now }, { now })));
 const banned = /accurate|validated|approved|unlock|elevate|revolutionis|game-changer|guarantee/i;
-check('no banned or promise words in any line', ![s, empty, opt].some(x => x.lines.some(l => banned.test(l.text))));
+check('no banned or promise words in any line', ![s, empty, opt, weeklySummary({ sleep: bl, lastSeen: now }, { now })].some(x => x.lines.some(l => banned.test(l.text))));
 
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('weekly-summary: all pass');

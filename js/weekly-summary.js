@@ -41,7 +41,7 @@ export function plannedRegions(program, muscleOf) {
  * @param x {
  *   name, goal, weeklyGoal, planDays: [weekday 0–6], sets: [{ at, ex, name }], muscleOf: ex → muscle,
  *   regions: plannedRegions(...) | null, food: [{ at: 'YYYY-MM-DD', kcal, protein }], target: { kcal, protein } | null,
- *   weightPerWeek, signals: { sleepH, rough, mornings } | null, care: { pain: [], rough7 } | null, lastSeen,
+ *   weightPerWeek, signals: { sleepH, rough, mornings } | null, sleep: { avg7, n7, avg28, n28 } | null (profiles.sleep), care: { pain: [], rough7 } | null, lastSeen,
  *   checkin, painFlags, habitStats, patterns: [{ tag, label, outcome, line }]
  * }
  * @returns { name, lines: [{ id, level, text, facts: [[label, value]] }], score, headline }
@@ -127,6 +127,13 @@ export function weeklySummary(x = {}, { now = Date.now() } = {}) {
   // 6. Sleep and mornings (from the client's morning check-ins).
   const sg = x.signals;
   if (sg?.sleepH != null) add('sleep', sg.sleepH < 7 ? 'warn' : 'good', `Sleep averaged ${sg.sleepH} h${sg.sleepH < 7 ? ' (under 7 h)' : ''}.`, [['Average sleep', `${sg.sleepH} h`], ['Morning check-ins', String(sg.mornings ?? '–')]]);
+  // Less or more than usual: this week's average against the last 4 weeks, only with 4+ nights in both and a 30+ minute gap.
+  const sb = x.sleep;
+  if (sb && sb.n7 >= 4 && sb.n28 >= 4 && sb.avg7 != null && sb.avg28 != null) {
+    const gap = (sb.avg7 - sb.avg28) * 60, h1 = v => Math.round(v * 10) / 10;
+    if (Math.abs(gap) >= 30 - 1e-9) add('sleep-usual', gap < 0 ? 'warn' : 'info', `Slept ${gap < 0 ? 'less' : 'more'} than usual: ${h1(sb.avg7)} h a night vs ${h1(sb.avg28)} h over 4 weeks.`,
+      [['Last 7 days', `${h1(sb.avg7)} h (${plural(sb.n7, 'night')})`], ['Last 28 days', `${h1(sb.avg28)} h (${plural(sb.n28, 'night')})`], ['Difference', `${Math.round(Math.abs(gap))} min a night`]]);
+  }
   const rough = Math.max(sg?.rough || 0, x.care?.rough7 || 0);
   if (rough >= 2) add('rough', 'warn', `${plural(rough, 'rough day')} this week.`, [['Rough mornings', String(sg?.rough ?? 0) + (sg?.mornings ? ` of ${sg.mornings}` : '')], ['Rough or easy check-ins', String(x.care?.rough7 ?? 0)]]);
   if (sg?.sleepH == null && !rough) add('sleep', 'info', 'No sleep logged.', [['Morning check-ins', '0']]);

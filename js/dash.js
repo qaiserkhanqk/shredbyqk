@@ -9,6 +9,7 @@ import { e1rm } from './progression.js';
 import { foodCard, foodDayRows, foodWeekSummary } from './foodsync.js';
 import { ifStopped } from './fitnessage.js';
 import { forSync as habitsForSync, dayKey as hDay } from './habits.js';
+import { sleepBaseline } from './signals.js';
 
 const D = 864e5;
 export const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // Monday
@@ -149,6 +150,7 @@ export function demoData(now = Date.now()) {
   const since = hDay(now - 13 * D);
   profiles[0].habits = { list: [{ id: 'steps', kind: 'steps', target: 8000, since }, { id: 'bed', kind: 'bed', target: '23:00', since }], log: { ...hlog(['steps', 'bed'], [1, 2, 3, 5]), ...hlog(['steps'], [0, 4]) } };
   profiles[2].habits = { list: [{ id: 'water', kind: 'water', target: 2.5, since }, { id: 'protein', kind: 'protein', target: 130, since }], log: hlog(['water'], [2, 6]) };
+  profiles[3].sleep = { avg7: 5.9, n7: 5, avg28: 7.1, n28: 22 }; // Bilal: short nights this week
   return { profiles, sets, opens, checks: [], food };
 }
 
@@ -168,6 +170,7 @@ export function localClient(S, now = Date.now()) {
   profile.diet_plan = S.food?.plan || null;
   profile.scores = scoreSummary(allScores(S, now));
   profile.habits = habitsForSync(S.habits, now);
+  profile.sleep = sleepBaseline(S, now);
   return { profile, sets, opens, checks: (S.checkins || []).map(c => ({ ...c, client_id: LOCAL_ID })), food: foodDayRows(LOCAL_ID, S, now) };
 }
 
