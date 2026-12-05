@@ -1,5 +1,5 @@
 // Supplement guide (js/supplements.js): personal, food first, with safety rules. Run: node tests/supplements.test.mjs
-import { guide, fishDays, FLAGS } from '../js/supplements.js';
+import { guide, fishDays, FLAGS, check as verdict, parseDose, match, CHOICES, TIMES } from '../js/supplements.js';
 
 let fails = 0;
 const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
@@ -43,6 +43,32 @@ check('every item has a dose, when to take it, why, and an evidence label', [g, 
 const log = [{ at: NOW - DAY, name: 'Fish curry (rohu)' }, { at: NOW - DAY, name: 'Grilled fish' }, { at: NOW - 3 * DAY, name: 'Tuna sandwich' }, { at: NOW - 20 * DAY, name: 'Salmon' }, { at: NOW - 2 * DAY, name: 'Chicken karahi' }];
 check('fish days in the last 14 days are counted from the food log', fishDays(log, NOW) === 2);
 check('flags are short and plain', FLAGS.length === 9 && FLAGS.every(f => f.label.length < 45));
+
+
+// My supplements: the client's own list, checked against the research table
+const V = (name, dose, c = base) => verdict({ name, dose }, { ...c, weightKg: 80 });
+check('doses are read from label text: "5g", "2,000 IU", "50 mcg" → 2,000 IU, a bare number takes the unit', parseDose('5g', 'g').amount === 5 && parseDose('2,000 IU', 'IU').amount === 2000 && parseDose('50 mcg', 'IU').amount === 2000 && parseDose('300', 'mg').amount === 300 && parseDose('0.4 g', 'mg').amount === 400 && parseDose('abc', 'g') === null);
+check('names match the table: "Magnesium glycinate" is magnesium (not glycine), "Vit D3 + K2" is vitamin D, "Fish oil" is omega-3', match('Magnesium glycinate').id === 'magnesium' && match('Vit D3 + K2').id === 'vitd' && match('Fish oil').id === 'omega3' && match('KSM-66').id === 'ashwagandha' && match('Turmeric') === null);
+check('creatine 5 g on a lifter\'s guide → on your guide, within the range studies used', V('Creatine', '5 g').kind === 'ok' && V('Creatine', '5 g').onGuide && /On your guide\. 5 g is within the range studies used/.test(V('Creatine', '5 g').text));
+check('creatine 10 g → above what the research used (3–5 g)', V('Creatine', '10 g').kind === 'above' && /above what the research used/.test(V('Creatine', '10 g').text) && /3–5 g/.test(V('Creatine', '10 g').text));
+check('vitamin D 3,000 IU → fine (under the 4,000 IU upper limit); 5,000 IU → above, with the 4,000 IU line', V('Vitamin D3', '3000 IU').kind === 'ok' && V('Vitamin D3', '5000 IU').kind === 'above' && /4,000 IU/.test(V('Vitamin D3', '5000 IU').text));
+check('vitamin D 125 µg (= 5,000 IU) → above', V('Vitamin D', '125 mcg').kind === 'above');
+check('magnesium above 250 mg (the EU limit from supplements) → above, naming EU 250 and US 350; 200 mg → fine', V('Magnesium glycinate', '300 mg').kind === 'above' && /250 mg a day \(EU\) to 350 mg \(US\)/.test(V('Magnesium glycinate', '300 mg').text) && V('Magnesium', '200 mg').kind === 'ok');
+check('caffeine: 200 mg fine; over 200 mg at a time → above, with the EFSA 200 mg / 400 mg line, and no personal figure over 400 mg', V('Caffeine', '200 mg').kind === 'ok' && V('Caffeine', '300 mg').kind === 'above' && /200 mg at a time and 400 mg a day/.test(V('Caffeine', '600 mg').text) && /up to about 400 mg/.test(verdict({ name: 'Caffeine', dose: '600 mg' }, { ...base, weightKg: 120 }).text) && !/480|720/.test(V('Caffeine', '600 mg').text + verdict({ name: 'Caffeine', dose: '600 mg' }, { ...base, weightKg: 120 }).text));
+check('caffeine without a weight: over 200 mg still flagged, a lower dose asks for the weight', verdict({ name: 'Caffeine', dose: '300 mg' }, base).kind === 'above' && verdict({ name: 'Caffeine', dose: '150 mg' }, base).kind === 'nodose' && /weight/.test(verdict({ name: 'Caffeine', dose: '150 mg' }, base).text));
+check('no dose typed → asks for the dose on the label and says what the research used', V('Creatine', '').kind === 'nodose' && /dose from the label/.test(V('Creatine', '').text) && /3–5 g a day/.test(V('Creatine', '').text));
+check('known but not on their guide → says so (glycine for someone who sleeps well)', V('Glycine', '3 g').kind === 'ok' && !V('Glycine', '3 g').onGuide && /Not on your guide right now/.test(V('Glycine', '3 g').text));
+check('not in the research table → "the app doesn\'t have enough research to judge this one", ask a pharmacist, doctor or QK', V('Turmeric', '500 mg').kind === 'unknown' && /the app doesn't have enough research to judge this one\. Ask a pharmacist or your doctor, or ask QK/i.test(V('Turmeric', '500 mg').text));
+check('berberine → only if your doctor agrees, never a dose check', V('Berberine', '500 mg').kind === 'doctor' && /only if your doctor agrees/.test(V('Berberine', '500 mg').text));
+check('iron → only with a blood test', V('Iron', '18 mg').kind === 'doctor' && /blood test/.test(V('Iron', '18 mg').text));
+check('under 18 → no check at all', V('Creatine', '5 g', { ...base, age: 16 }).kind === 'blocked' && /adults/.test(V('Creatine', '5 g', { ...base, age: 16 }).text));
+check('pregnant or breastfeeding → the doctor or midwife decides, no dose verdict', ['Creatine', 'Vitamin D3', 'Turmeric'].every(x => V(x, '5 g', { ...base, flags: ['pregnant'] }).kind === 'doctor') && /doctor or midwife/.test(V('Vitamin D3', '1000 IU', { ...base, flags: ['pregnant'] }).text));
+check('kidney disease → creatine and magnesium go to the kidney doctor; vitamin D still checked', V('Creatine', '5 g', { ...base, flags: ['kidney'] }).kind === 'doctor' && V('Magnesium', '200 mg', { ...base, flags: ['kidney'] }).kind === 'doctor' && /kidney doctor/.test(V('Creatine', '5 g', { ...base, flags: ['kidney'] }).text) && V('Vitamin D3', '1000 IU', { ...base, flags: ['kidney'] }).kind === 'ok');
+check('thyroid → ashwagandha to the doctor; heart → caffeine to the doctor', V('Ashwagandha', '600 mg', { ...base, flags: ['thyroid'] }).kind === 'doctor' && V('Caffeine', '200 mg', { ...base, flags: ['heart'] }).kind === 'doctor');
+check('regular medication → every verdict adds "check with your doctor or pharmacist"', ['Creatine', 'Turmeric', 'Vitamin D3'].every(x => /doctor or pharmacist/.test(V(x, '5 g', { ...base, flags: ['meds'] }).caution)));
+const said = JSON.stringify(['Creatine', 'Vitamin D3', 'Magnesium', 'Caffeine', 'Turmeric', 'Berberine', 'Iron', 'Ashwagandha', 'Omega 3'].flatMap(x => ['', '1 g', '5000 IU', '900 mg'].map(d => V(x, d))));
+check('verdicts never claim to treat, cure, heal or prevent, never promise a result, and never speak as QK', !/\b(cures?|heals?|treats?|prevents?|guarantee|will (help|improve|boost))\b/i.test(said) && !/QK (says|recommends|thinks)/.test(said) && /the app/i.test(said));
+check('choices and times for the add form', CHOICES.length >= 10 && !CHOICES.some(x => x.id === 'iron') && TIMES.map(t => t.id).join() === 'morning,meal,evening,training');
 
 console.log(fails ? `${fails} FAILED` : 'supplements: all pass');
 process.exit(fails ? 1 : 0);

@@ -1442,6 +1442,15 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .supp { display: flex; flex-direction: column; gap: 3px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); }
 .supp.ask { border-style: dashed; }
 .supp-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.supp .linkbtn { align-self: flex-start; }
+.supp.mine.v-above { border-color: var(--warn); }
+.supp.mine.v-above .supp-check { color: var(--warn); }
+.supp.mine.v-unknown, .supp.mine.v-doctor { border-style: dashed; }
+.supp-tick { min-height: 44px; flex: none; }
+.supp-tick.on { background: rgba(var(--accent-rgb),.14); border-color: rgba(var(--accent-rgb),.55); }
+.supp-add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.supp-add input, .supp-add select { min-height: 44px; }
+.supp-add button { min-height: 44px; }
 .sk-rate { display: flex; flex-direction: column; gap: 6px; }
 .sk-scale { grid-template-columns: repeat(5, 1fr); }
 .sk-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

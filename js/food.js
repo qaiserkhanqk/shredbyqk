@@ -104,7 +104,7 @@ function stepsCard() {
 export function initFood(c) {
   ctx = c; F();
   $('#foodPlan').onclick = onPlanClick;
-  $('#foodSupp') && ($('#foodSupp').onclick = e => { const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; if (ctx.S.profile) ctx.S.profile.healthFlags = [...fl].filter(x => ['pregnant', 'kidney'].includes(x)); ctx.persist(); renderSupp(); });
+  $('#foodSupp') && ($('#foodSupp').onclick = e => { if (onMySupp(e)) return; const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; if (ctx.S.profile) ctx.S.profile.healthFlags = [...fl].filter(x => ['pregnant', 'kidney'].includes(x)); ctx.persist(); renderSupp(); });
   $('#foodMemory') && ($('#foodMemory').onclick = e => {
     const ur = e.target.closest('[data-unrestrict]');
     if (ur) { const [k, x] = ur.dataset.unrestrict.split(':'), r = F().restrict || {}; const key = k === 'a' ? 'avoid' : 'noTags'; r[key] = (r[key] || []).filter(y => y !== x); if (F().plan && !F().plan.byCoach && N.targets(ctx.S.profile)) F().plan = personalPlan(F().planAnswers || freshAnswers(), N.targets(ctx.S.profile), F().plan.seed || 0); ctx.persist(); renderFood(); return; }
@@ -371,8 +371,44 @@ function suppContext() {
     fishDays: SUPP.fishDays(F().log, now), loggedDays: days.length, sleepPoor: checks.filter(c => c.sleep === 'bad').length >= 2 || (S.profile.sleepScore || 10) <= 4,
     vitD: vitD ? vitD.si : null, flags: [...new Set([...(F().supp?.flags || []), ...(veg ? ['veg'] : [])])] };
 }
-/** For Muhammad: the guide as a short list. */
-export function chatSupplements() { const g = SUPP.guide(suppContext()); return g.blocked ? { blocked: g.blocked } : { items: g.items.map(i => ({ name: i.name, dose: i.dose, askFirst: !!i.askFirst })) }; }
+/** For Muhammad: the guide as a short list, and the client's own list with the app's check of each. */
+export function chatSupplements() {
+  const c = suppContext(), g = SUPP.guide(c), took = new Set(F().supp?.ticks?.[dayKey(Date.now())] || []);
+  const mine = (F().supp?.mine || []).map(m => { const v = SUPP.check(m, c); return { name: m.name, dose: m.dose || '', time: SUPP.TIMES.find(t => t.id === m.time)?.label || '', kind: v.kind, check: v.text, takenToday: took.has(m.id) }; });
+  return g.blocked ? { blocked: g.blocked, mine: c.age && c.age < 18 ? [] : mine } : { items: g.items.map(i => ({ name: i.name, dose: i.dose, askFirst: !!i.askFirst })), mine };
+}
+/* My supplements: what they take, a daily tick (stored per day key, like water), and the app's check of each one. */
+function mySuppHTML(c) {
+  if (c.age && c.age < 18) return '';
+  const S = F().supp || {}, mine = S.mine || [], took = new Set(S.ticks?.[dayKey(Date.now())] || []);
+  const names = [...new Set([...SUPP.CHOICES.map(x => x.name), ...SUPP.guide(c).items.filter(i => !i.askFirst).map(i => i.name)])];
+  const rows = mine.map(m => { const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time);
+    return `<div class="supp mine v-${v.kind}" data-mysupp="${esc(m.id)}"><div class="supp-top"><b>${esc(m.name)}</b><button type="button" class="ghost supp-tick ${took.has(m.id) ? 'on' : ''}" data-supptick="${esc(m.id)}" aria-pressed="${took.has(m.id)}" aria-label="${esc(m.name)} taken today">${took.has(m.id) ? '✓ ' + tr('Taken') : tr('Take')}</button></div>
+      <span class="data small">${esc([m.dose, t ? tr(t.label) : ''].filter(Boolean).join(' · '))}</span><span class="small supp-check">${esc(v.text)}</span>${v.caution ? `<span class="muted small">${esc(v.caution)}</span>` : ''}
+      <button type="button" class="linkbtn" data-suppdel="${esc(m.id)}" aria-label="Remove ${esc(m.name)} from my supplements">${tr('Remove')}</button></div>`; }).join('');
+  return `<div class="stack" id="mySupp"><div class="card-head"><b>${tr('My supplements')}</b>${mine.length ? `<span class="data small" id="suppTaken">${took.size ? [...took].filter(id => mine.some(m => m.id === id)).length : 0} / ${mine.length} ${tr('today')}</span>` : ''}</div>
+    ${rows || `<p class="muted small" style="margin:0">${tr('Add what you take. The app compares each dose with what studies used. General information, not medical advice.')}</p>`}
+    <div class="supp-add"><input id="suppName" list="suppChoices" placeholder="${tr('Supplement')}" aria-label="Supplement name" autocomplete="off"><datalist id="suppChoices">${names.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <input id="suppDose" placeholder="${tr('Dose, like 5 g')}" aria-label="Dose from the label" autocomplete="off">
+      <select id="suppTime" aria-label="When you take it">${SUPP.TIMES.map(x => `<option value="${x.id}">${tr(x.label)}</option>`).join('')}</select>
+      <button type="button" class="ghost plus" data-suppsave>${tr('Add')}</button></div>
+    <p class="muted small" style="margin:0">${tr('Check with your doctor or pharmacist before starting a supplement.')}</p></div>`;
+}
+function onMySupp(e) {
+  const S = (F().supp ||= { flags: [] }); S.mine ||= []; S.ticks ||= {};
+  const tk = e.target.closest('[data-supptick]');
+  if (tk) { const k = dayKey(Date.now()), d = new Set(S.ticks[k] || []); d.has(tk.dataset.supptick) ? d.delete(tk.dataset.supptick) : d.add(tk.dataset.supptick); S.ticks[k] = [...d]; ctx.persist(); renderSupp(); return true; }
+  const del = e.target.closest('[data-suppdel]');
+  if (del) { S.mine = S.mine.filter(m => m.id !== del.dataset.suppdel); ctx.persist(); renderSupp(); return true; }
+  const pick = e.target.closest('[data-suppadd]');
+  if (pick) { $('#suppName').value = pick.dataset.suppadd; $('#suppDose').focus(); return true; }
+  if (e.target.closest('[data-suppsave]')) {
+    const name = $('#suppName').value.trim().slice(0, 60), dose = $('#suppDose').value.trim().slice(0, 30), time = $('#suppTime').value;
+    if (!name) { ctx.toast('Type the supplement, or pick one from the list.'); return true; }
+    S.mine.push({ id: uid(), name, dose, time, at: Date.now() }); ctx.persist(); renderSupp(); return true;
+  }
+  return false;
+}
 function renderSupp() {
   const box = $('#foodSupp'); if (!box) return;
   const c = suppContext(), g = SUPP.guide(c), mine = new Set(F().supp?.flags || []);
@@ -380,8 +416,9 @@ function renderSupp() {
   box.innerHTML = `<details id="suppDet"${suppOpen || document.body.classList.contains('unfold') ? ' open' : ''}><summary class="card-head fold-sum"><b>Your supplement guide</b><span class="muted small">food first</span></summary>
     <div class="fq"><span class="eyebrow">Anything QK should know?</span><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
     ${g.blocked ? `<p class="small" style="margin:0" id="suppBlocked">${esc(g.blocked)}</p>` : g.items.map(i => `<div class="supp ${i.askFirst ? 'ask' : ''}" data-supp="${i.id}"><div class="supp-top"><b>${esc(i.name)}</b></div>
-      <span class="data small">${esc(i.dose)}</span><span class="small">${esc(i.when)} ${esc(i.why)}</span>${i.caution ? `<span class="muted small">${esc(i.caution)}</span>` : ''}</div>`).join('')}
+      <span class="data small">${esc(i.dose)}</span><span class="small">${esc(i.when)} ${esc(i.why)}</span>${i.caution ? `<span class="muted small">${esc(i.caution)}</span>` : ''}${i.askFirst ? '' : `<button type="button" class="linkbtn" data-suppadd="${esc(i.name)}">${tr('Add to my supplements')}</button>`}</div>`).join('')}
     ${g.notes.map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}
+    ${mySuppHTML(c)}
     <p class="muted small" style="margin:0">General guidance from published research.</p></details>`;
   $('#suppDet').ontoggle = e => { suppOpen = e.target.open; };
 }

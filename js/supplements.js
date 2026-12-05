@@ -21,6 +21,10 @@
 // Safety rules: nothing for under-18s; in pregnancy or breastfeeding the app gives no list (the doctor decides);
 // kidney disease removes creatine and magnesium; regular medication adds "check with your doctor or pharmacist".
 // A supplement supports a diet; none of these treats or cures a condition, and the wording never says so.
+// My supplements (added 2026-12-05): the client logs what they take; check() compares each one with the doses above.
+// The "above" line is the safe upper level where the header gives one (vitamin D 4,000 IU, magnesium 350 mg from
+// supplements), otherwise the top of the dose the research used. Anything not in this table: "the app doesn't have
+// enough research to judge this one, so ask QK". The same safety rules apply to the client's own list.
 // PROVISIONAL until the clinical team approves it. Pure; tested by tests/supplements.test.mjs.
 
 export const FLAGS = Object.freeze([
@@ -97,4 +101,76 @@ export function guide(c = {}) {
   if (f.has('veg') || c.sex === 'female') notes.push('Iron: only with a blood test. Ask your doctor for a ferritin test if you are often tired; the app does not suggest iron without one.');
   notes.push('Supplements add to a good diet; they do not replace it, and none of these treats a condition. Buy products that are third-party tested.');
   return { items, notes };
+}
+
+/* ---------- My supplements: the client's own list, checked against the research above ---------- */
+export const TIMES = Object.freeze([
+  { id: 'morning', label: 'Morning' }, { id: 'meal', label: 'With a meal' }, { id: 'evening', label: 'Evening' }, { id: 'training', label: 'Before training' },
+]);
+// unit: the one the dose is checked in. lo–hi: the dose the research used. max: above this, the app says so.
+const KNOWN = [
+  { id: 'berberine', re: /berberine/i, name: 'Berberine', askFirst: true },
+  { id: 'iron', re: /\biron\b|ferrous|ferric/i, name: 'Iron', ironRule: true },
+  { id: 'inositol', re: /inositol/i, name: 'Myo-inositol', unit: 'g', lo: 4, hi: 4, max: 4, used: '2 g twice a day (4 g a day)' },
+  { id: 'magnesium', re: /magnes/i, name: 'Magnesium', unit: 'mg', lo: 200, hi: 350, max: 250, used: '200–350 mg of magnesium', maxWhy: 'Upper limits for magnesium from supplements are 250 mg a day (EU) to 350 mg (US). Check the label for elemental magnesium.' },
+  { id: 'ashwagandha', re: /ashwagandha|withania|ksm-?66|sensoril/i, name: 'Ashwagandha', unit: 'mg', lo: 300, hi: 600, max: 600, used: '300–600 mg a day of a standardised extract' },
+  { id: 'creatine', re: /creatine/i, name: 'Creatine', unit: 'g', lo: 3, hi: 5, max: 5, used: '3–5 g a day' },
+  { id: 'vitd', re: /vit(amin)?\.?\s*d\b|vit(amin)?\.?\s*d3|\bd3\b|cholecalciferol/i, name: 'Vitamin D3', unit: 'IU', lo: 1000, hi: 2000, max: 4000, used: '1,000–2,000 IU (25–50 µg) a day', maxWhy: '4,000 IU a day is the upper limit for adults set by health authorities. Stay under it unless your doctor tells you otherwise.' },
+  { id: 'omega3', re: /omega|fish oil|algae oil|\bepa\b|\bdha\b|cod liver/i, name: 'Omega-3 (EPA + DHA)', unit: 'mg', lo: 500, hi: 1000, max: 1000, used: '500 mg to 1 g of EPA + DHA a day', maxWhy: 'Count only the EPA + DHA on the label, not the capsule weight: a 1,000 mg fish oil capsule often has about 300 mg.' },
+  { id: 'b12', re: /\bb[- ]?12\b|cobalamin/i, name: 'Vitamin B12', unit: 'µg', lo: 10, hi: 2000, max: 2000, used: 'at least 10 µg a day, or 2,000 µg once a week' },
+  { id: 'protein', re: /whey|casein|protein|isolate/i, name: 'Protein powder', unit: 'g', lo: 20, hi: 40, max: 40, used: 'a 20–40 g serving' },
+  { id: 'caffeine', re: /caffeine/i, name: 'Caffeine', unit: 'mg', perKg: [3, 6], max: 200, used: '3 mg per kg of body weight, and up to 6 mg per kg in some studies', maxWhy: 'For most healthy adults, health authorities (EFSA) see no safety concern up to 200 mg at a time and 400 mg a day.' },
+  { id: 'theanine', re: /theanine/i, name: 'L-theanine', unit: 'mg', lo: 200, hi: 200, max: 200, used: '200 mg' },
+  { id: 'glycine', re: /\bglycine\b/i, name: 'Glycine', unit: 'g', lo: 3, hi: 3, max: 3, used: '3 g before bed' },
+];
+/** Which supplement in the research table a name matches, or null. */
+export function match(name = '') { return KNOWN.find(k => k.re.test(name)) || null; }
+/** The guide's items as choices for the add form (known ones only). */
+export const CHOICES = Object.freeze(KNOWN.filter(k => !k.ironRule).map(k => ({ id: k.id, name: k.name, unit: k.unit || '' })));
+
+/** "5 g", "2000iu", "50 mcg", "300" → { amount, unit } in the item's unit, or null. A bare number takes the item's unit. */
+export function parseDose(text = '', unit = '') {
+  const m = String(text).replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(mg|g|iu|µg|μg|mcg|ug)?\b/i);
+  if (!m) return null;
+  let amount = +m[1], u = (m[2] || unit || '').toLowerCase().replace(/^(μg|mcg|ug)$/, 'µg');
+  const want = unit.toLowerCase();
+  if (!want || u === want) return { amount, unit: unit || u };
+  const toMg = { g: 1000, mg: 1, 'µg': 0.001 };
+  if (want === 'iu' && u === 'µg') return { amount: amount * 40, unit: 'IU' };  // vitamin D: 1 µg = 40 IU
+  if (want === 'µg' && u === 'iu') return null;
+  if (toMg[u] && toMg[want]) return { amount: +(amount * toMg[u] / toMg[want]).toFixed(3), unit };
+  return null;
+}
+const n = x => x.toLocaleString('en', { maximumFractionDigits: 1 });
+
+/**
+ * Check one supplement the client added.
+ * @param s { name, dose (text from the label, like "5 g") }
+ * @param c the same context as guide()
+ * @returns { kind: 'ok'|'above'|'nodose'|'unknown'|'doctor'|'blocked', key, onGuide, text, caution }
+ */
+export function check(s = {}, c = {}) {
+  const f = new Set(c.flags || []), k = match(s.name);
+  const meds = f.has('meds') ? 'You take regular medication: check with your doctor or pharmacist before taking any of these.' : '';
+  const out = (kind, text, caution = '') => ({ kind, key: k?.id || null, onGuide, text, caution: [caution, meds].filter(Boolean).join(' ') });
+  let onGuide = false;
+  if (c.age && c.age < 18) return { kind: 'blocked', key: k?.id || null, onGuide, text: 'Supplement checks are for adults. Under 18, ask a parent or your doctor before taking any supplement.', caution: '' };
+  if (f.has('pregnant')) return out('doctor', 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take and how much. The app does not check doses then.');
+  if (!k) return out('unknown', 'The app doesn\'t have enough research to judge this one. Ask a pharmacist or your doctor, or ask QK.');
+  if (k.ironRule) return out('doctor', 'Iron: only if your doctor advises it after a blood test. The app does not check iron doses.');
+  if (k.askFirst) return out('doctor', 'Berberine acts like a medicine and can interact with medicines, including metformin. Take it only if your doctor agrees.', 'Never in pregnancy or while breastfeeding.');
+  if (f.has('kidney') && ['creatine', 'magnesium'].includes(k.id)) return out('doctor', `With kidney disease, the app leaves ${k.id} out. Ask your kidney doctor before taking it.`);
+  if (k.id === 'ashwagandha' && (f.has('thyroid') || f.has('liver'))) return out('doctor', 'With a thyroid or liver condition, the app leaves ashwagandha out. Ask your doctor before taking it.');
+  if (k.id === 'caffeine' && f.has('heart')) return out('doctor', 'With a heart or blood pressure condition, ask your doctor about caffeine before training.');
+  const g = guide(c); onGuide = !!g.items?.some(i => i.id === k.id);
+  const where = onGuide ? 'On your guide' : 'Not on your guide right now';
+  // Caffeine: the research dose is per kg, but the flag is EFSA's 200 mg at a time, and no personal figure above 400 mg is shown.
+  const lo = k.perKg ? (c.weightKg ? k.perKg[0] * c.weightKg : null) : k.lo, max = k.max, studyTop = k.perKg && c.weightKg ? Math.min(400, Math.round(k.perKg[1] * c.weightKg / 10) * 10) : null;
+  const d = parseDose(s.dose, k.unit);
+  if (!d) return out('nodose', `${where}. Add the dose from the label to check it. The research used ${k.used}.`);
+  const amt = `${n(d.amount)} ${d.unit}`;
+  if (d.amount > max) return out('above', `${amt} is above what the research used, which was ${k.used}.${studyTop ? ` Studies used up to about ${n(studyTop)} mg for your weight.` : ''} ${k.maxWhy || 'Ask QK, or your doctor or pharmacist, before staying at this dose.'}`);
+  if (lo == null) return out('nodose', `${where}. The research used ${k.used}. Add your weight in your profile to check your dose.`);
+  if (d.amount < lo * 0.5 && k.id !== 'b12') return out('ok', `${where}. ${amt} is below what studies used (${k.used}). Ask QK before changing your dose.`);
+  return out('ok', `${where}. ${amt} is within the range studies used (${k.used}).`);
 }

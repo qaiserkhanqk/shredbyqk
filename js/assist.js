@@ -17,7 +17,7 @@ const TODAY = /\b(what('?s| is) for today|what do i (need to )?do today|what do 
 const DIETPLAN = /\b((make|create|build|give|design|change|new)( me)?( a| my)? (diet|meal|food) plan|(diet|meal|khane ka|khanay ka) plan (banao|bana do|bana dein|chahiye)|plan (banao|bana do) .*(khana|diet))\b|ڈائٹ پلان|کھانے کا پلان|डाइट प्लान|खाने का प्लान/i;
 // "prayer times", "when is maghrib", "iftar time", "namaz ka waqt", "azan kab hai"
 const PRAYER = /\b(prayer times?|namaz|salah|salat|azan|adhan)\b|\b(when|what time|kab|waqt|time)\b.*\b(fajr|zuhr|dhuhr|asr|maghrib|isha|iftar|sehri|suhoor|suhur)\b|\b(fajr|zuhr|dhuhr|asr|maghrib|isha|iftar|sehri|suhoor|suhur)\b.*\b(time|kab|waqt|when)\b|نماز|اذان|افطار|سحری|नमाज़|नमाज|इफ़्तार|इफ्तार/i;
-const SUPPS = /\b(supplements?|creatine|fish oil|omega[- ]?3|vitamin d|magnesium|whey|inositol|berberine|multivitamin)\b/i;
+const SUPPS = /\b(supplements?|creatine|fish oil|omega[- ]?3|vitamin d|magnesium|whey|inositol|berberine|multivitamin|ashwagandha|theanine|glycine|b12|my supplements)\b/i;
 const CHECK = /\b(how am i doing|am i on track|what am i doing wrong|where am i going wrong|kaisa chal raha|theek ja raha)\b/i;
 
 const LOG_NL = /^\s*(میں\s*نے|مینے|मैंने|मैने)\s*/;
@@ -111,8 +111,10 @@ export function answer(intent, c, L = 'en') {
   if (intent === 'supplements') {
     const G = c.supplements;
     if (!G) return { reply: 'Your supplement guide is on the Nutrition tab, under your diet plan.', go: 'food', label: 'Nutrition' };
-    if (G.blocked) return { reply: G.blocked, go: 'food', label: 'Food' };
-    return { reply: `From your training and food log, your guide is:\n${G.items.map((x, i) => `${i + 1}. ${x.name}: ${x.dose}`).join('\n')}\nFood first. The reasons, the evidence for each and the cautions are in Food. If you have a health condition or take medicine, check with your doctor before starting any of these.`, go: 'food', label: 'Food' };
+    // Their own list (Food → My supplements), with the app's check of each dose.
+    const own = G.mine?.length ? `\nWhat you take:\n${G.mine.map(m => `• ${m.name}${m.dose ? ` ${m.dose}` : ''}${m.takenToday ? ' (taken today)' : ''}: ${m.check}`).join('\n')}` : '';
+    if (G.blocked) return { reply: G.blocked + own, go: 'food', label: 'Food' };
+    return { reply: `From your training and food log, your guide is:\n${G.items.map((x, i) => `${i + 1}. ${x.name}: ${x.dose}`).join('\n')}${own}\nFood first. The reasons, the evidence for each and the cautions are in Food. If you have a health condition or take medicine, check with your doctor before starting any of these.`, go: 'food', label: 'Food' };
   }
   if (intent === 'diet-plan') {
     const D = c.dietPlan;
