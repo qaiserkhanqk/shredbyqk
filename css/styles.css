@@ -1831,3 +1831,30 @@ body::before { background: transparent; }
 .cal-dot.on { background: var(--good); }
 .cal-dot.over { background: var(--warn); }
 .cal-key { margin: 0; }
+
+/* Month and year picker (js/calpick.js), shared by the Training and Food day calendars */
+.cp { display: grid; gap: 10px; }
+.cp-nav { display: flex; align-items: center; justify-content: space-between; }
+.cp-nav > .linkbtn:not(.cp-title) { font-size: 1.3rem; padding: 4px 12px; }
+.cp-title { font-weight: 600; }
+.cp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.cp-h { font-size: .7rem; opacity: .6; }
+.cp-d { aspect-ratio: 1; min-height: 34px; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; font-size: .9rem; position: relative; cursor: pointer; }
+.cp-d:disabled { opacity: .3; cursor: default; }
+.cp-d.on::after { content: ''; position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--good); }
+.cp-d.now { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+.cp-d.sel { background: rgba(205,182,138,.18); }
+.cp-today { justify-self: center; }
+.cp-year { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cp-mini { display: grid; gap: 4px; padding: 8px 6px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.cp-mini:disabled { opacity: .35; cursor: default; }
+.cp-mini b { font-size: .8rem; }
+.cp-dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.cp-dots i { aspect-ratio: 1; border-radius: 50%; background: var(--surface-3); }
+.cp-dots i.pad { background: none; }
+.cp-dots i.on { background: var(--good); }
+.cp-dots i.now { box-shadow: 0 0 0 1px var(--accent); }
+
+.cal-head { display: flex; align-items: baseline; justify-content: space-between; }
+.cal-month { font-weight: 600; padding: 2px 0; }
+.cal-pick { padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }

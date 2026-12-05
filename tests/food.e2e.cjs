@@ -499,6 +499,24 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('tapping a past day: its food is shown', /food/.test(await p.textContent('#foodDayTitle')) && !/Today/.test(await p.textContent('#foodDayTitle')));
     await p.click('#foodCal .cal-key [data-calday="0"]'); await p.waitForTimeout(150);
     check('"Back to today" returns to today', /Today/.test(await p.textContent('#foodCal .cal-d.sel')));
+    // Months back (QK, 2026-12-05: "3 months back… it should have that yearly calendar as well").
+    const old3 = await p.evaluate(async () => { const t = new Date(); t.setMonth(t.getMonth() - 3); t.setDate(10); t.setHours(13, 0, 0, 0);
+      const S = window.__shred.S; S.food.log.push({ id: 'old3', at: t.getTime(), meal: 'Lunch', ref: S.food.log[0]?.ref, opts: S.food.log[0]?.opts || {}, name: 'Old lunch', kcal: 500, protein: 20, carbs: 50, fat: 15 });
+      (await import('/js/food.js')).renderFood(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-10`; });
+    await p.click('#foodCal [data-calpick]'); await p.waitForTimeout(150);
+    check('calendar: the month title opens a month calendar', (await p.$$('#foodCal .cp-d')).length >= 28 && (await p.$$('#foodCal .cp-d.now')).length === 1);
+    for (let i = 0; i < 3; i++) { await p.click('#foodCal [data-cpnav="-1"]'); await p.waitForTimeout(80); }
+    check('calendar: three months back, the day with food logged is dotted', (await p.$$(`#foodCal .cp-d.on[data-cpday="${old3}"]`)).length === 1);
+    await p.click('#foodCal [data-cpview="year"]'); await p.waitForTimeout(80);
+    check('calendar: the year view shows 12 months', (await p.$$('#foodCal .cp-mini')).length === 12);
+    await p.click(`#foodCal [data-cpmonth="${+old3.slice(0, 4)}-${+old3.slice(5, 7) - 1}"]`); await p.waitForTimeout(80);
+    await p.click(`#foodCal [data-cpday="${old3}"]`); await p.waitForTimeout(200);
+    check('calendar: picking that day shows its food, selected in the strip', !(await p.$('#foodCal .cp')) && /food/.test(await p.textContent('#foodDayTitle')) && !/Today/.test(await p.textContent('#foodDayTitle')) && (await p.$$('#foodCal .cal-d.sel')).length === 1, await p.textContent('#foodDayTitle'));
+    await p.click('#foodCal .cal-key [data-calday="0"]'); await p.waitForTimeout(150);
+    const n0 = (await p.$$('#foodCal .cal-d')).length;
+    await p.$eval('#foodCal .cal-strip', s => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(200);
+    check('calendar: swiping to the start loads two more weeks', (await p.$$('#foodCal .cal-d')).length === n0 + 14, `${n0} → ${(await p.$$('#foodCal .cal-d')).length}`);
+    await p.evaluate(async () => { const S = window.__shred.S; S.food.log = S.food.log.filter(e => e.id !== 'old3'); (await import('/js/food.js')).renderFood(); });
     await p.evaluate(async () => { window.__shred.S.food.events = []; (await import('/js/food.js')).renderFood(); }); }
   { // Pace of loss and bigger-meal days (QK, 2026-12-05)
     const kcalNow = () => p.evaluate(async () => (await import('/js/nutrition.js')).targets(window.__shred.S.profile)?.kcal);
