@@ -4,6 +4,7 @@
 // today, streak and weekly goal, what this session unlocked, the month and lifetime in objects, walking journeys
 // (js/walk-rewards.js), a spoken line from QK and a teaser for next time (js/reward-loop.js).
 // Confetti only for something real (a personal best or a badge), so it keeps meaning something. Maths: volume.js.
+import { FEEL, overall } from './musclefeel.js';
 import { workoutSummary, rollup, milestones, dayKey, monthKey } from './volume.js';
 import { fmtKg } from './report.js';
 import { buildRewards } from './reward-loop.js';
@@ -17,6 +18,12 @@ export function initDone(c) {
   $('#doneClose').onclick = () => close();
   $('#doneShare').onclick = share;
   $('#doneBody').addEventListener('click', e => {
+    const mf = e.target.closest('[data-feelm]');
+    if (mf && rateCtx) { // one muscle's answer; the overall rating follows from all of them
+      mf.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === mf));
+      (rateCtx.answers ||= {})[mf.dataset.feelm] = +mf.dataset.v; rateCtx.onMuscle?.(mf.dataset.feelm, +mf.dataset.v);
+      const o = overall(rateCtx.answers); if (o) rateCtx.onRate?.(o); return;
+    }
     const b = e.target.closest('[data-feelr]');
     if (b && rateCtx) { $('#feelSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return rateCtx.onRate?.(b.dataset.feelr); }
     if (e.target.closest('#doneStretch') && rateCtx) { const go = rateCtx.onStretch; close(); go?.(); }
@@ -88,8 +95,11 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
     ${r.next ? `<div class="done-teaser"><span class="eyebrow">Next time</span><b>${esc(r.next.replace(/^Next (up|session): /, ''))}</b></div>` : ''}
     <p class="muted small done-next">This week: ${kgTxt(w.weekKg)} ${u} · lifetime: ${esc(w.lifetimeKg >= 10000 ? fmtKg(w.lifetimeKg) : `${kgTxt(w.lifetimeKg)} ${u}`)}</p>
     ${rateCtx ? `<div class="done-rate stack">
-      <span class="eyebrow">How was today's workout?</span>
-      <div class="seg" id="feelSeg">${[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']].map(([v, l]) => `<button type="button" data-feelr="${v}">${l}</button>`).join('')}</div>
+      ${rateCtx.muscles?.length ? `<span class="eyebrow">How did each muscle feel?</span>
+      <p class="muted small" style="margin:0">One tap each. QK adds or takes away a set for that muscle next time.</p>
+      <div class="mf-rows" id="feelSeg">${rateCtx.muscles.map(m => `<div class="mf-row"><span>${esc(m)}</span><div class="seg">${FEEL.map(f => `<button type="button" data-feelm="${esc(m)}" data-v="${f.v}">${f.label}</button>`).join('')}</div></div>`).join('')}</div>`
+      : `<span class="eyebrow">How was today's workout?</span>
+      <div class="seg" id="feelSeg">${[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']].map(([v, l]) => `<button type="button" data-feelr="${v}">${l}</button>`).join('')}</div>`}
       <label class="field"><span class="small">A note for QK <span class="muted">(optional)</span></span><textarea id="doneNote" rows="2" maxlength="500" placeholder="e.g. left shoulder felt tight on bench"></textarea></label>
       ${rateCtx.stretch ? `<button type="button" class="ghost" id="doneStretch">Cool-down stretch with QK · ${esc(rateCtx.stretch)}</button>` : ''}
     </div>` : ''}`;

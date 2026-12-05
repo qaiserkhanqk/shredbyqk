@@ -74,9 +74,17 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await tap('#nextAlt'); await p.waitForTimeout(600);
   check('End workout: one finish screen with the rating, a note for QK and the cool-down', await vis('#done') && await vis('#done #feelSeg') && await vis('#doneNote') && await vis('#doneStretch'));
   check('…and about how many calories, saying where the number comes from (no watch here: an estimate)', await vis('#doneBurn') && /about \d+ kcal/.test(await text('#doneBurn')) && /Estimate from your weight, time and effort/.test(await text('#doneBurn')), await text('#doneBurn'));
-  await p.click('#done [data-feelr=right]'); await p.fill('#doneNote', 'Left shoulder a bit tight on the last set'); await p.click('#doneClose'); await p.waitForTimeout(400);
+  // How each muscle felt (QK, 2026-12-05): one row per main muscle trained; answers set next time's sets.
+  const mrows = await p.$$eval('#done .mf-row > span', els => els.map(e => e.textContent));
+  check('…it asks how each main muscle felt (one tap each)', mrows.length >= 1 && mrows.length <= 4, mrows.join());
+  await p.$eval('#done .mf-rows', e => e.scrollIntoView({ block: 'center' })); await shot('muscle-feel');
+  await p.click('#done .mf-row:first-child [data-v="1"]'); await p.waitForTimeout(200);
+  const mf1 = (await S()).muscleFeel || [];
+  check('…"Easy" on a muscle is saved and says +1 set next time', mf1.length === 1 && mf1[0].v === 1 && mf1[0].muscle === mrows[0] && /\+1 set/.test(await text('#toast')), JSON.stringify(mf1) + ' ' + await text('#toast'));
+  for (const sel of await p.$$('#done .mf-row:not(:first-child) [data-v="0"]')) await sel.click();
+  await p.fill('#doneNote', 'Left shoulder a bit tight on the last set'); await p.click('#doneClose'); await p.waitForTimeout(400);
   const s = await S();
-  check('…the rating and the note are saved for QK', s.feels?.slice(-1)[0]?.rating === 'right' && /shoulder/.test(s.workoutNotes?.slice(-1)[0]?.text || ''), JSON.stringify({ f: s.feels, n: s.workoutNotes }));
+  check('…the rating and the note are saved for QK', s.feels?.slice(-1)[0]?.rating === (mrows.length > 1 ? 'right' : 'easy') && /shoulder/.test(s.workoutNotes?.slice(-1)[0]?.text || ''), JSON.stringify({ f: s.feels, n: s.workoutNotes }));
   check('…the workout is closed: no Continue, and no second sheet afterwards', s.wl?.done === true && !/Continue/.test(await text('#nextBtn')) && await p.evaluate(() => document.querySelector('#rsheet').hidden));
   // Done today: the session stays in the programme, open to check or change; every session can be opened and started.
   check('done today: the programme still shows today\'s session: "Done today", Today\'s workout, no play icon', await vis('#nextCard') && /done today/i.test(await text('#nextEyebrow')) && /Today's workout/.test(await text('#nextBtn')) && !(await vis('#nextBtn svg')) && /Pick another session/.test(await text('#nextAlt')) && !/Open it to/.test(await text('#nextCard')));
@@ -173,6 +181,27 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('…and the working set stays in its own row while warm-ups 2 and 3 wait', await p.evaluate(s => { const r = n => document.querySelector(`${s} .wl-row[data-wln="${n}"]`); return !r(2).classList.contains('done') && !r(3).classList.contains('done') && r(4).classList.contains('done') && r(2).querySelector('.wl-type').textContent === 'W'; }, sq));
   await tap('#wlBack');
   // Progress photos: add one, it shows; a second pose starts empty.
+  // How each muscle felt changes the sets: "Easy" twice on today's first muscle → +2 sets on its first exercise.
+  // Week 1 of a fresh month (the deload check above left it in week 4, where the change is off on purpose).
+  const adj = await p.evaluate(() => { const S = window.__shred.S; S.program.blockStart = Date.now() - 2 * 864e5; S.prog.lastDeload = 0; S.prog.lightAt = 0; S.muscleFeel = []; const before = window.__shred.dayItems().map(x => [x[0], +x[1]]); return { before, first: before[0][0] }; });
+  const firstMuscle = await p.evaluate(async id => (await import('./js/library.js')).LIB[id].muscles[0], adj.first);
+  const after = await p.evaluate(m => { const H = window.__shred, now = Date.now(); H.S.muscleFeel = [{ at: now - 2 * 864e5, muscle: m, v: 1 }, { at: now - 864e5, muscle: m, v: 1 }]; return H.dayItems().map(x => [x[0], +x[1]]); }, firstMuscle);
+  check('…two "Easy" answers on a muscle: its first exercise gets +2 sets', after[0][1] === adj.before[0][1] + 2, `${firstMuscle} ${JSON.stringify(adj.before[0])} → ${JSON.stringify(after[0])}`);
+  const deloadAfter = await p.evaluate(() => { const S = window.__shred.S; S.program.blockStart = Date.now() - 22 * 864e5; return window.__shred.dayItems().map(x => +x[1])[0]; });
+  check('…but not in the deload week', deloadAfter <= adj.before[0][1], `${deloadAfter} vs ${adj.before[0][1]}`);
+  check('…other exercises keep their sets', after.slice(1).every((x, i) => x[0] !== adj.before[i + 1][0] || x[1] === adj.before[i + 1][1] || adj.before.findIndex(y => y[0] === x[0]) === 0));
+  await p.evaluate(() => { window.__shred.S.muscleFeel = []; });
+  // A lift stuck for 3 sessions: offer a 10% reset or a swap.
+  await p.evaluate(() => { const S = window.__shred.S, t = Date.now() - 12 * 864e5; S.sessions = S.sessions.filter(x => x.ex !== 'squat'); (S.prog ||= {}).resets = []; delete S.prog.stallSeen; S.prog.override = {};
+    for (let d = 0; d < 4; d++) for (let i = 0; i < 3; i++) S.sessions.push({ ex: 'squat', name: 'Back Squat', at: t + d * 3 * 864e5 + i * 6e4, kg: 100, reps: 5, rir: 2.5, manual: true });
+    window.__shred.openWorkLog(['squat']); });
+  await p.waitForTimeout(500);
+  check('a lift flat for 3 sessions: "Stuck for 3 sessions" with a reset and a swap', /Stuck for 3 sessions/.test(await text('[data-wlex="squat"] .wl-stall')) && /Reset to 90 kg/.test(await text('[data-wlex="squat"] .wl-stall')), await text('[data-wlex="squat"]'));
+  await p.$eval('[data-wlex="squat"]', e => e.scrollIntoView()); await shot('stall');
+  await tap('[data-wlex="squat"] [data-wlstall=reset]');
+  const firstWork = await p.evaluate(() => [...document.querySelectorAll('[data-wlex="squat"] .wl-row')].find(r => r.querySelector('.wl-type').textContent !== 'W')?.querySelector('[data-wlf=kg]').value);
+  check('…Reset sets today\'s working sets at 90 kg and the prompt goes', firstWork === '90' && !(await p.$('[data-wlex="squat"] .wl-stall')), firstWork);
+  await tap('#wlBack');
   // Rest day (QK, 2026-12-05): "Train anyway" opens the whole workout, not one exercise on its own.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')), wd = new Date().getDay(); S.plan = { ...(S.plan || {}), days: [(wd + 2) % 7, (wd + 4) % 7] };
     S.sessions.forEach(x => { x.at -= 3 * 864e5; }); delete S.wl; S.program.log = []; delete S.program.pick; S.checkinLog = []; S.readiness = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });

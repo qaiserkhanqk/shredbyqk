@@ -1,7 +1,7 @@
 // Monthly program refresh: keeps clients from getting bored without breaking what works.
 // Every 4 weeks QK builds the next "month" (block) of the same program:
 //  - Same formula: same days, same slot structure, same movement pattern in each slot.
-//  - New exercises: each slot gets a similar exercise (same pattern / muscles) it hasn't used recently.
+//  - Main lifts stay; up to 2 accessories a day get a similar exercise (same pattern / muscles) not used last month.
 //    Strength-sport programs keep their main competition lift; beginners keep their main lifts.
 //  - Rep ranges rotate: base → volume (higher reps) → strength (lower reps) → base …
 //  - Volume follows what the lifter actually did: missed sessions → fewer sets; every session done with
@@ -46,6 +46,8 @@ export function repsFor(reps, phase) {
 const KEEP_MAIN = ['Powerlifting', 'Olympic lifting', 'Gains'];
 // Race stations and run sessions are the sport itself: they keep their place, only reps and volume move.
 const FIXED_KINDS = ['hyrox', 'run'];
+// The first MAIN_SLOTS gym lifts of a day stay each month; ROTATE accessories change.
+const MAIN_SLOTS = 2, ROTATE = 2;
 
 /**
  * Build the next block.
@@ -62,11 +64,19 @@ export function nextBlock(def, cur, { lib, avoid = [], compliance = 1, clean = 1
   const plan = prev.map((day, di) => {
     const used = new Set(day.items.map(it => it[0]));
     const base = def.plan[di] || day;
+    // Main lifts stay so progress on them shows month to month; accessories rotate, at most ROTATE a day and a
+    // different few each month (QK, 2026-12-05: moderate variation, not a whole new programme). Favourites
+    // (`keep`), HYROX stations and runs never rotate. Strength sports keep their first lift (as before).
+    const movable = (it, ii) => !keep.includes(it[0]) && !FIXED_KINDS.includes(lib[(base.items[ii] || it)[0]]?.kind);
+    const isMain = (it, ii) => ii < MAIN_SLOTS && (lib[it[0]]?.kind || 'gym') === 'gym';
+    let acc = day.items.map((it, ii) => ii).filter(ii => movable(day.items[ii], ii) && !isMain(day.items[ii], ii) && !(keepMain && ii === 0));
+    if (!acc.length) acc = day.items.map((it, ii) => ii).filter(ii => movable(day.items[ii], ii) && !(keepMain && ii === 0)); // a day of main lifts only
+    const pick = new Set(acc.length ? Array.from({ length: Math.min(ROTATE, acc.length) }, (_, j) => acc[((block - 2) * ROTATE + j) % acc.length]) : []);
+    day.items.forEach((it, ii) => { if (avoid.includes(it[0]) && movable(it, ii)) pick.add(ii); }); // swapped out: always replaced
     const items = day.items.map((it, ii) => {
       const orig = base.items[ii] || it;
       let id = it[0];
-      // Favourites (`keep`) stay; everything else rotates.
-      if (!(keepMain && ii === 0) && !keep.includes(it[0]) && !FIXED_KINDS.includes(lib[orig[0]]?.kind)) {
+      if (pick.has(ii)) {
         // Rotate through the original exercise and its close alternatives, never repeating last month's.
         const pool = [orig[0], ...alternatives(orig[0], lib, { avoid, n: 4 })].filter(x => !avoid.includes(x) && lib[x]);
         const next = pool.find(x => x !== it[0] && !used.has(x)) || it[0];
@@ -87,7 +97,7 @@ export function nextBlock(def, cur, { lib, avoid = [], compliance = 1, clean = 1
     same: 'Same amount of work as last month.',
   }[volume];
   const phaseNote = { base: 'Back to the core rep ranges.', volume: 'Volume month: more reps per set.', strength: 'Strength month: heavier, fewer reps.' }[phase];
-  return { block, phase, plan, changes, volume, note: `${phaseNote} ${note}` };
+  return { block, phase, plan, changes, volume, note: `${phaseNote} Your main lifts stay the same so you can see them improve; a few accessory exercises change. ${note}` };
 }
 
 /** Swap one exercise everywhere in a plan. */

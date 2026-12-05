@@ -31,6 +31,7 @@ import { readWorkout, saveWorkoutToHealth } from './health.js';
 import * as BURN from './burn.js';
 import * as HIST from './history.js';
 import * as BESTS from './bests.js';
+import * as MF from './musclefeel.js';
 import './photos-ui.js'; // progress photos card (stays on the phone)
 import { cueList, saveClip, getClip, deleteClip, listClipIds, startRecording, exportClips } from './studio.js';
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
@@ -542,11 +543,14 @@ const todayKey = () => new Date().toDateString();
 const avoidList = () => [...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])];
 function dayItemsRaw() {
   const d = programDay(); if (!d?.day) return null;
-  const p = activeProgram(), key = JSON.stringify([p.id, p.days, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), S.profile.pain, S.profile.age, S.profile.experience, heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince]);
+  const p = activeProgram(), key = JSON.stringify([p.id, p.days, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), S.profile.pain, S.profile.age, S.profile.experience, heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
   let items = personal.startItems(d.day.items, LIB, S.profile, S.program.block || 1);
   const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
   items = pd.items;
+  // How each muscle felt after recent workouts this month: ±1–2 sets on its first exercise (js/musclefeel.js).
+  let vol = [];
+  if (!lightWeek()) { const r = MF.applyAdjust(items, MF.setAdjust(S.muscleFeel, S.program.blockStart || S.program.start || 0), LIB); items = r.items; vol = r.changed; }
   const sw = S.todaySwap?.day === todayKey() ? S.todaySwap.map : {};
   items = items.map(it => (sw[it[0]] ? [sw[it[0]], ...it.slice(1)] : it));
   let rescue = null;
@@ -558,7 +562,7 @@ function dayItemsRaw() {
       if (r.added.length) { items = r.items; rescue = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added }; }
     }
   }
-  personalNote = { swaps: [...pd.swaps, ...Object.entries(sw).map(([from, to]) => ({ from, to, why: 'busy' }))], rescue };
+  personalNote = { swaps: [...pd.swaps, ...Object.entries(sw).map(([from, to]) => ({ from, to, why: 'busy' }))], rescue, vol };
   rawMemo = { key, items, note: personalNote };
   return items;
 }
@@ -2180,7 +2184,8 @@ function nextInFlow(first, finish) {
     const trained = flow.items; flow = null; voiceListen(false); keepAwake(false); tab('train'); renderToday();
     const st = routines.stretchFor(trained, LIB);
     const b = workoutBurn();
-    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: saveFeel, onNote: saveWorkoutNote, onStretch: () => startClass(st) } })) { b.later(); return; }
+    const mus = MF.mainMuscles([...new Set(S.sessions.filter(s => !s.demo && dayKey(s.at) === dayKey(Date.now()) && s.type !== 'W').map(s => s.ex))], LIB);
+    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel } })) { b.later(); return; }
     say('Workout done. Every set is logged and your next session is already planned. Cool-down stretch? Six minutes.', { id: 'flow_done', priority: 'high' });
     toast('Workout done ✓ Next session is planned.');
     cooldownOffer(trained);
@@ -4360,7 +4365,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids) };
+window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw() };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */
@@ -4463,9 +4468,12 @@ function renderPersonalNotes() {
   if (r) box.innerHTML = `<b>Missed ${r.missedDays.map(d => WDAY_(d)).join(' and ')}? Nothing is lost.</b><p class="muted small">Today also has the main lifts from ${esc(r.nextName)}: ${r.added.map(id => esc(LIB[id]?.name || id)).join(', ')}. One set lighter each, so it still fits.</p><div class="btn-row"><button class="ghost" type="button" id="rescueOff">Just today's session</button></div>`;
   const travelling = S.profile.travel && Date.now() < S.profile.travel.until;
   const sw = personalNote.swaps, why = { equipment: travelling ? 'your travel kit' : 'your equipment', pain: 'easy on the sore spot', skipped: 'you skipped it twice', busy: 'machine taken' };
-  $('#swapBox').hidden = !sw.length;
+  // Sets changed by how each muscle felt: said in the same "fitted to you" box (js/musclefeel.js).
+  const vol = personalNote.vol || [], volTxt = vol.map(v => `${LIB[v.id]?.name}: ${v.to} sets instead of ${v.from} (${v.to > v.from ? `your ${v.muscle.toLowerCase()} felt easy` : `your ${v.muscle.toLowerCase()} needed more recovery`})`);
+  $('#swapBox').hidden = !sw.length && !vol.length;
   $('#swapSum').textContent = sw.length === 1 ? '1 exercise fitted to you' : `${sw.length} exercises fitted to you`;
-  $('#swapNote').textContent = sw.length ? 'Fitted to you: ' + sw.map(x => (x.to ? `${LIB[x.from]?.name} → ${LIB[x.to]?.name} (${why[x.why]})` : `${LIB[x.from]?.name} left out (nothing similar for ${why[x.why]})`)).join('; ') + '.' : '';
+  $('#swapNote').textContent = sw.length || vol.length ? 'Fitted to you: ' + [...sw.map(x => (x.to ? `${LIB[x.from]?.name} → ${LIB[x.to]?.name} (${why[x.why]})` : `${LIB[x.from]?.name} left out (nothing similar for ${why[x.why]})`)), ...volTxt].join('; ') + '.' : '';
+  if (!sw.length && vol.length) $('#swapSum').textContent = vol.length === 1 ? '1 exercise fitted to you' : `${vol.length} exercises fitted to you`;
   const adj = todayAdjust();
   $('#readyNote').hidden = !adj?.note;
   if (adj?.note) { $('#readyNote').textContent = adj.note + ramadanTrainLine(); $('#readyNote').className = 'ready-note ' + (adj.load < 0.9 ? 'rest' : adj.load < 1 || adj.setDelta < 0 ? 'easy' : 'normal'); }
@@ -4663,10 +4671,17 @@ $('#rsheetBody').addEventListener('click', e => {
   saveFeel(b.dataset.feelr);
 });
 // One rating per workout (tapping again changes it), and an optional note for QK.
-function saveFeel(rating) {
+/** One muscle's answer after a workout; tells the lifter what it changes next time. */
+function saveMuscleFeel(muscle, v) {
+  S.muscleFeel = MF.record(S.muscleFeel, muscle, v); persist();
+  if (!S.program) return toast('Got it. QK remembers how it felt.');
+  const d = MF.setAdjust(S.muscleFeel, S.program.blockStart || S.program.start || 0)[muscle] || 0, m = muscle.toLowerCase();
+  toast(d > 0 ? `Next ${m} sessions: +${d} set${d > 1 ? 's' : ''} on the first ${m} exercise.` : d < 0 ? `Next ${m} sessions: ${-d} set${d < -1 ? 's' : ''} fewer, so it recovers.` : `${muscle}: staying with the plan.`);
+}
+function saveFeel(rating, quiet = false) {
   const F = (S.feels ||= []), last = F[F.length - 1];
   if (last && dayKey(last.at) === dayKey(Date.now())) last.rating = rating; else F.push({ at: Date.now(), rating });
-  persist();
+  persist(); if (quiet) return;
   const f = memory.sessionFeel(S.feels);
   toast(f ? f.note : 'Got it. QK remembers how each workout felt.');
 }
@@ -4839,12 +4854,24 @@ function exNote(k) {
   if (wl.noteEdit === k) return `<input type="text" class="wl-notein" data-wlnotein="${k}" value="${esc(t || '')}" maxlength="140" placeholder="Seat height, grip, cues… (kept for next time)" aria-label="Note for this exercise">`;
   return t ? `<button type="button" class="wl-note" data-wlnote="${k}" aria-label="Your note: ${esc(t)}. Tap to change.">📝 ${esc(t)}</button>` : '';
 }
+/** The first working (not warm-up) row of an exercise. */
+const workRow = e => e.rows.find(r => r.type !== 'W') || e.rows[0];
+/** A lift stuck for 3 sessions (js/musclefeel.js): offer a 10% reset or a swap, once per stall. Quiet after an
+ *  automatic reset in the last two weeks (progression.js already handles missed reps). */
+function stallLine(e) {
+  if (!e.plan.cls || e.doneCount) return '';
+  const st = MF.stalled(S.sessions, e.k), P = S.prog || {};
+  if (!st || P.stallSeen?.[e.k] === st.last || (P.resets || []).some(x => x.ex === e.k && Date.now() - x.at < 14 * 864e5)) return '';
+  const kg = prog.floorLoad((workRow(e)?.kg || e.plan.kg || 0) * 0.9, e.plan.cls, unit(), !!S.profile.micro);
+  return `<div class="wl-stall"><span class="small"><b>Stuck for 3 sessions.</b> A short step back usually gets it moving again: 10% lighter, then build back up. Or try a similar exercise.</span>
+    <span><button type="button" class="linkbtn" data-wlstall="reset" data-k="${e.k}" data-kg="${kg}">Reset to ${esc(prog.fmtW(kg, unit()))}</button><button type="button" class="linkbtn" data-wlstall="swap" data-k="${e.k}">Swap exercise</button><button type="button" class="linkbtn muted" data-wlstall="keep" data-k="${e.k}">Keep going</button></span></div>`;
+}
 /** Warm-up suggestion before a heavy barbell lift, until it is added or dismissed (not on a lift's first time). */
 function warmLine(e, first) {
   if (first || e.doneCount || wl.warm?.[e.k] || !e.plan.cls) return '';
   const u = unit(), mic = !!S.profile.micro, seen = new Set();
-  const list = WL.warmupSets(e.rows[0]?.kg, e.plan.cls).map(x => ({ kg: prog.floorLoad(x.kg, e.plan.cls, u, mic), reps: x.reps }))
-    .filter(x => x.kg < e.rows[0].kg && !seen.has(x.kg) && seen.add(x.kg));
+  const list = WL.warmupSets(workRow(e)?.kg, e.plan.cls).map(x => ({ kg: prog.floorLoad(x.kg, e.plan.cls, u, mic), reps: x.reps }))
+    .filter(x => x.kg < workRow(e).kg && !seen.has(x.kg) && seen.add(x.kg));
   if (!list.length) return '';
   return `<div class="wl-warm"><span class="small">Warm up first: ${list.map(x => `${esc(prog.fmtW(x.kg, u))} × ${x.reps}`).join(' · ')}</span>
     <span><button type="button" class="linkbtn" data-wlwarm="${e.k}" data-sets='${JSON.stringify(list)}'>Add warm-up sets</button><button type="button" class="linkbtn muted" data-wlwarmno="${e.k}">No thanks</button></span></div>`;
@@ -4872,7 +4899,7 @@ function renderWorkLog() {
       <div class="wl-tools"><button type="button" class="cta" data-wlcoach="${e.k}">${e.complete ? 'Do it again' : 'Start with QK'}</button></div></div>`;
     return `<div class="wl-ex${e.complete ? ' complete' : ''}" data-wlex="${e.k}">
       <div class="wl-exhead"><button type="button" class="wl-name" data-wlhist="${e.k}" aria-label="${esc(it.name)}: history"><b>${esc(it.name)}</b><span class="chev" aria-hidden="true">›</span></button><div class="wl-tools">${tools}</div></div>
-      ${note ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${exNote(e.k)}${warmLine(e, first)}${how}
+      ${note ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${exNote(e.k)}${stallLine(e)}${warmLine(e, first)}${how}
       <div class="wl-grid head"><span>Set</span><span>Previous</span><span>${e.plan.cls ? u : ''}</span><span>Reps</span><span>✓</span></div>
       ${e.rows.map(r => `<div class="wl-grid wl-row${r.done ? ' done' : ''}" data-wlk="${e.k}" data-wln="${r.n}" ${r.done ? `data-wlat="${r.at}"` : ''}>
         <button type="button" class="n wl-type${r.type ? ' t-' + r.type : ''}" data-wltype aria-label="Set ${r.n}: ${esc(WL.SET_TYPE_NAME[r.type || ''])}. Tap to change the set type.">${r.type || r.wn || r.n}</button><span class="prev">${r.prev ? (r.prev.kg != null ? `${show(r.prev.kg)} ${u} × ${r.prev.reps}` : `${r.prev.reps} reps`) : '–'}</span>
@@ -4880,7 +4907,7 @@ function renderWorkLog() {
         <input type="number" inputmode="numeric" min="1" data-wlf="reps" value="${r.reps ?? ''}" aria-label="Reps, set ${r.n}">
         <button type="button" class="wl-tick" data-wltick aria-label="${r.done ? `Undo set ${r.n}` : `Log set ${r.n}`}">✓</button>
         ${r.done ? pbLine(e.k, r.at) : ''}
-        ${r.done && wl.feel === r.at ? `<div class="wl-feel"><span>How did it feel?</span>${[[4, 'Easy'], [2.5, 'Good'], [1, 'Hard'], [0, 'Max']].map(([v, l]) => `<button type="button" data-wlfeel="${v}" class="${r.rir === v ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
+        ${r.done && wl.feel === r.at ? `<div class="wl-feel"><span>How did it feel? <span class="opt">optional</span></span>${[[4, 'Easy'], [2.5, 'Good'], [1, 'Hard'], [0, 'Max']].map(([v, l]) => `<button type="button" data-wlfeel="${v}" class="${r.rir === v ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
       </div>`).join('')}
       <div class="wl-foot"><button type="button" class="linkbtn wl-add" data-wladd="${e.k}">+ Add set</button>${S.exNotes?.[e.k] || wl.noteEdit === e.k ? '' : `<button type="button" class="linkbtn wl-add" data-wlnote="${e.k}">+ Note</button>`}</div>
     </div>`;
@@ -4978,7 +5005,7 @@ $('#wlList').addEventListener('click', e => {
     const ty = wl.types?.[k]?.[row.dataset.wln] || '';
     const s = { at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: ty === 'F' ? 0 : 2.5, manual: true, target: plan.reps, ...(ty ? { type: ty } : {}) };
     S.sessions.push(lastSet = s); logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
-    delete wl.edit[k]?.[row.dataset.wln];
+    if (ty !== 'W') delete wl.edit[k]?.[row.dataset.wln]; // a warm-up row keeps its own weight if the set is undone
     // Ask how it felt only where it matters: a lift's first set ever (sets the working weight) and the last
     // planned set (how close to the limit). Middle sets keep the default. (QK, 2026-12-04: fewer taps.)
     const firstEver = S.sessions.filter(x => x.ex === k && !x.demo).length === 1;
@@ -5017,6 +5044,14 @@ $('#wlList').addEventListener('click', e => {
     if (at) { const x = S.sessions.find(y => y.ex === k && y.at === at); if (x) { if (nx) x.type = nx; else delete x.type; if (nx === 'F') x.rir = 0; persist(); } }
     else ((wl.types ||= {})[k] ||= {})[n] = nx;
     toast(WL.SET_TYPE_NAME[nx]); return renderWorkLog();
+  }
+  const stl = t.closest('[data-wlstall]');
+  if (stl) {
+    const k = stl.dataset.k, P = (S.prog ||= {}), st = MF.stalled(S.sessions, k); (P.stallSeen ||= {})[k] = st?.last || Date.now();
+    if (stl.dataset.wlstall === 'reset') { const kg = +stl.dataset.kg; (P.override ||= {})[k] = { kg, at: Date.now() + 1 }; (P.resets ||= []).push({ ex: k, at: Date.now() }); persist(); renderWorkLog(); return toast(`${LIB[k].name}: ${prog.fmtW(kg, unit())} today, then QK builds back up.`); }
+    persist();
+    if (stl.dataset.wlstall === 'swap') { exKey = k; return $('#swapBtn').onclick(); }
+    return renderWorkLog();
   }
   const wu = t.closest('[data-wlwarm]');
   if (wu) { // put the suggested warm-ups in front of the working sets, as W rows
