@@ -79,6 +79,7 @@ import { WEIGHTED, lastLoad, weekSummary } from './share.js';
 import { initVitals, renderVitals } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
 import { initBoard, renderBoard, renderBoardCard } from './board-ui.js';
+import { initHabits } from './habits-ui.js';
 import { initDone, showDone, updateBurn } from './done-ui.js';
 import * as walkMod from './walk-rewards.js';
 import { initReport, renderReport, weeklyTick } from './report-ui.js';
@@ -152,6 +153,7 @@ initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id)
 initReader({ S, persist: () => persist(), toast: m => toast(m) });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
+initHabits({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud }); // habits QK assigned, on Home (js/habits-ui.js)
 initDone({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), lib: LIB, unit: () => unit(), toUnit: prog.toUnit,
   rewardsLine: () => { const p = rewards.progress(rewards.lifetimeClean(S.sessions, isHoldId)); return p.next ? `${p.left} clean reps to ${p.next.name}` : null; },
   rewardFacts: () => doneFacts() });

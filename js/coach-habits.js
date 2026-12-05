@@ -1,0 +1,94 @@
+// Coach dashboard: assign a client habits (daily steps, bed by a time, water, protein target, custom yes/no) and see
+// how they did over the last 7 days. Rules in js/habits.js; the client's tick list is js/habits-ui.js.
+// Coach → client: Supabase coach_habits when the server is connected (same path as diet plan edits); with no
+// server, saved on this device (demo): habits for "this phone" reach the app here through localStorage.
+// Client → coach: the client's own profile.habits (list + last 14 days of ticks), sent by the app's normal sync.
+import * as H from './habits.js';
+import { LOCAL_ID } from './dash.js';
+import { DEMO_HABITS } from './habits-ui.js';
+import { addSummaryInput } from './coach-summary.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const DEMO_KEY = 'qk_coach_habits'; // demo: { clientId: { habits, note, at } }
+const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let ctx; // { state, cloud, toast, renderDetail, render }
+
+/** The client's own habits and ticks (what they actually did), from their synced profile. */
+const progressOf = id => ctx?.state.raw?.profiles.find(p => p.id === id)?.habits || null;
+/** 7-day stats for one client, or null with no habits. */
+export function statsOf(id, now = Date.now()) {
+  const h = progressOf(id); if (!h?.list?.length) return null;
+  return H.habitStats(h.list, h.log || {}, { now });
+}
+/** What QK has set for the client: an unsaved edit, else the last saved assignment, else what the client has. */
+const assignedOf = id => ctx.state.hbEdit[id]?.habits || ctx.state.coachHabits[id]?.habits || progressOf(id)?.list || [];
+
+export function initCoachHabits(c) {
+  ctx = c; c.state.coachHabits ||= {}; c.state.hbEdit ||= {};
+  addSummaryInput(p => { const s = statsOf(p.id); return s ? { habitStats: s } : {}; });
+  $('#cdDetail').addEventListener('click', onClick);
+}
+
+export async function loadHabits(ids = []) {
+  if (!ctx) return;
+  if (ctx.state.demo) { ctx.state.coachHabits = read(DEMO_KEY) || {}; return; }
+  ctx.state.coachHabits = {};
+  for (const r of await ctx.cloud.habits(ids).catch(() => [])) ctx.state.coachHabits[r.client_id] = { habits: r.habits, note: r.note, at: r.updated_at };
+}
+
+/** Small chip next to the client in the list: "Habits 64%". */
+export function habitChip(id) {
+  const s = statsOf(id); if (!s || s.rate == null) return '';
+  return ` · <span class="sc-chip ${s.rate >= 80 ? 'good' : s.rate >= 50 ? 'mid' : 'low'}">Habits ${s.rate}%${s.streak >= 2 ? ` · ${s.streak}d streak` : ''}</span>`;
+}
+
+const kindOptions = () => Object.entries(H.KINDS).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('');
+export function habitsHTML(c) {
+  if (!ctx) return '';
+  const first = esc(c.name.split(' ')[0]), list = assignedOf(c.id), s = statsOf(c.id), edited = !!ctx.state.hbEdit[c.id];
+  const perById = Object.fromEntries((s?.per || []).map(x => [x.id, x]));
+  return `<div class="cd-food cd-habits"><span class="eyebrow">Habits${edited ? ' · unsaved changes' : ctx.state.coachHabits[c.id] ? ' · set by you' : ''}</span>
+    ${s ? `<p class="small" style="margin:0"><b>${s.done} of ${s.possible}</b> done in the last 7 days (${s.rate}%)${s.streak ? ` · streak ${s.streak} day${s.streak > 1 ? 's' : ''}` : ''}</p>` : `<p class="muted small" style="margin:0">${list.length ? 'No ticks synced yet.' : `No habits yet. Add one for ${first} below.`}</p>`}
+    ${list.length ? `<div class="stack" style="gap:4px">${list.map((h, i) => { const p = perById[h.id]; return `<div class="hb-row"><span>${esc(H.habitLabel(h))}</span><span class="muted small">${p ? `${p.done} of ${p.possible}` : '–'}</span><button type="button" class="cdp-x" data-hbdel="${i}" aria-label="Remove ${esc(H.habitLabel(h))}">✕</button></div>`; }).join('')}</div>` : ''}
+    <div class="hb-add"><select id="hbKind" aria-label="Habit type">${kindOptions()}</select><input id="hbTarget" placeholder="8000" aria-label="Target"><input id="hbLabel" maxlength="60" placeholder="e.g. 10 min walk after dinner" aria-label="Custom habit" hidden><button type="button" class="ghost" data-hbadd>Add</button></div>
+    <p class="muted small" style="margin:0" id="hbHint">Steps: daily target. Ticks itself when the phone has steps from Apple Health or Health Connect.</p>
+    <textarea id="hbNote" maxlength="200" placeholder="A note for ${first} (optional)">${esc(ctx.state.hbEdit[c.id]?.note ?? ctx.state.coachHabits[c.id]?.note ?? '')}</textarea>
+    <div class="btn-row"><button class="cta" type="button" data-hbsave ${edited ? '' : 'disabled'}>Save and send to ${first}</button>${edited ? '<button class="ghost" type="button" data-hbundo>Discard changes</button>' : ''}</div></div>`;
+}
+
+const HINT = { steps: ['8000', 'Steps: daily target. Ticks itself when the phone has steps from Apple Health or Health Connect.'], bed: ['23:00', 'Bed by: a time, e.g. 23:00. The client ticks it.'], water: ['2.5', 'Water: litres a day. The client ticks it.'], protein: ['140', 'Protein: grams a day (leave empty for their app target). The client ticks it.'], custom: ['', 'Custom: a yes/no the client ticks, in your words.'] };
+document.addEventListener('change', e => {
+  if (e.target.id !== 'hbKind') return;
+  const k = e.target.value, t = $('#hbTarget'), l = $('#hbLabel');
+  t.hidden = k === 'custom'; l.hidden = k !== 'custom'; t.type = k === 'bed' ? 'time' : 'text'; t.value = ''; t.placeholder = HINT[k][0]; $('#hbHint').textContent = HINT[k][1];
+});
+
+function edit(id, fn) {
+  const cur = ctx.state.hbEdit[id] || { habits: assignedOf(id).map(h => ({ ...h })), note: ctx.state.coachHabits[id]?.note || '' };
+  fn(cur); cur.note = $('#hbNote')?.value ?? cur.note; ctx.state.hbEdit[id] = cur; ctx.renderDetail();
+}
+
+async function onClick(e) {
+  const id = ctx.state.sel; if (!id) return;
+  const del = e.target.closest('[data-hbdel]');
+  if (del) return edit(id, d => d.habits.splice(+del.dataset.hbdel, 1));
+  if (e.target.closest('[data-hbadd]')) {
+    const kind = $('#hbKind').value, raw = { id: `${kind}-${Date.now().toString(36)}`, kind, target: $('#hbTarget').value || null, label: $('#hbLabel').value };
+    const h = H.cleanHabit(raw);
+    if (!h) return ctx.toast(kind === 'custom' ? 'Write the habit first.' : 'Check the target.');
+    if (assignedOf(id).length >= H.MAX_HABITS) return ctx.toast(`Up to ${H.MAX_HABITS} habits.`);
+    return edit(id, d => d.habits.push(h));
+  }
+  if (e.target.closest('[data-hbundo]')) { delete ctx.state.hbEdit[id]; return ctx.renderDetail(); }
+  if (!e.target.closest('[data-hbsave]')) return;
+  const draft = ctx.state.hbEdit[id], a = H.cleanAssignment({ habits: draft.habits, note: $('#hbNote').value.trim(), at: new Date().toISOString() });
+  const c = ctx.state.cards.find(x => x.id === id), first = c?.name.split(' ')[0] || 'them';
+  try {
+    if (!ctx.state.demo) await ctx.cloud.setHabits(id, a.habits, a.note);
+    else { write(DEMO_KEY, { ...(read(DEMO_KEY) || {}), [id]: a }); if (id === LOCAL_ID) write(DEMO_HABITS, a); }
+    ctx.state.coachHabits[id] = a; delete ctx.state.hbEdit[id]; ctx.render();
+    ctx.toast(ctx.state.demo && id !== LOCAL_ID ? `Sample mode: this would go to ${c?.name}.` : ctx.state.demo ? 'Saved. Open the app on this phone to see the habits on Home.' : `Saved. ${first} gets them next time the app syncs.`);
+  } catch (err) { ctx.toast(`Couldn't save: ${err.message}`); }
+}

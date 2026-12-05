@@ -434,3 +434,19 @@ alter table public.profiles add column if not exists area text check (area in ('
 -- 2026-12-03: age in whole years, from the client's own profile. Muhammad (online) needs it to address them in Urdu:
 -- "aap" for women, men over 30 and anyone unknown; "tum/tu" only for men 30 or under (QK's rule).
 alter table public.profiles add column if not exists age smallint check (age between 13 and 100);
+
+-- 2026-12-05: habits QK assigns (daily steps, bed by a time, water, protein, a custom yes/no). The coach writes, the
+-- client reads; the client's app sends back the last 14 days of ticks on its own profile (habits jsonb).
+create table if not exists public.coach_habits (
+  client_id uuid primary key references public.profiles (id) on delete cascade,
+  coach_id uuid not null references public.profiles (id) on delete cascade,
+  habits jsonb not null default '[]'::jsonb,
+  note text,
+  updated_at timestamptz not null default now()
+);
+alter table public.coach_habits enable row level security;
+drop policy if exists "coach writes habits" on public.coach_habits;
+create policy "coach writes habits" on public.coach_habits for all using (public.is_my_client(client_id)) with check (coach_id = auth.uid() and public.is_my_client(client_id));
+drop policy if exists "client reads own habits" on public.coach_habits;
+create policy "client reads own habits" on public.coach_habits for select using (client_id = auth.uid());
+alter table public.profiles add column if not exists habits jsonb;  -- { list, log: last 14 days of ticks } from the client's app

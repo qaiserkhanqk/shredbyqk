@@ -1,0 +1,62 @@
+// Habits QK assigns: cleaning, applying, ticking, steps auto-tick, 7-day stats and streak, reminder timing.
+// Run: node tests/habits.test.mjs
+import * as H from '../js/habits.js';
+
+let fail = 0;
+const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
+const D = 864e5, now = new Date(2026, 11, 5, 21, 0).getTime();
+const k = d => H.dayKey(now - d * D);
+
+check('steps clamped and rounded', H.cleanHabit({ id: 's', kind: 'steps', target: 123456 }).target === 30000 && H.cleanHabit({ id: 's', kind: 'steps', target: 8040 }).target === 8000);
+check('bad bed time falls back to 23:00', H.cleanHabit({ id: 'b', kind: 'bed', target: '25:99' }).target === '23:00');
+check('custom habit needs words; HTML stripped', H.cleanHabit({ id: 'c', kind: 'custom', label: '' }) === null && H.cleanHabit({ id: 'c', kind: 'custom', label: '<b>Stretch</b> 5 min' }).label === 'bStretch/b 5 min');
+check('unknown kind dropped', H.cleanHabit({ id: 'x', kind: 'fly' }) === null);
+check('labels read plainly', H.habitLabel({ kind: 'steps', target: 8000 }) === 'Walk 8,000 steps' && H.habitLabel({ kind: 'water', target: 2.5 }) === 'Drink 2.5 litres of water' && H.habitLabel({ kind: 'protein', target: null }) === 'Hit your protein target');
+const nine = Array.from({ length: 9 }, (_, i) => ({ id: 'c' + i, kind: 'custom', label: 'x' + i }));
+check('at most 8 habits, duplicates removed', H.cleanAssignment({ habits: [...nine, nine[0]] }).habits.length === 8 && H.cleanAssignment({ habits: [nine[0], nine[0]] }).habits.length === 1);
+
+// Applying an assignment
+const a1 = { habits: [{ id: 'steps', kind: 'steps', target: 8000 }, { id: 'bed', kind: 'bed', target: '23:00' }], note: 'Small wins', at: new Date(now - 3 * D).toISOString() };
+let st = H.applyAssignment(null, a1, now - 3 * D);
+check('first assignment: habits start that day, reminder off', st.list.length === 2 && st.list[0].since === k(3) && st.remind.on === false && st.note === 'Small wins');
+check('same assignment again: no change', H.applyAssignment(st, a1, now) === null);
+st.log = { [k(1)]: { bed: true } }; st.remind = { on: true, time: '20:00' };
+const a2 = { habits: [{ id: 'bed', kind: 'bed', target: '22:30' }, { id: 'water', kind: 'water', target: 3 }], at: new Date(now - D).toISOString() };
+const st2 = H.applyAssignment(st, a2, now);
+check('newer assignment: kept habit keeps its start day, new one starts today; log and reminder kept', st2.list.find(h => h.id === 'bed').since === k(3) && st2.list.find(h => h.id === 'water').since === k(0) && st2.log[k(1)].bed && st2.remind.on);
+
+// Ticking and steps
+let log = H.toggle({}, k(0), 'bed');
+check('tick then untick', log[k(0)].bed === true && !H.toggle(log, k(0), 'bed')[k(0)]);
+const steps = { [k(0)]: 9100, [k(1)]: 4000 };
+check('steps habit done when the day\'s steps reach the target', H.isDone({ id: 'steps', kind: 'steps', target: 8000 }, k(0), {}, { steps }) && !H.isDone({ id: 'steps', kind: 'steps', target: 8000 }, k(1), {}, { steps }));
+const auto = H.autoTick(st, steps, now);
+check('autoTick writes the steps tick into the log (so the coach sees it)', auto.ticked.join() === 'steps' && auto.store.log[k(0)].steps === 'steps');
+check('autoTick twice: nothing new', H.autoTick(auto.store, steps, now).ticked.length === 0);
+const td = H.today(auto.store, { now, steps });
+check('today: steps shown as done by the app, bed not done', td.find(h => h.id === 'steps').done && td.find(h => h.id === 'steps').auto && !td.find(h => h.id === 'bed').done && td.find(h => h.id === 'steps').stepsToday === 9100);
+
+// Stats: 7 days, only days since assigned
+const list = [{ id: 'a', kind: 'custom', label: 'A', since: k(13) }, { id: 'b', kind: 'custom', label: 'B', since: k(2) }];
+log = {}; for (const d of [0, 1, 2, 3, 5]) log = H.toggle(log, k(d), 'a'); for (const d of [1, 2]) log = H.toggle(log, k(d), 'b');
+const s = H.habitStats(list, log, { now });
+check('per habit: A 5 of 7, B 2 of 3 (only since it was set)', s.per[0].done === 5 && s.per[0].possible === 7 && s.per[1].done === 2 && s.per[1].possible === 3, JSON.stringify(s.per.map(x => [x.done, x.possible])));
+check('overall 7 of 10 = 70%', s.done === 7 && s.possible === 10 && s.rate === 70);
+check('streak: 3 full days (B only counts from its start), today unfinished doesn\'t break it → 3', s.streak === 3, String(s.streak));
+check('missed days listed for the coach', s.per[0].missedDays.join() === [k(6), k(4)].join(), s.per[0].missedDays.join());
+check('no habits: rate null', H.habitStats([], {}, { now }).rate === null);
+
+// Sync and reminders
+const big = { list, log: { [k(20)]: { a: true }, [k(1)]: { a: true } }, at: 'x' };
+check('forSync keeps only the last 14 days', Object.keys(H.forSync(big, now).log).join() === k(1));
+check('forSync: nothing to send without habits', H.forSync({ list: [] }, now) === null);
+check('reminderAt parses HH:MM', JSON.stringify(H.reminderAt('07:30')) === '{"hour":7,"minute":30}' && H.reminderAt('7pm') === null);
+const rs = { list, log: {}, remind: { on: true, time: '20:00' } };
+check('in-app reminder due after the time with habits left', H.reminderDue(rs, { now }));
+check('…not before the time', !H.reminderDue(rs, { now: new Date(2026, 11, 5, 19, 0).getTime() }));
+check('…not twice the same day', !H.reminderDue({ ...rs, remind: { ...rs.remind, shown: k(0) } }, { now }));
+check('…not when everything is done', !H.reminderDue({ ...rs, log: { [k(0)]: { a: true, b: true } } }, { now }));
+check('…not when switched off', !H.reminderDue({ ...rs, remind: { on: false, time: '20:00' } }, { now }));
+
+if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
+console.log('habits: all pass');
