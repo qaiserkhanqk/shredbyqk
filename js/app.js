@@ -5,6 +5,7 @@ import * as personal from './personal.js';
 import * as WL from './worklog.js';
 import * as JF from './jointflag.js';
 import * as SU from './setups.js';
+import * as OW from './outside.js';
 import * as CARDIO from './cardio.js';
 import * as memory from './memory.js';
 import * as care from './care.js';
@@ -2801,6 +2802,8 @@ function weekDone() {
 }
 /* ---------- Training day calendar (QK, 2026-12-05: "like the nutrition calendar, do that for workout as well… the dates
    should be visible"). Same look as the Food tab's strip: past days show what was trained, coming days the split planned. ---------- */
+/** Muscle recovery 0–1 from logged sets plus outside workouts read from Apple Health (js/outside.js). */
+const recoveryNow = (sessions = S.sessions) => HIST.recovery(sessions, LIB, Date.now(), OW.recoveryLoad(S.outside));
 const trainWeekdays = p => S.plan?.days?.length ? S.plan.days : freq.usualDays(S.program?.log || [], p?.days || 3);
 let tcalCells = [], tcalBack = 13, tcalKeep = null, cpState = null;
 function trainStrip() {
@@ -2815,9 +2818,10 @@ function renderTrainCal() {
   tcalCells = trainStrip(); box.hidden = false;
   const word = { done: 'trained', missed: 'planned, not logged', rest: 'rest day', plan: 'planned' };
   const cells = tcalCells.map(c => {
-    const lab = c.state === 'rest' ? 'Rest' : HIST.splitShort(c.split) || (c.state === 'done' ? 'Trained' : '');
-    const label = `${c.n === 0 ? 'Today, ' : c.n === -1 ? 'Yesterday, ' : c.n === 1 ? 'Tomorrow, ' : ''}${tcalDate(c.at, { weekday: 'long', day: 'numeric', month: 'long' })}: ${c.split ? c.split + ', ' : ''}${word[c.state]}`;
-    return `<button type="button" class="tcal-d ${c.state}${c.n === 0 ? ' now sel' : ''}${c.n > 0 ? ' fut' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''}>
+    const out = c.n <= 0 && c.state !== 'done' ? OW.onDay(S.outside, c.key)[0] : null; // an outside workout (Apple Health) on a day with no session
+    const lab = out ? out.label.split(/[ /(]/)[0] : c.state === 'rest' ? 'Rest' : HIST.splitShort(c.split) || (c.state === 'done' ? 'Trained' : '');
+    const label = `${c.n === 0 ? 'Today, ' : c.n === -1 ? 'Yesterday, ' : c.n === 1 ? 'Tomorrow, ' : ''}${tcalDate(c.at, { weekday: 'long', day: 'numeric', month: 'long' })}: ${c.split ? c.split + ', ' : ''}${word[c.state]}${out ? `, ${out.label} from Apple Health` : ''}`;
+    return `<button type="button" class="tcal-d ${c.state}${out ? ' out' : ''}${c.n === 0 ? ' now sel' : ''}${c.n > 0 ? ' fut' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''}>
       <span class="tcal-w">${c.n === 0 ? 'Today' : tcalDate(c.at, { weekday: 'short' })}</span><b class="tcal-n num">${c.date}</b><span class="tcal-s">${esc(lab)}</span><i class="tcal-m" aria-hidden="true">${c.state === 'done' ? '✓' : ''}</i></button>`;
   }).join('');
   const mon = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -2915,7 +2919,7 @@ function renderHero() {
   }
   const d = programDay(), done = weekDone(), mw = Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1);
   const items = d.day.items, mins = warm.dayMinutes(items, warmCount(items));
-  const fresh = HIST.freshest(p.plan, HIST.recovery(S.sessions, LIB), LIB, { skip: done }); // the session whose main muscles are most rested
+  const fresh = HIST.freshest(p.plan, recoveryNow(), LIB, { skip: done }); // the session whose main muscles are most rested
   // Each session's date (QK, 2026-12-05: "the dates should be visible"): done this week, else when it is next planned.
   const wk0 = HIST.weekStart(Date.now()), dayWhen = i => { const past = tcalCells.filter(c => c.state === 'done' && c.index === i && c.at >= wk0).pop(); if (past) return `${tcalDate(past.at)} · done`; const nx = tcalCells.find(c => c.state === 'plan' && c.index === i); return nx ? tcalDate(nx.at) : ''; };
   // Training shows the programme as one line (Everfit-style, QK 2026-12-04); a tap opens the full week.
@@ -2985,7 +2989,7 @@ function renderHistLine() {
 let histMonth = null, histDay = null;
 function openHistory(month = histMonth, day = histDay) {
   const now = new Date(); histMonth = month || { y: now.getFullYear(), m: now.getMonth() }; histDay = day || HIST.dayKey(Date.now());
-  const real = (S.sessions || []).filter(s => !s.demo), wk = HIST.weekMuscles(real, LIB), rec = HIST.recovery(real, LIB);
+  const real = (S.sessions || []).filter(s => !s.demo), wk = HIST.weekMuscles(real, LIB), rec = recoveryNow(real);
   const bars = wk.map(m => `<div class="mb-row ${m.status}"><span>${esc(m.muscle)}</span><span class="mb-bar"><i style="width:${Math.min(100, m.sets / HIST.RANGE.hi * 100)}%"></i><b class="lo"></b><b class="hi"></b></span><span class="small">${m.sets ? (m.sets % 1 ? m.sets.toFixed(1) : m.sets) : '–'}${rec[m.muscle] < 0.5 ? ' <span class="rest r-hi" title="Trained hard in the last day">●</span>' : rec[m.muscle] < 0.95 ? ' <span class="rest r-mid" title="Trained hard in the last 2–3 days">●</span>' : ''}</span></div>`).join('');
   const grid = HIST.monthGrid(histMonth.y, histMonth.m, real), today = HIST.dayKey(Date.now());
   const title = new Date(histMonth.y, histMonth.m, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -2995,10 +2999,11 @@ function openHistory(month = histMonth, day = histDay) {
   const det = HIST.dayDetail(real, histDay, LIB), burn = (S.burns || []).find(b => HIST.dayKey(b.at) === histDay);
   const kg = det.reduce((a, e) => a + e.sets.filter(x => x.kg && x.type !== 'W').reduce((b, x) => b + x.kg * x.reps, 0), 0);
   const setTxt = x => (x.type ? `<span class="st t-${x.type}">${x.type}</span>` : '') + (x.mins ? `${x.mins} min${x.machine ? ' ' + esc(CARDIO.byId(x.machine).name) : ''}` : x.kg ? `${prog.fmtW(x.kg, unit())} × ${x.reps}` : `${x.reps} reps`);
+  const outs = OW.onDay(S.outside, histDay), outHTML = outs.length ? `<ul class="hist-out">${outs.map(w => `<li>${esc(OW.line(w, S.profile.weightKg))}</li>`).join('')}</ul>` : '';
   const dayHTML = det.length
     ? `<p class="muted small" style="margin:0">${det.reduce((a, e) => a + e.sets.length, 0)} sets${kg ? ` · ${prog.fmtW(Math.round(kg), unit())} lifted` : ''}${burn ? ` · about ${burn.kcal} kcal` : ''}</p>
-       <ol class="hist-day">${det.map(e => `<li><b>${esc(e.name)}</b><span>${e.sets.map(setTxt).join(', ')}</span></li>`).join('')}</ol>`
-    : '<p class="muted small" style="margin:0">No training logged this day.</p>';
+       <ol class="hist-day">${det.map(e => `<li><b>${esc(e.name)}</b><span>${e.sets.map(setTxt).join(', ')}</span></li>`).join('')}</ol>${outHTML}`
+    : outHTML || '<p class="muted small" style="margin:0">No training logged this day.</p>';
   openSheet(`<div class="stack" style="gap:14px">
     <div><span class="eyebrow">This week · sets per muscle</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">History</h2>
       <p class="muted small" style="margin:4px 0 0">A common guideline for building muscle is about ${HIST.RANGE.lo}–${HIST.RANGE.hi} hard sets a week per muscle. Warm-up sets don't count.</p>
@@ -4016,7 +4021,7 @@ function renderRehabToday() {
 
 /* ---------- Readiness and training load ---------- */
 S.readiness ||= []; S.loads ||= [];
-initHealthUI({ S, persist: () => persist(), onChange: () => renderReady() });
+initHealthUI({ S, persist: () => persist(), onChange: () => { renderReady(); try { renderHero(); } catch (e) { console.warn('outside workouts redraw', e); } } });
 const todayCheck = () => S.readiness.find(c => dayKey(c.at) === dayKey(Date.now()));
 function renderReady() {
   const c = todayCheck(), hist = S.readiness.filter(x => x !== c);
@@ -4485,7 +4490,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines() };
+window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow() };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */

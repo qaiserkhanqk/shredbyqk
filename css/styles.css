@@ -1909,3 +1909,7 @@ body::before { background: transparent; }
 .setup-items { display: flex; flex-wrap: wrap; gap: 8px; }
 .setup-items button { font: 600 .85rem var(--f-body); padding: 8px 12px; min-height: 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
 .setup-items button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+/* Outside workouts from Apple Health (2026-12-05) */
+.tcal-d.out .tcal-s { text-decoration: none; opacity: 1; color: var(--text); }
+.tcal-d.out .tcal-m::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: rgba(120,190,140,.9); opacity: 1; }
+.hist-out { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: .85rem; list-style: circle; }

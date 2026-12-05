@@ -1,7 +1,8 @@
 // Apple Health / Health Connect on screen: the settings card (per-type Connected / Not connected / No data) and the
 // lines on Today's readiness card. The logic is in js/health.js. Everything stays in the phone's own app store
 // (S.health); it is not part of what js/sync.js sends to the coach.
-import { TODAY_TYPES, TYPES, canReadHealth, platform, storeName, typesFor, typeStatus, STATUS_LABEL, statusHelp, askHealth, syncHealth, healthSignals, WORKOUT_TYPES, askSaveWorkouts } from './health.js';
+import { TODAY_TYPES, TYPES, canReadHealth, platform, storeName, typesFor, typeStatus, STATUS_LABEL, statusHelp, askHealth, syncHealth, healthSignals, WORKOUT_TYPES, askSaveWorkouts, OUTSIDE_TYPES, readOutsideWorkouts } from './health.js';
+import { normalise as outsideNormalise } from './outside.js';
 import { dayKey } from './load.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,17 +17,21 @@ export async function refreshHealth(force = false) {
   if (!ctx || !canReadHealth() || busy) return;
   const h = H(); if (!force && h.at && Date.now() - h.at < 15 * 60e3) return;
   const types = typesFor(platform()).filter(t => platform() === 'android' ? true : h.asked[t]);
-  if (!types.length) return; // nothing asked for yet: wait for the person to press Connect
+  const outside = platform() === 'ios' && OUTSIDE_TYPES.every(t => h.asked[t]);
+  if (!types.length && !outside) return; // nothing asked for yet: wait for the person to press Connect
   busy = true;
   try {
-    const r = await syncHealth(h.data, { types, today: dayKey(Date.now()) });
-    Object.assign(h, { data: r.health, at: Date.now(), status: r.status });
+    if (types.length) { const r = await syncHealth(h.data, { types, today: dayKey(Date.now()) }); Object.assign(h, { data: r.health, status: r.status }); }
+    h.at = Date.now();
+    // Outside workouts (cricket, football, runs...) from other apps and watches, last 14 days. A failed read keeps
+    // the last list; workouts this app saved are dropped (js/outside.js).
+    if (outside) { const raw = await readOutsideWorkouts(14); if (raw) ctx.S.outside = outsideNormalise(raw, { saved: ctx.S.healthSaved || [] }); }
     ctx.persist(); ctx.onChange?.(); renderHealthCard();
   } finally { busy = false; }
 }
 
 async function connect() {
-  const p = platform(), types = typesFor(p), h = H(), extra = p === 'ios' ? WORKOUT_TYPES : [];
+  const p = platform(), types = typesFor(p), h = H(), extra = p === 'ios' ? [...WORKOUT_TYPES, ...OUTSIDE_TYPES] : [];
   const r = await askHealth([...types, ...extra]);
   if (r.ok) { for (const t of [...types, ...extra]) h.asked[t] = true; if (r.granted) h.granted = r.granted; }
   if (p === 'ios' && (await askSaveWorkouts()).ok) h.asked.saveWorkout = true;
@@ -77,7 +82,7 @@ export { TODAY_TYPES };
  *  sheet only for the new types). Called when a workout starts. */
 export async function askWorkoutTypes() {
   if (!ctx || platform() !== 'ios') return;
-  const h = H(); if (!Object.values(h.asked || {}).some(Boolean) || (WORKOUT_TYPES.every(t => h.asked[t]) && h.asked.saveWorkout)) return;
-  const r = await askSaveWorkouts(); // reading active calories and heart rate, and saving workouts, in one Apple sheet
-  if (r.ok) { for (const t of WORKOUT_TYPES) h.asked[t] = true; h.asked.saveWorkout = true; ctx.persist(); }
+  const h = H(); if (!Object.values(h.asked || {}).some(Boolean) || ([...WORKOUT_TYPES, ...OUTSIDE_TYPES].every(t => h.asked[t]) && h.asked.saveWorkout)) return;
+  const r = await askSaveWorkouts(); // reading active calories, heart rate and other apps' workouts, and saving workouts, in one Apple sheet
+  if (r.ok) { for (const t of [...WORKOUT_TYPES, ...OUTSIDE_TYPES]) h.asked[t] = true; h.asked.saveWorkout = true; ctx.persist(); }
 }

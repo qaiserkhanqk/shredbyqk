@@ -52,6 +52,38 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('back to Gym: today\'s session is the usual one again', JSON.stringify(await p.evaluate(() => window.__shred.dayItems().map(x => x[0]))) === JSON.stringify(gymItems));
   check('…the Gym list was never touched', (await S()).profile.equip.length === 0);
 
+  /* ---------- Outside workouts from Apple Health (fake Health plugin on a fake iPhone) ---------- */
+  await p.addInitScript(() => {
+    const y = new Date(); y.setDate(y.getDate() - 1); y.setHours(12, 0, 0, 0);
+    const fs = y.getTime(), now = Date.now();
+    window.__fakeWorkouts = [
+      { activity: 'football', start: fs, end: fs + 60 * 60e3, mins: 60, kcal: 540, sourceName: 'Apple Watch', bundleId: 'com.apple.health.x', mine: false },
+      { activity: 'strength', start: now - 3 * 3600e3, end: now - 2 * 3600e3, mins: 60, kcal: 300, sourceName: 'Shred', bundleId: 'qk.shred', mine: true },
+      { activity: 'walking', start: now - 31 * 60e3, end: now - 60e3, mins: 30, kcal: 0, sourceName: 'iPhone', bundleId: 'com.apple.health.y', mine: false },
+    ];
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { Health: {
+      isAvailable: async () => ({ available: true }), requestAuthorization: async () => ({ granted: null }),
+      read: async () => ({ samples: [] }), saveWorkout: async () => ({ saved: false }),
+      readWorkouts: async () => { window.__readWorkoutsCalls = (window.__readWorkoutsCalls || 0) + 1; return { workouts: window.__fakeWorkouts }; },
+    } } };
+  });
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.health = { data: {}, asked: { workout: true }, granted: null, at: 0, status: null }; S.sessions = S.sessions.filter(s => s.demo); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(1200);
+  await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
+  const out = (await S()).outside || [];
+  check('Apple Health workouts from other apps are read in (football, walk)', out.length === 2 && out.some(w => w.activity === 'football' && w.kcal === 540) && out.some(w => w.activity === 'walking'), JSON.stringify(out));
+  check('…the workout this app saved itself is left out', !out.some(w => w.activity === 'strength'));
+  const rec = await p.evaluate(() => window.__shred.recoveryNow());
+  check('yesterday\'s football shows on the recovery dots: legs recently worked, chest rested', rec.Quads < 0.95 && rec.Hamstrings < 0.95 && rec.Chest === 1, JSON.stringify(rec));
+  check('…a 30-minute walk alone moves nothing else (shoulders rested)', rec.Shoulders === 1);
+  const yCell = await p.$eval('#trainCal [data-tcal="-1"]', b => ({ txt: b.querySelector('.tcal-s').textContent, out: b.classList.contains('out'), aria: b.getAttribute('aria-label') }));
+  check('the training calendar marks yesterday with "Football"', yCell.txt === 'Football' && yCell.out && /Football from Apple Health/.test(yCell.aria), JSON.stringify(yCell));
+  await shot('outside-cal');
+  await tap('#trainCal [data-tcal="-1"]');
+  const body = await p.evaluate(() => document.body.innerText);
+  check('yesterday\'s day view lists the football with minutes, calories and source', /Football · 60 min · about 540 kcal · from Apple Watch/.test(body), body.slice(0, 200));
+  await shot('outside-day');
+
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(fails ? `train-personal: ${fails} FAILED` : 'train-personal: all pass'); process.exit(fails ? 1 : 0);
