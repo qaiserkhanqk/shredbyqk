@@ -15,7 +15,7 @@ export function foodDayRows(uid, S, now = Date.now(), days = 8) {
   const f = S.food; if (!f?.log?.length && !Object.keys(f?.water || {}).length) return [];
   const out = [];
   for (let i = days - 1; i >= 0; i--) {
-    const k = dayKey(now - i * 864e5), items = f.log.filter(e => dayKey(e.at) === k);
+    const k = dayKey(now - i * 864e5), items = (f.log || []).filter(e => dayKey(e.at) === k);
     const water = f.water?.[k] || 0, steps = f.steps?.[k] || null;
     // Empty days are sent too (kcal 0): a day the client cleared must also clear on the coach's side.
     const sum = key => items.reduce((a, e) => a + (e[key] || 0), 0);
@@ -26,8 +26,40 @@ export function foodDayRows(uid, S, now = Date.now(), days = 8) {
 }
 
 /** QK's weekly report, shortened for the coach: averages, wins and what QK suggested. */
+// The check-in for the coach: the last check-in (cycle details stay on the phone) and this week's note (no "period week").
+function checkinFor(S, now) {
+  const f = S.food || {}, h = f.adapt?.history || [], note = coachNote(currentNote(f.adapt, now));
+  return h.length || note ? { last: h.length ? privateCycle(h[h.length - 1]) : null, kcalAdjust: +(S.profile?.kcalAdjust || 0), stepGoal: f.adapt?.stepGoal || null, note } : null;
+}
+// Day-tag patterns (js/daytags.js): the same plain lines the client sees, for the coach and Muhammad.
+function patternsFor(S, now) {
+  try { const t = targets(S.profile || {}); return patternsFromState(S, { targetFor: () => t?.kcal, now }).insights.slice(0, 4).map(i => ({ tag: i.tag, label: i.label, outcome: i.outcome, line: i.line })); } catch { return []; }
+}
+
+/**
+ * What Muhammad knows on the phone about tags and the check-in (js/app.js assistCtx → js/assist.js):
+ * the top pattern lines and this week's check-in note (reasons and text; a "period week" reason never included).
+ */
+export function foodNotes(S, now = Date.now()) {
+  const f = S.food || {}, h = f.adapt?.history || [], last = h[h.length - 1];
+  // Before the check-in the open note; after it, the note saved on this week's check-in (within 7 days).
+  const note = coachNote(currentNote(f.adapt, now)) || (last && now - last.at < 7 * 864e5 ? coachNote(last.note) : null);
+  return { patterns: patternsFor(S, now).slice(0, 3).map(x => x.line), weekNote: note ? { reasons: note.reasons, labels: note.labels, text: note.text || '' } : null };
+}
+
+/**
+ * The same shape as a full summary with nothing logged: sent when there is no food log yet but there is a check-in note
+ * or a pattern, so the coach still sees them. Every key a full summary has is present (null / empty), for old readers.
+ */
+function emptyWeek(S, now) {
+  const checkin = checkinFor(S, now), patterns = patternsFor(S, now);
+  if (!checkin && !patterns.length) return null;
+  return { at: new Date(now).toISOString(), logged: 0, enough: false, phase: null, kcal: null, protein: null, vegFruit: null, water: null, steps: null, target: null,
+    weightPerWeek: null, maintenance: null, wins: [], focus: [], outShare: 0, signals: null, checkin, patterns, plan: null };
+}
+
 export function foodWeekSummary(S, now = Date.now()) {
-  const f = S.food; if (!f?.log?.length) return null;
+  const f = S.food; if (!f?.log?.length) return f ? emptyWeek(S, now) : null;
   const weights = [...(f.weights || []), ...(S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))];
   const rep = weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile || {}, rehab: !!S.rehab?.active, now });
   return {
@@ -39,10 +71,8 @@ export function foodWeekSummary(S, now = Date.now()) {
     wins: rep.wins, focus: rep.focus.map(x => x.title), outShare: Math.round((rep.avg.outShare || 0) * 100),
     signals: (() => { const g = readSignals(S, now); return { foodDays14: g.engagement.foodDays14, daysSinceFood: g.engagement.daysSinceFood, sleepH: g.wellbeing.sleepH, rough: g.wellbeing.rough, stressed: g.wellbeing.stressed, mornings: g.wellbeing.days, strength: g.strength.change }; })(),
     // Cycle-related check-ins stay on the phone (the app promises it): the coach sees a plain 'kept the plan'.
-    // The note on this week's check-in (sick, travelling, shaadi…) for the coach; a "period week" reason stays on the phone.
-    checkin: f.adapt?.history?.length || coachNote(currentNote(f.adapt, now)) ? { last: f.adapt?.history?.length ? privateCycle(f.adapt.history[f.adapt.history.length - 1]) : null, kcalAdjust: +(S.profile?.kcalAdjust || 0), stepGoal: f.adapt?.stepGoal || null, note: coachNote(currentNote(f.adapt, now)) } : null,
-    // Day-tag patterns (js/daytags.js): the same plain lines the client sees, for the coach and Muhammad.
-    patterns: (() => { try { const t = targets(S.profile || {}); return patternsFromState(S, { targetFor: () => t?.kcal, now }).insights.slice(0, 4).map(i => ({ tag: i.tag, label: i.label, outcome: i.outcome, line: i.line })); } catch { return []; } })(),
+    checkin: checkinFor(S, now),
+    patterns: patternsFor(S, now),
     plan: f.plan ? { at: new Date(f.plan.at).toISOString(), kcal: r(f.plan.day.kcal), protein: r(f.plan.day.protein), meals: f.plan.meals.length, diet: f.plan.answers?.diet || 'all' } : null,
   };
 }
@@ -65,7 +95,7 @@ export function foodCard(week, rows = [], now = Date.now()) {
     daysLogged: recent.length, avgKcal: recent.length ? r(recent.reduce((a, x) => a + x.kcal, 0) / recent.length) : null,
     avgProtein: recent.length ? r(recent.reduce((a, x) => a + x.protein, 0) / recent.length) : null,
     target: week?.target || null, focus: week?.focus || [], wins: week?.wins || [], weightPerWeek: week?.weightPerWeek ?? null,
-    maintenance: week?.maintenance ?? null, lastDay: last, plan: week?.plan || null, checkin: week?.checkin || null, signals: week?.signals || null, phase: week?.phase || null,
+    maintenance: week?.maintenance ?? null, lastDay: last, plan: week?.plan || null, checkin: week?.checkin || null, signals: week?.signals || null, phase: week?.phase || null, patterns: week?.patterns || [],
   };
 }
 

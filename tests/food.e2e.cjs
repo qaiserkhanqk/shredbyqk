@@ -663,6 +663,19 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const th = await p.textContent('#chatThread');
   check('injury → "QK will reply to you himself. I\'ve forwarded your message"', /QK will reply to you himself\. I've forwarded your message to him/.test(th), th.slice(-160));
   check('chat: "my knee hurts" is remembered so QK can check on it in a few days (js/care.js)', await p.evaluate(() => (JSON.parse(localStorage.getItem('shred_qk_v1')).care?.heard || []).some(h => h.kind === 'pain' && h.key === 'knee' && h.nextAt > Date.now() + 2 * 864e5)));
+  // Offline Muhammad (assistCtx → chatFoodToday().notes): the day-tag pattern lines and this week's check-in note.
+  await p.evaluate(() => {
+    const S = window.__shred.S, D = 864e5, k = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+    window.__notesOld = { tags: S.food.dayTags, w: S.food.weights.slice(), note: S.food.adapt?.note };
+    S.food.dayTags = {}; S.food.weights = [];
+    for (let n = 30; n >= 1; n--) { if (n % 4 === 0) S.food.dayTags[k(Date.now() - n * D)] = ['late-dinner']; }
+    for (let n = 30; n >= 0; n--) { const d = new Date(Date.now() - n * D); d.setHours(7, 0, 0, 0); const prev = (S.food.dayTags[k(d.getTime() - D)] || []).includes('late-dinner'); S.food.weights.push({ at: d.getTime(), kg: 80 + (prev ? 0.6 : 0) + (n % 3) * 0.05 }); }
+    (S.food.adapt ||= {}).note = { reasons: ['travel'], text: 'Lahore for a wedding', at: Date.now() };
+  });
+  await p.fill('#chatText', 'any patterns in my tags?'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(1100);
+  { const th = await p.textContent('#chatThread');
+    check('Muhammad on the phone gives the tag patterns and the week\'s note', /patterns, not causes/.test(th) && /On late-dinner days, your next-morning weight was usually/.test(th) && /This week was marked travelling, so the app kept your targets the same\. Your note: "Lahore for a wedding"/.test(th), th.slice(-300)); }
+  await p.evaluate(() => { const S = window.__shred.S, o = window.__notesOld; S.food.dayTags = o.tags || {}; S.food.weights = o.w; if (o.note) S.food.adapt.note = o.note; else delete S.food.adapt.note; });
   await p.fill('#chatText', 'kitni roti kha sakta hoon?'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(1100);
   check('other questions get a real, warm answer (no "preview" or "once connected")', /Acha sawal hai/.test(await p.textContent('#chatThread')) && !/\(Preview\)|once your coach is connected/i.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-200));
   // Food is never logged from chat without a tap (QK, 2026-11-30: a misheard meal means wrong calories).

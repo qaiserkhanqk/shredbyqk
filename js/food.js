@@ -39,6 +39,7 @@ import * as PLUS from './foodplus-ui.js';
 import * as TAGS from './daytags.js';
 import * as NOTE from './weeknote.js';
 import * as MR from './mealremind.js';
+import { foodNotes } from './foodsync.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -511,6 +512,8 @@ export function chatFoodToday() {
     target: t ? { kcal: t.kcal, protein: t.protein } : null,
     eaten: { kcal: Math.round(d.kcal), protein: Math.round(d.protein), count: d.items.length },
     meal, planMeal: o ? { name: pm.name, title: o.title, items: o.items.map(it => `${it.amountLabel} ${it.name}`) } : null,
+    // For Muhammad on the phone (js/assist.js): top day-tag pattern lines and this week's check-in note (never "period week").
+    notes: (() => { try { return foodNotes(ctx.S); } catch { return { patterns: [], weekNote: null }; } })(),
   };
 }
 /** A diet plan from the client's own words (js/dietvoice.js). Returns { heard, plan } or null without targets. */

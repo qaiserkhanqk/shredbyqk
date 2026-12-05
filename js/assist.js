@@ -8,6 +8,7 @@
 // Pure: the app passes in a context object; tested by tests/assist.test.mjs.
 
 import { T } from './assist-i18n.js';
+import { holdLine, isUnusual } from './weeknote.js';
 const has = (re, t) => re.test(t);
 const LOG = /^\s*((hey|hi|ok|okay|please|yaar|bhai|muhammad|plz|pls)[\s,]+){0,2}(add|log|track|i\s+(just\s+)?(ate|had)|i'?ve\s+(eaten|had)|ate|had|maine|mainay|main\s+ne)\b/i;
 const FOOD = /\b(what (do|should|can) i (need to )?eat|what('?s| is) for (breakfast|lunch|dinner|iftar|sehri|suhoor)|how (many|much) (calories|kcal|protein)|calories (left|remaining)|protein (left|remaining)|diet plan|my diet|what to eat|kya khaun|kya khana|kya khaana)\b/i;
@@ -18,6 +19,8 @@ const DIETPLAN = /\b((make|create|build|give|design|change|new)( me)?( a| my)? (
 // "prayer times", "when is maghrib", "iftar time", "namaz ka waqt", "azan kab hai"
 const PRAYER = /\b(prayer times?|namaz|salah|salat|azan|adhan)\b|\b(when|what time|kab|waqt|time)\b.*\b(fajr|zuhr|dhuhr|asr|maghrib|isha|iftar|sehri|suhoor|suhur)\b|\b(fajr|zuhr|dhuhr|asr|maghrib|isha|iftar|sehri|suhoor|suhur)\b.*\b(time|kab|waqt|when)\b|نماز|اذان|افطار|سحری|नमाज़|नमाज|इफ़्तार|इफ्तार/i;
 const SUPPS = /\b(supplements?|creatine|fish oil|omega[- ]?3|vitamin d|magnesium|whey|inositol|berberine|multivitamin|ashwagandha|theanine|glycine|b12|my supplements)\b/i;
+// Patterns in their day tags, or this week's check-in note (js/daytags.js, js/weeknote.js).
+const PATTERNS = /\b(patterns?|my tags|day tags|tag(ged)? days|check-?in note|unusual week)\b/i;
 const CHECK = /\b(how am i doing|am i on track|what am i doing wrong|where am i going wrong|kaisa chal raha|theek ja raha)\b/i;
 
 const LOG_NL = /^\s*(میں\s*نے|مینے|मैंने|मैने)\s*/;
@@ -38,6 +41,7 @@ export function assistIntent(text) {
   if (FOOD_NL.test(t)) return 'food';
   if (TODAY_NL.test(t)) return 'today';
   if (CHECK_NL.test(t)) return 'check';
+  if (PATTERNS.test(t)) return 'patterns';
   if (has(WORKOUT, t)) return 'workout';
   if (has(FOOD, t)) return 'food';
   if (has(TODAY, t)) return 'today';
@@ -53,6 +57,12 @@ function foodLine(f, L = 'en') {
   const kl = f.target.kcal - f.eaten.kcal, pl = f.target.protein - f.eaten.protein;
   const left = kl >= 0 ? T(L, 'kcalLeft', n(kl)) : T(L, 'kcalOver', n(-kl));
   return `${left}${T(L, 'and')}${pl > 0 ? T(L, 'proteinToGo', n(pl)) : T(L, 'proteinDone')}${L === 'ur' || L === 'hi' ? (L === 'ur' ? '۔' : '।') : '.'}`;
+}
+/** This week's check-in note in one line (reasons and text; "period week" never reaches here). */
+function weekNoteLine(w) {
+  if (!w || (!w.labels?.length && !w.text)) return '';
+  const text = w.text ? ` Your note: "${String(w.text).slice(0, 120)}".` : '';
+  return isUnusual(w) ? `${holdLine(w)}${text}` : text.trim();
 }
 function planLine(f, L = 'en') {
   if (!f?.planMeal) return '';
@@ -122,6 +132,12 @@ export function answer(intent, c, L = 'en') {
     const meals = D.meals.map(m => `${m.name}: ${m.first}`).join('\n');
     return { reply: `${T(L, 'planReady', n(D.kcal), n(D.protein))}${D.heard?.length ? `\n${T(L, 'planHeard')}: ${D.heard.join(' · ')}` : ''}\n${meals}\n${T(L, 'planMore')}`, go: 'food', label: 'Food' };
   }
+  if (intent === 'patterns') {
+    const N = f?.notes || {}, lines = N.patterns || [];
+    const head = lines.length ? `Patterns in your own tags (patterns, not causes):\n${lines.map(x => `• ${x}`).join('\n')}`
+      : 'No patterns in your tags yet. Tag your days on Nutrition; a pattern shows once a tag has at least 5 tagged and 5 untagged days.';
+    return { reply: `${head}${weekNoteLine(N.weekNote) ? `\n${weekNoteLine(N.weekNote)}` : ''}`, go: 'food', label: 'Nutrition' };
+  }
   if (intent === 'food') return { reply: `${foodLine(f, L)}${planLine(f, L)}`, go: 'food', label: 'Food' };
   if (intent === 'today') {
     const t = [
@@ -133,7 +149,8 @@ export function answer(intent, c, L = 'en') {
     return { reply: t.join('\n') + (fix.length ? `\n${T(L, 'oneFix')}: ${fix[0]}` : ''), go: 'today', label: 'Today' };
   }
   if (intent === 'check') {
-    const fix = corrections(c, L);
+    const fix = corrections(c, L), wn = L === 'en' ? weekNoteLine(f?.notes?.weekNote) : '';
+    if (wn) return { reply: fix.length ? `${wn}\n${T(L, 'fixHead')}\n${fix.map((x, i) => `${i + 1}. ${x}`).join('\n')}` : wn, go: 'today', label: 'Today' };
     return fix.length ? { reply: `${T(L, 'fixHead')}\n${fix.map((x, i) => `${i + 1}. ${x}`).join('\n')}`, go: 'today', label: 'Today' }
       : { reply: T(L, 'onTrack'), go: 'progress', label: 'Me' };
   }
