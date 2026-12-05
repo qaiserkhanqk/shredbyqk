@@ -2071,3 +2071,10 @@ function learnFromBreak() {
   const s = readSignals(ctx.S), out = phaseLearn({ profile: ctx.S.profile, adapt: A, after: { lossPct: trendPctNow(), foodDays14: s.engagement?.foodDays14 ?? null, strength: s.strength?.change ?? null } });
   if (out) ctx.persist();
 }
+
+/** For Home's food line (js/app.js, UX sweep #25): today's calories left against the same target as the calories card. */
+export function foodLeftToday() {
+  const t = dayT(0); if (!t) return null;
+  const d = N.dayTotals(F().log, Date.now());
+  return { left: t.kcal - d.kcal, target: t.kcal, count: d.items.length };
+}

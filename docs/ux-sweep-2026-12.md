@@ -8,7 +8,7 @@ how to log a meal and how much is left, and find any feature in two taps.
 No console errors, NaN, `undefined` or `null` showed on Home, Training, Nutrition, Longevity, Mind, Progress or the
 chat. Logged food survived a reload.
 
-Ranked by how badly it blocks a client. **Fixed** items are in this branch, each with a test.
+Ranked by how badly it blocks a client. **Fixed** items are in PR #94 (#1–8, #12–14, #21–22) or the follow-up branch `claude/ux-sweep-2` (#15–20, #23–26), each with a test.
 
 ## Nutrition
 
@@ -35,23 +35,23 @@ Measured with `tools/nav-audit.cjs` (updated in this branch: it was stuck on the
 | 12 | Sheets closed in different ways: Training's sheet had "‹ Back" and Escape; chat had "Close" on the right; the food and Peace sheets had nothing visible, only a tap outside. | All sheets | "Is there a way back?" had four answers. | The food and Peace sheets now have the same "‹ Back" bar. Escape closes whichever sheet is on top. Chat keeps "Close". | **Fixed** (`food.e2e.cjs`, `e2e.cjs`) |
 | 13 | The chat button says "Chat with Muhammad"; the sheet it opens was titled "Message QK". | Chat | Clients don't know who they're talking to. | Titled "Chat with Muhammad"; the line under it still says QK handles anything medical. | **Fixed** |
 | 14 | The chat box's placeholder ("Type a message, or tap 🎤 and talk") was cut off on a 390 px phone. | Chat | Looks broken. | "Type, or tap 🎤 to talk". | **Fixed** |
-| 15 | **Rehab** is only listed for clients who picked injury rehab at sign-up. A client who signs up to train and later hurts a knee has no way to find it, except "This hurts" in a set or asking Muhammad. | Training | A safety feature can't be found when it's needed. | A "Pain or injury?" line at the bottom of Training for everyone. Needs QK's call (he narrowed the tools on 2026-12-04). | Open |
-| 16 | Profile and settings sit behind a round button showing the client's initial ("S"), then at the bottom of a 2.7-screen Progress page, then inside "Profile & coach": 3 taps and a long scroll. | Top bar → Progress | New clients don't know "S" means "me". | A "Settings" link at the top of Progress, or a small "Me" label under the initial. | Open |
-| 17 | "Coach dashboard" is shown to every client under Settings. | Progress | A coach tool in a client's settings is confusing. | Show it only to coach accounts (`me.role === 'coach'`, as the 3D Lab does). Not changed: QK may use it on his own phone for demos. | Open |
-| 18 | The leaderboard is 3 taps from Home (Me → Weekly report → board). | Progress | Over the two-tap aim. | A link on the Progress "This week" card. | Open |
-| 19 | Sign-up is 11 steps and about 650 words; the food step alone is 193 words. | Sign-up | Long before the first useful screen. | Trim the food step's text; it is skippable already. | Open |
-| 20 | Mind lists Peace and Quran twice: as the three buttons at the top and again as tiles in "Mind tools". | Mind | Duplicate ways in to the same place. | Drop the duplicate tiles (QK set the three buttons on 2026-12-04). | Open |
+| 15 | **Rehab** is only listed for clients who picked injury rehab at sign-up. A client who signs up to train and later hurts a knee has no way to find it, except "This hurts" in a set or asking Muhammad. | Training | A safety feature can't be found when it's needed. | A "Pain or injury?" line at the bottom of Training for everyone, opening Rehab. Hidden when the Rehab section is already on Training. | **Fixed** (`train-flow.cjs`) |
+| 16 | Profile and settings sit behind a round button showing the client's initial ("S"), then at the bottom of a 2.7-screen Progress page, then inside "Profile & coach": 3 taps and a long scroll. | Top bar → Progress | New clients don't know "S" means "me". | A **Settings** link at the top of Progress scrolls to Settings, and a small "Me" label sits under the initial. | **Fixed** (`ux-nav.cjs`) |
+| 17 | "Coach dashboard" is shown to every client under Settings. | Progress | A coach tool in a client's settings is confusing. | Shown only when the cloud says the account is a coach (`me.role === 'coach'`, as the 3D Lab does). Hidden while signed out. | **Fixed** (`ux-nav.cjs`) |
+| 18 | The leaderboard is 3 taps from Home (Me → Weekly report → board). | Progress | Over the two-tap aim. | No change. The audit used a new account: the Leaderboard card is left out before the first workout on purpose (QK, 2026-11-30: no 0-point board). After a session it sits right under "This week", 2 taps from Home. | **Checked, by design** (`ux-nav.cjs`) |
+| 19 | Sign-up is 11 steps and about 650 words; the food step alone is 193 words. | Sign-up | Long before the first useful screen. | Shorter: one line under the heading, no repeated "weekly total" lines; the minimum-calories line stays. Under 130 words now. | **Fixed** (`ux-nav.cjs`) |
+| 20 | Mind lists Peace and Quran twice: as the three buttons at the top and again as tiles in "Mind tools". | Mind | Duplicate ways in to the same place. | "Read the Quran" and "Calm: Sukoon" tiles removed: they opened the same places as the Quran and Peace buttons. Quran memory keeps its tile (nothing else opens it). | **Fixed** (`ux-nav.cjs`) |
 
 ## Home and Training
 
 | # | Problem | Where | Why it matters | Fix | Status |
 |---|---|---|---|---|---|
 | 21 | On a day the calendar marks **Rest**, the programme line said "today: Day A". | Training | Two answers to "do I train today?" on one screen. | Says "next: Day A" on rest days. | **Fixed** (`train-flow.cjs`) |
-| 22 | "QK checks your form", "QK learns your proportions", "QK gives you a short daily routine", "QK is watching how you train" for automatic features. | Training tiles, exercise tags, Home workout card, Progress | House rule: "the app". | Reworded. | **Fixed** |
-| 23 | Home said "0 of 2 this week" while Training said "0 of 3 sessions this week". Home counts the days picked at sign-up; Training counts the programme's days. | Home, Training | Contradicting numbers make both look wrong. | One source (the days the client chose), with the programme's extra day as optional. Needs QK's call. | Open |
-| 24 | The workout card still says "Today's workout · Day A" on a rest day. | Training, Home (`js/today.js`) | Same contradiction as #21, on the card. | "Next workout" or "Optional today" on rest days. | Open |
-| 25 | Home has no food line: nothing says how much is left today. | Home | The question clients ask most needs a tab switch. | "1,763 kcal left · log a meal", opening Nutrition. | Open |
-| 26 | The Muhammad "1 of 3" tour card on Home is below the scores and the workout, so a new client may never see it. | Home | The tour should be the first thing read. | Under the greeting while unfinished. | Open |
+| 22 | "QK checks your form", "QK learns your proportions", "QK gives you a short daily routine", "QK is watching how you train" for automatic features. | Training tiles, exercise tags, Home workout card, Progress | House rule: "the app". | Reworded, including the "Map my body" line the code overwrote at runtime, "QK checks your numbers" on Progress and the rehab card. Still to reword: "Thanks. QK learns from this." (weekly report), the Urdu/Roman "QK checks your form" in `js/assist-i18n.js`, and exercise guide text in `js/library*.js`. | **Fixed** |
+| 23 | Home said "0 of 2 this week" while Training said "0 of 3 sessions this week". Home counts the days picked at sign-up; Training counts the programme's days. | Home, Training | Contradicting numbers make both look wrong. | Both count the days the client chose (Home's number). A programme with more days shows the rest as "optional" on the line and "Optional" in the week sheet. | **Fixed** (`train-flow.cjs`) |
+| 24 | The workout card still says "Today's workout · Day A" on a rest day. | Training, Home (`js/today.js`) | Same contradiction as #21, on the card. | The card and Home's workout line say "Optional today · rest day" when a workout is offered on a day that isn't a training day. | **Fixed** (`train-flow.cjs`) |
+| 25 | Home has no food line: nothing says how much is left today. | Home | The question clients ask most needs a tab switch. | A Nutrition line on Home: "2,120 kcal left" and "log a meal", the same number as the calories card; a tap opens Nutrition. Before targets it asks for weight, height and age. | **Fixed** (`ux-nav.cjs`) |
+| 26 | The Muhammad "1 of 3" tour card on Home is below the scores and the workout, so a new client may never see it. | Home | The tour should be the first thing read. | The tour card sits right under the greeting until it's finished or skipped. | **Fixed** (`ux-nav.cjs`) |
 | 27 | The Gym / Home / Travel row. | Training | Not reviewed: another session is moving `#setupRow`. | — | Skipped |
 
 ## How it was checked
