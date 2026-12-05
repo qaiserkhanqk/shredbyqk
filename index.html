@@ -58,6 +58,8 @@
     <!-- Home is about the person (QK, 2026-12-04): greeting, scores, how you feel, posture until it's done, then one line
          about today's training. The full workout card lives in Training. -->
     <button type="button" class="card b-card home-workout" id="homeWorkout" data-tabgo="train"><span><span class="eyebrow" id="hwEyebrow">Today</span><b id="hwTitle"></b><span class="muted small" id="hwSub"></span></span><span class="b-chev">›</span></button>
+    <!-- Habits QK assigned (js/habits-ui.js): a small tick list for today; hidden until QK sets some. -->
+    <div class="card stack hb-card" id="habitsCard" hidden></div>
     <button type="button" class="card b-card" id="worryDue" hidden></button>
     <button type="button" class="card b-card home-cycle" data-go="cycle" id="homeCycle" hidden><span><span class="eyebrow">Your cycle</span><b>Log today</b><span class="muted small">See your phase and how it shapes training and food.</span></span></button>
     <div class="card stack" id="bloodDue" hidden></div>
@@ -80,6 +82,10 @@
     <div class="page-head"><div><span class="eyebrow">Train</span><h1 class="display h1" id="trainTitle">Your program</h1></div></div>
     <!-- Day calendar (QK, 2026-12-05, like the Food tab's): two weeks back, one week ahead, the split on each training day -->
     <div class="tcal" id="trainCal" hidden></div>
+    <!-- A past day tapped on the calendar opens here, under the strip, not in History (QK, 2026-12-05) -->
+    <div class="tday" id="trainDay" hidden></div>
+    <!-- Where you train today: Gym / Home / Travel, each with its own equipment (2026-12-05, like Fitbod) -->
+    <div class="setup-row" id="setupRow" hidden></div>
     <div id="progHero"></div>
     <!-- Today's workout sits inside the programme, under its line (QK, 2026-12-04: "today's workout should be visible in my program"). -->
     <div class="card next" id="nextCard">
@@ -192,6 +198,7 @@
     <!-- Food page order (QK, 2026-11-30): your numbers, add food, today (what you ate + what's left from your plan), what
          QK has learned, then your plan with the supplement guide inside it; weight and the weekly report below. -->
     <div class="card"><div class="card-head day-head"><b id="foodDayTitle">Today’s food</b><div class="day-nav" id="foodDayNav"></div></div><div class="list" id="foodLog"></div></div>
+    <div class="card stack" id="foodTags"></div>
     <div class="card stack" id="foodOut" hidden></div>
     <div class="card stack plan-card"><div class="stack" id="foodPlan"></div><div class="stack plan-supp" id="foodSupp"></div></div>
     <div class="card stack" id="foodMemory"></div>
@@ -220,8 +227,10 @@
         <div class="field"><span>Bigger-meal days (Friday lunch, Sunday family meal; same weekly total)</span><div class="grid3"><select id="tBig1" aria-label="First bigger-meal day"><option value="">None</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select><select id="tBig2" aria-label="Second bigger-meal day"><option value="">None</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select><select id="tBigExtra" aria-label="How much more on those days"><option value="200">+200 kcal</option><option value="300" selected>+300 kcal</option><option value="500">+500 kcal</option></select></div></div>
         <label class="field">Training days a week<select id="tTrain"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
         <label class="field">Weekly check-in day<select id="tCheckinDay"><option value="">7 days after the last one</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
-        <label class="field">Reminders from QK<select id="tNotify"><option value="essential" selected>Just the essentials: a weekly check-in and plan updates</option><option value="normal">A gentle nudge too: at most one a week if I go quiet</option><option value="off">Off</option></select></label>
-        <label class="field">Diet breaks<select id="tBreaks"><option value="auto" selected>QK suggests one when I need it</option><option value="planned">Planned: on a schedule while I cut</option><option value="off">Off</option></select></label>
+        <label class="field">Reminders from the app<select id="tNotify"><option value="essential" selected>Just the essentials: a weekly check-in and plan updates</option><option value="normal">A gentle nudge too: at most one a week if I go quiet</option><option value="off">Off</option></select></label>
+        <label class="field">Meal reminders at your usual times<select id="tMealRemind"><option value="" selected>On once the app knows your usual meal times</option><option value="on">On</option><option value="off">Off</option></select></label>
+        <p class="muted small" id="mealRemindInfo" style="margin:-4px 0 0"></p>
+        <label class="field">Diet breaks<select id="tBreaks"><option value="auto" selected>The app suggests one when I need it</option><option value="planned">Planned: on a schedule while I cut</option><option value="off">Off</option></select></label>
         <label class="field">Your city (local places show first)<select id="tCity"><option value="">Not set</option></select></label>
         <label class="field">Your usual dinner plate (helps photos judge portions)<select id="tPlate"><option value="">Not set</option><option value="23">Small, about 23 cm (9 in)</option><option value="26">Standard, about 26 cm (10 in)</option><option value="28">Large, about 28 cm (11 in)</option><option value="32">Big thaal, about 32 cm</option></select></label>
         <div id="calInfo"></div>
@@ -911,7 +920,7 @@
     <ol class="steps" id="setupSteps"></ol>
     <div class="fit-note" id="fitNote" hidden></div>
     <div class="rx" id="rxBox" hidden>
-      <div class="rx-main"><span class="eyebrow" id="rxEyebrow">QK's target today</span><b id="rxLine"></b><p class="plates" id="rxPlates" hidden></p><p class="warm" id="rxWarm" hidden></p><p class="muted small" id="rxWhy"></p></div>
+      <div class="rx-main"><span class="eyebrow" id="rxEyebrow">Today's target</span><b id="rxLine"></b><p class="plates" id="rxPlates" hidden></p><p class="warm" id="rxWarm" hidden></p><p class="muted small" id="rxWhy"></p></div>
       <div class="rx-btns"><button class="ghost" type="button" id="rxEdit">Change</button><button class="ghost" type="button" id="swapBtn" hidden>Swap</button></div>
       <div class="rx-edit" id="rxEditWrap" hidden><label class="field"><span id="rxEditLbl">Weight</span><input id="rxKg" type="number" inputmode="decimal" step="0.5" min="0"></label><button class="ghost" type="button" id="rxSave">Save</button></div>
     </div>
@@ -1005,7 +1014,7 @@
     </div>
     <div class="card reward" id="sReward" hidden><div class="medal" id="sMedal">★</div><div><b id="sRewardTitle"></b><p class="muted small" id="sRewardSub"></p><div class="bar"><i id="sRewardBar"></i></div></div></div>
     <div class="card grid2" id="kgWrap" hidden><label class="field"><span id="setKgLbl">Weight used (kg)</span><input id="setKg" type="number" inputmode="decimal" step="0.5" min="0" placeholder="e.g. 40"></label><p class="muted small" style="margin:0;align-self:end" id="sLast"></p></div>
-    <div class="card stack" id="rirBox" hidden><span class="eyebrow">First time on this one</span><b>How many more reps could you have done?</b><div class="seg" id="rirSeg"><button type="button" data-rir="0">0</button><button type="button" data-rir="1.5">1–2</button><button type="button" data-rir="3.5">3–4</button><button type="button" data-rir="6">5+</button></div><p class="muted small" style="margin:0" id="rirNote">QK sets your next set from your answer.</p></div>
+    <div class="card stack" id="rirBox" hidden><span class="eyebrow">First time on this one</span><b>How many more reps could you have done?</b><div class="seg" id="rirSeg"><button type="button" data-rir="0">0</button><button type="button" data-rir="1.5">1–2</button><button type="button" data-rir="3.5">3–4</button><button type="button" data-rir="6">5+</button></div><p class="muted small" style="margin:0" id="rirNote">The app sets your next set from your answer.</p></div>
     <div class="card rx-next" id="sNext" hidden><span class="eyebrow">Next time</span><b id="sNextLine"></b><p class="muted small" id="sNextWhy"></p></div>
     <div class="was-right" id="wasRight" hidden><span class="small"><b>Was QK right?</b> One tap makes QK more accurate.</span>
       <div class="seg"><button type="button" data-wr="right">Spot on</button><button type="button" data-wr="count">Rep count off</button><button type="button" data-wr="cue" id="wrCue">That cue was wrong</button></div>
@@ -1230,7 +1239,7 @@
     <p class="note" style="margin:0" id="obDaysNote">Pick the days you can really make.</p>
     <div class="days" id="obDays"></div>
     <details class="ob-know" id="obKnowWrap" hidden><summary>I know my numbers <span class="muted small">(optional)</span></summary>
-      <p class="muted small" style="margin:6px 0">Your usual weight and reps on the big lifts. QK fills in day 1 from these. Leave it and QK finds your weights with a light first set.</p>
+      <p class="muted small" style="margin:6px 0">Your usual weight and reps on the big lifts. The app fills in day 1 from these. Leave it and the app finds your weights with a light first set.</p>
       <div class="stack" id="obKnow"></div></details>
     <label class="field" style="width:100%;text-align:left">Email, to save your plan<input id="welcomeEmail" type="email" inputmode="email" placeholder="you@example.com" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
     <p class="err small" id="welcomeErr" role="alert" hidden></p>

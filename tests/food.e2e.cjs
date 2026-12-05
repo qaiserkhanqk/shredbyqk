@@ -316,6 +316,31 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodSheet .grab').catch(() => {}); await p.evaluate(() => { document.querySelector('#foodSheet').hidden = true; });
   await p.fill('#foodSearch', '');
   check('reminders default to just the essentials', (await p.inputValue('#tNotify')) === 'essential');
+  check('meal reminders: default waits for usual times, says how it learns', (await p.inputValue('#tMealRemind')) === '' && /learns your usual meal times|You usually log/.test(await p.textContent('#mealRemindInfo')), await p.textContent('#mealRemindInfo'));
+  await p.$eval('#tMealRemind', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'off'); await p.waitForTimeout(100);
+  check('meal reminders can be turned off', /^Off\./.test(await p.textContent('#mealRemindInfo')), await p.textContent('#mealRemindInfo'));
+  await p.$eval('#tMealRemind', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, ''); await p.waitForTimeout(100);
+  // Web catch-up (js/mealremind.js catchUp): a meal's reminder time passed while the app was closed → one in-app nudge on open.
+  { const set = await p.evaluate(() => {
+      const S = window.__shred.S, now = Date.now(), d0 = new Date(now), m = d0.getHours() * 60 + d0.getMinutes();
+      if (m < 9 * 60 || m >= 23 * 60) return null; // the reminder time (usual + 45 min) must fall outside quiet hours, today
+      window.__mrOld = { log: S.food.log.slice(), sent: S.food.remindSent, seen: S.food.remindSeen };
+      S.food.log = S.food.log.filter(e => e.meal !== 'Breakfast');
+      for (let n = 1; n <= 5; n++) { const d = new Date(now - n * 864e5); d.setHours(0, m - 60, 17, 0); S.food.log.push({ at: d.getTime(), meal: 'Breakfast', name: 'Paratha', kcal: 300, protein: 6, ref: { t: 'dish', id: 'paratha' }, opts: {} }); }
+      S.food.remindSent = {}; S.food.remindSeen = now - 3 * 3600e3; // closed 3 hours ago
+      const flip = h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); };
+      window.__mrFlip = flip; S.food.remindSeen = now - 3 * 3600e3; flip(false); return true;
+    });
+    if (set) {
+      await p.waitForTimeout(300);
+      const t = await p.textContent('#toast');
+      check('opening the app after a missed reminder: one gentle in-app nudge', /Breakfast isn't logged yet today\. .*No worries if you skipped it\./.test(t), t);
+      await p.evaluate(() => { document.querySelector('#toast').textContent = ''; window.__shred.S.food.remindSeen = Date.now() - 3 * 3600e3; window.__mrFlip(false); });
+      await p.waitForTimeout(300);
+      check('…only once that day', !/Breakfast isn't logged/.test(await p.textContent('#toast')), await p.textContent('#toast'));
+      await p.evaluate(() => { const S = window.__shred.S, o = window.__mrOld; S.food.log = o.log; S.food.remindSent = o.sent || {}; S.food.remindSeen = o.seen; delete document.hidden; });
+    } else console.log('skip catch-up nudge check: run inside quiet hours / before 9 am');
+  }
   // Diet plan: QK's questionnaire → exact amounts → one tap logs a meal.
   check('diet plan card offers the questionnaire', /Breakfast you like/.test(await p.textContent('#foodPlan')));
   // 2026-12-04 (QK): no mic or free text in the plan form, just the questions; before a plan the card sits at the top.
@@ -339,7 +364,27 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('Swap: the planned meal changes, and QK remembers it was swapped away', (await p.textContent('#foodLog .planned-row b')) !== planned0 && await p.evaluate(() => (window.__shred.S.food.memEvents || []).some(e => e.t === 'skip')), await p.textContent('#foodLog .planned-row b'));
   await p.click('#foodLog [data-planate] >> nth=0'); await p.waitForTimeout(200);
   check('Ate it: logged from the plan, remembered as a pick', await p.evaluate(() => (window.__shred.S.food.memEvents || []).some(e => e.t === 'pick')) && /from your plan|kcal/.test(await p.textContent('#foodLog')));
-  check('memory card: what QK has learned, from this phone\'s food', /What QK has learned about you/.test(await p.textContent('#foodMemory')));
+  check('memory card: what the app has learned, from this phone\'s food', /What the app has learned about you/.test(await p.textContent('#foodMemory')));
+  // Day tags (js/daytags.js): one tap per tag for the day, stored per day; the patterns block says what it needs.
+  { const tg = await p.textContent('#foodTags');
+    check('day tags: desi tags for today, no alcohol', /Tag today/.test(tg) && /Late dinner/.test(tg) && /Dawat/.test(tg) && /Chai after 6pm/.test(tg) && /Sweets \/ mithai/.test(tg) && !/alcohol/i.test(tg), tg.slice(0, 200));
+    await p.click('#foodTags [data-daytag="dawat"]'); await p.waitForTimeout(100);
+    const saved = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')).food.dayTags || {}; return Object.values(s).flat(); });
+    check('day tags: a tap is saved on that day', saved.includes('dawat') && await p.$eval('#foodTags [data-daytag="dawat"]', b => b.getAttribute('aria-pressed') === 'true'), saved);
+    await p.click('#foodTags [data-daytag="dawat"]'); await p.waitForTimeout(100);
+    check('day tags: a second tap takes it off', !(await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shred_qk_v1')).food.dayTags || {}).flat())).includes('dawat'));
+    // 6 tagged days with a higher next-morning weight, among 30 days of weigh-ins → a pattern line, worded as a pattern.
+    await p.evaluate(() => {
+      const S = window.__shred.S, D = 864e5, k = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+      const old = { tags: S.food.dayTags, w: S.food.weights.slice() }; window.__tagsOld = old;
+      S.food.dayTags = {}; S.food.weights = [];
+      for (let n = 30; n >= 1; n--) { if (n % 4 === 0) S.food.dayTags[k(Date.now() - n * D)] = ['late-dinner']; }
+      for (let n = 30; n >= 0; n--) { const d = new Date(Date.now() - n * D); d.setHours(7, 0, 0, 0); const prev = (S.food.dayTags[k(d.getTime() - D)] || []).includes('late-dinner'); S.food.weights.push({ at: d.getTime(), kg: 80 + (prev ? 0.6 : 0) + (n % 3) * 0.05 }); }
+    });
+    await p.click('#foodTags [data-daytag="late-dinner"]'); await p.click('#foodTags [data-daytag="late-dinner"]'); await p.waitForTimeout(100);
+    const pat = await p.textContent('#foodTags');
+    check('day patterns: "On late-dinner days, your next-morning weight was usually … higher", never "cause" as a claim', /On late-dinner days, your next-morning weight was usually [\d.]+ kg higher/.test(pat) && /doesn't prove one thing causes another/.test(pat), pat.match(/On late-dinner.{0,90}/)?.[0]);
+    await p.evaluate(() => { const S = window.__shred.S; S.food.dayTags = window.__tagsOld.tags || {}; S.food.weights = window.__tagsOld.w; }); }
   // Supplement guide: from their training and food log; what they tell the app changes it.
   { const sg = await p.textContent('#foodSupp');
     check('supplement guide: a short list with doses, food first, no evidence labels, one-line guidance note', /Your supplement guide/.test(sg) && /Vitamin D3/.test(sg) && !/evidence/i.test(sg) && /food first/i.test(sg) && /General guidance from published research\./.test(sg) && !/prescription/.test(sg), sg.slice(0, 200)); }
@@ -408,6 +453,15 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#wkKg', '82.1'); await p.click('#wkSave');
   const ci = await p.textContent('#foodWeight');
   check('plateau while cutting → kind message, steps offered first', /paused/.test(ci) && /more steps a day/.test(await p.textContent('#foodWeight [data-choice]')), ci.slice(0, 160));
+  // A note on the check-in (js/weeknote.js): "Travelling" holds the targets and says so in one line.
+  check('check-in note: reasons offered on check-in day', /Note for this week/.test(ci) && /Travelling/.test(ci) && /Family event \/ shaadi/.test(ci));
+  await p.click('#foodWeight [data-wnote=travel]'); await p.waitForTimeout(100);
+  { const held = await p.textContent('#foodWeight');
+    check('travelling week: targets kept, one plain line, only "keep"', /This week was marked travelling, so the app kept your targets the same\./.test(held) && (await p.$$('#foodWeight [data-choice]')).length === 1, held.match(/An unusual week.{0,140}/)?.[0]); }
+  await p.fill('#wkNoteText', 'Lahore for a wedding'); await p.press('#wkNoteText', 'Enter'); await p.$eval('#wkNoteText', el => el.dispatchEvent(new Event('change', { bubbles: true }))); await p.waitForTimeout(100);
+  check('note text is saved for the coach', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).food.adapt.note?.text === 'Lahore for a wedding'));
+  await p.click('#foodWeight [data-wnote=travel]'); await p.waitForTimeout(100);
+  check('reason removed: the normal check-in is back', /paused/.test(await p.textContent('#foodWeight')));
   const tk = async () => +(await p.textContent('#tSummary')).match(/([\d,]+) kcal/)[1].replace(/,/g, '');
   const kcalBefore = await tk();
   await p.click('#foodWeight [data-choice=kcal]');
@@ -605,7 +659,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     s.food.weights = [Date.now() - 864e5]. map(at => ({ at, kg: 80 })); localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
   const ft = await p.textContent('#foodToday');
-  check('13 weeks of cutting: QK suggests a diet break', /QK suggests/.test(ft) && /diet break/.test(ft) && /13 weeks of cutting/.test(ft), ft.match(/QK suggests.{0,160}/)?.[0]);
+  check('13 weeks of cutting: the app suggests a diet break', /The app suggests/.test(ft) && /diet break/.test(ft) && /13 weeks of cutting/.test(ft), ft.match(/The app suggests.{0,160}/)?.[0]);
   check('diet breaks setting is there (QK suggests by default)', (await p.$eval('#tBreaks', el => el.value)) === 'auto');
   const cutK = await p.evaluate(async () => (await import('/js/nutrition.js')).targets(JSON.parse(localStorage.getItem('shred_qk_v1')).profile).kcal);
   await p.click('#foodToday [data-brk="start"]'); await p.waitForTimeout(250);
@@ -630,6 +684,19 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const th = await p.textContent('#chatThread');
   check('injury → "QK will reply to you himself. I\'ve forwarded your message"', /QK will reply to you himself\. I've forwarded your message to him/.test(th), th.slice(-160));
   check('chat: "my knee hurts" is remembered so QK can check on it in a few days (js/care.js)', await p.evaluate(() => (JSON.parse(localStorage.getItem('shred_qk_v1')).care?.heard || []).some(h => h.kind === 'pain' && h.key === 'knee' && h.nextAt > Date.now() + 2 * 864e5)));
+  // Offline Muhammad (assistCtx → chatFoodToday().notes): the day-tag pattern lines and this week's check-in note.
+  await p.evaluate(() => {
+    const S = window.__shred.S, D = 864e5, k = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+    window.__notesOld = { tags: S.food.dayTags, w: S.food.weights.slice(), note: S.food.adapt?.note };
+    S.food.dayTags = {}; S.food.weights = [];
+    for (let n = 30; n >= 1; n--) { if (n % 4 === 0) S.food.dayTags[k(Date.now() - n * D)] = ['late-dinner']; }
+    for (let n = 30; n >= 0; n--) { const d = new Date(Date.now() - n * D); d.setHours(7, 0, 0, 0); const prev = (S.food.dayTags[k(d.getTime() - D)] || []).includes('late-dinner'); S.food.weights.push({ at: d.getTime(), kg: 80 + (prev ? 0.6 : 0) + (n % 3) * 0.05 }); }
+    (S.food.adapt ||= {}).note = { reasons: ['travel'], text: 'Lahore for a wedding', at: Date.now() };
+  });
+  await p.fill('#chatText', 'any patterns in my tags?'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(1100);
+  { const th = await p.textContent('#chatThread');
+    check('Muhammad on the phone gives the tag patterns and the week\'s note', /patterns, not causes/.test(th) && /On late-dinner days, your next-morning weight was usually/.test(th) && /This week was marked travelling, so the app kept your targets the same\. Your note: "Lahore for a wedding"/.test(th), th.slice(-300)); }
+  await p.evaluate(() => { const S = window.__shred.S, o = window.__notesOld; S.food.dayTags = o.tags || {}; S.food.weights = o.w; if (o.note) S.food.adapt.note = o.note; else delete S.food.adapt.note; });
   await p.fill('#chatText', 'kitni roti kha sakta hoon?'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(1100);
   check('other questions get a real, warm answer (no "preview" or "once connected")', /Acha sawal hai/.test(await p.textContent('#chatThread')) && !/\(Preview\)|once your coach is connected/i.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-200));
   // Food is never logged from chat without a tap (QK, 2026-11-30: a misheard meal means wrong calories).

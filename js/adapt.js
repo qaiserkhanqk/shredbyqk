@@ -12,6 +12,7 @@
 // During rehab it never suggests eating less.
 import { weightTrend, dayKey } from './weekly.js';
 import * as N from './nutrition.js';
+import { isUnusual, holdLine, currentNote } from './weeknote.js';
 
 const DAY = 864e5;
 export const CHECKIN_DAYS = 7;
@@ -57,7 +58,7 @@ export function stepGoal(adapt = {}, avgSteps = 0) {
 
 /**
  * Read the last two to three weeks and decide what to offer.
- * o: { weights, goal: 'lose'|'maintain'|'gain', target (from targets()), adapt, avgSteps, rehab, now, signals (js/signals.js), female }
+ * o: { weights, goal: 'lose'|'maintain'|'gain', target (from targets()), adapt, avgSteps, rehab, now, signals (js/signals.js), female, note (js/weeknote.js) }
  * Returns { kind, title, message, change: { kg, days } | null, choices: [{ id, label, delta?, steps? }] }.
  */
 export function evaluate(o) {
@@ -82,6 +83,11 @@ export function evaluate(o) {
   if (Math.abs(pct) > 2) return { kind: 'check', change: { kg: r1(kg), days: 14 }, title: 'One weigh-in looks off',
     message: 'Your weigh-ins jump more than a body really changes in two weeks, so one of them is probably a typo (or pounds typed as kg). If it was the last one, delete it here; then weigh in again tomorrow morning.', choices: [{ id: 'undo', label: 'Delete my last weigh-in' }, { id: 'keep', label: 'It\'s right, keep it' }] };
   const change = { kg: r1(kg), days: 14 };
+  // The client marked this week as not normal (sick, travelling, a shaadi, injury, Ramadan, period week…: js/weeknote.js).
+  // A week like that says little about the plan, so nothing changes; the next normal week is read as usual.
+  if (o.note && isUnusual(o.note)) return { kind: 'unusual', change, title: 'An unusual week',
+    message: `${kg <= -0.05 ? `You're down ${r1(-kg)} kg over the last two weeks` : kg >= 0.05 ? `You're up ${r1(kg)} kg over the last two weeks` : 'Your weight has held steady over the last two weeks'}. ${holdLine(o.note)}`,
+    choices: [{ id: 'keep', label: 'Keep everything as it is' }] };
   // Ramadan: weight usually dips 1–1.5 kg (mostly water and less food in the gut) and comes back within weeks of Eid
   // (Sadeghirad 2014; Fernando 2019). Don't read it as progress, and never offer a cut while fasting.
   if (o.ramadan) return { kind: 'ramadan', change, title: 'Ramadan check-in',
@@ -200,8 +206,10 @@ export function applyChoice({ profile, adapt, decision, choiceId, weight, burn =
     if (before && m) profile.kcalAdjust = Math.round(Math.max(-600, Math.min(600, before.kcal - N.baseKcal(profile, m.tdee, now))));
     adapt.stepUp = { ...(adapt.stepUp || { since: now }), done: now };
   }
+  // The week's note (js/weeknote.js) goes with this check-in, so the coach and the history keep it; the next week starts clean.
+  const note = currentNote(adapt, now); delete adapt.note;
   adapt.lastAt = now;
-  (adapt.history ||= []).push({ at: now, day: dayKey(now), kind: decision.kind, choice: c.id, delta: c.delta || 0, stepGoal: adapt.stepGoal || null, kg: weight ?? null, ...(burn ? { burn } : {}), ...(c.stepUp ? { stepUp: true } : {}) });
+  (adapt.history ||= []).push({ at: now, day: dayKey(now), kind: decision.kind, choice: c.id, delta: c.delta || 0, stepGoal: adapt.stepGoal || null, kg: weight ?? null, ...(burn ? { burn } : {}), ...(c.stepUp ? { stepUp: true } : {}), ...(note ? { note } : {}) });
   if (adapt.history.length > 200) adapt.history.splice(0, adapt.history.length - 200);
   return c;
 }

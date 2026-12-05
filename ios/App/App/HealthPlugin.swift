@@ -17,6 +17,7 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "read", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveWorkout", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readWorkouts", returnType: CAPPluginReturnPromise),
     ]
     private let store = HKHealthStore()
 
@@ -37,6 +38,8 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     private func objectType(_ name: String) -> HKObjectType? {
         if name == "sleep" { return HKObjectType.categoryType(forIdentifier: .sleepAnalysis) }
+        // Outside workouts (2026-12-05): reading workouts other apps and watches saved (cricket, football, runs...).
+        if name == "workout" { return HKObjectType.workoutType() }
         return quantity(name)?.0
     }
     private func unitName(_ name: String) -> String {
@@ -149,5 +152,71 @@ extension HealthPlugin {
             let sample = HKQuantitySample(type: t, quantity: HKQuantity(unit: .kilocalorie(), doubleValue: active), start: start, end: end)
             self.store.add([sample], to: workout) { _, _ in call.resolve(["saved": true]) }
         }
+    }
+}
+
+extension HealthPlugin {
+    /// The app's names for the workout kinds it maps to muscles (js/outside.js). Anything else is "other".
+    fileprivate func activityName(_ t: HKWorkoutActivityType) -> String {
+        switch t {
+        case .cricket: return "cricket"
+        case .soccer: return "football"
+        case .americanFootball, .australianFootball, .rugby: return "rugby"
+        case .basketball, .handball, .volleyball: return "basketball"
+        case .tennis, .badminton, .squash, .racquetball, .tableTennis: return "racket"
+        case .hockey: return "hockey"
+        case .walking: return "walking"
+        case .hiking: return "hiking"
+        case .running: return "running"
+        case .cycling: return "cycling"
+        case .swimming: return "swimming"
+        case .rowing, .paddleSports: return "rowing"
+        case .elliptical: return "elliptical"
+        case .stairClimbing, .stairs, .stepTraining: return "stairs"
+        case .traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining: return "strength"
+        case .crossTraining, .highIntensityIntervalTraining, .mixedCardio, .jumpRope: return "hiit"
+        case .yoga, .pilates, .flexibility, .mindAndBody: return "yoga"
+        case .cardioDance, .socialDance: return "dance"
+        case .boxing, .kickboxing, .martialArts, .wrestling: return "combat"
+        case .climbing: return "climbing"
+        case .golf: return "golf"
+        default: return "other"
+        }
+    }
+
+    /// { days: 14 } → { workouts: [{ activity, activityRaw, start, end, mins, kcal, sourceName, bundleId, mine }] }.
+    /// "mine" marks workouts this app saved itself (same bundle id), so they are not counted twice.
+    @objc func readWorkouts(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.reject("Health data unavailable"); return }
+        let days = max(1, min(60, call.getInt("days") ?? 14))
+        let from = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date()
+        let predicate = HKQuery.predicateForSamples(withStart: from, end: Date(), options: [])
+        let own = Bundle.main.bundleIdentifier ?? ""
+        let sort = [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]
+        store.execute(HKSampleQuery(sampleType: HKObjectType.workoutType(), predicate: predicate, limit: 300, sortDescriptors: sort) { _, res, error in
+            if let error = error { call.reject(error.localizedDescription); return }
+            var rows: [[String: Any]] = []
+            for case let w as HKWorkout in res ?? [] {
+                let src = w.sourceRevision.source
+                var kcal: Double = 0
+                if #available(iOS 16.0, *) {
+                    if let t = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned), let q = w.statistics(for: t)?.sumQuantity() { kcal = q.doubleValue(for: .kilocalorie()) }
+                } else if let q = w.totalEnergyBurned { kcal = q.doubleValue(for: .kilocalorie()) }
+                let start: Double = w.startDate.timeIntervalSince1970 * 1000
+                let end: Double = w.endDate.timeIntervalSince1970 * 1000
+                var row: [String: Any] = [:]
+                row["activity"] = self.activityName(w.workoutActivityType)
+                row["activityRaw"] = Int(w.workoutActivityType.rawValue)
+                row["start"] = start
+                row["end"] = end
+                row["mins"] = w.duration / 60
+                row["kcal"] = kcal
+                row["sourceName"] = src.name
+                row["bundleId"] = src.bundleIdentifier
+                row["mine"] = src.bundleIdentifier == own
+                rows.append(row)
+            }
+            DispatchQueue.main.async { call.resolve(["workouts": rows]) }
+        })
     }
 }

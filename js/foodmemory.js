@@ -10,7 +10,7 @@
 //   - plan options are ordered by what they actually eat (amounts still hit their calories and protein exactly)
 //   - Swap: 2–3 meals they like with about the same calories (±8%) and protein (±15%)
 //   - "You usually have chai and paratha at breakfast. Log it?"
-//   - the "What QK has learned" card, where they can see and correct all of it
+//   - the "What the app has learned" card, where they can see and correct all of it
 const DAY = 864e5, HALF_LIFE = 30 * DAY;
 export const refKey = ref => (ref ? `${ref.t}:${ref.id}` : '');
 const decay = (at, now) => Math.pow(0.5, Math.max(0, now - at) / HALF_LIFE);
@@ -78,7 +78,7 @@ export function usualAt(mem, meal) {
 export function keepsSkipping(mem, min = 2.5) {
   return [...mem.skips].filter(([, n]) => n >= min).map(([id]) => { const [meal, title] = id.split('|'); return { meal, title }; });
 }
-/** What QK has learned, in plain words: favourites per meal, what they don't eat, how long it has been learning. */
+/** What the app has learned, in plain words: favourites per meal, what they don't eat, how long it has been learning. */
 export function summary(mem, meals = ['Breakfast', 'Lunch', 'Snack', 'Dinner']) {
   const fav = {};
   for (const meal of meals) {

@@ -102,7 +102,7 @@ export function weekReport(o) {
   const steps = avgSteps(o.steps || {}, keys);
   const report = { days: keys, logged: n, trained: trainDays.size, avg: A, week, target: t, goal, trend, water: { avg: waterAvg, okDays: waterOk, goal: waterGoal(kg) }, steps, wins: [], focus: [], notes: [], enough: n >= 3 };
   if (!report.enough) {
-    report.line = n ? `${n} full day${n > 1 ? 's' : ''} logged so far. Log your meals for a few more days and QK will read your week.` : 'Log your meals this week and QK will read your week for you.';
+    report.line = n ? `${n} full day${n > 1 ? 's' : ''} logged so far. Log your meals for a few more days and the app will read your week.` : 'Log your meals this week and the app will read your week for you.';
     return report;
   }
 
@@ -183,7 +183,7 @@ export function weekReport(o) {
     const real = A.kcal - trend.perWeek * 7700 / 7;
     if (Math.abs(real - t.kcal / (1 + ({ lose: -0.2, gain: 0.1 }[goal] || 0))) > 200) report.maintenance = Math.round(real / 10) * 10;
   }
-  if (report.maintenance) report.notes.push(`Going by your logs and your scale, your body seems to maintain at about ${fmt(report.maintenance)} kcal a day. QK will use this to fine-tune your target.`);
+  if (report.maintenance) report.notes.push(`Going by your logs and your scale, your body seems to maintain at about ${fmt(report.maintenance)} kcal a day. The app will use this to fine-tune your target.`);
 
   report.line = o.rehab ? 'Healing well is the goal right now. Eat to recover, and the training will follow.'
     : report.focus.length ? 'Small adds, not big cuts. Pick one of these and make it yours this week.'

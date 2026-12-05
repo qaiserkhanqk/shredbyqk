@@ -1,0 +1,173 @@
+// Weekly client summary for the coach dashboard: a few short lines per client about the last 7 days, e.g.
+// "Trained 3 of 4 planned days." "Skipped 2 leg days." "Protein under target on 5 of 6 logged days."
+// Built only from logged numbers (pure function, unit tested in tests/weekly-summary.test.mjs). Every line carries
+// the facts behind it, so the coach can tap through to the numbers. Missing data is said as missing
+// ("No food logged on 3 days"), never guessed.
+//
+// Optional inputs other features may add later are read when present and skipped when absent:
+//   checkin { note, reasons: ['sick', 'travelling', 'shaadi', …], at }   (weekly check-in note), or the nutrition
+//     check-in note { reasons: [id], labels: [text], text, at, held }   (food_week.checkin.note / .last.note)
+//   patterns [{ tag, label, outcome: 'weight'|'feel'|'sleep'|'kcal', line }]  (food_week.patterns, top 4)
+//   painFlags [{ at, ex, joint }]  or  sets with { pain | painFlag, joint } (per-exercise joint-pain flags)
+//   habitStats { per: [{ label, done, possible }], done, possible, rate, streak }  (js/habits.js habitStats)
+
+const D = 864e5;
+export const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const ms = x => (typeof x === 'number' ? x : Date.parse(x));
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const short = k => { const d = new Date(k + 'T12:00:00'); return `${WD[d.getDay()]} ${d.getDate()}`; };
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const LEGS = new Set(['Quads', 'Hamstrings', 'Glutes', 'Calves']);
+const UPPER = new Set(['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms']);
+const LOSE = new Set(['lose', 'lean']), GAIN = new Set(['muscle', 'mass', 'physique', 'powerbuild', 'glutes']), KEEP = new Set(['recomp']);
+const LEVEL_WEIGHT = { bad: 3, warn: 1, info: 0, good: 0 };
+
+/** 'legs' | 'upper' | null (mixed or unknown) for a day's exercises, by each exercise's main muscle. */
+export function dayRegion(exIds = [], muscleOf = () => null) {
+  const ms = exIds.map(muscleOf).filter(Boolean); if (!ms.length) return null;
+  const legs = ms.filter(m => LEGS.has(m)).length, up = ms.filter(m => UPPER.has(m)).length;
+  return legs / ms.length >= 0.5 ? 'legs' : up / ms.length >= 0.5 ? 'upper' : null;
+}
+
+/** How many leg / upper-body days a programme plans per week: { legs, upper, days }. */
+export function plannedRegions(program, muscleOf) {
+  if (!program?.plan?.length) return null;
+  const per = (program.days || program.plan.length) / program.plan.length, out = { legs: 0, upper: 0, days: program.days || program.plan.length };
+  for (const day of program.plan) { const r = dayRegion((day.items || []).map(it => (Array.isArray(it) ? it[0] : it?.ex)), muscleOf); if (r) out[r] += per; }
+  return out;
+}
+
+/**
+ * @param x {
+ *   name, goal, weeklyGoal, planDays: [weekday 0–6], sets: [{ at, ex, name }], muscleOf: ex → muscle,
+ *   regions: plannedRegions(...) | null, food: [{ at: 'YYYY-MM-DD', kcal, protein }], target: { kcal, protein } | null,
+ *   weightPerWeek, signals: { sleepH, rough, mornings } | null, sleep: { avg7, n7, avg28, n28 } | null (profiles.sleep), care: { pain: [], rough7 } | null, lastSeen,
+ *   checkin, painFlags, habitStats, patterns: [{ tag, label, outcome, line }]
+ * }
+ * @returns { name, lines: [{ id, level, text, facts: [[label, value]] }], score, headline }
+ */
+export function weeklySummary(x = {}, { now = Date.now() } = {}) {
+  const lines = [], add = (id, level, text, facts = []) => lines.push({ id, level, text, facts });
+  const keys = Array.from({ length: 7 }, (_, i) => dayKey(now - (6 - i) * D)), todayK = keys[6], inWeek = k => keys.includes(k);
+  const sets = (x.sets || []).map(s => ({ ...s, at: ms(s.at) })).filter(s => Number.isFinite(s.at) && inWeek(dayKey(s.at)));
+  const byDay = {}; for (const s of sets) (byDay[dayKey(s.at)] ||= []).push(s);
+  const trained = keys.filter(k => byDay[k]);
+
+  // 1. Training days: planned weekdays in the last 7 days (today only once trained, the day isn't over), else the weekly goal.
+  const planDays = (x.planDays || []).filter(d => d >= 0 && d <= 6);
+  let planned, plannedKeys = null;
+  if (planDays.length) { plannedKeys = keys.filter(k => planDays.includes(new Date(k + 'T12:00:00').getDay()) && (k !== todayK || byDay[k])); planned = plannedKeys.length; }
+  else planned = x.weeklyGoal || null;
+  const tFacts = [['Days trained', trained.length ? trained.map(short).join(', ') : 'none'], ['Sets logged', String(sets.length)]];
+  if (plannedKeys) tFacts.unshift(['Planned days', plannedKeys.length ? plannedKeys.map(short).join(', ') : 'none so far']);
+  else if (planned) tFacts.unshift(['Weekly goal', `${planned} days`]);
+  if (planned) {
+    const missed = plannedKeys ? plannedKeys.filter(k => !byDay[k]) : [];
+    if (missed.length) tFacts.push(['Planned days missed', missed.map(short).join(', ')]);
+    add('training', trained.length >= planned ? 'good' : trained.length >= planned - 1 ? 'warn' : 'bad', `Trained ${trained.length} of ${planned} planned days.`, tFacts);
+  } else if (plannedKeys) add('training', 'info', `Trained ${plural(trained.length, 'day')}; no planned day has passed yet.`, tFacts);
+  else add('training', trained.length ? 'info' : 'warn', trained.length ? `Trained ${plural(trained.length, 'day')}.` : 'No training logged.', tFacts);
+
+  // 2. Leg / upper-body days skipped, against the programme (scaled to the planned days in this window).
+  if (x.regions && x.muscleOf && planned && trained.length) { // nothing trained: the training line already says it
+    const scale = planned / (x.regions.days || planned);
+    for (const r of ['legs', 'upper']) {
+      const want = Math.round(x.regions[r] * scale); if (!want) continue;
+      const doneK = trained.filter(k => dayRegion(byDay[k].map(s => s.ex), x.muscleOf) === r), skipped = want - doneK.length;
+      if (skipped > 0) add(`skip-${r}`, 'warn', `Skipped ${plural(skipped, r === 'legs' ? 'leg day' : 'upper-body day')}.`, [[`${r === 'legs' ? 'Leg' : 'Upper-body'} days planned`, String(want)], ['Done', doneK.length ? doneK.map(short).join(', ') : 'none']]);
+    }
+  }
+
+  // 3. Joint-pain flags (from sets or a separate list) and sore areas the client marked.
+  const flags = [...(x.painFlags || []).filter(f => Number.isFinite(ms(f.at)) && inWeek(dayKey(ms(f.at)))), ...sets.filter(s => s.pain || s.painFlag).map(s => ({ at: s.at, ex: s.name || s.ex, joint: s.joint || s.pain }))]
+    .map(f => ({ ...f, at: ms(f.at) })).filter(f => Number.isFinite(f.at) && inWeek(dayKey(f.at))).sort((a, b) => a.at - b.at);
+  if (flags.length) {
+    const what = [...new Set(flags.map(f => [typeof f.joint === 'string' ? f.joint : '', f.ex ? `(${f.ex})` : ''].filter(Boolean).join(' ')).filter(Boolean))];
+    add('pain', 'bad', `Pain flagged ${plural(flags.length, 'time')}${what.length ? `: ${what.slice(0, 3).join(', ')}` : ''}.`, flags.slice(0, 8).map(f => [short(dayKey(f.at)), [f.joint, f.ex].filter(v => typeof v === 'string').join(' · ') || 'flagged']));
+  }
+  if (x.care?.pain?.length) add('sore', 'warn', `Marked sore: ${x.care.pain.join(', ')}.`, [['Sore areas', x.care.pain.join(', ')]]);
+
+  // 4. Food: days logged, protein and calories against target.
+  const food = (x.food || []).map(f => ({ ...f, k: typeof f.at === 'string' ? f.at.slice(0, 10) : dayKey(f.at) })).filter(f => inWeek(f.k) && f.kcal > 0);
+  const logged = new Set(food.map(f => f.k)), notLogged = keys.filter(k => !logged.has(k));
+  if (!logged.size) add('food', 'warn', 'No food logged this week.', [['Days with food logged', '0 of 7']]);
+  else {
+    if (notLogged.length) add('food', notLogged.length >= 3 ? 'warn' : 'info', `No food logged on ${plural(notLogged.length, 'day')}.`, [['Days logged', `${logged.size} of 7`], ['Not logged', notLogged.map(short).join(', ')]]);
+    const days = keys.filter(k => logged.has(k)).map(k => ({ k, kcal: food.filter(f => f.k === k).reduce((a, f) => a + (+f.kcal || 0), 0), protein: food.filter(f => f.k === k).reduce((a, f) => a + (+f.protein || 0), 0) }));
+    const tp = x.target?.protein, tk = x.target?.kcal;
+    if (tp) {
+      const under = days.filter(d => d.protein < tp * 0.9);
+      add('protein', under.length === 0 ? 'good' : under.length / days.length > 0.5 ? 'warn' : 'info',
+        under.length ? `Protein under target on ${under.length} of ${plural(days.length, 'logged day')}.` : `Protein on target on all ${plural(days.length, 'logged day')}.`,
+        [['Target', `${Math.round(tp)} g (under = below ${Math.round(tp * 0.9)} g)`], ...days.map(d => [short(d.k), `${Math.round(d.protein)} g`])]);
+    } else add('protein', 'info', 'No protein target set yet.', [['Average protein', `${Math.round(days.reduce((a, d) => a + d.protein, 0) / days.length)} g a day`]]);
+    if (tk) {
+      const within = days.filter(d => Math.abs(d.kcal - tk) <= tk * 0.1);
+      add('kcal', within.length / days.length >= 0.7 ? 'good' : 'info', `Calories within 10% of target on ${within.length} of ${plural(days.length, 'logged day')}.`,
+        [['Target', `${Math.round(tk)} kcal`], ...days.map(d => [short(d.k), `${Math.round(d.kcal)} kcal`])]);
+    }
+  }
+
+  // 5. Weight trend against the goal.
+  const w = x.weightPerWeek, wTxt = v => `${v > 0 ? '+' : ''}${v} kg/week`;
+  if (w == null || !Number.isFinite(+w)) add('weight', 'info', 'No weight trend yet (not enough weigh-ins).', [['Weight trend', 'not enough weigh-ins']]);
+  else {
+    const g = x.goal, f = [['Weight trend', wTxt(w)], ['Goal', g || 'not set']];
+    if (LOSE.has(g)) {
+      if (w <= -0.1 && w >= -1) add('weight', 'good', `Weight trend on track for fat loss (${wTxt(w)}).`, [...f, ['On track', '-0.1 to -1.0 kg/week']]);
+      else if (w < -1) add('weight', 'warn', `Weight dropping faster than 1 kg a week (${wTxt(w)}).`, [...f, ['On track', '-0.1 to -1.0 kg/week']]);
+      else add('weight', 'warn', `Weight not going down (${wTxt(w)}); the goal is fat loss.`, [...f, ['On track', '-0.1 to -1.0 kg/week']]);
+    } else if (GAIN.has(g)) {
+      if (w >= 0 && w <= 0.5) add('weight', 'good', `Weight trend on track for building (${wTxt(w)}).`, [...f, ['On track', '0 to +0.5 kg/week']]);
+      else add('weight', 'warn', `Weight ${w < 0 ? 'going down' : 'rising faster than 0.5 kg a week'} (${wTxt(w)}); the goal is to build.`, [...f, ['On track', '0 to +0.5 kg/week']]);
+    } else if (KEEP.has(g)) add('weight', Math.abs(w) <= 0.3 ? 'good' : 'info', `Weight ${Math.abs(w) <= 0.3 ? 'steady' : 'changing'} (${wTxt(w)}).`, [...f, ['Steady', '-0.3 to +0.3 kg/week']]);
+    else add('weight', 'info', `Weight trend ${wTxt(w)}.`, f);
+  }
+
+  // 6. Sleep and mornings (from the client's morning check-ins).
+  const sg = x.signals;
+  if (sg?.sleepH != null) add('sleep', sg.sleepH < 7 ? 'warn' : 'good', `Sleep averaged ${sg.sleepH} h${sg.sleepH < 7 ? ' (under 7 h)' : ''}.`, [['Average sleep', `${sg.sleepH} h`], ['Morning check-ins', String(sg.mornings ?? '–')]]);
+  // Less or more than usual: this week's average against the last 4 weeks, only with 4+ nights in both and a 30+ minute gap.
+  const sb = x.sleep;
+  if (sb && sb.n7 >= 4 && sb.n28 >= 4 && sb.avg7 != null && sb.avg28 != null) {
+    const gap = (sb.avg7 - sb.avg28) * 60, h1 = v => Math.round(v * 10) / 10;
+    if (Math.abs(gap) >= 30 - 1e-9) add('sleep-usual', gap < 0 ? 'warn' : 'info', `Slept ${gap < 0 ? 'less' : 'more'} than usual: ${h1(sb.avg7)} h a night vs ${h1(sb.avg28)} h over 4 weeks.`,
+      [['Last 7 days', `${h1(sb.avg7)} h (${plural(sb.n7, 'night')})`], ['Last 28 days', `${h1(sb.avg28)} h (${plural(sb.n28, 'night')})`], ['Difference', `${Math.round(Math.abs(gap))} min a night`]]);
+  }
+  const rough = Math.max(sg?.rough || 0, x.care?.rough7 || 0);
+  if (rough >= 2) add('rough', 'warn', `${plural(rough, 'rough day')} this week.`, [['Rough mornings', String(sg?.rough ?? 0) + (sg?.mornings ? ` of ${sg.mornings}` : '')], ['Rough or easy check-ins', String(x.care?.rough7 ?? 0)]]);
+  if (sg?.sleepH == null && !rough) add('sleep', 'info', 'No sleep logged.', [['Morning check-ins', '0']]);
+
+  // 7. Habits QK assigned.
+  const hs = x.habitStats;
+  if (hs?.possible) add('habits', hs.rate >= 80 ? 'good' : hs.rate >= 50 ? 'info' : 'warn', `Habits done ${hs.done} of ${hs.possible} (${hs.rate}%)${hs.streak >= 2 ? `, ${hs.streak}-day streak` : ''}.`,
+    hs.per.map(h => [h.label, `${h.done} of ${h.possible}`]));
+
+  // 8. The client's weekly check-in note (their own words and chosen reasons). Two shapes are read:
+  //    { note: text, reasons: [ids] } and the nutrition check-in note { labels: [text], reasons: [ids], text, held }.
+  const ci = x.checkin;
+  const ciLabels = ci ? (ci.labels?.length ? ci.labels : ci.reasons || []).map(r => String(r).slice(0, 30)).filter(r => r && r !== 'period') : [];
+  const ciText = ci ? String(ci.text || ci.note || '').slice(0, 200) : '';
+  if (ci && (ciText || ciLabels.length) && (!ci.at || inWeek(dayKey(ms(ci.at))))) {
+    if (ciLabels.length) add('checkin', 'info', `Week marked: ${ciLabels.join(', ')}${ci.held ? ' — targets held' : ''}.`,
+      [['Reasons', ciLabels.join(', ')], ...(ci.held ? [['Check-in', 'targets held for this week']] : []), ...(ciText ? [['Note', ciText]] : [])]);
+    else add('checkin', 'info', `Check-in note: “${ciText}”.`, [['Note', ciText]]);
+  }
+
+  // 8b. Food patterns the app found in their own logs (top few): the count here, each pattern's line in the detail.
+  const pats = (x.patterns || []).filter(pt => pt && (pt.line || pt.label)).slice(0, 4);
+  if (pats.length) add('patterns', 'info', `${plural(pats.length, 'food pattern')} found in their logs.`, pats.map(pt => [String(pt.label || pt.tag || 'Pattern').slice(0, 40), String(pt.line || '').slice(0, 160) + (pt.outcome ? ` (${pt.outcome})` : '')]));
+
+  // 9. Gone quiet.
+  const last = x.lastSeen == null ? null : ms(x.lastSeen);
+  if (last == null) add('seen', 'bad', 'Has not opened the app yet.', [['Last opened', 'never']]);
+  else { const away = Math.floor((now - last) / D); if (away >= 3) add('seen', 'bad', `Hasn't opened the app in ${away} days.`, [['Last opened', dayKey(last)]]); }
+
+  const score = lines.reduce((a, l) => a + LEVEL_WEIGHT[l.level], 0) + ((ci?.reasons || []).includes('sick') ? 1 : 0);
+  const order = { bad: 0, warn: 1, info: 2, good: 3 };
+  const headline = [...lines].sort((a, b) => order[a.level] - order[b.level]).slice(0, 3).map(l => l.text).join(' ');
+  return { id: x.id, name: x.name || 'Client', lines, score, headline };
+}
+
+/** Clients needing attention first (highest score), then by name. */
+export const rankSummaries = list => [...list].sort((a, b) => b.score - a.score || String(a.name).localeCompare(String(b.name)));

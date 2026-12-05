@@ -1,5 +1,5 @@
 // Workout list rows and the month lock (js/worklog.js). Run: node tests/worklog.test.mjs
-import { exerciseRows, previousSets, todaySets, progress, volume, lockState, reasonAction, BLOCK_DAYS, farOff, nextType } from '../js/worklog.js';
+import { exerciseRows, previousSets, todaySets, progress, volume, lockState, reasonAction, BLOCK_DAYS, farOff, nextType, overrideHolds } from '../js/worklog.js';
 
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
 const now = new Date(2026, 11, 4, 18, 0).getTime(), H = 36e5, D = 864e5;
@@ -66,5 +66,16 @@ check('a warm-up row is left out of today\'s volume', volume([{ rows: [{ done: t
   const ss = [{ ex: 'squat', at: T, kg: 40, reps: 8, type: 'W' }, { ex: 'squat', at: T + 6e4, kg: 100, reps: 5 }];
   const r = exerciseRows(ss, 'squat', { sets: 3, kg: 100, reps: 5 }, { extra: 3, now: T + 1e5, types: { 1: 'W', 2: 'W', 3: 'W' } }).rows;
   check('warm-ups fill W rows, working sets fill working rows, in any tick order', r[0].done && r[0].type === 'W' && !r[1].done && r[1].type === 'W' && !r[2].done && r[3].done && r[3].kg === 100 && !r[4].done && r[4].kg === 100, JSON.stringify(r.map(x => [x.done, x.type, x.kg]))); }
+// Regression (2026-12-05): a working weight set today holds through today's warm-ups and sets; older days at 80 kg
+// must not take over. It ends once a working set is logged on a later day.
+{ const T = new Date(2026, 11, 5, 18, 0).getTime(), o = { kg: 100, at: T - 2 * H };
+  const old = [0, 1, 2].map(i => ({ ex: 'squat', at: T - 4 * D + i * 6e4, kg: 80, reps: 5 }));
+  const warm = [40, 60, 80].map((kg, i) => ({ ex: 'squat', at: T - H + i * 6e4, kg, reps: 5, type: 'W' }));
+  check('a weight set today holds after today\'s warm-ups (not back to 80 kg)', overrideHolds(o, [...old, ...warm], 'squat', T));
+  check('…and after today\'s own working sets', overrideHolds(o, [...old, ...warm, { ex: 'squat', at: T - 30 * 6e4, kg: 100, reps: 5 }], 'squat', T));
+  check('…but not once a working set is logged on a later day', !overrideHolds(o, [...old, { ex: 'squat', at: T, kg: 100, reps: 5 }], 'squat', T + D));
+  check('…a warm-up on a later day does not end it', overrideHolds(o, [...old, { ex: 'squat', at: T + D - H, kg: 40, reps: 8, type: 'W' }], 'squat', T + D));
+  check('…a weight set before the last session has ended', !overrideHolds({ kg: 100, at: T - 5 * D }, old, 'squat', T));
+  check('…no weight set: nothing holds', !overrideHolds(null, old, 'squat', T)); }
 console.log(fails ? `worklog: ${fails} FAILED` : 'worklog: all pass');
 process.exitCode = fails ? 1 : 0;
