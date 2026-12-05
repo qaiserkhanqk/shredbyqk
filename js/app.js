@@ -573,7 +573,7 @@ function readyToday() {
   if (S.checkin?.day === todayKey()) return S.checkin.r;
   const c = (S.readiness || []).find(x => dayKey(x.at) === dayKey(Date.now())); if (!c) return null;
   const lvl = recommendToday({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads || [] }).level, a = MORNING[lvl];
-  return a ? { ...personal.readiness(a), note: lvl === 'recover' ? 'Your morning check says recover. QK made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.' : 'Your morning check says go lighter: 5% off every lift and one set fewer on the extras. Main lifts keep all their sets.' } : null;
+  return a ? { ...personal.readiness(a), note: lvl === 'recover' ? 'Your morning check says recover. The app made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.' : 'Your morning check says go lighter: 5% off every lift and one set fewer on the extras. Main lifts keep all their sets.' } : null;
 }
 // Everything that changes today's load: how they feel, coming back from a break, Ramadan, how the last workouts felt.
 function todayAdjust() {
@@ -586,7 +586,7 @@ function adjustKg(id, kg, cls) {
   let k = kg * (r?.load || 1);
   if (r && r.load < 1) notes.push(r.note);
   const back = memory.returningAreas(S.profile);
-  if (back.length && personal.hurts(LIB, id, back)) { k *= 0.8; notes.push('Back after your sore spot: 80% for two weeks, then QK builds up again.'); }
+  if (back.length && personal.hurts(LIB, id, back)) { k *= 0.8; notes.push('Back after your sore spot: 80% for two weeks, then the app builds up again.'); }
   k = prog.roundLoad(k, cls, unit(), !!S.profile.micro);
   const cap = personal.capLoad(LIB, id, k, S.profile.maxKg);
   if (cap) { k = cap.kg; notes.push(cap.note); }
@@ -659,7 +659,7 @@ function renderBloodDue() {
     <p class="small" style="margin:0">Had your blood work done again? Add the new report and QK shows what changed.</p>
     <div class="row" style="gap:8px"><button type="button" class="cta" data-blooddue="go">Upload new report</button><button type="button" class="ghost" data-blooddue="later">Not yet</button></div>`;
   box.onclick = e => { const b = e.target.closest('[data-blooddue]'); if (!b) return;
-    if (b.dataset.blooddue === 'later') { (S.longevity ||= {}).bloodSnooze = Date.now() + 7 * 864e5; persist(); box.hidden = true; return toast('QK will ask again next week.'); }
+    if (b.dataset.blooddue === 'later') { (S.longevity ||= {}).bloodSnooze = Date.now() + 7 * 864e5; persist(); box.hidden = true; return toast('The app will ask again next week.'); }
     tab('longevity'); setTimeout(() => document.querySelector('[data-lgbscan]')?.scrollIntoView({ block: 'center' }), 200); };
 }
 function renderToday() {
@@ -1953,17 +1953,17 @@ function showRx(k) {
     const bw = it && personal.bwTarget(S.sessions, k, sec ? { sets: it[1], secs: +sec[1] } : programScheme(k));
     $('#rxBox').hidden = !inPlan(k) && !bw;
     $('#rxPlates').hidden = true; $('#rxEdit').hidden = true; $('#rxWarm').hidden = true;
-    if (bw) { $('#rxEyebrow').textContent = 'QK\'s target today'; $('#rxLine').textContent = bw.line; $('#rxWhy').textContent = bw.why; }
+    if (bw) { $('#rxEyebrow').textContent = 'Today\'s target'; $('#rxLine').textContent = bw.line; $('#rxWhy').textContent = bw.why; }
     else if (inPlan(k)) { $('#rxLine').textContent = LIB[k].name; $('#rxWhy').textContent = 'Part of your program. Not for you? Swap it.'; $('#rxEyebrow').textContent = 'In your program'; }
     return;
   }
   $('#rxEdit').hidden = false;
   const r = rxFor(k); curRx = r;
   $('#rxBox').hidden = false; $('#rxBox').classList.toggle('lightwk', r?.action === 'light');
-  $('#rxEyebrow').textContent = r?.action === 'light' ? 'Light week' : 'QK\'s target today';
+  $('#rxEyebrow').textContent = r?.action === 'light' ? 'Light week' : 'Today\'s target';
   const sc = programScheme(k);
   $('#rxLine').textContent = r ? rxLine(r) : sc ? `First time: ${sc.sets} × ${sc.lo === sc.hi ? sc.lo : sc.lo + '–' + sc.hi}, pick a weight you can do with good form` : 'First time: pick a weight you can lift 8 times with good form';
-  $('#rxWhy').textContent = r ? r.why : 'Log the weight after your set and QK plans the next one from how it went.';
+  $('#rxWhy').textContent = r ? r.why : 'Log the weight after your set and the app plans the next one from how it went.';
   const pl = r && cls.startsWith('big') ? prog.plates(r.kg, unit()) : null;
   $('#rxPlates').hidden = !pl; $('#rxPlates').textContent = pl ? pl.text : '';
   const wu = r && !setsToday(k) ? warm.warmupSets(LIB[k], r.kg, unit()) : [];
@@ -1975,7 +1975,7 @@ $('#rxEdit').onclick = () => { $('#rxEditWrap').hidden = !$('#rxEditWrap').hidde
 $('#rxSave').onclick = () => {
   const v = parseFloat($('#rxKg').value); if (!(v > 0) || !exKey) return;
   const P = (S.prog ||= {}); P.override ||= {}; P.override[exKey] = { kg: prog.fromUnit(v, unit()), at: Date.now() };
-  persist(); showRx(exKey); toast('Saved. QK will build from this weight.');
+  persist(); showRx(exKey); toast('Saved. The app will build from this weight.');
 };
 // After a set: what QK will ask for next time, and why.
 function showNext() {
@@ -1983,7 +1983,7 @@ function showNext() {
   // First day on a weighted exercise: ask how many more reps were left, and set the next set from it.
   const firstDay = lastSet?.kg && prog.liftClass(item) && !S.sessions.some(s => s.ex === exKey && s.kg && new Date(s.at).toDateString() !== new Date().toDateString());
   $('#rirBox').hidden = !firstDay || !!lastSet.rir || lastSet.rir === 0;
-  $$('#rirSeg button').forEach(b => b.classList.remove('on')); $('#rirNote').textContent = 'QK sets your next set from your answer.';
+  $$('#rirSeg button').forEach(b => b.classList.remove('on')); $('#rirNote').textContent = 'The app sets your next set from your answer.';
   if (!lastSet?.kg || !prog.liftClass(item)) { box.hidden = true; return; }
   const r = prog.nextFor(item, S.sessions, { unit: unit(), scheme: programScheme(exKey), micro: !!S.profile.micro });
   if (!r) { box.hidden = true; return; }
@@ -2039,8 +2039,8 @@ function renderPlan(rows) {
   renderNews();
   const known = lifts.filter(r => r.rx), needW = lifts.some(r => r.change === 'new');
   $('#planTitle').textContent = known.length ? (newWeek ? 'New week. Your weights are set.' : 'Your weights are set') : needW ? 'Pick your starting weights' : `Today: ${programDay()?.day?.name || 'your workout'}`;
-  $('#planSummary').textContent = (brief.summary(known, { deload: deloadWeek() }) + (known.length ? ' Based on how your last session went. Just follow the numbers.' : needW ? ' Do your first set and QK plans every one after it.' : ' Tap Start workout and follow QK.')).trim();
-  if (needW && quickMode() && !known.length) { $('#planTitle').textContent = 'First week: QK finds your weights'; $('#planSummary').textContent = 'Start each new exercise light and tap how it felt. QK sets the rest of your sets from that.'; }
+  $('#planSummary').textContent = (brief.summary(known, { deload: deloadWeek() }) + (known.length ? ' Based on how your last session went. Just follow the numbers.' : needW ? ' Do your first set and the app plans every one after it.' : ' Tap Start workout and follow QK.')).trim();
+  if (needW && quickMode() && !known.length) { $('#planTitle').textContent = 'First week: the app finds your weights'; $('#planSummary').textContent = 'Start each new exercise light and tap how it felt. The app sets the rest of your sets from that.'; }
   const dItems = dayItems() || [], lab = Object.fromEntries(SS.labels(dItems).map((l, i) => [dItems[i][0], l]));
   const raw = dayItemsRaw(), cap = capToday();
   $('#planTime').hidden = !raw;
@@ -2055,7 +2055,7 @@ function renderPlan(rows) {
     $('#planCut').textContent = pairTxt + (cut.length ? 'Trimmed: ' + cut.map(c => c.to ? `${LIB[c.id]?.name} ${c.from}→${c.to} sets` : `skipped ${LIB[c.id]?.name}`).join(', ') + '. Main lifts stay.' : ft.paired ? 'Same sets, less waiting.' : '');
   }
   const firstWeek = r => r.change === 'new' && quickMode();
-  $('#planRows').innerHTML = lifts.map((r, i) => `<button type="button" class="plan-row ${r.change} ${i >= 4 && !planAll ? 'more' : ''}" data-train="${r.id}"><b>${lab[r.id] ? `<span class="ss">${lab[r.id]}</span> ` : ''}${esc(r.name)}</b><span class="tgt">${esc(firstWeek(r) ? r.line.replace('pick weight', 'QK finds it') : r.line)}</span>${r.change === 'new' || r.change === 'none' ? '' : `<span class="why">${esc(r.why)}</span>`}<span class="chg">${esc(r.tag || '')}</span>${platesFor(r)}</button>`).join('')
+  $('#planRows').innerHTML = lifts.map((r, i) => `<button type="button" class="plan-row ${r.change} ${i >= 4 && !planAll ? 'more' : ''}" data-train="${r.id}"><b>${lab[r.id] ? `<span class="ss">${lab[r.id]}</span> ` : ''}${esc(r.name)}</b><span class="tgt">${esc(firstWeek(r) ? r.line.replace('pick weight', 'the app finds it') : r.line)}</span>${r.change === 'new' || r.change === 'none' ? '' : `<span class="why">${esc(r.why)}</span>`}<span class="chg">${esc(r.tag || '')}</span>${platesFor(r)}</button>`).join('')
     + (lifts.length > 4 && !planAll ? `<button type="button" class="linkbtn" id="planAllBtn">Show all ${lifts.length} exercises</button>` : '');
 }
 const platesFor = r => { const pl = r.rx && r.rx.cls?.startsWith('big') ? prog.plates(r.rx.kg, unit()) : null; return pl ? `<span class="plates">${esc(pl.text)}</span>` : ''; };
@@ -2102,7 +2102,7 @@ function askReadiness(then) {
     const done = personal.READY_Q.every(q => a[q.key]), r = done ? personal.readiness(a, hrToday()) : null;
     openSheet(`<div><span class="eyebrow">Before you train</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">How are you today?</h2></div>
       ${personal.READY_Q.map(q => `<div class="rq"><span class="small">${esc(q.label)}</span><div class="seg">${q.opts.map(([v, l]) => `<button type="button" data-rq="${q.key}:${v}" class="${a[q.key] === v ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>`).join('')}
-      ${r ? `<p class="ready-note ${r.level}">${esc(r.note)}</p>` : '<p class="muted small" style="margin:0">QK adjusts today\'s weights to how you feel.</p>'}
+      ${r ? `<p class="ready-note ${r.level}">${esc(r.note)}</p>` : '<p class="muted small" style="margin:0">The app adjusts today\'s weights to how you feel.</p>'}
       <div class="btn-row"><button class="ghost" type="button" id="rqSkip">Skip</button>${r?.level === 'rest' ? '<button class="ghost" type="button" id="rqRecover">Recovery session instead</button>' : ''}<button class="cta" type="button" id="rqGo" ${r ? '' : 'disabled'}>${r ? 'Start workout' : 'Answer all three'}</button></div>`);
     $('#rsheetBody').onclick = e => {
       const b = e.target.closest('[data-rq]'); if (b) { const [k, v] = b.dataset.rq.split(':'); a[k] = v; draw(); return; }
@@ -2146,7 +2146,7 @@ function drawOvReady() {
   const box = $('#ovReady'); if (!box) return;
   box.hidden = !ovReady; if (!ovReady) return;
   const a = ovReady, done = personal.READY_Q.every(q => a[q.key]), r = done ? personal.readiness(a, hrToday()) : null;
-  box.innerHTML = `<div><b>How are you today?</b> <span class="muted small">Optional. QK adjusts today's weights.</span></div>
+  box.innerHTML = `<div><b>How are you today?</b> <span class="muted small">Optional. The app adjusts today's weights.</span></div>
     ${personal.READY_Q.map(q => `<div class="rq"><span class="small">${esc(q.label)}</span><div class="seg">${q.opts.map(([v, l]) => `<button type="button" data-rq="${q.key}:${v}" class="${a[q.key] === v ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>`).join('')}
     ${r ? `<p class="ready-note ${r.level}" style="margin:0">${esc(r.note)}</p>${r.level === 'rest' ? '<button class="ghost" type="button" id="rqRecover">Recovery session instead</button>' : ''}` : ''}`;
 }
@@ -2245,7 +2245,7 @@ $('#remindNotify').onclick = async () => {
   const p = await Notification.requestPermission();
   S.profile.remind = p === 'granted'; persist();
   if (p === 'granted' && cloud?.signedIn) enablePush(cloud).catch(() => {}); // also when the app is closed
-  toast(p === 'granted' ? 'Done. QK will remind you on training days.' : 'Notifications are off. The calendar reminders still work.');
+  toast(p === 'granted' ? 'Done. The app will remind you on training days.' : 'Notifications are off. The calendar reminders still work.');
   checkReminder();
 };
 // When the app is open on a training day and it's nearly time, show today's plan as a notification.
@@ -2860,7 +2860,7 @@ function renderHero() {
   if (!p) {
     const recId = homeProgram(S.profile.trainPlace) || (S.profile.goal ? pickProgram(S.profile.goal) : null), rec = recId && programById(recId);
     box.innerHTML = `<div class="hero-prog pick"><span class="eyebrow">How it works</span><h2 class="display h2">Your programme is ready</h2>
-      <p>Built from your goal and where you train. QK plans every session and every weight. Each month you get a fresh block of the same type.</p>
+      <p>Built from your goal and where you train. The app plans every session and every weight. Each month you get a fresh block of the same type.</p>
       ${rec ? `<button type="button" class="hero-rec" data-prog="${rec.id}"><span class="eyebrow">Your programme</span><b>${esc(rec.name)}</b><span>${esc(rec.tagline)}</span></button>` : ''}</div>`;
     return;
   }
@@ -2906,7 +2906,7 @@ function showDay(i) {
       <button type="button" class="linkbtn" data-daygo="${(i + n - 1) % n}" aria-label="Previous session">‹ Previous</button>
       <button type="button" class="linkbtn" data-daygo="${(i + 1) % n}" aria-label="Next session">Next ›</button></span></div>
     <div><span class="eyebrow">${esc(p.name)} · session ${i + 1} of ${n}${when ? ` · ${when}` : ''}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(dd.name)}</h2></div>
-    <p class="muted small" style="margin:0">${esc(dd.focus)} · about ${warm.dayMinutes(dd.items, warmCount(dd.items))} min. QK picks every weight.</p>
+    <p class="muted small" style="margin:0">${esc(dd.focus)} · about ${warm.dayMinutes(dd.items, warmCount(dd.items))} min. The app picks every weight.</p>
     ${logged ? `<div class="prog-day"><span class="eyebrow">What you did</span><ol>${logged}</ol></div>` : ''}
     <div class="prog-day"><ol>${dd.items.map((it, ix) => `<li>${lb[ix] ? `<span class="ss">${lb[ix]}</span> ` : ''}${esc(LIB[it[0]]?.name || it[0])} <span>${it[1]} × ${esc(it[2])}${it[3] ? ` · rest ${it[3] < 120 ? it[3] + ' s' : it[3] / 60 + ' min'}` : ''}</span>${it[4] ? `<br><span class="muted small">${esc(it[4])}</span>` : ''}</li>`).join('')}</ol></div>
     ${actions}`);
@@ -3001,10 +3001,10 @@ function showProgram(id) {
   const flex = freq.canAdapt(base), n = flex ? (on ? S.program.days || base.days : startDays(base)) : base.days, p = daysView(base, n);
   const cuts = p.adapted?.cut || [];
   const daysHTML = flex ? `<div class="seg days-seg" role="group" aria-label="Days a week">${freq.DAY_CHOICES.map(d => `<button type="button" data-pdays="${d}" class="${d === n ? 'on' : ''}" aria-pressed="${d === n}">${d} days</button>`).join('')}</div>
-    <p class="muted small" style="margin:0" id="daysWhy">${n === base.days ? `Built for ${base.days} days a week.` : `Re-packed from ${base.days} to ${n} days a week: the same weekly sets for each muscle${cuts.length ? ` (${cuts.length} accessor${cuts.length === 1 ? 'y' : 'ies'} one or two sets lighter to keep sessions a sensible length)` : ''}.`} If your weeks show a different pattern, QK adjusts this by itself and tells you.</p>` : '';
+    <p class="muted small" style="margin:0" id="daysWhy">${n === base.days ? `Built for ${base.days} days a week.` : `Re-packed from ${base.days} to ${n} days a week: the same weekly sets for each muscle${cuts.length ? ` (${cuts.length} accessor${cuts.length === 1 ? 'y' : 'ies'} one or two sets lighter to keep sessions a sensible length)` : ''}.`} If your weeks show a different pattern, the app adjusts this by itself and tells you.</p>` : '';
   openSheet(`<div><span class="eyebrow">${esc(p.goal)} · ${esc(p.level)}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(p.name)}</h2></div>
     <p style="margin:0">${esc(progText(p))}</p>
-    <p class="muted small" style="margin:0"><b>How it works:</b> ${esc(p.method)} QK picks your weights from how each session went.</p>
+    <p class="muted small" style="margin:0"><b>How it works:</b> ${esc(p.method)} The app picks your weights from how each session went.</p>
     ${on ? '' : daysHTML}
     <p class="data small" style="margin:0">${p.days} days a week · about ${progMins(p)} min a session · ${p.weeks} weeks · about ${Math.round(weeklySets(p))} working sets a week</p>
     ${p.flag ? `<p class="ath-flag">⚠️ ${esc(p.flag)}</p>` : ''}
@@ -3053,7 +3053,7 @@ function monthLock(proceed, stopping) {
     const why = b.dataset.lockwhy, act = WL.reasonAction(why);
     (S.prog ||= {}).changeLog ||= []; S.prog.changeLog.push({ at: Date.now(), from: S.program?.id, why, act }); persist();
     $('#rsheetBody').onclick = null;
-    if (act === 'swap') { closeSheet(); return toast(why === 'pain' ? 'Keep the programme: on the day, tap "This hurts" or Swap on that exercise. QK picks one for the same muscles.' : 'Keep the programme: tap Swap on any exercise you can\'t do and QK picks one for the same muscles with your equipment.'); }
+    if (act === 'swap') { closeSheet(); return toast(why === 'pain' ? 'Keep the programme: on the day, tap "This hurts" or Swap on that exercise. the app picks one for the same muscles.' : 'Keep the programme: tap Swap on any exercise you can\'t do and the app picks one for the same muscles with your equipment.'); }
     if (act === 'ease') { closeSheet(); return toast('Keep the programme: tap Hard or Max after a set and QK lowers the weight. Answer "rough" in the check-in for a lighter day.'); }
     closeSheet(); proceed();
   };
@@ -4597,14 +4597,14 @@ $('#rsheetBody').addEventListener('click', e => {
   const p = S.profile; p.pain = [...new Set([...(p.pain || []), b.dataset.painto])]; p.painSince = { ...(p.painSince || {}), [b.dataset.painto]: p.painSince?.[b.dataset.painto] || Date.now() }; persist(); closeSheet();
   if (flow) { flow.items = (dayItems() || []).map(x => x[0]); nextInFlow(); }
   renderToday(); bindPersonal();
-  toast(`${personal.PAIN[b.dataset.painto].label}: QK works around it and checks in with you in a few days.`);
+  toast(`${personal.PAIN[b.dataset.painto].label}: the app works around it and checks in with you in a few days.`);
 });
 
 // Weak points on the Progress tab: what QK will add next month, and why.
 function renderWeak() {
   const w = personal.weakPoints(S.sessions, LIB, { plan: activeProgram()?.plan || [], have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList() });
   $('#weakTitle').textContent = w.length ? `${w.length} to work on` : 'None found';
-  $('#weakList').innerHTML = w.length ? w.map(x => `<p style="margin:0"><b>+ ${esc(LIB[x.id].name)}</b><br><span class="muted small">${esc(x.why)}</span></p>`).join('') + '<p class="muted small" style="margin:0">QK adds these to your program next month.</p>'
+  $('#weakList').innerHTML = w.length ? w.map(x => `<p style="margin:0"><b>+ ${esc(LIB[x.id].name)}</b><br><span class="muted small">${esc(x.why)}</span></p>`).join('') + '<p class="muted small" style="margin:0">The app adds these to your program next month.</p>'
     : '<p class="muted small" style="margin:0">Your lifts are moving together and your form is steady. QK checks your numbers and form every time you train.</p>';
 }
 
@@ -4718,7 +4718,7 @@ document.addEventListener('click', e => {
   } else if (kind === 'foodbreak') {
     (S.care ||= { heard: [] }).foodBreakUntil = now + 14 * 864e5; toast('Enjoy the break. QK won\'t ask about food for two weeks.');
   } else if (kind === 'labs') {
-    if (a === 'later') { (S.longevity ||= {}).bloodSnooze = now + 7 * 864e5; toast('QK will ask again next week.'); }
+    if (a === 'later') { (S.longevity ||= {}).bloodSnooze = now + 7 * 864e5; toast('The app will ask again next week.'); }
     else { tab('longevity'); setTimeout(() => document.querySelector('[data-lgbscan]')?.scrollIntoView({ block: 'center' }), 200); }
   } else if (kind === 'pause') {
     care.pause(S, now); toast('Check-ins paused for a week. Turn them off in Make it yours.');
@@ -4745,7 +4745,7 @@ $('#rsheetBody').addEventListener('click', e => {
 /** One muscle's answer after a workout; tells the lifter what it changes next time. */
 function saveMuscleFeel(muscle, v) {
   S.muscleFeel = MF.record(S.muscleFeel, muscle, v); persist();
-  if (!S.program) return toast('Got it. QK remembers how it felt.');
+  if (!S.program) return toast('Got it. The app remembers how it felt.');
   const d = MF.setAdjust(S.muscleFeel, S.program.blockStart || S.program.start || 0)[muscle] || 0, m = muscle.toLowerCase();
   toast(d > 0 ? `Next ${m} sessions: +${d} set${d > 1 ? 's' : ''} on the first ${m} exercise.` : d < 0 ? `Next ${m} sessions: ${-d} set${d < -1 ? 's' : ''} fewer, for more recovery time.` : `${muscle}: staying with the plan.`);
 }
@@ -4754,7 +4754,7 @@ function saveFeel(rating, quiet = false) {
   if (last && dayKey(last.at) === dayKey(Date.now())) last.rating = rating; else F.push({ at: Date.now(), rating });
   persist(); if (quiet) return;
   const f = memory.sessionFeel(S.feels);
-  toast(f ? f.note : 'Got it. QK remembers how each workout felt.');
+  toast(f ? f.note : 'Got it. The app remembers how each workout felt.');
 }
 function saveWorkoutNote(text) {
   const t = String(text || '').trim().slice(0, 500); if (!t) return;
@@ -4773,7 +4773,7 @@ $('#rirSeg').onclick = e => {
   const P = (S.prog ||= {}); P.override ||= {}; P.override[exKey] = { kg, at: Date.now() }; persist();
   $$('#rirSeg button').forEach(x => x.classList.toggle('on', x === b));
   const same = Math.abs(kg - lastSet.kg) < 0.01;
-  $('#rirNote').textContent = same ? `Spot on. Stay at ${prog.fmtW(kg, unit())} for the next set.` : `Next set: ${prog.fmtW(kg, unit())} for ${target} reps. QK takes it from there.`;
+  $('#rirNote').textContent = same ? `Spot on. Stay at ${prog.fmtW(kg, unit())} for the next set.` : `Next set: ${prog.fmtW(kg, unit())} for ${target} reps. The app takes it from there.`;
   say(same ? 'Spot on. Same weight next set.' : `Next set, ${prog.fmtW(kg, unit()).replace('kg', 'kilos').replace('lb', 'pounds')}.`, { priority: 'high' });
 };
 
@@ -4816,7 +4816,7 @@ function quickLog(k) {
   qlDraw();
   const known = S.prog?.override?.[k]?.known && !hist;
   $('#qlHint').textContent = ql.first ? 'First time: start light' : known ? 'From your numbers' : '';
-  $('#qlNote').textContent = ql.first ? 'Know your usual weight? Type it in. Otherwise do this light set and tap how it felt: QK sets your next set from that.' : known ? 'Worked out from the numbers you gave QK. Tap how it felt and QK fine-tunes from here.' : r ? 'Pre-filled from QK\'s plan. Change the numbers only if you did something different.' : '';
+  $('#qlNote').textContent = ql.first ? 'Know your usual weight? Type it in. Otherwise do this light set and tap how it felt: the app sets your next set from that.' : known ? 'Worked out from the numbers you gave QK. Tap how it felt and the app fine-tunes from here.' : r ? 'Pre-filled from your plan. Change the numbers only if you did something different.' : '';
   $('#setupTitle').textContent = cls || exFor(k) ? 'Log your sets' : $('#setupTitle').textContent;
 }
 function qlDraw() {
@@ -4858,9 +4858,9 @@ $('#qlFeel').addEventListener('click', e => {
     if (rir >= 4) kg = Math.max(kg, ql.kg * (newb ? 1.1 : 1.25), ql.kg + (newb ? 1 : 2) * st);
     kg = prog.roundLoad(kg, ql.cls, unit(), !!S.profile.micro);
     const P = (S.prog ||= {}); P.override ||= {}; P.override[k] = { kg, at: Date.now() + 1 }; persist();
-    note = rir >= 4 ? `Easy: try ${prog.fmtW(kg, unit())} next and tell QK again.` : Math.abs(kg - ql.kg) < 0.01 ? `Spot on: this is your working weight.` : `Your working weight: ${prog.fmtW(kg, unit())} for ${ql.target}.`;
+    note = rir >= 4 ? `Easy: try ${prog.fmtW(kg, unit())} next and tap how it felt again.` : Math.abs(kg - ql.kg) < 0.01 ? `Spot on: this is your working weight.` : `Your working weight: ${prog.fmtW(kg, unit())} for ${ql.target}.`;
     ql.kg = kg; ql.reps = ql.target; ql.first = rir >= 4;
-  } else note = { 4: 'Felt easy. If the rest feel the same, QK adds weight next time.', 2.5: 'Right where it should be.', 1: 'Hard but done. Same weight next set.', 0: 'Nothing left. If the next one is the same, drop a little.' }[rir];
+  } else note = { 4: 'Felt easy. If the rest feel the same, the app adds weight next time.', 2.5: 'Right where it should be.', 1: 'Hard but done. Same weight next set.', 0: 'Nothing left. If the next one is the same, drop a little.' }[rir];
   $('#qlNote').textContent = `Logged ✓ ${note}`;
   $('#qlHint').textContent = '';
   const done = setsToday(k), of = plannedSets(k), item = (dayItems() || []).find(x => x[0] === k), rest = item?.[3] || 90;
@@ -4962,7 +4962,7 @@ function renderWorkLog() {
   $('#wlList').innerHTML = exs.map(e => {
     const it = LIB[e.k], rest = item(e.k)?.[3] || 90, first = wlFirstTime(e.k) && !e.doneCount;
     const tools = [exFor(e.k) ? `<button type="button" class="ghost" data-wlcam="${e.k}">Form check</button>` : '', inPlan(e.k) ? `<button type="button" class="ghost" data-wlswap="${e.k}">Swap</button>` : ''].join('');
-    const note = `${first ? 'First time: start light. Tap how the first set felt and QK sets your working weight. ' : ''}${S.prefs?.restTimer === false ? `Rest ${rest} s between sets. ` : ''}`;
+    const note = `${first ? 'First time: start light. Tap how the first set felt and the app sets your working weight. ' : ''}${S.prefs?.restTimer === false ? `Rest ${rest} s between sets. ` : ''}`;
     const how = it.guide ? `<details class="fold"><summary class="muted small">How to do it</summary><p class="small" style="margin:6px 0 0">${esc(it.guide)}</p></details>` : '';
     if (CARDIO.isCardio(e.k, it)) return cardioBlock(e, it, how);
     if (!e.loggable) return `<div class="wl-ex${e.complete ? ' complete' : ''}"><div class="wl-exhead"><b>${esc(it.name)}</b><span class="muted small">${e.doneCount}/${e.planned} done</span></div>

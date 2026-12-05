@@ -29,7 +29,7 @@ export function planRows(ids, o) {
     const rx = nextFor(item, sets, { unit, light, scheme: sc, micro, pct, week }), prevKg = lastKg(sets, id);
     if (!rx) {
       const target = sc ? `${sc.sets} × ${sc.lo === sc.hi ? sc.lo : sc.lo + '–' + sc.hi}` : '3 × 8';
-      return { id, name: item.name, change: 'new', line: `${target} · pick weight`, why: 'First time: choose a weight you can do with good form. QK takes it from there.' };
+      return { id, name: item.name, change: 'new', line: `${target} · pick weight`, why: 'First time: choose a weight you can do with good form. The app takes it from there.' };
     }
     const delta = prevKg ? rx.kg - prevKg : 0;
     const change = rx.action === 'light' ? 'light' : delta > 0.01 ? 'up' : delta < -0.01 ? 'down' : rx.action === 'reps' ? 'reps' : 'same';
