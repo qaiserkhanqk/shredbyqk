@@ -218,6 +218,16 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.$eval(sq, e => e.scrollIntoView()); await shot('warmup-added');
   check('…the first working set after warm-ups keeps 100 kg (not the warm-up weight)', await rowKg(5) === '100', await rowKg(5));
   check('…and the working set stays in its own row while warm-ups 2 and 3 wait', await p.evaluate(s => { const r = n => document.querySelector(`${s} .wl-row[data-wln="${n}"]`); return !r(2).classList.contains('done') && !r(3).classList.contains('done') && r(4).classList.contains('done') && r(2).querySelector('.wl-type').textContent === 'W'; }, sq));
+  // Regression (2026-12-05): older days at 80 kg, today's working weight set to 100 kg before training. Ticking the
+  // warm-ups must not drop the working weight back to the old days' 80 kg.
+  await p.evaluate(() => { const S = window.__shred.S, t = Date.now() - 4 * 864e5; S.sessions = S.sessions.filter(x => x.ex !== 'squat');
+    for (let i = 0; i < 3; i++) S.sessions.push({ ex: 'squat', name: 'Back Squat', at: t + i * 6e4, kg: 80, reps: 5, rir: 2.5, manual: true, target: 5 });
+    (S.prog ||= {}).override = { squat: { kg: 100, at: Date.now() - 60e3 } }; const w = window.__shred.S.wl; if (w) { w.types = {}; w.edit = {}; w.extra = {}; w.warm = {}; w.next = {}; }
+    window.__shred.openWorkLog(['squat']); });
+  await p.waitForTimeout(400);
+  await tap(`${sq} [data-wlwarm]`);
+  for (const n of [1, 2, 3]) await tap(`${sq} .wl-row[data-wln="${n}"] [data-wltick]`);
+  check('…older days at 80 kg: after all three warm-ups the first working set is still 100 kg', await rowKg(4) === '100', await rowKg(4));
   await tap('#wlBack');
   // Progress photos: add one, it shows; a second pose starts empty.
   // How each muscle felt changes the sets: "Easy" twice on today's first muscle → +2 sets on its first exercise.

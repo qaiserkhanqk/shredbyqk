@@ -1933,8 +1933,8 @@ function lightWeek() {
 function rxFor(k) {
   const item = LIB[k]; if (!item) return null;
   const r = prog.nextFor(item, S.sessions, { unit: unit(), light: lightWeek(), scheme: programScheme(k), micro: !!S.profile.micro, pct: strengthPct(), week: blockWeek() });
-  const o = S.prog?.override?.[k], lastAt = Math.max(0, ...S.sessions.filter(s => s.ex === k).map(s => s.at));
-  if (o && o.at > lastAt) {
+  const o = S.prog?.override?.[k];
+  if (WL.overrideHolds(o, S.sessions, k)) { // today's warm-ups and sets don't cancel it (js/worklog.js)
     const base = r || { reps: prog.liftClass(item) === 'small' || prog.liftClass(item) === 'mid' ? prog.RANGE.lo : 8, sets: 3, mode: 'linear', cls: prog.liftClass(item) };
     return { ...base, kg: o.kg, action: 'set', why: 'Weight set by you.' };
   }
@@ -4807,7 +4807,7 @@ function quickLog(k) {
   const sc = programScheme(k), r = cls ? rxFor(k) : null, bw = !cls ? personal.bwTarget(S.sessions, k, sc) : null;
   const first = cls && !S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && new Date(s.at).toDateString() !== todayKey());
   // Later sets today: the weight just used (or QK's calibrated one) and the day's rep target, not next session's.
-  const today = S.sessions.filter(s => s.ex === k && !s.demo && new Date(s.at).toDateString() === todayKey()), last = today[today.length - 1];
+  const today = S.sessions.filter(s => s.ex === k && !s.demo && s.type !== 'W' && new Date(s.at).toDateString() === todayKey()), last = today[today.length - 1]; // warm-ups never set the working weight
   const o = S.prog?.override?.[k], kgToday = last?.kg ? (o && o.at > last.at ? o.kg : last.kg) : null;
   const target = sc?.lo ?? last?.target ?? r?.reps ?? 8;
   const hist = S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo);

@@ -17,6 +17,15 @@ export const todaySets = (sessions, k, now = Date.now()) => {
   return sessions.filter(s => s.ex === k && s.at >= t0 && !s.demo).sort((a, b) => a.at - b.at);
 };
 
+/** A weight set by hand (or by the app from a feeler set) holds until a working set is logged on a LATER day.
+ *  Today's warm-ups and today's own sets never cancel it: before 2026-12-05 any set logged after it (a warm-up
+ *  too) dropped it, and the plan fell back to older days (80 kg instead of today's 100 kg after warm-ups). */
+export function overrideHolds(o, sessions, k, now = Date.now()) {
+  if (!o || !(o.kg > 0)) return false;
+  const t0 = dayStart(now), before = sessions.filter(s => s.ex === k && !s.demo && s.type !== 'W' && s.at < t0).map(s => s.at);
+  return o.at > Math.max(0, ...before);
+}
+
 /** The last earlier day this exercise was trained: its sets, oldest first (the "Previous" column). */
 export function previousSets(sessions, k, now = Date.now()) {
   const t0 = dayStart(now), past = sessions.filter(s => s.ex === k && s.at < t0 && !s.demo && (s.reps || s.kg));
