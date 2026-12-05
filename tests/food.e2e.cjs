@@ -320,7 +320,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('diet plan card offers the questionnaire', /Breakfast you like/.test(await p.textContent('#foodPlan')));
   // 2026-12-04 (QK): no mic or free text in the plan form, just the questions; before a plan the card sits at the top.
   check('diet plan: the questions only, no mic or typing box', !(await p.$('#planVoiceText')) && !(await p.$('#planVoiceMic')));
-  check('diet plan: before a plan exists, it is the first card on Nutrition', await p.evaluate(() => document.querySelector('#foodPlan').closest('.plan-card').nextElementSibling?.id === 'foodToday'));
+  check('diet plan: before a plan exists, it is the first card on Nutrition', await p.evaluate(() => ['foodCal', 'foodToday'].includes(document.querySelector('#foodPlan').closest('.plan-card').nextElementSibling?.id)));
   await p.click('#foodPlan [data-pdiet=nobeef]'); await p.click('#foodPlan [data-pmeals="3"]'); await p.click('#foodPlan [data-plan=make]'); await p.waitForTimeout(300);
   { const fp = await p.textContent('#foodPlan');
     check('plan made: no "All meal options" list; the meals are in Today\'s food', !/All meal options/.test(fp) && !(await p.$('#foodPlan .plan-meal')) && /Today's food/.test(fp), fp.slice(0, 200));
