@@ -31,7 +31,7 @@ const QA = [
   ['why did my weight go up in ramadan?', 'ramadan', /Eid/],
   ['what is the evidence for creatine?', 'supp:creatine', /3–5 g/],
   ['why 3 mg/kg caffeine before training?', 'supp:caffeine', /3 mg per kg/],
-  ['why magnesium bisglycinate and not threonate?', 'supp:magnesium', /200–350 mg/],
+  ['why magnesium bisglycinate and not threonate?', 'supp:magnesium', /200–250 mg/],
   ['is glycine for sleep backed by science?', 'supp:glycine', /3 g/],
   ['what does theanine do, any evidence?', 'supp:theanine', /200 mg/],
   ['why is the in-season plan only one strength session?', 'inseason', /Rønnestad|fortnight/],

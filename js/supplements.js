@@ -3,16 +3,25 @@
 //   creatine      3–5 g a day of creatine monohydrate (ISSN position stand, Kreider 2017)
 //   vitamin D     1,000–2,000 IU (25–50 µg) a day; the safe upper level for adults is 4,000 IU (EFSA 2012; IOM 2011)
 //   omega-3       about 500 mg to 1 g of EPA + DHA a day when fish is eaten less than twice a week (EFSA: 250 mg minimum)
-//   magnesium     200–350 mg of elemental magnesium in the evening (350 mg is the US upper level from supplements)
+//   magnesium     200–250 mg of elemental magnesium in the evening (250 mg is the EU upper level from supplements,
+//                 350 mg the US one; the trial dose was 250 mg)
 //   protein       a 20–40 g serving when food falls short of the protein target (ISSN, Jäger 2017)
 //   B12           at least 10 µg a day or 2,000 µg once a week for vegetarians and vegans
 //   PCOS          myo-inositol 2 g twice a day (2023 International PCOS Guideline: "could be considered", limited
 //                 evidence); berberine 500 mg two or three times a day with meals has small trials for insulin resistance
 //                 but interacts with medicines, so it is "ask your doctor first", never a default
 //   caffeine      3 mg per kg about 30–60 min before training (ISSN; Norton 3–6 mg/kg, Huberman 1–3 mg/kg)
-//   magnesium     bisglycinate 200–350 mg in the evening: a small benefit for sleep, mostly in people whose diet is low in
-//                 magnesium (RCT, 250 mg, n=155, PMID 40918053); Huberman's threonate + theanine + apigenin stack did not
-//                 beat placebo in a 2026 RCT (PMID 42829807), so apigenin is left out
+//   magnesium     bisglycinate 200–250 mg in the evening: a small benefit for sleep (d≈0.2), mostly in people whose diet is
+//                 low in magnesium (RCT, 250 mg, n=155, PMID 40918053); Huberman's threonate + theanine + apigenin evening
+//                 stack did not beat placebo in a 2026 RCT (PMID 42829807), so apigenin is left out (that trial's morning
+//                 ashwagandha 600 mg + rhodiola arm did help stress and sleep)
+//   omega-3       above 1 g of EPA + DHA a day, trials found more atrial fibrillation (Gencer 2021, Circulation,
+//                 doi 10.1161/CIRCULATIONAHA.121.055654); the check notes it above 1 g and flags above 2 g
+//   creatine      3–5 g is the dose; no basis for higher "brain" doses (cognition benefit small, doi 10.3389/fnut.2024.1424972);
+//                 the check flags above 10 g a day
+//   vitamin D     2026 BMJ meta-analysis of 69 RCTs: little or no effect on falls or fractures (doi 10.1136/bmj-2025-088050),
+//                 so the copy never says it protects bones
+// (Re-checked 2026-12-05 against PubMed; Norton's and Huberman's pages were not re-opened that day.)
 //   L-theanine    200 mg for stress or sleep (small RCT, PMID 31623400); low risk
 //   glycine       3 g before bed for poor sleep (small trials); low risk
 //   ashwagandha   300–600 mg of a standardised extract for high stress (sleep SMD −0.59, PMID 34559859); liver injury and
@@ -79,7 +88,7 @@ export function guide(c = {}) {
   if ((c.trainDays || 0) >= 2 && !f.has('heart')) add('caffeine', 'Caffeine (coffee, tea or a tablet)', c.weightKg ? `About ${Math.round(c.weightKg * 3 / 10) * 10} mg (3 mg per kg)` : '3 mg per kg of body weight', '30–60 minutes before training. Not after mid-afternoon, so it doesn\'t spoil your sleep.',
     'It makes hard sessions feel easier and helps strength and endurance. A strong coffee has about 100–150 mg.', 'strong', 'Skip it if it makes you anxious or jittery.');
   // Magnesium: for poor sleep or hard training.
-  if ((c.sleepPoor || (c.trainDays || 0) >= 4) && !f.has('kidney')) add('magnesium', 'Magnesium bisglycinate (glycinate)', '200–350 mg of magnesium', '30–60 minutes before bed.',
+  if ((c.sleepPoor || (c.trainDays || 0) >= 4) && !f.has('kidney')) add('magnesium', 'Magnesium bisglycinate (glycinate)', '200–250 mg of magnesium', '30–60 minutes before bed.',
     c.sleepPoor ? 'Your check-ins show poor sleep. Magnesium may modestly help sleep, mainly if your diet is low in magnesium (nuts, seeds, beans, leafy greens).' : `You train ${c.trainDays} days a week, and hard training raises magnesium needs a little.`, 'limited', 'Glycinate is gentle on the stomach; citrate and oxide mostly loosen it. Not with kidney disease. Keep 2 hours apart from some antibiotics.');
   // Sleep and stress: low-risk options first.
   if (c.sleepPoor) add('glycine', 'Glycine', '3 g', 'Before bed.', 'For poor sleep: small trials show people fall asleep a little faster and feel less tired the next day.', 'limited');
@@ -111,16 +120,16 @@ export const TIMES = Object.freeze([
 const KNOWN = [
   { id: 'berberine', re: /berberine/i, name: 'Berberine', askFirst: true },
   { id: 'iron', re: /\biron\b|ferrous|ferric/i, name: 'Iron', ironRule: true },
-  { id: 'inositol', re: /inositol/i, name: 'Myo-inositol', unit: 'g', lo: 4, hi: 4, max: 4, used: '2 g twice a day (4 g a day)' },
-  { id: 'magnesium', re: /magnes/i, name: 'Magnesium', unit: 'mg', lo: 200, hi: 350, max: 250, used: '200–350 mg of magnesium', maxWhy: 'Upper limits for magnesium from supplements are 250 mg a day (EU) to 350 mg (US). Check the label for elemental magnesium.' },
+  { id: 'inositol', re: /inositol/i, name: 'Myo-inositol', unit: 'g', lo: 2, hi: 4, max: 4, used: '2–4 g a day, often 2 g twice a day' },
+  { id: 'magnesium', re: /magnes/i, name: 'Magnesium', unit: 'mg', lo: 200, hi: 250, max: 250, used: '200–250 mg of magnesium', maxWhy: 'Upper limits for magnesium from supplements are 250 mg a day (EU) to 350 mg (US). Check the label for elemental magnesium.' },
   { id: 'ashwagandha', re: /ashwagandha|withania|ksm-?66|sensoril/i, name: 'Ashwagandha', unit: 'mg', lo: 300, hi: 600, max: 600, used: '300–600 mg a day of a standardised extract' },
-  { id: 'creatine', re: /creatine/i, name: 'Creatine', unit: 'g', lo: 3, hi: 5, max: 5, used: '3–5 g a day' },
+  { id: 'creatine', re: /creatine/i, name: 'Creatine', unit: 'g', lo: 3, hi: 5, max: 10, used: '3–5 g a day', noExtra: true },
   { id: 'vitd', re: /vit(amin)?\.?\s*d\b|vit(amin)?\.?\s*d3|\bd3\b|cholecalciferol/i, name: 'Vitamin D3', unit: 'IU', lo: 1000, hi: 2000, max: 4000, used: '1,000–2,000 IU (25–50 µg) a day', maxWhy: '4,000 IU a day is the upper limit for adults set by health authorities. Stay under it unless your doctor tells you otherwise.' },
-  { id: 'omega3', re: /omega|fish oil|algae oil|\bepa\b|\bdha\b|cod liver/i, name: 'Omega-3 (EPA + DHA)', unit: 'mg', lo: 500, hi: 1000, max: 1000, used: '500 mg to 1 g of EPA + DHA a day', maxWhy: 'Count only the EPA + DHA on the label, not the capsule weight: a 1,000 mg fish oil capsule often has about 300 mg.' },
+  { id: 'omega3', re: /omega|fish oil|algae oil|\bepa\b|\bdha\b|cod liver/i, name: 'Omega-3 (EPA + DHA)', unit: 'mg', lo: 500, hi: 1000, max: 2000, used: '500 mg to 1 g of EPA + DHA a day', overNote: 'In trials, omega-3 supplements were linked to more atrial fibrillation (an irregular heartbeat), and the risk was higher above 1 g a day.', maxWhy: 'Count only the EPA + DHA on the label, not the capsule weight: a 1,000 mg fish oil capsule often has about 300 mg.' },
   { id: 'b12', re: /\bb[- ]?12\b|cobalamin/i, name: 'Vitamin B12', unit: 'µg', lo: 10, hi: 2000, max: 2000, used: 'at least 10 µg a day, or 2,000 µg once a week' },
   { id: 'protein', re: /whey|casein|protein|isolate/i, name: 'Protein powder', unit: 'g', lo: 20, hi: 40, max: 40, used: 'a 20–40 g serving' },
   { id: 'caffeine', re: /caffeine/i, name: 'Caffeine', unit: 'mg', perKg: [3, 6], max: 200, used: '3 mg per kg of body weight, and up to 6 mg per kg in some studies', maxWhy: 'For most healthy adults, health authorities (EFSA) see no safety concern up to 200 mg at a time and 400 mg a day.' },
-  { id: 'theanine', re: /theanine/i, name: 'L-theanine', unit: 'mg', lo: 200, hi: 200, max: 200, used: '200 mg' },
+  { id: 'theanine', re: /theanine/i, name: 'L-theanine', unit: 'mg', lo: 100, hi: 400, max: 400, used: '100–400 mg' },
   { id: 'glycine', re: /\bglycine\b/i, name: 'Glycine', unit: 'g', lo: 3, hi: 3, max: 3, used: '3 g before bed' },
 ];
 /** Which supplement in the research table a name matches, or null. */
@@ -169,7 +178,8 @@ export function check(s = {}, c = {}) {
   const d = parseDose(s.dose, k.unit);
   if (!d) return out('nodose', `${where}. Add the dose from the label to check it. The research used ${k.used}.`);
   const amt = `${n(d.amount)} ${d.unit}`;
-  if (d.amount > max) return out('above', `${amt} is above what the research used, which was ${k.used}.${studyTop ? ` Studies used up to about ${n(studyTop)} mg for your weight.` : ''} ${k.maxWhy || 'Ask QK, or your doctor or pharmacist, before staying at this dose.'}`);
+  if (d.amount > max) return out('above', `${amt} is above what the research used, which was ${k.used}.${studyTop ? ` Studies used up to about ${n(studyTop)} mg for your weight.` : ''}${k.overNote ? ' ' + k.overNote : ''} ${k.maxWhy || 'Ask QK, or your doctor or pharmacist, before staying at this dose.'}`);
+  if (k.hi != null && d.amount > k.hi) return out('ok', `${where}. ${amt} is more than most studies used (${k.used}).${k.noExtra ? ' They found no extra benefit above that.' : ''}`, k.overNote || '');
   if (lo == null) return out('nodose', `${where}. The research used ${k.used}. Add your weight in your profile to check your dose.`);
   if (d.amount < lo * 0.5 && k.id !== 'b12') return out('ok', `${where}. ${amt} is below what studies used (${k.used}). Ask QK before changing your dose.`);
   return out('ok', `${where}. ${amt} is within the range studies used (${k.used}).`);
