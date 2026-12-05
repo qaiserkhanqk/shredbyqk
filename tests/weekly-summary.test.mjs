@@ -53,13 +53,27 @@ const opt = weeklySummary({ id: 'c', name: 'Omar', weeklyGoal: 3, sets: [...legD
   checkin: { note: 'Cousin\'s shaadi all week', reasons: ['shaadi', 'travelling'], at: at(1) }, painFlags: [{ at: at(3), ex: 'Bench', joint: 'shoulder' }],
   habitStats: { per: [{ label: 'Walk 8,000 steps', done: 5, possible: 7 }, { label: 'In bed by 23:00', done: 2, possible: 7 }], done: 7, possible: 14, rate: 50, streak: 0 } }, { now });
 check('pain flags from sets and from a list: 2 times, joints named', line(opt, 'pain')?.text === 'Pain flagged 2 times: shoulder (Bench), knee (Back Squat).' && line(opt, 'pain').level === 'bad', line(opt, 'pain')?.text);
-check('check-in note shown with reasons', line(opt, 'checkin')?.text === 'Check-in: shaadi, travelling · “Cousin\'s shaadi all week”.', line(opt, 'checkin')?.text);
+check('check-in note shown with reasons, the note behind it', line(opt, 'checkin')?.text === 'Week marked: shaadi, travelling.' && line(opt, 'checkin').facts.some(([k, v]) => k === 'Note' && v === 'Cousin\'s shaadi all week'), line(opt, 'checkin')?.text);
+check('a note with no reasons is quoted', line(weeklySummary({ checkin: { note: 'Felt flat', at: at(1) }, lastSeen: now }, { now }), 'checkin')?.text === 'Check-in note: “Felt flat”.');
 check('habits: "Habits done 7 of 14 (50%)."', line(opt, 'habits')?.text === 'Habits done 7 of 14 (50%).', line(opt, 'habits')?.text);
 check('…each habit\'s count behind it', line(opt, 'habits').facts[1][1] === '2 of 7');
 check('weight goal "muscle" +0.8 → warning', line(weeklySummary({ goal: 'muscle', weightPerWeek: 0.8, lastSeen: now }, { now }), 'weight').level === 'warn');
 check('no plan days: weekly goal is the plan', line(weeklySummary({ weeklyGoal: 3, sets: legDay(1), lastSeen: now }, { now }), 'training').text === 'Trained 1 of 3 planned days.');
 check('a set from 8 days ago does not count', line(weeklySummary({ weeklyGoal: 3, sets: legDay(8), lastSeen: now }, { now }), 'training').text === 'Trained 0 of 3 planned days.');
 check('today planned but not yet trained is not counted as missed', (() => { const sat = weeklySummary({ planDays: [6], sets: [], lastSeen: now }, { now }); return line(sat, 'training').text === 'Trained 0 days; no planned day has passed yet.'; })());
+
+// Nutrition check-in note and food patterns (food_week from the nutrition work), read when present.
+import { inputFor } from '../js/coach-summary.js';
+const fw = { checkin: { last: { kind: 'unusual', day: '2026-12-04', note: { reasons: ['travel', 'period'], labels: ['travelling'], text: 'Away for work', at: new Date(at(1)).toISOString() } }, note: null },
+  patterns: [{ tag: 'late', label: 'Late dinners', outcome: 'sleep', line: 'Dinner after 10 pm on 3 nights; those nights you slept less.' }, { tag: 'out', label: 'Eating out', outcome: 'weight', line: 'Weeks with 4+ meals out: weight up.' }] };
+const nIn = inputFor({ id: 'n', name: 'Nida', food_week: fw }, { name: 'Nida', lastSeen: now }, { sets: [], food: [], checks: [] });
+const ns = weeklySummary(nIn, { now });
+check('nutrition check-in note: "Week marked: travelling — targets held."', line(ns, 'checkin')?.text === 'Week marked: travelling — targets held.', line(ns, 'checkin')?.text);
+check('…the note text and reasons behind it; "period" never shown', line(ns, 'checkin').facts.some(([k, v]) => k === 'Note' && v === 'Away for work') && !JSON.stringify(ns).includes('period'));
+check('food patterns: count on the line, each pattern line in the detail', line(ns, 'patterns')?.text === '2 food patterns found in their logs.' && line(ns, 'patterns').facts[0][0] === 'Late dinners' && /slept less/.test(line(ns, 'patterns').facts[0][1]), JSON.stringify(line(ns, 'patterns')));
+const open1 = weeklySummary(inputFor({ id: 'o', food_week: { checkin: { note: { reasons: ['sick'], labels: ['sick'], text: '', at: new Date(at(0)).toISOString() }, last: null } } }, { lastSeen: now }, { sets: [], food: [], checks: [] }), { now });
+check('week still open: "Week marked: sick." (no "held" claimed), last can be null', line(open1, 'checkin')?.text === 'Week marked: sick.', line(open1, 'checkin')?.text);
+check('no food_week at all: no check-in or pattern line', (() => { const z = weeklySummary(inputFor({ id: 'z' }, { lastSeen: now }, { sets: [], food: [], checks: [] }), { now }); return !line(z, 'checkin') && !line(z, 'patterns'); })());
 
 // Ranking: needs attention first.
 const ranked = rankSummaries([s, empty, opt, weeklySummary({ id: 'd', name: 'Ace', weeklyGoal: 1, sets: legDay(0), food: [{ at: dayKey(now), kcal: 2000, protein: 150 }], target: { protein: 140, kcal: 2000 }, weightPerWeek: 0, signals: { sleepH: 8 }, lastSeen: now }, { now })]);

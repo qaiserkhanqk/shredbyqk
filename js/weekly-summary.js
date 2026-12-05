@@ -5,7 +5,9 @@
 // ("No food logged on 3 days"), never guessed.
 //
 // Optional inputs other features may add later are read when present and skipped when absent:
-//   checkin { note, reasons: ['sick', 'travelling', 'shaadi', …], at }   (weekly check-in note)
+//   checkin { note, reasons: ['sick', 'travelling', 'shaadi', …], at }   (weekly check-in note), or the nutrition
+//     check-in note { reasons: [id], labels: [text], text, at, held }   (food_week.checkin.note / .last.note)
+//   patterns [{ tag, label, outcome: 'weight'|'feel'|'sleep'|'kcal', line }]  (food_week.patterns, top 4)
 //   painFlags [{ at, ex, joint }]  or  sets with { pain | painFlag, joint } (per-exercise joint-pain flags)
 //   habitStats { per: [{ label, done, possible }], done, possible, rate, streak }  (js/habits.js habitStats)
 
@@ -40,7 +42,7 @@ export function plannedRegions(program, muscleOf) {
  *   name, goal, weeklyGoal, planDays: [weekday 0–6], sets: [{ at, ex, name }], muscleOf: ex → muscle,
  *   regions: plannedRegions(...) | null, food: [{ at: 'YYYY-MM-DD', kcal, protein }], target: { kcal, protein } | null,
  *   weightPerWeek, signals: { sleepH, rough, mornings } | null, care: { pain: [], rough7 } | null, lastSeen,
- *   checkin, painFlags, habitStats
+ *   checkin, painFlags, habitStats, patterns: [{ tag, label, outcome, line }]
  * }
  * @returns { name, lines: [{ id, level, text, facts: [[label, value]] }], score, headline }
  */
@@ -134,19 +136,27 @@ export function weeklySummary(x = {}, { now = Date.now() } = {}) {
   if (hs?.possible) add('habits', hs.rate >= 80 ? 'good' : hs.rate >= 50 ? 'info' : 'warn', `Habits done ${hs.done} of ${hs.possible} (${hs.rate}%)${hs.streak >= 2 ? `, ${hs.streak}-day streak` : ''}.`,
     hs.per.map(h => [h.label, `${h.done} of ${h.possible}`]));
 
-  // 8. The client's weekly check-in note (their own words and chosen reasons).
+  // 8. The client's weekly check-in note (their own words and chosen reasons). Two shapes are read:
+  //    { note: text, reasons: [ids] } and the nutrition check-in note { labels: [text], reasons: [ids], text, held }.
   const ci = x.checkin;
-  if (ci && (ci.note || ci.reasons?.length) && (!ci.at || inWeek(dayKey(ms(ci.at))))) {
-    const reasons = (ci.reasons || []).map(r => String(r).slice(0, 30)), note = String(ci.note || '').slice(0, 200);
-    add('checkin', 'info', `Check-in: ${[reasons.join(', '), note ? `“${note}”` : ''].filter(Boolean).join(' · ')}.`, [...(reasons.length ? [['Reasons', reasons.join(', ')]] : []), ...(note ? [['Note', note]] : [])]);
+  const ciLabels = ci ? (ci.labels?.length ? ci.labels : ci.reasons || []).map(r => String(r).slice(0, 30)).filter(r => r && r !== 'period') : [];
+  const ciText = ci ? String(ci.text || ci.note || '').slice(0, 200) : '';
+  if (ci && (ciText || ciLabels.length) && (!ci.at || inWeek(dayKey(ms(ci.at))))) {
+    if (ciLabels.length) add('checkin', 'info', `Week marked: ${ciLabels.join(', ')}${ci.held ? ' — targets held' : ''}.`,
+      [['Reasons', ciLabels.join(', ')], ...(ci.held ? [['Check-in', 'targets held for this week']] : []), ...(ciText ? [['Note', ciText]] : [])]);
+    else add('checkin', 'info', `Check-in note: “${ciText}”.`, [['Note', ciText]]);
   }
+
+  // 8b. Food patterns the app found in their own logs (top few): the count here, each pattern's line in the detail.
+  const pats = (x.patterns || []).filter(pt => pt && (pt.line || pt.label)).slice(0, 4);
+  if (pats.length) add('patterns', 'info', `${plural(pats.length, 'food pattern')} found in their logs.`, pats.map(pt => [String(pt.label || pt.tag || 'Pattern').slice(0, 40), String(pt.line || '').slice(0, 160) + (pt.outcome ? ` (${pt.outcome})` : '')]));
 
   // 9. Gone quiet.
   const last = x.lastSeen == null ? null : ms(x.lastSeen);
   if (last == null) add('seen', 'bad', 'Has not opened the app yet.', [['Last opened', 'never']]);
   else { const away = Math.floor((now - last) / D); if (away >= 3) add('seen', 'bad', `Hasn't opened the app in ${away} days.`, [['Last opened', dayKey(last)]]); }
 
-  const score = lines.reduce((a, l) => a + LEVEL_WEIGHT[l.level], 0) + (ci?.reasons?.includes('sick') ? 1 : 0);
+  const score = lines.reduce((a, l) => a + LEVEL_WEIGHT[l.level], 0) + ((ci?.reasons || []).includes('sick') ? 1 : 0);
   const order = { bad: 0, warn: 1, info: 2, good: 3 };
   const headline = [...lines].sort((a, b) => order[a.level] - order[b.level]).slice(0, 3).map(l => l.text).join(' ');
   return { id: x.id, name: x.name || 'Client', lines, score, headline };
