@@ -30,6 +30,7 @@ import { initHealthUI, bandToday, bandHTML, askWorkoutTypes } from './health-ui.
 import { readWorkout, saveWorkoutToHealth } from './health.js';
 import * as BURN from './burn.js';
 import * as HIST from './history.js';
+import * as CP from './calpick.js';
 import * as BESTS from './bests.js';
 import * as MF from './musclefeel.js';
 import './photos-ui.js'; // progress photos card (stays on the phone)
@@ -2797,10 +2798,10 @@ function weekDone() {
 /* ---------- Training day calendar (QK, 2026-12-05: "like the nutrition calendar, do that for workout as well… the dates
    should be visible"). Same look as the Food tab's strip: past days show what was trained, coming days the split planned. ---------- */
 const trainWeekdays = p => S.plan?.days?.length ? S.plan.days : freq.usualDays(S.program?.log || [], p?.days || 3);
-let tcalCells = [];
+let tcalCells = [], tcalBack = 13, tcalKeep = null, cpState = null;
 function trainStrip() {
   const p = activeProgram(), d = p ? programDay() : null, real = (S.sessions || []).filter(s => !s.demo);
-  return HIST.dayStrip({ plan: p?.plan || [], log: S.program?.log || [], sessions: real, weekdays: p ? trainWeekdays(p) : (S.plan?.days || []), start: S.program?.start || 0, nextIndex: d?.index || 0, doneToday: !!d?.doneToday });
+  return HIST.dayStrip({ plan: p?.plan || [], log: S.program?.log || [], sessions: real, weekdays: p ? trainWeekdays(p) : (S.plan?.days || []), start: S.program?.start || 0, nextIndex: d?.index || 0, doneToday: !!d?.doneToday, back: tcalBack });
 }
 const tcalDate = (t, opt = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('en-GB', opt);
 function renderTrainCal() {
@@ -2815,18 +2816,43 @@ function renderTrainCal() {
     return `<button type="button" class="tcal-d ${c.state}${c.n === 0 ? ' now sel' : ''}${c.n > 0 ? ' fut' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''}>
       <span class="tcal-w">${c.n === 0 ? 'Today' : tcalDate(c.at, { weekday: 'short' })}</span><b class="tcal-n num">${c.date}</b><span class="tcal-s">${esc(lab)}</span><i class="tcal-m" aria-hidden="true">${c.state === 'done' ? '✓' : ''}</i></button>`;
   }).join('');
-  box.innerHTML = `<div class="tcal-strip" role="group" aria-label="Training days: tap a day">${cells}</div>
+  const mon = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  box.innerHTML = `<div class="tcal-head"><button type="button" class="linkbtn tcal-month" data-tcalpick aria-label="Pick any day: month and year calendar">${esc(mon)} ▾</button><span class="muted small">Swipe back for earlier weeks</span></div>
+    <div class="tcal-strip" role="group" aria-label="Training days: tap a day">${cells}</div>
     <p class="muted small tcal-key"><span class="tcal-k done">✓ trained</span><span class="tcal-k missed">planned, not logged</span><span>dashed: coming up</span></p>`;
-  const strip = box.firstElementChild, sel = strip.querySelector('.sel');
-  if (sel && strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
+  const strip = box.querySelector('.tcal-strip'), sel = strip.querySelector('.sel');
+  if (tcalKeep != null) { strip.scrollLeft = strip.scrollWidth - tcalKeep; tcalKeep = null; } // after loading earlier weeks: stay on the same day
+  else if (sel && strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
+  // Swiping to the start loads two more weeks (up to about a year); the month calendar reaches any day.
+  strip.addEventListener('scroll', () => { if (!strip.isConnected || strip.scrollLeft > 8 || tcalBack >= 371) return; tcalKeep = strip.scrollWidth - strip.scrollLeft; tcalBack += 14; renderTrainCal(); }, { passive: true });
+}
+/** Open one day from the strip or the month calendar: a past or trained day in History, a planned day's session. */
+function openTrainDay(key) {
+  const n = -CP.daysAgo(key), c = tcalCells.find(x => x.key === key);
+  const trained = c ? c.state === 'done' : (S.sessions || []).some(s => !s.demo && HIST.dayKey(s.at) === key);
+  if (n < 0 || trained) { const dt = new Date(key + 'T12:00'); return openHistory({ y: dt.getFullYear(), m: dt.getMonth() }, key); }
+  if (c?.state === 'plan' && c.index >= 0) return showDay(c.index);
+  const nx = tcalCells.find(x => x.n > n && x.state === 'plan');
+  closeSheet();
+  toast(nx ? `Rest day. Next: ${nx.split} on ${tcalDate(nx.at, { weekday: 'long', day: 'numeric', month: 'short' })}.` : 'Rest day.');
+}
+function trainedKeys() { return new Set([...(S.sessions || []).filter(s => !s.demo).map(s => HIST.dayKey(s.at)), ...(S.program?.log || []).map(l => HIST.dayKey(l.at))]); }
+function renderTrainPicker() {
+  const today = HIST.dayKey(Date.now()), max = HIST.dayKey(Date.now() + 7 * 864e5);
+  openSheet(`<div class="stack" style="gap:12px"><div><span class="eyebrow">Training calendar</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">Pick a day</h2>
+    <p class="muted small" style="margin:4px 0 0">Dotted days have training logged. Tap the month to see the whole year.</p></div>
+    <div id="cpBox">${CP.render(cpState, { today, marks: trainedKeys(), max, markLabel: 'trained' })}</div></div>`);
 }
 $('#trainCal')?.addEventListener('click', e => {
+  if (e.target.closest('[data-tcalpick]')) { cpState = CP.start(null); return renderTrainPicker(); }
   const b = e.target.closest('[data-tcal]'); if (!b) return;
-  const c = tcalCells.find(x => x.n === +b.dataset.tcal); if (!c) return;
-  if (c.n < 0 || c.state === 'done') { const dt = new Date(c.at); return openHistory({ y: dt.getFullYear(), m: dt.getMonth() }, c.key); }
-  if (c.state === 'plan' && c.index >= 0) return showDay(c.index);
-  const nx = tcalCells.find(x => x.n > c.n && x.state === 'plan');
-  toast(nx ? `Rest day. Next: ${nx.split} on ${tcalDate(nx.at, { weekday: 'long', day: 'numeric', month: 'short' })}.` : 'Rest day.');
+  const c = tcalCells.find(x => x.n === +b.dataset.tcal); if (c) openTrainDay(c.key);
+});
+$('#rsheetBody').addEventListener('click', e => {
+  if (!cpState || !e.target.closest('#cpBox')) return;
+  const r = CP.tap(cpState, e.target); if (!r) return;
+  if (r.pick) { cpState = null; return openTrainDay(r.pick); }
+  cpState = r.state; $('#cpBox').innerHTML = CP.render(cpState, { today: HIST.dayKey(Date.now()), marks: trainedKeys(), max: HIST.dayKey(Date.now() + 7 * 864e5), markLabel: 'trained' });
 });
 function renderHero() {
   try { renderTrainCal(); } catch (e) { console.warn('train calendar', e); }

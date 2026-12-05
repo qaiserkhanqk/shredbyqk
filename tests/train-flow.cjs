@@ -170,6 +170,24 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await tap('#trainCal .tcal-d.plan.fut');
   check('…tapping a coming day shows its planned session and date', await vis('#rsheet .prog-day') && /Planned [a-z]{3} \d{1,2} [a-z]{3}/i.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 200));
   await tap('#rsheetBack');
+  // Months back (QK, 2026-12-05: "if I want to go to 3 months back… it should have that yearly calendar as well").
+  await p.evaluate(() => { const S = window.__shred.S, t = new Date(); t.setMonth(t.getMonth() - 3); t.setDate(10); t.setHours(18, 0, 0, 0);
+    for (let i = 0; i < 3; i++) S.sessions.push({ ex: 'benchPress', name: 'Bench Press', at: t.getTime() + i * 6e4, kg: 60, reps: 8, manual: true }); });
+  const old3 = await p.evaluate(() => { const t = new Date(); t.setMonth(t.getMonth() - 3); t.setDate(10); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-10`; });
+  await tap('#trainCal [data-tcalpick]');
+  check('the month title opens a month calendar with today marked', await vis('#rsheet #cpBox .cp-grid') && (await p.$$('#rsheetBody .cp-d.now')).length === 1);
+  for (let i = 0; i < 3; i++) await tap('#rsheetBody [data-cpnav="-1"]');
+  check('…‹ three times goes back three months, and the trained day there is dotted', (await p.$$(`#rsheetBody .cp-d.on[data-cpday="${old3}"]`)).length === 1, await text('#cpBox'));
+  await tap('#rsheetBody [data-cpview="year"]');
+  check('…the title shows the whole year: 12 small months', (await p.$$('#rsheetBody .cp-mini')).length === 12);
+  await tap(`#rsheetBody [data-cpmonth="${+old3.slice(0, 4)}-${+old3.slice(5, 7) - 1}"]`);
+  await tap(`#rsheetBody [data-cpday="${old3}"]`);
+  check('…picking that day opens it in History with its sets', await vis('#rsheet #histDayBox') && /Bench Press/.test(await text('#histDayBox')), (await text('#rsheetBody')).slice(-200));
+  await tap('#rsheetBack');
+  await p.evaluate(() => { const S = window.__shred.S; S.sessions = S.sessions.filter(x => !(x.ex === 'benchPress' && x.manual)); });
+  const before = (await p.$$('#trainCal .tcal-d')).length;
+  await p.$eval('#trainCal .tcal-strip', s => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(250);
+  check('swiping the strip to its start loads two more weeks', (await p.$$('#trainCal .tcal-d')).length === before + 14, `${before} → ${(await p.$$('#trainCal .tcal-d')).length}`);
   // History: calendar with trained days, sets per muscle this week, one day's sets.
   check('History line shows on Training once something is logged', await vis('#histLine') && /muscles hit this week/.test(await text('#histLine')), await text('#histLine'));
   await tap('#histLine');
