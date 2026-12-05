@@ -72,6 +72,32 @@ export function plan({ usual, logged = new Set(), sent = [], day = Date.now(), n
   return out;
 }
 
+/**
+ * Catching up when the app opens (web has no push without a server): reminders whose time came while the app was
+ * closed, for meals still not logged today. Same rules: once per meal per day, none in quiet hours (nothing is shown
+ * if the app is opened in quiet hours), none in Ramadan mode or when off.
+ * o: { usual, logged: Set, sent: [], since (ms: when the app was last open; default the start of today), now, ramadan, on }
+ * Returns the slots to nudge about (in meal order), or [].
+ */
+export function catchUp({ usual, logged = new Set(), sent = [], since, now = Date.now(), ramadan = false, on = true } = {}) {
+  if (!on || ramadan || !usual || quiet(minuteOf(now))) return [];
+  const start = new Date(now); start.setHours(0, 0, 0, 0);
+  const from = Math.max(start.getTime(), since || 0);
+  return SLOTS.filter(s => {
+    const u = usual[s]; if (!u || logged.has(s) || sent.includes(s)) return false;
+    const m = u.min + GRACE_MIN; if (m >= 24 * 60 || quiet(m)) return false;
+    const at = start.getTime() + m * 60e3;
+    return at > from && at <= now;
+  });
+}
+/** One in-app nudge for the meals caught up on open. */
+export function nudgeText(slots) {
+  if (!slots?.length) return '';
+  const names = slots.map(s => s.toLowerCase()), list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  const List = list[0].toUpperCase() + list.slice(1);
+  return `${List} ${slots.length > 1 ? 'aren\'t' : 'isn\'t'} logged yet today. A quick photo or "say what you ate" does it. No worries if you skipped ${slots.length > 1 ? 'them' : 'it'}.`;
+}
+
 /** The notification's words: gentle, no guilt, no numbers. */
 export function message(slot) {
   const m = slot.toLowerCase();

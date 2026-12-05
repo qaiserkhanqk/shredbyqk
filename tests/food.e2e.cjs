@@ -320,6 +320,27 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.$eval('#tMealRemind', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'off'); await p.waitForTimeout(100);
   check('meal reminders can be turned off', /^Off\./.test(await p.textContent('#mealRemindInfo')), await p.textContent('#mealRemindInfo'));
   await p.$eval('#tMealRemind', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, ''); await p.waitForTimeout(100);
+  // Web catch-up (js/mealremind.js catchUp): a meal's reminder time passed while the app was closed → one in-app nudge on open.
+  { const set = await p.evaluate(() => {
+      const S = window.__shred.S, now = Date.now(), d0 = new Date(now), m = d0.getHours() * 60 + d0.getMinutes();
+      if (m < 9 * 60 || m >= 23 * 60) return null; // the reminder time (usual + 45 min) must fall outside quiet hours, today
+      window.__mrOld = { log: S.food.log.slice(), sent: S.food.remindSent, seen: S.food.remindSeen };
+      S.food.log = S.food.log.filter(e => e.meal !== 'Breakfast');
+      for (let n = 1; n <= 5; n++) { const d = new Date(now - n * 864e5); d.setHours(0, m - 60, 17, 0); S.food.log.push({ at: d.getTime(), meal: 'Breakfast', name: 'Paratha', kcal: 300, protein: 6, ref: { t: 'dish', id: 'paratha' }, opts: {} }); }
+      S.food.remindSent = {}; S.food.remindSeen = now - 3 * 3600e3; // closed 3 hours ago
+      const flip = h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); };
+      window.__mrFlip = flip; S.food.remindSeen = now - 3 * 3600e3; flip(false); return true;
+    });
+    if (set) {
+      await p.waitForTimeout(300);
+      const t = await p.textContent('#toast');
+      check('opening the app after a missed reminder: one gentle in-app nudge', /Breakfast isn't logged yet today\. .*No worries if you skipped it\./.test(t), t);
+      await p.evaluate(() => { document.querySelector('#toast').textContent = ''; window.__shred.S.food.remindSeen = Date.now() - 3 * 3600e3; window.__mrFlip(false); });
+      await p.waitForTimeout(300);
+      check('…only once that day', !/Breakfast isn't logged/.test(await p.textContent('#toast')), await p.textContent('#toast'));
+      await p.evaluate(() => { const S = window.__shred.S, o = window.__mrOld; S.food.log = o.log; S.food.remindSent = o.sent || {}; S.food.remindSeen = o.seen; delete document.hidden; });
+    } else console.log('skip catch-up nudge check: run inside quiet hours / before 9 am');
+  }
   // Diet plan: QK's questionnaire → exact amounts → one tap logs a meal.
   check('diet plan card offers the questionnaire', /Breakfast you like/.test(await p.textContent('#foodPlan')));
   // 2026-12-04 (QK): no mic or free text in the plan form, just the questions; before a plan the card sits at the top.

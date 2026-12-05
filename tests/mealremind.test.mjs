@@ -47,6 +47,22 @@ check('breakfast usually 7:00 → 7:45 is quiet: no reminder', !M.plan({ usual: 
 const tmr = M.plan({ usual, now: NOW, day: NOW + DAY });
 check('tomorrow can be planned ahead (for the phone to fire with the app closed)', tmr.map(x => x.slot).join() === 'Breakfast,Lunch,Dinner' && tmr[0].at === at(-1, 9, 15, 0));
 
+// ---- Catching up when the app opens (web: no push while closed)
+const cu = o => M.catchUp({ usual, ...o });
+check('closed since 11 am, opened 3 pm, lunch not logged: one nudge for lunch', cu({ since: at(0, 11, 0, 0), now: at(0, 15, 0, 0) }).join() === 'Lunch');
+check('closed all day, opened 10 pm: breakfast and lunch in one nudge (dinner not due yet)', cu({ since: at(1, 21, 0, 0), now: at(0, 21, 30, 0) }).join() === 'Breakfast,Lunch');
+check('opened before the reminder time: nothing', cu({ since: at(0, 11, 0, 0), now: at(0, 14, 0, 0) }).length === 0);
+check('the app was open when it came (it was handled then): nothing', cu({ since: at(0, 14, 30, 0), now: at(0, 15, 0, 0) }).length === 0);
+check('logged meal: nothing', cu({ since: at(0, 11, 0, 0), now: at(0, 15, 0, 0), logged: new Set(['Lunch']) }).length === 0);
+check('already reminded today: never twice', cu({ since: at(0, 11, 0, 0), now: at(0, 15, 0, 0), sent: ['Lunch'] }).length === 0);
+check('yesterday\'s missed meals are not brought up today', cu({ since: at(2, 9, 0, 0), now: at(0, 8, 30, 0) }).length === 0);
+check('opened in quiet hours (11:30 pm): nothing shown', cu({ since: at(0, 11, 0, 0), now: at(0, 23, 30, 0) }).length === 0);
+check('a reminder time inside quiet hours is never caught up', M.catchUp({ usual: nightOwl, since: at(1, 20, 0, 0), now: at(0, 22, 0, 0) }).length === 0);
+check('Ramadan mode or off: nothing', cu({ since: at(0, 11, 0, 0), now: at(0, 15, 0, 0), ramadan: true }).length === 0 && cu({ since: at(0, 11, 0, 0), now: at(0, 15, 0, 0), on: false }).length === 0);
+check('no "last open" yet: counts from the start of today', cu({ now: at(0, 15, 0, 0) }).join() === 'Breakfast,Lunch');
+check('nudge words: one meal', M.nudgeText(['Lunch']) === 'Lunch isn\'t logged yet today. A quick photo or "say what you ate" does it. No worries if you skipped it.', M.nudgeText(['Lunch']));
+check('nudge words: two meals in one line', /^Breakfast and lunch aren't logged yet today\./.test(M.nudgeText(['Breakfast', 'Lunch'])) && /skipped them\.$/.test(M.nudgeText(['Breakfast', 'Lunch'])));
+
 // ---- Words and ids
 const m = M.message('Lunch');
 check('gentle words, no numbers or guilt', m.title === 'Lunch not logged yet' && /No worries if you skipped it/.test(m.body) && !/\d|should|must|failed/i.test(m.body), m);
