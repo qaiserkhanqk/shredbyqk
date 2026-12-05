@@ -134,7 +134,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const next = +(await p.inputValue(`${r2} [data-wlf=kg]`));
   check('…"Good" re-plans set 2 from the heavier set, not the old plan', next > planKg * 1.5, `plan ${planKg}, set 2 ${next}`);
   // Week 4 of the month is a deload in a gym programme; Strength Builder (Get strong) waves in % of the estimated max.
-  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.program.blockStart = Date.now() - 22 * 864e5; S.sessions.forEach(x => { x.at -= 2 * 864e5; }); delete S.wl; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.program.blockStart = Date.now() - 22 * 864e5; S.sessions.forEach(x => { x.at -= 2 * 864e5; }); S.program.log = []; delete S.wl; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
   await shot('training');
   check('week 4 of the month: the programme line says deload', /week 4 of 4 · deload/i.test(await text('#progLine')), await text('#progLine'));
@@ -173,6 +173,16 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('…and the working set stays in its own row while warm-ups 2 and 3 wait', await p.evaluate(s => { const r = n => document.querySelector(`${s} .wl-row[data-wln="${n}"]`); return !r(2).classList.contains('done') && !r(3).classList.contains('done') && r(4).classList.contains('done') && r(2).querySelector('.wl-type').textContent === 'W'; }, sq));
   await tap('#wlBack');
   // Progress photos: add one, it shows; a second pose starts empty.
+  // Rest day (QK, 2026-12-05): "Train anyway" opens the whole workout, not one exercise on its own.
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')), wd = new Date().getDay(); S.plan = { ...(S.plan || {}), days: [(wd + 2) % 7, (wd + 4) % 7] };
+    S.sessions.forEach(x => { x.at -= 3 * 864e5; }); delete S.wl; S.program.log = []; delete S.program.pick; S.checkinLog = []; S.readiness = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  check('rest day on Training: the card says rest day and offers Train anyway first', /Rest day/i.test(await text('#nextEyebrow')) && /Train anyway/.test(await text('#nextCta')) && /Calm now/.test(await text('#nextAlt')), `${await text('#nextEyebrow')} | ${await text('#nextCta')} | ${await text('#nextAlt')}`);
+  await tap('#nextBtn');
+  check('…Train anyway opens the workout overview with every exercise', (await vis('#planStart')) && !(await vis('#setup')), (await text('#rsheetBody')).slice(0, 200));
+  await tap('#planStart'); await p.waitForTimeout(400);
+  check('…and starting it shows the whole workout list', (await p.$$('#wlList .wl-ex')).length >= 3, String((await p.$$('#wlList .wl-ex')).length));
+  await tap('#wlBack');
   await p.click('#meBtn'); await p.waitForTimeout(500);
   check('Progress has the photos card, front first', await vis('#photoCard') && /No photo yet/.test(await text('#photoCard')));
   const png = await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; const g = c.getContext('2d'); g.fillStyle = '#c55'; g.fillRect(0, 0, 900, 1200); return c.toDataURL('image/png').split(',')[1]; });

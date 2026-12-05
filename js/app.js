@@ -3936,6 +3936,12 @@ function renderNext(level) {
   const pd = S.program && programDay();
   if ((step.kind === 'done' || step.kind === 'calm') && pd?.doneToday) Object.assign(step, { kind: 'reviewDay', eyebrow: 'Done today ✓', title: pd.day.name,
     sub: `${pd.day.items.length} exercises`, cta: 'Today\'s workout', secondary: 'Pick another session' });
+  // Rest day on Training: training first. "Train anyway" opens the full workout like any other day (QK, 2026-12-05:
+  // it used to open one exercise on its own, with no list and no way to move between exercises); calm is second.
+  // A check-in that says rest, or a calm-focus day with no session planned: still one tap from training.
+  if (step.kind === 'calm' && step.eyebrow === 'Recovery day') step.kind = 'rest';
+  if (step.kind === 'calm' && step.eyebrow === 'For you today') Object.assign(step, { kind: 'rest', eyebrow: 'Rest day', title: 'Rest is part of the plan', sub: 'A short calm session or a walk is all you need today.' });
+  if (step.kind === 'rest') Object.assign(step, { kind: 'restTrain', sub: `${todayName()} is next${todayItems().length ? ` · ${todayItems().length} exercises` : ''}. ${step.sub}`, cta: 'Train anyway', secondary: 'Calm now' });
   $('#nextBtn').classList.toggle('no-ic', step.kind === 'reviewDay');
   $('#nextCard').dataset.kind = step.kind;
   // QK 2026-12-04: Training shows training. "Done for today" and calm cards are not here; calm lives in Mind.
@@ -3949,10 +3955,10 @@ function renderNext(level) {
     'rehab-morning': () => { tab('rehab'); openMorning(morningDue); },
     rehab: () => tab('rehab'), 'rehab-start': () => tab('rehab'),
     calm: () => { tab('calm'); startCalmNow(); }, rest: () => { tab('calm'); startCalmNow(); },
-    done: () => tab('progress'), workout: () => openOverview(), continue: () => resumeWorkout(), reviewDay: () => reviewToday(),
+    done: () => tab('progress'), workout: () => openOverview(), restTrain: () => openOverview(), continue: () => resumeWorkout(), reviewDay: () => reviewToday(),
   };
   $('#nextBtn').onclick = go[step.kind];
-  $('#nextAlt').onclick = step.kind === 'continue' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : () => openSetup(todayItems()[0][0]);
+  $('#nextAlt').onclick = step.kind === 'continue' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
 }
 // Home's one line about training (QK, 2026-12-04): plan, day, minutes and this week's count; a tap opens Training.
 function renderHomeWorkout(step) {
