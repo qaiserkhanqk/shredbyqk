@@ -320,7 +320,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('diet plan card offers the questionnaire', /Breakfast you like/.test(await p.textContent('#foodPlan')));
   // 2026-12-04 (QK): no mic or free text in the plan form, just the questions; before a plan the card sits at the top.
   check('diet plan: the questions only, no mic or typing box', !(await p.$('#planVoiceText')) && !(await p.$('#planVoiceMic')));
-  check('diet plan: before a plan exists, it is the first card on Nutrition', await p.evaluate(() => document.querySelector('#foodPlan').closest('.plan-card').nextElementSibling?.id === 'foodToday'));
+  check('diet plan: before a plan exists, it is the first card on Nutrition', await p.evaluate(() => ['foodCal', 'foodToday'].includes(document.querySelector('#foodPlan').closest('.plan-card').nextElementSibling?.id)));
   await p.click('#foodPlan [data-pdiet=nobeef]'); await p.click('#foodPlan [data-pmeals="3"]'); await p.click('#foodPlan [data-plan=make]'); await p.waitForTimeout(300);
   { const fp = await p.textContent('#foodPlan');
     check('plan made: no "All meal options" list; the meals are in Today\'s food', !/All meal options/.test(fp) && !(await p.$('#foodPlan .plan-meal')) && /Today's food/.test(fp), fp.slice(0, 200));
@@ -458,9 +458,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     await p.click('#cyOff'); await p.waitForTimeout(100);
     await p.evaluate(async () => { const S = window.__shred.S; S.food.log = S.food.log.filter(e => !String(e.id).startsWith('wk')); S.profile.sex = 'male'; S.food.preDays = []; (await import('/js/food.js')).renderFood(); }); }
   { // Day calendar (QK's phone, 2026-12-05: birthday tomorrow +1,000 kcal, "how do I know where it has been added?")
-    const cells = await p.$$('#foodCal .cal-d');
+    const cells = await p.$$('#foodCal .fcal-d');
     check('calendar: two weeks back, today, one week ahead', cells.length === 21, String(cells.length));
-    check('calendar: today is picked to start', /Today/.test(await p.textContent('#foodCal .cal-d.sel')));
+    check('calendar: today is picked to start', /Today/.test(await p.textContent('#foodCal .fcal-d.sel')));
     await p.evaluate(async () => {
       const FP = await import('/js/foodplus.js'), S = window.__shred.S, t = new Date(Date.now() + 864e5);
       const k = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
@@ -473,11 +473,11 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     const sum = await p.textContent('#foodToday');
     check('tapping tomorrow: the calories card shows that day and why', /Tomorrow · Calories/.test(sum) && /Birthday today: \+1,000 kcal/.test(sum), sum.slice(0, 200));
     check('tapping tomorrow: the food list says food is logged on the day', /logged on the day you eat it/.test(await p.textContent('#foodLog')));
-    check('tapping tomorrow: "Back to today" shows', await p.isVisible('#foodCal .cal-key [data-calday="0"]'));
+    check('tapping tomorrow: "Back to today" shows', await p.isVisible('#foodCal .fcal-key [data-calday="0"]'));
     await p.click('#foodCal [data-calday="2"]'); await p.waitForTimeout(150);
     check('tapping a past day: its food is shown', /food/.test(await p.textContent('#foodDayTitle')) && !/Today/.test(await p.textContent('#foodDayTitle')));
-    await p.click('#foodCal .cal-key [data-calday="0"]'); await p.waitForTimeout(150);
-    check('"Back to today" returns to today', /Today/.test(await p.textContent('#foodCal .cal-d.sel')));
+    await p.click('#foodCal .fcal-key [data-calday="0"]'); await p.waitForTimeout(150);
+    check('"Back to today" returns to today', /Today/.test(await p.textContent('#foodCal .fcal-d.sel')));
     await p.evaluate(async () => { window.__shred.S.food.events = []; (await import('/js/food.js')).renderFood(); }); }
   { // Pace of loss and bigger-meal days (QK, 2026-12-05)
     const kcalNow = () => p.evaluate(async () => (await import('/js/nutrition.js')).targets(window.__shred.S.profile)?.kcal);

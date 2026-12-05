@@ -472,11 +472,11 @@ function renderCal() {
       } else { kc = '–'; say = 'nothing logged'; }
     } else if (t) { kc = kShort(t.kcal); say = `${fmt(t.kcal)} kcal planned`; }
     const label = `${n === 0 ? 'Today' : n === -1 ? 'Tomorrow' : n === 1 ? 'Yesterday' : ''} ${dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}: ${say}${ev ? `, ${ev.e.label}` : moved && n < 0 ? ', calories changed this day' : ''}`.trim();
-    cells.push(`<button type="button" class="cal-d${n === viewDays ? ' sel' : ''}${n === 0 ? ' now' : ''}${n < 0 ? ' fut' : ''}${moved && n < 0 ? ' moved' : ''}${ev ? ' ev' : ''}" data-calday="${n}" aria-pressed="${n === viewDays}" aria-label="${esc(label)}">
-      <span class="cal-w">${n === 0 ? tr('Today') : dt.toLocaleDateString('en-GB', { weekday: 'short' })}</span><b class="cal-n num">${dt.getDate()}</b><span class="cal-k data">${kc}</span><i class="cal-dot ${st}"></i></button>`);
+    cells.push(`<button type="button" class="fcal-d${n === viewDays ? ' sel' : ''}${n === 0 ? ' now' : ''}${n < 0 ? ' fut' : ''}${moved && n < 0 ? ' moved' : ''}${ev ? ' ev' : ''}" data-calday="${n}" aria-pressed="${n === viewDays}" aria-label="${esc(label)}">
+      <span class="fcal-w">${n === 0 ? tr('Today') : dt.toLocaleDateString('en-GB', { weekday: 'short' })}</span><b class="fcal-n num">${dt.getDate()}</b><span class="fcal-k data">${kc}</span><i class="fcal-dot ${st}"></i></button>`);
   }
-  box.innerHTML = `<div class="cal-strip" role="group" aria-label="Pick a day">${cells.join('')}</div>
-    <p class="muted small cal-key">Past days: what you ate. Coming days: your calories for that day${(F().events || []).length || (ctx.S.profile.bigDays || []).length ? '; bigger days are marked' : ''}.${viewDays ? ` <button type="button" class="linkbtn" data-calday="0">Back to today</button>` : ''}</p>`;
+  box.innerHTML = `<div class="fcal-strip" role="group" aria-label="Pick a day">${cells.join('')}</div>
+    <p class="muted small fcal-key">Past days: what you ate. Coming days: your calories for that day${(F().events || []).length || (ctx.S.profile.bigDays || []).length ? '; bigger days are marked' : ''}.${viewDays ? ` <button type="button" class="linkbtn" data-calday="0">Back to today</button>` : ''}</p>`;
   const strip = box.firstElementChild, sel = strip.querySelector('.sel');
   if (sel && strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
 }
