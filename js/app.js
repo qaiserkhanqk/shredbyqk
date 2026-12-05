@@ -890,7 +890,7 @@ function openSetup(k) {
 }
 const setsToday = k => { const d = new Date(); d.setHours(0, 0, 0, 0); return S.sessions.filter(s => s.ex === k && s.at >= d.getTime()).length; };
 $('#setup').onclick = e => { if (e.target.id === 'setup') $('#setup').hidden = true; };
-$('#startCam').onclick = () => startLive({ mode: 'form', source: 'camera' });
+$('#startCam').onclick = () => { camFromWork = false; startLive({ mode: 'form', source: 'camera' }); };
 $('#startDemo').onclick = () => startLive({ mode: 'form', source: 'demo' });
 $('#startGuided').onclick = () => startGuided();
 $('#formTestBtn').onclick = () => { $('#setup').hidden = true; gaitMode = 'run'; startLive({ mode: 'gait', source: 'camera' }); };
@@ -1448,7 +1448,14 @@ $('#anglesBtn').textContent = showAngles() ? 'Hide angles' : 'Angles';
 $('#endLive').onclick = () => { if (!live) return; ['gait', 'jump', 'sls', 'rom', 'land', 'bowl', ...COMBINE_MODES].includes(live.mode) ? finishTest() : endSet(); };
 // Switching cameras: let go of the old one fully before opening the other (an iPhone can return a black picture otherwise).
 $('#flipCam').onclick = () => { const m = live?.mode || 'form'; live && (live.done = true); facing = facing === 'user' ? 'environment' : 'user'; stopLive(); live = null; const v = $('#video'); v.srcObject = null; setTimeout(() => startLive({ mode: m, source: 'camera' }), 400); };
-$('#doneBtn').onclick = () => { flow = null; stopRest(); keepAwake(false); $('#summary').hidden = true; tab('today'); };
+// A form check started from today's workout returns to that workout, not Home.
+let camFromWork = false;
+$('#doneBtn').onclick = () => {
+  const back = camFromWork && wl && !wl.done && wl.day === todayKey(); camFromWork = false;
+  stopRest(); $('#summary').hidden = true;
+  if (back) { tab('workout'); return renderWorkLog(); }
+  flow = null; keepAwake(false); tab('today');
+};
 // After a camera set the phone is already placed, so the next set starts straight away.
 $('#nextSet').onclick = () => { if (flow) return nextInFlow(); stopRest(); $('#summary').hidden = true; if (lastSource === 'camera' && curEx()) startLive({ mode: 'form', source: 'camera' }); else openSetup(exKey); };
 // Fix a miscount. The form score then leaves this set out, because the camera didn't see the added reps.
@@ -5063,7 +5070,7 @@ $('#wlList').addEventListener('click', e => {
   const wuNo = t.closest('[data-wlwarmno]'); if (wuNo) { (wl.warm ||= {})[wuNo.dataset.wlwarmno] = -1; return renderWorkLog(); }
   const nt = t.closest('[data-wlnote]'); if (nt) { wl.noteEdit = nt.dataset.wlnote; renderWorkLog(); const i = $(`[data-wlnotein="${nt.dataset.wlnote}"]`); i?.focus(); return; }
   const add = t.closest('[data-wladd]'); if (add) { wl.extra[add.dataset.wladd] = (wl.extra[add.dataset.wladd] || 0) + 1; return renderWorkLog(); }
-  const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; return startLive({ mode: 'form', source: 'camera' }); }
+  const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; camFromWork = true; return startLive({ mode: 'form', source: 'camera' }); }
   const coach = t.closest('[data-wlcoach]'); if (coach) return openSetup(coach.dataset.wlcoach);
   const sw = t.closest('[data-wlswap]'); if (sw) { exKey = sw.dataset.wlswap; return $('#busyBtn').onclick(); }
   const hist = t.closest('[data-wlhist]'); if (hist) return showExHistory(hist.dataset.wlhist);
