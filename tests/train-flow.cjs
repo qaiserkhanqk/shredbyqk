@@ -203,6 +203,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // Warm-up suggestion before a heavy barbell lift: back squat, 100 kg × 5 last time.
   await p.evaluate(() => { const S = window.__shred.S, t = Date.now() - 3 * 864e5; S.sessions = S.sessions.filter(x => x.ex !== 'squat');
     for (let i = 0; i < 3; i++) S.sessions.push({ ex: 'squat', name: 'Back Squat', at: t + i * 6e4, kg: 100, reps: 5, rir: 2.5, manual: true });
+    // …after about 12 weeks off, so the app's own plan would be a lighter "welcome back" weight: the 100 kg set by hand
+    // must hold for the whole workout, even once a warm-up set is logged (bug fixed 2026-12-05).
+    S.sessions.push({ ex: 'squat', name: 'Back Squat', at: Date.now() - 90 * 864e5, kg: 100, reps: 5, rir: 2.5, manual: true, old: true });
     (S.prog ||= {}).override = { squat: { kg: 100, at: Date.now() } }; window.__shred.openWorkLog(['squat']); });
   await p.waitForTimeout(500);
   const sq = '[data-wlex="squat"]';
@@ -217,7 +220,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await tap(`${sq} .wl-row[data-wln="4"] [data-wltick]`);
   await p.$eval(sq, e => e.scrollIntoView()); await shot('warmup-added');
   check('…the first working set after warm-ups keeps 100 kg (not the warm-up weight)', await rowKg(5) === '100', await rowKg(5));
+  check('…and that working set was logged at 100 kg', await p.evaluate(() => { const d = new Date(); d.setHours(0, 0, 0, 0); const w = window.__shred.S.sessions.filter(x => x.ex === 'squat' && x.at >= d.getTime() && x.type !== 'W'); return w.length === 1 && w[0].kg === 100; }));
   check('…and the working set stays in its own row while warm-ups 2 and 3 wait', await p.evaluate(s => { const r = n => document.querySelector(`${s} .wl-row[data-wln="${n}"]`); return !r(2).classList.contains('done') && !r(3).classList.contains('done') && r(4).classList.contains('done') && r(2).querySelector('.wl-type').textContent === 'W'; }, sq));
+  await p.evaluate(() => { const S = window.__shred.S; S.sessions = S.sessions.filter(x => !(x.ex === 'squat' && x.old)); });
   await tap('#wlBack');
   // Progress photos: add one, it shows; a second pose starts empty.
   // How each muscle felt changes the sets: "Easy" twice on today's first muscle → +2 sets on its first exercise.
