@@ -1844,3 +1844,25 @@ body::before { background: transparent; }
 .wl-stall { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border-left: 3px solid var(--warn, #D9A05F); }
 .wl-stall .linkbtn { margin-right: 10px; }
 .wl-feel .opt { opacity: .6; font-size: .7rem; margin-left: 2px; }
+
+/* Training day calendar (2026-12-05): the Food tab's .fcal strip, with the split under the date */
+.tcal { display: grid; gap: 6px; margin-bottom: 12px; }
+.tcal-strip { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 4px; scrollbar-width: none; }
+.tcal-strip::-webkit-scrollbar { display: none; }
+.tcal-d { flex: 0 0 52px; min-height: 76px; display: grid; justify-items: center; align-content: center; gap: 1px; padding: 6px 2px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; scroll-snap-align: center; position: relative; cursor: pointer; }
+.tcal-d .tcal-w { font-size: 11px; color: var(--text-2); }
+.tcal-d .tcal-n { font-size: 16px; }
+.tcal-d .tcal-s { font-size: 10.5px; line-height: 1.15; color: var(--text-2); max-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcal-d .tcal-m { font-style: normal; font-size: 10px; line-height: 1; height: 10px; color: var(--good); }
+.tcal-d.done { background: rgba(120,190,140,.10); }
+.tcal-d.done .tcal-s { color: var(--text); }
+.tcal-d.missed .tcal-s { text-decoration: line-through; opacity: .6; }
+.tcal-d.missed .tcal-m::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--text-2); opacity: .5; }
+.tcal-d.rest .tcal-s { opacity: .55; }
+.tcal-d.plan .tcal-s { color: var(--accent); }
+.tcal-d.fut { border-style: dashed; }
+.tcal-d.now .tcal-w { color: var(--accent); }
+.tcal-d.sel { border-color: var(--accent); background: rgba(205,182,138,.12); }
+.tcal-key { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.tcal-k.done { color: var(--good); }
+.hero-when { display: block; font-size: .75rem; color: var(--text-2); }

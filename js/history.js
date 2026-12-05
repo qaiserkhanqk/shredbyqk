@@ -76,3 +76,50 @@ export function dayDetail(sessions, key, lib) {
   for (const s of sets) { if (!by.has(s.ex)) { by.set(s.ex, []); order.push(s.ex); } by.get(s.ex).push(s); }
   return order.map(ex => ({ ex, name: lib[ex]?.name || ex, sets: by.get(ex) }));
 }
+
+/* ---------- Training day strip (QK, 2026-12-05: "like the nutrition calendar, do that for workout as well. On training
+   days the split shows… the dates should be visible"). Two weeks back, one week ahead, on top of Training. ---------- */
+const SPLIT_WORDS = ['Full body', 'Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Chest', 'Back', 'Shoulders', 'Arms', 'Glutes', 'Squat', 'Bench', 'Deadlift', 'Press', 'Core', 'Power', 'Conditioning', 'Run', 'Mobility'];
+/** A short split label for a narrow cell: "Heavy squat" → "Squat", "Upper mass" → "Upper", "Lower B" → "Lower B". */
+export function splitShort(name) {
+  const s = String(name || '').trim(); if (!s) return '';
+  const letter = (s.match(/\s([A-D])$/) || [])[1], low = s.toLowerCase();
+  const w = SPLIT_WORDS.find(x => new RegExp(`\\b${x.toLowerCase()}`).test(low));
+  const base = w ? (w === 'Full body' ? 'Full' : w === 'Conditioning' ? 'Cond.' : w === 'Shoulders' ? 'Delts' : w) : s.split(/\s+/)[0];
+  return letter && base !== s ? `${base} ${letter}` : base;
+}
+/**
+ * One cell per day from `back` days ago (13) to `ahead` days on (7), like the Food calendar: [{ key, at, n, date, weekday, state, split, index }].
+ * n: days from today (0 today, negative past, positive coming). state:
+ *   'done'   trained that day (sets logged or a programme session logged); split = the session done, if known
+ *   'missed' a planned training weekday on or after the programme start with nothing logged; split = the session that was due
+ *   'rest'   not a training day
+ *   'plan'   today or a coming training day; split = the session planned, continuing the rotation
+ * The programme runs in order (js/programs.js currentDay): the session due on any day is the one after the last one
+ * logged before it, so a missed day moves nothing on. Coming days take the next sessions in turn on the client's
+ * training weekdays (0 = Sunday, as Date#getDay).
+ */
+export function dayStrip({ plan = [], log = [], sessions = [], weekdays = [], start = 0, nextIndex = 0, doneToday = false, now = Date.now(), back = 13, ahead = 7 } = {}) {
+  const len = plan.length, name = i => (len ? plan[((i % len) + len) % len]?.name || '' : '');
+  const trainedDays = new Set((sessions || []).filter(counts).map(s => dayKey(s.at)));
+  const logs = [...(log || [])].sort((a, b) => a.at - b.at), today0 = new Date(now); today0.setHours(0, 0, 0, 0);
+  const startDay = start ? new Date(start).setHours(0, 0, 0, 0) : Infinity, wd = new Set(weekdays || []);
+  const dueOn = dayStartT => { let last = null; for (const l of logs) { if (l.at < dayStartT) last = l; else break; } return last ? (last.merged ?? last.day) + 1 : 0; };
+  const out = [];
+  let next = doneToday ? nextIndex + 1 : nextIndex;
+  for (let n = -back; n <= ahead; n++) {
+    const d = new Date(today0); d.setDate(d.getDate() + n); const t = d.getTime(), key = dayKey(t), end = new Date(d).setDate(d.getDate() + 1);
+    const dayLogs = logs.filter(l => l.at >= t && l.at < end), isTrain = wd.has(d.getDay());
+    const cell = { key, at: t, n, date: d.getDate(), weekday: d.getDay(), state: 'rest', split: '', index: -1 };
+    if (n < 0 || (n === 0 && (doneToday || trainedDays.has(key)))) {
+      if (dayLogs.length || trainedDays.has(key)) {
+        cell.state = 'done';
+        if (dayLogs.length) { cell.index = dayLogs[dayLogs.length - 1].day % (len || 1); cell.split = name(cell.index); }
+      } else if (isTrain && len && t >= startDay) { cell.state = 'missed'; cell.index = dueOn(t) % len; cell.split = name(cell.index); }
+    } else if (len && (isTrain || (n === 0 && !wd.size))) {
+      cell.state = 'plan'; cell.index = ((next % len) + len) % len; cell.split = name(cell.index); next++;
+    }
+    out.push(cell);
+  }
+  return out;
+}

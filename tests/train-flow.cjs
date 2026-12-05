@@ -149,8 +149,29 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await tap('#nextBtn');
   check('…and the plan says why: deload week, fewer sets', /Deload week, the last week of the month: fewer sets/.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 400));
   await tap('#rsheetBack');
+  // Day calendar on top of Training (QK, 2026-12-05): 21 days, today selected, trained days ticked, splits shown.
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.plan = { ...(S.plan || {}), days: [1, 2, 3, 4, 5, 6, 0] }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  check('day calendar sits on top of Training, above the programme', await vis('#trainCal') && await p.evaluate(() => { const c = document.querySelector('#trainCal'), h = document.querySelector('#progHero'); return !!(c.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+  check('…21 days: two weeks back, today, one week ahead', (await p.$$('#trainCal .tcal-d')).length === 21, (await p.$$('#trainCal .tcal-d')).length);
+  check('…today is selected and in view', await p.evaluate(() => { const t = document.querySelector('#trainCal .tcal-d.sel'), s = document.querySelector('#trainCal .tcal-strip'); if (!t || t.dataset.tcal !== '0' || !/Today/.test(t.innerText)) return false; const a = t.getBoundingClientRect(), b = s.getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }));
+  check('…the date shows on every day', await p.evaluate(() => [...document.querySelectorAll('#trainCal .tcal-n')].every(n => /^\d{1,2}$/.test(n.textContent))));
+  check('…a trained day is ticked', (await p.$$('#trainCal .tcal-d.done')).length >= 1 && /✓/.test(await text('#trainCal .tcal-d.done')), await text('#trainCal'));
+  const splits = await p.evaluate(() => [...document.querySelectorAll('#trainCal .tcal-d.plan .tcal-s')].map(x => x.textContent));
+  check('…coming training days show the split planned (Squat, Bench, Deadlift, Press)', splits.length >= 4 && splits.every(x => /Squat|Bench|Deadlift|Press/.test(x)), splits.join(','));
+  await shot('training-calendar');
+  await tap('#progLine');
+  const whens = await p.evaluate(() => [...document.querySelectorAll('#rsheet .hero-when')].map(x => x.textContent));
+  check('…the week\'s sessions carry their dates', whens.length >= 2 && whens.every(x => /\b\d{1,2} [A-Z][a-z]{2}\b/.test(x)), whens.join(' | '));
+  await tap('#rsheetBack');
+  await tap('#trainCal .tcal-d.done');
+  check('…tapping a trained day opens that day in History, with its sets', await vis('#rsheet #histDayBox') && (await p.$$('#rsheetBody .hist-day li')).length >= 1 && (await p.$$('#rsheetBody .cal-d.sel')).length === 1, (await text('#rsheetBody')).slice(-200));
+  await tap('#rsheetBack');
+  await tap('#trainCal .tcal-d.plan.fut');
+  check('…tapping a coming day shows its planned session and date', await vis('#rsheet .prog-day') && /Planned [a-z]{3} \d{1,2} [a-z]{3}/i.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 200));
+  await tap('#rsheetBack');
   // History: calendar with trained days, sets per muscle this week, one day's sets.
-  check('History line shows on Training once something is logged', await vis('#histLine'), await text('#histLine'));
+  check('History line shows on Training once something is logged', await vis('#histLine') && /muscles hit this week/.test(await text('#histLine')), await text('#histLine'));
   await tap('#histLine');
   check('…opens sets per muscle (all groups) and a month calendar', (await p.$$('#rsheetBody .mb-row')).length === 11 && (await p.$$('#rsheetBody .cal-d')).length >= 28);
   check('…trained days carry a dot', (await p.$$('#rsheetBody .cal-d.on')).length >= 1);
