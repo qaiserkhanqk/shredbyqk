@@ -62,15 +62,19 @@ export function stepGoal(adapt = {}, avgSteps = 0) {
  */
 export function evaluate(o) {
   const now = o.now ?? Date.now(), adapt = o.adapt || {}, goal = o.goal || 'maintain';
-  const trend = weightTrend(o.weights || [], now, 21);
+  // Weigh-ins on days the client marked before a period (w.cyc, js/signals.js cycleTag) can read high: the trend skips
+  // them when the other weigh-ins still show two weeks or more, and they can never be the reason targets go down.
+  const untagged = (o.weights || []).filter(w => !w.cyc), tagged7 = (o.weights || []).some(w => w.cyc && w.at > now - 7 * DAY && w.at <= now);
+  const t0 = weightTrend(untagged, now, 21);
+  const trend = t0 && t0.spanDays >= 10 ? t0 : weightTrend(o.weights || [], now, 21);
   const latest = (o.weights || []).filter(w => w.at <= now).slice(-1)[0];
   const steps = stepGoal(adapt, o.avgSteps), keep = { id: 'keep', label: 'Keep everything as it is' };
-  if (!latest || latest.at < now - 2 * DAY) return { kind: 'weigh', title: 'Check-in day', message: 'Weigh yourself in the morning, after the toilet and before breakfast, and enter it here. QK reads your last two weeks and suggests your next step.', change: null, choices: [] };
-  if (!trend || trend.spanDays < 10) return { kind: 'more', title: 'Thanks for weighing in', message: 'QK needs about two weeks of weigh-ins to see a trend through the day-to-day ups and downs (water, salt, a big dinner). Weigh in once or twice a week and QK will check in again.', change: null, choices: [] };
+  if (!latest || latest.at < now - 2 * DAY) return { kind: 'weigh', title: 'Check-in day', message: 'Weigh yourself in the morning, after the toilet and before breakfast, and enter it here. The app reads your last two weeks and suggests your next step.', change: null, choices: [] };
+  if (!trend || trend.spanDays < 10) return { kind: 'more', title: 'Thanks for weighing in', message: 'The app needs about two weeks of weigh-ins to see a trend through the day-to-day ups and downs (water, salt, a big dinner). Weigh in once or twice a week and the app will check in again.', change: null, choices: [] };
 
   const kg = trend.perWeek * 2, pct = trend.perWeek / trend.latest * 100;
   // Weekly check-ins, but a change needs about two weeks to show on the scale: the week after one, just let it settle.
-  const lastChange = [...(adapt.history || [])].reverse().find(h => h.delta || h.choice === 'steps');
+  const lastChange = [...(adapt.history || [])].reverse().find(h => (h.delta && !h.stepUp) || h.choice === 'steps');
   if (lastChange && now - lastChange.at < SETTLE_DAYS * DAY && !o.ramadan && Math.abs(pct) <= 1) return { kind: 'settle', change: { kg: r1(kg), days: 14 }, title: 'Letting last week\'s change settle',
     message: `Last week you chose to ${lastChange.delta ? `eat ${Math.abs(lastChange.delta)} kcal ${lastChange.delta < 0 ? 'less' : 'more'} a day` : 'walk more'}. The scale often takes about two weeks to reflect a change, so the app keeps everything as it is this week.`,
     choices: [{ id: 'keep', label: 'Keep going' }] };
@@ -81,7 +85,7 @@ export function evaluate(o) {
   // Ramadan: weight usually dips 1–1.5 kg (mostly water and less food in the gut) and comes back within weeks of Eid
   // (Sadeghirad 2014; Fernando 2019). Don't read it as progress, and never offer a cut while fasting.
   if (o.ramadan) return { kind: 'ramadan', change, title: 'Ramadan check-in',
-    message: `${kg <= -0.05 ? `You're down ${r1(-kg)} kg` : kg >= 0.05 ? `You're up ${r1(kg)} kg` : 'Your weight is steady'}. In Ramadan the scale moves with water and meal timing, and most of a Ramadan drop comes back after Eid, so QK won't change your calories now. Protein at sehri and iftar, water between iftar and sehri, and keep training light. QK checks in properly after Eid.`,
+    message: `${kg <= -0.05 ? `You're down ${r1(-kg)} kg` : kg >= 0.05 ? `You're up ${r1(kg)} kg` : 'Your weight is steady'}. In Ramadan the scale moves with water and meal timing, and most of a Ramadan drop comes back after Eid, so the app won't change your calories now. Protein at sehri and iftar, water between iftar and sehri, and keep training light. The app checks in properly after Eid.`,
     choices: [keep] };
   const said = kg <= -0.05 ? `You're down ${r1(-kg)} kg over the last two weeks` : kg >= 0.05 ? `You're up ${r1(kg)} kg over the last two weeks` : 'Your weight has held steady over the last two weeks';
   const lower = d => {
@@ -96,20 +100,24 @@ export function evaluate(o) {
   // The small signals (js/signals.js) come first: they explain a fortnight better than the scale alone.
   const sig = o.signals || {}, cyc = sig.cycle, well = sig.wellbeing, str = sig.strength, eng = sig.engagement;
   const flat = pct > -0.15;
-  if (cyc?.inWindow && (goal === 'lose' ? flat : pct > 0)) return { kind: 'cycle', change, title: 'Your period week',
-    message: `${said}. In the days before and at the start of a period the body holds 1–2 kg of water${goal === 'lose' ? ', which hides fat loss' : ''}. Nothing to change: weigh in again next week and the real trend shows.`,
+  if ((cyc?.inWindow || tagged7) && (goal === 'lose' ? flat : pct > 0)) return { kind: 'cycle', change, title: 'Days before your period',
+    message: `${said}. ${tagged7 ? 'Some of this week\'s weigh-ins fall on the days before your period, and the' : 'The'} scale can read higher on these days. The app keeps your targets as they are; weigh in again next week.`,
     choices: [{ id: 'keep', label: 'Keep everything as it is' }] };
+  // After the goal: step calories up gently toward the estimated burn instead of jumping to maintenance (Carbon's reverse
+  // diet, without the "metabolism" claims). Each week while the trend holds, about +150 kcal; stop when the trend climbs.
+  const su = stepUpDecision({ o, adapt, goal, pct, change, said, now });
+  if (su) return su;
   if (goal === 'lose' && flat && well?.poor) return { kind: 'rough-week', change, title: 'A tough week',
     message: `${said}. ${well.sleepH != null && well.sleepH < 6 ? `You slept about ${well.sleepH} hours a night` : 'Your mornings felt rough'} this week. Short sleep and stress can make you hold water and feel hungrier. That can hide progress on the scale for a week or so. Keep your food the same and protect your sleep; the app checks again next week.`,
     choices: pick({ id: 'keep', label: 'Keep everything as it is' }, moreSteps(1000)) };
   if (goal === 'lose' && !flat && str?.change != null && str.change <= -5) return { kind: 'strength-drop', change, title: 'Your lifts are dipping',
     message: `${said}, but your strength is down about ${Math.abs(str.change)}% over the same weeks. That's a sign the cut is a bit steep. A little more food keeps the muscle you're working for.`,
     choices: pick(lower(100), { id: 'keep', label: 'Keep everything as it is' }) };
-  const fewLogs = eng && eng.foodDays14 < 4 ? ` (You logged food on ${eng.foodDays14} of the last 14 days, so QK is reading the scale more than your meals. A photo a day makes this sharper.)` : '';
+  const fewLogs = eng && eng.foodDays14 < 4 ? ` (You logged food on ${eng.foodDays14} of the last 14 days, so the app is reading the scale more than your meals. A photo a day makes this sharper.)` : '';
 
   if (goal === 'lose') {
     if (pct > 0.25) return { kind: 'gaining', change, title: 'The scale went up',
-      message: `${said}. On a cut that usually means some meals aren't in the log (chai, a few bites, weekend dinners, oil in shared salan) or extra water from salty food. Log every meal for one week so QK can see the full picture, or take a small step now.${fewLogs}`,
+      message: `${said}. On a cut that usually means some meals aren't in the log (chai, a few bites, weekend dinners, oil in shared salan) or extra water from salty food. Log every meal for one week so the app can see the full picture, or take a small step now.${fewLogs}`,
       choices: pick({ id: 'keep', label: 'Log every meal this week, then check again' }, lower(-150), moreSteps(2000)) };
     if (pct > -0.15) return { kind: 'stalled', change, title: 'Your weight has paused',
       message: `${said}. That's normal: your body gets used to a routine, and water and salt can hide fat loss for a while. The kindest next step is a little more movement. Your food can stay the same.${fewLogs}`,
@@ -142,6 +150,36 @@ export function evaluate(o) {
     choices: pick(lower(pct > 0 ? -100 : 100), pct > 0 ? moreSteps(1500) : null, keep) };
 }
 
+export const STEP_UP_KCAL = 150;
+/** Has the 7-day average weight reached the goal weight? */
+export function goalReached(weights = [], goalKg, now = Date.now()) {
+  const near = weights.filter(w => w.at <= now && w.at > now - 7 * DAY && w.kg > 0);
+  return !!(goalKg > 0 && near.length && near.reduce((a, w) => a + w.kg, 0) / near.length <= goalKg);
+}
+function stepUpDecision({ o, adapt, goal, pct, change, said, now }) {
+  if (o.rehab) return null;
+  const s = adapt.stepUp, kcal = o.target?.kcal, burn = +o.burn || +o.target?.tdee || 0;
+  const roomTo = burn && kcal ? burn - kcal : 0, adj = +o.target?.adjust || 0;
+  const step = Math.min(STEP_UP_KCAL, Math.max(0, Math.round(roomTo / 10) * 10));
+  const canStep = step >= 50 && Math.abs(adj + step) <= 600;
+  const finish = { id: 'stepdone', label: 'Stay at these calories from now on', finish: true };
+  if (!s && goal === 'lose' && goalReached(o.weights || [], o.goalKg, now)) {
+    if (!canStep) return { kind: 'goal-reached', change, title: 'You reached your goal weight',
+      message: `${said}, and your average weight is at your goal. Your calories are already close to your estimated burn, so the app keeps them here as your new everyday amount.`, choices: [finish] };
+    return { kind: 'goal-reached', change, title: 'You reached your goal weight',
+      message: `${said}, and your average weight is at your goal. Instead of jumping straight to maintenance, the app can raise your calories in small weekly steps (about ${step} kcal a day each week) toward your estimated burn of about ${fmt(burn)} kcal, watching your trend as it goes.`,
+      choices: [{ id: 'stepup', label: `Start stepping up: ${step} kcal more a day`, delta: step, stepUp: true }, finish] };
+  }
+  if (!s || s.done) return null;
+  if (pct > 0.15) return { kind: 'stepup-hold', change, title: 'Holding here',
+    message: `${said}. Your trend has started to climb, so the app stops stepping up and keeps your calories where they are now. These are your new everyday calories.`, choices: [finish] };
+  if (!canStep) return { kind: 'stepup-done', change, title: 'You\'ve reached your estimated burn',
+    message: `${said}. Your calories are now about level with your estimated burn, so the step-up is finished. These are your new everyday calories.`, choices: [finish] };
+  return { kind: 'stepup', change, title: 'Next step up',
+    message: `${said}, so your trend is holding. The app can add another ${step} kcal a day this week, toward your estimated burn of about ${fmt(burn)} kcal.`,
+    choices: [{ id: 'stepup', label: `Add ${step} kcal a day`, delta: step, stepUp: true }, { id: 'keep', label: 'Stay at this amount for another week' }, finish] };
+}
+
 /** Apply the client's choice. Mutates profile (kcalAdjust) and adapt (stepGoal, lastAt, history). */
 export function applyChoice({ profile, adapt, decision, choiceId, weight, burn = null, now = Date.now() }) {
   const c = (decision.choices || []).find(x => x.id === choiceId) || { id: 'keep' };
@@ -154,8 +192,16 @@ export function applyChoice({ profile, adapt, decision, choiceId, weight, burn =
     } else profile.kcalAdjust = Math.max(-600, Math.min(600, (+profile.kcalAdjust || 0) + c.delta));
   }
   if (c.steps) adapt.stepGoal = c.steps;
+  if (c.stepUp) adapt.stepUp = { ...(adapt.stepUp || { since: now }), last: now };
+  if (c.finish) {
+    // The calories they're on now become their everyday (maintenance) calories: switch the goal, keep the number.
+    const before = N.targets(profile), m = N.maintenance(profile);
+    profile.dietGoal = 'maintain'; profile.goalPlan = null; delete profile.pace;
+    if (before && m) profile.kcalAdjust = Math.round(Math.max(-600, Math.min(600, before.kcal - N.baseKcal(profile, m.tdee, now))));
+    adapt.stepUp = { ...(adapt.stepUp || { since: now }), done: now };
+  }
   adapt.lastAt = now;
-  (adapt.history ||= []).push({ at: now, day: dayKey(now), kind: decision.kind, choice: c.id, delta: c.delta || 0, stepGoal: adapt.stepGoal || null, kg: weight ?? null, ...(burn ? { burn } : {}) });
+  (adapt.history ||= []).push({ at: now, day: dayKey(now), kind: decision.kind, choice: c.id, delta: c.delta || 0, stepGoal: adapt.stepGoal || null, kg: weight ?? null, ...(burn ? { burn } : {}), ...(c.stepUp ? { stepUp: true } : {}) });
   if (adapt.history.length > 200) adapt.history.splice(0, adapt.history.length - 200);
   return c;
 }

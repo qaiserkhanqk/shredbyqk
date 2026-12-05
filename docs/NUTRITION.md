@@ -336,7 +336,7 @@ From the comparison in `docs/research/nutrition-compare-2026-12-05.md`. QK's rul
 - **A thin "left" bar** (kcal, protein, carbs, fat left) appears at the top once the numbers scroll out of view.
 - **No guilt.** "Over" in a warning style is gone: it says "Above", and "That's fine: QK looks at your week, not one day."
 - **Logging streak** by the "Today's food" title: days in a row with anything logged, never "days on target".
-- **Plate check.** The photo card has − and + on each dish. Photos still log straight away (QK's earlier decision).
+- **Plate check** (QK, 5 Dec 2026: replaces "photos log straight away"). After a photo, a typed or a spoken meal, one card lists each dish with its amount and kcal, − and +, tap to fix and ✕ to take it off. Nothing is saved until **Log it**; Cancel saves nothing. Photo dishes wait in `staged` (js/food.js), not in the log, so the diary, totals and calibration never see an unchecked plate. Barcode, Quick add, recents and plan meals still log in one tap.
 - **Foods high in a nutrient** (iron, calcium, fibre, vitamin D, B12): chips inside "Carbs, fat, fibre". Per-portion values from USDA FoodData Central, daily amounts from NIH ODS. Vegetarian plans hide meat.
 - **Shopping list** on the diet plan card: 3 or 7 days of the plan's first options, home dishes broken into raw ingredients, by aisle, with share or copy.
 
@@ -349,6 +349,17 @@ From the comparison in `docs/research/nutrition-compare-2026-12-05.md`. QK's rul
 - **Diet style** (sign-up, and Your targets): balanced (default, the old 27% fat), more protein (×1.15, up to 40% of kcal), lower carb (40% fat), lower fat (20% fat). Calories never change; protein never drops; kidney flag gets no protein boost. The diet plan is rebuilt when it changes.
 - **Training-day calories** (sign-up, and Your targets): about 10% more on training days, rest days give the same total back; neither day moves more than 10%, rest days never go under the floor.
 - **Shaadi or dawat** (in "Weight, weekly report and targets"): up to +1,000 kcal on the day; up to 5 days before give at most 12% each, starting the day after it's planned. Protein stays the same. Held targets (under 18, pregnancy, rehab holds) and diet breaks are never reshaped.
+
+## Pace, bigger-meal days, patterns, step-up, period days (December 2026)
+
+QK approved these on 5 Dec 2026 ("all 5", plus "build both" from `docs/research/nutrition-personalisation-2026-12-05.md`). Logic in `js/foodweek.js`, `js/foodplus.js` (`bigDayKcal`), `js/nutrition.js` (`PACES`, `paceDeficit`) and `js/adapt.js`; tested by `tests/foodweek.test.mjs`.
+
+- **Pace of loss** (Your targets, and the sign-up food step when the goal is losing): relaxed 0.25%, steady 0.5%, faster 0.75% of body weight a week, at 7,700 kcal per kg, never more than 30% under the burn. No pace = the usual 20%. The safety floor, under-18 / underweight / pregnancy holds, rehab, Ramadan and the ±600 check-in cap still apply. A dated goal weight (`goalPlan`) wins over the pace.
+- **Bigger-meal days** (Your targets, or one tap from "Your patterns"): up to 2 weekdays get +200, +300 or +500 kcal; the other days each give the same total back, at most 12% each and never under the floor. Applied after training-day calories and before shaadi/dawat budgets. Protein stays the same. Today's line says why the number moved.
+- **Your patterns**: a weekday logged at least twice in the last 4 weeks, over the day's target by 150+ each time and 250+ on average, with the meal behind it. Offers the bigger-meal day as the fix.
+- **What your week was made of**: top 3 calorie and protein sources of the last 7 days (3+ logged days), as % of the week; at most one like-for-like desi swap (`SWAPS`: bread for bread, drink for drink), only between two dish models, with the saving worked out from those models at the logged portions. Shown in the check-in card and folded into the weekly report. Worded as a number ("would be about 180 kcal less a day"), never a rule.
+- **After the goal: a gradual step up.** When the 7-day average weight reaches `goalPlan.targetKg`, the check-in offers +150 kcal a day (less if the burn is closer), then another each week while the trend holds (no settle week for these steps). It stops when the trend climbs more than 0.15% a week, when it reaches the estimated burn, or at the ±600 cap. "Stay at these calories" switches the goal to maintain and keeps the number exactly. Never in rehab.
+- **Days before a period** (women only, off by default, on the phone only): the client marks the day, or a logged period start within 7 days after a weigh-in, or the cycle so far, tags it (`cycleTag` in js/signals.js, computed each time, never stored on the weigh-in). The trend skips tagged weigh-ins when the others still cover 10+ days, and a rise on them never lowers targets. Wording: "the scale can read higher on these days", with no claims about water or hormones.
 
 ## Making it more accurate over time
 

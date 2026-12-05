@@ -4178,12 +4178,18 @@ function drawObFood() {
   const pick = (list, key, attr) => list.map(([id, label, sub]) => { const on = (S.profile[key] || list[0][0]) === id; return `<button type="button" class="${on ? 'on' : ''}" data-${attr}="${id}" aria-pressed="${on}"><b>${esc(label)}</b><span>${esc(sub)}</span></button>`; }).join('');
   $('#obDiet').innerHTML = pick(OB_DIETS, 'dietStyle', 'diet');
   $('#obShift').innerHTML = pick(OB_SHIFT, 'trainShift', 'shift');
+  // Pace only matters on a cut. Default "steady" is shown first; nothing is saved unless they tap one.
+  const losing = N.dietGoal(S.profile) === 'lose'; $('#obPaceQ').hidden = !losing;
+  if (losing) $('#obPace').innerHTML = N.PACES.map(pc => { const on = S.profile.pace === pc.id; return `<button type="button" class="${on ? 'on' : ''}" data-pace="${pc.id}" aria-pressed="${on}"><b>${esc(pc.label)}</b><span>${esc(pc.sub)}</span></button>`; }).join('');
+  const cd = $('#obCheckinDay'); if (cd) cd.value = S.food?.adapt?.checkinDow ?? '';
 }
+$('#obCheckinDay')?.addEventListener('change', e => { S.food ||= {}; const A = (S.food.adapt ||= {}); if (e.target.value === '') delete A.checkinDow; else A.checkinDow = +e.target.value; persist(); });
 $('#obFood').onclick = e => {
-  const d = e.target.closest('[data-diet]'), sh = e.target.closest('[data-shift]');
+  const d = e.target.closest('[data-diet]'), sh = e.target.closest('[data-shift]'), pc = e.target.closest('[data-pace]');
   if (d) S.profile.dietStyle = d.dataset.diet;
   if (sh) S.profile.trainShift = sh.dataset.shift;
-  if (d || sh) { persist(); drawObFood(); }
+  if (pc) S.profile.pace = pc.dataset.pace;
+  if (d || sh || pc) { persist(); drawObFood(); }
 };
 const toMind = () => { drawObMind(); obStep('obMind'); };
 $('#obFoodNext').onclick = () => { S.profile.dietStyle ||= 'balanced'; persist(); toMind(); };

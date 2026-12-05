@@ -62,6 +62,19 @@ export function cycle(S, now = Date.now()) {
   return { inWindow: since <= 3 || (next <= 7 && next >= -3), nextIn: Math.round(next), avgLength: len, known: true };
 }
 
+/**
+ * Was a weigh-in at `at` on a day before (or at the start of) a period? True when the client marked that day, when a
+ * period they logged started within the next 7 days, or when the cycle they've logged so far puts it in the window.
+ * Worked out on the phone each time; the tag is never stored on the weigh-in or sent anywhere.
+ */
+export function cycleTag(S, at) {
+  if (S.profile?.sex !== 'female' || !S.food?.cycleOn) return false;
+  const k = new Date(at); k.setHours(0, 0, 0, 0);
+  const key = `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}-${String(k.getDate()).padStart(2, '0')}`;
+  if ((S.food.preDays || []).includes(key)) return true;
+  if ((S.food.periods || []).some(t => t >= at - 3 * DAY && t <= at + 7 * DAY)) return true;
+  return !!cycle(S, at)?.inWindow;
+}
 /** Everything at once, for the check-in and the coach dashboard. */
 export function readSignals(S, now = Date.now()) {
   return { engagement: engagement(S, now), wellbeing: wellbeing(S, now), strength: strength(S, now), cycle: cycle(S, now) };

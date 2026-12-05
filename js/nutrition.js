@@ -757,7 +757,23 @@ export function baseKcal(p, tdee, now = Date.now()) {
   const dg = effectiveGoal(p, now), goal = { lose: -0.2, maintain: 0, gain: 0.1 }[dg];
   // A dated weight goal (js/goalweight.js) sets its own daily deficit in place of the usual 20%; the floor still holds.
   const gp = dg === 'lose' && p.goalPlan?.deficit > 0 ? p.goalPlan : null;
-  return gp ? tdee - gp.deficit : tdee * (1 + goal);
+  if (gp) return tdee - gp.deficit;
+  const pd = dg === 'lose' ? paceDeficit(p, tdee) : null;
+  return pd != null ? tdee - pd : tdee * (1 + goal);
+}
+/* ---------- Pace of loss (QK, 2026-12-05) ---------- */
+// The client picks how fast to lose, as a share of body weight a week. 7,700 kcal per kg of fat (the same rule the
+// weekly report uses). Never more than 30% under the daily burn; the safety floor, rehab, pregnancy, under-18, Ramadan
+// and the ±600 check-in cap all still apply on top. No pace chosen = the usual 20% under the burn.
+export const PACES = Object.freeze([
+  { id: 'relaxed', label: 'Relaxed', pct: 0.25, sub: 'Aims for about 0.25% of your weight a week. Easier to keep up.' },
+  { id: 'steady', label: 'Steady', pct: 0.5, sub: 'Aims for about 0.5% a week. A good middle.' },
+  { id: 'faster', label: 'Bigger push', pct: 0.75, sub: 'Aims for about 0.75% a week. More hunger; best kept short.' },
+]);
+export function paceDeficit(p = {}, tdee) {
+  const pc = PACES.find(x => x.id === p.pace), w = +p.weightKg;
+  if (!pc || !(w > 0) || !(tdee > 0)) return null;
+  return Math.min(tdee * 0.3, w * pc.pct / 100 * 7700 / 7);
 }
 /* ---------- Diet style (js/foodplus.js re-exports these) ---------- */
 // Fat between 20% and 40% of calories keeps essential fats and fat-soluble vitamins covered (Dietary Guidelines /

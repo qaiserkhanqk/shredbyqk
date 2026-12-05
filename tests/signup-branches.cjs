@@ -26,6 +26,25 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       const areas = await p.$$eval('#obAreas [data-area] b', bs => bs.map(b => b.textContent.trim()));
       check('sign-up: physical health, professional athlete, injury rehab, then mind and sleep', areas.join('|') === 'Physical health|Injury rehab|Professional athlete|Mainly mind and sleep' || areas.join('|') === 'Physical health|Professional athlete|Injury rehab|Mainly mind and sleep', areas.join('|'));
       await c.close(); }
+    // Losing weight: the food step asks the pace and the check-in day, without adding a screen (QK, 2026-12-05).
+    { const { c, p } = await fresh();
+      await p.click('#obAreas [data-area=physical]'); await p.waitForTimeout(150);
+      if (await p.isVisible('#obGoals [data-goal=lose]')) await p.click('#obGoals [data-goal=lose]');
+      if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext');
+      await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.waitForTimeout(150);
+      check('lose: the food step offers relaxed / steady / faster', await p.isVisible('#obPaceQ') && (await p.$$('#obPace [data-pace]')).length === 3);
+      await p.click('#obPace [data-pace=steady]'); await p.selectOption('#obCheckinDay', '1');
+      await p.click('#obFoodNext'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(900);
+      const st = await S(p);
+      check('lose: pace and check-in day saved', st.profile?.pace === 'steady' && st.food?.adapt?.checkinDow === 1, JSON.stringify({ pace: st.profile?.pace, dow: st.food?.adapt?.checkinDow }));
+      await c.close(); }
+    { const { c, p } = await fresh();
+      await p.click('#obAreas [data-area=physical]'); await p.waitForTimeout(150);
+      if (await p.isVisible('#obGoals [data-goal=muscle]')) await p.click('#obGoals [data-goal=muscle]');
+      if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext');
+      await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.waitForTimeout(150);
+      check('muscle: no pace question (it only matters on a cut)', !(await p.isVisible('#obPaceQ')));
+      await c.close(); }
     // Athlete: sport → position → their sport's programme.
     { const { c, p } = await fresh();
       await p.click('#obAreas [data-area=performance]'); await p.waitForTimeout(150);

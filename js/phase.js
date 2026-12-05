@@ -168,7 +168,7 @@ export function trendWeights(weights = [], A = {}, p = {}) {
 }
 /** Adds "Take a diet break" to a check-in when one is due (first choice), with the reason in plain words. */
 export function withBreak(decision, adv) {
-  if (!decision || !adv?.due || ['check', 'weigh', 'more', 'on-break', 'ramadan', 'cycle', 'gaining'].includes(decision.kind)) return decision;
+  if (!decision || !adv?.due || ['check', 'weigh', 'more', 'on-break', 'ramadan', 'cycle', 'gaining', 'goal-reached', 'stepup', 'stepup-hold', 'stepup-done'].includes(decision.kind)) return decision;
   const label = `Take a ${adv.weeks}-week diet break${adv.kcal ? ` (about ${adv.kcal.toLocaleString('en')} kcal a day)` : ''}`;
   return { ...decision, breakWhy: adv.why,
     message: `${decision.message} You've been cutting ${adv.weeksCut} weeks${adv.signs?.length ? ` and QK noticed ${andList(adv.signs)}` : ''}: a ${adv.weeks}-week break at maintenance is a good time to reset hunger and energy, then cut again.`,

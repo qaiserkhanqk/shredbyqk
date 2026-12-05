@@ -29,6 +29,17 @@ export function trainingDayKcal(kcal, { trainDay, n, floor = 0, on = true } = {}
   const cap = kcal * TRAIN_DAY_SHARE, minus = Math.max(0, Math.min(cap, cap * n / (7 - n), kcal - floor)), plus = minus * (7 - n) / n;
   return r10(trainDay ? kcal + plus : kcal - minus);
 }
+/* ---------- Bigger-meal days (QK, 2026-12-05): MacroFactor's calorie shifting ---------- */
+// The client picks up to 2 weekdays (Friday lunch, Sunday family meal) that get more. The other days each give a
+// little, so the weekly total stays the same. No other day gives more than 12% or goes under the floor.
+export const BIG_DAY_MAX = 2;
+export const BIG_DAY_EXTRAS = [200, 300, 500];
+export function bigDayKcal(kcal, { dow, days = [], extra = 300, floor = 0 } = {}) {
+  const ds = [...new Set((days || []).map(Number).filter(d => d >= 0 && d <= 6))].slice(0, BIG_DAY_MAX), m = ds.length;
+  if (!m || dow == null) return kcal;
+  const give = Math.max(0, Math.min(kcal * EVENT_GIVE, kcal - floor, (+extra || 300) * m / (7 - m))), plus = give * (7 - m) / m;
+  return r10(ds.includes(+dow) ? kcal + plus : kcal - give);
+}
 export const EVENT_MAX = 1000;  // extra calories for one event, at most
 export const EVENT_DAYS = 5;    // the days before that share the cost
 export const EVENT_GIVE = 0.12; // no day gives more than 12% of its target
@@ -71,12 +82,14 @@ export function eventCover(e, { kcal, floor = 0, today = dayKey(Date.now()) } = 
 export function dayTargets(t, o = {}) {
   if (!t) return null;
   const k = o.k || dayKey(Date.now()), floor = t.floor || 0;
-  if (t.onBreak || t.held) return { ...t, day: { kcal: t.kcal, train: 0, event: 0, events: [] } };
+  if (t.onBreak || t.held) return { ...t, day: { kcal: t.kcal, train: 0, big: 0, event: 0, events: [] } };
   const trained = trainingDayKcal(t.kcal, { trainDay: o.trainDay, n: o.n, floor, on: !!o.trainShift });
-  const ev = eventDelta(o.events || [], k, { kcal: trained, floor, today: o.today || dayKey(Date.now()) });
-  const kcal = Math.max(floor, r10(trained + ev.delta));
+  const dow = new Date(Date.parse(k + 'T12:00')).getDay();
+  const big = bigDayKcal(trained, { dow, days: o.bigDays, extra: o.bigExtra, floor });
+  const ev = eventDelta(o.events || [], k, { kcal: big, floor, today: o.today || dayKey(Date.now()) });
+  const kcal = Math.max(floor, r10(big + ev.delta));
   const m = splitMacros(kcal, t.protein, o.style || 'balanced', { noBoost: true }); // protein already styled in targets()
-  return { ...t, kcal, fat: m.fat, carbs: m.carbs, day: { kcal, base: t.kcal, train: trained - t.kcal, event: kcal - trained, events: ev.events } };
+  return { ...t, kcal, fat: m.fat, carbs: m.carbs, day: { kcal, base: t.kcal, train: trained - t.kcal, big: big - trained, event: kcal - big, events: ev.events } };
 }
 
 /* ---------- Burn (expenditure) ---------- */
