@@ -240,7 +240,7 @@ export function onEventsClick(e) {
   if (e.target.closest('#evAdd')) {
     const ev = P.makeEvent(document.getElementById('evDay').value, document.getElementById('evExtra').value, document.getElementById('evLabel').value);
     F.events = [...(F.events || []).filter(x => x.day !== ev.day), ev];
-    A.persist(); A.renderFood(); A.toast(`${ev.label} planned: +${A.fmt(ev.extra)} kcal that day`); return true;
+    A.persist(); A.renderFood(); A.toast(`${ev.label} planned: +${A.fmt(ev.extra)} kcal that day. See it on the day calendar at the top of Food`); return true;
   }
   const d = e.target.closest('[data-evdel]');
   if (d) { F.events = (F.events || []).filter(x => x.day !== d.dataset.evdel); A.persist(); A.renderFood(); return true; }

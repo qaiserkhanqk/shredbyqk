@@ -1544,8 +1544,7 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .dna-wait { margin: 0; color: var(--muted); }
 .dna-card .sc-top { grid-template-columns: 1fr; }
 .planned-what { flex: 1; min-width: 0; }
-.planned-what > summary { list-style: none; cursor: pointer; display: grid; gap: 2px; }
-.planned-what > summary::-webkit-details-marker { display: none; }
+.planned-head { display: grid; gap: 2px; }
 .planned-what ul { margin: 6px 0 0; padding-left: 16px; color: var(--text-2); }
 .mem-fold > summary { cursor: pointer; }
 
@@ -1799,3 +1798,27 @@ body::before { background: transparent; }
 @media (max-width: 380px) { .event-form { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 330px) { .grid3 { grid-template-columns: 1fr 1fr; } }
 .ob-pick button.on { border-color: var(--z2); background: rgba(var(--accent-rgb), .12); }
+
+/* Say what you ate: the meal card while the mic is open (a live list) */
+.meal-card.live { border-bottom-color: var(--accent); }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: middle; animation: livePulse 1.2s ease-in-out infinite; }
+@keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+
+/* Day calendar above the calories card (2026-12-05): two weeks back, one week ahead. */
+.food-cal { display: grid; gap: 4px; }
+.cal-strip { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 4px; scrollbar-width: none; }
+.cal-strip::-webkit-scrollbar { display: none; }
+.cal-d { flex: 0 0 48px; min-height: 64px; display: grid; justify-items: center; align-content: center; gap: 1px; padding: 6px 0; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); scroll-snap-align: center; position: relative; }
+.cal-d .cal-w { font-size: 11px; color: var(--text-2); }
+.cal-d .cal-n { font-size: 16px; }
+.cal-d .cal-k { font-size: 11px; color: var(--text-2); }
+.cal-d.fut { border-style: dashed; }
+.cal-d.moved .cal-k { color: var(--accent); }
+.cal-d.ev::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.cal-d.now .cal-w { color: var(--accent); }
+.cal-d.sel { border-color: var(--accent); background: rgba(205,182,138,.12); }
+.cal-dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+.cal-dot.on { background: var(--good); }
+.cal-dot.over { background: var(--warn); }
+.cal-key { margin: 0; }

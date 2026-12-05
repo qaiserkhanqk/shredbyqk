@@ -161,6 +161,33 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('typed meal: ✕ takes one dish off the card', (await p.$$('#foodResults .meal-card .meal-item')).length === 1);
     await p.click('#mealAddAll'); await p.waitForTimeout(250);
     check('typed meal: "Log it" saves only what is left', (await rows()).length === n0 + 1, `${n0} → ${(await rows()).length}`); }
+  { // − at the smallest amount takes a dish off (QK's phone, 2026-12-05: minus only lowered it)
+    await p.fill('#foodSearch', 'chai aur samosa'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
+    for (let i = 0; i < 4 && (await p.$$('#foodResults .meal-card .meal-item')).length === 2; i++) { await p.click('#foodResults [data-mealstep="0:-1"]'); await p.waitForTimeout(200); }
+    check('typed meal: − at the smallest amount takes the dish off', (await p.$$('#foodResults .meal-card .meal-item')).length === 1);
+    await p.fill('#foodSearch', 'chai aur samosa aur roti'); await p.waitForTimeout(250);
+    check('typed meal: a dish taken off stays off when more words come', (await p.$$('#foodResults .meal-card .meal-item')).length === 2 && !/Chai/.test(await p.textContent('#foodResults .meal-card .list')), await p.textContent('#foodResults .meal-card .list'));
+    await p.click('#foodClear'); await p.waitForTimeout(100); }
+  { // Say what you ate: a live list while speaking (fake recogniser: the test says the words)
+    await p.evaluate(() => {
+      window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__rec = this; } stop() { setTimeout(() => this.onend?.(), 10); } abort() { this.onend?.(); } };
+      window.__say = t => { const r = [{ transcript: t }]; r.isFinal = false; window.__rec.onresult({ results: [r] }); };
+    });
+    await p.click('#foodVoice'); await p.waitForTimeout(150);
+    await p.evaluate(() => window.__say('aloo chaat')); await p.waitForTimeout(250);
+    const live1 = await p.textContent('#foodResults').catch(() => '');
+    check('speaking: the first food shows at once, as a live list', /Listening · 1 food so far/.test(live1) && /Aloo chaat/.test(live1), live1.slice(0, 160));
+    check('"aloo chaat" is heard as aloo chaat, not aloo gosht', !/Aloo gosht/.test(live1));
+    await p.evaluate(() => window.__say('aloo chaat aur aloo gosht')); await p.waitForTimeout(250);
+    check('speaking: the list grows as words come', /Listening · 2 foods so far/.test(await p.textContent('#foodResults')));
+    await p.click('#foodResults [data-mealdel="1"]'); await p.waitForTimeout(150);
+    await p.evaluate(() => window.__say('aloo chaat aur aloo gosht aur do roti')); await p.waitForTimeout(250);
+    const live2 = await p.textContent('#foodResults .meal-card .list');
+    check('speaking: a dish taken off with ✕ stays off while still speaking', !/Aloo gosht/.test(live2) && /Aloo chaat/.test(live2) && /Roti/.test(live2), live2);
+    await p.click('#foodVoice'); await p.waitForTimeout(300);
+    check('after the mic stops: "Check your plate" with Log it', /Check your plate/.test(await p.textContent('#foodResults .meal-card')) && await p.isVisible('#mealAddAll'));
+    await p.click('#foodClear'); await p.waitForTimeout(100);
+    await p.evaluate(() => { delete window.webkitSpeechRecognition; delete window.SpeechRecognition; }); }
 
   // Official chain values
   await p.fill('#foodSearch', 'big mac');
@@ -371,7 +398,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('burn is explained from logs and weight (never "accurate")', /burn/i.test(await p.textContent('#foodWeight')) && !/accurate/i.test(await p.textContent('#foodWeight')));
   // 2026-12-05 (MyFitnessPal ease, MacroFactor science): fixed meals with + Add, Quick add, stars, recipes, nutrients, groceries, big meals.
   await p.$eval('#foodToday', el => el.scrollIntoView());
-  for (let i = 0; i < 7 && await p.isEnabled('#foodDayNav [data-day="-1"]'); i++) await p.click('#foodDayNav [data-day="-1"]');
+  await p.click('#foodCal [data-calday="0"]'); await p.waitForTimeout(100); // back to today (› now also goes ahead into coming days)
   check('diary: every meal shown with + Add, even empty ones', (await p.$$('#foodLog [data-addmeal]')).length >= 4);
   check('no red "Over": the top says Left or Above', /Left|Above/.test(await p.textContent('#foodToday')) && !/\bOver\b/.test(await p.textContent('#foodToday')));
   await p.click('#foodLog [data-addmeal=Snack]'); await p.waitForTimeout(150);
@@ -430,6 +457,28 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('marking today: weigh-ins today are marked, targets not lowered', /weigh-ins today are marked, and the app won.t lower your targets/.test(await p.textContent('#foodWeight')));
     await p.click('#cyOff'); await p.waitForTimeout(100);
     await p.evaluate(async () => { const S = window.__shred.S; S.food.log = S.food.log.filter(e => !String(e.id).startsWith('wk')); S.profile.sex = 'male'; S.food.preDays = []; (await import('/js/food.js')).renderFood(); }); }
+  { // Day calendar (QK's phone, 2026-12-05: birthday tomorrow +1,000 kcal, "how do I know where it has been added?")
+    const cells = await p.$$('#foodCal .cal-d');
+    check('calendar: two weeks back, today, one week ahead', cells.length === 21, String(cells.length));
+    check('calendar: today is picked to start', /Today/.test(await p.textContent('#foodCal .cal-d.sel')));
+    await p.evaluate(async () => {
+      const FP = await import('/js/foodplus.js'), S = window.__shred.S, t = new Date(Date.now() + 864e5);
+      const k = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+      S.food.events = [FP.makeEvent(k, 1000, 'Birthday')]; (await import('/js/food.js')).renderFood();
+    });
+    const tom = await p.$('#foodCal [data-calday="-1"]');
+    const lab = await tom.getAttribute('aria-label');
+    check('calendar: tomorrow shows its bigger calories and the event', /Tomorrow/.test(lab) && /Birthday/.test(lab) && /ev/.test(await tom.getAttribute('class')), lab);
+    await tom.click(); await p.waitForTimeout(150);
+    const sum = await p.textContent('#foodToday');
+    check('tapping tomorrow: the calories card shows that day and why', /Tomorrow · Calories/.test(sum) && /Birthday today: \+1,000 kcal/.test(sum), sum.slice(0, 200));
+    check('tapping tomorrow: the food list says food is logged on the day', /logged on the day you eat it/.test(await p.textContent('#foodLog')));
+    check('tapping tomorrow: "Back to today" shows', await p.isVisible('#foodCal .cal-key [data-calday="0"]'));
+    await p.click('#foodCal [data-calday="2"]'); await p.waitForTimeout(150);
+    check('tapping a past day: its food is shown', /food/.test(await p.textContent('#foodDayTitle')) && !/Today/.test(await p.textContent('#foodDayTitle')));
+    await p.click('#foodCal .cal-key [data-calday="0"]'); await p.waitForTimeout(150);
+    check('"Back to today" returns to today', /Today/.test(await p.textContent('#foodCal .cal-d.sel')));
+    await p.evaluate(async () => { window.__shred.S.food.events = []; (await import('/js/food.js')).renderFood(); }); }
   { // Pace of loss and bigger-meal days (QK, 2026-12-05)
     const kcalNow = () => p.evaluate(async () => (await import('/js/nutrition.js')).targets(window.__shred.S.profile)?.kcal);
     await p.selectOption('#tGoal', 'lose'); await p.waitForTimeout(100);

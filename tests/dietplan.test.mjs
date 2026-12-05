@@ -38,5 +38,21 @@ check('"Show me other options" changes the options', JSON.stringify(s0.meals.map
 const chicken = s0.meals.flatMap(m => m.options.flatMap(o => o.items)).find(i => i.id === 'chicken');
 check('raw meat shows its cooked weight too', !chicken || /raw \(about \d+ g cooked\)/.test(chicken.amountLabel), chicken?.amountLabel);
 
+// QK's phone, 2026-12-05: Pakistan, likes seekh kebab and keema, 3 meals + 2 snacks. Chana chaat at breakfast, soya
+// chunks in a meat-eater's lunch, "seekh kebab" without the meat, and both snacks the same.
+{
+  const T = N.targets({ weightKg: 78, heightCm: 175, age: 30, sex: 'male', dietGoal: 'lose', activity: 'mid' });
+  const qk = { where: 'pk', meals: 5, likes: { breakfast: ['eggs', 'paratha', 'chai', 'chanaChaat'], main: ['kebabs', 'qeema', 'roti', 'rice'], snack: ['chanaChaat', 'eggs'] } };
+  for (const seed of [0, 1, 2]) {
+    const plan = makePlan(qk, T, seed), lead = plan.meals.map(m => m.options[0]), all = plan.meals.flatMap(m => m.options.flatMap(o => o.items));
+    check(`QK's case (${seed}): no chana chaat at breakfast`, !plan.meals[0].options.some(o => o.items.some(i => i.id === 'chanaChaat')), plan.meals[0].options.map(o => o.title).join(' | '));
+    check(`QK's case (${seed}): no soya chunks for a meat-eater in Pakistan`, !all.some(i => i.id === 'soya'));
+    check(`QK's case (${seed}): every kebab names its meat`, all.filter(i => /kebab/i.test(i.name)).every(i => /beef|chicken|mutton/i.test(i.name)), all.filter(i => /kebab/i.test(i.name)).map(i => i.name).join());
+    check(`QK's case (${seed}): the two snacks lead with different food`, lead[1].title !== lead[3].title && lead[1].items[0].id !== lead[3].items[0].id, `${lead[1].title} / ${lead[3].title}`);
+    check(`QK's case (${seed}): vegetables with lunch and dinner`, [lead[2], lead[4]].every(o => o.items.some(i => ['salad', 'sabzi'].includes(i.id))), lead.map(o => o.items.map(i => i.id).join('+')).join(' | '));
+    check(`QK's case (${seed}): calories within 10%`, Math.abs(planGap(plan).kcal) <= 10, planGap(plan).kcal);
+  }
+}
+
 console.log(fails ? `\n${fails} failed` : '\nall diet plan checks pass');
 process.exit(fails ? 1 : 0);
