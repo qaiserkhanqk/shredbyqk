@@ -257,7 +257,8 @@ export const DISHES = [
   D('keema_samosa', 'Samosa (qeema)', 'keema samosa meat samosa', 'fried', 'samosa', 50, ['beefMince', 21], [['maida', 18], ['onion', 6], ['spices', 1.5]], F('oil', 6.5, 8.5, 9)), // LFAC qeema samosa 45 g
   D('pakora', 'Pakoray', 'pakora pakoda bhajia fritters', 'fried', 'plate', 100, null, [['besan', 30], ['onion', 30], ['potato', 20], ['spinach', 10], ['spices', 2]], F('oil', 14, 18, 20)),
   D('dahi_bhalla', 'Dahi bhalla', 'dahi baray dahi vada', 'fried', 'plate', 220, null, [['mash', 30], ['dahi', 120], ['sugar', 6], ['spices', 2]], F('oil', 8, 10, 12)),
-  D('chana_chaat', 'Chana chaat', 'chaat chickpea chaat', 'snack', 'plate', 180, null, [['kabuli', 40], ['potato', 30], ['onion', 15], ['tomato', 20], ['sugar', 3], ['spices', 3]], NOFAT),
+  D('chana_chaat', 'Chana chaat', 'chaat chickpea chaat chana chat chole chaat', 'snack', 'plate', 180, null, [['kabuli', 40], ['potato', 30], ['onion', 15], ['tomato', 20], ['sugar', 3], ['spices', 3]], NOFAT),
+  D('aloo_chaat', 'Aloo chaat', 'aloo chaat alu chaat aaloo chaat aloo chat alu chat potato chaat chatpatay aloo آلو چاٹ', 'snack', 'plate', 200, null, [['potato', 150], ['kabuli', 15], ['onion', 15], ['tomato', 15], ['sugar', 8], ['spices', 3]], NOFAT), // boiled potato, imli chutney (sugar), chaat masala; QK's phone 2026-12-05: was heard as aloo gosht
   // 2 puris (LFAC 68 g each) + ~110 g halwa + ~160 g cholay; fat = puri oil 20 + halwa ghee 16 + cholay oil 10 at home.
   D('halwa_puri', 'Halwa puri plate (2 puri, halwa, cholay)', 'halwa puri plate nashta thaal', 'fried', 'plate', 400, null, [['atta', 90], ['suji', 35], ['sugar', 30], ['kabuli', 45], ['onion', 25], ['tomato', 35], ['spices', 5]], F('ghee', 46, 58, 66)),
   D('suji_halwa', 'Suji halwa', 'halwa sooji halwa', 'sweet', 'katori', 110, null, [['suji', 35], ['sugar', 30]], F('ghee', 16, 20, 24)), // CoFID 17-799: 342 kcal/100 g
@@ -757,15 +758,50 @@ export function baseKcal(p, tdee, now = Date.now()) {
   const dg = effectiveGoal(p, now), goal = { lose: -0.2, maintain: 0, gain: 0.1 }[dg];
   // A dated weight goal (js/goalweight.js) sets its own daily deficit in place of the usual 20%; the floor still holds.
   const gp = dg === 'lose' && p.goalPlan?.deficit > 0 ? p.goalPlan : null;
-  return gp ? tdee - gp.deficit : tdee * (1 + goal);
+  if (gp) return tdee - gp.deficit;
+  const pd = dg === 'lose' ? paceDeficit(p, tdee) : null;
+  return pd != null ? tdee - pd : tdee * (1 + goal);
 }
+/* ---------- Pace of loss (QK, 2026-12-05) ---------- */
+// The client picks how fast to lose, as a share of body weight a week. 7,700 kcal per kg of fat (the same rule the
+// weekly report uses). Never more than 30% under the daily burn; the safety floor, rehab, pregnancy, under-18, Ramadan
+// and the ±600 check-in cap all still apply on top. No pace chosen = the usual 20% under the burn.
+export const PACES = Object.freeze([
+  { id: 'relaxed', label: 'Relaxed', pct: 0.25, sub: 'Aims for about 0.25% of your weight a week. Easier to keep up.' },
+  { id: 'steady', label: 'Steady', pct: 0.5, sub: 'Aims for about 0.5% a week. A good middle.' },
+  { id: 'faster', label: 'Bigger push', pct: 0.75, sub: 'Aims for about 0.75% a week. More hunger; best kept short.' },
+]);
+export function paceDeficit(p = {}, tdee) {
+  const pc = PACES.find(x => x.id === p.pace), w = +p.weightKg;
+  if (!pc || !(w > 0) || !(tdee > 0)) return null;
+  return Math.min(tdee * 0.3, w * pc.pct / 100 * 7700 / 7);
+}
+/* ---------- Diet style (js/foodplus.js re-exports these) ---------- */
+// Fat between 20% and 40% of calories keeps essential fats and fat-soluble vitamins covered (Dietary Guidelines /
+// EFSA: 20–35%; low-carb diets run higher). Protein comes from targets() and only ever goes up (to 35% of calories, 40% for the protein-leaning styles).
+export const DIET_STYLES = Object.freeze([
+  { id: 'balanced', label: 'Balanced', sub: 'A normal mix of roti, rice, protein and fat', fat: 0.27, protein: 1 },
+  { id: 'protein', label: 'More protein', sub: 'A bit more meat, eggs, dahi and daal', fat: 0.25, protein: 1.15 },
+  { id: 'lowcarb', label: 'Lower carb', sub: 'Less roti and rice, more protein and fat', fat: 0.4, protein: 1.1 },
+  { id: 'lowfat', label: 'Lower fat', sub: 'Less oil and ghee, more carbs', fat: 0.2, protein: 1 },
+]);
+export const dietStyle = id => DIET_STYLES.find(s => s.id === id) || DIET_STYLES[0];
+/** Split a day's calories by style. protein: grams from targets(); noBoost: kidney flag (no extra protein). */
+export function splitMacros(kcal, protein, styleId = 'balanced', { noBoost = false } = {}) {
+  const s = dietStyle(styleId);
+  const p = Math.round(Math.min(protein * (noBoost ? 1 : s.protein), Math.max(protein, kcal * (s.protein > 1 ? 0.4 : 0.35) / 4))); // up to 40% of kcal (about 2.3 g/kg on a cut: ISSN 2017)
+  const fat = Math.round(kcal * s.fat / 9);
+  const carbs = Math.max(0, Math.round((kcal - p * 4 - fat * 9) / 4));
+  return { protein: p, fat, carbs };
+}
+
 export function targets(p) {
   const m = maintenance(p); if (!m) return null;
   const w = +p.weightKg, { bmr, tdee } = m;
   // A planned diet break (js/heavier.js) is eaten at maintenance until its end date; so are the groups in DEFICIT_HELD.
   const dg = effectiveGoal(p), dgChosen = dietGoal(p);
   const held = dgChosen === 'lose' ? deficitHeld(p) : null;
-  // kcalAdjust comes from the two-weekly check-ins (js/adapt.js): bodies adapt, so targets move with the scale.
+  // kcalAdjust comes from the weekly check-ins (js/adapt.js): bodies adapt, so targets move with the scale.
   // When a cut is held back, a negative adjustment can't sneak one back in.
   const adj = held && held !== 'break' ? Math.max(0, +p.kcalAdjust || 0) : (+p.kcalAdjust || 0);
   // Safety floor: 90% of resting burn, and never under 1,500 (men) / 1,200 (women) kcal. Under-18s, pregnancy and
@@ -784,9 +820,9 @@ export function targets(p) {
   // Kidney disease: no high-protein target. The general adult amount (0.8 g/kg) only; the kidney doctor sets the real number.
   const kidney = (p.healthFlags || []).includes('kidney');
   const protein = Math.round(Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4)); // recomposition: high protein at maintenance (Barakat 2020)
-  const fat = Math.round(kcal * 0.27 / 9);
-  const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-  return { kcal, protein, fat, carbs, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}) };
+  // Diet style (balanced, more protein, lower carb, lower fat; chosen at sign-up or under Your targets). Kidney: no extra protein.
+  const sp = splitMacros(kcal, protein, p.dietStyle, { noBoost: kidney }), fat = sp.fat, carbs = sp.carbs;
+  return { kcal, protein: sp.protein, fat, carbs, style: dietStyle(p.dietStyle).id, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}) };
 }
 
 const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };

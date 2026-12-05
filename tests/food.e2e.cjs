@@ -43,7 +43,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const rows = () => p.$$('#foodLog .row');
 
   await p.goto('https://shred.local/');
-  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('[data-focus=train]'); await p.click('[data-goal=muscle]'); await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obMindSkip'); /* 2026-11-28 journey */
+  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('[data-focus=train]'); await p.click('[data-goal=muscle]'); await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); /* 2026-11-28 journey */
   await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
   // No photo server yet: Snap is hidden rather than shown and useless (QK's phone, 2026-11-30).
   check('today: "Snap meal" hidden until the photo server is set up', !(await p.isVisible('#snapMeal')));
@@ -153,6 +153,41 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#mealAddAll');
   check('Add all logs every item', /KFC · Zinger Burger/.test(await p.textContent('#foodLog')) && /Roti \/ chapati/.test(await p.textContent('#foodLog')));
   check('voice button is there (falls back to typing without speech support)', await p.isVisible('#foodVoice'));
+  { // Plate check on a typed (or said) meal: ✕ takes a dish off before anything is saved
+    const n0 = (await rows()).length;
+    await p.fill('#foodSearch', 'chai aur samosa'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
+    check('typed meal: "Check your plate", nothing saved yet', /Check your plate/.test(await p.textContent('#foodResults .meal-card')) && (await rows()).length === n0);
+    await p.click('#foodResults [data-mealdel="0"]'); await p.waitForTimeout(250);
+    check('typed meal: ✕ takes one dish off the card', (await p.$$('#foodResults .meal-card .meal-item')).length === 1);
+    await p.click('#mealAddAll'); await p.waitForTimeout(250);
+    check('typed meal: "Log it" saves only what is left', (await rows()).length === n0 + 1, `${n0} → ${(await rows()).length}`); }
+  { // − at the smallest amount takes a dish off (QK's phone, 2026-12-05: minus only lowered it)
+    await p.fill('#foodSearch', 'chai aur samosa'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
+    for (let i = 0; i < 4 && (await p.$$('#foodResults .meal-card .meal-item')).length === 2; i++) { await p.click('#foodResults [data-mealstep="0:-1"]'); await p.waitForTimeout(200); }
+    check('typed meal: − at the smallest amount takes the dish off', (await p.$$('#foodResults .meal-card .meal-item')).length === 1);
+    await p.fill('#foodSearch', 'chai aur samosa aur roti'); await p.waitForTimeout(250);
+    check('typed meal: a dish taken off stays off when more words come', (await p.$$('#foodResults .meal-card .meal-item')).length === 2 && !/Chai/.test(await p.textContent('#foodResults .meal-card .list')), await p.textContent('#foodResults .meal-card .list'));
+    await p.click('#foodClear'); await p.waitForTimeout(100); }
+  { // Say what you ate: a live list while speaking (fake recogniser: the test says the words)
+    await p.evaluate(() => {
+      window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__rec = this; } stop() { setTimeout(() => this.onend?.(), 10); } abort() { this.onend?.(); } };
+      window.__say = t => { const r = [{ transcript: t }]; r.isFinal = false; window.__rec.onresult({ results: [r] }); };
+    });
+    await p.click('#foodVoice'); await p.waitForTimeout(150);
+    await p.evaluate(() => window.__say('aloo chaat')); await p.waitForTimeout(250);
+    const live1 = await p.textContent('#foodResults').catch(() => '');
+    check('speaking: the first food shows at once, as a live list', /Listening · 1 food so far/.test(live1) && /Aloo chaat/.test(live1), live1.slice(0, 160));
+    check('"aloo chaat" is heard as aloo chaat, not aloo gosht', !/Aloo gosht/.test(live1));
+    await p.evaluate(() => window.__say('aloo chaat aur aloo gosht')); await p.waitForTimeout(250);
+    check('speaking: the list grows as words come', /Listening · 2 foods so far/.test(await p.textContent('#foodResults')));
+    await p.click('#foodResults [data-mealdel="1"]'); await p.waitForTimeout(150);
+    await p.evaluate(() => window.__say('aloo chaat aur aloo gosht aur do roti')); await p.waitForTimeout(250);
+    const live2 = await p.textContent('#foodResults .meal-card .list');
+    check('speaking: a dish taken off with ✕ stays off while still speaking', !/Aloo gosht/.test(live2) && /Aloo chaat/.test(live2) && /Roti/.test(live2), live2);
+    await p.click('#foodVoice'); await p.waitForTimeout(300);
+    check('after the mic stops: "Check your plate" with Log it', /Check your plate/.test(await p.textContent('#foodResults .meal-card')) && await p.isVisible('#mealAddAll'));
+    await p.click('#foodClear'); await p.waitForTimeout(100);
+    await p.evaluate(() => { delete window.webkitSpeechRecognition; delete window.SpeechRecognition; }); }
 
   // Official chain values
   await p.fill('#foodSearch', 'big mac');
@@ -189,7 +224,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodLang');
   check('back to English', (await p.textContent('#food h1')) === 'What did you eat?');
 
-  // One-tap photo: added straight away, no review step
+  // Photo → the plate check: one screen with each dish, nothing saved until "Log it" (QK, 2026-12-05)
   // Counted in the saved log, not on screen: the test photo carries its own time of day, so before that time the rows
   // sit under a later meal (found running at 6:30 am).
   const logLen = () => p.evaluate(() => window.__shred.S.food.log.length);
@@ -197,7 +232,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.evaluate(async () => { (await import('/js/foodphoto.js')).PHOTO_CONFIG.endpoint = '/food-vision'; });
   await p.setInputFiles('#foodPhoto', path.join(ROOT, 'tests/pose.jpg'));
   await p.waitForSelector('#snapUndo', { timeout: 8000 });
-  check('photo: meal added to the log immediately', (await logLen()) === before + 2, `${before} → ${await logLen()}`);
+  check('plate check: nothing saved before "Log it"', (await logLen()) === before && /Nothing is saved yet/.test(await p.textContent('#foodPhotoBox')) && /Log it/.test(await p.textContent('#snapDone')), `${before} → ${await logLen()}`);
   const names = await p.$$eval('#foodPhotoBox .row b', els => els.map(e => e.textContent));
   check('photo: consensus keeps karahi and naan, drops the one-off raita', names.join() === 'Chicken karahi,Naan', names.join());
   check('photo: remembered style used for karahi (restaurant)', /1 katori \(≈240 g\) · restaurant/.test(await p.textContent('#foodPhotoBox')));
@@ -210,10 +245,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('photo meals can be weighed (optional)', await p.isVisible('#fsWeighed'));
   await p.fill('#fsWeighed', '260'); await p.dispatchEvent('#fsWeighed', 'input');
   await p.click('#fsSave');
+  check('plate check: still nothing saved after fixing a dish', (await logLen()) === before);
+  await p.click('#snapDone'); await p.waitForTimeout(150);
+  check('"Log it" saves the checked dishes', (await logLen()) === before + 2 && (await p.isHidden('#foodPhotoBox')), `${before} → ${await logLen()}`);
   check('weighed meal shows in "Your portions"', /1 weighed photo meal/.test(await p.textContent('#calInfo')), await p.textContent('#calInfo'));
-  await p.click('#snapUndo');
   check('photo sent with the client\'s usual dishes', Array.isArray(lastVision.usual) && lastVision.usual.length > 0, JSON.stringify(lastVision.usual?.slice(0, 3)));
-  check('undo removes the photo meal', (await rows()).length === before);
+  await p.evaluate(() => { const L = window.__shred.S.food.log; L.splice(L.length - 2, 2); }); // back to where we started
   await p.setInputFiles('#foodPhoto', path.join(ROOT, 'tests/pose.jpg'));
   await p.waitForSelector('#snapUndo');
   check('same photo again → from cache, no new server call', visionCalls === 1, `calls ${visionCalls}`);
@@ -237,6 +274,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('cooking/display photo is not logged automatically', /cooked or on display/.test(await p.textContent('#foodPhotoBox')));
   await p.click('#snapCancel');
   check('…and nothing was added', (await rows()).length <= beforeStall);
+  { await p.fill('#snapHint', '').catch(() => {}); const L0 = await logLen();
+    await p.setInputFiles('#foodPhoto', path.join(ROOT, 'tests/pose.jpg')); await p.waitForSelector('#snapUndo', { timeout: 8000 });
+    await p.click('#foodPhotoBox [data-sdel]'); await p.waitForTimeout(100);
+    check('plate check: ✕ takes one dish off', (await p.$$('#foodPhotoBox .list .row')).length === 1);
+    await p.click('#snapUndo'); await p.waitForTimeout(100);
+    check('plate check: Cancel saves nothing', (await logLen()) === L0, `${L0} → ${await logLen()}`); }
   await p.evaluate(() => { document.querySelector('#foodTargets').open = true; });
   await p.selectOption('#tPlate', '28');
   check('usual plate size is saved', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).food.plateCm === '28'));
@@ -277,7 +320,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('diet plan card offers the questionnaire', /Breakfast you like/.test(await p.textContent('#foodPlan')));
   // 2026-12-04 (QK): no mic or free text in the plan form, just the questions; before a plan the card sits at the top.
   check('diet plan: the questions only, no mic or typing box', !(await p.$('#planVoiceText')) && !(await p.$('#planVoiceMic')));
-  check('diet plan: before a plan exists, it is the first card on Nutrition', await p.evaluate(() => document.querySelector('#foodPlan').closest('.plan-card').nextElementSibling?.id === 'foodToday'));
+  check('diet plan: before a plan exists, it is the first card on Nutrition', await p.evaluate(() => ['foodCal', 'foodToday'].includes(document.querySelector('#foodPlan').closest('.plan-card').nextElementSibling?.id)));
   await p.click('#foodPlan [data-pdiet=nobeef]'); await p.click('#foodPlan [data-pmeals="3"]'); await p.click('#foodPlan [data-plan=make]'); await p.waitForTimeout(300);
   { const fp = await p.textContent('#foodPlan');
     check('plan made: no "All meal options" list; the meals are in Today\'s food', !/All meal options/.test(fp) && !(await p.$('#foodPlan .plan-meal')) && /Today's food/.test(fp), fp.slice(0, 200));
@@ -285,7 +328,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('plan made: 3 meals, no beef', await p.evaluate(() => { const pl = window.__shred.S.food.plan; return pl.meals.length === 3 && !JSON.stringify(pl).includes('Beef'); })); }
   // 2026-11-28 food memory: plan meals wait in the diary; Swap gives same-macro meals; the memory card learns.
   { const diary = await p.textContent('#foodLog');
-    check('diary: plan meals still to eat today, with Ate it and Swap', /still to eat today/i.test(diary) && (await p.$$('#foodLog [data-planate]')).length >= 1 && (await p.$$('#foodLog [data-planswap]')).length >= 1, diary.slice(0, 200)); }
+    check('diary: plan meals still to eat today (under their empty meal), with Ate it and Swap', /still to eat today|From your plan/i.test(diary) && (await p.$$('#foodLog [data-planate]')).length >= 1 && (await p.$$('#foodLog [data-planswap]')).length >= 1, diary.slice(0, 200)); }
   { const amts = await p.$$eval('#foodLog .planned-what li', ls => ls.map(l => l.textContent));
     check('diary: every planned food says its grams (or ml)', amts.length > 0 && amts.every(t => /\d+ (g|ml)\b/.test(t)), amts.join(' | ')); }
   const planned0 = await p.textContent('#foodLog .planned-row b');
@@ -305,6 +348,27 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodSupp [data-suppflag=pregnant]'); await p.waitForTimeout(100);
   check('supplement guide: pregnant → no list, the doctor or midwife decides', (await p.$$('#foodSupp .supp')).length === 0 && /doctor or midwife/.test(await p.textContent('#suppBlocked')));
   await p.click('#foodSupp [data-suppflag=pregnant]'); await p.click('#foodSupp [data-suppflag=pcos]');
+  // My supplements: add from the guide or typed, a daily tick, and the app's check of each dose.
+  check('my supplements: empty list says the app compares each dose, general information, and the doctor or pharmacist line', /My supplements/.test(await p.textContent('#mySupp')) && /doctor or pharmacist before starting a supplement/.test(await p.textContent('#mySupp')) && /The app compares each dose with what studies used/.test(await p.textContent('#mySupp')));
+  await p.click('#foodSupp [data-supp=creatine] [data-suppadd]');
+  check('my supplements: "Add to my supplements" on a guide item fills the name', await p.inputValue('#suppName') === 'Creatine monohydrate');
+  await p.fill('#suppDose', '15 g'); await p.selectOption('#suppTime', 'training'); await p.click('#foodSupp [data-suppsave]'); await p.waitForTimeout(100);
+  { const row = await p.textContent('#mySupp .supp.mine'); check('my supplements: creatine 15 g → above what the research used (3–5 g), before training', /above what the research used/.test(row) && /3–5 g/.test(row) && /Before training/.test(row) && (await p.$('#mySupp .supp.mine.v-above')) !== null, row); }
+  await p.fill('#suppName', 'Turmeric'); await p.fill('#suppDose', '500 mg'); await p.click('#foodSupp [data-suppsave]'); await p.waitForTimeout(100);
+  check('my supplements: something not in the research table → "the app doesn\'t have enough research … or ask QK"', /doesn't have enough research to judge this one\. Ask a pharmacist or your doctor, or ask QK/.test(await p.textContent('#mySupp .supp.mine >> nth=1')));
+  await p.fill('#suppName', 'Vitamin D3'); await p.fill('#suppDose', '2000 IU'); await p.selectOption('#suppTime', 'meal'); await p.click('#foodSupp [data-suppsave]'); await p.waitForTimeout(100);
+  check('my supplements: vitamin D 2,000 IU with a meal → on your guide, within the range studies used', /On your guide\. 2,000 IU is within the range studies used/.test(await p.textContent('#mySupp .supp.mine >> nth=2')));
+  await p.click('#mySupp [data-supptick] >> nth=0'); await p.waitForTimeout(100);
+  { const st = await p.evaluate(() => { const s = window.__shred.S.food.supp; const k = Object.keys(s.ticks).find(k => s.ticks[k].length); return { k, n: s.ticks[k]?.length, id: s.mine[0].id, saved: JSON.parse(localStorage.getItem('shred_qk_v1')).food.supp.ticks[k]?.[0] }; });
+    check('my supplements: a tick is stored for today\'s day key, and saved', st.n === 1 && st.saved === st.id && /1 \/ 3 today/.test(await p.textContent('#suppTaken')) && await p.getAttribute('#mySupp [data-supptick] >> nth=0', 'aria-pressed') === 'true', JSON.stringify(st)); }
+  await p.click('#mySupp [data-supptick] >> nth=0'); await p.waitForTimeout(100);
+  check('my supplements: tapping again un-ticks', /0 \/ 3 today/.test(await p.textContent('#suppTaken')));
+  await p.click('#foodSupp [data-suppflag=kidney]'); await p.waitForTimeout(100);
+  check('my supplements: kidney disease → creatine goes to the kidney doctor', /kidney doctor/.test(await p.textContent('#mySupp .supp.mine >> nth=0')));
+  await p.click('#foodSupp [data-suppflag=kidney]');
+  check('my supplements: Muhammad sees the list with the check', await p.evaluate(async () => { const m = await import('/js/food.js'); const c = m.chatSupplements(); return c.mine.length === 3 && c.mine[0].kind === 'above' && /Turmeric/.test(c.mine[1].name); }));
+  await p.click('#mySupp [data-suppdel] >> nth=1'); await p.waitForTimeout(100);
+  check('my supplements: the remove button takes it off the list', (await p.$$('#mySupp .supp.mine')).length === 2 && !/Turmeric/.test(await p.textContent('#mySupp')));
   // Back to a blank questionnaire for the checks below (they start from the default answers).
   await p.evaluate(() => { const F = window.__shred.S.food; delete F.plan; delete F.planAnswers; delete F.planHeard; localStorage.setItem('shred_qk_v1', JSON.stringify(window.__shred.S)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
@@ -318,14 +382,14 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('plan gives exact amounts (grams, rotis)', /\d+ g raw/.test(txt) && /\d rotis?/.test(txt), txt.slice(0, 200));
     check('plan includes the cereal they asked for', /Cereal and milk/.test(txt));
     check('no beef when they said no beef', !/Beef/.test(txt));
-    check('the plan is in Today\'s food, still to eat', /still to eat today/i.test(diary));
+    check('the plan is in Today\'s food, still to eat', /still to eat today|From your plan/i.test(diary));
     const want = await p.evaluate(() => (document.querySelector('#tSummary')?.textContent.match(/[\d,]{4,6}(?= kcal)/) || [])[0]);
     check('plan was built for the client\'s current target', !!want && +want.replace(/,/g, '') === pl.target.kcal, `${want} | ${pl.target.kcal}`); }
   await p.$eval('#foodPlan', el => el.scrollIntoView()); await shot('5-plan');
   await p.click('#foodPlan [data-plan=edit]');
   check('answers can be changed', /Meals a day/.test(await p.textContent('#foodPlan')) && (await p.$eval('#foodPlan [data-pdiet=nobeef]', el => el.classList.contains('on'))));
   await p.click('#foodPlan [data-plan=cancel]');
-  // Weight graph over years, and the two-weekly check-in.
+  // Weight graph over years, and the weekly check-in.
   await p.evaluate(() => {
     const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k)), D = 864e5, now = Date.now();
     // 18 months of weigh-ins from 92 kg down, then a flat last fortnight (a plateau).
@@ -349,8 +413,125 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodWeight [data-choice=kcal]');
   const kcalAfter = await tk();
   check('choosing "eat 150 less" lowers the target by 150', kcalBefore - kcalAfter === 150, `${kcalBefore} → ${kcalAfter}`);
-  check('next check-in is in two weeks', /Next check-in in 1[34] days/.test(await p.textContent('#foodWeight')));
+  check('next check-in is in a week', /Next check-in in [67] days/.test(await p.textContent('#foodWeight')));
   await p.$eval('#foodWeight', el => el.scrollIntoView()); await shot('7-weight');
+  check('weight shows the trend next to the scale', /trend \d/.test(await p.textContent('#foodWeight')));
+  check('burn is explained from logs and weight (never "accurate")', /burn/i.test(await p.textContent('#foodWeight')) && !/accurate/i.test(await p.textContent('#foodWeight')));
+  // 2026-12-05 (MyFitnessPal ease, MacroFactor science): fixed meals with + Add, Quick add, stars, recipes, nutrients, groceries, big meals.
+  await p.$eval('#foodToday', el => el.scrollIntoView());
+  await p.click('#foodCal [data-calday="0"]'); await p.waitForTimeout(100); // back to today (› now also goes ahead into coming days)
+  check('diary: every meal shown with + Add, even empty ones', (await p.$$('#foodLog [data-addmeal]')).length >= 4);
+  check('no red "Over": the top says Left or Above', /Left|Above/.test(await p.textContent('#foodToday')) && !/\bOver\b/.test(await p.textContent('#foodToday')));
+  await p.click('#foodLog [data-addmeal=Snack]'); await p.waitForTimeout(150);
+  check('+ Add opens the add panel for that meal', await p.isVisible('#foodAdd') && /Adding to Snack/.test(await p.textContent('#foodAdd')));
+  await p.click('#foodAdd [data-plus=quick]');
+  await p.fill('#qkKcal', '320'); await p.fill('#qkP', '25'); await p.click('[data-psave=quick]'); await p.waitForTimeout(150);
+  { const log = await p.textContent('#foodLog'), i = log.indexOf('Snack'), j = log.indexOf('Dinner');
+    check('Quick add logs straight to the meal tapped', /Quick add · 320 kcal/.test(log.slice(i, j > i ? j : undefined)), log.slice(i, i + 120)); }
+  check('the add panel closes after adding', await p.isHidden('#foodAdd') || !/Adding to/.test(await p.textContent('#foodAdd')));
+  await p.fill('#foodSearch', 'roti'); await p.waitForTimeout(250); await p.click('#foodResults [data-ref]'); await p.click('#fsStar');
+  check('star a food in its sheet', await p.getAttribute('#fsStar', 'aria-pressed') === 'true');
+  await p.click('#foodSheet', { position: { x: 5, y: 5 } }); await p.fill('#foodSearch', ''); await p.focus('#foodSearch'); await p.waitForTimeout(150);
+  check('favourites and recent show when adding', /Favourites/.test(await p.textContent('#foodAdd')) && /Recent/.test(await p.textContent('#foodAdd')));
+  await p.click('#foodAdd [data-plus=recipes]'); await p.click('[data-precipe-new]');
+  await p.fill('#prName', 'Ammi pulao'); await p.fill('#prServ', '4'); await p.fill('#prSearch', 'chicken'); await p.waitForTimeout(450);
+  await p.click('#foodSheetBody [data-padd]'); await p.click('[data-psave=recipe]'); await p.waitForTimeout(150);
+  check('recipe saved with kcal a plate', /Ammi pulao/.test(await p.textContent('#foodSheetBody')) && /kcal · P \d+ g a plate · makes 4/.test(await p.textContent('#foodSheetBody')));
+  await p.click('[data-precipe-log]'); await p.waitForTimeout(150);
+  check('log a plate of your recipe', /Ammi pulao/.test(await p.textContent('#foodLog')));
+  await p.fill('#foodSearch', 'pulao'); await p.waitForTimeout(250);
+  check('your recipe is in search', /Your recipe/.test(await p.textContent('#foodResults')));
+  await p.fill('#foodSearch', ''); await p.click('#foodDayTitle');
+  await p.$eval('#foodToday .sum-more', d => { d.open = true; }); await p.click('#foodToday [data-nutrient=iron]');
+  check('foods high in iron, with the daily amount', /iron/i.test(await p.textContent('#foodSheetBody')) && /a day/.test(await p.textContent('#foodSheetBody')));
+  await p.click('#foodSheetBody [data-pback]');
+  if (await p.$('#foodPlan [data-plan=grocery]')) {
+    await p.click('#foodPlan [data-plan=grocery]');
+    check('shopping list from the plan, by aisle', /Shopping list/.test(await p.textContent('#foodSheetBody')) && (await p.$$('#foodSheetBody [data-pgot]')).length > 2);
+    await p.click('#foodSheetBody [data-pback]');
+  }
+  if ((await p.getAttribute('#foodMore', 'open')) === null) await p.click('#foodMore > summary');
+  await p.selectOption('#evExtra', '500'); await p.selectOption('#evDay', { index: 5 }); await p.click('#evAdd'); await p.waitForTimeout(150);
+  check('big meal planned: extra that day, a little less the days before', /\+500 kcal that day/.test(await p.textContent('#foodEvents')) && /less on the \d days? before/.test(await p.textContent('#foodEvents')), await p.textContent('#foodEvents'));
+  check('targets offer diet style and training-day calories', (await p.$$('#tStyle option')).length === 4 && (await p.$$('#tTrainShift option')).length === 2);
+  { const day = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][(new Date().getDay() + 3) % 7];
+    await p.$eval('#foodTargets', d => { d.open = true; }); await p.selectOption('#tCheckinDay', { label: day }); await p.waitForTimeout(150);
+    const w = await p.textContent('#foodWeight');
+    check('pick a check-in day: the next check-in names it', w.includes(`Next check-in ${day}, in `), (w.match(/Next check-in[^.]*/) || [])[0]); }
+  { // What your week was made of, and pre-period weigh-ins (QK, 2026-12-05)
+    await p.evaluate(async () => {
+      const N = await import('/js/nutrition.js'), S = window.__shred.S, D = 864e5;
+      for (let i = 1; i <= 4; i++) for (const [id, sv] of [['paratha', 2], ['chicken_karahi', 1]]) {
+        const ref = { t: 'dish', id }, est = N.estimate(ref, { servings: sv });
+        S.food.log.push({ id: 'wk' + i + id, at: Date.now() - i * D, meal: 'Lunch', source: 'search', ref, opts: { servings: sv }, name: N.DISH[id].name, kcal: est.kcal, protein: est.protein, carbs: est.carbs, fat: est.fat, low: est.low, high: est.high, label: '' });
+      }
+      S.profile.sex = 'female'; S.food.cycleOn = false;
+      (await import('/js/food.js')).renderFood();
+    });
+    const wk = await p.textContent('#foodWeek');
+    check('weekly report: "what your week was made of" with a desi swap from dish values', /What your week was made of/.test(wk) || /made of/.test(await p.innerHTML('#foodWeek')), wk.slice(0, 200));
+    const html = await p.innerHTML('#foodWeek');
+    check('made of: names the paratha swap as a number, not a rule', /Parathas were \d+% of your calories\. The same number of rotis in their place/.test(html) && !/should|must|unhealthy/i.test(html));
+    check('period line off by default; wording "can read higher"', /Mark the days before my period/.test(await p.textContent('#foodWeight')) && /scale can read higher on these days/.test(await p.textContent('#foodWeight')));
+    await p.click('#cyOn'); await p.waitForTimeout(100);
+    await p.click('#cyMark'); await p.waitForTimeout(100);
+    check('marking today: weigh-ins today are marked, targets not lowered', /weigh-ins today are marked, and the app won.t lower your targets/.test(await p.textContent('#foodWeight')));
+    await p.click('#cyOff'); await p.waitForTimeout(100);
+    await p.evaluate(async () => { const S = window.__shred.S; S.food.log = S.food.log.filter(e => !String(e.id).startsWith('wk')); S.profile.sex = 'male'; S.food.preDays = []; (await import('/js/food.js')).renderFood(); }); }
+  { // Day calendar (QK's phone, 2026-12-05: birthday tomorrow +1,000 kcal, "how do I know where it has been added?")
+    const cells = await p.$$('#foodCal .cal-d');
+    check('calendar: two weeks back, today, one week ahead', cells.length === 21, String(cells.length));
+    check('calendar: today is picked to start', /Today/.test(await p.textContent('#foodCal .cal-d.sel')));
+    await p.evaluate(async () => {
+      const FP = await import('/js/foodplus.js'), S = window.__shred.S, t = new Date(Date.now() + 864e5);
+      const k = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+      S.food.events = [FP.makeEvent(k, 1000, 'Birthday')]; (await import('/js/food.js')).renderFood();
+    });
+    const tom = await p.$('#foodCal [data-calday="-1"]');
+    const lab = await tom.getAttribute('aria-label');
+    check('calendar: tomorrow shows its bigger calories and the event', /Tomorrow/.test(lab) && /Birthday/.test(lab) && /ev/.test(await tom.getAttribute('class')), lab);
+    await tom.click(); await p.waitForTimeout(150);
+    const sum = await p.textContent('#foodToday');
+    check('tapping tomorrow: the calories card shows that day and why', /Tomorrow · Calories/.test(sum) && /Birthday today: \+1,000 kcal/.test(sum), sum.slice(0, 200));
+    check('tapping tomorrow: the food list says food is logged on the day', /logged on the day you eat it/.test(await p.textContent('#foodLog')));
+    check('tapping tomorrow: "Back to today" shows', await p.isVisible('#foodCal .cal-key [data-calday="0"]'));
+    await p.click('#foodCal [data-calday="2"]'); await p.waitForTimeout(150);
+    check('tapping a past day: its food is shown', /food/.test(await p.textContent('#foodDayTitle')) && !/Today/.test(await p.textContent('#foodDayTitle')));
+    await p.click('#foodCal .cal-key [data-calday="0"]'); await p.waitForTimeout(150);
+    check('"Back to today" returns to today', /Today/.test(await p.textContent('#foodCal .cal-d.sel')));
+    // Months back (QK, 2026-12-05: "3 months back… it should have that yearly calendar as well").
+    const old3 = await p.evaluate(async () => { const t = new Date(); t.setMonth(t.getMonth() - 3); t.setDate(10); t.setHours(13, 0, 0, 0);
+      const S = window.__shred.S; S.food.log.push({ id: 'old3', at: t.getTime(), meal: 'Lunch', ref: S.food.log[0]?.ref, opts: S.food.log[0]?.opts || {}, name: 'Old lunch', kcal: 500, protein: 20, carbs: 50, fat: 15 });
+      (await import('/js/food.js')).renderFood(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-10`; });
+    await p.click('#foodCal [data-calpick]'); await p.waitForTimeout(150);
+    check('calendar: the month title opens a month calendar', (await p.$$('#foodCal .cp-d')).length >= 28 && (await p.$$('#foodCal .cp-d.now')).length === 1);
+    for (let i = 0; i < 3; i++) { await p.click('#foodCal [data-cpnav="-1"]'); await p.waitForTimeout(80); }
+    check('calendar: three months back, the day with food logged is dotted', (await p.$$(`#foodCal .cp-d.on[data-cpday="${old3}"]`)).length === 1);
+    await p.click('#foodCal [data-cpview="year"]'); await p.waitForTimeout(80);
+    check('calendar: the year view shows 12 months', (await p.$$('#foodCal .cp-mini')).length === 12);
+    await p.click(`#foodCal [data-cpmonth="${+old3.slice(0, 4)}-${+old3.slice(5, 7) - 1}"]`); await p.waitForTimeout(80);
+    await p.click(`#foodCal [data-cpday="${old3}"]`); await p.waitForTimeout(200);
+    check('calendar: picking that day shows its food, selected in the strip', !(await p.$('#foodCal .cp')) && /food/.test(await p.textContent('#foodDayTitle')) && !/Today/.test(await p.textContent('#foodDayTitle')) && (await p.$$('#foodCal .cal-d.sel')).length === 1, await p.textContent('#foodDayTitle'));
+    await p.click('#foodCal .cal-key [data-calday="0"]'); await p.waitForTimeout(150);
+    const n0 = (await p.$$('#foodCal .cal-d')).length;
+    await p.$eval('#foodCal .cal-strip', s => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(200);
+    check('calendar: swiping to the start loads two more weeks', (await p.$$('#foodCal .cal-d')).length === n0 + 14, `${n0} → ${(await p.$$('#foodCal .cal-d')).length}`);
+    await p.evaluate(async () => { const S = window.__shred.S; S.food.log = S.food.log.filter(e => e.id !== 'old3'); (await import('/js/food.js')).renderFood(); });
+    await p.evaluate(async () => { window.__shred.S.food.events = []; (await import('/js/food.js')).renderFood(); }); }
+  { // Pace of loss and bigger-meal days (QK, 2026-12-05)
+    const kcalNow = () => p.evaluate(async () => (await import('/js/nutrition.js')).targets(window.__shred.S.profile)?.kcal);
+    await p.selectOption('#tGoal', 'lose'); await p.waitForTimeout(100);
+    const k0 = await kcalNow();
+    await p.selectOption('#tPace', 'relaxed'); await p.waitForTimeout(150);
+    const k1 = await kcalNow();
+    check('pace: relaxed eats more than the usual cut', k1 > k0, `${k0} → ${k1}`);
+    await p.selectOption('#tPace', ''); await p.waitForTimeout(100);
+    const today = String(new Date().getDay());
+    await p.selectOption('#tBig1', today); await p.waitForTimeout(150);
+    check('bigger-meal day: today says why it is higher', /Your bigger-meal day: \+\d+ kcal/.test(await p.textContent('#food')), (await p.textContent('#food')).match(/bigger-meal[^.]*/)?.[0]);
+    await p.selectOption('#tBig1', String((new Date().getDay() + 2) % 7)); await p.waitForTimeout(150);
+    check('other days give a little, same weekly total', /kcal less today, so your bigger-meal day gets more; the weekly total stays the same/.test(await p.textContent('#food')));
+    await p.selectOption('#tBig1', ''); await p.waitForTimeout(100); }
   // Scores on Today: shown with what unlocks them; tapping one explains it.
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200);
   const sc = await p.textContent('#scoreCard');

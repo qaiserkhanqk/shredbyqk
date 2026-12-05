@@ -1442,6 +1442,15 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .supp { display: flex; flex-direction: column; gap: 3px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); }
 .supp.ask { border-style: dashed; }
 .supp-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.supp .linkbtn { align-self: flex-start; }
+.supp.mine.v-above { border-color: var(--warn); }
+.supp.mine.v-above .supp-check { color: var(--warn); }
+.supp.mine.v-unknown, .supp.mine.v-doctor { border-style: dashed; }
+.supp-tick { min-height: 44px; flex: none; }
+.supp-tick.on { background: rgba(var(--accent-rgb),.14); border-color: rgba(var(--accent-rgb),.55); }
+.supp-add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.supp-add input, .supp-add select { min-height: 44px; }
+.supp-add button { min-height: 44px; }
 .sk-rate { display: flex; flex-direction: column; gap: 6px; }
 .sk-scale { grid-template-columns: repeat(5, 1fr); }
 .sk-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -1544,8 +1553,7 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .dna-wait { margin: 0; color: var(--muted); }
 .dna-card .sc-top { grid-template-columns: 1fr; }
 .planned-what { flex: 1; min-width: 0; }
-.planned-what > summary { list-style: none; cursor: pointer; display: grid; gap: 2px; }
-.planned-what > summary::-webkit-details-marker { display: none; }
+.planned-head { display: grid; gap: 2px; }
 .planned-what ul { margin: 6px 0 0; padding-left: 16px; color: var(--text-2); }
 .mem-fold > summary { cursor: pointer; }
 
@@ -1806,11 +1814,11 @@ body::before { background: transparent; }
 .cal-nav .linkbtn { font-size: 1.3rem; padding: 4px 12px; }
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
 .cal-h { font-size: .7rem; opacity: .6; }
-.cal-d { aspect-ratio: 1; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; font-size: .85rem; cursor: pointer; position: relative; min-height: 32px; }
-.cal-d.on::after { content: ''; position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent, #7c5cff); }
-.cal-d.today { box-shadow: inset 0 0 0 1px var(--line); }
-.cal-d.sel { background: var(--accent, #7c5cff); color: #fff; }
-.cal-d.sel::after { background: #fff; }
+.cal .cal-d { aspect-ratio: 1; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; font-size: .85rem; cursor: pointer; position: relative; min-height: 32px; }
+.cal .cal-d.on::after { content: ''; position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent, #7c5cff); }
+.cal .cal-d.today { box-shadow: inset 0 0 0 1px var(--line); }
+.cal .cal-d.sel { background: var(--accent, #7c5cff); color: #fff; }
+.cal .cal-d.sel::after { background: #fff; }
 .hist-day { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
 .hist-day li span { display: block; font-size: .8rem; opacity: .75; }
 .hist-day .st { font-weight: 700; margin-right: 3px; }
@@ -1870,6 +1878,67 @@ body::before { background: transparent; }
 /* Month and year picker (js/calpick.js), shared by the Training and Food day calendars */
 .tcal-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .tcal-month { font-weight: 600; padding: 2px 0; }
+
+/* ---------- Food additions 2026-12-05 (MyFitnessPal ease, MacroFactor science) ---------- */
+.meal-head-r { display: flex; align-items: baseline; gap: 10px; }
+.add-btn { font-weight: 700; color: var(--text); padding: 4px 2px; }
+.add-btn.on { text-decoration: underline; }
+.planned.inline { margin-top: 4px; padding-top: 0; border-top: 0; gap: 4px; }
+.streak-chip { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); font-size: .72rem; font-weight: 650; color: var(--text-2); vertical-align: middle; }
+.left-bar { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 50%; transform: translateX(-50%); z-index: 30; width: min(560px, calc(100% - 24px));
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line);
+  background: var(--surface); box-shadow: 0 6px 20px rgba(0, 0, 0, .12); font-size: .85rem; }
+.left-bar.off, .left-bar:empty { display: none; }
+.add-panel { gap: 8px; }
+.add-panel .eyebrow { margin-top: 4px; }
+.add-to { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: var(--r-md); background: var(--surface-2); }
+.add-row { display: flex; align-items: center; gap: 8px; }
+.add-row .food-hit { flex: 1; min-width: 0; }
+.add-row .ql-step, .row-btns .ql-step { width: 36px; height: 36px; font-size: 1.15rem; flex: none; }
+.row-btns { display: flex; align-items: center; gap: 8px; flex: none; }
+.sheet-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.star { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); font-size: 1.3rem; line-height: 1; cursor: pointer; color: var(--muted); }
+.star.on { color: #e0a100; border-color: #e0a100; }
+.nut-chips { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.recipe-item .amt { width: 70px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; }
+.recipe-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px; border-radius: var(--r-md); background: var(--surface-2); }
+.recipe-sum > div { display: flex; flex-direction: column; gap: 2px; }
+.stack-s { display: flex; flex-direction: column; gap: 6px; }
+.grocery-item { display: flex; align-items: center; gap: 8px; }
+.grocery-item .r { margin-left: auto; }
+.grocery-item.got span:not(.r) { text-decoration: line-through; color: var(--muted); }
+.event-form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: end; }
+.event-form .ghost { grid-column: 1 / -1; }
+@media (max-width: 380px) { .event-form { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 330px) { .grid3 { grid-template-columns: 1fr 1fr; } }
+.ob-pick button.on { border-color: var(--z2); background: rgba(var(--accent-rgb), .12); }
+
+/* Say what you ate: the meal card while the mic is open (a live list) */
+.meal-card.live { border-bottom-color: var(--accent); }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: middle; animation: livePulse 1.2s ease-in-out infinite; }
+@keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+
+/* Day calendar above the calories card (2026-12-05): two weeks back, one week ahead. */
+.food-cal { display: grid; gap: 4px; }
+.cal-strip { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 4px; scrollbar-width: none; }
+.cal-strip::-webkit-scrollbar { display: none; }
+.cal-strip .cal-d { flex: 0 0 48px; min-height: 64px; display: grid; justify-items: center; align-content: center; gap: 1px; padding: 6px 0; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); scroll-snap-align: center; position: relative; }
+.cal-strip .cal-d .cal-w { font-size: 11px; color: var(--text-2); }
+.cal-strip .cal-d .cal-n { font-size: 16px; }
+.cal-strip .cal-d .cal-k { font-size: 11px; color: var(--text-2); }
+.cal-strip .cal-d.fut { border-style: dashed; }
+.cal-strip .cal-d.moved .cal-k { color: var(--accent); }
+.cal-strip .cal-d.ev::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.cal-strip .cal-d.now .cal-w { color: var(--accent); }
+.cal-strip .cal-d.sel { border-color: var(--accent); background: rgba(205,182,138,.12); }
+.cal-dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+.cal-dot.on { background: var(--good); }
+.cal-dot.over { background: var(--warn); }
+.cal-key { margin: 0; }
+
+/* Month and year picker (js/calpick.js), shared by the Training and Food day calendars */
 .cp { display: grid; gap: 10px; }
 .cp-nav { display: flex; align-items: center; justify-content: space-between; }
 .cp-nav > .linkbtn:not(.cp-title) { font-size: 1.3rem; padding: 4px 12px; }
@@ -1891,3 +1960,7 @@ body::before { background: transparent; }
 .cp-dots i.pad { background: none; }
 .cp-dots i.on { background: var(--good); }
 .cp-dots i.now { box-shadow: 0 0 0 1px var(--accent); }
+
+.cal-head { display: flex; align-items: baseline; justify-content: space-between; }
+.cal-month { font-weight: 600; padding: 2px 0; }
+.cal-pick { padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }

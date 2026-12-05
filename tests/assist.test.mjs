@@ -98,6 +98,8 @@ check('water: on track, or still morning → no nudge', !notes({ now: at15, wate
 check('"what supplements should I take" / "should I take creatine" → supplements', I('what supplements should I take') === 'supplements' && I('should I take creatine?') === 'supplements');
 const sg = answer('supplements', { ...ctx, supplements: { items: [{ name: 'Creatine monohydrate', dose: '3–5 g a day' }, { name: 'Vitamin D3', dose: '1,000–2,000 IU (25–50 µg) a day' }] } });
 check('supplements reply: the list with doses, food first, and the doctor line', /1\. Creatine monohydrate: 3–5 g a day/.test(sg.reply) && /Food first/.test(sg.reply) && /check with your doctor/.test(sg.reply) && sg.go === 'food', sg.reply);
+const own = answer('supplements', { ...ctx, supplements: { items: [{ name: 'Creatine monohydrate', dose: '3–5 g a day' }], mine: [{ name: 'Vitamin D3', dose: '5000 IU', takenToday: true, kind: 'above', check: '5,000 IU is above what the research used, which was 1,000–2,000 IU (25–50 µg) a day.' }] } }).reply;
+check('supplements reply: their own list, taken today, and the app\'s dose check', /What you take:/.test(own) && /• Vitamin D3 5000 IU \(taken today\): 5,000 IU is above/.test(own), own);
 check('supplements: pregnancy → no list, the doctor decides', /midwife/.test(answer('supplements', { ...ctx, supplements: { blocked: 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take.' } }).reply));
 console.log(fails ? `${fails} FAILED` : 'assist: all pass');
 process.exit(fails ? 1 : 0);

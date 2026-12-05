@@ -158,6 +158,13 @@ export async function readMenuKcal(file, item) {
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, item });
   return r.json();
 }
+/** The numbers on a nutrition label photo (tools/food-vision-server.mjs /food-label). */
+export async function readLabel(file) {
+  if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
+  const { dataUrl } = await prepareImage(file);
+  const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-label'), { image: dataUrl });
+  return r.json();
+}
 export async function askText(text) {
   if (!PHOTO_CONFIG.endpoint || !text.trim()) return [];
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-text'), { text });

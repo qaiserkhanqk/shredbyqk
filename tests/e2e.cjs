@@ -81,6 +81,11 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#obPostureSkip');
   check('first run: asks daily activity in step bands, with "Not sure"', (await p.$$('#obSteps [data-steps]')).length === 6 && /15,000\+/.test(await p.textContent('#obSteps')) && /Not sure/.test(await p.textContent('#obSteps')));
   await p.click('[data-steps=active]');
+  check('first run: asks how they like to eat (4 styles) and training-day calories', (await p.$$('#obDiet [data-diet]')).length === 4 && (await p.$$('#obShift [data-shift]')).length === 2);
+  await p.click('#obDiet [data-diet=lowcarb]'); await p.click('#obShift [data-shift=on]');
+  check('first run: the picks show as chosen', /on/.test(await p.getAttribute('#obDiet [data-diet=lowcarb]', 'class')) && await p.getAttribute('#obShift [data-shift=on]', 'aria-pressed') === 'true');
+  await p.click('#obFoodNext');
+  check('first run: diet style and training-day shift saved', await p.evaluate(() => { const s = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /shred/i.test(k) && localStorage.getItem(k).includes('dietStyle')) || '{}') || '{}'); return JSON.stringify(s).includes('"dietStyle":"lowcarb"') && JSON.stringify(s).includes('"trainShift":"on"'); }));
   check('first run: asks sleep and stress, 1 to 10', (await p.$$('#obSleep [data-sleep]')).length === 10 && (await p.$$('#obStress [data-stress]')).length === 10);
   await p.click('#obSleep [data-sleep="4"]'); await p.click('#obStress [data-stress="8"]'); await p.click('#obMindNext');
   check('plan: poor sleep and high stress shape the Mind line', /sleep 4\/10 and stress 8\/10/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));

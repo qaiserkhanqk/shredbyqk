@@ -169,7 +169,7 @@ export async function pushAll(cloud, S, mark = {}) {
   };
 }
 
-/** The date of the next two-weekly check-in, as YYYY-MM-DD (today when it's due). */
+/** The date of the next weekly check-in, as YYYY-MM-DD (today when it's due). */
 export function nextCheckin(S, now = Date.now()) {
   const ws = allWeights(S), A = S.food?.adapt || {};
   const d = new Date(now + (checkinDue(ws, A, now) ? 0 : daysToCheckin(ws, A, now)) * 864e5);

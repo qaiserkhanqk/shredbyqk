@@ -15,8 +15,8 @@ check('reminder uses their first name and opens Food', jobs.find(j => j.sub.endp
 check('a plan QK just edited → "QK updated your diet plan" with QK\'s note', by('plan') === 'e4' && jobs.find(j => j.kind === 'plan').msg.body === 'Swapped rice for roti at dinner');
 check('an old, already-notified plan → nothing', !jobs.some(j => j.kind === 'plan' && j.sub.endpoint === 'e3'));
 const DAY = 864e5, now = Date.UTC(2026, 10, 27, 9);
-const S = { food: { weights: [{ at: now - 20 * DAY, kg: 80 }], adapt: { lastAt: now - 10 * DAY } } };
-check('next check-in: 14 days after the last one', nextCheckin(S, now) === '2026-12-01', nextCheckin(S, now));
+const S = { food: { weights: [{ at: now - 20 * DAY, kg: 80 }], adapt: { lastAt: now - 3 * DAY } } };
+check('next check-in: 7 days after the last one (weekly since 0730eb1)', nextCheckin(S, now) === '2026-12-01', nextCheckin(S, now));
 check('overdue → today', nextCheckin({ food: { weights: [{ at: now - 30 * DAY, kg: 80 }], adapt: {} } }, now) === '2026-11-27');
 // A client who stopped opening the app: reminded once for that due date, not every day after.
 const lapsed = [{ id: 'z', name: 'Zain', next_checkin: '2026-10-01', notify: 'essential' }];

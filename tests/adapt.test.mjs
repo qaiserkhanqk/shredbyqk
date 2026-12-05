@@ -1,4 +1,4 @@
-// Two-weekly check-ins: the right, gentle next step for each kind of fortnight.
+// Weekly check-ins (were two-weekly until 2026-12-05): the right, gentle next step for each kind of fortnight.
 import * as N from '../js/nutrition.js';
 import { checkinDue, daysToCheckin, evaluate, applyChoice, weightSeries, stepGoal, weighInIcs } from '../js/adapt.js';
 
@@ -22,9 +22,9 @@ check('at the floor, "eat less" is not offered (steps instead)', !evaluate({ wei
 
 // When check-ins are due
 const ws = series(82, -0.5);
-check('due 14 days after the last check-in', checkinDue(ws, { lastAt: NOW - 14 * DAY }, NOW) && !checkinDue(ws, { lastAt: NOW - 5 * DAY }, NOW));
+check('due 7 days after the last check-in', checkinDue(ws, { lastAt: NOW - 7 * DAY }, NOW) && !checkinDue(ws, { lastAt: NOW - 5 * DAY }, NOW));
 check('never weighed in → due now', checkinDue([], {}, NOW));
-check('days to next check-in counted', daysToCheckin(ws, { lastAt: NOW - 10 * DAY }, NOW) === 4);
+check('days to next check-in counted', daysToCheckin(ws, { lastAt: NOW - 4 * DAY }, NOW) === 3);
 
 // Decisions
 const ev = (weights, goal = 'lose', extra = {}) => evaluate({ weights, goal, target: N.targets({ ...P, dietGoal: goal }), adapt: {}, avgSteps: 5200, now: NOW, ...extra });
@@ -54,13 +54,28 @@ applyChoice({ profile: prof, adapt: A, decision: stalled, choiceId: 'steps', now
 check('choosing steps sets the step goal', A.stepGoal === 10000 && stepGoal(A, 3000) === 10000);
 check('total adjustment is capped at ±600', (() => { const q = { kcalAdjust: -580 }; applyChoice({ profile: q, adapt: {}, decision: stalled, choiceId: 'kcal' }); return q.kcalAdjust === -600; })());
 
+check('the week after a change: just let it settle', ev(series(80, -0.05), 'lose', { adapt: { history: [{ at: NOW - 7 * DAY, delta: -100 }] } }).kind === 'settle');
+check('two weeks after a change: a new choice again', ev(series(80, -0.05), 'lose', { adapt: { history: [{ at: NOW - 14 * DAY, delta: -100 }] } }).kind !== 'settle');
+
+// A check-in weekday the client picks (MacroFactor lets you choose the day)
+{ const sat = new Date('2026-12-05T09:00:00').getTime(); // a Saturday
+  const A2 = { lastAt: sat - 2 * DAY, checkinDow: 6 }; // last one on Thursday
+  check('chosen day: not due 2 days after the last check-in, even on that weekday', !checkinDue(ws, A2, sat));
+  check('chosen day: next one is the following Saturday (7 days)', daysToCheckin(ws, A2, sat) === 7, daysToCheckin(ws, A2, sat));
+  const A3 = { lastAt: sat - 6 * DAY, checkinDow: 6 };
+  check('chosen day: due on that weekday once 4+ days have passed', checkinDue(ws, A3, sat) && daysToCheckin(ws, A3, sat) === 0);
+  const A4 = { lastAt: sat - 5 * DAY, checkinDow: 1 }; // Monday chosen, last on Monday
+  check('chosen day: counts to the next Monday', daysToCheckin(ws, A4, sat) === 2 && !checkinDue(ws, A4, sat));
+  check('chosen day: overdue stays due', checkinDue(ws, { lastAt: sat - 20 * DAY, checkinDow: 1 }, sat));
+  check('calendar repeats on the chosen weekday', /BYDAY=MO/.test(weighInIcs(sat, '', 1)) && /DTSTART:20261207T080000/.test(weighInIcs(sat, '', 1))); }
+
 // Graph data
 const years = Array.from({ length: 40 }, (_, i) => ({ at: NOW - (40 - i) * 20 * DAY, kg: 95 - i * 0.4 }));
 const all = weightSeries(years, 'all', NOW), m3 = weightSeries(years, '3m', NOW);
 check('graph: "All" shows every weigh-in across years', all.pts.length === 40 && all.days > 700);
 check('graph: 3 months shows only recent ones', m3.pts.length < 10 && m3.pts.length > 2);
 check('graph: change and since-start are reported', m3.change < 0 && all.sinceStart === -15.6, `${m3.change} ${all.sinceStart}`);
-check('calendar reminder repeats every two weeks', /RRULE:FREQ=WEEKLY;INTERVAL=2/.test(weighInIcs(NOW)));
+check('calendar reminder repeats every week', /RRULE:FREQ=WEEKLY;INTERVAL=1/.test(weighInIcs(NOW)));
 
 { // Ramadan: no cut, and the dip isn't progress.
   const now = Date.parse('2026-03-10T08:00:00Z'), D = 864e5;

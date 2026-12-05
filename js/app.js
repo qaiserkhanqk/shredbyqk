@@ -4224,7 +4224,7 @@ if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')
 if (new URLSearchParams(location.search).get('start') === 'today' && S.profile.name) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
 // First run (js/journey.js): name, main focus, goal (physical health only), about you, height and weight, daily
 // activity, then the plan with training, food and mind, and an email to save it.
-const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obSport', 'obRole', 'obTrain', 'obInjury', 'obAbout', 'obBody', 'obPosture', 'obActivity', 'obMind', 'ob3'];
+const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obSport', 'obRole', 'obTrain', 'obInjury', 'obAbout', 'obBody', 'obPosture', 'obActivity', 'obFood', 'obMind', 'ob3'];
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
 let obArea = null, obGoalKey = null;
 const obStep = n => {
@@ -4347,8 +4347,32 @@ function drawObSteps() {
 $('#obSteps').onclick = e => {
   const b = e.target.closest('[data-steps]'); if (!b) return;
   S.profile.stepsBand = b.dataset.steps; persist();
-  drawObMind(); obStep('obMind');
+  drawObFood(); obStep('obFood');
 };
+// How they like to eat (QK, 2026-12-05: choices that need the client's answer go in sign-up, not on the Food tab).
+// Diet style moves carbs and fat (protein never drops); training days can get a bit more, rest days a bit less.
+const OB_DIETS = [['balanced', 'Balanced', 'A normal mix of roti, rice, protein and fat'], ['protein', 'More protein', 'A bit more meat, eggs, dahi and daal'], ['lowcarb', 'Lower carb', 'Less roti and rice, more protein and fat'], ['lowfat', 'Lower fat', 'Less oil and ghee, more carbs']];
+const OB_SHIFT = [['', 'The same every day', 'Simple and steady'], ['on', 'A bit more on training days', 'About 10% more when you train, a little less on rest days']];
+function drawObFood() {
+  const pick = (list, key, attr) => list.map(([id, label, sub]) => { const on = (S.profile[key] || list[0][0]) === id; return `<button type="button" class="${on ? 'on' : ''}" data-${attr}="${id}" aria-pressed="${on}"><b>${esc(label)}</b><span>${esc(sub)}</span></button>`; }).join('');
+  $('#obDiet').innerHTML = pick(OB_DIETS, 'dietStyle', 'diet');
+  $('#obShift').innerHTML = pick(OB_SHIFT, 'trainShift', 'shift');
+  // Pace only matters on a cut. Default "steady" is shown first; nothing is saved unless they tap one.
+  const losing = N.dietGoal(S.profile) === 'lose'; $('#obPaceQ').hidden = !losing;
+  if (losing) $('#obPace').innerHTML = N.PACES.map(pc => { const on = S.profile.pace === pc.id; return `<button type="button" class="${on ? 'on' : ''}" data-pace="${pc.id}" aria-pressed="${on}"><b>${esc(pc.label)}</b><span>${esc(pc.sub)}</span></button>`; }).join('');
+  const cd = $('#obCheckinDay'); if (cd) cd.value = S.food?.adapt?.checkinDow ?? '';
+}
+$('#obCheckinDay')?.addEventListener('change', e => { S.food ||= {}; const A = (S.food.adapt ||= {}); if (e.target.value === '') delete A.checkinDow; else A.checkinDow = +e.target.value; persist(); });
+$('#obFood').onclick = e => {
+  const d = e.target.closest('[data-diet]'), sh = e.target.closest('[data-shift]'), pc = e.target.closest('[data-pace]');
+  if (d) S.profile.dietStyle = d.dataset.diet;
+  if (sh) S.profile.trainShift = sh.dataset.shift;
+  if (pc) S.profile.pace = pc.dataset.pace;
+  if (d || sh || pc) { persist(); drawObFood(); }
+};
+const toMind = () => { drawObMind(); obStep('obMind'); };
+$('#obFoodNext').onclick = () => { S.profile.dietStyle ||= 'balanced'; persist(); toMind(); };
+$('#obFoodSkip').onclick = toMind;
 // Sleep and stress, 1 to 10: a starting point Muhammad and the Mind plan work from (js/assist.js coachNotes).
 const obMind = { sleep: null, stress: null };
 function drawObMind() {

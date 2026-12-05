@@ -178,13 +178,16 @@
   <!-- FOOD -->
   <section class="screen" id="food">
     <div class="page-head"><div><span class="eyebrow" data-t>Food</span><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
+    <div class="food-cal" id="foodCal" aria-label="Days"></div>
     <div class="card stack" id="foodToday"></div>
+    <div class="left-bar" id="foodLeftBar" hidden aria-live="off"></div>
     <button type="button" class="cam-start" id="foodPhotoBtn"><span class="cam-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b data-t>Snap your meal</b><span data-t>One photo and it’s logged. QK names each dish and counts the portions; tap to fix anything.</span></span></button>
     <input type="file" accept="image/*" capture="environment" id="foodPhoto" hidden>
     <div id="foodPhotoBox" hidden></div>
     <div class="card stack quick-card" id="foodQuick" hidden></div>
     <div class="log-tools"><button type="button" class="ghost" id="foodVoice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span data-t>Say what you ate</span></button><button type="button" class="ghost" id="foodScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg><span data-t>Scan barcode</span></button></div>
     <label class="field"><span class="eyebrow" data-t>Search, or type the whole meal</span><span class="search-wrap"><input id="foodSearch" type="search" placeholder="do roti aur karahi · KFC zinger · gol gappay" autocomplete="off"><button type="button" class="search-clear" id="foodClear" aria-label="Clear" hidden>×</button></span></label>
+    <div class="card stack add-panel" id="foodAdd" hidden></div>
     <div class="card" id="foodResults" hidden></div>
     <!-- Food page order (QK, 2026-11-30): your numbers, add food, today (what you ate + what's left from your plan), what
          QK has learned, then your plan with the supplement guide inside it; weight and the weekly report below. -->
@@ -197,6 +200,7 @@
     <details class="card fold food-more" id="foodMore"><summary><b>Weight, weekly report and targets</b></summary>
     <div class="stack" style="margin-top:12px">
     <div class="stack" id="foodWeight"></div>
+    <div class="stack" id="foodEvents"></div>
     <div class="stack" id="foodWeek"></div>
     <details class="card" id="foodTargets">
       <summary><span data-t>Your targets</span> <span class="muted small" id="tSummary"></span></summary>
@@ -210,8 +214,13 @@
           <label class="field">Your day<select id="tJob"><option value="">Choose…</option><option value="desk">Desk job or student</option><option value="feet">On my feet a lot</option><option value="physical">Physical work</option></select></label>
           <label class="field">Been dieting lately?<select id="tDieted"><option value="">No</option><option value="recent">Yes, for 1 to 3 months</option><option value="long">Yes, for more than 3 months</option></select></label>
         </div>
+        <label class="field">Diet style<select id="tStyle"><option value="balanced" selected>Balanced: a normal mix of roti, rice, protein and fat</option><option value="protein">More protein: a bit more meat, eggs, dahi and daal</option><option value="lowcarb">Lower carb: less roti and rice, more protein and fat</option><option value="lowfat">Lower fat: less oil and ghee, more carbs</option></select></label>
+        <label class="field">Calories on training days<select id="tTrainShift"><option value="" selected>The same every day</option><option value="on">A bit more on training days, a bit less on rest days (same weekly total)</option></select></label>
+        <label class="field">Pace of loss (when losing weight)<select id="tPace"><option value="" selected>Usual: about 20% under your estimated burn</option><option value="relaxed">Relaxed: aims for about 0.25% of your weight a week</option><option value="steady">Steady: aims for about 0.5% a week</option><option value="faster">Bigger push: aims for about 0.75% a week (more hunger; best kept short)</option></select></label>
+        <div class="field"><span>Bigger-meal days (Friday lunch, Sunday family meal; same weekly total)</span><div class="grid3"><select id="tBig1" aria-label="First bigger-meal day"><option value="">None</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select><select id="tBig2" aria-label="Second bigger-meal day"><option value="">None</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select><select id="tBigExtra" aria-label="How much more on those days"><option value="200">+200 kcal</option><option value="300" selected>+300 kcal</option><option value="500">+500 kcal</option></select></div></div>
         <label class="field">Training days a week<select id="tTrain"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
-        <label class="field">Reminders from QK<select id="tNotify"><option value="essential" selected>Just the essentials: check-ins every two weeks and plan updates</option><option value="normal">A gentle nudge too: at most one a week if I go quiet</option><option value="off">Off</option></select></label>
+        <label class="field">Weekly check-in day<select id="tCheckinDay"><option value="">7 days after the last one</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
+        <label class="field">Reminders from QK<select id="tNotify"><option value="essential" selected>Just the essentials: a weekly check-in and plan updates</option><option value="normal">A gentle nudge too: at most one a week if I go quiet</option><option value="off">Off</option></select></label>
         <label class="field">Diet breaks<select id="tBreaks"><option value="auto" selected>QK suggests one when I need it</option><option value="planned">Planned: on a schedule while I cut</option><option value="off">Off</option></select></label>
         <label class="field">Your city (local places show first)<select id="tCity"><option value="">Not set</option></select></label>
         <label class="field">Your usual dinner plate (helps photos judge portions)<select id="tPlate"><option value="">Not set</option><option value="23">Small, about 23 cm (9 in)</option><option value="26">Standard, about 26 cm (10 in)</option><option value="28">Large, about 28 cm (11 in)</option><option value="32">Big thaal, about 32 cm</option></select></label>
@@ -1196,6 +1205,16 @@
     <h2 class="display h2">Where is the injury?</h2>
     <p class="note" style="margin:0">A few safety questions come first, then a step-by-step plan.</p>
     <div class="ob-pick" id="obInjuries" role="group" aria-label="Where is the injury?"></div>
+  </div>
+  <div class="ob" id="obFood" hidden>
+    <h2 class="display h2">How do you like to eat?</h2>
+    <p class="note" style="margin:0">Your calories stay the same. This sets the mix of protein, carbs and fat in your targets and diet plan.</p>
+    <div class="ob-pick" id="obDiet" role="group" aria-label="How do you like to eat?"></div>
+    <div class="about-q"><b>Calories on training days</b><span class="muted small">The weekly total is the same either way.</span><div class="ob-pick" id="obShift" role="group" aria-label="Calories on training days"></div></div>
+    <div class="about-q" id="obPaceQ" hidden><b>Pick a pace</b><span class="muted small">The app sets your calories to aim for about this share of your weight each week. Real weeks vary. The app's minimum calorie limits apply to every pace.</span><div class="ob-pick" id="obPace" role="group" aria-label="Pick a pace"></div></div>
+    <label class="field">Weekly check-in day<select id="obCheckinDay"><option value="">7 days after the last one</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
+    <button class="cta" type="button" id="obFoodNext">Next</button>
+    <button class="linkbtn" type="button" id="obFoodSkip">Skip for now</button>
   </div>
   <div class="ob" id="obMind" hidden>
     <h2 class="display h2">Sleep and stress</h2>

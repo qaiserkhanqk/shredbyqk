@@ -395,6 +395,19 @@ export const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify(await readMenu(q.image, typeof q.item === 'string' ? q.item.slice(0, 80) : '')));
     } catch (e) { console.error('menu:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
   }
+  // Nutrition label: { image } → the numbers printed on the pack, for a food the client saves as their own.
+  if (req.method === 'POST' && req.url.startsWith('/food-label')) {
+    res.setHeader('content-type', 'application/json');
+    let body = ''; for await (const c of req) { body += c; if (body.length > 1.5e6) { res.statusCode = 413; return res.end('{"error":"too big"}'); } }
+    const who = await caller(req);
+    if (who === false) { res.statusCode = 401; return res.end('{"error":"sign in"}'); }
+    if (!allow('label:' + (who || req.socket.remoteAddress), Date.now(), 1)) { res.statusCode = 429; return res.end('{"error":"busy"}'); }
+    try {
+      const q = JSON.parse(body || '{}');
+      if (typeof q.image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(q.image)) throw new Error('bad request');
+      return res.end(JSON.stringify(await readLabel(q.image)));
+    } catch (e) { console.error('label:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
+  }
   if (req.method !== 'POST' || !/^\/food-(vision|text)/.test(req.url)) { res.statusCode = 404; return res.end(); }
   // Too many photos waiting: say so straight away (the app waits and tries once more) rather than time out.
   if (pending >= MAX_QUEUE) { busy++; res.statusCode = 503; res.setHeader('Retry-After', '5'); return res.end('{"error":"busy"}'); }
@@ -462,6 +475,10 @@ export async function readMenu(image, item = '') {
   const ask = `This is a photo of a restaurant menu or menu board. Find the item "${item.replace(/"/g, '')}" (or the closest match) and the calories printed for it. Answer with JSON only: {"name": "the item as printed", "kcal": number or null}. Use null if no calories are printed for it. Never estimate.`;
   const clean = a => { const k = Math.round(+a?.kcal); return { name: String(a?.name || item).slice(0, 80), kcal: k > 20 && k < 5000 ? k : null }; };
   if (PROVIDER === 'mock') return clean({ name: item, kcal: 550 });
+  return clean(await askImageJSON(image, ask, 200));
+}
+/** One photo and one question, answered as JSON by whichever provider is set up. */
+async function askImageJSON(image, ask, maxTokens = 300) {
   if (PROVIDER === 'gemini') {
     const { mime, data } = imageOf(image);
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(FAST || MODEL)}:generateContent`, {
@@ -469,7 +486,7 @@ export async function readMenu(image, item = '') {
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: ask }, { inline_data: { mime_type: mime, data } }] }], generationConfig: { responseMimeType: 'application/json' } }),
     });
     if (!r.ok) throw await httpError('gemini', r);
-    return clean(JSON.parse((await r.json()).candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}'));
+    return JSON.parse((await r.json()).candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}');
   }
   if (PROVIDER === 'openai') {
     const r = await fetch(`${process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1'}/chat/completions`, {
@@ -477,14 +494,24 @@ export async function readMenu(image, item = '') {
       body: JSON.stringify({ model: MODEL, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: [{ type: 'text', text: ask }, { type: 'image_url', image_url: { url: image } }] }] }),
     });
     if (!r.ok) throw await httpError('openai', r);
-    return clean(JSON.parse((await r.json()).choices[0].message.content));
+    return JSON.parse((await r.json()).choices[0].message.content);
   }
   const { mime, data } = imageOf(image);
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', signal: AbortSignal.timeout(20e3), headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: MODEL, max_tokens: 200, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: mime, data } }, { type: 'text', text: ask }] }] }),
+    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: mime, data } }, { type: 'text', text: ask }] }] }),
   });
   if (!r.ok) throw await httpError('anthropic', r);
   const t = (await r.json()).content?.map(c => c.text || '').join('') || '{}';
-  return clean(JSON.parse(t.match(/\{[\s\S]*\}/)?.[0] || '{}'));
+  return JSON.parse(t.match(/\{[\s\S]*\}/)?.[0] || '{}');
+}
+
+/* ---------- Nutrition label: the numbers on a pack, for a custom food (MacroFactor-style label scan) ---------- */
+/** { name, per: '100g'|'serving', servingG, kcal, protein, carbs, fat, fibre, sugar, salt } read off a label photo. Never guessed. */
+export async function readLabel(image) {
+  const ask = 'This is a photo of a nutrition facts table on a food pack. Read the numbers exactly as printed. Prefer the "per 100 g" (or 100 ml) column; if there is none, use the per-serving column and give the serving size in grams. Calories in kcal (if only kJ is printed, divide by 4.184). Salt in grams (if only sodium in mg is printed, multiply by 2.5 and divide by 1000). Answer with JSON only: {"name": "product name if printed, else empty", "per": "100g" or "serving", "servingG": number or null, "kcal": number or null, "protein": number or null, "carbs": number or null, "fat": number or null, "fibre": number or null, "sugar": number or null, "salt": number or null}. Use null for anything not printed. Never estimate.';
+  const n = (v, max) => { const x = +v; return Number.isFinite(x) && x >= 0 && x <= max ? Math.round(x * 10) / 10 : null; };
+  const clean = a => ({ name: String(a?.name || '').slice(0, 60), per: a?.per === 'serving' ? 'serving' : '100g', servingG: n(a?.servingG, 2000), kcal: n(a?.kcal, 3000), protein: n(a?.protein, 300), carbs: n(a?.carbs, 300), fat: n(a?.fat, 300), fibre: n(a?.fibre, 100), sugar: n(a?.sugar, 300), salt: n(a?.salt, 100) });
+  if (PROVIDER === 'mock') return clean({ name: 'Mock biscuits', per: '100g', kcal: 480, protein: 6, carbs: 68, fat: 20, fibre: 2, sugar: 30, salt: 0.8 });
+  return clean(await askImageJSON(image, ask, 300));
 }

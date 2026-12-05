@@ -47,7 +47,7 @@ async function finishSignUp(p, { tap = 'click' } = {}) {
   if (await p.isVisible('#welcomeName').catch(() => false)) await p.fill('#welcomeName', 'Test');
   await p[tap]('#welcomeBtn');
   // 2026-11-28 journey: focus → about you → body (skipped) → activity → plan.
-  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obMindSkip', '#obDone'])
+  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obDone'])
     if (await p.isVisible(sel).catch(() => false)) await p[tap](sel);
   await p.waitForTimeout(200);
 }
