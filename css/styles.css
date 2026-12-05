@@ -2036,7 +2036,7 @@ body::before { background: transparent; }
 .wl-joint .jnote { flex-basis: 100%; }
 
 /* Equipment setups: Gym / Home / Travel (2026-12-05) */
-.setup-row { display: grid; gap: 6px; margin-bottom: 12px; }
+.setup-row { display: grid; gap: 6px; margin: 12px 0; }
 .setup-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .setup-items { display: flex; flex-wrap: wrap; gap: 8px; }
 .setup-items button { font: 600 .85rem var(--f-body); padding: 8px 12px; min-height: 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
@@ -2072,3 +2072,11 @@ body::before { background: transparent; }
 .hb-remind { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .hb-remind input[type=time] { font: inherit; padding: 6px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface-2); color: inherit; }
 .planned-covered { margin: 4px 0 0; }
+
+/* Supplements: daily totals against the upper limits (2026-12-05) */
+.supp-totals { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); }
+.supp-totals .over { color: var(--warn); }
+#suppAddFold .supp-add { margin-top: 8px; }
+
+/* The event as a budget inside Today's food (2026-12-05) */
+.out-inline { padding: 8px 10px; border-radius: var(--r-md); background: var(--surface-2); }

@@ -463,20 +463,31 @@ export function chatSupplements() {
   return g.blocked ? { blocked: g.blocked, mine: c.age && c.age < 18 ? [] : mine } : { items: g.items.map(i => ({ name: i.name, dose: i.dose, askFirst: !!i.askFirst })), mine };
 }
 /* My supplements: what they take, a daily tick (stored per day key, like water), and the app's check of each one. */
+const suppTook = () => new Set(viewDays < 0 ? [] : F().supp?.ticks?.[dayKey(viewT())] || []);
+const suppWhen = () => viewDays === 0 ? 'today' : dayName(viewDays).toLowerCase();
+let suppAddOpen = false;
 function mySuppHTML(c) {
   if (c.age && c.age < 18) return '';
-  const S = F().supp || {}, mine = S.mine || [], future = viewDays < 0, took = new Set(future ? [] : S.ticks?.[dayKey(viewT())] || []), when = viewDays === 0 ? 'today' : dayName(viewDays).toLowerCase();
+  const S = F().supp || {}, mine = S.mine || [], future = viewDays < 0, took = suppTook(), when = suppWhen();
+  const guideIds = new Set(SUPP.guide(c).items.filter(i => !i.askFirst).map(i => i.id)), extra = mine.filter(m => !guideIds.has(SUPP.match(m.name)?.id));
+  const dayFood = viewDays < 0 ? [] : N.dayTotals(F().log, viewT()).items;
+  const tot = SUPP.totals(mine, SUPP.foodCaffeine(dayFood)).filter(x => x.over || x.sources.length > 1);
   const names = [...new Set([...SUPP.CHOICES.map(x => x.name), ...SUPP.guide(c).items.filter(i => !i.askFirst).map(i => i.name)])];
-  const rows = mine.map(m => { const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time);
+  const rows = extra.map(m => { const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time);
     return `<div class="supp mine v-${v.kind}" data-mysupp="${esc(m.id)}"><div class="supp-top"><b>${esc(m.name)}</b>${future ? '' : `<button type="button" class="ghost supp-tick ${took.has(m.id) ? 'on' : ''}" data-supptick="${esc(m.id)}" aria-pressed="${took.has(m.id)}" aria-label="${esc(m.name)} taken ${esc(when)}">${took.has(m.id) ? '✓ ' + tr('Taken') : tr('Take')}</button>`}</div>
-      <span class="data small">${esc([m.dose, t ? tr(t.label) : ''].filter(Boolean).join(' · '))}</span><span class="small supp-check">${esc(v.text)}</span>${v.caution ? `<span class="muted small">${esc(v.caution)}</span>` : ''}
+      <span class="data small">${esc([m.dose, t ? tr(t.label) : '', m.contains ? `${tr('Contains')}: ${m.contains}` : ''].filter(Boolean).join(' · '))}</span><span class="small supp-check">${esc(v.text)}</span>${v.caution ? `<span class="muted small">${esc(v.caution)}</span>` : ''}
       <button type="button" class="linkbtn" data-suppdel="${esc(m.id)}" aria-label="Remove ${esc(m.name)} from my supplements">${tr('Remove')}</button></div>`; }).join('');
+  const totHTML = tot.length ? `<div class="supp-totals" id="suppTotals"><span class="eyebrow">${tr('Daily totals')}</span>${tot.map(x => `<p class="small${x.over ? ' over' : ''}" style="margin:0" data-supptot="${x.key}"><b>${esc(x.name)}: ${fmt(x.amount)} ${x.unit}</b> from ${esc(x.sources.join(' + '))}. ${x.over
+      ? `That's above the usual daily upper limit of ${fmt(x.max)} ${x.unit} ${esc(x.why)}. Consider a lower dose, and check with your doctor or pharmacist.`
+      : `Under the usual daily limit of ${fmt(x.max)} ${x.unit}.`}</p>`).join('')}</div>` : '';
   return `<div class="stack" id="mySupp"><div class="card-head"><b>${tr('My supplements')}</b>${mine.length && !future ? `<span class="data small" id="suppTaken">${took.size ? [...took].filter(id => mine.some(m => m.id === id)).length : 0} / ${mine.length} ${viewDays === 0 ? tr('today') : esc(when)}</span>` : ''}</div>
-    ${rows || `<p class="muted small" style="margin:0">${tr('Add what you take. The app compares each dose with what studies used. General information, not medical advice.')}</p>`}
-    <div class="supp-add"><input id="suppName" list="suppChoices" placeholder="${tr('Supplement')}" aria-label="Supplement name" autocomplete="off"><datalist id="suppChoices">${names.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    ${rows || (mine.length ? '' : `<p class="muted small" style="margin:0">${tr('Tap Take on the ones above that you use, or add your own below. The app compares each dose with what studies used. General information, not medical advice.')}</p>`)}
+    ${totHTML}
+    <details class="fold" id="suppAddFold"${suppAddOpen ? ' open' : ''}><summary class="small"><b>+ ${tr('Add another supplement')}</b></summary><div class="supp-add"><input id="suppName" list="suppChoices" placeholder="${tr('Supplement')}" aria-label="Supplement name" autocomplete="off"><datalist id="suppChoices">${names.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       <input id="suppDose" placeholder="${tr('Dose, like 5 g')}" aria-label="Dose from the label" autocomplete="off">
       <select id="suppTime" aria-label="When you take it">${SUPP.TIMES.map(x => `<option value="${x.id}">${tr(x.label)}</option>`).join('')}</select>
-      <button type="button" class="ghost plus" data-suppsave>${tr('Add')}</button></div>
+      <input id="suppContains" placeholder="${tr('What\'s in it, for a multivitamin or pre-workout: magnesium 100 mg, D3 1000 IU')}" aria-label="What's in it, from the label (optional)" autocomplete="off">
+      <button type="button" class="ghost plus" data-suppsave>${tr('Add')}</button></div></details>
     <p class="muted small" style="margin:0">${tr('Check with your doctor or pharmacist before starting a supplement.')}</p></div>`;
 }
 function onMySupp(e) {
@@ -485,23 +496,35 @@ function onMySupp(e) {
   if (tk) { if (viewDays < 0) return true; const k = dayKey(viewT()), d = new Set(S.ticks[k] || []); d.has(tk.dataset.supptick) ? d.delete(tk.dataset.supptick) : d.add(tk.dataset.supptick); S.ticks[k] = [...d]; ctx.persist(); renderSupp(); return true; }
   const del = e.target.closest('[data-suppdel]');
   if (del) { S.mine = S.mine.filter(m => m.id !== del.dataset.suppdel); ctx.persist(); renderSupp(); return true; }
-  const pick = e.target.closest('[data-suppadd]');
-  if (pick) { $('#suppName').value = pick.dataset.suppadd; $('#suppDose').focus(); return true; }
+  const take = e.target.closest('[data-supptake]');
+  if (take) {
+    if (viewDays < 0) return true;
+    let m = S.mine.find(x => SUPP.match(x.name)?.id === take.dataset.supptake);
+    if (!m) { m = { id: uid(), name: take.dataset.suppname, dose: take.dataset.suppdose, time: '', at: Date.now(), guide: true }; S.mine.push(m); }
+    const k = dayKey(viewT()), d = new Set(S.ticks[k] || []); d.has(m.id) ? d.delete(m.id) : d.add(m.id); S.ticks[k] = [...d];
+    ctx.persist(); renderSupp(); return true;
+  }
+  if (e.target.closest('#suppAddFold > summary')) { suppAddOpen = !$('#suppAddFold').open; return false; }
   if (e.target.closest('[data-suppsave]')) {
     const name = $('#suppName').value.trim().slice(0, 60), dose = $('#suppDose').value.trim().slice(0, 30), time = $('#suppTime').value;
     if (!name) { ctx.toast('Type the supplement, or pick one from the list.'); return true; }
-    S.mine.push({ id: uid(), name, dose, time, at: Date.now() }); ctx.persist(); renderSupp(); return true;
+    const contains = ($('#suppContains')?.value || '').trim().slice(0, 160);
+    S.mine.push({ id: uid(), name, dose, time, at: Date.now(), ...(contains ? { contains } : {}) }); suppAddOpen = false; ctx.persist(); renderSupp(); return true;
   }
   return false;
 }
 function renderSupp() {
   const box = $('#foodSupp'); if (!box) return;
-  const c = suppContext(), g = SUPP.guide(c), mine = new Set(F().supp?.flags || []);
+  const c = suppContext(), g = SUPP.guide(c), mine = new Set(F().supp?.flags || []), took = suppTook(), future = viewDays < 0;
+  const onList = id => (F().supp?.mine || []).find(m => SUPP.match(m.name)?.id === id);
+  const takeBtn = i => { const m = onList(i.id), on = !!m && took.has(m.id);
+    return future || (c.age && c.age < 18) ? '' : `<button type="button" class="ghost supp-tick ${on ? 'on' : ''}" data-supptake="${esc(i.id)}" data-suppname="${esc(i.name)}" data-suppdose="${esc(i.dose)}" aria-pressed="${on}" aria-label="${esc(i.name)} taken ${esc(suppWhen())}">${on ? '✓ ' + tr('Taken') : tr('Take')}</button>`; };
   // Folded until opened (QK, 2026-11-30: less on the Food page); stays open while they change their answers.
   box.innerHTML = `<details id="suppDet"${suppOpen || document.body.classList.contains('unfold') ? ' open' : ''}><summary class="card-head fold-sum"><b>Your supplement guide</b><span class="muted small">food first</span></summary>
-    <div class="fq"><span class="eyebrow">Anything the app should know?</span><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
-    ${g.blocked ? `<p class="small" style="margin:0" id="suppBlocked">${esc(g.blocked)}</p>` : g.items.map(i => `<div class="supp ${i.askFirst ? 'ask' : ''}" data-supp="${i.id}"><div class="supp-top"><b>${esc(i.name)}</b></div>
-      <span class="data small">${esc(i.dose)}</span><span class="small">${esc(i.when)} ${esc(i.why)}</span>${i.caution ? `<span class="muted small">${esc(i.caution)}</span>` : ''}${i.askFirst ? '' : `<button type="button" class="linkbtn" data-suppadd="${esc(i.name)}">${tr('Add to my supplements')}</button>`}</div>`).join('')}
+    <div class="fq"><span class="eyebrow">Anything QK should know?</span><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
+    ${g.blocked ? `<p class="small" style="margin:0" id="suppBlocked">${esc(g.blocked)}</p>` : g.items.map(i => `<div class="supp ${i.askFirst ? 'ask' : ''}" data-supp="${i.id}"><div class="supp-top"><b>${esc(i.name)}</b>${i.askFirst ? '' : takeBtn(i)}</div>
+      <span class="data small">${esc(i.dose)}</span><span class="small">${esc(i.when)} ${esc(i.why)}</span>${i.caution ? `<span class="muted small">${esc(i.caution)}</span>` : ''}${(() => { const m = !i.askFirst && onList(i.id); if (!m) return ''; const v = SUPP.check(m, c);
+      return `<span class="small supp-check v-${v.kind}">${esc(tr('On your list'))}${m.dose ? ` (${esc(m.dose)})` : ''}: ${esc(v.text.replace(/^On your guide\. /, ''))}</span><button type="button" class="linkbtn" data-suppdel="${esc(m.id)}" aria-label="Remove ${esc(i.name)} from my supplements">${tr('Remove')}</button>`; })()}</div>`).join('')}
     ${g.notes.map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}
     ${mySuppHTML(c)}
     <p class="muted small" style="margin:0">General guidance from published research.</p></details>`;
@@ -768,7 +791,7 @@ export function renderFood() {
   $('#foodDayNav').innerHTML = `<button type="button" class="iconbtn" data-day="1" ${viewDays >= CAL_MAX_BACK ? 'disabled' : ''} aria-label="Day before">‹</button><button type="button" class="iconbtn" data-day="-1" ${viewDays <= -CAL_AHEAD ? 'disabled' : ''} aria-label="Next day">›</button>`;
   // "Anything else?" after the meal just logged (today, within 3 hours): what photos and memory miss most.
   const lastMeal = today && L.length && Date.now() - L[L.length - 1].at < 3 * 3600e3 ? L[L.length - 1].meal : null;
-  const plan = today ? F().plan : null;
+  const plan = today ? dayPlan() : null;
   if (viewDays < 0) $('#foodLog').innerHTML = futureLog(t);
   else $('#foodLog').innerHTML = meals.map(m => {
     const its = L.filter(e => e.meal === m), k = its.reduce((s, e) => s + e.kcal, 0);
@@ -818,25 +841,27 @@ function planCoveredBy(meal, L, plan) {
   return pk && k >= pk / 2 ? next : null;
 }
 function plannedRow(mi, inline = false) {
-  const m = F().plan.meals[mi], o = m.options[0]; if (!o) return '';
+  const m = dayPlan().meals[mi], od = outToday();
+  if (m?.out && od) return `<div class="planned inline out-inline" data-outmeal><span class="small"><b>${esc(OUT_WORD[od.kind] || 'Meal out')} · up to ${fmt(od.budget.kcal)} kcal</b>. Aim for about ${od.budget.protein} g protein there, and log what you ate afterwards.</span></div>`;
+  const o = m?.options?.[0]; if (!o) return '';
   return `<div class="planned${inline ? ' inline' : ''}">${inline ? '<span class="small muted">From your plan</span>' : ''}${plannedHTML({ m, mi, o })}</div>`;
 }
 function plannedRows(shownMeals) {
-  const plan = F().plan; if (!plan?.meals?.length) return '';
-  const rows = plan.meals.map((m, mi) => ({ m, mi, o: m.options[0] })).filter(x => x.o && !shownMeals.includes(x.m.name));
+  const plan = dayPlan(); if (!plan?.meals?.length) return '';
+  const rows = plan.meals.map((m, mi) => ({ m, mi, o: m.options?.[0] })).filter(x => x.o && !x.m.out && !shownMeals.includes(x.m.name));
   if (!rows.length) return '';
   return `<div class="planned"><span class="eyebrow">Your plan · still to eat today</span>${rows.map(plannedHTML).join('')}</div>`;
 }
 function plannedHTML({ m, mi, o }) {
   return `
     <div class="planned-row"><div class="planned-what"><div class="planned-head"><span class="eyebrow">${esc(tr(m.name))}</span><b>${esc(o.title)}</b><span class="data small">${fmt(o.total.kcal)} kcal · P ${r0(o.total.protein)}</span></div><ul class="small">${o.items.map(i => `<li>${esc(i.amountLabel)} ${esc(i.name)}</li>`).join('')}</ul></div>
-      <div class="planned-btns"><button type="button" class="ghost" data-planate="${mi}">Ate it</button><button type="button" class="linkbtn" data-planswap="${mi}">Swap</button></div></div>
+      <div class="planned-btns"><button type="button" class="ghost" data-planate="${mi}">Ate it</button>${outToday() ? '' : `<button type="button" class="linkbtn" data-planswap="${mi}">Swap</button>`}</div></div>
     ${swapOpen === mi ? `<div class="swap-list">${swapCache.length ? swapCache.map((c, k) => `<button type="button" class="swap-opt" data-planpick="${mi}|${k}"><b>${esc(c.title)}</b><span class="muted small">${fmt(c.total.kcal)} kcal · P ${r0(c.total.protein)} · ${c.items.map(i => esc(i.name)).slice(0, 3).join(', ')}</span></button>`).join('') : '<p class="muted small" style="margin:0">No swap with the same calories and protein right now. Tap <b>Change answers</b> on your plan to add foods you like.</p>'}</div>` : ''}`;
 }
 function onPlannedClick(e) {
   const a = e.target.closest('[data-planate]'), sw = e.target.closest('[data-planswap]'), pk = e.target.closest('[data-planpick]');
   if (!a && !sw && !pk) return false;
-  const plan = F().plan;
+  const plan = dayPlan();
   if (a) { const m = plan.meals[+a.dataset.planate], o = m.options[0]; o.items.forEach(it => addEntry(it.ref, it.opts, 'plan', { name: it.name, meal: m.name })); remember({ t: 'pick', meal: m.name, title: o.title }); swapOpen = null; ctx.persist(); renderFood(); ctx.toast(`${o.title} logged`); return true; }
   if (sw) { const mi = +sw.dataset.planswap; if (swapOpen === mi) { swapOpen = null; } else { swapOpen = mi; swapCache = planSwaps(mi); } renderFood(); return true; }
   const [mi, k] = pk.dataset.planpick.split('|').map(Number), m = plan.meals[mi], from = m.options[0], to = swapCache[k];
@@ -1512,7 +1537,7 @@ function applyLang() {
 const planHash = t => t ? `${t.kcal}|${t.protein}|${t.carbs}|${t.fat}` : '';
 function renderPlan() {
   const box = $('#foodPlan'), t = N.targets(ctx.S.profile), plan = F().plan;
-  { const card = box.closest('.plan-card'), top = $('#foodCal') || $('#foodToday'), home = $('#foodOut'); // above the day calendar, which stays with the calories card
+  { const card = box.closest('.plan-card'), top = $('#foodCal') || $('#foodToday'), home = $('#foodTags'); // above the day calendar, which stays with the calories card
     if (card && top && home) { if (!plan) { if (card.nextElementSibling !== top) top.before(card); } else if (home.nextElementSibling !== card) home.after(card); } }
   if (!t) { box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="muted small" style="margin:0">Set <b>Your targets</b> and QK builds your plan.</p>`; return; }
   // No plan yet: one line and a button; the long form opens when they ask for it (QK, 2026-11-30: "too much").
@@ -1965,6 +1990,11 @@ async function openShared() {
 
 /* ---------- Eating out and weekends (js/eatout.js) ---------- */
 const eventsOn = day => (F().events || []).filter(e => e.day === day);
+// QK's phone (2026-12-05): a wedding day showed the plan in Today's food, the wedding card's own plan, and the diet plan
+// card. Now Today's food carries the day's plan (lighter meals, the event as a budget) and the wedding card is one line.
+const outToday = () => (viewDays === 0 ? outDayPlan() : null);
+const dayPlan = () => outToday()?.plan || F().plan;
+const OUT_WORD = { wedding: 'Wedding', dawat: 'Dawat', buffet: 'Buffet', bbq: 'BBQ', meeting: 'Work meal', restaurant: 'Meal out' };
 /** Today's reshaped plan when a meal out is planned: lighter meals before it, a budget for it. Cached for the day. */
 function outDayPlan(day = OUT.dayKey(Date.now())) {
   const ev = eventsOn(day)[0], t = N.targets(ctx.S.profile); if (!ev || !t) return null;
@@ -1979,14 +2009,10 @@ function renderOutDay() {
   const od = viewDays === 0 ? outDayPlan() : null; box.hidden = !od; if (!od) return;
   const b = od.budget, word = { wedding: 'a wedding', dawat: 'a dawat', buffet: 'a buffet', bbq: 'a BBQ', meeting: 'a meeting', restaurant: 'a meal out' }[od.kind] || 'a meal out';
   box.innerHTML = `<div class="card-head"><div><span class="eyebrow">Today</span><b style="display:block">${esc(word[0].toUpperCase() + word.slice(1))} for ${esc(od.meal)}</b></div><button type="button" class="linkbtn" data-outcancel>Not going</button></div>
-    <p class="small" style="margin:0">Your other meals are lighter today, so <b>${fmt(b.kcal)} kcal</b> are saved for it. Same calories and protein for the day. Aim for about ${b.protein} g protein there.</p>
-    <p class="muted small" style="margin:0">${esc(b.tip)}</p>
-    ${od.plan.meals.map((m, mi) => m.out ? `<div class="plan-meal out-meal"><div class="meal-head"><span class="eyebrow">${esc(m.name)} · out</span><span class="data small">up to ${fmt(m.target.kcal)} kcal</span></div><p class="muted small" style="margin:0">Log what you ate afterwards: tell ${esc(ctx.botName?.() || 'Muhammad')} or search it.</p></div>`
-      : `<div class="plan-meal"><div class="meal-head"><span class="eyebrow">${esc(m.name)}</span><span class="data small">${fmt(m.target.kcal)} kcal</span></div>${m.options[0] ? `<div class="plan-opt"><div class="row"><b>${esc(m.options[0].title)}</b><span class="data small">${fmt(m.options[0].total.kcal)} kcal · P ${r0(m.options[0].total.protein)}</span></div>
-        <ul>${m.options[0].items.map(it => `<li><span>${esc(it.name)}</span><span class="data">${esc(it.amountLabel)}</span></li>`).join('')}</ul><button type="button" class="ghost" data-outate="${mi}">I ate this</button></div>` : ''}</div>`).join('')}`;
+    <p class="small" style="margin:0">Your other meals are lighter today, so <b>${fmt(b.kcal)} kcal</b> are saved for it. Today's meals below are already adjusted.</p>
+    <p class="muted small" style="margin:0">${esc(b.tip)}</p>`;
   box.onclick = e => {
-    const ate = e.target.closest('[data-outate]'), no = e.target.closest('[data-outcancel]');
-    if (ate) { const m = od.plan.meals[+ate.dataset.outate], o = m.options[0]; o.items.forEach(it => addEntry(it.ref, it.opts, 'plan', { name: it.name, meal: m.name })); ctx.persist(); renderFood(); ctx.toast(`${o.title} logged`); }
+    const no = e.target.closest('[data-outcancel]');
     if (no) { F().events = (F().events || []).filter(x => x.day !== od.day); F().outDay = null; ctx.persist(); renderFood(); ctx.toast('Back to your usual plan for today'); }
   };
 }
