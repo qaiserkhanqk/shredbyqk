@@ -128,7 +128,7 @@ const KNOWN = [
   { id: 'omega3', re: /omega|fish oil|algae oil|\bepa\b|\bdha\b|cod liver/i, name: 'Omega-3 (EPA + DHA)', unit: 'mg', lo: 500, hi: 1000, max: 2000, used: '500 mg to 1 g of EPA + DHA a day', overNote: 'In trials, omega-3 supplements were linked to more atrial fibrillation (an irregular heartbeat), and the risk was higher above 1 g a day.', maxWhy: 'Count only the EPA + DHA on the label, not the capsule weight: a 1,000 mg fish oil capsule often has about 300 mg.' },
   { id: 'b12', re: /\bb[- ]?12\b|cobalamin/i, name: 'Vitamin B12', unit: 'µg', lo: 10, hi: 2000, max: 2000, used: 'at least 10 µg a day, or 2,000 µg once a week' },
   { id: 'protein', re: /whey|casein|protein|isolate/i, name: 'Protein powder', unit: 'g', lo: 20, hi: 40, max: 40, used: 'a 20–40 g serving' },
-  { id: 'caffeine', re: /caffeine/i, name: 'Caffeine', unit: 'mg', perKg: [3, 6], max: 200, used: '3 mg per kg of body weight, and up to 6 mg per kg in some studies', maxWhy: 'For most healthy adults, health authorities (EFSA) see no safety concern up to 200 mg at a time and 400 mg a day.' },
+  { id: 'caffeine', re: /caffeine|coffee|espresso|pre-?workout/i, name: 'Caffeine', unit: 'mg', perKg: [3, 6], max: 200, used: '3 mg per kg of body weight, and up to 6 mg per kg in some studies', maxWhy: 'For most healthy adults, health authorities (EFSA) see no safety concern up to 200 mg at a time and 400 mg a day.' },
   { id: 'theanine', re: /theanine/i, name: 'L-theanine', unit: 'mg', lo: 100, hi: 400, max: 400, used: '100–400 mg' },
   { id: 'glycine', re: /\bglycine\b/i, name: 'Glycine', unit: 'g', lo: 3, hi: 3, max: 3, used: '3 g before bed' },
 ];
@@ -139,6 +139,8 @@ export const CHOICES = Object.freeze(KNOWN.filter(k => !k.ironRule).map(k => ({ 
 
 /** "5 g", "2000iu", "50 mcg", "300" → { amount, unit } in the item's unit, or null. A bare number takes the item's unit. */
 export function parseDose(text = '', unit = '') {
+  const cup = String(text).match(/(\d+(?:\.\d+)?)?\s*(cups?|mugs?|shots?)\b/i);
+  if (cup && unit === 'mg') return { amount: (+cup[1] || 1) * (/shot/i.test(cup[2]) ? 65 : 100), unit: 'mg' };
   const m = String(text).replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(mg|g|iu|µg|μg|mcg|ug)?\b/i);
   if (!m) return null;
   let amount = +m[1], u = (m[2] || unit || '').toLowerCase().replace(/^(μg|mcg|ug)$/, 'µg');
@@ -183,4 +185,41 @@ export function check(s = {}, c = {}) {
   if (lo == null) return out('nodose', `${where}. The research used ${k.used}. Add your weight in your profile to check your dose.`);
   if (d.amount < lo * 0.5 && k.id !== 'b12') return out('ok', `${where}. ${amt} is below what studies used (${k.used}). Ask QK before changing your dose.`);
   return out('ok', `${where}. ${amt} is within the range studies used (${k.used}).`);
+}
+
+/* ---------- Daily totals across everything taken (QK, 2026-12-05) ----------
+   The same nutrient can come from more than one product: magnesium glycinate and a multivitamin, vitamin D3 and a
+   multivitamin, caffeine from coffee and a pre-workout. These are the usual daily upper limits for adults. */
+export const LIMITS = Object.freeze({
+  magnesium: { name: 'Magnesium', unit: 'mg', max: 350, why: 'from supplements (US limit; the EU uses 250 mg)' },
+  vitd: { name: 'Vitamin D', unit: 'IU', max: 4000, why: 'for adults' },
+  caffeine: { name: 'Caffeine', unit: 'mg', max: 400, why: 'for healthy adults (EFSA)' },
+  omega3: { name: 'Omega-3 (EPA + DHA)', unit: 'mg', max: 2000, why: 'above this, trials saw more heart-rhythm problems (atrial fibrillation)' },
+});
+/** "Magnesium 100 mg, vitamin D3 1000 IU" (a multivitamin's label) → [{ key, amount }] for the nutrients with a limit. */
+export function contents(text = '') {
+  return String(text).split(/[,;\n+]|\band\b/i).map(part => { const k = match(part); if (!k || !LIMITS[k.id]) return null;
+    const d = parseDose(part.replace(/\b(d3|d2|b12|omega-?3)\b/gi, ''), LIMITS[k.id].unit); return d ? { key: k.id, amount: d.amount } : null; }).filter(Boolean); // "D3" isn't 3 IU
+}
+/**
+ * What the list adds up to in a day, against the upper limits. mine: [{ name, dose, contains? }].
+ * foodCaffeine: caffeine (mg) from drinks logged in Food today. Returns rows for each nutrient that has a source:
+ * [{ key, name, unit, amount, max, why, over, sources: [name] }], over-limit first.
+ */
+export function totals(mine = [], foodCaffeine = 0) {
+  const sum = {};
+  const put = (key, amount, src) => { (sum[key] ||= { amount: 0, sources: [] }); sum[key].amount += amount; if (!sum[key].sources.includes(src)) sum[key].sources.push(src); };
+  for (const m of mine) {
+    const k = match(m.name), inside = contents(m.contains || '');
+    if (inside.length) inside.forEach(x => put(x.key, x.amount, m.name));
+    else if (k && LIMITS[k.id]) { const d = parseDose(m.dose, LIMITS[k.id].unit); if (d) put(k.id, d.amount, m.name); }
+  }
+  if (foodCaffeine > 0) put('caffeine', foodCaffeine, 'drinks in your food log today');
+  return Object.entries(sum).map(([key, v]) => ({ key, ...LIMITS[key], amount: Math.round(v.amount), sources: v.sources, over: v.amount > LIMITS[key].max }))
+    .sort((a, b) => b.over - a.over);
+}
+/** Caffeine from today's logged drinks, roughly: brewed coffee 100 mg, espresso drinks 65, chai or tea 40, cola 35, energy drink 80. */
+export function foodCaffeine(entries = []) {
+  const per = [[/energy drink|red ?bull|monster/i, 80], [/espresso|latte|cappuccino|flat white|americano|cortado|macchiato/i, 65], [/coffee|nescafe/i, 100], [/chai|\btea\b/i, 40], [/cola|coke|pepsi/i, 35]];
+  return Math.round(entries.reduce((a, e) => { const hit = per.find(([re]) => re.test(e.name || '')); return a + (hit ? hit[1] * (+e.opts?.servings || 1) : 0); }, 0));
 }

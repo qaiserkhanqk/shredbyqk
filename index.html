@@ -84,8 +84,6 @@
     <div class="tcal" id="trainCal" hidden></div>
     <!-- A past day tapped on the calendar opens here, under the strip, not in History (QK, 2026-12-05) -->
     <div class="tday" id="trainDay" hidden></div>
-    <!-- Where you train today: Gym / Home / Travel, each with its own equipment (2026-12-05, like Fitbod) -->
-    <div class="setup-row" id="setupRow" hidden></div>
     <div id="progHero"></div>
     <!-- Today's workout sits inside the programme, under its line (QK, 2026-12-04: "today's workout should be visible in my program"). -->
     <div class="card next" id="nextCard">
@@ -97,6 +95,9 @@
     </div>
     <!-- History, sets per muscle this week and recovery (2026-12-04, like Hevy and Fitbod) -->
     <button type="button" class="prog-line" id="histLine" hidden><span><span class="eyebrow">History</span><b>Calendar and muscles hit this week</b><span class="muted small" id="histSub"></span></span><span class="chev" aria-hidden="true">›</span></button>
+    <!-- Where you train today: Gym / Home / Travel, each with its own equipment (2026-12-05, like Fitbod).
+         Below History, not at the top (QK, 2026-12-05: "not important, place it below calendar and muscles hit this week"). -->
+    <div class="setup-row" id="setupRow" hidden></div>
     <div class="stack" id="trainWeek" style="gap:10px"></div>
     <div class="card stack" id="energyCard" hidden></div>
     <!-- Everfit-style Training (QK, 2026-12-04): one card with Start, a line for the programme, then tools.

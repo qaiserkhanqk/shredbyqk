@@ -402,38 +402,42 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodSupp [data-suppflag=pregnant]'); await p.waitForTimeout(100);
   check('supplement guide: pregnant → no list, the doctor or midwife decides', (await p.$$('#foodSupp .supp')).length === 0 && /doctor or midwife/.test(await p.textContent('#suppBlocked')));
   await p.click('#foodSupp [data-suppflag=pregnant]'); await p.click('#foodSupp [data-suppflag=pcos]');
-  // My supplements: add from the guide or typed, a daily tick, and the app's check of each dose.
-  check('my supplements: empty list says the app compares each dose, general information, and the doctor or pharmacist line', /My supplements/.test(await p.textContent('#mySupp')) && /doctor or pharmacist before starting a supplement/.test(await p.textContent('#mySupp')) && /The app compares each dose with what studies used/.test(await p.textContent('#mySupp')));
-  await p.click('#foodSupp [data-supp=creatine] [data-suppadd]');
-  check('my supplements: "Add to my supplements" on a guide item fills the name', await p.inputValue('#suppName') === 'Creatine monohydrate');
-  await p.fill('#suppDose', '15 g'); await p.selectOption('#suppTime', 'training'); await p.click('#foodSupp [data-suppsave]'); await p.waitForTimeout(100);
-  { const row = await p.textContent('#mySupp .supp.mine'); check('my supplements: creatine 15 g → above what the research used (3–5 g), before training', /above what the research used/.test(row) && /3–5 g/.test(row) && /Before training/.test(row) && (await p.$('#mySupp .supp.mine.v-above')) !== null, row); }
+  // My supplements (QK, 2026-12-05): Take on each guide item, one "+ Add another", daily totals against the limits.
+  check('my supplements: empty list says to tap Take or add your own, with the doctor or pharmacist line', /Tap Take on the ones above/.test(await p.textContent('#mySupp')) && /doctor or pharmacist/.test(await p.textContent('#mySupp')));
+  await p.click('#foodSupp [data-supp=creatine] [data-supptake]'); await p.waitForTimeout(100);
+  { const st = await p.evaluate(() => { const s = window.__shred.S.food.supp; const k = Object.keys(s.ticks).find(k => s.ticks[k].length); return { k, n: s.ticks[k]?.length, id: s.mine[0]?.id, name: s.mine[0]?.name, saved: JSON.parse(localStorage.getItem('shred_qk_v1')).food.supp.ticks[k]?.[0] }; });
+    check('Take on a guide item: it goes on the list, ticked for today, and saved', st.n === 1 && st.saved === st.id && st.name === 'Creatine monohydrate' && /1 \/ 1 today/.test(await p.textContent('#suppTaken')) && await p.getAttribute('#foodSupp [data-supp=creatine] [data-supptake]', 'aria-pressed') === 'true', JSON.stringify(st));
+    check('…it shows once (in the guide), not again in the list below', !(await p.$('#mySupp .supp.mine')) && /On your list/.test(await p.textContent('#foodSupp [data-supp=creatine]'))); }
+  await p.click('#foodSupp [data-supp=creatine] [data-supptake]'); await p.waitForTimeout(100);
+  check('Take again un-ticks; it stays on the list', /0 \/ 1 today/.test(await p.textContent('#suppTaken')) && /✓/.test(await p.textContent('#foodSupp [data-supp=creatine] [data-supptake]')) === false);
+  check('"+ Add another supplement" is one fold at the bottom', !!(await p.$('#suppAddFold')) && !(await p.isVisible('#suppName')));
+  await p.click('#suppAddFold > summary'); await p.waitForTimeout(100);
   await p.fill('#suppName', 'Turmeric'); await p.fill('#suppDose', '500 mg'); await p.click('#foodSupp [data-suppsave]'); await p.waitForTimeout(100);
-  check('my supplements: something not in the research table → "the app doesn\'t have enough research … or ask QK"', /doesn't have enough research to judge this one\. Ask a pharmacist or your doctor, or ask QK/.test(await p.textContent('#mySupp .supp.mine >> nth=1')));
-  await p.fill('#suppName', 'Vitamin D3'); await p.fill('#suppDose', '2000 IU'); await p.selectOption('#suppTime', 'meal'); await p.click('#foodSupp [data-suppsave]'); await p.waitForTimeout(100);
-  check('my supplements: vitamin D 2,000 IU with a meal → on your guide, within the range studies used', /On your guide\. 2,000 IU is within the range studies used/.test(await p.textContent('#mySupp .supp.mine >> nth=2')));
-  await p.click('#mySupp [data-supptick] >> nth=0'); await p.waitForTimeout(100);
-  { const st = await p.evaluate(() => { const s = window.__shred.S.food.supp; const k = Object.keys(s.ticks).find(k => s.ticks[k].length); return { k, n: s.ticks[k]?.length, id: s.mine[0].id, saved: JSON.parse(localStorage.getItem('shred_qk_v1')).food.supp.ticks[k]?.[0] }; });
-    check('my supplements: a tick is stored for today\'s day key, and saved', st.n === 1 && st.saved === st.id && /1 \/ 3 today/.test(await p.textContent('#suppTaken')) && await p.getAttribute('#mySupp [data-supptick] >> nth=0', 'aria-pressed') === 'true', JSON.stringify(st)); }
-  await p.click('#mySupp [data-supptick] >> nth=0'); await p.waitForTimeout(100);
-  check('my supplements: tapping again un-ticks', /0 \/ 3 today/.test(await p.textContent('#suppTaken')));
+  check('my supplements: something not in the research table → "the app doesn\'t have enough research … or ask QK"', /doesn't have enough research to judge this one\. Ask a pharmacist or your doctor, or ask QK/.test(await p.textContent('#mySupp')));
+  await p.click('#suppAddFold > summary'); await p.waitForTimeout(100);
+  await p.fill('#suppName', 'Vitamin D3'); await p.fill('#suppDose', '3500 IU'); await p.click('#foodSupp [data-suppsave]'); await p.waitForTimeout(100);
+  await p.click('#suppAddFold > summary'); await p.waitForTimeout(100);
+  await p.fill('#suppName', 'Multivitamin'); await p.fill('#suppDose', '1 tablet'); await p.fill('#suppContains', 'Magnesium 100 mg, vitamin D3 1000 IU'); await p.click('#foodSupp [data-suppsave]'); await p.waitForTimeout(100);
+  { const t = await p.textContent('#suppTotals');
+    check('daily totals: vitamin D from D3 and the multivitamin adds up, and 4,500 IU is flagged over the 4,000 IU limit', /Vitamin D: 4,500 IU/.test(t) && /Vitamin D3 \+ Multivitamin/.test(t) && /above the usual daily upper limit of 4,000 IU/.test(t) && /doctor or pharmacist/.test(t) && !!(await p.$('#suppTotals [data-supptot=vitd].over')), t);
+    check('daily totals: never says "take less", only to consider and check', !/take less|stop taking/i.test(t)); }
+  await p.click('#foodSupp [data-supp=creatine] [data-supptake]'); await p.waitForTimeout(100);
   // QK's phone (2026-12-05): ticked today, and Sunday and Monday showed "Taken" too. Ticks belong to the day shown.
-  await p.click('#mySupp [data-supptick] >> nth=0'); await p.waitForTimeout(100);
   if (await p.$('#foodCal [data-calday="-1"]')) {
     await p.click('#foodCal [data-calday="-1"]'); await p.waitForTimeout(150);
-    check('my supplements: a coming day shows no ticks and nothing taken', !(await p.$('#mySupp [data-supptick]')) && !(await p.$('#suppTaken')) && !/Taken/.test(await p.textContent('#mySupp')));
+    check('my supplements: a coming day shows no Take buttons and nothing taken', !(await p.$('#foodSupp [data-supptake]')) && !(await p.$('#mySupp [data-supptick]')) && !(await p.$('#suppTaken')) && !/Taken/.test(await p.textContent('#foodSupp')));
     await p.click('#foodCal [data-calday="1"]'); await p.waitForTimeout(150);
-    check('my supplements: yesterday has its own ticks (none yet)', /0 \/ 3 yesterday/.test(await p.textContent('#suppTaken')), await p.textContent('#suppTaken'));
+    check('my supplements: yesterday has its own ticks (none yet)', /0 \/ 4 yesterday/.test(await p.textContent('#suppTaken')), await p.textContent('#suppTaken'));
     await p.click('#foodCal [data-calday="0"]'); await p.waitForTimeout(150);
   }
-  check('my supplements: back on today, today\'s tick is still there', /1 \/ 3 today/.test(await p.textContent('#suppTaken')));
-  await p.click('#mySupp [data-supptick] >> nth=0'); await p.waitForTimeout(100);
+  check('my supplements: back on today, today\'s tick is still there', /1 \/ 4 today/.test(await p.textContent('#suppTaken')), await p.textContent('#suppTaken'));
   await p.click('#foodSupp [data-suppflag=kidney]'); await p.waitForTimeout(100);
-  check('my supplements: kidney disease → creatine goes to the kidney doctor', /kidney doctor/.test(await p.textContent('#mySupp .supp.mine >> nth=0')));
+  check('my supplements: kidney disease → creatine leaves the guide and goes to the kidney doctor', !(await p.$('#foodSupp [data-supp=creatine]')) && /kidney doctor/.test(await p.textContent('#mySupp')));
   await p.click('#foodSupp [data-suppflag=kidney]');
-  check('my supplements: Muhammad sees the list with the check', await p.evaluate(async () => { const m = await import('/js/food.js'); const c = m.chatSupplements(); return c.mine.length === 3 && c.mine[0].kind === 'above' && /Turmeric/.test(c.mine[1].name); }));
-  await p.click('#mySupp [data-suppdel] >> nth=1'); await p.waitForTimeout(100);
-  check('my supplements: the remove button takes it off the list', (await p.$$('#mySupp .supp.mine')).length === 2 && !/Turmeric/.test(await p.textContent('#mySupp')));
+  check('my supplements: Muhammad sees the list with the check', await p.evaluate(async () => { const m = await import('/js/food.js'); const c = m.chatSupplements(); return c.mine.length === 4 && c.mine.every(x => x.check); }));
+  { const del = await p.$$('#mySupp .supp.mine'); let i = 0; for (; i < del.length; i++) if (/Turmeric/.test(await del[i].textContent())) break;
+    await p.click(`#mySupp .supp.mine >> nth=${i} >> [data-suppdel]`); await p.waitForTimeout(100); }
+  check('my supplements: the remove button takes it off the list', !/Turmeric/.test(await p.textContent('#mySupp')));
   // Back to a blank questionnaire for the checks below (they start from the default answers).
   await p.evaluate(() => { const F = window.__shred.S.food; delete F.plan; delete F.planAnswers; delete F.planHeard; localStorage.setItem('shred_qk_v1', JSON.stringify(window.__shred.S)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);

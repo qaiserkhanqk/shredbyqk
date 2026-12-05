@@ -1,5 +1,5 @@
 // Supplement guide (js/supplements.js): personal, food first, with safety rules. Run: node tests/supplements.test.mjs
-import { guide, fishDays, FLAGS, check as verdict, parseDose, match, CHOICES, TIMES } from '../js/supplements.js';
+import { guide, fishDays, FLAGS, check as verdict, parseDose, match, CHOICES, TIMES, totals, contents, foodCaffeine } from '../js/supplements.js';
 
 let fails = 0;
 const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
@@ -72,5 +72,15 @@ const said = JSON.stringify(['Creatine', 'Vitamin D3', 'Magnesium', 'Caffeine', 
 check('verdicts never claim to treat, cure, heal or prevent, never promise a result, and never speak as QK', !/\b(cures?|heals?|treats?|prevents?|guarantee|will (help|improve|boost))\b/i.test(said) && !/QK (says|recommends|thinks)/.test(said) && /the app/i.test(said));
 check('choices and times for the add form', CHOICES.length >= 10 && !CHOICES.some(x => x.id === 'iron') && TIMES.map(t => t.id).join() === 'morning,meal,evening,training');
 
+// Daily totals across products (QK, 2026-12-05): the same nutrient from more than one product, against the upper limits.
+{ const t = totals([{ name: 'Magnesium glycinate', dose: '300 mg' }, { name: 'Multivitamin', dose: '1 tablet', contains: 'Magnesium 100 mg, Vitamin D3 1000 IU' }, { name: 'Vitamin D3', dose: '2000 IU' }, { name: 'Coffee', dose: '2 cups' }], 80);
+  const g = k => t.find(x => x.key === k);
+  check('totals: magnesium 300 + 100 = 400 mg, over the 350 mg supplement limit, both sources named', g('magnesium')?.amount === 400 && g('magnesium').over && g('magnesium').sources.length === 2);
+  check('totals: vitamin D 2,000 + 1,000 = 3,000 IU, under 4,000', g('vitd')?.amount === 3000 && !g('vitd').over);
+  check('totals: caffeine from 2 cups (200 mg) plus 80 mg of logged drinks = 280 mg, under 400', g('caffeine')?.amount === 280 && !g('caffeine').over);
+  check('totals: over-limit rows come first', t[0].over); }
+check('label contents: "D3" is not read as 3 IU', JSON.stringify(contents('Vitamin D3 1000 IU, omega-3 500 mg')) === JSON.stringify([{ key: 'vitd', amount: 1000 }, { key: 'omega3', amount: 500 }]));
+check('coffee counts as caffeine; "2 cups" is about 200 mg', match('Coffee')?.id === 'caffeine' && parseDose('2 cups', 'mg')?.amount === 200 && parseDose('1 shot', 'mg')?.amount === 65);
+check('caffeine from the food log: a chai and a latte ≈ 105 mg; daal adds nothing', foodCaffeine([{ name: 'Doodh patti chai' }, { name: 'Latte' }, { name: 'Daal' }]) === 105);
 console.log(fails ? `${fails} FAILED` : 'supplements: all pass');
 process.exit(fails ? 1 : 0);
