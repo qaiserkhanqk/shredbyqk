@@ -182,7 +182,7 @@ async function send() {
   if (!needsQK(text) && X.dislike && saysDislike(text)) {
     const added = X.dislike(text);
     if (added.length) {
-      rows.push(mine, { id: 'dis' + Date.now(), sender: 'assistant', body: `Got it. No more ${added.join(', ').toLowerCase()} in your plan or suggestions. You can change this any time in Food > What QK has learned.`, go: 'food', goLabel: 'Food', created_at: new Date().toISOString() });
+      rows.push(mine, { id: 'dis' + Date.now(), sender: 'assistant', body: `Got it. No more ${added.join(', ').toLowerCase()} in your plan or suggestions. You can change this any time in Food > What the app has learned.`, go: 'food', goLabel: 'Food', created_at: new Date().toISOString() });
       if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
       return render();
     }

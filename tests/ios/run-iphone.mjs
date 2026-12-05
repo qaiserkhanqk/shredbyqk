@@ -269,7 +269,7 @@ async function allScreens() {
   check('Food: plan meals still to eat today, with Ate it and Swap', /Still to eat today/.test(await text('#foodLog')) && (await count$('#foodLog [data-planswap]')) >= 1, (await text('#foodLog')).slice(0, 160));
   await tap('#foodLog [data-planswap]', 500);
   check('Food: Swap offers meals with the same calories and protein', (await count$('#foodLog .swap-opt')) >= 2, `${await count$('#foodLog .swap-opt')}`);
-  check('Food: What QK has learned shows "You don\'t eat: daal"', /What QK has learned/.test(await text('#foodMemory')) && /Daal/i.test(await text('#foodMemory')), (await text('#foodMemory')).slice(0, 200));
+  check('Food: What the app has learned shows "You don\'t eat: daal"', /What the app has learned/.test(await text('#foodMemory')) && /Daal/i.test(await text('#foodMemory')), (await text('#foodMemory')).slice(0, 200));
   await run(() => document.querySelector('#foodMemory').scrollIntoView({ block: 'start' })); await shot('food-memory');
   const openOk = async (id, label) => {
     await sleep(300);

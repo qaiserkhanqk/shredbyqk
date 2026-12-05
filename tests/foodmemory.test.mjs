@@ -55,7 +55,7 @@ check('"I don\'t like daal" → daal refused', saysDislike("I don't like daal") 
 check('"fish nahi khata" → fish refused', saysDislike('fish nahi khata') && refusedFoods('fish nahi khata').some(f => f.id === 'fish'));
 check('"I love daal" → nothing refused', !saysDislike('I love daal') && refusedFoods('I love daal').length === 0);
 
-// The "What QK has learned" card
+// The "What the app has learned" card
 const s = M.summary(mem);
 check('summary: favourites per meal, with counts', s.fav.Breakfast?.[0]?.n === 10 && s.fav.Dinner?.[0]?.name === 'Chicken karahi');
 check('summary: how many days it has learned from', s.days === 11);

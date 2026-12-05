@@ -134,9 +134,10 @@ export async function pushAll(cloud, S, mark = {}) {
   // If the server hasn't got the food tables yet (supabase/schema.sql not re-run), training still syncs.
   let food = null;
   try {
+    // First, so the week (with a check-in note or day-tag patterns, even with no food logged) still goes if a food table is missing.
+    food = foodWeekSummary(S);
     await cloud.upsert('food_days', foodDayRows(uid, S), 'client_id,at');
     await cloud.upsert('places', placeRows(uid, S), 'client_id,name');
-    food = foodWeekSummary(S);
   } catch (e) { console.warn('food sync skipped:', e.message); }
   // The next check-in date (for reminders while the app is closed) and the full diet plan (for QK to edit).
   // Servers set up before these columns existed just skip them.
