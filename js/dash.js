@@ -8,6 +8,8 @@ import { allScores, scoreSummary } from './scores.js';
 import { e1rm } from './progression.js';
 import { foodCard, foodDayRows, foodWeekSummary } from './foodsync.js';
 import { ifStopped } from './fitnessage.js';
+import { forSync as habitsForSync, dayKey as hDay } from './habits.js';
+import { sleepBaseline } from './signals.js';
 
 const D = 864e5;
 export const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // Monday
@@ -143,6 +145,12 @@ export function demoData(now = Date.now()) {
   profiles[0].food_week = { logged: 6, kcal: 2450, protein: 138, target: { kcal: 2600, protein: 130 }, focus: ['Add colour: salad or fruit with two meals'], wins: ['Protein averaged 138 g a day'], weightPerWeek: 0.2 };
   profiles[3].care = { pain: ['knee'], rough7: 2, travel: null, ramadan: false }; // Bilal: sore knee, two rough days → his form drop makes sense
   profiles[2].food_week = { logged: 2, kcal: 2650, protein: 70, target: { kcal: 1850, protein: 130 }, focus: ['Add a protein to each meal', 'One easy swap a day'], wins: [], weightPerWeek: null };
+  // Habits for two sample clients: Sara ticks most days, Lena few.
+  const hlog = (ids, days) => Object.fromEntries(days.map(d => [hDay(now - d * D), Object.fromEntries(ids.map(i => [i, true]))]));
+  const since = hDay(now - 13 * D);
+  profiles[0].habits = { list: [{ id: 'steps', kind: 'steps', target: 8000, since }, { id: 'bed', kind: 'bed', target: '23:00', since }], log: { ...hlog(['steps', 'bed'], [1, 2, 3, 5]), ...hlog(['steps'], [0, 4]) } };
+  profiles[2].habits = { list: [{ id: 'water', kind: 'water', target: 2.5, since }, { id: 'protein', kind: 'protein', target: 130, since }], log: hlog(['water'], [2, 6]) };
+  profiles[3].sleep = { avg7: 5.9, n7: 5, avg28: 7.1, n28: 22 }; // Bilal: short nights this week
   return { profiles, sets, opens, checks: [], food };
 }
 
@@ -161,6 +169,8 @@ export function localClient(S, now = Date.now()) {
   profile.care = careSummary(S, now);
   profile.diet_plan = S.food?.plan || null;
   profile.scores = scoreSummary(allScores(S, now));
+  profile.habits = habitsForSync(S.habits, now);
+  profile.sleep = sleepBaseline(S, now);
   return { profile, sets, opens, checks: (S.checkins || []).map(c => ({ ...c, client_id: LOCAL_ID })), food: foodDayRows(LOCAL_ID, S, now) };
 }
 

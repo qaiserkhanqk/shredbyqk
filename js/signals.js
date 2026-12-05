@@ -33,6 +33,17 @@ export function wellbeing(S, now = Date.now()) {
   return { days: rs.length, sleepH, rough, stressed, poor: rs.length >= 3 && (rough >= 3 || stressed >= 3 || (sleepH != null && sleepH < 6)) };
 }
 
+/** Sleep baseline for the coach: average hours a night over the last 7 and the last 28 days (morning cards; one
+ *  night per day, the latest card wins), with how many nights each average covers. null when nothing is logged. */
+export function sleepBaseline(S, now = Date.now()) {
+  const byDay = {};
+  for (const r of S?.readiness || []) { const h = +r.sleepH; if (r.at > now - 28 * DAY && r.at <= now && h > 0 && h < 24 && !(byDay[dk(r.at)]?.at > r.at)) byDay[dk(r.at)] = { at: r.at, h }; }
+  const nights = Object.values(byDay), avg = a => a.length ? Math.round(a.reduce((x, n) => x + n.h, 0) / a.length * 100) / 100 : null;
+  if (!nights.length) return null;
+  const last7 = nights.filter(n => n.at > now - 7 * DAY);
+  return { avg7: avg(last7), n7: last7.length, avg28: avg(nights), n28: nights.length };
+}
+
 /** Strength trend: best estimated 1-rep max per exercise, last 14 days vs the 28 days before (median % change). */
 export function strength(S, now = Date.now()) {
   const e1rm = s => s.kg > 0 && s.reps > 0 && s.reps <= 12 ? s.kg * (1 + s.reps / 30) : 0;

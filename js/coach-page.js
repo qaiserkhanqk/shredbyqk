@@ -12,6 +12,8 @@ import { initCoachExtra, loadBoard, loadAccuracy, dictateHTML } from './coach-ex
 import { initSquad, loadSquad } from './coach-squad.js';
 import { scoreChips } from './scoreview.js';
 import { initCoachChat, loadChats, chatHTML } from './coach-chat.js';
+import { renderWeek, weekHTML, initReword } from './coach-summary.js';
+import { initCoachHabits, loadHabits, habitsHTML, habitChip } from './coach-habits.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -44,6 +46,7 @@ async function load() {
     state.coachPlans = {}; for (const cp of await cloud.plans(ids).catch(() => [])) state.coachPlans[cp.client_id] = cp;
     state.sent = {}; for (const m of sent) (state.sent[m.client_id] ||= []).push(m);
   }
+  await loadHabits(state.raw.profiles.map(p => p.id));
   const { profiles, sets, opens, checks, food = [] } = state.raw, by = (rows, id) => rows.filter(r => r.client_id === id);
   state.cards = sortCards(profiles.map(p => clientCard(p, by(sets, p.id), by(opens, p.id), by(checks, p.id), { now, names, food: by(food, p.id) })));
   // Demo: your own row first, so you can find yourself.
@@ -73,7 +76,8 @@ function render() {
   $('#cdList').innerHTML = list.map(c => `<button type="button" role="listitem" class="cd-row ${c.id === state.sel ? 'sel' : ''}" data-client="${esc(c.id)}">
       <span class="cd-dot ${statusCls(c.status)}" aria-label="${c.status}"></span><b>${esc(c.name)}</b>
       <span class="nums"><strong>${c.daysTrained}/${c.weeklyGoal}</strong> days<span>${c.form == null ? '–' : c.form + '%'} form</span></span>
-      <span class="why">${esc(c.reason)} · seen ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
+      <span class="why">${esc(c.reason)} · seen ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}${habitChip(c.id)}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
+  renderWeek(state);
   renderDetail();
 }
 
@@ -99,8 +103,10 @@ function renderDetail() {
       <span>Most common fault (4 weeks)</span><span>${fault ? `${esc(fault)} ×${c.topFault.n}` : '–'}</span>
       <span>Clean reps, all time</span><span>${c.cleanReps}${c.medal ? ` · ${esc(c.medal.name)}` : ''}</span>
     </div>
+    ${weekHTML(state, c.id)}
     ${foodHTML(c.food)}
     ${planHTML(c)}
+    ${habitsHTML(c)}
     <div class="cd-msg">
       <span class="eyebrow">${kind === 'cheer' ? 'Send a cheer' : 'Send a nudge'} · QK says it when they open the app</span>
       <div class="cd-tpl">${TEMPLATES[kind].map((t, i) => `<button type="button" data-tpl="${kind}:${i}">${esc(fill(t, c.name))}</button>`).join('')}</div>
@@ -181,6 +187,7 @@ $('#cdDetail').addEventListener('click', async e => {
   } catch (err) { toast(`Couldn't save: ${err.message}`); }
 });
 
+$('#cdWeekList').onclick = e => { const b = e.target.closest('[data-wsopen]'); if (!b) return; state.sel = b.dataset.wsopen; state.filter = 'all'; render(); $('#cdDetail').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 $('#cdTodayList').onclick = e => { const b = e.target.closest('[data-today]'); if (!b) return; state.sel = b.dataset.today; state.filter = 'all'; render(); $('#cdDetail').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 $('#cdList').onclick = e => { const b = e.target.closest('[data-client]'); if (!b) return; state.sel = b.dataset.client; render(); if (innerWidth < 820) $('#cdDetail').scrollIntoView({ behavior: 'smooth' }); };
 $('#cdFilter').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; state.filter = b.dataset.f; $('#cdFilter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render(); };
@@ -211,6 +218,8 @@ $('#cdVerify').onclick = async () => {
   catch (err) { showLogin(err.message); }
 };
 
+initCoachHabits({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail() });
+initReword({ token: () => cloud?.session?.access_token || null, rerender: () => render() });
 (async () => {
   if (state.demo) { $('#cdDemo').hidden = false; $('#cdMain').hidden = false; $('#cdMe').textContent = 'Sample mode'; return load(); }
   if (!cloud.signedIn) return showLogin();

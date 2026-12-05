@@ -15,6 +15,7 @@ import { familiar } from '../js/assist-i18n.js';
 import { needsQK, handoverText, profileBrief, buildPrompt, readAnswer, shouldAnswer, DEFAULT_NAME, langOf, translatePrompt, isKnowledge, withSources, factsFor, asksWhy } from '../js/chatbot.js';
 import crypto from 'node:crypto';
 import { byId as programById } from '../js/programs.js';
+import { guardReword, REWORD_SYSTEM } from '../js/summary-reword.js';
 
 const E = process.env;
 
@@ -182,6 +183,24 @@ export async function speak(text, f = globalThis.fetch) {
   } else throw new Error('no voice key');
   voiceCache.set(key, audio); if (voiceCache.size > 500) voiceCache.delete(voiceCache.keys().next().value);
   return audio;
+}
+
+/* ---------- Coach dashboard: reword a weekly summary (optional, QK turns it on) ---------- */
+/**
+ * Reword the deterministic weekly-summary lines. The same guard as the dashboard runs here first, so a reply that
+ * drops a line or changes a number never leaves the server. Returns { lines }; throws when the reply fails the guard.
+ * CHAT_AI=mock echoes the lines unchanged.
+ */
+export async function rewordSummary(lines, { ai = think } = {}) {
+  const src = (Array.isArray(lines) ? lines : []).slice(0, 20).map(l => String(l).slice(0, 300));
+  if (!src.length) throw new Error('bad request');
+  if (PROVIDER === 'mock' && ai === think) return { lines: src };
+  const text = await ai({ system: REWORD_SYSTEM, user: JSON.stringify({ lines: src }) });
+  let reply = null;
+  try { reply = JSON.parse(String(text?.text ?? text).replace(/^\s*```(?:json)?|```\s*$/g, '').trim()); } catch { throw new Error('reply was not JSON'); }
+  const g = guardReword(src, reply);
+  if (!g.ok) throw new Error('reword rejected: ' + g.reason);
+  return { lines: g.lines };
 }
 
 /* ---------- Answer one client ---------- */

@@ -1,0 +1,103 @@
+// Home: today's habits from QK as a small tick list, with an optional daily reminder at a time the client picks.
+// Logic in js/habits.js. Habits arrive the same way QK's diet plan edits do: from the coach server when connected
+// (coach_habits, supabase/schema.sql), or, with no server, from the dashboard demo on this same device
+// (localStorage 'qk_demo_habits'). Ticks go back to QK with the normal sync (profiles.habits, js/sync.js).
+import * as H from './habits.js';
+import { canSyncSteps, storeName } from './activity.js';
+import * as N from './nutrition.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const DEMO_HABITS = 'qk_demo_habits';
+const REMIND_ID = 7101;
+let ctx; // { S, persist, toast, cloud: () => Cloud|null }
+
+const steps = () => ctx.S.food?.steps || {};
+// Protein from the food log, against the client's protein target (the app's targets). Missing → no auto tick.
+const proteinTarget = () => { try { return N.targets(ctx.S.profile)?.protein || null; } catch { return null; } };
+const auto = () => ({ steps: steps(), protein: H.proteinByDay(ctx.S.food?.log), proteinTarget: proteinTarget() });
+
+export function initHabits(c) {
+  ctx = c;
+  const box = $('#habitsCard'); if (!box) return;
+  box.addEventListener('click', e => {
+    const b = e.target.closest('[data-habit]'); if (!b) return;
+    const S = ctx.S, h = H.today(S.habits, auto()).find(x => x.id === b.dataset.habit);
+    if (!h || h.auto) return; // steps or protein that reached the target stay ticked
+    S.habits.log = H.toggle(S.habits.log, H.dayKey(Date.now()), h.id); ctx.persist(); renderHabits();
+  });
+  box.addEventListener('change', e => {
+    const S = ctx.S; if (!S.habits) return;
+    const r = (S.habits.remind ||= { on: false, time: '20:00' });
+    if (e.target.id === 'hbRemind') r.on = e.target.checked;
+    if (e.target.id === 'hbTime' && H.reminderAt(e.target.value)) r.time = e.target.value;
+    delete r.shown; ctx.persist(); scheduleReminder(); renderHabits();
+    ctx.toast(r.on ? `Reminder set for ${r.time} every day` : 'Habit reminder off');
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  document.addEventListener('click', e => { if (e.target.closest('.tabs [data-tab=today]')) renderHabits(); });
+  renderHabits();
+  setTimeout(refresh, 0); // the app's server connection is set up later in app.js
+}
+
+/** Pick up habits QK assigned (server, or the dashboard demo on this device), then draw. */
+export async function refresh() {
+  if (!ctx) return;
+  let a = null, cloud;
+  try { cloud = ctx.cloud?.(); } catch { setTimeout(refresh, 500); return; } // not ready yet
+  try {
+    if (cloud) { if (cloud.signedIn && ctx.S.cloud?.coach && cloud.coachHabits) a = await cloud.coachHabits(); else a = undefined; }
+    else a = JSON.parse(localStorage.getItem(DEMO_HABITS) || 'null');
+  } catch { a = undefined; } // offline or server error: keep what's on the phone
+  if (a) {
+    const next = H.applyAssignment(ctx.S.habits, { habits: a.habits, note: a.note, at: a.at || a.updated_at });
+    if (next) { ctx.S.habits = { ...next, ...(cloud ? { fromServer: true } : {}) }; ctx.persist(); ctx.toast(next.list.length ? 'QK set your habits' : 'QK cleared your habits'); scheduleReminder(); }
+  } else if (cloud && a === null && ctx.S.habits?.fromServer && ctx.S.habits.list?.length) {
+    // The server has no habits for me any more (I joined a new coach, which clears the old coach's): clear them here too.
+    ctx.S.habits = { ...ctx.S.habits, list: [], note: '', at: null, fromServer: false }; ctx.persist(); scheduleReminder();
+  }
+  renderHabits();
+}
+
+export function renderHabits() {
+  const box = $('#habitsCard'); if (!box || !ctx) return;
+  const S = ctx.S;
+  if (!S.habits?.list?.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const o = auto(), at = H.autoTick(S.habits, o);
+  if (at.ticked.length || at.unticked.length) { S.habits = at.store; ctx.persist(); }
+  const list = H.today(S.habits, o), done = list.filter(h => h.done).length;
+  const st = H.habitStats(S.habits.list, S.habits.log, o), r = S.habits.remind || { on: false, time: '20:00' };
+  const autoSteps = canSyncSteps();
+  box.hidden = false;
+  box.innerHTML = `<div class="card-head" style="margin:0"><div><span class="eyebrow">Habits from QK</span><b class="hb-title">Today: ${done} of ${list.length} done</b></div>${st.rate != null ? `<span class="muted small">Last 7 days ${st.rate}%${st.streak >= 2 ? ` · ${st.streak}-day streak` : ''}</span>` : ''}</div>
+    ${S.habits.note ? `<p class="muted small" style="margin:0">QK: “${esc(S.habits.note)}”</p>` : ''}
+    <div class="hb-list" role="list">${list.map(h => `<button type="button" role="listitem" class="hb-item ${h.done ? 'on' : ''}" data-habit="${esc(h.id)}" aria-pressed="${h.done}">
+      <span class="hb-box" aria-hidden="true">${h.done ? '✓' : ''}</span><span><b>${esc(h.text)}</b>${h.kind === 'steps' ? `<span class="muted small">${h.stepsToday.toLocaleString('en-US')} steps today${h.auto ? ` · ticked by the app from ${esc(storeName())}` : autoSteps ? ` · ticks itself from ${esc(storeName())}` : ' · tap when done'}</span>` : h.kind === 'protein' ? `<span class="muted small">${proteinLine(h)}</span>` : ''}</span></button>`).join('')}</div>
+    <div class="hb-remind"><label class="cc-toggle"><input type="checkbox" id="hbRemind" ${r.on ? 'checked' : ''}> Remind me</label><input type="time" id="hbTime" value="${esc(r.time)}" aria-label="Reminder time" ${r.on ? '' : 'disabled'}></div>`;
+  if (H.reminderDue(S.habits, o) && !nativeLN()) {
+    S.habits.remind.shown = H.dayKey(Date.now()); ctx.persist();
+    ctx.toast(`Habits left today: ${list.filter(h => !h.done).map(h => h.text).join(', ')}`);
+  }
+}
+
+/** Under the protein habit: today's grams from the food log, and whether the app ticked it. */
+function proteinLine(h) {
+  if (!h.proteinGoal) return 'Tap when done';
+  const t = `${h.proteinToday} of ${h.proteinGoal} g logged today`;
+  return h.auto ? `${t} · ticked by the app from your food log` : h.done ? `${t} · ticked by you` : `${t} · ticks itself when your food log reaches it`;
+}
+
+const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
+/** A daily local notification at the chosen time (phone app). Web: the in-app reminder above. */
+async function scheduleReminder() {
+  const LN = nativeLN(); if (!LN) return;
+  const hb = ctx.S.habits, at = hb?.remind?.on && hb.list?.length ? H.reminderAt(hb.remind.time) : null;
+  try {
+    await LN.cancel({ notifications: [{ id: REMIND_ID }] });
+    if (!at) return;
+    let perm = await LN.checkPermissions();
+    if (perm.display === 'prompt' || perm.display === 'prompt-with-rationale') perm = await LN.requestPermissions();
+    if (perm.display !== 'granted') { ctx.toast('Allow notifications for Shred in Settings to get the reminder.'); return; }
+    await LN.schedule({ notifications: [{ id: REMIND_ID, title: 'Your habits for today', body: 'Open Shred and tick off what you have done.', schedule: { on: { hour: at.hour, minute: at.minute }, allowWhileIdle: true } }] });
+  } catch (e) { console.warn('habit reminder', e); }
+}
