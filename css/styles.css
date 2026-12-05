@@ -1816,21 +1816,21 @@ body::before { background: transparent; }
 
 /* Day calendar above the calories card (2026-12-05): two weeks back, one week ahead. */
 .food-cal { display: grid; gap: 4px; }
-.cal-strip { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 4px; scrollbar-width: none; }
-.cal-strip::-webkit-scrollbar { display: none; }
-.cal-d { flex: 0 0 48px; min-height: 64px; display: grid; justify-items: center; align-content: center; gap: 1px; padding: 6px 0; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); scroll-snap-align: center; position: relative; }
-.cal-d .cal-w { font-size: 11px; color: var(--text-2); }
-.cal-d .cal-n { font-size: 16px; }
-.cal-d .cal-k { font-size: 11px; color: var(--text-2); }
-.cal-d.fut { border-style: dashed; }
-.cal-d.moved .cal-k { color: var(--accent); }
-.cal-d.ev::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.cal-d.now .cal-w { color: var(--accent); }
-.cal-d.sel { border-color: var(--accent); background: rgba(205,182,138,.12); }
-.cal-dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
-.cal-dot.on { background: var(--good); }
-.cal-dot.over { background: var(--warn); }
-.cal-key { margin: 0; }
+.fcal-strip { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 4px; scrollbar-width: none; }
+.fcal-strip::-webkit-scrollbar { display: none; }
+.fcal-d { flex: 0 0 48px; min-height: 64px; display: grid; justify-items: center; align-content: center; gap: 1px; padding: 6px 0; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); scroll-snap-align: center; position: relative; }
+.fcal-d .fcal-w { font-size: 11px; color: var(--text-2); }
+.fcal-d .fcal-n { font-size: 16px; }
+.fcal-d .fcal-k { font-size: 11px; color: var(--text-2); }
+.fcal-d.fut { border-style: dashed; }
+.fcal-d.moved .fcal-k { color: var(--accent); }
+.fcal-d.ev::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.fcal-d.now .fcal-w { color: var(--accent); }
+.fcal-d.sel { border-color: var(--accent); background: rgba(205,182,138,.12); }
+.fcal-dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+.fcal-dot.on { background: var(--good); }
+.fcal-dot.over { background: var(--warn); }
+.fcal-key { margin: 0; }
 
 /* Session sheet: back to the week, previous and next session (QK, 2026-12-04) */
 .day-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

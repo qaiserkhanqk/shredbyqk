@@ -13,7 +13,7 @@
 //  - Numbers: ek, do, teen…, aadha, dedh, dhai, sawa (+¼), paune (−¼), "two and a half", "a couple".
 //  - Containers convert by weight: a plate of karahi ≈ 1½ katori, a pao of dahi ≈ 250 g.
 import { DISH, DISHES } from './nutrition.js';
-import { searchPlaces } from './menus.js';
+import { searchPlaces, PLACES } from './menus.js';
 
 const URDU = {
   'ایک': 'ek', 'دو': 'do', 'تین': 'teen', 'چار': 'char', 'پانچ': 'panch', 'چھ': 'chhe', 'سات': 'saat', 'آٹھ': 'aath', 'آدھا': 'aadha', 'آدھی': 'aadhi', 'ڈیڑھ': 'dedh', 'ڈھائی': 'dhai', 'سوا': 'sawa', 'پونے': 'paune',
@@ -46,6 +46,8 @@ const WRAPPER = ['roll', 'burger', 'sandwich', 'wrap', 'shawarma', 'pizza', 'par
 // Dishes sold as a pack of pieces: "4 nuggets" is ⅔ of a 6-piece box.
 const PACK = { nuggets: 6, wings: 6, gol_gappay: 6, biscuits: 3, pancakes: 2, tacos: 2, dumplings: 6, sushi_roll: 8, mozzarella_sticks: 6,
   batair: 2, reshmi_kebab: 2, gola_kebab: 2, aloo_tikki: 2, prawn_tempura: 6, bao: 2, scones: 2, macarons: 3 };
+// Sizes said as words that aren't counts: "6 inch" is one sub, not six (read as a token before the numbers are).
+const SIZE_TOKEN = { sixinch: /\b6.?inch/i, footlong: /footlong|12.?inch/i };
 const SIZE_WORDS = new Set(['small', 'medium', 'regular', 'large', 'chota', 'chhota', 'choti', 'bara', 'bada', 'bari', 'full', 'single', 'double']);
 // Everyday words dish names don't contain.
 const SAY = { alwa: 'halwa', karhaee: 'karahi', karhai: 'karahi', karhayi: 'karahi', chawal: 'plain rice', doodh: 'milk', milk: 'milk', bread: 'bread slice', toast: 'bread slice', egg: 'boiled egg', eggs: 'boiled egg', tea: 'chai', coke: 'cola', pepsi: 'cola', sprite: 'cola' };
@@ -209,6 +211,7 @@ export function readPhrase(phrase) {
     else if (w === 'a' || w === 'an') amount ??= 1;
     else if (w in UNIT) unit = w;
     else if (COUNT.has(w)) unit = 'piece';
+    else if (SIZE_TOKEN[w]) all.push(w);
     else if (!FILLER.has(w)) { all.push(w); if (!SIDE.has(w)) rest.push(w); }
   }
   if (mod) amount = (amount ?? 1) + mod;
@@ -238,16 +241,46 @@ function placeContext(text) {
     // Never a place if any of its words is a food ("abhi chai se…" is not a restaurant called Abhi Chai, QK's phone 2026-11-30).
     if ((!t.urdu || t.se) && !match(pw) && !pw.some(w => match([w])) && pw.length <= 4 && words(t.rest).length) return { unknownPlace: pw.map(w => w[0].toUpperCase() + w.slice(1)).join(' '), style: style || 'restaurant', rest: t.rest };
   }
+  const bare = chainAtEdge(n);
+  if (bare) return { place: bare.place, style: style || 'restaurant', rest: bare.rest };
   return style ? { style, rest: n } : null;
+}
+// Chains by their name's words, built once: a parse checks a few word windows against it instead of searching places.
+let CHAINS = null;
+function chainAtEdge(n) {
+  CHAINS ||= new Map(PLACES.filter(p => p.type === 'Chain').map(p => [words(p.name).join(' '), p]));
+  const ws = words(n);
+  for (let k = Math.min(3, ws.length - 1); k >= 1; k--) for (const [name, rest] of [[ws.slice(0, k), ws.slice(k)], [ws.slice(-k), ws.slice(0, -k)]]) {
+    const q = name.join(' ');
+    const place = q.length >= 3 && CHAINS.get(q);
+    if (place && !strict(name)[0]) return { place, rest: rest.join(' ') };
+  }
+  return null;
+}
+/** A phrase only a menu names ("krunch", "2 hot shots") → that place's item, or null. All its food words must be in
+ *  the item's name, so an unrelated word is never forced onto the nearest item. */
+function menuItem(phrase, P) {
+  const { amount, words: qw } = readPhrase(phrase), ws = qw.filter(w => !GENERIC.has(w) && !SIZE_TOKEN[w]);
+  if (!ws.length) return null;
+  const own = P.items.find(x => ws.every(w => words(x.name).some(v => exact(v, w) || near(v, w))));
+  if (!own || !DISH[own.dish]) return null;
+  return { ref: { t: 'dish', id: own.dish }, opts: { ...own.opts, menuBase: own.opts.servings || 1, servings: (own.opts.servings || 1) * amount }, name: `${P.name} · ${own.name}`, official: own.official && { ...own.official, base: own.opts.servings || 1 }, said: phrase };
 }
 // Use the place's own menu item for a dish when it has one (same dish, or same family: "burger" → their burger).
 function atPlace(it, ctx) {
   const P = ctx.place, d = DISH[it.ref.id];
   if (P) {
     // Same family is enough when they said it generically ("burger"); a specific word ("zinger") must match the item.
-    const said = words(it.said || '').filter(w => !GENERIC.has(w) && !(w in NUM) && !(w in UNIT) && !FILLER.has(w));
-    const famOk = x => d?.fam && DISH[x.dish]?.fam === d.fam && (!said.length || said.every(w => words(x.name).some(v => exact(v, w) || near(v, w))));
-    const own = P.items.find(x => x.dish === it.ref.id) || P.items.find(famOk);
+    const plain = words(it.said || '').filter(w => !(w in NUM) && !/^\d+(\.\d+)?$/.test(w) && !FILLER.has(w) && !SIZE_WORDS.has(w) && !SIZE_TOKEN[w]), said = plain.filter(w => !GENERIC.has(w) && !(w in UNIT));
+    const named = x => said.every(w => words(x.name).some(v => exact(v, w) || near(v, w)));
+    const famOk = x => d?.fam && DISH[x.dish]?.fam === d.fam && (!said.length || named(x));
+    // The size said ("medium", "large", "6 inch", "footlong") picks that size off the menu when it has one.
+    const sizes = words(it.said || '').filter(w => SIZE_WORDS.has(w) || SIZE_TOKEN[w]), sized = x => sizes.every(w => (SIZE_TOKEN[w] || new RegExp(`\\b${w}\\b`, 'i')).test(x.name));
+    const kind = x => x.dish === it.ref.id || famOk(x), pick = f => P.items.find(x => kind(x) && f(x));
+    // Across dishes, every word said must be in the item's name (general words too: "chicken tikka" + footlong).
+    const any = f => P.items.find(x => DISH[x.dish] && plain.every(w => words(x.name).some(v => exact(v, w) || near(v, w))) && f(x));
+    const own = (said.length && sizes.length ? pick(x => named(x) && sized(x)) : null) || (said.length ? pick(named) : null) || (sizes.length ? pick(sized) : null)
+      || (plain.length && (said.length || sizes.length) ? any(sized) : null) || P.items.find(x => x.dish === it.ref.id) || P.items.find(famOk);
     if (own) return { ...it, ref: { t: 'dish', id: own.dish }, opts: { ...own.opts, menuBase: own.opts.servings || 1, servings: (own.opts.servings || 1) * (it.opts.servings || 1) }, name: `${P.name} · ${own.name}`, official: own.official && { ...own.official, base: own.opts.servings || 1 } };
     return { ...it, opts: { ...it.opts, style: ctx.style, styleKnown: true }, name: `${P.name} · ${d.name}` };
   }
@@ -299,11 +332,15 @@ function once(r) {
 }
 function parseMealOnce(text) {
   // The iPhone's recogniser adds full stops and question marks ("keema khaya."): they are not part of any dish.
-  text = String(text || '').replace(/[.?!।؟]+(\s|$)/g, ', ').replace(/[,\s]+$/, '');
+  text = String(text || '').replace(/[.?!।؟]+(\s|$)/g, ', ').replace(/[,\s]+$/, '')
+    .replace(/\b(?:6|six|chhe|che)\s*-?\s*(?:inch|inches|inchi)\b/gi, 'sixinch').replace(/\b(?:12|twelve|barah)\s*-?\s*(?:inch|inches|inchi)\b|\bfoot ?long\b/gi, 'footlong');
   const ctx = placeContext(text);
   if (ctx) {
     const r = parseMealPlain(ctx.rest);
-    return { items: r.items.map(it => it.name?.includes(' · ') && !ctx.unknownPlace && !ctx.place ? it : atPlace(it, ctx)), unknown: r.unknown, place: ctx.place?.name || ctx.unknownPlace || null, style: ctx.style };
+    const items = r.items.map(it => it.name?.includes(' · ') && !ctx.unknownPlace && !ctx.place ? it : atPlace(it, ctx));
+    // Words the dish list doesn't know but the place's menu does ("krunch", "mcspicy", "twister"): their menu item.
+    const unknown = ctx.place ? r.unknown.filter(u => { const it = menuItem(u, ctx.place); if (it) items.push(it); return !it; }) : r.unknown;
+    return { items, unknown, place: ctx.place?.name || ctx.unknownPlace || null, style: ctx.style };
   }
   return parseMealPlain(text);
 }

@@ -523,15 +523,15 @@ function renderCal() {
       } else { kc = '–'; say = 'nothing logged'; }
     } else if (t) { kc = kShort(t.kcal); say = `${fmt(t.kcal)} kcal planned`; }
     const label = `${n === 0 ? 'Today' : n === -1 ? 'Tomorrow' : n === 1 ? 'Yesterday' : ''} ${dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}: ${say}${ev ? `, ${ev.e.label}` : moved && n < 0 ? ', calories changed this day' : ''}`.trim();
-    cells.push(`<button type="button" class="cal-d${n === viewDays ? ' sel' : ''}${n === 0 ? ' now' : ''}${n < 0 ? ' fut' : ''}${moved && n < 0 ? ' moved' : ''}${ev ? ' ev' : ''}" data-calday="${n}" aria-pressed="${n === viewDays}" aria-label="${esc(label)}">
-      <span class="cal-w">${n === 0 ? tr('Today') : dt.toLocaleDateString('en-GB', { weekday: 'short' })}</span><b class="cal-n num">${dt.getDate()}</b><span class="cal-k data">${kc}</span><i class="cal-dot ${st}"></i></button>`);
+    cells.push(`<button type="button" class="fcal-d${n === viewDays ? ' sel' : ''}${n === 0 ? ' now' : ''}${n < 0 ? ' fut' : ''}${moved && n < 0 ? ' moved' : ''}${ev ? ' ev' : ''}" data-calday="${n}" aria-pressed="${n === viewDays}" aria-label="${esc(label)}">
+      <span class="fcal-w">${n === 0 ? tr('Today') : dt.toLocaleDateString('en-GB', { weekday: 'short' })}</span><b class="fcal-n num">${dt.getDate()}</b><span class="fcal-k data">${kc}</span><i class="fcal-dot ${st}"></i></button>`);
   }
   const logged = new Set((F().log || []).map(e => dayKeyOf(e.at))), mon = new Date(viewT()).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   const picker = calPick ? `<div class="cal-pick">${CP.render(calPick, { sel: dayKeyOf(viewT()), today: dayKeyOf(Date.now()), marks: logged, max: dayKeyOf(Date.now() + CAL_AHEAD * DAYMS), markLabel: 'food logged' })}</div>` : '';
   box.innerHTML = `<div class="cal-head"><button type="button" class="linkbtn cal-month" data-calpick aria-expanded="${!!calPick}" aria-label="Pick any day: month and year calendar">${esc(mon)} ${calPick ? '▴' : '▾'}</button></div>${picker}
-    <div class="cal-strip" role="group" aria-label="Pick a day">${cells.join('')}</div>
-    <p class="muted small cal-key">Past days: what you ate. Coming days: your calories for that day${(F().events || []).length || (ctx.S.profile.bigDays || []).length ? '; bigger days are marked' : ''}.${viewDays ? ` <button type="button" class="linkbtn" data-calday="0">Back to today</button>` : ''}</p>`;
-  const strip = box.querySelector('.cal-strip'), sel = strip.querySelector('.sel');
+    <div class="fcal-strip" role="group" aria-label="Pick a day">${cells.join('')}</div>
+    <p class="muted small fcal-key">Past days: what you ate. Coming days: your calories for that day${(F().events || []).length || (ctx.S.profile.bigDays || []).length ? '; bigger days are marked' : ''}.${viewDays ? ` <button type="button" class="linkbtn" data-calday="0">Back to today</button>` : ''}</p>`;
+  const strip = box.querySelector('.fcal-strip'), sel = strip.querySelector('.sel');
   if (calKeep != null) { strip.scrollLeft = strip.scrollWidth - calKeep; calKeep = null; } // after loading earlier weeks: stay put
   else if (sel && strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
   strip.addEventListener('scroll', () => { if (!strip.isConnected || strip.scrollLeft > 8 || calBack >= CAL_MAX_BACK) return; calKeep = strip.scrollWidth - strip.scrollLeft; calBack += 14; renderCal(); }, { passive: true });

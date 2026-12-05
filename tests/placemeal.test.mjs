@@ -17,6 +17,15 @@ const cases = [
   ['aloo ka paratha aur chai', r => r.items[0].ref.id === 'aloo_paratha' && !r.place, '"aloo ka paratha" is not a place'],
   ['do roti aur karahi', r => r.items.length === 2 && !r.place, 'no place said: unchanged'],
   ['ek plate chicken mandi aur karak chai from bait al mandi', r => r.items[0].name.startsWith('Bait Al Mandi · '), 'UAE place'],
+  // 2026-12-05 (QK: "connect spoken meals with the directory")
+  ['KFC zinger aur fries', r => r.items.length === 2 && r.items.every(i => i.name.startsWith('KFC · ')) && r.items[1].name === 'KFC · Fries (regular)', 'a chain named with no "from" or "se"'],
+  ['large fries aur zinger KFC', r => r.items[0].name === 'KFC · Fries (large)', 'the chain at the end, and the size said picks that size'],
+  ['ek big mac aur medium fries from McDonalds', r => r.items[1].name === "McDonald's · Fries (medium)" && r.items[1].official, '"medium fries" is the medium size, with its official values'],
+  ['krunch burger from KFC', r => r.items[0].name === 'KFC · Krunch Burger', 'the item the words name (Krunch), not the first burger (Zinger)'],
+  ['2 hot shots from KFC', r => r.items[0].name === 'KFC · Hot Shots (bite-size chicken)' && r.items[0].opts.servings === 2, 'a menu-only name ("hot shots") is that item, not an espresso shot'],
+  ['subway se 6 inch chicken tikka sub', r => r.items.length === 1 && r.items[0].name === 'Subway · Chicken Tikka 6-inch' && r.items[0].opts.servings === (r.items[0].opts.menuBase || 1) && !r.unknown.length, '"6 inch" is one 6-inch sub, not six'],
+  ['ek footlong chicken tikka from subway', r => r.items[0].name === 'Subway · Chicken Tikka Footlong', '"footlong" picks the footlong'],
+  ['smash burger aur fries', r => !r.items.some(i => i.name.includes(' · ')), 'a food word is never read as a chain'],
 ];
 for (const [t, ok, what] of cases) { const r = parseMeal(t); check(`${what}: "${t}"`, !!ok(r), show(r)); }
 console.log(fails ? `\n${fails} failed` : '\nall place-meal checks pass');
