@@ -1,9 +1,13 @@
 // Coach dashboard: "This week" — one short summary per client from js/weekly-summary.js, clients needing
 // attention first. Each line opens to show the numbers behind it. Built from the same rows the dashboard already
-// loads (state.raw: Supabase when connected, sample clients and this phone in demo mode). No AI rewording.
+// loads (state.raw: Supabase when connected, sample clients and this phone in demo mode). Optional, off by default:
+// Muhammad rewords the lines (js/summary-reword.js); a reworded line that changes or drops a number is never shown.
 import { weeklySummary, rankSummaries, plannedRegions } from './weekly-summary.js';
 import { LIB } from './library.js';
 import { byId as programById } from './programs.js';
+import { reword, chatEndpoint } from './summary-reword.js';
+import * as CFG from './cloud-config.js';
+import { PHOTO_CONFIG } from './foodphoto.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const muscleOf = ex => LIB[ex]?.muscles?.[0] || null;
@@ -35,7 +39,47 @@ export function inputFor(p, c, raw) {
 
 export function summaries(state, now = Date.now()) {
   const raw = state.raw; if (!raw) return [];
-  return rankSummaries(raw.profiles.map(p => weeklySummary(inputFor(p, state.cards.find(c => c.id === p.id), raw), { now })));
+  return rankSummaries(raw.profiles.map(p => weeklySummary(inputFor(p, state.cards.find(c => c.id === p.id), raw), { now }))).map(withReword);
+}
+
+/* ---------- Optional AI rewording (coach toggle, off by default) ---------- */
+export const REWORD_KEY = 'qk_ws_reword';
+const done = new Map(); // the lines' text → { lines, reworded, reason } once Muhammad answered (or didn't)
+let rw = { token: () => null, rerender: () => {}, fetch: globalThis.fetch?.bind(globalThis) };
+const endpoint = () => chatEndpoint(CFG.CHAT, PHOTO_CONFIG);
+export const rewordOn = () => { try { return localStorage.getItem(REWORD_KEY) === '1'; } catch { return false; } };
+const keyOf = s => JSON.stringify(s.lines.map(l => l.text));
+
+/** A summary with Muhammad's wording on its lines (when on and checked); the original line stays in the numbers. */
+function withReword(s) {
+  if (!rewordOn() || !s.lines.length) return s;
+  const r = done.get(keyOf(s)); if (!r?.reworded) return s;
+  return { ...s, reworded: true, lines: s.lines.map((l, i) => ({ ...l, text: r.lines[i], facts: [...l.facts, ['Original line', l.text]] })) };
+}
+
+/** Ask for rewordings of the summaries not asked yet (first 12 clients), and draw again as each answer arrives. */
+function requestRewords(list) {
+  if (!rewordOn() || !endpoint()) return;
+  for (const s of list.slice(0, 12)) {
+    const k = keyOf(s); if (!s.lines.length || done.has(k)) continue;
+    done.set(k, { pending: true });
+    reword(s.lines.map(l => l.text), { endpoint: endpoint(), token: rw.token(), fetch: rw.fetch })
+      .then(r => { done.set(k, r); if (r.reworded) rw.rerender(); });
+  }
+}
+
+/** The toggle on the "This week" card. o = { token: () => access token, rerender: () => void }. */
+export function initReword(o = {}) {
+  rw = { ...rw, ...o };
+  const box = document.querySelector('#wsReword'), note = document.querySelector('#wsRewordNote'); if (!box) return;
+  const show = () => {
+    const can = !!endpoint();
+    box.disabled = !can; box.checked = can && rewordOn();
+    if (note) note.textContent = !can ? 'Rewording needs the chat server (see js/cloud-config.js). Lines are shown as built.'
+      : box.checked ? 'Muhammad rewords the lines. Any reworded line that changes or leaves out a number is shown as built instead. Tap a line to see the original.' : '';
+  };
+  box.addEventListener('change', () => { try { localStorage.setItem(REWORD_KEY, box.checked ? '1' : '0'); } catch { /* private mode */ } show(); rw.rerender(); });
+  show();
 }
 
 const linesHTML = s => s.lines.map(l => `<details class="ws-line ${l.level}"><summary><span class="ws-ic" aria-hidden="true">${ICON[l.level]}</span>${esc(l.text)}</summary>
@@ -45,7 +89,8 @@ const linesHTML = s => s.lines.map(l => `<details class="ws-line ${l.level}"><su
 export function renderWeek(state, el = document.querySelector('#cdWeekList')) {
   if (!el) return;
   const list = summaries(state);
-  el.innerHTML = list.length ? list.map(s => `<details class="ws-client" data-ws="${esc(s.id)}"><summary><b>${esc(s.name)}</b><span class="ws-head">${esc(s.headline)}</span></summary>
+  requestRewords(list.filter(s => !s.reworded));
+  el.innerHTML = list.length ? list.map(s => `<details class="ws-client" data-ws="${esc(s.id)}"><summary><b>${esc(s.name)}</b><span class="ws-head">${esc(s.headline)}${s.reworded ? ' · <span class="ws-tag">reworded by Muhammad</span>' : ''}</span></summary>
     <div class="ws-lines">${linesHTML(s)}</div><button type="button" class="linkbtn" data-wsopen="${esc(s.id)}">Open ${esc(String(s.name).split(' ')[0])} ›</button></details>`).join('')
     : '<p class="empty">No clients yet.</p>';
 }

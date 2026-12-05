@@ -12,7 +12,7 @@ import { initCoachExtra, loadBoard, loadAccuracy, dictateHTML } from './coach-ex
 import { initSquad, loadSquad } from './coach-squad.js';
 import { scoreChips } from './scoreview.js';
 import { initCoachChat, loadChats, chatHTML } from './coach-chat.js';
-import { renderWeek, weekHTML } from './coach-summary.js';
+import { renderWeek, weekHTML, initReword } from './coach-summary.js';
 import { initCoachHabits, loadHabits, habitsHTML, habitChip } from './coach-habits.js';
 
 const $ = s => document.querySelector(s);
@@ -219,6 +219,7 @@ $('#cdVerify').onclick = async () => {
 };
 
 initCoachHabits({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail() });
+initReword({ token: () => cloud?.session?.access_token || null, rerender: () => render() });
 (async () => {
   if (state.demo) { $('#cdDemo').hidden = false; $('#cdMain').hidden = false; $('#cdMe').textContent = 'Sample mode'; return load(); }
   if (!cloud.signedIn) return showLogin();

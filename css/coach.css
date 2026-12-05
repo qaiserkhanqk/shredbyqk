@@ -115,6 +115,7 @@ body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh;
 .ws-client > summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; list-style: none; min-height: 44px; justify-content: center; }
 .ws-client > summary::-webkit-details-marker { display: none; }
 .ws-head { color: var(--muted); font-size: .86rem; }
+.ws-tag { font-size: .78rem; color: var(--text-2); }
 .ws-lines { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
 .ws-line > summary { cursor: pointer; font-size: .9rem; padding: 4px 0; list-style: none; display: flex; gap: 8px; align-items: baseline; }
 .ws-line > summary::-webkit-details-marker { display: none; }
