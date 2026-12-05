@@ -34,4 +34,11 @@ check('too little diary: no judgement', E.nightPattern(log.slice(0, 6), 2200, NO
 const words = JSON.stringify(E.EVENING) + E.WEEKEND_ASK;
 check('the wording never shames ("ruin", "cheat", "binge", "bad", "guilty")', !/\b(ruin|cheat|binge|guilt|naughty|fail)/i.test(words.replace('feel bad afterwards', '')));
 check('stress points to Calm, and there is a line about getting help', E.EVENING.choices.find(c => c.id === 'stressed').go === 'calm' && /doctor or therapist/.test(E.EVENING.support));
+// QK's phone (Saturday 2026-12-05): "Shadi in 3 days" was planned for today. "in N days", "parso", "N din baad" now count.
+const SAT = new Date('2026-12-05T15:00').getTime();
+check('"Shadi in 3 days" on a Saturday → Tuesday', (ev = E.parseEvents('Shadi in 3 days, fix my diet plan', SAT))[0]?.day === '2026-12-08' && ev[0].kind === 'wedding', JSON.stringify(ev));
+check('"shaadi in three days" → Tuesday', E.parseEvents('shaadi in three days', SAT)[0]?.day === '2026-12-08');
+check('"parso dawat hai" → Monday', E.parseEvents('parso dawat hai', SAT)[0]?.day === '2026-12-07');
+check('"5 din baad walima" → Thursday', E.parseEvents('5 din baad walima', SAT)[0]?.day === '2026-12-10');
+check('"Shadi tomorrow" → Sunday', E.parseEvents('Shadi tomorrow, build my plan', SAT)[0]?.day === '2026-12-06');
 console.log(fails ? `${fails} FAILED` : 'eatout: all pass'); if (fails) process.exit(1);

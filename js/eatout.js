@@ -11,6 +11,7 @@ const KIND = [
   ['buffet', /\b(buffet|brunch|all you can eat)\b/], ['bbq', /\b(bbq|barbecue|barbeque|grill)\b/],
   ['meeting', /\b(meeting|client|business|work (lunch|dinner)|conference)\b/], ['restaurant', /\b(restaurant|eat(ing)? out|going out|dinner out|lunch out|date|cafe|friends|bahar kha|bahir kha)\b/],
 ];
+const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10, fourteen: 14 };
 const MEAL = [['breakfast', /\b(breakfast|nashta|morning)\b/], ['lunch', /\b(lunch|brunch|afternoon|dopahar)\b/], ['dinner', /\b(dinner|night|tonight|evening|raat|sham|shaam|supper)\b/]];
 
 /** "Dinner out on Saturday and a wedding on Sunday night" → [{ day, meal, kind }]. Empty when nothing is planned. */
@@ -22,7 +23,10 @@ export function parseEvents(text, now = Date.now()) {
     const kind = KIND.find(([, re]) => re.test(part))?.[0], mealHit = MEAL.find(([, re]) => re.test(part))?.[0];
     if (!kind && !mealHit) continue;
     let d = null;
-    if (/\b(tonight|today|aaj)\b/.test(part)) d = 0; else if (/\b(tomorrow|kal)\b/.test(part)) d = 1;
+    const inN = part.match(/\bin (\d{1,2}|one|two|three|four|five|six|seven|ten|fourteen) days?\b|\b(\d{1,2}) (?:din|days?) (?:mein|baad|later)\b/);
+    if (inN) d = Math.min(14, +(inN[1] || inN[2]) || NUMW[inN[1]] || 0);
+    else if (/\b(day after tomorrow|parso|parson)\b/.test(part)) d = 2;
+    else if (/\b(tonight|today|aaj)\b/.test(part)) d = 0; else if (/\b(tomorrow|kal)\b/.test(part)) d = 1;
     else { const i = WD.findIndex((w, k) => new RegExp(`\\b(${w}|${w.slice(0, 3)}|${WD_UR[k]})\\b`).test(part)); if (i >= 0) d = (i - today.getDay() + 7) % 7; }
     if (d == null) { if (!kind) continue; d = out.length ? Math.round((new Date(out[out.length - 1].day + 'T12:00') - today) / DAY) : (6 - today.getDay() + 7) % 7; } // no day said: the same day as the one before, else Saturday
     const meal = mealHit || (kind === 'buffet' ? 'lunch' : 'dinner');

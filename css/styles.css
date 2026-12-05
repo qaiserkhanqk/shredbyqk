@@ -2069,3 +2069,4 @@ body::before { background: transparent; }
 .hb-remind label { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
 .hb-remind { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .hb-remind input[type=time] { font: inherit; padding: 6px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface-2); color: inherit; }
+.planned-covered { margin: 4px 0 0; }

@@ -107,5 +107,8 @@ check('home daal broken into masoor and cooking fat', flat.some(i => i.id === 'm
 check('grouped by aisle', gl[0].aisle === 'Meat, chicken and fish');
 check('shopping list as text', /Shopping list/.test(P.groceryText(gl)) && /Chicken breast/.test(P.groceryText(gl)));
 
+// An event saved with no extra calories (Muhammad's eat-out plans before 2026-12-05) made the calendar show NaN.
+{ const d = P.eventDelta([{ day: '2026-12-06', meal: 'dinner', kind: 'wedding' }], '2026-12-06', { kcal: 2100, today: '2026-12-05' }), s = P.eventDelta([{ day: '2026-12-08', kind: 'wedding' }], '2026-12-06', { kcal: 2100, today: '2026-12-05' });
+  console.log(`${Number.isFinite(d.delta) && Number.isFinite(s.delta) ? 'ok  ' : 'FAIL'} an event with no extra calories never makes a day NaN`); if (!Number.isFinite(d.delta) || !Number.isFinite(s.delta)) process.exitCode = 1; }
 console.log(fails ? `\n${fails} FAILED` : '\nall food-plus checks passed');
 process.exit(fails ? 1 : 0);

@@ -364,6 +364,15 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('Swap: the planned meal changes, and QK remembers it was swapped away', (await p.textContent('#foodLog .planned-row b')) !== planned0 && await p.evaluate(() => (window.__shred.S.food.memEvents || []).some(e => e.t === 'skip')), await p.textContent('#foodLog .planned-row b'));
   await p.click('#foodLog [data-planate] >> nth=0'); await p.waitForTimeout(200);
   check('Ate it: logged from the plan, remembered as a pick', await p.evaluate(() => (window.__shred.S.food.memEvents || []).some(e => e.t === 'pick')) && /from your plan|kcal/.test(await p.textContent('#foodLog')));
+  // QK's phone (2026-12-05): a Mighty Zinger for lunch after 4 pm went in Snack and the plan's lunch stayed up.
+  { const r = await p.evaluate(async () => { const S = window.__shred.S, F = S.food, t = new Date(); t.setHours(16, 30, 0, 0);
+      const keep = F.log.slice(); F.log = F.log.filter(e => !(new Date(e.at).toDateString() === t.toDateString() && ['Lunch', 'Snack'].includes(e.meal)));
+      const lunch = F.plan.meals.find(m => m.name === 'Lunch'); if (!lunch) return { skip: true };
+      const before = !!document.querySelector('#foodLog [data-planate]'); const base = keep[0] || {};
+      F.log.push({ ...base, id: 'zinger', at: t.getTime(), meal: 'Snack', name: 'Mighty Zinger', kcal: Math.round(lunch.options[0].total.kcal * 0.8), protein: 40 });
+      (await import('/js/food.js')).renderFood(); const txt = document.querySelector('#foodLog').textContent;
+      F.log = keep; (await import('/js/food.js')).renderFood(); return { txt, before }; });
+    check('a big Snack after lunch time counts as lunch: the plan\'s lunch is hidden and says why', r.skip || /Your snack counts as lunch, so the plan's lunch is hidden/.test(r.txt), (r.txt || '').slice(0, 300)); }
   check('memory card: what the app has learned, from this phone\'s food', /What the app has learned about you/.test(await p.textContent('#foodMemory')));
   // Day tags (js/daytags.js): one tap per tag for the day, stored per day; the patterns block says what it needs.
   { const tg = await p.textContent('#foodTags');
@@ -408,6 +417,17 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('my supplements: a tick is stored for today\'s day key, and saved', st.n === 1 && st.saved === st.id && /1 \/ 3 today/.test(await p.textContent('#suppTaken')) && await p.getAttribute('#mySupp [data-supptick] >> nth=0', 'aria-pressed') === 'true', JSON.stringify(st)); }
   await p.click('#mySupp [data-supptick] >> nth=0'); await p.waitForTimeout(100);
   check('my supplements: tapping again un-ticks', /0 \/ 3 today/.test(await p.textContent('#suppTaken')));
+  // QK's phone (2026-12-05): ticked today, and Sunday and Monday showed "Taken" too. Ticks belong to the day shown.
+  await p.click('#mySupp [data-supptick] >> nth=0'); await p.waitForTimeout(100);
+  if (await p.$('#foodCal [data-calday="-1"]')) {
+    await p.click('#foodCal [data-calday="-1"]'); await p.waitForTimeout(150);
+    check('my supplements: a coming day shows no ticks and nothing taken', !(await p.$('#mySupp [data-supptick]')) && !(await p.$('#suppTaken')) && !/Taken/.test(await p.textContent('#mySupp')));
+    await p.click('#foodCal [data-calday="1"]'); await p.waitForTimeout(150);
+    check('my supplements: yesterday has its own ticks (none yet)', /0 \/ 3 yesterday/.test(await p.textContent('#suppTaken')), await p.textContent('#suppTaken'));
+    await p.click('#foodCal [data-calday="0"]'); await p.waitForTimeout(150);
+  }
+  check('my supplements: back on today, today\'s tick is still there', /1 \/ 3 today/.test(await p.textContent('#suppTaken')));
+  await p.click('#mySupp [data-supptick] >> nth=0'); await p.waitForTimeout(100);
   await p.click('#foodSupp [data-suppflag=kidney]'); await p.waitForTimeout(100);
   check('my supplements: kidney disease → creatine goes to the kidney doctor', /kidney doctor/.test(await p.textContent('#mySupp .supp.mine >> nth=0')));
   await p.click('#foodSupp [data-suppflag=kidney]');
@@ -571,6 +591,15 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     await p.$eval('#foodCal .fcal-strip', s => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(200);
     check('calendar: swiping to the start loads two more weeks', (await p.$$('#foodCal .fcal-d')).length === n0 + 14, `${n0} → ${(await p.$$('#foodCal .fcal-d')).length}`);
     await p.evaluate(async () => { const S = window.__shred.S; S.food.log = S.food.log.filter(e => e.id !== 'old3'); (await import('/js/food.js')).renderFood(); });
+    // QK's phone (2026-12-05): "Shadi tomorrow" told to Muhammad left today and tomorrow at NaN kcal.
+    { const r = await p.evaluate(async () => { const F = await import('/js/food.js'), S = window.__shred.S, k = d => { const t = new Date(Date.now() + d * 864e5); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+        S.food.events = [{ day: k(0), meal: 'dinner', kind: 'wedding', said: 'old' }]; F.renderFood(); // saved before the fix
+        const old = document.querySelector('#foodCal').textContent;
+        S.food.events = []; const said = F.chatEatOut('Shadi tomorrow, build my plan'); F.renderFood();
+        return { old, cal: document.querySelector('#foodCal').textContent, tom: document.querySelector('#foodCal [data-calday="-1"]').getAttribute('aria-label'), said: said.events[0], ev: S.food.events[0] }; });
+      check('an event saved without extra calories: no NaN on the calendar', !/NaN/.test(r.old), r.old.slice(0, 120));
+      check('Muhammad "Shadi tomorrow": +700 kcal, labelled Shaadi, for tomorrow', r.ev?.extra === 700 && r.ev.label === 'Shaadi' && r.said.dayKcal > 0, JSON.stringify(r.ev));
+      check('…the calendar shows tomorrow\'s bigger number and the Shaadi, and no NaN anywhere', !/NaN/.test(r.cal) && /Shaadi/.test(r.tom) && /kcal planned/.test(r.tom), r.tom); }
     await p.evaluate(async () => { window.__shred.S.food.events = []; (await import('/js/food.js')).renderFood(); }); }
   { // Pace of loss and bigger-meal days (QK, 2026-12-05)
     const kcalNow = () => p.evaluate(async () => (await import('/js/nutrition.js')).targets(window.__shred.S.profile)?.kcal);

@@ -55,8 +55,8 @@ export function eventDelta(events = [], k, { kcal, floor = 0, today = dayKey(Dat
   let delta = 0; const hits = [];
   const give = Math.max(0, Math.min(kcal * EVENT_GIVE, kcal - floor));
   for (const e of events) {
-    if (!e?.day || e.day < today) continue;
-    if (e.day === k) { delta += e.extra; hits.push({ e, role: 'event' }); continue; }
+    if (!e?.day || e.day < today || !(+e.extra > 0)) continue;
+    if (e.day === k) { delta += +e.extra; hits.push({ e, role: 'event' }); continue; }
     const saveDays = saveDaysFor(e, today);
     if (saveDays.includes(k) && saveDays.length) { delta -= Math.min(give, e.extra / saveDays.length); hits.push({ e, role: 'save' }); }
   }

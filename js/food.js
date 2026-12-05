@@ -442,13 +442,13 @@ export function chatSupplements() {
 /* My supplements: what they take, a daily tick (stored per day key, like water), and the app's check of each one. */
 function mySuppHTML(c) {
   if (c.age && c.age < 18) return '';
-  const S = F().supp || {}, mine = S.mine || [], took = new Set(S.ticks?.[dayKey(Date.now())] || []);
+  const S = F().supp || {}, mine = S.mine || [], future = viewDays < 0, took = new Set(future ? [] : S.ticks?.[dayKey(viewT())] || []), when = viewDays === 0 ? 'today' : dayName(viewDays).toLowerCase();
   const names = [...new Set([...SUPP.CHOICES.map(x => x.name), ...SUPP.guide(c).items.filter(i => !i.askFirst).map(i => i.name)])];
   const rows = mine.map(m => { const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time);
-    return `<div class="supp mine v-${v.kind}" data-mysupp="${esc(m.id)}"><div class="supp-top"><b>${esc(m.name)}</b><button type="button" class="ghost supp-tick ${took.has(m.id) ? 'on' : ''}" data-supptick="${esc(m.id)}" aria-pressed="${took.has(m.id)}" aria-label="${esc(m.name)} taken today">${took.has(m.id) ? '✓ ' + tr('Taken') : tr('Take')}</button></div>
+    return `<div class="supp mine v-${v.kind}" data-mysupp="${esc(m.id)}"><div class="supp-top"><b>${esc(m.name)}</b>${future ? '' : `<button type="button" class="ghost supp-tick ${took.has(m.id) ? 'on' : ''}" data-supptick="${esc(m.id)}" aria-pressed="${took.has(m.id)}" aria-label="${esc(m.name)} taken ${esc(when)}">${took.has(m.id) ? '✓ ' + tr('Taken') : tr('Take')}</button>`}</div>
       <span class="data small">${esc([m.dose, t ? tr(t.label) : ''].filter(Boolean).join(' · '))}</span><span class="small supp-check">${esc(v.text)}</span>${v.caution ? `<span class="muted small">${esc(v.caution)}</span>` : ''}
       <button type="button" class="linkbtn" data-suppdel="${esc(m.id)}" aria-label="Remove ${esc(m.name)} from my supplements">${tr('Remove')}</button></div>`; }).join('');
-  return `<div class="stack" id="mySupp"><div class="card-head"><b>${tr('My supplements')}</b>${mine.length ? `<span class="data small" id="suppTaken">${took.size ? [...took].filter(id => mine.some(m => m.id === id)).length : 0} / ${mine.length} ${tr('today')}</span>` : ''}</div>
+  return `<div class="stack" id="mySupp"><div class="card-head"><b>${tr('My supplements')}</b>${mine.length && !future ? `<span class="data small" id="suppTaken">${took.size ? [...took].filter(id => mine.some(m => m.id === id)).length : 0} / ${mine.length} ${viewDays === 0 ? tr('today') : esc(when)}</span>` : ''}</div>
     ${rows || `<p class="muted small" style="margin:0">${tr('Add what you take. The app compares each dose with what studies used. General information, not medical advice.')}</p>`}
     <div class="supp-add"><input id="suppName" list="suppChoices" placeholder="${tr('Supplement')}" aria-label="Supplement name" autocomplete="off"><datalist id="suppChoices">${names.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       <input id="suppDose" placeholder="${tr('Dose, like 5 g')}" aria-label="Dose from the label" autocomplete="off">
@@ -459,7 +459,7 @@ function mySuppHTML(c) {
 function onMySupp(e) {
   const S = (F().supp ||= { flags: [] }); S.mine ||= []; S.ticks ||= {};
   const tk = e.target.closest('[data-supptick]');
-  if (tk) { const k = dayKey(Date.now()), d = new Set(S.ticks[k] || []); d.has(tk.dataset.supptick) ? d.delete(tk.dataset.supptick) : d.add(tk.dataset.supptick); S.ticks[k] = [...d]; ctx.persist(); renderSupp(); return true; }
+  if (tk) { if (viewDays < 0) return true; const k = dayKey(viewT()), d = new Set(S.ticks[k] || []); d.has(tk.dataset.supptick) ? d.delete(tk.dataset.supptick) : d.add(tk.dataset.supptick); S.ticks[k] = [...d]; ctx.persist(); renderSupp(); return true; }
   const del = e.target.closest('[data-suppdel]');
   if (del) { S.mine = S.mine.filter(m => m.id !== del.dataset.suppdel); ctx.persist(); renderSupp(); return true; }
   const pick = e.target.closest('[data-suppadd]');
@@ -681,6 +681,7 @@ function renderLeftBar(t, d) {
 }
 
 export function renderFood() {
+  normEvents();
   try { renderOutDay(); } catch (e) { console.warn('eat out', e); }
   if (phaseTick({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S) }) === 'ended') { ctx.persist(); setTimeout(() => ctx.toast(`Diet break done. Back to ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day: let's go.`), 300); }
   learnFromBreak();
@@ -747,7 +748,11 @@ export function renderFood() {
   else $('#foodLog').innerHTML = meals.map(m => {
     const its = L.filter(e => e.meal === m), k = its.reduce((s, e) => s + e.kcal, 0);
     const head = `<div class="meal-head"><span class="eyebrow">${tr(m)}</span><span class="meal-head-r"><span class="data small">${fmt(k)} kcal</span><button type="button" class="linkbtn add-btn${addTarget === m ? ' on' : ''}" data-addmeal="${esc(m)}" aria-label="Add food to ${esc(m.toLowerCase())}">+ ${tr('Add')}</button></span></div>`;
-    if (!its.length) { const mi = plan?.meals?.findIndex(x => x.name === m) ?? -1; return head + (mi >= 0 ? plannedRow(mi, true) : ''); }
+    if (!its.length) {
+      const mi = plan?.meals?.findIndex(x => x.name === m) ?? -1; if (mi < 0) return head;
+      const by = planCoveredBy(m, L, plan);
+      return head + (by ? `<p class="small muted planned-covered">Your ${esc(tr(by).toLowerCase())} counts as ${esc(tr(m).toLowerCase())}, so the plan's ${esc(tr(m).toLowerCase())} is hidden.</p>` : plannedRow(mi, true));
+    }
     const shared = its.filter(e => isShared(e.ref)), by = shared[0]?.opts?.sharedBy || 1;
     const tools = `<div class="meal-tools">${shared.length ? `<label class="small">Shared? <select data-sharemeal="${esc(m)}" aria-label="How many people shared the ${esc(m.toLowerCase())}">${[1, 2, 3, 4, 5, 6, 8].map(n => `<option value="${n}" ${n === by ? 'selected' : ''}>${n === 1 ? 'Just me' : n + ' people'}</option>`).join('')}</select></label>` : ''}
       <button type="button" class="linkbtn" data-savemeal="${esc(m)}">Save meal</button>${today ? '' : `<button type="button" class="linkbtn" data-copy="${esc(m)}">Copy to today</button>`}</div>`;
@@ -777,6 +782,16 @@ export function renderFood() {
 
 /** Today's diet plan meals not logged yet, in the diary: one tap to log, or swap for one they like (same macros). */
 // A plan meal under its empty meal in the diary ("inline"), or listed below when the plan has a meal the diary doesn't.
+/** QK's phone (2026-12-05): a Mighty Zinger eaten for lunch after 4 pm went in Snack, so the plan's lunch stayed up.
+ *  Food logged in the slot right after a plan meal, when that slot has no plan meal of its own and the food is at least
+ *  half the plan meal's calories, counts as that meal: the plan's version is hidden. Returns that slot's name, or null. */
+function planCoveredBy(meal, L, plan) {
+  const order = mealList(), next = order[order.indexOf(meal) + 1], names = plan.meals.map(x => x.name);
+  if (!next || names.includes(next)) return null;
+  const pk = plan.meals.find(x => x.name === meal)?.options?.[0]?.total?.kcal || 0;
+  const k = L.filter(e => e.meal === next).reduce((a, e) => a + e.kcal, 0);
+  return pk && k >= pk / 2 ? next : null;
+}
 function plannedRow(mi, inline = false) {
   const m = F().plan.meals[mi], o = m.options[0]; if (!o) return '';
   return `<div class="planned${inline ? ' inline' : ''}">${inline ? '<span class="small muted">From your plan</span>' : ''}${plannedHTML({ m, mi, o })}</div>`;
@@ -1950,12 +1965,26 @@ function renderOutDay() {
   };
 }
 /** For Muhammad and the Friday card: "dinner out Saturday, wedding Sunday" → saved; returns what was understood. */
+// Extra calories for an event told to Muhammad, by kind: the form's default (+700) for a shaadi, dawat or buffet; less for a
+// meal out. A number said ("1000 calories extra") wins. Labels match the form on the Food page.
+const EV_EXTRA = { wedding: 700, dawat: 700, buffet: 700, bbq: 500, restaurant: 300, meeting: 300 };
+const EV_LABEL = { wedding: 'Shaadi', dawat: 'Dawat', buffet: 'Buffet', bbq: 'BBQ', restaurant: 'Meal out', meeting: 'Work meal' };
+function fullEvent(e, said = null, from = FP.dayKey(Date.now())) {
+  if (+e.extra > 0 && e.label) return e;
+  const x = FP.makeEvent(e.day, said || EV_EXTRA[e.kind] || 500, e.label || EV_LABEL[e.kind] || 'Big meal', e.from || from);
+  return { ...e, ...x };
+}
+/** Events saved before 2026-12-05 by Muhammad had no extra calories (the calendar showed NaN): give them one. */
+function normEvents() { const ev = F().events; if (ev?.some(e => !(+e.extra > 0) || !e.label)) F().events = ev.map(e => fullEvent(e)); }
 export function chatEatOut(text, now = Date.now()) {
-  const ev = OUT.parseEvents(text, now); if (!ev.length) return { events: [] };
+  const said = +(String(text).match(/(\d{3,4})\s*(?:k?cal|calories)/i)?.[1] || 0) || null;
+  const ev = OUT.parseEvents(text, now).map(e => fullEvent(e, said, OUT.dayKey(now))); if (!ev.length) return { events: [] };
   const keep = (F().events || []).filter(x => x.day >= OUT.dayKey(now) && !ev.some(e => e.day === x.day));
   F().events = [...keep, ...ev].sort((a, b) => (a.day < b.day ? -1 : 1)).slice(-14); F().outDay = null; ctx.persist(); renderFood();
   const t = N.targets(ctx.S.profile), a = F().planAnswers || freshAnswers();
-  return { events: ev.map(e => ({ ...e, budget: t ? OUT.budget(t, OUT.dayShape(splitFor(a.meals), e, t)) : null })) };
+  // The meal's budget comes from that day's own target, which now includes the event's extra calories.
+  const dayFor = e => { const n = -Math.round((Date.parse(e.day + 'T12:00') - Date.parse(OUT.dayKey(now) + 'T12:00')) / DAYMS); return dayT(n) || t; };
+  return { events: ev.map(e => { const td = t && dayFor(e); return { ...e, dayKcal: td?.kcal || null, budget: td ? OUT.budget(td, OUT.dayShape(splitFor(a.meals), e, td)) : null }; }) };
 }
 export const foodEvents = () => F().events || [];
 /** Late-evening eating pattern from the diary, for the evening check-in. */

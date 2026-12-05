@@ -5510,8 +5510,8 @@ function lifeReply(text) {
     const ev = /\b(tonight|tomorrow|kal|weekend|saturday|sunday|friday|monday|tuesday|wednesday|thursday|wedding|shaadi|dawat|buffet|going out|dinner out|lunch out|eating out)\b/.test(low) ? chatEatOut(t) : { events: [] };
     if (ev.events.length) {
       S.food.weekendAsked = OUT.weekendAskDue(Date.now()) || S.food.weekendAsked; persist(); try { renderToday(); } catch {}
-      const lines = ev.events.map(e => `${fmtDay(e.day)} ${e.meal}${e.budget ? `: ${e.budget.kcal.toLocaleString('en-GB')} kcal saved for it` : ''}`);
-      return { reply: `Planned. ${lines.join('; ')}. Your other meals that day are lighter, same calories and protein overall. ${ev.events[0].budget?.tip || ''}`.trim(), go: 'food', label: 'Food' };
+      const lines = ev.events.map(e => `${e.label || ''} ${fmtDay(e.day)} ${e.meal}: +${(+e.extra || 0).toLocaleString('en-GB')} kcal that day${e.dayKcal ? ` (${e.dayKcal.toLocaleString('en-GB')} kcal in all)` : ''}${e.budget ? `, ${e.budget.kcal.toLocaleString('en-GB')} kcal of it for the ${e.meal}` : ''}`.trim());
+      return { reply: `Planned. ${lines.join('; ')}. The days before give a little, so your week still adds up; protein stays the same. See it on the day calendar at the top of Food. ${ev.events[0].budget?.tip || ''}`.trim(), go: 'food', label: 'Food' };
     }
     const r = /\b(wake|get up|uth|sleep|bed|sota|soti|train at|gym at|routine|schedule|my day)\b/.test(low) ? routineMod.parseRoutine(t) : null;
     if (r && (r.sessions.length + (r.wake != null) + (r.sleep != null) + (r.work ? 1 : 0)) >= 2) {
