@@ -428,6 +428,15 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#wkKg', '82.1'); await p.click('#wkSave');
   const ci = await p.textContent('#foodWeight');
   check('plateau while cutting → kind message, steps offered first', /paused/.test(ci) && /more steps a day/.test(await p.textContent('#foodWeight [data-choice]')), ci.slice(0, 160));
+  // A note on the check-in (js/weeknote.js): "Travelling" holds the targets and says so in one line.
+  check('check-in note: reasons offered on check-in day', /Note for this week/.test(ci) && /Travelling/.test(ci) && /Family event \/ shaadi/.test(ci));
+  await p.click('#foodWeight [data-wnote=travel]'); await p.waitForTimeout(100);
+  { const held = await p.textContent('#foodWeight');
+    check('travelling week: targets kept, one plain line, only "keep"', /This week was marked travelling, so the app kept your targets the same\./.test(held) && (await p.$$('#foodWeight [data-choice]')).length === 1, held.match(/An unusual week.{0,140}/)?.[0]); }
+  await p.fill('#wkNoteText', 'Lahore for a wedding'); await p.press('#wkNoteText', 'Enter'); await p.$eval('#wkNoteText', el => el.dispatchEvent(new Event('change', { bubbles: true }))); await p.waitForTimeout(100);
+  check('note text is saved for the coach', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).food.adapt.note?.text === 'Lahore for a wedding'));
+  await p.click('#foodWeight [data-wnote=travel]'); await p.waitForTimeout(100);
+  check('reason removed: the normal check-in is back', /paused/.test(await p.textContent('#foodWeight')));
   const tk = async () => +(await p.textContent('#tSummary')).match(/([\d,]+) kcal/)[1].replace(/,/g, '');
   const kcalBefore = await tk();
   await p.click('#foodWeight [data-choice=kcal]');

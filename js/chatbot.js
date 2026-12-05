@@ -96,6 +96,9 @@ export function profileBrief(p = {}, extra = {}) {
   if (Array.isArray(f.focus) && f.focus.length) lines.push(`What the app suggested this week: ${f.focus.slice(0, 3).join('; ')}`);
   if (f.checkin?.last) lines.push(`Last check-in (${f.checkin.last.day}): ${f.checkin.last.choice || ''}${f.checkin.last.delta ? ` calories ${f.checkin.last.delta > 0 ? '+' : ''}${f.checkin.last.delta}` : ''}`);
   if (f.checkin?.stepGoal) lines.push(`Step goal: ${n(f.checkin.stepGoal)} a day`);
+  // The week's check-in note (js/weeknote.js): an unusual week (sick, travelling, shaadi…) keeps the targets the same.
+  const wn = f.checkin?.note || f.checkin?.last?.note;
+  if (wn && (wn.labels?.length || wn.text)) lines.push(`This week's check-in note: ${[(wn.labels || []).join(', '), String(wn.text || '').slice(0, 160)].filter(Boolean).join(': ')}${wn.labels?.length ? ' (an unusual week, so the app kept their targets the same)' : ''}`);
   // Day-tag patterns (js/daytags.js): patterns in their own logs, never causes.
   if (Array.isArray(f.patterns) && f.patterns.length) lines.push(`Patterns in their day tags (patterns, not causes): ${f.patterns.slice(0, 3).map(x => String(x.line || '').slice(0, 160)).join(' ')}`);
   if (p.next_checkin) lines.push(`Next weigh-in check-in: ${p.next_checkin}`);

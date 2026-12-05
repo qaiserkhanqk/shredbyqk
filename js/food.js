@@ -37,6 +37,7 @@ import { ramadanOn } from './personal.js';
 import * as FP from './foodplus.js';
 import * as PLUS from './foodplus-ui.js';
 import * as TAGS from './daytags.js';
+import * as NOTE from './weeknote.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -229,6 +230,7 @@ export function initFood(c) {
   $('#foodTags') && ($('#foodTags').onclick = onTagsClick);
   $('#foodWeek').onclick = onWeekClick;
   $('#foodWeight').onclick = onWeightClick;
+  $('#foodWeight').addEventListener('change', e => { if (e.target.id !== 'wkNoteText') return; NOTE.setText(adaptState(), e.target.value); decision = null; ctx.persist(); renderWeight(); });
   setInterval(checkinNotice, 30 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkinNotice(); });
   $('#calInfo').onclick = e => { if (e.target.closest('#calExport')) download('shred-food-accuracy.csv', studyCSV(F().log), 'text/csv'); };
   loadSaved();
@@ -1584,7 +1586,8 @@ function evaluateNow() {
   // Pre-period weigh-ins are tagged here, on the phone, each time (never stored on the weigh-in): js/signals.js cycleTag.
   const ws = trendWeights(allWeights(ctx.S), adaptState(), p).map(w => cycleTag(ctx.S, w.at) ? { ...w, cyc: true } : w);
   return evaluate({ weights: ws, goal: N.effectiveGoal(p), target: N.targets(p), adapt: adaptState(), avgSteps: avgStepsNow(), rehab: !!ctx.rehab?.(), ramadan: ramadan(),
-    signals: readSignals(ctx.S), female: p.sex === 'female' && !!F().cycleOn, goalKg: +p.goalPlan?.targetKg || null, burn: burnNow()?.kcal ?? null });
+    signals: readSignals(ctx.S), female: p.sex === 'female' && !!F().cycleOn, goalKg: +p.goalPlan?.targetKg || null, burn: burnNow()?.kcal ?? null,
+    note: NOTE.currentNote(adaptState()) });
 }
 function chartSVG(ser) {
   const W = 320, H = 140, P = 8, pts = ser.pts;
@@ -1646,6 +1649,7 @@ function renderWeight() {
   const recentW = ws.slice(-7).reverse();
   box.innerHTML = `<div class="card-head"><b>${tr('Your weight')}</b>${last ? `<span class="data">${last.kg} kg${trendNow != null ? ` <span class="muted">· trend ${trendNow}</span>` : ''}</span>` : ''}</div>
     ${ci}
+    ${weekNoteHTML(due)}
     ${decision && decision.kind !== 'weigh' ? '' : burnHTML()}
     ${ser.pts.length > 1 ? `<div class="seg wrange" role="group" aria-label="Range">${RANGES.map(r => `<button type="button" data-range="${r.id}" class="${r.id === wRange ? 'on' : ''}" aria-pressed="${r.id === wRange}">${r.label}</button>`).join('')}</div>
       ${chartSVG(ser)}
@@ -1657,6 +1661,15 @@ function renderWeight() {
     <p class="muted small" style="margin:0">${due ? '' : `Next check-in ${A.checkinDow != null ? `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][A.checkinDow]}, ` : ''}in ${daysToCheckin(ws, A)} day${daysToCheckin(ws, A) === 1 ? '' : 's'} (<button type="button" class="linkbtn" id="wkDay">${A.checkinDow != null ? 'change day' : 'pick a day'}</button>). `}Step goal: <b>${fmt(stepGoal(A, avgStepsNow()))}</b> a day${t?.adjust ? ` · calories ${t.adjust > 0 ? '+' : '−'}${Math.abs(t.adjust)} from your check-ins` : ''}.
       <button type="button" class="linkbtn" id="wkCal">Add check-in reminders to my calendar</button></p>
     ${cycleHTML()}`;
+}
+// A note on this week's check-in (js/weeknote.js): quick reasons and a line of text. Any reason holds the targets.
+function weekNoteHTML(due) {
+  const n = NOTE.currentNote(adaptState()), on = new Set(n?.reasons || []);
+  const chips = NOTE.reasonsFor(ctx.S.profile).map(r => `<button type="button" class="mchip${on.has(r.id) ? ' on' : ''}" data-wnote="${r.id}" aria-pressed="${on.has(r.id)}">${esc(r.label)}</button>`).join('');
+  return `<details class="fold wk-note"${due || n ? ' open' : ''}><summary class="small">Note for this week${n?.reasons.length ? `: ${esc(NOTE.reasonWords(n))}` : ' (optional)'}</summary>
+    <p class="muted small" style="margin:6px 0 0">Was this week unusual? Tap any that fit. The app won't read a week like this as a normal one${ctx.S.cloud?.coach ? ', and your coach sees the note' : ''}.</p>
+    <div class="tag-row" role="group" aria-label="What made this week unusual">${chips}</div>
+    <label class="field"><span class="small">Anything else (optional)</span><input id="wkNoteText" type="text" maxlength="${NOTE.MAX_TEXT}" value="${esc(n?.text || '')}" placeholder="e.g. Away in Lahore for a wedding"></label></details>`;
 }
 // Opt-in, one tap a month, and it stays on this phone (never sent to the server or the coach).
 function cycleHTML() {
@@ -1673,6 +1686,8 @@ function onWeightClick(e) {
   if (e.target.closest('#cyUnmark')) { const k = FP.dayKey(Date.now()); F().preDays = (F().preDays || []).filter(x => x !== k); decision = null; ctx.persist(); return renderWeight(); }
   if (e.target.closest('#cyOff')) { F().cycleOn = false; decision = null; ctx.persist(); ctx.toast('Turned off'); return renderWeight(); }
   if (e.target.closest('#cyStart')) { (F().periods ||= []).push(Date.now()); ctx.persist(); ctx.toast('Noted. The app doesn\'t send this anywhere.'); return renderWeight(); }
+  const wn = e.target.closest('[data-wnote]');
+  if (wn) { NOTE.toggleReason(adaptState(), wn.dataset.wnote); decision = null; ctx.persist(); return renderWeight(); }
   const r = e.target.closest('[data-range]'); if (r) { wRange = r.dataset.range; return renderWeight(); }
   const bd = e.target.closest('[data-bigday]'); if (bd) return addBigDay(+bd.dataset.bigday);
   if (e.target.closest('#wkSave')) {
