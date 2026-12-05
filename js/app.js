@@ -6,6 +6,7 @@ import * as WL from './worklog.js';
 import * as JF from './jointflag.js';
 import * as SU from './setups.js';
 import * as OW from './outside.js';
+import * as PL from './pastlog.js';
 import * as CARDIO from './cardio.js';
 import * as memory from './memory.js';
 import * as care from './care.js';
@@ -2819,7 +2820,7 @@ function renderTrainCal() {
   const word = { done: 'trained', missed: 'planned, not logged', rest: 'rest day', plan: 'planned' };
   const cells = tcalCells.map(c => {
     const out = c.n <= 0 && c.state !== 'done' ? OW.onDay(S.outside, c.key)[0] : null; // an outside workout (Apple Health) on a day with no session
-    const lab = out ? out.label.split(/[ /(]/)[0] : c.state === 'rest' ? 'Rest' : HIST.splitShort(c.split) || (c.state === 'done' ? 'Trained' : '');
+    const lab = out ? out.label.split(/[ /(]/)[0] : c.state === 'rest' ? 'Rest' : HIST.splitShort(c.split || (c.state === 'done' ? pastSplit(c.key) : '')) || (c.state === 'done' ? 'Trained' : '');
     const label = `${c.n === 0 ? 'Today, ' : c.n === -1 ? 'Yesterday, ' : c.n === 1 ? 'Tomorrow, ' : ''}${tcalDate(c.at, { weekday: 'long', day: 'numeric', month: 'long' })}: ${c.split ? c.split + ', ' : ''}${word[c.state]}${out ? `, ${out.label} from Apple Health` : ''}`;
     return `<button type="button" class="tcal-d ${c.state}${out ? ' out' : ''}${c.n === 0 ? ' now' : ''}${(tdayKey ? c.key === tdayKey : c.n === 0) ? ' sel' : ''}${c.n > 0 ? ' fut' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''}>
       <span class="tcal-w">${c.n === 0 ? 'Today' : tcalDate(c.at, { weekday: 'short' })}</span><b class="tcal-n num">${c.date}</b><span class="tcal-s">${esc(lab)}</span><i class="tcal-m" aria-hidden="true">${c.state === 'done' ? '✓' : ''}</i></button>`;
@@ -2843,7 +2844,7 @@ function renderTrainDay() {
   const key = tdayKey, real = (S.sessions || []).filter(s => !s.demo), daySets = real.filter(s => HIST.dayKey(s.at) === key);
   const det = HIST.dayDetail(real, key, LIB), outs = OW.onDay(S.outside, key), kgUser = S.profile.weightKg;
   const p = activeProgram(), lg = (S.program?.log || []).filter(l => HIST.dayKey(l.at) === key).pop();
-  const name = lg && p?.plan?.[lg.day]?.name ? p.plan[lg.day].name : det.length ? 'Workout' : '';
+  const name = lg && p?.plan?.[lg.day]?.name ? p.plan[lg.day].name : det.length ? pastSplit(key) || 'Workout' : '';
   const work = daySets.filter(x => x.type !== 'W'), vol = work.reduce((a, x) => a + (x.kg && x.reps ? x.kg * x.reps : 0), 0);
   const ts = daySets.map(x => x.at), span = ts.length > 1 ? Math.round((Math.max(...ts) - Math.min(...ts)) / 60e3) : 0;
   const mins = span >= 5 ? span : daySets.reduce((a, x) => a + (x.mins || 0), 0);
@@ -2857,8 +2858,92 @@ function renderTrainDay() {
     ${det.length ? `<ol class="hist-day tday-list">${det.map(e => `<li><b>${esc(e.name)}</b><span>${e.sets.map(setLabel).join(', ')}</span></li>`).join('')}</ol>` : ''}
     ${outs.length ? `<p class="eyebrow" style="margin:10px 0 0">From Apple Health</p><ul class="hist-out">${outs.map(w => `<li>${esc(OW.line(w, kgUser))}</li>`).join('')}</ul>` : ''}
     ${!det.length && !outs.length ? '<p class="muted small" style="margin:0">Nothing logged this day.</p>' : ''}
+    ${PL.canLog(key) ? (det.length ? '<button type="button" class="ghost tday-act" data-tdayadd>Add a set</button>' : '<button type="button" class="cta tday-act" data-tdaylog>Log a workout for this day</button>') : ''}
     <button type="button" class="linkbtn small tday-hist" data-tdayhist>See it in History</button>`;
 }
+/* ---------- Log a workout on an earlier day (js/pastlog.js; QK, 2026-12-05) ----------
+   The live work log runs on today's clock (rest timer, re-planning each set, the finish screen), so an earlier day gets
+   this sheet instead: pick the session, change the exercises, enter weight × reps. Sets are saved like any other set,
+   with that day's date and in time order; today's session and any weight set by hand stay as they are. */
+let pastLog = null; // { key, add, planDay, items: [{ ex, rows: [{ kg, reps }] }] }
+/** The session name a back-dated day was logged as (sets carry planDay), or ''. */
+function pastSplit(key) {
+  const p = activeProgram(), s = (S.sessions || []).find(x => x.past && x.planDay != null && HIST.dayKey(x.at) === key);
+  return s && p?.plan?.[s.planDay]?.name || '';
+}
+const wIn = kg => (kg > 0 ? (unit() === 'lb' ? Math.round(kg / prog.KG_PER_LB) : Math.round(kg * 100) / 100) : '');
+const wOut = v => (+v > 0 ? (unit() === 'lb' ? +v * prog.KG_PER_LB : +v) : '');
+function pastRows(ex, key, n, reps) { // filled from the last set before that day; the plan's reps only as a hint
+  const lb = PL.lastBefore(S.sessions, ex, key);
+  return Array.from({ length: n }, () => ({ kg: lb?.kg ? wIn(lb.kg) : '', reps: lb?.reps || '', hint: reps || '' }));
+}
+function pastItemsFor(key, planDay) {
+  if (planDay === 'recent') { // the most recent day trained before this one, exercise by exercise
+    const t0 = new Date(key + 'T00:00').getTime(), last = [...(S.sessions || [])].reverse().find(x => !x.demo && !x.guided && x.reps && x.type !== 'W' && !x.mins && LIB[x.ex] && x.at < t0);
+    if (!last) return [];
+    const exs = [...new Set(S.sessions.filter(x => !x.demo && !x.guided && x.type !== 'W' && !x.mins && LIB[x.ex] && HIST.dayKey(x.at) === HIST.dayKey(last.at)).map(x => x.ex))];
+    return exs.map(ex => ({ ex, rows: pastRows(ex, key, Math.min(5, S.sessions.filter(x => x.ex === ex && x.type !== 'W' && HIST.dayKey(x.at) === HIST.dayKey(last.at)).length) || 3) }));
+  }
+  const items = activeProgram()?.plan?.[planDay]?.items || [];
+  return items.filter(x => LIB[x[0]] && !CARDIO.isCardio(x[0], x)).map(x => ({ ex: x[0], rows: pastRows(x[0], key, Math.min(5, +x[1] || 3), /s\s*$/.test(String(x[2])) ? '' : parseInt(x[2], 10) || '') }));
+}
+function openPastLog(key, add) {
+  if (!PL.canLog(key)) return toast('Only earlier days can be logged here. Today uses the work log.');
+  const p = activeProgram(), c = tcalCells.find(x => x.key === key), t0 = new Date(key + 'T00:00').getTime();
+  if (add) {
+    const day = HIST.dayDetail((S.sessions || []).filter(x => !x.demo), key, LIB);
+    pastLog = { key, add, planDay: null, items: day.filter(e => LIB[e.ex]).map(e => { const w = e.sets.filter(x => x.type !== 'W').pop() || e.sets[e.sets.length - 1]; return { ex: e.ex, rows: [{ kg: w?.kg ? wIn(w.kg) : '', reps: w?.reps || '' }] }; }) };
+  } else {
+    const hasRecent = (S.sessions || []).some(x => !x.demo && !x.guided && x.reps && x.at < t0 && LIB[x.ex]);
+    const planDay = p?.plan?.length ? (c && c.index >= 0 ? c.index : 0) : hasRecent ? 'recent' : null;
+    pastLog = { key, add, planDay, items: planDay == null ? [] : pastItemsFor(key, planDay) };
+  }
+  renderPastLog();
+}
+function pastLogRead() { // keep what was typed before redrawing
+  if (!pastLog) return;
+  document.querySelectorAll('#plItems [data-plkg]').forEach(i => { const [a, b] = i.dataset.plkg.split(':').map(Number); if (pastLog.items[a]?.rows[b]) pastLog.items[a].rows[b].kg = i.value; });
+  document.querySelectorAll('#plItems [data-plreps]').forEach(i => { const [a, b] = i.dataset.plreps.split(':').map(Number); if (pastLog.items[a]?.rows[b]) pastLog.items[a].rows[b].reps = i.value; });
+}
+function renderPastLog() {
+  const L = pastLog, p = activeProgram(), u = unit();
+  const when = new Date(L.key + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const chips = !L.add && (p?.plan?.length || (S.sessions || []).length) ? `<div class="pl-pick" role="group" aria-label="Which session">${(p?.plan || []).map((d, i) => `<button type="button" data-plday="${i}" class="${L.planDay === i ? 'on' : ''}" aria-pressed="${L.planDay === i}">${esc(d.name)}</button>`).join('')}<button type="button" data-plday="recent" class="${L.planDay === 'recent' ? 'on' : ''}" aria-pressed="${L.planDay === 'recent'}">Most recent workout</button></div>` : '';
+  const items = L.items.map((it, i) => `<div class="pl-ex" data-plex="${i}"><div class="pl-head"><b>${esc(LIB[it.ex].name)}</b><button type="button" class="linkbtn" data-plrm="${i}" aria-label="Remove ${esc(LIB[it.ex].name)}">Remove</button></div>
+      ${it.rows.map((r, j) => `<div class="pl-row"><span class="muted small">Set ${j + 1}</span><input type="number" inputmode="decimal" min="0" step="0.5" data-plkg="${i}:${j}" value="${esc(r.kg)}" placeholder="${u}" aria-label="Set ${j + 1} weight in ${u}"><span aria-hidden="true">×</span><input type="number" inputmode="numeric" min="0" step="1" data-plreps="${i}:${j}" value="${esc(r.reps)}" placeholder="${r.hint ? esc(r.hint) + ' reps' : 'reps'}" aria-label="Set ${j + 1} reps"></div>`).join('')}
+      <button type="button" class="linkbtn small" data-pladdrow="${i}">+ Set</button></div>`).join('');
+  const pool = [...new Set([...(p?.plan || []).flatMap(d => d.items.map(x => x[0])), ...(S.sessions || []).filter(x => !x.demo && !x.guided).map(x => x.ex)])].filter(k => LIB[k] && !CARDIO.isCardio(k) && !L.items.some(it => it.ex === k));
+  const opts = (pool.length ? pool : Object.keys(LIB).filter(k => !CARDIO.isCardio(k))).map(k => [k, LIB[k].name]).sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+  openSheet(`<div class="stack" id="pastLog" style="gap:12px"><div><span class="eyebrow">${L.add ? 'Add a set' : 'Log a workout'}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(when)}</h2>
+      <p class="muted small" style="margin:4px 0 0">Saved with this date, so History, the calendar and your bests count it like any other day. Today's session doesn't change.</p></div>
+    ${chips}<div id="plItems" class="stack" style="gap:10px">${items || '<p class="muted small" style="margin:0">Pick a session above, or add an exercise.</p>'}</div>
+    <label class="field"><span class="small">Add an exercise</span><select id="plAdd"><option value="">Choose…</option>${opts}</select></label>
+    <button type="button" class="cta" data-plsave>Save</button></div>`);
+}
+function savePastLog() {
+  pastLogRead(); const L = pastLog; if (!L) return;
+  if (!PL.canLog(L.key)) { toast('Only earlier days can be logged here.'); return; }
+  const rows = L.items.flatMap(it => it.rows.map(r => ({ ex: it.ex, kg: wOut(r.kg), reps: r.reps })));
+  const sets = PL.buildSets(rows, L.key, LIB, { sessions: S.sessions, planDay: typeof L.planDay === 'number' ? L.planDay : null });
+  if (!sets.length) return toast('Enter the reps for at least one set.');
+  PL.insertSorted(S.sessions, sets); persist(); setTimeout(() => syncNow?.(), 2000);
+  const key = L.key; pastLog = null; closeSheet(); tdayKey = key;
+  try { renderToday(); } catch (e) { console.warn('past log redraw', e); }
+  renderTrainCal(); renderTrainDay();
+  toast(`Saved ${sets.length} set${sets.length === 1 ? '' : 's'} for ${new Date(key + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}.`);
+}
+$('#rsheetBody').addEventListener('click', e => {
+  if (!pastLog || !e.target.closest('#pastLog')) return;
+  const d = e.target.closest('[data-plday]');
+  if (d) { pastLogRead(); pastLog.planDay = d.dataset.plday === 'recent' ? 'recent' : +d.dataset.plday; pastLog.items = pastItemsFor(pastLog.key, pastLog.planDay); return renderPastLog(); }
+  const rm = e.target.closest('[data-plrm]'); if (rm) { pastLogRead(); pastLog.items.splice(+rm.dataset.plrm, 1); return renderPastLog(); }
+  const ar = e.target.closest('[data-pladdrow]'); if (ar) { pastLogRead(); const it = pastLog.items[+ar.dataset.pladdrow], l = it.rows[it.rows.length - 1] || {}; it.rows.push({ kg: l.kg || '', reps: l.reps || '' }); return renderPastLog(); }
+  if (e.target.closest('[data-plsave]')) return savePastLog();
+});
+$('#rsheetBody').addEventListener('change', e => {
+  if (!pastLog || e.target.id !== 'plAdd' || !e.target.value) return;
+  pastLogRead(); const ex = e.target.value; pastLog.items.push({ ex, rows: pastRows(ex, pastLog.key, pastLog.add ? 1 : 3) }); renderPastLog();
+});
 function openPastDay(key) {
   tdayKey = tdayKey === key ? null : key; // tapping the open day again closes it
   renderTrainCal(); renderTrainDay();
@@ -2867,6 +2952,8 @@ function openPastDay(key) {
 function closePastDay() { if (!tdayKey) return; tdayKey = null; renderTrainCal(); renderTrainDay(); }
 $('#trainDay')?.addEventListener('click', e => {
   if (e.target.closest('[data-tdayclose]')) return closePastDay();
+  if (e.target.closest('[data-tdaylog]')) return openPastLog(tdayKey, false);
+  if (e.target.closest('[data-tdayadd]')) return openPastLog(tdayKey, true);
   if (e.target.closest('[data-tdayhist]')) { const dt = new Date(tdayKey + 'T12:00'); return openHistory({ y: dt.getFullYear(), m: dt.getMonth() }, tdayKey); }
 });
 { // swipe down on the panel closes it
@@ -4535,7 +4622,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow() };
+window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add) };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */
