@@ -1913,3 +1913,9 @@ body::before { background: transparent; }
 .tcal-d.out .tcal-s { text-decoration: none; opacity: 1; color: var(--text); }
 .tcal-d.out .tcal-m::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: rgba(120,190,140,.9); opacity: 1; }
 .hist-out { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: .85rem; list-style: circle; }
+/* A past day tapped on the training calendar (2026-12-05) */
+.tday { display: grid; gap: 6px; margin: -4px 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface, rgba(255,255,255,.04)); border: 1px solid var(--line, rgba(255,255,255,.08)); }
+.tday-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.tday-name { display: block; margin-top: 2px; }
+.tday-x { min-width: 44px; min-height: 44px; margin: -10px -10px 0 0; background: none; border: 0; color: var(--text-2); font-size: 1rem; cursor: pointer; }
+.tday-hist { justify-self: start; margin-top: 4px; }

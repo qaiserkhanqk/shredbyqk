@@ -2805,7 +2805,7 @@ function weekDone() {
 /** Muscle recovery 0–1 from logged sets plus outside workouts read from Apple Health (js/outside.js). */
 const recoveryNow = (sessions = S.sessions) => HIST.recovery(sessions, LIB, Date.now(), OW.recoveryLoad(S.outside));
 const trainWeekdays = p => S.plan?.days?.length ? S.plan.days : freq.usualDays(S.program?.log || [], p?.days || 3);
-let tcalCells = [], tcalBack = 13, tcalKeep = null, cpState = null;
+let tcalCells = [], tcalBack = 13, tcalKeep = null, cpState = null, tdayKey = null;
 function trainStrip() {
   const p = activeProgram(), d = p ? programDay() : null, real = (S.sessions || []).filter(s => !s.demo);
   return HIST.dayStrip({ plan: p?.plan || [], log: S.program?.log || [], sessions: real, weekdays: p ? trainWeekdays(p) : (S.plan?.days || []), start: S.program?.start || 0, nextIndex: d?.index || 0, doneToday: !!d?.doneToday, back: tcalBack });
@@ -2821,7 +2821,7 @@ function renderTrainCal() {
     const out = c.n <= 0 && c.state !== 'done' ? OW.onDay(S.outside, c.key)[0] : null; // an outside workout (Apple Health) on a day with no session
     const lab = out ? out.label.split(/[ /(]/)[0] : c.state === 'rest' ? 'Rest' : HIST.splitShort(c.split) || (c.state === 'done' ? 'Trained' : '');
     const label = `${c.n === 0 ? 'Today, ' : c.n === -1 ? 'Yesterday, ' : c.n === 1 ? 'Tomorrow, ' : ''}${tcalDate(c.at, { weekday: 'long', day: 'numeric', month: 'long' })}: ${c.split ? c.split + ', ' : ''}${word[c.state]}${out ? `, ${out.label} from Apple Health` : ''}`;
-    return `<button type="button" class="tcal-d ${c.state}${out ? ' out' : ''}${c.n === 0 ? ' now sel' : ''}${c.n > 0 ? ' fut' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''}>
+    return `<button type="button" class="tcal-d ${c.state}${out ? ' out' : ''}${c.n === 0 ? ' now' : ''}${(tdayKey ? c.key === tdayKey : c.n === 0) ? ' sel' : ''}${c.n > 0 ? ' fut' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''}>
       <span class="tcal-w">${c.n === 0 ? 'Today' : tcalDate(c.at, { weekday: 'short' })}</span><b class="tcal-n num">${c.date}</b><span class="tcal-s">${esc(lab)}</span><i class="tcal-m" aria-hidden="true">${c.state === 'done' ? '✓' : ''}</i></button>`;
   }).join('');
   const mon = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -2833,12 +2833,55 @@ function renderTrainCal() {
   else if (sel && strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
   // Swiping to the start loads two more weeks (up to about a year); the month calendar reaches any day.
   strip.addEventListener('scroll', () => { if (!strip.isConnected || strip.scrollLeft > 8 || tcalBack >= 371) return; tcalKeep = strip.scrollWidth - strip.scrollLeft; tcalBack += 14; renderTrainCal(); }, { passive: true });
+  if (tdayKey) renderTrainDay(); // keep the open day's panel up to date
 }
-/** Open one day from the strip or the month calendar: a past or trained day in History, a planned day's session. */
+/* ---------- A past day's panel under the calendar (QK, 2026-12-05: "When I tap on Friday… it should show me the workouts
+   that I did. It takes me to the history page… I don't want that."). Tap the day again, ✕ or swipe down to close. ---------- */
+function renderTrainDay() {
+  const box = $('#trainDay'); if (!box) return;
+  if (!tdayKey) { box.hidden = true; box.innerHTML = ''; return; }
+  const key = tdayKey, real = (S.sessions || []).filter(s => !s.demo), daySets = real.filter(s => HIST.dayKey(s.at) === key);
+  const det = HIST.dayDetail(real, key, LIB), outs = OW.onDay(S.outside, key), kgUser = S.profile.weightKg;
+  const p = activeProgram(), lg = (S.program?.log || []).filter(l => HIST.dayKey(l.at) === key).pop();
+  const name = lg && p?.plan?.[lg.day]?.name ? p.plan[lg.day].name : det.length ? 'Workout' : '';
+  const work = daySets.filter(x => x.type !== 'W'), vol = work.reduce((a, x) => a + (x.kg && x.reps ? x.kg * x.reps : 0), 0);
+  const ts = daySets.map(x => x.at), span = ts.length > 1 ? Math.round((Math.max(...ts) - Math.min(...ts)) / 60e3) : 0;
+  const mins = span >= 5 ? span : daySets.reduce((a, x) => a + (x.mins || 0), 0);
+  const burn = (S.burns || []).find(b => HIST.dayKey(b.at) === key), ob = OW.dayBurn(S.outside, key, kgUser), kcal = (burn?.kcal || 0) + (ob?.kcal || 0);
+  const facts = [det.length ? `${det.reduce((a, e) => a + e.sets.length, 0)} sets` : '', mins ? `about ${mins} min` : '', vol ? `${prog.fmtW(Math.round(vol), unit())} lifted` : '', kcal ? `about ${kcal} kcal${ob && burn ? ' with outside workouts' : ''}` : ''].filter(Boolean).join(' · ');
+  const when = new Date(key + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  box.hidden = false;
+  box.innerHTML = `<div class="tday-head"><div><span class="eyebrow">${esc(when)}</span><b class="tday-name">${esc(name || (outs.length ? 'Outside workouts' : 'Nothing logged'))}</b></div>
+      <button type="button" class="icon-btn tday-x" data-tdayclose aria-label="Close this day">✕</button></div>
+    ${facts ? `<p class="muted small" style="margin:0">${facts}</p>` : ''}
+    ${det.length ? `<ol class="hist-day tday-list">${det.map(e => `<li><b>${esc(e.name)}</b><span>${e.sets.map(setLabel).join(', ')}</span></li>`).join('')}</ol>` : ''}
+    ${outs.length ? `<p class="eyebrow" style="margin:10px 0 0">From Apple Health</p><ul class="hist-out">${outs.map(w => `<li>${esc(OW.line(w, kgUser))}</li>`).join('')}</ul>` : ''}
+    ${!det.length && !outs.length ? '<p class="muted small" style="margin:0">Nothing logged this day.</p>' : ''}
+    <button type="button" class="linkbtn small tday-hist" data-tdayhist>See it in History</button>`;
+}
+function openPastDay(key) {
+  tdayKey = tdayKey === key ? null : key; // tapping the open day again closes it
+  renderTrainCal(); renderTrainDay();
+  if (tdayKey) $('#trainDay')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+}
+function closePastDay() { if (!tdayKey) return; tdayKey = null; renderTrainCal(); renderTrainDay(); }
+$('#trainDay')?.addEventListener('click', e => {
+  if (e.target.closest('[data-tdayclose]')) return closePastDay();
+  if (e.target.closest('[data-tdayhist]')) { const dt = new Date(tdayKey + 'T12:00'); return openHistory({ y: dt.getFullYear(), m: dt.getMonth() }, tdayKey); }
+});
+{ // swipe down on the panel closes it
+  let y0 = null;
+  $('#trainDay')?.addEventListener('touchstart', e => { y0 = e.touches[0]?.clientY ?? null; }, { passive: true });
+  $('#trainDay')?.addEventListener('touchend', e => { const y1 = e.changedTouches[0]?.clientY; if (y0 != null && y1 - y0 > 50) closePastDay(); y0 = null; }, { passive: true });
+}
+/** Open one day from the strip or the month calendar: a past day in the panel under the calendar, today as before (its
+ *  sets in History once trained), a planned day's session. */
 function openTrainDay(key) {
   const n = -CP.daysAgo(key), c = tcalCells.find(x => x.key === key);
+  if (n < 0) { closeSheet(); return openPastDay(key); }
+  if (tdayKey) closePastDay();
   const trained = c ? c.state === 'done' : (S.sessions || []).some(s => !s.demo && HIST.dayKey(s.at) === key);
-  if (n < 0 || trained) { const dt = new Date(key + 'T12:00'); return openHistory({ y: dt.getFullYear(), m: dt.getMonth() }, key); }
+  if (trained) { const dt = new Date(key + 'T12:00'); return openHistory({ y: dt.getFullYear(), m: dt.getMonth() }, key); }
   if (c?.state === 'plan' && c.index >= 0) return showDay(c.index);
   const nx = tcalCells.find(x => x.n > n && x.state === 'plan');
   closeSheet();
@@ -2986,6 +3029,8 @@ function renderHistLine() {
   const days = new Set(real.filter(s => s.at >= HIST.weekStart(Date.now())).map(s => HIST.dayKey(s.at))).size;
   $('#histSub').textContent = `${days} ${days === 1 ? 'day' : 'days'} trained this week · ${hit} of ${wk.length} muscle groups worked`;
 }
+/** One set as shown in History and the calendar's day panel: "80 kg × 8", "W 40 kg × 10", "12 reps", "10 min Bike". */
+const setLabel = x => (x.type ? `<span class="st t-${x.type}">${x.type}</span>` : '') + (x.mins ? `${x.mins} min${x.machine ? ' ' + esc(CARDIO.byId(x.machine).name) : ''}` : x.kg ? `${prog.fmtW(x.kg, unit())} × ${x.reps}` : `${x.reps} reps`);
 let histMonth = null, histDay = null;
 function openHistory(month = histMonth, day = histDay) {
   const now = new Date(); histMonth = month || { y: now.getFullYear(), m: now.getMonth() }; histDay = day || HIST.dayKey(Date.now());
@@ -2998,7 +3043,7 @@ function openHistory(month = histMonth, day = histDay) {
     : '<span></span>').join('');
   const det = HIST.dayDetail(real, histDay, LIB), burn = (S.burns || []).find(b => HIST.dayKey(b.at) === histDay);
   const kg = det.reduce((a, e) => a + e.sets.filter(x => x.kg && x.type !== 'W').reduce((b, x) => b + x.kg * x.reps, 0), 0);
-  const setTxt = x => (x.type ? `<span class="st t-${x.type}">${x.type}</span>` : '') + (x.mins ? `${x.mins} min${x.machine ? ' ' + esc(CARDIO.byId(x.machine).name) : ''}` : x.kg ? `${prog.fmtW(x.kg, unit())} × ${x.reps}` : `${x.reps} reps`);
+  const setTxt = setLabel;
   const outs = OW.onDay(S.outside, histDay), outHTML = outs.length ? `<ul class="hist-out">${outs.map(w => `<li>${esc(OW.line(w, S.profile.weightKg))}</li>`).join('')}</ul>` : '';
   const dayHTML = det.length
     ? `<p class="muted small" style="margin:0">${det.reduce((a, e) => a + e.sets.length, 0)} sets${kg ? ` · ${prog.fmtW(Math.round(kg), unit())} lifted` : ''}${burn ? ` · about ${burn.kcal} kcal` : ''}</p>
