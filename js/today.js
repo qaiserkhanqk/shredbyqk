@@ -51,7 +51,7 @@ export function nextStep(s) {
   };
   if (s.focus === 'recover') return {
     kind: 'rehab-start', eyebrow: 'Get started', title: 'Start your recovery plan',
-    sub: 'Pick where it hurts. QK checks it\'s safe, then builds a step-by-step plan.', cta: 'Pick where it hurts',
+    sub: 'Pick where it hurts. The app asks a few safety questions, then builds a step-by-step plan.', cta: 'Pick where it hurts',
   };
   if (planned) return {
     kind: 'workout', eyebrow: s.readiness === 'adjust' ? 'Today · go a bit lighter' : 'Today\'s workout', title: s.workout.name,
