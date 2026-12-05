@@ -390,6 +390,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.selectOption('#evExtra', '500'); await p.selectOption('#evDay', { index: 5 }); await p.click('#evAdd'); await p.waitForTimeout(150);
   check('big meal planned: extra that day, a little less the days before', /\+500 kcal that day/.test(await p.textContent('#foodEvents')) && /less on the \d days? before/.test(await p.textContent('#foodEvents')), await p.textContent('#foodEvents'));
   check('targets offer diet style and training-day calories', (await p.$$('#tStyle option')).length === 4 && (await p.$$('#tTrainShift option')).length === 2);
+  { const day = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][(new Date().getDay() + 3) % 7];
+    await p.$eval('#foodTargets', d => { d.open = true; }); await p.selectOption('#tCheckinDay', { label: day }); await p.waitForTimeout(150);
+    const w = await p.textContent('#foodWeight');
+    check('pick a check-in day: the next check-in names it', w.includes(`Next check-in ${day}, in `), (w.match(/Next check-in[^.]*/) || [])[0]); }
   // Scores on Today: shown with what unlocks them; tapping one explains it.
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200);
   const sc = await p.textContent('#scoreCard');

@@ -57,6 +57,18 @@ check('total adjustment is capped at ±600', (() => { const q = { kcalAdjust: -5
 check('the week after a change: just let it settle', ev(series(80, -0.05), 'lose', { adapt: { history: [{ at: NOW - 7 * DAY, delta: -100 }] } }).kind === 'settle');
 check('two weeks after a change: a new choice again', ev(series(80, -0.05), 'lose', { adapt: { history: [{ at: NOW - 14 * DAY, delta: -100 }] } }).kind !== 'settle');
 
+// A check-in weekday the client picks (MacroFactor lets you choose the day)
+{ const sat = new Date('2026-12-05T09:00:00').getTime(); // a Saturday
+  const A2 = { lastAt: sat - 2 * DAY, checkinDow: 6 }; // last one on Thursday
+  check('chosen day: not due 2 days after the last check-in, even on that weekday', !checkinDue(ws, A2, sat));
+  check('chosen day: next one is the following Saturday (7 days)', daysToCheckin(ws, A2, sat) === 7, daysToCheckin(ws, A2, sat));
+  const A3 = { lastAt: sat - 6 * DAY, checkinDow: 6 };
+  check('chosen day: due on that weekday once 4+ days have passed', checkinDue(ws, A3, sat) && daysToCheckin(ws, A3, sat) === 0);
+  const A4 = { lastAt: sat - 5 * DAY, checkinDow: 1 }; // Monday chosen, last on Monday
+  check('chosen day: counts to the next Monday', daysToCheckin(ws, A4, sat) === 2 && !checkinDue(ws, A4, sat));
+  check('chosen day: overdue stays due', checkinDue(ws, { lastAt: sat - 20 * DAY, checkinDow: 1 }, sat));
+  check('calendar repeats on the chosen weekday', /BYDAY=MO/.test(weighInIcs(sat, '', 1)) && /DTSTART:20261207T080000/.test(weighInIcs(sat, '', 1))); }
+
 // Graph data
 const years = Array.from({ length: 40 }, (_, i) => ({ at: NOW - (40 - i) * 20 * DAY, kg: 95 - i * 0.4 }));
 const all = weightSeries(years, 'all', NOW), m3 = weightSeries(years, '3m', NOW);

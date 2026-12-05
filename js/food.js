@@ -241,6 +241,9 @@ export function initFood(c) {
     if (e.target.id === 'fsMenuKcal') { const k = +e.target.value; cur.official = k > 20 && k < 5000 ? menuOfficial(cur.ref, { ...cur.opts, servings: cur.opts.menuBase || 1 }, k) : null; renderSheetResult(); }
   };
   initPlusUI();
+  // Check-in weekday (MacroFactor lets clients pick it): stored with the check-ins, so the reminder and QK's dashboard follow it.
+  const cd = $('#tCheckinDay');
+  if (cd) { cd.value = adaptState().checkinDow ?? ''; cd.onchange = () => { const A = adaptState(); if (cd.value === '') delete A.checkinDow; else A.checkinDow = +cd.value; decision = null; ctx.persist(); renderFood(); ctx.toast(cd.value === '' ? 'Check-ins come 7 days after the last one' : `Check-ins on ${cd.selectedOptions[0].textContent}s`); }; }
   const p = ctx.S.profile;
   const pl = $('#tPlate'); pl.value = F().plateCm || ''; pl.onchange = () => { F().plateCm = pl.value; ctx.persist(); };
   // Cities of the country they live in only (js/cities.js), redrawn when the country changes.
@@ -1397,7 +1400,7 @@ function renderWeight() {
     ${recentW.length > 1 ? `<details class="fold"><summary class="small">Recent weigh-ins, with the trend</summary><div class="list">${recentW.map(w => { const tw = FP.trendAt(ws, w.at); return `<div class="row small"><span>${new Date(w.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="data">Scale ${w.kg}${tw != null ? ` · trend ${tw}` : ''}</span></div>`; }).join('')}</div>
       <p class="muted small" style="margin:4px 0 0">The trend is the average of the last 7 days. One high morning (salt, water, a late dinner) barely moves it.</p></details>` : ''}
     <div class="weigh"><label class="field">Weigh-in (${ctx.S.profile.unit === 'lb' ? 'lb' : 'kg'})<input id="wkKg" type="number" inputmode="decimal" step="0.1" placeholder="${last ? last.kg : 'e.g. 72.5'}"></label><button type="button" class="ghost" id="wkSave">Save</button></div>
-    <p class="muted small" style="margin:0">${due ? '' : `Next check-in in ${daysToCheckin(ws, A)} day${daysToCheckin(ws, A) === 1 ? '' : 's'}. `}Step goal: <b>${fmt(stepGoal(A, avgStepsNow()))}</b> a day${t?.adjust ? ` · calories ${t.adjust > 0 ? '+' : '−'}${Math.abs(t.adjust)} from your check-ins` : ''}.
+    <p class="muted small" style="margin:0">${due ? '' : `Next check-in ${A.checkinDow != null ? `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][A.checkinDow]}, ` : ''}in ${daysToCheckin(ws, A)} day${daysToCheckin(ws, A) === 1 ? '' : 's'} (<button type="button" class="linkbtn" id="wkDay">${A.checkinDow != null ? 'change day' : 'pick a day'}</button>). `}Step goal: <b>${fmt(stepGoal(A, avgStepsNow()))}</b> a day${t?.adjust ? ` · calories ${t.adjust > 0 ? '+' : '−'}${Math.abs(t.adjust)} from your check-ins` : ''}.
       <button type="button" class="linkbtn" id="wkCal">Add check-in reminders to my calendar</button></p>
     ${cycleHTML()}`;
 }
@@ -1443,8 +1446,9 @@ function onWeightClick(e) {
     if (F().plan && !F().plan.byCoach && chosen.delta) F().plan = personalPlan(F().planAnswers || DEFAULT_ANSWERS, N.targets(ctx.S.profile), F().plan.seed || 0);
     return renderFood();
   }
+  if (e.target.closest('#wkDay')) { const t = $('#foodTargets'); t.open = true; $('#tCheckinDay').scrollIntoView({ block: 'center' }); $('#tCheckinDay').focus(); return; }
   if (e.target.closest('#wkCal')) {
-    const url = URL.createObjectURL(new Blob([weighInIcs(Date.now(), location.href.split('#')[0].split('?')[0])], { type: 'text/calendar' }));
+    const url = URL.createObjectURL(new Blob([weighInIcs(Date.now(), location.href.split('#')[0].split('?')[0], adaptState().checkinDow ?? null)], { type: 'text/calendar' }));
     const a = document.createElement('a'); a.href = url; a.download = 'shred-qk-check-ins.ics'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000); ctx.toast('Open the file to add it to your calendar.');
   }

@@ -35,7 +35,7 @@ export function plan({ profiles, subs, plans, day }) {
     if (p.notify === 'off') continue;
     // Once per due date: a client who stopped opening the app isn't reminded every day forever.
     const checkin = p.next_checkin && p.next_checkin <= day && !(byClient.get(p.id) || []).every(s => s.last_checkin_for === p.next_checkin);
-    if (checkin) offer(p.id, 'checkin', { title: `Check-in day${first(p.id) ? ', ' + first(p.id) : ''}`, body: 'Weigh yourself before breakfast and enter it in Food. QK will read your two weeks and suggest your next step.', url: './?tab=food', tag: 'qk-checkin' });
+    if (checkin) offer(p.id, 'checkin', { title: `Check-in day${first(p.id) ? ', ' + first(p.id) : ''}`, body: 'Weigh yourself before breakfast and enter it in Food. The app will read your last few weeks and suggest your next step.', url: './?tab=food', tag: 'qk-checkin' });
     const quiet = p.last_food ? Math.floor((Date.parse(day) - Date.parse(p.last_food)) / 864e5) : null;
     const lastNudge = (byClient.get(p.id) || []).map(s => s.last_nudge).filter(Boolean).sort().pop();
     const lapse = lapseMsg(p, day);

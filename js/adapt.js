@@ -23,16 +23,30 @@ const fmt = v => Math.round(v).toLocaleString('en');
 export const allWeights = S => [...(S.food?.weights || []), ...(S.scans || []).filter(s => +s.weight > 0).map(s => ({ at: s.at, kg: +s.weight }))]
   .filter(w => w.kg > 0).sort((a, b) => a.at - b.at);
 
-/** Is a check-in due? Due 7 days after the last one (or after the first weigh-in), or now if they never weighed in. */
-export function checkinDue(weights, adapt = {}, now = Date.now()) {
+// The client can pick a check-in weekday (adapt.checkinDow, 0 = Sunday … 6 = Saturday). Without one, a check-in is due
+// 7 days after the last. With one, it falls on that weekday, at least 4 days after the last check-in.
+export const MIN_GAP_DAYS = 4;
+const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+/** When the next check-in falls due (ms), or null when there's nothing to count from (due now). */
+export function nextCheckinAt(weights, adapt = {}, now = Date.now()) {
   const from = adapt.lastAt || (weights.length ? weights[0].at : null);
-  if (from == null) return true;
-  return now - from >= (CHECKIN_DAYS - 0.5) * DAY;
+  if (from == null) return null;
+  const dow = adapt.checkinDow;
+  if (dow == null || dow === '' || !(+dow >= 0 && +dow <= 6)) return from + (CHECKIN_DAYS - 0.5) * DAY;
+  const d = new Date(dayStart(from + MIN_GAP_DAYS * DAY));
+  while (d.getDay() !== +dow) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+/** Is a check-in due? On the chosen weekday (or 7 days after the last one), or now if they never weighed in. */
+export function checkinDue(weights, adapt = {}, now = Date.now()) {
+  const at = nextCheckinAt(weights, adapt, now);
+  return at == null || now >= at;
 }
 /** Days until the next check-in (0 when due). */
 export function daysToCheckin(weights, adapt = {}, now = Date.now()) {
-  const from = adapt.lastAt || (weights.length ? weights[0].at : now);
-  return Math.max(0, Math.ceil((from + CHECKIN_DAYS * DAY - now) / DAY));
+  const at = nextCheckinAt(weights, adapt, now);
+  if (at == null || now >= at) return 0;
+  return adapt.checkinDow == null || adapt.checkinDow === '' ? Math.max(0, Math.ceil((at + 0.5 * DAY - now) / DAY)) : Math.max(1, Math.round((dayStart(at) - dayStart(now)) / DAY));
 }
 
 /** The step goal now: the one chosen at a check-in, or what they already walk (at least 6,000). */
@@ -147,12 +161,14 @@ export function applyChoice({ profile, adapt, decision, choiceId, weight, burn =
 }
 
 /** A repeating weekly calendar reminder to weigh in (works when the app is closed). */
-export function weighInIcs(now = Date.now(), url = '') {
+export function weighInIcs(now = Date.now(), url = '', dow = null) {
   const d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0);
+  const picked = dow != null && dow !== '' && +dow >= 0 && +dow <= 6;
+  if (picked) while (d.getDay() !== +dow) d.setDate(d.getDate() + 1); // first chosen weekday from tomorrow
   const p = n => String(n).padStart(2, '0'), dt = x => `${x.getFullYear()}${p(x.getMonth() + 1)}${p(x.getDate())}T${p(x.getHours())}${p(x.getMinutes())}00`;
   const s = new Date(now), stamp = `${s.getUTCFullYear()}${p(s.getUTCMonth() + 1)}${p(s.getUTCDate())}T${p(s.getUTCHours())}${p(s.getUTCMinutes())}00Z`;
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Shred by QK//Check-ins//EN', 'BEGIN:VEVENT', 'UID:shred-qk-weigh-in@shredbyqk', `DTSTAMP:${stamp}`,
-    `DTSTART:${dt(d)}`, `DTEND:${dt(new Date(d.getTime() + 15 * 60e3))}`, 'RRULE:FREQ=WEEKLY;INTERVAL=1', 'SUMMARY:Shred weigh-in',
+    `DTSTART:${dt(d)}`, `DTEND:${dt(new Date(d.getTime() + 15 * 60e3))}`, `RRULE:FREQ=WEEKLY;INTERVAL=1${picked ? ';BYDAY=' + ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][+dow] : ''}`, 'SUMMARY:Shred weigh-in',
     `DESCRIPTION:Weigh yourself before breakfast and enter it in Shred by QK. The app reads your last few weeks and suggests your next step.${url ? '\\n' + url : ''}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Check-in day: weigh yourself before breakfast', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n';
 }
