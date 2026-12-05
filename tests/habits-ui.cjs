@@ -61,6 +61,19 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   await q.click('[data-hbdel="1"]'); await q.waitForTimeout(150); await q.click('[data-hbsave]'); await q.waitForTimeout(300);
   await p.reload(); await p.waitForTimeout(1200);
   check('removed on the dashboard → gone from Home (1 habit left)', /of 1 done/.test(await text(p, '#habitsCard')) && !/Stretch/.test(await text(p, '#habitsCard')), await text(p, '#habitsCard'));
+  // Protein habit: ticks itself from the food log; a tap still works below the target.
+  await q.selectOption('#hbKind', 'protein'); await q.fill('#hbTarget', '100'); await q.click('[data-hbadd]'); await q.waitForTimeout(150); await q.click('[data-hbsave]'); await q.waitForTimeout(300);
+  await p.reload(); await p.waitForTimeout(1200);
+  const meal = g => p.evaluate(g => { const S = window.__shred.S; ((S.food ||= {}).log ||= []).push({ at: Date.now(), meal: 'Lunch', name: 'Test meal', kcal: 500, protein: g, carbs: 40, fat: 15, low: 450, high: 550 }); }, g);
+  const proteinText = () => p.evaluate(() => [...document.querySelectorAll('#habitsCard .hb-item')].find(x => /protein/i.test(x.innerText))?.innerText || '');
+  check('protein habit arrives with its target', /Hit 100 g of protein/.test(await text(p, '#habitsCard')), await text(p, '#habitsCard'));
+  await meal(60); await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
+  check('60 g logged: shows "60 of 100 g", not ticked yet', /60 of 100 g logged today/.test(await proteinText()) && /ticks itself when your food log reaches it/.test(await proteinText()), await proteinText());
+  await p.evaluate(() => [...document.querySelectorAll('#habitsCard .hb-item')].find(x => /protein/i.test(x.innerText)).click()); await p.waitForTimeout(200);
+  check('a tap still ticks it below the target ("ticked by you")', /ticked by you/.test(await proteinText()), await proteinText());
+  await p.evaluate(() => [...document.querySelectorAll('#habitsCard .hb-item')].find(x => /protein/i.test(x.innerText)).click()); await p.waitForTimeout(200);
+  await meal(45); await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
+  check('105 g logged: ticked by the app from your food log', /105 of 100 g logged today · ticked by the app from your food log/.test(await proteinText()) && await p.evaluate(() => { const S = window.__shred.S, d = new Date(), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return Object.values(S.habits.log[k] || {}).includes('food'); }), await proteinText());
   const banned = /accurate|validated|approved|unlock|elevate|revolutionis|game-changer/i;
   check('no banned words on Home habits or the dashboard summary', !banned.test(await text(p, '#habitsCard')) && !banned.test(await text(q, '#cdWeekList')));
   check('no page errors', !errs.length, errs.join(' | '));

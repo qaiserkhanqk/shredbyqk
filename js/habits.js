@@ -4,7 +4,8 @@
 //
 // Shapes
 //   assignment (coach → client): { habits: [{ id, kind, target, label }], note, at: ISO }
-//   client store (S.habits):      { list: [...habits with since], at, note, log: { 'YYYY-MM-DD': { [id]: true | 'steps' } }, remind: { on, time } }
+//   client store (S.habits):      { list: [...habits with since], at, note, log: { 'YYYY-MM-DD': { [id]: true | 'steps' | 'food' } }, remind: { on, time } }
+//     true = the client tapped it; 'steps' / 'food' = ticked by the app (Apple Health steps, food-log protein)
 //   synced to the coach:          { list, log (last 14 days) }  (numbers and labels only)
 
 const D = 864e5;
@@ -69,10 +70,28 @@ export function applyAssignment(store, assignment, now = Date.now()) {
   return { ...cur, list, at: a.at, note: a.note, log: cur.log || {}, remind: cur.remind || { on: false, time: '20:00' } };
 }
 
-/** Is this habit done on this day? A tick in the log, or (steps) the day's step count reaching the target. */
-export function isDone(h, day, log = {}, { steps = {} } = {}) {
+/** Protein grams logged per day from the food log (S.food.log): { 'YYYY-MM-DD': grams }. */
+export function proteinByDay(log) {
+  const out = {};
+  for (const e of Array.isArray(log) ? log : []) { const g = +e?.protein; if (e?.at && g > 0) { const k = dayKey(e.at); out[k] = (out[k] || 0) + g; } }
+  return out;
+}
+
+/** The protein goal for a habit: the number QK set, else the client's own protein target from the app. */
+export const proteinGoal = (h, proteinTarget) => Number(h.target) || Number(proteinTarget) || null;
+
+/** Reached without a tap: steps from Apple Health at the target, or protein from the food log at the target.
+ *  opts = { steps: { day: count }, protein: { day: grams }, proteinTarget: grams | null } (any part may be missing). */
+export function autoHit(h, day, { steps = {}, protein = {}, proteinTarget = null } = {}) {
+  if (h.kind === 'steps') return Number(steps?.[day]) >= Number(h.target);
+  if (h.kind === 'protein') { const g = proteinGoal(h, proteinTarget); return !!g && Number(protein?.[day]) >= g; }
+  return false;
+}
+
+/** Is this habit done on this day? A tick in the log, or reached on its own (steps, protein; see autoHit). */
+export function isDone(h, day, log = {}, opts = {}) {
   if (log[day]?.[h.id]) return true;
-  return h.kind === 'steps' && Number(steps[day]) >= Number(h.target);
+  return autoHit(h, day, opts);
 }
 
 /** Tick or untick a habit for a day (returns a new log). Steps that reached the target can't be unticked. */
@@ -83,13 +102,23 @@ export function toggle(log = {}, day, id) {
   return out;
 }
 
-/** Steps habits that reached their target today get written into the log, so the coach sees the tick. */
-export function autoTick(store, steps = {}, now = Date.now()) {
-  if (!store?.list?.length) return { store, ticked: [] };
-  const day = dayKey(now), ticked = [];
+/**
+ * Habits reached on their own today (steps from Apple Health, protein from the food log) get written into the log as
+ * 'steps' / 'food', so the coach sees the tick. A 'food' tick is taken back if a deleted meal drops protein under the
+ * target again; a tap (true) is never touched. Old callers pass a steps map as the second argument.
+ */
+export function autoTick(store, opts = {}, now = Date.now()) {
+  if (!store?.list?.length) return { store, ticked: [], unticked: [] };
+  const o = opts && (opts.steps || opts.protein || opts.proteinTarget != null) ? opts : { steps: opts || {} };
+  const day = dayKey(now), ticked = [], unticked = [];
   let log = store.log || {};
-  for (const h of store.list) if (h.kind === 'steps' && !log[day]?.[h.id] && Number(steps[day]) >= Number(h.target)) { log = { ...log, [day]: { ...(log[day] || {}), [h.id]: 'steps' } }; ticked.push(h.id); }
-  return { store: ticked.length ? { ...store, log } : store, ticked };
+  const set = (id, v) => { const d = { ...(log[day] || {}) }; if (v) d[id] = v; else delete d[id]; log = { ...log, [day]: d }; if (!Object.keys(d).length) { log = { ...log }; delete log[day]; } };
+  for (const h of store.list) {
+    const cur = log[day]?.[h.id], hit = autoHit(h, day, o);
+    if (!cur && hit) { set(h.id, h.kind === 'protein' ? 'food' : 'steps'); ticked.push(h.id); }
+    else if (cur === 'food' && !hit) { set(h.id, null); unticked.push(h.id); }
+  }
+  return { store: ticked.length || unticked.length ? { ...store, log } : store, ticked, unticked };
 }
 
 /**
@@ -97,15 +126,16 @@ export function autoTick(store, steps = {}, now = Date.now()) {
  * the overall rate, and the streak of days with every habit done (today counts once done; an unfinished today
  * doesn't break the streak).
  */
-export function habitStats(list = [], log = {}, { now = Date.now(), days = 7, steps = {} } = {}) {
+export function habitStats(list = [], log = {}, { now = Date.now(), days = 7, steps = {}, protein = {}, proteinTarget = null } = {}) {
+  const o = { steps, protein, proteinTarget };
   const keys = Array.from({ length: days }, (_, i) => dayKey(now - (days - 1 - i) * D));
   const per = list.map(h => {
     const ks = keys.filter(k => !h.since || k >= h.since);
-    const doneDays = ks.filter(k => isDone(h, k, log, { steps }));
+    const doneDays = ks.filter(k => isDone(h, k, log, o));
     return { id: h.id, kind: h.kind, label: habitLabel(h), done: doneDays.length, possible: ks.length, doneDays, missedDays: ks.filter(k => !doneDays.includes(k)) };
   });
   const done = per.reduce((a, x) => a + x.done, 0), possible = per.reduce((a, x) => a + x.possible, 0);
-  const byDay = keys.map(k => { const hs = list.filter(h => !h.since || k >= h.since); return { day: k, of: hs.length, done: hs.filter(h => isDone(h, k, log, { steps })).length }; });
+  const byDay = keys.map(k => { const hs = list.filter(h => !h.since || k >= h.since); return { day: k, of: hs.length, done: hs.filter(h => isDone(h, k, log, o)).length }; });
   let streak = 0;
   for (let i = byDay.length - 1; i >= 0; i--) {
     const d = byDay[i]; if (!d.of) break;
@@ -116,10 +146,12 @@ export function habitStats(list = [], log = {}, { now = Date.now(), days = 7, st
   return { per, done, possible, rate: possible ? Math.round(done / possible * 100) : null, streak, byDay };
 }
 
-/** Today's list for Home: each habit with done / auto. */
-export function today(store, { now = Date.now(), steps = {} } = {}) {
-  const day = dayKey(now);
-  return (store?.list || []).map(h => ({ ...h, text: habitLabel(h), done: isDone(h, day, store.log, { steps }), auto: h.kind === 'steps' && Number(steps[day]) >= Number(h.target), stepsToday: h.kind === 'steps' ? Number(steps[day]) || 0 : null }));
+/** Today's list for Home: each habit with done / auto (reached without a tap), and today's steps or protein. */
+export function today(store, { now = Date.now(), steps = {}, protein = {}, proteinTarget = null } = {}) {
+  const day = dayKey(now), o = { steps, protein, proteinTarget };
+  return (store?.list || []).map(h => ({ ...h, text: habitLabel(h), done: isDone(h, day, store.log, o), auto: autoHit(h, day, o),
+    stepsToday: h.kind === 'steps' ? Number(steps?.[day]) || 0 : null,
+    proteinToday: h.kind === 'protein' ? Math.round(Number(protein?.[day]) || 0) : null, proteinGoal: h.kind === 'protein' ? proteinGoal(h, proteinTarget) : null }));
 }
 
 /** What goes to the coach: the habits and the last 14 days of ticks (labels and yes/no only). */
@@ -134,10 +166,10 @@ export function forSync(store, now = Date.now()) {
 export function reminderAt(time) { const t = cleanTime(time); if (!t) return null; const [hour, minute] = t.split(':').map(Number); return { hour, minute }; }
 
 /** In-app reminder (web, or app open): after the chosen time, habits left today, not yet reminded today. */
-export function reminderDue(store, { now = Date.now(), steps = {} } = {}) {
+export function reminderDue(store, { now = Date.now(), steps = {}, protein = {}, proteinTarget = null } = {}) {
   if (!store?.remind?.on || !store.list?.length) return false;
   const at = reminderAt(store.remind.time); if (!at) return false;
   const d = new Date(now); if (d.getHours() * 60 + d.getMinutes() < at.hour * 60 + at.minute) return false;
   if (store.remind.shown === dayKey(now)) return false;
-  return today(store, { now, steps }).some(h => !h.done);
+  return today(store, { now, steps, protein, proteinTarget }).some(h => !h.done);
 }

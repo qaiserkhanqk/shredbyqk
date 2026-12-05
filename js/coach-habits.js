@@ -58,7 +58,7 @@ export function habitsHTML(c) {
     <div class="btn-row"><button class="cta" type="button" data-hbsave ${edited ? '' : 'disabled'}>Save and send to ${first}</button>${edited ? '<button class="ghost" type="button" data-hbundo>Discard changes</button>' : ''}</div></div>`;
 }
 
-const HINT = { steps: ['8000', 'Steps: daily target. Ticks itself when the phone has steps from Apple Health or Health Connect.'], bed: ['23:00', 'Bed by: a time, e.g. 23:00. The client ticks it.'], water: ['2.5', 'Water: litres a day. The client ticks it.'], protein: ['140', 'Protein: grams a day (leave empty for their app target). The client ticks it.'], custom: ['', 'Custom: a yes/no the client ticks, in your words.'] };
+const HINT = { steps: ['8000', 'Steps: daily target. Ticks itself when the phone has steps from Apple Health or Health Connect.'], bed: ['23:00', 'Bed by: a time, e.g. 23:00. The client ticks it.'], water: ['2.5', 'Water: litres a day. The client ticks it.'], protein: ['140', 'Protein: grams a day (leave empty for their app target). Ticks itself when their food log reaches it; they can also tick it.'], custom: ['', 'Custom: a yes/no the client ticks, in your words.'] };
 document.addEventListener('change', e => {
   if (e.target.id !== 'hbKind') return;
   const k = e.target.value, t = $('#hbTarget'), l = $('#hbLabel');

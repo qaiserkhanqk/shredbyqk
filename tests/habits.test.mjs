@@ -58,5 +58,30 @@ check('…not twice the same day', !H.reminderDue({ ...rs, remind: { ...rs.remin
 check('…not when everything is done', !H.reminderDue({ ...rs, log: { [k(0)]: { a: true, b: true } } }, { now }));
 check('…not when switched off', !H.reminderDue({ ...rs, remind: { on: false, time: '20:00' } }, { now }));
 
+// Protein habit ticks itself from the food log (S.food.log), against QK's number or the app's protein target.
+const at = (d, h) => { const x = new Date(now - d * D); x.setHours(h, 0, 0, 0); return x.getTime(); };
+const flog = [{ at: at(0, 8), protein: 40 }, { at: at(0, 13), protein: 55.5 }, { at: at(0, 20), protein: 45 }, { at: at(1, 13), protein: 60 }, { at: at(0, 9) }, { protein: 99 }];
+const pbd = H.proteinByDay(flog);
+check('proteinByDay sums grams per day, skips rows without time or protein', pbd[k(0)] === 140.5 && pbd[k(1)] === 60 && Object.keys(pbd).length === 2, JSON.stringify(pbd));
+check('proteinByDay: missing log → {}', JSON.stringify(H.proteinByDay(undefined)) === '{}' && JSON.stringify(H.proteinByDay(null)) === '{}');
+const ph = { id: 'protein', kind: 'protein', target: null, since: k(6) }, ph130 = { ...ph, target: 130 };
+check('protein habit with no number uses the app target', H.autoHit(ph, k(0), { protein: pbd, proteinTarget: 140 }) && !H.autoHit(ph, k(0), { protein: pbd, proteinTarget: 150 }));
+check('QK\'s number wins over the app target', H.autoHit(ph130, k(0), { protein: pbd, proteinTarget: 200 }));
+check('no target anywhere → never auto (no-op)', !H.autoHit(ph, k(0), { protein: pbd }) && !H.autoHit(ph, k(0), {}));
+check('no food log → never auto (no-op)', !H.autoHit(ph130, k(0), { proteinTarget: 130 }) && !H.autoHit(ph130, k(0), { protein: undefined }));
+const pst = { list: [ph130, { id: 'steps', kind: 'steps', target: 8000, since: k(6) }], log: {} };
+const pa = H.autoTick(pst, { protein: pbd, steps: { [k(0)]: 9000 } }, now);
+check('autoTick writes "food" for protein and "steps" for steps', pa.store.log[k(0)].protein === 'food' && pa.store.log[k(0)].steps === 'steps' && pa.ticked.join() === 'protein,steps', JSON.stringify(pa.store.log));
+check('old call style (steps map) still works', H.autoTick(pst, { [k(0)]: 9000 }, now).ticked.join() === 'steps');
+const pt = H.today(pa.store, { now, protein: pbd });
+check('today(): protein shows grams and goal, marked as ticked by the app', pt[0].done && pt[0].auto && pt[0].proteinToday === 141 && pt[0].proteinGoal === 130, JSON.stringify(pt[0]));
+const less = H.autoTick(pa.store, { protein: { [k(0)]: 90 }, steps: { [k(0)]: 9000 } }, now);
+check('a deleted meal drops it under: the app takes its own tick back', less.unticked.join() === 'protein' && !less.store.log[k(0)].protein && less.store.log[k(0)].steps === 'steps', JSON.stringify(less));
+const manual = { ...pst, log: H.toggle({}, k(0), 'protein') };
+check('manual tick still works under target, and the app never removes it', H.isDone(ph130, k(0), manual.log, { protein: { [k(0)]: 20 } }) && H.autoTick(manual, { protein: { [k(0)]: 20 } }, now).store.log[k(0)].protein === true);
+check('manual untick works when not reached', !H.isDone(ph130, k(0), H.toggle(manual.log, k(0), 'protein'), { protein: { [k(0)]: 20 } }));
+const pstat = H.habitStats([ph130], { [k(1)]: { protein: true } }, { now, protein: pbd });
+check('7-day stats count food-log days and taps', pstat.per[0].done === 2 && pstat.per[0].possible === 7, JSON.stringify(pstat.per[0]));
+
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('habits: all pass');
