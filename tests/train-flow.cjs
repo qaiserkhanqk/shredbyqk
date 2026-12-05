@@ -32,6 +32,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
   check('Training: one workout card with Start, no exercise fold on it', await vis('#nextCard') && /Start/.test(await text('#nextBtn')) && !(await vis('#todayDetails')) && !(await vis('#qkPlan')));
   check('Training: the programme is one line, not the list of every session', await vis('#progLine') && /sessions this week/.test(await text('#progLine')) && !(await vis('#train .hero-day')));
+  { // UX sweep 2026-12-05: on a rest day in the calendar the line said "today: Day A". It says "next:" then.
+    const rest = await p.evaluate(() => !!document.querySelector('#trainCal .tcal-d.now.rest')), line = await text('#progLine');
+    check('Training: the programme line agrees with the calendar (rest day → "next:", else "today:")', rest ? /· next:/.test(line) : /· (today|done today):/.test(line), `rest=${rest} ${line}`); }
   await tap('#progLine');
   check('…the line opens the full week with every session', await vis('#rsheet .hero-day') && (await p.$$('#rsheet .hero-day')).length >= 2);
   await tap('#rsheetBack');
@@ -367,6 +370,11 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.$eval('#photoCard', e => e.scrollIntoView()); await shot('photos');
   await tap('#photoCard [data-ppose=side]');
   check('…the side pose has its own photos', /No photo yet/.test(await text('#photoCard')));
+  { // Training days that leave today out: the calendar says Rest, and the programme line says "next:", not "today:".
+    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); const t = new Date().getDay(); S.plan = { ...(S.plan || {}), days: [1, 3, 5].includes(t) ? [2, 4] : [1, 3, 5] }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+    await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
+    const rest = await p.evaluate(() => !!document.querySelector('#trainCal .tcal-d.now.rest')), line = await text('#progLine');
+    check('rest day in the calendar → programme line says "next:"', !rest || /· next:/.test(line), `rest=${rest} ${line}`); }
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(fails ? `train-flow: ${fails} FAILED` : 'train-flow: all pass'); process.exit(fails ? 1 : 0);

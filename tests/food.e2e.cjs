@@ -52,11 +52,23 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 
   await p.click('.tabs [data-tab=food]');
   check('food tab opens', await p.isVisible('#food'));
-  check('no targets yet → asks for weight and age', /weight and age/.test(await p.textContent('#foodToday')));
+  check('the Nutrition tab opens a page called Nutrition (it said Food)', /Nutrition/i.test(await p.textContent('#food .page-head .eyebrow')));
+  check('no targets yet → asks for weight, height and age', /weight, height and age/.test(await p.textContent('#foodToday')));
+  // UX sweep 2026-12-05: "Set my targets" opens the folded form and goes to the first empty box; height is in the form.
+  check('no targets yet → "Set my targets" button on the calories card', await p.isVisible('#foodToday [data-settargets]'));
+  await p.evaluate(() => { document.querySelector('#foodTargets').open = false; });
+  await p.click('#foodToday [data-settargets]'); await p.waitForTimeout(300);
+  check('"Set my targets" opens Your targets at the weight box', await p.$eval('#foodTargets', d => d.open) && await p.evaluate(() => document.activeElement?.id) === 'tWeight', await p.evaluate(() => document.activeElement?.id));
+  check('Your targets shows the height from Profile', await p.inputValue('#tHeight') === '178');
+  await p.evaluate(() => { document.querySelector('#foodTargets').open = false; });
   await p.click('#foodTargets summary');
   await p.fill('#tWeight', '80'); await p.dispatchEvent('#tWeight', 'change');
   await p.fill('#tAge', '30'); await p.dispatchEvent('#tAge', 'change');
   check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /\/ 2,610/.test(await p.textContent('#foodToday')), await p.textContent('#tSummary'));
+  check('calories card: "Left" shows the number once, without repeating the target under it', !/\//.test(await p.textContent('#foodToday .food-sum .left')), await p.textContent('#foodToday .food-sum .left'));
+  { await p.fill('#tHeight', '160'); await p.dispatchEvent('#tHeight', 'change');
+    check('height changed under Your targets changes the calories and Profile', !/\/ 2,610/.test(await p.textContent('#foodToday')) && await p.inputValue('#pHeight') === '160', await p.textContent('#tSummary'));
+    await p.fill('#tHeight', '178'); await p.dispatchEvent('#tHeight', 'change'); }
 
   // Search → sheet → log
   await p.fill('#foodSearch', 'karahi');
@@ -69,8 +81,17 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodSheet [data-step="0.5"]');
   // Katori of meat curry is 240 g (LFAC 2024: karahi cup = 240 g; FNDDS curry cup 240 g).
   check('portion stepper shows grams', /1½ katori \(≈360 g\)/.test(await p.textContent('#fsServe')));
+  check('food sheet: a "‹ Back" bar like the other sheets (it closed only on a tap outside)', await p.isVisible('#foodSheet [data-sheetback]'));
   await p.click('#fsSave');
   check('logged entry appears', /Chicken karahi/.test(await p.textContent('#foodLog')));
+  { // UX sweep 2026-12-05: Back and Escape close the food sheet without saving.
+    const n = (await rows()).length;
+    await p.fill('#foodSearch', 'karahi'); await p.click('#foodResults [data-ref*="chicken_karahi"]');
+    await p.click('#foodSheet [data-sheetback]'); await p.waitForTimeout(100);
+    check('food sheet: Back closes it and saves nothing', await p.$eval('#foodSheet', e => e.hidden) && (await rows()).length === n);
+    await p.click('#foodResults [data-ref*="chicken_karahi"]'); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    check('food sheet: Escape closes it too', await p.$eval('#foodSheet', e => e.hidden));
+    await p.click('#foodClear'); }
 
   // "Roti" can be any bread: one tap to say which one.
   await p.fill('#foodSearch', 'roti'); await p.click('#foodResults [data-ref*=\'"roti"\']');
@@ -161,6 +182,16 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('typed meal: ✕ takes one dish off the card', (await p.$$('#foodResults .meal-card .meal-item')).length === 1);
     await p.click('#mealAddAll'); await p.waitForTimeout(250);
     check('typed meal: "Log it" saves only what is left', (await rows()).length === n0 + 1, `${n0} → ${(await rows()).length}`); }
+  { // UX sweep 2026-12-05: the plate check says which meal it logs into, and another meal is one tap (a late lunch typed at 4 pm went to Snack).
+    const headKcal = async m => p.$$eval('#foodLog .meal-head', (hs, m) => { const h = hs.find(x => x.querySelector('.eyebrow')?.textContent.trim().toLowerCase() === m.toLowerCase()); return h ? +h.querySelector('.data').textContent.replace(/[^\d]/g, '') : -1; }, m);
+    await p.fill('#foodSearch', 'chai aur samosa'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
+    const chips = await p.$$eval('#foodResults [data-platemeal]', bs => bs.map(b => ({ m: b.dataset.platemeal, on: b.getAttribute('aria-pressed') === 'true' })));
+    check('plate check: "Which meal?" with one meal chosen', chips.length >= 3 && chips.filter(c => c.on).length === 1, JSON.stringify(chips));
+    const other = chips.find(c => !c.on).m, k0 = await headKcal(other);
+    await p.click(`#foodResults [data-platemeal="${other}"]`); await p.waitForTimeout(200);
+    check('plate check: tapping a meal chooses it', await p.$eval(`#foodResults [data-platemeal="${other}"]`, b => b.getAttribute('aria-pressed') === 'true'));
+    await p.click('#mealAddAll'); await p.waitForTimeout(250);
+    check('plate check: the meal goes into the chosen meal', await headKcal(other) > k0, `${other}: ${k0} → ${await headKcal(other)}`); }
   { // − at the smallest amount takes a dish off (QK's phone, 2026-12-05: minus only lowered it)
     await p.fill('#foodSearch', 'chai aur samosa'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
     for (let i = 0; i < 4 && (await p.$$('#foodResults .meal-card .meal-item')).length === 2; i++) { await p.click('#foodResults [data-mealstep="0:-1"]'); await p.waitForTimeout(200); }

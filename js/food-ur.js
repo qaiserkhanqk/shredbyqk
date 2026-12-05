@@ -3,8 +3,9 @@
 // Roman letters, and that's what's printed on menus). QK's longer weekly-report sentences stay English
 // until a native speaker writes them, rather than machine-sounding Urdu.
 const UR = {
+  'Nutrition': 'غذا', 'Set my targets': 'میرے ہدف طے کریں', 'Which meal?': 'کون سا کھانا؟', 'Tag today': 'آج کو ٹیگ کریں',
   'Food': 'کھانا', 'What did you eat?': 'آپ نے کیا کھایا؟', 'Snap your meal': 'کھانے کی تصویر لیں',
-  'One photo and it’s logged. QK names each dish and counts the portions; tap to fix anything.': 'ایک تصویر اور کھانا درج۔ QK ہر ڈش پہچانتا اور مقدار گنتا ہے؛ غلطی ہو تو ٹیپ کر کے درست کریں۔',
+  'One photo and it’s logged. The app names each dish and counts the portions; tap to fix anything.': 'ایک تصویر اور کھانا درج۔ ایپ ہر ڈش پہچانتی اور مقدار گنتی ہے؛ غلطی ہو تو ٹیپ کر کے درست کریں۔',
   'Say what you ate': 'بول کر بتائیں', 'Scan barcode': 'بارکوڈ اسکین', 'Search, or type the whole meal': 'تلاش کریں، یا پورا کھانا لکھیں',
   'Today’s food': 'آج کا کھانا', 'Your targets': 'آپ کے ہدف', 'Eaten today': 'آج کھایا', 'Left': 'باقی', 'Over': 'زیادہ', 'Above': 'زیادہ', 'Add': 'شامل کریں', 'Recent': 'حالیہ', 'Favourites': 'پسندیدہ', 'left': 'باقی', 'above': 'زیادہ',
   'Today': 'آج', 'Calories': 'کیلوریز', 'Protein': 'پروٹین', 'Carbs': 'کاربز', 'Fat': 'چکنائی', 'Water': 'پانی', 'glasses': 'گلاس', 'Steps today': 'آج کے قدم',

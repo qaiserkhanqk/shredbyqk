@@ -145,7 +145,7 @@ function postNotes() {
   if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
 }
 async function openChat() {
-  open = true; $('#chatSheet').hidden = false; $('#chatCoachName').textContent = coachName();
+  open = true; $('#chatSheet').hidden = false; $('#chatBotName').textContent = botName(); // the fab says "Chat with Muhammad": the sheet's title matches (UX sweep, 2026-12-05)
   $('#chatNote').textContent = live() ? `${botName()}, ${coachName()}'s assistant, replies straight away, in your language, from what the app knows about you. ${coachName()} reads every chat and replies himself when it matters.`
     : `${botName()}, QK's assistant, replies straight away. Anything medical or personal goes to QK, and he replies himself.`;
   try { await load(); } catch (e) { X.toast(`Couldn't load the chat: ${e.message}`); }

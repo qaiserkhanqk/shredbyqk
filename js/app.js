@@ -708,7 +708,7 @@ function renderToday() {
   rollMonth(); autoDays();
   const plan = planToday(), tgt = Object.fromEntries(plan.map(r => [r.id, r]));
   $('#todayList').innerHTML = todayItems().map(([k, sets]) => `<button type="button" class="ex-row" data-train="${k}" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer;padding-inline:0"><span class="pic">${icon(iconKey(k))}</span>
-    <div><b>${esc(LIB[k].name)}</b>${LIB[k].pattern ? '<span class="tag">QK checks your form</span>' : '<span class="tag" style="color:var(--z3)">QK coaches your tempo</span>'}</div>
+    <div><b>${esc(LIB[k].name)}</b>${LIB[k].pattern ? '<span class="tag">The app checks your form</span>' : '<span class="tag" style="color:var(--z3)">The app coaches your tempo</span>'}</div>
     <span class="sets">${tgt[k]?.rx ? esc(tgt[k].line) : sets}</span></button>`).join('');
   renderPlan(plan); renderRecover();
 
@@ -3054,10 +3054,12 @@ function renderHero() {
   const fresh = HIST.freshest(p.plan, recoveryNow(), LIB, { skip: done }); // the session whose main muscles are most rested
   // Each session's date (QK, 2026-12-05: "the dates should be visible"): done this week, else when it is next planned.
   const wk0 = HIST.weekStart(Date.now()), dayWhen = i => { const past = tcalCells.filter(c => c.state === 'done' && c.index === i && c.at >= wk0).pop(); if (past) return `${tcalDate(past.at)} · done`; const nx = tcalCells.find(c => c.state === 'plan' && c.index === i); return nx ? tcalDate(nx.at) : ''; };
+  // On a rest day in the calendar the line said "today: Day A" under a strip saying "Rest" (UX sweep, 2026-12-05): say "next".
+  const restToday = tcalCells.find(c => c.n === 0)?.state === 'rest';
   // Training shows the programme as one line (Everfit-style, QK 2026-12-04); a tap opens the full week.
   box.innerHTML = `<button type="button" class="prog-line" id="progLine" aria-label="Your programme: ${esc(p.name)}. Opens the full week.">
     <span><span class="eyebrow">Your programme · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}</span><b id="heroName">${esc(p.name)}</b>
-    <span class="muted small">${done.length} of ${p.days} sessions this week · ${d.doneToday ? 'done today' : 'today'}: ${esc(d.day.name)}</span></span><span class="chev" aria-hidden="true">›</span></button>
+    <span class="muted small">${done.length} of ${p.days} sessions this week · ${d.doneToday ? 'done today' : restToday ? 'next' : 'today'}: ${esc(d.day.name)}</span></span><span class="chev" aria-hidden="true">›</span></button>
     <div class="news" id="heroDaysNews" hidden></div>`;
   heroWeek = `<div class="hero-prog" data-coll="${collectionOf(p.id)?.key || 'yours'}">
     <span class="eyebrow">Month ${S.program.block || 1} · week ${mw} of 4 · ${p.days} days a week</span>
@@ -3490,7 +3492,8 @@ const limitOf = p => p.painLimit ?? condOf(p).painLimit;
 const openSheet = html => { homePlan(); $('#rsheetBody').innerHTML = html; $('#rsheet').hidden = false; };
 const closeSheet = () => { $('#rsheet').hidden = true; homePlan(); };
 $('#rsheetBack').onclick = closeSheet;
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#rsheet').hidden) closeSheet(); });
+// Escape closes the top open sheet, whichever it is (it only closed this one): each sheet closes on a tap of its backdrop.
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#rsheet').hidden) return closeSheet(); const w = [...document.querySelectorAll('#foodSheet, #calmSheet, #chatSheet')].filter(x => !x.hidden).pop(); w?.click(); });
 $('#rsheet').onclick = e => { if (e.target.id === 'rsheet') closeSheet(); };
 const note = (p, text) => { (p.notes ||= []).push({ at: Date.now(), text }); };
 const fmtDate = at => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
