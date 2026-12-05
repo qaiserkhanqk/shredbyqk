@@ -12,6 +12,7 @@ import { initCoachExtra, loadBoard, loadAccuracy, dictateHTML } from './coach-ex
 import { initSquad, loadSquad } from './coach-squad.js';
 import { scoreChips } from './scoreview.js';
 import { initCoachChat, loadChats, chatHTML } from './coach-chat.js';
+import { renderWeek, weekHTML } from './coach-summary.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -74,6 +75,7 @@ function render() {
       <span class="cd-dot ${statusCls(c.status)}" aria-label="${c.status}"></span><b>${esc(c.name)}</b>
       <span class="nums"><strong>${c.daysTrained}/${c.weeklyGoal}</strong> days<span>${c.form == null ? '–' : c.form + '%'} form</span></span>
       <span class="why">${esc(c.reason)} · seen ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
+  renderWeek(state);
   renderDetail();
 }
 
@@ -99,6 +101,7 @@ function renderDetail() {
       <span>Most common fault (4 weeks)</span><span>${fault ? `${esc(fault)} ×${c.topFault.n}` : '–'}</span>
       <span>Clean reps, all time</span><span>${c.cleanReps}${c.medal ? ` · ${esc(c.medal.name)}` : ''}</span>
     </div>
+    ${weekHTML(state, c.id)}
     ${foodHTML(c.food)}
     ${planHTML(c)}
     <div class="cd-msg">
@@ -181,6 +184,7 @@ $('#cdDetail').addEventListener('click', async e => {
   } catch (err) { toast(`Couldn't save: ${err.message}`); }
 });
 
+$('#cdWeekList').onclick = e => { const b = e.target.closest('[data-wsopen]'); if (!b) return; state.sel = b.dataset.wsopen; state.filter = 'all'; render(); $('#cdDetail').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 $('#cdTodayList').onclick = e => { const b = e.target.closest('[data-today]'); if (!b) return; state.sel = b.dataset.today; state.filter = 'all'; render(); $('#cdDetail').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 $('#cdList').onclick = e => { const b = e.target.closest('[data-client]'); if (!b) return; state.sel = b.dataset.client; render(); if (innerWidth < 820) $('#cdDetail').scrollIntoView({ behavior: 'smooth' }); };
 $('#cdFilter').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; state.filter = b.dataset.f; $('#cdFilter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render(); };

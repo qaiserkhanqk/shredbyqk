@@ -1,0 +1,72 @@
+// Weekly client summary (coach dashboard): every line comes from a logged number; missing data is said as missing.
+// Run: node tests/weekly-summary.test.mjs
+import { weeklySummary, rankSummaries, dayRegion, plannedRegions, dayKey } from '../js/weekly-summary.js';
+
+let fail = 0;
+const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
+const D = 864e5, now = new Date(2026, 11, 5, 20, 0).getTime(); // Saturday 5 Dec 2026, evening
+const at = (daysAgo, h = 18) => { const d = new Date(now - daysAgo * D); d.setHours(h, 0, 0, 0); return d.getTime(); };
+const M = { squat: 'Quads', rdl: 'Hamstrings', legPress: 'Quads', benchPress: 'Chest', bentRow: 'Back', press: 'Shoulders' };
+const muscleOf = ex => M[ex] || null;
+const legDay = d => [{ at: at(d), ex: 'squat' }, { at: at(d) + 1e5, ex: 'rdl' }];
+const upperDay = d => [{ at: at(d), ex: 'benchPress' }, { at: at(d) + 1e5, ex: 'bentRow' }];
+const line = (s, id) => s.lines.find(l => l.id === id);
+
+check('dayRegion: squat + rdl is a leg day', dayRegion(['squat', 'rdl'], muscleOf) === 'legs');
+check('dayRegion: bench + row is upper body', dayRegion(['benchPress', 'bentRow'], muscleOf) === 'upper');
+check('dayRegion: unknown exercises → null', dayRegion(['x', 'y'], muscleOf) === null);
+const prog = { days: 4, plan: [{ items: [['squat', 3], ['rdl', 3]] }, { items: [['benchPress', 3], ['bentRow', 3]] }, { items: [['legPress', 3], ['squat', 3]] }, { items: [['press', 3], ['benchPress', 3]] }] };
+const reg = plannedRegions(prog, muscleOf);
+check('plannedRegions: 2 leg and 2 upper days a week', reg.legs === 2 && reg.upper === 2 && reg.days === 4, JSON.stringify(reg));
+
+// Mon, Tue, Thu, Fri planned (1, 2, 4, 5). Last 7 days end Sat 5 Dec: Sun 29 Nov … Sat 5 Dec → Mon 30, Tue 1, Thu 3, Fri 4.
+const sets = [...upperDay(5), ...upperDay(4), ...upperDay(1)]; // Mon 30, Tue 1, Fri 4 — no leg days
+const food = [];
+for (let d = 0; d < 7; d++) if (![2, 3, 6].includes(d)) food.push({ at: dayKey(now - d * D), kcal: 2000 + d * 10, protein: d === 0 ? 150 : 100 });
+const s = weeklySummary({ id: 'a', name: 'Sara', goal: 'lose', weeklyGoal: 4, planDays: [1, 2, 4, 5], sets, muscleOf, regions: reg,
+  food, target: { kcal: 2000, protein: 140 }, weightPerWeek: -0.4, signals: { sleepH: 6.2, rough: 1, mornings: 4 }, care: null, lastSeen: now - 3600e3 }, { now });
+check('training: "Trained 3 of 4 planned days."', line(s, 'training')?.text === 'Trained 3 of 4 planned days.', line(s, 'training')?.text);
+check('…facts list the planned and the missed day', line(s, 'training').facts.some(([k, v]) => k === 'Planned days missed' && v === 'Thu 3'), JSON.stringify(line(s, 'training').facts));
+check('…one short is a warning, not red', line(s, 'training').level === 'warn');
+check('skipped: "Skipped 2 leg days."', line(s, 'skip-legs')?.text === 'Skipped 2 leg days.', line(s, 'skip-legs')?.text);
+check('…upper body was done, so no upper line', !line(s, 'skip-upper'));
+check('food: "No food logged on 3 days." with the days named', line(s, 'food')?.text === 'No food logged on 3 days.' && line(s, 'food').facts.some(([k, v]) => k === 'Not logged' && /Thu 3/.test(v)), JSON.stringify(line(s, 'food')));
+check('protein: under target on 3 of 4 logged days (90% rule)', line(s, 'protein')?.text === 'Protein under target on 3 of 4 logged days.', line(s, 'protein')?.text);
+check('…each day\'s grams are behind the line', line(s, 'protein').facts.filter(([k]) => /^\w{3} \d+$/.test(k)).length === 4);
+check('calories: within 10% on all 4', line(s, 'kcal')?.text === 'Calories within 10% of target on 4 of 4 logged days.', line(s, 'kcal')?.text);
+check('weight: on track for fat loss at -0.4 kg/week', line(s, 'weight')?.text === 'Weight trend on track for fat loss (-0.4 kg/week).' && line(s, 'weight').level === 'good', line(s, 'weight')?.text);
+check('sleep: "Sleep averaged 6.2 h (under 7 h)."', line(s, 'sleep')?.text === 'Sleep averaged 6.2 h (under 7 h).', line(s, 'sleep')?.text);
+check('no check-in, pain or habits data → no such lines (nothing guessed)', !line(s, 'checkin') && !line(s, 'pain') && !line(s, 'habits'));
+check('opened today → no "quiet" line', !line(s, 'seen'));
+check('headline is three lines, most important first', s.headline.split('. ').length >= 3 && /Trained 3 of 4|Skipped 2 leg/.test(s.headline), s.headline);
+
+// Missing data: said as missing.
+const empty = weeklySummary({ id: 'b', name: 'New', lastSeen: null }, { now });
+check('no sets, no goal: "No training logged."', line(empty, 'training')?.text === 'No training logged.');
+check('no food at all: "No food logged this week."', line(empty, 'food')?.text === 'No food logged this week.');
+check('no weigh-ins: says so', line(empty, 'weight')?.text === 'No weight trend yet (not enough weigh-ins).');
+check('no sleep: "No sleep logged."', line(empty, 'sleep')?.text === 'No sleep logged.');
+check('never opened: red line', line(empty, 'seen')?.level === 'bad');
+
+// Optional fields from other features are read when present.
+const opt = weeklySummary({ id: 'c', name: 'Omar', weeklyGoal: 3, sets: [...legDay(1), { at: at(2), ex: 'squat', name: 'Back Squat', pain: true, joint: 'knee' }], lastSeen: now,
+  checkin: { note: 'Cousin\'s shaadi all week', reasons: ['shaadi', 'travelling'], at: at(1) }, painFlags: [{ at: at(3), ex: 'Bench', joint: 'shoulder' }],
+  habitStats: { per: [{ label: 'Walk 8,000 steps', done: 5, possible: 7 }, { label: 'In bed by 23:00', done: 2, possible: 7 }], done: 7, possible: 14, rate: 50, streak: 0 } }, { now });
+check('pain flags from sets and from a list: 2 times, joints named', line(opt, 'pain')?.text === 'Pain flagged 2 times: shoulder (Bench), knee (Back Squat).' && line(opt, 'pain').level === 'bad', line(opt, 'pain')?.text);
+check('check-in note shown with reasons', line(opt, 'checkin')?.text === 'Check-in: shaadi, travelling · “Cousin\'s shaadi all week”.', line(opt, 'checkin')?.text);
+check('habits: "Habits done 7 of 14 (50%)."', line(opt, 'habits')?.text === 'Habits done 7 of 14 (50%).', line(opt, 'habits')?.text);
+check('…each habit\'s count behind it', line(opt, 'habits').facts[1][1] === '2 of 7');
+check('weight goal "muscle" +0.8 → warning', line(weeklySummary({ goal: 'muscle', weightPerWeek: 0.8, lastSeen: now }, { now }), 'weight').level === 'warn');
+check('no plan days: weekly goal is the plan', line(weeklySummary({ weeklyGoal: 3, sets: legDay(1), lastSeen: now }, { now }), 'training').text === 'Trained 1 of 3 planned days.');
+check('a set from 8 days ago does not count', line(weeklySummary({ weeklyGoal: 3, sets: legDay(8), lastSeen: now }, { now }), 'training').text === 'Trained 0 of 3 planned days.');
+check('today planned but not yet trained is not counted as missed', (() => { const sat = weeklySummary({ planDays: [6], sets: [], lastSeen: now }, { now }); return line(sat, 'training').text === 'Trained 0 days; no planned day has passed yet.'; })());
+
+// Ranking: needs attention first.
+const ranked = rankSummaries([s, empty, opt, weeklySummary({ id: 'd', name: 'Ace', weeklyGoal: 1, sets: legDay(0), food: [{ at: dayKey(now), kcal: 2000, protein: 150 }], target: { protein: 140, kcal: 2000 }, weightPerWeek: 0, signals: { sleepH: 8 }, lastSeen: now }, { now })]);
+check('rank: never-opened client first, best week last', ranked[0].id === 'b' && ranked[ranked.length - 1].id === 'd', ranked.map(r => `${r.id}:${r.score}`).join(' '));
+check('same input → same output (deterministic)', JSON.stringify(weeklySummary({ id: 'a', sets, food, lastSeen: now }, { now })) === JSON.stringify(weeklySummary({ id: 'a', sets, food, lastSeen: now }, { now })));
+const banned = /accurate|validated|approved|unlock|elevate|revolutionis|game-changer|guarantee/i;
+check('no banned or promise words in any line', ![s, empty, opt].some(x => x.lines.some(l => banned.test(l.text))));
+
+if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
+console.log('weekly-summary: all pass');
