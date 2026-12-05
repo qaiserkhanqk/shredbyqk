@@ -7,6 +7,7 @@
 //  - Add a place: clients add their own dhaba or cart; each item is tied to a dish model.
 //  - Water taps, weigh-ins, and QK's weekly report (js/weekly.js).
 import * as N from './nutrition.js';
+import * as CP from './calpick.js';
 import { hindiToRoman } from './translit.js';
 import { cityOptions } from './cities.js';
 import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal, readLabel } from './foodphoto.js';
@@ -64,6 +65,10 @@ let planDraft = null; // questionnaire answers being edited, or null when the pl
 let snap = null; // the last photo added: { dataUrl, ids, unsure, unknown, setting }
 let viewDays = 0; // 0 = today, 1 = yesterday… (log and copy earlier days); −1 = tomorrow… (see a coming day's calories)
 const CAL_BACK = 13, CAL_AHEAD = 7; // the day calendar: two weeks back, one week ahead
+// Further back (QK, 2026-12-05: "3 months back… it should have that yearly calendar as well"): swiping the strip to its
+// start loads two more weeks, and the month title opens a month and year calendar (js/calpick.js) to pick any day.
+const CAL_MAX_BACK = 400;
+let calBack = CAL_BACK, calKeep = null, calPick = null;
 // "+ Add" under a meal (MyFitnessPal's diary): whatever is added next goes to that meal, with no "Which meal?" question.
 let addTarget = null;
 const DAYMS = 864e5;
@@ -167,8 +172,16 @@ export function initFood(c) {
   const sm = $('#snapMeal'); if (sm) sm.onclick = () => { $('.tabs [data-tab=food]').click(); snapIt(); };
   $('#foodPhoto').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) runPhoto(f); };
   $('#foodQuick').onclick = onQuickClick;
-  $('#foodDayNav').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; viewDays = Math.max(-CAL_AHEAD, Math.min(CAL_BACK, viewDays + +b.dataset.day)); renderFood(); };
-  $('#foodCal').onclick = e => { const b = e.target.closest('[data-calday]'); if (!b) return; viewDays = +b.dataset.calday; renderFood(); };
+  $('#foodDayNav').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; viewDays = Math.max(-CAL_AHEAD, Math.min(CAL_MAX_BACK, viewDays + +b.dataset.day)); renderFood(); };
+  $('#foodCal').onclick = e => {
+    if (e.target.closest('[data-calpick]')) { calPick = calPick ? null : CP.start(viewDays ? dayKeyOf(viewT()) : null); return renderCal(); }
+    if (calPick && e.target.closest('.cp')) {
+      const r = CP.tap(calPick, e.target); if (!r) return;
+      if (r.pick) { calPick = null; viewDays = CP.daysAgo(r.pick); return renderFood(); }
+      calPick = r.state; return renderCal();
+    }
+    const b = e.target.closest('[data-calday]'); if (!b) return; viewDays = +b.dataset.calday; renderFood();
+  };
   $('#foodLog').onchange = e => {
     const sh = e.target.closest('[data-sharemeal]');
     if (sh) { shareMeal(sh.dataset.sharemeal, +sh.value); return; }
@@ -496,7 +509,8 @@ function renderCal() {
   if (!base) { box.innerHTML = ''; box.hidden = true; return; }
   box.hidden = false;
   const inc = F().incomplete || {}, cells = [];
-  for (let n = CAL_BACK; n >= -CAL_AHEAD; n--) {
+  calBack = Math.max(calBack, viewDays + 3); // a day picked months back sits in the strip too
+  for (let n = calBack; n >= -CAL_AHEAD; n--) {
     const at = Date.now() - n * DAYMS, dt = new Date(at), t = dayT(n), k = dayKeyOf(at);
     const ev = (t?.day?.events || []).find(h => h.role === 'event'), moved = t && Math.abs(t.kcal - base.kcal) >= 50;
     let kc = '', st = '', say = '';
@@ -512,10 +526,15 @@ function renderCal() {
     cells.push(`<button type="button" class="cal-d${n === viewDays ? ' sel' : ''}${n === 0 ? ' now' : ''}${n < 0 ? ' fut' : ''}${moved && n < 0 ? ' moved' : ''}${ev ? ' ev' : ''}" data-calday="${n}" aria-pressed="${n === viewDays}" aria-label="${esc(label)}">
       <span class="cal-w">${n === 0 ? tr('Today') : dt.toLocaleDateString('en-GB', { weekday: 'short' })}</span><b class="cal-n num">${dt.getDate()}</b><span class="cal-k data">${kc}</span><i class="cal-dot ${st}"></i></button>`);
   }
-  box.innerHTML = `<div class="cal-strip" role="group" aria-label="Pick a day">${cells.join('')}</div>
+  const logged = new Set((F().log || []).map(e => dayKeyOf(e.at))), mon = new Date(viewT()).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const picker = calPick ? `<div class="cal-pick">${CP.render(calPick, { sel: dayKeyOf(viewT()), today: dayKeyOf(Date.now()), marks: logged, max: dayKeyOf(Date.now() + CAL_AHEAD * DAYMS), markLabel: 'food logged' })}</div>` : '';
+  box.innerHTML = `<div class="cal-head"><button type="button" class="linkbtn cal-month" data-calpick aria-expanded="${!!calPick}" aria-label="Pick any day: month and year calendar">${esc(mon)} ${calPick ? '▴' : '▾'}</button></div>${picker}
+    <div class="cal-strip" role="group" aria-label="Pick a day">${cells.join('')}</div>
     <p class="muted small cal-key">Past days: what you ate. Coming days: your calories for that day${(F().events || []).length || (ctx.S.profile.bigDays || []).length ? '; bigger days are marked' : ''}.${viewDays ? ` <button type="button" class="linkbtn" data-calday="0">Back to today</button>` : ''}</p>`;
-  const strip = box.firstElementChild, sel = strip.querySelector('.sel');
-  if (sel && strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
+  const strip = box.querySelector('.cal-strip'), sel = strip.querySelector('.sel');
+  if (calKeep != null) { strip.scrollLeft = strip.scrollWidth - calKeep; calKeep = null; } // after loading earlier weeks: stay put
+  else if (sel && strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
+  strip.addEventListener('scroll', () => { if (!strip.isConnected || strip.scrollLeft > 8 || calBack >= CAL_MAX_BACK) return; calKeep = strip.scrollWidth - strip.scrollLeft; calBack += 14; renderCal(); }, { passive: true });
 }
 /** The calories card for a coming day: that day's calories and why they move. Nothing to log yet. */
 function futureSum(t) {
@@ -669,7 +688,7 @@ export function renderFood() {
   const logged = [...new Set(L.map(e => e.meal))], fixed = mealList(), meals = [...fixed, ...logged.filter(m => !fixed.includes(m))];
   const streak = FP.logStreak(F().log);
   $('#foodDayTitle').innerHTML = `${esc(today ? tr('Today’s food') : `${dayName(viewDays)}’s food`)}${today && streak >= 2 ? ` <span class="streak-chip" title="Days in a row with food logged">🔥 ${streak} days logged</span>` : ''}`;
-  $('#foodDayNav').innerHTML = `<button type="button" class="iconbtn" data-day="1" ${viewDays >= CAL_BACK ? 'disabled' : ''} aria-label="Day before">‹</button><button type="button" class="iconbtn" data-day="-1" ${viewDays <= -CAL_AHEAD ? 'disabled' : ''} aria-label="Next day">›</button>`;
+  $('#foodDayNav').innerHTML = `<button type="button" class="iconbtn" data-day="1" ${viewDays >= CAL_MAX_BACK ? 'disabled' : ''} aria-label="Day before">‹</button><button type="button" class="iconbtn" data-day="-1" ${viewDays <= -CAL_AHEAD ? 'disabled' : ''} aria-label="Next day">›</button>`;
   // "Anything else?" after the meal just logged (today, within 3 hours): what photos and memory miss most.
   const lastMeal = today && L.length && Date.now() - L[L.length - 1].at < 3 * 3600e3 ? L[L.length - 1].meal : null;
   const plan = today ? F().plan : null;
