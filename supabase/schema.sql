@@ -222,8 +222,13 @@ begin
   if tries >= 10 then raise exception 'Too many tries. Check the code with your coach and try again in an hour.'; end if;
   select * into c from public.profiles where invite_code = upper(trim(code)) and role = 'coach';
   if c.id is null then insert into public.join_attempts (uid) values (auth.uid()); return null; end if;
-  -- A new coach starts fresh: the previous coach's plan for this client is removed.
+  -- A new coach starts fresh: the previous coach's plan and habits for this client are removed. coach_habits has one
+  -- row per client and its policy lets the client's current coach read it, so leaving the old row would show the new
+  -- coach the old coach's habits and note. The check keeps joining working on servers set up before coach_habits.
   delete from public.coach_plans where client_id = auth.uid() and coach_id <> c.id;
+  if to_regclass('public.coach_habits') is not null then
+    delete from public.coach_habits where client_id = auth.uid() and coach_id <> c.id;
+  end if;
   update public.profiles set coach_id = c.id where id = auth.uid();
   return c.name;
 end $$;

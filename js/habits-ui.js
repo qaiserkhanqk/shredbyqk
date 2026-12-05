@@ -46,12 +46,15 @@ export async function refresh() {
   let a = null, cloud;
   try { cloud = ctx.cloud?.(); } catch { setTimeout(refresh, 500); return; } // not ready yet
   try {
-    if (cloud) { if (cloud.signedIn && ctx.S.cloud?.coach && cloud.coachHabits) a = await cloud.coachHabits(); }
+    if (cloud) { if (cloud.signedIn && ctx.S.cloud?.coach && cloud.coachHabits) a = await cloud.coachHabits(); else a = undefined; }
     else a = JSON.parse(localStorage.getItem(DEMO_HABITS) || 'null');
-  } catch { a = null; }
+  } catch { a = undefined; } // offline or server error: keep what's on the phone
   if (a) {
     const next = H.applyAssignment(ctx.S.habits, { habits: a.habits, note: a.note, at: a.at || a.updated_at });
-    if (next) { ctx.S.habits = next; ctx.persist(); ctx.toast(next.list.length ? 'QK set your habits' : 'QK cleared your habits'); scheduleReminder(); }
+    if (next) { ctx.S.habits = { ...next, ...(cloud ? { fromServer: true } : {}) }; ctx.persist(); ctx.toast(next.list.length ? 'QK set your habits' : 'QK cleared your habits'); scheduleReminder(); }
+  } else if (cloud && a === null && ctx.S.habits?.fromServer && ctx.S.habits.list?.length) {
+    // The server has no habits for me any more (I joined a new coach, which clears the old coach's): clear them here too.
+    ctx.S.habits = { ...ctx.S.habits, list: [], note: '', at: null, fromServer: false }; ctx.persist(); scheduleReminder();
   }
   renderHabits();
 }

@@ -59,6 +59,8 @@ do $$ begin update public.sessions set reps = 99; perform pg_temp.check('coach c
 exception when others then perform pg_temp.check('coach cannot edit client data', true); end $$;
 insert into public.coach_plans (client_id, coach_id, plan, note) values ('00000000-0000-0000-0000-00000000000a', auth.uid(), '{"meals":[]}', 'More protein');
 select pg_temp.check('coach saves a plan for their client', (select count(*) from public.coach_plans) = 1);
+insert into public.coach_habits (client_id, coach_id, habits, note) values ('00000000-0000-0000-0000-00000000000a', auth.uid(), '[{"id":"steps","kind":"steps","target":8000}]', 'Walk daily');
+select pg_temp.check('coach saves habits for their client', (select count(*) from public.coach_habits) = 1);
 do $$ begin insert into public.coach_plans (client_id, coach_id, plan) values ('00000000-0000-0000-0000-00000000000b', auth.uid(), '{}'); perform pg_temp.check('coach cannot write a plan for someone else''s client', false);
 exception when others then perform pg_temp.check('coach cannot write a plan for someone else''s client', true); end $$;
 select pg_temp.check('coach cannot see phones'' push addresses', (select count(*) from public.push_subs) = 0);
@@ -96,10 +98,12 @@ set role authenticated;
 select pg_temp.check('client switches to coach Z', public.join_coach('zzzzzz') = 'Z');
 reset role;
 select pg_temp.check('old coach''s plan removed on switch', (select count(*) from public.coach_plans where client_id = '00000000-0000-0000-0000-00000000000a') = 0);
+select pg_temp.check('old coach''s habits removed on switch', (select count(*) from public.coach_habits where client_id = '00000000-0000-0000-0000-00000000000a') = 0);
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
 set role authenticated;
 insert into public.coach_plans (client_id, coach_id, plan, note) values ('00000000-0000-0000-0000-00000000000a', auth.uid(), '{"meals":[]}', 'from Z');
 select pg_temp.check('new coach can save a plan', (select note from public.coach_plans) = 'from Z');
+select pg_temp.check('new coach sees no habits or note from the old coach', (select count(*) from public.coach_habits) = 0);
 reset role;
 -- Back to coach Q for the leaderboard checks below.
 update public.profiles set coach_id = (select id from public.profiles where invite_code = 'QKTEST') where id = '00000000-0000-0000-0000-00000000000a';
