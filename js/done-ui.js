@@ -96,7 +96,7 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
     <p class="muted small done-next">This week: ${kgTxt(w.weekKg)} ${u} · lifetime: ${esc(w.lifetimeKg >= 10000 ? fmtKg(w.lifetimeKg) : `${kgTxt(w.lifetimeKg)} ${u}`)}</p>
     ${rateCtx ? `<div class="done-rate stack">
       ${rateCtx.muscles?.length ? `<span class="eyebrow">How did each muscle feel?</span>
-      <p class="muted small" style="margin:0">One tap each. QK adds or takes away a set for that muscle next time.</p>
+      <p class="muted small" style="margin:0">One tap each. The app adds or takes away a set for that muscle next time.</p>
       <div class="mf-rows" id="feelSeg">${rateCtx.muscles.map(m => `<div class="mf-row"><span>${esc(m)}</span><div class="seg">${FEEL.map(f => `<button type="button" data-feelm="${esc(m)}" data-v="${f.v}">${f.label}</button>`).join('')}</div></div>`).join('')}</div>`
       : `<span class="eyebrow">How was today's workout?</span>
       <div class="seg" id="feelSeg">${[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']].map(([v, l]) => `<button type="button" data-feelr="${v}">${l}</button>`).join('')}</div>`}

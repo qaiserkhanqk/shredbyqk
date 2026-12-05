@@ -3945,7 +3945,7 @@ function renderNext(level) {
   // it used to open one exercise on its own, with no list and no way to move between exercises); calm is second.
   // A check-in that says rest, or a calm-focus day with no session planned: still one tap from training.
   if (step.kind === 'calm' && step.eyebrow === 'Recovery day') step.kind = 'rest';
-  if (step.kind === 'calm' && step.eyebrow === 'For you today') Object.assign(step, { kind: 'rest', eyebrow: 'Rest day', title: 'Rest is part of the plan', sub: 'A short calm session or a walk is all you need today.' });
+  if (step.kind === 'calm' && step.eyebrow === 'For you today') Object.assign(step, { kind: 'rest', eyebrow: 'Rest day', title: 'Rest is part of the plan', sub: 'If you want to move today, a short walk or a calm session is plenty.' });
   if (step.kind === 'rest') Object.assign(step, { kind: 'restTrain', sub: `${todayName()} is next${todayItems().length ? ` · ${todayItems().length} exercises` : ''}. ${step.sub}`, cta: 'Train anyway', secondary: 'Calm now' });
   $('#nextBtn').classList.toggle('no-ic', step.kind === 'reviewDay');
   $('#nextCard').dataset.kind = step.kind;
@@ -4469,7 +4469,7 @@ function renderPersonalNotes() {
   const travelling = S.profile.travel && Date.now() < S.profile.travel.until;
   const sw = personalNote.swaps, why = { equipment: travelling ? 'your travel kit' : 'your equipment', pain: 'easy on the sore spot', skipped: 'you skipped it twice', busy: 'machine taken' };
   // Sets changed by how each muscle felt: said in the same "fitted to you" box (js/musclefeel.js).
-  const vol = personalNote.vol || [], volTxt = vol.map(v => `${LIB[v.id]?.name}: ${v.to} sets instead of ${v.from} (${v.to > v.from ? `your ${v.muscle.toLowerCase()} felt easy` : `your ${v.muscle.toLowerCase()} needed more recovery`})`);
+  const vol = personalNote.vol || [], volTxt = vol.map(v => `${LIB[v.id]?.name}: ${v.to} sets instead of ${v.from} (${v.to > v.from ? `you rated ${v.muscle.toLowerCase()} as easy` : `you rated ${v.muscle.toLowerCase()} as too much`})`);
   $('#swapBox').hidden = !sw.length && !vol.length;
   $('#swapSum').textContent = sw.length === 1 ? '1 exercise fitted to you' : `${sw.length} exercises fitted to you`;
   $('#swapNote').textContent = sw.length || vol.length ? 'Fitted to you: ' + [...sw.map(x => (x.to ? `${LIB[x.from]?.name} → ${LIB[x.to]?.name} (${why[x.why]})` : `${LIB[x.from]?.name} left out (nothing similar for ${why[x.why]})`)), ...volTxt].join('; ') + '.' : '';
@@ -4676,7 +4676,7 @@ function saveMuscleFeel(muscle, v) {
   S.muscleFeel = MF.record(S.muscleFeel, muscle, v); persist();
   if (!S.program) return toast('Got it. QK remembers how it felt.');
   const d = MF.setAdjust(S.muscleFeel, S.program.blockStart || S.program.start || 0)[muscle] || 0, m = muscle.toLowerCase();
-  toast(d > 0 ? `Next ${m} sessions: +${d} set${d > 1 ? 's' : ''} on the first ${m} exercise.` : d < 0 ? `Next ${m} sessions: ${-d} set${d < -1 ? 's' : ''} fewer, so it recovers.` : `${muscle}: staying with the plan.`);
+  toast(d > 0 ? `Next ${m} sessions: +${d} set${d > 1 ? 's' : ''} on the first ${m} exercise.` : d < 0 ? `Next ${m} sessions: ${-d} set${d < -1 ? 's' : ''} fewer, for more recovery time.` : `${muscle}: staying with the plan.`);
 }
 function saveFeel(rating, quiet = false) {
   const F = (S.feels ||= []), last = F[F.length - 1];
@@ -4863,7 +4863,7 @@ function stallLine(e) {
   const st = MF.stalled(S.sessions, e.k), P = S.prog || {};
   if (!st || P.stallSeen?.[e.k] === st.last || (P.resets || []).some(x => x.ex === e.k && Date.now() - x.at < 14 * 864e5)) return '';
   const kg = prog.floorLoad((workRow(e)?.kg || e.plan.kg || 0) * 0.9, e.plan.cls, unit(), !!S.profile.micro);
-  return `<div class="wl-stall"><span class="small"><b>Stuck for 3 sessions.</b> A short step back usually gets it moving again: 10% lighter, then build back up. Or try a similar exercise.</span>
+  return `<div class="wl-stall"><span class="small"><b>Stuck for 3 sessions.</b> A common option is a short step back: about 10% lighter, then build back up. Or try a similar exercise.</span>
     <span><button type="button" class="linkbtn" data-wlstall="reset" data-k="${e.k}" data-kg="${kg}">Reset to ${esc(prog.fmtW(kg, unit()))}</button><button type="button" class="linkbtn" data-wlstall="swap" data-k="${e.k}">Swap exercise</button><button type="button" class="linkbtn muted" data-wlstall="keep" data-k="${e.k}">Keep going</button></span></div>`;
 }
 /** Warm-up suggestion before a heavy barbell lift, until it is added or dismissed (not on a lift's first time). */
@@ -5048,7 +5048,7 @@ $('#wlList').addEventListener('click', e => {
   const stl = t.closest('[data-wlstall]');
   if (stl) {
     const k = stl.dataset.k, P = (S.prog ||= {}), st = MF.stalled(S.sessions, k); (P.stallSeen ||= {})[k] = st?.last || Date.now();
-    if (stl.dataset.wlstall === 'reset') { const kg = +stl.dataset.kg; (P.override ||= {})[k] = { kg, at: Date.now() + 1 }; (P.resets ||= []).push({ ex: k, at: Date.now() }); persist(); renderWorkLog(); return toast(`${LIB[k].name}: ${prog.fmtW(kg, unit())} today, then QK builds back up.`); }
+    if (stl.dataset.wlstall === 'reset') { const kg = +stl.dataset.kg; (P.override ||= {})[k] = { kg, at: Date.now() + 1 }; (P.resets ||= []).push({ ex: k, at: Date.now() }); persist(); renderWorkLog(); return toast(`${LIB[k].name}: ${prog.fmtW(kg, unit())} today, then the app builds back up.`); }
     persist();
     if (stl.dataset.wlstall === 'swap') { exKey = k; return $('#swapBtn').onclick(); }
     return renderWorkLog();

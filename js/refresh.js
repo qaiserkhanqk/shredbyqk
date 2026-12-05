@@ -97,7 +97,7 @@ export function nextBlock(def, cur, { lib, avoid = [], compliance = 1, clean = 1
     same: 'Same amount of work as last month.',
   }[volume];
   const phaseNote = { base: 'Back to the core rep ranges.', volume: 'Volume month: more reps per set.', strength: 'Strength month: heavier, fewer reps.' }[phase];
-  return { block, phase, plan, changes, volume, note: `${phaseNote} Your main lifts stay the same so you can see them improve; a few accessory exercises change. ${note}` };
+  return { block, phase, plan, changes, volume, note: `${phaseNote} Your main lifts stay the same so you can track your progress on them; a few accessory exercises change. ${note}` };
 }
 
 /** Swap one exercise everywhere in a plan. */
