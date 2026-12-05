@@ -39,7 +39,7 @@ export function initCalm(c) {
     if (!document.hidden && run && run.step !== 'listen') try { run.lock = await navigator.wakeLock?.request('screen'); } catch {}
   });
   $('#calmSupportLink').onclick = () => showSupport();
-  $('#calmSheet').onclick = e => { if (e.target.id === 'calmSheet') closeSheet(); };
+  $('#calmSheet').onclick = e => { if (e.target.id === 'calmSheet' || e.target.closest('[data-sheetback]')) closeSheet(); };
   $('#calmEnd').onclick = () => finish(true);
   $('#calmSkip').onclick = () => run && next();
   $('#calmNotSafe').onclick = () => showSupport();
@@ -88,7 +88,8 @@ function renderHistory() {
 }
 
 /* ---------- Sheets ---------- */
-const openSheet = html => { $('#calmSheetBody').innerHTML = html; $('#calmSheet').hidden = false; };
+// Every sheet starts with the same "‹ Back" bar as the others (UX sweep, 2026-12-05: this one closed only on a tap outside it).
+const openSheet = html => { $('#calmSheetBody').innerHTML = '<button type="button" class="sheet-back" data-sheetback>&#8249; Back</button>' + html; $('#calmSheet').hidden = false; };
 const closeSheet = () => { $('#calmSheet').hidden = true; };
 // One tap on a number answers and moves on: easier than a slider for a shaky hand, and nothing is pre-set,
 // so the answer isn't anchored. Skip is always allowed.

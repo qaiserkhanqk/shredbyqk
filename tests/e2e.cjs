@@ -492,7 +492,12 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('[data-goal=anger]');
   await p.click('[data-goal=healing]');
   check('sukoon: 432 Hz goal is labelled weak evidence', /Evidence: weak/.test(await p.textContent('#calmSettings')));
-  await p.click('[data-goal=anxiety]'); await tap('#calmStart'); await p.click('#cBefore [data-v="10"]');
+  await p.click('[data-goal=anxiety]'); await tap('#calmStart');
+  // UX sweep 2026-12-05: the sheet has the same "‹ Back" bar as the others, and it closes the sheet.
+  check('sukoon: the start sheet has a Back bar that closes it', await p.isVisible('#calmSheet [data-sheetback]'));
+  await p.click('#calmSheet [data-sheetback]'); await p.waitForTimeout(150);
+  check('…Back closes the sheet', await p.$eval('#calmSheet', e => e.hidden));
+  await tap('#calmStart'); await p.click('#cBefore [data-v="10"]');
   check('sukoon: tension 10 → support with emergency numbers first', /Get support now/.test(await p.textContent('#calmSheetBody')) && /116 123/.test(await p.textContent('#calmSheetBody')));
   await p.click('#cCont'); await p.waitForTimeout(1500);
   check('sukoon: breathing pacer runs', await p.isVisible('#calmPacer') && /Breathe (in|out)/.test(await p.textContent('#calmWord')));

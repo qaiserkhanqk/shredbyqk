@@ -39,7 +39,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   const vis = sel => p.isVisible(sel).catch(() => false);
   const answer = {
     ob1: async () => { if (await vis('#welcomeName')) await type('#welcomeName', 'Ali'); await tap('#welcomeBtn'); },
-    ob2: async () => tap('[data-area=physical]'),
+    ob2: async () => tap('[data-focus=train]'), // 2026-11-28 journey: "what do you want to focus on" (was data-area)
+    obTrain: async () => tap('#obTrainNext'),
+    obFood: async () => tap('#obFoodSkip'),
     obGoal: async () => tap('#obGoals [data-goal] >> nth=0'),
     obSport: async () => tap('#obSports [data-obsport] >> nth=0'),
     obRole: async () => tap('#obRoles [data-obrole] >> nth=0'),
@@ -76,7 +78,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   // Replay a tap path from Home. On a busy machine a tap can land before the screen is drawn: wait for each screen.
   const replay = async (steps, want) => { for (const st of steps) { await p.click(`.screen.on ${st}, ${st}`, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(500); }
     if (want && (await screenOn()) !== want) { await goHome(); for (const st of steps) { await p.click(`.screen.on ${st}, ${st}`, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(900); } } };
-  const links = () => p.evaluate(() => [...document.querySelectorAll('.screen.on [data-go], .tabs [data-tab]')].filter(x => x.offsetParent && !x.closest('[hidden]')).map(x => x.dataset.go ? `[data-go=${x.dataset.go}]` : `.tabs [data-tab=${x.dataset.tab}]`));
+  const links = () => p.evaluate(() => [...document.querySelectorAll('.screen.on [data-go], .tabs [data-tab], #meBtn')].filter(x => x.offsetParent && !x.closest('[hidden]')).map(x => x.id === 'meBtn' ? '#meBtn' : x.dataset.go ? `[data-go=${x.dataset.go}]` : `.tabs [data-tab=${x.dataset.tab}]`));
   const pathTo = {}; pathTo.today = []; const queue = ['today'];
   while (queue.length) {
     const from = queue.shift(); await alive(); await goHome(); await replay(pathTo[from], from);

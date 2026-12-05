@@ -165,9 +165,9 @@
     </div>
     <div class="prog-head"><span class="eyebrow">Tools</span><span class="muted small">Map and test how you move</span></div>
     <div class="stack train-tools" style="gap:10px">
-      <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. QK learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
+      <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. The app learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
       <button type="button" class="tile" data-go="gait"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M8 4c2 0 3 2 3 4s-1 5-3 5-3-3-3-5 1-4 3-4zM16 9c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span><span><b>Test how you move</b><span>Walking and running, jump height, knee control.</span></span></button>
-      <button type="button" class="tile" data-go="scan" id="postureTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="M12 7v13M8 10h8M7 21h10"/></svg></span><span><b>Check how you stand</b><span>Posture: two photos, 1 minute. QK gives you a short daily routine for what it sees.</span></span></button>
+      <button type="button" class="tile" data-go="scan" id="postureTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="M12 7v13M8 10h8M7 21h10"/></svg></span><span><b>Check how you stand</b><span>Posture: two photos, 1 minute. The app gives you a short daily routine for what it sees.</span></span></button>
       <button type="button" class="tile" id="exLibTile" hidden><span class="tile-ic"></span><span><b>Exercise library</b><span>Any single exercise, with the camera checking your form.</span></span></button>
     </div>
     <div class="card stack home-posture" id="homePosture" hidden></div>
@@ -184,11 +184,11 @@
 
   <!-- FOOD -->
   <section class="screen" id="food">
-    <div class="page-head"><div><span class="eyebrow" data-t>Food</span><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
+    <div class="page-head"><div><span class="eyebrow" data-t>Nutrition</span><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
     <div class="food-cal" id="foodCal" aria-label="Days"></div>
     <div class="card stack" id="foodToday"></div>
     <div class="left-bar" id="foodLeftBar" hidden aria-live="off"></div>
-    <button type="button" class="cam-start" id="foodPhotoBtn"><span class="cam-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b data-t>Snap your meal</b><span data-t>One photo and it’s logged. QK names each dish and counts the portions; tap to fix anything.</span></span></button>
+    <button type="button" class="cam-start" id="foodPhotoBtn"><span class="cam-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b data-t>Snap your meal</b><span data-t>One photo and it’s logged. The app names each dish and counts the portions; tap to fix anything.</span></span></button>
     <input type="file" accept="image/*" capture="environment" id="foodPhoto" hidden>
     <div id="foodPhotoBox" hidden></div>
     <div class="card stack quick-card" id="foodQuick" hidden></div>
@@ -214,9 +214,13 @@
     <details class="card" id="foodTargets">
       <summary><span data-t>Your targets</span> <span class="muted small" id="tSummary"></span></summary>
       <div class="stack" style="margin-top:14px">
+        <!-- Height and sex are needed for the calorie maths; they were only under Profile, so a client who skipped them at
+             sign-up filled in weight and age here and nothing happened (UX sweep, 2026-12-05). Kept in step with Profile. -->
         <div class="grid2">
           <label class="field">Weight (kg)<input id="tWeight" type="number" inputmode="decimal"></label>
+          <label class="field">Height (cm)<input id="tHeight" type="number" inputmode="decimal"></label>
           <label class="field">Age<input id="tAge" type="number" inputmode="numeric"></label>
+          <label class="field">Sex<select id="tSex"><option value="male">Male</option><option value="female">Female</option></select></label>
         </div>
         <div class="grid2">
           <label class="field">Goal<select id="tGoal"><option value="lose">Lose fat</option><option value="maintain" selected>Stay the same</option><option value="gain">Build muscle</option></select></label>
@@ -1057,12 +1061,12 @@
 <div class="sheet-wrap" id="chatSheet" hidden>
   <div class="sheet chat-sheet" role="dialog" aria-modal="true" aria-labelledby="chatTitle">
     <div class="grab"></div>
-    <div class="chat-head"><div><span class="eyebrow">Chat</span><h2 class="display h2" id="chatTitle" style="margin:4px 0 0;font-size:1.3rem">Message <span id="chatCoachName">QK</span></h2></div><button type="button" class="linkbtn" id="chatClose">Close</button></div>
+    <div class="chat-head"><div><span class="eyebrow">Chat</span><h2 class="display h2" id="chatTitle" style="margin:4px 0 0;font-size:1.3rem">Chat with <span id="chatBotName">Muhammad</span></h2></div><button type="button" class="linkbtn" id="chatClose">Close</button></div>
     <p class="muted small" id="chatNote" style="margin:0"></p>
     <div class="chat-thread" id="chatThread" aria-live="polite"></div>
     <p class="muted small chat-typing" id="chatTyping" hidden>Muhammad is typing…</p>
     <div class="chat-voice"><label class="cc-toggle"><input type="checkbox" id="chatSpeak"> Read replies aloud</label><label class="chat-lang">🎤 <select id="chatMicLang" aria-label="Language you speak in"></select></label></div>
-    <form class="chat-form" id="chatForm"><button type="button" class="chat-mic" id="chatMic" aria-label="Talk instead of typing" aria-pressed="false">🎤</button><textarea id="chatText" rows="1" maxlength="2000" placeholder="Type a message, or tap 🎤 and talk" aria-label="Message" dir="auto"></textarea><button class="cta" type="submit">Send</button></form>
+    <form class="chat-form" id="chatForm"><button type="button" class="chat-mic" id="chatMic" aria-label="Talk instead of typing" aria-pressed="false">🎤</button><textarea id="chatText" rows="1" maxlength="2000" placeholder="Type, or tap 🎤 to talk" aria-label="Message" dir="auto"></textarea><button class="cta" type="submit">Send</button></form>
   </div>
 </div>
 

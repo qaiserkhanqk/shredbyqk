@@ -43,7 +43,11 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
   // Nutrition: day tags and the weekly check-in note.
   await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(500);
   check('Nutrition: day tag row is there', await vis(p, '#foodTags') && /late dinner/i.test(await text(p, '#foodTags')), await text(p, '#foodTags'));
+  // UX sweep 2026-12-05: the tags are folded to one line until opened (they filled a screen on every visit).
+  check('…folded to one line until opened', !(await p.$eval('#tagFold', d => d.open)) && !(await p.isVisible('#foodTags [data-daytag="late-dinner"]')));
+  await p.click('#tagFold > summary'); await p.waitForTimeout(150);
   await p.click('#foodTags [data-daytag="late-dinner"]'); await p.waitForTimeout(150);
+  check('…stays open with a tag set, after the page redraws', await p.$eval('#tagFold', d => d.open));
   check('…a tag tap is saved for today', await p.evaluate(() => Object.values(window.__shred.S.food?.dayTags || {}).some(t => t.includes('late-dinner'))));
   await p.evaluate(() => { const S = window.__shred.S; ((S.food ||= {}).adapt ||= {}).note = { reasons: ['travel'], text: 'Lahore trip', at: Date.now() }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   check('Nutrition still has no errors after tags and a note', errs.length === 0, errs.join(' | '));

@@ -55,7 +55,7 @@ export function nextStep(s) {
   };
   if (planned) return {
     kind: 'workout', eyebrow: s.readiness === 'adjust' ? 'Today · go a bit lighter' : 'Today\'s workout', title: s.workout.name,
-    sub: s.readiness === 'adjust' ? `Do about two-thirds of the sets today. ${s.workout.count} exercises.` : `${s.workout.count} exercises · about ${s.workout.minutes} minutes. QK checks your form.`,
+    sub: s.readiness === 'adjust' ? `Do about two-thirds of the sets today. ${s.workout.count} exercises.` : `${s.workout.count} exercises · about ${s.workout.minutes} minutes. The app checks your form.`,
     cta: 'Start workout',
   };
   const nextDay = [1, 2, 3, 4, 5, 6, 7].map(d => (s.weekday + d) % 7).find(d => s.plan.days.includes(d));

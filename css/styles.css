@@ -330,6 +330,8 @@ details[open] > summary::after { content: "–"; }
 .tag-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .tag-row .mchip { padding: 7px 12px; }
 .wk-note .tag-row { margin: 6px 0; }
+.tag-fold > summary { gap: 10px; min-height: 28px; } .tag-fold > summary b { white-space: nowrap; } .tag-fold > summary .small { margin-left: auto; text-align: right; }
+.plate-meal { display: flex; flex-direction: column; gap: 6px; }
 .ex-card .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .pill { font-size: .68rem; font-weight: 700; letter-spacing: .04em; padding: 3px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); }
 .pill.cam { color: var(--z1); background: rgba(var(--z1-rgb),.1); }
