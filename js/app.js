@@ -30,6 +30,7 @@ import { initHealthUI, bandToday, bandHTML, askWorkoutTypes } from './health-ui.
 import { readWorkout, saveWorkoutToHealth } from './health.js';
 import * as BURN from './burn.js';
 import * as HIST from './history.js';
+import * as CP from './calpick.js';
 import * as BESTS from './bests.js';
 import * as MF from './musclefeel.js';
 import './photos-ui.js'; // progress photos card (stays on the phone)
@@ -1932,7 +1933,9 @@ function lightWeek() {
 function rxFor(k) {
   const item = LIB[k]; if (!item) return null;
   const r = prog.nextFor(item, S.sessions, { unit: unit(), light: lightWeek(), scheme: programScheme(k), micro: !!S.profile.micro, pct: strengthPct(), week: blockWeek() });
-  const o = S.prog?.override?.[k], lastAt = Math.max(0, ...S.sessions.filter(s => s.ex === k).map(s => s.at));
+  // A weight set by hand holds until the next working set is logged: a warm-up set does not end it, or ticking
+  // a warm-up would switch the rest of today's sets to the app's own plan (bug fixed 2026-12-05).
+  const o = S.prog?.override?.[k], lastAt = Math.max(0, ...S.sessions.filter(s => s.ex === k && s.type !== 'W').map(s => s.at));
   if (o && o.at > lastAt) {
     const base = r || { reps: prog.liftClass(item) === 'small' || prog.liftClass(item) === 'mid' ? prog.RANGE.lo : 8, sets: 3, mode: 'linear', cls: prog.liftClass(item) };
     return { ...base, kg: o.kg, action: 'set', why: 'Weight set by you.' };
@@ -2794,7 +2797,67 @@ function weekDone() {
   const wk = brief.weekOf(Date.now());
   return (S.program?.log || []).filter(l => brief.weekOf(l.at) === wk).map(l => l.day);
 }
+/* ---------- Training day calendar (QK, 2026-12-05: "like the nutrition calendar, do that for workout as well… the dates
+   should be visible"). Same look as the Food tab's strip: past days show what was trained, coming days the split planned. ---------- */
+const trainWeekdays = p => S.plan?.days?.length ? S.plan.days : freq.usualDays(S.program?.log || [], p?.days || 3);
+let tcalCells = [], tcalBack = 13, tcalKeep = null, cpState = null;
+function trainStrip() {
+  const p = activeProgram(), d = p ? programDay() : null, real = (S.sessions || []).filter(s => !s.demo);
+  return HIST.dayStrip({ plan: p?.plan || [], log: S.program?.log || [], sessions: real, weekdays: p ? trainWeekdays(p) : (S.plan?.days || []), start: S.program?.start || 0, nextIndex: d?.index || 0, doneToday: !!d?.doneToday, back: tcalBack });
+}
+const tcalDate = (t, opt = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('en-GB', opt);
+function renderTrainCal() {
+  const box = $('#trainCal'); if (!box) return;
+  const p = activeProgram(), real = (S.sessions || []).filter(s => !s.demo);
+  if (!p && !real.length) { box.hidden = true; box.innerHTML = ''; tcalCells = []; return; }
+  tcalCells = trainStrip(); box.hidden = false;
+  const word = { done: 'trained', missed: 'planned, not logged', rest: 'rest day', plan: 'planned' };
+  const cells = tcalCells.map(c => {
+    const lab = c.state === 'rest' ? 'Rest' : HIST.splitShort(c.split) || (c.state === 'done' ? 'Trained' : '');
+    const label = `${c.n === 0 ? 'Today, ' : c.n === -1 ? 'Yesterday, ' : c.n === 1 ? 'Tomorrow, ' : ''}${tcalDate(c.at, { weekday: 'long', day: 'numeric', month: 'long' })}: ${c.split ? c.split + ', ' : ''}${word[c.state]}`;
+    return `<button type="button" class="tcal-d ${c.state}${c.n === 0 ? ' now sel' : ''}${c.n > 0 ? ' fut' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''}>
+      <span class="tcal-w">${c.n === 0 ? 'Today' : tcalDate(c.at, { weekday: 'short' })}</span><b class="tcal-n num">${c.date}</b><span class="tcal-s">${esc(lab)}</span><i class="tcal-m" aria-hidden="true">${c.state === 'done' ? '✓' : ''}</i></button>`;
+  }).join('');
+  const mon = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  box.innerHTML = `<div class="tcal-head"><button type="button" class="linkbtn tcal-month" data-tcalpick aria-label="Pick any day: month and year calendar">${esc(mon)} ▾</button><span class="muted small">Swipe back for earlier weeks</span></div>
+    <div class="tcal-strip" role="group" aria-label="Training days: tap a day">${cells}</div>
+    <p class="muted small tcal-key"><span class="tcal-k done">✓ trained</span><span class="tcal-k missed">planned, not logged</span><span>dashed: coming up</span></p>`;
+  const strip = box.querySelector('.tcal-strip'), sel = strip.querySelector('.sel');
+  if (tcalKeep != null) { strip.scrollLeft = strip.scrollWidth - tcalKeep; tcalKeep = null; } // after loading earlier weeks: stay on the same day
+  else if (sel && strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
+  // Swiping to the start loads two more weeks (up to about a year); the month calendar reaches any day.
+  strip.addEventListener('scroll', () => { if (!strip.isConnected || strip.scrollLeft > 8 || tcalBack >= 371) return; tcalKeep = strip.scrollWidth - strip.scrollLeft; tcalBack += 14; renderTrainCal(); }, { passive: true });
+}
+/** Open one day from the strip or the month calendar: a past or trained day in History, a planned day's session. */
+function openTrainDay(key) {
+  const n = -CP.daysAgo(key), c = tcalCells.find(x => x.key === key);
+  const trained = c ? c.state === 'done' : (S.sessions || []).some(s => !s.demo && HIST.dayKey(s.at) === key);
+  if (n < 0 || trained) { const dt = new Date(key + 'T12:00'); return openHistory({ y: dt.getFullYear(), m: dt.getMonth() }, key); }
+  if (c?.state === 'plan' && c.index >= 0) return showDay(c.index);
+  const nx = tcalCells.find(x => x.n > n && x.state === 'plan');
+  closeSheet();
+  toast(nx ? `Rest day. Next: ${nx.split} on ${tcalDate(nx.at, { weekday: 'long', day: 'numeric', month: 'short' })}.` : 'Rest day.');
+}
+function trainedKeys() { return new Set([...(S.sessions || []).filter(s => !s.demo).map(s => HIST.dayKey(s.at)), ...(S.program?.log || []).map(l => HIST.dayKey(l.at))]); }
+function renderTrainPicker() {
+  const today = HIST.dayKey(Date.now()), max = HIST.dayKey(Date.now() + 7 * 864e5);
+  openSheet(`<div class="stack" style="gap:12px"><div><span class="eyebrow">Training calendar</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">Pick a day</h2>
+    <p class="muted small" style="margin:4px 0 0">Dotted days have training logged. Tap the month to see the whole year.</p></div>
+    <div id="cpBox">${CP.render(cpState, { today, marks: trainedKeys(), max, markLabel: 'trained' })}</div></div>`);
+}
+$('#trainCal')?.addEventListener('click', e => {
+  if (e.target.closest('[data-tcalpick]')) { cpState = CP.start(null); return renderTrainPicker(); }
+  const b = e.target.closest('[data-tcal]'); if (!b) return;
+  const c = tcalCells.find(x => x.n === +b.dataset.tcal); if (c) openTrainDay(c.key);
+});
+$('#rsheetBody').addEventListener('click', e => {
+  if (!cpState || !e.target.closest('#cpBox')) return;
+  const r = CP.tap(cpState, e.target); if (!r) return;
+  if (r.pick) { cpState = null; return openTrainDay(r.pick); }
+  cpState = r.state; $('#cpBox').innerHTML = CP.render(cpState, { today: HIST.dayKey(Date.now()), marks: trainedKeys(), max: HIST.dayKey(Date.now() + 7 * 864e5), markLabel: 'trained' });
+});
 function renderHero() {
+  try { renderTrainCal(); } catch (e) { console.warn('train calendar', e); }
   const p = activeProgram(), box = $('#progHero');
   if (!p) {
     const recId = homeProgram(S.profile.trainPlace) || (S.profile.goal ? pickProgram(S.profile.goal) : null), rec = recId && programById(recId);
@@ -2806,6 +2869,8 @@ function renderHero() {
   const d = programDay(), done = weekDone(), mw = Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1);
   const items = d.day.items, mins = warm.dayMinutes(items, warmCount(items));
   const fresh = HIST.freshest(p.plan, HIST.recovery(S.sessions, LIB), LIB, { skip: done }); // the session whose main muscles are most rested
+  // Each session's date (QK, 2026-12-05: "the dates should be visible"): done this week, else when it is next planned.
+  const wk0 = HIST.weekStart(Date.now()), dayWhen = i => { const past = tcalCells.filter(c => c.state === 'done' && c.index === i && c.at >= wk0).pop(); if (past) return `${tcalDate(past.at)} · done`; const nx = tcalCells.find(c => c.state === 'plan' && c.index === i); return nx ? tcalDate(nx.at) : ''; };
   // Training shows the programme as one line (Everfit-style, QK 2026-12-04); a tap opens the full week.
   box.innerHTML = `<button type="button" class="prog-line" id="progLine" aria-label="Your programme: ${esc(p.name)}. Opens the full week.">
     <span><span class="eyebrow">Your programme · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}</span><b id="heroName">${esc(p.name)}</b>
@@ -2818,7 +2883,7 @@ function renderHero() {
     <div class="wk-row"><span class="wk-dots" aria-hidden="true">${Array.from({ length: p.days }, (_, i) => `<i class="${i < done.length ? 'on' : ''}"></i>`).join('')}</span><span class="small">${done.length} of ${p.days} sessions this week</span></div>
     ${d.doneToday ? '<button class="cta" type="button" data-dayreview>See or change today\'s workout</button>' : `<button class="cta" type="button" data-daystart="${d.index}">Start ${esc(d.day.name)}</button>`}
     <div class="hero-next"><span class="eyebrow">${d.doneToday ? 'Done today ✓' : 'Today'}</span><b>${esc(d.day.name)}</b><span class="muted small">${esc(d.day.focus)} · ${items.length} exercises · about ${mins} min</span></div>
-    <div class="hero-days">${p.plan.map((dd, i) => `<button type="button" class="hero-day ${i === d.index && !d.doneToday ? 'next' : ''}" data-pday="${i}"><span class="n">${i + 1}</span><span><b>${esc(dd.name)}</b><span class="muted small">${esc(dd.focus)}</span>${i === fresh && !done.includes(i) ? '<span class="fresh">Most rested</span>' : ''}</span><span class="tag">${done.includes(i) ? '✓' : i === d.index && !d.doneToday ? 'Next' : `${warm.dayMinutes(dd.items, warmCount(dd.items))} min`}</span></button>`).join('')}</div>
+    <div class="hero-days">${p.plan.map((dd, i) => `<button type="button" class="hero-day ${i === d.index && !d.doneToday ? 'next' : ''}" data-pday="${i}"><span class="n">${i + 1}</span><span>${dayWhen(i) ? `<span class="hero-when">${esc(dayWhen(i))}</span>` : ''}<b>${esc(dd.name)}</b><span class="muted small">${esc(dd.focus)}</span>${i === fresh && !done.includes(i) ? '<span class="fresh">Most rested</span>' : ''}</span><span class="tag">${done.includes(i) ? '✓' : i === d.index && !d.doneToday ? 'Next' : `${warm.dayMinutes(dd.items, warmCount(dd.items))} min`}</span></button>`).join('')}</div>
     ${p.athlete ? `<button class="ghost" type="button" data-prog="${p.id}">Season and tests</button>` : ''}</div>`;
   renderDaysNews(); renderHistLine();
   $('#progLine').onclick = () => openSheet(heroWeek); // sessions and "Season and tests" are handled on #rsheetBody below
@@ -2834,7 +2899,8 @@ function showDay(i) {
     const sets = S.sessions.filter(x => x.ex === it[0] && !x.demo && dayOf(x.at) === dayOf(hit.at));
     return sets.length ? `<li>${esc(LIB[it[0]]?.name || it[0])} <span>${sets.map(x => x.kg ? `${prog.fmtW(x.kg, unit())} × ${x.reps}` : `${x.reps} reps`).join(', ')}</span></li>` : '';
   }).join('') : '';
-  const when = hit ? (today ? 'Done today ✓' : `Done ${new Date(hit.at).toLocaleDateString('en-GB', { weekday: 'long' })} ✓`) : i === d.index && !d.doneToday ? 'Today' : '';
+  const nx = tcalCells.find(c => c.state === 'plan' && c.index === i && c.n > 0);
+  const when = hit ? (today ? 'Done today ✓' : `Done ${tcalDate(hit.at, { weekday: 'short', day: 'numeric', month: 'short' })} ✓`) : i === d.index && !d.doneToday ? 'Today' : nx ? `Planned ${tcalDate(nx.at)}` : '';
   const actions = today
     ? '<button class="cta" type="button" data-dayreview>See or change your sets</button>'
     : `<button class="cta" type="button" data-daystart="${i}">${hit ? 'Do it again today' : 'Start this workout'}</button>`;
@@ -4743,7 +4809,8 @@ function quickLog(k) {
   const sc = programScheme(k), r = cls ? rxFor(k) : null, bw = !cls ? personal.bwTarget(S.sessions, k, sc) : null;
   const first = cls && !S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && new Date(s.at).toDateString() !== todayKey());
   // Later sets today: the weight just used (or QK's calibrated one) and the day's rep target, not next session's.
-  const today = S.sessions.filter(s => s.ex === k && !s.demo && new Date(s.at).toDateString() === todayKey()), last = today[today.length - 1];
+  // Warm-ups left out: the next set follows the last working set, not a lighter warm-up.
+  const today = S.sessions.filter(s => s.ex === k && !s.demo && s.type !== 'W' && new Date(s.at).toDateString() === todayKey()), last = today[today.length - 1];
   const o = S.prog?.override?.[k], kgToday = last?.kg ? (o && o.at > last.at ? o.kg : last.kg) : null;
   const target = sc?.lo ?? last?.target ?? r?.reps ?? 8;
   const hist = S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo);

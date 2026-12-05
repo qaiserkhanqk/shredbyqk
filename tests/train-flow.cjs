@@ -149,8 +149,47 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await tap('#nextBtn');
   check('…and the plan says why: deload week, fewer sets', /Deload week, the last week of the month: fewer sets/.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 400));
   await tap('#rsheetBack');
+  // Day calendar on top of Training (QK, 2026-12-05): 21 days, today selected, trained days ticked, splits shown.
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.plan = { ...(S.plan || {}), days: [1, 2, 3, 4, 5, 6, 0] }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
+  check('day calendar sits on top of Training, above the programme', await vis('#trainCal') && await p.evaluate(() => { const c = document.querySelector('#trainCal'), h = document.querySelector('#progHero'); return !!(c.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+  check('…21 days: two weeks back, today, one week ahead', (await p.$$('#trainCal .tcal-d')).length === 21, (await p.$$('#trainCal .tcal-d')).length);
+  check('…today is selected and in view', await p.evaluate(() => { const t = document.querySelector('#trainCal .tcal-d.sel'), s = document.querySelector('#trainCal .tcal-strip'); if (!t || t.dataset.tcal !== '0' || !/Today/.test(t.innerText)) return false; const a = t.getBoundingClientRect(), b = s.getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }));
+  check('…the date shows on every day', await p.evaluate(() => [...document.querySelectorAll('#trainCal .tcal-n')].every(n => /^\d{1,2}$/.test(n.textContent))));
+  check('…a trained day is ticked', (await p.$$('#trainCal .tcal-d.done')).length >= 1 && /✓/.test(await text('#trainCal .tcal-d.done')), await text('#trainCal'));
+  const splits = await p.evaluate(() => [...document.querySelectorAll('#trainCal .tcal-d.plan .tcal-s')].map(x => x.textContent));
+  check('…coming training days show the split planned (Squat, Bench, Deadlift, Press)', splits.length >= 4 && splits.every(x => /Squat|Bench|Deadlift|Press/.test(x)), splits.join(','));
+  await shot('training-calendar');
+  await tap('#progLine');
+  const whens = await p.evaluate(() => [...document.querySelectorAll('#rsheet .hero-when')].map(x => x.textContent));
+  check('…the week\'s sessions carry their dates', whens.length >= 2 && whens.every(x => /\b\d{1,2} [A-Z][a-z]{2}\b/.test(x)), whens.join(' | '));
+  await tap('#rsheetBack');
+  await tap('#trainCal .tcal-d.done');
+  check('…tapping a trained day opens that day in History, with its sets', await vis('#rsheet #histDayBox') && (await p.$$('#rsheetBody .hist-day li')).length >= 1 && (await p.$$('#rsheetBody .cal-d.sel')).length === 1, (await text('#rsheetBody')).slice(-200));
+  await tap('#rsheetBack');
+  await tap('#trainCal .tcal-d.plan.fut');
+  check('…tapping a coming day shows its planned session and date', await vis('#rsheet .prog-day') && /Planned [a-z]{3} \d{1,2} [a-z]{3}/i.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 200));
+  await tap('#rsheetBack');
+  // Months back (QK, 2026-12-05: "if I want to go to 3 months back… it should have that yearly calendar as well").
+  await p.evaluate(() => { const S = window.__shred.S, t = new Date(); t.setMonth(t.getMonth() - 3); t.setDate(10); t.setHours(18, 0, 0, 0);
+    for (let i = 0; i < 3; i++) S.sessions.push({ ex: 'benchPress', name: 'Bench Press', at: t.getTime() + i * 6e4, kg: 60, reps: 8, manual: true }); });
+  const old3 = await p.evaluate(() => { const t = new Date(); t.setMonth(t.getMonth() - 3); t.setDate(10); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-10`; });
+  await tap('#trainCal [data-tcalpick]');
+  check('the month title opens a month calendar with today marked', await vis('#rsheet #cpBox .cp-grid') && (await p.$$('#rsheetBody .cp-d.now')).length === 1);
+  for (let i = 0; i < 3; i++) await tap('#rsheetBody [data-cpnav="-1"]');
+  check('…‹ three times goes back three months, and the trained day there is dotted', (await p.$$(`#rsheetBody .cp-d.on[data-cpday="${old3}"]`)).length === 1, await text('#cpBox'));
+  await tap('#rsheetBody [data-cpview="year"]');
+  check('…the title shows the whole year: 12 small months', (await p.$$('#rsheetBody .cp-mini')).length === 12);
+  await tap(`#rsheetBody [data-cpmonth="${+old3.slice(0, 4)}-${+old3.slice(5, 7) - 1}"]`);
+  await tap(`#rsheetBody [data-cpday="${old3}"]`);
+  check('…picking that day opens it in History with its sets', await vis('#rsheet #histDayBox') && /Bench Press/.test(await text('#histDayBox')), (await text('#rsheetBody')).slice(-200));
+  await tap('#rsheetBack');
+  await p.evaluate(() => { const S = window.__shred.S; S.sessions = S.sessions.filter(x => !(x.ex === 'benchPress' && x.manual)); });
+  const before = (await p.$$('#trainCal .tcal-d')).length;
+  await p.$eval('#trainCal .tcal-strip', s => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(250);
+  check('swiping the strip to its start loads two more weeks', (await p.$$('#trainCal .tcal-d')).length === before + 14, `${before} → ${(await p.$$('#trainCal .tcal-d')).length}`);
   // History: calendar with trained days, sets per muscle this week, one day's sets.
-  check('History line shows on Training once something is logged', await vis('#histLine'), await text('#histLine'));
+  check('History line shows on Training once something is logged', await vis('#histLine') && /muscles hit this week/.test(await text('#histLine')), await text('#histLine'));
   await tap('#histLine');
   check('…opens sets per muscle (all groups) and a month calendar', (await p.$$('#rsheetBody .mb-row')).length === 11 && (await p.$$('#rsheetBody .cal-d')).length >= 28);
   check('…trained days carry a dot', (await p.$$('#rsheetBody .cal-d.on')).length >= 1);
@@ -164,6 +203,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // Warm-up suggestion before a heavy barbell lift: back squat, 100 kg × 5 last time.
   await p.evaluate(() => { const S = window.__shred.S, t = Date.now() - 3 * 864e5; S.sessions = S.sessions.filter(x => x.ex !== 'squat');
     for (let i = 0; i < 3; i++) S.sessions.push({ ex: 'squat', name: 'Back Squat', at: t + i * 6e4, kg: 100, reps: 5, rir: 2.5, manual: true });
+    // …after about 12 weeks off, so the app's own plan would be a lighter "welcome back" weight: the 100 kg set by hand
+    // must hold for the whole workout, even once a warm-up set is logged (bug fixed 2026-12-05).
+    S.sessions.push({ ex: 'squat', name: 'Back Squat', at: Date.now() - 90 * 864e5, kg: 100, reps: 5, rir: 2.5, manual: true, old: true });
     (S.prog ||= {}).override = { squat: { kg: 100, at: Date.now() } }; window.__shred.openWorkLog(['squat']); });
   await p.waitForTimeout(500);
   const sq = '[data-wlex="squat"]';
@@ -178,7 +220,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await tap(`${sq} .wl-row[data-wln="4"] [data-wltick]`);
   await p.$eval(sq, e => e.scrollIntoView()); await shot('warmup-added');
   check('…the first working set after warm-ups keeps 100 kg (not the warm-up weight)', await rowKg(5) === '100', await rowKg(5));
+  check('…and that working set was logged at 100 kg', await p.evaluate(() => { const d = new Date(); d.setHours(0, 0, 0, 0); const w = window.__shred.S.sessions.filter(x => x.ex === 'squat' && x.at >= d.getTime() && x.type !== 'W'); return w.length === 1 && w[0].kg === 100; }));
   check('…and the working set stays in its own row while warm-ups 2 and 3 wait', await p.evaluate(s => { const r = n => document.querySelector(`${s} .wl-row[data-wln="${n}"]`); return !r(2).classList.contains('done') && !r(3).classList.contains('done') && r(4).classList.contains('done') && r(2).querySelector('.wl-type').textContent === 'W'; }, sq));
+  await p.evaluate(() => { const S = window.__shred.S; S.sessions = S.sessions.filter(x => !(x.ex === 'squat' && x.old)); });
   await tap('#wlBack');
   // Progress photos: add one, it shows; a second pose starts empty.
   // How each muscle felt changes the sets: "Easy" twice on today's first muscle → +2 sets on its first exercise.
