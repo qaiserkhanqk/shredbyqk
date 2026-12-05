@@ -2075,3 +2075,6 @@ body::before { background: transparent; }
 .supp-totals { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); }
 .supp-totals .over { color: var(--warn); }
 #suppAddFold .supp-add { margin-top: 8px; }
+
+/* The event as a budget inside Today's food (2026-12-05) */
+.out-inline { padding: 8px 10px; border-radius: var(--r-md); background: var(--surface-2); }

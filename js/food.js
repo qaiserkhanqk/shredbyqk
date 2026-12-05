@@ -766,7 +766,7 @@ export function renderFood() {
   $('#foodDayNav').innerHTML = `<button type="button" class="iconbtn" data-day="1" ${viewDays >= CAL_MAX_BACK ? 'disabled' : ''} aria-label="Day before">‹</button><button type="button" class="iconbtn" data-day="-1" ${viewDays <= -CAL_AHEAD ? 'disabled' : ''} aria-label="Next day">›</button>`;
   // "Anything else?" after the meal just logged (today, within 3 hours): what photos and memory miss most.
   const lastMeal = today && L.length && Date.now() - L[L.length - 1].at < 3 * 3600e3 ? L[L.length - 1].meal : null;
-  const plan = today ? F().plan : null;
+  const plan = today ? dayPlan() : null;
   if (viewDays < 0) $('#foodLog').innerHTML = futureLog(t);
   else $('#foodLog').innerHTML = meals.map(m => {
     const its = L.filter(e => e.meal === m), k = its.reduce((s, e) => s + e.kcal, 0);
@@ -816,25 +816,27 @@ function planCoveredBy(meal, L, plan) {
   return pk && k >= pk / 2 ? next : null;
 }
 function plannedRow(mi, inline = false) {
-  const m = F().plan.meals[mi], o = m.options[0]; if (!o) return '';
+  const m = dayPlan().meals[mi], od = outToday();
+  if (m?.out && od) return `<div class="planned inline out-inline" data-outmeal><span class="small"><b>${esc(OUT_WORD[od.kind] || 'Meal out')} · up to ${fmt(od.budget.kcal)} kcal</b>. Aim for about ${od.budget.protein} g protein there, and log what you ate afterwards.</span></div>`;
+  const o = m?.options?.[0]; if (!o) return '';
   return `<div class="planned${inline ? ' inline' : ''}">${inline ? '<span class="small muted">From your plan</span>' : ''}${plannedHTML({ m, mi, o })}</div>`;
 }
 function plannedRows(shownMeals) {
-  const plan = F().plan; if (!plan?.meals?.length) return '';
-  const rows = plan.meals.map((m, mi) => ({ m, mi, o: m.options[0] })).filter(x => x.o && !shownMeals.includes(x.m.name));
+  const plan = dayPlan(); if (!plan?.meals?.length) return '';
+  const rows = plan.meals.map((m, mi) => ({ m, mi, o: m.options?.[0] })).filter(x => x.o && !x.m.out && !shownMeals.includes(x.m.name));
   if (!rows.length) return '';
   return `<div class="planned"><span class="eyebrow">Your plan · still to eat today</span>${rows.map(plannedHTML).join('')}</div>`;
 }
 function plannedHTML({ m, mi, o }) {
   return `
     <div class="planned-row"><div class="planned-what"><div class="planned-head"><span class="eyebrow">${esc(tr(m.name))}</span><b>${esc(o.title)}</b><span class="data small">${fmt(o.total.kcal)} kcal · P ${r0(o.total.protein)}</span></div><ul class="small">${o.items.map(i => `<li>${esc(i.amountLabel)} ${esc(i.name)}</li>`).join('')}</ul></div>
-      <div class="planned-btns"><button type="button" class="ghost" data-planate="${mi}">Ate it</button><button type="button" class="linkbtn" data-planswap="${mi}">Swap</button></div></div>
+      <div class="planned-btns"><button type="button" class="ghost" data-planate="${mi}">Ate it</button>${outToday() ? '' : `<button type="button" class="linkbtn" data-planswap="${mi}">Swap</button>`}</div></div>
     ${swapOpen === mi ? `<div class="swap-list">${swapCache.length ? swapCache.map((c, k) => `<button type="button" class="swap-opt" data-planpick="${mi}|${k}"><b>${esc(c.title)}</b><span class="muted small">${fmt(c.total.kcal)} kcal · P ${r0(c.total.protein)} · ${c.items.map(i => esc(i.name)).slice(0, 3).join(', ')}</span></button>`).join('') : '<p class="muted small" style="margin:0">No swap with the same calories and protein right now. Tap <b>Change answers</b> on your plan to add foods you like.</p>'}</div>` : ''}`;
 }
 function onPlannedClick(e) {
   const a = e.target.closest('[data-planate]'), sw = e.target.closest('[data-planswap]'), pk = e.target.closest('[data-planpick]');
   if (!a && !sw && !pk) return false;
-  const plan = F().plan;
+  const plan = dayPlan();
   if (a) { const m = plan.meals[+a.dataset.planate], o = m.options[0]; o.items.forEach(it => addEntry(it.ref, it.opts, 'plan', { name: it.name, meal: m.name })); remember({ t: 'pick', meal: m.name, title: o.title }); swapOpen = null; ctx.persist(); renderFood(); ctx.toast(`${o.title} logged`); return true; }
   if (sw) { const mi = +sw.dataset.planswap; if (swapOpen === mi) { swapOpen = null; } else { swapOpen = mi; swapCache = planSwaps(mi); } renderFood(); return true; }
   const [mi, k] = pk.dataset.planpick.split('|').map(Number), m = plan.meals[mi], from = m.options[0], to = swapCache[k];
@@ -1509,7 +1511,7 @@ function applyLang() {
 const planHash = t => t ? `${t.kcal}|${t.protein}|${t.carbs}|${t.fat}` : '';
 function renderPlan() {
   const box = $('#foodPlan'), t = N.targets(ctx.S.profile), plan = F().plan;
-  { const card = box.closest('.plan-card'), top = $('#foodCal') || $('#foodToday'), home = $('#foodOut'); // above the day calendar, which stays with the calories card
+  { const card = box.closest('.plan-card'), top = $('#foodCal') || $('#foodToday'), home = $('#foodTags'); // above the day calendar, which stays with the calories card
     if (card && top && home) { if (!plan) { if (card.nextElementSibling !== top) top.before(card); } else if (home.nextElementSibling !== card) home.after(card); } }
   if (!t) { box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="muted small" style="margin:0">Set <b>Your targets</b> and QK builds your plan.</p>`; return; }
   // No plan yet: one line and a button; the long form opens when they ask for it (QK, 2026-11-30: "too much").
@@ -1962,6 +1964,11 @@ async function openShared() {
 
 /* ---------- Eating out and weekends (js/eatout.js) ---------- */
 const eventsOn = day => (F().events || []).filter(e => e.day === day);
+// QK's phone (2026-12-05): a wedding day showed the plan in Today's food, the wedding card's own plan, and the diet plan
+// card. Now Today's food carries the day's plan (lighter meals, the event as a budget) and the wedding card is one line.
+const outToday = () => (viewDays === 0 ? outDayPlan() : null);
+const dayPlan = () => outToday()?.plan || F().plan;
+const OUT_WORD = { wedding: 'Wedding', dawat: 'Dawat', buffet: 'Buffet', bbq: 'BBQ', meeting: 'Work meal', restaurant: 'Meal out' };
 /** Today's reshaped plan when a meal out is planned: lighter meals before it, a budget for it. Cached for the day. */
 function outDayPlan(day = OUT.dayKey(Date.now())) {
   const ev = eventsOn(day)[0], t = N.targets(ctx.S.profile); if (!ev || !t) return null;
@@ -1976,14 +1983,10 @@ function renderOutDay() {
   const od = viewDays === 0 ? outDayPlan() : null; box.hidden = !od; if (!od) return;
   const b = od.budget, word = { wedding: 'a wedding', dawat: 'a dawat', buffet: 'a buffet', bbq: 'a BBQ', meeting: 'a meeting', restaurant: 'a meal out' }[od.kind] || 'a meal out';
   box.innerHTML = `<div class="card-head"><div><span class="eyebrow">Today</span><b style="display:block">${esc(word[0].toUpperCase() + word.slice(1))} for ${esc(od.meal)}</b></div><button type="button" class="linkbtn" data-outcancel>Not going</button></div>
-    <p class="small" style="margin:0">Your other meals are lighter today, so <b>${fmt(b.kcal)} kcal</b> are saved for it. Same calories and protein for the day. Aim for about ${b.protein} g protein there.</p>
-    <p class="muted small" style="margin:0">${esc(b.tip)}</p>
-    ${od.plan.meals.map((m, mi) => m.out ? `<div class="plan-meal out-meal"><div class="meal-head"><span class="eyebrow">${esc(m.name)} · out</span><span class="data small">up to ${fmt(m.target.kcal)} kcal</span></div><p class="muted small" style="margin:0">Log what you ate afterwards: tell ${esc(ctx.botName?.() || 'Muhammad')} or search it.</p></div>`
-      : `<div class="plan-meal"><div class="meal-head"><span class="eyebrow">${esc(m.name)}</span><span class="data small">${fmt(m.target.kcal)} kcal</span></div>${m.options[0] ? `<div class="plan-opt"><div class="row"><b>${esc(m.options[0].title)}</b><span class="data small">${fmt(m.options[0].total.kcal)} kcal · P ${r0(m.options[0].total.protein)}</span></div>
-        <ul>${m.options[0].items.map(it => `<li><span>${esc(it.name)}</span><span class="data">${esc(it.amountLabel)}</span></li>`).join('')}</ul><button type="button" class="ghost" data-outate="${mi}">I ate this</button></div>` : ''}</div>`).join('')}`;
+    <p class="small" style="margin:0">Your other meals are lighter today, so <b>${fmt(b.kcal)} kcal</b> are saved for it. Today's meals below are already adjusted.</p>
+    <p class="muted small" style="margin:0">${esc(b.tip)}</p>`;
   box.onclick = e => {
-    const ate = e.target.closest('[data-outate]'), no = e.target.closest('[data-outcancel]');
-    if (ate) { const m = od.plan.meals[+ate.dataset.outate], o = m.options[0]; o.items.forEach(it => addEntry(it.ref, it.opts, 'plan', { name: it.name, meal: m.name })); ctx.persist(); renderFood(); ctx.toast(`${o.title} logged`); }
+    const no = e.target.closest('[data-outcancel]');
     if (no) { F().events = (F().events || []).filter(x => x.day !== od.day); F().outDay = null; ctx.persist(); renderFood(); ctx.toast('Back to your usual plan for today'); }
   };
 }

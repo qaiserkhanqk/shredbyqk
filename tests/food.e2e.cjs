@@ -349,7 +349,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodPlan [data-pdiet=nobeef]'); await p.click('#foodPlan [data-pmeals="3"]'); await p.click('#foodPlan [data-plan=make]'); await p.waitForTimeout(300);
   { const fp = await p.textContent('#foodPlan');
     check('plan made: no "All meal options" list; the meals are in Today\'s food', !/All meal options/.test(fp) && !(await p.$('#foodPlan .plan-meal')) && /Today's food/.test(fp), fp.slice(0, 200));
-    check('plan made: the card moves below Today\'s food', await p.evaluate(() => document.querySelector('#foodPlan').closest('.plan-card').previousElementSibling?.id === 'foodOut'));
+    check('plan made: the card moves below Today\'s food', await p.evaluate(() => document.querySelector('#foodPlan').closest('.plan-card').previousElementSibling?.id === 'foodTags'));
     check('plan made: 3 meals, no beef', await p.evaluate(() => { const pl = window.__shred.S.food.plan; return pl.meals.length === 3 && !JSON.stringify(pl).includes('Beef'); })); }
   // 2026-11-28 food memory: plan meals wait in the diary; Swap gives same-macro meals; the memory card learns.
   { const diary = await p.textContent('#foodLog');
@@ -604,6 +604,18 @@ const num = s => +String(s).replace(/[^\d]/g, '');
       check('an event saved without extra calories: no NaN on the calendar', !/NaN/.test(r.old), r.old.slice(0, 120));
       check('Muhammad "Shadi tomorrow": +700 kcal, labelled Shaadi, for tomorrow', r.ev?.extra === 700 && r.ev.label === 'Shaadi' && r.said.dayKcal > 0, JSON.stringify(r.ev));
       check('…the calendar shows tomorrow\'s bigger number and the Shaadi, and no NaN anywhere', !/NaN/.test(r.cal) && /Shaadi/.test(r.tom) && /kcal planned/.test(r.tom), r.tom); }
+    // QK's phone (2026-12-05): a wedding today showed three plans (Today's food, the wedding card, the diet plan card). Now one.
+    { const r = await p.evaluate(async () => { const F = await import('/js/food.js'), S = window.__shred.S, t = new Date(), k = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+        window.__evLog = S.food.log; const d0 = new Date(); d0.setHours(0, 0, 0, 0); S.food.log = S.food.log.filter(e => e.at < d0.getTime());
+        S.food.events = [{ day: k, meal: 'dinner', kind: 'wedding', extra: 700, label: 'Shaadi' }]; S.food.outDay = null; F.renderFood();
+        const out = document.querySelector('#foodOut'), log = document.querySelector('#foodLog');
+        return { shown: !out.hidden, outMeals: out.querySelectorAll('.plan-meal, [data-outate]').length, cardMeals: document.querySelectorAll('.plan-card .plan-meal').length,
+          inline: log.querySelector('[data-outmeal]')?.textContent || '', swaps: log.querySelectorAll('[data-planswap]').length, ate: log.querySelectorAll('[data-planate]').length,
+          before: out.nextElementSibling?.querySelector('#foodLog') ? true : false, text: out.textContent }; });
+      check('wedding today: one short card above Today\'s food, with no meal list of its own', r.shown && r.outMeals === 0 && r.before && /Not going/.test(r.text), JSON.stringify(r));
+      check('…Today\'s food carries the day\'s lighter meals, and dinner shows "Wedding · up to N kcal"', /Wedding · up to [\d,]+ kcal/.test(r.inline) && r.ate >= 1, r.inline);
+      check('…no second plan in the diet plan card, and no Swap on the reshaped day', r.cardMeals === 0 && r.swaps === 0, JSON.stringify(r));
+      await p.evaluate(() => { const S = window.__shred.S; S.food.log = window.__evLog; S.food.outDay = null; }); }
     await p.evaluate(async () => { window.__shred.S.food.events = []; (await import('/js/food.js')).renderFood(); }); }
   { // Pace of loss and bigger-meal days (QK, 2026-12-05)
     const kcalNow = () => p.evaluate(async () => (await import('/js/nutrition.js')).targets(window.__shred.S.profile)?.kcal);
