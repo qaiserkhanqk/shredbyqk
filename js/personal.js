@@ -3,6 +3,7 @@
 import { liftClass, e1rm } from './progression.js';
 import { alternatives } from './refresh.js';
 import { dayMinutes } from './warmup.js';
+import { setupEquip } from './setups.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const primary = (lib, id) => lib[id]?.muscles?.[0] || 'Other';
@@ -311,11 +312,12 @@ export function lightWeekOffer(sessions = [], checks = [], { now = Date.now() } 
 
 // ---------- 13. Travel ----------
 export const TRAVEL = { none: { label: 'No equipment', equip: [] }, hotel: { label: 'Hotel gym', equip: ['dumbbells', 'machines', 'cable', 'bench', 'cardio'] } };
-/** Equipment in use now: travel kit while travelling (ends by itself), else the client's gym. `null` = full gym. */
+/** Equipment in use now: travel kit while travelling (ends by itself), else the setup picked (Home / Travel), else
+ *  the client's gym. `null` = full gym. */
 export function equipNow(profile = {}, { now = Date.now() } = {}) {
   const t = profile.travel;
   if (t && now < t.until) return t.kind === 'none' ? ['none'] : TRAVEL[t.kind]?.equip || profile.equip;
-  return profile.equip;
+  return setupEquip(profile) ?? profile.equip; // Home / Travel setup picked for today (js/setups.js); Gym = profile.equip
 }
 
 // ---------- 14. Ramadan ----------

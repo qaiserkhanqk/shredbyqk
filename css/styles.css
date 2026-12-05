@@ -1902,3 +1902,10 @@ body::before { background: transparent; }
 .wl-joint { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border-left: 3px solid var(--line); }
 .wl-joint .linkbtn { margin-right: 10px; }
 .wl-joint .jnote { flex-basis: 100%; }
+
+/* Equipment setups: Gym / Home / Travel (2026-12-05) */
+.setup-row { display: grid; gap: 6px; margin-bottom: 12px; }
+.setup-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.setup-items { display: flex; flex-wrap: wrap; gap: 8px; }
+.setup-items button { font: 600 .85rem var(--f-body); padding: 8px 12px; min-height: 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
+.setup-items button.on { background: var(--text); color: var(--bg); border-color: var(--text); }

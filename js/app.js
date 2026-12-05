@@ -4,6 +4,7 @@ import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLan
 import * as personal from './personal.js';
 import * as WL from './worklog.js';
 import * as JF from './jointflag.js';
+import * as SU from './setups.js';
 import * as CARDIO from './cardio.js';
 import * as memory from './memory.js';
 import * as care from './care.js';
@@ -589,7 +590,7 @@ function adjustKg(id, kg, cls) {
   const back = memory.returningAreas(S.profile);
   if (back.length && personal.hurts(LIB, id, back)) { k *= 0.8; notes.push('Back after your sore spot: 80% for two weeks, then the app builds up again.'); }
   k = prog.roundLoad(k, cls, unit(), !!S.profile.micro);
-  const cap = personal.capLoad(LIB, id, k, S.profile.maxKg);
+  const cap = personal.capLoad(LIB, id, k, SU.maxKgFor(S.profile)); // heaviest dumbbells of today's setup
   if (cap) { k = cap.kg; notes.push(cap.note); }
   return { kg: k, changed: Math.abs(k - kg) > 0.01, note: notes.join(' ') };
 }
@@ -2857,8 +2858,53 @@ $('#rsheetBody').addEventListener('click', e => {
   if (r.pick) { cpState = null; return openTrainDay(r.pick); }
   cpState = r.state; $('#cpBox').innerHTML = CP.render(cpState, { today: HIST.dayKey(Date.now()), marks: trainedKeys(), max: HIST.dayKey(Date.now() + 7 * 864e5), markLabel: 'trained' });
 });
+/* ---------- Equipment setups: Gym / Home / Travel (js/setups.js) ---------- */
+function renderSetupRow() {
+  const box = $('#setupRow'); if (!box) return;
+  if (!activeProgram()) { box.hidden = true; return; }
+  try { dayItems(); } catch {} // fills personalNote for today
+  const k = SU.setupKey(S.profile), n = (personalNote.swaps || []).filter(x => x.why === 'equipment').length;
+  box.hidden = false;
+  box.innerHTML = `<div class="setup-head"><span class="eyebrow">Training at</span><button type="button" class="linkbtn" data-setupedit="${k}">Edit equipment</button></div>
+    <div class="seg" role="group" aria-label="Where you train today">${SU.SETUPS.map(x => `<button type="button" data-setup="${x.key}" class="${x.key === k ? 'on' : ''}" aria-pressed="${x.key === k}">${x.label}</button>`).join('')}</div>
+    <p class="muted small" id="setupSum" style="margin:0">${esc(SU.summary(S.profile, k))}${k !== 'gym' && n ? ` · ${n} exercise${n === 1 ? '' : 's'} swapped for this equipment, same muscles` : ''}</p>`;
+}
+function setSetup(k) {
+  S.profile.setup = k; persist(); renderToday(); renderPrograms();
+  try { renderClasses(); renderHome(); } catch (e) { console.warn('setup redraw', e); }
+  const n = (personalNote.swaps || []).filter(x => x.why === 'equipment').length;
+  toast(k === 'gym' ? 'Gym: your usual session.' : `${SU.setupLabel(k)}: ${n ? `${n} exercise${n === 1 ? '' : 's'} swapped for what you have, same muscles.` : 'today\'s session fits this equipment.'}`);
+}
+function openSetupEdit(k) {
+  const c = SU.setupOf(S.profile, k);
+  openSheet(`<div class="stack" style="gap:12px"><div><span class="eyebrow">Equipment</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(SU.setupLabel(k))} setup</h2>
+    <p class="muted small" style="margin:4px 0 0">${k === 'gym' ? 'Nothing ticked means a full gym.' : 'Nothing ticked means bodyweight only.'} Exercises that need something missing are swapped for the closest one for the same muscles.</p></div>
+    <div class="setup-items" id="setupItems" data-setupk="${k}">${SU.ITEMS.map(i => `<button type="button" class="${c.equip.includes(i.key) ? 'on' : ''}" data-setupitem="${i.key}" aria-pressed="${c.equip.includes(i.key)}">${esc(i.label)}</button>`).join('')}</div>
+    <label class="field"><span class="small">Heaviest dumbbells (kg, per hand) <span class="muted">optional</span></span><input type="number" inputmode="decimal" min="0" step="0.5" id="setupDb" value="${c.dbMax || ''}" placeholder="e.g. 20"></label>
+    <p class="muted small" id="setupEditSum" style="margin:0">${esc(SU.summary(S.profile, k))}</p></div>`);
+}
+function saveSetupEdit(k, equip, dbMax) {
+  if (k === 'gym') { S.profile.equip = equip; const m = { ...(S.profile.maxKg || {}) }; if (dbMax > 0) m.dumbbells = dbMax; else delete m.dumbbells; S.profile.maxKg = m; }
+  else S.profile.setups = SU.saveSetup(S.profile, k, { equip, dbMax: dbMax > 0 ? dbMax : null });
+  persist(); renderToday(); renderPrograms(); if ($('#setupEditSum')) $('#setupEditSum').textContent = SU.summary(S.profile, k);
+}
+const setupPicked = () => [...document.querySelectorAll('#setupItems .on')].map(x => x.dataset.setupitem);
+$('#setupRow')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-setup]'); if (b) return setSetup(b.dataset.setup);
+  const ed = e.target.closest('[data-setupedit]'); if (ed) openSetupEdit(ed.dataset.setupedit);
+});
+$('#rsheetBody').addEventListener('click', e => {
+  const it = e.target.closest('[data-setupitem]'); if (!it) return;
+  const on = !it.classList.contains('on'); it.classList.toggle('on', on); it.setAttribute('aria-pressed', String(on));
+  saveSetupEdit($('#setupItems').dataset.setupk, setupPicked(), parseFloat($('#setupDb').value));
+});
+$('#rsheetBody').addEventListener('change', e => {
+  if (e.target.id !== 'setupDb') return;
+  saveSetupEdit($('#setupItems').dataset.setupk, setupPicked(), parseFloat(e.target.value));
+});
 function renderHero() {
   try { renderTrainCal(); } catch (e) { console.warn('train calendar', e); }
+  try { renderSetupRow(); } catch (e) { console.warn('setup row', e); }
   const p = activeProgram(), box = $('#progHero');
   if (!p) {
     const recId = homeProgram(S.profile.trainPlace) || (S.profile.goal ? pickProgram(S.profile.goal) : null), rec = recId && programById(recId);
@@ -4475,7 +4521,7 @@ function bindPersonal() {
   const trav = () => {
     const t = p.travel, on = t && Date.now() < t.until;
     $('#pTravel').value = on ? t.kind : '';
-    $('#travelNote').textContent = on ? `Travelling (${personal.TRAVEL[t.kind].label.toLowerCase()}) until ${new Date(t.until).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}. QK switches back to your own gym by itself.` : 'QK switches your workouts to what you\'ll have, then back to your own gym by itself.';
+    $('#travelNote').textContent = on ? `Travelling (${personal.TRAVEL[t.kind].label.toLowerCase()}) until ${new Date(t.until).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}. The app switches back to your own gym by itself.` : 'The app switches your workouts to what you\'ll have, then back to your own gym by itself.';
   };
   const setTravel = () => { const k = $('#pTravel').value; if (k) p.travel = { kind: k, until: Date.now() + +$('#pTravelDays').value * 864e5 }; else delete p.travel; persist(); trav(); renderToday(); renderClasses(); renderHome(); };
   $('#pTravel').onchange = setTravel; $('#pTravelDays').onchange = () => { if ($('#pTravel').value) setTravel(); };
@@ -4541,7 +4587,7 @@ function renderPersonalNotes() {
   box.hidden = !r;
   if (r) box.innerHTML = `<b>Missed ${r.missedDays.map(d => WDAY_(d)).join(' and ')}? Nothing is lost.</b><p class="muted small">Today also has the main lifts from ${esc(r.nextName)}: ${r.added.map(id => esc(LIB[id]?.name || id)).join(', ')}. One set lighter each, so it still fits.</p><div class="btn-row"><button class="ghost" type="button" id="rescueOff">Just today's session</button></div>`;
   const travelling = S.profile.travel && Date.now() < S.profile.travel.until;
-  const sw = personalNote.swaps, why = { equipment: travelling ? 'your travel kit' : 'your equipment', pain: 'easy on the sore spot', skipped: 'you skipped it twice', busy: 'machine taken' };
+  const sk = SU.setupKey(S.profile), sw = personalNote.swaps, why = { equipment: travelling ? 'your travel kit' : sk !== 'gym' ? `your ${SU.setupLabel(sk).toLowerCase()} setup` : 'your equipment', pain: 'easy on the sore spot', skipped: 'you skipped it twice', busy: 'machine taken' };
   // Sets changed by how each muscle felt: said in the same "fitted to you" box (js/musclefeel.js).
   const vol = personalNote.vol || [], volTxt = vol.map(v => `${LIB[v.id]?.name}: ${v.to} sets instead of ${v.from} (${v.to > v.from ? `you rated ${v.muscle.toLowerCase()} as easy` : `you rated ${v.muscle.toLowerCase()} as too much`})`);
   $('#swapBox').hidden = !sw.length && !vol.length;
