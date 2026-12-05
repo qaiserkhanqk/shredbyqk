@@ -41,8 +41,9 @@ err = null; try { await c.joinCoach('nope'); } catch (e) { err = e; } check('wro
 const D = 864e5, now = Date.now();
 const S = { profile: { name: 'Sara', goal: 'muscle', weeklyGoal: 4 }, plan: { days: [1, 3] }, program: { id: 'powerPump', block: 2, start: now - 40 * D, blockStart: now - 5 * D, plan: [{ huge: true }] },
   sessions: [{ at: now - 2 * D, ex: 'squat', reps: 8, good: 7, kg: 60, faults: { sq_depth: 1 } }, { at: now - D, ex: 'bench', reps: 5, good: 5, kg: 40, demo: true }, { at: now - 3600e3, ex: 'curl', reps: 10, good: 10, kg: 12 }],
-  checkins: [{ at: now - D, sleepQ: 2 }] };
+  checkins: [{ at: now - D, sleepQ: 2 }], readiness: [0, 1, 2, 3].map(d => ({ at: now - d * D - 60e3, sleepH: 7 })) };
 let mark = await pushAll(c, S, {});
+check('sleep baseline synced (7- and 28-day averages with night counts)', srv.db.profiles.u1.sleep?.avg7 === 7 && srv.db.profiles.u1.sleep.n7 === 4 && srv.db.profiles.u1.sleep.n28 === 4, JSON.stringify(srv.db.profiles.u1.sleep));
 check('pushes real sets only (no demo sets)', srv.db.sessions.length === 2 && srv.db.sessions.every(r => r.ex !== 'bench'));
 check('rows carry numbers only, tied to the user', srv.db.sessions.every(r => r.client_id === 'u1' && !('px' in r) && !('video' in r)) && srv.db.sessions[0].faults.sq_depth === 1);
 check('upsert, so a retry never duplicates', srv.calls.some(x => x.path.startsWith('/rest/v1/sessions?on_conflict=client_id,at,ex') && /merge-duplicates/.test(x.headers.Prefer)));

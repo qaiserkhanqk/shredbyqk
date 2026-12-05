@@ -3,6 +3,7 @@
 import { liftClass, e1rm } from './progression.js';
 import { alternatives } from './refresh.js';
 import { dayMinutes } from './warmup.js';
+import { setupEquip } from './setups.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const primary = (lib, id) => lib[id]?.muscles?.[0] || 'Other';
@@ -29,9 +30,9 @@ export function readiness(a = {}, { restHr, baseHr } = {}) {
   const hrHigh = restHr && baseHr && restHr - baseHr >= 7; // resting HR well above your usual
   if (hrHigh) score -= 1;
   const hr = hrHigh ? ` Your resting heart rate is ${restHr - baseHr} beats above your usual.` : '';
-  if (score <= -4) return { level: 'rest', score, load: 0.9, setDelta: -1, note: `Rough day.${hr} QK made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.` };
+  if (score <= -4) return { level: 'rest', score, load: 0.9, setDelta: -1, note: `Rough day.${hr} The app made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.` };
   if (score <= -2) return { level: 'easy', score, load: 0.95, setDelta: -1, note: `Not your best day.${hr} QK took 5% off every lift and one set off the extras. Main lifts keep all their sets.` };
-  if (score >= 2) return { level: 'ready', score, load: 1, setDelta: 0, note: 'You feel great. Weights as planned: if the last reps fly, QK adds weight next time.' };
+  if (score >= 2) return { level: 'ready', score, load: 1, setDelta: 0, note: 'You feel great. Weights as planned: if the last reps fly, the app adds weight next time.' };
   return { level: 'normal', score, load: 1, setDelta: 0, note: 'Normal day. Weights as planned.' };
 }
 /** Today's items with the readiness adjustment: accessories lose sets (never below 2), main lifts keep theirs. */
@@ -311,11 +312,12 @@ export function lightWeekOffer(sessions = [], checks = [], { now = Date.now() } 
 
 // ---------- 13. Travel ----------
 export const TRAVEL = { none: { label: 'No equipment', equip: [] }, hotel: { label: 'Hotel gym', equip: ['dumbbells', 'machines', 'cable', 'bench', 'cardio'] } };
-/** Equipment in use now: travel kit while travelling (ends by itself), else the client's gym. `null` = full gym. */
+/** Equipment in use now: travel kit while travelling (ends by itself), else the setup picked (Home / Travel), else
+ *  the client's gym. `null` = full gym. */
 export function equipNow(profile = {}, { now = Date.now() } = {}) {
   const t = profile.travel;
   if (t && now < t.until) return t.kind === 'none' ? ['none'] : TRAVEL[t.kind]?.equip || profile.equip;
-  return profile.equip;
+  return setupEquip(profile) ?? profile.equip; // Home / Travel setup picked for today (js/setups.js); Gym = profile.equip
 }
 
 // ---------- 14. Ramadan ----------

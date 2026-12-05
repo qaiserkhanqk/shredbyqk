@@ -37,7 +37,8 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { parseFatSecret } from '../js/fatsecret.js';
 import { catalogue as appCatalogue } from '../js/foodphoto.js';
-import { answer as chatAnswer, speak, voiceOn } from './chat-assistant.mjs';
+import { answer as chatAnswer, speak, voiceOn, rewordSummary } from './chat-assistant.mjs';
+import { TASK as REWORD_TASK } from '../js/summary-reword.js';
 
 // The dish list comes from the app's own code, never from the request: a caller can't add dishes, inject text into
 // the prompt through dish names, or poison the shared cache. Its version is part of every cache key.
@@ -375,9 +376,16 @@ export const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'POST' && req.url.startsWith('/chat')) {
     res.setHeader('content-type', 'application/json');
-    for await (const _ of req); // no body needed
+    let body = ''; for await (const c of req) { body += c; if (body.length > 8000) { res.statusCode = 413; return res.end('{"error":"too big"}'); } }
     const who = await caller(req);
     if (!who) { res.statusCode = 401; return res.end('{"error":"sign in"}'); }
+    // Coach dashboard: reword weekly-summary lines (optional toggle). Checked here and again on the dashboard.
+    let q = {}; try { q = JSON.parse(body || '{}'); } catch { q = {}; }
+    if (q.task === REWORD_TASK) {
+      if (!allow('reword:' + who, Date.now(), 3)) { res.statusCode = 429; return res.end('{"error":"busy"}'); }
+      try { return res.end(JSON.stringify(await rewordSummary(q.lines))); }
+      catch (e) { console.error('reword:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end('{"error":"failed"}'); }
+    }
     if (!allow('chat:' + who, Date.now(), 3)) /* key isn't a bare id, so the limit is 3 × 10 = 30 a minute */ { res.statusCode = 429; return res.end('{"error":"busy"}'); }
     try { const r = await chatAnswer(who); return res.end(JSON.stringify({ ok: true, posted: !!r.posted })); }
     catch (e) { console.error('chat:', e.message); res.statusCode = 502; return res.end('{"error":"failed"}'); }

@@ -9,8 +9,11 @@ import { foodDayRows, foodWeekSummary, placeRows } from './foodsync.js';
 import { careSummary } from './dash.js';
 import { weekScore, weekStart, weekKey } from './leaderboard.js';
 import { allWeights, daysToCheckin, checkinDue } from './adapt.js';
-import { notifyLevel } from './signals.js';
+import { notifyLevel, sleepBaseline } from './signals.js';
 import { allScores, scoreSummary } from './scores.js';
+import { forSync as habitsForSync } from './habits.js';
+import { forSync as painForSync } from './jointflag.js';
+import { LIB as PAIN_LIB } from './library.js';
 
 export class Cloud {
   /** @param o { url, anonKey, fetch, session: { access_token, refresh_token, expires_at, user } | null, onSession } */
@@ -51,6 +54,8 @@ export class Cloud {
   /** Save this phone's push address so check-in reminders reach it while the app is closed. */
   savePush(sub) { const j = sub.toJSON ? sub.toJSON() : sub; return this.upsert('push_subs', [{ client_id: this.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }], 'endpoint'); }
   /** The plan QK edited for me, or null. */
+  /** The habits QK assigned me, or null. */
+  coachHabits() { return this.req(`/rest/v1/coach_habits?client_id=eq.${this.uid}&select=habits,note,updated_at`).then(r => r?.[0] || null); }
   coachPlan() { return this.req(`/rest/v1/coach_plans?client_id=eq.${this.uid}&select=plan,note,updated_at`).then(r => r?.[0] || null); }
   updateMe(fields) { return this.req(`/rest/v1/profiles?id=eq.${this.uid}`, { method: 'PATCH', body: fields, headers: { Prefer: 'return=minimal' } }); }
   upsert(table, rows, conflict) {
@@ -82,6 +87,9 @@ export class Cloud {
   }
   /** Coach: save a client's edited diet plan (they see it next time the app syncs, plus a notification). */
   setPlan(clientId, plan, note = '') { return this.upsert('coach_plans', [{ client_id: clientId, coach_id: this.uid, plan, note, updated_at: new Date().toISOString(), notified_at: null }], 'client_id'); }
+  /** Coach: assign a client's habits (they get them next time the app syncs). */
+  setHabits(clientId, habits, note = '') { return this.upsert('coach_habits', [{ client_id: clientId, coach_id: this.uid, habits, note, updated_at: new Date().toISOString() }], 'client_id'); }
+  habits(ids) { return ids.length ? this.req(`/rest/v1/coach_habits?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   plans(ids) { return ids.length ? this.req(`/rest/v1/coach_plans?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   send(clientId, kind, body) { return this.req('/rest/v1/messages', { method: 'POST', body: { coach_id: this.uid, client_id: clientId, kind, body }, headers: { Prefer: 'return=minimal' } }); }
   /** One message per client (they see it in the app; the push job sends it as a notification within the hour). */
@@ -134,9 +142,10 @@ export async function pushAll(cloud, S, mark = {}) {
   // If the server hasn't got the food tables yet (supabase/schema.sql not re-run), training still syncs.
   let food = null;
   try {
+    // First, so the week (with a check-in note or day-tag patterns, even with no food logged) still goes if a food table is missing.
+    food = foodWeekSummary(S);
     await cloud.upsert('food_days', foodDayRows(uid, S), 'client_id,at');
     await cloud.upsert('places', placeRows(uid, S), 'client_id,name');
-    food = foodWeekSummary(S);
   } catch (e) { console.warn('food sync skipped:', e.message); }
   // The next check-in date (for reminders while the app is closed) and the full diet plan (for QK to edit).
   // Servers set up before these columns existed just skip them.
@@ -152,6 +161,12 @@ export async function pushAll(cloud, S, mark = {}) {
     const reps = Object.values(S.reports || {}).sort((a, b) => (a.week < b.week ? -1 : 1));
     if (reps.length) await cloud.updateMe({ week_report: reps[reps.length - 1], lifetime_kg: Math.round(S.totals?.kg || 0) });
   } catch (e) { console.warn('leaderboard sync skipped:', e.message); }
+  // Habits QK assigned and the last 14 days of ticks. Servers without the habits column just skip this.
+  try { await cloud.updateMe({ habits: habitsForSync(S.habits) }); } catch (e) { console.warn('habits sync skipped:', e.message); }
+  // Joint-pain flags from the end of a workout (last 14 days), for the coach's weekly summary. Own try for older servers.
+  try { await cloud.updateMe({ pain_flags: painForSync(S.jointFlags, PAIN_LIB) }); } catch (e) { console.warn('pain flag sync skipped:', e.message); }
+  // Sleep: 7-day and 28-day averages, so the weekly summary can say "slept less than usual". Own try for older servers.
+  try { await cloud.updateMe({ sleep: sleepBaseline(S) }); } catch (e) { console.warn('sleep sync skipped:', e.message); }
   // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
   try { await cloud.updateMe({ age: syncAge(S.profile?.age) }); } catch (e) { console.warn('age sync skipped:', e.message); }
   await cloud.updateMe({

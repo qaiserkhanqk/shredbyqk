@@ -32,7 +32,9 @@ export function weekMuscles(sessions, lib, now = Date.now()) {
 }
 
 /** How recovered each muscle is, 0–1: hours since it was last trained hard over the hours it needs (48–72). */
-export function recovery(sessions, lib, now = Date.now()) {
+// `extra` (2026-12-05): outside workouts from Apple Health as [{ at, per: { Quads: 4, ... } }] (js/outside.js). They
+// are not trained to failure, so they need less time: 24 hours plus 6 per set-equivalent, up to 72.
+export function recovery(sessions, lib, now = Date.now(), extra = []) {
   const out = Object.fromEntries(MUSCLES.map(m => [m, 1]));
   const byDay = new Map();
   for (const s of sessions || []) {
@@ -44,6 +46,14 @@ export function recovery(sessions, lib, now = Date.now()) {
     for (const m of MUSCLES) {
       if (!per[m]) continue;
       const need = Math.min(72, 48 + per[m] * 2), got = (now - last) / 3600e3;
+      out[m] = Math.min(out[m], Math.max(0, Math.min(1, got / need)));
+    }
+  }
+  for (const x of extra || []) {
+    if (!x || x.at > now || now - x.at > 4 * DAY) continue;
+    for (const [m, n] of Object.entries(x.per || {})) {
+      if (!MUSCLES.includes(m) || !(n >= 1)) continue;
+      const need = Math.min(72, 24 + n * 6), got = (now - x.at) / 3600e3;
       out[m] = Math.min(out[m], Math.max(0, Math.min(1, got / need)));
     }
   }

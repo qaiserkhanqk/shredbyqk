@@ -110,3 +110,22 @@ body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh;
 .dictate-btn { min-height: 44px; padding: 0 14px; }
 .dictate-btn.listening { background: var(--bad); color: var(--on-accent); border-color: var(--bad); }
 .dictate-lang { min-height: 44px; font-size: 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: inherit; padding: 0 8px; }
+/* This week: weekly client summaries (js/coach-summary.js) */
+.ws-client { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); padding: 10px 12px; }
+.ws-client > summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; list-style: none; min-height: 44px; justify-content: center; }
+.ws-client > summary::-webkit-details-marker { display: none; }
+.ws-head { color: var(--muted); font-size: .86rem; }
+.ws-tag { font-size: .78rem; color: var(--text-2); }
+.ws-lines { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.ws-line > summary { cursor: pointer; font-size: .9rem; padding: 4px 0; list-style: none; display: flex; gap: 8px; align-items: baseline; }
+.ws-line > summary::-webkit-details-marker { display: none; }
+.ws-line .cd-kv { margin: 4px 0 8px 22px; }
+.ws-ic { display: inline-grid; place-items: center; min-width: 16px; height: 16px; border-radius: 99px; font-size: .7rem; font-weight: 700; background: var(--surface-3); color: var(--text-2); }
+.ws-line.bad .ws-ic { background: rgba(var(--bad-rgb),.16); color: var(--bad); }
+.ws-line.warn .ws-ic { background: rgba(var(--warn-rgb),.16); color: var(--warn); }
+.ws-line.good .ws-ic { background: rgba(var(--good-rgb),.16); color: var(--good); }
+/* Habits QK assigns (js/coach-habits.js) */
+.hb-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; font-size: .9rem; }
+.hb-add { display: flex; gap: 6px; flex-wrap: wrap; }
+.hb-add select, .hb-add input { flex: 1 1 120px; min-width: 0; font: inherit; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface-2); color: inherit; }
+.cd-habits textarea { font: inherit; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface-2); color: inherit; min-height: 52px; }
