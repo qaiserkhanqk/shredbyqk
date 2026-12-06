@@ -14,6 +14,7 @@
 
 import { slang, isGenZ, CASUAL as CASUAL_RE, familiar, noProgressLine } from './assist-i18n.js';
 import { rank, entry, asksWhy, redFlag, answerText, RED_FLAG_TEXT, NO_EVIDENCE, grounding } from './knowledge.js';
+import { crisisLine } from './safety.js';
 
 export const DEFAULT_NAME = 'Muhammad';
 export const DEMO_CHAT = 'qk_demo_chat'; // the preview chat on this phone (no server)
@@ -59,10 +60,10 @@ export function langOf(text) {
 export function handoverText(text, reason, coachName = 'QK') {
   const lang = langOf(text);
   const safety = reason === 'Feeling unsafe' ? {
-    en: ' If you feel unsafe right now, please call your emergency number now (Pakistan 1122 or 15, UAE 999) or talk to someone close to you. You matter.',
-    roman: ' Agar aap abhi khud ko unsafe feel kar rahe hain to abhi emergency number call karein (Pakistan 1122 ya 15, UAE 999) ya kisi apne se baat karein. Aap ki zindagi qeemti hai.',
-    ur: ' اگر آپ ابھی خود کو غیر محفوظ محسوس کر رہے ہیں تو فوراً ایمرجنسی نمبر پر کال کریں (پاکستان 1122 یا 15، یو اے ای 999) یا کسی اپنے سے بات کریں۔',
-    ar: ' إذا كنت تشعر الآن بأنك لست بأمان، اتصل فوراً برقم الطوارئ (الإمارات 999، باكستان 1122) أو تحدث مع شخص قريب منك.',
+    en: ` If you feel unsafe right now, please call your emergency number now (${crisisLine('en')}) or talk to someone close to you. You matter.`,
+    roman: ` Agar aap abhi khud ko unsafe feel kar rahe hain to abhi emergency number call karein (${crisisLine('roman')}) ya kisi apne se baat karein. Aap ki zindagi qeemti hai.`,
+    ur: ` اگر آپ ابھی خود کو غیر محفوظ محسوس کر رہے ہیں تو فوراً ایمرجنسی نمبر پر کال کریں (${crisisLine('ur')}) یا کسی اپنے سے بات کریں۔`,
+    ar: ` إذا كنت تشعر الآن بأنك لست بأمان، اتصل فوراً برقم الطوارئ (${crisisLine('ar')}) أو تحدث مع شخص قريب منك.`,
   }[lang] ?? '' : '';
   const doctor = reason === 'Red flag' ? ' ' + (RED_FLAG_TEXT[lang] || RED_FLAG_TEXT.en) : '';
   const care = reason === 'Pain or injury' ? {
@@ -71,6 +72,13 @@ export function handoverText(text, reason, coachName = 'QK') {
     ur: ' تب تک جس ورزش سے درد ہو وہ نہ کریں۔',
     ar: ' وحتى ذلك الحين، لا تتمرن مع الألم: تجنب أي تمرين يؤلمك.',
   }[lang] ?? '' : '';
+  // Unsafe: the numbers come first, and nobody is promised a quick reply (compliance review 2026-12-06).
+  if (safety) return {
+    en: `${safety.trim()} I've forwarded your message to ${coachName} and he will reply himself, but he may not see it straight away.`,
+    roman: `${safety.trim()} Main ne aap ka message ${coachName} ko forward kar diya hai, woh khud reply karein ge, lekin ho sakta hai woh foran na dekh sakein.`,
+    ur: `${safety.trim()} میں نے آپ کا پیغام ${coachName} کو بھیج دیا ہے، وہ خود جواب دیں گے، لیکن ہو سکتا ہے وہ فوراً نہ دیکھ سکیں۔`,
+    ar: `${safety.trim()} لقد أرسلت رسالتك إلى ${coachName} وسيرد عليك بنفسه، لكنه قد لا يراها فوراً.`,
+  }[lang] ?? handoverText('x', reason, coachName);
   return {
     en: `${coachName} will reply to you himself. I've forwarded your message to him.${care}${safety}${doctor}`,
     roman: `${coachName} aap ko khud reply karein ge. Main ne aap ka message unhein forward kar diya hai.${care}${safety}${doctor}`,

@@ -61,5 +61,12 @@ check('returning after pain: 14 days', returningAreas({ painCleared: { knee: NOW
   check('fitness age: retest due a month after the last test', kinds(base({ sessions: sess, fitage: [{ at: NOW - 31 * DAY, fitnessAge: 30 }] })).includes('fitage'));
   check('fitness age: no retest after 10 days', !kinds(base({ sessions: sess, fitage: [{ at: NOW - 10 * DAY, fitnessAge: 30 }] })).includes('fitage'));
 }
+// Mind support: "Let QK know" only when a message can actually reach QK (joined a coach). 2026-12-06 flow review.
+{
+  const mr = { at: NOW - 3600e3, title: "I'm really glad you told me", text: 'x', support: true };
+  const acts = S => (followUps(S, { now: NOW, lib: LIB }).find(f => f.kind === 'mindReply')?.actions || []).map(a => a.act);
+  check('mind support: no coach joined → no "Let QK know", helpline still there', !acts(base({ mindReply: mr })).includes('mindshare') && acts(base({ mindReply: mr })).includes('helpline'));
+  check('mind support: coach joined → "Let QK know" offered', acts(base({ mindReply: mr, cloud: { coach: 'c1' } })).includes('mindshare'));
+}
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('memory: all pass');

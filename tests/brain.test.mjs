@@ -154,5 +154,10 @@ check('distractors only once the flash is short', !B.speedTrial(300).distractors
   check('7 games, 3 of them reflex games', B.GAMES.length === 7 && B.GAMES.filter(g => g.reflex).length === 3);
 }
 
+// The file's own rule (js/brain.js header): lessons never say anything protects the brain or prevents dementia.
+{
+  const said = B.LESSONS.flatMap(l => [l.title, ...(l.body || []), l.action || '']).join(' ');
+  check('lessons: no "protect" or "prevent" claims about the brain', !/\bprotect\w*|\bprevent\w*/i.test(said), (said.match(/.{40}(protect|prevent).{20}/i) || [''])[0]);
+}
 if (fails) { console.log(`\n${fails} failed`); process.exit(1); }
 console.log('\nbrain: all passed');

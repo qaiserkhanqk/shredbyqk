@@ -1,5 +1,8 @@
 // Sukoon screen and live session. Flow: pick a goal → rate tension → breathe (tones optional) → listen → dua → rate again.
 import { measureCamera } from './vitals.js';
+import { CRISIS_FULL } from './safety.js';
+import { mindPlan, syncChannel, showDue, askPermission } from './localnotify.js';
+import { notifyLevel } from './signals.js';
 import { PATTERNS } from './sukoon.js';
 import { GOALS, GOAL, EVIDENCE, RECITERS, SURAH, silentWav, playlist, passageLabel, quranComUrl, breathAt, breathsPerMin, needsSupport, summarize, SukoonTones } from './sukoon.js';
 
@@ -43,6 +46,34 @@ export function initCalm(c) {
   $('#calmEnd').onclick = () => finish(true);
   $('#calmSkip').onclick = () => run && next();
   $('#calmNotSafe').onclick = () => showSupport();
+  syncMindReminder(); setInterval(syncMindReminder, 5 * 60e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncMindReminder(); });
+}
+
+/* ---------- Daily reminder (feature-flow comparison 2026-12-06: Calm asks straight after the first session) ---------- */
+const todayKey = t => new Date(t).toDateString();
+async function syncMindReminder() {
+  const S = ctx.S, items = mindPlan(S.calmRemind, { doneToday: S.calm.some(x => todayKey(x.at) === todayKey(Date.now())), off: notifyLevel(S) === 'off' });
+  await syncChannel('mind', items);
+  const shown = S.calmRemind?.shown || [], next = await showDue('mind', items, shown);
+  if (next !== shown) { S.calmRemind.shown = next; ctx.persist(); }
+}
+const nowHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes() < 30 ? 0 : 30).padStart(2, '0')}`; };
+async function setMindReminder(on, time) {
+  ctx.S.calmRemind = { ...(ctx.S.calmRemind || {}), on, time: time || ctx.S.calmRemind?.time || nowHHMM() };
+  ctx.persist();
+  const ok = on ? await askPermission() : true;
+  await syncMindReminder();
+  ctx.toast(!on ? 'Sukoon reminder off' : ok ? `Reminder set for ${ctx.S.calmRemind.time} every day` : 'Saved. Notifications are off for Shred, so turn them on in Settings to get the reminder.');
+}
+function offerReminder() {
+  if (ctx.S.calmRemind || run || !$('#calm')?.classList.contains('on') || !$('#calmSheet').hidden) return; // a session running, left Sukoon, or another sheet open
+  openSheet(`<div><span class="eyebrow">First session done</span><h2 class="display h2" id="calmSheetTitle" style="margin-top:6px;font-size:1.3rem">Same time tomorrow?</h2></div>
+    <p class="muted small" style="margin:0">A short reminder each day makes it easier to keep going. Change the time or turn it off any time under Sukoon settings.</p>
+    <label class="field">Time<input id="cRemTime" type="time" value="${nowHHMM()}"></label>
+    <button class="cta" type="button" id="cRemYes">Remind me daily</button><button class="linkbtn" type="button" id="cRemNo">No thanks</button>`);
+  $('#cRemYes').onclick = () => { const t = $('#cRemTime').value; closeSheet(); setMindReminder(true, t); };
+  $('#cRemNo').onclick = () => { ctx.S.calmRemind = { on: false, time: null, asked: true }; ctx.persist(); closeSheet(); renderCalm(); };
 }
 
 // Opened from the home-screen shortcut or a ?calm=now link: go straight to the first question.
@@ -68,9 +99,13 @@ export function renderCalm() {
     ${p.tones === 'off' ? '' : `<p class="ev ${g.evidence}"><b>${g.band} ${g.beat} Hz on a ${g.carrier} Hz tone. Evidence: ${g.evidence}.</b> ${esc(EVIDENCE[g.evidence])}</p>`}
     <label class="field">Breathing<select id="cMin">${[[2, '2 minutes (quick, less effect)'], [3, '3 minutes'], [5, '5 minutes (recommended)'], [10, '10 minutes']].map(([m, l]) => `<option value="${m}" ${p.minutes === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="field">Reciter<select id="cRec">${RECITERS.map(r => `<option value="${r.id}" ${p.reciter === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
-    <label class="check"><input type="checkbox" id="cQuran" ${p.quran ? 'checked' : ''}> Play the recitation (needs internet)</label>`;
+    <label class="check"><input type="checkbox" id="cQuran" ${p.quran ? 'checked' : ''}> Play the recitation (needs internet)</label>
+    <label class="check"><input type="checkbox" id="cRemind" ${ctx.S.calmRemind?.on ? 'checked' : ''}> Remind me every day</label>
+    ${ctx.S.calmRemind?.on ? `<label class="field">Reminder time<input id="cRemindTime" type="time" value="${esc(ctx.S.calmRemind.time || '')}"></label>` : ''}`;
   const bind = (id, k, f = v => v) => $(id).onchange = e => { p[k] = f(e.target.type === 'checkbox' ? e.target.checked : e.target.value); ctx.persist(); renderCalm(); };
   bind('#cBreath', 'breath'); bind('#cHr', 'hr'); bind('#cCue', 'cue'); bind('#cTones', 'tones'); bind('#cMode', 'mode'); bind('#cMin', 'minutes', Number); bind('#cRec', 'reciter'); bind('#cQuran', 'quran');
+  $('#cRemind').onchange = e => setMindReminder(e.target.checked).then(renderCalm);
+  $('#cRemindTime') && ($('#cRemindTime').onchange = e => e.target.value && setMindReminder(true, e.target.value));
   renderHistory();
 }
 
@@ -120,7 +155,7 @@ function askBefore() {
 function showSupport(onContinue) {
   openSheet(`<div><span class="eyebrow" style="color:var(--warn)">You don't have to handle this alone</span><h2 class="display h2" id="calmSheetTitle" style="margin-top:6px;font-size:1.3rem">Get support now</h2></div>
     <div class="finding"><b>If you might hurt yourself or someone else, or you feel unsafe, call your emergency number now.</b>
-      <p>UAE: 998 for an ambulance, 999 for police. Pakistan: 1122 for an ambulance, 15 for police. UK: 999, or Samaritans on 116 123 (free, 24/7). US: 988. Anywhere else: find a free helpline at findahelpline.com.</p></div>
+      <p>${CRISIS_FULL}</p></div>
     <p class="muted small" style="margin:0">Sukoon is a short calming exercise. It isn't treatment for an anxiety disorder, depression or panic attacks. If you feel like this often, please talk to your doctor. Seeking treatment is part of tawakkul, not a lack of it: "Make use of medical treatment, for Allah has not made a disease without appointing a remedy for it." (Sunan Abi Dawud 3855)</p>
     <div class="btn-row"><a class="ghost" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline</a>${onContinue ? '<button class="cta" type="button" id="cCont">Continue to breathing</button>' : '<button class="cta" type="button" id="cCont">Close</button>'}</div>`);
   $('#cCont').onclick = () => { closeSheet(); onContinue?.(); };
@@ -279,6 +314,7 @@ function rateAfter(r, early, hr1) {
     const hrTxt = r.hr0 && hr1 ? ` Heart rate ${r.hr0} → ${hr1}.` : '';
     ctx.toast((d > 0 ? `Tension down ${d} point${d > 1 ? 's' : ''}. Alhamdulillah.` : d === null ? 'Saved.' : 'Saved. Some days it takes longer, and that\'s normal.') + hrTxt);
     if (after >= 9) showSupport();
+    else if (!ctx.S.calmRemind) setTimeout(offerReminder, 2200); // after the toast has gone; asked again next time if she has moved on
   };
   onScale('cAfter', save);
   $('#cSave').onclick = () => save(null);
