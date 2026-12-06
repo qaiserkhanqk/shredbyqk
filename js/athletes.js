@@ -137,6 +137,8 @@ export const SPORTS = [
     roles: [
       role('aggressive', 'Aggressive baseliner / serve-and-volley', 'More serves, overheads and hard braking.',
         { power: ['mbShotPut', 'yOverheadSlam', 'jumpSquat'], strength: ['trapBarDeadlift', 'bulgarian'], trunk: ['pallof'], protect: ['crossBody'], condition: 'runSprints' }),
+      role('allcourt', 'All-court player', 'Baseline rallies mixed with approaches to the net: speed forward and back, and a strong serve.',
+        { power: ['mbShotPut', 'yLateralBound'], strength: ['trapBarDeadlift', 'bulgarian', 'singleLegRdl'], trunk: ['pallof'], protect: ['crossBody', 'calfRaise'], condition: 'turn505' }),
       role('counter', 'Counter-puncher / defensive', 'Longer rallies and constant lateral movement.',
         { power: ['yLateralBound'], strength: ['bulgarian', 'lateralLunge', 'singleLegRdl'], trunk: ['sidePlank'], protect: ['copenhagen', 'calfRaise'], condition: 'runIntervals' }),
     ],

@@ -36,7 +36,7 @@ const wide = buildProgram('football', 'wide', 'pre', LIB), gk = buildProgram('fo
 check('pre-season winger trains top speed and cutting', ids(wide).includes('flySprint') && ids(wide).includes('cutDrill'), ids(wide).join());
 check('pre-season keeper trains side-on movement and jumps', ids(gk).some(x => ['skaterBounds', 'lateralShuffle'].includes(x)) && ids(gk).includes('yFrontBoxJump'), ids(gk).join());
 check('off-season speed work is technique-paced acceleration, not flying sprints', ids(buildProgram('football', 'wide', 'off', LIB)).includes('accelSprint') && !ids(buildProgram('football', 'wide', 'off', LIB)).includes('flySprint'));
-check('marathon gets straight-line work only', ids(buildProgram('marathon', 'time', 'pre', LIB)).filter(x => drillIds.has(x)).every(x => dirOf(x) === 'linear'));
+check('marathon gets straight-line and springy jump work, never cutting or side-on', ids(buildProgram('marathon', 'time', 'pre', LIB)).filter(x => drillIds.has(x)).every(x => ['linear', 'vertical'].includes(dirOf(x))) && ids(buildProgram('marathon', 'first', 'pre', LIB)).filter(x => drillIds.has(x)).every(x => dirOf(x) === 'linear'));
 
 // ----- Progression inside a block -----
 const r = w => drillDose('pre', 'linear', w).rounds;
@@ -71,7 +71,7 @@ check('profile for the UI: 4 directions with need, 6 segments, tests, ladder', p
 check('Muhammad hears "I play number 10" and "box to box"', sportIntent('I play football as a number 10')?.role === 'cam' && sportIntent('i play box to box midfield in football')?.role === 'cm');
 check('…and "coming back from injury" or "taper"', sportIntent('I play football as a winger, coming back from injury')?.phase === 'rtp' && sportIntent('I play football, striker, taper before the final')?.phase === 'peak');
 
-const FULL = ['football', 'cricket', 'hockey', 'mma', 'boxing'];
+const FULL = SPORTS.map(s => s.id);
 
 // ----- Every sport in full (FULL grows as each sport gets its depth) -----
 for (const id of FULL) {
