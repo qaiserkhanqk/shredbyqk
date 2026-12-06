@@ -140,7 +140,11 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
     static func startedOver(_ prev: String, _ now: String) -> Bool {
         let p = prev.lowercased().split(separator: " "), n = now.lowercased().split(separator: " ")
         guard p.count >= 2, !n.isEmpty, n.count < p.count else { return false }
-        return n[0] != p[0]
+        guard n[0] != p[0] else { return false }
+        // The same words heard again and rewritten ("pie pie" → "pai"; QK's phone, 2026-12-06: "pai pai, pai, pai") are
+        // a correction, not a new sentence: keeping both wrote the food twice. Most new words already in the old = revision.
+        let old = Set(p), same = n.filter { old.contains($0) }.count
+        return same * 2 < n.count
     }
 
     private func newTask(_ lane: Lane) {
@@ -164,7 +168,9 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
             // 2026-11-30: "it understands two sentences and then it disappears"). When the new text no longer starts
             // like the old one and is shorter, the old words were a finished sentence: keep them.
             if Self.startedOver(lane.taskWords, words) {
-                lane.committed = [lane.committed, lane.taskWords].filter { !$0.isEmpty }.joined(separator: " ")
+                if !lane.committed.lowercased().hasSuffix(lane.taskWords.lowercased()) {
+                    lane.committed = [lane.committed, lane.taskWords].filter { !$0.isEmpty }.joined(separator: " ")
+                }
             }
             lane.taskWords = words
             lane.latest = [lane.committed, words].filter { !$0.isEmpty }.joined(separator: " ")

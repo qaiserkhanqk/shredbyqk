@@ -1,5 +1,5 @@
 // Diet phases and diet breaks: when QK suggests one, what it eats, how it ends, and how it learns. Run: node tests/phase.test.mjs
-import { breakAdvice, breakKcal, startBreak, endBreak, tick, learn, phaseOf, defaultInterval, intervalOf, breakCheckin, withBreak, weeksCutting, trendWeights } from '../js/phase.js';
+import { weekPattern, weekendShift, breakAdvice, breakKcal, startBreak, endBreak, tick, learn, phaseOf, defaultInterval, intervalOf, breakCheckin, withBreak, weeksCutting, trendWeights } from '../js/phase.js';
 import { cleanProfile } from '../js/clean.js';
 import { foodCard } from '../js/foodsync.js';
 import * as N from '../js/nutrition.js';
@@ -99,6 +99,34 @@ check('check-in wording: "QK noticed short sleep and lifts dipping"', /QK notice
   check('no diet break offered to an under-18 (their cut is held)', !adv.due, adv);
   const adult = breakAdvice({ profile: P(), adapt: A, weights: [], signals: { wellbeing: { poor: true, sleepH: 5 } }, trendPct: -0.3, now });
   check('an adult cutting 20 weeks and sleeping badly is still offered one', adult.due, adult);
+}
+
+/* ---- Weekends that undo the week ---- */
+{
+  const mkLog = (wdK, weK, weeks = 4, skip = () => false) => {
+    const log = [], end = new Date(now); end.setHours(0, 0, 0, 0);
+    for (let d = 1; d <= weeks * 7; d++) { const t = new Date(end); t.setDate(t.getDate() - d); if (skip(t)) continue; t.setHours(13); log.push({ at: t.getTime(), kcal: [0, 5, 6].includes(t.getDay()) ? weK : wdK }); }
+    return log;
+  };
+  const pat = weekPattern(mkLog(1800, 3200), 2400, now, 4);
+  check('weekdays 1,800 + Fri–Sun 3,200 at 2,400 maintenance: weekends cancel it', pat.cancels && pat.knownWeeks === 4 && pat.notCut === 4, { avg: pat.avg, weekday: pat.weekday, weekend: pat.weekend });
+  check('a steady 1,900 every day: real cut weeks, nothing cancelled', (r => !r.cancels && r.notCut === 0 && r.knownWeeks === 4)(weekPattern(mkLog(1900, 1900), 2400, now, 4)));
+  check('a modest weekend (+300) is not flagged', !weekPattern(mkLog(1800, 2100), 2400, now, 4).cancels);
+  check('barely logged weeks give the benefit of the doubt', (r => r.knownWeeks === 0 && r.notCut === 0 && !r.cancels)(weekPattern(mkLog(1800, 3200, 4, t => t.getDate() % 3 !== 0), 2400, now, 4)));
+  check('weeks with no Fri–Sun logged are not judged', weekPattern(mkLog(1800, 3200, 4, t => [0, 5, 6].includes(t.getDay())), 2400, now, 4).knownWeeks === 0);
+  check('today does not count yet', weekPattern([{ at: now, kcal: 5000 }], 2400, now, 1).weeks[0].weekend === null);
+  check('no maintenance: no pattern', weekPattern(mkLog(1800, 3200), 0, now) === null);
+  check('weekend shift: Sat + Sun, +500 when the gap is big, else +300', weekendShift(pat).extra === 500 && weekendShift(pat).days.join() === '6,0' && weekendShift({ weekday: 1800, weekend: 2300 }).extra === 300);
+
+  const w = breakAdvice({ profile: P(), adapt: A(12.5), signals: { wellbeing: { poor: true } }, trendPct: -0.05, pattern: pat, now });
+  check('weekends cancelling: no break, the weekend card instead', w.due === false && w.why === 'weekends' && w.weekend.shift.extra === 500 && !w.snoozed, w);
+  check('weekend card snoozes', breakAdvice({ profile: P(), adapt: { ...A(12.5), weekendSnoozeUntil: now + DAY }, signals: good, pattern: pat, now }).snoozed === true);
+  check('only real cut weeks count toward a break', breakAdvice({ profile: P(), adapt: A(12.5), signals: good, trendPct: -0.5, pattern: { notCut: 6, cancels: false }, now }).due === false);
+  check('…and without a pattern nothing changes', breakAdvice({ profile: P(), adapt: A(12.5), signals: good, trendPct: -0.5, now }).due);
+
+  const c = cleanProfile({ food_week: { phase: { id: 'cut', label: 'Cutting', weeks: 9, weekends: { weekday: 1800, weekend: 3200, avg: 2400, maintenance: 2400, x: 'bad' } } } });
+  check('coach sees the weekend flag (numbers only)', c.food_week.phase.weekends?.weekend === 3200 && !('x' in c.food_week.phase.weekends), c.food_week.phase);
+  check('no flag: no weekends key', !('weekends' in cleanProfile({ food_week: { phase: { id: 'cut', label: 'Cutting' } } }).food_week.phase));
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall diet-break checks passed');

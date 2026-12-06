@@ -1,5 +1,5 @@
 // Say or type a meal in English, Roman Urdu or Urdu. Run: node tests/foodtext.test.mjs
-import { parseMeal, looksLikeMeal, splitMeal } from '../js/foodtext.js';
+import { parseMeal, looksLikeMeal, splitMeal, collapseRepeats } from '../js/foodtext.js';
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  — ' + detail : ''}`); if (!ok) fails++; };
 const said = t => parseMeal(t).items.map(i => `${i.opts.servings}×${i.ref.id}`).join(' ');
@@ -60,6 +60,16 @@ is('steak with sauce and veg', '1×steak');
 is('grilled chicken with sauce rice and veg', '1×grilled_chicken_meal');
 is('fish and rice with salad', '1×fried_fish 1×plain_rice 1×salad'.replace('fried_fish', parseMeal('fish').items[0].ref.id));
 check('"chilli sauce" and "mango achar" are not turned into chilli chicken or a mango', parseMeal('chilli sauce').items.length === 0 && parseMeal('chilli sauce').unknown.length === 1 && parseMeal('mango achar').items.length === 0);
+// QK's phone, 2026-12-06: sound-alikes the iPhone writes, and words written twice after a pause or a tap.
+is('pai', '1×paye'); is('mutton pai', '1×paye'); is('beef paya', '1×paye'); is('pie', '1×paye');
+is('coca', '1×cola'); is('coca cola', '1×cola'); is('chicken kadhai', '1×chicken_karahi'); is('kadai', '1×chicken_karahi');
+is('2 roshni naan', '2×roghni_naan'); is('kadhi chawal', '1×kadhi_pakora 1×plain_rice');
+check('"pay" is not a food (only the sound-alikes listed are swapped)', parseMeal('I pay 500').items.length === 0);
+check('repeats dropped: "pai pai, pai, pai" → "pai"; "coca, coca" → "coca"', collapseRepeats('pai pai, pai, pai') === 'pai' && collapseRepeats('coca, coca') === 'coca');
+check('sound-alike repeats count as one: "kadhai, kadai roshni, roshni"', collapseRepeats('kadhai, kadai roshni, roshni') === 'kadhai, roshni', collapseRepeats('kadhai, kadai roshni, roshni'));
+check('a repeated dish phrase is dropped, different foods and numbers kept', collapseRepeats('chicken karahi chicken karahi naan') === 'chicken karahi naan' && collapseRepeats('do roti aur do roti') === 'do roti aur do roti' && collapseRepeats('2 2 roti') === '2 2 roti');
+{ const t = collapseRepeats('butter chicken, naan, beef nihari, coca, coca, pai pai, pai, pai, kadhai, kadai roshni, roshni'), r = parseMeal(t);
+  check('the screenshot sentence: 7 foods, nothing "didn\'t catch"', r.items.length === 7 && !r.unknown.length, said(t) + ' ?? ' + r.unknown); }
 { const t0 = Date.now(); for (let i = 0; i < 20; i++) parseMeal('a samosa chaat with two cream of mushroom soup'); check('a spoken meal is read in well under a quarter of a second', (Date.now() - t0) / 20 < 250, `${Math.round((Date.now() - t0) / 20)} ms`); }
 console.log(fails ? `\n${fails} FAILED` : '\nall meal-text checks passed');
 process.exit(fails ? 1 : 0);
