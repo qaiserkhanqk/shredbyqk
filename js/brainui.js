@@ -130,9 +130,9 @@ export async function renderBrain() {
       <button type="button" class="tile" data-brain="gratitude"><span class="tile-ic">🙏</span><span><b>Three good things</b><span id="gratLine">${esc(RF.summary(ctx.S.reflect, now).gratitude)}</span></span></button>
       <button type="button" class="tile" data-brain="journal"><span class="tile-ic">📓</span><span><b>Journal</b><span>${esc(RF.summary(ctx.S.reflect, now).journal)}</span></span></button>
       <button type="button" class="tile" data-brain="imagery"><span class="tile-ic">🎯</span><span><b>Visualise</b><span>${esc(RF.summary(ctx.S.reflect, now).imagery)}</span></span></button></div>
+    <!-- UX sweep #20: "Read the Quran" and "Calm: Sukoon" tiles were the same places as the Quran and Peace buttons at the top.
+         Quran memory stays: nothing else opens it. -->
     <button type="button" class="tile quran-tile" data-brain="quran"><span class="tile-ic quran-ic">${QURAN_IC}</span><span><b>Quran memory</b><span>${due ? `<strong>${due} verse${due === 1 ? '' : 's'} to review today.</strong> ` : ''}${learning.length ? `Learning ${learning.length} surah${learning.length === 1 ? '' : 's'}, ${learning.reduce((a, x) => a + x.p.memorised, 0)} verses memorised.` : 'Learn short surahs and Ayat al-Kursi: listen, fade the words, recite, review.'}</span></span></button>
-    <button type="button" class="tile" data-go="reader"><span class="tile-ic quran-ic">${QURAN_IC}</span><span><b>Read the Quran</b><span>All 114 surahs with translation and recitation.${ctx.S.reader?.last ? ` Continue: ${esc(ctx.S.reader.last.name)} ${ctx.S.reader.last.a}.` : ''}</span></span></button>
-    <button type="button" class="tile" data-go="calm"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><span><b>Calm: Sukoon</b><span>Slow breathing, a recitation and a dua. Stress is what steals your focus.</span></span></button>
     <div class="card stack next-brain">
       <span class="eyebrow">Your brain step today</span>
       <h2 class="display h2" style="margin:0">${esc(nx.title)}</h2>

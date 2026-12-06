@@ -18,6 +18,7 @@
 // EVERY programme, threshold and safety question must be reviewed and signed off by a registered
 // physiotherapist before release, and user-facing wording goes through compliance review (decision D-013).
 
+import { recordOutcome, outcomeSummary, trendWords } from './outcomes.js';
 import { strengthSummary, saneTrend, agreement, realChange, errorBand, gapVerdict, STRENGTH_TESTS, DYNAMOMETER_GROUPS, GROC, AGREEMENT_MIN_PAIRS } from './assess.js';
 
 // ---------------- Safety screening ----------------
@@ -37,6 +38,20 @@ const DVT = { q: 'Is your calf swollen, hot or tender, especially after surgery,
 const PE = { q: 'Sudden breathlessness, chest pain or coughing up blood, especially since surgery or a spell of not moving much?', level: 'emergency', why: 'This can be a blood clot in the lung.' };
 // Osteoarthritis is only called that at 45 or over (NICE NG226). Younger: find the cause first. A diagnosis skips it.
 const OA_AGE = { q: 'Are you under 45?', level: 'assess', why: 'Under 45, knee or hip pain is less likely to be osteoarthritis, so a physio or doctor should find the cause first.' };
+// 2026-12-06 additions (comparison doc Part 1 gap #4). Every new item carries `src`, the published source it follows,
+// listed again in docs/rehab-red-flags.md for the design-history file. Wording and levels need physiotherapist sign-off.
+const AAA = { q: 'Sudden, severe back or belly pain that feels tearing or throbbing, especially if you are over 50, smoke, or have been told you have an aortic aneurysm?', level: 'emergency', why: 'This can be a problem with the main artery in the belly (aortic aneurysm).', src: 'NICE NG156 Abdominal aortic aneurysm (2020), 1.1; Finucane et al., JOSPT 2020 (IFOMPT red flags)' };
+const PMR = { q: 'Are you 50 or over, with pain and stiffness in both shoulders or both hips that came on over days to weeks and is worst in the morning?', level: 'soon', why: 'This pattern can be polymyalgia rheumatica, which a doctor should check within 2 weeks. If you also have a new headache, jaw pain on chewing or vision changes, see a doctor today.', src: 'BSR guideline for polymyalgia rheumatica (Dasgupta et al., Rheumatology 2010; update 2024); NICE CKS Polymyalgia rheumatica' };
+const GOUT = { q: 'Did a joint become extremely painful, hot, red and swollen within a day, without an injury?', level: 'urgent', why: 'This can be gout or a joint infection, which a doctor should check today.', src: 'NICE NG219 Gout (2022), 1.1.1; NICE CKS Septic arthritis' };
+const AVN = { q: 'Deep groin or hip pain if you take long-term steroids, drink heavily, have sickle cell disease, or have had a hip fracture or dislocation?', level: 'soon', why: 'These raise the risk of loss of blood supply to the hip bone (avascular necrosis), which needs a scan.', src: 'Mont et al., J Bone Joint Surg Am 2020;102(12):1084-99 (osteonecrosis of the femoral head)' };
+// Anticoagulants: bleeding into a joint or muscle, and head injury (CT within 8 hours, NICE NG232). Asked for every area.
+export const ANTICOAG = { q: 'Do you take a blood thinner (warfarin, apixaban, rivaroxaban, edoxaban, dabigatran) and has the area swollen up fast or bruised badly, or did you hit your head?', level: 'urgent', alwaysAsk: true, why: 'On a blood thinner, bleeding into a joint or muscle, or after a knock to the head, needs a doctor today.', src: 'NICE NG232 Head injury (2023), 1.4.11; Rodriguez-Merchan, Blood Coagul Fibrinolysis 2016 (haemarthrosis on anticoagulants)' };
+// Cervical arterial dysfunction: the IFOMPT framework's "5 Ds and 3 Ns", dissection pain and Horner's signs.
+const CAD = [
+  { q: 'Numbness of the face or lips, feeling sick, flickering or jumping eyes, or unsteady walking that started with the neck pain?', level: 'emergency', why: 'These can mean a problem with the blood supply to the brain.', src: 'Rushton et al., IFOMPT International Framework for Examination of the Cervical Region, JOSPT 2023;53(1):7-22' },
+  { q: 'A sudden neck or head pain unlike any you have had before, especially after neck manipulation, a sudden twist or a minor knock?', level: 'emergency', why: 'This can be a tear in an artery in the neck (dissection).', src: 'Rushton et al., JOSPT 2023;53(1):7-22; Thomas, Man Ther 2016 (cervical arterial dissection)' },
+  { q: 'A drooping eyelid, or one pupil smaller than the other, since the neck pain started?', level: 'emergency', why: 'With neck pain, this can be a sign of an artery problem in the neck.', src: 'Rushton et al., JOSPT 2023;53(1):7-22 (Horner\'s syndrome)' },
+];
 const WOUND = { q: 'After surgery: fever, or a wound that is red, hot, swelling, leaking or opening?', level: 'urgent', why: 'This can be a wound or joint infection.' };
 
 const R = {
@@ -48,11 +63,14 @@ const R = {
     { q: 'Pain down both legs at the same time?', level: 'soon', why: 'Pain in both legs should be checked by a doctor within 2 weeks. If any bladder, bowel or numbness change appears, get emergency help.' },
     { q: 'Do you have osteoporosis or take long-term steroids, and did the pain start suddenly?', level: 'urgent', why: 'This can be a spinal fracture.' },
     { q: 'A weakened immune system, injected drugs, or a recent spinal injection or operation, together with new back pain?', level: 'urgent', why: 'This raises the chance of a spinal infection.' },
+    AAA,
     { q: 'Back pain for over 3 months that started before age 45, is worst in the morning with stiffness for over 30 minutes, and eases with exercise?', level: 'assess', why: 'This pattern is worth a check for inflammatory back pain.' },
   ],
   neck: [
     { q: 'Dizziness, double vision, trouble speaking or swallowing, or sudden falls?', level: 'emergency', why: 'These can mean a problem with the blood supply to the brain.' },
     { unchecked: true, q: 'Neck pain after a fall, crash or blow to the head, especially if you are 65 or older or have tingling in your arms?', level: 'emergency', why: 'The neck may need imaging before it is moved.' },
+
+    ...CAD,
   ],
   // Signs of pressure on the spinal cord (cervical myelopathy): asked for every neck and upper-back programme.
   cord: [
@@ -70,6 +88,8 @@ const R = {
     { q: 'Shoulder or arm pain together with chest pain, breathlessness or sweating?', level: 'emergency', why: 'This can be a heart problem.' },
     { unchecked: true, q: 'After a fall or injury, can you not lift your arm at all, or does the shoulder look out of place?', level: 'urgent', why: 'This can be a dislocation, fracture or large tendon tear.' },
     { unchecked: true, q: 'Since a fall or dislocation, numbness on the outside of the upper arm, or weak arm lifting if you are over 40?', level: 'urgent', why: 'This can be a nerve injury or a tendon tear that needs early review.' },
+
+    PMR,
   ],
   elbow: [
     { unchecked: true, q: 'After a fall, can you not fully straighten or bend your elbow, or is it very swollen?', level: 'urgent', why: 'This can be a fracture.' },
@@ -85,12 +105,15 @@ const R = {
     { unchecked: true, q: 'After a fall, can you not put weight on the leg?', level: 'emergency', why: 'This can be a hip fracture.' },
     { q: 'Groin pain with a limp in a child or teenager?', level: 'urgent' },
     { q: 'Groin or hip pain that is worse with running or hopping and now hurts when you walk?', level: 'urgent', why: 'This can be a stress fracture at the hip, which needs imaging before more loading.' },
+    PMR,
+    AVN,
     DVT,
   ],
   knee: [
     { q: 'Is your knee locked right now (you can\'t straighten it fully)?', level: 'urgent', why: 'A locked knee can mean a torn meniscus is caught in the joint and needs to be seen soon.' },
     { unchecked: true, coveredByDiagnosis: true, q: 'Did your knee swell up within a few hours of an injury?', level: 'urgent', why: 'Fast swelling can mean a ligament, meniscus or bone injury that needs a scan.' },
     { unchecked: true, q: 'After an injury, any of these: you are 55 or older, you can\'t take 4 steps, it is tender on the kneecap only or on the bony bump on the outside just below the knee, or you can\'t bend the knee to a right angle?', level: 'urgent', why: 'This can be a fracture and needs an X-ray (Ottawa knee rules).' },
+    GOUT,
     DVT,
   ],
   thigh: [
@@ -101,6 +124,7 @@ const R = {
     { unchecked: true, q: 'Could you not take 4 steps straight after the injury, or is it tender on the back edge or tip of either ankle bone (the lower 6 cm)?', level: 'urgent', why: 'This can be a fracture and needs an X-ray (Ottawa ankle rules).' },
     { unchecked: true, q: 'After an injury, is it tender on the bony bump on the outside middle of the foot, or on the bone at the inside top of the foot?', level: 'urgent', why: 'This can be a fracture in the middle of the foot and needs an X-ray (Ottawa foot rules).' },
     { unchecked: true, q: 'Did you feel or hear a snap at the back of the ankle, like being kicked?', level: 'emergency', why: 'This can be an Achilles tendon rupture, which needs medical care within days.' },
+    GOUT,
     DVT,
   ],
   shin: [
@@ -223,7 +247,7 @@ export const INFLAM_SCREEN = [
 ];
 
 /** Every question the start-of-programme safety check asks for a programme. */
-export const safetyQuestions = c => [...c.flags, ...GENERAL_FLAGS, ...INFLAM_SCREEN];
+export const safetyQuestions = c => [...c.flags, ...GENERAL_FLAGS, ANTICOAG, ...INFLAM_SCREEN];
 
 /** Result of the safety check: the worst level, and the questions that caused it (to show on the stop screen). */
 export function safetyResult(qs, ans, opts = {}) {
@@ -234,6 +258,76 @@ export function safetyResult(qs, ans, opts = {}) {
   const hits = level ? qs.filter((f, i) => ans[i] && f.level === level && !skipWhenDiagnosed(f, opts) && !(f.group && groupYes[f.group] < (GROUP_NEEDS[f.group] || 1))) : [];
   return { level, hits };
 }
+
+// ---------------- Age gate, session stop, discharge (2026-12-06, comparison doc gap #4) ----------------
+/**
+ * Under-18 gate. Children and teenagers get injuries adults don't (growth-plate and apophysis injuries, slipped upper
+ * femoral epiphysis, Perthes), so an adult programme must not start on self-report alone.
+ *   under 13           → stop: the app is for 13 and over; see a physio or doctor.
+ *   13–17              → only with a clinician's check AND a parent's or guardian's agreement, both answered yes.
+ *   18+, or age unknown → no gate (the safety check asks "Are you under 18?" when the age is unknown).
+ * Sources: NICE CKS "Limp in children" (SUFE, Perthes); Frush & Lindenfeld, Sports Health 2009 (growth-plate injury).
+ */
+export const UNDER18_Q = { q: 'Are you under 18?', id: 'u18' };
+export const UNDER18_CLEAR_Q = { q: 'Has a physio or doctor checked this injury, and does a parent or guardian agree to you doing this programme?', id: 'u18ok' };
+export function ageGate(age, { cleared = false } = {}) {
+  const a = Number(age);
+  if (!Number.isFinite(a) || a <= 0 || a >= 18) return { ok: true };
+  if (a < 13) return { ok: false, level: 'assess', why: 'Shred rehab is for ages 13 and over. A physio or doctor should look after injuries in younger children.' };
+  if (cleared) return { ok: true, minor: true, note: 'Under 18: a clinician\'s check and a parent\'s or guardian\'s agreement were confirmed by the user (not verified by the app).' };
+  return { ok: false, level: 'assess', why: 'Under 18, growing bones can be injured in ways adults\' can\'t, so a physio or doctor should check it first, and a parent or guardian should agree to the programme.' };
+}
+
+/**
+ * "Stop: something's wrong" during or right after a session. Exercise-specific stop signs (ACSM Guidelines for Exercise
+ * Testing and Prescription, 11th ed., 2021: signs to stop exercise) plus the programme's own symptom flags. Injury-history
+ * items (`unchecked`) are left out: they describe how it started, not something new in a session.
+ */
+export const SESSION_STOP = [
+  { q: 'Chest pain or pressure, fainting or nearly fainting, or sudden severe breathlessness?', level: 'emergency', why: 'Stop now. This can be a heart or lung problem.', src: 'ACSM GETP 11th ed. (2021), indications to stop exercise' },
+  { q: 'A sudden sharp pain with a pop or snap, or the joint gave way or now looks out of place?', level: 'urgent', why: 'This can be a new tear, fracture or dislocation.', src: 'Ardern et al., BJSM 2016 return-to-sport consensus (re-injury signs)' },
+  { q: 'Pain far above your limit that hasn\'t eased within a few minutes of stopping?', level: 'assess', why: 'Pain that stays high after stopping means the load was too much or something has changed. Get it checked before the next session.', src: 'Silbernagel et al., Am J Sports Med 2007 (pain-monitoring model)' },
+];
+export const sessionStopQuestions = c => {
+  const seen = new Set();
+  return [...SESSION_STOP, ...c.flags, ...GENERAL_FLAGS, ANTICOAG].filter(f => !f.unchecked && f.level !== 'assess' || SESSION_STOP.includes(f)).filter(f => !seen.has(f.q) && seen.add(f.q));
+};
+
+/**
+ * Pause a programme after a warning sign. The pause is cleared only by a clinician (applyClinician 'resume'), and both
+ * the pause and the restart go into the programme log, so the audit trail shows who restarted it and why.
+ */
+export function pauseForFlag(plan, level, hits, where, now = Date.now()) {
+  const qs = hits.map(h => h.q).join(' | ');
+  plan.paused = { at: now, level, where, reason: `${where}: warning sign reported (${level}). ${qs}`.trim() };
+  (plan.notes ||= []).push({ at: now, text: `Programme paused. ${plan.paused.reason}`, kind: 'safety' });
+  return plan.paused;
+}
+
+/**
+ * Discharge screen: asked when the last phase's checks are all met, before the programme is marked complete.
+ * Red flags stop it as usual. Any "yes" to a readiness item keeps the programme open with advice; all "no" discharges.
+ * Items follow the return-to-sport continuum (Ardern et al., BJSM 2016) and the psychological-readiness evidence
+ * (Ardern et al., BJSM 2014: fear of re-injury predicts not returning). Needs physiotherapist sign-off.
+ */
+export const DISCHARGE_ITEMS = [
+  { id: 'pain', q: 'Does it still hurt more than 2 out of 10 in everyday activities?', advice: 'Keep the last phase going until everyday pain stays at 2/10 or below.' },
+  { id: 'instab', q: 'In the last 2 weeks, has it given way, locked, or swelled up after activity?', advice: 'Giving way, locking or swelling should be checked by a physio before you finish.' },
+  { id: 'fear', q: 'Are you still avoiding an activity you want to do because you fear hurting it again?', advice: 'Confidence is part of recovery. Build up that activity in small steps, and a physio can help plan them.' },
+  { id: 'plan', q: 'Are you unsure what to do if it flares up again?', advice: 'Read the flare-up advice below and keep it: ease the load for 2–3 days, then build back up. Get checked if a warning sign appears.' },
+];
+export const dischargeQuestions = c => [...c.flags.filter(f => !f.unchecked), ...GENERAL_FLAGS.filter(f => !f.unchecked), ANTICOAG];
+export function dischargeResult(c, plan, flagAns = {}, itemAns = {}, now = Date.now()) {
+  const qs = dischargeQuestions(c);
+  const { level, hits } = safetyResult(qs, flagAns, { diagnosed: true });
+  if (level) return { status: 'stop', level, hits };
+  const open = DISCHARGE_ITEMS.filter(i => itemAns[i.id]);
+  if (open.length) return { status: 'notYet', items: open };
+  const last = a => (a || []).slice(-1)[0];
+  const summary = { at: now, phase: plan.phase + 1, psfs: last(plan.psfs)?.score ?? null, sane: last(plan.sane)?.value ?? null, groc: last(plan.groc)?.value ?? null };
+  return { status: 'discharged', summary };
+}
+export const FLARE_ADVICE = 'If it flares up: ease the load for 2–3 days (fewer sets, smaller range, keep moving), then build back up over a week. If a warning sign appears, stop and get checked.';
 
 // ---------------- Pain monitoring ----------------
 /**
@@ -1167,6 +1261,26 @@ export function morningTrend(plan, now = Date.now()) {
   return { thisWeek: r1(a), lastWeek: r1(b), rising: thisWeek.length >= 2 && lastWeek.length >= 2 && a > b + 1 };
 }
 
+/**
+ * A joint-angle reading typed in, not measured by the app (comparison doc 2026-12-06, gap #10): the patient's own
+ * entry ('entered', counts where camera readings count) or the clinician's goniometer ('clinician', counts everywhere,
+ * including the gates where camera readings don't). Stored with who entered it and logged.
+ */
+export function recordReading(plan, { test, value, side = null, method = 'entered', by = null, name = null }, now = Date.now()) {
+  if (!test) throw new Error('Pick a measurement.');
+  const v = typeof value === 'string' && !value.trim() ? NaN : +value;
+  if (!Number.isFinite(v) || v < -30 || v > 200) throw new Error('Enter the angle in degrees (−30 to 200).');
+  if (side && !['L', 'R'].includes(side)) throw new Error('Pick left or right.');
+  const m = method === 'clinician' ? 'clinician' : 'entered';
+  const who = by && typeof by === 'object' ? by : { name: by || 'Clinician', role: 'clinician' };
+  const rec = { at: now, test, side: side || null, value: Math.round(v), method: m, ...(m === 'clinician' ? { by: who.name } : {}) };
+  (plan.tests ||= []).push(rec);
+  const where = `${name || test}${side ? ` (${side === 'L' ? 'left' : 'right'})` : ''}: ${rec.value}°`;
+  if (m === 'clinician') logBy(plan, who, `goniometer reading, ${where}.`, now);
+  else (plan.notes ||= []).push({ at: now, text: `Reading entered by the patient, ${where}. Not measured by the app.` });
+  return rec;
+}
+
 export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
   const phase = cond.phases[phaseIdx], out = [];
   const since = plan.phaseStartedAt || plan.startedAt;
@@ -1213,7 +1327,7 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
       // Short of the goal by less than the app can measure: say "retest", never "failed".
       const band = errorBand(c.test, method), retest = v != null && !met && gapVerdict(Math.abs(v - c.v), band) === 'retest';
       add({ label: c.label, met, test: c.test, ...(retest ? { retest: true } : {}),
-        detail: cameraOnly ? 'measure this with the phone on the limb: camera readings don\'t count for this check'
+        detail: cameraOnly ? 'measure this with the phone on the limb, or ask your clinician to: camera readings don\'t count for this check, nor do readings you type in'
           : v == null ? (side ? `test your ${sideWord(side)} side` : 'not tested yet')
           : retest ? `latest ${v}: within the app's measuring margin (about ±${band}°) of the goal. Retest.` : `latest ${v}` });
     } else if (c.type === 'lsi') {
@@ -1235,7 +1349,7 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
       const band = viaAlt ? 0 : errorBand(c.test, method);
       const retest = !met && !viaAlt && a != null && b && gapVerdict(c.min / 100 * b - a, band) === 'retest';
       add({ label: c.label, met, test: c.test, ...(retest ? { retest: true } : {}),
-        detail: !side ? 'set your injured side' : ratio == null ? (cameraOnly ? 'measure both sides with the phone on the limb: camera readings don\'t count for this check' : 'test both sides')
+        detail: !side ? 'set your injured side' : ratio == null ? (cameraOnly ? 'measure both sides with the phone on the limb, or ask your clinician to: camera readings don\'t count for this check, nor do readings you type in' : 'test both sides')
           : retest ? `${ratio}%: within the app's measuring margin (about ±${band}°) of the goal. Retest.` : `${ratio}%` });
     } else if (c.type === 'kneeTest') {
       const k = (plan.kneeTests || []).slice(-1)[0], v = k ? (plan.injured ? k[plan.injured] : Math.max(k.L ?? 0, k.R ?? 0)) : null;
@@ -1490,6 +1604,12 @@ export function applyClinician(p, a, who, now = Date.now()) {
     if (!Number.isFinite(app)) throw new Error('That measurement has no value for this side.');
     (p.validation ||= []).push({ at: now, test: t.test, side, method: t.method || 'camera', app, ref, role: who.role });
     logBy(p, who, `goniometer check: ${t.test}${side ? ` (${side === 'L' ? 'left' : 'right'})` : ''} app ${app}°, goniometer ${ref}°.`, now);
+  } else if (a.type === 'rom') {
+    // The clinician's own goniometer reading of a joint angle. Counts for every phase check, logged under their name.
+    recordReading(p, { test: a.test, value: a.value, side: a.side || null, method: 'clinician', by: who, name: a.name }, now);
+  } else if (a.type === 'outcome') {
+    // A validated questionnaire total from the clinician's own licensed form (js/outcomes.js). Logged under their name.
+    recordOutcome(p, a.id, a.value, who, now);
   } else if (a.type === 'note') {
     if (!a.text || !String(a.text).trim()) throw new Error('Write a note first.');
     const m = RESTRICTION_NOTE.exec(String(a.text));
@@ -1626,12 +1746,13 @@ export function reportData(p, profile = {}, now = Date.now()) {
     strength: strengthSummary(p.strength || [], inj), sane: saneTrend(p.sane || []),
     groc: (p.groc || []).length ? p.groc[p.groc.length - 1].value : null,
     accuracy: (p.validation || []).length >= AGREEMENT_MIN_PAIRS ? agreement(p.validation) : null,
+    outcomes: outcomeSummary(p.outcomes || []),
   };
 }
 
 const d8 = at => new Date(at).toISOString().slice(0, 10);
 export const REPORT_DISCLAIMER = 'Made by the Shred app from the patient\'s own entries, phone-camera and phone-sensor estimates, and any readings typed in clinician mode. It is not a diagnosis. App angles are estimates, not clinical measurements, and the app\'s accuracy has not yet been tested in a study. Names and readings entered in clinician mode are not verified by the app.';
-const METHOD_WORD = { camera: 'camera', sensor: 'phone on limb' };
+const METHOD_WORD = { camera: 'camera', sensor: 'phone on limb', clinician: 'clinician goniometer', entered: 'entered by the patient' };
 export const grocLabel = v => (GROC.find(([k]) => k === v) || [, ''])[1];
 
 /** Plain-text version of the report, for sharing in a message. */
@@ -1656,6 +1777,7 @@ export function reportText(d) {
   if (d.signOffs?.length) { L.push('', 'Ticked in clinician mode (not verified by the app):'); d.signOffs.forEach(x => L.push(`- ${x.label}: "${x.by}", ${d8(x.at)}`)); }
   if (d.painDays.length) L.push('', `Pain during exercise, last ${d.painDays.length} session days: ${d.painDays.map(x => x.during).join(', ')} · flare-ups so far: ${d.flareUps}`);
   if (d.psfs) L.push(`Daily activities (0–10): ${d.psfs.first} → ${d.psfs.latest}${d.psfs.activities.length ? ` (${d.psfs.activities.join(', ')})` : ''}`);
+  if (d.outcomes?.length) { L.push('', 'Outcome questionnaires (total scores, first → latest):'); d.outcomes.forEach(t => L.push(`- ${t.name}: ${trendWords(t)}${t.latestBy === 'clinician' ? ' · latest entered in clinician mode' : ' · entered by the patient'}`)); }
   if (d.sane) L.push(`Patient rating, % of normal (SANE): ${d.sane.first} → ${d.sane.latest}`);
   if (d.groc != null) L.push(`Compared with the start (patient's rating): ${grocLabel(d.groc).toLowerCase()}`);
   if (d.accuracy?.n) L.push(`App vs goniometer on this patient: ${d.accuracy.n} readings, average difference ${d.accuracy.bias}°, 95% of differences between ${d.accuracy.loaLow}° and ${d.accuracy.loaHigh}° (one person only; not a test of the app's accuracy)`);

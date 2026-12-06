@@ -10,6 +10,10 @@ export const MEASURE_ERROR = {
   // Ankle (knee-to-wall, phone on the shin): one study gives MDC95 3.47°, rounded up to 4. Working value until our own study.
   sensor: { default: 5, ankleDorsiflexion: 4 },
   camera: { default: 8, shoulderFlexion: 12, shoulderAbduction: 12, ankleDorsiflexion: 10, trunkFlexion: 10, trunkExtension: 10, landingFPPA: 8 },
+  // Clinician's goniometer: inter-rater error of about 5° for most joints, worse at the shoulder (Gajdosik & Bohannon 1987).
+  clinician: { default: 5, shoulderFlexion: 8, shoulderAbduction: 8 },
+  // A reading the patient types in (from a physio's note or their own measure): instrument unknown, so the camera bands apply.
+  entered: { default: 8, shoulderFlexion: 12, shoulderAbduction: 12, ankleDorsiflexion: 10, trunkFlexion: 10, trunkExtension: 10, landingFPPA: 8 },
 };
 export const errorFor = (test, method = 'camera') => {
   const m = MEASURE_ERROR[method] || MEASURE_ERROR.camera;
