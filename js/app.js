@@ -33,7 +33,7 @@ import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isM
 import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand, agreementCsv } from './assess.js';
 import { ROM_TESTS, runRomTest } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
-import { initHealthUI, bandToday, bandHTML, askWorkoutTypes } from './health-ui.js';
+import { initHealthUI, bandToday, bandHTML, healthEmptyHTML, askWorkoutTypes } from './health-ui.js';
 import { readWorkout, saveWorkoutToHealth } from './health.js';
 import * as BURN from './burn.js';
 import * as HIST from './history.js';
@@ -4520,7 +4520,7 @@ function renderReady() {
   $$('[data-feel]').forEach(b => b.classList.toggle('on', !!c && c.feel === b.dataset.feel));
   $('#readyTitle').textContent = c ? rec.title : '';
   $('#readyScore').textContent = c ? readiness(withBandSleep(c, band), hist).score + '/100' : '';
-  { const bh = bandHTML(band), el = $('#readyBand'); el.innerHTML = bh; el.hidden = !bh; }
+  { const bh = bandHTML(band) || healthEmptyHTML(S), el = $('#readyBand'); el.innerHTML = bh; el.hidden = !bh; }
   // Today's camera HRV and alertness test, compared with the client's own normal, add to the reasons.
   const vn = vitalNotes(S.vitals, Date.now()).map(n => n.text);
   $('#readyReasons').innerHTML = c ? [...rec.reasons, ...vn].map(r => '<li>' + esc(r) + '</li>').join('') : '';

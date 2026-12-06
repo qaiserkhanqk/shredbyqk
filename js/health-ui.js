@@ -59,6 +59,19 @@ export function renderHealthCard() {
   const sum = globalThis.document.getElementById('healthTitle'); if (sum) sum.textContent = canReadHealth() ? storeName() : 'Apple Health / Health Connect';
 }
 
+/**
+ * Connected on iPhone, but nothing at all came back (2026-12-06, seen on QK's phone: every type asked, 0 readings).
+ * iOS never tells an app that reading was refused, and an iPhone alone writes no sleep or heart rate. Say so on
+ * Today, with where to look, instead of showing nothing.
+ */
+export function healthEmptyHTML(S, p = platform()) {
+  const h = S?.health || {}, d = h.data || {};
+  if (p !== 'ios' || !Object.values(h.asked || {}).some(Boolean)) return '';
+  const filled = o => Object.values(o || {}).some(s => s && Object.keys(s).length);
+  if (Object.keys(d.nights || {}).length || filled(d.daily) || filled(d.nightly)) return '';
+  return `<span class="eyebrow">From Apple Health</span><p class="muted small" style="margin:4px 0 0">Connected, but no sleep or heart-rate data has come in yet. This needs a watch or ring that writes to Apple Health. If you wear one, check reading is on: Settings → Health → Data Access & Devices → Shred by QK → Turn On All.</p>`;
+}
+
 /** Lines for Today's readiness card. */
 export function bandHTML(sig) {
   if (!sig?.any && !sig?.learning?.length) return '';
