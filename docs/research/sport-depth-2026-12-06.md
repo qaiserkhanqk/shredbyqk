@@ -20,3 +20,18 @@ jump mats or force plates (gap #1 in docs/rehab-and-performance-comparison-2026-
 Movement drills progress inside a block: more rounds in weeks 1–3, a lighter week 4 (same deload rule as
 js/periodise.js). Return to play opens directions in order: straight running (week 1), landing (2), cutting (3),
 side-on (4), each only when the last step felt fine the next day.
+
+## Cricket, field hockey, MMA, boxing
+
+Hockey gains a penalty-corner specialist (drag-flicker). Drag-flick research is small: mostly movement studies and
+case series on the lower back, so the app says so on that position. Where no sport-specific published norm exists,
+the test says "track your own trend" rather than inventing one.
+
+| Used for | Source |
+|---|---|
+| Cricket: strength and fast-bowling speed | Pyne DB, Duthie GM, Saunders PU, Petersen CA, Portus MR. Anthropometric and strength correlates of fast bowling speed in junior and senior cricketers. J Strength Cond Res 2006;20:620–626. |
+| Cricket: bowling workload, built up gradually | Dennis R, Farhart P, Goumas C, Orchard J. Bowling workload and the risk of injury in elite cricket fast bowlers. J Sci Med Sport 2003;6:359–367. |
+| Side plank times (all four sports) | McGill SM, Childs A, Liebenson C. Endurance times for low back stabilization exercises. Arch Phys Med Rehabil 1999;80:941–944. |
+| MMA: what separates higher-level fighters | James LP, Haff GG, Kelly VG, Beckman EM. Towards a determination of the physiological characteristics distinguishing successful mixed martial arts athletes. Sports Med 2016;46:1525–1551. |
+| Boxing: physical attributes | Chaabene H, Tabben M, Mkaouer B et al. Amateur boxing: physical and physiological attributes. Sports Med 2015;45:337–352. |
+| Hockey and combat sports: 5-0-5, Yo-Yo, hop symmetry, return-to-play order | As for football above (Nimphius 2016, Bangsbo 2008, Grindem 2016, Buckthorpe 2019). |

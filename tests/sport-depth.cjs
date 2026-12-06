@@ -55,6 +55,13 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     check('…week 1 movement work is straight running only', /Acceleration Starts/.test(await text('#rsheetBody')) && !/45° and 90° Cuts|Shuffle and Crossover/.test(await text('#rsheetBody')));
     check('…and the season card shows the return-to-play block', /Return to play/.test(await text('#seasonCard')));
   } else check('the phase switch is reachable from the programme', false, await text('#rsheetBody'));
+  // Cricket, hockey, MMA and boxing in full too.
+  for (const [id, who, src] of [['ath-hockey-pc-rtp', 'drag-flicker', 'McGill'], ['ath-cricket-fastSide-rtp', 'bowler', 'Pyne'], ['ath-mma-grappler-rtp', 'Grappler', 'James'], ['ath-boxing-out-rtp', 'Out-boxer', 'Chaabene']]) {
+    await p.evaluate(i => window.__shred.showProgram(i), id); await p.waitForTimeout(300);
+    if (!(await p.$eval('#sportDepth', e => e.open).catch(() => true))) await tap('#sportDepth summary');
+    const t = await text('#sportDepth');
+    check(`${id}: four directions, six segments, five or more tests with sources, and the ladder`, new RegExp(who, 'i').test(await text('#rsheetTitle')) && (await p.$$('#sportDepth [data-dir]')).length === 4 && (await p.$$('#sportDepth [data-seg]')).length === 6 && (await p.$$('#sportDepth [data-tref]')).length >= 5 && t.includes(src) && (await p.$$('#rtpLadder li')).length >= 4, (await text('#rsheetTitle')) + ' | ' + t.slice(0, 200));
+  }
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(fails ? `${fails} FAILED` : 'sport-depth: all pass'); process.exit(fails ? 1 : 0);
