@@ -71,6 +71,19 @@ check('profile for the UI: 4 directions with need, 6 segments, tests, ladder', p
 check('Muhammad hears "I play number 10" and "box to box"', sportIntent('I play football as a number 10')?.role === 'cam' && sportIntent('i play box to box midfield in football')?.role === 'cm');
 check('…and "coming back from injury" or "taper"', sportIntent('I play football as a winger, coming back from injury')?.phase === 'rtp' && sportIntent('I play football, striker, taper before the final')?.phase === 'peak');
 
+const FULL = ['football', 'cricket', 'hockey', 'mma', 'boxing'];
+
+// ----- Every sport in full (FULL grows as each sport gets its depth) -----
+for (const id of FULL) {
+  const sp = SPORTS.find(s => s.id === id), dp = DEPTH[id];
+  check(`${sp.name}: every position has its own movement needs`, sp.roles.every(r => dp.roles?.[r.id] && DIRECTION_IDS.some(k => dp.roles[r.id][k] > 0)), sp.roles.filter(r => !dp.roles?.[r.id]).map(r => r.id).join());
+  check(`${sp.name}: every position has Combine weights`, sp.roles.every(r => WEIGHTS[`${id}:${r.id}`]));
+  check(`${sp.name}: all six physical segments described`, SEGMENT_IDS.every(k => (dp.segments?.[k] || '').length > 30));
+  check(`${sp.name}: at least five field tests, each with a reference, a dated source and how to do it`, (dp.tests || []).length >= 5 && dp.tests.every(t => t.ref && /\b(19|20)\d\d\b/.test(t.src) && t.how));
+  check(`${sp.name}: a return-to-play ladder with a source`, (dp.rtp || []).length >= 4 && /\b(19|20)\d\d\b/.test(dp.rtpSrc || ''));
+  check(`${sp.name}: the UI profile has 4 directions, 6 segments, the tests and the ladder`, (pr => pr.directions.length === 4 && pr.segments.length === 6 && pr.tests.length === dp.tests.length && pr.rtp.length)(profile(id, sp.roles[0].id)));
+}
+
 // ----- Words -----
 const words = JSON.stringify(DEPTH) + SPORTS.map(s => JSON.stringify(s.season) + s.roles.map(x => x.desc).join(' ')).join(' ') + Object.values(LIB).filter(x => drillIds.has(x.id)).map(x => x.guide).join(' ');
 check('no banned words, no medical promises', !/unlock|elevate|revolution|game-changer|guarantee|\bcure|\bheal(s|ing)?\b|\bprevents?\b/i.test(words), (words.match(/unlock|elevate|revolution|game-changer|guarantee|\bcure|\bheal(s|ing)?\b|\bprevents?\b/gi) || []).join());

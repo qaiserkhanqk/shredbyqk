@@ -107,6 +107,7 @@ export const WEIGHTS = {
   'hockey:gk': w('power:2 agility:3 symmetry:2 trunk:2 groin:2 aerobic:1'),
   'hockey:def': w('speed:2 agility:2 aerobic:2 trunk:2 groin:2 hamstring:2 power:2 symmetry:2'),
   'hockey:mid': w('aerobic:3 speed:2 agility:2 hamstring:2 groin:2 trunk:2 symmetry:2'),
+  'hockey:pc': w('power:3 trunk:3 symmetry:2 agility:2 speed:2 groin:2 hamstring:2 aerobic:1'),
   'hockey:fwd': w('speed:3 agility:3 power:2 hamstring:3 aerobic:2 symmetry:2'),
   'mma:striker': w('power:3 reactive:3 aerobic:3 trunk:2 symmetry:2 upper:2 grip:1'),
   'mma:grappler': w('grip:3 upper:3 trunk:3 power:2 aerobic:3 symmetry:1'),
