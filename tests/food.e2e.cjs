@@ -235,7 +235,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('the card has a Back button', await p.isVisible('#mealBack'));
     await p.click('#mealBack'); await p.waitForTimeout(250);
     await p.evaluate(() => window.__say('roti')).catch(() => {}); await p.waitForTimeout(150);
-    check('Back: mic off, box empty, card gone, late words ignored', !(await p.$('#foodResults .meal-card')) && (await p.inputValue('#foodSearch')) === '' && !/Listening/.test(await p.textContent('#foodVoice')));
+    check('Back: mic off, box empty, card gone, late words ignored', !(await p.$('#foodResults .meal-card')) && (await p.inputValue('#foodSearch')) === '' && !/Listening/.test(await p.textContent('#foodVoice')), JSON.stringify([!!(await p.$('#foodResults .meal-card')), await p.inputValue('#foodSearch'), await p.textContent('#foodVoice')]));
     await p.evaluate(() => { delete window.webkitSpeechRecognition; delete window.SpeechRecognition; }); }
 
   // Official chain values
