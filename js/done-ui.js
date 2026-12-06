@@ -14,6 +14,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let ctx; // { S, persist, say, lib, rewardsLine, unit: () => 'kg'|'lb', toUnit, rewardFacts: () => facts for reward-loop.js }
 
+const markOverall = v => $('#feelSeg')?.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.feelr === v));
+
 export function initDone(c) {
   ctx = c;
   $('#doneClose').onclick = () => close();
@@ -23,7 +25,8 @@ export function initDone(c) {
     if (mf && rateCtx) { // one muscle's answer; the overall rating follows from all of them
       mf.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === mf));
       (rateCtx.answers ||= {})[mf.dataset.feelm] = +mf.dataset.v; rateCtx.onMuscle?.(mf.dataset.feelm, +mf.dataset.v);
-      const o = overall(rateCtx.answers); if (o) rateCtx.onRate?.(o); return;
+      // The overall rating follows from the muscles only while the person hasn't tapped one themselves (A-to-Z #6).
+      const o = overall(rateCtx.answers); if (o && !rateCtx.rated) { rateCtx.onRate?.(o); markOverall(o); } return;
     }
     const jf = e.target.closest('[data-jf]');
     if (jf && rateCtx) { // joint pain on one exercise: one tap on the area; the same tap again takes it off
@@ -34,7 +37,7 @@ export function initDone(c) {
       return;
     }
     const b = e.target.closest('[data-feelr]');
-    if (b && rateCtx) { $('#feelSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return rateCtx.onRate?.(b.dataset.feelr); }
+    if (b && rateCtx) { rateCtx.rated = true; markOverall(b.dataset.feelr); return rateCtx.onRate?.(b.dataset.feelr); }
     if (e.target.closest('#doneStretch') && rateCtx) { const go = rateCtx.onStretch; close(); go?.(); }
   });
 }
@@ -104,11 +107,11 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
     ${r.next ? `<div class="done-teaser"><span class="eyebrow">Next time</span><b>${esc(r.next.replace(/^Next (up|session): /, ''))}</b></div>` : ''}
     <p class="muted small done-next">This week: ${kgTxt(w.weekKg)} ${u} · lifetime: ${esc(w.lifetimeKg >= 10000 ? fmtKg(w.lifetimeKg) : `${kgTxt(w.lifetimeKg)} ${u}`)}</p>
     ${rateCtx ? `<div class="done-rate stack">
-      ${rateCtx.muscles?.length ? `<span class="eyebrow">How did each muscle feel?</span>
-      <p class="muted small" style="margin:0">One tap each. The app adds or takes away a set for that muscle next time.</p>
-      <div class="mf-rows" id="feelSeg">${rateCtx.muscles.map(m => `<div class="mf-row"><span>${esc(m)}</span><div class="seg">${FEEL.map(f => `<button type="button" data-feelm="${esc(m)}" data-v="${f.v}">${f.label}</button>`).join('')}</div></div>`).join('')}</div>`
-      : `<span class="eyebrow">How was today's workout?</span>
-      <div class="seg" id="feelSeg">${[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']].map(([v, l]) => `<button type="button" data-feelr="${v}">${l}</button>`).join('')}</div>`}
+      <span class="eyebrow">How was today's workout?</span>
+      <div class="seg" id="feelSeg">${[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']].map(([v, l]) => `<button type="button" data-feelr="${v}">${l}</button>`).join('')}</div>
+      ${rateCtx.muscles?.length ? `<details class="fold mf"><summary class="small"><b>How did each muscle feel?</b> <span class="muted">Optional</span></summary>
+      <p class="muted small" style="margin:6px 0">One tap each. The app adds or takes away a set for that muscle next time.</p>
+      <div class="mf-rows" id="mfRows">${rateCtx.muscles.map(m => `<div class="mf-row"><span>${esc(m)}</span><div class="seg">${FEEL.map(f => `<button type="button" data-feelm="${esc(m)}" data-v="${f.v}">${f.label}</button>`).join('')}</div></div>`).join('')}</div></details>` : ''}
       ${rateCtx.joints?.length ? `<details class="fold jf"><summary class="small"><b>Any joint pain?</b> <span class="muted">Optional</span></summary>
         <p class="muted small" style="margin:6px 0">Tap where, on the exercise it happened. Next time the app offers a similar exercise that loads that joint differently. You can always keep the original.</p>
         <div class="jf-rows">${rateCtx.joints.map(j => `<div class="jf-row"><span class="small">${esc(j.name)}</span><div class="jf-areas" role="group" aria-label="Joint pain on ${esc(j.name)}">${AREAS.map(a => `<button type="button" data-jf="${esc(j.id)}" data-area="${a.key}" aria-pressed="false">${a.label}</button>`).join('')}</div></div>`).join('')}</div>

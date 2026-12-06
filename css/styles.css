@@ -983,6 +983,7 @@ details.adj[hidden] { display: none; }
 
 /* Leaderboard */
 .b-card { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; cursor: pointer; border: 1px solid var(--line); }
+.hw-start { margin-top: -4px; } /* Home Start button sits right under the training line */
 .home-workout > span:first-child > * { display: block; } .home-workout b { margin: 2px 0; } /* Home: one line about today's training, tap for Training */
 .b-chev { font-size: 1.6rem; color: var(--muted); }
 .b-row { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-top: 1px solid var(--line); }
@@ -2092,3 +2093,7 @@ body::before { background: transparent; }
 .me-btn:not(.named) .me-label { display: none; }
 #progress .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 #toSettings { flex: 0 0 auto; margin-top: 4px; }
+
+/* Delete all my data (A-to-Z #8): a red outline button, off until DELETE is typed */
+.ghost.danger { color: var(--bad); border-color: rgba(var(--bad-rgb), .5); }
+.ghost.danger:disabled { opacity: .45; cursor: not-allowed; }

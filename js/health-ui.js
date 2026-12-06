@@ -65,12 +65,35 @@ export function bandHTML(sig) {
   return `<span class="eyebrow">From ${esc(storeName())}</span><ul class="issues" style="margin-top:4px">${sig.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
 }
 
+/**
+ * Home card (A-to-Z #5): connect Apple Health in the first 3 days on the phone, so the 14 days the app needs to learn
+ * the person's normal start on day 1 instead of whenever they find Settings. Shown only on iPhone, only if nothing
+ * was asked for yet, never again after 3 days or "Not now".
+ */
+export const NUDGE_DAYS = 3;
+export function healthNudgeShown(S, { now = Date.now(), ios = platform() === 'ios' } = {}) {
+  const h = S.health || {}, p = S.prog || {};
+  if (!ios || p.healthNudgeOff || Object.values(h.asked || {}).some(Boolean)) return false;
+  return !p.healthNudgeFirst || now - p.healthNudgeFirst < NUDGE_DAYS * 864e5;
+}
+export function renderHealthNudge() {
+  const el = globalThis.document?.getElementById('healthNudge'); if (!el || !ctx) return;
+  const S = ctx.S, show = healthNudgeShown(S);
+  el.hidden = !show; if (!show) { el.innerHTML = ''; return; }
+  if (!(S.prog ||= {}).healthNudgeFirst) { S.prog.healthNudgeFirst = Date.now(); ctx.persist(); }
+  el.innerHTML = `<span class="eyebrow">Apple Health</span><b>Connect your watch or ring</b>
+    <span class="muted small">The app needs about 14 nights of your sleep and heart rate to learn your normal before it uses them for Today. If Apple Health already has those nights, that can be straight away. The app doesn't send it anywhere.</span>
+    <div class="btn-row"><button class="ghost" type="button" id="healthNudgeOff">Not now</button><button class="cta" type="button" id="healthNudgeGo">Connect Apple Health</button></div>`;
+}
+
 export function initHealthUI(c) {
   ctx = c; H();
-  renderHealthCard();
+  renderHealthCard(); renderHealthNudge();
   const doc = globalThis.document;
   doc?.addEventListener('click', e => {
     if (e.target.closest?.('#healthConnect')) { connect(); return; }
+    if (e.target.closest?.('#healthNudgeGo')) { connect().then(renderHealthNudge); return; }
+    if (e.target.closest?.('#healthNudgeOff')) { (ctx.S.prog ||= {}).healthNudgeOff = true; ctx.persist(); renderHealthNudge(); return; }
     if (e.target.closest?.('#healthSync')) { refreshHealth(true); }
   });
   doc?.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') refreshHealth(); });
