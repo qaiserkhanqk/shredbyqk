@@ -18,11 +18,12 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); return { c, p };
   }
-  const pick = (p, q, v) => p.click(`#aboutYou [data-about=${q}][data-val="${v}"]`);
+  // 2026-11-28 journey: age is a number box for everyone (the calorie formula needs it); the period rules still use 18.
+  const pick = async (p, q, v) => q === 'age' ? (await p.fill('#aboutYears', v === '18+' ? '30' : '16'), await p.dispatchEvent('#aboutYears', 'change'), await p.waitForTimeout(100)) : p.click(`#aboutYou [data-about=${q}][data-val="${v}"]`);
   // Merge 2026-11-27: the sign-up is now multi-step (main). Our questions are one optional step right after the name;
   // "Next" goes on to main's steps, and choosing "calm" as the focus finishes the sign-up at once.
-  const toAbout = async p => { await p.fill('#welcomeName', 'Test'); await p.click('#welcomeBtn'); await p.waitForTimeout(200); };
-  const finish = async (p, wait = 400) => { await p.click('#aboutNext'); await p.click('#ob2 [data-focus=calm]'); await p.waitForTimeout(wait); };
+  const toAbout = async p => { await p.fill('#welcomeName', 'Test'); await p.click('#welcomeBtn'); await p.click('[data-area=mental]'); await p.waitForTimeout(200); };
+  const finish = async (p, wait = 400) => { if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(wait); };
   const visible = (p, sel) => p.isVisible(sel).catch(() => false);
   const flags = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_flags_v1') || '{}'));
   const screenOn = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
@@ -32,10 +33,10 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       await toAbout(p);
       check('first launch: "Which best describes you?" comes right after the name', await visible(p, '#aboutYou') && /describes you/i.test(await p.textContent('#aboutYou')));
       await pick(p, 'gender', 'man');
-      check('man: no age or period question appears', !(await visible(p, '#aboutAge')) && !(await visible(p, '#aboutPeriods')));
+      check('man: asked his age (for calories) but never the period question', await visible(p, '#aboutAge') && !(await visible(p, '#aboutPeriods')));
       await finish(p);
       const f = await flags(p);
-      check('man: lands on Today, with no Cycle tab and no cycle tile', (await screenOn(p)) === 'today' && !(await visible(p, '.tabs [data-tab=cycle]')) && (await p.$eval('#cycleTile', e => e.hidden)) && f.cycleTracking !== true, JSON.stringify(f));
+      check('man: lands on Today, with no cycle card and no cycle tile', (await screenOn(p)) === 'today' && !(await visible(p, '#homeCycle')) && (await p.$eval('#lgCycle', e => e.hidden)) && f.cycleTracking !== true, JSON.stringify(f));
       await p.reload(); await p.waitForTimeout(400);
       check('second launch: the questions are not asked again (returning users skip the sign-up)', !(await visible(p, '#aboutYou')) && !(await visible(p, '#welcome')));
       await c.close();
@@ -48,10 +49,10 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       check('…then asked whether she would like to track her periods', await visible(p, '#aboutPeriods') && /track your periods/i.test(await p.textContent('#aboutPeriods')));
       await pick(p, 'periods', 'yes');
       await finish(p, 900);
-      check('yes: she goes straight to her cycle screen, with a Cycle tab in the bottom bar', (await screenOn(p)) === 'cycle' && await visible(p, '.tabs [data-tab=cycle]'));
+      check('yes: she goes straight to her cycle screen; Longevity lights up, and Home and Longevity link to her cycle', (await screenOn(p)) === 'cycle' && await p.$eval('.tabs [data-tab=longevity]', b => b.classList.contains('on')) && !(await p.$eval('#homeCycle', e => e.hidden)) && !(await p.$eval('#lgCycle', e => e.hidden)));
       const tops = await p.$$eval('.tabs nav button:not([hidden])', bs => bs.map(x => Math.round(x.getBoundingClientRect().top)));
       check('…and the bottom bar stays on one row with five tabs (found in a screenshot)', tops.length === 5 && new Set(tops).size === 1, JSON.stringify(tops));
-      check('…and the cycle screen has no "Body" back link when it has its own tab', !(await visible(p, '#cycle .back')));
+      check('…and the cycle screen has a back link (it lives in Longevity, not in its own tab)', await visible(p, '#cycle .back'));
       const hello = await p.textContent('#cyZaraHello').catch(() => '');
       check('Zara introduces herself on screen as her cycle companion (not clinical)', /Zara/.test(hello) && /companion/i.test(hello) && !/clinic/i.test(hello), hello);
       check('…and the consent terms are still there, unchanged', await visible(p, '#cyAgree') && /not clinically validated/i.test(await p.textContent('#cyConsent')));
@@ -67,13 +68,13 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
     { // Under 18 (minimum age raised from 13 to 18 by the product owner, 2026-11-27)
       const { c, p } = await fresh();
       await toAbout(p); await pick(p, 'gender', 'woman');
-      check('the age choices are "Under 18" and "18 or over"', (await p.$$eval('#aboutAge [data-about=age]', bs => bs.map(b => b.dataset.val))).join() === 'under18,18+');
+      check('age is a number box', await visible(p, '#aboutYears'));
       await pick(p, 'age', 'under18');
       const note = await p.textContent('#aboutNote').catch(() => '');
       check('under 18: no period question, and a kind note (18 and over; a parent or guardian, school nurse or doctor can help)', !(await visible(p, '#aboutPeriods')) && /18/.test(note) && /parent|guardian/i.test(note), note);
       await finish(p);
-      check('…and period tracking stays off', (await flags(p)).cycleTracking !== true && !(await visible(p, '.tabs [data-tab=cycle]')));
-      await p.click('.tabs [data-tab=progress]'); await p.waitForTimeout(300);
+      check('…and period tracking stays off', (await flags(p)).cycleTracking !== true && (await p.$eval('#homeCycle', e => e.hidden)));
+      await p.click('#meBtn'); await p.waitForTimeout(300);
       if (!(await p.$eval('#profileCard', d => d.open))) await p.click('#profileCard summary');
       const sw = await p.$eval('#profileCycle', x => ({ disabled: x.disabled, why: x.closest('.stack')?.textContent || '' }));
       check('…and the Profile switch can\'t turn it on, with the same note beside it', sw.disabled && /18/.test(sw.why), JSON.stringify(sw).slice(0, 200));

@@ -70,7 +70,7 @@ export function breakAdvice(o) {
   const p = o.profile || {}, A = o.adapt || {}, now = o.now ?? Date.now(), mode = p.breakMode || 'auto';
   const no = why => ({ due: false, why });
   if (mode === 'off') return no('off');
-  if (N.dietGoal(p) !== 'lose') return no('not cutting');
+  if (N.effectiveGoal(p, now) !== 'lose') return no('not cutting'); // includes a held cut (under 18, pregnant, underweight)
   if (o.rehab) return no('rehab'); // the physio sets food and training while healing
   if (activeBreak(p, now)) return no('on a break');
   if (o.ramadan) return no('ramadan');
@@ -168,7 +168,7 @@ export function trendWeights(weights = [], A = {}, p = {}) {
 }
 /** Adds "Take a diet break" to a check-in when one is due (first choice), with the reason in plain words. */
 export function withBreak(decision, adv) {
-  if (!decision || !adv?.due || ['check', 'weigh', 'more', 'on-break', 'ramadan', 'cycle', 'gaining'].includes(decision.kind)) return decision;
+  if (!decision || !adv?.due || ['check', 'weigh', 'more', 'on-break', 'ramadan', 'cycle', 'gaining', 'goal-reached', 'stepup', 'stepup-hold', 'stepup-done'].includes(decision.kind)) return decision;
   const label = `Take a ${adv.weeks}-week diet break${adv.kcal ? ` (about ${adv.kcal.toLocaleString('en')} kcal a day)` : ''}`;
   return { ...decision, breakWhy: adv.why,
     message: `${decision.message} You've been cutting ${adv.weeksCut} weeks${adv.signs?.length ? ` and QK noticed ${andList(adv.signs)}` : ''}: a ${adv.weeks}-week break at maintenance is a good time to reset hunger and energy, then cut again.`,

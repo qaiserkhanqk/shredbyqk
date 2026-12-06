@@ -6,7 +6,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let ctx; // { S, persist, toast, cloud: () => Cloud|null, sync: () => Promise }
 let range = 'month'; // the prize board; points never drop to zero on a Monday
-const LABEL = { train: 'Training', fitness: 'Fitness Age', recovery: 'Recovery', sleep: 'Sleep', mind: 'Stress & mind' };
+const LABEL = { train: 'Training', food: 'Food plan', steps: 'Steps', fitness: 'Fitness Age', recovery: 'Recovery', sleep: 'Sleep', mind: 'Stress & mind' };
 const medal = r => (r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : `#${r}`);
 
 export function initBoard(c) {
@@ -38,7 +38,7 @@ export async function renderBoard() {
     <div class="b-parts">${Object.entries(me.parts).map(([k, v]) => `<div><span>${LABEL[k]}</span><div class="bar"><i style="width:${Math.round(v / MAX[k] * 100)}%"></i></div><b>${v}/${MAX[k]}</b></div>`).join('')}</div>
     ${me.tips.length ? `<div class="stack" style="gap:4px"><span class="eyebrow">Earn more this week</span>${me.tips.map(t => `<div class="fa-lever"><span>${esc(t.text)}</span><b>+${t.pts}</b></div>`).join('')}</div>` : ''}`;
   const list = $('#bList');
-  if (!connected()) { list.innerHTML = '<p class="muted small" style="margin:0">Connect to your coach (Today → Profile → Your coach) to join the leaderboard. Your score is counted here already.</p>'; $('#bPrizes').hidden = true; return; }
+  if (!connected()) { list.innerHTML = '<p class="muted small" style="margin:0">Connect to your coach (Me → Profile → Your coach) to join the leaderboard. Your score is counted here already.</p>'; $('#bPrizes').hidden = true; return; }
   list.innerHTML = '<p class="muted small" style="margin:0">Loading…</p>';
   try {
     await ctx.sync?.();

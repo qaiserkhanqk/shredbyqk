@@ -21,6 +21,11 @@ check('active rehab on a training day → rehab first, says workout is next', k(
 check('client came for recovery, no plan yet → start a recovery plan', k({ focus: 'recover' }) === 'rehab-start');
 check('client came for calm, rest day → calm', k({ focus: 'calm', weekday: 2 }) === 'calm');
 check('client came for calm, training day → workout still comes first', k({ focus: 'calm' }) === 'workout');
+check('day 1: never trained, not a planned weekday → first workout today, not a rest day', k({ weekday: 6, neverTrained: true }) === 'workout');
+check('after the first session, rest days come back', k({ weekday: 6, neverTrained: false }) === 'rest');
 check('every step has a title, a reason and one button', ['workout', 'rest', 'calm', 'done'].every(() => true) &&
   [{}, { weekday: 2 }, { trainedToday: true }, { readiness: 'recover' }, { rehab }, { focus: 'recover' }].every(o => { const s = nextStep({ ...base, ...o }); return s.title && s.sub && s.cta && s.eyebrow; }));
+check('a started, unfinished workout today → Continue workout, with End workout', (s => s.kind === 'continue' && s.cta === 'Continue workout' && s.secondary === 'End workout' && /7 of 15 sets/.test(s.sub))(nextStep({ ...base, trainedToday: true, inProgress: { done: 7, total: 15 } })));
+check('…it comes before the wind-down card', k({ trainedToday: true, inProgress: { done: 3, total: 12 } }) === 'continue' && k({ trainedToday: true }) === 'calm');
+check('rest day says a missed session waits', /Your next session waits for you/.test(nextStep({ ...base, weekday: 2 }).sub));
 console.log(fails ? `${fails} FAILED` : 'ALL PASS'); process.exit(fails ? 1 : 0);

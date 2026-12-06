@@ -79,10 +79,10 @@ function fakeSupabase(route) {
   // Client: sign up, log two sets (injected), connect to the coach.
   const c = await ctx.newPage(); c.on('pageerror', e => errs.push('client: ' + e.message));
   await c.goto('https://shred.local/');
-  await c.fill('#welcomeName', 'Sara'); await c.click('#welcomeBtn'); await c.click('#aboutNext'); /* merge 2026-11-27: skip the optional "about you" step */ await c.click('[data-focus=train]'); await c.click('[data-goal=hyrox]'); await c.click('#obDone');
+  await c.fill('#welcomeName', 'Sara'); await c.click('#welcomeBtn'); await c.click('[data-focus=train]'); await c.click('[data-goal=lose]'); await c.click('#obTrainNext'); await c.click('#aboutNext'); await c.click('#obBodySkip'); await c.click('#obPostureSkip'); await c.click('[data-steps=light]'); await c.click('#obFoodSkip'); await c.click('#obMindSkip'); /* 2026-11-28 journey */ await c.click('#obDone');
   await c.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); const now = Date.now(); S.sessions = [0, 1].map(i => ({ at: now - 3600e3 + i * 6e4, ex: 'squat', name: 'Back Squat', reps: 8, good: 8 - i, kg: 60 })); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await c.reload(); await c.waitForTimeout(400);
-  await c.click('.tabs [data-tab=progress]'); await c.click('#coachLink summary');
+  await c.click('#meBtn'); await c.click('#coachLink summary');
   check('client: "Your coach" card appears when the server is set up', await c.isVisible('#clEmail'));
   await c.fill('#clEmail', 'sara@example.com'); await c.click('#clSend'); await c.waitForTimeout(300);
   await c.fill('#clCode', '123456'); await c.click('#clVerify'); await c.waitForTimeout(300);

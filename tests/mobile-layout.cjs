@@ -58,6 +58,7 @@ function measure() {
     await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } })); // no network in tests
     await c.addInitScript(f => localStorage.setItem('shred_flags_v1', JSON.stringify(f)), FLAGS);
+    await c.addInitScript(() => { try { localStorage.setItem('qk_unfold', '1'); } catch {} });
     const p = await c.newPage(); p.on('pageerror', e => errs.push(`${phone}: ${e.message}`)); p.on('dialog', x => x.accept());
     const screen = async label => {
       await p.waitForTimeout(350);
@@ -73,8 +74,8 @@ function measure() {
     // Merge 2026-11-27: the first launch is a multi-step sign-up and the tabs are Today, Train, Food, Me (+ Cycle when on);
     // Body is reached from Today.
     await finishSignUp(p, { tap: 'tap' });
-    for (const tab of ['today', 'train', 'food', 'progress']) { await p.tap(`.tabs [data-tab=${tab}]`); await screen(`${tab} tab`); }
-    await p.tap('.tabs [data-tab=today]'); await p.tap('#today [data-go=body]'); await screen('body hub');
+    for (const tab of ['today', 'train', 'food', 'longevity', 'brain', 'progress']) { await p.tap((tab === 'progress' ? '#meBtn' : `.tabs [data-tab=${tab}]`)); await screen(`${tab} tab`); }
+    await p.tap('.tabs [data-tab=train]'); await p.evaluate(() => document.querySelector('#train .train-tools:not([hidden])').scrollIntoView()); await screen('training tools');
     await openCycle(p, { tap: 'tap' }); await screen('cycle consent');
     await p.check('#cyAgree'); await p.tap('[data-act=consent]'); await p.waitForTimeout(400);
     await p.evaluate(async today => {

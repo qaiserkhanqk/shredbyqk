@@ -7,17 +7,19 @@ import { scheme } from '../js/programs.js';
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
 
-check('7 sports in batch 1', SPORTS.map(s => s.id).join() === 'cricket,football,hockey,mma,boxing,padel,tennis,squash'.replace('hockey,mma', 'hockey,mma'), SPORTS.map(s => s.id).join());
+check('sports: batch 1 plus marathon and HYROX (2026-12-02)', SPORTS.map(s => s.id).join() === 'cricket,football,hockey,mma,boxing,padel,tennis,squash,marathon,hyrox', SPORTS.map(s => s.id).join());
 check('cricket has the three fast-bowling actions', ['fastSide', 'fastFront', 'fastMixed'].every(r => roleOf('cricket', r)));
-check('football has all six positions', SPORTS.find(s => s.id === 'football').roles.length === 6);
+check('football has all eight positions (box-to-box and number 10 added 2026-12-06)', SPORTS.find(s => s.id === 'football').roles.length === 8);
 const missing = SPORTS.flatMap(s => [...(s.protect || []), ...s.roles.flatMap(r => [...(r.power || []), ...(r.strength || []), ...(r.trunk || []), ...(r.protect || []), r.condition])].filter(id => id && !LIB[id]).map(id => `${s.id}:${id}`));
 check('every exercise exists in the library', !missing.length, [...new Set(missing)].join(' '));
 
 let n = 0, bad = [];
 for (const s of SPORTS) for (const r of s.roles) for (const ph of PHASES) {
   const p = buildProgram(s.id, r.id, ph.id, LIB); n++;
-  const days = { off: 3, pre: 2, in: 2 }[ph.id];
-  if (!p || p.plan.length !== days || p.plan.some(d => d.items.length < 3 || d.items.some(it => !LIB[it[0]]))) bad.push(`${s.id}/${r.id}/${ph.id}`);
+  const days = { off: 3, pre: 2, in: 2, peak: 2, rtp: 3 }[ph.id];
+  // Endurance sports add their run (or HYROX station) days after the gym days; those are single sessions.
+  const runs = (r.runs?.[ph.id] || r.runs?.[{ peak: 'in', rtp: 'off' }[ph.id]])?.length || 0, isRun = d => /^(Running|HYROX)/.test(d.focus || '');
+  if (!p || p.plan.length !== days + runs || p.plan.some(d => (d.items.length < 3 && !isRun(d)) || d.items.some(it => !LIB[it[0]]))) bad.push(`${s.id}/${r.id}/${ph.id}`);
 }
 check(`all ${n} sport × role × phase programmes are valid`, !bad.length, bad.join(' '));
 

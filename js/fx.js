@@ -5,9 +5,11 @@
 // Graphics show the target (external focus, like the spoken cue), not the error.
 // Each lasts ~2.4 s. A clean rep gets a short green ring; a fixed fault gets a green check.
 import { dist, mid } from './angles.js';
+import { col as tc, rgba as trgba } from './theme.js';
 
 const DUR = 2400;
-const C = { bad: '#E46E66', good: '#5CC394', aim: '#9FD0B6', ink: 'rgba(11,19,17,.82)', z2: '#5FB39D' };
+// Colours come from the theme (css/styles.css via js/theme.js), read when drawn.
+const C = { get bad() { return tc('bad'); }, get good() { return tc('good'); }, get aim() { return tc('accent'); }, get ink() { return trgba('ink', .82); }, get z2() { return tc('z2'); }, get warn() { return tc('warn'); } };
 const easeOut = x => 1 - Math.pow(1 - x, 3);
 
 export class FormFX {
@@ -81,7 +83,7 @@ export function tag(ctx, p, text, color, u, o) {
   let x = 0; const sx = o.mirror ? W - p.x : p.x; if (sx + w > W - 4) x = W - 4 - w - sx; if (sx + x < 4) x = 4 - sx;
   ctx.fillStyle = C.ink; ctx.strokeStyle = color; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, -h / 2, w, h, h / 2) : ctx.rect(x, -h / 2, w, h); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(label, x + fs * 0.6, 1);
+  ctx.fillStyle = tc('text'); ctx.textBaseline = 'middle'; ctx.fillText(label, x + fs * 0.6, 1);
   ctx.restore();
 }
 const pt = (p, dx = 0, dy = 0) => ({ x: p.x + dx, y: p.y + dy });
@@ -230,9 +232,9 @@ export function drawDepthArc(ctx, joint, a, b, value, { start = 180, target = 10
   const ang1 = Math.atan2(a.y - joint.y, a.x - joint.x), ang2 = Math.atan2(b.y - joint.y, b.x - joint.x);
   let d = ang2 - ang1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
   ctx.save(); ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(236,241,236,.18)'; ctx.lineWidth = u * 0.22;
+  ctx.strokeStyle = trgba('text', .18); ctx.lineWidth = u * 0.22;
   ctx.beginPath(); ctx.arc(joint.x, joint.y, u, ang1, ang1 + d, d < 0); ctx.stroke();
-  const col = prog >= 1 ? C.good : prog > 0.75 ? '#E5A84C' : C.aim;
+  const col = prog >= 1 ? C.good : prog > 0.75 ? C.warn : C.aim;
   ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = prog >= 1 ? u * 0.8 : 0;
   ctx.beginPath(); ctx.arc(joint.x, joint.y, u, ang1, ang1 + d * Math.max(0.02, prog), d < 0); ctx.stroke();
   ctx.restore();

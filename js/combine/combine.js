@@ -53,13 +53,41 @@ const T = 'cmj hops fly10 s505 nordic slHop yoyo';
 export const SPORT_TESTS = {
   cricket: `${T} sidePlank pushups`, football: `${T} copenhagen sidePlank`, hockey: 'cmj fly10 s505 nordic slHop yoyo copenhagen sidePlank',
   mma: 'cmj hops slHop yoyo pushups deadHang sidePlank', boxing: 'cmj hops slHop yoyo pushups sidePlank',
-  padel: 'cmj hops s505 slHop yoyo sidePlank', tennis: 'cmj hops s505 slHop yoyo sidePlank pushups', squash: 'cmj hops s505 slHop yoyo sidePlank copenhagen',
+  padel: 'cmj hops s505 slHop yoyo sidePlank',
+  // Endurance and hybrid racing (2026-12-02): springiness and single-leg control for running economy, trunk, aerobic.
+  marathon: 'cmj hops slHop fly10 yoyo sidePlank copenhagen', hyrox: 'cmj hops slHop yoyo pushups deadHang sidePlank', tennis: 'cmj hops s505 slHop yoyo sidePlank pushups', squash: 'cmj hops s505 slHop yoyo sidePlank copenhagen',
 };
 export const testsFor = sport => (SPORT_TESTS[sport] || '').split(' ').filter(Boolean);
+
+/* ---------- Quick check (QK, 2026-11-30: "9 tests… most people won't do this; make it easy, results still top class") ----------
+   3 tests that need no cones, no partner, no track and no audio, chosen for the qualities this position needs most, plus
+   3 questions for what can't be tested indoors (speed, turning, fitness). Self-ratings are labelled and count half. */
+export const EASY = ['cmj', 'slHop', 'hops', 'sidePlank', 'pushups', 'deadHang', 'copenhagen'];
+export function quickTestsFor(sport, role, n = 3) {
+  const w = weightsFor(sport, role);
+  return testsFor(sport).filter(id => EASY.includes(id))
+    .sort((a, b) => ((w[TESTS[b].quality] || 0) - (w[TESTS[a].quality] || 0)) || EASY.indexOf(a) - EASY.indexOf(b)).slice(0, n);
+}
+export const SELF_Q = {
+  speed: 'Your top sprinting speed, compared with players at your level?',
+  agility: 'How quickly you stop, turn and go again, compared with players at your level?',
+  aerobic: 'How well you keep sprinting late in a game, compared with players at your level?',
+};
+export const SELF_A = [['Slower than most', 25], ['About average', 50], ['Faster than most', 72], ['Among the best', 88]];
+/** Which self-rating questions this position gets (the qualities it needs that the quick tests can't measure). */
+export const selfQsFor = (sport, role) => Object.keys(SELF_Q).filter(q => (weightsFor(sport, role)[q] || 0) >= 2);
+/** quick unless they chose the full combine (or already did tests outside the quick ones). */
+export const modeOf = c => c.mode || (Object.keys(c.results || {}).some(id => c.results[id] != null && !quickTestsFor(c.sport, c.role).includes(id)) ? 'full' : 'quick');
 
 // Position weights, keyed sport:role (role ids from athletes.js). 3 = key quality, 0/absent = not weighted.
 const w = s => Object.fromEntries(s.split(' ').map(p => { const [k, v] = p.split(':'); return [k, +v]; }));
 export const WEIGHTS = {
+  'marathon:first': w('aerobic:3 reactive:2 symmetry:3 trunk:2 power:1 groin:1'),
+  'marathon:time': w('aerobic:3 reactive:3 symmetry:2 trunk:2 power:2 speed:1 groin:1'),
+  'marathon:ultra': w('aerobic:3 symmetry:3 trunk:3 reactive:2 power:1 groin:2'),
+  'hyrox:open': w('aerobic:3 power:2 upper:2 grip:2 trunk:2 symmetry:1 reactive:1'),
+  'hyrox:pro': w('aerobic:3 power:3 upper:2 grip:3 trunk:2 symmetry:1 reactive:1'),
+  'hyrox:doubles': w('aerobic:3 power:3 upper:2 grip:2 trunk:2 reactive:2'),
   'cricket:fastSide': w('power:2 reactive:2 hamstring:2 symmetry:3 trunk:3 aerobic:2 speed:1 upper:1 groin:1'),
   'cricket:fastFront': w('power:2 reactive:2 hamstring:2 symmetry:3 trunk:3 aerobic:2 speed:1 upper:1 groin:1'),
   'cricket:fastMixed': w('power:2 reactive:2 hamstring:2 symmetry:3 trunk:3 aerobic:2 speed:1 upper:1 groin:1'),
@@ -72,11 +100,14 @@ export const WEIGHTS = {
   'football:cb': w('power:3 speed:2 agility:2 hamstring:2 aerobic:2 trunk:2 groin:2 upper:1 symmetry:2 reactive:1'),
   'football:fb': w('speed:3 aerobic:3 agility:2 hamstring:3 reactive:2 groin:2 symmetry:2 power:1 trunk:1'),
   'football:cdm': w('aerobic:3 trunk:3 agility:2 groin:2 power:2 hamstring:2 symmetry:2 speed:1 upper:1'),
+  'football:cm': w('aerobic:3 agility:2 speed:2 hamstring:2 groin:2 trunk:2 power:1 symmetry:2 reactive:1'),
+  'football:cam': w('agility:3 reactive:2 speed:2 aerobic:2 hamstring:2 symmetry:2 power:1 groin:1 trunk:1'),
   'football:wide': w('speed:3 agility:3 reactive:2 hamstring:3 aerobic:2 symmetry:2 power:1 groin:1'),
   'football:st': w('speed:3 power:3 agility:2 hamstring:3 reactive:2 trunk:1 symmetry:2 aerobic:1 upper:1'),
   'hockey:gk': w('power:2 agility:3 symmetry:2 trunk:2 groin:2 aerobic:1'),
   'hockey:def': w('speed:2 agility:2 aerobic:2 trunk:2 groin:2 hamstring:2 power:2 symmetry:2'),
   'hockey:mid': w('aerobic:3 speed:2 agility:2 hamstring:2 groin:2 trunk:2 symmetry:2'),
+  'hockey:pc': w('power:3 trunk:3 symmetry:2 agility:2 speed:2 groin:2 hamstring:2 aerobic:1'),
   'hockey:fwd': w('speed:3 agility:3 power:2 hamstring:3 aerobic:2 symmetry:2'),
   'mma:striker': w('power:3 reactive:3 aerobic:3 trunk:2 symmetry:2 upper:2 grip:1'),
   'mma:grappler': w('grip:3 upper:3 trunk:3 power:2 aerobic:3 symmetry:1'),
@@ -87,6 +118,7 @@ export const WEIGHTS = {
   'padel:left': w('power:3 agility:2 reactive:2 trunk:2 symmetry:2 aerobic:1'),
   'padel:right': w('agility:3 aerobic:2 reactive:2 symmetry:2 trunk:1 power:1'),
   'tennis:aggressive': w('power:3 reactive:2 agility:2 trunk:2 upper:2 symmetry:1 aerobic:1'),
+  'tennis:allcourt': w('agility:3 power:2 reactive:2 aerobic:2 speed:2 trunk:2 symmetry:1 upper:1'),
   'tennis:counter': w('agility:3 aerobic:3 reactive:2 symmetry:2 trunk:1 power:1'),
   'squash:attack': w('agility:3 power:2 reactive:2 trunk:2 symmetry:2 aerobic:2 groin:1'),
   'squash:retrieve': w('aerobic:3 agility:3 symmetry:3 groin:2 trunk:1 reactive:1'),
@@ -136,17 +168,22 @@ export const bandName = s => s == null ? '–' : s >= 90 ? 'Elite' : s >= 70 ? '
  * @param c { sport, role, sex: 'm'|'f', age, results: { testId: {value} | {L,R} } }
  */
 export function profile(c) {
-  const tests = testsFor(c.sport), weights = weightsFor(c.sport, c.role);
+  const mode = modeOf(c), tests = mode === 'full' ? testsFor(c.sport) : quickTestsFor(c.sport, c.role), weights = weightsFor(c.sport, c.role);
   const youth = c.age > 0 && c.age < 16;
   const qualities = tests.map(id => {
     const t = TESTS[id], value = valueOf(id, c.results?.[id]);
     return { test: id, quality: t.quality, value, score: youth ? null : scoreTest(id, value, c.sex), weight: weights[t.quality] || 0 };
   });
+  // Self-ratings fill in what the quick tests can't measure: labelled, and half the weight of a measured result.
+  if (mode === 'quick' && !youth) for (const q of selfQsFor(c.sport, c.role)) {
+    const a = c.self?.[q]; if (a == null || qualities.some(x => x.quality === q && x.value != null)) continue;
+    qualities.push({ test: 'self_' + q, quality: q, value: SELF_A[a][0], score: SELF_A[a][1], weight: (weights[q] || 0) / 2, self: true });
+  }
   const ranked = qualities.filter(q => q.score != null && q.weight > 0).map(q => ({ ...q, gap: q.weight * (100 - q.score) })).sort((a, b) => b.gap - a.gap);
   const asym = qualities.find(q => q.test === 'slHop' && q.value != null && q.value > 15);
   if (asym && !youth) { const i = ranked.findIndex(q => q.test === 'slHop'); if (i > 0) ranked.unshift(...ranked.splice(i, 1)); }
   return {
-    tests, qualities, youth, done: qualities.filter(q => q.value != null).length, total: tests.length,
+    mode, tests, qualities, youth, done: qualities.filter(q => q.value != null && !q.self).length, total: tests.length, selfQs: mode === 'quick' ? selfQsFor(c.sport, c.role) : [],
     limiter: ranked[0]?.gap > 0 ? ranked[0] : null,
     next: ranked.slice(1, 3).filter(q => q.gap > 0),
     strengths: qualities.filter(q => q.score >= 70).sort((a, b) => b.score - a.score).slice(0, 2),

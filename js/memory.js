@@ -4,6 +4,7 @@
 import { e1rm } from './progression.js';
 import { mindDue, poorDays } from './mind.js';
 import { liveFitAge } from './fitnessage.js';
+import { careFollowUps, pickToday } from './care.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -14,7 +15,7 @@ const AREA = { shoulder: 'shoulder', knee: 'knee', back: 'lower back', elbow: 'e
  * @param S saved state; @param o { now, lib }
  * @returns [{ id, kind, title, text, say, actions: [{ label, act }] }] most important first
  */
-export function followUps(S, { now = Date.now(), lib = {}, program = null } = {}) {
+export function followUps(S, { now = Date.now(), lib = {}, program = null, areaOf } = {}) {
   const done = S.memory?.done || {}, out = [], add = f => { if (!done[f.id]) out.push(f); };
   const name = S.profile?.name ? `, ${S.profile.name}` : '';
   const p = S.profile || {};
@@ -27,7 +28,7 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null } = {}
     if (!due) continue;
     const label = AREA[a] || a, same = p.painSame?.[a] || 0;
     add({ id: `pain:${a}:${n}`, kind: 'pain', area: a, title: `How's your ${label}${name}?`,
-      text: `You told me it hurt on ${fmtDay(since)}. I've kept the moves that load it out of your workouts since.${same >= 1 ? ' If it still isn\'t improving, please see a physio.' : ''}`,
+      text: `You told me it hurt on ${fmtDay(since)}. I've kept the moves that load it out of your workouts since.${same >= 1 ? ' Not easing? A rehab plan can work on it.' : ''}`,
       say: `Hi${name}. How's your ${label} today?`,
       actions: [{ label: 'Better', act: `pain:${a}:better` }, { label: 'Same', act: `pain:${a}:same` }, { label: 'Worse', act: `pain:${a}:worse` }] });
   }
@@ -128,9 +129,16 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null } = {}
       say: `Congratulations! You finished number ${w.place} on the leaderboard in ${m}.`, actions: [{ label: 'Yes!', act: 'ok' }] });
     break;
   }
-  const order = ['mindReply', 'won', 'pain', 'mind', 'report', 'rough', 'missed', 'fitup', 'ramadan', 'travel', 'finished', 'pr', 'goal', 'skip', 'time', 'fitage', 'milestone'];
+  // 16. Everything else the person said or did: chat and voice, rehab, sleep, steps, food, wins, mood, labs (js/care.js).
+  out.push(...careFollowUps(S, { now, areaOf, done }));
+  // Most caring first: safety and how they feel, then what they told us, then wins, then housekeeping.
+  const order = ['mindReply', 'won', 'pain', 'rehabUp', 'heardPain', 'rehab', 'mind', 'mindAfter', 'nights', 'heardSleep', 'rough', 'event', 'labs', 'report', 'missed', 'fitup',
+    'ramadan', 'travel', 'finished', 'pr', 'win', 'foodStreak', 'stepsWin', 'steps', 'food', 'goal', 'skip', 'time', 'fitage', 'milestone'];
   return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
+
+/** Today's one check-in (js/care.js pickToday): at most one a day, none when paused or turned off. */
+export const todayCheckin = (S, o = {}) => pickToday(followUps(S, o), S, o.now ?? Date.now());
 
 /** "How was it?" after a workout. Two "too hard" in a row → one set fewer on the extras; two "too easy" → one more. */
 export function sessionFeel(feels = [], { now = Date.now() } = {}) {

@@ -1,5 +1,11 @@
 # Wearable SDK requirements (what a real integration must provide)
 
+**Apple Health / Health Connect (2026-12-04):** `HealthAdapter` in `js/health.js` reads the ONE nightly wrist-temperature
+value a watch or ring stores per night (Apple Watch sleeping wrist temperature; Oura, Fitbit and others via Health
+Connect). It is vendor-derived and attributed by the source to its own night, so the sample-count rules below don't
+apply to it. It is `verified = false`: none of the acceptance checks below have been run on a real device. See
+`docs/health-integration.md`.
+
 **Status of the SWL DS07:** **unverified and not integrated.** We have no SDK, API documentation or test data.
 `SwlDs07Adapter` deliberately refuses to connect. Nothing in the app claims it works. Overnight sampling,
 timestamps, units, firmware reporting and data access are all **unknown**.

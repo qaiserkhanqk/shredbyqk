@@ -42,6 +42,14 @@ export async function lookupBarcode(code, fetcher = fetch) {
 
 /** Live camera scanning; resolves with the first code seen. Needs BarcodeDetector support. */
 export const canScan = () => 'BarcodeDetector' in globalThis;
+// iPhone app: its own scanner (native/ios/BarcodePlugin.swift), full screen, with "Photo" to read one from a picture.
+const NATIVE = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Barcode) || null;
+export const canScanNative = () => !!NATIVE();
+/** Opens the iPhone's scanner; resolves with the code, or null if they cancelled. Throws 'camera-denied'. */
+export async function scanNative() {
+  try { return (await NATIVE().scan())?.code || null; }
+  catch (e) { const m = String(e?.message || e); if (/cancel/.test(m)) return null; throw new Error(m); }
+}
 export async function scanFrom(video, { signal } = {}) {
   const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
   while (!signal?.aborted) {

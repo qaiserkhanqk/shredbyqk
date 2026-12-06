@@ -22,10 +22,10 @@ check('summary: first time on an exercise is a baseline, not a PR', workoutSumma
 check('summary: no comparison when the exercises are new', workoutSummary([{ at: NOW, ex: 'row', kg: 50, reps: 8 }], last).change === null);
 check('summary: more reps at the same top weight is a PR', workoutSummary([{ at: NOW, ex: 'bench', kg: 40, reps: 8 }, { at: NOW, ex: 'bench', kg: 40, reps: 9 }], [{ at: NOW - 3 * DAY, ex: 'bench', kg: 40, reps: 9 }, { at: NOW - 3 * DAY, ex: 'bench', kg: 30, reps: 15 }]).prs.length === 0);
 
-check('equivalent: 1,420 kg ≈ 2 Suzuki Mehrans', equivalent(1420).text === '2 Suzuki Mehrans', equivalent(1420)?.text);
-check('equivalent: 1,600 kg ≈ a family car', equivalent(1600).text === 'a family car');
+check('equivalent: 1,420 kg ≈ 1.5 F1 cars (biggest that fits, rounded down)', equivalent(1420).text === '1.5 Formula 1 cars, drivers included', equivalent(1420)?.text);
+check('equivalent: 1,600 kg ≈ 2 Formula 1 cars (rounded down, never up)', equivalent(1600).text === '2 Formula 1 cars, drivers included', equivalent(1600)?.text);
 check('equivalent: tiny totals → none', equivalent(10) === null);
-check('equivalent: a year of training ≈ blue whales', /blue whale/.test(equivalent(400000).text));
+check('equivalent: a year of training ≈ blue whales', /blue whale|A380|Aquarium/.test(equivalent(400000).text));
 
 const m = milestones({ workouts: 9, kg: 900 }, { workouts: 10, kg: 1500 });
 check('milestones: workout 10 and the first tonne', m.map(x => x.n).join() === '10,1000');
@@ -48,5 +48,7 @@ big.sessions.push({ at: NOW + 1, ex: 'squat', kg: 60, reps: 8 });
 t = performance.now(); rollup(big); const next = performance.now() - t;
 check(`speed: 20,000 sets in ${first.toFixed(0)} ms, then ${next.toFixed(1)} ms per new set`, first < 400 && next < 15, `${first} / ${next}`);
 
+{ const w = workoutSummary([{ ex: 'squat', at: NOW, kg: 40, reps: 10, type: 'W' }, { ex: 'squat', at: NOW + 6e4, kg: 100, reps: 5 }], [], {});
+  check('warm-up sets are not in the kg lifted or the set count', w.kg === 500 && w.sets === 1, JSON.stringify({ kg: w.kg, sets: w.sets })); }
 if (fail) { console.log(`\n${fail} failed`); process.exit(1); }
 console.log('\nvolume: all passed');

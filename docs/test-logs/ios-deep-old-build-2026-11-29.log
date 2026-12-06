@@ -1,0 +1,109 @@
+# Shred by QK — real iPhone Safari run, Sun Nov 29 2026 11:40:25 GMT+0400 (Gulf Standard Time)
+app: https://10.20.3.86:8443/  (served from this Mac over HTTPS on the local network; synthetic data only)
+safaridriver session capabilities: {"safari:deviceName":"QK","safari:platformVersion":"27.2.1","safari:automaticInspection":false,"webkit:WebRTC":{"DisableICECandidateFiltering":false,"DisableInsecureMediaCapture":false},"webkit:alwaysAllowAutoplay":false,"browserVersion":"27.2","safari:deviceType":"iPhone","strictFileInteractability":false,"browserName":"Safari","safari:useSimulator":false,"safari:platformBuildVersion":"24B156","setWindowRect":false,"safari:deviceUDID":"00008101-00156DD40105001E","safari:automaticProfiling":false,"acceptInsecureCerts":false,"safari:experimentalWebSocketUrl":false,"platformName":"iOS","safari:diagnose":false}
+device: {"secure":true,"crypto":true,"standalone":false,"ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","h":781,"dpr":3,"title":"Shred by QK","sw":true,"idb":true,"w":428,"notif":"undefined"}
+note tap self-test: a WebDriver tap did NOT deliver a click on this phone (events seen: touchstart). This is a safaridriver limitation, so taps below fall back to script clicks; finger taps are covered by the manual checklist instead.
+
+## Secure context
+ok   the app loaded over HTTPS with the local certificate trusted (secure context)
+ok   Web Crypto (crypto.subtle) is available
+
+## Deep run on the iPhone: 100,000+ cases in every department, run by the phone itself
+ok   the deep run loaded on the phone
+ok   Cricket: every situation: 7,693 cases on the phone, no rule broken (0.4 s)
+ok   Football: every situation: 7,693 cases on the phone, no rule broken (0.3 s)
+ok   Hockey: every situation: 7,693 cases on the phone, no rule broken (0.1 s)
+ok   MMA: every situation: 7,693 cases on the phone, no rule broken (0.3 s)
+ok   Boxing: every situation: 7,693 cases on the phone, no rule broken (0.3 s)
+ok   Padel: every situation: 7,693 cases on the phone, no rule broken (0.2 s)
+ok   Tennis: every situation: 7,693 cases on the phone, no rule broken (0.4 s)
+ok   Squash: every situation: 7,693 cases on the phone, no rule broken (0.1 s)
+ok   Running: every situation: 7,693 cases on the phone, no rule broken (0.2 s)
+ok   Swimming: every situation: 7,693 cases on the phone, no rule broken (0.4 s)
+ok   Jiu-jitsu: every situation: 7,693 cases on the phone, no rule broken (0.2 s)
+ok   Basketball: every situation: 7,693 cases on the phone, no rule broken (0.3 s)
+ok   Volleyball: every situation: 7,693 cases on the phone, no rule broken (0.2 s)
+ok   Daily calories and protein for every body: 14,286 cases on the phone, no rule broken (0.1 s)
+ok   Weight goal with a date: every size, target and deadline: 14,286 cases on the phone, no rule broken (0.7 s)
+note … Diet plans: every diet, country, budget, allergy a: 396 of 14,286
+note … Diet plans: every diet, country, budget, allergy a: 13,026 of 14,286
+ok   Diet plans: every diet, country, budget, allergy and size: 14,286 cases on the phone, no rule broken (71.8 s)
+ok   Eating out: every occasion, meal and plan size: 14,286 cases on the phone, no rule broken (0.1 s)
+ok   Meals timed around the day: every wake time, session time and meal count: 14,286 cases on the phone, no rule broken (0.4 s)
+ok   Fluids and salts: every session length, heat, sweat rate and health flag: 14,286 cases on the phone, no rule broken (0.0 s)
+ok   Making weight: every weight, class, time and weigh-in type: 14,286 cases on the phone, no rule broken (0.1 s)
+note … Personalisation: every training history, recovery : 13,582 of 20,000
+ok   Personalisation: every training history, recovery and effort level: 20,000 cases on the phone, no rule broken (7.4 s)
+FAIL Running plans: every fitness level, goal, days and starting point: 20,000 cases on the phone, no rule broken (1.2 s)  — the last week is cut from the peak: by 35% or more on 30 km a week and over, by 20% or more on less (short runs cannot shrink further) × 46 e.g. [14.9,17.9] · case {"sex":"male","fiveK":20,"plan":"k5","days":4,"weekly":6,"longest":6,"slower":false}
+ok   Movement tracking: steady athletes and real changes: 20,000 cases on the phone, no rule broken (0.5 s)
+ok   Lift coaching: every exercise fault, how often it showed, and where the bar slowed: 20,000 cases on the phone, no rule broken (0.1 s)
+ok   Season planning: every phase, length and event date: 20,000 cases on the phone, no rule broken (0.1 s)
+ok   Injury rehab: every programme and phase: 176 cases on the phone, no rule broken (0.0 s)
+ok   Injury rehab: every pain reading during, after and the next morning: 60,000 cases on the phone, no rule broken (0.2 s)
+ok   Injury rehab: every combination of safety answers: 40,000 cases on the phone, no rule broken (4.6 s)
+note … Menstrual cycle: every period of every simulated w: 4,259 of 8,334
+ok   Menstrual cycle: every period of every simulated woman: 106,189 cases on the phone, no rule broken (10.7 s)
+note 8,334 women, 106,189 cycles. A range was shown for 82,002 of them and the period started inside it 71.2% of the time. The day before the period, the live window held it 100.0% of the time.
+note … Workout plans: every goal, days a week, equipment,: 5,245 of 60,000
+ok   Workout plans: every goal, days a week, equipment, sore area and time limit: 60,000 cases on the phone, no rule broken (57.1 s)
+note … Next weight: every lift, history, miss and form sl: 35,689 of 40,000
+ok   Next weight: every lift, history, miss and form slip: 40,000 cases on the phone, no rule broken (5.6 s)
+note … Food search: every food by name, by one word, by p: 20,613 of 60,000
+ok   Food search: every food by name, by one word, by part of a word, and nonsense: 60,000 cases on the phone, no rule broken (13.3 s)
+note … Meals in words: thousands of two- and three-food c: 51 of 15,000
+note … Meals in words: thousands of two- and three-food c: 714 of 15,000
+note … Meals in words: thousands of two- and three-food c: 1,400 of 15,000
+note … Meals in words: thousands of two- and three-food c: 2,083 of 15,000
+note … Meals in words: thousands of two- and three-food c: 2,752 of 15,000
+note … Meals in words: thousands of two- and three-food c: 3,367 of 15,000
+note … Meals in words: thousands of two- and three-food c: 3,983 of 15,000
+note … Meals in words: thousands of two- and three-food c: 4,570 of 15,000
+note … Meals in words: thousands of two- and three-food c: 5,135 of 15,000
+note … Meals in words: thousands of two- and three-food c: 5,715 of 15,000
+note … Meals in words: thousands of two- and three-food c: 6,277 of 15,000
+note … Meals in words: thousands of two- and three-food c: 6,803 of 15,000
+note … Meals in words: thousands of two- and three-food c: 7,334 of 15,000
+note … Meals in words: thousands of two- and three-food c: 7,853 of 15,000
+note … Meals in words: thousands of two- and three-food c: 8,380 of 15,000
+note … Meals in words: thousands of two- and three-food c: 8,895 of 15,000
+note … Meals in words: thousands of two- and three-food c: 9,397 of 15,000
+note … Meals in words: thousands of two- and three-food c: 9,904 of 15,000
+note … Meals in words: thousands of two- and three-food c: 10,401 of 15,000
+note … Meals in words: thousands of two- and three-food c: 10,890 of 15,000
+note … Meals in words: thousands of two- and three-food c: 11,364 of 15,000
+note … Meals in words: thousands of two- and three-food c: 11,839 of 15,000
+note … Meals in words: thousands of two- and three-food c: 12,293 of 15,000
+note … Meals in words: thousands of two- and three-food c: 12,763 of 15,000
+note … Meals in words: thousands of two- and three-food c: 13,291 of 15,000
+note … Meals in words: thousands of two- and three-food c: 13,821 of 15,000
+note … Meals in words: thousands of two- and three-food c: 14,348 of 15,000
+note … Meals in words: thousands of two- and three-food c: 14,894 of 15,000
+FAIL Meals in words: thousands of two- and three-food combinations with amounts: 15,000 cases on the phone, no rule broken (1662.0 s)  — a meal made of foods in the app is always understood (nothing left as "unknown") × 107 e.g. 2 dynamite shrimp and 3 ice cream sundae aur a plain boiled rice → unknown: icecream sundae · case {"text":"2 dynamite shrimp and 3 ice cream sundae aur a plain boiled rice","ids":["dynamite_shrimp","sundae","plain_rice"]}
+ok   Calories for every food, size, cooking style and oil level: 30,000 cases on the phone, no rule broken (1.2 s)
+ok   Reaction and attention games: every kind of result, including jumps, misses and slow days: 75,000 cases on the phone, no rule broken (1.6 s)
+note … Gratitude, journal, visualisation and worry time: : 1,998 of 25,000
+ok   Gratitude, journal, visualisation and worry time: random use over 60 days each: 25,000 cases on the phone, no rule broken (60.7 s)
+ok   Body fat from a tape: every body shape: 50,000 cases on the phone, no rule broken (0.2 s)
+ok   Fitness age: every age, waist, resting heart rate and activity level: 50,000 cases on the phone, no rule broken (0.9 s)
+ok   Muhammad: messages with random numbers, dates, foods, greetings and capitals: 100,000 cases on the phone, no rule broken (2.5 s)
+note … 100,000 different users, each put through a full d: 4,064 of 100,000
+note … 100,000 different users, each put through a full d: 59,898 of 100,000
+ok   100,000 different users, each put through a full day of decisions: 100,000 cases on the phone, no rule broken (106.5 s)
+ok   Sports: every situation for all 13 sports: at least 100,000 cases on the phone (100,009)
+ok   Nutrition: targets, goals, plans, eating out, meal timing, fluids, making weight: at least 100,000 cases on the phone (100,002)
+FAIL Performance lab: personalisation, running, movement tracking, lift coaching, seasons: at least 100,000 cases on the phone (100,000)  — 100000 cases, 46 rule breaks
+ok   Injury rehab: programmes, pain readings, safety questions: at least 100,000 cases on the phone (100,176)
+ok   Menstrual cycle: at least 100,000 cases on the phone (106,189)
+ok   Workouts: plans made personal, and the next weight: at least 100,000 cases on the phone (100,000)
+FAIL Food database: search, meals in words, calories: at least 100,000 cases on the phone (105,000)  — 105000 cases, 107 rule breaks
+ok   Brain: reaction and attention games, gratitude, journal, visualisation, worry time: at least 100,000 cases on the phone (100,000)
+ok   Body and fitness age: at least 100,000 cases on the phone (100,000)
+ok   Muhammad: what he understands: at least 100,000 cases on the phone (100,000)
+ok   Whole users: a full day of decisions each: at least 100,000 cases on the phone (100,000)
+note deep run on the iPhone: 1,111,376 cases across 11 departments in 33.7 minutes; 153 rule breaks.
+
+## Whole run
+ok   no JavaScript errors (collected after each page load)
+note every tap was a real WebDriver tap (no script-click fallbacks)
+
+4 FAILED of 55 in 34.1 min

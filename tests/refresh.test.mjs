@@ -25,12 +25,16 @@ check('phases rotate', [1, 2, 3, 4].map(R.phaseOf).join() === 'base,volume,stren
 const pp = byId('powerPump');
 const b2 = R.nextBlock(pp, { block: 1, plan: pp.plan }, { lib: LIB });
 check('month 2: same days and slot count', b2.block === 2 && b2.plan.length === pp.plan.length && b2.plan.every((d, i) => d.items.length === pp.plan[i].items.length));
-check('month 2: most exercises are new', b2.changes.length >= pp.plan.flat().length && b2.changes.length >= 15, b2.changes.length);
+check('month 2: the main lifts (first two of each day) stay', b2.plan.every((d, i) => d.items.slice(0, 2).every((it, j) => it[0] === pp.plan[i].items[j][0])));
+const perDay = b2.plan.map((d, i) => d.items.filter((it, j) => it[0] !== pp.plan[i].items[j][0]).length);
+check('month 2: up to 2 accessories change a day, and every day with accessories changes something', perDay.every((n, i) => n <= 2 && (pp.plan[i].items.length <= 2 || n >= 1)), perDay.join());
 const samePattern = b2.plan.every((d, i) => d.items.every((it, j) => { const o = LIB[pp.plan[i].items[j][0]], n = LIB[it[0]]; return !o.pattern || o.pattern === n.pattern; }));
 check('month 2: every slot keeps its movement pattern', samePattern);
 check('month 2: volume month reps', b2.phase === 'volume' && b2.plan[0].items[0][2] === '6-9', b2.plan[0].items[0][2]);
 const b3 = R.nextBlock(pp, b2, { lib: LIB });
-check('month 3: no exercise repeats last month in the same slot', b3.plan.every((d, i) => d.items.every((it, j) => it[0] !== b2.plan[i].items[j][0] || !R.alternatives(it[0], LIB).length)));
+const slots = (a, b) => a.plan.map((d, i) => d.items.map((it, j) => (it[0] !== b.plan[i].items[j][0] ? j : -1)).filter(j => j >= 0).join());
+check('month 3: a different few accessories rotate than in month 2', slots(b3, b2).some((x, i) => x && x !== slots(b2, { plan: pp.plan })[i]), `${slots(b2, { plan: pp.plan })} | ${slots(b3, b2)}`);
+check('month 3: the main lifts still stay', b3.plan.every((d, i) => d.items.slice(0, 2).every((it, j) => it[0] === pp.plan[i].items[j][0])));
 check('month 3: strength reps', b3.phase === 'strength');
 
 const pl = byId('platformPrep'), p2 = R.nextBlock(pl, { block: 1, plan: pl.plan }, { lib: LIB });

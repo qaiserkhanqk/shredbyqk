@@ -4,9 +4,10 @@
 // Efficient by design: rollup() keeps running totals in S.totals and only reads sets it hasn't seen, so a client
 // with years of history costs the same as one with a week. Pure functions, unit tested (tests/volume.test.mjs).
 import { e1rm } from './progression.js';
+import { biggest } from './lift-compare.js';
 
 const DAY = 864e5;
-const real = s => s && !s.demo;
+const real = s => s && !s.demo && s.type !== 'W'; // warm-up sets are not counted (2026-12-04)
 export const setKg = s => (real(s) && s.kg > 0 && s.reps > 0 ? s.kg * s.reps : 0);
 const pad = n => String(n).padStart(2, '0');
 const local = t => new Date(t);
@@ -14,24 +15,8 @@ export const dayKey = t => { const d = local(t); return `${d.getFullYear()}-${pa
 export const monthKey = t => dayKey(t).slice(0, 7);
 export function weekKey(t) { const d = local(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d.getTime()); }
 
-/** Fun equivalents (approximate weights), smallest first. The largest one that fits is used. */
-export const THINGS = [
-  { kg: 20, one: 'a sack of atta', many: 'sacks of atta' },
-  { kg: 85, one: 'a Honda 70 motorbike', many: 'Honda 70 motorbikes' },
-  { kg: 450, one: 'a grand piano', many: 'grand pianos' },
-  { kg: 650, one: 'a Suzuki Mehran', many: 'Suzuki Mehrans' },
-  { kg: 1500, one: 'a family car', many: 'family cars' },
-  { kg: 5000, one: 'an elephant', many: 'elephants' },
-  { kg: 12000, one: 'a double-decker bus', many: 'double-decker buses' },
-  { kg: 150000, one: 'a blue whale', many: 'blue whales' },
-];
-/** "That's like lifting 3 Suzuki Mehrans". Picks the biggest thing they lifted at least once. */
-export function equivalent(kg) {
-  if (!(kg >= THINGS[0].kg)) return null;
-  const t = [...THINGS].reverse().find(x => kg >= x.kg), n = kg / t.kg;
-  const count = n < 1.5 ? 1 : n < 10 ? Math.round(n * 2) / 2 : Math.round(n);
-  return { thing: t, count, text: count === 1 ? t.one : `${count} ${t.many}` };
-}
+/** "That's 2 Suzuki Mehrans": the biggest real object they lifted at least once (sourced weights, rounded down). */
+export const equivalent = kg => biggest(kg);
 
 /**
  * Everything for the "workout complete" screen. sets: this workout's sets (same day), history: all earlier sets.

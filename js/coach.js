@@ -16,7 +16,7 @@ export const CONFIG = {
 };
 
 import { toUrdu } from './coach-ur.js';
-import { getClip } from './studio.js';
+import { getClip, textId, recordable } from './studio.js';
 let manifest = {};
 fetch('audio/cues/manifest.json').then(r => r.ok ? r.json() : {}).then(m => { manifest = Array.isArray(m) ? Object.fromEntries(m.map(id => [id, id + '.mp3'])) : m; }).catch(() => {});
 
@@ -29,7 +29,7 @@ let avatarEls = [];
 let muted = false;
 
 export function registerAvatar(el) { avatarEls.push(el); }
-export function setMuted(v) { muted = v; if (v) globalThis.speechSynthesis?.cancel(); } // `speechSynthesis?.` alone throws where the API does not exist
+export function setMuted(v) { muted = v; if (v) { globalThis.speechSynthesis?.cancel(); try { currentAudio?.pause(); currentAudio?._done?.(); } catch {} } } // `speechSynthesis?.` alone throws where the API does not exist
 // Coaching language: 'ur' speaks the short workout cues in Urdu when the phone has an Urdu voice.
 let lang = 'en';
 export const setLang = l => { lang = l === 'ur' ? 'ur' : 'en'; };
@@ -51,16 +51,18 @@ function pickVoice() {
 async function play(text, id) {
   // Urdu: only lines with an Urdu version, and only with an Urdu voice; everything else stays English.
   let voice = null;
-  if (lang === 'ur') { const ur = toUrdu(text), v = ur && urduVoice(); if (v) { text = ur; id = null; voice = v; } }
+  let ids = [id, textId(text)];
+  if (lang === 'ur') { const ur = toUrdu(text), v = ur && urduVoice(), rid = ur && textId(ur); if (ur && rid && (manifest[rid] || await getClip(rid).catch(() => null))) { text = ur; ids = [rid]; } else if (v) { text = ur; ids = []; voice = v; } }
   const my = ++gen;
   setTalking(true);
   showCaption(text);
   try {
-    if (id) {
-      const local = await getClip(id).catch(() => null);
+    for (const cid of ids.filter(Boolean)) {
+      const local = await getClip(cid).catch(() => null);
       if (local) return await playUrl(URL.createObjectURL(local));
-      if (manifest[id]) return await playUrl(`audio/cues/${manifest[id]}`);
+      if (manifest[cid]) return await playUrl(`audio/cues/${manifest[cid]}`);
     }
+    noteHeard(text);
     if (CONFIG.ttsEndpoint) {
       const r = await fetch(CONFIG.ttsEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
       if (r.ok) return await playUrl(URL.createObjectURL(await r.blob()));
@@ -82,6 +84,17 @@ async function play(text, id) {
     }
   }
 }
+
+/** On QK's own phone (Studio switched on), remember fixed lines that have no recording, so the Studio can list them. */
+export const HEARD_KEY = 'qk_heard';
+function noteHeard(text) {
+  try {
+    if (localStorage.getItem('qk_studio') !== '1' || !recordable(text)) return;
+    const a = JSON.parse(localStorage.getItem(HEARD_KEY) || '[]'); if (a.includes(text)) return;
+    a.push(text); localStorage.setItem(HEARD_KEY, JSON.stringify(a.slice(-300)));
+  } catch {}
+}
+export const heard = () => { try { return JSON.parse(localStorage.getItem(HEARD_KEY) || '[]'); } catch { return []; } };
 
 function playUrl(url) {
   return new Promise(res => { const a = currentAudio = new Audio(url); a._done = res; a.onended = a.onerror = res; a.play().catch(res); });

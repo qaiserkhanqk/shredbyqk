@@ -3,6 +3,7 @@
 import { CONDITIONS, GENERAL_FLAGS, FLAG_ADVICE, triage, painLight, evaluatePhase, psfsScore, AREAS } from '../js/rehab.js';
 import { ROM_TESTS, runRomTest, lsi } from '../js/rom.js';
 import { LIB } from '../js/library.js';
+import { STRENGTH_TESTS, DYNAMOMETER_GROUPS } from '../js/assess.js';
 
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  — ' + detail : ''}`); if (!ok) fails++; };
@@ -11,11 +12,19 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 const missing = [];
 for (const c of CONDITIONS) for (const p of c.phases) for (const [id] of p.exercises) if (!LIB[id]) missing.push(`${c.id}:${id}`);
 check('every programme exercise exists in the library', !missing.length, missing.join(', '));
-const badTests = CONDITIONS.flatMap(c => [...c.tests, ...c.phases.flatMap(p => p.criteria.filter(k => k.test).map(k => k.test))].filter(t => !ROM_TESTS[t]).map(t => `${c.id}:${t}`));
+const crit = c => c.phases.flatMap(p => p.criteria);
+const badTests = CONDITIONS.flatMap(c => [...c.tests, ...crit(c).filter(k => ['test', 'lsi'].includes(k.type)).map(k => k.test)].filter(t => !ROM_TESTS[t]).map(t => `${c.id}:${t}`));
 check('every referenced camera test exists', !badTests.length, badTests.join(', '));
+// Strength, count and trend goals read the self-entered checks (assess.js) or a clinician's dynamometer reading.
+const knownCheck = id => !!STRENGTH_TESTS[id] || (id.startsWith('dyn_') && !!DYNAMOMETER_GROUPS[id.slice(4)]);
+const badChecks = CONDITIONS.flatMap(c => crit(c).filter(k => ['strength', 'count', 'trend'].includes(k.type)).flatMap(k => [].concat(k.test, k.alt || [])).filter(id => !knownCheck(id)).map(id => `${c.id}:${id}`));
+check('every strength, count and trend goal reads a check that exists', !badChecks.length, badChecks.join(', '));
 check('every condition has red flags, 3+ phases, evidence and an area', CONDITIONS.every(c => c.flags.length && c.phases.length >= 3 && c.evidence && AREAS.includes(c.area)));
-check('every phase has a minimum time and pain criterion', CONDITIONS.every(c => c.phases.every(p => p.minWeeks > 0 && p.criteria.some(k => k.type === 'pain'))));
-check(`${CONDITIONS.length} conditions across ${AREAS.length} body areas`, CONDITIONS.length >= 18);
+// A phase with no minimum time is only allowed after surgery or a fracture, where the surgeon's dates drive it and a clinician check holds it.
+check('every phase has a minimum time (or is surgeon-timed) and a pain or clinician check', CONDITIONS.every(c => c.phases.every(p =>
+  (p.minWeeks > 0 || (c.surgeonLed === 'always' && p.criteria.some(k => k.type === 'clinician'))) && p.criteria.some(k => k.type === 'pain' || k.type === 'clinician'))),
+  CONDITIONS.flatMap(c => c.phases.filter(p => !(p.criteria.some(k => k.type === 'pain' || k.type === 'clinician'))).map(p => `${c.id}:${p.name}`)).join(', '));
+check(`${CONDITIONS.length} conditions across ${AREAS.length} body areas`, CONDITIONS.length >= 55 && AREAS.length === 13);
 check('post-surgical conditions marked (ACL, PCL)', ['acl', 'pcl'].every(id => CONDITIONS.find(c => c.id === id).postOp));
 check('cauda equina symptoms → emergency', CONDITIONS.find(c => c.id === 'lbp').flags.some(f => /bladder|bowel/.test(f.q) && f.level === 'emergency'));
 check('Achilles snap → emergency; calf swelling (DVT) → emergency', CONDITIONS.find(c => c.id === 'achilles').flags.filter(f => f.level === 'emergency').length >= 2);
@@ -26,7 +35,7 @@ check('triage: all no → clear', triage([{ yes: false, level: 'emergency' }, { 
 check('triage: worst level wins', triage([{ yes: true, level: 'assess' }, { yes: true, level: 'emergency' }, { yes: true, level: 'urgent' }]) === 'emergency');
 {
   const acl = CONDITIONS.find(c => c.id === 'acl'), qs = [...acl.flags, ...GENERAL_FLAGS];
-  const ans = qs.map(f => ({ yes: /fall, crash|swell up within/.test(f.q), level: f.level, unchecked: f.unchecked }));
+  const ans = qs.map(f => ({ ...f, yes: /fall, crash|swell up within/.test(f.q) }));
   check('triage: diagnosed ACL with injury history → not blocked', triage(ans, { diagnosed: true }) === null);
   check('triage: same answers, NOT diagnosed → sent for assessment', triage(ans, { diagnosed: false }) === 'urgent');
   const dvt = qs.map(f => ({ yes: /calf swollen/.test(f.q), level: f.level, unchecked: f.unchecked }));
@@ -49,15 +58,23 @@ check('pain: 7/10 during → red', painLight({ during: 7, after: 6 }, 3).light =
   check('ACL phase 1: blocked with no data', !e.allMet, e.items.filter(i => !i.met).map(i => i.label).join(' | '));
   const ok = { ...base, checkins: [1, 2, 3].map(k => ({ at: now - k * day, during: 2, after: 2, nextMorning: 1 })), tests: [{ at: now, test: 'kneeExtension', side: 'R', value: 2 }, { at: now, test: 'kneeFlexion', side: 'R', value: 118 }] };
   e = evaluatePhase(c, 0, ok, now);
-  check('ACL phase 1: passes when straight, 118° bend, pain ≤3, 2+ weeks', e.allMet, e.items.map(i => `${i.met ? '✓' : '✗'} ${i.label}`).join(' | '));
+  check('ACL phase 1: straight, 118° bend and pain ≤3 are not enough without the straight-leg-raise self-check', !e.allMet && e.items.filter(i => !i.met).length === 1 && e.items.find(i => !i.met).selfCheck === 'noLag');
+  ok.selfChecks = [{ at: now - day, id: 'noLag', yes: true }];
+  e = evaluatePhase(c, 0, ok, now);
+  check('ACL phase 1: passes when straight, 118° bend, pain ≤3, 2+ weeks, no lag', e.allMet, e.items.map(i => `${i.met ? '✓' : '✗'} ${i.label}`).join(' | '));
   const early = { ...ok, phaseStartedAt: now - 5 * day };
   check('ACL phase 1: still blocked if under the minimum time', !evaluatePhase(c, 0, early, now).allMet);
+  // Return to sport (2026-11-29): clinician-measured thigh strength, four tape-measured hops, a readiness rating, 9 months.
+  const hop = (test, L, R) => ({ at: now, test, L, R, method: 'self' });
   const rts = { ...ok, surgeryAt: now - 300 * day, phaseStartedAt: now - 70 * day, checkins: [1, 2, 3].map(k => ({ at: now - k * day, during: 0, after: 0, nextMorning: 0 })),
-    tests: [{ at: now, test: 'hop', side: 'L', value: 150 }, { at: now, test: 'hop', side: 'R', value: 128 }, { at: now, test: 'landingFPPA', L: 6, R: 8 }], psfs: [{ at: now, score: 9.3 }] };
+    tests: [{ at: now, test: 'landingFPPA', L: 6, R: 8 }], psfs: [{ at: now, score: 9.3 }],
+    strength: [{ at: now, test: 'dyn_kneeExt', L: 40, R: 37, method: 'dynamometer' }, hop('hopSingle', 150, 128), hop('hopTriple', 450, 420), hop('hopCrossover', 400, 370), hop('hopTimed6m', 2.0, 2.1), { at: now, test: 'sportReadiness', L: 75, method: 'self' }] };
   e = evaluatePhase(c, 3, rts, now);
-  check('ACL return to sport: hop LSI 85% blocks (needs 90%)', !e.allMet && e.items.some(i => /90%/.test(i.label) && !i.met && i.detail === '85%'), e.items.map(i => `${i.met ? '✓' : '✗'} ${i.label} (${i.detail})`).join(' | '));
-  rts.tests[1].value = 140;
-  check('ACL return to sport: hop LSI 93% passes', evaluatePhase(c, 3, rts, now).allMet);
+  const single = e.items.find(i => /^Single hop/.test(i.label));
+  check('ACL return to sport: hop LSI 85% blocks (needs 90%)', !e.allMet && /90%/.test(single.label) && !single.met && /^85%/.test(single.detail) && e.items.filter(i => !i.met).length === 1, e.items.map(i => `${i.met ? '✓' : '✗'} ${i.label} (${i.detail})`).join(' | '));
+  rts.strength[1] = hop('hopSingle', 150, 140);
+  e = evaluatePhase(c, 3, rts, now);
+  check('ACL return to sport: hop LSI 93% passes with every other check met', e.allMet, e.items.filter(i => !i.met).map(i => `${i.label} (${i.detail})`).join(' | '));
 }
 check('PSFS score = mean of activities', psfsScore([4, 6, 8]) === 6);
 check('LSI 135/150 = 90%; inverted for lower-is-better', lsi(135, 150) === 90 && lsi(12, 6, false) === 50);

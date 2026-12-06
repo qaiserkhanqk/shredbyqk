@@ -111,3 +111,35 @@ Assumptions:
 | **Total** | **~$150–220** | **~$1,150–1,800** |
 
 The real cost per photo shows on `/health` after a day of real use. Set `PRICE_*` to your plan's prices.
+
+## Results, 28 November 2026: 50,000 people at once
+
+Run on a MacBook (Apple silicon), server in practice mode (`FOOD_AI=mock`, 0.4 s simulated AI per photo),
+`node tools/loadtest.mjs photo --users 50000 --ramp 60 --duration 180 --think 60`: every virtual person snaps a
+meal about once a minute, which is far more than real use (3 meals a day).
+
+| Server settings | Photos answered | Per second | Errors | 95% answered within |
+|---|---|---|---|---|
+| Defaults (`AI_CONCURRENCY=16`, `MAX_QUEUE=300`) | 6,600 | ~33 | the rest got "busy, try again" (503) | — |
+| `AI_CONCURRENCY=1000`, `MAX_QUEUE=20000` | **151,610** | **~840** | **0** | **0.51 s** |
+
+- The server stayed up in both runs. With the defaults it protects the AI bill and the AI provider's rate limit by
+  answering at most 16 photos at a time and saying "busy" to the rest; the app waits and retries.
+- With the limit raised, the server code itself handled 50,000 people at ~840 photos a second with no errors. In real
+  use the ceiling is the AI provider's rate limit (requests per minute on your plan), not this code.
+- Realistic demand for 50,000 users (3 meals a day, a busy lunch hour) is about 12 photos a second at peak: set
+  `AI_CONCURRENCY` to what your AI plan allows (e.g. 64–128) before launch.
+- The per-person limit (`RATE_PER_MIN`, default 20) was lifted for the test only, because every virtual person came
+  from this one Mac. Keep it on in production.
+- The first run crashed the load tester itself (`Math.max(...lat)` with 125,000 timings overflowed the stack); fixed in
+  `tools/loadtest.mjs`.
+
+## The app files: GitHub Pages limits, measured on the live site (28 November 2026)
+
+- First visit downloads **8.5 MB** (the pose model 5.0 MB and its engine 2.9 MB are most of it); after that the phone
+  keeps them, and a repeat open only re-checks files (HTTP 304, near zero bytes).
+- GitHub Pages has a soft limit of about **100 GB of transfer a month**: about **12,000 new users a month** at 8.5 MB
+  each, before repeat opens and updates. 50,000 users would need ~425 GB for first visits alone.
+- GitHub's servers were not load-tested on purpose: sending tens of thousands of fake visitors at a service we don't own
+  breaks GitHub's terms and could get the site suspended. Before a big launch, move the app files to Cloudflare Pages
+  (free, no bandwidth cap; see the checklist above).

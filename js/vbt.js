@@ -48,7 +48,15 @@ export class BarTracker {
     if (v[pk] < V0 * 2) return null;
     let lo = pk; while (lo > 0 && v[lo - 1] > V0) lo--;
     let hi = pk; while (hi < v.length - 1 && v[hi + 1] > V0) hi++;
-    const romM = seg[hi].h - seg[lo].h, dt = (seg[hi].t - seg[lo].t) / 1000;
+    // The smoothing that finds the phase also smears a fast rep into the pause before it and the lockout after it,
+    // which made a 0.6 s rep read 13% slow (found 2026-12-04 with plate tracking). So the start and end are refined on
+    // the raw positions: the start is the lowest point just before the fastest moment, the end is the first point
+    // within 1% of the top after it.
+    const raw = this.samples.slice(this.cut - seg.length), a0 = Math.max(0, lo - 3), b0 = Math.min(raw.length - 1, hi + 3);
+    let s0 = a0; for (let i = a0; i <= pk; i++) if (raw[i].h <= raw[s0].h) s0 = i;
+    let top = pk; for (let i = pk; i <= b0; i++) if (raw[i].h > raw[top].h) top = i;
+    const span = raw[top].h - raw[s0].h; let e0 = top; for (let i = pk; i <= top; i++) if (raw[i].h >= raw[top].h - 0.01 * span) { e0 = i; break; }
+    const romM = raw[e0].h - raw[s0].h, dt = (raw[e0].t - raw[s0].t) / 1000;
     if (romM < this.minRomM || dt <= 0.05) return null;
     const peak = v[pk];
     const rep = { mcv: romM / dt, peak, romM, conMs: Math.round(dt * 1000) };

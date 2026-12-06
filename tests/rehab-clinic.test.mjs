@@ -53,7 +53,10 @@ section('Loophole 4', () => {
   const acl = COND.acl, last = acl.phases.length - 1;
   const rts = { startedAt: now - 30 * wk, phaseStartedAt: now - 10 * wk, injured: 'R', psfs: [{ at: now, score: 9.5 }], kneeTests: [],
     checkins: goodDays(3, 0).map(k => ({ ...k, nextMorning: 0 })),
-    tests: [{ at: now, test: 'hop', side: 'L', value: 150 }, { at: now, test: 'hop', side: 'R', value: 140 }, { at: now, test: 'landingFPPA', L: 6, R: 8 }] };
+    tests: [{ at: now, test: 'landingFPPA', L: 6, R: 8 }],
+    // 2026-11-29: return to sport also needs clinician-measured thigh strength, four tape-measured hops and a readiness rating.
+    strength: [{ at: now, test: 'dyn_kneeExt', L: 40, R: 38, method: 'dynamometer' }, ...['hopSingle', 'hopTriple', 'hopCrossover'].map(test => ({ at: now, test, L: 150, R: 140, method: 'self' })),
+      { at: now, test: 'hopTimed6m', L: 2.0, R: 2.1, method: 'self' }, { at: now, test: 'sportReadiness', R: 80, method: 'self' }] };
   let ev = evaluatePhase(acl, last, { ...rts, surgeryAt: now - 26 * wk }, now);
   check('4: ACL return to sport blocked at 6 months after surgery', !ev.allMet && item(ev, /9 months/) && !item(ev, /9 months/).met);
   ev = evaluatePhase(acl, last, { ...rts, surgeryAt: now - 40 * wk }, now);
@@ -77,7 +80,7 @@ section('Clinic intake (consultation)', () => {
   check('intake: under 2 days a week → warns that 2 is the minimum', one.sessionsPerWeek === 2 && one.warnings.some(w => /2/.test(w)));
   check('intake: high irritability lowers the pain limit by 1', R.carePlan(COND.pfp, high).painLimit === COND.pfp.painLimit - 1);
   check('intake: other levels keep the condition pain limit', R.carePlan(COND.pfp, mod).painLimit === COND.pfp.painLimit);
-  check('intake: pain limit never goes below 0', R.carePlan(COND.hamstring, high).painLimit === 0);
+  check('intake: pain limit never goes below 0', R.carePlan({ ...COND.hamstring, painLimit: 0 }, high).painLimit === 0);
   check('dose: gentle start takes one set off', R.dose('3×10', 'gentle') === '2×10' && R.dose('5×45 s', 'gentle') === '4×45 s');
   check('dose: single sets and free text are left alone', R.dose('1×10', 'gentle') === '1×10' && R.dose('daily', 'gentle') === 'daily');
   check('dose: standard is unchanged', R.dose('3×10', 'standard') === '3×10');

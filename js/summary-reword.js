@@ -1,0 +1,92 @@
+// Optional: Muhammad (the chat assistant) rewords a client's weekly summary lines so they read less like a list.
+// Off by default; QK turns it on with a toggle on the coach dashboard ("This week"). Muhammad may only reword: the
+// deterministic lines from js/weekly-summary.js are the source, and his version is thrown away, and the original
+// lines shown, when it
+//   - has a different number of lines (a dropped or added line),
+//   - has an empty line, or a line far longer than its source,
+//   - contains any number that isn't in its source line, or leaves out a number its source line had,
+//   - uses a word we never say (claims, promises, hype),
+//   - or the call fails or takes longer than 3 seconds.
+// The guard is pure and unit tested with fake replies (tests/summary-reword.test.mjs). No API keys here: the request
+// goes to the same chat server the app already uses, signed in as the coach; the server holds the model key.
+
+export const TIMEOUT_MS = 3000;
+export const TASK = 'reword-summary';
+const BANNED = /\b(accurate|validated|approved|guarantee[sd]?|unlock|elevate|revolutioni[sz]e|game-?changer|cure[sd]?|diagnos\w*|treat(s|ment)?)\b/i;
+
+/** Every number in a line, normalised: "7,000" → "7000", "6.0" → "6", "-0.4" and "−0.4" → "-0.4". */
+export function numbersIn(text) {
+  // A minus counts only after a space or bracket, so "3-4" reads as 3 and 4, and "7-day" as 7.
+  return (String(text ?? '').replace(/−/g, '-').replace(/([\w.])-(?=\d)/g, '$1 ').match(/-?\d[\d,]*(?:\.\d+)?/g) || [])
+    .map(n => String(Number(n.replace(/,/g, ''))));
+}
+
+const sameSet = (a, b) => { const A = new Set(a), B = new Set(b); return A.size === B.size && [...A].every(x => B.has(x)); };
+
+/**
+ * Check Muhammad's reply against the source lines.
+ * @param source  ['Trained 3 of 4 planned days.', ...]  the deterministic lines, in order
+ * @param reply   ['...', ...] or { lines: [...] }      what came back
+ * @returns { ok: true, lines } or { ok: false, reason }
+ */
+export function guardReword(source, reply) {
+  const src = (source || []).map(String);
+  const out = Array.isArray(reply) ? reply : Array.isArray(reply?.lines) ? reply.lines : null;
+  if (!src.length) return { ok: false, reason: 'nothing to reword' };
+  if (!out) return { ok: false, reason: 'no lines in the reply' };
+  if (out.length !== src.length) return { ok: false, reason: `line count changed (${src.length} → ${out.length})` };
+  const lines = [];
+  for (let i = 0; i < src.length; i++) {
+    const t = typeof out[i] === 'string' ? out[i].replace(/[<>]/g, '').replace(/\s+/g, ' ').trim() : '';
+    if (!t) return { ok: false, reason: `line ${i + 1} is empty` };
+    if (t.length > src[i].length * 2 + 60) return { ok: false, reason: `line ${i + 1} is too long` };
+    if (BANNED.test(t) && !BANNED.test(src[i])) return { ok: false, reason: `line ${i + 1} uses a word we don't say` };
+    const want = numbersIn(src[i]), got = numbersIn(t);
+    const extra = got.find(n => !want.includes(n));
+    if (extra != null) return { ok: false, reason: `line ${i + 1} has a number not in the source (${extra})` };
+    if (!sameSet(want, got)) return { ok: false, reason: `line ${i + 1} left out a number (${want.find(n => !got.includes(n))})` };
+    lines.push(t);
+  }
+  return { ok: true, lines };
+}
+
+/** The chat server's address, the way the app finds it (js/chatui.js): CHAT.endpoint, else the photo server + /chat. */
+export function chatEndpoint(chat = {}, photo = {}) {
+  return chat?.endpoint || (photo?.endpoint ? photo.endpoint.replace(/\/food-vision.*$|\/?$/, '/chat') : '');
+}
+
+/**
+ * Ask for a rewording; always resolves. { lines, reworded: true } when Muhammad's version passed the guard,
+ * else { lines: source, reworded: false, reason }.
+ * @param o { endpoint, token, fetch, timeoutMs }
+ */
+export async function reword(source, { endpoint, token, fetch: f = globalThis.fetch, timeoutMs = TIMEOUT_MS } = {}) {
+  const src = (source || []).map(String), keep = reason => ({ lines: src, reworded: false, reason });
+  if (!src.length) return keep('nothing to reword');
+  if (!endpoint || !f) return keep('no chat server');
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  let timer;
+  const late = new Promise(res => { timer = setTimeout(() => { ctl?.abort(); res('timeout'); }, timeoutMs); });
+  try {
+    const call = (async () => {
+      const r = await f(endpoint, { method: 'POST', signal: ctl?.signal, headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ task: TASK, lines: src }) });
+      if (!r?.ok) return `server said ${r?.status ?? 'no'}`;
+      return await r.json();
+    })();
+    const got = await Promise.race([call, late]);
+    if (got === 'timeout') return keep(`no answer in ${timeoutMs / 1000} s`);
+    if (typeof got === 'string') return keep(got);
+    const g = guardReword(src, got);
+    return g.ok ? { lines: g.lines, reworded: true } : keep(g.reason);
+  } catch (e) {
+    return keep(e?.name === 'AbortError' ? `no answer in ${timeoutMs / 1000} s` : 'call failed');
+  } finally { clearTimeout(timer); }
+}
+
+/** The prompt the chat server sends the model (kept here so the rules sit next to the guard that enforces them). */
+export const REWORD_SYSTEM = [
+  'You reword a fitness coach\'s weekly notes about one client so they read naturally. Plain, short, friendly coach voice.',
+  'Rules: return exactly one output line per input line, in the same order. Keep every number exactly as written',
+  '(same digits, same units) and add no new numbers. Do not add facts, advice, claims or promises. No medical words.',
+  'Reply with JSON only: {"lines": ["...", "..."]}',
+].join(' ');

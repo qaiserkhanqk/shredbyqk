@@ -4,7 +4,13 @@
 //   npx playwright install firefox webkit
 // If the chosen browser is not installed, the test stops with exit code 1 and says so: it never silently falls back
 // to another browser or reports a skipped run as passed.
-const pw = require('playwright');
+// Playwright is a pinned devDependency (package.json). A new checkout or worktree needs `npm run test:setup` once.
+let pw;
+try { pw = require('playwright'); } catch (e) {
+  if (e.code !== 'MODULE_NOT_FOUND') throw e;
+  console.error('Playwright is not installed in this checkout. Run once:  npm run test:setup');
+  process.exit(1);
+}
 
 const NAMES = ['chromium', 'firefox', 'webkit'];
 function chosen() {
@@ -35,16 +41,19 @@ async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
  *  "Test", the optional step skipped, "calm" as the focus, which finishes the sign-up at once) and opens the cycle
  *  screen: the Cycle tab when shown, otherwise Today > Body > Cycle. */
 async function finishSignUp(p, { tap = 'click' } = {}) {
+  // Right after goto the app may not have shown the sign-up yet; checking too early skipped it and left it covering the page.
+  await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(400);
   if (!(await p.isVisible('#welcome').catch(() => false))) return;
   if (await p.isVisible('#welcomeName').catch(() => false)) await p.fill('#welcomeName', 'Test');
   await p[tap]('#welcomeBtn');
-  if (await p.isVisible('#aboutNext').catch(() => false)) await p[tap]('#aboutNext');
-  if (await p.isVisible('#ob2 [data-focus=calm]').catch(() => false)) await p[tap]('#ob2 [data-focus=calm]');
+  // 2026-11-28 journey: focus → about you → body (skipped) → activity → plan.
+  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obDone'])
+    if (await p.isVisible(sel).catch(() => false)) await p[tap](sel);
   await p.waitForTimeout(200);
 }
 async function openCycle(p, { tap = 'click' } = {}) {
   await finishSignUp(p, { tap });
   if (await p.isVisible('.tabs [data-tab=cycle]').catch(() => false)) await p[tap]('.tabs [data-tab=cycle]');
-  else { await p[tap]('.tabs [data-tab=today]'); await p[tap]('#today [data-go=body]'); await p[tap]('#body [data-go=cycle]'); }
+  else { await p[tap]('.tabs [data-tab=longevity]'); await p[tap]('#lgCycle'); } // the cycle lives in Longevity (no All tools page since 2026-12-04)
 }
 module.exports = { launch, chosen, NAMES, finishSignUp, openCycle };

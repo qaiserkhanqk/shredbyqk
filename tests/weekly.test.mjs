@@ -1,5 +1,5 @@
 // QK's weekly food report. Run: node tests/weekly.test.mjs
-import { weekReport, weightTrend, waterGoal, reportText, dayKey } from '../js/weekly.js';
+import { weekReport, weightTrend, waterGoal, reportText, dayKey, fmtL } from '../js/weekly.js';
 import { estimate, DISH } from '../js/nutrition.js';
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  — ' + detail : ''}`); if (!ok) fails++; };
@@ -57,7 +57,7 @@ check('women with little iron-rich food → iron advice mentions chai timing (fo
 
 // Too few days → no judgement, just encouragement.
 const few = weekReport({ log: [E(0, 'chicken_karahi'), E(0, 'roti', { servings: 2 })], profile, now: NOW });
-check('under 3 full days → no report yet, friendly line', !few.enough && /Snap your meals/.test(few.line));
+check('under 3 full days → no report yet, friendly line', !few.enough && /Log your meals/.test(few.line));
 check('half-logged days are not counted as days', weekReport({ log: [E(1, 'chai'), E(2, 'chai'), E(3, 'chai')], profile, now: NOW }).logged === 0);
 
 // Weight trend and real maintenance.
@@ -75,7 +75,8 @@ check('few steps → walk after meals is suggested', sl.focus.some(f => f.id ===
 check('steps disagree with "How active" → gentle note', sl.notes.some(n => /How active/.test(n)));
 const sh = weekReport({ log: strong, profile, now: NOW, water, steps: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [dayKey(NOW - i * DAY), 9500])) });
 check('lots of steps → a win', sh.wins.some(w => /steps a day/.test(w)) || sh.wins.length === 3);
-check('water goal: 80 kg → 11 glasses, +2 on training days', waterGoal(80) === 11 && waterGoal(80, true) === 13);
+check('water goal: 80 kg → 2.75 L, +0.5 L on training days', fmtL(waterGoal(80)) === '2.75 L' && fmtL(waterGoal(80, true)) === '3.25 L');
+check('water is reported in litres, not glasses', /Water: 3 L a day/.test(reportText(s)) && /averaged 0\.5 L a day; about 2\.75 L/.test(JSON.stringify(weekReport({ log: strong, profile, now: NOW, water: { [dayKey(NOW)]: 2 } }).focus)), reportText(s).split('\n')[2]);
 check('text for QK lists wins and next week', /Went well:/.test(reportText(r, 'Sara')) && /Next week:/.test(reportText(r)));
 
 { // Weekdays vs Fri–Sun, and days the client says weren't fully logged.

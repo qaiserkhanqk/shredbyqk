@@ -18,21 +18,33 @@ import { LHE_PLACES } from './places-lhe.js';
 import { KHI_PLACES } from './places-khi.js';
 import { KHI2_PLACES } from './places-khi2.js';
 import { LHE2_PLACES } from './places-lhe2.js';
-import { LHE3_PLACES } from './places-lhe3.js';
-import { LHE4_PLACES } from './places-lhe4.js';
-import { LHE5_PLACES } from './places-lhe5.js';
 import { ISB2_PLACES } from './places-isb2.js';
-import { ISB3_PLACES } from './places-isb3.js';
-import { ISB4_PLACES } from './places-isb4.js';
-import { ISB5_PLACES } from './places-isb5.js';
-import { RWP_PLACES } from './places-rwp.js';
-import { KHI3_PLACES } from './places-khi3.js';
-import { KHI4_PLACES } from './places-khi4.js';
-import { KHI5_PLACES } from './places-khi5.js';
-import { PSH2_PLACES } from './places-psh2.js';
 import { PSH_PLACES } from './places-psh.js';
 import { ASIAN_PLACES } from './places-asian.js';
 import { CHAINS2, CHAIN_ITEMS_MORE } from './places-chains2.js';
+import { KHI3_PLACES } from './places-khi3.js';
+import { KHI4_PLACES } from './places-khi4.js';
+import { LHE4_PLACES } from './places-lhe4.js';
+import { PK2_PLACES } from './places-pk2.js';
+import { ISB3_PLACES } from './places-isb3.js';
+import { LHE3_PLACES } from './places-lhe3.js';
+import { DXB2_PLACES } from './places-dxb2.js';
+import { HALAL_PLACES } from './places-halal.js';
+import { ISB4_PLACES } from './places-isb4.js';
+import { KHI5_PLACES } from './places-khi5.js';
+import { LHE5_PLACES } from './places-lhe5.js';
+import { PSH2_PLACES } from './places-psh2.js';
+import { ISB3X_PLACES } from './places-isb3x.js';
+import { ISB4X_PLACES } from './places-isb4x.js';
+import { KHI3X_PLACES } from './places-khi3x.js';
+import { KHI4X_PLACES } from './places-khi4x.js';
+import { KHI5X_PLACES } from './places-khi5x.js';
+import { LHE3X_PLACES } from './places-lhe3x.js';
+import { LHE4X_PLACES } from './places-lhe4x.js';
+import { LHE5X_PLACES } from './places-lhe5x.js';
+import { PSH2X_PLACES } from './places-psh2x.js';
+import { ISB5_PLACES } from './places-isb5.js';
+import { RWP_PLACES } from './places-rwp.js';
 const UAE_CITIES = new Set(['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Al Ain', 'Ras Al Khaimah', 'Fujairah', 'UAE']);
 // In the UAE, the UAE branch of a chain and local UAE places come first; in Pakistan, the reverse.
 const nearBoost = (p, myCity) => !myCity ? 0 : p.city === myCity ? 0.8 : UAE_CITIES.has(myCity) === (p.country === 'UAE') ? (p.country === 'UAE' ? 0.6 : 0) : -0.6;
@@ -121,7 +133,7 @@ export const PLACES = [
   { id: 'nashta', name: 'Halwa puri / nashta shop', type: 'Street', items: [I('Puri', 'puri', S), I('Suji halwa', 'suji_halwa', S), I('Cholay', 'cholay', S), I('Aloo bhujia', 'aloo_matar', S), I('Lassi', 'sweet_lassi', {})] },
   { id: 'bun-kebab-cart', name: 'Bun kebab / anda shami cart', type: 'Street', items: [I('Bun kebab', 'bun_kebab', S), I('Anda shami burger', 'anda_shami_burger', S), I('Chicken burger', 'chicken_burger', S)] },
   { id: 'roll-stall', name: 'Roll and shawarma stall', type: 'Street', items: [I('Chicken paratha roll', 'paratha_roll', S), I('Shawarma', 'shawarma', S), I('Fries', 'fries', S)] },
-  { id: 'chaat-cart', name: 'Chaat and gol gappay cart', type: 'Street', items: [I('Gol gappay (6)', 'gol_gappay', S), I('Chana chaat', 'chana_chaat', {}), I('Samosa chaat', 'samosa_chaat', S), I('Dahi bhalla', 'dahi_bhalla', S), I('Fruit chaat', 'fruit_chaat', {})] },
+  { id: 'chaat-cart', name: 'Chaat and gol gappay cart', type: 'Street', items: [I('Gol gappay (6)', 'gol_gappay', S), I('Chana chaat', 'chana_chaat', {}), I('Aloo chaat', 'aloo_chaat', {}), I('Samosa chaat', 'samosa_chaat', S), I('Dahi bhalla', 'dahi_bhalla', S), I('Fruit chaat', 'fruit_chaat', {})] },
   { id: 'samosa-pakora', name: 'Samosa and pakora stall', type: 'Street', items: [I('Samosa', 'samosa', S), I('Pakoray (plate)', 'pakora', S), I('Jalebi', 'jalebi', S)] },
   { id: 'bbq-stall', name: 'BBQ stall', type: 'Street', items: [I('Chicken tikka (leg)', 'chicken_tikka', S), I('Seekh kebab', 'seekh_kebab', S), I('Chicken boti (seekh)', 'chicken_boti', S), I('Chapli kebab', 'chapli_kebab', S)] },
   { id: 'broast-shop', name: 'Broast shop', type: 'Street', items: [I('Broast (quarter)', 'broast', S), I('Fries', 'fries', S), I('Bun', 'bread_slice', { servings: 2 })] },
@@ -142,7 +154,7 @@ function buildPlaces() {
   const chains = [...PLACES, ...CHAINS2.filter(c => !PLACES.some(p => key(p.name) === key(c.name)))];
   const byChain = new Map(chains.map(c => [key(c.name), c]));
   const out = new Map();
-  for (const p of [...LOCAL_PLACES, ...ISB_PLACES, ...ISB2_PLACES, ...ISB3_PLACES, ...ISB4_PLACES, ...ISB5_PLACES, ...RWP_PLACES, ...LHE_PLACES, ...LHE2_PLACES, ...LHE3_PLACES, ...LHE4_PLACES, ...LHE5_PLACES, ...KHI_PLACES, ...KHI2_PLACES, ...KHI3_PLACES, ...KHI4_PLACES, ...KHI5_PLACES, ...PSH_PLACES, ...PSH2_PLACES, ...ASIAN_PLACES]) {
+  for (const p of [...LOCAL_PLACES, ...ISB_PLACES, ...ISB2_PLACES, ...ISB3_PLACES, ...LHE_PLACES, ...LHE2_PLACES, ...LHE3_PLACES, ...LHE4_PLACES, ...KHI_PLACES, ...KHI2_PLACES, ...KHI3_PLACES, ...KHI4_PLACES, ...PSH_PLACES, ...ISB4_PLACES, ...KHI5_PLACES, ...LHE5_PLACES, ...PSH2_PLACES, ...ISB3X_PLACES, ...ISB4X_PLACES, ...KHI3X_PLACES, ...KHI4X_PLACES, ...KHI5X_PLACES, ...LHE3X_PLACES, ...LHE4X_PLACES, ...LHE5X_PLACES, ...PSH2X_PLACES, ...ISB5_PLACES, ...RWP_PLACES, ...PK2_PLACES, ...ASIAN_PLACES]) {
     const ch = byChain.get(key(p.name));
     if (ch && CHAINS2.includes(ch)) { ch.items = mergeItems(ch.items, p.items); ch.cities = [...new Set([...(ch.cities || []), p.city])]; continue; }
     const k = key(p.name) + '|' + p.city;
@@ -152,7 +164,9 @@ function buildPlaces() {
   return [...chains, ...out.values()];
 }
 const ALL = buildPlaces();
-export const allPlaces = (custom = []) => [...ALL, ...UAE_PLACES, ...custom.map(p => ({ ...p, type: p.type || 'Added by you', custom: true }))];
+// UAE (batches 1–2) and halal chains abroad (UK, USA, Canada, Australia) sit beside the Pakistan list.
+const ABROAD = [...UAE_PLACES, ...DXB2_PLACES, ...HALAL_PLACES];
+export const allPlaces = (custom = []) => [...ALL, ...ABROAD, ...custom.map(p => ({ ...p, type: p.type || 'Added by you', custom: true }))];
 
 /** Nutrition for a menu item: the chain's official numbers if present, else the dish model. */
 export function itemNutrition(item) {
@@ -170,16 +184,24 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
   const words = norm(q).split(' ').filter(w => w && !STOP.has(w));
   if (!words.length) return [];
   const out = [];
-  const hit = (w, list) => list.some(x => x === w || (w.length >= 3 && x.startsWith(w)) || near(w, x));
-  const named = (w, list) => list.some(x => typo(w, x));
+  // For each query word, the set of menu words it matches, worked out once over the distinct words and kept: the same
+  // menu words repeat across hundreds of places, and typing a place or meal searches again on every letter (the
+  // place box lagged on QK's phone, 2026-11-30).
+  // Words only in places the person added aren't in the built-in list: those are compared directly.
+  const hit = (w, list) => { const set = matchSet(w); return list.some(x => set.has(x) || (!BASE_WORDS.has(x) && closeTo(w, x))); };
+  const named = (w, list) => { const set = nameSet(w); return list.some(x => set.has(x) || (!BASE_NAMES.has(x) && typo(w, x))); };
+  // Items that can match the first word (when it isn't a place or city name): everything else is skipped.
+  const P0 = postings(), cand = new Set(); for (const x of matchSet(words[0])) for (const it of P0.get(x) || []) cand.add(it);
   for (const p of allPlaces(custom)) {
-    const pw = norm(p.name).split(' '), cw = norm([p.city, p.area].filter(Boolean).join(' ')).split(' ').filter(Boolean);
-    const placeHit = words.filter(w => named(w, pw)), cityHit = words.filter(w => !placeHit.includes(w) && named(w, cw));
+    const { pw, cw } = placeWords(p);
+    // A city typed in full ("peshawar chapli") names the city, not a shop elsewhere called "Peshawari Chapli".
+    const placeHit = words.filter(w => named(w, pw) && (!cityNames().has(w) || pw.includes(w))), cityHit = words.filter(w => !placeHit.includes(w) && named(w, cw));
+    if (!placeHit.length && !cityHit.length && !p.custom && !(p.items || []).some(it => cand.has(it))) continue;
     for (const it of p.items || []) {
       if (!DISH[it.dish]) continue;
-      const iw0 = norm(it.name + ' ' + DISH[it.dish].name + ' ' + DISH[it.dish].alias).split(' '), iw = [...iw0, ...iw0.slice(1).map((x, i) => iw0[i] + x)]; // "bigmac" = "big mac"
       const rest = words.filter(w => !placeHit.includes(w) && !cityHit.includes(w));
       if (!placeHit.length && !cityHit.length && !rest.length) continue;
+      const iw = itemWords(it);
       if (!rest.every(w => hit(w, iw))) continue;
       if (!placeHit.length && !rest.length) continue; // a city alone isn't enough to list every item there
       const exactName = placeHit.filter(w => pw.includes(w)).length;
@@ -188,12 +210,58 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
   }
   return out.sort((a, b) => b.score - a.score).slice(0, limit);
 }
+const CLOSE = new Map();
+let BASE_WORDS = null, BASE_NAMES = null, POST = null;
+/** Menu word → the built-in items that use it, so a search only looks at items that can match. */
+function postings() {
+  if (!POST) { POST = new Map(); for (const p of [...ALL, ...ABROAD]) for (const it of p.items || []) if (DISH[it.dish]) for (const x of itemWords(it)) { let set = POST.get(x); if (!set) POST.set(x, set = new Set()); set.add(it); } }
+  return POST;
+}
+let CITY_NAMES = null;
+const cityNames = () => CITY_NAMES || (CITY_NAMES = new Set([...ALL, ...ABROAD].map(p => norm(p.city || '')).filter(Boolean)));
+const NAMES = new Map();
+/** The built-in place-name and city words this query word matches by name rules (exact, prefix, a typo or two). */
+function nameSet(w) {
+  if (!BASE_NAMES) { const u = new Set(); for (const p of [...ALL, ...ABROAD]) { const { pw, cw } = placeWords(p); pw.forEach(x => u.add(x)); cw.forEach(x => u.add(x)); } BASE_NAMES = u; }
+  let set = NAMES.get(w);
+  if (!set) { if (NAMES.size > 2000) NAMES.clear(); set = new Set(); for (const x of BASE_NAMES) if (typo(w, x)) set.add(x); NAMES.set(w, set); }
+  return set;
+}
+const closeTo = (w, x) => x === w || (!GLUED.has(x) && ((w.length >= 3 && x.startsWith(w)) || near(w, x)));
+/** The built-in menu words this query word matches (built once over the distinct words, then kept per word). */
+function matchSet(w) {
+  if (!BASE_WORDS) { const u = new Set(); for (const p of [...ALL, ...ABROAD]) for (const it of p.items || []) if (DISH[it.dish]) for (const x of itemWords(it)) u.add(x); BASE_WORDS = u; }
+  let set = CLOSE.get(w);
+  if (!set) { if (CLOSE.size > 2000) CLOSE.clear(); set = new Set(); for (const x of BASE_WORDS) if (closeTo(w, x)) set.add(x); CLOSE.set(w, set); }
+  return set;
+}
 const STOP = new Set(['the', 'from', 'at', 'se', 'ka', 'ki', 'ke', 'wala', 'wali', 'of', 'in', 'mein']);
+// The words of each place and menu item, worked out once and kept (re-made if the name is edited). Reading a spoken
+// meal searches every place for every phrase, so this is what keeps "2 roti and daal" quick on a phone.
+const PLACE_WORDS = new WeakMap(), ITEM_WORDS = new WeakMap();
+// Two menu words glued together match only exactly ("pepsi coke" glued is not a typo of "pancakes", QK's phone 2026-11-30).
+const GLUED = new Set();
+function placeWords(p) {
+  const k = `${p.name}|${p.city || ''}|${p.area || ''}`; let v = PLACE_WORDS.get(p);
+  if (!v || v.k !== k) PLACE_WORDS.set(p, v = { k, pw: norm(p.name).split(' '), cw: norm([p.city, p.area].filter(Boolean).join(' ')).split(' ').filter(Boolean) });
+  return v;
+}
+function itemWords(it) {
+  const k = `${it.name}|${it.dish}`; let v = ITEM_WORDS.get(it);
+  if (!v || v.k !== k) { const iw0 = norm(it.name + ' ' + DISH[it.dish].name + ' ' + DISH[it.dish].alias).split(' '); const glued = iw0.slice(1).map((x, i) => iw0[i] + x); glued.forEach(x => GLUED.add(x)); ITEM_WORDS.set(it, v = { k, iw: [...iw0, ...glued] }); } // "bigmac" = "big mac"
+  return v.iw;
+}
 
 /** Closest dish models for a new menu item a client is adding ("chicken cheese burger" → burgers). */
 // Ranks by how many of the words match, so extra words ("cheese", "special") don't hide the right family.
 export function suggestDish(name, n = 5) {
+  // Whole words, matched by sound ("parathe" = paratha, "nahari" = nihari), not letters inside other words: "two
+  // parathe" used to suggest karak chai (QK's phone, 2026-11-30).
   const words = norm(name).split(' ').filter(w => w.length > 2);
-  return DISHES.map(d => { const hay = norm(d.name + ' ' + d.alias); return { d, score: words.filter(w => hay.includes(w)).length - hay.length / 500 }; })
-    .filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, n).map(x => x.d);
+  if (!words.length) return [];
+  return DISHES.map(d => {
+    const hay = norm(d.name + ' ' + d.alias).split(' ').filter(Boolean);
+    const hits = words.filter(w => hay.some(x => x === w || near(w, x) || (w.length >= 4 && x.startsWith(w)))).length;
+    return { d, score: hits - hay.length / 500 };
+  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, n).map(x => x.d);
 }

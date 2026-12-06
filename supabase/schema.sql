@@ -222,8 +222,17 @@ begin
   if tries >= 10 then raise exception 'Too many tries. Check the code with your coach and try again in an hour.'; end if;
   select * into c from public.profiles where invite_code = upper(trim(code)) and role = 'coach';
   if c.id is null then insert into public.join_attempts (uid) values (auth.uid()); return null; end if;
-  -- A new coach starts fresh: the previous coach's plan for this client is removed.
+  -- A new coach starts fresh: the previous coach's plan and habits for this client are removed. coach_habits has one
+  -- row per client and its policy lets the client's current coach read it, so leaving the old row would show the new
+  -- coach the old coach's habits and note. The check keeps joining working on servers set up before coach_habits.
   delete from public.coach_plans where client_id = auth.uid() and coach_id <> c.id;
+  if to_regclass('public.coach_habits') is not null then
+    delete from public.coach_habits where client_id = auth.uid() and coach_id <> c.id;
+  end if;
+  -- A shared rehab programme was shared with the previous coach only: the patient shares again with the new one.
+  if to_regclass('public.rehab_records') is not null then
+    delete from public.rehab_records where client_id = auth.uid() and shared_with is distinct from c.id;
+  end if;
   update public.profiles set coach_id = c.id where id = auth.uid();
   return c.name;
 end $$;
@@ -426,3 +435,59 @@ drop policy if exists "coach owns lab tests" on public.lab_tests;
 create policy "coach owns lab tests" on public.lab_tests for all
   using (coach_id = auth.uid())
   with check (coach_id = auth.uid() and exists (select 1 from public.athletes a where a.id = athlete_id and a.coach_id = auth.uid()));
+
+-- 2026-11-29: the coach can message groups (women, men, by main focus). The client's own sign-up answers.
+alter table public.profiles add column if not exists sex text check (sex in ('male', 'female'));
+alter table public.profiles add column if not exists area text check (area in ('physical', 'mental', 'rehab', 'performance'));
+
+-- 2026-12-03: age in whole years, from the client's own profile. Muhammad (online) needs it to address them in Urdu:
+-- "aap" for women, men over 30 and anyone unknown; "tum/tu" only for men 30 or under (QK's rule).
+alter table public.profiles add column if not exists age smallint check (age between 13 and 100);
+
+-- 2026-12-05: habits QK assigns (daily steps, bed by a time, water, protein, a custom yes/no). The coach writes, the
+-- client reads; the client's app sends back the last 14 days of ticks on its own profile (habits jsonb).
+create table if not exists public.coach_habits (
+  client_id uuid primary key references public.profiles (id) on delete cascade,
+  coach_id uuid not null references public.profiles (id) on delete cascade,
+  habits jsonb not null default '[]'::jsonb,
+  note text,
+  updated_at timestamptz not null default now()
+);
+alter table public.coach_habits enable row level security;
+drop policy if exists "coach writes habits" on public.coach_habits;
+create policy "coach writes habits" on public.coach_habits for all using (public.is_my_client(client_id)) with check (coach_id = auth.uid() and public.is_my_client(client_id));
+drop policy if exists "client reads own habits" on public.coach_habits;
+create policy "client reads own habits" on public.coach_habits for select using (client_id = auth.uid());
+alter table public.profiles add column if not exists habits jsonb;  -- { list, log: last 14 days of ticks } from the client's app
+alter table public.profiles add column if not exists sleep jsonb;
+alter table public.profiles add column if not exists pain_flags jsonb; -- [{ at, ex, joint }]: joint-pain flags from the last 14 days   -- { avg7, n7, avg28, n28 }: average hours a night, last 7 and 28 days
+
+-- 2026-12-06: rehab programmes the patient chose to share with their coach or physio (consent asked and logged in the
+-- app, js/rehab-share.js). One row per programme: the whole history as JSON (measurements and how each was taken,
+-- check-ins, questionnaire totals, warning-sign pauses, the clinician log). Only the coach the client had joined
+-- when they shared can read it (shared_with, set by the database, not the app); joining another coach deletes it, and
+-- the patient deletes it by stopping sharing. No video, photos or landmarks.
+create table if not exists public.rehab_records (
+  client_id uuid not null references public.profiles (id) on delete cascade,
+  programme_id text not null check (char_length(programme_id) between 1 and 20),
+  cond text check (char_length(cond) <= 40),
+  record jsonb not null check (octet_length(record::text) < 2000000),
+  shared_with uuid references public.profiles (id) on delete set null,
+  consent_at timestamptz not null,
+  updated_at timestamptz not null default now(),
+  primary key (client_id, programme_id)
+);
+alter table public.rehab_records enable row level security;
+create or replace function public.rehab_shared_with() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then new.shared_with := (select coach_id from public.profiles where id = new.client_id);
+  else new.shared_with := old.shared_with; end if; -- the app can never point a record at another coach
+  return new;
+end $$;
+drop trigger if exists rehab_shared_with on public.rehab_records;
+create trigger rehab_shared_with before insert or update on public.rehab_records for each row execute function public.rehab_shared_with();
+drop policy if exists "own rehab" on public.rehab_records;
+create policy "own rehab" on public.rehab_records for all using (client_id = auth.uid()) with check (client_id = auth.uid());
+drop policy if exists "coach reads shared rehab" on public.rehab_records;
+create policy "coach reads shared rehab" on public.rehab_records for select using (shared_with = auth.uid() and public.is_my_client(client_id));

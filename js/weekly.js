@@ -7,7 +7,7 @@
 //
 // Inputs come from what the app already has: the food log, water taps, weigh-ins, training sessions,
 // the training plan, the profile (targets) and whether the person is in rehab.
-import { targets, dietGoal, ingredientsOf, GROUP_OF, MILK_EQ, DISH, estimate } from './nutrition.js';
+import { targets, dietGoal, effectiveGoal, ingredientsOf, GROUP_OF, MILK_EQ, DISH, estimate } from './nutrition.js';
 import { avgSteps, activityFromSteps } from './activity.js';
 
 const DAY = 864e5;
@@ -15,7 +15,13 @@ const FRIED_FAST = /zinger|chicken_burger|fried_chicken|broast|nuggets|fries|bun
 export const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const r0 = Math.round, fmt = v => r0(v).toLocaleString('en');
 
-/** Water target in 250 ml glasses: ~35 ml per kg, plus two glasses on training days (EFSA 2010 adequate intakes are 2.0–2.5 L/day from drinks and food). */
+// Water is shown in litres (product owner, 2026-11-28). It is stored in 250 ml units, as before, so old logs, the
+// weekly report and sync keep working; 0.25 L per unit.
+export const WATER_UNIT_L = 0.25;
+export const litres = units => Math.round((+units || 0) * WATER_UNIT_L * 100) / 100;
+/** "1.5 L", "0.75 L", "2 L". */
+export const fmtL = units => `${litres(units).toLocaleString('en', { maximumFractionDigits: 2 })} L`;
+/** Water target in 250 ml units: ~35 ml per kg, plus two glasses on training days (EFSA 2010 adequate intakes are 2.0–2.5 L/day from drinks and food). */
 export function waterGoal(kg, trained = false) {
   const base = kg > 30 ? Math.round(kg * 35 / 250) : 8;
   return Math.min(16, Math.max(8, base)) + (trained ? 2 : 0);
@@ -59,7 +65,7 @@ export function dayStats(entries) {
  * @param o { log, water: {dayKey: glasses}, weights: [{at, kg}], sessions: [{at}], profile, rehab: bool, now }
  */
 export function weekReport(o) {
-  const now = o.now ?? Date.now(), p = o.profile || {}, t = targets(p), goal = dietGoal(p);
+  const now = o.now ?? Date.now(), p = o.profile || {}, t = targets(p), goal = effectiveGoal(p);
   const keys = Array.from({ length: 7 }, (_, i) => dayKey(now - (6 - i) * DAY));
   const byDay = Object.fromEntries(keys.map(k => [k, []]));
   for (const e of o.log || []) { const k = dayKey(e.at); if (byDay[k]) byDay[k].push(e); }
@@ -96,7 +102,7 @@ export function weekReport(o) {
   const steps = avgSteps(o.steps || {}, keys);
   const report = { days: keys, logged: n, trained: trainDays.size, avg: A, week, target: t, goal, trend, water: { avg: waterAvg, okDays: waterOk, goal: waterGoal(kg) }, steps, wins: [], focus: [], notes: [], enough: n >= 3 };
   if (!report.enough) {
-    report.line = n ? `${n} full day${n > 1 ? 's' : ''} logged so far. Snap your meals for a few more days and QK will read your week.` : 'Snap your meals this week and QK will read your week for you.';
+    report.line = n ? `${n} full day${n > 1 ? 's' : ''} logged so far. Log your meals for a few more days and the app will read your week.` : 'Log your meals this week and the app will read your week for you.';
     return report;
   }
 
@@ -125,8 +131,8 @@ export function weekReport(o) {
   if (A.vegFruit < 300) F.push({ id: 'veg', score: 8, title: 'Add colour: salad or fruit with two meals',
     why: `About ${fmt(A.vegFruit)} g of veg and fruit a day. 400 g brings vitamin C, folate, potassium and fibre, which help energy, recovery and digestion.`,
     tip: 'A plate of kachumber with lunch and dinner, and a fruit (banana, apple, guava, orange) as a snack, gets you there.', nutrients: ['Vitamin C', 'Folate', 'Potassium', 'Fibre'] });
-  if (waterAvg !== null && waterAvg < report.water.goal * 0.75) F.push({ id: 'water', score: 7, title: 'A few more glasses of water',
-    why: `You averaged ${fmt(waterAvg)} glasses; about ${report.water.goal} suits your weight, plus 2 on training days. Even mild dehydration makes workouts feel harder.`,
+  if (waterAvg !== null && waterAvg < report.water.goal * 0.75) F.push({ id: 'water', score: 7, title: 'Drink a little more water',
+    why: `You averaged ${fmtL(waterAvg)} a day; about ${fmtL(report.water.goal)} suits your weight, plus half a litre on training days. Even mild dehydration makes workouts feel harder.`,
     tip: 'Keep a bottle where you can see it, have a glass with every meal, and one before and after training.' });
   if (t && goal === 'lose' && !o.rehab && A.kcal > t.kcal * 1.1) F.push({ id: 'kcal-high', score: 7, title: 'One easy swap a day',
     why: `Your days averaged ${fmt(A.kcal)} kcal against ${fmt(t.kcal)}. No need to cut anything you love, just trim the oil.`,
@@ -177,7 +183,7 @@ export function weekReport(o) {
     const real = A.kcal - trend.perWeek * 7700 / 7;
     if (Math.abs(real - t.kcal / (1 + ({ lose: -0.2, gain: 0.1 }[goal] || 0))) > 200) report.maintenance = Math.round(real / 10) * 10;
   }
-  if (report.maintenance) report.notes.push(`Going by your logs and your scale, your body seems to maintain at about ${fmt(report.maintenance)} kcal a day. QK will use this to fine-tune your target.`);
+  if (report.maintenance) report.notes.push(`Going by your logs and your scale, your body seems to maintain at about ${fmt(report.maintenance)} kcal a day. The app will use this to fine-tune your target.`);
 
   report.line = o.rehab ? 'Healing well is the goal right now. Eat to recover, and the training will follow.'
     : report.focus.length ? 'Small adds, not big cuts. Pick one of these and make it yours this week.'
@@ -202,7 +208,7 @@ export function reportText(r, name = '') {
   if (!r.enough) return r.line;
   const L = [`${name ? name + "'s" : 'My'} week of food (${r.logged} days logged)`];
   L.push(`Average: ${fmt(r.avg.kcal)} kcal, ${fmt(r.avg.protein)} g protein, ${fmt(r.avg.vegFruit)} g veg and fruit a day.`);
-  if (r.water.avg !== null) L.push(`Water: ${fmt(r.water.avg)} glasses a day.`);
+  if (r.water.avg !== null) L.push(`Water: ${fmtL(r.water.avg)} a day.`);
   if (r.trend) L.push(`Weight: ${r.trend.perWeek > 0 ? '+' : ''}${r.trend.perWeek.toFixed(1)} kg a week.`);
   L.push('', 'Went well:', ...r.wins.map(w => '• ' + w));
   if (r.focus.length) L.push('', 'Next week:', ...r.focus.map(f => `• ${f.title}`));

@@ -11,7 +11,9 @@
 // Ingredient values per 100 g are rounded from USDA FoodData Central SR Legacy (public domain, CC0)
 // unless noted. Fat per serving is a modelling assumption, checked against INDB home recipes
 // (tests/nutrition.test.mjs). See SCIENCE.md, "Food", and docs/NUTRITION.md.
+import { dailyBurnFromSteps } from './journey.js';
 import { INDB } from './foods-indb.js';
+import { rankHits } from './foodrank.js';
 
 // [kcal, protein, carbs, fat, fibre] per 100 g, raw unless noted.
 export const ING = {
@@ -130,6 +132,7 @@ export const ING = {
   tapioca: ['Tapioca pearls, dry', 358, 0.2, 88.7, 0, 0.9],
   miso: ['Miso paste', 198, 12.8, 26.5, 6, 5.4],
   tofu: ['Tofu', 76, 8.1, 1.9, 4.8, 0.3],
+  soyaChunks: ['Soya chunks (textured soy protein), dry', 345, 52, 33, 0.5, 13], // typical label value (Nutrela and similar)
   squid: ['Squid (calamari), raw', 92, 15.6, 3.1, 1.4, 0],
   liver: ['Liver, raw (chicken / goat kaleji)', 125, 18.5, 1.3, 4.9, 0], // SR chicken liver 119 / 16.9 / 0.7 / 4.8, lamb liver 139 / 20.4 / 1.8 / 5.0: the mean
   quail: ['Quail, meat and skin, raw', 192, 19.6, 0, 12.1, 0],
@@ -185,6 +188,7 @@ export const DISHES = [
   D('nihari', 'Beef nihari', 'nihari nalli nehari نہاری', 'curry', 'bowl', 250, ['beef', 110], [['atta', 8], ['onion', 15], ['spices', 8]], F('ghee', 18, 35, 45)), // LFAC 2024: 1 cup = 240 g; KHAN 172 kcal/100 g
   D('haleem', 'Haleem', 'daleem haleem beef حلیم', 'curry', 'bowl', 250, ['beef', 60], [['dalia', 20], ['chanaDal', 8], ['masoor', 5], ['moong', 3], ['mash', 3], ['onion', 15], ['spices', 5]], F('ghee', 10, 29, 36)), // KHAN 2019: 128 kcal/100 g at home; restaurant tarka on top
   D('qeema', 'Qeema (beef mince)', 'keema kima mince beef qeema aloo qeema', 'curry', 'katori', 170, ['beefMince', 100], [['onion', 30], ['tomato', 40], ['spices', 6]], F('oil', 10, 20, 26)),
+  D('chicken_qeema', 'Chicken qeema', 'chicken keema chicken kima chicken qeema chicken mince murgh qeema', 'curry', 'katori', 170, ['chickenMince', 100], [['onion', 30], ['tomato', 40], ['spices', 6]], F('oil', 10, 18, 24)),
   D('qeema_matar', 'Qeema matar', 'keema matar mince peas', 'curry', 'katori', 200, ['beefMince', 80], [['peas', 50], ['onion', 25], ['tomato', 40], ['spices', 6]], F('oil', 10, 20, 26)),
   D('palak_paneer', 'Palak paneer', 'saag paneer spinach paneer', 'curry', 'katori', 200, ['paneer', 50], [['spinach', 150], ['onion', 20], ['tomato', 20], ['cream', 5], ['spices', 5]], F('ghee', 10, 20, 26)),
   D('bhindi_gosht', 'Bhindi gosht', 'bhindi gosht okra meat', 'curry', 'katori', 220, ['mutton', 70], [['okra', 100], ['onion', 25], ['tomato', 30], ['spices', 5]], F('oil', 12, 22, 28)),
@@ -266,7 +270,8 @@ export const DISHES = [
   D('keema_samosa', 'Samosa (qeema)', 'keema samosa meat samosa', 'fried', 'samosa', 50, ['beefMince', 21], [['maida', 18], ['onion', 6], ['spices', 1.5]], F('oil', 6.5, 8.5, 9)), // LFAC qeema samosa 45 g
   D('pakora', 'Pakoray', 'pakora pakoda bhajia fritters', 'fried', 'plate', 100, null, [['besan', 30], ['onion', 30], ['potato', 20], ['spinach', 10], ['spices', 2]], F('oil', 14, 18, 20)),
   D('dahi_bhalla', 'Dahi bhalla', 'dahi baray dahi vada', 'fried', 'plate', 220, null, [['mash', 30], ['dahi', 120], ['sugar', 6], ['spices', 2]], F('oil', 8, 10, 12)),
-  D('chana_chaat', 'Chana chaat', 'chaat chickpea chaat', 'snack', 'plate', 180, null, [['kabuli', 40], ['potato', 30], ['onion', 15], ['tomato', 20], ['sugar', 3], ['spices', 3]], NOFAT),
+  D('chana_chaat', 'Chana chaat', 'chaat chickpea chaat chana chat chole chaat', 'snack', 'plate', 180, null, [['kabuli', 40], ['potato', 30], ['onion', 15], ['tomato', 20], ['sugar', 3], ['spices', 3]], NOFAT),
+  D('aloo_chaat', 'Aloo chaat', 'aloo chaat alu chaat aaloo chaat aloo chat alu chat potato chaat chatpatay aloo آلو چاٹ', 'snack', 'plate', 200, null, [['potato', 150], ['kabuli', 15], ['onion', 15], ['tomato', 15], ['sugar', 8], ['spices', 3]], NOFAT), // boiled potato, imli chutney (sugar), chaat masala; QK's phone 2026-12-05: was heard as aloo gosht
   // 2 puris (LFAC 68 g each) + ~110 g halwa + ~160 g cholay; fat = puri oil 20 + halwa ghee 16 + cholay oil 10 at home.
   D('halwa_puri', 'Halwa puri plate (2 puri, halwa, cholay)', 'halwa puri plate nashta thaal', 'fried', 'plate', 400, null, [['atta', 90], ['suji', 35], ['sugar', 30], ['kabuli', 45], ['onion', 25], ['tomato', 35], ['spices', 5]], F('ghee', 46, 58, 66)),
   D('suji_halwa', 'Suji halwa', 'halwa sooji halwa', 'sweet', 'katori', 110, null, [['suji', 35], ['sugar', 30]], F('ghee', 16, 20, 24)), // CoFID 17-799: 342 kcal/100 g
@@ -353,6 +358,11 @@ export const DISHES = [
   D('omelette', 'Omelette (2 eggs)', 'omelet anday ka khagina', 'egg', 'omelette', 125, ['egg', 100], [['onion', 15], ['tomato', 15], ['spices', 2]], F('oil', 9, 12, 14)), // FNDDS/CoFID 191 kcal/100 g
   D('boiled_egg', 'Boiled egg', 'ublay anday egg', 'egg', 'egg', 50, ['egg', 50], [], NOFAT),
   D('raita', 'Raita', 'raita yogurt', 'side', 'katori', 100, null, [['dahi', 90], ['cucumber', 15]], NOFAT),
+  // Spoken as an extra: "1 teaspoon ghee ke saath" (QK on his phone, 2026-11-30). 1 tsp ghee ≈ 5 g (USDA SR 171411).
+  // Cooking oil said on its own ("1 teaspoon of oil", QK's phone, 2026-11-30). 1 tsp ≈ 4.5 g of oil (5 ml × 0.92 g/ml).
+  D('oil_tsp', 'Cooking oil (1 teaspoon)', 'oil cooking oil olive oil tel teaspoon oil tsp oil', 'side', 'tsp', 4.5, null, [['oil', 4.5]], NOFAT),
+  D('ghee_tsp', 'Ghee (1 teaspoon)', 'ghee desi ghee teaspoon ghee tsp ghee chamach ghee chammach ghee', 'side', 'tsp', 5, null, [['ghee', 5]], NOFAT),
+  D('butter_tsp', 'Butter (1 teaspoon)', 'butter makhan makkhan teaspoon butter', 'side', 'tsp', 5, null, [['butter', 5]], NOFAT),
   D('dahi', 'Dahi (plain yogurt)', 'yogurt curd', 'side', 'katori', 150, null, [['dahi', 150]], NOFAT),
   D('salad', 'Salad (kachumber)', 'salad kachumber', 'side', 'plate', 100, null, [['tomato', 40], ['onion', 30], ['cucumber', 30]], NOFAT),
   // UAE and the Gulf: Emirati, Yemeni/Saudi rice, Levantine, Iranian, cafeteria. Serving sizes follow
@@ -385,7 +395,10 @@ export const DISHES = [
   D('khameer', 'Khameer bread', 'khameer khamir emirati bread', 'bread', 'bread', 80, null, [['maida', 50], ['sugar', 5]], F('ghee', 4, 5, 6)),
   D('khubz', 'Khubz / Arabic bread', 'khubz khubus kuboos pita arabic bread lebanese bread', 'bread', 'piece', 70, null, [['pita', 70]], NOFAT),
   D('regag', 'Regag (plain)', 'regag rigag emirati thin bread', 'bread', 'sheet', 60, null, [['maida', 40]], F('ghee', 2, 3, 4)),
-  D('chebab', 'Chebab (Emirati pancake)', 'chebab chabab emirati pancake', 'bread', 'pancake', 50, null, [['maida', 20], ['egg', 8], ['sugar', 3]], F('butter', 3, 4, 5)),
+  // South Indian (Dubai researchers found none in the list, 2026-11-30). Fermented rice + urad batter; IFCT 2017 ranges.
+  D('masala_dosa', 'Masala dosa', 'dosa masala dosa plain dosa rava dosa ghee roast podi dosa mysore dosa', 'bread', 'dosa', 200, null, [['rice', 55], ['mash', 15], ['potato', 80], ['onion', 15], ['spices', 3]], F('oil', 8, 12, 15)),
+  D('idli', 'Idli (2)', 'idli idly idlis podi idli thatte idli', 'bread', 'idli', 120, null, [['rice', 28], ['mash', 10]], NOFAT),
+  D('chebab', 'Chebab (Emirati)', 'chebab chabab emirati chebab', 'bread', 'pancake', 50, null, [['maida', 20], ['egg', 8], ['sugar', 3]], F('butter', 3, 4, 5)),
   D('kerala_parotta', 'Kerala parotta', 'parotta porotta malabar paratha', 'bread', 'parotta', 90, null, [['maida', 55]], F('oil', 10, 12, 14)),
   D('bun_maska', 'Bun maska', 'bun maska butter bun', 'bread', 'bun', 80, null, [['bun', 65]], F('butter', 10, 15, 18)),
   D('chips_oman_paratha', 'Chips Oman paratha', 'chips oman paratha roll cafeteria', 'street', 'roll', 140, null, [['maida', 50], ['cheese', 15], ['crisps', 25], ['ketchup', 5]], F('oil', 8, 10, 12)),
@@ -469,7 +482,7 @@ export const DISHES = [
   D('creme_brulee', 'Crème brûlée', 'creme brulee crème brûlée burnt cream', 'sweet', 'ramekin', 120, null, [['cream', 70], ['egg', 20], ['sugar', 18], ['milk', 10]], NOFAT), // restaurant crème brûlée 330-400 kcal
   D('tom_yum', 'Tom yum soup', 'tom yum tom yam tomyum thai soup', 'side', 'bowl', 350, ['chicken', 60], [['mushroom', 50], ['tomato', 40], ['sugar', 5], ['soySauce', 15], ['spices', 5]], F('oil', 2, 3, 5)), // clear tom yum 100-200 kcal a bowl
   D('crepe', 'Crêpe (Nutella / chocolate)', 'crepe crepes crêpe nutella crepe chocolate crepe', 'sweet', 'plate', 175, null, [['maida', 40], ['milk', 70], ['egg', 25], ['sugar', 5], ['hazelnutSpread', 35]], F('butter', 5, 6, 8)), // café Nutella crêpes 450-600 kcal
-  D('sundae', 'Ice cream sundae', 'sundae sundaes hot fudge sundae', 'sweet', 'cup', 200, null, [['iceCream', 150], ['chocSauce', 30], ['cream', 15], ['nuts', 5]], NOFAT), // McDonald's hot fudge sundae 330 (180 g); café sundaes 450-550
+  D('sundae', 'Ice cream sundae', 'sundae sundaes hot fudge sundae icecream sundae', 'sweet', 'cup', 200, null, [['iceCream', 150], ['chocSauce', 30], ['cream', 15], ['nuts', 5]], NOFAT), // McDonald's hot fudge sundae 330 (180 g); café sundaes 450-550
   D('mint_lemonade', 'Mint lemonade (mint margarita)', 'mint lemonade mint margarita lemonade pudina lemonade podina margarita', 'drink', 'glass', 350, null, [['sugar', 40], ['parsley', 5]], NOFAT), // café mint margarita, sweetened: ~40-50 kcal/100 ml
   D('bubble_tea', 'Bubble tea (milk tea, pearls)', 'bubble tea boba boba tea pearl milk tea tapioca tea', 'drink', 'cup', 450, null, [['milk', 150], ['tapioca', 25], ['sugar', 25], ['cream', 10]], NOFAT), // Chatime / Boba Guys milk tea with pearls 300-450 kcal
   D('malai_boti', 'Malai tikka boti platter (8 pieces)', 'malai boti platter malai tikka reshmi boti cream boti platter', 'bbq', 'plate', 170, ['chickenBreast', 200], [['cream', 30], ['cheese', 10], ['dahi', 20], ['spices', 3]], F('oil', 8, 12, 16)), // FatSecret / restaurant malai boti 250-300 kcal/100 g
@@ -591,7 +604,6 @@ export const DISHES = [
   D('testi_kebab', 'Testi kebab (kapura, tawa)', 'testi kebab testi kabab testi tikka', 'bbq', 'plate', 160, ['kidney', 200], [['onion', 20], ['tomato', 30], ['spices', 5]], F('butter', 10, 15, 20)), // ~140 g cooked kapura in tawa masala (SR lamb variety meats 85-97 kcal/100 g raw)
   D('dhaka_chicken', 'Dhaka chicken (plate)', 'dhaka chicken dhakka chicken dhaka murgh', 'fastfood', 'plate', 260, ['chickenSkin', 220], [['maida', 15], ['dahi', 20], ['ketchup', 20], ['spices', 8]], F('oil', 18, 24, 30)), // Lahori: marinated chicken fried, then tossed in chilli-garlic masala ≈ 300 kcal/100 g
   D('mirchi_salan', 'Mirchi ka salan', 'mirchi ka salan mirch ka salan mirchi salan hyderabadi mirchi', 'curry', 'katori', 150, null, [['capsicum', 70], ['peanuts', 15], ['sesame', 8], ['coconut', 10], ['onion', 15], ['spices', 5]], F('oil', 12, 18, 24)), // green chillies in peanut-sesame-coconut gravy ≈ 200-270 kcal/100 g
-  D('masala_dosa', 'Masala dosa', 'masala dosa dosa dosai plain dosa mysore masala dosa', 'bread', 'dosa', 280, null, [['rice', 60], ['mash', 15], ['potato', 100], ['onion', 20], ['spices', 3]], F('ghee', 10, 14, 18)), // rice-urad crêpe + potato masala; restaurant 400-550 kcal without sambar
   D('medu_vada', 'Medu vada (2)', 'medu vada medu wada urad vada', 'fried', 'serving', 100, null, [['mash', 40], ['onion', 10], ['spices', 2]], F('oil', 10, 12, 15)), // 2 urad fritters ~50 g; absorbed oil (INDB counts all frying oil) ≈ 240-280 kcal/100 g
   D('chicken_cheese_paratha', 'Chicken cheese paratha', 'chicken cheese paratha cheese paratha chicken paratha', 'bread', 'paratha', 190, ['chicken', 50], [['atta', 80], ['mozzarella', 30], ['onion', 15], ['spices', 3]], F('ghee', 12, 18, 22)), // atta paratha stuffed with chicken and cheese; café menus 500-650 kcal
   D('masala_fries', 'Masala fries (street portion)', 'masala fries fries masala chatpate fries spicy fries', 'fastfood', 'portion', 150, null, [['potato', 300], ['spices', 3], ['ketchup', 20]], F('oil', 22, 26, 30)), // street portion ~1.4× regular fries (FNDDS 289-312 kcal/100 g) with chaat masala
@@ -674,8 +686,9 @@ export function dishParts(d, opts = {}) {
     const meatCooked = d.meat[1] * MEAT_YIELD;
     gravyF = Math.max(0.2, (d.cooked - meatCooked * meatF) / (d.cooked - meatCooked));
   }
-  const fatG = d.fat[style] * oilF * (d.kind === 'curry' ? 0.3 + 0.7 * gravyF : gravyF);
-  const fat = [[d.fat.type, fatG]];
+  // fatTotal: the person said how much oil/ghee went in ("omelette, 1 teaspoon oil"): that replaces the recipe's own.
+  const fatG = Number.isFinite(opts.fatTotal) ? opts.fatTotal / Math.max(0.01, servings) : d.fat[style] * oilF * (d.kind === 'curry' ? 0.3 + 0.7 * gravyF : gravyF);
+  const fat = [[Number.isFinite(opts.fatTotal) && opts.fatType ? opts.fatType : d.fat.type, fatG]];
   if (opts.topping && d.topping) fat.push([d.topping[0], d.topping[1]]);
   return {
     servings,
@@ -770,24 +783,17 @@ export function estimateProduct(p, opts = {}) {
 // Search: desi dish models first (they handle oil and portions), then INDB recipes, then ingredients.
 const norm = s => String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const INDEX = [
-  ...DISHES.map(d => ({ ref: { t: 'dish', id: d.id }, name: d.name, hay: norm(d.name + ' ' + d.alias), rank: 0 })),
+  ...DISHES.map(d => ({ ref: { t: 'dish', id: d.id }, name: d.name, alias: d.alias, hay: norm(d.name + ' ' + d.alias), rank: 0 })),
   ...INDB.map(r => ({ ref: { t: 'indb', id: r[0] }, name: r[1], hay: norm(r[1]), rank: 1, fried: !!r[9] })),
   ...Object.entries(ING).map(([id, r]) => ({ ref: { t: 'ing', id }, name: r[0], hay: norm(r[0] + ' ' + id), rank: 2 })),
 ];
+// Every typed word must be in the name or its aliases; then ranked by how the NAME matches (js/foodrank.js): the
+// food typed first ("apple" → Apple, not apple pie), desi models before recipes within a tier.
 export function search(q, limit = 30) {
   const words = norm(q).split(' ').filter(Boolean);
   if (!words.length) return [];
-  const out = [];
-  for (const e of INDEX) {
-    let score = 0;
-    for (const w of words) {
-      const i = e.hay.indexOf(w);
-      if (i < 0) { score = -1; break; }
-      score += (i === 0 ? 3 : e.hay[i - 1] === ' ' ? 2 : 1);
-    }
-    if (score > 0) out.push({ ...e, score: score - e.rank * 2.5 - e.hay.length / 200 });
-  }
-  return out.sort((a, b) => b.score - a.score).slice(0, limit);
+  const hits = INDEX.filter(e => words.every(w => e.hay.includes(w))).map(e => ({ ...e, kind: e.ref.t, key: `${e.ref.t}:${e.ref.id}` }));
+  return rankHits(q, hits).slice(0, limit);
 }
 
 /* ---------- Targets ---------- */
@@ -814,29 +820,110 @@ export function maintenance(p) {
   if (!(w > 30 && h > 120 && a >= 14)) return null;
   const bmr = 10 * w + 6.25 * h - 5 * a + (p.sex === 'female' ? -161 : 5);
   const job = JOBS.find(j => j.id === p.job);
-  // Until the client says what their job is and how often they train, the older single activity setting applies.
-  const tdee = job ? bmr * job.f + Math.min(7, Math.max(0, +p.trainDays || 0)) * SESSION_KCAL_PER_KG * w / 7
-    : bmr * ({ low: 1.375, mid: 1.55, high: 1.725 }[p.activity] || 1.55);
-  return { bmr, tdee };
+  const training = Math.min(7, Math.max(0, +p.trainDays || 0)) * SESSION_KCAL_PER_KG * w / 7;
+  // Sign-up's daily-steps answer (js/journey.js) comes first, then the job setting, then the older single setting.
+  const fromSteps = dailyBurnFromSteps(bmr, w, p.stepsBand);
+  // Recent dieting (MacroFactor asks this too; QK, 2026-12-02): after weeks of eating less, the body burns somewhat less
+  // than the formula predicts (adaptive thermogenesis; Rosenbaum & Leibel 2010). A modest starting allowance only:
+  // the check-ins correct it from their own weight trend.
+  const adapt = { recent: 0.95, long: 0.92 }[p.dieted] || 1;
+  if (fromSteps) return { bmr, tdee: (fromSteps + training) * adapt, adapt };
+  const tdee = (job ? bmr * job.f + training
+    : bmr * ({ low: 1.375, mid: 1.55, high: 1.725 }[p.activity] || 1.55)) * adapt;
+  return { bmr, tdee, adapt };
 }
+// Who never gets a calorie deficit, whatever they chose (accuracy audit, 2026-12-03): under 18s are still growing and
+// adult equations and deficits don't apply (Lloyd 2014; eating-disorder risk); BMI under 18.5 is already underweight
+// (WHO); pregnancy and breastfeeding need a doctor or midwife, not a cut. They eat at maintenance, with a reason shown.
+export const DEFICIT_HELD = Object.freeze({
+  under18: 'Under 18 your body is still growing, so the app keeps you at maintenance and focuses on training and good food. If weight worries you, talk to a parent or your doctor.',
+  underweight: 'Your weight is already below the healthy range for your height, so the app won\'t set a calorie cut. Please talk to your doctor before trying to lose weight.',
+  pregnant: 'In pregnancy and while breastfeeding, the app doesn\'t set a calorie cut. Your doctor or midwife decides what you need.',
+  break: 'Diet break: eating at maintenance until it ends.',
+});
+export function deficitHeld(p = {}, now = Date.now()) {
+  const a = +p.age, w = +p.weightKg, hM = +p.heightCm / 100;
+  if (a && a < 18) return 'under18';
+  if (w && hM && w / (hM * hM) < 18.5) return 'underweight';
+  if ((p.healthFlags || []).includes('pregnant') || p.pregnant === true) return 'pregnant';
+  if (+p.dietBreak?.until > now) return 'break';
+  return null;
+}
+/** The food goal the numbers actually use: "lose" turns into "maintain" when a deficit is held back (see above). */
+export function effectiveGoal(p = {}, now = Date.now()) {
+  const g = dietGoal(p);
+  return g === 'lose' && deficitHeld(p, now) ? 'maintain' : g;
+}
+/** Daily calories before check-in adjustments and the safety floor. js/adapt.js uses the same base. */
+export function baseKcal(p, tdee, now = Date.now()) {
+  const dg = effectiveGoal(p, now), goal = { lose: -0.2, maintain: 0, gain: 0.1 }[dg];
+  // A dated weight goal (js/goalweight.js) sets its own daily deficit in place of the usual 20%; the floor still holds.
+  const gp = dg === 'lose' && p.goalPlan?.deficit > 0 ? p.goalPlan : null;
+  if (gp) return tdee - gp.deficit;
+  const pd = dg === 'lose' ? paceDeficit(p, tdee) : null;
+  return pd != null ? tdee - pd : tdee * (1 + goal);
+}
+/* ---------- Pace of loss (QK, 2026-12-05) ---------- */
+// The client picks how fast to lose, as a share of body weight a week. 7,700 kcal per kg of fat (the same rule the
+// weekly report uses). Never more than 30% under the daily burn; the safety floor, rehab, pregnancy, under-18, Ramadan
+// and the ±600 check-in cap all still apply on top. No pace chosen = the usual 20% under the burn.
+export const PACES = Object.freeze([
+  { id: 'relaxed', label: 'Relaxed', pct: 0.25, sub: 'Aims for about 0.25% of your weight a week. Easier to keep up.' },
+  { id: 'steady', label: 'Steady', pct: 0.5, sub: 'Aims for about 0.5% a week. A good middle.' },
+  { id: 'faster', label: 'Bigger push', pct: 0.75, sub: 'Aims for about 0.75% a week. More hunger; best kept short.' },
+]);
+export function paceDeficit(p = {}, tdee) {
+  const pc = PACES.find(x => x.id === p.pace), w = +p.weightKg;
+  if (!pc || !(w > 0) || !(tdee > 0)) return null;
+  return Math.min(tdee * 0.3, w * pc.pct / 100 * 7700 / 7);
+}
+/* ---------- Diet style (js/foodplus.js re-exports these) ---------- */
+// Fat between 20% and 40% of calories keeps essential fats and fat-soluble vitamins covered (Dietary Guidelines /
+// EFSA: 20–35%; low-carb diets run higher). Protein comes from targets() and only ever goes up (to 35% of calories, 40% for the protein-leaning styles).
+export const DIET_STYLES = Object.freeze([
+  { id: 'balanced', label: 'Balanced', sub: 'A normal mix of roti, rice, protein and fat', fat: 0.27, protein: 1 },
+  { id: 'protein', label: 'More protein', sub: 'A bit more meat, eggs, dahi and daal', fat: 0.25, protein: 1.15 },
+  { id: 'lowcarb', label: 'Lower carb', sub: 'Less roti and rice, more protein and fat', fat: 0.4, protein: 1.1 },
+  { id: 'lowfat', label: 'Lower fat', sub: 'Less oil and ghee, more carbs', fat: 0.2, protein: 1 },
+]);
+export const dietStyle = id => DIET_STYLES.find(s => s.id === id) || DIET_STYLES[0];
+/** Split a day's calories by style. protein: grams from targets(); noBoost: kidney flag (no extra protein). */
+export function splitMacros(kcal, protein, styleId = 'balanced', { noBoost = false } = {}) {
+  const s = dietStyle(styleId);
+  const p = Math.round(Math.min(protein * (noBoost ? 1 : s.protein), Math.max(protein, kcal * (s.protein > 1 ? 0.4 : 0.35) / 4))); // up to 40% of kcal (about 2.3 g/kg on a cut: ISSN 2017)
+  const fat = Math.round(kcal * s.fat / 9);
+  const carbs = Math.max(0, Math.round((kcal - p * 4 - fat * 9) / 4));
+  return { protein: p, fat, carbs };
+}
+
 export function targets(p) {
   const m = maintenance(p); if (!m) return null;
   const w = +p.weightKg, { bmr, tdee } = m;
-  const dg = dietGoal(p), goal = { lose: -0.2, maintain: 0, gain: 0.1 }[dg];
-  // kcalAdjust comes from the two-weekly check-ins (js/adapt.js): bodies adapt, so targets move with the scale.
-  // Safety floor: 90% of resting burn, and never under 1,500 (men) / 1,200 (women) kcal.
-  const floor = kcalFloor(p.sex, bmr);
+  // A planned diet break (js/heavier.js) is eaten at maintenance until its end date; so are the groups in DEFICIT_HELD.
+  const dg = effectiveGoal(p), dgChosen = dietGoal(p);
+  const held = dgChosen === 'lose' ? deficitHeld(p) : null;
+  // kcalAdjust comes from the weekly check-ins (js/adapt.js): bodies adapt, so targets move with the scale.
+  // When a cut is held back, a negative adjustment can't sneak one back in.
+  const adj = held && held !== 'break' ? Math.max(0, +p.kcalAdjust || 0) : (+p.kcalAdjust || 0);
+  // Safety floor: 90% of resting burn, and never under 1,500 (men) / 1,200 (women) kcal. Under-18s, pregnancy and
+  // underweight never go under maintenance, whatever goal they picked: check-ins on "gain" or "maintain" could otherwise
+  // walk them into a deficit 100 kcal at a time (found by tools/simulate-6mo.mjs, 2026-12-03).
+  const noCut = ['under18', 'underweight', 'pregnant'].includes(deficitHeld(p));
+  const floor = Math.max(kcalFloor(p.sex, bmr), noCut ? tdee : 0);
   // A diet break (js/phase.js) sets the day's calories to maintenance for 1–2 weeks; protein stays where it was.
   const brk = p.dietBreak && p.dietBreak.start <= Date.now() && Date.now() < p.dietBreak.end && +p.dietBreak.kcal > 0 ? +p.dietBreak.kcal : null;
-  const kcal = brk ? Math.round(brk / 10) * 10 : Math.max(Math.round(floor / 10) * 10, Math.round((tdee * (1 + goal) + (+p.kcalAdjust || 0)) / 10) * 10);
+  const kcal = brk ? Math.max(Math.round(floor / 10) * 10, Math.round(brk / 10) * 10) : Math.max( // a break never goes under the floor (it can start while weight still drops)
+    Math.round(floor / 10) * 10, Math.round((baseKcal(p, tdee) + adj) / 10) * 10);
   // Protein per kg uses a reference weight when BMI is over 30: at 130 kg, 2 g/kg of total weight would be 260 g,
   // far more than the lean mass needs. Reference = weight at BMI 25 plus 40% of the excess. Also never over 35% of kcal.
   const hM = +p.heightCm / 100, bmi = hM ? w / (hM * hM) : 0;
   const refW = bmi > 30 ? 25 * hM * hM + 0.4 * (w - 25 * hM * hM) : w;
-  const protein = Math.round(Math.min(refW * (dg === 'lose' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4));
-  const fat = Math.round(kcal * 0.27 / 9);
-  const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-  return { kcal, protein, fat, carbs, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, ...(brk ? { onBreak: true } : {}) };
+  // Kidney disease: no high-protein target. The general adult amount (0.8 g/kg) only; the kidney doctor sets the real number.
+  const kidney = (p.healthFlags || []).includes('kidney');
+  const protein = Math.round(Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4)); // recomposition: high protein at maintenance (Barakat 2020)
+  // Diet style (balanced, more protein, lower carb, lower fat; chosen at sign-up or under Your targets). Kidney: no extra protein.
+  const sp = splitMacros(kcal, protein, p.dietStyle, { noBoost: kidney }), fat = sp.fat, carbs = sp.carbs;
+  return { kcal, protein: sp.protein, fat, carbs, style: dietStyle(p.dietStyle).id, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}) };
 }
 
 const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };

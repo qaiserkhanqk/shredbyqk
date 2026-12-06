@@ -2,16 +2,19 @@
 // With no server configured (js/cloud-config.js) it shows sample clients so the coach can try it.
 import { CLOUD, cloudOn } from './cloud-config.js';
 import { Cloud } from './sync.js';
-import { clientCard, sortCards, overview, TEMPLATES, fill, demoData, localClient, LOCAL_ID, DEMO_INBOX, careChips } from './dash.js';
+import { clientCard, sortCards, overview, TEMPLATES, fill, demoData, localClient, LOCAL_ID, DEMO_INBOX, careChips, needsYou } from './dash.js';
 import { LIB } from './library.js';
 import { byId as programById } from './programs.js';
 import { EXERCISES, allRules } from './exercises.js';
 import { retotal, FOOD_CHOICES, FOODS } from './dietplan.js';
 import { cleanProfile } from './clean.js';
-import { initCoachExtra, loadBoard, loadAccuracy } from './coach-extra.js';
+import { initCoachExtra, loadBoard, loadAccuracy, dictateHTML } from './coach-extra.js';
 import { initSquad, loadSquad } from './coach-squad.js';
 import { scoreChips } from './scoreview.js';
 import { initCoachChat, loadChats, chatHTML } from './coach-chat.js';
+import { renderWeek, weekHTML, initReword } from './coach-summary.js';
+import { initCoachHabits, loadHabits, habitsHTML, habitChip } from './coach-habits.js';
+import { initCoachRehab, loadRehab, rehabHTML } from './coach-rehab.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -44,6 +47,8 @@ async function load() {
     state.coachPlans = {}; for (const cp of await cloud.plans(ids).catch(() => [])) state.coachPlans[cp.client_id] = cp;
     state.sent = {}; for (const m of sent) (state.sent[m.client_id] ||= []).push(m);
   }
+  await loadHabits(state.raw.profiles.map(p => p.id));
+  await loadRehab(state.raw.profiles.map(p => p.id)).catch(e => console.warn('rehab:', e.message));
   const { profiles, sets, opens, checks, food = [] } = state.raw, by = (rows, id) => rows.filter(r => r.client_id === id);
   state.cards = sortCards(profiles.map(p => clientCard(p, by(sets, p.id), by(opens, p.id), by(checks, p.id), { now, names, food: by(food, p.id) })));
   // Demo: your own row first, so you can find yourself.
@@ -59,6 +64,11 @@ async function load() {
 
 function render() {
   const ov = overview(state.cards);
+  // Needs you today: a short list, most urgent first; tap one to open that client.
+  const ny = needsYou(state.cards);
+  $('#cdTodayCount').textContent = ny.length ? `${ny.length} to look at` : '';
+  $('#cdTodayList').innerHTML = ny.length ? ny.map(x => `<button type="button" class="cd-today" data-today="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="why">${esc(x.why)}</span></span><span class="cd-act">${esc(x.action)} ›</span></button>`).join('')
+    : '<p class="empty">Nobody needs you right now. Everyone is on track.</p>';
   $('#cdStats').innerHTML = [
     ['', ov.total, 'clients'], ['good', ov.onTrack, 'on track'], ['warn', ov.slipping, 'slipping'], ['bad', ov.inactive, 'inactive (3+ days)'],
     ['', ov.openedToday, 'opened the app today'], ['good', ov.prs, 'personal bests this week'],
@@ -68,7 +78,8 @@ function render() {
   $('#cdList').innerHTML = list.map(c => `<button type="button" role="listitem" class="cd-row ${c.id === state.sel ? 'sel' : ''}" data-client="${esc(c.id)}">
       <span class="cd-dot ${statusCls(c.status)}" aria-label="${c.status}"></span><b>${esc(c.name)}</b>
       <span class="nums"><strong>${c.daysTrained}/${c.weeklyGoal}</strong> days<span>${c.form == null ? '–' : c.form + '%'} form</span></span>
-      <span class="why">${esc(c.reason)} · seen ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
+      <span class="why">${esc(c.reason)} · seen ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}${habitChip(c.id)}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
+  renderWeek(state);
   renderDetail();
 }
 
@@ -94,12 +105,16 @@ function renderDetail() {
       <span>Most common fault (4 weeks)</span><span>${fault ? `${esc(fault)} ×${c.topFault.n}` : '–'}</span>
       <span>Clean reps, all time</span><span>${c.cleanReps}${c.medal ? ` · ${esc(c.medal.name)}` : ''}</span>
     </div>
+    ${weekHTML(state, c.id)}
     ${foodHTML(c.food)}
     ${planHTML(c)}
+    ${habitsHTML(c)}
+    ${rehabHTML(c)}
     <div class="cd-msg">
       <span class="eyebrow">${kind === 'cheer' ? 'Send a cheer' : 'Send a nudge'} · QK says it when they open the app</span>
       <div class="cd-tpl">${TEMPLATES[kind].map((t, i) => `<button type="button" data-tpl="${kind}:${i}">${esc(fill(t, c.name))}</button>`).join('')}</div>
       <textarea id="cdText" maxlength="500" placeholder="Or write your own…"></textarea>
+      ${dictateHTML('#cdText')}
       <button class="cta" type="button" id="cdSendMsg" data-kind="${kind}">Send to ${esc(c.name.split(' ')[0])}</button>
       ${sent.length ? `<p class="cd-sent">Last sent ${ago(Date.parse(sent[0].created_at))}: “${esc(sent[0].body)}”${sent[0].read_at ? ' · read' : ''}</p>` : ''}
     </div>`;
@@ -118,7 +133,7 @@ function foodHTML(f) {
       ${f.maintenance ? `<span>Real maintenance (logs + scale)</span><span>${nf(f.maintenance)} kcal</span>` : ''}
       <span>Signals</span><span>${f.signals ? esc([f.signals.foodDays14 != null ? `food logged ${f.signals.foodDays14}/14 days` : '', f.signals.daysSinceFood >= 3 ? `quiet ${f.signals.daysSinceFood} days` : '', f.signals.sleepH != null ? `sleep ${f.signals.sleepH} h` : '', f.signals.mornings ? `rough mornings ${f.signals.rough}/${f.signals.mornings}` : '', f.signals.stressed >= 3 ? `stressed ${f.signals.stressed} days` : '', f.signals.strength != null ? `strength ${f.signals.strength > 0 ? '+' : ''}${f.signals.strength}%` : ''].filter(Boolean).join(' · ') || '–') : '–'}</span>
       ${f.phase ? `<span>Phase</span><span>${f.phase.id === 'break' ? `Diet break, day ${nf(f.phase.day)} of ${nf(f.phase.days)} (${nf(f.phase.kcal)} kcal)` : f.phase.id === 'cut' ? `Cutting, week ${nf(f.phase.weeks)} · breaks every ~${nf(f.phase.every)} weeks${f.phase.breaks ? ` · ${nf(f.phase.breaks)} taken` : ''}` : esc(f.phase.label || '')}</span>` : ''}
-      <span>Last check-in</span><span>${f.checkin ? `${esc(f.checkin.last.day)}: ${esc({ keep: 'kept the plan', kcal: `calories ${f.checkin.last.delta > 0 ? '+' : ''}${f.checkin.last.delta}`, steps: `steps goal ${(f.checkin.stepGoal || 0).toLocaleString()}`, ok: 'weighed in' }[f.checkin.last.choice] || 'checked in')}${f.checkin.kcalAdjust ? ` · total ${f.checkin.kcalAdjust > 0 ? '+' : ''}${f.checkin.kcalAdjust} kcal` : ''}` : 'None yet'}</span>
+      <span>Last check-in</span><span>${f.checkin?.last ? `${esc(f.checkin.last.day)}: ${esc({ keep: 'kept the plan', kcal: `calories ${f.checkin.last.delta > 0 ? '+' : ''}${f.checkin.last.delta}`, steps: `steps goal ${(f.checkin.stepGoal || 0).toLocaleString()}`, ok: 'weighed in' }[f.checkin.last.choice] || 'checked in')}${f.checkin.kcalAdjust ? ` · total ${f.checkin.kcalAdjust > 0 ? '+' : ''}${f.checkin.kcalAdjust} kcal` : ''}` : 'None yet'}${f.checkin?.note ? ` · note: ${esc([...(f.checkin.note.labels || []), f.checkin.note.text].filter(Boolean).join(', '))}` : ''}</span>
       <span>Diet plan</span><span>${f.plan ? `${nf(f.plan.kcal)} kcal · ${nf(f.plan.protein)} g protein · ${nf(f.plan.meals)} meals (made ${esc(f.plan.at.slice(0, 10))})` : 'Not made yet'}</span>
       <span>QK suggested</span><span>${f.focus.length ? esc(f.focus.join(' · ')) : '–'}</span>
       ${f.lastDay ? `<span>Latest day (${esc(String(f.lastDay.at).slice(0, 10))})</span><span>${esc((f.lastDay.items || []).slice(0, 4).map(i => i.name).join(', '))}${(f.lastDay.items || []).length > 4 ? '…' : ''}</span>` : ''}
@@ -175,6 +190,8 @@ $('#cdDetail').addEventListener('click', async e => {
   } catch (err) { toast(`Couldn't save: ${err.message}`); }
 });
 
+$('#cdWeekList').onclick = e => { const b = e.target.closest('[data-wsopen]'); if (!b) return; state.sel = b.dataset.wsopen; state.filter = 'all'; render(); $('#cdDetail').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+$('#cdTodayList').onclick = e => { const b = e.target.closest('[data-today]'); if (!b) return; state.sel = b.dataset.today; state.filter = 'all'; render(); $('#cdDetail').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 $('#cdList').onclick = e => { const b = e.target.closest('[data-client]'); if (!b) return; state.sel = b.dataset.client; render(); if (innerWidth < 820) $('#cdDetail').scrollIntoView({ behavior: 'smooth' }); };
 $('#cdFilter').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; state.filter = b.dataset.f; $('#cdFilter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render(); };
 $('#cdSearch').oninput = e => { state.q = e.target.value; render(); };
@@ -204,6 +221,9 @@ $('#cdVerify').onclick = async () => {
   catch (err) { showLogin(err.message); }
 };
 
+initCoachHabits({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail() });
+initCoachRehab({ state, cloud, toast });
+initReword({ token: () => cloud?.session?.access_token || null, rerender: () => render() });
 (async () => {
   if (state.demo) { $('#cdDemo').hidden = false; $('#cdMain').hidden = false; $('#cdMe').textContent = 'Sample mode'; return load(); }
   if (!cloud.signedIn) return showLogin();

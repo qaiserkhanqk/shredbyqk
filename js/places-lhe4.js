@@ -1,256 +1,287 @@
-// Lahore old and central city (round 4): Androon Shehr (Taxali, Lohari, Mochi, Bhati gates, Shah Alami), Fort Road,
-// Gawalmandi and Nisbat Road, Lakshmi Chowk and McLeod Road, Anarkali and Neela Gumbad, Mall Road, Mozang and Temple
-// Road, Chauburji, Ichhra, Samanabad, Garhi Shahu, Sultanpura, Shadbagh, Shalimar and Sabzi Mandi. Researched Dec 2026
-// from Dawn (Eating Out, Epicurious, Sunday Magazine, Images), The Friday Times, Daily Times, Express Tribune food
-// guides, Mangobaaz, ProPakistani, Zameen blog, visitlahore.com, migrationology.com and Wanderlog place pages (the
-// Google reviews they quote). Menu items are dishes these sources actually name. None of these places publishes
-// nutrition figures, so every item is a QK estimate from the closest dish model. Places marked `check` were weakly
-// sourced (only one or two dishes named, an old article, or a stall known by a nickname).
-// Entries with `extends` add items to a place already in the database (same name and city), so its menu gets fuller.
+// Lahore places, batch 4. Researched 30 Nov 2026 from Wanderlog Lahore lists (cheap eats, breakfast, seafood, coffee, Italian,
+// desserts, cake shops, bakeries, fast food, family, street food, dinner, diners, Chinese, Asian, Japanese, vegetarian, drinks),
+// Lovin Pakistan "50 Exotic Places to Eat in Lahore", Dawn Images (nihari and halwa puri taste tests), The News TNS (healthy
+// food in Lahore) and Body By Butter's own site (the source for each place is in `url`). Each item is a QK estimate from the
+// closest dish model unless it has `official` values. Where only kcal was published, macros are the dish model scaled to that
+// kcal (said in the source text). Places marked `check` were weakly sourced, few reviews, or possibly closed.
 const I = (name, dish, opts = {}, official = null) => ({ name, dish, opts, ...(official ? { official } : {}) });
 const R = { style: 'restaurant', styleKnown: true }, S = { style: 'shaadi', styleKnown: true };
+const O = (kcal, protein, carbs, fat, source, url) => ({ kcal, protein, carbs, fat, source, url });
 const P = (id, name, city, area, url, items, extra = {}) => ({ id, name, type: 'Local', city, area, url, items, ...extra });
-const W = (id) => `https://wanderlog.com/place/details/${id}`;
-const DAWN = (id) => `https://www.dawn.com/news/${id}`;
-const IMG = (id) => `https://images.dawn.com/news/${id}`;
-const MB = 'https://www.mangobaaz.com/?p=116472';
-const VL = 'https://visitlahore.com/?p=11511';
-const TRIB = 'https://food.tribune.com.pk/en/blog/the-most-iconic-food-in-lahore-you-have-to-try';
-const ZDESI = 'https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html';
-const TFT = 'https://thefridaytimes.com/05-Oct-2023/an-evocative-bazaar-i';
-
+const WL = id => `https://wanderlog.com/list/geoCategory/${id}`;
+const LOVIN = 'https://lovinpakistan.com/places-to-eat-in-lahore/';
+const BBB = 'https://bodybybutter.pk/', BBB_SRC = 'Body By Butter website (bodybybutter.pk), read Nov 2026; carbs are net carbs (NC) as printed';
+const GH = 'https://www.thenews.pk/tns/detail/562210-greenhouse-effect', GH_SRC = 'GreenHouse menu figures quoted by The News on Sunday (TNS)';
+const TNS = 'https://www.thenews.com.pk/tns/detail/568379-lahores-new-health-food-drive';
 export const LHE4_PLACES = [
-  // ---------------- Walled City: Taxali Gate, Heera Mandi and Fort Road ----------------
-  P('arif-chatkhara-lhe4', 'Arif Chatkhara', 'Lahore', 'Taxali Gate Rd, Heera Mandi, Shahi Mohallah, Walled City', DAWN(1653630), [
-    I('Tawa chicken piece, desi ghee (1 piece)', 'tawa_chicken', S), I('Tawa chicken piece, butter (1 piece)', 'tawa_chicken', { ...S, servings: 1.05 }),
-    I('Boneless tawa piece', 'tawa_chicken', { ...S, servings: 0.9 }), I('Rumali roti', 'chapati_thin', { ...R, servings: 2 }),
-    I('Raita', 'raita', R), I('Daal-anda tikki (smashed lentil patty with egg)', 'shami_kebab', { ...S, servings: 1.6 }), // TODO dish: daal anda tikki
-    I('Qeema in desi ghee', 'qeema', S), I('Daal', 'daal_chana', S), I('Daal makhni', 'daal_makhani', S),
-    I('Pota-kaleji', 'kaleji', S), I('Kulcha', 'kulcha', R)]),
-  P('chand-shahab-sweets-lhe4', 'Chand Shahab Sweets', 'Lahore', 'Taxali Gate, a lane from Taj Mahal Sweets (chappal street)', IMG(1173976), [
-    I('Halwa puri plate (2 puri, halwa, chanay, achaar)', 'halwa_puri', S), I('Extra puri', 'puri', S),
-    I('Mutton tikki', 'shami_kebab', S), // TODO dish: mutton tikki
-    I('Mithai (piece)', 'mithai', R)], { check: true }),
-  P('fort-view-hotel-lhe4', 'Fort View Hotel', 'Lahore', 'Shahi Mohallah food street (Fort Road), Walled City', ZDESI, [
-    I('Taka tak (plate)', 'takatak', S), // TODO dish: takatak
-    I('Naan', 'naan', R)], { check: true }),
+  // Healthy and calorie-counted kitchens (published values first)
+  P('lhe4-body-by-butter', 'Body By Butter', 'Lahore', 'MM Alam Road (delivery)', BBB, [
+    I('Crunchy Chicken Broccoli Salad with Yogurt Dressing', 'caesar_salad', R, O(451, 31, 21, 27, BBB_SRC, BBB)),
+    I('Viral Thai Cucumber Chicken Salad', 'caesar_salad', R, O(390, 36, 3, 26, BBB_SRC, BBB)),
+    I('Sheila Inspired Salad with Sesame Dressing', 'caesar_salad', R, O(480, 33, 15, 32, BBB_SRC, BBB)),
+    I('Bran Pita BBQ Sandwich with BBQ Sauce', 'chicken_wrap', R, O(443, 32, 45, 15, BBB_SRC, BBB)),
+    I('Grilled Chicken BBQ Chaffel Sandwich', 'club_sandwich', R, O(515, 45, 5, 35, BBB_SRC, BBB)),
+    I('Fajita Chicken Sourdough Sandwich with Salsa Dip', 'panini', R, O(536, 34, 55, 20, BBB_SRC, BBB)),
+    I('Mocha Greek Yogurt', 'greek_yogurt', R, O(221, 20, 15, 9, BBB_SRC, BBB)),
+    I('Chocolate Brownie (keto)', 'brownie', R, O(344, 9, 5, 32, BBB_SRC, BBB))]),
+  P('lhe4-greenhouse-dha', 'GreenHouse', 'Lahore', 'DHA (DD Block)', GH, [
+    I('Quinoa Chicken Salad', 'caesar_salad', R, O(260, 23, 6, 9, GH_SRC, GH)),
+    I('Thai Lemongrass Soup', 'tom_yum', R, O(62, 6.7, 4.2, 2.2, GH_SRC + ' (kcal; macros scaled from QK dish model)', GH)),
+    I('Tandoori Chicken Bowl', 'grilled_chicken_meal', R), I('Roast Beef Sandwich', 'club_sandwich', R), I('Daal Burger', 'chicken_burger', R)], { check: true }),
+  P('lhe4-diet-by-design', 'Diet by Design', 'Lahore', 'Citywide (clinic, Esajees)', TNS, [
+    I('Brownie', 'brownie', { ...R, servings: 0.5 }, O(97, 1, 13.8, 4.7, 'Diet by Design figure quoted by The News on Sunday, 2019 (kcal; macros scaled from QK dish model)', TNS)),
+    I('Sajji and rice (diet portion)', 'sajji', { ...R, servings: 0.5 }), I('Grilled chicken meal', 'grilled_chicken_meal', R)], { check: true }),
+  P('lhe4-nutriflex', 'Nutriflex', 'Lahore', 'Citywide (delivery)', 'https://www.nutriflex.pk/', [
+    I('Quinoa Salad', 'greek_salad', R), I('Chicken Drumettes with Veggies', 'grilled_chicken_meal', R),
+    I('Fajita Rice with Seekh Kebab', 'grilled_chicken_meal', R), I('Meatballs with Spaghetti', 'spaghetti_bolognese', R)]),
 
-  // ---------------- Walled City: Lohari, Mochi, Bhati gates and Shah Alami ----------------
-  P('saeen-shahi-kabab-lhe4', 'Saeen Shahi Kabab', 'Lahore', 'Mochi Gate (Mohalla Shian), Walled City', W(11664826), [
-    I('Beef seekh kabab (1 seekh)', 'seekh_kebab', S), I('Beef seekh kababs (plate of 4)', 'seekh_kebab', { ...S, servings: 4 }),
-    I('Chicken tikka chest piece', 'chicken_tikka_chest', S), I('Chicken tikka leg piece', 'chicken_tikka', S),
-    I('Malai boti (1 seekh)', 'chicken_boti', S), I('Maghaz katakat (plate)', 'takatak', { ...S, servings: 0.9 }), // TODO dish: magaz takatak
-    I('Takatak (plate)', 'takatak', S), // TODO dish: takatak
-    I('Beef tawa qeema', 'qeema', S), I('Naan', 'naan', R)]),
-  P('qalandari-parathay-lhe4', 'Qalandari Parathay', 'Lahore', 'Circular Rd, Mohalla Chiri Maran, Walled City', W(9913147), [
-    I('Aloo paratha with fresh butter', 'aloo_paratha', { ...S, servings: 1.15 }), I('Mooli paratha', 'aloo_paratha', S),
-    I('Fried egg (on paratha)', 'anda_fry', S), I('Saag (side)', 'sarson_saag', { ...S, servings: 0.5 })]),
-  P('ibrar-chaska-paaye-lhe4', 'Ibrar Chaska Paaye', 'Lahore', 'Lohari Gate Bus Stop, Lohari Gate Bazar, Walled City', 'https://wanderlog.com/list/geoCategory/563948/street-food', [
-    I('Paaye (plate)', 'paye', { ...S, servings: 1.5 }), I('Paaye (half plate)', 'paye', { ...S, servings: 0.8 }),
-    I('Roghni naan', 'roghni_naan', R)], { check: true }),
-  P('abid-pathooray-lhe4', 'Abid Ali Pathooray (Chandu)', 'Lahore', 'Sayd Mitha Bazaar, past Saithan Wali Gali, inside Lohari Gate', DAWN(1195053), [
-    I('Pathoora (1)', 'puri', { ...S, servings: 1.8 }), // TODO dish: bhatura
-    I('Channa curry (with pathooray)', 'cholay', { ...S, servings: 0.7 }), I('Samosa', 'samosa', S),
-    I('Qeema kachori (Lahori)', 'kachori', S)], { check: true }),
-  P('haji-sahib-kulfa-lhe4', 'Haji Sahib Kulfa & Firni', 'Lahore', 'Shah Alam Bazaar, near Pappar Mandi, Walled City', DAWN(1401686), [
-    I('Kulfa with lachhay in rose water', 'falooda', { ...R, servings: 0.8 }),
-    I('Firni (pair of clay plates)', 'kheer', { ...R, servings: 1.4 })], { check: true }),
-  P('baba-kulfi-shah-alami-lhe4', 'Baba Kulfi Wala (Shah Alami)', 'Lahore', 'Shah Alami market, Walled City', 'https://migrationology.com/best-street-food-lahore/', [
-    I('Khoya kulfi', 'kulfi', R), I('Khoya kulfi (large)', 'kulfi', { ...R, servings: 1.5 })], { check: true }),
+  // Walled City, Anarkali, Gawalmandi, Lohari and Taxali gates, street food
+  P('lhe4-arif-chatkhara', 'Arif Chatkhara House', 'Lahore', 'Taxali Gate', WL(563948), [
+    I('Tawa chicken', 'tawa_chicken', S), I('Daal with fried egg (anda daal)', 'daal_chana', S), I('Rumali roti', 'chapati_thin', S),
+    I('Kata-kat', 'kaleji', S)]),
+  P('lhe4-qalandari-parathay', 'Qalandari Parathay', 'Lahore', 'Circular Road, Walled City', WL(563948), [
+    I('Aloo paratha with makhan', 'aloo_paratha', S), I('Saag', 'sarson_saag', S), I('Lassi', 'sweet_lassi'), I('Chai', 'chai')]),
+  P('lhe4-kashmiri-hareesa-baba-alam', 'Kashmiri Hareesa (Baba Alam)', 'Lahore', 'Nisbat Road, Anarkali', WL(563948), [
+    I('Hareesa (per plate)', 'hareesa', S), I('Kulcha', 'kulcha', S), I('Khameeri roti', 'naan', S)]),
+  P('lhe4-ibrar-chaska-paaye', 'Ibrar Chaska Paaye', 'Lahore', 'Lohari Gate', WL(563948), [
+    I('Paaye', 'paye', S), I('Roghni naan', 'roghni_naan', S), I('Salad', 'salad')], { check: true }),
+  P('lhe4-chit-chaat', 'Chit Chaat', 'Lahore', 'Fort Road, Walled City', WL(366744), [
+    I('Chana chaat', 'chana_chaat', S), I('Golgappay', 'gol_gappay', S), I('Seekh kebab', 'seekh_kebab', S), I('Dahi bhallay', 'dahi_bhalla', S),
+    I('Halwa puri brunch', 'halwa_puri', S)]),
+  P('lhe4-karachi-sweet-shop', 'Karachi Sweet Shop', 'Lahore', 'Old Anarkali', 'https://images.dawn.com/news/1173976', [
+    I('Halwa puri', 'halwa_puri', S), I('Chanay', 'cholay', S), I('Jalebi', 'jalebi', S), I('Aloo tikki', 'aloo_tikki', S)], { check: true }),
+  P('lhe4-chand-shahab-sweets', 'Chand Shahab Sweets (Shaabu)', 'Lahore', 'Taxali Gate', 'https://images.dawn.com/news/1173976', [
+    I('Halwa puri', 'halwa_puri', S), I('Chanay', 'cholay', S), I('Lassi', 'sweet_lassi')], { check: true }),
+  P('lhe4-rafiq-sweet-house', 'Rafiq Sweet House', 'Lahore', 'Lal Khoo Bazar, Walled City', WL(437174), [
+    I('Mithai (barfi, chamcham)', 'mithai', S), I('Gulab jamun', 'gulab_jamun', S), I('Laddu', 'laddu', S), I('Nankhatai', 'nankhatai', S)]),
+  P('lhe4-riyaz-chanay-ayaz-naan', 'Riyaz Chanay Wala Ayaz Naan Shop', 'Lahore', 'Daras Road, Shalimar', WL(563948), [
+    I('Qeema wala naan', 'naan', { ...S, servings: 1.6 }), I('Chanay', 'cholay', S), I('Raita', 'raita')], { check: true }),
 
-  // ---------------- Gawalmandi and Nisbat Road ----------------
-  P('kashmiri-hareesa-baba-alam-lhe4', 'Kashmiri Hareesa (Baba Alam)', 'Lahore', 'Nisbat Rd, Gawalmandi', W(14053484), [
-    I('Mutton hareesa with desi ghee (plate)', 'hareesa', S), I('Beef hareesa with desi ghee (plate)', 'hareesa', S),
-    I('Small beef kababs (4)', 'seekh_kebab', { ...S, servings: 1.5 }), I('Desi ghee and ginger tarka (extra)', 'hareesa', { ...S, servings: 0.25 }),
-    I('Naan', 'naan', R), I('Coke (can)', 'cola', R)]),
+  // Mozang, Ichhra, Samanabad, Shadman, Krishan Nagar
+  P('lhe4-sanam-murgh-haleem', 'Sanam Murgh Haleem', 'Lahore', 'Ichhra', WL(563948), [
+    I('Murgh haleem', 'haleem', S), I('Naan', 'naan', S), I('Kheer', 'kheer', S)]),
+  P('lhe4-lahore-broast', 'Lahore Broast', 'Lahore', 'Ichhra', WL(563948), [
+    I('Broast (quarter)', 'broast', S), I('Broast (big piece)', 'fried_chicken', { ...S, servings: 1.5 }), I('Fries', 'fries', S), I('Bun', 'bread_slice', S)]),
+  P('lhe4-al-riaz-cafe', 'Al Riaz Cafe', 'Lahore', 'Samanabad', WL(366744), [
+    I('Taka tak (brain and kidney)', 'kaleji', S), I('Mutton taka tak', 'mutton_karahi', S), I('Naan', 'naan', S), I('Salad', 'salad')]),
+  P('lhe4-kims-snack-bar', "Kim's Snack Bar", 'Lahore', 'Samanabad', WL(535776), [
+    I('Chicken shawarma', 'shawarma', S), I('Zinger burger', 'zinger_burger', S), I('Fries', 'fries', S)]),
+  P('lhe4-zestoo-foods', 'Zestoo Foods', 'Lahore', 'Krishan Nagar', WL(183626), [
+    I('Paratha Burger (smash patty)', 'beef_burger', R), I('Smash burger', 'beef_burger', R), I('Loaded fries', 'loaded_fries', R)]),
 
-  // ---------------- Lakshmi Chowk, McLeod Road and Abbott Road ----------------
-  P('kaka-gurda-champ-lhe4', 'Kaka Gurda Champ', 'Lahore', 'Lakshmi Chowk, McLeod Rd, Royal Park', W(8946365), [
-    I('Gurda chanp (kidneys and chops, plate)', 'mutton_chops', { ...S, servings: 3.5 }), // TODO dish: gurda kapoora
-    I('Lamb chops (4)', 'mutton_chops', { ...S, servings: 4 }), I('Gurday kaporay (plate)', 'gurda_kapura', S), // TODO dish: gurda kapoora
-    I('Maghaz (plate)', 'magaz_masala', { ...S, servings: 0.9 }), // TODO dish: magaz
-    I('Taka tak (plate)', 'takatak', S), // TODO dish: takatak
-    I('Dil-qeema mix (plate)', 'qeema', { ...S, servings: 1.2 }), I('Qeema naan', 'naan', { ...R, servings: 1.4 }), // TODO dish: qeema naan
-    I('Mutton karahi (per person)', 'mutton_karahi', S), I('Chicken sajji (quarter)', 'sajji', S),
-    I('Naan', 'naan', R), I('Tandoori roti', 'tandoori_roti', R)]),
-  P('pakasia-lhe4', 'Pakasia Restaurant', 'Lahore', '107 McLeod Rd, Lakshmi Chowk, Royal Park', W(4086293), [
-    I('Desi chicken karahi, cooked live (per person)', 'chicken_karahi', S), I('Desi chicken karahi (full, ~4 people)', 'chicken_karahi', { ...S, servings: 4 }),
-    I('Mutton karahi (per person)', 'mutton_karahi', S), I('Raita', 'raita', R), I('Salad', 'salad', R),
-    I('Naan', 'naan', R), I('Kahwa', 'kehwa', R), I('Chai', 'chai', R)]),
-  P('nishat-taka-tak-lhe4', 'Nishat Taka Tak', 'Lahore', 'Abbott Rd, across the crossing from Lakshmi Chowk', DAWN(1252594), [
-    I('Mutton chops (4)', 'mutton_chops', { ...S, servings: 4 }), I('Taka tak (plate)', 'takatak', S), // TODO dish: takatak
-    I('Naan', 'naan', R)], { check: true }),
-  P('latif-hotel-lhe4', 'Latif Hotel', 'Lahore', 'Copper Rd, near Lakshmi Chowk', MB, [
-    I('Daal mash (plate)', 'daal_mash', S), I('Daal chawal (daal with plain rice)', 'daal_chana', { ...S, servings: 0.8 }),
-    I('Plain rice (with daal)', 'plain_rice', R), I('Roti', 'tandoori_roti', R)], { check: true }),
-  P('sheefa-karahi-lhe4', 'Sheefa Karahi', 'Lahore', 'McLeod Rd', 'https://propakistani.pk/lens/10-best-street-restaurants-in-lahore-you-must-try-out-pictures/', [
-    I('Mutton karahi, meat chopped to order (per person)', 'mutton_karahi', S),
-    I('Mutton karahi with extra butter (per person)', 'mutton_karahi', { ...S, servings: 1.2 }), I('Naan', 'naan', R)], { check: true }),
-  P('kozi-haleem-lhe4', 'Kozi Haleem', 'Lahore', 'Regal Chowk (The Mall) and McLeod Rd', VL, [
-    I('Chicken haleem (plate)', 'haleem', S), I('Beef haleem (plate)', 'haleem', S),
-    I('Kalonji naan', 'naan', R), I('Naan', 'naan', R), I('Chana chaat', 'chana_chaat', R), I('Dahi bhalla', 'dahi_bhalla', R)], { check: true }),
+  // Gulberg, MM Alam Road, Liberty, Main Market
+  P('lhe4-haji-khan-baba-fish', 'Haji Khan Baba Fish & Chapli Kabab', 'Lahore', 'Gulberg Main Market', WL(254056), [
+    I('Fried fish (per 250 g)', 'fried_fish', S), I('Chapli kabab', 'chapli_kebab', S), I('Pakoray', 'pakora', S),
+    I('Chicken leg piece (fried)', 'fried_chicken', S), I('Kehwa', 'kehwa')]),
+  P('lhe4-sabir-daal-chawal', 'Sabir Daal Chawal', 'Lahore', 'Gulberg Main Market', WL(563948), [
+    I('Daal chawal', 'daal_masoor', S), I('Plain rice', 'plain_rice', { ...S, servings: 1.5 }), I('Raita', 'raita'), I('Salad', 'salad')]),
+  P('lhe4-shahenshah-dahi-bhallay', 'Shahenshah Dahi Bhallay & Fruit Chaat', 'Lahore', 'Gulberg III', WL(563948), [
+    I('Dahi bhallay', 'dahi_bhalla', S), I('Fruit chaat', 'fruit_chaat', S), I('Cream chaat', 'fruit_chaat', { ...S, servings: 1.3 })]),
+  P('lhe4-baber-gol-gappay', 'Baber Gol Gappay', 'Lahore', 'Liberty Market', WL(563948), [
+    I('Gol gappay (6)', 'gol_gappay', S), I('Dahi gol gappay', 'gol_gappay', { ...S, servings: 1.3 })], { check: true }),
+  P('lhe4-robbiya-ice-cream', 'Robbiya Ice Cream', 'Lahore', 'Gulberg III', WL(183626), [
+    I('Cold coffee (thick)', 'milkshake', R), I('Ice cream with brownie', 'sundae', R), I('Oreo shake', 'milkshake', R),
+    I('Chocolate shake', 'milkshake', R)]),
+  P('lhe4-fries-bar', 'Fries Bar', 'Lahore', 'Gulberg III', WL(563948), [
+    I('Loaded chilli cheese fries', 'loaded_fries', R), I('Poutine', 'loaded_fries', R), I('Classic fries', 'fries', R)], { check: true }),
+  P('lhe4-giramondo', 'Giramondo', 'Lahore', 'Gulberg III', WL(225884), [
+    I('Breakfast platter', 'english_breakfast', R), I('Eggs Benedict', 'eggs_benedict', R), I('Asian bowl', 'teriyaki_chicken_rice', R),
+    I('Steak', 'steak', R), I('Cappuccino', 'cappuccino', R)]),
+  P('lhe4-tajine-ramada', 'Tajine Restaurant (Ramada Lahore)', 'Lahore', 'Gulberg II', WL(225884), [
+    I('Chicken tagine', 'chicken_qorma', R), I('Breakfast buffet (plate)', 'english_breakfast', R), I('Hi-tea plate', 'club_sandwich', R),
+    I('Lamb mandi', 'lamb_mandi', R)]),
+  P('lhe4-lamessa-indigo', 'Lamessa (Indigo Heights)', 'Lahore', 'Gulberg III', WL(225884), [
+    I('Hi-tea buffet: pizza slice', 'pizza_slice', R), I('Panini', 'panini', R), I('Chicken wings', 'wings', R),
+    I('Breakfast buffet (plate)', 'english_breakfast', R), I('Mint margarita', 'mint_lemonade', R)]),
+  P('lhe4-northlandz', 'Northlandz Bakery Cafe', 'Lahore', 'Gulberg III (Qaddafi Stadium)', WL(225884), [
+    I('Croissant', 'croissant', R), I('Pastry', 'pastry', R), I('Cheesecake', 'cheesecake', R), I('Latte', 'latte', R),
+    I('Club sandwich', 'club_sandwich', R)]),
+  P('lhe4-tenerife-cafe', 'Tenerife Café', 'Lahore', 'Jail Road, Gulberg', WL(282228), [
+    I('All-day hi-tea platter (per person)', 'club_sandwich', { ...R, servings: 1.5 }), I('Creamy chicken pasta', 'creamy_pasta', R),
+    I('Beef burger', 'beef_burger', R), I('Chicken karahi', 'chicken_karahi', R), I('Cappuccino', 'cappuccino', R)]),
+  P('lhe4-mashallah-paratha', 'Mashallah Paratha', 'Lahore', 'Jail Road (Qartaba Chowk)', WL(225884), [
+    I('Chicken paratha', 'paratha_roll', S), I('Cheese chicken paratha', 'paratha_roll', { ...S, servings: 1.3 }),
+    I('Anda paratha', 'anda_paratha', S), I('Chai', 'chai')]),
+  P('lhe4-tattle-teahouse', 'Tattle Teahouse', 'Lahore', 'Main Boulevard Gulberg', WL(479432), [
+    I('Original boba tea', 'bubble_tea', R), I('Iced latte', 'iced_latte', R), I('Matcha latte', 'matcha_latte', R)]),
+  P('lhe4-papa-jees', "Papa-Jee's Fast Food", 'Lahore', 'Gulberg Road (Sherpao Bridge)', WL(479432), [
+    I('Fried chicken piece', 'fried_chicken', R), I('Zinger burger', 'zinger_burger', R), I('Fries', 'fries', R), I('Wings', 'wings', R)]),
+  P('lhe4-fri-chiks', 'Fri-Chiks', 'Lahore', 'Gulberg Main Market, Faisal Town', WL(479432), [
+    I('Chicken tikka pizza (slice)', 'cheesy_pizza_slice', R), I('Hot wings', 'wings', R), I('Broast (quarter)', 'broast', R),
+    I('Zinger burger', 'zinger_burger', R)]),
+  P('lhe4-pret-brasserie', 'Pret Brasserie', 'Lahore', 'MM Alam Road', WL(197712), [
+    I('European breakfast', 'english_breakfast', R), I('French toast', 'french_toast', R), I('Chicken karahi', 'chicken_karahi', R),
+    I('Steak', 'steak', R), I('Latte', 'latte', R)]),
+  P('lhe4-hashery', 'Hashery Cafe & Grill', 'Lahore', 'MM Alam Road', WL(507604), [
+    I('Shish tawook', 'shish_tawook', R), I('Fattoush', 'fattoush', R), I('Chicken shawarma', 'shawarma', R), I('Hummus', 'hummus', R),
+    I('Mixed grill', 'mixed_grill', R)]),
+  P('lhe4-sonora-community-cafe', 'Sonora Community Cafe', 'Lahore', 'Ghalib Road, Gulberg III', WL(239970), [
+    I('Cappuccino', 'cappuccino', R), I('Iced latte', 'iced_latte', R), I('Croissant', 'croissant', R), I('Grilled sandwich', 'grilled_sandwich', R)], { check: true }),
+  P('lhe4-tofu-chinese-thai', 'Tofu Chinese & Thai Food', 'Lahore', 'Ghalib Market, Gulberg III', WL(423088), [
+    I('Szechwan Chicken Noodle', 'chow_mein', R), I('Thai Green Curry', 'thai_green_curry', R), I('Crunchy Sweet & Sour Chicken', 'manchurian', R),
+    I('Egg fried rice', 'egg_fried_rice', R)]),
+  P('lhe4-mala-pan-asian', 'Mala Pan Asian Cuisine', 'Lahore', 'College Road, Gulberg II', WL(423088), [
+    I('Chilli chicken', 'chilli_chicken', R), I('Pad thai', 'pad_thai', R), I('Dumplings', 'dumplings', R), I('Ramen', 'ramen', R)], { check: true }),
+  P('lhe4-manderin-chinese', 'Manderin Chinese Restaurant (since 1989)', 'Lahore', 'Gulberg Centre, Main Boulevard', WL(296314), [
+    I('Chicken manchurian', 'manchurian', R), I('Chicken chow mein', 'chow_mein', R), I('Egg fried rice', 'egg_fried_rice', R),
+    I('Hot and sour soup', 'hot_sour_soup', R)]),
+  P('lhe4-tree-lounge', 'Tree Lounge', 'Lahore', 'Liberty (WB Mall)', WL(465346), [
+    I('Brownie with ice cream', 'sundae', R), I('Chicken pasta', 'creamy_pasta', R), I('Beef burger', 'beef_burger', R),
+    I('Chilli chicken', 'chilli_chicken', R)]),
+  P('lhe4-cafe-de-como', 'Cafe de Como', 'Lahore', 'Ghalib Road, Gulberg III (Como Museum)', WL(465346), [
+    I('Beef chilli burger', 'beef_burger', R), I('Charred chicken', 'grilled_chicken_meal', R), I('Cappuccino', 'cappuccino', R)]),
+  P('lhe4-carnival-buffet', 'The Carnival All Day Buffet', 'Lahore', 'MM Alam Road', WL(465346), [
+    I('Buffet: chicken karahi', 'chicken_karahi', R), I('Buffet: biryani', 'chicken_biryani', R), I('Buffet: chicken tikka', 'chicken_tikka', R),
+    I('Buffet: chow mein', 'chow_mein', R), I('Buffet: dessert', 'kheer', R)]),
+  P('lhe4-ganache-cafe', 'Ganache Cafe', 'Lahore', 'Main Boulevard Gulberg (Mall 94)', WL(380830), [
+    I('Triple chocolate cake', 'cake_slice', R), I('Breakfast plate', 'english_breakfast', R), I('Latte', 'latte', R)]),
+  P('lhe4-baba-bakers', 'Baba Bakers & Sweets', 'Lahore', 'MM Alam Road (Primark Mall)', WL(352658), [
+    I('Mithai', 'mithai', R), I('Fully loaded pizza (slice)', 'cheesy_pizza_slice', R), I('Chicken patties', 'patties', R),
+    I('Cake slice', 'cake_slice', R)]),
+  P('lhe4-pinch-of-spice', 'Pinch of Spice', 'Lahore', 'MM Alam Road', LOVIN, [
+    I('HotPot (per person)', 'ramen', { ...R, servings: 1.3 }), I('Hi-tea: chicken tikka', 'chicken_tikka', R), I('Hi-tea: chow mein', 'chow_mein', R),
+    I('Hi-tea: dessert', 'pastry', R)], { check: true }),
+  P('lhe4-mastani', 'Mastani', 'Lahore', 'MM Alam Road', LOVIN, [
+    I('Karak chai', 'karak_chai', R), I('Raj kachori', 'kachori', R), I('Bun kebab', 'bun_kebab', R), I('Zinger burger', 'zinger_burger', R),
+    I('Pani puri', 'gol_gappay', R)], { check: true }),
+  P('lhe4-aladdin-lounge', 'Aladdin Lounge', 'Lahore', 'MM Alam Road', LOVIN, [
+    I('Chicken karahi', 'chicken_karahi', R), I('Chicken chow mein', 'chow_mein', R), I('Grilled chicken', 'grilled_chicken_meal', R)], { check: true }),
+  P('lhe4-otus-rooftop', 'The Otus Rooftop', 'Lahore', 'Gulberg', LOVIN, [
+    I('Dinner buffet: BBQ', 'chicken_tikka', R), I('Buffet: karahi', 'chicken_karahi', R), I('Buffet: pasta', 'creamy_pasta', R),
+    I('Buffet: dessert', 'pastry', R)], { check: true }),
 
-  // ---------------- Anarkali, Neela Gumbad and The Mall ----------------
-  P('ghulam-rasool-chanay-lhe4', 'Ghulam Rasool Chanay Wala', 'Lahore', 'Nila Gumbad Rd, Anarkali Bazaar (since 1948)', W(10600438), [
-    I('Mutton chanay (plate)', 'cholay', { ...S, servings: 1.3 }), I('Anda chanay (with boiled egg)', 'cholay', S),
-    I('Boiled egg (with chanay)', 'boiled_egg', R), I('Kofta chanay (plate)', 'cholay', { ...S, servings: 1.25 }),
-    I('Mutton yakhni (bowl)', 'yakhni', { ...R, servings: 1.5 }), I('Khamiri roti', 'kulcha', R),
-    I('Naan', 'naan', R), I('Raita', 'raita', R), I('Salad', 'salad', R)]),
-  P('riaz-halwa-puri-lhe4', 'Riaz Halwa Puri', 'Lahore', 'Tourist St, Old Anarkali Food Street (near LTH)', W(10618280), [
-    I('Halwa puri plate (2 puri, halwa, chanay, achaar)', 'halwa_puri', S), I('Extra puri', 'puri', S),
-    I('Chole bhature', 'cholay', { ...S, servings: 1.8 }), // TODO dish: bhatura
-    I('Naan chanay', 'cholay', S), I('Naan (with chanay)', 'naan', R)]),
-  P('karachi-sweet-shop-lhe4', 'Karachi Sweet Shop', 'Lahore', 'Mouth of Old Anarkali food street (from The Mall), no signboard', IMG(1173976), [
-    I('Halwa puri plate', 'halwa_puri', S), I('Tikki (cutlet)', 'shami_kebab', S), I('Poora (sweet cake)', 'pakora', R), // TODO dish: poora
-    I('Jalebi (100 g)', 'jalebi', S), I('Sweet pakoray (100 g)', 'pakora', R), I('Shakarparay (handful)', 'nimko', { ...R, servings: 1.2 })], { check: true }),
-  P('new-islamabad-restaurant-lhe4', 'New Islamabad Restaurant (NIR)', 'Lahore', 'Old Anarkali, opposite Waris Tikka', TFT, [
-    I('BBQ chicken piece (leg)', 'chicken_tikka', S), I('Tawa chicken with extra gravy', 'tawa_chicken', { ...S, servings: 1.15 }),
-    I('Chicken karahi (per person)', 'chicken_karahi', S), I('Naan', 'naan', R)], { check: true }),
-  P('gul-khan-tea-lhe4', 'Gul Khan Tea Stall', 'Lahore', 'Old Anarkali food street', TFT, [
-    I('Karak chai (cup)', 'karak_chai', R)], { check: true }),
-  P('pak-tea-house-lhe4', 'Pak Tea House', 'Lahore', 'Aabkari Rd, near YMCA Hall, Neela Gumbad, New Anarkali', W(7669617), [
-    I('Cardamom chai (cup)', 'chai', R), I('Sandwich', 'grilled_sandwich', { ...R, servings: 0.8 }),
-    I('Burger', 'chicken_burger', R), I('Fries', 'fries', R), I('Samosa', 'samosa', R)]),
-  P('mohkam-ud-din-bakers-lhe4', 'S. Mohkam-ud-Din & Sons Bakers', 'Lahore', 'Just before the New Anarkali gate', 'https://www.thefridaytimes.com/28-May-2025/exploring-old-anarkali-food-eateries', [
-    I('Biscuits (3)', 'biscuits', R)], { check: true }),
-  P('rangeela-burger-lhe4', 'Rangeela Burger', 'Lahore', 'Main Mall Road, near Naqi Market', TRIB, [
-    I('Anda shami burger', 'anda_shami_burger', S), I('Double anda shami burger', 'anda_shami_burger', { ...S, servings: 1.5 })], { check: true }),
+  // Cantt, Garden Town, Model Town, Faisal Town, Township, Wapda Town, Johar Town, Bahria Town, DHA
+  P('lhe4-babu-fish-corner', 'Babu Fish Corner', 'Lahore', 'Saddar (Tufail Road)', WL(254056), [
+    I('Fish fry (rahu, per 250 g)', 'fried_fish', S), I('Fish tandoori', 'grilled_fish', S), I('Fish tikka', 'fried_fish', S),
+    I('Fish curry', 'fish_curry', S), I('Fried aloo ball / mirch', 'pakora', S)]),
+  P('lhe4-khan-chappal-kebab', 'Khan Chappal Kebab Restaurant', 'Lahore', 'RA Bazar, Cantt', WL(563948), [
+    I('Chapli kebab', 'chapli_kebab', S), I('Naan', 'naan', S), I('Raita', 'raita'), I('Kehwa', 'kehwa')]),
+  P('lhe4-zaitoon-house', 'Zaitoon House of Shawarma and BBQ', 'Lahore', 'Tufail Road, Cantt', WL(563948), [
+    I('Chicken shawarma', 'shawarma', R), I('Shawarma platter', 'doner_kebab', R), I('Chicken tikka', 'chicken_tikka', R)]),
+  P('lhe4-taxali-gates-special', 'Taxali – The Gates Special', 'Lahore', 'Girja Chowk, Cantt', WL(563948), [
+    I('Tawa piece', 'tawa_chicken', S), I('Kebab', 'seekh_kebab', S), I('Daal chawal', 'daal_masoor', S), I('Naan', 'naan', S)]),
+  P('lhe4-baked-cantt', 'Baked', 'Lahore', 'PAF Market, Cantt', WL(352658), [
+    I('Doughnut', 'donut', R), I('Turkish eggs', 'shakshuka', R), I('Korean burger', 'chicken_burger', R), I('Latte', 'latte', R)]),
+  P('lhe4-khan-baba-tawa-piece', 'Khan Baba Tawa Piece', 'Lahore', 'Barkat Market, Garden Town', WL(563948), [
+    I('Tawa piece', 'tawa_chicken', S), I('Black pepper chicken karahi', 'chicken_karahi', S), I('Naan', 'naan', S), I('Raita', 'raita')]),
+  P('lhe4-pomys', 'Pomys', 'Lahore', 'Model Town (C Block)', WL(352658), [
+    I('Ice cream (2 scoops)', 'ice_cream', R), I('Red velvet molten lava cake', 'lava_cake', R), I('Milkshake', 'milkshake', R)]),
+  P('lhe4-luong-wah', 'Luong Wah Pan Asian', 'Lahore', 'Model Town (C Block)', WL(296314), [
+    I('Chicken chow mein', 'chow_mein', R), I('Chicken manchurian', 'manchurian', R), I('Egg fried rice', 'egg_fried_rice', R),
+    I('Chicken corn soup', 'corn_soup', R)]),
+  P('lhe4-ghosia-fish-corner', 'Ghosia Fish Corner', 'Lahore', 'Model Town', WL(254056), [
+    I('Fried fish (per 250 g)', 'fried_fish', S), I('Grilled fish', 'grilled_fish', S)], { check: true }),
+  P('lhe4-shahid-nihari', 'Shahid Nihari House', 'Lahore', 'Faisal Town', 'https://images.dawn.com/news/1173766', [
+    I('Nihari', 'nihari', S), I('Kata-kat', 'kaleji', S), I('Chicken biryani', 'chicken_biryani', S), I('Achar gosht', 'mutton_qorma', S),
+    I('Khameeri roti', 'naan', S)], { check: true }),
+  P('lhe4-madni-muhammadi-nihari', 'Madni Muhammadi Nihari House', 'Lahore', 'Johar Town (near Shaukat Khanum)', 'https://images.dawn.com/news/1173766', [
+    I('Nihari', 'nihari', S), I('Nalli nihari', 'nihari', { ...S, servings: 1.2 }), I('Khameeri roti', 'naan', S)], { check: true }),
+  P('lhe4-sheikh-gee-samosay', 'Sheikh Gee Samosay Walay', 'Lahore', 'Township', WL(563948), [
+    I('Aloo samosa', 'samosa', S), I('Qeema samosa', 'keema_samosa', S), I('Samosa chaat', 'samosa_chaat', S), I('Pakoray', 'pakora', S)]),
+  P('lhe4-lanis-kitchen', "Lani's Kitchen Chinese Restaurant", 'Lahore', 'Wapda Town', WL(296314), [
+    I('Chicken chilli dry', 'chilli_chicken', R), I('Chicken chow mein', 'chow_mein', R), I('Egg fried rice', 'egg_fried_rice', R),
+    I('Hot and sour soup', 'hot_sour_soup', R)]),
+  P('lhe4-forks-n-knives', 'Forks N Knives Pizza Kitchen (Second Slice)', 'Lahore', 'Johar Town (Abdul Haque Road)', WL(338572), [
+    I('Super King pizza (slice)', 'cheesy_pizza_slice', R), I('Kebab Stuffer pizza (slice)', 'cheesy_pizza_slice', { ...R, servings: 1.2 }),
+    I('Crown Crust pizza (slice)', 'cheesy_pizza_slice', { ...R, servings: 1.2 }), I('FNK Platter', 'wings', R)]),
+  P('lhe4-godfather-burgers', 'Godfather Burgers', 'Lahore', 'Johar Town (Civic Centre)', WL(479432), [
+    I('Double beef patty burger', 'beef_burger', R), I('Pizza loaded fries', 'loaded_fries', R), I('Zinger burger', 'zinger_burger', R)]),
+  P('lhe4-steamin', "Steamin' – Momo, Dumplings and Noodles", 'Lahore', 'Johar Town (R1 Block)', WL(183626), [
+    I('Momos (6)', 'dumplings', R), I('Shoyu ramen', 'ramen', R), I('Chilli noodles', 'chow_mein', R)]),
+  P('lhe4-caspian-sea', 'Caspian Sea', 'Lahore', 'Johar Town (Canal Road)', WL(507604), [
+    I('Chicken karahi', 'chicken_karahi', R), I('Mixed BBQ platter', 'mixed_grill', R), I('Creamy chicken pasta', 'creamy_pasta', R),
+    I('Beef burger', 'beef_burger', R)]),
+  P('lhe4-mini-treats', 'Mini Treats', 'Lahore', 'Johar Town', WL(352658), [
+    I('Cupcake', 'cupcake', R), I('Cake slice', 'cake_slice', R), I('Brownie', 'brownie', R), I('Cookie', 'chocolate_chip_cookie', R)]),
+  P('lhe4-crumbs-the-bakers', 'Crumbs The Bakers', 'Lahore', 'Johar Town (B1 Block)', WL(352658), [
+    I('Sourdough bread (slice)', 'bread_slice', { ...R, servings: 1.5 }), I('Croissant', 'croissant', R), I('Banana bread', 'banana_bread', R)]),
+  P('lhe4-suleman-sweets', 'Suleman Sweets & Bakers', 'Lahore', 'Johar Town (R2 Block)', WL(437174), [
+    I('Halwa puri', 'halwa_puri', S), I('Pathuray chanay', 'cholay', S), I('Mithai', 'mithai', S), I('Nankhatai', 'nankhatai', S),
+    I('Biscuits', 'biscuits', S)]),
+  P('lhe4-cake-feasta', 'Cake Feasta', 'Lahore', 'Johar Town (BOR Society)', WL(380830), [
+    I('Cake slice', 'cake_slice', R), I('Cupcake', 'cupcake', R)], { check: true }),
+  P('lhe4-arabian-delights', 'Arabian Delights', 'Lahore', 'Kasur Road (Fazlia Colony)', WL(352658), [
+    I('Baklawa (2 pieces)', 'kunafa', { ...R, servings: 0.8 }), I('Kunafa', 'kunafa', R), I('Mithai', 'mithai', R)]),
+  P('lhe4-spice-arena', 'Spice Arena', 'Lahore', 'Kasur Road (near Palm City)', WL(549862), [
+    I('Chicken karahi', 'chicken_karahi', R), I('Mixed BBQ', 'mixed_grill', R), I('Chicken tikka', 'chicken_tikka', R), I('Naan', 'naan', R)]),
+  P('lhe4-molu-fish', 'Afzal urf Molu Fish Restaurant', 'Lahore', 'Sanda', WL(254056), [
+    I('Rahu fish fry (per 250 g)', 'fried_fish', S), I('Naan', 'naan', S), I('Chutney salad', 'salad')]),
+  P('lhe4-karachi-fish-corner', 'Karachi Fish Corner', 'Lahore', 'Baghbanpura (GT Road)', WL(254056), [
+    I('Pan-fried fish', 'fried_fish', S), I('Grilled fish', 'grilled_fish', S), I('Tawa fish', 'fried_fish', S), I('Boneless fish', 'fried_fish', S)]),
+  P('lhe4-alaska-desserts', 'Alaska Desserts & Pastry Shop', 'Lahore', 'Qadri Colony', WL(437174), [
+    I('Pastry', 'pastry', R), I('Cake slice', 'cake_slice', R), I('Ice cream', 'ice_cream', R)], { check: true }),
+  P('lhe4-chai-station', 'Chai Station', 'Lahore', 'Yousuf Town (University of Lahore)', WL(282228), [
+    I('Doodh patti chai', 'chai', R), I('Karak chai', 'karak_chai', R), I('Samosa', 'samosa', R), I('Club sandwich', 'club_sandwich', R)]),
+  P('lhe4-butter-scoops', 'Butter Scoops', 'Lahore', 'PIA Housing Scheme', WL(183626), [
+    I('Ice cream (2 scoops)', 'ice_cream', R), I('Sundae', 'sundae', R), I('Milkshake', 'milkshake', R)], { check: true }),
+  P('lhe4-alkhas-zaitoon', 'Alkhas Foods (Zaitoon Shawarma and Burger)', 'Lahore', 'Lahore', WL(183626), [
+    I('Chicken shawarma', 'shawarma', S), I('Zinger burger', 'zinger_burger', S), I('Fries', 'fries', S)], { check: true }),
+  P('lhe4-burger-wala', 'Burger Wala', 'Lahore', 'Raiwind Road (Judicial Colony)', WL(563948), [
+    I('Anday wala burger', 'anda_shami_burger', S), I('Chicken burger', 'chicken_burger', S)], { check: true }),
+  P('lhe4-multani-gol-gappay', 'Multani Gol Gappy', 'Lahore', 'Lawrence Road (Jinnah Town)', WL(563948), [
+    I('Gol gappay (6)', 'gol_gappay', S), I('Chana chaat', 'chana_chaat', S)], { check: true }),
+  P('lhe4-sufi-halwa-puri', 'Sufi Halwa Puri & Samosa Kachori', 'Lahore', 'Kot Khawaja Saeed', WL(563948), [
+    I('Halwa puri', 'halwa_puri', S), I('Kachori', 'kachori', S), I('Samosa', 'samosa', S), I('Lassi', 'sweet_lassi')], { check: true }),
+  P('lhe4-padel-cafe', 'Padel Cafe', 'Lahore', 'Bedian Road (near PKLI)', WL(225884), [
+    I('Grilled chicken', 'grilled_chicken_meal', R), I('Club sandwich', 'club_sandwich', R), I('Fresh juice', 'fresh_juice', R),
+    I('Cappuccino', 'cappuccino', R)]),
+  P('lhe4-kickstart-cafe', 'Kickstart Cafe', 'Lahore', 'DHA Phase 6 (CCA)', WL(282228), [
+    I('Club sandwich', 'club_sandwich', R), I('Chicken pasta', 'creamy_pasta', R), I('Latte', 'latte', R), I('Brownie', 'brownie', R)]),
+  P('lhe4-napoli-dha', 'Napoli', 'Lahore', 'DHA Phase 5 (CCA)', WL(338572), [
+    I('Margherita pizza (slice)', 'pizza_slice', R), I('Penne arrabbiata', 'pasta_arrabbiata', R), I('Lasagna', 'lasagna', R),
+    I('Chicken parmesan', 'chicken_parmesan', R)], { check: true }),
+  P('lhe4-punjab-grill', 'Punjab Grill', 'Lahore', 'DHA Phase 1 (H Block)', WL(479432), [
+    I('Bihari boti', 'behari_boti', R), I('Chicken kebab', 'seekh_kebab', R), I('Chicken karahi', 'chicken_karahi', R),
+    I('Chicken manchurian', 'manchurian', R), I('Naan', 'naan', R)]),
+  P('lhe4-dessertery', 'The Dessertery', 'Lahore', 'DHA Phase 4 (GG)', WL(437174), [
+    I('Cake slice', 'cake_slice', R), I('Cupcake', 'cupcake', R), I('Brownie', 'brownie', R)]),
+  P('lhe4-opulence-bakery', 'Opulence Bakery', 'Lahore', 'DHA Phase 8 (Air Avenue)', WL(437174), [
+    I('Cake slice', 'cake_slice', R), I('Cookie', 'chocolate_chip_cookie', R), I('Cupcake', 'cupcake', R)]),
+  P('lhe4-redolence', 'Redolence by R & F', 'Lahore', 'DHA Phase 3 (X Block)', WL(380830), [
+    I('Caramel fondant cake (slice)', 'cake_slice', R), I('Cupcake', 'cupcake', R)], { check: true }),
+  P('lhe4-cake-monster', 'Cake Monster', 'Lahore', 'DHA Phase 1 (K Block)', WL(437174), [
+    I('Custom cake slice', 'cake_slice', R), I('Cupcake', 'cupcake', R)], { check: true }),
+  P('lhe4-gaia-japanese', 'Gaia Japanese Fusion', 'Lahore', 'DHA', LOVIN, [
+    I('Sushi roll (8 pc)', 'sushi_roll', R), I('Miso soup', 'miso_soup', R), I('Teriyaki chicken', 'teriyaki_chicken_rice', R),
+    I('Prawn tempura', 'prawn_tempura', R)], { check: true }),
+  P('lhe4-timmys-bahria', "Timmy's", 'Lahore', 'Bahria Town (Shershah Commercial)', WL(183626), [
+    I('Brown crust malai boti pizza (slice)', 'cheesy_pizza_slice', R), I('Arabian pizza (slice)', 'cheesy_pizza_slice', R),
+    I('Zinger burger', 'zinger_burger', R), I('Fries', 'fries', R)]),
+  P('lhe4-max-fast-food', 'Max Fast Food', 'Lahore', 'Bahria Town (Jasmine Block)', WL(183626), [
+    I('Zinger burger', 'zinger_burger', R), I('Pizza slice', 'cheesy_pizza_slice', R), I('Broast (quarter)', 'broast', R), I('Fries', 'fries', R)], { check: true }),
+  P('lhe4-bakisto', 'Bakisto – the cake company', 'Lahore', 'Bahria Town (Sector D)', WL(352658), [
+    I('Chocolate fudge cake (slice)', 'cake_slice', R), I('Cupcake', 'cupcake', R)]),
+  P('lhe4-nadeem-tikka', 'Nadeem Tikka', 'Lahore', 'Bahria Town', LOVIN, [
+    I('Chicken tikka', 'chicken_tikka', S), I('Seekh kebab', 'seekh_kebab', S), I('Chicken karahi', 'chicken_karahi', S), I('Naan', 'naan', S),
+    I('Zinger burger', 'zinger_burger', R)], { check: true }),
+  P('lhe4-dars-delighto', "Dar's Delighto", 'Lahore', 'Johar Town, Bahria Town', LOVIN, [
+    I('Chicken karahi', 'chicken_karahi', R), I('Mutton karahi', 'mutton_karahi', R), I('Chicken tikka', 'chicken_tikka', R),
+    I('Chicken chow mein', 'chow_mein', R), I('Kabuli pulao', 'kabuli_pulao', R)], { check: true }),
+  P('lhe4-the-clove', 'The Clove', 'Lahore', 'Bahria Town', LOVIN, [
+    I('Grilled chicken', 'grilled_chicken_meal', R), I('Chicken karahi', 'chicken_karahi', R), I('Thai green curry', 'thai_green_curry', R)], { check: true }),
+  P('lhe4-chhintalia', 'Chhintalia', 'Lahore', 'Johar Town', LOVIN, [
+    I('Beef burger', 'beef_burger', R), I('Chicken karahi', 'chicken_karahi', R), I('Creamy chicken pasta', 'creamy_pasta', R),
+    I('Chilli chicken', 'chilli_chicken', R)], { check: true }),
 
-  // ---------------- Mozang, Temple Road and Chauburji ----------------
-  P('mujahid-taj-din-naan-lhe4', 'Mujahid Taj Din Naan Bakers', 'Lahore', 'Mozang Bazaar (pre-Partition tandoor)', DAWN(1592993), [
-    I('Roghni naan', 'roghni_naan', R), I('Beef qeema naan', 'naan', { ...R, servings: 1.45 }), // TODO dish: qeema naan
-    I('Chicken qeema naan', 'naan', { ...R, servings: 1.35 }), // TODO dish: qeema naan
-    I('Mutton qeema naan', 'naan', { ...R, servings: 1.45 }), // TODO dish: qeema naan
-    I('Aloo naan', 'aloo_paratha', R), I('Besan naan', 'naan', { ...R, servings: 1.15 }),
-    I('Khashkhash (poppy seed) sweet naan', 'sheermal', R), I('Gulbahar naan (dried fruit, murabba)', 'sheermal', { ...R, servings: 1.3 })]),
-  P('heera-chargha-lhe4', 'Heera Chargha', 'Lahore', 'Shop 2, Temple Rd, Park Lane, Mozang Chungi', W(11759392), [
-    I('Chargha (half chicken)', 'chargha', S), I('Chargha (full chicken)', 'chargha', { ...S, servings: 2 }),
-    I('Chicken sajji (quarter)', 'sajji', S), I('Chicken karahi (per person)', 'chicken_karahi', S), I('Naan', 'naan', R)]),
-  P('goonga-yaqoo-chai-lhe4', 'Goonga Yaqoo Chai Wala', 'Lahore', 'Temple Rd, Mozang (also serves Abid Market)', 'https://dailytimes.com.pk/242248/the-best-tea-dhaba-in-lahore/amp', [
-    I('Doodh patti (glass)', 'chai', { ...R, servings: 1.2 })]),
-  P('cafe-hameed-lhe4', 'Cafe Hameed', 'Lahore', 'Sanda Road (near Chauburji)', MB, [
-    I('French toast', 'french_toast', R), I('Chai', 'chai', R)], { check: true }),
-
-  // ---------------- Ichhra, Samanabad and Gulshan-e-Ravi ----------------
-  P('sanam-murgh-haleem-lhe4', 'Sanam Murgh Haleem', 'Lahore', '136 Lahore–Kasur Rd, Ichhra', W(10719147), [
-    I('Murgh haleem (plate)', 'haleem', S), I('Roghni naan', 'roghni_naan', R),
-    I('Chicken white qorma', 'white_karahi', { ...S, servings: 0.8 }), I('Chicken ginger', 'chicken_karahi', { ...S, servings: 0.9 }),
-    I('Naan chana', 'cholay', S)]),
-  P('lahore-broast-ichhra-lhe4', 'Lahore Broast', 'Lahore', 'Lahore–Kasur Rd, Ichhra', W(11664895), [
-    I('Broast (quarter)', 'broast', S), I('Broast big piece (1)', 'fried_chicken', { ...S, servings: 1.6 }),
-    I('Deggi chicken', 'chicken_qorma', S), I('Daigee chargha (half)', 'chargha', S), I('Fries', 'fries', S)]),
-  P('al-rizwan-paratha-lhe4', 'Al Rizwan Paratha', 'Lahore', 'Ichhra Bazaar (original); Samanabad Morr branch, Multan Rd', W(12152060), [
-    I('Aloo paratha', 'aloo_paratha', S), I('Chicken paratha', 'aloo_paratha', { ...S, servings: 1.15 }),
-    I('Mooli paratha', 'aloo_paratha', S), I('Aloo cheese paratha', 'aloo_paratha', { ...S, servings: 1.25 }),
-    I('Baldar paratha with achar', 'lachha_paratha', { ...S, servings: 1.2 }), I('Chapli kabab', 'chapli_kebab', S),
-    I('Gur wali chai', 'chai', { ...R, servings: 1.1 })]),
-  P('kims-snack-bar-lhe4', "Kim's Snack Bar", 'Lahore', '384 Roundabout, Samanabad Town', W(2670176), [
-    I('Jumbo shawarma', 'shawarma', { ...S, servings: 1.5 }), I('Shawarma with white chutney', 'shawarma', S)]),
-  P('al-riaz-cafe-lhe4', 'Al Riaz Cafe', 'Lahore', 'Mini Market, Samanabad (near Central Model School)', W(11664892), [
-    I('Taka tak (brain, kidney and vegetables, plate)', 'takatak', S), // TODO dish: takatak
-    I('Brain masala', 'magaz_masala', { ...S, servings: 0.9 }), // TODO dish: magaz
-    I('Chaanp masala', 'mutton_chops', { ...S, servings: 4 }), I('Naan', 'naan', R)]),
-  P('lahore-shahi-pathoray-lhe4', 'Lahore Shahi Pathoray', 'Lahore', 'Ichhra Bazaar', VL, [
-    I('Pathoray (2) with chollay', 'puri', { ...S, servings: 3.6 }), // TODO dish: bhatura
-    I('Chollay (extra)', 'cholay', S)], { check: true }),
-  P('baboo-karachi-kabab-paratha-lhe4', "Baboo's Karachi Kabab Paratha", 'Lahore', 'Gulshan-e-Ravi', 'https://propakistani.pk/lens/10-best-street-restaurants-in-lahore-you-must-try-out-pictures/', [
-    I('Puri paratha', 'paratha', { ...S, servings: 1.2 }), I('Beef kabab (1 seekh)', 'seekh_kebab', S),
-    I('Chicken tikka boti (1 seekh)', 'chicken_boti', S)], { check: true }),
-
-  // ---------------- Sultanpura, Shadbagh, Shalimar and Sabzi Mandi ----------------
-  P('manoo-siri-paaye-lhe4', 'Manoo Siri Paaye', 'Lahore', 'Sultanpura', MB, [
-    I('Siri paaye (plate)', 'paye', { ...S, servings: 1.5 }), // TODO dish: siri paye
-    I('Roghni naan', 'roghni_naan', R), I('Meethi lassi', 'sweet_lassi', R)], { check: true }),
-  P('jeela-chanay-lhe4', 'Jeela Butt Chanay Wala', 'Lahore', 'Amir Rd, Shadbagh', 'https://dailytimes.com.pk/196463/best-desi-breakfast-lahore/', [
-    I('Plain chanay in mutton broth (plate)', 'cholay', S), I('Murgh chanay (plate)', 'cholay', { ...S, servings: 1.3 }),
-    I('Mutton chanay (plate)', 'cholay', { ...S, servings: 1.35 }), I('Naan', 'naan', R)]),
-  P('riyaz-chanay-ayaz-naan-lhe4', 'Riyaz Chanay Wala & Ayaz Naan Shop', 'Lahore', 'Dhobi Ghat, Daras Rd, Shalimar', W(14053471), [
-    I('Qeema wala naan', 'naan', { ...R, servings: 1.45 }), // TODO dish: qeema naan
-    I('Chanay (plate)', 'cholay', S)], { check: true }),
-  P('ilyas-dumba-karahi-lhe4', 'Ilyas Dumba Karahi', 'Lahore', 'Truck Adda, Sabzi Mandi (Ravi Road side)', TRIB, [
-    I('Dumba karahi (per person, ~250 g)', 'mutton_karahi', { ...S, servings: 1.2 }),
-    I('Dumba karahi (1 kg, ~4-5 people)', 'mutton_karahi', { ...S, servings: 5 }), I('Qeema', 'qeema', S),
-    I('Naan', 'naan', R), I('Tandoori roti', 'tandoori_roti', R)], { check: true }),
-
-  // ======================= Fuller menus for places already in the database =======================
-  P('phajja-x-lhe4', 'Phajja Siri Paye', 'Lahore', 'Kali Beri Bazaar, Walled City', W(10618269), [
-    I('Siri paye (full plate)', 'paye', { ...S, servings: 1.6 }), I('Siri paye (half plate)', 'paye', { ...S, servings: 0.8 }),
-    I('Bong paye', 'nihari', { ...S, servings: 0.9 }), I('Lal boti', 'qeema', { ...S, servings: 1.1 }),
-    I('Brain masala', 'magaz_masala', { ...S, servings: 0.9 }), // TODO dish: magaz
-    I('Naan', 'naan', R), I('Chai', 'chai', R), I('Lassi', 'sweet_lassi', R),
-    I('Halwa puri nashta (2 puri, bhujia, chanay, halwa)', 'halwa_puri', S), I('Sada chanay', 'cholay', S),
-    I('Anda chanay', 'cholay', { ...S, servings: 1.2 }), I('Chicken koozi haleem', 'haleem', S),
-    I('Chicken nihari', 'nihari', { ...S, servings: 0.85 }), I('Mutton paye', 'paye', { ...S, servings: 1.4 })], { extends: 'phajja' }),
-  P('muhammadi-nihari-x-lhe4', 'Muhammadi Nihari', 'Lahore', 'Bahawalpur Rd, Saadi Park, Mozang Chungi', W(7126734), [
-    I('Beef nihari (half plate)', 'nihari', { ...S, servings: 0.7 }), I('Mutton nihari', 'nihari', S),
-    I('Fried beef nihari', 'nihari', { ...S, servings: 1.15 }), I('Fried maghaz nihari', 'nihari', { ...S, servings: 1.25 }),
-    I('Fried chicken nihari', 'nihari', { ...S, servings: 1 }), I('Sheermal', 'sheermal', R), I('Naan', 'naan', R), I('Roti', 'tandoori_roti', R)], { extends: 'muhammadi-nihari' }),
-  P('amritsari-hareesa-x-lhe4', 'Amritsari Hareesa', 'Lahore', '33-A / 37 Nisbat Rd, Gawalmandi', W(10618273), [
-    I('Chicken hareesa (plate)', 'hareesa', { ...S, servings: 0.95 }), I('Beef hareesa (plate)', 'hareesa', S),
-    I('Mutton hareesa (plate)', 'hareesa', { ...S, servings: 1.05 }), I('Small beef kababs (4)', 'seekh_kebab', { ...S, servings: 1.5 }),
-    I('Khamiri roti', 'kulcha', R), I('Naan', 'naan', R)], { extends: 'amritsari-hareesa' }),
-  P('taj-mahal-sweets-x-lhe4', 'Taj Mahal Sweets', 'Lahore', '4 Fort Rd, near Ali Park, Taxali Gate', W(3852366), [
-    I('Poora halwa (khoya halwa, side)', 'suji_halwa', { ...R, servings: 1.1 }), I('Chicken tikki', 'shami_kebab', S),
-    I('Qeema tikki', 'shami_kebab', S), I('Ras malai (2)', 'ras_malai', { ...R, servings: 2 }),
-    I('Gajar halwa', 'gajar_halwa', R), I('Daal halwa', 'gajar_halwa', R), I('Samosa', 'samosa', S)], { extends: 'taj-mahal-sweets' }),
-  P('butt-sweets-x-lhe4', 'Butt Sweets', 'Lahore', 'Aslam Arcade, 16 McLeod Rd, Lakshmi Chowk', W(3007922), [
-    I('Extra puri', 'puri', S), I('Poora', 'pakora', R), // TODO dish: poora
-    I('Paitha (piece)', 'mithai', R), I('Gajar ka halwa', 'gajar_halwa', R), I('Pumpkin halwa', 'gajar_halwa', R),
-    I('Gulab jamun', 'gulab_jamun', R), I('Kheer', 'kheer', R), I('Rabri doodh (glass)', 'rabri', { ...R, servings: 1.5 }),
-    I('Chicken kachori', 'kachori', S), I('Chana samosa', 'samosa', S)], { extends: 'butt-sweets' }),
-  P('feeka-lassi-x-lhe4', 'Feeka Lassi', 'Lahore', 'G-10 Railway Rd, Gawalmandi', W(10618274), [
-    I('Dahi wali meethi lassi', 'sweet_lassi', R), I('Namkeen lassi', 'salted_lassi', R),
-    I('Milk (glass)', 'milk_glass', R), I('Dahi (bowl)', 'dahi', R)], { extends: 'feeka-lassi' }),
-  P('yousaf-falooda-x-lhe4', 'Yousaf Falooda', 'Lahore', 'Old Anarkali Food Street', W(7548917), [
-    I('Double falooda', 'falooda', { ...R, servings: 1.8 }), I('Classic falooda', 'falooda', { ...R, servings: 0.85 }),
-    I('Rabri milk (glass)', 'rabri', { ...R, servings: 1.5 }), I('Khoya kulfi', 'kulfi', R), I('Rabri (plate)', 'rabri', R),
-    I('Fried fish (winter, per pao)', 'fried_fish', { ...S, servings: 1.9 })], { extends: 'yousaf-falooda' }),
-  P('sadiq-halwa-puri-x-lhe4', 'Sadiq Halwa Puri', 'Lahore', 'Railway Rd; Ferozepur Rd opposite Shama, Ichhra', IMG(1173976), [
-    I('Aloo bhujia (side)', 'aloo_sabzi', S), I('Poora', 'pakora', R), // TODO dish: poora
-    I('Chicken cutlet', 'shami_kebab', S), I('Mutton cutlet', 'shami_kebab', S), I('Doodh patti chai', 'chai', R)], { extends: 'sadiq-halwa-puri' }),
-  P('khalifa-x-lhe4', 'Khalifa Bakers', 'Lahore', 'Mochi Gate, Walled City (since 1925)', MB, [
-    I('Almond nan khatai', 'nankhatai', { ...R, servings: 1.2 }), I('Cake rusk (2)', 'cake_rusk', R)], { extends: 'khalifa' }),
-  P('tabaq-x-lhe4', 'Tabaq Restaurant', 'Lahore', '1 Abbot Rd, McLeod Rd, Lakshmi Chowk', W(8946402), [
-    I('Chicken chargha (full)', 'chargha', { ...S, servings: 2 }), I('Lahori fried fish (per pao)', 'fried_fish', { ...S, servings: 1.9 }),
-    I('Grilled fish (whole)', 'grilled_fish', R), I('Mutton kunna', 'mutton_qorma', S), I('Daal mash', 'daal_mash', S),
-    I('Chicken handi', 'chicken_handi', R), I('Roghni naan', 'roghni_naan', R), I('Gulab jamun in clay pot (2)', 'gulab_jamun', { ...R, servings: 2 })], { extends: 'tabaq-restaurant-lahore' }),
-  P('kashmiri-daal-chawal-x-lhe4', 'Kashmiri Daal Chawal', 'Lahore', 'Lakshmi Chowk', VL, [
-    I('Kebab (with daal chawal, 1)', 'shami_kebab', S)], { extends: 'kashmiri-daal-chawal-lahore' }),
-  P('khalifa-sajji-x-lhe4', 'Khalifa Sajji', 'Lahore', 'Shop 37, Main Bazar, Mughalpura Rd, Garhi Shahu', W(10808460), [
-    I('Quarter chicken sajji', 'sajji', S), I('Mutton sajji', 'lamb_sajji', S), I('Sajji rice (kachi basmati)', 'chicken_pulao', { ...S, servings: 0.8 }),
-    I('Biryani', 'chicken_biryani', S), I('Chicken tikka boti (1 seekh)', 'chicken_boti', S), I('Chicken malai boti (1 seekh)', 'chicken_boti', { ...S, servings: 1.1 }),
-    I('Chicken kabab (1 seekh)', 'seekh_kebab', S), I('Beef kabab (1 seekh)', 'seekh_kebab', S),
-    I('Achari karahi (per person)', 'chicken_karahi', S), I('Grilled fish', 'grilled_fish', S), I('Roti', 'tandoori_roti', R)], { extends: 'khalifa-sajji-lhe2' }),
-  P('siddique-fish-x-lhe4', 'Siddique Fish Corner', 'Lahore', '86 Allama Iqbal Rd, Garhi Shahu (across Railway Colony)', 'https://migrationology.com/best-street-food-lahore/', [
-    I('Fried Ravi river fish (plate)', 'fried_fish', { ...S, servings: 1.6 })], { extends: 'siddique-fish-corner-lahore' }),
-  P('waqas-biryani-x-lhe4', 'Waqas Biryani', 'Lahore', 'G-6 Feroz Deen Center, Hall Rd', W(8946377), [
-    I('Chicken biryani with shami kabab, salad and raita', 'chicken_biryani', { ...S, servings: 1.1 }),
-    I('Sada biryani', 'chicken_biryani', { ...S, servings: 0.85 }), I('Shami kabab', 'shami_kebab', S), I('Salad', 'salad', R)], { extends: 'waqas-biryani-lahore' }),
-  P('khan-baba-x-lhe4', 'Khan Baba Restaurant', 'Lahore', 'Chauburji Chowk, Sanda', W(3258682), [
-    I('Qeema naan', 'naan', { ...R, servings: 1.45 }), // TODO dish: qeema naan
-    I('Mutton palak', 'palak_gosht', S), I('Chicken karahi (per person)', 'chicken_karahi', S),
-    I('Chicken seekh kebab (1)', 'seekh_kebab', S), I('Chicken tikka boti (1 seekh)', 'chicken_boti', S),
-    I('Daal chana', 'daal_chana', S), I('Roti', 'tandoori_roti', R), I('Raita', 'raita', R), I('Salad', 'salad', R),
-    I('Zarda', 'zarda', R), I('Sweet lassi', 'sweet_lassi', R), I('Gur tea', 'chai', { ...R, servings: 1.1 })], { extends: 'khan-baba-lhe2' }),
-  P('haveli-x-lhe4', 'Haveli Restaurant', 'Lahore', '2170 Food St, Fort Rd, Walled City', W(2670137), [
-    I('Mixed BBQ platter (per person)', 'mixed_grill', { ...S, servings: 0.6 }), I('Boneless chicken handi', 'chicken_handi', R),
-    I('Malai boti handi', 'chicken_handi', { ...R, servings: 1.05 }), I('Chicken achari handi', 'chicken_handi', R),
-    I('Mutton qorma', 'mutton_qorma', R), I('Garlic naan', 'garlic_naan', R), I('Kalonji naan', 'naan', R),
-    I('Chicken chow mein', 'chow_mein', R), I('Chicken biryani', 'chicken_biryani', R), I('Chapati', 'roti', R),
-    I('Chai', 'chai', R), I('Kulfi', 'kulfi', R), I('Gulab jamun (2)', 'gulab_jamun', { ...R, servings: 2 })], { extends: 'haveli-restaurant-lahore' }),
-  P('andaaz-x-lhe4', 'Andaaz Restaurant', 'Lahore', '2189-A Fort Rd, Walled City', W(2670149), [
-    I('Chooza makhni (full handi, ~4 people)', 'butter_chicken', { ...R, servings: 4 }), I('Chicken cashew', 'chicken_qorma', R),
-    I('Murgh nizami', 'chicken_qorma', R), I('Hari mirch karahi (per person)', 'chicken_karahi', R),
-    I('Khatti daal', 'daal_masoor', R), I('Mint margarita', 'mint_lemonade', R)], { extends: 'andaaz-restaurant-lahore' }),
-  P('amritsari-dahi-bhallay-x-lhe4', 'Amritsari Dahi Bhallay', 'Lahore', 'Lakshmi Chowk (founded 1948 in Gawalmandi)', IMG(1188468), [
-    I('Mutton bhallay (winter, 1)', 'dahi_bhalla', { ...R, servings: 1.2 }), I('Fruit chaat', 'fruit_chaat', R),
-    I('Aloo channay', 'chana_chaat', R), I('Cream chaat', 'fruit_chaat', { ...R, servings: 1.6 }),
-    I('Ice cream chaat', 'fruit_chaat', { ...R, servings: 1.8 })], { extends: 'amritsari-dahi-bhallay-lahore' }),
-  P('nalli-pur-x-lhe4', 'Nalli Pur Biryani and Pulao', 'Lahore', 'Abbott Rd, Lakshmi Chowk', W(17356074), [
-    I('Special beef biryani', 'mutton_biryani', { ...S, servings: 1.1 }), I('Pulao (plate)', 'beef_pulao', S)], { extends: 'nalli-pur-biryani-pulao-lahore' }),
-  P('kaka-taka-tak-x-lhe4', "Kaka's Taka Tak", 'Lahore', 'Lakshmi Chowk', DAWN(1252594), [
-    I('Gurda-kapoora in butter (plate)', 'gurda_kapura', { ...S, servings: 1.05 })], { extends: 'kaka-taka-tak-lhe2' }), // TODO dish: gurda kapoora
-  P('hafiz-juice-x-lhe4', 'Hafiz Fruit & Juice Corner', 'Lahore', 'End of Old Anarkali Bazaar', TFT, [
-    I('Shake with free half glass', 'milkshake', { ...R, servings: 1.5 }), I('Pani puri (plate of 6)', 'gol_gappay', R),
-    I('Chana chaat', 'chana_chaat', R), I('Khatta pani (glass)', 'iced_tea', { ...R, servings: 0.5 })], { extends: 'hafiz-juice-lhe2' }),
+  // Fortress Stadium, Mall Road hotels, Qaddafi Stadium, Garden Town
+  P('lhe4-eedon', 'Eedon', 'Lahore', 'Fortress Stadium', LOVIN, [
+    I('Mixed BBQ', 'mixed_grill', R), I('Grilled chicken', 'grilled_chicken_meal', R), I('Hummus', 'hummus', R)], { check: true }),
+  P('lhe4-habibi', 'Habibi Restaurant', 'Lahore', 'Fortress Stadium', LOVIN, [
+    I('Kabuli pulao', 'kabuli_pulao', R), I('Chicken handi', 'chicken_handi', R), I('Chapli kebab', 'chapli_kebab', R), I('Naan', 'naan', R)], { check: true }),
+  P('lhe4-gujis-steakhouse', "Guji's Steakhouse", 'Lahore', 'Fortress Stadium', LOVIN, [
+    I('Steak', 'steak', R), I('Beef burger', 'beef_burger', R), I('Mashed potatoes', 'mashed_potatoes', R), I('Creamy pasta', 'creamy_pasta', R)], { check: true }),
+  P('lhe4-covo-pc', 'Covo (Pearl Continental)', 'Lahore', 'Mall Road', LOVIN, [
+    I('Pizza (slice)', 'pizza_slice', R), I('Risotto', 'risotto', R), I('Lasagna', 'lasagna', R), I('Tiramisu', 'tiramisu', R)], { check: true }),
+  P('lhe4-lakhnavi-avari', 'The Lakhnavi (Avari Lahore)', 'Lahore', 'Mall Road', LOVIN, [
+    I('Mutton qorma', 'mutton_qorma', R), I('Gola kebab', 'gola_kebab', R), I('Dampukht', 'dampukht', R), I('Sheermal', 'sheermal', R),
+    I('Mutton biryani', 'mutton_biryani', R)], { check: true }),
+  P('lhe4-koyla', 'Koyla', 'Lahore', 'Mall Road', LOVIN, [
+    I('Mixed BBQ', 'mixed_grill', R), I('Chicken tikka', 'chicken_tikka', R), I('Mutton karahi', 'mutton_karahi', R), I('Naan', 'naan', R)], { check: true }),
+  P('lhe4-nadeems-buffet', "Nadeem's Buffet", 'Lahore', 'Qaddafi Stadium', 'https://www.lamudi.pk/blog/8-best-buffets-in-lahore-prices-timings-more-2023/', [
+    I('Buffet: chicken karahi', 'chicken_karahi', R), I('Buffet: BBQ tikka', 'chicken_tikka', R), I('Buffet: fried fish', 'fried_fish', R),
+    I('Buffet: biryani', 'chicken_biryani', R), I('Buffet: chow mein', 'chow_mein', R)], { check: true }),
+  P('lhe4-mattam-makkah', 'Mattam Makkah Restaurant', 'Lahore', 'Qaddafi Stadium', LOVIN, [
+    I('Chicken mandi', 'chicken_mandi', R), I('Chicken karahi', 'chicken_karahi', R), I('Mixed grill', 'mixed_grill', R)], { check: true }),
+  P('lhe4-al-nafoura', 'Al Nafoura Restaurant', 'Lahore', 'Garden Town / Johar Town', LOVIN, [
+    I('Shish tawook', 'shish_tawook', R), I('Hummus', 'hummus', R), I('Chicken shawarma', 'shawarma', R), I('Cheese lava burger', 'beef_burger', R)], { check: true }),
 ];

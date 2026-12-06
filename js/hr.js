@@ -39,6 +39,15 @@ export function hrvReading(rawRR, { minBeats = 40, maxArtefacts = 0.1 } = {}) {
 // Without a flash (iPhone browsers can't switch it on) room light through a fingertip is dim, so the brightness bar is low.
 export function fingerOn({ r, g, b }) { return r > 20 && r > 1.3 * g && r > 1.3 * b; }
 
+// What to fix when no fingertip is seen, judged from the picture's average colour. torch: the flash is on.
+// "Too bright" is the burnt-out picture QK's iPhone gave when exposure had been frozen before the finger arrived.
+export function noFingerTip({ r, g, b }, torch) {
+  const cover = torch ? 'the lens and the flash next to it' : 'the whole lens';
+  if (r < 20) return torch ? `Too dark: the flash isn't reaching your fingertip. Cover ${cover} with one fingertip.` : 'Too dark. Face a bright lamp or window so light shines through your fingertip.';
+  if (r > 230 && g > 0.77 * r) return `Too bright to see your pulse. Keep ${cover} covered, press gently and hold still while the camera adjusts.`;
+  return `No fingertip found. Cover ${cover} with the pad of one finger.`;
+}
+
 function movAvg(x, w) {
   const out = new Float64Array(x.length), h = w >> 1; let s = 0, lo = 0, hi = -1;
   for (let i = 0; i < x.length; i++) {
@@ -111,9 +120,18 @@ export function ppgHeartRate(samples, { fs = frameRate(samples), minBeats = 8 } 
 
 // HRV estimate from a 60-second fingertip recording. Stricter than heart rate: one wrong beat distorts RMSSD.
 // Phone-camera HRV tracks ECG closely but reads high, so it is shown only against the person's own baseline.
-export function ppgHrv(samples, opts) {
+// HRV needs 60 frames a second or more (audit B8). A beat can only be timed to the nearest frame: at 30 fps that is
+// up to 33 ms, the same size as resting HRV itself, so 30 fps adds false variability (a true 8.3 ms read 10.6 ms in
+// tests; 9.8 ms at 60 fps). The rate is MEASURED from the samples, not taken from what the camera claimed. Below it,
+// heart rate is still given (it averages many beats, so frame timing cancels out) and HRV is refused with a reason.
+export const HRV_MIN_FPS = 55; // a 60 fps camera that drops the odd frame still counts
+export const measuredRate = samples => (samples.length < 2 ? 0 : (samples.length - 1) / (samples.at(-1).t - samples[0].t));
+export function ppgHrv(samples, opts = {}) {
   const r = ppgHeartRate(samples, opts);
   if (!r.ok) return r;
+  const fps = measuredRate(samples);
+  if (fps < HRV_MIN_FPS && !opts.allowLowFps) return { ok: false, lowFps: true, bpm: r.bpm, fps: Math.round(fps),
+    reason: `Heart rate ${r.bpm} bpm. HRV needs the camera at 60 frames a second, and it ran at ${Math.round(fps)} here, which would make HRV read too high. Heart rate is fine at this speed.` };
   const h = hrvReading(r.rr, { minBeats: 40, maxArtefacts: 0.1 });
   if (!h.ok) return h;
   if (r.quality < 0.9) return { ok: false, reason: 'The signal wasn\'t steady enough for HRV. Rest your hand on a table and try again.' };
@@ -194,10 +212,11 @@ export function signalQuality(samples, ch = 'r') {
   const jumps = vals.slice(1).map((v, i) => Math.abs(v - vals[i]));
   const swing = (Math.max(...vals) - Math.min(...vals)) / Math.max(1, m);
   if (swing > 0.15 || Math.max(...jumps) > 0.06 * m) return { level: 'noisy', tip: 'Hold still: rest your hand on something.' };
+  // Too faint first: with no real pulse, random noise alone produced a "good" verdict about 15% of the time
+  // (found 2026-12-04). The final reading was never fooled; this was the live tip only.
+  if (swing < 0.004) return { level: 'weak', tip: 'Pulse too faint. Press a little lighter, or move closer to a light.' };
   const r = ppgHeartRate(win, { minBeats: 3 });
-  if (!r.ok) return swing < 0.004
-    ? { level: 'weak', tip: 'Pulse too faint. Press a little lighter, or move closer to a light.' }
-    : { level: 'weak', tip: 'Pulse unclear. Keep your fingertip flat over the camera.' };
+  if (!r.ok) return { level: 'weak', tip: 'Pulse unclear. Keep your fingertip flat over the camera.' };
   return { level: 'good', tip: 'Good signal. Keep still…', bpm: r.bpm };
 }
 

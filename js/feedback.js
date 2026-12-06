@@ -10,22 +10,43 @@
 //  4. Self-controlled feedback (Chiviacowsky & Wulf 2002): the lifter can tap the coach to ask
 //     "how was that?" — learners who choose when to get feedback retain skills better.
 //  5. Fatigue/tempo from velocity loss — stop the set on quality, not just a rep number.
+//
+// When to speak (product owner, 2026-11-30, after a real set: "I was doing it properly and it kept saying it… give
+// cues when the person is doing it wrong"). A phone camera can misread a single rep, so a fault is spoken only when:
+//   - it showed on 2 reps in a row (a safety fault, priority 1, on the first),
+//   - the same cue wasn't given in the last 3 reps, and
+//   - it has been said fewer than 3 times this set (after that it stays on screen only).
+// Clean reps get a count, and praise now and then. Nothing else.
+// Quiet coach (QK, 2026-11-30: "a coach only points out when you do something wrong"): with countAloud false, clean
+// reps are silent (the count is on screen), a fixed fault gets a short "that's it", and only corrections are spoken.
 import { countWord, praise } from './coach.js';
+export const GAP_REPS = 3, MAX_PER_SET = 3;
 
 export class FeedbackCoach {
-  constructor() {
+  constructor({ countAloud = true } = {}) {
+    this.countAloud = countAloud;
     this.cuedCount = {}; this.lastCuedRep = {}; this.streak = {}; this.awaitingFix = null;
     this.saidFatigue = 0; this.fastEcc = 0; this.lastSummary = null;
-    this.liveTimes = {};
+    this.liveTimes = {}; this.reps = 0;
+  }
+
+  /** May this fault be spoken now? mid: called mid-rep (the streak doesn't include this rep yet). */
+  mayCue(f, mid) {
+    const seen = (this.streak[f.id] || 0) + (mid ? 1 : 0);
+    if (f.priority !== 1 && seen < 2) return false;
+    if ((this.cuedCount[f.id] || 0) >= MAX_PER_SET) return false;
+    const last = this.lastCuedRep[f.id];
+    return last == null || this.reps - last >= GAP_REPS;
   }
 
   /**
    * A fault seen mid-rep. Said immediately, interrupting whatever QK is saying, like a coach
-   * standing next to you. The first two times use the full cue; after that QK uses the short
-   * coach's shout ("Knees out!"), because the lifter already knows what it means and a short cue
-   * lands before the rep is over.
+   * standing next to you, but only when mayCue() allows it. The first two times use the full cue;
+   * after that QK uses the short shout ("Knees out!").
    */
-  onLive(f) {
+  onLive(f, mid = true) {
+    if (!this.mayCue(f, mid)) return null;
+    this.lastCuedRep[f.id] = this.reps;
     const n = this.liveTimes[f.id] = (this.liveTimes[f.id] || 0) + 1;
     this.cuedCount[f.id] = (this.cuedCount[f.id] || 0) + 1;
     this.awaitingFix = f; this.lastSummary = f.cue;
@@ -36,6 +57,7 @@ export class FeedbackCoach {
   // Returns { text, id, priority } or null.
   onRep(ev) {
     const { reps, tempo, vl } = ev;
+    this.reps = reps;
     // Faults already called out live during this rep aren't repeated at the end of it.
     const faults = ev.faults.filter(f => !(ev.live || []).includes(f.id));
     // Track consecutive occurrences per fault.
@@ -47,7 +69,7 @@ export class FeedbackCoach {
     if (this.awaitingFix && !ids.has(this.awaitingFix.id)) {
       const r = this.awaitingFix; this.awaitingFix = null;
       this.lastSummary = r.yes;
-      return { text: `${countWord(reps)}. ${r.yes}`, id: `yes_${r.id}`, priority: 'high' };
+      return { text: this.countAloud ? `${countWord(reps)}. ${r.yes}` : r.yes, id: `yes_${r.id}`, priority: 'high' };
     }
 
     // 5. Fatigue first: velocity loss over ~40% = grinding reps, where form breaks down.
@@ -55,14 +77,15 @@ export class FeedbackCoach {
       this.saidFatigue = 2;
       return { text: 'Your reps have slowed right down. That\'s a great place to end the set. Quality over quantity.', id: 'vl40', priority: 'high' };
     }
-    if (vl >= 0.25 && this.saidFatigue < 1) {
+    if (vl >= 0.25 && this.saidFatigue < 1 && this.countAloud) {
       this.saidFatigue = 1;
       return { text: `${countWord(reps)}. It\'s getting hard now. Two more strong reps.`, id: 'vl25', priority: 'high' };
     }
 
-    // 1. Coach-style: every faulty rep gets corrected straight away, highest priority first
-    //    (full cue the first two times, then the short shout).
-    if (faults.length) return this.onLive(faults[0]);
+    // 1. A fault seen on two reps in a row (safety: one) is corrected, highest priority first. A one-off is left
+    //    alone: it may be the camera, not the lifter.
+    const sayFault = faults.find(f => this.mayCue(f, false));
+    if (sayFault) return this.onLive(sayFault, false);
 
     // Tempo: a dropped eccentric (<0.6 s) twice running loses control and time under tension.
     if (tempo && tempo.ecc > 0 && tempo.ecc < 0.6) {
@@ -71,13 +94,21 @@ export class FeedbackCoach {
 
     if (!ev.faults.length) {
       this.lastSummary = 'That rep was clean.';
+      if (!this.countAloud) return null;
       // Plain counts carry an id (n1…n20) so QK's own recorded voice is used when it exists.
       return reps % 3 === 0 ? { text: `${countWord(reps)}. ${praise()}`, priority: 'low' } : { text: countWord(reps), id: reps <= 20 ? `n${reps}` : undefined, priority: 'low' };
     }
-    return { text: countWord(reps), id: reps <= 20 ? `n${reps}` : undefined, priority: 'low' };
+    return this.countAloud ? { text: countWord(reps), id: reps <= 20 ? `n${reps}` : undefined, priority: 'low' } : null;
   }
 
-  onContinuousFault(f) { return this.onLive(f); }
+  // A hold (plank, wall sit) has no reps, so "seen on two reps in a row" can never happen: a fault held for ~0.3 s is
+  // said straight away, still at most once every 3 cues and 3 times a set.
+  // Faults watched all the time (body swing, elbows drifting) never appear in a rep's own faults, so "two reps in a
+  // row" never built up and they were never said (found 2026-11-30). Now: said the second time they show in a set.
+  onContinuousFault(f, hold = false) {
+    const n = (this.contSeen ||= {})[f.id] = (this.contSeen[f.id] || 0) + 1;
+    return this.onLive(hold || n >= 2 || f.priority === 1 ? { ...f, priority: 1 } : f);
+  }
 
   // 4. Learner asked for feedback.
   onRequest() {

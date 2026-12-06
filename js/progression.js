@@ -54,6 +54,12 @@ export function roundLoad(kg, cls, unit = 'kg', micro = false) {
   return fromUnit(Math.max(g, Math.round(toUnit(kg, unit) / g) * g), unit);
 }
 
+/** Like roundLoad, but never above the target: % of max targets round down to the plates. */
+export function floorLoad(kg, cls, unit = 'kg', micro = false) {
+  const g = micro && cls?.startsWith('big') ? MICRO[unit].grain : GRAIN[unit][cls?.startsWith('big') ? 'bar' : 'other'];
+  return fromUnit(Math.max(g, Math.floor(toUnit(kg, unit) / g + 1e-9) * g), unit);
+}
+
 // Rep targets.
 export const WAVE = { heavy: { reps: 5, sets: 4, f: 1.1 }, medium: { reps: 8, sets: 3, f: 1 }, light: { reps: 12, sets: 3, f: 0.85 } };
 const ORDER = ['heavy', 'medium', 'light'];
@@ -70,7 +76,7 @@ const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getM
 export function sessionsOf(sets, ex) {
   const days = new Map();
   for (const s of sets) {
-    if (s.ex !== ex || s.demo || s.guided || !(s.kg > 0) || !s.reps) continue;
+    if (s.ex !== ex || s.demo || s.guided || s.type === 'W' || !(s.kg > 0) || !s.reps) continue;
     const k = dayKey(s.at); if (!days.has(k)) days.set(k, []); days.get(k).push(s);
   }
   return [...days.values()];
@@ -83,8 +89,9 @@ export function judge(day, target) {
   const tReps = target?.reps ?? day[0].target ?? LINEAR.reps;
   const clean = work.reduce((a, s) => a + Math.min(s.good ?? s.reps, s.reps), 0) / (reps.reduce((a, b) => a + b, 0) || 1);
   const slow = Math.max(0, ...work.map(s => s.vl || 0));
-  // Logged by hand: two sets with nothing left ("Max") count as a grind, like slow bar speed on camera.
-  const maxed = work.filter(s => s.rir === 0).length >= 2;
+  // Logged by hand: two sets with nothing left ("Max") count as a grind, like slow bar speed on camera. Since
+  // 2026-12-04 the set list asks only after a lift's first and last set, so "Max" on the last set counts too.
+  const maxed = work.filter(s => s.rir === 0).length >= 2 || work[work.length - 1]?.rir === 0;
   return { kg, reps, tReps, hit: reps.length > 0 && Math.min(...reps) >= tReps, clean, grind: slow >= GRIND || maxed, cleanOk: clean >= CLEAN_OK, best: Math.max(...reps), worst: Math.min(...reps), sets: work.length };
 }
 
@@ -138,6 +145,18 @@ export function nextFor(item, sets, o = {}) {
   }
   let kg = round(day ? base * WAVE[day].f : base);
   if (o.light) { kg = round(day ? (j.kg / (lastDay ? WAVE[lastDay].f : 1)) * WAVE[day].f : j.kg); nSets = Math.max(1, Math.round(nSets * 2 / 3)); why = 'Light week: same weight, fewer sets, so you recover and come back stronger.'; action = 'light'; }
+  // Strength programmes: a weekly wave in % of the estimated max (o.pct, e.g. 0.75 → 0.825 → 0.9, then a deload),
+  // for the barbell lifts with a fixed rep target. Capped so the target reps still leave a rep in the tank, because
+  // the estimate comes from a formula, not a tested max. (QK, 2026-12-04)
+  if (o.pct && !dbl && !day && cls.startsWith('big')) {
+    const best = bestE1(days.slice(-3));
+    if (best) {
+      const cap = best / (1 + (reps + 1) / 30), want = best * o.pct;
+      kg = floorLoad(Math.min(want, cap), cls, unit, o.micro); base = kg;
+      why = `${o.light ? 'Deload week: fewer sets, ' : `Week ${o.week || 1}: `}about ${Math.round(o.pct * 100)}% of your estimated max (${fmtW(round(best), unit)})${cap < want ? `, kept so ${reps} reps leave one in the tank` : ''}.`;
+      if (!o.light) action = 'pct';
+    }
+  }
   return { kg, base: round(base), reps, sets: nSets, day, mode: dbl ? 'reps' : mode, action, why, cls };
 }
 
@@ -157,6 +176,8 @@ export function lightWeekDue(sets, { now = Date.now(), lastLight = 0, resets = [
 
 /** Estimated 1-rep max (Epley), trusted up to 12 reps. */
 export const e1rm = (kg, reps) => (kg > 0 && reps > 0 && reps <= 12 ? kg * (1 + reps / 30) : null);
+/** Best estimated max over some sessions, counting the reps left in the tank when the lifter rated a set (capped at 12). */
+export const bestE1 = days => Math.max(0, ...days.flat().map(x => e1rm(x.kg, Math.min(12, (x.reps || 0) + (x.rir == null || x.rir === 2.5 ? 0 : Math.min(4, x.rir)))) || 0)) || null;
 
 /**
  * Strength over time for one exercise.
@@ -166,7 +187,7 @@ export const e1rm = (kg, reps) => (kg > 0 && reps > 0 && reps <= 12 ? kg * (1 + 
 export function strengthSeries(sets, ex, range = '3M', now = Date.now()) {
   const DAY = 864e5, span = { '1M': 31, '3M': 92, '1Y': 366, ALL: 1e6 }[range] * DAY;
   const bucket = range === '1M' ? t => dayKey(t) : range === '3M' ? t => Math.floor((t - 4 * DAY) / (7 * DAY)) : t => { const d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); };
-  const rows = sets.filter(s => s.ex === ex && !s.demo && !s.guided && s.kg > 0 && s.reps).sort((a, b) => a.at - b.at);
+  const rows = sets.filter(s => s.ex === ex && !s.demo && !s.guided && s.type !== 'W' && s.kg > 0 && s.reps).sort((a, b) => a.at - b.at);
   const map = new Map();
   for (const s of rows) {
     if (s.at < now - span) continue;

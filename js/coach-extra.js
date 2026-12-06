@@ -1,4 +1,6 @@
 // Coach dashboard extras: broadcast a notification to everyone (or a group), and the leaderboard with monthly prizes.
+import { listen, listening, stopListening, canListen } from './listen.js';
+import { hindiToRoman } from './translit.js';
 import { AUDIENCES, AWAY, awayText, audienceOf, BROADCAST_TEMPLATES, BROADCAST_MAX, fill } from './dash.js';
 import { weekKey, monthTotals, ranked, displayName, monthOfWeek } from './leaderboard.js';
 import { accuracy, needsTuning } from './accuracy.js';
@@ -38,6 +40,8 @@ export function initCoachExtra(x) {
     if (w) award(w.dataset.award, +w.dataset.place);
   });
   ['#bcTitle', '#bcBody'].forEach(id => $(id).addEventListener('input', preview));
+  // Voice notes (speak → text → check → send): the mic buttons beside the broadcast box and the client message box.
+  document.addEventListener('click', e => { const b = e.target.closest('[data-dictate]'); if (b) dictate(b); });
   $('#bcSend').onclick = send;
   $('#cbSavePrizes').onclick = savePrizes;
 }
@@ -45,7 +49,7 @@ export function initCoachExtra(x) {
 /* ---------- Broadcast ---------- */
 // Everyone matching the chosen group (with how long they've been away); targets() = the ones still ticked.
 function listed() {
-  const { state } = X, P = state.raw?.profiles || [], clients = P.map(p => ({ id: p.id, name: p.name }));
+  const { state } = X, P = state.raw?.profiles || [], clients = P.map(p => ({ id: p.id, name: p.name, sex: p.sex || null, area: p.area || null }));
   const day = d => (d ? Date.parse(d) : 0);
   // Last training: sets from the last 70 days, else the profile's last_train (covers people away for months).
   const lastTrain = new Map(P.map(p => [p.id, day(p.last_train)]).filter(([, t]) => t));
@@ -144,4 +148,24 @@ async function award(clientId, place) {
     board.rewards = [...board.rewards.filter(r => r.client_id !== clientId), row];
     X.toast(`Recorded. Their app will celebrate ${medal(place)}${prize ? ` and show "${prize}"` : ''}.`); renderBoard();
   } catch (e) { X.toast(`Not recorded: ${e.message}`); }
+}
+
+/* ---------- Voice notes: the coach speaks, the phone writes it into the box, the coach checks it and sends ---------- */
+const DICT_LANGS = [['en-IN', 'English'], ['ur-PK', 'Urdu · اردو'], ['ar-AE', 'Arabic · العربية']];
+export const dictateHTML = target => `<span class="dictate"><button type="button" class="ghost dictate-btn" data-dictate="${target}" aria-label="Speak your message">🎤 Speak</button><select class="dictate-lang" data-dictlang aria-label="Language you will speak">${DICT_LANGS.map(([v, l]) => `<option value="${v}" ${v === (localStorage.getItem('qk_dict_lang') || 'en-IN') ? 'selected' : ''}>${l}</option>`).join('')}</select></span>`;
+// The iPhone's own recogniser in the app (js/listen.js); the old web one never started inside the app.
+function dictate(btn) {
+  const box = document.querySelector(btn.dataset.dictate);
+  if (!box) return;
+  if (!canListen()) return X.toast('Voice typing isn\'t available in this browser. Tap the 🎤 on your keyboard instead.');
+  if (listening() && btn.classList.contains('listening')) { stopListening(); return; }
+  const lang = btn.parentElement.querySelector('[data-dictlang]')?.value || 'en-IN'; try { localStorage.setItem('qk_dict_lang', lang); } catch {}
+  const before = box.value.trim(), max = +box.getAttribute('maxlength') || 500;
+  btn.classList.add('listening'); btn.textContent = '■ Stop';
+  listen({
+    lang, pauseMs: 3000,
+    onText: text => { box.value = [before, hindiToRoman(text)].filter(Boolean).join(' ').slice(0, max); box.dispatchEvent(new Event('input', { bubbles: true })); },
+    onError: code => X.toast(/not-allowed/.test(code) ? 'Allow the microphone to speak your message.' : 'Couldn\'t hear that. Try again, or type it.'),
+    onEnd: () => { btn.classList.remove('listening'); btn.textContent = '🎤 Speak'; box.focus(); X.toast('Check the text, then send.'); },
+  });
 }

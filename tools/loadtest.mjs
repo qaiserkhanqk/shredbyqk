@@ -70,7 +70,7 @@ clearInterval(tick);
 const secs = (Date.now() - start) / 1000;
 const report = { mode, url, users, peakActive: peak, seconds: Math.round(secs), requests: done, perSecond: Math.round(done / secs * 10) / 10,
   errors, errorRate: done ? Math.round(errors / done * 1000) / 10 + '%' : '0%', retriedAfterBusy: retried, statusCodes: codes,
-  latencyMs: { p50: Math.round(pct(lat, 50)), p95: Math.round(pct(lat, 95)), p99: Math.round(pct(lat, 99)), max: Math.round(Math.max(0, ...lat)) } };
+  latencyMs: { p50: Math.round(pct(lat, 50)), p95: Math.round(pct(lat, 95)), p99: Math.round(pct(lat, 99)), max: Math.round(lat.reduce((m, x) => (x > m ? x : m), 0)) /* no spread: 100k+ samples overflow the stack */ } };
 console.log('\n' + JSON.stringify(report, null, 2));
 if (args.out) fs.writeFileSync(args.out, JSON.stringify(report, null, 2));
 process.exit(errors / Math.max(1, done) > (+args['max-error'] || 0.01) ? 1 : 0);
