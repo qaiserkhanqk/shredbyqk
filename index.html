@@ -41,6 +41,8 @@
     </div>
     <!-- Muhammad's first-day tour (guideCard in js/app.js), first under the greeting until it's finished (UX sweep #26). -->
     <div id="guideSlot"></div>
+    <!-- A-to-Z #4 (2026-12-06): first open of a new week, last week in 3 numbers and one thing for this week (showWeekMoment). -->
+    <div class="card stack" id="weekMoment" hidden></div>
     <!-- Daily name of Allah (js/dailyname.js, renderFaithCard in js/app.js): one self-contained slot. -->
     <div class="card faith-card" id="faithCard" hidden></div>
     <!-- Ramadan worship pinned from Mind (js/ramadanworship.js, renderRamadanHome in js/app.js): empty unless the person pins a card. -->
@@ -57,9 +59,13 @@
       <div id="readyBand" hidden></div>
       <button type="button" class="linkbtn" id="morningCheck">Add more detail</button>
     </div>
+    <!-- A-to-Z #5 (2026-12-06): Connect Apple Health in the first 3 days, so the 14-day "normal" starts on day 1 (js/health-ui.js). -->
+    <div class="card stack" id="healthNudge" hidden></div>
     <!-- Home is about the person (QK, 2026-12-04): greeting, scores, how you feel, posture until it's done, then one line
          about today's training. The full workout card lives in Training. -->
     <button type="button" class="card b-card home-workout" id="homeWorkout" data-tabgo="train"><span><span class="eyebrow" id="hwEyebrow">Today</span><b id="hwTitle"></b><span class="muted small" id="hwSub"></span></span><span class="b-chev">›</span></button>
+    <!-- A-to-Z #1 (2026-12-06): one tap from Home to the first set on a training day, under the training line. -->
+    <button type="button" class="cta hw-start" id="hwStart" hidden>Start today's workout</button>
     <!-- One line about food (UX sweep #25): calories left today, a tap opens Nutrition. -->
     <button type="button" class="card b-card home-workout" id="homeFood" data-tabgo="food"><span><span class="eyebrow">Nutrition</span><b id="hfTitle"></b><span class="muted small" id="hfSub"></span></span><span class="chev" aria-hidden="true">›</span></button>
     <!-- Habits QK assigned (js/habits-ui.js): a small tick list for today; hidden until QK sets some. -->
@@ -72,6 +78,8 @@
 
     <div class="card mem-card" id="memCard" hidden></div>
 
+    <!-- A-to-Z #8: after the first workout, offer a backup file once (offerBackup). -->
+    <div class="card stack" id="backupNudge" hidden></div>
     <div class="stack" id="lifeCards" style="gap:10px"></div>
     <div class="quick" role="group" aria-label="Quick tools">
       <button type="button" class="quick-btn" id="snapMeal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Snap meal</button>
@@ -894,6 +902,15 @@
         </div>
       </div>
     </details>
+    <!-- A-to-Z #8 (2026-12-06): one place to wipe everything this app keeps on the phone, with a typed confirm. -->
+    <details class="card" id="wipeCard">
+      <summary>Delete all my data</summary>
+      <div class="stack" style="margin-top:14px">
+        <p class="muted small" style="margin:0">Deletes everything Shred keeps on this phone: workouts, food, check-ins, rehab, cycle data, photos and settings. It can't be undone, so save a backup file first if you might want it back. Workouts saved to Apple Health, calendar reminders and backup files you saved aren't removed; delete those where they are. Data you already sent to a coach stays with them, so ask them to delete it.</p>
+        <label class="field">Type DELETE to confirm<input id="wipeConfirm" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+        <button class="ghost danger" type="button" id="wipeBtn" disabled>Delete everything on this phone</button>
+      </div>
+    </details>
 
     <details class="card" id="diagCard">
       <summary>App health &amp; diagnostics</summary>
@@ -1256,7 +1273,7 @@
     <details class="ob-know" id="obKnowWrap" hidden><summary>I know my numbers <span class="muted small">(optional)</span></summary>
       <p class="muted small" style="margin:6px 0">Your usual weight and reps on the big lifts. The app fills in day 1 from these. Leave it and the app finds your weights with a light first set.</p>
       <div class="stack" id="obKnow"></div></details>
-    <label class="field" style="width:100%;text-align:left">Email, to save your plan<input id="welcomeEmail" type="email" inputmode="email" placeholder="you@example.com" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
+    <label class="field" style="width:100%;text-align:left">Email (optional). Kept on this phone only for now.<input id="welcomeEmail" type="email" inputmode="email" placeholder="you@example.com" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
     <p class="err small" id="welcomeErr" role="alert" hidden></p>
     <button class="cta" type="button" id="obDone">Start</button>
     <button class="linkbtn" type="button" id="obSkip">Skip for now</button>

@@ -216,7 +216,14 @@ export const ISB_PLACES = [
     I('Garlic chicken', 'manchurian', R), I('Korean chicken', 'manchurian', R), I('Beef chilli dry', 'chilli_chicken', R),
     I('Garlic rice', 'egg_fried_rice', R), I('Chow mein', 'chow_mein', R)]),
   P('isb-sumo', 'Sumo Sushi', 'Islamabad', '4th floor, Agha Khan Rd, F-6 Markaz', W(3030035), [
-    I('Maki roll (8 pcs)', 'sushi_roll'), I('Tempura maki roll', 'sushi_roll', { servings: 1.3 }), I('Nigiri (6 pcs)', 'sushi_roll', { servings: 0.9 })]),
+    I('Maki roll (8 pcs)', 'sushi_roll'), I('Tempura maki roll', 'sushi_roll', { servings: 1.3 }), I('Nigiri (6 pcs)', 'sushi_roll', { servings: 0.9 }),
+    // Dishes below are from Sumo's own menu (sumo.pk/menu, checked Dec 2026).
+    I('Dragon roll (8 pcs)', 'sushi_roll', { ...R, servings: 1.2 }), I('California roll (8 pcs)', 'sushi_roll', R),
+    I('Sashimi platter (8 pcs)', 'sushi_roll', { ...R, servings: 0.8 }), I('Chicken gyoza', 'dumplings', R),
+    I('Prawn tempura (5 pcs)', 'prawn_tempura', { ...R, servings: 2.5 }), I('Rock shrimp', 'dynamite_shrimp', R),
+    I('Miso soup', 'miso_soup', R), I('Teriyaki chicken with butter rice', 'teriyaki_chicken_rice', R),
+    I('Teriyaki salmon', 'grilled_fish', R), I('Shrimp udon', 'ramen', R),
+    I('Dark chocolate fondant', 'lava_cake', R), I('Passionfruit cheesecake', 'cheesecake', R)]),
   P('isb-suki-sushi', 'Suki Sushi', 'Islamabad', 'Abbasi Market F-8/3; Diplomatic Enclave; F-10 Markaz', W(2971937), [
     I('Mix sushi platter', 'sushi_roll', { servings: 1.5 }), I('Tempura maki', 'sushi_roll', { servings: 1.3 }),
     I('Hot-plate beef / chicken (teppanyaki)', 'teriyaki_chicken_rice', R), I('Soup', 'corn_soup', R)]),

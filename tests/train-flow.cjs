@@ -80,7 +80,10 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // How each muscle felt (QK, 2026-12-05): one row per main muscle trained; answers set next time's sets.
   const mrows = await p.$$eval('#done .mf-row > span', els => els.map(e => e.textContent));
   check('…it asks how each main muscle felt (one tap each)', mrows.length >= 1 && mrows.length <= 4, mrows.join());
-  await p.$eval('#done .mf-rows', e => e.scrollIntoView({ block: 'center' })); await shot('muscle-feel');
+  // A-to-Z #6 (2026-12-06): the overall Too easy / Just right / Too hard row is always on the finish screen; the
+  // per-muscle question sits under it in an optional fold.
+  check('…the overall rating is one visible row; each muscle is an optional fold', await vis('#done #feelSeg [data-feelr="right"]') && !!(await p.$('#done details.mf')) && !(await p.$eval('#done details.mf', d => d.open)));
+  await p.$eval('#done details.mf', d => { d.open = true; d.scrollIntoView({ block: 'center' }); }); await shot('muscle-feel');
   await p.click('#done .mf-row:first-child [data-v="1"]'); await p.waitForTimeout(200);
   const mf1 = (await S()).muscleFeel || [];
   check('…"Easy" on a muscle is saved and says +1 set next time', mf1.length === 1 && mf1[0].v === 1 && mf1[0].muscle === mrows[0] && /\+1 set/.test(await text('#toast')), JSON.stringify(mf1) + ' ' + await text('#toast'));

@@ -57,7 +57,8 @@ import { TrackHUD } from './hud.js';
 import * as rewards from './rewards.js';
 import * as prog from './progression.js';
 import * as brief from './brief.js';
-import { icsFor, dueToday } from './reminders.js';
+import { icsFor, dueToday, upcomingTraining, missesInRow, noReminderTime, TRAIN_ID_BASE, TRAIN_MAX } from './reminders.js';
+import { notifyLevel } from './signals.js';
 import * as refresh from './refresh.js';
 import { CLOUD, cloudOn } from './cloud-config.js';
 import * as classes from './classes.js';
@@ -80,7 +81,6 @@ import * as learnMod from './learn.js';
 import * as mindMod from './mind.js';
 import { GAMES as BRAIN_GAMES, LAB as BRAIN_LAB, speedProgram } from './brain.js';
 import * as LNX from './localnotify.js';
-import { notifyLevel } from './signals.js';
 import { initReader, renderReader, leaveReader, openReaderAt } from './reader.js';
 import * as dailyName from './dailyname.js';
 import * as worship from './ramadanworship.js';
@@ -93,6 +93,7 @@ import { initHabits } from './habits-ui.js';
 import { initDone, showDone, updateBurn } from './done-ui.js';
 import * as walkMod from './walk-rewards.js';
 import { initReport, renderReport, weeklyTick } from './report-ui.js';
+import { buildReport, lastWeekStart, mondayMoment, nextMondayMorning } from './report.js';
 import { initLab, renderLab } from './lab-ui.js';
 import * as volume from './volume.js';
 import * as mind from './mind.js';
@@ -151,9 +152,11 @@ renderScenBanner(); // a loaded scenario says so from the first frame (js/scenar
     else if (!on || on.id !== id || +on.week !== week) scen.loadScenario({ id, week, title: q.get('title') || id }, { reload: () => location.replace(location.pathname + '?scenario=' + encodeURIComponent(id) + '&week=' + week) }).catch(e => console.warn('scenario', e));
   } }
 S.gaits ||= [];
-let persistAsked = false;
+let persistAsked = false, wiping = false, trainSyncT = 0;
 const persist = () => {
+  if (wiping) return; // "Delete all my data" is running: nothing may be written back
   store.save(S);
+  clearTimeout(trainSyncT); trainSyncT = setTimeout(() => syncTrainReminders(), 400); // plan, time or a session may have changed
   // Ask once for storage the browser won't clear on its own (Safari can wipe site data after 7 days unused).
   if (!persistAsked) { persistAsked = true; navigator.storage?.persist?.().catch(() => {}); }
 };
@@ -215,7 +218,38 @@ function doneFacts() {
 initReport({ S, persist: () => persist(), lib: LIB, say: (t, o) => say(t, o) });
 initLab({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), cloud: () => cloud });
 $('#labDemo').onclick = async () => { const { demoVideos4 } = await import('./lab-demo.js'); if (!$('#labName').value) $('#labName').value = 'Demo athlete'; window.__qkLab.analyse(demoVideos4()); };
-setTimeout(() => { try { if (weeklyTick()) renderToday(); } catch (e) { console.warn('weekly report:', e); } }, 1200);
+setTimeout(() => { try { if (weeklyTick()) renderToday(); showWeekMoment(); scheduleWeekNote(); } catch (e) { console.warn('weekly report:', e); } }, 1200);
+// The Monday moment (A-to-Z #4): the first open of a new week shows last week in 3 numbers, its main win and one
+// thing for this week, once, then the full report is a tap away. Only once a report for that week was saved.
+function showWeekMoment() {
+  const el = $('#weekMoment'); if (!el) return;
+  const ws = lastWeekStart(), key = new Date(ws).toDateString(), P = (S.prog ||= {});
+  const hide = () => { el.hidden = true; el.innerHTML = ''; };
+  if (!S.profile?.name || P.weekMomentDone === key || !S.reports?.[volume.weekKey(ws)]) return hide(); // only once last week's report was saved
+  const r = buildReport(S, ws, { lib: LIB });
+  const m = mondayMoment(r);
+  el.innerHTML = `<span class="eyebrow">Your week</span><b>Last week in 3 numbers</b>
+    <div class="done-stats">${m.numbers.map(n => `<div><b class="num">${esc(n.value)}</b><span>${esc(n.label)}</span></div>`).join('')}</div>
+    ${m.win ? `<p class="rp-win" style="margin:0">✓ ${esc(m.win)}</p>` : ''}
+    <p style="margin:0"><span class="muted small">This week, one thing:</span> <b>${esc(m.focus)}</b></p>
+    <div class="btn-row"><button class="ghost" type="button" id="wmClose">Got it</button><button class="cta" type="button" id="wmFull">Full report</button></div>`;
+  el.hidden = false;
+  const done = () => { P.weekMomentDone = key; persist(); hide(); };
+  $('#wmFull').onclick = () => { done(); tab('report'); };
+  $('#wmClose').onclick = done;
+}
+// iPhone: a notification on Monday at 09:00 that last week's report is ready (only once the person has a plan).
+const WEEK_NOTE_ID = 7210;
+async function scheduleWeekNote() {
+  const LN = nativeLN(); if (!LN || wiping) return;
+  try {
+    await LN.cancel({ notifications: [{ id: WEEK_NOTE_ID }] });
+    // Only for someone who turned training reminders on and hasn't set notifications to off.
+    if (!S.profile?.name || !S.plan?.days?.length || !S.profile.remind || notifyLevel(S) === 'off') return;
+    if ((await LN.checkPermissions()).display !== 'granted') return;
+    await LN.schedule({ notifications: [{ id: WEEK_NOTE_ID, title: 'Your week in review is ready', body: 'Three numbers from last week and one thing for this week.', schedule: { at: new Date(nextMondayMorning()) }, extra: { url: './?tab=today' } }] });
+  } catch (e) { console.warn('week note', e); }
+}
 initFood({ S, persist: () => persist(), toast: m => toast(m), rehab: () => !!S.rehab?.active, onSteps: () => walkNews() });
 const recorder2 = new SessionRecorder();
 const bar = new BarTracker();
@@ -2256,6 +2290,13 @@ $('#remindCal').onclick = () => {
   toast('Open the file to add it to your calendar.');
 };
 $('#remindNotify').onclick = async () => {
+  const LN = nativeLN();
+  if (LN) { // iPhone: real notifications on training days, even with the app closed (A-to-Z #2)
+    const ok = await askNotifyPermission();
+    S.profile.remind = ok; (S.prog ||= {}).remindSince = Date.now(); persist();
+    await syncTrainReminders(true); renderRemindNote();
+    return toast(ok ? 'Done. You\'ll get a reminder 30 minutes before each training day.' : 'Notifications are off for Shred. Turn them on in Settings, or use the calendar reminders.');
+  }
   if (!('Notification' in window)) return toast('This phone doesn\'t support app notifications. Use the calendar reminders.');
   const p = await Notification.requestPermission();
   S.profile.remind = p === 'granted'; persist();
@@ -2277,7 +2318,41 @@ async function checkReminder() {
     (S.prog ||= {}).notifiedOn = new Date().toDateString(); persist();
   } catch {}
 }
-setInterval(checkReminder, 5 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReminder(); });
+// iPhone: keep the next 7 days of training-day notifications scheduled. After 2 planned days in a row with a
+// reminder and no training they stop (nudges fade and ignored ones annoy); the settings line says so and the button
+// turns them back on.
+const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
+const trainedDaySet = () => new Set([...S.sessions.filter(x => !x.demo), ...(S.checkins || [])].map(x => new Date(x.at).toDateString()));
+const trainMisses = () => missesInRow(S.plan, { trainedDays: trainedDaySet(), since: S.prog?.remindSince || Date.now() });
+let trainSig = null;
+async function syncTrainReminders(force = false) {
+  const LN = nativeLN(); if (!LN) return;
+  if (wiping) return;
+  const on = !!S.profile.remind && !!S.prog?.remindSince && notifyLevel(S) !== 'off';
+  const list = on ? upcomingTraining(S.plan, { trainedToday: trainedDaySet().has(new Date().toDateString()), misses: trainMisses() }) : [];
+  const sig = JSON.stringify(list);
+  if (!force && sig === trainSig) return;
+  try {
+    await LN.cancel({ notifications: Array.from({ length: TRAIN_MAX }, (_, i) => ({ id: TRAIN_ID_BASE + i })) });
+    if (list.length) {
+      if ((await LN.checkPermissions()).display !== 'granted') return; // try again next time: they may allow it in Settings
+      const name = S.profile.name ? `, ${S.profile.name}` : '';
+      await LN.schedule({ notifications: list.map(r => ({ id: r.id, title: `Training soon${name}`, body: 'Your weights are set. Open Shred and tap Start.', schedule: { at: new Date(r.at) }, extra: { url: './?start=today' } })) });
+    }
+    trainSig = sig; // only once done, so a failure or a missing permission is retried
+  } catch (e) { console.warn('training reminders', e); }
+}
+function renderRemindNote() {
+  const el = $('#remindNote'); if (!el || !nativeLN()) return;
+  const paused = S.profile.remind && S.prog?.remindSince && trainMisses() >= 2;
+  if (S.profile.remind && S.prog?.remindSince && noReminderTime(S.plan)) { el.textContent = `Your training time (${S.plan?.time || ''}) is in quiet hours (23:00–08:00), so there's no reminder before it. Pick a time from 08:30 to get one.`; return; }
+  el.textContent = paused ? 'Reminders paused after 2 training days in a row without a session. Change your days above, or tap "Remind me in the app" to turn them back on.'
+    : S.profile.remind && S.prog?.remindSince ? 'On: a reminder 30 minutes before each training day, even with the app closed. They pause after 2 missed days in a row.'
+    : 'Your calendar reminds you on training days, 30 minutes before. Or let the app send a reminder 30 minutes before each training day.';
+}
+setInterval(() => { checkReminder(); syncTrainReminders(); }, 5 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkReminder(); renderRemindNote(); } syncTrainReminders(); }); // also on hiding: the last change is scheduled before iOS suspends the app
+setTimeout(() => { syncTrainReminders(); renderRemindNote(); }, 1500);
+setTimeout(() => offerBackup(), 1500); document.addEventListener('visibilitychange', () => { if (!document.hidden) offerBackup(); });
 
 /* ---------- Monthly refresh: new month, same formula ---------- */
 const MONTH = 28 * 864e5;
@@ -3503,7 +3578,41 @@ $('#diagCard').addEventListener('toggle', () => { if ($('#diagCard').open) rende
 try { $('#precisionSel').value = localStorage.getItem('qk_precision') || ''; } catch {}
 $('#precisionSel').onchange = e => { try { e.target.value ? localStorage.setItem('qk_precision', e.target.value) : localStorage.removeItem('qk_precision'); } catch {} renderDiag(); toast('Tracking precision saved'); };
 $('#exportSession').onclick = () => { if (!recorder2.meta.kind) return toast('No session recorded yet.'); downloadJSON(`shred-session-${Date.now()}.json`, recorder2.toJSON()); };
-$('#backupBtn').onclick = () => downloadJSON(`shred-backup-${new Date().toISOString().slice(0, 10)}.json`, S);
+// Apple Health data stays out of the backup file (App Review 5.1.3: no HealthKit data in iCloud, and a saved file may
+// end up there). Health is the source of truth, so after a restore the app reads it again. Which types were asked for
+// is kept, so a restore doesn't ask again.
+const backupData = () => ({ ...S, health: S.health ? { asked: S.health.asked || {}, granted: S.health.granted ?? null } : undefined, outside: undefined, burns: (S.burns || []).filter(b => b.how !== 'watch') });
+$('#backupBtn').onclick = () => downloadJSON(`shred-backup-${new Date().toISOString().slice(0, 10)}.json`, backupData());
+// Delete all my data (A-to-Z #8): everything this app keeps on the phone, after typing DELETE. localStorage belongs to
+// this app's origin only; IndexedDB holds photos, skin checks, voice cues and the cycle's encrypted store.
+const APP_DBS = ['shred_photos', 'shred_skin', 'shred-studio', 'shred_cycle_keys'];
+$('#wipeConfirm').oninput = e => { $('#wipeBtn').disabled = e.target.value.trim().toUpperCase() !== 'DELETE'; };
+$('#wipeBtn').onclick = async () => {
+  if ($('#wipeConfirm').value.trim().toUpperCase() !== 'DELETE') return;
+  wiping = true; // first: no save and no reminder sync may run from here on
+  $('#wipeBtn').disabled = true; $('#wipeBtn').textContent = 'Deleting…';
+  let names = APP_DBS;
+  try { const all = await indexedDB.databases?.(); if (all?.length) names = [...new Set([...APP_DBS, ...all.map(d => d.name).filter(Boolean)])]; } catch {}
+  await Promise.all(names.map(n => new Promise(res => { try { const r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = () => res(); } catch { res(); } })));
+  try { localStorage.clear(); sessionStorage.clear(); } catch {}
+  try { await Promise.all((await caches.keys()).map(k => caches.delete(k))); } catch {} // shared meal images too
+  try { // last, so nothing scheduled during the deletes survives
+    const LN = nativeLN(); if (LN) { const p = await LN.getPending().catch(() => null); if (p?.notifications?.length) await LN.cancel({ notifications: p.notifications.map(n => ({ id: n.id })) }); }
+  } catch {}
+  location.replace(location.pathname);
+};
+// After the first finished workout: the history is only on this phone, so offer a backup file once (A-to-Z #8).
+function offerBackup() {
+  const el = $('#backupNudge'); if (!el) return;
+  const show = !S.prog?.backupOffered && !!S.profile?.name && S.sessions.some(x => !x.demo);
+  el.hidden = !show; if (!show) { el.innerHTML = ''; return; }
+  el.innerHTML = `<span class="eyebrow">Keep a copy</span><b>Your history is only on this phone</b>
+    <span class="muted small">If the phone is lost or replaced, your history may be gone. Saving a backup file takes a moment. Keep it somewhere private: anyone with the file can read it.</span>
+    <div class="btn-row"><button class="ghost" type="button" id="boLater">Not now</button><button class="cta" type="button" id="boSave">Save backup file</button></div>`;
+  const done = () => { (S.prog ||= {}).backupOffered = Date.now(); persist(); offerBackup(); };
+  $('#boSave').onclick = () => { $('#backupBtn').click(); done(); };
+  $('#boLater').onclick = done;
+}
 $('#restoreFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
@@ -3952,6 +4061,7 @@ setInterval(checkRehabReminder, 5 * 60e3); document.addEventListener('visibility
 // Brain booster and combine re-test reminders (js/localnotify.js, comparison doc 2026-12-06 fix #6). Sukoon, the
 // nutrition check-in and period tracking schedule their own from calm.js, food.js and cycle/ui.js.
 async function syncFeatureReminders() {
+  if (wiping) return; // "Delete all my data" is running
   const off = notifyLevel(S) === 'off';
   const lists = { brain: LNX.brainPlan(speedProgram(S.brain?.drills || []), { off }), combine: LNX.combinePlan(S.combine, { off }) };
   let changed = false;
@@ -4485,7 +4595,7 @@ function renderNext(level) {
   $('#nextEyebrow').textContent = step.eyebrow; $('#nextTitle').textContent = step.title; $('#nextSub').textContent = step.sub; $('#nextCta').textContent = step.cta;
   $('#todayDetails').hidden = step.kind !== 'workout';
   $('#nextAlt').hidden = !step.secondary; $('#nextAlt').textContent = step.secondary || '';
-  renderHomeWorkout(step);
+  renderHomeWorkout(step); offerBackup();
   const go = {
     'rehab-morning': () => { tab('rehab'); openMorning(morningDue); },
     rehab: () => tab('rehab'), 'rehab-start': () => tab('rehab'),
@@ -4493,6 +4603,13 @@ function renderNext(level) {
     done: () => tab('progress'), workout: () => openOverview(), restTrain: () => openOverview(), continue: () => resumeWorkout(), reviewDay: () => reviewToday(),
   };
   $('#nextBtn').onclick = go[step.kind];
+  // Home's Start button (A-to-Z #1): the same action as Training's main button, on days with a session or one to resume.
+  const hs = $('#hwStart');
+  if (hs) {
+    hs.hidden = !['workout', 'continue'].includes(step.kind);
+    hs.textContent = step.kind === 'continue' ? 'Continue workout' : 'Start today\'s workout';
+    hs.onclick = () => { tab('train'); go[step.kind](); };
+  }
   $('#nextAlt').onclick = step.kind === 'continue' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
 }
 // Home's one line about food (UX sweep #25): the same "left" number as Nutrition's calories card.
