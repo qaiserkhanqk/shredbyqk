@@ -55,8 +55,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     check('…week 1 movement work is straight running only', /Acceleration Starts/.test(await text('#rsheetBody')) && !/45° and 90° Cuts|Shuffle and Crossover/.test(await text('#rsheetBody')));
     check('…and the season card shows the return-to-play block', /Return to play/.test(await text('#seasonCard')));
   } else check('the phase switch is reachable from the programme', false, await text('#rsheetBody'));
-  // Cricket, hockey, MMA and boxing in full too.
-  for (const [id, who, src] of [['ath-hockey-pc-rtp', 'drag-flicker', 'McGill'], ['ath-cricket-fastSide-rtp', 'bowler', 'Pyne'], ['ath-mma-grappler-rtp', 'Grappler', 'James'], ['ath-boxing-out-rtp', 'Out-boxer', 'Chaabene']]) {
+  // Every other sport in full too: team, combat, racket and endurance.
+  for (const [id, who, src] of [['ath-hockey-pc-rtp', 'drag-flicker', 'McGill'], ['ath-cricket-fastSide-rtp', 'bowler', 'Pyne'], ['ath-mma-grappler-rtp', 'Grappler', 'James'], ['ath-boxing-out-rtp', 'Out-boxer', 'Chaabene'], ['ath-padel-left-rtp', 'Left side', 'Nimphius'], ['ath-tennis-allcourt-rtp', 'All-court', 'Kovacs'], ['ath-squash-attack-rtp', 'Attacking', 'Timmins'], ['ath-marathon-first-rtp', 'First marathon', 'Seiler'], ['ath-hyrox-pro-rtp', 'Pro', 'Balsalobre']]) {
     await p.evaluate(i => window.__shred.showProgram(i), id); await p.waitForTimeout(300);
     if (!(await p.$eval('#sportDepth', e => e.open).catch(() => true))) await tap('#sportDepth summary');
     const t = await text('#sportDepth');

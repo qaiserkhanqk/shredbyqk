@@ -118,6 +118,7 @@ export const WEIGHTS = {
   'padel:left': w('power:3 agility:2 reactive:2 trunk:2 symmetry:2 aerobic:1'),
   'padel:right': w('agility:3 aerobic:2 reactive:2 symmetry:2 trunk:1 power:1'),
   'tennis:aggressive': w('power:3 reactive:2 agility:2 trunk:2 upper:2 symmetry:1 aerobic:1'),
+  'tennis:allcourt': w('agility:3 power:2 reactive:2 aerobic:2 speed:2 trunk:2 symmetry:1 upper:1'),
   'tennis:counter': w('agility:3 aerobic:3 reactive:2 symmetry:2 trunk:1 power:1'),
   'squash:attack': w('agility:3 power:2 reactive:2 trunk:2 symmetry:2 aerobic:2 groin:1'),
   'squash:retrieve': w('aerobic:3 agility:3 symmetry:3 groin:2 trunk:1 reactive:1'),

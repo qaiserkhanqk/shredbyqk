@@ -35,3 +35,16 @@ the test says "track your own trend" rather than inventing one.
 | MMA: what separates higher-level fighters | James LP, Haff GG, Kelly VG, Beckman EM. Towards a determination of the physiological characteristics distinguishing successful mixed martial arts athletes. Sports Med 2016;46:1525–1551. |
 | Boxing: physical attributes | Chaabene H, Tabben M, Mkaouer B et al. Amateur boxing: physical and physiological attributes. Sports Med 2015;45:337–352. |
 | Hockey and combat sports: 5-0-5, Yo-Yo, hop symmetry, return-to-play order | As for football above (Nimphius 2016, Bangsbo 2008, Grindem 2016, Buckthorpe 2019). |
+
+## Padel, tennis, squash, marathon, Hyrox
+
+Tennis gains an all-court player. Marathon and Hyrox use straight-line work, plus short springy jumps for
+time-goal and ultra runners and for Hyrox; they never get cutting or side-on drills. Their return-to-play ladder
+starts with walk–run. Racket sports bring serving and overheads back last.
+
+| Used for | Source |
+|---|---|
+| Tennis physiology: point length, rest, strength and power | Kovacs MS. Tennis physiology: training the competitive athlete. Sports Med 2007;37:189–198. |
+| Endurance: mostly easy running, a little hard | Seiler S. What is best practice for training intensity and duration distribution in endurance athletes? Int J Sports Physiol Perform 2010;5:276–291. |
+| Strength training and running economy | Balsalobre-Fernández C, Santos-Concejero J, Grivas GV. Effects of strength training on running economy in highly trained runners: a systematic review with meta-analysis. J Strength Cond Res 2016;30:2361–2368. |
+| Racket sports: 5-0-5, hop symmetry, Copenhagen, side plank, return-to-play order | As above (Nimphius 2016, Grindem 2016, Timmins 2016, McGill 1999, Buckthorpe 2019). |
