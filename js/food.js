@@ -32,7 +32,7 @@ import { prefsFromText, refusedFoods, allergiesIn, kindsRefused } from './dietvo
 import * as MEM from './foodmemory.js';
 import { rankHits, usesFrom } from './foodrank.js';
 import * as SUPP from './supplements.js';
-import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, isShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, MEALS, RAMADAN_MEALS, labelOf, EXTRAS, PROTEIN_IDEAS } from './foodquick.js';
+import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, stripShared, isShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, MEALS, RAMADAN_MEALS, labelOf, EXTRAS, PROTEIN_IDEAS } from './foodquick.js';
 import { ramadanOn } from './personal.js';
 import * as FP from './foodplus.js';
 import * as PLUS from './foodplus-ui.js';
@@ -897,13 +897,14 @@ function renderResults() {
     box.innerHTML = mealCard; return;
   }
   // A whole sentence ("do roti aur karahi") becomes one card that logs everything in one tap.
-  if (looksLikeMeal(q) || (voiceOn && parseMeal(q).items.length) || menuParts(q).length) {
-    const m = withMenus(q, parseMeal(q));
+  // "hum 4 the, karahi aur 2 roti": who ate it is read separately, so "hum 4 the" isn't taken for a food.
+  const people = sharedCount(q), mq = people > 1 ? stripShared(q) : q;
+  if (looksLikeMeal(mq) || (people > 1 && mq) || (voiceOn && parseMeal(mq).items.length) || menuParts(mq).length) {
+    const m = withMenus(mq, parseMeal(mq));
     if (m.items.length) {
       const extra = aiExtra?.q === q ? aiExtra.items : [];
       if (extra.length) m.unknown = [];
       // "hum 4 the" / "shared with 3": the pot dishes are divided, rotis and kebabs stay theirs.
-      const people = sharedCount(q);
       mealPending = splitShared([...m.items, ...extra].map(it => ({ ...it, opts: { ...defaultOpts(it.ref), ...it.opts } })), people);
       mealPending.people = people;
       // Changes made on the card (− / + / ✕ or the full food sheet) survive the card being redrawn, and more words

@@ -1,5 +1,5 @@
 // Fewer taps: your usual meals, copy a meal, saved meals, shared plates, extras, protein left. Run: node tests/foodquick.test.mjs
-import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, weekendSplit, isShared } from '../js/foodquick.js';
+import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, stripShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, weekendSplit, isShared } from '../js/foodquick.js';
 let fails = 0;
 const check = (name, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${got !== undefined ? `  — ${JSON.stringify(got)}` : ''}`); if (!ok) fails++; };
 
@@ -13,7 +13,9 @@ log.push(E(40, 8, 'aloo_paratha', 'Breakfast', 1, 400), E(41, 8, 'aloo_paratha',
 
 const u = usualMeals(log, 'Breakfast', now);
 check('usual breakfast: anda paratha + chai first', u[0]?.label === 'anda_paratha + chai' && u[0].kcal === 410, u[0]);
-check('usual: single dishes eaten on 3+ days too (chai)', u.some(x => x.items.length === 1 && x.items[0].ref.id === 'chai'));
+check('usual: a dish already in a usual meal isn\'t offered again alone', !u.some(x => x.items.length === 1 && ['chai', 'anda_paratha'].includes(x.items[0].ref.id)));
+const snackLog = [...log, ...[1, 2, 3].map(d => E(d, 17, 'chai', 'Snack', 1, 90))];
+check('usual: a single dish eaten on its own on 3+ days is offered (afternoon chai)', usualMeals(snackLog, 'Snack', now).some(x => x.items.length === 1 && x.items[0].ref.id === 'chai'));
 check('usual: older than 30 days ignored', !u.some(x => x.items.some(i => i.ref.id === 'aloo_paratha')));
 check('usual: one-off meals not offered', !u.some(x => x.items.some(i => i.ref.id === 'omelette')));
 check('usual lunch keeps their portions (1.5 karahi, 2 roti)', usualMeals(log, 'Lunch', now)[0]?.items.map(i => i.opts.servings).join() === '1.5,2');
@@ -29,6 +31,8 @@ check('saved meal found by name or item', findSaved([m], 'daal').length === 1 &&
 
 for (const [t, n] of [['hum 4 the, karahi aur roti', 4], ['4 logon ne karahi khayi', 4], ['shared a biryani with 2 friends', 3], ['split between 3', 3], ['family of 5 dinner', 5], ['teen dost', 3], ['do roti aur daal', 1], ['family karahi', 2], ['2 roti aur karahi', 1]])
   check(`people: "${t}" → ${n}`, sharedCount(t) === n, sharedCount(t));
+for (const [t, want] of [['hum 4 the, karahi aur 2 roti', 'karahi aur 2 roti'], ['shared a biryani with 2 friends', 'a biryani'], ['4 logon ne karahi khayi', 'karahi khayi'], ['family karahi aur naan', 'karahi aur naan']])
+  check(`who ate it is taken out before reading the food: "${t}"`, stripShared(t) === want, stripShared(t));
 const items = [{ ref: { t: 'dish', id: 'chicken_karahi' }, opts: { servings: 1 } }, { ref: { t: 'dish', id: 'roti' }, opts: { servings: 2 } }, { ref: { t: 'dish', id: 'chicken_biryani' }, opts: { servings: 2 } }];
 const sp = splitShared(items, 4);
 check('shared: karahi and biryani divided, rotis stay theirs', sp[0].opts.servings === 0.25 && sp[1].opts.servings === 2 && sp[2].opts.servings === 0.5, sp.map(i => i.opts.servings));

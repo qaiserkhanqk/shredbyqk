@@ -34,6 +34,17 @@ import { ISB4_PLACES } from './places-isb4.js';
 import { KHI5_PLACES } from './places-khi5.js';
 import { LHE5_PLACES } from './places-lhe5.js';
 import { PSH2_PLACES } from './places-psh2.js';
+import { ISB3X_PLACES } from './places-isb3x.js';
+import { ISB4X_PLACES } from './places-isb4x.js';
+import { KHI3X_PLACES } from './places-khi3x.js';
+import { KHI4X_PLACES } from './places-khi4x.js';
+import { KHI5X_PLACES } from './places-khi5x.js';
+import { LHE3X_PLACES } from './places-lhe3x.js';
+import { LHE4X_PLACES } from './places-lhe4x.js';
+import { LHE5X_PLACES } from './places-lhe5x.js';
+import { PSH2X_PLACES } from './places-psh2x.js';
+import { ISB5_PLACES } from './places-isb5.js';
+import { RWP_PLACES } from './places-rwp.js';
 const UAE_CITIES = new Set(['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Al Ain', 'Ras Al Khaimah', 'Fujairah', 'UAE']);
 // In the UAE, the UAE branch of a chain and local UAE places come first; in Pakistan, the reverse.
 const nearBoost = (p, myCity) => !myCity ? 0 : p.city === myCity ? 0.8 : UAE_CITIES.has(myCity) === (p.country === 'UAE') ? (p.country === 'UAE' ? 0.6 : 0) : -0.6;
@@ -143,7 +154,7 @@ function buildPlaces() {
   const chains = [...PLACES, ...CHAINS2.filter(c => !PLACES.some(p => key(p.name) === key(c.name)))];
   const byChain = new Map(chains.map(c => [key(c.name), c]));
   const out = new Map();
-  for (const p of [...LOCAL_PLACES, ...ISB_PLACES, ...ISB2_PLACES, ...ISB3_PLACES, ...LHE_PLACES, ...LHE2_PLACES, ...LHE3_PLACES, ...LHE4_PLACES, ...KHI_PLACES, ...KHI2_PLACES, ...KHI3_PLACES, ...KHI4_PLACES, ...PSH_PLACES, ...ISB4_PLACES, ...KHI5_PLACES, ...LHE5_PLACES, ...PSH2_PLACES, ...PK2_PLACES, ...ASIAN_PLACES]) {
+  for (const p of [...LOCAL_PLACES, ...ISB_PLACES, ...ISB2_PLACES, ...ISB3_PLACES, ...LHE_PLACES, ...LHE2_PLACES, ...LHE3_PLACES, ...LHE4_PLACES, ...KHI_PLACES, ...KHI2_PLACES, ...KHI3_PLACES, ...KHI4_PLACES, ...PSH_PLACES, ...ISB4_PLACES, ...KHI5_PLACES, ...LHE5_PLACES, ...PSH2_PLACES, ...ISB3X_PLACES, ...ISB4X_PLACES, ...KHI3X_PLACES, ...KHI4X_PLACES, ...KHI5X_PLACES, ...LHE3X_PLACES, ...LHE4X_PLACES, ...LHE5X_PLACES, ...PSH2X_PLACES, ...ISB5_PLACES, ...RWP_PLACES, ...PK2_PLACES, ...ASIAN_PLACES]) {
     const ch = byChain.get(key(p.name));
     if (ch && CHAINS2.includes(ch)) { ch.items = mergeItems(ch.items, p.items); ch.cities = [...new Set([...(ch.cities || []), p.city])]; continue; }
     const k = key(p.name) + '|' + p.city;
@@ -194,7 +205,11 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
       if (!rest.every(w => hit(w, iw))) continue;
       if (!placeHit.length && !rest.length) continue; // a city alone isn't enough to list every item there
       const exactName = placeHit.filter(w => pw.includes(w)).length;
-      out.push({ place: p, item: it, score: placeHit.length * 3 + exactName * 0.5 + cityHit.length * 2.5 + rest.length * 2 - (placeHit.length && !rest.length ? 0.5 : 0) + (p.custom ? 0.3 : 0) + nearBoost(p, myCity) });
+      out.push({ place: p, item: it, score: placeHit.length * 3 + exactName * 0.5 + cityHit.length * 2.5 + rest.length * 2 - (placeHit.length && !rest.length ? 0.5 : 0) + (p.custom ? 0.3 : 0) + nearBoost(p, myCity)
+        // A plain cart or dhaba with no city ("Chaat and gol gappay cart") stands for any cart: it wins a tie with one named shop.
+        + (!p.city && !p.cities && ['Street', 'Dhaba'].includes(p.type) ? 0.75 : 0)
+        // The whole search phrase is the item's own name ("big mac" is McDonald's Big Mac, not a burger at Big Bites).
+        + (words.length > 1 && !placeHit.length && ` ${norm(it.name)} `.includes(` ${words.join(' ')} `) ? 3 : 0) });
     }
   }
   return out.sort((a, b) => b.score - a.score).slice(0, limit);
