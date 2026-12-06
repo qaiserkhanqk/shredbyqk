@@ -64,6 +64,7 @@ import { CLOUD, cloudOn } from './cloud-config.js';
 import * as classes from './classes.js';
 import * as routines from './routines.js';
 import * as athletes from './athletes.js';
+import * as sportplay from './sportplay.js';
 import { initCombine, renderCombine, finishCombine, currentFocus, isCombineMode, combineModeName, combineMinFps, combineMoving, gatesFor, COMBINE_MODES } from './combine/ui.js';
 import { analyseBowling, analyseLanding } from './sportsbio.js';
 import { Cloud, pushAll } from './sync.js';
@@ -577,7 +578,14 @@ const daysView = (p, n) => {
   if (adaptMemo.plan === p.plan && adaptMemo.n === n && adaptMemo.id === p.id) return adaptMemo.out;
   const out = freq.adapt(p, n, LIB); adaptMemo = { plan: p.plan, n, id: p.id, out }; return out;
 };
-const activeProgram = () => { const b = baseProgram(); return b ? daysView(b, S.program.days) : b; };
+// Plays a sport (sign-up level 2, js/sportplay.js): their sport's work goes inside the goal programme's days.
+let sportMemo = {};
+const withSport = p => {
+  const pl = S.profile?.playsSport; if (!p || !pl || p.athlete) return p;
+  if (sportMemo.p === p && sportMemo.sport === pl.sport && sportMemo.n === pl.perWeek) return sportMemo.out;
+  const out = sportplay.addSportWork(p, pl, LIB); sportMemo = { p, sport: pl.sport, n: pl.perWeek, out }; return out;
+};
+const activeProgram = () => { const b = baseProgram(); return b ? withSport(daysView(b, S.program.days)) : b; };
 const programDay = () => { const p = activeProgram(); return p ? currentDay(p, S.program) : null; };
 // Minutes allowed today: a one-off "short on time" cap, else the client's budget for this weekday.
 const capToday = () => { const c = personal.minutesFor(S.plan?.minutes, S.timeCap?.day === new Date().toDateString() ? S.timeCap.mins : null); return personal.ramadanOn(S.profile) ? Math.min(c || personal.RAMADAN.maxMinutes, personal.RAMADAN.maxMinutes) : c; };
@@ -590,7 +598,7 @@ const todayKey = () => new Date().toDateString();
 const avoidList = () => [...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])];
 function dayItemsRaw() {
   const d = programDay(); if (!d?.day) return null;
-  const p = activeProgram(), key = JSON.stringify([p.id, p.days, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), S.profile.pain, S.profile.age, S.profile.experience, heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
+  const p = activeProgram(), key = JSON.stringify([p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), S.profile.pain, S.profile.age, S.profile.experience, heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
   let items = personal.startItems(d.day.items, LIB, S.profile, S.program.block || 1);
   const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
@@ -2495,7 +2503,7 @@ function paCtx() {
   const ac = assistCtx(), fd = ac.food;
   return {
     name: (S.profile.name || '').split(' ')[0], goal: S.profile.goal || '',
-    athlete: a && sp && r ? { label: `${sp.name} · ${r.name}, ${athletes.PHASES.find(p => p.id === a.phase)?.name.toLowerCase() || ''}`.replace(/, $/, '') } : null,
+    athlete: a && sp && r ? { label: `${sp.name} · ${r.name}${athletes.levelById(a.level) ? ` (${athletes.levelById(a.level).name.toLowerCase()})` : ''}, ${athletes.PHASES.find(p => p.id === a.phase)?.name.toLowerCase() || ''}`.replace(/, $/, '') } : null,
     rehab: c && ph ? { name: c.name, phase: rp.phase + 1, phases: c.phases.length, phaseName: ph.name, painLimit: c.painLimit, today: ph.exercises.map(([id, rx]) => `${LIB[id]?.name || id} ${rx}`) } : null,
     workout: ac.workout, food: fd?.target ? { kcalLeft: Math.max(0, Math.round(fd.target.kcal - fd.eaten.kcal)), proteinLeft: Math.max(0, Math.round(fd.target.protein - fd.eaten.protein)) } : null,
   };
@@ -3308,7 +3316,7 @@ let pickDays = {};
 const startDays = p => { const known = S.plan?.days?.length || 0; return pickDays[p.id] || (known >= freq.MIN_DAYS && known <= freq.MAX_DAYS ? known : freq.defaultDaysFor(p)); };
 function showProgram(id) {
   const on = S.program?.id === id, base = on ? baseProgram() : programById(id); if (!base) return;
-  const flex = freq.canAdapt(base), n = flex ? (on ? S.program.days || base.days : startDays(base)) : base.days, p = daysView(base, n);
+  const flex = freq.canAdapt(base), n = flex ? (on ? S.program.days || base.days : startDays(base)) : base.days, p = on ? withSport(daysView(base, n)) : daysView(base, n);
   const cuts = p.adapted?.cut || [];
   const daysHTML = flex ? `<div class="seg days-seg" role="group" aria-label="Days a week">${freq.DAY_CHOICES.map(d => `<button type="button" data-pdays="${d}" class="${d === n ? 'on' : ''}" aria-pressed="${d === n}">${d} days</button>`).join('')}</div>
     <p class="muted small" style="margin:0" id="daysWhy">${n === base.days ? `Built for ${base.days} days a week.` : `Re-packed from ${base.days} to ${n} days a week: the same weekly sets for each muscle${cuts.length ? ` (${cuts.length} accessor${cuts.length === 1 ? 'y' : 'ies'} one or two sets lighter to keep sessions a sensible length)` : ''}.`} If your weeks show a different pattern, the app adjusts this by itself and tells you.</p>` : '';
@@ -4882,13 +4890,36 @@ const OB_WHERE = [['gym', 'In a gym', 'Machines, barbells and dumbbells'], ['non
 function drawObTrain() {
   const where = S.profile.trainPlace || 'gym', n = S.profile.daysWanted || 3;
   $('#obWhereQ').hidden = obArea === 'performance';
+  // Competitive athletes: their level and where they are in the season (sign-up level 3).
+  const ath = obArea === 'performance' && S.athlete, lv = S.athlete?.level, ph = S.athlete?.phase || 'pre';
+  $('#obLevelQ').hidden = $('#obSeasonQ').hidden = !ath;
+  if (ath) {
+    $('#obLevels').innerHTML = athletes.LEVELS.map(l => `<button type="button" data-level="${l.id}" class="${l.id === lv ? 'on' : ''}" aria-pressed="${l.id === lv}"><b>${esc(l.name)}</b><span>${esc(l.sub)}</span></button>`).join('');
+    $('#obSeason').innerHTML = athletes.PHASES.filter(x => ['off', 'pre', 'in'].includes(x.id)).map(x => `<button type="button" data-season="${x.id}" class="${x.id === ph ? 'on' : ''}" aria-pressed="${x.id === ph}"><b>${esc(x.name)}</b><span>${esc(x.sub)}</span></button>`).join('');
+  }
+  // Physical health: do they play a sport regularly (sign-up level 2)? "No" is the default.
+  const phys = obArea === 'physical', pl = S.profile.playsSport;
+  $('#obPlaysQ').hidden = !phys; $('#obPerWeekQ').hidden = !phys || !pl;
+  if (phys) {
+    const none = !pl;
+    $('#obPlaySports').innerHTML = `<button type="button" data-play="none" class="${none ? 'on' : ''}" aria-pressed="${none}"><b>No</b><span>Just the gym plan</span></button>`
+      + sportplay.playSports().map(sp => { const on = pl?.sport === sp.id; return `<button type="button" data-play="${sp.id}" class="${on ? 'on' : ''}" aria-pressed="${on}"><b>${sp.icon} ${esc(sp.name)}</b></button>`; }).join('');
+    if (pl) $('#obPerWeek').innerHTML = sportplay.PER_WEEK.map(n => `<button type="button" data-perweek="${n}" class="${n === pl.perWeek ? 'on' : ''}" aria-pressed="${n === pl.perWeek}">${n === 4 ? '4+' : n}</button>`).join('');
+  }
   $('#obWhere').innerHTML = OB_WHERE.map(([k, l, sub]) => `<button type="button" data-where="${k}" class="${k === where ? 'on' : ''}" aria-pressed="${k === where}"><b>${l}</b><span>${sub}</span></button>`).join('');
   $('#obDaysN').innerHTML = freq.DAY_CHOICES.map(d => `<button type="button" data-daysn="${d}" class="${d === n ? 'on' : ''}" aria-pressed="${d === n}">${d}</button>`).join('');
 }
 const toTrain = () => { drawObTrain(); obStep('obTrain'); };
 $('#obTrain').onclick = e => {
-  const w = e.target.closest('[data-where]'), d = e.target.closest('[data-daysn]');
-  if (w) S.profile.trainPlace = w.dataset.where; else if (d) S.profile.daysWanted = +d.dataset.daysn; else return;
+  const w = e.target.closest('[data-where]'), d = e.target.closest('[data-daysn]'), lv = e.target.closest('[data-level]'), se = e.target.closest('[data-season]'), pl = e.target.closest('[data-play]'), pw = e.target.closest('[data-perweek]');
+  if (w) S.profile.trainPlace = w.dataset.where; else if (d) S.profile.daysWanted = +d.dataset.daysn;
+  else if (lv && S.athlete) S.athlete.level = lv.dataset.level;
+  else if (se && S.athlete) S.athlete.phase = se.dataset.season;
+  else if (pl) {
+    if (pl.dataset.play === 'none') { delete S.profile.playsSport; S.profile.also = (S.profile.also || []).filter(x => x !== 'sport'); }
+    else { S.profile.playsSport = sportplay.cleanPlay({ sport: pl.dataset.play, perWeek: S.profile.playsSport?.perWeek || 2 }); S.profile.also = goalsMod.clean([...(S.profile.also || []), 'sport'], S.profile.goal); }
+  } else if (pw && S.profile.playsSport) S.profile.playsSport = sportplay.cleanPlay({ ...S.profile.playsSport, perWeek: +pw.dataset.perweek });
+  else return;
   persist(); drawObTrain();
 };
 $('#obTrainNext').onclick = () => { S.profile.trainPlace ||= 'gym'; S.profile.daysWanted ||= 3; persist(); toAbout(); };

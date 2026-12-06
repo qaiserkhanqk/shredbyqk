@@ -44,7 +44,7 @@ export function applyAdjust(items, adj, lib) {
   const changed = [];
   const out = items.map(it => {
     const m = lib[it[0]]?.muscles?.[0], d = adj?.[m], sets = parseInt(it[1], 10);
-    if (!d || seen.has(m) || !(sets > 0)) return it;
+    if (!d || seen.has(m) || !(sets > 0) || /^Sport · /.test(it[4] || '')) return it; // sport extras keep their dose
     seen.add(m);
     const ns = clamp(sets + d, 1, sets + MAX_ADJ);
     if (ns === sets) return it;
