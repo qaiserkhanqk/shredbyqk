@@ -15,6 +15,7 @@ import { TESTS as LONGEVITY_TESTS } from './longevity.js';
 import { MARKERS } from './bloods.js';
 import { LAB } from './brain.js';
 import { guide } from './supplements.js';
+import { ambulanceLine } from './safety.js';
 
 const first = (s, n = 1) => (String(s || '').match(/[^.!?]+[.!?]+/g) || [String(s || '')]).slice(0, n).map(x => x.trim()).join(' ');
 const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9؀-ۿ% -]/g, ' ').split(/\s+/).filter(Boolean);
@@ -238,10 +239,10 @@ export const asksWhy = text => WHY.test(String(text || ''));
 const RED = /\b(chest (pain|tight\w*) (when|while|during|on) (i )?(run|train|exercis|lift|walk)\w*|faint(ed|ing)?|passed out|black(ed)? out|coughing (up )?blood|sudden (weakness|numbness|breathless\w*)|can'?t (bear|put) weight|heard a pop|numb(ness)? (around|in) (my )?(bottom|groin|genitals|saddle)|lost (bladder|bowel) control|calf (is )?(swollen|hot)|slurred speech|face drooping|(knee|ankle|shoulder|calf|achilles|hamstring|it) (just )?(popped|snapped)|swell(ed|s)? up (straight away|right away|immediately|fast|quickly)|hit (my|his|her) head|head (injury|knock)|concussion|knocked out|(foot|leg) (feels |is |has gone |went )?(weak|floppy)|foot drop|legs? giving way|chakkar (aa|a) (gaya|gayi|gya))\b|seene mein dard|behosh/i;
 export const redFlag = text => RED.test(String(text || ''));
 export const RED_FLAG_TEXT = {
-  en: 'Please see a doctor today. If it was sudden or severe, call emergency now (UAE 999, Pakistan 1122).',
-  roman: 'Please aaj hi doctor ko dikhayein. Agar achanak ya bohat zyada hai to abhi emergency call karein (UAE 999, Pakistan 1122).',
-  ur: 'براہ کرم آج ہی ڈاکٹر کو دکھائیں۔ اگر اچانک یا شدید ہو تو ابھی ایمرجنسی کال کریں (یو اے ای 999، پاکستان 1122)۔',
-  ar: 'يرجى مراجعة طبيب اليوم. إذا كان الأمر مفاجئاً أو شديداً فاتصل بالطوارئ الآن (الإمارات 999، باكستان 1122).',
+  en: 'Please see a doctor today. If it was sudden or severe, call an ambulance now (' + ambulanceLine('en') + ').',
+  roman: 'Please aaj hi doctor ko dikhayein. Agar achanak ya bohat zyada hai to abhi ambulance call karein (' + ambulanceLine('roman') + ').',
+  ur: 'براہ کرم آج ہی ڈاکٹر کو دکھائیں۔ اگر اچانک یا شدید ہو تو ابھی ایمبولینس کو کال کریں (' + ambulanceLine('ur') + ')۔',
+  ar: 'يرجى مراجعة طبيب اليوم. إذا كان الأمر مفاجئاً أو شديداً فاتصل بالإسعاف الآن (' + ambulanceLine('ar') + ').',
 };
 
 /* ---------- Matching ---------- */

@@ -4,7 +4,8 @@ import * as M from './model.js';
 import { estimateNext, typicalPeriodLength, DISCLAIMER } from './predict.js';
 import { findPatterns, patternStatus, evidenceText, insightForToday, forecastCheckins } from './patterns.js';
 import { phaseInfo, PHASE_EDUCATION } from './phase.js';
-import { KINDS, addReminder, updateReminder, deleteReminder, nextFire, dueNow, markDelivered, notificationContent } from './reminders.js';
+import { KINDS, addReminder, updateReminder, deleteReminder, nextFire, dueNow, markDelivered, notificationContent, schedule as reminderSchedule } from './reminders.js';
+import { syncChannel, cyclePlan } from '../localnotify.js';
 import { MockWearable, SwlDs07Adapter, HumeBandAdapter, normalise, summariseNights, mergeNights, nightTable, METRICS } from './wearables.js';
 import { retrospectiveShift } from './tempshift.js';
 import { HealthAdapter, canReadHealth, cycleTempNights, storeName as healthStoreName } from '../health.js';
@@ -134,7 +135,7 @@ export function lighterToday() {
 
 export async function renderCycle() {
   if (!root) return;
-  if (!flags().cycleTracking) { root.innerHTML = '<p class="muted small">This prototype is switched off.</p>'; return; }
+  if (!flags().cycleTracking) { root.innerHTML = '<p class="muted small">Period tracking is switched off. Turn it on in Profile.</p>'; return; }
   await ensureRepo();
   if (repo && !(await repo.refresh().catch(e => { openErr = e.code || 'UNKNOWN'; repo = null; return true; }))) { await reopen(); await ensureRepo(); }
   if (openErr) {
@@ -151,6 +152,7 @@ export async function renderCycle() {
 
 function render() {
   const s = repo.read(), { today, nowMin } = now(), f = flags();
+  try { syncCycleNative(s); } catch (e) { console.warn('cycle reminders', e); }
   if (!M.hasConsent(s)) { root.innerHTML = consentHTML(f); return; }
   const open = [...root.querySelectorAll('details[id][open]')].map(d => d.id); // keep sections the user opened
   const unsaved = unsavedInputs(); // a redraw (e.g. another tab saved) must never change what the person typed
@@ -535,6 +537,19 @@ function settingsHTML(s, f) {
 }
 
 const catRows = (s, list) => list.map(([k, c]) => `<label class="check"><input type="checkbox" data-cat="${k}" ${M.categoryOn(s, k) ? 'checked' : ''}> <span><b>${c.label}</b> <span class="muted small">${esc(c.why)}</span></span></label>`).join('');
+
+/* ---------- iPhone: her reminders as local notifications, so they arrive with the app closed (js/localnotify.js) ---------- */
+// The next 7 days of every reminder she switched on, after quiet hours and pauses, re-planned after every change. The lock
+// screen shows the same neutral text as below unless she chose more detail. Turning tracking off cancels them (app.js).
+function syncCycleNative(s) {
+  const f = flags(); let items = [];
+  if (f.cycleTracking && s && M.hasConsent(s) && s.consent.reminders) {
+    const { today } = now(), est = estimateNext(s, today), to = addDays(today, 7);
+    const occ = s.reminders.filter(r => r.kind !== 'companion' || f.companion).flatMap(r => reminderSchedule(r, s, today, to, est));
+    items = cyclePlan(occ, o => notificationContent(s.reminders.find(r => r.id === o.id), s.settings));
+  }
+  syncChannel('cycle', items);
+}
 
 /* ---------- Local notifications (only while the app is open) ---------- */
 async function notifyDue() {

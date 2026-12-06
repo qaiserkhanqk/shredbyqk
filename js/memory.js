@@ -109,7 +109,9 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null, areaO
   // 13. Mind: a few nights of poor sleep or high stress → ask how they're really doing; then QK's answer.
   const mr = S.mindReply;
   if (mr && now - mr.at < 18 * 3600e3) add({ id: `mindr:${mr.at}`, kind: 'mindReply', title: mr.title, text: mr.text,
-    actions: mr.support ? [{ label: 'Let QK know', act: 'mindshare' }, { label: 'Find a helpline', act: 'helpline' }, { label: 'Thanks', act: 'ok' }] : [{ label: 'Thanks, QK', act: 'ok' }] });
+    // "Let QK know" only when the app can reach QK: the client has joined a coach (S.cloud.coach, set by the
+    // cloud sign-in). Without that the message goes nowhere, so the button isn't offered (2026-12-06 flow review).
+    actions: mr.support ? [...(S.cloud?.coach ? [{ label: 'Let QK know', act: 'mindshare' }] : []), { label: 'Find a helpline', act: 'helpline' }, { label: 'Thanks', act: 'ok' }] : [{ label: 'Thanks, QK', act: 'ok' }] });
   else if (mindDue(S, now)) {
     const n = poorDays(S, now);
     add({ id: `mind:${new Date(now).toDateString()}`, kind: 'mind', title: `How are you doing, honestly${name}?`, text: `Sleep or stress has been rough on ${n} of the last 4 days. Not just your body: how are you feeling in yourself?`,

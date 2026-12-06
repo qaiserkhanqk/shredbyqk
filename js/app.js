@@ -78,7 +78,9 @@ import { initLearn, renderLearn, learnedNow } from './learn-ui.js';
 import * as dietWhere from './dietplan.js';
 import * as learnMod from './learn.js';
 import * as mindMod from './mind.js';
-import { GAMES as BRAIN_GAMES, LAB as BRAIN_LAB } from './brain.js';
+import { GAMES as BRAIN_GAMES, LAB as BRAIN_LAB, speedProgram } from './brain.js';
+import * as LNX from './localnotify.js';
+import { notifyLevel } from './signals.js';
 import { initReader, renderReader, leaveReader, openReaderAt } from './reader.js';
 import * as dailyName from './dailyname.js';
 import * as worship from './ramadanworship.js';
@@ -3757,12 +3759,16 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
       acts: a.acts.map(x => x.name), psfs: a.acts.length ? [{ at: now, score: psfsScore(a.acts.map(x => x.v)), ratings: a.acts.map(x => x.v) }] : [],
       usualMorning: a.usualMorning, checkins: [], tests: baseline.map(t => ({ ...t })), kneeTests: [], notes: [],
       consult: con, painLimit: cp.painLimit, doseLevel: cp.doseLevel, sessionsPerWeek: cp.sessionsPerWeek, lastReassessAt: now,
+      // Reminders on from the start (comparison doc 2026-12-06: PhysiApp and Sword remind at set times; adherence is what
+      // the trials won on). Spread over the week at 18:00; changed or turned off from the Reminders card.
+      remind: { on: true, days: remindDefaultDays(cp.sessionsPerWeek), time: '18:00' },
       screened: !!info.screen, findings: findings.map(f => ({ test: f.test, text: f.text, goal: !!f.criterion })), extraCriteria: screenCriteria(findings), physioAdvised: !!adj.physioAdvised,
       ...(a.dateAt ? (info.postOp ? { surgeryAt: a.dateAt } : { injuryAt: a.dateAt }) : {}), ...(info.minorNote ? { minor: true } : {}) };
     note(S.rehab.active, `Start: ${LEVEL_NAME[con.irritability].toLowerCase()}, pain limit ${cp.painLimit}/10, ${cp.sessionsPerWeek} sessions a week.${info.screen ? ` Movement check: ${baseline.length} measurement${baseline.length === 1 ? '' : 's'}, ${goals.length} goal${goals.length === 1 ? '' : 's'}.` : ''} Phase 1 started.${info.minorNote ? ' ' + info.minorNote : ''}`);
     S.rehab.intake = null;
     persist(); closeSheet(); renderRehab(); renderToday();
     say(`Your plan is ready. Phase one: ${ph.name}. Do today's exercises, then check in so the app can adjust your load.`, { id: 'rehab_start', priority: 'high' });
+    askNotifyPermission().then(ok => toast(ok ? `Reminders: ${remindWords(S.rehab.active.remind)}. Change them under Reminders.` : 'Reminders are set. Notifications are off for Shred, so turn them on in Settings to get them.'));
   };
 }
 
@@ -3943,6 +3949,29 @@ async function checkRehabReminder() {
   S.rehab.remindShown = [...shown, `${r.kind}:${r.at}`].slice(-20); persist();
 }
 setInterval(checkRehabReminder, 5 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkRehabReminder(); });
+// Brain booster and combine re-test reminders (js/localnotify.js, comparison doc 2026-12-06 fix #6). Sukoon, the
+// nutrition check-in and period tracking schedule their own from calm.js, food.js and cycle/ui.js.
+async function syncFeatureReminders() {
+  const off = notifyLevel(S) === 'off';
+  const lists = { brain: LNX.brainPlan(speedProgram(S.brain?.drills || []), { off }), combine: LNX.combinePlan(S.combine, { off }) };
+  let changed = false;
+  for (const [ch, items] of Object.entries(lists)) {
+    await LNX.syncChannel(ch, items);
+    const shown = S.remindShown?.[ch] || [], next = await LNX.showDue(ch, items, shown);
+    if (next !== shown) { (S.remindShown ||= {})[ch] = next; changed = true; }
+  }
+  if (changed) persist();
+}
+setTimeout(syncFeatureReminders, 2500); setInterval(syncFeatureReminders, 5 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFeatureReminders(); });
+// iPhone: tapping a reminder opens its screen (the url in its extra, e.g. ./?tab=calm). Before this a tap only opened the app.
+try {
+  const ln = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications;
+  ln?.addListener?.('localNotificationActionPerformed', a => {
+    const t = new URLSearchParams(String(a?.notification?.extra?.url || '').split('?')[1] || '').get('tab');
+    if (t && document.getElementById(t)?.classList.contains('screen') && S.profile?.name) { $('#welcome').hidden = true; tab(t); }
+  });
+} catch (e) { console.warn('reminder taps', e); }
 
 // Questionnaire total from a form the physio gave (js/outcomes.js). The app never shows the form itself.
 function openOutcome(id, who = null) {
@@ -4591,15 +4620,19 @@ initCombine({ $, esc, S, persist, say, toast, lib: LIB,
   startTest: (mode, source, file, opts) => { if (source === 'file' && !file) return; startLive({ mode, source, file, opts }); },
   openProgram: id => showProgram(id) });
 
-/* ---------- Cycle tracking (prototype, off by default) ----------
+/* ---------- Cycle tracking (off by default; on for women who say yes at sign-up) ----------
    Lives in its own encrypted store (js/cycle/store.js). Nothing from it goes into S, the coach voice,
    session exports or the error log. */
 function applyCycleFlag() {
   // Under 18 (her own answer at sign-up): the Profile switch can't turn period tracking on; the note says why.
   const minor = S.profile.ageBand === 'under18';
   if (minor && readFlags().cycleTracking) setFlag('cycleTracking', false);
+  // A man never sees period tracking (product owner, 2026-12-06), in Profile as at sign-up.
+  const man = S.profile.gender === 'man'; // their own sign-up answer (the profile's default sex is 'male', so not that)
+  if (man && readFlags().cycleTracking) setFlag('cycleTracking', false);
+  $('#profileCycle').closest('label').hidden = man;
   $('#profileCycle').disabled = minor; $('#profileCycleNote').hidden = !minor; $('#profileCycleNote').textContent = minor ? ABOUT_NOTES.under18 : '';
-  const on = readFlags().cycleTracking; $('#cycleTabBtn').hidden = true; if ($('#lgCycle')) $('#lgCycle').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = false; /* in Longevity and on Home, not a tab */ $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
+  const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ $('#cycleTabBtn').hidden = true; if ($('#lgCycle')) $('#lgCycle').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = false; /* in Longevity and on Home, not a tab */ $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
 $('#flagCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 $('#profileCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 
@@ -4656,8 +4689,9 @@ if (S.profile.name) {
 }
 // Home-screen shortcut or a shared link: ?calm=now opens Sukoon.
 if (new URLSearchParams(location.search).has('calm') || location.hash === '#calm') { $('#welcome').hidden = true; tab('calm'); startCalmNow(); }
-// A notification tap: ?tab=food opens Food (check-in day, or a plan QK updated).
-else if (['food', 'train', 'today', 'progress'].includes(new URLSearchParams(location.search).get('tab')) && S.profile?.name) { $('#welcome').hidden = true; tab(new URLSearchParams(location.search).get('tab')); }
+// A notification tap: ?tab=food opens Food (check-in day, or a plan the app updated); the reminders in js/localnotify.js
+// open their own screen the same way.
+else if (['food', 'train', 'today', 'progress', 'calm', 'brain', 'combine', 'cycle', 'rehab'].includes(new URLSearchParams(location.search).get('tab')) && S.profile?.name) { $('#welcome').hidden = true; tab(new URLSearchParams(location.search).get('tab')); }
 // "Log a meal" shortcut and photos shared from the gallery/WhatsApp open Food (js/food.js reads the shared photo).
 if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')) && S.profile?.name) { $('#welcome').hidden = true; tab('food'); }
 // From a calendar reminder or the app-icon shortcut: ?start=today opens straight into today's workout.
@@ -5164,7 +5198,7 @@ document.addEventListener('click', e => {
     say(`${r.title}. ${r.text}`, { priority: 'high' });
   } else if (kind === 'mindshare') {
     S.mindShare = { at: now, answer: 'struggling' }; S.mindReply = null;
-    toast('QK will know you could use some support. Only that, none of your details.'); setTimeout(() => syncNow(), 0);
+    toast(navigator.onLine ? 'QK will see that you asked for support, nothing else from this check-in. If you need help now, call your emergency number.' : 'QK will see that you asked for support as soon as you\'re back online, nothing else from this check-in. If you need help now, call your emergency number.'); setTimeout(() => syncNow(), 0);
   } else if (kind === 'helpline') {
     window.open('https://findahelpline.com', '_blank', 'noopener');
   } else if (kind === 'heard') {

@@ -1,9 +1,10 @@
-// Feature flags. Every cycle feature is OFF by default, so merging this code to `main` (which auto-deploys
-// to GitHub Pages) does not expose a sensitive-health-data feature to real users. Flags are not health
+// Feature flags. Every cycle feature is OFF by default. Cycle tracking itself is a real feature for real clients
+// (product owner, 2026-12-06): sign-up turns it on for a woman aged 18+ who says yes, and a man never sees it. The other
+// flags below stay research or prototype features until each is reviewed. Flags are not health
 // data, so they live in plain localStorage under their own key.
 
 export const FLAG_DEFS = {
-  cycleTracking: { default: false, label: 'Cycle tracking (prototype)', desc: 'Prototype only. Use synthetic or demo data, not real client data, until a privacy and clinical review is done.' },
+  cycleTracking: { default: false, label: 'Period and cycle tracking', desc: 'For women and anyone with periods: switched on at sign-up if you say yes, or in Profile. Stored on this phone only and encrypted. Not medical advice and not contraception.' },
   phaseEducation: { default: false, label: 'Phase education', desc: 'Shows simplified phase information only when it can be supported, with a "not enough data" state otherwise.' },
   patternInsights: { default: false, label: 'Symptom pattern findings (research)', desc: 'Unvalidated. In synthetic tests, about 1 in 4 people with no real pattern still got one. Off until prospective testing shows it helps more than it misleads.' },
   premenstrualPatterns: { default: false, label: 'Your premenstrual pattern (research)', desc: 'After 3 cycles of symptom logs, shows symptoms that were clearly stronger in the week before your period than in the week after (a rule adapted from the C-PASS rule), and a gentle note in the days before your next one. At most 3 quick questions on those days. Synthetic tests only; see docs/premenstrual-patterns.md.' },

@@ -293,7 +293,7 @@ function startGrid() {
   function finish() {
     const b = brain(), prev = B.bests(b.games).grid;
     b.games.push({ game: 'grid', at: Date.now(), score: st.best }); ctx.persist();
-    body().insertAdjacentHTML('beforeend', `<div class="stack"><h2 class="display h2" style="margin:0">You remembered ${st.best} in a row</h2><p class="muted" style="margin:0">${prev && st.best > prev ? 'A new personal best!' : prev ? `Your best is ${prev}.` : 'Most adults manage 5 to 7.'}</p><div class="btn-row"><button class="ghost" type="button" id="mgAgain">Play again</button><button class="cta" type="button" id="mgFin">Done</button></div></div>`);
+    body().insertAdjacentHTML('beforeend', `<div class="stack"><h2 class="display h2" style="margin:0">You remembered ${st.best} in a row</h2><p class="muted" style="margin:0">${prev && st.best > prev ? 'A new personal best!' : prev ? `Your best is ${prev}.` : 'That\'s your starting point. Play again to beat it.'}</p><div class="btn-row"><button class="ghost" type="button" id="mgAgain">Play again</button><button class="cta" type="button" id="mgFin">Done</button></div></div>`);
     $('#mgAgain').onclick = startGrid; $('#mgFin').onclick = closeOverlay;
   }
   $('#mgGo').onclick = round;

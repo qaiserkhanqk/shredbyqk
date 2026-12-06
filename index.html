@@ -65,7 +65,7 @@
     <!-- Habits QK assigned (js/habits-ui.js): a small tick list for today; hidden until QK sets some. -->
     <div class="card stack hb-card" id="habitsCard" hidden></div>
     <button type="button" class="card b-card" id="worryDue" hidden></button>
-    <button type="button" class="card b-card home-cycle" data-go="cycle" id="homeCycle" hidden><span><span class="eyebrow">Your cycle</span><b>Log today</b><span class="muted small">See your phase and how it shapes training and food.</span></span></button>
+    <button type="button" class="card b-card home-cycle" data-go="cycle" id="homeCycle" hidden><span><span class="eyebrow">Your cycle</span><b>Log today</b><span class="muted small">Log your period and see an estimated range for the next one.</span></span></button>
     <div class="card stack" id="bloodDue" hidden></div>
     <button type="button" class="card chat-card" id="chatCard" hidden></button>
     <button type="button" class="card recover-card" id="recoverCard" hidden><span class="eyebrow" id="recoverEyebrow">Recovery</span><b id="recoverTitle"></b><span class="muted small" id="recoverSub"></span></button>
@@ -379,7 +379,7 @@
   </section>
   <section class="screen" id="longevity">
     <div class="page-head"><div><span class="eyebrow">Longevity</span><h1 class="display h1">Fit for the long run</h1></div></div>
-    <button type="button" class="card b-card lg-links" data-go="cycle" id="lgCycle" hidden><span><span class="eyebrow">Your cycle</span><b class="display h2" style="display:block">Log today and see your phase</b><span class="muted small">Training and food follow your cycle.</span></span></button>
+    <button type="button" class="card b-card lg-links" data-go="cycle" id="lgCycle" hidden><span><span class="eyebrow">Your cycle</span><b class="display h2" style="display:block">Log today</b><span class="muted small">Your period log, your estimated next range, and a summary for your doctor if you want one.</span></span></button>
     <div class="lg-tools" role="group" aria-label="Longevity tools">
       <button type="button" class="quick-btn" data-go="fitage">Fitness age</button>
       <button type="button" class="quick-btn" data-go="vitals">Heart and breathing</button>
@@ -798,7 +798,7 @@
           <label class="field">Sex (body-fat formula)<select id="pSex"><option value="male">Male</option><option value="female">Female</option></select></label>
           <label class="field">Height (cm)<input id="pHeight" type="number" inputmode="decimal"></label>
         </div>
-        <label class="check"><input type="checkbox" id="profileCycle"> Period and cycle tracking (prototype)</label>
+        <label class="check"><input type="checkbox" id="profileCycle"> Period and cycle tracking</label>
         <p class="muted small" id="profileCycleNote" hidden></p>
         <label class="field">Weights in<select id="pUnit"><option value="kg">Kilograms (kg)</option><option value="lb">Pounds (lb)</option></select></label>
         <label class="field">Coach photo (QK's face)<input id="coachPhoto" type="file" accept="image/*"></label>
@@ -898,7 +898,7 @@
     <details class="card" id="diagCard">
       <summary>App health &amp; diagnostics</summary>
       <div class="stack" style="margin-top:14px">
-        <label class="check"><input type="checkbox" id="flagCycle"> Cycle tracking prototype (synthetic data only, off by default)</label>
+        <label class="check"><input type="checkbox" id="flagCycle"> Period and cycle tracking</label>
         <label class="field">Tracking precision<select id="precisionSel">
           <option value="">Automatic</option><option value="lite">Fast (older phones)</option><option value="full">Balanced</option><option value="heavy">Precise (slower, newest phones)</option>
         </select></label>

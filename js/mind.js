@@ -1,5 +1,6 @@
 // Mind check: when sleep or stress has been poor for a few days, QK asks how they're doing, and answers with
 // reassurance built from their own numbers. Pure, unit tested. Research: SCIENCE.md "Mind check".
+import { crisisLine } from './safety.js';
 const DAY = 864e5;
 const dayKey = t => new Date(t).toDateString();
 
@@ -48,7 +49,7 @@ export function reply(answer, S, now = Date.now()) {
   if (answer === 'low') return { title: 'Thanks for telling me', text: `${news.join(' ')} Today I've made your session a little lighter. A 10-minute calm session before bed helps sleep too.`, light: true };
   return {
     title: "I'm really glad you told me", light: true, support: true,
-    text: `${news[0]} But how you feel matters more than any number. Please talk to someone today: a friend, family, or a doctor. If you ever feel unsafe, call your local emergency number now (998 in the UAE, 1122 in Pakistan).`,
+    text: `${news[0]} But how you feel matters more than any number. Please talk to someone today: a friend, family, or a doctor. If you ever feel unsafe, call your local emergency number now (${crisisLine('en')}).`,
   };
 }
 
