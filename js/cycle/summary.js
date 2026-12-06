@@ -64,7 +64,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export function summaryText(x) {
   const L = [
     'Cycle summary for a health professional',
-    `Made on ${x.generatedOn}, on request, from your own entries in Shred by QK (prototype). Covers ${x.from} to ${x.to}.`,
+    `Made on ${x.generatedOn}, on request, from your own entries in Shred by QK. Covers ${x.from} to ${x.to}.`,
     'This is not a diagnosis and contains no predictions. It has not been reviewed by a clinician. Days without an entry are unknown, not "none".',
     '',
     `Periods logged (${x.periods.length})`,

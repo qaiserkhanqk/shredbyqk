@@ -37,7 +37,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     check('the log says it was not measured by the app', /Not measured by the app/.test(await p.textContent('#rehabActive')));
 
     // Gap #7: reminders.
-    check('the reminders card starts off', /Off/.test(await p.textContent('#remindCard')));
+    check('the reminders card starts on, Mon, Wed, Fri at 18:00', /Mon, Wed, Fri at 18:00/.test(await p.textContent('#remindCard')));
     await tap('#remindBtn');
     check('three sessions a week default to Mon, Wed, Fri', (await p.$$eval('[data-rmday].on', bs => bs.map(x => x.textContent))).join() === 'Mon,Wed,Fri');
     for (const d of ['1', '3', '5']) await tap(`[data-rmday="${d}"]`);

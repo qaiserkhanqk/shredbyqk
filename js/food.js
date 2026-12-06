@@ -24,8 +24,9 @@ import { canSyncSteps, syncSteps, syncDue, stepsHelp, storeName, askPermission, 
 import { searchFatSecret } from './fatsecret.js';
 import { t as tr, setLang, getLang, translate } from './food-ur.js';
 import { readSignals, engagement, cycle, cycleTag, notifyLevel } from './signals.js';
+import * as LNX from './localnotify.js';
 import * as WK from './foodweek.js';
-import { allWeights, checkinDue, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
+import { allWeights, checkinDue, nextCheckinAt, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
 import { makePlan, refuseFrom, familyOf, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor } from './dietplan.js';
 import * as OUT from './eatout.js';
 import * as FT from './fueltiming.js';
@@ -259,7 +260,7 @@ export function initFood(c) {
   $('#foodWeek').onclick = onWeekClick;
   $('#foodWeight').onclick = onWeightClick;
   $('#foodWeight').addEventListener('change', e => { if (e.target.id !== 'wkNoteText') return; NOTE.setText(adaptState(), e.target.value); decision = null; ctx.persist(); renderWeight(); });
-  setInterval(checkinNotice, 30 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkinNotice(); });
+  setInterval(checkinNotice, 30 * 60e3); setTimeout(checkinNotice, 2000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkinNotice(); });
   // Opening the app (start, or coming back to it) catches up on meal reminders missed while it was closed.
   setInterval(mealReminders, 5 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) mealReminders({ opened: true }); else F().remindSeen = Date.now(); }); // saved with the next save (saving here could overwrite a newer copy)
   setTimeout(() => mealReminders({ opened: true }), 1500);
@@ -303,7 +304,7 @@ export function initFood(c) {
   initPlusUI();
   // Check-in weekday (MacroFactor lets clients pick it): stored with the check-ins, so the reminder and QK's dashboard follow it.
   const cd = $('#tCheckinDay');
-  if (cd) { cd.value = adaptState().checkinDow ?? ''; cd.onchange = () => { const A = adaptState(); if (cd.value === '') delete A.checkinDow; else A.checkinDow = +cd.value; decision = null; ctx.persist(); renderFood(); ctx.toast(cd.value === '' ? 'Check-ins come 7 days after the last one' : `Check-ins on ${cd.selectedOptions[0].textContent}s`); }; }
+  if (cd) { cd.value = adaptState().checkinDow ?? ''; cd.onchange = () => { const A = adaptState(); if (cd.value === '') delete A.checkinDow; else A.checkinDow = +cd.value; decision = null; ctx.persist(); renderFood(); checkinNotice(); ctx.toast(cd.value === '' ? 'Check-ins come 7 days after the last one' : `Check-ins on ${cd.selectedOptions[0].textContent}s`); }; }
   const p = ctx.S.profile;
   // Pace of loss and bigger-meal days (QK, 2026-12-05). Both keep every safety rule in N.targets / FP.dayTargets.
   const pc = $('#tPace'); if (pc) { pc.value = p.pace || ''; pc.onchange = () => { if (pc.value) p.pace = pc.value; else delete p.pace; decision = null; ctx.persist(); renderFood(); ctx.toast(pc.value ? `Pace: ${pc.selectedOptions[0].textContent.split(':')[0].toLowerCase()}` : 'Pace: the usual'); }; }
@@ -1986,11 +1987,15 @@ function renderMealRemindInfo() {
     : known.length ? `You usually log ${known.map(s => `${s.toLowerCase()} around ${MR.fmtMin(usual[s].min)}`).join(', ')}. If one isn't logged ${MR.GRACE_MIN} minutes after that, the app sends one gentle reminder that day (never 11 pm–8 am).${LN() ? '' : ' If the app is closed then, you see it when you next open the app.'}${notifyLevel(ctx.S) === 'off' ? ' Reminders are off above, so none go out.' : ''}`
     : `The app learns your usual meal times from your logs: about ${MR.MIN_LOGS} days of a meal in the last two weeks. Until then, no meal reminders.`;
 }
-// While the app is open on a check-in day, a notification (once a day) if they turned notifications on.
+// The weekly check-in reminder (feature-flow comparison 2026-12-06: MacroFactor's check-in fires on the chosen day).
+// iPhone: a local notification at 09:00 on the check-in day, so it arrives with the app closed. Web: shown while the
+// app is open on that day. Its own setting: only "Reminders: off" stops it, not the training-day reminder switch.
 async function checkinNotice() {
-  if (!ctx.S.profile.remind || notifyLevel(ctx.S) === 'off' || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const A = adaptState(), today = new Date().toDateString();
-  if (!checkinDue(allWeights(ctx.S), A) || A.notifiedOn === today || new Date().getHours() < 7) return;
+  const off = notifyLevel(ctx.S) === 'off', A = adaptState(), W = allWeights(ctx.S);
+  await LNX.syncChannel('checkin', LNX.checkinPlan(nextCheckinAt(W, A), { off }));
+  if (off || LN() || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const today = new Date().toDateString();
+  if (!checkinDue(W, A) || A.notifiedOn === today || new Date().getHours() < 7) return;
   const title = 'Check-in day in Shred', body = 'Weigh yourself before breakfast and enter it in Food. The app will read your last few weeks and suggest your next step.';
   try {
     const reg = await navigator.serviceWorker?.getRegistration?.();
