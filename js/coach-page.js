@@ -14,6 +14,7 @@ import { scoreChips } from './scoreview.js';
 import { initCoachChat, loadChats, chatHTML } from './coach-chat.js';
 import { renderWeek, weekHTML, initReword } from './coach-summary.js';
 import { initCoachHabits, loadHabits, habitsHTML, habitChip } from './coach-habits.js';
+import { initCoachRehab, loadRehab, rehabHTML } from './coach-rehab.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -47,6 +48,7 @@ async function load() {
     state.sent = {}; for (const m of sent) (state.sent[m.client_id] ||= []).push(m);
   }
   await loadHabits(state.raw.profiles.map(p => p.id));
+  await loadRehab(state.raw.profiles.map(p => p.id)).catch(e => console.warn('rehab:', e.message));
   const { profiles, sets, opens, checks, food = [] } = state.raw, by = (rows, id) => rows.filter(r => r.client_id === id);
   state.cards = sortCards(profiles.map(p => clientCard(p, by(sets, p.id), by(opens, p.id), by(checks, p.id), { now, names, food: by(food, p.id) })));
   // Demo: your own row first, so you can find yourself.
@@ -107,6 +109,7 @@ function renderDetail() {
     ${foodHTML(c.food)}
     ${planHTML(c)}
     ${habitsHTML(c)}
+    ${rehabHTML(c)}
     <div class="cd-msg">
       <span class="eyebrow">${kind === 'cheer' ? 'Send a cheer' : 'Send a nudge'} · QK says it when they open the app</span>
       <div class="cd-tpl">${TEMPLATES[kind].map((t, i) => `<button type="button" data-tpl="${kind}:${i}">${esc(fill(t, c.name))}</button>`).join('')}</div>
@@ -219,6 +222,7 @@ $('#cdVerify').onclick = async () => {
 };
 
 initCoachHabits({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail() });
+initCoachRehab({ state, cloud, toast });
 initReword({ token: () => cloud?.session?.access_token || null, rerender: () => render() });
 (async () => {
   if (state.demo) { $('#cdDemo').hidden = false; $('#cdMain').hidden = false; $('#cdMe').textContent = 'Sample mode'; return load(); }

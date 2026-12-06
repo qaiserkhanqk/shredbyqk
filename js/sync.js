@@ -14,6 +14,7 @@ import { allScores, scoreSummary } from './scores.js';
 import { forSync as habitsForSync } from './habits.js';
 import { forSync as painForSync } from './jointflag.js';
 import { LIB as PAIN_LIB } from './library.js';
+import { shareRow } from './rehab-share.js';
 
 export class Cloud {
   /** @param o { url, anonKey, fetch, session: { access_token, refresh_token, expires_at, user } | null, onSession } */
@@ -79,7 +80,12 @@ export class Cloud {
   chatRead(ids) { return ids.length ? this.req(`/rest/v1/chats?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { read_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }) : Promise.resolve(); }
   markRead(ids) { return ids.length ? this.req(`/rest/v1/messages?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { read_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }) : Promise.resolve(); }
 
+  /** Patient: delete a rehab programme they stopped sharing. */
+  deleteRehab(programmeId) { return this.req(`/rest/v1/rehab_records?client_id=eq.${this.uid}&programme_id=eq.${encodeURIComponent(programmeId)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); }
+
   /* ---- coach ---- */
+  /** Coach or physio: the rehab programmes their clients chose to share (newest first). */
+  rehabRecords(ids) { return ids.length ? this.req(`/rest/v1/rehab_records?client_id=in.(${ids.join(',')})&select=client_id,programme_id,cond,record,consent_at,updated_at&order=updated_at.desc`) : Promise.resolve([]); }
   clients() { return this.req(`/rest/v1/profiles?coach_id=eq.${this.uid}&select=*`); }
   since(table, ids, fromIso) {
     if (!ids.length) return Promise.resolve([]);
@@ -167,6 +173,14 @@ export async function pushAll(cloud, S, mark = {}) {
   try { await cloud.updateMe({ pain_flags: painForSync(S.jointFlags, PAIN_LIB) }); } catch (e) { console.warn('pain flag sync skipped:', e.message); }
   // Sleep: 7-day and 28-day averages, so the weekly summary can say "slept less than usual". Own try for older servers.
   try { await cloud.updateMe({ sleep: sleepBaseline(S) }); } catch (e) { console.warn('sleep sync skipped:', e.message); }
+  // Rehab: only a programme the patient agreed to share (js/rehab-share.js), and deletes for ones they stopped sharing.
+  // Own try, so a server without the rehab_records table still syncs everything else.
+  try {
+    const R = S.rehab || {}, row = shareRow(uid, R.active, S.profile);
+    if (row) await cloud.upsert('rehab_records', [row], 'client_id,programme_id');
+    for (const id of R.unshare || []) await cloud.deleteRehab(id);
+    if (R.unshare?.length) R.unshare = [];
+  } catch (e) { console.warn('rehab sync skipped:', e.message); }
   // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
   try { await cloud.updateMe({ age: syncAge(S.profile?.age) }); } catch (e) { console.warn('age sync skipped:', e.message); }
   await cloud.updateMe({
