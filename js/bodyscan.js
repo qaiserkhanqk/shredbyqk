@@ -55,13 +55,19 @@ function kneeDeviation(hip, knee, ankle, midX) {
 
 // Posture can only be judged in a relaxed, neutral stance. Anything else (lunging, arms up,
 // mid-rep) produces "asymmetries" that are just the pose, so we refuse rather than mislead.
+// Side view: only the side facing the camera is read. The far side is hidden behind the body, so its joints get low
+// visibility and guessed positions (audit 2026-12-06: clear side-on photos were refused as "can't see your whole body",
+// and a guessed far knee or arm could read as bent or raised).
 export function stanceProblem(px, view) {
-  const k = Math.min(angle(px[23], px[25], px[27]), angle(px[24], px[26], px[28]));
+  const near = view === 'side' ? (bestSide(px).side === 'left' ? [0] : [1]) : [0, 1]; // 0 = left (odd indices), 1 = right
+  const J = (i, k) => i + k; // left index + 0 or + 1
+  const k = Math.min(...near.map(n => angle(px[J(23, n)], px[J(25, n)], px[J(27, n)])));
   if (k < 155) return 'Stand up straight with your knees relaxed, not bent.';
-  if (px[15].y < px[11].y || px[16].y < px[12].y) return 'Let your arms hang by your sides.';
+  if (near.some(n => px[J(15, n)].y < px[J(11, n)].y)) return 'Let your arms hang by your sides.';
   if (view === 'front' && dist(px[27], px[28]) > dist(px[23], px[24]) * 1.8) return 'Stand with your feet about hip-width apart.';
-  const vis = [11, 12, 23, 24, 25, 26, 27, 28].filter(i => px[i].v < 0.5);
-  if (vis.length > 2) return 'I can\'t see your whole body. Step back so head to feet are in frame.';
+  const joints = near.flatMap(n => [11, 23, 25, 27].map(i => J(i, n)));
+  const hidden = joints.filter(i => px[i].v < 0.5);
+  if (hidden.length > joints.length / 4) return 'I can\'t see your whole body. Step back so head to feet are in frame.';
   return null;
 }
 
@@ -115,20 +121,24 @@ export function analyse(px, view = viewOf(px)) {
       fix: ['See a physio before adding exercises for this.'], ids: [] });
   } else {
     const s = bestSide(px);
-    const headFwd = (s.ear.x - s.sh.x) * Math.sign(s.ft.x - s.an.x); // ear ahead of shoulder (direction the feet point)
+    // Which way the person faces: toes ahead of the heel, else toes ahead of the ankle, else nose ahead of the ear.
+    const face = Math.sign(s.ft.x - s.he.x) || Math.sign(s.ft.x - s.an.x) || Math.sign(px[0].x - s.ear.x) || 1;
+    const headFwd = (s.ear.x - s.sh.x) * face; // ear ahead of shoulder
     const torso = dist(s.sh, s.hip) || 1;
     const headPct = headFwd / torso * 100;
-    const neckAngle = fromVertical(s.sh, s.ear);
-    const shFwd = (s.sh.x - s.hip.x) * Math.sign(s.ft.x - s.an.x) / torso * 100;
+    // Signed: + = the head tilts forward of the shoulder, − = behind it. Unsigned, a head held BEHIND the shoulder was
+    // reported as forward head posture (audit 2026-12-06).
+    const neckAngle = fromVertical(s.sh, s.ear) * (Math.sign(headFwd) || 1);
+    const shFwd = (s.sh.x - s.hip.x) * face / torso * 100;
     const knee = angle(s.hip, s.kn, s.an);
-    const hipFwd = (s.hip.x - s.an.x) * Math.sign(s.ft.x - s.an.x) / torso * 100; // hips ahead of the ankles
+    const hipFwd = (s.hip.x - s.an.x) * face / torso * 100; // hips ahead of the ankles
 
     metrics.push(['Head position', `${headPct > 0 ? 'forward' : 'back'} ${Math.abs(headPct).toFixed(0)}% of torso`, headPct > 12]);
-    metrics.push(['Neck angle from vertical', `${neckAngle.toFixed(0)}°`, neckAngle > 20]);
+    metrics.push(['Neck angle from vertical', `${Math.abs(neckAngle).toFixed(0)}° ${neckAngle < 0 ? 'back' : 'forward'}`, neckAngle > 20]);
     metrics.push(['Shoulders vs hips', `${shFwd > 0 ? 'forward' : 'back'} ${Math.abs(shFwd).toFixed(0)}%`, shFwd > 10]);
     metrics.push(['Knee angle', `${knee.toFixed(0)}°`, knee < 170]);
     metrics.push(['Hips vs ankles', `${hipFwd > 0 ? 'forward' : 'back'} ${Math.abs(hipFwd).toFixed(0)}%`, hipFwd > 12 && shFwd < 0]);
-    labels.push({ at: s.ear, value: neckAngle, bad: neckAngle > 20 }, { at: s.kn, value: knee, bad: knee < 170 }, { at: s.hip, value: angle(s.sh, s.hip, s.kn), bad: false });
+    labels.push({ at: s.ear, value: Math.abs(neckAngle), bad: neckAngle > 20 }, { at: s.kn, value: knee, bad: knee < 170 }, { at: s.hip, value: angle(s.sh, s.hip, s.kn), bad: false });
 
     if (headPct > 12 || neckAngle > 20) add({ title: 'Forward head posture',
       why: 'Head sits ahead of the shoulders — common with desk and phone time. Loads the neck and upper traps.',

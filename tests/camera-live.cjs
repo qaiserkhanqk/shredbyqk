@@ -30,6 +30,9 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+  // The camera loop catches its own errors and logs them, so a broken loop (for example the
+  // coach never being set up) would not reach 'pageerror'. Count those logs too.
+  const camErrs = []; p.on('console', m => { if (m.type() === 'error' && /\[cam\]/.test(m.text())) camErrs.push(m.text()); });
   try {
     await p.goto('https://shred.local/?demo'); await finishSignUp(p); // ?demo shows "Watch a demo set"
     check('the camera video can never be popped out into Picture-in-Picture',
@@ -46,6 +49,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     check('a new set starts with an empty rep line (not the last set\'s "Rep 10 · …")', /Rep \d+/.test(before) && after === '' && (await p.textContent('#repNum')) === '0', `before: "${before}", new set: "${after}"`);
   } catch (e) { check('run completed', false, e.stack); }
   check('no JavaScript errors', errs.length === 0, errs.join(' | '));
+  check('the camera loop logged no frame or tracker errors', camErrs.length === 0, camErrs.slice(0, 3).join(' | '));
   await b.close();
   console.log(fails ? `${fails} FAILED of ${count}` : `ALL PASS (${count})`); process.exit(fails ? 1 : 0);
 })();

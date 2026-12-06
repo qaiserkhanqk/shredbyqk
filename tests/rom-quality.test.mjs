@@ -3,7 +3,7 @@
 // clothing", shirtless and in good light. The quality gate wanted both shoulders, hips, knees and ankles; side-on, the
 // far side is hidden behind the body, so the pose model gives it low confidence and the gate always failed.
 // Run: node tests/rom-quality.test.mjs
-import { assessQuality } from '../js/measure.js';
+import { assessQuality, nearSideJoints, majorityView } from '../js/measure.js';
 import { viewOf } from '../js/angles.js';
 import { ROM_TESTS, qualityJoints, runRomTest, repPeaks } from '../js/rom.js';
 
@@ -109,6 +109,15 @@ check('quality check follows the named side', JSON.stringify(qualityJoints('knee
 const sig = []; for (let rep = 0; rep < 3; rep++) { for (let k = 0; k < 20; k++) sig.push(10); for (let k = 0; k < 20; k++) sig.push(130); }
 sig.splice(50, 4, NaN, NaN, NaN, NaN);
 check('3 tries with a 4-frame tracking gap still count as 3', repPeaks(sig).length === 3, String(repPeaks(sig).length));
+
+// Shared helpers for the other side-on tests (jumps, gait, Nordic, bowling, Performance lab checks).
+check('nearSideJoints: left side seen best keeps the left joints', JSON.stringify(nearSideJoints(bendFrames(), [23, 25, 27, 29, 31])) === '[23,25,27,29,31]');
+check('nearSideJoints: right side seen best mirrors to the right', JSON.stringify(nearSideJoints(bendFrames({ near: 'right' }), [23, 25, 27, 29, 31])) === '[24,26,28,30,32]');
+{
+  const fr = bendFrames(), j = nearSideJoints(fr, [23, 25, 27, 29, 31]);
+  check('a clear side-on jump recording passes when only the near leg is asked for', assessQuality(fr, { ...opts, joints: j }).ok && !assessQuality(fr, { ...opts, joints: [23, 24, 25, 26, 27, 28, 29, 30, 31, 32] }).ok);
+}
+check('majorityView: a side-on recording reads as side', majorityView(bendFrames(), viewOf) === 'side');
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');
 process.exit(fails ? 1 : 0);

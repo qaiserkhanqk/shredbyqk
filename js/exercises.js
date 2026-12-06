@@ -7,7 +7,7 @@
 //  - `yes` is the specific praise given when a previously-cued fault is corrected
 //    (feedback after good trials improves learning — Chiviacowsky & Wulf 2007).
 // Thresholds are starting points from coaching standards; tune with real client footage.
-import { angle, fromVertical, dist, bestSide, mid } from './angles.js';
+import { angle, fromVertical, dist, bestSide, mid, viewOf } from './angles.js';
 
 // NSCA sources behind the rules (src: on each rule). Read directly from NSCA's own publications;
 // every cue is the app's own wording. Full list with pages in SCIENCE.md §11.
@@ -69,6 +69,8 @@ function common(p) {
     torsoLean: fromVertical(s.hip, s.sh),
     // Segment ratios: limb proportions change "correct" positions from person to person.
     femurTorso: dist(s.hip, s.kn) / (dist(s.sh, s.hip) || 1),
+    // Side-on or facing the camera, from this frame alone (the rep engine can re-decide its view from these: autoView).
+    viewGuess: viewOf(p),
     ...steadiness(p, s),
   };
 }
@@ -76,10 +78,20 @@ function common(p) {
 // Positions used by the "moving too much" checks, in torso lengths so camera distance doesn't matter.
 // Each check compares the lifter with their OWN position at the start of the rep (ctx.top), so standing
 // a little off-centre or leaning slightly by build is never flagged, only movement during the rep.
+// The same positions are also given for each side and for the middle of the body (pos), so the rep engine can keep
+// to ONE side for the whole set (side view) or use the middle of the body (facing the camera), instead of whichever
+// side looked clearer in this frame. Audit 2026-12-06: facing the camera both sides are equally clear, the side swapped
+// frame to frame, and the hip "moved" by a whole hip width: "body still" and "feet planted" fired on a still body.
 function steadiness(p, s) {
   const T = dist(s.sh, s.hip) || 1, mh = mid(p[23], p[24]), ms = mid(p[11], p[12]), ma = mid(p[27], p[28]);
-  return { hipXn: s.hip.x / T, anXn: s.an.x / T, shiftXn: (mh.x - ma.x) / T, sideTilt: fromVertical(mh, ms), anX: s.an.x, T };
+  const at = (sh, hip, an) => { const t = dist(sh, hip) || 1; return { hipXn: hip.x / t, anXn: an.x / t, anX: an.x, T: t }; };
+  const pos = { left: at(p[11], p[23], p[27]), right: at(p[12], p[24], p[28]), mid: at(ms, mh, ma) };
+  const vis = side => SIDE_JOINTS[side].reduce((a, i) => a + (p[i]?.v ?? 0), 0);
+  return { hipXn: s.hip.x / T, anXn: s.an.x / T, shiftXn: (mh.x - ma.x) / T, sideTilt: fromVertical(mh, ms), anX: s.an.x, T,
+    pos, sideVis: { left: vis('left'), right: vis('right') } };
 }
+// The joints bestSide() sums to pick the side facing the camera.
+const SIDE_JOINTS = { left: [11, 13, 15, 23, 25, 27], right: [12, 14, 16, 24, 26, 28] };
 // The feet barely move, but the torso looks shorter as the lifter leans (most of all facing the camera), so the
 // ankle is measured in STANDING torso lengths (the start-of-rep reference), not in the current, shrinking one.
 const feetMoved = (m, c, lim) => !!c?.top && c.top.anX != null && c.top.T > 0 && Math.abs(m.anX - c.top.anX) / c.top.T > lim;
@@ -335,8 +347,18 @@ export const EXERCISES = {
       const m = common(p), s = m.s;
       // Split squats (Bulgarian, rear foot up): the back knee never straightens, so the rep is judged on the FRONT knee,
       // the leg whose foot is on the floor (lower ankle on screen). QK's phone, 2026-12-02: 5 Bulgarians, 1 counted.
+      // Side-on the far leg is hidden behind the body and its knee and ankle are guesses (audit 2026-12-06: with the front
+      // ankle hidden, min() picked the bent back knee on the bench, which never straightens, so 0 reps counted). A knee or
+      // ankle below 0.4 visibility is ignored. With one leg seen on a split squat: if its foot is the higher one, it's the
+      // back leg up on the bench, so the other (front) knee is measured.
       const kL = angle(p[23], p[25], p[27]), kR = angle(p[24], p[26], p[28]);
-      m.knee = /split|bulgarian|rear.?foot/i.test(this?.name || '') && p[27].v >= 0.4 && p[28].v >= 0.4 ? (p[27].y > p[28].y ? kL : kR) : Math.min(kL, kR);
+      const seenL = p[25].v >= 0.4 && p[27].v >= 0.4, seenR = p[26].v >= 0.4 && p[28].v >= 0.4;
+      const split = /split|bulgarian|rear.?foot/i.test(this?.name || '');
+      if (seenL && seenR) m.knee = split ? (p[27].y > p[28].y ? kL : kR) : Math.min(kL, kR);
+      else if (seenL !== seenR) {
+        const [kSeen, kOther, footSeen, footOther] = seenL ? [kL, kR, p[27], p[28]] : [kR, kL, p[28], p[27]];
+        m.knee = split && footSeen.y < footOther.y - 0.25 * (dist(s.sh, s.hip) || 1) ? kOther : kSeen;
+      } else m.knee = Math.min(kL, kR);
       // Stride: distance between the feet, in leg lengths (only when both ankles are clearly seen).
       if (p[27].v > 0.5 && p[28].v > 0.5) m.stride = Math.abs(p[27].x - p[28].x) / ((dist(s.hip, s.kn) + dist(s.kn, s.an)) || 1);
       return m;
@@ -584,7 +606,9 @@ export const EXERCISES = {
   },
 
   calf: {
-    track: 'an', name: 'Calf Raise', view: 'side', primary: 'heelDrop', downT: 88, upT: 96, concentric: 'down',
+    // minRange: the heel lift its own "full height" cue accepts (lift 0.35 = heelDrop 79) has to count as a rep. With the
+    // old fixed 25-unit range a rep needed lift 0.48 by the time it passed upT, so calf raises never counted (audit 2026-12-06).
+    track: 'an', name: 'Calf Raise', view: 'side', primary: 'heelDrop', downT: 88, upT: 96, concentric: 'down', minRange: 14,
     setup: 'Side-on, camera at ankle height, feet clearly visible.',
     metrics(p) {
       const m = common(p), s = m.s, heel = s.side === 'left' ? p[29] : p[30];
@@ -600,7 +624,8 @@ export const EXERCISES = {
   },
 
   torsoCurl: {
-    track: 'sh', name: 'Crunch', view: 'side', primary: 'torsoAngle', downT: 72, upT: 82, concentric: 'down',
+    // minRange: cr_short accepts a 68° trunk, which is 14° from upT, so that depth has to count (it needed 57° before).
+    track: 'sh', name: 'Crunch', view: 'side', primary: 'torsoAngle', downT: 72, upT: 82, concentric: 'down', minRange: 12,
     setup: 'Lying side-on to the camera, camera on the floor about two metres away.',
     metrics(p) { const m = common(p); m.torsoAngle = fromVertical(m.s.hip, m.s.sh); return m; },
     bottom: [
@@ -688,6 +713,12 @@ for (const ex of Object.values(EXERCISES)) {
   for (const r of [...(ex.bottom || []), ...(ex.ascent || []), ...(ex.top || []), ...(ex.always || [])]) { r.wrong ||= WRONG[r.id]; r.tag ||= SHOUT[r.id]; }
 }
 
+// Upper-body exercises: the legs are not used to count or judge them, so the set-up check doesn't need the feet in the
+// picture (audit 2026-12-06: curls were told "move the phone back so your head and feet are both in view").
+for (const k of ['curl', 'press', 'raise', 'row', 'vPull', 'fly', 'triExt', 'dip']) EXERCISES[k].legs = false;
+/** Does this exercise need the legs (hips to feet) in the picture? Library exercises carry `legs` from their pattern. */
+export const needsLegs = ex => ex?.legs !== false;
+
 export const allRules = ex => [...(ex.bottom || []), ...(ex.ascent || []), ...(ex.top || []), ...(ex.always || [])];
 
 /**
@@ -708,14 +739,32 @@ export function notStanding(m, ex, standRef) {
 }
 export const SHAPE = { curlMax: 45, pressMin: 55, overheadMin: 120, hingeKneeMin: 110, WRONG_REPS: 2 };
 export const MIN_REP_MS = 500, MIN_ROM_DEG = 25, LYING_MIN = 40, WRONG_POSE_FRAMES = 45; // 40: an incline bench (up to 45° from flat) still counts
+/** Side lock: the other side must look clearer by this much summed visibility (6 joints) for this many frames in a row. */
+export const SIDE_SWITCH_VIS = 0.1, SIDE_SWITCH_FRAMES = 10;
+/** autoView: switch view at the start of a set only when this share of the ready frames disagree with the current one. */
+export const AUTO_VIEW_SHARE = 0.7;
+/** About 2 s of start-position frames where the joints were unclear and the counter couldn't start (engine.unclear). */
+export const UNCLEAR_FRAMES = 60;
+// Said once a set when a rep turns back before reaching the bottom line, so it doesn't count. Raised to priority 1 only
+// so the feedback coach says it the first time it is seen (the engine sends it at most once a set). Not a form fault:
+// it is never added to the rep's faults or the fault tally.
+export const SHALLOW = { id: 'shallow', priority: 1, cue: 'That one was too short to count. Use the full range.', yes: 'That one counted.', tag: 'Full range', wrong: 'Too short to count',
+  why: 'A rep only counts when it reaches the bottom position.' };
 
 /** Is this exercise done standing? Leg patterns always; arm patterns unless the name says seated, bench, machine… */
 export const standingFor = ex => ['squat', 'rdl', 'lunge', 'calf', 'olyPull'].includes(ex.patternKey || '') ||
   (['curl', 'press', 'raise', 'row', 'triExt'].includes(ex.patternKey || '') && !/seated|sitting|bench|machine|incline|preacher|lying|kneel|floor|cable|smith|spider|concentration|bent|chest supported|lat pull|pulldown/i.test(ex.name || ''));
 export class RepEngine {
-  /** @param P personal thresholds from the lifter's body map (bodymap.js), or null for defaults */
-  constructor(ex, view, P = null) {
+  /**
+   * @param P personal thresholds from the lifter's body map (bodymap.js), or null for defaults
+   * @param opts.autoView for exercises filmed either way (ex.view 'either'): re-decide side/front at the start of each
+   *   set (when the counter arms) from the majority of the start-position frames, instead of keeping the view of the
+   *   very first frame. Read engine.view every frame; it can change while the counter is not armed.
+   */
+  constructor(ex, view, P = null, opts = {}) {
     this.ex = ex; this.view = view; this.P = P;
+    this.autoView = !!opts?.autoView && (!ex.view || ex.view === 'either');
+    this.side = null; // the body side the "moving too much" checks follow in side view (locked per set, see pickSide)
     this.downT = P?.downT ?? ex.downTFor?.(ex) ?? ex.downT; this.upT = P?.upT ?? ex.upT;
     this.phase = 'top'; this.reps = 0; this.goodReps = 0;
     this.bottomSnap = null; this.topSnap = null; this.alwaysCount = {};
@@ -740,7 +789,23 @@ export class RepEngine {
     return (b.s.hip.y - m.s.hip.y) / (b.T || 1) >= r;
   }
   /** The body was lost from view: the next rep needs the start position again. */
-  disarm() { this.armed = false; this.readyN = 0; this.hist = []; }
+  disarm() { this.armed = false; this.readyN = 0; this.hist = []; this.sideVotes = []; this.viewVotes = []; }
+  /**
+   * Which body side the position checks follow. While setting up: the side that was clearer over the start-position
+   * frames. Once counting: that side is kept, and only changes if the other side looks clearer by SIDE_SWITCH_VIS for
+   * SIDE_SWITCH_FRAMES frames in a row (the lifter really turned), never on one noisy frame.
+   */
+  pickSide(sv) {
+    if (!this.armed || !this.side) {
+      (this.sideVotes ||= []).push(sv.left - sv.right); if (this.sideVotes.length > READY_FRAMES) this.sideVotes.shift();
+      this.side = this.sideVotes.reduce((a, b) => a + b, 0) >= 0 ? 'left' : 'right'; this.sideRun = 0;
+      return this.side;
+    }
+    const other = this.side === 'left' ? 'right' : 'left';
+    this.sideRun = sv[other] - sv[this.side] >= SIDE_SWITCH_VIS ? (this.sideRun || 0) + 1 : 0;
+    if (this.sideRun >= SIDE_SWITCH_FRAMES) { this.side = other; this.sideRun = 0; }
+    return this.side;
+  }
   ctx() { return { base: this.base, bottom: this.bottomSnap, top: this.topSnap, ascent: this.ascentSnap, P: this.P }; }
   // The start-of-rep reference for the "moving too much" checks: positions averaged over the last 8 frames, so one
   // shaky frame from a real phone camera doesn't become the reference (a single noisy frame caused false
@@ -749,6 +814,24 @@ export class RepEngine {
     const snap = { ...m }, r = this.recent || [];
     for (const k of STEADY_KEYS) { const v = r.map(x => x[k]).filter(Number.isFinite); if (v.length) snap[k] = v.reduce((a, b) => a + b, 0) / v.length; }
     return snap;
+  }
+
+  /**
+   * A rep that turns back before reaching the bottom line (downT) is not counted and was never mentioned (audit
+   * 2026-12-06). When the movement clearly goes down from the top (at least half the way to downT, and a quarter of the
+   * rep band) and then clearly comes back up (half of that again), SHALLOW is said, once a set. Not in the settle time
+   * after a counted rep (afterRepMs: an Olympic lift's catch is a dip that is part of the same lift).
+   */
+  watchShallow(v, m, t, events) {
+    const top = this.topSnap?.[this.ex.primary];
+    if (this.saidShallow || top == null || this.ex.hold) return;
+    if (this.ex.afterRepMs && t - (this.tCounted ?? -1e9) < this.ex.afterRepMs) { this.dipMin = null; return; }
+    if (this.dipMin == null || v >= top) this.dipMin = v;
+    this.dipMin = Math.min(this.dipMin, v);
+    const dip = top - this.dipMin, need = Math.max(0.5 * (top - this.downT), 0.25 * (this.upT - this.downT));
+    if (!m.unsure && this.dipMin > this.downT && dip >= need && v - this.dipMin >= 0.5 * dip) {
+      this.saidShallow = true; this.dipMin = null; events.push({ type: 'live', faults: [SHALLOW], shallow: true });
+    } else if (v - this.dipMin >= 0.5 * dip && v >= top - 0.1 * (top - this.downT)) this.dipMin = v; // back at the top
   }
 
   // Velocity loss within a set (Sánchez-Medina & González-Badillo 2011): slowing of the lifting
@@ -763,6 +846,12 @@ export class RepEngine {
   update(m, t) {
     const ex = this.ex, raw = m[ex.primary], events = [];
     if (raw == null || Number.isNaN(raw)) return events;
+    // Positions for the "moving too much" checks: the middle of the body facing the camera (both sides are equally
+    // clear there, so following one side swapped sides frame to frame), one locked side when side-on.
+    if (m.pos) {
+      const side = m.sideVis ? this.pickSide(m.sideVis) : null, src = this.view === 'front' ? m.pos.mid : m.pos[side];
+      if (src) m = { ...m, ...src };
+    }
     // Found on a real iPhone (2026-11-30): ~10 bodyweight reps were counted as 45, because a jittery joint angle
     // crossed the rep thresholds again and again. Now: the angle is smoothed (median of the last 5 frames); a lying
     // exercise (bench press) needs the body lying down; and a
@@ -782,15 +871,27 @@ export class RepEngine {
     if (!this.armed) {
       // Steady: the last frames within a few degrees (set-up can be at the top, like a press, or the bottom, like a hip
       // thrust; what matters is that the picture has settled after the camera started).
+      // Arms on steadiness alone (audit 2026-12-06: with borderline visibility every frame was "unsure", the counter never
+      // started and said nothing). Reps seen unclearly are still counted but not judged (per-rep unsure, below).
+      // engine.unclear: ~2 s at the start with the joints unclear, for the caller to ask for a better camera position.
       const h = this.hist, steady = h.length >= 5 && Math.max(...h) - Math.min(...h) < 8;
-      this.readyN = steady && !m.unsure ? (this.readyN || 0) + 1 : 0;
+      this.readyN = steady ? (this.readyN || 0) + 1 : 0;
+      this.unclearN = m.unsure ? (this.unclearN || 0) + 1 : 0; this.unclear = this.unclearN >= UNCLEAR_FRAMES;
+      if (this.autoView && m.viewGuess) { (this.viewVotes ||= []).push(m.viewGuess); if (this.viewVotes.length > READY_FRAMES) this.viewVotes.shift(); }
       this.topSnap = this.steadySnap(m); this.tLeaveTop = t;
-      if (this.readyN >= READY_FRAMES) { this.armed = true; this.phase = v < this.downT ? 'bottom' : 'top'; if (this.phase === 'bottom') { this.base ||= { ...this.topSnap }; this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {}; } }
+      // autoView: at the moment the counter would start, re-decide the view from the start-position frames. On a change,
+      // the counter waits 5 more steady frames, so the start position is measured in the new view.
+      if (this.readyN >= READY_FRAMES && this.autoView && this.viewVotes?.length) {
+        const other = this.view === 'front' ? 'side' : 'front', n = this.viewVotes.filter(x => x === other).length;
+        if (n >= AUTO_VIEW_SHARE * this.viewVotes.length) { this.view = other; this.readyN = READY_FRAMES - 5; this.recent = []; this.viewVotes = []; return events; }
+      }
+      if (this.readyN >= READY_FRAMES) { this.armed = true; this.unclearN = 0; this.unclear = false; this.phase = v < this.downT ? 'bottom' : 'top'; if (this.phase === 'bottom') { this.base ||= { ...this.topSnap }; this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {}; } }
       return events;
     }
 
     if (this.phase === 'top') {
       if (!this.topSnap || v > this.topSnap[ex.primary]) { this.topSnap = this.steadySnap(m); this.tLeaveTop = t; }
+      this.watchShallow(v, m, t, events);
       if (v < this.downT) { this.base ||= { ...this.topSnap }; this.phase = 'bottom'; this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {}; }
     } else {
       if (v < this.bottomSnap[ex.primary]) { this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; }
@@ -814,7 +915,7 @@ export class RepEngine {
         if (r.continuous && !r.screen && !m.unsure && !this.liveSeen.has(r.id) && r.test(m, lc)) { this.liveSeen.add(r.id); events.push({ type: 'live', faults: [r] }); }
       }
       // Not a rep: too fast to be a real one, or too small a movement (jitter that crossed both thresholds).
-      if (v > this.upT && ((t - (this.tLeaveTop ?? t)) < MIN_REP_MS || (ex.afterRepMs && t - (this.tCounted ?? -1e9) < ex.afterRepMs) || Math.abs(v - this.bottomSnap[ex.primary]) < MIN_ROM_DEG)) {
+      if (v > this.upT && ((t - (this.tLeaveTop ?? t)) < MIN_REP_MS || (ex.afterRepMs && t - (this.tCounted ?? -1e9) < ex.afterRepMs) || Math.abs(v - this.bottomSnap[ex.primary]) < (ex.minRange ?? MIN_ROM_DEG))) {
         this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
       }
       // A different movement that bends the elbow the same way (curls while set for a press): not a rep of this

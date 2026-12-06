@@ -88,7 +88,7 @@ const FAST = ['fastSide', 'fastFront', 'fastMixed', 'allrounder'];
 // Front-on landing and bowling side-bend from behind are main's own tests (sportsbio.js, "Test how you move").
 export const SCREENS = {
   bowlSide: { name: 'Fast bowling stride · side-on', sports: { cricket: FAST }, view: 'side', minFps: 100,
-    how: ['Tripod side-on to the popping crease, 8–10 m away, slow-motion (120–240 fps).', 'Film the last 3 strides to the end of the follow-through, at full pace.', 'Wear fitted clothes so knees and hips are visible.'] },
+    how: ['Tripod side-on to the popping crease, 8–10 m away, slow-motion (120–240 fps).', 'Film from your front-leg side (the left side for a right-arm bowler), so your front leg is nearest the camera.', 'Film the last 3 strides to the end of the follow-through, at full pace.', 'Wear fitted clothes so knees and hips are visible.'] },
   sprint: { name: 'Top-speed sprint', sports: { football: '*', hockey: '*', cricket: ['batPower', 'batClassic', ...FAST] }, view: 'side', minFps: 120,
     how: ['Tripod side-on at hip height, about 7 m from the lane, 240 fps slow-motion (this is how S-MAS is filmed).', 'Build up over 30 m and sprint flat out through the frame.', 'Shorts, so the knees are visible.'] },
   landSide: { name: 'Drop-jump landing · side', sports: { football: '*', hockey: '*', squash: '*', padel: '*', tennis: '*', mma: '*', boxing: '*', cricket: [...FAST, 'keeper'] }, view: 'side', minFps: 60,
@@ -105,12 +105,15 @@ const metric = (label, value, unit, target, basis) => ({ label, value, unit, tar
 
 /* ---- fast bowling, side-on */
 const FEMALE_BOWL = 'These bowling ranges come from studies of male bowlers. Female bowlers move differently (more front-on, more pelvis and trunk rotation), so treat any flag as a question for your coach, not a verdict.';
-export function bowlSide(frames, { heightCm, sex } = {}) {
+export function bowlSide(frames, { heightCm, sex, arm = null } = {}) {
   if (frames.length < 20) return fail('Recording is too short. Film the last 3 strides to the follow-through.');
   const fps = measuredFps(frames.map(f => f.t));
   const dir = Math.sign(hipX(frames[frames.length - 1].px) - hipX(frames[0].px)) || 1;
+  // Release = the bowling wrist at its highest. If the bowling arm is known, only that wrist counts: the other
+  // arm can swing up too.
+  const wrists = arm === 'R' ? [16] : arm === 'L' ? [15] : [15, 16];
   let rel = -1, best = Infinity;
-  frames.forEach((f, i) => { for (const w of [15, 16]) if (f.px[w].y < best && f.px[w].y < f.px[0].y) { best = f.px[w].y; rel = i; } });
+  frames.forEach((f, i) => { for (const w of wrists) if (f.px[w].y < best && f.px[w].y < f.px[0].y) { best = f.px[w].y; rel = i; } });
   if (rel < 0) return fail('Couldn\'t see the bowling arm above the head. Keep the whole body in view.');
   const F = dir * (frames[rel].px[27].x - frames[rel].px[28].x) > 0 ? SIDE.L : SIDE.R, B = F === SIDE.L ? SIDE.R : SIDE.L;
   const landIdx = (j, before) => { // a foot lands: horizontal speed drops near zero after moving
@@ -121,6 +124,9 @@ export function bowlSide(frames, { heightCm, sex } = {}) {
   };
   const ffc = landIdx(F, rel);
   if (ffc < 0 || rel - ffc > fps * 0.4) return fail('Couldn\'t find front-foot contact. Film side-on in slow-motion with the front foot in view.');
+  // The front-leg angles need that leg clearly seen at landing and at release (it should be the near leg).
+  const seen = i => [F.h, F.k, F.a].every(j => (frames[i].px[j].v ?? 1) >= 0.6);
+  if (!seen(ffc) || !seen(rel)) return fail('Couldn\'t see your front leg clearly at landing and release. Film from your front-leg side, so that leg is nearest the camera.');
   const bfc = landIdx(B, ffc - 1);
   const knee = frames.slice(ffc, rel + 1).map(f => kneeA(f.px, F));
   const kFfc = knee[0], kRel = knee[knee.length - 1], kMin = Math.min(...knee);
@@ -135,11 +141,13 @@ export function bowlSide(frames, { heightCm, sex } = {}) {
     metric('Front-leg plant angle', r0(plant), '°', 'bigger went with more braking and pace', 'study'),
   ];
   const faults = [];
+  let farLegNote = false;
   if (pattern === 'flexor') faults.push(finding('frontKneeCollapse', r0(flex), '° bend after landing'));
   if (plant < 20) faults.push(finding('shortPlant', r0(plant), '° plant angle', { threshold: 'under 20° (coaching guide; no published target)' }));
   if (bfc > 0) {
     const kB = Math.min(...frames.slice(bfc, Math.min(ffc, bfc + Math.round(fps * 0.15)) + 1).map(f => kneeA(f.px, B)));
     metrics.push(metric('Back knee after back-foot landing', r0(kB), '°', 'no published target', 'coaching'));
+    farLegNote = true;
     if (kB < 130) faults.push(finding('rearLegCollapse', r0(kB), '° back knee', { threshold: 'under 130° (coaching guide)' }));
     // Stride: heel to heel, as % of height. Height in px from leg length (hip→ankle ≈ 0.49 × stature,
     // Drillis & Contini), so no calibration is needed. Estimate: ±5–10%.
@@ -154,6 +162,7 @@ export function bowlSide(frames, { heightCm, sex } = {}) {
   }
   const notes = ['A straighter front knee goes with pace, but also with more lower-back load (Crewe 2013), and uninjured bowlers kept a little more bend. The lab flags a collapse, not a bend.',
     'Not measurable with one phone: shoulder counter-rotation, hip–shoulder separation, action type (side-on, front-on, mixed) and elbow legality. Have a bowling coach review your action. Elbow legality can only be tested at an ICC-accredited lab.'];
+  if (farLegNote) notes.push('The back knee and the stride use your back leg, which is furthest from the camera and partly hidden, so treat those two as rough.');
   if (fps < 100) notes.unshift(`Filmed at ${Math.round(fps)} fps. Fast bowling needs 120 fps or more to catch front-foot contact.`);
   if (sex === 'f') notes.unshift(FEMALE_BOWL);
   return { ok: true, fps: Math.round(fps), metrics, faults, notes };
