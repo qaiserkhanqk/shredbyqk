@@ -33,3 +33,17 @@ export function bestsFor(sessions, ex) {
   const top = (f) => all.reduce((b, s) => (f(s) > (b ? f(b) : 0) ? s : b), null);
   return { heaviest: top(s => s.kg || 0), bestE1: top(s => e1rm(s.kg, s.reps)), mostReps: top(s => s.reps) };
 }
+
+/**
+ * End-of-block recap (comparison doc 2026-12-06 fix #13, like Hevy's monthly report): for the exercises trained both in
+ * the first 10 days and the last 10 days of a block, the best estimated 1-rep max then and now. Most-trained first.
+ * Returns [{ ex, from, to }] with kg rounded to 0.5 (at most `max` rows).
+ */
+export function blockRecap(sessions, start, end, { max = 3 } = {}) {
+  const W = 10 * 864e5, inBlock = (sessions || []).filter(s => counts(s) && s.kg > 0 && s.at >= start && s.at < end);
+  const by = new Map();
+  for (const s of inBlock) { const r = by.get(s.ex) || { ex: s.ex, n: 0, from: 0, to: 0 }; r.n++; const e = e1rm(s.kg, s.reps);
+    if (s.at < start + W) r.from = Math.max(r.from, e); if (s.at >= end - W) r.to = Math.max(r.to, e); by.set(s.ex, r); }
+  const half = x => Math.round(x * 2) / 2;
+  return [...by.values()].filter(r => r.from > 0 && r.to > 0).sort((a, b) => b.n - a.n).slice(0, max).map(r => ({ ex: r.ex, from: half(r.from), to: half(r.to) }));
+}
