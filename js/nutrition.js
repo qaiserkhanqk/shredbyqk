@@ -192,7 +192,7 @@ export const DISHES = [
   D('qeema_matar', 'Qeema matar', 'keema matar mince peas', 'curry', 'katori', 200, ['beefMince', 80], [['peas', 50], ['onion', 25], ['tomato', 40], ['spices', 6]], F('oil', 10, 20, 26)),
   D('palak_paneer', 'Palak paneer', 'saag paneer spinach paneer', 'curry', 'katori', 200, ['paneer', 50], [['spinach', 150], ['onion', 20], ['tomato', 20], ['cream', 5], ['spices', 5]], F('ghee', 10, 20, 26)),
   D('bhindi_gosht', 'Bhindi gosht', 'bhindi gosht okra meat', 'curry', 'katori', 220, ['mutton', 70], [['okra', 100], ['onion', 25], ['tomato', 30], ['spices', 5]], F('oil', 12, 22, 28)),
-  D('paye', 'Paye (trotters)', 'paye paya siri paye trotters', 'curry', 'bowl', 250, ['beef', 80], [['atta', 5], ['onion', 20], ['spices', 6]], F('ghee', 15, 25, 32)),
+  D('paye', 'Paye (trotters)', 'paye paya siri paye trotters mutton paye beef paye goat paye mutton paya beef paya', 'curry', 'bowl', 250, ['beef', 80], [['atta', 5], ['onion', 20], ['spices', 6]], F('ghee', 15, 25, 32)),
   D('kadhi_pakora', 'Kadhi pakora', 'kadhi karhi pakora', 'curry', 'katori', 200, null, [['dahi', 100], ['besan', 35], ['onion', 15], ['spices', 3]], F('oil', 12, 18, 22)),
   D('hareesa', 'Hareesa', 'hareesa harissa', 'curry', 'bowl', 250, ['mutton', 60], [['dalia', 40], ['milk', 30], ['spices', 3]], F('ghee', 18, 25, 32)),
   D('gushtaba', 'Gushtaba / rogan josh (Kashmiri)', 'gushtaba rogan roghan josh aab gosht kashmiri', 'curry', 'katori', 220, ['mutton', 110], [['dahi', 80], ['spices', 5]], F('ghee', 12, 18, 22)),

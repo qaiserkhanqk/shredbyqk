@@ -226,6 +226,16 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     await p.click('#foodVoice'); await p.waitForTimeout(300);
     check('after the mic stops: "Check your plate" with Log it', /Check your plate/.test(await p.textContent('#foodResults .meal-card')) && await p.isVisible('#mealAddAll'));
     await p.click('#foodClear'); await p.waitForTimeout(100);
+    // QK's phone, 2026-12-06: sound-alikes, words written twice, the words in front of him, and a way back.
+    await p.click('#foodVoice'); await p.waitForTimeout(150);
+    await p.evaluate(() => window.__say('beef nihari, coca, coca, pai pai, pai, kadhai')); await p.waitForTimeout(250);
+    const live3 = await p.textContent('#foodResults .meal-card');
+    check('speaking: what was heard is shown on the card, repeats dropped', /Heard/i.test(live3) && /“beef nihari, coca, pai, kadhai”/.test(live3), live3.slice(0, 240));
+    check('speaking: pai → paye, coca → cola, kadhai → karahi; nothing "didn\'t catch"', /Paye/.test(live3) && /Cola/.test(live3) && /karahi/i.test(live3) && !/Didn.t catch/.test(live3), live3.slice(0, 300));
+    check('the card has a Back button', await p.isVisible('#mealBack'));
+    await p.click('#mealBack'); await p.waitForTimeout(250);
+    await p.evaluate(() => window.__say('roti')).catch(() => {}); await p.waitForTimeout(150);
+    check('Back: mic off, box empty, card gone, late words ignored', !(await p.$('#foodResults .meal-card')) && (await p.inputValue('#foodSearch')) === '' && !/Listening/.test(await p.textContent('#foodVoice')));
     await p.evaluate(() => { delete window.webkitSpeechRecognition; delete window.SpeechRecognition; }); }
 
   // Official chain values
