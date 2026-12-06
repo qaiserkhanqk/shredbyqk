@@ -391,6 +391,7 @@ export const server = http.createServer(async (req, res) => {
     catch (e) { console.error('chat:', e.message); res.statusCode = 502; return res.end('{"error":"failed"}'); }
   }
   // Menu board: { image, item } → { kcal } read off a photo of the menu (UAE menus must show calories).
+  // { image, all: true } → { place, items: [{ name, price, kcal, section }] }: the whole menu, for a client sharing it with QK.
   if (req.method === 'POST' && req.url.startsWith('/food-menu')) {
     res.setHeader('content-type', 'application/json');
     let body = ''; for await (const c of req) { body += c; if (body.length > 1.5e6) { res.statusCode = 413; return res.end('{"error":"too big"}'); } }
@@ -400,6 +401,7 @@ export const server = http.createServer(async (req, res) => {
     try {
       const q = JSON.parse(body || '{}');
       if (typeof q.image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(q.image)) throw new Error('bad request');
+      if (q.all) return res.end(JSON.stringify(await readFullMenu(q.image)));
       return res.end(JSON.stringify(await readMenu(q.image, typeof q.item === 'string' ? q.item.slice(0, 80) : '')));
     } catch (e) { console.error('menu:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
   }
@@ -484,6 +486,17 @@ export async function readMenu(image, item = '') {
   const clean = a => { const k = Math.round(+a?.kcal); return { name: String(a?.name || item).slice(0, 80), kcal: k > 20 && k < 5000 ? k : null }; };
   if (PROVIDER === 'mock') return clean({ name: item, kcal: 550 });
   return clean(await askImageJSON(image, ask, 200));
+}
+/**
+ * The whole menu off one photo: every item's name as printed, its price and any calories printed. No guessing: calories
+ * only when printed; the app ties each name to a dish model itself, and QK approves before anyone else sees it.
+ */
+export async function readFullMenu(image) {
+  const ask = 'This is a photo of a restaurant menu (printed, a board, or a delivery-app screenshot). List every food or drink item. Answer with JSON only: {"place": "the restaurant name if printed, else empty", "items": [{"name": "the item exactly as printed", "price": number or null, "kcal": number or null, "section": "the menu heading it is under, or empty"}]}. kcal only if calories are printed next to that item; never estimate. Skip add-ons, sauces and modifiers listed without their own price. At most 150 items.';
+  const n = (v, lo, hi) => { const x = Math.round(+v); return v != null && Number.isFinite(x) && x >= lo && x <= hi ? x : null; };
+  const clean = a => ({ place: String(a?.place || '').slice(0, 80), items: (Array.isArray(a?.items) ? a.items : []).slice(0, 150).map(i => ({ name: String(i?.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), price: n(i?.price, 1, 999999), kcal: n(i?.kcal, 20, 5000), section: String(i?.section || '').slice(0, 40) })).filter(i => i.name) });
+  if (PROVIDER === 'mock') return clean({ place: '', items: [{ name: 'Chicken Karahi (half)', price: 1450 }, { name: 'Daal Mash', price: 650 }, { name: 'Zinger Burger', price: 690, kcal: 620 }, { name: 'Roghni Naan', price: 90 }, { name: 'Mint Margarita', price: 450 }] });
+  return clean(await askImageJSON(image, ask, 4000));
 }
 /** One photo and one question, answered as JSON by whichever provider is set up. */
 async function askImageJSON(image, ask, maxTokens = 300) {

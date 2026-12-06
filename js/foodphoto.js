@@ -69,9 +69,9 @@ export function consensus(samples) {
 }
 
 // Downscale to JPEG and hash it, so the same photo always maps to the same cache entry.
-export async function prepareImage(file) {
+export async function prepareImage(file, maxSide = PHOTO_CONFIG.maxSide) {
   const bmp = await createImageBitmap(file);
-  const k = Math.min(1, PHOTO_CONFIG.maxSide / Math.max(bmp.width, bmp.height));
+  const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   const dataUrl = c.toDataURL('image/jpeg', 0.82);
@@ -156,6 +156,13 @@ export async function readMenuKcal(file, item) {
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl } = await prepareImage(file);
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, item });
+  return r.json();
+}
+/** A whole menu off a photo: { place, items: [{ name, price, kcal, section }] } (kcal only where printed). */
+export async function readFullMenu(file) {
+  if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
+  const { dataUrl } = await prepareImage(file, 1600); // menu text needs more pixels than a plate
+  const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, all: true });
   return r.json();
 }
 /** The numbers on a nutrition label photo (tools/food-vision-server.mjs /food-label). */

@@ -10,8 +10,9 @@ import * as N from './nutrition.js';
 import * as CP from './calpick.js';
 import { hindiToRoman } from './translit.js';
 import { cityOptions } from './cities.js';
-import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal, readLabel } from './foodphoto.js';
-import { searchPlaces, allPlaces, itemNutrition, suggestDish } from './menus.js';
+import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal, readLabel, readFullMenu } from './foodphoto.js';
+import { mapMenu, rowKcal, submission, ownPlace, sharedPlace } from './menushare.js';
+import { searchPlaces, allPlaces, itemNutrition, suggestDish, setSharedPlaces } from './menus.js';
 import { weekReport, reportText, waterGoal, dayKey, fmtL, litres, WATER_UNIT_L, weightTrend } from './weekly.js';
 import { breakAdvice, breakCheckin, withBreak, startBreak, endBreak, tick as phaseTick, learn as phaseLearn, activeBreak, weeksCutting, trendWeights, BREAK_WHY, weekPattern, weekendShift, breakKcal } from './phase.js';
 import { parseMeal, looksLikeMeal, bestTranscript, removeRequest, splitMeal } from './foodtext.js';
@@ -114,7 +115,7 @@ function stepsCard() {
     ${st === 'permission' && healthStore() === 'android' ? `<button type="button" class="cta" id="stepsAllow">${tr('Allow steps')}</button>` : ''}</div>`;
 }
 export function initFood(c) {
-  ctx = c; F();
+  ctx = c; F(); applyShared();
   $('#foodPlan').onclick = onPlanClick;
   $('#foodSupp') && ($('#foodSupp').onclick = e => { if (onMySupp(e)) return; const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; if (ctx.S.profile) ctx.S.profile.healthFlags = [...fl].filter(x => ['pregnant', 'kidney'].includes(x)); ctx.persist(); renderSupp(); });
   $('#foodMemory') && ($('#foodMemory').onclick = e => {
@@ -271,6 +272,8 @@ export function initFood(c) {
   $('#foodSheetBody').onclick = onSheetClick;
   $('#foodSheetBody').addEventListener('change', async e => {
     if (cur?.mode === 'plus') return PLUS.onChange(e);
+    if (e.target.id === 'plMenuFile' || e.target.id === 'mnMore') return onMenuPhoto(e);
+    if (cur?.mode === 'menu') return onMenuChange(e);
     if (e.target.id !== 'fsMenuPhoto' || !cur?.menuKey) return;
     const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
     const btn = $('#fsMenuSnap'); if (btn) btn.textContent = 'Reading…';
@@ -948,7 +951,7 @@ function renderResults() {
   const menuHits = menu.map(({ place, item }) => {
     const n = itemNutrition(item);
     return { name: item.name, kind: 'menu', key: `menu:${place.name} · ${item.name}`, also: `${place.name} ${place.city || ''}`,
-      html: `<button type="button" class="row food-hit" data-menu="${esc(place.id)}|${place.items.indexOf(item)}"><div><b>${esc(item.name)}</b><div class="muted small"><span class="ftag place">${esc(place.name)}${place.city ? ' · ' + esc(place.city) : ''}</span> ${n.official ? 'official values' : 'QK estimate'}</div></div><span class="r data">${fmt(n.kcal)} kcal</span></button>` };
+      html: `<button type="button" class="row food-hit" data-menu="${esc(place.id)}|${place.items.indexOf(item)}"><div><b>${esc(item.name)}</b><div class="muted small"><span class="ftag place">${esc(place.name)}${place.city ? ' · ' + esc(place.city) : ''}</span> ${placeBadge(place)}${place.verified ? '' : n.official ? 'official values' : 'QK estimate'}</div></div><span class="r data">${fmt(n.kcal)} kcal</span></button>` };
   });
   const foodHits = res.map(e => {
     const est = N.estimate(e.ref, defaultOpts(e.ref));
@@ -1028,7 +1031,7 @@ function openMenuItem(place, item) {
   // Calories a client read off the menu (UAE menus must show them) count as official for that item from then on.
   const menuKey = `${place.id}|${item.name}`, saw = !item.official && F().menuKcal?.[menuKey];
   const official = item.official ? { ...item.official, base: item.opts.servings || 1 } : saw ? menuOfficial({ t: 'dish', id: item.dish }, item.opts, saw.kcal) : null;
-  openSheet({ t: 'dish', id: item.dish }, { ...item.opts, menuBase: item.opts.servings || 1 }, null, null, { name: `${place.name} · ${item.name}`, official, place: place.name + (place.city ? `, ${place.area ? place.area + ', ' : ''}${place.city}` : ''), menuKey: item.official ? null : menuKey, placeName: place.name, itemName: item.name, chainOfficial: !!item.official });
+  openSheet({ t: 'dish', id: item.dish }, { ...item.opts, menuBase: item.opts.servings || 1 }, null, null, { name: `${place.name} · ${item.name}`, official, place: place.name + (place.city ? `, ${place.area ? place.area + ', ' : ''}${place.city}` : ''), menuKey: item.official ? null : menuKey, verified: !!place.verified, approved: !!place.approved, placeName: place.name, itemName: item.name, chainOfficial: !!item.official });
 }
 // The menu's calories, split into protein, carbs and fat the way the dish model splits them.
 function menuOfficial(ref, opts, kcal) {
@@ -1042,7 +1045,7 @@ const seg = (key, items, val) => `<div class="seg fseg" data-key="${key}" role="
 function renderSheet() {
   const { ref, hit, opts } = cur, d = ref.t === 'dish' ? hit.food : null;
   const title = cur.name || hit.name;
-  const eyebrow = cur.official?.fromMenu ? `${esc(cur.place || '')} · calories from the menu` : cur.official ? `${esc(cur.place || '')} · official values (${esc(cur.official.source)})` : cur.place ? `${esc(cur.place)} · QK estimate from the recipe` : ref.t === 'dish' ? 'QK estimate · worked out from the ingredients' : ref.t === 'indb' ? 'Indian Nutrient Databank' : ref.t === 'bc' ? (hit.food.source === 'FatSecret' ? 'FatSecret (live search)' : 'Packaged food · label values (Open Food Facts)') : 'Ingredient (USDA)';
+  const eyebrow = cur.verified && cur.official ? `${esc(cur.place || '')} · <span class="ftag verified">✓ Verified by the restaurant</span>` : cur.official?.fromMenu ? `${esc(cur.place || '')} · calories from the menu` : cur.official ? `${esc(cur.place || '')} · official values (${esc(cur.official.source)})` : cur.place ? `${esc(cur.place)} · QK estimate from the recipe` : ref.t === 'dish' ? 'QK estimate · worked out from the ingredients' : ref.t === 'indb' ? 'Indian Nutrient Databank' : ref.t === 'bc' ? (hit.food.source === 'FatSecret' ? 'FatSecret (live search)' : 'Packaged food · label values (Open Food Facts)') : 'Ingredient (USDA)';
   const starred = FP.isFav(F().favs, ref, title);
   let html = `<div class="grab"></div><button type="button" class="sheet-back" data-sheetback>&#8249; Back</button><div class="sheet-title"><div><span class="eyebrow">${eyebrow}</span><h2 class="display h2" style="margin-top:6px">${esc(title)}</h2></div>
     <button type="button" class="star ${starred ? 'on' : ''}" id="fsStar" aria-pressed="${starred}" aria-label="${starred ? 'Remove from favourites' : 'Add to favourites'}">${starred ? '★' : '☆'}</button></div>`;
@@ -1098,6 +1101,7 @@ function renderSheetResult() {
 function onSheetClick(e) {
   if (cur?.mode === 'plus') return PLUS.onClick(e);
   if (cur?.mode === 'place') return onPlaceClick(e);
+  if (cur?.mode === 'menu') return onMenuClick(e);
   if (e.target.closest('#fsStar') && cur?.mode === 'food') return toggleStar();
   if (cur?.mode === 'scan') return;
   if (e.target.closest('#fsMenuSnap')) return $('#fsMenuPhoto')?.click();
@@ -1177,11 +1181,88 @@ function removeEntries(ids, quiet = false) {
   ctx.persist(); if (quiet) return; renderFood(); renderSnap();
 }
 
+/* ---------- Shared menus: photo of a whole menu → QK approves → everyone (js/menushare.js) ---------- */
+const placeBadge = p => p.verified ? '<span class="ftag verified">✓ Verified by the restaurant</span> ' : p.approved ? '<span class="ftag approved">Approved by QK</span> ' : p.pending ? '<span class="ftag">Waiting for QK</span> ' : '';
+const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } } };
+/** Menus shared with everyone (pulled from the server into F().shared; on this phone, the dashboard's sample mode too). */
+export function applyShared() {
+  const rows = [...(F().shared || []), ...(store.get('qk_demo_shared') || [])];
+  setSharedPlaces(rows.map(sharedPlace).filter(Boolean));
+  // Sample mode: what QK decided on the dashboard on this phone.
+  const dec = store.get('qk_demo_menu_status') || {};
+  let changed = false;
+  for (const m of F().menuSubs || []) if (dec[m.id] && m.status === 'pending') { m.status = dec[m.id].status; m.note = dec[m.id].note || ''; m.decided = true; changed = true; }
+  if (changed) menuDecisions();
+}
+/** QK approved or turned down a menu this client sent: tidy their own copy and say so once. */
+export function menuDecisions() {
+  const said = [];
+  for (const m of F().menuSubs || []) {
+    if (!m.decided) continue; m.decided = false;
+    const own = F().places.find(p => p.id === 'u-' + m.id);
+    if (m.status === 'approved') { F().places = F().places.filter(p => p !== own); said.push(`QK approved your ${m.name} menu. Everyone can find it now.`); }
+    else if (m.status === 'rejected') { if (own) own.pending = false; said.push(`QK didn't share your ${m.name} menu${m.note ? `: ${m.note}` : ''}. It stays on your phone.`); }
+  }
+  if (said.length) { ctx.persist(); said.forEach((t, i) => setTimeout(() => ctx.toast(t), i * 2800)); }
+  return said.length > 0;
+}
+async function onMenuPhoto(e) {
+  const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+  const more = e.target.id === 'mnMore', lab = more ? $('#mnMoreLab') : $('#plMenuSnap');
+  if (lab) lab.firstChild.textContent = 'Reading the menu… ';
+  try {
+    const r = await readFullMenu(f), rows = mapMenu(r);
+    if (!rows.length) { ctx.toast('No menu items found on that photo. Try a sharper, straight-on photo.'); if (lab) lab.firstChild.textContent = more ? '+ Another page ' : '📷 Photo of the whole menu '; return; }
+    if (more && cur?.mode === 'menu') {
+      const have = new Set(cur.rows.map(x => x.name.toLowerCase()));
+      cur.rows.push(...rows.filter(x => !have.has(x.name.toLowerCase())));
+      cur.name ||= r.place || '';
+    } else cur = { mode: 'menu', rows, name: ($('#plName')?.value || '').trim() || r.place || '', city: F().city || '' };
+    renderMenuReview();
+  } catch { ctx.toast('Couldn\'t read the menu right now. Add items one by one instead.'); if (lab) lab.firstChild.textContent = more ? '+ Another page ' : '📷 Photo of the whole menu '; }
+}
+function renderMenuReview() {
+  const on = cur.rows.filter(x => x.on).length, printed = cur.rows.some(x => x.kcal);
+  const opts = r => { const list = [...new Set([r.dish, ...suggestDish(r.name, 5).map(d => d.id)].filter(id => N.DISH[id]))];
+    return `<option value="">Not food / skip</option>${list.map(id => `<option value="${id}" ${id === r.dish ? 'selected' : ''}>${esc(N.DISH[id].name)}</option>`).join('')}`; };
+  $('#foodSheetBody').innerHTML = `<div class="grab"></div><button type="button" class="sheet-back" data-sheetback>&#8249; Back</button>
+    <div><span class="eyebrow">Share a menu with QK</span><h2 class="display h2" style="margin-top:6px">Check the menu</h2></div>
+    <div class="grid2"><label class="field">Place<input id="mnName" maxlength="80" placeholder="Restaurant name" value="${esc(cur.name)}"></label>
+      <label class="field">City<input id="mnCity" maxlength="40" placeholder="e.g. Lahore" value="${esc(cur.city)}"></label></div>
+    <p class="muted small" style="margin:0">Untick anything wrong. Each item is matched to the closest dish so the calories stay realistic${printed ? '; <b>bold</b> calories were printed on the menu' : ''}.</p>
+    <div class="list mn-list">${cur.rows.map((r, i) => `<div class="row mn-row">
+      <input type="checkbox" data-mnon="${i}" ${r.on ? 'checked' : ''} aria-label="Include ${esc(r.name)}">
+      <div><b>${esc(r.name)}</b>${r.unsure && r.dish ? ' <span class="ftag">check</span>' : ''}${r.price ? ` <span class="muted small">Rs ${r.price.toLocaleString()}</span>` : ''}
+        <select class="mn-dish" data-mndish="${i}" aria-label="Closest dish for ${esc(r.name)}">${opts(r)}</select></div>
+      <span class="r data">${r.dish || r.kcal ? (r.kcal ? `<b>${fmt(r.kcal)}</b>` : fmt(rowKcal(r))) : '–'}</span></div>`).join('')}</div>
+    <label class="ghost full" id="mnMoreLab">+ Another page <input type="file" id="mnMore" accept="image/*" hidden></label>
+    <button type="button" class="cta" id="mnSend" ${on && cur.name.trim() ? '' : 'disabled'}>Save and send to QK · ${on} item${on === 1 ? '' : 's'}</button>`;
+}
+function onMenuChange(e) {
+  const t = e.target, a = t.dataset;
+  if (a.mnon != null) { const r = cur.rows[+a.mnon]; r.on = t.checked && !!(r.dish); return renderMenuReview(); }
+  if (a.mndish != null) { const r = cur.rows[+a.mndish]; r.dish = t.value || null; r.on = !!t.value; return renderMenuReview(); }
+}
+function onMenuClick(e) {
+  if (e.target.id !== 'mnSend') return;
+  cur.name = $('#mnName').value.trim(); cur.city = $('#mnCity').value.trim();
+  const sub = submission(cur.name, cur.city, cur.rows); if (!sub) return ctx.toast('Add the place name and tick at least one item.');
+  (F().menuSubs ||= []).push(sub);
+  const lc = sub.name.toLowerCase();
+  F().places = F().places.filter(p => !(p.name.toLowerCase() === lc && String(p.id).startsWith('u-m')));
+  F().places.push(ownPlace(sub));
+  ctx.persist(); ctx.sync?.(); closeSheet();
+  ctx.toast(`Saved ${sub.name} (${sub.items.length} items). You can log from it now; QK will check it for everyone.`);
+  $('#foodSearch').value = ''; renderResults();
+}
+
 /* ---------- Add a place ---------- */
 function openPlaceSheet(q = '') {
   cur = { mode: 'place', dish: null };
   const places = F().places.map(p => `<option value="${esc(p.name)}">`).join('');
   $('#foodSheetBody').innerHTML = `<div class="grab"></div><div><span class="eyebrow">Add a place</span><h2 class="display h2" style="margin-top:6px">Where did you eat?</h2></div>
+    ${PHOTO_CONFIG.endpoint ? `<label class="ghost full mn-snap" id="plMenuSnap">📷 Photo of the whole menu<input type="file" id="plMenuFile" accept="image/*" hidden></label>
+    <p class="muted small" style="margin:-4px 0 0">The app reads every item. QK checks it, then everyone using the app can find this place.</p>` : ''}
     <label class="field">Place<input id="plName" list="plList" placeholder="e.g. Ali's dhaba, the cart outside the gym" value=""><datalist id="plList">${places}</datalist></label>
     <label class="field">What you had<input id="plItem" placeholder="e.g. Chicken cheese burger" value="${esc(q)}"></label>
     <div class="meal-card" id="plMeal" hidden></div>

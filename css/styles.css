@@ -808,6 +808,12 @@ button.row.food-hit { padding: 11px 0; }
 .food-how { margin: 0 2px; }
 #foodTargets summary { cursor: pointer; font-weight: 650; display: flex; justify-content: space-between; gap: 8px; }
 .ftag.place { border-color: var(--z3); color: var(--text-2); }
+.ftag.verified { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.ftag.approved { border-color: var(--z2); color: var(--z1); }
+.mn-snap { text-align: center; }
+.mn-list .mn-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.mn-list .mn-row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--z2); }
+.mn-dish { display: block; margin-top: 4px; max-width: 100%; font: inherit; font-size: .8rem; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: inherit; }
 .add-place { margin-top: 10px; }
 .chips-scroll.fam { flex-wrap: nowrap; }
 .water { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }

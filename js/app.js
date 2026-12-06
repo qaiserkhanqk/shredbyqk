@@ -66,7 +66,7 @@ import * as routines from './routines.js';
 import * as athletes from './athletes.js';
 import { initCombine, renderCombine, finishCombine, currentFocus, isCombineMode, combineModeName, combineMinFps, combineMoving, gatesFor, COMBINE_MODES } from './combine/ui.js';
 import { analyseBowling, analyseLanding } from './sportsbio.js';
-import { Cloud, pushAll } from './sync.js';
+import { Cloud, pushAll, pullMenus } from './sync.js';
 import { PROGRAMS, scheme as progScheme, weeklySets, currentDay, byId as builtinById, GOALS, pickProgram, defaultDays, COLLECTIONS, collectionOf } from './programs.js';
 import * as builder from './builder.js';
 import * as SS from './supersets.js';
@@ -98,7 +98,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { initFood, renderFood, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday } from './food.js';
+import { applyShared, menuDecisions, initFood, renderFood, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -249,7 +249,7 @@ async function scheduleWeekNote() {
     await LN.schedule({ notifications: [{ id: WEEK_NOTE_ID, title: 'Your week in review is ready', body: 'Three numbers from last week and one thing for this week.', schedule: { at: new Date(nextMondayMorning()) }, extra: { url: './?tab=today' } }] });
   } catch (e) { console.warn('week note', e); }
 }
-initFood({ S, persist: () => persist(), toast: m => toast(m), rehab: () => !!S.rehab?.active, onSteps: () => walkNews() });
+initFood({ S, persist: () => persist(), toast: m => toast(m), rehab: () => !!S.rehab?.active, onSteps: () => walkNews(), sync: () => syncNow() });
 const recorder2 = new SessionRecorder();
 const bar = new BarTracker();
 const VBT_EQUIP = ['Barbell', 'Dumbbell', 'Dumbbells', 'EZ bar', 'Kettlebell'];
@@ -2512,11 +2512,21 @@ function paDo(a) { if (a === 'start') return paStart(); if (a === 'sport') retur
 function paStart() { tab('train'); setTimeout(() => $('#nextBtn')?.click(), 250); }
 function paChange() { tab('train'); setTimeout(() => openAthlete('sport'), 250); }
 initChat({ hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+// Menus QK approved or restaurants verified (everyone gets them, coach or not), and QK's answer on menus this client sent.
+// At most every 6 hours unless a sent menu is still waiting or a sync asks for it.
+async function menusNow(force = false) {
+  if (!cloud || !navigator.onLine) return;
+  const f = (S.food ||= { log: [], prefs: {}, style: 'home' }), waiting = (f.menuSubs || []).some(m => m.status === 'pending' && m.sent);
+  if (!force && !waiting && f.sharedPulled && Date.now() - f.sharedPulled < 6 * 36e5) return;
+  try { const ch = await pullMenus(cloud, S); f.sharedPulled = Date.now(); if (ch) { applyShared(); menuDecisions(); renderFood(); } persist(); }
+  catch (e) { console.warn('shared menus skipped:', e.message); }
+}
 async function syncNow() {
   if (!cloud?.signedIn || !S.cloud?.coach || syncing || !navigator.onLine) return;
   syncing = true;
   try {
     S.cloud.mark = await pushAll(cloud, S, S.cloud.mark || {}); persist();
+    await menusNow(true);
     // A diet plan QK edited on the dashboard replaces the app's own.
     const cp = await cloud.coachPlan().catch(() => null);
     if (cp && applyCoachPlan(cp.plan, cp.note, cp.updated_at)) toast('QK updated your diet plan');
@@ -2553,7 +2563,7 @@ function demoInbox() {
   let msgs = []; try { msgs = JSON.parse(localStorage.getItem('qk_demo_inbox') || '[]'); localStorage.removeItem('qk_demo_inbox'); } catch {}
   msgs.forEach((m, i) => setTimeout(() => { say(`Message from your coach. ${m.body}`, { id: 'demomsg_' + m.id, priority: 'high' }); toast(`Coach: ${m.body}`); }, 1500 + i * 6000));
 }
-if (!cloud) { demoInbox(); document.addEventListener('visibilitychange', () => { if (!document.hidden) demoInbox(); }); }
+if (!cloud) { demoInbox(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { demoInbox(); applyShared(); renderFood(); } }); }
 if (cloud) {
   $('#clSend').onclick = async () => { const e = $('#clEmail').value.trim(); if (!e) return; try { await cloud.sendCode(e); $('#clStep2').hidden = false; toast('Code sent. Check your email.'); } catch (err) { toast(err.message); } };
   $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value); renderCoachLink(); } catch (err) { toast(err.message); } };
@@ -2565,6 +2575,7 @@ if (cloud) {
   renderCoachLink();
   // An app open counts as "logged in today" for the coach; then sync anything new.
   if (cloud.signedIn && S.cloud?.coach) cloud.opened().catch(() => {}).finally(syncNow);
+  else menusNow();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
   addEventListener('online', syncNow); setInterval(syncNow, 5 * 60e3);
 }

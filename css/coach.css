@@ -129,3 +129,12 @@ body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh;
 .hb-add { display: flex; gap: 6px; flex-wrap: wrap; }
 .hb-add select, .hb-add input { flex: 1 1 120px; min-width: 0; font: inherit; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface-2); color: inherit; }
 .cd-habits textarea { font: inherit; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface-2); color: inherit; min-height: 52px; }
+
+/* Menus to approve (js/coach-menus.js) */
+.cm-items { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.cm-item { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 84px auto; gap: 8px; align-items: center; }
+.cm-item select, .cm-item input[type=number] { font: inherit; font-size: .85rem; padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: inherit; min-width: 0; }
+.cm-item .cdp-x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 1rem; }
+.cm-name { min-width: 0; overflow-wrap: anywhere; }
+#cmVerified summary { cursor: pointer; padding: 6px 0; }
+@media (max-width: 560px) { .cm-item { grid-template-columns: 1fr 84px auto; } .cm-item select { grid-column: 1 / -1; grid-row: 2; } }

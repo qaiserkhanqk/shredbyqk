@@ -166,7 +166,20 @@ function buildPlaces() {
 const ALL = buildPlaces();
 // UAE (batches 1–2) and halal chains abroad (UK, USA, Canada, Australia) sit beside the Pakistan list.
 const ABROAD = [...UAE_PLACES, ...DXB2_PLACES, ...HALAL_PLACES];
-export const allPlaces = (custom = []) => [...ALL, ...ABROAD, ...custom.map(p => ({ ...p, type: p.type || 'Added by you', custom: true }))];
+// Menus shared with every client (js/menushare.js): photo menus QK approved and restaurants' own numbers. One that names a
+// place already in the list (same name; same city, or the list's entry has none) replaces it, its items first.
+let SHARED = [], SHADOW = new Set();
+export function setSharedPlaces(list = []) {
+  SHADOW = new Set();
+  SHARED = (list || []).filter(p => p?.items?.length).map(sp => {
+    const base = [...ALL, ...ABROAD].find(b => !SHADOW.has(b) && key(b.name) === key(sp.name) && (!sp.city || !b.city || b.city === sp.city || (b.cities || []).includes(sp.city)));
+    if (!base) return sp;
+    SHADOW.add(base);
+    return { ...base, city: base.city || sp.city, items: mergeItems(sp.items, base.items), shared: true, approved: true, verified: sp.verified || base.verified || null, sharedId: sp.id };
+  });
+}
+export const sharedPlaces = () => SHARED;
+export const allPlaces = (custom = []) => [...(SHADOW.size ? [...ALL, ...ABROAD].filter(p => !SHADOW.has(p)) : [...ALL, ...ABROAD]), ...SHARED, ...custom.map(p => ({ ...p, type: p.type || 'Added by you', custom: true }))];
 
 /** Nutrition for a menu item: the chain's official numbers if present, else the dish model. */
 export function itemNutrition(item) {
@@ -196,7 +209,7 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
     const { pw, cw } = placeWords(p);
     // A city typed in full ("peshawar chapli") names the city, not a shop elsewhere called "Peshawari Chapli".
     const placeHit = words.filter(w => named(w, pw) && (!cityNames().has(w) || pw.includes(w))), cityHit = words.filter(w => !placeHit.includes(w) && named(w, cw));
-    if (!placeHit.length && !cityHit.length && !p.custom && !(p.items || []).some(it => cand.has(it))) continue;
+    if (!placeHit.length && !cityHit.length && !p.custom && !p.shared && !(p.items || []).some(it => cand.has(it))) continue;
     for (const it of p.items || []) {
       if (!DISH[it.dish]) continue;
       const rest = words.filter(w => !placeHit.includes(w) && !cityHit.includes(w));
@@ -205,7 +218,7 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
       if (!rest.every(w => hit(w, iw))) continue;
       if (!placeHit.length && !rest.length) continue; // a city alone isn't enough to list every item there
       const exactName = placeHit.filter(w => pw.includes(w)).length;
-      out.push({ place: p, item: it, score: placeHit.length * 3 + exactName * 0.5 + cityHit.length * 2.5 + rest.length * 2 - (placeHit.length && !rest.length ? 0.5 : 0) + (p.custom ? 0.3 : 0) + nearBoost(p, myCity)
+      out.push({ place: p, item: it, score: placeHit.length * 3 + exactName * 0.5 + cityHit.length * 2.5 + rest.length * 2 - (placeHit.length && !rest.length ? 0.5 : 0) + (p.custom ? 0.3 : 0) + (p.verified ? 0.4 : p.approved ? 0.2 : 0) + nearBoost(p, myCity)
         // A plain cart or dhaba with no city ("Chaat and gol gappay cart") stands for any cart: it wins a tie with one named shop.
         + (!p.city && !p.cities && ['Street', 'Dhaba'].includes(p.type) ? 0.75 : 0)
         // The whole search phrase is the item's own name ("big mac" is McDonald's Big Mac, not a burger at Big Bites).

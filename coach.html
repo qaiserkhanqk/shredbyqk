@@ -32,7 +32,7 @@
 
   <section id="cdMain" hidden>
     <nav class="cd-nav" id="cdNav" aria-label="Sections">
-      <a href="#cdToday">Today</a><a href="#cdWeek">This week</a><a href="#ccInboxCard">Messages</a><a href="#cdClients">Clients</a><a href="#cdBroadcast">Send</a><a href="#cdBoard">Leaderboard</a><a href="#cdSquad">Squad</a>
+      <a href="#cdToday">Today</a><a href="#cdWeek">This week</a><a href="#ccInboxCard">Messages</a><a href="#cdClients">Clients</a><a href="#cdBroadcast">Send</a><a href="#cdMenus">Menus</a><a href="#cdBoard">Leaderboard</a><a href="#cdSquad">Squad</a>
     </nav>
     <section class="card stack" id="cdToday">
       <div class="card-head"><div><span class="eyebrow">Today</span><h2 class="display h2">Needs you today</h2></div><span class="cc-count" id="cdTodayCount"></span></div>
@@ -82,6 +82,21 @@
         <div class="stack" style="gap:6px"><span class="eyebrow" id="bcCount"></span><div id="bcWho"></div></div>
         <div id="bcPreview"></div>
         <button type="button" class="cta" id="bcSend">Send notification</button>
+      </section>
+      <section class="card stack" id="cdMenus">
+        <div class="card-head"><div><span class="eyebrow">Restaurants</span><h2 class="display h2">Menus to approve</h2></div><span class="cc-count" id="cmCount"></span></div>
+        <p class="muted small" style="margin:0">Menus clients photographed. Each item is tied to the closest dish. Fix anything odd, then approve: everyone using the app finds it in search, marked "Approved by QK".</p>
+        <div class="stack" id="cmList" style="gap:6px"></div>
+        <details class="stack" id="cmVerified">
+          <summary><b>Verified by the restaurant</b> <span class="muted small">· a restaurant sent its own calories</span></summary>
+          <p class="muted small">Paste the restaurant's sheet, one item a line: <code>Name, kcal, protein, carbs, fat</code> (protein, carbs and fat optional; copying from a spreadsheet works). The place gets a "✓ Verified by the restaurant" badge and its numbers replace the estimates. Template for restaurants: docs/RESTAURANT-VERIFIED.md.</p>
+          <div class="grid2"><label class="field">Restaurant<input id="cmPlace" maxlength="80" placeholder="e.g. Butt Karahi"></label><label class="field">City<input id="cmCity" maxlength="40" placeholder="e.g. Lahore"></label></div>
+          <label class="field">What they sent, and when<input id="cmSource" maxlength="120" placeholder="e.g. Nutrition sheet emailed by the owner, Dec 2026"></label>
+          <label class="field">Items<textarea id="cmSheet" rows="6" placeholder="Chicken Karahi (half), 980, 72, 12, 70&#10;Roghni Naan, 340, 9, 52, 10"></textarea></label>
+          <button type="button" class="ghost" id="cmRead">Read the sheet</button>
+          <div id="cmSheetRows"></div>
+          <button type="button" class="cta" id="cmPublish" hidden>Publish with the Verified badge</button>
+        </details>
       </section>
       <section class="card stack" id="cdAccuracy">
         <div><span class="eyebrow">Camera coach</span><h2 class="display h2">How accurate is QK?</h2></div>
