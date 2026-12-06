@@ -27,6 +27,7 @@ import { ISB4_PLACES } from './places-isb4.js';
 import { ISB5_PLACES } from './places-isb5.js';
 import { RWP_PLACES } from './places-rwp.js';
 import { KHI3_PLACES } from './places-khi3.js';
+import { KHI4_PLACES } from './places-khi4.js';
 import { KHI5_PLACES } from './places-khi5.js';
 import { PSH2_PLACES } from './places-psh2.js';
 import { PSH_PLACES } from './places-psh.js';
@@ -141,7 +142,7 @@ function buildPlaces() {
   const chains = [...PLACES, ...CHAINS2.filter(c => !PLACES.some(p => key(p.name) === key(c.name)))];
   const byChain = new Map(chains.map(c => [key(c.name), c]));
   const out = new Map();
-  for (const p of [...LOCAL_PLACES, ...ISB_PLACES, ...ISB2_PLACES, ...ISB3_PLACES, ...ISB4_PLACES, ...ISB5_PLACES, ...RWP_PLACES, ...LHE_PLACES, ...LHE2_PLACES, ...LHE3_PLACES, ...LHE4_PLACES, ...LHE5_PLACES, ...KHI_PLACES, ...KHI2_PLACES, ...KHI3_PLACES, ...KHI5_PLACES, ...PSH_PLACES, ...PSH2_PLACES, ...ASIAN_PLACES]) {
+  for (const p of [...LOCAL_PLACES, ...ISB_PLACES, ...ISB2_PLACES, ...ISB3_PLACES, ...ISB4_PLACES, ...ISB5_PLACES, ...RWP_PLACES, ...LHE_PLACES, ...LHE2_PLACES, ...LHE3_PLACES, ...LHE4_PLACES, ...LHE5_PLACES, ...KHI_PLACES, ...KHI2_PLACES, ...KHI3_PLACES, ...KHI4_PLACES, ...KHI5_PLACES, ...PSH_PLACES, ...PSH2_PLACES, ...ASIAN_PLACES]) {
     const ch = byChain.get(key(p.name));
     if (ch && CHAINS2.includes(ch)) { ch.items = mergeItems(ch.items, p.items); ch.cities = [...new Set([...(ch.cities || []), p.city])]; continue; }
     const k = key(p.name) + '|' + p.city;
