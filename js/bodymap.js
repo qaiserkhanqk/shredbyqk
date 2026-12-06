@@ -77,8 +77,13 @@ export function analyseBodyMap(frames) {
   const over = F.filter(x => x.knee > 160 && x.hip > 150 && x.flex > 110);
   if (over.length >= 5) out.shoulderFlex = rd(pct(over.map(x => x.flex), 0.9));
 
-  // 5. Hinge (knees soft, not a squat): smallest trunk-to-thigh angle.
-  const hinge = F.filter(x => x.knee > 145 && x.hip < 150);
+  // 5. Hinge (knees soft, not a squat): smallest trunk-to-thigh angle. Frames that belong to a squat (a run of bent-knee
+  // frames that reaches squat depth, knee < 140) are left out: when the hinge step was skipped, the way down into each
+  // squat (knee 145–165, hip < 150) was read as a hinge and reported as tight hamstrings (audit 2026-12-06).
+  const inSquat = new Set(); let run = [];
+  const closeRun = () => { if (run.some(x => x.knee < 140)) run.forEach(x => inSquat.add(x)); run = []; };
+  F.forEach(x => { if (x.knee < 165) run.push(x); else closeRun(); }); closeRun();
+  const hinge = F.filter(x => !inSquat.has(x) && x.knee > 145 && x.hip < 150);
   if (hinge.length >= 5) out.hingeMin = rd(pct(hinge.map(x => x.hip), 0.05));
 
   // 6–8. Facing the camera: knee width standing / at the bottom, and arms out to the side.

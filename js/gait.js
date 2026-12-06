@@ -44,7 +44,9 @@ const NORMS = {
  * returns { ok, reason?, view, mode, metrics:[...], findings:[...], curves:{L,R} }
  */
 export function analyseGait(frames, { mode = 'walk' } = {}) {
-  frames = frames.filter(f => f.px && [23, 24, 25, 26, 27, 28].every(i => f.px[i].v > 0.3));
+  // A frame is kept when at least ONE leg's hip, knee and ankle are seen (audit 2026-12-06: side-on, the far leg is hidden
+  // behind the body, so demanding both legs dropped every frame). Which legs get numbers is decided per leg below.
+  frames = frames.filter(f => f.px && Object.values(SIDE).some(s => [s.hip, s.knee, s.ankle].every(i => f.px[i]?.v > 0.3)));
   if (frames.length < 30) return { ok: false, reason: 'I need about 6 seconds of walking with your whole body in view. Try again a little further from the camera.' };
   const fps = (frames.length - 1) / ((frames[frames.length - 1].t - frames[0].t) / 1000);
   const views = frames.map(f => viewOf(f.px));
@@ -156,7 +158,9 @@ function frontView(frames, fps, mode) {
   }));
   const base = median(tiltSig);
   const dev = tiltSig.map(v => v - base);
-  const dropR = Math.max(...dev.filter(Number.isFinite)), dropL = -Math.min(...dev.filter(Number.isFinite));
+  // 90th percentile, not the maximum: a few glitchy frames set the maximum (audit 2026-12-06), a real drop repeats every step.
+  const fin = dev.filter(Number.isFinite), p90 = a => { const q = [...a].sort((x, y) => x - y); return q.length ? q[Math.min(q.length - 1, Math.round(0.9 * (q.length - 1)))] : NaN; };
+  const dropR = Math.max(0, p90(fin)), dropL = Math.max(0, p90(fin.map(x => -x)));
   const hipW = median(frames.map(f => dist(f.px[23], f.px[24])));
   const valgus = k => median(frames.map(f => {
     const s = SIDE[k], hip = f.px[s.hip], kn = f.px[s.knee], an = f.px[s.ankle];

@@ -40,6 +40,23 @@ export function measuredFps(times) {
 }
 
 /**
+ * For a side-on recording: the given joints (written for the left side) on whichever side the camera saw best over
+ * the whole recording. Side-on, the far side is hidden behind the body and gets low confidence, so a quality check
+ * that asks for both sides rejects clear recordings (QK's phone, 2026-12-06).
+ */
+export function nearSideJoints(frames, leftJoints) {
+  const mirror = i => (i >= 11 && i % 2 === 1 ? i + 1 : i);
+  const sum = m => frames.reduce((s, f) => s + leftJoints.reduce((a, i) => a + (f.px[m ? mirror(i) : i]?.v || 0), 0), 0);
+  return sum(false) >= sum(true) ? leftJoints : leftJoints.map(mirror);
+}
+
+/** 'side' or 'front': the view in most frames. */
+export function majorityView(frames, viewOf) {
+  let side = 0; for (const f of frames) if (viewOf(f.px) === 'side') side++;
+  return side * 2 >= frames.length ? 'side' : 'front';
+}
+
+/**
  * Recording quality gate — run before any test result is shown. Returns { ok, score 0–100, issues[] }.
  * Each issue is plain-language advice the client can act on.
  * @param frames [{t, px}] px: 33 landmarks in pixels with visibility v

@@ -85,7 +85,8 @@ export class OneEuro {
 }
 
 // Joints each measurement depends on (BlazePose indices, left/right).
-const JOINTS = { knee: [[23, 25, 27], [24, 26, 28]], hip: [[11, 23, 25], [12, 24, 26]], elbow: [[11, 13, 15], [12, 14, 16]] };
+// heelDrop (calf raise): ankle, heel and toes. It used the whole-body default, so hidden arms made calf reps "unsure".
+const JOINTS = { knee: [[23, 25, 27], [24, 26, 28]], hip: [[11, 23, 25], [12, 24, 26]], elbow: [[11, 13, 15], [12, 14, 16]], heelDrop: [[27, 29, 31], [28, 30, 32]] };
 /**
  * How clearly the camera sees the joints this exercise is judged on (0–1, the worst one).
  * Research: gating out low-confidence frames lifted squat-angle agreement from ICC 0.43 to 0.77 (Yue 2026).

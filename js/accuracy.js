@@ -2,6 +2,7 @@
 // which exercise, what QK counted, the corrected count, which cue it gave, the camera view and how clearly it saw
 // the joints). Together they measure QK's real-world accuracy: rep counting, and how often each cue is right.
 // That is the evidence the thresholds get tuned on (SCIENCE.md "Camera accuracy"). Pure, unit tested.
+import { needsLegs } from './exercises.js';
 
 /** One label from a finished set. verdict: 'right' | 'count' | 'cue'. */
 export function makeLabel({ at = Date.now(), ex, counted, reps, cue = null, verdict, view = null, vis = null, unsure = 0, model = null }) {
@@ -50,15 +51,21 @@ export function accuracy(labels = []) {
 /** Cues worth retuning: called wrong on at least 30% of 5+ sets. */
 export const needsTuning = acc => (acc?.cues || []).filter(c => c.n >= 5 && c.wrongPct >= 30);
 
-/** Before a set: is the phone placed so QK can see properly? px = pixel landmarks, w/h = frame size. */
-export function setupCheck({ px, w, h, view, wantView, fps }) {
-  const issues = [];
+/**
+ * Before a set: is the phone placed so QK can see properly? px = pixel landmarks, w/h = frame size.
+ * ex (optional): the exercise. An upper-body exercise (needsLegs false: curl, press, raise…) only needs head to hips in
+ * the picture, so it isn't told to fit the feet in (audit 2026-12-06). Without ex, head and feet are needed as before.
+ */
+export function setupCheck({ px, w, h, view, wantView, fps, ex = null }) {
+  const issues = [], legs = !ex || needsLegs(ex);
   if (wantView && wantView !== 'either' && view && view !== wantView) issues.push({ id: 'view', say: wantView === 'side' ? 'Turn side-on to the camera.' : 'Face the camera.' });
-  const ys = [0, 27, 28].map(i => px[i]?.y).filter(Number.isFinite), xs = [11, 12, 23, 24, 27, 28].map(i => px[i]?.x).filter(Number.isFinite);
-  if (ys.length === 3 && (Math.min(...ys) < h * 0.02 || Math.max(...ys) > h * 0.98)) issues.push({ id: 'frame', say: 'Move the phone back so your head and feet are both in view.' });
+  const ys = (legs ? [0, 27, 28] : [0, 23, 24]).map(i => px[i]?.y).filter(Number.isFinite);
+  const xs = (legs ? [11, 12, 23, 24, 27, 28] : [11, 12, 23, 24]).map(i => px[i]?.x).filter(Number.isFinite);
+  if (ys.length === 3 && (Math.min(...ys) < h * 0.02 || Math.max(...ys) > h * 0.98)) issues.push({ id: 'frame', say: legs ? 'Move the phone back so your head and feet are both in view.' : 'Move the phone back so your head and hips are both in view.' });
   else if (xs.length && (Math.min(...xs) < w * 0.03 || Math.max(...xs) > w * 0.97)) issues.push({ id: 'frame', say: 'Step to the middle of the picture.' });
+  // Head to feet fills about 90% of a standing body; head to hips about half of it.
   const body = ys.length === 3 ? Math.max(...ys) - Math.min(...ys) : null;
-  if (body != null && body < h * 0.35) issues.push({ id: 'far', say: 'Come a bit closer to the phone. You look small to me.' });
+  if (body != null && body < h * (legs ? 0.35 : 0.18)) issues.push({ id: 'far', say: 'Come a bit closer to the phone. You look small to me.' });
   if (fps && fps < 20) issues.push({ id: 'fps', say: 'The camera is running slowly. More light helps, or close other apps.' });
   return { ok: !issues.length, issues };
 }

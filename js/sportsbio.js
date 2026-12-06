@@ -23,8 +23,11 @@ const deg = r => r * 180 / Math.PI;
 export function analyseBowling(frames, { arm = 'R', view = 'side' } = {}) {
   const W = arm === 'R' ? 16 : 15, SH = arm === 'R' ? 12 : 11;
   const F = arm === 'R' ? { hip: 23, knee: 25, ankle: 27 } : { hip: 24, knee: 26, ankle: 28 }; // front leg is opposite the bowling arm
-  const fr = frames.filter(f => vis(f.px, W, SH, 23, 24));
-  if (fr.length < 10) return { ok: false, issues: ['Couldn\'t see the bowling arm and hips clearly. Film the whole body, side-on, in good light.'], findings: [] };
+  // Side-on, the far hip and leg are hidden behind the body, so only what the side view uses must be seen: the bowling
+  // wrist and shoulder and the front leg. From behind, side-bend uses both hips.
+  const need = view === 'side' ? [W, SH, F.hip, F.knee, F.ankle] : [W, SH, 23, 24];
+  const fr = frames.filter(f => vis(f.px, ...need));
+  if (fr.length < 10) return { ok: false, issues: [view === 'side' ? 'Couldn\'t see the bowling arm and front leg clearly. Film from your front-leg side, whole body in view, in good light.' : 'Couldn\'t see the bowling arm and hips clearly. Film the whole body in good light.'], findings: [] };
   // Release: the highest point of the bowling hand above its shoulder.
   let rel = 0; fr.forEach((f, i) => { if (f.px[W].y - f.px[SH].y < fr[rel].px[W].y - fr[rel].px[SH].y) rel = i; });
   const fps = (fr.length - 1) / ((fr[fr.length - 1].t - fr[0].t) / 1000 || 1);

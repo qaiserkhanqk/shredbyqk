@@ -181,6 +181,20 @@ function onClick(ev) {
     store(t.dataset.cman, { value: v }); H.toast('Saved.'); return renderCombine();
   }
 }
+/**
+ * Single-leg jump: pair a new left or right result with the other leg only if both were recorded on the same day
+ * (strength changes between days, so a gap across days isn't a fair comparison). Old results with no date don't pair.
+ * @returns { L?, R?, atL?, atR?, paired, needs? }  needs = the leg still to record.
+ */
+const dayOf = ts => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+export function slHopPair(prev, side, value, at = Date.now()) {
+  const other = side === 'L' ? 'R' : 'L', oAt = prev?.['at' + other];
+  const res = { [side]: value, ['at' + side]: at };
+  if (prev?.[other] > 0 && oAt && dayOf(oAt) === dayOf(at)) Object.assign(res, { [other]: prev[other], ['at' + other]: oAt });
+  const paired = res.L > 0 && res.R > 0;
+  return paired ? { ...res, paired } : { ...res, paired, needs: other };
+}
+
 function store(testId, res) {
   const c = C();
   c.results[testId] = res;
@@ -192,7 +206,7 @@ function store(testId, res) {
 export function finishCombine(mode, frames, q, opts = {}) {
   const c = C(), fail = msg => ({ ok: false, say: msg, html: `<div class="card"><b>No result yet</b><p class="muted small" style="margin:6px 0 0">${e(msg)}</p></div>` });
   if (mode.startsWith('c_chk_')) {
-    const id = mode.slice(6), res = ANALYSE[id](frames, { heightCm: H.S.profile?.heightCm, sex: c.sex });
+    const id = mode.slice(6), res = ANALYSE[id](frames, { heightCm: H.S.profile?.heightCm, sex: c.sex, arm: opts.arm });
     if (!res.ok) return fail(res.issues[0]);
     c.checks[id] = { at: Date.now(), fps: res.fps, metrics: res.metrics, notes: res.notes,
       faults: res.faults.map(({ id: fid, title, basis, severity, why, muscles, ex, cue, value, unit, threshold }) => ({ id: fid, title, basis, severity, why, muscles, ex, cue, value, unit, threshold })) };
@@ -204,12 +218,17 @@ export function finishCombine(mode, frames, q, opts = {}) {
   const test = mode.slice(2);
   let r, line, html;
   if (test === 'cmj' || test === 'slHop') {
-    r = analyseJumps(frames, {}); if (!r.ok) return fail(r.issues[0] || 'No jump detected. Keep your feet in view.');
+    // Single-leg: the jumping leg must be the one nearest the camera, and it's checked against the leg named.
+    const asked = opts.side === 'L' || opts.side === 'R' ? opts.side : null;
+    r = analyseJumps(frames, test === 'slHop' ? { singleLeg: true, side: asked } : {}); if (!r.ok) return fail(r.issues[0] || 'No jump detected. Keep your feet in view.');
     const v = r.best.heightCm;
     if (test === 'slHop') {
-      const side = opts.side === 'R' ? 'R' : 'L', res = { ...(c.results.slHop || {}), [side]: v };
-      if (res.L && res.R) store('slHop', res); else { c.results.slHop = res; H.persist(); }
-      line = `${side === 'L' ? 'Left' : 'Right'} leg: ${Math.round(v)} centimetres.${res.L && res.R ? ` The gap between legs is ${valueOf('slHop', res)} percent.` : ' Now the other leg.'}`;
+      const side = asked || r.side, other = side === 'L' ? 'R' : 'L', nm = x => (x === 'L' ? 'left' : 'right');
+      const hadOther = c.results.slHop?.[other] > 0;
+      const { paired, needs, ...res } = slHopPair(c.results.slHop, side, v);
+      if (paired) store('slHop', res); else { c.results.slHop = res; H.persist(); }
+      line = `${side === 'L' ? 'Left' : 'Right'} leg: ${Math.round(v)} centimetres.${paired ? ` The gap between legs is ${valueOf('slHop', res)} percent.`
+        : hadOther ? ` Your ${nm(needs)} leg was done on another day. Do your ${nm(needs)} leg today too, so the two can be compared.` : ` Now the ${nm(needs)} leg.`}`;
     } else { store('cmj', { value: v }); line = `Best jump ${Math.round(v)} centimetres.`; }
     html = `${v.toFixed(1)} cm · reading steady to about ${r.precisionCm} cm at ${r.fps} fps`;
   } else if (test === 'hops') {

@@ -21,7 +21,7 @@ import { analyseGait } from './gait.js';
 import { analyseJumps, jumpReadiness } from './jump.js';
 import { analyseSingleLegSquat } from './kneetest.js';
 import { BarTracker, estimate1RM, velocityZone } from './vbt.js';
-import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps } from './measure.js';
+import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps, nearSideJoints, majorityView } from './measure.js';
 import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
 import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading, clinicianWords } from './rehab.js';
 import { rehabReminders, reminderDue, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
@@ -31,7 +31,7 @@ import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, 
   screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
 import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
 import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand, agreementCsv } from './assess.js';
-import { ROM_TESTS, runRomTest } from './rom.js';
+import { ROM_TESTS, runRomTest, qualityJoints } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { initHealthUI, bandToday, bandHTML, healthEmptyHTML, askWorkoutTypes } from './health-ui.js';
 import { readWorkout, saveWorkoutToHealth } from './health.js';
@@ -985,6 +985,9 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   const rx = mode === 'form' && !auto ? curRx : null;
   live = { rx, mode, source, opts, gates: [], timeScale: 1, frames: [], t0: null, lost: 0, wrong: 0, setupFrames: 0, demo: null, done: false, steps: 0, mPerPx: null, standFrames: [], times: [],
     auto, det: auto ? new ExerciseDetector() : null, buf: [], sets: [], lastRepT: 0 };
+  // The frame clock starts again for every recording. Before, a camera session left it at a large performance.now()
+  // value, so every frame of the next uploaded video looked "old" and was skipped ("Recording is too short").
+  lastTs = -1;
   bar.reset(); recorder2.start({ kind: mode, exercise: mode === 'form' && !auto ? exKey : undefined, gaitMode: mode === 'gait' ? gaitMode : undefined, source, loadKg: mode === 'form' ? parseFloat($('#loadKg').value) || null : undefined });
   engine = null; fb = null; smooth.reset(); motion.reset(); fx.reset(); hud.reset(); pro.reset(); comp = null; recorder = null; $('#trackChip').innerHTML = '<i></i>Finding you…'; $('#trackChip').classList.remove('on'); $('#faultBanner').hidden = true;
   $('#formMeters').hidden = mode !== 'form'; $('#gaitMeters').hidden = mode === 'form';
@@ -1033,6 +1036,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
 
       }
       await video.play();
+      watchVideoFrames(video);
       // Uploaded videos don't need real-time speed, so they use the most precise model.
       live.model = source === 'file' ? 'heavy' : mode === 'form' ? liveModelName() : 'full';
       live.lm = await getVideoLandmarker(live.model);
@@ -1107,6 +1111,21 @@ function showBanner(rule, fixed) {
 }
 
 let lastTs = -1;
+// Each video frame is read once, stamped with its own time: the camera's capture time, or the frame's place in the
+// uploaded file. Before, frames were stamped by the drawing loop, which runs faster than the camera, so one frame could
+// be read twice under two times. A 30 fps camera then measured as 60 fps, the slow-motion warning never showed, and jump
+// timing was off by up to a frame (camera audit, 2026-12-06). Browsers without this callback keep the old timing.
+function watchVideoFrames(video) {
+  if (!live || !('requestVideoFrameCallback' in video)) return;
+  const me = live; me.vfc = { n: -1, t: 0 };
+  const onFrame = (now, md) => {
+    if (live !== me || me.done) return;
+    me.vfc.n = md.presentedFrames;
+    me.vfc.t = me.source === 'file' ? md.mediaTime * 1000 / me.timeScale : (md.expectedDisplayTime ?? now); // same clock as the drawing loop on every browser
+    video.requestVideoFrameCallback(onFrame);
+  };
+  video.requestVideoFrameCallback(onFrame);
+}
 function loop(now) {
   if (!live || live.done) return;
   const video = $('#video'), canvas = $('#overlay'), ctx = canvas.getContext('2d');
@@ -1116,9 +1135,12 @@ function loop(now) {
     px = live.demo.frame(now); live.demo.drawScene(ctx);
   } else if (video.readyState >= 2 && video.videoWidth) {
     if (canvas.width !== video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
-    const ts = live.source === 'file' ? video.currentTime * 1000 / live.timeScale : now;
-    if (ts > lastTs || live.source === 'camera') {
-      lastTs = ts; t = live.source === 'file' ? ts : now;
+    const vf = live.vfc && live.vfc.n >= 0 ? live.vfc : null;
+    const ts = vf ? vf.t : live.source === 'file' ? video.currentTime * 1000 / live.timeScale : now;
+    const fresh = vf ? vf.n !== live.vfcSeen : (ts > lastTs || live.source === 'camera');
+    if (fresh) {
+      if (vf) live.vfcSeen = vf.n;
+      lastTs = ts; t = vf || live.source === 'file' ? ts : now;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       // A throw here used to end the loop for good, so the camera looked frozen. Count it and keep going.
       let res = null;
@@ -1153,7 +1175,8 @@ function formFrame(px, ctx, t) {
     // NSCA (TSAC Report 80): with a painful or unstable shoulder, avoid full arm extension in pulldowns.
     const shoulderRehab = S.rehab?.active && COND[S.rehab.active.cond]?.area === 'Shoulder';
     if (shoulderRehab && ex.patternKey === 'vPull') live.P = { ...(live.P || {}), lockElbow: Math.min(live.P?.lockElbow ?? 155, 140), upT: Math.min(live.P?.upT ?? 150, 135) };
-    engine = new RepEngine(ex, ex.view === 'either' ? view : ex.view, live.P); fb = new FeedbackCoach({ countAloud: !!S.prefs?.countAloud });
+    // autoView: the view is re-decided from the ready frames, not taken from frame 1.
+    engine = new RepEngine(ex, ex.view === 'either' ? view : ex.view, live.P, { autoView: true }); fb = new FeedbackCoach({ countAloud: !!S.prefs?.countAloud });
     live.cleanBase = rewards.lifetimeClean(S.sessions, isHoldId); // reward milestones count from here
   }
   const raw = ex.metrics(px, engine.view), m = { ...raw };
@@ -1164,7 +1187,7 @@ function formFrame(px, ctx, t) {
   // Setup check once, a second into the set: view, whole body in frame, distance, frame rate.
   if (!quiet && !live.setupDone && ++live.setupFrames >= 30) {
     live.setupDone = true;
-    const sc = acc.setupCheck({ px, w: ctx.canvas?.width || $('#video').videoWidth, h: ctx.canvas?.height || $('#video').videoHeight, view, wantView: ex.view, fps: hud.fps() });
+    const sc = acc.setupCheck({ px, w: ctx.canvas?.width || $('#video').videoWidth, h: ctx.canvas?.height || $('#video').videoHeight, view, wantView: ex.view, fps: hud.fps(), ex });
     live.setupIssues = sc.issues.map(i => i.id);
     if (!sc.ok) speak(sc.issues[0].say, { id: 'setup_' + sc.issues[0].id, priority: 'high' });
   }
@@ -1176,6 +1199,8 @@ function formFrame(px, ctx, t) {
     drawPose(ctx, px, { color: rgba('text', .35) }); if (!quiet) hudFrame(ctx, px, raw.s, t, false); return;
   }
   live.lost = 0;
+  // About 2 s without starting because the joints aren't clear: say so once, instead of staying silent.
+  if (engine?.unclear && !live.saidUnclear) { live.saidUnclear = true; speak('I can\'t see you clearly yet. Step back or turn the way the set-up shows.', { id: 'unclear_start', priority: 'high' }); }
   if (ex.view !== 'either' && view !== ex.view) { if (++live.wrong === 60) speak(ex.view === 'side' ? 'Turn side-on to the camera for this one.' : 'Face the camera for this one.', { id: 'wrong_view', priority: 'high' }); }
   else live.wrong = 0;
 
@@ -1681,7 +1706,7 @@ const TEST = {
   bowl: { secs: 8, label: 'Record a delivery (8 s)', minFps: 25, view: null, intro: () => 'Bowl when you\'re ready. Keep your whole body in frame.' },
   // Athlete Combine (js/combine/): tests and one-phone movement checks.
   ...Object.fromEntries(COMBINE_MODES.map(m => [m, { secs: m === 'c_cmj' || m === 'c_slHop' || m === 'c_nordic' ? 15 : 12, minFps: combineMinFps(m), view: 'side',
-    intro: () => ({ c_cmj: 'Hands on hips. Stand still for a second, then jump as high as you can. Three jumps.', c_slHop: `On your ${live?.opts?.side === 'R' ? 'right' : 'left'} leg. Hands on hips, stand still, then jump straight up. Three jumps.`,
+    intro: () => ({ c_cmj: 'Hands on hips. Stand still for a second, then jump as high as you can. Three jumps.', c_slHop: `On your ${live?.opts?.side === 'R' ? 'right' : 'left'} leg, with that leg nearest me. Hands on hips, stand still, then jump straight up. Three jumps.`,
       c_hops: 'Hands on hips. Stand still for a second, then ten fast, high hops. As little time on the ground as you can.', c_nordic: 'Kneel upright, side-on to me. Lower forward as slowly as you can.' }[m] || 'Go when you\'re ready. Keep your whole body in frame.') }])),
 };
 $$('[data-gmode]').forEach(b => b.onclick = () => { gaitMode = b.dataset.gmode; $$('[data-gmode]').forEach(x => x.classList.toggle('on', x === b)); });
@@ -1780,6 +1805,18 @@ function testFrame(px, ctx, t) {
   } else $('#gSteps').textContent = Math.round(el) + ' s';
 }
 
+// The joints the recording-quality check asks for, per test. Side-on tests ask only for the side facing the camera
+// (the far side is hidden behind the body); front-on tests ask for both sides.
+const LEGS = [23, 25, 27, 29, 31];
+function gateJoints(mode, cfg, frames) {
+  if (mode === 'rom') return qualityJoints(cfg.romId, frames, cfg.side);
+  if (['jump', 'c_cmj', 'c_slHop', 'c_hops'].includes(mode)) return nearSideJoints(frames, LEGS);
+  if (mode === 'c_nordic') return nearSideJoints(frames, [11, 23, 25]); // the partner's hands cover the ankles
+  if (mode === 'gait') return majorityView(frames, viewOf) === 'side' ? nearSideJoints(frames, LEGS) : undefined;
+  if (mode === 'bowl') return $('#bowlView').value === 'side' ? nearSideJoints(frames, [11, 23, 25, 27]) : [11, 12, 23, 24];
+  if (isCombineMode(mode) && cfg.view === 'side') return nearSideJoints(frames, [23, 25, 27]);
+  return undefined; // front-on tests (knee test, landing): both sides
+}
 function finishTest() {
   if (!live) return;
   const { frames, mode, source } = live, demo = source === 'demo', live0 = live;
@@ -1788,7 +1825,7 @@ function finishTest() {
   footTrails.L.reset(); footTrails.R.reset();
   const cfg = TEST[mode];
   // Quality gate first: a bad recording gives a bad answer, so say what to fix instead.
-  const q = demo ? { ok: true, score: 100, issues: [], fps: 30 } : assessQuality(frames, { w, h, minFps: cfg.minFps, view: cfg.view, viewOf, joints: ['jump', 'c_cmj', 'c_slHop', 'c_hops'].includes(mode) ? [23, 24, 25, 26, 27, 28, 29, 30, 31, 32] : undefined });
+  const q = demo ? { ok: true, score: 100, issues: [], fps: 30 } : assessQuality(frames, { w, h, minFps: cfg.minFps, view: cfg.view, viewOf, joints: gateJoints(mode, cfg, frames) });
   if (mode === 'rom') { recorder2.finish({ mode, quality: q }); return finishRom(frames, q); }
   if (mode === 'bodymap') { recorder2.finish({ mode, quality: q }); return finishBodyMap(frames, demo); }
   if (isCombineMode(mode)) {
@@ -4399,7 +4436,7 @@ function openReport() {
 function startRomTest(id, { camera = false } = {}) {
   { const rp = S.rehab?.active, g = rp && COND[rp.cond] ? testGate(COND[rp.cond], id, rp) : { ok: true }; if (!g.ok) return toast(g.why); }
   const d = ROM_TESTS[id], p = plan(), sensor = !!SENSOR_TESTS[id] && !camera;
-  const askSide = !d.bothSides && (d.chooseSide || !!p?.injured);
+  const askSide = !d.bothSides && !d.midline && (d.chooseSide || !!p?.injured);
   let side = p?.injured || 'L';
   const go = (source, file) => {
     closeSheet();
@@ -4424,7 +4461,7 @@ function startRomTest(id, { camera = false } = {}) {
 async function finishRom(frames, q) {
   const cfg = TEST.rom, d = ROM_TESTS[cfg.romId], p = plan();
   const mPerPx = scaleFromHeight(frames.slice(0, 20), (S.profile.heightCm || 0) / 100);
-  const r = await runRomTest(cfg.romId, frames, { mPerPx });
+  const r = await runRomTest(cfg.romId, frames, { mPerPx, side: cfg.side });
   tab('rehab');
   const bad = q.score < 40 || !r.ok;
   const msg = bad ? (q.score < 40 ? 'Recording quality was too low: ' + (q.issues[0] || 'check the camera view.') : r.issues[0]) : '';
@@ -4733,6 +4770,10 @@ $('#studioExport').onclick = async () => { const data = await exportClips(); if 
 
 /* ---------- Athlete Combine (js/combine/) ---------- */
 function tapGates(prompts) {
+  // Size the drawing canvas to the video before the taps are read: the tap maths uses the canvas size, and for an
+  // upload the canvas is otherwise only sized once playback starts, so the first taps landed in the wrong place.
+  const v = $('#video'), c = $('#overlay');
+  if (v?.videoWidth && (c.width !== v.videoWidth || c.height !== v.videoHeight)) { c.width = v.videoWidth; c.height = v.videoHeight; }
   return new Promise(res => { live.gateWait = { prompts, res }; $('#viewport').classList.add('calibrating'); $('#status').textContent = prompts[0]; });
 }
 initCombine({ $, esc, S, persist, say, toast, lib: LIB,
