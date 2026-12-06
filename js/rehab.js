@@ -1261,6 +1261,26 @@ export function morningTrend(plan, now = Date.now()) {
   return { thisWeek: r1(a), lastWeek: r1(b), rising: thisWeek.length >= 2 && lastWeek.length >= 2 && a > b + 1 };
 }
 
+/**
+ * A joint-angle reading typed in, not measured by the app (comparison doc 2026-12-06, gap #10): the patient's own
+ * entry ('entered', counts where camera readings count) or the clinician's goniometer ('clinician', counts everywhere,
+ * including the gates where camera readings don't). Stored with who entered it and logged.
+ */
+export function recordReading(plan, { test, value, side = null, method = 'entered', by = null, name = null }, now = Date.now()) {
+  if (!test) throw new Error('Pick a measurement.');
+  const v = typeof value === 'string' && !value.trim() ? NaN : +value;
+  if (!Number.isFinite(v) || v < -30 || v > 200) throw new Error('Enter the angle in degrees (−30 to 200).');
+  if (side && !['L', 'R'].includes(side)) throw new Error('Pick left or right.');
+  const m = method === 'clinician' ? 'clinician' : 'entered';
+  const who = by && typeof by === 'object' ? by : { name: by || 'Clinician', role: 'clinician' };
+  const rec = { at: now, test, side: side || null, value: Math.round(v), method: m, ...(m === 'clinician' ? { by: who.name } : {}) };
+  (plan.tests ||= []).push(rec);
+  const where = `${name || test}${side ? ` (${side === 'L' ? 'left' : 'right'})` : ''}: ${rec.value}°`;
+  if (m === 'clinician') logBy(plan, who, `goniometer reading, ${where}.`, now);
+  else (plan.notes ||= []).push({ at: now, text: `Reading entered by the patient, ${where}. Not measured by the app.` });
+  return rec;
+}
+
 export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
   const phase = cond.phases[phaseIdx], out = [];
   const since = plan.phaseStartedAt || plan.startedAt;
@@ -1307,7 +1327,7 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
       // Short of the goal by less than the app can measure: say "retest", never "failed".
       const band = errorBand(c.test, method), retest = v != null && !met && gapVerdict(Math.abs(v - c.v), band) === 'retest';
       add({ label: c.label, met, test: c.test, ...(retest ? { retest: true } : {}),
-        detail: cameraOnly ? 'measure this with the phone on the limb: camera readings don\'t count for this check'
+        detail: cameraOnly ? 'measure this with the phone on the limb, or ask your clinician to: camera readings don\'t count for this check, nor do readings you type in'
           : v == null ? (side ? `test your ${sideWord(side)} side` : 'not tested yet')
           : retest ? `latest ${v}: within the app's measuring margin (about ±${band}°) of the goal. Retest.` : `latest ${v}` });
     } else if (c.type === 'lsi') {
@@ -1329,7 +1349,7 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
       const band = viaAlt ? 0 : errorBand(c.test, method);
       const retest = !met && !viaAlt && a != null && b && gapVerdict(c.min / 100 * b - a, band) === 'retest';
       add({ label: c.label, met, test: c.test, ...(retest ? { retest: true } : {}),
-        detail: !side ? 'set your injured side' : ratio == null ? (cameraOnly ? 'measure both sides with the phone on the limb: camera readings don\'t count for this check' : 'test both sides')
+        detail: !side ? 'set your injured side' : ratio == null ? (cameraOnly ? 'measure both sides with the phone on the limb, or ask your clinician to: camera readings don\'t count for this check, nor do readings you type in' : 'test both sides')
           : retest ? `${ratio}%: within the app's measuring margin (about ±${band}°) of the goal. Retest.` : `${ratio}%` });
     } else if (c.type === 'kneeTest') {
       const k = (plan.kneeTests || []).slice(-1)[0], v = k ? (plan.injured ? k[plan.injured] : Math.max(k.L ?? 0, k.R ?? 0)) : null;
@@ -1584,6 +1604,9 @@ export function applyClinician(p, a, who, now = Date.now()) {
     if (!Number.isFinite(app)) throw new Error('That measurement has no value for this side.');
     (p.validation ||= []).push({ at: now, test: t.test, side, method: t.method || 'camera', app, ref, role: who.role });
     logBy(p, who, `goniometer check: ${t.test}${side ? ` (${side === 'L' ? 'left' : 'right'})` : ''} app ${app}°, goniometer ${ref}°.`, now);
+  } else if (a.type === 'rom') {
+    // The clinician's own goniometer reading of a joint angle. Counts for every phase check, logged under their name.
+    recordReading(p, { test: a.test, value: a.value, side: a.side || null, method: 'clinician', by: who, name: a.name }, now);
   } else if (a.type === 'outcome') {
     // A validated questionnaire total from the clinician's own licensed form (js/outcomes.js). Logged under their name.
     recordOutcome(p, a.id, a.value, who, now);
@@ -1729,7 +1752,7 @@ export function reportData(p, profile = {}, now = Date.now()) {
 
 const d8 = at => new Date(at).toISOString().slice(0, 10);
 export const REPORT_DISCLAIMER = 'Made by the Shred app from the patient\'s own entries, phone-camera and phone-sensor estimates, and any readings typed in clinician mode. It is not a diagnosis. App angles are estimates, not clinical measurements, and the app\'s accuracy has not yet been tested in a study. Names and readings entered in clinician mode are not verified by the app.';
-const METHOD_WORD = { camera: 'camera', sensor: 'phone on limb' };
+const METHOD_WORD = { camera: 'camera', sensor: 'phone on limb', clinician: 'clinician goniometer', entered: 'entered by the patient' };
 export const grocLabel = v => (GROC.find(([k]) => k === v) || [, ''])[1];
 
 /** Plain-text version of the report, for sharing in a message. */

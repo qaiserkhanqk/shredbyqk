@@ -23,7 +23,8 @@ import { analyseSingleLegSquat } from './kneetest.js';
 import { BarTracker, estimate1RM, velocityZone } from './vbt.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps } from './measure.js';
 import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
-import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG } from './rehab.js';
+import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading } from './rehab.js';
+import { rehabReminders, reminderDue, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
 import { OUTCOME_MEASURES, measuresFor, recordOutcome, outcomeTrend, trendWords, LICENCE_NOTE } from './outcomes.js';
 import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
   screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
@@ -3546,6 +3547,7 @@ function renderRehab() {
   $('#rehabStart').hidden = !!p; $('#rehabActive').hidden = !p;
   $('#rehabTitle').textContent = p ? condOf(p).name : 'Start a rehab programme';
   if (p) return renderRehabDashboard();
+  syncRehabReminders(); // no programme: cancels any scheduled rehab reminders
   if (!S.rehab?.active && $('#rehabTitle')) $('#rehabTitle').textContent = S.profile?.injuryArea ? `Rehab for your ${S.profile.injuryArea.toLowerCase()}` : 'Start a rehab programme';
   $('#areaChips').innerHTML = AREAS.map(a => `<button type="button" class="mchip ${a === rehabArea ? 'on' : ''}" data-area="${a}">${a}</button>`).join('');
   const q = screenQueue(rehabArea), secs = q.reduce((s, x) => s + ROM_TESTS[x.test].secs, 0);
@@ -3752,7 +3754,7 @@ function renderRehabDashboard() {
   const pending = p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3);
   const review = needsReview(c, p), due = Date.now() >= nextReassess(p);
   const latest = id => [...p.tests].reverse().find(t => t.test === id);
-  const testRow = id => { const d = ROM_TESTS[id], t = latest(id); const v = t ? (t.value != null ? `${t.value}${d.unit === '°' ? '°' : ' ' + d.unit}${t.side ? ` (${sideWord(t.side)})` : ''}` : `L ${t.L ?? '–'} · R ${t.R ?? '–'}`) + (t.method === 'sensor' ? ' · phone on limb' : ' · camera') + (errorBand(id, t.method) ? ` · ±${errorBand(id, t.method)}° working margin` : '') : 'not tested'; const gt = testGate(c, id, p); return `<div class="row"><div><b class="small">${esc(d.name)}</b><br><span class="muted small">${esc(v)} · typical ${esc(d.norm)}${gt.cap ? ` · stop at ${gt.cap}° (your surgeon's limit)` : ''}</span>${gt.ok ? '' : `<br><span class="muted small">${esc(gt.why)}</span>`}</div>${gt.ok ? `<button type="button" class="ghost" data-romtest="${id}">Test</button>` : '<span class="muted small">Later</span>'}</div>`; };
+  const testRow = id => { const d = ROM_TESTS[id], t = latest(id); const v = t ? (t.value != null ? `${t.value}${d.unit === '°' ? '°' : ' ' + d.unit}${t.side ? ` (${sideWord(t.side)})` : ''}` : `L ${t.L ?? '–'} · R ${t.R ?? '–'}`) + ` · ${METHOD_LABEL[t.method] || 'camera'}` + (errorBand(id, t.method) ? ` · ±${errorBand(id, t.method)}° working margin` : '') : 'not tested'; const gt = testGate(c, id, p); return `<div class="row"><div><b class="small">${esc(d.name)}</b><br><span class="muted small">${esc(v)} · typical ${esc(d.norm)}${gt.cap ? ` · stop at ${gt.cap}° (your surgeon's limit)` : ''}</span>${gt.ok ? '' : `<br><span class="muted small">${esc(gt.why)}</span>`}</div>${gt.ok ? `<button type="button" class="ghost" data-romtest="${id}">Test</button>` : '<span class="muted small">Later</span>'}</div>`; };
   const painSeries = checkinDays(p.checkins).slice(-12).map(k => k.during), psfsSeries = p.psfs.map(x => x.score);
   const strIds = [...new Set([...checksFor(c), ...strengthFor(c.area)])].filter(id => STRENGTH_TESTS[id]), strSum = strengthSummary(p.strength || [], p.injured);
   const oneVal = id => [...(p.strength || [])].reverse().find(r => r.test === id && r.value != null);
@@ -3784,7 +3786,7 @@ function renderRehabDashboard() {
       <p class="muted small" style="margin:8px 0 0">Answer honestly: these decide when the next phase is safe.</p></div>` : ''}
     ${clinChecks.length ? `<div class="card"><span class="eyebrow">Your clinician signs these off</span>${clinChecks.map(k => `<div class="crit ${k.signed ? 'met' : ''}"><span class="tick">${k.signed ? '✓' : ''}</span><span>${esc(k.label)}<small>${k.signed ? `Signed by ${esc(k.signed.by || 'your clinician')}` : 'In Clinician mode'}</small></span></div>`).join('')}</div>` : ''}
     <div class="card"><span class="eyebrow">To move to the next phase</span>
-      <div style="margin-top:8px">${ev.items.map(i => `<div class="crit ${i.met ? 'met' : ''}"><span class="tick">${i.met ? '✓' : ''}</span><span>${esc(i.label)}<small>${esc(i.detail || '')}</small></span></div>`).join('')}</div>
+      <div style="margin-top:8px">${ev.items.map(i => `<div class="crit ${i.met ? 'met' : ''}"><span class="tick">${i.met ? '✓' : ''}</span><span>${esc(i.label)}<small>${esc(i.detail || '')}</small>${!i.met && i.test && ROM_TESTS[i.test]?.unit.startsWith('°') && i.test !== 'landingFPPA' ? `<span class="btn-row" style="margin-top:6px">${testGate(c, i.test, p).ok ? `<button type="button" class="ghost" data-romtest="${i.test}">Measure</button>` : ''}<button type="button" class="ghost" data-enter="${i.test}">Enter a reading</button></span>` : ''}</span></div>`).join('')}</div>
       ${block && p.phase < c.phases.length - 1 ? `<p class="muted small" style="margin:10px 0 0">${esc(block)}</p>` : ''}
       ${canAdvance(p, ev) && p.phase < c.phases.length - 1 ? `<button class="cta" type="button" id="nextPhase" style="margin-top:10px">Move to phase ${p.phase + 2}</button>` : ''}
       ${ev.allMet && p.phase === c.phases.length - 1 ? `<div class="alert assess" style="margin-top:10px"><b>All checks met</b><span class="small">One last check before you finish: a few questions to make sure it's safe to stop the programme.</span><button class="cta" type="button" id="dischargeBtn">Finish the programme</button></div>` : ''}
@@ -3804,6 +3806,8 @@ function renderRehabDashboard() {
     <div class="card stack"><div class="card-head" style="margin:0"><div><span class="eyebrow">Daily activities</span><div class="num" style="font-size:1.8rem;margin-top:4px">${psfsSeries.length ? psfsSeries[psfsSeries.length - 1] + '/10' : '–'}</div></div><button type="button" class="ghost" id="rerate">Re-rate</button></div>
       ${psfsSeries.length >= 2 ? lineChart(psfsSeries, { min: 0, max: 10, labels: p.psfs.map(x => fmtDate(x.at)) }) : '<span class="muted small">Your weekly check-in re-rates these, so you can see progress.</span>'}
       ${painSeries.length >= 2 ? `<span class="eyebrow">Pain during exercise (worst each day)</span>${lineChart(painSeries, { min: 0, max: 10, labels: painSeries.map((_, i) => String(i + 1)) })}` : ''}</div>
+    <div class="card" id="remindCard"><div class="card-head" style="margin:0"><div><span class="eyebrow">Reminders</span><br><span class="small">${p.paused ? 'Off while the programme is paused' : esc(p.remind?.on ? remindWords(p.remind) : 'Off')}</span></div><button type="button" class="ghost" id="remindBtn"${p.paused ? ' disabled' : ''}>${p.remind?.on ? 'Change' : 'Set up'}</button></div>
+      <span class="muted small">On session days, the morning after, and when the weekly check-in is due. The lock screen only says "Rehab".</span></div>
     <details class="card"><summary>Programme log (${(p.notes || []).length})</summary><div class="notes">${[...(p.notes || [])].reverse().map(n => `<div class="note-row"><small>${fmtDate(n.at)}</small><span class="small">${esc(n.text)}</span></div>`).join('') || '<span class="muted small">Nothing logged yet.</span>'}</div></details>
     <details class="card"><summary>About ${esc(c.name.toLowerCase())}</summary><p class="small" style="margin:10px 0 0">${esc(c.about)}</p><p class="muted small">${esc(c.evidence)}</p>
       <p class="muted small">Pain rule: up to ${limitOf(p)}/10 during exercise is OK if it settles by the next morning.</p></details>
@@ -3827,7 +3831,85 @@ function renderRehabDashboard() {
   $$('#rehabActive [data-strength]').forEach(b => b.onclick = () => openStrength(b.dataset.strength));
   $('#rateOverall').onclick = () => openRating();
   $$('#rehabActive [data-outcome]').forEach(b => b.onclick = () => openOutcome(b.dataset.outcome));
+  $$('#rehabActive [data-enter]').forEach(b => b.onclick = () => openReading(b.dataset.enter));
+  $('#remindBtn').onclick = openRemind;
+  syncRehabReminders();
 }
+
+const METHOD_LABEL = { camera: 'camera', sensor: 'phone on limb', clinician: 'clinician goniometer', entered: 'entered by you' };
+
+// A reading typed in (gap #10): from a physio's goniometer note, when the camera or phone can't measure it.
+// It counts where camera readings count; the stricter checks still need the phone on the limb or the clinician.
+function openReading(test) {
+  const p = plan(), d = ROM_TESTS[test];
+  openSheet(`<div><span class="eyebrow">Enter a reading</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}</h2>
+    <p class="muted small" style="margin:6px 0 0">Use a reading your physio took, in degrees (${esc(d.unit)}). It's saved as entered by you, not measured by the app.</p></div>
+    <label class="field">Degrees<input id="rdVal" type="number" inputmode="decimal" min="-30" max="200" step="1"></label>
+    <div class="btn-row" role="group" aria-label="Side"><button type="button" class="mchip ${p.injured === 'L' ? 'on' : ''}" data-rdside="L" aria-pressed="${p.injured === 'L'}">Left</button><button type="button" class="mchip ${p.injured === 'R' ? 'on' : ''}" data-rdside="R" aria-pressed="${p.injured === 'R'}">Right</button></div>
+    <button class="cta" type="button" id="rdSave">Save</button><p class="note" id="rdMsg"></p>`);
+  let side = p.injured || null;
+  $$('[data-rdside]').forEach(b => b.onclick = () => { side = b.dataset.rdside; $$('[data-rdside]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
+  $('#rdSave').onclick = () => {
+    try { recordReading(p, { test, value: $('#rdVal').value, side, method: 'entered', name: d.name }); } catch (e) { $('#rdMsg').textContent = e.message; return; }
+    persist(); closeSheet(); renderRehab(); toast(`${d.name}: saved`);
+  };
+}
+
+// Rehab reminders (gap #7, js/rehab-remind.js). The patient picks the days and the time; the app does the rest.
+function openRemind() {
+  const p = plan(), cur = p.remind?.on ? p.remind : { days: remindDefaultDays(p.sessionsPerWeek || 3), time: '18:00' };
+  let days = new Set(cur.days);
+  openSheet(`<div><span class="eyebrow">Reminders</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">When do you do your exercises?</h2>
+    <p class="muted small" style="margin:6px 0 0">The app reminds you on these days, asks how it feels the next morning, and tells you when the weekly check-in is due.</p></div>
+    <div class="btn-row" role="group" aria-label="Days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="mchip ${days.has(d) ? 'on' : ''}" data-rmday="${d}" aria-pressed="${days.has(d)}">${WEEKDAYS[d]}</button>`).join('')}</div>
+    <label class="field">Time<input id="rmTime" type="time" value="${esc(cur.time)}"></label>
+    <button class="cta" type="button" id="rmSave">Save reminders</button>${p.remind?.on ? '<button class="ghost" type="button" id="rmOff">Turn reminders off</button>' : ''}<p class="note" id="rmMsg"></p>`);
+  $$('[data-rmday]').forEach(b => b.onclick = () => { const d = +b.dataset.rmday; days.has(d) ? days.delete(d) : days.add(d); b.classList.toggle('on', days.has(d)); b.setAttribute('aria-pressed', days.has(d)); });
+  $('#rmSave').onclick = async () => {
+    const v = validRemind({ days: [...days], time: $('#rmTime').value });
+    if (!v.ok) { $('#rmMsg').textContent = v.why; return; }
+    p.remind = { on: true, ...v.value }; note(p, `Reminders on: ${remindWords(p.remind)}.`);
+    persist(); closeSheet(); renderRehab();
+    const ok = await askNotifyPermission();
+    toast(ok ? `Reminders: ${remindWords(p.remind)}` : 'Saved. Notifications are off for Shred, so turn them on in Settings to get the reminders.');
+  };
+  $('#rmOff') && ($('#rmOff').onclick = () => { p.remind = { ...p.remind, on: false }; note(p, 'Reminders off.'); persist(); closeSheet(); renderRehab(); toast('Reminders off'); });
+}
+async function askNotifyPermission() {
+  const LN = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications;
+  try {
+    if (LN) { let perm = await LN.checkPermissions(); if (perm.display === 'prompt' || perm.display === 'prompt-with-rationale') perm = await LN.requestPermissions(); syncRehabReminders(true); return perm.display === 'granted'; }
+    if (!('Notification' in window)) return false;
+    if (Notification.permission === 'default') await Notification.requestPermission();
+    return Notification.permission === 'granted';
+  } catch { return false; }
+}
+// iPhone: replace the scheduled rehab notifications whenever the list changes (a pause, discharge or end clears them).
+let remindSig = null;
+async function syncRehabReminders(force = false) {
+  const LN = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; if (!LN) return;
+  const list = rehabReminders(plan()), sig = JSON.stringify(list.map(r => [r.id, r.at]));
+  if (!force && sig === remindSig) return;
+  try {
+    await LN.cancel({ notifications: Array.from({ length: REMIND_MAX }, (_, i) => ({ id: REMIND_ID_BASE + i })) });
+    if (!list.length) { remindSig = sig; return; }
+    if ((await LN.checkPermissions()).display !== 'granted') return; // try again next time: notifications may be turned on in Settings
+    await LN.schedule({ notifications: list.map(r => ({ id: r.id, title: r.title, body: r.body, schedule: { at: new Date(r.at) } })) });
+    remindSig = sig; // only once scheduled, so a failure is retried
+  } catch (e) { console.warn('rehab reminders', e); }
+}
+// Web: while the app is open, show the rehab reminder that has fallen due.
+async function checkRehabReminder() {
+  if (globalThis.Capacitor?.isNativePlatform?.() || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const p = S.rehab?.active, shown = S.rehab?.remindShown || [];
+  const r = p && reminderDue(p, { shown }); if (!r) return;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration?.();
+    reg ? reg.showNotification(r.title, { body: r.body, icon: 'icons/icon-192.png', tag: 'qk-rehab' }) : new Notification(r.title, { body: r.body, tag: 'qk-rehab' });
+  } catch {}
+  S.rehab.remindShown = [...shown, `${r.kind}:${r.at}`].slice(-20); persist();
+}
+setInterval(checkRehabReminder, 5 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkRehabReminder(); });
 
 // Questionnaire total from a form the physio gave (js/outcomes.js). The app never shows the form itself.
 function openOutcome(id, who = null) {
@@ -4056,6 +4138,8 @@ function openClinicianPanel(rec, msg = '') {
       ${study.n >= AGREEMENT_MIN_PAIRS ? `<span class="small">Pairs for this patient: ${study.n}. Average difference ${study.bias}° (app minus goniometer); 95% of differences between ${study.loaLow}° and ${study.loaHigh}°; average difference ignoring direction ${study.mae}°. A small number of readings: this is not a test of the app's accuracy.</span>` : study.n ? `<span class="small">Pairs for this patient: ${study.n}. A summary appears after ${AGREEMENT_MIN_PAIRS} pairs.</span>` : ''}</div>` : ''}
     ${measuresFor(c.area).length ? `<div class="cl-block"><b class="small">Questionnaire score (from your licensed form)</b><select id="clOm" aria-label="Questionnaire">${measuresFor(c.area).map(id => `<option value="${id}">${esc(OUTCOME_MEASURES[id].name)} · ${OUTCOME_MEASURES[id].min}–${OUTCOME_MEASURES[id].max}</option>`).join('')}</select>
       <label class="field">Total score<input id="clOmVal" type="number" inputmode="decimal"></label><button class="ghost" type="button" id="clOmSave">Save score</button></div>` : ''}
+    ${c.tests.length ? `<div class="cl-block"><b class="small">Joint angle (your goniometer)</b><select id="clRomT" aria-label="Measurement">${c.tests.map(t => `<option value="${t}">${esc(ROM_TESTS[t].name)}</option>`).join('')}</select>
+      <div class="btn-row"><select id="clRomS" aria-label="Side"><option value="L"${p.injured === 'L' ? ' selected' : ''}>Left</option><option value="R"${p.injured === 'R' ? ' selected' : ''}>Right</option></select><label class="field">Degrees<input id="clRomV" type="number" inputmode="decimal" step="1"></label></div><button class="ghost" type="button" id="clRomSave">Save angle</button></div>` : ''}
     <div class="cl-block"><b class="small">Note</b><textarea id="clNote" rows="3" aria-label="Note"></textarea><button class="ghost" type="button" id="clNoteSave">Add note</button></div>
     <p class="note" id="clMsg"></p>
     <button class="cta" type="button" id="clDone">Close clinician mode</button>`);
@@ -4067,6 +4151,7 @@ function openClinicianPanel(rec, msg = '') {
   $('#clDoseSave').onclick = () => act({ type: 'dose', doseLevel: choiceOf('clDose'), painLimit: +$('#clLimit').value }, 'Dose saved.');
   $('#clApprSave').onclick = () => act({ type: 'requireApproval', on: choiceOf('clAppr') === '1' }, 'Saved.');
   $('#clNoteSave').onclick = () => act({ type: 'note', text: $('#clNote').value }, 'Note added.');
+  $('#clRomSave') && ($('#clRomSave').onclick = () => act({ type: 'rom', test: $('#clRomT').value, name: ROM_TESTS[$('#clRomT').value]?.name, side: $('#clRomS').value, value: $('#clRomV').value }, 'Angle saved.'));
   $('#clOmSave') && ($('#clOmSave').onclick = () => act({ type: 'outcome', id: $('#clOm').value, value: $('#clOmVal').value }, 'Score saved.'));
   $('#clDynSave').onclick = () => act({ type: 'dynamometer', group: $('#clDynG').value, L: $('#clDynL').value, R: $('#clDynR').value }, 'Dynamometer reading saved.');
   $('#clValSave') && ($('#clValSave').onclick = () => {
@@ -4769,7 +4854,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), renderRehab: () => renderRehab() };
+window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab() };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */
