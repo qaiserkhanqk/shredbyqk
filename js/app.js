@@ -103,6 +103,7 @@ import * as runMod from './running.js';
 import * as lockMod from './lock.js';
 import * as heavier from './heavier.js';
 import * as goalsMod from './goals.js';
+import * as depth from './sportdepth.js';
 import * as motivate from './motivate.js';
 import * as hydr from './hydration.js';
 import * as fightCamp from './fightcamp.js';
@@ -2637,6 +2638,21 @@ const limiterKind = f => { const n = (f?.limiter?.name || '').toLowerCase(); ret
 const athleteProgram = id => { const a = athletes.parseId(id); if (!a) return null; const c = S.combine, f = c?.sport === a.sport && c?.role === a.role ? currentFocus() : null;
   const mine = S.athlete && S.athlete.sport === a.sport && S.athlete.role === a.role && S.athlete.phase === a.phase, se = mine ? athleteSeason() : null;
   return athletes.buildProgram(a.sport, a.role, a.phase, LIB, f, se ? { block: se.pos.block, week: se.pos.week } : {}); };
+/** Sport in detail (js/sportdepth.js): movement directions for this position, what to build, tests with published
+ * values and sources, and the return-to-play ladder when that is the phase. */
+function sportDepthHTML(p) {
+  const pr = p.athlete && depth.profile(p.athlete.sport, p.athlete.role); if (!pr) return '';
+  const dots = n => `<span class="need" aria-label="${['Not needed', 'Some', 'A lot', 'Key'][n]}">${'●'.repeat(n)}${'○'.repeat(3 - n)}</span>`;
+  const rtp = p.athlete.phase === 'rtp' && pr.rtp.length;
+  return `<details class="fold sport-depth" id="sportDepth"${rtp ? ' open' : ''}><summary><b>Your sport in detail</b> <span class="muted small">movement, fitness, tests</span></summary><div class="stack" style="gap:8px;margin-top:10px">
+    ${rtp ? `<div id="rtpLadder"><span class="eyebrow">Return to play, step by step</span><ol class="small" style="margin:6px 0 0;padding-left:20px">${pr.rtp.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p class="muted small" style="margin:4px 0 0">Move on only when the last step felt fine the next day; pain or swelling means going back a step and asking your physio. Source: ${esc(pr.rtpSrc)}.</p></div>` : ''}
+    <span class="eyebrow">How you move</span>
+    ${pr.directions.map(x => `<p class="small" style="margin:0" data-dir="${x.id}"><b>${esc(x.name)}</b> ${dots(x.need)} <span class="muted">${esc(x.sub)}</span></p>`).join('')}
+    ${pr.segments.length ? `<span class="eyebrow">What to build</span>${pr.segments.map(x => `<p class="small" style="margin:0" data-seg="${x.id}"><b>${esc(x.name)}.</b> ${esc(x.text)}</p>`).join('')}` : ''}
+    ${pr.tests.length ? `<span class="eyebrow">Tests and what good looks like</span>${pr.tests.map(x => `<div class="small depth-test" data-tref="${x.id}"><b>${esc(x.name)}</b> <span class="muted">(${esc(x.unit)})</span><br>${esc(x.ref)}<br><span class="muted">How: ${esc(x.how)} Source: ${esc(x.src)}.</span></div>`).join('')}
+      <p class="muted small" style="margin:0">Published values come from timing gates, jump mats and force plates. The app's camera tests aren't checked against those yet, so your own trend counts most.</p>` : ''}
+  </div></details>`;
+}
 /** The season card on an athlete programme: the season (macro), this block (meso) and this week (micro). */
 function seasonCardHTML(p) {
   const a = S.athlete; if (!a || !p.athlete || a.sport !== p.athlete.sport || a.role !== p.athlete.role || a.phase !== p.athlete.phase) return '';
@@ -3220,8 +3236,10 @@ function showProgram(id) {
     ${p.flag ? `<p class="ath-flag">⚠️ ${esc(p.flag)}</p>` : ''}
     ${p.gaps ? `<p class="ath-gaps">Evidence note: ${esc(p.gaps)}</p>` : ''}
     ${p.athlete ? `<div class="btn-row">${p.athlete.sport === 'cricket' && /^(fast|allrounder|spin)/.test(p.athlete.role) ? '<button class="ghost" type="button" data-screen="bowl">Check my bowling action</button>' : ''}<button class="ghost" type="button" data-screen="land">Landing test</button>${['football', 'hockey'].includes(p.athlete.sport) ? '<button class="ghost" type="button" data-screen="gait">Running form</button>' : ''}</div>` : ''}
-    ${p.athlete ? `<div class="seg" role="group" aria-label="Season phase">${athletes.PHASES.map(ph => `<button type="button" data-athphase="${ph.id}" class="${ph.id === p.athlete.phase ? 'on' : ''}">${ph.name}</button>`).join('')}</div>` : ''}
+    ${p.athlete ? `<div class="seg phase-seg" role="group" aria-label="Season phase">${athletes.PHASES.map(ph => `<button type="button" data-athphase="${ph.id}" class="${ph.id === p.athlete.phase ? 'on' : ''}">${ph.name}</button>`).join('')}</div>` : ''}
+    ${p.athlete?.phase === 'rtp' ? '<p class="ath-flag" id="rtpNote">For coming back after an injury, once your physio or doctor has cleared you to train. Each step only when the last one felt fine the next day.</p>' : ''}
     ${seasonCardHTML(p)}
+    ${sportDepthHTML(p)}
     ${p.plan.map(dd => { const lb = SS.labels(dd.items); return `<div class="prog-day"><h3>${esc(dd.name)} <span class="muted small">· ${esc(dd.focus)}</span></h3><ol>${dd.items.map((it, ix) => `<li>${lb[ix] ? `<span class="ss">${lb[ix]}</span> ` : ''}${esc(LIB[it[0]]?.name || it[0])} <span>${it[1]} × ${esc(it[2])}${it[3] ? ` · rest ${it[3] < 120 ? it[3] + ' s' : it[3] / 60 + ' min'}` : ''}</span>${it[4] ? `<br><span class="muted small">${esc(it[4])}</span>` : ''}</li>`).join('')}</ol></div>`; }).join('')}
     <div class="btn-row"><button class="ghost" type="button" data-sheetback>Back</button>${on ? '' : `<button class="cta" type="button" data-progstart="${p.id}">Start this programme</button>`}</div>`);
   // No copy, edit, stop or restart here (QK, 2026-12-04: "confusing" and "unnecessary"): the programme was built from
@@ -4671,7 +4689,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add) };
+window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), showProgram: id => showProgram(id) };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */

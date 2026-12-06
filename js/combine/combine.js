@@ -100,6 +100,8 @@ export const WEIGHTS = {
   'football:cb': w('power:3 speed:2 agility:2 hamstring:2 aerobic:2 trunk:2 groin:2 upper:1 symmetry:2 reactive:1'),
   'football:fb': w('speed:3 aerobic:3 agility:2 hamstring:3 reactive:2 groin:2 symmetry:2 power:1 trunk:1'),
   'football:cdm': w('aerobic:3 trunk:3 agility:2 groin:2 power:2 hamstring:2 symmetry:2 speed:1 upper:1'),
+  'football:cm': w('aerobic:3 agility:2 speed:2 hamstring:2 groin:2 trunk:2 power:1 symmetry:2 reactive:1'),
+  'football:cam': w('agility:3 reactive:2 speed:2 aerobic:2 hamstring:2 symmetry:2 power:1 groin:1 trunk:1'),
   'football:wide': w('speed:3 agility:3 reactive:2 hamstring:3 aerobic:2 symmetry:2 power:1 groin:1'),
   'football:st': w('speed:3 power:3 agility:2 hamstring:3 reactive:2 trunk:1 symmetry:2 aerobic:1 upper:1'),
   'hockey:gk': w('power:2 agility:3 symmetry:2 trunk:2 groin:2 aerobic:1'),

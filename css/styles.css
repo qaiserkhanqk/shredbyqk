@@ -638,6 +638,10 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .rx-edit { grid-column: 1 / -1; display: flex; gap: 8px; align-items: end; }
 .rx-edit .field { flex: 1; }
 .seg { display: flex; gap: 4px; align-self: end; background: var(--surface-2); border-radius: 99px; padding: 3px; }
+.phase-seg { flex-wrap: wrap; border-radius: 16px; }
+.phase-seg button { flex: 1 1 30%; }
+.sport-depth .need { letter-spacing: 1px; color: var(--accent, currentColor); }
+.depth-test { padding: 6px 0; border-top: 1px solid var(--line, rgba(127,127,127,.2)); }
 .seg button { flex: 1; border: 0; background: none; color: var(--muted); font: 700 .78rem var(--f-data); padding: 7px 0; border-radius: 99px; cursor: pointer; }
 .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(var(--scrim-rgb),.3); }
 .vol-bars { display: flex; gap: 6px; align-items: end; height: 70px; }

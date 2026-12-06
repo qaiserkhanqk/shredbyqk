@@ -20,7 +20,7 @@ const ROLE_RE = {
   cricket: [['fastFront', /front[- ]?on/], ['fastMixed', /mixed action/], ['fastSide', /fast|pace|pacer|quick|seam|side[- ]?on|tez/],
     ['spin', /spin|leg[- ]?break|off[- ]?break|googly/], ['keeper', /keep(er|ing)/], ['allrounder', /all[- ]?rounder/],
     ['batPower', /power|hitter|big hit|six(es)?|t20 batter/], ['batClassic', /bat(s?man|ter|ting)|opener|top order|middle order/]],
-  football: [['gk', /goal ?keep|goalie|\bgk\b|keeper/], ['fb', /full[- ]?back|wing[- ]?back/], ['cb', /centre[- ]?back|center[- ]?back|\bcb\b|defender|defence|defense/],
+  football: [['gk', /goal ?keep|goalie|\bgk\b|keeper/], ['cam', /number ?10|\bno\.? ?10\b|\bcam\b|attacking mid|playmaker/], ['cm', /box[- ]to[- ]box|central mid|centre mid|\bcm\b/], ['fb', /full[- ]?back|wing[- ]?back/], ['cb', /centre[- ]?back|center[- ]?back|\bcb\b|defender|defence|defense/],
     ['cdm', /defensive mid|\bcdm\b|holding mid|\bdm\b/], ['wide', /winger|wing\b|attacking mid|\bcam\b|number 10|no\.? ?10/], ['st', /striker|forward|\bst\b|centre forward|center forward/],
     ['cdm', /midfield/]],
   hockey: [['gk', /goal ?keep|goalie|keeper/], ['def', /defen/], ['mid', /midfield/], ['fwd', /forward|striker|attack/]],
@@ -30,7 +30,7 @@ const ROLE_RE = {
   tennis: [['counter', /counter|defensive|retriev|grinder/], ['aggressive', /./]],
   squash: [['retrieve', /retriev|defensive|attrition/], ['attack', /./]],
 };
-const PHASE_RE = [['off', /off[- ]?season|no matches|break from (matches|games)/], ['in', /in[- ]?season|season (is on|has started|chal raha)|matches (this|every) week|tournament (is on|now)|league (is on|now)/],
+const PHASE_RE = [['rtp', /back from (an )?injury|return(ing)? (to play|from injury)|coming back from|after (my|an) injury|injury se wapas/], ['peak', /\btaper|peaking|fight week|race week|big (match|game|tournament|fight|race) (is )?(next|this) week/], ['off', /off[- ]?season|no matches|break from (matches|games)/], ['in', /in[- ]?season|season (is on|has started|chal raha)|matches (this|every) week|tournament (is on|now)|league (is on|now)/],
   ['pre', /pre[- ]?season|before the season|season (starts|is coming)/]];
 // It's about them playing the sport, not watching it.
 const PLAYS = /\bplay(s|ing|er)?\b|\bathlete|\bi'?m an?\b|\bi am an?\b|\baaye? an?\b|\bkhel(ta|ti|tay|te|na)?\b|\bcompet|\bprofessional|\bclub\b|\bteam\b|\bacademy|\bposition\b|\bbowl(er|ing)|\bbats?man|\bbatter|\bkeeper|\bstriker|\bwinger|\bdefender|\bfighter|\bboxer/;
