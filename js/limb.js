@@ -63,6 +63,41 @@ const median = a => { const s = [...a].sort((x, y) => x - y); const n = s.length
  * turns the readings of one try into a value. Every test is done 3 times and the median is kept.
  */
 export const SENSOR_TESTS = {
+  // Shoulder rotation: lying down with the arm out at 90°, the forearm turns in a vertical plane, so gravity shows it
+  // (a phone can't sense turning about the vertical, which is why standing tests don't work). Wrist: forearm on a table.
+  // Phone inclinometers for these: Werner et al. 2014 (shoulder), Pourahmadi et al. 2017 (wrist) [VERIFY figures].
+  shoulderER: {
+    name: 'Shoulder turn out', unit: '°', where: 'forearm',
+    steps: [
+      { say: 'Lie on your back, arm out to the side at shoulder height, elbow bent to a right angle so the forearm points at the ceiling. Hold the phone flat on the inside of your forearm, top pointing to your hand. Hold still.' },
+      { say: 'Keep the elbow where it is. Turn the forearm BACK towards the floor behind your head, as far as is comfortable. Hold still.' },
+    ],
+    compute: ([start, end]) => angleBetween(start, end),
+  },
+  shoulderIR: {
+    name: 'Shoulder turn in', unit: '°', where: 'forearm',
+    steps: [
+      { say: 'Lie on your back, arm out to the side at shoulder height, elbow bent to a right angle so the forearm points at the ceiling. Hold the phone flat on the inside of your forearm, top pointing to your hand. Hold still.' },
+      { say: 'Keep the elbow and shoulder blade down. Turn the forearm FORWARD towards the floor by your hip, as far as is comfortable. Hold still.' },
+    ],
+    compute: ([start, end]) => angleBetween(start, end),
+  },
+  wristFlexion: {
+    name: 'Wrist bend down', unit: '°', where: 'hand',
+    steps: [
+      { say: 'Rest your forearm on a table, palm down, hand over the edge and level with the forearm. Hold the phone flat on the back of your hand, top pointing to your fingers. Hold still.' },
+      { say: 'Keep the forearm on the table. Bend the wrist DOWN as far as is comfortable, phone still on the back of your hand. Hold still.' },
+    ],
+    compute: ([level, bent]) => angleBetween(level, bent),
+  },
+  wristExtension: {
+    name: 'Wrist bend up', unit: '°', where: 'hand',
+    steps: [
+      { say: 'Rest your forearm on a table, palm down, hand over the edge and level with the forearm. Hold the phone flat on the back of your hand, top pointing to your fingers. Hold still.' },
+      { say: 'Keep the forearm on the table. Bend the wrist UP as far as is comfortable, phone still on the back of your hand. Hold still.' },
+    ],
+    compute: ([level, bent]) => angleBetween(level, bent),
+  },
   kneeFlexion: {
     name: 'Knee bend', unit: '°', where: 'leg',
     steps: [

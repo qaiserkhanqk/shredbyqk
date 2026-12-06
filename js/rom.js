@@ -73,6 +73,15 @@ export function outOfPlane(id, frames) {
 }
 
 export const ROM_TESTS = {
+  // Phone-on-limb only (sensorOnly): a single camera can't see these rotations, so js/limb.js measures them.
+  shoulderER: { name: 'Shoulder turn out (external rotation)', view: 'side', unit: '°', secs: 0, norm: 'about 90°; compare sides', higher: true, sensorOnly: true, bothSides: false,
+    how: 'Lie on your back, arm out to the side at shoulder height, elbow bent to a right angle so the forearm points at the ceiling. Turn the forearm back towards the floor behind your head as far as is comfortable.', measure: () => ({ value: NaN }) },
+  shoulderIR: { name: 'Shoulder turn in (internal rotation)', view: 'side', unit: '°', secs: 0, norm: 'about 70°; compare sides', higher: true, sensorOnly: true, bothSides: false,
+    how: 'Lie on your back, arm out to the side at shoulder height, elbow bent to a right angle so the forearm points at the ceiling. Turn the forearm forward towards the floor by your hip as far as is comfortable, keeping the shoulder blade down.', measure: () => ({ value: NaN }) },
+  wristFlexion: { name: 'Wrist bend down (flexion)', view: 'side', unit: '°', secs: 0, norm: 'about 80°; compare sides', higher: true, sensorOnly: true, bothSides: false,
+    how: 'Rest the forearm on a table, palm down, hand over the edge. Bend the wrist down as far as is comfortable.', measure: () => ({ value: NaN }) },
+  wristExtension: { name: 'Wrist bend up (extension)', view: 'side', unit: '°', secs: 0, norm: 'about 70°; compare sides', higher: true, sensorOnly: true, bothSides: false,
+    how: 'Rest the forearm on a table, palm down, hand over the edge. Bend the wrist up as far as is comfortable.', measure: () => ({ value: NaN }) },
   shoulderFlexion: {
     name: 'Shoulder forward raise', view: 'side', unit: '°', secs: 12, norm: '160–180°', higher: true,
     how: 'Stand side-on, the arm to test nearest the camera. Raise your straight arm forward and up as high as you can, 3 times, slowly.',
