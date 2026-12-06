@@ -2732,6 +2732,26 @@ function openAthlete(step = 'sport', pick = {}) {
     <div class="phase-list">${athletes.PHASES.map(ph => `<button type="button" data-phase="${ph.id}" data-psport="${sp.id}" data-prole="${pick.role}"><b>${ph.name}</b><span>${ph.sub} · ${esc(sp.season[ph.id])}</span></button>`).join('')}</div>`);
 }
 $('#athleteBtn').onclick = () => openAthlete('sport');
+// The Performance lab line at the bottom of Training: always there, so a gym sign-up can still reach the sport tools.
+function openPerfLab() {
+  const on = (S.profile?.also || []).includes('sport');
+  openSheet(`<div><span class="eyebrow">Performance lab</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Train like an athlete</h2></div>
+    <p class="muted small" style="margin:0">Test your speed, power and agility, then train for your sport and position through the season.</p>
+    <div class="stack" style="gap:10px">
+      <button type="button" class="tile" data-perf="sport"><span><b>Train for your sport</b><span>${esc(athletes.SPORTS.map(s => s.name).join(', '))}. Built for your position.</span></span></button>
+      <button type="button" class="tile" data-perf="combine"><span><b>Athlete Combine</b><span>Jumps, sprints and change of direction on camera; your #1 limiter.</span></span></button>
+      <button type="button" class="tile" data-perf="lab"><span><b>3D Lab</b><span>Two phones, one movement: a 3D skeleton and a report.</span></span></button>
+    </div>
+    <button type="button" class="ghost" data-perf="pin" aria-pressed="${on}">${on ? 'Shown on Training ✓ · tap to hide' : 'Show these on Training'}</button>`);
+}
+$('#perfLabBtn').onclick = openPerfLab;
+$('#rsheetBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-perf]'); if (!b) return;
+  const k = b.dataset.perf;
+  if (k === 'sport') return openAthlete('sport');
+  if (k === 'pin') { S.profile.also = goalsMod.toggle(S.profile.also || [], 'sport', S.profile.goal); S.profile.alsoAsked = true; persist(); try { applyToolPrefs(); renderAlsoSettings(); renderToday(); } catch {} return openPerfLab(); }
+  closeSheet(); cameFrom = 'train'; tab(k);
+});
 $('#rsheetBody').addEventListener('click', e => {
   // A block in the season timeline: what it is and when it starts (they looked like buttons and did nothing).
   const sb = e.target.closest('[data-sblock]');
@@ -5612,7 +5632,7 @@ document.addEventListener('click', e => {
   if (act === 'commit') { const n = motivate.commit(S, +b.dataset.n, now); pickingWeek = false; persist(); renderToday(); return toast(`${n} sessions this week. I'll keep count.`); }
   if (act === 'recommit') { pickingWeek = true; return renderToday(); }
   if (act === 'gotab') { return document.querySelector(`.tabs [data-tab="${b.dataset.tab}"]`)?.click(); }
-  if (act === 'also') { S.profile.also = goalsMod.toggle(S.profile.also || [], b.dataset.id, S.profile.goal); S.profile.alsoAsked = true; persist(); renderAlsoSettings(); return renderToday(); }
+  if (act === 'also') { S.profile.also = goalsMod.toggle(S.profile.also || [], b.dataset.id, S.profile.goal); S.profile.alsoAsked = true; persist(); renderAlsoSettings(); try { applyToolPrefs(); } catch {} return renderToday(); }
   if (act === 'hunger') { (F2.hunger ||= []).push({ at: now, level: +b.dataset.n }); F2.hunger = F2.hunger.slice(-60); F2.hungerOffer = null; persist(); return renderToday(); }
   if (act === 'hungeryes') { const d = Math.min(+b.dataset.n || 0, heavier.HUNGER_MAX - (F2.hungerEased || 0)); if (d > 0) { S.profile.kcalAdjust = (+S.profile.kcalAdjust || 0) + d; F2.hungerEased = (F2.hungerEased || 0) + d; } F2.hungerOffer = 'yes'; persist(); renderToday(); try { renderFood(); } catch {} return toast(`Added ${d} kcal a day.`); }
   if (act === 'hungerno') { F2.hungerOffer = 'no'; persist(); return renderToday(); }
@@ -5736,7 +5756,8 @@ function renderLiftFix(ex, reps, tally, drift) {
 /* ---------- A calm first impression: show less, guide once ---------- */
 // An athlete: signed up for performance, or running a sport programme now. A sport picked once and then left for
 // a gym programme (Mass Monster, fat loss) no longer counts, so that lifter sees no sport tools. (QK, 2026-12-04)
-const isAthlete = () => S.profile?.area === 'performance' || (S.program ? !!activeProgram()?.athlete : !!S.athlete);
+// Or chose "Train for a sport" under Me → Profile → Also working on (QK, 2026-12-06: any client can reach the lab).
+const isAthlete = () => S.profile?.area === 'performance' || (S.profile?.also || []).includes('sport') || (S.program ? !!activeProgram()?.athlete : !!S.athlete);
 const toolName = t => (t.querySelector('b')?.textContent || t.textContent || '').trim().slice(0, 40);
 const toolKey = t => t.dataset.go || t.id || toolName(t);
 /** Athlete-only buttons for athletes only. */

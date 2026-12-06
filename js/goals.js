@@ -13,6 +13,8 @@ export const ALSO = Object.freeze([
   { id: 'fitness', label: 'Heart and lungs', title: '20 minutes easy', sub: 'A brisk walk or easy run you could chat through.', go: null, tab: 'train' },
   { id: 'lose', label: 'Losing some fat', title: 'Log your meals', sub: 'Three meals logged keeps your food on track.', go: null, tab: 'food' },
   { id: 'mobility', label: 'Moving more freely', title: '10 minutes of mobility', sub: 'A short stretch or Pilates session.', go: null, tab: 'train' },
+  // Any client can reach the Performance lab (QK, 2026-12-06): picking this shows the sport tools on Training.
+  { id: 'sport', label: 'Train for a sport', title: 'Performance lab', sub: 'One test or one sport session: speed, power, agility.', go: 'combine' },
 ]);
 export const MAX_ALSO = 3;
 const BY = Object.fromEntries(ALSO.map(a => [a.id, a]));
@@ -32,6 +34,7 @@ function doneToday(id, S, now) {
   if (id === 'brain') return on(S.brain?.games) || on(S.brain?.drills);
   if (id === 'fitness') return on(S.classes) || on(S.run?.log) || on((S.sessions || []).filter(x => !x.demo));
   if (id === 'lose') return (S.food?.log || []).filter(x => x.at && dayOf(x.at) === today).length >= 3;
+  if (id === 'sport') { const c = S.combine || {}; return Object.values(c.history || {}).some(h => on(h)) || Object.values(c.results || {}).some(r => r && r.at && dayOf(r.at) === today) || (!!S.program?.id?.startsWith?.('ath-') && on(S.program.log)); }
   if (id === 'mobility') return (S.classes || []).some(x => x.at && dayOf(x.at) === today && /pilates|mobility|stretch|yoga/i.test(`${x.name} ${x.routine}`));
   return false;
 }
@@ -44,6 +47,7 @@ export function fit(main, id, profile = {}) {
   if (id === 'lose' && ['muscle', 'mass', 'strength', 'powerbuild', 'powerlifting'].includes(main)) return 'Losing fat and gaining at the same time pull in opposite directions. Expect strength to hold rather than climb while you lose.';
   if (id === 'fitness' && ['strength', 'powerlifting', 'mass'].includes(main)) return 'Keep it easy and away from heavy leg days, so it adds fitness without costing strength.';
   if (id === 'brain') return 'Best done fresh: before training or in the morning.';
+  if (id === 'sport') return 'The sport tools now sit on Training: the Athlete Combine tests you, and "Train for your sport" builds a programme for your position. Your main plan stays as it is until you start one.';
   if (id === 'mobility') return 'Do it on rest days or after training, not before heavy lifts.';
   return '';
 }
