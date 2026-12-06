@@ -13,7 +13,7 @@ import { cityOptions } from './cities.js';
 import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal, readLabel } from './foodphoto.js';
 import { searchPlaces, allPlaces, itemNutrition, suggestDish } from './menus.js';
 import { weekReport, reportText, waterGoal, dayKey, fmtL, litres, WATER_UNIT_L, weightTrend } from './weekly.js';
-import { breakAdvice, breakCheckin, withBreak, startBreak, endBreak, tick as phaseTick, learn as phaseLearn, activeBreak, weeksCutting, trendWeights, BREAK_WHY } from './phase.js';
+import { breakAdvice, breakCheckin, withBreak, startBreak, endBreak, tick as phaseTick, learn as phaseLearn, activeBreak, weeksCutting, trendWeights, BREAK_WHY, weekPattern, weekendShift, breakKcal } from './phase.js';
 import { parseMeal, looksLikeMeal, bestTranscript, removeRequest, splitMeal } from './foodtext.js';
 import { askText } from './foodphoto.js';
 import { lookupBarcode, loadSaved, canScan, scanFrom, canScanNative, scanNative } from './barcode.js';
@@ -224,6 +224,16 @@ export function initFood(c) {
     if (bk) {
       const a = bk.dataset.brk;
       if (a === 'start') { const adv = breakNow(); return beginBreak(adv.weeks || 1, adv.kcal); }
+      if (a === 'spread') {
+        const adv = breakNow(), sh = adv.weekend?.shift || weekendShift(null), p = ctx.S.profile;
+        p.bigDays = sh.days; p.bigExtra = sh.extra; adaptState().weekendSnoozeUntil = Date.now() + 21 * 864e5; ctx.persist();
+        ctx.toast(`Sat and Sun get about ${fmt(sh.extra)} kcal more, the other days a little less. Same weekly total.`); return renderFood();
+      }
+      if (a === 'planout' || a === 'slower') {
+        adaptState().weekendSnoozeUntil = Date.now() + (a === 'slower' ? 28 : 14) * 864e5; ctx.persist();
+        ctx.toast(a === 'slower' ? 'OK. Slower but steady still works. The app will look again in four weeks.' : 'Pick the weekend meal out now and log it ahead: the rest of the day fits around it.');
+        return renderFood();
+      }
       if (a === 'later') { adaptState().breakSnoozeUntil = Date.now() + 14 * 864e5; ctx.persist(); ctx.toast('OK. The app will check again in two weeks.'); return renderFood(); }
       if (a === 'end' && (typeof confirm !== 'function' || confirm('End the diet break now and go back to your cut?'))) { endBreak({ profile: ctx.S.profile, adapt: adaptState() }); ctx.persist(); ctx.toast(`Back to ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day`); return renderFood(); }
       if (a === 'why') { const w = bk.closest('.checkin')?.querySelector('[data-brk-why]'); if (w) { w.hidden = !w.hidden; bk.setAttribute('aria-expanded', String(!w.hidden)); } return; }
@@ -1644,9 +1654,15 @@ function currentDecision() {
 }
 // The diet-break picture now: trend, signals, the real maintenance from the weekly report.
 const trendPctNow = () => { const t = weightTrend(trendWeights(allWeights(ctx.S), adaptState(), ctx.S.profile), Date.now(), 21); return t && t.spanDays >= 10 ? t.perWeek / t.latest * 100 : null; };
+// The food log over the cut: which weeks were really a deficit, and whether weekends cancel the week's deficit.
+function cutPattern() {
+  const p = ctx.S.profile, m = report().maintenance || breakKcal(p); if (!m) return null;
+  const wk = Math.min(26, Math.ceil(weeksCutting(adaptState(), allWeights(ctx.S))));
+  return wk >= 1 ? weekPattern(F().log, m, Date.now(), wk) : null;
+}
 function breakNow() {
   return breakAdvice({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S), signals: readSignals(ctx.S), trendPct: trendPctNow(),
-    rehab: !!ctx.rehab?.(), ramadan: ramadan(), maintenance: report().maintenance || null });
+    rehab: !!ctx.rehab?.(), ramadan: ramadan(), maintenance: report().maintenance || null, pattern: cutPattern() });
 }
 function breakBefore() {
   const s = readSignals(ctx.S), t = N.targets(ctx.S.profile);
@@ -2058,7 +2074,17 @@ function breakCard() {
   }
   if (+p.dietBreak?.until > Date.now()) return ''; // a break started from Home (js/heavier.js) is running
   if (decision || checkinDue(allWeights(ctx.S), adaptState())) return ''; // a check-in is showing (or due): the break is offered there
-  const adv = breakNow(); if (!adv.due) return '';
+  const adv = breakNow();
+  if (adv.why === 'weekends' && !adv.snoozed) {
+    const w = adv.weekend, cut = Math.round(w.maintenance * 0.9 / 10) * 10, haveBig = (ctx.S.profile.bigDays || []).includes(6) && (ctx.S.profile.bigDays || []).includes(0);
+    return `<div class="checkin"><span class="eyebrow">Your weekends</span><b>Weekdays are on track; Fri–Sun undoes them</b>
+      <p class="small">Weekdays about ${fmt(w.weekday)} kcal, Fri–Sun about ${fmt(w.weekend)}. Over the week that averages about ${fmt(w.avg)}, close to your maintenance (${fmt(w.maintenance)}), so the week's deficit is gone. A diet break wouldn't help: your weekends already work like one. Pick one fix:</p>
+      ${haveBig ? '' : `<button type="button" class="cta full" data-brk="spread">Give my weekends more (same weekly total)</button>`}
+      <button type="button" class="ghost full" data-brk="planout">Plan one meal out ahead</button>
+      <button type="button" class="ghost full" data-brk="slower">Slower is fine for now</button>
+      <p class="small muted">To lose, the week needs to average under about ${fmt(cut)} kcal.</p></div>`;
+  }
+  if (!adv.due) return '';
   return `<div class="checkin"><span class="eyebrow">The app suggests</span><b>A ${adv.weeks}-week diet break</b>
     <p class="small">${esc(adv.why[0].toUpperCase() + adv.why.slice(1))}. Eating at maintenance (about ${fmt(adv.kcal)} kcal) for ${adv.weeks === 1 ? 'a week' : 'two weeks'} resets hunger and energy; in studies breaks didn't cost muscle or slow fat loss. <button type="button" class="linkbtn" data-brk="why" aria-expanded="false">Why?</button></p>
     <p class="small muted" data-brk-why hidden>${esc(BREAK_WHY)}</p>

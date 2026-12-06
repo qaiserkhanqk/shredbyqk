@@ -3,7 +3,7 @@
 // sees only their own rows, a coach only their clients'. Photos are never sent.
 import { dayKey, weekReport } from './weekly.js';
 import { readSignals } from './signals.js';
-import { phaseOf, intervalOf } from './phase.js';
+import { phaseOf, intervalOf, weekPattern, breakKcal } from './phase.js';
 import { targets } from './nutrition.js';
 import { patternsFromState } from './daytags.js';
 import { coachNote, currentNote } from './weeknote.js';
@@ -64,7 +64,13 @@ export function foodWeekSummary(S, now = Date.now()) {
   const rep = weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile || {}, rehab: !!S.rehab?.active, now });
   return {
     at: new Date(now).toISOString(), logged: rep.logged, enough: rep.enough,
-    phase: { ...phaseOf(S.profile || {}, f.adapt || {}, weights, now), every: intervalOf(S.profile || {}, f.adapt || {}), breaks: (f.adapt?.breaks || []).length },
+    phase: (() => {
+      const ph = { ...phaseOf(S.profile || {}, f.adapt || {}, weights, now), every: intervalOf(S.profile || {}, f.adapt || {}), breaks: (f.adapt?.breaks || []).length };
+      // Weekends that cancel the week's deficit (js/phase.js weekPattern): the coach sees it as a flag.
+      if (ph.id === 'cut') { const m = rep.maintenance || breakKcal(S.profile || {}), w = m ? weekPattern(f.log, m, now, 4) : null;
+        if (w?.cancels) ph.weekends = { weekday: w.weekday, weekend: w.weekend, avg: w.avg, maintenance: w.maintenance }; }
+      return ph;
+    })(),
     kcal: r(rep.avg.kcal), protein: r(rep.avg.protein), vegFruit: r(rep.avg.vegFruit), water: rep.water.avg == null ? null : Math.round(rep.water.avg * 10) / 10, steps: rep.steps,
     target: rep.target ? { kcal: rep.target.kcal, protein: rep.target.protein } : null,
     weightPerWeek: rep.trend ? Math.round(rep.trend.perWeek * 100) / 100 : null, maintenance: rep.maintenance || null,

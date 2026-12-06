@@ -757,6 +757,17 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const back = await p.evaluate(async () => (await import('/js/nutrition.js')).targets(JSON.parse(localStorage.getItem('shred_qk_v1')).profile).kcal);
   check('ending early goes back to the cut', back === cutK && !/Diet break · day/.test(await p.textContent('#foodToday')), `${back}`);
   check('the break is remembered for learning', await p.evaluate(() => (JSON.parse(localStorage.getItem('shred_qk_v1')).food.adapt.breaks || []).length === 1));
+  // Weekends that undo the week: weekdays on target, Fri–Sun far over. No break; the weekend card with three choices.
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.dietBreak = null; s.profile.bigDays = []; s.food.adapt = { ...s.food.adapt, cutStart: Date.now() - 13 * 7 * 864e5, breaks: [], breakSnoozeUntil: null, weekendSnoozeUntil: null };
+    const end = new Date(); end.setHours(0, 0, 0, 0); const log = [];
+    for (let d = 1; d <= 28; d++) { const t = new Date(end); t.setDate(t.getDate() - d); t.setHours(13); log.push({ id: 'wk' + d, at: t.getTime(), name: 'Day total', ref: { t: 'dish', id: 'chicken_karahi' }, opts: { servings: 1 }, kcal: [0, 5, 6].includes(t.getDay()) ? 4000 : 1500, p: 100, c: 100, f: 50, fibre: 5, meal: 'Lunch' }); }
+    s.food.log = [...(s.food.log || []).filter(e => e.at >= end.getTime()), ...log]; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
+  await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
+  const wkT = await p.textContent('#foodToday');
+  check('weekends cancel the deficit: "Your weekends" card, not a break', /Your weekends/.test(wkT) && /Fri–Sun/.test(wkT) && !/The app suggests a diet break/.test(wkT), wkT.match(/Your weekends.{0,200}/)?.[0] || wkT.slice(0, 300));
+  await p.click('#foodToday [data-brk="spread"]'); await p.waitForTimeout(250);
+  check('"Give my weekends more" sets Sat + Sun as bigger days and hides the card', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.bigDays.join() === '6,0') && !/Your weekends/.test(await p.textContent('#foodToday')));
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.bigDays = []; s.food.log = s.food.log.filter(e => !String(e.id).startsWith('wk')); localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.dietGoal = 'maintain'; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
   // Chat: the client messages QK (preview mode on this phone); Muhammad answers or hands over to QK.

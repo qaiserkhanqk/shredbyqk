@@ -328,6 +328,13 @@ water and glycogen, not fat.
   one at it, or none after interval + 4 weeks of cutting. Never in the first 4 weeks, when gaining (logging comes first),
   in Ramadan, in rehab, or without targets. "Planned" gives one at each interval; "Off" never.
 - Length: 1 week, or 2 after 12+ weeks of cutting or for BMI 27+ (MATADOR).
+- **Only real cut weeks count.** A logged week (4+ days with 600+ kcal, at least one Fri–Sun) counts as cutting
+  only if it averages 10% or more under maintenance. Weeks with too little logging get the benefit of the doubt.
+- **Weekends that undo the week.** When, over 2+ well-logged weeks, weekdays are in a deficit but Fri–Sun runs 400+
+  kcal higher and pulls the week back over the line, no break is offered: the client isn't really dieting, so a break
+  fixes nothing. The client sees "Your weekends" with three choices: give Sat + Sun more with the same weekly total
+  (+300, or +500 when the gap is 800+; the existing bigger-meal days), plan one meal out ahead, or accept slower progress.
+  Each snoozes the card (3, 2 or 4 weeks). The coach sees "Weekends cancel the deficit" in the client's Phase row.
 - Calories: the real maintenance from the client's logs and scale when known, else the formula's maintenance with the
   same check-in adjustment the cut had; protein stays at the cut level. It's offered as the first check-in choice and on
   the Food screen; "Not now" waits two weeks.
