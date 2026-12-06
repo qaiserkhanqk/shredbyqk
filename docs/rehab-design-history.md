@@ -27,3 +27,16 @@ cures.
 
 Existing items from before this file (GIRFT cauda equina wording, DVT/PE, inflammatory screen, Ottawa rules, weekly
 re-screen, local emergency numbers) are documented in `js/rehab.js` and `docs/research/rehab-evidence-2026-11-29.md`.
+
+## Validated outcome measures (gap #5)
+
+The app never reproduces a questionnaire's items. The clinician completes the licensed form, or gives it to the
+patient to fill in, and the app records the total score. Licence status per measure is in `js/outcomes.js`.
+
+| ID | Requirement | Source | Code | Test | Hazard controlled |
+|---|---|---|---|---|---|
+| OM-1 | A registry of 9 measures (LEFS, KOOS, HOOS, ODI, NDI, QuickDASH, VISA-A, VISA-P, ACL-RSI), each with its range, direction, licence status, MCID and cited source, mapped to the body areas it fits. | MCID sources per measure in `OUTCOME_MEASURES[*].src` | `js/outcomes.js` | `tests/rehab-outcomes.test.mjs` | Wrong measure or wrong threshold applied; using a licensed form without a licence |
+| OM-2 | A score outside the measure's range, blank, non-numeric, or off its step is refused with a reason. | Instrument scoring rules | `validateScore` | same, `tests/rehab-outcomes-ui.cjs` | Impossible values entering the record |
+| OM-3 | Every score is stored with its time and who entered it (patient, or the clinician's name in clinician mode), and written to the programme log. | Audit trail | `recordOutcome`, `applyClinician` `outcome` | both | Untraceable entries |
+| OM-4 | The first and latest scores are compared against the measure's direction and MCID. A change is called meaningful only when it reaches the MCID in the better direction; with no published MCID the app says so. | Per-measure MCID sources | `outcomeTrend`, `trendWords` | `tests/rehab-outcomes.test.mjs` | Overstating progress from noise |
+| OM-5 | The shared report and its text version list each measure, its change, the MCID and who entered the latest score. | — | `reportData`, `reportText`, `reportHtml` | both | Clinician misreading the source of a score |

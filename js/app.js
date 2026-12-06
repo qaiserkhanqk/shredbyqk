@@ -24,6 +24,7 @@ import { BarTracker, estimate1RM, velocityZone } from './vbt.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps } from './measure.js';
 import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
 import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG } from './rehab.js';
+import { OUTCOME_MEASURES, measuresFor, recordOutcome, outcomeTrend, trendWords, LICENCE_NOTE } from './outcomes.js';
 import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
   screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
 import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
@@ -3796,6 +3797,9 @@ function renderRehabDashboard() {
       <p class="muted small" style="margin:8px 0 0">Angles don't show strength. Test both sides, so they can be compared.</p></div>` : ''}
     <div class="card stack"><div class="card-head" style="margin:0"><div><span class="eyebrow">How it is overall</span><div class="num" style="font-size:1.8rem;margin-top:4px">${sane ? sane.value + '%' : '–'}<small class="muted" style="font-size:.8rem"> of normal</small></div>${groc ? `<span class="muted small">Compared with the start: ${esc((GROC.find(([v]) => v === groc.value) || [, ''])[1].toLowerCase())}</span>` : ''}</div><button type="button" class="ghost" id="rateOverall">Rate it</button></div>
       ${(p.sane || []).length >= 2 ? lineChart(p.sane.map(x => x.value), { min: 0, max: 100, labels: p.sane.map(x => fmtDate(x.at)) }) : '<span class="muted small">One question, rated each week, so you and your physio can see the trend.</span>'}</div>
+    ${measuresFor(c.area).length ? `<div class="card" id="outcomeCard"><span class="eyebrow">Questionnaire scores</span>
+      <p class="muted small" style="margin:4px 0 0">If your physio gives you one of these forms, enter the total score here so the trend is kept.</p>
+      <div class="list" style="margin-top:6px">${measuresFor(c.area).map(id => { const t = outcomeTrend(p.outcomes || [], id); return `<div class="row"><div><b class="small">${esc(OUTCOME_MEASURES[id].name)}</b><br><span class="muted small">${t ? esc(trendWords(t)) : 'no score yet'}</span></div><button type="button" class="ghost" data-outcome="${id}">Enter</button></div>`; }).join('')}</div></div>` : ''}
     ${p.findings?.length ? `<details class="card"><summary>Movement check at the start</summary><ul class="findings">${p.findings.map(f => `<li class="small">${f.goal ? '<span class="pill cam">Goal</span> ' : ''}${esc(f.text)}</li>`).join('')}</ul></details>` : ''}
     <div class="card stack"><div class="card-head" style="margin:0"><div><span class="eyebrow">Daily activities</span><div class="num" style="font-size:1.8rem;margin-top:4px">${psfsSeries.length ? psfsSeries[psfsSeries.length - 1] + '/10' : '–'}</div></div><button type="button" class="ghost" id="rerate">Re-rate</button></div>
       ${psfsSeries.length >= 2 ? lineChart(psfsSeries, { min: 0, max: 10, labels: p.psfs.map(x => fmtDate(x.at)) }) : '<span class="muted small">Your weekly check-in re-rates these, so you can see progress.</span>'}
@@ -3822,6 +3826,20 @@ function renderRehabDashboard() {
   $$('#rehabActive [data-romtest]').forEach(b => b.onclick = () => startRomTest(b.dataset.romtest));
   $$('#rehabActive [data-strength]').forEach(b => b.onclick = () => openStrength(b.dataset.strength));
   $('#rateOverall').onclick = () => openRating();
+  $$('#rehabActive [data-outcome]').forEach(b => b.onclick = () => openOutcome(b.dataset.outcome));
+}
+
+// Questionnaire total from a form the physio gave (js/outcomes.js). The app never shows the form itself.
+function openOutcome(id, who = null) {
+  const p = plan(), m = OUTCOME_MEASURES[id];
+  openSheet(`<div><span class="eyebrow">Questionnaire score</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(m.name)}</h2>
+    <p class="muted small" style="margin:6px 0 0">Enter the total from the completed form (${m.min}–${m.max}, ${m.better === 'higher' ? 'higher is better' : 'lower is better'}).</p></div>
+    <label class="field">Total score<input id="omVal" type="number" inputmode="decimal" min="${m.min}" max="${m.max}" step="${m.step}"></label>
+    <button class="cta" type="button" id="omSave">Save</button><p class="note" id="omMsg"></p>`);
+  $('#omSave').onclick = () => {
+    try { recordOutcome(p, id, $('#omVal').value, who || 'self'); } catch (e) { $('#omMsg').textContent = e.message; return; }
+    persist(); closeSheet(); renderRehab(); toast(`${m.name}: saved`);
+  };
 }
 
 // Strength checks: reps the person counts, or holds the app times. One side at a time.
@@ -4036,6 +4054,8 @@ function openClinicianPanel(rec, msg = '') {
       ${choice('clValS', 'Side (for two-sided results)', [['', 'As recorded'], ['L', 'Left'], ['R', 'Right']], '')}
       <label class="field">Goniometer reading (°)<input id="clValRef" type="number" inputmode="decimal" step="1"></label><button class="ghost" type="button" id="clValSave">Save pair</button>
       ${study.n >= AGREEMENT_MIN_PAIRS ? `<span class="small">Pairs for this patient: ${study.n}. Average difference ${study.bias}° (app minus goniometer); 95% of differences between ${study.loaLow}° and ${study.loaHigh}°; average difference ignoring direction ${study.mae}°. A small number of readings: this is not a test of the app's accuracy.</span>` : study.n ? `<span class="small">Pairs for this patient: ${study.n}. A summary appears after ${AGREEMENT_MIN_PAIRS} pairs.</span>` : ''}</div>` : ''}
+    ${measuresFor(c.area).length ? `<div class="cl-block"><b class="small">Questionnaire score (from your licensed form)</b><select id="clOm" aria-label="Questionnaire">${measuresFor(c.area).map(id => `<option value="${id}">${esc(OUTCOME_MEASURES[id].name)} · ${OUTCOME_MEASURES[id].min}–${OUTCOME_MEASURES[id].max}</option>`).join('')}</select>
+      <label class="field">Total score<input id="clOmVal" type="number" inputmode="decimal"></label><button class="ghost" type="button" id="clOmSave">Save score</button></div>` : ''}
     <div class="cl-block"><b class="small">Note</b><textarea id="clNote" rows="3" aria-label="Note"></textarea><button class="ghost" type="button" id="clNoteSave">Add note</button></div>
     <p class="note" id="clMsg"></p>
     <button class="cta" type="button" id="clDone">Close clinician mode</button>`);
@@ -4047,6 +4067,7 @@ function openClinicianPanel(rec, msg = '') {
   $('#clDoseSave').onclick = () => act({ type: 'dose', doseLevel: choiceOf('clDose'), painLimit: +$('#clLimit').value }, 'Dose saved.');
   $('#clApprSave').onclick = () => act({ type: 'requireApproval', on: choiceOf('clAppr') === '1' }, 'Saved.');
   $('#clNoteSave').onclick = () => act({ type: 'note', text: $('#clNote').value }, 'Note added.');
+  $('#clOmSave') && ($('#clOmSave').onclick = () => act({ type: 'outcome', id: $('#clOm').value, value: $('#clOmVal').value }, 'Score saved.'));
   $('#clDynSave').onclick = () => act({ type: 'dynamometer', group: $('#clDynG').value, L: $('#clDynL').value, R: $('#clDynR').value }, 'Dynamometer reading saved.');
   $('#clValSave') && ($('#clValSave').onclick = () => {
     act({ type: 'goniometer', index: +$('#clValT').value, side: choiceOf('clValS') || null, ref: $('#clValRef').value }, 'Pair saved.');
@@ -4068,6 +4089,7 @@ function reportHtml(d) {
     ${d.measurements.length ? `<h4>Measurements</h4><table class="rp"><tr><th>Test</th><th>First</th><th>Latest</th><th>Other side</th><th>Approx. % of other side</th><th>Method</th></tr>${d.measurements.map(m => `<tr><td>${esc(m.name)}${m.side ? ` (${sideWord(m.side)})` : ''}</td><td>${m.first}${esc(m.unit)}</td><td>${m.latest}${esc(m.unit)}${m.change ? `<br><small>${m.change.real ? 'bigger than the app\'s working margin' : `within the app\'s working margin (±${m.change.band}°)`}</small>` : ''}</td><td>${m.other ?? '–'}${m.other != null ? esc(m.unit) : ''}</td><td>${m.lsi != null ? m.lsi + '%' : '–'}</td><td>${(m.methods || ['camera']).map(x => (x === 'sensor' ? 'phone on limb' : 'camera')).join(' + ')}</td></tr>`).join('')}</table>` : ''}
     ${d.strength?.length ? `<h4>Strength</h4><table class="rp"><tr><th>Check</th><th>Left</th><th>Right</th><th>Side to side</th><th>Source</th></tr>${d.strength.map(x => `<tr><td>${esc(x.name)}</td><td>${x.latest.L ?? '–'} ${esc(x.unit)}</td><td>${x.latest.R ?? '–'} ${esc(x.unit)}</td><td>${x.lsi != null ? `${sideWord(x.weaker)} side ${x.lsi}% of the other` : '–'}</td><td>${x.method === 'dynamometer' ? 'clinician mode' : 'patient'}</td></tr>`).join('')}</table>` : ''}
     ${d.sane || d.groc != null ? `<h4>Patient's own rating</h4><p>${d.sane ? `${d.sane.first}% → ${d.sane.latest}% of normal (SANE)` : ''}${d.groc != null ? `${d.sane ? ' · ' : ''}compared with the start: ${esc(grocLabel(d.groc).toLowerCase())}` : ''}</p>` : ''}
+    ${d.outcomes?.length ? `<h4>Outcome questionnaires (total scores)</h4><table class="rp"><tr><th>Measure</th><th>First → latest</th><th>Latest entered by</th></tr>${d.outcomes.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(trendWords(t))}</td><td>${t.latestBy === 'clinician' ? 'clinician mode' : 'patient'}</td></tr>`).join('')}</table>` : ''}
     ${d.accuracy?.n ? `<h4>App vs goniometer (this patient)</h4><p>${d.accuracy.n} readings · average difference ${d.accuracy.bias}° · 95% of differences between ${d.accuracy.loaLow}° and ${d.accuracy.loaHigh}°. Readings on one person only; not a test of the app's accuracy.</p>` : ''}
     ${d.painDays.length ? `<h4>Pain during exercise, last ${d.painDays.length} session days</h4><p>${d.painDays.map(x => x.during).join(' · ')} (0–10) · flare-ups so far: ${d.flareUps}</p>` : ''}
     ${d.psfs ? `<h4>Daily activities (0–10)</h4><p>${d.psfs.first} → ${d.psfs.latest}${d.psfs.activities.length ? ` · ${esc(d.psfs.activities.join(', '))}` : ''}</p>` : ''}
@@ -4747,7 +4769,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), renderRehab: () => renderRehab() };
+window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), renderRehab: () => renderRehab() };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */
