@@ -18,12 +18,23 @@ const sideName = s => (s === 'left' || s === 'L' ? 'L' : 'R');
 // goniometer in published work. Returns [side, frames as { hip, kn, an } or null when not seen clearly].
 const MIN_CLEAR = 10;
 const LEG = { left: { hip: 23, kn: 25, an: 27 }, right: { hip: 24, kn: 26, an: 28 } };
-export function legFrames(frames, need = ['hip', 'kn', 'an']) {
+export function legFrames(frames, need = ['hip', 'kn', 'an'], fixed = null) {
   const tot = side => frames.reduce((s, f) => s + Object.values(LEG[side]).reduce((t, i) => t + (f.px[i]?.v || 0), 0), 0);
-  const side = tot('left') >= tot('right') ? 'left' : 'right', ids = LEG[side];
+  const side = fixed || (tot('left') >= tot('right') ? 'left' : 'right'), ids = LEG[side];
   const L = frames.map(f => { const j = { hip: f.px[ids.hip], kn: f.px[ids.kn], an: f.px[ids.an] }; return need.every(k => j[k] && j[k].v >= 0.6) ? j : null; });
   return [side, L.filter(Boolean).length >= MIN_CLEAR ? L : L.map(() => null)]; // too few clear frames: no result, not a guess
 }
+
+// One side's landmarks for side-on tests. The side is chosen once per recording (runRomTest), never per frame:
+// per-frame choice could read the far, hidden limb whenever its confidence happened to be a little higher.
+const SIDE = { left: { sh: 11, el: 13, hip: 23, kn: 25, an: 27, he: 29, ft: 31 }, right: { sh: 12, el: 14, hip: 24, kn: 26, an: 28, he: 30, ft: 32 } };
+const pick = (f, side) => Object.fromEntries(Object.entries(SIDE[side] || SIDE.left).map(([k, i]) => [k, f.px[i]]));
+const ok6 = (...q) => q.every(p => p && p.v >= 0.6);
+// Which way the person faces along x (+1 = toes point right), from the near foot over the whole recording.
+const facing = (frames, side) => Math.sign(med(frames.map(f => { const j = pick(f, side); return ok6(j.he, j.ft) ? j.ft.x - j.he.x : NaN; }).filter(Number.isFinite))) || 1;
+// Knee flexion with a sign: positive = bent, negative = past straight (hyperextension). The unsigned joint angle can't
+// tell 5° bent from 5° past straight. Facing +x, bending swings the shin back, which makes thigh × shin positive.
+const signedKneeFlex = (j, dir) => { const tx = j.kn.x - j.hip.x, ty = j.kn.y - j.hip.y, sx = j.an.x - j.kn.x, sy = j.an.y - j.kn.y; return (Math.sign(dir * (tx * sy - ty * sx)) || 1) * (180 - angle(j.hip, j.kn, j.an)); };
 
 /** Count repetitions of a signal crossing low→high thresholds (hysteresis), e.g. sit-to-stands. */
 function countCycles(sig, lowT, highT) {
@@ -42,10 +53,12 @@ export function repPeaks(sig) {
   const lo = p05(f), hi = p95(f);
   if (hi - lo < 5) return [hi];
   const thr = lo + 0.6 * (hi - lo), peaks = [];
-  let run = [];
-  for (const v of [...sig, NaN]) {
-    if (Number.isFinite(v) && v > thr) run.push(v);
-    else { if (run.length >= 3) peaks.push(p95(run)); run = []; }
+  // A tracking drop of up to 5 frames inside a try is bridged, so one try isn't split into two.
+  let run = [], gap = 0;
+  for (const v of [...sig, -Infinity]) {
+    if (Number.isNaN(v) && run.length && gap < 5) { gap++; continue; }
+    if (Number.isFinite(v) && v > thr) { run.push(v); gap = 0; }
+    else { if (run.length >= 3) peaks.push(p95(run)); run = []; gap = 0; }
   }
   return peaks;
 }
@@ -59,13 +72,13 @@ const OUT_OF_PLANE_MAX = 30;
  * Median angle (degrees) by which the tested segment points out of the camera's view, from MediaPipe's 3D
  * world landmarks (frames[i].px.world). null when the recording has no 3D landmarks.
  */
-export function outOfPlane(id, frames) {
+export function outOfPlane(id, frames, side = null) {
   const seg = PLANE_SEG[id];
   if (!seg) return null;
   const vals = [];
   for (const f of frames) {
     const w = f.px.world; if (!w) continue;
-    const off = bestSide(f.px).side === 'left' ? 0 : 1, a = w[seg[0] + off], b = w[seg[1] + off];
+    const off = (side || bestSide(f.px).side) === 'left' ? 0 : 1, a = w[seg[0] + off], b = w[seg[1] + off];
     if (!a || !b) continue;
     vals.push(Math.atan2(Math.abs(b.z - a.z), Math.hypot(b.x - a.x, b.y - a.y)) * 180 / Math.PI);
   }
@@ -85,7 +98,7 @@ export const ROM_TESTS = {
   shoulderFlexion: {
     name: 'Shoulder forward raise', joints: [11, 13, 23], view: 'side', unit: '°', secs: 12, norm: '160–180°', higher: true,
     how: 'Stand side-on, the arm to test nearest the camera. Raise your straight arm forward and up as high as you can, 3 times, slowly.',
-    measure: frames => { const s = bestSide(frames[0].px).side; const v = frames.map(f => { const b = bestSide(f.px); return [b.hip, b.sh, b.el].every(q => q.v >= 0.6) ? angle(b.hip, b.sh, b.el) : NaN; }); return { value: p95(v), side: sideName(s), trials: repPeaks(v) }; }, // side-on: only the near arm is visible
+    measure: (frames, { side }) => { const v = frames.map(f => { const b = pick(f, side); return ok6(b.hip, b.sh, b.el) ? angle(b.hip, b.sh, b.el) : NaN; }); return { value: p95(v), side: sideName(side), trials: repPeaks(v) }; }, // side-on: only the near arm is visible
   },
   shoulderAbduction: {
     name: 'Shoulder side raise', joints: [11, 12, 13, 14, 23, 24], view: 'front', unit: '°', secs: 12, norm: '160–180°', higher: true, bothSides: true,
@@ -93,63 +106,82 @@ export const ROM_TESTS = {
     measure: frames => ({ L: p95(frames.map(f => vis(f.px, [11, 13, 23]) ? angle(f.px[23], f.px[11], f.px[13]) : NaN)), R: p95(frames.map(f => vis(f.px, [12, 14, 24]) ? angle(f.px[24], f.px[12], f.px[14]) : NaN)) }),
   },
   trunkFlexion: {
-    name: 'Forward bend', joints: [11, 23], view: 'side', unit: '°', secs: 12, norm: 'compare with your own baseline', higher: true,
+    name: 'Forward bend', joints: [11, 23], view: 'side', midline: true, unit: '°', secs: 12, norm: 'compare with your own baseline (the number includes bending at the hips)', higher: true,
     how: 'Stand side-on, knees straight. Slowly bend forward as far as is comfortable, reaching towards your toes, then come back up. 3 times.',
-    measure: frames => ({ value: p95(frames.map(f => { const b = bestSide(f.px); return b.sh.v >= 0.6 && b.hip.v >= 0.6 ? fromVertical(b.hip, b.sh) : NaN; })) }), // near side only (side-on)
+    measure: (frames, { side }) => {
+      // Signed trunk angle, 0 upright to 180 head-down, so a deep bend past horizontal keeps counting (an unsigned
+      // angle from vertical folds back at 90°). Forward = the way the trunk leans most during the recording.
+      const tr = frames.map(f => { const b = pick(f, side); return ok6(b.sh, b.hip) ? b : null; });
+      const dir = Math.sign(med(tr.filter(b => b && fromVertical(b.hip, b.sh) > 20).map(b => b.sh.x - b.hip.x))) || 1;
+      const v = tr.map(b => (b ? Math.atan2(dir * (b.sh.x - b.hip.x), b.hip.y - b.sh.y) * 180 / Math.PI : NaN));
+      return { value: Math.max(0, p95(v)), trials: repPeaks(v) };
+    },
   },
   trunkExtension: {
-    name: 'Backward bend', joints: [11, 23], view: 'side', unit: '°', secs: 12, norm: 'about 20–30°', higher: true,
+    name: 'Backward bend', joints: [11, 23, 29, 31], view: 'side', midline: true, unit: '°', secs: 12, norm: 'about 20–30°', higher: true,
     how: 'Stand side-on, hands on your lower back. Slowly lean backwards as far as is comfortable, then return. 3 times.',
-    measure: frames => {
-      const dir = Math.sign(med(frames.map(f => (f.px[31].x - f.px[29].x) + (f.px[32].x - f.px[30].x)))) || 1;
-      return { value: p95(frames.map(f => { const b = bestSide(f.px); if (b.sh.v < 0.6 || b.hip.v < 0.6) return NaN; return Math.sign(dir * (b.sh.x - b.hip.x)) < 0 ? fromVertical(b.hip, b.sh) : 0; })) };
+    measure: (frames, { side }) => {
+      // Facing from the near foot (toes ahead of the heel), which the quality check now requires to be seen.
+      const dir = facing(frames, side);
+      return { value: p95(frames.map(f => { const b = pick(f, side); if (!ok6(b.sh, b.hip)) return NaN; return Math.sign(dir * (b.sh.x - b.hip.x)) < 0 ? fromVertical(b.hip, b.sh) : 0; })) };
     },
   },
   kneeFlexion: {
     name: 'Knee bend', joints: [23, 25, 27], view: 'side', unit: '°', secs: 12, norm: '135°+ (full bend)', higher: true,
     how: 'Lie or sit side-on, the knee to test nearest the camera. Slide your heel towards your bottom as far as you can, 3 times.',
-    measure: frames => { const [s, L] = legFrames(frames); const v = L.map(j => (j ? 180 - angle(j.hip, j.kn, j.an) : NaN)); return { value: p95(v), side: sideName(s), trials: repPeaks(v) }; },
+    measure: (frames, { side }) => { const [s, L] = legFrames(frames, undefined, side); const v = L.map(j => (j ? 180 - angle(j.hip, j.kn, j.an) : NaN)); return { value: p95(v), side: sideName(s), trials: repPeaks(v) }; },
   },
   kneeExtension: {
-    name: 'Knee straightening', joints: [23, 25, 27], view: 'side', unit: '° short of straight', secs: 10, norm: '0° (fully straight)', higher: false,
+    name: 'Knee straightening', joints: [23, 25, 27, 29, 31], view: 'side', unit: '° short of straight', secs: 10, norm: '0° (fully straight)', higher: false,
     how: 'Sit or lie side-on, the knee to test nearest the camera. Straighten the knee as fully as you can and hold for 3 seconds, twice.',
-    measure: frames => { const [s, L] = legFrames(frames); return { value: Math.max(0, 180 - p95(L.map(j => (j ? angle(j.hip, j.kn, j.an) : NaN)))), side: sideName(s) }; },
+    measure: (frames, { side }) => {
+      // Signed, so a knee that goes past straight reads 0 (straight), not "5° short of straight".
+      // Which way is "bent": taken from the frames bent more than 15° (knees don't go that far past straight), so a
+      // seated foot pointing up can't flip it. Only when the whole recording stays near straight does the foot decide.
+      const [s, L] = legFrames(frames, undefined, side);
+      const raw = L.map(j => (j ? signedKneeFlex(j, 1) : NaN)), bent = raw.filter(x => Math.abs(x) > 15);
+      const dir = bent.length >= 5 ? Math.sign(med(bent)) || 1 : facing(frames, s);
+      const v = raw.map(x => x * dir);
+      return { value: Math.max(0, p05(v)), side: sideName(s), pastStraight: p05(v) < -2 ? Math.round(-p05(v)) : 0 };
+    },
   },
   ankleDorsiflexion: {
     name: 'Knee-to-wall ankle bend', joints: [25, 27], view: 'side', unit: '° shin angle', secs: 12, norm: 'about 35°+; compare sides', higher: true,
     how: 'Side-on, facing a wall, test foot in front. Keeping your heel down, push your knee forward towards the wall as far as you can, 3 times.',
-    measure: frames => {
+    measure: (frames, { side }) => {
       // The front leg's shin angle from vertical at its most forward point (weight-bearing lunge test).
-      const [s, L] = legFrames(frames, ['kn', 'an']);
+      const [s, L] = legFrames(frames, ['kn', 'an'], side);
       const v = L.map(j => (j ? fromVertical(j.an, j.kn) : NaN));
       return { value: p95(v), side: sideName(s), trials: repPeaks(v) };
     },
   },
   chairStand30: {
-    name: '30-second sit-to-stand', joints: [23, 25, 27], view: 'side', unit: 'reps', secs: 30, norm: 'compare with age norms and your baseline', higher: true,
+    name: '30-second sit-to-stand', joints: [23, 25, 27], view: 'side', midline: true, unit: 'reps', secs: 30, norm: 'compare with age norms and your baseline', higher: true,
     how: 'Side-on, arms crossed on your chest, sitting on a firm chair. Stand fully up and sit back down as many times as you can in 30 seconds.',
-    measure: frames => ({ value: countCycles(frames.map(f => { const b = bestSide(f.px); return angle(b.hip, b.kn, b.an); }), 115, 155) }),
+    measure: (frames, { side }) => ({ value: countCycles(frames.map(f => { const b = pick(f, side); return ok6(b.hip, b.kn, b.an) ? angle(b.hip, b.kn, b.an) : NaN; }), 115, 155) }),
   },
   calfRaiseEndurance: {
     name: 'Single-leg calf raise endurance', joints: [27, 29, 31], view: 'side', unit: 'reps', secs: 60, norm: '25+ reps is a common return-to-running mark', higher: true, chooseSide: true,
     how: 'Side-on, on one leg, fingertips on a wall for balance. Rise as high as you can and lower fully, one per 2 seconds, until you can\'t keep the height.',
-    measure: frames => {
-      // Heel height relative to the toes, normalised by foot length; count full rises.
-      const lift = frames.map(f => { const b = bestSide(f.px), heel = b.side === 'left' ? f.px[29] : f.px[30]; const foot = dist(heel, b.ft) || 1; return (b.ft.y - heel.y) / foot; });
+    measure: (frames, { side }) => {
+      // Heel height relative to the toes, normalised by foot length; count full rises. One side for the whole recording.
+      const lift = frames.map(f => { const b = pick(f, side); if (!ok6(b.he, b.ft)) return NaN; const foot = dist(b.he, b.ft) || 1; return (b.ft.y - b.he.y) / foot; });
       const lo = p05(lift), hi = p95(lift), span = hi - lo;
       return { value: span > 0.15 ? countCycles(lift.map(v => -v), -(lo + span * 0.75), -(lo + span * 0.25)) : 0 };
     },
   },
   hop: {
-    name: 'Single-leg hop for distance', joints: [23, 25, 27], view: 'side', unit: 'cm', secs: 15, norm: '90%+ of the other leg to return to sport', higher: true, chooseSide: true, needsScale: true,
-    how: 'Side-on, 3–4 m from the camera with space in front. Hop as far as you can on one leg and stick the landing for 2 seconds. Do 2 hops on each leg.',
-    measure: (frames, { mPerPx }) => {
+    name: 'Single-leg hop for distance', joints: [23, 25, 27, 29, 31], view: 'side', unit: 'cm', secs: 15, norm: '90%+ of the other leg to return to sport', higher: true, chooseSide: true, needsScale: true,
+    how: 'Side-on, 3–4 m from the camera with space in front. Hop as far as you can on the leg you chose and stick the landing for 2 seconds. 2 hops, then record the other leg separately.',
+    measure: (frames, { mPerPx, side }) => {
       if (!mPerPx) return { value: NaN, issue: 'Add your height in Profile so hop distance can be measured.' };
-      const footY = f => Math.max(f.px[27].y, f.px[28].y, f.px[29].y, f.px[30].y, f.px[31].y, f.px[32].y);
+      // Only the hopping leg, which faces the camera: the far leg's landmarks are hidden guesses side-on.
+      const L = SIDE[side] || SIDE.left;
+      const footY = f => Math.max(f.px[L.an].y, f.px[L.he].y, f.px[L.ft].y);
       const ground = med(frames.slice(0, 15).map(footY));
-      const shin = med(frames.slice(0, 15).map(f => Math.abs(f.px[27].y - f.px[25].y))) || 50;
+      const shin = med(frames.slice(0, 15).map(f => Math.abs(f.px[L.an].y - f.px[L.kn].y))) || 50;
       const air = frames.map(f => ground - footY(f) > shin * 0.08);
-      const ankleX = f => (f.px[27].x + f.px[28].x) / 2;
+      const ankleX = f => f.px[L.an].x;
       const hops = [];
       for (let i = 1; i < frames.length; i++) if (air[i] && !air[i - 1]) {
         let j = i; while (j < frames.length && air[j]) j++;
@@ -179,27 +211,42 @@ export const ROM_TESTS = {
 // model gives it low confidence, so only the side facing the camera is asked for: before 2026-12-06 the check wanted
 // both sides of the body and rejected clear side-on recordings ("wear fitted clothing", QK's phone, forward bend 4/4).
 const MIRROR = i => (i >= 11 && i % 2 === 1 ? i + 1 : i);
-export function qualityJoints(id, frames = []) {
+/** The side the camera saw best over the whole recording, for a side-on test: 'left' | 'right'. */
+export function seenSide(id, frames = []) {
+  const js = ROM_TESTS[id]?.joints || [11, 23, 25, 27];
+  const sum = side => frames.reduce((s, f) => s + js.reduce((a, i) => a + (f.px[side === 'left' ? i : MIRROR(i)]?.v || 0), 0), 0);
+  return sum('left') >= sum('right') ? 'left' : 'right';
+}
+/** stated: the side the person said they are testing ('L' | 'R'), which wins over the side seen, except for midline tests. */
+export function qualityJoints(id, frames = [], stated = null) {
   const t = ROM_TESTS[id], js = t?.joints || [11, 12, 23, 24, 25, 26, 27, 28];
   if (t?.view !== 'side') return js;
-  const sum = side => frames.reduce((s, f) => s + js.reduce((a, i) => a + (f.px[side === 'L' ? i : MIRROR(i)]?.v || 0), 0), 0);
-  return sum('L') >= sum('R') ? js : js.map(MIRROR);
+  const side = stated && !t.midline ? (stated === 'R' ? 'right' : 'left') : seenSide(id, frames);
+  return side === 'left' ? js : js.map(MIRROR);
 }
 
 /**
  * Run a test. Returns { ok, value | L,R, unit, lsi?, issues[] }.
  * LSI (limb symmetry index) = tested side ÷ other side × 100, when the other side has a result.
  */
-export async function runRomTest(id, frames, { mPerPx = null } = {}) {
+export async function runRomTest(id, frames, { mPerPx = null, side: stated = null } = {}) {
   const t = ROM_TESTS[id];
   if (!t) throw new Error('Unknown test ' + id);
   const issues = [];
   if (frames.length < 20) return { ok: false, issues: ['The recording was too short. Follow the instructions for the full time.'] };
   const fps = measuredFps(frames.map(f => f.t));
   // Side-on tests: if the limb pointed towards the camera, the angle is foreshortened and can't be trusted.
-  const oop = t.view === 'side' ? outOfPlane(id, frames) : null;
+  // Side-on: one side for the whole recording. When the person named the side they are testing, the camera must be
+  // seeing that side; otherwise the other leg would be measured and saved under the wrong side.
+  let side = null;
+  if (t.view === 'side') {
+    const seen = seenSide(id, frames), want = stated && !t.midline ? (stated === 'R' ? 'right' : 'left') : null;
+    if (want && want !== seen) return { ok: false, wrongSide: true, issues: [`The camera saw your ${seen} side. Turn so your ${want} side is nearest the camera and try again.`] };
+    side = want || seen;
+  }
+  const oop = t.view === 'side' ? outOfPlane(id, frames, side) : null;
   if (oop != null && oop > OUT_OF_PLANE_MAX) return { ok: false, outOfPlane: oop, issues: [`The limb was turned about ${oop}° towards the camera, so the angle can't be measured. Turn fully side-on and try again.`] };
-  const r = await t.measure(frames, { mPerPx });
+  const r = await t.measure(frames, { mPerPx, side });
   if (r.issue) issues.push(r.issue);
   // The 3 tries should agree. A big spread means the movement wasn't repeated the same way, or the camera lost the limb.
   const tr = (r.trials || []).filter(Number.isFinite);

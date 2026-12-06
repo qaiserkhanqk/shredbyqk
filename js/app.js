@@ -1788,7 +1788,7 @@ function finishTest() {
   footTrails.L.reset(); footTrails.R.reset();
   const cfg = TEST[mode];
   // Quality gate first: a bad recording gives a bad answer, so say what to fix instead.
-  const q = demo ? { ok: true, score: 100, issues: [], fps: 30 } : assessQuality(frames, { w, h, minFps: cfg.minFps, view: cfg.view, viewOf, joints: ['jump', 'c_cmj', 'c_slHop', 'c_hops'].includes(mode) ? [23, 24, 25, 26, 27, 28, 29, 30, 31, 32] : mode === 'rom' ? qualityJoints(cfg.romId, frames) : undefined });
+  const q = demo ? { ok: true, score: 100, issues: [], fps: 30 } : assessQuality(frames, { w, h, minFps: cfg.minFps, view: cfg.view, viewOf, joints: ['jump', 'c_cmj', 'c_slHop', 'c_hops'].includes(mode) ? [23, 24, 25, 26, 27, 28, 29, 30, 31, 32] : mode === 'rom' ? qualityJoints(cfg.romId, frames, cfg.side) : undefined });
   if (mode === 'rom') { recorder2.finish({ mode, quality: q }); return finishRom(frames, q); }
   if (mode === 'bodymap') { recorder2.finish({ mode, quality: q }); return finishBodyMap(frames, demo); }
   if (isCombineMode(mode)) {
@@ -4388,7 +4388,7 @@ function openReport() {
 function startRomTest(id, { camera = false } = {}) {
   { const rp = S.rehab?.active, g = rp && COND[rp.cond] ? testGate(COND[rp.cond], id, rp) : { ok: true }; if (!g.ok) return toast(g.why); }
   const d = ROM_TESTS[id], p = plan(), sensor = !!SENSOR_TESTS[id] && !camera;
-  const askSide = !d.bothSides && (d.chooseSide || !!p?.injured);
+  const askSide = !d.bothSides && !d.midline && (d.chooseSide || !!p?.injured);
   let side = p?.injured || 'L';
   const go = (source, file) => {
     closeSheet();
@@ -4413,7 +4413,7 @@ function startRomTest(id, { camera = false } = {}) {
 async function finishRom(frames, q) {
   const cfg = TEST.rom, d = ROM_TESTS[cfg.romId], p = plan();
   const mPerPx = scaleFromHeight(frames.slice(0, 20), (S.profile.heightCm || 0) / 100);
-  const r = await runRomTest(cfg.romId, frames, { mPerPx });
+  const r = await runRomTest(cfg.romId, frames, { mPerPx, side: cfg.side });
   tab('rehab');
   const bad = q.score < 40 || !r.ok;
   const msg = bad ? (q.score < 40 ? 'Recording quality was too low: ' + (q.issues[0] || 'check the camera view.') : r.issues[0]) : '';
