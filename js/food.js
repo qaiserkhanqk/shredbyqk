@@ -137,7 +137,7 @@ export function initFood(c) {
   // Back on the card (QK, 2026-12-06: "there's no back button") and ✕ in the box both start over; Back doesn't open the keyboard.
   const startOver = focus => { voiceSession++; heardByVoice = false; if (listening()) stopListening(); $('#foodSearch').value = ''; mealPending = null; plateMeal = null; mealEdit = { q: null, items: {} }; aiExtra = null; removePending = null; addPending = null; showClear(); renderResults(); if (focus) $('#foodSearch').focus(); };
   $('#foodClear').onclick = () => startOver(true);
-  backToSearch = () => startOver(false);
+  backToSearch = () => { heldMeal = null; startOver(false); };
   $('#foodResults').onclick = e => {
     const m = e.target.closest('[data-menu]');
     if (m) { const [pid, i] = m.dataset.menu.split('|'); const place = allPlaces(F().places).find(p => p.id === pid); return openMenuItem(place, place.items[+i]); }
