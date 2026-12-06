@@ -121,7 +121,10 @@ function match(qw, depth = 0) {
   const query = qw.join(' ');
   // "kfc zinger", "nagina burger": a named place wins.
   const menu = searchPlaces(query, [], 1)[0];
-  if (menu && !['Street', 'Dhaba'].includes(menu.place.type) && placeNamed(menu.place.name, query))
+  // Only when the phrase is about that place's item: a long spoken list that ends in "tehzeeb pizza" is many foods,
+  // not one pizza (QK's phone, 2026-12-06: seven foods were wiped and only the pizza was kept).
+  const wc = t => String(t).split(/\s+/).filter(Boolean).length;
+  if (menu && !['Street', 'Dhaba'].includes(menu.place.type) && placeNamed(menu.place.name, query) && qw.length <= wc(menu.place.name) + wc(menu.item.name) + 2)
     return [{ ref: { t: 'dish', id: menu.item.dish }, opts: { ...menu.item.opts, menuBase: menu.item.opts.servings || 1 }, name: `${menu.place.name} · ${menu.item.name}`, official: menu.item.official && { ...menu.item.official, base: menu.item.opts.servings || 1 } }];
   if (qw.length === 1) {
     const w = qw[0];
@@ -140,7 +143,8 @@ function match(qw, depth = 0) {
   // A wrapper with its filling ("seekh kebab paratha roll", "chicken cheese burger") is one item.
   for (const w of WRAPPER) {
     const ww = w.split(' ');
-    if (qw.length > ww.length && ww.every((x, i) => exact(qw[qw.length - ww.length + i], x))) {
+    // At most a few filling words: "… raita tehzeeb pizza" said in one breath is a list ending in a pizza, not one pizza.
+    if (qw.length > ww.length && qw.length <= ww.length + 3 && ww.every((x, i) => exact(qw[qw.length - ww.length + i], x))) {
       const h = strict(qw.slice(-ww.length - 1))[0] || strict(ww)[0];
       if (h) return [one(h.d.id)];
     }
@@ -299,7 +303,16 @@ function atPlace(it, ctx) {
 const FAT_SAID = /(\d+(?:\.\d+)?|half|aadha|aadhi|ek|aik|one|a|an|do|two|teen|three)?\s*(tea ?spoons?|tsp|table ?spoons?|tbsps?|chamm?ach|spoons?)\s+(?:of\s+)?(olive oil|desi ghee|cooking oil|oil|tel|ghee|butter|makk?han)\b(?:\s+(?:mein|me|main|men|ke saath|ke sath|with|in))?/gi;
 const SPOON_G = u => (/^t(ea|sp)/i.test(u) ? 4.5 : /^(table|tbsp)/i.test(u) ? 13.5 : 7);
 const FAT_TYPE = w => (/ghee/i.test(w) ? 'ghee' : /butter|makk?han/i.test(w) ? 'butter' : 'oil');
+// The food screen reads the same words several times on every word heard: remember the last few answers.
+const MEMO = new Map();
 export function parseMeal(text) {
+  const k = String(text ?? '');
+  if (MEMO.has(k)) return structuredClone(MEMO.get(k));
+  const r = parseMealUncached(k);
+  MEMO.set(k, r); if (MEMO.size > 60) MEMO.delete(MEMO.keys().next().value);
+  return structuredClone(r);
+}
+function parseMealUncached(text) {
   // Typed or pasted in Hindi script ("मैंने एक प्लेट निहारी खाई", QK's phone 2026-11-30): read as Roman Urdu, like the mic.
   if (/[\u0900-\u097F]/.test(text || '')) text = hindiToRoman(text);
   // Oil or ghee said with a dish ("omelette, 1 teaspoon oil mein") sets that dish's cooking fat instead of adding
@@ -400,8 +413,11 @@ function parseMealPlain(text) {
     // "chilli sauce", "mango achar": a sauce or pickle we have no entry for comes back as "didn't catch", never as the
     // nearest dish that shares a word (chilli chicken, a mango).
     if (!whole && all.length > qw.length && CONDIMENT.has(all[all.length - 1])) { unknown.push(all.join(' ')); continue; }
-    let m = whole ? [one(whole.d.id)] : match(qw);
-    if (!m) { const bare = qw.filter(w => !SIZE_WORDS.has(w)); if (bare.length && bare.length < qw.length) m = match(bare); }
+    // A long breath (more than 6 food words) is a list, never one dish: read it left to right below. Trying it as one
+    // dish first took over a second on every word heard and could swallow the whole list (QK's phone, 2026-12-06).
+    const long = qw.length > 6;
+    let m = whole && !long ? [one(whole.d.id)] : long ? null : match(qw);
+    if (!m && !long) { const bare = qw.filter(w => !SIZE_WORDS.has(w)); if (bare.length && bare.length < qw.length) m = match(bare); }
     // One long breath with no "aur" or comma ("2 chai pm maine ek roti khai hai ek keema khaya", QK's phone,
     // 2026-11-30): split it where a new amount starts and read each part; then ignore words no dish uses (a misheard
     // "pi hain" → "PM" shouldn't lose the roti and keema next to it).
