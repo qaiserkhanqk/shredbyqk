@@ -299,6 +299,7 @@ function setBacks(id, from) {
 function tab(id) {
   const from = cameFrom; cameFrom = null;
   if (id !== 'train') document.body.classList.remove('ex-open');
+  if (id !== 'today') $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); // Home's tour spotlight only on Home
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   try { setBacks(id, from); } catch {}
   // Each part of the app glows in its own colour (css: body[data-sec]).
@@ -3167,7 +3168,7 @@ function renderHero() {
     const rehabFirst = !rec && (S.profile?.area === 'rehab' || !!S.rehab?.active);
     box.innerHTML = `<div class="hero-prog pick"><span class="eyebrow">How it works</span><h2 class="display h2">${rec ? 'Your programme is ready' : rehabFirst ? 'Rehab first' : 'Pick a programme'}</h2>
       <p>${rec ? 'Built from your goal and where you train. The app plans every session and every weight. Each month you get a fresh block of the same type.'
-        : rehabFirst ? 'Your rehab plan is your training for now. When you want the gym as well, pick a programme further down and the app plans every session around your rehab.'
+        : rehabFirst ? 'Your rehab plan below is your training for now. You can add a gym programme later; the app plans it around your rehab.'
         : 'Pick one further down. The app plans every session and every weight, and each month brings a fresh block.'}</p>
       ${rec ? `<button type="button" class="hero-rec" data-prog="${rec.id}"><span class="eyebrow">Your programme</span><b>${esc(rec.name)}</b><span>${esc(rec.tagline)}</span></button>` : ''}</div>`;
     return;
@@ -3686,6 +3687,7 @@ function renderRehab() {
   syncRehabReminders(); // no programme: cancels any scheduled rehab reminders
   if (!S.rehab?.active && $('#rehabTitle')) $('#rehabTitle').textContent = S.profile?.injuryArea ? `Rehab for your ${S.profile.injuryArea.toLowerCase()}` : 'Start a rehab programme';
   $('#areaChips').innerHTML = AREAS.map(a => `<button type="button" class="mchip ${a === rehabArea ? 'on' : ''}" data-area="${a}">${a}</button>`).join('');
+  { const on = $('#areaChips .on'), row = $('#areaChips'); if (on && row) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; } // her area in view (flow review #8)
   const q = screenQueue(rehabArea), secs = q.reduce((s, x) => s + ROM_TESTS[x.test].secs, 0);
   const named = CONDITIONS.filter(c => c.area === rehabArea && !c.general);
   $('#condList').innerHTML = `
@@ -3899,11 +3901,13 @@ function renderRehabDashboard() {
   const strIds = [...new Set([...checksFor(c), ...strengthFor(c.area)])].filter(id => STRENGTH_TESTS[id]), strSum = strengthSummary(p.strength || [], p.injured);
   const oneVal = id => [...(p.strength || [])].reverse().find(r => r.test === id && r.value != null);
   const selfChecks = selfChecksFor(c, p.phase, p), clinChecks = clinicianChecksFor(c, p.phase, p);
+  // Tests and scores stay folded unless this phase's checklist needs one of them (QK, 2026-12-06: week one was ~20 items).
+  const moreOpen = document.body.classList.contains('unfold') || ph.criteria.some(k => ['strength', 'lsi', 'kneeTest', 'psfs', 'trend'].includes(k.type));
   const strRow = id => { const x = strSum.find(y => y.test === id), t = STRENGTH_TESTS[id]; return `<div class="row"><div><b class="small">${esc(t.name)}</b><br><span class="muted small">${t.sides === false ? (oneVal(id) ? `${oneVal(id).value} ${t.unit}` : 'not entered') : x ? `L ${x.latest.L ?? '–'} · R ${x.latest.R ?? '–'} ${t.unit}${x.lsi != null ? ` · ${sideWord(x.weaker)} side ${x.lsi}% of the other` : ''}` : 'not tested'}</span>${testGate(c, id, p).ok ? '' : `<br><span class="muted small">${esc(testGate(c, id, p).why)}</span>`}</div>${testGate(c, id, p).ok ? `<button type="button" class="ghost" data-strength="${id}">Test</button>` : '<span class="muted small">Later</span>'}</div>`; };
   const dynRows = strSum.filter(x => x.method === 'dynamometer');
   const sane = (p.sane || []).slice(-1)[0], groc = (p.groc || []).slice(-1)[0];
   const level = p.consult ? LEVEL_NAME[p.consult.irritability] : (p.doseLevel === 'gentle' ? 'Gentle start' : 'Standard start');
-  const status = p.diagnosed ? (p.confirmedBy ? `Marked confirmed by ${esc(p.confirmedBy)} (clinician mode)` : 'Diagnosed') : p.screened ? 'From your movement check' : c.general ? 'Not diagnosed yet' : 'Not confirmed';
+  const status = p.diagnosed ? (p.confirmedBy ? `Marked confirmed by ${esc(p.confirmedBy)} (clinician mode)` : 'You said a physio or doctor diagnosed this') : p.screened ? 'From your movement check' : c.general ? 'Not diagnosed yet' : 'Not confirmed';
   $('#rehabActive').innerHTML = `
     ${review ? `<div class="alert urgent"><b>Get your plan reviewed by a physio</b><span class="small">Your last 2 sessions were flare-ups. Ease off to the exercises that don't flare it, and ask a physiotherapist to review the plan before you progress. If anything new or worrying appears, repeat the safety check.</span><button class="ghost" type="button" id="reviewAgain">Repeat the safety check</button></div>` : ''}
     ${pending ? `<button type="button" class="card rehab-today" id="morningBtn"><span class="eyebrow" style="color:var(--warn)">Quick check</span><b>How does it feel this morning?</b><span class="muted small">This tells the app whether yesterday's load was right. Phase checks only count days with a morning answer.</span></button>` : ''}
@@ -3916,8 +3920,7 @@ function renderRehabDashboard() {
       <div class="card-head" style="margin:0"><div><span class="eyebrow">Your programme · phase ${p.phase + 1} of ${c.phases.length}${p.postOp ? ' · after surgery: follow your physio\'s plan' : ''}</span><h2 class="display h2">${esc(ph.name)}</h2><span class="muted small">${esc(ph.goal)}</span></div></div>
       <div class="phase-track">${c.phases.map((_, i) => `<i class="${i < p.phase ? 'done' : i === p.phase ? 'now' : ''}"></i>`).join('')}</div>
       ${(() => { // Comparison doc fix #17: the patient sees their adherence this week (Monday to Sunday).
-        const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-        const done = checkinDays(p.checkins, d.getTime()).length, want = p.sessionsPerWeek || 3;
+        const { done, want } = rehabWeek(p);
         return `<span class="small" id="weekSessions"><b>This week:</b> ${Math.min(done, 7)} of ${want} session${want === 1 ? '' : 's'} done${done >= want ? ' ✓' : ''}</span>`; })()}
       <div class="file-facts"><span><small>Level</small>${esc(level)}</span><span><small>Pain limit</small>${limitOf(p)}/10</span><span><small>Sessions</small>${p.sessionsPerWeek || 3}/week</span><span><small>Next check-in</small>${due ? 'today' : fmtDate(nextReassess(p))}</span></div>
       <span class="muted small">${status}.${p.requireApproval ? ' Your clinician approves phase changes.' : ''}</span>
@@ -3939,6 +3942,8 @@ function renderRehabDashboard() {
       ${canAdvance(p, ev) && p.phase < c.phases.length - 1 ? `<button class="cta" type="button" id="nextPhase" style="margin-top:10px">Move to phase ${p.phase + 2}</button>` : ''}
       ${ev.allMet && p.phase === c.phases.length - 1 ? `<div class="alert assess" style="margin-top:10px"><b>All checks met</b><span class="small">One last check before you finish: a few questions to make sure it's safe to stop the programme.</span><button class="cta" type="button" id="dischargeBtn">Finish the programme</button></div>` : ''}
     </div>
+    <details class="card fold rehab-more" id="rehabMore"${moreOpen ? ' open' : ''}><summary>Tests and scores</summary>
+    <p class="muted small" style="margin:8px 0 0">${moreOpen ? 'Some of these count towards the next phase.' : 'Measurements, strength checks and scores. Your physio may ask for them; the next phase doesn\'t need them yet.'}</p>
     ${c.tests.length || ph.criteria.some(k => k.type === 'kneeTest') ? `<div class="card"><span class="eyebrow">Your measurements</span><div class="list" style="margin-top:6px">${c.tests.map(testRow).join('')}
       ${ph.criteria.some(k => k.type === 'kneeTest') ? `<div class="row"><div><b class="small">Single-leg squat knee test</b><br><span class="muted small">${p.kneeTests.length ? `L ${p.kneeTests.slice(-1)[0].L ?? '–'}° · R ${p.kneeTests.slice(-1)[0].R ?? '–'}°` : 'not tested'}</span></div><button type="button" class="ghost" id="goKneeTest">Test</button></div>` : ''}</div>
       <p class="muted small" style="margin:8px 0 0">Camera angles are estimates, not clinical measurements.</p></div>` : ''}
@@ -3954,6 +3959,7 @@ function renderRehabDashboard() {
     <div class="card stack"><div class="card-head" style="margin:0"><div><span class="eyebrow">Daily activities</span><div class="num" style="font-size:1.8rem;margin-top:4px">${psfsSeries.length ? psfsSeries[psfsSeries.length - 1] + '/10' : '–'}</div></div><button type="button" class="ghost" id="rerate">Re-rate</button></div>
       ${psfsSeries.length >= 2 ? lineChart(psfsSeries, { min: 0, max: 10, labels: p.psfs.map(x => fmtDate(x.at)) }) : '<span class="muted small">Your weekly check-in re-rates these, so you can see progress.</span>'}
       ${painSeries.length >= 2 ? `<span class="eyebrow">Pain during exercise (worst each day)</span>${lineChart(painSeries, { min: 0, max: 10, labels: painSeries.map((_, i) => String(i + 1)) })}` : ''}</div>
+    </details>
     ${cloud || p.share?.on ? `<div class="card" id="shareCard"><div class="card-head" style="margin:0"><div><span class="eyebrow">Your physio's view</span><br><span class="small">${p.share?.on ? `Shared with your coach or physio since ${fmtDate(p.share.since ?? p.share.at)}` : 'Not shared'}</span></div><button type="button" class="ghost" id="shareBtn">${p.share?.on ? 'Change' : 'Share'}</button></div>
       <span class="muted small">${p.share?.on ? (cloud?.signedIn && S.cloud?.coach ? 'Updates each time the app syncs.' : 'Sign in and join your coach in Settings, so it can reach them.') : 'Lets the coach or physio you joined see this programme between visits.'}</span></div>` : '' /* no server yet: hide a share that would go nowhere (comparison doc fix #14) */}
     <div class="card" id="remindCard"><div class="card-head" style="margin:0"><div><span class="eyebrow">Reminders</span><br><span class="small">${p.paused ? 'Off while the programme is paused' : esc(p.remind?.on ? remindWords(p.remind) : 'Off')}</span></div><button type="button" class="ghost" id="remindBtn"${p.paused ? ' disabled' : ''}>${p.remind?.on ? 'Change' : 'Set up'}</button></div>
@@ -4622,7 +4628,7 @@ function renderNext(level) {
   const hs = $('#hwStart');
   if (hs) {
     hs.hidden = !['workout', 'continue'].includes(step.kind);
-    hs.textContent = step.kind === 'continue' ? 'Continue workout' : 'Start today\'s workout';
+    hs.textContent = step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
     hs.onclick = () => { tab('train'); go[step.kind](); };
   }
   $('#nextAlt').onclick = step.kind === 'continue' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
@@ -4639,6 +4645,11 @@ function renderHomeFood() {
   }
   el.setAttribute('aria-label', `Nutrition: ${$('#hfTitle').textContent}. ${$('#hfSub').textContent}. Opens Nutrition.`);
 }
+// Rehab sessions this week (Monday to Sunday): check-in days against the plan's sessions per week.
+function rehabWeek(p) {
+  const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return { done: Math.min(checkinDays(p.checkins || [], d.getTime()).length, 7), want: p.sessionsPerWeek || 3 };
+}
 // Home's one line about training (QK, 2026-12-04): plan, day, minutes and this week's count; a tap opens Training.
 function renderHomeWorkout(step) {
   const el = $('#homeWorkout'); if (!el) return;
@@ -4649,7 +4660,12 @@ function renderHomeWorkout(step) {
     const mins = (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems());
     $('#hwTitle').textContent = p ? p.name : todayName();
     $('#hwSub').textContent = [d?.day?.name, `about ${mins} min`, wk].filter(Boolean).join(' · ');
-  } else { $('#hwTitle').textContent = step.title; $('#hwSub').textContent = wk; }
+  } else {
+    $('#hwTitle').textContent = step.title;
+    // A rehab card counts rehab sessions, the same number as the rehab screen (flow review 2026-12-06 #2).
+    const rp = String(step.kind || '').startsWith('rehab') && S.rehab?.active;
+    $('#hwSub').textContent = rp ? (r => `${r.done} of ${r.want} rehab sessions this week`)(rehabWeek(rp)) : wk;
+  }
   el.setAttribute('aria-label', `${step.eyebrow}: ${$('#hwTitle').textContent}, ${$('#hwSub').textContent}. Opens Training.`);
 }
 const scale7 = (id, label, lo, hi, v = 3) => `<label class="field slider">${label} <span class="val" id="${id}v">${v}</span><input type="range" min="1" max="7" value="${v}" id="${id}"><span class="muted small" style="display:flex;justify-content:space-between"><span>${lo}</span><span>${hi}</span></span></label>`;
@@ -4767,6 +4783,7 @@ function applyCycleFlag() {
   const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ $('#cycleTabBtn').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = true; /* its own tab (QK, 2026-12-06), plus the Home card */ if (!on && $('#cycle').classList.contains('on')) tab('today'); $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
 $('#flagCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 $('#profileCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
+
 
 /* ---------- Personalised sign-up (js/onboarding.js; product owner's flow, 2026-11-27) ----------
    Asked once, on the welcome screen. A man never sees period tracking; a woman (or "Other or prefer not to say") aged
@@ -6172,8 +6189,10 @@ const GUIDE = [
 function guideCard() {
   const P = S.prefs || {}, st = S.profile?.startedAt;
   if (P.guided || !st || Date.now() - st > 3 * 864e5) return '';
-  const i = Math.min(P.guideStep || 0, GUIDE.length - 1), g = GUIDE[i];
-  setTimeout(() => { $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); $(g.spot)?.classList.add('guide-spot'); }, 0);
+  const i = Math.min(P.guideStep || 0, GUIDE.length - 1), g = { ...GUIDE[i] };
+  if (i === 2 && !$('#cycleTabBtn')?.hidden) g.text = g.text.replace('Longevity and Mind', 'Longevity, Mind and Cycle');
+  // The spotlight only while Home is open, so two tabs never look selected at once (flow review 2026-12-06 #1).
+  setTimeout(() => { $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); if ($('#today')?.classList.contains('on')) $(g.spot)?.classList.add('guide-spot'); }, 0);
   return `<div class="card stack guide-card" id="guideCard"><span class="eyebrow">${esc(S.prefs?.botName || 'Muhammad')} · ${i + 1} of ${GUIDE.length}</span><p style="margin:0">${esc(g.text)}</p>
     <div class="row" style="gap:8px"><button type="button" class="cta" data-guide="next">${i === GUIDE.length - 1 ? 'Got it' : 'Next'}</button>${i < GUIDE.length - 1 ? '<button type="button" class="linkbtn" data-guide="skip">Skip</button>' : ''}</div></div>`;
 }

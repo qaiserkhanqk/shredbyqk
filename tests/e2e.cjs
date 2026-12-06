@@ -442,7 +442,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   const newCtx = async ({ noLocks = false } = {}) => {
     const c = await b.newContext({ viewport: { width: 400, height: 860 }, acceptDownloads: true, serviceWorkers: 'block' });
     await c.route('https://shred.local/**', serve);
-    await c.addInitScript(() => localStorage.setItem('shred_flags_v1', JSON.stringify({ cycleTracking: true })));
+    await c.addInitScript(() => localStorage.setItem('shred_flags_v2', JSON.stringify({ cycleTracking: true })));
     if (noLocks) await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'locks', { get: () => undefined, configurable: true }));
     return c;
   };

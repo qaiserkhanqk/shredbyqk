@@ -24,7 +24,7 @@ const fresh = () => { const s = M.blankState('u'); M.giveConsent(s, '2026-01-01T
 function withCycles() { const s = fresh(); for (let i = 0; i < 7; i++) { const d = addDays('2025-09-15', 28 * i); M.logPeriodStart(s, d, { today: '2026-03-10', at: `${d}T09:00:00.000Z` }); } return s; }
 
 run('flag', () => {
-  check('a separate flag, off by default', FLAG_DEFS.pregnancyMode?.default === false && readFlags({ getItem: () => null }).pregnancyMode === false);
+  check('a separate flag, on by default since 2026-12-06', FLAG_DEFS.pregnancyMode?.default === true && readFlags({ getItem: () => null }).pregnancyMode === true);
 });
 
 run('starting pregnancy mode', () => {

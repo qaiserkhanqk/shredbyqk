@@ -15,7 +15,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
   async function page(flags) {
     const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
-    await c.addInitScript(f => localStorage.setItem('shred_flags_v1', JSON.stringify(f)), flags);
+    await c.addInitScript(f => localStorage.setItem('shred_flags_v2', JSON.stringify(f)), flags);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(600);
     await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500);
@@ -61,9 +61,9 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       await c.close();
     }
     { // flag off: nothing
-      const { c, p } = await page({ cycleTracking: true });
+      const { c, p } = await page({ cycleTracking: true, premenstrualPatterns: false });
       await seed(p); await p.reload(); await openCycle(p); await p.waitForTimeout(900);
-      check('with the feature off (the default), no premenstrual card', (await p.$('#cyPremenstrual')) === null);
+      check('with the feature switched off, no premenstrual card', (await p.$('#cyPremenstrual')) === null);
       await c.close();
     }
   } catch (e) { check('run completed', false, e.stack); }
