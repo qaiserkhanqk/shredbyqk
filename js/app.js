@@ -31,7 +31,7 @@ import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, 
   screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
 import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
 import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand, agreementCsv } from './assess.js';
-import { ROM_TESTS, runRomTest } from './rom.js';
+import { ROM_TESTS, runRomTest, qualityJoints } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { initHealthUI, bandToday, bandHTML, healthEmptyHTML, askWorkoutTypes } from './health-ui.js';
 import { readWorkout, saveWorkoutToHealth } from './health.js';
@@ -1788,7 +1788,7 @@ function finishTest() {
   footTrails.L.reset(); footTrails.R.reset();
   const cfg = TEST[mode];
   // Quality gate first: a bad recording gives a bad answer, so say what to fix instead.
-  const q = demo ? { ok: true, score: 100, issues: [], fps: 30 } : assessQuality(frames, { w, h, minFps: cfg.minFps, view: cfg.view, viewOf, joints: ['jump', 'c_cmj', 'c_slHop', 'c_hops'].includes(mode) ? [23, 24, 25, 26, 27, 28, 29, 30, 31, 32] : undefined });
+  const q = demo ? { ok: true, score: 100, issues: [], fps: 30 } : assessQuality(frames, { w, h, minFps: cfg.minFps, view: cfg.view, viewOf, joints: ['jump', 'c_cmj', 'c_slHop', 'c_hops'].includes(mode) ? [23, 24, 25, 26, 27, 28, 29, 30, 31, 32] : mode === 'rom' ? qualityJoints(cfg.romId, frames) : undefined });
   if (mode === 'rom') { recorder2.finish({ mode, quality: q }); return finishRom(frames, q); }
   if (mode === 'bodymap') { recorder2.finish({ mode, quality: q }); return finishBodyMap(frames, demo); }
   if (isCombineMode(mode)) {
