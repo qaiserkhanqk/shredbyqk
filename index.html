@@ -34,6 +34,7 @@
   </header>
 
   <!-- TODAY -->
+  <p class="review-banner" id="reviewBanner" hidden>Clinician review mode: every feature is on, including prototypes whose wording is awaiting clinician review. Demo data only. Switch off under Me › Settings.</p>
   <section class="screen on" id="today">
     <div class="hero">
       <span class="orb-slot" data-size="64" id="heroOrb"></span>
@@ -774,6 +775,10 @@
     </div>
     </div>
     <span class="eyebrow" id="settingsHead" style="padding:8px 2px 0;scroll-margin-top:12px">Settings</span>
+    <div class="card stack" id="reviewCard">
+      <label class="check"><input type="checkbox" id="reviewMode"> <b>Clinician review mode</b></label>
+      <p class="muted small" style="margin:0">For doctors and physios reviewing the app: switches on every feature, including prototypes (cycle extras, rehab, Performance Lab), whatever was chosen at sign-up. Use demo data. Switching it off puts your own settings back.</p>
+    </div>
     <details class="card" id="planCard">
       <summary>Training days</summary>
       <div class="stack" style="margin-top:14px">

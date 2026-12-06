@@ -23,7 +23,10 @@ const e = s => H.esc(s ?? '');
 
 export function initCombine(host) {
   H = host;
-  H.S.combine ||= { sport: H.S.athlete?.sport || null, role: H.S.athlete?.role || null, sex: H.S.profile?.sex === 'female' ? 'f' : 'm', age: '', massKg: '', ready: false, results: {}, history: {}, checks: {} };
+  // Sex from her own sign-up answer, never a silent "Male" (flow review 2026-12-06 #7); age and weight from the profile.
+  const pr = H.S.profile || {}, sexGuess = pr.gender === 'woman' || pr.sex === 'female' ? 'f' : pr.gender === 'man' ? 'm' : null;
+  H.S.combine ||= { sport: H.S.athlete?.sport || null, role: H.S.athlete?.role || null, sex: sexGuess, age: +pr.age || '', massKg: +pr.weightKg || '', ready: false, results: {}, history: {}, checks: {} };
+  if (!H.S.combine.ready) { const c0 = H.S.combine; if (c0.age === '' && +pr.age) c0.age = +pr.age; if (c0.massKg === '' && +pr.weightKg) c0.massKg = +pr.weightKg; }
   H.S.combine.checks ||= {};
   const root = H.$('#combineRoot');
   root.addEventListener('click', onClick);
@@ -184,6 +187,7 @@ function onClick(ev) {
   }
   if (t.dataset.cact === 'save') {
     readInputs();
+    if (!c.sex) return renderCombine('Choose male or female: it sets the guide bands.');
     if (!(c.age >= 8 && c.age <= 80)) return renderCombine('Enter your age. Under-16s get a different, technique-first plan.');
     c.ready = true; c.editing = false; H.persist();
     if (H.setAthlete?.(c.sport, c.role)) H.toast?.(`Your training programme is now ${athletes.sportById(c.sport)?.name}: ${athletes.roleOf(c.sport, c.role)?.name}.`);

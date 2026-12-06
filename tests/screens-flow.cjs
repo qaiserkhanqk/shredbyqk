@@ -63,6 +63,16 @@ fs.mkdirSync(OUT, { recursive: true });
       await p.click('#athleteTools [data-go=combine]'); await p.waitForTimeout(600); await p.evaluate(() => window.scrollTo(0, 0)); await shot(p, '12-performance-lab-combine');
       await c.close();
     }
+    if (!ONLY || ONLY === 'review') { // Clinician review mode: every feature on, a full tour for the doctors
+      const { c, p } = await fresh();
+      await tap(p, '#obAreas [data-area=physical]'); if (await p.isVisible('#obGoals [data-goal=lose]')) await tap(p, '#obGoals [data-goal=lose]');
+      await rest(p);
+      await p.click('#meBtn'); await p.waitForTimeout(400); await p.check('#reviewMode'); await p.waitForTimeout(600);
+      await p.evaluate(() => document.querySelector('#reviewCard').scrollIntoView()); await p.waitForTimeout(200);
+      await p.screenshot({ path: path.join(OUT, '20-review-switch.png') }); console.log('saved 20-review-switch');
+      for (const [t, n] of [['today', '21-review-home'], ['train', '22-review-training'], ['food', '23-review-nutrition'], ['longevity', '24-review-longevity'], ['brain', '25-review-mind'], ['cycle', '26-review-cycle']]) { await go(p, t); await shot(p, n); }
+      await c.close();
+    }
   } catch (e) { console.log('ERROR', e.message); }
   console.log(errs.length ? 'page errors:\n' + errs.join('\n') : 'no page errors');
   await b.close();
