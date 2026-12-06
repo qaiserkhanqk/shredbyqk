@@ -358,12 +358,12 @@ function renderTags() {
     ? `${P.insights.map(i => `<p class="small" style="margin:0">${esc(i.line)}</p>`).join('')}
        ${P.progress.slice(0, 4).map(p => `<p class="muted small" style="margin:0">${esc(p.line)}</p>`).join('')}
        <p class="muted small" style="margin:0">Patterns from your own logs over the last 90 days. A pattern shows what usually happens together; it doesn't prove one thing causes another.</p>`
-    : '<p class="muted small" style="margin:0">Tag a few days. Once a tag has 5 days (and there are 5 days without it), the app shows what usually follows: your next-morning weight, how you felt, your sleep and your calories.</p>';
+    : '<p class="muted small" style="margin:0">Tap what happened (a dawat, a late dinner…). Once something is marked on 5 days (and there are 5 days without it), the app shows what usually follows: your next-morning weight, how you felt, your sleep and your calories. Optional, one tap a day.</p>';
   // Folded to one line until opened (UX sweep, 2026-12-05: nine chips on every visit pushed the plan off the screen).
   // Open when a tag is set on this day, when there are patterns to read, or once opened this visit.
   const open = tagsOpen || on.size > 0 || n > 0 || document.body.classList.contains('unfold');
-  box.innerHTML = `<details class="tag-fold" id="tagFold"${open ? ' open' : ''}><summary><b>${viewDays === 0 ? tr('Tag today') : `Tag ${esc(dayName(viewDays))}`}</b><span class="muted small">${on.size ? `${on.size} tagged` : 'Optional: dawat, late dinner…'}</span></summary>
-    <div class="stack" style="margin-top:10px"><div class="tag-row" role="group" aria-label="Day tags">${chips}<button type="button" class="mchip" data-daytag-add>+ Your own</button></div>
+  box.innerHTML = `<details class="tag-fold" id="tagFold"${open ? ' open' : ''}><summary><b>${viewDays === 0 ? tr('What happened today?') : `What happened ${esc(dayName(viewDays))}?`}</b><span class="muted small">${on.size ? `${on.size} marked` : 'Dawat, late dinner, travel…'}</span></summary>
+    <div class="stack" style="margin-top:10px"><div class="tag-row" role="group" aria-label="What happened">${chips}<button type="button" class="mchip" data-daytag-add>+ Your own</button></div>
     <details class="fold" id="tagPatterns"${n ? ' open' : ''}><summary class="small">Your day patterns${n ? ` (${n})` : ''}</summary><div class="stack" style="margin-top:8px">${body}</div></details></div></details>`;
   $('#tagFold').ontoggle = e => { tagsOpen = e.target.open; };
 }
@@ -371,11 +371,11 @@ let tagsOpen = false;
 function onTagsClick(e) {
   const k = dayKeyOf(viewT());
   if (e.target.closest('[data-daytag-add]')) {
-    const label = typeof prompt === 'function' ? prompt('Name your tag (e.g. Gym at night, Office lunch)') : null;
+    const label = typeof prompt === 'function' ? prompt('What else happens on your days? (e.g. Gym at night, Office lunch)') : null;
     const clean = String(label || '').trim().slice(0, 30); if (!clean) return;
     const id = TAGS.customId(clean); if (id === 'c:') return;
     const list = (F().customTags ||= []);
-    if (!list.some(c => c.id === id)) { if (list.length >= TAGS.MAX_CUSTOM) return ctx.toast(`Up to ${TAGS.MAX_CUSTOM} of your own tags`); list.push({ id, label: clean }); }
+    if (!list.some(c => c.id === id)) { if (list.length >= TAGS.MAX_CUSTOM) return ctx.toast(`Up to ${TAGS.MAX_CUSTOM} of your own`); list.push({ id, label: clean }); }
     const tags = (F().dayTags ||= {}); if (!(tags[k] || []).includes(id)) TAGS.toggleTag(tags, k, id);
     ctx.persist(); return renderTags();
   }
@@ -525,6 +525,14 @@ function onMySupp(e) {
     const k = dayKey(viewT()), d = new Set(S.ticks[k] || []); d.has(m.id) ? d.delete(m.id) : d.add(m.id); S.ticks[k] = [...d];
     ctx.persist(); renderSupp(); return true;
   }
+  const qk = e.target.closest('[data-suppquick]');
+  if (qk) {
+    const ch = SUPP.CHOICES.find(x => x.id === qk.dataset.suppquick); if (!ch) return true;
+    const gi = SUPP.guide(suppContext()).items?.find(i => i.id === ch.id && !i.askFirst);
+    S.mine.push({ id: uid(), name: ch.name, dose: gi?.dose || '', time: '', at: Date.now() });
+    ctx.persist(); renderSupp(); ctx.toast(`${ch.name} added. Tap + when you take it.`); return true;
+  }
+  if (e.target.closest('[data-suppother]')) { suppOpen = true; suppAddOpen = true; renderSupp(); setTimeout(() => { $('#suppName')?.scrollIntoView?.({ block: 'center' }); $('#suppName')?.focus(); }, 50); return true; }
   if (e.target.closest('#suppAddFold > summary')) { suppAddOpen = !$('#suppAddFold').open; return false; }
   if (e.target.closest('[data-suppsave]')) {
     const name = $('#suppName').value.trim().slice(0, 60), dose = $('#suppDose').value.trim().slice(0, 30), time = $('#suppTime').value;
@@ -534,6 +542,25 @@ function onMySupp(e) {
   }
   return false;
 }
+/** The supplements block at the top: today's list with + / ✓, how to take them, and a quick way to add one. */
+function suppTodayHTML(c, g, took, future) {
+  if (c.age && c.age < 18) return '';
+  const mine = F().supp?.mine || [], guideOf = m => g.items?.find(i => !i.askFirst && i.id === SUPP.match(m.name)?.id);
+  const suggest = mine.length || g.blocked ? [] : (g.items || []).filter(i => !i.askFirst).slice(0, 4);
+  const timeLabel = m => { const t = SUPP.TIMES.find(x => x.id === m.time); return t ? tr(t.label) : ''; };
+  const row = (name, dose, btn) => `<div class="supp-line"><div><b>${esc(name)}</b>${dose ? `<div class="muted small">${esc(dose)}</div>` : ''}</div>${btn}</div>`;
+  const tick = m => { const on = took.has(m.id); return future ? '' : `<button type="button" class="ql-step supp-plus${on ? ' on' : ''}" data-supptick="${esc(m.id)}" aria-pressed="${on}" aria-label="${esc(m.name)} ${on ? 'taken, tap to undo' : 'taken'} ${esc(suppWhen())}">${on ? '✓' : '+'}</button>`; };
+  const take = i => future ? '' : `<button type="button" class="ql-step supp-plus" data-supptake="${esc(i.id)}" data-suppname="${esc(i.name)}" data-suppdose="${esc(i.dose)}" aria-pressed="false" aria-label="Add ${esc(i.name)} and mark it taken ${esc(suppWhen())}">+</button>`;
+  const rows = mine.length ? mine.map(m => row(m.name, m.dose || guideOf(m)?.dose || '', tick(m))).join('')
+    : suggest.length ? `<p class="muted small" style="margin:0">${tr('Suggested from your training and food. Tap + on the ones you take.')}</p>` + suggest.map(i => row(i.name, i.dose, take(i))).join('') : '';
+  const how = (mine.length ? mine.map(m => [m.name, guideOf(m)?.when || timeLabel(m)]) : suggest.map(i => [i.name, i.when])).filter(x => x[1]);
+  const have = new Set(mine.map(m => SUPP.match(m.name)?.id).filter(Boolean)), quick = SUPP.CHOICES.filter(x => !have.has(x.id) && !x.askFirst).slice(0, 6);
+  const done = mine.filter(m => took.has(m.id)).length;
+  return `<div class="stack" id="suppToday"><div class="card-head"><b>${tr('Supplements')}</b>${mine.length && !future ? `<span class="data small">${done} / ${mine.length} ${viewDays === 0 ? tr('today') : esc(suppWhen())}</span>` : ''}</div>
+    ${g.blocked ? `<p class="small" style="margin:0">${esc(g.blocked)}</p>` : rows}
+    ${how.length ? `<div class="supp-how"><span class="eyebrow">${tr('How to take them')}</span>${how.map(([n, w]) => `<p class="small" style="margin:0"><b>${esc(n)}:</b> ${esc(w)}</p>`).join('')}</div>` : ''}
+    ${g.blocked ? '' : `<div class="supp-quick"><span class="small muted">${tr('Add to my supplements')}</span><div class="chips-scroll">${quick.map(x => `<button type="button" class="mchip" data-suppquick="${esc(x.id)}">+ ${esc(x.name)}</button>`).join('')}<button type="button" class="mchip" data-suppother>+ ${tr('Other')}</button></div></div>`}</div>`;
+}
 function renderSupp() {
   const box = $('#foodSupp'); if (!box) return;
   // Clutter before the first step: the guide waits until targets exist, unless they already keep a list (UX sweep #10).
@@ -542,8 +569,9 @@ function renderSupp() {
   const onList = id => (F().supp?.mine || []).find(m => SUPP.match(m.name)?.id === id);
   const takeBtn = i => { const m = onList(i.id), on = !!m && took.has(m.id);
     return future || (c.age && c.age < 18) ? '' : `<button type="button" class="ghost supp-tick ${on ? 'on' : ''}" data-supptake="${esc(i.id)}" data-suppname="${esc(i.name)}" data-suppdose="${esc(i.dose)}" aria-pressed="${on}" aria-label="${esc(i.name)} taken ${esc(suppWhen())}">${on ? '✓ ' + tr('Taken') : tr('Take')}</button>`; };
-  // Folded until opened (QK, 2026-11-30: less on the Food page); stays open while they change their answers.
-  box.innerHTML = `<details id="suppDet"${suppOpen || document.body.classList.contains('unfold') ? ' open' : ''}><summary class="card-head fold-sum"><b>Your supplement guide</b><span class="muted small">food first</span></summary>
+  // On top, one line each (QK, 2026-12-06): the supplement, its dose and + to mark it taken; how to take them; add one.
+  // The full guide (kidney, PCOS, pregnancy… decide the stack) stays below, folded until opened.
+  box.innerHTML = suppTodayHTML(c, g, took, future) + `<details id="suppDet"${suppOpen || document.body.classList.contains('unfold') ? ' open' : ''}><summary class="card-head fold-sum"><b>Your supplement guide</b><span class="muted small">food first · kidney, PCOS, pregnancy…</span></summary>
     <div class="fq"><span class="eyebrow">Anything the app should know?</span><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
     ${g.blocked ? `<p class="small" style="margin:0" id="suppBlocked">${esc(g.blocked)}</p>` : g.items.map(i => `<div class="supp ${i.askFirst ? 'ask' : ''}" data-supp="${i.id}"><div class="supp-top"><b>${esc(i.name)}</b>${i.askFirst ? '' : takeBtn(i)}</div>
       <span class="data small">${esc(i.dose)}</span><span class="small">${esc(i.when)} ${esc(i.why)}</span>${i.caution ? `<span class="muted small">${esc(i.caution)}</span>` : ''}${(() => { const m = !i.askFirst && onList(i.id); if (!m) return ''; const v = SUPP.check(m, c);
@@ -808,7 +836,9 @@ export function renderFood() {
   const L = d.items.slice().sort((a, b) => a.at - b.at);
   // The day as fixed meals, always shown with their kcal and "+ Add" (MyFitnessPal's diary); a meal logged under
   // another name (Ramadan switched on later, an old entry) still shows after them.
-  const logged = [...new Set(L.map(e => e.meal))], fixed = mealList(), meals = [...fixed, ...logged.filter(m => !fixed.includes(m))];
+  // Today with a plan: the plan's meals (morning snack, evening snack…) sit in the day in time order, not in a separate
+  // "still to eat" list under a line (QK, 2026-12-06: the snacks are part of the plan too).
+  const logged = [...new Set(L.map(e => e.meal))], fixed = dayMealOrder(mealList(), today ? dayPlan() : null, logged), meals = [...fixed, ...logged.filter(m => !fixed.includes(m))];
   const streak = FP.logStreak(F().log);
   $('#foodDayTitle').innerHTML = `${esc(today ? tr('Today’s food') : `${dayName(viewDays)}’s food`)}${today && streak >= 2 ? ` <span class="streak-chip" title="Days in a row with food logged">🔥 ${streak} days logged</span>` : ''}`;
   $('#foodDayNav').innerHTML = `<button type="button" class="iconbtn" data-day="1" ${viewDays >= CAL_MAX_BACK ? 'disabled' : ''} aria-label="Day before">‹</button><button type="button" class="iconbtn" data-day="-1" ${viewDays <= -CAL_AHEAD ? 'disabled' : ''} aria-label="Next day">›</button>`;
@@ -851,6 +881,16 @@ export function renderFood() {
   renderWeek();
 }
 
+/** The day's meals in time order: the fixed ones plus the plan's own (Morning snack, Evening snack…). The plain "Snack"
+ *  is left out when the plan has its own snacks and nothing was logged under it. */
+const MEAL_RANK = [[/sehri|suhoor|breakfast|nashta/i, 1], [/morning|mid.?morning/i, 2], [/lunch/i, 3], [/pre.?workout|before training/i, 3.6], [/evening|afternoon|post.?workout|after training/i, 4], [/snack/i, 4.2], [/iftar/i, 4.8], [/dinner/i, 5], [/bed|night|late/i, 6]];
+const mealRank = n => MEAL_RANK.find(([re]) => re.test(n))?.[1] ?? 4.5;
+function dayMealOrder(fixed, plan, logged = []) {
+  const own = (plan?.meals || []).map(m => m.name).filter(n => !fixed.includes(n));
+  if (!own.length) return fixed;
+  const keep = fixed.filter(n => !(n === 'Snack' && own.some(o => /snack/i.test(o)) && !logged.includes(n)));
+  return [...keep, ...own].map((n, i) => ({ n, i, r: mealRank(n) })).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.n);
+}
 /** Today's diet plan meals not logged yet, in the diary: one tap to log, or swap for one they like (same macros). */
 // A plan meal under its empty meal in the diary ("inline"), or listed below when the plan has a meal the diary doesn't.
 /** QK's phone (2026-12-05): a Mighty Zinger eaten for lunch after 4 pm went in Snack, so the plan's lunch stayed up.
@@ -940,7 +980,7 @@ function renderResults() {
       const kc = it => it.official ? it.official.kcal * (it.opts.servings || 1) / (it.official.base || 1) : N.estimate(it.ref, it.opts).kcal;
       const tot = kept.reduce((a, it) => a + kc(it), 0);
       // What was heard stays on the card in front of them (QK, 2026-12-06: the old view, words written right there, was better).
-      mealCard = `<div class="meal-card${voiceOn ? ' live' : ''}" aria-live="polite"><div class="meal-top"><button type="button" class="linkbtn meal-back" id="mealBack" aria-label="${tr('Back')}">‹ ${tr('Back')}</button><span class="eyebrow">${voiceOn ? `<i class="live-dot" aria-hidden="true"></i>${tr('Listening')} · ${kept.length} ${kept.length === 1 ? 'food' : 'foods'} so far` : tr('Check your plate')}</span></div>
+      mealCard = `<div class="meal-card${voiceOn ? ' meal-live' : ''}" aria-live="polite"><div class="meal-top"><button type="button" class="linkbtn meal-back" id="mealBack" aria-label="${tr('Back')}">‹ ${tr('Back')}</button><span class="eyebrow">${voiceOn ? `<i class="live-dot" aria-hidden="true"></i>${tr('Listening')} · ${kept.length} ${kept.length === 1 ? 'food' : 'foods'} so far` : tr('Check your plate')}</span></div>
         ${voiceOn || heardByVoice ? `<p class="meal-heard"><span class="muted small">${tr('Heard')}</span> “${esc(raw.trim())}”</p>` : ''}
         <p class="muted small" style="margin:0">${voiceOn ? tr('Keep going: each food shows here as it’s heard. ✕ takes one off; tap the mic when you’re done.') : tr('Nothing is saved yet. Tap a food to fix it, use − and + for the amount, or ✕ to take it off.')}</p>
         <div class="list">${mealPending.map((it, i) => it.removed ? '' : `<div class="row meal-item"><button type="button" class="food-hit" data-mealedit="${i}" aria-label="Change ${esc(it.name)}"><div><b>${esc(it.name)}</b><div class="muted small">${esc(amountLabel(it))}</div></div></button>
@@ -948,7 +988,7 @@ function renderResults() {
           <button type="button" class="linkbtn del" data-mealdel="${i}" aria-label="Take off ${esc(it.name)}">✕</button></div>`).join('')}</div>
         ${mealPending.people > 1 ? `<p class="muted small" style="margin:0">Shared by ${mealPending.people}: dishes from the pot are divided by ${mealPending.people}; rotis and pieces you counted are yours.</p>` : ''}
         ${m.unknown.length ? `<p class="muted small" style="margin:0">Didn’t catch: ${[...new Set(m.unknown)].map(esc).join(', ')}${PHOTO_CONFIG.endpoint ? ` · <button type="button" class="linkbtn" id="mealAskAI">Ask QK’s AI</button>` : ''}</p>` : ''}
-        ${kept.length ? `<div class="plate-meal" role="group" aria-label="Which meal?"><span class="small muted">${tr('Which meal?')}</span><div class="chips-scroll">${mealList().map(ml => { const on = ml === (plateMeal || addTarget || nowMeal()); return `<button type="button" class="mchip${on ? ' on' : ''}" data-platemeal="${esc(ml)}" aria-pressed="${on}">${esc(tr(ml))}</button>`; }).join('')}</div></div>` : ''}
+        ${kept.length ? `<div class="plate-meal" role="group" aria-label="Which meal?"><span class="small muted">${tr('Which meal?')}</span><div class="chips-scroll">${dayMealOrder(mealList(), dayPlan()).map(ml => { const on = ml === (plateMeal || addTarget || nowMeal()); return `<button type="button" class="mchip${on ? ' on' : ''}" data-platemeal="${esc(ml)}" aria-pressed="${on}">${esc(tr(ml))}</button>`; }).join('')}</div></div>` : ''}
         ${kept.length ? `<button type="button" class="cta" id="mealAddAll">${tr('Log it')} · ${fmt(tot)} kcal</button>` : `<p class="muted small" style="margin:0">${tr('Everything is taken off. Clear the search to start again.')}</p>`}</div>`;
     }
   }
@@ -1079,7 +1119,7 @@ function renderSheet() {
     <p class="muted small fq-why" style="margin-top:-6px">In the UAE, chain menus must show calories. Type the number and the app uses it, for you now and next time. QK reviews it too.</p>`;
   // Which meal (logging lunch at 7 pm, or yesterday's dinner): one tap, defaults to now.
   cur.meal ||= nowMeal();
-  if (!cur.noMeal) html += `<div class="fq"><span class="eyebrow">${tr('Which meal?')}${viewDays ? ` · ${esc(dayName(viewDays))}` : ''}</span>${seg('meal', mealList().map(m => ({ id: m, label: m })), cur.meal)}</div>`;
+  if (!cur.noMeal) html += `<div class="fq"><span class="eyebrow">${tr('Which meal?')}${viewDays ? ` · ${esc(dayName(viewDays))}` : ''}</span>${seg('meal', dayMealOrder(mealList(), viewDays === 0 ? dayPlan() : null).map(m => ({ id: m, label: m })), cur.meal)}</div>`;
   html += `<div id="fsResult"></div><button type="button" class="cta" id="fsSave">${esc(tr(cur.saveLabel || 'Add to ' + cur.meal.toLowerCase()))}</button>`;
   $('#foodSheetBody').innerHTML = html;
   const top = $('#fsTop'); if (top) top.onchange = () => { cur.opts.topping = top.checked; renderSheetResult(); };
@@ -1572,7 +1612,7 @@ function startVoice() {
   const join = t => collapseRepeats([before, t].filter(Boolean).join(', '));
   heardByVoice = true;
   // Keep the box and the card in view (not a page that feels like another tab).
-  input.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  (btn.closest('.log-tools') || input).scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   listen({
     // Stops only when they tap the mic again: a pause while remembering the next food doesn't end it.
     lang, manual: true,
@@ -1645,7 +1685,7 @@ function applyLang() {
 const planHash = t => t ? `${t.kcal}|${t.protein}|${t.carbs}|${t.fat}` : '';
 function renderPlan() {
   const box = $('#foodPlan'), t = N.targets(ctx.S.profile), plan = F().plan;
-  { const card = box.closest('.plan-card'), top = $('#foodCal') || $('#foodToday'), home = $('#foodTags'); // above the day calendar, which stays with the calories card
+  { const card = box.closest('.plan-card'), top = $('#foodCal') || $('#foodToday'), home = $('#foodSupp') || $('#foodTags'); // with a plan: under the day and its supplements. Without one: above the day calendar, which stays with the calories card
     if (card && top && home) { if (!plan && t) { if (card.nextElementSibling !== top) top.before(card); } else if (home.nextElementSibling !== card) home.after(card); } }
   if (!t) { box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="muted small" style="margin:0">${tr('Set your targets and the app builds your plan from them.')}</p><button type="button" class="ghost full" data-settargets>${tr('Set my targets')}</button>`; return; }
   // No plan yet: one line and a button; the long form opens when they ask for it (QK, 2026-11-30: "too much").

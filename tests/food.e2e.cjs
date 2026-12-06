@@ -151,7 +151,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check(`list "${list}" → one card with all 6 foods`, ['Nihari', 'paratha', 'Pancakes', 'French toast', 'lassi', 'Chai'].every(w => card.toLowerCase().includes(w.toLowerCase())) && !/No match/.test(await p.textContent('#foodResults')), card.slice(0, 200));
   }
   // QK's phone, 2026-11-30: the meal card, then a search for one food it missed: the meal must not vanish.
-  await p.fill('#foodSearch', 'nihari paratha chai'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
+  await p.fill('#foodSearch', 'nihari paratha chai'); await p.waitForFunction(() => document.querySelector('#mealAddAll') && !/French toast/i.test(document.querySelector('#foodResults').innerText), null, { timeout: 3000 }).catch(() => {});
   await p.fill('#foodSearch', 'samosa'); await p.waitForTimeout(300);
   check('meal not added yet stays on screen while searching another food', await p.isVisible('#heldAdd') && /nihari/i.test(await p.innerText('#foodResults')));
   await p.fill('#foodSearch', ''); await p.dispatchEvent('#foodSearch', 'input'); await p.waitForTimeout(200);
@@ -217,6 +217,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     const live1 = await p.textContent('#foodResults').catch(() => '');
     check('speaking: the first food shows at once, as a live list', /Listening · 1 food so far/.test(live1) && /Aloo chaat/.test(live1), live1.slice(0, 160));
     check('"aloo chaat" is heard as aloo chaat, not aloo gosht', !/Aloo gosht/.test(live1));
+    check('speaking stays on the Food page: the card is not a full-screen layer, the tabs still show', await p.evaluate(() => getComputedStyle(document.querySelector('#foodResults .meal-card')).position !== 'fixed' && !!document.querySelector('.tabs nav').offsetParent));
+    await p.evaluate(() => window.__say('butter chicken 2 naan beef nihari coke paye chicken karahi raita tehzeeb pizza')); await p.waitForTimeout(300);
+    check('a long list said in one breath keeps every food (8), not just the last one', /8 foods so far/.test(await p.textContent('#foodResults')), (await p.textContent('#foodResults')).slice(0, 120));
+    await p.evaluate(() => window.__say('aloo chaat')); await p.waitForTimeout(200);
     await p.evaluate(() => window.__say('aloo chaat aur aloo gosht')); await p.waitForTimeout(250);
     check('speaking: the list grows as words come', /Listening · 2 foods so far/.test(await p.textContent('#foodResults')));
     await p.click('#foodResults [data-mealdel="1"]'); await p.waitForTimeout(150);
@@ -398,7 +402,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodPlan [data-pdiet=nobeef]'); await p.click('#foodPlan [data-pmeals="3"]'); await p.click('#foodPlan [data-plan=make]'); await p.waitForTimeout(300);
   { const fp = await p.textContent('#foodPlan');
     check('plan made: no "All meal options" list; the meals are in Today\'s food', !/All meal options/.test(fp) && !(await p.$('#foodPlan .plan-meal')) && /Today's food/.test(fp), fp.slice(0, 200));
-    check('plan made: the card moves below Today\'s food', await p.evaluate(() => document.querySelector('#foodPlan').closest('.plan-card').previousElementSibling?.id === 'foodTags'));
+    check('plan made: the card moves below Today\'s food and its supplements', await p.evaluate(() => document.querySelector('#foodPlan').closest('.plan-card').previousElementSibling?.id === 'foodSupp'));
     check('plan made: 3 meals, no beef', await p.evaluate(() => { const pl = window.__shred.S.food.plan; return pl.meals.length === 3 && !JSON.stringify(pl).includes('Beef'); })); }
   // 2026-11-28 food memory: plan meals wait in the diary; Swap gives same-macro meals; the memory card learns.
   { const diary = await p.textContent('#foodLog');
@@ -425,7 +429,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('memory card: what the app has learned, from this phone\'s food', /What the app has learned about you/.test(await p.textContent('#foodMemory')));
   // Day tags (js/daytags.js): one tap per tag for the day, stored per day; the patterns block says what it needs.
   { const tg = await p.textContent('#foodTags');
-    check('day tags: desi tags for today, no alcohol', /Tag today/.test(tg) && /Late dinner/.test(tg) && /Dawat/.test(tg) && /Chai after 6pm/.test(tg) && /Sweets \/ mithai/.test(tg) && !/alcohol/i.test(tg), tg.slice(0, 200));
+    check('day tags: desi tags for today, no alcohol', /What happened today\?/.test(tg) && /Late dinner/.test(tg) && /Dawat/.test(tg) && /Chai after 6pm/.test(tg) && /Sweets \/ mithai/.test(tg) && !/alcohol/i.test(tg), tg.slice(0, 200));
     await p.click('#foodTags [data-daytag="dawat"]'); await p.waitForTimeout(100);
     const saved = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')).food.dayTags || {}; return Object.values(s).flat(); });
     check('day tags: a tap is saved on that day', saved.includes('dawat') && await p.$eval('#foodTags [data-daytag="dawat"]', b => b.getAttribute('aria-pressed') === 'true'), saved);
@@ -457,6 +461,14 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   { const st = await p.evaluate(() => { const s = window.__shred.S.food.supp; const k = Object.keys(s.ticks).find(k => s.ticks[k].length); return { k, n: s.ticks[k]?.length, id: s.mine[0]?.id, name: s.mine[0]?.name, saved: JSON.parse(localStorage.getItem('shred_qk_v1')).food.supp.ticks[k]?.[0] }; });
     check('Take on a guide item: it goes on the list, ticked for today, and saved', st.n === 1 && st.saved === st.id && st.name === 'Creatine monohydrate' && /1 \/ 1 today/.test(await p.textContent('#suppTaken')) && await p.getAttribute('#foodSupp [data-supp=creatine] [data-supptake]', 'aria-pressed') === 'true', JSON.stringify(st));
     check('…it shows once (in the guide), not again in the list below', !(await p.$('#mySupp .supp.mine')) && /On your list/.test(await p.textContent('#foodSupp [data-supp=creatine]'))); }
+  // On top (QK, 2026-12-06): one line per supplement with + / ✓, how to take them, and one-tap add.
+  { const top = await p.textContent('#suppToday');
+    check('supplements on top: the one taken shows with ✓ and "1 / 1 today", plus how to take it', /Creatine monohydrate/.test(top) && /1 \/ 1 today/.test(top) && /How to take them/i.test(top) && /✓/.test(await p.textContent('#suppToday [data-supptick]')), top.slice(0, 200));
+    check('supplements card sits right under Today\'s food', await p.evaluate(() => document.querySelector('#foodLog').closest('.card').nextElementSibling?.id === 'foodSupp'));
+    check('quick add offers common ones, never an "ask your doctor first" one', !/Berberine/.test(await p.textContent('#suppToday .supp-quick'))); }
+  await p.click('#suppToday [data-supptick]'); await p.waitForTimeout(100);
+  check('tapping ✓ on top un-ticks it', /0 \/ 1 today/.test(await p.textContent('#suppToday')));
+  await p.click('#suppToday [data-supptick]'); await p.waitForTimeout(100);
   await p.click('#foodSupp [data-supp=creatine] [data-supptake]'); await p.waitForTimeout(100);
   check('Take again un-ticks; it stays on the list', /0 \/ 1 today/.test(await p.textContent('#suppTaken')) && /✓/.test(await p.textContent('#foodSupp [data-supp=creatine] [data-supptake]')) === false);
   check('"+ Add another supplement" is one fold at the bottom', !!(await p.$('#suppAddFold')) && !(await p.isVisible('#suppName')));

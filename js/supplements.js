@@ -135,7 +135,7 @@ const KNOWN = [
 /** Which supplement in the research table a name matches, or null. */
 export function match(name = '') { return KNOWN.find(k => k.re.test(name)) || null; }
 /** The guide's items as choices for the add form (known ones only). */
-export const CHOICES = Object.freeze(KNOWN.filter(k => !k.ironRule).map(k => ({ id: k.id, name: k.name, unit: k.unit || '' })));
+export const CHOICES = Object.freeze(KNOWN.filter(k => !k.ironRule).map(k => ({ id: k.id, name: k.name, unit: k.unit || '', ...(k.askFirst ? { askFirst: true } : {}) })));
 
 /** "5 g", "2000iu", "50 mcg", "300" → { amount, unit } in the item's unit, or null. A bare number takes the item's unit. */
 export function parseDose(text = '', unit = '') {

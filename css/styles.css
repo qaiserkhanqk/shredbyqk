@@ -1543,6 +1543,12 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 
 /* Diet plan card: the plan, then its supplement guide, in one card; all meal options fold. */
 .plan-supp { border-top: 1px solid var(--line); padding-top: 12px; }
+.supp-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--line); }
+.supp-line:last-of-type { border-bottom: 0; }
+.supp-plus.on { background: var(--accent); color: var(--on-accent, #111); border-color: var(--accent); }
+.supp-how { display: flex; flex-direction: column; gap: 4px; }
+.supp-quick { display: flex; flex-direction: column; gap: 6px; }
+#suppDet { border-top: 1px solid var(--line); padding-top: 10px; }
 .plan-all > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-weight: 650; }
 .plan-all > summary::-webkit-details-marker { display: none; }
 .plan-all > summary::after { content: '+'; font-size: 1.3rem; opacity: .6; }
@@ -1829,7 +1835,7 @@ body::before { background: transparent; }
 .ob-pick button.on { border-color: var(--z2); background: rgba(var(--accent-rgb), .12); }
 
 /* Say what you ate: the meal card while the mic is open (a live list) */
-.meal-card.live { border-bottom-color: var(--accent); }
+.meal-card.meal-live { border-bottom-color: var(--accent); }
 .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: middle; animation: livePulse 1.2s ease-in-out infinite; }
 @keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
@@ -1992,7 +1998,7 @@ body::before { background: transparent; }
 @media (max-width: 330px) { .grid3 { grid-template-columns: 1fr 1fr; } }
 .ob-pick button.on { border-color: var(--z2); background: rgba(var(--accent-rgb), .12); }
 /* Say what you ate: the meal card while the mic is open (a live list) */
-.meal-card.live { border-bottom-color: var(--accent); }
+.meal-card.meal-live { border-bottom-color: var(--accent); }
 .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: middle; animation: livePulse 1.2s ease-in-out infinite; }
 @keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }

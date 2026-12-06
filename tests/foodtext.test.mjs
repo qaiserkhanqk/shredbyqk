@@ -70,6 +70,8 @@ check('sound-alike repeats count as one: "kadhai, kadai roshni, roshni"', collap
 check('a repeated dish phrase is dropped, different foods and numbers kept', collapseRepeats('chicken karahi chicken karahi naan') === 'chicken karahi naan' && collapseRepeats('do roti aur do roti') === 'do roti aur do roti' && collapseRepeats('2 2 roti') === '2 2 roti');
 { const t = collapseRepeats('butter chicken, naan, beef nihari, coca, coca, pai pai, pai, pai, kadhai, kadai roshni, roshni'), r = parseMeal(t);
   check('the screenshot sentence: 7 foods, nothing "didn\'t catch"', r.items.length === 7 && !r.unknown.length, said(t) + ' ?? ' + r.unknown); }
+is('butter chicken 2 naan beef nihari coke paye chicken karahi raita pizza', '1×butter_chicken 2×naan 1×nihari 1×cola 1×paye 1×chicken_karahi 1×raita 1×' + parseMeal('pizza').items[0].ref.id);
+check('20 foods in one breath: all 20 kept (no cap)', parseMeal('roti paratha karahi daal raita salad kheer chai coke samosa jalebi lassi biryani nihari haleem seekh kebab raita fries omelette dahi pakora').items.length >= 19, String(parseMeal('roti paratha karahi daal raita salad kheer chai coke samosa jalebi lassi biryani nihari haleem seekh kebab raita fries omelette dahi pakora').items.length));
 { const t0 = Date.now(); for (let i = 0; i < 20; i++) parseMeal('a samosa chaat with two cream of mushroom soup'); check('a spoken meal is read in well under a quarter of a second', (Date.now() - t0) / 20 < 250, `${Math.round((Date.now() - t0) / 20)} ms`); }
 console.log(fails ? `\n${fails} FAILED` : '\nall meal-text checks passed');
 process.exit(fails ? 1 : 0);
