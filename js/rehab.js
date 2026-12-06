@@ -18,6 +18,7 @@
 // EVERY programme, threshold and safety question must be reviewed and signed off by a registered
 // physiotherapist before release, and user-facing wording goes through compliance review (decision D-013).
 
+import { recordOutcome, outcomeSummary, trendWords } from './outcomes.js';
 import { strengthSummary, saneTrend, agreement, realChange, errorBand, gapVerdict, STRENGTH_TESTS, DYNAMOMETER_GROUPS, GROC, AGREEMENT_MIN_PAIRS } from './assess.js';
 
 // ---------------- Safety screening ----------------
@@ -1583,6 +1584,9 @@ export function applyClinician(p, a, who, now = Date.now()) {
     if (!Number.isFinite(app)) throw new Error('That measurement has no value for this side.');
     (p.validation ||= []).push({ at: now, test: t.test, side, method: t.method || 'camera', app, ref, role: who.role });
     logBy(p, who, `goniometer check: ${t.test}${side ? ` (${side === 'L' ? 'left' : 'right'})` : ''} app ${app}°, goniometer ${ref}°.`, now);
+  } else if (a.type === 'outcome') {
+    // A validated questionnaire total from the clinician's own licensed form (js/outcomes.js). Logged under their name.
+    recordOutcome(p, a.id, a.value, who, now);
   } else if (a.type === 'note') {
     if (!a.text || !String(a.text).trim()) throw new Error('Write a note first.');
     const m = RESTRICTION_NOTE.exec(String(a.text));
@@ -1719,6 +1723,7 @@ export function reportData(p, profile = {}, now = Date.now()) {
     strength: strengthSummary(p.strength || [], inj), sane: saneTrend(p.sane || []),
     groc: (p.groc || []).length ? p.groc[p.groc.length - 1].value : null,
     accuracy: (p.validation || []).length >= AGREEMENT_MIN_PAIRS ? agreement(p.validation) : null,
+    outcomes: outcomeSummary(p.outcomes || []),
   };
 }
 
@@ -1749,6 +1754,7 @@ export function reportText(d) {
   if (d.signOffs?.length) { L.push('', 'Ticked in clinician mode (not verified by the app):'); d.signOffs.forEach(x => L.push(`- ${x.label}: "${x.by}", ${d8(x.at)}`)); }
   if (d.painDays.length) L.push('', `Pain during exercise, last ${d.painDays.length} session days: ${d.painDays.map(x => x.during).join(', ')} · flare-ups so far: ${d.flareUps}`);
   if (d.psfs) L.push(`Daily activities (0–10): ${d.psfs.first} → ${d.psfs.latest}${d.psfs.activities.length ? ` (${d.psfs.activities.join(', ')})` : ''}`);
+  if (d.outcomes?.length) { L.push('', 'Outcome questionnaires (total scores, first → latest):'); d.outcomes.forEach(t => L.push(`- ${t.name}: ${trendWords(t)}${t.latestBy === 'clinician' ? ' · latest entered in clinician mode' : ' · entered by the patient'}`)); }
   if (d.sane) L.push(`Patient rating, % of normal (SANE): ${d.sane.first} → ${d.sane.latest}`);
   if (d.groc != null) L.push(`Compared with the start (patient's rating): ${grocLabel(d.groc).toLowerCase()}`);
   if (d.accuracy?.n) L.push(`App vs goniometer on this patient: ${d.accuracy.n} readings, average difference ${d.accuracy.bias}°, 95% of differences between ${d.accuracy.loaLow}° and ${d.accuracy.loaHigh}° (one person only; not a test of the app's accuracy)`);
