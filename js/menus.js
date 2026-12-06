@@ -206,6 +206,8 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
       if (!placeHit.length && !rest.length) continue; // a city alone isn't enough to list every item there
       const exactName = placeHit.filter(w => pw.includes(w)).length;
       out.push({ place: p, item: it, score: placeHit.length * 3 + exactName * 0.5 + cityHit.length * 2.5 + rest.length * 2 - (placeHit.length && !rest.length ? 0.5 : 0) + (p.custom ? 0.3 : 0) + nearBoost(p, myCity)
+        // A plain cart or dhaba with no city ("Chaat and gol gappay cart") stands for any cart: it wins a tie with one named shop.
+        + (!p.city && !p.cities && ['Street', 'Dhaba'].includes(p.type) ? 0.75 : 0)
         // The whole search phrase is the item's own name ("big mac" is McDonald's Big Mac, not a burger at Big Bites).
         + (words.length > 1 && !placeHit.length && ` ${norm(it.name)} `.includes(` ${words.join(' ')} `) ? 3 : 0) });
     }
