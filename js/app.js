@@ -4257,15 +4257,16 @@ function startRomTest(id, { camera = false } = {}) {
     startLive(source === 'file' ? { mode: 'rom', source: 'file', file } : { mode: 'rom', source: 'camera' });
   };
   openSheet(`<div><span class="eyebrow">Measurement</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}</h2></div>
-    <ol class="steps"><li>${esc(d.how)}</li><li>Recording lasts ${d.secs} seconds and starts after a countdown.</li>${d.view === 'side' && askSide ? '<li>Put the side you are testing nearest the camera.</li>' : ''}</ol>
+    <ol class="steps"><li>${esc(d.how)}</li>${d.sensorOnly ? '' : `<li>Recording lasts ${d.secs} seconds and starts after a countdown.</li>`}${d.view === 'side' && askSide ? '<li>Put the side you are testing nearest the camera.</li>' : ''}</ol>
     ${askSide ? choice('romSide', 'Which side are you testing?', [['L', `Left${p?.injured === 'L' ? ' (injured)' : ''}`], ['R', `Right${p?.injured === 'R' ? ' (injured)' : ''}`]], side) : ''}
     ${sensor ? `<button class="cta" type="button" id="romSensor">Measure with the phone on your ${SENSOR_TESTS[id].where}</button>` : ''}
-    <button class="${sensor ? 'ghost' : 'cta'}" type="button" data-side="go">${sensor ? 'Use the camera' : 'Start'}</button>
+    ${d.sensorOnly ? '<p class="muted small" style="margin:0">The camera can\'t see this movement, so it\'s measured with the phone on the limb.</p>' : `<button class="${sensor ? 'ghost' : 'cta'}" type="button" data-side="go">${sensor ? 'Use the camera' : 'Start'}</button>
     <label class="ghost">Upload a video instead<input type="file" id="romFile" accept="video/*" hidden></label>
-    <p class="muted small" style="margin:0">Camera angles are estimates, not clinical measurements.</p>`);
+    <p class="muted small" style="margin:0">Camera angles are estimates, not clinical measurements.</p>`}`);
   bindChoices($('#rsheetBody'));
   const readSide = () => { if (askSide) side = choiceOf('romSide') || side; };
   $('#romSensor') && ($('#romSensor').onclick = () => { readSide(); openSensorRunner({ id, side: askSide ? side : null }); });
+  if (d.sensorOnly) return;
   $('#rsheetBody [data-side]').onclick = () => { readSide(); go('camera'); };
   $('#romFile').onchange = e => { const f = e.target.files[0]; if (!f) return; readSide(); go('file', f); };
 }

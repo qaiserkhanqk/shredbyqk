@@ -29,7 +29,7 @@ physiotherapist's review (decision D-013) and real use data, so they are left op
 | HZ-1 | Serious disease presenting as joint or back pain (aneurysm, arterial dissection, cauda equina, infection, PMR/GCA, AVN) | Death, stroke, permanent disability | Catastrophic | RF-1, RF-2, RF-3, RF-4, RF-5, RF-6, RF-9 | Open |
 | HZ-2 | Carrying on exercising through a cardiac event, a new injury or a pain spike | Collapse, new tissue damage | Critical | RF-8, RF-9, RM-3 | Open |
 | HZ-3 | A child or adolescent following an adult programme | Growth-plate injury; missed SUFE or Perthes | Critical | RF-7 | Open |
-| HZ-4 | Progressing on a noisy, typed-in or unverified measurement | Re-injury from loading too early | Serious | OM-4, PS-2, PS-3, PS-4 | Open |
+| HZ-4 | Progressing on a noisy, typed-in or unverified measurement | Re-injury from loading too early | Serious | OM-4, PS-2, PS-3, PS-4, LB-1, LB-2, LB-4 | Open |
 | HZ-5 | Stopping rehab too early | Recurrence, re-injury | Serious | RF-10 | Open |
 | HZ-6 | Progression decisions made on missing check-ins | Overload, flare-ups | Moderate | RM-1, RM-2, RM-4 | Open |
 | HZ-7 | Impossible or mistyped values in the record | Wrong decisions by the app or the clinician | Moderate | OM-2, PS-1 | Open |
@@ -37,6 +37,7 @@ physiotherapist's review (decision D-013) and real use data, so they are left op
 | HZ-9 | A report taken as clinician-verified when it isn't | Patient or third party relies on an unchecked clinician | Serious | PH-7, OM-5 | Open |
 | HZ-10 | Health data shown or shared without consent, or with the wrong person | Privacy harm, discrimination | Serious | PH-1, PH-3, PH-4, PH-5, RM-3 | Open |
 | HZ-11 | Using a licensed questionnaire without a licence, or the wrong threshold | Legal exposure; overstated progress | Minor | OM-1, OM-4 | Open |
+| HZ-13 | Measuring a movement in a position that provokes the injury | Dislocation; damage to a repair | Critical | LB-3 | Open |
 | HZ-12 | Accuracy of the app's angles never measured against a goniometer | Every angle-based decision rests on assumed error | Serious | PH-8, PS-2 | Open: the study itself is not run |
 
 ## Red flags, age gate, session stop, discharge (gap #4)
@@ -99,3 +100,12 @@ clinician account whose licence a person checks against the DHA/DOH/MOHAP regist
 | PH-6 | The coach dashboard shows the record read-only: phase, pause, measurements with method, pain, questionnaire trends, warning signs, clinicians and log. Changes stay in clinician mode on the patient's phone. | — | `js/coach-rehab.js` | `tests/rehab-share-ui.cjs` | Unlogged remote changes to a programme |
 | PH-7 | Clinician mode takes no licence number (the app can't verify one). The name and profession of each clinician who acts are kept on the programme, and every report, shared record and export lists them as "entered in clinician mode, not verified by the app". | Comparison doc gap #3 | `clinicianSetup`, `logBy`, `clinicianWords` | `tests/rehab-share.test.mjs`, `tests/rehab-share-ui.cjs` | A report that looks clinician-verified when it isn't |
 | PH-8 | Clinician mode exports the app-vs-goniometer pairs as CSV for the accuracy study. | TESTING.md accuracy study | `agreementCsv`, `#clValCsv` | `tests/rehab-share.test.mjs`, `tests/rehab-share-ui.cjs` | Accuracy data that can't leave the phone |
+
+## Phone-on-limb shoulder rotation and wrist (gap #9)
+
+| ID | Requirement | Source | Code | Test | Hazard controlled |
+|---|---|---|---|---|---|
+| LB-1 | Shoulder turn out, shoulder turn in, wrist bend down and wrist bend up are measured with the phone on the limb only (no camera or video). Shoulder rotation is measured lying down with the arm out at 90° and the elbow at 90°, where the forearm turns in a vertical plane that gravity can show. They use the phone's working margin. | Werner et al., J Shoulder Elbow Surg 2014; Pourahmadi et al. 2017 (phone inclinometer, wrist) [VERIFY] | `js/limb.js` `SENSOR_TESTS`, `js/rom.js` `ROM_TESTS` (`sensorOnly`), `ANGLE_TESTS`, `startRomTest` | `tests/rehab-limb.test.mjs`, `tests/rehab-limb-ui.cjs` | Programmes running on self-report only; a camera number for a movement the camera can't see |
+| LB-2 | The value is the angle between the start and end positions, the median of 3 tries; tries more than 6° apart are kept but flagged as less certain. | Same method as the existing knee and shoulder phone tests | `sensorResult` | `tests/rehab-limb.test.mjs`, `tests/rehab-limb-ui.cjs` | Over-trusting an unrepeatable reading |
+| LB-3 | Frozen shoulder, rotator cuff and the shoulder movement check measure rotation; wrist sprain and De Quervain's measure wrist bend. Shoulder instability does not (arm out and turned back is the position that dislocates), and after cuff repair it waits for the surgeon's plan. | Clinical safety; surgeon-led protocols | `COND` `tests` | `tests/rehab-limb.test.mjs` | Provoking a dislocation; loading a repair early |
+| LB-4 | The report lists the new measurements with the phone as the method. | — | `TEST_NAMES`, `reportText` | `tests/rehab-limb.test.mjs` | Clinician misreading the source of a measurement |

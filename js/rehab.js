@@ -491,7 +491,7 @@ export const CONDITIONS = [
     ] },
 
   // ---------- Shoulder ----------
-  { id: 'frozenShoulder', name: 'Frozen shoulder', area: 'Shoulder', flags: R.shoulder, painLimit: 3, tests: ['shoulderFlexion', 'shoulderAbduction'],
+  { id: 'frozenShoulder', name: 'Frozen shoulder', area: 'Shoulder', flags: R.shoulder, painLimit: 3, tests: ['shoulderFlexion', 'shoulderAbduction', 'shoulderER', 'shoulderIR'],
     about: 'The shoulder capsule becomes inflamed then stiff. It goes through painful, stiff and thawing stages and often improves over 1–3 years, though some people keep some stiffness. More common with diabetes and thyroid problems.',
     evidence: 'Gentle stretching within tolerance in the painful stage, more stretching as it stiffens. Ask your doctor whether an injection suits you; manipulation or surgery is only considered if it isn\'t improving. UK FROST (Lancet 2020): early structured physiotherapy, manipulation under anaesthetic and keyhole release gave similar results at 12 months; release carried more risk and cost.',
     education: ['If you have diabetes or a thyroid problem, tell your doctor about the shoulder. If you have not had your blood sugar checked recently, it is worth asking.'],
@@ -500,7 +500,7 @@ export const CONDITIONS = [
       P('Stiff stage: regain movement', 4, 'Stretch firmly but not into sharp pain.', [['wallSlide', '3×10'], ['crossBody', '3×30 s'], ['towelBehindBack', '3×30 s'], ['bandER', '3×12']], [pain(3), test('shoulderFlexion', '>=', 140, 'Forward raise 140°+'), psfs(6)]),
       P('Thawing: strength and full use', 4, 'Rebuild strength through the new range.', [['lateralRaise', '3×12 light'], ['dbShoulderPress', '3×10 light'], ['cableRow', '3×12'], ['bandER', '3×15']], [pain(2), sym('shoulderAbduction', 90, 'Side raise within 10% of your other arm'), psfs(8)]),
     ] },
-  { id: 'cuff', name: 'Shoulder pain lifting the arm (rotator cuff)', area: 'Shoulder', flags: R.shoulder, painLimit: 4, tests: ['shoulderFlexion', 'shoulderAbduction'],
+  { id: 'cuff', name: 'Shoulder pain lifting the arm (rotator cuff)', area: 'Shoulder', flags: R.shoulder, painLimit: 4, tests: ['shoulderFlexion', 'shoulderAbduction', 'shoulderER', 'shoulderIR'],
     about: 'Pain at the top or side of the shoulder when lifting the arm, often from overload of the rotator cuff tendons. Progressive strengthening is the usual first approach. Most improvement takes about 12 weeks, and surgery is not usually considered before a full exercise trial.',
     evidence: 'Exercise is first-line (JOSPT 2025 rotator cuff guideline, from summaries: progressive resistance dosed to pain tolerance; no routine early scans). In the CSAW trial (Lancet 2018), decompression surgery was no better than placebo surgery for this type of shoulder pain. Progress is judged on strength compared with the other arm, not on range alone.',
     phases: [
@@ -560,7 +560,7 @@ export const CONDITIONS = [
     ] },
 
   // ---------- Wrist & hand ----------
-  { id: 'wristSprain', name: 'Wrist sprain or wrist pain with pressing', area: 'Wrist & hand', flags: R.wrist, painLimit: 3, tests: [],
+  { id: 'wristSprain', name: 'Wrist sprain or wrist pain with pressing', area: 'Wrist & hand', flags: R.wrist, painLimit: 3, tests: ['wristFlexion', 'wristExtension'],
     about: 'A stretched ligament or overloaded wrist, often from push-ups, pressing or a fall. Gradually reloading the wrist works better than resting it completely.',
     evidence: 'Wrist and hand injuries are among the most common in resistance training. No rehab trials specific to wrist sprain were found, so the doses and targets here are expert-derived. Tenderness at the base of the thumb after a fall needs an X-ray first.',
     phases: [
@@ -580,7 +580,7 @@ export const CONDITIONS = [
       P('Strength', 4, 'Hand and forearm strength.', [['wristCurl', '3×15 light'], ['reverseWristCurl', '3×15 light'], ['gripSqueeze', '3×10']], [pain(2), grip(90), psfs(8)]),
       P('Keep it going', 4, 'Keep the hand strong and keep the load changes that helped.', [['wristCurl', '3×15'], ['reverseWristCurl', '3×15'], ['farmerCarry', '3×30 s light']], [pain(2), psfs(8)]),
     ] },
-  { id: 'deQuervain', name: 'Thumb-side wrist pain (De Quervain\'s)', area: 'Wrist & hand', flags: R.wrist, painLimit: 2, tests: [], referralFirst: true,
+  { id: 'deQuervain', name: 'Thumb-side wrist pain (De Quervain\'s)', area: 'Wrist & hand', flags: R.wrist, painLimit: 2, tests: ['wristFlexion', 'wristExtension'], referralFirst: true,
     about: 'Pain on the thumb side of the wrist with lifting, gripping or texting. Common in new parents. Resting the tendon in a thumb splint and changing how you lift come first; strength work starts only once it has settled. See a doctor or hand therapist first to confirm it.',
     evidence: 'A pooled analysis of 30 studies found a steroid injection with a thumb splint for 3–4 weeks to be the best-supported first step. Exercise is not established as a first step, so this programme is load advice first and gentle reloading later.',
     referral: 'Not settling within 3–4 weeks of splinting and load changes: see a doctor. An injection with a splint is the usual next step.',
@@ -1018,7 +1018,7 @@ CONDITIONS.push(
       P('Strength and control', 3, 'Leg strength and knee control.', [['sitToStand', '3×10'], ['stepUp', '3×10'], ['wallSit', '4×30 s'], ['singleLegBalance', '3×30 s'], ['clamshell', '3×15']], [pain(3), psfs(7)]),
       P('Back to full activity', 3, 'Single-leg strength for daily life and sport.', [['gobletSquat', '3×10'], ['reverseLunge', '3×8'], ['stepDown', '3×8'], ['singleLegRdl', '3×8']], [pain(2), psfs(9)]),
     ] },
-  { id: 'shoulderCheck', general: true, name: 'Shoulder pain (movement check)', area: 'Shoulder', flags: R.shoulder, painLimit: 3, tests: ['shoulderFlexion', 'shoulderAbduction'],
+  { id: 'shoulderCheck', general: true, name: 'Shoulder pain (movement check)', area: 'Shoulder', flags: R.shoulder, painLimit: 3, tests: ['shoulderFlexion', 'shoulderAbduction', 'shoulderER', 'shoulderIR'],
     about: CHECK_ABOUT('shoulder'),
     evidence: 'Exercise is a common first approach for shoulder pain without a recent injury. A physio can confirm the cause. Your goals come from your own measurements.',
     phases: [
@@ -1710,7 +1710,7 @@ export function phaseExercises(cond, phaseIdx, plan = {}) {
 }
 
 // ---------------- Shareable report ----------------
-const TEST_NAMES = { kneeFlexion: ['Knee bend', '°', true], kneeExtension: ['Knee short of straight', '°', false], shoulderFlexion: ['Shoulder forward raise', '°', true],
+const TEST_NAMES = { shoulderER: ['Shoulder turn out', '°', true], shoulderIR: ['Shoulder turn in', '°', true], wristFlexion: ['Wrist bend down', '°', true], wristExtension: ['Wrist bend up', '°', true], kneeFlexion: ['Knee bend', '°', true], kneeExtension: ['Knee short of straight', '°', false], shoulderFlexion: ['Shoulder forward raise', '°', true],
   shoulderAbduction: ['Shoulder side raise', '°', true], trunkFlexion: ['Forward bend', '°', true], trunkExtension: ['Backward bend', '°', true],
   ankleDorsiflexion: ['Ankle bend (knee to wall)', '°', true], chairStand30: ['30-s sit-to-stand', ' reps', true], calfRaiseEndurance: ['Single-leg calf raises', ' reps', true],
   hop: ['Single-leg hop', ' cm', true], landingFPPA: ['Landing knee drift', '°', false] };
