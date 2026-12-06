@@ -9,7 +9,7 @@ import * as N from './nutrition.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const DEMO_HABITS = 'qk_demo_habits';
-const REMIND_ID = 7101;
+const REMIND_ID = 7150; // was 7101, which is also the breakfast reminder id (js/mealremind.js notifId): each replaced the other
 let ctx; // { S, persist, toast, cloud: () => Cloud|null }
 
 const steps = () => ctx.S.food?.steps || {};
@@ -38,6 +38,9 @@ export function initHabits(c) {
   document.addEventListener('click', e => { if (e.target.closest('.tabs [data-tab=today]')) renderHabits(); });
   renderHabits();
   setTimeout(refresh, 0); // the app's server connection is set up later in app.js
+  // The reminder id moved from 7101 (shared with breakfast) to 7150 on 2026-12-06: schedule it again at start, quietly,
+  // so existing reminders carry on.
+  setTimeout(() => { if (ctx.S.habits?.remind?.on) scheduleReminder(true); }, 2500);
 }
 
 /** Pick up habits QK assigned (server, or the dashboard demo on this device), then draw. */
@@ -89,15 +92,15 @@ function proteinLine(h) {
 
 const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
 /** A daily local notification at the chosen time (phone app). Web: the in-app reminder above. */
-async function scheduleReminder() {
+async function scheduleReminder(quiet = false) {
   const LN = nativeLN(); if (!LN) return;
   const hb = ctx.S.habits, at = hb?.remind?.on && hb.list?.length ? H.reminderAt(hb.remind.time) : null;
   try {
     await LN.cancel({ notifications: [{ id: REMIND_ID }] });
     if (!at) return;
     let perm = await LN.checkPermissions();
-    if (perm.display === 'prompt' || perm.display === 'prompt-with-rationale') perm = await LN.requestPermissions();
-    if (perm.display !== 'granted') { ctx.toast('Allow notifications for Shred in Settings to get the reminder.'); return; }
+    if (!quiet && (perm.display === 'prompt' || perm.display === 'prompt-with-rationale')) perm = await LN.requestPermissions();
+    if (perm.display !== 'granted') { if (!quiet) ctx.toast('Allow notifications for Shred in Settings to get the reminder.'); return; }
     await LN.schedule({ notifications: [{ id: REMIND_ID, title: 'Your habits for today', body: 'Open Shred and tick off what you have done.', schedule: { on: { hour: at.hour, minute: at.minute }, allowWhileIdle: true } }] });
   } catch (e) { console.warn('habit reminder', e); }
 }
