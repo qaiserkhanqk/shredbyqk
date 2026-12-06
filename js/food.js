@@ -515,13 +515,15 @@ function onMySupp(e) {
 }
 function renderSupp() {
   const box = $('#foodSupp'); if (!box) return;
+  // Clutter before the first step: the guide waits until targets exist, unless they already keep a list (UX sweep #10).
+  box.hidden = !N.targets(ctx.S.profile) && !(F().supp?.mine || []).length; if (box.hidden) { box.innerHTML = ''; return; }
   const c = suppContext(), g = SUPP.guide(c), mine = new Set(F().supp?.flags || []), took = suppTook(), future = viewDays < 0;
   const onList = id => (F().supp?.mine || []).find(m => SUPP.match(m.name)?.id === id);
   const takeBtn = i => { const m = onList(i.id), on = !!m && took.has(m.id);
     return future || (c.age && c.age < 18) ? '' : `<button type="button" class="ghost supp-tick ${on ? 'on' : ''}" data-supptake="${esc(i.id)}" data-suppname="${esc(i.name)}" data-suppdose="${esc(i.dose)}" aria-pressed="${on}" aria-label="${esc(i.name)} taken ${esc(suppWhen())}">${on ? '✓ ' + tr('Taken') : tr('Take')}</button>`; };
   // Folded until opened (QK, 2026-11-30: less on the Food page); stays open while they change their answers.
   box.innerHTML = `<details id="suppDet"${suppOpen || document.body.classList.contains('unfold') ? ' open' : ''}><summary class="card-head fold-sum"><b>Your supplement guide</b><span class="muted small">food first</span></summary>
-    <div class="fq"><span class="eyebrow">Anything QK should know?</span><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
+    <div class="fq"><span class="eyebrow">Anything the app should know?</span><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
     ${g.blocked ? `<p class="small" style="margin:0" id="suppBlocked">${esc(g.blocked)}</p>` : g.items.map(i => `<div class="supp ${i.askFirst ? 'ask' : ''}" data-supp="${i.id}"><div class="supp-top"><b>${esc(i.name)}</b>${i.askFirst ? '' : takeBtn(i)}</div>
       <span class="data small">${esc(i.dose)}</span><span class="small">${esc(i.when)} ${esc(i.why)}</span>${i.caution ? `<span class="muted small">${esc(i.caution)}</span>` : ''}${(() => { const m = !i.askFirst && onList(i.id); if (!m) return ''; const v = SUPP.check(m, c);
       return `<span class="small supp-check v-${v.kind}">${esc(tr('On your list'))}${m.dose ? ` (${esc(m.dose)})` : ''}: ${esc(v.text.replace(/^On your guide\. /, ''))}</span><button type="button" class="linkbtn" data-suppdel="${esc(m.id)}" aria-label="Remove ${esc(i.name)} from my supplements">${tr('Remove')}</button>`; })()}</div>`).join('')}
@@ -1538,11 +1540,11 @@ const planHash = t => t ? `${t.kcal}|${t.protein}|${t.carbs}|${t.fat}` : '';
 function renderPlan() {
   const box = $('#foodPlan'), t = N.targets(ctx.S.profile), plan = F().plan;
   { const card = box.closest('.plan-card'), top = $('#foodCal') || $('#foodToday'), home = $('#foodTags'); // above the day calendar, which stays with the calories card
-    if (card && top && home) { if (!plan) { if (card.nextElementSibling !== top) top.before(card); } else if (home.nextElementSibling !== card) home.after(card); } }
-  if (!t) { box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="muted small" style="margin:0">Set <b>Your targets</b> and QK builds your plan.</p>`; return; }
+    if (card && top && home) { if (!plan && t) { if (card.nextElementSibling !== top) top.before(card); } else if (home.nextElementSibling !== card) home.after(card); } }
+  if (!t) { box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="muted small" style="margin:0">${tr('Set your targets and the app builds your plan from them.')}</p><button type="button" class="ghost full" data-settargets>${tr('Set my targets')}</button>`; return; }
   // No plan yet: one line and a button; the long form opens when they ask for it (QK, 2026-11-30: "too much").
   if (!plan && !planDraft && !planFormOpen && !document.body.classList.contains('unfold')) {
-    box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="muted small" style="margin:0">Tell QK what you like to eat and get exact amounts for your calories and protein.</p><button type="button" class="cta full" data-plan="start">${tr('Make my diet plan')}</button>`;
+    box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="muted small" style="margin:0">Tell the app what you like to eat and get exact amounts for your calories and protein.</p><button type="button" class="cta full" data-plan="start">${tr('Make my diet plan')}</button>`;
     return;
   }
   if (planDraft || !plan) return renderPlanForm(box, planDraft || F().planAnswers || freshAnswers(), !plan);
