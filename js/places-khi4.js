@@ -82,7 +82,7 @@ export const KHI4_PLACES = [
   ], { extends: 'babu-bhai' }),
 
   P('cafe-lazeez-khi4', 'Cafe Lazeez', K, 'Burns Road', 'https://propakistani.pk/lens/food-tales-from-revamped-burns-road-10-things-you-cannot-miss-photos-videos/', [
-    I('Mutton katakat (plate)', 'kaleji', S), I('Chicken katakat (plate)', 'kaleji', s(0.9)), // TODO dish: takatak
+    I('Mutton katakat (plate)', 'takatak', S), I('Chicken katakat (plate)', 'takatak', s(0.9)), // TODO dish: takatak
     I('Chapati', 'chapati_thin', R),
   ], { extends: 'cafe-lazeez' }),
 
@@ -137,7 +137,7 @@ export const KHI4_PLACES = [
     I('Malpua with rabri', 'jalebi', S), // TODO dish: malpua
     I('Matka pizza fries', 'loaded_fries'), I('Bun kabab', 'bun_kebab', S), I('Haleem (plate)', 'haleem', S), I('Nihari (plate)', 'nihari', S),
     I('Fried fish (portion)', 'fried_fish', S), I('Rabri', 'rabri'), I('Lassi (glass)', 'sweet_lassi'), I('Corn dog', 'hot_dog'),
-    I('Khausey (plate)', 'ramen', s(1, R)), // TODO dish: khausay
+    I('Khausey (plate)', 'khao_suey', s(1, R)), // TODO dish: khausay
     I('Aloo kachori (1)', 'kachori', S), I('Sweet samosa (1)', 'samosa', s(0.8)),
   ], { check: true }),
 
@@ -174,7 +174,7 @@ export const KHI4_PLACES = [
   ], { extends: 'ghaffar-kabab' }),
 
   P('special-memoni-khausay-khi4', 'Special Memoni Curry Khausay', K, 'Dhoraji, near Rangoonwala Hall', 'https://www.zameen.com/blog/10-desi-restaurants-karachi.html', [
-    I('Khausay (small)', 'ramen', s(0.5, R)), I('Khausay (half)', 'ramen', s(0.75, R)), I('Khausay (full plate)', 'ramen', s(1.2, R)), // TODO dish: khausay
+    I('Khausay (small)', 'khao_suey', s(0.5, R)), I('Khausay (half)', 'khao_suey', s(0.75, R)), I('Khausay (full plate)', 'khao_suey', s(1.2, R)), // TODO dish: khausay
   ], { check: true }),
 
   P('quetta-alamgir-khi4', 'Quetta Alamgir Hotel', K, 'Alamgir Road, Bahadurabad', 'https://www.zameen.com/blog/10-desi-restaurants-karachi.html', [
@@ -214,7 +214,7 @@ export const KHI4_PLACES = [
     I('Buffet: Peking chowmein', 'chow_mein', s(0.6)), I('Buffet: dragon chicken', 'chilli_chicken', s(0.6)), I('Buffet: dry chilli beef', 'chilli_chicken', s(0.6)),
     I('Buffet: fried rice', 'egg_fried_rice', s(0.6)), I('Buffet: Alfredo pasta with mushroom', 'creamy_pasta', s(0.5)),
     I('Buffet: sarson ka saag', 'sarson_saag', S), I('Buffet: shahi batair (1)', 'batair', s(0.5)), I('Buffet: mutton kunna paya', 'paye', S),
-    I('Buffet: beef masala biryani', 'mutton_biryani', s(0.7)), I('Buffet: brain masala', 'kaleji', s(0.5)), // TODO dish: magaz
+    I('Buffet: beef masala biryani', 'mutton_biryani', s(0.7)), I('Buffet: brain masala', 'magaz_masala', s(0.5)), // TODO dish: magaz
     I('Buffet: beef haleem', 'haleem', s(0.7)), I('Buffet: namkeen mutton karahi', 'mutton_karahi', S), I('Buffet: Kashmiri chicken karahi', 'chicken_karahi', S),
     I('Buffet: kat-a-kat', 'kaleji', s(0.6)), // TODO dish: takatak
     I('Buffet: Anarkali chicken handi', 'chicken_handi', S), I('Buffet: shahi zarda', 'zarda', { servings: 0.6 }), I('Buffet: chana curry', 'cholay', S),
@@ -238,8 +238,8 @@ export const KHI4_PLACES = [
     I('Chicken handi (per person)', 'chicken_handi', R), I('Mutton handi (per person)', 'mutton_qorma', R), I('Butter chicken (per person)', 'butter_chicken', R),
     I('Chicken tikka masala (per person)', 'butter_chicken', R), I('Palak paneer (plate)', 'palak_paneer', R), I('Dal makhani (plate)', 'daal_makhani', R),
     I('Beef nihari handi (plate)', 'nihari', R), I('Paya handi (plate)', 'paye', s(1.3, R)), I('Harisa handi / daleem (plate)', 'haleem', R),
-    I('Brain masala handi (plate)', 'kaleji', R), // TODO dish: magaz
-    I('Katakat handi (plate)', 'kaleji', R), // TODO dish: takatak
+    I('Brain masala handi (plate)', 'magaz_masala', R), // TODO dish: magaz
+    I('Katakat handi (plate)', 'takatak', R), // TODO dish: takatak
     I('Qeema masala beef (plate)', 'qeema', R), I('Shahi qorma chicken (per person)', 'chicken_qorma', R), I('Mutton roghan josh (per person)', 'mutton_qorma', R),
     I('Chicken tikka (leg piece)', 'chicken_tikka', R), I('Chicken Bihari boti (plate)', 'behari_boti', s(0.9, R)), I('Beef Bihari kebab (plate)', 'behari_boti', R),
     I('Malai boti (boneless plate)', 'malai_boti', R), I('Dhaga / gola kebab (plate)', 'gola_kebab', R), I('Beef kabab fry (plate of 2)', 'fry_kebab', s(2, R)),
@@ -335,8 +335,8 @@ export const KHI4_PLACES = [
   P('kolachi-khi4', 'Kolachi', K, 'Do Darya, Abdul Sattar Edhi Avenue, DHA Phase 8', 'https://www.zameen.com/blog/do-darya-karachi.html', [
     I('Chicken Peshawari karahi (half, ~2 people)', 'chicken_karahi', s(2, R)), I('Makhni handi (per person)', 'butter_chicken', R),
     I('Chicken reshmi handi (per person)', 'chicken_handi', s(1.2, R)), I('Paneer reshmi handi (per person)', 'palak_paneer', s(1.3, R)),
-    I('Mixed katakat (plate)', 'kaleji', R), // TODO dish: takatak
-    I('Brain masala (plate)', 'kaleji', R), // TODO dish: magaz
+    I('Mixed katakat (plate)', 'takatak', R), // TODO dish: takatak
+    I('Brain masala (plate)', 'magaz_masala', R), // TODO dish: magaz
     I('Mutton sajji (portion)', 'lamb_sajji', R), I('Chicken sajji (quarter)', 'sajji', R), I('Fried fish (portion)', 'fried_fish', s(1.5, R)),
     I('Beef gola kabab (plate)', 'gola_kebab', R), I('Chapli kabab (1)', 'chapli_kebab', R), I('Chicken reshmi kabab (plate)', 'reshmi_kebab', R),
     I('Malai tikka (plate)', 'malai_boti', R), I('Hunza kebab (plate)', 'seekh_kebab', s(2, R)), I('Mutton chops (plate of 4)', 'mutton_chops', s(4, R)),
@@ -415,7 +415,7 @@ export const KHI4_PLACES = [
     I('Carrot cake (slice)', 'cake_slice', { servings: 1.2 }), I('Banana muffin', 'muffin'), I('Blueberry cupcake', 'cupcake'),
     I('Lotus Biscoff sundae', 'sundae'), I('Three milk sundae', 'sundae'),
     I('Latte', 'latte'), I('Cappuccino', 'cappuccino'), I('Spanish latte', 'spanish_latte'), I('Caramel latte', 'caramel_macchiato'),
-    I('Iced latte', 'iced_latte'), I('Americano', 'americano'), I('Cortado', 'flat_white'), // TODO dish: cortado
+    I('Iced latte', 'iced_latte'), I('Americano', 'americano'), I('Cortado', 'cortado'), // TODO dish: cortado
     I('Hot chocolate', 'hot_chocolate'), I('Mint mojito', 'mint_lemonade'),
   ], { extends: 'delizia-bakery' }),
 

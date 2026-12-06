@@ -144,11 +144,11 @@ export const LHE5_PLACES = [
   P('the-hotpot-restaurant-lhe5', 'The Hotpot Restaurant', LHE, '46-A B2 off MM Alam Road, Gulberg III', W(6829529), [
     I('Kung pao chicken (plate)', 'chilli_chicken', R),
     I('Sesame chicken (plate)', 'chilli_chicken', { ...R, servings: 1.1 }),
-    I('Hot pot (bowl, per person)', 'ramen', R), // TODO dish: hot pot / Chinese soup bowl
+    I('Hot pot (bowl, per person)', 'hotpot', R), // TODO dish: hot pot / Chinese soup bowl
     I('Samosa', 'samosa'),
   ], { check: true }),
   P('pret-brasserie-lhe5', 'Pret Brasserie', LHE, '98-B MM Alam Road, Gulberg III', W(18267026), [
-    I('Chicken croissant sandwich', 'croissant', { servings: 2.2 }), // TODO dish: croissant sandwich
+    I('Chicken croissant sandwich', 'croissant_sandwich', R), // TODO dish: croissant sandwich
     I('Multigrain chicken sandwich', 'grilled_sandwich'),
     I('Chicken parm sandwich', 'panini', { servings: 1.2 }),
     I('White sauce pasta (plate)', 'creamy_pasta'),
@@ -164,7 +164,7 @@ export const LHE5_PLACES = [
   P('goflour-lhe5', 'GoFlour', LHE, '51 MM Alam Road, Gulberg', W(3056568), [
     I('Sourdough toast (2 slices)', 'bread_slice', { servings: 3 }),
     I('Chicken sandwich', 'grilled_sandwich'),
-    I('Crosswich (croissant sandwich)', 'croissant', { servings: 2.2 }), // TODO dish: croissant sandwich
+    I('Crosswich (croissant sandwich)', 'croissant_sandwich', R), // TODO dish: croissant sandwich
     I('Feta omelette', 'omelette', { servings: 1.2 }),
     I('Frittata (plate)', 'omelette', { servings: 1.5 }),
     I('Croissant', 'croissant'),
@@ -188,7 +188,7 @@ export const LHE5_PLACES = [
     I('Cashew chicken (plate)', 'chilli_chicken', R),
     I('Nachos (plate)', 'nachos'),
     I('Latte (cup)', 'latte'),
-    I('Cortado (cup)', 'flat_white', { servings: 0.7 }), // TODO dish: cortado
+    I('Cortado (cup)', 'cortado', { servings: 0.7 }), // TODO dish: cortado
   ]),
   P('ny212-lhe5', 'NY212', LHE, '9C Mall, MM Alam Road, Gulberg', W(7478415), [
     I('NY special pizza (slice)', 'cheesy_pizza_slice'),
@@ -377,7 +377,7 @@ export const LHE5_PLACES = [
   P('al-fazal-restaurant-bbq-lhe5', 'Al-Fazal Restaurant & BBQ', LHE, 'Sector B1 Township, near Barkat Chowk', W(11664835), [
     I('Halwa puri (plate: 2 puri, halwa, cholay)', 'halwa_puri', S),
     I('Murgh chana with egg (katori)', 'cholay', { ...S, servings: 1.3 }),
-    I('Maghaz (katori)', 'qeema', S), // TODO dish: magaz masala
+    I('Maghaz (katori)', 'magaz_masala', S), // TODO dish: magaz masala
     I('Paye (plate, ~375 g)', 'paye', { ...S, servings: 1.5 }),
     I('Kachori', 'kachori', S),
     I('Paratha', 'paratha', S),
@@ -510,13 +510,13 @@ export const LHE5_PLACES = [
     I('Seekh kebab (1)', 'seekh_kebab', { ...S, servings: 0.8 }),
     I('Grilled fish (plate)', 'grilled_fish'),
     I('Naan', 'naan'),
-    I('Kashmiri chai (cup)', 'chai', { servings: 1.6 }), // TODO dish: Kashmiri (pink) chai
+    I('Kashmiri chai (cup)', 'kashmiri_chai', R), // TODO dish: Kashmiri (pink) chai
   ]),
 
   // ───────────── Bahria Town ─────────────
   P('karachi-hot-n-spicy-bahria-lhe5', 'Karachi Hot N Spicy', LHE, '696 Eastern Avenue, Shaheen Block, Bahria Town', W(11584471), [
     I('Chicken karahi (katori)', 'chicken_karahi', S),
-    I('Mutton brain masala (katori)', 'qeema', S), // TODO dish: magaz masala
+    I('Mutton brain masala (katori)', 'magaz_masala', S), // TODO dish: magaz masala
     I('Chicken chow mein (plate)', 'chow_mein'),
     I('Chicken breast piece (broast)', 'broast'),
     I('Chicken leg piece (broast)', 'broast', { servings: 0.9 }),
@@ -577,15 +577,15 @@ export const LHE5_PLACES = [
     I('Alfredo pasta (plate)', 'creamy_pasta'),
   ], { extends: 'tabaq-restaurant-lahore' }),
   P('yum-chinese-lhe5', 'Yum Chinese & Thai', LHE, '24 Sir Syed Road, D1 Gulberg III', ZB('10-most-popular-restaurants-gulberg-lahore'), [
-    I('Lobster (plate)', 'grilled_fish', { servings: 0.8 }), // TODO dish: lobster
+    I('Lobster (plate)', 'lobster', { servings: 0.8 }), // TODO dish: lobster
     I('Chicken in oyster sauce (plate)', 'chilli_chicken'),
     I('Prawns in hot sauce (plate)', 'chilli_chicken', { servings: 0.9 }), // TODO dish: prawn stir-fry
     I('Kung pao fish (plate)', 'chilli_chicken', { servings: 0.9 }),
   ], { extends: 'yum-chinese-lhe' }),
   P('yum-chinese-dha-lhe5', 'Yum Chinese & Thai', LHE, '72 Z, DHA Phase 3', ZB('best-restaurants-dha-lahore'), [
-    I('Duck in BBQ sauce (plate)', 'chilli_chicken', { servings: 1.2 }), // TODO dish: duck stir-fry
-    I('Duck in hot garlic sauce (plate)', 'chilli_chicken', { servings: 1.2 }), // TODO dish: duck stir-fry
-    I('Mongolian duck (plate)', 'chilli_chicken', { servings: 1.2 }), // TODO dish: duck stir-fry
+    I('Duck in BBQ sauce (plate)', 'peking_duck', { servings: 1.2 }), // TODO dish: duck stir-fry
+    I('Duck in hot garlic sauce (plate)', 'peking_duck', { servings: 1.2 }), // TODO dish: duck stir-fry
+    I('Mongolian duck (plate)', 'peking_duck', { servings: 1.2 }), // TODO dish: duck stir-fry
     I('Squid (plate)', 'fried_calamari'),
     I('Singapore noodles (plate)', 'chow_mein'),
     I('Thai green curry (plate)', 'thai_green_curry'),

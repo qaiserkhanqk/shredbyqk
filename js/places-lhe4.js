@@ -32,15 +32,15 @@ export const LHE4_PLACES = [
     I('Mutton tikki', 'shami_kebab', S), // TODO dish: mutton tikki
     I('Mithai (piece)', 'mithai', R)], { check: true }),
   P('fort-view-hotel-lhe4', 'Fort View Hotel', 'Lahore', 'Shahi Mohallah food street (Fort Road), Walled City', ZDESI, [
-    I('Taka tak (plate)', 'kaleji', S), // TODO dish: takatak
+    I('Taka tak (plate)', 'takatak', S), // TODO dish: takatak
     I('Naan', 'naan', R)], { check: true }),
 
   // ---------------- Walled City: Lohari, Mochi, Bhati gates and Shah Alami ----------------
   P('saeen-shahi-kabab-lhe4', 'Saeen Shahi Kabab', 'Lahore', 'Mochi Gate (Mohalla Shian), Walled City', W(11664826), [
     I('Beef seekh kabab (1 seekh)', 'seekh_kebab', S), I('Beef seekh kababs (plate of 4)', 'seekh_kebab', { ...S, servings: 4 }),
     I('Chicken tikka chest piece', 'chicken_tikka_chest', S), I('Chicken tikka leg piece', 'chicken_tikka', S),
-    I('Malai boti (1 seekh)', 'chicken_boti', S), I('Maghaz katakat (plate)', 'kaleji', { ...S, servings: 0.9 }), // TODO dish: magaz takatak
-    I('Takatak (plate)', 'kaleji', S), // TODO dish: takatak
+    I('Malai boti (1 seekh)', 'chicken_boti', S), I('Maghaz katakat (plate)', 'takatak', { ...S, servings: 0.9 }), // TODO dish: magaz takatak
+    I('Takatak (plate)', 'takatak', S), // TODO dish: takatak
     I('Beef tawa qeema', 'qeema', S), I('Naan', 'naan', R)]),
   P('qalandari-parathay-lhe4', 'Qalandari Parathay', 'Lahore', 'Circular Rd, Mohalla Chiri Maran, Walled City', W(9913147), [
     I('Aloo paratha with fresh butter', 'aloo_paratha', { ...S, servings: 1.15 }), I('Mooli paratha', 'aloo_paratha', S),
@@ -67,9 +67,9 @@ export const LHE4_PLACES = [
   // ---------------- Lakshmi Chowk, McLeod Road and Abbott Road ----------------
   P('kaka-gurda-champ-lhe4', 'Kaka Gurda Champ', 'Lahore', 'Lakshmi Chowk, McLeod Rd, Royal Park', W(8946365), [
     I('Gurda chanp (kidneys and chops, plate)', 'mutton_chops', { ...S, servings: 3.5 }), // TODO dish: gurda kapoora
-    I('Lamb chops (4)', 'mutton_chops', { ...S, servings: 4 }), I('Gurday kaporay (plate)', 'kaleji', S), // TODO dish: gurda kapoora
-    I('Maghaz (plate)', 'kaleji', { ...S, servings: 0.9 }), // TODO dish: magaz
-    I('Taka tak (plate)', 'kaleji', S), // TODO dish: takatak
+    I('Lamb chops (4)', 'mutton_chops', { ...S, servings: 4 }), I('Gurday kaporay (plate)', 'gurda_kapura', S), // TODO dish: gurda kapoora
+    I('Maghaz (plate)', 'magaz_masala', { ...S, servings: 0.9 }), // TODO dish: magaz
+    I('Taka tak (plate)', 'takatak', S), // TODO dish: takatak
     I('Dil-qeema mix (plate)', 'qeema', { ...S, servings: 1.2 }), I('Qeema naan', 'naan', { ...R, servings: 1.4 }), // TODO dish: qeema naan
     I('Mutton karahi (per person)', 'mutton_karahi', S), I('Chicken sajji (quarter)', 'sajji', S),
     I('Naan', 'naan', R), I('Tandoori roti', 'tandoori_roti', R)]),
@@ -78,7 +78,7 @@ export const LHE4_PLACES = [
     I('Mutton karahi (per person)', 'mutton_karahi', S), I('Raita', 'raita', R), I('Salad', 'salad', R),
     I('Naan', 'naan', R), I('Kahwa', 'kehwa', R), I('Chai', 'chai', R)]),
   P('nishat-taka-tak-lhe4', 'Nishat Taka Tak', 'Lahore', 'Abbott Rd, across the crossing from Lakshmi Chowk', DAWN(1252594), [
-    I('Mutton chops (4)', 'mutton_chops', { ...S, servings: 4 }), I('Taka tak (plate)', 'kaleji', S), // TODO dish: takatak
+    I('Mutton chops (4)', 'mutton_chops', { ...S, servings: 4 }), I('Taka tak (plate)', 'takatak', S), // TODO dish: takatak
     I('Naan', 'naan', R)], { check: true }),
   P('latif-hotel-lhe4', 'Latif Hotel', 'Lahore', 'Copper Rd, near Lakshmi Chowk', MB, [
     I('Daal mash (plate)', 'daal_mash', S), I('Daal chawal (daal with plain rice)', 'daal_chana', { ...S, servings: 0.8 }),
@@ -147,8 +147,8 @@ export const LHE4_PLACES = [
   P('kims-snack-bar-lhe4', "Kim's Snack Bar", 'Lahore', '384 Roundabout, Samanabad Town', W(2670176), [
     I('Jumbo shawarma', 'shawarma', { ...S, servings: 1.5 }), I('Shawarma with white chutney', 'shawarma', S)]),
   P('al-riaz-cafe-lhe4', 'Al Riaz Cafe', 'Lahore', 'Mini Market, Samanabad (near Central Model School)', W(11664892), [
-    I('Taka tak (brain, kidney and vegetables, plate)', 'kaleji', S), // TODO dish: takatak
-    I('Brain masala', 'kaleji', { ...S, servings: 0.9 }), // TODO dish: magaz
+    I('Taka tak (brain, kidney and vegetables, plate)', 'takatak', S), // TODO dish: takatak
+    I('Brain masala', 'magaz_masala', { ...S, servings: 0.9 }), // TODO dish: magaz
     I('Chaanp masala', 'mutton_chops', { ...S, servings: 4 }), I('Naan', 'naan', R)]),
   P('lahore-shahi-pathoray-lhe4', 'Lahore Shahi Pathoray', 'Lahore', 'Ichhra Bazaar', VL, [
     I('Pathoray (2) with chollay', 'puri', { ...S, servings: 3.6 }), // TODO dish: bhatura
@@ -176,7 +176,7 @@ export const LHE4_PLACES = [
   P('phajja-x-lhe4', 'Phajja Siri Paye', 'Lahore', 'Kali Beri Bazaar, Walled City', W(10618269), [
     I('Siri paye (full plate)', 'paye', { ...S, servings: 1.6 }), I('Siri paye (half plate)', 'paye', { ...S, servings: 0.8 }),
     I('Bong paye', 'nihari', { ...S, servings: 0.9 }), I('Lal boti', 'qeema', { ...S, servings: 1.1 }),
-    I('Brain masala', 'kaleji', { ...S, servings: 0.9 }), // TODO dish: magaz
+    I('Brain masala', 'magaz_masala', { ...S, servings: 0.9 }), // TODO dish: magaz
     I('Naan', 'naan', R), I('Chai', 'chai', R), I('Lassi', 'sweet_lassi', R),
     I('Halwa puri nashta (2 puri, bhujia, chanay, halwa)', 'halwa_puri', S), I('Sada chanay', 'cholay', S),
     I('Anda chanay', 'cholay', { ...S, servings: 1.2 }), I('Chicken koozi haleem', 'haleem', S),
@@ -249,7 +249,7 @@ export const LHE4_PLACES = [
   P('nalli-pur-x-lhe4', 'Nalli Pur Biryani and Pulao', 'Lahore', 'Abbott Rd, Lakshmi Chowk', W(17356074), [
     I('Special beef biryani', 'mutton_biryani', { ...S, servings: 1.1 }), I('Pulao (plate)', 'beef_pulao', S)], { extends: 'nalli-pur-biryani-pulao-lahore' }),
   P('kaka-taka-tak-x-lhe4', "Kaka's Taka Tak", 'Lahore', 'Lakshmi Chowk', DAWN(1252594), [
-    I('Gurda-kapoora in butter (plate)', 'kaleji', { ...S, servings: 1.05 })], { extends: 'kaka-taka-tak-lhe2' }), // TODO dish: gurda kapoora
+    I('Gurda-kapoora in butter (plate)', 'gurda_kapura', { ...S, servings: 1.05 })], { extends: 'kaka-taka-tak-lhe2' }), // TODO dish: gurda kapoora
   P('hafiz-juice-x-lhe4', 'Hafiz Fruit & Juice Corner', 'Lahore', 'End of Old Anarkali Bazaar', TFT, [
     I('Shake with free half glass', 'milkshake', { ...R, servings: 1.5 }), I('Pani puri (plate of 6)', 'gol_gappay', R),
     I('Chana chaat', 'chana_chaat', R), I('Khatta pani (glass)', 'iced_tea', { ...R, servings: 0.5 })], { extends: 'hafiz-juice-lhe2' }),

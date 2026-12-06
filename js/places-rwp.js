@@ -64,8 +64,8 @@ export const RWP_PLACES = [
     I('Namkeen karahi (per person)', 'mutton_karahi', { ...S, servings: 1.5 }),
     I('Mutton karahi (per person)', 'mutton_karahi', { ...S, servings: 1.5 }),
     I('Chicken karahi, butter (per person)', 'chicken_karahi', { ...S, servings: 1.5 }),
-    I('Taka tak (plate)', 'kaleji', S), // TODO dish: takatak
-    I('Dumpukht (per person)', 'dampukht', { ...S, servings: 1.2 }), I('Maghaz masala (plate)', 'qeema', { ...S, servings: 1.2 }), // TODO dish: magaz
+    I('Taka tak (plate)', 'takatak', S), // TODO dish: takatak
+    I('Dumpukht (per person)', 'dampukht', { ...S, servings: 1.2 }), I('Maghaz masala (plate)', 'magaz_masala', { ...S, servings: 1.2 }), // TODO dish: magaz
     I('Kebab karahi in desi ghee (per person)', 'seekh_kebab', { ...S, servings: 3 }),
     I('Boti karahi in desi ghee (per person)', 'chicken_boti', { ...S, servings: 2.5 }),
     I('Chicken broast (quarter)', 'broast', S)], { extends: 'bala-tikka' }),
@@ -148,7 +148,7 @@ export const RWP_PLACES = [
     I('Chicken steam roast (half chicken)', 'roast_chicken', { ...R, servings: 1.8 }),
     I('Mutton karahi (per person)', 'mutton_karahi', { ...R, servings: 1.2 }), I('Chicken karahi (per person)', 'chicken_karahi', { ...R, servings: 1.2 }),
     I('Boneless chicken Chinioti handi (per person)', 'chicken_handi', { ...R, servings: 1.2 }),
-    I('Chicken white handi (per person)', 'white_karahi', R), I('Brain masala handi (per person)', 'qeema', { ...R, servings: 1.2 }), // TODO dish: magaz
+    I('Chicken white handi (per person)', 'white_karahi', R), I('Brain masala handi (per person)', 'magaz_masala', { ...R, servings: 1.2 }), // TODO dish: magaz
     I('Mutton champ roast (4 pieces)', 'mutton_chops', { ...R, servings: 4 }), I('Chicken tikka piece (leg)', 'chicken_tikka', R),
     I('Chicken malai tikka (8 pieces)', 'malai_boti', R), I('Chicken seekh kabab (2)', 'seekh_kebab', { ...R, servings: 2 }),
     I('Batair roast (2 quail)', 'batair', R), I('Finger fish (plate)', 'fried_fish', { ...R, servings: 1.5 }),
@@ -176,7 +176,7 @@ export const RWP_PLACES = [
 
   // ---------------- Satellite Town, Commercial Market, 6th Road, Chandni Chowk ----------------
   P('refreshment-center-rwp', 'The Refreshment Center', C, '31-B Commercial Market Rd, Satellite Town', 'https://davidsbeenhere.com/2021/06/07/video-pindi-street-food-breakfast-of-champions-nihari-halwa-puri-in-rawalpindi-pakistan/', [
-    I('Beef nihari (plate)', 'nihari', S), I('Maghaz (brains, served separately)', 'qeema', { ...S, servings: 0.6 }), // TODO dish: magaz
+    I('Beef nihari (plate)', 'nihari', S), I('Maghaz (brains, served separately)', 'magaz_masala', { ...S, servings: 0.6 }), // TODO dish: magaz
     I('Roghni naan', 'roghni_naan', R), I('Channa (plate)', 'cholay', S), I('Malai-topped lassi (glass)', 'sweet_lassi', { servings: 1.2 })],
   { extends: 'refreshment-center-isb2' }),
   P('jazeera-food-rwp', 'Jazeera Food', C, 'Commercial Market Rd, B-Block, Satellite Town', 'https://www.graana.com/blog/street-food-in-islamabad-and-rawalpindi/', [
@@ -317,7 +317,7 @@ export const RWP_PLACES = [
     I('Chicken cheese boti (8 pieces)', 'malai_boti', { ...R, servings: 1.15 }), I('Hyderabadi matka dum biryani', 'chicken_biryani', { ...R, servings: 1.1 }),
     I('Premium beef steak with mushroom sauce and mash', 'steak', { ...R, servings: 1.1 }), I('Chicken Alfredo pasta', 'creamy_pasta', R),
     I('Crispy buffalo wings (6)', 'wings', R), I('Chicken chow mein', 'chow_mein', R), I('Chicken Manchurian', 'manchurian', R),
-    I('Shahi kheer', 'kheer'), I('Shahi tukray', 'rabri', { servings: 1.3 }), // TODO dish: shahi tukray
+    I('Shahi kheer', 'kheer'), I('Shahi tukray', 'shahi_tukra', { servings: 1.3 }), // TODO dish: shahi tukray
     I('Mint margarita', 'mint_lemonade')]),
   P('kallisto-rwp', 'Kallisto', C, 'Shaheen Chowk, Spring North, Bahria Town Phase 7', FP('kallisto'), [
     I('Chicken makhni handi (per person)', 'butter_chicken', { ...R, servings: 1.2 }), I('White chicken karahi (per person)', 'white_karahi', R),

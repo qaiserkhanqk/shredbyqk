@@ -298,6 +298,16 @@ reference is beside each dish in js/nutrition.js). 167 more cafés and restauran
 (js/places-isb.js, places-lhe.js, places-khi.js), 879 menu items, each with its source link. Places marked `check` were
 weakly sourced or may have closed.
 
+December 2026: 73 more dish models for items menus had been mapping to the nearest thing — café drinks (cortado,
+pour-over, iced matcha, matcha frappé, large bubble tea), bakery and desserts (Danish, pastel de nata, éclair, baklava,
+Umm Ali, tres leches, gelato, frozen yogurt), Japanese, Chinese and Thai plates (sashimi, nigiri, sushi platter, udon,
+Peking duck, khao suey, tom kha, hotpot), tapas and grills (burrata, arancini, patatas bravas, Adana, plov, lobster),
+and desi specials (mutton nihari, Hyderabadi / Sindhi / Bombay biryani, Memon akhni, Bohri kari chawal and khichda,
+magaz, gurda kapura, takatak, namkeen gosht, whole lamb sajji per kg, masala dosa, medu vada). New raw ingredients
+(brain, kidney/kapura, roast duck, lobster, tuna, halloumi, burrata, couscous, phyllo, açaí, frozen yogurt, bone marrow)
+are USDA SR Legacy / FoodData Central or label values. Each restaurant-style serving is range-checked in
+tests/nutrition.test.mjs.
+
 ## Diet breaks (December 2026)
 
 A diet break is 1–2 weeks eating at **maintenance** with the same protein and training, then back to the cut.

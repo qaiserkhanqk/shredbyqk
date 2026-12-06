@@ -1,6 +1,6 @@
 // Desi nutrition engine and photo consensus. Run: node tests/nutrition.test.mjs
 const SAUCES = new Set(['toum']); // oil-based sauces are legitimately denser than any cooked dish
-const BLACK = new Set(['americano', 'cold_brew']); // black coffee is ~2 kcal/100 g
+const BLACK = new Set(['americano', 'cold_brew', 'pour_over']); // black coffee is ~2 kcal/100 g
 import * as N from '../js/nutrition.js';
 import { INDB } from '../js/foods-indb.js';
 import { consensus } from '../js/foodphoto.js';
@@ -144,6 +144,25 @@ check('broken samples are ignored', consensus([null, { error: 'x' }, s([it('chai
   check('cold brew is black coffee (< 10 kcal) until milk is added', kcal('cold_brew', {}) < 10 && kcal('cold_brew', { topping: true }) > kcal('cold_brew', {}) + 10);
   check('"cupcake" no longer lands on the muffin', top('cupcake').ref.id === 'cupcake' && !/cupcake/.test(N.DISH.muffin.alias));
   check('new kebabs and Peshawari dishes have families', ['reshmi_kebab', 'gola_kebab', 'behari_boti'].every(id => N.DISH[id].fam === 'Kebab') && N.DISH.lamb_tikka.fam === N.DISH.lamb_sajji.fam);
+}
+
+{ // Menu gaps (café, bakery, international, desi specials) land where published values put them.
+  const range = (id, lo, hi) => { const v = kcal(id, { style: 'restaurant' }); check(`${N.DISH[id].name}: ${lo}–${hi} kcal`, v >= lo && v <= hi, Math.round(v) + ''); };
+  range('cortado', 30, 70); range('iced_matcha', 170, 260); range('matcha_frappe', 300, 440); range('danish_pastry', 300, 420);
+  range('pastel_de_nata', 180, 260); range('eclair', 230, 320); range('baklava', 150, 200); range('gelato', 130, 200);
+  range('cookie_skillet', 700, 1200); range('acai_bowl', 380, 600); range('chicken_waffles', 800, 1200); range('bubble_tea_large', 420, 620);
+  range('sashimi', 110, 200); range('nigiri', 90, 150); range('sushi_platter', 500, 750); range('peking_duck', 500, 720);
+  range('mango_sticky_rice', 420, 560); range('tom_kha', 330, 470); range('khao_suey', 650, 920); range('salmon_fillet', 520, 760);
+  range('lobster', 250, 420); range('grilled_prawns', 180, 320); range('uzbek_plov', 650, 900); range('masala_dosa', 380, 560);
+  range('medu_vada', 190, 290); range('shahi_tukra', 350, 480); range('mutton_nihari', 400, 560); range('kashmiri_chai', 170, 260);
+  check('pour-over is black coffee (< 10 kcal) until milk is added', kcal('pour_over', {}) < 10 && kcal('pour_over', { topping: true }) > kcal('pour_over', {}) + 10);
+  check('goat nihari is leaner than beef nihari', kcal('mutton_nihari', {}) < kcal('nihari', {}));
+  check('Sindhi biryani (aloo, more oil) > plain chicken biryani', kcal('sindhi_biryani', {}) > kcal('chicken_biryani', {}));
+  check('large bubble tea > regular', kcal('bubble_tea_large', {}) > kcal('bubble_tea', {}) * 1.3);
+  check('a whole kg of lamb sajji is ~1,600-2,100 kcal', (v => v > 1600 && v < 2100)(kcal('lamb_sajji_kg', {})));
+  check('"black coffee" stays americano, "bubble tea" stays regular; new dishes are found by name',
+    top('black coffee').ref.id === 'americano' && top('bubble tea').ref.id === 'bubble_tea' && top('peking duck').ref.id === 'peking_duck' && top('khao suey').ref.id === 'khao_suey');
+  check('new families exist', ['Japanese', 'Chinese and Thai', 'Tawa offal', 'South Indian'].every(f => N.DISHES.filter(d => d.fam === f).length >= 2));
 }
 
 check('portions read to the nearest quarter (a shared karahi is ¼ katori, not 0)', [0.25, 0.5, 0.75, 1.5, 2.75].map(N.fmtN).join(' ') === '¼ ½ ¾ 1½ 2¾' && N.serveLabel(N.DISH.chicken_karahi, 0.25).startsWith('¼ katori'));

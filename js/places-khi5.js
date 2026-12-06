@@ -23,7 +23,7 @@ export const KHI5_PLACES = [
   // ---------------- Federal B Area: Hussainabad food street ----------------
   P('tayyabi-hussainabad-khi5', "Tayyabi's Restaurant", K, 'Hussainabad Food Street, Federal B Area (near Okhai Memon Masjid; since 1967)', ARAB, [
     I('Kata-kat (plate: heart, kidney, brain, mutton chops)', 'kaleji', S), I('Kata-kat (large, for 2)', 'kaleji', { ...S, servings: 2 }),
-    I('Brain masala (plate)', 'kaleji', { ...S, servings: 0.9 }), // TODO dish: magaz
+    I('Brain masala (plate)', 'magaz_masala', { ...S, servings: 0.9 }), // TODO dish: magaz
     I('Balochi tikka (barbecued, then fried, in thick gravy)', 'chicken_tikka', { ...S, servings: 1.4 }),
     I('Chicken karahi (full, ~3-4 people)', 'chicken_karahi', { ...S, servings: 4 }), I('Chicken karahi (half)', 'chicken_karahi', { ...S, servings: 2 }),
     I('Special barbecue platter', 'mixed_grill', S), I('Gravy (salan, katori)', 'chicken_salan', S),
@@ -44,7 +44,7 @@ export const KHI5_PLACES = [
     I('Black pepper chicken karahi (full)', 'chicken_karahi', { ...S, servings: 4 }), I('Chicken makhni karahi (full)', 'chicken_karahi', { ...S, servings: 4.4 }),
     I('Milky white chicken karahi (full)', 'white_karahi', { ...S, servings: 3.3 }), I('Milky white mutton karahi (full)', 'white_karahi', { ...S, servings: 3.5 }),
     I('Makhni mutton handi', 'mutton_qorma', { ...S, servings: 2.5 }), I('Chicken makhni handi', 'chicken_handi', { ...S, servings: 2.5 }),
-    I('Brain masala', 'kaleji', { ...S, servings: 0.9 }), // TODO dish: magaz
+    I('Brain masala', 'magaz_masala', { ...S, servings: 0.9 }), // TODO dish: magaz
     I('Beef qeema', 'qeema', S), I('Chicken leg tikka', 'chicken_tikka', S), I('Chicken breast tikka', 'chicken_tikka_chest', S),
     I('Malai leg tikka', 'chicken_tikka', { ...S, servings: 1.1 }), I('Chicken Bihari leg piece', 'chicken_tikka', S),
     I('Chicken malai boti (plate)', 'malai_boti', S), I('Chicken boti (plate, 2 seekh)', 'chicken_boti', { ...S, servings: 2 }),
@@ -87,7 +87,7 @@ export const KHI5_PLACES = [
     I('Beef seekh kabab (plate of 3)', 'seekh_kebab', { ...S, servings: 3 }), I('Beef kabab fry (2)', 'fry_kebab', { ...S, servings: 2 }),
     I('Beef Bihari boti', 'behari_boti', S), I('Beef Bihari boti fry', 'behari_boti', { ...S, servings: 1.15 }), I('Beef chapli kabab', 'chapli_kebab', S),
     I('Katakat plate', 'kaleji', S), I('Katakat makhni', 'kaleji', { ...S, servings: 1.15 }), I('Chicken katakat plate', 'kaleji', { ...S, servings: 0.9 }),
-    I('Magaz fry', 'kaleji', { ...S, servings: 0.9 }), // TODO dish: magaz
+    I('Magaz fry', 'magaz_masala', { ...S, servings: 0.9 }), // TODO dish: magaz
     I('Beef chapli kabab roll', 'paratha_roll', { ...S, servings: 1.1 }), I('Chicken reshmi kabab mayo roll', 'paratha_roll', { ...S, servings: 1.1 }),
     I('Chicken malai boti roll', 'paratha_roll', S), I('Beef boti roll', 'paratha_roll', S), I('Paratha', 'paratha', S), I('Chapati', 'roti', {}),
     I('Raita', 'raita', {}), I('Salad', 'salad', {})]),
@@ -148,7 +148,7 @@ export const KHI5_PLACES = [
     I('Beef Bihari boti (plate)', 'behari_boti', S), I('Chicken Bihari boti (plate)', 'behari_boti', { ...S, servings: 0.9 }),
     I('Chicken tikka', 'chicken_tikka', S), I('Barbecue roll (boneless BBQ in puri, regular)', 'paratha_roll', S),
     I('Barbecue roll (jumbo)', 'paratha_roll', { ...S, servings: 1.4 }), I('Mutton katakat (plate)', 'kaleji', S),
-    I('Brain masala', 'kaleji', { ...S, servings: 0.9 }), // TODO dish: magaz
+    I('Brain masala', 'magaz_masala', { ...S, servings: 0.9 }), // TODO dish: magaz
     I('Brown karahi (half)', 'chicken_karahi', { ...S, servings: 2 }), I('White karahi (half)', 'white_karahi', { ...S, servings: 1.8 }),
     I('Handi (half)', 'chicken_handi', { ...S, servings: 2 }), I('Puri', 'puri', S), I('Naan', 'naan', R), I('Chapati', 'roti', {})]),
   P('al-mustafa-nihari-khi5', 'Al-Mustafa Nihari', K, 'Rashid Minhas Rd service lane, Block 10, Gulshan-e-Iqbal', SN('gulshan-e-iqbal/al-mustafa-nihari'), [
@@ -161,10 +161,10 @@ export const KHI5_PLACES = [
     I('Anda paratha', 'anda_paratha', S), I('Beef qeema', 'qeema', S), I('Lachhay daar paratha', 'lachha_paratha', S),
     I('Laal atta paratha', 'paratha', R), I('Aloo paratha', 'aloo_paratha', S), I('Aloo cheese paratha', 'aloo_paratha', { ...S, servings: 1.2 }),
     I('Chicken paratha', 'aloo_paratha', { ...S, servings: 1.05 }), // TODO dish: chicken paratha
-    I('Karak doodh patti', 'karak_chai', {}), I('Kashmiri chai', 'chai', { servings: 1.4 }), // TODO dish: pink tea
+    I('Karak doodh patti', 'karak_chai', {}), I('Kashmiri chai', 'kashmiri_chai', R), // TODO dish: pink tea
     I('Green tea', 'kehwa', {}), I('Lemongrass tea', 'kehwa', {}), I('Beef samosa', 'keema_samosa', S), I('Chicken samosa', 'keema_samosa', S),
     I('Aloo samosa', 'samosa', S), I('Chaat (plate)', 'chana_chaat', {}), I('Chicken cheese croquettes (4)', 'nuggets', { ...S, servings: 0.8 }), // TODO dish: croquettes
-    I('Beef khao suey (bowl)', 'ramen', R)]), // TODO dish: khow suey
+    I('Beef khao suey (bowl)', 'khao_suey', R)]), // TODO dish: khow suey
   P('waheed-gulshan-khi5', 'Waheed Kabab House', K, 'FL-5/6, Block 4, Gulshan-e-Iqbal, near Maskan Chowrangi (branch of Burns Road)', DAWN_GUIDE, [
     I('Dhaga kebab (plate of 3)', 'seekh_kebab', { ...S, servings: 3 }), I('Beef boti (plate)', 'chicken_boti', { ...S, servings: 2 }), // TODO dish: beef boti
     I('Chicken tikka', 'chicken_tikka', S), I('Qorma (plate)', 'mutton_qorma', S), I('Daal', 'daal_chana', S), I('Kheer', 'kheer', {}),
@@ -198,7 +198,7 @@ export const KHI5_PLACES = [
     I('Bihari boti (serves 1)', 'behari_boti', S), I('Seekh kabab (serves 1, 3 seekh)', 'seekh_kebab', { ...S, servings: 3 }),
     I('Reshmi kabab (plate of 4)', 'reshmi_kebab', { ...S, servings: 2 }), I('Chicken namkeen boti (serves 1)', 'chicken_boti', { ...S, servings: 2 }),
     I('BBQ platter', 'mixed_grill', S), I('Katakat (serves 1)', 'kaleji', S), I('Makhan katakat (serves 1)', 'kaleji', { ...S, servings: 1.15 }),
-    I('Brain masala (serves 1)', 'kaleji', { ...S, servings: 0.9 }), // TODO dish: magaz
+    I('Brain masala (serves 1)', 'magaz_masala', { ...S, servings: 0.9 }), // TODO dish: magaz
     I('Boneless rohu fish', 'fried_fish', S), I('Fish karahi', 'fish_curry', S), I('Dhotar fish (whole, fried)', 'fried_fish', { ...S, servings: 2.5 }),
     I('Chicken shashlik with rice (1-2 people)', 'manchurian', { ...R, servings: 2.7 }), I('Chicken manchurian with rice (1-2 people)', 'manchurian', { ...R, servings: 2.7 }),
     I('Chicken dry chilli with rice (1-2 people)', 'chilli_chicken', { ...R, servings: 2.4 }), I('Chicken chow mein (1-2 people)', 'chow_mein', { ...R, servings: 1.5 }),

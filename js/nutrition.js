@@ -135,6 +135,19 @@ export const ING = {
   quail: ['Quail, meat and skin, raw', 192, 19.6, 0, 12.1, 0],
   shrimp: ['Shrimp / prawns, raw', 85, 20.1, 0, 0.5, 0], // FoodData Central 'Crustaceans, shrimp, raw'
   jam: ['Jam (fruit preserves)', 278, 0.4, 68.9, 0.1, 1.1],
+  // Added for menu dishes researchers had approximated (USDA FoodData Central SR Legacy unless noted).
+  brain: ['Brain (goat / lamb / beef magaz), raw', 125, 10.5, 0.5, 8.9, 0], // SR lamb brain 122 / 10.4 P / 8.6 F, beef brain 143 / 10.9 / 10.3
+  kidney: ['Kidney and kapura (goat / lamb), raw', 88, 14.5, 0.6, 2.8, 0], // SR lamb kidney 97 / 15.7 / 3.0; NZ lamb testes ~65-85
+  duckRoast: ['Duck, meat and skin, roasted (as eaten)', 337, 19, 0, 28.4, 0], // SR roasted duck meat and skin
+  lobster: ['Lobster, raw', 77, 16.5, 0, 0.8, 0], // SR northern lobster raw
+  tuna: ['Tuna (yellowfin), raw', 109, 24.4, 0, 0.5, 0], // SR yellowfin raw
+  halloumi: ['Halloumi', 321, 21.5, 1.8, 25.4, 0], // UK / Cypriot label values 315-330
+  burrata: ['Burrata', 250, 13, 1.5, 21.6, 0], // Italian label values 230-300
+  couscous: ['Couscous, dry', 376, 12.8, 77.4, 0.6, 5], // SR couscous dry
+  phyllo: ['Phyllo (filo) dough', 299, 7.1, 52.6, 6, 1.9], // SR phyllo
+  acai: ['Açaí pulp, frozen, unsweetened', 70, 1, 4, 5, 3], // Sambazon label (100 g pack)
+  frozenYogurt: ['Frozen yogurt, soft-serve', 159, 4, 24.2, 5.6, 0], // SR frozen yogurt vanilla soft-serve
+  boneMarrow: ['Bone marrow', 786, 6.7, 0, 84.4, 0], // FoodData Central bone marrow, raw
 };
 const FATS = { oil: 'Oil', ghee: 'Ghee', butter: 'Butter' };
 
@@ -178,7 +191,7 @@ export const DISHES = [
   D('paye', 'Paye (trotters)', 'paye paya siri paye trotters', 'curry', 'bowl', 250, ['beef', 80], [['atta', 5], ['onion', 20], ['spices', 6]], F('ghee', 15, 25, 32)),
   D('kadhi_pakora', 'Kadhi pakora', 'kadhi karhi pakora', 'curry', 'katori', 200, null, [['dahi', 100], ['besan', 35], ['onion', 15], ['spices', 3]], F('oil', 12, 18, 22)),
   D('hareesa', 'Hareesa', 'hareesa harissa', 'curry', 'bowl', 250, ['mutton', 60], [['dalia', 40], ['milk', 30], ['spices', 3]], F('ghee', 18, 25, 32)),
-  D('gushtaba', 'Gushtaba / rogan josh (Kashmiri)', 'gushtaba rogan josh aab gosht kashmiri', 'curry', 'katori', 220, ['mutton', 110], [['dahi', 80], ['spices', 5]], F('ghee', 12, 18, 22)),
+  D('gushtaba', 'Gushtaba / rogan josh (Kashmiri)', 'gushtaba rogan roghan josh aab gosht kashmiri', 'curry', 'katori', 220, ['mutton', 110], [['dahi', 80], ['spices', 5]], F('ghee', 12, 18, 22)),
   D('dampukht', 'Dampukht (mutton in its own fat)', 'dampukht dum pukht', 'curry', 'portion', 200, ['mutton', 220], [['spices', 3]], F('ghee', 10, 14, 18)),
   D('yakhni', 'Chicken yakhni (broth)', 'yakhni soup broth desi chicken', 'drink', 'cup', 200, ['chicken', 20], [['spices', 2]], NOFAT),
   D('corn_soup', 'Chicken corn soup', 'corn soup chicken corn soup', 'side', 'bowl', 250, ['chicken', 30], [['makki', 10], ['egg', 15], ['sugar', 3]], NOFAT),
@@ -304,7 +317,7 @@ export const DISHES = [
   D('mithai', 'Mithai (barfi, chamcham)', 'mithai barfi chamcham milk cake sweets', 'sweet', 'piece', 45, null, [['khoya', 20], ['sugar', 12]], F('ghee', 1, 1, 1)), // LFAC barfi 40 g, FNDDS 45 g at 283 kcal/100 g
   D('laddu', 'Laddu (besan / motichoor)', 'laddu ladoo laddoo motichoor besan laddu', 'sweet', 'piece', 60, null, [['besan', 25], ['sugar', 20]], F('ghee', 8, 8, 8)), // FNDDS ladoo 60 g at 411 kcal/100 g
   D('sohan_halwa', 'Sohan halwa', 'sohan halwa multani', 'sweet', 'piece', 50, null, [['sugar', 18], ['milk', 30], ['maida', 8], ['nuts', 7]], F('ghee', 8, 8, 8)), // LFAC 2024: 1 piece 50 g
-  D('kulfi', 'Kulfi', 'kulfi', 'sweet', 'kulfi', 70, null, [['milk', 150], ['sugar', 12], ['nuts', 3]], NOFAT),
+  D('kulfi', 'Kulfi', 'kulfi khoya kulfi malai kulfi matka kulfi', 'sweet', 'kulfi', 70, null, [['milk', 150], ['sugar', 12], ['nuts', 3]], NOFAT),
   D('falooda', 'Falooda', 'falooda faluda kulfi falooda', 'sweet', 'glass', 300, null, [['milk', 200], ['sugar', 25], ['iceCream', 60], ['vermicelli', 10], ['nuts', 5]], NOFAT),
   D('nankhatai', 'Nankhatai', 'nankhatai nan khatai', 'sweet', 'piece', 25, null, [['maida', 12], ['sugar', 6]], F('ghee', 6, 6, 6)),
   D('cream_roll', 'Cream roll', 'cream roll bakery', 'sweet', 'piece', 50, null, [['maida', 18], ['cream', 10], ['sugar', 8]], F('butter', 8, 8, 8)),
@@ -445,7 +458,7 @@ export const DISHES = [
   D('mashed_potatoes', 'Mashed potatoes', 'mashed potatoes mashed potato mash potato potato mash', 'side', 'portion', 220, null, [['potato', 200], ['milk', 30]], F('butter', 8, 12, 15)), // SR mashed potato w/ milk & butter 113 kcal/100 g
   D('tomato_soup', 'Tomato soup (cream of tomato)', 'tomato soup cream of tomato', 'side', 'bowl', 300, null, [['tomato', 250], ['onion', 30], ['cream', 20], ['sugar', 5]], F('butter', 4, 6, 8)), // CoFID cream of tomato ~50-60 kcal/100 g
   D('cream_soup', 'Cream of mushroom / chicken soup', 'cream soup cream of mushroom mushroom soup cream of chicken', 'side', 'bowl', 300, ['chicken', 30], [['mushroom', 80], ['milk', 150], ['cream', 25], ['maida', 10]], F('butter', 6, 8, 10)), // restaurant cream soups 250-400 kcal a bowl
-  D('grilled_fish', 'Grilled fish (fillet, with veg and mash)', 'grilled fish fish fillet grilled fillet lemon butter fish grilled salmon fish steak', 'fastfood', 'plate', 380, ['fish', 200], [['mixedVeg', 100], ['potato', 120], ['milk', 20], ['cream', 15]], F('butter', 8, 12, 16)), // restaurant grilled fish plates 450-600 kcal
+  D('grilled_fish', 'Grilled fish (fillet, with veg and mash)', 'grilled fish fish fillet grilled fillet lemon butter fish fish steak', 'fastfood', 'plate', 380, ['fish', 200], [['mixedVeg', 100], ['potato', 120], ['milk', 20], ['cream', 15]], F('butter', 8, 12, 16)), // restaurant grilled fish plates 450-600 kcal
   D('peri_peri_chicken', 'Peri peri chicken (quarter)', 'peri peri piri piri peri peri chicken nandos flame grilled chicken', 'bbq', 'quarter', 140, ['chickenSkin', 150], [['spices', 3]], F('oil', 3, 5, 7)), // Nando's UK 1/4 chicken leg 336 kcal (no sides)
   D('shakshuka', 'Shakshuka (2 eggs)', 'shakshuka shakshouka eggs in tomato', 'egg', 'plate', 330, ['egg', 100], [['tomato', 200], ['capsicum', 50], ['onion', 40], ['spices', 4]], F('oil', 10, 14, 18)), // café shakshuka 300-450 kcal without bread
   D('chilli_chicken', 'Chilli chicken (dry, with veg)', 'chilli chicken chili chicken chicken chilli dry kung pao chicken kung pao szechuan chicken dragon chicken', 'fastfood', 'plate', 300, ['chicken', 150], [['capsicum', 60], ['onion', 40], ['maida', 15], ['soySauce', 15], ['sugar', 8], ['ketchup', 10]], F('oil', 12, 18, 22)), // restaurant chilli / kung pao chicken 450-650 kcal a plate (no rice)
@@ -501,39 +514,124 @@ export const DISHES = [
   D('macarons', 'Macarons (3)', 'macaron macarons french macarons macaroon macaroons french macaroons parisian macarons', 'sweet', 'serving', 45, null, [['nuts', 12], ['sugar', 20], ['eggWhite', 8]], F('butter', 5, 5, 5)), // ~15 g each, 400-450 kcal/100 g (Ladurée ~70 kcal a macaron)
   D('cold_brew', 'Cold brew', 'cold brew coldbrew', 'drink', 'cup', 350, null, [['espresso', 60]], NOFAT, { topping: ['milk', 30, 'Splash of milk'] }), // Starbucks grande cold brew 5 kcal black
   D('pastry', 'Pastry (slice)', 'pastry pastries chocolate pastry black forest pastry black forest pineapple pastry', 'sweet', 'slice', 95, null, [['maida', 20], ['sugar', 18], ['egg', 12], ['cream', 15], ['chocolate', 5], ['milk', 15]], F('oil', 3, 3, 3)), // bakery cream pastry; INDB black forest / chocolate pastry 233-243, USDA frosted chocolate cake ~370 kcal/100 g: ≈ 285
+  // Menu gaps (café, bakery, international restaurant, desi specials): dishes place menus had to approximate.
+  // Each line names the reference it was checked against; restaurant style lands in the published range.
+  // Café drinks
+  D('cortado', 'Cortado', 'cortado gibraltar piccolo', 'drink', 'cup', 120, null, [['espresso', 60], ['milk', 60]], NOFAT), // 2 shots + ~60 ml whole milk; chain cortados 40-60 kcal
+  D('pour_over', 'Pour-over coffee', 'pour over pourover v60 chemex drip coffee hand brew', 'drink', 'cup', 250, null, [['espresso', 30]], NOFAT, { topping: ['milk', 30, 'Splash of milk'] }), // SR brewed coffee ~1 kcal/100 g: ~3 kcal a cup
+  D('iced_matcha', 'Iced matcha latte', 'iced matcha iced matcha latte', 'drink', 'cup', 450, null, [['milk', 220], ['sugar', 18]], NOFAT), // Starbucks grande iced matcha latte (2%) 200 kcal
+  D('matcha_frappe', 'Matcha frappé (blended, with cream)', 'matcha frappe matcha frappuccino matcha creme frappuccino matcha blended', 'drink', 'cup', 470, null, [['milk', 200], ['sugar', 40], ['cream', 20]], NOFAT), // Starbucks grande Matcha Crème Frappuccino: 2% no whip 320, whole milk + whip 420
+  D('mango_lassi', 'Mango lassi', 'mango lassi aam lassi', 'drink', 'glass', 300, null, [['dahi', 170], ['mango', 80], ['milk', 30], ['sugar', 20]], NOFAT), // recipe: 300 ml café mango lassi 230-320 kcal
+  D('kashmiri_chai', 'Kashmiri chai (pink, with malai and nuts)', 'kashmiri chai pink chai noon chai gulabi chai sheer chai', 'drink', 'cup', 220, null, [['milk', 180], ['cream', 8], ['sugar', 15], ['nuts', 5]], NOFAT), // recipe: milk-heavy pink tea with malai and pistachio ≈ 220 kcal a cup
+  D('mocktail', 'Mocktail (fruit, sweetened)', 'mocktail mocktails virgin mojito blue lagoon mojito', 'drink', 'glass', 350, null, [['orange', 100], ['sugar', 32]], NOFAT), // juice + sugar syrup; café mocktails 120-250 kcal
+  D('bubble_tea_large', 'Bubble tea (large cup, milk tea, pearls)', 'bubble tea large boba large milk tea large', 'drink', 'cup', 700, null, [['milk', 230], ['tapioca', 40], ['sugar', 38], ['cream', 15]], NOFAT), // ~1.5× the regular cup; chain large milk tea with pearls 450-600 kcal
+  // Bakery and desserts
+  D('danish_pastry', 'Danish pastry', 'danish danish pastry fruit danish cheese danish', 'sweet', 'piece', 95, null, [['maida', 38], ['sugar', 12], ['egg', 6], ['milk', 8], ['jam', 15]], F('butter', 17, 17, 17)), // SR danish pastry, fruit 371 kcal/100 g
+  D('pastel_de_nata', 'Pastel de nata (custard tart)', 'pastel de nata pasteis portuguese custard tart egg tart nata', 'sweet', 'tart', 65, null, [['maida', 16], ['milk', 20], ['cream', 10], ['egg', 12], ['sugar', 12]], F('butter', 8, 8, 8)), // puff + custard, ~65 g; chain / bakery labels 190-250 kcal a tart
+  D('chimney_cake', 'Chimney cake (kürtőskalács)', 'chimney cake kurtos kurtoskalacs trdelnik', 'sweet', 'piece', 170, null, [['maida', 90], ['sugar', 30], ['milk', 35], ['egg', 15]], F('butter', 15, 15, 15)), // plain cinnamon-sugar, ~170 g; vendor values 500-650 kcal (~340 kcal/100 g)
+  D('tres_leches', 'Tres leches cake (slice)', 'tres leches tres leche pastel tres leches', 'sweet', 'slice', 150, null, [['maida', 25], ['egg', 20], ['sugar', 22], ['evapMilk', 25], ['condensedMilk', 25], ['cream', 20]], NOFAT), // sponge soaked in three milks; FNDDS-type tres leches ~260 kcal/100 g
+  D('eclair', 'Éclair (chocolate, custard)', 'eclair eclairs éclair chocolate eclair', 'sweet', 'piece', 100, null, [['maida', 15], ['egg', 15], ['milk', 40], ['sugar', 10], ['cream', 10], ['chocolate', 8]], F('butter', 8, 8, 8)), // SR éclair, custard-filled, chocolate glaze 262 kcal/100 g
+  D('lemon_tart', 'Lemon tart (slice)', 'lemon tart lemon tarte tarte au citron', 'sweet', 'slice', 110, null, [['maida', 30], ['egg', 25], ['sugar', 25], ['cream', 10]], F('butter', 15, 15, 15)), // shortcrust + lemon curd; café / supermarket lemon tart 330-400 kcal a 110 g slice
+  D('chocolate_mousse', 'Chocolate mousse', 'chocolate mousse mousse choc mousse', 'sweet', 'cup', 120, null, [['chocolate', 25], ['cream', 40], ['egg', 25], ['sugar', 8]], NOFAT), // SR / FNDDS chocolate mousse 225-270 kcal/100 g
+  D('churros', 'Churros (6, chocolate)', 'churros churro', 'sweet', 'plate', 170, null, [['maida', 50], ['sugar', 15], ['chocSauce', 40], ['spices', 1]], F('oil', 18, 22, 26)), // ~6 sticks (120 g) + 40 g dip; chain churros with dip 400-600 kcal
+  D('gelato', 'Gelato (1 scoop)', 'gelato gelatos italian ice cream', 'sweet', 'scoop', 80, null, [['iceCream', 80]], NOFAT), // ~80 g scoop; gelato 160-220 kcal/100 g (SR ice cream 207)
+  D('frozen_yogurt', 'Frozen yogurt (cup)', 'frozen yogurt frozen yoghurt froyo', 'sweet', 'cup', 210, null, [['frozenYogurt', 180], ['berries', 30]], NOFAT), // SR soft-serve frozen yogurt 159 kcal/100 g + fruit
+  D('cookie_skillet', 'Skillet cookie (giant, with ice cream)', 'skillet cookie cookie skillet pizookie', 'sweet', 'skillet', 280, null, [['maida', 50], ['sugar', 40], ['chocolate', 30], ['egg', 10], ['iceCream', 80]], F('butter', 28, 28, 28)), // BJ's Pizookie ~800-1000; chain skillet cookies 700-1200 kcal
+  D('baklava', 'Baklava (piece)', 'baklava baklawa baqlawa', 'sweet', 'piece', 40, null, [['phyllo', 11], ['nuts', 12], ['sugar', 10]], F('butter', 5, 5, 5)), // SR baklava 428 kcal/100 g, ~40 g piece
+  D('umm_ali', 'Umm Ali', 'umm ali om ali oumali', 'sweet', 'bowl', 220, null, [['maida', 30], ['milk', 150], ['cream', 20], ['sugar', 20], ['nuts', 15], ['coconut', 5]], F('butter', 10, 10, 10)), // recipe: puff pastry baked in sweet milk with nuts; Arabic restaurants 450-600 kcal a bowl
+  D('mango_sticky_rice', 'Mango sticky rice', 'mango sticky rice khao niao mamuang sticky rice', 'sweet', 'plate', 260, null, [['rice', 60], ['coconutMilk', 60], ['sugar', 20], ['mango', 120]], NOFAT), // glutinous rice (SR 370 kcal/100 g dry) + sweet coconut cream; Thai restaurants 450-550
+  D('shahi_tukra', 'Shahi tukray', 'shahi tukra shahi tukray shahi tukda shahi tukde double ka meetha', 'sweet', 'piece', 130, null, [['bread', 40], ['milk', 150], ['sugar', 20], ['nuts', 5], ['khoya', 5]], F('ghee', 10, 12, 15)), // ghee-fried bread in syrup under rabri (milk reduced ~3×); restaurant 350-450 kcal a piece
+  // Café breakfast and brunch
+  D('croissant_sandwich', 'Croissant sandwich', 'croissant sandwich croissandwich', 'fastfood', 'sandwich', 190, ['chicken', 50], [['maida', 45], ['cheese', 20], ['egg', 20], ['mayo', 8], ['cabbage', 15], ['tomato', 15]], F('butter', 16, 16, 16)), // café croissant sandwiches (Costa, Pret) 400-520 kcal
+  D('sourdough_toast', 'Sourdough (1 thick slice, buttered)', 'sourdough sourdough toast sourdough bread', 'bread', 'slice', 65, null, [['bread', 60]], F('butter', 6, 8, 10)), // ~60 g slice (SR sourdough / French bread ~270 kcal/100 g) + butter
+  D('acai_bowl', 'Açaí / smoothie bowl', 'acai açaí acai bowl smoothie bowl pitaya bowl', 'sweet', 'bowl', 350, null, [['acai', 150], ['banana', 60], ['berries', 50], ['granola', 40], ['honey', 15], ['coconut', 5]], NOFAT), // Sambazon / chain açaí bowls 400-600 kcal
+  D('chicken_waffles', 'Fried chicken and waffle plate', 'chicken and waffles chicken waffles chicken n waffles', 'fastfood', 'plate', 340, ['chickenBreast', 160], [['maida', 75], ['milk', 60], ['egg', 25], ['sugar', 8], ['syrup', 40]], F('oil', 25, 30, 35)), // waffle (FNDDS 291 kcal/100 g) + 3 fried tenders + syrup; US chains 800-1200 kcal
+  D('savoury_crepe', 'Savoury crêpe (chicken, cheese, mushroom)', 'savoury crepe savory crepe chicken crepe galette', 'fastfood', 'plate', 260, ['chicken', 60], [['maida', 40], ['milk', 70], ['egg', 25], ['cheese', 30], ['mushroom', 30]], F('butter', 6, 8, 10)), // café savoury crêpes 400-600 kcal
+  D('hi_tea', 'Hi-tea buffet (per person)', 'hi tea high tea hitea', 'fastfood', 'person', 450, ['chicken', 60], [['maida', 70], ['potato', 60], ['kabuli', 15], ['mayo', 15], ['sugar', 25], ['egg', 15], ['cream', 15], ['milk', 120]], F('oil', 22, 28, 34)), // sandwiches, patties, samosa, chaat, cake and chai, one plate each; 900-1200 kcal
+  // Japanese, Chinese and Thai
+  D('sashimi', 'Sashimi (5 pieces)', 'sashimi salmon sashimi', 'snack', 'serving', 90, ['salmon', 45], [['tuna', 40], ['soySauce', 10]], NOFAT), // 5 slices ~17 g; SR salmon 208, yellowfin 109 kcal/100 g
+  D('nigiri', 'Nigiri (2 pieces)', 'nigiri salmon nigiri nigiri sushi', 'snack', 'serving', 70, ['salmon', 22], [['rice', 15], ['sugar', 1.5], ['soySauce', 5]], NOFAT), // ~20 g seasoned rice + 11 g fish each; salmon nigiri 50-70 kcal a piece
+  D('sushi_platter', 'Sushi platter (~12 pieces)', 'sushi platter sushi set sushi combo sushi boat', 'snack', 'platter', 380, ['salmon', 50], [['rice', 100], ['sugar', 7], ['tuna', 25], ['shrimp', 20], ['avocado', 20], ['cucumber', 20], ['creamCheese', 10], ['mayo', 8], ['soySauce', 15]], NOFAT), // 8 maki + 4 nigiri; chain sushi sets 500-700 kcal
+  D('udon', 'Udon (chicken broth)', 'udon udon noodles kitsune udon yaki udon', 'fastfood', 'bowl', 550, ['chicken', 70], [['pasta', 80], ['soySauce', 25], ['sugar', 6], ['mixedVeg', 40], ['onion', 10]], F('oil', 3, 5, 8)), // ~250 g cooked udon (≈80 g dry wheat) + broth; chain udon bowls 400-600 kcal
+  D('yakitori', 'Yakitori (2 skewers)', 'yakitori negima', 'bbq', 'serving', 90, ['chicken', 110], [['soySauce', 10], ['sugar', 6]], F('oil', 2, 3, 4)), // 2 thigh skewers with tare; 70-120 kcal a skewer
+  D('peking_duck', 'Peking duck (quarter, with pancakes)', 'peking duck roast duck beijing duck crispy duck duck', 'fastfood', 'portion', 230, ['duckRoast', 130], [['maida', 40], ['sugar', 8], ['soySauce', 12], ['cucumber', 30], ['onion', 10]], NOFAT), // ¼ duck ~130 g meat and skin (SR roasted 337 kcal/100 g) + 4 pancakes + hoisin; 500-700 kcal
+  D('mapo_tofu', 'Mapo tofu', 'mapo tofu mapo doufu', 'fastfood', 'plate', 300, ['beefMince', 50], [['tofu', 200], ['spices', 10], ['soySauce', 15], ['onion', 10]], F('oil', 14, 20, 26)), // tofu + mince in chilli-bean oil; restaurant 350-500 kcal without rice
+  D('hotpot', 'Hotpot (per person)', 'hotpot hot pot shabu shabu steamboat', 'fastfood', 'person', 600, ['beef', 120], [['tofu', 60], ['mixedVeg', 150], ['mushroom', 50], ['pasta', 40], ['tahini', 20], ['soySauce', 15]], F('oil', 8, 14, 20)), // sliced meat, tofu, veg, noodles, sesame dip, some broth oil; 600-900 kcal a person
+  D('khao_suey', 'Khao suey (chicken)', 'khao suey khow suey khausa khao soi khowsuey khao suay', 'fastfood', 'bowl', 500, ['chicken', 80], [['pasta', 70], ['coconutMilk', 100], ['besan', 8], ['egg', 25], ['crisps', 12], ['peanuts', 8], ['onion', 20], ['spices', 5]], F('oil', 8, 12, 16)), // Karachi khao suey: egg noodles, coconut-besan curry, fried garnish; 650-900 kcal a bowl
+  D('tom_kha', 'Tom kha gai', 'tom kha tom kha kai coconut soup', 'side', 'bowl', 350, ['chicken', 70], [['coconutMilk', 150], ['mushroom', 50], ['sugar', 5], ['soySauce', 15], ['spices', 4]], NOFAT), // Thai restaurant tom kha gai 350-450 kcal a bowl
+  // Restaurant mains and starters
+  D('salmon_fillet', 'Grilled salmon (fillet with veg and potato)', 'salmon fillet grilled salmon salmon steak pan seared salmon baked salmon', 'fastfood', 'plate', 330, ['salmon', 200], [['mixedVeg', 120], ['potato', 80]], F('butter', 8, 12, 16)), // 200 g raw fillet (SR farmed salmon 208 kcal/100 g) + veg; restaurant plates 550-750
+  D('lobster', 'Lobster (grilled, garlic butter)', 'lobster grilled lobster lobster tail thermidor', 'fastfood', 'plate', 220, ['lobster', 200], [['garlic', 5], ['parsley', 5]], F('butter', 15, 22, 28)), // ~200 g meat from a 600-700 g lobster (SR 77 kcal/100 g) + garlic butter
+  D('grilled_prawns', 'Grilled prawns (6)', 'grilled prawns grilled shrimp garlic prawns jumbo prawns king prawns', 'fastfood', 'plate', 140, ['shrimp', 170], [['garlic', 5], ['spices', 3]], F('butter', 8, 12, 16)), // 6 king prawns ~28 g peeled (SR shrimp 85 kcal/100 g) + garlic butter
+  D('tajine', 'Tajine with couscous (lamb / chicken)', 'tajine tagine lamb tagine chicken tagine couscous', 'fastfood', 'plate', 450, ['lamb', 150], [['couscous', 70], ['mixedVeg', 100], ['onion', 30], ['dates', 15], ['nuts', 8], ['spices', 5]], F('oil', 10, 14, 18)), // Moroccan restaurant tagine with couscous 700-900 kcal
+  D('burrata', 'Burrata (caprese)', 'burrata burrata salad caprese', 'side', 'plate', 230, null, [['burrata', 125], ['tomato', 90], ['parsley', 5]], F('oil', 8, 10, 12)), // one 125 g ball (labels 230-300 kcal/100 g) + olive oil
+  D('carpaccio', 'Beef carpaccio', 'carpaccio beef carpaccio', 'side', 'plate', 130, ['beefSteak', 80], [['cheese', 15], ['cabbage', 20]], F('oil', 8, 10, 12)), // 80 g raw tenderloin + parmesan + rocket + olive oil ≈ 300 kcal
+  D('ceviche', 'Ceviche (fish)', 'ceviche cebiche seviche', 'side', 'plate', 220, ['fish', 130], [['onion', 30], ['potato', 50], ['makki', 10], ['spices', 3]], F('oil', 2, 3, 4)), // lime-cured white fish + sweet potato and corn; starters 200-280 kcal
+  D('arancini', 'Arancini (3)', 'arancini arancino arancine risotto balls', 'fried', 'plate', 210, null, [['rice', 60], ['mozzarella', 30], ['cheese', 10], ['bread', 20], ['egg', 10], ['ketchup', 30]], F('oil', 14, 16, 18)), // 3 fried risotto balls ~60 g + marinara; 180-220 kcal each
+  D('patatas_bravas', 'Patatas bravas', 'patatas bravas bravas', 'fried', 'plate', 230, null, [['potato', 230], ['tomato', 40], ['mayo', 15], ['spices', 3]], F('oil', 14, 17, 20)), // fried potato + bravas sauce + aioli; tapas portions 400-550 kcal
+  D('grilled_halloumi', 'Grilled halloumi', 'halloumi grilled halloumi hellim', 'side', 'plate', 110, null, [['halloumi', 100], ['parsley', 5]], F('oil', 4, 5, 6)), // 100 g halloumi (labels 315-330 kcal/100 g)
+  D('bone_marrow', 'Roasted bone marrow (with toast)', 'bone marrow roasted marrow marrow bones', 'side', 'plate', 150, null, [['boneMarrow', 45], ['bread', 40], ['parsley', 15]], NOFAT), // ~45 g marrow from 2 halves (FDC 786 kcal/100 g) + toast
+  D('mezze_platter', 'Mezze platter (per person)', 'mezze platter meze platter mezze sampler arabic mezze', 'side', 'person', 300, null, [['kabuli', 20], ['tahini', 15], ['eggplant', 50], ['dahi', 30], ['parsley', 30], ['tomato', 30], ['cucumber', 20], ['pita', 60], ['besan', 15]], F('oil', 15, 20, 25)), // hummus, mutabbal, tabbouleh, 2 falafel, ½ khubz; Lebanese chains 450-650 a person
+  D('adana_kebab', 'Adana kebab (skewer, with bread)', 'adana adana kebab adana kabab urfa kebab', 'bbq', 'portion', 260, ['lamb', 180], [['pita', 60], ['onion', 30], ['tomato', 40], ['capsicum', 20], ['spices', 3]], F('oil', 2, 4, 6)), // hand-minced lamb with tail fat ~150 g cooked + lavash + grilled veg; 600-800 kcal
+  D('uzbek_plov', 'Uzbek plov (lamb)', 'plov uzbek plov osh palov oshi palov', 'rice', 'plate', 350, ['lamb', 90], [['rice', 90], ['carrot', 70], ['kabuli', 10], ['onion', 25], ['spices', 3]], F('oil', 16, 24, 32)), // cottonseed-oil pilaf with lamb, carrot, chickpeas; Uzbek restaurant plates 650-850 kcal
+  // Desi specials
+  D('mutton_nihari', 'Mutton nihari', 'mutton nihari goat nihari mutton nehari', 'curry', 'bowl', 250, ['mutton', 115], [['atta', 8], ['onion', 15], ['spices', 8]], F('ghee', 18, 35, 45)), // beef nihari build with leaner goat (SR goat 109 vs beef chuck 170 kcal/100 g raw)
+  D('hyderabadi_biryani', 'Hyderabadi biryani (mutton, kacchi)', 'hyderabadi biryani kacchi biryani kachi biryani', 'rice', 'plate', 350, ['mutton', 100], [['rice', 88], ['dahi', 45], ['onion', 40], ['spices', 6]], F('ghee', 14, 22, 30)), // raw-marinated mutton dum-cooked with ghee and fried onion; CoFID mutton biryani 195 kcal/100 g
+  D('sindhi_biryani', 'Biryani (Sindhi, chicken and aloo)', 'sindhi biryani sindhi biriyani', 'rice', 'plate', 380, ['chicken', 105], [['rice', 88], ['potato', 50], ['dahi', 35], ['onion', 35], ['tomato', 40], ['spices', 8]], F('oil', 15, 24, 32)), // aloo, tomato and chilli layers, oilier than plain chicken biryani (KHAN 160, CoFID 163 kcal/100 g)
+  D('bombay_biryani', 'Bombay biryani (chicken, aloo)', 'bombay biryani bombay biriyani', 'rice', 'plate', 370, ['chicken', 100], [['rice', 88], ['potato', 45], ['dahi', 30], ['onion', 35], ['tomato', 30], ['dates', 5], ['spices', 6]], F('oil', 13, 20, 28)), // aloo and aloo bukhara (dates as the dried-fruit proxy); between chicken and Sindhi biryani
+  D('memon_akhni', 'Memon akhni (chicken, aloo)', 'akhni memon akhni akni memoni akhni', 'rice', 'plate', 350, ['chicken', 90], [['rice', 93], ['potato', 40], ['onion', 30], ['dahi', 20], ['tomato', 20], ['spices', 5]], F('oil', 14, 22, 28)), // one-pot pulao with potatoes; like chicken pulao (KHAN 181 kcal/100 g)
+  D('kari_chawal', 'Kari chawal (Bohri)', 'kari chawal bohri kari bohra kari', 'rice', 'plate', 400, ['chicken', 60], [['rice', 70], ['coconut', 30], ['peanuts', 10], ['besan', 10], ['tomato', 25], ['onion', 20], ['spices', 6]], F('oil', 8, 12, 16)), // coconut-peanut-besan curry over rice; Bohri thaal plate 600-700 kcal
+  D('khichda', 'Khichda (Bohri, mutton)', 'khichda kheechda bohri khichda', 'curry', 'bowl', 250, ['mutton', 80], [['dalia', 30], ['chanaDal', 10], ['masoor', 5], ['onion', 20], ['spices', 5]], F('ghee', 14, 26, 34)), // whole wheat, lentils and mutton chunks: haleem (KHAN 128 kcal/100 g home) with more meat and ghee
+  D('namkeen_gosht', 'Namkeen gosht (dry, salted)', 'namkeen gosht namak gosht peshawari namkeen gosht', 'bbq', 'portion', 200, ['lamb', 220], [['tomato', 30], ['spices', 3]], F('ghee', 6, 10, 14)), // lamb on the bone cooked dry in its own fat; SR roast lamb lean and fat 258-294 kcal/100 g
+  D('lamb_sajji_kg', 'Lamb sajji (whole, per kg)', 'whole sajji whole lamb sajji sajji per kg', 'bbq', 'kg', 1000, ['lamb', 750], [['spices', 10]], F('ghee', 10, 15, 20)), // per kg served on the bone: ~650 g edible (SR roast lamb lean and fat 258-294 kcal/100 g)
+  D('magaz_masala', 'Magaz masala (brain)', 'magaz masala maghaz masala bheja masala brain masala magaz', 'curry', 'plate', 220, ['brain', 180], [['onion', 30], ['tomato', 50], ['spices', 8]], F('oil', 16, 24, 30)), // goat brain in tawa masala (SR lamb brain 122, beef brain 143 kcal/100 g raw)
+  D('brain_fry', 'Brain fry (magaz fry)', 'brain fry magaz fry maghaz fry bheja fry fried brain', 'fried', 'plate', 150, ['brain', 150], [['besan', 15], ['egg', 15], ['spices', 4]], F('oil', 14, 18, 22)), // brain slices in egg-besan batter, shallow-fried ≈ 290 kcal/100 g
+  D('gurda_kapura', 'Gurda kapura (tawa)', 'gurda kapura gurde kapure kapooray gurda kapoora kapura', 'curry', 'plate', 200, ['kidney', 200], [['onion', 30], ['tomato', 50], ['spices', 8]], F('oil', 14, 22, 28)), // kidneys and kapura on the tawa (SR lamb kidney 97 kcal/100 g raw)
+  D('takatak', 'Takatak (mixed offal, tawa)', 'takatak taka tak katakat kata kat', 'curry', 'plate', 250, ['kidney', 130], [['brain', 60], ['liver', 40], ['onion', 30], ['tomato', 50], ['spices', 8]], F('butter', 16, 24, 30)), // kidney, kapura, brain and liver chopped on the tawa with butter
+  D('testi_kebab', 'Testi kebab (kapura, tawa)', 'testi kebab testi kabab testi tikka', 'bbq', 'plate', 160, ['kidney', 200], [['onion', 20], ['tomato', 30], ['spices', 5]], F('butter', 10, 15, 20)), // ~140 g cooked kapura in tawa masala (SR lamb variety meats 85-97 kcal/100 g raw)
+  D('dhaka_chicken', 'Dhaka chicken (plate)', 'dhaka chicken dhakka chicken dhaka murgh', 'fastfood', 'plate', 260, ['chickenSkin', 220], [['maida', 15], ['dahi', 20], ['ketchup', 20], ['spices', 8]], F('oil', 18, 24, 30)), // Lahori: marinated chicken fried, then tossed in chilli-garlic masala ≈ 300 kcal/100 g
+  D('mirchi_salan', 'Mirchi ka salan', 'mirchi ka salan mirch ka salan mirchi salan hyderabadi mirchi', 'curry', 'katori', 150, null, [['capsicum', 70], ['peanuts', 15], ['sesame', 8], ['coconut', 10], ['onion', 15], ['spices', 5]], F('oil', 12, 18, 24)), // green chillies in peanut-sesame-coconut gravy ≈ 200-270 kcal/100 g
+  D('masala_dosa', 'Masala dosa', 'masala dosa dosa dosai plain dosa mysore masala dosa', 'bread', 'dosa', 280, null, [['rice', 60], ['mash', 15], ['potato', 100], ['onion', 20], ['spices', 3]], F('ghee', 10, 14, 18)), // rice-urad crêpe + potato masala; restaurant 400-550 kcal without sambar
+  D('medu_vada', 'Medu vada (2)', 'medu vada medu wada urad vada', 'fried', 'serving', 100, null, [['mash', 40], ['onion', 10], ['spices', 2]], F('oil', 10, 12, 15)), // 2 urad fritters ~50 g; absorbed oil (INDB counts all frying oil) ≈ 240-280 kcal/100 g
+  D('chicken_cheese_paratha', 'Chicken cheese paratha', 'chicken cheese paratha cheese paratha chicken paratha', 'bread', 'paratha', 190, ['chicken', 50], [['atta', 80], ['mozzarella', 30], ['onion', 15], ['spices', 3]], F('ghee', 12, 18, 22)), // atta paratha stuffed with chicken and cheese; café menus 500-650 kcal
+  D('masala_fries', 'Masala fries (street portion)', 'masala fries fries masala chatpate fries spicy fries', 'fastfood', 'portion', 150, null, [['potato', 300], ['spices', 3], ['ketchup', 20]], F('oil', 22, 26, 30)), // street portion ~1.4× regular fries (FNDDS 289-312 kcal/100 g) with chaat masala
 ];
 export const DISH = Object.fromEntries(DISHES.map(d => [d.id, d]));
 const fam = (name, ids) => FAM(name, ids.map(id => DISH[id]));
-fam('Bread', ['roti', 'khubz', 'kerala_parotta', 'khameer', 'regag', 'chapati_thin', 'tandoori_roti', 'naan', 'garlic_naan', 'roghni_naan', 'kulcha', 'taftan', 'sheermal', 'paratha', 'lachha_paratha', 'aloo_paratha', 'anda_paratha', 'puri', 'makki_roti', 'bakarkhani', 'bread_slice', 'cheese_naan']);
-fam('Rice', ['plain_rice', 'zeera_rice', 'matar_pulao', 'chicken_pulao', 'beef_pulao', 'chicken_biryani', 'mutton_biryani', 'khichdi']);
+fam('Bread', ['roti', 'khubz', 'kerala_parotta', 'khameer', 'regag', 'chapati_thin', 'tandoori_roti', 'naan', 'garlic_naan', 'roghni_naan', 'kulcha', 'taftan', 'sheermal', 'paratha', 'lachha_paratha', 'aloo_paratha', 'anda_paratha', 'puri', 'makki_roti', 'bakarkhani', 'bread_slice', 'cheese_naan', 'chicken_cheese_paratha']);
+fam('Rice', ['plain_rice', 'zeera_rice', 'matar_pulao', 'chicken_pulao', 'beef_pulao', 'chicken_biryani', 'mutton_biryani', 'khichdi', 'hyderabadi_biryani', 'sindhi_biryani', 'bombay_biryani', 'memon_akhni', 'kari_chawal']);
 fam('Daal', ['daal_masoor', 'daal_moong', 'daal_chana', 'daal_mash', 'daal_makhani', 'rajma', 'cholay']);
 fam('Chicken salan', ['chicken_karahi', 'chicken_handi', 'chicken_qorma', 'chicken_salan', 'chicken_jalfrezi', 'butter_chicken', 'white_karahi', 'tawa_chicken']);
-fam('Mutton and beef', ['mutton_karahi', 'mutton_qorma', 'aloo_gosht', 'palak_gosht', 'nihari', 'haleem', 'qeema', 'qeema_matar', 'kaleji']);
+fam('Mutton and beef', ['mutton_karahi', 'mutton_qorma', 'aloo_gosht', 'palak_gosht', 'nihari', 'haleem', 'qeema', 'qeema_matar', 'kaleji', 'mutton_nihari', 'khichda']);
 fam('Kebab', ['seekh_kebab', 'chapli_kebab', 'shami_kebab', 'reshmi_kebab', 'gola_kebab', 'behari_boti']);
-fam('Namak mandi', ['lamb_tikka', 'lamb_sajji', 'mutton_chops', 'mutton_rosh', 'batair']);
+fam('Namak mandi', ['lamb_tikka', 'lamb_sajji', 'mutton_chops', 'mutton_rosh', 'batair', 'namkeen_gosht', 'lamb_sajji_kg']);
 fam('Fried snacks', ['samosa', 'keema_samosa', 'kachori', 'aloo_tikki', 'pakora']);
 fam('Chicken tikka', ['chicken_tikka', 'chicken_tikka_chest', 'chicken_boti', 'malai_boti']);
 fam('Pizza', ['pizza_slice', 'cheesy_pizza_slice']);
 fam('Pasta', ['creamy_pasta', 'spaghetti_bolognese', 'pasta_arrabbiata', 'mac_and_cheese', 'lasagna', 'chicken_parmesan']);
 fam('Asian (café)', ['chow_mein', 'chilli_chicken', 'ramen', 'pad_thai', 'teriyaki_chicken_rice', 'thai_green_curry', 'dumplings', 'sushi_roll', 'poke_bowl', 'bao', 'prawn_tempura']);
 fam('Burger', ['zinger_burger', 'mighty_zinger', 'beef_burger', 'chicken_burger', 'anda_shami_burger', 'bun_kebab']);
-fam('Fried chicken', ['fried_chicken', 'broast', 'nuggets', 'wings']);
-fam('Mithai', ['mithai', 'laddu', 'gulab_jamun', 'sohan_halwa']);
+fam('Fried chicken', ['fried_chicken', 'broast', 'nuggets', 'wings', 'dhaka_chicken']);
+fam('Mithai', ['mithai', 'laddu', 'gulab_jamun', 'sohan_halwa', 'shahi_tukra']);
 fam('Eggs', ['boiled_egg', 'anda_fry', 'omelette', 'scrambled_eggs', 'anda_curry']);
-fam('Breakfast (café)', ['pancakes', 'waffles', 'french_toast', 'eggs_benedict', 'english_breakfast', 'avocado_toast', 'shakshuka', 'bagel_cream_cheese', 'peanut_butter_toast', 'oatmeal', 'granola_yogurt', 'cereal_milk']);
+fam('Breakfast (café)', ['pancakes', 'waffles', 'french_toast', 'eggs_benedict', 'english_breakfast', 'avocado_toast', 'shakshuka', 'bagel_cream_cheese', 'peanut_butter_toast', 'oatmeal', 'granola_yogurt', 'cereal_milk', 'croissant_sandwich', 'sourdough_toast', 'acai_bowl', 'chicken_waffles', 'savoury_crepe']);
 fam('Sandwiches and wraps', ['club_sandwich', 'grilled_sandwich', 'panini', 'sub_6', 'chicken_wrap', 'doner_kebab', 'hot_dog']);
 fam('Mexican', ['burrito', 'tacos', 'quesadilla', 'nachos']);
-fam('Café mains', ['steak', 'grilled_chicken_meal', 'roast_chicken', 'peri_peri_chicken', 'grilled_fish', 'fish_and_chips', 'lamb_shank', 'risotto']);
-fam('Starters (café)', ['fried_calamari', 'mozzarella_sticks', 'onion_rings', 'garlic_bread', 'dynamite_shrimp']);
+fam('Café mains', ['steak', 'grilled_chicken_meal', 'roast_chicken', 'peri_peri_chicken', 'grilled_fish', 'fish_and_chips', 'lamb_shank', 'risotto', 'salmon_fillet', 'lobster', 'grilled_prawns', 'tajine']);
+fam('Starters (café)', ['fried_calamari', 'mozzarella_sticks', 'onion_rings', 'garlic_bread', 'dynamite_shrimp', 'burrata', 'carpaccio', 'ceviche', 'arancini', 'patatas_bravas', 'grilled_halloumi', 'bone_marrow']);
 fam('Salads', ['salad', 'caesar_salad', 'greek_salad']);
-fam('Soups', ['corn_soup', 'tomato_soup', 'cream_soup', 'miso_soup', 'tom_yum', 'hot_sour_soup']);
-fam('Desserts (café)', ['cheesecake', 'brownie', 'tiramisu', 'lava_cake', 'creme_brulee', 'crepe', 'sundae', 'cake_slice', 'chocolate_chip_cookie', 'muffin', 'cinnamon_roll', 'banana_bread', 'croissant', 'donut', 'pastry', 'cupcake', 'scones', 'macarons']);
-fam('Gulf rice', ['chicken_mandi', 'lamb_mandi', 'chicken_machboos', 'lamb_machboos', 'fish_machboos', 'chicken_kabsa', 'chelo_rice']);
-fam('Arabic grill', ['shish_tawook', 'mixed_grill', 'koobideh_kebab', 'joojeh_kebab']);
+fam('Soups', ['corn_soup', 'tomato_soup', 'cream_soup', 'miso_soup', 'tom_yum', 'hot_sour_soup', 'tom_kha']);
+fam('Desserts (café)', ['cheesecake', 'brownie', 'tiramisu', 'lava_cake', 'creme_brulee', 'crepe', 'sundae', 'cake_slice', 'chocolate_chip_cookie', 'muffin', 'cinnamon_roll', 'banana_bread', 'croissant', 'donut', 'pastry', 'cupcake', 'scones', 'macarons', 'danish_pastry', 'pastel_de_nata', 'chimney_cake', 'tres_leches', 'eclair', 'lemon_tart', 'chocolate_mousse', 'churros', 'gelato', 'frozen_yogurt', 'cookie_skillet', 'baklava', 'umm_ali', 'mango_sticky_rice']);
+fam('Gulf rice', ['chicken_mandi', 'lamb_mandi', 'chicken_machboos', 'lamb_machboos', 'fish_machboos', 'chicken_kabsa', 'chelo_rice', 'uzbek_plov']);
+fam('Arabic grill', ['shish_tawook', 'mixed_grill', 'koobideh_kebab', 'joojeh_kebab', 'adana_kebab']);
 fam('Manakish', ['manakish_zaatar', 'manakish_cheese', 'manakish_meat', 'pide']);
-fam('Mezze', ['hummus', 'mutabbal', 'labneh', 'foul_medames', 'fattoush', 'tabbouleh', 'falafel']);
-fam('Coffee', ['latte', 'cappuccino', 'flat_white', 'spanish_latte', 'iced_latte', 'caramel_macchiato', 'frappuccino', 'iced_capp', 'coffee_cream_sugar', 'americano', 'espresso', 'mocha', 'hot_chocolate', 'matcha_latte', 'cold_brew']);
-fam('Lassi and drinks', ['chai', 'chai_no_sugar', 'karak_chai', 'sugarcane_juice', 'sweet_lassi', 'salted_lassi', 'milkshake', 'smoothie', 'mint_lemonade', 'bubble_tea', 'iced_tea', 'cola']);
+fam('Mezze', ['hummus', 'mutabbal', 'labneh', 'foul_medames', 'fattoush', 'tabbouleh', 'falafel', 'mezze_platter']);
+fam('Coffee', ['latte', 'cappuccino', 'flat_white', 'spanish_latte', 'iced_latte', 'caramel_macchiato', 'frappuccino', 'iced_capp', 'coffee_cream_sugar', 'americano', 'espresso', 'mocha', 'hot_chocolate', 'matcha_latte', 'cold_brew', 'cortado', 'pour_over', 'iced_matcha', 'matcha_frappe']);
+fam('Lassi and drinks', ['chai', 'chai_no_sugar', 'karak_chai', 'sugarcane_juice', 'sweet_lassi', 'salted_lassi', 'milkshake', 'smoothie', 'mint_lemonade', 'bubble_tea', 'iced_tea', 'cola', 'mango_lassi', 'kashmiri_chai', 'mocktail', 'bubble_tea_large']);
+fam('Japanese', ['sashimi', 'nigiri', 'sushi_platter', 'udon', 'yakitori']);
+fam('Chinese and Thai', ['peking_duck', 'mapo_tofu', 'hotpot', 'khao_suey']);
+fam('Tawa offal', ['magaz_masala', 'brain_fry', 'gurda_kapura', 'takatak', 'testi_kebab']);
+fam('South Indian', ['masala_dosa', 'medu_vada']);
 export const family = d => (d?.fam ? DISHES.filter(x => x.fam === d.fam) : []);
 
 // "1½ katori (≈300 g)", "2 rotis". Containers show grams so people can check against a scale.

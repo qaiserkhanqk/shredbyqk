@@ -26,7 +26,7 @@ export const ISB5_PLACES = [
     I('Hyderabadi chicken handi (per person)', 'chicken_handi', { ...R, servings: 1.2 }),
     I('Handi gosht laziz (per person)', 'mutton_qorma', { ...R, servings: 1.2 }),
     I('Dall karahi', 'daal_makhani', R), I('Palak paneer', 'palak_paneer', R), I('Mix vegetable', 'mix_sabzi', R),
-    I('Brain masala', 'qeema', S), // TODO dish: maghaz masala
+    I('Brain masala', 'magaz_masala', S), // TODO dish: maghaz masala
     I('Tawa karahi qeema', 'qeema', { ...S, servings: 1.2 }), I('Lakshami tawa chicken', 'tawa_chicken', S),
     I('Mutton chops masala (4 pcs)', 'mutton_chops', { ...S, servings: 4 }),
     I('Naurattan biryani', 'chicken_biryani', R), I('Hyderabadi chicken biryani', 'chicken_biryani', R),
@@ -53,7 +53,7 @@ export const ISB5_PLACES = [
     I('Reshmi kabab (4)', 'reshmi_kebab', { ...S, servings: 1.5 }), I('Chicken boti (12)', 'chicken_boti', { ...S, servings: 2.4 }),
     I('Malai boti plate (12)', 'malai_boti', { ...S, servings: 1.6 }), I('Chicken tikka', 'chicken_tikka', S),
     I('Mutton champ plate (6)', 'mutton_chops', { ...S, servings: 6 }), I('Full chargha namkeen', 'chargha', { ...S, servings: 2 }),
-    I('Special taka tak (per plate)', 'kaleji', S), // TODO dish: taka tak (gurda kapura)
+    I('Special taka tak (per plate)', 'takatak', S), // TODO dish: taka tak (gurda kapura)
     I('Qeema fry (½ kg)', 'qeema', { ...S, servings: 2 }), I('Chicken tawa piece', 'tawa_chicken', S),
     I('Chicken handi (per person)', 'chicken_handi', { ...S, servings: 1.2 }), I('Chicken jalfrezi', 'chicken_jalfrezi', S),
     I('Sada roti', 'tandoori_roti'), I('Sada naan', 'naan'), I('Roghni naan', 'roghni_naan'), I('Garlic naan', 'garlic_naan'),
@@ -294,9 +294,9 @@ export const ISB5_PLACES = [
     I('Chicken chow mein topped with fries', 'chow_mein', { servings: 1.4 }), I('Fries', 'fries')], { check: true }),
 
   P('noors-kitchen-i8-isb5', "Noor's Kitchen", C, 'Pakeezah Market, I-8/4', W(730484), [
-    I('Masala dosa', 'crepe', { servings: 1.6 }), // TODO dish: masala dosa
+    I('Masala dosa', 'masala_dosa', { servings: 1.6 }), // TODO dish: masala dosa
     I('Chicken dosa', 'crepe', { servings: 1.8 }), I('Pizza dosa', 'crepe', { servings: 2 }),
-    I('Vada (2)', 'pakora', { servings: 1.0 }), // TODO dish: medu vada
+    I('Vada (2)', 'medu_vada', { servings: 1.0 }), // TODO dish: medu vada
     I('Idli (2) with sambar', 'daal_masoor', { servings: 1.0 }), // TODO dish: idli sambar
     I('Soup', 'hot_sour_soup')], { check: true }),
 
@@ -371,8 +371,8 @@ export const ISB5_PLACES = [
     I('Chicken karahi (full, serves 4)', 'chicken_karahi', { ...S, servings: 5.6 }), I('Mutton karahi (full, serves 4)', 'mutton_karahi', { ...S, servings: 5.6 }),
     I('Kebab karahi (beef)', 'seekh_kebab', { ...S, servings: 3 }), // TODO dish: seekh kebab karahi
     I('Qorma gosht (beef)', 'mutton_qorma', S), I('Kofta Afghani (beef)', 'aloo_gosht', S), // TODO dish: kofta curry
-    I('Takatak gurrda / kapoora', 'kaleji', S), // TODO dish: taka tak
-    I('Maghaz (per serving)', 'qeema', S), // TODO dish: maghaz masala
+    I('Takatak gurrda / kapoora', 'takatak', S), // TODO dish: taka tak
+    I('Maghaz (per serving)', 'magaz_masala', S), // TODO dish: maghaz masala
     I('Aubergine fry', 'mix_sabzi', S), I('Sabzi (spinach)', 'sarson_saag', R),
     I('Mantoo (beef dumplings)', 'dumplings', R), // TODO dish: mantu
     I('Aashak (vegetable dumplings)', 'dumplings', { ...R, servings: 0.9 }), // TODO dish: aushak
@@ -383,7 +383,7 @@ export const ISB5_PLACES = [
     I('Habibi special BBQ platter, half (serves 2: kabuli pulao, malai tikka, boti, batair, mutton ribs, seekh, chapli, fish tikka)', 'mixed_grill', { ...S, servings: 2.5 }),
     I('Habibi special mutton Shinwari karahi (half, serves 2)', 'mutton_karahi', { ...S, servings: 2.8 }),
     I('Mutton Shinwari tikka (half kg)', 'lamb_tikka', { ...S, servings: 1.8 }), I('Malai tikka', 'malai_boti', S),
-    I('Chicken makhni handi (per person)', 'butter_chicken', { ...S, servings: 1.2 }), I('Taka tak', 'kaleji', S), // TODO dish: taka tak
+    I('Chicken makhni handi (per person)', 'butter_chicken', { ...S, servings: 1.2 }), I('Taka tak', 'takatak', S), // TODO dish: taka tak
     I('Kabuli pulao (full)', 'kabuli_pulao', { ...R, servings: 1.6 }), I('Shinwari mutton dum pukht (per plate)', 'dampukht', { ...S, servings: 1.3 }),
     I('Chicken karahi makhni (half, serves 2)', 'butter_chicken', { ...S, servings: 2.6 }),
     I('Mutton karahi makhni (half, serves 2)', 'mutton_karahi', { ...S, servings: 3 }), I('Daal karahi makhni', 'daal_makhani', S),
@@ -409,9 +409,9 @@ export const ISB5_PLACES = [
     I('Chicken Hyderabadi', 'chicken_handi', R), I('Chicken ginger', 'chicken_karahi', { ...S, servings: 1.2 }),
     I('Murgh Kashmiri', 'chicken_qorma', R), I('Tawa chicken', 'tawa_chicken', S), I('Chicken jalfrezi', 'chicken_jalfrezi', R),
     I('Murgh makhan', 'butter_chicken', R), I('Chicken steam roast (quarter)', 'roast_chicken', { servings: 0.5 }),
-    I('Mutton handi (per person)', 'mutton_qorma', { ...S, servings: 1.2 }), I('Mutton brain masala', 'qeema', S), // TODO dish: maghaz masala
+    I('Mutton handi (per person)', 'mutton_qorma', { ...S, servings: 1.2 }), I('Mutton brain masala', 'magaz_masala', S), // TODO dish: maghaz masala
     I('Mutton Mughlai masala', 'mutton_qorma', S), I('Mutton makhni', 'mutton_karahi', { ...S, servings: 1.2 }),
-    I('Tandoori special takatak', 'kaleji', S), // TODO dish: taka tak
+    I('Tandoori special takatak', 'takatak', S), // TODO dish: taka tak
     I('Reshmi kabab (plate)', 'reshmi_kebab', S), I('Qalmi tikka (2)', 'chicken_tikka', { ...S, servings: 2 }),
     I('Tandoori chargha (full)', 'chargha', { ...S, servings: 2 }), I('Sher Khan BBQ platter (per person)', 'mixed_grill', { ...S, servings: 0.9 }),
     I('Palak paneer', 'palak_paneer', R)], { extends: 'isb-tandoori' }),
@@ -435,12 +435,12 @@ export const ISB5_PLACES = [
     I('Tikka boti (seekh)', 'chicken_boti', S), I('Reshmi seekh (plate)', 'reshmi_kebab', S)], { extends: 'isb-des-pardes', check: true }),
 
   P('cheema-chattha-full-isb5', 'Cheema & Chattha', C, 'F-11/2', BP('halwa-puri-in-islamabad'), [
-    I('Nalli nihari', 'nihari', { ...S, servings: 1.3 }), I('Brain masala', 'qeema', S), // TODO dish: maghaz masala
+    I('Nalli nihari', 'nihari', { ...S, servings: 1.3 }), I('Brain masala', 'magaz_masala', S), // TODO dish: maghaz masala
     I('Channay', 'cholay', S), I('Paratha', 'paratha', S), I('Lassi', 'sweet_lassi')], { extends: 'cheema-chattha', check: true }),
 
   P('chattas-full-isb5', "Chatta's", C, 'Tariq Market, F-10/2', W(4093978), [
     I('Beef nihari', 'nihari', { ...S, servings: 1.2 }), I('Desi paratha', 'paratha', S), I('Channa', 'cholay', S),
-    I('Omelette', 'omelette'), I('Brain masala', 'qeema', S), // TODO dish: maghaz masala
+    I('Omelette', 'omelette'), I('Brain masala', 'magaz_masala', S), // TODO dish: maghaz masala
     I('Thali (per person)', 'daal_makhani', { ...S, servings: 2.5 }), // TODO dish: desi thali
     I('Lassi', 'sweet_lassi')], { extends: 'chattas', check: true }),
 
