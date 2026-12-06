@@ -61,7 +61,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
 
   // Settings
   await p.evaluate(() => document.querySelector('.tabs [data-tab=me]')?.click()); await p.waitForTimeout(500);
-  check('Me: "Also working on" lists the six extras, with the picked ones on', (await p.evaluate(() => document.querySelectorAll('#pAlso .mchip').length)) === 6 && (await p.evaluate(() => [...document.querySelectorAll('#pAlso .mchip.on')].map(x => x.dataset.id).join())) === 'mind,rehab');
+  check('Me: "Also working on" lists the seven extras (incl. Train for a sport), with the picked ones on', (await p.evaluate(() => document.querySelectorAll('#pAlso .mchip').length)) === 7 && (await p.evaluate(() => [...document.querySelectorAll('#pAlso .mchip.on')].map(x => x.dataset.id).join())) === 'mind,rehab');
   check('Me: the joint-friendly switch shows for this client and is on', await p.evaluate(() => !document.querySelector('#pLowImpactWrap').hidden && document.querySelector('#pLowImpact').checked));
   check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await b.close();
