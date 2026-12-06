@@ -283,11 +283,12 @@ $('#exLibTile').onclick = () => { document.body.classList.add('ex-open'); tab('t
 function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial').textContent = n ? n[0].toUpperCase() : 'Me'; $('#meBtn').classList.toggle('named', !!n); } // a small "Me" under the initial (UX sweep #16)
 // Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
 const hubOf = id => ['train', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
-  : ['longevity', 'fitage', 'vitals', 'skin', 'cycle'].includes(id) ? 'longevity'
+  : id === 'cycle' ? 'cycle' // its own tab for women who track periods (QK, 2026-12-06)
+  : ['longevity', 'fitage', 'vitals', 'skin'].includes(id) ? 'longevity'
   : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
 // Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
 let cameFrom = null;
-const HUB_NAME = { today: 'Home', train: 'Training', food: 'Nutrition', longevity: 'Longevity', brain: 'Mind', progress: 'Me' };
+const HUB_NAME = { today: 'Home', train: 'Training', food: 'Nutrition', longevity: 'Longevity', cycle: 'Cycle', brain: 'Mind', progress: 'Me' };
 function setBacks(id, from) {
   for (const b of $$(`#${id} > .back[data-back]`)) {
     const to = from && hubOf(from) !== hubOf(id) ? from : b.dataset.back; // within one tab, back means that tab
@@ -303,7 +304,7 @@ function tab(id) {
   // Each part of the app glows in its own colour (css: body[data-sec]).
   document.body.dataset.sec = ['train', 'lab', 'combine', 'gait', 'scan', 'rehab', 'vitals'].includes(id) ? 'lab'
     : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'neuro' : id === 'food' ? 'food' : id === 'cycle' ? 'cycle' : 'genes';
-  // Five tabs: each screen lights the tab it belongs to (Me belongs to Home).
+  // Five tabs (six with Cycle for women who track periods): each screen lights the tab it belongs to (Me belongs to Home).
   const tabFor = hubOf(id);
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
   if (id === 'today') renderToday();
@@ -4763,7 +4764,7 @@ function applyCycleFlag() {
   if (man && readFlags().cycleTracking) setFlag('cycleTracking', false);
   $('#profileCycle').closest('label').hidden = man;
   $('#profileCycle').disabled = minor; $('#profileCycleNote').hidden = !minor; $('#profileCycleNote').textContent = minor ? ABOUT_NOTES.under18 : '';
-  const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ $('#cycleTabBtn').hidden = true; if ($('#lgCycle')) $('#lgCycle').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = false; /* in Longevity and on Home, not a tab */ $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
+  const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ $('#cycleTabBtn').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = true; /* its own tab (QK, 2026-12-06), plus the Home card */ if (!on && $('#cycle').classList.contains('on')) tab('today'); $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
 $('#flagCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 $('#profileCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 

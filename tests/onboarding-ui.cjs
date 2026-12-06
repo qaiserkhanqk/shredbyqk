@@ -36,7 +36,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       check('man: asked his age (for calories) but never the period question', await visible(p, '#aboutAge') && !(await visible(p, '#aboutPeriods')));
       await finish(p);
       const f = await flags(p);
-      check('man: lands on Today, with no cycle card and no cycle tile', (await screenOn(p)) === 'today' && !(await visible(p, '#homeCycle')) && (await p.$eval('#lgCycle', e => e.hidden)) && f.cycleTracking !== true, JSON.stringify(f));
+      check('man: lands on Today, with no cycle card and no cycle tile', (await screenOn(p)) === 'today' && !(await visible(p, '#homeCycle')) && !(await p.isVisible('.tabs [data-tab=cycle]')) && f.cycleTracking !== true, JSON.stringify(f));
       await p.reload(); await p.waitForTimeout(400);
       check('second launch: the questions are not asked again (returning users skip the sign-up)', !(await visible(p, '#aboutYou')) && !(await visible(p, '#welcome')));
       await c.close();
@@ -49,10 +49,10 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       check('…then asked whether she would like to track her periods', await visible(p, '#aboutPeriods') && /track your periods/i.test(await p.textContent('#aboutPeriods')));
       await pick(p, 'periods', 'yes');
       await finish(p, 900);
-      check('yes: she goes straight to her cycle screen; Longevity lights up, and Home and Longevity link to her cycle', (await screenOn(p)) === 'cycle' && await p.$eval('.tabs [data-tab=longevity]', b => b.classList.contains('on')) && !(await p.$eval('#homeCycle', e => e.hidden)) && !(await p.$eval('#lgCycle', e => e.hidden)));
+      check('yes: she goes straight to her cycle screen; the Cycle tab lights up, and Home links to her cycle', (await screenOn(p)) === 'cycle' && await p.$eval('.tabs [data-tab=cycle]', b => b.classList.contains('on')) && !(await p.$eval('#homeCycle', e => e.hidden)));
       const tops = await p.$$eval('.tabs nav button:not([hidden])', bs => bs.map(x => Math.round(x.getBoundingClientRect().top)));
-      check('…and the bottom bar stays on one row with five tabs (found in a screenshot)', tops.length === 5 && new Set(tops).size === 1, JSON.stringify(tops));
-      check('…and the cycle screen has a back link (it lives in Longevity, not in its own tab)', await visible(p, '#cycle .back'));
+      check('…and the bottom bar stays on one row with six tabs, Cycle included', tops.length === 6 && new Set(tops).size === 1, JSON.stringify(tops));
+      check('…and the cycle screen needs no back link (it is a tab)', !(await visible(p, '#cycle .back')));
       const hello = await p.textContent('#cyZaraHello').catch(() => '');
       check('Zara introduces herself on screen as her cycle companion (not clinical)', /Zara/.test(hello) && /companion/i.test(hello) && !/clinic/i.test(hello), hello);
       check('…and the consent terms are still there, unchanged', await visible(p, '#cyAgree') && /not clinically validated/i.test(await p.textContent('#cyConsent')));

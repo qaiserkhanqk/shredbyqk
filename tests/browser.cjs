@@ -53,7 +53,6 @@ async function finishSignUp(p, { tap = 'click' } = {}) {
 }
 async function openCycle(p, { tap = 'click' } = {}) {
   await finishSignUp(p, { tap });
-  if (await p.isVisible('.tabs [data-tab=cycle]').catch(() => false)) await p[tap]('.tabs [data-tab=cycle]');
-  else { await p[tap]('.tabs [data-tab=longevity]'); await p[tap]('#lgCycle'); } // the cycle lives in Longevity (no All tools page since 2026-12-04)
+  await p[tap]('.tabs [data-tab=cycle]'); // its own tab for women who track periods (QK, 2026-12-06)
 }
 module.exports = { launch, chosen, NAMES, finishSignUp, openCycle };

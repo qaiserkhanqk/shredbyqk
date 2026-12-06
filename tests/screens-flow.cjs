@@ -36,7 +36,7 @@ fs.mkdirSync(OUT, { recursive: true });
       await p.fill('#cyZaraLast', day(-5)); await p.fill('#cyZaraBefore', day(-33)); await tap(p, '[data-act=zaraFirstSave]'); await p.waitForTimeout(800);
       await p.evaluate(() => window.scrollTo(0, 0)); await shot(p, '02-cycle-home');
       await go(p, 'today'); await shot(p, '03-home-woman');
-      await go(p, 'longevity'); await shot(p, '04-longevity-woman');
+      await go(p, 'cycle'); await shot(p, '04-cycle-tab');
       await c.close();
     }
     if (!ONLY || ONLY === 'rehab') { // Knee rehab
