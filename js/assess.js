@@ -20,7 +20,7 @@ export const errorFor = (test, method = 'camera') => {
   return m[test] ?? m.default;
 };
 // Tests measured in degrees. Counts, distances and times have no angle error band.
-export const ANGLE_TESTS = ['shoulderFlexion', 'shoulderAbduction', 'trunkFlexion', 'trunkExtension', 'kneeFlexion', 'kneeExtension', 'ankleDorsiflexion', 'landingFPPA'];
+export const ANGLE_TESTS = ['shoulderER', 'shoulderIR', 'wristFlexion', 'wristExtension', 'shoulderFlexion', 'shoulderAbduction', 'trunkFlexion', 'trunkExtension', 'kneeFlexion', 'kneeExtension', 'ankleDorsiflexion', 'landingFPPA'];
 /** Error band for a progress check, in the test's own units: degrees for angle tests, 0 for everything else. */
 export const errorBand = (test, method = 'camera') => (ANGLE_TESTS.includes(test) ? errorFor(test, method) : 0);
 /**
