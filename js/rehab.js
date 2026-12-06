@@ -1503,6 +1503,8 @@ const sha256 = async text => hex(await globalThis.crypto.subtle.digest('SHA-256'
 
 export async function clinicianSetup({ name, role, pin }) {
   if (!name || !String(name).trim()) throw new Error('Enter the clinician\'s name.');
+  // No licence number is taken: the app can't verify one, and a number on the report would make it look verified
+  // (comparison doc gap #3). Checking a licence against the DHA/DOH/MOHAP register needs a person and a clinician account.
   if (!/^\d{4,8}$/.test(String(pin))) throw new Error('The PIN must be 4 to 8 digits.');
   const salt = hex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
   return { name: String(name).trim(), role: role || 'Physiotherapist', salt, pinHash: await sha256(`${salt}:${pin}`), fails: 0, lockedUntil: 0 };
@@ -1517,7 +1519,12 @@ export async function verifyPin(rec, pin, now = Date.now()) {
   return { ok: false, triesLeft: LOCK_AFTER - rec.fails };
 }
 
-const logBy = (p, who, text, now) => (p.notes ||= []).push({ at: now, by: who.name, text: `${who.name} (${who.role}): ${text}` });
+// Every clinician action is logged under their name. The first time a clinician acts on a programme, the name and
+// profession they entered are kept on it, marked unverified, so the report and the shared record list who acted.
+const logBy = (p, who, text, now) => {
+  if (!(p.clinicians ||= {})[who.name]) p.clinicians[who.name] = { role: who.role || null, verified: false, firstAt: now };
+  return (p.notes ||= []).push({ at: now, by: who.name, text: `${who.name} (${who.role}): ${text}` });
+};
 
 const RESTRICTIONS_FIRST = 'Enter the surgeon\'s restrictions first (weight-bearing, brace or sling, range limits). Add a note that starts with "Restrictions:" and lists them, or "Restrictions: none".';
 const RESTRICTION_NOTE = /^\s*restrictions?\s*[:\-–]\s*(.+)$/is;
@@ -1709,6 +1716,9 @@ const TEST_NAMES = { kneeFlexion: ['Knee bend', '°', true], kneeExtension: ['Kn
   hop: ['Single-leg hop', ' cm', true], landingFPPA: ['Landing knee drift', '°', false] };
 
 /** Everything a physio needs on one page, from the patient's own records. */
+/** "Dr A, Physiotherapist (entered in clinician mode, not verified by the app)" */
+export const clinicianWords = x => `${x.name}${x.role ? `, ${x.role}` : ''} (entered in clinician mode${x.verified ? '' : ', not verified by the app'})`;
+
 export function reportData(p, profile = {}, now = Date.now()) {
   const c = COND[p.cond], inj = p.injured, other = inj === 'L' ? 'R' : inj === 'R' ? 'L' : null;
   const measurements = [];
@@ -1747,6 +1757,7 @@ export function reportData(p, profile = {}, now = Date.now()) {
     groc: (p.groc || []).length ? p.groc[p.groc.length - 1].value : null,
     accuracy: (p.validation || []).length >= AGREEMENT_MIN_PAIRS ? agreement(p.validation) : null,
     outcomes: outcomeSummary(p.outcomes || []),
+    clinicians: Object.entries(p.clinicians || {}).map(([name, x]) => ({ name, ...x })),
   };
 }
 
@@ -1777,6 +1788,7 @@ export function reportText(d) {
   if (d.signOffs?.length) { L.push('', 'Ticked in clinician mode (not verified by the app):'); d.signOffs.forEach(x => L.push(`- ${x.label}: "${x.by}", ${d8(x.at)}`)); }
   if (d.painDays.length) L.push('', `Pain during exercise, last ${d.painDays.length} session days: ${d.painDays.map(x => x.during).join(', ')} · flare-ups so far: ${d.flareUps}`);
   if (d.psfs) L.push(`Daily activities (0–10): ${d.psfs.first} → ${d.psfs.latest}${d.psfs.activities.length ? ` (${d.psfs.activities.join(', ')})` : ''}`);
+  if (d.clinicians?.length) { L.push('', 'Clinicians who used clinician mode:'); d.clinicians.forEach(x => L.push(`- ${clinicianWords(x)}`)); }
   if (d.outcomes?.length) { L.push('', 'Outcome questionnaires (total scores, first → latest):'); d.outcomes.forEach(t => L.push(`- ${t.name}: ${trendWords(t)}${t.latestBy === 'clinician' ? ' · latest entered in clinician mode' : ' · entered by the patient'}`)); }
   if (d.sane) L.push(`Patient rating, % of normal (SANE): ${d.sane.first} → ${d.sane.latest}`);
   if (d.groc != null) L.push(`Compared with the start (patient's rating): ${grocLabel(d.groc).toLowerCase()}`);

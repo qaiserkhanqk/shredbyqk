@@ -23,13 +23,14 @@ import { analyseSingleLegSquat } from './kneetest.js';
 import { BarTracker, estimate1RM, velocityZone } from './vbt.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps } from './measure.js';
 import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
-import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading } from './rehab.js';
+import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading, clinicianWords } from './rehab.js';
 import { rehabReminders, reminderDue, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
+import { setShare, rehabRecord, recordCsv, exportName, programmeId } from './rehab-share.js';
 import { OUTCOME_MEASURES, measuresFor, recordOutcome, outcomeTrend, trendWords, LICENCE_NOTE } from './outcomes.js';
 import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
   screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
 import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
-import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand } from './assess.js';
+import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand, agreementCsv } from './assess.js';
 import { ROM_TESTS, runRomTest } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { initHealthUI, bandToday, bandHTML, askWorkoutTypes } from './health-ui.js';
@@ -2480,7 +2481,7 @@ if (cloud) {
   $('#clSend').onclick = async () => { const e = $('#clEmail').value.trim(); if (!e) return; try { await cloud.sendCode(e); $('#clStep2').hidden = false; toast('Code sent. Check your email.'); } catch (err) { toast(err.message); } };
   $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
-    try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); (S.cloud ||= {}).coach = name; persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
+    try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); (S.cloud ||= {}).coach = name; if (S.rehab?.active?.share?.on) setShare(S.rehab.active, false); persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
   $('#clOut').onclick = () => { cloud.signOut(); S.cloud = {}; persist(); renderCoachLink(); };
@@ -3806,6 +3807,8 @@ function renderRehabDashboard() {
     <div class="card stack"><div class="card-head" style="margin:0"><div><span class="eyebrow">Daily activities</span><div class="num" style="font-size:1.8rem;margin-top:4px">${psfsSeries.length ? psfsSeries[psfsSeries.length - 1] + '/10' : '–'}</div></div><button type="button" class="ghost" id="rerate">Re-rate</button></div>
       ${psfsSeries.length >= 2 ? lineChart(psfsSeries, { min: 0, max: 10, labels: p.psfs.map(x => fmtDate(x.at)) }) : '<span class="muted small">Your weekly check-in re-rates these, so you can see progress.</span>'}
       ${painSeries.length >= 2 ? `<span class="eyebrow">Pain during exercise (worst each day)</span>${lineChart(painSeries, { min: 0, max: 10, labels: painSeries.map((_, i) => String(i + 1)) })}` : ''}</div>
+    <div class="card" id="shareCard"><div class="card-head" style="margin:0"><div><span class="eyebrow">Your physio's view</span><br><span class="small">${p.share?.on ? `Shared with your coach or physio since ${fmtDate(p.share.since ?? p.share.at)}` : 'Not shared'}</span></div><button type="button" class="ghost" id="shareBtn">${p.share?.on ? 'Change' : 'Share'}</button></div>
+      <span class="muted small">${p.share?.on ? (cloud?.signedIn && S.cloud?.coach ? 'Updates each time the app syncs.' : 'Sign in and join your coach in Settings, so it can reach them.') : 'Lets the coach or physio you joined see this programme between visits.'}</span></div>
     <div class="card" id="remindCard"><div class="card-head" style="margin:0"><div><span class="eyebrow">Reminders</span><br><span class="small">${p.paused ? 'Off while the programme is paused' : esc(p.remind?.on ? remindWords(p.remind) : 'Off')}</span></div><button type="button" class="ghost" id="remindBtn"${p.paused ? ' disabled' : ''}>${p.remind?.on ? 'Change' : 'Set up'}</button></div>
       <span class="muted small">On session days, the morning after, and when the weekly check-in is due. The lock screen only says "Rehab".</span></div>
     <details class="card"><summary>Programme log (${(p.notes || []).length})</summary><div class="notes">${[...(p.notes || [])].reverse().map(n => `<div class="note-row"><small>${fmtDate(n.at)}</small><span class="small">${esc(n.text)}</span></div>`).join('') || '<span class="muted small">Nothing logged yet.</span>'}</div></details>
@@ -3833,7 +3836,19 @@ function renderRehabDashboard() {
   $$('#rehabActive [data-outcome]').forEach(b => b.onclick = () => openOutcome(b.dataset.outcome));
   $$('#rehabActive [data-enter]').forEach(b => b.onclick = () => openReading(b.dataset.enter));
   $('#remindBtn').onclick = openRemind;
+  $('#shareBtn').onclick = openShare;
   syncRehabReminders();
+}
+
+// Share with the physio (gap #6, js/rehab-share.js). Consent is asked here, in words, and logged.
+function openShare() {
+  const p = plan(), on = !!p.share?.on;
+  openSheet(`<div><span class="eyebrow">Your physio's view</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${on ? 'Stop sharing?' : 'Share this programme?'}</h2>
+    <p class="muted small" style="margin:6px 0 0">${on ? 'Your coach or physio will no longer see it. The copy on the server is deleted the next time the app syncs. Your programme stays on this phone.'
+      : 'The coach or physio you joined in Settings will see this programme: your injury, phase, every measurement and how it was taken, check-ins, pain ratings, questionnaire scores, warning-sign pauses and the programme log. It is stored on the app\'s server, and only they and you can read it. You can stop at any time.'}</p></div>
+    <div class="btn-row"><button class="ghost" type="button" id="shNo">${on ? 'Keep sharing' : 'Not now'}</button><button class="${on ? 'stop' : 'cta'}" type="button" id="shYes">${on ? 'Stop sharing' : 'I agree, share it'}</button></div>`);
+  $('#shNo').onclick = closeSheet;
+  $('#shYes').onclick = () => { setShare(p, !on); if (on) (S.rehab.unshare ||= []).push(programmeId(p)); persist(); closeSheet(); renderRehab(); toast(on ? 'Sharing stopped' : 'Shared with your coach or physio'); if (cloud?.signedIn) syncNow(); };
 }
 
 const METHOD_LABEL = { camera: 'camera', sensor: 'phone on limb', clinician: 'clinician goniometer', entered: 'entered by you' };
@@ -4092,7 +4107,7 @@ function openClinician() {
       try {
         const r = await clinicianSetup({ name: $('#cName').value, role: $('#cRole').value, pin: $('#cPin').value });
         S.rehab.clinician = r;
-        if (plan()) note(plan(), `Clinician access set up under the name ${r.name} (${r.role}).`);
+        if (plan()) note(plan(), `Clinician access set up: ${clinicianWords(r)}.`);
         persist(); openClinicianPanel(r);
       } catch (e) { $('#cMsg').textContent = e.message; }
     };
@@ -4134,7 +4149,7 @@ function openClinicianPanel(rec, msg = '') {
     ${degTests.length ? `<div class="cl-block"><b class="small">Compare with your goniometer</b><span class="muted small">Measure the same movement straight after the app did, and enter your reading, to compare the two for this patient.</span>
       <select id="clValT" aria-label="App measurement">${degTests.map(({ t, i }) => `<option value="${i}">${esc(ROM_TESTS[t.test]?.name || t.test)}${t.side ? ` (${sideWord(t.side)})` : ''}: ${t.value ?? `L ${t.L} · R ${t.R}`}° · ${t.method === 'sensor' ? 'phone' : 'camera'} · ${fmtDate(t.at)}</option>`).join('')}</select>
       ${choice('clValS', 'Side (for two-sided results)', [['', 'As recorded'], ['L', 'Left'], ['R', 'Right']], '')}
-      <label class="field">Goniometer reading (°)<input id="clValRef" type="number" inputmode="decimal" step="1"></label><button class="ghost" type="button" id="clValSave">Save pair</button>
+      <label class="field">Goniometer reading (°)<input id="clValRef" type="number" inputmode="decimal" step="1"></label><button class="ghost" type="button" id="clValSave">Save pair</button>${(p.validation || []).length ? '<button class="ghost" type="button" id="clValCsv">Export the pairs (CSV) for the accuracy study</button>' : ''}
       ${study.n >= AGREEMENT_MIN_PAIRS ? `<span class="small">Pairs for this patient: ${study.n}. Average difference ${study.bias}° (app minus goniometer); 95% of differences between ${study.loaLow}° and ${study.loaHigh}°; average difference ignoring direction ${study.mae}°. A small number of readings: this is not a test of the app's accuracy.</span>` : study.n ? `<span class="small">Pairs for this patient: ${study.n}. A summary appears after ${AGREEMENT_MIN_PAIRS} pairs.</span>` : ''}</div>` : ''}
     ${measuresFor(c.area).length ? `<div class="cl-block"><b class="small">Questionnaire score (from your licensed form)</b><select id="clOm" aria-label="Questionnaire">${measuresFor(c.area).map(id => `<option value="${id}">${esc(OUTCOME_MEASURES[id].name)} · ${OUTCOME_MEASURES[id].min}–${OUTCOME_MEASURES[id].max}</option>`).join('')}</select>
       <label class="field">Total score<input id="clOmVal" type="number" inputmode="decimal"></label><button class="ghost" type="button" id="clOmSave">Save score</button></div>` : ''}
@@ -4151,6 +4166,7 @@ function openClinicianPanel(rec, msg = '') {
   $('#clDoseSave').onclick = () => act({ type: 'dose', doseLevel: choiceOf('clDose'), painLimit: +$('#clLimit').value }, 'Dose saved.');
   $('#clApprSave').onclick = () => act({ type: 'requireApproval', on: choiceOf('clAppr') === '1' }, 'Saved.');
   $('#clNoteSave').onclick = () => act({ type: 'note', text: $('#clNote').value }, 'Note added.');
+  $('#clValCsv') && ($('#clValCsv').onclick = () => saveFile(`shred-accuracy-pairs-${new Date().toISOString().slice(0, 10)}.csv`, agreementCsv(p.validation), 'text/csv'));
   $('#clRomSave') && ($('#clRomSave').onclick = () => act({ type: 'rom', test: $('#clRomT').value, name: ROM_TESTS[$('#clRomT').value]?.name, side: $('#clRomS').value, value: $('#clRomV').value }, 'Angle saved.'));
   $('#clOmSave') && ($('#clOmSave').onclick = () => act({ type: 'outcome', id: $('#clOm').value, value: $('#clOmVal').value }, 'Score saved.'));
   $('#clDynSave').onclick = () => act({ type: 'dynamometer', group: $('#clDynG').value, L: $('#clDynL').value, R: $('#clDynR').value }, 'Dynamometer reading saved.');
@@ -4174,6 +4190,7 @@ function reportHtml(d) {
     ${d.measurements.length ? `<h4>Measurements</h4><table class="rp"><tr><th>Test</th><th>First</th><th>Latest</th><th>Other side</th><th>Approx. % of other side</th><th>Method</th></tr>${d.measurements.map(m => `<tr><td>${esc(m.name)}${m.side ? ` (${sideWord(m.side)})` : ''}</td><td>${m.first}${esc(m.unit)}</td><td>${m.latest}${esc(m.unit)}${m.change ? `<br><small>${m.change.real ? 'bigger than the app\'s working margin' : `within the app\'s working margin (±${m.change.band}°)`}</small>` : ''}</td><td>${m.other ?? '–'}${m.other != null ? esc(m.unit) : ''}</td><td>${m.lsi != null ? m.lsi + '%' : '–'}</td><td>${(m.methods || ['camera']).map(x => (x === 'sensor' ? 'phone on limb' : 'camera')).join(' + ')}</td></tr>`).join('')}</table>` : ''}
     ${d.strength?.length ? `<h4>Strength</h4><table class="rp"><tr><th>Check</th><th>Left</th><th>Right</th><th>Side to side</th><th>Source</th></tr>${d.strength.map(x => `<tr><td>${esc(x.name)}</td><td>${x.latest.L ?? '–'} ${esc(x.unit)}</td><td>${x.latest.R ?? '–'} ${esc(x.unit)}</td><td>${x.lsi != null ? `${sideWord(x.weaker)} side ${x.lsi}% of the other` : '–'}</td><td>${x.method === 'dynamometer' ? 'clinician mode' : 'patient'}</td></tr>`).join('')}</table>` : ''}
     ${d.sane || d.groc != null ? `<h4>Patient's own rating</h4><p>${d.sane ? `${d.sane.first}% → ${d.sane.latest}% of normal (SANE)` : ''}${d.groc != null ? `${d.sane ? ' · ' : ''}compared with the start: ${esc(grocLabel(d.groc).toLowerCase())}` : ''}</p>` : ''}
+    ${d.clinicians?.length ? `<h4>Clinicians who used clinician mode</h4><ul class="findings">${d.clinicians.map(x => `<li class="small">${esc(clinicianWords(x))}</li>`).join('')}</ul>` : ''}
     ${d.outcomes?.length ? `<h4>Outcome questionnaires (total scores)</h4><table class="rp"><tr><th>Measure</th><th>First → latest</th><th>Latest entered by</th></tr>${d.outcomes.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(trendWords(t))}</td><td>${t.latestBy === 'clinician' ? 'clinician mode' : 'patient'}</td></tr>`).join('')}</table>` : ''}
     ${d.accuracy?.n ? `<h4>App vs goniometer (this patient)</h4><p>${d.accuracy.n} readings · average difference ${d.accuracy.bias}° · 95% of differences between ${d.accuracy.loaLow}° and ${d.accuracy.loaHigh}°. Readings on one person only; not a test of the app's accuracy.</p>` : ''}
     ${d.painDays.length ? `<h4>Pain during exercise, last ${d.painDays.length} session days</h4><p>${d.painDays.map(x => x.during).join(' · ')} (0–10) · flare-ups so far: ${d.flareUps}</p>` : ''}
@@ -4181,13 +4198,25 @@ function reportHtml(d) {
     ${d.notes.length ? `<h4>Programme log</h4><ul>${d.notes.map(n => `<li>${rpDate(n.at)}: ${esc(n.text)}</li>`).join('')}</ul>` : ''}
     <p class="small muted">${esc(REPORT_DISCLAIMER)}</p></div>`;
 }
+// Save a text file: the share sheet where it can take files (iPhone), else a download.
+async function saveFile(name, text, type) {
+  const file = typeof File === 'function' ? new File([text], name, { type }) : null;
+  try { if (file && navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: name }); } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
 function openReport() {
   const d = reportData(plan(), S.profile), text = reportText(d), html = reportHtml(d);
   $('#reportPrint').innerHTML = html;
   openSheet(`<div><span class="eyebrow">Share with your physio</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Progress report</h2>
     <p class="muted small" style="margin:6px 0 0">Send it before a visit, or show it on your phone. It holds your name, injury and results, so only share it with people you choose.</p></div>
     <div class="report-preview">${html}</div>
-    <div class="btn-row"><button class="cta" type="button" id="rpShare">Share as text</button><button class="ghost" type="button" id="rpPrint">Print or save as PDF</button></div><p class="note" id="rpMsg"></p>`);
+    <div class="btn-row"><button class="cta" type="button" id="rpShare">Share as text</button><button class="ghost" type="button" id="rpPrint">Print or save as PDF</button></div>
+    <div class="btn-row"><button class="ghost" type="button" id="rpCsv">Export data (CSV)</button><button class="ghost" type="button" id="rpJson">Export everything (JSON)</button></div>
+    <p class="muted small" style="margin:0">For your physio's own system: every measurement, check-in, score and log entry, with how and by whom it was recorded.</p><p class="note" id="rpMsg"></p>`);
+  $('#rpCsv').onclick = () => { const r = rehabRecord(plan(), S.profile); saveFile(exportName(r, 'csv'), recordCsv(r), 'text/csv'); };
+  $('#rpJson').onclick = () => { const r = rehabRecord(plan(), S.profile); saveFile(exportName(r, 'json'), JSON.stringify(r, null, 2), 'application/json'); };
   $('#rpShare').onclick = async () => {
     try {
       if (navigator.share) await navigator.share({ title: 'Rehab progress report', text });
@@ -4854,7 +4883,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab() };
+window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab() };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */
