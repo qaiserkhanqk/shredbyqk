@@ -491,3 +491,69 @@ drop policy if exists "own rehab" on public.rehab_records;
 create policy "own rehab" on public.rehab_records for all using (client_id = auth.uid()) with check (client_id = auth.uid());
 drop policy if exists "coach reads shared rehab" on public.rehab_records;
 create policy "coach reads shared rehab" on public.rehab_records for select using (shared_with = auth.uid() and public.is_my_client(client_id));
+
+-- 2026-12-06: shared menus (js/menushare.js).
+-- menu_submissions: a client photographs a menu; the app reads the items and ties each to a dish model; it waits here for
+-- their coach. The client can add and read their own; only their coach can approve or turn one down.
+-- shared_places: menus every user sees in search. Written only through share_menu() by a coach: an approved photo menu
+-- ("Approved by QK"), or the restaurant's own numbers ("Verified by the restaurant", verified = { by, source, at }).
+-- Restaurant menus aren't private, so anyone (even before signing in) can read them.
+create table if not exists public.menu_submissions (
+  id text primary key check (char_length(id) between 1 and 40),
+  client_id uuid not null references public.profiles (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  city text check (char_length(city) <= 40),
+  items jsonb not null check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) between 1 and 150),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  note text check (char_length(note) <= 300),
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz
+);
+alter table public.menu_submissions enable row level security;
+create index if not exists menu_submissions_client on public.menu_submissions (client_id, created_at desc);
+drop policy if exists "client sends menus" on public.menu_submissions;
+create policy "client sends menus" on public.menu_submissions for insert with check (client_id = auth.uid() and status = 'pending' and reviewed_at is null);
+drop policy if exists "client reads own menus" on public.menu_submissions;
+create policy "client reads own menus" on public.menu_submissions for select using (client_id = auth.uid());
+drop policy if exists "coach reads client menus" on public.menu_submissions;
+create policy "coach reads client menus" on public.menu_submissions for select using (public.is_my_client(client_id));
+drop policy if exists "coach reviews menus" on public.menu_submissions;
+create policy "coach reviews menus" on public.menu_submissions for update using (public.is_my_client(client_id)) with check (public.is_my_client(client_id));
+revoke update on public.menu_submissions from authenticated;
+grant update (status, note, reviewed_at) on public.menu_submissions to authenticated;
+
+create table if not exists public.shared_places (
+  id bigint generated always as identity primary key,
+  name text not null check (char_length(name) between 1 and 80),
+  city text not null default '' check (char_length(city) <= 40),
+  area text check (char_length(area) <= 60),
+  items jsonb not null check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) between 1 and 150),
+  verified jsonb check (verified is null or jsonb_typeof(verified) = 'object'),
+  approved_by uuid references public.profiles (id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists shared_places_key on public.shared_places (lower(name), lower(city));
+create index if not exists shared_places_updated on public.shared_places (updated_at);
+alter table public.shared_places enable row level security;
+drop policy if exists "anyone reads shared places" on public.shared_places;
+create policy "anyone reads shared places" on public.shared_places for select using (true);
+grant select on public.shared_places to anon, authenticated;
+
+create or replace function public.share_menu(sub_id text, place jsonb, verified jsonb default null) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare rid bigint;
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and role = 'coach') then raise exception 'coaches only'; end if;
+  if sub_id is not null and not exists (select 1 from public.menu_submissions s where s.id = sub_id and public.is_my_client(s.client_id)) then raise exception 'not your client'; end if;
+  if coalesce(trim(place->>'name'), '') = '' or jsonb_typeof(place->'items') is distinct from 'array' or jsonb_array_length(place->'items') not between 1 and 150 then raise exception 'bad menu'; end if;
+  if verified is not null and jsonb_typeof(verified) <> 'object' then raise exception 'bad verified'; end if;
+  insert into public.shared_places (name, city, area, items, verified, approved_by, updated_at)
+  values (left(trim(place->>'name'), 80), left(coalesce(trim(place->>'city'), ''), 40), nullif(left(trim(place->>'area'), 60), ''), place->'items', verified, auth.uid(), now())
+  on conflict (lower(name), lower(city)) do update set items = excluded.items, area = coalesce(excluded.area, shared_places.area),
+    verified = coalesce(excluded.verified, shared_places.verified), approved_by = excluded.approved_by, updated_at = now()
+  returning id into rid;
+  if sub_id is not null then update public.menu_submissions set status = 'approved', reviewed_at = now() where id = sub_id; end if;
+  return rid;
+end $$;
+revoke execute on function public.share_menu(text, jsonb, jsonb) from public, anon;
+grant execute on function public.share_menu(text, jsonb, jsonb) to authenticated;

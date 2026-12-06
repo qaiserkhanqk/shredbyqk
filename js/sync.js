@@ -15,6 +15,7 @@ import { forSync as habitsForSync } from './habits.js';
 import { forSync as painForSync } from './jointflag.js';
 import { LIB as PAIN_LIB } from './library.js';
 import { shareRow } from './rehab-share.js';
+import { submissionRow, sharedPlace } from './menushare.js';
 
 export class Cloud {
   /** @param o { url, anonKey, fetch, session: { access_token, refresh_token, expires_at, user } | null, onSession } */
@@ -79,6 +80,17 @@ export class Cloud {
   sendChat(body, coachId) { return this.req('/rest/v1/chats', { method: 'POST', body: { client_id: this.uid, coach_id: coachId, sender: 'client', body: String(body).slice(0, 2000) }, headers: { Prefer: 'return=minimal' } }); }
   chatRead(ids) { return ids.length ? this.req(`/rest/v1/chats?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { read_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }) : Promise.resolve(); }
   markRead(ids) { return ids.length ? this.req(`/rest/v1/messages?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { read_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }) : Promise.resolve(); }
+
+  /* ---- shared menus (js/menushare.js) ---- */
+  /** Client: send menus for QK to check (already-sent ids are skipped, never overwritten). */
+  sendMenus(rows) { return rows.length ? this.req('/rest/v1/menu_submissions?on_conflict=id', { method: 'POST', body: rows, headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' } }) : Promise.resolve(); }
+  myMenus() { return this.req(`/rest/v1/menu_submissions?client_id=eq.${this.uid}&select=id,status,note,reviewed_at`); }
+  /** Everyone (signed in or not): menus QK approved and restaurants verified, changed since a date. */
+  sharedPlaces(sinceIso) { return this.req(`/rest/v1/shared_places?select=id,name,city,area,items,verified,updated_at&order=updated_at.asc&limit=5000${sinceIso ? `&updated_at=gt.${encodeURIComponent(sinceIso)}` : ''}`, { auth: this.signedIn }); }
+  /** Coach: clients' menus waiting (and recently reviewed). */
+  menuSubs(ids) { return ids.length ? this.req(`/rest/v1/menu_submissions?client_id=in.(${ids.join(',')})&select=*&order=created_at.desc&limit=500`) : Promise.resolve([]); }
+  shareMenu(subId, place, verified = null) { return this.req('/rest/v1/rpc/share_menu', { method: 'POST', body: { sub_id: subId, place, verified } }); }
+  reviewMenu(id, status, note = '') { return this.req(`/rest/v1/menu_submissions?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body: { status, note: String(note).slice(0, 300) || null, reviewed_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }); }
 
   /** Patient: delete a rehab programme they stopped sharing. */
   deleteRehab(programmeId) { return this.req(`/rest/v1/rehab_records?client_id=eq.${this.uid}&programme_id=eq.${encodeURIComponent(programmeId)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); }
@@ -181,6 +193,12 @@ export async function pushAll(cloud, S, mark = {}) {
     for (const id of R.unshare || []) await cloud.deleteRehab(id);
     if (R.unshare?.length) R.unshare = [];
   } catch (e) { console.warn('rehab sync skipped:', e.message); }
+  // Menus the client photographed for QK to approve. Own try: servers without the table skip it.
+  try {
+    const subs = (S.food?.menuSubs || []).filter(m => !m.sent);
+    await cloud.sendMenus(subs.map(m => submissionRow(uid, m)));
+    subs.forEach(m => { m.sent = true; });
+  } catch (e) { console.warn('menu sync skipped:', e.message); }
   // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
   try { await cloud.updateMe({ age: syncAge(S.profile?.age) }); } catch (e) { console.warn('age sync skipped:', e.message); }
   await cloud.updateMe({
@@ -203,4 +221,25 @@ export function nextCheckin(S, now = Date.now()) {
   const ws = allWeights(S), A = S.food?.adapt || {};
   const d = new Date(now + (checkinDue(ws, A, now) ? 0 : daysToCheckin(ws, A, now)) * 864e5);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Shared menus into the app: new or changed shared places since the last pull (kept in S.food.shared by id), and what
+ * QK decided about this client's own photo menus. Works without a coach (menus are public); statuses need a sign-in.
+ * Returns true when anything changed.
+ */
+export async function pullMenus(cloud, S) {
+  const f = (S.food ||= { log: [], prefs: {}, style: 'home' });
+  let changed = false;
+  const rows = await cloud.sharedPlaces(f.sharedAt || null);
+  if (rows?.length) {
+    const by = Object.fromEntries((f.shared || []).map(r => [r.id, r]));
+    for (const r of rows) if (sharedPlace(r)) by[r.id] = { id: r.id, name: r.name, city: r.city, area: r.area, items: r.items, verified: r.verified, updated_at: r.updated_at };
+    f.shared = Object.values(by); f.sharedAt = rows[rows.length - 1].updated_at; changed = true;
+  }
+  if (cloud.signedIn && (f.menuSubs || []).some(m => m.status === 'pending' && m.sent)) {
+    const mine = Object.fromEntries((await cloud.myMenus().catch(() => [])).map(r => [r.id, r]));
+    for (const m of f.menuSubs) { const r = mine[m.id]; if (r && r.status !== 'pending' && m.status !== r.status) { m.status = r.status; m.note = r.note || ''; m.decided = true; changed = true; } }
+  }
+  return changed;
 }

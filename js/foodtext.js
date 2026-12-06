@@ -51,6 +51,11 @@ const SIZE_TOKEN = { sixinch: /\b6.?inch/i, footlong: /footlong|12.?inch/i };
 const SIZE_WORDS = new Set(['small', 'medium', 'regular', 'large', 'chota', 'chhota', 'choti', 'bara', 'bada', 'bari', 'full', 'single', 'double']);
 // Everyday words dish names don't contain.
 const SAY = { alwa: 'halwa', karhaee: 'karahi', karhai: 'karahi', karhayi: 'karahi', chawal: 'plain rice', doodh: 'milk', milk: 'milk', bread: 'bread slice', toast: 'bread slice', egg: 'boiled egg', eggs: 'boiled egg', tea: 'chai', coke: 'cola', pepsi: 'cola', sprite: 'cola' };
+// Sound-alikes the iPhone writes for desi dishes (QK's phone, 2026-12-06: "pai pai", "coca", "kadhai", "roshni"). Swapped
+// as whole words before reading, so "mutton pai" is mutton paye and "pie" isn't taken for a cheesecake.
+export const SOUNDS = { pai: 'paye', pae: 'paye', paay: 'paye', paaye: 'paye', payee: 'paye', payi: 'paye', pie: 'paye', pies: 'paye', paya: 'paye',
+  coca: 'coke', cocacola: 'coke', kola: 'coke', kadhai: 'karahi', kadai: 'karahi', kadahi: 'karahi', karai: 'karahi', karahee: 'karahi', kadhaai: 'karahi',
+  roshni: 'roghni', roshini: 'roghni', raghni: 'roghni', roghani: 'roghni', rogni: 'roghni', rogini: 'roghni' };
 // What a bare word usually means at a Pakistani table (the most common version of the dish).
 const DEFAULT = { juice: 'fresh_juice', biryani: 'chicken_biryani', karahi: 'chicken_karahi', qorma: 'chicken_qorma', korma: 'chicken_qorma', pulao: 'chicken_pulao', samosa: 'samosa',
   pheekichai: 'chai_no_sugar', icecream: 'ice_cream', qeema: 'qeema', keema: 'qeema', chapati: 'roti', roti: 'roti', rotiyan: 'roti', rotian: 'roti', rotiya: 'roti', paratha: 'paratha', naan: 'naan', kebab: 'seekh_kebab', kabab: 'seekh_kebab', tikka: 'chicken_tikka',
@@ -160,6 +165,7 @@ const one = id => ({ ref: { t: 'dish', id }, opts: {}, name: DISH[id].name });
 
 /* ---------- normalising ---------- */
 const norm = s => String(s).toLowerCase()
+  .replace(/[a-z]+/g, w => SOUNDS[w] ?? w)
   .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
   .replace(/[؀-ۿ]+/g, w => URDU[w] ?? w)
   .replace(/(\d),(\d)\b/g, '$1.$2') // "1,5 roti" (decimal comma)
@@ -468,4 +474,26 @@ export function removeRequest(text) {
   if (!r.items.length && !REMOVE.test(t)) return null; // "not hungry" etc.
   const add = keep.length ? parseMeal(keep.join(', ')).items : [];
   return { items: r.items, unknown: r.unknown, add, explicit: REMOVE.test(t) };
+}
+
+/**
+ * Speech said once but written twice ("pai pai, pai", "coca, coca"): when the iPhone re-hears the same words after a
+ * pause or a tap it can add them again (QK's phone, 2026-12-06). A word or phrase (up to 4 words) straight after the
+ * same one is dropped; the commas between them don't count. Numbers are kept ("2 2 roti" is left to the reader).
+ */
+export function collapseRepeats(text) {
+  const tok = String(text || '').split(/\s+/).filter(Boolean), key = t => { const w = t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); return SOUNDS[w] ?? w; };
+  const out = [];
+  for (const t of tok) {
+    out.push(t);
+    for (let n = Math.min(4, Math.floor(out.length / 2)); n >= 1; n--) {
+      const a = out.slice(-2 * n, -n).map(key), b = out.slice(-n).map(key);
+      if (a.every((x, i) => x && x === b[i]) && !b.every(x => /^\d+$/.test(x))) {
+        const keep = out.splice(-n); // drop the repeat, but keep a comma it ended with
+        if (/,$/.test(keep[keep.length - 1]) && !/,$/.test(out[out.length - 1])) out[out.length - 1] += ',';
+        break;
+      }
+    }
+  }
+  return out.join(' ').replace(/,\s*$/, '');
 }

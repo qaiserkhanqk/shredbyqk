@@ -328,6 +328,13 @@ water and glycogen, not fat.
   one at it, or none after interval + 4 weeks of cutting. Never in the first 4 weeks, when gaining (logging comes first),
   in Ramadan, in rehab, or without targets. "Planned" gives one at each interval; "Off" never.
 - Length: 1 week, or 2 after 12+ weeks of cutting or for BMI 27+ (MATADOR).
+- **Only real cut weeks count.** A logged week (4+ days with 600+ kcal, at least one Fri–Sun) counts as cutting
+  only if it averages 10% or more under maintenance. Weeks with too little logging get the benefit of the doubt.
+- **Weekends that undo the week.** When, over 2+ well-logged weeks, weekdays are in a deficit but Fri–Sun runs 400+
+  kcal higher and pulls the week back over the line, no break is offered: the client isn't really dieting, so a break
+  fixes nothing. The client sees "Your weekends" with three choices: give Sat + Sun more with the same weekly total
+  (+300, or +500 when the gap is 800+; the existing bigger-meal days), plan one meal out ahead, or accept slower progress.
+  Each snoozes the card (3, 2 or 4 weeks). The coach sees "Weekends cancel the deficit" in the client's Phase row.
 - Calories: the real maintenance from the client's logs and scale when known, else the formula's maintenance with the
   same check-in adjustment the cut had; protein stays at the cut level. It's offered as the first check-in choice and on
   the Food screen; "Not now" waits two weeks.
@@ -408,3 +415,27 @@ Facts about other apps come from their store listings and press coverage (see th
 - **Proof of accuracy on desi plates.** The tooling exists (weigh-to-calibrate and the CSV export). The 50–100 plate study itself still has to be done with a scale and real food.
 - **Packaged food breadth.** Open Food Facts covers fewer Pakistani products than MyFitnessPal's 20 million entries. FatSecret's live fallback helps.
 - **Untested pieces.** The native steps plugins are uncompiled. Photo recognition and FatSecret haven't run against the live services yet.
+
+## Shared menus (December 2026)
+
+**Menu from photos, approved by QK.** In Food → "+ Add a place or menu item", a client can take a **Photo of the whole menu** (a printed menu, a board, or a delivery-app screenshot).
+
+- The photo server reads each item's name, its price, and calories only where they're printed. Nothing is estimated at this step.
+- The app ties each line to the closest dish model, using the same reader as typed meals: "Chicken Karahi (half)" is a chicken karahi, and "Seekh Kabab (4 pcs)" is 4 kebabs.
+- On a menu, "half" or "full" next to a karahi or handi means half a kilo or a kilo (2.8 or 5.6 servings, as the built-in menus count them).
+- A line the reader can't place gets a sound-alike guess at most. It's left unticked and marked "check".
+- The client can add more pages, untick wrong lines or change a dish, then send it. They can log from it straight away; it shows "Waiting for QK".
+
+On the dashboard, **Menus to approve** lists what's waiting. QK can change a dish, type printed calories, remove an item, then press **Approve for everyone** or **Don't share** (with an optional note to the client).
+
+- Approved menus reach every user, signed in or not, marked "Approved by QK". Printed calories count as official for those items; the rest use the dish estimate.
+- The client is told which way QK decided. If QK approved it, their own copy is removed because the shared one replaces it.
+
+**Verified by the restaurant.** QK pastes the sheet a restaurant sends (one item a line: name, kcal, then protein, carbs and fat if given).
+
+- The place gets a "✓ Verified by the restaurant" badge, and its numbers replace the estimates.
+- When protein, carbs or fat weren't given, the calories are split the way the dish usually splits them.
+- A shared place with the same name and city as one already in the app replaces it: its items come first and the rest stay.
+- Verified places rank slightly higher in search. The template for restaurants is in docs/RESTAURANT-VERIFIED.md.
+
+**Data.** `menu_submissions` and `shared_places` in supabase/schema.sql, plus `share_menu()`, which only a coach can call. Everything is cleaned before it's stored and when it's read (js/menushare.js): known dishes only, calories between 20 and 5,000, at most 150 items.

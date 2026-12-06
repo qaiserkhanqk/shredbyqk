@@ -15,6 +15,7 @@ import { initCoachChat, loadChats, chatHTML } from './coach-chat.js';
 import { renderWeek, weekHTML, initReword } from './coach-summary.js';
 import { initCoachHabits, loadHabits, habitsHTML, habitChip } from './coach-habits.js';
 import { initCoachRehab, loadRehab, rehabHTML } from './coach-rehab.js';
+import { initCoachMenus, loadMenus } from './coach-menus.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -59,6 +60,7 @@ async function load() {
   await loadBoard().catch(e => console.warn('board:', e.message));
   await loadAccuracy().catch(e => console.warn('accuracy:', e.message));
   await loadSquad().catch(e => console.warn('squad:', e.message));
+  await loadMenus().catch(e => console.warn('menus:', e.message));
   $('#bcAud').dispatchEvent(new Event('change'));
 }
 
@@ -133,6 +135,7 @@ function foodHTML(f) {
       ${f.maintenance ? `<span>Real maintenance (logs + scale)</span><span>${nf(f.maintenance)} kcal</span>` : ''}
       <span>Signals</span><span>${f.signals ? esc([f.signals.foodDays14 != null ? `food logged ${f.signals.foodDays14}/14 days` : '', f.signals.daysSinceFood >= 3 ? `quiet ${f.signals.daysSinceFood} days` : '', f.signals.sleepH != null ? `sleep ${f.signals.sleepH} h` : '', f.signals.mornings ? `rough mornings ${f.signals.rough}/${f.signals.mornings}` : '', f.signals.stressed >= 3 ? `stressed ${f.signals.stressed} days` : '', f.signals.strength != null ? `strength ${f.signals.strength > 0 ? '+' : ''}${f.signals.strength}%` : ''].filter(Boolean).join(' · ') || '–') : '–'}</span>
       ${f.phase ? `<span>Phase</span><span>${f.phase.id === 'break' ? `Diet break, day ${nf(f.phase.day)} of ${nf(f.phase.days)} (${nf(f.phase.kcal)} kcal)` : f.phase.id === 'cut' ? `Cutting, week ${nf(f.phase.weeks)} · breaks every ~${nf(f.phase.every)} weeks${f.phase.breaks ? ` · ${nf(f.phase.breaks)} taken` : ''}` : esc(f.phase.label || '')}</span>` : ''}
+      ${f.phase?.weekends ? `<span>Weekends</span><span><b>Weekends cancel the deficit</b>: weekdays ~${nf(f.phase.weekends.weekday)} kcal, Fri–Sun ~${nf(f.phase.weekends.weekend)}, week average ~${nf(f.phase.weekends.avg)} vs maintenance ${nf(f.phase.weekends.maintenance)}</span>` : ''}
       <span>Last check-in</span><span>${f.checkin?.last ? `${esc(f.checkin.last.day)}: ${esc({ keep: 'kept the plan', kcal: `calories ${f.checkin.last.delta > 0 ? '+' : ''}${f.checkin.last.delta}`, steps: `steps goal ${(f.checkin.stepGoal || 0).toLocaleString()}`, ok: 'weighed in' }[f.checkin.last.choice] || 'checked in')}${f.checkin.kcalAdjust ? ` · total ${f.checkin.kcalAdjust > 0 ? '+' : ''}${f.checkin.kcalAdjust} kcal` : ''}` : 'None yet'}${f.checkin?.note ? ` · note: ${esc([...(f.checkin.note.labels || []), f.checkin.note.text].filter(Boolean).join(', '))}` : ''}</span>
       <span>Diet plan</span><span>${f.plan ? `${nf(f.plan.kcal)} kcal · ${nf(f.plan.protein)} g protein · ${nf(f.plan.meals)} meals (made ${esc(f.plan.at.slice(0, 10))})` : 'Not made yet'}</span>
       <span>QK suggested</span><span>${f.focus.length ? esc(f.focus.join(' · ')) : '–'}</span>
@@ -223,6 +226,7 @@ $('#cdVerify').onclick = async () => {
 
 initCoachHabits({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail() });
 initCoachRehab({ state, cloud, toast });
+initCoachMenus({ state, cloud, toast });
 initReword({ token: () => cloud?.session?.access_token || null, rerender: () => render() });
 (async () => {
   if (state.demo) { $('#cdDemo').hidden = false; $('#cdMain').hidden = false; $('#cdMe').textContent = 'Sample mode'; return load(); }

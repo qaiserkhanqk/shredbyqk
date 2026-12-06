@@ -61,10 +61,50 @@ export function phaseOf(p = {}, A = {}, weights = [], now = Date.now()) {
 }
 
 /**
+ * What the food log says about the cut, week by week (most recent `weeks` full weeks, ending yesterday).
+ * A week is "known" when 4+ days are logged (600+ kcal) including at least one of Fri–Sun; a known week is a real cut
+ * week when its estimated average is at least 10% under maintenance (Mon–Thu and Fri–Sun averages weighted 4:3, so a
+ * light weekday log can't hide heavy weekends). `cancels`: weekdays are in a deficit but the weekends erase it, over 2+
+ * known weeks — a weekend pattern to fix, not a body that needs a break (it already gets a refeed every week).
+ * Unknown weeks (not enough logged) are given the benefit of the doubt and still count as cutting.
+ */
+export function weekPattern(log = [], maintenance, now = Date.now(), weeks = 4) {
+  if (!(maintenance > 0)) return null;
+  const end = new Date(now); end.setHours(0, 0, 0, 0);
+  const day = {};
+  for (const e of log || []) { const t = new Date(e.at); if (t >= end) continue; const k = t.toDateString(); day[k] = (day[k] || 0) + (+e.kcal || 0); }
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, line = 0.9 * maintenance;
+  const out = [], allWd = [], allWe = [];
+  for (let w = 0; w < weeks; w++) {
+    const wd = [], we = [];
+    for (let d = 1; d <= 7; d++) {
+      const t = new Date(end); t.setDate(t.getDate() - w * 7 - d);
+      const k = day[t.toDateString()]; if (!(k >= 600)) continue;
+      ([0, 5, 6].includes(t.getDay()) ? we : wd).push(k);
+    }
+    const known = wd.length + we.length >= 4 && we.length >= 1;
+    const a = known ? (wd.length ? (4 * avg(wd) + 3 * avg(we)) / 7 : avg(we)) : null;
+    out.push({ known, real: known ? a <= line : null, avg: a == null ? null : Math.round(a), weekday: wd.length ? Math.round(avg(wd)) : null, weekend: Math.round(avg(we) || 0) || null });
+    if (known) { allWd.push(...wd); allWe.push(...we); }
+  }
+  const knownWeeks = out.filter(w => w.known).length, notCut = out.filter(w => w.known && !w.real).length;
+  const wd = avg(allWd), we = avg(allWe), all = wd != null && we != null ? (4 * wd + 3 * we) / 7 : null;
+  const cancels = knownWeeks >= 2 && wd != null && we != null && wd <= line && all > line && we - wd >= 400;
+  return { weeks: out, knownWeeks, notCut, weekday: wd == null ? null : Math.round(wd), weekend: we == null ? null : Math.round(we), avg: all == null ? null : Math.round(all), maintenance: Math.round(maintenance), cancels };
+}
+/** The weekend fix QK offers: move calories to Sat and Sun from the rest of the week, same weekly total (js/foodplus.js bigger-meal days). */
+export function weekendShift(pat) {
+  const gap = pat ? pat.weekend - pat.weekday : 0;
+  return { days: [6, 0], extra: gap >= 800 ? 500 : 300 };
+}
+
+/**
  * Should QK suggest a diet break now?
  * o: { profile, adapt, weights, signals (js/signals.js readSignals), trendPct (% body weight per week, negative = losing),
  *      rehab, ramadan, now }
- * Returns { due, why, weeks (length), kcal, interval } — due false with a reason when not.
+ *      pattern (weekPattern over the cut, optional)
+ * Returns { due, why, weeks (length), kcal, interval } — due false with a reason when not; why 'weekends' carries
+ * { weekend: { weekday, weekend, avg, maintenance, shift }, snoozed } for the weekend card.
  */
 export function breakAdvice(o) {
   const p = o.profile || {}, A = o.adapt || {}, now = o.now ?? Date.now(), mode = p.breakMode || 'auto';
@@ -75,7 +115,14 @@ export function breakAdvice(o) {
   if (activeBreak(p, now)) return no('on a break');
   if (o.ramadan) return no('ramadan');
   if (A.breakSnoozeUntil && now < A.breakSnoozeUntil) return no('snoozed');
-  const wk = weeksCutting(A, o.weights || [], now), every = intervalOf(p, A), length = wk >= 12 || (bmiOf(p) || 0) >= 27 ? 2 : 1;
+  const cal = weeksCutting(A, o.weights || [], now), every = intervalOf(p, A);
+  if (cal < 4) return no('too early');
+  // Weekends that cancel the week's deficit: no break (they get a refeed every week); offer the weekend fix instead.
+  const pat = o.pattern || null;
+  if (pat?.cancels) return { due: false, why: 'weekends', weekend: { weekday: pat.weekday, weekend: pat.weekend, avg: pat.avg, maintenance: pat.maintenance, shift: weekendShift(pat) },
+    snoozed: !!(A.weekendSnoozeUntil && now < A.weekendSnoozeUntil) };
+  // Only real cut weeks count: a logged week that ended at maintenance or above wasn't a week of dieting.
+  const wk = Math.max(0, cal - (pat?.notCut || 0)), length = wk >= 12 || (bmiOf(p) || 0) >= 27 ? 2 : 1;
   if (wk < 4) return no('too early');
   const s = o.signals || {}, pct = o.trendPct;
   // Gaining on a cut is a logging/adherence question first (js/adapt.js "The scale went up"), not a break.

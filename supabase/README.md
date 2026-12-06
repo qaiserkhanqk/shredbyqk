@@ -108,3 +108,14 @@ Re-run `supabase/schema.sql`. It adds the `athletes` and `lab_tests` tables, whi
 2. On a laptop, open the app and sign in with your coach email (Today → Profile → Your coach → sign in; don't enter an invite code).
 3. Open Tools → **3D Lab** and pick the player under **Squad athlete**.
 4. Load the 2–4 videos and press Analyse. The results appear on the dashboard under Squad.
+
+## 9. Shared menus and "Verified by the restaurant" (re-run the schema)
+
+Paste `schema.sql` into the SQL Editor and run it again (safe to re-run). It adds:
+
+- `menu_submissions`: menus clients photographed. A client can only add and read their own; their coach can read them, and approve or turn them down. A client can't approve their own.
+- `shared_places`: menus everyone sees in search. **Anyone can read it** (restaurant menus aren't private). Only a coach can write to it, and only through `share_menu()`.
+
+On the dashboard, **Menus to approve** lists what's waiting. Fix or remove items, then press **Approve for everyone**. To give a place the badge, open **Verified by the restaurant** and paste the sheet the restaurant sent. The sheet template is in `docs/RESTAURANT-VERIFIED.md`.
+
+Reading a menu photo needs the photo server (`tools/food-vision-server.mjs`, `/food-menu` with `all: true`). Without it, the "Photo of the whole menu" button is hidden.
