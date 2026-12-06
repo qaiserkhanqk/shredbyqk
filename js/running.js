@@ -180,7 +180,7 @@ export function conditioning(sport, phase = 'pre', { mas = null } = {}) {
     cricket: { id: 'cricket', name: 'Between-the-wickets repeats', dose: '3 sets of 6 × 20 m with a turn, 25 seconds between, 3 minutes between sets', why: 'Repeated short sprints with turns, as when running twos and threes.' },
   };
   const pick = { field: { off: ['long'], pre: ['thirty', 'sprints'], in: ['short', 'sprints'] }, cricket: { off: ['long'], pre: ['thirty', 'cricket'], in: ['short', 'cricket'] }, racket: { off: ['long'], pre: ['thirty', 'racket'], in: ['short', 'racket'] },
-    combat: { off: ['long'], pre: ['mma', 'sit'], in: ['mma', 'short'] }, boxing: { off: ['long'], pre: ['boxing', 'sit'], in: ['boxing', 'short'] } }[g][phase] || ['long'];
+    combat: { off: ['long'], pre: ['mma', 'sit'], in: ['mma', 'short'] }, boxing: { off: ['long'], pre: ['boxing', 'sit'], in: ['boxing', 'short'] } }[g][phase === 'peak' ? 'in' : phase === 'rtp' ? 'off' : phase] || ['long'];
   return { test: mas ? `Your test speed: ${kmh} km/h.` : 'Test first: run 2,000 m as fast as you can on a track or flat road. Your time sets every distance below.', perWeek: phase === 'in' ? 2 : phase === 'pre' ? 2 : 2,
     sessions: pick.map(k => S[k]), note: phase === 'in' ? 'In season, two short sessions a week keep your fitness for months, as long as the effort stays high.' : 'Not on the same day as heavy legs if you can avoid it; otherwise lift first and run at least 3 hours later.' };
 }
