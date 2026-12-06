@@ -95,3 +95,27 @@ export function saveWeek(S, now = Date.now(), opts) {
 
 /** The last n weekly snapshots, oldest first (for the trend bars). */
 export const history = (S, n = 8) => Object.values(S.reports || {}).sort((a, b) => (a.week < b.week ? -1 : 1)).slice(-n);
+
+/**
+ * The Monday moment (A-to-Z #4, 2026-12-06): the first open of a new week shows last week as 3 numbers, its main
+ * win and one thing for this week, then a link to the full report. Pure: built from buildReport's result.
+ */
+export function mondayMoment(r) {
+  const T = r.training;
+  return {
+    numbers: [
+      { value: `${T.days}/${T.planned}`, label: 'days trained' },
+      { value: T.kg >= 10000 ? (T.kg / 1000).toFixed(1) : T.kg.toLocaleString('en-US'), label: T.kg >= 10000 ? 'tonnes lifted' : 'kg lifted' },
+      { value: String(T.prs.length), label: T.prs.length === 1 ? 'personal best' : 'personal bests' },
+    ],
+    win: r.wins[0] || null,
+    focus: r.focus,
+  };
+}
+/** Next Monday 09:00 after `now` (ms): when the "your week is ready" notification goes out. */
+export function nextMondayMorning(now = Date.now()) {
+  const d = new Date(now); d.setHours(9, 0, 0, 0);
+  if (d.getDay() === 1 && d.getTime() > now) return d.getTime(); // Monday before 09:00: this morning
+  do d.setDate(d.getDate() + 1); while (d.getDay() !== 1);
+  return d.getTime();
+}

@@ -46,3 +46,57 @@ export function dueToday(plan, { now = Date.now(), trainedToday = false, notifie
   const [h, m] = (plan.time || '00:00').split(':').map(Number);
   return d.getHours() * 60 + d.getMinutes() >= h * 60 + (m || 0) - 60; // from an hour before the planned time
 }
+
+// iPhone local notifications on training days (A-to-Z #2, 2026-12-06). These fire with the app closed, unlike the
+// in-app alert above. One per planned day, 30 minutes before the planned time, never in quiet hours (23:00–08:00).
+// Nudges fade, and ignored ones annoy: after 2 planned days in a row with a reminder and no training, scheduling
+// stops until the person turns reminders back on (or moves their days).
+export const TRAIN_ID_BASE = 7200; // 7200–7206. Taken: 7001 rest timer, 7101–7106 meals, 7150 habits, 7210 Monday report, 8100–8139 rehab
+export const TRAIN_MAX = 7;
+export const MISS_LIMIT = 2;
+const DAY_MS = 864e5;
+const at0 = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d; };
+const minOfDay = d => d.getHours() * 60 + d.getMinutes();
+const inQuiet = m => m >= 23 * 60 || m < 8 * 60;
+/** When the reminder for a given day goes out (ms), or null if that time falls in quiet hours. */
+export function remindAt(plan, day, leadMin = 30) {
+  const [h, m] = (plan?.time || '18:00').split(':').map(Number), planMin = h * 60 + (m || 0);
+  const d = at0(day); d.setMinutes(planMin - leadMin);
+  if (!inQuiet(minOfDay(d))) return d.getTime();
+  // An 08:15 plan: the reminder moves to 08:00, still before the session. A plan before 08:00 or from 23:00 gets none.
+  if (planMin > 8 * 60 && planMin < 23 * 60) { const e = at0(day); e.setHours(8, 0, 0, 0); return e.getTime(); }
+  return null;
+}
+/** Is the planned time too early or late for any reminder (quiet hours)? */
+export const noReminderTime = plan => remindAt(plan, Date.now()) === null;
+/**
+ * Planned training days, from `since` up to yesterday, whose reminder went out and that had no training, counted
+ * back from yesterday until a trained day. trainedDays: Set of Date.toDateString() keys.
+ */
+export function missesInRow(plan, { trainedDays = new Set(), since = 0, now = Date.now(), leadMin = 30 } = {}) {
+  const days = plan?.days || []; let n = 0;
+  for (let d = at0(now - DAY_MS); d.getTime() >= at0(since).getTime() && n < MISS_LIMIT; d = at0(d.getTime() - DAY_MS)) {
+    if (!days.includes(d.getDay())) continue;
+    const t = remindAt(plan, d, leadMin); if (t == null || t < since) continue;
+    if (trainedDays.has(d.toDateString())) break;
+    n++;
+  }
+  return n;
+}
+/**
+ * The notifications to schedule: [{ id, at }]. Only as many upcoming training days as reminders are left before the
+ * pause (MISS_LIMIT - misses), so someone who ignores them and stops opening the app gets at most 2, not a week's worth.
+ * Opening the app (or training) schedules the next ones. Empty when paused or no days are planned.
+ */
+export function upcomingTraining(plan, { now = Date.now(), trainedToday = false, misses = 0, leadMin = 30 } = {}) {
+  if (!plan?.days?.length || misses >= MISS_LIMIT) return [];
+  const out = [];
+  for (let i = 0; i < TRAIN_MAX; i++) {
+    const d = at0(now + i * DAY_MS); if (!plan.days.includes(d.getDay())) continue;
+    if (i === 0 && trainedToday) continue;
+    const t = remindAt(plan, d, leadMin); if (t == null || t <= now) continue;
+    out.push({ id: TRAIN_ID_BASE + i, at: t });
+    if (out.length >= MISS_LIMIT - misses) break;
+  }
+  return out;
+}
