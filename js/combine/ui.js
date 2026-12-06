@@ -6,6 +6,7 @@ import { QUALITIES, TESTS, testsFor, profile, valueOf, bandName, programFocus, S
 import { analyseHops, analyseFlyingSprint, analyseShuttle, analyseNordic, peakPowerSayers } from './tests.js';
 import { SCREENS, ANALYSE, screensFor, topFixes } from './screens.js';
 import { analyseJumps } from '../jump.js';
+import { LAB_KINDS, kindById, importLab, manualLab, unitFor } from './plates.js';
 
 let H; // host from app.js: { $, esc, S, persist, say, toast, startTest(mode, source, file, opts), openProgram(id), lib }
 const TEST_MODES = ['cmj', 'hops', 'slHop', 'fly10', 's505', 'nordic'];
@@ -19,6 +20,8 @@ export const combineMoving = m => ['c_fly10', 'c_s505', 'c_chk_bowlSide', 'c_chk
 export const gatesFor = m => m === 'c_fly10' ? ['Tap the FIRST cone', 'Now tap the SECOND cone (10 m further)'] : m === 'c_s505' ? ['Tap the 5-metre cone line'] : [];
 
 const C = () => H.S.combine;
+// Lab import in progress: the kind picked, and a file waiting for "which athlete is you?".
+const lab = { kind: 'cmj', text: null, names: [], device: '' };
 const e = s => H.esc(s ?? '');
 
 export function initCombine(host) {
@@ -28,6 +31,8 @@ export function initCombine(host) {
   const root = H.$('#combineRoot');
   root.addEventListener('click', onClick);
   root.addEventListener('change', ev => {
+    const lf = ev.target.closest('[data-clabfile]');
+    if (lf) { const f = lf.files[0]; lf.value = ''; if (f) f.text().then(t => { lab.text = t; labImport(null); }, () => renderCombine('Couldn\'t read that file.')); return; }
     const i = ev.target.closest('[data-cup]'); if (!i) return;
     const f = i.files[0]; i.value = ''; if (f) H.startTest(i.dataset.cup, 'file', f, { side: i.dataset.side });
   });
@@ -71,7 +76,7 @@ function dashHTML(c) {
       <div class="bar" aria-label="Combine progress"><i style="width:${Math.round(p.done / p.total * 100)}%"></i></div>
       <span class="muted small">${p.done} of ${p.total} tests done${p.done < p.total ? '. Your profile gets more complete with every test.' : '. Retest in 4–6 weeks.'}</span></div>
     ${limiterHTML(p, r)}
-    ${p.done ? profileHTML(p) : ''}
+    ${p.done || p.labDone ? profileHTML(p) : ''}
     <label class="field">Uploading a slow-motion video? <select id="combSlow" aria-label="Upload speed">
       <option value="1">It plays at normal speed</option><option value="4">It plays slowed down (120 fps slow-mo)</option><option value="8">It plays slowed down (240 fps slow-mo)</option></select></label>
     <span class="eyebrow">${p.mode === 'quick' ? 'Your 3 tests' : 'The tests'}</span>
@@ -79,12 +84,13 @@ function dashHTML(c) {
     ${p.selfQs.length ? `<div class="card stack"><span class="eyebrow">3 quick questions</span><p class="muted small" style="margin:0">For what needs a track or cones to test. Your answers count half as much as a test, and say "self-rated".</p>
       ${p.selfQs.map(q => `<div class="fq"><span class="small"><b>${e(SELF_Q[q])}</b></span><div class="chips-wrap">${SELF_A.map(([label], i) => `<button type="button" class="mchip ${c.self?.[q] === i ? 'on' : ''}" data-cself="${q}" data-v="${i}" aria-pressed="${c.self?.[q] === i}">${e(label)}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
     <button class="linkbtn" type="button" data-cact="mode">${p.mode === 'quick' ? `Want the complete picture? Do the full combine (${testsFor(c.sport).length} tests, needs cones and space)` : 'Back to the quick check (3 tests)'}</button>
+    ${labHTML(c)}
     ${checksHTML(c)}
     <div class="card stack"><b>Your programme</b>
       <p class="muted small" style="margin:0">${focus ? `Your ${e(sp.name)} programme now opens every session with ${[focus.limiter && `work for your #1 limiter (${e(focus.limiter.name.toLowerCase())})`, focus.fixes.length && `movement work for ${e(focus.fixes.map(f => f.title.toLowerCase()).join(' and '))}`].filter(Boolean).join(', then ')}.` : 'Do a few tests and your programme will be rebuilt around what you need most.'}</p>
       <button class="cta" type="button" data-cprog="ath-${c.sport}-${c.role}-${phase}">Open my programme</button>
       <button class="ghost" type="button" data-cact="share">Share my profile with QK</button></div>
-    <p class="muted small" style="margin:0">Guide bands are provisional ranges from published team-sport testing, not a validated norm, and are under review by QK. Camera readings are not yet checked against lab equipment. This is a performance screen. It doesn't diagnose injuries or medical conditions.</p>`;
+    <p class="muted small" style="margin:0">Guide bands are provisional ranges from published team-sport testing, not a validated norm, and are under review by QK. Camera readings are not yet checked against lab equipment. This is a performance screen. It doesn't diagnose, predict or prevent injuries or medical conditions.</p>`;
 }
 
 function limiterHTML(p, r) {
@@ -116,14 +122,62 @@ function testCard(id, c) {
   const extra = id === 'cmj' && v && c.massKg ? `About ${peakPowerSayers(v, +c.massKg)} W estimated peak power (formula, not measured).` : id === 'slHop' && res ? `Left ${res.L ?? '–'} cm, right ${res.R ?? '–'} cm.` : '';
   const up = (side = '') => `<label class="ghost">Upload${side ? ' ' + (side === 'L' ? 'left' : 'right') : ' a video'}<input type="file" accept="video/*" data-cup="c_${id}" ${side ? `data-side="${side}"` : ''} hidden></label>`;
   const rec = (side = '') => `<button class="ghost" type="button" data-crec="c_${id}" ${side ? `data-side="${side}"` : ''}>Record${side ? ' ' + (side === 'L' ? 'left' : 'right') : ''}</button>`;
+  if (t.kind === 'lab') return labCard(id, c, res, v, hist);
   const btns = t.kind === 'manual' ? `<div class="btn-row"><input type="number" inputmode="decimal" id="cman_${id}" placeholder="${e(t.unit)}" aria-label="${e(t.name)} in ${e(t.unit)}"><button class="ghost" type="button" data-cman="${id}">Save</button></div>`
     : t.sides ? `<div class="btn-row">${rec('L')}${rec('R')}</div><div class="btn-row">${up('L')}${up('R')}</div>`
     : `<div class="btn-row">${t.upload ? '' : rec()}${up()}</div>${t.upload ? '<p class="muted small" style="margin:0">Upload only: the runner is too far from the phone to start and stop it yourself.</p>' : ''}`;
   return `<details class="card"><summary style="display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none">
-      <span><b>${e(t.name)}</b><br><span class="muted small">${e(QUALITIES[t.quality].short)} · ${t.kind === 'camera' ? 'camera' : 'enter result'}</span></span>
+      <span><b>${e(t.name)}</b><br><span class="muted small">${e(QUALITIES[t.quality].short)} · ${res?.source === 'lab' ? `lab: ${e(res.device || 'equipment')}` : t.kind === 'camera' ? 'camera' : 'enter result'}</span></span>
       <span style="text-align:right">${v == null ? '<span class="pill voice">To do</span>' : fmt(id, v)}${delta ? `<br><span class="small ${better ? 'ok' : 'hot'}">${delta > 0 ? '+' : ''}${+delta.toFixed(2)} vs last</span>` : ''}</span></summary>
     <div class="stack" style="margin-top:10px">${extra ? `<span class="muted small">${e(extra)}</span>` : ''}
       <ol class="steps">${t.how.map(x => `<li>${e(x)}</li>`).join('')}</ol>${btns}</div></details>`;
+}
+
+/* ---------- lab equipment ---------- */
+function labCard(id, c, res, v, hist) {
+  const t = TESTS[id], prev = hist.length > 1 ? hist[hist.length - 2].v : null, delta = typeof v === 'number' && typeof prev === 'number' ? v - prev : null;
+  const noBands = !t.bands ? 'Recorded and tracked. Not scored: the app has no reference ranges for this yet.'
+    : !t.bands[c.sex === 'f' ? 'f' : 'm'] ? 'Recorded and tracked. Not scored: no reference ranges for women yet.' : '';
+  return `<div class="card stack"><div style="display:flex;justify-content:space-between;gap:10px">
+      <span><b>${e(t.name)}</b><br><span class="muted small">${e(QUALITIES[t.quality].short)} · lab: ${e(res?.device || 'equipment')}${res?.testDate ? ` · ${e(res.testDate)}` : ''}</span></span>
+      <span style="text-align:right">${fmt(id, v)}${delta ? `<br><span class="small">${delta > 0 ? '+' : ''}${+delta.toFixed(1)} vs last</span>` : ''}</span></div>
+    ${res?.L != null ? `<span class="muted small">Left ${e(res.L)} ${e(t.unit)}, right ${e(res.R)} ${e(t.unit)}.</span>` : ''}
+    ${noBands ? `<span class="muted small">${e(noBands)}</span>` : ''}
+    ${id === 'nordicF' ? '<span class="muted small">Strength ranges are from elite adult male football squads, a rough guide for other sports and levels. This is a strength score, not an injury-risk test.</span>' : ''}</div>`;
+}
+function labHTML(c) {
+  const k = kindById(lab.kind), u = unitFor(lab.kind);
+  const inputs = k.sides
+    ? `<div class="btn-row"><input type="number" inputmode="decimal" id="clabL" placeholder="Left (${e(u)})" aria-label="Left, ${e(u)}"><input type="number" inputmode="decimal" id="clabR" placeholder="Right (${e(u)})" aria-label="Right, ${e(u)}"></div>`
+    : `<div class="btn-row"><input type="number" inputmode="decimal" id="clabV" placeholder="${e(u)}" aria-label="${e(k.label)} in ${e(u)}"></div>`;
+  return `<details class="card" id="labFold"${lab.names.length ? ' open' : ''}><summary style="cursor:pointer"><b>Results from lab equipment</b><br><span class="muted small">Force plates, NordBord or ForceFrame at your club or testing centre</span></summary>
+    <div class="stack" style="margin-top:10px">
+      <p class="muted small" style="margin:0">Bring in a result your club or testing centre measured. It's added to your profile and marked "lab". Import the CSV export from the device software, or type the numbers from a printout.</p>
+      <span class="eyebrow">What is the result?</span>
+      <div class="chips-wrap" role="group" aria-label="What is the result?">${LAB_KINDS.map(x => `<button type="button" class="mchip ${x.id === lab.kind ? 'on' : ''}" data-clabkind="${x.id}" aria-pressed="${x.id === lab.kind}">${e(x.label)}</button>`).join('')}</div>
+      <label class="field">Device (optional)<input id="clabDev" type="text" value="${e(lab.device)}" placeholder="${e(k.device)}" maxlength="40"></label>
+      ${lab.names.length ? `<span class="eyebrow">Which athlete is you?</span><div class="chips-wrap" role="group" aria-label="Which athlete is you?">${lab.names.map(n => `<button type="button" class="mchip" data-clabname="${e(n)}">${e(n)}</button>`).join('')}</div>` : ''}
+      <label class="ghost">Import a CSV file<input type="file" accept=".csv,text/csv,text/plain" data-clabfile hidden></label>
+      <span class="muted small">Or type it in:</span>
+      ${inputs}
+      <button class="ghost" type="button" data-cact="labsave">Save result</button>
+      <p class="muted small" style="margin:0">The app tries to read the CSV exports from these devices, but it hasn't been tested with real export files yet. Check the numbers it shows against your printout. If a file isn't read, type the numbers in.</p>
+      <p class="muted small" style="margin:0">NordBord, ForceFrame and ForceDecks are trademarks of VALD. Shred is not affiliated with or endorsed by VALD or Hawkin Dynamics.</p>
+    </div></details>`;
+}
+function labStore(r) {
+  if (!r.ok) { if (r.needName) { lab.names = r.names; return renderCombine(r.issues[0]); } return renderCombine(r.issues[0]); }
+  const c = C(); c.results[r.test] = { ...r.res, at: Date.now() };
+  (c.history[r.test] ||= []).push({ at: Date.now(), v: valueOf(r.test, r.res), lab: true });
+  lab.text = null; lab.names = []; H.persist(); H.refreshProgram?.();
+  const rr = r.res, unit = TESTS[r.test].unit;
+  H.toast(`Saved: ${TESTS[r.test].name}, ${fmt(r.test, valueOf(r.test, rr))}${rr.L != null ? ` (left ${rr.L} ${unit === '% gap' ? 'cm' : unit}, right ${rr.R} ${unit === '% gap' ? 'cm' : unit})` : ''}${rr.testDate ? `, tested ${rr.testDate}` : ''}. Check it matches your printout.`);
+  return renderCombine();
+}
+function labImport(name) {
+  lab.device = H.$('#clabDev')?.value.trim() || lab.device;
+  if (!lab.text) return renderCombine('Choose the file again.');
+  return labStore(importLab(lab.kind, lab.text, { name, device: lab.device }));
 }
 
 function checksHTML(c) {
@@ -155,6 +209,9 @@ function readInputs() {
   if (m) c.massKg = m.value ? +m.value : '';
 }
 function onClick(ev) {
+  const lk = ev.target.closest('[data-clabkind]');
+  if (lk) { lab.device = H.$('#clabDev')?.value.trim() || ''; lab.kind = lk.dataset.clabkind; lab.text = null; lab.names = []; renderCombine(); H.$('#labFold')?.setAttribute('open', ''); return; }
+  const ln = ev.target.closest('[data-clabname]'); if (ln) return labImport(ln.dataset.clabname);
   const sq = ev.target.closest('[data-cself]');
   if (sq) { const c0 = C(); (c0.self ||= {})[sq.dataset.cself] = +sq.dataset.v; H.persist(); H.refreshProgram?.(); return renderCombine(); }
   const c = C(), t = ev.target.closest('[data-cset],[data-cact],[data-crec],[data-cman],[data-cprog]'); if (!t) return;
@@ -173,6 +230,10 @@ function onClick(ev) {
   if (t.dataset.cact === 'edit') { c.editing = true; return renderCombine(); }
   if (t.dataset.cact === 'mode') { c.mode = profile(c).mode === 'quick' ? 'full' : 'quick'; H.persist(); return renderCombine(); }
   if (t.dataset.cact === 'share') return share();
+  if (t.dataset.cact === 'labsave') {
+    const k = kindById(lab.kind), dev = H.$('#clabDev')?.value.trim() || '';
+    return labStore(manualLab(lab.kind, k.sides ? { L: H.$('#clabL')?.value, R: H.$('#clabR')?.value } : { value: H.$('#clabV')?.value }, dev));
+  }
   if (t.dataset.cprog) return H.openProgram(t.dataset.cprog);
   if (t.dataset.crec) return H.startTest(t.dataset.crec, 'camera', null, { side: t.dataset.side });
   if (t.dataset.cman) {

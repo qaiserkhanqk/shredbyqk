@@ -60,7 +60,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('welcome: asks for a first name', await p.isVisible('#welcomeName'));
   await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn');
   // 2026-11-28 journey (js/journey.js): name → main focus → goal → about you → height & weight → activity → plan + email.
-  check('first run: asks the main focus (4 areas)', (await p.$$('#obAreas [data-area]')).length === 4 && /Physical health/.test(await p.textContent('#obAreas')) && /Mainly mind and sleep/.test(await p.textContent('#obAreas')) && /Injury rehab/.test(await p.textContent('#obAreas')) && /Professional athlete/.test(await p.textContent('#obAreas')));
+  check('first run: asks the main focus (4 areas)', (await p.$$('#obAreas [data-area]')).length === 4 && /Physical health/.test(await p.textContent('#obAreas')) && /Mainly mind and sleep/.test(await p.textContent('#obAreas')) && /Injury rehab/.test(await p.textContent('#obAreas')) && /Competitive athlete/.test(await p.textContent('#obAreas')));
   check('first run: shows a step counter', /Step 2 of \d+/.test(await p.textContent('#obProgress')), await p.textContent('#obProgress'));
   await p.click('[data-area=physical]');
   check('first run: physical health asks the goal (4 goals)', (await p.$$('#obGoals [data-goal]')).length === 4 && /recomposition/i.test(await p.textContent('#obGoals')));

@@ -54,7 +54,7 @@ export const AREAS = Object.freeze([
   { id: 'physical', focus: 'train', label: 'Physical health', sub: 'Lose fat, build muscle, get stronger' },
   { id: 'mental', focus: 'calm', label: 'Mainly mind and sleep', sub: 'Calm, sleep, focus and brain training first' },
   { id: 'rehab', focus: 'recover', label: 'Injury rehab', sub: 'A step-by-step plan for pain or injury, safety checks first' },
-  { id: 'performance', focus: 'athlete', label: 'Professional athlete', sub: 'A programme for your sport and position' },
+  { id: 'performance', focus: 'athlete', label: 'Competitive athlete', sub: 'You compete, from school or club up to pro. A programme for your sport, position and season' },
 ]);
 export const PHYSICAL_GOALS = Object.freeze([
   { goal: 'lose', label: 'Fat loss', sub: 'Lose fat, keep your muscle' },
