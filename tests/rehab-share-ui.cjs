@@ -13,6 +13,11 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
   try {
     const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, acceptDownloads: true }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
+    // Sharing needs the server, so this test runs with a configured (fake, unreachable) cloud: with none, the card is hidden
+    // (comparison doc 2026-12-06 fix #14; tests/rehab-reminders-ui.cjs checks that side).
+    await c.route('https://shred.local/js/cloud-config.js', r => /coach\.html/.test(r.request().frame()?.url() || '') ? serve(r) : r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript' },
+      body: fs.readFileSync(path.join(ROOT, 'js/cloud-config.js'), 'utf8').replace("url: ''", "url: 'https://cloud.invalid'").replace("anonKey: ''", "anonKey: 'test'") }));
+    await c.route('https://cloud.invalid/**', r => r.abort());
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.addInitScript(() => { try { delete Navigator.prototype.share; delete Navigator.prototype.canShare; } catch {} }); // downloads, not the share sheet
     const tap = async sel => { await p.click(sel); await p.waitForTimeout(150); };

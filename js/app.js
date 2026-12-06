@@ -283,11 +283,12 @@ $('#exLibTile').onclick = () => { document.body.classList.add('ex-open'); tab('t
 function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial').textContent = n ? n[0].toUpperCase() : 'Me'; $('#meBtn').classList.toggle('named', !!n); } // a small "Me" under the initial (UX sweep #16)
 // Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
 const hubOf = id => ['train', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
-  : ['longevity', 'fitage', 'vitals', 'skin', 'cycle'].includes(id) ? 'longevity'
+  : id === 'cycle' ? 'cycle' // its own tab for women who track periods (QK, 2026-12-06)
+  : ['longevity', 'fitage', 'vitals', 'skin'].includes(id) ? 'longevity'
   : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
 // Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
 let cameFrom = null;
-const HUB_NAME = { today: 'Home', train: 'Training', food: 'Nutrition', longevity: 'Longevity', brain: 'Mind', progress: 'Me' };
+const HUB_NAME = { today: 'Home', train: 'Training', food: 'Nutrition', longevity: 'Longevity', cycle: 'Cycle', brain: 'Mind', progress: 'Me' };
 function setBacks(id, from) {
   for (const b of $$(`#${id} > .back[data-back]`)) {
     const to = from && hubOf(from) !== hubOf(id) ? from : b.dataset.back; // within one tab, back means that tab
@@ -303,7 +304,7 @@ function tab(id) {
   // Each part of the app glows in its own colour (css: body[data-sec]).
   document.body.dataset.sec = ['train', 'lab', 'combine', 'gait', 'scan', 'rehab', 'vitals'].includes(id) ? 'lab'
     : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'neuro' : id === 'food' ? 'food' : id === 'cycle' ? 'cycle' : 'genes';
-  // Five tabs: each screen lights the tab it belongs to (Me belongs to Home).
+  // Five tabs (six with Cycle for women who track periods): each screen lights the tab it belongs to (Me belongs to Home).
   const tabFor = hubOf(id);
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
   if (id === 'today') renderToday();
@@ -2400,7 +2401,8 @@ function rollMonth() {
   const nb = refresh.nextBlock(def, { block: P.block, plan: P.plan || def.plan }, { lib: LIB, avoid: avoidList(), compliance: refresh.compliance(P, P.days || def.days), clean: cleanRate(), keep: personal.favourites(S.sessions) });
   const weak = personal.weakPoints(S.sessions, LIB, { plan: nb.plan, have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList() });
   if (weak.length) nb.plan = personal.addWeak(nb.plan, weak);
-  Object.assign(P, { block: nb.block, plan: nb.plan, blockStart: Date.now(), news: { block: nb.block, changes: nb.changes, note: nb.note, weak, seen: false } });
+  const recap = BESTS.blockRecap(S.sessions || [], P.blockStart, Date.now()); // start vs now on the main lifts (fix #13)
+  Object.assign(P, { block: nb.block, plan: nb.plan, blockStart: Date.now(), news: { block: nb.block, changes: nb.changes, note: nb.note, weak, recap, seen: false } });
   persist();
   say(`Month ${nb.block} of ${def.name} is ready. ${nb.changes.length} new exercises, same formula. ${nb.note}`, { id: 'month_' + nb.block, priority: 'high' });
 }
@@ -2409,9 +2411,9 @@ function renderNews() {
   const n = S.program?.news, box = $('#planNews');
   if (!n || n.seen) { box.hidden = true; return; }
   box.hidden = false;
-  $('#newsTitle').textContent = `Month ${n.block} is ready: new exercises, same formula`;
+  $('#newsTitle').textContent = n.recap?.length ? `Month ${n.block - 1} done. Month ${n.block} is ready` : `Month ${n.block} is ready: new exercises, same formula`;
   $('#newsNote').textContent = n.note;
-  $('#newsList').innerHTML = (n.weak || []).map(w => `<li><b>+ ${esc(LIB[w.id]?.name || w.id)}</b>: ${esc(w.why)}</li>`).join('') + n.changes.slice(0, 6).map(c => `<li>${esc(LIB[c.from]?.name || c.from)} → <b>${esc(LIB[c.to]?.name || c.to)}</b></li>`).join('') + (n.changes.length > 6 ? `<li class="muted">and ${n.changes.length - 6} more</li>` : '');
+  $('#newsList').innerHTML = (n.recap || []).map(r => `<li class="recap"><b>${esc(LIB[r.ex]?.name || r.ex)}</b>: estimated 1-rep max ${r.from} → <b>${r.to} kg</b>${r.to > r.from ? ' ↑' : ''}</li>`).join('') + (n.weak || []).map(w => `<li><b>+ ${esc(LIB[w.id]?.name || w.id)}</b>: ${esc(w.why)}</li>`).join('') + n.changes.slice(0, 6).map(c => `<li>${esc(LIB[c.from]?.name || c.from)} → <b>${esc(LIB[c.to]?.name || c.to)}</b></li>`).join('') + (n.changes.length > 6 ? `<li class="muted">and ${n.changes.length - 6} more</li>` : '');
 }
 $('#newsOk').onclick = () => { if (S.program?.news) { S.program.news.seen = true; persist(); renderNews(); } };
 // Swap an exercise the lifter doesn't like: similar options, and it never comes back in later months.
@@ -3161,8 +3163,12 @@ function renderHero() {
   const p = activeProgram(), box = $('#progHero');
   if (!p) {
     const recId = homeProgram(S.profile.trainPlace) || (S.profile.goal ? pickProgram(S.profile.goal) : null), rec = recId && programById(recId);
-    box.innerHTML = `<div class="hero-prog pick"><span class="eyebrow">How it works</span><h2 class="display h2">Your programme is ready</h2>
-      <p>Built from your goal and where you train. The app plans every session and every weight. Each month you get a fresh block of the same type.</p>
+    // No programme and none to recommend (e.g. signed up for rehab): don't say "ready" when nothing is (UX pass 2026-12-06).
+    const rehabFirst = !rec && (S.profile?.area === 'rehab' || !!S.rehab?.active);
+    box.innerHTML = `<div class="hero-prog pick"><span class="eyebrow">How it works</span><h2 class="display h2">${rec ? 'Your programme is ready' : rehabFirst ? 'Rehab first' : 'Pick a programme'}</h2>
+      <p>${rec ? 'Built from your goal and where you train. The app plans every session and every weight. Each month you get a fresh block of the same type.'
+        : rehabFirst ? 'Your rehab plan is your training for now. When you want the gym as well, pick a programme further down and the app plans every session around your rehab.'
+        : 'Pick one further down. The app plans every session and every weight, and each month brings a fresh block.'}</p>
       ${rec ? `<button type="button" class="hero-rec" data-prog="${rec.id}"><span class="eyebrow">Your programme</span><b>${esc(rec.name)}</b><span>${esc(rec.tagline)}</span></button>` : ''}</div>`;
     return;
   }
@@ -3902,9 +3908,17 @@ function renderRehabDashboard() {
     ${review ? `<div class="alert urgent"><b>Get your plan reviewed by a physio</b><span class="small">Your last 2 sessions were flare-ups. Ease off to the exercises that don't flare it, and ask a physiotherapist to review the plan before you progress. If anything new or worrying appears, repeat the safety check.</span><button class="ghost" type="button" id="reviewAgain">Repeat the safety check</button></div>` : ''}
     ${pending ? `<button type="button" class="card rehab-today" id="morningBtn"><span class="eyebrow" style="color:var(--warn)">Quick check</span><b>How does it feel this morning?</b><span class="muted small">This tells the app whether yesterday's load was right. Phase checks only count days with a morning answer.</span></button>` : ''}
     ${due ? `<button type="button" class="card rehab-today" id="reassessBtn"><span class="eyebrow" style="color:var(--z1)">Check-in due</span><b>Weekly check-in</b><span class="muted small">A 1-minute warning-sign recheck and your activity ratings.</span></button>` : ''}
+    ${(() => { // Comparison doc fix #8 (Sword re-tests on a schedule): the next phase is only waiting on a measurement, so say so.
+      const req = ev.items.filter(i => !i.advisory), wait = req.filter(i => !i.met && (i.test || i.check));
+      return wait.length && req.every(i => i.met || i.test || i.check) && p.phase < c.phases.length - 1 && !p.paused
+        ? `<button type="button" class="card rehab-today" id="measureWait"><span class="eyebrow" style="color:var(--z1)">Next phase</span><b>Only ${wait.length === 1 ? 'one measurement' : `${wait.length} measurements`} left</b><span class="muted small">${esc(wait.map(i => i.label).slice(0, 2).join('; '))}. Measure it now to see if you can move on.</span></button>` : ''; })()}
     <div class="card stack patient-file">
       <div class="card-head" style="margin:0"><div><span class="eyebrow">Your programme · phase ${p.phase + 1} of ${c.phases.length}${p.postOp ? ' · after surgery: follow your physio\'s plan' : ''}</span><h2 class="display h2">${esc(ph.name)}</h2><span class="muted small">${esc(ph.goal)}</span></div></div>
       <div class="phase-track">${c.phases.map((_, i) => `<i class="${i < p.phase ? 'done' : i === p.phase ? 'now' : ''}"></i>`).join('')}</div>
+      ${(() => { // Comparison doc fix #17: the patient sees their adherence this week (Monday to Sunday).
+        const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+        const done = checkinDays(p.checkins, d.getTime()).length, want = p.sessionsPerWeek || 3;
+        return `<span class="small" id="weekSessions"><b>This week:</b> ${Math.min(done, 7)} of ${want} session${want === 1 ? '' : 's'} done${done >= want ? ' ✓' : ''}</span>`; })()}
       <div class="file-facts"><span><small>Level</small>${esc(level)}</span><span><small>Pain limit</small>${limitOf(p)}/10</span><span><small>Sessions</small>${p.sessionsPerWeek || 3}/week</span><span><small>Next check-in</small>${due ? 'today' : fmtDate(nextReassess(p))}</span></div>
       <span class="muted small">${status}.${p.requireApproval ? ' Your clinician approves phase changes.' : ''}</span>
       <div class="btn-row"><button class="ghost" type="button" id="shareReport">Share report</button><button class="ghost" type="button" id="clinicianBtn">Clinician mode</button></div>
@@ -3940,8 +3954,8 @@ function renderRehabDashboard() {
     <div class="card stack"><div class="card-head" style="margin:0"><div><span class="eyebrow">Daily activities</span><div class="num" style="font-size:1.8rem;margin-top:4px">${psfsSeries.length ? psfsSeries[psfsSeries.length - 1] + '/10' : '–'}</div></div><button type="button" class="ghost" id="rerate">Re-rate</button></div>
       ${psfsSeries.length >= 2 ? lineChart(psfsSeries, { min: 0, max: 10, labels: p.psfs.map(x => fmtDate(x.at)) }) : '<span class="muted small">Your weekly check-in re-rates these, so you can see progress.</span>'}
       ${painSeries.length >= 2 ? `<span class="eyebrow">Pain during exercise (worst each day)</span>${lineChart(painSeries, { min: 0, max: 10, labels: painSeries.map((_, i) => String(i + 1)) })}` : ''}</div>
-    <div class="card" id="shareCard"><div class="card-head" style="margin:0"><div><span class="eyebrow">Your physio's view</span><br><span class="small">${p.share?.on ? `Shared with your coach or physio since ${fmtDate(p.share.since ?? p.share.at)}` : 'Not shared'}</span></div><button type="button" class="ghost" id="shareBtn">${p.share?.on ? 'Change' : 'Share'}</button></div>
-      <span class="muted small">${p.share?.on ? (cloud?.signedIn && S.cloud?.coach ? 'Updates each time the app syncs.' : 'Sign in and join your coach in Settings, so it can reach them.') : 'Lets the coach or physio you joined see this programme between visits.'}</span></div>
+    ${cloud || p.share?.on ? `<div class="card" id="shareCard"><div class="card-head" style="margin:0"><div><span class="eyebrow">Your physio's view</span><br><span class="small">${p.share?.on ? `Shared with your coach or physio since ${fmtDate(p.share.since ?? p.share.at)}` : 'Not shared'}</span></div><button type="button" class="ghost" id="shareBtn">${p.share?.on ? 'Change' : 'Share'}</button></div>
+      <span class="muted small">${p.share?.on ? (cloud?.signedIn && S.cloud?.coach ? 'Updates each time the app syncs.' : 'Sign in and join your coach in Settings, so it can reach them.') : 'Lets the coach or physio you joined see this programme between visits.'}</span></div>` : '' /* no server yet: hide a share that would go nowhere (comparison doc fix #14) */}
     <div class="card" id="remindCard"><div class="card-head" style="margin:0"><div><span class="eyebrow">Reminders</span><br><span class="small">${p.paused ? 'Off while the programme is paused' : esc(p.remind?.on ? remindWords(p.remind) : 'Off')}</span></div><button type="button" class="ghost" id="remindBtn"${p.paused ? ' disabled' : ''}>${p.remind?.on ? 'Change' : 'Set up'}</button></div>
       <span class="muted small">On session days, the morning after, and when the weekly check-in is due. The lock screen only says "Rehab".</span></div>
     <details class="card"><summary>Programme log (${(p.notes || []).length})</summary><div class="notes">${[...(p.notes || [])].reverse().map(n => `<div class="note-row"><small>${fmtDate(n.at)}</small><span class="small">${esc(n.text)}</span></div>`).join('') || '<span class="muted small">Nothing logged yet.</span>'}</div></details>
@@ -3969,7 +3983,8 @@ function renderRehabDashboard() {
   $$('#rehabActive [data-outcome]').forEach(b => b.onclick = () => openOutcome(b.dataset.outcome));
   $$('#rehabActive [data-enter]').forEach(b => b.onclick = () => openReading(b.dataset.enter));
   $('#remindBtn').onclick = openRemind;
-  $('#shareBtn').onclick = openShare;
+  $('#measureWait') && ($('#measureWait').onclick = () => { const el = $('#rehabActive .crit:not(.met)'); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.classList.add('flash'); setTimeout(() => el?.classList.remove('flash'), 1600); });
+  $('#shareBtn') && ($('#shareBtn').onclick = openShare);
   syncRehabReminders();
 }
 
@@ -4749,7 +4764,7 @@ function applyCycleFlag() {
   if (man && readFlags().cycleTracking) setFlag('cycleTracking', false);
   $('#profileCycle').closest('label').hidden = man;
   $('#profileCycle').disabled = minor; $('#profileCycleNote').hidden = !minor; $('#profileCycleNote').textContent = minor ? ABOUT_NOTES.under18 : '';
-  const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ $('#cycleTabBtn').hidden = true; if ($('#lgCycle')) $('#lgCycle').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = false; /* in Longevity and on Home, not a tab */ $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
+  const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ $('#cycleTabBtn').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = true; /* its own tab (QK, 2026-12-06), plus the Home card */ if (!on && $('#cycle').classList.contains('on')) tab('today'); $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
 $('#flagCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 $('#profileCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 
@@ -5306,6 +5321,8 @@ document.addEventListener('click', e => {
     tab('train');
   } else if (kind === 'fitage') {
     tab('fitage');
+  } else if (kind === 'combine') {
+    tab('combine');
   } else if (kind === 'report') {
     tab('report');
   } else if (kind === 'mind') {
@@ -6126,7 +6143,17 @@ const toolKey = t => t.dataset.go || t.id || toolName(t);
 /** Athlete-only buttons for athletes only. */
 const isRehab = () => S.profile?.area === 'rehab' || !!S.rehab?.active || (S.profile?.also || []).includes('rehab');
 /** Training shows the sport section to athletes only and the rehab section to people in rehab only (QK, 2026-12-04). */
-function applyToolPrefs() { const a = $('#athleteTools'), r = $('#rehabTools'), pl = $('#painLine'); if (a) a.hidden = !isAthlete(); if (r) r.hidden = !isRehab(); if (pl) pl.hidden = isRehab(); }
+function applyToolPrefs() {
+  const a = $('#athleteTools'), r = $('#rehabTools'), pl = $('#painLine'), perf = $('#perfLine'); if (a) a.hidden = !isAthlete(); if (r) r.hidden = !isRehab(); if (pl) pl.hidden = isRehab();
+  // UX pass 2026-12-06: an athlete already has the Performance section, so no "Play a sport?" line under it; and with a
+  // rehab plan running, the rehab tile opens that plan by name instead of offering to start one.
+  if (perf) perf.hidden = isAthlete();
+  const t = r?.querySelector('[data-go=rehab]'), rp = S.rehab?.active, c = rp && COND[rp.cond];
+  if (t && t.querySelector('b')) {
+    t.querySelector('b').textContent = c ? 'Your rehab plan' : 'Rehab for a pain or injury';
+    const sub = t.querySelector('b + span, .muted'); if (sub) sub.textContent = c ? `${c.name} · phase ${(rp.phase || 0) + 1} of ${c.phases.length}. Exercises, check-ins, measurements and reminders.` : 'Back, shoulder, knee, ankle and more. A step-by-step exercise plan, with safety checks first.';
+  }
+}
 try { applyToolPrefs(); } catch {}
 
 /** "Coach dashboard" in Settings for coach accounts only (UX sweep #17), the same check as the 3D Lab's squad picker. */

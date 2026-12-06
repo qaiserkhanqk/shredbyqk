@@ -99,6 +99,12 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null, areaO
     add({ id: 'fitage:first', kind: 'fitage', title: 'Want to know your Fitness Age?', text: 'How old your body really is, from the HUNT fitness research. You need your waist size and a resting heart rate.',
       say: 'Want to find out your fitness age? It takes two minutes.', actions: [{ label: 'Find out', act: 'fitage' }, { label: 'Not now', act: 'ok' }] });
   }
+  // 11b. Athlete Combine: re-test four weeks after the last test (comparison doc 2026-12-06: VALD and My Jump Lab re-test
+  // against your own history; the iPhone reminder in js/localnotify.js fires on the same day).
+  const CB = S.combine, cbLast = CB?.ready ? Math.max(0, ...Object.values(CB.history || {}).flat().map(h => h?.at || 0)) : 0;
+  if (cbLast && now - cbLast >= 28 * DAY)
+    add({ id: `combine:${cbLast}`, kind: 'combine', title: 'Time to re-test your combine', text: 'Four weeks since your last tests. Re-test to see what changed, next to your last results.',
+      say: 'Four weeks since your last combine. Time to see what changed.', actions: [{ label: 'Re-test now', act: 'combine' }, { label: 'Later', act: 'ok' }] });
   // 12. Training stopped: the Fitness Age they earned is slipping (the HUNT activity term drops after 14 days).
   const live = liveFitAge(FA, S.sessions || [], now);
   if (live?.lapsed && live.fitnessAge > live.was) {

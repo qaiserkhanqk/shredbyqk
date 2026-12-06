@@ -47,6 +47,17 @@ export function usualTimes(log = [], now = Date.now(), { days = LOOKBACK_DAYS, m
 /** Is any slot known well enough for reminders? */
 export const hasHabits = usual => SLOTS.some(s => usual?.[s]);
 /** On or off: the client's choice ('on' / 'off'), else on once the habits are known. */
+/**
+ * Week 1 (comparison doc 2026-12-06 fix #10): until the app has learned a usual time, the first 14 days after the first
+ * food log use everyday starter times, so the habit gets a nudge while it is forming. Learned times always win, and
+ * someone who has never logged food gets none.
+ */
+export const STARTER = Object.freeze({ Breakfast: 9 * 60, Lunch: 13 * 60 + 30, Dinner: 20 * 60 });
+export function withStarter(usual, log = [], now = Date.now()) {
+  const first = Math.min(...log.map(e => e.at).filter(Number.isFinite));
+  if (!Number.isFinite(first) || now - first > LOOKBACK_DAYS * DAY) return usual;
+  return Object.fromEntries(SLOTS.map(s => [s, usual[s] || { min: STARTER[s], n: 0, starter: true }]));
+}
 export const enabled = (setting, usual) => setting === 'off' ? false : setting === 'on' ? true : hasHabits(usual);
 /** Inside quiet hours (23:00–08:00)? */
 export const quiet = (min, q = QUIET) => (q.start > q.end ? min >= q.start || min < q.end : min >= q.start && min < q.end);
@@ -99,8 +110,9 @@ export function nudgeText(slots) {
 }
 
 /** The notification's words: gentle, no guilt, no numbers. */
-export function message(slot) {
+export function message(slot, starter = false) {
   const m = slot.toLowerCase();
+  if (starter) return { title: `${slot} time`, body: `If you've eaten ${m}, a quick photo or "say what you ate" logs it. No worries if you skipped it.` };
   return { title: `${slot} not logged yet`, body: `You usually log ${m} around now. A quick photo or "say what you ate" does it. No worries if you skipped it.` };
 }
 

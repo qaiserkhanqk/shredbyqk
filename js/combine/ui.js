@@ -34,9 +34,27 @@ export function initCombine(host) {
 }
 
 /** Programme focus for app.js (athletes.buildProgram), from the current combine and movement checks. */
+// The programme only changes when the athlete says yes (comparison doc 2026-12-06 fix #15: before, a new test result
+// silently rewrote their sessions). The first read keeps whatever focus the programme already had.
+const focusNow = c => programFocus(c, topFixes(labFor(c)));
+const focusSig = f => JSON.stringify(f ? [f.limiter?.name || '', (f.fixes || []).map(x => x.title)] : null);
 export function currentFocus() {
   const c = H?.S.combine; if (!c?.ready) return null;
-  return programFocus(c, topFixes(labFor(c)));
+  if (!('focusApplied' in c)) { c.focusApplied = focusNow(c); H.persist(); }
+  return c.focusApplied;
+}
+/** A changed focus waiting for the athlete's answer, or null. */
+export function pendingFocus() {
+  const c = H?.S.combine; if (!c?.ready) return null;
+  const applied = currentFocus(), f = focusNow(c), sig = focusSig(f);
+  return sig !== focusSig(applied) && sig !== c.focusDeclined ? f : null;
+}
+function focusHTML() {
+  const f = pendingFocus(); if (!f) return '';
+  const what = [f.limiter?.name, ...(f.fixes || []).map(x => x.title)].filter(Boolean);
+  return `<div class="card stack" id="combFocusAsk"><span class="eyebrow">Your tests changed</span>
+    <b>Update your programme?</b><p class="muted small" style="margin:0">${what.length ? `Work for ${e(what.slice(0, 3).join(', ').toLowerCase())} would open each session.` : 'Nothing extra needs to open your sessions now.'} Your current programme stays as it is unless you say yes.</p>
+    <div class="btn-row"><button class="cta" type="button" data-cact="focusYes">Update my programme</button><button class="ghost" type="button" data-cact="focusNo">Keep it as it is</button></div></div>`;
 }
 const labFor = c => Object.fromEntries(screensFor(c.sport, c.role).filter(id => c.checks?.[id]).map(id => [id, c.checks[id]]));
 
@@ -70,6 +88,7 @@ function dashHTML(c) {
       <button class="ghost" type="button" data-cact="edit">Edit</button></div>
       <div class="bar" aria-label="Combine progress"><i style="width:${Math.round(p.done / p.total * 100)}%"></i></div>
       <span class="muted small">${p.done} of ${p.total} tests done${p.done < p.total ? '. Your profile gets more complete with every test.' : '. Retest in 4–6 weeks.'}</span></div>
+    ${focusHTML()}
     ${limiterHTML(p, r)}
     ${p.done ? profileHTML(p) : ''}
     <label class="field">Uploading a slow-motion video? <select id="combSlow" aria-label="Upload speed">
@@ -92,7 +111,7 @@ function limiterHTML(p, r) {
   if (!p.limiter) return p.done ? '' : `<div class="card stack"><b>Do your first test</b><p class="muted small" style="margin:0">Start with the jump: it takes 30 seconds.</p></div>`;
   const q = QUALITIES[p.limiter.quality];
   return `<div class="one-thing"><span class="eyebrow" style="color:var(--warn)">Your #1 limiter</span><p><b>${e(q.name)}</b>: ${e(bandName(p.limiter.score).toLowerCase())} for a ${e(r.name.toLowerCase())}.</p>
-    <p class="why">${e(q.why)}${p.limiter.self ? ' This comes from your own rating: the full combine can confirm it.' : ''} Its work now opens every session of your programme.${p.next.length ? ` Next: ${p.next.map(n => e(QUALITIES[n.quality].short)).join(', ')}.` : ''}</p></div>`;
+    <p class="why">${e(q.why)}${p.limiter.self ? ' This comes from your own rating: the full combine can confirm it.' : ''}${focusSig(C().focusApplied) === focusSig(focusNow(C())) ? ' Its work opens every session of your programme.' : ' <button class="linkbtn" type="button" data-cact="focusYes">Add its work to my programme</button>'}${p.next.length ? ` Next: ${p.next.map(n => e(QUALITIES[n.quality].short)).join(', ')}.` : ''}</p></div>`;
 }
 
 function profileHTML(p) {
@@ -173,6 +192,8 @@ function onClick(ev) {
   if (t.dataset.cact === 'edit') { c.editing = true; return renderCombine(); }
   if (t.dataset.cact === 'mode') { c.mode = profile(c).mode === 'quick' ? 'full' : 'quick'; H.persist(); return renderCombine(); }
   if (t.dataset.cact === 'share') return share();
+  if (t.dataset.cact === 'focusYes') { c.focusApplied = focusNow(c); delete c.focusDeclined; H.persist(); H.toast('Programme updated. Your next session starts with this work.'); return renderCombine(); }
+  if (t.dataset.cact === 'focusNo') { c.focusDeclined = focusSig(focusNow(c)); H.persist(); H.toast('Kept as it is. Add the new work from this page any time.'); return renderCombine(); }
   if (t.dataset.cprog) return H.openProgram(t.dataset.cprog);
   if (t.dataset.crec) return H.startTest(t.dataset.crec, 'camera', null, { side: t.dataset.side });
   if (t.dataset.cman) {

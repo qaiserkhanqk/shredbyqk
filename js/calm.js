@@ -4,7 +4,7 @@ import { CRISIS_FULL } from './safety.js';
 import { mindPlan, syncChannel, showDue, askPermission } from './localnotify.js';
 import { notifyLevel } from './signals.js';
 import { PATTERNS } from './sukoon.js';
-import { GOALS, GOAL, EVIDENCE, RECITERS, SURAH, silentWav, playlist, passageLabel, quranComUrl, breathAt, breathsPerMin, needsSupport, summarize, SukoonTones } from './sukoon.js';
+import { GOALS, GOAL, EVIDENCE, RECITERS, SURAH, silentWav, playlist, passageLabel, quranComUrl, breathAt, breathsPerMin, needsSupport, summarize, fourWeeks, SukoonTones } from './sukoon.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -110,7 +110,7 @@ export function renderCalm() {
 }
 
 function renderHistory() {
-  const list = ctx.S.calm, sum = summarize(list);
+  const list = ctx.S.calm, sum = summarize(list), fw = fourWeeks(list);
   $('#calmHistory').hidden = !list.length;
   if (!list.length) return;
   $('#calmTrend').innerHTML = sum.avgDrop === null ? '' : `
@@ -118,7 +118,8 @@ function renderHistory() {
     <span>Average tension drop (last 7)</span><span class="num">${sum.avgDrop > 0 ? '−' : ''}${Math.abs(sum.avgDrop)} / 10</span>
     <span>Sessions that helped</span><span class="num">${sum.helpedPct}%</span>
     ${sum.hrDrop != null ? `<span>Average heart-rate change</span><span class="num">${sum.hrDrop > 0 ? '−' : '+'}${Math.abs(sum.hrDrop)} bpm</span>` : ''}
-    ${sum.bestGoal ? `<span>Works best for you</span><span>${esc(GOAL[sum.bestGoal].name)}</span>` : ''}</div>`;
+    ${sum.bestGoal ? `<span>Works best for you</span><span>${esc(GOAL[sum.bestGoal].name)}</span>` : ''}</div>
+    ${fw ? `<p class="small" id="calmFourWeeks" style="margin:8px 0 0"><b>Last 4 weeks.</b> Average tension before a session, week by week: ${fw.map(w => w.before ?? '–').join(' → ')} <span class="muted">(${fw.reduce((a, w) => a + w.n, 0)} sessions). A pattern in your own ratings, not a measurement.</span></p>` : ''}`;
   $('#calmList').innerHTML = list.slice(-6).reverse().map(s => `<div class="row"><span>${esc(GOAL[s.goal]?.name || s.goal)} · ${new Date(s.at).toLocaleDateString()}</span><span class="num">${s.before ?? '–'} → ${s.after ?? '–'}${s.hr?.after ? ` · ${s.hr.before}→${s.hr.after} bpm` : ''}</span></div>`).join('');
 }
 

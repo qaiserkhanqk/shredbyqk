@@ -206,3 +206,15 @@ export class SukoonTones {
     this.nodes = []; this.master = null;
   }
 }
+
+/**
+ * Four-week view (comparison doc 2026-12-06 fix #16; Calm and Headspace show progress at week 4): average tension
+ * before a session, week by week, oldest first. Null until sessions span three weeks. A pattern in her own ratings,
+ * not proof that Sukoon caused it.
+ */
+export function fourWeeks(sessions, now = Date.now()) {
+  const W = 7 * 864e5, done = sessions.filter(s => Number.isFinite(s.before) && s.at > now - 4 * W);
+  if (done.length < 4 || now - Math.min(...done.map(s => s.at)) < 3 * W) return null;
+  const weeks = [3, 2, 1, 0].map(k => done.filter(s => s.at > now - (k + 1) * W && s.at <= now - k * W));
+  return weeks.map(w => ({ n: w.length, before: w.length ? Math.round(w.reduce((a, s) => a + s.before, 0) / w.length * 10) / 10 : null }));
+}
