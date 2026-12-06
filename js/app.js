@@ -4773,11 +4773,10 @@ initCombine({ $, esc, S, persist, say, toast, lib: LIB,
    session exports or the error log. */
 function applyCycleFlag() {
   // Under 18 (her own answer at sign-up): the Profile switch can't turn period tracking on; the note says why.
-  const review = reviewOn(); // clinician review mode shows everything, whoever is signed up (QK, 2026-12-06)
-  const minor = !review && S.profile.ageBand === 'under18';
+  const minor = S.profile.ageBand === 'under18';
   if (minor && readFlags().cycleTracking) setFlag('cycleTracking', false);
   // A man never sees period tracking (product owner, 2026-12-06), in Profile as at sign-up.
-  const man = !review && S.profile.gender === 'man'; // their own sign-up answer (the profile's default sex is 'male', so not that)
+  const man = S.profile.gender === 'man'; // their own sign-up answer (the profile's default sex is 'male', so not that)
   if (man && readFlags().cycleTracking) setFlag('cycleTracking', false);
   $('#profileCycle').closest('label').hidden = man;
   $('#profileCycle').disabled = minor; $('#profileCycleNote').hidden = !minor; $('#profileCycleNote').textContent = minor ? ABOUT_NOTES.under18 : '';
@@ -4785,26 +4784,6 @@ function applyCycleFlag() {
 $('#flagCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 $('#profileCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 
-/* ---------- Clinician review mode (QK, 2026-12-06) ----------
-   For doctors and physios reviewing the app: every cycle feature flag on (prototypes included), and the rehab and
-   Performance Lab tools shown whatever was chosen at sign-up. Her own flag choices are saved and put back when it is
-   switched off. It changes what is shown, never what is stored about training, food or rehab. */
-function reviewState() { try { return JSON.parse(localStorage.getItem('qk_review') || 'null'); } catch { return null; } }
-function reviewOn() { return reviewState()?.on === true; }
-function setReview(on) {
-  const names = Object.keys(readFlags());
-  try {
-    if (on && !reviewOn()) { localStorage.setItem('qk_review', JSON.stringify({ on: true, saved: readFlags() })); names.forEach(k => setFlag(k, true)); }
-    if (!on) { const saved = reviewState()?.saved || {}; names.forEach(k => setFlag(k, saved[k] === true)); localStorage.removeItem('qk_review'); }
-  } catch { /* storage full or blocked: nothing changes */ }
-  applyReview();
-}
-function applyReview() {
-  const on = reviewOn();
-  $('#reviewMode').checked = on; $('#reviewBanner').hidden = !on; document.body.classList.toggle('review', on);
-  applyCycleFlag(); try { applyToolPrefs(); } catch {}
-}
-$('#reviewMode').onchange = e => { setReview(e.target.checked); toast(e.target.checked ? 'Review mode on: every feature is switched on.' : 'Review mode off: your own settings are back.'); };
 
 /* ---------- Personalised sign-up (js/onboarding.js; product owner's flow, 2026-11-27) ----------
    Asked once, on the welcome screen. A man never sees period tracking; a woman (or "Other or prefer not to say") aged
@@ -4851,7 +4830,7 @@ initCycle({ root: $('#cycleRoot'), toast });
 /* ---------- Boot ---------- */
 initLongevity({ S, persist: () => persist(), toast: m => toast(m) });
 initSkin({ S, persist: () => persist(), toast: m => toast(m), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; if (c.city === 'My location' && c.here) return { name: c.here.near ? `near ${c.here.near}` : 'your location', lat: c.here.lat, lng: c.here.lng }; const x = prayer.city(c.city); return x ? { name: x.name, lat: x.lat, lng: x.lng } : null; } });
-applyReview(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
+applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
 if (S.profile.name) {
   // Returning client: straight to Today. The first tap anywhere wakes the voice (phones need a tap before sound).
   $('#welcome').hidden = true;
@@ -6182,10 +6161,10 @@ const toolKey = t => t.dataset.go || t.id || toolName(t);
 const isRehab = () => S.profile?.area === 'rehab' || !!S.rehab?.active || (S.profile?.also || []).includes('rehab');
 /** Training shows the sport section to athletes only and the rehab section to people in rehab only (QK, 2026-12-04). */
 function applyToolPrefs() {
-  const a = $('#athleteTools'), r = $('#rehabTools'), pl = $('#painLine'), perf = $('#perfLine'); const rv = reviewOn(); if (a) a.hidden = !(isAthlete() || rv); if (r) r.hidden = !(isRehab() || rv); if (pl) pl.hidden = isRehab() || rv;
+  const a = $('#athleteTools'), r = $('#rehabTools'), pl = $('#painLine'), perf = $('#perfLine'); if (a) a.hidden = !isAthlete(); if (r) r.hidden = !isRehab(); if (pl) pl.hidden = isRehab();
   // UX pass 2026-12-06: an athlete already has the Performance section, so no "Play a sport?" line under it; and with a
   // rehab plan running, the rehab tile opens that plan by name instead of offering to start one.
-  if (perf) perf.hidden = isAthlete() || rv;
+  if (perf) perf.hidden = isAthlete();
   const t = r?.querySelector('[data-go=rehab]'), rp = S.rehab?.active, c = rp && COND[rp.cond];
   if (t && t.querySelector('b')) {
     t.querySelector('b').textContent = c ? 'Your rehab plan' : 'Rehab for a pain or injury';

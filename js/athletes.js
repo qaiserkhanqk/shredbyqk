@@ -244,6 +244,21 @@ const it = (lib, id, cat, phase, scale = 1, blk = null) => {
 };
 const uniq = xs => [...new Set(xs.filter(Boolean))];
 
+/* The strength base every field, court and combat athlete builds on (QK, 2026-12-06, from his UKSCA training): a
+   heavy hinge, an upper-body pull and press, and a weightlifting derivative for power. Weightlifting derivatives:
+   hang power clean in the off- and pre-season; in-season the clean pull (no catch: less to learn, less fatigue).
+   Suchomel, Comfort & Stone 2015 (Sports Med 45:823) and Suchomel et al. 2017 (Sports Med 47:663) on weightlifting
+   derivatives; NSCA/UKSCA practice. Endurance roles (run days) keep their own plan. */
+const HINGES = ['deadlift', 'trapBarDeadlift'], PULLS = ['pullUp', 'chinUp', 'bentRow', 'dbRow', 'cableRow', 'towelPullUp'],
+  PRESSES = ['press', 'landminePress', 'benchPress', 'dbBench', 'dbShoulderPress', 'xStandingDumbbellShoulderPress', 'yPushPress'];
+const OLY = { off: 'yHangPowerClean', pre: 'yHangPowerClean', in: 'yCleanPull' };
+function base(r, lib) {
+  if (r.runs) return { hinge: null, pull: null, push: null, oly: () => null };
+  const has = (list) => [...(r.strength || []), ...(r.power || []), ...(r.protect || [])].some(x => list.includes(x));
+  const pick = (list, id) => (has(list) || !lib[id] ? null : id);
+  return { hinge: pick(HINGES, 'trapBarDeadlift'), pull: pick(PULLS, 'pullUp'), push: pick(PRESSES, 'press'), oly: ph => (lib[OLY[ph]] ? OLY[ph] : null) };
+}
+
 /**
  * A programme for sport + role + phase, in the same shape as programs.js.
  * Off-season: 3 days. Pre-season: 2 days. In-season: 2 short days.
@@ -258,18 +273,19 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
   const k = r.volume || 1, I = (id, cat) => it(lib, id, cat, phase, k, blk);
   const protect = uniq([...(sp.protect || []), ...(r.protect || [])]);
   const P = r.power || [], S = r.strength || [], T = r.trunk || [];
+  const B = base(r, lib), Oly = ph => { const x = B.oly(ph) && I(B.oly(ph), 'power'); return x ? [x[0], x[1], '3', x[3]] : null; }; // weightlifting: 3s, always
   const week = opts.week || 1, dirs = rankedDirections(sportId, roleId) || [], D = (i, ph = phase) => dirs[i] ? drill(lib, dirs[i], ph, week) : null;
   const days = [];
   if (phase === 'off') {
-    days.push({ name: 'Strength', focus: 'Main lifts and trunk', items: [...S.slice(0, 3).map(x => I(x, 'strength')), ...T.slice(0, 2).map(x => I(x, 'trunk')), I(protect[0], 'protect')] });
-    days.push({ name: 'Power + protect', focus: 'Explosive work and injury prevention', items: [D(0), ...P.slice(0, 2).map(x => I(x, 'power')), ...protect.slice(1, 4).map(x => I(x, 'protect')), I(r.condition, 'condition')] });
+    days.push({ name: 'Strength', focus: 'Main lifts and trunk', items: [...uniq([B.hinge, S[0], S[1], B.pull, B.push, S[2]]).slice(0, 5).map(x => I(x, 'strength')), ...T.slice(0, 2).map(x => I(x, 'trunk')), I(protect[0], 'protect')] });
+    days.push({ name: 'Power + protect', focus: 'Explosive work and injury prevention', items: [D(0), Oly('off'), ...P.slice(0, 2).map(x => I(x, 'power')), ...protect.slice(1, 4).map(x => I(x, 'protect')), I(r.condition, 'condition')] });
     days.push({ name: 'Strength + engine', focus: 'Second strength day and conditioning', items: [D(1), ...S.slice(1, 3).map(x => I(x, 'strength')), I(P[2] || P[0], 'power'), ...T.slice(2).map(x => I(x, 'trunk')), I(protect[0], 'protect'), I(r.condition, 'condition')] });
   } else if (phase === 'pre') {
-    days.push({ name: 'Power', focus: 'Heavy, then fast', items: [D(0), I(S[0], 'strength'), ...P.slice(0, 3).map(x => I(x, 'power')), I(T[0], 'trunk'), I(protect[0], 'protect')] });
-    days.push({ name: 'Speed + protect', focus: 'Sport-speed work and prevention', items: [D(1), D(2), I(S[1] || S[0], 'strength'), I(P[1] || P[0], 'power'), ...protect.slice(1, 4).map(x => I(x, 'protect')), I(r.condition, 'condition')] });
+    days.push({ name: 'Power', focus: 'Heavy, then fast', items: [D(0), Oly('pre'), I(B.hinge || S[0], 'strength'), B.hinge ? I(S[0], 'strength') : null, ...P.slice(0, 3).map(x => I(x, 'power')), I(T[0], 'trunk'), I(protect[0], 'protect')] });
+    days.push({ name: 'Speed + protect', focus: 'Sport-speed work and prevention', items: [D(1), D(2), I(S[1] || S[0], 'strength'), I(B.pull, 'strength'), I(B.push, 'strength'), I(P[1] || P[0], 'power'), ...protect.slice(1, 4).map(x => I(x, 'protect')), I(r.condition, 'condition')] });
   } else if (phase === 'in') {
-    days.push({ name: 'Maintain A', focus: 'Short and heavy, early in the week', items: [I(S[0], 'strength'), I(P[0], 'power'), I(T[0], 'trunk'), I(protect[0], 'protect')] });
-    days.push({ name: 'Maintain B', focus: 'Prevention dose and a primer', items: [D(0), I(S[1] || S[0], 'strength'), ...protect.slice(1, 3).map(x => I(x, 'protect')), I(P[1] || P[0], 'power')] });
+    days.push({ name: 'Maintain A', focus: 'Short and heavy, early in the week', items: [Oly('in'), I(B.hinge || S[0], 'strength'), B.hinge ? I(S[0], 'strength') : null, I(P[0], 'power'), I(T[0], 'trunk'), I(protect[0], 'protect')] });
+    days.push({ name: 'Maintain B', focus: 'Prevention dose and a primer', items: [D(0), I(S[1] || S[0], 'strength'), I(B.pull, 'strength'), ...protect.slice(1, 3).map(x => I(x, 'protect')), I(P[1] || P[0], 'power')] });
   } else if (phase === 'peak') {
     // Taper: about half the work, the weights kept heavy, fast and few (Bosquet 2007).
     days.push({ name: 'Sharpen A', focus: 'Heavy and fast, little of it', items: [D(0), I(S[0], 'strength'), I(P[0], 'power'), I(protect[0], 'protect')] });
@@ -280,7 +296,7 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
     // Landing, cutting or side-on drills that sit in the role's lists wait for their step too.
     const shut = new Set(Object.keys(DIRECTIONS).filter(k => !open.includes(k)).flatMap(k => DIRECTIONS[k].drills)), ok = x => x && !shut.has(x);
     const PR = protect.filter(ok), PW = P.filter(ok);
-    days.push({ name: 'Rebuild strength', focus: 'Main lifts at a comfortable weight', items: [...S.slice(0, 3).map(x => I(x, 'strength')), I(T[0], 'trunk'), I(PR[0], 'protect')] });
+    days.push({ name: 'Rebuild strength', focus: 'Main lifts at a comfortable weight', items: [...S.slice(0, 3).map(x => I(x, 'strength')), I(B.pull, 'strength'), I(B.push, 'strength'), I(T[0], 'trunk'), I(PR[0], 'protect')] });
     days.push({ name: 'Move again', focus: 'Movement back in order, one step at a time', items: [...mv, ...PR.slice(1, 3).map(x => I(x, 'protect')), I(r.condition, 'condition')] });
     days.push({ name: 'Rebuild + power', focus: 'Second strength day, light jumps once landing feels fine', items: [I(S[1] || S[0], 'strength'), I(S[2], 'strength'), open.includes('vertical') ? I(PW[0], 'power') : null, I(T[1] || T[0], 'trunk'), I(PR[0], 'protect'), I(PR[1], 'protect')] });
   }

@@ -63,14 +63,15 @@ fs.mkdirSync(OUT, { recursive: true });
       await p.click('#athleteTools [data-go=combine]'); await p.waitForTimeout(600); await p.evaluate(() => window.scrollTo(0, 0)); await shot(p, '12-performance-lab-combine');
       await c.close();
     }
-    if (!ONLY || ONLY === 'review') { // Clinician review mode: every feature on, a full tour for the doctors
+    if (!ONLY || ONLY === 'tour') { // Every tab for a woman who tracks her periods, with the default features
       const { c, p } = await fresh();
       await tap(p, '#obAreas [data-area=physical]'); if (await p.isVisible('#obGoals [data-goal=lose]')) await tap(p, '#obGoals [data-goal=lose]');
-      await rest(p);
-      await p.click('#meBtn'); await p.waitForTimeout(400); await p.check('#reviewMode'); await p.waitForTimeout(600);
-      await p.evaluate(() => document.querySelector('#reviewCard').scrollIntoView()); await p.waitForTimeout(200);
-      await p.screenshot({ path: path.join(OUT, '20-review-switch.png') }); console.log('saved 20-review-switch');
-      for (const [t, n] of [['today', '21-review-home'], ['train', '22-review-training'], ['food', '23-review-nutrition'], ['longevity', '24-review-longevity'], ['brain', '25-review-mind'], ['cycle', '26-review-cycle']]) { await go(p, t); await shot(p, n); }
+      if (await p.isVisible('#obTrainNext')) await tap(p, '#obTrainNext');
+      await tap(p, '#aboutYou [data-about=gender][data-val="woman"]'); await p.fill('#aboutYears', '29'); await p.dispatchEvent('#aboutYears', 'change'); await p.waitForTimeout(150);
+      await tap(p, '#aboutYou [data-about=periods][data-val="yes"]'); await rest(p);
+      await p.check('#cyAgree'); await tap(p, '[data-act=consent]'); await p.waitForTimeout(500);
+      await p.fill('#cyZaraLast', day(-5)); await p.fill('#cyZaraBefore', day(-33)); await tap(p, '[data-act=zaraFirstSave]'); await p.waitForTimeout(800);
+      for (const [t, n] of [['today', '21-tour-home'], ['train', '22-tour-training'], ['food', '23-tour-nutrition'], ['longevity', '24-tour-longevity'], ['brain', '25-tour-mind'], ['cycle', '26-tour-cycle']]) { await go(p, t); await shot(p, n); }
       await c.close();
     }
   } catch (e) { console.log('ERROR', e.message); }

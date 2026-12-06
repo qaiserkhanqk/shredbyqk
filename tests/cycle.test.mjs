@@ -294,7 +294,9 @@ check('SWL DS07: unverified adapter refuses to connect', await new SwlDs07Adapte
 /* ---------- Flags ---------- */
 {
   const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-  check('flags: everything off by default', Object.values(readFlags(st)).every(v => v === false) && Object.keys(FLAG_DEFS).length === 15); // 15 since energyTraining; 14 since premenstrualPatterns; 13 since pregnancyMode; 12 since temperatureEstimate; 11 since companion; 10 since midlifeMode; 9 since comfortSuggestions; was 8
+  { const f = readFlags(st), RESEARCH = ['cycleTracking', 'patternInsights', 'symptomForecast', 'lhTests', 'temperatureEstimate', 'temperatureResearch'];
+    check('flags: tracking and research flags off by default, the prototype extras on (product owner, 2026-12-06)', RESEARCH.every(k => f[k] === false) && Object.keys(f).filter(k => !RESEARCH.includes(k)).every(k => f[k] === true) && Object.keys(FLAG_DEFS).length === 15, JSON.stringify(f)); }
+  check('flags: an old save keeps only tracking and research choices, so the new defaults reach her', (() => { const old = { getItem: k => k === 'shred_flags_v1' ? JSON.stringify({ cycleTracking: true, companion: false, lhTests: true }) : null }; const f = readFlags(old); return f.cycleTracking && f.lhTests && f.companion; })()); // 15 since energyTraining; 14 since premenstrualPatterns; 13 since pregnancyMode; 12 since temperatureEstimate; 11 since companion; 10 since midlifeMode; 9 since comfortSuggestions; was 8
   setFlag('cycleTracking', true, st);
   check('flags: can be turned on; others stay off', readFlags(st).cycleTracking && !readFlags(st).symptomForecast);
 }

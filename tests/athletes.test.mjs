@@ -40,5 +40,23 @@ check('a monthly refresh works on athlete programmes', nextBlock(off, { block: 1
 check('timed and interval items are single pieces', ids(off).length && off.plan.flatMap(d => d.items).filter(i => LIB[i[0]].coach === 'intervals').every(i => i[1] === 1));
 check('rep ranges feed the progression engine', scheme(4, '5-6') && off.plan[0].items[0][2] === '5-6');
 
+// The strength base (QK, 2026-12-06): every field, court and combat role gets a heavy hinge, an upper pull, a press and a
+// weightlifting derivative off-season; in-season the clean pull; none in return to play; endurance roles keep their plan.
+{
+  const ids = p => p.plan.flatMap(d => d.items.map(x => x[0]));
+  const HINGE = ['deadlift', 'trapBarDeadlift'], PULL = ['pullUp', 'chinUp', 'bentRow', 'dbRow', 'cableRow', 'towelPullUp'], PRESS = ['press', 'landminePress', 'benchPress', 'dbBench', 'dbShoulderPress', 'xStandingDumbbellShoulderPress', 'yPushPress'];
+  const miss = [];
+  for (const s of SPORTS) for (const r of s.roles) {
+    if (r.runs) continue;
+    const off = ids(buildProgram(s.id, r.id, 'off', LIB)), inS = ids(buildProgram(s.id, r.id, 'in', LIB)), rtp = ids(buildProgram(s.id, r.id, 'rtp', LIB));
+    const ok = HINGE.some(x => off.includes(x)) && PULL.some(x => off.includes(x)) && PRESS.some(x => off.includes(x)) && off.includes('yHangPowerClean') && inS.includes('yCleanPull') && !rtp.some(x => /^y(Hang)?(Power)?Clean/.test(x));
+    if (!ok) miss.push(`${s.id}/${r.id}`);
+  }
+  check('base lifts: hinge, pull, press and hang power clean off-season; clean pull in-season; none in return to play', !miss.length, miss.join(', '));
+  const gk = buildProgram('football', 'gk', 'off', LIB).plan.find(d => /Power/.test(d.name)).items.find(x => x[0] === 'yHangPowerClean');
+  check('weightlifting is always sets of 3', gk && gk[2] === '3', JSON.stringify(gk));
+  check('endurance roles keep their own plan (no weightlifting)', !ids(buildProgram('marathon', 'first', 'off', LIB)).includes('yHangPowerClean'));
+}
+
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('athletes: all pass');
