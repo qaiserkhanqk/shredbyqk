@@ -28,5 +28,11 @@ export const ATHLETE = [
   ['turn505', '5-0-5 Turns', ['Quads', 'Glutes', 'Calves'], 'No equipment', null, { kind: 'run', coach: 'intervals', work: 6, rest: 45, rounds: 8, guide: 'Sprint 15 m through a gate, turn on the line, sprint back 5 m. Alternate turning foot.' }],
   ['ghosting', 'Squash Ghosting', ['Full body', 'Quads'], 'Court', null, { coach: 'intervals', work: 40, rest: 40, rounds: 6, guide: 'From the T, move to a corner, lunge and play a shadow shot, then push back to the T. Keep the same lunge depth on the last rep as the first.' }],
   ['sprawl', 'Sprawl', ['Full body', 'Core'], 'Bodyweight', null, { guide: 'From a fighting stance, shoot your legs back and drop your hips to the floor, then snap back up to stance. Fast.' }],
+  // Movement-direction drills (sport depth, 2026-12-06): linear speed, change of direction, lateral. See js/sportdepth.js.
+  ['accelSprint', 'Acceleration Starts', ['Quads', 'Glutes', 'Hamstrings'], 'No equipment', null, { guide: 'From a standing or crouched start, drive hard for 10–20 m with a forward lean and big arm swing, then walk back. Rest fully so every start is fast.' }],
+  ['flySprint', 'Flying Sprints', ['Hamstrings', 'Quads', 'Calves'], 'No equipment', null, { guide: 'Build up over 20 m, then hold top speed for 10–20 m, tall and relaxed. Walk back. Only when fully warmed up.' }],
+  ['decelDrill', 'Sprint and Stop', ['Quads', 'Glutes'], 'No equipment', null, { guide: 'Run 10 m, then stop in three short steps, hips low and chest over your knees. Braking comes before cutting.' }],
+  ['cutDrill', '45° and 90° Cuts', ['Quads', 'Glutes', 'Calves'], 'No equipment', null, { guide: 'Run 5–10 m, plant the outside foot with the knee over the toes, cut at 45° or 90° and sprint away. Both directions.' }],
+  ['lateralShuffle', 'Shuffle and Crossover', ['Glutes', 'Quads', 'Calves'], 'No equipment', null, { guide: 'Low stance, shuffle 5 m, crossover step and sprint 5 m. Both ways; feet never click together.' }],
   ['deadHang', 'Dead Hang', ['Forearms', 'Back'], 'Pull-up bar', null, { hold: 30, guide: 'Hang from a bar with straight arms, shoulders gently active. Hold as long as you can with a good grip.' }],
 ];

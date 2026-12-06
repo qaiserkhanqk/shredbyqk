@@ -27,10 +27,13 @@ export const BLOCKS = Object.freeze({
     dose: { strength: [2, '3', 180], power: [3, '3', 150], trunk: [2, '8/side', 45], protect: [2, '5', 45], condition: [1, '10 min', 0] }, why: 'Acceleration, top speed, slowing down and changing direction, done fresh.' },
   maintain: { name: 'In-season', emphasis: 'Stay strong and fresh for games', weeks: [4, 40], days: 2, rir: 3, plyo: 40,
     dose: { strength: [2, '3-5', 150], power: [3, '3', 120], trunk: [2, '8/side', 45], protect: [2, '5', 45], condition: [1, '10 min', 0] }, why: 'Short, heavy sessions keep what you built. Never less than one strength session a week.' },
+  // Return to play (2026-12-06): after time out with an injury, once a physio or doctor has cleared training.
+  rtp: { name: 'Return to play', emphasis: 'Rebuild strength, then movement back in order', weeks: [2, 6], days: 3, rir: 4, plyo: 20,
+    dose: { strength: [3, '8-10', 90], power: [2, '3', 90], trunk: [2, '8/side', 45], protect: [3, '8', 60], condition: [1, '15 min easy', 0] }, why: 'Straight running before cutting, landing before jumping, and each step only when the last one felt fine the next day.' },
   taper: { name: 'Taper', emphasis: 'Half the work, same weights', weeks: [1, 2], days: 2, rir: 3, plyo: 30,
     dose: { strength: [2, '2-3', 180], power: [2, '3', 150], trunk: [1, '8/side', 45], protect: [1, '5', 45], condition: [1, '8 min', 0] }, why: 'About half the usual amount of work, weights kept heavy, so you arrive fresh and sharp.' },
 });
-export const MACRO = Object.freeze({ transition: ['transition'], off: ['gpp', 'maxStrength'], pre: ['strengthSpeed', 'speedStrength', 'speed'], in: ['maintain'] });
+export const MACRO = Object.freeze({ transition: ['transition'], off: ['gpp', 'maxStrength'], pre: ['strengthSpeed', 'speedStrength', 'speed'], in: ['maintain'], peak: ['taper'], rtp: ['rtp'] });
 export const DELOAD = Object.freeze({ every: 4, sets: 0.6, note: 'Deload week: about 60% of the sets at the same weights. This is where the block\'s work turns into fitness.' });
 const clampWeeks = (n, [lo, hi]) => Math.max(lo, Math.min(hi, n));
 
