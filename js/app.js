@@ -23,7 +23,7 @@ import { analyseSingleLegSquat } from './kneetest.js';
 import { BarTracker, estimate1RM, velocityZone } from './vbt.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps } from './measure.js';
 import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
-import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult } from './rehab.js';
+import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG } from './rehab.js';
 import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
   screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
 import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
@@ -3570,12 +3570,16 @@ $('#condList').onclick = e => {
 // 1. Safety screen: every question must be answered.
 function openSafety(c, opts = {}) {
   const qs = safetyQuestions(c), total = opts.screen ? 4 : 3;
+  const knownAge = +S.profile?.age > 0 ? +S.profile.age : null; // rehab.js ageGate: asked only when the profile has no age
+  const u18okRow = `<div class="flag-q" data-i="u18ok"><span>${esc(UNDER18_CLEAR_Q.q)}</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>`;
   const structural = ['acl', 'pcl', 'meniscus'].includes(c.id);
   openSheet(`<div><span class="eyebrow">Step 1 of ${total} · safety check</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(opts.screen ? `${opts.area} pain` : c.name)}</h2>
     ${!opts.screen && c.about ? `<p class="small" style="margin:6px 0 0">${esc(c.about)}</p>` : ''}
     <p class="muted small" style="margin:6px 0 0">These questions check for some warning signs that need a doctor, not exercise. They can't rule everything out.</p></div>
     <div id="flagList">${qs.map((f, i) => `<div class="flag-q" data-i="${i}"><span>${esc(f.q)}</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>`).join('')}
     ${opts.screen ? '' : `<div class="flag-q" data-i="dx"><span>Has a physio or doctor diagnosed this problem?</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>`}
+    ${knownAge == null ? `<div class="flag-q" data-i="u18"><span>${esc(UNDER18_Q.q)}</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>` : ''}
+    ${knownAge != null && knownAge < 18 ? u18okRow : ''}
     ${c.postOp && !opts.screen ? `<div class="flag-q" data-i="op"><span>Have you had surgery for this?</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>` : ''}</div>
     <button class="cta" type="button" id="safetyGo">Continue</button><p class="note" id="safetyMsg"></p>`);
   const ans = {};
@@ -3583,15 +3587,20 @@ function openSafety(c, opts = {}) {
     const b = e.target.closest('[data-v]'); if (!b) return;
     const row = b.closest('.flag-q'); ans[row.dataset.i] = b.dataset.v === '1';
     row.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b));
+    if (row.dataset.i === 'u18') { const ok = $('#flagList [data-i=u18ok]'); if (ans.u18 && !ok) row.insertAdjacentHTML('afterend', u18okRow); if (!ans.u18 && ok) { ok.remove(); delete ans.u18ok; } }
   };
   $('#safetyGo').onclick = () => {
-    const need = [...qs.map((_, i) => String(i)), ...(opts.screen ? [] : ['dx']), ...(c.postOp && !opts.screen ? ['op'] : [])];
+    const minor = knownAge != null ? knownAge < 18 : !!ans.u18;
+    const need = [...qs.map((_, i) => String(i)), ...(opts.screen ? [] : ['dx']), ...(c.postOp && !opts.screen ? ['op'] : []), ...(knownAge == null ? ['u18'] : []), ...(minor ? ['u18ok'] : [])];
     if (need.some(k => ans[k] === undefined)) { $('#safetyMsg').textContent = 'Please answer every question.'; return; }
     const { level, hits: hit } = safetyResult(qs, ans, { diagnosed: !!ans.dx }); // rehab.js: trauma flags count even after a self-reported diagnosis
     if (level) return showStop(level, hit);
+    const gate = ageGate(knownAge ?? (minor ? 17 : null), { cleared: !!ans.u18ok });
+    if (!gate.ok) return showStop(gate.level, [{ q: gate.why }]);
+    if (gate.minor) opts.minorNote = gate.note;
     if (!opts.screen && !ans.dx && structural) return showStop('assess', [{ q: 'This injury needs a confirmed diagnosis (often a scan) before rehab, because the right programme depends on what\'s damaged.' }]);
     const c2 = COND[pathwayFor(c.id, { postOp: c.postOp && !opts.screen ? !!ans.op : undefined })] || c; // no surgery → the non-operative pathway, where there is one
-    openAssessment(c2, { diagnosed: !!ans.dx, postOp: !!ans.op, screen: !!opts.screen, area: opts.area || c2.area });
+    openAssessment(c2, { diagnosed: !!ans.dx, postOp: !!ans.op, screen: !!opts.screen, area: opts.area || c2.area, minorNote: opts.minorNote || null });
   };
 }
 
@@ -3727,8 +3736,8 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
       usualMorning: a.usualMorning, checkins: [], tests: baseline.map(t => ({ ...t })), kneeTests: [], notes: [],
       consult: con, painLimit: cp.painLimit, doseLevel: cp.doseLevel, sessionsPerWeek: cp.sessionsPerWeek, lastReassessAt: now,
       screened: !!info.screen, findings: findings.map(f => ({ test: f.test, text: f.text, goal: !!f.criterion })), extraCriteria: screenCriteria(findings), physioAdvised: !!adj.physioAdvised,
-      ...(a.dateAt ? (info.postOp ? { surgeryAt: a.dateAt } : { injuryAt: a.dateAt }) : {}) };
-    note(S.rehab.active, `Start: ${LEVEL_NAME[con.irritability].toLowerCase()}, pain limit ${cp.painLimit}/10, ${cp.sessionsPerWeek} sessions a week.${info.screen ? ` Movement check: ${baseline.length} measurement${baseline.length === 1 ? '' : 's'}, ${goals.length} goal${goals.length === 1 ? '' : 's'}.` : ''} Phase 1 started.`);
+      ...(a.dateAt ? (info.postOp ? { surgeryAt: a.dateAt } : { injuryAt: a.dateAt }) : {}), ...(info.minorNote ? { minor: true } : {}) };
+    note(S.rehab.active, `Start: ${LEVEL_NAME[con.irritability].toLowerCase()}, pain limit ${cp.painLimit}/10, ${cp.sessionsPerWeek} sessions a week.${info.screen ? ` Movement check: ${baseline.length} measurement${baseline.length === 1 ? '' : 's'}, ${goals.length} goal${goals.length === 1 ? '' : 's'}.` : ''} Phase 1 started.${info.minorNote ? ' ' + info.minorNote : ''}`);
     S.rehab.intake = null;
     persist(); closeSheet(); renderRehab(); renderToday();
     say(`Your plan is ready. Phase one: ${ph.name}. Do today's exercises, then check in so the app can adjust your load.`, { id: 'rehab_start', priority: 'high' });
@@ -3765,7 +3774,7 @@ function renderRehabDashboard() {
     </div>
     <div class="card"><span class="eyebrow">Today's exercises</span>
       <div style="margin-top:4px">${phaseExercises(c, p.phase, p).map(([id, d]) => { const x = LIB[id]; return `<button type="button" class="ex-row" data-train="${id}" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer;padding-inline:0"><span class="pic">${icon(iconKey(id))}</span><div><b>${esc(x.name)}</b><span class="tag" style="${x.pattern ? '' : 'color:var(--z3)'}">${x.pattern ? 'Form check on' : 'Tempo coaching on'}</span></div><span class="sets">${esc(dose(d, p.doseLevel))}</span></button>`; }).join('')}</div>
-      <div class="stack" style="margin-top:12px"><button class="cta" type="button" id="checkinRehab">${p.checkins.some(k => dayKey(k.at) === dayKey(Date.now())) ? 'Update today\'s check-in' : 'Check in after today\'s session'}</button></div>
+      <div class="stack" style="margin-top:12px">${p.paused ? '' : '<button class="stop" type="button" id="sessionStop">Stop: something feels wrong</button>'}<button class="cta" type="button" id="checkinRehab">${p.checkins.some(k => dayKey(k.at) === dayKey(Date.now())) ? 'Update today\'s check-in' : 'Check in after today\'s session'}</button></div>
       ${lightInfo ? `<p style="margin:12px 0 0"><span class="light ${lightInfo.light}">${lightInfo.light === 'green' ? 'On track' : lightInfo.light === 'amber' ? 'Hold the load' : 'Ease off'}</span><br><span class="muted small">${esc(lightInfo.advice)}</span></p>` : ''}
     </div>
     ${p.paused ? `<div class="alert urgent" id="rehabPaused"><b>Programme paused</b><span class="small">${esc(p.paused.reason || 'A safety check stopped the programme.')} See your physio or doctor before doing more. They can restart it in Clinician mode.</span></div>` : ''}
@@ -3777,7 +3786,7 @@ function renderRehabDashboard() {
       <div style="margin-top:8px">${ev.items.map(i => `<div class="crit ${i.met ? 'met' : ''}"><span class="tick">${i.met ? '✓' : ''}</span><span>${esc(i.label)}<small>${esc(i.detail || '')}</small></span></div>`).join('')}</div>
       ${block && p.phase < c.phases.length - 1 ? `<p class="muted small" style="margin:10px 0 0">${esc(block)}</p>` : ''}
       ${canAdvance(p, ev) && p.phase < c.phases.length - 1 ? `<button class="cta" type="button" id="nextPhase" style="margin-top:10px">Move to phase ${p.phase + 2}</button>` : ''}
-      ${ev.allMet && p.phase === c.phases.length - 1 ? `<div class="alert assess" style="margin-top:10px"><b>All checks met</b><span class="small">You've completed the programme. Keep the strength work going 2× a week.</span></div>` : ''}
+      ${ev.allMet && p.phase === c.phases.length - 1 ? `<div class="alert assess" style="margin-top:10px"><b>All checks met</b><span class="small">One last check before you finish: a few questions to make sure it's safe to stop the programme.</span><button class="cta" type="button" id="dischargeBtn">Finish the programme</button></div>` : ''}
     </div>
     ${c.tests.length || ph.criteria.some(k => k.type === 'kneeTest') ? `<div class="card"><span class="eyebrow">Your measurements</span><div class="list" style="margin-top:6px">${c.tests.map(testRow).join('')}
       ${ph.criteria.some(k => k.type === 'kneeTest') ? `<div class="row"><div><b class="small">Single-leg squat knee test</b><br><span class="muted small">${p.kneeTests.length ? `L ${p.kneeTests.slice(-1)[0].L ?? '–'}° · R ${p.kneeTests.slice(-1)[0].R ?? '–'}°` : 'not tested'}</span></div><button type="button" class="ghost" id="goKneeTest">Test</button></div>` : ''}</div>
@@ -3797,6 +3806,8 @@ function renderRehabDashboard() {
     <div class="btn-row">${p.phase > 0 ? '<button class="ghost" type="button" id="prevPhase">Step back a phase</button>' : ''}<button class="ghost" type="button" id="endPlan">End programme</button></div>
     <p class="muted small" style="margin:0">Shred supports rehab exercise. It doesn't diagnose or treat, and no clinician reviews your answers unless one uses clinician mode with you. If symptoms get worse, or a warning sign appears, stop and get checked.</p>`;
   $('#checkinRehab').onclick = openCheckin;
+  $('#sessionStop') && ($('#sessionStop').onclick = openSessionStop);
+  $('#dischargeBtn') && ($('#dischargeBtn').onclick = openDischarge);
   $$('#rehabActive [data-selfcheck]').forEach(b => b.onclick = () => { try { recordSelfCheck(p, b.dataset.selfcheck, b.dataset.v === '1'); persist(); renderRehab(); if (p.paused) toast('Programme paused. See your physio or doctor before doing more.'); } catch (e) { toast(e.message); } });
   $('#morningBtn') && ($('#morningBtn').onclick = () => openMorning(pending));
   $('#reassessBtn') && ($('#reassessBtn').onclick = openReassess);
@@ -3897,10 +3908,56 @@ function openMorning(k) {
   };
 }
 
+// "Stop: something feels wrong" during a session (rehab.js SESSION_STOP). Any yes pauses the programme until a clinician
+// restarts it; all no just ends today's session with advice.
+const yesNoRows = qs => qs.map((f, i) => `<div class="flag-q" data-i="${i}"><span>${esc(f.q)}</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no on" data-v="0">No</button></span></div>`).join('');
+const bindYesNo = (sel, yes) => { $(sel).onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const row = b.closest('.flag-q'), i = row.dataset.i; b.dataset.v === '1' ? yes.add(i) : yes.delete(i); row.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b)); }; };
+function openSessionStop() {
+  const p = plan(), c = condOf(p), qs = sessionStopQuestions(c), yes = new Set();
+  openSheet(`<div><span class="eyebrow">Stop the session</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Stop exercising now</h2>
+    <p class="muted small" style="margin:6px 0 0">Tap Yes for anything happening now.</p></div>
+    <div id="stopList">${yesNoRows(qs)}</div><button class="cta" type="button" id="stopSave">Done</button>`);
+  bindYesNo('#stopList', yes);
+  $('#stopSave').onclick = () => {
+    const answers = qs.map((f, i) => ({ ...f, yes: yes.has(String(i)) })), level = triage(answers);
+    if (level) { const hits = qs.filter((f, i) => yes.has(String(i)) && f.level === level); pauseForFlag(p, level, hits, 'Session stopped'); persist(); renderRehab(); return showStop(level, hits); }
+    note(p, 'Session stopped early by the user. No warning signs reported.');
+    persist(); closeSheet(); renderRehab();
+    toast('Session stopped. Rest today, and check in so the app can lower the load.');
+  };
+}
+
+// Discharge screen (rehab.js dischargeResult): warning signs, then 4 readiness questions, before the programme is marked done.
+function openDischarge() {
+  const p = plan(), c = condOf(p), qs = dischargeQuestions(c), flagYes = new Set(), itemYes = new Set();
+  openSheet(`<div><span class="eyebrow">Finishing the programme</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Ready to finish?</h2>
+    <p class="muted small" style="margin:6px 0 0">Has any of this started?</p></div>
+    <div id="disFlags">${yesNoRows(qs)}</div>
+    <span class="eyebrow">About now</span><div id="disItems">${yesNoRows(DISCHARGE_ITEMS)}</div>
+    <button class="cta" type="button" id="disSave">Finish</button>`);
+  bindYesNo('#disFlags', flagYes); bindYesNo('#disItems', itemYes);
+  $('#disSave').onclick = () => {
+    const fa = Object.fromEntries([...flagYes].map(i => [i, true])), ia = Object.fromEntries([...itemYes].map(i => [DISCHARGE_ITEMS[i].id, true]));
+    const r = dischargeResult(c, p, fa, ia);
+    if (r.status === 'stop') { pauseForFlag(p, r.level, r.hits, 'Discharge check'); persist(); renderRehab(); return showStop(r.level, r.hits); }
+    if (r.status === 'notYet') {
+      note(p, `Discharge check: not yet (${r.items.map(i => i.id).join(', ')}).`); persist();
+      return openSheet(`<div class="alert assess" id="disNotYet"><b>Not quite yet</b>${r.items.map(i => `<span class="small">• ${esc(i.advice)}</span>`).join('')}</div>
+        <p class="muted small" style="margin:0">${esc(FLARE_ADVICE)}</p><button class="ghost full" type="button" id="disOk">OK</button>`) || ($('#disOk').onclick = () => { closeSheet(); renderRehab(); });
+    }
+    const sm = r.summary;
+    note(p, `Discharged: all checks met, no warning signs.${sm.psfs != null ? ` Daily activities ${sm.psfs}/10.` : ''}${sm.sane != null ? ` Overall ${sm.sane}% of normal.` : ''}`);
+    S.rehab.history.push({ ...p, discharge: sm, endedAt: sm.at }); S.rehab.active = null;
+    persist();
+    openSheet(`<div class="alert assess" id="disDone"><b>Programme complete</b><span class="small">Keep the strength work going 2× a week.</span><span class="small">${esc(FLARE_ADVICE)}</span></div><button class="ghost full" type="button" id="disOk">OK</button>`);
+    $('#disOk').onclick = () => { closeSheet(); renderRehab(); renderToday(); };
+  };
+}
+
 // Weekly check-in: recheck the warning signs that can appear during rehab, then re-rate activities.
 function openReassess() {
   const p = plan(), c = condOf(p), acts = p.acts.length ? p.acts : ['Your main activity'];
-  const flags = [...c.flags, ...GENERAL_FLAGS].filter(f => !f.unchecked);
+  const flags = [...c.flags, ...GENERAL_FLAGS, ANTICOAG].filter(f => !f.unchecked);
   openSheet(`<div><span class="eyebrow">Weekly check-in</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">How are things now?</h2>
     <p class="muted small" style="margin:6px 0 0">Since your last check, has any of this started?</p></div>
     <div id="flagList">${flags.map((f, i) => `<div class="flag-q" data-i="${i}"><span>${esc(f.q)}</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no on" data-v="0">No</button></span></div>`).join('')}</div>
@@ -3912,7 +3969,7 @@ function openReassess() {
   $('#saveRr').onclick = () => {
     const level = triage(flags.map((f, i) => ({ yes: yes.has(i), level: f.level })));
     p.lastReassessAt = Date.now();
-    if (level) { note(p, `Weekly check-in: warning sign reported (${level}). Programme paused until checked.`); persist(); renderRehab(); return showStop(level, flags.filter((f, i) => yes.has(i) && f.level === level)); }
+    if (level) { const hits = flags.filter((f, i) => yes.has(i) && f.level === level); pauseForFlag(p, level, hits, 'Weekly check-in'); persist(); renderRehab(); return showStop(level, hits); }
     const r = acts.map((_, i) => +$('#rr' + i).value); p.psfs.push({ at: Date.now(), score: psfsScore(r), ratings: r });
     note(p, `Weekly check-in: no warning signs; daily activities ${psfsScore(r)}/10.`);
     persist(); renderRehab(); openRating();
@@ -4690,7 +4747,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add) };
+window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), renderRehab: () => renderRehab() };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */
