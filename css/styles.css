@@ -2080,3 +2080,11 @@ body::before { background: transparent; }
 
 /* The event as a budget inside Today's food (2026-12-05) */
 .out-inline { padding: 8px 10px; border-radius: var(--r-md); background: var(--surface-2); }
+/* "Pain or injury?" at the bottom of Training (UX sweep #15). */
+.pain-line { margin-top: 4px; }
+/* UX sweep #16: "Me" under the initial in the top bar, and the Settings link on Progress. */
+.me-btn { position: relative; }
+.me-label { position: absolute; top: calc(100% + 1px); left: 50%; transform: translateX(-50%); font: 600 .6rem/1 var(--f-body); color: var(--muted); pointer-events: none; }
+.me-btn:not(.named) .me-label { display: none; }
+#progress .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+#toSettings { flex: 0 0 auto; margin-top: 4px; }

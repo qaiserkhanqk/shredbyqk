@@ -375,6 +375,32 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
     const rest = await p.evaluate(() => !!document.querySelector('#trainCal .tcal-d.now.rest')), line = await text('#progLine');
     check('rest day in the calendar → programme line says "next:"', !rest || /· next:/.test(line), `rest=${rest} ${line}`); }
+  { // UX sweep #23: one weekly count. The client chose 2 days; the programme has 4: "of 2", the other 2 optional.
+    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.weeklyGoal = 2; delete S.commit; S.program.days = 4; S.program.log = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+    await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
+    const line = await text('#progLine');
+    check('#23 Training counts the days the client chose ("0 of 2"), the programme\'s extra days as optional', /0 of 2 sessions this week · 2 optional/.test(line), line);
+    await tap('#progLine');
+    check('#23 …the week sheet marks the extra sessions "Optional" and shows 2 dots', (await text('#rsheet .hero-days')).includes('Optional') && (await p.$$('#rsheet .wk-dots i')).length === 2, await text('#rsheet .wk-row'));
+    await tap('#rsheetBack');
+    await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(400);
+    check('#23 …and Home says the same number', /of 2 this week/.test(await text('#hwSub')), await text('#hwSub')); }
+  { // UX sweep #24: a first workout offered on a day that isn't one of their training days says so.
+    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')), wd = new Date().getDay(); S.plan = { ...(S.plan || {}), days: [(wd + 2) % 7, (wd + 4) % 7] }; S.sessions = []; S.classes = []; if (S.run) S.run.log = []; S.program.log = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+    await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
+    const eb = await text('#nextEyebrow');
+    check('#24 a workout on a rest day says "Optional today", not "Today\'s workout"', /Optional today/i.test(eb), eb);
+    await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(400);
+    check('#24 …Home\'s workout line says the same', (await text('#hwEyebrow')) === eb, await text('#hwEyebrow')); }
+  { // UX sweep #15: rehab is one tap from Training for everyone, not only for people who chose rehab at sign-up.
+    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.area = 'physical'; S.profile.also = []; delete S.rehab; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+    await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
+    check('#15 Training ends with "Pain or injury?" for a client who didn\'t pick rehab', await vis('#painLine') && /Pain or injury/i.test(await text('#painLine')), await text('#painLine'));
+    await tap('#painLine');
+    check('#15 …it opens Rehab', await p.evaluate(() => document.querySelector('#rehab')?.classList.contains('on')));
+    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.area = 'rehab'; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+    await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
+    check('#15 …and is hidden when the Rehab section is already on Training', !(await vis('#painLine'))); }
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(fails ? `train-flow: ${fails} FAILED` : 'train-flow: all pass'); process.exit(fails ? 1 : 0);

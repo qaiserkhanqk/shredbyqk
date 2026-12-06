@@ -9,8 +9,11 @@ const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 let fails = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${ok ? '' : `  — ${String(got ?? '').slice(0, 300)}`}`); if (!ok) fails++; };
 
-async function page(b, { native, samples }) {
+async function page(b, { native, samples, time }) {
   const c = await b.newContext({ viewport: { width: 400, height: 860 }, serviceWorkers: 'block' });
+  // Pin the page's clock: the fake night ends ~07:00 and today's resting HR is stamped 07:00, and the app drops
+  // samples from the future, so a real clock before 07:00 made this test fail.
+  if (time != null) await c.clock.setFixedTime(time);
   if (native) await c.addInitScript(([samples]) => {
     // A fake Capacitor shell: only the Health plugin exists (no Steps, no camera).
     const asked = [];
@@ -37,13 +40,14 @@ const statuses = p => p.$$eval('#healthBody .hrow[data-htype]', rows => Object.f
 
 (async () => {
   const { fakeHealth } = await import(path.join(ROOT, 'tests/fixtures/fake-health.mjs'));
-  const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const d = new Date(); d.setHours(12, 0, 0, 0); // midday today, local: after the fake night and morning reading
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const tz = -d.getTimezoneOffset();
   // A steady month, then this morning's resting heart rate 10 bpm above normal. No breathing data from this "band".
   const samples = fakeHealth({ today, tz, rhrToday: 65 }).filter(s => s.type !== 'breathing_rate');
   const b = await launch();
   try {
-    const { c, p, errs } = await page(b, { native: true, samples });
+    const { c, p, errs } = await page(b, { native: true, samples, time: d.getTime() });
     await p.evaluate(() => document.querySelector('#meBtn')?.click()); await p.waitForTimeout(400);
     await p.evaluate(() => { const h = document.querySelector('#healthCard'); h.open = true; h.scrollIntoView(); });
     check('settings card is named after the phone\'s store', /Apple Health/.test(await p.textContent('#healthTitle')));

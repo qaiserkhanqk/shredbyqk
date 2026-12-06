@@ -94,7 +94,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { initFood, renderFood, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine } from './food.js';
+import { initFood, renderFood, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -241,7 +241,7 @@ function mountOrbs() {
 /* ---------- Navigation ---------- */
 $('#meBtn').onclick = () => tab('progress');
 $('#exLibTile').onclick = () => { document.body.classList.add('ex-open'); tab('train'); setTimeout(() => $('#exArea')?.scrollIntoView({ block: 'start' }), 150); };
-function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial').textContent = n ? n[0].toUpperCase() : 'Me'; }
+function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial').textContent = n ? n[0].toUpperCase() : 'Me'; $('#meBtn').classList.toggle('named', !!n); } // a small "Me" under the initial (UX sweep #16)
 // Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
 const hubOf = id => ['train', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
   : ['longevity', 'fitage', 'vitals', 'skin', 'cycle'].includes(id) ? 'longevity'
@@ -269,7 +269,7 @@ function tab(id) {
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
   if (id === 'today') renderToday();
   if (id === 'train') { renderPrograms(); renderEnergyCard(); }
-  if (id === 'progress') { renderProgress(); renderLoad(); renderToday(); $('#youName').textContent = S.profile.name || 'You'; renderBoardCard(); }
+  if (id === 'progress') { renderProgress(); renderLoad(); renderToday(); $('#youName').textContent = S.profile.name || 'You'; renderBoardCard(); showCoachLink(); }
   if (id === 'rehab') renderRehab();
   if (id === 'cycle') renderCycle();
   if (id === 'calm') renderCalm();
@@ -681,6 +681,7 @@ function renderToday() {
   try { renderFaithCard(); } catch (e) { console.warn('faith card', e); }
   try { renderRamadanMind(); renderRamadanHome(); } catch (e) { console.warn('ramadan cards', e); }
   try { renderLifeCards(); } catch (e) { console.warn('life cards', e); }
+  try { renderHomeFood(); } catch (e) { console.warn('home food', e); }
   try { renderWalkCard(); } catch (e) { console.warn('walk card', e); }
   try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}
   renderMemory();
@@ -1666,7 +1667,7 @@ function startBodyMap(demo) { closeSheet(); $('#setup').hidden = true; startLive
 function renderBodyMapTile() {
   const b = S.profile.body;
   $('#bodyMapTitle').textContent = b?.ok ? 'Your body map' : 'Map my body';
-  $('#bodyMapSub').textContent = b?.ok ? (b.v >= 2 ? `Mapped ${new Date(b.at).toLocaleDateString()}. Every exercise is judged against your proportions and mobility.` : 'Re-map (1 min) so QK can fit every exercise to you, not just squats.') : 'One minute on camera. QK learns your proportions and mobility, then judges every exercise against your body, not a textbook.';
+  $('#bodyMapSub').textContent = b?.ok ? (b.v >= 2 ? `Mapped ${new Date(b.at).toLocaleDateString()}. Every exercise is judged against your proportions and mobility.` : 'Re-map (1 min) so the app can fit every exercise to you, not just squats.') : 'One minute on camera. The app learns your proportions and mobility, then judges every exercise against your body, not a textbook.';
 }
 function finishBodyMap(frames, demo) {
   const b = analyseBodyMap(frames);
@@ -2732,6 +2733,26 @@ function openAthlete(step = 'sport', pick = {}) {
     <div class="phase-list">${athletes.PHASES.map(ph => `<button type="button" data-phase="${ph.id}" data-psport="${sp.id}" data-prole="${pick.role}"><b>${ph.name}</b><span>${ph.sub} · ${esc(sp.season[ph.id])}</span></button>`).join('')}</div>`);
 }
 $('#athleteBtn').onclick = () => openAthlete('sport');
+// The Performance lab line at the bottom of Training: always there, so a gym sign-up can still reach the sport tools.
+function openPerfLab() {
+  const on = (S.profile?.also || []).includes('sport');
+  openSheet(`<div><span class="eyebrow">Performance lab</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Train like an athlete</h2></div>
+    <p class="muted small" style="margin:0">Test your speed, power and agility, then train for your sport and position through the season.</p>
+    <div class="stack" style="gap:10px">
+      <button type="button" class="tile" data-perf="sport"><span><b>Train for your sport</b><span>${esc(athletes.SPORTS.map(s => s.name).join(', '))}. Built for your position.</span></span></button>
+      <button type="button" class="tile" data-perf="combine"><span><b>Athlete Combine</b><span>Jumps, sprints and change of direction on camera; your #1 limiter.</span></span></button>
+      <button type="button" class="tile" data-perf="lab"><span><b>3D Lab</b><span>Two phones, one movement: a 3D skeleton and a report.</span></span></button>
+    </div>
+    <button type="button" class="ghost" data-perf="pin" aria-pressed="${on}">${on ? 'Shown on Training ✓ · tap to hide' : 'Show these on Training'}</button>`);
+}
+$('#perfLabBtn').onclick = openPerfLab;
+$('#rsheetBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-perf]'); if (!b) return;
+  const k = b.dataset.perf;
+  if (k === 'sport') return openAthlete('sport');
+  if (k === 'pin') { S.profile.also = goalsMod.toggle(S.profile.also || [], 'sport', S.profile.goal); S.profile.alsoAsked = true; persist(); try { applyToolPrefs(); renderAlsoSettings(); renderToday(); } catch {} return openPerfLab(); }
+  closeSheet(); cameFrom = 'train'; tab(k);
+});
 $('#rsheetBody').addEventListener('click', e => {
   // A block in the season timeline: what it is and when it starts (they looked like buttons and did nothing).
   const sb = e.target.closest('[data-sblock]');
@@ -3057,19 +3078,22 @@ function renderHero() {
   const wk0 = HIST.weekStart(Date.now()), dayWhen = i => { const past = tcalCells.filter(c => c.state === 'done' && c.index === i && c.at >= wk0).pop(); if (past) return `${tcalDate(past.at)} · done`; const nx = tcalCells.find(c => c.state === 'plan' && c.index === i); return nx ? tcalDate(nx.at) : ''; };
   // On a rest day in the calendar the line said "today: Day A" under a strip saying "Rest" (UX sweep, 2026-12-05): say "next".
   const restToday = tcalCells.find(c => c.n === 0)?.state === 'rest';
+  // One weekly count across the app (UX sweep #23): the days the client chose (Home's number), not the programme's day
+  // count. A programme with more days than that marks the extra sessions "Optional".
+  const pdays = +p.days || p.plan.length, goal = Math.min(pdays, motivate.targetFor(S) || pdays), optional = i => pdays > goal && i >= goal && !done.includes(i);
   // Training shows the programme as one line (Everfit-style, QK 2026-12-04); a tap opens the full week.
   box.innerHTML = `<button type="button" class="prog-line" id="progLine" aria-label="Your programme: ${esc(p.name)}. Opens the full week.">
     <span><span class="eyebrow">Your programme · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}</span><b id="heroName">${esc(p.name)}</b>
-    <span class="muted small">${done.length} of ${p.days} sessions this week · ${d.doneToday ? 'done today' : restToday ? 'next' : 'today'}: ${esc(d.day.name)}</span></span><span class="chev" aria-hidden="true">›</span></button>
+    <span class="muted small">${Math.min(done.length, goal)} of ${goal} sessions this week${pdays > goal ? ` · ${pdays - goal} optional` : ''} · ${d.doneToday ? 'done today' : restToday ? 'next' : 'today'}: ${esc(d.day.name)}</span></span><span class="chev" aria-hidden="true">›</span></button>
     <div class="news" id="heroDaysNews" hidden></div>`;
   heroWeek = `<div class="hero-prog" data-coll="${collectionOf(p.id)?.key || 'yours'}">
     <span class="eyebrow">Month ${S.program.block || 1} · week ${mw} of 4 · ${p.days} days a week</span>
     <h2 class="display h2" id="rsheetTitle">${esc(p.name)}</h2>
     <p class="hero-sub">${esc(progText(p))}</p>
-    <div class="wk-row"><span class="wk-dots" aria-hidden="true">${Array.from({ length: p.days }, (_, i) => `<i class="${i < done.length ? 'on' : ''}"></i>`).join('')}</span><span class="small">${done.length} of ${p.days} sessions this week</span></div>
+    <div class="wk-row"><span class="wk-dots" aria-hidden="true">${Array.from({ length: goal }, (_, i) => `<i class="${i < done.length ? 'on' : ''}"></i>`).join('')}</span><span class="small">${Math.min(done.length, goal)} of ${goal} sessions this week${pdays > goal ? ` · ${pdays - goal} more optional` : ''}</span></div>
     ${d.doneToday ? '<button class="cta" type="button" data-dayreview>See or change today\'s workout</button>' : `<button class="cta" type="button" data-daystart="${d.index}">Start ${esc(d.day.name)}</button>`}
     <div class="hero-next"><span class="eyebrow">${d.doneToday ? 'Done today ✓' : 'Today'}</span><b>${esc(d.day.name)}</b><span class="muted small">${esc(d.day.focus)} · ${items.length} exercises · about ${mins} min</span></div>
-    <div class="hero-days">${p.plan.map((dd, i) => `<button type="button" class="hero-day ${i === d.index && !d.doneToday ? 'next' : ''}" data-pday="${i}"><span class="n">${i + 1}</span><span>${dayWhen(i) ? `<span class="hero-when">${esc(dayWhen(i))}</span>` : ''}<b>${esc(dd.name)}</b><span class="muted small">${esc(dd.focus)}</span>${i === fresh && !done.includes(i) ? '<span class="fresh">Most rested</span>' : ''}</span><span class="tag">${done.includes(i) ? '✓' : i === d.index && !d.doneToday ? 'Next' : `${warm.dayMinutes(dd.items, warmCount(dd.items))} min`}</span></button>`).join('')}</div>
+    <div class="hero-days">${p.plan.map((dd, i) => `<button type="button" class="hero-day ${i === d.index && !d.doneToday ? 'next' : ''}" data-pday="${i}"><span class="n">${i + 1}</span><span>${dayWhen(i) ? `<span class="hero-when">${esc(dayWhen(i))}</span>` : ''}<b>${esc(dd.name)}</b><span class="muted small">${esc(dd.focus)}</span>${i === fresh && !done.includes(i) ? '<span class="fresh">Most rested</span>' : ''}</span><span class="tag">${done.includes(i) ? '✓' : i === d.index && !d.doneToday ? 'Next' : optional(i) ? 'Optional' : `${warm.dayMinutes(dd.items, warmCount(dd.items))} min`}</span></button>`).join('')}</div>
     ${p.athlete ? `<button class="ghost" type="button" data-prog="${p.id}">Season and tests</button>` : ''}</div>`;
   renderDaysNews(); renderHistLine();
   $('#progLine').onclick = () => openSheet(heroWeek); // sessions and "Season and tests" are handled on #rsheetBody below
@@ -4287,6 +4311,9 @@ function renderNext(level) {
   // A check-in that says rest, or a calm-focus day with no session planned: still one tap from training.
   if (step.kind === 'calm' && step.eyebrow === 'Recovery day') step.kind = 'rest';
   if (step.kind === 'calm' && step.eyebrow === 'For you today') Object.assign(step, { kind: 'rest', eyebrow: 'Rest day', title: 'Rest is part of the plan', sub: 'If you want to move today, a short walk or a calm session is plenty.' });
+  // A workout offered on a day that isn't one of their training days (first session, or a programme day falling on a
+  // rest day): say so, so the card agrees with the calendar's "Rest" (UX sweep #24).
+  if (step.kind === 'workout' && S.plan?.days?.length && !S.plan.days.includes(new Date().getDay())) step.eyebrow = /lighter/.test(step.eyebrow) ? 'Optional today · go a bit lighter' : 'Optional today · rest day'; // keep the readiness advice
   if (step.kind === 'rest') Object.assign(step, { kind: 'restTrain', sub: `${todayName()} is next${todayItems().length ? ` · ${todayItems().length} exercises` : ''}. ${step.sub}`, cta: 'Train anyway', secondary: 'Calm now' });
   $('#nextBtn').classList.toggle('no-ic', step.kind === 'reviewDay');
   $('#nextCard').dataset.kind = step.kind;
@@ -4305,6 +4332,18 @@ function renderNext(level) {
   };
   $('#nextBtn').onclick = go[step.kind];
   $('#nextAlt').onclick = step.kind === 'continue' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
+}
+// Home's one line about food (UX sweep #25): the same "left" number as Nutrition's calories card.
+function renderHomeFood() {
+  const el = $('#homeFood'); if (!el) return;
+  const f = foodLeftToday();
+  if (!f) { $('#hfTitle').textContent = 'How much to eat each day'; $('#hfSub').textContent = 'Add your weight, height and age'; }
+  else {
+    const n = Math.round(Math.abs(f.left)).toLocaleString('en-US');
+    $('#hfTitle').textContent = f.left >= 0 ? `${n} kcal left` : `${n} kcal above today`;
+    $('#hfSub').textContent = f.count ? `${f.count} logged today · log a meal` : 'Nothing logged yet · log a meal';
+  }
+  el.setAttribute('aria-label', `Nutrition: ${$('#hfTitle').textContent}. ${$('#hfSub').textContent}. Opens Nutrition.`);
 }
 // Home's one line about training (QK, 2026-12-04): plan, day, minutes and this week's count; a tap opens Training.
 function renderHomeWorkout(step) {
@@ -4620,7 +4659,7 @@ $('#obSteps').onclick = e => {
 // How they like to eat (QK, 2026-12-05: choices that need the client's answer go in sign-up, not on the Food tab).
 // Diet style moves carbs and fat (protein never drops); training days can get a bit more, rest days a bit less.
 const OB_DIETS = [['balanced', 'Balanced', 'A normal mix of roti, rice, protein and fat'], ['protein', 'More protein', 'A bit more meat, eggs, dahi and daal'], ['lowcarb', 'Lower carb', 'Less roti and rice, more protein and fat'], ['lowfat', 'Lower fat', 'Less oil and ghee, more carbs']];
-const OB_SHIFT = [['', 'The same every day', 'Simple and steady'], ['on', 'A bit more on training days', 'About 10% more when you train, a little less on rest days']];
+const OB_SHIFT = [['', 'The same every day', 'Simple and steady'], ['on', 'A bit more on training days', 'Same weekly total, more when you train']];
 function drawObFood() {
   const pick = (list, key, attr) => list.map(([id, label, sub]) => { const on = (S.profile[key] || list[0][0]) === id; return `<button type="button" class="${on ? 'on' : ''}" data-${attr}="${id}" aria-pressed="${on}"><b>${esc(label)}</b><span>${esc(sub)}</span></button>`; }).join('');
   $('#obDiet').innerHTML = pick(OB_DIETS, 'dietStyle', 'diet');
@@ -4899,7 +4938,7 @@ function renderWeak() {
   const w = personal.weakPoints(S.sessions, LIB, { plan: activeProgram()?.plan || [], have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList() });
   $('#weakTitle').textContent = w.length ? `${w.length} to work on` : 'None found';
   $('#weakList').innerHTML = w.length ? w.map(x => `<p style="margin:0"><b>+ ${esc(LIB[x.id].name)}</b><br><span class="muted small">${esc(x.why)}</span></p>`).join('') + '<p class="muted small" style="margin:0">The app adds these to your program next month.</p>'
-    : '<p class="muted small" style="margin:0">Your lifts are moving together and your form is steady. QK checks your numbers and form every time you train.</p>';
+    : '<p class="muted small" style="margin:0">Your lifts are moving together and your form is steady. The app checks your numbers and form every time you train.</p>';
 }
 
 // Hands-free voice commands (opt-in). The parser is in voicecmd.js.
@@ -5648,7 +5687,8 @@ function renderLifeCards() {
   const hlog = F2.hunger || [];
   if (losing && !heavier.onBreak(S.profile, now) && heavier.hungerDue(hlog, { goal: 'lose', now })) cards.push(`<div class="card stack" id="hungerCard"><span class="eyebrow">Weekly check</span><p style="margin:0">${esc(heavier.HUNGER.ask)}</p><div class="chips-wrap">${heavier.HUNGER.choices.map(c => `<button type="button" class="mchip" data-life="hunger" data-n="${c.level}">${esc(c.label)}</button>`).join('')}</div></div>`);
   else if (hlog.length && OUT.dayKey(hlog[hlog.length - 1].at) === OUT.dayKey(now)) { const adv = heavier.hungerAdvice(hlog, { eased: F2.hungerEased || 0 }); if (adv) cards.push(`<div class="card stack" id="hungerReply"><span class="eyebrow">Hunger</span><p style="margin:0">${esc(adv.text)}</p>${adv.kind === 'ease' && !F2.hungerOffer ? `<div class="row" style="gap:8px"><button type="button" class="cta" data-life="hungeryes" data-n="${adv.delta}">Add ${adv.delta} kcal</button><button type="button" class="ghost" data-life="hungerno">Keep it as it is</button></div>` : ''}</div>`); }
-  box.innerHTML = guideCard() + top.join('') + train.join('') + cards.join(''); // "Also today" sits on Home, like Everfit's tasks (2026-12-04)
+  box.innerHTML = top.join('') + train.join('') + cards.join(''); // "Also today" sits on Home, like Everfit's tasks (2026-12-04)
+  { const gs = $('#guideSlot'); if (gs) gs.innerHTML = guideCard(); } // the tour: under the greeting, not below the scores (UX sweep #26)
   const tw = $('#trainWeek'); if (tw) tw.innerHTML = '';
 }
 // "Also working on": the picker, in Me > Profile (it left Home on 2026-12-04: QK found it confusing there).
@@ -5671,7 +5711,7 @@ document.addEventListener('click', e => {
   if (act === 'commit') { const n = motivate.commit(S, +b.dataset.n, now); pickingWeek = false; persist(); renderToday(); return toast(`${n} sessions this week. I'll keep count.`); }
   if (act === 'recommit') { pickingWeek = true; return renderToday(); }
   if (act === 'gotab') { return document.querySelector(`.tabs [data-tab="${b.dataset.tab}"]`)?.click(); }
-  if (act === 'also') { S.profile.also = goalsMod.toggle(S.profile.also || [], b.dataset.id, S.profile.goal); S.profile.alsoAsked = true; persist(); renderAlsoSettings(); return renderToday(); }
+  if (act === 'also') { S.profile.also = goalsMod.toggle(S.profile.also || [], b.dataset.id, S.profile.goal); S.profile.alsoAsked = true; persist(); renderAlsoSettings(); try { applyToolPrefs(); } catch {} return renderToday(); }
   if (act === 'hunger') { (F2.hunger ||= []).push({ at: now, level: +b.dataset.n }); F2.hunger = F2.hunger.slice(-60); F2.hungerOffer = null; persist(); return renderToday(); }
   if (act === 'hungeryes') { const d = Math.min(+b.dataset.n || 0, heavier.HUNGER_MAX - (F2.hungerEased || 0)); if (d > 0) { S.profile.kcalAdjust = (+S.profile.kcalAdjust || 0) + d; F2.hungerEased = (F2.hungerEased || 0) + d; } F2.hungerOffer = 'yes'; persist(); renderToday(); try { renderFood(); } catch {} return toast(`Added ${d} kcal a day.`); }
   if (act === 'hungerno') { F2.hungerOffer = 'no'; persist(); return renderToday(); }
@@ -5795,14 +5835,22 @@ function renderLiftFix(ex, reps, tally, drift) {
 /* ---------- A calm first impression: show less, guide once ---------- */
 // An athlete: signed up for performance, or running a sport programme now. A sport picked once and then left for
 // a gym programme (Mass Monster, fat loss) no longer counts, so that lifter sees no sport tools. (QK, 2026-12-04)
-const isAthlete = () => S.profile?.area === 'performance' || (S.program ? !!activeProgram()?.athlete : !!S.athlete);
+// Or chose "Train for a sport" under Me → Profile → Also working on (QK, 2026-12-06: any client can reach the lab).
+const isAthlete = () => S.profile?.area === 'performance' || (S.profile?.also || []).includes('sport') || (S.program ? !!activeProgram()?.athlete : !!S.athlete);
 const toolName = t => (t.querySelector('b')?.textContent || t.textContent || '').trim().slice(0, 40);
 const toolKey = t => t.dataset.go || t.id || toolName(t);
 /** Athlete-only buttons for athletes only. */
 const isRehab = () => S.profile?.area === 'rehab' || !!S.rehab?.active || (S.profile?.also || []).includes('rehab');
 /** Training shows the sport section to athletes only and the rehab section to people in rehab only (QK, 2026-12-04). */
-function applyToolPrefs() { const a = $('#athleteTools'), r = $('#rehabTools'); if (a) a.hidden = !isAthlete(); if (r) r.hidden = !isRehab(); }
+function applyToolPrefs() { const a = $('#athleteTools'), r = $('#rehabTools'), pl = $('#painLine'); if (a) a.hidden = !isAthlete(); if (r) r.hidden = !isRehab(); if (pl) pl.hidden = isRehab(); }
 try { applyToolPrefs(); } catch {}
+
+/** "Coach dashboard" in Settings for coach accounts only (UX sweep #17), the same check as the 3D Lab's squad picker. */
+async function showCoachLink() {
+  const l = $('#coachDashLink'); if (!l) return;
+  l.hidden = true; // until the cloud says so; also covers the first render, before the cloud client exists
+  try { if (cloud?.signedIn) l.hidden = (await cloud.me())?.role !== 'coach'; } catch {}
+}
 
 /** Muhammad's first-day guide: three short steps on the Today screen, shown once to someone who has just signed up. */
 const GUIDE = [
