@@ -57,7 +57,8 @@ This covers `origin/main` at `4eb9d04` (cache `shred-qk-v206`). The scores are t
 
 1. **Home life cards crash at start** with `ReferenceError: Cannot access 'GUIDE' before initialization` (`js/app.js`). `GUIDE` is a `const` declared at line ~6192, but `renderLifeCards()` runs at boot (line 722) and reaches `guideCard()`. The error is caught, so the life cards don't render. Fix on this branch: declare `GUIDE` near the top, next to `pickingWeek`.
 2. **One end-to-end check is stale** (`tests/e2e.cjs`, "goniometer pair saved; no summary or study export below 5 pairs"). A later change offers the accuracy-pair export from the first pair, on purpose, because the study pools pairs across patients. Fix on this branch: update the assertion. It failed on main before 6 December too.
-3. **The owner reports the app "not working" on his iPhone** (7 December). Not yet diagnosed. The last build installed on the phone came from PR #119's branch, not from main.
+3. **The app won't open on the owner's iPhone** (7 December). Cause found: iOS refuses it because the free 7-day development profile expired on 7 December, and Xcode is signed out of the Apple ID. Needs the owner to sign in to Xcode, then a rebuild. A paid Apple Developer membership stops the 7-day expiry.
+4. **The end-to-end test stops at the reaction-light step.** It times out waiting for `#gnLight.idle, #gnFin` after 173 passing checks. It happened on main before this branch too.
 
 ## Known weak spots in the code (from the 6 December camera audit)
 

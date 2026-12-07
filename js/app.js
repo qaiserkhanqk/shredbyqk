@@ -143,6 +143,13 @@ const $$ = s => [...document.querySelectorAll(s)];
 try { if (window.Capacitor?.isNativePlatform?.()) document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'); } catch { /* no native bridge */ }
 let S = store.load();
 let pickingWeek = false; // the number chips under "This week" are open (declared early: renderLifeCards runs at boot)
+// Declared early: renderLifeCards runs at boot and reaches guideCard(), which reads GUIDE.
+/** Muhammad's first-day guide: three short steps on the Today screen, shown once to someone who has just signed up. */
+const GUIDE = [
+  { text: 'This is Home. Your scores, how you feel, and today\'s training in one line. Start here every day.', spot: '.tabs [data-tab="today"]' },
+  { text: 'This round button is me. Tap to type, hold to talk. Tell me what you ate, ask what to do, or ask where anything is.', spot: '#chatFab' },
+  { text: 'Every tool sits in its own tab at the bottom: Training, Nutrition, Longevity and Mind. That\'s all you need to know for now.', spot: '.tabs' },
+];
 renderScenBanner(); // a loaded scenario says so from the first frame (js/scenarios.js)
 // Screenshot runs on the Mac's iPhone simulator: ?scenario=<id>&week=<n> loads that person. Only on this computer (localhost).
 { const q = new URLSearchParams(location.search), id = q.get('scenario');
@@ -6188,12 +6195,6 @@ async function showCoachLink() {
   try { if (cloud?.signedIn) l.hidden = (await cloud.me())?.role !== 'coach'; } catch {}
 }
 
-/** Muhammad's first-day guide: three short steps on the Today screen, shown once to someone who has just signed up. */
-const GUIDE = [
-  { text: 'This is Home. Your scores, how you feel, and today\'s training in one line. Start here every day.', spot: '.tabs [data-tab="today"]' },
-  { text: 'This round button is me. Tap to type, hold to talk. Tell me what you ate, ask what to do, or ask where anything is.', spot: '#chatFab' },
-  { text: 'Every tool sits in its own tab at the bottom: Training, Nutrition, Longevity and Mind. That\'s all you need to know for now.', spot: '.tabs' },
-];
 function guideCard() {
   const P = S.prefs || {}, st = S.profile?.startedAt;
   if (P.guided || !st || Date.now() - st > 3 * 864e5) return '';

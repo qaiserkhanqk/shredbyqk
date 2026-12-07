@@ -285,7 +285,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.fill('#clDynL', '18'); await p.fill('#clDynR', '25'); await p.click('#clDynSave');
   check('clinician: dynamometer reading saved', /Dynamometer reading saved/.test(await p.textContent('#rsheetBody')));
   await p.fill('#clValRef', '118'); await p.click('#clValSave');
-  check('clinician: goniometer pair saved; no summary or study export below 5 pairs', /Pair saved/.test(await p.textContent('#rsheetBody')) && /summary appears after 5 pairs/.test(await p.textContent('#rsheetBody')) && !(await p.$('#clValCsv')));
+  // The study pools pairs across patients, so the export is offered from the first pair; only the per-patient summary waits for 5.
+  check('clinician: goniometer pair saved; export offered, no summary below 5 pairs', /Pair saved/.test(await p.textContent('#rsheetBody')) && /summary appears after 5 pairs/.test(await p.textContent('#rsheetBody')) && !!(await p.$('#clValCsv')));
   await p.selectOption('#clCond', 'pfp'); await p.click('#clDx');
   check('clinician: confirming a diagnosis switches the programme', /front of the knee/.test(await p.textContent('#rehabTitle')));
   await p.click('#clPh');

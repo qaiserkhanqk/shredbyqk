@@ -8,7 +8,8 @@ Ranked by how much each fix moves the app toward something people will download,
 |---|---|---|
 | A1 | Life cards crash at start (`GUIDE` used before it's declared) | `js/app.js` (fixed on this branch) |
 | A2 | Stale goniometer assertion in the end-to-end test | `tests/e2e.cjs` (fixed on this branch) |
-| A3 | Find out why the app doesn't work on the owner's iPhone; reinstall from main | device logs, `ios/` |
+| A3 | App won't open on the iPhone: expired 7-day profile. Owner signs in to Xcode, then rebuild and install | Xcode, `ios/` |
+| A3b | End-to-end test times out at the reaction-light step (`#gnLight`) | `tests/e2e.cjs`, reaction screen |
 | A4 | Rebase and land PRs #117, #118, #119 so later work doesn't conflict | GitHub |
 | A5 | Olympic hang-pull range below the rep counter's 25° minimum | `js/exercises.js` |
 | A6 | Signed knee angle for the phone-on-limb sensor | `js/limb.js` |
