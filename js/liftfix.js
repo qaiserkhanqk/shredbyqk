@@ -120,6 +120,7 @@ export const MAYBE = Object.freeze({
   rdl_lockout: 'You may not be finishing with your glutes. Squeeze them and stand tall without leaning back.',
   // Lunge
   lu_stride: 'Your step may be too short or too long. Aim for both knees at about 90 degrees at the bottom.',
+  lu_front_shin: 'Your front foot may be too close to the bench. Move it out until your knee stays over your foot at the bottom.',
   lu_torso: 'You may not be bracing your core. Stay tall, ribs over hips.',
   lu_depth: 'You may be stopping short. Lower until your back knee is just above the floor.',
   // Curl

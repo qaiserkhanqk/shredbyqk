@@ -25,7 +25,8 @@ import { analyseGait } from './gait.js';
 import { analyseJumps, jumpReadiness } from './jump.js';
 import { analyseSingleLegSquat } from './kneetest.js';
 import { BarTracker, estimate1RM, velocityZone } from './vbt.js';
-import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps, nearSideJoints, majorityView } from './measure.js';
+import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps, nearSideJoints, majorityView, timingPrecision } from './measure.js';
+import { probeInterval, seekFrame, stepPlan, resolveSlow } from './videostep.js';
 import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
 import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading, clinicianWords } from './rehab.js';
 import { rehabReminders, reminderDue, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
@@ -1058,9 +1059,11 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
         video.srcObject = null; video.src = URL.createObjectURL(file); video.loop = false;
         // A slow-motion file plays slowed down, so its media time runs 4× or 8× real time: divide it back.
         // Real-time uploads of tests play at half speed so the pose model sees more of the frames.
-        const slow = $(isCombineMode(mode) ? '#combSlow' : '#gaitSlow');
+        // Timed tests and measurements read the file frame by frame (stepFile, js/videostep.js), not by playing it.
+        const slow = $(isCombineMode(mode) ? '#combSlow' : mode === 'rom' ? null : '#gaitSlow');
         live.timeScale = mode === 'form' ? 1 : +(slow?.value || 1) || 1;
-        video.playbackRate = mode !== 'form' && live.timeScale === 1 ? 0.5 : 1;
+        live.stepped = mode !== 'form';
+        video.playbackRate = 1;
       }
       else {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
@@ -1075,7 +1078,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
 
       }
       await video.play();
-      watchVideoFrames(video);
+      if (live.stepped) video.pause(); else watchVideoFrames(video);
       // Uploaded videos don't need real-time speed, so they use the most precise model.
       live.model = source === 'file' ? 'heavy' : mode === 'form' ? liveModelName() : 'full';
       live.lm = await getVideoLandmarker(live.model);
@@ -1085,7 +1088,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
         if (source === 'file') { video.pause(); video.currentTime = 0; }
         await tapGates(prompts);
         if (!live) return;
-        if (source === 'file') await video.play();
+        if (source === 'file' && !live.stepped) await video.play();
       }
     }
     if (mode === 'form' && source !== 'file' && $('#recordChk').checked) startComposite(source === 'demo' ? canvas : video);
@@ -1099,7 +1102,58 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   else if (mode === 'form') say(setupLine(ex), { id: `setup_${exKey}`, priority: 'high' });
   else if (source !== 'file') { say(TEST[mode].intro(), { id: mode + '_intro', priority: 'high' }); await countdown(3); }
   live.t0 = performance.now();
-  cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+  cancelAnimationFrame(raf);
+  if (live.stepped) stepFile(live); else raf = requestAnimationFrame(loop);
+}
+
+// An uploaded test video, read one frame at a time (see js/videostep.js for why). Each frame is timed by its place in
+// the file ÷ the slow-motion factor, so the measured frame rate is the video's real one.
+async function stepFile(me) {
+  const video = $('#video'), canvas = $('#overlay'), ctx = canvas.getContext('2d'), cfg = TEST[me.mode];
+  const alive = () => live === me && !me.done;
+  $('#status').textContent = 'Reading your video…';
+  const interval = await probeInterval(video);
+  if (!alive()) return;
+  const slow = resolveSlow(me.timeScale, interval ? 1 / interval : null);
+  me.timeScale = slow.timeScale; me.notes = slow.note ? [slow.note] : [];
+  const iv = interval || 1 / 30, plan = stepPlan(video.duration, iv, { maxFrames: 1500 });
+  me.fileFps = interval ? Math.round(1 / interval) : null;
+  if (plan.every > 1) me.notes.push(`Long high-frame-rate video: every ${plan.every === 2 ? 'second' : plan.every === 3 ? 'third' : plan.every + 'th'} frame was read. Trim it to the movement for full precision.`);
+  let misses = 0, lastMt = null;
+  for (let i = 0; i < plan.times.length; i++) {
+    if (!alive()) return;
+    const sk = await seekFrame(video, plan.times[i]);
+    if (!alive()) return;
+    if (!sk.ok) { if (++misses >= 3) break; continue; } // the browser stopped answering near the end: finish with what was read
+    misses = 0;
+    // The frame's own time when the browser reported it for this seek; else the seek time (the middle of the frame).
+    const mt = sk.mediaTime != null && Math.abs(sk.mediaTime - plan.times[i]) <= 0.75 * iv ? sk.mediaTime : plan.times[i];
+    if (lastMt != null && Math.abs(mt - lastMt) < 1e-6) continue; // the same frame again
+    lastMt = mt;
+    if (canvas.width !== video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
+    const px = readPose(video, canvas, ctx), t = mt * 1000 / me.timeScale;
+    if (px) { try { live.times.push(t); testFrame(px, ctx, t); } catch (e) { live.ferrs = (live.ferrs || 0) + 1; if (live.ferrs <= 3) console.error('[cam] frame step failed:', e?.message || e); } }
+    if (!alive()) return;
+    $('#gProg').style.width = Math.round((i + 1) / plan.times.length * 100) + '%';
+    if (i % 5 === 0) { $('#status').textContent = `Reading your video: frame ${i + 1} of ${plan.times.length}`; await new Promise(r => requestAnimationFrame(() => r())); }
+  }
+  if (!alive()) return;
+  $('#status').textContent = '';
+  if (cfg) finishTest();
+}
+
+/** Run the pose model on the frame the video shows now. Returns landmarks in pixels, or null. */
+function readPose(video, canvas, ctx) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  // A throw here used to end the loop for good, so the camera looked frozen. Count it and keep going.
+  let res = null, px = null;
+  try { res = live.lm.detectForVideo(video, performance.now()); }
+  catch (e) { live.errs = (live.errs || 0) + 1; if (live.errs <= 3) console.error('[cam] pose detection failed:', e?.message || e); if (live.errs === 60) $('#status').textContent = 'The camera tracker stopped working. Close the camera and open it again.'; }
+  const raw = res?.landmarks?.[0];
+  if (raw) { px = toPx(raw, canvas.width, canvas.height); px.world = res.worldLandmarks?.[0]; live.seen = (live.seen || 0) + 1; }
+  else if (res && ++live.lost === 45) say('I can\'t see you. Step back so your whole body is in the frame.', { id: 'not_visible', priority: 'high' });
+  live.camN = (live.camN || 0) + 1;
+  return px;
 }
 
 function countdown(n) {
@@ -1180,15 +1234,7 @@ function loop(now) {
     if (fresh) {
       if (vf) live.vfcSeen = vf.n;
       lastTs = ts; t = vf || live.source === 'file' ? ts : now;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      // A throw here used to end the loop for good, so the camera looked frozen. Count it and keep going.
-      let res = null;
-      try { res = live.lm.detectForVideo(video, performance.now()); }
-      catch (e) { live.errs = (live.errs || 0) + 1; if (live.errs <= 3) console.error('[cam] pose detection failed:', e?.message || e); if (live.errs === 60) $('#status').textContent = 'The camera tracker stopped working. Close the camera and open it again.'; }
-      const raw = res?.landmarks?.[0];
-      if (raw) { px = toPx(raw, canvas.width, canvas.height); px.world = res.worldLandmarks?.[0]; live.seen = (live.seen || 0) + 1; }
-      else if (res && ++live.lost === 45) say('I can\'t see you. Step back so your whole body is in the frame.', { id: 'not_visible', priority: 'high' });
-      live.camN = (live.camN || 0) + 1;
+      px = readPose(video, canvas, ctx);
     }
   }
   // In the store app, a line in the device log every 3 s (how many frames were read and how many found a body), so a
@@ -1865,7 +1911,9 @@ function finishTest() {
   footTrails.L.reset(); footTrails.R.reset();
   const cfg = TEST[mode];
   // Quality gate first: a bad recording gives a bad answer, so say what to fix instead.
-  const q = demo ? { ok: true, score: 100, issues: [], fps: 30 } : assessQuality(frames, { w, h, minFps: cfg.minFps, view: cfg.view, viewOf, joints: gateJoints(mode, cfg, frames) });
+  const q = demo ? { ok: true, score: 100, issues: [], notes: [], fps: 30 } : assessQuality(frames, { w, h, minFps: cfg.minFps, view: cfg.view, viewOf: cfg.viewOf || viewOf, joints: gateJoints(mode, cfg, frames) });
+  q.notes = [...(live0.notes || []), ...(q.notes || [])]; // e.g. "this video already plays at real speed"
+  if (live0.fileFps) q.fileFps = live0.fileFps;
   if (mode === 'rom') { recorder2.finish({ mode, quality: q }); return finishRom(frames, q); }
   if (mode === 'bodymap') { recorder2.finish({ mode, quality: q }); return finishBodyMap(frames, demo); }
   if (isCombineMode(mode)) {
@@ -1873,14 +1921,14 @@ function finishTest() {
     // Sprints, deliveries and punches cross the frame, so only the frame-rate warning applies there.
     const moving = combineMoving(mode);
     const out = !moving && q.score < 40 ? { ok: false, say: 'The recording quality was too low. ' + (q.issues[0] || ''), html: `${qualityHTML(q)}<div class="card"><b>No result yet</b></div>` }
-      : finishCombine(mode, frames, moving ? { issues: q.issues.filter(i => /fps|frame rate/i.test(i)) } : q, { side: live0.opts?.side, gates: live0.gates });
+      : finishCombine(mode, frames, moving ? { issues: q.issues.filter(i => /frames a second/i.test(i)), notes: q.notes } : q, { side: live0.opts?.side, gates: live0.gates, heightM: (S.profile.heightCm || 0) / 100 || null });
     tab('combine');
     const box = $('#combineResult'); box.hidden = false; box.innerHTML = out.html; box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     say(out.say, { id: 'comb_done_' + Date.now(), priority: 'high' });
     return;
   }
   const mPerPx = scaleFromHeight(frames.slice(0, 20), (S.profile.heightCm || 0) / 100);
-  const r = mode === 'gait' ? analyseGait(frames, { mode: gaitMode }) : mode === 'jump' ? analyseJumps(frames, { mPerPx })
+  const r = mode === 'gait' ? analyseGait(frames, { mode: gaitMode }) : mode === 'jump' ? analyseJumps(frames, { mPerPx, heightM: (S.profile.heightCm || 0) / 100 || null })
     : mode === 'land' ? analyseLanding(frames) : mode === 'bowl' ? analyseBowling(frames, { arm: $('#bowlArm').value, view: $('#bowlView').value }) : analyseSingleLegSquat(frames);
   recorder2.finish({ mode, quality: q, result: summarise(mode, r) });
   const box = $('#gaitResult'); box.hidden = false;
@@ -1897,10 +1945,11 @@ function finishTest() {
     say(issues.length ? `Gait check done. ${Math.round(r.cadence)} steps a minute. The main thing I noticed: ${issues[0].title}. Your fixes are below.` : `Gait check done. ${Math.round(r.cadence)} steps a minute, and your left and right sides are well matched.`, { id: 'gait_done_' + Date.now(), priority: 'high' });
   } else if (mode === 'jump') {
     if (!r.ok) return fail(r.issues[0] || 'No jump detected.');
+    q.notes = q.notes.filter(n => !/this test prefers/.test(n)); // the result card states the precision itself
     S.jumps ||= [];
     const hist = S.jumps.map(j => j.cm), ready = jumpReadiness(r.best.heightCm, hist);
     if (!demo) { S.jumps.push({ at: Date.now(), cm: r.best.heightCm, fps: r.fps, quality: q.score }); persist(); }
-    box.innerHTML = qHTML + jumpHTML(r, ready) + sigBlock('jump', { height: r.best.heightCm }, demo);
+    box.innerHTML = qualityHTML(q) + jumpHTML(r, ready) + sigBlock('jump', { height: r.best.heightCm }, demo);
     say(`Best jump ${Math.round(r.best.heightCm)} centimetres.${ready ? ready.status === 'ready' ? ' You\'re ready to train hard today.' : ` That's ${Math.abs(ready.pct)} percent below your usual, so keep today lighter.` : ''}`, { id: 'jump_done_' + Date.now(), priority: 'high' });
   } else if (mode === 'land' || mode === 'bowl') {
     if (!r.ok) return fail(r.issues[0]);
@@ -1921,15 +1970,23 @@ function finishTest() {
 }
 
 const summarise = (mode, r) => mode === 'gait' ? { cadence: r.cadence, findings: r.findings?.map(f => f.title) } : mode === 'jump' ? { best: r.best, n: r.jumps?.length } : mode === 'land' ? { L: r.L, R: r.R, asym: r.asym } : mode === 'bowl' ? { view: r.view, frontLeg: r.frontLeg, kneeFfc: r.kneeFfc, kneeRelease: r.kneeRelease, sideBend: r.sideBend } : { legs: r.legs, asymmetry: r.asymmetry };
-function qualityHTML(q) {
+function qualityHTML(q, extraNotes = []) {
   const cls = q.score >= 80 ? '' : q.score >= 60 ? 'mid' : 'low';
-  return `<div class="card stack"><div class="quality"><span class="q ${cls}">Quality ${q.score}/100</span><span class="muted">${q.fps ? q.fps + ' fps · ' : ''}${q.issues.length ? 'see tips below' : 'good recording'}</span></div>${q.issues.length ? `<ul class="issues">${q.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</div>`;
+  const notes = [...new Set([...(q.notes || []), ...extraNotes])];
+  return `<div class="card stack"><div class="quality"><span class="q ${cls}">Quality ${q.score}/100</span><span class="muted">${q.fps ? q.fps + ' fps · ' : ''}${q.issues.length ? 'see tips below' : notes.length ? 'see the note below' : 'good recording'}</span></div>${q.issues.length ? `<ul class="issues">${q.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}${notes.length ? `<ul class="issues notes">${notes.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</div>`;
 }
 const findingsHTML = fs => `<div class="stack">${fs.map(f => `<div class="finding ${f.ok ? 'ok' : ''}"><b>${esc(f.title)}</b><p>${esc(f.why)}</p>${f.fix.length ? `<div class="fixes">${f.fix.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>`).join('')}</div>`;
+/** How precise a jump result is at its frame rate, in words: ±1 frame of flight time, as centimetres of height. */
+function precisionLine(r) {
+  const p = timingPrecision(r.fps, r.best?.flightMs);
+  if (!p.cm) return '';
+  return `${r.fps < 50 ? 'Lower precision. ' : ''}Filmed at ${r.fps} fps: each frame is ${p.frameMs} ms, so the flight time is known to about ±${p.frameMs} ms and the height to about ±${p.cm} cm.${r.fps < 100 ? ' The back camera at 60 fps, or slow-motion, is more precise.' : ''}`;
+}
 function jumpHTML(r, ready) {
   return `<div class="card stack"><span class="eyebrow">Best jump · ${r.jumps.length} jump${r.jumps.length > 1 ? 's' : ''} · ${r.fps} fps</span>
     <div class="big-result">${r.best.heightCm.toFixed(1)}<small>cm</small></div>
-    <span class="muted small">Precision about ±${r.precisionCm} cm at this frame rate${r.fps < 100 ? '. Film in slow-motion for ±1 cm.' : '.'}</span>
+    <span class="muted small">${esc(precisionLine(r))}</span>
+    ${(r.notes || []).filter(n => !/^Filmed at/.test(n)).map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}
     <div class="kv">${r.jumps.map((j, i) => `<span>Jump ${i + 1}</span><span>${j.heightCm.toFixed(1)} cm · ${j.flightMs} ms${j.flagged ? ' ⚠' : ''}</span>`).join('')}
     ${ready ? `<span>Readiness vs your usual</span><span class="${ready.status === 'ready' ? 'ok' : 'hot'}">${ready.pct > 0 ? '+' : ''}${ready.pct}% · ${ready.status}</span>` : ''}</div>
     ${r.jumps.some(j => j.flagged) ? `<p class="muted small" style="margin:0">⚠ ${esc(r.jumps.find(j => j.flagged).flagged)}</p>` : ''}
@@ -1943,7 +2000,16 @@ function bioHTML(mode, r) {
     : m('Side-bend at release', `${r.sideBend}°`, r.sideBend > 45);
   return `<div class="card stack"><span class="eyebrow">${mode === 'land' ? 'Landing test · front view' : `Bowling action · ${r.view === 'side' ? 'side-on' : 'from behind'}${r.fps ? ` · ${r.fps} fps` : ''}`}</span>
     <div class="metric-grid">${metrics}</div>${(r.issues || []).map(x => `<p class="muted small" style="margin:0">${esc(x)}</p>`).join('')}</div>
-    ${findingsHTML(r.findings.map(f => ({ ...f, why: f.detail, fix: [] })))}<p class="muted small" style="margin:0">Measured from a single camera (2D): angles are accurate in the plane the camera faces, and no forces are measured. A screen, not a diagnosis.</p>`;
+    ${findingsHTML(r.findings.map(f => ({ ...f, why: f.detail, fix: [] })))}${mode === 'bowl' && r.breakdown ? bowlBodyHTML(r.breakdown) : ''}<p class="muted small" style="margin:0">Measured from a single camera (2D): angles are estimates in the plane the camera faces, and no forces are measured. A screen, not a diagnosis.</p>`;
+}
+// Bowling body breakdown: each phase, the angles the camera measured in it, and the main muscle groups working.
+function bowlBodyHTML(bd) {
+  const when = p => (p.at == null ? '' : p.at === 0 ? 'ball leaves the hand' : `${Math.abs(p.at)} ms ${p.at < 0 ? 'before' : 'after'} release`);
+  return `<div class="card stack bowl-body"><span class="eyebrow">Your body through the delivery</span>
+    <p class="muted small" style="margin:0">What the camera measured in each phase, and the main muscle groups working there, from published fast-bowling research. These are patterns, not an assessment of an injury.</p>
+    ${bd.map(p => `<div class="stack" style="gap:4px"><b class="small">${esc(p.name)}${p.seen ? (when(p) ? ` <span class="muted">· ${esc(when(p))}</span>` : '') : ' <span class="muted">· not clearly seen in this clip</span>'}</b>
+      ${p.angles.length ? `<span class="small">${p.angles.map(a => `${esc(a.label)}: about ${a.deg}°`).join(' · ')}</span>` : ''}
+      <span class="muted small">${esc(p.muscles)}</span></div>`).join('')}</div>`;
 }
 function slsHTML(r) {
   const leg = (n, d) => d ? `<div class="metric ${d.meanFppa > 10 ? 'warn' : ''}"><small>${n} knee</small><span class="num">${d.meanFppa}°</span><small>inward drift · ${d.reps} reps · hip drop ${d.pelvicDrop}°</small></div>` : `<div class="metric warn"><small>${n} knee</small><span class="num">–</span><small>not recorded</small></div>`;
@@ -3948,7 +4014,7 @@ function openScreenRunner(msg = '') {
     <p class="muted small" style="margin:0">Camera angles are estimates, not clinical measurements.</p>`);
   const go = (source, file) => {
     closeSheet();
-    TEST.rom = { secs: d.secs, label: d.name, minFps: 20, view: d.view, intro: () => d.how, romId: step.test, side: step.side, intake: true };
+    TEST.rom = { secs: d.secs, label: d.name, minFps: 20, view: d.view, viewOf: d.viewOf || null, intro: () => d.how, romId: step.test, side: step.side, intake: true };
     startLive(source === 'file' ? { mode: 'rom', source: 'file', file } : { mode: 'rom', source: 'camera' });
   };
   $('#scrGo').onclick = () => go('camera');
@@ -4537,7 +4603,7 @@ function startRomTest(id, { camera = false } = {}) {
   let side = p?.injured || 'L';
   const go = (source, file) => {
     closeSheet();
-    TEST.rom = { secs: d.secs, label: d.name, minFps: 20, view: d.view, intro: () => d.how, romId: id, side: askSide ? side : null };
+    TEST.rom = { secs: d.secs, label: d.name, minFps: 20, view: d.view, viewOf: d.viewOf || null, intro: () => d.how, romId: id, side: askSide ? side : null };
     startLive(source === 'file' ? { mode: 'rom', source: 'file', file } : { mode: 'rom', source: 'camera' });
   };
   openSheet(`<div><span class="eyebrow">Measurement</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}</h2></div>
@@ -4569,7 +4635,18 @@ async function finishRom(frames, q) {
   }
   if (bad) {
     say('The camera couldn\'t measure that one.', { id: 'rom_fail_' + Date.now(), priority: 'high' });
-    if (!p) return toast(msg);
+    // Without a programme this used to be a toast only, with no way forward (QK, 2026-12-09). Now: what went wrong,
+    // how to set up the camera for this test, and buttons to try again or upload a video.
+    if (!p) {
+      openSheet(`<div><span class="eyebrow">Measurement</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}: not measured</h2>
+        <p class="muted small" style="margin:6px 0 0">${esc(msg)}</p></div>
+        <p class="small" style="margin:0"><b>Next:</b> set the camera up like this, then try again. ${esc(d.how)}</p>
+        <button class="cta" type="button" id="rfAgain">Try again</button>
+        <button class="ghost" type="button" id="rfDone">Not now</button>`);
+      $('#rfAgain').onclick = () => startRomTest(cfg.romId);
+      $('#rfDone').onclick = () => closeSheet();
+      return;
+    }
     openSheet(`<div><span class="eyebrow">Measurement</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}: not measured</h2>
       <p class="muted small" style="margin:6px 0 0">${esc(msg)}</p></div>
       <p class="small" style="margin:0">Was it the camera, or the movement?</p>
@@ -4605,7 +4682,21 @@ function storeRom(cfg, r, quality) {
     persist(); renderRehab();
   }
   say(`${d.name}: ${val}.`, { id: 'rom_' + Date.now(), priority: 'high' });
-  toast(`${d.name}: ${r.value != null ? r.value + (d.unit === '°' ? '°' : ' ' + d.unit) : `L ${r.L} · R ${r.R}`}${unsure ? '. ' + unsure : ''}`);
+  romDoneSheet(cfg, r, unsure);
+}
+
+/** After a measurement: the result, and one clear next step (the next test in the programme, or back to it). */
+function romDoneSheet(cfg, r, unsure = '') {
+  const d = ROM_TESTS[cfg.romId], p = plan(), c = p && COND[p.cond];
+  const shown = r.value != null ? `${r.value}${d.unit === '°' ? '°' : ' ' + d.unit}` : `Left ${r.L ?? '–'}${d.unit === '°' ? '°' : ''} · right ${r.R ?? '–'}${d.unit === '°' ? '°' : ''}`;
+  const list = c?.tests || [], at = list.indexOf(cfg.romId), next = at >= 0 ? list.slice(at + 1).find(t => ROM_TESTS[t]) : null;
+  openSheet(`<div><span class="eyebrow">Measurement saved</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}: about ${esc(shown)}</h2>
+      <p class="muted small" style="margin:6px 0 0">${esc(d.norm ? 'Typical: ' + d.norm + '. ' : '')}Camera angles are estimates, not clinical measurements.${unsure ? ' ' + esc(unsure) : ''}</p></div>
+    <p class="small" style="margin:0"><b>Next:</b> ${next ? `measure ${esc(ROM_TESTS[next].name.toLowerCase())}.` : p ? 'carry on with today\'s exercises in your programme. Measure again in about a week to see the trend.' : 'measure again in about a week, at the same time of day, to see the trend.'}</p>
+    ${next ? `<button class="cta" type="button" id="rdNext">Next: ${esc(ROM_TESTS[next].name)}</button>` : ''}
+    <button class="${next ? 'ghost' : 'cta'}" type="button" id="rdDone">${p ? 'Back to my programme' : 'Done'}</button>`);
+  $('#rdNext') && ($('#rdNext').onclick = () => startRomTest(next));
+  $('#rdDone').onclick = () => { closeSheet(); if (p) renderRehab(); };
 }
 
 // 8b. Phone on the limb: the phone's motion sensor used as an inclinometer. Published studies favour it over a

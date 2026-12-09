@@ -14,7 +14,7 @@
 // the camera is used (for a single-leg jump: the standing leg, which must be the near one).
 // Cross-check: if a scale is known, the hip rise is measured too; tucking the legs in the air
 // inflates flight time, and the two methods then disagree, so the jump is flagged.
-import { G, measuredFps } from './measure.js';
+import { G, measuredFps, timingPrecision, scaleFromHeight } from './measure.js';
 
 export const LEG = { L: { h: 23, k: 25, a: 27, heel: 29, toe: 31 }, R: { h: 24, k: 26, a: 28, heel: 30, toe: 32 } };
 const vis = p => p?.v ?? 1;
@@ -55,7 +55,23 @@ export function fitFlight(ts, lift, i, j, thresh, tOff, tOn) {
   // The fitted curve must cross the threshold where the frames did (within 1.5 frame intervals); its floor
   // crossings then lie that far outside, plus the time the foot takes to rise through the threshold.
   if (Math.abs(q[0] - tOff) > 1.5 * dt || Math.abs(q[1] - tOn) > 1.5 * dt) return null;
-  return { tOff: r[0], tOn: r[1] };
+  return { tOff: r[0], tOn: r[1], accel: -2 * a }; // accel: the fitted fall rate, px/s² on the clip's clock
+}
+
+/**
+ * How many times slower than real time the clip's clock runs, from gravity. In the air the foot falls at g, which in
+ * pixels is G ÷ mPerPx per second². A clip whose clock runs k times too slow (a slow-motion file read as real time)
+ * shows a fall rate k² too small, so k = √(G ÷ mPerPx ÷ fitted fall rate). Snapped to 2, 4 or 8 (or ½, ¼, ⅛ when the
+ * slow-motion setting was used on a real-speed file) only when the estimate is within about ±15% of it; a real-speed
+ * clip gives about 1 (the scale from body height is good to about ±10%, so k to about ±5%), never near 2.
+ * @param accels fitted fall rates (px/s²) of the flights; @param mPerPx metres per pixel
+ * @returns { k (raw median), factor (2^n snapped, 1 = no change) }
+ */
+export function clockFactor(accels, mPerPx) {
+  const ks = accels.filter(a => a > 0).map(a => Math.sqrt(G / mPerPx / a));
+  if (!ks.length || !(mPerPx > 0)) return { k: null, factor: 1 };
+  const k = median(ks), n = Math.round(Math.log2(k));
+  return { k: +k.toFixed(2), factor: n !== 0 && Math.abs(n) <= 3 && Math.abs(Math.log2(k) - n) < 0.2 ? 2 ** n : 1 };
 }
 
 /**
@@ -64,11 +80,13 @@ export function fitFlight(ts, lift, i, j, thresh, tOff, tOn) {
  *   jumps on one leg, which must be the leg nearest the camera; side ('L'|'R') is the leg they were asked to use.
  * @returns { ok, side, jumps:[{heightCm, flightMs, hipRiseCm?, flagged?}], best, fps, precisionCm, issues[] }
  */
-export function analyseJumps(frames, { mPerPx = null, singleLeg = false, side: askedSide = null } = {}) {
-  const issues = [];
+export function analyseJumps(frames, { mPerPx = null, singleLeg = false, side: askedSide = null, heightM = null, clockChecked = false } = {}) {
+  const issues = [], notes = [];
   if (frames.length < 20) return { ok: false, jumps: [], issues: ['Recording is too short. Stand still for a second, then jump.'] };
   const fps = measuredFps(frames.map(f => f.t));
-  if (fps < 50) issues.push(`Recorded at ${Math.round(fps)} fps. Use slow-motion (120 fps or more) for a precise result.`);
+  // A low frame rate is not an error: the result is given with its precision (QK's iPhone 12, 2026-12-09: 30 fps
+  // videos were refused). The frame-rate advice goes in notes, shown next to the result.
+  if (fps < 50) notes.push(`Filmed at ${Math.round(fps)} fps: each frame is ${Math.round(1000 / fps)} ms, so this result is less precise. Use the back camera at 60 fps, or slow-motion (120 fps or more), for a precise result.`);
 
   // Standing baseline from the first ~0.5 s (the lifter stands still before jumping).
   const nBase = Math.max(5, Math.round((fps || 30) * 0.5));
@@ -96,7 +114,7 @@ export function analyseJumps(frames, { mPerPx = null, singleLeg = false, side: a
   // Find take-off (foot rises past threshold) and landing (back below it), interpolated between frames.
   const lift = frames.map(f => ground - footY(f.px)); // + = above floor
   const ts = frames.map(f => f.t);
-  const jumps = [];
+  const jumps = [], accels = [];
   // Fallback only. Time (s) to add at both ends: from the threshold crossing back to the floor, using the 2×threshold crossing.
   const floorPad = (i, j, th, tOff, tOn) => {
     let up = null, dn = null;
@@ -113,6 +131,9 @@ export function analyseJumps(frames, { mPerPx = null, singleLeg = false, side: a
       if (j >= frames.length) { issues.push('A landing was cut off. Keep recording until you\'ve landed.'); break; }
       const tOn = interp(frames[j - 1].t, frames[j].t, lift[j - 1], lift[j], thresh);
       const flight = (tOn - tOff) / 1000;
+      // Any airborne span with a clean parabola feeds the clock check, even one too long or short to be a real jump
+      // (a slow-motion clip read at real speed makes a 0.5 s flight look like 2–4 s).
+      if (!clockChecked && flight > 0.02 && flight < 10) { const f0 = fitFlight(ts, lift, i, j, thresh, tOff, tOn); if (f0) accels.push(f0.accel); }
       if (flight > 0.1 && flight < 1.2) {
         // Preferred: the parabola's roots at the floor (same for both branches). Fallback when the fit fails:
         // each event is detected `thresh` above the floor, which trims a little flight time at both ends.
@@ -134,11 +155,22 @@ export function analyseJumps(frames, { mPerPx = null, singleLeg = false, side: a
       i = j;
     }
   }
+  // Clock check: if gravity says the clip's clock runs 2–8× slow (or fast), re-time it and analyse again.
+  if (!clockChecked) {
+    const scale = mPerPx || scaleFromHeight(frames.slice(0, 20), heightM || 1.7);
+    const clock = clockFactor(accels, scale);
+    if (clock.factor !== 1) {
+      const re = analyseJumps(frames.map(f => ({ ...f, t: f.t / clock.factor })), { mPerPx, singleLeg, side: askedSide, heightM, clockChecked: true });
+      const how = clock.factor > 1 ? `about ${clock.factor}× slower than real time (a slow-motion clip read at normal speed)` : `about ${Math.round(1 / clock.factor)}× faster than the slow-motion setting assumed (the clip plays at real speed)`;
+      return { ...re, clockFactor: clock.factor, notes: [`The jump fell too ${clock.factor > 1 ? 'slowly' : 'quickly'} for real gravity: the video's clock ran ${how}. Its timing was corrected to match gravity.`, ...re.notes] };
+    }
+  }
   if (!jumps.length) issues.push('No jump detected. Keep your feet in view and jump straight up.');
   const best = jumps.length ? jumps.reduce((a, b) => (b.heightCm > a.heightCm ? b : a)) : null;
-  // Precision from timing resolution: dt ≈ 1/(2·fps) per event, two events; dh = g·t·dt/4 per event.
-  const precisionCm = best && fps ? +((G * (best.flightMs / 1000) * (1 / fps)) / 4 * 100).toFixed(1) : null;
-  return { ok: jumps.length > 0, side, jumps, best, fps: Math.round(fps), precisionCm, issues };
+  // Precision from timing resolution: each event is within ±½ frame, so the flight time is within about ±1 frame
+  // (±33 ms at 30 fps); dh = g·t·dt/4.
+  const prec = timingPrecision(fps, best?.flightMs);
+  return { ok: jumps.length > 0, side, jumps, best, fps: Math.round(fps), precisionCm: prec.cm, frameMs: prec.frameMs, lowPrecision: fps < 50, issues, notes };
 }
 
 const median = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)] ?? 0; };

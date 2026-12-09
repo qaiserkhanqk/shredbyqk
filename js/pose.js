@@ -40,6 +40,8 @@ async function create(mode, model) {
 
 /** @param {'lite'|'full'|'heavy'} [model] defaults to the device-appropriate live model */
 export function getVideoLandmarker(model = preferredLiveModel()) {
+  // Browser tests only (tests/video-upload.cjs): a stand-in pose model set on the page before the test runs.
+  if (globalThis.__qkFakePose) return Promise.resolve(globalThis.__qkFakePose);
   const key = 'VIDEO:' + model;
   return (cache[key] ||= create('VIDEO', model).catch(e => { delete cache[key]; throw e; }));
 }

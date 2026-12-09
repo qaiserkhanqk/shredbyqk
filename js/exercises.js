@@ -354,11 +354,25 @@ export const EXERCISES = {
       const kL = angle(p[23], p[25], p[27]), kR = angle(p[24], p[26], p[28]);
       const seenL = p[25].v >= 0.4 && p[27].v >= 0.4, seenR = p[26].v >= 0.4 && p[28].v >= 0.4;
       const split = /split|bulgarian|rear.?foot/i.test(this?.name || '');
-      if (seenL && seenR) m.knee = split ? (p[27].y > p[28].y ? kL : kR) : Math.min(kL, kR);
+      let front = null; // 'L' or 'R': the leg whose foot is on the floor, when it can be told
+      if (seenL && seenR) { m.knee = split ? (p[27].y > p[28].y ? kL : kR) : Math.min(kL, kR); if (split) front = p[27].y > p[28].y ? 'L' : 'R'; }
       else if (seenL !== seenR) {
         const [kSeen, kOther, footSeen, footOther] = seenL ? [kL, kR, p[27], p[28]] : [kR, kL, p[28], p[27]];
-        m.knee = split && footSeen.y < footOther.y - 0.25 * (dist(s.sh, s.hip) || 1) ? kOther : kSeen;
+        const otherIsFront = split && footSeen.y < footOther.y - 0.25 * (dist(s.sh, s.hip) || 1);
+        m.knee = otherIsFront ? kOther : kSeen;
+        if (split && !otherIsFront) front = seenL ? 'L' : 'R';
       } else m.knee = Math.min(kL, kR);
+      // Front shin on a split squat (QK, 2026-12-09: front foot too close to the bench, rep counted, knee not flagged).
+      // shinFwd: front shin's forward lean from vertical, degrees (forward = the way the front foot points, heel to toe).
+      // kneePastToe: how far the knee is ahead of the toes, as a share of shin length. Only from a clearly seen front leg.
+      if (front) {
+        const [k, a, heel, toe] = front === 'L' ? [p[25], p[27], p[29], p[31]] : [p[26], p[28], p[30], p[32]];
+        if ([k, a, heel, toe].every(q => q && q.v >= 0.4)) {
+          const fwd = Math.sign(toe.x - heel.x) || 1, shin = dist(k, a) || 1;
+          m.shinFwd = Math.atan2((k.x - a.x) * fwd, a.y - k.y) * 180 / Math.PI;
+          m.kneePastToe = (k.x - toe.x) * fwd / shin;
+        }
+      }
       // Stride: distance between the feet, in leg lengths (only when both ankles are clearly seen).
       if (p[27].v > 0.5 && p[28].v > 0.5) m.stride = Math.abs(p[27].x - p[28].x) / ((dist(s.hip, s.kn) + dist(s.kn, s.an)) || 1);
       return m;
@@ -367,6 +381,15 @@ export const EXERCISES = {
       { id: 'lu_stride', only: ex => !ex.step && !/bulgarian|rear.?foot|elevated/i.test(ex.name || ''), priority: 2, test: m => m.stride != null && m.stride < 0.6,
         cue: 'Take a longer step, so both knees can bend to ninety degrees.', yes: 'Good stride.', tag: 'Longer step', src: 'S7',
         why: 'With the feet too close the front knee takes much more stress.' },
+      // Split squats only (the back foot on a bench): the front foot planted too close to the bench shows as the front
+      // shin leaning far forward with the knee well past the toes at the bottom. Some forward knee travel is normal; this
+      // flags only a shin past about 35° from vertical with the knee more than a quarter of a shin length past the toes.
+      // In a good rep the shin is near vertical to moderately forward (Mackey & Riemann 2021, J Sports Sci Med 20:736;
+      // forward knee travel shifts the load toward the knee joint: Fry, Smith & Schilling 2003, J Strength Cond Res 17:629).
+      { id: 'lu_front_shin', only: ex => /split|bulgarian|rear.?foot/i.test(ex.name || ''), priority: 1, src: 'S7',
+        test: m => m.shinFwd != null && m.shinFwd > 35 && m.kneePastToe > 0.25,
+        cue: 'Move your front foot further from the bench, so your knee stays over your foot.', yes: 'Front shin steady. Good.', tag: 'Foot further out',
+        why: 'With the front foot close to the bench, the knee travels well past the toes and the knee takes more of the load than the hip.' },
       { id: 'lu_torso', priority: 2, test: (m, c) => m.torsoLean > lim(c, 'luLean', 25),
         cue: 'Stay tall, like a string pulling your head to the ceiling.', yes: 'Tall torso, good.',
         why: 'Excess lean reduces quad loading and stresses the lower back.' },

@@ -20,6 +20,9 @@ export const combineMoving = m => ['c_fly10', 'c_s505', 'c_chk_bowlSide', 'c_chk
 export const gatesFor = m => m === 'c_fly10' ? ['Tap the FIRST cone', 'Now tap the SECOND cone (10 m further)'] : m === 'c_s505' ? ['Tap the 5-metre cone line'] : [];
 
 const C = () => H.S.combine;
+/** One line on the test screens: which camera and mode give a precise timing (iPhone 12: back camera 60 fps or 240 fps
+ *  slo-mo; front camera 30 fps, or 120 fps slo-mo). */
+export const CAMERA_TIP = 'Best: the back camera at 60 fps, or slow-motion. The front camera films at 30 fps, which still works but is less precise.';
 // Lab import in progress: the kind picked, and a file waiting for "which athlete is you?".
 const lab = { kind: 'cmj', text: null, names: [], device: '' };
 const e = s => H?.esc ? H.esc(s ?? '') : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -36,6 +39,9 @@ export function initCombine(host) {
   root.addEventListener('change', ev => {
     const lf = ev.target.closest('[data-clabfile]');
     if (lf) { const f = lf.files[0]; lf.value = ''; if (f) f.text().then(t => { lab.text = t; labImport(null); }, () => renderCombine('Couldn\'t read that file.')); return; }
+    // The slow-motion choice is kept: the screen is redrawn after every result, which used to put it back to
+    // "normal speed" without a word, so the next slow-mo upload was read at the wrong speed (QK, 2026-12-09).
+    if (ev.target.id === 'combSlow') { C().slow = +ev.target.value || 1; H.persist(); return; }
     const i = ev.target.closest('[data-cup]'); if (!i) return;
     const f = i.files[0]; i.value = ''; if (f) H.startTest(i.dataset.cup, 'file', f, { side: i.dataset.side });
   });
@@ -99,8 +105,9 @@ function dashHTML(c) {
     ${focusHTML()}
     ${limiterHTML(p, r)}
     ${p.done || p.labDone ? profileHTML(p) : ''}
+    <p class="muted small" style="margin:0">${e(CAMERA_TIP)}</p>
     <label class="field">Uploading a slow-motion video? <select id="combSlow" aria-label="Upload speed">
-      <option value="1">It plays at normal speed</option><option value="4">It plays slowed down (120 fps slow-mo)</option><option value="8">It plays slowed down (240 fps slow-mo)</option></select></label>
+      ${[['1', 'It plays at normal speed'], ['4', 'It plays slowed down (120 fps slow-mo)'], ['8', 'It plays slowed down (240 fps slow-mo)']].map(([v, l]) => `<option value="${v}"${String(c.slow || 1) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
     <span class="eyebrow">${p.mode === 'quick' ? 'Your 3 tests' : 'The tests'}</span>
     <div class="stack">${p.tests.map(id => testCard(id, c)).join('')}</div>
     ${p.selfQs.length ? `<div class="card stack"><span class="eyebrow">3 quick questions</span><p class="muted small" style="margin:0">For what needs a track or cones to test. Your answers count half as much as a test, and say "self-rated".</p>
@@ -308,7 +315,7 @@ export function finishCombine(mode, frames, q, opts = {}) {
   if (test === 'cmj' || test === 'slHop') {
     // Single-leg: the jumping leg must be the one nearest the camera, and it's checked against the leg named.
     const asked = opts.side === 'L' || opts.side === 'R' ? opts.side : null;
-    r = analyseJumps(frames, test === 'slHop' ? { singleLeg: true, side: asked } : {}); if (!r.ok) return fail(r.issues[0] || 'No jump detected. Keep your feet in view.');
+    r = analyseJumps(frames, { ...(test === 'slHop' ? { singleLeg: true, side: asked } : {}), heightM: opts.heightM || null }); if (!r.ok) return fail(r.issues[0] || 'No jump detected. Keep your feet in view.');
     const v = r.best.heightCm;
     if (test === 'slHop') {
       const side = asked || r.side, other = side === 'L' ? 'R' : 'L', nm = x => (x === 'L' ? 'left' : 'right');
@@ -318,7 +325,7 @@ export function finishCombine(mode, frames, q, opts = {}) {
       line = `${side === 'L' ? 'Left' : 'Right'} leg: ${Math.round(v)} centimetres.${paired ? ` The gap between legs is ${valueOf('slHop', res)} percent.`
         : hadOther ? ` Your ${nm(needs)} leg was done on another day. Do your ${nm(needs)} leg today too, so the two can be compared.` : ` Now the ${nm(needs)} leg.`}`;
     } else { store('cmj', { value: v }); line = `Best jump ${Math.round(v)} centimetres.`; }
-    html = `${v.toFixed(1)} cm · reading steady to about ${r.precisionCm} cm at ${r.fps} fps`;
+    html = `${v.toFixed(1)} cm · ${r.lowPrecision ? 'lower precision: ' : ''}about ±${r.precisionCm} cm at ${r.fps} fps (±${r.frameMs} ms a frame)`;
   } else if (test === 'hops') {
     r = analyseHops(frames); if (!r.ok) return fail(r.issues[0]);
     store('hops', { value: r.rsi }); line = `Reactive strength index ${r.rsi}. Ground contact ${r.contactMs} milliseconds.`;
@@ -337,7 +344,9 @@ export function finishCombine(mode, frames, q, opts = {}) {
     html = `Break point ${r.breakDeg}° from upright · controlled for ${r.lowerS} s`;
   }
   renderCombine();
-  const warn = [...(r.issues || []), ...(q?.issues || [])].slice(0, 2);
+  // Problems first, then notes (frame rate and precision, a corrected slow-motion clock); duplicates about fps dropped.
+  const notes = [...(r.notes || []), ...(q?.notes || [])].filter((n, i, a) => a.indexOf(n) === i && !(/this test prefers/.test(n) && a.some(m => /^Filmed at/.test(m))));
+  const warn = [...(r.issues || []), ...(q?.issues || []), ...notes].slice(0, 3);
   return { ok: true, say: line, html: `<div class="card stack"><span class="eyebrow">${e(TESTS[test].name)}</span><b>${e(html)}</b><span class="muted small">Not yet checked against lab equipment.</span>${warn.length ? `<ul class="issues">${warn.map(w => `<li>${e(w)}</li>`).join('')}</ul>` : ''}</div>` };
 }
 

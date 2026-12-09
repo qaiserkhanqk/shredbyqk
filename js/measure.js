@@ -57,16 +57,39 @@ export function majorityView(frames, viewOf) {
 }
 
 /**
- * Recording quality gate — run before any test result is shown. Returns { ok, score 0–100, issues[] }.
+ * Timing precision of an event-timed result at a frame rate. Each of the two events (take-off and landing, say) is
+ * found to within about ±½ frame, so the time between them is known to about ±1 frame: ±33 ms at 30 fps, ±17 ms at
+ * 60, ±8 ms at 120, ±4 ms at 240. For a jump, height h = g·t²/8, so dh = g·t·dt/4.
+ * @returns { frameMs, cm } cm: the jump-height uncertainty for that flight time (null without one).
+ */
+export function timingPrecision(fps, flightMs = null) {
+  if (!(fps > 0)) return { frameMs: null, cm: null };
+  const dt = 1 / fps;
+  return { frameMs: Math.round(dt * 1000), cm: flightMs > 0 ? +((G * (flightMs / 1000) * dt) / 4 * 100).toFixed(1) : null };
+}
+
+// Below this, events can't be timed at all (a 0.4 s jump would be 4 frames). Above it, a lower frame rate than a test
+// prefers only makes the result less precise, so it's stated with the result instead of blocking it.
+export const FPS_FLOOR = 12;
+
+/**
+ * Recording quality gate — run before any test result is shown. Returns { ok, score 0–100, issues[], notes[], fps }.
  * Each issue is plain-language advice the client can act on.
+ * Frame rate is not part of the score above FPS_FLOOR: a 30 fps phone video of a jump still times it, to about ±4 cm,
+ * and the result says so (notes). Before 2026-12-09 a frame rate under the test's preferred one cut the score by 40%
+ * and its warning became the reason for "quality too low", so 30 fps jump and landing videos were refused outright
+ * (QK's iPhone 12, 8 tries), while the jump analysis itself warned about the frame rate a second time.
  * @param frames [{t, px}] px: 33 landmarks in pixels with visibility v
- * @param opts {w, h, joints: indices that must be visible, minFps, view: expected 'side'|'front'|null, viewOf}
+ * @param opts {w, h, joints: indices that must be visible, minFps: the frame rate the test prefers, view: expected
+ *   'side'|'front'|null, viewOf}
  */
 export function assessQuality(frames, { w, h, joints = [11, 12, 23, 24, 25, 26, 27, 28], minFps = 25, minFrames = 30, view = null, viewOf = null } = {}) {
-  const issues = [];
+  const issues = [], notes = [];
   if (frames.length < minFrames) issues.push('Recording is too short. Record for longer.');
   const fps = measuredFps(frames.map(f => f.t));
-  if (fps && fps < minFps) issues.push(`Frame rate is ${Math.round(fps)} fps; this test needs ${minFps}+. Use slow-motion or better light.`);
+  const tooSlow = fps && fps < Math.min(minFps, FPS_FLOOR);
+  if (tooSlow) issues.push(`Only ${Math.round(fps)} frames a second reached the app, too few to time the movement. Use the back camera in good light, or film in slow-motion and upload it.`);
+  else if (fps && fps < minFps) notes.push(`Filmed at ${Math.round(fps)} fps, below the ${minFps}+ this test prefers, so the result is less precise. The back camera at 60 fps, or slow-motion, is more precise.`);
   let visOk = 0, inFrame = 0, viewMatch = 0;
   for (const f of frames) {
     if (joints.every(i => f.px[i] && f.px[i].v >= 0.6)) visOk++;
@@ -77,8 +100,8 @@ export function assessQuality(frames, { w, h, joints = [11, 12, 23, 24, 25, 26, 
   if (visOk / n < 0.8) issues.push('Some joints were hard to see. Wear fitted clothing and improve the lighting.');
   if (w && h && inFrame / n < 0.9) issues.push('Part of your body left the frame. Step back so you stay fully in view.');
   if (view && viewOf && viewMatch / n < 0.7) issues.push(view === 'side' ? 'Turn side-on to the camera.' : 'Face the camera straight on.');
-  const score = Math.round(100 * Math.min(1, frames.length / minFrames) * (visOk / n) * (w && h ? inFrame / n : 1) * (view && viewOf ? Math.max(0.3, viewMatch / n) : 1) * (fps && fps < minFps ? 0.6 : 1));
-  return { ok: issues.length === 0, score, issues, fps: Math.round(fps) };
+  const score = Math.round(100 * Math.min(1, frames.length / minFrames) * (visOk / n) * (w && h ? inFrame / n : 1) * (view && viewOf ? Math.max(0.3, viewMatch / n) : 1) * (tooSlow ? 0.6 : 1));
+  return { ok: issues.length === 0, score, issues, notes, fps: Math.round(fps) };
 }
 
 /** Linear regression y = a + b·x. Returns {a, b, r2}. */
