@@ -30,7 +30,7 @@ check('the method says no extra day is added', /no extra day/.test(out.method) &
 check('athlete programmes are left alone', addSportWork({ ...prog, athlete: { sport: 'cricket' } }, { sport: 'cricket', perWeek: 2 }, LIB).plan === prog.plan);
 check('no sport, no change', addSportWork(prog, null, LIB) === prog);
 check('works on every built-in programme', PROGRAMS.every(p => { const o = addSportWork(p, { sport: 'football', perWeek: 3 }, LIB); return o.plan.length === p.plan.length && o.plan.every(d => d.items.every(i => LIB[i[0]] || !LIB[i[0]] && p.plan.some(pd => pd.items.some(pi => pi[0] === i[0])))); }));
-check('levels: professional, semi-pro, club or academy, school or university', LEVELS.map(l => l.id).join() === 'pro,semi,club,school' && levelById('club').name === 'Club or academy' && levelById('x') === null);
+check('levels: professional, semi-pro, club or academy, school or university, recreational', LEVELS.map(l => l.id).join() === 'pro,semi,club,school,rec' && levelById('club').name === 'Club or academy' && levelById('x') === null);
 
 // Sport items are tagged, shown under the exercise, and never the day's main lift.
 check('sport items tagged', out.plan[0].items[0][4] === 'Sport · cricket power, done fresh' && out.plan[0].items.some(i => isSportItem(i) && /finisher/.test(i[4])));

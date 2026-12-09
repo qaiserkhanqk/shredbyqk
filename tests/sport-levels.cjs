@@ -57,7 +57,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     { const { c, p } = await fresh();
       await p.click('#obAreas [data-area=performance]'); await p.click('#obSports [data-obsport=cricket]'); await p.waitForTimeout(150);
       await p.click('#obRoles [data-obrole=fastSide]'); await p.waitForTimeout(150);
-      check('athlete: level and season asked in the training step', await vis(p, '#obLevelQ') && await vis(p, '#obSeasonQ') && (await p.$$('#obLevels [data-level]')).length === 4 && (await p.$$('#obSeason [data-season]')).length === 3);
+      check('athlete: level and season asked in the training step', await vis(p, '#obLevelQ') && await vis(p, '#obSeasonQ') && (await p.$$('#obLevels [data-level]')).length === 5 && (await p.$$('#obSeason [data-season]')).length === 3);
       check('athlete: pre-season is the default, no sport-player question', await p.$eval('#obSeason [data-season=pre]', x => x.classList.contains('on')) && !(await vis(p, '#obPlaysQ')));
       await p.click('#obLevels [data-level=club]'); await p.click('#obSeason [data-season=in]'); await p.waitForTimeout(100);
       await finish(p); const st = await S(p);

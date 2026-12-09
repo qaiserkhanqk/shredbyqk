@@ -158,7 +158,7 @@ check('racket sports get the lunge; boxers and strikers get the punch', ['squash
   check('female bowlers get the male-data caveat', ANALYSE.bowlSide(bowler(() => 170), { sex: 'f' }).notes.some(n => /male bowlers/.test(n)));
   const p = buildProgram('cricket', 'fastSide', 'pre', LIB, programFocus({ sport: 'cricket', role: 'fastSide', sex: 'm', age: 22, results: {} }, fixes));
   const fixIds = [...new Set(fixes.flatMap(f => f.ex.map(([x]) => x)))].slice(0, 2);
-  check('fix exercises appear in every programme day', p.plan.every(d => fixIds.every(x => d.items.some(i => i[0] === x))), JSON.stringify(p.plan.map(d => d.items.map(i => i[0]))));
+  check('fix exercises appear in every gym day', p.plan.filter(d => d.kind === 'gym').every(d => fixIds.every(x => d.items.some(i => i[0] === x))), JSON.stringify(p.plan.map(d => d.items.map(i => i[0]))));
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');

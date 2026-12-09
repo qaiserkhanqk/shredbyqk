@@ -34,6 +34,11 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('…each with what it means for football', /key match or tournament/.test(await text('#rsheet [data-phase=peak]')) && /match minutes/.test(await text('#rsheet [data-phase=rtp]')));
   await tap('#rsheet [data-phase=pre]');
   check('the number 10 pre-season programme opens, with movement drills in it', /Attacking midfielder/.test(await text('#rsheetTitle')) && /45° and 90° Cuts|Shuffle and Crossover|Flying Sprints/.test(await text('#rsheetBody')), await text('#rsheetTitle'));
+  // Training level (2026-12-09, QK feedback item 14): recreational / competitive amateur / professional changes the week.
+  check('training level: three choices, competitive amateur by default, 4 sessions', (await p.$$('#athTier [data-athtier]')).length === 3 && await p.$eval('#athTier [data-athtier=am]', e => e.classList.contains('on')) && /\b4 days a week/.test(await text('#rsheetBody')));
+  await tap('#athTier [data-athtier=pro]');
+  check('…professional: 5 sessions with two conditioning days and the push press', (await S()).athlete.tier === 'pro' && /\b5 days a week/.test(await text('#rsheetBody')) && (await text('#rsheetBody')).match(/Conditioning [AB]/g)?.length === 2 && /Push Press/.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 400));
+  await tap('#athTier [data-athtier=am]');
   check('"Your sport in detail" sits on the programme, folded', await vis('#sportDepth') && !(await p.$eval('#sportDepth', e => e.open)));
   await tap('#sportDepth summary');
   if (process.env.SHOTS) { await p.$eval('#rsheet .phase-seg', e => e.scrollIntoView()); await p.screenshot({ path: path.join(process.env.SHOTS, 'depth-1.png') }); await p.$eval('#sportDepth [data-tref=cmj]', e => e.scrollIntoView()); await p.screenshot({ path: path.join(process.env.SHOTS, 'depth-2.png') }); }

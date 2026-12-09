@@ -1,5 +1,5 @@
 // Athlete section: every sport and role builds a valid programme from real library exercises.
-import { SPORTS, PHASES, buildProgram, parseId, roleOf } from '../js/athletes.js';
+import { SPORTS, PHASES, buildProgram, parseId, roleOf, WEEK } from '../js/athletes.js';
 import { LIB } from '../js/library.js';
 import { nextBlock } from '../js/refresh.js';
 import { scheme } from '../js/programs.js';
@@ -16,7 +16,8 @@ check('every exercise exists in the library', !missing.length, [...new Set(missi
 let n = 0, bad = [];
 for (const s of SPORTS) for (const r of s.roles) for (const ph of PHASES) {
   const p = buildProgram(s.id, r.id, ph.id, LIB); n++;
-  const days = { off: 3, pre: 2, in: 2, peak: 2, rtp: 3 }[ph.id];
+  // Default level is competitive amateur (2026-12-09): off 4, pre 4, in 2, taper 2, return to play 3 (endurance roles: gym days only).
+  const days = r.runs ? { off: 3, pre: 2, in: 2, peak: 2, rtp: 3 }[ph.id] : { ...WEEK.am, rtp: [1, 2, 3] }[ph.id].length;
   // Endurance sports add their run (or HYROX station) days after the gym days; those are single sessions.
   const runs = (r.runs?.[ph.id] || r.runs?.[{ peak: 'in', rtp: 'off' }[ph.id]])?.length || 0, isRun = d => /^(Running|HYROX)/.test(d.focus || '');
   if (!p || p.plan.length !== days + runs || p.plan.some(d => (d.items.length < 3 && !isRun(d)) || d.items.some(it => !LIB[it[0]]))) bad.push(`${s.id}/${r.id}/${ph.id}`);
@@ -36,7 +37,7 @@ check('all-rounder volume is lower than a pure bowler', vol(buildProgram('cricke
 check('neck work in every MMA programme', PHASES.every(ph => ids(buildProgram('mma', 'allround', ph.id, LIB)).includes('neckIso')));
 check('evidence gaps are carried for the app to show', /concussion/.test(buildProgram('mma', 'striker', 'off', LIB).gaps));
 check('id round-trips', JSON.stringify(parseId('ath-cricket-fastMixed-pre')) === '{"sport":"cricket","role":"fastMixed","phase":"pre"}');
-check('a monthly refresh works on athlete programmes', nextBlock(off, { block: 1, plan: off.plan }, { lib: LIB }).plan.length === 3);
+check('a monthly refresh works on athlete programmes', nextBlock(off, { block: 1, plan: off.plan }, { lib: LIB }).plan.length === off.plan.length);
 check('timed and interval items are single pieces', ids(off).length && off.plan.flatMap(d => d.items).filter(i => LIB[i[0]].coach === 'intervals').every(i => i[1] === 1));
 check('rep ranges feed the progression engine', scheme(4, '5-6') && off.plan[0].items[0][2] === '5-6');
 

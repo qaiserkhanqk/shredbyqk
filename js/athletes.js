@@ -4,6 +4,7 @@
 //   (injury prevention that runs all year) and condition (energy-system work that matches the sport).
 // The generator turns a role into the same program shape as programs.js, so QK's weights, the Today
 // plan, workout mode, warm-ups, the monthly refresh and swaps all work unchanged.
+// How many sessions, sets and conditioning each training level gets, and why: docs/athlete-programming-logic.md.
 // Where research is thin, the role says so in `gaps`; the app shows it rather than overclaiming.
 
 const role = (id, name, desc, picks, extra = {}) => ({ id, name, desc, ...picks, ...extra });
@@ -38,7 +39,7 @@ export const SPORTS = [
         { power: ['jumpSquat', 'mbShotPut'], strength: ['trapBarDeadlift', 'bulgarian'], trunk: ['pallof', 'backExtHold'], protect: ['dropStick'], condition: 'turn505' }, { volume: 0.75 }),
     ],
     gaps: 'Nordic and Copenhagen evidence comes from football; cricket uses them widely.',
-    season: { off: 'Strength and muscle; rebuild bowling volume gradually.', pre: 'Turn strength into power; build bowling load slowly (no big weekly jumps).', in: 'Two short sessions to hold strength; keep the Nordic and Copenhagen work.', peak: 'Before a big series or tournament: half the gym work, weights kept heavy; hold bowling load steady rather than raise it.', rtp: 'Back from injury, once cleared: running and gym first, then bowling built back over weeks, a few overs a session with no big weekly jumps.' },
+    season: { off: 'Strength and muscle; rebuild bowling volume gradually.', pre: 'Turn strength into power; build bowling load slowly (no big weekly jumps).', in: 'Short sessions to hold strength; keep the Nordic and Copenhagen work.', peak: 'Before a big series or tournament: half the gym work, weights kept heavy; hold bowling load steady rather than raise it.', rtp: 'Back from injury, once cleared: running and gym first, then bowling built back over weeks, a few overs a session with no big weekly jumps.' },
   },
   {
     id: 'football', name: 'Football', icon: '⚽',
@@ -64,7 +65,7 @@ export const SPORTS = [
         { power: ['jumpSquat', 'hyroxSledPush'], strength: ['hipThrust', 'squat', 'xStandingDumbbellShoulderPress'], trunk: ['landmineRotation'], protect: ['dropStick'], condition: 'runSprints' }),
     ],
     gaps: 'No trials of position-specific gym programmes; picks follow each position\'s demands.',
-    season: { off: 'Strength and muscle, 2–3 sessions a week.', pre: '2 sessions of strength and power; start the Nordic and Copenhagen build-up.', in: '1–2 sessions a week holds the gains (one every two weeks loses them). Heavy early in the week, primers the day before a match.', peak: 'Before a key match or tournament: cut the work by about half over 1–2 weeks and keep it fast and heavy.', rtp: 'Back from injury, once cleared: straight running, then cutting, then full training, then match minutes built up.' },
+    season: { off: 'Strength, muscle and the aerobic base.', pre: 'Strength turns into power (weightlifting and jumps) and match-speed running; build up the Nordic and Copenhagen work.', in: 'At least one strength session a week holds the gains (one every two weeks loses them). Heavy early in the week, primers close to the match.', peak: 'Before a key match or tournament: cut the work by about half over 1–2 weeks and keep it fast and heavy.', rtp: 'Back from injury, once cleared: straight running, then cutting, then full training, then match minutes built up.' },
   },
   {
     id: 'hockey', name: 'Field hockey', icon: '🏑',
@@ -100,7 +101,7 @@ export const SPORTS = [
         { power: ['mbShotPut', 'jumpSquat'], strength: ['trapBarDeadlift', 'frontSquat', 'pullUp'], trunk: ['pallof'], protect: ['towelPullUp'], condition: 'bikeIntervals' }),
     ],
     gaps: 'No studies compare MMA styles. Neck training may reduce head acceleration but is not proven to prevent concussion.',
-    season: { off: 'Off camp: build strength 3 times a week and the aerobic base. Fix weak links (neck, grip).', pre: 'Fight camp: 2–3 gym sessions, strength turning into power; rounds that match the fight.', in: 'Between fights: two short gym sessions hold strength and power around sparring.', peak: 'Taper and fight week: cut volume by about half, keep it sharp. Weight cutting only with medical supervision.', rtp: 'Back from injury, once cleared: conditioning and gym first, then drilling, then light sparring, then hard sparring.' },
+    season: { off: 'Off camp: build strength and the aerobic base. Fix weak links (neck, grip).', pre: 'Fight camp: strength turning into power; rounds that match the fight.', in: 'Between fights: short gym sessions hold strength and power around sparring.', peak: 'Taper and fight week: cut volume by about half, keep it sharp. Weight cutting only with medical supervision.', rtp: 'Back from injury, once cleared: conditioning and gym first, then drilling, then light sparring, then hard sparring.' },
   },
   {
     id: 'boxing', name: 'Boxing', icon: '🥊',
@@ -115,7 +116,7 @@ export const SPORTS = [
         { power: ['trapBarJump', 'landminePunch', 'mbShotPut', 'yPlyoPushUp'], strength: ['trapBarDeadlift', 'squat'], trunk: ['cableChop'], protect: ['wristCurl'], condition: 'runSprints' }),
     ],
     gaps: 'No studies compare boxing styles; the styles are built from sport-level research.',
-    season: { off: 'Strength and aerobic base.', pre: 'Fight camp: power and 3-minute rounds with 1-minute rest.', in: 'Between fights: two short sessions hold strength around sparring.', peak: 'Taper the last 2 weeks; primers in fight week. No extreme weight cutting.', rtp: 'Back from injury, once cleared: roadwork and gym first, then bag and pads, then light sparring, then hard sparring.' },
+    season: { off: 'Strength and aerobic base.', pre: 'Fight camp: power and 3-minute rounds with 1-minute rest.', in: 'Between fights: short sessions hold strength around sparring.', peak: 'Taper the last 2 weeks; primers in fight week. No extreme weight cutting.', rtp: 'Back from injury, once cleared: roadwork and gym first, then bag and pads, then light sparring, then hard sparring.' },
   },
   {
     id: 'padel', name: 'Padel', icon: '🎾',
@@ -128,7 +129,7 @@ export const SPORTS = [
         { power: ['yLateralBound', 'jumpSquat'], strength: ['bulgarian', 'reverseLunge', 'singleLegRdl'], trunk: ['pallof'], protect: ['pronYTW'], condition: 'turn505' }),
     ],
     gaps: 'Padel injury research is mostly surveys; programmes borrow from tennis and handball.',
-    season: { off: 'Strength 2–3 times a week and the shoulder programme 3 times a week.', pre: 'Power and rally-length intervals (10–15 s on).', in: '1–2 short heavy sessions; shoulder and ankle work in the warm-up.', peak: 'Tournament week: short primers, no new exercises, shoulder work in the warm-up.', rtp: 'Back from injury, once cleared: straight running, then court movement, then strokes and smashes, then match play.' },
+    season: { off: 'Strength, the aerobic base and the shoulder programme (3 times a week).', pre: 'Power and rally-length intervals (10–15 s on).', in: 'Short heavy sessions; shoulder and ankle work in the warm-up.', peak: 'Tournament week: short primers, no new exercises, shoulder work in the warm-up.', rtp: 'Back from injury, once cleared: straight running, then court movement, then strokes and smashes, then match play.' },
   },
   {
     id: 'tennis', name: 'Tennis', icon: '🎾',
@@ -143,7 +144,7 @@ export const SPORTS = [
         { power: ['yLateralBound'], strength: ['bulgarian', 'lateralLunge', 'singleLegRdl'], trunk: ['sidePlank'], protect: ['copenhagen', 'calfRaise'], condition: 'runIntervals' }),
     ],
     gaps: 'Only juniors have been compared by style.',
-    season: { off: 'Strength and the shoulder programme.', pre: 'Power and point-length intervals.', in: '1–2 short heavy sessions; cut gym volume by about half in tournament weeks.', peak: 'Tournament: primers only and the shoulder programme; keep serving volume steady.', rtp: 'Back from injury, once cleared: straight running, then court movement, then groundstrokes, then a gradual serving build-up, then match play.' },
+    season: { off: 'Strength and the shoulder programme.', pre: 'Power and point-length intervals.', in: 'Short heavy sessions; cut gym volume by about half in tournament weeks.', peak: 'Tournament: primers only and the shoulder programme; keep serving volume steady.', rtp: 'Back from injury, once cleared: straight running, then court movement, then groundstrokes, then a gradual serving build-up, then match play.' },
   },
   {
     id: 'squash', name: 'Squash', icon: '🎾',
@@ -156,7 +157,7 @@ export const SPORTS = [
         { power: ['yLateralBound'], strength: ['reverseLunge', 'legPress', 'lateralLunge'], trunk: ['pallof'], protect: ['seatedCalf'], condition: 'runIntervals' }),
     ],
     gaps: 'No studies compare squash styles.',
-    season: { off: 'Aerobic intervals 2–3 times a week and lunge strength.', pre: 'Repeated sprints and ghosting-style change of direction.', in: '1–2 short heavy sessions; hydrate well (indoor heat).', peak: 'Tournament: short ghosting primers, no heavy legs in the last 3 days.', rtp: 'Back from injury, once cleared: straight running, then slow ghosting, then full-speed ghosting, then solo hitting, then games.' },
+    season: { off: 'Aerobic intervals and lunge strength.', pre: 'Repeated sprints and ghosting-style change of direction.', in: 'Short heavy sessions; hydrate well (indoor heat).', peak: 'Tournament: short ghosting primers, no heavy legs in the last 3 days.', rtp: 'Back from injury, once cleared: straight running, then slow ghosting, then full-speed ghosting, then solo hitting, then games.' },
   },
   // Endurance and hybrid racing (QK, 2026-12-02: "marathon in athletes, with marathon workouts"; HYROX moved here from
   // the general programmes). Gym days keep the legs and trunk strong enough to hold form for hours; run days carry the
@@ -214,6 +215,7 @@ export const LEVELS = [
   { id: 'semi', name: 'Semi-pro', sub: 'Top domestic or regional level' },
   { id: 'club', name: 'Club or academy', sub: 'Regular training and matches' },
   { id: 'school', name: 'School or university', sub: 'Team at school, college or university' },
+  { id: 'rec', name: 'Recreational', sub: 'I play for fun or fitness' },
 ];
 export const levelById = id => LEVELS.find(l => l.id === id) || null;
 export const sportById = id => SPORTS.find(s => s.id === id);
@@ -253,53 +255,127 @@ const it = (lib, id, cat, phase, scale = 1, blk = null) => {
 const uniq = xs => [...new Set(xs.filter(Boolean))];
 
 /* The strength base every field, court and combat athlete builds on (QK, 2026-12-06, from his UKSCA training): a
-   heavy hinge, an upper-body pull and press, and a weightlifting derivative for power. Weightlifting derivatives:
-   hang power clean in the off- and pre-season; in-season the clean pull (no catch: less to learn, less fatigue).
-   Suchomel, Comfort & Stone 2015 (Sports Med 45:823) and Suchomel et al. 2017 (Sports Med 47:663) on weightlifting
-   derivatives; NSCA/UKSCA practice. Endurance roles (run days) keep their own plan. */
+   heavy hinge, an upper-body pull and press, and weightlifting derivatives for power. Endurance roles (run days) keep
+   their own plan. Sources and the reasoning for every number below: docs/athlete-programming-logic.md. */
 const HINGES = ['deadlift', 'trapBarDeadlift'], PULLS = ['pullUp', 'chinUp', 'bentRow', 'dbRow', 'cableRow', 'towelPullUp'],
   PRESSES = ['press', 'landminePress', 'benchPress', 'dbBench', 'dbShoulderPress', 'xStandingDumbbellShoulderPress', 'yPushPress'];
-const OLY = { off: 'yHangPowerClean', pre: 'yHangPowerClean', in: 'yCleanPull' };
 function base(r, lib) {
-  if (r.runs) return { hinge: null, pull: null, push: null, oly: () => null };
+  if (r.runs) return { hinge: null, pull: null, push: null };
   const has = (list) => [...(r.strength || []), ...(r.power || []), ...(r.protect || [])].some(x => list.includes(x));
   const pick = (list, id) => (has(list) || !lib[id] ? null : id);
-  return { hinge: pick(HINGES, 'trapBarDeadlift'), pull: pick(PULLS, 'pullUp'), push: pick(PRESSES, 'press'), oly: ph => (lib[OLY[ph]] ? OLY[ph] : null) };
+  return { hinge: pick(HINGES, 'trapBarDeadlift'), pull: pick(PULLS, 'pullUp'), push: pick(PRESSES, 'press') };
+}
+
+/* Training level (QK feedback 2026-12-09, item 14): how much a week the athlete can train and recover from.
+   Session counts follow the NSCA season ranges (off-season 4–6 resistance sessions, pre-season 3–4, in-season 1–3) and
+   training-status ranges (intermediate 3–4, advanced 4–7); the split between gym and conditioning is coaching judgement. */
+export const TIERS = [
+  { id: 'rec', name: 'Recreational', sub: 'Training around work or study' },
+  { id: 'am', name: 'Competitive amateur', sub: 'Club, school or university competition' },
+  { id: 'pro', name: 'Professional', sub: 'Full-time: training is the job' },
+];
+// Sign-up level → training level. Semi-pro maps to competitive amateur because most semi-pros also work (judgement).
+const LEVEL_TIER = { rec: 'rec', school: 'am', club: 'am', semi: 'am', pro: 'pro' };
+export const tierOf = a => (TIERS.some(t => t.id === a?.tier) ? a.tier : LEVEL_TIER[a?.level] || 'am');
+export const tierById = id => TIERS.find(t => t.id === id) || TIERS[1];
+
+/* The week, by training level and phase. Day keys: gym days (S1 heavy strength, P1 power + protect, S2 second strength
+   day, U1 upper body, PA/PB power days, SP speed + protect, MA/MB maintenance, SA/SB taper, R1–R3 return to play) and
+   conditioning days (C1, C2, C3). A trailing '+' adds the role's conditioning piece to the end of a gym day. */
+export const WEEK = {
+  rec: { off: ['S1', 'P1', 'S2+'], pre: ['PA', 'SP+', 'C1'], in: ['MA', 'MB'], peak: ['SA', 'SB'], rtp: ['R1', 'R2', 'R3'] },
+  am: { off: ['S1', 'P1', 'C1', 'S2+'], pre: ['PA', 'SP', 'C1', 'PB'], in: ['MA', 'MB+'], peak: ['SA', 'SB'], rtp: ['R1', 'R2', 'R3'] },
+  pro: { off: ['S1', 'P1', 'C1', 'U1', 'S2', 'C2'], pre: ['PA', 'SP', 'C1', 'PB', 'C2'], in: ['MA', 'MB', 'C3'], peak: ['SA', 'SB'], rtp: ['R1', 'R2', 'R3'] },
+};
+// Endurance roles: gym days only (their run days follow); professionals add one more easy run.
+const ENDURANCE_WEEK = { rec: { off: ['S1', 'S2'], pre: ['PA', 'SP'], in: ['MA', 'MB'] }, am: { off: ['S1', 'P1', 'S2'], pre: ['PA', 'SP'], in: ['MA', 'MB'] }, pro: { off: ['S1', 'P1', 'S2'], pre: ['PA', 'SP'], in: ['MA', 'MB'] } };
+
+/* Weightlifting derivatives by level and phase. Recreational lifters get the jump shrug (no catch, so less to learn);
+   competitive athletes the hang power clean off-season; professionals add the hang high pull, push press and jump shrug
+   in pre-season (QK: "Olympic lifting in pre-season for neuromuscular benefit and general power"); in-season the clean
+   pull (no catch: less fatigue). Always sets of 3 (2 in the taper). Suchomel et al. 2015, doi:10.1007/s40279-015-0314-y;
+   Hackett et al. 2016, doi:10.1136/bjsports-2015-094951. */
+export const OLY = {
+  rec: { off: ['jumpShrug'], pre: ['jumpShrug'], in: ['jumpShrug'] },
+  am: { off: ['yHangPowerClean'], pre: ['yHangPowerClean', 'jumpShrug'], in: ['yCleanPull'], peak: ['jumpShrug'] },
+  pro: { off: ['yHangPowerClean', 'hangHighPull'], pre: ['yHangPowerClean', 'yPushPress', 'jumpShrug'], in: ['yCleanPull', 'jumpShrug'], peak: ['jumpShrug'] },
+};
+export const OLY_IDS = ['yHangPowerClean', 'yCleanPull', 'yPushPress', 'jumpShrug', 'hangHighPull'];
+
+/* Conditioning matched to each sport's energy demands (docs/athlete-programming-logic.md, section 4).
+   C1/C2: the two conditioning days of the phase; C3: the in-season top-up. */
+const COND_GROUP = { football: 'field', hockey: 'field', cricket: 'cricket', tennis: 'racket', padel: 'racket', squash: 'squash', mma: 'mma', boxing: 'boxing' };
+export const CONDITIONING = {
+  field: { off: { C1: ['cond4x4'], C2: ['cond3030'] }, pre: { C1: ['cond3030', 'condRSA'], C2: ['cond1515', 'turn505'] }, in: { C3: ['cond1515'] } },
+  cricket: { off: { C1: ['cond4x4'], C2: ['cond3030'] }, pre: { C1: ['turn505', 'condRSA'], C2: ['cond1515', 'runSprints'] }, in: { C3: ['cond1515'] } },
+  racket: { off: { C1: ['cond4x4'], C2: ['cond3030'] }, pre: { C1: ['courtBursts', 'turn505'], C2: ['cond1515', 'courtBursts'] }, in: { C3: ['courtBursts'] } },
+  squash: { off: { C1: ['cond4x4'], C2: ['ghosting'] }, pre: { C1: ['ghosting', 'courtBursts'], C2: ['cond1515', 'turn505'] }, in: { C3: ['ghosting'] } },
+  mma: { off: { C1: ['cond4x4'], C2: ['bikeIntervals'] }, pre: { C1: ['fightRounds'], C2: ['condSIT', 'sprawl'] }, in: { C3: ['fightRounds'] } },
+  boxing: { off: { C1: ['cond4x4'], C2: ['bikeIntervals'] }, pre: { C1: ['boxRounds'], C2: ['condSIT', 'pogoJumps'] }, in: { C3: ['boxRounds'] } },
+};
+const condFor = (sportId, phase, day) => { const c = CONDITIONING[COND_GROUP[sportId]]?.[phase]; return c?.[day] || c?.C1 || c?.C3 || []; };
+
+/** Working sets a week of gym work (strength, power, trunk, prevention), not counting conditioning or drills. */
+export function weeklySets(p, lib) {
+  let n = 0;
+  for (const d of p.plan) for (const it of d.items) { const x = lib[it[0]]; if (!x || x.kind === 'run' || x.kind === 'cardio' || x.kind === 'hyrox' || x.coach === 'intervals' || x.coach === 'timer') continue; if (Object.values(DIRECTIONS).some(dd => dd.drills.includes(it[0]))) continue; n += it[1]; }
+  return n;
 }
 
 /**
  * A programme for sport + role + phase, in the same shape as programs.js.
- * Off-season: 3 days. Pre-season: 2 days. In-season: 2 short days.
+ * opts.tier: 'rec' | 'am' | 'pro' (default 'am'); the week comes from WEEK[tier][phase].
  * focus (optional, from the Athlete Combine, js/combine/): { limiter: { name, cat, ex: [ids] }, fixes: [{ title, ex: [ids] }] }.
- * The limiter's work opens every day (done fresh); up to two movement fixes follow it. Their ids win over
- * the role's own picks when both appear, so nothing is doubled.
+ * The limiter's work opens every gym day (done fresh); up to two movement fixes follow it. Conditioning days get the
+ * limiter only when it is itself conditioning (speed, aerobic). Their ids win over the role's own picks, so nothing is doubled.
  */
 export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {}) {
   const sp = sportById(sportId), r = roleOf(sportId, roleId); if (!sp || !r) return null;
+  const tier = TIERS.some(t => t.id === opts.tier) ? opts.tier : 'am';
   // opts.block / opts.week: the season block the athlete is in (js/periodise.js) sets the sets × reps; without it, the phase's.
   const blk = opts.block && BLOCKS[opts.block] ? { block: opts.block, week: opts.week || 1 } : null;
   const k = r.volume || 1, I = (id, cat) => it(lib, id, cat, phase, k, blk);
   const protect = uniq([...(sp.protect || []), ...(r.protect || [])]);
   const P = r.power || [], S = r.strength || [], T = r.trunk || [];
-  const B = base(r, lib), Oly = ph => { const x = B.oly(ph) && I(B.oly(ph), 'power'); return x ? [x[0], x[1], '3', x[3]] : null; }; // weightlifting: 3s, always
+  const B = base(r, lib), olyList = r.runs ? [] : (OLY[tier][phase] || []);
+  // Weightlifting: always sets of 3 (2 in the taper), sets from the power dose.
+  const Oly = i => { const id = olyList[i]; const x = id && lib[id] && I(id, 'power'); return x ? [x[0], x[1], phase === 'peak' ? '2' : '3', x[3]] : null; };
   const week = opts.week || 1, dirs = rankedDirections(sportId, roleId) || [], D = (i, ph = phase) => dirs[i] ? drill(lib, dirs[i], ph, week) : null;
-  const days = [];
-  if (phase === 'off') {
-    days.push({ name: 'Strength', focus: 'Main lifts and trunk', items: [...uniq([B.hinge, S[0], S[1], B.pull, B.push, S[2]]).slice(0, 5).map(x => I(x, 'strength')), ...T.slice(0, 2).map(x => I(x, 'trunk')), I(protect[0], 'protect')] });
-    days.push({ name: 'Power + protect', focus: 'Explosive work and injury prevention', items: [D(0), Oly('off'), ...P.slice(0, 2).map(x => I(x, 'power')), ...protect.slice(1, 4).map(x => I(x, 'protect')), I(r.condition, 'condition')] });
-    days.push({ name: 'Strength + engine', focus: 'Second strength day and conditioning', items: [D(1), ...S.slice(1, 3).map(x => I(x, 'strength')), I(P[2] || P[0], 'power'), ...T.slice(2).map(x => I(x, 'trunk')), I(protect[0], 'protect'), I(r.condition, 'condition')] });
-  } else if (phase === 'pre') {
-    days.push({ name: 'Power', focus: 'Heavy, then fast', items: [D(0), Oly('pre'), I(B.hinge || S[0], 'strength'), B.hinge ? I(S[0], 'strength') : null, ...P.slice(0, 3).map(x => I(x, 'power')), I(T[0], 'trunk'), I(protect[0], 'protect')] });
-    days.push({ name: 'Speed + protect', focus: 'Sport-speed work and prevention', items: [D(1), D(2), I(S[1] || S[0], 'strength'), I(B.pull, 'strength'), I(B.push, 'strength'), I(P[1] || P[0], 'power'), ...protect.slice(1, 4).map(x => I(x, 'protect')), I(r.condition, 'condition')] });
-  } else if (phase === 'in') {
-    days.push({ name: 'Maintain A', focus: 'Short and heavy, early in the week', items: [Oly('in'), I(B.hinge || S[0], 'strength'), B.hinge ? I(S[0], 'strength') : null, I(P[0], 'power'), I(T[0], 'trunk'), I(protect[0], 'protect')] });
-    days.push({ name: 'Maintain B', focus: 'Prevention dose and a primer', items: [D(0), I(S[1] || S[0], 'strength'), I(B.pull, 'strength'), ...protect.slice(1, 3).map(x => I(x, 'protect')), I(P[1] || P[0], 'power')] });
-  } else if (phase === 'peak') {
+  const rolePulls = [...S, ...P].filter(x => PULLS.includes(x)), rolePress = [...S, ...P].filter(x => PRESSES.includes(x));
+  const pull2 = ['chinUp', 'dbRow', 'cableRow', 'bentRow'].find(x => lib[x] && !rolePulls.includes(x) && x !== B.pull);
+  const press2 = ['dbBench', 'landminePress', 'benchPress'].find(x => lib[x] && !rolePress.includes(x) && x !== B.push);
+  const piece = I(r.condition, 'condition');
+  const condDay = (key) => [D(0), ...condFor(sportId, phase, key).map(x => I(x, 'condition')), I(T[T.length - 1], 'trunk'), I(protect[protect.length - 1], 'protect')];
+  const DAYS = {
+    S1: () => ({ name: 'Strength A', focus: 'Heavy: main lifts at about 80–85% of your max, 1–2 reps in reserve', items: [...uniq([B.hinge, S[0], S[1], B.pull, B.push, S[2]]).slice(0, 5).map(x => I(x, 'strength')), ...T.slice(0, 2).map(x => I(x, 'trunk')), I(protect[0], 'protect')] }),
+    P1: () => ({ name: 'Power + protect', focus: 'Explosive work done fresh, then injury-prevention work', items: [D(0), Oly(0), ...P.slice(0, 2).map(x => I(x, 'power')), ...protect.slice(1, 4).map(x => I(x, 'protect'))] }),
+    S2: () => ({ name: 'Strength B', focus: 'Single-leg strength, a jump and trunk', items: [D(1), ...S.slice(1, 3).map(x => I(x, 'strength')), I(B.pull || pull2, 'strength'), I(P[2] || P[0], 'power'), ...T.slice(2).map(x => I(x, 'trunk')), I(protect[0], 'protect')] }),
+    U1: () => ({ name: 'Strength C', focus: 'Upper body, a weightlifting pull and trunk', items: [Oly(1), I(B.pull || rolePulls[0], 'strength'), I(B.push || rolePress[0], 'strength'), I(pull2, 'strength'), I(press2, 'strength'), I(T[0], 'trunk'), I(protect[1] || protect[0], 'protect')] }),
+    PA: () => ({ name: 'Power A', focus: 'Weightlifting first, then heavy, then fast. Fewer strength sets than the off-season', items: [D(0), Oly(0), I(B.hinge || S[0], 'strength'), B.hinge ? I(S[0], 'strength') : null, ...P.slice(0, 3).map(x => I(x, 'power')), I(T[0], 'trunk'), I(protect[0], 'protect')] }),
+    SP: () => ({ name: 'Speed + protect', focus: 'Sport-speed drills, upper body and prevention', items: [D(1), D(2), Oly(tier === 'pro' ? 2 : 1), I(S[1] || S[0], 'strength'), I(B.pull || pull2, 'strength'), I(B.push || press2, 'strength'), I(P[1] || P[0], 'power'), ...protect.slice(1, 4).map(x => I(x, 'protect'))] }),
+    PB: () => ({ name: 'Power B', focus: 'Second power day: a weightlifting lift, single-leg strength, jumps', items: [D(3) || D(0), tier === 'pro' ? Oly(1) : null, I(S[2] || S[1] || S[0], 'strength'), I(pull2, 'strength'), I(P[2] || P[0], 'power'), I(T[1] || T[0], 'trunk'), I(protect[0], 'protect'), I(protect[1], 'protect')] }),
+    MA: () => ({ name: 'Maintain A', focus: 'Short and heavy, early in the week (about 4 days before a match)', items: [Oly(0), I(B.hinge || S[0], 'strength'), B.hinge ? I(S[0], 'strength') : null, I(P[0], 'power'), I(T[0], 'trunk'), I(protect[0], 'protect')] }),
+    MB: () => ({ name: 'Maintain B', focus: 'Prevention dose and a primer (about 2 days before a match)', items: [D(0), tier === 'pro' ? Oly(1) : null, I(S[1] || S[0], 'strength'), I(B.pull || pull2, 'strength'), ...protect.slice(1, 3).map(x => I(x, 'protect')), I(P[1] || P[0], 'power')] }),
     // Taper: about half the work, the weights kept heavy, fast and few (Bosquet 2007).
-    days.push({ name: 'Sharpen A', focus: 'Heavy and fast, little of it', items: [D(0), I(S[0], 'strength'), I(P[0], 'power'), I(protect[0], 'protect')] });
-    days.push({ name: 'Sharpen B', focus: 'A primer: a few fast reps, no fatigue', items: [D(1), I(P[1] || P[0], 'power'), I(T[0], 'trunk'), I(protect[1], 'protect')] });
+    SA: () => ({ name: 'Sharpen A', focus: 'Heavy and fast, little of it', items: [D(0), Oly(0), I(S[0], 'strength'), I(P[0], 'power'), I(protect[0], 'protect')] }),
+    SB: () => ({ name: 'Sharpen B', focus: 'A primer: a few fast reps, no fatigue', items: [D(1), I(P[1] || P[0], 'power'), I(T[0], 'trunk'), I(protect[1], 'protect')] }),
+    C1: () => ({ name: 'Conditioning A', focus: phase === 'off' ? 'Aerobic base: long intervals' : phase === 'in' ? 'Top-up: short and sharp' : 'Your sport\'s work-to-rest pattern', items: condDay('C1'), cond: true }),
+    C2: () => ({ name: 'Conditioning B', focus: phase === 'off' ? 'Shorter, faster intervals' : 'Repeated efforts at match speed', items: condDay('C2'), cond: true }),
+    C3: () => ({ name: 'Conditioning top-up', focus: 'For weeks with one match or few minutes played: short and sharp, not the day before a match', items: condDay('C3').slice(1), cond: true }),
+  };
+  let keys;
+  if (phase === 'rtp') keys = null;
+  else if (r.runs) keys = ENDURANCE_WEEK[tier][phase] || WEEK[tier][phase];
+  else keys = WEEK[tier][phase];
+  let days = [];
+  if (keys) {
+    for (const key of keys) {
+      const add = key.endsWith('+'), d = DAYS[key.replace('+', '')]();
+      if (add) d.items.push(piece);
+      days.push(d);
+    }
   } else {
-    // Return to play: rebuild strength, then movement in order: straight running, landing, cutting, side-on.
+    // Return to play: rebuild strength, then movement in order: straight running, landing, cutting, side-on. Same for every level.
     const open = rtpOpen(week), mv = ['linear', 'vertical', 'cod', 'lateral'].filter(k => open.includes(k) && dirs.includes(k)).map(k => drill(lib, k, 'rtp', week));
     // Landing, cutting or side-on drills that sit in the role's lists wait for their step too.
     const shut = new Set(Object.keys(DIRECTIONS).filter(k => !open.includes(k)).flatMap(k => DIRECTIONS[k].drills)), ok = x => x && !shut.has(x);
@@ -309,27 +385,39 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
     days.push({ name: 'Rebuild + power', focus: 'Second strength day, light jumps once landing feels fine', items: [I(S[1] || S[0], 'strength'), I(S[2], 'strength'), open.includes('vertical') ? I(PW[0], 'power') : null, I(T[1] || T[0], 'trunk'), I(PR[0], 'protect'), I(PR[1], 'protect')] });
   }
   // Endurance sports: their run (and station) days follow the gym days, one day each.
-  for (const [name, ...ids] of (r.runs?.[phase] || r.runs?.[{ peak: 'in', rtp: 'off' }[phase]] || [])) {
+  const runDays = [...(r.runs?.[phase] || r.runs?.[{ peak: 'in', rtp: 'off' }[phase]] || [])];
+  if (r.runs && tier === 'pro' && !['peak', 'rtp'].includes(phase)) runDays.push(['Easy run 2', 'runEasy']);
+  for (const [name, ...ids] of runDays) {
     const items = ids.map(id => lib[id] ? [id, 1, lib[id].kind === 'run' || /^run/.test(id) ? (id === 'runLong' ? (phase === 'off' ? '60–75 min easy' : '75–120 min easy') : id === 'runEasy' ? '30–45 min easy' : id === 'runTempo' ? '20–30 min steady-hard' : id === 'runIntervals' ? '6 × 2 min hard' : '1 km') : id === 'hyroxRun' ? '1 km' : '1 round', 0] : null).filter(Boolean);
-    if (items.length) days.push({ name, focus: ids.some(x => /^hyrox/.test(x)) ? 'HYROX stations at race weight' : 'Running', items });
+    if (items.length) days.push({ name, focus: ids.some(x => /^hyrox/.test(x)) ? 'HYROX stations at race weight' : 'Running', items, run: true });
   }
   if (focus) {
     const lim = focus.limiter ? focus.limiter.ex.map(x => I(x, focus.limiter.cat)) : [];
     const fix = uniq((focus.fixes || []).flatMap(f => f.ex)).slice(0, 2).map(x => I(x, 'protect'));
-    for (const d of days) d.items = [...lim, ...fix, ...d.items];
+    for (const d of days) {
+      if (d.run) continue;
+      if (d.cond) { if (focus.limiter?.cat === 'condition') d.items = [...lim, ...d.items]; continue; }
+      d.items = [...lim, ...fix, ...d.items];
+    }
   }
-  for (const d of days) { const seen = new Set(); d.items = d.items.filter(x => x && !seen.has(x[0]) && seen.add(x[0])); }
-  const ph = PHASES.find(p => p.id === phase);
+  for (const d of days) { const seen = new Set(); d.items = d.items.filter(x => x && !seen.has(x[0]) && seen.add(x[0])); d.kind = d.run ? 'run' : d.cond ? 'conditioning' : 'gym'; delete d.run; delete d.cond; }
+  const ph = PHASES.find(p => p.id === phase), tr = tierById(tier);
   return {
-    id: `ath-${sportId}-${roleId}-${phase}`, name: `${sp.name}: ${r.name}`, goal: `${sp.name} · ${ph.name}`, level: 'Athlete',
-    days: days.length, weeks: phase === 'in' ? 12 : phase === 'peak' ? 2 : 6, athlete: { sport: sportId, role: roleId, phase },
+    id: `ath-${sportId}-${roleId}-${phase}`, name: `${sp.name}: ${r.name}`, goal: `${sp.name} · ${ph.name}`, level: tr.name,
+    days: days.length, weeks: phase === 'in' ? 12 : phase === 'peak' ? 2 : 6, athlete: { sport: sportId, role: roleId, phase, tier },
     block: blk ? { id: blk.block, name: BLOCKS[blk.block].name, week: blk.week, emphasis: BLOCKS[blk.block].emphasis, rir: BLOCKS[blk.block].rir } : undefined,
-    tagline: r.desc, method: `${sp.season[phase]} ${r.why || ''}${focusNote(focus)}`.trim(), flag: r.flag, focus: focus || undefined, gaps: [r.gaps, sp.gaps].filter(Boolean).join(' '),
+    tagline: r.desc, method: `${sp.season[phase]} ${tierNote(tier, phase, days)}${r.why ? ' ' + r.why : ''}${focusNote(focus)}`.trim(), flag: r.flag, focus: focus || undefined, gaps: [r.gaps, sp.gaps].filter(Boolean).join(' '),
     plan: days,
   };
 }
 
-const focusNote = f => !f ? '' : ` From your Athlete Combine: ${[f.limiter && `your #1 limiter is ${f.limiter.name.toLowerCase()}, so its work opens every session`, f.fixes?.length && `movement work for ${f.fixes.map(x => x.title.toLowerCase()).join(' and ')}`].filter(Boolean).join('; ')}.`;
+const tierNote = (tier, phase, days) => {
+  const g = days.filter(d => d.kind === 'gym').length, c = days.filter(d => d.kind === 'conditioning').length, ru = days.filter(d => d.kind === 'run').length;
+  const parts = [`${g} gym session${g === 1 ? '' : 's'}`, c && `${c} conditioning`, ru && `${ru} run${ru === 1 ? '' : 's'}`].filter(Boolean).join(', ');
+  return `${tierById(tier).name}: ${parts} a week.`;
+};
+
+const focusNote = f => !f ? '' : ` From your Athlete Combine: ${[f.limiter && `your #1 limiter is ${f.limiter.name.toLowerCase()}, so its work opens every gym session`, f.fixes?.length && `movement work for ${f.fixes.map(x => x.title.toLowerCase()).join(' and ')}`].filter(Boolean).join('; ')}.`;
 
 /** Parse an athlete programme id back into its parts (for saved state). */
 export function parseId(id) {
