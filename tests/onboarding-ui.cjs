@@ -108,6 +108,33 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       check('…nothing was saved, and the Profile switch is there to turn it on later', await p.evaluate(() => !JSON.parse(localStorage.getItem('shred_qk_v1') || '{}').profile?.aboutDone) && !!(await p.$('#profileCycle')));
       await c.close();
     }
+    { // Food photo recognition is for adults (Gemini terms; owner, 9 Dec 2026): a 16-year-old never sees Snap
+      const { c, p } = await fresh();
+      let sent = 0; p.on('request', r => { if (/\/food-(vision|menu|label|text)/.test(r.url())) sent++; });
+      await toAbout(p); await pick(p, 'gender', 'man'); await pick(p, 'age', 'under18'); await finish(p);
+      await p.evaluate(async () => { (await import('/js/foodphoto.js')).PHOTO_CONFIG.endpoint = '/food-vision'; }); // as if the photo server were set up
+      await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
+      check('16-year-old: no "Snap your meal" button on Nutrition', !(await visible(p, '#foodPhotoBtn')));
+      check('…one plain line where it was', await visible(p, '#foodPhotoMinor') && (await p.textContent('#foodPhotoMinor')) === 'Photo food recognition is for adults. Log by search, barcode or voice.');
+      check('…search, barcode and voice logging are still there', await visible(p, '#foodSearch') && await visible(p, '#foodScan') && await visible(p, '#foodVoice'));
+      await p.setInputFiles('#foodPhoto', path.join(ROOT, 'tests/pose.jpg')); await p.waitForTimeout(300); // reached anyway
+      check('…a photo reached anyway is never sent', sent === 0 && !(await visible(p, '#snapUndo')), `requests: ${sent}`);
+      await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(150);
+      check('…and no "Snap meal" on Today', !(await visible(p, '#snapMeal')));
+      // Their age corrected (or they turn 18): it unlocks with no other step.
+      await p.$eval('#pAge', el => { el.value = '18'; el.dispatchEvent(new Event('change')); }); // the Profile age box
+      await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
+      check('age 18 in Profile: the Snap button is back and the line is gone', await visible(p, '#foodPhotoBtn') && !(await visible(p, '#foodPhotoMinor')));
+      await c.close();
+    }
+    { // An adult sees it
+      const { c, p } = await fresh();
+      await toAbout(p); await pick(p, 'gender', 'man'); await pick(p, 'age', '18+'); await finish(p);
+      await p.evaluate(async () => { (await import('/js/foodphoto.js')).PHOTO_CONFIG.endpoint = '/food-vision'; });
+      await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
+      check('30-year-old: "Snap your meal" shown, no adults-only line', await visible(p, '#foodPhotoBtn') && !(await visible(p, '#foodPhotoMinor')));
+      await c.close();
+    }
   } catch (e) { check('run completed', false, e.stack); }
   check('no JavaScript errors', errs.length === 0, errs.join(' | '));
   await b.close();

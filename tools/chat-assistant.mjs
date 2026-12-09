@@ -16,6 +16,7 @@ import { needsQK, handoverText, profileBrief, buildPrompt, readAnswer, shouldAns
 import crypto from 'node:crypto';
 import { byId as programById } from '../js/programs.js';
 import { guardReword, REWORD_SYSTEM } from '../js/summary-reword.js';
+import { isAdult } from '../js/aigate.js';
 
 const E = process.env;
 
@@ -53,6 +54,9 @@ const FALLBACK = E.CHAT_FALLBACK_MODEL ?? (PROVIDER === 'gemini' || /googleapis/
 // Live research lookup for knowledge questions (supplements, trends, "what does the research say"): Gemini's Google
 // Search grounding or Claude's web search. CHAT_SEARCH=off turns it off (answers then come from the model's own
 // knowledge and say so). OpenAI's chat endpoint has no search here, so it also answers without.
+// Google's Gemini API terms bar users under 18 (owner decision, 9 Dec 2026): with Gemini, a client whose profile age is
+// under 18 or missing is never sent to the model; QK answers them himself.
+export const usesGemini = () => PROVIDER === 'gemini' || /googleapis/.test(E.OPENAI_BASE_URL || '');
 export const canSearch = () => E.CHAT_SEARCH !== 'off' && (PROVIDER === 'gemini' || PROVIDER === 'anthropic' || PROVIDER === 'mock');
 const SEARCH_TIMEOUT = +E.CHAT_SEARCH_TIMEOUT_MS || 40e3, SEARCH_MAX = +E.CHAT_SEARCH_MAX || 3;
 /** Ask the model; when it's busy (429/5xx), wait a moment and try again, then try the lighter fallback model.
@@ -209,7 +213,7 @@ const busy = new Set(); // one answer per client at a time (a client often sends
  * Answer what the client is waiting for, if Muhammad should. Returns { posted, kind: 'reply'|'handover'|null, why }.
  * deps lets the tests swap the database and the model.
  */
-export async function answer(clientId, { db = supabase(), ai = think, now = Date.now(), searchOn = canSearch() } = {}) {
+export async function answer(clientId, { db = supabase(), ai = think, now = Date.now(), searchOn = canSearch(), gemini = usesGemini() } = {}) {
   if (!/^[\w-]{1,64}$/.test(String(clientId))) return { posted: false, why: 'bad id' }; // goes into a query: letters, digits, - and _ only
   if (busy.has(clientId)) return { posted: false, why: 'already answering' };
   busy.add(clientId);
@@ -223,6 +227,9 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
     const text = go.pending.map(m => m.body).join('\n');
     // 1. The rules first: some messages are QK's alone, whatever the model would say.
     let reason = needsQK(text), reply = null;
+    // Under 18 or age unknown, on Gemini: no model at all (not even to translate the handover).
+    const noAI = gemini && !isAdult({ age: profile.age }, now);
+    if (!reason && noAI) reason = 'Under 18 or age not set: QK replies himself';
     // 2. Otherwise ask the model, which can also hand over.
     if (!reason) {
       const examples = await db.examples(coach.id).catch(() => []);
@@ -241,7 +248,7 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
       await db.flag(go.pending.map(m => m.id), reason);
       let body = handoverText(text, reason, coachName);
       // A language we have no fixed words for (Pashto, Hindi, Punjabi…): the model translates; English if it can't.
-      if (langOf(text) === 'other') body = readAnswer(await ai(translatePrompt(body, text)).catch(() => null))?.reply || body;
+      if (langOf(text) === 'other' && !noAI) body = readAnswer(await ai(translatePrompt(body, text)).catch(() => null))?.reply || body;
       await db.post({ client_id: clientId, coach_id: coach.id, sender: 'assistant', body });
       return { posted: true, kind: 'handover', why: reason };
     }

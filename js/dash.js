@@ -122,7 +122,7 @@ export const fill = (t, name) => t.replace(/\{name\}/g, (name || '').split(' ')[
 
 /** Sample clients for trying the dashboard before the server is connected. */
 export function demoData(now = Date.now()) {
-  const P = (id, name, goal, program, wg, extra = {}) => ({ id, name, goal, program: { id: program, block: 2 }, weekly_goal: wg, ...extra });
+  const P = (id, name, goal, program, wg, extra = {}) => ({ id, name, goal, program: { id: program, block: 2 }, weekly_goal: wg, age: 30 /* synthetic adults: AI rewording is 18+ only (js/aigate.js) */, ...extra });
   const profiles = [P('d1', 'Sara Ahmed', 'muscle', 'hypertrophyLab', 4), P('d2', 'Omar Khan', 'hyrox', 'raceReady', 4), P('d3', 'Lena Fischer', 'lose', 'shredCircuit', 3), P('d4', 'Bilal Raza', 'strength', 'platformPrep', 4), P('d5', 'Maya Chen', 'glutes', 'gluteLab', 3), P('d6', 'Jon Park', 'powerbuild', 'powerPump', 4)];
   const WHO = { d1: ['female', 'physical'], d2: ['male', 'performance'], d3: ['female', 'physical'], d4: ['male', 'rehab'], d5: ['female', 'mental'], d6: ['male', 'physical'] };
   for (const pr of profiles) if (WHO[pr.id]) [pr.sex, pr.area] = WHO[pr.id];

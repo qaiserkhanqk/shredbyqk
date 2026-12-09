@@ -7,6 +7,7 @@
 import * as CFG from './cloud-config.js';
 const CHAT = CFG.CHAT || {}; // an older cloud-config.js without CHAT still works
 import { PHOTO_CONFIG } from './foodphoto.js';
+import { aiAllowed } from './aigate.js'; // Muhammad's AI and server voice run on Gemini by default: adults only
 import { getLang } from './food-ur.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import { hindiToRoman } from './translit.js';
@@ -265,8 +266,10 @@ async function send() {
     await X.cloud.sendChat(mine.body, X.S.cloud.coachId);
   } catch (e) { rows = rows.filter(r => r !== mine); waitUntil = 0; render(); $('#chatText').value = text; return X.toast(`Not sent: ${e.message}`); }
   // Ask Muhammad to answer now (if the server isn't reachable, the safety-net job answers within a minute).
+  // Under 18 or age unknown: the message still goes to QK, but the app never asks the AI (Gemini terms); the server's
+  // safety-net job hands it to QK without the AI too (tools/chat-assistant.mjs).
   const url = base(), token = X.cloud.session?.access_token;
-  if (url && token) fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' }).then(() => load()).then(render).catch(() => {});
+  if (url && token && aiAllowed()) fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' }).then(() => load()).then(render).catch(() => {});
 }
 
 /* ---------- Voice ---------- */
@@ -295,7 +298,7 @@ const stopAudio = () => { try { audio?.pause(); } catch {} audio = null; try { g
 async function play(r) {
   if (!r) return; stopAudio();
   const url = voiceEndpoint(), token = X.cloud?.session?.access_token;
-  if (url && token && live()) {
+  if (url && token && live() && aiAllowed()) { // under 18 or age unknown: the phone's own voice, nothing sent
     try {
       const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: splitSources(r.body).text }) });
       if (res.ok) { audio = new Audio(URL.createObjectURL(await res.blob())); await audio.play(); return; }
