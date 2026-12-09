@@ -12,6 +12,7 @@
 //   - results are cached by a hash of the image, so the same photo always returns the same answer
 //   - the user confirms who cooked it, the one thing a camera can't see, and the app remembers it per dish
 import { DISHES, DISH } from './nutrition.js';
+import { requireAdult } from './aigate.js'; // Gemini terms: adults only (owner, 9 Dec 2026)
 
 export const PHOTO_CONFIG = {
   // Your server route (see tools/food-vision-server.mjs). Keep the AI key on the server, never in the app.
@@ -124,6 +125,7 @@ async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeo
  * onRefined(result): called later, only if the fast answer was unsure and the double-check came back.
  */
 export async function recognise(file, ctx = {}, onRefined = null) {
+  requireAdult(); // under 18 or age unknown: stop before anything is read or sent
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl, hash, quality } = await prepareImage(file);
   const key = hash + '|' + (ctx.hint || '');
@@ -166,6 +168,7 @@ export function imageQuality(pixels, w, h) {
 /** Words the app's own parser didn't catch ("kadhi chawal ki plate") → dishes from the catalogue, via the server. */
 /** Read one item's calories off a photo of a menu board: { kcal, name } (kcal null when none is printed). */
 export async function readMenuKcal(file, item) {
+  requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl } = await prepareImage(file);
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, item });
@@ -173,6 +176,7 @@ export async function readMenuKcal(file, item) {
 }
 /** A whole menu off a photo: { place, items: [{ name, price, kcal, section }] } (kcal only where printed). */
 export async function readFullMenu(file) {
+  requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl } = await prepareImage(file, 1600); // menu text needs more pixels than a plate
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, all: true });
@@ -180,12 +184,14 @@ export async function readFullMenu(file) {
 }
 /** The numbers on a nutrition label photo (tools/food-vision-server.mjs /food-label). */
 export async function readLabel(file) {
+  requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl } = await prepareImage(file);
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-label'), { image: dataUrl });
   return r.json();
 }
 export async function askText(text) {
+  requireAdult();
   if (!PHOTO_CONFIG.endpoint || !text.trim()) return [];
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-text'), { text });
   return consensus((await r.json()).samples).items.filter(i => i.dish);

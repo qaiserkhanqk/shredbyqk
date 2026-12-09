@@ -118,7 +118,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { applyShared, menuDecisions, initFood, renderFood, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, saveWeighIn, weighInToday } from './food.js';
+import { applyShared, menuDecisions, initFood, renderFood, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -158,6 +158,7 @@ let skinUI = null;
 const skinMod = () => (skinUI ||= import('./skin-ui.js').then(m => { m.initSkin(skinOpts()); return m; }));
 import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
+import { setAgeSource } from './aigate.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -165,6 +166,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 // 2026-12-03). The web version keeps pinch-zoom for people who need it.
 try { if (window.Capacitor?.isNativePlatform?.()) document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'); } catch { /* no native bridge */ }
 let S = store.load();
+setAgeSource(() => S.profile); // js/aigate.js: AI-server features (Gemini) are for 18 and over
 let pickingWeek = false; // the number chips under "This week" are open (declared early: renderLifeCards runs at boot)
 // Declared early: renderLifeCards runs at boot and reaches guideCard(), which reads GUIDE.
 /** Muhammad's first-day guide: three short steps on the Today screen, shown once to someone who has just signed up. */
@@ -760,6 +762,7 @@ function renderBloodDue() {
 }
 function renderToday() {
   try { meInitial(); } catch {}
+  try { applyPhotoGate(); } catch {} // Snap meal: adults only (js/aigate.js); re-checked so an 18th birthday unlocks it
   try { renderBloodDue(); } catch (e) { console.warn('blood due', e); }
   try { renderPostureCard(); } catch (e) { console.warn('posture card', e); }
   renderScores($('#scoreCard'), S);
@@ -5077,7 +5080,7 @@ $('#aboutYou').onclick = e => {
 };
 /** Applies the answers when they tap Next. Returns where to go, or null if they skipped or left a question open. */
 function applyAbout() {
-  const yrs = Math.round(+$('#aboutYears')?.value); if (yrs >= 13 && yrs <= 99) { about.years = yrs; S.profile.age = yrs; $('#pAge') && ($('#pAge').value = yrs); persist(); }
+  const yrs = Math.round(+$('#aboutYears')?.value); if (yrs >= 13 && yrs <= 99) { about.years = yrs; if (S.profile.age !== yrs) S.profile.ageSetAt = Date.now(); S.profile.age = yrs; $('#pAge') && ($('#pAge').value = yrs); persist(); }
   about.age = ageBandOf(about.years);
   if (S.profile.aboutDone || !about.gender) return null;
   const a = { gender: about.gender, age: about.age, periods: about.periods, notNow: about.notNow };
@@ -5386,7 +5389,7 @@ function WDAY_(d) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d];
 function bindPersonal() {
   const p = S.profile, P = (S.prefs ||= {});
   $('#pAge').value = p.age || ''; $('#pExp').value = p.experience || '';
-  $('#pAge').onchange = e => { const v = +e.target.value; p.age = v >= 12 && v <= 99 ? v : undefined; persist(); renderToday(); renderPrograms(); };
+  $('#pAge').onchange = e => { const v = +e.target.value; p.age = v >= 12 && v <= 99 ? v : undefined; p.ageSetAt = p.age ? Date.now() : undefined; /* counted forward from here (js/aigate.js) */ persist(); renderToday(); renderPrograms(); applyPhotoGate(); };
   $('#pExp').onchange = e => { p.experience = e.target.value || undefined; persist(); renderToday(); };
   const chips = () => {
     $('#eqChips').innerHTML = personal.EQUIP.map(e => `<button type="button" class="mchip ${(p.equip || []).includes(e.key) ? 'on' : ''}" data-eq="${e.key}" aria-pressed="${(p.equip || []).includes(e.key)}">${esc(e.label)}</button>`).join('');

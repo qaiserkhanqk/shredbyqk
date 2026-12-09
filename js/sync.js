@@ -10,6 +10,7 @@ import { careSummary } from './dash.js';
 import { weekScore, weekStart, weekKey } from './leaderboard.js';
 import { allWeights, daysToCheckin, checkinDue } from './adapt.js';
 import { notifyLevel, sleepBaseline } from './signals.js';
+import { ageNow } from './aigate.js';
 import { allScores, scoreSummary } from './scores.js';
 import { forSync as habitsForSync } from './habits.js';
 import { forSync as painForSync } from './jointflag.js';
@@ -213,7 +214,7 @@ export async function pushAll(cloud, S, mark = {}) {
     subs.forEach(m => { m.sent = true; });
   } catch (e) { console.warn('menu sync skipped:', e.message); }
   // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
-  try { await cloud.updateMe({ age: syncAge(S.profile?.age) }); } catch (e) { console.warn('age sync skipped:', e.message); }
+  try { await cloud.updateMe({ age: syncAge(ageNow(S.profile)) }) /* counted forward from when it was entered (js/aigate.js) */; } catch (e) { console.warn('age sync skipped:', e.message); }
   await cloud.updateMe({
     ...(food ? { food_week: food } : {}),
     name: S.profile?.name || null, goal: S.profile?.goal || null, sex: S.profile?.sex || null, area: S.profile?.area || null, weekly_goal: S.profile?.weeklyGoal || null,
