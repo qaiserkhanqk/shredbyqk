@@ -26,6 +26,8 @@ import { t as tr, setLang, getLang, translate } from './food-ur.js';
 import { readSignals, engagement, cycle, cycleTag, notifyLevel } from './signals.js';
 import * as LNX from './localnotify.js';
 import * as WK from './foodweek.js';
+import { healthWeighIn } from './healthsync.js';
+import { saveTypedWeight } from './health-ui.js';
 import { allWeights, checkinDue, nextCheckinAt, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
 import { makePlan, refuseFrom, familyOf, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor } from './dietplan.js';
 import * as OUT from './eatout.js';
@@ -259,6 +261,8 @@ export function initFood(c) {
   $('#foodTags') && ($('#foodTags').onclick = onTagsClick);
   $('#foodWeek').onclick = onWeekClick;
   $('#foodWeight').onclick = onWeightClick;
+  // Scale weigh-ins that just came in from Apple Health (js/health-ui.js): redraw the weight card and its check-in.
+  globalThis.addEventListener?.('shred:weights', () => { decision = null; try { renderWeight(); } catch (e) { console.warn('weight redraw', e); } });
   $('#foodWeight').addEventListener('change', e => { if (e.target.id !== 'wkNoteText') return; NOTE.setText(adaptState(), e.target.value); decision = null; ctx.persist(); renderWeight(); });
   setInterval(checkinNotice, 30 * 60e3); setTimeout(checkinNotice, 2000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkinNotice(); });
   // Opening the app (start, or coming back to it) catches up on meal reminders missed while it was closed.
@@ -1839,18 +1843,26 @@ function renderWeight() {
   const recentW = ws.slice(-7).reverse();
   box.innerHTML = `<div class="card-head"><b>${tr('Your weight')}</b>${last ? `<span class="data">${last.kg} kg${trendNow != null ? ` <span class="muted">· trend ${trendNow}</span>` : ''}</span>` : ''}</div>
     ${ci}
+    ${hkWeighHTML(ws)}
     ${weekNoteHTML(due)}
     ${decision && decision.kind !== 'weigh' ? '' : burnHTML()}
     ${ser.pts.length > 1 ? `<div class="seg wrange" role="group" aria-label="Range">${RANGES.map(r => `<button type="button" data-range="${r.id}" class="${r.id === wRange ? 'on' : ''}" aria-pressed="${r.id === wRange}">${r.label}</button>`).join('')}</div>
       ${chartSVG(ser)}
       <p class="muted small" style="margin:0">${ser.change != null ? `${fmtKg(ser.change)} in ${ser.days} days` : ''}${ser.sinceStart != null && wRange !== 'all' ? ` · ${fmtKg(ser.sinceStart)} since you started (${new Date(ser.startAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })})` : ''}</p>`
       : ws.length ? '<p class="muted small" style="margin:0">Your graph starts with your second weigh-in.</p>' : ''}
-    ${recentW.length > 1 ? `<details class="fold"><summary class="small">Recent weigh-ins, with the trend</summary><div class="list">${recentW.map(w => { const tw = FP.trendAt(ws, w.at); return `<div class="row small"><span>${new Date(w.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="data">Scale ${w.kg}${tw != null ? ` · trend ${tw}` : ''}${cycleTag(ctx.S, w.at) ? ' <span class="ftag">before period</span>' : ''}</span></div>`; }).join('')}</div>
+    ${recentW.length > 1 ? `<details class="fold"><summary class="small">Recent weigh-ins, with the trend</summary><div class="list">${recentW.map(w => { const tw = FP.trendAt(ws, w.at); return `<div class="row small"><span>${new Date(w.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="data">Scale ${w.kg}${tw != null ? ` · trend ${tw}` : ''}${w.src === 'health' ? ' <span class="ftag">Apple Health</span>' : ''}${cycleTag(ctx.S, w.at) ? ' <span class="ftag">before period</span>' : ''}</span></div>`; }).join('')}</div>
       <p class="muted small" style="margin:4px 0 0">The trend is the average of the last 7 days. One high morning (salt, water, a late dinner) barely moves it.</p></details>` : ''}
     <div class="weigh"><label class="field">Weigh-in (${ctx.S.profile.unit === 'lb' ? 'lb' : 'kg'})<input id="wkKg" type="number" inputmode="decimal" step="0.1" placeholder="${last ? last.kg : 'e.g. 72.5'}"></label><button type="button" class="ghost" id="wkSave">Save</button></div>
     <p class="muted small" style="margin:0">${due ? '' : `Next check-in ${A.checkinDow != null ? `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][A.checkinDow]}, ` : ''}in ${daysToCheckin(ws, A)} day${daysToCheckin(ws, A) === 1 ? '' : 's'} (<button type="button" class="linkbtn" id="wkDay">${A.checkinDow != null ? 'change day' : 'pick a day'}</button>). `}Step goal: <b>${fmt(stepGoal(A, avgStepsNow()))}</b> a day${t?.adjust ? ` · calories ${t.adjust > 0 ? '+' : '−'}${Math.abs(t.adjust)} from your check-ins` : ''}.
       <button type="button" class="linkbtn" id="wkCal">Add check-in reminders to my calendar</button></p>
     ${cycleHTML()}`;
+}
+// The newest weigh-in came from a smart scale through Apple Health (js/healthsync.js): say so, and let them change it.
+let fixHk = null;
+function hkWeighHTML(ws) {
+  const hw = healthWeighIn(ws); if (!hw) return '';
+  const when = new Date(hw.at).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  return `<p class="small" style="margin:0" id="wkFromHealth">${hw.kg} kg from Apple Health (${esc(hw.srcName || 'your scale')}), ${esc(when)}${hw.edited ? ', changed by you' : ''}. <button type="button" class="linkbtn" id="wkFix">Change it</button></p>`;
 }
 // A note on this week's check-in (js/weeknote.js): quick reasons and a line of text. Any reason holds the targets.
 function weekNoteHTML(due) {
@@ -1880,13 +1892,17 @@ function onWeightClick(e) {
   if (wn) { NOTE.toggleReason(adaptState(), wn.dataset.wnote); decision = null; ctx.persist(); return renderWeight(); }
   const r = e.target.closest('[data-range]'); if (r) { wRange = r.dataset.range; return renderWeight(); }
   const bd = e.target.closest('[data-bigday]'); if (bd) return addBigDay(+bd.dataset.bigday);
+  if (e.target.closest('#wkFix')) { const hw = healthWeighIn(allWeights(ctx.S)); if (!hw) return; fixHk = hw.hk; const lb = ctx.S.profile.unit === 'lb'; $('#wkKg').value = lb ? Math.round(hw.kg * 2.2046 * 10) / 10 : hw.kg; $('#wkKg').focus(); return; }
   if (e.target.closest('#wkSave')) {
     const lb = ctx.S.profile.unit === 'lb', raw = +$('#wkKg').value, kg = Math.round((lb ? raw / 2.2046 : raw) * 10) / 10;
     if (!(kg > 25 && kg < 350)) return ctx.toast(`Enter your weight in ${lb ? 'lb' : 'kg'}`);
     // A big jump from the last two weeks is usually a typo (or lb typed as kg): check before it moves the targets.
     const recent = allWeights(ctx.S).filter(w => w.at > Date.now() - 14 * 864e5).slice(-3), ref = recent.length ? recent.reduce((a, w) => a + w.kg, 0) / recent.length : null;
     if (ref && Math.abs(kg - ref) / ref > 0.05 && typeof confirm === 'function' && !confirm(`${kg} kg is ${Math.abs(Math.round((kg - ref) * 10) / 10)} kg ${kg > ref ? 'more' : 'less'} than your recent weigh-ins. Save it anyway?`)) return;
-    F().weights.push({ at: Date.now(), kg }); ctx.S.profile.weightKg = kg; $('#tWeight').value = kg;
+    const fixing = fixHk != null && F().weights.find(w => w.hk === fixHk); fixHk = null;
+    if (fixing) { fixing.kg = kg; fixing.edited = true; } // a scale weigh-in corrected by hand: changed here only (it stays as it was in Apple Health)
+    else { const at = Date.now(); F().weights.push({ at, kg }); saveTypedWeight(kg, at).catch(() => {}); } // to Apple Health too, when weight is turned on there
+    ctx.S.profile.weightKg = allWeights(ctx.S).pop()?.kg ?? kg; $('#tWeight').value = ctx.S.profile.weightKg;
     decision = checkinDue(allWeights(ctx.S), adaptState()) ? currentDecision() : null;
     ctx.persist(); ctx.toast('Weight saved'); return renderFood();
   }

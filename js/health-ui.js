@@ -4,6 +4,7 @@
 import { TODAY_TYPES, TYPES, canReadHealth, platform, storeName, typesFor, typeStatus, STATUS_LABEL, statusHelp, askHealth, syncHealth, healthSignals, WORKOUT_TYPES, askSaveWorkouts, OUTSIDE_TYPES, readOutsideWorkouts } from './health.js';
 import { normalise as outsideNormalise } from './outside.js';
 import { dayKey } from './load.js';
+import * as HS from './healthsync.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let ctx = null, busy = false;
@@ -18,7 +19,7 @@ export async function refreshHealth(force = false) {
   const h = H(); if (!force && h.at && Date.now() - h.at < 15 * 60e3) return;
   const types = typesFor(platform()).filter(t => platform() === 'android' ? true : h.asked[t]);
   const outside = platform() === 'ios' && OUTSIDE_TYPES.every(t => h.asked[t]);
-  if (!types.length && !outside) return; // nothing asked for yet: wait for the person to press Connect
+  if (!types.length && !outside && !h.weight?.on) { queueFoodSync(0); return; } // nothing asked for yet: wait for the person to press Connect
   busy = true;
   try {
     if (types.length) { const r = await syncHealth(h.data, { types, today: dayKey(Date.now()) }); Object.assign(h, { data: r.health, status: r.status }); }
@@ -26,7 +27,9 @@ export async function refreshHealth(force = false) {
     // Outside workouts (cricket, football, runs...) from other apps and watches, last 14 days. A failed read keeps
     // the last list; workouts this app saved are dropped (js/outside.js).
     if (outside) { const raw = await readOutsideWorkouts(14); if (raw) ctx.S.outside = outsideNormalise(raw, { saved: ctx.S.healthSaved || [] }); }
+    await importScaleWeights();
     ctx.persist(); ctx.onChange?.(); renderHealthCard();
+    queueFoodSync(0);
   } finally { busy = false; }
 }
 
@@ -51,7 +54,67 @@ export function healthCardHTML(S, now = Date.now()) {
   const what = '<p class="muted small" style="margin:0">Resting heart rate and HRV are compared with your own normal (after 14 nights). If they are clearly off, Today says "go lighter" and tells you why. Sleep fills in your hours if you didn\'t type them. Breathing rate is shown only.</p>';
   const btns = p ? `<div class="btn-row"><button type="button" class="ghost" id="healthConnect">${Object.keys(h.asked || {}).length || h.granted?.length ? 'Choose what to share' : `Connect ${storeName(p)}`}</button><button type="button" class="ghost" id="healthSync">Read again</button></div>` : '';
   const err = h.status && h.status !== 'ok' ? `<p class="muted small" style="margin:0" id="healthErr">${esc(h.status === 'unavailable' ? (p === 'android' ? 'This phone needs the Health Connect app from the Play Store.' : 'Apple Health isn\'t available on this device.') : 'Couldn\'t read just now. It tries again next time you open the app.')}</p>` : '';
-  return head + `<div class="stack" style="gap:8px">${rows}${temp}</div>` + what + btns + err;
+  return head + `<div class="stack" style="gap:8px">${rows}${temp}</div>` + what + btns + err + syncHTML(S);
+}
+
+/**
+ * Weight and food in Apple Health (js/healthsync.js): iPhone only, each one asked for only when it is turned on here.
+ * Hidden on the website and on Android.
+ */
+export function syncHTML(S, ios = HS.canSyncHealth()) {
+  if (!ios) return '';
+  const h = S.health || {}, w = h.weight || {}, f = h.food || {};
+  const wNote = w.on ? (w.write === false ? 'On. Reading from your scale; saving your weigh-ins is turned off in Apple Health (Settings → Health → Data Access & Devices → Shred by QK).' : 'On. Weigh-ins from your scale come in by themselves, marked "from Apple Health", and you can change them. Weigh-ins you type are saved to Apple Health.')
+    : 'Weigh-ins from a smart scale fill your weekly check-in by themselves. Weigh-ins you type here are saved to Apple Health.';
+  const fNote = f.on ? (f.write === false ? 'Saving food is turned off in Apple Health (Settings → Health → Data Access & Devices → Shred by QK).' : `On since ${new Date(f.since || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. Each meal's calories, protein, carbs and fat go to Apple Health. Change or delete a meal here and it changes there too.`)
+    : 'Save each meal\'s calories, protein, carbs and fat to Apple Health, from today on.';
+  const row = (id, title, note, on) => `<div class="hrow" data-hsync="${id}"><div><b>${title}</b><span class="muted small" style="display:block">${esc(note)}</span></div><button type="button" class="ghost" data-hsync-toggle="${id}" aria-pressed="${!!on}">${on ? 'Turn off' : 'Turn on'}</button></div>`;
+  return `<span class="eyebrow" style="margin-top:6px">Weight and food</span><div class="stack" style="gap:8px">${row('weight', 'Weight', wNote, w.on)}${row('food', 'Food', fNote, f.on)}</div>`;
+}
+
+/** Scale weigh-ins from Apple Health into the food log's weigh-ins (S.food.weights). */
+async function importScaleWeights() {
+  const h = H(); if (!h.weight?.on || !HS.canSyncHealth()) return 0;
+  const list = await HS.readWeights({ today: dayKey(Date.now()) }); if (!list) return 0;
+  const f = (ctx.S.food ||= {}), ws = (f.weights ||= []), added = HS.importWeights(ws, list, (h.weight.seen ||= []));
+  if (added.length) {
+    const last = ws[ws.length - 1]; if (last?.kg) (ctx.S.profile ||= {}).weightKg = last.kg;
+    globalThis.dispatchEvent?.(new CustomEvent('shred:weights'));
+  }
+  return added.length;
+}
+
+/** A weigh-in typed in the app: save it to Apple Health when weight is on (Apple refuses if writing isn't allowed). */
+export async function saveTypedWeight(kg, at = Date.now()) {
+  if (!ctx || !H().weight?.on) return false;
+  return HS.saveWeight(kg, at);
+}
+
+/** Food to Apple Health, a moment after the log changes (called from persist; cheap when food saving is off). */
+let foodT = 0, foodBusy = false;
+export function queueFoodSync(ms = 1500) {
+  if (!ctx || !H().food?.on || !HS.canSyncHealth()) return;
+  clearTimeout(foodT);
+  foodT = setTimeout(async () => {
+    if (foodBusy) return queueFoodSync(ms || 1500);
+    foodBusy = true;
+    try { const r = await HS.syncFood(ctx.S.food?.log || [], H().food); if (r.saved || r.removed) ctx.persist(); if (r.status === 'permission') { H().food.write = false; renderHealthCard(); } }
+    finally { foodBusy = false; }
+  }, ms);
+}
+
+async function toggleSync(id) {
+  const h = H(), cur = h[id] || {};
+  if (cur.on) { h[id] = { ...cur, on: false }; ctx.persist(); renderHealthCard(); ctx.toast?.(id === 'food' ? 'Food is no longer saved to Apple Health. What is there already stays; delete it in the Health app if you want.' : 'Weight is no longer read from or saved to Apple Health.'); return; }
+  const r = id === 'food' ? await HS.askFood() : await HS.askWeight();
+  if (!r.ok) { ctx.toast?.('Apple Health didn\'t open. Try again in a moment.'); return; }
+  const types = id === 'food' ? HS.FOOD_TYPES : [HS.WEIGHT_TYPE], st = await HS.writeStatus(types);
+  const write = Object.keys(st).length ? types.some(t => st[t] === 'authorized') : null;
+  if (id === 'food') h.food = { ...cur, on: true, since: new Date(new Date().setHours(0, 0, 0, 0)).getTime(), synced: cur.synced || {}, write };
+  else { h.weight = { ...cur, on: true, write, seen: cur.seen || [] }; h.asked[HS.WEIGHT_TYPE] = true; }
+  ctx.persist(); renderHealthCard();
+  if (id === 'weight') { if (await importScaleWeights()) ctx.persist(); }
+  else queueFoodSync(0);
 }
 export function renderHealthCard() {
   const el = globalThis.document?.getElementById('healthBody'); if (!el || !ctx) return;
@@ -107,7 +170,8 @@ export function initHealthUI(c) {
     if (e.target.closest?.('#healthConnect')) { connect(); return; }
     if (e.target.closest?.('#healthNudgeGo')) { connect().then(renderHealthNudge); return; }
     if (e.target.closest?.('#healthNudgeOff')) { (ctx.S.prog ||= {}).healthNudgeOff = true; ctx.persist(); renderHealthNudge(); return; }
-    if (e.target.closest?.('#healthSync')) { refreshHealth(true); }
+    if (e.target.closest?.('#healthSync')) { refreshHealth(true); return; }
+    const ts = e.target.closest?.('[data-hsync-toggle]'); if (ts) toggleSync(ts.dataset.hsyncToggle);
   });
   doc?.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') refreshHealth(); });
   refreshHealth();
