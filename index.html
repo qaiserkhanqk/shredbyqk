@@ -397,6 +397,26 @@
     <div class="card stack" id="skPhotos"></div>
     <div class="card stack" id="skDoctor"></div>
   </section>
+  <section class="screen" id="skincheck">
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
+    <div class="page-head"><div><span class="eyebrow">Skin check</span><h1 class="display h1">What the camera sees</h1></div></div>
+    <div class="card stack" id="scIntro"></div>
+    <div class="card stack" id="scCam" hidden>
+      <div class="sc-cam"><video id="scVideo" playsinline muted></video><div class="sc-oval" aria-hidden="true"></div></div>
+      <p class="small" id="scCamMsg" role="status" aria-live="polite" style="margin:0"></p>
+      <ul class="sc-checks" id="scChecks"></ul>
+      <p class="muted small" id="scCamTip" style="margin:0"></p>
+      <label class="check small"><input type="checkbox" id="scAuto"> Take the photo by itself when ready</label>
+      <div class="btn-row"><button type="button" class="ghost" data-sc="stop">Cancel</button><button type="button" class="cta" id="scSnap" data-sc="snap" disabled>Take photo</button></div>
+    </div>
+    <div class="card stack" id="scResult" hidden></div>
+    <div class="card stack" id="scType"></div>
+    <div class="card stack" id="scRecs"></div>
+    <div class="card stack" id="scPatterns"></div>
+    <div class="card stack" id="scWorry"></div>
+    <div class="card stack" id="scIngr"></div>
+    <div class="card stack" id="scHistory"></div>
+  </section>
   <section class="screen" id="longevity">
     <div class="page-head"><div><span class="eyebrow">Longevity</span><h1 class="display h1">Fit for the long run</h1></div></div>
     <div class="lg-tools" role="group" aria-label="Longevity tools">
@@ -404,6 +424,7 @@
       <button type="button" class="quick-btn" data-go="vitals">Heart and breathing</button>
       <button type="button" class="quick-btn" data-go="skin">Skin</button>
     </div>
+    <button type="button" class="card stack lg-skincheck" data-go="skincheck" id="lgSkinCheck"><span class="eyebrow">New · on this phone</span><b>Skin check</b><span class="muted small">A guided selfie that maps your face and shows what the camera can see, your skin type, and ingredient suggestions with their evidence.</span></button>
     <div class="card stack" id="lgScore"></div>
     <div class="card stack" id="lgTests"></div>
     <div class="card stack" id="lgBloods"></div>

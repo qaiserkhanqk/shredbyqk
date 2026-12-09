@@ -2170,3 +2170,21 @@ body::before { background: transparent; }
   .feel { grid-template-columns: 1fr; }
   .weigh, .grid2, .grid3 { grid-template-columns: 1fr; }
 }
+/* Skin check (js/skincheck-ui.js) and shared beauty evidence cards (js/beauty/evidence.js). */
+.lg-skincheck { text-align: left; width: 100%; cursor: pointer; margin: 0 0 14px; }
+.sc-cam { position: relative; border-radius: var(--r-md); overflow: hidden; background: #000; aspect-ratio: 3 / 4; }
+.sc-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sc-cam video.mirror { transform: scaleX(-1); }
+.sc-oval { position: absolute; left: 50%; top: 48%; width: 62%; height: 70%; transform: translate(-50%, -50%); border: 2px dashed rgba(255,255,255,.8); border-radius: 50%; pointer-events: none; }
+.sc-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sc-checks .ok { color: var(--good); } .sc-checks .hot { color: var(--warn); }
+.sc-map canvas { width: 100%; max-width: 360px; border-radius: var(--r-md); display: block; margin: 0 auto; touch-action: manipulation; }
+.sc-q { border: 0; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
+#skincheck .chip { border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 8px 12px; min-height: 40px; font: 600 .8rem var(--f-body); cursor: pointer; }
+#skincheck .chip.on { background: rgba(var(--glow-rgb), .22); border-color: rgba(var(--glow-rgb), .7); }
+#skincheck textarea { width: 100%; box-sizing: border-box; }
+.ev-card { border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.ev-level { font: 600 .68rem var(--f-body); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+.ev-strong { color: var(--good); } .ev-moderate, .ev-guidance { color: var(--z1, var(--text)); } .ev-limited, .ev-none { color: var(--warn); }
+.ev-sponsored { border: 1px dashed var(--line); border-radius: var(--r-md); padding: 8px 12px; }
+.sc-flag-hot { border-color: var(--warn); }

@@ -156,6 +156,8 @@ const longevityMod = () => (longevityUI ||= import('./longevity-ui.js').then(m =
 import * as scen from './scenarios.js';
 let skinUI = null;
 const skinMod = () => (skinUI ||= import('./skin-ui.js').then(m => { m.initSkin(skinOpts()); return m; }));
+let skinCheckUI = null, skinCheckLoaded = null;
+const skinCheckMod = () => (skinCheckUI ||= import('./skincheck-ui.js').then(m => { m.initSkinCheck({ S, N, persist: () => persist(), toast: m => toast(m), cycleTags: keys => cycleMod().then(c => c.cycleTagsFor(keys)) }); return (skinCheckLoaded = m); }));
 import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
@@ -316,7 +318,7 @@ function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial')
 // Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
 const hubOf = id => ['train', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
   : id === 'cycle' ? 'cycle' // its own tab for women who track periods (QK, 2026-12-06)
-  : ['longevity', 'fitage', 'vitals', 'skin'].includes(id) ? 'longevity'
+  : ['longevity', 'fitage', 'vitals', 'skin', 'skincheck'].includes(id) ? 'longevity'
   : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
 // Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
 let cameFrom = null;
@@ -354,6 +356,8 @@ function tab(id) {
   if (id === 'fitage') renderFitAge();
   if (id === 'longevity') longevityMod().then(m => m.renderLongevity());
   if (id === 'skin') skinMod().then(m => m.renderSkin());
+  if (id !== 'skincheck') skinCheckLoaded?.leaveSkinCheck();
+  if (id === 'skincheck') skinCheckMod().then(m => m.renderSkinCheck());
   if (id === 'combine') renderCombine();
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();

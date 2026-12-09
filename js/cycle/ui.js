@@ -20,6 +20,7 @@ import { periodCheckIn, answerPeriodCheckIn, missedLogQuestion, answerMissedLog,
 import * as PG from './pregnancy.js';
 import { premenstrualPatterns, premenstrualNow, saveQuickLog, dismissPremenstrual, SOURCES as PM_SOURCES } from './premenstrual.js';
 import { askLevel, setAskLevel, ASK_LEVELS } from './asks.js';
+import { skinCycleTags } from './skintags.js';
 import { ZARA_WELCOME } from '../onboarding.js';
 import { midlifeObservations, SOURCES as MIDLIFE_SOURCES, INTRO as MIDLIFE_INTRO } from './midlife.js';
 import { doctorCard, hideDoctorChecks, overdueNextStep, TITLE as DOCTOR_TITLE, SOURCES as DOCTOR_SOURCES } from './doctorchecks.js';
@@ -127,6 +128,12 @@ export async function energyAnswer(action, value) {
   } catch { return false; }
 }
 export { lighterToday }; // moved to energy.js; kept here for older callers
+/** For the skin check's patterns: cycle labels for these dates ('period' | 'premenstrual' | 'other'), or null when
+ *  cycle tracking is off, she has not consented, or the store can't be opened. Labels only; nothing is stored. */
+export async function cycleTagsFor(keys) {
+  if (!flags().cycleTracking) return null;
+  try { await ensureRepo(); if (!repo) return null; const s = repo.read(); if (!M.hasConsent(s)) return null; return skinCycleTags(s, keys); } catch { return null; }
+}
 
 export async function renderCycle() {
   if (!root) return;
