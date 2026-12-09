@@ -4,6 +4,7 @@ import { liftClass, e1rm } from './progression.js';
 import { alternatives } from './refresh.js';
 import { dayMinutes } from './warmup.js';
 import { setupEquip } from './setups.js';
+import { HARDER } from './reprange.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const primary = (lib, id) => lib[id]?.muscles?.[0] || 'Other';
@@ -346,9 +347,11 @@ export function bwTarget(sessions = [], id, scheme, { now = Date.now() } = {}) {
   }
   const reps = Math.min(...day.map(s => s.reps || 0)); if (!reps) return null;
   const top = Math.max(scheme.hi || reps, reps);
-  if (reps >= 25) return { reps: 25, line: `${n} × 25, 3 seconds down`, why: '25+ reps a set: time to make each rep harder. Lower for 3 seconds and pause at the bottom.' };
+  // 20+ on every set: a harder version is the better next step than ever more reps (QK, 2026-12-09).
+  const harder = reps >= 20 && HARDER[id] ? ` Ready for a harder version: ${HARDER[id]}. Swap it in when you like.` : '';
+  if (reps >= 25) return { reps: 25, line: `${n} × 25, 3 seconds down`, why: '25+ reps a set: time to make each rep harder. Lower for 3 seconds and pause at the bottom.' + harder, harder: !!harder };
   const target = reps >= (scheme.hi || reps) ? Math.min(25, reps + 2) : scheme.hi || reps;
-  return { reps: target, line: `${n} × ${target}`, why: reps >= (scheme.hi || reps) ? `Last time you got ${reps} on every set. 2 more today.` : `Aim for ${target} on every set.` };
+  return { reps: target, line: `${n} × ${target}`, why: (reps >= (scheme.hi || reps) ? `Last time you got ${reps} on every set. 2 more today.` : `Aim for ${target} on every set.`) + harder, ...(harder ? { harder: true } : {}) };
 }
 
 // ---------- 16. First time on an exercise: "how many more could you have done?" ----------

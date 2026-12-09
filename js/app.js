@@ -2,6 +2,7 @@ import { listen as listenOnce, listening, stopListening, canListen } from './lis
 import * as store from './store.js';
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
 import * as personal from './personal.js';
+import { fitItem } from './reprange.js';
 import * as WL from './worklog.js';
 import * as JF from './jointflag.js';
 import * as SU from './setups.js';
@@ -78,7 +79,7 @@ import { initCombine, renderCombine, finishCombine, currentFocus, isCombineMode,
 import { analyseBowling, analyseLanding } from './sportsbio.js';
 import { initAssign } from './assign-ui.js';
 import { Cloud, pushAll, pullMenus } from './sync.js';
-import { PROGRAMS, scheme as progScheme, weeklySets, currentDay, byId as builtinById, GOALS, pickProgram, defaultDays, COLLECTIONS, collectionOf } from './programs.js';
+import { PROGRAMS, scheme as progScheme, weeklySets, currentDay, missedSwap, byId as builtinById, GOALS, pickProgram, defaultDays, COLLECTIONS, collectionOf } from './programs.js';
 import * as builder from './builder.js';
 import * as SS from './supersets.js';
 import * as warm from './warmup.js';
@@ -616,7 +617,15 @@ const withSport = p => {
   const out = sportplay.addSportWork(p, pl, LIB); sportMemo = { p, sport: pl.sport, n: pl.perWeek, out }; return out;
 };
 const activeProgram = () => { const b = baseProgram(); return b ? withSport(daysView(b, S.program.days)) : b; };
-const programDay = () => { const p = activeProgram(); return p ? currentDay(p, S.program) : null; };
+// A missed training day: the more important of the missed session and the next one runs today, the other is left out
+// this week (programs.js missedSwap; QK, 2026-12-09). Only on the weekdays the person chose. "Keep the old order" undoes it.
+const dayWeight = dd => (dd?.items || []).reduce((a, it) => { const c = prog.liftClass(LIB[it[0]]) || ''; return a + (+it[1] || 1) * (c.startsWith('big') ? 3 : c ? 2 : 1); }, 0);
+const programDay = () => {
+  const p = activeProgram(); if (!p) return null;
+  const d = currentDay(p, S.program); if (!d || d.doneToday || d.picked || S.swapOff === todayKey()) return d;
+  const sw = missedSwap(p, S.program, { weekdays: S.plan?.days || [], rank: i => dayWeight(p.plan[i]) });
+  return sw ? { ...d, index: sw.index, day: p.plan[sw.index], swap: sw } : d;
+};
 // Minutes allowed today: a one-off "short on time" cap, else the client's budget for this weekday.
 const capToday = () => { const c = personal.minutesFor(S.plan?.minutes, S.timeCap?.day === new Date().toDateString() ? S.timeCap.mins : null); return personal.ramadanOn(S.profile) ? Math.min(c || personal.RAMADAN.maxMinutes, personal.RAMADAN.maxMinutes) : c; };
 // Rough count of warm-up sets for a day (heavy barbell lifts get about three).
@@ -639,7 +648,7 @@ function dayItemsRaw() {
   const sw = S.todaySwap?.day === todayKey() ? S.todaySwap.map : {};
   items = items.map(it => (sw[it[0]] ? [sw[it[0]], ...it.slice(1)] : it));
   let rescue = null;
-  if (!d.doneToday && S.rescueOff !== todayKey() && p.plan.length > 1) {
+  if (!d.doneToday && !d.swap && S.rescueOff !== todayKey() && p.plan.length > 1) {
     const b = personal.behind((S.program.log || []).slice(S.program.restartAt || 0), { perWeek: p.days, weekdays: S.plan?.days || [], since: S.program.daysSince || S.program.start });
     if (b) {
       const ni = (d.index + 1) % p.plan.length, nextItems = personal.personalDay(p.plan[ni].items, LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) }).items;
@@ -647,6 +656,9 @@ function dayItemsRaw() {
       if (r.added.length) { items = r.items; rescue = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added }; }
     }
   }
+  // Bodyweight and low-load exercises never keep a heavy range (a swap can put a glute bridge in a hip thrust's 6-rep
+  // slot): they get bodyweight reps (js/reprange.js; QK, 2026-12-09).
+  items = items.map(it => fitItem(it, LIB));
   personalNote = { swaps: [...pd.swaps, ...Object.entries(sw).map(([from, to]) => ({ from, to, why: 'busy' }))], rescue, vol };
   rawMemo = { key, items, note: personalNote };
   return items;
@@ -1609,10 +1621,13 @@ $('#flipCam').onclick = () => { const m = live?.mode || 'form'; live && (live.do
 // A form check started from today's workout returns to that workout, not Home.
 let camFromWork = false;
 $('#doneBtn').onclick = () => {
-  const back = camFromWork && wl && !wl.done && wl.day === todayKey(); camFromWork = false;
+  // Set done never leaves training (QK, 2026-12-09: "ticking done set takes me to Home"): back to the open workout,
+  // else the Training screen underneath.
+  const back = wl && !wl.done && wl.day === todayKey() && (camFromWork || $('#workout').classList.contains('on')); camFromWork = false;
   stopRest(); $('#summary').hidden = true;
   if (back) { tab('workout'); return renderWorkLog(); }
-  flow = null; keepAwake(false); tab('today');
+  flow = null; keepAwake(false);
+  const under = $('.screen.on')?.id; tab(under && under !== 'workout' && hubOf(under) === 'train' ? under : 'train'); renderToday();
 };
 // After a camera set the phone is already placed, so the next set starts straight away.
 $('#nextSet').onclick = () => { if (flow) return nextInFlow(); stopRest(); $('#summary').hidden = true; if (lastSource === 'camera' && curEx()) startLive({ mode: 'form', source: 'camera' }); else openSetup(exKey); };
@@ -3076,7 +3091,8 @@ function programScheme(k) {
 function logProgramDay(k) {
   const d = programDay(); if (!d || d.doneToday || !(dayItems() || []).some(x => x[0] === k)) return;
   const r = personalNote.rescue;
-  (S.program.log ||= []).push({ day: d.index, at: Date.now(), ...(r ? { merged: r.next } : {}) }); persist();
+  const drop = d.swap && d.swap.index === d.swap.missedIndex ? d.swap.dropped : null; // the next session was left out
+  (S.program.log ||= []).push({ day: d.index, at: Date.now(), ...(r ? { merged: r.next } : {}), ...(drop != null ? { dropped: drop } : {}) }); persist();
 }
 // Train tab, program first: your program (or the pick), then every program grouped by goal.
 let collFilter = 'all';
@@ -3099,10 +3115,21 @@ function weekDone() {
 /** Muscle recovery 0–1 from logged sets plus outside workouts read from Apple Health (js/outside.js). */
 const recoveryNow = (sessions = S.sessions) => HIST.recovery(sessions, LIB, Date.now(), OW.recoveryLoad(S.outside));
 const trainWeekdays = p => S.plan?.days?.length ? S.plan.days : freq.usualDays(S.program?.log || [], p?.days || 3);
-let tcalCells = [], tcalBack = 13, tcalKeep = null, cpState = null, tdayKey = null;
+// The strip runs in whole Monday-to-Sunday weeks (QK, 2026-12-09: "previous week shown ending on Monday"): it used to
+// start 13 days back and centre today, so a "week" on screen ran from any weekday. Now: last week, this week and next
+// week, Monday first, opening on this week's Monday; earlier weeks load two at a time.
+const sinceMon = () => (new Date().getDay() + 6) % 7;
+let tcalCells = [], tcalBack = null, tcalKeep = null, cpState = null, tdayKey = null;
+/** The session after today's when it isn't just the next one: today's merged in the next (rescue) or one was left out. */
+function afterToday(p, d) {
+  if (!p || !d) return null;
+  const last = (S.program?.log || []).slice(-1)[0];
+  if (d.doneToday) return last && (last.dropped ?? last.merged) != null ? (last.dropped ?? last.merged) + 1 : null;
+  return d.swap && d.swap.index === d.swap.missedIndex ? d.swap.dropped + 1 : null;
+}
 function trainStrip() {
   const p = activeProgram(), d = p ? programDay() : null, real = (S.sessions || []).filter(s => !s.demo);
-  return HIST.dayStrip({ plan: p?.plan || [], log: S.program?.log || [], sessions: real, weekdays: p ? trainWeekdays(p) : (S.plan?.days || []), start: S.program?.start || 0, nextIndex: d?.index || 0, doneToday: !!d?.doneToday, back: tcalBack });
+  return HIST.dayStrip({ plan: p?.plan || [], log: S.program?.log || [], sessions: real, weekdays: p ? trainWeekdays(p) : (S.plan?.days || []), start: S.program?.start || 0, nextIndex: d?.index || 0, doneToday: !!d?.doneToday, after: afterToday(p, d), back: tcalBack ??= sinceMon() + 7, ahead: 13 - sinceMon() });
 }
 const tcalDate = (t, opt = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('en-GB', opt);
 function renderTrainCal() {
@@ -3115,7 +3142,7 @@ function renderTrainCal() {
     const out = c.n <= 0 && c.state !== 'done' ? OW.onDay(S.outside, c.key)[0] : null; // an outside workout (Apple Health) on a day with no session
     const lab = out ? out.label.split(/[ /(]/)[0] : c.state === 'rest' ? 'Rest' : HIST.splitShort(c.split || (c.state === 'done' ? pastSplit(c.key) : '')) || (c.state === 'done' ? 'Trained' : '');
     const label = `${c.n === 0 ? 'Today, ' : c.n === -1 ? 'Yesterday, ' : c.n === 1 ? 'Tomorrow, ' : ''}${tcalDate(c.at, { weekday: 'long', day: 'numeric', month: 'long' })}: ${c.split ? c.split + ', ' : ''}${word[c.state]}${out ? `, ${out.label} from Apple Health` : ''}`;
-    return `<button type="button" class="tcal-d ${c.state}${out ? ' out' : ''}${c.n === 0 ? ' now' : ''}${(tdayKey ? c.key === tdayKey : c.n === 0) ? ' sel' : ''}${c.n > 0 ? ' fut' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''}>
+    return `<button type="button" class="tcal-d ${c.state}${c.weekday === 1 ? ' mon' : ''}${out ? ' out' : ''}${c.n === 0 ? ' now' : ''}${(tdayKey ? c.key === tdayKey : c.n === 0) ? ' sel' : ''}${c.n > 0 ? ' fut' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''}>
       <span class="tcal-w">${c.n === 0 ? 'Today' : tcalDate(c.at, { weekday: 'short' })}</span><b class="tcal-n num">${c.date}</b><span class="tcal-s">${esc(lab)}</span><i class="tcal-m" aria-hidden="true">${c.state === 'done' ? '✓' : ''}</i></button>`;
   }).join('');
   const mon = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -3124,7 +3151,11 @@ function renderTrainCal() {
     <p class="muted small tcal-key"><span class="tcal-k done">✓ trained</span><span class="tcal-k missed">planned, not logged</span><span>dashed: coming up</span></p>`;
   const strip = box.querySelector('.tcal-strip'), sel = strip.querySelector('.sel');
   if (tcalKeep != null) { strip.scrollLeft = strip.scrollWidth - tcalKeep; tcalKeep = null; } // after loading earlier weeks: stay on the same day
-  else if (sel && strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
+  else if (sel && strip.clientWidth) {
+    // Open on the selected day's week, Monday at the left edge.
+    const i = tcalCells.findIndex(c => c.key === (tdayKey || tcalCells.find(x => x.n === 0)?.key)), m = strip.children[Math.max(0, i - (tcalCells[i]?.weekday + 6) % 7)];
+    strip.scrollLeft = 0; strip.scrollLeft = Math.max(0, (m || sel).getBoundingClientRect().left - strip.getBoundingClientRect().left - 2);
+  }
   // Swiping to the start loads two more weeks (up to about a year); the month calendar reaches any day.
   strip.addEventListener('scroll', () => { if (!strip.isConnected || strip.scrollLeft > 8 || tcalBack >= 371) return; tcalKeep = strip.scrollWidth - strip.scrollLeft; tcalBack += 14; renderTrainCal(); }, { passive: true });
   if (tdayKey) renderTrainDay(); // keep the open day's panel up to date
@@ -5446,6 +5477,11 @@ function renderPersonalNotes() {
   setTimeout(oneNotice);
   const r = personalNote.rescue, box = $('#rescueNews');
   box.hidden = !r;
+  const mv = !r && programDay()?.swap, pl = activeProgram()?.plan;
+  if (mv && pl) {
+    box.hidden = false;
+    box.innerHTML = `<b>Missed ${WDAY_(mv.missedDays[mv.missedDays.length - 1])}? Your week moved.</b><p class="muted small">Today: ${esc(pl[mv.index].name)}, the more important session. ${esc(pl[mv.dropped].name)} is left out this week, so the rest of your week keeps its days.</p><div class="btn-row"><button class="ghost" type="button" id="swapOff">Keep the old order</button></div>`;
+  }
   if (r) box.innerHTML = `<b>Missed ${r.missedDays.map(d => WDAY_(d)).join(' and ')}? Nothing is lost.</b><p class="muted small">Today also has the main lifts from ${esc(r.nextName)}: ${r.added.map(id => esc(LIB[id]?.name || id)).join(', ')}. One set lighter each, so it still fits.</p><div class="btn-row"><button class="ghost" type="button" id="rescueOff">Just today's session</button></div>`;
   const travelling = S.profile.travel && Date.now() < S.profile.travel.until;
   const sk = SU.setupKey(S.profile), sw = personalNote.swaps, why = { equipment: travelling ? 'your travel kit' : sk !== 'gym' ? `your ${SU.setupLabel(sk).toLowerCase()} setup` : 'your equipment', pain: 'easy on the sore spot', skipped: 'you skipped it twice', busy: 'machine taken' };
@@ -5464,6 +5500,7 @@ function renderPersonalNotes() {
   $('#lightNews').hidden = !lw;
   if (lw) $('#lightNews').innerHTML = `<b>${lw.why === 'fatigue' ? 'A light week might help' : 'Time for a reset'}</b><p class="muted small">${esc(lw.note)}</p><div class="btn-row"><button class="ghost" type="button" data-lw="no">Not now</button><button class="cta" type="button" data-lw="yes">Take a light week</button></div>`;
 }
+document.addEventListener('click', e => { if (e.target.id === 'swapOff') { S.swapOff = todayKey(); persist(); renderToday(); toast('Kept the old order: the missed session is today and the rest follow it.'); } });
 document.addEventListener('click', e => { if (e.target.id === 'rescueOff') { S.rescueOff = todayKey(); persist(); renderToday(); toast('Just today\'s session. The rest of your week stays as planned.'); } });
 
 // Machine taken: an equivalent exercise for today only.
@@ -5825,7 +5862,8 @@ const wlLoggable = k => {
 };
 function wlPlan(k) {
   const cls = prog.liftClass(LIB[k]), r = cls ? rxFor(k) : null, sc = programScheme(k), bw = !cls ? personal.bwTarget(S.sessions, k, sc) : null;
-  return { sets: plannedSets(k), kg: cls ? (r?.kg ?? qlStartKg(k)) : null, reps: sc?.lo ?? r?.reps ?? bw?.reps ?? 8, cls };
+  // Bodyweight: last time's reps move the target up (personal.bwTarget), so it goes first; lifts keep the programme's.
+  return { sets: plannedSets(k), kg: cls ? (r?.kg ?? qlStartKg(k)) : null, reps: cls ? sc?.lo ?? r?.reps ?? 8 : bw?.reps ?? sc?.lo ?? 8, cls };
 }
 const wlFirstTime = k => !!prog.liftClass(LIB[k]) && !S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && new Date(s.at).toDateString() !== todayKey());
 function openWorkLog(ids) {
@@ -6086,7 +6124,7 @@ $('#wlList').addEventListener('click', e => {
   const nt = t.closest('[data-wlnote]'); if (nt) { wl.noteEdit = nt.dataset.wlnote; renderWorkLog(); const i = $(`[data-wlnotein="${nt.dataset.wlnote}"]`); i?.focus(); return; }
   const add = t.closest('[data-wladd]'); if (add) { wl.extra[add.dataset.wladd] = (wl.extra[add.dataset.wladd] || 0) + 1; return renderWorkLog(); }
   const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; camFromWork = true; return startLive({ mode: 'form', source: 'camera' }); }
-  const coach = t.closest('[data-wlcoach]'); if (coach) return openSetup(coach.dataset.wlcoach);
+  const coach = t.closest('[data-wlcoach]'); if (coach) { camFromWork = true; return openSetup(coach.dataset.wlcoach); }
   const sw = t.closest('[data-wlswap]'); if (sw) { exKey = sw.dataset.wlswap; return $('#busyBtn').onclick(); }
   const hist = t.closest('[data-wlhist]'); if (hist) return showExHistory(hist.dataset.wlhist);
 });
@@ -6128,7 +6166,7 @@ $('#wlFinish').onclick = () => {
   if (!done) return toast('Log at least one set first, or go back to Today.');
   clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest();
   if (wl) { wl.done = true; S.wl = wl; persist(); }
-  if (flow) { flow.items = flow.items.filter(k => setsToday(k) > 0); nextInFlow(false, true); } else { tab('today'); renderToday(); }
+  if (flow) { flow.items = flow.items.filter(k => setsToday(k) > 0); nextInFlow(false, true); } else { tab('train'); renderToday(); }
 };
 
 document.addEventListener('click', e => { if (e.target.id === 'planAllBtn') { planAll = true; renderToday(); } });

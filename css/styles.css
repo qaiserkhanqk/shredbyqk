@@ -1951,11 +1951,13 @@ body::before { background: transparent; }
 .tcal { display: grid; gap: 6px; margin-bottom: 12px; }
 .tcal-strip { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 4px; scrollbar-width: none; }
 .tcal-strip::-webkit-scrollbar { display: none; }
-.tcal-d { flex: 0 0 52px; min-height: 76px; display: grid; justify-items: center; align-content: center; gap: 1px; padding: 6px 2px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; scroll-snap-align: center; position: relative; cursor: pointer; }
+.tcal-d { flex: 0 0 calc((100% - 36px) / 7); min-width: 44px; min-height: 76px; display: grid; justify-items: center; align-content: center; gap: 1px; padding: 6px 2px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; scroll-snap-align: center; position: relative; cursor: pointer; }
 .tcal-d .tcal-w { font-size: 11px; color: var(--text-2); }
 .tcal-d .tcal-n { font-size: 16px; }
-.tcal-d .tcal-s { font-size: 10.5px; line-height: 1.15; color: var(--text-2); max-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcal-d .tcal-s { font-size: 10.5px; line-height: 1.15; color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tcal-d .tcal-m { font-style: normal; font-size: 10px; line-height: 1; height: 10px; color: var(--good); }
+.tcal-d.mon { scroll-snap-align: start; }
+.tcal-d.mon:not(:first-child) { margin-left: 6px; } /* a small gap between weeks: each week reads Monday to Sunday */
 .tcal-d.done { background: rgba(120,190,140,.10); }
 .tcal-d.done .tcal-s { color: var(--text); }
 .tcal-d.missed .tcal-s { text-decoration: line-through; opacity: .6; }

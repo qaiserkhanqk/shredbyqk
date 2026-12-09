@@ -115,7 +115,7 @@ export const PROGRAMS = [
     plan: [
       d('Engine', 'Intervals + stations', [['runIntervals', 1, '6 rounds', 0], ['hyroxSki', 4, '250m', 60], ['hyroxWallBalls', 4, '20', 60]]),
       d('Strength', 'Race strength', [['squat', 4, '6', 150], ['deadlift', 3, '5', 180], ['hyroxSledPush', 4, '20m', 90], ['hyroxSledPull', 4, '20m', 90], ['hyroxFarmers', 3, '50m', 60]]),
-      d('Compromised run', 'Run between stations', [['hyroxRun', 4, '1 km', 0, 'Straight into the station'], ['hyroxBurpeeBJ', 4, '20m', 0], ['hyroxRow', 4, '500m', 0], ['hyroxLunges', 4, '20m', 0]]),
+      { ...d('Compromised run', 'Run between stations', [['hyroxRun', 4, '1 km', 0, 'Straight into the station'], ['hyroxBurpeeBJ', 4, '20m', 0], ['hyroxRow', 4, '500m', 0], ['hyroxLunges', 4, '20m', 0]]), key: true }, // the race itself: kept first when a day is missed
       d('Long run', 'Aerobic base', [['runLong', 1, '50 min', 0], ['plank', 3, '45s', 45]]),
     ],
   },
@@ -249,8 +249,33 @@ export function currentDay(prog, active) {
   if (pk && new Date(pk.at).toDateString() === today && !(last && last.at > pk.at) && prog.plan[pk.day]) return { index: pk.day, day: prog.plan[pk.day], doneToday: false, n: log.length, picked: true };
   if (last && new Date(last.at).toDateString() === today) { const i = last.day % prog.plan.length; return { index: i, day: prog.plan[i], doneToday: true, n: log.length }; }
   // A rescued day (today plus the next session's main lifts) moves the rotation past both.
-  const index = log.length ? ((last.merged ?? last.day) + 1) % prog.plan.length : 0;
+  // A session dropped after a missed day (missedSwap below) is skipped too.
+  const index = log.length ? ((last.dropped ?? last.merged ?? last.day) + 1) % prog.plan.length : 0;
   return { index, day: prog.plan[index], doneToday: false, n: log.length };
+}
+
+const day0 = t => new Date(t).setHours(0, 0, 0, 0);
+/**
+ * A missed training day (QK, 2026-12-09: "if a day is missed, the important workout should replace the next one").
+ * Before, the missed session just stayed due and the whole week slid back a day. Now the missed session and the next
+ * one are compared: the more important runs today, the other is left out this week, so later sessions keep their days.
+ * Important = a day marked `key` in the programme, else `rank(i)` (the caller weighs main lifts); a tie keeps the
+ * missed one, as before.
+ * @param weekdays the training weekdays the person chose (0 = Sunday); none chosen → no swap
+ * @returns null or { index, dropped, missedIndex, missedDays: [weekday] }
+ */
+export function missedSwap(prog, active, { weekdays = [], now = Date.now(), rank = () => 0 } = {}) {
+  const len = prog?.plan?.length || 0; if (len < 2 || !active || !weekdays.length) return null;
+  const cur = currentDay(prog, active); if (!cur || cur.doneToday || cur.picked) return null;
+  const log = (active.log || []).slice(active.restartAt || 0), last = log[log.length - 1], wd = new Set(weekdays);
+  const today = day0(now), missedDays = [];
+  // Planned days after the last session (or the programme start) and before today that have no session.
+  const from = last ? day0(last.at) + 864e5 : day0(active.daysSince || active.start || now);
+  for (let t = from; t < today; t = new Date(t).setDate(new Date(t).getDate() + 1)) if (wd.has(new Date(t).getDay())) missedDays.push(new Date(t).getDay());
+  if (!missedDays.length) return null;
+  const a = cur.index, b = (a + 1) % len, score = i => (prog.plan[i].key ? 1e6 : 0) + (rank(i) || 0);
+  const keepA = score(a) >= score(b);
+  return { index: keepA ? a : b, dropped: keepA ? b : a, missedIndex: a, missedDays };
 }
 
 export const byId = id => PROGRAMS.find(p => p.id === id);
