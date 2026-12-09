@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const vis = s => p.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, s);
   const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
   const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
-  const tap = async sel => { await p.$eval(sel, el => el.scrollIntoView({ block: 'center' })); await p.click(sel); await p.waitForTimeout(350); };
+  const tap = async sel => { await p.$eval(sel, el => { for (let d = el.closest('details'); d; d = d.parentElement?.closest('details')) if (!el.closest('summary') || el.closest('summary').parentElement !== d) d.open = true; el.scrollIntoView({ block: 'center' }); }); /* opens folds such as Training's "More" (2026-12-09) */ await p.click(sel); await p.waitForTimeout(350); };
 
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
   for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }

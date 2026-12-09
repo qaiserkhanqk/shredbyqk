@@ -40,7 +40,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // Level 2: plays padel 3 times a week.
     { const { c, p } = await fresh();
       await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]'); await p.waitForTimeout(150);
-      await p.click('#obPlaySports [data-play=padel]'); await p.waitForTimeout(100);
+      await p.click('#obPlaySports [data-play=yes]'); await p.click('#obPlaySports [data-play=padel]'); await p.waitForTimeout(100); // "Yes" shows the sports (2026-12-09)
       check('plays a sport: times a week appears after picking one', await vis(p, '#obPerWeekQ') && (await p.$$('#obPerWeek [data-perweek]')).length === 4);
       await p.click('#obPerWeek [data-perweek="3"]'); await p.waitForTimeout(100);
       await finish(p); const st = await S(p);

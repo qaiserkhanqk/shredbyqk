@@ -21,7 +21,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
   const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
   const shot = n => process.env.SHOTS ? p.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }) : null; // SHOTS=dir to save screens
-  const tap = async sel => { await p.$eval(sel, el => el.scrollIntoView({ block: 'center' })); await p.click(sel); await p.waitForTimeout(350); };
+  const tap = async sel => { await p.$eval(sel, el => { for (let d = el.closest('details'); d; d = d.parentElement?.closest('details')) if (!el.closest('summary') || el.closest('summary').parentElement !== d) d.open = true; el.scrollIntoView({ block: 'center' }); }); /* opens folds such as Training's "More" (2026-12-09) */ await p.click(sel); await p.waitForTimeout(350); };
 
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
   for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
@@ -398,6 +398,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   { // UX sweep #15: rehab is one tap from Training for everyone, not only for people who chose rehab at sign-up.
     await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.area = 'physical'; S.profile.also = []; delete S.rehab; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
     await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
+    await p.evaluate(() => { const d = document.querySelector('#trainMore'); if (d) d.open = true; }); // tools sit under Training's "More" (2026-12-09)
     check('#15 Training ends with "Pain or injury?" for a client who didn\'t pick rehab', await vis('#painLine') && /Pain or injury/i.test(await text('#painLine')), await text('#painLine'));
     await tap('#painLine');
     check('#15 …it opens Rehab', await p.evaluate(() => document.querySelector('#rehab')?.classList.contains('on')));

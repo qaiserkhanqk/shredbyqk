@@ -33,7 +33,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext');
       await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.waitForTimeout(150);
       check('lose: the food step offers relaxed / steady / faster', await p.isVisible('#obPaceQ') && (await p.$$('#obPace [data-pace]')).length === 3);
-      await p.click('#obPace [data-pace=steady]'); await p.selectOption('#obCheckinDay', '1');
+      await p.click('#obPace [data-pace=steady]'); await p.click('#obFoodMore summary'); await p.selectOption('#obCheckinDay', '1');
       await p.click('#obFoodNext'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(900);
       const st = await S(p);
       check('lose: pace and check-in day saved', st.profile?.pace === 'steady' && st.food?.adapt?.checkinDow === 1, JSON.stringify({ pace: st.profile?.pace, dow: st.food?.adapt?.checkinDow }));
@@ -74,6 +74,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await p.click('#obPostureGo'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(1200);
       check('posture: "check" opens the posture camera check after sign-up', (await screenOn(p)) === 'scan', await screenOn(p));
       await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(300);
+      await p.evaluate(() => { const d = document.querySelector('#trainMore'); if (d) d.open = true; }); // tools sit under Training's "More" (2026-12-09)
       check('posture: a Training tool, not a Home card (QK, 2026-12-04)', await p.isVisible('#postureTile') && /Check how you stand/.test(await p.textContent('#postureTile')) && !(await p.isVisible('#homePosture')));
       await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.posture = { at: Date.now(), findings: ['Rounded shoulders / upper-back lean'], routine: [['bandPullApart', '2×15'], ['proneThoracicExt', '2×10']], physio: false, done: [] }; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
       await p.reload(); await p.waitForTimeout(800); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(300);
