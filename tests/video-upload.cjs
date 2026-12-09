@@ -79,6 +79,9 @@ const FAKE = () => {
       Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get() { return d.get.call(this); }, set(v) { if (this.duration && v > this.duration - 0.4 && !this.isConnected) return; d.set.call(this, v); } });
       document.body.classList.add('lab-open');
     });
+    // The lab's code loads the first time the lab opens (speed change, 2026-12-09): wait until it has wired #labGo.
+    await p.evaluate(async () => { await import('/js/lab-ui.js').then(m => m.initLab && !window.__qkLab && m.initLab({ S: window.__shred.S, persist() {}, toast() {}, say() {}, cloud: () => null })); });
+    await p.waitForFunction(() => !!window.__qkLab, null, { timeout: 15000 });
     await p.setInputFiles('#labCamSideR', path.join(FIX, 'real-30fps.webm'));
     await p.setInputFiles('#labCamFront', path.join(FIX, 'real-60fps.webm'));
     const statuses = new Set();
