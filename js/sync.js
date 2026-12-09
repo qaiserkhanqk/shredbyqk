@@ -50,6 +50,8 @@ export class Cloud {
   sendCode(email) { return this.req('/auth/v1/otp', { method: 'POST', auth: false, body: { email: email.trim(), create_user: true } }); }
   async verify(email, code) { const s = await this.req('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'email', email: email.trim(), token: String(code).trim() } }); this.setSession(s); return s.user; }
   signOut() { this.setSession(null); }
+  /** Delete my account and everything stored with it on the server (supabase/schema.sql delete_my_account), then sign out. */
+  async deleteAccount() { await this.req('/rest/v1/rpc/delete_my_account', { method: 'POST', body: {} }); this.setSession(null); }
 
   /* ---- client ---- */
   joinCoach(code) { return this.req('/rest/v1/rpc/join_coach', { method: 'POST', body: { code } }); }

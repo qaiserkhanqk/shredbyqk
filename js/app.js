@@ -2610,8 +2610,11 @@ function renderCoachLink() {
   const card = $('#coachLink'); card.hidden = !cloud; if (!cloud) return;
   const signed = cloud.signedIn, coach = S.cloud?.coach;
   $('#clStep1').hidden = signed; $('#clStep2').hidden = true; $('#clStep3').hidden = !signed || !!coach; $('#clOut').hidden = !signed;
-  $('#clStatus').textContent = coach ? `Connected to ${coach} ✓ Your sessions sync automatically. Only numbers are shared (training, check-ins, readiness, jump heights, test scores); your videos never leave your phone.`
-    : signed ? 'Signed in. Now enter your coach\'s invite code.' : 'Connect to your coach so they can see your training and cheer you on. Only numbers are shared (sets, reps, weights, form scores, readiness, jump heights). Your videos never leave your phone.';
+  $('#clDelete').hidden = !signed;
+  // Must match docs/PRIVACY-POLICY.md "Connecting to a coach" (compliance review 2026-12-09: "only numbers" was untrue).
+  const shares = 'Connecting shares your training, food totals and dish names, steps, profile (name, age, sex, goals), pain and injury flags, readiness, training load, jump and test scores, a low-mood flag (no mood notes) and a weekly summary with your coach. Your coach reads your chats, and an AI assistant answers them. Videos and photos are not sent.';
+  $('#clStatus').textContent = coach ? `Connected to ${coach} ✓ Your data syncs automatically. ${shares}`
+    : signed ? `Signed in. Now enter your coach's invite code. ${shares}` : `Connect to your coach so they can see your training and cheer you on. ${shares}`;
 }
 function applyCoachPlan(plan, note, at) {
   if (!plan || !at || (S.food?.coachPlanAt && S.food.coachPlanAt >= at)) return false;
@@ -2635,6 +2638,12 @@ if (cloud) {
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
   $('#clOut').onclick = () => { cloud.signOut(); S.cloud = {}; persist(); renderCoachLink(); };
+  // Delete the server account and everything stored with it (Apple 5.1.1(v)). Data on this phone stays; Settings > Delete all my data removes that.
+  $('#clDelete').onclick = async () => {
+    if (!confirm('Delete your coach account? This deletes your account and everything stored with it on the coach server: training, food, check-ins, chats, scores and shared rehab records. It cannot be undone. Data on this phone is not deleted.')) return;
+    try { await cloud.deleteAccount(); S.cloud = {}; persist(); renderCoachLink(); toast('Your coach account and its data on the server are deleted.'); }
+    catch (err) { toast(`Couldn't delete it just now (${err.message}). Try again, or email us from the privacy policy.`); }
+  };
   renderCoachLink();
   // An app open counts as "logged in today" for the coach; then sync anything new.
   if (cloud.signedIn && S.cloud?.coach) cloud.opened().catch(() => {}).finally(syncNow);
@@ -3669,6 +3678,14 @@ $('#exportSession').onclick = () => { if (!recorder2.meta.kind) return toast('No
 // is kept, so a restore doesn't ask again.
 const backupData = () => ({ ...S, health: S.health ? { asked: S.health.asked || {}, granted: S.health.granted ?? null } : undefined, outside: undefined, burns: (S.burns || []).filter(b => b.how !== 'watch') });
 $('#backupBtn').onclick = () => downloadJSON(`shred-backup-${new Date().toISOString().slice(0, 10)}.json`, backupData());
+// Privacy policy (Settings, the coach card and sign-up): privacy.html in an overlay, so nothing typed is lost.
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[data-privacy]'); if (!a) return;
+  e.preventDefault();
+  const f = $('#privacyFrame'); if (!f.getAttribute('src')) f.src = 'privacy.html#in-app';
+  $('#privacySheet').hidden = false; $('#privacyClose').focus();
+});
+$('#privacyClose').onclick = () => { $('#privacySheet').hidden = true; };
 // Delete all my data (A-to-Z #8): everything this app keeps on the phone, after typing DELETE. localStorage belongs to
 // this app's origin only; IndexedDB holds photos, skin checks, voice cues and the cycle's encrypted store.
 const APP_DBS = ['shred_photos', 'shred_skin', 'shred-studio', 'shred_cycle_keys'];

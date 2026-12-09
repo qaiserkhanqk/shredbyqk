@@ -2,8 +2,8 @@
 
 The app works without this. Clients' data stays on their phones until they connect to you.
 Once it's set up, clients tap **Me → Your coach**, enter your invite code, and you see them on
-`coach.html`. Only numbers are shared (sets, reps, weights, form scores, check-ins, app opens). Video never
-leaves the phone.
+`coach.html`. What is shared is listed in `docs/PRIVACY-POLICY.md` ("Connecting to a coach"): training, food totals and dish
+names, steps, profile, pain and injury flags, weekly summaries and chats. Video and photos are not sent.
 
 ## 1. Create the project
 1. Go to supabase.com and sign up (free plan is fine to start).

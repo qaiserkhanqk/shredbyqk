@@ -97,7 +97,20 @@ function writeCache(hash, result) {
  */
 // When many people snap at once the server says "busy, try in N seconds": wait once (up to 12 s), then give up
 // politely (the app offers voice and search instead), so phones never hammer an overloaded server.
+// Apple 5.1.2(i) and the privacy policy (docs/PRIVACY-POLICY.md): ask once before the first photo or meal text goes to
+// the food server and its AI service. Nothing is stored until they say yes; "no" throws 'no-consent' and nothing is sent.
+// Where there is no confirm() (Node tests), nothing is asked.
+export const AI_CONSENT_KEY = 'shred_ai_food_ok_v1';
+export const AI_CONSENT_TEXT = 'To read your food, the photo or text is sent to our food server and an AI service. It is used only to name the food; the photo is not stored on the server. Allow this?';
+export function aiConsent(ls = globalThis.localStorage, ask = globalThis.confirm) {
+  try { if (ls?.getItem(AI_CONSENT_KEY)) return true; } catch {}
+  if (typeof ask !== 'function') return true;
+  if (!ask(AI_CONSENT_TEXT)) return false;
+  try { ls?.setItem(AI_CONSENT_KEY, String(Date.now())); } catch {}
+  return true;
+}
 async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  if (!aiConsent()) throw new Error('no-consent');
   for (let attempt = 0; ; attempt++) {
     const token = PHOTO_CONFIG.getToken?.();
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });

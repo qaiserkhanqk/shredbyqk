@@ -27,9 +27,9 @@
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>To read a barcode from a photo you choose, or to add a progress photo. The app never sends your photos anywhere.</string>
+	<string>To read a barcode from a photo you choose, add a progress photo, or read a meal photo. Progress photos stay in the app on this phone. If you use food photo recognition, that photo is sent to our server and an AI service to name the food.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>This app uses the camera to check your form, estimate your pulse from your fingertip and take progress photos. The app never sends your video or photos anywhere.</string>
+	<string>This app uses the camera to check your form, estimate your pulse from your fingertip and take progress photos. Form-check video is analysed on this phone and is not sent anywhere. If you use food photo recognition, that photo is sent to our server and an AI service to name the food.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Shred uses Face ID to keep your body photos private.</string>
 	<key>NSHealthShareUsageDescription</key>

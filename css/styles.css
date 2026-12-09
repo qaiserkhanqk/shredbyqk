@@ -2130,3 +2130,8 @@ body::before { background: transparent; }
 .mood-chart .mb-lab { fill: var(--muted); font-size: 9px; text-anchor: middle; }
 .mood-care { border: 1px solid rgba(var(--z2-rgb), .45); }
 #moodHome[hidden] { display: none; }
+/* Privacy policy viewer (2026-12-09): privacy.html in a tall sheet. */
+.privacy-wrap { z-index: 120; }
+.privacy-wrap .sheet { height: 92%; display: flex; flex-direction: column; padding: 0 0 env(safe-area-inset-bottom, 0px); }
+.privacy-wrap .sheet-back { margin: 0; padding: 14px 18px; flex: none; }
+.privacy-wrap iframe { flex: 1; width: 100%; border: 0; background: var(--ink); }

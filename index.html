@@ -871,11 +871,13 @@
     <details class="card" id="coachLink" hidden>
       <summary>Your coach</summary>
       <div class="stack" style="margin-top:14px">
-        <p class="muted small" style="margin:0" id="clStatus">Connect to your coach so they can see your training and cheer you on. Only numbers are shared (sets, reps, weights, form scores). Your videos never leave your phone.</p>
+        <p class="muted small" style="margin:0" id="clStatus">Connect to your coach so they can see your training and cheer you on. Connecting shares your training, food totals and dish names, steps, profile (name, age, sex, goals), pain and injury flags and a weekly summary with your coach. Your coach reads your chats, and an AI assistant answers them. Videos and photos are not sent.</p>
+        <p class="muted small" style="margin:0"><a class="linkbtn" href="privacy.html" data-privacy>Privacy policy: the full list</a></p>
         <div class="stack" id="clStep1"><label class="field">Your email<input id="clEmail" type="email" autocomplete="email" placeholder="you@example.com"></label><button class="cta" type="button" id="clSend">Email me a code</button></div>
         <div class="stack" id="clStep2" hidden><label class="field">6-digit code from the email<input id="clCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button class="cta" type="button" id="clVerify">Confirm</button></div>
         <div class="stack" id="clStep3" hidden><label class="field">Your coach's invite code<input id="clInvite" autocapitalize="characters" placeholder="e.g. QK7F3A"></label><button class="cta" type="button" id="clJoin">Connect</button></div>
         <button class="linkbtn" type="button" id="clOut" hidden>Disconnect from this phone</button>
+        <button class="linkbtn" type="button" id="clDelete" hidden>Delete my coach account</button>
       </div>
     </details>
 
@@ -907,11 +909,12 @@
         </div>
       </div>
     </details>
+    <a class="card coach-dash-link" href="privacy.html" id="privacyLink" data-privacy><span><b>Privacy policy</b><span class="muted small">What the app keeps, what it sends and how to delete it.</span></span><span aria-hidden="true">→</span></a>
     <!-- A-to-Z #8 (2026-12-06): one place to wipe everything this app keeps on the phone, with a typed confirm. -->
     <details class="card" id="wipeCard">
       <summary>Delete all my data</summary>
       <div class="stack" style="margin-top:14px">
-        <p class="muted small" style="margin:0">Deletes everything Shred keeps on this phone: workouts, food, check-ins, rehab, cycle data, photos and settings. It can't be undone, so save a backup file first if you might want it back. Workouts saved to Apple Health, calendar reminders and backup files you saved aren't removed; delete those where they are. Data you already sent to a coach stays with them, so ask them to delete it.</p>
+        <p class="muted small" style="margin:0">Deletes everything Shred keeps on this phone: workouts, food, check-ins, rehab, cycle data, photos and settings. It can't be undone, so save a backup file first if you might want it back. Workouts saved to Apple Health, calendar reminders and backup files you saved aren't removed; delete those where they are. Data you already sent to a coach is not deleted here: use Your coach &gt; Delete my coach account.</p>
         <label class="field">Type DELETE to confirm<input id="wipeConfirm" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
         <button class="ghost danger" type="button" id="wipeBtn" disabled>Delete everything on this phone</button>
       </div>
@@ -1287,9 +1290,14 @@
     <button class="cta" type="button" id="obDone">Start</button>
     <button class="linkbtn" type="button" id="obSkip">Skip for now</button>
   </div>
-  <p class="note" id="obPrivacy">Camera footage is analysed on your phone and never uploaded.</p>
+  <p class="note" id="obPrivacy">Camera video is analysed on your phone and is not uploaded.</p>
+  <p class="note"><a class="linkbtn" href="privacy.html" id="obPrivacyLink" data-privacy>Privacy policy</a></p>
 </div>
 
+<!-- Privacy policy inside the app (2026-12-09): an overlay, so a half-finished sign-up isn't lost. Without JS the links open privacy.html. -->
+<div class="sheet-wrap privacy-wrap" id="privacySheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Privacy policy"><button type="button" class="sheet-back" id="privacyClose">‹ Back</button><iframe id="privacyFrame" title="Privacy policy"></iframe></div>
+</div>
 <div class="sheet-wrap" id="foodSheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Food" id="foodSheetBody"></div>
 </div>

@@ -601,3 +601,15 @@ begin
 end $$;
 drop trigger if exists coach_programs_on_switch on public.profiles;
 create trigger coach_programs_on_switch after update of coach_id on public.profiles for each row execute function public.coach_programs_on_switch();
+-- 2026-12-09: delete my account from inside the app (Apple 5.1.1(v); docs/PRIVACY-POLICY.md "How to delete everything").
+-- Deletes the signed-in user from auth.users; every client table cascades from profiles, so everything stored with the
+-- account goes too (sets, check-ins, food, chats, scores, rehab records, menus sent, push address). Menus a coach already
+-- approved for everyone stay in shared_places (restaurant menus, no personal data; approved_by becomes null).
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+revoke execute on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
