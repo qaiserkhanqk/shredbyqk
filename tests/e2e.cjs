@@ -148,8 +148,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   if (webgl) check('camera: live squat session starts', await p.isVisible('#live') && (await p.textContent('#status')) === '');
   else check('camera: no WebGL → says the browser needs graphics acceleration (WebGL)', /WebGL/.test(await p.textContent('#status')), await p.textContent('#status'));
   check('camera: Calibrate button shown for barbell lift', await p.isVisible('#calBtn'));
+  // The app clears "Plate found." after 3 s; under load the read below can land later than that, so note it in the page.
+  await p.evaluate(() => { const s = document.querySelector('#status'); window.__calSt = ''; new MutationObserver(() => { if (/Plate found|Scale set/.test(s.textContent)) window.__calSt = s.textContent; }).observe(s, { childList: true, characterData: true, subtree: true }); });
   await p.click('#calBtn'); await p.click('#viewport', { position: { x: 200, y: 200 } }); await p.click('#viewport', { position: { x: 200, y: 330 } });
-  { const st = await p.textContent('#status'); check('calibration: two taps accepted, plate followed from the frame', /Plate found\. Bar speed now follows the plate/.test(st), st); }
+  { const st = await p.evaluate(() => window.__calSt || document.querySelector('#status').textContent); check('calibration: two taps accepted, plate followed from the frame', /Plate found\. Bar speed now follows the plate/.test(st), st); }
   check('camera: angle numbers hidden by default', !(await p.isVisible('#readout')));
   await p.click('#endLive'); await p.click('#nextSet'); await p.waitForTimeout(1500);
   check('camera: Next set restarts the camera with no setup sheet', await p.isVisible('#live') && !(await p.isVisible('#setup')));
@@ -372,7 +374,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await cy('[data-act=wearableOn]', 1500);
   const wtxt = await p.textContent('#cyWearable');
   check('cycle: demo wearable labelled synthetic, skin temp not core temp, DS07 unavailable', /synthetic demo/.test(wtxt) && /°C/.test(wtxt) && /Not core body temperature/.test(wtxt) && /SWL DS07 \(not available\)/.test(wtxt), wtxt.slice(0, 200));
-  await cy('#cySettings [data-flag=phaseEducation]', 500);
+  // Phase education is on by default since 73c2a2e ("cycle extras on"); tick it only if it's off, so the click doesn't turn it off.
+  if (!(await p.isChecked('#cySettings [data-flag=phaseEducation]'))) await cy('#cySettings [data-flag=phaseEducation]', 500);
+  await p.waitForSelector('#cyPhase', { timeout: 5000 });
   check('cycle: phase education (opt-in) has a "not enough data" state, no day-14 assumption', /Not enough data|Menstruation/.test(await p.textContent('#cyPhase')) && !/day 14/i.test(await p.textContent('#cyPhase')));
   // Encrypted record now lives in IndexedDB (transactional store); read it raw, as an attacker with storage access would.
   const rawRecord = pg => pg.evaluate(async () => { const m = await import('/js/cycle/store.js'); return m.indexedDbStorage().snapshot(localStorage.getItem('shred_cycle_uid')); });
@@ -597,9 +601,13 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#pvFin');
   await p.evaluate(() => document.querySelectorAll('#brain details.fold').forEach(d => d.open = true)); 
   check('brain lab: the tile shows the last alertness result', /Last: median \d+ ms/.test(await p.textContent('#labGames [data-brain=pvt]')));
-  await tap('[data-brain=gonogo]'); await p.click('#gnPad');
-  for (let i = 0; i < 3; i++) { await p.waitForSelector('#gnLight.go, #gnLight.stop', { timeout: 8000 }); if (await p.$('#gnLight.go')) { await p.waitForTimeout(120); await p.click('#gnPad'); } await p.waitForSelector('#gnLight.idle, #gnFin', { timeout: 8000 }); }
-  await p.waitForSelector('#gnFin', { timeout: 8000 });
+  await tap('[data-brain=gonogo]');
+  // Tap the pad 120 ms after each green from inside the page. Steering a 1-second green window through Playwright
+  // round trips failed under load: the loop fell out of step with the game's trials and waited for a state that had passed.
+  await p.evaluate(() => { const l = document.querySelector('#gnLight'), pad = document.querySelector('#gnPad'); let seen = false;
+    new MutationObserver(() => { const go = l.classList.contains('go'); if (go && !seen) setTimeout(() => pad.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), 120); seen = go; }).observe(l, { attributes: true }); });
+  await p.click('#gnPad');
+  await p.waitForSelector('#gnFin', { timeout: 30000 });
   check('go / no-go: greens tapped, the red left alone → no commission errors, with a reaction time', /Clean: no red taps/.test(await p.textContent('#gnEnd')) && /Greens hit\s*2 of 2/.test(await p.textContent('#gnEnd')) && /Reds tapped \(commission errors\)\s*0 of 1/.test(await p.textContent('#gnEnd')) && /Average reaction on green\s*\d+ ms/.test(await p.textContent('#gnEnd')), await p.textContent('#gnEnd'));
   await p.click('#gnFin');
   await tap('[data-brain=choice]'); await p.click('#crGo');

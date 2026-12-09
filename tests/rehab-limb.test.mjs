@@ -33,4 +33,25 @@ check('LB-3 wrist sprain and De Quervain\'s measure wrist bend', ['wristSprain',
 const p = { cond: 'frozenShoulder', phase: 0, injured: 'R', startedAt: 0, phaseStartedAt: 0, checkins: [], psfs: [], notes: [], tests: [{ at: 1, test: 'shoulderER', side: 'R', value: 40, method: 'sensor' }, { at: 2, test: 'shoulderER', side: 'R', value: 55, method: 'sensor' }] };
 check('LB-4 the report lists shoulder turn-out with the phone as the method', /Shoulder turn out \(right\): 40° → 55°.*phone on limb/.test(reportText(reportData(p, {}, 3))), reportText(reportData(p, {}, 3)).split('\n').filter(l => /turn/.test(l)).join());
 
+// LB-5 knee: signed like the camera test (rom.js signedKneeFlex), so a knee past straight isn't read as "short of straight".
+// Phone as the steps say (screen out, top pointing down the leg), leg out in front: thigh flat = at(90); bending the knee
+// turns the shin reading towards at(90 + bend), going past straight towards at(90 - past).
+const knee = (id, list, s = 1, flip = v => v) => sensorResult(id, list.map(b => [flip(at(90)), flip(at(90 + b))].map(v => ({ x: v.x * s, y: v.y * s, z: v.z * s }))));
+const ext = knee('kneeExtension', [0, 0, 0]);
+check('LB-5 knee straight: 0° short of straight, not past straight', ext.value === 0 && ext.pastStraight === 0, JSON.stringify(ext));
+const short = knee('kneeExtension', [8, 7, 9]);
+check('LB-5 knee 7-9° short of straight: 8° (unchanged)', short.value === 8 && short.pastStraight === 0, JSON.stringify(short));
+const hyper = knee('kneeExtension', [-5, -6, -5]);
+check('LB-5 knee 5° past straight: 0° short of straight, pastStraight 5 (was read as 5° short)', hyper.value === 0 && hyper.pastStraight === 5, JSON.stringify(hyper));
+const hyperIos = knee('kneeExtension', [-5, -6, -5], -1);
+check('LB-5 same answer when gravity is reported with the opposite sign (iOS vs Android)', hyperIos.value === 0 && hyperIos.pastStraight === 5, JSON.stringify(hyperIos));
+const flex = knee('kneeFlexion', [120, 118, 121]);
+check('LB-5 knee bend 118-121°: 120° (unchanged)', flex.value === 120 && !flex.pastStraight, JSON.stringify(flex));
+const upside = v => ({ x: -v.x, y: -v.y, z: v.z }); // phone turned round (top pointing up the leg) for both readings
+check('LB-5 a big bend counts as a bend whichever way round the phone is held', knee('kneeFlexion', [120, 118, 121], 1, upside).value === 120);
+const screenIn = v => ({ x: -v.x, y: v.y, z: -v.z }); // screen against the leg
+const stiff = knee('kneeExtension', [18, 14, 16], 1, screenIn);
+check('LB-5 phone held screen-in: a knee 14-18° short is still "short", decided from the clearly bent try', stiff.value === 16 && stiff.pastStraight === 0, JSON.stringify(stiff));
+check('LB-5 one try on its own: compute gives a bend as positive', Math.round(SENSOR_TESTS.kneeFlexion.compute([at(90), at(0)])) === 90 && Math.round(SENSOR_TESTS.kneeExtension.compute([at(90), at(85)])) === -5);
+
 console.log(fails ? `${fails} FAILED` : 'rehab-limb: all pass'); if (fails) process.exit(1);

@@ -123,5 +123,11 @@ check('every test has steps', Object.values(TESTS).every(t => t.how?.length >= 2
   check('without a combine, programmes are unchanged', JSON.stringify(buildProgram('cricket', 'spin', 'off', LIB)) === JSON.stringify(buildProgram('cricket', 'spin', 'off', LIB, null)));
 }
 
+// The bowling check lives in js/sportsbio.js (the Bowling test). The unused copy here was removed (audit A7).
+{
+  const combineMod = await import('../js/combine/tests.js'), bio = await import('../js/sportsbio.js');
+  check('bowling: one analyser only, in sportsbio.js (no unused copy in combine/tests.js)', !('analyseBowling' in combineMod) && typeof bio.analyseBowling === 'function');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');
 process.exit(fails ? 1 : 0);

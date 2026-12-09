@@ -1196,7 +1196,8 @@ function formFrame(px, ctx, t) {
     engine = new RepEngine(ex, ex.view === 'either' ? view : ex.view, live.P, { autoView: true }); fb = new FeedbackCoach({ countAloud: !!S.prefs?.countAloud });
     live.cleanBase = rewards.lifetimeClean(S.sessions, isHoldId); // reward milestones count from here
   }
-  const raw = ex.metrics(px, engine.view), m = { ...raw };
+  // Side-on, measured on the rep engine's locked side, so the smoothed angles don't jump to the far side's.
+  const raw = ex.metrics(px, engine.view, engine.lockedSide?.()), m = { ...raw };
   for (const k of ['knee', 'hip', 'elbow', 'torsoLean', 'heelLift', 'shY', 'hipY']) if (raw[k] != null) m[k] = smooth.push(k, raw[k], t);
   // Per-joint gate: if a joint this exercise is judged on is hidden or blurry, count the rep but don't judge it.
   const vis = jointVisibility(px, ex.primary, engine.view);

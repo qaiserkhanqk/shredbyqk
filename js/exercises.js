@@ -7,7 +7,7 @@
 //  - `yes` is the specific praise given when a previously-cued fault is corrected
 //    (feedback after good trials improves learning — Chiviacowsky & Wulf 2007).
 // Thresholds are starting points from coaching standards; tune with real client footage.
-import { angle, fromVertical, dist, bestSide, mid, viewOf } from './angles.js';
+import { angle, fromVertical, dist, bestSide, sideJoints, mid, viewOf } from './angles.js';
 
 // NSCA sources behind the rules (src: on each rule). Read directly from NSCA's own publications;
 // every cue is the app's own wording. Full list with pages in SCIENCE.md §11.
@@ -48,10 +48,13 @@ function offsetFromLine(a, p, c) {
   return (p.y - (a.y + t * (c.y - a.y))) / L;
 }
 
-function common(p) {
-  const s = bestSide(p);
+// side: the side to measure ('left'/'right'), normally the rep engine's locked side (RepEngine.lockedSide). Without it,
+// the side that is clearer in this frame (bestSide).
+function common(p, side) {
+  const s = side ? sideJoints(p, side) : bestSide(p);
   return {
-    s,
+    s, px: p, // px: the landmarks, so the rep engine can re-measure on its locked side
+
     knee: angle(s.hip, s.kn, s.an),
     hip: angle(s.sh, s.hip, s.kn),
     elbow: angle(s.sh, s.el, s.wr),
@@ -125,8 +128,8 @@ export const EXERCISES = {
   squat: {
     track: 'hip', name: 'Squat', view: 'either', primary: 'knee', downT: 115, upT: 160, concentric: 'up',
     setup: 'Phone at hip height, side-on to the camera, whole body in frame.',
-    metrics(p, view) {
-      const m = common(p), s = m.s;
+    metrics(p, view, side) {
+      const m = common(p, side), s = m.s;
       m.armFlex = angle(s.hip, s.sh, s.el); // upper arm vs torso: high in a front rack, low if the elbows drop
       // Heel rise: how far the heel sits above the toe, as a fraction of foot length.
       // Judged against the lifter's own standing value (ctx.base), so camera tilt cancels out.
@@ -180,8 +183,8 @@ export const EXERCISES = {
   hipThrust: {
     track: 'hip', name: 'Hip Thrust', view: 'side', primary: 'hip', downT: 125, upT: 155, concentric: 'up',
     setup: 'Side-on, camera at bench height about two metres away. Shoulders, hips, knees and feet visible.',
-    metrics(p) {
-      const m = common(p);
+    metrics(p, view, side) {
+      const m = common(p, side);
       m.arch = offsetFromLine(m.s.sh, m.s.hip, m.s.kn); // negative = hips above shoulder–knee line
       return m;
     },
@@ -207,8 +210,8 @@ export const EXERCISES = {
   pushUp: {
     track: 'sh', name: 'Push-up', view: 'side', primary: 'elbow', downT: 105, upT: 150, concentric: 'up',
     setup: 'Camera on the floor, side-on, about two metres away.',
-    metrics(p) {
-      const m = common(p);
+    metrics(p, view, side) {
+      const m = common(p, side);
       m.line = angle(m.s.sh, m.s.hip, m.s.an);
       m.sag = offsetFromLine(m.s.sh, m.s.hip, m.s.an);
       m.handOff = Math.abs(m.s.wr.x - m.s.sh.x) / (dist(m.s.sh, m.s.hip) || 1);
@@ -244,8 +247,8 @@ export const EXERCISES = {
     // from the floor with bent knees (deadlift, clean and snatch deadlifts, swings, pull-throughs).
     shape: (_t, bottom, ex) => bottom?.knee == null || ex?.skipRules?.includes('rdl_squat') || /clean|snatch/i.test(ex?.name || '') || bottom.knee >= SHAPE.hingeKneeMin,
     setup: 'Side-on, camera at hip height, whole body in frame.',
-    metrics(p) {
-      const m = common(p), s = m.s, T = dist(s.sh, s.hip) || 1;
+    metrics(p, view, side) {
+      const m = common(p, side), s = m.s, T = dist(s.sh, s.hip) || 1;
       // Bar (wrists) relative to mid-foot, in torso lengths: NSCA wants it over the mid-foot and close to the legs.
       const mf = s.he && s.ft ? mid(s.he, s.ft) : s.an;
       m.barOff = Math.abs(s.wr.x - mf.x) / T;
@@ -297,12 +300,17 @@ export const EXERCISES = {
     downTFor: ex => (/hang|block/i.test(ex.name || '') && !/below the knee|below knees/i.test(ex.name || '') ? 148 : 120),
     // From the floor the hips rise about a thigh's length to full extension; from the hang, much less.
     minHipRise: ex => (/hang|block/i.test(ex.name || '') ? 0.06 : 0.15),
+    // Minimum hip opening for a rep. The engine measures it at the first frame past the top line, not at full extension,
+    // so from the hang or blocks (start line 148°, top line 165°) a real lift (hip about 130-145° → 175°+) can read as
+    // only 18-24°, under the general 25° (MIN_ROM_DEG): high-hang reps were thrown away. 15° keeps a margin under the
+    // 17° band and still rejects a small wobble when a personal top line (body map) narrows the band.
+    minRangeFor: ex => (/hang|block/i.test(ex.name || '') && !/below the knee|below knees/i.test(ex.name || '') ? 15 : undefined),
     // NSCA start (floor or hang): chest over the bar, torso leaning forward, hands (the bar) below the hips. Sitting
     // upright on a chair and then standing up also raises the hips, but starts upright with nothing in the hands low.
     startOk: b => (b.torsoLean == null || b.torsoLean >= 20) && (!b.s?.wr || !b.s?.hip || b.s.wr.y > b.s.hip.y),
     setup: 'Side-on, camera at hip height, about three metres away, whole body and bar in frame.',
-    metrics(p) {
-      const m = common(p), s = m.s, T = dist(s.sh, s.hip) || 1;
+    metrics(p, view, side) {
+      const m = common(p, side), s = m.s, T = dist(s.sh, s.hip) || 1;
       const mf = s.he && s.ft ? mid(s.he, s.ft) : s.an;
       m.barOff = Math.abs(s.wr.x - mf.x) / T;
       // Facing direction from the foot (heel → toe), so "shoulders ahead of the bar" works whichever way they face.
@@ -343,8 +351,8 @@ export const EXERCISES = {
   lunge: {
     track: 'hip', name: 'Lunge', view: 'side', primary: 'knee', downT: 115, upT: 155, concentric: 'up',
     setup: 'Side-on, camera at hip height. Leave room in frame for the step.',
-    metrics(p) {
-      const m = common(p), s = m.s;
+    metrics(p, view, side) {
+      const m = common(p, side), s = m.s;
       // Split squats (Bulgarian, rear foot up): the back knee never straightens, so the rep is judged on the FRONT knee,
       // the leg whose foot is on the floor (lower ankle on screen). QK's phone, 2026-12-02: 5 Bulgarians, 1 counted.
       // Side-on the far leg is hidden behind the body and its knee and ankle are guesses (audit 2026-12-06: with the front
@@ -382,8 +390,8 @@ export const EXERCISES = {
     // Not for curls done with the arm on a pad or behind the body (preacher, spider, machine, concentration, incline).
     shape: (top, _b, ex) => top.armOut == null || /preacher|spider|machine|concentration|incline/i.test(ex?.name || '') || top.armOut <= SHAPE.curlMax,
     setup: 'Side-on or facing the camera, upper body clearly visible.',
-    metrics(p) {
-      const m = common(p);
+    metrics(p, view, side) {
+      const m = common(p, side);
       m.upperArmSwing = fromVertical(m.s.sh, m.s.el);
       return m;
     },
@@ -411,8 +419,8 @@ export const EXERCISES = {
     track: 'wr', name: 'Overhead Press', view: 'front', primary: 'elbow', downT: 95, upT: 155, concentric: 'up',
     shape: top => top.armOut == null || top.armOut >= SHAPE.overheadMin,
     setup: 'Facing the camera, upper body and arms fully in frame.',
-    metrics(p) {
-      const m = common(p);
+    metrics(p, view, side) {
+      const m = common(p, side);
       m.elbow = Math.min(angle(p[11], p[13], p[15]), angle(p[12], p[14], p[16]));
       m.wristDiff = Math.abs(p[15].y - p[16].y) / (dist(p[11], p[12]) || 1);
       // Wrist straight over elbow: forearm tilt as a share of upper-arm length, the worse arm.
@@ -443,7 +451,7 @@ export const EXERCISES = {
   row: {
     track: 'wr', name: 'Row', view: 'side', primary: 'elbow', downT: 95, upT: 145, concentric: 'down',
     setup: 'Side-on, camera at hip height. Arms, torso and hips in frame.',
-    metrics(p) { const m = common(p); return m; },
+    metrics(p, view, side) { const m = common(p, side); return m; },
     bottom: [
       { id: 'row_angle', only: ex => !!ex.bentOver, priority: 2, test: m => m.torsoLean < 45,
         cue: 'Hinge further. Bring your chest closer to parallel with the floor.', yes: 'Good hinge.', tag: 'Hinge more', src: 'S1',
@@ -463,8 +471,8 @@ export const EXERCISES = {
   vPull: {
     track: 'wr', name: 'Vertical Pull', view: 'front', primary: 'elbow', downT: 85, upT: 150, concentric: 'down',
     setup: 'Facing the camera, arms and hands fully in frame at the top.',
-    metrics(p) {
-      const m = common(p);
+    metrics(p, view, side) {
+      const m = common(p, side);
       m.elbow = Math.max(angle(p[11], p[13], p[15]), angle(p[12], p[14], p[16]));
       m.wristDiff = Math.abs(p[15].y - p[16].y) / (dist(p[11], p[12]) || 1);
       return m;
@@ -487,8 +495,8 @@ export const EXERCISES = {
     // (QK's phone, 2026-11-30: curls on the bench were counted as presses).
     shape: top => top.armOut == null || top.armOut >= SHAPE.pressMin,
     setup: 'Side-on, camera at bench height, about two metres away.',
-    metrics(p) {
-      const m = common(p), s = m.s;
+    metrics(p, view, side) {
+      const m = common(p, side), s = m.s;
       m.upperArm = dist(s.sh, s.el); m.torso = dist(s.sh, s.hip);
       m.shY = s.sh.y; m.hipY = s.hip.y;
       m.feetUp = s.an.y < s.hip.y; // ankles above the bench line = feet off the floor
@@ -537,7 +545,7 @@ export const EXERCISES = {
   dip: {
     track: 'sh', name: 'Dip', view: 'side', primary: 'elbow', downT: 110, upT: 150, concentric: 'up',
     setup: 'Side-on, camera at chest height. Whole upper body in frame.',
-    metrics: p => common(p),
+    metrics: (p, view, side) => common(p, side),
     bottom: [
       { id: 'dip_depth', priority: 3, test: m => m.elbow > 100, cue: 'Lower until your upper arms are level with the floor.', yes: 'Good depth.',
         why: 'Upper arms at parallel trains the chest and triceps without overloading the shoulder.' },
@@ -550,8 +558,8 @@ export const EXERCISES = {
   fly: {
     track: 'wr', name: 'Fly', view: 'front', primary: 'spread', downT: 90, upT: 140, concentric: 'down',
     setup: 'Facing the camera, arms and hands fully in frame.',
-    metrics(p) {
-      const m = common(p);
+    metrics(p, view, side) {
+      const m = common(p, side);
       m.spread = dist(p[15], p[16]) / (dist(p[11], p[12]) || 1) * 60;
       m.elbowBend = Math.min(angle(p[11], p[13], p[15]), angle(p[12], p[14], p[16]));
       return m;
@@ -565,7 +573,7 @@ export const EXERCISES = {
   triExt: {
     track: 'wr', name: 'Triceps Extension', view: 'side', primary: 'elbow', downT: 95, upT: 155, concentric: 'up',
     setup: 'Side-on, camera at chest height. Shoulder, elbow and hand in frame.',
-    metrics(p) { const m = common(p); m.upperArmSwing = fromVertical(m.s.sh, m.s.el); return m; },
+    metrics(p, view, side) { const m = common(p, side); m.upperArmSwing = fromVertical(m.s.sh, m.s.el); return m; },
     always: [
       // NSCA (S1): upper arms stay still; only the forearms move.
       { id: 'tri_elbow', priority: 2, src: 'S1', test: (m, c) => c?.base?.upperArmSwing != null && Math.abs(m.upperArmSwing - c.base.upperArmSwing) > 22,
@@ -584,8 +592,8 @@ export const EXERCISES = {
   raise: {
     track: 'wr', name: 'Raise', view: 'either', primary: 'shoulderClosed', downT: 105, upT: 150, concentric: 'down',
     setup: 'Facing the camera for side raises, side-on for front raises. Arms fully in frame.',
-    metrics(p, view) {
-      const m = common(p);
+    metrics(p, view, side) {
+      const m = common(p, side);
       const abd = view === 'front' ? Math.max(angle(p[23], p[11], p[13]), angle(p[24], p[12], p[14])) : angle(m.s.hip, m.s.sh, m.s.el);
       m.shoulder = abd; m.shoulderClosed = 180 - abd;
       return m;
@@ -610,8 +618,8 @@ export const EXERCISES = {
     // old fixed 25-unit range a rep needed lift 0.48 by the time it passed upT, so calf raises never counted (audit 2026-12-06).
     track: 'an', name: 'Calf Raise', view: 'side', primary: 'heelDrop', downT: 88, upT: 96, concentric: 'down', minRange: 14,
     setup: 'Side-on, camera at ankle height, feet clearly visible.',
-    metrics(p) {
-      const m = common(p), s = m.s, heel = s.side === 'left' ? p[29] : p[30];
+    metrics(p, view, side) {
+      const m = common(p, side), s = m.s, heel = s.side === 'left' ? p[29] : p[30];
       const foot = dist(heel, s.ft) || 1;
       m.lift = (s.ft.y - heel.y) / foot; // + when the heel is above the toes
       m.heelDrop = 100 - m.lift * 60;
@@ -627,7 +635,7 @@ export const EXERCISES = {
     // minRange: cr_short accepts a 68° trunk, which is 14° from upT, so that depth has to count (it needed 57° before).
     track: 'sh', name: 'Crunch', view: 'side', primary: 'torsoAngle', downT: 72, upT: 82, concentric: 'down', minRange: 12,
     setup: 'Lying side-on to the camera, camera on the floor about two metres away.',
-    metrics(p) { const m = common(p); m.torsoAngle = fromVertical(m.s.hip, m.s.sh); return m; },
+    metrics(p, view, side) { const m = common(p, side); m.torsoAngle = fromVertical(m.s.hip, m.s.sh); return m; },
     bottom: [
       { id: 'cr_short', priority: 3, test: m => m.torsoAngle > 68, cue: 'Bring your chest down toward your belt.', yes: 'Good crunch.',
         why: 'The abs flex the spine. Curling, not just lifting the head, is what trains them.' },
@@ -637,7 +645,7 @@ export const EXERCISES = {
   legRaise: {
     track: 'an', name: 'Leg Raise', view: 'side', primary: 'hipLine', downT: 125, upT: 160, concentric: 'down',
     setup: 'Side-on to the camera, whole body in frame.',
-    metrics(p) { const m = common(p); m.hipLine = angle(m.s.sh, m.s.hip, m.s.an); return m; },
+    metrics(p, view, side) { const m = common(p, side); m.hipLine = angle(m.s.sh, m.s.hip, m.s.an); return m; },
     bottom: [
       { id: 'lr_high', priority: 3, test: (m, c) => m.hipLine > lim(c, 'legRaise', 115), cue: 'Lift your legs up to ninety degrees.', yes: 'Good height.',
         why: 'Lifting higher makes the lower abs curl the pelvis, not just the hip flexors.' },
@@ -647,14 +655,14 @@ export const EXERCISES = {
   kneeExt: {
     track: 'an', name: 'Leg Extension', view: 'side', primary: 'knee', downT: 110, upT: 160, concentric: 'up',
     setup: 'Side-on to the camera, hip, knee and ankle in frame.',
-    metrics: p => common(p),
+    metrics: (p, view, side) => common(p, side),
     top: [{ id: 'ke_lockout', priority: 3, test: (m, c) => m.knee < lim(c, 'lockKnee', 165), cue: 'Kick the pad all the way up until it stops.', yes: 'Full squeeze.', why: 'The quads are fully contracted only at full knee extension.' }],
   },
 
   kneeFlex: {
     track: 'an', name: 'Leg Curl', view: 'side', primary: 'knee', downT: 95, upT: 150, concentric: 'down',
     setup: 'Side-on to the camera, hip, knee and ankle in frame.',
-    metrics: p => common(p),
+    metrics: (p, view, side) => common(p, side),
     bottom: [{ id: 'kf_short', priority: 3, test: m => m.knee > 85, cue: 'Curl your heels all the way towards your glutes.', yes: 'Full curl.', why: 'Hamstrings are trained best through their full range.' }],
     top: [{ id: 'kf_extend', priority: 3, test: (m, c) => m.knee < lim(c, 'reachKnee', 150), cue: 'Let your legs straighten fully between reps.', yes: 'Full stretch.', why: 'The stretched position builds the most hamstring strength.' }],
   },
@@ -662,8 +670,8 @@ export const EXERCISES = {
   plank: {
     track: 'hip', name: 'Plank', view: 'side', primary: 'line', downT: -1, upT: 999, hold: true, concentric: 'up',
     setup: 'Side-on to the camera, camera on the floor about two metres away.',
-    metrics(p) {
-      const m = common(p);
+    metrics(p, view, side) {
+      const m = common(p, side);
       m.line = angle(m.s.sh, m.s.hip, m.s.an);
       m.sag = offsetFromLine(m.s.sh, m.s.hip, m.s.an);
       return m;
@@ -766,6 +774,7 @@ export class RepEngine {
     this.autoView = !!opts?.autoView && (!ex.view || ex.view === 'either');
     this.side = null; // the body side the "moving too much" checks follow in side view (locked per set, see pickSide)
     this.downT = P?.downT ?? ex.downTFor?.(ex) ?? ex.downT; this.upT = P?.upT ?? ex.upT;
+    this.minRange = ex.minRangeFor?.(ex) ?? ex.minRange ?? MIN_ROM_DEG; // smallest movement that can be a rep
     this.phase = 'top'; this.reps = 0; this.goodReps = 0;
     this.bottomSnap = null; this.topSnap = null; this.alwaysCount = {};
     this.faultTally = {}; this.tempo = []; // [{ecc, con}] seconds per rep
@@ -843,15 +852,26 @@ export class RepEngine {
     return Math.max(0, 1 - best / con[con.length - 1]);
   }
 
+  /** The side to measure joint angles on (pass to ex.metrics), or null: side-on, the locked side once there is one. */
+  lockedSide() { return this.view === 'side' ? this.side : null; }
+
   update(m, t) {
-    const ex = this.ex, raw = m[ex.primary], events = [];
-    if (raw == null || Number.isNaN(raw)) return events;
+    const ex = this.ex, events = [];
+    if (m[ex.primary] == null || Number.isNaN(m[ex.primary])) return events;
     // Positions for the "moving too much" checks: the middle of the body facing the camera (both sides are equally
     // clear there, so following one side swapped sides frame to frame), one locked side when side-on.
     if (m.pos) {
       const side = m.sideVis ? this.pickSide(m.sideVis) : null, src = this.view === 'front' ? m.pos.mid : m.pos[side];
+      // Side-on, the joint angles follow the locked side too (audit 2026-12-06: only the positions did, so when the far
+      // side flickered clearer for a few frames, the knee or hip angle jumped to the hidden leg's). Metrics measured on
+      // another side are measured again on the locked one; the caller's own flags (unsure) are kept.
+      if (this.view === 'side' && side && m.s?.side && m.s.side !== side && m.px) {
+        const again = ex.metrics(m.px, this.view, side);
+        if (again?.[ex.primary] != null && !Number.isNaN(again[ex.primary])) m = { ...again, unsure: m.unsure };
+      }
       if (src) m = { ...m, ...src };
     }
+    const raw = m[ex.primary];
     // Found on a real iPhone (2026-11-30): ~10 bodyweight reps were counted as 45, because a jittery joint angle
     // crossed the rep thresholds again and again. Now: the angle is smoothed (median of the last 5 frames); a lying
     // exercise (bench press) needs the body lying down; and a
@@ -915,7 +935,7 @@ export class RepEngine {
         if (r.continuous && !r.screen && !m.unsure && !this.liveSeen.has(r.id) && r.test(m, lc)) { this.liveSeen.add(r.id); events.push({ type: 'live', faults: [r] }); }
       }
       // Not a rep: too fast to be a real one, or too small a movement (jitter that crossed both thresholds).
-      if (v > this.upT && ((t - (this.tLeaveTop ?? t)) < MIN_REP_MS || (ex.afterRepMs && t - (this.tCounted ?? -1e9) < ex.afterRepMs) || Math.abs(v - this.bottomSnap[ex.primary]) < (ex.minRange ?? MIN_ROM_DEG))) {
+      if (v > this.upT && ((t - (this.tLeaveTop ?? t)) < MIN_REP_MS || (ex.afterRepMs && t - (this.tCounted ?? -1e9) < ex.afterRepMs) || Math.abs(v - this.bottomSnap[ex.primary]) < this.minRange)) {
         this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
       }
       // A different movement that bends the elbow the same way (curls while set for a press): not a rep of this
