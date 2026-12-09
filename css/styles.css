@@ -2113,3 +2113,8 @@ body::before { background: transparent; }
 /* Delete all my data (A-to-Z #8): a red outline button, off until DELETE is typed */
 .ghost.danger { color: var(--bad); border-color: rgba(var(--bad-rgb), .5); }
 .ghost.danger:disabled { opacity: .45; cursor: not-allowed; }
+/* Privacy policy viewer (2026-12-09): privacy.html in a tall sheet. */
+.privacy-wrap { z-index: 120; }
+.privacy-wrap .sheet { height: 92%; display: flex; flex-direction: column; padding: 0 0 env(safe-area-inset-bottom, 0px); }
+.privacy-wrap .sheet-back { margin: 0; padding: 14px 18px; flex: none; }
+.privacy-wrap iframe { flex: 1; width: 100%; border: 0; background: var(--ink); }
