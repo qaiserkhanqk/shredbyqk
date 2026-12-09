@@ -133,6 +133,19 @@ export function lighterToday() {
   try { return localStorage.getItem(LIGHTER_KEY) === now().today; } catch { return false; }
 }
 
+/* ---------- Hair patterns (js/hair.js) ----------
+   Hair gets only the start dates of the periods she logged, to place each weekly comb count on a cycle day. Only when
+   cycle tracking is on and she has consented here; not in pregnancy or after a birth. The hair screen uses them while
+   drawing and never stores them. Returns null when not allowed. */
+export async function periodStartsForHair() {
+  const f = flags(); if (!f.cycleTracking) return null;
+  await ensureRepo(); if (!repo) return null;
+  try {
+    const s = repo.read(); if (!M.hasConsent(s) || ['pregnant', 'postpartum'].some(k => s.situation?.[k])) return null;
+    return (s.periods || []).map(p => p.start).filter(Boolean).sort();
+  } catch { return null; }
+}
+
 export async function renderCycle() {
   if (!root) return;
   if (!flags().cycleTracking) { root.innerHTML = '<p class="muted small">Period tracking is switched off. Turn it on in Profile.</p>'; return; }
