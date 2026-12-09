@@ -8,6 +8,7 @@ import * as CFG from './cloud-config.js';
 const CHAT = CFG.CHAT || {}; // an older cloud-config.js without CHAT still works
 import { PHOTO_CONFIG } from './foodphoto.js';
 import { getLang } from './food-ur.js';
+import { loadPlaces } from './menus.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import { hindiToRoman } from './translit.js';
 import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply, knowledgeReply, motivateReply } from './chatbot.js';
@@ -222,6 +223,7 @@ async function send() {
     if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
     return render();
   }
+  await loadPlaces().catch(() => {}); // the restaurant lists load after start-up (js/menus.js); a meal is read with them
   // Life changes said in plain words (js/app.js lifeReply): a weight goal with a date, a daily routine, plans to eat out.
   if (!needsQK(text) && X.lifeReply) { try { nav = X.lifeReply(text); } catch (e) { console.warn('life', e); } }
   // "Why?" / "what's the evidence?" about the app's own rules: answered here with the source, live or offline (js/knowledge.js).

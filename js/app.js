@@ -13,7 +13,11 @@ import * as care from './care.js';
 import { parse as parseVoice } from './voicecmd.js';
 import { EXERCISES, RepEngine, allRules, estimateRIR, TIPS, BREATHING } from './exercises.js';
 import { FeedbackCoach, restSeconds } from './feedback.js';
-import { getVideoLandmarker, drawPose, liveModelName } from './pose.js';
+// Speed (2026-12-09): the pose model code (js/pose.js + MediaPipe) loads when the camera is first used, not at start-up.
+let POSE = null; const poseMod = () => import('./pose.js').then(m => (POSE = m));
+const getVideoLandmarker = (...a) => poseMod().then(m => m.getVideoLandmarker(...a));
+const drawPose = (...a) => POSE.drawPose(...a); // only called from camera frames, after startLive has loaded it
+const liveModelName = () => POSE ? POSE.liveModelName() : (poseMod().then(() => { try { renderDiag(); } catch {} }), '…');
 import { toPx, viewOf, Smoother, OneEuro, jointVisibility, VIS_MIN, bestSide, angle } from './angles.js';
 import * as acc from './accuracy.js';
 import { MotionTracker, romSummary, torsoLen } from './motion.js';
@@ -41,7 +45,10 @@ import * as CP from './calpick.js';
 import * as BESTS from './bests.js';
 import * as MF from './musclefeel.js';
 import './photos-ui.js'; // progress photos card (stays on the phone)
-import { cueList, saveClip, getClip, deleteClip, listClipIds, startRecording, exportClips } from './studio.js';
+// Speed (2026-12-09): screens used now and then load the first time they are opened (see the *Mod loaders below).
+const studioMod = () => import('./studio.js');
+const saveClip = async (...a) => (await studioMod()).saveClip(...a), getClip = async (...a) => (await studioMod()).getClip(...a), deleteClip = async (...a) => (await studioMod()).deleteClip(...a);
+const listClipIds = async (...a) => (await studioMod()).listClipIds(...a), startRecording = async (...a) => (await studioMod()).startRecording(...a), exportClips = async (...a) => (await studioMod()).exportClips(...a);
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
 import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
@@ -61,6 +68,7 @@ import { icsFor, dueToday, upcomingTraining, missesInRow, noReminderTime, TRAIN_
 import { notifyLevel } from './signals.js';
 import * as refresh from './refresh.js';
 import { CLOUD, cloudOn } from './cloud-config.js';
+import { loadPlaces } from './menus.js';
 import * as classes from './classes.js';
 import * as routines from './routines.js';
 import * as athletes from './athletes.js';
@@ -76,8 +84,11 @@ import * as warm from './warmup.js';
 import * as freq from './frequency.js';
 import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
-import { initBrain, renderBrain, renderQuran, openWorryTime } from './brainui.js';
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
+let brainUI = null, brainLoaded = false;
+const brainMod = () => (brainUI ||= import('./brainui.js').then(m => { m.initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o) }); brainLoaded = true; return m; }));
+// A Mind tile ([data-brain], on the Mind and Sukoon screens) tapped before js/brainui.js has loaded: load it, then tap again.
+document.addEventListener('click', e => { if (brainLoaded) return; const a = e.target.closest('[data-brain]'); if (!a) return; e.stopImmediatePropagation(); e.preventDefault(); brainMod().then(() => a.click()); }, true);
 import { initLearn, renderLearn, learnedNow } from './learn-ui.js';
 import * as dietWhere from './dietplan.js';
 import * as learnMod from './learn.js';
@@ -85,10 +96,11 @@ import * as mindMod from './mind.js';
 import { GAMES as BRAIN_GAMES, LAB as BRAIN_LAB, speedProgram } from './brain.js';
 import * as LNX from './localnotify.js';
 import * as RA from './restactivity.js';
-import { initReader, renderReader, leaveReader, openReaderAt } from './reader.js';
+let readerUI = null, readerLoaded = null;
+const readerMod = () => (readerUI ||= brainMod().then(() => import('./reader.js')).then(m => { m.initReader({ S, persist: () => persist(), toast: m => toast(m) }); return (readerLoaded = m); }));
 import * as dailyName from './dailyname.js';
 import * as worship from './ramadanworship.js';
-import { loadSurah, quranIndex } from './brainui.js';
+const loadSurah = async s => (await brainMod()).loadSurah(s), quranIndex = async () => (await brainMod()).quranIndex();
 import { WEIGHTED, lastLoad, weekSummary } from './share.js';
 import { initVitals, renderVitals } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
@@ -98,7 +110,8 @@ import { initDone, showDone, updateBurn } from './done-ui.js';
 import * as walkMod from './walk-rewards.js';
 import { initReport, renderReport, weeklyTick } from './report-ui.js';
 import { buildReport, lastWeekStart, mondayMoment, nextMondayMorning } from './report.js';
-import { initLab, renderLab } from './lab-ui.js';
+let labUI = null;
+const labMod = () => (labUI ||= import('./lab-ui.js').then(m => { m.initLab({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), cloud: () => cloud }); return m; }));
 import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
@@ -125,18 +138,22 @@ import { renderScores } from './scoreview.js';
 import { initChat, checkReplies, renderCard as renderChatCard } from './chatui.js';
 import { sanitizePlan } from './dietplan.js';
 import { PHOTO_CONFIG } from './foodphoto.js';
-import { landmarksFrom, analyse, render, navyBodyFat, bfCategory, stanceProblem } from './bodyscan.js';
+const bodyscanMod = () => import('./bodyscan.js'); // photo body scan (and the pose model it needs) loads on first use
 import { postureRoutine, needsPhysio, streak as postureStreak } from './posturefix.js';
 import { personalise, GENDERS, AGES, PERIODS, NOT_NOW, NOTES as ABOUT_NOTES } from './onboarding.js';
-import { initCycle, renderCycle, energyCard, energyAnswer, lighterToday } from './cycle/ui.js';
-import { LIGHTER as CYCLE_LIGHTER } from './cycle/energy.js';
+import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
+// Speed (2026-12-09): the cycle screen (js/cycle/ui.js and its modules) loads the first time it is needed.
+let cycleUI = null;
+const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCycle({ root: $('#cycleRoot'), toast }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
-import { initLongevity, renderLongevity } from './longevity-ui.js';
+let longevityUI = null;
+const longevityMod = () => (longevityUI ||= import('./longevity-ui.js').then(m => { m.initLongevity({ S, persist: () => persist(), toast: m => toast(m) }); return m; }));
 import * as scen from './scenarios.js';
-import { initSkin, renderSkin } from './skin-ui.js';
+let skinUI = null;
+const skinMod = () => (skinUI ||= import('./skin-ui.js').then(m => { m.initSkin(skinOpts()); return m; }));
 import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 
@@ -175,9 +192,7 @@ const persist = () => {
 ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
-initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o) });
 initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id) });
-initReader({ S, persist: () => persist(), toast: m => toast(m) });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
 initHabits({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud }); // habits QK assigned, on Home (js/habits-ui.js)
@@ -230,8 +245,7 @@ function doneFacts() {
   return { streak: store.streak(S), weekDone: program ? program.doneThisWeek : store.thisWeek(S), weekGoal: program ? program.perWeek : S.profile.weeklyGoal || 4, cleanBefore, cleanAfter, program, nextPlanned, walk };
 }
 initReport({ S, persist: () => persist(), lib: LIB, say: (t, o) => say(t, o) });
-initLab({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), cloud: () => cloud });
-$('#labDemo').onclick = async () => { const { demoVideos4 } = await import('./lab-demo.js'); if (!$('#labName').value) $('#labName').value = 'Demo athlete'; window.__qkLab.analyse(demoVideos4()); };
+$('#labDemo').onclick = async () => { await labMod(); const { demoVideos4 } = await import('./lab-demo.js'); if (!$('#labName').value) $('#labName').value = 'Demo athlete'; window.__qkLab.analyse(demoVideos4()); };
 setTimeout(() => { try { if (weeklyTick()) renderToday(); showWeekMoment(); scheduleWeekNote(); } catch (e) { console.warn('weekly report:', e); } }, 1200);
 // The Monday moment (A-to-Z #4): the first open of a new week shows last week in 3 numbers, its main win and one
 // thing for this week, once, then the full report is a tap away. Only once a report for that week was saved.
@@ -326,20 +340,20 @@ function tab(id) {
   if (id === 'train') { renderPrograms(); renderEnergyCard(); }
   if (id === 'progress') { renderProgress(); renderLoad(); renderToday(); $('#youName').textContent = S.profile.name || 'You'; renderBoardCard(); showCoachLink(); }
   if (id === 'rehab') renderRehab();
-  if (id === 'cycle') renderCycle();
+  if (id === 'cycle') cycleMod().then(m => m.renderCycle());
   if (id === 'calm') renderCalm();
   if (id === 'vitals') renderVitals();
-  if (id === 'brain') { try { renderMood(); } catch (e) { console.warn('mood', e); } renderBrain(); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
-  if (id === 'quran') renderQuran();
-  if (id !== 'reader') leaveReader();
-  if (id === 'reader') renderReader();
+  if (id === 'brain') { try { renderMood(); } catch (e) { console.warn('mood', e); } brainMod().then(m => m.renderBrain()); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
+  if (id === 'quran') brainMod().then(m => m.renderQuran());
+  if (id !== 'reader') readerLoaded?.leaveReader();
+  if (id === 'reader') readerMod().then(m => m.renderReader());
   if (id === 'fitage') renderFitAge();
-  if (id === 'longevity') renderLongevity();
-  if (id === 'skin') renderSkin();
+  if (id === 'longevity') longevityMod().then(m => m.renderLongevity());
+  if (id === 'skin') skinMod().then(m => m.renderSkin());
   if (id === 'combine') renderCombine();
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();
-  if (id === 'lab') renderLab();
+  if (id === 'lab') labMod().then(m => m.renderLab());
   if (id === 'food') renderFood();
   if (id === 'scan') $('#hipWrap').hidden = S.profile.sex === 'male';
   window.scrollTo(0, 0);
@@ -396,7 +410,7 @@ $('#faithCard')?.addEventListener('click', e => {
   const F = (S.faith ||= {}), act = t.dataset.faith;
   if (act === 'toggle') { const d = dailyName.dayNumber(); F.openDay = F.openDay === d ? null : d; persist(); return renderFaithCard(); }
   if (act === 'hide') { F.hide = true; persist(); renderFaithCard(); syncFaithSetting(); return toast('Hidden. Turn it back on in Me → Settings.'); }
-  if (act === 'read') { openReaderAt(+t.dataset.s, +t.dataset.a); return tab('reader'); }
+  if (act === 'read') { const s0 = +t.dataset.s, a0 = +t.dataset.a; readerMod().then(m => m.openReaderAt(s0, a0)); return tab('reader'); }
 });
 $('#faithCard')?.addEventListener('change', async e => {
   if (e.target.dataset.faith !== 'notify') return;
@@ -448,7 +462,7 @@ $('#ramadanHome')?.addEventListener('click', async e => {
   const t = e.target.closest('[data-rh]'); if (!t) return;
   const [act, a] = t.dataset.rh.split(':');
   if (act === 'mind') return tab('brain');
-  if (act === 'read') { const x = worship.pageStart(await loadPages(), +a); if (x) { openReaderAt(x.s, x.a); tab('reader'); } }
+  if (act === 'read') { const x = worship.pageStart(await loadPages(), +a); if (x) { readerMod().then(m => m.openReaderAt(x.s, x.a)); tab('reader'); } }
 });
 $('#ramadanMind')?.addEventListener('change', e => {
   const k = e.target.dataset?.pin; if (!k) return;
@@ -529,7 +543,7 @@ $('#khatamCard')?.addEventListener('click', e => {
   if (act === 'start' || act === 'again') { K.plan = worship.newPlan({ days: +($('#khDays')?.value || K.plan?.days || 30) }); persist(); renderRamadanMind(); return renderRamadanHome(); }
   if (act === 'later') { K.offerOff = worship.dayKey(S.profile.ramadan?.until || 0); persist(); renderRamadanMind(); return renderRamadanHome(); }
   if (act === 'stop') { if (!confirm('Stop this khatam plan? The pages you marked are cleared.')) return; delete K.plan; persist(); renderRamadanMind(); return renderRamadanHome(); }
-  if (act === 'read') { const x = worship.pageStart(quranPages, +a); if (!x) return; openReaderAt(x.s, x.a); return tab('reader'); }
+  if (act === 'read') { const x = worship.pageStart(quranPages, +a); if (!x) return; readerMod().then(m => m.openReaderAt(x.s, x.a)); return tab('reader'); }
   if (act === 'tick') {
     const to = +a, from = +b, done = t.getAttribute('aria-pressed') === 'true';
     K.plan = done ? worship.unmarkTo(K.plan, from - 1) : worship.markRead(K.plan, to);
@@ -1001,6 +1015,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && (!
 let lastSource = null, lastSet = null;
 
 async function startLive({ mode, source, file, auto = false, opts = {} }) {
+  await poseMod();
   keepAwake(true);
   $('#setup').hidden = true; $('#summary').hidden = true; $('#live').hidden = false;
   $('#tempoRing').hidden = true;
@@ -1978,6 +1993,7 @@ function kneeChart(curves, mode) {
 /* ---------- Body scan ---------- */
 async function runScan(file) {
   if (!file) return;
+  const { landmarksFrom, analyse, render, stanceProblem } = await bodyscanMod();
   $('#scanStatus').textContent = 'Analysing your posture…'; $('#scanResult').hidden = true;
   try {
     const { source, w, h, lms } = await landmarksFrom(file);
@@ -1999,7 +2015,8 @@ async function runScan(file) {
 $('#scanFile').onchange = e => { runScan(e.target.files[0]); e.target.value = ''; };
 $('#scanFile2').onchange = e => { runScan(e.target.files[0]); e.target.value = ''; };
 
-$('#calcBf').onclick = () => {
+$('#calcBf').onclick = async () => {
+  const { navyBodyFat, bfCategory } = await bodyscanMod();
   const p = S.profile, raw = id => parseFloat($(id).value), inch = (S.prefs?.tapeUnit || 'cm') === 'in', TAPE = ['#bNeck', '#bWaist', '#bHip', '#bChest', '#bArm', '#bThigh'], v = id => (TAPE.includes(id) && inch ? Math.round(raw(id) * 2.54 * 10) / 10 : raw(id));
   const known = raw('#bKnown');
   if (!p.heightCm) { $('#bfOut').innerHTML = '<p class="muted small">Add your height under Me (the round button at the top) → Profile &amp; coach first.</p>'; return; }
@@ -3645,6 +3662,7 @@ function renderPostureCard() {
 const fullScan = {};
 async function guidedScan(file, want) {
   if (!file) return;
+  const { landmarksFrom, analyse, stanceProblem } = await bodyscanMod();
   const slot = $(want === 'front' ? '#frontSlot' : '#sideSlot');
   try {
     const { w, h, lms } = await landmarksFrom(file);
@@ -4840,7 +4858,7 @@ function renderLoad() {
 /* ---------- Studio ---------- */
 let studioGroup = 'Coaching', studioRec = null, studioHave = new Set(), studioBusy = false;
 async function renderStudio() {
-  const cues = cueList(heardLines()); studioHave = new Set(await listClipIds());
+  const cues = (await studioMod()).cueList(heardLines()); studioHave = new Set(await listClipIds());
   const groups = [...new Set(cues.map(c => c.group))];
   $('#studioGroups').innerHTML = groups.map(g => `<button type="button" class="mchip ${g === studioGroup ? 'on' : ''}" data-sg="${esc(g)}">${esc(g)}</button>`).join('');
   const done = cues.filter(c => studioHave.has(c.id)).length;
@@ -4950,12 +4968,12 @@ function applyAbout() {
   try { if (r.intent) localStorage.setItem('shred_onboard_intent', r.intent); } catch {}
   return r.route;
 }
-initCycle({ root: $('#cycleRoot'), toast });
 
 /* ---------- Boot ---------- */
-initLongevity({ S, persist: () => persist(), toast: m => toast(m) });
-initSkin({ S, persist: () => persist(), toast: m => toast(m), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; if (c.city === 'My location' && c.here) return { name: c.here.near ? `near ${c.here.near}` : 'your location', lat: c.here.lat, lng: c.here.lng }; const x = prayer.city(c.city); return x ? { name: x.name, lat: x.lat, lng: x.lng } : null; } });
+const skinOpts = () => ({ S, persist: () => persist(), toast: m => toast(m), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; if (c.city === 'My location' && c.here) return { name: c.here.near ? `near ${c.here.near}` : 'your location', lat: c.here.lat, lng: c.here.lng }; const x = prayer.city(c.city); return x ? { name: x.name, lat: x.lat, lng: x.lng } : null; } });
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
+// Speed (2026-12-09): the restaurant lists (js/places-*.js) load on the first tap or key press, not at start-up.
+for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => loadPlaces().catch(() => {}), { once: true, capture: true });
 if (S.profile.name) {
   // Returning client: straight to Today. The first tap anywhere wakes the voice (phones need a tap before sound).
   $('#welcome').hidden = true;
@@ -6052,7 +6070,7 @@ initLearn({ S, persist: () => persist(), lineChart, areaOf: careAreaOf,
   targets: () => { try { const t = N.targets(S.profile); return t ? { kcal: t.kcal, protein: t.protein } : null; } catch { return null; } },
   names: () => ({ ...Object.fromEntries(Object.values(LIB).map(x => [x.id, x.name])), ...Object.fromEntries([...BRAIN_GAMES, ...BRAIN_LAB].map(g => ['brain:' + g.id, g.name])) }),
   faultLabels: () => Object.fromEntries(Object.values(EXERCISES).flatMap(allRules).map(r => [r.id, r.cue || r.id])) });
-$('#worryDue')?.addEventListener('click', () => openWorryTime());
+$('#worryDue')?.addEventListener('click', () => brainMod().then(m => m.openWorryTime()));
 // Sign-up: "Where do you live?" (starts on a guess from the phone's time zone; the food plan uses it).
 { const sel = $('#obCountry'); if (sel) { let guess = S.profile.shopsIn; if (!guess) { try { guess = dietWhere.whereFromZone(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { guess = 'other'; } }
   sel.innerHTML = dietWhere.WHERE.map(w => `<option value="${w.id}" ${w.id === guess ? 'selected' : ''}>${esc(w.label)}</option>`).join(''); } }
@@ -6494,7 +6512,7 @@ document.addEventListener('change', e => { if (e.target.id === 'scenPick') { sce
    The card text comes from the encrypted cycle store each time; nothing of it is kept in S or synced. */
 async function renderEnergyCard() {
   const box = $('#energyCard'); if (!box) return;
-  let c = null; try { c = await energyCard(); } catch { c = null; }
+  let c = null; try { c = readFlags().cycleTracking ? await (await cycleMod()).energyCard() : null; } catch { c = null; }
   box.hidden = !c; if (!c) { box.innerHTML = ''; return; }
   box.innerHTML = `<span class="eyebrow">Energy</span><b>${esc(c.title)}</b><p class="small" style="margin:0">${esc(c.text)}</p>
     <div class="row" style="gap:8px;flex-wrap:wrap">${c.offer
@@ -6503,7 +6521,7 @@ async function renderEnergyCard() {
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-energy]'); if (!b) return;
-  const a = b.dataset.energy, ok = await energyAnswer(a, b.dataset.v);
+  const a = b.dataset.energy, ok = await (await cycleMod()).energyAnswer(a, b.dataset.v);
   if (!ok) return toast('That didn\'t save. Nothing was changed.');
   if (a === 'lighter') toast('Lighter session set for today.');
   if (a === 'keep') toast('Plan kept.');

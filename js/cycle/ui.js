@@ -24,7 +24,7 @@ import { ZARA_WELCOME } from '../onboarding.js';
 import { midlifeObservations, SOURCES as MIDLIFE_SOURCES, INTRO as MIDLIFE_INTRO } from './midlife.js';
 import { doctorCard, hideDoctorChecks, overdueNextStep, TITLE as DOCTOR_TITLE, SOURCES as DOCTOR_SOURCES } from './doctorchecks.js';
 import { comfortSuggestions, pendingComfortQuestions, logComfortTry, answerComfort, deleteComfort, ANSWERS, REVIEW_STATUS } from './comfort.js';
-import { energyToday, markEnergyChoice } from './energy.js';
+import { energyToday, markEnergyChoice, lighterToday, LIGHTER_KEY } from './energy.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MSG = {
@@ -108,7 +108,6 @@ async function act(fn, ok) {
 /* ---------- Energy days on the Training screen (js/cycle/energy.js, flag energyTraining) ----------
    Training gets only today's card text and her choice. No cycle data enters the main app store or the coach voice:
    the lighter-day choice is a date in its own localStorage key, read by app.js todayAdjust(). */
-const LIGHTER_KEY = 'shred_energy_lighter';
 export async function energyCard() {
   const f = flags(); if (!f.cycleTracking || !f.energyTraining) return null;
   await ensureRepo(); if (!repo) return null;
@@ -127,11 +126,7 @@ export async function energyAnswer(action, value) {
     return true;
   } catch { return false; }
 }
-/** Did she choose a lighter day today? Sync, for app.js todayAdjust(). Off when the flag is off. */
-export function lighterToday() {
-  const f = flags(); if (!f.cycleTracking || !f.energyTraining) return false;
-  try { return localStorage.getItem(LIGHTER_KEY) === now().today; } catch { return false; }
-}
+export { lighterToday }; // moved to energy.js; kept here for older callers
 
 export async function renderCycle() {
   if (!root) return;

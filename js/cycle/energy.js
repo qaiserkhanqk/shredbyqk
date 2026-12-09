@@ -19,7 +19,8 @@
 // claims; the wording names only what she logged.
 import { hasConsent, categoryOn, CATEGORIES } from './model.js';
 import { findPatterns, insightForToday } from './patterns.js';
-import { diffDays } from './dates.js';
+import { diffDays, today as localToday } from './dates.js';
+import { readFlags } from './flags.js';
 
 export const ENERGY_VERSION = 'energy-days-0.1.0';
 export const ASK_DAYS = 3; // ask on days 1–3 of a logged period (the same UI window as companion.js PERIOD_DAYS)
@@ -76,4 +77,13 @@ export function markEnergyChoice(s, today, choice) {
   e.done[today] = choice;
   for (const d of Object.keys(e.done)) if (diffDays(d, today) > 60) delete e.done[d]; // keep two months, nothing more
   return s;
+}
+
+/* The lighter-day choice is a date in its own localStorage key, read by app.js todayAdjust(). It lives here (not in
+   ui.js) so the Training and Home screens can read it without loading the whole cycle screen (speed, 2026-12-09). */
+export const LIGHTER_KEY = 'shred_energy_lighter';
+/** Did she choose a lighter day today? Sync, for app.js todayAdjust(). Off when the flag is off. */
+export function lighterToday() {
+  const f = readFlags(); if (!f.cycleTracking || !f.energyTraining) return false;
+  try { return localStorage.getItem(LIGHTER_KEY) === localToday(); } catch { return false; }
 }
