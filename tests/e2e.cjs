@@ -271,6 +271,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   const sensorLog = await p.textContent('#rehabActive');
   check('sensor: three tries saved as a phone-on-limb knee bend of about 120°', /Knee bend: 12[0-2](\.\d)? degrees( \(left\))?, phone on limb/.test(sensorLog), (sensorLog.match(/Knee bend:[^.]*\./) || [''])[0] + ' | sheet: ' + (await p.isVisible('#snStatus') ? await p.textContent('#snTry') + ' / ' + await p.textContent('#snStatus') : 'closed'));
   check('sensor: measurement row says phone on limb', /phone on limb/.test(sensorLog));
+  // After a measurement a sheet gives the result and the next step (QK, 2026-12-09: it used to be a toast only).
+  check('measurement saved: result sheet with a next step', /Measurement saved/.test(await p.textContent('#rsheetBody')) && /Next:/.test(await p.textContent('#rsheetBody')));
+  await p.click('#rdDone'); await p.waitForTimeout(300);
 
   // Strength check and overall rating.
   await p.click('#rehabActive [data-strength=slSitToStand]'); await p.fill('#stReps', '8'); await p.click('#stSave');
