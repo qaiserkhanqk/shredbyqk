@@ -128,3 +128,36 @@ export function cyclePattern(rows, tags, signs, opts = {}) {
   }).filter(Boolean);
   return { lines, checks: n, days: d, basis: `Based on ${n} checks over ${d} days, using the periods you logged. A pattern in your own records, not proof of a cause.`, ...CYCLE_NOTE };
 }
+
+// ---- Weekly comparisons (added by the hair feature: weekly comb count vs cycle, food, sleep and stress) ----
+// compare(points, inGroup, opts) → null below MIN_WEEKS / MIN_SIDE, else both averages with week counts. trend(points).
+export const MIN_WEEKS = 6;
+export const MIN_SIDE = 2;
+export const NOTE = 'These are patterns in your own records. They do not show that one thing caused the other.';
+
+const wMean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
+
+/**
+ * Compare a weekly measure between weeks that are in one group and weeks that are not.
+ * @param points [{ at, value }] one per week (the measure)
+ * @param inGroup (point) => true | false | null  (null: no information for that week, left out)
+ * @returns null below the minimum, else { weeks, inGroup: { n, avg }, other: { n, avg }, diff, note }
+ */
+export function compare(points = [], inGroup, { minWeeks = MIN_WEEKS, minSide = MIN_SIDE } = {}) {
+  const xs = points.filter(p => Number.isFinite(p?.value));
+  if (xs.length < minWeeks) return null;
+  const tagged = xs.map(p => ({ p, g: inGroup(p) })).filter(x => x.g === true || x.g === false);
+  const a = tagged.filter(x => x.g).map(x => x.p.value), b = tagged.filter(x => !x.g).map(x => x.p.value);
+  if (a.length < minSide || b.length < minSide) return null;
+  const ia = wMean(a), ib = wMean(b);
+  return { weeks: a.length + b.length, inGroup: { n: a.length, avg: r1(ia) }, other: { n: b.length, avg: r1(ib) }, diff: r1(ia - ib), note: NOTE };
+}
+/** Weekly points → a simple trend: the first weeks' average against the last weeks' average (their own baseline). */
+export function trend(points = [], { minWeeks = 3, span = 3 } = {}) {
+  const xs = [...points].filter(p => Number.isFinite(p?.value)).sort((x, y) => x.at - y.at);
+  if (xs.length < minWeeks) return null;
+  const k = Math.min(span, Math.floor(xs.length / 2) || 1);
+  const first = wMean(xs.slice(0, k).map(p => p.value)), last = wMean(xs.slice(-k).map(p => p.value));
+  return { weeks: xs.length, first: r1(first), last: r1(last), change: r1(last - first) };
+}

@@ -1,0 +1,70 @@
+// Browser test: the Hair screen in Longevity. UAE pre-fill, profile, plan with evidence labels, red-flag doctor card,
+// comb count, patterns hidden until 6 weeks, under-18 view, and "Delete all my data" clears hair.
+// Run: NODE_PATH=<playwright> node tests/hair-ui.cjs
+const { launch, finishSignUp } = require('./browser.cjs');
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+let fails = 0, count = 0;
+const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
+(async () => {
+  const b = await launch(), errs = [];
+  const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
+    if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
+  const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+  await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
+  const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(500);
+  const text = s => p.evaluate(q => document.querySelector(q)?.innerText || '', s);
+  await p.evaluate(() => { const S = window.__shred.S; S.profile.shopsIn = 'ae'; S.profile.sex = 'female'; S.profile.age = 30; delete S.profile.ageBand; });
+
+  await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300);
+  check('Longevity shows a Hair button', await p.isVisible('#longevity [data-go=hair]'));
+  await p.click('#longevity [data-go=hair]'); await p.waitForTimeout(500);
+  check('Hair screen opens', await p.evaluate(() => document.querySelector('#hair').classList.contains('on')));
+  check('UAE: water pre-filled as desalinated, with the reason', await p.evaluate(() => window.__shred.S.beauty.hair.profile.water === 'desal') && /desalinated/.test(await text('#hrWaterWhy')), await text('#hrProfile'));
+  check('no plan until the questions are answered', /Answer the questions/.test(await text('#hrPlan')));
+  const pick = async (q, o) => { await p.click(`[data-hrq="${q}|${o}"]`); await p.waitForTimeout(80); };
+  await pick('type', 'curly'); await pick('texture', 'medium'); await pick('scalp', 'dry'); await pick('concerns', 'shedding'); await pick('howLong', 'lt3m');
+  await pick('styling', 'tight'); await pick('wash', 'weekly'); await pick('diet', 'mixed'); await pick('recent', 'birth'); await pick('other', 'none');
+  const plan = await text('#hrPlan');
+  check('plan shows the tight-styles card with "Strong evidence"', /Loosen tight styles/.test(plan) && /Strong evidence/.test(plan), plan);
+  check('plan shows the hard-water card with "Limited evidence" and no hair-loss claim', /Desalinated or hard water/.test(plan) && /Limited evidence/.test(plan) && /No study has shown/.test(plan));
+  check('biotin card with the blood-test warning', /Biotin/.test(plan) && /blood test/.test(plan));
+  check('each card has "Why you\'re seeing this" with a source', await p.evaluate(() => [...document.querySelectorAll('.hr-card')].every(c => /Why you're seeing this/.test(c.innerText) && /Source:/.test(c.innerHTML))));
+  check('no paid placements line', /no paid placements/.test(plan));
+  check('no doctor card yet', await p.evaluate(() => document.querySelector('#hrFlags').hidden));
+  check('food card lists dishes from the food list', /Daal masoor|Rajma|Cholay/.test(await text('#hrFood')), await text('#hrFood'));
+  check('profile collapses when all answered', /Change answers/.test(await text('#hrProfile')));
+  await p.click('[data-hredit]'); await p.waitForTimeout(100);
+  await pick('other', 'patches');
+  check('red flag (bald patches) → doctor card shown first', await p.evaluate(() => !document.querySelector('#hrFlags').hidden) && /see a doctor/i.test(await text('#hrFlags')) && /Bald patches/.test(await text('#hrFlags')));
+  await pick('other', 'none');
+
+  await p.fill('#hrCount', '14'); await p.click('[data-hrcount]'); await p.waitForTimeout(200);
+  check('comb count saved', await p.evaluate(() => window.__shred.S.beauty.hair.counts.length === 1 && window.__shred.S.beauty.hair.counts[0].n === 14) && /Last count 14/.test(await text('#hrComb')));
+  check('patterns hidden below 6 weeks', /at least 6 weekly counts/.test(await text('#hrLinks')) && /you have 1/.test(await text('#hrLinks')), await text('#hrLinks'));
+  await p.evaluate(() => { const S = window.__shred.S, W = 7 * 864e5, now = Date.now();
+    S.beauty.hair.counts = [10, 12, 30, 11, 32, 12, 31, 10].map((n, i) => ({ at: now - (7 - i) * W, n }));
+    S.readiness = []; S.beauty.hair.counts.forEach((c, i) => { for (let d = 0; d < 3; d++) S.readiness.push({ at: c.at - d * 864e5, sleepQ: i % 2 ? 2 : 6, stress: i % 2 ? 2 : 6 }); }); });
+  await p.click('#hair > .back'); await p.waitForTimeout(200); await p.click('#longevity [data-go=hair]'); await p.waitForTimeout(400);
+  const links = await text('#hrLinks');
+  check('after 8 weeks: sleep and stress pattern with weeks behind it, and "patterns, not causes"', /Sleep and stress/.test(links) && /Based on \d+ weeks/.test(links) && /do not show that one thing caused/.test(links), links);
+  check('chart drawn', await p.evaluate(() => !!document.querySelector('#hrComb svg polyline')));
+  check('cycle option offered (off by default)', await p.evaluate(() => { const x = document.querySelector('[data-hrcycle]'); return x && !x.checked; }));
+  check('no sideways scrolling', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+
+  // Under 18: tips only
+  await p.evaluate(() => { window.__shred.S.profile.age = 16; }); await p.click('#hair > .back'); await p.waitForTimeout(200); await p.click('#longevity [data-go=hair]'); await p.waitForTimeout(400);
+  check('under 18: parent note, no comb count, photos or patterns, no biotin card', /parent/.test(await text('#hrMinor')) && await p.evaluate(() => document.querySelector('#hrComb').hidden && document.querySelector('#hrPhoto').hidden && document.querySelector('#hrLinks').hidden) && !/Biotin/.test(await text('#hrPlan')));
+
+  // Delete all my data removes hair too
+  await p.evaluate(() => { const S = window.__shred.S; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  check('hair data is in the saved app store (so it is in the backup file)', await p.evaluate(() => !!JSON.parse(localStorage.getItem('shred_qk_v1')).beauty?.hair?.counts?.length));
+  await p.evaluate(() => { const w = document.querySelector('#wipeConfirm'); w.value = 'DELETE'; w.dispatchEvent(new Event('input')); document.querySelector('#wipeBtn').click(); });
+  await p.waitForTimeout(1500);
+  check('after "Delete all my data" no hair data is left', await p.evaluate(() => !JSON.parse(localStorage.getItem('shred_qk_v1') || '{}').beauty?.hair?.counts));
+  check('no page errors', !errs.length, errs.join(' | '));
+  await b.close();
+  console.log(`\n${count - fails}/${count} passed`); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

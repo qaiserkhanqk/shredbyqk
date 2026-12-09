@@ -2188,3 +2188,11 @@ body::before { background: transparent; }
 .ev-strong { color: var(--good); } .ev-moderate, .ev-guidance { color: var(--z1, var(--text)); } .ev-limited, .ev-none { color: var(--warn); }
 .ev-sponsored { border: 1px dashed var(--line); border-radius: var(--r-md); padding: 8px 12px; }
 .sc-flag-hot { border-color: var(--warn); }
+/* Hair screen (js/hair-ui.js) */
+.hr-q { display: flex; flex-direction: column; gap: 6px; }
+.hr-card { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
+.hr-ev { align-self: flex-start; font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); }
+.hr-ev.strong { color: var(--good); } .hr-ev.moderate { color: var(--text); } .hr-ev.ifLow { color: var(--warn); }
+.hr-chart { width: 100%; height: auto; color: var(--accent, currentColor); }
+.hr-flags { border: 1px solid var(--warn); }
+#hrPhoto figure img { width: 100%; max-width: 320px; border-radius: var(--r-md); }

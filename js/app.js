@@ -158,6 +158,8 @@ let skinUI = null;
 const skinMod = () => (skinUI ||= import('./skin-ui.js').then(m => { m.initSkin(skinOpts()); return m; }));
 let skinCheckUI = null, skinCheckLoaded = null;
 const skinCheckMod = () => (skinCheckUI ||= import('./skincheck-ui.js').then(m => { m.initSkinCheck({ S, N, persist: () => persist(), toast: m => toast(m), cycleTags: keys => cycleMod().then(c => c.cycleTagsFor(keys)) }); return (skinCheckLoaded = m); }));
+let hairUI = null;
+const hairMod = () => (hairUI ||= import('./hair-ui.js').then(m => { m.initHair({ S, persist: () => persist(), toast: m => toast(m), N, go: id => tab(id), periodStarts: () => cycleMod().then(c => c.periodStartsForHair()), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; const x = c.city === 'My location' ? null : prayer.city(c.city); return x ? { name: x.name } : { name: c.city }; } }); return m; }));
 import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
@@ -318,7 +320,7 @@ function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial')
 // Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
 const hubOf = id => ['train', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
   : id === 'cycle' ? 'cycle' // its own tab for women who track periods (QK, 2026-12-06)
-  : ['longevity', 'fitage', 'vitals', 'skin', 'skincheck'].includes(id) ? 'longevity'
+  : ['longevity', 'fitage', 'vitals', 'skin', 'skincheck', 'hair'].includes(id) ? 'longevity'
   : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
 // Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
 let cameFrom = null;
@@ -358,6 +360,7 @@ function tab(id) {
   if (id === 'skin') skinMod().then(m => m.renderSkin());
   if (id !== 'skincheck') skinCheckLoaded?.leaveSkinCheck();
   if (id === 'skincheck') skinCheckMod().then(m => m.renderSkinCheck());
+  if (id === 'hair') hairMod().then(m => m.renderHair());
   if (id === 'combine') renderCombine();
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();
@@ -3819,8 +3822,8 @@ document.addEventListener('click', e => {
 });
 $('#privacyClose').onclick = () => { $('#privacySheet').hidden = true; };
 // Delete all my data (A-to-Z #8): everything this app keeps on the phone, after typing DELETE. localStorage belongs to
-// this app's origin only; IndexedDB holds photos, skin checks, voice cues and the cycle's encrypted store.
-const APP_DBS = ['shred_photos', 'shred_skin', 'shred-studio', 'shred_cycle_keys'];
+// this app's origin only; IndexedDB holds photos, skin checks, hair photos, voice cues and the cycle's encrypted store.
+const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred-studio', 'shred_cycle_keys'];
 $('#wipeConfirm').oninput = e => { $('#wipeBtn').disabled = e.target.value.trim().toUpperCase() !== 'DELETE'; };
 $('#wipeBtn').onclick = async () => {
   if ($('#wipeConfirm').value.trim().toUpperCase() !== 'DELETE') return;
@@ -6592,7 +6595,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-tape
 try { renderTape(); } catch {}
 
 /* ---------- Face lock (js/lock.js): photos by default; journal and cycle if switched on ---------- */
-const LOCK_FOR = { skin: 'photos', scan: 'photos', cycle: 'cycle' };
+const LOCK_FOR = { skin: 'photos', hair: 'photos', scan: 'photos', cycle: 'cycle' };
 async function renderLock() {
   const ok = await lockMod.lockSupported(), on = lockMod.lockIsOn(), areas = lockMod.lockAreas(), wrap = $('#pLockWrap'); if (!wrap) return;
   $('#pLockNote').textContent = ok ? 'Keeps your photos behind this phone\'s own Face ID or fingerprint. The app never sees your face. Once opened, it stays open for 5 minutes.' : 'Face lock needs a phone with Face ID, a fingerprint reader or a screen lock, opened over a secure connection.';
