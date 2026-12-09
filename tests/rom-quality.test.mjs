@@ -119,5 +119,62 @@ check('nearSideJoints: right side seen best mirrors to the right', JSON.stringif
 }
 check('majorityView: a side-on recording reads as side', majorityView(bendFrames(), viewOf) === 'side');
 
+// QK's iPhone 12, 2026-12-09: the backward bend and the shoulder side raise "couldn't be measured".
+// Backward bend: the gate wanted the heel and toe, which are often cut off or poorly seen. Now shoulder and hip only;
+// facing comes from the feet when seen, else from the head (nose ahead of the ear).
+function backFrames({ feet = true, face = 1 } = {}) {
+  const fr = [];
+  for (let i = 0; i < 360; i++) {
+    const deg = 25 * Math.max(0, Math.sin(i / 360 * Math.PI * 6)), r = deg * Math.PI / 180;
+    const hip = { x: 300, y: 500 }, sh = { x: 300 - face * 250 * Math.sin(r), y: 500 - 250 * Math.cos(r) };
+    const px = Array.from({ length: 33 }, () => ({ x: 300, y: 300, v: 0.3 }));
+    const put = (k, q, v = 0.95) => { px[k] = { ...q, v }; };
+    put(12, { x: sh.x + 6, y: sh.y }, 0.3); put(24, { x: 306, y: 502 }, 0.3); put(0, { x: sh.x + face * 40, y: sh.y - 60 }); put(7, { x: sh.x + face * 5, y: sh.y - 60 }); put(11, sh); put(13, { x: sh.x - face * 30, y: sh.y + 120 }); put(23, hip); put(25, { x: 300, y: 700 }); put(27, { x: 300, y: 900 });
+    if (feet) { put(29, { x: 300 - face * 15, y: 915 }); put(31, { x: 300 + face * 40, y: 915 }); } else { put(29, { x: 285, y: 1010 }, 0.2); put(31, { x: 340, y: 1010 }, 0.2); }
+    fr.push({ t: i * 33.3, px });
+  }
+  return fr;
+}
+{
+  const old = assessQuality(backFrames({ feet: false }), { ...opts, joints: [11, 23, 29, 31] });
+  check('reproduces: the old backward-bend gate (heel and toe needed) rejects a recording with the feet cut off', !old.ok && old.score < 40, `score ${old.score}`);
+  for (const face of [1, -1]) {
+    const f = backFrames({ feet: false, face }), q = assessQuality(f, { ...opts, joints: qualityJoints('trunkExtension', f) }), r2 = await runRomTest('trunkExtension', f);
+    check(`backward bend, feet out of view, facing ${face > 0 ? 'right' : 'left'}: passes and measures about 25° (facing from the head)`, q.ok && r2.ok && Math.abs(r2.value - 25) <= 2, `q ${q.score} r ${JSON.stringify({ ok: r2.ok, v: r2.value, i: r2.issues })}`);
+  }
+  const wf = await runRomTest('trunkExtension', backFrames({ feet: true }));
+  check('backward bend with the feet seen: still about 25°', wf.ok && Math.abs(wf.value - 25) <= 2);
+}
+// Shoulder side raise: hips often out of the bottom of the frame with the arms up, and the general view check (shoulder
+// width ÷ torso length) reads "side" once the shoulders rise and narrow. Now: shoulders and elbows only, the trunk line
+// from the hip when seen else square to the shoulder line, and a front-on check that needs no hips.
+function abdFrames({ hips = true, side = false } = {}) {
+  const fr = [];
+  for (let i = 0; i < 360; i++) {
+    const deg = 170 * Math.max(0, Math.sin(i / 360 * Math.PI * 6)), r = deg * Math.PI / 180, shY = 300, hipY = hips ? 650 : 1030, half = side ? 8 : 60;
+    const px = Array.from({ length: 33 }, () => ({ x: 300, y: 300, v: 0.9 }));
+    const put = (k, q, v = 0.95) => { px[k] = { ...q, v }; };
+    put(0, { x: 300, y: shY - 80 }); put(11, { x: 300 + half, y: shY }); put(12, { x: 300 - half, y: shY });
+    put(23, { x: 300 + half * 0.7, y: hipY }, hips ? 0.95 : 0.35); put(24, { x: 300 - half * 0.7, y: hipY }, hips ? 0.95 : 0.35);
+    const arm = 110;
+    put(13, { x: 300 + half + arm * Math.sin(r), y: shY + arm * Math.cos(r) }); put(14, { x: 300 - half - arm * Math.sin(r), y: shY + arm * Math.cos(r) });
+    for (const k of [25, 26, 27, 28]) put(k, { x: 300, y: hipY + 300 }, 0.2);
+    fr.push({ t: i * 33.3, px });
+  }
+  return fr;
+}
+{
+  const sa = ROM_TESTS.shoulderAbduction, fo = { ...opts, view: 'front' };
+  const old = assessQuality(abdFrames({ hips: false }), { ...fo, joints: [11, 12, 13, 14, 23, 24] });
+  check('reproduces: the old side-raise gate rejects a clear front-on recording with the hips out of view', !old.ok && old.score < 40, `score ${old.score} ${old.issues.join(' | ')}`);
+  for (const hips of [true, false]) {
+    const f = abdFrames({ hips }), q = assessQuality(f, { ...fo, viewOf: sa.viewOf, joints: qualityJoints('shoulderAbduction', f) }), r2 = await runRomTest('shoulderAbduction', f);
+    check(`side raise, hips ${hips ? 'in view' : 'out of view'}: passes and reads about 170° both sides`, q.ok && r2.ok && Math.abs(r2.L - 170) <= 4 && Math.abs(r2.R - 170) <= 4, `q ${q.score} ${q.issues.join('|')} L ${r2.L} R ${r2.R}`);
+  }
+  const sideOn = abdFrames({ side: true });
+  check('side raise filmed side-on: the front-on check still says "Face the camera"', !assessQuality(sideOn, { ...fo, viewOf: sa.viewOf, joints: qualityJoints('shoulderAbduction', sideOn) }).ok);
+  check('side raise instructions say how far to stand', /2–3 metres/.test(sa.how) && /2–3 metres/.test(ROM_TESTS.trunkExtension.how));
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');
 process.exit(fails ? 1 : 0);

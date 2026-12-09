@@ -32,6 +32,32 @@ const pick = (f, side) => Object.fromEntries(Object.entries(SIDE[side] || SIDE.l
 const ok6 = (...q) => q.every(p => p && p.v >= 0.6);
 // Which way the person faces along x (+1 = toes point right), from the near foot over the whole recording.
 const facing = (frames, side) => Math.sign(med(frames.map(f => { const j = pick(f, side); return ok6(j.he, j.ft) ? j.ft.x - j.he.x : NaN; }).filter(Number.isFinite))) || 1;
+// Which way the person faces, from the feet when they are seen in enough frames, else from the head: the nose is ahead
+// of the ear. The backward bend used to need the feet (QK's phone, 2026-12-09: "couldn't be measured"): standing far
+// enough back for the whole body is rare when the phone leans on a wall, and feet at the frame edge are poorly seen.
+function facingAny(frames, side) {
+  const foot = frames.map(f => { const j = pick(f, side); return ok6(j.he, j.ft) ? j.ft.x - j.he.x : NaN; }).filter(Number.isFinite);
+  if (foot.length >= 10) return Math.sign(med(foot)) || 1;
+  const ear = side === 'right' ? 8 : 7;
+  const head = frames.map(f => { const n = f.px[0], e = f.px[ear]; return n?.v >= 0.5 && e?.v >= 0.5 ? n.x - e.x : NaN; }).filter(Number.isFinite);
+  return head.length >= 10 ? Math.sign(med(head)) || 1 : null;
+}
+// Shoulder side raise: the trunk line the arm angle is measured from. The hip on that side when it is clearly seen,
+// else a line straight down from the shoulder at right angles to the shoulder line. Front-on with the arms up, the
+// hips are often out of the bottom of the frame and the pose model guesses them (QK, 2026-12-09: side raise not measured).
+function trunkRef(px, sh, other, hip) {
+  if (hip && hip.v >= 0.6) return hip;
+  const ux = other.x - sh.x, uy = other.y - sh.y, n = Math.hypot(ux, uy) || 1;
+  let dx = -uy / n, dy = ux / n; if (dy < 0) { dx = -dx; dy = -dy; }
+  return { x: sh.x + dx * 100, y: sh.y + dy * 100, v: 1 };
+}
+/** Front-on for the shoulder side raise: both shoulders seen, and the shoulders wider apart than about 0.6 upper-arm
+ *  lengths (side-on they overlap). Needs no hips, unlike the general view check. */
+export function armsFrontView(px) {
+  if (!(px[11]?.v >= 0.5 && px[12]?.v >= 0.5)) return 'side';
+  const arm = Math.max(dist(px[11], px[13] || px[11]), dist(px[12], px[14] || px[12])) || 1;
+  return dist(px[11], px[12]) / arm > 0.6 ? 'front' : 'side';
+}
 // Knee flexion with a sign: positive = bent, negative = past straight (hyperextension). The unsigned joint angle can't
 // tell 5° bent from 5° past straight. Facing +x, bending swings the shin back, which makes thigh × shin positive.
 const signedKneeFlex = (j, dir) => { const tx = j.kn.x - j.hip.x, ty = j.kn.y - j.hip.y, sx = j.an.x - j.kn.x, sy = j.an.y - j.kn.y; return (Math.sign(dir * (tx * sy - ty * sx)) || 1) * (180 - angle(j.hip, j.kn, j.an)); };
@@ -101,9 +127,12 @@ export const ROM_TESTS = {
     measure: (frames, { side }) => { const v = frames.map(f => { const b = pick(f, side); return ok6(b.hip, b.sh, b.el) ? angle(b.hip, b.sh, b.el) : NaN; }); return { value: p95(v), side: sideName(side), trials: repPeaks(v) }; }, // side-on: only the near arm is visible
   },
   shoulderAbduction: {
-    name: 'Shoulder side raise', joints: [11, 12, 13, 14, 23, 24], view: 'front', unit: '°', secs: 12, norm: '160–180°', higher: true, bothSides: true,
-    how: 'Face the camera. Raise both straight arms out to the side and up as high as you can, 3 times, slowly.',
-    measure: frames => ({ L: p95(frames.map(f => vis(f.px, [11, 13, 23]) ? angle(f.px[23], f.px[11], f.px[13]) : NaN)), R: p95(frames.map(f => vis(f.px, [12, 14, 24]) ? angle(f.px[24], f.px[12], f.px[14]) : NaN)) }),
+    name: 'Shoulder side raise', joints: [11, 12, 13, 14], view: 'front', viewOf: armsFrontView, unit: '°', secs: 12, norm: '160–180°', higher: true, bothSides: true,
+    how: 'Face the camera from 2–3 metres, so your hands stay in view when they are above your head. Your hips don\'t need to be in view. Raise both straight arms out to the side and up as high as you can, 3 times, slowly.',
+    measure: frames => ({
+      L: p95(frames.map(f => vis(f.px, [11, 12, 13]) ? angle(trunkRef(f.px, f.px[11], f.px[12], f.px[23]), f.px[11], f.px[13]) : NaN)),
+      R: p95(frames.map(f => vis(f.px, [11, 12, 14]) ? angle(trunkRef(f.px, f.px[12], f.px[11], f.px[24]), f.px[12], f.px[14]) : NaN)),
+    }),
   },
   trunkFlexion: {
     name: 'Forward bend', joints: [11, 23], view: 'side', midline: true, unit: '°', secs: 12, norm: 'compare with your own baseline (the number includes bending at the hips)', higher: true,
@@ -118,11 +147,12 @@ export const ROM_TESTS = {
     },
   },
   trunkExtension: {
-    name: 'Backward bend', joints: [11, 23, 29, 31], view: 'side', midline: true, unit: '°', secs: 12, norm: 'about 20–30°', higher: true,
-    how: 'Stand side-on, hands on your lower back. Slowly lean backwards as far as is comfortable, then return. 3 times.',
+    name: 'Backward bend', joints: [11, 23], view: 'side', midline: true, unit: '°', secs: 12, norm: 'about 20–30°', higher: true,
+    how: 'Stand side-on, 2–3 metres from the camera, hands on your lower back. Your head, shoulders and hips need to be in view. Slowly lean backwards as far as is comfortable, then return. 3 times.',
     measure: (frames, { side }) => {
-      // Facing from the near foot (toes ahead of the heel), which the quality check now requires to be seen.
-      const dir = facing(frames, side);
+      // Facing from the near foot when seen, else from the head (facingAny). Backward = the shoulder behind the hip.
+      const dir = facingAny(frames, side);
+      if (dir == null) return { value: NaN, issue: 'The camera couldn\'t tell which way you were facing. Keep your head and feet in view, side-on, and try again.' };
       return { value: p95(frames.map(f => { const b = pick(f, side); if (!ok6(b.sh, b.hip)) return NaN; return Math.sign(dir * (b.sh.x - b.hip.x)) < 0 ? fromVertical(b.hip, b.sh) : 0; })) };
     },
   },

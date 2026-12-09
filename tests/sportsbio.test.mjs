@@ -1,5 +1,5 @@
 // Sports biomechanics screens: bowling action and landing test, on simulated athletes.
-import { analyseBowling, analyseLanding } from '../js/sportsbio.js';
+import { analyseBowling, analyseLanding, BOWL_PHASES } from '../js/sportsbio.js';
 
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
@@ -74,6 +74,23 @@ check('clean landing: both knees in line', r.ok && r.landings === 1 && r.finding
 r = analyseLanding(landing(25, 3));
 check('left knee caving in on landing is flagged, with asymmetry', r.L > 10 && r.R <= 10 && r.findings.some(f => /Left knee caves/.test(f.title)) && r.findings.some(f => /differ/.test(f.title)), JSON.stringify({ L: r.L, R: r.R }));
 check('no landing → explains how to do it', analyseLanding(landing(0, 0).map(f => ({ ...f, px: f.px.map((p, k) => (k >= 23 ? { ...p, y: 300 + k } : p)) }))).ok === false);
+
+// Body breakdown (QK, 2026-12-09: the bowling result said nothing about the body or muscles).
+{
+  // 600 ms clip: run-up before, release at 250 ms, follow-through after. Bowling elbow straight above the shoulder at release.
+  const fr = bowler({ kneeAt: t => (t < 150 ? 170 : 165 + (t - 150) / 100 * 10), dur: 600 }).map(f => { const px = [...f.px]; px[14] = P(px[16].x - 8, (px[12].y + px[16].y) / 2); return { ...f, px }; });
+  const b = analyseBowling(fr, { arm: 'R' }), bd = b.breakdown || [];
+  check('breakdown: the five phases in order', bd.map(p => p.id).join() === 'runup,bfc,ffc,release,follow', bd.map(p => p.id).join());
+  check('breakdown: every phase names its main muscle groups', bd.every(p => p.muscles.length > 40 && /glutes|quads|obliques|lats|rotator cuff|hamstrings/i.test(p.muscles)));
+  const ffc = bd.find(p => p.id === 'ffc'), rel = bd.find(p => p.id === 'release'), fol = bd.find(p => p.id === 'follow');
+  check('breakdown: front-foot contact and release seen, with the measured front-knee angles', ffc.seen && rel.seen && ffc.angles.some(a => a.label === 'Front knee' && a.deg === b.kneeFfc) && rel.angles.some(a => a.label === 'Front knee' && a.deg === b.kneeRelease), JSON.stringify({ ffc, rel }));
+  check('breakdown: bowling arm about 180° from the trunk at release (arm straight up)', rel.angles.some(a => /Bowling arm/.test(a.label) && a.deg >= 170), JSON.stringify(rel.angles));
+  check('breakdown: follow-through seen after release', fol.seen && fol.at > 0);
+  check('breakdown: back-foot contact not claimed when the back ankle never lands in view', !bd.find(p => p.id === 'bfc').seen || bd.find(p => p.id === 'bfc').at < ffc.at);
+  check('breakdown wording: patterns only, no injury or diagnosis words', BOWL_PHASES.every(p => !/injur|diagnos|risk|damage|cause/i.test(p.muscles)));
+  const bb = analyseBowling(behind(40), { arm: 'R', view: 'back' }).breakdown;
+  check('breakdown from behind: trunk side-bend at release', bb.find(p => p.id === 'release').angles.some(a => a.label === 'Trunk side-bend' && Math.abs(a.deg - 40) <= 2));
+}
 
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('sportsbio: all pass');

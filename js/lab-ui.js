@@ -49,27 +49,75 @@ const status = t => { $('#labStatus').textContent = t; $('#labStatus').hidden = 
 const slug = s => String(s || 'athlete').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); }
 
-/** Read a video file frame by frame with the pose model. */
-async function framesOf(file, lm, label, { hz = 30, maxSec = 20 } = {}) {
-  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.src = URL.createObjectURL(file);
-  await new Promise((ok, bad) => { v.onloadeddata = ok; v.onerror = () => bad(new Error(`${label}: this video format can't be read here. Try MP4.`)); });
-  const dur = Math.min(v.duration || 0, maxSec), out = [];
-  for (let t = 0; t < dur; t += 1 / hz) {
-    v.currentTime = t; await new Promise(ok => { v.onseeked = ok; });
-    const r = lm.detectForVideo(v, performance.now());
-    if (r?.landmarks?.[0]) out.push({ t, lm: r.landmarks[0].map(p => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })) });
-    if (out.length % 10 === 0) status(`${label}: ${Math.round(t / dur * 100)}%`);
-  }
-  URL.revokeObjectURL(v.src);
-  if (out.length < hz) throw new Error(`${label}: no athlete found. The whole body should be in view the whole time.`);
-  return { frames: out, w: v.videoWidth, h: v.videoHeight };
-}
-async function clapOf(file) {
+/**
+ * Read a video file frame by frame with the pose model.
+ * QK's iPhone, 2026-12-09: two videos went to 96% and the screen then stopped responding. 96% was the last progress
+ * line of the first video (it updated every 10 frames). The read waited on each seek with no time limit, and WebKit
+ * can leave a seek near the end of a file (or the first load of a second, unplayed video) unanswered, so the upload
+ * waited for ever. Now: each step has a time limit, the read stops short of the very end, the video is released
+ * before the next one is opened (two phone videos and the large model at once can run out of memory), and the whole
+ * read has a limit with a clear message.
+ */
+export const LAB_LIMITS = { loadMs: 15000, seekMs: 4000, perVideoMs: 180000 };
+async function framesOf(file, lm, label, { hz = 30, maxSec = 20, idx = 1, of = 1 } = {}) {
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto';
+  v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+  const url = URL.createObjectURL(file);
+  const release = () => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch {} URL.revokeObjectURL(url); };
+  const who = of > 1 ? `Video ${idx} of ${of} (${label.toLowerCase()})` : label;
   try {
-    const ac = new (window.AudioContext || window.webkitAudioContext)();
-    const buf = await ac.decodeAudioData(await file.arrayBuffer()); ac.close?.()?.catch?.(() => {});
-    return lab.clapTime(buf.getChannelData(0), buf.sampleRate);
-  } catch { return null; }
+    v.src = url; v.load();
+    const loaded = await new Promise(ok => {
+      const t = setTimeout(() => ok(false), LAB_LIMITS.loadMs);
+      v.onloadeddata = () => { clearTimeout(t); ok(true); };
+      v.onerror = () => { clearTimeout(t); ok('error'); };
+      // A phone may not load a video that hasn't been played: a muted play-and-pause starts it.
+      v.play().then(() => v.pause(), () => {});
+    });
+    if (loaded === 'error') throw new Error(`${label}: this video format can't be read here. Try MP4.`);
+    if (!loaded) throw new Error(`${label}: the phone didn't open this video within ${LAB_LIMITS.loadMs / 1000} seconds. Try a shorter clip (under 10 seconds), or tick "Faster analysis".`);
+    v.pause();
+    const full = Number.isFinite(v.duration) ? v.duration : maxSec;
+    const dur = Math.min(full - 0.05, maxSec), out = [], t0 = performance.now();
+    let misses = 0, n = 0;
+    const total = Math.max(1, Math.floor(dur * hz));
+    for (let t = 0; t < dur; t += 1 / hz, n++) {
+      if (performance.now() - t0 > LAB_LIMITS.perVideoMs) throw new Error(`${who}: reading took longer than ${LAB_LIMITS.perVideoMs / 60000} minutes, so it was stopped. Use shorter clips (under 10 seconds), or tick "Faster analysis", and try again.`);
+      const sought = await seekTo(v, t, LAB_LIMITS.seekMs);
+      if (!sought) { if (++misses >= 3) break; continue; } // the phone stopped answering near the end: use what was read
+      misses = 0;
+      const r = lm.detectForVideo(v, performance.now());
+      if (r?.landmarks?.[0]) out.push({ t, lm: r.landmarks[0].map(p => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })) });
+      status(`${who}: ${Math.min(100, Math.round((n + 1) / total * 100))}%`);
+      if (n % 5 === 4) await new Promise(r2 => setTimeout(r2, 0)); // let the screen update
+    }
+    if (out.length < hz) throw new Error(`${label}: no athlete found. The whole body should be in view the whole time.`);
+    return { frames: out, w: v.videoWidth, h: v.videoHeight };
+  } finally { release(); }
+}
+/** Seek and wait, at most ms. false when the browser never confirmed the seek. */
+function seekTo(v, t, ms) {
+  return new Promise(ok => {
+    const done = r => { clearTimeout(timer); v.removeEventListener('seeked', on); ok(r); };
+    const on = () => done(true), timer = setTimeout(() => done(false), ms);
+    v.addEventListener('seeked', on);
+    try { v.currentTime = t; } catch { done(false); }
+  });
+}
+// The clap is found from the sound track. Reading the sound of a large phone video can take very long or run out of
+// memory on a phone, so big files and slow decodes are skipped: the videos are then lined up by the movement.
+const CLAP_MAX_BYTES = 150 * 1024 * 1024, CLAP_MS = 15000;
+async function clapOf(file) {
+  if (file.size > CLAP_MAX_BYTES) return null;
+  const work = (async () => {
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const buf = await ac.decodeAudioData(await file.arrayBuffer()); ac.close?.()?.catch?.(() => {});
+      return lab.clapTime(buf.getChannelData(0), buf.sampleRate);
+    } catch { return null; }
+  })();
+  return Promise.race([work, new Promise(ok => setTimeout(() => ok(null), CLAP_MS))]);
 }
 
 const NAMES = { sideR: 'Right-side video', sideL: 'Left-side video', front: 'Front video', back: 'Back video' };
@@ -81,9 +129,10 @@ async function run() {
   $('#labGo').disabled = true; status('Loading the precise pose model…');
   const lm = await getVideoLandmarker($('#labFast').checked ? 'full' : 'heavy');
   const views = [];
-  for (const s of slots) views.push({ pos: s.pos, ...(await framesOf(s.file, lm, NAMES[s.pos])) });
+  for (const [i, s] of slots.entries()) views.push({ pos: s.pos, ...(await framesOf(s.file, lm, NAMES[s.pos], { idx: i + 1, of: slots.length })) });
   status(`Lining the ${views.length} videos up…`);
-  const claps = await Promise.all(slots.map(s => clapOf(s.file)));
+  const claps = [];
+  for (const s of slots) claps.push(await clapOf(s.file)); // one at a time: two decoded sound tracks at once can run a phone out of memory
   await show(views, { claps });
   $('#labGo').disabled = false;
 }
