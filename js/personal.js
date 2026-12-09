@@ -9,8 +9,9 @@ const DAY = 864e5, WEEK = 7 * DAY;
 const primary = (lib, id) => lib[id]?.muscles?.[0] || 'Other';
 const isBig = (lib, id) => (liftClass(lib[id]) || '').startsWith('big');
 const isRehab = it => /^Rehab/.test(it[4] || '');
+const isSport = it => /^Sport · /.test(it[4] || ''); // sport-player extras (js/sportplay.js) are never the main lift
 // Main lift: a heavy barbell lift, or the first real exercise of the day (rehab warm-ups don't count).
-const isMain = (lib, items, i) => !isRehab(items[i]) && (isBig(lib, items[i][0]) || i === items.findIndex(x => !isRehab(x)));
+const isMain = (lib, items, i) => !isRehab(items[i]) && !isSport(items[i]) && (isBig(lib, items[i][0]) || i === items.findIndex(x => !isRehab(x) && !isSport(x)));
 
 // ---------- 1. Readiness: three taps before the session ----------
 // Short wellness questions track training stress better than many objective markers

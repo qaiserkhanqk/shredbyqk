@@ -208,6 +208,14 @@ export const PHASES = [
   { id: 'rtp', name: 'Return to play', sub: 'Back from injury, step by step' },
 ];
 
+// Competitive level, asked at sign-up (QK, 2026-12-06). Recorded with the athlete and shown on the programme.
+export const LEVELS = [
+  { id: 'pro', name: 'Professional', sub: 'Paid to play, or a national squad' },
+  { id: 'semi', name: 'Semi-pro', sub: 'Top domestic or regional level' },
+  { id: 'club', name: 'Club or academy', sub: 'Regular training and matches' },
+  { id: 'school', name: 'School or university', sub: 'Team at school, college or university' },
+];
+export const levelById = id => LEVELS.find(l => l.id === id) || null;
 export const sportById = id => SPORTS.find(s => s.id === id);
 export const roleOf = (sport, id) => sportById(sport)?.roles.find(r => r.id === id);
 
