@@ -154,6 +154,8 @@ export const LIMITER_WORK = {
   grip: { cat: 'protect', ex: ['deadHang', 'towelPullUp'] },
   trunk: { cat: 'trunk', ex: ['sidePlank', 'pallof'] },
   groin: { cat: 'protect', ex: ['copenhagen', 'lateralLunge'] },
+  // Recorded from force plates, not scored yet, so it is never picked as a limiter; heavy pulls and squats if it ever is.
+  maxforce: { cat: 'strength', ex: ['trapBarDeadlift', 'squat'] },
 };
 
 /** Raw value from a stored result. slHop stores { L, R }. */
