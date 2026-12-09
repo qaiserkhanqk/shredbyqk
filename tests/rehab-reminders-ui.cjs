@@ -36,6 +36,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     check('the measurement row says it was entered by the patient', /entered by you/.test(await p.textContent('#rehabActive')));
     check('the log says it was not measured by the app', /Not measured by the app/.test(await p.textContent('#rehabActive')));
 
+    check('no server set up: the physio share card is hidden (it would go nowhere)', !(await p.$('#shareCard')));
     // Gap #7: reminders.
     check('the reminders card starts on, Mon, Wed, Fri at 18:00', /Mon, Wed, Fri at 18:00/.test(await p.textContent('#remindCard')));
     await tap('#remindBtn');

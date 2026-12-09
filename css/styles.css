@@ -1636,6 +1636,12 @@ select, input, textarea { max-width: 100%; min-width: 0; }
 .tabs nav .tab-home svg { width: 26px; height: 26px; }
 .tabs nav .tab-home { position: relative; }
 .tabs nav .tab-home:not(.on) { opacity: .9; } /* no lasting highlight: only the open tab is lit */
+/* Six tabs when she tracks her periods (QK, 2026-12-06): tighter labels so none is clipped. */
+.tabs nav:has(#cycleTabBtn:not([hidden])) { grid-template-columns: repeat(6, 1fr); }
+.tabs nav:has(#cycleTabBtn:not([hidden])) button { font-size: .6rem; letter-spacing: -.01em; }
+.tabs nav:has(#cycleTabBtn:not([hidden])) .tab-home svg { width: 23px; height: 23px; }
+/* Home cycle card: eyebrow, title and text on their own lines. */
+.home-cycle > span { display: flex; flex-direction: column; gap: 2px; }
 .me-btn { font: 700 .85rem var(--f-body); width: 40px; height: 40px; border-radius: 50%; background: rgba(var(--glow-rgb), .18); color: var(--z1); border: 1px solid rgba(var(--glow-rgb), .45); }
 .topbar { gap: 8px; }
 .mind-quick, .lg-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }

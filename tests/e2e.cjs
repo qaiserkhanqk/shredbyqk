@@ -339,11 +339,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   p.on('dialog', d => d.accept());
   const dayStr = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const cy = async (sel, ms = 350) => { await tap(sel); await p.waitForTimeout(ms); };
-  await go('longevity');
-  check('cycle: hidden by default (flag off)', !(await p.isVisible('#lgCycle')));
+  check('cycle: no Cycle tab by default (flag off)', !(await p.isVisible('.tabs [data-tab=cycle]')));
   await go('progress'); await tap('#diagCard summary'); await tap('#flagCycle'); await tap('#diagCard summary');
-  await go('longevity'); check('cycle: tile shown once the prototype flag is on', await p.isVisible('#lgCycle'));
-  await p.click('#lgCycle'); await p.waitForSelector('#cyConsent');
+  check('cycle: Cycle tab shown once the prototype flag is on', await p.isVisible('.tabs [data-tab=cycle]'));
+  await p.click('.tabs [data-tab=cycle]'); await p.waitForSelector('#cyConsent');
   check('cycle: consent screen first, says no sharing and not contraception', /not contraception/.test(await p.textContent('#cyConsent')) && /Nothing is shared/.test(await p.textContent('#cyConsent')));
   await cy('[data-act=consent]');
   check('cycle: consent needs the box ticked', await p.isVisible('#cyConsent'));
