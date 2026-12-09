@@ -88,7 +88,7 @@ export function renderCalm() {
     <p class="muted small" style="margin:0">${p.minutes} min ${p.breath === 'sigh' ? 'cyclic sighing' : 'slow breathing'} · ${p.quran ? 'recitation' : 'no recitation'} · dua${p.hr ? ' · heart rate before and after' : ''}</p>`;
   $('#calmSettings').innerHTML = `
     <label class="field">Breathing style<select id="cBreath">${Object.entries(PATTERNS).map(([k, v]) => `<option value="${k}" ${(p.breath || 'slow') === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
-    <label class="check"><input type="checkbox" id="cHr" ${p.hr ? 'checked' : ''}> Measure my heart rate before and after (15 s each, fingertip on the camera)</label>
+    <label class="check"><input type="checkbox" id="cHr" ${p.hr ? 'checked' : ''}> Measure my heart rate before and after (30 s each, fingertip on the camera)</label>
     <label class="check"><input type="checkbox" id="cCue" ${p.cue !== false ? 'checked' : ''}> Breath sound and vibration, so you can close your eyes</label>
     <label class="field">Background tone<select id="cTones">
       <option value="before" ${p.tones === 'before' ? 'selected' : ''}>On while breathing (plain tone, no music or instruments)</option>
@@ -294,7 +294,7 @@ function finish(early) {
   $('#calmLive').hidden = true;
   if (r.hr0) {
     openSheet(`<div><span class="eyebrow">Before: ${r.hr0} bpm</span><h2 class="display h2" id="calmSheetTitle" style="margin-top:6px;font-size:1.3rem">Measure your heart rate again</h2></div>
-      <p class="muted small" style="margin:0">Same as before: fingertip over the back camera, 15 seconds.</p>
+      <p class="muted small" style="margin:0">Same as before: fingertip over the back camera and flash, 30 seconds.</p>
       <button class="cta" type="button" id="cHrAfter">Measure</button><button class="linkbtn" type="button" id="cHrSkip">Skip</button>`);
     $('#cHrAfter').onclick = async () => { closeSheet(); const m = await measureCamera({ mode: 'hr', title: 'Heart rate after' }); rateAfter(r, early, m?.bpm ?? null); };
     $('#cHrSkip').onclick = () => rateAfter(r, early, null);

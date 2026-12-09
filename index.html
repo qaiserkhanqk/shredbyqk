@@ -437,7 +437,7 @@
     <div class="page-head"><div><span class="eyebrow">Body check</span><h1 class="display h1">How's your system today?</h1></div></div>
     <p class="muted" style="margin:0">Uses only your phone's camera and screen. Readings are compared with your own normal, never with other people.</p>
     <div class="card stack vital-card">
-      <div><span class="eyebrow">Heart rate · 15 seconds</span><h2 class="display h2" style="margin-top:4px">Fingertip pulse</h2></div>
+      <div><span class="eyebrow">Heart rate · 30 seconds</span><h2 class="display h2" style="margin-top:4px">Fingertip pulse</h2></div>
       <div id="vHrLast"></div>
       <button class="cta" type="button" id="vHr">Measure heart rate</button>
     </div>
@@ -445,7 +445,7 @@
       <div><span class="eyebrow">Recovery · 1 minute, each morning</span><h2 class="display h2" style="margin-top:4px">Heart-rate variability (HRV)</h2></div>
       <p class="muted small" style="margin:0">Higher than your normal usually means well recovered; lower can mean poor sleep, stress, illness or hard training. Measure it at the same time each morning, sitting, before coffee.</p>
       <div id="vHrvLast"></div>
-      <div class="btn-row"><button class="cta" type="button" id="vHrv">1 minute</button><button class="ghost" type="button" id="vHrv2">2 minutes · most accurate</button></div>
+      <div class="btn-row"><button class="cta" type="button" id="vHrv">1 minute</button><button class="ghost" type="button" id="vHrv2">2 minutes · steadier</button></div>
     </div>
     <div class="card stack vital-card">
       <div><span class="eyebrow">Alertness · 3 minutes</span><h2 class="display h2" style="margin-top:4px">Reaction-time test</h2></div>
@@ -1124,12 +1124,15 @@
             <li>Rest your hand and the phone on a table.</li>
             <li>Lay the flat pad of your index finger over the camera block on the back, covering the lenses <b>and the flash</b>.</li>
             <li>Just rest it there. No tapping, no pressing hard.</li>
-            <li>Stay still until the circle fills.</li>
+            <li>Stay still until the circle fills: about 30 seconds for heart rate, a minute or two for HRV.</li>
           </ol>
           <p class="m-found" id="mFound">Looking for your fingertip…</p>
         </div>
         <div class="m-ring" id="mRing"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" style="stroke:var(--surface-2)" stroke-width="7"/><circle id="mArc" cx="50" cy="50" r="40" fill="none" stroke="url(#zoneStroke)" stroke-width="7" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="251" transform="rotate(-90 50 50)"/></svg><video id="mVideo" playsinline muted></video></div>
         <canvas id="mWave" width="300" height="70"></canvas>
+        <!-- Live state: is a finger on the camera, and how good is the signal (QK, 2026-12-09). -->
+        <div class="m-live-state" aria-live="polite"><span class="m-finger-chip" id="mFinger">No finger on the camera</span>
+          <div class="m-qbar" id="mQBar" role="img" aria-label="Signal quality"><span></span></div><span class="muted small">Signal quality</span></div>
         <p id="mStatus" style="margin:0;font-weight:600"></p>
         <p class="muted small" id="mTip" style="margin:0"></p>
         <p class="m-quality" id="mQuality"></p>
