@@ -19,11 +19,14 @@ export const combineMoving = m => ['c_fly10', 'c_s505', 'c_chk_bowlSide', 'c_chk
 export const gatesFor = m => m === 'c_fly10' ? ['Tap the FIRST cone', 'Now tap the SECOND cone (10 m further)'] : m === 'c_s505' ? ['Tap the 5-metre cone line'] : [];
 
 const C = () => H.S.combine;
-const e = s => H.esc(s ?? '');
+const e = s => H?.esc ? H.esc(s ?? '') : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
 export function initCombine(host) {
   H = host;
-  H.S.combine ||= { sport: H.S.athlete?.sport || null, role: H.S.athlete?.role || null, sex: H.S.profile?.sex === 'female' ? 'f' : 'm', age: '', massKg: '', ready: false, results: {}, history: {}, checks: {} };
+  // Sex from her own sign-up answer, never a silent "Male" (flow review 2026-12-06 #7); age and weight from the profile.
+  const pr = H.S.profile || {}, sexGuess = pr.gender === 'woman' || pr.sex === 'female' ? 'f' : pr.gender === 'man' ? 'm' : null;
+  H.S.combine ||= { sport: H.S.athlete?.sport || null, role: H.S.athlete?.role || null, sex: sexGuess, age: +pr.age || '', massKg: +pr.weightKg || '', ready: false, results: {}, history: {}, checks: {} };
+  if (!H.S.combine.ready) { const c0 = H.S.combine; if (c0.age === '' && +pr.age) c0.age = +pr.age; if (c0.massKg === '' && +pr.weightKg) c0.massKg = +pr.weightKg; }
   H.S.combine.checks ||= {};
   const root = H.$('#combineRoot');
   root.addEventListener('click', onClick);
@@ -102,7 +105,8 @@ function dashHTML(c) {
     <div class="card stack"><b>Your programme</b>
       <p class="muted small" style="margin:0">${focus ? `Your ${e(sp.name)} programme now opens every session with ${[focus.limiter && `work for your #1 limiter (${e(focus.limiter.name.toLowerCase())})`, focus.fixes.length && `movement work for ${e(focus.fixes.map(f => f.title.toLowerCase()).join(' and '))}`].filter(Boolean).join(', then ')}.` : 'Do a few tests and your programme will be rebuilt around what you need most.'}</p>
       <button class="cta" type="button" data-cprog="ath-${c.sport}-${c.role}-${phase}">Open my programme</button>
-      <button class="ghost" type="button" data-cact="share">Share my profile with QK</button></div>
+      <button class="ghost" type="button" data-cact="share">Share my profile with QK</button>
+      ${p.done ? '<button class="ghost" type="button" data-cact="report">Print or save my report (PDF)</button>' : ''}</div>
     <p class="muted small" style="margin:0">Guide bands are provisional ranges from published team-sport testing, not a validated norm, and are under review by QK. Camera readings are not yet checked against lab equipment. This is a performance screen. It doesn't diagnose injuries or medical conditions.</p>`;
 }
 
@@ -184,6 +188,7 @@ function onClick(ev) {
   }
   if (t.dataset.cact === 'save') {
     readInputs();
+    if (!c.sex) return renderCombine('Choose male or female: it sets the guide bands.');
     if (!(c.age >= 8 && c.age <= 80)) return renderCombine('Enter your age. Under-16s get a different, technique-first plan.');
     c.ready = true; c.editing = false; H.persist();
     if (H.setAthlete?.(c.sport, c.role)) H.toast?.(`Your training programme is now ${athletes.sportById(c.sport)?.name}: ${athletes.roleOf(c.sport, c.role)?.name}.`);
@@ -192,6 +197,7 @@ function onClick(ev) {
   if (t.dataset.cact === 'edit') { c.editing = true; return renderCombine(); }
   if (t.dataset.cact === 'mode') { c.mode = profile(c).mode === 'quick' ? 'full' : 'quick'; H.persist(); return renderCombine(); }
   if (t.dataset.cact === 'share') return share();
+  if (t.dataset.cact === 'report') return printReport();
   if (t.dataset.cact === 'focusYes') { c.focusApplied = focusNow(c); delete c.focusDeclined; H.persist(); H.toast('Programme updated. Your next session starts with this work.'); return renderCombine(); }
   if (t.dataset.cact === 'focusNo') { c.focusDeclined = focusSig(focusNow(c)); H.persist(); H.toast('Kept as it is. Add the new work from this page any time.'); return renderCombine(); }
   if (t.dataset.cprog) return H.openProgram(t.dataset.cprog);
@@ -272,6 +278,36 @@ export function finishCombine(mode, frames, q, opts = {}) {
   renderCombine();
   const warn = [...(r.issues || []), ...(q?.issues || [])].slice(0, 2);
   return { ok: true, say: line, html: `<div class="card stack"><span class="eyebrow">${e(TESTS[test].name)}</span><b>${e(html)}</b><span class="muted small">Not yet checked against lab equipment.</span>${warn.length ? `<ul class="issues">${warn.map(w => `<li>${e(w)}</li>`).join('')}</ul>` : ''}</div>` };
+}
+
+/** The combine report for a coach or a printout: every test with its history, the profile, the #1 limiter, movement
+ *  checks and what the programme does about them. Printed through #reportPrint (the same print path as the rehab report). */
+export function reportHTML(c = C(), now = Date.now()) {
+  const p = profile(c), sp = athletes.sportById(c.sport), r = athletes.roleOf(c.sport, c.role), focus = H ? currentFocus() : null, who = H?.S?.profile?.name || "";
+  const d = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const rows = p.tests.map(id => {
+    const t = TESTS[id], hist = (c.history[id] || []).filter(h => typeof h.v === 'number'), v = valueOf(id, c.results[id]), q = p.qualities.find(x => x.test === id);
+    const first = hist[0], last = hist[hist.length - 1];
+    return `<tr><td>${e(t.name)}</td><td>${fmt(id, v)}</td><td>${q?.score != null ? e(bandName(q.score)) : '–'}</td><td>${hist.length > 1 ? `${fmt(id, first.v)} (${d(first.at)}) → ${fmt(id, last.v)} (${d(last.at)})` : last ? d(last.at) : 'not tested'}</td></tr>`;
+  }).join('');
+  const checks = screensFor(c.sport, c.role).filter(id => c.checks[id]).map(id => {
+    const ch = c.checks[id], f = ch.faults || [];
+    return `<li><b>${e(SCREENS[id].name)}</b>: ${f.length ? f.map(x => `${e(x.title)} (${e(x.value)} ${e(x.unit)})`).join('; ') : 'nothing flagged'}</li>`;
+  }).join('');
+  return `<div class="report"><h3>Athlete Combine report</h3>
+    <p class="muted">${e(who)}${who ? ' · ' : ''}${e(sp.name)}: ${e(r.name)} · ${d(now)}${c.age ? ` · age ${e(c.age)}` : ''}${c.massKg ? ` · ${e(c.massKg)} kg` : ''}</p>
+    <h4>Tests</h4><table class="rp"><thead><tr><th>Test</th><th>Latest</th><th>Guide band</th><th>History</th></tr></thead><tbody>${rows}</tbody></table>
+    ${p.youth ? '<p>Under 16: results are compared with the athlete\'s own last test, not adult bands.</p>' : p.limiter ? `<h4>#1 limiter</h4><p>${e(QUALITIES[p.limiter.quality].name)}: ${e(bandName(p.limiter.score).toLowerCase())} for a ${e(r.name.toLowerCase())}${p.limiter.self ? ' (self-rated)' : ''}.</p>` : ''}
+    ${p.strengths.length ? `<p>Strengths: ${p.strengths.map(q => e(QUALITIES[q.quality].short)).join(', ')}.</p>` : ''}
+    ${checks ? `<h4>Movement checks</h4><ul>${checks}</ul>` : ''}
+    <h4>Programme</h4><p>${focus ? `Each session opens with ${[focus.limiter && `work for the #1 limiter (${e(focus.limiter.name.toLowerCase())})`, focus.fixes?.length && `movement work for ${e(focus.fixes.map(x => x.title.toLowerCase()).join(' and '))}`].filter(Boolean).join(', then ')}.` : 'The sport programme runs without combine changes.'}</p>
+    <p class="muted">Guide bands are provisional ranges from published team-sport testing, not a validated norm. Camera readings are estimates and have not been checked against lab equipment. A performance screen, not a medical assessment.</p></div>`;
+}
+
+function printReport() {
+  const box = H.$('#reportPrint'); if (!box) return H.toast?.('Printing isn\'t available here.');
+  box.innerHTML = reportHTML();
+  document.body.classList.add('printing-report'); window.print(); setTimeout(() => document.body.classList.remove('printing-report'), 1000);
 }
 
 function share() {

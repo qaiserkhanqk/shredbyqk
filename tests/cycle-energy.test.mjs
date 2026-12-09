@@ -22,7 +22,7 @@ function history(last, dip = () => null) {
 const words = v => JSON.stringify(v);
 
 run('flag', () => {
-  check('its own flag, off by default', FLAG_DEFS.energyTraining?.default === false && readFlags({ getItem: () => null }).energyTraining === false);
+  check('its own flag, on by default since 2026-12-06', FLAG_DEFS.energyTraining?.default === true && readFlags({ getItem: () => null }).energyTraining === true);
 });
 
 run('nothing to say', () => {

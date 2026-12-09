@@ -17,7 +17,7 @@ const NAMED = /pcos|polycystic|endometriosis|fibroid|thyroid|cancer|anaemi|menor
   async function page(viewport = { width: 390, height: 844 }) {
     const c = await b.newContext({ serviceWorkers: 'block', viewport }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
-    await c.addInitScript(f => localStorage.setItem('shred_flags_v1', JSON.stringify(f)), { cycleTracking: true });
+    await c.addInitScript(f => localStorage.setItem('shred_flags_v2', JSON.stringify(f)), { cycleTracking: true });
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(600);
     await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500);

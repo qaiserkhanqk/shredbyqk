@@ -17,7 +17,7 @@ const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso
   async function page(flags, ctx = {}) {
     const c = await b.newContext({ ...ctx, serviceWorkers: 'block' }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
-    await c.addInitScript(f => localStorage.setItem('shred_flags_v1', JSON.stringify(f)), flags);
+    await c.addInitScript(f => localStorage.setItem('shred_flags_v2', JSON.stringify(f)), flags);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     p.on('request', r => { if (/^(data|blob):/.test(r.url())) return; /* in-memory, never leaves the device (WebKit reports them) */ const u = new URL(r.url()); if (u.hostname !== 'shred.local' && !/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) requests.push(u.hostname); });
     await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(600);
@@ -29,7 +29,7 @@ const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso
   async function startPregnancy(p, due) { await openSit(p); await p.fill('#cyPregDue', due); await p.click('[data-act=pregStart]'); await p.waitForTimeout(700); }
   try {
     {
-      const { c, p } = await page({ cycleTracking: true });
+      const { c, p } = await page({ cycleTracking: true, pregnancyMode: false });
       await p.click('#cySituation summary'); await p.waitForTimeout(200);
       check('flag off: no pregnancy mode form', (await p.$('#cyPregDue')) === null);
       await c.close();
