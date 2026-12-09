@@ -241,6 +241,7 @@ Grouping is by file name, so a few files sit in a nearby group. Total: 261 files
 | File | Lines | What it does |
 |---|---|---|
 | `js/activity.js` | 62 | Daily activity: step counts read automatically from the phone's health store. Never typed in (product owner, 2026-11-29: "I don't want people to write how many steps they have done"). iPhone: Apple Health (HealthKit), through nati |
+| `js/bloodchart.js` | 40 | Small trend chart of one blood test over time with the lab's own range shaded (shown from the second result). Pure; tests/labs.test.mjs. See docs/labs.md. |
 | `js/bloodread.js` | 97 | Read a lab report (QK, 2026-12-02: "people can just upload their reports"): the phone's text reader turns a photo or PDF of the report into lines of text (native/ios/TextScanPlugin.swift); this finds each known test on those lines |
 | `js/bloods.js` | 83 | Blood test log: the client types in results from their lab report and the app keeps the trend. Rules (docs/research/skin-longevity-bloods-2026-11-29.md): - It compares each result with the LAB'S OWN range when the client enters it |
 | `js/bodymap.js` | 234 | "Map my body": a one-minute guided calibration that measures THIS person, so every camera exercise is judged against their own body instead of one textbook number for everyone. Steps (QK talks the lifter through them; each is dete |

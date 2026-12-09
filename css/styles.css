@@ -1624,6 +1624,21 @@ select, input, textarea { max-width: 100%; min-width: 0; }
 .lg-found input { margin-top: 4px; width: 20px; height: 20px; }
 .lg-found.outside b, .lg-found.review b { color: var(--warn); }
 .lg-found.urgent b { color: var(--bad); }
+/* Blood tests over time: changes since the last report, history with a chart of the lab's range (2026-12-09) */
+.lg-group { margin-top: 4px; }
+.lg-changes { display: grid; gap: 4px; padding: 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: rgba(var(--glow-rgb), .05); }
+.lg-ch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lg-ch.moved b { color: var(--warn); }
+.lg-hist { display: grid; gap: 6px; padding-top: 6px; }
+.lg-hist-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lg-hist-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.lg-hist-row.editing { display: grid; }
+.bc { display: block; max-width: 420px; }
+.bc-band { fill: rgba(var(--good-rgb), .14); }
+.bc-line { stroke: var(--accent); stroke-width: 2; }
+.bc-dot { fill: var(--accent); }
+.bc-dot.out { fill: var(--warn); }
+.bc-t { fill: var(--muted); font: 10px var(--f-data); }
 .lg-add-fold > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 /* The name shrinks before the sound button does (iPhone SE: the button was squeezed to 20 px). */
 .topbar .wordmark.lab-mark { min-width: 0; flex: 1 1 auto; overflow: hidden; font-size: clamp(.72rem, 3.4vw, .98rem); }

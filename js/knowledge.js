@@ -202,10 +202,10 @@ const fromLongevity = () => LONGEVITY_TESTS.filter(t => LONGEVITY_SRC[t.id]).map
   a: `${first(t.how)} Population studies link it to health: they describe groups, not one person.`, src: LONGEVITY_SRC[t.id], from: 'js/longevity.js', strength: 'moderate',
 }));
 // Blood markers: the typical range the app compares with when the lab's range isn't entered.
-const rng = (m, sex) => { const t = Array.isArray(m.typical) ? m.typical : m.typical[sex]; return t[0] == null ? `under ${t[1]}` : t[1] == null ? `over ${t[0]}` : `${t[0]}–${t[1]}`; };
+const rng = (m, sex) => { const t = Array.isArray(m.typical) ? m.typical : m.typical[sex]; return !t ? 'set by your lab (it changes through the cycle)' : t[0] == null ? `under ${t[1]}` : t[1] == null ? `over ${t[0]}` : `${t[0]}–${t[1]}`; };
 const fromBloods = () => MARKERS.map(m => ({
   id: `blood:${m.id}`, topic: 'bloods', keys: [m.name.toLowerCase().replace(/\s*\(.*?\)/, ''), m.id],
-  a: `${m.name}: the app compares it with your lab's range first, otherwise a typical adult range of ${Array.isArray(m.typical) ? rng(m) : `${rng(m, 'male')} (men), ${rng(m, 'female')} (women)`} ${m.units[0]}. Outside it means worth discussing with your doctor, not a diagnosis.`,
+  a: `${m.name}: the app compares it with your lab's range first, otherwise a typical adult range of ${Array.isArray(m.typical) ? rng(m) : `${rng(m, 'male')} (men), ${rng(m, 'female')} (women)`} ${m.units[0]}. Talk to your doctor about results outside the range; it is not a diagnosis.`,
   src: 'General adult reference ranges', from: 'js/bloods.js', strength: 'none',
 }));
 // Brain lab: each drill's own honest claim.

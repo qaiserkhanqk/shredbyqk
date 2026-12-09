@@ -41,7 +41,7 @@ check('vitamin D 30 ng/mL = 75 nmol/L; HbA1c 48 mmol/mol = 6.5%', Math.round(B.t
 check('a wrong unit is caught (glucose 99 mmol/L)', !B.readResult({ id: 'glucose', value: 99, unit: 'mmol/L' }).ok && /unit/.test(B.readResult({ id: 'glucose', value: 99, unit: 'mmol/L' }).error));
 check('within the typical range → says so, names no condition', B.assess(g.entry, 'male').level === 'within');
 const hi = B.readResult({ id: 'ldl', value: 4.1, unit: 'mmol/L' }).entry;
-check('above the range → "worth discussing with your doctor"', B.assess(hi, 'male').level === 'outside' && /discussing with your doctor/.test(B.assess(hi, 'male').text));
+check('above the range → "talk to your doctor about results outside the range"', B.assess(hi, 'male').level === 'outside' && /Talk to your doctor about results outside the range/.test(B.assess(hi, 'male').text));
 const lab = B.readResult({ id: 'ldl', value: 4.1, unit: 'mmol/L', labLow: 0, labHigh: 4.5 }).entry;
 check('the lab\'s own range wins over the typical one', B.assess(lab, 'male').level === 'within' && /your lab's range/.test(B.assess(lab, 'male').text));
 check('LDL 5.2 → book a doctor soon', B.assess(B.readResult({ id: 'ldl', value: 5.2, unit: 'mmol/L' }).entry, 'male').level === 'review');
