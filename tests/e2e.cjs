@@ -692,6 +692,21 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('reader: continue reading where you left off, and the bookmark', /Al-Kahf · verse 3\d/.test(await p.textContent('.rd-continue')) && /18:10/.test(await p.textContent('.rd-marks')), await p.textContent('.rd-continue'));
   await p.fill('#rdSearch', ''); await p.click('#rdList [data-rd="open:9"]'); await p.waitForTimeout(500);
   check('reader: At-Tawbah has no Basmala heading', (await p.$$('.rd-basmala')).length === 0 && (await p.$$('.rd-v')).length === 129);
+  // Whole surah with Urdu after each verse, pause/resume, keep for offline (QK's phone test, 2026-12-09). Audio is a
+  // silent stand-in so the run needs no internet.
+  await p.evaluate(() => { window.Audio = class { constructor() { this.src = ''; } play() { window.__played = (window.__played || []).concat(this.src); return Promise.resolve(); } pause() { window.__paused = true; } }; });
+  check('reader: offers to keep the surah for offline use, with its size', /Keep this surah for offline use · about \d+(\.\d)? MB/.test(await p.textContent('#rdOffline')), await p.textContent('#rdOffline'));
+  await tap('[data-rd="urdu"]');
+  check('reader: Urdu meaning after each verse can be switched on', (await p.getAttribute('[data-rd="urdu"]', 'aria-pressed')) === 'true');
+  await tap('#rdPlayAll'); await p.waitForTimeout(300);
+  check('reader: Play whole surah starts at verse 1, highlighted, with Pause', /verse 1 of 129/.test(await p.textContent('#rdNow')) && await p.isVisible('#rv-1.playing') && (await p.textContent('#rdPause')) === 'Pause', await p.textContent('#rdNow'));
+  await tap('#rdPause');
+  check('reader: Pause keeps the place and offers Resume', (await p.textContent('#rdPause')) === 'Resume' && /paused/.test(await p.textContent('#rdNow')));
+  await tap('[data-rd="pnext"]'); await p.waitForTimeout(200);
+  check('reader: next goes to the Urdu meaning of verse 1', /verse 1 of 129 · Urdu/.test(await p.textContent('#rdNow')) && /urdu_shamshad_ali_khan_46kbps\/009001\.mp3$/.test((await p.evaluate(() => window.__played)).at(-1)), await p.textContent('#rdNow'));
+  await tap('[data-rd="stop"]');
+  check('reader: Stop hides the player', !(await p.isVisible('#rdPlayer')));
+  await tap('[data-rd="urdu"]');
   await go('today'); await tap('#today [data-go=brain]'); await tap('[data-brain=quran]'); await p.waitForTimeout(500);
   check('quran memory: a verse memorised from the reader shows under Also learning', /Also learning/.test(await p.textContent('#quranMain')) && /Al-Kahf/.test(await p.textContent('#quranMain')));
 

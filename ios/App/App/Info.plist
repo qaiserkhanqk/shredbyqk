@@ -26,6 +26,10 @@
 	<true/>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>To read a barcode from a photo you choose, add a progress photo, or read a meal photo. Progress photos stay in the app on this phone. If you use food photo recognition, that photo is sent to our server and an AI service to name the food.</string>
 	<key>NSCameraUsageDescription</key>

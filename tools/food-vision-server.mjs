@@ -27,6 +27,11 @@
 //   - GET /health: provider, queue, calls, tokens (incl. cached) and an estimated cost so far.
 //   FATSECRET_CLIENT_ID=... FATSECRET_CLIENT_SECRET=...   # optional: live fallback search, GET /food-search?q=
 //
+//   OPENAI_TRANSCRIBE_KEY=... (or OPENAI_API_KEY)                    # optional: better voice food logging, POST /voice-text
+//   OPENAI_TRANSCRIBE_MODEL=gpt-4o-mini-transcribe                    #   (default; gpt-4o-transcribe is dearer and a bit better)
+//   If you set OPENAI_API_KEY only for voice, also set FOOD_AI=gemini so photos stay on Gemini.
+//   Then set VOICE_CONFIG.endpoint in js/voicecloud.js to http(s)://<host>:8787/voice-text.
+//
 // Then set PHOTO_CONFIG.endpoint in js/foodphoto.js to http(s)://<host>:8787/food-vision.
 // POST /food-text understands meal descriptions the app's own parser couldn't.
 //
@@ -39,6 +44,7 @@ import { parseFatSecret } from '../js/fatsecret.js';
 import { catalogue as appCatalogue } from '../js/foodphoto.js';
 import { answer as chatAnswer, speak, voiceOn, rewordSummary } from './chat-assistant.mjs';
 import { TASK as REWORD_TASK } from '../js/summary-reword.js';
+import { foodPrompt } from '../js/voicefood.js';
 
 // The dish list comes from the app's own code, never from the request: a caller can't add dishes, inject text into
 // the prompt through dish names, or poison the shared cache. Its version is part of every cache key.
@@ -346,6 +352,24 @@ async function fatsecretSearch(q) {
     .filter(f => Number.isFinite(f.kcal));
 }
 
+// Voice: OpenAI transcription. The key stays here; the prompt is the app's own food list.
+const TRANSCRIBE_KEY = process.env.OPENAI_TRANSCRIBE_KEY || process.env.OPENAI_API_KEY || '';
+const TRANSCRIBE_MODEL = process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-4o-mini-transcribe';
+const VOICE_PROMPT = foodPrompt();
+export async function transcribeAudio(buf, mime, fetchFn = fetch) {
+  if (!buf?.length || buf.length > 2e6) throw new Error('bad request');
+  const ext = /mp4|m4a|aac/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : /wav/.test(mime) ? 'wav' : /mpeg|mp3/.test(mime) ? 'mp3' : 'webm';
+  const form = new FormData();
+  form.append('file', new Blob([buf], { type: mime }), `clip.${ext}`);
+  form.append('model', TRANSCRIBE_MODEL);
+  form.append('prompt', VOICE_PROMPT);
+  form.append('response_format', 'json');
+  const r = await fetchFn('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', signal: AbortSignal.timeout(20e3), headers: { authorization: `Bearer ${TRANSCRIBE_KEY}` }, body: form });
+  if (!r.ok) throw new Error(`openai ${r.status}`);
+  const j = await r.json();
+  return String(j?.text || '').trim().slice(0, 1000);
+}
+
 let served = 0, failed = 0, busy = 0, pending = 0;
 export const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', ORIGIN);
@@ -389,6 +413,23 @@ export const server = http.createServer(async (req, res) => {
     if (!allow('chat:' + who, Date.now(), 3)) /* key isn't a bare id, so the limit is 3 × 10 = 30 a minute */ { res.statusCode = 429; return res.end('{"error":"busy"}'); }
     try { const r = await chatAnswer(who); return res.end(JSON.stringify({ ok: true, posted: !!r.posted })); }
     catch (e) { console.error('chat:', e.message); res.statusCode = 502; return res.end('{"error":"failed"}'); }
+  }
+  // Voice food log: { audio: data:audio/...;base64 } → { text }. OpenAI transcription with the app's own food words as
+  // the prompt (built here from js/voicefood.js, never from the request). The audio is passed through, not stored.
+  // The app only calls this for people aged 13 or over who switched it on (js/voicecloud.js).
+  if (req.method === 'POST' && req.url.startsWith('/voice-text')) {
+    res.setHeader('content-type', 'application/json');
+    let body = ''; for await (const c of req) { body += c; if (body.length > 2.8e6) { res.statusCode = 413; return res.end('{"error":"too big"}'); } }
+    const who = await caller(req);
+    if (who === false) { res.statusCode = 401; return res.end('{"error":"sign in"}'); }
+    if (!TRANSCRIBE_KEY) { res.statusCode = 501; return res.end('{"error":"no voice"}'); }
+    if (!allow('stt:' + (who || req.socket.remoteAddress), Date.now(), 1)) { res.statusCode = 429; return res.end('{"error":"busy"}'); }
+    try {
+      const q = JSON.parse(body || '{}');
+      const m = typeof q.audio === 'string' && /^data:(audio\/[a-z0-9.+-]+)(?:;[^,]*)?;base64,(.+)$/i.exec(q.audio);
+      if (!m) throw new Error('bad request');
+      return res.end(JSON.stringify({ text: await transcribeAudio(Buffer.from(m[2], 'base64'), m[1]) }));
+    } catch (e) { console.error('voice-text:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
   }
   // Menu board: { image, item } → { kcal } read off a photo of the menu (UAE menus must show calories).
   // { image, all: true } → { place, items: [{ name, price, kcal, section }] }: the whole menu, for a client sharing it with QK.

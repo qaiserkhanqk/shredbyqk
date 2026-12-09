@@ -29,8 +29,12 @@ for (const [said, want] of [['take out sweet lassi', 'sweet_lassi'], ['sweet las
   check(`"${said}" is a request to take ${want} out, not to add it`, removeRequest(said)?.items.map(i => i.ref.id).join() === want);
 check('a normal meal is not a removal', removeRequest('maine beef nihari khaya, naan aur lassi') === null);
 check('Add a place: "two parathe" suggests paratha, not karak chai', suggestDish('two parathe', 6).some(d => d.id === 'paratha') && !suggestDish('two parathe', 6).some(d => /chai/.test(d.id)));
-{ parseMeal('warm up'); const t0 = performance.now(); for (let i = 0; i < 10; i++) parseMeal('maine beef nihari khaya, naan aur lassi'); const ms = (performance.now() - t0) / 10;
-  check('a spoken meal is read fast (was 180 ms on a Mac, slower on a phone)', ms < 80, `${Math.round(ms)} ms`); }
+// Timed as the median of 11 runs, so one run slowed by a busy machine (other test suites at the same time) doesn't fail it.
+// The place search uses a precomputed index (js/menus.js), which made this about 2.5× faster (2026-12-09).
+{ parseMeal('warm up'); const runs = [];
+  for (let i = 0; i < 11; i++) { const t0 = performance.now(); parseMeal('maine beef nihari khaya, naan aur lassi'); runs.push(performance.now() - t0); }
+  const ms = runs.sort((a, b) => a - b)[5];
+  check('a spoken meal is read fast (median of 11 runs; was 180 ms on a Mac, slower on a phone)', ms < 80, `${Math.round(ms)} ms`); }
 // Oil (QK's phone, 2026-11-30): with a dish it replaces the recipe's oil (an omelette already has ~2 tsp); alone it's logged.
 { const r = parseMeal('do parathe, omelette 1 teaspoon oil mein, aur ek banana bread'), om = r.items.find(i => i.ref.id === 'omelette');
   check('"omelette, 1 teaspoon oil mein": the omelette is cooked in 4.5 g of oil, not 9 g plus another teaspoon', om?.opts.fatTotal === 4.5 && r.items.length === 3 && !r.items.some(i => i.ref.id === 'oil_tsp'), JSON.stringify(r.items.map(i => [i.ref.id, i.opts])));

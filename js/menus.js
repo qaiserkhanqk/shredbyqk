@@ -228,15 +228,24 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
   const named = (w, list) => { const set = nameSet(w); return list.some(x => set.has(x) || (!BASE_NAMES.has(x) && typo(w, x))); };
   // Items that can match the first word (when it isn't a place or city name): everything else is skipped.
   const P0 = postings(), cand = new Set(); for (const x of matchSet(words[0])) for (const it of P0.get(x) || []) cand.add(it);
+  // Built-in places worth a closer look (precomputed index, QK's phone 2026-12-09: voice logging lagged): one whose name
+  // or city a word names, or one with an item the first word can match. Every other built-in place can't score, so it's
+  // skipped with one lookup instead of comparing every word with its name. Added and shared places are always checked.
+  const look = new Set(), PP = placePostings(), OWN = itemOwners();
+  for (const w of words) for (const x of nameSet(w)) for (const p of PP.get(x) || []) look.add(p);
+  for (const it of cand) for (const p of OWN.get(it) || []) look.add(p);
   for (const p of allPlaces(custom)) {
+    if (!p.custom && !p.shared && !look.has(p)) continue;
     const { pw, cw } = placeWords(p);
     // A city typed in full ("peshawar chapli") names the city, not a shop elsewhere called "Peshawari Chapli".
     const placeHit = words.filter(w => named(w, pw) && (!cityNames().has(w) || pw.includes(w))), cityHit = words.filter(w => !placeHit.includes(w) && named(w, cw));
     if (!placeHit.length && !cityHit.length && !p.custom && !p.shared && !(p.items || []).some(it => cand.has(it))) continue;
+    const rest = words.filter(w => !placeHit.includes(w) && !cityHit.includes(w));
+    if (!placeHit.length && !cityHit.length && !rest.length) continue;
+    // When the first word must be on the item, a built-in item can only match if it's one of the first word's items.
+    const needFirst = rest[0] === words[0] && !p.custom && !p.shared;
     for (const it of p.items || []) {
-      if (!DISH[it.dish]) continue;
-      const rest = words.filter(w => !placeHit.includes(w) && !cityHit.includes(w));
-      if (!placeHit.length && !cityHit.length && !rest.length) continue;
+      if (!DISH[it.dish] || (needFirst && !cand.has(it))) continue;
       const iw = itemWords(it);
       if (!rest.every(w => hit(w, iw))) continue;
       if (!placeHit.length && !rest.length) continue; // a city alone isn't enough to list every item there
@@ -256,6 +265,17 @@ let BASE_WORDS = null, BASE_NAMES = null, POST = null;
 function postings() {
   if (!POST) { POST = new Map(); for (const p of [...ALL, ...ABROAD]) for (const it of p.items || []) if (DISH[it.dish]) for (const x of itemWords(it)) { let set = POST.get(x); if (!set) POST.set(x, set = new Set()); set.add(it); } }
   return POST;
+}
+let PLACE_POST = null, OWNERS = null;
+/** Place-name or city word → the built-in places that carry it. */
+function placePostings() {
+  if (!PLACE_POST) { PLACE_POST = new Map(); for (const p of [...ALL, ...ABROAD]) { const { pw, cw } = placeWords(p); for (const x of [...pw, ...cw]) { let set = PLACE_POST.get(x); if (!set) PLACE_POST.set(x, set = new Set()); set.add(p); } } }
+  return PLACE_POST;
+}
+/** Built-in menu item → the built-in places that list it (a chain's item can sit in more than one list). */
+function itemOwners() {
+  if (!OWNERS) { OWNERS = new Map(); for (const p of [...ALL, ...ABROAD]) for (const it of p.items || []) { let a = OWNERS.get(it); if (!a) OWNERS.set(it, a = []); a.push(p); } }
+  return OWNERS;
 }
 let CITY_NAMES = null;
 const cityNames = () => CITY_NAMES || (CITY_NAMES = new Set([...ALL, ...ABROAD].map(p => norm(p.city || '')).filter(Boolean)));

@@ -68,6 +68,9 @@ const DEFAULT = { juice: 'fresh_juice', biryani: 'chicken_biryani', karahi: 'chi
 import { skeleton, exact, near, rawLev } from './fuzzy.js';
 import { hindiToRoman } from './translit.js';
 export { skeleton };
+/** Words the meal reader already understands that aren't food names (fillers, numbers, containers, sizes): the voice
+ *  clean-up (js/voicefood.js) never "corrects" these into a dish. */
+export const NOT_FOOD = new Set([...FILLER, ...Object.keys(NUM), ...Object.keys(UNIT), ...COUNT, ...SIZE_WORDS, ...SIDE, 'nahi', 'nahin', 'na', 'hata', 'do', 'remove', 'take', 'out']);
 
 /* ---------- dish index ---------- */
 const words = s => s.toLowerCase().replace(/['’]/g, '').split(/[^\p{L}\p{N}]+/u).filter(w => w && !FILLER.has(w));
