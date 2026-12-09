@@ -125,7 +125,7 @@ import { PHOTO_CONFIG } from './foodphoto.js';
 import { landmarksFrom, analyse, render, navyBodyFat, bfCategory, stanceProblem } from './bodyscan.js';
 import { postureRoutine, needsPhysio, streak as postureStreak } from './posturefix.js';
 import { personalise, GENDERS, AGES, PERIODS, NOT_NOW, NOTES as ABOUT_NOTES } from './onboarding.js';
-import { initCycle, renderCycle, energyCard, energyAnswer, lighterToday } from './cycle/ui.js';
+import { initCycle, renderCycle, energyCard, energyAnswer, lighterToday, cycleTagsFor } from './cycle/ui.js';
 import { LIGHTER as CYCLE_LIGHTER } from './cycle/energy.js';
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
@@ -134,6 +134,7 @@ import * as season from './periodise.js';
 import { initLongevity, renderLongevity } from './longevity-ui.js';
 import * as scen from './scenarios.js';
 import { initSkin, renderSkin } from './skin-ui.js';
+import { initSkinCheck, renderSkinCheck, leaveSkinCheck } from './skincheck-ui.js';
 import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 
@@ -292,7 +293,7 @@ function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial')
 // Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
 const hubOf = id => ['train', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
   : id === 'cycle' ? 'cycle' // its own tab for women who track periods (QK, 2026-12-06)
-  : ['longevity', 'fitage', 'vitals', 'skin'].includes(id) ? 'longevity'
+  : ['longevity', 'fitage', 'vitals', 'skin', 'skincheck'].includes(id) ? 'longevity'
   : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
 // Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
 let cameFrom = null;
@@ -330,6 +331,8 @@ function tab(id) {
   if (id === 'fitage') renderFitAge();
   if (id === 'longevity') renderLongevity();
   if (id === 'skin') renderSkin();
+  if (id !== 'skincheck') leaveSkinCheck();
+  if (id === 'skincheck') renderSkinCheck();
   if (id === 'combine') renderCombine();
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();
@@ -4896,6 +4899,7 @@ initCycle({ root: $('#cycleRoot'), toast });
 
 /* ---------- Boot ---------- */
 initLongevity({ S, persist: () => persist(), toast: m => toast(m) });
+initSkinCheck({ S, N, persist: () => persist(), toast: m => toast(m), cycleTags: keys => cycleTagsFor(keys) });
 initSkin({ S, persist: () => persist(), toast: m => toast(m), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; if (c.city === 'My location' && c.here) return { name: c.here.near ? `near ${c.here.near}` : 'your location', lat: c.here.lat, lng: c.here.lng }; const x = prayer.city(c.city); return x ? { name: x.name, lat: x.lat, lng: x.lng } : null; } });
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
 if (S.profile.name) {
