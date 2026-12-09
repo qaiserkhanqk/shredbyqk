@@ -9,6 +9,8 @@
 import * as N from './nutrition.js';
 import * as CP from './calpick.js';
 import { hindiToRoman } from './translit.js';
+import { voiceFoodText } from './voicefood.js';
+import { VOICE_CONFIG, cloudVoiceUsable, record as recordClip, transcribe } from './voicecloud.js';
 import { cityOptions } from './cities.js';
 import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal, readLabel, readFullMenu } from './foodphoto.js';
 import { mapMenu, rowKcal, submission, ownPlace, sharedPlace } from './menushare.js';
@@ -136,7 +138,7 @@ export function initFood(c) {
   const searchNow = throttled(renderResults);
   $('#foodSearch').oninput = () => { heardByVoice = false; showClear(); searchNow(); };
   // Back on the card (QK, 2026-12-06: "there's no back button") and ✕ in the box both start over; Back doesn't open the keyboard.
-  const startOver = (focus, discard) => { voiceSession++; heardByVoice = false; $('#foodSearch').value = ''; if (listening()) stopListening(); if (discard) heldMeal = null; mealPending = null; plateMeal = null; mealEdit = { q: null, items: {} }; aiExtra = null; removePending = null; addPending = null; showClear(); renderResults(); if (focus) $('#foodSearch').focus(); };
+  const startOver = (focus, discard) => { voiceSession++; heardByVoice = false; $('#foodSearch').value = ''; if (listening()) stopListening(); cancelClip(); if (discard) heldMeal = null; mealPending = null; plateMeal = null; mealEdit = { q: null, items: {} }; aiExtra = null; removePending = null; addPending = null; showClear(); renderResults(); if (focus) $('#foodSearch').focus(); };
   $('#foodClear').onclick = () => startOver(true);
   backToSearch = () => startOver(false, true);
   $('#foodResults').onclick = e => {
@@ -275,6 +277,8 @@ export function initFood(c) {
   setLang(F().lang); applyLang();
   $('#foodLang').onclick = () => { F().lang = getLang() === 'ur' ? 'en' : 'ur'; setLang(F().lang); ctx.persist(); applyLang(); renderFood(); };
   $('#foodVoice').onclick = startVoice;
+  $('#foodCloudVoiceOn') && ($('#foodCloudVoiceOn').onchange = e => { F().cloudVoice = e.target.checked; ctx.persist(); renderCloudVoiceSetting(); });
+  renderCloudVoiceSetting();
   $('#foodScan').onclick = openScanSheet;
   $('#foodSheet').onclick = e => { if (e.target.id === 'foodSheet' || e.target.closest('[data-sheetback]')) closeSheet(); };
   $('#foodSheetBody').onclick = onSheetClick;
@@ -894,7 +898,7 @@ function onPlannedClick(e) {
 
 /* ---------- Search: places first, then foods ---------- */
 function renderResults() {
-  const raw = $('#foodSearch').value, q = /[\u0900-\u097F]/.test(raw) ? hindiToRoman(raw) : raw, box = $('#foodResults');
+  const raw = $('#foodSearch').value, q = voiceFoodText(raw), box = $('#foodResults');
   if ($('#foodClear')) $('#foodClear').hidden = !q;
   const heldCard = () => `<div class="meal-card held"><span class="eyebrow">Not added yet</span>
     <p class="small" style="margin:0">${heldMeal.items.map(it => esc(it.name)).join(', ')}</p>
@@ -1557,9 +1561,26 @@ function withMenus(q, m) {
 
 /* ---------- Say it ---------- */
 // js/listen.js keeps the microphone from getting stuck after the first use (found on a real iPhone).
+// Words heard while speaking show in the box at once; reading them into foods (the slow part) waits for a pause in the
+// words or the final result, instead of running on every partial guess (QK's phone, 2026-12-09: voice logging lagged).
+let voiceTimer = 0, lastVoiceRender = 0;
+const VOICE_SETTLE_MS = 200;
+function showHeard(text) {
+  const h = $('#foodResults .meal-heard'); if (!h) return;
+  h.innerHTML = `<span class="muted small">${tr('Heard')}</span> “${esc(text.trim())}”`;
+}
+// After a failed upload the phone's own recogniser is used for 10 minutes, so "say it again" works without the server.
+const cloudVoiceOn = () => cloudVoiceUsable({ enabled: !!F().cloudVoice, profile: ctx.S.profile }) && !(Date.now() - (F().cloudVoiceFail || 0) < 6e5);
+let clip = null;
+function cancelClip() {
+  if (!clip) return; clip.cancel(); clip = null; voiceOn = false;
+  const btn = $('#foodVoice'); btn?.classList.remove('listening'); const l = btn?.querySelector('span'); if (l) l.textContent = tr('Say what you ate');
+}
 function startVoice() {
   const input = $('#foodSearch'), btn = $('#foodVoice'), label = btn.querySelector('span');
+  if (clip) { const c = clip; clip = null; c.stop().then(blob => cloudHeard(blob, c.before, c.session)); return; }
   if (listening() && btn.classList.contains('listening')) { stopListening(); return; }
+  if (cloudVoiceOn()) return startCloudVoice();
   if (!canListen()) { input.focus(); input.placeholder = 'Type it: do roti aur chicken karahi'; ctx.toast('Type what you ate, e.g. “do roti aur karahi”'); return; }
   // Urdu screen → Urdu speech; otherwise Indian English, which hears desi dish names and Roman Urdu best.
   // If the phone can't do the language (no iPhone can do Urdu), js/listen.js moves to the next one by itself.
@@ -1578,13 +1599,50 @@ function startVoice() {
     lang, manual: true,
     // Each piece of speech comes with a few guesses: keep the one that names the most foods.
     // The iPhone writes Hindi words in Hindi letters ("घी"): the food list reads Roman Urdu ("ghee").
-    onText: (text, final, alts) => { if (session !== voiceSession) return; alts = alts.map(hindiToRoman); input.value = join(final && alts.length > 1 ? bestTranscript(alts) : hindiToRoman(text)); $('#foodClear').hidden = !input.value; renderResults(); },
+    onText: (text, final, alts) => {
+      if (session !== voiceSession) return;
+      clearTimeout(voiceTimer);
+      if (final) { alts = alts.map(voiceFoodText); input.value = join(alts.length > 1 ? bestTranscript(alts) : voiceFoodText(text)); $('#foodClear').hidden = !input.value; renderResults(); return; }
+      input.value = join(voiceFoodText(text)); $('#foodClear').hidden = !input.value; showHeard(input.value);
+      // Throttle, not debounce: the first words match at once, then at most one full match per VOICE_SETTLE_MS while
+      // the recogniser keeps sending partial results (often 5–10 a second), plus one at the end of each burst.
+      const wait = lastVoiceRender + VOICE_SETTLE_MS - Date.now();
+      if (wait <= 0) { lastVoiceRender = Date.now(); renderResults(); }
+      else voiceTimer = setTimeout(() => { if (session === voiceSession) { lastVoiceRender = Date.now(); renderResults(); } }, wait);
+    },
     onEnd: heard => {
-      voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); renderResults();
+      clearTimeout(voiceTimer); voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); renderResults();
       if (!heard) ctx.toast('Didn’t catch anything. Tap the mic and say it again.');
     },
     onError: () => ctx.toast('Couldn’t hear that. Try again, or type it.'),
   });
+}
+
+// Cloud voice (js/voicecloud.js, off unless set up and switched on): record the clip, then the app's server sends it to
+// OpenAI with the food words to listen for. Any failure falls back to the phone's own recogniser.
+async function startCloudVoice() {
+  const input = $('#foodSearch'), btn = $('#foodVoice'), label = btn.querySelector('span');
+  const before = input.value.trim(), session = ++voiceSession;
+  try { const c = await recordClip(); clip = { ...c, before, session }; }
+  catch { F().cloudVoice = false; ctx.persist(); ctx.toast('Couldn’t use cloud recognition. Using your phone’s own instead.'); return startVoice(); }
+  btn.classList.add('listening'); label.textContent = tr('Listening… tap to stop'); voiceOn = true; heardByVoice = true;
+}
+async function cloudHeard(blob, before, session) {
+  const input = $('#foodSearch'), btn = $('#foodVoice'), label = btn.querySelector('span');
+  label.textContent = tr('Reading what you said…');
+  let text = '';
+  try { text = await transcribe(blob); }
+  catch { voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); ctx.toast('Couldn’t reach the server. Say it again and your phone will listen.'); F().cloudVoiceFail = Date.now(); return; }
+  voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate');
+  if (session !== voiceSession) return;
+  if (!text) { ctx.toast('Didn’t catch anything. Tap the mic and say it again.'); return renderResults(); }
+  input.value = collapseRepeats([before, voiceFoodText(text)].filter(Boolean).join(', ')); $('#foodClear').hidden = !input.value; renderResults();
+}
+function renderCloudVoiceSetting() {
+  const box = $('#foodCloudVoice'); if (!box) return;
+  const offered = !!VOICE_CONFIG.endpoint && cloudVoiceUsable({ enabled: true, profile: ctx.S.profile });
+  box.hidden = !offered;
+  const cb = $('#foodCloudVoiceOn'); if (cb) cb.checked = !!F().cloudVoice && offered;
 }
 
 /* ---------- Scan a barcode ---------- */

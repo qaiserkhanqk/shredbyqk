@@ -122,6 +122,7 @@ import { renderScores } from './scoreview.js';
 import { initChat, checkReplies, renderCard as renderChatCard } from './chatui.js';
 import { sanitizePlan } from './dietplan.js';
 import { PHOTO_CONFIG } from './foodphoto.js';
+import { VOICE_CONFIG } from './voicecloud.js';
 import { landmarksFrom, analyse, render, navyBodyFat, bfCategory, stanceProblem } from './bodyscan.js';
 import { postureRoutine, needsPhysio, streak as postureStreak } from './posturefix.js';
 import { personalise, GENDERS, AGES, PERIODS, NOT_NOW, NOTES as ABOUT_NOTES } from './onboarding.js';
@@ -2497,6 +2498,7 @@ $('#rsheetBody').addEventListener('click', e => {
 const cloud = cloudOn() && !scen.scenarioOn() ? new Cloud({ url: CLOUD.url, anonKey: CLOUD.anonKey, session: S.cloud?.session || null, onSession: s => { (S.cloud ||= {}).session = s; persist(); } }) : null;
 let syncing = false;
 PHOTO_CONFIG.getToken = () => cloud?.session?.access_token || null; // lets the photo server check it's a real client
+VOICE_CONFIG.getToken = () => cloud?.session?.access_token || null; // same for the voice server (js/voicecloud.js)
 // What Muhammad knows on the phone (js/assist.js): today's workout, food, the week and the last weigh-in.
 function assistCtx() {
   const now = new Date(), today = dayKey(now.getTime()), real = S.sessions.filter(x => !x.demo);

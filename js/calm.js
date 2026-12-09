@@ -4,7 +4,7 @@ import { CRISIS_FULL } from './safety.js';
 import { mindPlan, syncChannel, showDue, askPermission } from './localnotify.js';
 import { notifyLevel } from './signals.js';
 import { PATTERNS } from './sukoon.js';
-import { GOALS, GOAL, EVIDENCE, RECITERS, SURAH, silentWav, playlist, passageLabel, quranComUrl, breathAt, breathsPerMin, needsSupport, summarize, fourWeeks, SukoonTones } from './sukoon.js';
+import { GOALS, GOAL, EVIDENCE, RECITERS, SURAH, silentWav, playlist, passageLabel, quranComUrl, breathAt, breathsPerMin, needsSupport, summarize, fourWeeks, SukoonTones, toneSpec } from './sukoon.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -96,7 +96,9 @@ export function renderCalm() {
     <label class="field">Tone type<select id="cMode">
       <option value="binaural" ${p.mode === 'binaural' ? 'selected' : ''}>Binaural (headphones)</option>
       <option value="isochronic" ${p.mode === 'isochronic' ? 'selected' : ''}>Pulsing (phone speaker)</option></select></label>
-    ${p.tones === 'off' ? '' : `<p class="ev ${g.evidence}"><b>${g.band} ${g.beat} Hz on a ${g.carrier} Hz tone. Evidence: ${g.evidence}.</b> ${esc(EVIDENCE[g.evidence])}</p>`}
+    ${p.tones === 'off' ? '' : `<p class="ev ${g.evidence}"><b>${g.band} ${g.beat} Hz on a ${g.carrier} Hz tone. Evidence: ${g.evidence}.</b> ${esc(EVIDENCE[g.evidence])}</p>
+    <p class="small" id="cToneSpec" style="margin:0">${esc(toneSpec(g, p.mode).text)} Each goal has its own pitch so you can tell them apart. The pitch is not chosen to treat or ease anything. Don’t use while driving or when you need to stay alert. Keep the volume low.</p>
+    <button type="button" class="ghost sm" id="cHear">Play a 6-second sample</button>`}
     <label class="field">Breathing<select id="cMin">${[[2, '2 minutes (quick, less effect)'], [3, '3 minutes'], [5, '5 minutes (recommended)'], [10, '10 minutes']].map(([m, l]) => `<option value="${m}" ${p.minutes === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="field">Reciter<select id="cRec">${RECITERS.map(r => `<option value="${r.id}" ${p.reciter === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
     <label class="check"><input type="checkbox" id="cQuran" ${p.quran ? 'checked' : ''}> Play the recitation (needs internet)</label>
@@ -104,6 +106,7 @@ export function renderCalm() {
     ${ctx.S.calmRemind?.on ? `<label class="field">Reminder time<input id="cRemindTime" type="time" value="${esc(ctx.S.calmRemind.time || '')}"></label>` : ''}`;
   const bind = (id, k, f = v => v) => $(id).onchange = e => { p[k] = f(e.target.type === 'checkbox' ? e.target.checked : e.target.value); ctx.persist(); renderCalm(); };
   bind('#cBreath', 'breath'); bind('#cHr', 'hr'); bind('#cCue', 'cue'); bind('#cTones', 'tones'); bind('#cMode', 'mode'); bind('#cMin', 'minutes', Number); bind('#cRec', 'reciter'); bind('#cQuran', 'quran');
+  $('#cHear') && ($('#cHear').onclick = () => { const t = toneSpec(g, p.mode); tones.start({ beat: t.beat, carrier: t.carrier, mode: t.mode, volume: 0.6, seconds: 6 }); });
   $('#cRemind').onchange = e => setMindReminder(e.target.checked).then(renderCalm);
   $('#cRemindTime') && ($('#cRemindTime').onchange = e => e.target.value && setMindReminder(true, e.target.value));
   renderHistory();
@@ -192,7 +195,7 @@ function breathe() {
   const { g, p } = run;
   const cue = p.cue !== false, still = reducedMotion();
   setStep('breathe', `${g.name} · step 1 of 3`, cue ? 'Breathe with the sound, eyes closed if you like' : 'Breathe with the circle');
-  if (p.tones !== 'off') run.tonesOn = tones.start({ beat: g.beat, carrier: g.carrier, mode: g.pulse ? 'isochronic' : p.mode, volume: 0.6 }); // g.pulse: too fast to hear as a binaural beat
+  if (p.tones !== 'off') { const t = toneSpec(g, p.mode); run.tonesOn = tones.start({ beat: t.beat, carrier: t.carrier, mode: t.mode, volume: 0.6 }); } // g.pulse: too fast to hear as a binaural beat (toneSpec)
   const total = p.minutes * 60, start = performance.now(), pat = PATTERNS[p.breath] || PATTERNS.slow, sigh = pat === PATTERNS.sigh;
   const WORD = { in: sigh ? 'Breathe in through your nose' : 'Breathe in', top: 'Top up: one more short breath in', out: sigh ? 'Long, slow breath out' : 'Breathe out' };
   let phase = null;
