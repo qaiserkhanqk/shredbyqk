@@ -19,6 +19,25 @@ export function angleBetween(a, b) {
   return Math.acos(Math.max(-1, Math.min(1, c))) * DEG;
 }
 
+/**
+ * Knee angle with a sign, from the thigh and shin readings: positive = bent, negative = past straight (hyperextension),
+ * like signedKneeFlex in rom.js for the camera. The size is angleBetween. The sign comes from which way gravity turned
+ * about the phone's x axis (across the leg), the x part of thigh × shin. Flipping both readings (iOS vs Android) doesn't
+ * change it. Positive for a bend with the phone as the steps say: flat on the front of the leg, screen facing out, top
+ * pointing down the leg. A phone held the other way round flips the sign; kneeDir (below) corrects that from the data.
+ */
+export function signedKneeBend(thigh, shin) {
+  const a = angleBetween(thigh, shin), cx = thigh.y * shin.z - thigh.z * shin.y;
+  return Number.isFinite(a) ? (Math.sign(cx) || 1) * a : NaN;
+}
+/** Knees don't go more than about 15° past straight, so a reading bigger than that is a bend whatever its sign. */
+export const KNEE_BENT_MIN = 15;
+/** Which sign means "bent" for a set of signed knee readings: from the clearly bent ones; if none, the placement the steps ask for. */
+export function kneeDir(vals) {
+  const bent = vals.filter(v => Math.abs(v) > KNEE_BENT_MIN);
+  return bent.length ? Math.sign(median(bent)) || 1 : 1;
+}
+
 /** How far the phone's long edge leans from vertical (0° = upright, 90° = lying flat or sideways). */
 export function tiltFromVertical(g) {
   const l = len(g);
@@ -104,7 +123,8 @@ export const SENSOR_TESTS = {
       { say: 'Bend your knee as far as you comfortably can and keep it there. Hold the phone flat on the front of your THIGH, top of the phone pointing to your knee. Hold still.' },
       { say: 'Keep the knee bent. Move the phone to the front of your SHIN, top still pointing towards your foot. Hold still.' },
     ],
-    compute: ([thigh, shin]) => angleBetween(thigh, shin),
+    // signed: one try's raw value is signedKneeBend; sensorResult decides which sign is "bent" across all the tries.
+    signed: true, compute: ([thigh, shin]) => { const v = signedKneeBend(thigh, shin); return v * kneeDir([v]); },
   },
   kneeExtension: {
     name: 'Knee straightening', unit: '° short of straight', where: 'leg',
@@ -112,7 +132,8 @@ export const SENSOR_TESTS = {
       { say: 'Sit with your leg out in front and straighten the knee as much as you comfortably can. Hold the phone flat on the front of your THIGH, top pointing to your knee. Hold still.' },
       { say: 'Keep the knee straight. Move the phone to the front of your SHIN, top still pointing towards your foot. Hold still.' },
     ],
-    compute: ([thigh, shin]) => angleBetween(thigh, shin),
+    // Negative = past straight. sensorResult reports that as 0° short of straight plus pastStraight.
+    signed: true, compute: ([thigh, shin]) => { const v = signedKneeBend(thigh, shin); return v * kneeDir([v]); },
   },
   ankleDorsiflexion: {
     name: 'Knee-to-wall ankle bend', unit: '° shin angle', where: 'leg',
@@ -149,11 +170,19 @@ export const TRIES = 3;
 export function sensorResult(id, tries) {
   const t = SENSOR_TESTS[id];
   if (!t) throw new Error('Unknown sensor test ' + id);
-  const vals = tries.map(r => t.compute(r)).filter(Number.isFinite).map(v => Math.round(v * 10) / 10);
+  // Knee tests: the sign that means "bent" is decided once from all the tries (a try clearly bent sets it), so a phone
+  // held the other way round, or one try near straight, can't turn a bend into "past straight".
+  let raw = tries.map(r => (t.signed ? signedKneeBend(r[0], r[1]) : t.compute(r))).filter(Number.isFinite);
+  if (t.signed) { const d = kneeDir(raw); raw = raw.map(v => v * d); }
+  const vals = raw.map(v => Math.round(v * 10) / 10);
   if (!vals.length) return { ok: false, issues: ['No steady reading. Hold the phone flat on the limb and keep still for a second.'] };
   const spread = Math.round((Math.max(...vals) - Math.min(...vals)) * 10) / 10;
   const issues = spread > 6 ? [`Your ${vals.length} tries differed by ${spread}°, so this result is less certain. Repeat it the same way each time.`] : [];
-  return { ok: true, test: id, unit: t.unit, value: Math.round(median(vals) * 10) / 10, trials: vals, spread, method: 'sensor', issues };
+  const mid = Math.round(median(vals) * 10) / 10;
+  // A knee past straight is 0° short of straight (never a negative bend), and how far past is kept as pastStraight, as
+  // the camera test does (rom.js).
+  if (t.signed) return { ok: true, test: id, unit: t.unit, value: Math.max(0, mid), trials: vals, spread, method: 'sensor', issues, pastStraight: mid < -2 ? Math.round(-mid) : 0 };
+  return { ok: true, test: id, unit: t.unit, value: mid, trials: vals, spread, method: 'sensor', issues };
 }
 
 /**
