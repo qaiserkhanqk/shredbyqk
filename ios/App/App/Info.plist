@@ -24,6 +24,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>To read a barcode from a photo you choose, or to add a progress photo. The app never sends your photos anywhere.</string>
 	<key>NSCameraUsageDescription</key>

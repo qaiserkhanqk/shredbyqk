@@ -83,6 +83,7 @@ import * as learnMod from './learn.js';
 import * as mindMod from './mind.js';
 import { GAMES as BRAIN_GAMES, LAB as BRAIN_LAB, speedProgram } from './brain.js';
 import * as LNX from './localnotify.js';
+import * as RA from './restactivity.js';
 import { initReader, renderReader, leaveReader, openReaderAt } from './reader.js';
 import * as dailyName from './dailyname.js';
 import * as worship from './ramadanworship.js';
@@ -1564,10 +1565,11 @@ $('#setKg').onchange = e => { if (!lastSet) return; const v = parseFloat(e.targe
 
 let restLeft = 120, restTotal = 120, restTimer = null;
 function drawRest() { $('#restClock').textContent = `${Math.floor(restLeft / 60)}:${String(restLeft % 60).padStart(2, '0')}`; $('#restArc').style.strokeDashoffset = 201 * (1 - restLeft / restTotal); }
-function stopRest() { clearInterval(restTimer); restTimer = null; $('#restBtn').textContent = 'Start'; }
+function stopRest() { if (restTimer) RA.endRest(); clearInterval(restTimer); restTimer = null; $('#restBtn').textContent = 'Start'; }
 $('#restBtn').onclick = () => {
   if (restTimer) return stopRest();
   $('#restBtn').textContent = 'Pause';
+  RA.startRest(restLeft, { exercise: LIB[exKey]?.name || 'Rest' }); // lock screen and Dynamic Island (iPhone)
   restTimer = setInterval(() => {
     restLeft = Math.max(0, restLeft - 1); drawRest();
     if (restLeft === 10) say('Ten seconds. Get set up.', { id: 'rest10_' + Date.now(), priority: 'high' });
@@ -5760,15 +5762,22 @@ function renderWorkLog() {
   $('#wlHelp').hidden = (S.workouts || []).length >= 2; // after two workouts the ✓ explains itself
   $('#wlFinish').textContent = wl.review ? 'Save changes' : p.done >= p.total && p.total ? 'Finish workout ✓' : 'Finish workout';
 }
-function wlRest(secs) {
+/** The next set to do after k, read from the rendered list (weight is already in the user's unit), for the lock screen. */
+function wlNextSet(k) {
+  const rows = [...document.querySelectorAll('#wlList .wl-row:not(.done)')], row = rows.find(r => r.dataset.wlk === k) || rows[0]; if (!row) return null;
+  const kg = parseFloat(row.querySelector('[data-wlf="kg"]')?.value), reps = parseInt(row.querySelector('[data-wlf="reps"]')?.value, 10);
+  return { sameExercise: row.dataset.wlk === k, n: row.dataset.wln, name: LIB[row.dataset.wlk]?.name || '', kg: kg > 0 ? kg : 0, reps: reps > 0 ? reps : 0 };
+}
+function wlRest(secs, k) {
   clearInterval(wlTimer); if (S.prefs?.restTimer === false) return;
   let left = secs; const box = $('#wlRest'); box.hidden = false;
   const draw = () => { $('#wlRestT').textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Ready'; };
   draw();
   restAlert(secs);
-  $('#wlRestSkip').onclick = () => { clearInterval(wlTimer); box.hidden = true; restAlert(0); };
-  $('#wlRestAdd').onclick = () => { left += 15; draw(); restAlert(left); };
-  wlTimer = setInterval(() => { left--; draw(); if (left === 10) say('Ten seconds.', { priority: 'low' }); if (left <= 0) { clearInterval(wlTimer); say('Rest over. Next set when you\'re ready.', { priority: 'high' }); setTimeout(() => { box.hidden = true; }, 8000); } }, 1000);
+  RA.startRest(secs, { exercise: LIB[k]?.name || 'Rest', next: RA.nextSetText(wlNextSet(k), unit()) }); // lock screen and Dynamic Island (iPhone)
+  $('#wlRestSkip').onclick = () => { clearInterval(wlTimer); box.hidden = true; restAlert(0); RA.endRest(); };
+  $('#wlRestAdd').onclick = () => { left += 15; draw(); restAlert(left); RA.updateRest(left); };
+  wlTimer = setInterval(() => { left--; draw(); if (left === 10) say('Ten seconds.', { priority: 'low' }); if (left <= 0) { clearInterval(wlTimer); RA.endRest(); say('Rest over. Next set when you\'re ready.', { priority: 'high' }); setTimeout(() => { box.hidden = true; }, 8000); } }, 1000);
 }
 // The voice says "Rest over" while the app is open; with the phone locked or another app in front, a local
 // notification does. secs 0 cancels it. Web and Android without the plugin: nothing happens.
@@ -5841,7 +5850,7 @@ $('#wlList').addEventListener('click', e => {
     const row = tick.closest('.wl-row'), k = row.dataset.wlk, at = +row.dataset.wlat || 0;
     if (at) { // undo
       S.sessions = S.sessions.filter(s => !(s.ex === k && s.at === at)); persist(); setTimeout(() => syncNow?.(), 2000);
-      if (wl.feel === at) wl.feel = null; restAlert(0); renderWorkLog(); return toast(`Set ${row.dataset.wln} undone.`);
+      if (wl.feel === at) wl.feel = null; restAlert(0); RA.endRest(); renderWorkLog(); return toast(`Set ${row.dataset.wln} undone.`);
     }
     const v = wlRowVals(row), plan = wlPlan(k);
     if (!v.reps) return toast('Enter the reps first.');
@@ -5858,11 +5867,10 @@ $('#wlList').addEventListener('click', e => {
     if (farOff) (wl.reset ||= {})[k] = s.at;
     wl.feel = s.type !== 'W' && (firstEver || farOff || workToday(k) >= plan.sets) ? s.at : null;
     const rest = s.type === 'W' ? 60 : (dayItems() || []).find(x => x[0] === k)?.[3] || 90; // a minute after a warm-up
-    wlRest(rest);
     const pb = BESTS.newBests(S.sessions, s)[0];
     if (pb) { const what = s.kg > 0 ? `${prog.fmtW(s.kg, unit())} × ${s.reps}` : `${s.reps} reps`; toast(`🏆 New best: ${what}. ${pb.label}.`); say(`New personal best! ${pb.label}.`, { priority: 'high' }); }
     else say(`Set ${row.dataset.wln} logged.`, { priority: 'high' });
-    return renderWorkLog();
+    renderWorkLog(); wlRest(rest, k); return;
   }
   const feel = t.closest('[data-wlfeel]');
   if (feel) {
@@ -5955,12 +5963,12 @@ $('#wlList').addEventListener('change', e => {
   ((wl.edit[k] ||= {})[n] = { ...(v.kg !== undefined ? { kg: v.kg } : {}), ...(v.reps ? { reps: v.reps } : {}) });
 });
 $('#wlBack').onclick = () => { tab('train'); renderToday(); };
-$('#wlRestToggle').onclick = () => { const P = (S.prefs ||= {}); P.restTimer = P.restTimer === false; persist(); if (P.restTimer === false) { clearInterval(wlTimer); $('#wlRest').hidden = true; } renderWorkLog(); };
+$('#wlRestToggle').onclick = () => { const P = (S.prefs ||= {}); P.restTimer = P.restTimer === false; persist(); if (P.restTimer === false) { clearInterval(wlTimer); $('#wlRest').hidden = true; restAlert(0); RA.endRest(); } renderWorkLog(); };
 $('#wlFinish').onclick = () => {
-  if (wl?.review) { clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); delete wl.review; persist(); tab('train'); renderToday(); return toast('Changes saved.'); }
+  if (wl?.review) { clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest(); delete wl.review; persist(); tab('train'); renderToday(); return toast('Changes saved.'); }
   const done = wl?.ids.some(k => setsToday(k) > 0);
   if (!done) return toast('Log at least one set first, or go back to Today.');
-  clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0);
+  clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest();
   if (wl) { wl.done = true; S.wl = wl; persist(); }
   if (flow) { flow.items = flow.items.filter(k => setsToday(k) > 0); nextInFlow(false, true); } else { tab('today'); renderToday(); }
 };
