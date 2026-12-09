@@ -109,14 +109,15 @@ export function splitShort(name) {
  * logged before it, so a missed day moves nothing on. Coming days take the next sessions in turn on the client's
  * training weekdays (0 = Sunday, as Date#getDay).
  */
-export function dayStrip({ plan = [], log = [], sessions = [], weekdays = [], start = 0, nextIndex = 0, doneToday = false, now = Date.now(), back = 13, ahead = 7 } = {}) {
+// `after`: the session that follows today's when it isn't simply the next one (a rescued or dropped session).
+export function dayStrip({ plan = [], log = [], sessions = [], weekdays = [], start = 0, nextIndex = 0, doneToday = false, after = null, now = Date.now(), back = 13, ahead = 7 } = {}) {
   const len = plan.length, name = i => (len ? plan[((i % len) + len) % len]?.name || '' : '');
   const trainedDays = new Set((sessions || []).filter(counts).map(s => dayKey(s.at)));
   const logs = [...(log || [])].sort((a, b) => a.at - b.at), today0 = new Date(now); today0.setHours(0, 0, 0, 0);
   const startDay = start ? new Date(start).setHours(0, 0, 0, 0) : Infinity, wd = new Set(weekdays || []);
-  const dueOn = dayStartT => { let last = null; for (const l of logs) { if (l.at < dayStartT) last = l; else break; } return last ? (last.merged ?? last.day) + 1 : 0; };
+  const dueOn = dayStartT => { let last = null; for (const l of logs) { if (l.at < dayStartT) last = l; else break; } return last ? (last.dropped ?? last.merged ?? last.day) + 1 : 0; };
   const out = [];
-  let next = doneToday ? nextIndex + 1 : nextIndex;
+  let next = doneToday ? after ?? nextIndex + 1 : nextIndex, first = !doneToday;
   for (let n = -back; n <= ahead; n++) {
     const d = new Date(today0); d.setDate(d.getDate() + n); const t = d.getTime(), key = dayKey(t), end = new Date(d).setDate(d.getDate() + 1);
     const dayLogs = logs.filter(l => l.at >= t && l.at < end), isTrain = wd.has(d.getDay());
@@ -127,7 +128,7 @@ export function dayStrip({ plan = [], log = [], sessions = [], weekdays = [], st
         if (dayLogs.length) { cell.index = dayLogs[dayLogs.length - 1].day % (len || 1); cell.split = name(cell.index); }
       } else if (isTrain && len && t >= startDay) { cell.state = 'missed'; cell.index = dueOn(t) % len; cell.split = name(cell.index); }
     } else if (len && (isTrain || (n === 0 && !wd.size))) {
-      cell.state = 'plan'; cell.index = ((next % len) + len) % len; cell.split = name(cell.index); next++;
+      cell.state = 'plan'; cell.index = ((next % len) + len) % len; cell.split = name(cell.index); next = first && after != null ? after : next + 1; first = false;
     }
     out.push(cell);
   }

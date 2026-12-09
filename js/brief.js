@@ -7,7 +7,9 @@ import { nextFor, fmtW, liftClass, sessionsOf, toUnit } from './progression.js';
 
 const W = 7 * 864e5;
 /** Monday-based week number, so "a new week" starts on Monday. */
-export const weekOf = t => Math.floor((t - 4 * 864e5) / W); // 1 Jan 1970 was a Thursday
+// Local time (QK, 2026-12-09: the week ended early): in UTC+4 a UTC week turned over at 04:00 on Monday, so an early
+// Monday session counted in the week before. Same rule as js/frequency.js weekOf.
+export const weekOf = t => Math.floor((t - new Date(t).getTimezoneOffset() * 6e4 - 4 * 864e5) / W); // 1 Jan 1970 was a Thursday
 
 /** Last working weight for an exercise (kg), or null. */
 export function lastKg(sets, id) {

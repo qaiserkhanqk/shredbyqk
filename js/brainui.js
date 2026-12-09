@@ -68,7 +68,10 @@ export function stopAudio() { audioStop?.(); audioStop = null; }
 const ov = () => $('#brainPlay');
 function openOverlay(title, html) {
   ov().hidden = false;
-  ov().innerHTML = `<div class="live-inner scroll"><div class="live-top"><div><span class="eyebrow">${esc(title)}</span><div class="set num" id="bpClock"></div></div><button type="button" class="linkbtn" id="bpClose">Close</button></div><div class="stack bp-body" id="bpBody">${html}</div></div>`;
+  // A back button like every other test screen (QK, 2026-12-09: "the reaction test has no back button"),
+  // named after the screen it returns to.
+  const under = document.querySelector('.screen.on')?.id, to = under === 'brain' ? 'Mind' : /^(quran|reader)/.test(under || '') ? 'Quran' : 'Back';
+  ov().innerHTML = `<div class="live-inner scroll"><button type="button" class="back" id="bpClose">‹ ${to}</button><div class="live-top"><div><span class="eyebrow">${esc(title)}</span><div class="set num" id="bpClock"></div></div></div><div class="stack bp-body" id="bpBody">${html}</div></div>`;
   $('#bpClose').onclick = closeOverlay;
 }
 let overlayCleanup = null;

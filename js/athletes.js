@@ -9,6 +9,7 @@
 const role = (id, name, desc, picks, extra = {}) => ({ id, name, desc, ...picks, ...extra });
 
 import { BLOCKS, dose as blockDose } from './periodise.js';
+import { fitReps } from './reprange.js';
 import { DIRECTIONS, ranked as rankedDirections, drillDose, rtpOpen } from './sportdepth.js';
 export const SPORTS = [
   {
@@ -248,6 +249,7 @@ const it = (lib, id, cat, phase, scale = 1, blk = null) => {
   if (x.hold) reps = `${x.hold}s`;
   if (x.coach === 'timer') reps = `${x.mins || 1} min`;
   if (x.kind === 'run' || x.kind === 'cardio' || x.coach === 'intervals') { sets = 1; reps = `${x.rounds || 8} rounds`; rest = 0; }
+  reps = fitReps(x, reps); // no load, no heavy range: a glute bridge or band rotation gets bodyweight reps (js/reprange.js)
   return [id, Math.max(1, Math.round(sets * scale)), reps, rest];
 };
 const uniq = xs => [...new Set(xs.filter(Boolean))];
