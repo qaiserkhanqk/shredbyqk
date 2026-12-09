@@ -76,6 +76,7 @@ import * as freq from './frequency.js';
 import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
 import { initBrain, renderBrain, renderQuran, openWorryTime } from './brainui.js';
+import { initMood, renderMood, renderMoodHome } from './moodui.js';
 import { initLearn, renderLearn, learnedNow } from './learn-ui.js';
 import * as dietWhere from './dietplan.js';
 import * as learnMod from './learn.js';
@@ -172,6 +173,7 @@ ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
 initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o) });
+initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id) });
 initReader({ S, persist: () => persist(), toast: m => toast(m) });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
@@ -323,7 +325,7 @@ function tab(id) {
   if (id === 'cycle') renderCycle();
   if (id === 'calm') renderCalm();
   if (id === 'vitals') renderVitals();
-  if (id === 'brain') { renderBrain(); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
+  if (id === 'brain') { try { renderMood(); } catch (e) { console.warn('mood', e); } renderBrain(); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
   if (id === 'quran') renderQuran();
   if (id !== 'reader') leaveReader();
   if (id === 'reader') renderReader();
@@ -740,6 +742,7 @@ function renderToday() {
   try { renderHomeFood(); } catch (e) { console.warn('home food', e); }
   try { renderWalkCard(); } catch (e) { console.warn('walk card', e); }
   try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}
+  try { renderMoodHome(); } catch (e) { console.warn('mood home', e); }
   renderMemory();
   if (typeof renderRehabToday === 'function' && S.rehab) renderRehabToday();
   if (S.readiness) renderReady(); else renderNext(null);

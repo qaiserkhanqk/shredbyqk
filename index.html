@@ -71,6 +71,8 @@
     <!-- Habits QK assigned (js/habits-ui.js): a small tick list for today; hidden until QK sets some. -->
     <div class="card stack hb-card" id="habitsCard" hidden></div>
     <button type="button" class="card b-card" id="worryDue" hidden></button>
+    <!-- Evening mood check-in when today is not logged, or Muhammad's card after three very low days (js/moodui.js). -->
+    <div class="stack" id="moodHome" hidden></div>
     <button type="button" class="card b-card home-cycle" data-go="cycle" id="homeCycle" hidden><span><span class="eyebrow">Your cycle</span><b>Log today</b><span class="muted small">Log your period and see an estimated range for the next one.</span></span></button>
     <div class="card stack" id="bloodDue" hidden></div>
     <button type="button" class="card chat-card" id="chatCard" hidden></button>
@@ -279,6 +281,8 @@
       <div class="card stack kh-card" id="khatamCard" hidden></div>
       <div class="card stack wk-card" id="worshipCard" hidden></div>
     </div>
+    <!-- Daily mood check-in, chart, patterns (14+ days) and the low-mood care card: js/moodui.js, logic in js/mood.js. -->
+    <div class="stack" id="moodMind"></div>
     <div class="stack" id="brainMain"></div>
   </section>
 

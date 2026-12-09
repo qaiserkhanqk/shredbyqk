@@ -2113,3 +2113,20 @@ body::before { background: transparent; }
 /* Delete all my data (A-to-Z #8): a red outline button, off until DELETE is typed */
 .ghost.danger { color: var(--bad); border-color: rgba(var(--bad-rgb), .5); }
 .ghost.danger:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Daily mood check-in (js/moodui.js) */
+.mood-faces { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.mood-face { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 64px; padding: 8px 2px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 600 .72rem var(--f-body); cursor: pointer; }
+.mood-face > span:first-child { font-size: 1.5rem; line-height: 1; }
+.mood-face.on { border-color: var(--z1); background: var(--surface-2); }
+.mood-energy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mood-chip { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 99px; padding: 6px 12px; font: 600 .78rem var(--f-body); min-height: 36px; cursor: pointer; }
+.mood-chip.on { border-color: var(--z1); background: var(--surface-2); }
+.mood-note-row { display: flex; gap: 6px; }
+.mood-note { flex: 1 1 auto; min-width: 0; }
+.mood-chart { width: 100%; height: auto; display: block; }
+.mood-chart .mb { fill: var(--z1); } .mood-chart .mb.m1 { fill: var(--bad); } .mood-chart .mb.m2 { fill: var(--warn); }
+.mood-chart .mb-none { fill: var(--muted); opacity: .5; }
+.mood-chart .mb-lab { fill: var(--muted); font-size: 9px; text-anchor: middle; }
+.mood-care { border: 1px solid rgba(var(--z2-rgb), .45); }
+#moodHome[hidden] { display: none; }
