@@ -151,7 +151,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check(`list "${list}" → one card with all 6 foods`, ['Nihari', 'paratha', 'Pancakes', 'French toast', 'lassi', 'Chai'].every(w => card.toLowerCase().includes(w.toLowerCase())) && !/No match/.test(await p.textContent('#foodResults')), card.slice(0, 200));
   }
   // QK's phone, 2026-11-30: the meal card, then a search for one food it missed: the meal must not vanish.
-  await p.fill('#foodSearch', 'nihari paratha chai'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
+  await p.fill('#foodSearch', 'nihari paratha chai');
+  // Search waits for a short pause after typing (js/food.js throttled): wait for this 3-food card, not the 6-food one before it.
+  await p.waitForFunction(() => { const t = document.querySelector('#foodResults')?.innerText.toLowerCase() || ''; return !!document.querySelector('#mealAddAll') && t.includes('chai') && !t.includes('pancakes'); }, null, { timeout: 4000 }).catch(() => {});
   await p.fill('#foodSearch', 'samosa'); await p.waitForTimeout(300);
   check('meal not added yet stays on screen while searching another food', await p.isVisible('#heldAdd') && /nihari/i.test(await p.innerText('#foodResults')));
   await p.fill('#foodSearch', ''); await p.dispatchEvent('#foodSearch', 'input'); await p.waitForTimeout(200);
