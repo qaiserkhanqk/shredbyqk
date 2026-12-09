@@ -100,7 +100,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { applyShared, menuDecisions, initFood, renderFood, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday } from './food.js';
+import { applyShared, menuDecisions, initFood, renderFood, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, saveWeighIn, weighInToday } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -4707,6 +4707,21 @@ function renderHomeFood() {
     $('#hfSub').textContent = f.count ? `${f.count} logged today · log a meal` : 'Nothing logged yet · log a meal';
   }
   el.setAttribute('aria-label', `Nutrition: ${$('#hfTitle').textContent}. ${$('#hfSub').textContent}. Opens Nutrition.`);
+  renderHomeWeigh();
+}
+// Weigh-in on a check-in day, straight from Home (ease-of-use pass, 2026-12-09). The check-in itself stays in Nutrition.
+function renderHomeWeigh() {
+  const el = $('#homeWeigh'); if (!el) return;
+  let w; try { w = weighInToday(); } catch { w = null; }
+  el.hidden = !w?.due; if (el.hidden) { el.innerHTML = ''; return; }
+  if (el.querySelector('#hwKg')) return; // keep what they're typing
+  el.innerHTML = `<span class="eyebrow">Weekly check-in</span><b>${w.first ? 'Your first weigh-in' : 'Weigh-in day'}</b>
+    <div class="weigh"><label class="field">Today's weight (${w.unit})<input id="hwKg" type="number" inputmode="decimal" step="0.1" placeholder="${w.last ?? 'e.g. 72.5'}"></label><button type="button" class="ghost" id="hwKgSave">Save</button></div>
+    <button type="button" class="linkbtn" id="hwWhy" aria-expanded="false">Why?</button>
+    <p class="muted small" id="hwWhyText" hidden style="margin:0">Weigh yourself in the morning, after the toilet and before breakfast. Each week the app reads your weight trend in Nutrition and suggests a next step.</p>`;
+  $('#hwKgSave').onclick = () => { if (saveWeighIn($('#hwKg').value)) { el.innerHTML = ''; renderHomeWeigh(); } };
+  $('#hwKg').onkeydown = e => { if (e.key === 'Enter') $('#hwKgSave').click(); };
+  $('#hwWhy').onclick = () => { const t = $('#hwWhyText'); t.hidden = !t.hidden; $('#hwWhy').setAttribute('aria-expanded', String(!t.hidden)); };
 }
 // Rehab sessions this week (Monday to Sunday): check-in days against the plan's sessions per week.
 function rehabWeek(p) {
@@ -4976,8 +4991,9 @@ $('#obGoals').onclick = e => {
 };
 // Where they train and how many days a week (QK, 2026-12-04): asked once here, so the Train tab shows one programme
 // built for them instead of a list to choose from. Athletes train where their sport puts them, so only days are asked.
-const OB_WHERE = [['gym', 'In a gym', 'Machines, barbells and dumbbells'], ['none', 'At home, no equipment', 'Bodyweight only'],
-  ['dumbbells', 'At home with dumbbells', 'A pair of dumbbells'], ['bands', 'At home with bands', 'Resistance bands']];
+const OB_WHERE = [['gym', 'Gym', 'Machines, barbells and dumbbells'], ['none', 'Home, no equipment', 'Bodyweight only'],
+  ['dumbbells', 'Home, dumbbells', 'A pair of dumbbells'], ['bands', 'Home, bands', 'Resistance bands']];
+let obPlaysOpen = false; // "Yes" to playing a sport shows the sport list (ease-of-use pass, 2026-12-09)
 function drawObTrain() {
   const where = S.profile.trainPlace || 'gym', n = S.profile.daysWanted || 3;
   $('#obWhereQ').hidden = obArea === 'performance';
@@ -4992,12 +5008,13 @@ function drawObTrain() {
   const phys = obArea === 'physical', pl = S.profile.playsSport;
   $('#obPlaysQ').hidden = !phys; $('#obPerWeekQ').hidden = !phys || !pl;
   if (phys) {
-    const none = !pl;
-    $('#obPlaySports').innerHTML = `<button type="button" data-play="none" class="${none ? 'on' : ''}" aria-pressed="${none}"><b>No</b><span>Just the gym plan</span></button>`
-      + sportplay.playSports().map(sp => { const on = pl?.sport === sp.id; return `<button type="button" data-play="${sp.id}" class="${on ? 'on' : ''}" aria-pressed="${on}"><b>${sp.icon} ${esc(sp.name)}</b></button>`; }).join('');
+    const none = !pl && !obPlaysOpen;
+    $('#obPlaySports').innerHTML = `<button type="button" data-play="none" class="${none ? 'on' : ''}" aria-pressed="${none}"><b>No</b></button>`
+      + (pl || obPlaysOpen ? '' : '<button type="button" data-play="yes" aria-pressed="false"><b>Yes</b></button>')
+      + (!pl && !obPlaysOpen ? [] : sportplay.playSports()).map(sp => { const on = pl?.sport === sp.id; return `<button type="button" data-play="${sp.id}" class="${on ? 'on' : ''}" aria-pressed="${on}"><b>${sp.icon} ${esc(sp.name)}</b></button>`; }).join('');
     if (pl) $('#obPerWeek').innerHTML = sportplay.PER_WEEK.map(n => `<button type="button" data-perweek="${n}" class="${n === pl.perWeek ? 'on' : ''}" aria-pressed="${n === pl.perWeek}">${n === 4 ? '4+' : n}</button>`).join('');
   }
-  $('#obWhere').innerHTML = OB_WHERE.map(([k, l, sub]) => `<button type="button" data-where="${k}" class="${k === where ? 'on' : ''}" aria-pressed="${k === where}"><b>${l}</b><span>${sub}</span></button>`).join('');
+  $('#obWhere').innerHTML = OB_WHERE.map(([k, l, sub]) => `<button type="button" data-where="${k}" class="${k === where ? 'on' : ''}" aria-pressed="${k === where}" aria-label="${l}: ${sub}"><b>${l}</b></button>`).join('');
   $('#obDaysN').innerHTML = freq.DAY_CHOICES.map(d => `<button type="button" data-daysn="${d}" class="${d === n ? 'on' : ''}" aria-pressed="${d === n}">${d}</button>`).join('');
 }
 const toTrain = () => { drawObTrain(); obStep('obTrain'); };
@@ -5007,7 +5024,8 @@ $('#obTrain').onclick = e => {
   else if (lv && S.athlete) S.athlete.level = lv.dataset.level;
   else if (se && S.athlete) S.athlete.phase = se.dataset.season;
   else if (pl) {
-    if (pl.dataset.play === 'none') { delete S.profile.playsSport; S.profile.also = (S.profile.also || []).filter(x => x !== 'sport'); }
+    if (pl.dataset.play === 'yes') { obPlaysOpen = true; drawObTrain(); return; }
+    if (pl.dataset.play === 'none') { obPlaysOpen = false; delete S.profile.playsSport; S.profile.also = (S.profile.also || []).filter(x => x !== 'sport'); }
     else { S.profile.playsSport = sportplay.cleanPlay({ sport: pl.dataset.play, perWeek: S.profile.playsSport?.perWeek || 2 }); S.profile.also = goalsMod.clean([...(S.profile.also || []), 'sport'], S.profile.goal); }
   } else if (pw && S.profile.playsSport) S.profile.playsSport = sportplay.cleanPlay({ ...S.profile.playsSport, perWeek: +pw.dataset.perweek });
   else return;
@@ -5054,8 +5072,9 @@ $('#obBodySkip').onclick = () => obStep('obPosture');
 $('#obPostureGo').onclick = () => { S.profile.postureNext = true; persist(); drawObSteps(); obStep('obActivity'); };
 $('#obPostureSkip').onclick = () => { S.profile.postureNext = false; persist(); drawObSteps(); obStep('obActivity'); };
 function drawObSteps() {
-  $('#obSteps').innerHTML = journey.STEP_BANDS.map(s => `<button type="button" data-steps="${s.id}"><b>${esc(s.label)}</b><span>${esc(s.sub)}</span></button>`).join('')
-    + `<button type="button" class="ob-notsure" data-steps="${journey.NOT_SURE_BAND}" data-notsure="1"><b>Not sure</b><span>QK starts in the middle and adjusts</span></button>`;
+  // Short labels (ease-of-use pass, 2026-12-09): the step range shows; the band name and examples are read out.
+  $('#obSteps').innerHTML = journey.STEP_BANDS.map(s => `<button type="button" data-steps="${s.id}" aria-label="${esc(s.label)}: ${esc(s.sub)}"><b>${esc(s.sub.split(' · ')[0])}</b></button>`).join('')
+    + `<button type="button" class="ob-notsure" data-steps="${journey.NOT_SURE_BAND}" data-notsure="1" aria-label="Not sure: QK starts in the middle and adjusts"><b>Not sure</b></button>`;
 }
 $('#obSteps').onclick = e => {
   const b = e.target.closest('[data-steps]'); if (!b) return;
@@ -5067,12 +5086,12 @@ $('#obSteps').onclick = e => {
 const OB_DIETS = [['balanced', 'Balanced', 'A normal mix of roti, rice, protein and fat'], ['protein', 'More protein', 'A bit more meat, eggs, dahi and daal'], ['lowcarb', 'Lower carb', 'Less roti and rice, more protein and fat'], ['lowfat', 'Lower fat', 'Less oil and ghee, more carbs']];
 const OB_SHIFT = [['', 'The same every day', 'Simple and steady'], ['on', 'A bit more on training days', 'Same weekly total, more when you train']];
 function drawObFood() {
-  const pick = (list, key, attr) => list.map(([id, label, sub]) => { const on = (S.profile[key] || list[0][0]) === id; return `<button type="button" class="${on ? 'on' : ''}" data-${attr}="${id}" aria-pressed="${on}"><b>${esc(label)}</b><span>${esc(sub)}</span></button>`; }).join('');
-  $('#obDiet').innerHTML = pick(OB_DIETS, 'dietStyle', 'diet');
+  const pick = (list, key, attr, subs = true) => list.map(([id, label, sub]) => { const on = (S.profile[key] || list[0][0]) === id; return `<button type="button" class="${on ? 'on' : ''}" data-${attr}="${id}" aria-pressed="${on}" aria-label="${esc(label)}: ${esc(sub)}"><b>${esc(label)}</b>${subs ? `<span>${esc(sub)}</span>` : ''}</button>`; }).join('');
+  $('#obDiet').innerHTML = pick(OB_DIETS, 'dietStyle', 'diet', false);
   $('#obShift').innerHTML = pick(OB_SHIFT, 'trainShift', 'shift');
   // Pace only matters on a cut. Default "steady" is shown first; nothing is saved unless they tap one.
   const losing = N.dietGoal(S.profile) === 'lose'; $('#obPaceQ').hidden = !losing;
-  if (losing) $('#obPace').innerHTML = N.PACES.map(pc => { const on = S.profile.pace === pc.id; return `<button type="button" class="${on ? 'on' : ''}" data-pace="${pc.id}" aria-pressed="${on}"><b>${esc(pc.label)}</b><span>${esc(pc.sub)}</span></button>`; }).join('');
+  if (losing) $('#obPace').innerHTML = N.PACES.map(pc => { const on = S.profile.pace === pc.id; return `<button type="button" class="${on ? 'on' : ''}" data-pace="${pc.id}" aria-pressed="${on}" aria-label="${esc(pc.label)}: ${esc(pc.sub)}"><b>${esc(pc.label)}</b><span>${pc.pct}% weekly</span></button>`; }).join('');
   const cd = $('#obCheckinDay'); if (cd) cd.value = S.food?.adapt?.checkinDow ?? '';
 }
 $('#obCheckinDay')?.addEventListener('change', e => { S.food ||= {}; const A = (S.food.adapt ||= {}); if (e.target.value === '') delete A.checkinDow; else A.checkinDow = +e.target.value; persist(); });
@@ -5118,17 +5137,17 @@ function toPlan() {
     if (!S.plan.days.length) { S.plan.days = defaultDays(nd); S.profile.weeklyGoal = nd; }
     S.profile.trainDays = S.plan.days.length;
     drawObDays(); drawObKnow(p);
-    $('#obDaysNote').textContent = freq.canAdapt(p) || !S.profile.daysWanted || S.profile.daysWanted === p.days ? 'Your training days. Tap to move them.' : `This programme is built for ${p.days} days a week. Your training days, tap to move them:`;
+    $('#obDaysNote').textContent = 'Tap to change.'; // the Training line above says how many days the programme uses
   }
   $('#obDays').hidden = $('#obDaysNote').hidden = !p; if (!p) $('#obKnowWrap').hidden = true;
   persist(); drawObPlan(p); obStep(3);
 }
 function drawObPlan(p) {
   const t = N.targets(S.profile), area = obArea || 'physical';
-  const training = p ? `${esc(p.name)}: ${S.plan.days.length} days a week. ${esc(p.tagline)}`
+  const training = p ? `${esc(p.name)}, ${S.plan.days.length} days a week.`
     : area === 'rehab' ? 'Your rehab plan comes first: a few safety questions, then step-by-step exercises. Gym sessions open when rehab says you\'re ready.'
     : 'Pick a program on the Training tab when you\'re ready.';
-  const food = t ? `${t.kcal.toLocaleString()} kcal and ${t.protein} g protein a day${S.profile.goal === 'lose' ? ', to lose fat steadily' : S.profile.goal === 'recomp' ? ', to lose fat and build muscle' : ''}.`
+  const food = t ? `${t.kcal.toLocaleString()} kcal · ${t.protein} g protein a day.`
     : 'Add your height, weight and age in Nutrition > Your targets to get your daily calories.';
   $('#obPlan').innerHTML = [['Training', training], ['Food', food], ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)]]
     .map(([k, v]) => `<div class="ob-plan-row"><b>${k}</b><span>${v}</span></div>`).join('');
@@ -5159,7 +5178,7 @@ $('#obDays').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) 
 $('#obDone').onclick = () => {
   S.profile.startedAt ||= Date.now(); // the day they joined, whichever questions they skipped (first-day guide, learning and the lifelong record start from it)
   const em = $('#welcomeEmail').value.trim();
-  if (!journey.emailOk(em)) { $('#welcomeErr').hidden = false; $('#welcomeErr').textContent = 'That email doesn\'t look right. Check it, or leave it empty for now.'; return; }
+  if (!journey.emailOk(em)) { if ($('#obExtras')) $('#obExtras').open = true; $('#welcomeErr').hidden = false; $('#welcomeErr').textContent = 'That email doesn\'t look right. Check it, or leave it empty for now.'; return; }
   if (em) { S.profile.email = em.toLowerCase(); persist(); } // kept on this phone; used to sign in once accounts are on
   finishWelcome();
 };

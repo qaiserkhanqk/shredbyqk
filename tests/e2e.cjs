@@ -82,7 +82,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('first run: asks daily activity in step bands, with "Not sure"', (await p.$$('#obSteps [data-steps]')).length === 6 && /15,000\+/.test(await p.textContent('#obSteps')) && /Not sure/.test(await p.textContent('#obSteps')));
   await p.click('[data-steps=active]');
   check('first run: asks how they like to eat (4 styles) and training-day calories', (await p.$$('#obDiet [data-diet]')).length === 4 && (await p.$$('#obShift [data-shift]')).length === 2);
-  await p.click('#obDiet [data-diet=lowcarb]'); await p.click('#obShift [data-shift=on]');
+  await p.click('#obDiet [data-diet=lowcarb]'); await p.click('#obFoodMore summary'); await p.click('#obShift [data-shift=on]'); // training-day calories sit under "More options" (2026-12-09)
   check('first run: the picks show as chosen', /on/.test(await p.getAttribute('#obDiet [data-diet=lowcarb]', 'class')) && await p.getAttribute('#obShift [data-shift=on]', 'aria-pressed') === 'true');
   await p.click('#obFoodNext');
   check('first run: diet style and training-day shift saved', await p.evaluate(() => { const s = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /shred/i.test(k) && localStorage.getItem(k).includes('dietStyle')) || '{}') || '{}'); return JSON.stringify(s).includes('"dietStyle":"lowcarb"') && JSON.stringify(s).includes('"trainShift":"on"'); }));
@@ -93,7 +93,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('plan: picks a program for the goal', /Gains Engine|Hypertrophy Lab/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
   check('plan: training days to choose', await p.isVisible('#obDays'));
   await p.click('#obDays [data-day="1"]'); await p.click('#obDays [data-day="3"]'); await p.click('#obDays [data-day="2"]'); await p.click('#obDays [data-day="6"]'); // Tue, Fri, Sat (later checks rely on these days)
-  await p.fill('#welcomeEmail', 'sara@example'); await p.click('#obDone');
+  await p.click('#obExtras summary'); await p.fill('#welcomeEmail', 'sara@example'); await p.click('#obDone'); // email sits under "Email, lifts" (2026-12-09)
   check('plan: a mistyped email is caught', await p.isVisible('#welcomeErr') && await p.isVisible('#obDone'));
   await p.fill('#welcomeEmail', 'sara@example.com'); await p.click('#obDone');
   check('sign-up saved height, weight (lb → kg), age, steps and email', await p.evaluate(() => { const p = window.__shred.S.profile; return p.heightCm === 165 && Math.abs(p.weightKg - 63.5) < 0.2 && p.age === 30 && p.stepsBand === 'active' && p.email === 'sara@example.com' && p.area === 'physical'; }), JSON.stringify(await p.evaluate(() => window.__shred.S.profile)));
@@ -372,7 +372,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await cy('[data-act=wearableOn]', 1500);
   const wtxt = await p.textContent('#cyWearable');
   check('cycle: demo wearable labelled synthetic, skin temp not core temp, DS07 unavailable', /synthetic demo/.test(wtxt) && /°C/.test(wtxt) && /Not core body temperature/.test(wtxt) && /SWL DS07 \(not available\)/.test(wtxt), wtxt.slice(0, 200));
-  await cy('#cySettings [data-flag=phaseEducation]', 500);
+  if (!(await p.$('#cyPhase'))) await cy('#cySettings [data-flag=phaseEducation]', 500); // on by default since 73c2a2e (2026-12-06)
   check('cycle: phase education (opt-in) has a "not enough data" state, no day-14 assumption', /Not enough data|Menstruation/.test(await p.textContent('#cyPhase')) && !/day 14/i.test(await p.textContent('#cyPhase')));
   // Encrypted record now lives in IndexedDB (transactional store); read it raw, as an attacker with storage access would.
   const rawRecord = pg => pg.evaluate(async () => { const m = await import('/js/cycle/store.js'); return m.indexedDbStorage().snapshot(localStorage.getItem('shred_cycle_uid')); });

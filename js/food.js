@@ -1880,16 +1880,7 @@ function onWeightClick(e) {
   if (wn) { NOTE.toggleReason(adaptState(), wn.dataset.wnote); decision = null; ctx.persist(); return renderWeight(); }
   const r = e.target.closest('[data-range]'); if (r) { wRange = r.dataset.range; return renderWeight(); }
   const bd = e.target.closest('[data-bigday]'); if (bd) return addBigDay(+bd.dataset.bigday);
-  if (e.target.closest('#wkSave')) {
-    const lb = ctx.S.profile.unit === 'lb', raw = +$('#wkKg').value, kg = Math.round((lb ? raw / 2.2046 : raw) * 10) / 10;
-    if (!(kg > 25 && kg < 350)) return ctx.toast(`Enter your weight in ${lb ? 'lb' : 'kg'}`);
-    // A big jump from the last two weeks is usually a typo (or lb typed as kg): check before it moves the targets.
-    const recent = allWeights(ctx.S).filter(w => w.at > Date.now() - 14 * 864e5).slice(-3), ref = recent.length ? recent.reduce((a, w) => a + w.kg, 0) / recent.length : null;
-    if (ref && Math.abs(kg - ref) / ref > 0.05 && typeof confirm === 'function' && !confirm(`${kg} kg is ${Math.abs(Math.round((kg - ref) * 10) / 10)} kg ${kg > ref ? 'more' : 'less'} than your recent weigh-ins. Save it anyway?`)) return;
-    F().weights.push({ at: Date.now(), kg }); ctx.S.profile.weightKg = kg; $('#tWeight').value = kg;
-    decision = checkinDue(allWeights(ctx.S), adaptState()) ? currentDecision() : null;
-    ctx.persist(); ctx.toast('Weight saved'); return renderFood();
-  }
+  if (e.target.closest('#wkSave')) { saveWeighIn($('#wkKg').value); return; }
   const c = e.target.closest('[data-choice]');
   if (c && decision && c.dataset.choice === 'undo') {
     // Only weigh-ins typed here can be undone (body-scan weights belong to their scan).
@@ -2198,6 +2189,23 @@ function learnFromBreak() {
   if (out) ctx.persist();
 }
 
+/** Saves a weigh-in typed in kg or lb (the Nutrition weight card, and Home on a check-in day). Returns true when saved. */
+export function saveWeighIn(value) {
+  const lb = ctx.S.profile.unit === 'lb', raw = +value, kg = Math.round((lb ? raw / 2.2046 : raw) * 10) / 10;
+  if (!(kg > 25 && kg < 350)) { ctx.toast(`Enter your weight in ${lb ? 'lb' : 'kg'}`); return false; }
+  // A big jump from the last two weeks is usually a typo (or lb typed as kg): check before it moves the targets.
+  const recent = allWeights(ctx.S).filter(w => w.at > Date.now() - 14 * 864e5).slice(-3), ref = recent.length ? recent.reduce((a, w) => a + w.kg, 0) / recent.length : null;
+  if (ref && Math.abs(kg - ref) / ref > 0.05 && typeof confirm === 'function' && !confirm(`${kg} kg is ${Math.abs(Math.round((kg - ref) * 10) / 10)} kg ${kg > ref ? 'more' : 'less'} than your recent weigh-ins. Save it anyway?`)) return false;
+  F().weights.push({ at: Date.now(), kg }); ctx.S.profile.weightKg = kg; if ($('#tWeight')) $('#tWeight').value = kg;
+  decision = checkinDue(allWeights(ctx.S), adaptState()) ? currentDecision() : null;
+  ctx.persist(); ctx.toast('Weight saved'); renderFood(); return true;
+}
+/** For Home (js/app.js): is today a check-in day with no weigh-in yet? { due, first, unit, last } */
+export function weighInToday(now = Date.now()) {
+  const ws = allWeights(ctx.S), last = ws[ws.length - 1], today = FP.dayKey(now);
+  const weighed = !!last && FP.dayKey(last.at) === today;
+  return { due: checkinDue(ws, adaptState(), now) && !weighed, first: !ws.length, unit: ctx.S.profile.unit === 'lb' ? 'lb' : 'kg', last: last?.kg ?? null };
+}
 /** For Home's food line (js/app.js, UX sweep #25): today's calories left against the same target as the calories card. */
 export function foodLeftToday() {
   const t = dayT(0); if (!t) return null;

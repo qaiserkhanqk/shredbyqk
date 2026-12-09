@@ -52,9 +52,9 @@ export const emailOk = e => !e || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e)
 // here claims to treat or cure a condition (CLAUDE.md, health-claims rule).
 export const AREAS = Object.freeze([
   { id: 'physical', focus: 'train', label: 'Physical health', sub: 'Lose fat, build muscle, get stronger' },
-  { id: 'mental', focus: 'calm', label: 'Mainly mind and sleep', sub: 'Calm, sleep, focus and brain training first' },
-  { id: 'rehab', focus: 'recover', label: 'Injury rehab', sub: 'A step-by-step plan for pain or injury, safety checks first' },
-  { id: 'performance', focus: 'athlete', label: 'Competitive athlete', sub: 'You compete, from school or club up to pro. A programme for your sport, position and season' },
+  { id: 'mental', focus: 'calm', label: 'Mainly mind and sleep', sub: 'Calm, sleep and focus' },
+  { id: 'rehab', focus: 'recover', label: 'Injury rehab', sub: 'Pain or injury, safety checks first' },
+  { id: 'performance', focus: 'athlete', label: 'Competitive athlete', sub: 'Your sport, position and season' },
 ]);
 export const PHYSICAL_GOALS = Object.freeze([
   { goal: 'lose', label: 'Fat loss', sub: 'Lose fat, keep your muscle' },
@@ -131,7 +131,7 @@ export function navIntent(text, { cycleOn = false, lang = 'en' } = {}) {
 export const AREA_PROGRAM = Object.freeze({ mental: 'coreControl', rehab: null });
 export const MIND_LINE = Object.freeze({
   mental: 'Mind first: a daily calm or brain session leads your Today screen.',
-  physical: 'Mind: a 3-minute calm or brain session on rest days.',
+  physical: 'Mind: 3 minutes of calm on rest days.',
   rehab: 'Mind: a 3-minute calm session to help you relax and sleep.',
   performance: 'Mind: focus and reaction drills before you train, calm breathing after.',
 });

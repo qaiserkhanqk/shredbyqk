@@ -1,4 +1,4 @@
-// Accessibility audit of the cycle screens with axe-core (WCAG 2.0/2.1 A and AA rules). Synthetic data only.
+// Accessibility audit of the cycle screens, sign-up and the main tabs with axe-core (WCAG 2.0/2.1 A and AA rules). Synthetic data only.
 // Needs axe-core:  npm install --no-save axe-core@4.10.2   (or set AXE_PATH to axe.min.js)
 // If axe-core is missing the run FAILS (exit 1) and says so; it never reports a skipped audit as passed.
 // Critical and serious violations fail; moderate and minor ones are listed. Run: node tests/a11y.cjs
@@ -57,6 +57,30 @@ const ALL = { cycleTracking: true, phaseEducation: true, patternInsights: true, 
       await audit(p, 'pregnancy mode');
       await p.fill('#cyBirthDate', plus(0)); await p.click('[data-act=pregBirth]'); await p.waitForTimeout(700);
       await audit(p, 'postpartum mode');
+      await c.close();
+    }
+    { // Sign-up steps and the four main tabs (ease-of-use pass, 2026-12-09), on a 390 px phone.
+      const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+      await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
+      const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+      const cl = async s => { await p.click(s); await p.waitForTimeout(250); };
+      await p.goto('https://shred.local/'); await p.waitForTimeout(700);
+      await audit(p, 'sign-up: name'); await p.fill('#welcomeName', 'Sara'); await cl('#welcomeBtn');
+      await audit(p, 'sign-up: main focus'); await cl('[data-focus=train]');
+      await audit(p, 'sign-up: goal'); await cl('#obGoals [data-goal=lose]');
+      await audit(p, 'sign-up: training'); await cl('#obTrainNext');
+      await cl('#aboutYou [data-about=gender][data-val=woman]'); await p.fill('#aboutYears', '31'); await p.dispatchEvent('#aboutYears', 'change'); await p.waitForTimeout(150);
+      await audit(p, 'sign-up: about you'); await cl('#aboutNext');
+      await audit(p, 'sign-up: height and weight'); await p.fill('#obHeightCm', '163'); await p.fill('#obWeight', '70'); await cl('#obBodyNext');
+      await audit(p, 'sign-up: posture'); await cl('#obPostureSkip');
+      await audit(p, 'sign-up: activity'); await cl('[data-steps=light]');
+      await audit(p, 'sign-up: food'); await cl('#obFoodNext');
+      await audit(p, 'sign-up: sleep and stress'); await cl('#obMindSkip');
+      await audit(p, 'sign-up: plan'); await cl('#obDone'); await p.waitForTimeout(600);
+      await p.goto('https://shred.local/'); await p.waitForTimeout(900);
+      for (const [t, label] of [['today', 'Home'], ['train', 'Training'], ['food', 'Nutrition'], ['brain', 'Mind']]) {
+        await p.click(`.tabs [data-tab=${t}]`); await p.waitForTimeout(600); await audit(p, `${label} tab`);
+      }
       await c.close();
     }
   } catch (e) { check('run completed', false, e.stack); }

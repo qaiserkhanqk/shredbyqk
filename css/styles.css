@@ -2113,3 +2113,28 @@ body::before { background: transparent; }
 /* Delete all my data (A-to-Z #8): a red outline button, off until DELETE is typed */
 .ghost.danger { color: var(--bad); border-color: rgba(var(--bad-rgb), .5); }
 .ghost.danger:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---------- Ease-of-use and accessibility pass (2026-12-09) ----------
+   Tap targets of at least 44 × 44 px on sign-up and the main tabs (Apple HIG; WCAG 2.5.5), text that still reads at
+   large Dynamic Type / 200% zoom, and calendar labels above WCAG AA contrast. */
+#welcome .linkbtn, #welcome summary, #welcome .mchip, #welcome .ob-seg button, #welcome .day, #welcome input, #welcome select,
+#today .linkbtn, #today .mchip, #train .linkbtn, #train summary, #train .setup-row button, #food .linkbtn, #food summary, #food .mchip,
+#food .add-btn, #brain summary, #brain .linkbtn, .home-weigh button { min-height: 44px; }
+#welcome .day { min-width: 44px; width: auto; flex: 1 1 44px; }
+#welcome .ob-scale { grid-template-columns: repeat(5, 1fr); }
+#welcome .ob-scale button { min-height: 44px; }
+#welcome summary, #train summary, #food summary, #brain summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; }
+#train .train-more > summary, #brain details.fold > summary { padding: 2px 0; }
+#food .iconbtn { min-width: 44px; min-height: 44px; }
+.tcal-d.rest .tcal-s { opacity: 1; color: var(--muted); }
+.tcal-d.missed .tcal-s { opacity: 1; color: var(--text-2); }
+/* Long words and big text sizes wrap instead of running off the screen. */
+#welcome, .screen { overflow-wrap: anywhere; }
+.ob-pick button b, .ob-pick button span, .tile b, .tile span { min-width: 0; }
+#welcome .ob-seg button, #food .add-btn { min-width: 44px; justify-content: center; }
+/* 200% zoom or the largest text sizes leave a narrow page: rows of small buttons wrap, side-by-side fields stack. */
+@media (max-width: 340px) {
+  #welcome .ob-scale { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+  .feel { grid-template-columns: 1fr; }
+  .weigh, .grid2, .grid3 { grid-template-columns: 1fr; }
+}
