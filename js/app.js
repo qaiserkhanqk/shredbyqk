@@ -2801,7 +2801,8 @@ function athleteSeason(a = S.athlete) {
 const limiterKind = f => { const n = (f?.limiter?.name || '').toLowerCase(); return !n ? undefined : /speed|sprint|accel/.test(n) ? 'speed' : /agil|change|cut/.test(n) ? 'agility' : /power|reactive|jump|spring/.test(n) ? 'power' : /aerobic|engine|endur|fitness/.test(n) ? 'engine' : 'strength'; };
 const athleteProgram = id => { const a = athletes.parseId(id); if (!a) return null; const c = S.combine, f = c?.sport === a.sport && c?.role === a.role ? currentFocus() : null;
   const mine = S.athlete && S.athlete.sport === a.sport && S.athlete.role === a.role && S.athlete.phase === a.phase, se = mine ? athleteSeason() : null;
-  return athletes.buildProgram(a.sport, a.role, a.phase, LIB, f, se ? { block: se.pos.block, week: se.pos.week } : {}); };
+  const tier = athletes.tierOf(S.athlete);
+  return athletes.buildProgram(a.sport, a.role, a.phase, LIB, f, se ? { block: se.pos.block, week: se.pos.week, tier } : { tier }); };
 /** Sport in detail (js/sportdepth.js): movement directions for this position, what to build, tests with published
  * values and sources, and the return-to-play ladder when that is the phase. */
 function sportDepthHTML(p) {
@@ -2956,10 +2957,17 @@ $('#rsheetBody').addEventListener('change', e => {
 // Open a sport screen from an athlete programme.
 $('#rsheetBody').addEventListener('click', e => { const b = e.target.closest('[data-screen]'); if (!b) return; closeSheet(); tab('gait'); const t = document.querySelector(`[data-test="${b.dataset.screen}"]`); t?.click(); if (b.dataset.screen === 'gait') document.querySelector('[data-gmode=run]')?.click(); });
 $('#rsheetBody').addEventListener('click', e => {
-  const s1 = e.target.closest('[data-sport]'), r1 = e.target.closest('[data-role]'), p1 = e.target.closest('[data-phase]'), ph = e.target.closest('[data-athphase]');
+  const s1 = e.target.closest('[data-sport]'), r1 = e.target.closest('[data-role]'), p1 = e.target.closest('[data-phase]'), ph = e.target.closest('[data-athphase]'), tr = e.target.closest('[data-athtier]');
   if (s1) openAthlete('role', { sport: s1.dataset.sport });
   else if (r1) openAthlete('phase', { sport: r1.dataset.rsport, role: r1.dataset.role });
   else if (p1) { const id = `ath-${p1.dataset.psport}-${p1.dataset.prole}-${p1.dataset.phase}`; S.athlete = { sport: p1.dataset.psport, role: p1.dataset.prole, phase: p1.dataset.phase, season: { start: Date.now() } }; persist(); showProgram(id); }
+  else if (tr) {
+    // Training level (recreational / competitive amateur / professional): changes how many sessions a week, not the exercises' purpose.
+    const a = S.athlete || athletes.parseId(S.program?.id); if (!a) return;
+    const id = `ath-${a.sport}-${a.role}-${a.phase}`; S.athlete = { ...a, tier: tr.dataset.athtier };
+    if (S.program?.id === id) { S.program = { ...S.program, blockStart: Date.now() }; renderToday(); renderPrograms(); toast(`${athletes.tierById(tr.dataset.athtier).name}: ${athletes.buildProgram(a.sport, a.role, a.phase, LIB, null, { tier: tr.dataset.athtier }).days} sessions a week.`); }
+    persist(); showProgram(id);
+  }
   else if (ph) {
     const a = S.athlete || athletes.parseId(S.program?.id); if (!a) return;
     const id = `ath-${a.sport}-${a.role}-${ph.dataset.athphase}`; S.athlete = { ...a, phase: ph.dataset.athphase, season: { start: Date.now(), matchDays: a.season?.matchDays || [] } };
@@ -3408,6 +3416,7 @@ function showProgram(id) {
     ${p.gaps ? `<p class="ath-gaps">Evidence note: ${esc(p.gaps)}</p>` : ''}
     ${p.athlete ? `<div class="btn-row">${p.athlete.sport === 'cricket' && /^(fast|allrounder|spin)/.test(p.athlete.role) ? '<button class="ghost" type="button" data-screen="bowl">Check my bowling action</button>' : ''}<button class="ghost" type="button" data-screen="land">Landing test</button>${['football', 'hockey'].includes(p.athlete.sport) ? '<button class="ghost" type="button" data-screen="gait">Running form</button>' : ''}</div>` : ''}
     ${p.athlete ? `<div class="seg phase-seg" role="group" aria-label="Season phase">${athletes.PHASES.map(ph => `<button type="button" data-athphase="${ph.id}" class="${ph.id === p.athlete.phase ? 'on' : ''}">${ph.name}</button>`).join('')}</div>` : ''}
+    ${p.athlete && p.athlete.phase !== 'rtp' ? `<div class="seg phase-seg" id="athTier" role="group" aria-label="Training level">${athletes.TIERS.map(t => `<button type="button" data-athtier="${t.id}" class="${t.id === p.athlete.tier ? 'on' : ''}" aria-pressed="${t.id === p.athlete.tier}" title="${esc(t.sub)}">${t.name}</button>`).join('')}</div>` : ''}
     ${p.athlete?.phase === 'rtp' ? '<p class="ath-flag" id="rtpNote">For coming back after an injury, once your physio or doctor has cleared you to train. Each step only when the last one felt fine the next day.</p>' : ''}
     ${seasonCardHTML(p)}
     ${sportDepthHTML(p)}

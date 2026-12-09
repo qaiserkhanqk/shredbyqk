@@ -345,8 +345,7 @@ so these are evidence-informed choices, not proven prescriptions.
 | MMA / boxing | Lower-body power and relative strength relate to punch impact and level (doi:10.1519/JSC.0000000000001075; doi:10.1123/ijspp.2016-0373); MMA work:rest ~1:2–1:4 (doi:10.2466/05.25.PMS.112.2.639-648). Neck training may reduce head acceleration (doi:10.1136/bjsports-2024-108847) but is not proven to prevent concussion (doi:10.3390/jfmk6010008). No weight-cut protocols; extreme cuts need medical supervision (doi:10.1186/1550-2783-9-52). |
 | Padel / tennis / squash | OSTRC shoulder programme −28% (doi:10.1136/bjsports-2016-096226); external-rotation ratio and scapular dyskinesis predict tennis shoulder problems (doi:10.1177/23259671251351322); ankle balance training −35% re-sprains (doi:10.1136/bmj.b2684); squash: ~92% HRmax, one match drops knee-extensor strength 16% (doi:10.1519/R-20306.1; doi:10.1016/j.jsams.2008.11.002). Padel evidence is mostly surveys. |
 
-Phases: off-season 3 days (strength + power + prevention), pre-season 2 days (power, low reps), in-season 2 short
-maintenance days. Injury-prevention work runs in every phase.
+Phases and weekly sessions now depend on training level (2026-12-09, QK feedback item 14): professional off-season 4 gym + 2 conditioning, pre-season 3 + 2 with weightlifting derivatives, in-season 2 + 1 top-up; competitive amateur 4 / 4 / 2; recreational 3 / 3 / 2; taper 2 and return to play 3 for all. Session counts follow the NSCA season ranges (off-season 4–6, pre-season 3–4, in-season 1–3); the split and doses are coaching judgement. Injury-prevention work runs in every phase. Full logic, sources and tables: docs/athlete-programming-logic.md.
 
 ### Sports screens (`js/sportsbio.js`)
 

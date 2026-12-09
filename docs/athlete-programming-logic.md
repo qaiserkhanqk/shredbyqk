@@ -1,0 +1,290 @@
+# Athlete programming logic
+
+Written 2026-12-09 in answer to QK's feedback (item 14, QK-FEEDBACK-2026-12-09.md): too few sessions, too little conditioning, too little volume for professionals, no weightlifting in pre-season, and "where did the logic come from, UKSCA?".
+
+Code: `js/athletes.js` (`WEEK`, `OLY`, `CONDITIONING`, `DOSE`, `buildProgram`), `js/library-athlete.js` (new items), `js/periodise.js` (blocks). Tests: `tests/athprog.test.mjs` (every sport × position × phase × level against the ranges in section 3).
+
+Markers used below: **[E]** backed by the cited evidence or guideline. **[J]** coaching judgement: a reasonable choice inside the evidence, not taken from a source. QK should review every [J].
+
+---
+
+## 1. How it worked before this change (honest account)
+
+| What | Before | Where the number came from |
+|---|---|---|
+| Sessions a week | Off-season 3, pre-season 2, in-season 2, taper 2, return to play 3. Same for every athlete. | **No source.** Hard-coded in `buildProgram`. SCIENCE.md repeated it. Nothing tied it to level or to a guideline. |
+| Sets × reps | `DOSE` table: off 4×5–6 strength, 3×5 power; pre 3×3–5 strength, 4×3–5 power; in 2×3–5; taper 2×2–3. | **No source.** Practice-based choices. The season blocks in `periodise.js` are marked [P] (practice) in docs/research/athlete-periodisation-2026-11-29.md. |
+| Conditioning | One item (8–20 min or "N rounds") added to one or two gym days. | **No source** for the dose. The item choice per position was reasoned from the sport's demands. |
+| Weightlifting | Hang power clean off-season and pre-season, clean pull in-season, sets of 3 (added 2026-12-06 from QK). One derivative a week in pre-season. | QK's UKSCA training; Suchomel et al. 2015 and 2017 for the derivatives. |
+| Level | Asked at sign-up (pro, semi-pro, club, school) and shown on the label. **It did not change the programme.** | – |
+| UKSCA | **Nothing was taken from a UKSCA document.** UKSCA publishes no sport-by-sport prescriptions. Its Core Text (Section 4) gives planning principles (needs analysis, plan–do–review, periodisation as planned variation), not session counts. | See section 6. |
+
+So QK's reading was right: the old template was a generic 2–3 day week, and amateurs and professionals got the same one.
+
+---
+
+## 2. What the evidence says (and does not say)
+
+| Question | Finding | Source | Marker |
+|---|---|---|---|
+| Sessions a week by season | Resistance training off-season 4–6 days, pre-season 3–4, in-season 1–3, post-season 0–3. | NSCA, Essentials of Strength Training and Conditioning (season table), summarised in NSCA Coach 9.2 (Bonder & Shim): https://nsca.com/contentassets/6aed7b59b3b14393963319e30ff16c9e/nsca-coach-9.2--final--bonder.pdf | [E] guideline, expert consensus rather than trials |
+| Sessions a week by training status | Beginner 2–3, intermediate 3–4, advanced 4–7 a week. | NSCA Essentials (training-status table), same summary | [E] guideline |
+| Dose for athletes vs recreational lifters | Meta-analysis: largest strength gains in athletes at about 85% 1RM, 2 days a week per muscle group, 8 sets per muscle group (about 16 sets a muscle a week). Recreational lifters: about 80% 1RM, 2 days, 4 sets. | Peterson, Rhea & Alvar 2004, doi:10.1519/R-12842.1; Peterson et al. 2005, doi:10.1519/R-16874.1 | [E] |
+| How little holds strength in-season | One session a week kept strength and sprint in professional footballers over 12 weeks; one every two weeks lost them. | Rønnestad et al. 2011, doi:10.1519/JSC.0b013e31822dcd96 | [E] |
+| Taper | Cut volume by about 40–60%, keep intensity, keep frequency, about 8–14 days. | Bosquet et al. 2007 (meta-analysis), PubMed 17762369 | [E] |
+| Weightlifting derivatives | Pulling derivatives (clean pull, jump shrug, hang high pull, mid-thigh pull) train the triple extension without the catch; they can be emphasised or reduced across the year. | Suchomel, Comfort & Stone 2015, doi:10.1007/s40279-015-0314-y | [E] review |
+| …does it help jumping | Weightlifting raised vertical jump more than traditional resistance training (about 5%) and about as much as plyometrics. | Hackett et al. 2016 (meta-analysis), doi:10.1136/bjsports-2015-094951 | [E] |
+| …loads | Jump shrug and hang high pull have different load-absorption demands; jump shrug is light (about 30–45% of hang clean). | Suchomel, Lake & Comfort 2017, doi:10.1519/JSC.0000000000001634 | [E] |
+| …what professional coaches do | 52 pro soccer S&C coaches: hang clean the most used weightlifting exercise; time and fixtures the main barriers. | Weldon et al. 2021, doi:10.5114/biolsport.2021.99328 | [E] survey of practice |
+| Football weekly pattern | Big-5-league practitioners: sprinting and eccentric hamstring work dosed by days between matches. | McCall et al. 2020 (Delphi), doi:10.1007/s40279-020-01315-7; Douchet et al. 2023, doi:10.5114/biolsport.2023.119988 | [E] consensus of practice |
+| Aerobic intervals for team sport | 4 × 4 min at 90–95% HRmax, twice a week for 8 weeks, raised VO2max and match running in junior footballers. | Helgerud et al. 2001, doi:10.1097/00005768-200111000-00019 | [E] |
+| Choosing interval formats | Long intervals, short intervals (15/15, 30/30), repeated sprints and sprint interval training target different systems; match the format to the sport. | Buchheit & Laursen 2013 Part I and II, doi:10.1007/s40279-013-0029-x, doi:10.1007/s40279-013-0066-5 | [E] review |
+| Cricket | Franchise S&C practice survey. | Pote, King & Christie 2020, doi:10.17159/2078-516X/2020/v32i1a7786; Pote & Christie 2016, doi:10.1519/JSC.0000000000001432 | [E] practice |
+| MMA | Strength, power and anaerobic measures separate levels; grapplers lean on maximal strength, strikers on speed. | James et al. 2016 (systematic review), doi:10.1007/s40279-016-0493-1 | [E] |
+| Boxing | Physiology of amateur boxing (three-minute rounds, high anaerobic demand on an aerobic base). | Chaabène et al. 2015, doi:10.1007/s40279-014-0274-7 | [E] review |
+| Padel, tennis, squash | Short high-intensity bursts on an aerobic base; work-to-rest patterns by sport. | Cádiz Gallardo et al. 2023 (systematic review), doi:10.3389/fpsyg.2023.1149295 | [E] |
+| Squash injuries | 76% of injuries in English professionals were lower-limb. | Horsley et al. 2020, doi:10.1016/j.ptsp.2020.07.009 | [E] |
+| Field sports deceleration | Decelerations are more frequent than accelerations in team sports. | Harper et al. 2019, doi:10.1007/s40279-019-01170-1 | [E] |
+| Distance runners | Strength training 2–3 times a week alongside running; running economy improved 2–8%. | Blagrove et al. 2018, doi:10.1007/s40279-017-0835-7 | [E] |
+| HYROX | Endurance-dominant (about 86 min in simulation); VO2max and endurance volume linked to time. | Brandt et al. 2025, doi:10.3389/fphys.2025.1519240 | [E] single study |
+| Strength and endurance in one week | Interference is smaller when sessions are separated, and with cycling rather than running. | Wilson et al. 2012 (meta-analysis), doi:10.1519/JSC.0b013e31823a3e2d | [E] |
+
+**What there is no evidence for:** an exact number of sessions for each level of each sport, or an exact split between gym and conditioning days. Those are [J] below, kept inside the NSCA ranges.
+
+---
+
+## 3. The new week: by level and phase
+
+Training level is a new choice on the programme screen (Recreational / Competitive amateur / Professional). Sign-up level maps to it: professional → Professional; semi-pro, club or academy, school or university → Competitive amateur; a new "Recreational" sign-up option → Recreational. Semi-pro goes to amateur because most semi-pros also work [J]. Saved programmes keep their id; only the week changes.
+
+### Sessions a week (field, court and combat sports)
+
+| Phase | Recreational | Competitive amateur | Professional | Basis |
+|---|---|---|---|---|
+| Off-season | 3 gym (one ends with conditioning) | 3 gym + 1 conditioning | 4 gym + 2 conditioning | NSCA off-season 4–6 resistance days; advanced 4–7 [E]. Split [J]. |
+| Pre-season | 2 gym + 1 conditioning | 3 gym + 1 conditioning | 3 gym + 2 conditioning | NSCA pre-season 3–4 [E]; more conditioning as matches approach [J]. |
+| In-season | 2 gym | 2 gym (one ends with conditioning) | 2 gym + 1 conditioning top-up | NSCA in-season 1–3; one a week holds strength (Rønnestad 2011) [E]. The top-up is for weeks with one match or few minutes played [J]. |
+| Taper / peak | 2 short | 2 short | 2 short | Bosquet 2007 [E]. |
+| Return to play | 3 | 3 | 3 | Same for every level: pace set by the injury, not the level [J]. |
+
+Endurance roles (marathon, HYROX): 2–3 gym days plus the run (and station) days already in the plan; professionals get one more easy run in off-season, pre-season and in-season [J]. Blagrove 2018: 2–3 strength sessions a week [E].
+
+### Day layouts
+
+| Day | Contents | Used in |
+|---|---|---|
+| Strength A | Heavy hinge, the role's main lifts, an upper pull and press (up to 5 lifts), trunk, one prevention exercise. | Off-season, all levels |
+| Power + protect | A movement drill, a weightlifting derivative, 2 jumps or throws, up to 3 prevention exercises. | Off-season, all levels |
+| Strength B | A drill, single-leg strength, a pull, a jump, trunk, prevention. | Off-season, all levels |
+| Strength C | Weightlifting pull, upper pull and press, a second pull and press, trunk, prevention. | Off-season, professional |
+| Power A | Drill, weightlifting derivative, heavy hinge and main lift (fewer sets than off-season), up to 3 jumps, trunk, prevention. | Pre-season |
+| Speed + protect | Two drills, a second derivative, strength, upper pull and press, a jump, prevention. | Pre-season |
+| Power B | Drill, a third derivative (professional), single-leg strength, pull, jump, trunk, prevention. | Pre-season, amateur and professional |
+| Maintain A | Short and heavy, about 4 days before a match: weightlifting pull, hinge, main lift, a jump, trunk, prevention. | In-season |
+| Maintain B | About 2 days before a match: drill, (jump shrug for professionals), strength, pull, prevention, a jump. | In-season |
+| Sharpen A / B | Few sets, heavy and fast; B is a primer. | Taper |
+| Conditioning A / B | A drill, the sport's conditioning (section 4), trunk, prevention. | Off-season and pre-season |
+| Conditioning top-up | The sport's short conditioning, trunk, prevention. Not the day before a match. | In-season, professional |
+
+Match-day placement (MD-4 heavy, MD-2 power, MD-1 primer) comes from `periodise.microcycle` [J, consistent with McCall 2020].
+
+### Sets × reps × intensity per exercise (unchanged `DOSE` table)
+
+| Phase | Strength | Power / jumps | Weightlifting | Trunk | Prevention | Basis |
+|---|---|---|---|---|---|---|
+| Off-season | 4 × 5–6, about 80–85% 1RM, 1–2 reps in reserve | 3 × 5 | 3 sets of 3 | 3 × 10/side | 3 × 6 | Peterson 2004: about 85% 1RM for athletes [E]; reps and sets [J] |
+| Pre-season | 3 × 3–5, about 85–90% | 4 × 3–5 | 4 × 3 | 3 × 8/side | 2 × 6 | Strength tapers as power rises (Suchomel 2016 sequencing, in docs/research/athlete-periodisation-2026-11-29.md) [E/J] |
+| In-season | 2 × 3–5, heavy, 1–2 in reserve | 3 × 3 | 3 × 3 | 2 × 8/side | 2 × 5 | Low volume, keep load (Rønnestad 2011) [E] |
+| Taper | 2 × 2–3 | 2 × 3 | 2 × 2 | 1 × 8/side | 1 × 5 | Bosquet 2007 [E] |
+| Return to play | 3 × 8–10, comfortable | 2 × 3 | none | 2 × 8/side | 3 × 8 | [J], cleared athletes only |
+
+When the athlete follows the season plan, the block (GPP, max strength, strength-speed and so on) sets the sets and reps instead (`periodise.js`); every 4th week is a deload at about 60% of the sets (Bell 2023 Delphi) [E].
+
+### Weekly working sets (documented ranges, tested)
+
+Gym sets only (strength, power, weightlifting, trunk, prevention); conditioning and drills are not counted. These are what the template produces and what `tests/athprog.test.mjs` enforces.
+
+| Phase | Recreational | Competitive amateur | Professional | Endurance roles |
+|---|---|---|---|---|
+| Off-season | 30–70 | 35–75 | 55–100 | 30–50 |
+| Pre-season | 25–55 | 40–75 | 45–85 | 15–35 |
+| In-season | 15–30 | 15–30 | 20–35 | 10–25 |
+| Taper | 4–12 | 5–12 | 5–12 | 3–12 |
+| Return to play | 20–45 | 20–45 | 20–45 | 25–40 |
+
+For scale: Peterson 2004's athlete dose (about 16 sets a muscle group a week) across the 4–5 big movement groups is about 60–80 sets [E]; the professional off-season sits around that. Recreational is lower by design [J].
+
+---
+
+## 4. Conditioning by sport
+
+| Group | Off-season (aerobic base) | Pre-season (the sport's work-to-rest pattern) | In-season top-up (pro) | Why | Source |
+|---|---|---|---|---|---|
+| Football, hockey | 4 × 4 min hard / 3 min easy; 30/30 × 12 | 30/30 + repeated sprints (2 × 6 × 30 m); 15/15 + 5-0-5 turns | 15/15 × 14 | Repeated high-speed running and turns on an aerobic base | Helgerud 2001; Buchheit & Laursen 2013; Harper 2019 [E]; doses [J] |
+| Cricket | 4 × 4 min; 30/30 | 5-0-5 turns + repeated sprints; 15/15 + sprints | 15/15 | Repeated runs between the wickets; fast bowlers' spells | Pote 2016, 2020 [E]; doses [J] |
+| Tennis, padel | 4 × 4 min; 30/30 | Court bursts (15 s on, 10 s off, 2 × 8) + 5-0-5; 15/15 + court bursts | Court bursts | Rallies of about 5–15 s with short rests | Cádiz Gallardo 2023 [E]; doses [J] |
+| Squash | 4 × 4 min; ghosting | Ghosting + court bursts; 15/15 + 5-0-5 | Ghosting | Longer rallies, high aerobic demand, lunging | Cádiz Gallardo 2023; Horsley 2020 [E]; doses [J] |
+| MMA | 4 × 4 min; bike intervals | Fight rounds (5 × 5 min, bursts inside each round); bike sprint intervals + sprawls | Fight rounds | Five-minute rounds, repeated bursts, grappling | James 2016 [E]; doses [J] |
+| Boxing | 4 × 4 min; bike intervals | Bag rounds (6 × 3 min); bike sprint intervals + pogo jumps | Bag rounds | Three-minute rounds | Chaabène 2015 [E]; doses [J] |
+| Marathon, HYROX | Their own run and station days (unchanged) | – | – | Endurance-dominant | Blagrove 2018; Brandt 2025 [E] |
+
+Sprint interval training on the bike (4 × 30 s all-out, 3½ min easy) is used for combat sports because cycling interferes less with lower-body strength (Wilson 2012) [E].
+
+---
+
+## 5. Weightlifting derivatives
+
+| Level | Off-season | Pre-season | In-season | Taper |
+|---|---|---|---|---|
+| Recreational | Jump shrug | Jump shrug | Jump shrug | – |
+| Competitive amateur | Hang power clean | Hang power clean, jump shrug | Clean pull | Jump shrug |
+| Professional | Hang power clean, hang high pull | Hang power clean, push press, jump shrug | Clean pull, jump shrug | Jump shrug |
+
+Always sets of 3 (2 in the taper); none in return to play. Recreational lifters get the jump shrug because it has no catch, so there is less to learn [J, Suchomel 2015]. In-season uses pulls (no catch) for less fatigue around matches [J, Suchomel 2015]. Endurance roles get none [J]. New library items: Jump Shrug, Hang High Pull.
+
+---
+
+## 6. Did any of this come from UKSCA?
+
+No, not before this change, and not directly now. UKSCA does not publish sport prescriptions. What it gives, and what this design follows:
+
+- Core Text Section 4, planning an effective S&C programme: needs analysis, plan–do–review, periodisation as planned variation. https://cdn.uksca.org.uk/assets/pdfs/UkscaIqPdfs/section-4-planning-an-effective-strength-and-conditioning-programme-637952036673729196.pdf
+- UKSCA-IQ, planning and programming periodisation (members only): https://www.uksca.org.uk/uksca-iq/article/181/planning-and-programming-periodisation
+
+The session numbers come from the NSCA ranges (section 2); the rest is marked [E] or [J] above. QK, as a UKSCA-trained coach, is the right person to sign off the [J] items.
+
+---
+
+## 7. Per sport, per phase
+
+Generated from the code (`buildProgram`), so it matches what the app builds. Sessions are "gym + conditioning (+ run days)".
+
+#### Cricket
+
+Positions: Fast bowler: side-on action; Fast bowler: front-on action; Fast bowler: mixed action; Spin bowler; Batter: explosive / power hitter; Batter: conventional / technical; Wicketkeeper; All-rounder. Numbers below are the range across positions.
+
+| Phase | Rec sessions (gym + cond) | Amateur | Pro | Weekly gym sets (rec / am / pro) | Weightlifting (pro) | Conditioning (pro) |
+|---|---|---|---|---|---|---|
+| Off-season | 3 | 3 + 1 | 4 + 2 | 36–62 / 38–68 / 58–99 | Hang Power Clean, Hang High Pull | Long Intervals (4 × 4 min) (4 rounds); 30/30 Intervals (12 rounds) |
+| Pre-season | 2 + 1 | 3 + 1 | 3 + 2 | 28–49 / 44–70 / 49–79 | Hang Power Clean, Jump Shrug, Push Press | 5-0-5 Turns (8 rounds); Repeated Sprints (2 × 6 × 30 m) (12 rounds); 15/15 Intervals (14 rounds); Sprints (8 × 20 s) (8 rounds) |
+| In-season | 2 | 2 | 2 + 1 | 18–25 / 18–25 / 22–32 | Clean Pull, Jump Shrug | 15/15 Intervals (14 rounds) |
+| Taper / peak | 2 | 2 | 2 | 7–9 / 9–11 / 9–11 | Jump Shrug | one piece at the end of a gym day |
+| Return to play | 3 | 3 | 3 | 22–40 / 22–40 / 22–40 | – | one piece at the end of a gym day |
+
+#### Football
+
+Positions: Goalkeeper; Centre-back; Full-back / wing-back; Defensive midfielder; Central midfielder (box-to-box); Attacking midfielder (number 10); Winger; Striker. Numbers below are the range across positions.
+
+| Phase | Rec sessions (gym + cond) | Amateur | Pro | Weekly gym sets (rec / am / pro) | Weightlifting (pro) | Conditioning (pro) |
+|---|---|---|---|---|---|---|
+| Off-season | 3 | 3 + 1 | 4 + 2 | 49–59 / 52–65 / 80–96 | Hang Power Clean, Hang High Pull | Long Intervals (4 × 4 min) (4 rounds); 30/30 Intervals (12 rounds) |
+| Pre-season | 2 + 1 | 3 + 1 | 3 + 2 | 33–45 / 53–66 / 60–75 | Hang Power Clean, Jump Shrug, Push Press | 30/30 Intervals (12 rounds); Repeated Sprints (2 × 6 × 30 m) (12 rounds); 15/15 Intervals (14 rounds); 5-0-5 Turns (8 rounds) |
+| In-season | 2 | 2 | 2 + 1 | 18–25 / 18–25 / 25–32 | Clean Pull, Jump Shrug | 15/15 Intervals (14 rounds) |
+| Taper / peak | 2 | 2 | 2 | 7–9 / 9–11 / 9–11 | Jump Shrug | one piece at the end of a gym day |
+| Return to play | 3 | 3 | 3 | 31–40 / 31–40 / 31–40 | – | one piece at the end of a gym day |
+
+#### Field hockey
+
+Positions: Goalkeeper; Defender; Midfielder; Penalty-corner specialist (drag-flicker); Forward. Numbers below are the range across positions.
+
+| Phase | Rec sessions (gym + cond) | Amateur | Pro | Weekly gym sets (rec / am / pro) | Weightlifting (pro) | Conditioning (pro) |
+|---|---|---|---|---|---|---|
+| Off-season | 3 | 3 + 1 | 4 + 2 | 50–65 / 53–68 / 81–99 | Hang Power Clean, Hang High Pull | Long Intervals (4 × 4 min) (4 rounds); 30/30 Intervals (12 rounds) |
+| Pre-season | 2 + 1 | 3 + 1 | 3 + 2 | 28–43 / 45–64 / 52–73 | Hang Power Clean, Jump Shrug, Push Press | 30/30 Intervals (12 rounds); Repeated Sprints (2 × 6 × 30 m) (12 rounds); 15/15 Intervals (14 rounds); 5-0-5 Turns (8 rounds) |
+| In-season | 2 | 2 | 2 + 1 | 17–25 / 17–25 / 22–32 | Clean Pull, Jump Shrug | 15/15 Intervals (14 rounds) |
+| Taper / peak | 2 | 2 | 2 | 5–9 / 7–11 / 7–11 | Jump Shrug | one piece at the end of a gym day |
+| Return to play | 3 | 3 | 3 | 32–40 / 32–40 / 32–40 | – | one piece at the end of a gym day |
+
+#### MMA
+
+Positions: Striker; Grappler / wrestler; All-rounder. Numbers below are the range across positions.
+
+| Phase | Rec sessions (gym + cond) | Amateur | Pro | Weekly gym sets (rec / am / pro) | Weightlifting (pro) | Conditioning (pro) |
+|---|---|---|---|---|---|---|
+| Off-season | 3 | 3 + 1 | 4 + 2 | 51–55 / 57–61 / 88–92 | Hang Power Clean, Hang High Pull | Long Intervals (4 × 4 min) (4 rounds); Bike Intervals (8 rounds) |
+| Pre-season | 2 + 1 | 3 + 1 | 3 + 2 | 40–46 / 61–67 / 71–77 | Hang Power Clean, Jump Shrug, Push Press | Fight Rounds (5 × 5 min) (5 rounds); Sprint Intervals (bike) (4 rounds) |
+| In-season | 2 | 2 | 2 + 1 | 23 / 23 / 30 | Clean Pull, Jump Shrug | Fight Rounds (5 × 5 min) (5 rounds) |
+| Taper / peak | 2 | 2 | 2 | 9 / 11 / 11 | Jump Shrug | one piece at the end of a gym day |
+| Return to play | 3 | 3 | 3 | 34–37 / 34–37 / 34–37 | – | one piece at the end of a gym day |
+
+#### Boxing
+
+Positions: Out-boxer; Pressure fighter; Power puncher. Numbers below are the range across positions.
+
+| Phase | Rec sessions (gym + cond) | Amateur | Pro | Weekly gym sets (rec / am / pro) | Weightlifting (pro) | Conditioning (pro) |
+|---|---|---|---|---|---|---|
+| Off-season | 3 | 3 + 1 | 4 + 2 | 43–52 / 49–58 / 80–89 | Hang Power Clean, Hang High Pull | Long Intervals (4 × 4 min) (4 rounds); Bike Intervals (8 rounds) |
+| Pre-season | 2 + 1 | 3 + 1 | 3 + 2 | 40–46 / 60–67 / 69–76 | Hang Power Clean, Jump Shrug, Push Press | Bag Rounds (6 × 3 min) (6 rounds); Sprint Intervals (bike) (4 rounds) |
+| In-season | 2 | 2 | 2 + 1 | 21–23 / 21–23 / 28–30 | Clean Pull, Jump Shrug | Bag Rounds (6 × 3 min) (6 rounds) |
+| Taper / peak | 2 | 2 | 2 | 7–9 / 9–11 / 9–11 | Jump Shrug | one piece at the end of a gym day |
+| Return to play | 3 | 3 | 3 | 28–34 / 28–34 / 28–34 | – | one piece at the end of a gym day |
+
+#### Padel
+
+Positions: Left side (revés); Right side (drive). Numbers below are the range across positions.
+
+| Phase | Rec sessions (gym + cond) | Amateur | Pro | Weekly gym sets (rec / am / pro) | Weightlifting (pro) | Conditioning (pro) |
+|---|---|---|---|---|---|---|
+| Off-season | 3 | 3 + 1 | 4 + 2 | 59–62 / 65–68 / 96–99 | Hang Power Clean, Hang High Pull | Long Intervals (4 × 4 min) (4 rounds); 30/30 Intervals (12 rounds) |
+| Pre-season | 2 + 1 | 3 + 1 | 3 + 2 | 39–47 / 60–68 / 69–77 | Hang Power Clean, Jump Shrug, Push Press | Court Bursts (16 rounds); 5-0-5 Turns (8 rounds); 15/15 Intervals (14 rounds) |
+| In-season | 2 | 2 | 2 + 1 | 22–25 / 22–25 / 29–32 | Clean Pull, Jump Shrug | Court Bursts (16 rounds) |
+| Taper / peak | 2 | 2 | 2 | 7–9 / 9–11 / 9–11 | Jump Shrug | one piece at the end of a gym day |
+| Return to play | 3 | 3 | 3 | 40 / 40 / 40 | – | one piece at the end of a gym day |
+
+#### Tennis
+
+Positions: Aggressive baseliner / serve-and-volley; All-court player; Counter-puncher / defensive. Numbers below are the range across positions.
+
+| Phase | Rec sessions (gym + cond) | Amateur | Pro | Weekly gym sets (rec / am / pro) | Weightlifting (pro) | Conditioning (pro) |
+|---|---|---|---|---|---|---|
+| Off-season | 3 | 3 + 1 | 4 + 2 | 54–62 / 60–68 / 91–99 | Hang Power Clean, Hang High Pull | Long Intervals (4 × 4 min) (4 rounds); 30/30 Intervals (12 rounds) |
+| Pre-season | 2 + 1 | 3 + 1 | 3 + 2 | 43–48 / 64–69 / 73–78 | Hang Power Clean, Jump Shrug, Push Press | Court Bursts (16 rounds); 5-0-5 Turns (8 rounds); 15/15 Intervals (14 rounds) |
+| In-season | 2 | 2 | 2 + 1 | 23–25 / 23–25 / 30–32 | Clean Pull, Jump Shrug | Court Bursts (16 rounds) |
+| Taper / peak | 2 | 2 | 2 | 9 / 11 / 11 | Jump Shrug | one piece at the end of a gym day |
+| Return to play | 3 | 3 | 3 | 34–40 / 34–40 / 34–40 | – | one piece at the end of a gym day |
+
+#### Squash
+
+Positions: Attacking player; Retriever / attritional. Numbers below are the range across positions.
+
+| Phase | Rec sessions (gym + cond) | Amateur | Pro | Weekly gym sets (rec / am / pro) | Weightlifting (pro) | Conditioning (pro) |
+|---|---|---|---|---|---|---|
+| Off-season | 3 | 3 + 1 | 4 + 2 | 52–59 / 58–65 / 89–96 | Hang Power Clean, Hang High Pull | Long Intervals (4 × 4 min) (4 rounds); Squash Ghosting (6 rounds) |
+| Pre-season | 2 + 1 | 3 + 1 | 3 + 2 | 43 / 60–64 / 69–73 | Hang Power Clean, Jump Shrug, Push Press | Squash Ghosting (6 rounds); Court Bursts (16 rounds); 15/15 Intervals (14 rounds); 5-0-5 Turns (8 rounds) |
+| In-season | 2 | 2 | 2 + 1 | 22–25 / 22–25 / 29–32 | Clean Pull, Jump Shrug | Squash Ghosting (6 rounds) |
+| Taper / peak | 2 | 2 | 2 | 7–9 / 9–11 / 9–11 | Jump Shrug | one piece at the end of a gym day |
+| Return to play | 3 | 3 | 3 | 34–40 / 34–40 / 34–40 | – | one piece at the end of a gym day |
+
+#### Marathon
+
+Positions: First marathon; Racing a time; Ultra / trail. Numbers below are the range across positions.
+
+| Phase | Rec sessions (gym + cond) | Amateur | Pro | Weekly gym sets (rec / am / pro) | Weightlifting (pro) | Conditioning (pro) |
+|---|---|---|---|---|---|---|
+| Off-season | 2 + 2 run | 3 + 2 run | 3 + 3 run | 33–36 / 39–45 / 39–45 | – | Easy Run (30–45 min easy); Long Run (60–75 min easy) |
+| Pre-season | 2 + 3 run | 2 + 3 run | 2 + 4 run | 18–29 / 18–29 / 18–29 | – | Easy Run (30–45 min easy); Tempo Run (20–30 min steady-hard); Long Run (75–120 min easy); Interval Run (6 × 2 min) (6 × 2 min hard) |
+| In-season | 2 + 2 run | 2 + 2 run | 2 + 3 run | 12–17 / 12–17 / 12–17 | – | Easy Run (30–45 min easy); Long Run (75–120 min easy); Tempo Run (20–30 min steady-hard) |
+| Taper / peak | 2 + 2 run | 2 + 2 run | 2 + 2 run | 4–7 / 4–7 / 4–7 | – | Easy Run (30–45 min easy); Long Run (75–120 min easy); Tempo Run (20–30 min steady-hard) |
+| Return to play | 3 + 2 run | 3 + 2 run | 3 + 2 run | 32–34 / 32–34 / 32–34 | – | Easy Run (30–45 min easy); Long Run (75–120 min easy) |
+
+#### HYROX
+
+Positions: Open; Pro; Doubles / relay. Numbers below are the range across positions.
+
+| Phase | Rec sessions (gym + cond) | Amateur | Pro | Weekly gym sets (rec / am / pro) | Weightlifting (pro) | Conditioning (pro) |
+|---|---|---|---|---|---|---|
+| Off-season | 2 + 2 run | 3 + 2 run | 3 + 3 run | 36 / 42 / 42 | – | Easy Run (30–45 min easy); Sled Push (4 × 12.5 m) (1 round); Wall Balls (100 reps) (1 round); Rowing (1000 m) (1 round); Interval Run (6 × 2 min) (6 × 2 min hard) |
+| Pre-season | 2 + 3 run / 2 + 2 run | 2 + 3 run / 2 + 2 run | 2 + 4 run / 2 + 3 run | 23–27 / 23–27 / 23–27 | – | HYROX Run (1 km) (1 km); SkiErg (1000 m) (1 round); Sled Pull (4 × 12.5 m) (1 round); Sled Push (4 × 12.5 m) (1 round); Burpee Broad Jump (80 m) (1 round) |
+| In-season | 2 + 2 run | 2 + 2 run | 2 + 3 run | 15–18 / 15–18 / 15–18 | – | HYROX Run (1 km) (1 km); Sandbag Lunges (100 m) (1 round); Wall Balls (100 reps) (1 round); Easy Run (30–45 min easy); Rowing (1000 m) (1 round) |
+| Taper / peak | 2 + 2 run | 2 + 2 run | 2 + 2 run | 7–9 / 7–9 / 7–9 | – | HYROX Run (1 km) (1 km); Sandbag Lunges (100 m) (1 round); Wall Balls (100 reps) (1 round); Easy Run (30–45 min easy); Rowing (1000 m) (1 round) |
+| Return to play | 3 + 2 run | 3 + 2 run | 3 + 2 run | 29–31 / 29–31 / 29–31 | – | Easy Run (30–45 min easy); Sled Push (4 × 12.5 m) (1 round); Wall Balls (100 reps) (1 round); Rowing (1000 m) (1 round); Interval Run (6 × 2 min) (6 × 2 min hard) |
+
+---
+
+## 8. Open questions for QK
+
+1. Is 4 gym + 2 conditioning right for professional off-season, or should conditioning be combined into gym days (5 sessions)?
+2. Should semi-pro map to Professional rather than Competitive amateur?
+3. Conditioning doses (rounds, work-to-rest) are [J]. Adjust per sport if your experience differs.
+4. Hang high pull and jump shrug loads: the guide says start light (about 30–45% of the hang clean for the jump shrug). Do you want percentages shown?
+5. Running and HYROX: a professional extra easy run was added. Confirm.
