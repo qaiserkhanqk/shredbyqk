@@ -14,6 +14,7 @@ import { forSync as habitsForSync, dayKey as hDay } from './habits.js';
 import { sleepBaseline } from './signals.js';
 import { perfSummary } from './coachperf.js';
 import { dayKey as lDay } from './load.js';
+import { forSync as moodForSync } from './mood.js';
 
 const D = 864e5;
 export const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // Monday
@@ -82,7 +83,7 @@ export function needsYou(cards = [], { max = 6 } = {}) {
   const out = [];
   for (const c of cards) {
     const care = c.care || {};
-    if (care.pain?.length || care.rough7 >= 2) out.push({ id: c.id, name: c.name, rank: 0, why: [care.pain?.length ? `sore ${care.pain.join(', ')}` : '', care.rough7 >= 2 ? `${care.rough7} rough days this week` : ''].filter(Boolean).join(' · '), action: 'Check in' });
+    if (care.pain?.length || care.rough7 >= 2 || care.moodLow) out.push({ id: c.id, name: c.name, rank: 0, why: [care.moodLow ? `low mood ${care.moodLow} days in a row` : '', care.pain?.length ? `sore ${care.pain.join(', ')}` : '', care.rough7 >= 2 ? `${care.rough7} rough days this week` : ''].filter(Boolean).join(' · '), action: 'Check in' });
     else if (c.status === 'inactive') out.push({ id: c.id, name: c.name, rank: 1, why: c.daysAway == null ? 'has not started yet' : `quiet for ${c.daysAway} days`, action: 'Send a nudge' });
     else if (c.status === 'slipping') out.push({ id: c.id, name: c.name, rank: 2, why: `${c.daysTrained} of ${c.weeklyGoal} sessions this week`, action: 'Encourage' });
     else if (c.prs?.length) out.push({ id: c.id, name: c.name, rank: 3, why: `${c.prs.length} personal best${c.prs.length > 1 ? 's' : ''} this week`, action: 'Send a cheer' });
@@ -108,12 +109,14 @@ export function careSummary(S, now = Date.now()) {
   const fa = (S?.fitage || []).slice(-1)[0];
   if (fa) care.fitAge = { fa: fa.fitnessAge, age: fa.age, at: fa.at, ifStopped: fa.active ? ifStopped(fa) : null };
   if (S?.mindShare && now - S.mindShare.at < wk) care.mind = S.mindShare.answer;
+  // Mood check-in: only how many lowest-face days in a row (3+), never the faces, energy or note (js/mood.js).
+  const ml = moodForSync(S, now); if (ml) care.moodLow = ml.lowDays;
   const lastRep = Object.values(S?.reports || {}).sort((x, y) => (x.week < y.week ? -1 : 1)).pop();
   if (lastRep && now - Date.parse(lastRep.week) < 15 * D) care.week = { days: lastRep.days, planned: lastRep.planned, kg: lastRep.kg, prs: lastRep.prs };
-  return care.pain.length || care.rough7 || care.travel || care.ramadan || care.fitAge || care.mind || care.week ? care : null;
+  return care.pain.length || care.rough7 || care.travel || care.ramadan || care.fitAge || care.mind || care.moodLow || care.week ? care : null;
 }
 /** Short chips for the coach: "Sore: knee", "2 rough days", "Travelling", "Ramadan". */
-export const careChips = c => (c ? [...(c.pain?.length ? [`Sore: ${c.pain.join(', ')}`] : []), ...(c.rough7 ? [`${c.rough7} rough day${c.rough7 > 1 ? 's' : ''}`] : []), ...(c.travel ? ['Travelling'] : []), ...(c.ramadan ? ['Ramadan'] : []), ...(c.week ? [`Last week ${c.week.days}/${c.week.planned} days · ${c.week.kg >= 1000 ? (c.week.kg / 1000).toFixed(1) + ' t' : c.week.kg + ' kg'}${c.week.prs ? ` · ${c.week.prs} PR${c.week.prs > 1 ? 's' : ''}` : ''}`] : []), ...(c.mind ? [c.mind === 'struggling' ? 'Asked for support' : 'Feeling low'] : []), ...(c.fitAge ? [`Fitness Age ${c.fitAge.fa} (${c.fitAge.fa - c.fitAge.age > 0 ? '+' : ''}${c.fitAge.fa - c.fitAge.age})`] : [])] : []);
+export const careChips = c => (c ? [...(c.pain?.length ? [`Sore: ${c.pain.join(', ')}`] : []), ...(c.rough7 ? [`${c.rough7} rough day${c.rough7 > 1 ? 's' : ''}`] : []), ...(c.travel ? ['Travelling'] : []), ...(c.ramadan ? ['Ramadan'] : []), ...(c.week ? [`Last week ${c.week.days}/${c.week.planned} days · ${c.week.kg >= 1000 ? (c.week.kg / 1000).toFixed(1) + ' t' : c.week.kg + ' kg'}${c.week.prs ? ` · ${c.week.prs} PR${c.week.prs > 1 ? 's' : ''}` : ''}`] : []), ...(c.mind ? [c.mind === 'struggling' ? 'Asked for support' : 'Feeling low'] : []), ...(c.moodLow ? [`Low mood ${c.moodLow} days in a row`] : []), ...(c.fitAge ? [`Fitness Age ${c.fitAge.fa} (${c.fitAge.fa - c.fitAge.age > 0 ? '+' : ''}${c.fitAge.fa - c.fitAge.age})`] : [])] : []);
 
 /** Ready-made messages. {name} is the client's first name. */
 export const TEMPLATES = {

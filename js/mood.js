@@ -1,0 +1,130 @@
+// Daily mood check-in (STATUS.md row 16: Mind scored 5.5 against Headspace's 9 because there was no daily mood log).
+// One tap a day: five faces, plus an optional energy level and a one-line note. Editable until midnight.
+// A 7-day and 30-day chart, and, from 14 logged days, "patterns": mood on training days vs other days, and after
+// short vs normal sleep. These are patterns in the person's own log with the number of days behind them, never causes.
+// Three days in a row on the lowest face → a gentle card from Muhammad with the crisis numbers (js/safety.js).
+// Stored in S.moodLog = [{ day: 'YYYY-MM-DD', at, edited?, mood: 1–5, energy?: 1–3, note?: string }], one per day.
+// It is part of S, so it is in the backup file and removed by "Delete all my data". The note never leaves the phone:
+// the coach link gets only forSync() (a count of low days in a row), through careSummary in js/dash.js.
+// Pure; tests/mood.test.mjs. Screen: js/moodui.js.
+
+const DAY = 864e5;
+export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+// Days back from a day key, by calendar (safe across clock changes).
+const back = (now, i) => { const d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); return dayKey(d); };
+
+export const MOODS = Object.freeze([
+  { v: 1, face: '😞', word: 'Very low' },
+  { v: 2, face: '🙁', word: 'Low' },
+  { v: 3, face: '😐', word: 'Okay' },
+  { v: 4, face: '🙂', word: 'Good' },
+  { v: 5, face: '😄', word: 'Great' },
+]);
+export const ENERGY = Object.freeze([{ v: 1, word: 'Low' }, { v: 2, word: 'Steady' }, { v: 3, word: 'High' }]);
+export const MOOD = Object.freeze({ lowest: 1, noteMax: 120, patternDays: 14, groupMin: 3, careStreak: 3, keepDays: 400, shortSleepH: 6, window: 90, eveningHour: 18 });
+
+const okMood = m => Number.isInteger(m) && m >= 1 && m <= 5;
+const okEnergy = e => Number.isInteger(e) && e >= 1 && e <= 3;
+const cleanNote = n => String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, MOOD.noteMax);
+
+/** Today's entry, or null. */
+export const todayEntry = (log, now = Date.now()) => (log || []).find(e => e.day === dayKey(now)) || null;
+
+/**
+ * Save today's check-in. Only today can be set or changed (once a day, editable that day). Any field left undefined
+ * keeps what was saved earlier today; energy: null or note: '' clear them. A bad mood value changes nothing.
+ * Returns a new list (the one passed in is not changed), oldest first, at most 400 days.
+ */
+export function logMood(log, { mood, energy, note } = {}, now = Date.now()) {
+  const list = [...(log || [])], k = dayKey(now), i = list.findIndex(e => e.day === k), prev = i >= 0 ? list[i] : null;
+  const m = mood === undefined ? prev?.mood : mood;
+  if (!okMood(m)) return list;
+  const e = { day: k, at: prev?.at ?? now, mood: m };
+  if (prev) e.edited = now;
+  const en = energy === undefined ? prev?.energy : energy;
+  if (okEnergy(en)) e.energy = en;
+  const nt = note === undefined ? prev?.note : cleanNote(note);
+  if (nt) e.note = nt;
+  if (i >= 0) list[i] = e; else list.push(e);
+  list.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  const oldest = back(now, MOOD.keepDays);
+  return list.filter(x => x.day > oldest);
+}
+
+/** The last `days` days, oldest first: [{ day, mood | null, energy | null }]. */
+export function series(log, days = 7, now = Date.now()) {
+  const by = new Map((log || []).map(e => [e.day, e]));
+  return Array.from({ length: days }, (_, j) => { const k = back(now, days - 1 - j), e = by.get(k); return { day: k, mood: e?.mood ?? null, energy: e?.energy ?? null }; });
+}
+const mean = xs => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null;
+/** Average mood over the logged days of a series, with how many days it covers. */
+export const seriesAverage = s => { const xs = s.map(x => x.mood).filter(okMood); return { avg: mean(xs), n: xs.length }; };
+
+/** Lowest-face days in a row, ending today (or yesterday while today isn't logged yet). Gaps break the run. */
+export function lowStreak(log, now = Date.now()) {
+  const by = new Map((log || []).map(e => [e.day, e.mood]));
+  let i = by.has(dayKey(now)) ? 0 : 1, n = 0;
+  while (by.get(back(now, i + n)) === MOOD.lowest) n++;
+  return { days: n, since: n ? back(now, i + n - 1) : null };
+}
+
+/** The care card is due: 3+ lowest days in a row, unless they closed the card for this run already. */
+export function careDue(S, now = Date.now()) {
+  const st = lowStreak(S?.moodLog, now);
+  if (st.days < MOOD.careStreak || S?.moodCare?.closed === st.since) return null;
+  return st;
+}
+/** Close the care card for the current run of low days (a new run, after a better day, shows it again). */
+export function closeCare(S, now = Date.now()) {
+  const st = lowStreak(S.moodLog, now); if (st.since) S.moodCare = { closed: st.since, at: now };
+}
+
+/** Numbers only, for the coach link (profiles.care.moodLow via js/dash.js careSummary): never the note, faces or energy. */
+export function forSync(S, now = Date.now()) {
+  const st = lowStreak(S?.moodLog, now);
+  return st.days >= MOOD.careStreak ? { lowDays: st.days } : null;
+}
+
+/** Evening on Home: after 18:00, not logged today, and signed up. */
+export const eveningDue = (S, now = Date.now()) => !!S?.profile?.name && new Date(now).getHours() >= MOOD.eveningHour && !todayEntry(S.moodLog, now);
+
+/* ---------- Patterns (14+ logged days) ---------- */
+function trainingDays(S) {
+  return new Set([...(S.sessions || []).filter(s => !s.demo), ...(S.classes || [])].map(s => dayKey(s.at)));
+}
+/** Hours slept the night before each day, from the morning card (the latest card that day wins). */
+function sleepByDay(S) {
+  const by = {};
+  for (const r of S.readiness || []) { const h = +r.sleepH, k = dayKey(r.at); if (h > 0 && h < 24 && !(by[k]?.at > r.at)) by[k] = { at: r.at, h }; }
+  return Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.h]));
+}
+const group = xs => ({ n: xs.length, avg: mean(xs) });
+const daysWord = n => `${n} day${n === 1 ? '' : 's'}`;
+function compare(a, b) {
+  const d = a.avg - b.avg;
+  return Math.abs(d) < 0.3 ? 'about the same' : d > 0 ? 'higher' : 'lower';
+}
+
+/**
+ * Patterns in their own log, from the last 90 days. null below 14 logged days (the card is hidden).
+ * Each item: { id, a: { n, avg }, b: { n, avg }, dir: 'higher' | 'lower' | 'about the same', line }. An item needs 3+
+ * days on each side. Worded as a pattern with the days behind it, never a cause.
+ */
+export function patterns(S, now = Date.now()) {
+  const from = back(now, MOOD.window - 1), log = (S?.moodLog || []).filter(e => e.day >= from && e.day <= dayKey(now) && okMood(e.mood));
+  if (log.length < MOOD.patternDays) return null;
+  const items = [], tr = trainingDays(S), sl = sleepByDay(S);
+  const t = group(log.filter(e => tr.has(e.day)).map(e => e.mood)), r = group(log.filter(e => !tr.has(e.day)).map(e => e.mood));
+  if (t.n >= MOOD.groupMin && r.n >= MOOD.groupMin) {
+    const dir = compare(t, r);
+    items.push({ id: 'train', a: t, b: r, dir, line: `On the ${daysWord(t.n)} you trained, your mood averaged ${t.avg} out of 5; on the ${daysWord(r.n)} you didn't, ${r.avg}. ${dir === 'about the same' ? 'About the same either way.' : `A little ${dir} on training days.`}` });
+  }
+  const withSleep = log.filter(e => sl[e.day] != null);
+  const sh = group(withSleep.filter(e => sl[e.day] < MOOD.shortSleepH).map(e => e.mood)), no = group(withSleep.filter(e => sl[e.day] >= MOOD.shortSleepH).map(e => e.mood));
+  if (sh.n >= MOOD.groupMin && no.n >= MOOD.groupMin) {
+    const dir = compare(sh, no);
+    items.push({ id: 'sleep', a: sh, b: no, dir, line: `After the ${daysWord(sh.n)} with under ${MOOD.shortSleepH} hours' sleep, your mood averaged ${sh.avg} out of 5; after the ${daysWord(no.n)} with ${MOOD.shortSleepH} hours or more, ${no.avg}. ${dir === 'about the same' ? 'About the same either way.' : `A little ${dir} after short nights.`}` });
+  }
+  return { days: log.length, items };
+}
