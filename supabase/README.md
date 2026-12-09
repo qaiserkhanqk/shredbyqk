@@ -119,3 +119,13 @@ Paste `schema.sql` into the SQL Editor and run it again (safe to re-run). It add
 On the dashboard, **Menus to approve** lists what's waiting. Fix or remove items, then press **Approve for everyone**. To give a place the badge, open **Verified by the restaurant** and paste the sheet the restaurant sent. The sheet template is in `docs/RESTAURANT-VERIFIED.md`.
 
 Reading a menu photo needs the photo server (`tools/food-vision-server.mjs`, `/food-menu` with `all: true`). Without it, the "Photo of the whole menu" button is hidden.
+
+## 10. Readiness, load, jumps and assigning programmes (re-run the schema)
+Paste `schema.sql` into the SQL Editor and run it again (safe to re-run). It adds:
+- `profiles.perf`: each client's app writes a numbers-only summary (6 weeks of daily readiness and its four check-in
+  answers, weekly training load and its ratio to the 3 weeks before, jump heights, Combine test scores, the weekly
+  check-in due date). No notes or other free text. Covered by the profile rules: the client writes their own, you read your clients'.
+- `coach_programs`: the programme you assign from the dashboard. You write it; the client reads it and can only mark
+  it started (through `accept_program()`). Joining another coach removes the old coach's assignment.
+The dashboard's Alerts card (readiness below the client's usual 3 days running, load ratio above 1.5, jump height 10%
+below their last 3, missed check-ins) works from these. Servers that haven't re-run the schema just skip them.

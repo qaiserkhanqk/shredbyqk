@@ -557,3 +557,47 @@ begin
 end $$;
 revoke execute on function public.share_menu(text, jsonb, jsonb) from public, anon;
 grant execute on function public.share_menu(text, jsonb, jsonb) to authenticated;
+
+-- 2026-12-09: the coach dashboard's readiness, load, jumps and Combine view (js/coachperf.js), and programmes QK assigns.
+-- profiles.perf: written by the client's own app (numbers, dates and fixed ids only: daily readiness and its four
+-- check-in answers for 6 weeks, weekly training load and its ratio to the 3 weeks before, jump heights, Combine test
+-- scores, the weekly check-in due date). The profile policies already cover it: the client writes their own row, their
+-- coach reads it.
+alter table public.profiles add column if not exists perf jsonb check (perf is null or (jsonb_typeof(perf) = 'object' and octet_length(perf::text) < 100000));
+-- coach_programs: one programme QK assigned each client (an id from js/programs.js, or an athlete programme
+-- `ath-<sport>-<role>-<phase>`). The coach writes it; the client reads it and accepts it only through accept_program(),
+-- which can change nothing but accepted_at. Joining another coach removes the old coach's assignment.
+create table if not exists public.coach_programs (
+  client_id uuid primary key references public.profiles (id) on delete cascade,
+  coach_id uuid not null references public.profiles (id) on delete cascade,
+  program_id text not null check (program_id ~ '^[A-Za-z][A-Za-z0-9_-]{0,59}$'),
+  note text check (char_length(note) <= 200),
+  assigned_at timestamptz not null default now(),
+  accepted_at timestamptz
+);
+alter table public.coach_programs enable row level security;
+drop policy if exists "coach assigns programmes" on public.coach_programs;
+create policy "coach assigns programmes" on public.coach_programs for all using (public.is_my_client(client_id)) with check (coach_id = auth.uid() and public.is_my_client(client_id));
+drop policy if exists "client reads own programme" on public.coach_programs;
+create policy "client reads own programme" on public.coach_programs for select using (client_id = auth.uid());
+create or replace function public.accept_program() returns text
+language plpgsql security definer set search_path = public as $$
+declare pid text;
+begin
+  update public.coach_programs set accepted_at = now()
+  where client_id = auth.uid() and coach_id = (select coach_id from public.profiles where id = auth.uid())
+  returning program_id into pid;
+  return pid;
+end $$;
+revoke execute on function public.accept_program() from public, anon;
+grant execute on function public.accept_program() to authenticated;
+-- join_coach() (above) runs before this table exists on a fresh install, so the old coach's assignment is removed by a
+-- trigger when a client's coach changes.
+create or replace function public.coach_programs_on_switch() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.coach_id is distinct from old.coach_id then delete from public.coach_programs where client_id = new.id and coach_id is distinct from new.coach_id; end if;
+  return new;
+end $$;
+drop trigger if exists coach_programs_on_switch on public.profiles;
+create trigger coach_programs_on_switch after update of coach_id on public.profiles for each row execute function public.coach_programs_on_switch();

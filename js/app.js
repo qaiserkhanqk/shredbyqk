@@ -67,6 +67,7 @@ import * as athletes from './athletes.js';
 import * as sportplay from './sportplay.js';
 import { initCombine, renderCombine, finishCombine, currentFocus, isCombineMode, combineModeName, combineMinFps, combineMoving, gatesFor, COMBINE_MODES } from './combine/ui.js';
 import { analyseBowling, analyseLanding } from './sportsbio.js';
+import { initAssign } from './assign-ui.js';
 import { Cloud, pushAll, pullMenus } from './sync.js';
 import { PROGRAMS, scheme as progScheme, weeklySets, currentDay, byId as builtinById, GOALS, pickProgram, defaultDays, COLLECTIONS, collectionOf } from './programs.js';
 import * as builder from './builder.js';
@@ -176,6 +177,7 @@ initReader({ S, persist: () => persist(), toast: m => toast(m) });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
 initHabits({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud }); // habits QK assigned, on Home (js/habits-ui.js)
+initAssign({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, start: id => startAssigned(id) }); // "QK set your programme", on Home (js/assign-ui.js)
 initDone({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), lib: LIB, unit: () => unit(), toUnit: prog.toUnit,
   rewardsLine: () => { const p = rewards.progress(rewards.lifetimeClean(S.sessions, isHoldId)); return p.next ? `${p.left} clean reps to ${p.next.name}` : null; },
   rewardFacts: () => doneFacts() });
@@ -2603,8 +2605,8 @@ function renderCoachLink() {
   const card = $('#coachLink'); card.hidden = !cloud; if (!cloud) return;
   const signed = cloud.signedIn, coach = S.cloud?.coach;
   $('#clStep1').hidden = signed; $('#clStep2').hidden = true; $('#clStep3').hidden = !signed || !!coach; $('#clOut').hidden = !signed;
-  $('#clStatus').textContent = coach ? `Connected to ${coach} ✓ Your sessions sync automatically. Only numbers are shared; your videos never leave your phone.`
-    : signed ? 'Signed in. Now enter your coach\'s invite code.' : 'Connect to your coach so they can see your training and cheer you on. Only numbers are shared (sets, reps, weights, form scores). Your videos never leave your phone.';
+  $('#clStatus').textContent = coach ? `Connected to ${coach} ✓ Your sessions sync automatically. Only numbers are shared (training, check-ins, readiness, jump heights, test scores); your videos never leave your phone.`
+    : signed ? 'Signed in. Now enter your coach\'s invite code.' : 'Connect to your coach so they can see your training and cheer you on. Only numbers are shared (sets, reps, weights, form scores, readiness, jump heights). Your videos never leave your phone.';
 }
 function applyCoachPlan(plan, note, at) {
   if (!plan || !at || (S.food?.coachPlanAt && S.food.coachPlanAt >= at)) return false;
@@ -3418,6 +3420,15 @@ function startProgram(sid) {
   S.program = { id: sid, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(nd ? { days: nd } : {}) };
   if (nd && S.plan && S.plan.days.length !== nd) { S.plan.days = freq.fitWeekdays(S.plan.days, nd); S.profile.weeklyGoal = nd; }
   persist(); closeSheet(); renderPrograms(); renderToday(); const p = activeProgram(); toast(`${p.name} started. Day 1 is on your Today screen.`); say(`${p.name}. Let's go. Day one is ready on your Today screen.`, { priority: 'high' });
+}
+// A programme QK assigned on the dashboard (js/assign-ui.js): a gym programme, or a sport position and season phase.
+function startAssigned(id) {
+  const a = athletes.parseId(id);
+  if (!a) return startProgram(id);
+  S.athlete = { ...(S.athlete || {}), sport: a.sport, role: a.role, phase: a.phase, season: { start: Date.now() } };
+  S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [] };
+  persist(); renderPrograms(); renderToday();
+  const p = activeProgram(); toast(`${p?.name || 'Your programme'} started. Day 1 is on your Today screen.`); say(`QK set your programme. Day one is ready on your Today screen.`, { priority: 'high' });
 }
 function stopProgram() { S.program = null; persist(); closeSheet(); renderPrograms(); renderToday(); toast('Program stopped.'); }
 

@@ -138,3 +138,12 @@ body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh;
 .cm-name { min-width: 0; overflow-wrap: anywhere; }
 #cmVerified summary { cursor: pointer; padding: 6px 0; }
 @media (max-width: 560px) { .cm-item { grid-template-columns: 1fr 84px auto; } .cm-item select { grid-column: 1 / -1; grid-row: 2; } }
+/* Readiness, load, jumps and Combine (js/coach-perf.js) */
+.cd-alert { border-left: 3px solid var(--warn); }
+.cd-alert.readiness, .cd-alert.load { border-left-color: var(--bad); }
+.pf-alert { padding: 6px 8px; border-radius: var(--r-md); background: rgba(var(--warn-rgb),.10); }
+.pf-trend { display: flex; flex-direction: column; gap: 4px; }
+.pf-chart { color: var(--accent); display: block; }
+.pf-chart rect { fill: rgba(var(--accent-rgb),.55); } .pf-chart rect.hot { fill: var(--bad); }
+.pf-chart text { fill: var(--muted); font: 600 9px var(--f-body, sans-serif); }
+.cd-assign select { max-width: 100%; }

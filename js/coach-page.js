@@ -16,6 +16,7 @@ import { renderWeek, weekHTML, initReword } from './coach-summary.js';
 import { initCoachHabits, loadHabits, habitsHTML, habitChip } from './coach-habits.js';
 import { initCoachRehab, loadRehab, rehabHTML } from './coach-rehab.js';
 import { initCoachMenus, loadMenus } from './coach-menus.js';
+import { initCoachPerf, loadPrograms, renderAlerts, perfRowChips, perfHTML, assignHTML } from './coach-perf.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -50,6 +51,7 @@ async function load() {
   }
   await loadHabits(state.raw.profiles.map(p => p.id));
   await loadRehab(state.raw.profiles.map(p => p.id)).catch(e => console.warn('rehab:', e.message));
+  await loadPrograms(state.raw.profiles.map(p => p.id)).catch(e => console.warn('programmes:', e.message));
   const { profiles, sets, opens, checks, food = [] } = state.raw, by = (rows, id) => rows.filter(r => r.client_id === id);
   state.cards = sortCards(profiles.map(p => clientCard(p, by(sets, p.id), by(opens, p.id), by(checks, p.id), { now, names, food: by(food, p.id) })));
   // Demo: your own row first, so you can find yourself.
@@ -67,6 +69,7 @@ async function load() {
 function render() {
   const ov = overview(state.cards);
   // Needs you today: a short list, most urgent first; tap one to open that client.
+  renderAlerts();
   const ny = needsYou(state.cards);
   $('#cdTodayCount').textContent = ny.length ? `${ny.length} to look at` : '';
   $('#cdTodayList').innerHTML = ny.length ? ny.map(x => `<button type="button" class="cd-today" data-today="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="why">${esc(x.why)}</span></span><span class="cd-act">${esc(x.action)} ›</span></button>`).join('')
@@ -80,7 +83,7 @@ function render() {
   $('#cdList').innerHTML = list.map(c => `<button type="button" role="listitem" class="cd-row ${c.id === state.sel ? 'sel' : ''}" data-client="${esc(c.id)}">
       <span class="cd-dot ${statusCls(c.status)}" aria-label="${c.status}"></span><b>${esc(c.name)}</b>
       <span class="nums"><strong>${c.daysTrained}/${c.weeklyGoal}</strong> days<span>${c.form == null ? '–' : c.form + '%'} form</span></span>
-      <span class="why">${esc(c.reason)} · seen ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}${habitChip(c.id)}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
+      <span class="why">${esc(c.reason)} · seen ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}${habitChip(c.id)}${perfRowChips(c.id)}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
   renderWeek(state);
   renderDetail();
 }
@@ -107,6 +110,8 @@ function renderDetail() {
       <span>Most common fault (4 weeks)</span><span>${fault ? `${esc(fault)} ×${c.topFault.n}` : '–'}</span>
       <span>Clean reps, all time</span><span>${c.cleanReps}${c.medal ? ` · ${esc(c.medal.name)}` : ''}</span>
     </div>
+    ${perfHTML(c)}
+    ${assignHTML(c)}
     ${weekHTML(state, c.id)}
     ${foodHTML(c.food)}
     ${planHTML(c)}
@@ -227,6 +232,7 @@ $('#cdVerify').onclick = async () => {
 initCoachHabits({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail() });
 initCoachRehab({ state, cloud, toast });
 initCoachMenus({ state, cloud, toast });
+initCoachPerf({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail(), select: id => { state.sel = id; state.filter = 'all'; render(); } });
 initReword({ token: () => cloud?.session?.access_token || null, rerender: () => render() });
 (async () => {
   if (state.demo) { $('#cdDemo').hidden = false; $('#cdMain').hidden = false; $('#cdMe').textContent = 'Sample mode'; return load(); }

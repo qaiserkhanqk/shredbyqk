@@ -32,8 +32,13 @@
 
   <section id="cdMain" hidden>
     <nav class="cd-nav" id="cdNav" aria-label="Sections">
-      <a href="#cdToday">Today</a><a href="#cdWeek">This week</a><a href="#ccInboxCard">Messages</a><a href="#cdClients">Clients</a><a href="#cdBroadcast">Send</a><a href="#cdMenus">Menus</a><a href="#cdBoard">Leaderboard</a><a href="#cdSquad">Squad</a>
+      <a href="#cdAlerts">Alerts</a><a href="#cdToday">Today</a><a href="#cdWeek">This week</a><a href="#ccInboxCard">Messages</a><a href="#cdClients">Clients</a><a href="#cdBroadcast">Send</a><a href="#cdMenus">Menus</a><a href="#cdBoard">Leaderboard</a><a href="#cdSquad">Squad</a>
     </nav>
+    <section class="card stack" id="cdAlerts">
+      <div class="card-head"><div><span class="eyebrow">Readiness, load, jumps, check-ins</span><h2 class="display h2">Alerts</h2></div><span class="cc-count" id="cdAlertsCount"></span></div>
+      <p class="muted small" style="margin:0">Each client against their own usual numbers. Patterns worth a conversation, not a diagnosis. Tap one to open the client.</p>
+      <div class="stack" id="cdAlertsList" style="gap:6px"></div>
+    </section>
     <section class="card stack" id="cdToday">
       <div class="card-head"><div><span class="eyebrow">Today</span><h2 class="display h2">Needs you today</h2></div><span class="cc-count" id="cdTodayCount"></span></div>
       <div class="stack" id="cdTodayList" style="gap:6px"></div>

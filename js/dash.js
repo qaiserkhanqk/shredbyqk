@@ -12,6 +12,8 @@ import { foodCard, foodDayRows, foodWeekSummary } from './foodsync.js';
 import { ifStopped } from './fitnessage.js';
 import { forSync as habitsForSync, dayKey as hDay } from './habits.js';
 import { sleepBaseline } from './signals.js';
+import { perfSummary } from './coachperf.js';
+import { dayKey as lDay } from './load.js';
 
 const D = 864e5;
 export const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // Monday
@@ -153,7 +155,29 @@ export function demoData(now = Date.now()) {
   profiles[0].habits = { list: [{ id: 'steps', kind: 'steps', target: 8000, since }, { id: 'bed', kind: 'bed', target: '23:00', since }], log: { ...hlog(['steps', 'bed'], [1, 2, 3, 5]), ...hlog(['steps'], [0, 4]) } };
   profiles[2].habits = { list: [{ id: 'water', kind: 'water', target: 2.5, since }, { id: 'protein', kind: 'protein', target: 130, since }], log: hlog(['water'], [2, 6]) };
   profiles[3].sleep = { avg7: 5.9, n7: 5, avg28: 7.1, n28: 22 }; // Bilal: short nights this week
+  // Readiness, load, jumps and Combine (js/coachperf.js), built by the same code the app syncs with, so every alert
+  // type shows in the demo: Bilal 3 low readiness days, Omar a load spike and a jump drop, Lena stopped checking in.
+  for (const [i, S] of Object.entries(demoPerfStates(now))) profiles[i].perf = perfSummary(S, now);
+  profiles[2].perf.weekly = { due: lDay(now - 4 * D) };
   return { profiles, sets, opens, checks: [], food };
+}
+
+/** Sample app states behind the demo clients' readiness, load, jumps and Combine numbers. */
+function demoPerfStates(now) {
+  const ago = (d, h = 7) => now - d * D + (h - new Date(now).getHours()) * 36e5 - 60e3; // d days ago, about 7 am (never in the future)
+  const hooper = (d, h) => { const a = Math.floor(h / 4), r = h - a * 4; return { at: ago(d), sleepH: 7, sleepQ: a + (r > 0), fatigue: a + (r > 1), stress: a + (r > 2), soreness: a }; };
+  const checks = (from, to, fn) => { const out = []; for (let d = from; d >= to; d--) { const h = fn(d); if (h) out.push(hooper(d, h)); } return out; };
+  const usual = d => [8, 10, 9, 11, 8, 10, 12][d % 7];
+  const loads = (weeks, perDay) => { const out = []; for (let d = weeks * 7 - 1; d >= 0; d--) if (d % 7 !== 3 && d % 7 !== 6) out.push({ at: ago(d, 18), rpe: 6, minutes: Math.round(perDay(d)) }); return out; };
+  const jumps = cms => cms.map(([d, cm]) => ({ at: ago(d, 9), cm }));
+  return {
+    0: { readiness: checks(41, 0, usual), loads: loads(6, () => 60), jumps: jumps([[20, 31.2], [13, 31.8], [6, 32.0], [1, 32.4]]),
+      combine: { sport: 'football', role: 'cm', sex: 'f', age: 27, results: { cmj: { value: 32.4, at: ago(1) }, hops: { value: 1.7, at: ago(1) }, slHop: { L: 18, R: 19, at: ago(1) } } } },
+    1: { readiness: checks(30, 0, d => (d % 2 ? 9 : 10)), loads: loads(6, d => (d < 7 ? 130 : 55)), jumps: jumps([[22, 41.0], [15, 40.2], [8, 41.4], [0, 35.6]]),
+      combine: { sport: 'football', role: 'st', sex: 'm', age: 24, results: { cmj: { value: 35.6, at: ago(0) }, hops: { value: 2.1, at: ago(8) }, slHop: { L: 30, R: 26, at: ago(8) } } } },
+    2: { readiness: checks(19, 5, usual), loads: loads(4, () => 40) },
+    3: { readiness: checks(24, 0, d => (d < 3 ? [14, 13, 13][d] : usual(d))), loads: loads(6, () => 70) },
+  };
 }
 
 export const LOCAL_ID = 'this-phone';
@@ -174,6 +198,7 @@ export function localClient(S, now = Date.now()) {
   profile.habits = habitsForSync(S.habits, now);
   profile.sleep = sleepBaseline(S, now);
   profile.pain_flags = painForSync(S.jointFlags, PAIN_LIB, { now });
+  profile.perf = perfSummary(S, now);
   return { profile, sets, opens, checks: (S.checkins || []).map(c => ({ ...c, client_id: LOCAL_ID })), food: foodDayRows(LOCAL_ID, S, now) };
 }
 
