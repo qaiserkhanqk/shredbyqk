@@ -68,6 +68,15 @@ npx cap sync
 2. Turn on **Check it against a chest strap**, wear a Polar H10 (or similar) and take 10+ HRV readings over a few mornings, typing in the strap's number each time.
 3. Export the comparisons and run `npm run validate shred-camera-vs-strap-….csv` for bias, typical error and agreement (ICC). Turn on the correction if it helps.
 
+## Rest timer on the lock screen (Live Activity, iPhone iOS 16.2+)
+
+When a rest starts in a workout, the countdown also shows on the lock screen and in the Dynamic Island (exercise,
+big countdown, next set). Code: `ios/App/App/RestActivityPlugin.swift` (JS name `RestActivity`), the `RestTimer`
+widget extension in `ios/App/RestTimer/` (bundle id `com.shredbyqk.app.RestTimer`), and `RestTimerAttributes.swift`,
+which is compiled into both targets. JS: `js/restactivity.js`. `NSSupportsLiveActivities` is on in the app's
+Info.plist. If someone turns Live Activities off (Settings → Shred → Live Activities) or the phone is older than
+iOS 16.2, nothing shows and the in-app timer and the "Rest over" notification work as before.
+
 ## Steps (Apple Health / Health Connect)
 
 Clients never type their steps (product owner, 2026-11-29). In the store app the Food tab reads them by itself when the
