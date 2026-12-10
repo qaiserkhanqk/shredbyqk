@@ -13,6 +13,7 @@
 //   - the user confirms who cooked it, the one thing a camera can't see, and the app remembers it per dish
 import { DISHES, DISH } from './nutrition.js';
 import { requireAdult } from './aigate.js'; // Gemini terms: adults only (owner, 9 Dec 2026)
+import { CLOUD_FOOD_CONSENT, cloudFoodState, askCloudConsent } from './foodcloud.js';
 
 export const PHOTO_CONFIG = {
   // Your server route (see tools/food-vision-server.mjs). Keep the AI key on the server, never in the app.
@@ -101,14 +102,14 @@ function writeCache(hash, result) {
 // Apple 5.1.2(i) and the privacy policy (docs/PRIVACY-POLICY.md): ask once before the first photo or meal text goes to
 // the food server and its AI service. Nothing is stored until they say yes; "no" throws 'no-consent' and nothing is sent.
 // Where there is no confirm() (Node tests), nothing is asked.
+// One consent and one off switch for photos and voice (js/foodcloud.js). A yes given to the earlier wording (same
+// meaning: photo or text to an AI service, photo not kept) still counts, so nobody is asked twice.
 export const AI_CONSENT_KEY = 'shred_ai_food_ok_v1';
-export const AI_CONSENT_TEXT = 'To read your food, the photo or text is sent to our food server and an AI service. It is used only to name the food; the photo is not stored on the server. Allow this?';
+export const AI_CONSENT_TEXT = CLOUD_FOOD_CONSENT;
 export function aiConsent(ls = globalThis.localStorage, ask = globalThis.confirm) {
-  try { if (ls?.getItem(AI_CONSENT_KEY)) return true; } catch {}
-  if (typeof ask !== 'function') return true;
-  if (!ask(AI_CONSENT_TEXT)) return false;
-  try { ls?.setItem(AI_CONSENT_KEY, String(Date.now())); } catch {}
-  return true;
+  if (cloudFoodState(ls).off) return false;
+  try { if (ls?.getItem(AI_CONSENT_KEY) && !cloudFoodState(ls).consented) return true; } catch {}
+  return askCloudConsent({ ls, ask, adult: true }); // the age gate is requireAdult(), checked before this
 }
 async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   if (!aiConsent()) throw new Error('no-consent');
@@ -117,7 +118,7 @@ async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeo
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
     if (r.ok) return r;
     if (r.status === 503 && attempt === 0) { await wait(Math.min(12, +r.headers.get('Retry-After') || 5) * 1000 * (0.8 + Math.random() * 0.4)); continue; }
-    throw new Error(r.status === 503 ? 'busy' : 'server ' + r.status);
+    throw new Error(r.status === 503 ? 'busy' : r.status === 504 ? 'timeout' : r.status === 422 ? 'not-read' : 'server ' + r.status); // all: offer search
   }
 }
 

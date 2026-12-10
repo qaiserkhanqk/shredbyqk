@@ -120,6 +120,19 @@ sends it (or the text) to our food server. Our server passes it to an AI service
 and portions. Our server keeps the answer (not the photo) in memory until the server restarts, for at most the last
 500 answers, so the same photo gets the same answer. We do not store your food photos on the server.
 
+<!-- DRAFT 2026-12-10, needs compliance-checker review before publishing (claude/fx-claudefood). -->
+**[DRAFT: for compliance review] Food AI (photos and voice help).** Photos and food descriptions are sent to our AI
+provider to identify food; we don't keep the photos. The AI provider is Anthropic (Claude) [or the provider named in
+the server settings at launch]. This covers meal, menu and label photos, and, when your phone's own voice matching is
+unsure what you said, the words of your food description (never the recording) together with a short list of
+possible matches from the app's food list. Only adults (18 and over) can use it, and the app asks once before the
+first photo or voice description is sent. You can turn it off at any time in Food settings ("Food AI"); when it is
+off, nothing is sent and you log by search, barcode or your phone's own voice typing. Our server uses the photo only
+to name the food and deletes it straight after; it keeps the answer (the food names), not the photo or your words,
+and only in memory. Our server records how many AI requests each account makes and their size, to keep the service
+fair and the cost under control, but not their content. The AI provider handles the data under its own commercial
+terms [check and link the provider's data-retention terms before publishing].
+
 ### Food search and barcodes
 
 - **Barcodes:** when you scan a product, only the barcode number is sent to Open Food Facts (openfoodfacts.org), a

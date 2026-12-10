@@ -116,6 +116,7 @@ const SHELL = [
   'js/food.js',
   'js/foodmemory.js',
   'js/foodphoto.js',
+  'js/foodcloud.js',
   'js/foodplus.js',
   'js/foodplus-ui.js',
   'js/foodweek.js',
