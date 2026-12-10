@@ -19,6 +19,8 @@ const SHELL = [
   'js/activity.js',
   'js/adapt.js',
   'js/angles.js',
+  'js/arlive.js',
+  'js/tracker-table.js',
   'js/app.js',
   'js/summary-reword.js',
   'js/coach-habits.js',

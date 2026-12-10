@@ -922,6 +922,7 @@
         <p class="muted small" style="margin:0" id="ramadanNote">Train after iftar if you can: in a 2023 study, strength gains were better fed than fasted.</p>
         <label class="check"><input type="checkbox" id="pCheckin"> Ask how I feel before each workout (3 taps)</label>
         <label class="check"><input type="checkbox" id="pCareOn"> Check-ins from QK (one a day at most)</label>
+        <label class="check"><input type="checkbox" id="pStdTrack"> Use standard tracking (turns off 3D body tracking on newer iPhones)</label>
         <label class="check"><input type="checkbox" id="pCountAloud"> Count my reps out loud (off: QK only speaks when something needs fixing)</label>
         <label class="check"><input type="checkbox" id="pVoiceCmd"> Hands-free voice commands during workouts</label>
         <p class="muted small" style="margin:0" id="voiceCmdNote">Say "next", "skip", "done", "heavier", "lighter" or "80 kilos" (Urdu too: agla, bas, bhari, halka). Uses your phone's speech recognition: on most Android phones Google turns the audio into text. Off unless you turn it on.</p>
@@ -993,10 +994,13 @@
           <option value="">Automatic</option><option value="lite">Fast (older phones)</option><option value="full">Balanced</option><option value="heavy">Precise (slower, newest phones)</option>
         </select></label>
         <div class="kv" id="diagTable"></div>
+        <label class="check"><input type="checkbox" id="trackCompare"> Compare 3D and standard tracking on the same set (for testing; saved on this phone)</label>
         <p class="muted small" style="margin:0">Something looked wrong, like a missed rep or an odd result? Export the last session and send it to your coach. It contains body-point positions only, never video.</p>
         <div class="btn-row">
           <button class="ghost" type="button" id="exportSession">Export last session</button>
           <button class="ghost" type="button" id="exportErrors">Export error log</button>
+          <button class="ghost" type="button" id="exportCompare">Export tracker comparison</button>
+          <button class="ghost" type="button" id="legsAgain" hidden>Measure legs again</button>
         </div>
       </div>
     </details>

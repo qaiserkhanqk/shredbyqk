@@ -22,6 +22,7 @@ let POSE = null; const poseMod = () => import('./pose.js').then(m => (POSE = m))
 const getVideoLandmarker = (...a) => poseMod().then(m => m.getVideoLandmarker(...a));
 const drawPose = (...a) => POSE.drawPose(...a); // only called from camera frames, after startLive has loaded it
 const liveModelName = () => POSE ? POSE.liveModelName() : (poseMod().then(() => { try { renderDiag(); } catch {} }), '…');
+import * as AR from './arlive.js'; // ARKit live 3D tracking, picked per screen by js/tracker-table.js
 import { toPx, viewOf, Smoother, OneEuro, jointVisibility, VIS_MIN, bestSide, angle } from './angles.js';
 import * as acc from './accuracy.js';
 import { MotionTracker, romSummary, torsoLen } from './motion.js';
@@ -1103,6 +1104,8 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
     if (source === 'demo') {
       video.hidden = true; live.demo = auto && window.__qkFeed ? { frame: now => window.__qkFeed(now), drawScene() {} } : mode === 'form' && window.__qkFormFeed ? { frame: now => window.__qkFormFeed(now), drawScene() {} }: mode === 'bodymap' ? new BodyMapDemo() : mode === 'sprint' ? new (await runUi()).SprintDemo(DEMO_W, DEMO_H) : mode !== 'form' ? new WalkDemo() : ex.patternKey === 'squat' ? new SquatDemo() : ex.patternKey === 'bench' ? new BenchDemo() : new HipThrustDemo();
       canvas.width = DEMO_W; canvas.height = DEMO_H;
+    } else if (source === 'camera' && await arBegin(mode, ex)) {
+      $('#status').textContent = '';
     } else {
       video.hidden = false;
       if (source === 'file') {
@@ -1141,7 +1144,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
         if (source === 'file' && !live.stepped) await video.play();
       }
     }
-    if (mode === 'form' && source !== 'file' && $('#recordChk').checked) startComposite(source === 'demo' ? canvas : video);
+    if (mode === 'form' && source !== 'file' && $('#recordChk').checked) startComposite(source === 'demo' || live.ar ? canvas : video);
   } catch (err) {
     console.warn(err);
     $('#status').textContent = noWebGL(err) ? NO_WEBGL : source === 'file' ? 'That video couldn\'t be played. Try an MP4 or MOV.' : 'Camera blocked. Allow camera access for this site in your browser settings, then try again.';
@@ -1276,7 +1279,11 @@ function loop(now) {
   if (live.demo) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     px = live.demo.frame(now); live.demo.drawScene(ctx);
-  } else if (video.readyState >= 2 && video.videoWidth) {
+  } else if (live.ar) {
+    const f = live.ar.take();
+    if (f) { arCanvas(canvas); ctx.clearRect(0, 0, canvas.width, canvas.height); px = AR.toLandmarks(f, canvas.width, canvas.height); t = f.t; read = true; live.seen = (live.seen || 0) + 1; live.camN = (live.camN || 0) + 1; arExtras(px, f, t); }
+    const why = live.ar?.fallbackReason(now); if (why) arFallback(why);
+  } else if (live.lm && video.readyState >= 2 && video.videoWidth) {
     if (canvas.width !== video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
     const vf = live.vfc && live.vfc.n >= 0 ? live.vfc : null;
     const ts = vf ? vf.t : live.source === 'file' ? video.currentTime * 1000 / live.timeScale : now;
@@ -1656,6 +1663,7 @@ function endSet() {
 
 function stopLive() {
   cancelAnimationFrame(raf);
+  arEnd(live);
   if (recorder && recorder.state !== 'inactive') recorder.stop();
   stream?.getTracks().forEach(t => t.stop()); stream = null;
   const v = $('#video'); v.pause();
@@ -1663,13 +1671,96 @@ function stopLive() {
   if (live) live.done = true;
 }
 
+/* ---------- ARKit live 3D tracking (js/arlive.js, ios/App/App/ARBodyLivePlugin.swift) ----------
+   pickTracker reads js/tracker-table.js: standing full-body lifts, jumps, sprints and athlete tests open in ARKit 3D on a
+   supported iPhone (rear camera); everything else, and any phone without it, keeps the standard tracker. If ARKit loses
+   the body for more than a second, fails, or the phone gets hot, the set carries on with the standard tracker. */
+let facingChosen = false; // the person tapped Flip camera: their choice of camera wins over the 3D default
+async function arBegin(mode, ex) {
+  const me = live, support = await AR.arSupport();
+  const pick = AR.pickTracker({ mode, ex: ex ? { ...ex, id: exKey } : null, romId: mode === 'rom' ? TEST.rom?.romId : null, source: 'camera',
+    facing: facingChosen ? facing : 'environment', support, prefs: S.prefs });
+  me.tracker = pick; recorder2.meta.tracker = pick.tracker; recorder2.meta.trackerWhy = pick.reason;
+  if (pick.tracker !== 'arkit') return false;
+  const ar = new AR.ArSession(), cmp = AR.compareOn();
+  document.documentElement.classList.add('ar-live'); $('#video').hidden = true;
+  try { await ar.start(AR.rectOf($('#viewport')), { rate: mode === 'form' ? 30 : 60, images: cmp }); }
+  catch (e) {
+    console.warn('[arlive] start failed', e?.message || e); await ar.stop();
+    document.documentElement.classList.remove('ar-live'); $('#video').hidden = false;
+    me.tracker = { tracker: 'standard', reason: 'start-failed' }; recorder2.meta.tracker = 'standard'; return false;
+  }
+  if (live !== me || me.done) { await ar.stop(); document.documentElement.classList.remove('ar-live'); return true; }
+  facing = 'environment'; me.ar = ar; me.lidar = !!support.lidar; $('#calBtn').hidden = true; // plate calibration needs the video picture
+  if (cmp) { // testing: the standard tracker runs on small copies of the same camera picture
+    me.cmp = new AR.CompareLog({ mode, exercise: exKey || null });
+    me.model = me.mode === 'form' ? liveModelName() : 'full';
+    getVideoLandmarker(me.model).then(lm => { me.cmpLm = lm; }).catch(() => {});
+    ar.onImage = im => arCompareImage(me, im);
+  }
+  return true;
+}
+function arCanvas(canvas) {
+  const r = $('#viewport').getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * k), h = Math.round(r.height * k);
+  if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; live.ar?.setRect(AR.rectOf($('#viewport'))); }
+}
+function arExtras(px, f, t) {
+  const me = live;
+  // Bar speed scale from the leg length, once (a plate calibration still wins).
+  if (S.profile.legs && !me.mPerPx && me.seen === 20) me.mPerPx = AR.metresPerPixel(px, f.j, S.profile.legs);
+  // LiDAR iPhones: measure thigh and shank once, keep them on the profile.
+  if (me.lidar && !S.profile.legs && !me.legAsked && me.seen >= 30) {
+    me.legAsked = true;
+    me.ar.measureLegs(45).then(m => { if (AR.validLegs(m)) { S.profile.legs = AR.legsRecord(m); persist(); console.log('[arlive] legs measured', S.profile.legs); } }).catch(e => console.warn('[arlive] legs', e?.message || e));
+  }
+  me.cmp?.pushAr(t, px);
+}
+async function arCompareImage(me, im) {
+  if (live !== me || me.done || !me.cmpLm || me.cmpBusy || !me.ar) return;
+  me.cmpBusy = true;
+  try {
+    const img = new Image(); img.src = 'data:image/jpeg;base64,' + im.data; await img.decode();
+    me.cmpTs = Math.max((me.cmpTs || 0) + 1, Math.round(performance.now()));
+    const raw = me.cmpLm.detectForVideo(img, me.cmpTs)?.landmarks?.[0];
+    if (raw && me.cmp) me.cmp.pushStd(im.t + (me.ar?.off ?? 0), toPx(raw, im.w, im.h));
+  } catch (e) { console.warn('[arlive] compare', e?.message || e); }
+  me.cmpBusy = false;
+}
+function arEnd(me) {
+  if (!me) return;
+  if (me.cmp) { AR.saveCompare(me.cmp); me.cmp = null; }
+  if (me.ar) { const ar = me.ar; me.ar = null; recorder2.meta.thermal = ar.thermalLog; ar.stop(); }
+  document.documentElement.classList.remove('ar-live');
+}
+// Tracking lost, session failed or the phone is hot: the set carries on with the standard tracker, one short line.
+async function arFallback(why) {
+  const me = live; if (!me?.ar) return;
+  console.log('[arlive] fallback:', why);
+  recorder2.meta.trackerFallback = why; me.tracker = { tracker: 'standard', reason: why };
+  arEnd(me);
+  if (live !== me || me.done) return;
+  const line = AR.FALLBACK_LINE[why] || AR.FALLBACK_LINE.failed;
+  $('#status').textContent = line; setTimeout(() => { if ($('#status').textContent === line) $('#status').textContent = ''; }, 3500);
+  try {
+    const video = $('#video'); video.hidden = false;
+    const want = { width: { ideal: me.mode === 'form' ? 1280 : 1920 }, height: { ideal: me.mode === 'form' ? 720 : 1080 }, frameRate: { ideal: me.mode === 'form' ? 30 : 60 } };
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: { exact: 'environment' } }, audio: false }); }
+    catch { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: 'environment' }, audio: false }); }
+    if (live !== me || me.done) { stream.getTracks().forEach(x => x.stop()); return; }
+    video.removeAttribute('src'); video.srcObject = stream; await video.play(); watchVideoFrames(video);
+    me.model = me.mode === 'form' ? liveModelName() : 'full';
+    me.lm = await getVideoLandmarker(me.model);
+  } catch (e) { console.warn(e); $('#status').textContent = noWebGL(e) ? NO_WEBGL : 'Camera blocked. Allow camera access, then try again.'; }
+}
+document.addEventListener('visibilitychange', () => live?.ar?.visible(!document.hidden));
+
 const showAngles = () => { try { return localStorage.getItem('qk_angles') === '1'; } catch { return false; } };
 $('#readout').hidden = !showAngles();
 $('#anglesBtn').onclick = () => { const on = !showAngles(); try { localStorage.setItem('qk_angles', on ? '1' : '0'); } catch {} $('#readout').hidden = !on; $('#anglesBtn').textContent = on ? 'Hide angles' : 'Angles'; };
 $('#anglesBtn').textContent = showAngles() ? 'Hide angles' : 'Angles';
 $('#endLive').onclick = () => { if (!live) return; ['gait', 'jump', 'sls', 'rom', 'land', 'bowl', 'bodymap', ...COMBINE_MODES].includes(live.mode) ? finishTest() : endSet(); };
 // Switching cameras: let go of the old one fully before opening the other (an iPhone can return a black picture otherwise).
-$('#flipCam').onclick = () => { const m = live?.mode || 'form'; live && (live.done = true); facing = facing === 'user' ? 'environment' : 'user'; stopLive(); live = null; const v = $('#video'); v.srcObject = null; setTimeout(() => startLive({ mode: m, source: 'camera' }), 400); };
+$('#flipCam').onclick = () => { const m = live?.mode || 'form'; live && (live.done = true); facingChosen = true; facing = facing === 'user' ? 'environment' : 'user'; stopLive(); live = null; const v = $('#video'); v.srcObject = null; setTimeout(() => startLive({ mode: m, source: 'camera' }), 400); };
 // A form check started from today's workout returns to that workout, not Home.
 let camFromWork = false;
 $('#doneBtn').onclick = () => {
@@ -3929,8 +4020,17 @@ function renderDiag() {
   $('#diagTable').innerHTML = `<span>App version</span><span>${APP_VERSION}</span><span>Live tracking model</span><span>${liveModelName()}</span>
     <span>Last session</span><span>${last.frames.length ? `${last.meta.kind} · ${last.frames.length} frames · ${Math.round(measuredFps(last.frames.map(f => f.t))) || '–'} fps` : 'none yet'}</span>
     ${last.meta?.result?.quality ? `<span>Last recording quality</span><span>${last.meta.result.quality.score}/100</span>` : ''}
-    <span>Errors logged</span><span class="${errs.length ? 'hot' : 'ok'}">${errs.length}</span>`;
+    <span>Errors logged</span><span class="${errs.length ? 'hot' : 'ok'}">${errs.length}</span>
+    <span>3D body tracking</span><span>${arSup == null ? '…' : !arSup.supported ? 'not on this phone' : S.prefs?.standardTracking ? 'off (standard tracking)' : 'on for standing lifts, jumps and athlete tests'}</span>
+    ${S.profile.legs ? `<span>Leg length (LiDAR)</span><span>thigh about ${Math.round(S.profile.legs.thigh * 100)} cm, shank about ${Math.round(S.profile.legs.shank * 100)} cm</span>` : ''}`;
+  $('#legsAgain').hidden = !S.profile.legs;
+  if (arSup == null) AR.arSupport().then(r => { arSup = r; if ($('#diagCard').open) renderDiag(); });
 }
+let arSup = null;
+try { $('#trackCompare').checked = AR.compareOn(); } catch {}
+$('#trackCompare').onchange = e => { try { localStorage.setItem('qk_trackcompare', e.target.checked ? '1' : '0'); } catch {} };
+$('#exportCompare').onclick = () => { let all = []; try { all = JSON.parse(localStorage.getItem(AR.COMPARE_KEY) || '[]'); } catch {} if (!all.length) return toast('No comparison saved yet. Turn it on, then do a set.'); downloadJSON(`shred-tracker-compare-${Date.now()}.json`, all); };
+$('#legsAgain').onclick = () => { delete S.profile.legs; persist(); renderDiag(); toast('Leg length cleared. It is measured again next time 3D tracking runs.'); };
 $('#diagCard').addEventListener('toggle', () => { if ($('#diagCard').open) renderDiag(); });
 try { $('#precisionSel').value = localStorage.getItem('qk_precision') || ''; } catch {}
 $('#precisionSel').onchange = e => { try { e.target.value ? localStorage.setItem('qk_precision', e.target.value) : localStorage.removeItem('qk_precision'); } catch {} renderDiag(); toast('Tracking precision saved'); };
@@ -5702,6 +5802,7 @@ function bindPersonal() {
   $('#pLogMode').value = P.logMode || 'quick'; $('#pLogMode').onchange = e => { P.logMode = e.target.value; persist(); };
   $('#pCheckin').checked = P.checkin !== false; $('#pCheckin').onchange = e => { P.checkin = e.target.checked; persist(); };
   if ($('#pCareOn')) { $('#pCareOn').checked = !care.isOff(S); $('#pCareOn').onchange = e => { S.profile.careOff = !e.target.checked; if (e.target.checked && S.care) S.care.pausedUntil = 0; persist(); renderToday(); }; }
+  $('#pStdTrack').checked = !!P.standardTracking; $('#pStdTrack').onchange = e => { P.standardTracking = e.target.checked; persist(); };
   $('#pCountAloud').checked = !!P.countAloud; $('#pCountAloud').onchange = e => { P.countAloud = e.target.checked; persist(); };
   const SR = canListen();
   $('#pVoiceCmd').checked = !!P.voiceCmd; $('#pVoiceCmd').disabled = !SR;
