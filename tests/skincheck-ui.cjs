@@ -98,6 +98,12 @@ const choosePhoto = (p, paint) => p.evaluate(async paintKind => {
     await p.fill('#scIngText', 'Aqua, Alcohol Denat., Parfum, Cocos Nucifera Oil, Zinc Oxide'); await p.click('[data-sc=ingCheck]'); await p.waitForTimeout(150);
     const ing = await p.textContent('#scIngOut');
     check('ingredient checker flags fragrance and drying alcohol (relevant: sensitive) and coconut oil (oily), notes the UV filter', /Fragrance · relevant to you/.test(ing) && /Drying alcohol · relevant to you/.test(ing) && /May clog pores · relevant to you/.test(ing) && /UV filters/.test(ing), ing);
+    check('checker says what it is checking for', /Checking for:/.test(await p.textContent('#scIngFor')));
+    await p.fill('#scIngText', 'Aqua, Pork Lard, Gelatin, Glycerin'); await p.click('[data-sc=ingCheck]'); await p.waitForTimeout(150);
+    check('halal off by default: pork lard not flagged', !/Pork-derived/.test(await p.textContent('#scIngOut')));
+    await p.click('[data-pref=halal]'); await p.waitForTimeout(200);
+    { const h = await p.textContent('#scIngOut'); check('"Check halal" on: pork lard and gelatin (source not stated) flagged at once', /Pork-derived/.test(h) && /Animal source not stated/.test(h), h); }
+    await p.click('[data-pref=halal]'); await p.waitForTimeout(150);
 
     // Second check in the same light → trend
     await choosePhoto(p, 'clear'); await p.waitForFunction(() => window.__shred.S.skinCheck.checks.length === 2, null, { timeout: 20000 }); await p.waitForTimeout(300);

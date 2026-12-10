@@ -111,6 +111,14 @@ Every recommendation list and the worries card end with: "If something on your s
 
 ## 6. Product ingredient checker
 
+**Widened 10 Dec 2026.** Rules now come from the EU Cosmetics Regulation and SCCS (incl. the 80+ labelled
+fragrance allergens, Reg. 2023/1545), North American Contact Dermatitis Group patch-test data, AAD and BAD advice,
+Korea MFDS sunscreen filters and the UAE/GSO standards (incl. halal cosmetics UAE.S GSO 2055-4:2021). Flags are
+personal: sensitive, dry, oily/breaks out easily, skin that gets dry itchy patches, pregnant or breastfeeding, marks
+that stay a long time, and halal (off until the user turns it on; neutral wording). Sunscreens get notes on mineral
+vs chemical filters for the same profiles. Full sources, the rule table and open questions:
+docs/skin-ingredient-research-2026-12-10.md.
+
 Paste the INCI list. Flags (worth knowing, not "harmful"):
 
 - **Sensitive skin:** fragrance (parfum, fragrance, and the EU-labelled fragrance allergens such as limonene,

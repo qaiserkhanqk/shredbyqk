@@ -110,7 +110,23 @@ check('fatty alcohol (cetearyl) is not flagged as drying', !g('alcohol').matched
 check('coconut oil and isopropyl myristate flagged as may clog pores for oily skin', g('comedogenic')?.relevant && g('comedogenic').matched.length === 2);
 check('retinol flagged when pregnant; zinc oxide noted as a UV filter', g('retinoid')?.relevant && ck.uvFilters.includes('zinc oxide'));
 const ck2 = C.checkIngredients(inci, { sensitive: false, type: 'dry' });
-check('same list for dry, non-sensitive skin: flags shown but not marked relevant', ck2.flags.every(f => !f.relevant));
+const g2 = id => ck2.flags.find(f => f.group === id);
+check('same list for dry, non-sensitive skin: drying alcohol and retinol relevant, fragrance shown but not relevant', g2('alcohol')?.relevant && ck2.flags.find(f => f.label === 'Can be drying')?.relevant && !g2('fragrance').relevant);
+check('one card per label (no "Drying alcohol" twice)', new Set(ck.flags.map(f => f.label)).size === ck.flags.length);
+// Wider checker (10 Dec 2026): halal opt-in, itchy-patch preservatives, dark marks, sunscreen notes.
+const pork = 'Aqua, Pork Lard, Glycerin, Gelatin, Parfum, Carmine, Cetearyl Alcohol';
+check('pork: no halal flags unless the user turns halal on', !C.checkIngredients(pork, {}).flags.some(f => f.who === 'halal'));
+const hal = C.checkIngredients(pork, { halal: true }), hg = id => hal.flags.find(f => f.group === id);
+check('halal on: pork lard, gelatin (source not stated) and carmine flagged; cetearyl alcohol not', hg('porcine')?.matched.includes('pork lard') && hg('animalSourceUnknown') && hg('insectColour') && !hal.flags.some(f => f.matched.some(m => /cetearyl/.test(m))));
+check('halal wording is neutral (no "haram")', !/haram/i.test(hal.flags.map(f => f.why).join(' ')));
+const itch = C.checkIngredients('Aqua, Methylisothiazolinone, DMDM Hydantoin, Lanolin', { itchy: true });
+check('itchy patches: isothiazolinone, formaldehyde releaser and lanolin flagged as relevant', ['isothiazolinone', 'formaldehydeReleaser', 'lanolin'].every(id => itch.flags.find(f => f.group === id)?.relevant));
+const dm = C.checkIngredients('Aqua, Glycolic Acid, Mercurous Chloride', { darkMarks: true });
+check('dark marks: sun sensitivity and medicine/banned lightener flagged', dm.flags.some(f => f.group === 'sunSensitiser' && f.relevant) && dm.flags.some(f => f.group === 'lighteningRisk' && f.relevant));
+check('sensitive + chemical-only sunscreen → mineral suggestion and allergy-reported filter named', (n => /zinc oxide or titanium dioxide/.test(n) && /Octocrylene/.test(n))(C.checkIngredients('Aqua, Octocrylene, Avobenzone', { sensitive: true }).sunNotes.join(' ')));
+check('dark marks + tinted mineral sunscreen → positive tinted note', /tinted sunscreen/.test(C.checkIngredients('Aqua, Zinc Oxide, CI 77491', { darkMarks: true }).sunNotes.join(' ')));
+const allWhy = ['sensitive', 'itchy', 'darkMarks', 'pregnant', 'halal'].map(k => C.checkIngredients('parfum, methylisothiazolinone, glycolic acid, retinol, hydroquinone, pork, gelatin, mercury, lanolin', { [k]: true, type: 'dry' }).flags.map(f => f.why + f.label).join(' ')).join(' ');
+check('checker wording: no condition names, no treat/cure/heal, no "harmful"', !/\bacne\b|rosacea|melasma|eczema|psoriasis|dermatitis|\btreat|\bcure|\bheal(s|ing|ed)?\b|harmful/i.test(allWhy));
 check('empty paste → a hint, no flags', C.checkIngredients('').count === 0 && C.checkIngredients('').flags.length === 0);
 
 /* ---- Evidence card and sponsored slot ---- */

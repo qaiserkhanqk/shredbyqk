@@ -145,43 +145,163 @@ export const ALWAYS = 'If something on your skin worries you, see a dermatologis
 export const escalation = answers => WORRIES.filter(w => answers?.[w.id]).map(w => w.text);
 
 /* ---------- 5. Product ingredient checker (docs/skin-evidence.md §6) ---------- */
-// Matching is on the INCI list as printed. A flag means "worth knowing for your skin type", not "harmful".
+// Matching is on the INCI list as printed. A flag means "worth knowing for your skin", never "harmful".
+// Widened 10 Dec 2026 (QK): EU Cosmetics Regulation and SCCS (incl. the 80+ labelled fragrance allergens, Reg.
+// 2023/1545), North American Contact Dermatitis Group patch-test data, AAD and BAD advice, Korea MFDS and the
+// UAE/GSO standards (incl. halal cosmetics UAE.S GSO 2055-4:2021). Research notes: docs/skin-evidence.md §6.
+// `who` says whose skin a rule is for: sensitive | dry | oily | itchy (skin that gets dry, itchy patches) |
+// pregnant (incl. breastfeeding) | darkMarks (marks that stay a long time) | halal (opt-in, neutral wording).
 const RULES = [
-  { group: 'fragrance', who: 'sensitive', label: 'Fragrance', why: 'Fragrance is one of the commonest causes of skin reactions to cosmetics.',
-    re: [/\bparfum\b/, /\bfragrance\b/, /\baroma\b/, /\blimonene\b/, /\blinalool\b/, /\bcitral\b/, /\bgeraniol\b/, /\beugenol\b/, /\bisoeugenol\b/, /\bcitronellol\b/, /\bcoumarin\b/, /\bcinnamal\b/, /\bhydroxycitronellal\b/, /\bfarnesol\b/, /\bbenzyl (benzoate|salicylate|cinnamate)\b/, /\bamyl cinnamal\b/, /\bhexyl cinnamal\b/] },
-  { group: 'alcohol', who: 'sensitive', label: 'Drying alcohol', why: 'Denatured or isopropyl alcohol high on the list can dry and sting sensitive skin. Fatty alcohols (cetyl, stearyl, cetearyl) are fine.',
+  // Sensitive
+  { group: 'fragrance', who: 'sensitive', label: 'Fragrance',
+    why: 'Fragrance is one of the commonest reasons for skin reactions to cosmetics. "Hypoallergenic" or "fragrance-free" on the pack doesn\'t rule it out, so check the list.',
+    re: [/\bparfum\b/, /\bfragrance\b/, /\baroma\b/, /\blimonene\b/, /\blinalool\b/, /\bcitral\b/, /\bgeraniol\b/, /\b(iso)?eugenol\b/, /\bcitronellol\b/, /\bcoumarin\b/, /\bcinnamal\b/, /\bcinnamyl alcohol\b/, /\bhydroxycitronellal\b/, /\bfarnesol\b/, /\bbenzyl (benzoate|salicylate|cinnamate)\b/, /\bamyl ?cinnamal\b/, /\bamylcinnamyl alcohol\b/, /\banis(e|yl) alcohol\b/, /\bhexyl cinnamal\b/, /\balpha-isomethyl ionone\b/, /\bbutylphenyl methylpropional\b/, /evernia (prunastri|furfuracea)/, /\boak ?moss\b/, /\btree ?moss\b/, /myroxylon pereirae/, /balsam peru/] },
+  { group: 'essentialOil', who: 'sensitive', label: 'Essential oil',
+    why: 'Fragrant plant oils carry the same allergens as fragrance, and some, such as tea tree, irritate more as they age in the bottle.',
+    re: [/lavandula/, /\blavender\b/, /mentha piperita/, /peppermint/, /eucalyptus/, /citrus (limon|aurantium|aurantifolia|bergamia|sinensis|paradisi|reticulata)/, /melaleuca/, /tea tree/, /rosmarinus/, /cinnamomum/, /eugenia caryophyllus/, /\bclove\b/, /ylang/, /cananga/, /\bessential oil\b/, /pelargonium/, /rosa damascena (flower )?oil/, /\brose (flower )?oil\b/, /ocimum basilicum/, /jasminum/, /salvia (officinalis|sclarea)/, /cymbopogon/, /juniperus/] },
+  { group: 'alcohol', who: 'sensitive', label: 'Drying alcohol',
+    why: 'Denatured or isopropyl alcohol high on the list can dry and sting sensitive skin. Fatty alcohols (cetyl, stearyl, cetearyl) are fine.',
     re: [/\balcohol denat\b/, /\bdenatured alcohol\b/, /\bsd alcohol\b/, /\bisopropyl alcohol\b/, /^alcohol$/, /\bethanol\b/] },
-  { group: 'essentialOil', who: 'sensitive', label: 'Essential oil', why: 'Essential oils are fragrant plant oils that often irritate sensitive skin.',
-    re: [/lavandula/, /\blavender\b/, /mentha piperita/, /peppermint/, /eucalyptus/, /citrus (limon|aurantium|bergamia|sinensis|paradisi)/, /melaleuca/, /tea tree/, /rosmarinus/, /cinnamomum/, /eugenia caryophyllus/, /\bclove\b/, /ylang/, /cananga/, /\bessential oil\b/, /pelargonium/, /\brose (flower )?oil\b/] },
-  { group: 'otherIrritant', who: 'sensitive', label: 'Cooling or stripping ingredient', why: 'Menthol, camphor and strong foaming agents can sting sensitive skin.',
-    re: [/\bmenthol\b/, /\bcamphor\b/, /sodium lauryl sulfate/] },
-  { group: 'comedogenic', who: 'oily', label: 'May clog pores', why: 'Rated as pore-clogging in older lab tests. Those tests don\'t predict well for every person, but if you break out easily it is worth knowing.',
+  { group: 'otherIrritant', who: 'sensitive', label: 'Cooling or stripping ingredient',
+    why: 'Menthol, camphor and strong foaming agents can sting sensitive skin.',
+    re: [/\bmenthol\b/, /\bcamphor\b/, /\b(sodium|ammonium) lauryl sulfate\b/, /\bmenthyl lactate\b/] },
+  { group: 'acidExfoliant', who: 'sensitive', label: 'Exfoliating acid',
+    why: 'Exfoliating acids can sting easily irritated skin and make skin more sensitive to the sun for up to a week. Use daily sunscreen with them.',
+    re: [/\bglycolic acid\b/, /\blactic acid\b/, /\bmandelic acid\b/, /\bmalic acid\b/, /\btartaric acid\b/, /\bsalicylic acid\b/, /\bbetaine salicylate\b/] },
+  // Skin that gets dry, itchy patches (self-described)
+  { group: 'isothiazolinone', who: 'itchy', label: 'Isothiazolinone preservative',
+    why: 'This preservative family is among the commonest causes of allergic skin reactions in patch-test clinics. The EU no longer allows methylisothiazolinone in leave-on products.',
+    re: [/methylisothiazolinone/, /methylchloroisothiazolinone/, /benzisothiazolinone/, /octylisothiazolinone/, /\bkathon\b/] },
+  { group: 'formaldehydeReleaser', who: 'itchy', label: 'Formaldehyde-releasing preservative',
+    why: 'These preservatives release small amounts of formaldehyde, a common skin allergen. The EU now asks for a warning on the label above a low level.',
+    re: [/\bdmdm hydantoin\b/, /imidazolidinyl urea/, /diazolidinyl urea/, /quaternium-15/, /2-bromo-2-nitropropane-1,3-diol/, /\bbronopol\b/, /sodium hydroxymethylglycinate/, /\bmethenamine\b/, /\bglyoxal\b/] },
+  { group: 'lanolin', who: 'itchy', label: 'Lanolin',
+    why: 'Lanolin helps many people with dry skin but is a known allergen for some people whose skin gets itchy patches. Patch-test it first.',
+    re: [/\blanolin\b/, /\bwool (wax|fat)\b/, /adeps lanae/, /lanolin alcohol/] },
+  { group: 'contactAllergen', who: 'itchy', label: 'Known skin allergen',
+    why: 'A recognised contact allergen in patch-test clinics. Skip it if your skin reacts easily.',
+    re: [/\bpropolis\b/, /\bshellac\b/, /\btriclosan\b/, /\bbenzocaine\b/, /\bneomycin\b/, /\bbacitracin\b/] },
+  // Dry
+  { group: 'dryingAlcohol', who: 'dry', label: 'Drying alcohol',
+    why: 'Dermatologists advise people with dry skin to skip products with alcohol near the top of the list.',
+    re: [/\balcohol denat\b/, /\bsd alcohol\b/, /\bisopropyl alcohol\b/, /^alcohol$/, /\bethanol\b/] },
+  { group: 'dryActives', who: 'dry', label: 'Can be drying',
+    why: 'Exfoliating acids and retinoids can make dry skin feel drier. Use them less often and moisturise well.',
+    re: [/\bglycolic acid\b/, /\blactic acid\b/, /\bmandelic acid\b/, /\bretinol\b/, /\bretinal(dehyde)?\b/, /retinyl (palmitate|acetate|propionate)/, /hydroxypinacolone retinoate/] },
+  { group: 'strongSurfactant', who: 'dry', label: 'Strong foaming cleanser',
+    why: 'A strong foaming agent can leave dry skin feeling tight.',
+    re: [/\b(sodium|ammonium) lauryl sulfate\b/] },
+  // Oily, combination or breaks out easily
+  { group: 'comedogenic', who: 'oily', label: 'May clog pores',
+    why: 'Rated as pore-clogging in older lab tests. Those tests don\'t predict well for every product or person, but if you break out easily it is worth knowing.',
     re: [/cocos nucifera (\(coconut\) )?oil/, /\bcoconut oil\b/, /theobroma cacao/, /\bcocoa butter\b/, /isopropyl myristate/, /isopropyl palmitate/, /isopropyl isostearate/, /acetylated lanolin/, /myristyl myristate/, /triticum vulgare (\(wheat\) )?germ oil/, /wheat germ oil/, /\blaureth-4\b/, /\boctyl stearate\b/, /\bethylhexyl palmitate\b/] },
-  { group: 'retinoid', who: 'pregnant', label: 'Retinoid', why: 'Retinoids are best avoided when pregnant, trying to conceive or breastfeeding.',
-    re: [/\bretinol\b/, /\bretinal\b/, /retinaldehyde/, /retinyl (palmitate|acetate|propionate)/, /\badapalene\b/, /\btretinoin\b/, /hydroxypinacolone retinoate/] },
+  // Pregnant, trying to conceive or breastfeeding
+  { group: 'retinoid', who: 'pregnant', label: 'Retinoid',
+    why: 'Retinoids are best avoided when pregnant, trying to conceive or breastfeeding.',
+    re: [/\bretinol\b/, /\bretinal\b/, /retinaldehyde/, /retinyl (palmitate|acetate|propionate|retinoate|linoleate)/, /\badapalene\b/, /\btretinoin\b/, /\btazarotene\b/, /hydroxypinacolone retinoate/] },
+  { group: 'hydroquinone', who: 'pregnant', label: 'Hydroquinone',
+    why: 'Dermatologists advise avoiding hydroquinone when pregnant or breastfeeding.',
+    re: [/\bhydroquinone\b/] },
+  { group: 'pregnancySparingly', who: 'pregnant', label: 'Use sparingly when pregnant',
+    why: 'The American Academy of Dermatology lists this among ingredients to use sparingly and talk over with your doctor when pregnant.',
+    re: [/\bsalicylic acid\b/, /\bbenzoyl peroxide\b/, /\b(methyl|ethyl|propyl|butyl|isobutyl)paraben\b/, /\bdi(ethyl|butyl|methyl) ?phthalate\b/, /\btriclosan\b/, /^phenol$/, /rosmarinus/, /ocimum basilicum/, /jasminum/, /salvia officinalis/] },
+  // Marks that stay a long time (common on darker skin)
+  { group: 'markIrritant', who: 'darkMarks', label: 'Can irritate, and irritation can leave marks',
+    why: 'On skin that marks easily, a product that stings or burns can leave a dark mark. Stop anything that stings.',
+    re: [/\bparfum\b/, /\bfragrance\b/, /\balcohol denat\b/, /\bmenthol\b/, /\bcamphor\b/, /\bessential oil\b/, /melaleuca/, /mentha piperita/, /citrus (limon|aurantium|bergamia)/] },
+  { group: 'sunSensitiser', who: 'darkMarks', label: 'Raises sun sensitivity',
+    why: 'Exfoliating acids make skin more sensitive to the sun for up to a week, and sun darkens marks. Wear sunscreen every day with them.',
+    re: [/\bglycolic acid\b/, /\blactic acid\b/, /\bmandelic acid\b/, /\bmalic acid\b/, /\btartaric acid\b/] },
+  { group: 'lighteningRisk', who: 'darkMarks', label: 'Medicine or banned lightening ingredient',
+    why: 'This is a medicine or a banned ingredient. Some imported lightening creams have contained hidden steroids or mercury, so check with a pharmacist before using it.',
+    re: [/\bmercur(y|ous|ic)\b/, /\bcalomel\b/, /hydrargyr/, /\bclobetasol\b/, /\bbetamethasone\b/, /\bhydrocortisone\b/, /\bhydroquinone\b/] },
+  // Halal (only when the user turns it on). Neutral wording.
+  { group: 'porcine', who: 'halal', label: 'Pork-derived',
+    why: 'Pork-derived ingredients are not permitted under halal cosmetics standards (UAE.S GSO 2055-4).',
+    re: [/\bporcine\b/, /\bpork\b/, /\blard\b/, /\bsus scrofa\b/, /\bpig\b/] },
+  { group: 'animalSourceUnknown', who: 'halal', label: 'Animal source not stated',
+    why: 'This can come from pork, other animals, fish or plants. Whether it is halal depends on the source, so look for a halal certificate.',
+    re: [/\bgelatin(e)?\b/, /\bcollagen\b/, /\bhydrolyzed (collagen|keratin|elastin)\b/, /\bkeratin\b/, /\belastin\b/, /\bplacenta/, /\btallow/, /\bstearic acid\b/] },
+  { group: 'insectColour', who: 'halal', label: 'Carmine (insect colour)',
+    why: 'Carmine is a red colour made from insects. Some halal standards and certifiers don\'t accept it.',
+    re: [/\bcarmine\b/, /\bci 75470\b/, /\bcochineal\b/, /\bcarminic acid\b/, /\bnatural red 4\b/] },
+  { group: 'squalene', who: 'halal', label: 'Squalene or squalane: source not stated',
+    why: 'Squalene can come from shark liver or from olives and sugar cane. The label usually doesn\'t say which.',
+    re: [/\bsqual(e|a)ne\b/] },
+  { group: 'ethanolHalal', who: 'halal', label: 'Alcohol (ethanol)',
+    why: 'Scholars differ on ethanol in cosmetics. Several fatwa bodies accept ethanol that isn\'t made from alcoholic drinks; others are stricter.',
+    re: [/\balcohol denat\b/, /\bsd alcohol\b/, /^alcohol$/, /\bethanol\b/] },
+  { group: 'animalOther', who: 'halal', label: 'From animals (usually accepted)',
+    why: 'This comes from a living animal (wool or bees). Most halal reviews accept it; shown so you know.',
+    re: [/\blanolin\b/, /\bcera alba\b/, /\bbeeswax\b/, /\bhoney\b/, /^mel$/, /\bpropolis\b/] },
 ];
-const UV = [/zinc oxide/, /titanium dioxide/, /avobenzone/, /butyl methoxydibenzoylmethane/, /octocrylene/, /homosalate/, /octisalate/, /ethylhexyl salicylate/, /bemotrizinol/, /bis-ethylhexyloxyphenol methoxyphenyl triazine/, /ethylhexyl triazone/, /diethylamino hydroxybenzoyl hexyl benzoate/, /drometrizole trisiloxane/, /terephthalylidene dicamphor sulfonic acid/, /tinosorb/, /uvinul/, /octinoxate/, /ethylhexyl methoxycinnamate/];
+// Fatty and fragrance alcohols are not drying alcohol.
+const NOT_DRYING = /\b(cetyl|stearyl|cetearyl|behenyl|benzyl|phenethyl|lanolin|myristyl|lauryl|isostearyl|oleyl|arachidyl|cinnamyl|amylcinnamyl|anis(e|yl))\b/;
+const ALCOHOL_GROUPS = new Set(['alcohol', 'dryingAlcohol', 'ethanolHalal']);
+// Sunscreen filters. mineral: zinc oxide and titanium dioxide, the AAD's pick for skin that irritates and in pregnancy.
+export const UV = Object.freeze([
+  { name: 'Zinc oxide', re: /zinc oxide/, mineral: true },
+  { name: 'Titanium dioxide', re: /titanium dioxide/, mineral: true },
+  { name: 'Avobenzone', re: /avobenzone|butyl methoxydibenzoylmethane/ },
+  { name: 'Octocrylene', re: /octocrylene/, allergyReported: true },
+  { name: 'Oxybenzone', re: /oxybenzone|benzophenone-3/, allergyReported: true },
+  { name: 'Homosalate', re: /homosalate/ },
+  { name: 'Octisalate', re: /octisalate|ethylhexyl salicylate/ },
+  { name: 'Octinoxate', re: /octinoxate|ethylhexyl methoxycinnamate/ },
+  { name: 'Ensulizole', re: /ensulizole|phenylbenzimidazole sulfonic acid/ },
+  { name: 'Tinosorb S', re: /bemotrizinol|bis-ethylhexyloxyphenol methoxyphenyl triazine|tinosorb s/ },
+  { name: 'Tinosorb M', re: /methylene bis-benzotriazolyl tetramethylbutylphenol|bisoctrizole|tinosorb m/ },
+  { name: 'Uvinul T 150', re: /ethylhexyl triazone|uvinul t/ },
+  { name: 'Uvinul A Plus', re: /diethylamino hydroxybenzoyl hexyl benzoate|uvinul a/ },
+  { name: 'Mexoryl XL', re: /drometrizole trisiloxane|mexoryl xl/ },
+  { name: 'Mexoryl SX', re: /terephthalylidene dicamphor sulfonic acid|ecamsule|mexoryl sx/ },
+  { name: 'Tinosorb A2B', re: /tris-biphenyl triazine/ },
+  { name: 'Neo Heliopan AP', re: /disodium phenyl dibenzimidazole tetrasulfonate|bisdisulizole/ },
+]);
+const IRON_OXIDE = /iron oxides?|ci 7749[129]/;
 
 /** Splits a pasted INCI list into ingredient names (lower case, trimmed). */
 export const splitIngredients = text => String(text || '').toLowerCase().replace(/^\s*(ingredients|inci)\s*[:：]/, '').split(/[,;\n•·]+/).map(s => s.replace(/\*|\.$/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
 
+/** Which of the rules' skin groups apply to this person. */
+export function appliesTo(who = {}) {
+  return {
+    sensitive: !!(who.sensitive || who.itchy), dry: who.type === 'dry' || !!who.itchy, itchy: !!who.itchy,
+    oily: ['oily', 'combination'].includes(who.type) || !!who.breakoutProne, pregnant: !!who.pregnant,
+    darkMarks: !!who.darkMarks, halal: who.halal === true,
+  };
+}
+
 /**
  * Checks a product's ingredient list for this person.
  * @param text   pasted list
- * @param who    { sensitive, type, pregnant }
- * @returns { count, flags:[{ group, label, why, matched:[string], relevant }], uvFilters:[string], note }
+ * @param who    { sensitive, type, pregnant, breakoutProne, itchy, darkMarks, halal }
+ * @returns { count, flags:[{ group, label, why, matched:[string], relevant, who }], uvFilters:[string], sunNotes:[string], note }
  */
 export function checkIngredients(text, who = {}) {
-  const items = splitIngredients(text), flags = [];
+  const items = splitIngredients(text), flags = [], on = appliesTo(who);
   for (const R of RULES) {
-    const matched = items.filter(it => !(R.group === 'alcohol' && /\b(cetyl|stearyl|cetearyl|behenyl|benzyl|phenethyl|lanolin)\b/.test(it)) && R.re.some(re => re.test(it)));
+    if (R.who === 'halal' && !on.halal) continue; // halal flags only when asked for
+    const matched = items.filter(it => !(ALCOHOL_GROUPS.has(R.group) && NOT_DRYING.test(it)) && R.re.some(re => re.test(it)));
     if (!matched.length) continue;
-    const relevant = R.who === 'sensitive' ? !!who.sensitive : R.who === 'oily' ? ['oily', 'combination'].includes(who.type) || !!who.breakoutProne : R.who === 'pregnant' ? !!who.pregnant : false;
-    flags.push({ group: R.group, label: R.label, why: R.why, matched, relevant });
+    flags.push({ group: R.group, who: R.who, label: R.label, why: R.why, matched, relevant: !!on[R.who] });
   }
-  flags.sort((a, b) => b.relevant - a.relevant);
-  const uvFilters = items.filter(it => UV.some(re => re.test(it)));
-  return { count: items.length, flags, uvFilters, note: items.length ? 'Checked against a short list of common irritants and pore-clogging ingredients. A product without flags can still irritate; patch-test anything new.' : 'Paste the ingredient list from the pack (it usually starts with "Ingredients:" or "Aqua").' };
+  // One card per label (e.g. "Drying alcohol" for sensitive and for dry skin): relevant if either applies.
+  const byLabel = new Map();
+  for (const f of flags) { const m = byLabel.get(f.label); if (!m) byLabel.set(f.label, f); else { m.relevant ||= f.relevant; m.matched = [...new Set([...m.matched, ...f.matched])]; if (f.relevant && m.who !== f.who && !on[m.who]) { m.who = f.who; m.why = f.why; } } }
+  // The same ingredients under two rules that don't apply to this person: show it once.
+  const seen = new Set(), out = [...byLabel.values()].filter(f => { if (f.relevant) return true; const k = f.matched.join('|'); if (seen.has(k)) return false; seen.add(k); return true; });
+  out.sort((a, b) => b.relevant - a.relevant || (b.who === 'halal') - (a.who === 'halal'));
+  const uvHits = UV.filter(u => items.some(it => u.re.test(it))), uvFilters = items.filter(it => UV.some(u => u.re.test(it)));
+  const sunNotes = [];
+  if (uvHits.length) {
+    const mineralOnly = uvHits.every(u => u.mineral), anyMineral = uvHits.some(u => u.mineral), tinted = items.some(it => IRON_OXIDE.test(it));
+    if ((on.sensitive || on.pregnant) && !anyMineral) sunNotes.push('For skin that irritates easily, and in pregnancy, the American Academy of Dermatology suggests a zinc oxide or titanium dioxide sunscreen.');
+    if (on.sensitive && uvHits.some(u => u.allergyReported)) sunNotes.push(`${uvHits.filter(u => u.allergyReported).map(u => u.name).join(' and ')} ${uvHits.filter(u => u.allergyReported).length > 1 ? 'are' : 'is'} among the sunscreen filters most often reported in allergy clinics.`);
+    if (on.darkMarks && tinted) sunNotes.push('Tinted with iron oxides: dermatologists suggest a tinted sunscreen for dark marks, as it also blocks visible light.');
+    else if (on.darkMarks && mineralOnly) sunNotes.push('Mineral filters can leave a white cast on darker skin; a tinted version blends better.');
+  }
+  return { count: items.length, flags: out, uvFilters, sunNotes, note: items.length ? 'Checked against lists from dermatology and cosmetics regulators (US, UK, EU, Korea, UAE). A product without flags can still irritate; patch-test anything new.' : 'Paste the ingredient list from the pack (it usually starts with "Ingredients:" or "Aqua").' };
 }
 
 /* ---------- 6. Everyday habits for the signs that stand out (QK, 2026-12-10) ---------- */

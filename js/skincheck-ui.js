@@ -176,19 +176,34 @@ function renderWorry() {
 }
 
 /* ---------- Ingredient checker ---------- */
+// The checker's own questions about your skin (QK, 2026-12-10: more personal). Type, sensitive and pregnancy come
+// from the skin profile; these three are asked here. Halal is off until the user turns it on.
+const ING_PREFS = [['itchy', 'Gets dry, itchy patches'], ['darkMarks', 'Marks stay a long time'], ['halal', 'Check halal']];
+const ingPrefs = () => (st().ingPrefs ||= {});
+function ingWho() {
+  const t = BP.skinType(X.S), latestC = latest(), fc = latestC ? K.faceCounts(latestC.zones) : {}, pf = ingPrefs();
+  return { sensitive: t.sensitive, type: t.type, pregnant: BP.isPregnant(X.S), breakoutProne: (fc.breakouts || 0) >= 3, itchy: !!pf.itchy, darkMarks: !!pf.darkMarks, halal: pf.halal === true };
+}
+function ingForLine(w) {
+  const bits = [w.type && C.TYPES[w.type], w.sensitive && 'sensitive', w.breakoutProne && 'breaks out easily', w.itchy && 'itchy patches', w.darkMarks && 'marks that stay', w.pregnant && 'pregnant or breastfeeding', w.halal && 'halal'].filter(Boolean);
+  return bits.length ? `Checking for: ${bits.join(', ')}.` : 'Answer the skin-type questions above so the check fits your skin.';
+}
 function renderIngr() {
+  const pf = ingPrefs();
   $('#scIngr').innerHTML = `<div class="card-head"><b>Check a product's ingredients</b></div>
     <p class="muted small" style="margin:0">Paste the list from the pack.</p>
+    <div class="chip-wrap" id="scIngPrefs" role="group" aria-label="About your skin">${ING_PREFS.map(([k, l]) => `<button type="button" class="chip ${pf[k] ? 'on' : ''}" aria-pressed="${!!pf[k]}" data-sc="ingPref" data-pref="${k}">${l}</button>`).join('')}</div>
+    <p class="muted small" id="scIngFor" style="margin:0">${esc(ingForLine(ingWho()))}</p>
     <textarea id="scIngText" rows="4" placeholder="Aqua, Glycerin, Niacinamide, Parfum..." aria-label="Ingredient list">${esc(X.ingText || '')}</textarea>
     <button type="button" class="ghost" data-sc="ingCheck">Check</button><div id="scIngOut" class="stack" style="gap:4px">${X.ingOut || ''}</div>`;
 }
 function ingResult(text) {
-  const t = BP.skinType(X.S), latestC = latest(), fc = latestC ? K.faceCounts(latestC.zones) : {};
-  const r = C.checkIngredients(text, { sensitive: t.sensitive, type: t.type, pregnant: BP.isPregnant(X.S), breakoutProne: (fc.breakouts || 0) >= 3 });
+  const r = C.checkIngredients(text, ingWho());
   if (!r.count) return `<p class="muted small" style="margin:0">${esc(r.note)}</p>`;
   const rows = r.flags.map(f => `<div class="ev-card ${f.relevant ? 'sc-flag-hot' : ''}" data-flag="${f.group}"><b class="small">${esc(f.label)}${f.relevant ? ' · relevant to you' : ''}</b><p class="small" style="margin:0">${esc(f.matched.join(', '))}</p><p class="muted small" style="margin:0">${esc(f.why)}</p></div>`).join('');
   return `<p class="small" style="margin:0">${r.count} ingredients read. ${r.flags.length ? `${r.flags.length} to know about:` : 'None of the listed irritants or pore-cloggers found.'}</p>${rows}
     ${r.uvFilters.length ? `<p class="small" style="margin:0">Contains UV filters (${esc(r.uvFilters.slice(0, 4).join(', '))}). Check the SPF number and "broad spectrum" on the pack.</p>` : ''}
+    ${r.sunNotes.map(n => `<p class="small" style="margin:0">${esc(n)}</p>`).join('')}
     ${BP.isMinor(X.S) ? '<p class="small plan-short" style="margin:0">Under 18: check this product with a parent or carer.</p>' : ''}<p class="muted small" style="margin:0">${esc(r.note)}</p>`;
 }
 
@@ -271,6 +286,7 @@ async function onClick(e) {
     if (t.dataset.type === 'sensitive') BP.chooseSkinType(X.S, cur.type || 'normal', !cur.sensitive); else BP.chooseSkinType(X.S, t.dataset.type, cur.sensitive);
     X.persist(); renderType(); renderRecs(); return;
   }
+  if (act === 'ingPref') { const pf = ingPrefs(), k = t.dataset.pref; pf[k] = !pf[k]; X.persist(); if (X.ingText) X.ingOut = ingResult(X.ingText); renderIngr(); return; }
   if (act === 'ingCheck') { X.ingText = $('#scIngText').value; X.ingOut = ingResult(X.ingText); $('#scIngOut').innerHTML = X.ingOut; return; }
   if (act === 'wipe' && (typeof confirm !== 'function' || confirm('Delete all your skin checks (and any kept check photos) from this phone?'))) {
     await Promise.all(s.checks.filter(c => c.photo).map(c => delPhoto(c.id))); s.checks = []; last = null; BP.wipe(X.S, 'skin'); s.worries = {}; X.persist(); await renderSkinCheck(); X.toast('Skin checks deleted');
