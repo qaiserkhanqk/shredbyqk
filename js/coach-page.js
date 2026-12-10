@@ -18,6 +18,7 @@ import { initCoachHabits, loadHabits, habitsHTML, habitChip } from './coach-habi
 import { initCoachRehab, loadRehab, rehabHTML, reviewHTML } from './coach-rehab.js';
 import { initCoachMenus, loadMenus } from './coach-menus.js';
 import { initCoachCorrectives, loadCorrectives, correctivesHTML } from './coach-correctives.js';
+import { initCoachBloodPlan, loadBloodPlan, bloodPlanHTML, cycleFlagHTML } from './coach-bloodplan.js';
 import { initCoachPerf, loadPrograms, renderAlerts, perfRowChips, perfHTML, assignHTML } from './coach-perf.js';
 
 const $ = s => document.querySelector(s);
@@ -54,6 +55,7 @@ async function load() {
   await loadHabits(state.raw.profiles.map(p => p.id));
   await loadRehab(state.raw.profiles.map(p => p.id)).catch(e => console.warn('rehab:', e.message));
   await loadCorrectives(state.raw.profiles.map(p => p.id)).catch(e => console.warn('correctives:', e.message));
+  await loadBloodPlan(state.raw.profiles.map(p => p.id)).catch(e => console.warn('blood plan:', e.message));
   await loadPrograms(state.raw.profiles.map(p => p.id)).catch(e => console.warn('programmes:', e.message));
   const { profiles, sets, opens, checks, food = [] } = state.raw, by = (rows, id) => rows.filter(r => r.client_id === id);
   state.cards = sortCards(profiles.map(p => clientCard(p, by(sets, p.id), by(opens, p.id), by(checks, p.id), { now, names, food: by(food, p.id) })));
@@ -121,6 +123,8 @@ function renderDetail() {
     ${planHTML(c)}
     ${habitsHTML(c)}
     ${correctivesHTML(c)}
+    ${bloodPlanHTML(c)}
+    ${cycleFlagHTML(c)}
     ${reviewHTML(c, state.raw?.profiles.find(p => p.id === c.id))}
     ${rehabHTML(c)}
     <div class="cd-msg">
@@ -238,6 +242,7 @@ $('#cdVerify').onclick = async () => {
 initCoachHabits({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail() });
 initCoachRehab({ state, cloud, toast });
 initCoachCorrectives({ state, cloud, toast, renderDetail: () => renderDetail() });
+initCoachBloodPlan({ state, cloud, toast, renderDetail: () => renderDetail() });
 initCoachMenus({ state, cloud, toast });
 initCoachPerf({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail(), select: id => { state.sel = id; state.filter = 'all'; render(); } });
 initReword({ token: () => cloud?.session?.access_token || null, rerender: () => render() });

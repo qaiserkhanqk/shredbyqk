@@ -18,7 +18,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.waitForTimeout(200); return { c, p };
   }
   const tap = async (p, sel) => { await p.click(sel); await p.waitForTimeout(200); };
-  const rest = async p => { if (await p.isVisible('#obTrainNext')) await tap(p, '#obTrainNext'); await tap(p, '#aboutNext'); await tap(p, '#obBodySkip'); await tap(p, '#obPostureSkip'); await tap(p, '[data-steps=light]'); await tap(p, '#obFoodSkip'); await tap(p, '#obMindSkip'); await tap(p, '#obDone'); await p.waitForTimeout(1000); };
+  const rest = async p => { if (await p.isVisible('#obTrainNext')) await tap(p, '#obTrainNext'); await tap(p, '#aboutNext'); await tap(p, '#obBodySkip'); await tap(p, '#obPostureSkip'); await tap(p, '[data-steps=light]'); await tap(p, '#obFoodSkip'); await tap(p, '#obMindSkip'); await tap(p, '#obBloodsLater'); await tap(p, '#obDone'); await p.waitForTimeout(1000); };
   // Whole page in one image with the tab bar where it really sits (a full-page capture paints fixed bars mid-page).
   const shot = async (p, name) => { await p.waitForTimeout(400); const h = Math.min(6000, await p.evaluate(() => document.documentElement.scrollHeight));
     await p.setViewportSize({ width: 390, height: Math.max(844, h) }); await p.waitForTimeout(300); await p.screenshot({ path: path.join(OUT, name + '.png') });

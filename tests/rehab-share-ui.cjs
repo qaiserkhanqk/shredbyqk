@@ -23,7 +23,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     const tap = async sel => { await p.click(sel); await p.waitForTimeout(150); };
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test');
     await tap('#welcomeBtn'); await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
-    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obDone'); await p.waitForTimeout(800);
+    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obDone'); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
     await tap('#condList [data-cond=mcl]');
     for (let i = 0; ; i++) { const rows = await p.$$('#flagList .flag-q'); if (i >= rows.length) break; await (await rows[i].$((await rows[i].getAttribute('data-i')) === 'dx' ? '[data-v="1"]' : '[data-v="0"]')).click(); }

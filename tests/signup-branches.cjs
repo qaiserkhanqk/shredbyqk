@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test'); await p.click('#welcomeBtn'); return { c, p };
   }
-  const finish = async p => { if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(900); };
+  const finish = async p => { if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(900); };
   const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
   const screenOn = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
   try {
@@ -34,7 +34,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.waitForTimeout(150);
       check('lose: the food step offers relaxed / steady / faster', await p.isVisible('#obPaceQ') && (await p.$$('#obPace [data-pace]')).length === 3);
       await p.click('#obPace [data-pace=steady]'); await p.click('#obFoodMore summary'); await p.selectOption('#obCheckinDay', '1');
-      await p.click('#obFoodNext'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(900);
+      await p.click('#obFoodNext'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(900);
       const st = await S(p);
       check('lose: pace and check-in day saved', st.profile?.pace === 'steady' && st.food?.adapt?.checkinDow === 1, JSON.stringify({ pace: st.profile?.pace, dow: st.food?.adapt?.checkinDow }));
       await c.close(); }
@@ -71,7 +71,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     { const { c, p } = await fresh();
       await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]'); await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip');
       check('posture: offered at sign-up', await p.isVisible('#obPosture'));
-      await p.click('#obPostureGo'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(1200);
+      await p.click('#obPostureGo'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(1200);
       check('posture: "check" opens the posture camera check after sign-up', (await screenOn(p)) === 'scan', await screenOn(p));
       await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(300);
       await p.evaluate(() => { const d = document.querySelector('#trainMore'); if (d) d.open = true; }); // tools sit under Training's "More" (2026-12-09)

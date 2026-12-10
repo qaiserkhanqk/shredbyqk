@@ -30,7 +30,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     check('#19 the sign-up food step is short (under 130 words; it was 193)', n < 130, `${n} words: ${await text('#obFood')}`);
     check('#19 …still says the calories stay the same, and offers Skip', /Calories stay the same/.test(await text('#obFood')) && await vis('#obFoodSkip'));
   } else check('#19 the sign-up reaches the food step', false, await p.evaluate(() => document.querySelector('.ob:not([hidden])')?.id));
-  for (const sel of ['#obFoodSkip', '#obMindSkip', '#obDone']) if (await p.isVisible(sel).catch(() => false)) { await p.click(sel); await p.waitForTimeout(200); }
+  for (const sel of ['#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) if (await p.isVisible(sel).catch(() => false)) { await p.click(sel); await p.waitForTimeout(200); }
   for (let i = 0; i < 8 && await p.isVisible('#welcomeBtn').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
 
   // #26: the tour is the first thing under the greeting while it's unfinished.

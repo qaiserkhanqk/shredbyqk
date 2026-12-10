@@ -20,6 +20,7 @@ import { reviewForSync, pendingReview, markReviewsSent } from './joints.js';
 import { submissionRow, sharedPlace } from './menushare.js';
 import { perfSummary } from './coachperf.js';
 import { forSync as correctivesForSync } from './weaklinks.js';
+import { forSync as bloodPlanForSync } from './bloodsplan.js';
 
 export class Cloud {
   /** @param o { url, anonKey, fetch, session: { access_token, refresh_token, expires_at, user } | null, onSession } */
@@ -69,6 +70,7 @@ export class Cloud {
   /** I started the programme QK assigned (the database stamps the time; nothing else can change). */
   acceptProgram() { return this.req('/rest/v1/rpc/accept_program', { method: 'POST', body: {} }); }
   /** The coach's removals and edits of my corrective exercises (js/weaklinks.js), or null: { edits, at }. */
+  coachBloodPlan() { return this.req(`/rest/v1/coach_bloodplan?client_id=eq.${this.uid}&select=edits,updated_at`).then(r => (r?.[0] ? { edits: r[0].edits, at: r[0].updated_at } : null)); }
   coachCorrectives() { return this.req(`/rest/v1/coach_correctives?client_id=eq.${this.uid}&select=edits,updated_at`).then(r => (r?.[0] ? { edits: r[0].edits, at: r[0].updated_at } : null)); }
   coachPlan() { return this.req(`/rest/v1/coach_plans?client_id=eq.${this.uid}&select=plan,note,updated_at`).then(r => r?.[0] || null); }
   updateMe(fields) { return this.req(`/rest/v1/profiles?id=eq.${this.uid}`, { method: 'PATCH', body: fields, headers: { Prefer: 'return=minimal' } }); }
@@ -124,6 +126,9 @@ export class Cloud {
   programs(ids) { return ids.length ? this.req(`/rest/v1/coach_programs?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   /** Coach: corrective-exercise edits for a client (js/coach-correctives.js). */
   setCorrectives(clientId, edits) { return this.upsert('coach_correctives', [{ client_id: clientId, coach_id: this.uid, edits, updated_at: new Date().toISOString() }], 'client_id'); }
+  /** Coach: edits to the plan changes made from a client's blood results (js/coach-bloodplan.js). */
+  setBloodPlan(clientId, edits) { return this.upsert('coach_bloodplan', [{ client_id: clientId, coach_id: this.uid, edits, updated_at: new Date().toISOString() }], 'client_id'); }
+  bloodPlans(ids) { return ids.length ? this.req(`/rest/v1/coach_bloodplan?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   correctives(ids) { return ids.length ? this.req(`/rest/v1/coach_correctives?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   habits(ids) { return ids.length ? this.req(`/rest/v1/coach_habits?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   plans(ids) { return ids.length ? this.req(`/rest/v1/coach_plans?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
@@ -208,6 +213,8 @@ export async function pushAll(cloud, S, mark = {}) {
   try { await cloud.updateMe({ perf: perfSummary(S) }); } catch (e) { console.warn('perf sync skipped:', e.message); }
   // Corrective exercises the app added from noticed movement patterns (js/weaklinks.js), for the coach to see and edit.
   try { await cloud.updateMe({ correctives: correctivesForSync(S.weakLinks) }); } catch (e) { console.warn('correctives sync skipped:', e.message); }
+  try { await cloud.updateMe({ blood_plan: bloodPlanForSync(S) }); } catch (e) { console.warn('blood plan sync skipped:', e.message); }
+  try { await cloud.updateMe({ cycle_flag: S.cycleFlag?.irregular ? { irregular: true, at: S.cycleFlag.at } : null }); } catch (e) { console.warn('cycle flag sync skipped:', e.message); }
   // Rehab: only a programme the patient agreed to share (js/rehab-share.js), and deletes for ones they stopped sharing.
   // Own try, so a server without the rehab_records table still syncs everything else.
   try {

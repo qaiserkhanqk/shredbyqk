@@ -1,19 +1,61 @@
-// Bloods screen (Longevity > Bloods, QK 2026-12-10): "Your latest results" first (only tests entered, out-of-range ones
-// highlighted), a sticky jump bar of groups plus search, then every group folded in lab-report order with one line
-// each ("N of M entered · K to look at"). Adding: "Add from report photo" (the phone's own text reader, every value
-// confirmed by the person before it is saved) or typing a result. Logic: js/bloods.js; everything stays on the phone.
+// Bloods screen (Longevity > Bloods). Simple first (QK 2026-12-10, "a non-expert gets it in 3 seconds"):
+//  1. one header card: "Your last results: 12 May · 3 need attention" and a big Upload results button (photo, PDF or
+//     typing; every value confirmed before it is saved). No results yet: "No results yet", Upload and "What should
+//     I test?".
+//  2. only the results that need attention, one line each: plain name (lab name), value, Low / High / Good and an
+//     arrow against last time. Tapping a line opens its Why, the plan changes it made and its history.
+//  3. "Your plan changes from bloods" (js/bloodsplan-ui.js).
+//  4. Everything else folded and closed: all results, search, the groups in lab-report order, the loop.
+// Hormones are track-and-trend only (no plan change; out of range: "Talk to your doctor"); a female sex-hormone result
+// keeps the cycle day and phase, and cortisol the time of day, because their ranges depend on them.
+// Logic: js/bloods.js; everything stays on the phone.
 import * as B from './bloods.js';
+import * as BP from './bloodsplan.js';
+import { RULES } from './bloods-rules.js';
+import { pdfLines } from './pdftext.js';
+import { bloodsHTML, ruleChangesHTML } from './bloodsplan-ui.js';
+import { cycleDay } from './hair.js';
+import { sectionHTML as hormonesHTML, render as renderHormones } from './hormones-ui.js';
 import * as P from './picture.js';
 import { readReport } from './bloodread.js';
 import { chartSVG } from './bloodchart.js';
+import * as BT from './bloods-tests.js';
 
 // reading: a report being reviewed (nothing is pre-ticked: each value is confirmed). openHist: test whose history is open.
-let X = null, reading = null, openHist = null, editing = null, progress = '', query = '';
+let inAll = false; // a result opened from inside "All results" keeps that section open
+let X = null, reading = null, openHist = null, editing = null, progress = '', query = '', uploading = false, openNeed = null;
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = () => { const s = (X.S.longevity ||= {}); s.tests ||= []; s.bloods ||= []; return s; };
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const canScan = () => !!globalThis.Capacitor?.Plugins?.TextScan;
+const shortDay = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+/** Plain name first, lab name second: "Iron stores (ferritin)". */
+const PLAIN = {
+  ferritin: ['Iron stores', 'ferritin'], iron: ['Iron in the blood', 'serum iron'], tsat: ['Iron saturation', 'TSAT'], hb: ['Haemoglobin', null],
+  vitd: ['Vitamin D', null], b12: ['Vitamin B12', null], folate: ['Folate', null], hba1c: ['Average blood sugar', 'HbA1c'], glucose: ['Fasting blood sugar', 'glucose'],
+  insulin: ['Fasting insulin', null], chol: ['Total cholesterol', null], ldl: ['"Bad" cholesterol', 'LDL'], hdl: ['"Good" cholesterol', 'HDL'], tg: ['Blood fats', 'triglycerides'],
+  hscrp: ['Inflammation', 'hs-CRP'], crp: ['Inflammation', 'CRP'], tsh: ['Thyroid', 'TSH'], alt: ['Liver', 'ALT'], ast: ['Liver', 'AST'], ggt: ['Liver', 'GGT'],
+  creat: ['Kidney', 'creatinine'], egfr: ['Kidney filtering', 'eGFR'], omega3: ['Omega-3 level', 'omega-3 index'], testo: ['Testosterone', 'total'],
+};
+export function plainName(id) {
+  const m = B.marker(id), p = PLAIN[id]; if (!p) return m?.name || id;
+  return p[1] ? `${p[0]} (${p[1]})` : p[0];
+}
+/** Low / High / Good, from the plan band when there is a rule for it, else from the range. */
+export function statusOf(r, sex) {
+  const rule = RULES.find(x => x.markers.includes(r.entry.id));
+  if (rule && !r.marker.hormone) { const b = BP.band(rule, r.entry, sex); if (b.band !== 'optimal') return { word: b.side === 'low' ? 'Low' : 'High', need: true, urgent: b.band === 'urgent', rule: rule.id }; return { word: 'Good', need: false, rule: rule.id }; }
+  if (r.level === 'urgent' || r.level === 'review' || r.level === 'outside') return { word: r.where === 'below' ? 'Low' : 'High', need: true, urgent: r.level !== 'outside', rule: null };
+  return { word: r.level === 'none' ? 'No range' : 'Good', need: false, rule: null };
+}
+/** What to ask the lab for: the default panel, then optional extras. */
+export const TEST_HELP = Object.freeze({
+  panel: 'Full blood count (CBC), ferritin, vitamin D, vitamin B12, HbA1c, lipid profile (cholesterol), liver and kidney tests, and TSH.',
+  extras: 'Optional extras, only if you and your doctor want them: hormones (testosterone, free testosterone, SHBG, oestradiol, progesterone, LH, FSH, AMH, prolactin, cortisol, DHEA-S), fasting insulin, hs-CRP and the omega-3 index.',
+  timing: 'For women, hormone results depend on the day of your cycle, so note the day you were tested. Cortisol and prolactin change with time of day, stress and sleep: test in the morning, rested.',
+});
 
 /** Lab-report order. Names as people read them on a report. */
 export const GROUPS = Object.freeze([
@@ -40,17 +82,30 @@ export function initBloods(x) {
   X = x;
   const root = $('#bloods'); if (!root) return;
   root.addEventListener('click', onClick);
-  root.addEventListener('change', e => { if (e.target.id === 'lgbRDate' && reading) { reading.day = e.target.value; renderBloods(); } });
+  root.addEventListener('change', e => {
+    if (e.target.id === 'lgbRDate' && reading) { reading.day = e.target.value; renderBloods(); }
+    if (e.target.id === 'bdPdf' && e.target.files?.[0]) readPdf(e.target.files[0]);
+    if (e.target.id === 'lgbDate' && !$('#lgbPhaseRow')?.hidden) { $('#lgbCday').value = ''; fillCycleDay(); }
+  });
   root.addEventListener('input', e => { if (e.target.id === 'bdSearch') { query = e.target.value; filter(); } });
 }
 
 export function renderBloods() {
   const S = X.S, st = store(), sex = S.profile?.sex, latest = B.latestAll(st.bloods, sex), groups = groupSummary(latest), ch = B.changesSinceLast(st.bloods, sex);
-  const look = latest.filter(r => LOOK.has(r.level)).length, scan = canScan();
+  const scan = canScan(), lastAt = latest.length ? Math.max(...latest.map(r => r.entry.at)) : null;
+  const need = latestOrdered(latest).map(r => ({ r, s: statusOf(r, sex) })).filter(x => x.s.need);
   $('#lgBloods').innerHTML = `
-    <div class="card stack" id="bdAdd">
-      <button type="button" class="cta" data-lgbscan ${scan ? '' : 'disabled aria-describedby="bdSoon"'}>Add from report photo</button>
-      ${scan ? '' : '<span class="muted small" id="bdSoon">Report photo: coming soon here. Type results for now.</span>'}
+    <div class="card stack bd-head" id="bdHead">
+      ${latest.length ? `<p style="margin:0" id="bdHeadLine"><b>Your last results: ${shortDay(lastAt)}</b>${need.length ? ` · ${need.length} need${need.length === 1 ? 's' : ''} attention` : ' · all good'}</p>`
+        : '<p style="margin:0" id="bdHeadLine"><b>No results yet</b></p><p class="muted small" style="margin:0">Blood tests are part of your coaching: your results let us fine-tune your plan.</p>'}
+      <button type="button" class="cta bd-upload" data-bdup aria-expanded="${uploading || !!reading}">Upload results</button>
+      <details class="lg-add-fold" id="bdWhat"${latest.length ? '' : ' open'}><summary>What should I test?</summary>
+        ${whatHTML()}</details>
+    </div>
+    <div class="card stack" id="bdAdd" ${uploading || reading ? '' : 'hidden'}>
+      <button type="button" class="ghost" data-lgbscan ${scan ? '' : 'disabled aria-describedby="bdSoon"'}>Photo of the report</button>
+      ${scan ? '' : '<span class="muted small" id="bdSoon">Report photo: coming soon here. Use a PDF or type results for now.</span>'}
+      <label class="ghost file-btn" id="bdPdfBtn">Choose a PDF<input type="file" id="bdPdf" accept="application/pdf,.pdf" hidden></label>
       ${progress ? `<p class="small" id="lgbProgress" role="status" style="margin:0">${esc(progress)}</p>` : ''}
       ${reading ? reviewHTML() : ''}
       <details class="lg-add-fold" id="bdTypeFold"><summary>Type a result</summary>
@@ -58,24 +113,110 @@ export function renderBloods() {
         <div class="grid2"><label class="field">Test<select id="lgbId">${GROUPS.map(([g, label]) => `<optgroup label="${esc(label)}">${B.MARKERS.filter(m => m.group === g).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
           <label class="field">Unit<select id="lgbUnit"></select></label></div>
         <div class="grid2"><label class="field">Result<input id="lgbVal" type="number" inputmode="decimal" step="any"></label><label class="field">Sample date<input id="lgbDate" type="date"></label></div>
-        <div class="grid2"><label class="field">Lab range: low<input id="lgbLo" type="number" inputmode="decimal" step="any" placeholder="optional"></label><label class="field">Lab range: high<input id="lgbHi" type="number" inputmode="decimal" step="any" placeholder="optional"></label></div>
+        <div class="grid2" id="lgbPhaseRow" hidden><label class="field">Cycle day<input id="lgbCday" type="number" inputmode="numeric" min="1" max="60" placeholder="optional"></label>
+          <label class="field">Cycle phase<select id="lgbPhase"><option value="">Not sure</option>${B.PHASES.map(p => `<option value="${p.id}">${esc(p.label)}</option>`).join('')}</select></label></div>
+        <label class="field" id="lgbTimeRow" hidden>Time of the test<select id="lgbTime">${B.TIMES.map(t => `<option value="${t.id}">${esc(t.label)}</option>`).join('')}</select></label>
+        <p class="muted small" id="lgbWhen" style="margin:0" hidden></p>
+        <div class="grid2"><label class="field" id="lgbLoLab">Lab range: low<input id="lgbLo" type="number" inputmode="decimal" step="any" placeholder="optional"></label><label class="field">Lab range: high<input id="lgbHi" type="number" inputmode="decimal" step="any" placeholder="optional"></label></div>
         <p class="err small" id="lgbErr" role="alert" hidden></p>
         <button type="button" class="cta" data-lgbadd>Save result</button></div></details>
     </div>
-    <div class="card stack">${loopHTML(S)}</div>
-    <div class="card stack" id="bdLatest"><div class="card-head"><b>Your latest results</b><span class="muted small">${latest.length ? `${latest.length} test${latest.length === 1 ? '' : 's'}${look ? ` · ${look} to look at` : ''}` : ''}</span></div>
-      ${latest.length ? latestOrdered(latest).map(bloodCard).join('') : '<p class="muted small" style="margin:0" id="bdNone">No results yet. Add your last lab report above.</p>'}
-      ${ch ? changesHTML(ch) : ''}</div>
+    ${need.length ? `<div class="card stack" id="bdNeed"><b>Needs attention</b><div class="stack bd-need-list" style="gap:0">${need.map(needLine).join('')}</div></div>` : ''}
+    <div id="bpBloods">${bloodsHTML()}</div>
+    <div id="bdHormones">${hormonesHTML()}</div>
+    <details class="card bd-all" id="bdAll"${openHist && (inAll || !need.some(x => x.r.entry.id === openHist)) ? ' open' : ''}><summary><b>All results and markers</b></summary>
+    <div class="stack" style="gap:12px;margin-top:10px">
+    <div class="stack" id="bdLatest"><b>Your results</b>
+      ${latest.length ? latestOrdered(latest).map(bloodCard).join('') : '<p class="muted small" style="margin:0" id="bdNone">No results yet. Tap Upload results above.</p>'}
+      ${ch ? changesHTML(ch) : ''}${retestHTML()}</div>
+    <div class="stack">${loopHTML(S)}</div>
     <div class="bd-jump" id="bdJump" role="navigation" aria-label="Blood test groups">
       <label class="field"><span class="sr-only">Search blood tests</span><input type="search" id="bdSearch" placeholder="Search tests" value="${esc(query)}" autocomplete="off"></label>
       <div class="bd-chips">${groups.map(g => `<button type="button" class="chip${g.look ? ' look' : ''}" data-bdjump="${g.slug}">${esc(g.label)}</button>`).join('')}</div>
     </div>
     <div class="stack bd-groups" id="bdGroups">${groups.map(groupHTML).join('')}<p class="muted small" id="bdNoMatch" style="margin:0" hidden>No test with that name.</p></div>
+    </div></details>
     <p class="muted small bd-foot" style="margin:0">General guidance, not a diagnosis.</p>`;
-  const sel = $('#lgbId'), units = () => { $('#lgbUnit').innerHTML = B.marker(sel.value).units.map(u => `<option>${esc(u)}</option>`).join(''); };
+  const sel = $('#lgbId'), units = () => { $('#lgbUnit').innerHTML = B.marker(sel.value).units.map(u => `<option>${esc(u)}</option>`).join(''); extras(); };
   sel.onchange = units; units();
   $('#lgbDate').value = new Date().toISOString().slice(0, 10);
   if (query) filter();
+  renderHormones();
+}
+/* What to test, how to get ready, and the card to show at the lab (js/bloods-tests.js). */
+let cycleStarts = null; // filled once from cycle tracking (encrypted store), for the progesterone date
+function whatList() {
+  const S = X.S, list = BP.labListFor(S);
+  const fem = S.profile?.sex === 'female';
+  if (fem && list.timed && cycleStarts?.length) { const d = BT.progesteroneDate(cycleStarts); if (d) list.timed = { ...list.timed, date: d, note: `Suggested date: ${d}, about 7 days before your next expected period.` }; }
+  return list;
+}
+function whatHTML() {
+  const S = X.S, list = whatList(), fem = S.profile?.sex === 'female', cycleOn = !!cycleStarts;
+  const prep = BT.prepChecklist(list, { female: fem, cycleOn });
+  if (fem && cycleStarts === null) loadCycleStarts();
+  return `<p class="small" style="margin:6px 0 0"><b>Ask the lab for:</b></p>
+    <ul class="small" id="bdWhatCore" style="margin:2px 0 0;padding-left:18px">${list.main.map(x => `<li data-bdtest="${x.id}">${esc(x.label)}${x.why ? ' <span class="muted">(repeat)</span>' : ''}</li>`).join('')}</ul>
+    ${list.timed ? `<p class="small" style="margin:6px 0 0" data-bdoptional id="bdProg">Optional: ${esc(list.timed.label)}. ${esc(list.timed.note)}</p>` : ''}
+    <details class="lg-add-fold" id="bdOptional"><summary class="small">Optional extras</summary><ul class="small" style="margin:4px 0 0;padding-left:18px">${list.optional.map(x => `<li data-bdtest="${x.id}">${esc(x.label)}</li>`).join('')}</ul></details>
+    <p class="small" style="margin:8px 0 0"><b>How to prepare</b></p>
+    <ul class="small" id="bdPrep" style="margin:2px 0 0;padding-left:18px">${prep.map(x => `<li data-prep="${x.id}">${esc(x.text)}</li>`).join('')}</ul>
+    ${BT.cardHTML(list, S.profile?.name)}`;
+}
+function loadCycleStarts() {
+  cycleStarts = [];
+  import('./cycle/ui.js').then(m => m.hormoneInputs?.()).then(inp => { if (inp?.starts?.length) { cycleStarts = inp.starts; const el = $('#bdWhat'); if (el) { const open = el.open; renderBloods(); $('#bdWhat').open = open; } } }).catch(() => {});
+}
+async function shareCard(how) {
+  const list = whatList(), name = X.S.profile?.name, text = BT.cardText(list, name);
+  try {
+    if (how === 'image') {
+      const blob = await BT.cardPNG(list, name); if (!blob) return;
+      const file = new File([blob], 'tests-to-request.png', { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: 'Tests to request' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tests-to-request.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return;
+    }
+    if (navigator.share) return await navigator.share({ title: 'Tests to request', text });
+    location.href = `https://wa.me/?text=${encodeURIComponent(BT.cardText(list, ""))}`; // no name in a link
+  } catch { /* share closed */ }
+}
+/** Hormone extras on the typing form: cycle day and phase (filled from period tracking when there is one), time. */
+function extras() {
+  const m = B.marker($('#lgbId').value), fem = X.S.profile?.sex === 'female' || X.S.profile?.gender === 'woman';
+  $('#lgbPhaseRow').hidden = !(m.phase && fem); $('#lgbTimeRow').hidden = !m.timed;
+  const when = m.when || (m.phase && fem ? 'Your range depends on where you are in your cycle. Enter the range your lab printed for that phase.' : '');
+  $('#lgbWhen').hidden = !when; $('#lgbWhen').textContent = when;
+  if (m.phase && fem && !$('#lgbCday').value) fillCycleDay();
+}
+async function fillCycleDay() {
+  try {
+    const starts = await import('./cycle/ui.js').then(c => c.periodStartsForHair()); if (!starts?.length) return;
+    const d = cycleDay($('#lgbDate').value || B.dayKey(Date.now()), starts); if (d && !$('#lgbCday').value) $('#lgbCday').value = d;
+  } catch { /* no period tracking: she types it */ }
+}
+function needLine({ r, s }) {
+  const st = store(), tr = B.trend(st.bloods, r.entry.id), prev = tr.length > 1 ? tr[tr.length - 2] : null, open = openNeed === r.entry.id;
+  const dir = prev ? (Math.abs(r.entry.si - prev.si) <= Math.abs(prev.si) * 0.02 ? 'same' : r.entry.si > prev.si ? 'up' : 'down') : null;
+  return `<button type="button" class="bd-row bd-need ${s.urgent ? 'urgent' : 'outside'}" data-bdneed="${esc(r.entry.id)}" aria-expanded="${open}">
+      <span class="small">${esc(plainName(r.entry.id))}</span>
+      <span class="data small">${val(r.marker, r.entry.unit, r.entry.si, r.entry.q)} <b class="bd-word">${s.word}</b>${dir ? ` <span aria-label="${dir === 'same' ? 'about the same as last time' : dir === 'up' ? 'up since last time' : 'down since last time'}">${ARROW[dir]}</span>` : ''}</span></button>
+    ${open ? `<div class="bd-detail stack" id="bdDetail" style="gap:6px">${detailHTML(r, s, prev)}</div>` : ''}`;
+}
+function detailHTML(r, s, prev) {
+  const sex = X.S.profile?.sex, rule = RULES.find(x => x.id === s.rule);
+  const why = rule ? BP.whyText(rule, r.entry, BP.rangeOf(rule, r.entry, sex), prev) : `${r.marker.name} ${val(r.marker, r.entry.unit, r.entry.si, r.entry.q)}`;
+  const doctor = r.marker.hormone || s.urgent || (rule && !rule.low && !rule.high) || (rule && (rule.doctorOnly || []).includes(BP.band(rule, r.entry, sex).side));
+  const changes = s.rule ? ruleChangesHTML(s.rule) : '';
+  const phase = r.entry.phase || r.entry.cycleDay ? `<p class="muted small" style="margin:0">Tested ${r.entry.cycleDay ? `on cycle day ${r.entry.cycleDay}` : ''}${r.entry.phase ? ` (${B.PHASES.find(p => p.id === r.entry.phase)?.label.toLowerCase()})` : ''}.</p>` : '';
+  return `<p class="small" style="margin:0"><b>Why:</b> ${esc(why)}</p>${phase}
+    ${s.urgent ? '<p class="small" style="margin:0"><b>Please see your doctor soon about this result.</b></p>' : doctor ? '<p class="small" style="margin:0">Talk to your doctor about this result. No change to your plan.</p>' : ''}
+    ${r.marker.when ? `<p class="muted small" style="margin:0">${esc(r.marker.when)}</p>` : ''}
+    ${changes ? `<span class="small"><b>Changes to your plan</b></span>${changes}` : ''}
+    <button type="button" class="linkbtn" data-lghist="${esc(r.entry.id)}">History</button>`;
+}
+function retestHTML() {
+  const xs = BP.retests(X.S.bloodPlan).filter(x => x.at > Date.now()).slice(0, 4);
+  return xs.length ? `<p class="muted small" style="margin:0" id="bdRetest">Retest, if your doctor agrees: ${xs.map(x => `${esc(x.name)} around ${day(x.at)}`).join('; ')}.</p>` : '';
 }
 
 function groupHTML(g) {
@@ -179,17 +320,34 @@ async function scanReport() {
   $('#lgReview')?.scrollIntoView({ block: 'start' });
 }
 
+/** A PDF on the phone: text PDFs are read here; a scanned one asks for a photo instead. */
+async function readPdf(file) {
+  progress = 'Reading the PDF…'; renderBloods();
+  try {
+    const out = await pdfLines(await file.arrayBuffer());
+    if (out.error === 'locked') { progress = 'That PDF is password-protected. Type the results instead.'; return renderBloods(); }
+    if (out.image || out.error) { progress = 'This PDF is a scanned picture, so it can\'t be read here. Take a photo of the report instead, or type the results.'; return renderBloods(); }
+    const r = readReport(out.lines);
+    reading = { ...r, day: r.date?.date || '', keep: new Set(), pages: out.pages || 1, pageCount: out.pages || 1, truncated: false };
+    progress = '';
+  } catch { progress = 'Couldn\'t read that PDF. Type the results instead.'; }
+  renderBloods(); $('#lgReview')?.scrollIntoView({ block: 'start' });
+}
 function openType(id) {
+  uploading = true; if (!$('#bdTypeFold')?.offsetParent) renderBloods();
   const f = $('#bdTypeFold'); if (!f) return; f.open = true;
   if (id) { $('#lgbId').value = id; $('#lgbId').onchange(); }
   f.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => $('#lgbVal')?.focus(), 250);
 }
 function onClick(e) {
+  const card = e.target.closest('[data-bdcard]'); if (card) { shareCard(card.dataset.bdcard); return; }
   const st = store(), del = e.target.closest('[data-lgdel]');
+  if (e.target.closest('[data-bdup]')) { uploading = !uploading || !!reading; renderBloods(); if (uploading) $('#bdAdd')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+  const nd = e.target.closest('[data-bdneed]'); if (nd) { openNeed = openNeed === nd.dataset.bdneed ? null : nd.dataset.bdneed; return renderBloods(); }
   if (e.target.closest('[data-lgbscan]')) return scanReport();
   const ad = e.target.closest('[data-bdaddid]'); if (ad) return openType(ad.dataset.bdaddid);
   const lp = e.target.closest('[data-bdloop]');
-  if (lp) { const el = $(LOOP_TO[+lp.dataset.bdloop]) || $('#bdLatest'); if (el?.tagName === 'DETAILS') el.open = true; el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  if (lp) { if ([0, 2].includes(+lp.dataset.bdloop)) { uploading = true; renderBloods(); } const el = $(LOOP_TO[+lp.dataset.bdloop]) || $('#bdLatest'); if (el?.tagName === 'DETAILS') el.open = true; el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   const jp = e.target.closest('[data-bdjump]');
   if (jp) { const g = $(`#bd-${jp.dataset.bdjump}`); if (g) { g.open = true; g.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
   const kp = e.target.closest('[data-lgkeep]');
@@ -201,13 +359,13 @@ function onClick(e) {
     if (!xs.length) return X.toast('Tick each result that matches your report first.');
     st.bloods = merge.log; X.S.longevity.bloods = st.bloods;
     (st.reports ||= []).push({ at, savedAt: Date.now(), pages: reading.pages, n: xs.length, added: merge.added });
-    st.lastReportAt = Date.now(); reading = null; X.persist(); renderBloods();
+    st.lastReportAt = Date.now(); reading = null; uploading = false; X.persist(); X.onSaved?.(); renderBloods();
     X.toast(merge.added || merge.updated ? `${merge.added + merge.updated} result${merge.added + merge.updated === 1 ? '' : 's'} saved under ${day(at)}.` : `Already saved: nothing was added twice.`);
     if (xs.some(x => B.assess(x, X.S.profile?.sex).level === 'urgent')) X.toast('One result needs medical attention today. See its card.');
     return;
   }
   const hs = e.target.closest('[data-lghist]');
-  if (hs) { const id = hs.dataset.lghist, fromGroup = hs.hasAttribute('data-bdgo'); openHist = fromGroup || openHist !== id ? id : null; editing = null; renderBloods(); $(`[data-lgcard="${CSS.escape(id)}"]`)?.scrollIntoView({ block: fromGroup ? 'start' : 'nearest', behavior: fromGroup ? 'smooth' : 'auto' }); return; }
+  if (hs) { const all = $('#bdAll'); if (all) all.open = true; const id = hs.dataset.lghist, fromGroup = hs.hasAttribute('data-bdgo') || !!hs.closest('#bdNeed'); openHist = fromGroup || openHist !== id ? id : null; inAll = !!hs.closest('#bdAll'); editing = null; renderBloods(); $(`[data-lgcard="${CSS.escape(id)}"]`)?.scrollIntoView({ block: fromGroup ? 'start' : 'nearest', behavior: fromGroup ? 'smooth' : 'auto' }); return; }
   const ed = e.target.closest('[data-lgedit]'); if (ed) { editing = ed.dataset.lgedit; return renderBloods(); }
   if (e.target.closest('[data-lgecancel]')) { editing = null; return renderBloods(); }
   const es = e.target.closest('[data-lgesave]');
@@ -217,18 +375,19 @@ function onClick(e) {
     const r = B.readResult({ id, value: $('#lgeVal').value, unit: old.unit, at });
     $('#lgeErr').hidden = r.ok; $('#lgeErr').textContent = r.error || ''; if (!r.ok) return;
     const { q, ...keep } = old; st.bloods[i] = { ...keep, si: r.entry.si, at, edited: Date.now() };
-    editing = null; X.persist(); renderBloods(); return X.toast(`${B.marker(id).name} corrected`);
+    editing = null; X.persist(); X.onSaved?.(); renderBloods(); return X.toast(`${B.marker(id).name} corrected`);
   }
   if (e.target.closest('[data-lgbadd]')) {
     const at = $('#lgbDate').value ? new Date($('#lgbDate').value + 'T12:00').getTime() : Date.now();
-    const r = B.readResult({ id: $('#lgbId').value, value: $('#lgbVal').value, unit: $('#lgbUnit').value, labLow: $('#lgbLo').value, labHigh: $('#lgbHi').value, at });
+    const r = B.readResult({ id: $('#lgbId').value, value: $('#lgbVal').value, unit: $('#lgbUnit').value, labLow: $('#lgbLo').value, labHigh: $('#lgbHi').value, at,
+      ...($('#lgbPhaseRow').hidden ? {} : { phase: $('#lgbPhase').value, cycleDay: $('#lgbCday').value }), ...($('#lgbTimeRow').hidden ? {} : { time: $('#lgbTime').value }) });
     $('#lgbErr').hidden = r.ok; $('#lgbErr').textContent = r.error || '';
     if (!r.ok) return;
-    const mg = B.mergeResults(st.bloods, [r.entry]); st.bloods = mg.log; X.S.longevity.bloods = st.bloods; X.persist(); renderBloods();
+    const mg = B.mergeResults(st.bloods, [r.entry]); st.bloods = mg.log; X.S.longevity.bloods = st.bloods; X.persist(); X.onSaved?.(); renderBloods();
     if (mg.same) X.toast('That result is already saved for that day.');
     else X.toast(`${B.marker(r.entry.id).name} saved`);
     if (B.assess(r.entry, X.S.profile?.sex).level === 'urgent') X.toast('This result needs medical attention today. See the card.');
     return;
   }
-  if (del) { const [id, at] = del.dataset.lgdel.split('|'); st.bloods = st.bloods.filter(b => !(b.id === id && String(b.at) === at)); X.S.longevity.bloods = st.bloods; X.persist(); renderBloods(); }
+  if (del) { const [id, at] = del.dataset.lgdel.split('|'); st.bloods = st.bloods.filter(b => !(b.id === id && String(b.at) === at)); X.S.longevity.bloods = st.bloods; X.persist(); X.onSaved?.(); renderBloods(); }
 }

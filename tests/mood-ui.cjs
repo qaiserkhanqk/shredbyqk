@@ -28,7 +28,7 @@ const DAY = 864e5;
     const home = async () => { await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(400); };
 
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Sara');
-    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
+    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
     check('signed up', (await read()).profile?.name === 'Sara');
 
     // 1. Home in the evening: the one-tap prompt; tapping a face saves today.

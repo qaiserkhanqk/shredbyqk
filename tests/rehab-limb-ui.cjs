@@ -17,7 +17,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     const tap = async sel => { await p.click(sel); await p.waitForTimeout(150); };
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test');
     await tap('#welcomeBtn'); await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Shoulder]');
-    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obDone'); await p.waitForTimeout(800);
+    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obDone'); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__shred.S.profile.age = 50; });
     if (await p.$('#areaChips [data-area=Shoulder]')) await tap('#areaChips [data-area=Shoulder]');
     await tap('#condList [data-cond=frozenShoulder]');

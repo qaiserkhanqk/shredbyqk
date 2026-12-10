@@ -35,7 +35,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await cl('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '29'); await p.dispatchEvent('#aboutYears', 'change'); await p.waitForTimeout(150);
     await note(); await cl('#aboutNext');
     await note(); await p.fill('#obHeightCm', '175'); await p.fill('#obWeight', '82'); await cl('#obBodyNext'); await note(); await cl('#obPostureSkip');
-    await note(); await cl('[data-steps=light]'); await note(); await cl('#obFoodNext'); await note(); await cl('#obMindSkip'); await note();
+    await note(); await cl('[data-steps=light]'); await note(); await cl('#obFoodNext'); await note(); await cl('#obMindSkip'); await cl('#obBloodsLater'); await note();
     const long = seen.filter(x => x.n > 40);
     check(`sign-up: no step over 40 words (${seen.map(x => `${x.id} ${x.n}`).join(', ')})`, !long.length, JSON.stringify(long));
     check('sign-up: the plan step is under 40 words', (seen.find(x => x.id === 'ob3')?.n ?? 99) < 40);

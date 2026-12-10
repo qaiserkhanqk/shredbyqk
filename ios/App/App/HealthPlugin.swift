@@ -44,20 +44,37 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         case "diet_protein": return HKQuantityType.quantityType(forIdentifier: .dietaryProtein).map { ($0, HKUnit.gram()) }
         case "diet_carbs": return HKQuantityType.quantityType(forIdentifier: .dietaryCarbohydrates).map { ($0, HKUnit.gram()) }
         case "diet_fat": return HKQuantityType.quantityType(forIdentifier: .dietaryFatTotal).map { ($0, HKUnit.gram()) }
+        // Hormone tracking (2026-12-10): basal body temperature a person or a thermometer app logged. Read only.
+        case "basal_temp": return HKQuantityType.quantityType(forIdentifier: .basalBodyTemperature).map { ($0, HKUnit.degreeCelsius()) }
         case "skin_temp":
             if #available(iOS 16.0, *) { return HKQuantityType.quantityType(forIdentifier: .appleSleepingWristTemperature).map { ($0, HKUnit.degreeCelsius()) } }
             return nil
         default: return nil
         }
     }
+    /// Hormone tracking (2026-12-10), read only: home test strips logged in Health. The pregnancy test result is read
+    /// only to pause cycle-phase advice. The progesterone test needs iOS 15.4, the pregnancy test iOS 15.
+    private func categoryType(_ name: String) -> HKCategoryType? {
+        switch name {
+        case "ovulation_test": return HKObjectType.categoryType(forIdentifier: .ovulationTestResult)
+        case "progesterone_test":
+            if #available(iOS 15.4, *) { return HKObjectType.categoryType(forIdentifier: .progesteroneTestResult) }
+            return nil
+        case "pregnancy_test":
+            if #available(iOS 15.0, *) { return HKObjectType.categoryType(forIdentifier: .pregnancyTestResult) }
+            return nil
+        default: return nil
+        }
+    }
     private func objectType(_ name: String) -> HKObjectType? {
         if name == "sleep" { return HKObjectType.categoryType(forIdentifier: .sleepAnalysis) }
+        if let c = categoryType(name) { return c }
         // Outside workouts (2026-12-05): reading workouts other apps and watches saved (cricket, football, runs...).
         if name == "workout" { return HKObjectType.workoutType() }
         return quantity(name)?.0
     }
     private func unitName(_ name: String) -> String {
-        switch name { case "active_kcal", "diet_kcal": return "kcal"; case "body_mass": return "kg"; case "diet_protein", "diet_carbs", "diet_fat": return "g"; case "steps": return "count"; case "hrv_sdnn": return "ms"; case "breathing_rate": return "brpm"; case "skin_temp": return "degC"; default: return "bpm" }
+        switch name { case "active_kcal", "diet_kcal": return "kcal"; case "body_mass": return "kg"; case "diet_protein", "diet_carbs", "diet_fat": return "g"; case "steps": return "count"; case "hrv_sdnn": return "ms"; case "breathing_rate": return "brpm"; case "skin_temp", "basal_temp": return "degC"; default: return "bpm" }
     }
 
     @objc func isAvailable(_ call: CAPPluginCall) { call.resolve(["available": HKHealthStore.isHealthDataAvailable()]) }
@@ -128,6 +145,17 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
                         } else { stage = s.value == HKCategoryValueSleepAnalysis.inBed.rawValue ? "inBed" : s.value == HKCategoryValueSleepAnalysis.awake.rawValue ? "awake" : "asleep" }
                         var r = base(s, "sleep"); r["stage"] = stage; rows.append(r)
                     }
+                    lock.lock(); out += rows; lock.unlock(); group.leave()
+                })
+                continue
+            }
+            // Test strips: the raw HealthKit value (js/hormones.js maps it: 1 negative, 2 LH surge / positive, 3 indeterminate,
+            // 4 oestrogen surge), so the mapping can be tested without a phone.
+            if let t = categoryType(name) {
+                group.enter()
+                store.execute(HKSampleQuery(sampleType: t, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, res, _ in
+                    var rows: [[String: Any]] = []
+                    for case let c as HKCategorySample in res ?? [] { var r = base(c, name); r["valueRaw"] = c.value; rows.append(r) }
                     lock.lock(); out += rows; lock.unlock(); group.leave()
                 })
                 continue

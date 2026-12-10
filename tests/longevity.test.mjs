@@ -54,7 +54,7 @@ check('trend: change since the last result', Math.abs(B.trend(blog, 'glucose')[1
 check('latest of each test, the ones needing attention first', B.latestAll(blog, 'male')[0].marker.id === 'ldl' && B.latestAll(blog, 'male').length === 2);
 const allText = JSON.stringify(B.MARKERS.map(m => m.name)) + [urgent.text, B.assess(hi, 'male').text].join(' ');
 check('never a diagnosis, supplement or medicine advice', !/diabet|deficien|anaemi|anemi|supplement|take \w+ (tablet|pill)|you have/i.test(allText));
-check('every marker has units, a typical range and plausible limits', B.MARKERS.every(m => m.units.length && m.typical && m.plausible[0] < m.plausible[1]));
+check('every marker has units, a typical range (or is a hormone read only against the lab range) and plausible limits', B.MARKERS.every(m => m.units.length && (m.typical || m.hormone) && m.plausible[0] < m.plausible[1]));
 
 console.log(fails ? `${fails} FAILED` : 'longevity: all pass');
 process.exit(fails ? 1 : 0);

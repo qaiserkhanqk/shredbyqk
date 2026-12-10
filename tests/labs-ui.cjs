@@ -27,17 +27,19 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       scan: async () => { globalThis.__prog?.({ page: 3, of: 25 }); await new Promise(r => setTimeout(r, 50)); return { lines: ls, pages: 25, pageCount: 25, truncated: false }; } } } }; }, lines);
 
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Omar');
-    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
+    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
     await p.evaluate(k => { const S = JSON.parse(localStorage.getItem(k)); S.profile.sex = 'male'; localStorage.setItem(k, JSON.stringify(S)); }, K);
     await p.goto('https://shred.local/'); await p.waitForTimeout(600);
     const bloods = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(300); };
+    // The Bloods page keeps the upload choices behind "Upload results" (simplified page).
+    const scanTap = async () => { if (!(await p.isVisible('[data-lgbscan]'))) await tap('[data-bdup]'); await tap('[data-lgbscan]'); };
     await bloods();
 
     // In a browser there is no reader: the button is shown but off, marked "coming soon".
     check('browser: "Add from report photo" is disabled, "coming soon"', await p.isDisabled('[data-lgbscan]') && /coming soon/i.test(await p.textContent('#bdAdd')));
 
     // 1. Upload → review with the date from the report. (The iPhone reader is stubbed; the screen redraws to pick it up.)
-    await stub(reportA); await bloods(); await tap('[data-lgbscan]'); await p.waitForTimeout(300);
+    await stub(reportA); await bloods(); await scanTap(); await p.waitForTimeout(300);
     const rev = (await p.textContent('#lgReview').catch(() => '')) || '';
     check('review: read all 25 pages, many results found', /on 25 pages/.test(rev) && +(rev.match(/Found (\d+) on/) || [])[1] > 50, rev.slice(0, 160));
     check('review: sample date filled from "Collected On 12/05/2026" (12 May)', (await p.inputValue('#lgbRDate')) === '2026-05-12', await p.inputValue('#lgbRDate'));
@@ -50,7 +52,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     check('saved under the sample date, not today', n1 > 50 && st.longevity.bloods.every(e => new Date(e.at).getMonth() === 4 && new Date(e.at).getDate() === 12), String(n1));
 
     // 2. The same report again is spotted and not doubled.
-    await stub(reportA); await tap('[data-lgbscan]'); await p.waitForTimeout(300);
+    await stub(reportA); await scanTap(); await p.waitForTimeout(300);
     await tap('[data-lgball]');
     check('same report again: "already saved" shown once its results are ticked', await p.isVisible('#lgbDup'));
     await tap('[data-lgbkeep]');
@@ -58,13 +60,14 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     check('same report again: nothing doubled', st.longevity.bloods.length === n1 && /Already saved/.test(await toastText()), `${st.longevity.bloods.length} vs ${n1}`);
 
     // 3. A second report → changes since last time and a chart.
-    await stub(reportB); await tap('[data-lgbscan]'); await p.waitForTimeout(300);
+    await stub(reportB); await scanTap(); await p.waitForTimeout(300);
     check('second report: date 12 Nov 2026', (await p.inputValue('#lgbRDate')) === '2026-11-12');
     await tap('[data-lgball]'); await tap('[data-lgbkeep]');
     st = await read();
     check('second report saved alongside the first', st.longevity.bloods.length === 2 * n1, String(st.longevity.bloods.length));
     const chg = (await p.textContent('#lgChanges').catch(() => '')) || '';
     check('"Changed since your last report" lists ferritin moving into the range', /Changed since your last report/.test(chg) && /Ferritin/.test(chg) && /Was below the range, now within it/.test(chg), chg.slice(0, 200));
+    await p.evaluate(() => { const d = document.getElementById('bdAll'); if (d) d.open = true; }); // folded on the simplified page
     await tap('#bdLatest [data-lghist=ferritin]');
     const circles = await p.$$eval('[data-lgcard=ferritin] svg.bc circle', xs => xs.length).catch(() => 0);
     check('trend chart: two results with the lab range shaded', circles === 2 && await p.isVisible('[data-lgcard=ferritin] svg.bc .bc-band'));

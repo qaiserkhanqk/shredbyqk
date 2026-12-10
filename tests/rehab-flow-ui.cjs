@@ -22,7 +22,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     const exNames = () => p.$$eval('#rehabActive [data-train] b', bs => bs.map(x => x.textContent));
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test');
     await tap('#welcomeBtn'); await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
-    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obDone'); await p.waitForTimeout(800);
+    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obDone'); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
 
     // Item 2: the SI joint / pelvis programme now lists camera tests.

@@ -135,6 +135,9 @@ import * as scenes from './sportscenes.js';
 import * as sigMod from './signature.js';
 import * as liftFix from './liftfix.js';
 import * as wlUI from './weaklinks-ui.js'; // weak links: noticed patterns → corrective exercises in the plan
+import * as bpUI from './bloodsplan-ui.js'; // blood results → plan changes (js/bloodsplan.js), same loop as the weak links
+import { initBloodsSignup } from './bloods-signup.js'; // optional bloods step at sign-up
+import { initHormones } from './hormones-ui.js'; // hormone results, home test strips and her own patterns (Bloods page)
 import * as runMod from './running.js';
 import * as lockMod from './lock.js';
 import * as heavier from './heavier.js';
@@ -155,6 +158,7 @@ const bodyscanMod = () => import('./bodyscan.js'); // photo body scan (and the p
 import { VOICE_CONFIG } from './voicecloud.js';
 import { postureRoutine, needsPhysio, streak as postureStreak } from './posturefix.js';
 import { personalise, GENDERS, AGES, PERIODS, NOT_NOW, NOTES as ABOUT_NOTES } from './onboarding.js';
+import * as cycleSetup from './cycle/setup-ui.js'; // "Your cycle" questions at sign-up (women who track; all optional)
 import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
 // Speed (2026-12-09): the cycle screen (js/cycle/ui.js and its modules) loads the first time it is needed.
 let cycleUI = null;
@@ -166,7 +170,7 @@ import * as journey from './journey.js';
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
-const longevityMod = () => (longevityUI ||= import('./longevity-ui.js').then(m => { m.initLongevity({ S, persist: () => persist(), toast: m => toast(m) }); return m; }));
+const longevityMod = () => (longevityUI ||= import('./longevity-ui.js').then(m => { m.initLongevity({ S, persist: () => persist(), toast: m => toast(m), onSaved: () => { try { bpUI.update(); } catch {} } }); return m; }));
 import * as scen from './scenarios.js';
 import * as backnav from './backnav.js'; // Back returns to the same scroll position; edge swipe = Back (QK, 2026-12-10)
 let skinUI = null;
@@ -710,7 +714,7 @@ function readyToday() {
 // Everything that changes today's load: how they feel, coming back from a break, Ramadan, how the last workouts felt.
 function todayAdjust() {
   const r = readyToday();
-  return personal.combine(r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })());
+  return bpUI.adjust(personal.combine(r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })())); // an urgent blood result: no added sets that week
 }
 // One exercise's weight today: the day's adjustment, 80% for two weeks after a sore spot clears, the home-weights ceiling.
 function adjustKg(id, kg, cls) {
@@ -732,7 +736,7 @@ function fitToday(items, cap) {
   const f = warm.fitTo(paired, cap, warmCount(paired));
   return { items: f.items, cut: f.cut, paired: np };
 }
-const dayItems = () => { let raw = dayItemsRaw(); if (!raw) return null; raw = personal.readyItems(raw, todayAdjust(), LIB); return withCardio(wlUI.forToday(fitToday(raw, capToday()).items)); };
+const dayItems = () => { let raw = dayItemsRaw(); if (!raw) return null; raw = personal.readyItems(raw, todayAdjust(), LIB); return withCardio(bpUI.forToday(wlUI.forToday(fitToday(raw, capToday()).items))); };
 // Weak links (js/weaklinks.js): what the engine needs from the app to add correctives safely.
 function wlCtx() {
   const p = S.program && activeProgram(), d = p && programDay(), n = p?.plan?.length || 1;
@@ -741,6 +745,8 @@ function wlCtx() {
     nextIndex: d ? (d.doneToday ? (d.index + 1) % n : d.index) : 0, dayIndex: d?.index ?? 0, planLen: n, cap: capToday() };
 }
 wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
+initHormones({ S: () => S, persist: () => persist(), toast: t => toast(t) });
+bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => ({ ...wlCtx(), rehabProgramme: /rehab/i.test(activeProgram()?.id || '') }), onChange: () => { try { renderToday(); } catch {} }, go: id => tab(id), toast: t => toast(t), notifyOff: () => notifyLevel(S) === 'off' });
 // Easy cardio closes every gym workout, by goal: fat loss 20 min, recomposition 15, muscle building 10 (QK,
 // 2026-12-02). Not for athlete, rehab or running plans, and not when the day already has cardio in it.
 function withCardio(items) {
@@ -799,7 +805,7 @@ function renderBloodDue() {
     <p class="small" style="margin:0">Had your blood work done again? Add the new report and QK shows what changed.</p>
     <div class="row" style="gap:8px"><button type="button" class="cta" data-blooddue="go">Upload new report</button><button type="button" class="ghost" data-blooddue="later">Not yet</button></div>`;
   box.onclick = e => { const b = e.target.closest('[data-blooddue]'); if (!b) return;
-    if (b.dataset.blooddue === 'later') { (S.longevity ||= {}).bloodSnooze = Date.now() + 7 * 864e5; persist(); box.hidden = true; return toast('The app will ask again next week.'); }
+    if (b.dataset.blooddue === 'later') { (S.longevity ||= {}).bloodSnooze = Date.now() + 30 * 864e5; persist(); box.hidden = true; return toast('The app will ask again in a month.'); }
     tab('longevity'); setTimeout(() => document.querySelector('[data-lgbscan]')?.scrollIntoView({ block: 'center' }), 200); };
 }
 function renderToday() {
@@ -816,6 +822,7 @@ function renderToday() {
   try { renderRamadanMind(); renderRamadanHome(); } catch (e) { console.warn('ramadan cards', e); }
   try { renderLifeCards(); } catch (e) { console.warn('life cards', e); }
   try { wlUI.update(); } catch (e) { console.warn('weak links', e); }
+  try { bpUI.update(); } catch (e) { console.warn('bloods plan', e); }
   try { renderHomeFood(); } catch (e) { console.warn('home food', e); }
   try { renderWalkCard(); } catch (e) { console.warn('walk card', e); }
   try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}
@@ -2360,8 +2367,14 @@ function rxFor(k) {
     return { ...base, kg: o.kg, action: 'set', why: 'Weight set by you.' };
   }
   if (r?.action === 'reset') { const P = (S.prog ||= {}); P.resets ||= []; if (!P.resets.some(x => x.ex === k && Date.now() - x.at < 3 * 864e5)) { P.resets.push({ ex: k, at: Date.now() }); persist(); } }
-  if (r && r.action !== 'set') { const a = adjustKg(k, r.kg, r.cls); if (a.changed) return { ...r, kg: a.kg, why: a.note }; }
-  return r;
+  if (r && r.action !== 'set') { const a = adjustKg(k, r.kg, r.cls); if (a.changed) return holdRx(k, { ...r, kg: a.kg, why: a.note }); }
+  return holdRx(k, r);
+}
+// An urgent blood result in the last week (js/bloodsplan.js): never more weight than last time.
+function holdRx(k, r) {
+  if (!r || !bpUI.holding()) return r;
+  const last = [...(S.sessions || [])].reverse().find(s => s.ex === k && s.kg > 0 && !s.demo);
+  return last && r.kg > last.kg ? { ...r, kg: last.kg, action: 'same', why: 'No increase this week: please see your doctor about your blood result first.' } : r;
 }
 const rxLine = r => `${r.sets} × ${r.reps} at ${prog.fmtW(r.kg, unit())}${r.day ? ` · ${r.day} day` : ''}`;
 let curRx = null;
@@ -2459,7 +2472,7 @@ function renderPlan(rows) {
   const mw = p ? Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1) : 0, pw = null;
   $('#planEyebrow').textContent = p ? `${p.name} · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}` : 'QK\'s plan for today';
   renderNews();
-  try { wlUI.render(); } catch {}
+  try { wlUI.render(); bpUI.render(); } catch {}
   const known = lifts.filter(r => r.rx), needW = lifts.some(r => r.change === 'new');
   $('#planTitle').textContent = known.length ? (newWeek ? 'New week. Your weights are set.' : 'Your weights are set') : needW ? 'Pick your starting weights' : `Today: ${programDay()?.day?.name || 'your workout'}`;
   $('#planSummary').textContent = (brief.summary(known, { deload: deloadWeek() }) + (known.length ? ' Based on how your last session went. Just follow the numbers.' : needW ? ' Do your first set and the app plans every one after it.' : ' Tap Start workout and follow QK.')).trim();
@@ -5428,11 +5441,14 @@ function renderAbout() {
     <label class="field about-q" id="aboutAge"><b>How old are you?</b><input id="aboutYears" type="number" inputmode="numeric" min="13" max="99" placeholder="e.g. 30" value="${about.years || ''}"></label>
     <div class="about-q" id="aboutPeriods" ${r.ask.periods ? '' : 'hidden'}><b>Would you like to track your periods?</b>${chips('periods', PERIODS)}</div>
     <div class="about-q" id="aboutNotNow" ${r.ask.notNow ? '' : 'hidden'}><b>Which applies to you?</b>${chips('notNow', NOT_NOW)}</div>
+    ${r.flags.cycleTracking ? `<div class="about-q" id="aboutCycle">${cycleSetup.setupHTML(about.cycle || {}, { id: 'obCycleSetup' })}</div>` : ''}
     <p class="note" id="aboutNote" ${r.note ? '' : 'hidden'}>${esc(r.note || '')}</p>
     <p class="note">Stays on this phone. Change it any time.</p>`;
   $('#aboutYears').onchange = e => { const v = Math.round(+e.target.value); about.years = v >= 13 && v <= 99 ? v : undefined; delete about.periods; delete about.notNow; renderAbout(); };
 }
 $('#aboutYou').onclick = e => {
+  const c = e.target.closest('[data-cysetup]');
+  if (c) { about.cycle = cycleSetup.nextSetup(about.cycle || {}, c.dataset.cysetup, c.dataset.val); return renderAbout(); }
   const b = e.target.closest('[data-about]'); if (!b) return;
   const q = b.dataset.about; about[q] = b.dataset.val;
   for (const k of ({ gender: ['periods', 'notNow'], periods: ['notNow'] })[q] || []) delete about[k]; // later answers depend on this one
@@ -5451,6 +5467,10 @@ function applyAbout() {
   if (r.sex) { S.profile.sex = r.sex; $('#pSex').value = r.sex; }
   persist(); applyCycleFlag();
   try { if (r.intent) localStorage.setItem('shred_onboard_intent', r.intent); } catch {}
+  // "Your cycle" answers wait on this phone until the cycle screen's own consent, then move into its encrypted store.
+  // ("Not right now: pregnant / after a birth" already opens pregnancy mode, which asks for the due or birth date.)
+  const cyc = about.cycle;
+  try { if (r.flags.cycleTracking && cycleSetup.answered(cyc)) localStorage.setItem(cycleSetup.PENDING_KEY, JSON.stringify(cyc)); } catch {}
   return r.route;
 }
 
@@ -5475,7 +5495,7 @@ if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')
 if (new URLSearchParams(location.search).get('start') === 'today' && S.profile.name) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
 // First run (js/journey.js): name, main focus, goal (physical health only), about you, height and weight, daily
 // activity, then the plan with training, food and mind, and an email to save it.
-const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obSport', 'obRole', 'obTrain', 'obInjury', 'obAbout', 'obBody', 'obPosture', 'obActivity', 'obFood', 'obMind', 'ob3'];
+const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obSport', 'obRole', 'obTrain', 'obInjury', 'obAbout', 'obBody', 'obPosture', 'obActivity', 'obFood', 'obMind', 'obBloods', 'ob3'];
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
 let obArea = null, obGoalKey = null, obHybrid = false; // obHybrid: picked Hybrid athlete on the focus step (area stays 'physical')
 const obStep = n => {
@@ -5694,9 +5714,11 @@ $('#obMindNext').onclick = () => {
     S.profile.startedAt ||= Date.now(); S.profile.sleepScore = obMind.sleep || undefined; S.profile.stressScore = obMind.stress || undefined;
     (S.mindLog ||= []).push({ at: Date.now(), sleep: obMind.sleep || null, stress: obMind.stress || null }); persist();
   }
-  toPlan();
+  obStep('obBloods');
 };
-$('#obMindSkip').onclick = () => toPlan();
+$('#obMindSkip').onclick = () => obStep('obBloods');
+// Optional bloods step (js/bloods-signup.js): saved results are in the first plan, and its card says what changed.
+initBloodsSignup({ S: () => S, persist: () => persist(), toast: t => toast(t), next: () => { try { bpUI.update(); } catch {} toPlan(); } });
 // The plan: the program for their focus, food targets, and the mind line. Everyone gets all three.
 function toPlan() {
   const home = obArea === 'physical' && homeProgram(S.profile.trainPlace);
@@ -6058,7 +6080,7 @@ document.addEventListener('click', e => {
   } else if (kind === 'foodbreak') {
     (S.care ||= { heard: [] }).foodBreakUntil = now + 14 * 864e5; toast('Enjoy the break. QK won\'t ask about food for two weeks.');
   } else if (kind === 'labs') {
-    if (a === 'later') { (S.longevity ||= {}).bloodSnooze = now + 7 * 864e5; toast('The app will ask again next week.'); }
+    if (a === 'later') { (S.longevity ||= {}).bloodSnooze = now + 30 * 864e5; toast('The app will ask again in a month.'); } // bloods stay optional: at most one prompt a month
     else { tab('longevity'); setTimeout(() => document.querySelector('[data-lgbscan]')?.scrollIntoView({ block: 'center' }), 200); }
   } else if (kind === 'pause') {
     care.pause(S, now); toast('Check-ins paused for a week. Turn them off in Make it yours.');

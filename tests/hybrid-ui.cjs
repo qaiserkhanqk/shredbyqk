@@ -39,7 +39,7 @@ const MOCK_GEO = () => {
     await tap('#obStyle [data-style=both]'); await tap('#obWhere [data-where=gym]');
     check('hybrid goes straight to the training questions, stored as physical health', await p.isVisible('#obTrain') && await p.evaluate(() => window.__shred.S.profile.area === 'physical' && window.__shred.S.profile.focus === 'train'));
     check('choosing it sets the hybrid goal', await p.evaluate(() => window.__shred.S.profile.goal === 'hybrid'));
-    for (const s of ['#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obDone']) { if (await p.$(s)) await p.click(s).catch(() => {}); await p.waitForTimeout(150); }
+    for (const s of ['#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) { if (await p.$(s)) await p.click(s).catch(() => {}); await p.waitForTimeout(150); }
     await p.waitForTimeout(600);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
 
