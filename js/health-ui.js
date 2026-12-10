@@ -18,6 +18,9 @@ export async function refreshHealth(force = false) {
   if (!ctx || !canReadHealth() || busy) return;
   const h = H(); if (!force && h.at && Date.now() - h.at < 15 * 60e3) return;
   const types = typesFor(platform()).filter(t => platform() === 'android' ? true : h.asked[t]);
+  // Wrist temperature only while cycle tracking is on (Info.plist promises that); Apple's own sheet for it is shown
+  // by the cycle and hormones screens. If it wasn't allowed, Health just returns nothing.
+  if (types.length && ctx.cycleOn?.() && TYPES.skin_temp.platforms.includes(platform())) types.push('skin_temp');
   const outside = platform() === 'ios' && OUTSIDE_TYPES.every(t => h.asked[t]);
   if (!types.length && !outside && !h.weight?.on) { queueFoodSync(0); return; } // nothing asked for yet: wait for the person to press Connect
   busy = true;

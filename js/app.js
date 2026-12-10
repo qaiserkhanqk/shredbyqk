@@ -5173,7 +5173,7 @@ function renderRehabToday() {
 S.readiness ||= []; S.loads ||= [];
 if (R1.migrateCheckins(S, dayKey) || 'checkinLog' in S) persist(); // one readiness store (js/readyone.js)
 if (mergeJumps(S)) persist(); // one jump list for jump readiness and the Combine (js/jumps.js)
-initHealthUI({ S, persist: () => persist(), toast: m => toast(m), onChange: () => { renderReady(); try { renderHero(); } catch (e) { console.warn('outside workouts redraw', e); } } });
+initHealthUI({ S, persist: () => persist(), toast: m => toast(m), cycleOn: () => !!readFlags().cycleTracking, onChange: () => { renderReady(); try { renderHero(); } catch (e) { console.warn('outside workouts redraw', e); } } });
 const todayCheck = () => S.readiness.find(c => dayKey(c.at) === dayKey(Date.now()));
 function renderReady() {
   const c = todayCheck(), hist = S.readiness.filter(x => x !== c);

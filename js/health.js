@@ -140,7 +140,7 @@ export function mainSleeps(sessions) {
  */
 export function summariseHealth(samples) {
   const main = mainSleeps(sleepSessions(samples));
-  const res = { nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {} } };
+  const res = { nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {}, skin_temp: {} } };
   for (const s of main) res.nights[s.night] = { asleepMin: s.asleepMin, start: s.start, end: s.end, source: s.source, sourceName: s.sourceName };
   const group = (list, keyOf) => {
     const m = new Map();
@@ -153,6 +153,10 @@ export function summariseHealth(samples) {
   pick(res.daily.resting_hr, group(samples.filter(x => x.type === 'resting_hr'), x => localKey(x.start, x.tzOffsetMin)));
   for (const t of ['hrv_sdnn', 'hrv_rmssd', 'breathing_rate'])
     pick(res.nightly[t], group(samples.filter(x => x.type === t), x => main.find(s => x.start >= s.start && x.start <= s.end)?.night || null));
+  // Wrist temperature at night (read only while cycle tracking is on): the watch writes one value per sleep. It goes to
+  // the sleep it falls in, else to the evening before (same as js/hormones.js), so the daily brain's illness rule
+  // (temperature up AND resting heart rate up) can compare it with this person's own normal.
+  pick(res.nightly.skin_temp, group(samples.filter(x => x.type === 'skin_temp'), x => main.find(s => x.start >= s.start && x.start <= s.end)?.night || localKey(x.start - 12 * 3600e3, x.tzOffsetMin)));
   return res;
 }
 /** Merge fresh summaries into stored ones. A night or day seen again is replaced by the newer read (Health can
@@ -163,7 +167,7 @@ export function mergeHealth(stored = {}, fresh, { today, params = PARAMS } = {})
   return {
     nights: keep({ ...stored.nights, ...fresh.nights }),
     daily: { resting_hr: keep({ ...stored.daily?.resting_hr, ...fresh.daily.resting_hr }) },
-    nightly: Object.fromEntries(['hrv_sdnn', 'hrv_rmssd', 'breathing_rate'].map(t => [t, keep({ ...stored.nightly?.[t], ...fresh.nightly[t] })])),
+    nightly: Object.fromEntries(['hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'skin_temp'].map(t => [t, keep({ ...stored.nightly?.[t], ...fresh.nightly[t] })])),
   };
 }
 

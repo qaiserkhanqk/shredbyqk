@@ -6,7 +6,7 @@ import * as BS from '../js/brain-signals.js';
 import * as BT from '../js/brain-today.js';
 import * as BP from '../js/bloodsplan.js';
 import * as B from '../js/bloods.js';
-import { addDays } from '../js/health.js';
+import { addDays, normaliseHealth, summariseHealth, mergeHealth } from '../js/health.js';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, got) => { if (cond) pass++; else { fail++; console.log('FAIL', name, got === undefined ? '' : JSON.stringify(got).slice(0, 400)); } };
@@ -103,6 +103,23 @@ const decide = async (s, o = {}) => BT.decideToday(s, { now: NOW, ...(await inpu
   screen = cycleScreen();
   const d3 = await decide(person({ bloods: [ferritin(18, 200)] }));
   ok('stale ferritin → no bloods change', !d3.changes.some(c => c.rule === 'bloods.ferritin-low'), d3.changes);
+}
+
+/* ---------- Wrist temperature from Apple Health reaches S.health (the illness rule's input) ---------- */
+{
+  const src = { name: 'Apple Watch', bundleId: 'com.apple.health' }, raw = [];
+  for (let i = 1; i <= 29; i++) {
+    const k = back(i), t0 = at(k, 23) - 4 * 3600e3; // 23:00 local at UTC+4
+    raw.push({ type: 'sleep', stage: 'core', start: t0, end: t0 + 7.5 * 3600e3, tzOffsetMin: 240, source: src });
+    raw.push({ type: 'skin_temp', value: i === 1 ? 34.8 : 34 + ((i % 3) - 1) * 0.1, unit: 'degC', start: t0 + 3600e3, end: t0 + 6 * 3600e3, tzOffsetMin: 240, source: src, tempKind: 'absolute' });
+  }
+  const { samples } = normaliseHealth(raw, { now: NOW });
+  const h = mergeHealth({}, summariseHealth(samples), { today: TODAY });
+  ok('wrist temperature kept per night', Object.keys(h.nightly.skin_temp).length === 29 && h.nightly.skin_temp[LAST]?.value === 34.8, h.nightly.skin_temp[LAST]);
+  const P = person({ sleepH: 7.5, bloods: [] }); P.health.data.nightly.skin_temp = h.nightly.skin_temp; P.health.data.daily.resting_hr[TODAY] = { value: 63, source: 'w' };
+  BS.setProviders({ getBloodsSignals: null, getCycleSignals: null });
+  const d = await decide(P);
+  ok('temperature +0.8 °C and resting heart rate up → illness rule', d.fired.includes('safety.illness'), { fired: d.fired, t: d.signals.wristTemp, r: d.signals.rhr });
 }
 
 /* ---------- Providers missing → those rules simply don't fire ---------- */
