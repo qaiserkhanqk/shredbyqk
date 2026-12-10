@@ -160,3 +160,11 @@ body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh;
 .pf-curves { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .pf-curves .pf-l, span.pf-l { stroke: var(--accent); color: var(--accent); }
 .pf-curves .pf-r, span.pf-r { stroke: var(--info, #6aa9ff); color: var(--info, #6aa9ff); }
+
+/* Clean and easy pass (docs/ux-clean-2026-12-11.md): names stay readable on a 320 px phone, small buttons get a
+   44 pt hit area, and the long page breathes a little more between cards. */
+.cd .b-row .ghost { flex: none; padding: 8px 12px; min-height: 40px; }
+.cd .b-name { flex: 1 1 90px; }
+.pf-x { position: relative; }
+.pf-x::after { content: ""; position: absolute; inset: -6px -4px; }
+@media (max-width: 360px) { .cd .b-row { gap: 6px; } .cd .b-row .ghost { font-size: .78rem; padding: 8px 10px; } }

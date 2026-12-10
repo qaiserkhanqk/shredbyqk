@@ -2343,3 +2343,47 @@ html.ar-live #viewport video { display: none; }
 .mood-extras[open] { display: grid; gap: 8px; }
 .linkish { background: none; border: 0; color: var(--accent, inherit); text-decoration: underline; padding: 0 4px; cursor: pointer; }
 @media print { body > *:not(#rsheet) { display: none !important; } #rsheet { position: static !important; } }
+
+/* ---------- Clean and easy pass (docs/ux-clean-2026-12-11.md) ----------
+   1. Tap targets: every control is at least 44×44 pt to the finger (Apple HIG). Text-style buttons keep their look and
+      layout; an invisible hit area around them makes up the difference.
+   2. One filled action per view. Inside Home, the session log and the bloods cards a filled button is drawn outlined,
+      so "Start today's workout" / "Finish workout" / "Upload results" stay the one obvious action.
+   3. Calmer type: small capitals a touch larger; card titles one size; long "why" lines quieter. */
+.linkbtn, .linkish, .wl-name, .wl-type, .wl-tick { position: relative; }
+.linkbtn { min-height: 32px; }
+.linkbtn::after, .linkish::after, .chip::after, .mood-chip::after, button.pill::after, .ghost.sm::after, .wl-exhead .wl-tools button::after { content: ""; position: absolute; inset: -6px -4px; }
+.chip, .mood-chip, button.pill, .ghost.sm, .wl-exhead .wl-tools button { position: relative; }
+.chip, .mood-chip { min-height: 36px; }
+.iconbtn { width: 44px; height: 44px; }
+.lang-btn, .search-clear { min-width: 44px; min-height: 44px; }
+.tabs button { min-height: 48px; }
+.ghost { min-height: 44px; }
+.eyebrow { font-size: .7rem; letter-spacing: .16em; }
+#today .cta:not(.hw-start):not([data-mood]), #wlList .cta, .bp-card .cta, .bx-card:not([data-bxcard=support]) .cta {
+  background: transparent; color: var(--text); border: 1px solid var(--hair-strong); padding: 12px 18px; min-height: 44px; font-weight: 650; }
+#today .cta:not(.hw-start):not([data-mood]):hover, #wlList .cta:hover, .bp-card .cta:hover, .bx-card:not([data-bxcard=support]) .cta:hover { background: rgba(var(--hi-rgb), .04); border-color: rgba(var(--accent-rgb), .45); }
+.cta:focus-visible { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--z1); outline: 0; }
+.bp-why, .bx-list .muted.small { color: var(--muted); }
+.bp-list, .bx-list { display: grid; gap: 10px; }
+/* A long list shows its first few items; the rest open under "Show all". */
+details.more-list > summary { font-size: .82rem; color: var(--z1); font-weight: 700; min-height: 44px; justify-content: flex-start; gap: 6px; }
+details.more-list > summary::after { content: "▾"; font: inherit; color: inherit; }
+details.more-list[open] > summary::after { content: "▴"; }
+details.more-list > ul { margin-top: 4px; }
+/* Session log: exercise name, then its two tools on the right, never squeezed into a column. */
+.wl-exhead { align-items: flex-start; }
+.wl-exhead > b, .wl-exhead .wl-name { flex: 1 1 auto; min-width: 0; }
+.wl-exhead .wl-tools { flex-wrap: nowrap; flex: none; }
+.wl-exhead .wl-tools button { font-size: .8rem; padding: 8px 12px; min-height: 36px; }
+.wl-grid.head span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-tick { height: 44px; width: 100%; }
+@media (max-width: 360px) {
+  .wl-grid { grid-template-columns: 30px 1fr 60px 50px 42px; gap: 4px; }
+  .wl-grid.head { font-size: .62rem; letter-spacing: 0; }
+  .wl-exhead { flex-wrap: wrap; }
+  .wl-ex { padding: 12px; }
+}
+/* Nutrition: the English-only voice switch reads as one quiet line, not a bulleted paragraph. */
+#foodVoiceEn { align-items: flex-start; }
+#foodVoiceEn > span > .muted { display: block; font-size: .78rem; margin-top: 2px; }
