@@ -32,7 +32,7 @@
 
   <section id="cdMain" hidden>
     <nav class="cd-nav" id="cdNav" aria-label="Sections">
-      <a href="#cdAlerts">Alerts</a><a href="#cdToday">Today</a><a href="#cdWeek">This week</a><a href="#ccInboxCard">Messages</a><a href="#cdClients">Clients</a><a href="#cdBroadcast">Send</a><a href="#cdMenus">Menus</a><a href="#cdBoard">Leaderboard</a><a href="#cdSquad">Squad</a>
+      <a href="#cdAlerts">Alerts</a><a href="#cdToday">Today</a><a href="#cdWeek">This week</a><a href="#ccInboxCard">Messages</a><a href="#cdClients">Clients</a><a href="#cdBroadcast">Send</a><a href="#cdMenus">Menus</a><a href="#cdBoard">Leaderboard</a><a href="#cdSquad">Squad</a><a href="#cdPerfLab">Performance Lab</a>
     </nav>
     <section class="card stack" id="cdAlerts">
       <div class="card-head"><div><span class="eyebrow">Readiness, load, jumps, check-ins</span><h2 class="display h2">Alerts</h2></div><span class="cc-count" id="cdAlertsCount"></span></div>
@@ -139,6 +139,11 @@
         <button type="button" class="cta" id="sqAdd" style="margin-top:8px">Add to squad</button>
         <p class="muted small" style="margin:6px 0 0">Athletes don't need the app. Test them with the app's 3D Lab on a laptop signed in as you: pick them under "Squad athlete" and results save here.</p>
       </details>
+    </section>
+    <section class="card stack cd-squad" id="cdPerfLab">
+      <div class="card-head" style="margin:0"><div><span class="eyebrow">Performance Lab · coach review</span><h2 class="display h2">Club tests</h2></div><span class="muted small" id="pfCount"></span></div>
+      <p class="muted small" style="margin:0">Each test arrives with a draft written by the app from the report. Check it, edit lightly, then Approve &amp; send. Athletes see nothing until you do. Coaching and screening estimates from one camera, not a medical test.</p>
+      <div id="pfCoachRoot"></div>
     </section>
   </section>
 </main>

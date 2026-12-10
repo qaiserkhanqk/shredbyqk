@@ -102,6 +102,11 @@ Grouping is by file name, so a few files sit in a nearby group. Total: 261 files
 | `js/sportsbio.js` | 97 | Sports biomechanics screens from a phone camera (2D kinematics). Pure functions, unit tested. 1. Bowling action (cricket). Side-on clip: finds front-foot contact (FFC) and ball release, measures the front-knee angle at both and cl |
 | `js/sportscenes.js` | 117 | The sport directory: for each sport, the real situations an athlete meets, and what changes for training, food, fluid and salts in each. Evidence and its limits: docs/research/sport-directory-2026-11-30.md. Shared numbers come fro |
 | `js/squad.js` | 72 | Squad analytics for the coaching staff: every athlete's 3D Lab tests over time, squad comparisons and outliers. Pure, unit tested (tests/squad.test.mjs). Tests are { athlete_id, at, preset, cameras, summary } where summary = lab3d |
+| `js/perflab.js` | 330 | Performance Lab, coach first: server report → full coach report, automatic draft (findings, programme, retest date) from the rule table, consent gates (adult / parent for under-18s), Approve & send, athlete-only view, history, compare, squad overview, local fallback store. Pure; tests/perflab.test.mjs. |
+| `js/perflab-rules.js` | 150 | Rule table for the Performance Lab draft: finding → athlete line → corrective programme by sport. Data for QK to tune; docs/perflab-rules.md (each rule "[J] needs QK sign-off"). |
+| `js/perflab-ui.js` | 150 | Performance Lab, athlete screen (#perflab): consent, film and send; "Sent to your coach for review"; only approved findings, programme and progress. |
+| `js/perflab-cloud.js` | 60 | Performance Lab on Supabase (supabase/migrations/20261210_perflab.sql); athletes read perf_releases only. |
+| `js/coach-perflab.js` | 190 | Coach dashboard: Performance Lab review. Squad overview, full report with curves, the app's draft with light edits, Approve & send, history and compare. |
 
 ## Injury rehab (8 files, 2,417 lines)
 
