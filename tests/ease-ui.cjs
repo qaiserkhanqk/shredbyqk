@@ -10,7 +10,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
 
 (async () => {
   const b = await launch(), errs = [];
-  const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+  const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch {} });
   await c.route('https://shred.local/**', r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, decodeURIComponent(p));
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });

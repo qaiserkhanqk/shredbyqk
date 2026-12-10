@@ -168,3 +168,8 @@ body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh;
 .pf-x { position: relative; }
 .pf-x::after { content: ""; position: absolute; inset: -6px -4px; }
 @media (max-width: 360px) { .cd .b-row { gap: 6px; } .cd .b-row .ghost { font-size: .78rem; padding: 8px 10px; } }
+/* Jump row (round 2): 44 px chips, the one on screen filled, and every section lands below the sticky row. */
+.cd-nav a { min-height: 44px; }
+.cd-nav a[aria-current="true"] { background: var(--text); color: var(--ink); border-color: var(--text); }
+.cd-nav a[hidden] { display: none; }
+#cdMain section[id], #cdMain aside[id] { scroll-margin-top: 64px; }

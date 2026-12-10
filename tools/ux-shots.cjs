@@ -9,6 +9,30 @@ const DAY = 864e5;
 const FLAGS = { cycleTracking: true, phaseEducation: true, patternInsights: true, symptomForecast: true, quickSuggestions: true, sensorPrompts: true, comfortSuggestions: true };
 const SIZES = [['390', { width: 390, height: 844 }], ['320', { width: 320, height: 640 }]];
 
+
+// Optional contrast scan (CONTRAST=1): every visible text element against the colour behind it (solid backgrounds
+// composited up the tree; elements over a gradient or image are listed as "unsure"). WCAG AA: 4.5, or 3 for large text.
+const SCAN = () => {
+  const rgba = s => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [v[0], v[1], v[2], v[3] ?? 1]; };
+  const over = (top, bot) => { const a = top[3]; return [0, 1, 2].map(i => top[i] * a + bot[i] * (1 - a)).concat(1); };
+  const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const out = [];
+  for (const el of document.querySelectorAll('body *')) {
+    if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
+    if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+    let fg = rgba(cs.color), op = 1, unsure = false, stack = [];
+    for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); op *= +s.opacity; if (s.backgroundImage !== 'none' && !stack.length) unsure = true; const b = rgba(s.backgroundColor); if (b && b[3] > 0) { stack.push(b); if (b[3] >= 1) break; } }
+    let bg = [6, 7, 8, 1]; for (const b of stack.reverse()) bg = over(b, bg);
+    fg = over([fg[0], fg[1], fg[2], fg[3] * op], bg);
+    const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && +cs.fontWeight >= 700);
+    const k = ratio(fg, bg); if (k < (big ? 3 : 4.5)) out.push({ text: el.textContent.trim().slice(0, 40), cls: `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.classList.length ? '.' + [...el.classList].join('.') : ''}`, color: cs.color, ratio: +k.toFixed(2), unsure });
+  }
+  return out;
+};
+const CONTRAST = {};
 async function run(b, tag, viewport) {
   const dir = path.join(OUT, tag); fs.mkdirSync(dir, { recursive: true });
   const c = await b.newContext({ viewport, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
@@ -27,6 +51,7 @@ async function run(b, tag, viewport) {
       const h = await p.evaluate(() => document.scrollingElement.scrollHeight);
       await p.screenshot({ path: path.join(dir, name + '.png'), fullPage: full, clip: full && h > 5000 ? { x: 0, y: 0, width: viewport.width, height: 5000 } : undefined });
     } catch (e) { console.log(`  ${tag}/${name}: ${e.message.split('\n')[0]}`); }
+    if (process.env.CONTRAST && tag === '390') CONTRAST[name] = await p.evaluate(SCAN).catch(e => [{ error: e.message }]);
   };
   const go = id => p.evaluate(id => { const x = document.createElement('button'); x.dataset.go = id; x.hidden = true; document.body.appendChild(x); x.click(); x.remove(); }, id).then(() => wait(700));
   const tab = id => p.evaluate(id => document.querySelector(`.tabs [data-tab=${id}]`)?.click(), id).then(() => wait(600));
@@ -74,7 +99,7 @@ async function run(b, tag, viewport) {
   if (await click('#brainHome [data-bx=explain]')) await shot('03-home-why', { full: false });
   if (await click('#bxPrefsBtn')) await shot('24-what-the-brain-uses', { full: false });
   await closeSheets();
-  await tab('today'); if (await click('#brainHome [data-bx=report]')) await shot('04-monthly-report', { full: false });
+  await tab('today'); await p.evaluate(() => { const m = document.getElementById('homeMore'); if (m) m.open = true; }); if (await click('#brainHome [data-bx=report], #brainHomeMore [data-bx=report]')) await shot('04-monthly-report', { full: false });
   await closeSheets();
   await tab('train'); await shot('05-training'); await shot('05-training-top', { full: false });
   await p.evaluate(() => window.__shred.openWorkLog(window.__shred.dayItems().map(x => x[0]))); await wait(800); await shot('06-session'); await closeSheets();
@@ -108,4 +133,5 @@ async function run(b, tag, viewport) {
   const b = await launch();
   for (const [tag, vp] of SIZES) await run(b, tag, vp);
   await b.close();
+  if (process.env.CONTRAST) fs.writeFileSync(path.join(OUT, "contrast-390.json"), JSON.stringify(CONTRAST, null, 1));
 })().catch(e => { console.error(e); process.exit(1); });
