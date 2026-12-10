@@ -80,8 +80,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 
   // Search → sheet → log
   await p.fill('#foodSearch', 'karahi');
+  // Since fx-foods2 restaurant items ("Student Biryani · Chicken karahi") also contain chicken_karahi; pick the home-style dish
+  // exactly. Restaurant items have a fixed recipe, so they rightly have no "Who cooked it?" choice.
   check('search shows QK estimates (not "Desi model")', /QK estimate/.test(await p.textContent('#foodResults')) && !/Desi model/.test(await p.textContent('#foodResults')));
-  await p.click('#foodResults [data-ref*="chicken_karahi"]');
+  await p.click('#foodResults [data-ref*=\'"id":"chicken_karahi"\']');
   const home = await sheetKcal();
   await p.click('#foodSheet [data-key=style] [data-v=restaurant]');
   const rest = await sheetKcal();
@@ -94,10 +96,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('logged entry appears', /Chicken karahi/.test(await p.textContent('#foodLog')));
   { // UX sweep 2026-12-05: Back and Escape close the food sheet without saving.
     const n = (await rows()).length;
-    await p.fill('#foodSearch', 'karahi'); await p.click('#foodResults [data-ref*="chicken_karahi"]');
+    await p.fill('#foodSearch', 'karahi'); await p.click('#foodResults [data-ref*=\'"id":"chicken_karahi"\']');
     await p.click('#foodSheet [data-sheetback]'); await p.waitForTimeout(100);
     check('food sheet: Back closes it and saves nothing', await p.$eval('#foodSheet', e => e.hidden) && (await rows()).length === n);
-    await p.click('#foodResults [data-ref*="chicken_karahi"]'); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    await p.click('#foodResults [data-ref*=\'"id":"chicken_karahi"\']'); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
     check('food sheet: Escape closes it too', await p.$eval('#foodSheet', e => e.hidden));
     await p.click('#foodClear'); }
 
@@ -807,8 +809,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   { const th = await p.textContent('#chatThread');
     check('Muhammad on the phone gives the tag patterns and the week\'s note', /patterns, not causes/.test(th) && /On late-dinner days, your next-morning weight was usually/.test(th) && /This week was marked travelling, so the app kept your targets the same\. Your note: "Lahore for a wedding"/.test(th), th.slice(-300)); }
   await p.evaluate(() => { const S = window.__shred.S, o = window.__notesOld; S.food.dayTags = o.tags || {}; S.food.weights = o.w; if (o.note) S.food.adapt.note = o.note; else delete S.food.adapt.note; });
+  // Since fx-muhammad5k the offline knowledge base answers this one directly ("roti, daal, chawal aur chai sab fit hote
+  // hain..."); before it, the general warm reply ("Acha sawal hai") was the answer. Either is a real answer.
   await p.fill('#chatText', 'kitni roti kha sakta hoon?'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(1100);
-  check('other questions get a real, warm answer (no "preview" or "once connected")', /Acha sawal hai/.test(await p.textContent('#chatThread')) && !/\(Preview\)|once your coach is connected/i.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-200));
+  check('other questions get a real, warm answer (no "preview" or "once connected")', /Acha sawal hai|roti[^.]*fit hote hain/.test(await p.textContent('#chatThread')) && !/\(Preview\)|once your coach is connected/i.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-200));
   // Food is never logged from chat without a tap (QK, 2026-11-30: a misheard meal means wrong calories).
   const logBefore = await p.evaluate(() => window.__shred.S.food?.log?.length || 0);
   await p.fill('#chatText', 'maine 2 roti aur daal khayi'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
