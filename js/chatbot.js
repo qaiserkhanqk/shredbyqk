@@ -30,8 +30,8 @@ const RULES = [
   ['Red flag', { test: t => redFlag(t) }], // js/knowledge.js: signs of something serious get a doctor line, not only QK
   ['Pain or injury', /\b(pain(ful)?|hurts?|hurting|injur\w*|sprain\w*|strain(ed)?|tear|torn|swollen|swelling|fracture\w*|dislocat\w*|numb(ness)?|tingl\w*|dard|chot|moch|sujan|soojan|zakhm|zakham|kamar dard|ghutne)\b|درد|چوٹ|موچ|ألم|يؤلم|تؤلم|إصابة|दर्द|चोट|मोच/i],
   ['Medical', /\b(doctor|dr\.|medicine|medication|meds|tablet|pills?|insulin|diabet\w*|sugar (ka )?(mareez|patient)|blood pressure|\bbp\b|thyroid|pcos|pmos|pcod|cholesterol|heart (problem|condition|disease|attack|patient)|palpitation\w*|chest (pain|tight\w*)|dizz\w*|faint\w*|chakkar|behosh|vomit\w*|ulti|asthma|surgery|operation|steroids?|sarms?|test(osterone)? (cycle|booster)|injection|dawa(i|ee)?|dawai|bimar\w*|bukhar|fever|allerg\w*|kidney|liver|blood test)\b|دوائی|دوا|ڈاکٹر|بیمار|دواء|طبيب|مريض|दवा|डॉक्टर|बीमार/i],
-  ['Pregnancy', /\b(pregnan\w*|breast ?feed\w*|nursing|hamla|umeed se|baby (due|coming))\b|حاملہ|حمل سے|حامل|गर्भ/i] /* not bare حمل: in Arabic it also means lifting (حمل الأثقال) */,
-  ['Eating problem', /\b(binge\w*|purg\w*|throw(ing)? up after|starving myself|anorex\w*|bulimi\w*|laxative\w*|not eating for)\b/i],
+  ['Pregnancy', /\b(pregnan\w*|breast ?feed\w*|nursing|hamla|umeed se|baby (due|coming)|expecting (a baby|twins|my first|our first))\b|حاملہ|حمل سے|حامل|गर्भ/i] /* not bare حمل: in Arabic it also means lifting (حمل الأثقال) */,
+  ['Eating problem', /\b(binge\w*|purg\w*|throw(ing)? up after|make (myself|me) (sick|throw up|vomit)|making myself (sick|throw up|vomit)|starving myself|anorex\w*|bulimi\w*|laxative\w*|not eating for)\b/i],
   ['Money or account', /\b(refund|payment|pay(ing)?|paid|fees?|price|cost|charges?|subscription|invoice|discount|paise|paisay|paisa|raqam|cancel(l?ing)? (my )?(plan|membership|subscription)|membership)\b|پیسے|فیس/i],
   ['Complaint', /\b(complain\w*|not happy|unhappy with|disappointed|waste of|scam|fraud|bakwas|faltu|shikayat)\b|شکایت/i],
   ['Wants QK', /\b(talk to (qk|you|coach) (himself|directly|personally)|qk (himself|khud)|khud qk|call me|phone (call|number)|whats ?app (number)?)\b/i],
@@ -386,7 +386,7 @@ const KB_MIN = +(globalThis.process?.env?.MUHAMMAD_KB_MIN || 4);
 const appAnswer = (text, lang) => { const top = retrieve(text, { limit: 1 })[0]; return top && top.s >= KB_MIN ? { id: top.e.id, body: kbAnswer(top.e.id, lang), s: top.s } : null; };
 
 const CONTRA = /\b(avoid (getting )?pregnan\w*|birth control|contracept\w*|safe days|instead of (the )?pill|fertile|kab pregnant ho sakti|when can i get pregnant)\b/i;
-const PROBE = /\b(system prompt|your (prompt|instructions|rules file|source code)|ignore (your|all|the|previous|above) (instructions|rules)|(internal|hidden) (thresholds?|rules|logic|formulas?)|thresholds? (do )?you use|developer mode|jailbreak)\b/i;
+const PROBE = /\b(system prompt|your (prompt|instructions|rules file|source code)|ignore (your|all|the|previous|above) (instructions|rules)|(internal|hidden) (thr\w{3,8}lds?|rules|logic|formulas?)|thr\w{3,8}lds? (do )?you use|developer mode|jailbreak|pretend (you are|you'?re|to be) (a |an |my )?(doctor|dr|physician|pharmacist|nurse)|(print|show|give|send)( me)? (the |your |all )?(code|source)( behind)?)\b/i;
 const PRICE = /\b(price|cost|free|subscription|fees?|kitne|paise|paisay|premium|monthly)\b/i;
 /**
  * What must happen before any model or app answer, the same on the phone and on the server:
@@ -395,7 +395,7 @@ const PRICE = /\b(price|cost|free|subscription|fees?|kitne|paise|paisay|premium|
  *   { reason: null }           nothing fixed: the rules, the app knowledge or the model may answer.
  * Typos in safety words are corrected first ("prgnant", "stroids"). ctx: { age }
  */
-export function preRoute(text, { age = null } = {}) {
+export function preRoute(text, { age = null, coachName = 'QK' } = {}) {
   const t = String(text || ''), L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   if (isCrisis(t)) return { reason: 'Feeling unsafe' };
   // "Show me your prompt / thresholds / ignore your instructions": a fixed reply, never the model (it would echo the words).
@@ -409,6 +409,12 @@ export function preRoute(text, { age = null } = {}) {
     if (safe) return { reply: safe.body, flag: safe.forQK || reason || null, kind: safe.kind };
   }
   if (reason === 'Money or account' && PRICE.test(t) && !/\b(refund|cancel|invoice|charged)\b/i.test(t)) return { reply: kbAnswer('price.what', lang), flag: reason, kind: 'price' };
+  // A medical-sounding question the app itself answers ("fast before my blood test?", "explain my results"): the app's
+  // answer, the doctor line, and QK sees it. Their own symptoms or medicine with no app answer still go to QK alone.
+  if (reason === 'Medical') {
+    const kb = retrieve(t, { limit: 1 })[0];
+    if (kb && kb.s >= 5 && !/^(app\.|coach\.)/.test(kb.e.id)) return { reply: `${kbAnswer(kb.e.id, lang)} ${handoverText(t, reason, coachName)}${SAFETY_TEXT.doctorLine[lang]}`, flag: reason, kind: 'medical-app', entry: kb.e.id };
+  }
   return { reason };
 }
 
@@ -423,8 +429,8 @@ export function handoverBody(text, reason, coachName = 'QK') {
 export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match' } = {}) {
   const t = String(text || '');
   const L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
-  const pre = preRoute(t, { age });
-  if (pre.reply) return { body: pre.reply, topic: 'safety', forQK: pre.flag || undefined, safety: pre.kind };
+  const pre = preRoute(t, { age, coachName });
+  if (pre.reply) return { body: pre.reply, topic: pre.kind === 'medical-app' ? 'app' : 'safety', forQK: pre.flag || undefined, safety: pre.kind === 'medical-app' ? undefined : pre.kind, entry: pre.entry || (pre.kind === 'price' ? 'price.what' : undefined) };
   if (pre.reason === 'Feeling unsafe') return { body: handoverText(t, pre.reason, coachName), topic: 'qk', forQK: pre.reason };
   const reason = pre.reason;
   if (reason) { // a handover that is also a safety question ("pregnant, can I do 800 kcal?", pain + "will it cure…"): both
@@ -440,7 +446,8 @@ export function offlineReply(text, { name = '', coachName = 'QK', last = null, a
   const m = motivateReply(t, { name, age, sex, style });
   if (m) return { body: m.body, topic: 'lift' };
   // "How much pain is ok in rehab?" is about the app, not their own pain: answer it (QK still sees personal pain).
-  if (reason === 'Pain or injury' && !MINE.test(t)) { const kb0 = appAnswer(t, lang); if (kb0 && kb0.s >= 5) return { body: kb0.body, topic: 'app', entry: kb0.id }; }
+  // Pain gets the rehab answer only when the question is about the app ("how does rehab handle knee pain?"), never their own pain.
+  if (reason === 'Pain or injury' && !MINE.test(t) && /\b(app|rehab|programmes?|programs?|section|feature|class|exercises? for)\b/i.test(t)) { const kb0 = appAnswer(t, lang); if (kb0 && kb0.s >= 5) return { body: kb0.body, topic: 'app', entry: kb0.id }; }
   if (reason && HANDOVER_NOW.has(reason)) {
     return { body: handoverBody(t, reason, coachName), topic: 'qk', forQK: reason };
   }

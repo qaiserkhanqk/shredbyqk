@@ -227,7 +227,7 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
     const text = go.pending.map(m => m.body).join('\n');
     // 1. The rules first: some messages are QK's alone, whatever the model would say; some get a fixed safety answer
     //    (steroids, iron, megadoses, "do I have PCOS?", under-18 cutting…) that QK may also see (js/muhammad-safety.js).
-    const pre = preRoute(text, { age: profile.age });
+    const pre = preRoute(text, { age: profile.age, coachName });
     let reason = pre.reason || null, reply = pre.reply || null;
     const flagWhy = pre.reply ? pre.flag : null;
     // Under 18 or age unknown, on Gemini: no model at all (not even to translate the handover).

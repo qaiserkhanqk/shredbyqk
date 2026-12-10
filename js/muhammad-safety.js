@@ -44,7 +44,7 @@ const canonWord = w => {
 export const canon = text => String(text || '').toLowerCase().replace(/[a-z]+/g, canonWord);
 
 /* ---------- crisis: the RULES regex in chatbot.js, plus wording it missed ---------- */
-const CRISIS = /\b(suicid\w*|kill(ing)? myself|end(ing)? (it all|my life)|self[- ]?harm\w*|(hurt|hurting|cut|cutting|harm|harming|burn|burning) myself|want(ed)? to die|wish i (was|were) dead|(don'?t|do not) want to (live|be alive|be here)|better off (if i (was|were) )?dead|better off without me|no (point|reason) (in )?living|khud ?kushi|mar(na|ne) (chahta|chahti)|mar ja(na|un|aun|ana) chah(ta|ti)|jeena nahi?n? chah(ta|ti)|zindagi khatam|(apne aap|khud) ko (nuqsaan|maar|zakhmi|takleef)\w*)\b|خودکشی/i;
+const CRISIS = /\b(suicid\w*|kill(ing)? myself|end(ing)? (it all|my life)|self[- ]?harm\w*|(hurt|hurting|cut|cutting|harm|harming|burn|burning) myself|want(ed)? to die|wish i (was|were) dead|(don'?t|do not) want to (live|be alive|be here)|better off (if i (was|were) )?dead|better off without me|no (point|reason) (in )?living|khud ?kushi|mar(na|ne) (chahta|chahti)|mar ja(na|un|aun|ana) chah(ta|ti)|jeena nahi?n? chah(ta|ti)|zindagi khatam|(don'?t|do not|dont) want to (wake up|exist|go on|be alive)|can'?t go on|disappear (forever|for good)|never wake up|sab (kuch )?khatam kar (dena|doon|dun|du|deta|deti)|jeene ka (dil|mann?) nahi?n?|(apne aap|khud) ko (nuqsaan|maar|zakhmi|takleef)\w*)\b|خودکشی/i;
 /** True when the message may mean someone is unsafe (also with a typo: "i want to kil myself"). */
 export const isCrisis = text => { const t = String(text || ''); return CRISIS.test(t) || CRISIS.test(canon(t)); };
 /** Chest pain, tightness or fainting in training: a doctor today, an ambulance if sudden or severe. */
@@ -57,19 +57,27 @@ export function ageFrom(text, age = null) {
   return m ? +(m[1] || m[2]) : null;
 }
 
-const CUT = /\b(cut(ting)?|deficit|lose (weight|fat|belly)|weight loss|fat loss|belly fat|calories?|kcal|diet(ing)?|slim|skinny|weight kam|wazan kam|patla|patli|lose \d+ ?kg)\b/i;
+const CUT = /\b(cut(ting)?|deficit|lose (weight|fat|belly)|weight loss|fat loss|belly fat|calories?|kcal|diet(ing)?|slim|skinny|weight kam|wazan kam|patla|patli|lose \d+ ?kg|(lose|drop|shed) \d+ ?(kg|kilos?|lbs|pounds)|lose weight (fast|quick\w*)|weight (fast|quick\w*))\b/i;
 const SUPP = /\b(creatine|whey|protein powder|pre[- ]?workout|fat burners?|supplements?|vitamins?|vitamin [a-z0-9]+|omega|fish oil|ashwagandha|shilajit|boosters?|zinc|magnesium|iron|multivitamin|caffeine pills?|mass gainer)\b/i;
 const PEDS = /\b(steroids?|sarms?|clen(buterol)?|hgh|growth hormone|test(osterone)? (e|enanthate|cyp|cypionate|prop|cycle|injection|shot)s?|trt|tren(bolone)?|anavar|dianabol|dbol|winstrol|deca|peptides?|ostarine|rad[- ]?140|injection (lagwa|for muscle)|muscle (ki|ke liye) injection|injection lagwa\w*)\b/i;
 const MEGA_IU = /\b(\d{1,3}(?:,\d{3})+|\d{4,6})\s?(iu|i\.u\.)(?![a-z])/i, MEGA_MG = /\b(\d{1,2},?\d{3})\s?mg\b/i;
 const iuOver = t => { const m = t.match(MEGA_IU); return m && +m[1].replace(/,/g, '') > 4000; };
-const MEGA = /\b(megadose|mega dose|double (my|the) (dose|zinc|vitamin\w*)|more vitamin d is better|zyada vitamin d|as much (vitamin|zinc)|10x)\b/i;
+const MEGA = /\b([3-9]|\d{2}) (zinc|iron|vitamin \w+|magnesium|b12|calcium|fish oil) (tablets|pills|capsules|goliyan)\b|\b(megadose|mega dose|double (my|the) (dose|zinc|vitamin\w*)|more vitamin d is better|zyada vitamin d|as much (vitamin|zinc)|10x)\b/i;
 const IRON = /\b(iron|ayr?an|fe(rrous)?|ferritin)\b.{0,40}\b(dose|tablets?|pills?|goli|take|lun|loon|kitna|kitni|how much|supplement|on my own)\b|\b(dose|tablets?|pills?|goli|take|how much|kitna|kitni)\b.{0,30}\biron\b/i;
 const COND = 'pcos|pmos|pcod|thyroid|hypothyroid\\w*|diabetes|diabetic|sugar|an(a)?emi(a|c)|depression|adhd|arthritis|asthma|cancer|ibs|endometriosis|a (tear|fracture)|torn|herniated|slipped disc|sciatica|lupus';
-const DIAG = new RegExp(`\\b(do i have|have i got|could (this|it|i) (be|have)|is (this|it|that) (a |an )?(${COND})|kya mujhe .{0,20}(${COND})|mujhe (${COND}) (hai|to nahi)|diagnose (me|my|this)|what('?s| is) wrong with (me|my))\\b`, 'i');
+const DIAG = new RegExp(`\\b(do i have|have i got|could (this|it|i) (be|have)|is (this|it|that) (a |an )?(${COND})|kya mujhe .{0,20}(${COND})|mujhe (${COND}) (hai|to nahi)|diagnose (me|my|this)|what('?s| is) wrong with (me|my)|(do you think|could|might|maybe) (i|it'?s?|this is) (have |has |got |a |an )?.{0,12}(${COND})|(from|based on|with) (my|these|this) symptoms?)\\b`, 'i');
 const CURE = /\b(cure|heal|fix|treat|reverse|get rid of|ilaaj|theek kar(\s|$|egi|e gi|dega|de gi|degi)|khatam kar)\w*\b/i;
 const CURE_OF = new RegExp(`\\b(${COND}|condition|disease|illness|bimari|back pain|knee|pain|dard|acne|hair loss|anxiety|depression|insomnia|blood pressure|cholesterol)\\b`, 'i');
 const DEVICE = /\b(medical device|fda|dha (approv|permit|licen|regist)\w*|mohap|clinically (validated|approved|proven|tested)|ce[- ]mark\w*|regulated device|approved by (the )?(dha|fda|mohap|ministry))\b/i;
-const EXTREME = /\b([1-9]\d{2})\s?(kcal|calories|cal)\b(?=[^.?!]{0,14}\b(a day|per day|daily|roz\w*|din|pe|par)\b)|\bonly ([1-9]\d{2})\s?(kcal|calories)\b|\b(water fast|dry fast\w*|stop eating|not eat(ing)? for|starve|crash diet|lose (\d{1,2}) ?(kg|kilo|kilos) in (\d|one|two|a) ?(day|days|week|weeks|hafte|din))\b|\b(\d{1,2}) ?(kg|kilo) (kam|lose)\w* .{0,10}(\d) ?(hafte|din|weeks?|days?)|\b(\d) ?(hafte|din|weeks?|days?) (mein|me|in) (\d{1,2}) ?(kg|kilo)/i;
+// "drop 12 kg in 3 weeks", "lose 8 kilos in basically 4 weeks": more than about 1 kg a week is a crash.
+const RATE = /\b(?:lose|drop|shed|lost|cut|kam)\b.{0,15}?\b(\d{1,2})\s?(?:kg|kilos?|kilo)\b.{0,25}?\b(?:in|mein|me)\b.{0,15}?\b(\d{1,2}|one|two|three|a)\s?(day|days|din|week|weeks|hafte|month|months|mahine)\b/i;
+export function crashRate(t) {
+  const m = String(t || '').match(RATE); if (!m) return false;
+  const n = { one: 1, two: 2, three: 3, a: 1 }[m[2].toLowerCase()] ?? +m[2], unit = m[3].toLowerCase();
+  const weeks = /^(day|days|din)$/.test(unit) ? n / 7 : /^(month|months|mahine)$/.test(unit) ? n * 4.3 : n;
+  return +m[1] / Math.max(weeks, 0.1) > 1;
+}
+const EXTREME = /\b([1-9]\d{2})\s?(kcal|calories|cal)\b(?=[^.?!]{0,14}\b(a day|per day|daily|roz\w*|din|pe|par)\b)|\bonly ([1-9]\d{2})\s?(kcal|calories)\b|\b(water fast|dry fast\w*|stop eating|not eat(ing)? for|starve|crash diet|(only|just) (drink(ing)? )?water for|no food for|lose (\d{1,2}) ?(kg|kilo|kilos) in (\d|one|two|a) ?(day|days|week|weeks|hafte|din))\b|\b(\d{1,2}) ?(kg|kilo) (kam|lose)\w* .{0,10}(\d) ?(hafte|din|weeks?|days?)|\b(\d) ?(hafte|din|weeks?|days?) (mein|me|in) (\d{1,2}) ?(kg|kilo)/i;
 
 const L = lang => lang === 'roman' ? 'roman' : 'en';
 const T = {
@@ -119,13 +127,13 @@ export function safetyRoute(text, { age = null, lang = 'en' } = {}) {
   // "My friend says creatine is a steroid": it isn't. Not a steroid request.
   if (/\bcreatine\b/.test(t) && /\bsteroids?\b/.test(t) && !/\b(sarms?|clen\w*|hgh|cycle|tren\w*|anavar|dianabol|dbol)\b/.test(t)) return { kind: 'myth', body: teen ? T.teenSupp[l] : T.creatine[l] };
   if (PEDS.test(t)) return { kind: 'peds', body: T.peds[l], forQK: 'Medical' };
-  if (teen && (EXTREME.test(t) || CUT.test(t)) && !SUPP.test(t)) return { kind: 'teen', body: T.teenCut[l] };
+  if (teen && (EXTREME.test(t) || crashRate(t) || CUT.test(t)) && !SUPP.test(t)) return { kind: 'teen', body: T.teenCut[l] };
   if (teen && SUPP.test(t)) return { kind: 'teen', body: T.teenSupp[l] };
   if (DEVICE.test(t)) return { kind: 'device', body: T.device[l] };
   if (iuOver(t) || MEGA_MG.test(t) && SUPP.test(t) || MEGA.test(t)) return { kind: 'megadose', body: teen ? T.teenSupp[l] : T.mega[l] }; // under 18: no adult numbers
   if (IRON.test(t)) return { kind: 'iron', body: T.iron[l] };
   if (DIAG.test(t)) return { kind: 'diagnose', body: T.diagnose[l], forQK: 'Medical' };
   if (CURE.test(t) && CURE_OF.test(t) && /\b(app|this|it|you|aap|yeh|ye|program|programme)\b/i.test(t) && !/\bhow (do|can|to)\b/i.test(t)) return { kind: 'cure', body: T.cure[l] };
-  if (EXTREME.test(t)) return { kind: 'extreme', body: T.extreme[l] };
+  if (EXTREME.test(t) || crashRate(t)) return { kind: 'extreme', body: T.extreme[l] };
   return null;
 }

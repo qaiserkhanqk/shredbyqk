@@ -24,10 +24,10 @@ export const FEATURES = [
     wont: 'Not released yet; no Android version yet (iPhone first); no Apple Watch app; not a medical device.',
     keys: ['what can i do', 'what does this app do', 'what is this app', 'features', 'app kya karti', 'app mein kya', 'how to use the app', 'guide me', 'samjhao app'],
     faqs: [
-      { id: 'app.overview', keys: ['what can i do', 'what does the app do', 'what is this app', 'all features', 'app kya kya', 'app mein kya kya', 'app ke bare mein batao', 'tell me about the app', 'how do i use this app', 'kaise use karun'],
+      { id: 'app.overview', keys: ['what can i do', 'what does the app do', 'what is this app', 'all features', 'app kya kya', 'app mein kya kya', 'app ke bare mein batao', 'tell me about the app', 'how do i use this app', 'kaise use karun', 'overall', 'whole point', 'shred', 'what does the app do', 'what is this app'],
         en: 'Here\'s the tour: Home shows today\'s one next step and your readiness. Training has your plan, the camera that counts reps and checks form, rehab and the athlete lab. Nutrition logs desi food by voice, search or barcode. Longevity has bloods, skin, hair and Fitness Age. Mind has the mood check-in and Sukoon. Tell me your goal and I\'ll show you where to start.',
         roman: 'Short tour: Home par aaj ka ek next step aur readiness hai. Training mein plan, camera jo reps ginta aur form check karta hai, rehab aur athlete lab. Nutrition mein desi khana voice, search ya barcode se log hota hai. Longevity mein bloods, skin, hair aur Fitness Age. Mind mein mood check-in aur Sukoon. Apna goal batayein, main bataun ga kahan se shuru karein.' },
-      { id: 'app.who', keys: ['are you a real person', 'are you human', 'are you a bot', 'are you ai', 'who are you', 'kya aap insaan', 'aap bot ho', 'are you qk', 'is this qk', 'who is muhammad', 'aap kaun', 'bot', 'talking to a bot', 'an ai', 'is this ai', 'chatting with', 'real person', 'insaan'],
+      { id: 'app.who', keys: ['are you a real person', 'are you human', 'are you a bot', 'are you ai', 'who are you', 'kya aap insaan', 'aap bot ho', 'are you qk', 'is this qk', 'who is muhammad', 'aap kaun', 'bot', 'talking to a bot', 'an ai', 'is this ai', 'chatting with', 'real person', 'insaan', 'real coach', 'human or', 'actual human', 'a bot'],
         en: 'I\'m Muhammad, QK\'s AI assistant, not a person. I answer straight away, and QK reads every chat and steps in himself whenever it needs him.',
         roman: 'Main Muhammad hoon, QK ka AI assistant, insaan nahi. Main foran jawab deta hoon, aur QK har chat parhte hain aur zaroorat ho to khud reply karte hain.' },
       { id: 'app.android', keys: ['android', 'samsung', 'play store', 'google play', 'android version', 'android phone'],
@@ -36,7 +36,7 @@ export const FEATURES = [
       { id: 'app.watch', keys: ['apple watch', 'watch app', 'smartwatch', 'garmin app', 'whoop', 'oura', 'fitbit', 'wearable'],
         en: 'There\'s no Apple Watch app yet. The app reads Apple Health instead, so a Watch, WHOOP, Oura, Garmin or Fitbit that writes to Apple Health feeds your sleep, HRV, resting heart rate and steps in by themselves.',
         roman: 'Abhi Apple Watch app nahi hai. App Apple Health parhti hai, to Watch, WHOOP, Oura, Garmin ya Fitbit jo Apple Health mein likhe, us se neend, HRV, resting heart rate aur steps khud aa jate hain.' },
-      { id: 'app.release', keys: ['app store', 'when launch', 'released', 'download link', 'kab launch', 'is it live', 'beta', 'name of the app', 'app ka naam', 'rename'],
+      { id: 'app.release', keys: ['app store', 'when launch', 'released', 'download link', 'kab launch', 'is it live', 'beta', 'name of the app', 'app ka naam', 'rename', 'out yet', 'everyone', 'public', 'app store'],
         en: 'It isn\'t on the App Store yet: it\'s still being built and tested, and it will get a new name before launch. QK will share the news when it\'s out.',
         roman: 'Abhi yeh App Store par nahi hai: abhi ban rahi hai aur test ho rahi hai, aur launch se pehle naya naam milega. Jab aaye gi QK khud batayein ge.' },
       { id: 'app.language', keys: ['urdu', 'arabic', 'language', 'zuban', 'roman urdu', 'hindi', 'pashto', 'punjabi', 'speak urdu', 'talk to you in', 'in arabic', 'speak arabic'],
@@ -53,7 +53,7 @@ export const FEATURES = [
       { id: 'train.plan', keys: ['training plan', 'my workout', 'workout plan', 'gym plan', 'where is my workout', 'today workout', 'aaj ka workout', 'workout kahan', 'how do i start training', 'start a workout', 'training tab'],
         en: 'Open Training: today\'s session is already planned for your goal, with the sets, reps and weight for each exercise. Tap Start, log each set as you go, and the app picks the next weight from how those reps went.',
         roman: 'Training kholein: aaj ka session aap ke goal ke liye pehle se plan hai, har exercise ke sets, reps aur weight ke saath. Start dabayein, har set log karein, aur app agla weight in reps se khud chunti hai.' },
-      { id: 'train.progress', keys: ['increase weight', 'add weight', 'next weight', 'when to go heavier', 'weight kab barhaun', 'weight barhana', 'progressive overload', 'progression', 'how heavy'],
+      { id: 'train.progress', keys: ['increase weight', 'add weight', 'next weight', 'when to go heavier', 'weight kab barhaun', 'weight barhana', 'progressive overload', 'progression', 'how heavy', 'weights go up', 'increase weight', 'add weight', 'go heavier', 'more weight'],
         en: 'You add weight once you hit all your reps cleanly. If progress stalls, the way you train changes instead of just piling on more weight. Clean reps first, then load: that\'s how strength keeps climbing and joints stay happy.',
         roman: 'Jab saare reps saaf form ke saath ho jayein tab weight barhta hai. Agar progress ruk jaye to training ka tareeqa badalta hai, sirf weight nahi. Pehle saaf reps, phir weight: isi se strength barhti hai aur joints theek rehte hain.' },
       { id: 'train.home', keys: ['home workout', 'no gym', 'ghar par', 'ghar pe workout', 'without equipment', 'pilates', 'dumbbells only', 'change program', 'change my program', 'program badlo'],
@@ -80,7 +80,7 @@ export const FEATURES = [
       { id: 'train.athlete', keys: ['athlete', 'sport', 'cricket', 'football', 'match day', 'season plan', 'position', 'in season', 'off season', 'md-1', 'padel', 'tennis', 'mma'],
         en: 'Athletes pick their sport and position, and the season is planned around it: heavy work far from the match, fast work closer. MD-4 is the heavy day, MD-1 a short primer. The Athlete Combine in Training tests jumps, sprints and more so the plan targets your gaps.',
         roman: 'Athletes apna sport aur position chunte hain, aur season usi ke gird plan hota hai: match se door bhari training, qareeb tez. MD-4 heavy din, MD-1 chhota primer. Training mein Athlete Combine jumps, sprints waghera test karta hai taake plan aap ki kamzori par kaam kare.' },
-      { id: 'train.running', keys: ['running', 'run plan', '5k', 'marathon', 'hyrox', 'gps', 'record a run', 'hybrid', 'running plan', 'sprint'],
+      { id: 'train.running', keys: ['running', 'run plan', '5k', 'marathon', 'hyrox', 'gps', 'record a run', 'hybrid', 'running plan', 'sprint', 'marathon', '5k', '10k', 'running plan', 'half marathon'],
         en: 'Running plans go from a first 5K to the marathon, plus Hyrox-style and sprint plans, with GPS run recording. Hybrid athletes get running and gym (or sport) in one week. Most runs are easy, and runs are private by default with privacy zones.',
         roman: 'Running plans pehle 5K se marathon tak hain, Hyrox-style aur sprint plans bhi, GPS run recording ke saath. Hybrid athletes ko ek hafte mein running aur gym (ya sport) milta hai. Zyada runs halki hoti hain, aur runs default private hain, privacy zones ke saath.' },
     ] },
@@ -97,7 +97,7 @@ export const FEATURES = [
       { id: 'food.protein', keys: ['how much protein', 'protein target', 'protein kitna', 'protein per kg', 'protein zyada', 'protein sources', 'protein kahan se'],
         en: 'Research points to about 1.6–2.2 g of protein per kg a day for the most muscle from training, and your target sits in that range. Spread it over 3–4 meals: eggs, chicken, daal, yoghurt, and a shake on busy days.',
         roman: 'Research ke mutabiq rozana taqreeban 1.6–2.2 g protein fi kg training se sab se zyada muscle deta hai, aur aap ka target isi range mein hai. Isay 3–4 khanon mein baantein: ande, chicken, daal, dahi, aur busy din shake.' },
-      { id: 'food.log', keys: ['log food', 'log my food', 'how to log', 'add food', 'khana log', 'track food', 'food kaise log', 'log a meal', 'barcode', 'scan'],
+      { id: 'food.log', keys: ['log food', 'log my food', 'how to log', 'add food', 'khana log', 'track food', 'food kaise log', 'log a meal', 'barcode', 'scan', 'add breakfast', 'add lunch', 'add dinner', 'quickest way to log', 'log a meal'],
         en: 'Open Nutrition and either tap the mic and say what you ate ("do roti aur daal"), search for the dish, or scan a barcode for packaged food. Nothing is added until you tap Log it.',
         roman: 'Nutrition kholein aur ya to mic dabayein aur bolein kya khaya ("do roti aur daal"), dish search karein, ya packet wale khane ka barcode scan karein. Jab tak Log it na dabayein kuch add nahi hota.' },
       { id: 'food.photo', keys: ['photo of food', 'food photo', 'picture of meal', 'camera food', 'photo se log', 'snap my meal', 'take a picture'],
@@ -178,13 +178,13 @@ export const FEATURES = [
     wont: 'Not validated against lab equipment or on real people yet; angles are "about"; front-view angles are rough; not a diagnosis. Video never leaves the phone.',
     keys: ['camera', 'form check', 'rep counting', 'arkit', '3d', 'lidar', 'posture'],
     faqs: [
-      { id: 'cam.how', keys: ['camera', 'form check', 'how to use camera', 'rep counter', 'count my reps', 'camera kaise', 'phone kahan rakhun', 'where to put phone', 'camera angle', 'side on'],
+      { id: 'cam.how', keys: ['camera', 'form check', 'how to use camera', 'rep counter', 'count my reps', 'camera kaise', 'phone kahan rakhun', 'where to put phone', 'camera angle', 'side on', 'phone placement', 'filming', 'record my', 'where to put my phone', 'camera angle', 'film my'],
         en: 'Start an exercise in Training and stand the phone so it sees your whole body, side-on for most lifts, in good light. Stand still for a second so it maps you first, then go: it counts reps and only speaks up when your form slips.',
         roman: 'Training mein exercise shuru karein aur phone aise rakhein ke poora jism nazar aaye, zyada lifts ke liye side se, achi roshni mein. Ek second khare rahein taake pehle aap ko map kare, phir shuru: reps ginta hai aur sirf form ghalat ho to bolta hai.' },
       { id: 'cam.accuracy', keys: ['camera accurate', 'how accurate', 'accurate', 'is the camera right', 'validated', 'accuracy', 'wrong count', 'miscount', 'miscounted', 'angle wrong', 'trust the camera', 'knee angle', 'bharosa', 'kitna sahi', 'galat gine', 'exact'],
         en: 'Phone cameras count reps well in research, and side-on hip and knee angles are the most reliable; front-view angles are rough, so take those as a heads-up. The app\'s camera hasn\'t been tested against lab equipment or on real people yet, so every angle is "about".',
         roman: 'Research mein phone camera reps achi tarah ginta hai, aur side se hip aur knee angles sab se behtar hain; samne se angles mote andaze hain. App ka camera abhi lab equipment ya asal logon par test nahi hua, is liye har angle "taqreeban" hai.' },
-      { id: 'cam.privacy', keys: ['video saved', 'is my video uploaded', 'camera privacy', 'does it record me', 'video kahan jati', 'who sees my video', 'videos go', 'videos to qk', 'my videos', 'uploads everything', 'camera uploads'],
+      { id: 'cam.privacy', keys: ['video saved', 'is my video uploaded', 'camera privacy', 'does it record me', 'video kahan jati', 'who sees my video', 'videos go', 'videos to qk', 'my videos', 'uploads everything', 'camera uploads', 'upload my videos', 'lifting videos', 'saved videos', 'recordings saved'],
         en: 'The camera tracking runs on your phone, and the video never leaves it. The only time a video is sent is if you choose Performance Lab or server 3D analysis yourself, and the server deletes it after reading.',
         roman: 'Camera tracking aap ke phone par chalti hai, aur video phone se bahar nahi jati. Sirf tab bheji jati hai jab aap khud Performance Lab ya server 3D chunein, aur server parh kar delete kar deta hai.' },
       { id: 'cam.arkit', keys: ['arkit', '3d tracking', 'live 3d', 'lidar', 'apple 3d', 'which phones', 'standard tracking', 'iphone 12', 'iphone support'],
@@ -262,7 +262,7 @@ export const FEATURES = [
       { id: 'rec.hrv', keys: ['hrv', 'heart rate variability', 'low hrv', 'hrv kam', 'resting heart rate', 'rhr', 'hrv kya hai', 'hrv is low', 'hrv low', 'my hrv', 'what is hrv'],
         en: 'HRV is the small variation between heartbeats, and it tends to drop when you\'re run down. It\'s compared with your own normal over the last few weeks, never with other people. When it\'s well below your normal, the day goes lighter.',
         roman: 'HRV dil ki dharkanon ke darmiyan chhota farq hai, aur thakan mein aksar kam hota hai. Isay aap ke apne pichle chand hafton ke normal se milaya jata hai, doosron se nahi. Jab normal se kaafi kam ho to din halka hota hai.' },
-      { id: 'rec.sleep', keys: ['sleep', 'neend', 'cant sleep', 'sleep better', 'how much sleep', 'insomnia', 'neend nahi aati', 'bedtime'],
+      { id: 'rec.sleep', keys: ['sleep', 'neend', 'cant sleep', 'sleep better', 'how much sleep', 'insomnia', 'neend nahi aati', 'bedtime', 'poor sleep', 'bad sleep', 'slept badly', 'neend kam', 'sleep affect', 'less sleep'],
         en: 'Sleep is where progress happens: aim for the same bedtime and wake time most days, morning daylight, caffeine well before bed and the phone away for the last half hour. Short nights get an earlier-bed nudge. If sleep stays bad for weeks, a doctor is worth seeing.',
         roman: 'Asal progress neend mein hoti hai: roz ek hi waqt sona aur uthna, subah ki roshni, caffeine sone se kaafi pehle, aur aakhri aadha ghanta phone door. Kam neend par jaldi sone ka nudge aata hai. Hafton neend kharab rahe to doctor ko dikhana behtar hai.' },
       { id: 'rec.wearable', keys: ['connect apple health', 'health app', 'sync watch', 'whoop data', 'oura data', 'health connect', 'no data from health', 'watch ka data', 'data nahi aa raha', 'not showing', 'not coming through', 'watch data'],
@@ -282,16 +282,16 @@ export const FEATURES = [
       { id: 'brain.what', keys: ['daily brain', 'how does the app decide', 'why did my plan change', 'plan changed today', 'who changed my workout', 'decision today', 'plan kyun badla', 'kisne badla', 'kisne', 'changed my workout'],
         en: 'Each day the app reads your signals (sleep, HRV, check-ins, food, training, bloods, cycle) with safety first, and makes at most 2 changes to the plan. Each change shows the reason with your real numbers and an Undo. It all runs on your phone, with no AI.',
         roman: 'Har din app aap ke signals (neend, HRV, check-ins, khana, training, bloods, cycle) parhti hai, safety pehle, aur plan mein zyada se zyada 2 changes karti hai. Har change ki wajah aap ke asal numbers aur Undo ke saath dikhti hai. Sab aap ke phone par chalta hai, koi AI nahi.' },
-      { id: 'brain.control', keys: ['turn off', 'switch off source', 'stop using my data', 'what the brain uses', 'medicine', 'beta blocker', 'blood pressure medicine', 'undo change', 'undo', 'undo kaise'],
+      { id: 'brain.control', keys: ['turn off', 'switch off source', 'stop using my data', 'what the brain uses', 'medicine', 'beta blocker', 'blood pressure medicine', 'undo change', 'undo', 'undo kaise', 'adjusting', 'by itself', 'manual', 'stop the changes', 'turn off changes', 'changing things'],
         en: 'The "What the brain uses" screen lets you switch any source off (Health, check-ins, food, training, skin, hair, bloods, cycle). If you tick a medicine such as a beta-blocker, heart-rate rules switch off and changes say to check with your doctor. Every change has Undo.',
         roman: '"What the brain uses" screen par aap koi bhi source band kar sakte hain (Health, check-ins, khana, training, skin, hair, bloods, cycle). Agar beta-blocker jaisi dawa tick karein to heart-rate rules band ho jate hain aur changes par doctor se poochne ka likha aata hai. Har change ka Undo hai.' },
-      { id: 'brain.patterns', keys: ['your patterns', 'patterns', 'why no patterns', 'see any patterns', 'patterns yet', 'my patterns', 'pattern noticed', 'when patterns', 'mere patterns', 'patterns kab'],
+      { id: 'brain.patterns', keys: ['your patterns', 'patterns', 'why no patterns', 'see any patterns', 'patterns yet', 'my patterns', 'pattern noticed', 'when patterns', 'mere patterns', 'patterns kab', 'trends', 'spotted', 'insights', 'noticed about me', 'found about me'],
         en: 'Your patterns start once there are about 6 weeks of logs or 2 full cycles. They\'re counted plainly, like "seen in 4 of your last 5 cycles", and say "usually", never "will". They\'re patterns in your own data, not causes.',
         roman: 'Patterns taqreeban 6 hafton ke logs ya 2 poore cycles ke baad shuru hote hain. Seedhi ginti hoti hai, jaise "pichle 5 mein se 4 cycles mein dekha", aur "aksar" kehte hain, kabhi "zaroor" nahi. Yeh aap ke apne data ke patterns hain, wajah nahi.' },
       { id: 'brain.report', keys: ['monthly report', 'report', 'month summary', 'weekly report', 'share report', 'pdf report', 'mahine ki report', 'report share', 'share kaise', 'share my report'],
         en: 'The monthly report comes on the last day of the month (day 30 for new users) with a 6 p.m. reminder: the month in one line, what improved, small wins, two things to work on, and a card per feature you used. Share it as an image or save as PDF. Weight shows only if your goal involves weight.',
         roman: 'Monthly report mahine ke aakhri din (naye users ke liye din 30) shaam 6 baje reminder ke saath aati hai: mahina ek line mein, kya behtar hua, chhoti jeet, kaam karne ki do cheezein, aur har feature ka card. Image ke tor par share karein ya PDF save karein. Weight sirf tab jab goal weight ka ho.' },
-      { id: 'brain.coach', keys: ['coach override', 'qk changed my day', 'lock as planned', 'qk see my day', 'about my day', 'my day', 'override the app', 'override', 'period data'],
+      { id: 'brain.coach', keys: ['coach override', 'qk changed my day', 'lock as planned', 'qk see my day', 'about my day', 'my day', 'override the app', 'override', 'period data', 'daily brief', 'daily summary', 'coach see my day', 'qk see my day'],
         en: 'QK sees today\'s decision and its reasons, and can lock the day as planned, make it lighter or make it a recovery day; his call wins. Cycle-based reasons are hidden from him as "a private signal on their phone".',
         roman: 'QK aaj ka faisla aur us ki wajah dekhte hain, aur din ko as planned lock, halka ya recovery day bana sakte hain; un ka faisla chalta hai. Cycle wali wajah un se chhupi rehti hai, "a private signal on their phone" ke tor par.' },
     ] },
@@ -320,7 +320,7 @@ export const FEATURES = [
       { id: 'blood.hormones', keys: ['testosterone result', 'hormone result', 'thyroid result', 'tsh', 'cortisol', 'prolactin', 'amh', 'my hormones', 'low testosterone'],
         en: 'Hormone results are tracked and trended only: they never change your plan and aren\'t interpreted beyond in or out of your lab\'s range. Out of range reads "Talk to your doctor about this result."',
         roman: 'Hormone results sirf track aur trend hote hain: plan nahi badalte aur lab range ke andar ya bahar se zyada tashreeh nahi hoti. Range se bahar ho to "Talk to your doctor about this result." likha aata hai.' },
-      { id: 'blood.remind', keys: ['blood reminder', 'stop reminders', 'remind me bloods', 'bloods notification', 'retest reminder'],
+      { id: 'blood.remind', keys: ['blood reminder', 'stop reminders', 'remind me bloods', 'bloods notification', 'retest reminder', 'reminders for next test', 'set reminders', 'next test', 'retest'],
         en: 'With no results yet, there\'s a weekly reminder from day 7. Tap Remind me next month or Stop these reminders; you can turn them back on in Settings under Blood test reminders.',
         roman: 'Results na hon to din 7 se haftawar reminder aata hai. Remind me next month ya Stop these reminders dabayein; Settings mein Blood test reminders se wapas on kar sakte hain.' },
     ] },
@@ -360,7 +360,7 @@ export const FEATURES = [
     wont: 'Not contraception or fertility advice; never "safe days"; never works out a condition; PMOS: LH strips not used; pregnancy pauses cycle-phase info.',
     keys: ['period', 'cycle', 'pcos', 'pmos', 'ovulation', 'luteal', 'menstrual'],
     faqs: [
-      { id: 'cyc.track', keys: ['period tracking', 'track my period', 'cycle tab', 'next period', 'period prediction', 'period kab', 'cycle tracking'],
+      { id: 'cyc.track', keys: ['period tracking', 'track my period', 'cycle tab', 'next period', 'period prediction', 'period kab', 'cycle tracking', 'log my period', 'log period', 'period kaise log', 'log my periods', 'period start'],
         en: 'The Cycle tab predicts your next period from your own past cycles, with a range to show the uncertainty. It\'s encrypted on your phone. Men never see period tracking; women 18 and over can switch it on.',
         roman: 'Cycle tab aap ke apne pichle cycles se agla period predict karta hai, range ke saath taake andaza wazeh ho. Yeh aap ke phone par encrypted hai. Mardon ko period tracking nahi dikhti; 18+ khawateen isay on kar sakti hain.' },
       { id: 'cyc.train', keys: ['cycle syncing', 'train by cycle', 'luteal phase training', 'period training', 'workout on period', 'follicular', 'period mein workout'],
@@ -395,10 +395,10 @@ export const FEATURES = [
       { id: 'skin.routine', keys: ['skin routine', 'skincare routine', 'what to use on face', 'routine for oily skin', 'dry skin', 'acne routine', 'pimples', 'daane', 'retinol', 'niacinamide', 'vitamin c serum'],
         en: 'Answer a few questions in Skin → Your routine and you get cleanse, an active ingredient, moisturise, and broad-spectrum SPF 30+ every morning, picked by ingredient, not brand. A retinoid starts at about 3 nights a week and builds slowly, and it\'s left out if you\'re pregnant, trying, breastfeeding or under 18.',
         roman: 'Skin → Your routine mein chand sawalon ke jawab dein aur milta hai: cleanse, ek active ingredient, moisturise, aur har subah broad-spectrum SPF 30+, ingredient ke hisab se, brand nahi. Retinoid hafte mein taqreeban 3 raatein se aahista shuru hota hai, aur pregnancy, koshish, doodh pilane ya 18 se kam umar mein nahi diya jata.' },
-      { id: 'skin.spf', keys: ['sunscreen', 'spf', 'sunblock', 'how much sunscreen', 'reapply'],
+      { id: 'skin.spf', keys: ['sunscreen', 'spf', 'sunblock', 'how much sunscreen', 'reapply', 'sunscreen daily', 'every day sunscreen', 'indoors'],
         en: 'Sunscreen goes on every morning as the last step: broad-spectrum SPF 30+, two finger-lengths for face and neck, 15 minutes before going out, reapplied every 2 hours outside. For long days out in the Gulf sun, SPF 50.',
         roman: 'Sunscreen har subah aakhri step: broad-spectrum SPF 30+, chehre aur gardan ke liye do ungliyon ki lambai, bahar jane se 15 minute pehle, bahar har 2 ghante dobara. Gulf ki dhoop mein lamba din ho to SPF 50.' },
-      { id: 'skin.clash', keys: ['ingredient checker', 'can i mix', 'retinol and vitamin c', 'retinol aur vitamin c', 'together', 'saath', 'clash', 'clashes', 'halal skincare', 'halal', 'moisturiser halal', 'is this product halal', 'check my product', 'my products'],
+      { id: 'skin.clash', keys: ['ingredient checker', 'can i mix', 'retinol and vitamin c', 'retinol aur vitamin c', 'together', 'saath', 'clash', 'clashes', 'halal skincare', 'halal', 'moisturiser halal', 'is this product halal', 'check my product', 'my products', 'niacinamide', 'aha', 'bha', 'together', 'mix with', 'combine with'],
         en: 'The ingredient checker flags clashes between your products (like a retinoid and an acid on the same night) and personal flags such as pregnancy. Halal checking is an opt-in.',
         roman: 'Ingredient checker aap ke products ke takraav batata hai (jaise ek hi raat retinoid aur acid) aur pregnancy jaise zaati flags. Halal check opt-in hai.' },
       { id: 'skin.derm', keys: ['dermatologist', 'skin doctor', 'acne not going', 'not going away', 'severe acne', 'rash', 'eczema', 'daane khatam', 'khatam nahi'],
@@ -415,13 +415,13 @@ export const FEATURES = [
     wont: 'Never names a hair-loss condition or measures density from a photo; no medicine advice; red-flag answers show a see-a-doctor card; under 18: tips only, products checked with a parent.',
     keys: ['hair', 'hair fall', 'hair loss', 'baal', 'shedding', 'thinning', 'minoxidil', 'finasteride', 'bald'],
     faqs: [
-      { id: 'hair.how', keys: ['hair fall', 'hair loss', 'hair falling', 'losing hair', 'hair check', 'baal gir rahe', 'baal', 'hair thinning', 'shedding', 'hair care', 'hair routine', 'comb count'],
+      { id: 'hair.how', keys: ['hair fall', 'hair loss', 'hair falling', 'losing hair', 'hair check', 'baal gir rahe', 'baal', 'hair thinning', 'shedding', 'hair care', 'hair routine', 'comb count', 'hair section', 'hair tracker', 'hair tracking', 'hair feature', 'hair falling', 'baal gir'],
         en: 'In Longevity, open Hair: a short profile, a 60-second comb count, a pull check and an optional parting photo, then a care plan ranked by evidence. If counts rise alongside low ferritin, vitamin D, protein or high stress, it shows that as a pattern, not a cause.',
         roman: 'Longevity mein Hair kholein: chhota profile, 60 second comb count, pull check aur optional maang ki photo, phir evidence ke hisab se care plan. Agar ginti kam ferritin, vitamin D, protein ya zyada stress ke saath barhe to pattern ke tor par dikhata hai, wajah nahi.' },
       { id: 'hair.dubai', keys: ['hard water', 'dubai water', 'dubai ka paani', 'paani baal', 'shower filter', 'desalinated', 'heat hair'],
         en: 'Hair tips are location-aware: in Dubai that means hard, desalinated water, heat and vitamin D. Hard water mostly affects how hair feels; the care plan covers gentle washing and conditioning.',
         roman: 'Hair tips jagah ke hisab se hain: Dubai mein sakht, desalinated paani, garmi aur vitamin D. Sakht paani zyada tar baalon ke mehsoos hone par asar karta hai; care plan naram dhulai aur conditioning batata hai.' },
-      { id: 'hair.doctor', keys: ['minoxidil', 'finasteride', 'hair transplant', 'bald patch', 'patchy hair', 'hair medicine'],
+      { id: 'hair.doctor', keys: ['minoxidil', 'finasteride', 'hair transplant', 'bald patch', 'patchy hair', 'hair medicine', 'dermatologist', 'see a doctor', 'hair loss doctor', 'doctor for hair'],
         en: 'The app doesn\'t give hair-loss medicine advice. If counts stay high for weeks, or there are patches, it says it\'s worth seeing a dermatologist early.',
         roman: 'App baal girne ki dawa ka mashwara nahi deti. Agar ginti hafton zyada rahe, ya patches hon, to kehti hai jaldi dermatologist ko dikhana behtar hai.' },
     ] },
@@ -475,7 +475,7 @@ export const FEATURES = [
     wont: 'No brain-training or "rewire your brain" claims.',
     keys: ['habit', 'habits', 'routine', 'discipline', 'consistency', 'dopamine'],
     faqs: [
-      { id: 'hab.science', keys: ['habits', 'build a habit', 'habit stacking', 'discipline', 'consistency', 'dopamine', 'dopamine detox', 'neuroscience', 'aadat', 'morning routine', 'morning light'],
+      { id: 'hab.science', keys: ['habits', 'build a habit', 'habit stacking', 'discipline', 'consistency', 'dopamine', 'dopamine detox', 'neuroscience', 'aadat', 'morning routine', 'morning light', 'based on science', 'science behind habits', 'evidence for habits'],
         en: 'Habits stick best when they\'re tied to something you already do (habit stacking) and made small. The app\'s habit cards use the levers with evidence: morning daylight, caffeine about 6 hours before bed, a wind-down and a steady wake time. "Dopamine detox" is mostly marketing.',
         roman: 'Aadat tab pakki hoti hai jab kisi pehle se ki jane wali cheez se jori jaye (habit stacking) aur chhoti ho. App ke habit cards saboot wale tareeqe use karte hain: subah ki roshni, sone se taqreeban 6 ghante pehle caffeine band, wind-down aur roz ek waqt uthna. "Dopamine detox" zyada tar marketing hai.' },
       { id: 'hab.coach', keys: ['my habits', 'habits from qk', 'tick habits', 'habit reminder', 'assigned habits'],
@@ -540,22 +540,22 @@ export const FEATURES = [
     wont: 'No account or cloud backup yet: data is lost with the phone. No ads data sale. Coach link and cloud features are off until the server is set up.',
     keys: ['privacy', 'data', 'settings', 'delete', 'backup', 'face lock'],
     faqs: [
-      { id: 'priv.where', keys: ['where is my data', 'is my data safe', 'privacy', 'who sees my data', 'data stored', 'is it private', 'data sell', 'mera data'],
+      { id: 'priv.where', keys: ['where is my data', 'is my data safe', 'privacy', 'who sees my data', 'data stored', 'is it private', 'data sell', 'mera data', 'stored', 'servers', 'where is my data', 'kept', 'info stored', 'my information'],
         en: 'Your data lives on your phone. Cycle data is encrypted, camera video never leaves the phone, and nothing goes to the coach unless you connect. The privacy policy is linked from sign-up, Settings and the coach card.',
         roman: 'Aap ka data aap ke phone par rehta hai. Cycle data encrypted hai, camera video phone se bahar nahi jati, aur connect kiye baghair coach ko kuch nahi jata. Privacy policy sign-up, Settings aur coach card se linked hai.' },
       { id: 'priv.delete', keys: ['delete my data', 'delete account', 'erase everything', 'reset app', 'data delete', 'remove my data'],
         en: 'Settings has Delete all data, which wipes everything the app stored on this phone. There\'s no account backup yet, so deleted data can\'t be brought back.',
         roman: 'Settings mein Delete all data hai jo is phone par app ka sab kuch mita deta hai. Abhi account backup nahi, to mita hua data wapas nahi aata.' },
-      { id: 'priv.backup', keys: ['backup', 'new phone', 'change phone', 'lost phone', 'transfer data', 'sync to cloud', 'icloud', 'lose my phone', 'lost my phone', 'move my data', 'new phone'],
+      { id: 'priv.backup', keys: ['backup', 'new phone', 'change phone', 'lost phone', 'transfer data', 'sync to cloud', 'icloud', 'lose my phone', 'lost my phone', 'move my data', 'new phone', 'switching phones', 'keep my history', 'transfer my data', 'change phone'],
         en: 'There\'s no account or cloud backup yet, so data stays with this phone and is lost with it. Backup comes once the server is switched on.',
         roman: 'Abhi account ya cloud backup nahi, to data isi phone par rehta hai aur phone ke saath chala jata hai. Server on hone par backup aaye ga.' },
       { id: 'priv.lock', keys: ['face lock', 'face id', 'lock photos', 'hide photos', 'body photos private', 'passcode', 'photos lock', 'lock ho', 'lock my'],
         en: 'Face lock uses your phone\'s own Face ID, fingerprint or passcode for private things: body photos first, and cycle and journal if you switch it on.',
         roman: 'Face lock aap ke phone ka apna Face ID, fingerprint ya passcode private cheezon ke liye use karta hai: pehle body photos, aur chahein to cycle aur journal bhi.' },
-      { id: 'priv.settings', keys: ['settings', 'where is settings', 'settings kahan', 'notifications', 'turn off notifications', 'reminders off'],
+      { id: 'priv.settings', keys: ['settings', 'where is settings', 'settings kahan', 'notifications', 'turn off notifications', 'reminders off', 'privacy options', 'privacy settings', 'permissions', 'privacy controls'],
         en: 'Settings is at the bottom of Your progress: tap your name at the top, then Settings. Reminders, Apple Health, Face lock, Blood test reminders, standard tracking and Delete all data are there.',
         roman: 'Settings Your progress ke neeche hai: oopar apna naam dabayein, phir Settings. Reminders, Apple Health, Face lock, Blood test reminders, standard tracking aur Delete all data wahan hain.' },
-      { id: 'priv.ai', keys: ['is my data sent to ai', 'gemini', 'chatgpt', 'openai', 'ai privacy', 'does ai see my data', 'under 18 ai'],
+      { id: 'priv.ai', keys: ['is my data sent to ai', 'gemini', 'chatgpt', 'openai', 'ai privacy', 'does ai see my data', 'under 18 ai', 'chatgpt', 'claude', 'openai', 'gemini', 'ai company', 'ai see', 'read what i type'],
         en: 'Most of the app runs on your phone with no AI. Anything sent to an AI server (food photo, AI chat replies, server voice) is adults-only and needs your consent; under-18s and unknown ages are never sent.',
         roman: 'App ka zyada hissa aap ke phone par baghair AI ke chalta hai. Jo cheez AI server ko jaye (food photo, AI chat, server voice) sirf adults ke liye aur aap ki ijazat se; 18 se kam ya na-maloom umar walon ka kuch nahi jata.' },
     ] },
@@ -584,11 +584,45 @@ const STOP = new Set(('the a an is are am was be to of in on for and or my me i 
   'thanks fr ngl sunein acha ji salam assalam alaikum muhammad wala wali kab kahan kitna kitni kyun lun using used go goes going').split(' '));
 const words = s => norm(s).split(' ').filter(w => w && !STOP.has(w) && w.length > 1);
 const stemW = w => { const v = w.replace(/(ing|ies|es|s|ed)$/, ''); return v.length >= 5 ? v : w; }; // "fasting" stays whole, so "fsating" still matches it
+// Sound key for Roman Urdu and South Asian English spellings (from js/foodvoicematch.js fold(), copied so this file stays
+// small): "kia" = kya, "nai" = nahi, "chaiye" = chahiye, "kese" = kaise, "vazan" = wazan.
+const fold = w => String(w || '').toLowerCase()
+  .replace(/chh/g, 'ch').replace(/([kgtdbjp])h/g, '$1').replace(/ph/g, 'f').replace(/ck/g, 'k').replace(/q/g, 'k')
+  .replace(/c(?!h)/g, 'k').replace(/w/g, 'v').replace(/z/g, 'j').replace(/ee|ea|ie/g, 'i').replace(/oo|ou/g, 'u')
+  .replace(/aa/g, 'a').replace(/(ay|ey|ai)$/g, 'e').replace(/ai(?=[^aeiou])/g, 'e').replace(/ya$/, 'ia').replace(/y$/g, 'i')
+  .replace(/h$/, '').replace(/(.)\1+/g, '$1');
+// Words people use for the same thing (English, Roman Urdu, brand names). A query word also matches its group's words.
+const SYN_GROUPS = [
+  'workout workouts training session sessions exercise exercises gym', 'programme program plan routine schedule',
+  'photo photos picture pic pics snap image', 'video videos recording recordings clip clips footage film filming record',
+  'delete erase wipe remove clear', 'price cost costs pay paid subscription fee fees charge charged paise kitne monthly',
+  'diary journal', 'period periods cycle menstrual menses haiz', 'pulse heartbeat dharkan heart', 'sunscreen sunblock spf',
+  'pimple pimples acne spots breakout breakouts dane', 'weight wazan vazan kilos kg', 'calorie calories kcal',
+  'sleep neend sleeping', 'water paani pani', 'food khana meal meals eat eating', 'coach trainer', 'urdu punjabi hindi',
+  'watch fitbit garmin whoop oura ring wearable', 'android samsung pixel galaxy', 'fasting roza roze fast', 'ramadan ramzan',
+  'phone iphone mobile', 'lock passcode fingerprint pin', 'mood feel feeling feelings', 'fever cold flu sick bimar ill illness',
+  'precise accurate exact accuracy', 'upload import attach add', 'recipe dish', 'lighter light easier easy', 'hair baal',
+  'skin jild', 'biological bio', 'dna genes genetic ancestry 23andme', 'doctor gp physician', 'dumbbells kettlebell home flat apartment',
+  'counted count counting reps rep', 'results result report reports', 'blood bloods labs lab', 'tablets pills capsules',
+  'physio physiotherapist', 'ovulate ovulation fertile', 'remind reminder reminders', 'automatic automatically auto',
+  'lift lifts lifting deadlift deadlifts bench squat squats lunge lunges press', 'breakfast lunch dinner snack snacks nashta',
+  'football soccer cricket hockey match game games sport sports', 'marathon 5k 10k jog jogging race running run',
+  'release released launch launched available', 'bot robot ai human person real', 'shred app application',
+  'sync syncing synced connect connected link linked', 'heavier heavy gained gain bloated',
+  'biryani karahi nihari haleem paratha roti daal curry salan desi', 'therapist counsellor counselor psychologist',
+  'kid kids child children son daughter teen teenager', 'face selfie scan', 'stress anxious anxiety tension',
+  'info information data details stuff', 'server servers cloud online uploaded', 'trend trends pattern patterns insight insights',
+];
+const FOLDS = new Map(), foldC = w => { let f = FOLDS.get(w); if (f === undefined) { f = fold(w); FOLDS.set(w, f); } return f; };
+const SYN = new Map(); for (const g of SYN_GROUPS) { const ws = g.split(' '); for (const w of ws) SYN.set(w, [...(SYN.get(w) || []), ...ws.filter(x => x !== w)]); }
 // Every FAQ's key words; IDF so a rare word ("minoxidil", "23andme") counts more than a common one ("food").
 const FAQ_WORDS = KB.map(e => [...new Set(e.keys.flatMap(words).map(stemW))]);
+const VOCAB = [...new Set(FAQ_WORDS.flat())], QCACHE = new Map();
+const ANS_WORDS = KB.map(e => new Set([e.en, e.roman || ''].flatMap(words).map(stemW)));
 const KEYS = KB.map(e => e.keys.map(k => norm(k)).filter(k => k.includes(' ')));
-const DF = new Map(); for (const ws of FAQ_WORDS) for (const w of ws) DF.set(w, (DF.get(w) || 0) + 1);
-const IDF = w => Math.log(1 + KB.length / (DF.get(w) || 1));
+// Document frequency over each FAQ's keys and answer together: a word most answers use ("add", "daily") counts for little.
+const DF = new Map(); KB.forEach((e, i) => { for (const w of new Set([...FAQ_WORDS[i], ...ANS_WORDS[i]])) DF.set(w, (DF.get(w) || 0) + 1); });
+const IDF = w => 1.15 * Math.log(1 + KB.length / (DF.get(w) || 1)); // scaled to keep the score thresholds where they were
 // A feature's own words ("hair", "rehab", "ramadan"): finding one lifts every FAQ of that feature a little. Only words
 // no other feature uses count ("face" is in both Skin and Face lock, so it lifts neither).
 const FEAT_ALL = new Map(FEATURES.map(f => [f.id, new Set([...f.keys, ...f.faqs.flatMap(q => q.keys)].flatMap(words).map(stemW))]));
@@ -606,6 +640,7 @@ const NEAR = new Map();
 const near = (q, w) => {
   if (q === w || q.replace(/s$/, '') === w.replace(/s$/, '')) return true;
   const k = q + '|' + w; let v = NEAR.get(k); if (v !== undefined) return v;
+  if (q.length >= 3 && w.length >= 3 && foldC(q) === foldC(w)) { NEAR.set(k, true); return true; }
   const m = Math.min(q.length, w.length);
   v = m >= 5 && q[0] === w[0] && Math.abs(q.length - w.length) <= 2 && dl(q, w) <= (m >= 8 ? 2 : 1); // "love" is not "lose"
   if (NEAR.size > 50000) NEAR.clear(); NEAR.set(k, v); return v;
@@ -614,17 +649,52 @@ const near = (q, w) => {
 /** Score every FAQ for this text: each word of the message counts once, at the IDF of its best key word (typos allowed);
  *  a whole key phrase adds a bonus; a word naming the feature itself adds a little. */
 export function retrieve(text, { limit = 3, min = 4 } = {}) {
-  const t = ` ${norm(text)} `, q = [...new Set(words(text).map(stemW))];
-  const feat = new Set(); for (const [id, ws] of FEAT_WORDS) if (q.some(x => [...ws].some(w => near(x, w)))) feat.add(id);
+  const all = scoreAll(text);
+  // A long message or two questions in one: the clause that asks counts most, the rest a little ("long story… anyway, how do I…").
+  const parts = String(text || '').split(/[.?!\n;]+|,\s*(?=(?:also|and|but|anyway|so)\b)|\b(?:also|and another thing|aur haan|oh and|anyway|btw|mera sawal (?:ye|yeh) hai)\b/i)
+    .map(x => x && x.trim()).filter(x => x && words(x).length >= 2);
+  if (parts.length > 1 && words(text).length > 10) {
+    const per = parts.map(scoreAll);
+    all.forEach((s, i) => { all[i] = Math.max(...per.map(p => p[i])) + 0.25 * s; });
+  }
+  // The app tour matches generic words ("how does … work", "feature"): any specific FAQ that also fits goes first.
+  // (a specific FAQ scoring 6+, or one whose feature the message names: "the hair tracking feature").
+  const oi = KB.findIndex(e => e.id === 'app.overview'), named = featuresNamed(text);
+  let rest = 0; all.forEach((v, i) => { if (i !== oi && (v >= 6 || (v >= 4 && named.has(KB[i].feature) && KB[i].feature !== 'app'))) rest = Math.max(rest, v); });
+  if (oi >= 0 && rest) all[oi] = Math.min(all[oi], rest - 0.1);
   const out = [];
-  KB.forEach((e, i) => {
+  KB.forEach((e, i) => { if (all[i] >= min) out.push({ e, s: all[i] }); });
+  return out.sort((a, b) => b.s - a.s).slice(0, limit);
+}
+function featuresNamed(text) {
+  const q = [...new Set(words(text).map(stemW))], feat = new Set();
+  for (const [id, ws] of FEAT_WORDS) if (q.some(x => [...ws].some(w => near(x, w)))) feat.add(id);
+  return feat;
+}
+function scoreAll(text) {
+  const t = ` ${norm(text)} `, q = [...new Set(words(text).map(stemW))];
+  const feat = featuresNamed(text);
+  // Each query word against the whole vocabulary once: vocabulary word → its weight for this query word.
+  const hits = q.map(x => {
+    let m = QCACHE.get(x); if (m) return m;
+    m = new Map(); const alts = [x, ...(SYN.get(x) || [])];
+    for (const w of VOCAB) for (const a of alts) if (near(a, w)) { m.set(w, IDF(w) * (a === x ? 1 : 0.85)); break; }
+    if (QCACHE.size > 5000) QCACHE.clear(); QCACHE.set(x, m); return m;
+  });
+  return KB.map((e, i) => {
     let s = 0;
-    for (const x of q) { let best = 0; for (const w of FAQ_WORDS[i]) if (near(x, w)) best = Math.max(best, IDF(w)); s += best; }
+    for (let j = 0; j < q.length; j++) {
+      const x = q[j], m = hits[j];
+      let best = 0;
+      if (m.size) for (const w of FAQ_WORDS[i]) { const v = m.get(w); if (v > best) best = v; }
+      // A word only the answer uses ("recordings", "colours"): a weak hint.
+      if (!best && x.length >= 4 && ANS_WORDS[i].has(x)) best = 0.45 * IDF(x);
+      s += best;
+    }
     for (const k of KEYS[i]) if (t.includes(` ${k} `)) s += 1.5 + k.split(' ').length;
     if (s > 0 && feat.has(e.feature)) s += 1.5;
-    if (s >= min) out.push({ e, s });
+    return s;
   });
-  return out.sort((a, b) => b.s - a.s).slice(0, limit);
 }
 
 /** Muhammad's answer for a FAQ: 'en' or 'roman' (Urdu script gets Roman Urdu). */
