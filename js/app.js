@@ -121,6 +121,7 @@ import * as walkMod from './walk-rewards.js';
 import { initReport, renderReport, weeklyTick } from './report-ui.js';
 import { buildReport, lastWeekStart, mondayMoment, nextMondayMorning } from './report.js';
 let labUI = null;
+const perflabMod = () => import('./perflab-ui.js').then(m => { m.initPerfLab({ S, persist: () => persist(), toast: t => toast(t), cloud: () => cloud }); return m; });
 const labMod = () => (labUI ||= import('./lab-ui.js').then(m => { m.initLab({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), cloud: () => cloud }); return m; }));
 import * as volume from './volume.js';
 import * as mind from './mind.js';
@@ -386,6 +387,7 @@ function tab(id) {
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();
   if (id === 'lab') labMod().then(m => m.renderLab());
+  if (id === 'perflab') perflabMod().then(m => m.renderPerfLab());
   if (id === 'food') renderFood();
   if (id === 'scan') $('#hipWrap').hidden = S.profile.sex === 'male';
   backnav.arrive(id);

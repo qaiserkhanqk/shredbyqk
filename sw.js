@@ -340,6 +340,11 @@ const SHELL = [
   'js/readyone.js',
   'js/rheum.js',
   'js/server3d-ui.js',
+  'js/perflab.js',
+  'js/perflab-rules.js',
+  'js/perflab-ui.js',
+  'js/perflab-cloud.js',
+  'js/coach-perflab.js',
   'js/server3d.js',
   'js/walking.js',
   'js/fuse3d.js'

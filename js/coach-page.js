@@ -10,6 +10,7 @@ import { retotal, FOOD_CHOICES, FOODS } from './dietplan.js';
 import { cleanProfile } from './clean.js';
 import { initCoachExtra, loadBoard, loadAccuracy, dictateHTML } from './coach-extra.js';
 import { initSquad, loadSquad } from './coach-squad.js';
+import { initCoachPerfLab, loadPerfLab } from './coach-perflab.js';
 import { scoreChips } from './scoreview.js';
 import { initCoachChat, loadChats, chatHTML } from './coach-chat.js';
 import { renderWeek, weekHTML, initReword } from './coach-summary.js';
@@ -57,11 +58,12 @@ async function load() {
   // Demo: your own row first, so you can find yourself.
   const mine = state.cards.findIndex(c => c.id === LOCAL_ID); if (mine > 0) state.cards.unshift(...state.cards.splice(mine, 1));
   render();
-  if (!state.extra) { initCoachExtra({ state, cloud, toast }); initSquad({ state, cloud, toast }); initCoachChat({ state, cloud, toast, render, select: id => { state.sel = id; render(); } }); state.extra = true; }
+  if (!state.extra) { initCoachExtra({ state, cloud, toast }); initSquad({ state, cloud, toast }); initCoachPerfLab({ state, cloud, toast }); initCoachChat({ state, cloud, toast, render, select: id => { state.sel = id; render(); } }); state.extra = true; }
   await loadChats().catch(e => console.warn('chats:', e.message));
   await loadBoard().catch(e => console.warn('board:', e.message));
   await loadAccuracy().catch(e => console.warn('accuracy:', e.message));
   await loadSquad().catch(e => console.warn('squad:', e.message));
+  await loadPerfLab().catch(e => console.warn('perflab:', e.message));
   await loadMenus().catch(e => console.warn('menus:', e.message));
   $('#bcAud').dispatchEvent(new Event('change'));
 }

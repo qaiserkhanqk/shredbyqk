@@ -147,3 +147,16 @@ body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh;
 .pf-chart rect { fill: rgba(var(--accent-rgb),.55); } .pf-chart rect.hot { fill: var(--bad); }
 .pf-chart text { fill: var(--muted); font: 600 9px var(--f-body, sans-serif); }
 .cd-assign select { max-width: 100%; }
+
+/* Performance Lab review (js/coach-perflab.js) */
+.pf-badge { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--line, rgba(255,255,255,.08)); color: var(--muted); }
+.pf-badge.hot { background: var(--warn, #f4b740); color: #12201b; }
+.pf-test { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,.1)); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pf-test.sel { border-color: var(--accent); }
+.pf-finding textarea { width: 100%; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,.15)); background: transparent; color: inherit; resize: vertical; }
+.pf-drills { margin: 0; padding-left: 16px; display: grid; gap: 4px; }
+.pf-drills select { font: inherit; font-size: 12px; margin-left: 4px; }
+.pf-x { padding: 2px 8px; font-size: 12px; }
+.pf-curves { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.pf-curves .pf-l, span.pf-l { stroke: var(--accent); color: var(--accent); }
+.pf-curves .pf-r, span.pf-r { stroke: var(--info, #6aa9ff); color: var(--info, #6aa9ff); }
