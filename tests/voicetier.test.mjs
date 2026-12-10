@@ -74,7 +74,8 @@ check('mishear list: ambiguous entries only suggest', tierText('sick a bob').sur
 // ---------- vocabulary for the recogniser ----------
 const v = buildVocab();
 check('vocab: has dish names and sentences', v.phrases.some(p => p.text === 'beef nihari') && v.phrases.some(p => /^i had .*nihari/.test(p.text)));
-check('vocab: about 100 hard words with pronunciations', v.terms.length >= 60 && v.terms.length <= 100 && v.terms.every(t => t.phonemes[0].length));
+// 106 after the 308 regional dishes (10 Dec 2026): more of the fixed hard-word list now appears in dish names.
+check('vocab: about 100 hard words with pronunciations; hints capped at 100', v.terms.length >= 60 && v.terms.length <= 130 && v.hints.length <= 100 && v.terms.every(t => t.phonemes[0].length));
 check('vocab: hints are the hard words, at most 100', v.hints.length <= 100 && v.hints.includes('nihari') && v.hints.includes('haleem'));
 check('vocab: hash is stable and changes with the list', buildVocab().hash === v.hash && buildVocab([{ name: 'Nihari', alias: '' }]).hash !== v.hash && hashOf('a') !== hashOf('b'));
 check('vocab: X-SAMPA for nihari', xsampa('nihari') === 'n I h V r\\ i', xsampa('nihari'));

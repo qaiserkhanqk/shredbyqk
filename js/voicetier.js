@@ -38,12 +38,13 @@ function addMishears(map = {}, ambiguous = []) {
   for (const a of ambiguous || []) {
     if (typeof a === 'string') { const h = a.toLowerCase().trim(); AMBIG.set(h, [...new Set([...(AMBIG.get(h) || []), ...(MISHEAR.has(h) ? [MISHEAR.get(h)] : [])])]); }
     else if (a && typeof a === 'object') {
-      const h = String(a.heard || a.text || a.word || '').toLowerCase().trim(), ids = (a.ids || a.dishes || (a.id ? [a.id] : [])).filter(i => DISH[i]);
+      const h = String(a.heard || a.text || a.word || '').toLowerCase().trim(), ids = (a.ids || a.dishes || a.candidates || (a.id ? [a.id] : [])).filter(i => DISH[i]);
       if (h) AMBIG.set(h, [...new Set([...(AMBIG.get(h) || []), ...ids])]);
     }
   }
 }
-addMishears(SEED_MISHEAR, SEED_AMBIGUOUS);
+// Said words that a regional dish's alias swallows whole (QK 2: "chana pulao" is not always chana MEWA pulao): ask.
+addMishears(SEED_MISHEAR, [...SEED_AMBIGUOUS, { heard: 'chana pulao', ids: ['chana_mewa_pulao', 'beef_pulao', 'cholay', 'daal_chana'] }]);
 let extraLoaded = null;
 /** Adds js/food-mishear.js when it exists (written by another change; ignored if missing or shaped differently). */
 export function loadMishears(importer = () => import('./food-mishear.js')) {
@@ -88,6 +89,10 @@ function exactDish(cw) {
   if (!hits.length) return null;
   // One word on its own must be the dish's whole name ("kachori"), not one word of it ("kari" is not kari chawal).
   if (cw.length === 1 && !exact(cw[0], dishWords(DISH[hits[0].d.id].name.replace(/\(.*?\)/g, ' ')).join(' '))) return null;
+  // The words are one dish's whole name ("cholay", "beef pulao", "paratha roll"): that dish, even when regional
+  // cousins share the words (chikar cholay, Bannu pulao, zinger paratha roll; 308 dishes added 10 Dec 2026).
+  const whole = hits.find(h => exact(joined, dishWords(DISH[h.d.id].name.replace(/\(.*?\)/g, ' ')).join(' ')));
+  if (whole) return { id: whole.d.id, how: 'exact' };
   // One dish clearly ahead: the words name it, not a family of dishes ("beef" alone is haleem, nihari, beef pulao…).
   if (hits.length > 1 && hits[0].score - hits[1].score < 0.9) return null;
   return { id: hits[0].d.id, how: 'exact' };
