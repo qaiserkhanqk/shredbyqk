@@ -4,7 +4,7 @@
 //
 //   FOOD_AI=claude ANTHROPIC_API_KEY=... node tools/food-vision-server.mjs
 //                                                                     # Claude through the official SDK (tools/food-claude.mjs).
-//                                                                     # FOOD_AI_MODEL=claude-haiku-5-5 (default) | claude-sonnet-5-5,
+//                                                                     # FOOD_AI_MODEL=claude-sonnet-5-5 (default, QK 2026-12-10) | claude-haiku-5-5,
 //                                                                     # FOOD_AI_EFFORT=low | medium (default). Only when asked for:
 //                                                                     # an Anthropic key alone does not change the photo provider.
 //   With ANTHROPIC_API_KEY set, POST /food-voice-parse is on (voice fallback, VOICE_PARSE_MODEL default claude-haiku-5-5,
@@ -70,7 +70,7 @@ const KEYS = { claude: process.env.ANTHROPIC_API_KEY, openai: process.env.OPENAI
 // only key): adding an Anthropic key for the voice fallback must not move photos off the provider in use (Gemini).
 const ASKED = process.env.FOOD_AI === 'anthropic' ? 'claude' : process.env.FOOD_AI;
 const PROVIDER = ASKED === 'mock' ? 'mock' : ASKED === 'claude' || KEYS[ASKED] ? ASKED : ['gemini', 'openai', 'claude'].find(k => KEYS[k]) || null;
-const MODEL = { claude: process.env.FOOD_AI_MODEL || process.env.ANTHROPIC_MODEL || CLAUDE_MODELS.haiku, openai: process.env.OPENAI_MODEL || 'gpt-4o', gemini: process.env.GEMINI_MODEL || 'gemini-3.8-flash', mock: 'mock' }[PROVIDER];
+const MODEL = { claude: process.env.FOOD_AI_MODEL || process.env.ANTHROPIC_MODEL || CLAUDE_MODELS.sonnet, openai: process.env.OPENAI_MODEL || 'gpt-4o', gemini: process.env.GEMINI_MODEL || 'gemini-3.8-flash', mock: 'mock' }[PROVIDER];
 const FALLBACK = PROVIDER === 'gemini' ? (process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.1-flash-lite') : '';
 // The first answer comes from a fast model with thinking off (measured 1.3–2.3 s per photo on Flash-Lite, Nov 2026);
 // a stronger model double-checks in the background only when that answer is unsure. FAST_MODEL='' turns it off.

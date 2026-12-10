@@ -88,6 +88,7 @@ const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'co
   check('voice parse: empty text → 400', none.status === 400);
   const h = await (await fetch(base + '/health')).json();
   check('health: provider claude, voice model and a cost from real usage', h.provider === 'claude' && h.voiceParse === 'claude-haiku-5-5' && h.estCostUsd > 0, JSON.stringify(h));
+  check('photo model defaults to Sonnet when FOOD_AI_MODEL is unset (QK 2026-12-10)', process.env.FOOD_AI_MODEL || process.env.ANTHROPIC_MODEL ? true : h.model === 'claude-sonnet-5-5', h.model);
 }
 S.server.close();
 
