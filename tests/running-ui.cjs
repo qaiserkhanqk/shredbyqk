@@ -1,0 +1,133 @@
+// Running sheet in the real app (js/run-ui.js, 2026-12-10): new plans, gait check first, "Add to my plan",
+// week on the schedule, drills library, sprint form check (demo result), re-check card.
+// Run: node tests/running-ui.cjs
+const { launch } = require('./browser.cjs');
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream' };
+let fails = 0;
+const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
+const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
+  if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
+const BANNED = /unlock|elevate|game-changer|prevents? injur|guarantee|\bcures?\b|diagnos|accurate|validated/i;
+(async () => {
+  const b = await launch(), errs = [];
+  try {
+    const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+    await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
+    const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+    const tap = async sel => { await p.click(sel); await p.waitForTimeout(200); };
+    const text = async sel => (await p.textContent(sel).catch(() => '')) || '';
+    await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test');
+    await tap('#welcomeBtn'); await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
+    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obDone'); await p.waitForTimeout(800);
+    await p.evaluate(() => { const S = window.__shred.S; S.profile.age = 35; S.gaits = []; });
+    const openRun = async () => { await p.evaluate(() => document.querySelector('#runBtn').click()); await p.waitForSelector('#rsheet:not([hidden]) #runTestSave', { timeout: 5000 }); await p.waitForTimeout(200); };
+
+    // 1. Picker lists the new plans; marathon shows levels, Hyrox-style shows divisions, sprint shows sports.
+    await openRun();
+    const goals = await p.$$eval('#runPlanId option', o => o.map(x => x.textContent));
+    check('goals include general, marathon, Hyrox-style and sprint', ['General running', 'Marathon', 'Hyrox-style', 'Sprint and speed'].every(g => goals.some(x => x.includes(g))), goals.join(' | '));
+    await p.selectOption('#runPlanId', 'marathon'); await p.waitForTimeout(250);
+    check('marathon shows beginner / intermediate / advanced', (await p.$$eval('#runLevel option', o => o.map(x => x.value))).join() === 'beginner,intermediate,advanced');
+    await p.selectOption('#runPlanId', 'hyrox'); await p.waitForTimeout(250);
+    check('Hyrox-style shows divisions', (await p.$$eval('#runDivision option', o => o.length)) >= 4);
+    await p.selectOption('#runPlanId', 'sprint'); await p.waitForTimeout(250);
+    const sports = await p.$$eval('#runSport option', o => o.map(x => x.value));
+    check('sprint shows sports incl. football, cricket, hockey and MMA', ['football', 'cricket', 'hockey', 'mma'].every(x => sports.includes(x)), sports.join(','));
+
+    // 2. Paces, then a 10K plan: offered the gait check first (skippable).
+    await p.fill('#runTestTime', '25:00'); await p.selectOption('#runTestKind', '5000'); await tap('#runTestSave');
+    await p.selectOption('#runPlanId', 'k10'); await p.waitForTimeout(250); await p.fill('#runLongest', '8'); await p.fill('#runWeekly', '20'); await tap('#runPlanStart');
+    check('starting a plan offers a 1-minute running video first', await p.isVisible('#runGaitFirst') && /Film my running first/.test(await text('#runGaitFirst')));
+    check('…and it can be skipped', await p.isVisible('#runSkipFilm'));
+
+    // 3. Film first → gait result → "Add to my plan" builds the plan with the add-ons.
+    await tap('#runFilmFirst');
+    check('film first goes to the gait check in running mode', await p.evaluate(() => !document.querySelector('#rsheet').hidden === false) && await p.evaluate(() => document.querySelector('[data-gmode="run"]')?.classList.contains('on') ?? true));
+    await p.evaluate(async () => {
+      const S = window.__shred.S; S.gaits.push({ at: Date.now(), mode: 'run', view: 'side', cadence: 150, findings: ['Low running cadence', 'Overstriding'], quality: 90 });
+      const m = await import('/js/run-ui.js'), box = document.querySelector('#gaitResult'); box.hidden = false; box.innerHTML = '';
+      m.afterGait({ mode: 'run', cadence: 150, findings: [{ title: 'Low running cadence' }, { title: 'Overstriding' }], metrics: [{ label: 'Hip extension', value: 'L 9° · R 12°' }] }, false, box);
+    });
+    await p.waitForTimeout(200);
+    const addTxt = await text('#runAddCard');
+    check('after the check: "Added because your gait check showed …" with drills', /Added because your gait check showed/.test(addTxt) && /Metronome|strides|Ankling/i.test(addTxt), addTxt.slice(0, 200));
+    check('the user confirms with "Add these and build my plan"', /Add these and build my plan/.test(await text('#runAddConfirm')));
+    check('the gait snapshot was saved for the re-check', await p.evaluate(() => !!window.__shred.S.gaits.at(-1).snap));
+    await p.evaluate(() => document.querySelector('#runAddConfirm').click()); await p.waitForTimeout(500);
+    const st = await p.evaluate(() => { const R = window.__shred.S.run; return { plan: R.plan?.id, adds: (R.addons || []).map(a => a.id) }; });
+    check('plan built with the confirmed add-ons', st.plan === 'k10' && st.adds.length >= 1, JSON.stringify(st));
+
+    // 4. The plan card: days, targets, warm-up, strength, add-ons with Remove, re-check card.
+    await p.waitForSelector('#runPlanCard', { timeout: 3000 }).catch(() => {});
+    const plan = await text('#runPlanCard');
+    check('the week shows runs on days with targets', /Week 1 of 10/.test(plan) && /Target:/.test(plan) && /(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/.test(plan), plan.slice(0, 200));
+    check('every run has a warm-up with drills', (await p.$$('#runPlanCard .run-sess details')).length >= 3 && /Warm-up/.test(plan));
+    check('runner strength appears with the gait add-on marked', /Runner strength/.test(plan) && /from your check/.test(plan));
+    check('add-ons are listed and removable', await p.isVisible('#runAddons [data-runremove]'));
+    check('a re-check card counts down to 4 weeks', /Re-check in 2[78] days/.test(await text('#runRecheck')));
+    await tap('[data-runweek="2"]');
+    check('week navigation moves to week 2', /Week 2 of 10/.test(await text('#runPlanCard')));
+    const before = await p.evaluate(() => window.__shred.S.run.addons.length);
+    await tap('#runAddons [data-runremove]');
+    check('Remove takes an add-on out of the plan', await p.evaluate(() => window.__shred.S.run.addons.length) === before - 1);
+    const shown = await text('#rsheet');
+    check('no banned or medical-claim words on the running sheet', !BANNED.test(shown), shown.match(BANNED)?.[0]);
+
+    // 5. Done on a session logs it.
+    await tap('[data-runweek="1"]');
+    await p.evaluate(() => document.querySelector('#runPlanCard [data-rundone]').click()); await p.waitForTimeout(300);
+    check('marking a run done logs it', await p.evaluate(() => Object.keys(window.__shred.S.run.done).length === 1));
+
+    // 6. Re-check due: after 4 weeks, film again and see before/after.
+    await p.evaluate(() => { const R = window.__shred.S.run, S = window.__shred.S, old = Date.now() - 30 * 864e5; R.addons.forEach(a => { a.gaitAt = old; a.at = old; }); S.gaits.at(-1).at = old; S.gaits.at(-1).snap = { cadence: 150, hipExt: 9 }; });
+    await openRun();
+    check('after 4 weeks the re-check card asks to film again', /Time to film your running again/.test(await text('#runRecheck')));
+    await p.evaluate(async () => { window.__shred.S.gaits.push({ at: Date.now(), mode: 'run', view: 'side', cadence: 163, findings: [], quality: 90 }); const m = await import('/js/run-ui.js'), box = document.querySelector('#gaitResult'); box.innerHTML = ''; m.afterGait({ mode: 'run', cadence: 163, findings: [], metrics: [{ label: 'Hip extension', value: 'L 15° · R 16°' }] }, false, box); });
+    const cmp = await text('#runCompare');
+    check('before/after table with "about" numbers and plain words', /Step rate/.test(cmp) && /about 150/.test(cmp) && /about 163/.test(cmp) && /moved the way the drills aim for/.test(cmp), cmp.slice(0, 200));
+    check('the comparison talks about patterns, not accuracy', /patterns/.test(cmp) && !/accura|improved accuracy/i.test(cmp));
+
+    // 7. Drills library.
+    await openRun(); await tap('#runDrills');
+    const lib = await text('#rsheet');
+    check('drills library lists A-skip, wickets, pogo hops, Nordic curl, with no evidence labels', ['A-skip', 'Wickets', 'Pogo', 'Nordic'].every(x => lib.includes(x)) && !/Coaching practice|Good evidence|Some evidence|No evidence|evidence/i.test(lib));
+    await tap('#runBack');
+
+    // 8. Sprint form check: filming tips, then a demo result with honest precision.
+    await tap('#sprintCheck');
+    const tips = await text('#rsheet');
+    check('sprint check shows filming tips (side-on, distance, hip height, slow motion)', /side-on/i.test(tips) && /8–10 m/.test(tips) && /hip height/.test(tips) && /slow motion/i.test(tips));
+    await p.evaluate(async () => { const m = await import('/js/run-ui.js'), box = document.querySelector('#gaitResult'); box.hidden = false; m.afterSprint(null, { score: 100 }, { demo: true, box }); });
+    const spr = await text('#gaitResult');
+    check('sprint result: contact, flight, step rate/length, trunk, thigh, foot landing', ['Ground contact', 'Flight', 'Step rate', 'Step length', 'Trunk angle', 'Front thigh', 'Foot landing'].every(x => spr.includes(x)), spr.slice(0, 200));
+    check('sprint result states its precision from the frame rate', /fps/.test(spr) && /each frame is/.test(spr));
+    check('sprint demo is not saved', await p.evaluate(() => !(window.__shred.S.sprints || []).length));
+
+    // 9. Running on the weekly schedule.
+    await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; document.querySelector('[data-tab="train"]').click(); }); await p.waitForTimeout(600);
+    const cal = await p.evaluate(() => { const b = document.querySelector('#trainCal'); return { hidden: b.hidden, runs: b.querySelectorAll('.tcal-d.run').length, txt: b.textContent }; });
+    check('the training week strip shows planned runs', !cal.hidden && cal.runs >= 3 && /Run/.test(cal.txt), JSON.stringify({ ...cal, txt: cal.txt.slice(0, 120) }));
+
+    // 10. Accessibility basics on the running sheet: every button has a name, every input a label.
+    await openRun();
+    const a11y = await p.evaluate(() => {
+      const sheet = document.querySelector('#rsheet'), bad = [];
+      for (const el of sheet.querySelectorAll('button')) if (!(el.textContent.trim() || el.getAttribute('aria-label'))) bad.push('button');
+      for (const el of sheet.querySelectorAll('input, select')) if (!el.closest('label') && !el.getAttribute('aria-label') && !(el.id && sheet.querySelector(`label[for="${el.id}"]`))) bad.push(el.id || el.tagName);
+      return bad;
+    });
+    check('running sheet: buttons named, inputs labelled', !a11y.length, a11y.join(','));
+    // WCAG A/AA audit of the running sheet with axe-core when it is installed (tests/a11y.cjs needs it too).
+    let AXE = process.env.AXE_PATH; try { AXE ||= require.resolve('axe-core/axe.min.js'); } catch { /* optional */ }
+    if (AXE && fs.existsSync(AXE)) {
+      await p.evaluate(() => document.querySelectorAll('#rsheet details').forEach(d => { d.open = true; })); await p.addScriptTag({ path: AXE });
+      const v = await p.evaluate(async () => (await axe.run('#rsheet', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })).violations.filter(x => ['critical', 'serious'].includes(x.impact)).map(x => `${x.id}: ${x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(' | ')}`));
+      check('running sheet: no critical or serious WCAG A/AA violations (axe)', !v.length, v.join(' ;; '));
+    } else console.log('note: axe-core not installed, WCAG audit of the running sheet skipped');
+    check('no page errors', !errs.length, errs.join(' | '));
+  } catch (e) { fails++; console.log('FAIL crashed: ' + e.message); }
+  finally { await b.close(); }
+  console.log(fails ? `running-ui: ${fails} failing` : 'running-ui: all pass'); process.exit(fails ? 1 : 0);
+})();

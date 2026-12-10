@@ -7,6 +7,7 @@ import { EXERCISES } from './exercises.js';
 import { EXTRA } from './library-extra.js';
 import { MORE } from './library-more.js';
 import { ATHLETE } from './library-athlete.js';
+import { LIB_ENTRIES as RUN_DRILLS } from './rundrills.js';
 
 // Training types shown as extra filters next to the muscle groups.
 export const KINDS = { Plyometrics: 'plyo', Olympic: 'olympic', Stretching: 'stretch', Cardio: 'cardio', Running: 'run', HYROX: 'hyrox', Pilates: 'pilates' };
@@ -316,6 +317,7 @@ export const LIBRARY = [
   // ---- Plyometrics, Olympic lifts, stretching/mobility and cardio from free-exercise-db ----
   ...MORE.map(([id, name, muscles, equipment, pattern, extra]) => X(id, name, muscles, equipment, pattern, extra)),
   ...ATHLETE.map(([id, name, muscles, equipment, pattern, extra]) => X(id, name, muscles, equipment, pattern, extra)),
+  ...RUN_DRILLS.map(d => ({ ...d })), // running drills not already in the library (js/rundrills.js)
 ];
 
 // Flags that decide which NSCA-based rules apply to an exercise (see exercises.js):
