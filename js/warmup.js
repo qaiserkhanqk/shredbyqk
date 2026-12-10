@@ -40,14 +40,22 @@ export function dayMinutes(items, warmups = 0) {
 
 /**
  * Fit a day into `minutes`: first cut accessory sets to 2, then drop accessories from the end.
- * The first two items (main lifts) are never dropped.
+ * The first two real exercises (main lifts) are never dropped, and neither are the gentle moves added for a sore area
+ * (items noted "Rehab…", which come first): domain training (10 Dec 2026) found that counting those two as the "main
+ * lifts" let a 30-minute cap drop every real exercise, leaving an empty cardio day or one lift.
  * @returns { items, minutes, cut: [{ id, from, to }] }
  */
 export function fitTo(items, minutes, warmups = 0) {
   let out = items.map(it => it.slice()); const cut = [];
   const fits = () => dayMinutes(out, warmups) <= minutes;
-  for (let i = out.length - 1; i >= 2 && !fits(); i--) if (out[i][1] > 2) { cut.push({ id: out[i][0], from: out[i][1], to: 2 }); out[i][1] = 2; }
-  while (!fits() && out.length > 2) { const it = out.pop(); cut.push({ id: it[0], from: it[1], to: 0 }); }
-  for (let i = 1; i >= 0 && !fits(); i--) if (out[i] && out[i][1] > 3) { cut.push({ id: out[i][0], from: out[i][1], to: 3 }); out[i][1] = 3; }
+  const rehab = it => /^Rehab/.test(it[4] || '');
+  const mainIds = out.filter(it => !rehab(it)).slice(0, 2).map(it => it[0]);
+  const keep = it => rehab(it) || mainIds.includes(it[0]);
+  for (let i = out.length - 1; i >= 0 && !fits(); i--) if (!keep(out[i]) && out[i][1] > 2) { cut.push({ id: out[i][0], from: out[i][1], to: 2 }); out[i][1] = 2; }
+  for (let i = out.length - 1; i >= 0 && !fits(); i--) if (!keep(out[i])) { const [it] = out.splice(i, 1); cut.push({ id: it[0], from: it[1], to: 0 }); }
+  for (const id of [...mainIds].reverse()) { const it = out.find(x => x[0] === id); if (!fits() && it && it[1] > 3) { cut.push({ id, from: it[1], to: 3 }); it[1] = 3; } }
+  // Still over (short cap, two sore areas): the gentle moves drop to one set each, then the main lifts to two [J].
+  for (const it of out) if (!fits() && rehab(it) && it[1] > 1) { cut.push({ id: it[0], from: it[1], to: 1 }); it[1] = 1; }
+  for (const id of [...mainIds].reverse()) { const it = out.find(x => x[0] === id); if (!fits() && it && it[1] > 2) { cut.push({ id, from: it[1], to: 2 }); it[1] = 2; } }
   return { items: out, minutes: dayMinutes(out, warmups), cut };
 }

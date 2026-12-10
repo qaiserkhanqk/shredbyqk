@@ -48,4 +48,12 @@ export const ATHLETE = [
   ['fightRounds', 'Fight Rounds (5 × 5 min)', ['Full body', 'Core'], 'Bag', null, { kind: 'cardio', coach: 'intervals', work: 300, rest: 60, rounds: 5, guide: 'Five-minute rounds, one minute rest. Inside each round: bursts of 5–10 seconds, then 2–4 times as long at an easier pace.' }],
   ['boxRounds', 'Bag Rounds (6 × 3 min)', ['Full body', 'Shoulders'], 'Bag', null, { kind: 'cardio', coach: 'intervals', work: 180, rest: 60, rounds: 6, guide: 'Three-minute rounds on the bag or pads, one minute rest. Steady output with hard flurries.' }],
   ['deadHang', 'Dead Hang', ['Forearms', 'Back'], 'Pull-up bar', null, { hold: 30, guide: 'Hang from a bar with straight arms, shoulders gently active. Hold as long as you can with a good grip.' }],
+  // ---- Gaps found by domain training (10 Dec 2026): home and no-barbell swaps for programme exercises ----
+  ['pikePushUp', 'Pike Push-up', ['Shoulders', 'Triceps'], 'Bodyweight', null, { guide: 'Hands and feet on the floor, hips high in an upside-down V. Bend the elbows to lower the top of your head towards the floor, then press back. Easier: hands on a step.' }],
+  ['bandCurl', 'Band Curl', ['Biceps', 'Forearms'], 'Band', null, { guide: 'Stand on the band, palms forward. Curl your hands to your shoulders, elbows by your sides, lower slowly.' }],
+  ['towelCurl', 'Towel Curl', ['Biceps', 'Forearms'], 'Towel', null, { guide: 'Sit, loop a towel under one foot and hold both ends. Curl up while the leg pushes down just enough to make it hard. Slow on the way down.' }],
+  ['dbHangPowerClean', 'Dumbbell Hang Power Clean', ['Hamstrings', 'Glutes', 'Shoulders'], 'Dumbbells', null, { kind: 'olympic', coach: 'explosive', reps: 5, guide: 'Dumbbells at your knees, jump the hips forward and shrug, then catch the bells on your shoulders with soft knees.' }],
+  ['dbSnatch', 'Dumbbell Snatch', ['Hamstrings', 'Glutes', 'Shoulders'], 'Dumbbell', null, { kind: 'olympic', coach: 'explosive', reps: 5, guide: 'One dumbbell between your feet. Drive up fast and punch it straight overhead in one move. Swap hands each set.' }],
+  ['dbPushPress', 'Dumbbell Push Press', ['Shoulders', 'Triceps', 'Quads'], 'Dumbbells', null, { kind: 'olympic', coach: 'explosive', reps: 5, guide: 'Bells on your shoulders, a short dip at the knees, then drive them overhead with the legs.' }],
+  ['dbFarmersCarry', 'Dumbbell Farmers Carry', ['Forearms', 'Core'], 'Dumbbells', null, { kind: 'hyrox', coach: 'timer', mins: 1, guide: 'A heavy dumbbell in each hand, walk tall with short quick steps.' }],
 ];

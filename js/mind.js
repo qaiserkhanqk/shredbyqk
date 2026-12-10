@@ -46,8 +46,8 @@ export function goodNews(S, now = Date.now()) {
 /** What QK says back for each answer. 'struggling' always includes reaching out to a person. */
 export function reply(answer, S, now = Date.now()) {
   const news = goodNews(S, now);
-  if (answer === 'good') return { title: 'Glad to hear it', text: `${news[0]} Tonight: same bedtime, screens away 30 minutes before, and keep caffeine to the morning.`, light: false };
-  if (answer === 'low') return { title: 'Thanks for telling me', text: `${news.join(' ')} Today I've made your session a little lighter. A 10-minute calm session before bed helps sleep too.`, light: true };
+  if (answer === 'good') return { title: 'Glad to hear it', text: `${news[0]} Tonight: same bedtime, screens away 30 minutes before, and no tea or coffee in the 9 hours before bed.`, light: false };
+  if (answer === 'low') return { title: 'Thanks for telling me', text: `${news.join(' ')} Today I've made your session a little lighter. A 10-minute calm session before bed may help you sleep too.`, light: true };
   return {
     title: "I'm really glad you told me", light: true, support: true,
     text: `${news[0]} But how you feel matters more than any number. Please talk to someone today: a friend, family, or a doctor. If you ever feel unsafe, call your local emergency number now (${crisisLine('en')}).`,

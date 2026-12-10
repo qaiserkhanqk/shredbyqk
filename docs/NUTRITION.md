@@ -439,3 +439,64 @@ On the dashboard, **Menus to approve** lists what's waiting. QK can change a dis
 - Verified places rank slightly higher in search. The template for restaurants is in docs/RESTAURANT-VERIFIED.md.
 
 **Data.** `menu_submissions` and `shared_places` in supabase/schema.sql, plus `share_menu()`, which only a coach can call. Everything is cleaned before it's stored and when it's read (js/menushare.js): known dishes only, calories between 20 and 5,000, at most 150 items.
+
+## Domain training, 10 Dec 2026
+
+1,000 synthetic people (`makeProfiles` in `tools/sim100/personas.mjs`) went through the real nutrition logic. The checker is `tools/domaintrain/nutrition.mjs` and the test is `tests/domaintrain-nutrition.test.mjs`.
+
+**What it checks**
+
+- **Daily targets.**
+  - Resting burn matches Mifflin-St Jeor (Frankenfield 2005).
+  - The deficit is no more than 30% of maintenance and no faster than about 1% of body weight a week (ACSM 2009). A gain is 0–15% over maintenance.
+  - The floors hold: 1,200 kcal (women) / 1,500 kcal (men), and 90% of resting burn.
+  - Protein is 1.2–2.4 g per kg, using the reference weight above BMI 30 (Morton 2018; ISSN 2017).
+  - Energy availability stays at or above 30 kcal per kg of fat-free mass on a cut (IOC REDs 2023).
+  - There is no cut for under-18s (Lloyd 2014), in pregnancy, while breastfeeding, or at BMI under 18.5.
+  - Macros add up, and none of the numbers is NaN.
+- **Ramadan.**
+  - No meal reminders while fasting.
+  - A back-logged Sehri or Iftar is not stamped inside the fast. This is checked against `js/prayer.js` for 11 Pakistani and Gulf cities, Ramadan 2026–2030.
+- **Meal plans.**
+  - Foods come from the dish database, within ±10% of calories.
+  - Diet and allergies are checked against each dish's own ingredients, not its hand-written tags.
+  - Everything is halal.
+  - Lunch and dinner don't lead with the same food, and no food leads more than half of a week of plans.
+- **Food log.** 136 new phrases (`tools/domaintrain/foodlog-cases.json`): fractions, grams and ml, multi-item meals, Urdu script and Gulf dishes.
+
+**Changes**
+
+- [J] **Breastfeeding.** Breastfeeding now holds the calorie cut, as pregnancy does. The no-cut text already said so, but the code only checked pregnancy.
+- [J] **Allergy tags.** Diet-plan foods now also carry the allergy tags of their ingredients. Before this:
+  - Dahi in the tikka, boti and biryani marinades wasn't caught by "dairy".
+  - Egg and cream in reshmi kebab weren't caught, nor the egg in shami kebab.
+  - Soya and tofu had no soy tag.
+
+  Fish and Soy were added to "Anything you can't eat?".
+- [J] **Default Iftar and Sehri log times.** The default Iftar log time is now 19:00 (was 18:00, which is before Maghrib for much of Ramadan in Karachi, Quetta and the Gulf). The default Sehri time is now 03:30. `timeFor` also takes the day's fasting times when they are known.
+- [J] **Meal-plan variety.**
+  - Lunch and dinner look at up to six candidates and keep three that lead with different foods.
+  - Day to day, the lead rotates among options within 10% of the meal's calories.
+- [J] **Protein vs calories.** A protein-boosted plan is not used if it is more than 10% over the calories and the first plan wasn't. The plan then says plainly that protein is short.
+- [J] **The "can't reach the target" note.** It is worked out again after the options are reordered.
+- [J] **Vegetarian leads.** Options within 3 g of the meal's protein count as level, and the one with fewer calories leads (paneer or tofu, not a larger bowl of daal at the same protein).
+- [J] **Food-log reading.**
+  - "quarter" and "chauthai" mean ¼, and glued units ("200g", "500ml") are read.
+  - Two amounts with their own foods ("1 samosa 2 pakoray") are split.
+  - "pita" is Arabic bread, and laban is salted lassi.
+  - Flavoured shakes are milkshakes.
+  - "kele" and "date" are read.
+  - A bare ingredient with no dish of its own ("10 badam", "2 tbsp honey") is asked about rather than guessed as badam doodh or a honey paratha.
+
+**Known and left:**
+
+- Days of 1,400 kcal or less split into five meals can come out more than 10% over, because one roti, egg and chai already fill a small meal.
+- On narrow diets with a high protein target, chicken breast still leads lunch and dinner on some days.
+- Under 14, there are no adult targets, by design.
+
+There is no whey or plain-nuts dish yet, so "ek scoop whey" isn't caught.
+
+**Not verified:**
+
+- The app's cycle setting "breastfeeding" isn't yet copied into the profile's `healthFlags`.
+- `food.js` doesn't yet pass the day's fasting times to `timeFor`.

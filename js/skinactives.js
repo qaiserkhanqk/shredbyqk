@@ -18,9 +18,11 @@ export const GUIDE = Object.freeze({
       'Not on the same night as AHA or BHA acids or benzoyl peroxide.',
       'Not when pregnant, trying to get pregnant or breastfeeding.',
       'Retinol and retinal are the gentler cosmetic forms; adapalene 0.1% gel is the one most studied for spots (from a pharmacy).',
-    ], src: ['aadRetinoid', 'yaleAcneHome', 'leyden2017', 'kafi2007', 'nice198', 'aadAcne2024'] },
+      'Face products sold in the EU now have at most 0.3% retinol (0.05% in body lotions); a lower strength is a fine place to start.',
+    ], src: ['aadRetinoid', 'yaleAcneHome', 'leyden2017', 'kafi2007', 'nice198', 'aadAcne2024', 'euVitA2024'] },
   aha: { name: 'AHA exfoliating acid (glycolic, lactic or mandelic)', short: 'AHA acid', when: 'pm',
     line: 'Evenings, 1–2 times a week to start, never on retinoid nights.',
+    lineAlone: 'Evenings, 1–2 times a week to start.',
     how: [
       'Apply to clean, dry skin and leave on (or rinse, if it is a wash-off product).',
       'Lactic and mandelic acid are gentler than glycolic.',
@@ -29,6 +31,7 @@ export const GUIDE = Object.freeze({
     ], src: ['kornhauser2010', 'aadSensitive'] },
   bha: { name: 'Salicylic acid (BHA, 0.5–2%)', short: 'Salicylic acid', when: 'pm',
     line: 'Works inside pores; 2–3 evenings a week to start, not on retinoid nights.',
+    lineAlone: 'Works inside pores; 2–3 evenings a week to start.',
     how: [
       'As a leave-on toner or serum on clean, dry skin, only where you get shine, blackheads or spots.',
       'Or as a wash: leave the lather on for about a minute, then rinse.',
@@ -133,6 +136,9 @@ export const CLASH_RULES = Object.freeze([
   { id: 'vitcNiacinamide', level: 'ok', src: ['bissett2005', 'alniaimi2017'], text: 'Vitamin C and niacinamide are fine together.' },
   { id: 'pregRetinoid', level: 'stop', src: ['nice198', 'aadRetinoid', 'chien2016'], text: 'Retinoids are not for use when pregnant, trying to get pregnant or breastfeeding. Stop it and ask your doctor what to use instead.' },
   { id: 'pregHq', level: 'stop', src: ['chien2016', 'harvardMelasma'], text: 'Hydroquinone: check with your doctor before using it when pregnant or breastfeeding.' },
+  // [J] Domain training, 10 Dec 2026: salicylic acid in pregnancy is acceptable at low strength on small areas or as a
+  // wash; broad, high-strength or occluded use (peels) is best avoided (Chien 2016; Mayo Clinic; Kutlu 2023 review).
+  { id: 'pregBha', level: 'change', src: ['chien2016', 'mayoPregAcne'], text: 'Salicylic acid when pregnant or breastfeeding: a wash-off product, or 2% or less on small areas only, and no salicylic acid peels. Check with your doctor or pharmacist.' },
   { id: 'rxTablets', level: 'stop', src: ['aadAcne2024'], text: 'You take tablets for your skin: check with your prescriber before adding retinoids, acids or benzoyl peroxide.' },
   { id: 'minorRetinoid', level: 'stop', src: ['yaleKids'], text: 'Under 18: retinoids only with a doctor\'s advice.' },
   { id: 'hq', level: 'change', src: ['harvardMelasma'], text: 'Hydroquinone is a prescription product in many countries: use it only as a doctor told you.' },
@@ -170,6 +176,7 @@ export function checkClashes(items = [], who = {}) {
   if (who.pregnant && all('retinoid').length) add('pregRetinoid', all('retinoid').map(p => p.name));
   if (who.pregnant && all('hydroquinone').length) add('pregHq', all('hydroquinone').map(p => p.name));
   else if (all('hydroquinone').length) add('hq', all('hydroquinone').map(p => p.name));
+  if (who.pregnant && all('bha').length) add('pregBha', all('bha').map(p => p.name));
   if ((who.rx || []).includes('tablets') && ['retinoid', 'aha', 'bha', 'bpo'].some(g => all(g).length)) add('rxTablets', ['retinoid', 'aha', 'bha', 'bpo'].flatMap(g => all(g)).map(p => p.name));
   if (who.minor && all('retinoid').length && !(who.rx || []).includes('retinoid')) add('minorRetinoid', all('retinoid').map(p => p.name));
   const order = { stop: 0, change: 1, ok: 2 };

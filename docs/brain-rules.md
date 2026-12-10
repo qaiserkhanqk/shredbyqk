@@ -160,10 +160,15 @@ All thresholds in this section are [J] needs QK sign-off.
 
 - Habits:
   - morning light, sleep < 6.5 h;
-  - caffeine cut-off before 1 p.m., sleep < 6.5 h;
+  - caffeine cut-off before 1 p.m., sleep < 6.5 h; [J] one wording per situation (first match): fasting in Ramadan (soon after
+    iftar, not late at night or at suhoor), shift work (about 9 hours before planned sleep), pregnancy (adds "under 200 mg a
+    day"), under 18 (small, before lunch, no energy drinks), everyone else (before 1 p.m.);
   - wind-down, sleep quality ≥ 5;
-  - consistent wake time, wake spread ≥ 60 min;
+  - consistent wake time, wake spread 60 min to under 3 h; [J] at 3 h or more (or `profile.shiftWork`) it is a rota, so a
+    shift-sleep card replaces it (dark, quiet room for daytime sleep; the same short routine before every sleep);
   - habit stacking, below the weekly goal.
+- [J] Shift work: a moved wake time alone no longer fires `recovery.travel` (it lightened training on every rota change).
+  The DNA caffeine card is also off for fasting days, shift workers and under-18s.
 - These are behavioural levers only, with no brain-training claims. Sources: Blume et al. 2019 (light); Drake et al. 2013 (caffeine 6 h before bed); Phillips et al. 2017 (sleep regularity).
 - **trend.recheck.** A corrective re-check is due.
 - **skin.routine.** The routine is still open today.
@@ -198,8 +203,9 @@ Never name a hormone or give a diagnosis. A guard rejects the words *will*, horm
 **Heads-up card.** "Heads up: the next 3 days usually feel harder for you. We've lightened Thursday." That
 lightening is stored and applied on the day through `cycle.pattern-planned`, and it can be undone.
 
-**Low mood for 2 weeks.** At least 10 of 14 days logged, with 80% of them at 1–2. This shows the app's existing
-support wording from `js/moodui.js` plus the crisis line from `js/safety.js`. No clinical label.
+**Low mood for 2 weeks.** [J] At least 7 of 14 days logged (was 10 until 10 Dec 2026), with 80% of them at 1–2. This shows the app's existing
+support wording from `js/moodui.js` plus the crisis line from `js/safety.js`. No clinical label. It is never switched off by
+"What the brain uses": turning check-ins off stops them changing the plan, not this card.
 
 ## DNA (feature flag `dna`, off by default; the feature stays "Coming soon") [J]
 
@@ -288,3 +294,31 @@ support wording from `js/moodui.js` plus the crisis line from `js/safety.js`. No
   `nightly.skin_temp` (or `wristTemp`) is passed in. Until then the "feeling ill" check-in covers illness.
 - **Weather.** No weather source exists. Heat uses the person's own "outdoor / hot / very hot" tap. `tempC` is ready
   for a weather feed.
+
+## Habit evidence, 10 Dec 2026
+
+Checked for the domaintrain pass (tools/domaintrain/mind.mjs, tests/domaintrain-mind.test.mjs). Strength: strong = several
+RCTs or a meta-analysis of RCTs; moderate = RCTs with limits, or consistent large cohorts; weak = small trials, mechanism or
+expert advice only. The cards say "can help" or "may help" at most; none promises a result or a timeframe.
+
+| Rule | Evidence | Strength | Source |
+|---|---|---|---|
+| habits.morning-light | Morning light shifts the body clock earlier and supports night-time sleep; evening light delays it. | Moderate (lab studies; few field RCTs) | Blume, Garbazza & Spitschan 2019, Somnologie, doi:10.1007/s11818-019-00215-x |
+| habits.caffeine (before 1 p.m.) | 400 mg taken 6 h before bed still cut sleep by over 1 h. A meta-analysis of 24 studies: caffeine cut sleep by about 45 min and efficiency by 7%; the authors suggest about 9 h between a normal cup and bed, longer for big doses. 1 p.m. assumes a bedtime near 11 p.m. | Strong | Drake et al. 2013, J Clin Sleep Med, doi:10.5664/jcsm.3170; Gardiner et al. 2023, Sleep Med Rev 69:101764, doi:10.1016/j.smrv.2023.101764 |
+| habits.caffeine-shift | Same evidence, expressed as hours before planned sleep, because clock times don't apply to rotas. | Strong (timing), weak (shift-specific trials) | As above |
+| habits.caffeine-ramadan | Fasting rules out daytime caffeine; the same hours-before-sleep evidence applies from iftar. | Weak (applied, not trialled in Ramadan) | As above |
+| habits.caffeine-pregnant | Usual advice: under 200 mg a day in pregnancy. | Guideline | NHS "Foods to avoid in pregnancy"; ACOG Committee Opinion 462 (2010, reaffirmed) |
+| habits.caffeine-young | No safe level set for children; EFSA suggests up to 3 mg/kg a day for adolescents; energy drinks not advised for young people. | Guideline | EFSA 2015, doi:10.2903/j.efsa.2015.4102; AAP 2011, Pediatrics, doi:10.1542/peds.2011-0965 |
+| habits.wind-down | Light-emitting screens before bed delay melatonin and sleepiness; sleep-hygiene advice on its own has modest effects. | Moderate (mechanism) / weak (outcome) | Chang et al. 2015, PNAS, doi:10.1073/pnas.1418490112; Irish et al. 2015, Sleep Med Rev, doi:10.1016/j.smrv.2014.10.001 |
+| habits.wake-time | Irregular sleep timing is linked with higher mortality, more strongly than sleep length (observational, 60,977 people). | Moderate (cohort; a pattern, not proof of cause) | Windred et al. 2024, Sleep 47(1), doi:10.1093/sleep/zsad253; Phillips et al. 2017, Sci Rep, doi:10.1038/s41598-017-03171-4 |
+| habits.shift-sleep | Dark, quiet rooms and a fixed pre-sleep routine are the standard shift-work sleep advice; trial evidence is thin. | Weak | Wickwire et al. 2017, Chest, doi:10.1016/j.chest.2016.12.007 |
+| recovery.travel card | Light at the new morning and short naps help re-set after flights. | Moderate | Roach & Sargent 2019, Front Physiol, doi:10.3389/fphys.2019.00927 |
+| habits.stacking | Tying a new action to an existing cue ("if X, then I do Y") increases follow-through. | Strong (meta-analysis, 94 studies) | Gollwitzer & Sheeran 2006, Adv Exp Soc Psychol, doi:10.1016/S0065-2601(06)38002-1 |
+| recovery.stress-very-high (slow breathing card) | Breathwork lowered self-reported stress a little to moderately (12 RCTs, g -0.35); most trials used slow breathing; moderate risk of bias. | Moderate | Fincham et al. 2023, Sci Rep 13:432, doi:10.1038/s41598-022-27247-y; Zaccaro et al. 2018, Front Hum Neurosci, doi:10.3389/fnhum.2018.00353 |
+| mind.low-mood (three good things, breathing) | Gratitude exercises: small effects on mood in trials. | Weak to moderate | Seligman et al. 2005, Am Psychol, doi:10.1037/0003-066X.60.5.410 |
+| Low mood for 2 weeks → support | PHQ-2 asks about low mood on "more than half the days" over two weeks; the card points to people and crisis lines, never a label. | Strong (screening tool) | Kroenke et al. 2003, Med Care, doi:10.1097/01.MLR.0000093487.78664.3C |
+| Training on low-mood weeks (Brain lesson, Move pillar) | Walking or jogging, yoga and strength training reduced depression symptoms in RCTs, more so when intense. | Strong | Noetel et al. 2024, BMJ 384:e075847, doi:10.1136/bmj-2023-075847 |
+
+Not used, on purpose: cold exposure (small trials, and risks in pregnancy and with heart conditions), NSDR / yoga nidra as
+a separate card (small trials; Sukoon covers slow breathing), and walking after meals (good evidence for lower blood sugar
+after meals, Buffey et al. 2022, Sports Med, doi:10.1007/s40279-022-01649-4, but it belongs to nutrition, not Mind).

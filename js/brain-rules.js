@@ -41,6 +41,8 @@ export const SETTINGS = Object.freeze({
 
 const lowBlood = id => ({ all: [{ s: `blood.${id}`, op: 'in', v: ['out', 'borderline'] }, { s: `blood.${id}`, f: 'dir', op: '==', v: 'low' }, { s: `blood.${id}`, f: 'stale', op: '!=', v: true }] });
 const C = (text, kind = 'tip', extra = {}) => ({ kind, text, ...extra });
+// Not fasting today: no Ramadan signal, or Ramadan mode on but not fasting today. Clock-time caffeine advice needs this.
+const NOT_FASTING = { not: { s: 'ramadan', f: 'fasting', op: '==', v: true } };
 
 export const RULES = Object.freeze([
   /* ---- 1 Safety ---- */
@@ -68,7 +70,8 @@ export const RULES = Object.freeze([
   { id: 'recovery.ill-return-2', tier: 2, area: 'recovery', why: ['illReturn'], when: { s: 'illReturn', op: '==', v: 2 }, set: { intensity: 'lighter' } },
   { id: 'recovery.stress-very-high', tier: 2, area: 'mind', why: ['stress'], when: { s: 'stress', op: '>=', v: 6 }, set: { intensity: 'lighter' },
     card: C('A stressful day. Five minutes of slow breathing in Sukoon can help you settle before training.', 'mind', { go: 'calm' }) },
-  { id: 'recovery.travel', tier: 2, area: 'habits', why: ['wakeShift', 'travel'], when: { any: [{ s: 'wakeShift' }, { s: 'travel' }] }, set: { intensity: 'lighter' },
+  // Shift workers' wake times move with every rota change, so a moved wake time alone isn't jet lag for them [J] (domaintrain, 2026-12-10).
+  { id: 'recovery.travel', tier: 2, area: 'habits', why: ['wakeShift', 'travel'], when: { any: [{ all: [{ s: 'wakeShift' }, { not: { ctx: 'shift' } }] }, { s: 'travel' }] }, set: { intensity: 'lighter' },
     card: C('Your body clock is off its usual time. Get outdoor light soon after you wake in the new time zone, and keep naps under 30 minutes.', 'habit') },
   { id: 'recovery.ramadan', tier: 2, area: 'ramadan', why: ['ramadan'], when: { s: 'ramadan', f: 'fasting', op: '==', v: true }, set: { session: 'after-iftar', food: 'suhoor-iftar' } },
   { id: 'recovery.heat', tier: 2, area: 'heat', why: ['heat'], when: { s: 'heat', op: '==', v: 'hot' }, set: { session: 'earlier-shorter', recovery: 'fluids' } },
@@ -90,10 +93,18 @@ export const RULES = Object.freeze([
   { id: 'trend.portion', tier: 5, area: 'nutrition', deficit: true, needs: ['weightGoal'], why: ['kcal'], when: { s: 'kcal', f: 'pct', op: '>', v: 15 }, set: { food: 'portion' } },
   /* ---- 6 Low priority: cards only ---- */
   { id: 'trend.recheck', tier: 6, area: 'training', why: ['weakLinks'], when: { s: 'weakLinks', f: 'due', op: '>', v: 0 }, card: C('A corrective re-check is due: film one set of the movement and the app checks it again.', 'tip', { go: 'train' }) },
+  // Habit cards (evidence: docs/brain-rules.md "Habit evidence, 10 Dec 2026"). The caffeine card has one wording per
+  // situation, first match wins: fasting in Ramadan, shift work, pregnancy, under 18, everyone else [J] (domaintrain, 2026-12-10).
   { id: 'habits.morning-light', tier: 6, area: 'habits', why: ['sleep'], when: { s: 'sleep', op: '<', v: 6.5 }, card: C('Get 10 minutes of outdoor light within an hour of waking. It helps set your body clock for tonight.', 'habit', { habit: 'light' }) },
-  { id: 'habits.caffeine', tier: 6, area: 'habits', why: ['sleep'], when: { s: 'sleep', op: '<', v: 6.5 }, card: C('Last coffee or tea before 1 p.m. today. Caffeine stays in the body for hours.', 'habit', { habit: 'caffeine' }) },
+  { id: 'habits.caffeine', tier: 6, area: 'habits', why: ['sleep'], when: { all: [{ s: 'sleep', op: '<', v: 6.5 }, NOT_FASTING, { not: { ctx: 'shift' } }, { not: { ctx: 'pregnant' } }, { not: { ctx: 'minor' } }] }, card: C('Last coffee or tea before 1 p.m. today. Caffeine stays in the body for hours.', 'habit', { habit: 'caffeine' }) },
+  { id: 'habits.caffeine-ramadan', tier: 6, area: 'habits', why: ['sleep', 'ramadan'], when: { all: [{ s: 'sleep', op: '<', v: 6.5 }, { not: NOT_FASTING }] }, card: C('Have tea or coffee soon after iftar, not late at night or at suhoor, so it is out of your system by the time you sleep.', 'habit', { habit: 'caffeine' }) },
+  { id: 'habits.caffeine-shift', tier: 6, area: 'habits', why: ['sleep', 'wakeSpread'], when: { all: [{ s: 'sleep', op: '<', v: 6.5 }, NOT_FASTING, { ctx: 'shift' }] }, card: C('Last coffee or tea about 9 hours before you plan to sleep, whatever time of day that is.', 'habit', { habit: 'caffeine' }) },
+  { id: 'habits.caffeine-pregnant', tier: 6, area: 'habits', why: ['sleep'], when: { all: [{ s: 'sleep', op: '<', v: 6.5 }, NOT_FASTING, { not: { ctx: 'shift' } }, { ctx: 'pregnant' }] }, card: C('Last coffee or tea before 1 p.m. In pregnancy the usual advice is under 200 mg of caffeine a day, about two mugs of instant coffee.', 'habit', { habit: 'caffeine' }) },
+  { id: 'habits.caffeine-young', tier: 6, area: 'habits', why: ['sleep'], when: { all: [{ s: 'sleep', op: '<', v: 6.5 }, NOT_FASTING, { not: { ctx: 'shift' } }, { not: { ctx: 'pregnant' } }, { ctx: 'minor' }] }, card: C('Keep tea, coffee and cola small and before lunch, and skip energy drinks: under 18, caffeine affects sleep more.', 'habit', { habit: 'caffeine' }) },
   { id: 'habits.wind-down', tier: 6, area: 'habits', why: ['sleepQ'], when: { s: 'sleepQ', op: '>=', v: 5 }, card: C('Try a 20-minute wind-down tonight: screens away, lights low, the same steps each night.', 'habit', { habit: 'winddown' }) },
-  { id: 'habits.wake-time', tier: 6, area: 'habits', why: ['wakeSpread'], when: { s: 'wakeSpread', op: '>=', v: 60 }, card: C('Your wake time moves around a lot. The same wake time every day, weekends too, is the simplest sleep habit there is.', 'habit', { habit: 'wake' }) },
+  // Wake-time spread of 1–3 hours: a fixed wake time. Over 3 hours is a rota, not a habit to fix: a shift-sleep card instead [J].
+  { id: 'habits.wake-time', tier: 6, area: 'habits', why: ['wakeSpread'], when: { all: [{ s: 'wakeSpread', op: '>=', v: 60 }, { not: { ctx: 'shift' } }] }, card: C('Your wake time moves around a lot. The same wake time every day, weekends too, is the simplest sleep habit there is.', 'habit', { habit: 'wake' }) },
+  { id: 'habits.shift-sleep', tier: 6, area: 'habits', why: ['wakeSpread'], when: { ctx: 'shift' }, card: C('Your sleep times move a lot, as with shift work. Keep the room dark and quiet for daytime sleep, and use the same short routine before every sleep.', 'habit', { habit: 'wake' }) },
   { id: 'habits.stacking', tier: 6, area: 'habits', why: ['adherence'], when: { s: 'adherence', f: 'onTarget', op: '==', v: false }, card: C('Tie training to something you already do every day: "after I drop the kids at school, I go to the gym".', 'habit') },
   { id: 'skin.routine', tier: 6, area: 'skin', why: ['skinRoutine'], when: { s: 'skinRoutine', f: 'todayDone', op: '==', v: false }, card: C('Your skin routine for today is still open. Two minutes, morning or evening.', 'skin', { go: 'skinroutine' }) },
   { id: 'skin.persistent', tier: 6, area: 'skin', why: ['breakouts'], when: { any: [{ s: 'breakouts', op: '>=', v: 10 }, { s: 'breakouts', f: 'severe', op: '==', v: true }] }, card: C('Breakouts on most days for two weeks. Worth seeing a dermatologist: they can look at it properly.', 'doctor') },
@@ -102,7 +113,7 @@ export const RULES = Object.freeze([
     when: { all: [{ s: 'shedding', f: 'pct', op: '>=', v: 50 }, { any: [lowBlood('ferritin'), lowBlood('vitd'), { all: [{ s: 'blood.tsh', op: 'in', v: ['out', 'borderline'] }, { s: 'blood.tsh', f: 'stale', op: '!=', v: true }] }, { s: 'protein', op: '<', v: 60 }, { s: 'stress', op: '>=', v: 5 }] }] },
     card: C('Pattern noticed: your comb counts went up in the same weeks as other changes in your logs. Worth mentioning to a dermatologist or your doctor.', 'pattern') },
   { id: 'dna.test-first', tier: 6, area: 'dna', why: ['dna.vitaminD'], when: { all: [{ s: 'dna.vitaminD', op: '==', v: 'low' }, { not: { s: 'blood.vitd' } }] }, card: C('Next time you get blood work done, ask for vitamin D first.', 'test') },
-  { id: 'dna.caffeine', tier: 6, area: 'dna', why: ['dna.caffeine'], when: { all: [{ s: 'dna.caffeine', op: '==', v: 'slow' }, { not: { ctx: 'caffeineMeasured' } }] }, card: C('Try your last coffee before noon for a couple of weeks and see how you sleep.', 'habit', { habit: 'caffeine' }) },
+  { id: 'dna.caffeine', tier: 6, area: 'dna', why: ['dna.caffeine'], when: { all: [{ s: 'dna.caffeine', op: '==', v: 'slow' }, { not: { ctx: 'caffeineMeasured' } }, NOT_FASTING, { not: { ctx: 'shift' } }, { not: { ctx: 'minor' } }] }, card: C('Try your last coffee before noon for a couple of weeks and see how you sleep.', 'habit', { habit: 'caffeine' }) },
   { id: 'ramadan.suggest', tier: 6, area: 'ramadan', why: [], when: { ctx: 'ramadanSuggest' }, card: C('Ramadan is close. Switch on Ramadan mode in your profile and training moves around iftar.', 'tip', { go: 'profile' }) },
 ]);
 export const RULE = Object.freeze(Object.fromEntries(RULES.map(r => [r.id, r])));

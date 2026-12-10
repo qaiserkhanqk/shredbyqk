@@ -164,3 +164,40 @@ try, never as a fix; the closing line is always "If something on your skin worri
 **Long-term history.** Checks are kept on the phone (up to 400). Past the limit the most crowded checks are thinned;
 the first and the latest are never removed, so "Since your first check" always starts at day one (the first check
 in similar light, or the very first with a note if the light differed).
+
+## 9. Domain training, 10 Dec 2026
+
+**What was checked.** `tools/domaintrain/skin.mjs` runs every combination of skin type (4) × sensitive (2) × concerns
+(all 64 subsets of breakouts, pigment, redness, lines, dullness, pores) × age band (under 18, adult, 50+) × pregnancy
+(no, pregnant, trying, breastfeeding) × prescription (none, retinoid, cream, tablets, retinoid + tablets) × sex ×
+weak-link adjustment (none, redness, breakouts, T-zone oil, pigment) × retinoid build-up × skin-check zones (none, shiny
+T-zone, red cheeks, chin spots, pigment) through `buildRoutine` (157,440 routines), 4,000 random product sets through
+`checkClashes`, 7,680 skin-check suggestion sets through `skincare.recommend`, and 6,000 seeded hair profiles through
+`hair.plan` and `redFlags`. Invariants: no retinoid (step or wording) in pregnancy, trying or breastfeeding, or for
+under-18s; no leave-on salicylic acid in pregnancy; no added actives on top of a prescription; SPF last in every
+morning, every weekday, never at night; cleanse → treat → moisturise → SPF; night-only actives (retinoid, acids) at
+night, vitamin C and benzoyl peroxide in the morning; thinnest to thickest as each day is applied; retinoid and acid
+never on the same evening and at least one rest evening; the builder never makes a pair its own clash checker flags;
+the clash checker always catches pregnancy + retinoid, hydroquinone or salicylic acid, under 18 + retinoid, retinoid or
+acid without morning SPF, and retinoid in the morning; hair never names a medicine, hides products and supplements for
+under-18s, keeps the biotin blood-test warning, and shows every red flag; no NaN, US spelling, banned or claim words.
+`tests/domaintrain-skin.test.mjs` runs the quick set in `npm test`.
+
+**Found and fixed** (all in `js/skinroutine.js` / `js/skinactives.js`):
+
+| Finding | Cases | Fix |
+|---|---|---|
+| Morning treatment steps out of thin-to-thick order (azelaic cream before niacinamide serum) | 19,648 | [J] treatment steps sorted thinnest first (R22) |
+| Pregnant, trying or breastfeeding with a prescribed retinoid: the evening step still said "as your prescriber told you" | 5,632 | [J] a note and the step now say stop it and ask the prescriber or pharmacist (R16) |
+| Acid step said "never on retinoid nights" when there is no retinoid (confusing in pregnancy and for under-18s) | 6,400 | the line without the retinoid clause is shown when there is no retinoid |
+| "1 nights a week" | 1,240 | plural fixed |
+| Clash checker had no pregnancy rule for salicylic acid | — | [J] new `pregBha` rule: wash-off, or 2% or less on small areas, no peels; check with a doctor or pharmacist |
+
+**Sources refreshed** (data/skin-routine-sources.json): NICE NG198 still lists topical retinoids as contraindicated in
+pregnancy and when planning one, with adapalene + benzoyl peroxide "avoid in pregnancy, caution in breastfeeding" (the
+app keeps its stricter line for breastfeeding). Mayo Clinic's pregnancy acne page (avoid topical retinoids; benzoyl
+peroxide and azelaic acid acceptable) added as `mayoPregAcne`. Chien 2016 and Mayo: salicylic acid only at low strength
+on small areas, no broad or occluded use. EU Regulation 2024/996 (SCCS 2022 opinion) caps cosmetic retinol at 0.3%
+retinol equivalent for the face and 0.05% in body lotion, added as `euVitA2024` and to the retinoid how-to [J]. AAD and
+BAD sunscreen advice (broad-spectrum SPF 30+, 4–5 UVA stars) unchanged. Not re-checked this round: ACOG's own FAQ page
+(not retrieved), UKTIS monographs, the Official Journal text of 2024/996 (dates taken from a secondary summary).

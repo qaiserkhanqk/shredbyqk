@@ -103,6 +103,8 @@ let plateMeal = null;
 const DAYMS = 864e5;
 const ramadan = () => ramadanOn(ctx.S.profile);
 const nowMeal = () => mealFor(Date.now(), ramadan());
+// That day's Fajr and Maghrib from the prayer-times place (js/lifestage.js fastHours); null → the 19:00 / 03:30 defaults.
+const fastOn = (daysAgo = 0) => (ramadan() && ctx.fast ? ctx.fast(new Date(Date.now() - (daysAgo || 0) * 864e5)) : null);
 const mealList = () => ramadan() ? RAMADAN_MEALS : MEALS;
 const viewT = () => Date.now() - viewDays * DAYMS; // a moment on the day being looked at
 const dayName = d => d === 0 ? 'Today' : d === 1 ? 'Yesterday' : d === -1 ? 'Tomorrow' : new Date(Date.now() - d * DAYMS).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -1206,7 +1208,7 @@ function addEntry(ref, opts, source, extra = {}) {
   if (viewDays < 0) { viewDays = 0; queueMicrotask(() => ctx.toast('Logged for today: food is logged on the day you eat it')); }
   const meal = extra.meal || addTarget || nowMeal();
   if (addTarget) queueMicrotask(() => { addTarget = null; renderAdd(); }); // everything added in this tap goes to that meal
-  const at = extra.at ?? (viewDays || meal !== nowMeal() ? timeFor(meal, viewDays, Date.now(), ramadan()) : Date.now());
+  const at = extra.at ?? (viewDays || meal !== nowMeal() ? timeFor(meal, viewDays, Date.now(), ramadan(), fastOn(viewDays)) : Date.now());
   const e = { id: uid(), at, meal, source, ...entryFrom(ref, opts, extra), ...(extra.photo ? { photo: extra.photo } : {}) };
   if (extra.stage) { staged.push(e); return e; }
   F().log.push(e);
@@ -1223,7 +1225,7 @@ function editEntry(id) {
   openSheet(it.ref, it.opts, (o, ref, extra) => {
     if (ref.id !== it.ref.id) { delete it.photoG; delete it.weighedG; } // a different dish: the photo estimate no longer applies
     const days = Math.round((new Date(dayKeyOf(Date.now())) - new Date(dayKeyOf(it.at))) / DAYMS);
-    const meal = extra.meal || it.meal, at = meal === it.meal ? it.at : timeFor(meal, days, Date.now(), ramadan());
+    const meal = extra.meal || it.meal, at = meal === it.meal ? it.at : timeFor(meal, days, Date.now(), ramadan(), fastOn(days));
     Object.assign(it, entryFrom(ref, o, extra), { id: it.id, at, meal });
     if (weigh && ref.id === it.ref.id) { if (extra.weighedG) it.weighedG = extra.weighedG; else delete it.weighedG; }
     ctx.persist(); renderFood(); renderSnap();

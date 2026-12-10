@@ -70,13 +70,16 @@ export function canDo(lib, id, have) {
 // Not a diagnosis. Rules keep loaded movements away from the sore area and add gentle exercises a physio
 // would commonly start with. Sharp pain, swelling, numbness or pain past two weeks: see a professional.
 export const PAIN = {
-  shoulder: { label: 'Shoulder', avoidPattern: ['press', 'dip'], avoidIds: ['uprightRow', 'arnoldPress', 'frontRaise', 'yPushPressBehindTheNeck', 'yOverheadSquat', 'xOneArmOverheadKettlebellSquat'], rehab: ['bandER', 'bandPullApart'] },
-  knee: { label: 'Knee', avoidPattern: ['lunge'], avoidKinds: ['plyo'], avoidIds: ['legExtension', 'jumpSquat', 'xZercherSquat'], rehab: ['spanishSquat', 'terminalKneeExt'] },
-  back: { label: 'Lower back', avoidPattern: [], avoidIds: ['deadlift', 'goodMorning', 'bentRow', 'xBarbellRearDeltRow', 'xLandmineRow', 'yCleanPull', 'backExt'], rehab: ['mcgillCurlUp', 'birdDog'] },
-  elbow: { label: 'Elbow', avoidPattern: ['triExt'], avoidIds: ['closeGrip', 'chinUp', 'chestDip', 'benchDip', 'xSmithMachineCloseGripBenchPress'], rehab: ['eccWristExt', 'isoWristExt'] },
-  wrist: { label: 'Wrist', avoidPattern: ['pushUp'], avoidIds: ['frontSquat', 'wristCurl', 'xBarbellFloorPress'], rehab: ['isoWristFlex', 'gripSqueeze'] },
-  hip: { label: 'Hip', avoidPattern: ['lunge'], avoidIds: ['xWideStanceBarbellSquat', 'xPliDumbbellSquat', 'bulgarian'], rehab: ['clamshell', 'sideLyingAbd'] },
+  shoulder: { label: 'Shoulder', avoidPattern: ['press', 'dip'], avoidIds: ['uprightRow', 'arnoldPress', 'frontRaise', 'yPushPressBehindTheNeck', 'yOverheadSquat', 'xOneArmOverheadKettlebellSquat', 'pikePushUp', 'dbPushPress'], rehab: ['bandER', 'bandPullApart'], alt: ['isoER', 'wallSlide', 'scapSetting'] },
+  knee: { label: 'Knee', avoidPattern: ['lunge'], avoidKinds: ['plyo'], avoidIds: ['legExtension', 'jumpSquat', 'xZercherSquat'], rehab: ['spanishSquat', 'terminalKneeExt'], alt: ['straightLegRaise', 'quadSet'] },
+  back: { label: 'Lower back', avoidPattern: [], avoidIds: ['deadlift', 'goodMorning', 'bentRow', 'xBarbellRearDeltRow', 'xLandmineRow', 'yCleanPull', 'backExt', 'dbSnatch', 'dbHangPowerClean'], rehab: ['mcgillCurlUp', 'birdDog'] },
+  elbow: { label: 'Elbow', avoidPattern: ['triExt'], avoidIds: ['closeGrip', 'chinUp', 'chestDip', 'benchDip', 'xSmithMachineCloseGripBenchPress'], rehab: ['eccWristExt', 'isoWristExt'], alt: ['elbowWristHandAROM', 'wallPushWristExt'] },
+  wrist: { label: 'Wrist', avoidPattern: ['pushUp'], avoidIds: ['frontSquat', 'wristCurl', 'xBarbellFloorPress', 'pikePushUp'], rehab: ['isoWristFlex', 'gripSqueeze'], alt: ['wristAROM', 'towelBehindBack'] },
+  hip: { label: 'Hip', avoidPattern: ['lunge'], avoidIds: ['xWideStanceBarbellSquat', 'xPliDumbbellSquat', 'bulgarian'], rehab: ['clamshell', 'sideLyingAbd'], alt: ['birdDog'] },
 };
+// When the usual kind of training can't be done at all (Olympic lifts with no barbell or dumbbells, HYROX stations
+// with no sled or ski machine), the nearest kind that trains the same qualities [J] (domain training, 10 Dec 2026).
+const NEAR_KIND = { olympic: ['plyo'], hyrox: ['cardio', 'plyo', 'gym'], cardio: ['run'], run: ['cardio'] };
 export function hurts(lib, id, areas = []) {
   const x = lib[id]; if (!x) return false;
   return areas.some(a => { const r = PAIN[a]; return r && (r.avoidIds.includes(id) || r.avoidPattern.includes(x.pattern) || (r.avoidKinds || []).includes(x.kind)); });
@@ -97,17 +100,31 @@ export function personalDay(items, lib, { have, pain = [], avoid = [], impact = 
     const exclude = [...used];
     let to = alternatives(it[0], lib, { avoid, exclude, n: 20 }).find(ok);
     if (!to) {
-      // Wider search: same main muscle, same kind of training, anything doable.
-      const me = lib[it[0]];
-      to = Object.values(lib).find(x => !x.rehab && x.id !== it[0] && !used.has(x.id) && (x.kind || 'gym') === (me.kind || 'gym') && x.muscles?.[0] === me.muscles?.[0] && ok(x.id))?.id;
+      // Wider search: same kind of training and main muscle; then same kind and any shared muscle; then the nearest
+      // kind (NEAR_KIND) with the same main muscle, then any shared muscle. Domain training (10 Dec 2026) found 67
+      // programme exercises with nothing for a home set-up (e.g. curls with only bands, Olympic lifts with no barbell).
+      const me = lib[it[0]], kind = me.kind || 'gym', mus = new Set(me.muscles || []), pool = Object.values(lib).filter(x => !x.rehab && x.id !== it[0] && !used.has(x.id) && ok(x.id));
+      for (const k of [kind, ...(NEAR_KIND[kind] || [])]) {
+        const same = pool.filter(x => (x.kind || 'gym') === k);
+        to = same.find(x => x.muscles?.[0] === me.muscles?.[0])?.id || same.find(x => (x.muscles || []).some(m => mus.has(m) && m !== 'Full body'))?.id;
+        if (to) break;
+      }
     }
     // Nothing suitable: an exercise they can't do or that loads a sore spot is left out (and listed);
     // one they merely skipped stays, and they can still swap it by hand.
     if (!to) { if (why === 'skipped') return it; swaps.push({ from: it[0], to: null, why }); return null; }
     swaps.push({ from: it[0], to, why }); used.add(to);
+    // A heavy barbell slot (3–5 reps) swapped for dumbbells, a machine or a kettlebell keeps the effort, not the rep
+    // number: those can't be loaded that heavy or in small enough steps, so 6–10 reps [J] (domain training, 10 Dec
+    // 2026: 310 swaps had kept 3–5 reps, e.g. a 3-rep goblet squat). Similar growth across 6–30 reps when sets are hard
+    // (Schoenfeld 2017, doi:10.1519/JSC.0000000000002200).
+    const lo = +(/^(\d+)(?:-\d+)?$/.exec(String(it[2] ?? '').trim()) || [])[1];
+    if (lo && lo < 6 && isBig(lib, it[0]) && !isBig(lib, to) && liftClass(lib[to]) && !lib[to].kind) return [to, it[1], '6-10', ...it.slice(3)];
     return [to, ...it.slice(1)];
   });
-  const rehab = [...new Set(pain.flatMap(a => PAIN[a]?.rehab || []))].filter(id => lib[id] && !used.has(id)).map(id => [id, 2, lib[id].hold || /iso|Iso/.test(id) ? '30s' : '12', 45, 'Rehab: easy, pain-free range']);
+  // Two gentle moves per sore area, from the ones this set-up allows (a band move needs a band; domain training found
+  // 521 band moves given to people with no band). Falls back to the area's no-equipment moves.
+  const rehab = [...new Set(pain.flatMap(a => [...(PAIN[a]?.rehab || []), ...(PAIN[a]?.alt || [])].filter(id => lib[id] && !used.has(id) && canDo(lib, id, have)).slice(0, 2)))].map(id => [id, 2, lib[id].hold || /iso|Iso/.test(id) ? '30s' : '12', 45, 'Rehab: easy, pain-free range']);
   return { items: [...rehab, ...out.filter(Boolean)], swaps };
 }
 

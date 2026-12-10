@@ -15,6 +15,19 @@ import * as N from './nutrition.js';
 // cook: add 1 tsp oil when the plan says to cook it plain. yield: cooked weight / raw weight.
 const f = (id, name, ref, unit, step, min, max, x = {}) => ({ id, name, ref, unit, step, min, max, tags: [], per: 1, ...x });
 const ing = id => ({ t: 'ing', id }), dish = id => ({ t: 'dish', id });
+// Kept in this file (not js/nutrition.js) so the food tables stay data only.
+const ING_TAGS = {
+  dairy: ['dahi', 'milk', 'milkLow', 'paneer', 'cream', 'khoya', 'butter', 'cheese', 'mozzarella', 'greekYogurt', 'whey', 'creamCheese', 'mascarpone', 'feta', 'halloumi', 'burrata', 'evapMilk', 'condensedMilk', 'iceCream', 'frozenYogurt', 'qurut'],
+  egg: ['egg', 'eggWhite', 'mayo'],
+  gluten: ['atta', 'maida', 'suji', 'bread', 'brownBread', 'bun', 'pasta', 'pita', 'bagel', 'tortilla', 'couscous', 'phyllo', 'dalia', 'vermicelli', 'barley'],
+  nuts: ['nuts', 'peanutButter', 'peanuts', 'hazelnutSpread', 'pineNuts'],
+  soy: ['tofu', 'soyaChunks', 'soySauce', 'miso'],
+  fish: ['fish', 'salmon', 'tuna'],
+  shellfish: ['shrimp', 'squid', 'lobster', 'crab'],
+  chicken: ['chicken', 'chickenBreast', 'chickenMince', 'chickenSkin'],
+  beef: ['beef', 'beefMince', 'beefSteak'],
+  redmeat: ['mutton', 'beef', 'beefMince', 'lamb', 'beefSteak', 'sausage'],
+};
 export const FOODS = Object.fromEntries([
   // Protein
   f('chicken', 'Chicken breast', ing('chickenBreast'), 'g', 25, 100, 300, { tags: ['chicken'], raw: true, cook: true, yield: 0.75 }),
@@ -82,7 +95,16 @@ export const FOODS = Object.fromEntries([
   f('salad', 'Salad (kachumber)', dish('salad'), 'plate', 1, 1, 1, {}),
   f('sabzi', 'Mix sabzi (home-cooked)', dish('mix_sabzi'), 'katori', 1, 1, 1, {}),
   f('oil', 'Oil to cook it', ing('oil'), 'tsp', 1, 1, 3, { per: 5 }),
-].map(x => [x.id, x]));
+].map(x => [x.id, withIngredientTags(x)]));
+
+/* Allergy and diet tags from what is really in each food (domaintrain, 2026-12-10). Hand tags missed the dahi in a tikka
+ * or biryani marinade, the egg and cream in reshmi kebab and the egg in shami kebab, and soya/tofu had no soy tag, so an
+ * allergy setting could still put them on the plan. Each food now also carries the tags of its own ingredients. */
+function withIngredientTags(x) {
+  const ings = (N.ingredientsOf(x.ref, x.ref.t === 'dish' ? { servings: 1, style: 'home', styleKnown: true } : { grams: 100 }) || []).map(i => i[0]);
+  const add = Object.entries(ING_TAGS).filter(([, ids]) => ids.some(id => ings.includes(id))).map(([tag]) => tag);
+  return { ...x, tags: [...new Set([...x.tags, ...add])] };
+}
 
 // What the client is asked. Keys match the chips in the app.
 export const DIETS = [
@@ -92,7 +114,7 @@ export const DIETS = [
   { id: 'eggetarian', label: 'Vegetarian + eggs' },
   { id: 'veg', label: 'Vegetarian' },
 ];
-export const AVOID = [{ id: 'dairy', label: 'Dairy (lactose)' }, { id: 'gluten', label: 'Gluten (wheat)' }, { id: 'nuts', label: 'Nuts' }, { id: 'egg', label: 'Eggs' }];
+export const AVOID = [{ id: 'dairy', label: 'Dairy (lactose)' }, { id: 'gluten', label: 'Gluten (wheat)' }, { id: 'nuts', label: 'Nuts' }, { id: 'egg', label: 'Eggs' }, { id: 'fish', label: 'Fish' }, { id: 'soy', label: 'Soy' }];
 export const LIKES = {
   breakfast: ['paratha', 'eggs', 'roti', 'bread', 'peanutButter', 'chai', 'oats', 'cornflakes', 'greekYogurt', 'lassi', 'avocado'],
   main: ['chicken', 'bbq', 'karahi', 'chickenSalan', 'kebabs', 'qeema', 'beef', 'mutton', 'fish', 'salmon', 'daal', 'cholay', 'rajma', 'sabzi', 'paneer', 'tofu', 'soya', 'roti', 'rice', 'biryani', 'salad', 'dahi'],
@@ -332,7 +354,10 @@ export function makePlan(a, T, seed = 0) {
   }
   if (!added.length) return vary(veg ? byProtein(first) : first);
   const better = buildPlan({ ...A, likes, boosted: added }, T, seed);
-  if (!better || better.day.protein <= first.day.protein) return vary(veg ? byProtein(first) : first);
+  // More protein doesn't win at any cost: a plan more than 10% over the calories when the first wasn't would undo a cut
+  // (domaintrain, 10 Dec 2026). The first plan then says plainly that protein is short.
+  const over = p => p.day.kcal > T.kcal * 1.1;
+  if (!better || better.day.protein <= first.day.protein || (over(better) && !over(first))) return vary(veg ? byProtein(first) : first);
   better.proteinBoost = [...new Set(added)];
   return vary(byProtein(better));
 }
@@ -354,12 +379,19 @@ export function vary(plan) {
     ids(os[0]).forEach(f => used.add(f)); titles.add(os[0].title);
   }
   plan.day = plan.meals.reduce((d, m) => { const o = m.options[0]; if (o) for (const k of KEYS) d[k] += o.total[k]; else if (m.out) for (const k of KEYS) d[k] += m.target[k]; return d; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+  // Reordering changes the day's totals, so the "can't reach the target" note is worked out again (domaintrain, 2026-12-10).
+  if (plan.target) plan.short = shortOf(plan.day, plan.target);
   return plan;
 }
+const shortOf = (day, T) => (day.kcal < T.kcal * 0.9 ? 'kcal' : day.protein < T.protein * 0.85 ? 'protein' : null);
 /** Each meal's options, the one closest to the meal's protein target first; foods the app added for protein don't
  *  lead over the client's own picks (stable for ties). */
 function byProtein(plan) {
-  for (const m of plan.meals) { const own = o => VEG_DIETS.includes(plan.answers?.diet) || (fits(o, m) && !(plan.answers?.boosted || []).includes(familyOf(o))); m.options = m.options.map((o, i) => ({ o, i })).sort((x, y) => (own(y.o) - own(x.o)) || (Math.abs(x.o.total.protein - m.target.protein) - Math.abs(y.o.total.protein - m.target.protein)) || (x.i - y.i)).map(x => x.o); }
+  // Vegetarians: options within 3 g of the meal's protein count as level, and the one with fewer calories leads, so a
+  // bigger bowl of daal doesn't beat paneer or tofu at the same protein (domaintrain, 10 Dec 2026).
+  const veg = VEG_DIETS.includes(plan.answers?.diet);
+  const gap = (o, m) => { const d = Math.abs(o.total.protein - m.target.protein); return veg ? Math.floor(d / 3) : d; };
+  for (const m of plan.meals) { const own = o => veg || (fits(o, m) && !(plan.answers?.boosted || []).includes(familyOf(o))); m.options = m.options.map((o, i) => ({ o, i })).sort((x, y) => (own(y.o) - own(x.o)) || (gap(x.o, m) - gap(y.o, m)) || (veg ? x.o.total.kcal - y.o.total.kcal : 0) || (x.i - y.i)).map(x => x.o); }
   return plan;
 }
 function buildPlan(a, T, seed = 0) {
@@ -383,8 +415,11 @@ function buildPlan(a, T, seed = 0) {
     const turns = kind === 'main' ? 3 : 2;
     for (const aa of [a, { ...a, likes: { ...a.likes, [kind]: LIKES[kind].filter(id => a.likes[kind].includes(id) || !(id in limitedChips(a))) } }]) {
     if (options.length) break;
-    for (let t = 0; t < turns && options.length < 3; t++) {
-      for (let k = 0; k < tpls.length && options.length < 3; k++) {
+    // Main meals look at up to six candidates so the three kept can lead with different foods (domaintrain, 10 Dec 2026:
+    // dinner was sometimes three kinds of BBQ, so it couldn't avoid repeating lunch).
+    const want = kind === 'main' ? 6 : 3;
+    for (let t = 0; t < turns && options.length < want; t++) {
+      for (let k = 0; k < tpls.length && options.length < want; k++) {
         const off = seed + (kind === 'main' ? mainTurn : mi), tpl = k < nPref ? tpls[(k + off) % nPref] : tpls[nPref + (k - nPref + off) % (tpls.length - nPref || 1)];
         const items = fill(tpl, kind, aa, t + seed + mi);
         if (!items) continue;
@@ -411,6 +446,19 @@ function buildPlan(a, T, seed = 0) {
     const off = o => Math.abs(o.total.kcal - target.kcal) / Math.max(target.kcal, 1);
     // A named food gets more room (30%): a small sweet won't match a snack's size exactly.
     for (let i = options.length - 1; i > 0; i--) if (off(options[i]) > (options[i].named ? 0.3 : 0.15)) options.splice(i, 1);
+    // Keep three: the best fit, then the best of each food not yet shown, then the rest.
+    if (options.length > 3) {
+      const keep = [options[0]], fams = new Set([familyOf(options[0])]);
+      for (const o of options.slice(1)) if (keep.length < 3 && !fams.has(familyOf(o))) { keep.push(o); fams.add(familyOf(o)); }
+      for (const o of options.slice(1)) if (keep.length < 3 && !keep.includes(o)) keep.push(o);
+      options.splice(0, options.length, ...keep);
+    }
+    // Day to day, the lead of a main meal takes turns among the options that fit about as well (within 10% of the meal),
+    // so a week of plans isn't chicken breast every lunch (domaintrain, 10 Dec 2026).
+    if (kind === 'main' && options.length > 1) {
+      const same = o => o.named === options[0].named && own(o) === own(options[0]) && off(o) <= 0.1;
+      const close = options.filter(same); if (close.length > 1) { const lead = close[(seed + mi) % close.length]; options.unshift(...options.splice(options.indexOf(lead), 1)); }
+    }
     // Dinner doesn't open with the same meal as lunch.
     // Lunch and dinner lead with different dishes (QK ticked keema and chane and got chane twice).
     if (kind === 'main' && lastMain && familyOf(options[0]) === lastMain) { const i = options.findIndex(o => familyOf(o) !== lastMain); if (i > 0) options.unshift(...options.splice(i, 1)); }
@@ -419,7 +467,7 @@ function buildPlan(a, T, seed = 0) {
   });
   const day = meals.reduce((s, m) => { const o = m.options[0]; if (o) for (const k of KEYS) s[k] += o.total[k]; else if (m.out) for (const k of KEYS) s[k] += m.target[k]; return s; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
   // Honest about a plan that can't reach the target with what the client eats (shown in the app and to QK).
-  const short = day.kcal < T.kcal * 0.9 ? 'kcal' : day.protein < T.protein * 0.85 ? 'protein' : null;
+  const short = shortOf(day, T);
   return { at: Date.now(), seed, answers: a, target: { kcal: T.kcal, protein: T.protein, carbs: T.carbs, fat: T.fat }, meals, day, short };
 }
 

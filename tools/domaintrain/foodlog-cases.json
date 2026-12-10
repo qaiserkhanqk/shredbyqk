@@ -1,0 +1,561 @@
+[
+[
+"aadhi roti",
+"0.5×roti"
+],
+[
+"sawa roti",
+"1.25×roti"
+],
+[
+"dedh roti",
+"1.5×roti"
+],
+[
+"dhai roti",
+"2.5×roti"
+],
+[
+"paune do roti",
+"1.75×roti"
+],
+[
+"sawa do roti",
+"2.25×roti"
+],
+[
+"ek dedh roti",
+"1.5×roti"
+],
+[
+"1/2 roti",
+"0.5×roti"
+],
+[
+"1.5 roti",
+"1.5×roti"
+],
+[
+"2.5 roti",
+"2.5×roti"
+],
+[
+"2-3 roti",
+"2.5×roti"
+],
+[
+"ek se do roti",
+"1.5×roti"
+],
+[
+"half naan",
+"0.5×naan"
+],
+[
+"dedh naan",
+"1.5×naan"
+],
+[
+"0.5 naan",
+"0.5×naan"
+],
+[
+"quarter plate biryani",
+"0.25×chicken_biryani",
+150
+],
+[
+"1/4 plate biryani",
+"0.25×chicken_biryani"
+],
+[
+"1.5 plate biryani",
+"1.5×chicken_biryani"
+],
+[
+"dhai plate biryani",
+"2.5×chicken_biryani"
+],
+[
+"dedh plate pulao",
+"1.5×chicken_pulao"
+],
+[
+"aadhi plate chicken karahi",
+"0.5×chicken_karahi"
+],
+[
+"aadhi katori daal",
+"0.5×daal_masoor"
+],
+[
+"half glass milk",
+"0.5×milk_glass"
+],
+[
+"kabsa half plate",
+"0.5×chicken_kabsa"
+],
+[
+"half mandi",
+"0.5×lamb_mandi"
+],
+[
+"200 grams rice",
+"1.25×plain_rice",
+260
+],
+[
+"200g rice",
+"1.25×plain_rice",
+260
+],
+[
+"300g biryani",
+"0.75×chicken_biryani",
+450
+],
+[
+"150 grams qeema",
+"1×qeema",
+330
+],
+[
+"quarter kg qeema",
+"1.5×qeema",
+500
+],
+[
+"100 g chicken tikka",
+"0.75×chicken_tikka",
+230
+],
+[
+"200 g dahi",
+"1.25×dahi",
+120
+],
+[
+"ek pao dahi",
+"1.5×dahi",
+150
+],
+[
+"250 ml milk",
+"1×milk_glass",
+153
+],
+[
+"500 ml milk",
+"2×milk_glass",
+305
+],
+[
+"500ml pepsi",
+"1.5×cola",
+210
+],
+[
+"1 liter milk",
+"4×milk_glass",
+610
+],
+[
+"ek plate chawal",
+"2×plain_rice",
+390
+],
+[
+"half plate chawal",
+"1×plain_rice"
+],
+[
+"1 cup rice",
+"1×plain_rice",
+200
+],
+[
+"1 katori daal",
+"1×daal_masoor"
+],
+[
+"1 bowl daal",
+"1.5×daal_masoor"
+],
+[
+"2 katori dahi",
+"2×dahi"
+],
+[
+"ek katori raita",
+"1×raita"
+],
+[
+"1 katori kheer",
+"1×kheer"
+],
+[
+"ek plate cholay",
+"1.5×cholay"
+],
+[
+"ek glass lassi",
+"1×sweet_lassi"
+],
+[
+"do glass lassi",
+"2×sweet_lassi"
+],
+[
+"1 glass doodh",
+"1×milk_glass"
+],
+[
+"ek cup chai",
+"1×chai"
+],
+[
+"2 cup chai",
+"2×chai"
+],
+[
+"2 pieces chicken tikka",
+"2×chicken_tikka"
+],
+[
+"do piece tikka",
+"2×chicken_tikka"
+],
+[
+"chicken tikka 2 pieces",
+"2×chicken_tikka"
+],
+[
+"1 leg piece tikka",
+"1×chicken_tikka"
+],
+[
+"3 seekh kebab",
+"3×seekh_kebab"
+],
+[
+"4 seekh kabab",
+"4×seekh_kebab"
+],
+[
+"2 shami kebab",
+"2×shami_kebab"
+],
+[
+"2 samosay",
+"2×samosa"
+],
+[
+"4 pakoray",
+"4×pakora"
+],
+[
+"2 slices bread",
+"2×bread_slice"
+],
+[
+"2 slice pizza",
+"2×pizza_slice"
+],
+[
+"2 boiled eggs",
+"2×boiled_egg"
+],
+[
+"teen anday",
+"3×boiled_egg"
+],
+[
+"2 fried eggs",
+"2×anda_fry"
+],
+[
+"2 anday ka omelette",
+"1×omelette"
+],
+[
+"teen khajoor",
+"3×dates"
+],
+[
+"3 ajwa khajoor",
+"3×dates"
+],
+[
+"2 dates",
+"2×dates"
+],
+[
+"ek date",
+"1×dates"
+],
+[
+"do kele",
+"2×banana"
+],
+[
+"2 kelay",
+"2×banana"
+],
+[
+"ek seb",
+"1×apple"
+],
+[
+"ek aam",
+"1×mango"
+],
+[
+"5 luqaimat",
+"5×luqaimat"
+],
+[
+"3 falafel",
+"3×falafel"
+],
+[
+"2 khubz",
+"2×khubz"
+],
+[
+"2 gulab jamun",
+"2×gulab_jamun"
+],
+[
+"chicken shawarma",
+"1×shawarma"
+],
+[
+"2 shawarma",
+"2×shawarma"
+],
+[
+"chicken machboos",
+"1×chicken_machboos"
+],
+[
+"majboos",
+"1×chicken_machboos"
+],
+[
+"ek plate mandi",
+"1×lamb_mandi"
+],
+[
+"kabsa",
+"1×chicken_kabsa"
+],
+[
+"ek bowl harees",
+"1×harees"
+],
+[
+"karak chai",
+"1×karak_chai"
+],
+[
+"ek plate hummus",
+"1×hummus"
+],
+[
+"pita",
+"1×khubz"
+],
+[
+"zaatar manakish",
+"1×manakish_zaatar"
+],
+[
+"umm ali",
+"1×umm_ali"
+],
+[
+"ek kunafa",
+"1×kunafa"
+],
+[
+"ek glass laban",
+"1×salted_lassi"
+],
+[
+"chocolate shake",
+"1×milkshake"
+],
+[
+"banana shake",
+"1×milkshake"
+],
+[
+"ek glass mango shake",
+"1×milkshake"
+],
+[
+"protein shake",
+"1×protein_shake"
+],
+[
+"ek coke",
+"1×cola"
+],
+[
+"10 badam",
+"?"
+],
+[
+"handful of almonds",
+"?"
+],
+[
+"2 tbsp honey",
+"?"
+],
+[
+"1 samosa 2 pakoray",
+"1×samosa 2×pakora"
+],
+[
+"2 roti 1 katori daal",
+"2×roti 1×daal_masoor"
+],
+[
+"ek roti do anday",
+"1×roti 2×boiled_egg"
+],
+[
+"2 paratha 2 anday 1 chai",
+"2×paratha 2×boiled_egg 1×chai"
+],
+[
+"1 karak 1 paratha",
+"1×karak_chai 1×paratha"
+],
+[
+"1 apple 1 banana",
+"1×apple 1×banana"
+],
+[
+"hummus with pita",
+"1×hummus 1×khubz"
+],
+[
+"mandi aur laban",
+"1×lamb_mandi 1×salted_lassi"
+],
+[
+"ek plate biryani, ek raita, ek coke",
+"1×chicken_biryani 1×raita 1×cola"
+],
+[
+"teen roti, daal, salad aur raita",
+"3×roti 1×daal_masoor 1×salad 1×raita"
+],
+[
+"ek katori sabzi aur do chapati",
+"1×mix_sabzi 2×roti"
+],
+[
+"aadha naan aur ek katori chanay",
+"0.5×naan 1×cholay"
+],
+[
+"ek plate nihari aur 2 naan",
+"1×nihari 2×naan"
+],
+[
+"seekh kebab 4 aur 2 naan",
+"4×seekh_kebab 2×naan"
+],
+[
+"ek cup karak aur 2 luqaimat",
+"1×karak_chai 2×luqaimat"
+],
+[
+"ek plate harees aur 3 luqaimat",
+"1×harees 3×luqaimat"
+],
+[
+"1 shawarma aur 1 pepsi",
+"1×shawarma 1×cola"
+],
+[
+"3 falafel aur hummus",
+"3×falafel 1×hummus"
+],
+[
+"kabsa aur salad",
+"1×chicken_kabsa 1×salad"
+],
+[
+"chicken machboos with salad",
+"1×chicken_machboos 1×salad"
+],
+[
+"2 slices of pizza and a coke",
+"2×pizza_slice 1×cola"
+],
+[
+"two eggs and toast",
+"2×boiled_egg 1×bread_slice"
+],
+[
+"teen khajoor aur ek glass doodh",
+"3×dates 1×milk_glass"
+],
+[
+"anda paratha chai aur ek kela",
+"1×anda_paratha 1×chai 1×banana"
+],
+[
+"2 bananas and a glass of milk",
+"2×banana 1×milk_glass"
+],
+[
+"daal chawal",
+"1×daal_masoor 1×plain_rice"
+],
+[
+"rajma chawal",
+"1×rajma 1×plain_rice"
+],
+[
+"ایک روٹی اور دال",
+"1×roti 1×daal_masoor"
+],
+[
+"دو انڈے",
+"2×boiled_egg"
+],
+[
+"آدھی پلیٹ بریانی",
+"0.5×chicken_biryani"
+],
+[
+"ایک پلیٹ بریانی اور رائتہ",
+"1×chicken_biryani 1×raita"
+],
+[
+"دو روٹی اور ایک کٹوری دال",
+"2×roti 1×daal_masoor"
+],
+[
+"تین انڈے",
+"3×boiled_egg"
+],
+[
+"ایک کپ چائے",
+"1×chai"
+],
+[
+"ڈیڑھ روٹی",
+"1.5×roti"
+],
+[
+"سوا روٹی",
+"1.25×roti"
+]
+]
