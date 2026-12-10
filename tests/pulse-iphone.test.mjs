@@ -95,7 +95,7 @@ check('hysteresis: the room is never "on"', !fingerOn(room(), { torch: true, was
   check('HRV: a minute with small hand movements → heart rate only (if a heart rate is found), never a doubtful HRV', !noisy.ok && (noisy.hrOnly ? noisy.bpm > 0 : true), JSON.stringify({ ok: noisy.ok, hrOnly: noisy.hrOnly, bpm: noisy.bpm, why: noisy.reason }));
   check('HRV wording: an estimate, nothing medical', /estimate/i.test(short.reason) && !/diagnos|medical-grade|accurate/i.test(short.reason), short.reason);
 }
-// 5) Heart rate on its own still works from the iPhone 12 frames at 240 fps (HRV mode asks the plugin for 240).
+// 5) Heart rate on its own still works from the iPhone 12 frames at 240 fps (HRV now asks for 120; a phone may still give 240).
 {
   const r = ppgBest(gate(frames(40, iphone12, { fps: 240 }), true, 30), ppgHeartRate);
   check('iPhone 12 at 240 fps: heart rate found', r.ok && Math.abs(r.bpm - 72) <= 2, JSON.stringify({ bpm: r.bpm, why: r.reason }));
@@ -110,5 +110,18 @@ check('hysteresis: the room is never "on"', !fingerOn(room(), { torch: true, was
   check('placement bar: low on the wrong lens (red 41)', wrongLens < 0.3, String(wrongLens));
   check('placement bar: full on the right lens and flash', rightLens >= 0.7, String(rightLens));
   check('placement bar: empty with the camera uncovered or light leaking', uncovered < 0.1 && leak < 0.3, `${uncovered} ${leak}`);
+}
+// 7) One wording for where the finger goes, and the burnt-out (saturated) check that dims the torch (2026-12-10).
+{
+  const { FINGER_SPOT, fingerSpot, torchSaturated } = await import('../js/hr.js');
+  check('finger spot: "the flash and the lens beside it" with the flash on', FINGER_SPOT === 'the flash and the lens beside it' && fingerSpot(true) === FINGER_SPOT);
+  const texts = ['dark', 'bright', 'ambient', 'moving'].map(k => fingerCheck(k === 'dark' ? [{ t: 0, r: 5, g: 2, b: 2 }] : k === 'bright' ? [{ t: 0, r: 255, g: 252, b: 250 }] : k === 'ambient' ? [{ t: 0, r: 120, g: 118, b: 110 }] : Array.from({ length: 20 }, (_, i) => ({ t: i / 20, ...(i % 2 ? { r: 120, g: 118, b: 110 } : { r: 200, g: 40, b: 25 }) })), true).text);
+  check('no old wording ("back camera and the flash", "camera and flash") with the flash on', texts.every(t => !/back camera and the flash|camera and flash/.test(t)), texts.join(' | '));
+  check('bright/ambient/moving advice names the flash and the lens beside it', texts.slice(1).every(t => t.includes(FINGER_SPOT)), texts.join(' | '));
+  const pinned = Array.from({ length: 60 }, (_, i) => ({ t: i / 50, r: 255, g: 212, b: 188 }));
+  const fine = Array.from({ length: 60 }, (_, i) => ({ t: i / 50, r: 205, g: 60, b: 30 }));
+  check('saturated: red pinned at 255 for a second → dim the torch', torchSaturated(pinned));
+  check('not saturated: a well-lit fingertip (red 205) keeps full power', !torchSaturated(fine));
+  check('not saturated: too short a stretch to judge', !torchSaturated(pinned.slice(0, 20)));
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASS'); process.exit(fails ? 1 : 0);

@@ -63,6 +63,19 @@ export function placementScore({ r, g, b }, { torch = false } = {}) {
   return Math.round(redness * lit * 100) / 100;
 }
 
+// Where the fingertip goes, said the same way everywhere (index.html #mGuide, js/vitals.js): only one lens is used,
+// the main one, and it sits beside the flash on every iPhone.
+export const FINGER_SPOT = 'the flash and the lens beside it';
+export const fingerSpot = torch => torch ? FINGER_SPOT : 'the whole lens of the back camera';
+
+// The lit fingertip is burnt out: red pinned at the top of the scale for most of the last second, so the small
+// darkening of each heartbeat can't show in it. js/vitals.js then dims the torch a little (native app only).
+// Likely, not proven, cause of failed readings on QK's iPhone: needs trying on the phone.
+export function torchSaturated(frames, { minSecs = 1 } = {}) {
+  if (frames.length < 10 || frames.at(-1).t - frames[0].t < minSecs) return false;
+  return frames.filter(f => f.r >= 250).length / frames.length >= 0.9;
+}
+
 // What one frame shows when it isn't a fingertip.
 function frameKind({ r, g, b }) {
   if (r < 20) return 'dark';
@@ -73,14 +86,14 @@ function frameKind({ r, g, b }) {
 // Is a fingertip on the camera over the last second or so of frames, and if not, why not and what to do.
 // why: 'finger' | 'dark' | 'bright' | 'moving' | 'ambient' (camera uncovered).
 export function fingerCheck(frames, torch) {
-  const cover = torch ? 'the flash and the lens beside it' : 'the whole lens of the back camera';
+  const cover = fingerSpot(torch);
   if (!frames.length) return { on: false, why: 'ambient', text: `Looking for your fingertip. Cover ${cover}.` };
   let was = false; const on = frames.map(f => (was = fingerOn(f, { torch, wasOn: was })));
   const share = on.filter(Boolean).length / frames.length;
   if (share >= 0.9) return { on: true, why: 'finger', text: 'Finger detected. Keep it there and stay still.' };
   const br = frames.map(f => f.r + f.g + f.b), m = mean(br), cv = sd(br) / Math.max(30, m);
   if ((share > 0.1 && share < 0.9) || cv > 0.15)
-    return { on: false, why: 'moving', text: 'Your finger is moving. Rest your hand and the phone on a table, lay your fingertip lightly over the camera and keep still.' };
+    return { on: false, why: 'moving', text: `Your finger is moving. Rest your hand and the phone on a table, lay your fingertip lightly over ${cover} and keep still.` };
   const mid = { r: median(frames.map(f => f.r)), g: median(frames.map(f => f.g)), b: median(frames.map(f => f.b)) }, why = frameKind(mid);
   const text = {
     dark: torch ? 'Too dark: your finger is on a lens the app doesn\'t use, or isn\'t over the flash. Slide it slowly across the lenses until the bar fills and your fingertip glows red.'
@@ -146,7 +159,7 @@ export function ppgHeartRate(samples, { fs = frameRate(samples), minBeats = 8 } 
   const trend = movAvg(x, Math.round(fs * 1.5)), detr = x.map((v, i) => trend[i] - v); // remove drift; invert so beats are peaks
   const y = movAvg(detr, Math.max(3, Math.round(fs / 6))), s = sd([...y]); // ~170 ms smoothing at any frame rate
   // A flat signal (e.g. red maxed out by the flash) has no pulse in it; without this every sample would count as a beat.
-  if (!(s > 1e-3)) return { ok: false, reason: 'No clear pulse. Cover the camera and flash completely, and press gently.' };
+  if (!(s > 1e-3)) return { ok: false, reason: `No clear pulse. Cover ${FINGER_SPOT} completely, and press gently.` };
   const gap = Math.round(fs * 60 / 200), peaks = [];  // no two beats closer than 200 bpm
   for (let i = gap; i < n - gap; i++) {
     if (y[i] < 0.3 * s) continue;
@@ -157,7 +170,7 @@ export function ppgHeartRate(samples, { fs = frameRate(samples), minBeats = 8 } 
   const at = refineBeats(detr, peaks, fs);
   const ibi = at.slice(1).map((p, i) => (p - at[i]) * 1000 / fs);
   const c = cleanRR(ibi);
-  if (c.rr.length < minBeats) return { ok: false, reason: 'No clear pulse. Cover the camera and flash completely, and press gently.' };
+  if (c.rr.length < minBeats) return { ok: false, reason: `No clear pulse. Cover ${FINGER_SPOT} completely, and press gently.` };
   const quality = 1 - c.pctRemoved;
   if (quality < 0.75) return { ok: false, reason: 'The signal was too noisy. Keep your hand still and try again.' };
   return { ok: true, bpm: Math.round(60000 / median(c.rr)), beats: c.rr.length, quality: Math.round(quality * 100) / 100, rr: c.rr };
@@ -270,7 +283,7 @@ export function signalQuality(samples, ch = 'r') {
   // (found 2026-12-04). The final reading was never fooled; this was the live tip only.
   if (swing < 0.004) return { level: 'weak', score: 0.3, tip: 'Pulse too faint. Press a little lighter, or move closer to a light.' };
   const r = ppgHeartRate(win, { minBeats: 3 });
-  if (!r.ok) return { level: 'weak', score: 0.45, tip: 'Pulse unclear. Keep your fingertip flat over the camera.' };
+  if (!r.ok) return { level: 'weak', score: 0.45, tip: 'Pulse unclear. Keep your fingertip flat over the flash and the lens beside it.' };
   return { level: 'good', score: Math.min(1, 0.6 + 1.6 * (r.quality - 0.75)), tip: 'Good signal. Keep still…', bpm: r.bpm };
 }
 

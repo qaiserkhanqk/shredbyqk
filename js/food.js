@@ -328,7 +328,12 @@ export function initFood(c) {
   const pl = $('#tPlate'); pl.value = F().plateCm || ''; pl.onchange = () => { F().plateCm = pl.value; ctx.persist(); };
   // Cities of the country they live in only (js/cities.js), redrawn when the country changes.
   const ct = $('#tCity'); ct.innerHTML = cityOptions(shopsIn(), F().city || ''); ct.onchange = () => { F().city = ct.value; ctx.persist(); };
-  if (p.trainDays == null && ctx.S.plan?.days?.length) p.trainDays = ctx.S.plan.days.length; // from the training plan picked at sign-up
+  // Training days: with a programme, its days are the number (calories use it), shown read-only with a way to change
+  // them in Training; the old box could disagree with the programme and editing it did nothing (optimise pass 2026-12-10).
+  { const n = programDays(ctx.S); if (n) p.trainDays = n;
+    const from = $('#tTrainFrom'), fld = $('#tTrainField');
+    if (from && fld) { from.hidden = !n; fld.hidden = !!n;
+      if (n) { from.innerHTML = `<span>Training days a week</span> <b>${n}</b>, from your programme. <button type="button" class="linkbtn" id="tTrainGo">Change in Training</button>`; $('#tTrainGo').onclick = () => document.querySelector('[data-tab="train"], [data-go="train"]')?.click(); } } }
   for (const [id, key] of [['#tWeight', 'weightKg'], ['#tHeight', 'heightCm'], ['#tAge', 'age'], ['#tSex', 'sex'], ['#tGoal', 'dietGoal'], ['#tJob', 'job'], ['#tDieted', 'dieted'], ['#tTrain', 'trainDays'], ['#tNotify', 'notify'], ['#tBreaks', 'breakMode'], ['#tStyle', 'dietStyle'], ['#tTrainShift', 'trainShift']]) {
     const el = $(id); el.value = key === 'dietGoal' ? N.dietGoal(p) : p[key] ?? el.value;
     el.onchange = () => {
@@ -477,12 +482,15 @@ function renderMemory() {
     ${none ? '' : '<button type="button" class="linkbtn" data-memforget>Forget what the app learned</button>'}</div></details>`;
 }
 
+/** Training days a week from the programme (S.plan.days, kept in step with Training's days setting), or 0. */
+export const programDays = S => (S?.program && S?.plan?.days?.length) || 0;
+
 /* ---------- Supplement guide (js/supplements.js): from their goal, training, food log and what they tell the app ---------- */
 function suppContext() {
   const S = ctx.S, p = S.profile || {}, now = Date.now(), t = N.targets(p);
   const days = [...new Set(F().log.filter(e => now - e.at <= 14 * 864e5).map(e => new Date(e.at).toDateString()))];
   const last7 = [0, 1, 2, 3, 4, 5, 6].map(i => N.dayTotals(F().log, now - i * 864e5)).filter(d => d.items.length);
-  const checks = (S.checkinLog || []).filter(c => now - c.at <= 4 * 864e5), vitD = (S.longevity?.bloods || []).filter(b => b.id === 'vitd').sort((a, b) => b.at - a.at)[0];
+  const checks = [...(S.readiness || []), ...(S.checkinLog || [])].filter(c => now - c.at <= 4 * 864e5), vitD = (S.longevity?.bloods || []).filter(b => b.id === 'vitd').sort((a, b) => b.at - a.at)[0];
   const veg = ['veg', 'eggetarian'].includes(F().planAnswers?.diet);
   return { age: +p.age || null, sex: p.sex, goal: p.goal, trainDays: S.plan?.days?.length || +p.trainDays || 0,
     proteinAvg: last7.length >= 3 ? last7.reduce((a, d) => a + d.protein, 0) / last7.length : null, proteinTarget: t?.protein || null,

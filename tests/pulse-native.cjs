@@ -15,7 +15,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
 // Runs inside the page before the app loads. window.__pulse.kind picks what the "camera" sees.
 function fakeNative() {
   const speed = 10, fps = 240, t0 = 512345.678; // camera clock: seconds since boot, as on an iPhone
-  const st = window.__pulse = { kind: 'good', starts: 0, stops: 0, locks: 0, unlocks: 0, listeners: 0 };
+  const st = window.__pulse = { kind: 'good', starts: 0, stops: 0, locks: 0, unlocks: 0, listeners: 0, dims: [] };
   let timer = 0, cb = null, simT = t0, lastIbi = 0.9, nextBeat = t0 + 0.5, prevBeat = t0;
   const sample = () => {
     simT += 1 / fps;
@@ -49,6 +49,7 @@ function fakeNative() {
       return { fps: 240, torch: true }; },
     async stop() { st.stops++; clearInterval(timer); cb = null; },
     async lock() { st.locks++; }, async unlock() { st.unlocks++; },
+    async torchLevel(o) { st.dims.push(o.level); return { torchLevel: o.level }; },
     async addListener(ev, fn) { st.listeners++; cb = fn; return { remove: async () => { cb = null; } }; },
     async removeAllListeners() { cb = null; },
   };
@@ -78,6 +79,8 @@ function fakeNative() {
     check('the app sees the native pulse camera', await p.evaluate(() => !!window.Capacitor?.Plugins?.PulseCamera));
 
     let r = await run('good', '#vHrv', 20000);
+    check('HRV asks the plugin for 120 fps, not 240 (darker frames at 240; needs trying on the phone)', r.st.fps === 120, `asked ${r.st.fps}`);
+    check('a well-lit fingertip keeps the torch at full power', r.st.dims.length === 0, JSON.stringify(r.st.dims));
     check('1-minute HRV with a steady fingertip gives a reading', r.got && /ms/.test(r.value), JSON.stringify({ value: r.value, status: r.status }));
     check('reading done: the guide is out of the way', !r.guide);
     check('the pulse wave is drawn while measuring', r.wave > 50, `${r.wave} painted pixels`);
@@ -88,7 +91,10 @@ function fakeNative() {
     check('iPhone 12 picture (red pinned at 255, flash on): finger detected and an HRV estimate given', r.got && /ms/.test(r.value) && /estimate/i.test(r.what), JSON.stringify({ value: r.value, status: r.status, what: r.what }));
     check('finger chip and signal-quality bar are on screen', /Finger detected/.test(r.chip) && r.bar > 50, JSON.stringify({ chip: r.chip, bar: r.bar }));
 
+    check('red pinned at 255: the torch is dimmed once, slightly below full power', r.st.dims.length === 1 && r.st.dims[0] > 0.5 && r.st.dims[0] < 1, JSON.stringify(r.st.dims));
+    await p.evaluate(() => { window.__pulse.dims = []; });
     r = await run('iphone12', '#vHr', 15000);
+    check('heart rate asks for 60 fps', r.st.fps === 60, `asked ${r.st.fps}`);
     check('iPhone 12 picture: 30-second heart rate given', r.got && /bpm/.test(r.value), JSON.stringify({ value: r.value, status: r.status }));
 
     r = await run('moving', '#vHrv', 9000);

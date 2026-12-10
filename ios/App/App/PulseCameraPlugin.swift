@@ -16,7 +16,8 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "lock", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "unlock", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "unlock", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "torchLevel", returnType: CAPPluginReturnPromise)
     ]
 
     private let session = AVCaptureSession()
@@ -50,6 +51,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
                         info["width"] = Int(d.width); info["height"] = Int(d.height)
                         info["bias"] = Double(dev.exposureTargetBias)
                         info["wbLocked"] = dev.whiteBalanceMode == .locked
+                        info["torchLevel"] = Double(dev.torchLevel)
                     }
                     call.resolve(info)
                 } catch {
@@ -74,6 +76,20 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
     // The fingertip came off and the reading starts over: exposure follows the picture again.
     @objc func unlock(_ call: CAPPluginCall) {
         queue.async { self.prepareForFinger(torch: self.device?.torchMode == .on); call.resolve() }
+    }
+
+    // Dim the torch a little (js/vitals.js asks only when the lit fingertip is burnt out, red pinned at the top of the
+    // scale, where no pulse can be seen). Likely, not proven, cause of failed readings: needs trying on the phone.
+    @objc func torchLevel(_ call: CAPPluginCall) {
+        let level = min(max(call.getDouble("level") ?? 1, 0.1), 1)
+        queue.async {
+            guard let dev = self.device, dev.hasTorch, dev.torchMode == .on, (try? dev.lockForConfiguration()) != nil else {
+                call.resolve(["torchLevel": 0]); return
+            }
+            try? dev.setTorchModeOn(level: min(Float(level), AVCaptureDevice.maxAvailableTorchLevel))
+            dev.unlockForConfiguration()
+            call.resolve(["torchLevel": Double(dev.torchLevel)])
+        }
     }
 
     @objc func stop(_ call: CAPPluginCall) {

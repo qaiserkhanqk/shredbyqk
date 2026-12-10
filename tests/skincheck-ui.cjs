@@ -35,8 +35,12 @@ const choosePhoto = (p, paint) => p.evaluate(async paintKind => {
     await p.goto('https://shred.local/'); await finishSignUp(p);
     await p.evaluate(() => { const S = window.__shred.S; S.profile.age = 30; S.profile.ageBand = '18+'; });
     await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300);
-    check('Longevity shows a Skin check card', await p.isVisible('#lgSkinCheck'));
+    // One Skin entry in Longevity (optimise pass 2026-12-10): Skin check is the first card on the Skin page.
+    check('Longevity has one skin entry, no separate Skin check card', (await p.$$eval('#longevity [data-go="skin"], #longevity [data-go="skincheck"]', els => els.length)) === 1);
+    await p.click('#longevity [data-go="skin"]'); await p.waitForTimeout(300);
+    check('Skin page shows the Skin check card', await p.isVisible('#lgSkinCheck'));
     await p.click('#lgSkinCheck'); await p.waitForTimeout(400);
+    check('Skin check goes back to Skin', (await p.getAttribute('#skincheck .back', 'data-back')) === 'skin');
     const intro = await p.textContent('#scIntro');
     check('intro: front camera, back camera, choose a photo; photos kept is OFF by default', /Front camera/.test(intro) && /Back camera/.test(intro) && /Choose a photo/.test(intro) && !(await p.isChecked('#scKeep')));
     check('intro says what a phone can\'t see (UV / polarised light)', /UV and polarised light/.test(intro));
@@ -113,7 +117,7 @@ const choosePhoto = (p, paint) => p.evaluate(async paintKind => {
       for (let i = 0; i < 8; i++) { const at = Date.now() - (24 - i * 3) * DAY, hi = i % 2 === 0; for (let d = 0; d < 3; d++) S.food.water[key(at - d * DAY)] = hi ? 10 : 3;
         S.skinCheck.checks.push({ id: at, at, light: { L: 64, side: 0, warm: 18 }, zones: { chin: { scores: { breakouts: hi ? 17 : 83, shine: 20, redness: 10 }, counts: { breakouts: hi ? 1 : 5 } } } }); }
     });
-    await p.click('.tabs [data-tab=longevity]'); await p.click('#lgSkinCheck'); await p.waitForTimeout(500);
+    await p.click('.tabs [data-tab=longevity]'); await p.click('#longevity [data-go="skin"]'); await p.waitForTimeout(200); await p.click('#lgSkinCheck'); await p.waitForTimeout(500);
     const pat = await p.textContent('#scPatterns');
     check('patterns: water shown as my own pattern, with checks and days, "limited evidence", never a cause', /Water/.test(pat) && /Based on \d+ checks over \d+ days/.test(pat) && /Limited evidence/.test(pat) && /not proof/.test(pat), pat.slice(0, 400));
     await p.click('[data-sc=wipe]'); await p.waitForTimeout(300);

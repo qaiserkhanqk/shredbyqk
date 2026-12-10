@@ -2,6 +2,8 @@ import { listen as listenOnce, listening, stopListening, canListen } from './lis
 import * as store from './store.js';
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
 import * as personal from './personal.js';
+import * as R1 from './readyone.js';
+import { addJump, mergeJumps } from './jumps.js';
 import { fitItem } from './reprange.js';
 import * as WL from './worklog.js';
 import * as JF from './jointflag.js';
@@ -38,7 +40,7 @@ import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, 
 import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
 import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand, agreementCsv } from './assess.js';
 import { ROM_TESTS, runRomTest, qualityJoints } from './rom.js';
-import { readiness, recommendToday, withBandSleep, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
+import { readiness, recommendToday, withBandSleep, sleepPrefill, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { initHealthUI, bandToday, bandHTML, healthEmptyHTML, askWorkoutTypes, queueFoodSync } from './health-ui.js';
 import { readWorkout, saveWorkoutToHealth } from './health.js';
 import * as BURN from './burn.js';
@@ -104,7 +106,7 @@ import * as dailyName from './dailyname.js';
 import * as worship from './ramadanworship.js';
 const loadSurah = async s => (await brainMod()).loadSurah(s), quranIndex = async () => (await brainMod()).quranIndex();
 import { WEIGHTED, lastLoad, weekSummary } from './share.js';
-import { initVitals, renderVitals } from './vitals.js';
+import { initVitals, renderVitals, morningHrv, hrvDueThisMorning } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
 import { initBoard, renderBoard, renderBoardCard } from './board-ui.js';
 import { initHabits } from './habits-ui.js';
@@ -602,7 +604,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 $$('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.tab));
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
-  if (g) { cameFrom = $('.screen.on')?.id || null; if (g.dataset.go === 'calm-now') { tab('calm'); return startCalmNow(); } return tab(g.dataset.go); }
+  if (g) { cameFrom = $('.screen.on')?.id || null; if (g.dataset.go === 'calm-now') { tab('calm'); return startCalmNow(); } tab(g.dataset.go); if (g.dataset.scrollto) setTimeout(() => document.querySelector(g.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); return; }
   const bk = e.target.closest('[data-back]'); if (bk) tab(bk.dataset.to || bk.dataset.back || 'today');
   if (e.target.closest('[data-home]')) tab('today');
   const tg = e.target.closest('[data-tabgo]'); if (tg) tab(tg.dataset.tabgo);
@@ -1975,7 +1977,7 @@ function finishTest() {
     q.notes = q.notes.filter(n => !/this test prefers/.test(n)); // the result card states the precision itself
     S.jumps ||= [];
     const hist = S.jumps.map(j => j.cm), ready = jumpReadiness(r.best.heightCm, hist);
-    if (!demo) { S.jumps.push({ at: Date.now(), cm: r.best.heightCm, fps: r.fps, quality: q.score }); persist(); }
+    if (!demo) { addJump(S, { cm: r.best.heightCm, fps: r.fps, quality: q.score, source: 'test' }); mergeJumps(S); persist(); } // one jump list, the Combine's too (js/jumps.js)
     box.innerHTML = qualityHTML(q) + jumpHTML(r, ready) + sigBlock('jump', { height: r.best.heightCm }, demo);
     say(`Best jump ${Math.round(r.best.heightCm)} centimetres.${ready ? ready.status === 'ready' ? ' You\'re ready to train hard today.' : ` That's ${Math.abs(ready.pct)} percent below your usual, so keep today lighter.` : ''}`, { id: 'jump_done_' + Date.now(), priority: 'high' });
   } else if (mode === 'land' || mode === 'bowl') {
@@ -2173,7 +2175,7 @@ function showRx(k) {
     $('#rxBox').hidden = !inPlan(k) && !bw;
     $('#rxPlates').hidden = true; $('#rxEdit').hidden = true; $('#rxWarm').hidden = true;
     if (bw) { $('#rxEyebrow').textContent = 'Today\'s target'; $('#rxLine').textContent = bw.line; $('#rxWhy').textContent = bw.why; }
-    else if (inPlan(k)) { $('#rxLine').textContent = LIB[k].name; $('#rxWhy').textContent = 'Part of your program. Not for you? Swap it.'; $('#rxEyebrow').textContent = 'In your program'; }
+    else if (inPlan(k)) { $('#rxLine').textContent = LIB[k].name; $('#rxWhy').textContent = 'Part of your programme. Not for you? Swap it.'; $('#rxEyebrow').textContent = 'In your programme'; }
     return;
   }
   $('#rxEdit').hidden = false;
@@ -2315,44 +2317,32 @@ function hrToday() {
   const now = hr.filter(v => new Date(v.at).toDateString() === t).pop()?.bpm, past = hr.filter(v => new Date(v.at).toDateString() !== t && Date.now() - v.at < 30 * 864e5).map(v => v.bpm).sort((a, b) => a - b);
   return past.length >= 3 && now ? { restHr: now, baseHr: past[Math.floor(past.length / 2)] } : {};
 }
-// Three taps: sleep, soreness, energy. QK lightens a rough day; it never pushes past the plan.
-function askReadiness(then) {
-  const a = {};
-  const draw = () => {
-    const done = personal.READY_Q.every(q => a[q.key]), r = done ? personal.readiness(a, hrToday()) : null;
-    openSheet(`<div><span class="eyebrow">Before you train</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">How are you today?</h2></div>
-      ${personal.READY_Q.map(q => `<div class="rq"><span class="small">${esc(q.label)}</span><div class="seg">${q.opts.map(([v, l]) => `<button type="button" data-rq="${q.key}:${v}" class="${a[q.key] === v ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>`).join('')}
-      ${r ? `<p class="ready-note ${r.level}">${esc(r.note)}</p>` : '<p class="muted small" style="margin:0">The app adjusts today\'s weights to how you feel.</p>'}
-      <div class="btn-row"><button class="ghost" type="button" id="rqSkip">Skip</button>${r?.level === 'rest' ? '<button class="ghost" type="button" id="rqRecover">Recovery session instead</button>' : ''}<button class="cta" type="button" id="rqGo" ${r ? '' : 'disabled'}>${r ? 'Start workout' : 'Answer all three'}</button></div>`);
-    $('#rsheetBody').onclick = e => {
-      const b = e.target.closest('[data-rq]'); if (b) { const [k, v] = b.dataset.rq.split(':'); a[k] = v; draw(); return; }
-      if (e.target.id === 'rqSkip') { S.checkin = { day: todayKey(), r: null }; persist(); closeSheet(); then(); }
-      if (e.target.id === 'rqGo' && r) { S.checkin = { day: todayKey(), a: { ...a }, r }; (S.checkinLog ||= []).push({ at: Date.now(), ...a, level: r.level }); persist(); closeSheet(); renderToday(); then(); }
-      if (e.target.id === 'rqRecover') { S.checkin = { day: todayKey(), a: { ...a }, r }; persist(); closeSheet(); startClass(routineById('restDay15')); }
-    };
-  };
-  draw();
-}
 /* ---------- Workout overview (Everfit-style, QK 2026-12-04) ----------
-   Start on the Training card opens one screen: QK's plan for today (exercises, minutes, the time cap, notices,
-   Hear it), "How are you today?" when it wasn't answered today (optional; it adjusts the weights), the warm-up
-   choice (remembered), and Log it. One Start button, then straight to the sets: no pop-ups in between. */
-let ovReady = null;
+   Start on the Training card opens one screen. Optimise pass 2026-12-10: Start sits at the top, under the title, so
+   it never needs a scroll; then QK's plan for today; today's one readiness answer (the Home card's, with Change, or
+   the same one-tap question if not answered yet; optional); the camera line; and Log it / Rate effort folded away.
+   The warm-up is no longer a tick here: it is the first card in the workout list (renderWorkLog), so it never blocks
+   the sets. */
+let ovChange = false;
 const warmedToday = () => (S.classes || []).some(r => r.routine === 'drills' && new Date(r.at).toDateString() === new Date().toDateString());
-const readyDone = () => S.prefs?.checkin === false || !activeProgram() || S.checkin?.day === todayKey() || (S.readiness || []).some(x => dayKey(x.at) === dayKey(Date.now()));
+const askReadyHere = () => S.prefs?.checkin !== false && !!activeProgram();
 function startFlow() { openOverview(); }
 function openOverview() {
   const ids = todayItems().map(x => x[0]); if (!ids.length) return runFlow();
-  const wu = warmedToday() ? null : routines.warmupFor(ids, LIB);
-  ovReady = readyDone() ? null : {};
+  ovChange = false;
+  // Coached mode (QK takes you through each set) still leads with the warm-up, so its switch stays here; the quick
+  // workout list shows the warm-up as its first card instead.
+  const wu = !quickMode() && !warmedToday() ? routines.warmupFor(ids, LIB) : null;
   openSheet(`<div><span class="eyebrow">Today's workout</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(todayName?.() || 'Your workout')}</h2></div>
-    <div id="ovPlan"></div>
+    <div id="ovStart"></div>
     <div class="ov-ready stack" id="ovReady" hidden></div>
+    <div id="ovPlan"></div>
     ${wu ? `<label class="ov-warm"><input type="checkbox" id="ovWarm" ${S.prog?.skipDrills ? '' : 'checked'}><span><b>Warm up first</b><span class="muted small">${esc(wu.name)} · ${classes.minutes(wu)} min, picked for today</span></span></label>` : ''}
-    <p class="log-line" style="margin:0">Trained without the app? <button class="linkbtn" type="button" data-ovlog="log">Log it</button> · <button class="linkbtn" type="button" data-ovlog="rate">Rate effort</button></p>
-    <button type="button" class="cam-line" data-ovcam>Or just start moving: the camera recognises your exercise</button>`);
+    <button type="button" class="cam-line" data-ovcam>Or just start moving: the camera recognises your exercise</button>
+    <details class="fold ov-other" id="ovOther"><summary class="small">Trained without the app?</summary>
+      <p class="log-line" style="margin:6px 0 0"><button class="linkbtn" type="button" data-ovlog="log">Log it</button> · <button class="linkbtn" type="button" data-ovlog="rate">Rate effort</button></p></details>`);
   const plan = $('#qkPlan'); $('#ovPlan').appendChild(plan); plan.classList.add('in-ov');
-  $('#rsheetBody').appendChild($('#planStart'));
+  $('#ovStart').appendChild($('#planStart'));
   drawOvReady();
   $('#rsheetBody').onclick = ovClick;
 }
@@ -2364,35 +2354,30 @@ function homePlan() {
 }
 function drawOvReady() {
   const box = $('#ovReady'); if (!box) return;
-  box.hidden = !ovReady; if (!ovReady) return;
-  const a = ovReady, done = personal.READY_Q.every(q => a[q.key]), r = done ? personal.readiness(a, hrToday()) : null;
-  box.innerHTML = `<div><b>How are you today?</b> <span class="muted small">Optional. The app adjusts today's weights.</span></div>
-    ${personal.READY_Q.map(q => `<div class="rq"><span class="small">${esc(q.label)}</span><div class="seg">${q.opts.map(([v, l]) => `<button type="button" data-rq="${q.key}:${v}" class="${a[q.key] === v ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>`).join('')}
-    ${r ? `<p class="ready-note ${r.level}" style="margin:0">${esc(r.note)}</p>${r.level === 'rest' ? '<button class="ghost" type="button" id="rqRecover">Recovery session instead</button>' : ''}` : ''}`;
+  box.hidden = !askReadyHere(); if (box.hidden) return;
+  const c = todayCheck(), r = readyToday();
+  const btns = `<div class="seg" role="group" aria-label="How do you feel today?">${Object.entries(R1.FEEL_WORD).map(([v, l]) => `<button type="button" data-ovfeel="${v}" class="${c?.feel === v ? 'on' : ''}" aria-pressed="${c?.feel === v}">${l}</button>`).join('')}</div>`;
+  box.innerHTML = c && !ovChange
+    ? `<p style="margin:0" id="ovFeelNow"><b>Today: ${esc(R1.feelWord(c))}</b> <button type="button" class="linkbtn" data-ovfeelchange>Change</button></p>`
+      + (r?.load < 1 ? `<p class="ready-note ${r.level}" style="margin:0">${esc(r.note)}</p>${r.level === 'rest' ? '<button class="ghost" type="button" id="rqRecover">Recovery session instead</button>' : ''}` : '')
+    : `<div><b>How do you feel today?</b> <span class="muted small">Optional. The app adjusts today's weights.</span></div>${btns}`;
 }
 function ovClick(e) {
-  const b = e.target.closest('[data-rq]');
-  if (b && ovReady) {
-    const [k, v] = b.dataset.rq.split(':'); ovReady[k] = v;
-    if (personal.READY_Q.every(q => ovReady[q.key])) { // all three answered: save, and today's weights follow
-      const r = personal.readiness(ovReady, hrToday()), log = (S.checkinLog ||= []), row = { at: Date.now(), ...ovReady, level: r.level };
-      if (S.checkin?.day === todayKey() && S.checkin.a && log.length) log[log.length - 1] = row; else log.push(row);
-      S.checkin = { day: todayKey(), a: { ...ovReady }, r }; persist(); renderToday();
-    }
-    return drawOvReady();
-  }
+  const f = e.target.closest('[data-ovfeel]');
+  if (f) { setTodayFeel(f.dataset.ovfeel); ovChange = false; renderToday(); return drawOvReady(); }
+  if (e.target.closest('[data-ovfeelchange]')) { ovChange = true; return drawOvReady(); }
   if (e.target.id === 'rqRecover') { closeSheet(); return startClass(routineById('restDay15')); }
   if (e.target.closest('[data-ovcam]')) { closeSheet(); return startAuto(); }
   const lg = e.target.closest('[data-ovlog]'); if (lg) { closeSheet(); return $(lg.dataset.ovlog === 'log' ? '#checkinBtn' : '#logSession').click(); }
 }
 document.addEventListener('change', e => { if (e.target.id === 'ovWarm') { (S.prog ||= {}).skipDrills = !e.target.checked; persist(); } });
-// Start: warm-up first if it is ticked (QK picks the moves), then the sets.
+// Start: straight to the sets. The quick workout list shows the warm-up as its first card; the coached flow (QK takes
+// you through every set) still leads with the warm-up unless it was turned off.
 function runFlow() {
   askWorkoutTypes().catch(() => {}); // connected to Apple Health before workout calories existed: ask once for them
   $('#rsheetBody').onclick = null;
-  if (!readyDone()) { S.checkin = { day: todayKey(), r: null }; persist(); } // left the optional question: not asked again today
   const ids = todayItems().map(x => x[0]);
-  if (!S.prog?.skipDrills && !warmedToday()) return startClass(routines.warmupFor(ids, LIB), { then: () => beginFlow(ids) });
+  if (!quickMode() && !S.prog?.skipDrills && !warmedToday()) return startClass(routines.warmupFor(ids, LIB), { then: () => beginFlow(ids) });
   beginFlow(ids);
 }
 function beginFlow(ids) {
@@ -2414,7 +2399,7 @@ function nextInFlow(first, finish) {
     const b = workoutBurn();
     const doneIds = [...new Set(S.sessions.filter(s => !s.demo && dayKey(s.at) === dayKey(Date.now()) && s.type !== 'W').map(s => s.ex))];
     const mus = MF.mainMuscles(doneIds, LIB), joints = doneIds.filter(id => LIB[id] && (LIB[id].kind || 'gym') === 'gym' && !CARDIO.isCardio(id, LIB[id])).map(id => ({ id, name: LIB[id].name }));
-    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel, joints, onJoint: saveJointFlag } })) { b.later(); return; }
+    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel, joints, onJoint: saveJointFlag, restAsk: restAskDue() ? answerRestAsk : null } })) { b.later(); return; }
     say('Workout done. Every set is logged and your next session is already planned. Cool-down stretch? Six minutes.', { id: 'flow_done', priority: 'high' });
     toast('Workout done ✓ Next session is planned.');
     cooldownOffer(trained);
@@ -2537,6 +2522,7 @@ function setDays(n, how, extra = {}) {
   const from = P.days || def.days; if (n === from) return;
   Object.assign(P, { days: n, daysSince: Date.now(), restartAt: (P.log || []).length }, extra);
   if (S.plan && how !== 'plan') { S.plan.days = freq.usualDays(P.log, n); S.profile.weeklyGoal = n; }
+  if (S.plan?.days?.length) S.profile.trainDays = S.plan.days.length; // Nutrition's calories follow (js/food.js programDays)
   persist();
 }
 function autoDays() {
@@ -2648,7 +2634,7 @@ function coachCtx() {
   return {
     now, goal: S.profile.goal, weights: (S.food?.weights || []).map(w => ({ at: w.at, kg: +w.kg })),
     week: { done: days.filter(k => k >= dayKey(wk.getTime())).length, goal: S.profile.weeklyGoal || S.plan?.days?.length || 0, key: dayKey(wk.getTime()) },
-    sessionsTotal: days.length, proteinStreak: streak, checkins: S.checkinLog || [], feel: S.readiness || [], workoutNotes: (S.workoutNotes || []).slice(-3), mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(), water: (() => { const u = S.food?.water?.[dayKey(Date.now())] || 0, kg = +S.profile.weightKg; return kg > 30 ? { litres: Math.round(u * 25) / 100, goalL: Math.round(Math.min(16, Math.max(8, Math.round(kg * 35 / 250))) * 25) / 100 } : null; })(),
+    sessionsTotal: days.length, proteinStreak: streak, checkins: (S.readiness || []).filter(r => r.from === 'workout'), feel: (S.readiness || []).filter(r => r.from !== 'workout'), workoutNotes: (S.workoutNotes || []).slice(-3), mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(), water: (() => { const u = S.food?.water?.[dayKey(Date.now())] || 0, kg = +S.profile.weightKg; return kg > 30 ? { litres: Math.round(u * 25) / 100, goalL: Math.round(Math.min(16, Math.max(8, Math.round(kg * 35 / 250))) * 25) / 100 } : null; })(),
   };
 }
 // Muhammad as PA (js/pa.js): "I play cricket, I'm a fast bowler" sets up that sport plan straight away, like the
@@ -2811,7 +2797,7 @@ $('#classStrip').onclick = e => { const b = e.target.closest('[data-class]'); if
 const HOME_EQ = { none: 'no equipment', dumbbells: 'dumbbells', bands: 'bands' };
 function renderHome() {
   const act = activeProgram();
-  const progs = PROGRAMS.filter(p => p.home).map(p => `<button type="button" role="listitem" class="prog-card ${p.id === act?.id ? 'on' : ''}" data-prog="${p.id}"><span class="pgoal">Program · ${HOME_EQ[p.home]}</span><b>${esc(p.name)}</b><p>${esc(p.tagline)}</p><span class="meta">${p.days} days/week · ${p.weeks} weeks · ${esc(p.level)}</span></button>`);
+  const progs = PROGRAMS.filter(p => p.home).map(p => `<button type="button" role="listitem" class="prog-card ${p.id === act?.id ? 'on' : ''}" data-prog="${p.id}"><span class="pgoal">Programme · ${HOME_EQ[p.home]}</span><b>${esc(p.name)}</b><p>${esc(p.tagline)}</p><span class="meta">${p.days} days/week · ${p.weeks} weeks · ${esc(p.level)}</span></button>`);
   const sess = classes.CLASSES.filter(c => c.home && classOk(c)).map(c => `<button type="button" role="listitem" class="prog-card class-card" data-class="${c.id}"><span class="pgoal">${classes.minutes(c)} min · ${c.equipment === 'dumbbells' ? 'dumbbells' : 'no equipment'}</span><b>${esc(c.name)}</b><p>${esc(c.tagline)}</p><span class="meta">${esc(classes.format(c))}${c.quiet ? ' · no jumping' : ''}</span></button>`);
   $('#homeStrip').innerHTML = [...sess, ...progs].join('');
 }
@@ -3007,7 +2993,7 @@ $('#buildNew').onclick = () => openBuilder();
 $('#rsheetBody').addEventListener('click', e => {
   const ed = e.target.closest('[data-progedit]'), del = e.target.closest('[data-progdel]');
   if (ed) { const p = programById(ed.dataset.progedit); closeSheet(); openBuilder(p.custom ? p : builder.fromTemplate(p)); }
-  if (del) { S.customPrograms = (S.customPrograms || []).filter(p => p.id !== del.dataset.progdel); persist(); closeSheet(); renderPrograms(); toast('Program deleted.'); }
+  if (del) { S.customPrograms = (S.customPrograms || []).filter(p => p.id !== del.dataset.progdel); persist(); closeSheet(); renderPrograms(); toast('Programme deleted.'); }
 });
 
 /* ---------- Athletes: sport → position → season ---------- */
@@ -3071,7 +3057,14 @@ $('#rsheetBody').addEventListener('click', e => {
   const s1 = e.target.closest('[data-sport]'), r1 = e.target.closest('[data-role]'), p1 = e.target.closest('[data-phase]'), ph = e.target.closest('[data-athphase]'), tr = e.target.closest('[data-athtier]');
   if (s1) openAthlete('role', { sport: s1.dataset.sport });
   else if (r1) openAthlete('phase', { sport: r1.dataset.rsport, role: r1.dataset.role });
-  else if (p1) { const id = `ath-${p1.dataset.psport}-${p1.dataset.prole}-${p1.dataset.phase}`; S.athlete = { sport: p1.dataset.psport, role: p1.dataset.prole, phase: p1.dataset.phase, season: { start: Date.now() } }; persist(); showProgram(id); }
+  else if (p1) {
+    const id = `ath-${p1.dataset.psport}-${p1.dataset.prole}-${p1.dataset.phase}`; S.athlete = { ...(S.athlete?.tier && { tier: S.athlete.tier }), sport: p1.dataset.psport, role: p1.dataset.prole, phase: p1.dataset.phase, season: { start: Date.now() } };
+    // Already on a sport programme: switching sport or position switches the programme too (as the Combine does), and
+    // the Combine compares against the same position.
+    if (athletes.parseId(S.program?.id) && S.program.id !== id) { S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [] }; renderToday(); renderPrograms(); toast(`Switched to ${athletes.sportById(p1.dataset.psport).name}: ${athletes.roleOf(p1.dataset.psport, p1.dataset.prole).name}.`); }
+    S.combine = { ...(S.combine || {}), sport: p1.dataset.psport, role: p1.dataset.prole };
+    persist(); renderAthSportLine(); showProgram(id);
+  }
   else if (tr) {
     // Training level (recreational / competitive amateur / professional): changes how many sessions a week, not the exercises' purpose.
     const a = S.athlete || athletes.parseId(S.program?.id); if (!a) return;
@@ -3087,7 +3080,15 @@ $('#rsheetBody').addEventListener('click', e => {
     persist(); showProgram(id);
   }
 });
+// Training, athlete section: the sport and position now, one tap to change (optimise pass 2026-12-10).
+function athNow() { const a = athletes.parseId(S.program?.id) || S.athlete; return a && athletes.sportById(a.sport) && athletes.roleOf(a.sport, a.role) ? a : null; }
+function renderAthSportLine() {
+  const el = $('#athSportNow'); if (!el) return; const a = athNow();
+  el.textContent = a ? `${athletes.sportById(a.sport).icon} ${athletes.sportById(a.sport).name} · ${athletes.roleOf(a.sport, a.role).name}` : 'Pick your sport';
+}
+$('#athSportLine')?.addEventListener('click', () => openAthlete('sport'));
 function renderAthleteBtn() {
+  try { renderAthSportLine(); } catch {}
   const a = athletes.parseId(S.program?.id), sp = a && athletes.sportById(a.sport), r = a && athletes.roleOf(a.sport, a.role);
   $('#athleteSub').textContent = r ? `On ${sp.name}: ${r.name} · ${athletes.PHASES.find(p => p.id === a.phase).name}. Tap to change.` : 'Cricket, football, MMA, boxing, padel, tennis, hockey, squash. Built for your position.';
 }
@@ -3402,6 +3403,7 @@ function renderHero() {
   box.innerHTML = `<button type="button" class="prog-line" id="progLine" aria-label="Your programme: ${esc(p.name)}. Opens the full week.">
     <span><span class="eyebrow">Your programme · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}</span><b id="heroName">${esc(p.name)}</b>
     <span class="muted small">${Math.min(done.length, goal)} of ${goal} sessions this week${pdays > goal ? ` · ${pdays - goal} optional` : ''} · ${d.doneToday ? 'done today' : restToday ? 'next' : 'today'}: ${esc(d.day.name)}</span></span><span class="chev" aria-hidden="true">›</span></button>
+    ${p.athlete ? athSeasonLineHTML(p.athlete) : ''}
     <div class="news" id="heroDaysNews" hidden></div>`;
   heroWeek = `<div class="hero-prog" data-coll="${collectionOf(p.id)?.key || 'yours'}">
     <span class="eyebrow">Month ${S.program.block || 1} · week ${mw} of 4 · ${p.days} days a week</span>
@@ -3414,6 +3416,23 @@ function renderHero() {
     ${p.athlete ? `<button class="ghost" type="button" data-prog="${p.id}">Season and tests</button>` : ''}</div>`;
   renderDaysNews(); renderHistLine();
   $('#progLine').onclick = () => openSheet(heroWeek); // sessions and "Season and tests" are handled on #rsheetBody below
+  const sl = $('#athSeasonLine'); if (sl) sl.onclick = () => openAthSeason(p.athlete);
+}
+// Athletes: season phase and training level as one line under the programme title (optimise pass 2026-12-10; they
+// were two button rows halfway down the programme sheet). A tap opens just those two choices; the buttons are the
+// programme sheet's own, so the same handlers switch phase in place and change sessions a week.
+const athTierName = a => (a.phase === 'rtp' ? '' : athletes.tierById(a.tier || athletes.tierOf(S.athlete)).name);
+function athSeasonLineHTML(a) {
+  const ph = athletes.PHASES.find(x => x.id === a.phase)?.name || '', t = athTierName(a);
+  return `<button type="button" class="linkbtn ath-season-line" id="athSeasonLine" aria-label="Season and level: ${esc(ph)}${t ? `, ${esc(t)}` : ''}. Tap to change.">${esc(ph)}${t ? ` · ${esc(t)}` : ''} <span aria-hidden="true">›</span></button>`;
+}
+function openAthSeason(a) {
+  const tier = a.tier || athletes.tierOf(S.athlete);
+  openSheet(`<div><span class="eyebrow">Your season</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Season and level</h2></div>
+    <span class="eyebrow">Where you are in the season</span>
+    <div class="seg phase-seg" role="group" aria-label="Season phase">${athletes.PHASES.map(ph => `<button type="button" data-athphase="${ph.id}" class="${ph.id === a.phase ? 'on' : ''}" aria-pressed="${ph.id === a.phase}">${ph.name}</button>`).join('')}</div>
+    ${a.phase !== 'rtp' ? `<span class="eyebrow">Training level</span><div class="seg phase-seg" role="group" aria-label="Training level">${athletes.TIERS.map(t => `<button type="button" data-athtier="${t.id}" class="${t.id === tier ? 'on' : ''}" aria-pressed="${t.id === tier}" title="${esc(t.sub)}">${t.name}</button>`).join('')}</div>` : ''}
+    <p class="muted small" style="margin:0">Changing the season starts that phase's sessions; changing the level changes how many sessions a week.</p>`);
 }
 // One program day: what's in it, in order.
 function showDay(i) {
@@ -3512,12 +3531,12 @@ function renderPrograms() {
   try { applyToolPrefs(); } catch {} // sport and rehab sections follow the sign-up answers
   const act = activeProgram(), d = programDay();
   $('#progActive').textContent = act ? `On ${act.name} · ${d.doneToday ? 'today done ✓' : 'next: ' + d.day.name}` : '';
-  $('#pickEyebrow').textContent = act ? 'Change program' : 'Choose your program';
-  // No program yet: the list is open to choose from; with one, it folds away behind "Change program".
+  $('#pickEyebrow').textContent = act ? 'Change programme' : 'Choose your programme';
+  // No program yet: the list is open to choose from; with one, it folds away behind "Change programme".
   // Opens or closes only when that changes, so tapping it open by hand isn't undone on the next redraw.
   const pf = $('#pickFold'); if (pf && pf.dataset.act !== String(!!act) && !document.body.classList.contains('unfold')) { pf.dataset.act = String(!!act); pf.open = !act; }
   const mine = S.customPrograms || [], recId = !act && S.profile.goal ? pickProgram(S.profile.goal) : null;
-  const groups = [...(mine.length ? [{ key: 'yours', name: 'Yours', sub: 'Programs you built', list: mine }] : []), ...COLLECTIONS.filter(c => c.key !== 'engine').map(c => ({ ...c, list: c.ids.map(builtinById) }))]
+  const groups = [...(mine.length ? [{ key: 'yours', name: 'Yours', sub: 'Programmes you built', list: mine }] : []), ...COLLECTIONS.filter(c => c.key !== 'engine').map(c => ({ ...c, list: c.ids.map(builtinById) }))]
     .map(g => ({ ...g, list: g.list.filter(p => p && p.id !== act?.id) })).filter(g => g.list.length);
   if (collFilter !== 'all' && !groups.some(g => g.key === collFilter)) collFilter = 'all';
   $('#collChips').innerHTML = [{ key: 'all', name: 'All' }, ...groups].map(g => `<button type="button" class="mchip ${g.key === collFilter ? 'on' : ''}" data-coll="${g.key}" aria-pressed="${g.key === collFilter}">${esc(g.name)}</button>`).join('');
@@ -3581,7 +3600,7 @@ function startAssigned(id) {
   persist(); renderPrograms(); renderToday();
   const p = activeProgram(); toast(`${p?.name || 'Your programme'} started. Day 1 is on your Today screen.`); say(`QK set your programme. Day one is ready on your Today screen.`, { priority: 'high' });
 }
-function stopProgram() { S.program = null; persist(); closeSheet(); renderPrograms(); renderToday(); toast('Program stopped.'); }
+function stopProgram() { S.program = null; persist(); closeSheet(); renderPrograms(); renderToday(); toast('Programme stopped.'); }
 
 // The month lock: a programme runs for 4 weeks so progress is measured on the same lifts. Changing early asks why.
 // Pain or missing equipment: swap the exercise and keep the month. Too hard: QK already lightens weights from how sets feel.
@@ -4813,6 +4832,8 @@ function renderRehabToday() {
 
 /* ---------- Readiness and training load ---------- */
 S.readiness ||= []; S.loads ||= [];
+if (R1.migrateCheckins(S, dayKey) || 'checkinLog' in S) persist(); // one readiness store (js/readyone.js)
+if (mergeJumps(S)) persist(); // one jump list for jump readiness and the Combine (js/jumps.js)
 initHealthUI({ S, persist: () => persist(), toast: m => toast(m), onChange: () => { renderReady(); try { renderHero(); } catch (e) { console.warn('outside workouts redraw', e); } } });
 const todayCheck = () => S.readiness.find(c => dayKey(c.at) === dayKey(Date.now()));
 function renderReady() {
@@ -4834,9 +4855,11 @@ function renderReady() {
   const vn = vitalNotes(S.vitals, Date.now()).map(n => n.text);
   $('#readyReasons').innerHTML = c ? [...rec.reasons, ...vn].map(r => '<li>' + esc(r) + '</li>').join('') : '';
   $('#morningCheck').textContent = c ? 'Change or add detail' : 'Add more detail';
+  { const hb = $('#readyHrv'); if (hb) hb.hidden = !hrvDueThisMorning(S.vitals || []); }
   // Without a check-in, Health alone can only say "go lighter" (never a recovery day).
   renderNext(c ? rec.level : band.lighter ? 'adjust' : null);
 }
+$('#readyHrv') && ($('#readyHrv').onclick = () => morningHrv().then(() => renderReady()));
 $('#readyChange').onclick = () => { $('#readyCard').classList.remove('answered'); $('#readyChange').hidden = true; };
 
 /* ---------- The one next step on Today ---------- */
@@ -4943,24 +4966,33 @@ function renderHomeWorkout(step) {
   el.setAttribute('aria-label', `${step.eyebrow}: ${$('#hwTitle').textContent}, ${$('#hwSub').textContent}. Opens Training.`);
 }
 const scale7 = (id, label, lo, hi, v = 3) => `<label class="field slider">${label} <span class="val" id="${id}v">${v}</span><input type="range" min="1" max="7" value="${v}" id="${id}"><span class="muted small" style="display:flex;justify-content:space-between"><span>${lo}</span><span>${hi}</span></span></label>`;
-// One tap: Great / OK / Rough maps onto the Hooper scale (1 = very good ... 7 = very bad).
-const FEEL = { great: { sleepQ: 2, fatigue: 2, stress: 2, soreness: 2 }, ok: { sleepQ: 4, fatigue: 4, stress: 3, soreness: 3 }, rough: { sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 } };
+// One tap: Great / OK / Rough maps onto the Hooper scale (1 = very good ... 7 = very bad), js/readyone.js.
+// The one readiness answer of the day: Home's card and the workout start sheet both save it here.
+function setTodayFeel(feel) {
+  const entry = R1.feelEntry(feel);
+  S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry);
+  if (S.checkin?.day === todayKey()) delete S.checkin; // today's weights follow the new answer
+  persist(); renderReady();
+}
 $$('[data-feel]').forEach(b => b.onclick = () => {
-  const entry = { at: Date.now(), sleepH: null, feel: b.dataset.feel, ...FEEL[b.dataset.feel] };
-  S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); persist(); renderReady();
+  setTodayFeel(b.dataset.feel);
   say($('#readyTitle').textContent + '.', { id: 'ready_' + Date.now(), priority: 'high' });
 });
 $('#morningCheck').onclick = () => {
   const c = todayCheck() || {};
+  // Hours slept: what they typed, else Apple Health's night (optimise pass 2026-12-10: a fixed 7.5 was saved as if typed
+  // and overrode Health), else blank: left blank, Health still fills it in later (js/load.js withBandSleep).
+  const hSleep = (() => { try { return bandToday(S)?.sleep?.hours; } catch { return null; } })(), sleepV = sleepPrefill(c.sleepH, hSleep);
   openSheet(`<div><span class="eyebrow">Morning check-in · 20 seconds</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">How are you today?</h2></div>
-    <label class="field">Hours slept<input id="rdH" type="number" inputmode="decimal" min="0" max="14" step="0.5" value="${c.sleepH ?? 7.5}"></label>
+    <label class="field">Hours slept<input id="rdH" type="number" inputmode="decimal" min="0" max="14" step="0.5" value="${sleepV ?? ''}" placeholder="e.g. 7.5"></label>
+    ${c.sleepH == null && sleepV != null ? '<p class="muted small" style="margin:-6px 0 0" id="rdHFrom">From Apple Health. Change it if it\'s wrong.</p>' : c.sleepH == null ? '<p class="muted small" style="margin:-6px 0 0" id="rdHFrom">Leave blank if you\'re not sure.</p>' : ''}
     ${scale7('rdS', 'Sleep quality', 'great', 'awful', c.sleepQ ?? 3)}${scale7('rdF', 'Tiredness', 'fresh', 'exhausted', c.fatigue ?? 3)}
     ${scale7('rdT', 'Stress', 'relaxed', 'very stressed', c.stress ?? 3)}${scale7('rdM', 'Muscle soreness', 'none', 'very sore', c.soreness ?? 3)}
     <button class="cta" type="button" id="rdSave">Save</button>`);
   bindSliders(['rdS', 'rdF', 'rdT', 'rdM']);
   $('#rdSave').onclick = () => {
     const entry = { at: Date.now(), sleepH: parseFloat($('#rdH').value) || null, sleepQ: +$('#rdS').value, fatigue: +$('#rdF').value, stress: +$('#rdT').value, soreness: +$('#rdM').value };
-    S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); persist(); closeSheet(); renderReady();
+    S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); if (S.checkin?.day === todayKey()) delete S.checkin; persist(); closeSheet(); renderReady();
     say(`${$('#readyTitle').textContent}.`, { id: 'ready_' + Date.now(), priority: 'high' });
   };
 };
@@ -5342,7 +5374,7 @@ function drawObPlan(p) {
   const t = N.targets(S.profile), area = obArea || 'physical';
   const training = p ? `${esc(p.name)}, ${S.plan.days.length} days a week.`
     : area === 'rehab' ? 'Your rehab plan comes first: a few safety questions, then step-by-step exercises. Gym sessions open when rehab says you\'re ready.'
-    : 'Pick a program on the Training tab when you\'re ready.';
+    : 'Pick a programme on the Training tab when you\'re ready.';
   const food = t ? `${t.kcal.toLocaleString()} kcal · ${t.protein} g protein a day.`
     : 'Add your height, weight and age in Nutrition > Your targets to get your daily calories.';
   $('#obPlan').innerHTML = [['Training', training], ['Food', food], ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)]]
@@ -5509,7 +5541,7 @@ function renderPersonalNotes() {
   if (adj?.note) { $('#readyNote').textContent = adj.note + ramadanTrainLine(); $('#readyNote').className = 'ready-note ' + (adj.load < 0.9 ? 'rest' : adj.load < 1 || adj.setDelta < 0 ? 'easy' : 'normal'); }
   // An early light week: three rough days this week, or every lift stalled.
   const P = (S.prog ||= {}), lw = !lightWeek() && Date.now() - (P.lightOfferAt || 0) > 7 * 864e5
-    ? personal.lightWeekOffer(S.sessions, [...(S.checkinLog || []), ...(S.readiness || []).filter(c => /rough/.test(c.feel || '')).map(c => ({ at: c.at, level: 'rest' }))]) : null;
+    ? personal.lightWeekOffer(S.sessions, (S.readiness || []).filter(R1.isRough).map(c => ({ at: c.at, level: c.level || 'rest' }))) : null;
   $('#lightNews').hidden = !lw;
   if (lw) $('#lightNews').innerHTML = `<b>${lw.why === 'fatigue' ? 'A light week might help' : 'Time for a reset'}</b><p class="muted small">${esc(lw.note)}</p><div class="btn-row"><button class="ghost" type="button" data-lw="no">Not now</button><button class="cta" type="button" data-lw="yes">Take a light week</button></div>`;
 }
@@ -5564,7 +5596,7 @@ $('#rsheetBody').addEventListener('click', e => {
 function renderWeak() {
   const w = personal.weakPoints(S.sessions, LIB, { plan: activeProgram()?.plan || [], have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList() });
   $('#weakTitle').textContent = w.length ? `${w.length} to work on` : 'None found';
-  $('#weakList').innerHTML = w.length ? w.map(x => `<p style="margin:0"><b>+ ${esc(LIB[x.id].name)}</b><br><span class="muted small">${esc(x.why)}</span></p>`).join('') + '<p class="muted small" style="margin:0">The app adds these to your program next month.</p>'
+  $('#weakList').innerHTML = w.length ? w.map(x => `<p style="margin:0"><b>+ ${esc(LIB[x.id].name)}</b><br><span class="muted small">${esc(x.why)}</span></p>`).join('') + '<p class="muted small" style="margin:0">The app adds these to your programme next month.</p>'
     : '<p class="muted small" style="margin:0">Your lifts are moving together and your form is steady. The app checks your numbers and form every time you train.</p>';
 }
 
@@ -5933,6 +5965,17 @@ function warmLine(e, first) {
   return `<div class="wl-warm"><span class="small">Warm up first: ${list.map(x => `${esc(prog.fmtW(x.kg, u))} × ${x.reps}`).join(' · ')}</span>
     <span><button type="button" class="linkbtn" data-wlwarm="${e.k}" data-sets='${JSON.stringify(list)}'>Add warm-up sets</button><button type="button" class="linkbtn muted" data-wlwarmno="${e.k}">No thanks</button></span></div>`;
 }
+// The warm-up as the first card of the workout list (optimise pass 2026-12-10): picked for today's exercises, started
+// or skipped right here, never a stage before the first set. Done or skipped, it shrinks to one line.
+function wlWarmCard() {
+  if (wl?.review) return '';
+  const wu = routines.warmupFor(wl.ids || [], LIB); if (!wu) return '';
+  if (warmedToday()) return `<div class="wl-ex wl-wu complete" id="wlWarmCard"><div class="wl-exhead"><b>Warm-up done ✓</b><span class="muted small">${esc(wu.name)}</span></div></div>`;
+  if (wl.warmSkip || S.prog?.skipDrills) return `<div class="wl-ex wl-wu" id="wlWarmCard"><div class="wl-exhead"><span class="muted small">Warm-up skipped</span><button type="button" class="linkbtn" data-wlwu="start">Do it now</button></div></div>`;
+  return `<div class="wl-ex wl-wu" id="wlWarmCard"><div class="wl-exhead"><b>Warm up</b><span class="muted small">${esc(wu.name)} · ${classes.minutes(wu)} min</span></div>
+    <p class="muted small" style="margin:0">Picked for today's exercises. QK talks you through it.</p>
+    <div class="wl-tools"><button type="button" class="cta" data-wlwu="start">Start warm-up</button><button type="button" class="ghost" data-wlwu="skip">Skip</button></div></div>`;
+}
 function renderWorkLog() {
   if (!wl) return;
   const u = unit(), show = kg => (kg == null ? '' : +prog.toUnit(kg, u).toFixed(2));
@@ -5945,7 +5988,7 @@ function renderWorkLog() {
   $('#wlTitle').textContent = todayName?.() || 'Workout';
   $('#wlDone').textContent = `${p.done}/${p.total}`; $('#wlVol').textContent = Math.round(prog.toUnit(WL.volume(exs), u)); $('#wlVolU').textContent = u;
   const item = k => (dayItems() || []).find(x => x[0] === k);
-  $('#wlList').innerHTML = exs.map(e => {
+  $('#wlList').innerHTML = wlWarmCard() + exs.map(e => {
     const it = LIB[e.k], rest = item(e.k)?.[3] || 90, first = wlFirstTime(e.k) && !e.doneCount;
     const tools = [exFor(e.k) ? `<button type="button" class="ghost" data-wlcam="${e.k}">Form check</button>` : '', inPlan(e.k) ? `<button type="button" class="ghost" data-wlswap="${e.k}">Swap</button>` : ''].join('');
     const note = `${first ? 'First time: start light. Tap how the first set felt and the app sets your working weight. ' : ''}${S.prefs?.restTimer === false ? `Rest ${rest} s between sets. ` : ''}`;
@@ -5993,13 +6036,24 @@ function wlRest(secs, k) {
 // The voice says "Rest over" while the app is open; with the phone locked or another app in front, a local
 // notification does. secs 0 cancels it. Web and Android without the plugin: nothing happens.
 const REST_ID = 7001;
+let restPerm = null; // the phone's notification permission, read once at start (native app only)
+try { const LN0 = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; LN0?.checkPermissions?.().then(p => { restPerm = p.display; }).catch(() => {}); } catch {}
+/** Offer "Alert me when rest is over?" on the finished-workout screen: once, native app, not yet answered by iOS. */
+const restAskDue = () => !S.prefs?.restAsked && ['prompt', 'prompt-with-rationale'].includes(restPerm);
+async function answerRestAsk(yes) {
+  (S.prefs ||= {}).restAsked = true; persist();
+  if (!yes) return;
+  const LN = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; if (!LN) return;
+  try { const p = await LN.requestPermissions(); restPerm = p.display; toast(p.display === 'granted' ? 'Done. Your phone will tell you when rest is over.' : 'Notifications are off for Shred. You can turn them on in Settings.'); } catch {}
+}
 async function restAlert(secs) {
   const LN = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; if (!LN) return;
   try {
     await LN.cancel({ notifications: [{ id: REST_ID }] });
     if (!(secs > 0)) return;
-    let perm = await LN.checkPermissions();
-    if (perm.display === 'prompt' || perm.display === 'prompt-with-rationale') perm = await LN.requestPermissions();
+    // Never asks here: iOS's "allow notifications?" used to pop up mid-set, when the first rest began (optimise pass
+    // 2026-12-10). It is asked once at the end of the first workout instead (restAskDue, js/done-ui.js).
+    const perm = await LN.checkPermissions(); restPerm = perm.display;
     if (perm.display !== 'granted') return;
     await LN.schedule({ notifications: [{ id: REST_ID, title: 'Rest over', body: 'Next set when you\'re ready.', schedule: { at: new Date(Date.now() + secs * 1000) } }] });
   } catch (e) { console.warn('rest alert', e); }
@@ -6139,6 +6193,11 @@ $('#wlList').addEventListener('click', e => {
   const nt = t.closest('[data-wlnote]'); if (nt) { wl.noteEdit = nt.dataset.wlnote; renderWorkLog(); const i = $(`[data-wlnotein="${nt.dataset.wlnote}"]`); i?.focus(); return; }
   const add = t.closest('[data-wladd]'); if (add) { wl.extra[add.dataset.wladd] = (wl.extra[add.dataset.wladd] || 0) + 1; return renderWorkLog(); }
   const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; camFromWork = true; return startLive({ mode: 'form', source: 'camera' }); }
+  const wuB = t.closest('[data-wlwu]');
+  if (wuB) {
+    if (wuB.dataset.wlwu === 'skip') { wl.warmSkip = true; persist(); return renderWorkLog(); }
+    delete wl.warmSkip; persist(); return startClass(routines.warmupFor(wl.ids, LIB), { then: () => { tab('workout'); renderWorkLog(); } });
+  }
   const coach = t.closest('[data-wlcoach]'); if (coach) { camFromWork = true; return openSetup(coach.dataset.wlcoach); }
   const sw = t.closest('[data-wlswap]'); if (sw) { exKey = sw.dataset.wlswap; return $('#busyBtn').onclick(); }
   const hist = t.closest('[data-wlhist]'); if (hist) return showExHistory(hist.dataset.wlhist);

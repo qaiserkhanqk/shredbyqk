@@ -1811,6 +1811,7 @@ body::before { background: transparent; }
 .prog-line { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 16px; border-radius: var(--r-lg, 18px); border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 .prog-line > span:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .prog-line b { font-size: 1.05rem; }
+.ath-season-line { display: inline-block; margin: 6px 0 2px 4px; font-size: .86rem; }
 .chev { color: var(--muted); font-size: 1.3rem; line-height: 1; flex: none; }
 #qkPlan.in-ov { background: none; border: 0; padding: 0; box-shadow: none; }
 .ov-ready { padding: 12px; border-radius: var(--r-md, 14px); background: var(--surface-2); gap: 10px; }

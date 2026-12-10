@@ -41,18 +41,18 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
   await tap('#nextBtn');
   check('Start opens the workout overview: today\'s exercises and minutes in one place', await vis('#rsheet #qkPlan') && (await p.$$('#rsheet #planRows .plan-row')).length > 0 && /min/.test(await text('#planMins')));
-  check('…"How are you today?" is on it, optional (3 questions), not a pop-up', await vis('#ovReady') && (await p.$$('#ovReady [data-rq]')).length === 9);
-  check('…the warm-up is a switch, on by default', await vis('#ovWarm') && await p.isChecked('#ovWarm'));
-  check('…one Start button at the bottom, and Log it for training done elsewhere', await vis('#rsheetBody > #planStart') && await vis('#rsheet [data-ovlog=log]'));
-  check('…and the camera coach, for training without a plan', await vis('#rsheet [data-ovcam]'));
-  await p.click('#ovWarm'); await p.waitForTimeout(150);
-  check('…turning the warm-up off is remembered', (await S()).prog?.skipDrills === true);
+  // Optimise pass 2026-12-10: Start at the top; the one readiness question (Home's Great / OK / Rough), optional;
+  // no warm-up tick (the warm-up is the first card of the workout list); Log it and the camera under "Other ways".
+  check('…"How do you feel today?" is on it, optional (Great / OK / Rough), not a pop-up', await vis('#ovReady') && (await p.$$('#ovReady [data-ovfeel]')).length === 3);
+  check('…quick mode: no warm-up tick on the sheet', !(await p.$('#ovWarm')));
+  check('…one Start button at the top, and Log it for training done elsewhere', await vis('#rsheetBody #ovStart > #planStart') && !!(await p.$('#rsheet [data-ovlog=log]')));
+  check('…and the camera coach, for training without a plan', !!(await p.$('#rsheet [data-ovcam]')));
   await tap('#rsheetBack');
   check('closing the overview puts QK\'s plan back off the tab', !(await vis('#qkPlan')) && await p.evaluate(() => document.querySelector('#qkPlan').parentElement.id === 'qkHome'));
 
   await tap('#nextBtn'); await tap('#planStart'); await p.waitForTimeout(400);
   check('Start goes straight to the set list (no warm-up, no question pop-up)', await vis('#workout') && await vis('[data-wlex]') && await p.evaluate(() => document.querySelector('#rsheet').hidden));
-  check('…the skipped question is not asked again today', (await S()).checkin?.day === await p.evaluate(() => new Date().toDateString()));
+  check('…the warm-up is the first card of the set list', await p.$eval('#wlList > :first-child', el => el.id === 'wlWarmCard').catch(() => false));
   check('the help line shows for a first workout', await vis('#wlHelp'));
   const ex = await p.evaluate(() => [...document.querySelectorAll('[data-wlex]')].find(e => e.querySelectorAll('.wl-row').length >= 3)?.dataset.wlex); // set 2 must be a middle set
   const row = n => `[data-wlex="${ex}"] .wl-row[data-wln="${n}"]`;
@@ -139,7 +139,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // Next day, set 1 far heavier than planned (QK, 2026-12-04): no typo question; "How did it feel?" re-plans the rest.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.sessions.forEach(x => { x.at -= 864e5; }); delete S.wl; delete S.checkin; S.prog = { ...(S.prog || {}), override: {} }; S.program.log = []; delete S.program.pick; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
-  await tap('#nextBtn'); if (await p.isChecked('#ovWarm').catch(() => false)) await p.click('#ovWarm'); await tap('#planStart'); await p.waitForTimeout(400);
+  await tap('#nextBtn'); await tap('#planStart'); await p.waitForTimeout(400);
   const r1 = `[data-wlex="${ex}"] .wl-row[data-wln="1"]`, r2 = `[data-wlex="${ex}"] .wl-row[data-wln="2"]`;
   const planKg = +(await p.inputValue(`${r1} [data-wlf=kg]`));
   await p.fill(`${r1} [data-wlf=kg]`, String(planKg * 2)); await tap(`${r1} [data-wltick]`);

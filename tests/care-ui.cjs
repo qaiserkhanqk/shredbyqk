@@ -44,7 +44,7 @@ const DAY = 864e5;
     check('next day: the rough-day follow-up shows', /Feeling better today/.test(await card()), await card());
 
     // 3. A major-injury sign said in chat → a doctor is named.
-    await setS(`S.memory.done = Object.fromEntries(Object.keys(S.memory.done).concat(['x']).map(k => [k, 1])); S.checkinLog = []; S.care.slot = null; S.care.heard.push({ id: 'pain-knee-2', kind: 'pain', key: 'knee', major: true, at: Date.now() - ${DAY}, nextAt: Date.now() - 3600e3, asks: 0 });`);
+    await setS(`S.memory.done = Object.fromEntries(Object.keys(S.memory.done).concat(['x']).map(k => [k, 1])); S.checkinLog = []; S.readiness = (S.readiness || []).filter(r => !r.level); S.care.slot = null; S.care.heard.push({ id: 'pain-knee-2', kind: 'pain', key: 'knee', major: true, at: Date.now() - ${DAY}, nextAt: Date.now() - 3600e3, asks: 0 });`);
     await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
     check('major sign (a pop, swelling…): the check-in names a doctor', /How's the knee today/.test(await card()) && /see a doctor/.test(await card()), await card());
     await tap('#memCard [data-mem="heard:pain-knee-2:same"]');

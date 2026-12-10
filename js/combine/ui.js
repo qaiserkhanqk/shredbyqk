@@ -6,6 +6,7 @@ import { QUALITIES, TESTS, testsFor, profile, valueOf, bandName, programFocus, S
 import { analyseHops, analyseFlyingSprint, analyseShuttle, analyseNordic, peakPowerSayers } from './tests.js';
 import { SCREENS, ANALYSE, screensFor, topFixes } from './screens.js';
 import { analyseJumps } from '../jump.js';
+import { addJump, mergeJumps } from '../jumps.js';
 import { LAB_KINDS, kindById, importLab, manualLab, unitFor } from './plates.js';
 
 let H; // host from app.js: { $, esc, S, persist, say, toast, startTest(mode, source, file, opts), openProgram(id), lib }
@@ -72,8 +73,24 @@ function focusHTML() {
 }
 const labFor = c => Object.fromEntries(screensFor(c.sport, c.role).filter(id => c.checks?.[id]).map(id => [id, c.checks[id]]));
 
+/** Sign-up already gave sport, position, sex, age and weight: fill the gaps from it and skip the set-up form, straight
+ *  to the tests; "Edit" on the dashboard still changes them (optimise pass 2026-12-10). Returns true if it did. */
+export function autoReady(c, S) {
+  if (!c || c.ready || c.editing) return false;
+  const pr = S?.profile || {}, a = S?.athlete || {};
+  if (!c.sport && a.sport) c.sport = a.sport;
+  if (!c.role && a.role && c.sport === a.sport) c.role = a.role;
+  if (!c.sex) c.sex = pr.gender === 'woman' || pr.sex === 'female' ? 'f' : pr.gender === 'man' || pr.sex === 'male' && pr.gender ? 'm' : null;
+  if (!(+c.age > 0) && +pr.age) c.age = +pr.age;
+  if (!(+c.massKg > 0) && +pr.weightKg) c.massKg = +pr.weightKg;
+  const ok = !!athletes.roleOf(c.sport, c.role) && !!c.sex && +c.age >= 8 && +c.age <= 80 && +c.massKg > 0;
+  if (ok) c.ready = true;
+  return ok;
+}
 export function renderCombine(msg = '') {
+  try { if (H.S.combine && mergeJumps(H.S)) H.persist(); } catch {}
   const c = C();
+  if (autoReady(c, H.S)) H.persist();
   H.$('#combineRoot').innerHTML = (msg ? `<div class="card"><p style="margin:0">${e(msg)}</p></div>` : '') + (!c.ready || c.editing ? setupHTML(c) : dashHTML(c));
 }
 
@@ -198,7 +215,8 @@ function labHTML(c) {
 function labStore(r) {
   if (!r.ok) { if (r.needName) { lab.names = r.names; return renderCombine(r.issues[0]); } return renderCombine(r.issues[0]); }
   const c = C(); c.results[r.test] = { ...r.res, at: Date.now() };
-  (c.history[r.test] ||= []).push({ at: Date.now(), v: valueOf(r.test, r.res), lab: true });
+  const labAt = Date.now(); (c.history[r.test] ||= []).push({ at: labAt, v: valueOf(r.test, r.res), lab: true });
+  if (r.test === 'cmj') { c.results.cmj.at = labAt; addJump(H.S, { at: labAt, cm: valueOf('cmj', r.res), source: 'lab' }); }
   lab.text = null; lab.names = []; H.persist(); H.refreshProgram?.();
   const rr = r.res, unit = TESTS[r.test].unit;
   H.toast(`Saved: ${TESTS[r.test].name}, ${fmt(r.test, valueOf(r.test, rr))}${rr.L != null ? ` (left ${rr.L} ${unit === '% gap' ? 'cm' : unit}, right ${rr.R} ${unit === '% gap' ? 'cm' : unit})` : ''}${rr.testDate ? `, tested ${rr.testDate}` : ''}. Check it matches your printout.`);
@@ -291,9 +309,11 @@ export function slHopPair(prev, side, value, at = Date.now()) {
 }
 
 function store(testId, res) {
-  const c = C();
-  c.results[testId] = res;
-  (c.history[testId] ||= []).push({ at: Date.now(), v: valueOf(testId, res) });
+  const c = C(), at = Date.now();
+  c.results[testId] = testId === 'cmj' ? { ...res, at } : res;
+  (c.history[testId] ||= []).push({ at, v: valueOf(testId, res) });
+  // A Combine jump is a jump: it goes in the one jump list too, so Home's jump readiness sees it (js/jumps.js).
+  if (testId === 'cmj') addJump(H.S, { at, cm: valueOf('cmj', res), source: 'combine' });
   H.persist();
 }
 
