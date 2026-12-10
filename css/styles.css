@@ -2201,6 +2201,8 @@ body::before { background: transparent; }
 .sc-oval { position: absolute; left: 50%; top: 48%; width: 62%; height: 70%; transform: translate(-50%, -50%); border: 2px dashed rgba(255,255,255,.8); border-radius: 50%; pointer-events: none; }
 .sc-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .sc-checks .ok { color: var(--good); } .sc-checks .hot { color: var(--warn); }
+.sc-since-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sc-since-row .sc-spark { flex: none; color: var(--accent, currentColor); opacity: .9; }
 .sc-map canvas { width: 100%; max-width: 360px; border-radius: var(--r-md); display: block; margin: 0 auto; touch-action: manipulation; }
 .sc-q { border: 0; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
 #skincheck .chip { border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 8px 12px; min-height: 40px; font: 600 .8rem var(--f-body); cursor: pointer; }

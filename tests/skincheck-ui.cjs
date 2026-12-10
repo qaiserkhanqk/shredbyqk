@@ -103,6 +103,9 @@ const choosePhoto = (p, paint) => p.evaluate(async paintKind => {
     await choosePhoto(p, 'clear'); await p.waitForFunction(() => window.__shred.S.skinCheck.checks.length === 2, null, { timeout: 20000 }); await p.waitForTimeout(300);
     const tr = await p.textContent('#scTrend');
     check('second check in similar light → "Compared with last time" shows changes', /similar light/.test(tr) && /less visible/.test(tr), tr);
+    { const since = await p.textContent('#scSince');
+      check('second check → "Since your first check" with start → now and a line per sign', /Since your first check/.test(since) && /→/.test(since) && (await p.$$('#scSince .sc-spark')).length >= 3, since); }
+    if (await p.$('#scHabits')) check('food and habit tips have sources and no evidence labels', /Where this comes from/.test(await p.textContent('#scHabits')) && !/Good evidence|Some evidence|Coaching practice/.test(await p.textContent('#scHabits')));
     check('patterns wait for 6 checks', /Shows after 6 checks/.test(await p.textContent('#scPatterns')));
 
     // Under 18

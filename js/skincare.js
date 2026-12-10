@@ -183,3 +183,40 @@ export function checkIngredients(text, who = {}) {
   const uvFilters = items.filter(it => UV.some(re => re.test(it)));
   return { count: items.length, flags, uvFilters, note: items.length ? 'Checked against a short list of common irritants and pore-clogging ingredients. A product without flags can still irritate; patch-test anything new.' : 'Paste the ingredient list from the pack (it usually starts with "Ingredients:" or "Aqua").' };
 }
+
+/* ---------- 6. Everyday habits for the signs that stand out (QK, 2026-12-10) ---------- */
+// Shown when a sign scores 50 or more in a check. Food and habits that studies link with how skin LOOKS, worded as
+// patterns and things to try, never as a fix. Sources are the same ones docs/skin-evidence.md §7 lists.
+const HABITS = [
+  { id: 'sunDaily', signs: ['spots', 'tone', 'redness', 'texture'], text: 'Sunscreen SPF 30+ every morning, even indoors by a window, and again every 2 hours outside. Sun is the biggest everyday driver of dark marks and uneven tone.',
+    source: 'Hughes MCB et al. Ann Intern Med 2013;158:781–90 (randomised trial); AAD and BAD sun-protection advice.' },
+  { id: 'noPick', signs: ['spots', 'breakouts'], text: 'Don\'t squeeze or pick spots. Picking often leaves a dark mark that lasts longer than the spot.',
+    source: 'AAD patient guidance on dark spots and breakouts; BAD patient information.' },
+  { id: 'lowGL', signs: ['breakouts', 'redness'], text: 'Try swapping some white rice, maida, white bread, sweets and sugary drinks for wholegrains, daal, fruit and water for a few weeks.',
+    source: 'Smith RN et al. Am J Clin Nutr 2007;86:107–15 (randomised trial); AAD guidance on diet and breakouts.' },
+  { id: 'dairyWatch', signs: ['breakouts'], text: 'If you have a lot of milk, especially skimmed, see whether your spots follow it. Your Patterns card can check this from your food log.',
+    source: 'Juhl CR et al. Nutrients 2018;10:1049 (meta-analysis of observational studies). Many people see no difference.' },
+  { id: 'sleep', signs: ['underEye', 'tone'], text: 'Aim for 7–9 hours. Short sleep makes faces look more tired and darker under the eyes to other people.',
+    source: 'Sundelin T et al. Sleep 2013;36:1355–60; Axelsson J et al. BMJ 2010;341:c6614.' },
+  { id: 'gentle', signs: ['redness', 'texture'], text: 'Lukewarm water, a gentle fragrance-free cleanser and moisturiser, and no scrubs. Hot water and harsh products make skin look redder and rougher.',
+    source: 'AAD "Face washing 101" and sensitive-skin advice; BAD patient information.' },
+  { id: 'colourFood', signs: ['tone', 'texture', 'spots'], text: 'Fill half your plate with fruit and vegetables, especially orange and red ones (carrots, tomatoes, mango). In studies, people who ate more looked healthier-skinned within weeks.',
+    source: 'Whitehead RD et al. PLoS One 2012;7:e32988; Stephen ID et al. Evol Hum Behav 2011;32:216–27.' },
+  { id: 'smoke', signs: ['texture', 'tone', 'underEye'], text: 'If you smoke or vape, stopping is the single biggest everyday change for how skin ages.',
+    source: 'Morita A. J Dermatol Sci 2007;48:169–75 (review); AAD guidance on skin ageing.' },
+  { id: 'rinseSweat', signs: ['breakouts', 'shine'], text: 'Rinse your face and change out of sweaty clothes soon after training.',
+    source: 'AAD patient guidance (wash off sweat after exercise).' },
+];
+export const HABIT_MIN = 50;
+/**
+ * Everyday habits for the signs that stand out in a check.
+ * @param scores faceScores() output; @param counts faceCounts() output (small red spots counted)
+ * @returns [{ id, text, source, for: [sign ids] }] most relevant first, at most 5
+ */
+export function habitsFor(scores = {}, counts = {}) {
+  const high = new Set(Object.entries(scores).filter(([, v]) => v != null && v >= HABIT_MIN).map(([k]) => k));
+  if ((counts.breakouts ?? 0) >= 5) high.add('breakouts');
+  if (!high.size) return [];
+  return HABITS.map(h => ({ id: h.id, text: h.text, source: h.source, for: h.signs.filter(s => high.has(s)) }))
+    .filter(h => h.for.length).sort((a, b) => b.for.length - a.for.length).slice(0, 5);
+}

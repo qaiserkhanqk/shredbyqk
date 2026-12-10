@@ -135,3 +135,24 @@ product to ingredient ids (`{ id, brand, name, ingredients: [...], sponsored }`)
 under-18s, and any paid health or skin product needs MOHAP/EDE and Media Council approval first. One sponsored product may appear in
 a separate slot under the evidence list, labelled "Sponsored" with "Paid placement by {brand}. Shred has not tested it. It does not change
 the evidence or the order above." Sponsorship is never an input to `rank()`.
+
+## 7. Food and everyday habits for signs that stand out (added 10 Dec 2026)
+
+Shown after a check when a sign scores 50+ (or 5+ small red spots are counted). Worded as patterns and things to
+try, never as a fix; the closing line is always "If something on your skin worries you, see a dermatologist."
+
+| Tip | Signs | Sources |
+|---|---|---|
+| Daily SPF 30+ | dark spots, uneven tone, redness, texture | Hughes MCB et al. *Ann Intern Med* 2013;158:781–90; AAD, BAD sun advice |
+| Don't pick spots | dark spots, small red spots | AAD and BAD patient guidance |
+| Lower-glycaemic food swaps | small red spots, redness | Smith RN et al. *Am J Clin Nutr* 2007;86:107–15; AAD diet guidance |
+| Notice dairy (via Patterns) | small red spots | Juhl CR et al. *Nutrients* 2018;10:1049 (observational) |
+| 7–9 hours' sleep | under-eye darkness, tone | Sundelin T et al. *Sleep* 2013;36:1355–60; Axelsson J et al. *BMJ* 2010;341:c6614 |
+| Gentle cleanse, no scrubs | redness, texture | AAD face-washing and sensitive-skin advice; BAD |
+| More fruit and vegetables | tone, texture, dark spots | Whitehead RD et al. *PLoS One* 2012;7:e32988; Stephen ID et al. *Evol Hum Behav* 2011;32:216–27 |
+| Stop smoking or vaping | texture, tone, under-eye | Morita A. *J Dermatol Sci* 2007;48:169–75; AAD skin-ageing guidance |
+| Rinse off sweat after training | small red spots, shine | AAD exercise guidance |
+
+**Long-term history.** Checks are kept on the phone (up to 400). Past the limit the most crowded checks are thinned;
+the first and the latest are never removed, so "Since your first check" always starts at day one (the first check
+in similar light, or the very first with a note if the light differed).

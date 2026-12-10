@@ -16,7 +16,8 @@ const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const st = () => { const s = (X.S.skinCheck ||= {}); s.checks ||= []; s.keepPhotos ??= false; s.worries ||= {}; return s; };
-const MAX_CHECKS = 120, MAX_SIDE = 1280;
+// A check is a few hundred bytes without its photo, so years fit; past the limit the history is thinned, never the start.
+const MAX_CHECKS = 400, MAX_SIDE = 1280;
 const PATTERN_SIGNS = K.SIGNS.filter(s => ['breakouts', 'pores', 'shine', 'redness'].includes(s.id));
 
 /* ---------- Photo storage (only when the user turns it on) ---------- */
@@ -70,8 +71,33 @@ function renderResult() {
     <div class="lg-doms" id="scBars">${K.SIGNS.map(bar).join('')}</div>
     <details><summary class="linkbtn small">More</summary><p class="muted small" style="margin:4px 0 0">Each score is 0 to 100: how visible that sign is in this photo, compared with the rest of your own face. Small dark dots and small red spots show the number counted. Light, angle and camera change the numbers.</p></details>
     ${c.lightOk === false ? '<p class="small plan-short" style="margin:0">The light or angle in this photo was not ideal, so it is not used for comparisons.</p>' : ''}
-    <div class="stack" id="scTrend" style="gap:4px"><span class="eyebrow">Compared with last time</span>${trendHTML(tr)}</div>`;
+    <div class="stack" id="scTrend" style="gap:4px"><span class="eyebrow">Compared with last time</span>${trendHTML(tr)}</div>
+    <div class="stack" id="scSince" style="gap:4px"><span class="eyebrow">Since your first check</span>${sinceHTML(K.sinceStart(st().checks))}</div>
+    ${habitsHTML(C.habitsFor(fs, fc))}`;
   drawMap(c);
+}
+// One small line per sign from the first check to now. Lower means less visible.
+function spark(points) {
+  const w = 120, h = 28, t0 = points[0].at, t1 = points[points.length - 1].at || t0 + 1, span = Math.max(1, t1 - t0);
+  const xy = points.map(p => `${Math.round((p.at - t0) / span * (w - 4)) + 2},${Math.round(h - 2 - p.v / 100 * (h - 4))}`).join(' ');
+  const [lx, ly] = xy.split(' ').pop().split(',');
+  return `<svg class="sc-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${xy}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="${lx}" cy="${ly}" r="2.5" fill="currentColor"/></svg>`;
+}
+// Food and everyday habits for the signs that stood out (score 50+), with where each comes from.
+function habitsHTML(hs) {
+  if (!hs.length) return '';
+  const label = id => K.SIGNS.find(x => x.id === id)?.label.toLowerCase() || id;
+  return `<div class="stack" id="scHabits" style="gap:6px"><span class="eyebrow">Food and habits worth trying</span>
+    ${hs.map(h => `<div class="stack" data-habit="${h.id}" style="gap:2px"><p class="small" style="margin:0">${esc(h.text)}</p><span class="muted small">For: ${esc(h.for.map(label).join(', '))}</span></div>`).join('')}
+    <details><summary class="linkbtn small">Where this comes from</summary>${hs.map(h => `<p class="muted small" style="margin:4px 0 0">${esc(h.source)}</p>`).join('')}</details>
+    <p class="muted small" style="margin:0">These are patterns from studies, not a promise. ${esc(C.ALWAYS)}</p></div>`;
+}
+function sinceHTML(ss) {
+  if (!ss) return '<p class="muted small" style="margin:0">Your first check is your starting point. From your second check on, every sign gets a line from where you started to now.</p>';
+  const sp = Object.fromEntries(ss.series.map(x => [x.id, x.points]));
+  return `<p class="muted small" style="margin:0">${day(ss.base.at)} to ${day(ss.cur.at)}: ${ss.days} days, ${ss.count} checks. Lower is less visible.</p>
+    ${ss.rows.map(r => `<div class="sc-since-row" data-sign="${r.id}"><span class="small">${esc(r.label)}: ${r.start} → ${r.now} <span class="muted">(${esc(r.word)})</span></span>${sp[r.id] ? spark(sp[r.id]) : ''}</div>`).join('')}
+    <p class="muted small" style="margin:0">${esc(ss.note)}</p>`;
 }
 function trendHTML(tr) {
   if (!tr || (!tr.prev && !tr.note)) return '<p class="muted small" style="margin:0">After your next check in similar light, changes show here.</p>';
@@ -170,7 +196,8 @@ function ingResult(text) {
 function renderHistory() {
   const xs = st().checks;
   $('#scHistory').innerHTML = `<div class="card-head"><b>Your checks</b><span class="muted small">${xs.length} on this phone</span></div>
-    ${xs.slice(-6).reverse().map(c => `<p class="small" style="margin:0">${day(c.at)}: ${esc(K.summary(c.zones)[0].text)}${c.lightOk === false ? ' <span class="muted">(light not ideal)</span>' : ''}</p>`).join('') || '<p class="muted small" style="margin:0">None yet.</p>'}
+    ${(() => { const row = c => `<p class="small" style="margin:0">${day(c.at)}: ${esc(K.summary(c.zones)[0].text)}${c.lightOk === false ? ' <span class="muted">(light not ideal)</span>' : ''}</p>`, rev = xs.slice().reverse();
+      return rev.slice(0, 6).map(row).join('') + (rev.length > 6 ? `<details id="scAll"><summary class="linkbtn small">All ${rev.length} checks, back to your first</summary>${rev.slice(6).map(row).join('')}</details>` : ''); })() || '<p class="muted small" style="margin:0">None yet.</p>'}
     <p class="muted small" style="margin:0">Kept on this phone only.</p>
     ${xs.length ? '<button type="button" class="linkbtn del" data-sc="wipe">Delete all my skin checks</button>' : ''}`;
 }
@@ -217,7 +244,7 @@ async function analyse(canvas, source) {
   const r = await provider().analyse(img, lm), light = K.lightCheck(r.light), s = st();
   const check = { id: Date.now(), at: Date.now(), source, provider: provider().id, light: r.light, lightOk: light.ok && pose.ok, zones: Object.fromEntries(Object.entries(r.zones).map(([k, z]) => [k, { scores: z.scores, counts: z.counts }])) };
   if (s.keepPhotos) { try { const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.8)); await putPhoto(check.id, blob); check.photo = true; check.polygons = r.polygons; } catch { check.photo = false; } }
-  s.checks.push(check); while (s.checks.length > MAX_CHECKS) { const old = s.checks.shift(); if (old.photo) delPhoto(old.id); }
+  s.checks.push(check); for (const old of K.thin(s.checks, MAX_CHECKS)) if (old.photo) delPhoto(old.id);
   last = { check, image: canvas, polygons: r.polygons };
   X.persist();
   if (!check.lightOk) X.toast([...pose.issues, ...light.issues][0]?.text || 'Light or angle not ideal: saved, but not used for comparisons.');

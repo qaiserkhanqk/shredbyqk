@@ -162,5 +162,31 @@ const userText = JSON.stringify([K.SIGNS, K.ZONES, K.CAN_SEE, C.QUIZ, C.WORRIES,
 check('no condition names, no treat/cure/heal, no hydration or skin-age number in user text', !/\bacne\b|rosacea|melasma|eczema|psoriasis|dermatitis|\btreat|\bcure|\bheal(s|ing|ed)?\b|hydration (score|level|%)|skin age:|diagnos(e|is)\b(?! or)/i.test(userText.replace(/doesn't check your skin's health/g, '')), (userText.match(/\bacne\b|rosacea|melasma|eczema|\btreat\w*|\bcure|\bheal\w*/gi) || []).join(','));
 check('no "accurate" or "validated" claims (only "not validated" / "have not been checked")', !/\baccurate\b|(?<!not been |not )validated/i.test(userText));
 
+// Long-term history (QK, 2026-12-10): the first check is never lost, and the start-to-now comparison and lines.
+{
+  const L = { L: 60, side: 2, warm: 0 }, z = v => ({ cheekL: { scores: { tone: v, redness: 20, shine: 20, texture: 30, spots: v } } });
+  const year = Array.from({ length: 13 }, (_, i) => ({ id: i, at: Date.UTC(2026, 0, 1) + i * 30 * 864e5, light: L, lightOk: true, zones: z(70 - i * 3) }));
+  const ss = K.sinceStart(year);
+  check('since first check: starts at day one and spans the year', ss && ss.base.id === 0 && ss.cur.id === 12 && ss.days === 360 && ss.count === 13);
+  check('since first check: dark spots 70 → 34 reads "less visible"', ss.rows.find(r => r.id === 'spots')?.word === 'less visible' && ss.rows.find(r => r.id === 'spots').start === 70);
+  check('since first check: a line per sign across every check', ss.series.find(x => x.id === 'tone')?.points.length === 13);
+  check('since first check: needs two checks', K.sinceStart(year.slice(0, 1)) === null);
+  const odd = [{ ...year[0], light: { L: 20, side: 20, warm: 5 } }, ...year.slice(1)];
+  check('since first check: different first light starts at the first fair check, with a note', K.sinceStart(odd).base.id === 1 && K.sinceStart(odd).fairLight);
+  const many = Array.from({ length: 30 }, (_, i) => ({ at: i < 20 ? i * 1000 : 1e9 + i * 864e5 })), first = many[0], lastC = many[29];
+  const dropped = K.thin(many, 12);
+  check('thinning keeps the first and latest checks and stays within the limit', many.length === 12 && many[0] === first && many[11] === lastC && dropped.length === 18);
+  check('thinning removes the most crowded checks first', many.filter(c => c.at >= 1e9).length === 10);
+}
+{
+  const hs = C.habitsFor({ spots: 70, tone: 55, redness: 20 }, { breakouts: 6 });
+  check('habits: sunscreen first for dark spots and uneven tone', hs[0]?.id === 'sunDaily' && hs.length <= 5);
+  check('habits: lower-sugar food swap for small red spots', hs.some(h => h.id === 'lowGL'));
+  check('habits: nothing when no sign stands out', C.habitsFor({ spots: 10, tone: 20 }, { breakouts: 1 }).length === 0);
+  check('habits: every tip has a source', C.habitsFor({ spots: 90, tone: 90, redness: 90, texture: 90, underEye: 90, shine: 90 }, { breakouts: 9 }).every(h => h.source && h.source.length > 10));
+  const txt = C.habitsFor({ spots: 90, tone: 90, redness: 90, texture: 90, underEye: 90, shine: 90 }, { breakouts: 9 }).map(h => h.text).join(' ');
+  check('habits: no condition names or treat/cure/heal', !/\bacne\b|rosacea|melasma|eczema|\btreat|\bcure|\bheal(s|ing|ed)?\b/i.test(txt));
+}
+
 console.log(fails ? `${fails} FAILED` : 'skincheck: all pass');
 process.exit(fails ? 1 : 0);

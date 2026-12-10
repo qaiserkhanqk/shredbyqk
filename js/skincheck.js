@@ -327,3 +327,33 @@ export function trend(checks) {
   const rows = SIGNS.filter(s => a[s.id] != null && b[s.id] != null).map(s => { const d = b[s.id] - a[s.id]; return { id: s.id, label: s.label, before: a[s.id], now: b[s.id], change: d, word: d <= -8 ? 'less visible' : d >= 8 ? 'more visible' : 'about the same' }; });
   return { prev, rows, note: 'Light, angle and camera move these numbers too. A change under 8 points is shown as "about the same".' };
 }
+
+/* ---------- Long-term history (QK, 2026-12-10: "where I started, and where I am now") ---------- */
+/**
+ * Keeps a long history inside a size limit without losing the start: the first and the latest checks always stay,
+ * and when over `max` the check closest in time to the one before it goes, so a year of checks stays spread out
+ * instead of the oldest months disappearing. Returns the checks removed (so their photos can be deleted).
+ */
+export function thin(checks, max) {
+  const dropped = [];
+  while (checks.length > max && checks.length > 2) {
+    let best = 1, gap = Infinity;
+    for (let i = 1; i < checks.length - 1; i++) { const g = checks[i].at - checks[i - 1].at; if (g < gap) { gap = g; best = i; } }
+    dropped.push(...checks.splice(best, 1));
+  }
+  return dropped;
+}
+/**
+ * From the first check to now. The start is the earliest check in light similar to the latest one (fair to compare);
+ * if none was, the earliest check, with a note. `series` has one line per scored sign across every usable check.
+ */
+export function sinceStart(checks) {
+  const xs = [...(checks || [])].filter(c => c.lightOk !== false).sort((a, b) => a.at - b.at), cur = xs[xs.length - 1];
+  if (xs.length < 2) return null;
+  const fair = xs.slice(0, -1).find(c => similarLight(c.light, cur.light)), base = fair || xs[0];
+  const a = faceScores(base.zones), b = faceScores(cur.zones), days = Math.round((cur.at - base.at) / 864e5);
+  const series = SIGNS.filter(s => !s.counted).map(s => ({ id: s.id, label: s.label, points: xs.map(c => ({ at: c.at, v: faceScores(c.zones)[s.id] })).filter(p => p.v != null) })).filter(x => x.points.length >= 2);
+  const rows = SIGNS.filter(s => !s.counted && a[s.id] != null && b[s.id] != null).map(s => { const d = b[s.id] - a[s.id]; return { id: s.id, label: s.label, start: a[s.id], now: b[s.id], change: d, word: d <= -8 ? 'less visible' : d >= 8 ? 'more visible' : 'about the same' }; });
+  return { base, cur, days, count: xs.length, fairLight: !!fair, rows, series,
+    note: fair ? 'Compared with your first check in similar light. Light, angle and camera move these numbers too.' : 'Your first check was taken in different light, so treat this comparison as rough. Use the same spot and time of day.' };
+}
