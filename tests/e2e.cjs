@@ -65,7 +65,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('[data-area=physical]');
   check('first run: physical health asks the goal (4 goals)', (await p.$$('#obGoals [data-goal]')).length === 4 && /recomposition/i.test(await p.textContent('#obGoals')));
   await p.click('[data-goal=muscle]');
-  check('first run: asks where you train (gym or 3 home options) and days a week (3–6)', await p.isVisible('#obTrain') && (await p.$$('#obWhere [data-where]')).length === 4 && (await p.$$('#obDaysN [data-daysn]')).length === 4);
+  check('first run: asks gym or home, strength or Pilates, and days a week (3–6)', await p.isVisible('#obTrain') && (await p.$$('#obWhere [data-where]')).length === 2 && (await p.$$('#obStyle [data-style]')).length === 3 && (await p.$$('#obDaysN [data-daysn]')).length === 4);
   await p.click('#obDaysN [data-daysn="3"]'); await p.click('#obTrainNext');
   check('first run: an optional "which best describes you?" step with age', await p.isVisible('#obAbout') && /describes you/i.test(await p.textContent('#obAbout')) && await p.isVisible('#aboutYears'));
   await p.fill('#aboutYears', '30'); await p.click('#aboutNext');

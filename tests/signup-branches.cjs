@@ -85,7 +85,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // Where you train and days a week (QK, 2026-12-04): home with dumbbells gets the dumbbell programme; 5 days re-packs a gym one.
     { const { c, p } = await fresh();
       await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]');
-      await p.click('#obWhere [data-where=dumbbells]'); await p.click('#obDaysN [data-daysn="3"]'); await finish(p);
+      await p.click('#obWhere [data-where=home]'); await p.click('#obEquip [data-where=dumbbells]'); await p.click('#obDaysN [data-daysn="3"]'); await finish(p);
       check('home with dumbbells: starts Dumbbell Den', (await S(p)).program?.id === 'dumbbellDen', (await S(p)).program?.id);
       await c.close(); }
     { const { c, p } = await fresh();

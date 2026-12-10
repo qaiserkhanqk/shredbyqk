@@ -29,6 +29,14 @@ const MOCK_GEO = () => {
     check('sign-up offers "Hybrid athlete" on the first focus choice, right after the competitive athlete', await p.isVisible('#obAreas #obHybrid') && await p.evaluate(() => document.querySelector('#obAreas [data-area=performance]').nextElementSibling?.id === 'obHybrid'));
     check('the goal step has no separate hybrid button any more', (await p.$$('#obGoal #obHybrid')).length === 0);
     await tap('#obHybrid');
+    check('hybrid is asked its body goal this season, "Keep it" chosen by default', await p.isVisible('#obBodyQ') && await p.evaluate(() => document.querySelector('#obBodyGoal [data-bodygoal=maintain]')?.classList.contains('on')));
+    await tap('#obBodyGoal [data-bodygoal=gain]');
+    check('choosing "Gain muscle" sets the food goal to gain', await p.evaluate(() => window.__shred.S.profile.dietGoal === 'gain'));
+    await tap('#obWhere [data-where=home]');
+    check('home shows the kit choices', await p.isVisible('#obEquip [data-where=dumbbells]'));
+    await tap('#obStyle [data-style=pilates]');
+    check('Pilates at home hides the kit (mat only) and saves the style', !(await p.isVisible('#obEquip')) && await p.evaluate(() => window.__shred.S.profile.trainStyle === 'pilates' && window.__shred.S.profile.trainPlace === 'none'));
+    await tap('#obStyle [data-style=both]'); await tap('#obWhere [data-where=gym]');
     check('hybrid goes straight to the training questions, stored as physical health', await p.isVisible('#obTrain') && await p.evaluate(() => window.__shred.S.profile.area === 'physical' && window.__shred.S.profile.focus === 'train'));
     check('choosing it sets the hybrid goal', await p.evaluate(() => window.__shred.S.profile.goal === 'hybrid'));
     for (const s of ['#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obDone']) { if (await p.$(s)) await p.click(s).catch(() => {}); await p.waitForTimeout(150); }

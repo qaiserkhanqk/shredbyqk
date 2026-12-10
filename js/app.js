@@ -2852,7 +2852,11 @@ const routineById = id => routines.ROUTINES.find(r => r.id === id) || (id === 't
 function renderRecover() {
   const ids = todayRoutineIds(), wu = routines.warmupFor(ids, LIB), st = routines.stretchFor(ids, LIB);
   const card = (id, r, tag) => `<button type="button" role="listitem" class="prog-card class-card routine-card" data-routine="${id}"><span class="pgoal">${tag} · ${classes.minutes(r)} min</span><b>${esc(r.name)}</b><p>${esc(r.tagline)}</p><span class="meta">${r.blocks[0].moves.length} moves · QK guides you${r.equipment !== 'none' ? ' · ' + r.equipment : ''}</span></button>`;
-  $('#recoverStrip').innerHTML = [card('today-drills', wu, 'Before training'), card('today-stretch', st, 'After training'), ...videoMod.playable().map(v => `<button type="button" role="listitem" class="prog-card class-card video-card" data-video="${esc(v.id)}"><span class="pgoal">${esc(videoMod.KIND_LABEL[v.kind] || 'Video class')} · ${v.minutes || '?'} min</span><b>${esc(v.title)}</b><p>${esc(v.note || 'Follow QK on video.')}</p><span class="meta">▶ Video · ${esc(v.level || 'All levels')}</span></button>`), ...routines.ROUTINES.map(r => card(r.id, r, r.kind === 'pilates' ? 'Pilates at home' : r.calm ? 'Before bed' : 'Recovery'))].join('');
+  // Chose Pilates (or both) at sign-up: the mat Pilates classes and QK's Pilates videos come first.
+  const pil = ['pilates', 'both'].includes(S.profile.trainStyle), pilKinds = ['mat', 'reformer'];
+  const pilCards = pil ? ['pilStart12', 'pilCore20', 'pilPosture15', 'pilClassic30'].map(id => routineById(id)).filter(Boolean).map(r => card(r.id, r, 'Mat Pilates')) : [];
+  const vids = videoMod.playable().slice().sort((x, y) => pil ? pilKinds.includes(y.kind) - pilKinds.includes(x.kind) : 0);
+  $('#recoverStrip').innerHTML = [...(S.profile.trainStyle === 'pilates' ? pilCards : []), card('today-drills', wu, 'Before training'), card('today-stretch', st, 'After training'), ...(S.profile.trainStyle === 'both' ? pilCards : []), ...vids.map(v => `<button type="button" role="listitem" class="prog-card class-card video-card" data-video="${esc(v.id)}"><span class="pgoal">${esc(videoMod.KIND_LABEL[v.kind] || 'Video class')} · ${v.minutes || '?'} min</span><b>${esc(v.title)}</b><p>${esc(v.note || 'Follow QK on video.')}</p><span class="meta">▶ Video · ${esc(v.level || 'All levels')}</span></button>`), ...routines.ROUTINES.map(r => card(r.id, r, r.kind === 'pilates' ? 'Pilates at home' : r.calm ? 'Before bed' : 'Recovery'))].join('');
   // Today: suggest recovery on a rest day, a rough check-in day, or late evening.
   const planned = (S.plan?.days || []).includes(new Date().getDay()), h = new Date().getHours();
   const rough = (S.readiness || []).some(r => new Date(r.at).toDateString() === new Date().toDateString() && /rough|red/i.test(r.feel || r.level || ''));
@@ -5424,8 +5428,13 @@ $('#obGoals').onclick = e => {
 };
 // Where they train and how many days a week (QK, 2026-12-04): asked once here, so the Train tab shows one programme
 // built for them instead of a list to choose from. Athletes train where their sport puts them, so only days are asked.
-const OB_WHERE = [['gym', 'Gym', 'Machines, barbells and dumbbells'], ['none', 'Home, no equipment', 'Bodyweight only'],
-  ['dumbbells', 'Home, dumbbells', 'A pair of dumbbells'], ['bands', 'Home, bands', 'Resistance bands']];
+// Where, then (at home) what kit, then what kind of training (QK, 2026-12-10: gym or home, strength or Pilates).
+// trainPlace keeps its old values (gym | none | dumbbells | bands) so programmes and saved profiles still work.
+const OB_EQUIP = [['none', 'Nothing', 'Bodyweight only'], ['dumbbells', 'Dumbbells', 'A pair of dumbbells'], ['bands', 'Bands', 'Resistance bands']];
+const OB_STYLE = [['strength', 'Strength'], ['pilates', 'Pilates'], ['both', 'Both']];
+// Athletes and hybrid athletes have no gym goal, so they say what they want from their body this season.
+// It sets the food goal (nutrition.dietGoal); "Keep it" is the default (Hexis asks the same: lose, maintain, gain).
+const OB_BODY = [['lose', 'Lose some weight'], ['maintain', 'Keep it'], ['gain', 'Gain muscle']];
 let obPlaysOpen = false; // "Yes" to playing a sport shows the sport list (ease-of-use pass, 2026-12-09)
 function drawObTrain() {
   const where = S.profile.trainPlace || 'gym', n = S.profile.daysWanted || 3;
@@ -5447,13 +5456,25 @@ function drawObTrain() {
       + (!pl && !obPlaysOpen ? [] : sportplay.playSports()).map(sp => { const on = pl?.sport === sp.id; return `<button type="button" data-play="${sp.id}" class="${on ? 'on' : ''}" aria-pressed="${on}"><b>${sp.icon} ${esc(sp.name)}</b></button>`; }).join('');
     if (pl) $('#obPerWeek').innerHTML = sportplay.PER_WEEK.map(n => `<button type="button" data-perweek="${n}" class="${n === pl.perWeek ? 'on' : ''}" aria-pressed="${n === pl.perWeek}">${n === 4 ? '4+' : n}</button>`).join('');
   }
-  $('#obWhere').innerHTML = OB_WHERE.map(([k, l, sub]) => `<button type="button" data-where="${k}" class="${k === where ? 'on' : ''}" aria-pressed="${k === where}" aria-label="${l}: ${sub}"><b>${l}</b></button>`).join('');
+  const home = where !== 'gym', style = S.profile.trainStyle || 'strength', pick = (attr, k, l, on, aria) => `<button type="button" data-${attr}="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}"${aria ? ` aria-label="${aria}"` : ''}><b>${l}</b></button>`;
+  $('#obWhere').innerHTML = pick('where', 'gym', 'Gym', !home) + pick('where', 'home', 'Home', home);
+  $('#obEquip').hidden = !home || style === 'pilates'; // mat Pilates needs no kit
+  $('#obEquip').innerHTML = OB_EQUIP.map(([k, l, sub]) => pick('where', k, l, k === where, `${l}: ${sub}`)).join('');
+  $('#obStyleQ').hidden = obArea === 'performance'; // athletes train for their sport
+  $('#obStyle').innerHTML = OB_STYLE.map(([k, l]) => pick('style', k, l, k === style)).join('');
+  const bodyQ = obArea === 'performance' || obHybrid, bg = ['lose', 'maintain', 'gain'].includes(S.profile.dietGoal) ? S.profile.dietGoal : 'maintain';
+  $('#obBodyQ').hidden = !bodyQ;
+  if (bodyQ) $('#obBodyGoal').innerHTML = OB_BODY.map(([k, l]) => pick('bodygoal', k, l, k === bg)).join('');
   $('#obDaysN').innerHTML = freq.DAY_CHOICES.map(d => `<button type="button" data-daysn="${d}" class="${d === n ? 'on' : ''}" aria-pressed="${d === n}">${d}</button>`).join('');
 }
 const toTrain = () => { drawObTrain(); obStep('obTrain'); };
 $('#obTrain').onclick = e => {
   const w = e.target.closest('[data-where]'), d = e.target.closest('[data-daysn]'), lv = e.target.closest('[data-level]'), se = e.target.closest('[data-season]'), pl = e.target.closest('[data-play]'), pw = e.target.closest('[data-perweek]');
-  if (w) S.profile.trainPlace = w.dataset.where; else if (d) S.profile.daysWanted = +d.dataset.daysn;
+  const sty = e.target.closest('[data-style]'), bgl = e.target.closest('[data-bodygoal]');
+  if (w) S.profile.trainPlace = w.dataset.where === 'home' ? (S.profile.trainPlace && S.profile.trainPlace !== 'gym' ? S.profile.trainPlace : 'none') : w.dataset.where;
+  else if (d) S.profile.daysWanted = +d.dataset.daysn;
+  else if (sty) { S.profile.trainStyle = sty.dataset.style; if (sty.dataset.style === 'pilates' && S.profile.trainPlace && S.profile.trainPlace !== 'gym') S.profile.trainPlace = 'none'; }
+  else if (bgl) S.profile.dietGoal = bgl.dataset.bodygoal;
   else if (lv && S.athlete) S.athlete.level = lv.dataset.level;
   else if (se && S.athlete) S.athlete.phase = se.dataset.season;
   else if (pl) {
@@ -5464,7 +5485,11 @@ $('#obTrain').onclick = e => {
   else return;
   persist(); drawObTrain();
 };
-$('#obTrainNext').onclick = () => { S.profile.trainPlace ||= 'gym'; S.profile.daysWanted ||= 3; persist(); toAbout(); };
+$('#obTrainNext').onclick = () => {
+  S.profile.trainPlace ||= 'gym'; S.profile.daysWanted ||= 3; if (obArea !== 'performance') S.profile.trainStyle ||= 'strength';
+  if ((obArea === 'performance' || obHybrid) && !S.profile.dietGoal) S.profile.dietGoal = 'maintain';
+  persist(); toAbout();
+};
 $('#aboutNext').onclick = () => { obRoute = applyAbout(); toBody(); };
 // Height and weight, in cm or ft + in, kg or lb.
 let obHU = 'cm', obWU = 'kg';
