@@ -171,7 +171,8 @@ export function demoData(now = Date.now()) {
 
 /** Sample app states behind the demo clients' readiness, load, jumps and Combine numbers. */
 function demoPerfStates(now) {
-  const ago = (d, h = 7) => now - d * D + (h - new Date(now).getHours()) * 36e5 - 60e3; // d days ago, about 7 am (never in the future)
+  // d days ago, about 7 am; never in the future (before 7 am, today's sample is a minute ago instead of later today).
+  const ago = (d, h = 7) => Math.min(now - d * D + (h - new Date(now).getHours()) * 36e5 - 60e3, now - d * D - 60e3);
   const hooper = (d, h) => { const a = Math.floor(h / 4), r = h - a * 4; return { at: ago(d), sleepH: 7, sleepQ: a + (r > 0), fatigue: a + (r > 1), stress: a + (r > 2), soreness: a }; };
   const checks = (from, to, fn) => { const out = []; for (let d = from; d >= to; d--) { const h = fn(d); if (h) out.push(hooper(d, h)); } return out; };
   const usual = d => [8, 10, 9, 11, 8, 10, 12][d % 7];

@@ -8,7 +8,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 let fails = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${ok ? '' : `  — ${String(got ?? '').slice(0, 300)}`}`); if (!ok) fails++; };
 (async () => {
   const M = await import(path.join(ROOT, 'js/cycle/model.js'));
-  const iso = d => new Date(d).toISOString().slice(0, 10), now = Date.now(), DAY = 864e5;
+  // Local calendar date, like the app (toISOString gives the UTC date, a day behind in the UAE between midnight and 4 a.m.).
+  const iso = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, now = Date.now(), DAY = 864e5;
   // Her period started yesterday; energy tracking on; nothing logged today.
   const cyc = M.blankState('scenario'); M.giveConsent(cyc); M.setCategory(cyc, 'energy', true); M.setCategory(cyc, 'pain', true);
   M.logPeriodStart(cyc, iso(now - DAY), { today: iso(now) });
