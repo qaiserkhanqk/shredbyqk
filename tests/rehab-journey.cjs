@@ -19,7 +19,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     let taps = 0; const tap = async sel => { taps++; await p.click(sel); await p.waitForTimeout(150); };
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test');
     await tap('#welcomeBtn'); await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
-    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obDone'); await p.waitForTimeout(800);
+    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obDone'); await p.waitForTimeout(800);
     check('lands on rehab for the knee', (await p.evaluate(() => document.querySelector('.screen.on')?.id)) === 'rehab' && /knee/i.test(await p.textContent('#rehabTitle')));
     await tap('#condList [data-screen]');
     const nq = await p.$$eval('#flagList .flag-q', r => r.length);

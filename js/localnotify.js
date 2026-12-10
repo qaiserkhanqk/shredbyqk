@@ -17,6 +17,8 @@ export const CHANNELS = Object.freeze({
   mind: { base: 8230, max: 14 },     // Sukoon daily reminder
   brain: { base: 8250, max: 20 },    // speed-training booster
   combine: { base: 8270, max: 2 },   // combine re-test
+  bloods: { base: 8280, max: 3 },    // optional bloods reminder (js/bloodsplan.js nudgePlan): one at a time, 3 in all
+  bbt: { base: 8290, max: 7 },       // morning temperature reminder she switched on (js/cycle/evidence.js bbtReminders)
   meds: { base: 8400, max: 40 },     // medicine reminders the person typed in (js/joints.js medPlan)
 });
 

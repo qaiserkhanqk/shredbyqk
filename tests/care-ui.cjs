@@ -25,7 +25,7 @@ const DAY = 864e5;
 
     // Sign up the short way.
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Sara');
-    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
+    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
     check('signed up and on the app', (await read()).profile?.name === 'Sara');
 
     // 1. Chat memory: said 3 days ago → "How's the hip today?"; "Worse" (no major signs) → rehab plan, not a doctor.
@@ -56,10 +56,11 @@ const DAY = 864e5;
     check('chat: "match on Saturday" is remembered for a follow-up', (await read()).care.heard.some(h => h.kind === 'event' && h.what === 'match'));
     await p.goto('https://shred.local/'); await p.waitForTimeout(500);
 
-    // 5. Labs take the daily slot (no second card), then pause stops check-ins for a week.
-    await setS(`S.care.slot = null; S.care.heard = []; S.longevity = { lastReportAt: Date.now() - 40 * ${DAY} };`);
+    // 5. A check-in takes the daily slot, then pause stops check-ins for a week. (Blood work no longer has a monthly
+    //    check-in here: js/bloodsplan.js sends one weekly reminder instead.)
+    await setS(`S.care.slot = null; S.care.heard = []; S.longevity = { lastReportAt: Date.now() - 40 * ${DAY} }; S.mind = [{ at: Date.now() - 3 * ${DAY}, answer: 'low' }];`);
     await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
-    check('labs: "New blood work yet?" in the daily slot; the old card stays hidden', /New blood work yet/.test(await card()) && await p.$eval('#bloodDue', e => e.hidden), await card());
+    check('a check-in in the daily slot; no monthly blood prompt; the old card stays hidden', /How are you today/.test(await card()) && !/New blood work yet/.test(await card()) && await p.$eval('#bloodDue', e => e.hidden), await card());
     await tap('#memCard [data-mem="pause"]');
     check('pause: card gone, paused for 7 days', !(await p.isVisible('#memCard')) && (await read()).care.pausedUntil > Date.now() + 6 * DAY);
 

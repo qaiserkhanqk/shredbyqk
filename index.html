@@ -91,6 +91,7 @@
     <div class="card stack" id="backupNudge" hidden></div>
     <!-- Weak links: a pattern the app noticed and the exercise it added (js/weaklinks-ui.js) -->
     <div class="stack" id="wlHome" hidden></div>
+    <div class="stack" id="bpHome" hidden></div>
     <div class="stack" id="lifeCards" style="gap:10px"></div>
     <div class="quick" role="group" aria-label="Quick tools">
       <button type="button" class="quick-btn" id="snapMeal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Snap meal</button>
@@ -138,6 +139,7 @@
         <div class="card stack" id="qkPlan" hidden>
           <div class="card-head" style="margin:0"><div><span class="eyebrow" id="planEyebrow">QK's plan for today</span><h2 class="display h2" id="planTitle">Your weights are set</h2></div><button class="linkbtn" type="button" id="planListen" aria-label="Hear the plan"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Hear it</button></div>
           <div id="wlTrain" hidden></div>
+          <div id="bpTrain" hidden></div>
           <div class="news" id="daysNews" hidden></div>
           <div class="news" id="rescueNews" hidden></div>
           <div class="news" id="lightNews" hidden></div>
@@ -1012,6 +1014,7 @@
       <summary>App health &amp; diagnostics</summary>
       <div class="stack" style="margin-top:14px">
         <label class="check"><input type="checkbox" id="flagCycle"> Period and cycle tracking</label>
+        <label class="check"><input type="checkbox" id="flagBloodRemind" checked> Blood test reminders</label>
         <label class="field">Tracking precision<select id="precisionSel">
           <option value="">Automatic</option><option value="lite">Fast (older phones)</option><option value="full">Balanced</option><option value="heavy">Precise (slower, newest phones)</option>
         </select></label>
@@ -1372,6 +1375,16 @@
     <div class="about-q"><b>Stress level</b><span class="muted small">1 = calm, 10 = very stressed</span><div class="ob-scale" id="obStress" role="group" aria-label="How stressed do you feel, 1 to 10"></div></div>
     <button class="cta" type="button" id="obMindNext">Next</button>
     <button class="linkbtn" type="button" id="obMindSkip">Skip for now</button>
+  </div>
+  <!-- Optional bloods step (js/bloods-signup.js, QK 2026-12-10): results uploaded here shape the first plan. -->
+  <div class="ob" id="obBloods" hidden>
+    <h2 class="display h2">Have recent blood results?</h2>
+    <p class="small" style="margin:0">Upload them so we understand your body better and build your plan.</p>
+    <button class="cta" type="button" data-obchoice="now">Upload now</button>
+    <div id="obBloodsBody"></div>
+    <div id="obBloodsTests"></div>
+    <button class="ghost" type="button" data-obchoice="later" id="obBloodsLater">I'll do it later</button>
+    <button class="linkbtn" type="button" data-obchoice="none" id="obBloodsNone">I don't have any</button>
   </div>
   <div class="ob" id="ob3" hidden>
     <h2 class="display h2">Your plan</h2>

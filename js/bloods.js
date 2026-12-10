@@ -22,13 +22,14 @@ export const MARKERS = Object.freeze([
   { id: 'hba1c', group: 'Sugar', name: 'HbA1c', units: ['%', 'mmol/mol'], toSI: { 'mmol/mol': v => v / 10.929 + 2.15 }, typical: [4, 5.6], plausible: [3, 20] },
   { id: 'glucose', group: 'Sugar', name: 'Fasting glucose', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 18.016 }, typical: [3.9, 5.5], plausible: [1, 50], urgent: { below: 2.8, above: 22 } },
   { id: 'rglucose', group: 'Sugar', name: 'Glucose (fasting not stated)', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 18.016 }, typical: [3.9, 7.8], plausible: [1, 50], urgent: { below: 2.8, above: 22 } },
-  { id: 'insulin', group: 'Sugar', name: 'Insulin (fasting)', units: ['mIU/L', 'pmol/L'], same: { 'µIU/mL': 'mIU/L' }, toSI: { 'pmol/L': v => v / 6 }, typical: [2.6, 24.9], plausible: [0.2, 1000] },
+  { id: 'insulin', group: 'Sugar', name: 'Insulin (fasting)', hormone: true, units: ['mIU/L', 'pmol/L'], same: { 'µIU/mL': 'mIU/L' }, toSI: { 'pmol/L': v => v / 6 }, typical: [2.6, 24.9], plausible: [0.2, 1000] },
   // Lipids
   { id: 'chol', group: 'Lipids', name: 'Total cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: [null, 5.2], plausible: [1, 20] },
   { id: 'ldl', group: 'Lipids', name: 'LDL cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: [null, 3.4], plausible: [0.3, 15], review: { above: 4.9 } },
   { id: 'hdl', group: 'Lipids', name: 'HDL cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: { male: [1.0, null], female: [1.3, null] }, plausible: [0.2, 5] },
   { id: 'nonhdl', group: 'Lipids', name: 'Non-HDL cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: [null, 4.0], plausible: [0.3, 20] },
   { id: 'tg', group: 'Lipids', name: 'Triglycerides', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 88.57 }, typical: [null, 1.7], plausible: [0.2, 60], urgent: { above: 10 } },
+  { id: 'omega3', group: 'Lipids', name: 'Omega-3 index', plain: 'Omega-3 level', units: ['%'], toSI: {}, typical: [4, null], plausible: [1, 20], strict: true },
   { id: 'apob', group: 'Lipids', name: 'ApoB', units: ['g/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 100 }, typical: [null, 1.3], plausible: [0.2, 3] },
   // Vitamins and minerals
   { id: 'vitd', group: 'Vitamins and minerals', name: 'Vitamin D (25-OH)', units: ['nmol/L', 'ng/mL'], toSI: { 'ng/mL': k(2.496) }, typical: [50, 125], plausible: [5, 700], urgent: { above: 375 } },
@@ -84,13 +85,20 @@ export const MARKERS = Object.freeze([
   { id: 'hscrp', group: 'Inflammation and muscle', name: 'hs-CRP', units: ['mg/L'], toSI: {}, typical: [null, 3], plausible: [0, 500] },
   { id: 'ck', group: 'Inflammation and muscle', name: 'CK (creatine kinase)', units: ['U/L'], same: { 'IU/L': 'U/L' }, toSI: {}, typical: { male: [null, 300], female: [null, 200] }, plausible: [1, 200000] },
   // Hormones
-  { id: 'testo', group: 'Hormones', name: 'Testosterone (total)', units: ['nmol/L', 'ng/dL'], toSI: { 'ng/dL': k(0.0347) }, typical: { male: [8.6, 29], female: [0.3, 2.4] }, plausible: [0.05, 100] },
-  { id: 'shbg', group: 'Hormones', name: 'SHBG', units: ['nmol/L'], toSI: {}, typical: { male: [18, 54], female: [26, 110] }, plausible: [1, 300] },
-  { id: 'e2', group: 'Hormones', name: 'Oestradiol', units: ['pmol/L', 'pg/mL'], toSI: { 'pg/mL': k(3.671) }, typical: { male: [40, 160], female: null }, plausible: [5, 20000] },
-  { id: 'lh', group: 'Hormones', name: 'LH', units: ['IU/L'], same: { 'mIU/mL': 'IU/L' }, toSI: {}, typical: { male: [1.7, 8.6], female: null }, plausible: [0.05, 300] },
-  { id: 'fsh', group: 'Hormones', name: 'FSH', units: ['IU/L'], same: { 'mIU/mL': 'IU/L' }, toSI: {}, typical: { male: [1.5, 12.4], female: null }, plausible: [0.05, 300] },
-  { id: 'prolactin', group: 'Hormones', name: 'Prolactin', units: ['mIU/L', 'ng/mL'], same: { 'µIU/mL': 'mIU/L', 'µg/L': 'ng/mL' }, toSI: { 'ng/mL': k(21.2) }, typical: { male: [86, 324], female: [102, 496] }, plausible: [1, 50000] },
-  { id: 'cortisol', group: 'Hormones', name: 'Cortisol (morning)', units: ['nmol/L', 'µg/dL'], toSI: { 'µg/dL': k(27.59) }, typical: [140, 690], plausible: [5, 3000] },
+  // Hormones: track-and-trend only (js/bloods-rules.js has no plan rules for them). hormone: out of range says only
+  // "talk to your doctor". phase: in women the range depends on the cycle phase, so only the lab's range for that phase
+  // is used (typical null) and the cycle day/phase is saved with the result. timed: the time of day is saved with it.
+  { id: 'testo', group: 'Hormones', name: 'Testosterone (total)', units: ['nmol/L', 'ng/dL'], toSI: { 'ng/dL': k(0.0347) }, typical: { male: [8.6, 29], female: [0.3, 2.4] }, plausible: [0.05, 100], hormone: true },
+  { id: 'ftesto', group: 'Hormones', name: 'Free testosterone', units: ['pmol/L', 'pg/mL'], toSI: { 'pg/mL': k(3.467) }, typical: { male: [170, 700], female: null }, plausible: [1, 5000], hormone: true },
+  { id: 'shbg', group: 'Hormones', name: 'SHBG', units: ['nmol/L'], toSI: {}, typical: { male: [18, 54], female: [26, 110] }, plausible: [1, 300], hormone: true },
+  { id: 'e2', group: 'Hormones', name: 'Oestradiol', units: ['pmol/L', 'pg/mL'], toSI: { 'pg/mL': k(3.671) }, typical: { male: [40, 160], female: null }, plausible: [5, 20000], hormone: true, phase: true },
+  { id: 'progesterone', group: 'Hormones', name: 'Progesterone', units: ['nmol/L', 'ng/mL'], toSI: { 'ng/mL': k(3.18) }, typical: { male: [0.2, 1.4], female: null }, plausible: [0.05, 1000], hormone: true, phase: true },
+  { id: 'lh', group: 'Hormones', name: 'LH', units: ['IU/L'], same: { 'mIU/mL': 'IU/L' }, toSI: {}, typical: { male: [1.7, 8.6], female: null }, plausible: [0.05, 300], hormone: true, phase: true },
+  { id: 'fsh', group: 'Hormones', name: 'FSH', units: ['IU/L'], same: { 'mIU/mL': 'IU/L' }, toSI: {}, typical: { male: [1.5, 12.4], female: null }, plausible: [0.05, 300], hormone: true, phase: true },
+  { id: 'amh', group: 'Hormones', name: 'AMH', units: ['pmol/L', 'ng/mL'], toSI: { 'ng/mL': k(7.14) }, typical: null, plausible: [0.1, 300], hormone: true },
+  { id: 'prolactin', group: 'Hormones', name: 'Prolactin', units: ['mIU/L', 'ng/mL'], same: { 'µIU/mL': 'mIU/L', 'µg/L': 'ng/mL' }, toSI: { 'ng/mL': k(21.2) }, typical: { male: [86, 324], female: [102, 496] }, plausible: [1, 50000], hormone: true, when: 'Prolactin is affected by stress, sleep and exercise. Test in the morning, rested, at least a few hours after waking.' },
+  { id: 'cortisol', group: 'Hormones', name: 'Cortisol', units: ['nmol/L', 'µg/dL'], toSI: { 'µg/dL': k(27.59) }, typical: null, plausible: [5, 3000], hormone: true, timed: true, when: 'Cortisol changes through the day (highest in the morning) and with stress and sleep. Test at the same time each time, usually around 8 to 9 am, and compare with the lab\'s range for that time.' },
+  { id: 'dheas', group: 'Hormones', name: 'DHEA-S', units: ['µmol/L', 'µg/dL'], toSI: { 'µg/dL': k(0.02714) }, typical: null, plausible: [0.05, 50], hormone: true },
 ]);
 export const marker = id => MARKERS.find(m => m.id === id) || null;
 /** A unit as printed → the marker's own unit name ('ng/mL' for ferritin → 'µg/L'), or null if it isn't one of them. */
@@ -99,11 +107,15 @@ const fromSI = (m, unit, v) => { if (unit === m.units[0]) return v; const f = m.
 export const toSI = (m, unit, v) => (unit === m.units[0] || !m.toSI[unit] ? +v : m.toSI[unit](+v));
 export const show = (m, unit, si) => { const v = fromSI(m, unit, si); return Math.abs(v) >= 100 ? Math.round(v) : Math.abs(v) >= 1 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100; };
 
+/** Cycle phase saved with a female sex-hormone result: its range depends on it, so it is compared with the lab's range
+ *  for that phase only. */
+export const PHASES = Object.freeze([{ id: 'follicular', label: 'Follicular (after the period)' }, { id: 'ovulation', label: 'Around ovulation' }, { id: 'luteal', label: 'Luteal (before the period)' }, { id: 'none', label: 'No cycle / not sure' }]);
+export const TIMES = Object.freeze([{ id: 'morning', label: 'Morning' }, { id: 'afternoon', label: 'Afternoon or later' }]);
 /**
  * Read one typed result. Returns { ok: true, entry } or { ok: false, error } in plain words.
  * @param x { id, value, unit, labLow?, labHigh?, at? } labLow/labHigh: the range printed on their report, in the same unit
  */
-export function readResult({ id, value, unit, labLow, labHigh, at = Date.now() } = {}) {
+export function readResult({ id, value, unit, labLow, labHigh, at = Date.now(), phase, cycleDay, time } = {}) {
   const m = marker(id); if (!m) return { ok: false, error: 'Pick a test from the list.' };
   const u = unitFor(m, unit) || m.units[0], v = parseFloat(value);
   if (!(v >= 0) || !Number.isFinite(v)) return { ok: false, error: 'Type the number from your report.' };
@@ -111,13 +123,14 @@ export function readResult({ id, value, unit, labLow, labHigh, at = Date.now() }
   if (si < m.plausible[0] || si > m.plausible[1]) return { ok: false, error: `${v} ${u} doesn't look right for ${m.name}. Check the number and the unit on your report.` };
   const lo = labLow !== '' && labLow != null && Number.isFinite(+labLow) ? toSI(m, u, +labLow) : null, hi = labHigh !== '' && labHigh != null && Number.isFinite(+labHigh) ? toSI(m, u, +labHigh) : null;
   if (lo != null && hi != null && lo >= hi) return { ok: false, error: 'The low end of your lab\'s range should be smaller than the high end.' };
-  return { ok: true, entry: { id, si, unit: u, at, ...(lo != null ? { lo } : {}), ...(hi != null ? { hi } : {}) } };
+  const extra = { ...(m.phase && PHASES.some(p => p.id === phase) ? { phase } : {}), ...(m.phase && +cycleDay >= 1 && +cycleDay <= 60 ? { cycleDay: Math.round(+cycleDay) } : {}), ...(m.timed && TIMES.some(t => t.id === time) ? { time } : {}) };
+  return { ok: true, entry: { id, si, unit: u, at, ...(lo != null ? { lo } : {}), ...(hi != null ? { hi } : {}), ...extra } };
 }
 /** The range a result is compared with: the lab's own if entered, else the typical adult range for their sex. */
 export function rangeFor(entry, sex) {
   const m = marker(entry.id);
   if (entry.lo != null || entry.hi != null) return { lo: entry.lo ?? null, hi: entry.hi ?? null, source: 'lab' };
-  const t = Array.isArray(m.typical) ? m.typical : (m.typical[sex === 'female' ? 'female' : 'male']);
+  const t = m.typical == null ? null : Array.isArray(m.typical) ? m.typical : (m.typical[sex === 'female' ? 'female' : 'male']);
   if (!t) return { lo: null, hi: null, source: 'none' }; // e.g. oestradiol in women: it changes through the cycle
   return { lo: t[0], hi: t[1], source: 'typical' };
 }
@@ -137,6 +150,7 @@ export function assess(entry, sex) {
   if (rv && ((rv.above != null && v >= rv.above) || (rv.below != null && v < rv.below) || (rv.aboveTimesHigh && r.hi != null && v > rv.aboveTimesHigh * r.hi)))
     return { level: 'review', where, text: `This ${m.name} result is well outside ${rangeName}. Book a doctor's appointment soon to go through it.` };
   if (r.source === 'none') return { level: 'none', where: null, text: 'No range saved for this result. Compare it with the range printed on your report.' };
+  if (where !== 'within' && m.hormone) return { level: 'outside', where, text: `${where === 'above' ? 'Above' : 'Below'} ${rangeName}. Talk to your doctor about this result.` };
   if (where !== 'within') return { level: 'outside', where, text: `${where === 'above' ? 'Above' : 'Below'} ${rangeName}. Talk to your doctor about results outside the range; one result on its own rarely tells the whole story.` };
   return { level: 'within', where, text: `Within ${rangeName}.` };
 }

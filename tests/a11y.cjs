@@ -75,7 +75,7 @@ const ALL = { cycleTracking: true, phaseEducation: true, patternInsights: true, 
       await audit(p, 'sign-up: posture'); await cl('#obPostureSkip');
       await audit(p, 'sign-up: activity'); await cl('[data-steps=light]');
       await audit(p, 'sign-up: food'); await cl('#obFoodNext');
-      await audit(p, 'sign-up: sleep and stress'); await cl('#obMindSkip');
+      await audit(p, 'sign-up: sleep and stress'); await cl('#obMindSkip'); await cl('#obBloodsLater');
       await audit(p, 'sign-up: plan'); await cl('#obDone'); await p.waitForTimeout(600);
       await p.goto('https://shred.local/'); await p.waitForTimeout(900);
       for (const [t, label] of [['today', 'Home'], ['train', 'Training'], ['food', 'Nutrition'], ['brain', 'Mind']]) {
@@ -95,7 +95,7 @@ const ALL = { cycleTracking: true, phaseEducation: true, patternInsights: true, 
       const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
       const cl = async s => { await p.click(s); await p.waitForTimeout(250); };
       await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.fill('#welcomeName', 'Test');
-      for (const s of ['#welcomeBtn', '#obAreas [data-area=rehab]', '#obInjuries [data-obinjury=Knee]', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obDone']) await cl(s);
+      for (const s of ['#welcomeBtn', '#obAreas [data-area=rehab]', '#obInjuries [data-obinjury=Knee]', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) await cl(s);
       await p.evaluate(() => { window.__shred.S.profile.age = 40; window.__shred.S.profile.ageSetAt = Date.now(); });
       await p.waitForSelector('#jtCard', { timeout: 5000 });
       for (const sec of ['diary', 'map', 'meds', 'bone', 'fn', 'review', 'about']) {

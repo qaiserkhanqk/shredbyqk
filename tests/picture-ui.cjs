@@ -31,7 +31,7 @@ const DAY = 864e5;
   check('website: Apple Health is shown as iPhone-app only', /Only in the Shred app on iPhone/.test(await text('[data-picsrc=health]')));
   const secs = await p.evaluate(() => [...document.querySelectorAll('#longevity .lg-sec')].map(h => h.innerText.replace(/\s+/g, ' ').trim()));
   check('two numbered sections (Know your biology, Your picture) with short full-stop headlines', secs.length === 2 && /Know your biology/.test(secs[0]) && secs.every((s, i) => s.includes(`0${i + 1}`) && /\.$/.test(s)), secs.join(' | '));
-  await bloods();
+  await bloods(); await p.evaluate(() => { const d = document.getElementById('bdAll'); if (d) d.open = true; }); // the loop sits in "All results" (folded)
   check('bloods loop: at Upload with no reports', /Upload/.test(await text('#lgLoop li[aria-current=step]')));
   check('bloods loop steps are buttons you can tap', (await p.$$('#lgLoop li > button[data-bdloop]')).length === 4);
 
@@ -47,7 +47,7 @@ const DAY = 864e5;
   check('connecting fitness age, bloods and weight raises the count by 3', a1 === a0 + 3 && t1 === t0, `${a0}/${t0} → ${a1}/${t1}`);
   check('weight 40 days old shows "Out of date" and its age', /Out of date\. Updated \d+ weeks ago/.test(await text('[data-picsrc=weight]')), await text('[data-picsrc=weight]'));
   check('the picture card notes what is out of date', /1 is out of date/.test(await text('#lgPicture')));
-  await bloods();
+  await bloods(); await p.evaluate(() => { const d = document.getElementById('bdAll'); if (d) d.open = true; }); // the loop sits in "All results" (folded)
   check('bloods loop: two reports → at "See the change", earlier steps marked done', /See the change/.test(await text('#lgLoop li[aria-current=step]')) && (await p.$$('#lgLoop li.done')).length === 3);
   check('loop line says how many results moved', /1 result moved since your last report/.test(await text('#lgLoopLine')), await text('#lgLoopLine'));
   check('no pill chips that look selected; "Your latest results" lists only the 2 entered tests', !(await p.$('#lgBloods .pill')) && (await p.$$('#bdLatest [data-lgcard]')).length === 2);
