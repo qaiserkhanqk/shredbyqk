@@ -319,10 +319,11 @@ const SHELL = [
   'js/server3d-ui.js',
   'js/server3d.js',
   'js/walking.js',
-  'js/fuse3d.js',
-  'install',
-  'shred-quran-audio'
+  'js/fuse3d.js'
 ];
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
+// Caches the person chose to keep (a surah downloaded for offline, js/surahplay.js) survive app updates.
+const KEEP = ['shred-quran-audio'];
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 // "Share" a meal photo from the gallery or WhatsApp to Shred (Android): keep the photo, open Food, QK reads it.
 self.addEventListener('fetch', e => {
