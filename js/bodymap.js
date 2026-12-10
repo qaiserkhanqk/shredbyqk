@@ -21,6 +21,28 @@ const r2 = x => (x == null ? null : Math.round(x * 100) / 100);
 const rd = x => (x == null ? null : Math.round(x));
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
+// Each step's name in plain words, for "measured" / "not measured this time" (a map stopped part-way keeps what it
+// measured: QK, 2026-12-10, "body mapping stopped midway and never completed").
+export const BM_PARTS = { stand: 'proportions and posture', toes: 'calf raise', squat: 'squat depth and ankles', reach: 'overhead reach', hinge: 'hamstrings (hinge)', front: 'knee tracking and arms out (facing the camera)' };
+/** Which parts a result measured, and which it didn't. */
+export function bmParts(b) {
+  const has = { stand: b?.femurTorso != null, toes: b?.calfLift != null, squat: b?.kneeMin != null, reach: b?.shoulderFlex != null, hinge: b?.hingeMin != null, front: b?.kneeRatioStand != null || b?.shoulderAbd != null };
+  const keys = Object.keys(BM_PARTS);
+  return { done: keys.filter(k => has[k]), missing: keys.filter(k => !has[k]) };
+}
+/**
+ * A new map that is ok but missed some optional steps keeps those measurements from the person's previous complete
+ * map (marked in kept[]), so a map cut short never wipes what was measured before.
+ */
+export function mergeBodyMap(b, prev) {
+  if (!b?.ok || !prev?.ok) return b;
+  const out = { ...b }, kept = [];
+  const groups = { toes: ['calfLift'], reach: ['shoulderFlex'], hinge: ['hingeMin'], front: ['kneeRatioStand', 'kneeRatioBottom', 'shoulderAbd'] };
+  for (const [part, keys] of Object.entries(groups)) if (keys.every(k => out[k] == null) && keys.some(k => prev[k] != null)) { keys.forEach(k => { if (prev[k] != null) out[k] = prev[k]; }); kept.push(part); }
+  if (kept.length) out.kept = kept;
+  return out;
+}
+
 /** @param frames [{t, px}] covering the whole calibration (side then front) */
 export function analyseBodyMap(frames) {
   const side = [], front = [];
@@ -41,6 +63,7 @@ export function analyseBodyMap(frames) {
   // 1. Standing still: knees and hips straight, arms by the sides.
   const stand = F.filter(x => x.knee > 165 && x.hip > 160 && x.flex < 35);
   if (stand.length < 8) { out.issues.push('Stand still and tall for a few seconds at the start, arms by your sides.'); return out; }
+  out.partial = true; // from here on, whatever was measured is kept even if a later step is missing
   const L = k => med(stand.map(x => k(x.s)));
   const torso = L(s => dist(s.sh, s.hip)), femur = L(s => dist(s.hip, s.kn)), tibia = L(s => dist(s.kn, s.an));
   const upperArm = L(s => dist(s.sh, s.el)), forearm = L(s => dist(s.el, s.wr));
@@ -65,7 +88,13 @@ export function analyseBodyMap(frames) {
     else if (x.knee > 155 && cur) { bottoms.push(cur); cur = null; }
   });
   if (cur) bottoms.push(cur);
-  if (bottoms.length < 2) { out.issues.push('Do three slow squats side-on, as deep as is comfortable.'); return out; }
+  if (bottoms.length < 2) {
+    out.issues.push('Do three slow squats side-on, as deep as is comfortable.');
+    // Still read the overhead reach if it was done (the steps run in order, so usually it wasn't).
+    const over0 = F.filter(x => x.knee > 160 && x.hip > 150 && x.flex > 110);
+    if (over0.length >= 5) out.shoulderFlex = rd(pct(over0.map(x => x.flex), 0.9));
+    return out;
+  }
   out.reps = bottoms.length;
   out.kneeMin = rd(med(bottoms.map(b => b.knee)));
   out.leanAtDepth = rd(med(bottoms.map(b => fromVertical(b.s.hip, b.s.sh))));
@@ -96,7 +125,7 @@ export function analyseBodyMap(frames) {
     const abd = front.map(f => Math.max(angle(f.px[23], f.px[11], f.px[13]), angle(f.px[24], f.px[12], f.px[14])));
     const a = pct(abd, 0.95); if (a > 100) out.shoulderAbd = rd(a);
   }
-  out.ok = true;
+  out.ok = true; delete out.partial;
   return out;
 }
 

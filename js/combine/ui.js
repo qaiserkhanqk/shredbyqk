@@ -8,6 +8,7 @@ import { SCREENS, ANALYSE, screensFor, topFixes } from './screens.js';
 import { analyseJumps } from '../jump.js';
 import { addJump, mergeJumps } from '../jumps.js';
 import { LAB_KINDS, kindById, importLab, manualLab, unitFor } from './plates.js';
+import { HOW_IT_WORKS, filmTips, jumpCheck, nextStep, applyOffer, removeExtra } from './flow.js';
 
 let H; // host from app.js: { $, esc, S, persist, say, toast, startTest(mode, source, file, opts), openProgram(id), lib }
 const TEST_MODES = ['cmj', 'hops', 'slHop', 'fly10', 's505', 'nordic'];
@@ -37,6 +38,7 @@ export function initCombine(host) {
   H.S.combine.checks ||= {};
   const root = H.$('#combineRoot');
   root.addEventListener('click', onClick);
+  H.$('#combineResult')?.addEventListener('click', onClick); // the result card's "Add to my programme" and re-test buttons
   root.addEventListener('change', ev => {
     const lf = ev.target.closest('[data-clabfile]');
     if (lf) { const f = lf.files[0]; lf.value = ''; if (f) f.text().then(t => { lab.text = t; labImport(null); }, () => renderCombine('Couldn\'t read that file.')); return; }
@@ -91,8 +93,34 @@ export function renderCombine(msg = '') {
   try { if (H.S.combine && mergeJumps(H.S)) H.persist(); } catch {}
   const c = C();
   if (autoReady(c, H.S)) H.persist();
-  H.$('#combineRoot').innerHTML = (msg ? `<div class="card"><p style="margin:0">${e(msg)}</p></div>` : '') + (!c.ready || c.editing ? setupHTML(c) : dashHTML(c));
+  H.$('#combineRoot').innerHTML = (msg ? `<div class="card"><p style="margin:0">${e(msg)}</p></div>` : '') + howHTML() + (!c.ready || c.editing ? setupHTML(c) : dashHTML(c));
 }
+
+/* ---------- how it works, and what happens after a test (js/combine/flow.js, docs/combine-flow.md) ---------- */
+const howHTML = () => `<div class="card stack" id="combHow"><span class="eyebrow">How this works</span><ol class="steps" style="margin:0">${HOW_IT_WORKS.map(x => `<li>${e(x)}</li>`).join('')}</ol></div>`;
+let offerNow = null, jumpWaiting = null; // the offer on screen, and a jump held back by the plausibility check
+const JUMP_TESTS = ['cmj', 'slHop', 'hops'];
+const tipsHTML = (test, side) => `<ul class="issues notes">${filmTips(test, side).map(x => `<li>${e(x)}</li>`).join('')}</ul>`;
+/** Result → what it means → what can be added to the programme, with the exercises and what will change. */
+function nextHTML(testId) {
+  const c = C(), n = nextStep(c, testId, H.lib, currentFocus()); if (!n) return '';
+  offerNow = n.offer && ['limiter', 'extra'].includes(n.offer.kind) ? n.offer : null;
+  const o = n.offer, sp = athletes.sportById(c.sport), phase = H.S.athlete?.sport === c.sport && H.S.athlete?.role === c.role ? H.S.athlete.phase : 'pre';
+  const open = `<button class="ghost" type="button" data-cprog="ath-${c.sport}-${c.role}-${phase}">Open my programme</button>`;
+  const act = !o ? '' : o.kind === 'have' ? `<p class="small" style="margin:0"><b>Already in your programme:</b> ${e(o.exNames.join(', '))}.</p><div class="btn-row">${open}</div>`
+    : o.kind === 'none' ? `<p class="small" style="margin:0">A strong result: nothing to add for it. Keep doing what you're doing.</p>`
+    : `<p class="small" style="margin:0"><b>Add to my programme?</b> ${e(o.exNames.join(', '))}.</p><p class="muted small" style="margin:0">${e(o.change)}</p>
+      <div class="btn-row"><button class="cta" type="button" data-cact="addWork">Add to my programme</button><button class="ghost" type="button" data-cact="skipWork">Not now</button></div>`;
+  return `<div class="card stack" id="combNext"><span class="eyebrow">What it means</span><p class="small" style="margin:0">${e(n.meaning)}</p>
+    ${n.limiterLine ? `<p class="muted small" style="margin:0">${e(n.limiterLine)} These are patterns from one test on one day, not a diagnosis.</p>` : ''}${act}</div>`;
+}
+function confirmHTML(o) {
+  const c = C(), sp = athletes.sportById(c.sport);
+  return `<div class="card stack" id="combConfirm"><span class="eyebrow">Please confirm</span><b>Add ${e(o.exNames.join(' and '))} to your ${e(sp?.name || '')} programme?</b>
+    <p class="muted small" style="margin:0">${e(o.change)}</p>
+    <div class="btn-row"><button class="cta" type="button" data-cact="addWorkYes">Yes, add them</button><button class="ghost" type="button" data-cact="skipWork">Cancel</button></div></div>`;
+}
+const showResult = html => { const box = H.$('#combineResult'); if (!box) return; box.hidden = false; box.innerHTML = html; box.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); };
 
 /* ---------- setup ---------- */
 function setupHTML(c) {
@@ -134,6 +162,7 @@ function dashHTML(c) {
     ${checksHTML(c)}
     <div class="card stack"><b>Your programme</b>
       <p class="muted small" style="margin:0">${focus ? `Your ${e(sp.name)} programme now opens every session with ${[focus.limiter && `work for your #1 limiter (${e(focus.limiter.name.toLowerCase())})`, focus.fixes.length && `movement work for ${e(focus.fixes.map(f => f.title.toLowerCase()).join(' and '))}`].filter(Boolean).join(', then ')}.` : 'Do a few tests and your programme will be rebuilt around what you need most.'}</p>
+      ${(focus?.extra || []).map(x => `<div class="btn-row"><span class="small">Added by you: ${e(x.ex.map(id => H.lib[id]?.name || id).join(', '))} (${e(x.name.toLowerCase())})</span><button class="linkbtn" type="button" data-cact="rmWork" data-q="${e(x.quality)}">Remove</button></div>`).join('')}
       <button class="cta" type="button" data-cprog="ath-${c.sport}-${c.role}-${phase}">Open my programme</button>
       <button class="ghost" type="button" data-cact="share">Share my profile with QK</button>
       ${p.done ? '<button class="ghost" type="button" data-cact="report">Print or save my report (PDF)</button>' : ''}</div>
@@ -173,11 +202,14 @@ function testCard(id, c) {
   const btns = t.kind === 'manual' ? `<div class="btn-row"><input type="number" inputmode="decimal" id="cman_${id}" placeholder="${e(t.unit)}" aria-label="${e(t.name)} in ${e(t.unit)}"><button class="ghost" type="button" data-cman="${id}">Save</button></div>`
     : t.sides ? `<div class="btn-row">${rec('L')}${rec('R')}</div><div class="btn-row">${up('L')}${up('R')}</div>`
     : `<div class="btn-row">${t.upload ? '' : rec()}${up()}</div>${t.upload ? '<p class="muted small" style="margin:0">Upload only: the runner is too far from the phone to start and stop it yourself.</p>' : ''}`;
+  const odd = id === 'cmj' && typeof v === 'number' && res?.source !== 'lab' ? jumpCheck('cmj', v, { age: c.age }) : null;
+  const tips = JUMP_TESTS.includes(id) ? `<details><summary class="small" style="cursor:pointer">Filming tips</summary>${tipsHTML(id)}</details>` : '';
   return `<details class="card"><summary style="display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none">
       <span><b>${e(t.name)}</b><br><span class="muted small">${e(QUALITIES[t.quality].short)} · ${res?.source === 'lab' ? `lab: ${e(res.device || 'equipment')}` : t.kind === 'camera' ? 'camera' : 'enter result'}</span></span>
       <span style="text-align:right">${v == null ? '<span class="pill voice">To do</span>' : fmt(id, v)}${delta ? `<br><span class="small ${better ? 'ok' : 'hot'}">${delta > 0 ? '+' : ''}${+delta.toFixed(2)} vs last</span>` : ''}</span></summary>
     <div class="stack" style="margin-top:10px">${extra ? `<span class="muted small">${e(extra)}</span>` : ''}
-      <ol class="steps">${t.how.map(x => `<li>${e(x)}</li>`).join('')}</ol>${btns}</div></details>`;
+      ${odd ? `<p class="small hot" style="margin:0">This saved result looks too low to be a real jump: the camera probably missed a take-off or landing. Please re-test.</p>` : ''}
+      <ol class="steps">${t.how.map(x => `<li>${e(x)}</li>`).join('')}</ol>${tips}${btns}</div></details>`;
 }
 
 /* ---------- lab equipment ---------- */
@@ -280,18 +312,37 @@ function onClick(ev) {
   if (t.dataset.cact === 'mode') { c.mode = profile(c).mode === 'quick' ? 'full' : 'quick'; H.persist(); return renderCombine(); }
   if (t.dataset.cact === 'share') return share();
   if (t.dataset.cact === 'report') return printReport();
-  if (t.dataset.cact === 'focusYes') { c.focusApplied = focusNow(c); delete c.focusDeclined; H.persist(); H.toast('Programme updated. Your next session starts with this work.'); return renderCombine(); }
+  if (t.dataset.cact === 'focusYes') { const ex = c.focusApplied?.extra; c.focusApplied = focusNow(c) || (ex ? { limiter: null, fixes: [] } : null); if (ex && c.focusApplied) c.focusApplied.extra = ex; delete c.focusDeclined; H.persist(); H.toast('Programme updated. Your next session starts with this work.'); return renderCombine(); }
   if (t.dataset.cact === 'focusNo') { c.focusDeclined = focusSig(focusNow(c)); H.persist(); H.toast('Kept as it is. Add the new work from this page any time.'); return renderCombine(); }
   if (t.dataset.cact === 'labsave') {
     const k = kindById(lab.kind), dev = H.$('#clabDev')?.value.trim() || '';
     return labStore(manualLab(lab.kind, k.sides ? { L: H.$('#clabL')?.value, R: H.$('#clabR')?.value } : { value: H.$('#clabV')?.value }, dev));
   }
+  if (t.dataset.cact === 'addWork' && offerNow) return showResult(confirmHTML(offerNow));
+  if (t.dataset.cact === 'addWorkYes' && offerNow) {
+    c.focusApplied = applyOffer(currentFocus(), offerNow, focusNow(c)); if (offerNow.kind === 'limiter') delete c.focusDeclined;
+    const o = offerNow; offerNow = null; H.persist(); H.refreshProgram?.();
+    showResult(`<div class="card stack"><span class="eyebrow">Programme updated</span><b>Added: ${e(o.exNames.join(', '))}</b><p class="muted small" style="margin:0">${e(o.change)}</p></div>`);
+    H.say?.(`Done. ${o.exNames.join(' and ')} added to your programme.`, { id: 'comb_add_' + Date.now(), priority: 'high' });
+    return renderCombine();
+  }
+  if (t.dataset.cact === 'skipWork') { offerNow = null; const b = H.$('#combineResult'); if (b) { b.hidden = true; b.innerHTML = ''; } H.toast('Kept as it is. You can add it from this page any time.'); return; }
+  if (t.dataset.cact === 'rmWork') { c.focusApplied = removeExtra(currentFocus(), t.dataset.q); H.persist(); H.refreshProgram?.(); H.toast('Removed from your programme.'); return renderCombine(); }
+  if (t.dataset.cact === 'saveAnyway' && jumpWaiting) { const j = jumpWaiting; jumpWaiting = null; const out = saveJump(j.test, j.v, j.side, j.r, true, j.q); showResult(out.html); H.say?.(out.say, { id: 'comb_done_' + Date.now(), priority: 'high' }); return; }
+  if (t.dataset.cact === 'recGo') return H.startTest(t.dataset.mode, 'camera', null, { side: t.dataset.side || undefined });
   if (t.dataset.cprog) return H.openProgram(t.dataset.cprog);
-  if (t.dataset.crec) return H.startTest(t.dataset.crec, 'camera', null, { side: t.dataset.side });
+  if (t.dataset.crec) {
+    // Jump tests: the filming tips first (distance, phone height, side-on, which leg), then record.
+    const id = t.dataset.crec.slice(2), side = t.dataset.side || '';
+    if (JUMP_TESTS.includes(id)) return showResult(`<div class="card stack" id="combTips"><span class="eyebrow">Before you record · ${e(TESTS[id].name)}${side ? ` · ${side === 'L' ? 'left' : 'right'} leg` : ''}</span>${tipsHTML(id, side || null)}
+      <div class="btn-row"><button class="cta" type="button" data-cact="recGo" data-mode="${e(t.dataset.crec)}" data-side="${e(side)}">I'm set: start recording</button></div></div>`);
+    return H.startTest(t.dataset.crec, 'camera', null, { side: t.dataset.side });
+  }
   if (t.dataset.cman) {
     const v = parseFloat(H.$('#cman_' + t.dataset.cman).value);
     if (!(v >= 0)) return H.toast('Enter a number first.');
-    store(t.dataset.cman, { value: v }); H.toast('Saved.'); return renderCombine();
+    store(t.dataset.cman, { value: v }); H.toast('Saved.'); renderCombine();
+    return showResult(nextHTML(t.dataset.cman)); // typed-in results get the same "what it means / add to my programme" step
   }
 }
 /**
@@ -317,6 +368,30 @@ function store(testId, res) {
   H.persist();
 }
 
+/** Store a jump (CMJ or one leg of the single-leg jump) and build its result card. */
+function saveJump(test, v, side, r, forced = false, q = null) {
+  const c = C(); let line;
+  if (test === 'slHop') {
+    const other = side === 'L' ? 'R' : 'L', nm = x => (x === 'L' ? 'left' : 'right');
+    const hadOther = c.results.slHop?.[other] > 0;
+    const { paired, needs, ...res } = slHopPair(c.results.slHop, side, v);
+    if (paired) store('slHop', res); else { c.results.slHop = res; H.persist(); }
+    line = `${side === 'L' ? 'Left' : 'Right'} leg: ${Math.round(v)} centimetres.${paired ? ` The gap between legs is ${valueOf('slHop', res)} percent.`
+      : hadOther ? ` Your ${nm(needs)} leg was done on another day. Do your ${nm(needs)} leg today too, so the two can be compared.` : ` Now the ${nm(needs)} leg.`}`;
+  } else { store('cmj', { value: v }); line = `Best jump ${Math.round(v)} centimetres.`; }
+  const head = `${v.toFixed(1)} cm · ${r.lowPrecision ? 'lower precision: ' : ''}about ±${r.precisionCm} cm at ${r.fps} fps (±${r.frameMs} ms a frame)`;
+  return resultCard(test, head, line, r, q, forced ? ['Saved at your request, although it read lower than an adult jump usually does.'] : []);
+}
+function resultCard(test, head, line, r, q, extra = []) {
+  renderCombine();
+  // Problems first, then notes (frame rate and precision, a corrected slow-motion clock); duplicates about fps dropped.
+  const notes = [...(r.notes || []), ...(q?.notes || [])].filter((n, i, a) => a.indexOf(n) === i && !(/this test prefers/.test(n) && a.some(m => /^Filmed at/.test(m))));
+  const warn = [...extra, ...(r.issues || []), ...(q?.issues || []), ...notes].slice(0, 4);
+  // A two-leg test isn't scored until both legs are in: the next step waits for the second leg.
+  const next = test === 'slHop' && !(C().results.slHop?.L > 0 && C().results.slHop?.R > 0) ? '' : nextHTML(test);
+  return { ok: true, say: line, html: `<div class="card stack"><span class="eyebrow">${e(TESTS[test].name)}</span><b>${e(head)}</b><span class="muted small">Not yet checked against lab equipment.</span>${warn.length ? `<ul class="issues">${warn.map(w => `<li>${e(w)}</li>`).join('')}</ul>` : ''}</div>${next}` };
+}
+
 /** Analyse a finished combine recording, store it, and return { ok, say, html } for app.js to show. */
 export function finishCombine(mode, frames, q, opts = {}) {
   const c = C(), fail = msg => ({ ok: false, say: msg, html: `<div class="card"><b>No result yet</b><p class="muted small" style="margin:6px 0 0">${e(msg)}</p></div>` });
@@ -327,25 +402,26 @@ export function finishCombine(mode, frames, q, opts = {}) {
       faults: res.faults.map(({ id: fid, title, basis, severity, why, muscles, ex, cue, value, unit, threshold }) => ({ id: fid, title, basis, severity, why, muscles, ex, cue, value, unit, threshold })) };
     H.persist(); renderCombine();
     const n = res.faults.length;
-    return { ok: true, say: n ? `${SCREENS[id].name} done. ${n} thing${n > 1 ? 's' : ''} to work on. The main one: ${res.faults[0].title}. I've added matching training to your programme.` : `${SCREENS[id].name} done. Nothing flagged in what the camera could see.`,
-      html: `<div class="card stack"><span class="eyebrow">${e(SCREENS[id].name)}</span><b>${n ? `${n} to work on: ${e(res.faults.map(f => f.title).join(', '))}` : 'Nothing flagged'}</b><span class="muted small">Details are under Movement checks below. Not yet checked against lab equipment.</span></div>` };
+    return { ok: true, say: n ? `${SCREENS[id].name} done. ${n} thing${n > 1 ? 's' : ''} to work on. The main one: ${res.faults[0].title}. You can add the matching training to your programme below.` : `${SCREENS[id].name} done. Nothing flagged in what the camera could see.`,
+      html: `<div class="card stack"><span class="eyebrow">${e(SCREENS[id].name)}</span><b>${n ? `${n} to work on: ${e(res.faults.map(f => f.title).join(', '))}` : 'Nothing flagged'}</b><span class="muted small">Details are under Movement checks below. Not yet checked against lab equipment.</span></div>${focusHTML()}` };
   }
   const test = mode.slice(2);
   let r, line, html;
   if (test === 'cmj' || test === 'slHop') {
-    // Single-leg: the jumping leg must be the one nearest the camera, and it's checked against the leg named.
+    // Single-leg: measured on whichever foot is lowest; the result goes to the leg the athlete chose.
+    // A live camera's clock is real time, so the slow-motion clock check is for uploaded files only: on a live jump a
+    // poorly fitted foot path could "correct" the clock by 2× and report a quarter of the height.
     const asked = opts.side === 'L' || opts.side === 'R' ? opts.side : null;
-    r = analyseJumps(frames, { ...(test === 'slHop' ? { singleLeg: true, side: asked } : {}), heightM: opts.heightM || null }); if (!r.ok) return fail(r.issues[0] || 'No jump detected. Keep your feet in view.');
-    const v = r.best.heightCm;
-    if (test === 'slHop') {
-      const side = asked || r.side, other = side === 'L' ? 'R' : 'L', nm = x => (x === 'L' ? 'left' : 'right');
-      const hadOther = c.results.slHop?.[other] > 0;
-      const { paired, needs, ...res } = slHopPair(c.results.slHop, side, v);
-      if (paired) store('slHop', res); else { c.results.slHop = res; H.persist(); }
-      line = `${side === 'L' ? 'Left' : 'Right'} leg: ${Math.round(v)} centimetres.${paired ? ` The gap between legs is ${valueOf('slHop', res)} percent.`
-        : hadOther ? ` Your ${nm(needs)} leg was done on another day. Do your ${nm(needs)} leg today too, so the two can be compared.` : ` Now the ${nm(needs)} leg.`}`;
-    } else { store('cmj', { value: v }); line = `Best jump ${Math.round(v)} centimetres.`; }
-    html = `${v.toFixed(1)} cm · ${r.lowPrecision ? 'lower precision: ' : ''}about ±${r.precisionCm} cm at ${r.fps} fps (±${r.frameMs} ms a frame)`;
+    r = analyseJumps(frames, { ...(test === 'slHop' ? { singleLeg: true, side: asked } : {}), heightM: opts.heightM || null, clockChecked: !!opts.source && opts.source !== 'file' });
+    if (!r.ok) return fail(r.issues[0] || 'No jump detected. Keep your feet in view.');
+    const v = r.best.heightCm, side = test === 'slHop' ? asked || r.side : null;
+    const odd = jumpCheck(test, v, { age: c.age });
+    if (odd) {
+      jumpWaiting = { test, v, side, r, q };
+      return { ok: false, say: odd, html: `<div class="card stack"><span class="eyebrow">${e(TESTS[test].name)} · not saved</span><b>${v.toFixed(1)} cm: please re-test</b><p class="muted small" style="margin:0">${e(odd)}</p>${tipsHTML(test, side)}
+        <div class="btn-row"><button class="cta" type="button" data-crec="c_${test}"${side ? ` data-side="${side}"` : ''}>Re-test</button><button class="ghost" type="button" data-cact="saveAnyway">It was a real jump: save it</button></div></div>` };
+    }
+    return saveJump(test, v, side, r, false, q);
   } else if (test === 'hops') {
     r = analyseHops(frames); if (!r.ok) return fail(r.issues[0]);
     store('hops', { value: r.rsi }); line = `Reactive strength index ${r.rsi}. Ground contact ${r.contactMs} milliseconds.`;
@@ -363,11 +439,7 @@ export function finishCombine(mode, frames, q, opts = {}) {
     store('nordic', { value: r.breakDeg }); line = r.reachedFloor ? 'You controlled the lower all the way to the floor.' : `You lost control at ${r.breakDeg} degrees.`;
     html = `Break point ${r.breakDeg}° from upright · controlled for ${r.lowerS} s`;
   }
-  renderCombine();
-  // Problems first, then notes (frame rate and precision, a corrected slow-motion clock); duplicates about fps dropped.
-  const notes = [...(r.notes || []), ...(q?.notes || [])].filter((n, i, a) => a.indexOf(n) === i && !(/this test prefers/.test(n) && a.some(m => /^Filmed at/.test(m))));
-  const warn = [...(r.issues || []), ...(q?.issues || []), ...notes].slice(0, 3);
-  return { ok: true, say: line, html: `<div class="card stack"><span class="eyebrow">${e(TESTS[test].name)}</span><b>${e(html)}</b><span class="muted small">Not yet checked against lab equipment.</span>${warn.length ? `<ul class="issues">${warn.map(w => `<li>${e(w)}</li>`).join('')}</ul>` : ''}</div>` };
+  return resultCard(test, html, line, r, q);
 }
 
 /** The combine report for a coach or a printout: every test with its history, the profile, the #1 limiter, movement

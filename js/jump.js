@@ -15,6 +15,7 @@
 // Cross-check: if a scale is known, the hip rise is measured too; tucking the legs in the air
 // inflates flight time, and the two methods then disagree, so the jump is flagged.
 import { G, measuredFps, timingPrecision, scaleFromHeight } from './measure.js';
+import { viewOf } from './angles.js';
 
 export const LEG = { L: { h: 23, k: 25, a: 27, heel: 29, toe: 31 }, R: { h: 24, k: 26, a: 28, heel: 30, toe: 32 } };
 const vis = p => p?.v ?? 1;
@@ -92,23 +93,34 @@ export function analyseJumps(frames, { mPerPx = null, singleLeg = false, side: a
   const nBase = Math.max(5, Math.round((fps || 30) * 0.5));
   const baseFr = frames.slice(0, nBase);
   const near = nearSide(frames);
-  let side = near;
+  let side = near, lowest = false;
   if (singleLeg) {
     // Standing foot = the lower foot by geometry (side-on, the pose model sometimes swaps leg labels).
     const yL = median(baseFr.map(f => sideFootY(f.px, 'L'))), yR = median(baseFr.map(f => sideFootY(f.px, 'R')));
     const shinN = median(baseFr.map(f => Math.abs(f.px[LEG[near].a].y - f.px[LEG[near].k].y)));
     const clear = Math.abs(yL - yR) >= Math.max(3, shinN * 0.06);
     const stand = clear ? (yL > yR ? 'L' : 'R') : near; // both feet down: can't tell, use the near leg
-    const want = askedSide === 'L' || askedSide === 'R' ? askedSide : near;
-    const name = want === 'L' ? 'left' : 'right';
-    if (stand !== near || stand !== want) return { ok: false, jumps: [], fps: Math.round(fps), issues: [`Keep your ${name} leg nearest the camera and jump on it.`] };
-    side = stand;
+    const want = askedSide === 'L' || askedSide === 'R' ? askedSide : stand;
+    const nm = x => (x === 'L' ? 'left' : 'right');
+    // A single-leg hop is measured from whichever foot is lowest in each frame (the free foot is held up), so a swapped
+    // leg label or a far, half-hidden standing leg no longer throws the hop away (QK's iPhone 12, 2026-12-10: "Quality
+    // 22/100, turn side-on", no result). Those cases get a lower-precision result with a note instead of nothing.
+    lowest = true;
+    const front = frames.slice(0, nBase).filter(f => viewOf(f.px) === 'front').length * 2 > nBase;
+    if (clear && stand !== want) notes.push(`The camera saw your ${nm(stand)} foot on the floor, not your ${nm(want)}. If you hopped on your ${nm(want)} leg, this result is fine; if not, record it again on your ${nm(want)} leg.`);
+    if (!front && stand !== near) notes.push(`Your ${nm(stand)} leg was on the far side from the phone, partly hidden, so this result is less precise. Next time keep the hopping leg nearest the phone, or face the phone.`);
+    side = want;
   }
-  const J = LEG[side], footY = px => sideFootY(px, side);
+  const J = LEG[singleLeg ? near : side];
+  const footY = lowest ? px => Math.max(sideFootY(px, 'L'), sideFootY(px, 'R')) : px => sideFootY(px, side);
   const base = baseFr.map(f => footY(f.px)).sort((a, b) => a - b);
-  const ground = base[Math.floor(base.length / 2)];
   const shin = median(baseFr.map(f => Math.abs(f.px[J.a].y - f.px[J.k].y)));
   const thresh = Math.max(3, shin * 0.06); // feet this far above the floor = airborne
+  // The floor: where the foot rests while standing still at the start. If they were still moving then (the first half
+  // second sits above the floor the rest of the clip shows), the floor is taken from the whole clip instead, so take-off
+  // isn't read late and landing early (a short flight, a jump far lower than it was).
+  const all = frames.map(f => footY(f.px)).sort((a, b) => a - b), floor85 = all[Math.floor(all.length * 0.85)];
+  const ground0 = base[Math.floor(base.length / 2)], ground = floor85 - ground0 > thresh ? floor85 : ground0;
   const hip0 = median(baseFr.map(f => f.px[J.h].y));
 
   // Find take-off (foot rises past threshold) and landing (back below it), interpolated between frames.

@@ -57,8 +57,9 @@ const listClipIds = async (...a) => (await studioMod()).listClipIds(...a), start
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
 import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
-import { analyseBodyMap, personalFor, explainBodyMap, fitLines } from './bodymap.js';
+import { analyseBodyMap, personalFor, explainBodyMap, fitLines, bmParts, mergeBodyMap, BM_PARTS } from './bodymap.js';
 import { BodyMapCoach } from './bmcoach.js';
+import { BodyMapClock } from './bmclock.js';
 import { sportIntent, sportReply, isGreeting, athleteNoSport, rehabTalk, greetReply, athleteReply, rehabReply } from './pa.js';
 import { ProView } from './prolab.js';
 import { standingInView, proportions, plausible, LOCK_FRAMES } from './lockon.js';
@@ -79,6 +80,7 @@ import * as routines from './routines.js';
 import * as athletes from './athletes.js';
 import * as sportplay from './sportplay.js';
 import { initCombine, renderCombine, finishCombine, currentFocus, isCombineMode, combineModeName, combineMinFps, combineMoving, gatesFor, COMBINE_MODES } from './combine/ui.js';
+import { jumpCheck } from './combine/flow.js';
 import { analyseBowling, analyseLanding } from './sportsbio.js';
 import { initAssign } from './assign-ui.js';
 import { Cloud, pushAll, pullMenus } from './sync.js';
@@ -1040,6 +1042,8 @@ const motion = new MotionTracker();
 // Keep the screen on during a set and the rest after it, so the phone doesn't lock mid-session.
 let wake = null;
 async function keepAwake(on) {
+  // In the iPhone app the screen is kept on natively too (PulseCameraPlugin.keepAwake): the web lock isn't reliable there.
+  try { if (globalThis.Capacitor?.isNativePlatform?.()) globalThis.Capacitor.Plugins?.PulseCamera?.keepAwake?.({ on: !!on })?.catch?.(() => {}); } catch {}
   if (!on) { try { await wake?.release(); } catch {} wake = null; return; }
   if (wake && !wake.released) return;
   try { wake = await navigator.wakeLock?.request('screen'); } catch {}
@@ -1254,7 +1258,7 @@ function watchVideoFrames(video) {
 function loop(now) {
   if (!live || live.done) return;
   const video = $('#video'), canvas = $('#overlay'), ctx = canvas.getContext('2d');
-  let px = null, t = now;
+  let px = null, t = now, read = false;
   if (live.demo) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     px = live.demo.frame(now); live.demo.drawScene(ctx);
@@ -1266,13 +1270,15 @@ function loop(now) {
     if (fresh) {
       if (vf) live.vfcSeen = vf.n;
       lastTs = ts; t = vf || live.source === 'file' ? ts : now;
-      px = readPose(video, canvas, ctx);
+      px = readPose(video, canvas, ctx); read = true;
     }
   }
   // In the store app, a line in the device log every 3 s (how many frames were read and how many found a body), so a
   // frozen camera can be diagnosed from the phone's log. Not shown to the client.
   if (globalThis.Capacitor?.isNativePlatform?.() && now - (live.logAt || 0) > 3000) { live.logAt = now; console.log(`[cam] ready=${video.readyState} size=${video.videoWidth}x${video.videoHeight} t=${video.currentTime?.toFixed?.(2)} paused=${video.paused} frames=${live.camN || 0} body=${live.seen || 0} errors=${live.errs || 0}`); }
   if (px) { try { live.times.push(t); live.mode === 'form' ? formFrame(px, ctx, t) : testFrame(px, ctx, t); } catch (e) { live.ferrs = (live.ferrs || 0) + 1; if (live.ferrs <= 3) console.error('[cam] frame step failed:', e?.message || e, e?.stack?.split('\n')[1] || ''); } }
+  else if (live.mode === 'bodymap' && live.source === 'camera' && live.t0 != null && (read || now - (live.frameAt || now) > 700)) bodyMapLost(now);
+  if (read) live.frameAt = now;
   if (!live || live.done) return;
   drawComposite();
   if (!live || live.done) return;
@@ -1636,7 +1642,7 @@ const showAngles = () => { try { return localStorage.getItem('qk_angles') === '1
 $('#readout').hidden = !showAngles();
 $('#anglesBtn').onclick = () => { const on = !showAngles(); try { localStorage.setItem('qk_angles', on ? '1' : '0'); } catch {} $('#readout').hidden = !on; $('#anglesBtn').textContent = on ? 'Hide angles' : 'Angles'; };
 $('#anglesBtn').textContent = showAngles() ? 'Hide angles' : 'Angles';
-$('#endLive').onclick = () => { if (!live) return; ['gait', 'jump', 'sls', 'rom', 'land', 'bowl', ...COMBINE_MODES].includes(live.mode) ? finishTest() : endSet(); };
+$('#endLive').onclick = () => { if (!live) return; ['gait', 'jump', 'sls', 'rom', 'land', 'bowl', 'bodymap', ...COMBINE_MODES].includes(live.mode) ? finishTest() : endSet(); };
 // Switching cameras: let go of the old one fully before opening the other (an iPhone can return a black picture otherwise).
 $('#flipCam').onclick = () => { const m = live?.mode || 'form'; live && (live.done = true); facing = facing === 'user' ? 'environment' : 'user'; stopLive(); live = null; const v = $('#video'); v.srcObject = null; setTimeout(() => startLive({ mode: m, source: 'camera' }), 400); };
 // A form check started from today's workout returns to that workout, not Home.
@@ -1827,8 +1833,8 @@ const TEST = {
   land: { secs: 12, label: 'Record 3 landings (12 s)', minFps: 25, view: 'front', intro: () => 'Step onto the box. Step off and land on both feet. Three times.' },
   bowl: { secs: 8, label: 'Record a delivery (8 s)', minFps: 25, view: null, intro: () => 'Bowl when you\'re ready. Keep your whole body in frame.' },
   // Athlete Combine (js/combine/): tests and one-phone movement checks.
-  ...Object.fromEntries(COMBINE_MODES.map(m => [m, { secs: m === 'c_cmj' || m === 'c_slHop' || m === 'c_nordic' ? 15 : 12, minFps: combineMinFps(m), view: 'side',
-    intro: () => ({ c_cmj: 'Hands on hips. Stand still for a second, then jump as high as you can. Three jumps.', c_slHop: `On your ${live?.opts?.side === 'R' ? 'right' : 'left'} leg, with that leg nearest me. Hands on hips, stand still, then jump straight up. Three jumps.`,
+  ...Object.fromEntries(COMBINE_MODES.map(m => [m, { secs: m === 'c_cmj' || m === 'c_slHop' || m === 'c_nordic' ? 15 : 12, minFps: combineMinFps(m), view: m === 'c_slHop' ? null : 'side', // the hop works facing the phone too
+    intro: () => ({ c_cmj: 'Hands on hips. Stand still for a second, then jump as high as you can. Three jumps.', c_slHop: `On your ${live?.opts?.side === 'R' ? 'right' : 'left'} leg, hands on hips. Side-on with that leg nearest me, or facing me. Stand still, then jump straight up. Three jumps.`,
       c_hops: 'Hands on hips. Stand still for a second, then ten fast, high hops. As little time on the ground as you can.', c_nordic: 'Kneel upright, side-on to me. Lower forward as slowly as you can.' }[m] || 'Go when you\'re ready. Keep your whole body in frame.') }])),
 };
 $$('[data-gmode]').forEach(b => b.onclick = () => { gaitMode = b.dataset.gmode; $$('[data-gmode]').forEach(x => x.classList.toggle('on', x === b)); });
@@ -1845,7 +1851,7 @@ $('#bodyMapTile').onclick = () => S.profile.body?.ok ? showBodyMap(S.profile.bod
 function showBodyMapIntro() {
   openSheet(`<div><span class="eyebrow">1 minute · on camera</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Map my body</h2></div>
     <p class="muted" style="margin:0">Everyone's built differently. Long thighs need more forward lean, tight hamstrings limit a hinge, and some elbows never fully straighten. QK measures yours, then judges every exercise against <b>your</b> body instead of one textbook number.</p>
-    <ol class="steps"><li>Phone at hip height, 2–3 metres away. Whole body in view.</li><li>Side-on: stand still, rise onto your toes, 3 slow squats, reach overhead, 2 slow hinges.</li><li>Facing the camera: stand still, arms out and up, 2 slow squats. QK talks you through each step.</li></ol>
+    <ol class="steps"><li>Phone at hip height, 2–3 metres away. Whole body in view.</li><li>Side-on: stand still, rise onto your toes, 3 slow squats, reach overhead, 2 slow hinges.</li><li>Facing the camera: stand still, arms out and up, 2 slow squats. QK talks you through each step.</li><li>If you step out of view, the map pauses and carries on when you're back. Tap Stop to finish early: what was measured is kept.</li></ol>
     <button class="cta" type="button" data-bm="start">Start (1 min)</button>
     <div class="btn-row">${DEMO ? '<button class="ghost" type="button" data-bm="demo">Watch a demo</button>' : ''}<button class="ghost" type="button" data-bm="close">Not now</button></div>`);
 }
@@ -1855,17 +1861,55 @@ function renderBodyMapTile() {
   $('#bodyMapTitle').textContent = b?.ok ? 'Your body map' : 'Map my body';
   $('#bodyMapSub').textContent = b?.ok ? (b.v >= 2 ? `Mapped ${new Date(b.at).toLocaleDateString()}. Every exercise is judged against your proportions and mobility.` : 'Re-map (1 min) so the app can fit every exercise to you, not just squats.') : 'One minute on camera. The app learns your proportions and mobility, then judges every exercise against your body, not a textbook.';
 }
-function finishBodyMap(frames, demo) {
-  const b = analyseBodyMap(frames);
+// No body in view (or no camera frames at all): pause the map, say so once, and end it with what it has if they've gone.
+function bodyMapLost(now) {
+  const me = live; if (!me || me.done) return;
+  me.bmClock ||= new BodyMapClock();
+  const ck = me.bmClock.tick(now, false);
+  if (ck.pause) { $('#liveTitle').textContent = 'Paused · step back into view'; $('#gSteps').textContent = 'Paused'; say('Paused. Step back so I can see your whole body, and we\'ll carry on.', { id: 'bm_paused', priority: 'high' }); }
+  const last = me.bmStep && me.bmStep.i === me.bmStep.n - 1;
+  if (me.bmClock.giveUp(now, last)) { me.bmStop = last ? null : 'lost'; finishTest(); }
+}
+// Back from the background (phone locked, another app): the camera may have been stopped by iOS. Open it again and
+// carry on from the same step; the time away never counts.
+async function resumeBodyMapCamera() {
+  const me = live; if (!me || me.done || me.mode !== 'bodymap' || me.source !== 'camera') return;
+  const v = $('#video'), tr = stream?.getVideoTracks?.()[0];
+  try {
+    if (!tr || tr.readyState === 'ended' || tr.muted) {
+      stream?.getTracks().forEach(x => x.stop());
+      const want = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } };
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: { exact: facing } }, audio: false }); }
+      catch { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: facing }, audio: false }); }
+      if (live !== me || me.done) { stream.getTracks().forEach(x => x.stop()); return; }
+      v.srcObject = stream;
+    }
+    await v.play(); watchVideoFrames(v);
+    say('Welcome back. Carrying on from the same step.', { id: 'bm_back_' + Date.now(), priority: 'high' });
+  } catch (e) { console.warn(e); me.bmStop = 'camera'; finishTest(); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && live?.mode === 'bodymap') resumeBodyMapCamera(); });
+const BM_STOP = { lost: 'The map paused because I couldn\'t see you for 30 seconds, so it stopped there.', camera: 'The camera stopped (the phone may have locked), so the map stopped there.', button: 'You stopped the map early.' };
+function finishBodyMap(frames, demo, why = null) {
+  const b0 = analyseBodyMap(frames), prev = S.profile.body;
   tab('train');
-  if (!b.ok) {
-    say(b.issues[0], { id: 'bm_fail_' + Date.now(), priority: 'high' });
-    return openSheet(`<div><span class="eyebrow">Map my body</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Let's try that again</h2></div><p class="muted" style="margin:0">${esc(b.issues[0])}</p><div class="btn-row"><button class="ghost" type="button" data-bm="close">Not now</button><button class="cta" type="button" data-bm="again">Try again</button></div>`);
+  const reason = why && BM_STOP[why] ? BM_STOP[why] + ' ' : '';
+  if (!b0.ok) {
+    // Keep what was measured (e.g. proportions) without replacing a complete earlier map, and say what's left.
+    const part = b0.partial ? bmParts(b0) : null;
+    if (part && !demo) { S.profile.bodyPartial = { ...b0, at: Date.now() }; persist(); }
+    say(reason + b0.issues[0], { id: 'bm_fail_' + Date.now(), priority: 'high' });
+    return openSheet(`<div><span class="eyebrow">Map my body</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${part ? 'Part of your map is saved' : 'Let\'s try that again'}</h2></div>
+      ${reason ? `<p class="small" style="margin:0">${esc(reason)}</p>` : ''}<p class="muted" style="margin:0">${esc(b0.issues[0])}</p>
+      ${part ? `<p class="small" style="margin:0"><b>Measured:</b> ${esc(part.done.map(k => BM_PARTS[k]).join(', '))}.<br><b>Still to do:</b> ${esc(part.missing.map(k => BM_PARTS[k]).join(', '))}.</p><p class="muted small" style="margin:0">${prev?.ok ? 'Your earlier complete map stays in use until a new one finishes.' : 'Exercises use the standard limits until the map is finished.'}</p>` : ''}
+      <div class="btn-row"><button class="ghost" type="button" data-bm="close">Not now</button><button class="cta" type="button" data-bm="again">${part ? 'Finish the map' : 'Try again'}</button></div>`);
   }
+  const b = demo ? b0 : mergeBodyMap(b0, prev);
   b.demo = demo || undefined;
-  if (!demo) { S.profile.body = b; persist(); renderBodyMapTile(); }
+  if (why) b.stopped = why;
+  if (!demo) { S.profile.body = b; delete S.profile.bodyPartial; persist(); renderBodyMapTile(); }
   const P = personalFor('squat', b), fixes = explainBodyMap(b).filter(x => x.fix);
-  say(`Body mapped. ${demo ? 'This is a demo lifter. ' : ''}From now on I'll judge every exercise against your own body. ${P.sqLean > 50 ? 'You have long thighs, so leaning forward more is normal for you.' : ''} ${fixes.length ? 'One thing to work on: ' + fixes[0].title.toLowerCase() + '.' : ''}`, { id: 'bm_done_' + Date.now(), priority: 'high' });
+  say(`${reason}Body mapped. ${demo ? 'This is a demo lifter. ' : ''}From now on I'll judge every exercise against your own body. ${P.sqLean > 50 ? 'You have long thighs, so leaning forward more is normal for you.' : ''} ${fixes.length ? 'One thing to work on: ' + fixes[0].title.toLowerCase() + '.' : ''}`, { id: 'bm_done_' + Date.now(), priority: 'high' });
   showBodyMap(b);
 }
 function showBodyMap(b) {
@@ -1884,6 +1928,7 @@ function showBodyMap(b) {
     </div>
     <div class="card stack" style="padding:12px 14px;gap:8px"><span class="eyebrow">Fitted to you · ${changed.length} movement${changed.length === 1 ? '' : 's'}</span>${changed.map(([n, l]) => `<div><b class="small">${esc(n)}</b>${l.map(x => `<div class="muted small">${esc(x)}</div>`).join('')}</div>`).join('') || '<span class="muted small">Your body matches the standard limits for every movement.</span>'}<span class="muted small">Every other limit stays at the standard, which already suits your body.</span></div>
     ${find.map(f => `<div class="bm-find ${f.fix ? 'fix' : ''}"><b>${esc(f.title)}</b><span class="muted small">${esc(f.detail)}</span></div>`).join('')}
+    ${(() => { const m = bmParts(b).missing, k = b.kept || []; return (m.length || k.length) ? `<p class="muted small" style="margin:0">${k.length ? `Kept from your last map: ${esc(k.map(x => BM_PARTS[x]).join(', '))}. ` : ''}${m.length ? `Not measured in this map: ${esc(m.map(x => BM_PARTS[x]).join(', '))}. Re-map to add ${m.length > 1 ? 'them' : 'it'}.` : ''}</p>` : ''; })()}
     <p class="muted small" style="margin:0">Re-map every few weeks: as your mobility improves, QK raises the bar with you.</p>
     <div class="btn-row"><button class="ghost" type="button" data-bm="again">${b.demo ? 'Map my body' : 'Re-map'}</button><button class="cta" type="button" data-bm="close">Done</button></div>`);
 }
@@ -1900,12 +1945,17 @@ function testFrame(px, ctx, t) {
   if (live.mode === 'gait') { footTrails.L.push(px[31], 1); footTrails.R.push(px[32], 1); footTrails.L.draw(ctx); footTrails.R.draw(ctx); }
   drawPose(ctx, px, { color: col('accent') });
   // Pro view on the lab and test screens too (QK, 2026-11-30: "I entered Pro but it's still the same").
-  if (S.prefs?.proView !== false) { const sd = bestSide(px); pro.draw(ctx, px, t, { value: angle(sd.hip, sd.kn, sd.an), name: 'knee', mirror: $('#viewport').classList.contains('mirror') }); }
+  if (S.prefs?.proView !== false) try { const sd = bestSide(px); pro.draw(ctx, px, t, { value: angle(sd.hip, sd.kn, sd.an), name: 'knee', mirror: $('#viewport').classList.contains('mirror') }); } catch {} // a drawing slip never stops the test
   if (live.gates.length) { ctx.save(); ctx.strokeStyle = col('warn'); ctx.lineWidth = 3; ctx.setLineDash([10, 8]); for (const x of live.gates) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ctx.canvas.height); ctx.stroke(); } ctx.restore(); }
   const cfg = TEST[live.mode], el = (t - (live.source === 'file' ? 0 : live.t0)) / 1000;
   if (live.mode === 'bodymap' && live.source !== 'file') {
+    // The map runs on time the camera could see the person (js/bmclock.js): out of view it pauses, then carries on.
+    live.bmClock ||= new BodyMapClock();
+    const ck = live.bmClock.tick(t, true), el = ck.el;
+    if (ck.resume) { live.step = -1; say('Carrying on.', { id: 'bm_resume_' + Date.now(), priority: 'now' }); }
     const steps = cfg.steps(live.source === 'demo'), i = steps.filter(x => el >= x[0]).length - 1, [line, label] = BM_STEP[steps[i][1]];
-    if (i !== live.step) { live.step = i; $('#liveTitle').textContent = `Step ${i + 1} of ${steps.length} · ${label}`; if (line) say(line, { id: 'bm_' + steps[i][1], priority: 'now' }); }
+    live.bmStep = { i, n: steps.length };
+    if (i !== live.step) { live.step = i; $('#liveTitle').textContent = `Step ${i + 1} of ${steps.length} · ${label}`; if (line || ck.resume) say(line || 'Stand still, side-on.', { id: 'bm_' + steps[i][1] + (ck.resume ? '_again' : ''), priority: 'now' }); }
     // Watches each step: counts the squats and hinges it asked for, and says "back into position" only when they're off.
     live.bmCoach ||= new BodyMapCoach();
     const ev = live.bmCoach.frame(px, steps[i][1], el, ctx.canvas.width, ctx.canvas.height);
@@ -1932,7 +1982,8 @@ function testFrame(px, ctx, t) {
 const LEGS = [23, 25, 27, 29, 31];
 function gateJoints(mode, cfg, frames) {
   if (mode === 'rom') return qualityJoints(cfg.romId, frames, cfg.side);
-  if (['jump', 'c_cmj', 'c_slHop', 'c_hops'].includes(mode)) return nearSideJoints(frames, LEGS);
+  if (mode === 'c_slHop') return nearSideJoints(frames, [23, 25, 27]); // heel and toe are often unclear in ordinary clothes
+  if (['jump', 'c_cmj', 'c_hops'].includes(mode)) return nearSideJoints(frames, LEGS);
   if (mode === 'c_nordic') return nearSideJoints(frames, [11, 23, 25]); // the partner's hands cover the ankles
   if (mode === 'gait') return majorityView(frames, viewOf) === 'side' ? nearSideJoints(frames, LEGS) : undefined;
   if (mode === 'bowl') return $('#bowlView').value === 'side' ? nearSideJoints(frames, [11, 23, 25, 27]) : [11, 12, 23, 24];
@@ -1951,20 +2002,23 @@ function finishTest() {
   q.notes = [...(live0.notes || []), ...(q.notes || [])]; // e.g. "this video already plays at real speed"
   if (live0.fileFps) q.fileFps = live0.fileFps;
   if (mode === 'rom') { recorder2.finish({ mode, quality: q }); return finishRom(frames, q); }
-  if (mode === 'bodymap') { recorder2.finish({ mode, quality: q }); return finishBodyMap(frames, demo); }
+  if (mode === 'bodymap') { recorder2.finish({ mode, quality: q }); return finishBodyMap(frames, demo, live0.bmStop || (live0.bmStep && live0.bmStep.i < live0.bmStep.n - 1 ? 'button' : null)); }
   if (isCombineMode(mode)) {
     recorder2.finish({ mode, quality: q });
     // Sprints, deliveries and punches cross the frame, so only the frame-rate warning applies there.
     const moving = combineMoving(mode);
-    const out = !moving && q.score < 40 ? { ok: false, say: 'The recording quality was too low. ' + (q.issues[0] || ''), html: `${qualityHTML(q)}<div class="card"><b>No result yet</b></div>` }
-      : finishCombine(mode, frames, moving ? { issues: q.issues.filter(i => /frames a second/i.test(i)), notes: q.notes } : q, { side: live0.opts?.side, gates: live0.gates, heightM: (S.profile.heightCm || 0) / 100 || null });
+    // Jumps and hops are timed from the feet: a lower quality score gives a lower-precision result with tips, not
+    // nothing (QK, 2026-12-10: single-leg hop "Quality 22/100", no result). Only a very poor recording is refused.
+    const floorQ = ['c_cmj', 'c_slHop', 'c_hops'].includes(mode) ? 15 : 40;
+    const out = !moving && q.score < floorQ ? { ok: false, say: 'The recording quality was too low. ' + (q.issues[0] || ''), html: `${qualityHTML(q)}<div class="card"><b>No result yet</b></div>` }
+      : finishCombine(mode, frames, moving ? { issues: q.issues.filter(i => /frames a second/i.test(i)), notes: q.notes } : q, { side: live0.opts?.side, gates: live0.gates, heightM: (S.profile.heightCm || 0) / 100 || null, source });
     tab('combine');
     const box = $('#combineResult'); box.hidden = false; box.innerHTML = out.html; box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     say(out.say, { id: 'comb_done_' + Date.now(), priority: 'high' });
     return;
   }
   const mPerPx = scaleFromHeight(frames.slice(0, 20), (S.profile.heightCm || 0) / 100);
-  const r = mode === 'gait' ? analyseGait(frames, { mode: gaitMode }) : mode === 'jump' ? analyseJumps(frames, { mPerPx, heightM: (S.profile.heightCm || 0) / 100 || null })
+  const r = mode === 'gait' ? analyseGait(frames, { mode: gaitMode }) : mode === 'jump' ? analyseJumps(frames, { mPerPx, heightM: (S.profile.heightCm || 0) / 100 || null, clockChecked: source !== 'file' })
     : mode === 'land' ? analyseLanding(frames) : mode === 'bowl' ? analyseBowling(frames, { arm: $('#bowlArm').value, view: $('#bowlView').value }) : analyseSingleLegSquat(frames);
   recorder2.finish({ mode, quality: q, result: summarise(mode, r) });
   const box = $('#gaitResult'); box.hidden = false;
@@ -1981,6 +2035,8 @@ function finishTest() {
     say(issues.length ? `Gait check done. ${Math.round(r.cadence)} steps a minute. The main thing I noticed: ${issues[0].title}. Your fixes are below.` : `Gait check done. ${Math.round(r.cadence)} steps a minute, and your left and right sides are well matched.`, { id: 'gait_done_' + Date.now(), priority: 'high' });
   } else if (mode === 'jump') {
     if (!r.ok) return fail(r.issues[0] || 'No jump detected.');
+    const odd = !demo && jumpCheck('cmj', r.best.heightCm, { age: +S.profile.age || null });
+    if (odd) return fail(odd); // a missed take-off or landing: re-test rather than save it (QK's 6.7 cm, 2026-12-10)
     q.notes = q.notes.filter(n => !/this test prefers/.test(n)); // the result card states the precision itself
     S.jumps ||= [];
     const hist = S.jumps.map(j => j.cm), ready = jumpReadiness(r.best.heightCm, hist);

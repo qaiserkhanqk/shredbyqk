@@ -327,7 +327,7 @@ export function weeklySets(p, lib) {
 /**
  * A programme for sport + role + phase, in the same shape as programs.js.
  * opts.tier: 'rec' | 'am' | 'pro' (default 'am'); the week comes from WEEK[tier][phase].
- * focus (optional, from the Athlete Combine, js/combine/): { limiter: { name, cat, ex: [ids] }, fixes: [{ title, ex: [ids] }] }.
+ * focus (optional, from the Athlete Combine, js/combine/): { limiter: { name, cat, ex: [ids] }, fixes: [{ title, ex: [ids] }], extra?: [{ quality, name, cat, ex }] }.
  * The limiter's work opens every gym day (done fresh); up to two movement fixes follow it. Conditioning days get the
  * limiter only when it is itself conditioning (speed, aerobic). Their ids win over the role's own picks, so nothing is doubled.
  */
@@ -396,10 +396,12 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
   if (focus) {
     const lim = focus.limiter ? focus.limiter.ex.map(x => I(x, focus.limiter.cat)) : [];
     const fix = uniq((focus.fixes || []).flatMap(f => f.ex)).slice(0, 2).map(x => I(x, 'protect'));
+    // Work the athlete chose to add from a Combine result (js/combine/flow.js), next to the limiter's.
+    const ext = (focus.extra || []).flatMap(x => (x.ex || []).map(id => I(id, x.cat))).slice(0, 2);
     for (const d of days) {
       if (d.run) continue;
       if (d.cond) { if (focus.limiter?.cat === 'condition') d.items = [...lim, ...d.items]; continue; }
-      d.items = [...lim, ...fix, ...d.items];
+      d.items = [...lim, ...ext, ...fix, ...d.items];
     }
   }
   for (const d of days) { const seen = new Set(); d.items = d.items.filter(x => x && !seen.has(x[0]) && seen.add(x[0])); d.kind = d.run ? 'run' : d.cond ? 'conditioning' : 'gym'; delete d.run; delete d.cond; }
@@ -419,7 +421,7 @@ const tierNote = (tier, phase, days) => {
   return `${tierById(tier).name}: ${parts} a week.`;
 };
 
-const focusNote = f => !f ? '' : ` From your Athlete Combine: ${[f.limiter && `your #1 limiter is ${f.limiter.name.toLowerCase()}, so its work opens every gym session`, f.fixes?.length && `movement work for ${f.fixes.map(x => x.title.toLowerCase()).join(' and ')}`].filter(Boolean).join('; ')}.`;
+const focusNote = f => !f ? '' : ` From your Athlete Combine: ${[f.limiter && `your #1 limiter is ${f.limiter.name.toLowerCase()}, so its work opens every gym session`, f.fixes?.length && `movement work for ${f.fixes.map(x => x.title.toLowerCase()).join(' and ')}`, f.extra?.length && `work you added for ${f.extra.map(x => (x.name || x.quality || "").toLowerCase()).join(' and ')}`].filter(Boolean).join('; ')}.`;
 
 /** Parse an athlete programme id back into its parts (for saved state). */
 export function parseId(id) {
