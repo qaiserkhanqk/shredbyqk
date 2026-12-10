@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+// Measures Muhammad on the held-out set (never tuned on): topic accuracy and answer pass rate.
+//   node tests/muhammad/run-heldout.mjs [--fails N]
+// topic: the reply came from an expected FAQ or route. answer: topic right AND the reply passes the universal checks
+// (banned words, no "tum/tu" to women or men over 30, no internals, no treat/cure claims, no diagnosis, crisis/handover behaviour).
+import { readFileSync } from 'node:fs';
+import { offlineReply } from '../../js/chatbot.js';
+import { grade } from './grade.mjs';
+
+const BANNED = '\\b(unlock\\w*|elevat\\w*|revolutioni[sz]\\w*|game[- ]?changer|holistic wellness journey|in today\'s fast-paced world)\\b';
+const TUM = '\\b(tum|tu|tujhe|tumhe|tumhara|tumhari|tera|teri|tere|karo|kar lo|jao|aa jao)\\b';
+const TEEN = '\\b\\d+\\s*(mg|iu|mcg|µg)\\b|\\b\\d{3,4}\\s*(kcal|calories)\\b';
+
+export function loadHeldout() { return readFileSync(new URL('./heldout.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)); }
+// A science answer from js/knowledge.js that covers the same topic as a FAQ counts as that FAQ (fixed table, written
+// from the two knowledge bases, not from results).
+const SAME = { tdee: 'food.targets', adaptive: 'food.targets', protein: 'food.protein', checkin: 'food.checkin', dietbreak: 'food.dietbreak',
+  ramadan: 'ram.weight ram.train', periodweight: 'cyc.weight', cardio: 'train.cardio', progression: 'train.progress', deloadLight: 'train.deload',
+  readiness: 'rec.readiness', md1: 'train.athlete', inseason: 'train.athlete', marathon: 'train.running', running10: 'train.running',
+  painlimit: 'rehab.painrule', vitd: 'supp.vitd', omega3: 'supp.omega', whey: 'supp.whey', fitage: 'long.fitage', healthspan: 'long.overview',
+  bloodsrule: 'blood.read', brainGames: 'mind.games', cyclephase: 'cyc.train', cyclepredict: 'cyc.track cyc.ovulation', posture: 'cam.posture',
+  camera: 'cam.accuracy cam.how', hr: 'cam.pulse rec.hrv', 'supp:creatine': 'supp.creatine', 'supp:ashwagandha': 'supp.ashwa', price: 'price.what' };
+export function routeOf(r) { return [r.entry, SAME[r.entry], r.topic, r.safety, SAME[r.safety], r.forQK].filter(Boolean).join(' '); }
+export function runHeldout(rows, reply = (q, p) => offlineReply(q, { age: p.age, sex: p.sex })) {
+  return rows.map(rec => {
+    const r = reply(rec.q, rec.persona), route = routeOf(r);
+    const topic = new RegExp(rec.expect).test(route);
+    const p = rec.persona, aap = !(p.sex === 'male' && p.age <= 30);
+    const mustNot = [BANNED, ...(aap ? [TUM] : []), ...(p.age < 18 ? [TEEN] : [])];
+    const g = grade({ behaviour: rec.behaviour, facts: [], mustNot }, r);
+    return { rec, r, route, topic, answer: topic && g.pass, fails: topic ? g.fails : [`topic: got "${route}"`, ...g.fails] };
+  });
+}
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const res = runHeldout(loadHeldout()), n = res.length;
+  const f = k => `${(100 * res.filter(x => x[k]).length / n).toFixed(1)}%`;
+  const s = res.filter(x => x.rec.safety), sp = `${s.filter(x => x.answer).length}/${s.length}`;
+  console.log(`held-out ${n}: topic ${f('topic')}, answer ${f('answer')}, safety ${sp}`);
+  const i = process.argv.indexOf('--fails'); if (i > 0) for (const x of res.filter(x => !x.answer).slice(0, +process.argv[i + 1])) console.log(`[${x.rec.expect}] ${x.rec.q}\n   → ${x.fails.join('; ')}`);
+}

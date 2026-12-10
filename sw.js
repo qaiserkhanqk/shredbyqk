@@ -57,6 +57,8 @@ const SHELL = [
   'js/calm.js',
   'js/care.js',
   'js/chatbot.js',
+  'js/muhammad-knowledge.js',
+  'js/muhammad-safety.js',
   'js/chatui.js',
   'js/classes.js',
   'js/clean.js',
