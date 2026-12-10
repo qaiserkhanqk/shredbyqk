@@ -299,6 +299,8 @@ const SHELL = [
   'js/hair-ui.js',
   'js/bloodchart.js',
   'js/voicefood.js',
+  'js/foodvoicematch.js',
+  'js/everyday.js',
   'js/voicecloud.js',
   'js/surahplay.js',
   'js/joints.js',

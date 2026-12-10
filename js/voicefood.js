@@ -12,6 +12,7 @@ import { DISHES } from './nutrition.js';
 import { allPlaces } from './menus.js';
 import { NOT_FOOD } from './foodtext.js';
 import { rawLev } from './fuzzy.js';
+import { rescueFoodInfo } from './foodvoicematch.js';
 
 // How the Hindi letters come out (js/translit.js) → the spelling the food list uses.
 export const FOOD_SPELL = {
@@ -86,13 +87,20 @@ export function fixFoodWords(roman) {
 
 /**
  * Speech text → text the meal reader understands. Text with Hindi letters is turned into Roman Urdu and its food words
- * respelt; text already in Roman letters (an English or Urdu recogniser) is left alone, so nothing typed is changed.
+ * respelt. Then only what the meal reader still can't read is respelt (js/foodvoicematch.js); text it already reads in
+ * full is kept exactly as heard or typed.
  */
-export function voiceFoodText(text) {
-  const t = String(text || '');
-  if (!/[ऀ-ॿ]/.test(t)) return t;
+export function voiceFoodText(text) { return voiceFoodInfo(text).text; }
+
+/** As voiceFoodText, plus `sure: false` (and the runner-up reading in `alt`) when two readings with different foods
+ *  scored nearly the same: the place for a smarter fallback to take a second look. */
+export function voiceFoodInfo(text) {
+  let t = String(text || '');
   // Only the parts that were in Hindi letters are respelt: "2 kebab खाए" keeps "2 kebab" as heard.
-  return t.replace(/[ऀ-ॿ]+(?:[\s।]+[ऀ-ॿ]+)*/g, run => fixFoodWords(hindiToRoman(run)));
+  if (/[ऀ-ॿ]/.test(t)) t = t.replace(/[ऀ-ॿ]+(?:[\s।]+[ऀ-ॿ]+)*/g, run => fixFoodWords(hindiToRoman(run)));
+  // Then whatever the meal reader still can't read (Urdu script, run-together words, sound-alikes): js/foodvoicematch.js.
+  // Text it already reads in full comes back exactly as heard.
+  return rescueFoodInfo(t);
 }
 
 /**

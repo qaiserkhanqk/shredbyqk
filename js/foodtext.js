@@ -15,7 +15,7 @@
 import { DISH, DISHES } from './nutrition.js';
 import { searchPlaces, PLACES } from './menus.js';
 
-const URDU = {
+export const URDU = { // also read by js/foodvoicematch.js
   'ایک': 'ek', 'دو': 'do', 'تین': 'teen', 'چار': 'char', 'پانچ': 'panch', 'چھ': 'chhe', 'سات': 'saat', 'آٹھ': 'aath', 'آدھا': 'aadha', 'آدھی': 'aadhi', 'ڈیڑھ': 'dedh', 'ڈھائی': 'dhai', 'سوا': 'sawa', 'پونے': 'paune',
   'اور': 'aur', 'کے': 'ke', 'کا': 'ka', 'کی': 'ki', 'ساتھ': 'saath', 'میں': 'mein', 'نے': 'ne', 'کھایا': 'khaya', 'پی': 'pi',
   'روٹی': 'roti', 'روٹیاں': 'roti', 'چپاتی': 'chapati', 'پھلکا': 'phulka', 'نان': 'naan', 'روغنی': 'roghni', 'پراٹھا': 'paratha', 'پراٹھے': 'paratha', 'پوری': 'puri', 'پوریاں': 'puri',
@@ -67,6 +67,7 @@ const DEFAULT = { juice: 'fresh_juice', biryani: 'chicken_biryani', karahi: 'chi
 
 import { skeleton, exact, near, rawLev } from './fuzzy.js';
 import { hindiToRoman } from './translit.js';
+import { chatter } from './everyday.js';
 export { skeleton };
 /** Words the meal reader already understands that aren't food names (fillers, numbers, containers, sizes): the voice
  *  clean-up (js/voicefood.js) never "corrects" these into a dish. */
@@ -251,18 +252,20 @@ function placeContext(text) {
     if ((!t.urdu || t.se) && !match(pw) && !pw.some(w => match([w])) && pw.length <= 4 && words(t.rest).length) return { unknownPlace: pw.map(w => w[0].toUpperCase() + w.slice(1)).join(' '), style: style || 'restaurant', rest: t.rest };
   }
   const bare = chainAtEdge(n);
-  if (bare) return { place: bare.place, style: style || 'restaurant', rest: bare.rest };
+  if (bare) return { place: bare.place, style: style || 'restaurant', rest: bare.rest, amount: bare.amount };
   return style ? { style, rest: n } : null;
 }
 // Chains by their name's words, built once: a parse checks a few word windows against it instead of searching places.
 let CHAINS = null;
 function chainAtEdge(n) {
   CHAINS ||= new Map(PLACES.filter(p => p.type === 'Chain').map(p => [words(p.name).join(' '), p]));
-  const ws = words(n);
-  for (let k = Math.min(3, ws.length - 1); k >= 1; k--) for (const [name, rest] of [[ws.slice(0, k), ws.slice(k)], [ws.slice(-k), ws.slice(0, -k)]]) {
+  // An amount said first ("2 burger king whopper", "one kfc zinger") goes with the food, not the place's name.
+  const all = words(n), lead = all.length > 2 && isNum(all[0]) ? [all[0]] : [], ws = all.slice(lead.length);
+  for (let k = Math.min(3, ws.length - 1); k >= 1; k--) for (const [name, rest0] of [[ws.slice(0, k), ws.slice(k)], [ws.slice(-k), ws.slice(0, -k)]]) {
+    const rest = rest0;
     const q = name.join(' ');
     const place = q.length >= 3 && CHAINS.get(q);
-    if (place && !strict(name)[0]) return { place, rest: rest.join(' ') };
+    if (place && !strict(name)[0]) return { place, rest: rest.join(' '), amount: lead.length ? numOf(lead[0]) : null };
   }
   return null;
 }
@@ -305,6 +308,8 @@ const FAT_TYPE = w => (/ghee/i.test(w) ? 'ghee' : /butter|makk?han/i.test(w) ? '
 export function parseMeal(text) {
   // Typed or pasted in Hindi script ("मैंने एक प्लेट निहारी खाई", QK's phone 2026-11-30): read as Roman Urdu, like the mic.
   if (/[\u0900-\u097F]/.test(text || '')) text = hindiToRoman(text);
+  // Everyday talk with no food in it ("remind me to drink water", "the weather is really hot") is not a meal (js/everyday.js).
+  if (chatter(text)) return { items: [], unknown: [String(text).trim()] };
   // Oil or ghee said with a dish ("omelette, 1 teaspoon oil mein") sets that dish's cooking fat instead of adding
   // more on top: the omelette already includes ~2 tsp. Said on its own, it's logged as oil/ghee/butter by the spoon.
   const said = String(text || ''), fats = [...said.matchAll(FAT_SAID)];
@@ -349,6 +354,8 @@ function parseMealOnce(text) {
     const items = r.items.map(it => it.name?.includes(' · ') && !ctx.unknownPlace && !ctx.place ? it : atPlace(it, ctx));
     // Words the dish list doesn't know but the place's menu does ("krunch", "mcspicy", "twister"): their menu item.
     const unknown = ctx.place ? r.unknown.filter(u => { const it = menuItem(u, ctx.place); if (it) items.push(it); return !it; }) : r.unknown;
+    // "2 burger king whopper": the amount said before the place's name counts the one food after it.
+    if (ctx.amount && items.length === 1) items[0] = { ...items[0], opts: { ...items[0].opts, servings: (items[0].opts.servings || 1) * ctx.amount } };
     return { items, unknown, place: ctx.place?.name || ctx.unknownPlace || null, style: ctx.style };
   }
   return parseMealPlain(text);
