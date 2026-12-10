@@ -232,6 +232,9 @@ begin
   if to_regclass('public.coach_correctives') is not null then
     delete from public.coach_correctives where client_id = auth.uid() and coach_id <> c.id;
   end if;
+  if to_regclass('public.coach_brain') is not null then
+    delete from public.coach_brain where client_id = auth.uid() and coach_id <> c.id;
+  end if;
   -- A shared rehab programme was shared with the previous coach only: the patient shares again with the new one.
   if to_regclass('public.rehab_records') is not null then
     delete from public.rehab_records where client_id = auth.uid() and shared_with is distinct from c.id;
@@ -635,3 +638,20 @@ drop policy if exists "coach writes correctives" on public.coach_correctives;
 create policy "coach writes correctives" on public.coach_correctives for all using (public.is_my_client(client_id)) with check (coach_id = auth.uid() and public.is_my_client(client_id));
 drop policy if exists "client reads own correctives" on public.coach_correctives;
 create policy "client reads own correctives" on public.coach_correctives for select using (client_id = auth.uid());
+
+-- 2026-12-10: the daily brain (js/brain-today.js). The client's decision for today and the latest monthly report go to
+-- profiles.brain (cycle-based reasons are replaced by "a private signal"); the coach can lock or override a day and add
+-- one line to the monthly report (coach_brain), same rules as coach_correctives.
+alter table public.profiles add column if not exists brain jsonb; -- { decision, report }
+create table if not exists public.coach_brain (
+  client_id uuid primary key references public.profiles (id) on delete cascade,
+  coach_id uuid not null references public.profiles (id) on delete cascade,
+  locks jsonb not null default '{}'::jsonb,        -- { 'YYYY-MM-DD': { lock: true } | { intensity: 'lighter'|'rest' } }
+  report_line jsonb not null default '{}'::jsonb,  -- { 'YYYY-MM': 'one line from the coach' }
+  updated_at timestamptz not null default now()
+);
+alter table public.coach_brain enable row level security;
+drop policy if exists "coach writes brain" on public.coach_brain;
+create policy "coach writes brain" on public.coach_brain for all using (public.is_my_client(client_id)) with check (coach_id = auth.uid() and public.is_my_client(client_id));
+drop policy if exists "client reads own brain" on public.coach_brain;
+create policy "client reads own brain" on public.coach_brain for select using (client_id = auth.uid());

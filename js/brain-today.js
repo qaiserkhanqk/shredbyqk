@@ -1,0 +1,152 @@
+// Daily brain, step 3: ONE decision for today from every signal (js/brain-signals.js) and the rule table
+// (js/brain-rules.js). (js/brain.js is the Brain games module; this file is the plan brain.)
+//   decideToday()  today's changes: session intensity, volume, swap/rest, food emphasis, recovery targets. Each has a
+//                  one-line "why" with the real numbers, the rule id, and an Undo.
+//   Stability caps at most 2 plan changes a day; no flip-flopping a setting within 3 days (unless a safety rule fires);
+//                  never raise intensity or volume on a day any safety or recovery rule fired; the coach's lock wins.
+//   Cards          at most 3 a day in all (support, the plan card, the heads-up card, then low-priority tips).
+//   planAdjust()   the plan change, in the shape js/personal.js combine() takes, so it goes through the same path as
+//                  readiness, Ramadan and the cycle's lighter day (todayAdjust in js/app.js).
+// State: S.dayBrain = { since, days: { key: { at, set, rules, undone, ill } }, planned: { key: {...} }, habits, coach }.
+// (S.brain belongs to the Brain games.) Runs fully on the phone: no AI or third-party calls, for anyone, including under-18s.
+// Pure; tests/daybrain.test.mjs.
+import { gather, prefsOf } from './brain-signals.js';
+import { RULES, RULE, SETTINGS, RANK, CAP, TIER, test, applies } from './brain-rules.js';
+import { findPatterns, forecast, dayTable, SUPPORT_TEXT } from './brain-patterns.js';
+import { addDays } from './health.js';
+
+const DAY = 864e5;
+export function state(S, now = Date.now()) {
+  const b = (S.dayBrain ||= {});
+  b.since ||= now; b.days ||= {}; b.planned ||= {}; b.habits ||= {};
+  return b;
+}
+const cap1 = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
+const whyOf = (r, sig) => cap1((r.why || []).map(k => sig[k]?.say).filter(Boolean).join(' and '));
+const dir = (setting, value) => RANK[setting]?.[value] ?? 0;
+
+/** Did this setting go the opposite way in the last 3 days (and wasn't undone)? */
+export function flipped(st, setting, value, day) {
+  const d = dir(setting, value); if (!d) return false;
+  for (let i = 1; i <= CAP.noFlipDays; i++) {
+    const p = st.days[addDays(day, -i)]; const v = p?.set?.[setting];
+    if (v && !p.undone?.[setting] && dir(setting, v) * d < 0) return true;
+  }
+  return false;
+}
+
+/** Caffeine: measured sleep on late-coffee days vs cut-off days (habit ticks). True when it makes no real difference. */
+export function caffeineMeasured(S, now = Date.now()) {
+  const h = S.dayBrain?.habits || {}, T = dayTable(S, now, 120), late = [], kept = [];
+  for (const [k, v] of Object.entries(h)) { if (v?.caffeine == null) continue; const s = T[addDays(k, 1)]?.sleepH; if (s != null) (v.caffeine ? kept : late).push(s); }
+  if (late.length < 4 || kept.length < 4) return false;
+  const m = xs => xs.reduce((a, b) => a + b, 0) / xs.length;
+  return Math.abs(m(kept) - m(late)) < 0.25;
+}
+
+const KIND_ORDER = ['support', 'plan', 'forecast', 'doctor', 'mind', 'habit', 'pattern', 'skin', 'test', 'tip'];
+/**
+ * Today's decision. opts: { now, bloods, cycle, dna, wristTemp, tempC } (adapter results, already resolved).
+ * @returns { day, changes, rejected, fired, cards, explain, locked, coach, signals, ctx, plannedNext }
+ */
+export function decideToday(S, opts = {}) {
+  const now = opts.now ?? Date.now(), st = state(S, now);
+  const g = gather(S, { ...opts, now, history: st.days }), day = g.day, sig = { ...g.signals }, ctx = { ...g.ctx };
+  const pl = st.planned[day];
+  if (pl && !pl.undone) sig[pl.rule === 'cycle.pattern-planned' ? 'planned' : 'plannedOther'] = { key: 'planned', value: true, at: day, source: 'your patterns', say: 'a day you usually find harder', private: pl.rule === 'cycle.pattern-planned' };
+  ctx.caffeineMeasured = caffeineMeasured(S, now);
+  const lock = st.coach?.locks?.[day] || null;
+  const fired = RULES.filter(r => applies(r, ctx, sig) && test(r.when, sig, ctx));
+  const flagDay = fired.some(r => r.tier <= TIER.recovery);
+  const decided = {}, rejected = [];
+  for (const r of [...fired].sort((a, b) => a.tier - b.tier)) {
+    const stale = (r.why || []).some(k => sig[k]?.stale);
+    for (const [setting, value] of Object.entries(r.set || {})) {
+      const base = { setting, value, rule: r.id, tier: r.tier };
+      if (lock) { rejected.push({ ...base, reason: 'coach-lock' }); continue; }
+      if (stale) { rejected.push({ ...base, reason: 'stale' }); continue; }
+      if (dir(setting, value) > 0 && flagDay) { rejected.push({ ...base, reason: 'no-increase' }); continue; }
+      if (decided[setting]) { rejected.push({ ...base, reason: 'overruled', by: decided[setting].rule }); continue; }
+      if (r.tier > TIER.safety && flipped(st, setting, value, day)) { rejected.push({ ...base, reason: 'no-flip' }); continue; }
+      decided[setting] = { ...base, text: SETTINGS[setting]?.[value]?.text || value, why: whyOf(r, sig), private: (r.why || []).some(k => sig[k]?.private) };
+    }
+  }
+  let changes = Object.values(decided).sort((a, b) => a.tier - b.tier);
+  for (const c of changes.slice(CAP.changesPerDay)) rejected.push({ ...c, reason: 'cap' });
+  changes = changes.slice(0, CAP.changesPerDay);
+  // The coach's override replaces the brain's changes (a lock simply keeps the plan as written).
+  if (lock?.intensity && lock.intensity !== 'as-planned') changes = [{ setting: 'intensity', value: lock.intensity, rule: 'coach.override', tier: 0, text: SETTINGS.intensity[lock.intensity]?.text || lock.intensity, why: 'Your coach set today\'s session' }];
+  const undone = st.days[day]?.undone || {};
+  for (const c of changes) c.undone = !!undone[c.setting];
+
+  // Cards: support first, the plan card, the heads-up, then the rules' own cards (doctor lines before tips). Max 3.
+  const cards = [];
+  if (sig.moodLow14) cards.push({ kind: 'support', id: 'mind.support', text: SUPPORT_TEXT });
+  if (changes.some(c => !c.undone) || lock) cards.push({ kind: 'plan', id: 'plan' });
+  let pats = null, fc = null;
+  try { pats = findPatterns(S, { now, cycle: ctx.natural ? opts.cycle : null, food: opts.food }); fc = forecast(S, pats, { now, cycle: ctx.natural ? opts.cycle : null }); } catch { pats = null; }
+  if (fc) cards.push({ kind: 'forecast', id: `forecast.${fc.kind}`, text: fc.text });
+  const ruleCards = fired.filter(r => r.card).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
+  for (const p of pats?.items || []) if (p.kind === 'skin') ruleCards.push({ kind: 'pattern', id: `pattern.${p.id}`, tier: TIER.low, text: `Pattern noticed: ${p.text.replace(/^./, c => c.toLowerCase())}` });
+  ruleCards.sort((a, b) => a.tier - b.tier || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.dna - b.dna);
+  for (const c of ruleCards) if (!cards.some(x => x.id === c.id)) cards.push(c);
+  const shown = cards.slice(0, CAP.cardsPerDay);
+
+  const doctor = ctx.meds.length && changes.some(c => ['intensity', 'volume', 'session'].includes(c.setting)) ? 'You told us about a medicine or condition: check training changes with your doctor.' : null;
+  const used = new Set(fired.flatMap(r => r.why || []));
+  const explain = {
+    signals: Object.values(sig).filter(s => s.key !== 'mindSessions' || s.value).map(s => ({ key: s.key, label: s.label, value: s.value, unit: s.unit, normal: s.baseline?.mean ?? null, target: !!s.baseline?.target, say: s.say, used: used.has(s.key), stale: !!s.stale, at: s.at, source: s.source, private: !!s.private, weight: s.weight })),
+    fired: fired.map(r => ({ id: r.id, tier: r.tier, won: changes.some(c => c.rule === r.id), why: whyOf(r, sig) })),
+    rejected, ignored: g.ignored,
+    dnaBeaten: !!(sig['dna.caffeine']?.value === 'slow' && ctx.caffeineMeasured),
+  };
+  return { day, changes, rejected, fired: fired.map(r => r.id), cards: shown, allCards: cards, explain, locked: !!lock, coach: lock, doctor, signals: sig, ctx, ill: fired.some(r => r.ill), plannedNext: fc?.plan || null, patterns: pats?.items || [] };
+}
+
+/** Save today's decision (what the flip-flop rule reads tomorrow) and any planned lighter day. */
+export function applyToday(S, d, now = Date.now()) {
+  const st = state(S, now), prev = st.days[d.day] || {};
+  st.days[d.day] = { at: now, set: Object.fromEntries(d.changes.map(c => [c.setting, c.value])), rules: Object.fromEntries(d.changes.map(c => [c.setting, c.rule])), undone: prev.undone || {}, ...(d.ill ? { ill: true } : {}) };
+  st.sync = forSync(S, d);
+  if (d.plannedNext && d.plannedNext.day > d.day && !st.planned[d.plannedNext.day]) st.planned[d.plannedNext.day] = { ...d.plannedNext, at: now };
+  const cut = addDays(d.day, -21);
+  for (const k of Object.keys(st.days)) if (k < cut) delete st.days[k];
+  for (const k of Object.keys(st.planned)) if (k < cut) delete st.planned[k];
+  return st.days[d.day];
+}
+/** Undo one change for today. A planned lighter day undone is also forgotten. */
+export function undo(S, day, setting) {
+  const st = state(S), d = (st.days[day] ||= { set: {}, rules: {}, undone: {} });
+  (d.undone ||= {})[setting] = true;
+  if (d.rules?.[setting]?.includes('planned') && st.planned[day]) st.planned[day].undone = true;
+}
+/** The plan change for todayAdjust() (js/personal.js combine shape), or null. */
+export function planAdjust(d) {
+  const live = (d?.changes || []).filter(c => !c.undone).map(c => ({ c, s: SETTINGS[c.setting]?.[c.value] || {} })).filter(x => x.s.load || x.s.setDelta);
+  if (!live.length) return null;
+  const ds = live.map(x => x.s.setDelta || 0), setDelta = ds.some(v => v < 0) ? Math.min(...ds) : Math.max(...ds);
+  return { level: live.some(x => (x.s.load || 1) < 0.95) ? 'rest' : 'easy', load: Math.min(...live.map(x => x.s.load || 1)), setDelta, note: `Today's plan was adjusted: ${live.map(x => x.c.text.split(':')[0].toLowerCase()).join(', ')}.` };
+}
+
+/* ---------- Coach ---------- */
+/** What the coach dashboard sees: the decision and its reasons, numbers only; private signals (cycle) are not named. */
+export function forSync(S, d) {
+  if (!d) return null;
+  return { day: d.day, locked: d.locked, changes: d.changes.map(c => ({ setting: c.setting, value: c.value, text: c.text, rule: c.rule, undone: !!c.undone, why: c.private ? 'A private signal on their phone' : c.why })),
+    flags: d.explain.fired.filter(f => f.tier <= TIER.recovery).map(f => f.id) };
+}
+/** What goes to profiles.brain: today's saved decision (already coach-safe) and the latest monthly report. */
+export function brainForSync(S) {
+  const b = S?.dayBrain; if (!b) return null;
+  const rk = Object.keys(b.reports || {}).sort().pop(), rep = rk ? { month: rk, ...b.reports[rk] } : null;
+  return b.sync || rep ? { decision: b.sync || null, report: rep } : null;
+}
+/** The coach's locks and overrides: { at, locks: { 'YYYY-MM-DD': { lock: true } | { intensity } } }. */
+export function applyCoach(S, row) {
+  if (!row || (!row.locks && !row.report_line)) return false;
+  const st = state(S), at = +new Date(row.at || 0);
+  if (st.coach && at <= +new Date(st.coach.at || 0)) return false;
+  st.coach = { at: row.at, locks: row.locks || {}, reportLine: row.report_line || {} };
+  return true;
+}
+export { RULE, prefsOf };

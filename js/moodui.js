@@ -3,6 +3,7 @@
 // Logic in js/mood.js. Crisis numbers come from js/safety.js, never typed here.
 import * as MD from './mood.js';
 import { crisisLine, NUMBERS } from './safety.js';
+import * as BC from './brain-checkin.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,6 +25,9 @@ export function initMood(c) {
     } else if (act === 'note') {
       const inp = b.closest('.mood-card')?.querySelector('.mood-note'); if (!inp || !MD.todayEntry(S.moodLog, now)) return;
       S.moodLog = MD.logMood(S.moodLog, { note: inp.value }, now); ctx.persist(); ctx.toast(inp.value.trim() ? 'Note saved. It stays on this phone.' : 'Note removed.');
+    } else if (act === 'x') {
+      const [k, v] = arg.split('='), day = MD.todayEntry(S.moodLog, now)?.day; if (!day) return;
+      S.moodLog = BC.setExtra(S.moodLog, day, k, v); ctx.persist(); ctx.onExtras?.();
     } else if (act === 'range') {
       range = +arg === 30 ? 30 : 7;
     } else if (act === 'qk') {
@@ -77,7 +81,7 @@ export function renderMood() {
       ${faces(cur, 'mind')}
       ${cur ? `<div class="mood-energy" role="group" aria-label="Energy (optional)"><span class="muted small">Energy</span>${MD.ENERGY.map(x => `<button type="button" class="mood-chip${cur.energy === x.v ? ' on' : ''}" data-mood="energy:${x.v}" aria-pressed="${cur.energy === x.v}">${esc(x.word)}</button>`).join('')}</div>
       <div class="mood-note-row"><input type="text" class="mood-note" id="moodNote" maxlength="${MD.MOOD.noteMax}" placeholder="One line about today (optional)" aria-label="Note about today (optional)" value="${esc(cur.note || '')}"><button type="button" class="ghost" data-mood="note">Save</button></div>
-      <p class="muted small" style="margin:0">Your note stays on this phone.</p>` : ''}
+      <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}` : ''}
     </div>
     <div class="card stack" id="moodChartCard">
       <div class="card-head"><b>Your mood</b><div class="seg" role="group" aria-label="Chart range"><button type="button" class="${range === 7 ? 'on' : ''}" data-mood="range:7" aria-pressed="${range === 7}">7 days</button><button type="button" class="${range === 30 ? 'on' : ''}" data-mood="range:30" aria-pressed="${range === 30}">30 days</button></div></div>

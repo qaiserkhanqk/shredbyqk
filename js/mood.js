@@ -46,6 +46,7 @@ export function logMood(log, { mood, energy, note } = {}, now = Date.now()) {
   if (okEnergy(en)) e.energy = en;
   const nt = note === undefined ? prev?.note : cleanNote(note);
   if (nt) e.note = nt;
+  if (prev?.x) e.x = prev.x; // check-in extras (js/brain-checkin.js)
   if (i >= 0) list[i] = e; else list.push(e);
   list.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   const oldest = back(now, MOOD.keepDays);
