@@ -76,3 +76,13 @@ check('flareOn: the programme\'s own flare-day switch counts only for today', fl
 check('flareOn: a getter that throws → false', flareOn({ get flare() { throw new Error('x'); } }) === false);
 
 console.log(fails ? `${fails} FAILED` : 'rheum-programmes: all pass'); if (fails) process.exit(1);
+
+// Flare diary link: an open flare in S.joints.flares turns on the flare-day version.
+{
+  const { flareOn: fo } = await import('../js/rheum.js');
+  const today = new Date(); const k = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const ok1 = fo({ joints: { flares: [{ start: k }] } }) === true;
+  const ok2 = fo({ joints: { flares: [{ start: '2020-01-01', end: '2020-01-05' }] } }) === false;
+  console.log((ok1 && ok2 ? 'ok   ' : 'FAIL ') + 'flare diary: an open flare turns on flare-day programmes; a closed one does not');
+  if (!(ok1 && ok2)) process.exitCode = 1;
+}

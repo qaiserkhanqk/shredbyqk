@@ -26,6 +26,8 @@ export const todayKey = localKey;
 export function flareOn(S, plan = null, now = Date.now()) {
   try {
     if (plan?.flareDay && plan.flareDay === localKey(now)) return true;
+    // An open flare in the flare diary (js/joints.js, S.joints.flares: one with no end date) counts as a flare day.
+    if ((S?.joints?.flares || []).some(x => x && x.start && !x.end && x.start <= localKey(now))) return true;
     const f = S?.flare;
     if (f === true) return true;
     if (f && typeof f === 'object') return f.on === true || f.active === true || f.today === true || f[localKey(now)] === true;
