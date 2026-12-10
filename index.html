@@ -115,6 +115,8 @@
       <button class="linkbtn" type="button" id="nextAlt" hidden></button>
     </div>
     <!-- History, sets per muscle this week and recovery (2026-12-04, like Hevy and Fitbod) -->
+    <!-- Hybrid athlete: running + gym or running + sport in one week, with run recording (2026-12-10, js/hybrid-ui.js) -->
+    <button type="button" class="prog-line" id="hybridLine"><span><span class="eyebrow">Hybrid athlete</span><b>Running plus gym or sport, one week</b><span class="muted small" id="hybridSub">Record runs, see splits and bests</span></span><span class="chev" aria-hidden="true">›</span></button>
     <button type="button" class="prog-line" id="histLine" hidden><span><span class="eyebrow">History</span><b>Calendar and muscles hit this week</b><span class="muted small" id="histSub"></span></span><span class="chev" aria-hidden="true">›</span></button>
     <!-- Where you train today: Gym / Home / Travel, each with its own equipment (2026-12-05, like Fitbod).
          Below History, not at the top (QK, 2026-12-05: "not important, place it below calendar and muscles hit this week"). -->
@@ -350,6 +352,13 @@
     </details>
   </section>
 
+  <!-- HYBRID ATHLETE (js/hybrid-ui.js, lazy) -->
+  <section class="screen" id="hybrid">
+    <button type="button" class="back" data-back="train">‹ Training</button>
+    <div class="page-head"><div><span class="eyebrow">Hybrid athlete</span><h1 class="display h1">Run and lift, one week</h1></div></div>
+    <div id="hyTabs" role="group" aria-label="Hybrid sections"></div>
+    <div id="hybridRoot"></div>
+  </section>
   <!-- 3D LAB -->
   <section class="screen" id="lab">
     <button type="button" class="back" data-back="train">‹ Training</button>
@@ -1294,6 +1303,7 @@
   <div class="ob" id="obGoal" hidden>
     <h2 class="display h2">What's your goal?</h2>
     <div class="ob-pick ob-goals" id="obGoals" role="group" aria-label="What's your goal?"></div>
+    <button type="button" class="ghost full" id="obHybrid"><b>Hybrid athlete</b> · running plus gym or a sport</button>
   </div>
   <div class="ob" id="obSport" hidden>
     <h2 class="display h2">Your sport</h2>
