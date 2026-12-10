@@ -2257,3 +2257,45 @@ body::before { background: transparent; }
 .pill.urgent { border-color: var(--bad); background: rgba(var(--bad-rgb),.12); }
 .lg-tools .lg-tool { flex: 1 1 calc(50% - 4px); display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 14px; text-align: left; cursor: pointer; color: inherit; font: inherit; width: auto; }
 .lg-tools .lg-tool .small { font-family: var(--font-mono); font-size: .72rem; line-height: 1.45; }
+
+/* ---- Longevity round 2 (QK 2026-12-10): Back always reachable, Know your biology, Bloods screen, skin zone map ---- */
+/* Back sits under the status bar (not behind it) when pinned, and is a full-size tap target. */
+.screen > .back { top: env(safe-area-inset-top, 0px); min-height: 44px; display: inline-flex; align-items: center; font-size: 1rem; padding: 8px 14px 8px 2px; }
+.bio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bio-tile { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin: 0; padding: 14px; text-align: left; color: inherit; font: inherit; width: auto; min-height: 104px; cursor: pointer; }
+.bio-tile.soon { cursor: default; opacity: .6; }
+.bio-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bio-arrow { font: 700 1rem var(--font-mono); color: var(--text-2); }
+.bio-val .num { font-size: 1.5rem; }
+.bio-sub.look { color: var(--warn); }
+.bd-jump { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 44px); z-index: 15; background: var(--ink); display: grid; gap: 8px; padding: 8px 0; }
+.bd-jump input[type="search"] { width: 100%; box-sizing: border-box; }
+.bd-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.bd-chips::-webkit-scrollbar { display: none; }
+.bd-chips .chip { white-space: nowrap; flex: none; }
+.chip.look { border-color: rgba(var(--warn-rgb), .7); }
+.bd-group { padding: 0 18px; scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 150px); }
+.bd-group > summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; cursor: pointer; list-style: none; }
+.bd-group > summary::-webkit-details-marker { display: none; }
+.bd-line.look { color: var(--warn); }
+.bd-rows { gap: 0; padding-bottom: 12px; }
+.bd-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bd-row.bd-empty { cursor: default; color: var(--text-2); }
+.bd-row.outside .data, .bd-row.review .data { color: var(--warn); }
+.bd-row.urgent .data { color: var(--bad); }
+.lg-blood.outside { border-color: rgba(var(--warn-rgb), .7); }
+#bdLatest, #bdAdd, #lgChanges { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 56px); }
+.pic-loop li > button { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sk-zwrap { display: grid; grid-template-columns: 1fr; gap: 12px; justify-items: center; }
+.sk-zmap { width: 96px; height: auto; }
+.sk-zface { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 1.5; }
+.sk-z { fill: var(--line-strong); fill-opacity: .6; }
+.sk-z.l0 { fill: var(--good); }
+.sk-z.l1 { fill: var(--info); }
+.sk-z.l2 { fill: var(--warn); fill-opacity: .8; }
+.sk-z.l3 { fill: var(--bad); fill-opacity: .85; }
+.sk-ztable { width: 100%; border-collapse: collapse; font-size: .8rem; white-space: nowrap; }
+.sk-ztable th, .sk-ztable td { padding: 4px 2px; text-align: left; border-bottom: 1px solid var(--line); }
+.sk-ztable thead th { font-weight: 600; color: var(--text-2); }
+.sk-ztable td.l2 { color: var(--warn); }
+.sk-ztable td.l3 { color: var(--bad); }

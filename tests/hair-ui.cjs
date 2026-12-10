@@ -27,12 +27,16 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const pick = async (q, o) => { await p.click(`[data-hrq="${q}|${o}"]`); await p.waitForTimeout(80); };
   await pick('type', 'curly'); await pick('texture', 'medium'); await pick('scalp', 'dry'); await pick('concerns', 'shedding'); await pick('howLong', 'lt3m');
   await pick('styling', 'tight'); await pick('wash', 'weekly'); await pick('diet', 'mixed'); await pick('recent', 'birth'); await pick('other', 'none');
-  const plan = await text('#hrPlan');
-  check('plan shows the tight-styles card with "Strong evidence"', /Loosen tight styles/.test(plan) && /Strong evidence/.test(plan), plan);
-  check('plan shows the hard-water card with "Limited evidence" and no hair-loss claim', /Desalinated or hard water/.test(plan) && /Limited evidence/.test(plan) && /No study has shown/.test(plan));
+  const plan = await p.textContent('#hrPlan');
+  // QK 2026-12-10: one short line per card, the rest in a "More" fold, and no evidence-level labels on screen.
+  check('plan shows the tight-styles card, with no evidence label', /Loosen tight styles/.test(plan) && !/Strong evidence|Moderate evidence|Limited evidence|how strong the evidence/.test(plan), plan.slice(0, 300));
+  check('plan shows the hard-water card and no hair-loss claim', /Desalinated or hard water/.test(plan) && /No study has shown/.test(plan));
+  check('each card shows one short line; the rest is folded under "More"', await p.evaluate(() => [...document.querySelectorAll('.hr-card')].every(c => { const l = c.querySelector(':scope > span.small'); return l && l.textContent.split(/[.!?](\s|$)/).filter(x => x && x.trim()).length <= 1 && c.querySelector(':scope > details > summary')?.textContent === 'More'; })));
   check('biotin card with the blood-test warning', /Biotin/.test(plan) && /blood test/.test(plan));
-  check('each card has "Why you\'re seeing this" with a source', await p.evaluate(() => [...document.querySelectorAll('.hr-card')].every(c => /Why you're seeing this/.test(c.innerText) && /Source:/.test(c.innerHTML))));
-  check('no paid placements line', /no paid placements/.test(plan));
+  check('each card has a why and a source in its fold', await p.evaluate(() => [...document.querySelectorAll('.hr-card')].every(c => /Why:/.test(c.textContent) && /Source:/.test(c.innerHTML))));
+  check('no paid placements line', /No paid placements/.test(plan));
+  check('no long disclaimer; one short footer; doctor list is a fold', !/general hair care, not medical advice|does not check your hair/.test(await p.textContent('#hair')) && /General guidance, not a diagnosis\./.test(await p.textContent('#hrDoctor')) && await p.evaluate(() => document.querySelector('#hrDoctorFold')?.tagName === 'DETAILS'));
+  await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: path.join(ROOT, 'docs/screenshots/hair.png'), fullPage: true });
   check('no doctor card yet', await p.evaluate(() => document.querySelector('#hrFlags').hidden));
   check('food card lists dishes from the food list', /Daal masoor|Rajma|Cholay/.test(await text('#hrFood')), await text('#hrFood'));
   check('profile collapses when all answered', /Change answers/.test(await text('#hrProfile')));
@@ -43,7 +47,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
 
   await p.fill('#hrCount', '14'); await p.click('[data-hrcount]'); await p.waitForTimeout(200);
   check('comb count saved', await p.evaluate(() => window.__shred.S.beauty.hair.counts.length === 1 && window.__shred.S.beauty.hair.counts[0].n === 14) && /Last count 14/.test(await text('#hrComb')));
-  check('patterns hidden below 6 weeks', /at least 6 weekly counts/.test(await text('#hrLinks')) && /you have 1/.test(await text('#hrLinks')), await text('#hrLinks'));
+  check('patterns hidden below 6 weeks', /after 6 weekly counts/.test(await text('#hrLinks')) && /you have 1/.test(await text('#hrLinks')), await text('#hrLinks'));
   await p.evaluate(() => { const S = window.__shred.S, W = 7 * 864e5, now = Date.now();
     S.beauty.hair.counts = [10, 12, 30, 11, 32, 12, 31, 10].map((n, i) => ({ at: now - (7 - i) * W, n }));
     S.readiness = []; S.beauty.hair.counts.forEach((c, i) => { for (let d = 0; d < 3; d++) S.readiness.push({ at: c.at - d * 864e5, sleepQ: i % 2 ? 2 : 6, stress: i % 2 ? 2 : 6 }); }); });

@@ -399,9 +399,9 @@
   <section class="screen" id="skin">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Skin</span><h1 class="display h1">Your skin, week by week</h1></div></div>
-    <button type="button" class="card stack lg-skincheck" data-go="skincheck" id="lgSkinCheck"><span class="eyebrow">On this phone</span><b>Skin check</b><span class="muted small">A guided selfie that maps your face and shows what the camera can see, your skin type, and ingredient suggestions with their evidence.</span></button>
-    <div class="card stack" id="skSun"></div>
+    <div class="card stack" id="skPhotoCheck"></div>
     <div class="card stack" id="skRoutine"></div>
+    <div class="card stack" id="skSun"></div>
     <div class="card stack" id="skRate"></div>
     <div class="card stack" id="skPhotos"></div>
     <div class="card stack" id="skDoctor"></div>
@@ -442,26 +442,20 @@
   </section>
   <section class="screen" id="longevity">
     <div class="page-head"><div><span class="eyebrow">Longevity</span><h1 class="display h1">Fit for the long run.</h1></div></div>
-    <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">01</span> Your picture.</h2>
+    <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">01</span> Know your biology.</h2>
+    <div class="stack" id="lgBio"></div>
+    <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">02</span> Your picture.</h2>
     <div class="card stack" id="lgPicture"></div>
-    <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">02</span> Your fitness score.</h2>
-    <div class="card stack" id="lgScore"></div>
-    <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">03</span> Your checks.</h2>
-    <div class="card stack" id="lgTests"></div>
-    <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">04</span> Your bloods.</h2>
-    <div class="card stack" id="lgBloods"></div>
-    <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">05</span> More tools.</h2>
-    <div class="lg-tools" role="group" aria-label="Longevity tools">
-      <button type="button" class="card lg-tool" data-go="fitage"><b>Fitness age</b><span class="muted small">Your fitness against age averages, from three numbers.</span></button>
-      <button type="button" class="card lg-tool" data-go="vitals"><b>Heart and breathing</b><span class="muted small">Pulse, heart-rate variability and alertness, with your camera.</span></button>
-      <button type="button" class="card lg-tool" data-go="skin"><b>Skin</b><span class="muted small">Your daily routine and how your skin feels.</span></button>
-      <button type="button" class="card lg-tool" data-go="hair"><b>Hair</b><span class="muted small">Shedding, scalp and routine, tracked over time.</span></button>
-    </div>
+  </section>
+  <section class="screen" id="bloods">
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
+    <div class="page-head"><div><span class="eyebrow">Bloods</span><h1 class="display h1">Your blood results</h1></div></div>
+    <div class="stack" id="lgBloods"></div>
   </section>
   <section class="screen" id="fitage">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Fitness Age</span><h1 class="display h1">How old is your body, really?</h1></div></div>
-    <p class="muted" style="margin:0">Built on the HUNT Study, which measured the fitness of over 4,600 healthy adults. Three things you know about yourself give your fitness, and your Fitness Age is the age whose average matches it.</p>
+    <p class="muted" style="margin:0">Three numbers give your fitness, as an age.</p>
     <div class="card stack" id="faResult" hidden></div>
     <div class="card stack">
       <p class="muted small" id="faNeed" style="margin:0" hidden>Add your age and sex under Me → Profile first.</p>
@@ -483,8 +477,9 @@
         <div class="stack" id="faExtraOut"></div>
       </div>
     </details>
-    <details class="card"><summary><b>The research behind it</b></summary>
+    <details class="card"><summary><b>More: how it works</b></summary>
       <div class="stack small" style="margin-top:10px">
+        <p style="margin:0">Built on the HUNT Study, which measured the fitness of over 4,600 healthy adults. Your Fitness Age is the age whose average fitness matches yours.</p>
         <p style="margin:0"><b>Your fitness:</b> the HUNT Study fitness model (Nes, Nauman and colleagues, Norwegian University of Science and Technology) estimates VO2peak, the gold-standard fitness measure, from age, waist, resting heart rate and activity. It was built and checked against lab treadmill tests.</p>
         <p style="margin:0"><b>Your Fitness Age:</b> compared with lab-measured VO2max in 4,631 healthy adults aged 20–90 (Aspenes et al. 2011, PLOS ONE).</p>
         <p style="margin:0"><b>Why it matters:</b> in 37,000+ adults followed for over 20 years, each step up in this fitness (1 MET) went with about 15% lower risk of dying early (Nes et al. 2014, Medicine &amp; Science in Sports &amp; Exercise).</p>
@@ -497,7 +492,7 @@
   <section class="screen" id="vitals">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Body check</span><h1 class="display h1">How's your system today?</h1></div></div>
-    <p class="muted" style="margin:0">Uses only your phone's camera and screen. Readings are compared with your own normal, never with other people.</p>
+    <p class="muted" style="margin:0">Compared with your own normal, not other people.</p>
     <div class="card stack vital-card">
       <div><span class="eyebrow">Heart rate · 30 seconds</span><h2 class="display h2" style="margin-top:4px">Fingertip pulse</h2></div>
       <div id="vHrLast"></div>
@@ -505,13 +500,13 @@
     </div>
     <div class="card stack vital-card">
       <div><span class="eyebrow">Recovery · 1 minute, each morning</span><h2 class="display h2" style="margin-top:4px">Heart-rate variability (HRV)</h2></div>
-      <p class="muted small" style="margin:0">Higher than your normal usually means well recovered; lower can mean poor sleep, stress, illness or hard training. Measure it at the same time each morning, sitting, before coffee.</p>
+      <p class="muted small" style="margin:0">Each morning, sitting, before coffee.</p>
       <div id="vHrvLast"></div>
       <div class="btn-row"><button class="cta" type="button" id="vHrv">1 minute</button><button class="ghost" type="button" id="vHrv2">2 minutes · steadier</button></div>
     </div>
     <div class="card stack vital-card">
       <div><span class="eyebrow">Alertness · 3 minutes</span><h2 class="display h2" style="margin-top:4px">Reaction-time test</h2></div>
-      <p class="muted small" style="margin:0">The standard sleep-loss test used in research (PVT-B). Tap as fast as you can each time the numbers start counting.</p>
+      <p class="muted small" style="margin:0">Tap as fast as you can when the numbers start.</p>
       <div id="vPvtLast"></div>
       <button class="cta" type="button" id="vPvt">Start alertness test</button>
     </div>

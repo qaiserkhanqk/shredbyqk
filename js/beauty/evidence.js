@@ -5,7 +5,7 @@
 //   LEVELS                      { strong, moderate, guidance, limited, none } → { label, rank, text }
 //   rank(recs)                  sorts recommendations by evidence (strong first), then by relevance (rec.weight).
 //                               Sponsored products are NEVER passed through here: they can't change the order.
-//   evidenceCard(rec)           HTML for one recommendation: title, "Why you're seeing this", evidence level,
+//   evidenceCard(rec)           HTML for one recommendation: title and one short line; why, cautions and sources folded under "More" (no level label shown),
 //                               cautions, source(s). rec = { id, title, body, why:[string], level, sources:[{ text, url? }],
 //                               cautions:[string] }
 //   productsFor(ingredientId, catalogue)  products that list this ingredient (catalogue = PRODUCTS by default)
@@ -29,14 +29,23 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 /** Evidence first, then relevance. Never includes sponsorship. */
 export const rank = recs => [...recs].sort((a, b) => (LEVELS[b.level]?.rank ?? 0) - (LEVELS[a.level]?.rank ?? 0) || (b.weight ?? 0) - (a.weight ?? 0));
 
+// Shown to the user (QK 2026-12-10): one short line, the rest folded under "More". No evidence-level label on screen;
+// rec.level still orders the cards (rank) and stays in the data for QK and the docs.
+const firstSentence = t => { const m = String(t || '').match(/^.*?[.!?](\s|$)/); return m ? m[0].trim() : String(t || ''); };
+const SAFETY = /pregnan|breastfeed|under 18|parent or carer|prescription/i;
 export function evidenceCard(rec) {
-  const L = LEVELS[rec.level] || LEVELS.limited;
+  const line = firstSentence(rec.body), rest = String(rec.body || '').slice(line.length).trim();
+  const keep = (rec.cautions || []).filter(c => SAFETY.test(c)), fold = (rec.cautions || []).filter(c => !SAFETY.test(c));
+  const more = rest || rec.why?.length || fold.length || rec.sources?.length;
   return `<article class="ev-card" data-rec="${esc(rec.id)}">
-    <div class="card-head"><b>${esc(rec.title)}</b><span class="ev-level ev-${esc(rec.level)}" title="${esc(L.text)}">${esc(L.label)}</span></div>
-    ${rec.body ? `<p class="small" style="margin:0">${esc(rec.body)}</p>` : ''}
-    ${rec.why?.length ? `<p class="muted small ev-why" style="margin:0"><b>Why you're seeing this:</b> ${rec.why.map(esc).join('; ')}.</p>` : ''}
-    ${(rec.cautions || []).map(c => `<p class="small plan-short ev-caution" style="margin:0">${esc(c)}</p>`).join('')}
-    ${rec.sources?.length ? `<details class="ev-src"><summary class="linkbtn small">Source${rec.sources.length > 1 ? 's' : ''}</summary><ul class="sk-list">${rec.sources.map(s => `<li class="small">${esc(s.text)}</li>`).join('')}</ul></details>` : ''}
+    <b>${esc(rec.title)}</b>
+    ${line ? `<p class="small" style="margin:0">${esc(line)}</p>` : ''}
+    ${keep.map(c => `<p class="small plan-short ev-caution" style="margin:0">${esc(c)}</p>`).join('')}
+    ${more ? `<details class="ev-src"><summary class="linkbtn small">More</summary><div class="stack" style="gap:4px;margin-top:4px">
+      ${rest ? `<p class="small" style="margin:0">${esc(rest)}</p>` : ''}
+      ${rec.why?.length ? `<p class="muted small ev-why" style="margin:0">Why: ${rec.why.map(esc).join('; ')}.</p>` : ''}
+      ${fold.map(c => `<p class="small ev-caution" style="margin:0">${esc(c)}</p>`).join('')}
+      ${rec.sources?.length ? `<ul class="sk-list">${rec.sources.map(x => `<li class="muted small">${esc(x.text)}</li>`).join('')}</ul>` : ''}</div></details>` : ''}
   </article>`;
 }
 

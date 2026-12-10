@@ -5,7 +5,6 @@
 // Cycle dates are read from the encrypted cycle store only while drawing, only when she turns it on, and never stored.
 import * as H from './hair.js';
 import * as B from './bloods.js';
-import { LEVELS } from './beauty/evidence.js';
 import { beauty, isMinor } from './beauty/profile.js';
 
 let X = null, editing = false, starts = null, sessionPhoto = '';
@@ -15,6 +14,8 @@ const DAY = 864e5;
 // Stored in the shared beauty profile: S.beauty.hair (js/beauty/profile.js), next to S.beauty.skin.
 const st = () => { const h = beauty(X.S).hair; h.profile ||= {}; h.counts ||= []; h.pulls ||= []; h.photos ||= []; return h; };
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+/** First sentence, then the rest (for the "More" fold). */
+const split = t => { const m = String(t || '').match(/^.*?[.!?](\s|$)/); const a = m ? m[0].trim() : String(t || ''); return [a, String(t || '').slice(a.length).trim()]; };
 
 /* ---------- Photo storage (only when "keep photos" is on) ---------- */
 const db = () => new Promise((res, rej) => { const r = indexedDB.open('shred_hair', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -61,7 +62,7 @@ export async function renderHair() {
   $('#hrFlags').hidden = !flags.length;
   $('#hrFlags').innerHTML = flags.length ? `<div class="card-head"><b>Please see a doctor about this</b></div>
     <ul class="sk-list">${flags.map(f => `<li class="small">${esc(H.DOCTOR_LINES[f])}</li>`).join('')}</ul>
-    <p class="small" style="margin:0">${kid ? 'Tell a parent or carer, and see a doctor. ' : ''}A dermatologist (skin and hair doctor) is usually the right person; a GP or family doctor can start with blood tests. Take this page with you. The tips below are general care while you wait for advice.</p>` : '';
+    <p class="small" style="margin:0">${kid ? 'Tell a parent or carer, and see a doctor. ' : ''}A dermatologist is usually the right person; a GP can start with blood tests.</p>` : '';
 
   $('#hrMinor').hidden = !kid; $('#hrMinor').innerHTML = kid ? `<p class="small" style="margin:0">${esc(H.MINOR_NOTE)}</p>` : '';
 
@@ -73,25 +74,24 @@ export async function renderHair() {
       : `<p class="small" style="margin:0">Answers saved on this phone.</p><button type="button" class="linkbtn" data-hredit>Change answers</button>`}`;
 
   const cards = todo.length > 4 ? [] : H.plan(prof, { region: reg, minor: kid, lowFood: !!foodLow() });
-  $('#hrPlan').innerHTML = `<div class="card-head"><b>Your hair care plan</b><span class="muted small">ordered by how strong the evidence is</span></div>
-    ${cards.length ? cards.map(c => `<div class="hr-card" data-card="${c.id}"><b>${esc(c.title)}</b><span class="small">${esc(c.text)}</span>
-      <span class="hr-ev ${c.level}">${esc(LEVELS[c.level].label)}</span>
-      <details class="small"><summary>Why you're seeing this</summary><p style="margin:4px 0">${esc(c.why)}</p><p class="muted" style="margin:0">Source: ${esc(c.source)}</p></details></div>`).join('')
+  $('#hrPlan').innerHTML = `<div class="card-head"><b>Your hair care plan</b></div>
+    ${cards.length ? cards.map(c => { const [line, rest] = split(c.text); return `<div class="hr-card" data-card="${c.id}"><b>${esc(c.title)}</b><span class="small">${esc(line)}</span>
+      <details class="small"><summary class="linkbtn small">More</summary>${rest ? `<p style="margin:4px 0">${esc(rest)}</p>` : ''}<p class="muted" style="margin:4px 0">Why: ${esc(c.why)}</p><p class="muted" style="margin:0">Source: ${esc(c.source)}</p></details></div>`; }).join('')
       : '<p class="muted small" style="margin:0" id="hrPlanNeed">Answer the questions above to see your plan.</p>'}
-    ${cards.length && !kid ? '<p class="muted small" style="margin:0">Products are suggested by ingredient, not brand. This plan has no paid placements.</p>' : ''}`;
+    ${cards.length && !kid ? '<p class="muted small" style="margin:0">Ingredients, not brands. No paid placements.</p>' : ''}`;
 
   const hasDish = id => !!X.N?.DISH?.[id], fs = H.foods(prof, hasDish);
-  $('#hrFood').innerHTML = `<div class="card-head"><b>Foods with protein, iron or vitamin D</b><span class="muted small">from the app's food list</span></div>
+  $('#hrFood').innerHTML = `<div class="card-head"><b>Foods with protein, iron or vitamin D</b></div>
     <div class="chips-wrap">${fs.map(f => `<span class="mchip">${esc(f.name)} <span class="muted">${f.why.map(w => ({ iron: 'iron', protein: 'protein', vitD: 'vitamin D' }[w])).join(', ')}</span></span>`).join('')}</div>
-    <p class="muted small" style="margin:0">Hair needs enough protein and iron, like the rest of your body. No single food makes the difference. Log meals in Nutrition and the app can show your own patterns here.</p>`;
+    <p class="muted small" style="margin:0">No single food makes the difference.</p>`;
 
   const tr = H.countTrend(s.counts), pts = H.chart(s.counts, 300, 90), due = H.countDue(s.counts);
   $('#hrComb').innerHTML = `<div class="card-head"><b>60-second comb count</b><span class="muted small">${due ? 'once a week' : 'done this week'}</span></div>
-    <ol class="small" style="margin:0;padding-left:18px">${H.COMB_HOW.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+    <p class="small" style="margin:0">Comb for 60 seconds over a pale towel, then count the hairs.</p>
+    <details><summary class="linkbtn small">How</summary><ol class="small" style="margin:4px 0 0;padding-left:18px">${H.COMB_HOW.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p class="muted small" style="margin:4px 0 0">${esc(H.COMB_NOTE)}</p></details>
     ${pts.length > 1 ? `<svg viewBox="-6 -6 312 102" class="hr-chart" role="img" aria-label="Your weekly comb counts"><polyline fill="none" stroke="currentColor" stroke-width="2" points="${pts.map(q => `${q.x},${q.y}`).join(' ')}"/>${pts.map(q => `<circle cx="${q.x}" cy="${q.y}" r="3"><title>${day(q.at)}: ${q.n}</title></circle>`).join('')}</svg>` : ''}
     ${s.counts.length ? `<p class="small" style="margin:0" id="hrTrend">Last count ${s.counts[s.counts.length - 1].n} on ${day(s.counts[s.counts.length - 1].at)}.${tr ? ` Your first weeks averaged ${tr.first}; your latest weeks ${tr.last} (${tr.dir === 'up' ? 'higher' : tr.dir === 'down' ? 'lower' : 'about the same'}).` : ''}</p>` : ''}
-    <div class="lg-row"><label class="field">Hairs counted<input id="hrCount" type="number" inputmode="numeric" min="0" max="500" step="1"></label><button type="button" class="cta" data-hrcount>Save count</button></div>
-    <p class="muted small" style="margin:0">${esc(H.COMB_NOTE)}</p>`;
+    <div class="lg-row"><label class="field">Hairs counted<input id="hrCount" type="number" inputmode="numeric" min="0" max="500" step="1"></label><button type="button" class="cta" data-hrcount>Save count</button></div>`;
 
   const lastPull = s.pulls[s.pulls.length - 1];
   $('#hrPull').innerHTML = `<details><summary><b>Pull check: a rough guide</b></summary>
@@ -104,7 +104,7 @@ export async function renderHair() {
   const url = async ph => { try { const b = await get(ph.id); return b ? URL.createObjectURL(b) : ''; } catch { return ''; } };
   const [u1, u2] = s.keepPhotos ? await Promise.all([first ? url(first) : '', last && last !== first ? url(last) : '']) : ['', ''];
   $('#hrPhoto').innerHTML = `<div class="card-head"><b>Parting and hairline photo</b><span class="muted small">optional</span></div>
-    <p class="small" style="margin:0">Same spot, same light, same parting, once a month. The app checks the light only. It cannot measure how thick your hair is from a photo.</p>
+    <p class="small" style="margin:0">Same spot, light and parting, once a month.</p>
     <label class="check"><input type="checkbox" data-hrkeep ${s.keepPhotos ? 'checked' : ''}> Keep my photos on this phone to compare side by side</label>
     ${s.keepPhotos && first ? `<div class="sk-pair"><figure><img src="${u1}" alt="First photo, ${day(first.at)}"><figcaption class="muted small">${day(first.at)}</figcaption></figure>${u2 ? `<figure><img src="${u2}" alt="Latest photo, ${day(last.at)}"><figcaption class="muted small">${day(last.at)}</figcaption></figure>` : ''}</div>` : ''}
     ${!s.keepPhotos && sessionPhoto ? `<figure><img src="${sessionPhoto}" alt="The photo you just took"><figcaption class="muted small">Not saved. Turn on "keep my photos" to compare over time.</figcaption></figure>` : ''}
@@ -119,17 +119,17 @@ export async function renderHair() {
   const countNear = t => { const c = s.counts.filter(x => Math.abs(x.at - t) <= 14 * DAY).sort((a, b) => Math.abs(a.at - t) - Math.abs(b.at - t))[0]; return c ? ` Your comb count nearest that date: ${c.n}.` : ''; };
   $('#hrLinks').innerHTML = `<div class="card-head"><b>Your own patterns</b><span class="muted small">${s.counts.length} week${s.counts.length === 1 ? '' : 's'} of counts</span></div>
     ${lines.length ? `<ul class="sk-list">${lines.join('')}</ul><p class="muted small" style="margin:0">${esc(H.PATTERN_NOTE)}</p>`
-      : `<p class="muted small" style="margin:0" id="hrPatNeed">Patterns show after at least ${H.PATTERN_MIN_WEEKS} weekly counts${s.counts.length < H.PATTERN_MIN_WEEKS ? ` (you have ${s.counts.length})` : ', with enough weeks on both sides of a comparison'}. They compare your count with your food log, sleep and stress check-ins${X.S.profile?.sex === 'female' ? ' and, if you allow it, your cycle log' : ''}.</p>`}
+      : `<p class="muted small" style="margin:0" id="hrPatNeed">Shows after ${H.PATTERN_MIN_WEEKS} weekly counts${s.counts.length < H.PATTERN_MIN_WEEKS ? ` (you have ${s.counts.length})` : ''}.</p>`}
     ${X.S.profile?.sex === 'female' ? `<label class="check"><input type="checkbox" data-hrcycle ${s.useCycle ? 'checked' : ''}> Use my cycle log for these patterns</label>${s.useCycle && !starts ? '<p class="muted small" style="margin:0">Your cycle log isn\'t available: turn on cycle tracking in the Cycle tab first.</p>' : ''}` : ''}
     <span class="eyebrow">Blood results</span>
     ${bl.length ? bl.map(r => `<p class="small" style="margin:0"><b>${esc(r.marker.name)}</b> ${B.show(r.marker, r.entry.unit, r.entry.si)} ${esc(r.entry.unit)} on ${day(r.entry.at)}: ${esc(r.text)}${countNear(r.entry.at)}</p>`).join('')
-      : '<p class="muted small" style="margin:0">No ferritin, vitamin D or thyroid (TSH) results yet. If your doctor tests them, add them in the blood test log.</p>'}
+      : '<p class="muted small" style="margin:0">No ferritin, vitamin D or TSH results yet.</p>'}
     <button type="button" class="linkbtn" data-hrbloods>Add a blood result</button>`;
 
   // Under 18: tips only (compliance review): no self-checks, photos, patterns or blood results.
   for (const id of ['hrComb', 'hrPull', 'hrPhoto', 'hrLinks']) $('#' + id).hidden = kid;
-  $('#hrDoctor').innerHTML = `<div class="card-head"><b>When to see a doctor</b></div><ul class="sk-list">${['patches', 'sudden', 'scalpSore', 'brows', 'hairline', 'hormone', 'long'].map(k => `<li class="small">${esc(H.DOCTOR_LINES[k])}</li>`).join('')}<li class="small">Shedding with tiredness, feeling cold, weight change you did not plan, or after a new medicine.</li></ul>
-    <p class="muted small" style="margin:0">This page is general hair care, not medical advice. It does not check your hair or scalp for any condition.</p>`;
+  $('#hrDoctor').innerHTML = `<details id="hrDoctorFold"><summary><b>When to see a doctor</b></summary><ul class="sk-list">${['patches', 'sudden', 'scalpSore', 'brows', 'hairline', 'hormone', 'long'].map(k => `<li class="small">${esc(H.DOCTOR_LINES[k])}</li>`).join('')}<li class="small">Shedding with tiredness, feeling cold, weight change you did not plan, or after a new medicine.</li></ul></details>
+    <p class="muted small" style="margin:0">General guidance, not a diagnosis.</p>`;
 }
 
 function onClick(e) {
@@ -146,7 +146,7 @@ function onClick(e) {
   }
   const pl = e.target.closest('[data-hrpull]');
   if (pl) { s.pulls.push({ at: Date.now(), r: pl.dataset.hrpull }); if (s.pulls.length > 50) s.pulls.shift(); X.persist(); renderHair(); return X.toast(pl.dataset.hrpull === 'many' ? 'Saved. Please show your doctor rather than repeating the check.' : 'Saved.'); }
-  if (e.target.closest('[data-hrbloods]')) return X.go?.('longevity');
+  if (e.target.closest('[data-hrbloods]')) return X.go?.('bloods');
 }
 async function onChange(e) {
   const s = st();

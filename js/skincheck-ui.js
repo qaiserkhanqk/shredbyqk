@@ -8,7 +8,7 @@ import * as K from './skincheck.js';
 import * as C from './skincare.js';
 import * as BP from './beauty/profile.js';
 import * as PT from './beauty/patterns.js';
-import { evidenceCard, sponsoredSlot, productsFor, LEVELS } from './beauty/evidence.js';
+import { evidenceCard, sponsoredSlot, productsFor } from './beauty/evidence.js';
 import { provider } from './skinface.js';
 
 let X = null, cam = null, last = null; // last: { check, image (canvas), polygons } for the check just taken
@@ -39,12 +39,11 @@ export function leaveSkinCheck() { stopCam(); }
 export async function renderSkinCheck() {
   const s = st(), minor = BP.isMinor(X.S);
   $('#scIntro').innerHTML = `<div class="card-head"><b>Take a skin check</b><span class="muted small">on this phone only</span></div>
-    <p class="small" style="margin:0">A photo of your face, read on this phone. It maps your forehead, cheeks, nose, chin and under-eyes and scores what the camera can see: tone, redness, shine, texture, dark spots, small dark dots and small red spots. It is a cosmetic record for comparing your own photos over time. It doesn't check your skin's health or for any condition.</p>
-    <p class="muted small" style="margin:0">Clean face, no make-up, hair back, glasses off, facing a window.</p>
+    <p class="small" style="margin:0">Clean face, no make-up, facing a window.</p>
     <div class="btn-row"><button class="cta" type="button" data-sc="front">Front camera</button><button class="ghost" type="button" data-sc="back">Back camera (sharper)</button></div>
     <label class="ghost sk-file">Choose a photo<input type="file" id="scFile" accept="image/*" hidden></label>
     <label class="check small"><input type="checkbox" id="scKeep" ${s.keepPhotos ? 'checked' : ''}> Keep my check photos on this phone (off: only the numbers are kept)</label>
-    <details><summary class="linkbtn small">What a phone camera can and can't see</summary>${canSeeHTML()}</details>`;
+    <details><summary class="linkbtn small">More</summary><p class="small" style="margin:0">A photo of your face, read on this phone. It maps your forehead, cheeks, nose, chin and under-eyes and scores what the camera can see. A cosmetic record for comparing your own photos.</p>${canSeeHTML()}</details>`;
   $('#scCam').hidden = !cam;
   renderResult(); renderType(); renderRecs(); renderWorry(); renderIngr(); renderHistory();
   await renderPatterns();
@@ -53,7 +52,7 @@ export async function renderSkinCheck() {
 const canSeeHTML = () => `<div class="stack" style="gap:6px"><b class="small">It can see</b><ul class="sk-list">${K.CAN_SEE.can.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul>
   <b class="small">It can't see</b><ul class="sk-list">${K.CAN_SEE.cant.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul>
   <b class="small">For the clearest photo</b><ul class="sk-list">${K.CAN_SEE.tips.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul>
-  <p class="muted small" style="margin:0">The scores use fixed rules on the photo's pixels. They have not been checked against a dermatologist or any instrument.</p></div>`;
+  <p class="muted small" style="margin:0">The scores use fixed rules on the photo's pixels, not a dermatologist's check.</p></div>`;
 
 function latest() { const xs = st().checks; return xs[xs.length - 1] || null; }
 
@@ -69,7 +68,7 @@ function renderResult() {
       <div class="chip-wrap">${K.ZONES.filter(z => c.zones[z.id]).map(z => `<button type="button" class="chip" data-zone="${z.id}">${esc(z.label)}</button>`).join('')}</div></div>
     <div class="stack" id="scSummary" style="gap:4px"><span class="eyebrow">Most noticeable in this photo</span>${sum.map(x => `<p class="small" style="margin:0">${esc(x.text)}</p>`).join('')}</div>
     <div class="lg-doms" id="scBars">${K.SIGNS.map(bar).join('')}</div>
-    <p class="muted small" style="margin:0">Each score is 0 to 100: how visible that sign is in this photo, compared with the rest of your own face. Small dark dots and small red spots show the number counted. Light, angle and camera change the numbers.</p>
+    <details><summary class="linkbtn small">More</summary><p class="muted small" style="margin:4px 0 0">Each score is 0 to 100: how visible that sign is in this photo, compared with the rest of your own face. Small dark dots and small red spots show the number counted. Light, angle and camera change the numbers.</p></details>
     ${c.lightOk === false ? '<p class="small plan-short" style="margin:0">The light or angle in this photo was not ideal, so it is not used for comparisons.</p>' : ''}
     <div class="stack" id="scTrend" style="gap:4px"><span class="eyebrow">Compared with last time</span>${trendHTML(tr)}</div>`;
   drawMap(c);
@@ -106,7 +105,7 @@ function renderType() {
   const b = BP.beauty(X.S).skin, t = BP.skinType(X.S), a = X.draftQuiz || b.answers || {};
   const q = C.QUIZ.map(Q => `<fieldset class="sc-q"><legend class="small"><b>${esc(Q.q)}</b></legend><div class="chip-wrap">${Q.a.map(A => `<button type="button" class="chip ${a[Q.id] === A.v ? 'on' : ''}" data-quiz="${Q.id}|${A.v}" aria-pressed="${a[Q.id] === A.v}">${esc(A.label)}</button>`).join('')}</div></fieldset>`).join('');
   $('#scType').innerHTML = `<div class="card-head"><b>Your skin type</b><span class="muted small">${t.type ? (t.source === 'chosen' ? 'your choice' : 'suggested') : '5 questions'}</span></div>
-    ${t.type ? `<p style="margin:0" id="scTypeNow"><b>${t.source === 'suggested' ? 'Suggested: ' : ''}${esc(C.TYPES[t.type])}${t.sensitive ? ', sensitive' : ''}</b></p><p class="muted small" style="margin:0">Why: ${esc(t.why.join('; '))}.</p>` : '<p class="muted small" style="margin:0">The camera doesn\'t decide your skin type. Answer these and the app suggests one; you can change it.</p>'}
+    ${t.type ? `<p style="margin:0" id="scTypeNow"><b>${t.source === 'suggested' ? 'Suggested: ' : ''}${esc(C.TYPES[t.type])}${t.sensitive ? ', sensitive' : ''}</b></p><p class="muted small" style="margin:0">Why: ${esc(t.why.join('; '))}.</p>` : '<p class="muted small" style="margin:0">Answer 5 questions for a suggested type.</p>'}
     <details ${t.type ? '' : 'open'} id="scQuizBox"><summary class="linkbtn small">${t.type ? 'Answer again' : 'Questions'}</summary>${q}<button type="button" class="cta" data-sc="quizSave">See my suggested type</button></details>
     ${t.type ? `<div class="stack" style="gap:4px"><span class="small">Not right? Choose your own:</span><div class="chip-wrap">${Object.entries(C.TYPES).map(([k, v]) => `<button type="button" class="chip ${t.type === k ? 'on' : ''}" data-type="${k}">${v}</button>`).join('')}<button type="button" class="chip ${t.sensitive ? 'on' : ''}" data-type="sensitive">Sensitive</button></div></div>` : ''}`;
 }
@@ -123,14 +122,14 @@ function renderRecs() {
     ${r.ingredients.length ? `<span class="eyebrow">For what your check or answers showed</span>${r.ingredients.map(evidenceCard).join('')}` : `<p class="muted small" style="margin:0">${latest() ? 'Nothing in your last check or answers called for more than the basics.' : 'Take a check and answer the questions to see ingredient suggestions.'}</p>`}
     ${r.notes.map(n => `<p class="small" style="margin:0">${esc(n)}</p>`).join('')}
     ${sponsoredSlot(ctx.minor ? null : sponsored)}
-    <p class="muted small" style="margin:0">Evidence levels: ${Object.values(LEVELS).map(l => l.label).join(', ')}. Sources are listed under each suggestion. These are cosmetic suggestions for how skin looks; they are not a treatment for any condition. Introduce one new product at a time.</p>
+    <p class="muted small" style="margin:0">Try one new product at a time.</p>
     <p class="small" style="margin:0" id="scAlways"><b>${esc(C.ALWAYS)}</b></p>`;
 }
 
 /* ---------- Patterns with the rest of the app ---------- */
 async function renderPatterns() {
   const el = $('#scPatterns'), checks = st().checks.filter(c => c.lightOk !== false);
-  if (checks.length < PT.MIN.checks) { el.innerHTML = `<div class="card-head"><b>Your patterns</b></div><p class="muted small" style="margin:0">After ${PT.MIN.checks} checks over at least ${PT.MIN.days} days, your readings show here next to your water, food, training, sleep and (if you track it) your cycle. You have ${checks.length}.</p>`; return; }
+  if (checks.length < PT.MIN.checks) { el.innerHTML = `<div class="card-head"><b>Your patterns</b></div><p class="muted small" style="margin:0">Shows after ${PT.MIN.checks} checks over ${PT.MIN.days} days. You have ${checks.length}.</p>`; return; }
   const rowsIn = checks.map(c => ({ at: c.at, values: { ...K.faceScores(c.zones), ...K.faceCounts(c.zones) } }));
   const keys = [...new Set(rowsIn.flatMap(r => [0, 1, 2].map(i => PT.dayKey(r.at - i * 864e5))))];
   const rows = PT.readingRows(rowsIn, PT.lifestyleDays(X.S, X.N, keys)), links = PT.patternLinks(rows, PATTERN_SIGNS);
@@ -138,7 +137,7 @@ async function renderPatterns() {
   const byFactor = {}; for (const l of links) (byFactor[l.factor] ||= []).push(l);
   el.innerHTML = `<div class="card-head"><b>Your patterns</b><span class="muted small">your own records</span></div>
     ${cyc ? `<div class="stack ev-card" id="scCycle" style="gap:4px"><b class="small">Cycle</b>${cyc.lines.map(l => `<p class="small" style="margin:0">${esc(l.text)}</p>`).join('')}<p class="muted small" style="margin:0">${esc(cyc.basis)}</p><p class="small" style="margin:0">${esc(cyc.note)}</p><p class="muted small" style="margin:0">${esc(cyc.source)}</p></div>` : ''}
-    ${Object.entries(byFactor).map(([f, ls]) => { const F = PT.FACTORS[f]; return `<div class="stack ev-card" data-factor="${f}" style="gap:4px"><div class="card-head"><b class="small">${esc(F.label)}</b><span class="ev-level ev-${F.level}">${esc(LEVELS[F.level].label)}</span></div>${ls.map(l => `<p class="small" style="margin:0">${esc(l.text)}</p>`).join('')}<p class="muted small" style="margin:0">${esc(ls[0].basis)}</p><p class="small" style="margin:0">${esc(F.note)}</p><p class="muted small" style="margin:0">${esc(F.estimate)} Source: ${esc(F.source)}</p></div>`; }).join('') || '<p class="muted small" style="margin:0">Not enough logged water, food, training or sleep around your check days to compare yet.</p>'}`;
+    ${Object.entries(byFactor).map(([f, ls]) => { const F = PT.FACTORS[f]; return `<div class="stack ev-card" data-factor="${f}" style="gap:4px"><b class="small">${esc(F.label)}</b>${ls.map(l => `<p class="small" style="margin:0">${esc(l.text)}</p>`).join('')}<details><summary class="linkbtn small">More</summary><p class="muted small" style="margin:0">${esc(ls[0].basis)}</p><p class="small" style="margin:0">${esc(F.note)}</p><p class="muted small" style="margin:0">Source: ${esc(F.source)}</p></details></div>`; }).join('') || '<p class="muted small" style="margin:0">Not enough logged water, food, training or sleep around your check days to compare yet.</p>'}`;
 }
 
 /* ---------- Worries ---------- */
@@ -153,7 +152,7 @@ function renderWorry() {
 /* ---------- Ingredient checker ---------- */
 function renderIngr() {
   $('#scIngr').innerHTML = `<div class="card-head"><b>Check a product's ingredients</b></div>
-    <p class="muted small" style="margin:0">Paste the ingredient list from the pack. It flags common irritants for sensitive skin, ingredients that may clog pores, and retinoids if you are pregnant.</p>
+    <p class="muted small" style="margin:0">Paste the list from the pack.</p>
     <textarea id="scIngText" rows="4" placeholder="Aqua, Glycerin, Niacinamide, Parfum..." aria-label="Ingredient list">${esc(X.ingText || '')}</textarea>
     <button type="button" class="ghost" data-sc="ingCheck">Check</button><div id="scIngOut" class="stack" style="gap:4px">${X.ingOut || ''}</div>`;
 }
@@ -172,7 +171,7 @@ function renderHistory() {
   const xs = st().checks;
   $('#scHistory').innerHTML = `<div class="card-head"><b>Your checks</b><span class="muted small">${xs.length} on this phone</span></div>
     ${xs.slice(-6).reverse().map(c => `<p class="small" style="margin:0">${day(c.at)}: ${esc(K.summary(c.zones)[0].text)}${c.lightOk === false ? ' <span class="muted">(light not ideal)</span>' : ''}</p>`).join('') || '<p class="muted small" style="margin:0">None yet.</p>'}
-    <p class="muted small" style="margin:0">Kept on this phone only: the numbers are in your backup file; photos (if you keep them) are not. "Delete all my data" in Me removes everything.</p>
+    <p class="muted small" style="margin:0">Kept on this phone only.</p>
     ${xs.length ? '<button type="button" class="linkbtn del" data-sc="wipe">Delete all my skin checks</button>' : ''}`;
 }
 
