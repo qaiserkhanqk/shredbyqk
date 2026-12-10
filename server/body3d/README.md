@@ -37,7 +37,7 @@ every job. (For local wiring only, `BODY3D_DEV_NO_AUTH=1` lets requests through 
 
 | Call | Body | Answer |
 |---|---|---|
-| `POST /body3d/jobs?preset=squat&heightCm=178&massKg=75&pitchDeg=0&arm=R` | the raw video, `Content-Type: video/mp4` or `video/quicktime` | `202 {"id","status":"queued"}` |
+| `POST /body3d/jobs?preset=squat&heightCm=178&massKg=75&pitchDeg=0&arm=R` (optional `thighM`, `shankM`, `upperArmM`, `forearmM`: LiDAR-measured lengths in metres) | the raw video, `Content-Type: video/mp4` or `video/quicktime` | `202 {"id","status":"queued"}` |
 | `GET /body3d/jobs/<id>` | | `{"id","status":"queued|running|done|failed","progress","result"?,"error"?}` |
 | `DELETE /body3d/jobs/<id>` | | forgets the result now |
 | `GET /body3d/health` | | `{"ok","model","queue"}` |
@@ -46,7 +46,8 @@ every job. (For local wiring only, `BODY3D_DEV_NO_AUTH=1` lets requests through 
 - `engine`: the name shown in the app
 - `summary`: `preset`, `key`, `rows[{k,name,min,max,range,at}]`, `asym`, `flags`, `notes`
 - `series`: a time `t` plus one array per field
-- `info`: `frames`, `hz`, `duration`, `trackedFraction`
+- `info`: `frames`, `hz`, `duration`, `trackedFraction`, `scaledFrom` (`lidar` when the phone's measured leg length
+  rescaled the markers before OpenSim scaling, else `height`), `legScale`
 
 Presets are the lab's: `squat`, `bowling`, `sprint`, `kick` and `other`.
 

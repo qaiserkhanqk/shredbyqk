@@ -11,7 +11,11 @@ export function cardState({ profile, setting, hasVideo, config = SERVER3D_CONFIG
   return hasVideo ? 'ready' : 'needVideo';
 }
 
-/** Draw the card. opts: { file (side-on video or null), preset, heightCm, athlete, arm } */
+/**
+ * Draw the card. opts: { file (side-on video or null), preset, heightCm, athlete, arm, scaling (js/fuse3d.js
+ * scalingInput: LiDAR height and segment lengths), auto (start at once when switched on and agreed), onResult
+ * (result => true when the caller combined it with the instant result; the card then shows a short line only) }
+ */
 export function offerServer3D(ctx, opts = {}) {
   const box = document.querySelector('#labServer3d');
   if (!box) return;
@@ -32,7 +36,9 @@ export function offerServer3D(ctx, opts = {}) {
     <div class="btn-row"><button type="button" class="ghost" id="s3dOff">Switch server analysis off</button></div>`;
   box.querySelector('#s3dOff').onclick = () => { S.labServer3d = consentOff(); ctx.persist(); offerServer3D(ctx, opts); };
   const go = box.querySelector('#s3dGo');
-  if (go) go.onclick = () => run(ctx, opts, box).catch(e => { busy = false; go.disabled = false; status(box, e.message || 'The analysis failed.'); });
+  const start = () => run(ctx, opts, box).catch(e => { busy = false; go.disabled = false; status(box, `${e.message || 'The analysis failed.'} The result above is the on-phone one.`); });
+  if (go) go.onclick = start;
+  if (go && opts.auto && !busy) start(); // switched on and agreed: the server result follows the instant one by itself
 }
 
 const status = (box, t) => { const el = box.querySelector('#s3dStatus'); if (el) { el.textContent = t; el.hidden = !t; } };
@@ -43,10 +49,12 @@ async function run(ctx, opts, box) {
   if (!server3dReady({ profile: S.profile, setting: S.labServer3d })) return offerServer3D(ctx, opts); // re-check at the moment of upload
   busy = true; box.querySelector('#s3dGo').disabled = true;
   status(box, 'Uploading the side video…');
-  const id = await submitJob(opts.file, { preset: opts.preset, heightCm: opts.heightCm, massKg: S.profile?.weightKg, arm: opts.arm });
-  status(box, 'Uploaded. The server reads it, then deletes the video.');
+  const sc = opts.scaling || {};
+  const id = await submitJob(opts.file, { preset: opts.preset, heightCm: sc.heightCm || opts.heightCm, massKg: S.profile?.weightKg, arm: opts.arm, segments: sc.segments });
+  status(box, sc.source === 'lidar' ? 'Uploaded with the body size the phone measured (LiDAR). The server reads the video, then deletes it.' : 'Uploaded. The server reads it, then deletes the video.');
   const result = await pollJob(id, { onProgress: (st, p) => status(box, st === 'queued' ? 'Waiting for the server…' : `Working out the 3D body: ${Math.round(p * 100)}%`) });
   busy = false; box.querySelector('#s3dGo').disabled = false; status(box, '');
+  if (opts.onResult?.(result)) { box.querySelector('#s3dOut').innerHTML = '<p class="small" id="s3dMerged" style="margin:0">Server result arrived and is now combined with the on-phone result above.</p>'; return; }
   const rows = displayRows(result), s = result.summary || {};
   box.querySelector('#s3dOut').innerHTML = `<p class="small" style="margin:0">Engine: <b>${esc(engineName(result))}</b></p>
     <div class="lab-row head"><span>Measurement</span><span>Min</span><span>Max</span><span>${esc(s.key?.label || 'Range')}</span></div>

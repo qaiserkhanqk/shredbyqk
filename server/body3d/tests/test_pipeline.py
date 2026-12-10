@@ -52,6 +52,24 @@ class Pipeline(unittest.TestCase):
         self.assertTrue(opensim.calls["ik_generic_setup"].endswith("Setup_IK_openpose.xml"))
         self.assertEqual(ik["t0"], 0.0)
 
+    def test_lidar_segments_rescale_markers_not_angles(self):
+        _, plain = self.run_fixture(height_m=1.8)
+        self.assertEqual(plain["info"]["scaledFrom"], "height")
+        ts, kps = squat_keypoints(seconds=7.5, hz=30)
+        kps_os = markers.to_opensim(markers.level(fill_gaps(ts, kps)[1], 0))
+        m = MHR70
+        th = np.nanmedian(np.linalg.norm(kps_os[:, m["right_knee"]] - kps_os[:, m["right_hip"]], axis=-1))
+        sh = np.nanmedian(np.linalg.norm(kps_os[:, m["right_ankle"]] - kps_os[:, m["right_knee"]], axis=-1))
+        seg = {"thighM": round(float(th) * 1.1, 3), "shankM": round(float(sh) * 1.1, 3)}  # the phone says 10% longer legs
+        self.assertAlmostEqual(markers.leg_scale(kps_os, seg), 1.1, delta=0.03)
+        _, out = self.run_fixture(height_m=1.8, segments=seg)
+        self.assertEqual(out["info"]["scaledFrom"], "lidar")
+        self.assertAlmostEqual(out["info"]["legScale"], 1.1, delta=0.03)
+        for k in ("kneeR", "hipR"):  # rescaling changes the model's size, not the angles
+            self.assertLess(np.nanmax(np.abs(np.array(out["series"][k], float) - np.array(plain["series"][k], float))), 1.0)
+        self.assertIsNone(markers.leg_scale(kps_os, {"thighM": 0.9, "shankM": 0.9}))  # implausible: ignored
+        self.assertIsNone(markers.leg_scale(kps_os, None))
+
     def test_summary_fields_like_app_lab(self):
         _, out = self.run_fixture(preset="squat")
         rep = out["summary"]

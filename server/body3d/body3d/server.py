@@ -28,7 +28,7 @@ PRESETS = {"squat", "bowling", "sprint", "kick", "other"}
 def _num(q, k, lo, hi, default):
     try:
         v = float(q.get(k, [default])[0])
-    except ValueError:
+    except (TypeError, ValueError):
         return default
     return v if lo <= v <= hi else default
 
@@ -42,7 +42,19 @@ def parse_opts(query):
         "mass_kg": _num(q, "massKg", 25, 250, 70),
         "pitch_deg": _num(q, "pitchDeg", -45, 45, 0),
         "bowl_arm": "L" if q.get("arm", ["R"])[0] == "L" else "R",
+        "segments": _segments(q),
     }
+
+
+def _segments(q):
+    """LiDAR segment lengths sent by the phone (all optional). Out-of-range values are dropped."""
+    from .markers import SEGMENTS
+    out = {}
+    for k, (lo, hi) in SEGMENTS.items():
+        v = _num(q, k, lo, hi, None)
+        if v is not None:
+            out[k] = v
+    return out or None
 
 
 def make_handler(cfg, store, model_name="sam3d", fetch_user=None):

@@ -84,3 +84,27 @@ def standing_window(ts, kps_os, seconds=0.5):
     avg = np.convolve(bend, np.ones(n) / n, mode="valid")
     i = int(np.argmin(avg))
     return float(ts[i]), float(ts[i + n - 1])
+
+
+# Measured segment lengths (metres) from the phone's LiDAR (Apple 3D pose), checked against sensible adult ranges.
+SEGMENTS = {"thighM": (0.28, 0.65), "shankM": (0.28, 0.6), "upperArmM": (0.18, 0.45), "forearmM": (0.15, 0.4)}
+
+
+def leg_scale(kps_os, segments):
+    """Factor that makes the median leg (thigh + shank) of the 3D keypoints match the measured one, or None.
+
+    One camera can't see absolute size; when the phone measured the legs with LiDAR, the whole marker cloud is
+    rescaled so OpenSim's scaling tool sizes the model from real lengths. Angles do not change."""
+    if not segments or "thighM" not in segments or "shankM" not in segments:
+        return None
+    m = MHR70
+    legs = []
+    for s in ("left", "right"):
+        th = np.linalg.norm(kps_os[:, m[f"{s}_knee"]] - kps_os[:, m[f"{s}_hip"]], axis=-1)
+        sh = np.linalg.norm(kps_os[:, m[f"{s}_ankle"]] - kps_os[:, m[f"{s}_knee"]], axis=-1)
+        legs.append(th + sh)
+    model_leg = float(np.nanmedian(np.concatenate(legs)))
+    if not np.isfinite(model_leg) or model_leg <= 0.2:
+        return None
+    f = (segments["thighM"] + segments["shankM"]) / model_leg
+    return f if 0.6 <= f <= 1.6 else None  # beyond that, one of the two is wrong: don't trust it

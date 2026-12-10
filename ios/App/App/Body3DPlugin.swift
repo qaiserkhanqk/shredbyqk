@@ -10,6 +10,8 @@
 //     Body3D.record({ maxSeconds }) → { id, depth, lidar, seconds, tiltDeg, rollDeg } | rejects "cancelled"
 //     Body3D.analyse({ id, maxFrames }) → { engine, frames: [{ t, c, j: { joint: [x,y,z] metres, camera-relative } }],
 //        fps, depthFrames, lidar, fromCamera, heightMeasured, bodyHeight, gravity?: [x,y,z] (phone frame, g), tiltDeg?, rollDeg? }
+//     analyse({ id, keep: true }) keeps the file afterwards (for the optional server analysis);
+//     Body3D.readFile({ id, offset, length }) → { data: base64, size } reads it back; discard({ id }) deletes it.
 //     Body3D.addListener('progress', { done, of })
 import Capacitor
 import AVFoundation
@@ -28,6 +30,7 @@ public class Body3DPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "record", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "analyse", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "discard", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readFile", returnType: CAPPluginReturnPromise),
     ]
 
     struct DepthFrame { let t: Double; let depth: AVDepthData }
@@ -90,6 +93,21 @@ public class Body3DPlugin: CAPPlugin, CAPBridgedPlugin {
               let b64 = call.getString("data"), let d = Data(base64Encoded: b64) else { call.reject("bad-chunk"); return }
         do { try h.write(contentsOf: d); c.bytes += d.count; call.resolve(["bytes": c.bytes]) } catch { call.reject("write") }
     }
+    /// A piece of a kept clip, for the optional server analysis (the person switched it on and agreed).
+    @objc func readFile(_ call: CAPPluginCall) {
+        guard let id = call.getString("id"), let c = clip(id) else { call.reject("no-clip"); return }
+        let offset = max(0, call.getInt("offset") ?? 0), length = max(1, min(8 * 1024 * 1024, call.getInt("length") ?? 3 * 1024 * 1024))
+        work.async {
+            guard let h = try? FileHandle(forReadingFrom: c.url) else { call.reject("read"); return }
+            defer { try? h.close() }
+            let size = (try? FileManager.default.attributesOfItem(atPath: c.url.path)[.size] as? NSNumber)?.intValue ?? 0
+            do {
+                try h.seek(toOffset: UInt64(min(offset, size)))
+                let d = try h.read(upToCount: length) ?? Data()
+                call.resolve(["data": d.base64EncodedString(), "size": size])
+            } catch { call.reject("read") }
+        }
+    }
     @objc func discard(_ call: CAPPluginCall) {
         if let id = call.getString("id") { remove(id) }
         call.resolve()
@@ -135,13 +153,14 @@ public class Body3DPlugin: CAPPlugin, CAPBridgedPlugin {
         guard let id = call.getString("id"), let c = clip(id) else { call.reject("no-clip"); return }
         try? c.handle?.close(); c.handle = nil
         let maxFrames = max(30, min(1500, call.getInt("maxFrames") ?? 600))
+        let keep = call.getBool("keep") ?? false
         work.async {
             if #available(iOS 17.0, *) {
                 do { call.resolve(try self.run(c, maxFrames: maxFrames)) } catch { call.reject(error.localizedDescription) }
             } else {
                 call.reject("needs-ios-17")
             }
-            self.remove(id)
+            if !keep { self.remove(id) }
         }
     }
 
