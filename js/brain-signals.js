@@ -121,7 +121,7 @@ function recovery(S, today, out, opts) {
     sig.say = sig.baseline ? `resting heart rate ${Math.round(Math.abs(sig.dev))} bpm ${sig.dev >= 0 ? 'above' : 'below'} your normal` : `resting heart rate ${sig.value} bpm`;
     out.rhr = sig;
   }
-  // Wrist temperature at night: S.health nightly summary (js/health.js, read only while cycle tracking is on), or passed in.
+  // Wrist temperature at night: S.health nightly summary (js/health.js, read for everyone who allows it), or passed in.
   const temp = opts.wristTemp || h.nightly?.skin_temp;
   if (temp?.[last]) {
     const s = series(temp, from, last), base = baselineOf(s.filter(([k]) => k < last).map(([, v]) => +v.value), MIN_BASE.health);

@@ -18,9 +18,6 @@ export async function refreshHealth(force = false) {
   if (!ctx || !canReadHealth() || busy) return;
   const h = H(); if (!force && h.at && Date.now() - h.at < 15 * 60e3) return;
   const types = typesFor(platform()).filter(t => platform() === 'android' ? true : h.asked[t]);
-  // Wrist temperature only while cycle tracking is on (Info.plist promises that); Apple's own sheet for it is shown
-  // by the cycle and hormones screens. If it wasn't allowed, Health just returns nothing.
-  if (types.length && ctx.cycleOn?.() && TYPES.skin_temp.platforms.includes(platform())) types.push('skin_temp');
   const outside = platform() === 'ios' && OUTSIDE_TYPES.every(t => h.asked[t]);
   if (!types.length && !outside && !h.weight?.on) { queueFoodSync(0); return; } // nothing asked for yet: wait for the person to press Connect
   busy = true;
@@ -53,11 +50,10 @@ export function healthCardHTML(S, now = Date.now()) {
     const st = typeStatus(t, { p, asked: h.asked || {}, granted: h.granted, health: h.data || {}, today }), help = statusHelp(t, st, p);
     return `<div class="hrow" data-htype="${t}"><div><b>${esc(TYPES[t].label)}</b>${help ? `<span class="muted small" style="display:block">${esc(help)}</span>` : ''}</div><span class="chip hstatus ${st}" data-status="${st}">${STATUS_LABEL[st]}</span></div>`;
   }).join('');
-  const temp = `<div class="hrow" data-htype="skin_temp"><div><b>${esc(TYPES.skin_temp.label)}</b><span class="muted small" style="display:block">Read only on the cycle page, and used only by its research switch. It never changes period dates.</span></div></div>`;
-  const what = '<p class="muted small" style="margin:0">Resting heart rate and HRV are compared with your own normal (after 14 nights). If they are clearly off, Today says "go lighter" and tells you why. Sleep fills in your hours if you didn\'t type them. Breathing rate is shown only.</p>';
+  const what = '<p class="muted small" style="margin:0">Resting heart rate and HRV are compared with your own normal (after 14 nights). If they are clearly off, Today says "go lighter" and tells you why. Sleep fills in your hours if you didn\'t type them. If your wrist temperature at night and your resting heart rate are both clearly above your normal, Today suggests a rest day, as you may be getting ill. Breathing rate is shown only.</p>';
   const btns = p ? `<div class="btn-row"><button type="button" class="ghost" id="healthConnect">${Object.keys(h.asked || {}).length || h.granted?.length ? 'Choose what to share' : `Connect ${storeName(p)}`}</button><button type="button" class="ghost" id="healthSync">Read again</button></div>` : '';
   const err = h.status && h.status !== 'ok' ? `<p class="muted small" style="margin:0" id="healthErr">${esc(h.status === 'unavailable' ? (p === 'android' ? 'This phone needs the Health Connect app from the Play Store.' : 'Apple Health isn\'t available on this device.') : 'Couldn\'t read just now. It tries again next time you open the app.')}</p>` : '';
-  return head + `<div class="stack" style="gap:8px">${rows}${temp}</div>` + what + btns + err + syncHTML(S);
+  return head + `<div class="stack" style="gap:8px">${rows}</div>` + what + btns + err + syncHTML(S);
 }
 
 /**

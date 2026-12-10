@@ -122,6 +122,22 @@ const decide = async (s, o = {}) => BT.decideToday(s, { now: NOW, ...(await inpu
   ok('temperature +0.8 °C and resting heart rate up → illness rule', d.fired.includes('safety.illness'), { fired: d.fired, t: d.signals.wristTemp, r: d.signals.rhr });
 }
 
+/* ---------- Illness check for everyone (QK, 2026-12-10: "Yes, everyone") ---------- */
+{
+  BS.setProviders({ getBloodsSignals: null, getCycleSignals: null }); // no cycle tracking at all
+  const man = ({ temp = 34.8, rhr = 63, meds } = {}) => {
+    const P = { profile: { sex: 'male', age: 34, goal: 'muscle', ...(meds ? { health: meds } : {}) }, sessions: [], loads: [], readiness: [], moodLog: [], health: health({ temp, rhr }) };
+    return P;
+  };
+  const d = await decide(man());
+  ok('man, no cycle tracking: temperature + resting heart rate up → illness rule', d.fired.includes('safety.illness') && !d.signals.cycle, d.fired);
+  ok('…and today becomes a rest day', d.changes.some(c => c.rule === 'safety.illness' && c.setting === 'intensity' && c.value === 'rest'), d.changes);
+  ok('temperature up alone → no illness rule', !(await decide(man({ rhr: 55 }))).fired.includes('safety.illness'));
+  ok('resting heart rate up alone → no illness rule', !(await decide(man({ temp: 34.0 }))).fired.includes('safety.illness'));
+  const bb = await decide(man({ meds: { betaBlockers: true } }));
+  ok('beta-blockers: heart-rate part not used, so no illness rule', !bb.fired.includes('safety.illness') && !bb.signals.rhr && bb.explain.ignored.some(i => /heart rate/.test(i.why)), { fired: bb.fired, ignored: bb.explain.ignored });
+}
+
 /* ---------- Providers missing → those rules simply don't fire ---------- */
 {
   BS.setProviders({ getBloodsSignals: null, getCycleSignals: null });

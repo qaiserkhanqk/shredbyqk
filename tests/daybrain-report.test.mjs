@@ -90,5 +90,32 @@ function person({ goal = 'muscle', age = 30, food = false, weights = false } = {
   ok('team view by another metric', teamRows(profiles, 'mind').map(x => x.id).join() === 'b');
 }
 
+/* ---- "Strongest month yet" only when it really is the best month by sessions (QK, 2026-12-10) ---- */
+{
+  const S = person(); // November 15 days, October 10
+  ok('beats every earlier month → Strongest month yet', BR.bestMonth(S, '2026-11') === true && /^Strongest month yet:/.test(BR.buildReport(S, { now: NOW }).summary.line), BR.buildReport(S, { now: NOW }).summary.line);
+  const sep = i => Date.parse('2026-09-01T10:00:00') + i * DAY;
+  const S2 = person(); for (let i = 0; i < 20; i++) S2.sessions.push({ at: sep(i), ex: 'squat', kg: 80, reps: 5 }); // September had 20
+  const line2 = BR.buildReport(S2, { now: NOW }).summary.line;
+  ok('beats last month but not September → no "Strongest month yet"', BR.bestMonth(S2, '2026-11') === false && !/Strongest/.test(line2) && /^(A good month|Another month in the bank):/.test(line2), line2);
+  const S3 = person(); S3.life = { months: { '2026-06': { days: 18 } } };
+  ok('lifetime month totals count too', BR.bestMonth(S3, '2026-11') === false && !/Strongest/.test(BR.buildReport(S3, { now: NOW }).summary.line));
+  const S4 = person(); S4.sessions = S4.sessions.filter(x => x.at >= nov(0));
+  ok('first month ever (nothing to beat) → not "Strongest month yet"', BR.bestMonth(S4, '2026-11') === false && !/Strongest/.test(BR.buildReport(S4, { now: NOW }).summary.line));
+  const S5 = person(); S5.sessions = S5.sessions.filter(x => x.at < nov(0) || x.at < nov(19)); // November 10 = October 10
+  ok('a tie is not "strongest"', BR.bestMonth(S5, '2026-11') === false);
+}
+
+/* ---- Singular units: "+1 week", "1 day" ---- */
+{
+  ok('unitFor: 1 → singular, other numbers plural', BR.unitFor(1, ' weeks') === ' week' && BR.unitFor(-1, ' days') === ' day' && BR.unitFor(2, ' weeks') === ' weeks' && BR.unitFor(0, ' weeks') === ' weeks' && BR.unitFor(1, ' kg') === ' kg');
+  // Longest weekly streak: November 2 weeks running, October 1 week → "+1 week", never "+1 weeks".
+  const S = { profile: { goal: 'muscle', age: 30, weeklyGoal: 4, sex: 'male' }, sessions: [nov(2), nov(9), oct(2)].map(at => ({ at, ex: 'squat', kg: 90, reps: 5 })) };
+  const r = BR.buildReport(S, { now: NOW }), streak = r.features.find(f => f.id === 'training')?.metrics.find(m => m.label === 'Longest weekly streak');
+  ok('streak change reads "+1 week"', streak?.change === '+1 week' && streak.text === '2 weeks', streak);
+  const all = JSON.stringify(r);
+  ok('no "1 weeks" / "1 days" anywhere in the report', !/\b1 (weeks|days|sessions)\b/.test(all), all.match(/.{20}\b1 (weeks|days|sessions)\b.{10}/)?.[0]);
+}
+
 console.log(`daybrain-report: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

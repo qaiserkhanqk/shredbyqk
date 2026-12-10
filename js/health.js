@@ -30,10 +30,11 @@ export const TYPES = Object.freeze({
   hrv_rmssd: { label: 'HRV (RMSSD)', unit: 'ms', min: 1, max: 300, platforms: ['android'] },
   breathing_rate: { label: 'Breathing rate during sleep', unit: 'brpm', min: 4, max: 40, platforms: ['ios', 'android'] },
   sleep: { label: 'Sleep', unit: 'min', platforms: ['ios', 'android'] },
-  skin_temp: { label: 'Wrist temperature at night', unit: 'degC', min: METRICS.skin_temp.min, max: METRICS.skin_temp.max, platforms: ['ios', 'android'], cycleOnly: true },
+  skin_temp: { label: 'Wrist temperature at night', unit: 'degC', min: METRICS.skin_temp.min, max: METRICS.skin_temp.max, platforms: ['ios', 'android'] },
 });
-/** Types the Today screen reads (skin temperature is asked for only from the cycle page). */
-export const TODAY_TYPES = ['resting_hr', 'hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'sleep'];
+/** Types the Today screen reads. Wrist temperature (QK, 2026-12-10: "Yes, everyone") is read for everyone who allows it:
+ *  the daily brain's illness check needs it with resting heart rate; the cycle page also uses it for women who track. */
+export const TODAY_TYPES = ['resting_hr', 'hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'sleep', 'skin_temp'];
 export const PARAMS = Object.freeze({
   baselineDays: 28, minBaseline: 14,         // 14 nights or days before anything changes
   recentNights: 7, minRecent: 4,             // HRV: the last 7 nights' average, needs 4 of them
@@ -153,7 +154,7 @@ export function summariseHealth(samples) {
   pick(res.daily.resting_hr, group(samples.filter(x => x.type === 'resting_hr'), x => localKey(x.start, x.tzOffsetMin)));
   for (const t of ['hrv_sdnn', 'hrv_rmssd', 'breathing_rate'])
     pick(res.nightly[t], group(samples.filter(x => x.type === t), x => main.find(s => x.start >= s.start && x.start <= s.end)?.night || null));
-  // Wrist temperature at night (read only while cycle tracking is on): the watch writes one value per sleep. It goes to
+  // Wrist temperature at night: the watch writes one value per sleep. It goes to
   // the sleep it falls in, else to the evening before (same as js/hormones.js), so the daily brain's illness rule
   // (temperature up AND resting heart rate up) can compare it with this person's own normal.
   pick(res.nightly.skin_temp, group(samples.filter(x => x.type === 'skin_temp'), x => main.find(s => x.start >= s.start && x.start <= s.end)?.night || localKey(x.start - 12 * 3600e3, x.tzOffsetMin)));

@@ -31,14 +31,29 @@ export function isReportDay(S, now = Date.now()) {
 }
 
 /** A metric with its change vs last month. better: 'up' | 'down' | null (null = no good or bad direction). */
+/** ' weeks' after 1 (or -1) reads ' week': '+1 week', '1 day', '1 session'. Other units are left as they are. */
+const SINGULAR = { ' weeks': ' week', ' days': ' day', ' sessions': ' session', ' runs': ' run', ' nights': ' night', ' hairs': ' hair' };
+export const unitFor = (n, unit) => (Math.abs(+n) === 1 && SINGULAR[unit] ? SINGULAR[unit] : unit);
 function metric(label, v, p, { unit = '', better = 'up', fmt = x => x, round = 0 } = {}) {
   if (v == null) return null;
   const k = 10 ** round, delta = p == null ? null : Math.round((v - p) * k) / k;
   const arrow = delta == null || delta === 0 ? '→' : delta > 0 ? '↑' : '↓';
   const good = delta == null || !better || delta === 0 ? null : (delta > 0) === (better === 'up');
-  return { label, value: v, prev: p ?? null, delta, unit, arrow, good, text: `${fmt(v)}${unit}`, change: delta == null ? 'new' : `${delta > 0 ? '+' : ''}${fmt(delta)}${unit}` };
+  return { label, value: v, prev: p ?? null, delta, unit, arrow, good, text: `${fmt(v)}${unitFor(v, unit)}`, change: delta == null ? 'new' : `${delta > 0 ? '+' : ''}${fmt(delta)}${unitFor(delta, unit)}` };
 }
 const keepReal = ms => ms.filter(Boolean);
+/**
+ * "Strongest month yet" only when it really is: more sessions completed than EVERY earlier month the app knows about
+ * (logged sessions, plus the lifetime month totals in S.life.months), and at least one earlier month to beat.
+ */
+export function bestMonth(S, mk, tr = training(S, mk)) {
+  if (!tr?.sessions) return false;
+  const earlier = new Map();
+  for (const s of S.sessions || []) { if (s.demo) continue; const m = monthKey(s.at); if (m < mk) earlier.set(m, null); }
+  for (const m of earlier.keys()) earlier.set(m, training(S, m)?.sessions || 0);
+  for (const [m, v] of Object.entries(S.life?.months || {})) if (m < mk) earlier.set(m, Math.max(earlier.get(m) || 0, v?.days || 0));
+  return earlier.size > 0 && tr.sessions > Math.max(...earlier.values());
+}
 
 /* ---------- Per-feature numbers for one month (null when the feature wasn't used) ---------- */
 function training(S, mk) {
@@ -190,10 +205,10 @@ export function buildReport(S, opts = {}) {
   const lastLab = (S.lab || []).map(l => l.at || 0).sort().pop(); if (S.lab?.length && now - lastLab > 42 * DAY) coming.push('Time for your next Performance Lab test');
   // The month in one line.
   const bits = [];
-  if (tr) bits.push(tr.planned ? `${tr.sessions} of ${tr.planned} sessions` : `${tr.sessions} sessions`);
+  if (tr) bits.push(tr.planned ? `${tr.sessions} of ${tr.planned} sessions` : `${tr.sessions}${unitFor(tr.sessions, ' sessions')}`);
   const sl = F.recovery?.metrics.find(m => m.label === 'Average sleep'); if (sl?.delta) bits.push(`sleep ${sl.delta > 0 ? 'up' : 'down'} ${Math.round(Math.abs(sl.delta) * 60)} min`);
   if (!bits.length && features.length) bits.push(features[0].headline.label.toLowerCase() + ' ' + features[0].headline.text);
-  const prevTr = training(S, pm), best = tr && prevTr && tr.sessions > prevTr.sessions && tr.sessions >= Math.max(...(Object.values(S.life?.months || {}).map(m => m.days || 0)), 0);
+  const best = bestMonth(S, mk, tr);
   const line = !features.length ? null : `${best ? 'Strongest month yet' : improved.length ? 'A good month' : 'Another month in the bank'}: ${bits.join(', ')}.`;
   const coachLine = S.dayBrain?.coach?.reportLine?.[mk] || opts.coachLine || null;
   const summary = { line, improved, wins: wins.slice(0, 3), next: next.slice(0, 2), coming: coming.slice(0, 2), coachLine };
