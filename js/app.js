@@ -117,6 +117,7 @@ import { initVitals, renderVitals, morningHrv, hrvDueThisMorning } from './vital
 import { initFitAge, renderFitAge } from './fitage-ui.js';
 import { initBoard, renderBoard, renderBoardCard } from './board-ui.js';
 import { initHabits } from './habits-ui.js';
+import { initUxFold } from './ux-fold.js'; // clean-and-easy pass: Home shows less, the rest under "More for today"
 import { initDone, showDone, updateBurn } from './done-ui.js';
 import * as walkMod from './walk-rewards.js';
 import { initReport, renderReport, weeklyTick } from './report-ui.js';
@@ -232,6 +233,7 @@ initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id),
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
 initHabits({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud }); // habits QK assigned, on Home (js/habits-ui.js)
+initUxFold();
 initAssign({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, start: id => startAssigned(id) }); // "QK set your programme", on Home (js/assign-ui.js)
 initDone({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), lib: LIB, unit: () => unit(), toUnit: prog.toUnit,
   rewardsLine: () => { const p = rewards.progress(rewards.lifetimeClean(S.sessions, isHoldId)); return p.next ? `${p.left} clean reps to ${p.next.name}` : null; },
@@ -5249,9 +5251,11 @@ function renderNext(level) {
   // Home's Start button (A-to-Z #1): the same action as Training's main button, on days with a session or one to resume.
   const hs = $('#hwStart');
   if (hs) {
-    hs.hidden = !['workout', 'continue'].includes(step.kind);
-    hs.textContent = step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
-    hs.onclick = () => { tab('train'); go[step.kind](); };
+    // Rest or recovery day (clean pass 2026-12-11): Home still has one filled action, the existing "Calm now".
+    const rest = step.kind === 'restTrain';
+    hs.hidden = !['workout', 'continue'].includes(step.kind) && !rest;
+    hs.textContent = rest ? (step.secondary || 'Calm now') : step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
+    hs.onclick = rest ? () => { tab('calm'); startCalmNow(); } : () => { tab('train'); go[step.kind](); };
   }
   $('#nextAlt').onclick = step.kind === 'continue' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
 }
