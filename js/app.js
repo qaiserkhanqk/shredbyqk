@@ -194,6 +194,7 @@ const hairMod = () => (hairUI ||= import('./hair-ui.js').then(m => { m.initHair(
 import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
+import { formScore, repsLine } from './formscore.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -795,11 +796,9 @@ function nudgeLine() {
   return `It's been ${since} days. No guilt, just restart. One short session today and we're back.`;
 }
 
-function formScoreOf(list) {
-  list = list.filter(s => !s.guided && !s.edited && !s.manual); // no camera form data for hand-corrected or hand-logged sets
-  const r = list.reduce((a, s) => a + s.reps, 0), g = list.reduce((a, s) => a + s.good, 0);
-  return r ? Math.round(g / r * 100) : null;
-}
+// Only sets the camera judged, with both counts (js/formscore.js): demo, imported or old sets without a clean count
+// used to give "NaN%".
+function formScoreOf(list) { return formScore(list); }
 
 function setRing(id, frac) {
   const c = $(id), L = 2 * Math.PI * c.r.baseVal.value;
@@ -887,7 +886,7 @@ function renderToday() {
   }
 
   const items = [
-    ...S.sessions.map(s => ({ at: s.at, icon: 'good', t: s.manual ? `${esc(s.name)}: ${s.kg ? prog.fmtW(s.kg, unit()) + ' × ' : ''}${s.reps} reps, ${feelWord(s.rir) || 'logged'}` : `${esc(s.name)}: ${s.reps} reps, ${s.good} clean` })),
+    ...S.sessions.map(s => ({ at: s.at, icon: 'good', t: s.manual ? `${esc(s.name)}: ${s.kg ? prog.fmtW(s.kg, unit()) + ' × ' : ''}${s.reps} reps, ${feelWord(s.rir) || 'logged'}` : `${esc(s.name)}: ${repsLine(s)}` })),
     ...S.checkins.map(c => ({ at: c.at, icon: 'good', t: 'Trained (logged without camera)' })),
     ...S.scans.map(c => ({ at: c.at, icon: 'z1', t: c.bf ? `Body fat ${c.bf.toFixed(1)}%` : 'Posture scan' })),
     ...S.gaits.map(g => ({ at: g.at, icon: 'z1', t: `Gait check: ${Math.round(g.cadence)} steps/min` })),

@@ -129,6 +129,7 @@ const SHELL = [
   'js/foodweek.js',
   'js/foodquick.js',
   'js/foodrank.js',
+  'js/formscore.js',
   'js/foods-indb.js',
   'js/foodsync.js',
   'js/foodtext.js',
