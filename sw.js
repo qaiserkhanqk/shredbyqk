@@ -225,6 +225,8 @@ const SHELL = [
   'js/rehab.js',
   'js/outcomes.js',
   'js/rehab-remind.js',
+  'js/rehab-range.js',
+  'js/rehab-flow.js',
   'js/safety.js',
   'js/localnotify.js',
   'js/reminders.js',

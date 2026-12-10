@@ -206,12 +206,12 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#safetyGo');
   check('rehab: safety screen requires every answer', /answer every/.test(await p.textContent('#safetyMsg')));
   await answerAll(); await p.click('#safetyGo');
-  check('rehab: assessment step follows the safety check', /Step 2 of 3/.test(await p.textContent('#rsheetBody')));
+  check('rehab: assessment step follows the safety check (4 steps: the range test comes before the plan)', /Step 2 of 4/.test(await p.textContent('#rsheetBody')));
   await p.evaluate(() => document.querySelectorAll('#rsheetBody details.fold').forEach(d => d.open = true)); // activities sit in "Sharpen your plan"
   await p.fill('#act0', 'Walking downstairs');
   await p.click('#aSettle [data-v=nextDay]'); await p.click('#seePlan');
   const planText = await p.textContent('#rsheetBody');
-  check('rehab: plan shows a gentle start for pain lasting to the next day', /Step 3 of 3/.test(planText) && /Gentle start/.test(planText) && /2\/10/.test(planText), planText.slice(0, 200));
+  check('rehab: plan shows a gentle start for pain lasting to the next day', /Step 3 of 4/.test(planText) && /Start the tests/.test(planText) && /Gentle start/.test(planText) && /2\/10/.test(planText), planText.slice(0, 200));
   check('rehab: plan never promises a cure and says no clinician checked it', !/cure|guarantee/i.test(planText) && /no clinician has checked it/.test(planText));
   await p.click('#startPlan');
   check('rehab: programme starts at phase 1 with exercises', /phase 1 of 3/i.test(await p.textContent('#rehabActive')) && (await p.$$('#rehabActive [data-train]')).length >= 4);
@@ -312,6 +312,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await answerAll(0); await p.click('#safetyGo');
   const alertText = await p.textContent('#rsheetBody');
   check('rehab: cauda equina red flag → emergency advice with the local number', /Get emergency help now/.test(alertText) && /998|999|911/.test(alertText));
+  check('rehab: a warning sign can be acknowledged to continue (QK, 2026-12-10 #3), with a tick for an emergency', await p.isVisible('#flagContinue') && await p.isDisabled('#flagContinue'));
   await p.click('#stopOk');
 
   // 7. Readiness, load and Studio
