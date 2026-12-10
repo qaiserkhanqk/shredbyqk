@@ -1,7 +1,7 @@
 // Body check: heart rate and HRV from a fingertip on the phone camera, and a 3-minute alertness test.
 // Everything stays on the phone. Maths lives in hr.js (unit tested); this file is the camera, timing and screens.
 import { col } from './theme.js';
-import { fingerOn, fingerCheck, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from './hr.js';
+import { fingerOn, fingerCheck, placementScore, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from './hr.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -67,12 +67,15 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     $('#mTitle').textContent = title || (mode === 'hrv2' ? 'HRV · 2 minutes' : mode === 'hrv' ? 'HRV · 1 minute' : 'Heart rate · 30 seconds');
     $('#mResult').hidden = true; $('#mLive').hidden = false; $('#mRetry').hidden = true; $('#mQuality').textContent = ''; $('#mQuality').className = 'm-quality';
     const howLong = mode === 'hrv2' ? 'about 2 minutes' : mode === 'hrv' ? 'about a minute' : 'about 30 seconds';
-    $('#mTip').textContent = `Cover the back camera and the flash lightly with your fingertip and keep still for ${howLong}.`
+    $('#mTip').textContent = `Rest your fingertip over the flash and the lens beside it, and keep still for ${howLong}.`
       + (hrv ? ' Sit, rest your hand on a table and breathe normally. Best done each morning before coffee.' : ' Rest your hand on a table.');
     // Live "finger detected" state and signal-quality bar, shown the whole time the camera is on.
     const qbar = (score, level) => { const b = $('#mQBar'); if (!b) return; b.style.setProperty('--q', `${Math.round(Math.max(0, Math.min(1, score)) * 100)}%`); b.className = 'm-qbar ' + (level || ''); };
     const fingerChip = on => { const c = $('#mFinger'); if (!c) return; c.textContent = on ? 'Finger detected' : 'No finger on the camera'; c.className = 'm-finger-chip' + (on ? ' on' : ''); };
     qbar(0); fingerChip(false);
+    // Before measuring, the bar shows how well the fingertip sits over the lens the app uses (it fills as the finger
+    // reaches the right lens and the flash), so the right spot can be found by feel on any iPhone's lens layout.
+    const placeBar = v => { qbar(v, v >= 0.7 ? 'good' : 'finding'); const h = $('#mPlace'); if (h) h.textContent = v >= 0.7 ? 'Right spot. Hold still.' : v >= 0.3 ? 'Nearly there: move your fingertip a little towards the flash.' : 'Slide your fingertip slowly over the lenses and the flash until this bar fills.'; };
     setProg(0); ov.hidden = false;
     // The placement guide shows until the fingertip is found, and again if it comes off; the ring shows while measuring.
     const guide = on => { $('#mGuide').hidden = !on; $('#mRing').hidden = on; $('#mWave').hidden = on; };
@@ -80,7 +83,12 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     guide(true); found(false);
     // A short log of what the camera saw, kept on the phone so a failed reading can be looked at afterwards.
     const log = [], note = (pn, what, rgb) => { log.push({ s: Math.round((pn - firstAt) / 100) / 10, what, ...(rgb && { r: Math.round(rgb.r), g: Math.round(rgb.g), b: Math.round(rgb.b) }), locked }); if (log.length > 600) log.shift(); };
-    const keepLog = how => { try { localStorage.setItem('pulseLog', JSON.stringify({ at: new Date().toISOString(), mode, fps, torch, native: !!nat, cam: natInfo, how, log })); } catch {} };
+    const keepLog = how => { try {
+      // The last 5 attempts stay on the phone (one was not enough to see why readings kept failing).
+      const entry = { at: new Date().toISOString(), mode, fps, torch, native: !!nat, cam: natInfo, how, log };
+      let all = []; try { all = JSON.parse(localStorage.getItem('pulseLogs') || '[]'); } catch {}
+      localStorage.setItem('pulseLogs', JSON.stringify([...all, entry].slice(-5))); localStorage.setItem('pulseLog', JSON.stringify(entry));
+    } catch {} };
     const stopAll = () => { cancelAnimationFrame(raf); cancelAnimationFrame(waveRaf); clearTimeout(noSignal); stream?.getTracks().forEach(t => t.stop()); stopNative?.(); };
     const finish = r => {
       if (done) return; done = true; stopAll();
@@ -100,7 +108,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     // Hand over to tap-along: stop the camera without ending the measurement, then return the tap result instead.
     $('#mTap').onclick = () => { if (mode !== 'hr' || done) return; done = true; stopAll(); ov.hidden = true; tapPulse().then(resolve); };
     $('#mTap').textContent = mode === 'hr' ? 'Can\'t get a reading? Tap along with your pulse instead' : '';
-    $('#mStatus').textContent = 'Cover the back camera and the flash with your fingertip. Rest it lightly.';
+    $('#mStatus').textContent = 'Cover the flash and the lens beside it with your fingertip. Rest it lightly.';
 
     let frames = 0, firstAt = performance.now(), locked = false, lastQ = 0, lastSig = 0, lastLog = 0, fps = 0, natInfo = null;
     // The last second or so of frames (camera time), to tell "moving" from "too dark/bright" when no fingertip is seen.
@@ -118,7 +126,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
       frames++;
       const pn = performance.now();
       // At 240 fps (native app) updating the screen on every frame is wasted work: four times a second is plenty.
-      if (pn - lastSig > 250) { lastSig = pn; $('#mSignal').textContent = `Signal: red ${Math.round(rgb.r)} · green ${Math.round(rgb.g)} · blue ${Math.round(rgb.b)} · ${fps || Math.round(frames / Math.max(0.001, (pn - firstAt) / 1000))} fps`; }
+      if (pn - lastSig > 250) { lastSig = pn; if (!samples.length) placeBar(placementScore(rgb, { torch })); $('#mSignal').textContent = `Signal: red ${Math.round(rgb.r)} · green ${Math.round(rgb.g)} · blue ${Math.round(rgb.b)} · ${fps || Math.round(frames / Math.max(0.001, (pn - firstAt) / 1000))} fps`; }
       camStart ??= now;
       recent.push({ t: now, ...rgb }); while (recent.length > 2 && recent[0].t < now - 1.2) recent.shift();
       const on = wasOn = fingerOn(rgb, { torch, wasOn });

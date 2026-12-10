@@ -5875,8 +5875,10 @@ const wlLoggable = k => {
 };
 function wlPlan(k) {
   const cls = prog.liftClass(LIB[k]), r = cls ? rxFor(k) : null, sc = programScheme(k), bw = !cls ? personal.bwTarget(S.sessions, k, sc) : null;
-  // Bodyweight: last time's reps move the target up (personal.bwTarget), so it goes first; lifts keep the programme's.
-  return { sets: plannedSets(k), kg: cls ? (r?.kg ?? qlStartKg(k)) : null, reps: cls ? sc?.lo ?? r?.reps ?? 8 : bw?.reps ?? sc?.lo ?? 8, cls };
+  // Bodyweight: last time's reps move the target up (personal.bwTarget), so it goes first. Lifts: the app's target for
+  // today (r.reps, e.g. 9 after 8s last time) comes before the bottom of the range. Pre-filling the bottom meant a plain
+  // tap on ✓ logged the same reps every week, so double progression never reached the top and the weight never went up.
+  return { sets: plannedSets(k), kg: cls ? (r?.kg ?? qlStartKg(k)) : null, reps: cls ? r?.reps ?? sc?.lo ?? 8 : bw?.reps ?? sc?.lo ?? 8, cls };
 }
 const wlFirstTime = k => !!prog.liftClass(LIB[k]) && !S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && new Date(s.at).toDateString() !== todayKey());
 function openWorkLog(ids) {

@@ -110,7 +110,7 @@ function fakeNative() {
 
     await p.evaluate(() => { window.__pulse.locks = 0; });
     r = await run('uncovered', '#vHrv', 9000);
-    check('no fingertip: says to cover the back camera and the flash', !r.got && /back camera/i.test(r.status) && /flash/i.test(r.status), r.status);
+    check('no fingertip: says to cover the flash and the lens beside it', !r.got && /lens/i.test(r.status) && /flash/i.test(r.status), r.status);
     check('no fingertip: the chip says no finger', /No finger/.test(r.chip), r.chip);
     check('no fingertip: the placement guide is showing', r.guide && /Looking/.test(r.found), JSON.stringify({ guide: r.guide, found: r.found }));
     check('exposure is not frozen while no fingertip is on', r.st.locks === 0, `locks ${r.st.locks}`);

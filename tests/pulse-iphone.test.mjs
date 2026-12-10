@@ -73,9 +73,9 @@ check('a warm white wall without the flash is not a fingertip', !fingerOn({ r: 2
   check('finger sliding on and off: reason is "moving"', c.why === 'moving', JSON.stringify(c));
   check('moving: tells the person to keep still', /still/i.test(c.text), c.text);
 }
-check('reasons say what to do: dark → flash not reaching', /flash isn't reaching/.test(fingerCheck(frames(2, dark), true).text));
+check('reasons say what to do: dark → finger not over the flash and the lens the app uses', /isn't over the flash/.test(fingerCheck(frames(2, dark), true).text));
 check('reasons say what to do: bright → too bright, cover', /too bright/i.test(fingerCheck(frames(2, burnt), true).text) && /cover/i.test(fingerCheck(frames(2, burnt), true).text));
-check('reasons say what to do: room → cover the back camera and the flash', /back camera/.test(fingerCheck(frames(2, room), true).text) && /flash/.test(fingerCheck(frames(2, room), true).text));
+check('reasons say what to do: room → cover the back camera and the flash', /lens/.test(fingerCheck(frames(2, room), true).text) && /flash/.test(fingerCheck(frames(2, room), true).text));
 check('noFingerTip (one frame) still answers in the same words', /too bright/i.test(noFingerTip(burnt(), true)) && /lamp or window/.test(noFingerTip(dark(), false)));
 // Once on, a fingertip stays on through small changes (pressure, breathing), but not when the room shows through.
 check('hysteresis: a slightly paler fingertip stays "on" once found', !fingerOn({ r: 200, g: 165, b: 120 }) && fingerOn({ r: 200, g: 165, b: 120 }, { wasOn: true }));
@@ -99,5 +99,16 @@ check('hysteresis: the room is never "on"', !fingerOn(room(), { torch: true, was
 {
   const r = ppgBest(gate(frames(40, iphone12, { fps: 240 }), true, 30), ppgHeartRate);
   check('iPhone 12 at 240 fps: heart rate found', r.ok && Math.abs(r.bpm - 72) <= 2, JSON.stringify({ bpm: r.bpm, why: r.reason }));
+}
+// 6) Finding the right lens (QK's iPhone 12 Pro Max, 2026-12-10, phone log): the "find the spot" bar.
+{
+  const { placementScore } = await import('../js/hr.js');
+  const wrongLens = placementScore({ r: 41, g: 26, b: 13 }, { torch: true });   // dim red: finger on a lens away from the flash
+  const rightLens = placementScore({ r: 206, g: 150, b: 110 }, { torch: true }); // bright, clearly red
+  const uncovered = placementScore({ r: 120, g: 118, b: 115 }, { torch: true }); // room picture
+  const leak = placementScore({ r: 255, g: 240, b: 230 }, { torch: true });      // light round the finger
+  check('placement bar: low on the wrong lens (red 41)', wrongLens < 0.3, String(wrongLens));
+  check('placement bar: full on the right lens and flash', rightLens >= 0.7, String(rightLens));
+  check('placement bar: empty with the camera uncovered or light leaking', uncovered < 0.1 && leak < 0.3, `${uncovered} ${leak}`);
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASS'); process.exit(fails ? 1 : 0);

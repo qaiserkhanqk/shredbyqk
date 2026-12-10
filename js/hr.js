@@ -51,6 +51,18 @@ export function fingerOn({ r, g, b }, { torch = false, wasOn = false } = {}) {
   return (torch || wasOn) && r >= 200 && g <= (wasOn ? 0.95 : 0.92) * r && b <= 0.85 * r && r - b >= 40;
 }
 
+// How well the fingertip sits over the right lens, 0–1, for the live "find the spot" bar (QK's iPhone 12 Pro Max,
+// 2026-12-10: three lenses, didn't know which one; the phone's log showed red 41 of 255, i.e. the finger was on a lens
+// away from the flash). Only one lens is used. Over it, with the flash under the same fingertip, the picture is bright
+// and clearly red; over another lens it is dim red; with light getting round the finger it is pale or white.
+export function placementScore({ r, g, b }, { torch = false } = {}) {
+  if (!(r > 15)) return 0;
+  const clamp = x => Math.max(0, Math.min(1, x));
+  const redness = clamp((r / Math.max(1, g) - 1.05) / 0.35) * clamp((r - b) / 60);
+  const lit = torch ? (r < 150 ? clamp((r - 15) / 135) : r <= 248 ? 1 : 0.75) : clamp((r - 15) / 80);
+  return Math.round(redness * lit * 100) / 100;
+}
+
 // What one frame shows when it isn't a fingertip.
 function frameKind({ r, g, b }) {
   if (r < 20) return 'dark';
@@ -61,7 +73,7 @@ function frameKind({ r, g, b }) {
 // Is a fingertip on the camera over the last second or so of frames, and if not, why not and what to do.
 // why: 'finger' | 'dark' | 'bright' | 'moving' | 'ambient' (camera uncovered).
 export function fingerCheck(frames, torch) {
-  const cover = torch ? 'the back camera lens and the flash next to it' : 'the whole lens of the back camera';
+  const cover = torch ? 'the flash and the lens beside it' : 'the whole lens of the back camera';
   if (!frames.length) return { on: false, why: 'ambient', text: `Looking for your fingertip. Cover ${cover}.` };
   let was = false; const on = frames.map(f => (was = fingerOn(f, { torch, wasOn: was })));
   const share = on.filter(Boolean).length / frames.length;
@@ -71,7 +83,7 @@ export function fingerCheck(frames, torch) {
     return { on: false, why: 'moving', text: 'Your finger is moving. Rest your hand and the phone on a table, lay your fingertip lightly over the camera and keep still.' };
   const mid = { r: median(frames.map(f => f.r)), g: median(frames.map(f => f.g)), b: median(frames.map(f => f.b)) }, why = frameKind(mid);
   const text = {
-    dark: torch ? `Too dark: the flash isn't reaching your fingertip. Cover ${cover} with one fingertip.`
+    dark: torch ? 'Too dark: your finger is on a lens the app doesn\'t use, or isn\'t over the flash. Slide it slowly across the lenses until the bar fills and your fingertip glows red.'
       : 'Too dark. Face a bright lamp or window so light shines through your fingertip.',
     bright: `Too bright: light is getting round your fingertip. Cover ${cover} completely, rest your finger lightly (don't press hard) and hold still.`,
     ambient: `No fingertip found. Cover ${cover} with the pad of one finger.`,
