@@ -105,6 +105,10 @@ export function rankHits(query, hits = [], uses = {}) {
   const scored = hits.map((h, i) => {
     let m = matchTier(query, h.name, h.alias);
     if (!m.tier) m = { tier: 4, sub: 2, words: m.words }; // found by the place's name or the recipe's ingredients
+    // Chain items (js/nutrition.js search): the person's country's version of the item named goes first; other
+    // countries' versions go last in their tier.
+    if (h.first) m = { tier: 1, sub: -1, words: 0 };
+    if (h.later) m = { ...m, sub: m.sub + 3 };
     const drink = DRINK.test(norm(h.name)) && !DRINK.test(q) ? 2 : 0;
     const mine = h.kind === 'saved' ? 2 : uses[h.key] ? Math.min(3, 1.2 * Math.log2(1 + uses[h.key])) : 0;
     return { ...h, tier: m.tier, rank: m.sub + m.words + drink + kindCost(h.kind, m.tier) - mine, i };
