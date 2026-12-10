@@ -337,7 +337,7 @@ function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial')
 // Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
 const hubOf = id => ['train', 'hybrid', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
   : id === 'cycle' ? 'cycle' // its own tab for women who track periods (QK, 2026-12-06)
-  : ['longevity', 'fitage', 'vitals', 'skin', 'skincheck', 'hair', 'bloods'].includes(id) ? 'longevity'
+  : ['longevity', 'fitage', 'vitals', 'skin', 'skincheck', 'skinroutine', 'hair', 'bloods'].includes(id) ? 'longevity'
   : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
 // Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
 let cameFrom = null;
@@ -379,6 +379,7 @@ function tab(id) {
   if (id === 'bloods') longevityMod().then(m => m.renderBloods());
   if (id === 'progress') import('./picture-ui.js').then(m => m.renderSourcesSettings(S)).catch(e => console.warn('sources', e)); // Settings → Data sources
   if (id === 'skin') skinMod().then(m => m.renderSkin());
+  if (id === 'skinroutine') skinMod().then(() => import('./skinroutine-ui.js')).then(m => m.renderSkinRoutine()).catch(e => console.warn('skin routine', e));
   if (id !== 'skincheck') skinCheckLoaded?.leaveSkinCheck();
   if (id === 'skincheck') skinCheckMod().then(m => m.renderSkinCheck());
   if (id === 'hair') hairMod().then(m => m.renderHair());
@@ -5336,7 +5337,7 @@ function applyAbout() {
 }
 
 /* ---------- Boot ---------- */
-const skinOpts = () => ({ S, persist: () => persist(), toast: m => toast(m), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; if (c.city === 'My location' && c.here) return { name: c.here.near ? `near ${c.here.near}` : 'your location', lat: c.here.lat, lng: c.here.lng }; const x = prayer.city(c.city); return x ? { name: x.name, lat: x.lat, lng: x.lng } : null; } });
+const skinOpts = () => ({ S, N, persist: () => persist(), toast: m => toast(m), cycleTags: keys => cycleMod().then(c => c.cycleTagsFor(keys)), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; if (c.city === 'My location' && c.here) return { name: c.here.near ? `near ${c.here.near}` : 'your location', lat: c.here.lat, lng: c.here.lng }; const x = prayer.city(c.city); return x ? { name: x.name, lat: x.lat, lng: x.lng } : null; } });
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
 // Speed (2026-12-09): the restaurant lists (js/places-*.js) load on the first tap or key press, not at start-up.
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => loadPlaces().catch(() => {}), { once: true, capture: true });

@@ -4,6 +4,7 @@ import * as K from './skin.js';
 import * as Z from './skinzones.js';
 import * as C from './skincare.js';
 import * as BP from './beauty/profile.js';
+import * as RU from './skinroutine-ui.js'; // personal routine, tracker and weak-link loop (2026-12-10)
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -29,6 +30,7 @@ async function shrink(file) {
 
 export function initSkin(x) {
   X = x;
+  RU.initSkinRoutine(x);
   $('#skin').addEventListener('click', onClick);
   $('#skin').addEventListener('change', onChange);
 }
@@ -46,8 +48,8 @@ export async function renderSkin() {
 
   const steps = part => routine[part].map(step => `<label class="check"><input type="checkbox" data-skstep="${part}|${esc(step)}" ${today[part]?.includes(step) ? 'checked' : ''}> ${esc(step)}</label>`).join('');
   const streak = K.routineStreak(s.done, routine, now);
-  $('#skRoutine').innerHTML = `<div class="card-head"><b>Today's routine</b><span class="muted small">${streak ? `${streak} day${streak > 1 ? 's' : ''} in a row` : ''}</span></div>
-    <span class="eyebrow">Morning</span>${steps('am')}<span class="eyebrow">Evening</span>${steps('pm')}`;
+  $('#skRoutine').innerHTML = RU.skinCard() ?? `<div class="card-head"><b>Today's routine</b><span class="muted small">${streak ? `${streak} day${streak > 1 ? 's' : ''} in a row` : ''}</span></div>
+    <span class="eyebrow">Morning</span>${steps('am')}<span class="eyebrow">Evening</span>${steps('pm')}${RU.startHTML()}`;
 
   const tr = K.ratingTrend(s.ratings), due = K.ratingDue(s.ratings, now);
   const arrow = c => (c == null ? '' : c < 0 ? ' · better' : c > 0 ? ' · worse' : ' · same');
@@ -105,6 +107,7 @@ function renderPhotoCheck() {
 }
 
 function onClick(e) {
+  if (RU.onCardClick(e)) return renderSkin();
   const s = st(), r = e.target.closest('[data-skrate]');
   if (r) { const [id, v] = r.dataset.skrate.split('|'); (X.draft ||= {})[id] = +v; return renderSkin(); }
   if (e.target.closest('[data-sksave]')) {
