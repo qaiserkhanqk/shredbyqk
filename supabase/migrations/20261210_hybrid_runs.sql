@@ -8,7 +8,7 @@
 --   * Shared runs are visible to followers / the same club only; no public reads.
 --   * The community heatmap is an aggregate: a tile is returned only when 3 or more different people ran there.
 
-alter table public.profiles add column if not exists age int check (age between 5 and 120);
+alter table public.profiles add column if not exists age smallint check (age between 13 and 100); -- same definition as supabase/schema.sql
 
 create or replace function public.is_adult(uid uuid) returns boolean
 language sql stable security definer set search_path = public as $$
