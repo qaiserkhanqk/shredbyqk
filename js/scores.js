@@ -122,7 +122,7 @@ export function allScores(S, now = Date.now()) {
   const have = Object.entries({ nutrition, recovery, activity, workout }).filter(([, v]) => v.score != null);
   const healthVal = have.length >= 2 ? have.reduce((a, [k, v]) => a + W[k] * v.score, 0) / have.reduce((a, [k]) => a + W[k], 0) : null;
   const weakest = have.sort((a, b) => a[1].score - b[1].score)[0];
-  const health = out(healthVal, have.length >= 2 ? `From your ${have.map(([k]) => k).join(', ')} scores.` : 'Two of the scores below unlock your health score.',
+  const health = out(healthVal, have.length >= 2 ? `From your ${have.map(([k]) => k).join(', ')} scores.` : 'Two of the scores below give you a health score.',
     weakest ? weakest[1].fix : 'Log your meals and answer the morning card for a few days.', { weakest: weakest?.[0] || null });
   const fit = tested(S, now) || fitnessAge(fitnessInputs(S, now));
   return { health, nutrition, recovery, activity, workout, fitness: fit };

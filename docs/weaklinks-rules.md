@@ -4,7 +4,9 @@ Code: `js/weaklinks.js` (engine), `js/correctives-rules.js` (this table), `js/we
 `js/coach-correctives.js` (coach dashboard). Tests: `tests/weaklinks.test.mjs`, `tests/weaklinks-ui.cjs`.
 
 **Every rule and threshold below is [J] needs QK sign-off.** They are coaching judgement, not measured
-evidence. General population only; the sport-specific table is separate (perflab).
+evidence. General population only; the sport-specific table is separate (perflab). When a coach-approved Performance
+Lab programme covers the same fault, the weak link here stands down until that programme's retest (+14 days) [J]
+(docs/perflab-rules.md, "Same fault, one set of drills").
 
 ## How a pattern becomes a weak link
 

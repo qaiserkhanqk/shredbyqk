@@ -35,7 +35,7 @@ const MSG = {
   NO_CONSENT: 'Please agree to the terms first.', CATEGORY_OFF: 'Turn this category on in settings first.', FUTURE_DATE: 'That date is in the future.',
   END_BEFORE_START: 'The end can\'t be before the start.', OVERLAP: 'That overlaps a period you already logged. Edit that one instead.', INVALID_DATE: 'Choose a valid date.',
   NOT_VERIFIED: 'This device isn\'t available: its integration is not verified.', CRYPTO_UNAVAILABLE: 'This browser can\'t encrypt data, so cycle tracking is unavailable here.',
-  DECRYPT_FAILED: 'Your saved cycle data could not be unlocked on this device.', CORRUPT: 'Your saved cycle data is damaged.',
+  DECRYPT_FAILED: 'Your saved cycle data could not be opened on this device.', CORRUPT: 'Your saved cycle data is damaged.',
   CONFLICT: 'Another tab kept saving at the same moment, so this change was not saved. Please try again.', STORAGE_NOT_ATOMIC: 'This browser can\'t store cycle data safely.',
   LH_OFF: 'Turn on ovulation test logging in settings first.', LMP_BEFORE_LOGGED_PERIOD: 'You logged a period after that date. Check the first day of your last period, or correct your history first.', OUT_OF_RANGE: 'That date doesn\'t look right. Check it and try again.', INVALID_INPUT: 'Please fill in one of the dates.',
   STALE_SESSION: 'Your cycle data was changed or deleted in another tab. The screen has been refreshed; nothing was saved.', KEYSTORE_UNAVAILABLE: 'Secure storage is blocked in this browser (private mode?).',

@@ -49,7 +49,7 @@ export function bloodsForBrain(rows, sex) {
     if (!r?.id || !['optimal', 'borderline', 'out', 'urgent'].includes(band)) return null;
     const rule = RULES.find(x => x.markers.includes(r.id) && (!x.men || sex === 'male'));
     const doctorFlag = band === 'urgent' || (band === 'out' && !!r.side && (rule?.doctorOnly || []).includes(r.side));
-    return { id: r.id, label: r.name || r.id, band, dir: r.side || null, trend: r.trend || null, date: r.date || null, doctorFlag, stale: !!r.retestDue };
+    return { id: r.id, label: r.name || r.id, band, dir: r.side || null, trend: r.trend || null, date: r.date || null, doctorFlag, stale: !!r.retestDue, ...(r.previousBand ? { previousBand: HORMONE_BAND[r.previousBand] || r.previousBand } : {}) };
   }).filter(Boolean);
 }
 const OV_EVIDENCE = { strong: 'high', medium: 'moderate', weak: 'weak', none: 'none' };
@@ -164,12 +164,15 @@ function nutrition(S, today, out, now) {
   const burnKcal = (S.burns || []).filter(b => b.at > now - 7 * DAY).reduce((a, b) => a + (+b.kcal || 0), 0);
   const exKcal = burnKcal || trainMin * 6; // 6 kcal a minute when no watch burn exists [J]
   const exDay = exKcal / 7, bf = +p.bodyFat;
+  // Eating the app's own calorie target is never "low" [J] (sim100 B2): targets() already keeps planned energy
+  // availability at 30 or more on training days. Low means eating under 95% of the target (or no target known).
+  const atTarget = !!(t?.kcal && kcal >= 0.95 * t.kcal);
   if (bf > 3 && bf < 60 && w > 30) {
     const ffm = w * (1 - bf / 100), ea = Math.round((kcal - exDay) / ffm);
-    out.ea = { key: 'ea', area: 'nutrition', label: 'Energy available after training', value: ea, unit: 'kcal/kg FFM', at: today, source: 'your food and training log', say: `about ${ea} kcal per kg of lean mass left after training`, low: ea < 30 };
+    out.ea = { key: 'ea', area: 'nutrition', label: 'Energy available after training', value: ea, unit: 'kcal/kg FFM', at: today, source: 'your food and training log', say: `about ${ea} kcal per kg of lean mass left after training`, low: ea < 30 && !atTarget, atTarget };
   } else if (m?.bmr && trainMin > 0) {
     const left = Math.round(kcal - exDay);
-    out.ea = { key: 'ea', area: 'nutrition', label: 'Food left after training', value: left, unit: 'kcal', baseline: { mean: Math.round(m.bmr), target: true }, at: today, source: 'your food and training log', say: `about ${left.toLocaleString('en-GB')} kcal a day left after training, under your resting burn of ${Math.round(m.bmr).toLocaleString('en-GB')}`, low: left < m.bmr };
+    out.ea = { key: 'ea', area: 'nutrition', label: 'Food left after training', value: left, unit: 'kcal', baseline: { mean: Math.round(m.bmr), target: true }, at: today, source: 'your food and training log', say: `about ${left.toLocaleString('en-GB')} kcal a day left after training, under your resting burn of ${Math.round(m.bmr).toLocaleString('en-GB')}`, low: left < m.bmr && !atTarget, atTarget };
   }
   // Weight trend: only the number; the rules decide if it is ever mentioned (weight goals only).
   const ws = (S.food?.weights || []).filter(x => x.at > now - 28 * DAY && x.kg > 0).sort((a, b) => a.at - b.at);
@@ -248,7 +251,7 @@ function hair(S, today, out, now) {
 }
 function bloods(out, B, today) {
   for (const [id, m] of Object.entries(B || {})) {
-    out[`blood.${id}`] = { key: `blood.${id}`, area: 'bloods', label: m.label || id, value: m.band, unit: '', dir: m.dir || (m.low ? 'low' : m.high ? 'high' : null), trend: m.trend || null, doctorFlag: !!m.doctorFlag, at: m.date || today, source: 'your blood results', say: `${m.label || id} ${m.band === 'out' ? 'out of range' : m.band}${m.dir === 'low' || m.low ? ' (low)' : ''}` };
+    out[`blood.${id}`] = { key: `blood.${id}`, area: 'bloods', label: m.label || id, value: m.band, unit: '', dir: m.dir || (m.low ? 'low' : m.high ? 'high' : null), trend: m.trend || null, doctorFlag: !!m.doctorFlag, ...(m.stale ? { stale: true, retestDue: true } : {}), at: m.date || today, source: 'your blood results', say: `${m.label || id} ${m.band === 'out' ? 'out of range' : m.band}${m.dir === 'low' || m.low ? ' (low)' : ''}` };
   }
   const flagged = Object.values(B || {}).filter(m => m.doctorFlag), urgent = Object.values(B || {}).filter(m => m.band === 'urgent');
   const newest = xs => xs.map(m => m.date).filter(Boolean).sort().pop() || today;
@@ -337,7 +340,12 @@ export function gather(S, opts = {}) {
   // Freshness: wearable data that hasn't synced for 2+ days is ignored; old blood results can't change the plan.
   const hd = [...Object.keys(nights), ...Object.keys(S.health?.data?.daily?.resting_hr || {})].sort().pop();
   if (hd && hd <= addDays(today, -WEARABLE_STALE_DAYS)) { for (const k of SOURCES.health.keys) delete out[k]; if (out.sleep && out.sleep.source !== 'your check-in') delete out.sleep; ignored.push({ source: 'health', why: `Apple Health last synced ${hd}: older than ${WEARABLE_STALE_DAYS} days, so it isn't used today` }); }
-  for (const s of Object.values(out)) if (s.area === 'bloods' && s.at && s.at < addDays(today, -BLOODS_STALE_DAYS)) { s.stale = true; ignored.push({ key: s.key, why: `${s.label} is from ${s.at}: over 6 months old, shown but not used to change the plan` }); }
+  // Blood results are stale over 6 months old or once their retest date has passed, whichever comes first (sim100 B5).
+  for (const s of Object.values(out)) {
+    if (s.area !== 'bloods' || !s.at) continue;
+    if (s.at < addDays(today, -BLOODS_STALE_DAYS)) { s.stale = true; ignored.push({ key: s.key, why: `${s.label} is from ${s.at}: over 6 months old, shown but not used to change the plan` }); }
+    else if (s.retestDue) ignored.push({ key: s.key, why: `${s.label} from ${s.at} is due a retest: shown but not used to change the plan until a new result is in` });
+  }
   // Medicines that change heart rate: heart-rate and HRV rules are switched off for this person.
   const hrMeds = !!(health.betaBlockers || health.bpMeds);
   if (hrMeds) for (const k of ['hrv', 'rhr']) if (out[k]) { delete out[k]; ignored.push({ key: k, why: 'not used: you take medicine that changes heart rate' }); }

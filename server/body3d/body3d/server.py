@@ -2,7 +2,9 @@
 
   POST   /body3d/jobs?preset=squat&heightCm=178&massKg=75&pitchDeg=0&arm=R   body: the video (Content-Type video/*)
          -> 202 {"id", "status": "queued"}
-  GET    /body3d/jobs/<id>  -> {"id", "status": queued|running|done|failed, "progress", "result"?, "error"?}
+  GET    /body3d/jobs/<id>  -> {"id", "status": queued|running|done|failed, "progress", "result"?, "testId"?, "error"?}
+         With perfAthlete=<athlete id> and BODY3D_PERFLAB_WRITE=1 the result is saved for the club coach
+         (body3d/perflab.py) and only "testId" comes back: the athlete's phone never receives the full result.
   DELETE /body3d/jobs/<id>  -> forget the result now
   GET    /body3d/health     -> {"ok", "model", "queue"}
 
@@ -17,7 +19,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import auth
+from . import auth, perflab
 from .jobs import Busy, RateLimited
 
 log = logging.getLogger("body3d")
@@ -43,6 +45,7 @@ def parse_opts(query):
         "pitch_deg": _num(q, "pitchDeg", -45, 45, 0),
         "bowl_arm": "L" if q.get("arm", ["R"])[0] == "L" else "R",
         "segments": _segments(q),
+        "perf_athlete": perflab.athlete_id(q.get("perfAthlete", [""])[0]),
     }
 
 
@@ -162,8 +165,11 @@ def make_handler(cfg, store, model_name="sam3d", fetch_user=None):
                 os.remove(path)
                 self.close_connection = True
                 return self._send(400, {"error": "upload incomplete"})
+            opts = parse_opts(u.query)
+            if opts.get("perf_athlete") and not perflab.enabled(cfg):
+                opts["perf_athlete"] = None  # server writes are off: the app saves the test itself, as before
             try:
-                jid = store.submit(user, path, parse_opts(u.query))
+                jid = store.submit(user, path, opts)
             except (Busy, RateLimited):
                 os.remove(path)
                 return self._send(503, {"error": "busy"}, {"retry-after": "60"})

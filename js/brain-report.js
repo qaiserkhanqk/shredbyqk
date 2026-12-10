@@ -122,8 +122,12 @@ function cycleCard(S, mk, cyc) {
 }
 function bloodsCard(B, mk) {
   const ms = Object.values(B || {}); if (!ms.length) return null;
-  const n = b => ms.filter(m => m.band === b).length, due = ms.filter(m => m.retestDue && String(m.retestDue).slice(0, 7) <= mk).length;
-  return { inRange: n('optimal'), borderline: n('borderline'), out: n('out') + n('urgent'), improved: ms.filter(m => m.trend === 'improving' || m.trend === 'better').length || null, retests: due || null };
+  // The brain's bloods (js/brain-signals.js bloodsForBrain) say stale: true once a retest is due, and carry the band of
+  // the result before (sim100 B6). A marker "improved" when its band moved closer to optimal.
+  const n = b => ms.filter(m => m.band === b).length, due = ms.filter(m => m.stale || m.retestDue).length;
+  const RANKB = { optimal: 0, within: 0, borderline: 1, out: 2, outside: 2, urgent: 3 };
+  const improved = ms.filter(m => m.previousBand && RANKB[m.band] != null && RANKB[m.previousBand] != null && RANKB[m.band] < RANKB[m.previousBand]).length;
+  return { inRange: n('optimal'), borderline: n('borderline'), out: n('out') + n('urgent'), improved: improved || null, retests: due || null };
 }
 function skin(S, mk) {
   const done = Object.entries(S.skin?.done || {}).filter(([k]) => k.startsWith(mk)).map(([, v]) => v);
@@ -186,21 +190,22 @@ export function buildReport(S, opts = {}) {
   const improved = features.flatMap(f => f.metrics.filter(m => m.good === true).map(m => ({ f: f.title, m }))).slice(0, 3).map(({ m }) => `${m.label}: ${m.text}, ${m.change} on ${monthName(pm)}`);
   // Small wins: kept habits and streaks.
   const dim = daysIn(mk), wins = [];
-  const hb = F.habits?.raw; if (hb?.caffeine) wins.push(`Coffee before 1 p.m. on ${hb.caffeine} of ${dim} days`); if (hb?.light) wins.push(`Morning light on ${hb.light} days`);
+  const hb = F.habits?.raw; if (hb?.caffeine) wins.push(`Coffee before 1 p.m. on ${hb.caffeine} of ${dim} days`); if (hb?.light) wins.push(`Morning light on ${hb.light}${unitFor(hb.light, ' days')}`);
   if (F.training?.raw.streakWeeks >= 3) wins.push(`Trained every week for ${F.training.raw.streakWeeks} weeks running`);
   const pr = F.training?.metrics.find(m => m.pr); if (pr) wins.push(`New best: ${pr.label.replace('Best ', '')} ${pr.text}`);
-  if (F.mind?.raw.sessions >= 4) wins.push(`${F.mind.raw.sessions} Mind sessions`);
+  if (F.mind?.raw.sessions >= 4) wins.push(`${F.mind.raw.sessions} Mind sessions`); // always 4+, so plural
   // Work on next month: up to 2 levers, each with one action.
   const next = [], n = F.nutrition?.raw, tr = F.training?.raw, rc = F.recovery?.raw;
   if (n?.proteinHit != null && n.proteinHit < 70) next.push(`Protein hit on ${n.proteinHit}% of days → add a protein snack or shake on training days`);
   if (rc?.sleepH != null && rc.sleepH < 7) next.push(`Sleep averaged ${rc.sleepH} h → aim for bed 30 minutes earlier on weeknights`);
   if (tr?.planned && tr.sessions / tr.planned < 0.75) next.push(`${tr.sessions} of ${tr.planned} sessions → book your sessions into the calendar like meetings`);
   if (rc?.wakeSpread != null && rc.wakeSpread > 60) next.push(`Wake time varied by about ${rc.wakeSpread} minutes → keep the same wake time at weekends`);
-  if (n && n.days < dim / 3 && !ctx.minor) next.push(`Food logged on ${n.days} days → log just breakfast and lunch on weekdays`);
+  if (n && n.days < dim / 3 && !ctx.minor) next.push(`Food logged on ${n.days}${unitFor(n.days, ' days')} → log just breakfast and lunch on weekdays`);
   // Coming up.
   const coming = [], B = opts.bloods || {};
-  if (!Object.keys(B).length) coming.push('No blood results yet: upload your last test, or book one, to unlock blood-based tips');
-  else if (F.bloods?.raw.retests) coming.push(`${F.bloods.raw.retests} blood marker${F.bloods.raw.retests > 1 ? 's' : ''} due a retest`);
+  const dueB = Object.values(B).filter(m => m && (m.stale || m.retestDue));
+  if (!Object.keys(B).length) coming.push('No blood results yet: upload your last test, or book one, for tips based on your bloods');
+  else if (dueB.length) coming.push(`${dueB.length === 1 ? `${dueB[0].label || dueB[0].id}: due a retest` : `${dueB.length} blood markers due a retest`}`);
   if (S.weakLinks?.active && Object.values(S.weakLinks.active).some(a => a.due)) coming.push('A camera re-check of your weak spot is due');
   const lastLab = (S.lab || []).map(l => l.at || 0).sort().pop(); if (S.lab?.length && now - lastLab > 42 * DAY) coming.push('Time for your next Performance Lab test');
   // The month in one line.
@@ -214,16 +219,22 @@ export function buildReport(S, opts = {}) {
   const summary = { line, improved, wins: wins.slice(0, 3), next: next.slice(0, 2), coming: coming.slice(0, 2), coachLine };
   return { month: mk, title: `${monthName(mk)} ${mk.slice(0, 4)}`, summary, features: features.map(({ raw, ...f }) => f), lines: summaryLines(summary) };
 }
-/** The summary as text lines (about 12, never more than 14). */
+/** The summary as text lines: at most 12, and never a section header without at least one item under it (sim100 B9).
+ * When it would run over, the longest lists lose items first (improved and wins before next steps and coming up). */
+export const MAX_LINES = 12;
 export function summaryLines(s) {
   if (!s.line) return [];
-  const out = [s.line];
-  if (s.coachLine) out.push(`From your coach: ${s.coachLine}`);
-  if (s.improved.length) out.push('What improved', ...s.improved.map(x => `• ${x}`));
-  if (s.wins.length) out.push('Small wins', ...s.wins.map(x => `• ${x}`));
-  if (s.next.length) out.push('Work on next month', ...s.next.map(x => `• ${x}`));
-  if (s.coming.length) out.push('Coming up', ...s.coming.map(x => `• ${x}`));
-  return out.slice(0, 14);
+  const head = [s.line, ...(s.coachLine ? [`From your coach: ${s.coachLine}`] : [])];
+  const secs = [['What improved', [...(s.improved || [])]], ['Small wins', [...(s.wins || [])]], ['Work on next month', [...(s.next || [])]], ['Coming up', [...(s.coming || [])]]].filter(([, xs]) => xs.length);
+  const count = () => head.length + secs.reduce((a, [, xs]) => a + (xs.length ? 1 + xs.length : 0), 0);
+  while (count() > MAX_LINES) {
+    const big = [...secs].filter(([, xs]) => xs.length > 1).sort((a, b) => b[1].length - a[1].length)[0];
+    if (big) big[1].pop();
+    else { const i = secs.findIndex(([, xs]) => xs.length); if (i < 0) break; secs[i][1].length = 0; }
+  }
+  const out = [...head];
+  for (const [h, xs] of secs) if (xs.length) out.push(h, ...xs.map(x => `• ${x}`));
+  return out;
 }
 /** What the share image / PDF shows: the summary plus one headline line per feature. */
 export function shareLines(r) {

@@ -7,6 +7,7 @@
 import Foundation
 import Capacitor
 import AVFoundation
+import UIKit
 
 @objc(PulseCameraPlugin)
 public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutputSampleBufferDelegate {
@@ -17,8 +18,17 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "lock", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "unlock", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "torchLevel", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "torchLevel", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "keepAwake", returnType: CAPPluginReturnPromise)
     ]
+
+    /// { on: Bool }: keep the screen from locking during camera sessions (a set, a test, the one-minute body map).
+    /// The web Wake Lock isn't reliable in the app's web view, and iOS auto-lock (30 s on many phones) stopped the
+    /// camera mid-map (QK, 2026-12-10). Turned off again when the session ends.
+    @objc func keepAwake(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? true
+        DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = on; call.resolve(["on": on]) }
+    }
 
     private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "com.shredbyqk.pulsecamera")

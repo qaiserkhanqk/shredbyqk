@@ -117,6 +117,18 @@ export const RULES = [
   },
 ];
 
+/**
+ * Which everyday weak link (js/correctives-rules.js) each Performance Lab finding is the same fault as. While the
+ * coach's approved programme for that fault is running, the app's own correctives for it stand down, so one fault
+ * never gets two different sets of drills (js/weaklinks.js blocked(), reason 'perflab'). [J]
+ */
+export const WEAK_LINK = Object.freeze({
+  asymKnee: 'asymmetry', asymHip: 'asymmetry', kneeInL: 'kneeValgus', kneeInR: 'kneeValgus',
+  ankleL: 'ankleDF', ankleR: 'ankleDF', trunkLeanSquat: 'trunkLean', separationLow: 'thoracicRot',
+});
+/** Days after the coach's retest date that the coach's programme still owns those faults. */
+export const COVER_GRACE_DAYS = 14;
+
 /** True statements used to reach the minimum number of findings when few rules fire. No drills. [J] */
 export const GOOD_LINES = {
   noAsym: 'Your left and right sides moved about the same. Keep it that way.',

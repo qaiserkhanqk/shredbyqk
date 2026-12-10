@@ -131,7 +131,7 @@ export function bloodsHTML() {
 /* ---------- Supplements from your results (js/supplements.js fromBloods): food first, a dose only as a second step ---------- */
 let cycleStatus; // from getCycleSignals (encrypted store), loaded once, async
 export function suppContext(S) {
-  return { age: +S.profile?.age || null, flags: S.food?.supp?.flags || [], cycleStatus: cycleStatus || null, mine: S.food?.supp?.mine || [], coached: !!S.cloud?.coach };
+  return SUPP.contextOf(S, { cycleStatus }); // every declared medicine and condition (sim100 B3)
 }
 export function suppCards(S) { return SUPP.fromBloods(BP.getBloodsSignals(S), suppContext(S)); }
 const shortDate = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

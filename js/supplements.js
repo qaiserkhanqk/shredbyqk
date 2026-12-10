@@ -101,7 +101,7 @@ export function guide(c = {}) {
   // PMOS (previously called PCOS), as the client reported it.
   if (f.has('pmos')) {
     add('inositol', 'Myo-inositol', '2 g twice a day (4 g a day)', 'Morning and evening.',
-      'You told the app you have PMOS (previously called PCOS). The 2023 international PCOS guideline says inositol can be considered; it is well tolerated, and the evidence for cycles and insulin is limited.', 'limited', 'Tell the doctor who looks after your PMOS, especially if you are trying to conceive.');
+      'You told the app about PMOS (previously called PCOS). The 2023 international guideline says inositol can be considered; it is well tolerated, and the evidence for cycles and insulin is limited.', 'limited', 'Tell the doctor who looks after your PMOS, especially if you are trying to conceive.');
     items.push({ id: 'berberine', name: 'Berberine', dose: 'Only with your doctor: studies used 500 mg two or three times a day with meals', when: 'Ask first.',
       why: 'Small trials in PMOS (then called PCOS) show better insulin and cholesterol numbers. It acts like a medicine and interacts with others (including metformin).', evidence: EV.limited,
       caution: 'Ask your doctor before taking it. Never in pregnancy or while breastfeeding.', askFirst: true });
@@ -128,6 +128,7 @@ const KNOWN = [
   { id: 'creatine', re: /creatine/i, name: 'Creatine', unit: 'g', lo: 3, hi: 5, max: 10, used: '3–5 g a day', noExtra: true },
   { id: 'vitd', re: /vit(amin)?\.?\s*d\b|vit(amin)?\.?\s*d3|\bd3\b|cholecalciferol/i, name: 'Vitamin D3', unit: 'IU', lo: 1000, hi: 2000, max: 4000, used: '1,000–2,000 IU (25–50 µg) a day', maxWhy: '4,000 IU a day is the upper limit for adults set by health authorities. Stay under it unless your doctor tells you otherwise.' },
   { id: 'omega3', re: /omega|fish oil|algae oil|\bepa\b|\bdha\b|cod liver/i, name: 'Omega-3 (EPA + DHA)', unit: 'mg', lo: 500, hi: 1000, max: 2000, used: '500 mg to 1 g of EPA + DHA a day', overNote: 'In trials, omega-3 supplements were linked to more atrial fibrillation (an irregular heartbeat), and the risk was higher above 1 g a day.', maxWhy: 'Count only the EPA + DHA on the label, not the capsule weight: a 1,000 mg fish oil capsule often has about 300 mg.' },
+  { id: 'folate', re: /\bfol(ic acid|ic|ate|inic acid)\b|methyl-?folate|\b5-?mthf\b/i, name: 'Folic acid', unit: 'µg', lo: 400, hi: 400, max: 1000, used: '400 µg a day', maxWhy: '1,000 µg a day of folic acid from supplements and fortified foods is the adult upper limit (NIH ODS folate fact sheet; EFSA 2006). Stay under it unless your doctor tells you otherwise.' },
   { id: 'b12', re: /\bb[- ]?12\b|cobalamin/i, name: 'Vitamin B12', unit: 'µg', lo: 10, hi: 2000, max: 2000, used: 'at least 10 µg a day, or 2,000 µg once a week' },
   { id: 'protein', re: /whey|casein|protein|isolate/i, name: 'Protein powder', unit: 'g', lo: 20, hi: 40, max: 40, used: 'a 20–40 g serving' },
   { id: 'caffeine', re: /caffeine|coffee|espresso|pre-?workout/i, name: 'Caffeine', unit: 'mg', perKg: [3, 6], max: 200, used: '3 mg per kg of body weight, and up to 6 mg per kg in some studies', maxWhy: 'For most healthy adults, health authorities (EFSA) see no safety concern up to 200 mg at a time and 400 mg a day.' },
@@ -197,11 +198,14 @@ export const LIMITS = Object.freeze({
   vitd: { name: 'Vitamin D', unit: 'IU', max: 4000, why: 'for adults' },
   caffeine: { name: 'Caffeine', unit: 'mg', max: 400, why: 'for healthy adults (EFSA)' },
   omega3: { name: 'Omega-3 (EPA + DHA)', unit: 'mg', max: 2000, why: 'above this, trials saw more heart-rhythm problems (atrial fibrillation)' },
+  // Folic acid: the adult UL is 1,000 µg a day from supplements and fortified foods (NIH ODS folate fact sheet;
+  // IOM 1998; EFSA 2006). Food folate doesn't count towards it.
+  folate: { name: 'Folic acid', unit: 'µg', max: 1000, why: 'from supplements and fortified foods (NIH ODS, EFSA)' },
 });
 /** "Magnesium 100 mg, vitamin D3 1000 IU" (a multivitamin's label) → [{ key, amount }] for the nutrients with a limit. */
 export function contents(text = '') {
   return String(text).split(/[,;\n+]|\band\b/i).map(part => { const k = match(part); if (!k || !LIMITS[k.id]) return null;
-    const d = parseDose(part.replace(/\b(d3|d2|b12|omega-?3)\b/gi, ''), LIMITS[k.id].unit); return d ? { key: k.id, amount: d.amount } : null; }).filter(Boolean); // "D3" isn't 3 IU
+    const d = parseDose(part.replace(/\b(d3|d2|b12|omega-?3|5-?mthf)\b/gi, ''), LIMITS[k.id].unit); return d ? { key: k.id, amount: d.amount } : null; }).filter(Boolean); // "D3" isn't 3 IU
 }
 /**
  * What the list adds up to in a day, against the upper limits. mine: [{ name, dose, contains? }].
@@ -261,6 +265,9 @@ export function clashes(mine = [], ctx = {}) {
   // Vitamin D in more than one product, over the limit.
   const d = totals(mine).find(x => x.key === 'vitd');
   if (d?.over && d.sources.length > 1) add('vitd', 'warn', `Vitamin D from ${d.sources.join(' + ')} adds up to ${d.amount.toLocaleString('en')} IU a day, above the adult upper limit of ${LIMITS.vitd.max.toLocaleString('en')} IU (NIH ODS, EFSA). Drop one of them.`);
+  // Folic acid in more than one product, over the limit (one product over it gets the check's own "above" line).
+  const fo = totals(mine).find(x => x.key === 'folate');
+  if (fo?.over && fo.sources.length > 1) add('folate', 'warn', `Folic acid from ${fo.sources.join(' + ')} adds up to ${fo.amount.toLocaleString('en')} µg a day, above the adult upper limit of ${LIMITS.folate.max.toLocaleString('en')} µg (NIH ODS, EFSA). Drop one of them.`);
   const iron = mine.filter(m => has(m, EXTRA.iron)), calcium = mine.filter(m => has(m, EXTRA.calcium));
   if (iron.length && calcium.length) {
     const same = iron.some(i => calcium.some(c => i !== c && (i.time || 'x') === (c.time || 'y'))) || iron.some(i => calcium.includes(i));
@@ -336,11 +343,30 @@ const RED_LINE = {
 const lowOf = s => (['borderline', 'out'].includes(s.band) && s.side === 'low') || (s.band === 'outside' && s.side === 'below');
 const highOf = s => (['borderline', 'out'].includes(s.band) && s.side === 'high') || (s.band === 'outside' && s.side === 'above');
 const normalOf = s => ['optimal', 'within'].includes(s.band);
-/** Why this person gets food-only advice, as words for "Because of [X]…", or null. */
+/**
+ * Every medicine and condition the person has declared anywhere in the app, as supplement flags (sim100 B3, 2026-12-10):
+ *   Food → supplements settings (S.food.supp.flags), Today settings "Anything we should know?" (S.profile.health:
+ *   betaBlockers, bpMeds, thyroidMeds, diabetesMeds, pregnant, or any other medicine ticked), profile health flags,
+ *   and the cycle status (PMOS, thyroid, pregnant, postpartum). Any of them means food first plus the pharmacist line.
+ */
+const HEALTH_FLAG = { pregnant: 'pregnant', thyroidMeds: 'thyroid', bpMeds: 'heart', betaBlockers: 'heart' };
+const CYCLE_FLAG = { pmos: 'pmos', thyroid: 'thyroid', pregnant: 'pregnant', postpartum: 'pregnant' };
+export function declaredFlags(S = {}, cycleStatus = null) {
+  const p = S.profile || {}, h = p.health || {}, out = [...(S.food?.supp?.flags || []), ...(p.healthFlags || [])];
+  for (const [k, v] of Object.entries(h)) { if (!v) continue; if (k !== 'pregnant') out.push('meds'); if (HEALTH_FLAG[k]) out.push(HEALTH_FLAG[k]); }
+  if (p.pregnant === true) out.push('pregnant');
+  if (CYCLE_FLAG[cycleStatus]) out.push(CYCLE_FLAG[cycleStatus]);
+  return cleanFlags(out);
+}
+/** The context fromBloods() and the cards need, from the app state: one place, so every screen sees the same flags. */
+export function contextOf(S = {}, { cycleStatus = null } = {}) {
+  return { age: +S.profile?.age || null, flags: declaredFlags(S, cycleStatus), cycleStatus: cycleStatus || null, mine: S.food?.supp?.mine || [], coached: !!S.cloud?.coach };
+}
+/** Why this person gets food-only advice, as words for "You told the app about [X]…", or null. */
 export function restrictedBy(c = {}) {
   if (c.age && c.age < 18) return 'your age';
-  const f = new Set(cleanFlags(c.flags)), names = { meds: 'your regular medication', pregnant: 'pregnancy or breastfeeding', kidney: 'your kidney condition', liver: 'your liver condition', thyroid: 'your thyroid condition', heart: 'your heart or blood pressure condition', pmos: 'PMOS (previously called PCOS)' };
-  const cyc = { pmos: 'PMOS (previously called PCOS)', thyroid: 'your thyroid condition', pregnant: 'pregnancy', postpartum: 'breastfeeding or a recent birth' };
+  const f = new Set(cleanFlags(c.flags)), names = { meds: 'a regular medicine', pregnant: 'pregnancy or breastfeeding', kidney: 'a kidney condition', liver: 'a liver condition', thyroid: 'a thyroid condition', heart: 'a heart or blood-pressure condition', pmos: 'PMOS (previously called PCOS)' };
+  const cyc = { pmos: 'PMOS (previously called PCOS)', thyroid: 'a thyroid condition', pregnant: 'pregnancy', postpartum: 'breastfeeding or a recent birth' };
   const why = [...Object.keys(names).filter(k => f.has(k)).map(k => names[k]), ...(cyc[c.cycleStatus] ? [cyc[c.cycleStatus]] : [])];
   return why.length ? [...new Set(why)].join(' and ') : null;
 }
@@ -374,16 +400,19 @@ export function fromBloods(signals = [], c = {}) {
     const card = { id: `${id}:${s.date}`, marker: id, name: s.name, kind, food: t.food, supplement: null, doctor: false, line: null, retestAt, src: t.src,
       why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}${kind === 'stepdown' && s.previous ? `, up from ${s.previous.value} on ${s.previous.date}` : ''}`.replace(/\s+/g, ' ').trim() };
     if (kind === 'stepdown') card.line = tier ? `Back in range. You can drop to the everyday dose (${tier.dose}) or stop.` : `Back in range. You can stop the ${t.name.toLowerCase()} and keep the food.`;
-    if (restricted) { card.line = kid ? 'Under 18: food first. Ask a parent and your doctor before any supplement.' : `Because of ${restricted}, check supplements with your pharmacist or doctor.`; card.restricted = true; out.push(card); continue; }
+    if (restricted) { card.line = kid ? 'Under 18: food first. Ask a parent and your doctor before any supplement.' : `You told the app about ${restricted}, so check supplements with your pharmacist or doctor.`; card.restricted = true; out.push(card); continue; }
     if (tier) {
-      let dose = tier.dose, clash = null;
+      // One number for the dose line and the clash line (sim100 B8): what fits under the upper limit after what they
+      // already take. Never a suggestion that would take the total over the limit (sim100 B4).
+      let dose = tier.dose, clash = null, top = tier.top;
       const have = stack.find(x => x.key === t.supp);
       if (have && t.ulAmount && have.amount + tier.top > t.ulAmount) {
-        const room = t.ulAmount - have.amount;
+        const room = Math.max(0, t.ulAmount - have.amount);
         clash = `You already take ${have.amount.toLocaleString('en')} ${t.unit} a day (${have.sources.join(' + ')}). Adding ${tier.top.toLocaleString('en')} ${t.unit} would go over the upper limit of ${t.ul}.${room > 0 ? ` Keep the total under it: at most ${room.toLocaleString('en')} ${t.unit} more.` : ' Don\'t add more.'}`;
-        if (room <= 0) dose = null;
+        top = room;
+        dose = room > 0 ? `up to ${room.toLocaleString('en')} ${t.unit} a day${(tier.dose.match(/ a day( .*)$/) || [])[1] || ''}` : null;
       }
-      card.supplement = dose ? { name: t.name, dose, ul: t.ul, lead: kind === 'stepdown' ? 'Everyday dose:' : 'If you\'d rather top up faster:' } : null;
+      card.supplement = dose ? { name: t.name, dose, top, ul: t.ul, lead: kind === 'stepdown' ? 'Everyday dose:' : 'If you\'d rather top up faster:' } : null;
       if (clash) card.clash = clash;
     }
     out.push(card);

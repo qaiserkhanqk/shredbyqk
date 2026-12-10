@@ -35,7 +35,7 @@ export const FOODS = Object.fromEntries([
   f('palakPaneer', 'Palak paneer (home-cooked)', dish('palak_paneer'), 'katori', 0.5, 0.5, 2, { tags: ['dairy'] }),
   f('eggs', 'Eggs, boiled or omelette', ing('egg'), 'egg', 1, 1, 4, { per: 50, tags: ['egg'] }),
   f('eggWhites', 'Egg whites', ing('eggWhite'), 'white', 1, 0, 6, { per: 33, tags: ['egg'] }),
-  f('greekYogurt', 'Greek yogurt, low fat', ing('greekYogurt'), 'g', 50, 100, 300, { tags: ['dairy'] }),
+  f('greekYogurt', 'Greek yoghurt, low fat', ing('greekYogurt'), 'g', 50, 100, 300, { tags: ['dairy'] }),
   f('dahi', 'Dahi (yogurt)', ing('dahi'), 'g', 50, 100, 250, { tags: ['dairy'] }),
   f('whey', 'Whey protein', ing('whey'), 'scoop', 0.5, 0.5, 2, { per: 30, tags: ['dairy'] }),
   f('milk', 'Milk, low fat', ing('milkLow'), 'ml', 50, 150, 400, { tags: ['dairy'] }),
@@ -128,7 +128,7 @@ const SPLITS = {
 export const WHERE = [{ id: 'pk', label: 'Pakistan' }, { id: 'ae', label: 'UAE' }, { id: 'gulf', label: 'Saudi Arabia, Qatar or the Gulf' }, { id: 'uk', label: 'UK or Europe' }, { id: 'na', label: 'USA or Canada' }, { id: 'other', label: 'Somewhere else' }];
 /** Extra foods offered from the start where shops carry them (everywhere but Pakistan), when there is no budget limit. */
 // Kept short on purpose: a meal shows at most 3 options, so every extra pre-ticked food pushes out one the client chose.
-// Avocado, oats and Greek yogurt stay as chips they can tick.
+// Avocado, oats and Greek yoghurt stay as chips they can tick.
 export const WIDER = Object.freeze({ breakfast: [], main: ['salmon'], snack: ['berries'] });
 export const BUDGETS = [{ id: 'normal', label: 'No limit' }, { id: 'tight', label: 'Keep it affordable' }];
 /** chip → foods it stands for. rare: hard to find in ordinary shops there. costly: a lot of money for what it gives. */

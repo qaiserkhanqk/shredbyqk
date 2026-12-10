@@ -111,6 +111,7 @@ export function daysFor(link, planLen) {
 /** Things that stop a rule entirely for this person right now, or null. */
 export function blocked(rule, ctx = {}) {
   if (ctx.rehabPaused) return 'rehab-paused';
+  if ((ctx.coachCovers || []).includes(rule.id)) return 'perflab'; // the coach's Performance Lab programme owns it
   if ((rule.areas || []).some(a => (ctx.pain || []).includes(a))) return 'pain';
   if (ctx.rehabArea && (rule.rehab || []).includes(ctx.rehabArea)) return 'rehab';
   return null;
@@ -126,7 +127,7 @@ export function pick(rule, lib, ctx = {}) {
 
 /**
  * Bring the weak links up to date: confirm new ones, re-check active ones after their retest date, drop what is clean.
- * ctx: { have, pain, avoid, impact, rehabPaused, rehabArea, nextIndex, planLen, coached }.
+ * ctx: { have, pain, avoid, impact, rehabPaused, rehabArea, coachCovers, nextIndex, planLen, coached }.
  * @returns { added: [ruleId], removed: [ruleId] }
  */
 export function update(S, lib, ctx = {}, now = Date.now()) {

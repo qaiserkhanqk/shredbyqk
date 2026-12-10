@@ -10,7 +10,7 @@
 //                 holdActive() stop any intensity increase for a week after an urgent result.
 //  4. retest      a retest date per marker (8–12 weeks); the next upload compares and removes what is back in range.
 //  5. coach       forSync() for the dashboard; applyCoachEdits() takes the coach's removals and edits.
-//  6. nudge       bloods stay optional: nudgeDue() gives at most one gentle reminder at a time, capped at 3.
+//  6. nudge       bloods stay optional: nudgeDue() gives at most one gentle reminder a week (no cap); snooze and stop are respected.
 // Wording: patterns, never causes; never a diagnosis or a treatment; supplements are "talk to your doctor".
 // Pure (no DOM); tests/bloodsplan.test.mjs.
 import * as B from './bloods.js';
@@ -273,7 +273,7 @@ export function labListFor(S, now = Date.now()) {
 }
 const labText = (S, now) => labListFor(S, now).main.map(x => x.label).join(', ');
 export const LAB_LIST = listText(null);
-/** Weekly wording, rotated, tied to what bloods unlock for this person. */
+/** Weekly wording, rotated, tied to what bloods would add for this person. */
 export const NUDGE_TEXT = Object.freeze({
   male: ['We can read your energy, recovery and hormones better.', 'Your training and food can be tuned to your own numbers, not averages.', 'Iron, vitamin D and testosterone all show up in how you recover.'],
   female: ['We can link your cycle, cramps, mood and energy to your results.', 'Iron and vitamin D often show up in energy and training. Your results tell us yours.', 'Your plan can be tuned to your own numbers, not averages.'],

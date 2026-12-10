@@ -13,6 +13,9 @@ export const SERVER3D_CONFIG = {
   timeoutMs: 12 * 60e3,
   maxBytes: 80 * 1024 * 1024,
   getToken: () => null, // the Supabase sign-in token (set by server3d-ui.js from the app's cloud session)
+  // Performance Lab club tests: the server saves the result for the coach itself (BODY3D_PERFLAB_WRITE=1 on the server)
+  // and sends back only the test id. Turn on together with the server flag; until then the app saves the test.
+  perflabServerWrites: false,
 };
 export const CONSENT_TEXT = "Your video is uploaded to the app's server, processed and deleted.";
 export const CONSENT_VERSION = 1;
@@ -43,13 +46,14 @@ const ERRORS = {
 };
 
 /** Upload the video; resolves to the job id. */
-export async function submitJob(file, { preset = 'squat', heightCm, massKg, arm = 'R', pitchDeg = 0, segments = null } = {}, { config = SERVER3D_CONFIG, fetchFn = globalThis.fetch } = {}) {
+export async function submitJob(file, { preset = 'squat', heightCm, massKg, arm = 'R', pitchDeg = 0, segments = null, perfAthlete = null } = {}, { config = SERVER3D_CONFIG, fetchFn = globalThis.fetch } = {}) {
   if (!config.feature || !config.endpoint) throw new Error('off');
   if (!file || !file.size) throw new Error('Add a side-on video first.');
   if (file.size > config.maxBytes) throw new Error(ERRORS[413]);
   const q = new URLSearchParams({ preset, arm, pitchDeg: String(Math.round(pitchDeg)) });
   if (heightCm) q.set('heightCm', String(Math.round(heightCm)));
   if (massKg) q.set('massKg', String(Math.round(massKg)));
+  if (perfAthlete && config.perflabServerWrites) q.set('perfAthlete', String(perfAthlete));
   // Leg and arm lengths the phone measured with LiDAR (js/fuse3d.js scalingInput): OpenSim scales the model from them.
   for (const [k, v] of Object.entries(segments || {})) if (/^(thigh|shank|upperArm|forearm)M$/.test(k) && Number.isFinite(v)) q.set(k, v.toFixed(3));
   const type = /^video\//.test(file.type || '') ? file.type : 'video/mp4';
@@ -79,6 +83,7 @@ export async function pollJob(id, { config = SERVER3D_CONFIG, fetchFn = globalTh
       misses++;
     }
     if (misses > 5) throw new Error('Couldn’t reach the server. Check the connection and try again.');
+    if (j?.status === 'done' && !j.result && j.testId) return { saved: true, testId: j.testId }; // saved for the coach by the server
     if (j?.status === 'done' && j.result) {
       try { await fetchFn(jobUrl(config.endpoint, id), { method: 'DELETE', headers: auth(config) }); } catch {} // don't leave it on the server
       return j.result;

@@ -10,6 +10,8 @@ The same web app, wrapped as a store app with [Capacitor](https://capacitorjs.co
 
 Higher frame rates time each heartbeat more finely, which is what HRV needs. In our fake-camera tests, going from 30 to 60 fps already brought very low HRV closer to the truth.
 
+**Source of truth:** `ios/App/App/` is the live Xcode project. The Swift files in `native/ios/` are copies for setting up a fresh Capacitor project and were last brought in line with it on 2026-12-10 (Body3D, pulse camera, main view controller, live ARKit body, rest timer). After changing a plugin in `ios/App/App/`, copy it here too.
+
 **Status:** the plugin code (`native/ios/PulseCameraPlugin.swift`, `native/android/PulseCameraPlugin.kt`) is written but **has not been compiled or run yet**. iPhone apps can only be built on a Mac with Xcode, and the build environment where this was written has neither Xcode nor the Android SDK. Build it on a real device and check a reading against a chest strap (Body check → *Check it against a chest strap*) before releasing.
 
 The JavaScript side is already in the app: `js/vitals.js` uses the plugin automatically when it's running inside the native app, and the web camera otherwise.

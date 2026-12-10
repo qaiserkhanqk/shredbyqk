@@ -82,6 +82,11 @@ All thresholds in this section are [J] needs QK sign-off.
 - **safety.low-energy.**
   - Fires when energy availability is < 30 kcal/kg FFM, or intake left after training is below resting burn.
   - Needs ≥4 logged days.
+  - [J] (2026-12-10, sim100 B2) Never fires when the person ate at least 95% of the app's own calorie target. The
+    target itself, when a body-fat figure is known, never plans less than 30 kcal/kg FFM left after a training day
+    (`js/nutrition.js` eaFloorKcal: 30 × weight × (1 − body fat) + one session at 4 kcal/kg), and never above
+    maintenance. Without a body-fat figure there is no floor in the target: the 95% check covers it. Test: the
+    85 kg woman with 22% body fat in `tests/simfix.test.mjs`.
   - Sets "eat enough" and one set fewer.
   - Source: IOC consensus on REDs 2023 (Mountjoy et al., *BJSM*); Loucks & Thuma 2003.
 - **safety.extreme-heat.**
@@ -129,6 +134,9 @@ All thresholds in this section are [J] needs QK sign-off.
 - **bloods.ferritin-low.** Ferritin borderline or out of range, low. No hard intervals, plus iron-rich food. Source: Sim et al. 2019 (iron and exercise).
 - **bloods.vitd-low.** Vitamin D low. A vitamin D foods and daylight card.
 - **bloods.b12-low.** B12 low. A B12 foods card.
+- [J] (2026-12-10, sim100 B5) A result past its retest date, or more than 6 months old, is shown but changes nothing
+  in the plan until a new result is in. "Why today" lists it as due a retest, and the monthly report shows the retest
+  under "Coming up".
 
 ### 4 Cycle (natural cycles only)
 
@@ -136,6 +144,9 @@ All thresholds in this section are [J] needs QK sign-off.
   - Fires during the period when cramps are ≥ 2 of 3, and only when evidence is observed, logged or confirmed.
   - Lighter, plus iron-rich food.
 - **cycle.pattern-planned.** A day the person's own patterns say is usually harder. Lighter.
+- [J] (2026-12-10, sim100 B13) The old `pattern.planned` rule (the same lightening for non-cycle patterns) could
+  never fire, because the heads-up card only plans cycle days. It was **removed**; `cycle.pattern-planned` is the
+  only planned-lightening rule.
 - No phase-based training rules beyond this. Source: McNulty et al. 2020 meta-analysis (effects are trivial and individual).
 
 ### 5 Weekly trend
@@ -159,7 +170,8 @@ All thresholds in this section are [J] needs QK sign-off.
 - **skin.persistent.** Breakouts on ≥ 10 of 14 days, or a severe rating. Shows "Worth seeing a dermatologist". Never a diagnosis.
 - **hair.persistent.** 8+ comb counts, with 6 of the last 12 at 1.5× the first weeks. Shows "Worth seeing a dermatologist early". No medicine advice.
 - **hair.link.**
-  - Fires when comb counts are up ≥ 50% in the same weeks as low ferritin, vitamin D or thyroid, low protein or high stress.
+  - Fires when comb counts are up ≥ 50% in the same weeks as low ferritin, vitamin D or thyroid (TSH), low protein or high stress.
+  - [J] (2026-12-10, sim100 B15) It reads the TSH marker (`blood.tsh`, not stale); the old `blood.thyroid` signal never existed.
   - Shows a "pattern noticed" card. Patterns only, never causes.
 
 ## Your patterns [J]
@@ -169,7 +181,7 @@ Patterns start once there are **6 weeks of logs (28+ logged days)** or **2 compl
 | Link | Needs |
 |---|---|
 | A factor and an outcome | 3+ hits, 60%+ of the time, and 25 points above other days |
-| A cycle window (4 days before, first 2 days of the period) | the outcome in 75%+ of cycles and 3+ cycles |
+| A cycle window (4 days before, first 2 days of the period) | the outcome in 75%+ of cycles and 3+ cycles, **and** [J] (2026-12-10, sim100 B12) at least 30 points above what chance gives from how often the outcome is logged on other days, with a one-sided binomial p < 0.02 |
 | Session effort | 4+ sessions each side, 0.8+ points apart |
 
 **Outcomes:** low mood, irritability, low energy, sore muscles, cramps, cravings, breakouts and session effort.
@@ -233,6 +245,9 @@ support wording from `js/moodui.js` plus the crisis line from `js/safety.js`. No
   by "A private signal on their phone". The coach also sees the latest monthly report.
 - **What the coach can set** (`coach_brain`, demo on this device under `qk_coach_brain`):
   - "Lock as planned", "Lighter" or "Recovery day" for today. The brain follows it over its own rules.
+  - [J] (2026-12-10, sim100 B1) Except one thing: a coach "harder" on a day with a safety or recovery flag is kept as
+    planned, not harder. The person's plan card says so, and the coach dashboard shows "Not raised: <reason>"
+    (for example "Not raised: illness signs today").
   - One line on the monthly report.
 - **Team view.** Clients sorted by any feature's headline metric.
 
@@ -241,7 +256,8 @@ support wording from `js/moodui.js` plus the crisis line from `js/safety.js`. No
 - **When.**
   - The report is shown on the last day of the month, or on day 30 for new users.
   - A local notification goes out at 6 p.m. (channel `report`).
-- **Summary** (about 12 lines, never more than 14):
+- **Summary** (never more than 12 lines; [J] 2026-12-10, sim100 B9: the longest sections are trimmed first and a
+  section header is never left without an item):
   - the month in one line;
   - what improved: up to 3, with real numbers vs last month;
   - small wins: up to 3;

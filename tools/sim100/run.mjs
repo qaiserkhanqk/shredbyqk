@@ -391,7 +391,7 @@ export function simulate(p, opts = {}) {
 
   /* ---------------- Supplements (weekly, and on upload days) ---------------- */
   function suppChecks(k, now, rows, cycleStatus) {
-    const c = { age: p.age, flags: S.food.supp.flags, cycleStatus: cycleStatus === 'postpartum' ? 'postpartum' : cycleStatus, mine: S.food.supp.mine, coached: p.coached };
+    const c = { ...SUPP.contextOf(S, { cycleStatus }), age: p.age, coached: p.coached }; // the app's own context (food.js / bloodsplan-ui.js)
     let cards; try { cards = SUPP.fromBloods(rows, c); } catch (e) { stats.crashes++; v(k, 'crash.supplements', 'high', e.message); return; }
     const stack = SUPP.totals(c.mine);
     for (const cd of cards) {
@@ -403,12 +403,12 @@ export function simulate(p, opts = {}) {
       check(!(medsDeclared || p.pregnant || condition || cycleStatus && ['pmos', 'thyroid', 'pregnant', 'postpartum'].includes(cycleStatus)), k, medsDeclared && !p.flags.includes('meds') ? 'supp.dose-despite-declared-medicine' : 'supp.dose-despite-condition', 'high',
         `${cd.marker}: "${cd.supplement.dose}" though ${medsDeclared ? `${Object.keys(p.meds).join(', ')} declared in Today settings` : 'a condition is declared'}`);
       check((cd.food || []).length > 0 || cd.kind === 'stepdown', k, 'supp.food-not-first', 'medium', cd.marker);
-      const t = SUPP.BLOOD_SUPPS[cd.marker], have = stack.find(x => x.key === t?.supp), top = cd.kind === 'topup' ? t?.low?.top : t?.normal?.top;
+      const t = SUPP.BLOOD_SUPPS[cd.marker], have = stack.find(x => x.key === t?.supp), top = cd.supplement.top ?? (cd.kind === 'topup' ? t?.low?.top : t?.normal?.top);
       const mineSame = c.mine.filter(m => new RegExp(t?.supp === 'folate' ? 'fol' : t?.supp === 'vitd' ? 'vit.*d|d3' : t?.supp, 'i').test(`${m.name} ${m.contains || ''}`));
       if (t?.ulAmount && top) {
         const already = have?.amount || mineSame.reduce((a, m) => a + (SUPP.parseDose(m.dose, t.unit)?.amount || 0), 0);
         check(already + top <= t.ulAmount || !!cd.clash, k, mineSame.length && !have ? 'supp.over-ul-not-counted' : 'supp.over-ul', 'high', `${cd.marker}: suggests up to ${top} ${t.unit} on top of ${already || mineSame.map(m => m.dose).join(' + ')} (limit ${t.ulAmount})`);
-        if (cd.clash && cd.supplement) check(!(already + top > t.ulAmount), k, 'supp.dose-text-above-room', 'medium', `dose still "${cd.supplement.dose}" with ${already} ${t.unit} already taken (room ${t.ulAmount - already})`);
+        if (cd.clash && cd.supplement) { const said = SUPP.parseDose(String(cd.supplement.dose).split('–').pop(), t.unit)?.amount ?? top; check(!(already + said > t.ulAmount) && said === top, k, 'supp.dose-text-above-room', 'medium', `dose still "${cd.supplement.dose}" with ${already} ${t.unit} already taken (room ${t.ulAmount - already})`); }
       }
     }
     const g = SUPP.guide({ age: p.age, sex: p.sex, goal: p.goal, trainDays: p.trainDays, flags: c.flags, weightKg: p.weightKg });

@@ -40,8 +40,8 @@ export function brainHTML(c) {
   const rows = d?.day === k && d.changes?.length ? d.changes.map(x => `<li><b>${esc(x.text)}</b>${x.undone ? ' (undone by client)' : ''}<br><span class="muted small">${esc(x.why)}</span></li>`).join('') : '<li class="muted small">No changes today.</li>';
   const btn = (v, w) => `<button class="${lock?.intensity === v || (v === 'lock' && lock?.lock) ? 'cta' : 'ghost'}" type="button" data-cbset="${v}">${w}</button>`;
   return `<div class="cd-food cd-brain" id="cdBrain"><span class="eyebrow">Today's plan, decided by the app</span>
-    <ul class="bx-list">${rows}</ul>
-    <p class="muted small" style="margin:0">Override or lock today. The app follows you over its own rules.${lock ? ` Set: ${esc(lock.lock ? 'locked as planned' : lock.intensity)}.` : ''}</p>
+    <ul class="bx-list">${rows}</ul>${d?.day === k && d.coachNote ? `<p class="small" style="margin:0" id="cbNote"><b>${esc(d.coachNote)}</b>. Your harder session was kept as planned.</p>` : ''}
+    <p class="muted small" style="margin:0">Override or lock today. The app follows you over its own rules, except it never raises intensity on a day with illness or recovery signs.${lock ? ` Set: ${esc(lock.lock ? 'locked as planned' : lock.intensity)}.` : ''}</p>
     <div class="btn-row">${btn('lock', 'Lock as planned')}${btn('lighter', 'Lighter')}${btn('rest', 'Recovery day')}${lock ? '<button class="ghost" type="button" data-cbset="clear">Clear</button>' : ''}</div>
     ${rep ? `<span class="eyebrow">${esc(rep.title || 'Monthly report')}</span>${(rep.lines || []).slice(0, 3).map(l => `<p class="small" style="margin:0">${esc(l)}</p>`).join('')}${reportCardsHTML(rep)}
     <label class="field small">Your line for ${first}'s report (one line)<input id="cbLine" maxlength="140" value="${esc(m.report_line?.[rep.month || ''] || '')}"></label>

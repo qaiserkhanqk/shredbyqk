@@ -82,7 +82,7 @@ export const RULES = Object.freeze([
   /* ---- 4 Cycle (natural cycles only, with enough evidence) ---- */
   { id: 'cycle.period-cramps', tier: 4, area: 'cycle', needs: ['natural', 'cycleEvidence'], why: ['cycle', 'cramps'], when: { all: [{ s: 'cycle', op: 'in', v: ['menstrual', 'period', 'bleeding'] }, { s: 'cramps', op: '>=', v: 2 }] }, set: { intensity: 'lighter', food: 'iron' } },
   { id: 'cycle.pattern-planned', tier: 4, area: 'cycle', needs: ['natural'], why: ['planned'], when: { s: 'planned' }, set: { intensity: 'lighter' } },
-  { id: 'pattern.planned', tier: 5, area: 'pattern', why: ['plannedOther'], when: { s: 'plannedOther' }, set: { intensity: 'lighter' } },
+  // (pattern.planned was removed on 2026-12-10, sim100 B13: forecast() only ever plans cycle days, so it could never fire.)
   /* ---- 5 Weekly trend ---- */
   { id: 'trend.deload', tier: 5, area: 'training', why: ['stall', 'rpe'], when: { all: [{ s: 'stall', op: '>=', v: 2 }, { s: 'rpe', f: 'dev', op: '>=', v: 1 }] }, set: { volume: 'less' } },
   { id: 'trend.progress', tier: 5, area: 'training', why: ['adherence', 'hrv', 'sleep'], when: { all: [{ s: 'adherence', f: 'onTarget', op: '==', v: true }, { s: 'stall', op: '==', v: 0 }, { s: 'hrv', f: 'z', op: '>=', v: 0 }, { s: 'sleep', op: '>=', v: 7 }] }, set: { volume: 'more' } },
@@ -98,10 +98,10 @@ export const RULES = Object.freeze([
   { id: 'skin.routine', tier: 6, area: 'skin', why: ['skinRoutine'], when: { s: 'skinRoutine', f: 'todayDone', op: '==', v: false }, card: C('Your skin routine for today is still open. Two minutes, morning or evening.', 'skin', { go: 'skinroutine' }) },
   { id: 'skin.persistent', tier: 6, area: 'skin', why: ['breakouts'], when: { any: [{ s: 'breakouts', op: '>=', v: 10 }, { s: 'breakouts', f: 'severe', op: '==', v: true }] }, card: C('Breakouts on most days for two weeks. Worth seeing a dermatologist: they can look at it properly.', 'doctor') },
   { id: 'hair.persistent', tier: 6, area: 'hair', why: ['shedding'], when: { s: 'shedding', f: 'persistent', op: '==', v: true }, card: C('Your comb counts have stayed high for weeks. Worth seeing a dermatologist early: they can check what is behind it.', 'doctor') },
-  { id: 'hair.link', tier: 6, area: 'hair', why: ['shedding', 'blood.ferritin', 'blood.vitd', 'blood.thyroid', 'protein', 'stress'],
-    when: { all: [{ s: 'shedding', f: 'pct', op: '>=', v: 50 }, { any: [lowBlood('ferritin'), lowBlood('vitd'), { s: 'blood.thyroid', op: 'in', v: ['out', 'borderline'] }, { s: 'protein', op: '<', v: 60 }, { s: 'stress', op: '>=', v: 5 }] }] },
+  { id: 'hair.link', tier: 6, area: 'hair', why: ['shedding', 'blood.ferritin', 'blood.vitd', 'blood.tsh', 'protein', 'stress'],
+    when: { all: [{ s: 'shedding', f: 'pct', op: '>=', v: 50 }, { any: [lowBlood('ferritin'), lowBlood('vitd'), { all: [{ s: 'blood.tsh', op: 'in', v: ['out', 'borderline'] }, { s: 'blood.tsh', f: 'stale', op: '!=', v: true }] }, { s: 'protein', op: '<', v: 60 }, { s: 'stress', op: '>=', v: 5 }] }] },
     card: C('Pattern noticed: your comb counts went up in the same weeks as other changes in your logs. Worth mentioning to a dermatologist or your doctor.', 'pattern') },
-  { id: 'dna.test-first', tier: 6, area: 'dna', why: ['dna.vitaminD'], when: { all: [{ s: 'dna.vitaminD', op: '==', v: 'low' }, { not: { s: 'blood.vitd' } }] }, card: C('Next time you have blood work, ask for vitamin D first.', 'test') },
+  { id: 'dna.test-first', tier: 6, area: 'dna', why: ['dna.vitaminD'], when: { all: [{ s: 'dna.vitaminD', op: '==', v: 'low' }, { not: { s: 'blood.vitd' } }] }, card: C('Next time you get blood work done, ask for vitamin D first.', 'test') },
   { id: 'dna.caffeine', tier: 6, area: 'dna', why: ['dna.caffeine'], when: { all: [{ s: 'dna.caffeine', op: '==', v: 'slow' }, { not: { ctx: 'caffeineMeasured' } }] }, card: C('Try your last coffee before noon for a couple of weeks and see how you sleep.', 'habit', { habit: 'caffeine' }) },
   { id: 'ramadan.suggest', tier: 6, area: 'ramadan', why: [], when: { ctx: 'ramadanSuggest' }, card: C('Ramadan is close. Switch on Ramadan mode in your profile and training moves around iftar.', 'tip', { go: 'profile' }) },
 ]);

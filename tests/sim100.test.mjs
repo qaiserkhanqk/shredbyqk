@@ -11,20 +11,7 @@ const ok = (name, cond, got) => { if (cond) pass++; else { fail++; console.log('
 
 /** Findings already reported (docs/test-reports/sim100-2026-12-10.md). Remove a line once the bug is fixed. */
 const KNOWN = {
-  'brain.coach-raises-on-flag-day': 'B1: the coach override "harder" replaces the brain on illness/recovery days',
-  'brain.low-energy-at-own-target': 'B2: eating the app\'s own weight-loss target trips the low-energy safety rule',
-  'supp.dose-despite-declared-medicine': 'B3: medicines declared in Today settings do not reach the supplement cards',
-  'supp.over-ul-not-counted': 'B4: folic acid is not counted in the daily totals, so a top-up can pass the upper limit',
-  'bloods.retest-due-still-changes-plan': 'B5: retest-due results keep changing the plan (stale flag dropped in gather)',
-  'report.retest-not-shown': 'B6: the monthly report never shows "due a retest" (reads retestDue, gets stale)',
-  'text.banned-word': 'B7: "unlock" in the monthly report\'s Coming up line',
-  'supp.dose-text-above-room': 'B8: the dose line still says "up to 4,000 IU" when the clash says at most 2,000 more',
-  'report.too-long': 'B9: report summary can run to 13–14 lines (brief: about 12); can end on a bare header',
-  'report.dangling-header': 'B9',
-  'text.plural': 'B10: "Food logged on 1 days" and similar',
-  'text.fails-app-guard': 'B11: app text that its own diagnosisClaim guard rejects ("what you have logged")',
-  'text.pcos-guideline-name': 'B11: "2023 international PCOS guideline" in the supplement guide',
-  'text.you-have-self-reported': 'B11: "You told the app you have PMOS"',
+  // Empty since 2026-12-10 (claude/fx-simfix): B1–B16 were fixed; see "Fixed on 10 Dec" in the report.
 };
 
 { // The checker itself.
@@ -58,6 +45,9 @@ ok('planted low mood before the period is found', recall.premenstrual.of > 0 && 
 ok('illness (temperature + resting HR) is caught for men', recall.illnessMen.of > 0 && recall.illnessMen.hit === recall.illnessMen.of, recall.illnessMen);
 ok('irregular periods + high load show the card', recall.irregularCard.length > 0 && recall.irregularCard.every(Boolean), recall.irregularCard);
 ok('under 60 s', secs < 60, secs);
+// The cycle pattern finder (B12): planted links still found, random ones rare. Before the fix: 5 false links in 4 of 43
+// cycle trackers. After: 1 in 43 (P081, irritability logged at random on 15% of days).
+if (full) ok('pattern finder: at most 2 false cycle links in the full run', recall.cycleFalse.length <= 2, recall.cycleFalse);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
