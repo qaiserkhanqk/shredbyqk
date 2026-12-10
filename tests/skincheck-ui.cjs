@@ -36,7 +36,7 @@ const choosePhoto = (p, paint) => p.evaluate(async paintKind => {
     await p.evaluate(() => { const S = window.__shred.S; S.profile.age = 30; S.profile.ageBand = '18+'; });
     await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300);
     // One Skin entry in Longevity (optimise pass 2026-12-10): Skin check is the first card on the Skin page.
-    check('Longevity has one skin entry, no separate Skin check card', (await p.$$eval('#longevity [data-go="skin"], #longevity [data-go="skincheck"]', els => els.length)) === 1);
+    check('Longevity has one skin entry, no separate Skin check card', (await p.$$eval('#longevity [data-go="skin"], #longevity [data-go="skincheck"]', els => els.filter(e => !e.closest('#lgPicture')).length)) === 1); // the "Your picture" status list links each source separately
     await p.click('#longevity [data-go="skin"]'); await p.waitForTimeout(300);
     check('Skin page shows the Skin check card', await p.isVisible('#lgSkinCheck'));
     await p.click('#lgSkinCheck'); await p.waitForTimeout(400);
