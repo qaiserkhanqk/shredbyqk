@@ -507,3 +507,6 @@ export function collapseRepeats(text) {
   }
   return out.join(' ').replace(/,\s*$/, '');
 }
+
+// For the English voice tiers (js/voicetier.js): the exact dish lookup, the bare-word defaults and the everyday words.
+export { strict as strictDishes, DEFAULT as DEFAULT_DISH, SAY as SAY_DISH, words as dishWords };

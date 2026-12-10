@@ -40,7 +40,7 @@ export function cloudVoiceUsable({ enabled, profile, endpoint = VOICE_CONFIG.end
 const toDataUrl = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
 
 /** Send a recorded clip to the server; resolves to the words heard ('' if none). Throws on any failure. */
-export async function transcribe(blob, { endpoint = VOICE_CONFIG.endpoint, fetchFn = globalThis.fetch, timeoutMs = 20000 } = {}) {
+export async function transcribe(blob, { endpoint = VOICE_CONFIG.endpoint, fetchFn = globalThis.fetch, timeoutMs = 20000, adult = false } = {}) {
   if (!endpoint) throw new Error('off');
   if (!blob || !blob.size) return '';
   if (blob.size > 2e6) throw new Error('too long');
@@ -49,7 +49,8 @@ export async function transcribe(blob, { endpoint = VOICE_CONFIG.endpoint, fetch
   const r = await fetchFn(endpoint, {
     method: 'POST', signal: AbortSignal.timeout?.(timeoutMs),
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ audio }),
+    // adult: the server may then use Gemini (tools/food-vision-server.mjs VOICE_STT=gemini); under 18s are never sent there.
+    body: JSON.stringify({ audio, adult: adult === true }),
   });
   if (!r.ok) throw new Error(`server ${r.status}`);
   const j = await r.json();

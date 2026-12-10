@@ -42,13 +42,14 @@ function listenNative(P, o) {
     // words were showing while speaking.
     on('final', d => {
       heard = true; const fin = d.text || last, sameLane = !d.lang || d.lang === firstLang, pick = sameLane ? fuller(last, fin) : fin;
-      const alts = [...new Set([pick, ...(d.alts || []), fin])];
+      // nbest: the recogniser's other guesses for the same words (native/ios/SpeechPlugin.swift), for "Did you mean".
+      const alts = [...new Set([pick, ...(d.alts || []), fin, ...(d.nbest || [])])];
       console.log(`[voice] final (${d.lang || '?'}): ${pick}${alts.length > 1 ? ` | also: ${alts.slice(1).join(' | ')}` : ''}`);
       o.onText?.(pick, true, alts); last = pick;
     }),
     on('error', d => { console.warn(`[voice] error: ${d.code}`); if (!heard) o.onError?.(d.code); }),
     on('end', () => me.finish()),
-  ]).then(() => P.listen({ lang: o.lang || 'en-IN', interim: o.interim !== false, pauseMs: o.manual ? 0 : o.pauseMs || 1500, dual: o.dual !== false }))
+  ]).then(() => P.listen({ lang: o.lang || 'en-IN', interim: o.interim !== false, pauseMs: o.manual ? 0 : o.pauseMs || 1500, dual: o.dual !== false, english: !!o.english, ...(o.hints ? { hints: o.hints } : {}) }))
     .then(r => { firstLang = r?.lang; console.log(`[voice] listening in ${(r?.langs || [r?.lang]).join(' + ')}`); })
     .catch(e => { const code = String(e?.message || e); console.warn(`[voice] could not start: ${code}`); o.onError?.(code); me.finish(); });
   return true;

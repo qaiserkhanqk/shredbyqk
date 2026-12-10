@@ -34,6 +34,10 @@
 //   FATSECRET_CLIENT_ID=... FATSECRET_CLIENT_SECRET=...   # optional: live fallback search, GET /food-search?q=
 //
 //   OPENAI_TRANSCRIBE_KEY=... (or OPENAI_API_KEY)                    # optional: better voice food logging, POST /voice-text
+//   VOICE_STT=gemini|openai                                          # which service /voice-text uses (default off;
+//                                                                    #   an OpenAI transcribe key alone keeps openai).
+//                                                                    #   gemini needs GEMINI_API_KEY (GEMINI_STT_MODEL) and
+//                                                                    #   is only used for adults (the app sends adult: true).
 //   OPENAI_TRANSCRIBE_MODEL=gpt-4o-mini-transcribe                    #   (default; gpt-4o-transcribe is dearer and a bit better)
 //   If you set OPENAI_API_KEY only for voice, also set FOOD_AI=gemini so photos stay on Gemini.
 //   Then set VOICE_CONFIG.endpoint in js/voicecloud.js to http(s)://<host>:8787/voice-text.
@@ -371,8 +375,32 @@ async function fatsecretSearch(q) {
 const TRANSCRIBE_KEY = process.env.OPENAI_TRANSCRIBE_KEY || process.env.OPENAI_API_KEY || '';
 const TRANSCRIBE_MODEL = process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-4o-mini-transcribe';
 const VOICE_PROMPT = foodPrompt();
-export async function transcribeAudio(buf, mime, fetchFn = fetch) {
+/** Which service turns a clip into words: 'gemini', 'openai' or '' (off). */
+export function voiceProvider(env = process.env) {
+  const want = String(env.VOICE_STT || '').toLowerCase();
+  const openaiKey = env.OPENAI_TRANSCRIBE_KEY || env.OPENAI_API_KEY;
+  if (want === 'gemini') return env.GEMINI_API_KEY ? 'gemini' : '';
+  if (want === 'openai') return openaiKey ? 'openai' : '';
+  if (want === 'off' || want === 'none') return '';
+  return env.OPENAI_TRANSCRIBE_KEY ? 'openai' : ''; // the earlier set-up keeps working
+}
+// Gemini: the clip with the app's dish names as hints, asked for the words as said (Roman letters, nothing added).
+const GEMINI_STT_PROMPT = () => `Write down exactly what this person says about the food they ate. They speak English, often with Pakistani, Indian or Arab dish names. Write dish names in Roman letters as they are usually spelt, for example: ${VOICE_PROMPT}. Write only the words said: no notes, no translation, nothing added. If nothing is said, reply with an empty line.`;
+async function transcribeGemini(buf, mime, fetchFn, env) {
+  const model = env.GEMINI_STT_MODEL || env.GEMINI_MODEL || 'gemini-3.8-flash';
+  const r = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST', signal: AbortSignal.timeout(20e3),
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: GEMINI_STT_PROMPT() }, { inline_data: { mime_type: mime, data: buf.toString('base64') } }] }], generationConfig: { temperature: 0 } }),
+  });
+  if (!r.ok) throw new Error(`gemini ${r.status}`);
+  const j = await r.json();
+  return String(j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '').trim().slice(0, 1000);
+}
+/** A clip → the words said. `provider` defaults to OpenAI (as before); 'gemini' uses Google Gemini. */
+export async function transcribeAudio(buf, mime, fetchFn = fetch, { provider = 'openai', env = process.env } = {}) {
   if (!buf?.length || buf.length > 2e6) throw new Error('bad request');
+  if (provider === 'gemini') return transcribeGemini(buf, mime, fetchFn, env);
   const ext = /mp4|m4a|aac/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : /wav/.test(mime) ? 'wav' : /mpeg|mp3/.test(mime) ? 'mp3' : 'webm';
   const form = new FormData();
   form.append('file', new Blob([buf], { type: mime }), `clip.${ext}`);
@@ -437,13 +465,16 @@ export const server = http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) { body += c; if (body.length > 2.8e6) { res.statusCode = 413; return res.end('{"error":"too big"}'); } }
     const who = await caller(req);
     if (who === false) { res.statusCode = 401; return res.end('{"error":"sign in"}'); }
-    if (!TRANSCRIBE_KEY) { res.statusCode = 501; return res.end('{"error":"no voice"}'); }
+    const provider = voiceProvider();
+    if (!provider) { res.statusCode = 501; return res.end('{"error":"no voice"}'); }
     if (!allow('stt:' + (who || req.socket.remoteAddress), Date.now(), 1)) { res.statusCode = 429; return res.end('{"error":"busy"}'); }
     try {
       const q = JSON.parse(body || '{}');
       const m = typeof q.audio === 'string' && /^data:(audio\/[a-z0-9.+-]+)(?:;[^,]*)?;base64,(.+)$/i.exec(q.audio);
       if (!m) throw new Error('bad request');
-      return res.end(JSON.stringify({ text: await transcribeAudio(Buffer.from(m[2], 'base64'), m[1]) }));
+      // Gemini is for adults only (the app's rule, js/aigate.js): anyone else is never sent there.
+      if (provider === 'gemini' && q.adult !== true) { res.statusCode = 403; return res.end('{"error":"adults only"}'); }
+      return res.end(JSON.stringify({ text: await transcribeAudio(Buffer.from(m[2], 'base64'), m[1], fetch, { provider }) }));
     } catch (e) { console.error('voice-text:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
   }
   // Voice fallback: { text, shortlist: ["dish:roti", "indb:ASC105", …] } → { items: [{ id, heard, quantity, unit, confidence }] }.

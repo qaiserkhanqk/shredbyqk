@@ -21,6 +21,8 @@ import { parseMeal, looksLikeMeal, bestTranscript, removeRequest, splitMeal, col
 import { askText } from './foodphoto.js';
 import { aiAllowed, MINOR_PHOTO_NOTE } from './aigate.js';
 import { voiceFallback, FOODCLOUD_CONFIG, cloudFoodState, setCloudFood } from './foodcloud.js'; // Claude voice fallback + Food AI switch
+import * as VT from './voicetier-ui.js'; // English voice: sure / did you mean / not caught (js/voicetier.js)
+import { prepareVocab, hardHints } from './voicevocab.js'; // iOS 17+: the dish list as the recogniser's custom vocabulary
 // Photo, menu and label reading and "Ask QK's AI" go to the AI server (Gemini by default): adults only (js/aigate.js).
 const photoOK = () => !!PHOTO_CONFIG.endpoint && aiAllowed() && !cloudFoodState().off;
 const photoMinor = () => !!PHOTO_CONFIG.endpoint && !aiAllowed();
@@ -75,6 +77,9 @@ let voiceUnsure = false; // some piece of what was heard had two near-equal read
 let backToSearch = () => {};
 let voiceSession = 0; // bumped by Back: words the iPhone sends after it are dropped
 let voiceOn = false; // the mic is open on Food: the meal card shows from the first food heard, as a live list
+// English only (Food → "Voice: English only"): one English recogniser, and each food is sure, a question, or not caught.
+const englishVoice = () => !!F().voiceEnglish;
+let lastTier = null; // the last tiers drawn on the card (js/voicetier-ui.js)
 let mealPending = null, aiExtra = null, pendingPhoto = null, mealEdit = { q: null, items: {} }; // mealEdit: servings changed on the card, by row // parsed sentence waiting for "Add all"
 // A meal read from a sentence but not added yet stays on screen while they search for something it missed (QK's phone,
 // 2026-11-30: searched one missing food, tapped it, and the other six were gone).
@@ -147,10 +152,12 @@ export function initFood(c) {
   const searchNow = throttled(renderResults);
   $('#foodSearch').oninput = () => { heardByVoice = false; voiceUnsure = false; showClear(); searchNow(); };
   // Back on the card (QK, 2026-12-06: "there's no back button") and ✕ in the box both start over; Back doesn't open the keyboard.
-  const startOver = (focus, discard) => { voiceSession++; heardByVoice = false; voiceUnsure = false; $('#foodSearch').value = ''; if (listening()) stopListening(); cancelClip(); if (discard) heldMeal = null; mealPending = null; plateMeal = null; mealEdit = { q: null, items: {} }; aiExtra = null; removePending = null; addPending = null; showClear(); renderResults(); if (focus) $('#foodSearch').focus(); };
+  const startOver = (focus, discard) => { voiceSession++; heardByVoice = false; voiceUnsure = false; $('#foodSearch').value = ''; if (listening()) stopListening(); cancelClip(); if (discard) heldMeal = null; mealPending = null; plateMeal = null; mealEdit = { q: null, items: {} }; aiExtra = null; removePending = null; addPending = null; VT.reset(); lastTier = null; showClear(); renderResults(); if (focus) $('#foodSearch').focus(); };
   $('#foodClear').onclick = () => startOver(true);
   backToSearch = () => startOver(false, true);
   $('#foodResults').onclick = e => {
+    const tv = lastTier && VT.click(e.target, lastTier);
+    if (tv) { if (tv.search != null) { heardByVoice = false; $('#foodSearch').value = tv.search; showClear(); $('#foodSearch').focus(); } renderResults(); return; }
     const m = e.target.closest('[data-menu]');
     if (m) { const [pid, i] = m.dataset.menu.split('|'); const place = allPlaces(F().places).find(p => p.id === pid); return openMenuItem(place, place.items[+i]); }
     const b = e.target.closest('[data-ref]'); if (b) return openSheet(JSON.parse(b.dataset.ref));
@@ -290,6 +297,7 @@ export function initFood(c) {
   $('#foodVoice').onclick = startVoice;
   $('#foodCloudVoiceOn') && ($('#foodCloudVoiceOn').onchange = e => { F().cloudVoice = e.target.checked; ctx.persist(); renderCloudVoiceSetting(); });
   $('#foodCloudAIOn') && ($('#foodCloudAIOn').onchange = e => { setCloudFood(e.target.checked); renderFood(); });
+  $('#foodVoiceEnOn') && ($('#foodVoiceEnOn').onchange = e => { F().voiceEnglish = e.target.checked; ctx.persist(); });
   renderCloudVoiceSetting();
   $('#foodScan').onclick = openScanSheet;
   $('#foodSheet').onclick = e => { if (e.target.id === 'foodSheet' || e.target.closest('[data-sheetback]')) closeSheet(); };
@@ -946,9 +954,11 @@ function renderResults() {
   // A whole sentence ("do roti aur karahi") becomes one card that logs everything in one tap.
   // "hum 4 the, karahi aur 2 roti": who ate it is read separately, so "hum 4 the" isn't taken for a food.
   const people = sharedCount(q), mq = people > 1 ? stripShared(q) : q;
-  if (looksLikeMeal(mq) || (people > 1 && mq) || (voiceOn && parseMeal(mq).items.length) || menuParts(mq).length || aiExtra?.q === q) {
-    const m = withMenus(mq, parseMeal(mq)), extra = aiExtra?.q === q ? aiExtra.items : [];
-    if (m.items.length || extra.length) {
+  // English voice: the words as heard are judged food by food (never respelt first); only sure or chosen foods are listed.
+  const tierRes = lastTier = heardByVoice && englishVoice() ? VT.read(people > 1 ? stripShared(raw) : raw) : null;
+  if (tierRes ? tierRes.any : looksLikeMeal(mq) || (people > 1 && mq) || (voiceOn && parseMeal(mq).items.length) || menuParts(mq).length || aiExtra?.q === q) {
+    const m = tierRes ? { items: tierRes.items, unknown: [] } : withMenus(mq, parseMeal(mq)), extra = !tierRes && aiExtra?.q === q ? aiExtra.items : [];
+    if (m.items.length || extra.length || tierRes?.ask.length) {
       if (extra.length) m.unknown = [];
       // "hum 4 the" / "shared with 3": the pot dishes are divided, rotis and kebabs stay theirs.
       mealPending = splitShared([...m.items, ...extra].map(it => ({ ...it, opts: { ...defaultOpts(it.ref), ...it.opts } })), people);
@@ -968,13 +978,14 @@ function renderResults() {
       mealCard = `<div class="meal-card${voiceOn ? ' live' : ''}" aria-live="polite"><div class="meal-top"><button type="button" class="linkbtn meal-back" id="mealBack" aria-label="${tr('Back')}">‹ ${tr('Back')}</button><span class="eyebrow">${voiceOn ? `<i class="live-dot" aria-hidden="true"></i>${tr('Listening')} · ${kept.length} ${kept.length === 1 ? 'food' : 'foods'} so far` : tr('Check your plate')}</span></div>
         ${voiceOn || heardByVoice ? `<p class="meal-heard"><span class="muted small">${tr('Heard')}</span> “${esc(raw.trim())}”</p>` : ''}
         <p class="muted small" style="margin:0">${voiceOn ? tr('Keep going: each food shows here as it’s heard. ✕ takes one off; tap the mic when you’re done.') : tr('Nothing is saved yet. Tap a food to fix it, use − and + for the amount, or ✕ to take it off.')}</p>
-        <div class="list">${mealPending.map((it, i) => it.removed ? '' : `<div class="row meal-item"><button type="button" class="food-hit" data-mealedit="${i}" aria-label="Change ${esc(it.name)}"><div><b>${esc(it.name)}</b><div class="muted small">${esc(amountLabel(it))}</div></div></button>
+        <div class="list">${mealPending.map((it, i) => it.removed ? '' : `<div class="row meal-item"><button type="button" class="food-hit" data-mealedit="${i}" aria-label="Change ${esc(it.name)}"><div><b>${it.sure || it.picked ? '<span class="tier-tick" aria-label="Sure">✓</span> ' : ''}${esc(it.name)}</b><div class="muted small">${esc(amountLabel(it))}</div></div></button>
           <span class="meal-step"><button type="button" class="ql-step" data-mealstep="${i}:-1" aria-label="Less ${esc(it.name)}">−</button><span class="r data">${fmt(kc(it))}</span><button type="button" class="ql-step" data-mealstep="${i}:1" aria-label="More ${esc(it.name)}">+</button></span>
           <button type="button" class="linkbtn del" data-mealdel="${i}" aria-label="Take off ${esc(it.name)}">✕</button></div>`).join('')}</div>
         ${mealPending.people > 1 ? `<p class="muted small" style="margin:0">Shared by ${mealPending.people}: dishes from the pot are divided by ${mealPending.people}; rotis and pieces you counted are yours.</p>` : ''}
+        ${tierRes ? VT.html(tierRes) + (tierRes.places.length ? `<p class="muted small" style="margin:0">Read as a place, not a food: ${tierRes.places.map(esc).join(', ')}</p>` : '') : ''}
         ${m.unknown.length ? `<p class="muted small" style="margin:0">Didn’t catch: ${[...new Set(m.unknown)].map(esc).join(', ')}${photoOK() ? ` · <button type="button" class="linkbtn" id="mealAskAI">Ask QK’s AI</button>` : ''}</p>` : ''}
         ${kept.length ? `<div class="plate-meal" role="group" aria-label="Which meal?"><span class="small muted">${tr('Which meal?')}</span><div class="chips-scroll">${mealList().map(ml => { const on = ml === (plateMeal || addTarget || nowMeal()); return `<button type="button" class="mchip${on ? ' on' : ''}" data-platemeal="${esc(ml)}" aria-pressed="${on}">${esc(tr(ml))}</button>`; }).join('')}</div></div>` : ''}
-        ${kept.length ? `<button type="button" class="cta" id="mealAddAll">${tr('Log it')} · ${fmt(tot)} kcal</button>` : `<p class="muted small" style="margin:0">${tr('Everything is taken off. Clear the search to start again.')}</p>`}</div>`;
+        ${kept.length ? `<button type="button" class="cta" id="mealAddAll">${tr('Log it')} · ${fmt(tot)} kcal</button>` : tierRes?.ask.length ? '' : `<p class="muted small" style="margin:0">${tr('Everything is taken off. Clear the search to start again.')}</p>`}</div>`;
     }
   }
   const prods = Object.values(F().products || {}).filter(p => p.name.toLowerCase().includes(q.toLowerCase().trim())).slice(0, 5);
@@ -1617,7 +1628,8 @@ function startVoice() {
   if (!canListen()) { input.focus(); input.placeholder = 'Type it: do roti aur chicken karahi'; ctx.toast('Type what you ate, e.g. “do roti aur karahi”'); return; }
   // Urdu screen → Urdu speech; otherwise Indian English, which hears desi dish names and Roman Urdu best.
   // If the phone can't do the language (no iPhone can do Urdu), js/listen.js moves to the next one by itself.
-  const lang = F().voiceLang || (getLang() === 'ur' ? 'ur-PK' : 'en-IN');
+  const en = englishVoice(), lang = en ? 'en-IN' : F().voiceLang || (getLang() === 'ur' ? 'ur-PK' : 'en-IN');
+  if (en) prepareVocab();
   btn.classList.add('listening'); label.textContent = tr('Listening… tap to stop'); voiceOn = true;
   // Tapping again adds to what's already there instead of starting over (QK, 2026-11-30: a pause stopped it, and the
   // next tap wiped the first half).
@@ -1629,12 +1641,16 @@ function startVoice() {
   input.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   listen({
     // Stops only when they tap the mic again: a pause while remembering the next food doesn't end it.
-    lang, manual: true,
+    lang, manual: true, ...(en ? { dual: false, english: true, hints: hardHints() } : {}),
     // Each piece of speech comes with a few guesses: keep the one that names the most foods.
     // The iPhone writes Hindi words in Hindi letters ("घी"): the food list reads Roman Urdu ("ghee").
     onText: (text, final, alts) => {
       if (session !== voiceSession) return;
       clearTimeout(voiceTimer);
+      // English only: the words stay exactly as heard; the recogniser's other guesses only feed "Did you mean".
+      if (en) { if (final) VT.setAlts(alts.filter(a => a !== text)); input.value = join(text); $('#foodClear').hidden = !input.value; }
+      if (en && final) { renderResults(); cloudVoiceHelp(); return; }
+      if (en) { showHeard(input.value); const wait = lastVoiceRender + VOICE_SETTLE_MS - Date.now(); if (wait <= 0) { lastVoiceRender = Date.now(); renderResults(); } else voiceTimer = setTimeout(() => { if (session === voiceSession) { lastVoiceRender = Date.now(); renderResults(); } }, wait); return; }
       if (final) { const infos = (alts.length > 1 ? alts : [text]).map(voiceFoodInfo), texts = infos.map(i => i.text), pick = texts.length > 1 ? bestTranscript(texts) : texts[0];
         if (infos[texts.indexOf(pick)]?.sure === false) voiceUnsure = true;
         input.value = join(pick); $('#foodClear').hidden = !input.value; renderResults(); cloudVoiceHelp(); return; }
@@ -1666,12 +1682,12 @@ async function cloudHeard(blob, before, session) {
   const input = $('#foodSearch'), btn = $('#foodVoice'), label = btn.querySelector('span');
   label.textContent = tr('Reading what you said…');
   let text = '';
-  try { text = await transcribe(blob); }
+  try { text = await transcribe(blob, { adult: aiAllowed() }); }
   catch { voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); ctx.toast('Couldn’t reach the server. Say it again and your phone will listen.'); F().cloudVoiceFail = Date.now(); return; }
   voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate');
   if (session !== voiceSession) return;
   if (!text) { ctx.toast('Didn’t catch anything. Tap the mic and say it again.'); return renderResults(); }
-  const info = voiceFoodInfo(text); if (info.sure === false) voiceUnsure = true;
+  const info = englishVoice() ? { text, sure: true } : voiceFoodInfo(text); if (info.sure === false) voiceUnsure = true;
   input.value = collapseRepeats([before, info.text].filter(Boolean).join(', ')); $('#foodClear').hidden = !input.value; renderResults(); cloudVoiceHelp();
 }
 // The on-device matcher was unsure or found nothing: ask Claude through the app's server (js/foodcloud.js). Adults who
@@ -1679,6 +1695,14 @@ async function cloudHeard(blob, before, session) {
 async function cloudVoiceHelp() {
   const q = $('#foodSearch').value; if (!heardByVoice || !q.trim() || aiExtra?.q === q) return;
   const endpoint = FOODCLOUD_CONFIG.voiceParseEndpoint || (PHOTO_CONFIG.endpoint ? PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-voice-parse') : '');
+  // English only: each open question goes on its own (words only); an answer can tick a food only if it names one dish
+  // in the app's list (js/voicetier.js cloudVerdict).
+  if (englishVoice()) {
+    if (!endpoint || !lastTier?.ask.length) return;
+    const changed = await VT.askCloud(lastTier, g => voiceFallback({ transcript: g.heard, local: { items: [], unknown: [g.heard] }, search: N.search, lookup: N.lookup, endpoint, sure: false }));
+    if (changed && $('#foodSearch').value === q) renderResults();
+    return;
+  }
   const mq = sharedCount(q) > 1 ? stripShared(q) : q;
   const found = await voiceFallback({ transcript: mq, local: withMenus(mq, parseMeal(mq)), search: N.search, lookup: N.lookup, endpoint, sure: !voiceUnsure });
   if (!found?.length || $('#foodSearch').value !== q) return;
@@ -1695,6 +1719,7 @@ function renderCloudVoiceSetting() {
   const offered = !!VOICE_CONFIG.endpoint && cloudVoiceUsable({ enabled: true, profile: ctx.S.profile });
   box.hidden = !offered;
   const cb = $('#foodCloudVoiceOn'); if (cb) cb.checked = !!F().cloudVoice && offered;
+  const ve = $('#foodVoiceEnOn'); if (ve) ve.checked = !!F().voiceEnglish;
 }
 
 /* ---------- Scan a barcode ---------- */
