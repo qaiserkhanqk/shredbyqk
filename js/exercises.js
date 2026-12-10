@@ -127,6 +127,10 @@ const movedBy = (m, c, k, lim) => !!c?.top && c.top[k] != null && Math.abs(m[k] 
 // Tuned on synthetic sets (tools/eval-motion.mjs, 2026-12-10); see docs/motion-accuracy.md for before/after numbers.
 // VALGUS_RATIO: knees narrower than this share of the ankle gap at the bottom = caving in. 0.8 caught only the most
 //   severe cases (knee about 20°+ in from the hip-ankle line); 0.9 catches about 15° and up. Clean reps sat at 1.18+.
+//   Not raised further (checked 2026-12-10): 1.05–1.15 caught more mild/moderate cave on synthetic squats with no extra
+//   false alarms, but only because every synthetic squatter pushes the knees out the same way. A real person squatting
+//   toes-forward with the knees straight over the feet sits near 1.0, so a line at or above 1.0 would flag good reps.
+//   Needs real front-view clips (docs/motion-training-plan.md #1) before it moves.
 // STACK_MAX: wrist outside the elbow, in upper-arm lengths. At 0.45 the forearm had to tilt ~35°, which also stops the
 //   elbow bending past the rep line, so a counted rep could never show it. 0.35 is about 26°.
 // ROUND_DEG: 3D trackers only (ARKit gives a spine joint): the lower-back bend at the bottom more than this past the
@@ -137,6 +141,8 @@ const movedBy = (m, c, k, lim) => !!c?.top && c.top[k] != null && Math.abs(m[k] 
 //   feet). Only a person who stands with the knees closer than that (knock-kneed) gets a lower line; before, everyone's
 //   ordinary standing ratio (~0.78) lowered the line, so the 0.8 rule in practice needed knees at about 0.62 of the ankles.
 export const STAND_KNEE_RATIO = 0.75;
+// LUNGE_HIP_MAX: lunge bottom, hips above the floor as a share of standing (see lu_depth).
+export const LUNGE_HIP_MAX = 0.7;
 export const VALGUS_RATIO = 0.9, STACK_MAX = 0.35, ROUND_DEG = 15, ARCH_DEG = 8, SQUARE_MAX_DEG = 30;
 // Side-shift checks need the body square to the camera (turnOf below); unknown turn (no 3D landmarks) = judged as before.
 const squareOn = c => !(c?.top?.turn > SQUARE_MAX_DEG);
@@ -463,7 +469,13 @@ export const EXERCISES = {
       { id: 'lu_torso', priority: 2, test: (m, c) => m.torsoLean > lim(c, 'luLean', 25),
         cue: 'Stay tall, like a string pulling your head to the ceiling.', yes: 'Tall torso, good.',
         why: 'Excess lean reduces quad loading and stresses the lower back.' },
-      { id: 'lu_depth', priority: 3, test: (m, c) => m.knee > lim(c, 'luDepth', 105),
+      // Not deep enough: the front knee still above 105°, or the hips still more than LUNGE_HIP_MAX of their standing
+      // height above the floor (hip height is a vertical distance, so it reads the same from the side or three-quarter on
+      // and doesn't depend on which leg is hidden). A full lunge, back knee near the floor, brings the hips to about
+      // half their standing height. Synthetic check 2026-12-10: half-depth lunges were counted and never flagged
+      // (front knee about 94°), full reps sat at 0.55–0.64, half reps at 0.75–0.81.
+      { id: 'lu_depth', priority: 3, test: (m, c) => m.knee > lim(c, 'luDepth', 105)
+        || (m.standH != null && c?.base?.standH > 0 && m.standH / c.base.standH > LUNGE_HIP_MAX),
         cue: 'Kiss the floor with your back knee.', yes: 'Good depth.', src: 'S7',
         why: 'Full depth trains the glutes in their lengthened position.' },
     ],
@@ -821,7 +833,7 @@ export const allRules = ex => [...(ex.bottom || []), ...(ex.ascent || []), ...(e
  */
 // A rep takes at least this long from leaving the top to getting back (fast reps are ~0.8–1 s), and moves the main
 // joint at least this far. Lying exercises need the torso at least this far from upright.
-const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T', 'armOut', 'turn', 'spineBend', 'leanBack'];
+const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T', 'armOut', 'turn', 'spineBend', 'leanBack', 'standH'];
 /** Movement fingerprints (degrees of upper arm from the body, at the straight-arm end of the rep). */
 /** Counting starts only after this many steady frames in the start position (a new camera's first frames jump). */
 export const READY_FRAMES = 15, SIT_MAX_DROP = 0.45, STAND_MIN = 1.3, STAND_OF_MAP = 0.8;

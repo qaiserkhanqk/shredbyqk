@@ -104,8 +104,13 @@
     "drills": []
    },
    {
-    "rule": "good:steady",
-    "text": "The test was filmed clearly enough to compare with your next one.",
+    "rule": "good:kneeDrive",
+    "text": "Good knee drive: your thigh came up to about 82° of hip bend.",
+    "drills": []
+   },
+   {
+    "rule": "good:trunkSprint",
+    "text": "Your trunk leaned forward about 25° at its most, which suits fast running.",
     "drills": []
    }
   ],
@@ -162,8 +167,13 @@
     "drills": []
    },
    {
-    "rule": "good:steady",
-    "text": "The test was filmed clearly enough to compare with your next one.",
+    "rule": "good:sideBend",
+    "text": "Your trunk side-bend at release stayed moderate (about 30°).",
+    "drills": []
+   },
+   {
+    "rule": "good:separation",
+    "text": "Your hips and shoulders separated well (about 30° at the most).",
     "drills": []
    }
   ],
@@ -240,6 +250,36 @@
    {
     "rule": "good:steady",
     "text": "The test was filmed clearly enough to compare with your next one.",
+    "drills": []
+   },
+   {
+    "rule": "good:maintain",
+    "text": "Nothing here needs changing now. Keep your usual training and repeat this test in about 6 weeks to see the trend.",
+    "drills": []
+   }
+  ],
+  "coachFlags": [],
+  "retestDays": 42
+ },
+ "sprint low drive only": {
+  "findings": [
+   {
+    "rule": "kneeDriveSprint",
+    "text": "Your knee drive reached about 60° of hip bend. The plan below works on lifting the knee higher in each stride.",
+    "drills": [
+     "aSkip",
+     "yLinearAccelerationWallDrill",
+     "standingKneeDriveBand"
+    ]
+   },
+   {
+    "rule": "good:noAsym",
+    "text": "Your left and right sides moved about the same. Keep it that way.",
+    "drills": []
+   },
+   {
+    "rule": "good:trunkSprint",
+    "text": "Your trunk leaned forward about 25° at its most, which suits fast running.",
     "drills": []
    }
   ],

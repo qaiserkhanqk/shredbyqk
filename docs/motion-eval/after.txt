@@ -1,10 +1,10 @@
-Synthetic movement evaluation (full grid, 103.6 s). Not real people: see docs/motion-accuracy.md.
+Synthetic movement evaluation (full grid, 65.8 s). Not real people: see docs/motion-accuracy.md.
 
 Camera (standard tracker): counting and false alarms on good reps, % of reps
 pattern    sets  countExact  over  under  falseAlarm  partialOk  unsure  topFalse                                     
 squat      112   98.2        0     5      2.9         100        3.2     sq_chest 1.8%, sq_depth 0.7%, sq_lockout 0.4%
 rdl        42    100         0     0      1.4         100        0.5     rdl_squat 0.5%, rdl_arch 0.5%, rdl_arms 0.5% 
-lunge      28    100         0     0      0           0          0                                                    
+lunge      28    100         0     0      0           100        0                                                    
 press      28    96.4        0     1      0.7         100        2.9     pr_even 0.7%                                 
 curl       42    95.2        0     2      0           100        0.5                                                  
 raise      14    92.9        0     1      0           100        2.9                                                  
@@ -73,7 +73,7 @@ ARKit-shaped frames (quick grid)
 pattern  sets  countExact  over  under  falseAlarm  partialOk  unsure  topFalse
 squat    8     100         0     0      0           100        0               
 rdl      6     100         0     0      0           100        0               
-lunge    4     100         0     0      0           0          0               
+lunge    4     100         0     0      0           100        0               
 press    4     100         0     0      0           100        0               
 curl     6     100         0     0      0           100        0               
 pattern  fault        rules               safety  note  mild  moderate  severe  counted
@@ -181,7 +181,7 @@ Before → after (camera)
 pattern    countExact   falseAlarm  partialOk
 squat      98.2 → 98.2  12.4 → 2.9  100 → 100
 rdl        100 → 100    0 → 1.4     100 → 100
-lunge      85.7 → 100   0 → 0       0 → 0    
+lunge      85.7 → 100   0 → 0       0 → 100  
 press      96.4 → 96.4  2.9 → 0.7   100 → 100
 curl       100 → 95.2   0 → 0       100 → 100
 raise      100 → 92.9   2.9 → 0     100 → 100

@@ -100,15 +100,16 @@ const SAMPLES = {
   'bowling faults': ['bowling', { sideBend: 46, separation: 12, elbowFlag: 18 }],
   'kick faults': ['kick', { separation: 12, hipAddR: 16 }],
   'other': ['other', {}],
+  'sprint low drive only': ['sprint', { hipL: 60, hipR: 62 }],
 };
 const fired = new Set(), drafts = {};
 for (const [name, [preset, v]] of Object.entries(SAMPLES)) {
   const report = P.buildReport(P.sampleResult(preset, v), { preset });
   const d = P.draftFor(report, { lib: LIB, now: NOW });
   for (const f of [...d.findings, ...d.coachFlags]) fired.add(f.rule);
-  // Known gap (2026-12-10): a clean sprint, bowling or 'other' test has only 2 true positive lines to add, under
-  // FINDINGS.min. Squats reach 3. Checked here as at least 2 so a change either way shows up.
-  ok(`${name}: 2–${FINDINGS.max} findings`, d.findings.length >= (preset === 'squat' ? FINDINGS.min : 2) && d.findings.length <= FINDINGS.max, d.findings.length);
+  ok(`${name}: ${FINDINGS.min}–${FINDINGS.max} findings`, d.findings.length >= FINDINGS.min && d.findings.length <= FINDINGS.max, d.findings.length);
+  // A positive line never sits next to a fault it contradicts, and 'nothing needs changing' only when nothing fired.
+  if (d.findings.some(f => !f.rule.startsWith('good:'))) ok(`${name}: no 'nothing needs changing' line beside a finding`, !d.findings.some(f => f.rule === 'good:maintain'));
   const sooner = d.findings.some(f => f.priority === 1);
   ok(`${name}: retest in ${sooner ? RETEST.soonerDays : RETEST.days} days`, d.retestAt === NOW + (sooner ? RETEST.soonerDays : RETEST.days) * DAY);
   ok(`${name}: draft passes the coach check`, P.checkDraft(d, LIB).length === 0, P.checkDraft(d, LIB));

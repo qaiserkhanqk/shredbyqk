@@ -47,6 +47,7 @@ sets between runs with different random seeds (a separate run gave 100% for curl
 | New: leaning back at the top of an RDL, side-on (rdl_arch). Feeds the pelvic-tilt weak link | 97–100% moderate/severe, 1.4% of clean RDL reps |
 | New: lower back rounding at the bottom of a squat or RDL (sq_round, rdl_round). **3D tracking only** | ARKit: RDL 75 / 96 / 100%, squat 29 / 63 / 67% (mild/moderate/severe), 0% clean reps flagged. Not possible on the standard camera tracker: one 2D camera has no point on the lower back. |
 | Map-me-first count drops by 4 frames on an unclear frame instead of restarting | Noisy side-on sets now lock on before the first rep (lunge counted exactly 86 → 100%) |
+| Lunge depth also judged by hip height: hips still above 0.7 of their standing height at the bottom = not deep enough (works side-on and three-quarter on) | Half-depth lunges flagged 0 → 100%; clean lunge reps flagged 0% |
 | Shoulder angle smoothed like the other angles | Lateral raise clean reps flagged 7.4 → 0%; mild "too high" caught 100 → 94% |
 
 Some of the other gains in docs/motion-eval/after.txt come from fixing the test itself (who owns a rep for exercises
@@ -55,8 +56,11 @@ that start at the bottom, and a fault held through the top of the rep), not from
 ## Still weak
 
 - Mild faults on a single camera: knee cave, heels lifting, hips rising first, bar drifting, body sway, press flare.
+- Knee cave, mild and moderate: still 0%. Moving the line to 1.05–1.15 of ankle width caught 38–63% of moderate cave
+  with no extra synthetic false alarms. That only holds because every synthetic squatter pushes the knees out the same
+  way. A real person squatting toes-forward with the knees straight over the feet reads about 1.0, so the line stays at
+  0.9 until real front-view clips show where good reps sit.
 - Lunge short stride: about 20–30% on the camera tracker.
-- Partial reps on the lunge aren't flagged (0%).
 - Lower-back rounding can't be seen without 3D tracking.
 
 ## Rehab range tests: angle error against the true angle (degrees)

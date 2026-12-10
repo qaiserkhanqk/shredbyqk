@@ -1,5 +1,5 @@
 {
- "when": "2026-12-10T18:42:36.163Z",
+ "when": "2026-12-10T19:07:08.829Z",
  "quick": false,
  "camera": {
   "patterns": {
@@ -96,7 +96,7 @@
     "goodFlagged": 0,
     "faultsOnGood": {},
     "partial": 8,
-    "partialOk": 0,
+    "partialOk": 8,
     "unsure": 0,
     "byView": {
      "90": {
@@ -1110,7 +1110,7 @@
     "goodFlagged": 0,
     "faultsOnGood": {},
     "partial": 8,
-    "partialOk": 0,
+    "partialOk": 8,
     "unsure": 0,
     "byView": {
      "90": {
@@ -3688,7 +3688,7 @@
      "over": 0,
      "under": 0,
      "falseAlarm": 0,
-     "partialOk": 0,
+     "partialOk": 100,
      "unsure": 0,
      "topFalse": ""
     },
@@ -4221,7 +4221,7 @@
      "over": 0,
      "under": 0,
      "falseAlarm": 0,
-     "partialOk": 0,
+     "partialOk": 100,
      "unsure": 0,
      "topFalse": ""
     },

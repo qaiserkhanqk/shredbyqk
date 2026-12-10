@@ -135,6 +135,12 @@ export const GOOD_LINES = {
   depthOk: 'Your squat depth looked good for training (about {v}° of knee bend).',
   trunkOk: 'Your trunk stayed fairly upright (about {v}° from upright).',
   steady: 'The test was filmed clearly enough to compare with your next one.',
+  // Added 2026-12-10 so a clean sprint, bowling or other test also reaches FINDINGS.min with true lines, not faults.
+  kneeDriveOk: 'Good knee drive: your thigh came up to about {v}° of hip bend.',
+  trunkSprintOk: 'Your trunk leaned forward about {v}° at its most, which suits fast running.',
+  sideBendOk: 'Your trunk side-bend at release stayed moderate (about {v}°).',
+  separationOk: 'Your hips and shoulders separated well (about {v}° at the most).',
+  maintain: 'Nothing here needs changing now. Keep your usual training and repeat this test in about {d} weeks to see the trend.',
 };
 
 /** Words the athlete version must never contain (UAE health-advertising wording rules). */
