@@ -19,6 +19,7 @@ import { initCoachRehab, loadRehab, rehabHTML, reviewHTML } from './coach-rehab.
 import { initCoachMenus, loadMenus } from './coach-menus.js';
 import { initCoachCorrectives, loadCorrectives, correctivesHTML } from './coach-correctives.js';
 import { initCoachBloodPlan, loadBloodPlan, bloodPlanHTML, cycleFlagHTML } from './coach-bloodplan.js';
+import { initCoachBrain, loadBrain, brainHTML, renderTeam } from './coach-brain.js';
 import { initCoachPerf, loadPrograms, renderAlerts, perfRowChips, perfHTML, assignHTML } from './coach-perf.js';
 
 const $ = s => document.querySelector(s);
@@ -56,6 +57,7 @@ async function load() {
   await loadRehab(state.raw.profiles.map(p => p.id)).catch(e => console.warn('rehab:', e.message));
   await loadCorrectives(state.raw.profiles.map(p => p.id)).catch(e => console.warn('correctives:', e.message));
   await loadBloodPlan(state.raw.profiles.map(p => p.id)).catch(e => console.warn('blood plan:', e.message));
+  await loadBrain(state.raw.profiles.map(p => p.id)).catch(e => console.warn('day brain:', e.message));
   await loadPrograms(state.raw.profiles.map(p => p.id)).catch(e => console.warn('programmes:', e.message));
   const { profiles, sets, opens, checks, food = [] } = state.raw, by = (rows, id) => rows.filter(r => r.client_id === id);
   state.cards = sortCards(profiles.map(p => clientCard(p, by(sets, p.id), by(opens, p.id), by(checks, p.id), { now, names, food: by(food, p.id) })));
@@ -91,6 +93,7 @@ function render() {
       <span class="nums"><strong>${c.daysTrained}/${c.weeklyGoal}</strong> days<span>${c.form == null ? '–' : c.form + '%'} form</span></span>
       <span class="why">${esc(c.reason)} · seen ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}${habitChip(c.id)}${perfRowChips(c.id)}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
   renderWeek(state);
+  try { renderTeam(); } catch (e) { console.warn('team view', e); }
   renderDetail();
 }
 
@@ -122,6 +125,7 @@ function renderDetail() {
     ${foodHTML(c.food)}
     ${planHTML(c)}
     ${habitsHTML(c)}
+    ${brainHTML(c)}
     ${correctivesHTML(c)}
     ${bloodPlanHTML(c)}
     ${cycleFlagHTML(c)}
@@ -243,6 +247,7 @@ initCoachHabits({ state, cloud, toast, render: () => render(), renderDetail: () 
 initCoachRehab({ state, cloud, toast });
 initCoachCorrectives({ state, cloud, toast, renderDetail: () => renderDetail() });
 initCoachBloodPlan({ state, cloud, toast, renderDetail: () => renderDetail() });
+initCoachBrain({ state, cloud, toast, renderDetail: () => renderDetail(), select: id => { state.sel = id; render(); } });
 initCoachMenus({ state, cloud, toast });
 initCoachPerf({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail(), select: id => { state.sel = id; state.filter = 'all'; render(); } });
 initReword({ token: () => cloud?.session?.access_token || null, rerender: () => render() });

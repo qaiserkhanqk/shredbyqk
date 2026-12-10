@@ -2331,3 +2331,14 @@ html.ar-live #viewport video { display: none; }
 .sr-clash.stop { border-color: rgba(var(--warn-rgb), .8); } .sr-clash.ok { opacity: .85; }
 .sr-adjust { border-color: rgba(var(--glow-rgb), .6); }
 #srMine input, #srMine select, #srMine textarea { width: 100%; box-sizing: border-box; }
+/* Daily brain (js/brain-today-ui.js): plan card, explain table, report feature cards. */
+.bx-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.bx-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.bx-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.bx-table tr.bx-used td:first-child { font-weight: 600; }
+.bx-feat summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.bx-feat[open] summary { margin-bottom: 8px; }
+.mood-extras summary { cursor: pointer; padding: 4px 0; }
+.mood-extras[open] { display: grid; gap: 8px; }
+.linkish { background: none; border: 0; color: var(--accent, inherit); text-decoration: underline; padding: 0 4px; cursor: pointer; }
+@media print { body > *:not(#rsheet) { display: none !important; } #rsheet { position: static !important; } }

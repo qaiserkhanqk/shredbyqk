@@ -134,6 +134,8 @@ import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
 import * as sigMod from './signature.js';
 import * as liftFix from './liftfix.js';
+import * as dayBrainUI from './brain-today-ui.js';
+import { reportReminders } from './brain-report.js'; // the daily brain: one decision a day from every signal (js/brain-today.js)
 import * as wlUI from './weaklinks-ui.js'; // weak links: noticed patterns → corrective exercises in the plan
 import * as bpUI from './bloodsplan-ui.js'; // blood results → plan changes (js/bloodsplan.js), same loop as the weak links
 import { initBloodsSignup } from './bloods-signup.js'; // optional bloods step at sign-up
@@ -224,7 +226,7 @@ const persist = () => {
 ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
-initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id) });
+initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), extras: () => ({ cycleOn: readFlags().cycleTracking, ramadanFemale: S.profile?.sex === 'female' && personal.ramadanOn(S.profile) }), onExtras: () => { try { dayBrainUI.refresh({ force: true }); } catch {} } });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
 initHabits({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud }); // habits QK assigned, on Home (js/habits-ui.js)
@@ -714,7 +716,7 @@ function readyToday() {
 // Everything that changes today's load: how they feel, coming back from a break, Ramadan, how the last workouts felt.
 function todayAdjust() {
   const r = readyToday();
-  return bpUI.adjust(personal.combine(r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })())); // an urgent blood result: no added sets that week
+  return bpUI.adjust(personal.combine(r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })(), (() => { try { return dayBrainUI.planAdjust(); } catch { return null; } })())); // an urgent blood result: no added sets that week
 }
 // One exercise's weight today: the day's adjustment, 80% for two weeks after a sore spot clears, the home-weights ceiling.
 function adjustKg(id, kg, cls) {
@@ -747,6 +749,7 @@ function wlCtx() {
 wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
 initHormones({ S: () => S, persist: () => persist(), toast: t => toast(t) });
 bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => ({ ...wlCtx(), rehabProgramme: /rehab/i.test(activeProgram()?.id || '') }), onChange: () => { try { renderToday(); } catch {} }, go: id => tab(id), toast: t => toast(t), notifyOff: () => notifyLevel(S) === 'off' });
+dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => null, onChange: () => { try { renderToday(); } catch {} } });
 // Easy cardio closes every gym workout, by goal: fat loss 20 min, recomposition 15, muscle building 10 (QK,
 // 2026-12-02). Not for athlete, rehab or running plans, and not when the day already has cardio in it.
 function withCardio(items) {
@@ -823,6 +826,7 @@ function renderToday() {
   try { renderLifeCards(); } catch (e) { console.warn('life cards', e); }
   try { wlUI.update(); } catch (e) { console.warn('weak links', e); }
   try { bpUI.update(); } catch (e) { console.warn('bloods plan', e); }
+  try { dayBrainUI.update(); } catch (e) { console.warn('day brain', e); }
   try { renderHomeFood(); } catch (e) { console.warn('home food', e); }
   try { renderWalkCard(); } catch (e) { console.warn('walk card', e); }
   try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}
@@ -4659,7 +4663,7 @@ setInterval(checkRehabReminder, 5 * 60e3); document.addEventListener('visibility
 async function syncFeatureReminders() {
   if (wiping) return; // "Delete all my data" is running
   const off = notifyLevel(S) === 'off';
-  const lists = { brain: LNX.brainPlan(speedProgram(S.brain?.drills || []), { off }), combine: LNX.combinePlan(S.combine, { off }) };
+  const lists = { brain: LNX.brainPlan(speedProgram(S.brain?.drills || []), { off }), combine: LNX.combinePlan(S.combine, { off }), report: reportReminders(S, Date.now(), { off }) };
   let changed = false;
   for (const [ch, items] of Object.entries(lists)) {
     await LNX.syncChannel(ch, items);

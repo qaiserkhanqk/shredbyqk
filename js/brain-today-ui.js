@@ -1,0 +1,168 @@
+// The daily brain on screen (logic: js/brain-today.js, js/brain-report.js).
+//   Home (#brainHome)  at most 3 cards: support, "Today's plan was adjusted" (each change with its reason and Undo),
+//                      the heads-up card, then small tips (habits with Done / Not today). Plus the monthly report card.
+//   Explain sheet      every signal used, its value against the person's normal, which rule won and why, what was
+//                      ignored (switched off, out of date) and "Your results beat your DNA" when that happens.
+//   What the brain uses  switch any source off; "Anything we should know?" (medicines and conditions).
+//   Monthly report     summary, then one collapsed card per feature (tap to open); share as an image or save as PDF.
+// Everything runs on the phone. No AI or third-party calls (so under-18s get exactly the same, on-device only).
+import * as BT from './brain-today.js';
+import * as BS from './brain-signals.js';
+import * as BR from './brain-report.js';
+import { crisisLine } from './safety.js';
+import { dayKey } from './load.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let host = null, last = null, lastAt = 0, busy = null, inputs = {};
+const S = () => host.S();
+const fmtV = s => (typeof s.value === 'boolean' ? 'yes' : `${s.value}${s.unit && !/^of /.test(s.unit) ? (s.unit.startsWith('/') || s.unit === '%' || s.unit === '×' ? '' : ' ') + s.unit : s.unit ? ' ' + s.unit : ''}`);
+
+/** host: { S(), persist(), toast(), go(tab), openSheet(html), cycleOn(), rehabArea(), tempC(), onChange() } */
+export function initBrainToday(h) {
+  host = h;
+  document.addEventListener('click', onClick);
+  document.addEventListener('change', onChange);
+  if (/[?&]report=1/.test(location.search)) setTimeout(() => openReport(), 600);
+}
+// The coach's locks, overrides and report line: Supabase when signed in, else the demo dashboard on this device.
+async function coachRow() {
+  try { const c = host.cloud?.(); if (c?.signedIn && c.coachBrain) return await c.coachBrain(); } catch { /* offline */ }
+  try { const r = JSON.parse(localStorage.getItem('qk_coach_brain') || 'null')?.['this-phone']; return r ? { locks: r.locks, report_line: r.report_line, at: r.at } : null; } catch { return null; }
+}
+/** Today's decision, recomputed at most every 10 minutes (or when asked). */
+export async function refresh({ force = false } = {}) {
+  if (!host) return null;
+  if (busy) return busy;
+  if (!force && last && Date.now() - lastAt < 10 * 60e3 && last.day === dayKey(Date.now())) return last;
+  busy = (async () => {
+    const s = S(), cycleOn = !!host.cycleOn?.();
+    try { const row = await coachRow(); if (row) BT.applyCoach(s, row); } catch { /* keep the last one */ }
+    inputs = { bloods: await BS.readBloods(s), cycle: cycleOn ? await BS.readCycle(s) : null, dna: await BS.readDna(s), rehabArea: host.rehabArea?.() || null, tempC: host.tempC?.() };
+    const before = JSON.stringify(BT.planAdjust(last));
+    last = BT.decideToday(s, inputs); lastAt = Date.now();
+    BT.applyToday(s, last); host.persist();
+    render();
+    if (JSON.stringify(BT.planAdjust(last)) !== before) host.onChange?.();
+    return last;
+  })().finally(() => { busy = null; });
+  return busy;
+}
+/** For js/app.js todayAdjust(): the brain's change in the combine() shape, or null. */
+export const planAdjust = () => BT.planAdjust(last);
+export const decision = () => last;
+/** Called from renderToday(): draw what we have, refresh in the background when stale. */
+export function update() { render(); if (!last || Date.now() - lastAt > 10 * 60e3 || last.day !== dayKey(Date.now())) refresh().catch(e => console.warn('day brain', e)); }
+
+/* ---------- Home ---------- */
+const habitBtns = c => (c.habit ? `<div class="btn-row"><button type="button" class="ghost" data-bx="habit:${c.habit}:0">Not today</button><button type="button" class="cta" data-bx="habit:${c.habit}:1">Done</button></div>` : '');
+function cardHTML(c, d) {
+  if (c.kind === 'support') return `<div class="card stack bx-card" data-bxcard="support"><span class="eyebrow">Checking in</span><p style="margin:0">${esc(c.text)}</p><p class="muted small" style="margin:0">${esc(crisisLine('en'))}</p><div class="btn-row"><button type="button" class="ghost" data-mood="help">Find a helpline</button><button type="button" class="cta" data-mood="qk">Message QK</button></div></div>`;
+  if (c.kind === 'plan') {
+    const rows = d.changes.map(x => `<li class="${x.undone ? 'muted' : ''}"><b>${esc(x.text)}</b>${x.why ? `<br><span class="muted small">${esc(x.why)}</span>` : ''}${x.undone ? ' <span class="muted small">(undone)</span>' : x.rule === 'coach.override' ? '' : ` <button type="button" class="linkish small" data-bx="undo:${x.setting}">Undo</button>`}</li>`).join('');
+    return `<div class="card stack bx-card" id="bxPlan" data-bxcard="plan"><span class="eyebrow">Today</span><b>${d.locked && !d.changes.length ? 'Your coach set today\'s plan' : 'Today\'s plan was adjusted'}</b>${rows ? `<ul class="bx-list">${rows}</ul>` : ''}${d.doctor ? `<p class="muted small" style="margin:0">${esc(d.doctor)}</p>` : ''}<div class="btn-row"><button type="button" class="ghost" data-bx="explain" id="bxWhy">Why?</button></div></div>`;
+  }
+  const eyebrow = { forecast: 'Heads up', doctor: 'Worth a check', mind: 'Mind', habit: 'Small habit', pattern: 'Pattern noticed', skin: 'Skin', test: 'Next test', tip: 'Tip' }[c.kind] || 'Tip';
+  const go = c.go ? `<div class="btn-row"><button type="button" class="ghost" data-bx="go:${c.go}">Open</button></div>` : '';
+  return `<div class="card stack bx-card" data-bxcard="${esc(c.id)}"><span class="eyebrow">${eyebrow}</span><p style="margin:0">${esc(c.text)}</p>${habitBtns(c)}${go}${c.kind === 'forecast' ? '<div class="btn-row"><button type="button" class="ghost" data-bx="explain">Why?</button></div>' : ''}</div>`;
+}
+export function render() {
+  const el = $('#brainHome'); if (!el || !host) return;
+  const d = last, s = S(), out = [];
+  if (d) {
+    const k = d.day, done = s.dayBrain?.habits?.[k] || {}, dismissed = s.dayBrain?.dismissed?.[k] || {};
+    for (const c of d.cards) if (!(c.habit && done[c.habit] != null) && !dismissed[c.id]) out.push(cardHTML(c, d));
+  }
+  const mk = dayKey(Date.now()).slice(0, 7);
+  if (BR.isReportDay(s) || s.dayBrain?.reportOpen === mk) out.push(`<div class="card stack bx-card" data-bxcard="report"><span class="eyebrow">Monthly report</span><b>Your month is ready</b><span class="muted small">What went well, and one or two things to try next.</span><div class="btn-row"><button type="button" class="cta" data-bx="report" id="bxReportBtn">See my month</button></div></div>`);
+  el.innerHTML = out.join(''); el.hidden = !out.length;
+}
+
+/* ---------- Explain ---------- */
+const REASON = { 'coach-lock': 'your coach locked today', stale: 'the data is too old to change the plan', 'no-increase': 'never pushed harder on a day a safety or recovery sign is showing', overruled: 'a higher-priority rule already set it', 'no-flip': 'the plan went the other way in the last 3 days, so it stays steady', cap: 'only 2 plan changes a day' };
+export function explainHTML(d = last) {
+  if (!d) return '<p class="muted">Nothing to explain yet.</p>';
+  const s = S(), prefs = BS.prefsOf(s), sig = d.explain.signals.filter(x => x.key !== 'planned');
+  const rows = sig.map(x => `<tr class="${x.used ? 'bx-used' : ''}"><td>${esc(x.label)}${x.private ? ' <span class="muted small">(private)</span>' : ''}</td><td><b>${esc(fmtV(x))}</b></td><td class="muted small">${x.normal != null ? `${x.target ? 'target' : 'your normal'} ${esc(Math.round(x.normal * 10) / 10)}` : ''}${x.stale ? ' · out of date' : ''}${x.weight != null ? ` · weight ${Math.round(x.weight * 100)}%` : ''}</td></tr>`).join('');
+  const won = d.changes.map(c => `<li><b>${esc(c.text)}</b>: ${esc(c.why || 'your coach')} <span class="muted small">(rule ${esc(c.rule)})</span></li>`).join('');
+  const lost = d.explain.rejected.filter(r => r.reason !== 'overruled' || r.setting).map(r => `<li class="muted small">${esc(BT.RULE[r.rule] ? r.rule : r.rule)}: not used, ${esc(REASON[r.reason] || r.reason)}</li>`).join('');
+  const ign = d.explain.ignored.map(i => `<li class="muted small">${esc(i.why)}</li>`).join('');
+  const od = prefs.outdoor?.[d.day];
+  return `<div class="stack" id="bxExplain"><h3 style="margin:0">Why today looks like this</h3>
+    ${won ? `<b>What changed</b><ul class="bx-list">${won}</ul>` : '<p class="muted" style="margin:0">No changes today: nothing in your data asked for one.</p>'}
+    ${d.explain.dnaBeaten ? '<p style="margin:0"><b>Your results beat your DNA.</b> <span class="muted small">Your sleep is the same on late-coffee days, so the caffeine tip is off.</span></p>' : ''}
+    ${sig.length ? `<b>What the app looked at</b><table class="bx-table"><tbody>${rows}</tbody></table>` : '<p class="muted small" style="margin:0">No signals yet. Log a check-in or connect Apple Health and the app starts learning your normal.</p>'}
+    ${lost ? `<details><summary class="muted small">Rules that didn't change anything</summary><ul class="bx-list">${lost}</ul></details>` : ''}
+    ${ign ? `<b>Not used today</b><ul class="bx-list">${ign}</ul>` : ''}
+    <div class="mood-energy" role="group" aria-label="Training outdoors today"><span class="muted small">Training outdoors today?</span>${[['outdoor', 'Yes'], ['hot', 'Hot'], ['very-hot', 'Very hot']].map(([v, w]) => `<button type="button" class="mood-chip${od === v ? ' on' : ''}" data-bx="outdoor:${v}" aria-pressed="${od === v}">${w}</button>`).join('')}</div>
+    <p class="muted small" style="margin:0">These are patterns in your own numbers, not a diagnosis. Ask a doctor about anything that worries you.</p>
+    <div class="btn-row"><button type="button" class="ghost" data-bx="prefs" id="bxPrefsBtn">What the brain uses</button></div></div>`;
+}
+export function openExplain() { host.openSheet(explainHTML()); }
+
+/* ---------- What the brain uses ---------- */
+export function prefsHTML() {
+  const s = S(), p = BS.prefsOf(s), h = s.profile?.health || {};
+  const src = Object.entries(BS.SOURCES).map(([k, v]) => k === 'dna'
+    ? `<label class="row muted small" style="gap:8px"><input type="checkbox" disabled> ${esc(v.label)}</label>`
+    : `<label class="row" style="gap:8px"><input type="checkbox" data-bxsrc="${k}"${p.off?.[k] ? '' : ' checked'}> ${esc(v.label)}</label>`).join('');
+  const meds = Object.entries(BS.MEDS).map(([k, w]) => `<label class="row" style="gap:8px"><input type="checkbox" data-bxmed="${k}"${h[k] ? ' checked' : ''}> ${esc(w)}</label>`).join('');
+  return `<div class="stack" id="bxPrefs"><h3 style="margin:0">What the brain uses</h3><p class="muted small" style="margin:0">Untick anything you don't want used for your daily plan. It stays on your phone either way.</p>${src}
+    <h3 style="margin:8px 0 0">Anything we should know?</h3><p class="muted small" style="margin:0">Optional. Some medicines change heart rate, so the app stops using heart-rate signals and asks you to check training changes with your doctor.</p>${meds}</div>`;
+}
+
+/* ---------- Monthly report ---------- */
+export function reportHTML(r) {
+  if (!r.lines.length) return '<div class="stack" id="bxReport"><h3 style="margin:0">Your month</h3><p class="muted">Not enough logged this month for a report yet. Keep going and it fills itself in.</p></div>';
+  const sum = r.lines.map(l => (/^• /.test(l) ? `<li>${esc(l.slice(2))}</li>` : /^(What improved|Small wins|Work on next month|Coming up)$/.test(l) ? `<b>${esc(l)}</b>` : `<p style="margin:0">${esc(l)}</p>`)).join('').replace(/<\/b>((?:<li>.*?<\/li>)+)/g, '</b><ul class="bx-list">$1</ul>');
+  const feats = r.features.map(f => `<details class="card bx-feat" data-bxfeat="${f.id}"><summary><b>${esc(f.title)}</b> <span class="muted small">${esc(f.headline.label)}: ${esc(f.headline.text)} ${esc(f.headline.arrow || '')}</span></summary>
+    <table class="bx-table"><tbody>${f.metrics.map(m => `<tr><td>${esc(m.label)}</td><td><b>${esc(m.text)}</b></td><td class="muted small">${esc(m.arrow || '')} ${esc(m.change && m.change !== 'new' ? `${m.change} vs last month` : m.change === 'new' ? 'first month' : '')}</td></tr>`).join('')}</tbody></table></details>`).join('');
+  return `<div class="stack" id="bxReport"><h3 style="margin:0">${esc(r.title)}</h3>${sum}${feats ? `<b>By feature</b>${feats}` : ''}
+    <div class="btn-row"><button type="button" class="ghost" data-bx="pdf">Save as PDF</button><button type="button" class="cta" data-bx="share" id="bxShare">Share image</button></div></div>`;
+}
+let report = null;
+export async function openReport() {
+  const s = S(); if (!last) await refresh();
+  const ctx = { weightGoal: !!last?.ctx?.weightGoal, minor: !!last?.ctx?.minor };
+  report = BR.buildReport(s, { bloods: inputs.bloods, cycle: inputs.cycle, ctx });
+  BR.saveReport(s, report); host.persist();
+  host.openSheet(reportHTML(report));
+}
+/** The share image: summary plus one headline line per feature, drawn on a canvas (no network). */
+export function shareCanvas(r = report) {
+  const lines = BR.shareLines(r), W = 1080, lh = 44, c = document.createElement('canvas');
+  c.width = W; c.height = 120 + lines.length * lh;
+  const g = c.getContext('2d'); g.fillStyle = '#0f1115'; g.fillRect(0, 0, W, c.height);
+  lines.forEach((l, i) => { g.fillStyle = i === 0 ? '#ffffff' : /^•/.test(l) ? '#c9ccd3' : '#ffffff'; g.font = `${i === 0 ? 'bold 44px' : /^(What|Small|Work|Coming|This month)/.test(l) ? 'bold 34px' : '30px'} -apple-system, system-ui, sans-serif`; g.fillText(l.slice(0, 70), 60, 90 + i * lh); });
+  return c;
+}
+async function share() {
+  if (!report) return;
+  const c = shareCanvas(report), blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const file = blob && typeof File !== 'undefined' ? new File([blob], `shred-${report.month}.png`, { type: 'image/png' }) : null;
+  try { if (file && navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: report.title }); } catch { return; }
+  const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = `shred-${report.month}.png`; a.click();
+}
+
+/* ---------- Events ---------- */
+async function onClick(e) {
+  const b = e.target.closest('[data-bx]'); if (!b || !host) return;
+  const [act, a1, a2] = b.dataset.bx.split(':'), s = S(), k = last?.day;
+  if (act === 'undo' && k) { BT.undo(s, k, a1); const c = last.changes.find(x => x.setting === a1); if (c) c.undone = true; host.persist(); host.toast('Undone. Today goes back to your plan for that.'); host.onChange?.(); }
+  else if (act === 'explain') openExplain();
+  else if (act === 'prefs') host.openSheet(prefsHTML());
+  else if (act === 'report') { (s.dayBrain ||= {}).reportOpen = dayKey(Date.now()).slice(0, 7); await openReport(); }
+  else if (act === 'share') await share();
+  else if (act === 'pdf') window.print();
+  else if (act === 'go') host.go?.(a1);
+  else if (act === 'habit' && k) { ((s.dayBrain ||= {}).habits ||= {})[k] = { ...(s.dayBrain.habits[k] || {}), [a1]: a2 === '1' }; host.persist(); host.toast(a2 === '1' ? 'Nice. Ticked for today.' : 'No problem.'); }
+  else if (act === 'outdoor' && k) { const p = (s.dayBrainPrefs ||= {}); p.outdoor = { [k]: p.outdoor?.[k] === a1 ? undefined : a1 }; host.persist(); await refresh({ force: true }); host.openSheet(explainHTML()); return; }
+  render();
+}
+async function onChange(e) {
+  const t = e.target; if (!host || !t.matches?.('[data-bxsrc],[data-bxmed]')) return;
+  const s = S();
+  if (t.dataset.bxsrc) { const p = (s.dayBrainPrefs ||= {}); (p.off ||= {})[t.dataset.bxsrc] = !t.checked; if (t.checked) delete p.off[t.dataset.bxsrc]; }
+  else { const h = ((s.profile ||= {}).health ||= {}); if (t.checked) h[t.dataset.bxmed] = true; else delete h[t.dataset.bxmed]; }
+  host.persist(); await refresh({ force: true });
+}

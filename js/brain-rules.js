@@ -1,0 +1,132 @@
+// Daily brain, step 2: the rule table. Data, not code: QK can tune every threshold here, and each rule is written up
+// in docs/brain-rules.md ("[J] needs QK sign-off"). js/brain-today.js runs the table.
+// Fixed priority (a lower tier always wins a conflict over the same setting):
+//   1 safety (illness, doctor flags, urgent bloods, pregnancy, low energy availability, extreme heat)
+//   1.5 rehab (its restrictions override everything except safety)
+//   2 recovery (HRV, sleep, soreness, load, mood and stress, illness return, travel, Ramadan, heat)
+//   3 bloods   4 cycle (natural cycles only)   5 weekly trend (progress, deload, protein)
+//   6 low priority: skin, hair, habits, Mind suggestions, DNA. Cards only: they never change the plan.
+// Conditions: { s, f?, op?, v? } reads signal s (field f, default 'value'); { all }, { any }, { not }, { ctx }.
+// A bare { s } means "the signal exists". Missing signals never match, so no data → no action.
+
+export const TIER = Object.freeze({ safety: 1, rehab: 1.5, recovery: 2, bloods: 3, cycle: 4, trend: 5, low: 6 });
+export const CAP = Object.freeze({ changesPerDay: 2, cardsPerDay: 3, noFlipDays: 3 });
+// Setting values, worst-to-best; lower = easier. Used for "never raise" and "no flip-flopping".
+export const RANK = Object.freeze({ intensity: { rest: -2, lighter: -1, harder: 1 }, volume: { less: -1, more: 1 }, session: { 'rest-day': -2, 'no-hiit': -1, 'indoor-or-early': -1, 'earlier-shorter': -1, 'after-iftar': 0 } });
+// Cycle evidence levels strong enough to use (the cycle branch's names; numbers 2+ also accepted) [J].
+export const CYCLE_EVIDENCE_OK = Object.freeze(['observed', 'logged', 'confirmed', 'personal', 'high', 'moderate']);
+
+/** What each setting value means for the person (the card) and for the plan (js/personal.js combine shape). */
+export const SETTINGS = Object.freeze({
+  intensity: { rest: { text: 'Much lighter: 10% less weight, one set fewer', load: 0.9, setDelta: -1 }, lighter: { text: 'Lighter session: 5% less weight', load: 0.95 }, harder: { text: 'Push a little harder' } },
+  volume: { less: { text: 'One set fewer on the extras', setDelta: -1 }, more: { text: 'One extra set on the extras', setDelta: 1 } },
+  session: {
+    'rest-day': { text: 'Recovery day: a walk, mobility or easy cardio. If you train, it is lighter', load: 0.9, setDelta: -1 },
+    'no-hiit': { text: 'No hard intervals today: keep cardio easy' },
+    'indoor-or-early': { text: 'Train indoors, or early before the heat', load: 0.95 },
+    'earlier-shorter': { text: 'Go earlier and keep intervals shorter' },
+    'after-iftar': { text: 'Train after iftar, or in the hour before it' },
+  },
+  food: {
+    iron: { text: 'Iron-rich food today: meat, lentils or spinach, with some vitamin C' },
+    'eat-enough': { text: 'Eat enough today: add a snack around training' },
+    protein: { text: 'A protein-rich snack after training' },
+    'vitamin-d': { text: 'Vitamin D foods: eggs and oily fish, plus some daylight' },
+    b12: { text: 'B12 foods: eggs, dairy, meat or fish' },
+    'suhoor-iftar': { text: 'Split water and protein between suhoor and iftar' },
+    portion: { text: 'Keep portions to your target today' },
+  },
+  recovery: { 'sleep-early': { text: 'Aim for bed 30 minutes earlier tonight' }, fluids: { text: 'Drink before, during and after: pale-yellow urine is the aim' } },
+});
+
+const lowBlood = id => ({ all: [{ s: `blood.${id}`, op: 'in', v: ['out', 'borderline'] }, { s: `blood.${id}`, f: 'dir', op: '==', v: 'low' }, { s: `blood.${id}`, f: 'stale', op: '!=', v: true }] });
+const C = (text, kind = 'tip', extra = {}) => ({ kind, text, ...extra });
+
+export const RULES = Object.freeze([
+  /* ---- 1 Safety ---- */
+  { id: 'safety.illness', tier: 1, area: 'recovery', ill: true, blocksIncrease: true, why: ['wristTemp', 'rhr'],
+    when: { all: [{ s: 'wristTemp', f: 'dev', op: '>=', v: 0.5 }, { s: 'rhr', f: 'dev', op: '>=', v: 5 }, { s: 'rhr', f: 'z', op: '>=', v: 2 }] },
+    set: { intensity: 'rest', session: 'rest-day' } },
+  { id: 'safety.ill-checkin', tier: 1, area: 'recovery', ill: true, blocksIncrease: true, why: ['ill'], when: { s: 'ill' }, set: { intensity: 'rest', session: 'rest-day' } },
+  { id: 'safety.urgent-bloods', tier: 1, area: 'bloods', blocksIncrease: true, why: ['bloodUrgent'], when: { s: 'bloodUrgent' }, set: { intensity: 'rest' },
+    card: C('One of your blood results needs a doctor soon. Please book an appointment before hard training.', 'doctor') },
+  { id: 'safety.doctor-flag', tier: 1, area: 'bloods', blocksIncrease: true, why: ['doctorFlag'], when: { s: 'doctorFlag' }, set: { session: 'no-hiit' } },
+  { id: 'safety.pregnancy', tier: 1, area: 'cycle', blocksIncrease: true, why: ['pregnant'], when: { s: 'pregnant' }, set: {} },
+  { id: 'safety.low-energy', tier: 1, area: 'nutrition', blocksIncrease: true, why: ['ea', 'kcal'], when: { s: 'ea', f: 'low', op: '==', v: true }, set: { food: 'eat-enough', volume: 'less' } },
+  { id: 'safety.extreme-heat', tier: 1, area: 'heat', blocksIncrease: true, why: ['heat'], when: { s: 'heat', op: '==', v: 'extreme' }, set: { intensity: 'lighter', session: 'indoor-or-early', recovery: 'fluids' } },
+  /* ---- 1.5 Rehab ---- */
+  { id: 'rehab.protect', tier: 1.5, area: 'rehab', blocksIncrease: true, why: ['rehab'], when: { s: 'rehab' }, set: {} },
+  /* ---- 2 Recovery, mood and stress ---- */
+  { id: 'recovery.hrv-and-sleep', tier: 2, area: 'recovery', why: ['hrv', 'sleep'], when: { all: [{ s: 'hrv', f: 'z', op: '<', v: -1 }, { s: 'sleep', op: '<', v: 6 }] }, set: { intensity: 'lighter', volume: 'less' } },
+  { id: 'recovery.hrv-low', tier: 2, area: 'recovery', why: ['hrv'], when: { s: 'hrv', f: 'z', op: '<', v: -1 }, set: { intensity: 'lighter' } },
+  { id: 'recovery.rhr-high', tier: 2, area: 'recovery', why: ['rhr'], when: { all: [{ s: 'rhr', f: 'dev', op: '>=', v: 5 }, { s: 'rhr', f: 'z', op: '>=', v: 2 }] }, set: { intensity: 'lighter' } },
+  { id: 'recovery.very-short-sleep', tier: 2, area: 'recovery', why: ['sleep'], when: { s: 'sleep', op: '<', v: 5 }, set: { intensity: 'lighter', recovery: 'sleep-early' } },
+  { id: 'recovery.short-sleep', tier: 2, area: 'recovery', why: ['sleep'], when: { s: 'sleep', op: '<', v: 6 }, set: { recovery: 'sleep-early' } },
+  { id: 'recovery.soreness', tier: 2, area: 'recovery', why: ['soreness'], when: { s: 'soreness', op: '>=', v: 6 }, set: { volume: 'less' } },
+  { id: 'recovery.load-spike', tier: 2, area: 'load', why: ['acwr'], when: { s: 'acwr', op: '>', v: 1.5 }, set: { volume: 'less' } },
+  { id: 'recovery.ill-return-1', tier: 2, area: 'recovery', why: ['illReturn'], when: { s: 'illReturn', op: '==', v: 1 }, set: { intensity: 'lighter', volume: 'less' } },
+  { id: 'recovery.ill-return-2', tier: 2, area: 'recovery', why: ['illReturn'], when: { s: 'illReturn', op: '==', v: 2 }, set: { intensity: 'lighter' } },
+  { id: 'recovery.stress-very-high', tier: 2, area: 'mind', why: ['stress'], when: { s: 'stress', op: '>=', v: 6 }, set: { intensity: 'lighter' },
+    card: C('A stressful day. Five minutes of slow breathing in Sukoon can help you settle before training.', 'mind', { go: 'calm' }) },
+  { id: 'recovery.travel', tier: 2, area: 'habits', why: ['wakeShift', 'travel'], when: { any: [{ s: 'wakeShift' }, { s: 'travel' }] }, set: { intensity: 'lighter' },
+    card: C('Your body clock is off its usual time. Get outdoor light soon after you wake in the new time zone, and keep naps under 30 minutes.', 'habit') },
+  { id: 'recovery.ramadan', tier: 2, area: 'ramadan', why: ['ramadan'], when: { s: 'ramadan', f: 'fasting', op: '==', v: true }, set: { session: 'after-iftar', food: 'suhoor-iftar' } },
+  { id: 'recovery.heat', tier: 2, area: 'heat', why: ['heat'], when: { s: 'heat', op: '==', v: 'hot' }, set: { session: 'earlier-shorter', recovery: 'fluids' } },
+  { id: 'recovery.outdoor', tier: 2, area: 'heat', why: ['heat'], when: { s: 'heat', op: '==', v: 'outdoor' }, set: { recovery: 'fluids' } },
+  { id: 'mind.low-mood', tier: 2, area: 'mind', why: ['mood'], when: { s: 'mood', op: '<=', v: 2 }, set: {},
+    card: C('A low day. A short Mind session, like three good things or a few minutes of breathing, is there if you want it.', 'mind', { go: 'brain' }) },
+  /* ---- 3 Bloods (bands come from the bloods module; results over 6 months old never change the plan) ---- */
+  { id: 'bloods.ferritin-low', tier: 3, area: 'bloods', why: ['blood.ferritin'], when: lowBlood('ferritin'), set: { session: 'no-hiit', food: 'iron' } },
+  { id: 'bloods.vitd-low', tier: 3, area: 'bloods', why: ['blood.vitd'], when: lowBlood('vitd'), set: { food: 'vitamin-d' } },
+  { id: 'bloods.b12-low', tier: 3, area: 'bloods', why: ['blood.b12'], when: lowBlood('b12'), set: { food: 'b12' } },
+  /* ---- 4 Cycle (natural cycles only, with enough evidence) ---- */
+  { id: 'cycle.period-cramps', tier: 4, area: 'cycle', needs: ['natural', 'cycleEvidence'], why: ['cycle', 'cramps'], when: { all: [{ s: 'cycle', op: 'in', v: ['menstrual', 'period', 'bleeding'] }, { s: 'cramps', op: '>=', v: 2 }] }, set: { intensity: 'lighter', food: 'iron' } },
+  { id: 'cycle.pattern-planned', tier: 4, area: 'cycle', needs: ['natural'], why: ['planned'], when: { s: 'planned' }, set: { intensity: 'lighter' } },
+  { id: 'pattern.planned', tier: 5, area: 'pattern', why: ['plannedOther'], when: { s: 'plannedOther' }, set: { intensity: 'lighter' } },
+  /* ---- 5 Weekly trend ---- */
+  { id: 'trend.deload', tier: 5, area: 'training', why: ['stall', 'rpe'], when: { all: [{ s: 'stall', op: '>=', v: 2 }, { s: 'rpe', f: 'dev', op: '>=', v: 1 }] }, set: { volume: 'less' } },
+  { id: 'trend.progress', tier: 5, area: 'training', why: ['adherence', 'hrv', 'sleep'], when: { all: [{ s: 'adherence', f: 'onTarget', op: '==', v: true }, { s: 'stall', op: '==', v: 0 }, { s: 'hrv', f: 'z', op: '>=', v: 0 }, { s: 'sleep', op: '>=', v: 7 }] }, set: { volume: 'more' } },
+  { id: 'trend.protein', tier: 5, area: 'nutrition', why: ['protein'], when: { s: 'protein', op: '<', v: 60 }, set: { food: 'protein' } },
+  { id: 'trend.portion', tier: 5, area: 'nutrition', deficit: true, needs: ['weightGoal'], why: ['kcal'], when: { s: 'kcal', f: 'pct', op: '>', v: 15 }, set: { food: 'portion' } },
+  /* ---- 6 Low priority: cards only ---- */
+  { id: 'trend.recheck', tier: 6, area: 'training', why: ['weakLinks'], when: { s: 'weakLinks', f: 'due', op: '>', v: 0 }, card: C('A corrective re-check is due: film one set of the movement and the app checks it again.', 'tip', { go: 'train' }) },
+  { id: 'habits.morning-light', tier: 6, area: 'habits', why: ['sleep'], when: { s: 'sleep', op: '<', v: 6.5 }, card: C('Get 10 minutes of outdoor light within an hour of waking. It helps set your body clock for tonight.', 'habit', { habit: 'light' }) },
+  { id: 'habits.caffeine', tier: 6, area: 'habits', why: ['sleep'], when: { s: 'sleep', op: '<', v: 6.5 }, card: C('Last coffee or tea before 1 p.m. today. Caffeine stays in the body for hours.', 'habit', { habit: 'caffeine' }) },
+  { id: 'habits.wind-down', tier: 6, area: 'habits', why: ['sleepQ'], when: { s: 'sleepQ', op: '>=', v: 5 }, card: C('Try a 20-minute wind-down tonight: screens away, lights low, the same steps each night.', 'habit', { habit: 'winddown' }) },
+  { id: 'habits.wake-time', tier: 6, area: 'habits', why: ['wakeSpread'], when: { s: 'wakeSpread', op: '>=', v: 60 }, card: C('Your wake time moves around a lot. The same wake time every day, weekends too, is the simplest sleep habit there is.', 'habit', { habit: 'wake' }) },
+  { id: 'habits.stacking', tier: 6, area: 'habits', why: ['adherence'], when: { s: 'adherence', f: 'onTarget', op: '==', v: false }, card: C('Tie training to something you already do every day: "after I drop the kids at school, I go to the gym".', 'habit') },
+  { id: 'skin.routine', tier: 6, area: 'skin', why: ['skinRoutine'], when: { s: 'skinRoutine', f: 'todayDone', op: '==', v: false }, card: C('Your skin routine for today is still open. Two minutes, morning or evening.', 'skin', { go: 'skinroutine' }) },
+  { id: 'skin.persistent', tier: 6, area: 'skin', why: ['breakouts'], when: { any: [{ s: 'breakouts', op: '>=', v: 10 }, { s: 'breakouts', f: 'severe', op: '==', v: true }] }, card: C('Breakouts on most days for two weeks. Worth seeing a dermatologist: they can look at it properly.', 'doctor') },
+  { id: 'hair.persistent', tier: 6, area: 'hair', why: ['shedding'], when: { s: 'shedding', f: 'persistent', op: '==', v: true }, card: C('Your comb counts have stayed high for weeks. Worth seeing a dermatologist early: they can check what is behind it.', 'doctor') },
+  { id: 'hair.link', tier: 6, area: 'hair', why: ['shedding', 'blood.ferritin', 'blood.vitd', 'blood.thyroid', 'protein', 'stress'],
+    when: { all: [{ s: 'shedding', f: 'pct', op: '>=', v: 50 }, { any: [lowBlood('ferritin'), lowBlood('vitd'), { s: 'blood.thyroid', op: 'in', v: ['out', 'borderline'] }, { s: 'protein', op: '<', v: 60 }, { s: 'stress', op: '>=', v: 5 }] }] },
+    card: C('Pattern noticed: your comb counts went up in the same weeks as other changes in your logs. Worth mentioning to a dermatologist or your doctor.', 'pattern') },
+  { id: 'dna.test-first', tier: 6, area: 'dna', why: ['dna.vitaminD'], when: { all: [{ s: 'dna.vitaminD', op: '==', v: 'low' }, { not: { s: 'blood.vitd' } }] }, card: C('Next time you have blood work, ask for vitamin D first.', 'test') },
+  { id: 'dna.caffeine', tier: 6, area: 'dna', why: ['dna.caffeine'], when: { all: [{ s: 'dna.caffeine', op: '==', v: 'slow' }, { not: { ctx: 'caffeineMeasured' } }] }, card: C('Try your last coffee before noon for a couple of weeks and see how you sleep.', 'habit', { habit: 'caffeine' }) },
+  { id: 'ramadan.suggest', tier: 6, area: 'ramadan', why: [], when: { ctx: 'ramadanSuggest' }, card: C('Ramadan is close. Switch on Ramadan mode in your profile and training moves around iftar.', 'tip', { go: 'profile' }) },
+]);
+export const RULE = Object.freeze(Object.fromEntries(RULES.map(r => [r.id, r])));
+
+const OPS = { '<': (a, b) => a < b, '<=': (a, b) => a <= b, '>': (a, b) => a > b, '>=': (a, b) => a >= b, '==': (a, b) => a === b, '!=': (a, b) => a !== b, in: (a, b) => b.includes(a) };
+/** Does a condition hold for these signals and this context? Missing signals never match. */
+export function test(c, sig, ctx = {}) {
+  if (!c) return false;
+  if (c.all) return c.all.every(x => test(x, sig, ctx));
+  if (c.any) return c.any.some(x => test(x, sig, ctx));
+  if (c.not) return !test(c.not, sig, ctx);
+  if (c.ctx) return !!ctx[c.ctx];
+  const s = sig[c.s]; if (!s) return false;
+  if (!c.op) return true;
+  const v = s[c.f || 'value'];
+  if (c.op === '!=') return v !== c.v;
+  return v != null && OPS[c.op](v, c.v);
+}
+/** The rule's own preconditions about the person (natural cycle, enough evidence, weight goal). */
+export function applies(rule, ctx = {}, sig = {}) {
+  if (rule.deficit && ctx.minor) return false; // under-18s: no calorie-cutting nudges, ever
+  for (const n of rule.needs || []) {
+    if (n === 'cycleEvidence') { const e = sig.cycle?.evidence; if (!(CYCLE_EVIDENCE_OK.includes(e) || (typeof e === 'number' && e >= 2))) return false; }
+    else if (!ctx[n]) return false;
+  }
+  return true;
+}

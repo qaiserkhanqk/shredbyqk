@@ -18,6 +18,7 @@ import { dayKey as lDay } from './load.js';
 import { forSync as moodForSync } from './mood.js';
 import { forSync as correctivesForSync } from './weaklinks.js';
 import { forSync as bloodPlanForSync } from './bloodsplan.js';
+import { brainForSync } from './brain-today.js';
 
 const D = 864e5;
 export const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // Monday
@@ -208,6 +209,7 @@ export function localClient(S, now = Date.now()) {
   profile.correctives = correctivesForSync(S.weakLinks);
   profile.blood_plan = bloodPlanForSync(S);
   profile.cycle_flag = S.cycleFlag?.irregular ? { irregular: true, at: S.cycleFlag.at } : null; // js/cycle/status.js irregularCard: a flag only, no cycle data
+  profile.brain = brainForSync(S);
   profile.review_request = S.joints ? reviewForSync(S.joints) : null;
   return { profile, sets, opens, checks: (S.checkins || []).map(c => ({ ...c, client_id: LOCAL_ID })), food: foodDayRows(LOCAL_ID, S, now) };
 }

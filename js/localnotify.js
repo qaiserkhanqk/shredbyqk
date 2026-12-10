@@ -19,6 +19,7 @@ export const CHANNELS = Object.freeze({
   combine: { base: 8270, max: 2 },   // combine re-test
   bloods: { base: 8280, max: 3 },    // optional bloods reminder (js/bloodsplan.js nudgePlan): one at a time, 3 in all
   bbt: { base: 8290, max: 7 },       // morning temperature reminder she switched on (js/cycle/evidence.js bbtReminders)
+  report: { base: 8300, max: 2 },   // monthly report (js/brain-report.js reportReminders)
   meds: { base: 8400, max: 40 },     // medicine reminders the person typed in (js/joints.js medPlan)
 });
 
