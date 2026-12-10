@@ -317,6 +317,7 @@ const SHELL = [
   'js/volume.js',
   'js/warmup.js',
   'js/youth.js',
+  'js/lifestage.js',
   'js/weekly.js',
   'js/phase.js',
   'js/knowledge.js',

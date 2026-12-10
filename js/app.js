@@ -6,6 +6,7 @@ import * as R1 from './readyone.js';
 import { addJump, mergeJumps } from './jumps.js';
 import { fitItem } from './reprange.js';
 import { youthItems, isYouth } from './youth.js';
+import * as lifestage from './lifestage.js';
 import * as WL from './worklog.js';
 import * as JF from './jointflag.js';
 import * as SU from './setups.js';
@@ -169,7 +170,7 @@ import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
 let cycleUI = null;
 let hybridUI = null; // hybrid athlete + run recording (js/hybrid-ui.js)
 const hybridMod = () => (hybridUI ||= import('./hybrid-ui.js').then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t) }); return m; }));
-const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCycle({ root: $('#cycleRoot'), toast }); return m; }));
+const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onLifeStage: x => { if (lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding)) persist(); } }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as prayer from './prayer.js';
@@ -315,7 +316,8 @@ async function scheduleWeekNote() {
     await LN.schedule({ notifications: [{ id: WEEK_NOTE_ID, title: 'Your week in review is ready', body: 'Three numbers from last week and one thing for this week.', schedule: { at: new Date(nextMondayMorning()) }, extra: { url: './?tab=today' } }] });
   } catch (e) { console.warn('week note', e); }
 }
-initFood({ S, persist: () => persist(), toast: m => toast(m), rehab: () => !!S.rehab?.active, onSteps: () => walkNews(), sync: () => syncNow() });
+if (S.profile) lifestage.setBreastfeeding(S.profile, 'skin', lifestage.skinSays(S.beauty?.skin?.routine?.answers)); // an answer saved before this wiring (js/lifestage.js)
+initFood({ S, persist: () => persist(), fast: d => lifestage.fastHours(d, S.prefs?.prayer?.city ? prayerOpts() : null), toast: m => toast(m), rehab: () => !!S.rehab?.active, onSteps: () => walkNews(), sync: () => syncNow() });
 const recorder2 = new SessionRecorder();
 const bar = new BarTracker();
 const VBT_EQUIP = ['Barbell', 'Dumbbell', 'Dumbbells', 'EZ bar', 'Kettlebell'];

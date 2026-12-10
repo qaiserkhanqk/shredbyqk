@@ -3,6 +3,7 @@
 // Initialised by js/skin-ui.js. Stores numbers and answers only, in S.beauty.skin.routine; ticks go in S.skin.done
 // (the Skin page's existing format, so the sunscreen count keeps working) and the daily rating in S.skin.feel.
 // No evidence labels in the UI (QK, 2026-12-10): sources live in data/skin-routine-sources.json and the docs.
+import { setBreastfeeding, skinSays } from './lifestage.js';
 import * as R from './skinroutine.js';
 import * as A from './skinactives.js';
 import * as BP from './beauty/profile.js';
@@ -188,6 +189,7 @@ function onClick(e) {
     const d = X.draftR || answers(), miss = R.missing(d);
     if (miss.length) return X.toast(`Answer: ${R.QUESTIONS.find(q => q.id === miss[0]).q}`);
     rs().answers = { type: d.type, sensitive: d.sensitive, concerns: d.concerns, preg: d.preg, rx: d.rx, at: Date.now() };
+    if (X.S.profile) setBreastfeeding(X.S.profile, 'skin', skinSays(rs().answers)); // holds the calorie cut in Food (js/lifestage.js)
     BP.chooseSkinType(X.S, d.type, d.sensitive === 'yes'); // one skin type across the app
     X.draftR = null; X.editR = false; X.persist(); X.toast('Your routine is ready'); return renderSkinRoutine();
   }
