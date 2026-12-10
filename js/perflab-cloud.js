@@ -9,6 +9,9 @@ const athlete = r => ({ id: r.id, clubId: r.club_id, userId: r.user_id, name: r.
   adultConsentAt: r.adult_consent_at ? Date.parse(r.adult_consent_at) : null, consentVersion: r.adult_consent_version, parentConsentAt: r.parent_consent_at ? Date.parse(r.parent_consent_at) : null, parentConsentBy: r.parent_consent_by });
 const test = r => ({ id: r.id, clubId: r.club_id, athleteId: r.athlete_id, recordedBy: r.recorded_by, at: Date.parse(r.at), preset: r.preset, engine: r.engine, keyNumbers: r.key_numbers || [], report: r.report, draft: r.draft, status: r.status });
 const release = r => ({ ...(r.content || {}), testId: r.test_id, athleteId: r.athlete_id, clubId: r.club_id, at: Date.parse(r.at), preset: r.preset, releasedAt: Date.parse(r.released_at) });
+// Tests the analysis server saved itself (server/body3d perflab.py, supabase/migrations/20261211_perflab_server.sql)
+// arrive without a draft: it is made here from the same rule table, and saved when the coach edits or approves.
+export const withDraft = t => (t.draft || !t.report ? t : { ...t, draft: P.draftFor(t.report, { now: t.at }) });
 const club = r => ({ id: r.id, name: r.name, ownerId: r.owner_id, retestDays: r.retest_days, inviteCode: r.invite_code });
 
 /** cloud: a signed-in js/sync.js Cloud. */
@@ -39,7 +42,7 @@ export function perfCloud(cloud) {
       if (!ids) return { ...P.emptyDb(), clubs };
       const [staff, athletes, tests] = await Promise.all([
         q(`/rest/v1/perf_staff?club_id=in.(${ids})&select=*`), q(`/rest/v1/perf_athletes?club_id=in.(${ids})&select=*&order=name.asc`), q(`/rest/v1/perf_tests?club_id=in.(${ids})&select=*&order=at.asc&limit=5000`)]);
-      return { ...P.emptyDb(), clubs, staff: staff.map(s => ({ clubId: s.club_id, userId: s.user_id, role: s.role })), athletes: athletes.map(athlete), tests: tests.map(test) };
+      return { ...P.emptyDb(), clubs, staff: staff.map(s => ({ clubId: s.club_id, userId: s.user_id, role: s.role })), athletes: athletes.map(athlete), tests: tests.map(test).map(withDraft) };
     },
     saveDraft: (testId, draft) => q(`/rest/v1/perf_tests?id=eq.${encodeURIComponent(testId)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { draft } }),
     /** Approve & send: the database writes the athlete's version and marks the test released, in one step. */

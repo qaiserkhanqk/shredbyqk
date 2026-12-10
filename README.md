@@ -157,7 +157,7 @@ Then open http://localhost:8080. To test on a phone, deploy the folder to any st
 npm test
 ```
 
-This simulates a full hip-thrust set (checks the coach's cueing logic) and a walker with a known hip restriction (checks the gait analysis).
+`npm test` runs every unit test (`npm run test:unit`, no browser needed) and then every browser suite (`npm run test:e2e`, Chromium through Playwright). It runs each command even when an earlier one fails and prints a summary at the end (`tools/run-tests.mjs`). If Chromium isn't installed, the browser suites are listed as "not run" and the command still fails, so a skipped browser run is never reported as passed.
 
 ## Make the avatar really QK
 1. **Face:** Coach → Profile & coach settings → upload QK's photo.

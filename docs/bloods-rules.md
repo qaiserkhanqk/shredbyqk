@@ -57,10 +57,13 @@ at most" rule and the monthly "New blood work yet?" check-in (removed from js/ca
 - **Sign-up step:** "Upload now", "I'll do it later" or "I don't have any". This step is optional.
 - **No results yet:** a reminder every week from day 7 after sign-up. Accounts older than the sign-up step count
   from the first time the app looked. Each reminder is a local notification at 10:00 plus a Home card.
-- **The wording rotates each week** and says what bloods unlock:
+- **The wording rotates each week** and says what bloods would add:
   - men: "We can read your energy, recovery and hormones better."
   - women: "We can link your cycle, cramps, mood and energy to your results."
 - **Retest due:** when a marker's retest date arrives, a weekly reminder until a newer result is uploaded.
+  [J] (2026-12-10, sim100 B5, B6) From that date (or once a result is more than 6 months old) the result is shown but
+  drives no plan change in the daily brain, and the monthly report lists it under "Coming up" ("Vitamin D: due a
+  retest", or "N blood markers due a retest"). The report's bloods card counts retests due and markers that improved.
 - **Buttons:** Upload results; Remind me next month (4 weeks, then weekly again); Stop these reminders. Stopping can be
   undone with "Blood test reminders" in Settings.
 - **Limits:** one blood reminder a week at most. None on a day a doctor-flag card is shown (a blood result for the
@@ -147,7 +150,14 @@ example, no 50,000 IU weekly).
 | Vitamin B12 | food is enough | 500–1,000 µg/day by mouth | none set | NIH ODS; EFSA 2015; Butler 2006, Fam Pract (oral vs injection) |
 | Omega-3 (EPA+DHA) | 250–500 mg/day, or oily fish twice a week | 1–2 g/day with food | EFSA: 5 g/day is safe; the app stays at 2 g | EFSA 2012; Gencer 2021, Circulation (AF above 1 g) |
 | Magnesium | food is enough | 250–350 mg/day from supplements | 350 mg/day from supplements (EFSA: 250 mg) | IOM 1997; NIH ODS; EFSA 2015 |
-| Folic acid | food is enough | 400 µg/day | 1,000 µg/day from supplements | NIH ODS; EFSA 2006 |
+| Folic acid | food is enough | 400 µg/day | 1,000 µg/day from supplements and fortified foods [J] | NIH ODS folate fact sheet; EFSA 2006 |
+
+**Counting the whole stack [J] (2026-12-10, sim100 B4, B8):**
+- Folic acid now counts against its upper limit across every product the person takes (a folic acid tablet plus a
+  multivitamin), and two products over the limit show a clash.
+- A suggested dose is never more than the room left under the upper limit after what they already take: the dose
+  line and the clash line use the same number ("up to 2,000 IU a day" and "at most 2,000 IU more"). No room left, no
+  dose.
 
 **After the retest:**
 - Back in range: step down to the everyday dose or stop. This is shown with a Why line ("up from 30 on …").
@@ -156,12 +166,16 @@ example, no 50,000 IU weekly).
 - A result above the range means don't add the supplement, and stop it if taking it.
 
 **Who gets a dose:** only adults with no declared condition and no declared medicine.
-- What counts as declared:
+- What counts as declared ([J] 2026-12-10, sim100 B3: all three places are read together, `declaredFlags()` in
+  `js/supplements.js`):
   - Food > "Anything the app should know?": medication, pregnancy, kidney, liver, thyroid, heart or PMOS.
   - The cycle status: PMOS, thyroid, pregnant, breastfeeding or after a birth.
+  - Today settings (the daily brain's medicines list): blood-pressure medicine, beta-blockers, thyroid medicine,
+    diabetes medicine, pregnancy or any other medicine ticked there.
 - Vegetarian and "mostly indoors" are not conditions.
-- Everyone else gets the food actions plus one line: "Because of [X], check supplements with your pharmacist or
-  doctor."
+- Everyone else gets the food actions plus one line: "You told the app about [X], so check supplements with your
+  pharmacist or doctor." ([X] is, for example, "a regular medicine" or "a heart or blood-pressure condition"; the
+  old "Because of your …" wording failed the app's own diagnosis guard.)
 
 **No routine doctor line.** Instead, coached users get a "Message your coach" button on supplement and bloods cards. It
 opens the existing chat to QK with a starter line.

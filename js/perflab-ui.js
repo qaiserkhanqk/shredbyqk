@@ -39,6 +39,9 @@ export async function renderPerfLab() {
   const root = $('#perfRoot'); if (!root || !ctx) return;
   let st; try { st = await load(); } catch (e) { root.innerHTML = `<div class="card"><p class="small">Couldn’t reach the club server: ${esc(e.message)}</p></div>`; return; }
   const { me, view, mode } = st;
+  // The weak links the coach's programme covers: the app's own correctives for them stand down (js/weaklinks.js).
+  const cov = P.coachCovers(view.reports);
+  if (JSON.stringify(cov) !== JSON.stringify(ctx.S.perflabCovers || { kinds: [], until: 0 })) { ctx.S.perflabCovers = cov; ctx.persist?.(); }
   if (!me) { root.innerHTML = joinCard(); wireJoin(st); return; }
   const gate = P.uploadGate(me);
   root.innerHTML = `
@@ -119,7 +122,8 @@ function wire(st, gate) {
     const preset = pre.value, arm = $('#pfArm').value;
     try {
       const result = await getResult(preset, arm);
-      if (mode === 'cloud') await st.r.addTest(me, { result, preset, arm, lib: LIB });
+      if (result?.saved) { /* the server saved it for the coach; nothing comes back to this phone */ }
+      else if (mode === 'cloud') await st.r.addTest(me, { result, preset, arm, lib: LIB });
       else { const { db } = P.addTest(P.loadDb(), { athleteId: me.id, by: P.LOCAL_ME, result, preset, arm, lib: LIB }); P.saveDb(db); }
       sent = true; busy = false; await renderPerfLab(); // the result itself is never shown here
     } catch (e) { busy = false; if (btn) btn.disabled = false; status(e.message || 'Sending failed. Try again.'); }
@@ -132,7 +136,7 @@ function wire(st, gate) {
     send(async (preset, arm) => {
       status('Uploading the video…');
       const p = ctx.S.profile || {};
-      const id = await submitJob(file, { preset, arm, heightCm: p.heightCm, massKg: p.weightKg });
+      const id = await submitJob(file, { preset, arm, heightCm: p.heightCm, massKg: p.weightKg, perfAthlete: mode === 'cloud' ? me.id : null });
       $('#pfFile').value = ''; // the app keeps no copy
       status('Uploaded. The server reads it, then deletes the video. This takes a minute or two.');
       return pollJob(id, { onProgress: (s, f) => status(s === 'queued' ? 'Waiting for the server…' : `Working it out: ${Math.round(f * 100)}%`) });

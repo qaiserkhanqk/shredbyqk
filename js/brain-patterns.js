@@ -13,6 +13,8 @@ export const P = Object.freeze({
   minDays: 28, minSpanDays: 42, minCycles: 2,  // gate: 6 weeks of logs (28+ days logged), or 2 complete cycles
   minHits: 3, minRate: 0.6, minLift: 0.25,     // a factor → outcome link: 3+ times, 60%+ of the time, 25 points above other days
   cycleRate: 0.75,                             // a cycle window: in 75%+ of the cycles with logs in that window
+  cycleMinN: 3, cycleLift: 0.3, cycleP: 0.02,  // …over 3+ cycles, 30+ points above the chance that a random window of the
+                                               // same days has it (her own rate on other days), and unlikely by chance [J]
   rpeMinEach: 4, rpeMinDiff: 0.8,              // effort: 4+ sessions each side, 0.8+ points apart
   shortSleepH: 6, preDays: 4, periodDays: 2,
 });
@@ -51,6 +53,13 @@ function gate(T, cycles) {
   return { days: ks.length >= P.minDays && span >= P.minSpanDays, cycles: cycles >= P.minCycles };
 }
 
+/** P(X ≥ k) for X ~ Binomial(n, p): how likely this many hits would be by chance alone. */
+export function binomTail(k, n, p) {
+  if (p <= 0) return k > 0 ? 0 : 1; if (p >= 1) return 1;
+  let tail = 0, c = 1; // c = C(n, i)
+  for (let i = 0; i <= n; i++) { if (i >= k) tail += c * p ** i * (1 - p) ** (n - i); c = c * (n - i) / (i + 1); }
+  return tail;
+}
 /** Factor days → next-or-same-day outcome. inFactor(key) true/false/null (null = unknown). */
 function link(T, inFactor, outcome) {
   let fy = 0, fn = 0, oy = 0, on = 0;
@@ -89,10 +98,13 @@ export function findPatterns(S, { now = Date.now(), cycle = null, food = null } 
     for (const [id, lo, hi, words] of [['pre', -P.preDays, -1, `In the ${P.preDays} days before your period`], ['start', 0, P.periodDays - 1, `In the first ${P.periodDays} days of your period`]]) {
       const outs = [];
       for (const o of Object.keys(OUT)) {
-        let n = 0, hit = 0; const inWin = new Set();
-        for (const s of starts.slice(1)) { const ks = win(s, lo, hi).filter(k => T[k]?.[o] != null); ks.forEach(k => inWin.add(k)); if (ks.length >= Math.min(2, hi - lo + 1)) { n++; if (ks.some(k => T[k][o])) hit++; } }
+        let n = 0, hit = 0; const inWin = new Set(), sizes = [];
+        for (const s of starts.slice(1)) { const ks = win(s, lo, hi).filter(k => T[k]?.[o] != null); ks.forEach(k => inWin.add(k)); if (ks.length >= Math.min(2, hi - lo + 1)) { n++; sizes.push(ks.length); if (ks.some(k => T[k][o])) hit++; } }
         const rest = Object.entries(T).filter(([k, r]) => r[o] != null && !inWin.has(k)), other = rest.length ? rest.filter(([, r]) => r[o]).length / rest.length : 0;
-        if (hit >= P.minHits && n && hit / n >= P.cycleRate && hit / n - other >= P.minLift) outs.push({ o, hit, n });
+        // A window counts as a hit when the outcome is logged on ANY of its days, so compare with the chance that the
+        // same number of ordinary days has it at least once (sim100 B12: a per-day rate made random outcomes look linked).
+        const chance = sizes.length ? sizes.reduce((a, m) => a + (1 - (1 - other) ** m), 0) / sizes.length : 1;
+        if (hit >= P.minHits && n >= P.cycleMinN && hit / n >= P.cycleRate && hit / n - chance >= P.cycleLift && binomTail(hit, n, chance) < P.cycleP) outs.push({ o, hit, n });
       }
       if (outs.length) { const hit = Math.min(...outs.map(x => x.hit)), n = Math.max(...outs.map(x => x.n)); items.push({ id: `cycle-${id}`, kind: 'cycle', window: [lo, hi], outcomes: outs.map(x => x.o), hits: hit, of: n, text: `${words} you usually log ${list(outs.map(x => OUT[x.o]))} (seen in ${hit} of your last ${n} cycles).` }); }
     }

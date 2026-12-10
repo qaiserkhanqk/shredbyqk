@@ -10,7 +10,7 @@
 // and enforced again by row-level security on the server. Local-only fallback: the object lives in localStorage
 // (PERF_KEY) so the whole flow works on one device now, for demos.
 // Wording: coaching and screening estimates, never a diagnosis; angles are "about"; no promised results.
-import { RULES, RETEST, FINDINGS, GOOD_LINES, BANNED } from './perflab-rules.js';
+import { RULES, RETEST, FINDINGS, GOOD_LINES, BANNED, WEAK_LINK, COVER_GRACE_DAYS } from './perflab-rules.js';
 import { ageNow } from './aigate.js';
 
 export const PERF_KEY = 'shred_perflab_v1';
@@ -199,10 +199,22 @@ export function swapDrill(draft, i, j, id) {
 export function athleteVersion(test, draft, lib = null, { by = null, now = Date.now() } = {}) {
   return {
     testId: test.id, athleteId: test.athleteId, clubId: test.clubId, at: test.at, preset: test.preset, presetName: PRESETS[test.preset] || PRESETS.other,
-    findings: draft.findings.map(f => ({ text: String(f.text).trim(), drills: (f.drills || []).map(d => ({ id: d.id, name: lib?.[d.id]?.name || d.id, sets: d.sets, reps: d.reps, perWeek: d.perWeek })) })),
+    findings: draft.findings.map(f => ({ text: String(f.text).trim(), weakLink: WEAK_LINK[f.rule] || null, drills: (f.drills || []).map(d => ({ id: d.id, name: lib?.[d.id]?.name || d.id, sets: d.sets, reps: d.reps, perWeek: d.perWeek })) })),
     retestAt: draft.retestAt, keyNumbers: (test.keyNumbers || []).map(k => ({ k: k.k, label: k.label, v: k.v })),
     releasedBy: by, releasedAt: now,
   };
+}
+
+/**
+ * The everyday weak links the coach's latest released programme already covers, and until when (its retest date plus
+ * a grace period). { kinds: [], until: 0 } when there is none. reports: athleteView().reports (newest first).
+ */
+export function coachCovers(reports = [], now = Date.now()) {
+  const r = [...(reports || [])].sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+  const until = r?.retestAt ? r.retestAt + COVER_GRACE_DAYS * DAY : 0;
+  if (!r || now >= until) return { kinds: [], until: 0 };
+  const kinds = [...new Set((r.findings || []).filter(f => f.drills?.length).map(f => f.weakLink || null).filter(Boolean))];
+  return { kinds, until };
 }
 
 /* ---------- The database (local fallback; same shape as the Supabase tables) ---------- */

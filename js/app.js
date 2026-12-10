@@ -746,6 +746,7 @@ function wlCtx() {
   const p = S.program && activeProgram(), d = p && programDay(), n = p?.plan?.length || 1;
   return { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile),
     rehabPaused: !!S.rehab?.active?.paused, rehabArea: COND[S.rehab?.active?.cond]?.area || null,
+    coachCovers: Date.now() < (S.perflabCovers?.until || 0) ? S.perflabCovers.kinds || [] : [],
     nextIndex: d ? (d.doneToday ? (d.index + 1) % n : d.index) : 0, dayIndex: d?.index ?? 0, planLen: n, cap: capToday() };
 }
 wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
@@ -3881,7 +3882,7 @@ function renderSetReward({ reps, good, hold, demo }) {
   const tier = rewards.crossed(before, after), perfect = rewards.isPerfect(reps, good), pr = rewards.progress(after);
   box.hidden = false; box.classList.toggle('won', !!(tier || perfect));
   $('#sMedal').textContent = tier || perfect ? '★' : '↑';
-  $('#sRewardTitle').textContent = tier ? `${tier.name} unlocked: ${tier.n} clean reps` : perfect ? `Perfect set: all ${reps} reps clean` : `+${Math.min(good, reps)} clean reps`;
+  $('#sRewardTitle').textContent = tier ? `${tier.name} badge earned: ${tier.n} clean reps` : perfect ? `Perfect set: all ${reps} reps clean` : `+${Math.min(good, reps)} clean reps`;
   $('#sRewardSub').textContent = pr.next ? `${pr.left} more clean rep${pr.left === 1 ? '' : 's'} to ${pr.next.name} (${pr.next.n}).` : `${after} clean reps. Every medal earned.`;
   $('#sRewardBar').style.width = Math.round(pr.frac * 100) + '%';
   if (perfect && !tier) say(`Perfect set. All ${reps} reps clean.`, { id: 'perfect', priority: 'high' });

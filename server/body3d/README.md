@@ -35,6 +35,12 @@ All `/body3d/jobs` calls need `Authorization: Bearer <Supabase access token>`. T
 same check as `tools/food-vision-server.mjs`. Without `SUPABASE_URL` and `SUPABASE_ANON_KEY`, the server refuses
 every job. (For local wiring only, `BODY3D_DEV_NO_AUTH=1` lets requests through without sign-in.)
 
+Performance Lab club tests: with `BODY3D_PERFLAB_WRITE=1` and `SUPABASE_SERVICE_ROLE_KEY` set (environment only), a job
+sent with `perfAthlete=<athlete id>` is saved for the club coach through the database function
+`perf_server_add_test` (`supabase/migrations/20261211_perflab_server.sql`), which re-checks club membership and
+consent for the signed-in user. The job then returns only `testId`, never the result. Off by default; without the
+flag the result comes back to the app as before. Code: `body3d/perflab.py`; tests: `tests/test_perflab_write.py`.
+
 | Call | Body | Answer |
 |---|---|---|
 | `POST /body3d/jobs?preset=squat&heightCm=178&massKg=75&pitchDeg=0&arm=R` (optional `thighM`, `shankM`, `upperArmM`, `forearmM`: LiDAR-measured lengths in metres) | the raw video, `Content-Type: video/mp4` or `video/quicktime` | `202 {"id","status":"queued"}` |

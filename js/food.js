@@ -511,7 +511,7 @@ function suppContext() {
     proteinAvg: last7.length >= 3 ? last7.reduce((a, d) => a + d.protein, 0) / last7.length : null, proteinTarget: t?.protein || null,
     weightKg: +p.weightKg || null, stressHigh: (p.stressScore || 0) >= 7 || checks.filter(c => c.stress === 'high' || c.mood === 'stressed').length >= 2,
     fishDays: SUPP.fishDays(F().log, now), loggedDays: days.length, sleepPoor: checks.filter(c => c.sleep === 'bad').length >= 2 || (S.profile.sleepScore || 10) <= 4,
-    vitD: vitD ? vitD.si : null, flags: [...new Set([...(F().supp?.flags || []), ...(veg ? ['veg'] : [])])] };
+    vitD: vitD ? vitD.si : null, flags: [...new Set([...SUPP.declaredFlags(S), ...(veg ? ['veg'] : [])])] };
 }
 /** For Muhammad: the guide as a short list, and the client's own list with the app's check of each. */
 export function chatSupplements() {
@@ -1835,7 +1835,7 @@ function renderPlanForm(box, a, first) {
     ${+a.meals > 3 ? `<div class="fq"><span class="eyebrow">Snacks you like</span>${likes('snack')}</div>` : ''}
     <div class="fq" id="planWhere"><span class="eyebrow">Where do you buy your food?</span>${chips('pwhere', WHERE.map(w => [w.id, w.label]), id => (a.where || shopsIn()) === id)}</div>
     <div class="fq" id="planBudget"><span class="eyebrow">Budget</span>${chips('pbudget', BUDGETS.map(w => [w.id, w.label]), id => (a.budget || 'normal') === id)}
-      <p class="muted small" style="margin:4px 0 0">${(a.where || shopsIn()) === 'pk' || a.budget === 'tight' ? 'The app leaves out foods that are hard to find or costly there, like Greek yogurt, tofu' + (a.budget === 'tight' ? ', whey, nuts and mutton' : '') + ', unless you tick them above.' : 'Choose "Keep it affordable" and the app builds the plan from everyday staples.'}</p></div>
+      <p class="muted small" style="margin:4px 0 0">${(a.where || shopsIn()) === 'pk' || a.budget === 'tight' ? 'The app leaves out foods that are hard to find or costly there, like Greek yoghurt, tofu' + (a.budget === 'tight' ? ', whey, nuts and mutton' : '') + ', unless you tick them above.' : 'Choose "Keep it affordable" and the app builds the plan from everyday staples.'}</p></div>
     <div class="fq"><span class="eyebrow">Anything you can't eat?</span>${chips('pavoid', AVOID.map(x => [x.id, x.label]), id => a.avoid.includes(id))}</div>
     <button type="button" class="cta full" data-plan="make">${tr('Make my plan')}</button>`;
 }

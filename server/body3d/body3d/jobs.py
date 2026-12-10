@@ -28,9 +28,10 @@ def _remove(path):
 
 
 class JobStore:
-    def __init__(self, cfg, runner):
-        """runner(job, progress, deadline, on_frames_read) -> result dict."""
-        self.cfg, self.runner = cfg, runner
+    def __init__(self, cfg, runner, saver=None):
+        """runner(job, progress, deadline, on_frames_read) -> result dict.
+        saver(user, opts, result) -> test id: Performance Lab club tests saved for the coach (body3d/perflab.py)."""
+        self.cfg, self.runner, self.saver = cfg, runner, saver
         self.jobs, self.lock, self.q = {}, threading.Lock(), queue.Queue()
         self.recent = {}  # user -> [submit times]
         os.makedirs(cfg.work_dir, mode=0o700, exist_ok=True)
@@ -53,7 +54,7 @@ class JobStore:
         self.check_allowed(user)
         jid = uuid.uuid4().hex
         job = {"id": jid, "user": user, "status": "queued", "progress": 0.0, "created": time.time(),
-               "video": video_path, "opts": opts, "result": None, "error": None, "finished": None}
+               "video": video_path, "opts": opts, "result": None, "test_id": None, "error": None, "finished": None}
         with self.lock:
             self.jobs[jid] = job
             self.recent.setdefault(user, []).append(time.time())
@@ -66,7 +67,9 @@ class JobStore:
             j = self.jobs.get(jid)
             if not j or j["user"] != user:
                 return None  # someone else's job looks the same as no job
-            return {k: j[k] for k in ("id", "status", "progress", "result", "error")}
+            out = {k: j[k] for k in ("id", "status", "progress", "result", "error")}
+            out["testId"] = j.get("test_id")
+            return out
 
     def delete(self, jid, user):
         with self.lock:
@@ -96,12 +99,18 @@ class JobStore:
         t = time.monotonic()
         deadline = t + self.cfg.job_timeout_seconds
         try:
-            job["result"] = self.runner(job, lambda p: job.__setitem__("progress", round(min(0.99, p), 2)), deadline,
-                                        lambda: self._drop_video(job))
+            result = self.runner(job, lambda p: job.__setitem__("progress", round(min(0.99, p), 2)), deadline,
+                                 lambda: self._drop_video(job))
+            if job["opts"].get("perf_athlete"):
+                if not self.saver:
+                    raise ValueError("This test couldn't be saved for your coach. Try again.")
+                job["test_id"] = self.saver(job["user"], job["opts"], result)  # saved for the coach; not sent back
+            else:
+                job["result"] = result
             job["status"], job["progress"] = "done", 1.0
             log.info("job %s done in %.1fs", jid, time.monotonic() - t)
         except Exception as e:  # message shown to the user only when it's one of ours
-            safe = isinstance(e, ValueError) or e.__class__.__name__ in ("Deadline", "VideoError")
+            safe = isinstance(e, ValueError) or e.__class__.__name__ in ("Deadline", "VideoError", "SaveError")
             job["status"], job["error"] = "failed", (str(e) if safe else "The analysis failed. Try another clip.")
             log.info("job %s failed (%s) in %.1fs", jid, e.__class__.__name__, time.monotonic() - t)
         finally:

@@ -984,7 +984,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Pause: one tap stops check-ins for a week; the switch in Make it yours turns them off.
   await setS(`S.care.slot = null; S.longevity = { lastReportAt: Date.now() - 40 * 864e5 };`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
-  check('labs: a month after the report, "New blood work yet?" takes the daily slot (no second card)', /New blood work yet/.test(await p.textContent('#memCard')) && await p.$eval('#bloodDue', e => e.hidden));
+  // The monthly "New blood work yet?" check-in was replaced by the Bloods plan's weekly reminder (docs/bloods-rules.md,
+  // "Sign-up and reminders"; removed from js/care.js in 94784ed). It must not come back as a second bloods prompt.
+  check('labs: the old "New blood work yet?" check-in is gone (the Bloods plan reminds instead)', !/New blood work yet/.test(await p.textContent('#memCard').catch(() => '')));
   await tap('#memCard [data-mem="pause"]'); await p.waitForTimeout(200);
   check('pause: "Pause check-ins for a week" hides the card for 7 days', !(await p.isVisible('#memCard')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).care.pausedUntil > Date.now() + 6 * 864e5));
   await setS(`S.care.pausedUntil = 0; S.care.slot = null; S.longevity = {}; S.profile.pain = (S.profile.pain || []).filter(a => a !== 'hip');`);
@@ -1033,8 +1035,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('train');
   // Quick mode: Start workout opens the workout list (weights filled in, tick each set); "Start with QK" on an
   // exercise opens the set-by-set quick log. Start is on the workout card, or on QK's plan once today's card is something else.
-  await ov(); await tap('#planStart'); await p.waitForTimeout(600); // Start → the overview → Start
-  check('quick log: Start workout opens the workout list', await p.isVisible('[data-wlex]'), await p.evaluate(() => document.querySelector('#nextCard')?.dataset.kind));
+  await ov(); await tap('#planStart'); await p.waitForSelector('[data-wlex]', { timeout: 5000 }).catch(() => {}); // Start → the overview → Start
+  check('quick log: Start workout opens the workout list', await p.isVisible('[data-wlex]'), await p.evaluate(() => JSON.stringify({ kind: document.querySelector('#nextCard')?.dataset.kind, vis: [...document.querySelectorAll('section,[id$=sheet],#setup,#workout,.sheet,dialog')].filter(e => e.offsetParent || (!e.hidden && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height)).map(e => e.id || e.className).slice(0, 20), start: !!document.querySelector('#planStart'), wl: document.querySelector('#wlBody, #workLog')?.innerHTML?.slice(0, 200) })));
   // The set-by-set quick log is what a single exercise opens (any [data-train] button, e.g. the exercise library).
   // Opened outside a workout: inside one, a finished rest goes back to the workout list (nextInFlow in js/app.js).
   const qlId = await p.getAttribute('[data-wlex]', 'data-wlex');
@@ -1164,7 +1166,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await go('bloods'); await p.waitForTimeout(250);
   check('bloods: the tile opens the Bloods screen with a Back button to Longevity', await p.isVisible('#bloods') && await p.isVisible('#lgBloods') && (await p.getAttribute('#bloods > .back', 'data-back')) === 'longevity');
   // The typed entry sits in a fold ("Type a result instead"); open it as a user would, and again after each save redraws it.
-  const openAdd = async () => { if (!(await p.isVisible('#lgbId'))) await p.click('.lg-add-fold > summary'); };
+  // Since the Bloods plan (94784ed) the typed entry sits under "Upload results" → "Type a result".
+  const openAdd = async () => { if (await p.isVisible('#lgbId')) return; if (!(await p.isVisible('#bdAdd'))) { await p.click('[data-bdup]'); await p.waitForTimeout(150); } if (!(await p.isVisible('#lgbId'))) await p.click('#bdTypeFold > summary'); };
   await openAdd(); await p.selectOption('#lgbId', 'glucose'); await p.selectOption('#lgbUnit', 'mg/dL'); await p.fill('#lgbVal', '99'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
   check('blood log: glucose 99 mg/dL saved, within the typical range', /Fasting glucose/.test(await p.textContent('#lgBloods')) && /Within the range/.test(await p.textContent('#bdLatest')), (await p.textContent('#lgBloods')).slice(0, 200));
   await openAdd(); await p.selectOption('#lgbId', 'glucose'); await p.selectOption('#lgbUnit', 'mmol/L'); await p.fill('#lgbVal', '99'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);

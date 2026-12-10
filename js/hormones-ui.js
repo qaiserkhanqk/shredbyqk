@@ -132,7 +132,7 @@ function tshHTML(S) {
 /** Training days and food for the energy check (last 4 weeks). */
 function loadAndEnergy(S, now = Date.now()) {
   const trainingDays = [...(S.sessions || []).filter(x => !x.demo).map(x => x.at), ...(S.runs || []).map(r => r.at || r.start).filter(Boolean)];
-  return { load: CS.trainingLoad({ trainingDays, now }), energy: CS.energyAvailability({ food: S.food?.log || [], trainingDays, weightKg: +S.profile?.weightKg, now }) };
+  return { load: CS.trainingLoad({ trainingDays, now }), energy: CS.energyAvailability({ food: S.food?.log || [], trainingDays, weightKg: +S.profile?.weightKg, bodyFat: +S.profile?.bodyFat || undefined, now }) };
 }
 /**
  * The cycle page's status card (js/cycle/ui.js): one line on what is shown and why, the PMOS cycle-by-cycle list,

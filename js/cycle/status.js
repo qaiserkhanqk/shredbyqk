@@ -143,18 +143,21 @@ export function ovulationByCycle({ starts = [], strips = [], temps = [], today }
 /** Energy availability from her food log and training days (last 28 days). null when there isn't enough data. */
 export function energyAvailability({ food = [], trainingDays = [], weightKg, bodyFat, now = Date.now() } = {}) {
   if (!(weightKg > 30)) return null;
-  const from = now - 28 * DAY, byDay = {};
-  for (const e of food) if (e?.at >= from && e.at <= now && e.kcal > 0) { const k = new Date(e.at).toISOString().slice(0, 10); byDay[k] = (byDay[k] || 0) + e.kcal; }
+  // Body fat as the profile stores it (a percentage, e.g. 22) or as a fraction (0.22): the same number the daily brain
+  // reads (sim100 B14). Days are local days, as everywhere else in the app (food at 01:00 in Dubai is that day's).
+  const bf = bodyFat > 1 ? bodyFat / 100 : bodyFat;
+  const from = now - 28 * DAY, byDay = {}, localDay = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  for (const e of food) if (e?.at >= from && e.at <= now && e.kcal > 0) { const k = localDay(e.at); byDay[k] = (byDay[k] || 0) + e.kcal; }
   const days = Object.keys(byDay); if (days.length < IRREGULAR.minFoodDays) return null;
   const intake = days.reduce((a, k) => a + byDay[k], 0) / days.length;
-  const tDays = new Set(trainingDays.filter(t => t >= from && t <= now).map(t => new Date(t).toISOString().slice(0, 10))).size;
+  const tDays = new Set(trainingDays.filter(t => t >= from && t <= now).map(localDay)).size;
   const exercise = (tDays / 28) * IRREGULAR.sessionKcalPerKg * weightKg;
-  const ffm = weightKg * (bodyFat > 0 && bodyFat < 0.6 ? 1 - bodyFat : IRREGULAR.fatFreeShare);
+  const ffm = weightKg * (bf > 0.03 && bf < 0.6 ? 1 - bf : IRREGULAR.fatFreeShare);
   const ea = (intake - exercise) / ffm;
   return { intake: Math.round(intake), exercise: Math.round(exercise), ea: Math.round(ea), low: ea < IRREGULAR.lowEaKcalPerKgFfm, foodDays: days.length };
 }
 export function trainingLoad({ trainingDays = [], now = Date.now() } = {}) {
-  const from = now - 28 * DAY, n = new Set(trainingDays.filter(t => t >= from && t <= now).map(t => new Date(t).toISOString().slice(0, 10))).size;
+  const from = now - 28 * DAY, n = new Set(trainingDays.filter(t => t >= from && t <= now).map(t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; })).size;
   return { perWeek: +(n / 4).toFixed(1), high: n / 4 >= IRREGULAR.highLoadDaysPerWeek };
 }
 /**
@@ -170,7 +173,7 @@ export function irregularCard({ status, starts = [], today, setupAt, regularity,
   const irregular = noPeriod || looksIrregular(s, today);
   if (!irregular) return null;
   if (!(load?.high || energy?.low)) return null;
-  return { text: IRREGULAR_CARD, why: [load?.high ? `about ${load.perWeek} training days a week` : null, energy?.low ? 'what you have logged eating looks low for your training' : null].filter(Boolean), coachFlag: true };
+  return { text: IRREGULAR_CARD, why: [load?.high ? `about ${load.perWeek} training days a week` : null, energy?.low ? 'the food logged looks low for your training' : null].filter(Boolean), coachFlag: true };
 }
 
 /* ---------- Wording guard ---------- */

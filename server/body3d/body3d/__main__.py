@@ -1,7 +1,7 @@
 """python -m body3d : start the server (model loads once, then one GPU worker runs the jobs in turn)."""
 import logging
 
-from . import config, model as body_model, pipeline
+from . import config, model as body_model, perflab, pipeline
 from .jobs import JobStore
 from .server import serve
 
@@ -19,7 +19,8 @@ def main():
                             pitch_deg=o["pitch_deg"], bowl_arm=o["bowl_arm"], progress=progress, deadline=deadline,
                             on_frames_read=on_frames_read, segments=o.get("segments"))
 
-    store = JobStore(cfg, runner)
+    saver = (lambda user, opts, result: perflab.save(cfg, user, opts, result)) if perflab.enabled(cfg) else None
+    store = JobStore(cfg, runner, saver)
     store.start()
     serve(cfg, store, cfg.model)
 

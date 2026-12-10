@@ -4,12 +4,15 @@
 \set ON_ERROR_STOP on
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
+do $$ begin create role service_role nologin; exception when duplicate_object then null; end $$;
 create schema auth;
 create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema public, auth to authenticated; grant execute on function auth.uid() to authenticated;
 \ir ../supabase/schema.sql
 \ir ../supabase/migrations/20261210_perflab.sql
+\ir ../supabase/migrations/20261211_perflab_server.sql
+grant usage on schema public to service_role;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 
 -- QK (owner), coach C, analyst N, adult athlete A, teen athlete T, outsider O.
@@ -98,6 +101,24 @@ select pg_temp.check('athlete still cannot read perf_tests', (select count(*) fr
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a5'); set role authenticated;
 select pg_temp.check('another athlete sees no one else''s release', (select count(*) from public.perf_releases) = 0);
+reset role;
+
+-- The analysis server saves club tests itself (20261211_perflab_server.sql): service key only, same checks as the app.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a4'); set role authenticated;
+do $$ begin perform public.perf_server_add_test('00000000-0000-0000-0000-0000000000a4', (select v from pg_temp.ids where k = 'a'), 'squat', 'x', '[]', '{}');
+  perform pg_temp.check('server add: an app user cannot call it', false); exception when others then perform pg_temp.check('server add: an app user cannot call it', true); end $$;
+reset role;
+grant all on pg_temp.results, pg_temp.ids to service_role;
+set role service_role;
+do $$ begin perform public.perf_server_add_test('00000000-0000-0000-0000-0000000000a6', (select v from pg_temp.ids where k = 'a'), 'squat', 'x', '[]', '{}');
+  perform pg_temp.check('server add: refused for someone outside the club', false); exception when others then perform pg_temp.check('server add: refused for someone outside the club', true); end $$;
+insert into pg_temp.ids select 'srv', public.perf_server_add_test('00000000-0000-0000-0000-0000000000a4', (select v from pg_temp.ids where k = 'a'), 'squat', 'SAM 3D Body + OpenSim (server)', '[]', '{"rows":[]}');
+reset role;
+select pg_temp.check('server add: saved for review with no draft', (select status = 'review' and draft is null and recorded_by = '00000000-0000-0000-0000-0000000000a4' from public.perf_tests where id = (select v from pg_temp.ids where k = 'srv')));
+update public.perf_athletes set adult_consent_at = null where id = (select v from pg_temp.ids where k = 'a');
+set role service_role;
+do $$ begin perform public.perf_server_add_test('00000000-0000-0000-0000-0000000000a4', (select v from pg_temp.ids where k = 'a'), 'squat', 'x', '[]', '{}');
+  perform pg_temp.check('server add: refused without consent', false); exception when others then perform pg_temp.check('server add: refused without consent', true); end $$;
 reset role;
 
 select name, case when ok then 'ok' else 'FAIL' end from pg_temp.results;

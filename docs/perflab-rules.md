@@ -66,6 +66,22 @@ Until then the whole flow runs on one device (local fallback, demo club; coach v
    (they must have signed in to the app once).
 3. **GPU host** for `server/body3d` (see its README: Hugging Face SAM licence, L4/A10G GPU, HTTPS), then set
    `SERVER3D_CONFIG.feature = true` and `endpoint` in `js/server3d.js`.
-4. **Legal**: privacy policy and consent wording for under-18s (parent agreement) and the upload; UAE data residency
+4. **Server saves club tests (recommended)**: run `supabase/migrations/20261211_perflab_server.sql`, then start the
+   GPU server with `BODY3D_PERFLAB_WRITE=1` and `SUPABASE_SERVICE_ROLE_KEY` (environment only, never in the repo), and
+   set `SERVER3D_CONFIG.perflabServerWrites = true` in `js/server3d.js`. The server then saves the report for the
+   coach itself (`server/body3d/body3d/perflab.py`) and the athlete's phone only gets the test id, never the full
+   result. Without it the phone saves the test, as before. The coach dashboard drafts the findings when it opens a
+   server-saved test (`js/perflab-cloud.js` withDraft).
+5. **Legal**: privacy policy and consent wording for under-18s (parent agreement) and the upload; UAE data residency
    for the GPU host; sign off this rule table.
-5. Privacy test on a real Postgres: `npm run test:db` (also runs `tests/perflab-rls.sql`).
+6. Privacy test on a real Postgres: `npm run test:db` (also runs `tests/perflab-rls.sql`).
+
+## Same fault, one set of drills [J] needs QK sign-off
+
+Several findings here are the same fault as an everyday weak link (`js/correctives-rules.js`): knee in → knees moving
+in, ankle → heels lifting, squat lean → chest dropping, left/right knee or hip gap → one side working harder,
+hip–shoulder separation → limited upper-back turn (`WEAK_LINK` in `js/perflab-rules.js`). While the coach's approved
+programme for that fault runs (until its retest date plus 14 days), the app's own correctives for it stand down
+(`js/weaklinks.js` blocked(), reason `perflab`), so the athlete never gets two different drill lists for one fault.
+Tests: `tests/perflab-weaklinks.test.mjs`.
+

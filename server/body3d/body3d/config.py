@@ -26,6 +26,10 @@ class Config:
     supabase_url: str = field(default_factory=lambda: (os.environ.get("SUPABASE_URL") or "").rstrip("/"))
     supabase_anon_key: str = field(default_factory=lambda: os.environ.get("SUPABASE_ANON_KEY") or "")
     dev_no_auth: bool = field(default_factory=lambda: os.environ.get("BODY3D_DEV_NO_AUTH") == "1")
+    # Performance Lab: the server saves club tests for the coach itself (body3d/perflab.py). Off unless the flag is 1
+    # and the service key is set. The service key bypasses the database's privacy rules: environment only, never logged.
+    perflab_write: bool = field(default_factory=lambda: os.environ.get("BODY3D_PERFLAB_WRITE") == "1")
+    supabase_service_key: str = field(default_factory=lambda: os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "", repr=False)
     # Seconds the uploaded video is kept after its frames are read. 0 = deleted straight away (default).
     retention_seconds: int = field(default_factory=lambda: _int("BODY3D_RETENTION_SECONDS", 0))
     # Seconds a finished result is kept for the app to collect, then forgotten.

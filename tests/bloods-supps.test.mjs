@@ -84,9 +84,9 @@ const top = c => { const xs = (c.supplement?.dose || '').replace(/,/g, '').match
 }
 {
   const meds = SUPP.fromBloods([sig('vitd', 'out', 'low')], { age: 30, flags: ['meds'] })[0];
-  ok('declared medicine → food only, no dose, and the pharmacist line', !meds.supplement && meds.food.length && /Because of your regular medication, check supplements with your pharmacist or doctor/.test(meds.line));
+  ok('declared medicine → food only, no dose, and the pharmacist line', !meds.supplement && meds.food.length && /You told the app about a regular medicine, so check supplements with your pharmacist or doctor/.test(meds.line));
   const cyc = SUPP.fromBloods([sig('b12', 'out', 'low')], { age: 30, flags: [], cycleStatus: 'pmos' })[0];
-  ok('declared condition in the cycle status (PMOS) → no dosed suggestion', !cyc.supplement && /Because of PMOS/.test(cyc.line));
+  ok('declared condition in the cycle status (PMOS) → no dosed suggestion', !cyc.supplement && /told the app about PMOS/.test(cyc.line));
   const preg = SUPP.fromBloods([sig('vitd', 'out', 'low')], { age: 30, flags: [], cycleStatus: 'pregnant' })[0];
   ok('pregnancy → no dosed suggestion', !preg.supplement && /pregnancy/.test(preg.line));
   const kid = SUPP.fromBloods([sig('vitd', 'out', 'low'), sig('ferritin', 'out', 'low')], { age: 16, flags: [] });
