@@ -136,7 +136,7 @@ under-18s, and any paid health or skin product needs MOHAP/EDE and Media Council
 a separate slot under the evidence list, labelled "Sponsored" with "Paid placement by {brand}. Shred has not tested it. It does not change
 the evidence or the order above." Sponsorship is never an input to `rank()`.
 
-## 7. Food and everyday habits for signs that stand out (added 10 Dec 2026)
+## 8. Food and everyday habits for signs that stand out (added 10 Dec 2026)
 
 Shown after a check when a sign scores 50+ (or 5+ small red spots are counted). Worded as patterns and things to
 try, never as a fix; the closing line is always "If something on your skin worries you, see a dermatologist."

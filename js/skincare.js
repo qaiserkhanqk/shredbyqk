@@ -186,7 +186,7 @@ export function checkIngredients(text, who = {}) {
 
 /* ---------- 6. Everyday habits for the signs that stand out (QK, 2026-12-10) ---------- */
 // Shown when a sign scores 50 or more in a check. Food and habits that studies link with how skin LOOKS, worded as
-// patterns and things to try, never as a fix. Sources are the same ones docs/skin-evidence.md §7 lists.
+// patterns and things to try, never as a fix. Sources are the same ones docs/skin-evidence.md §8 lists.
 const HABITS = [
   { id: 'sunDaily', signs: ['spots', 'tone', 'redness', 'texture'], text: 'Sunscreen SPF 30+ every morning, even indoors by a window, and again every 2 hours outside. Sun is the biggest everyday driver of dark marks and uneven tone.',
     source: 'Hughes MCB et al. Ann Intern Med 2013;158:781–90 (randomised trial); AAD and BAD sun-protection advice.' },
