@@ -960,7 +960,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // A rough day yesterday → asked the next day.
   // One check-in a day: the shoulder took today's slot, so nothing else shows until tomorrow.
   // One readiness store now (js/readyone.js): yesterday's answer was "Rough" (replacing any other answer that day).
-  await setS(`S.readiness = [...(S.readiness || []).filter(r => new Date(r.at).toDateString() !== new Date(Date.now() - 864e5).toDateString()), { at: Date.now() - 864e5, feel: 'rough' }];`);
+  // Only yesterday was hard: with 2+ hard days in 4, the more important "How are you doing, honestly?" goes first (js/memory.js order).
+  await setS(`S.readiness = [...(S.readiness || []).filter(r => Date.now() - r.at > 5 * 864e5), { at: Date.now() - 864e5, feel: 'rough' }];`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
   check('one a day: after answering one check-in, no second one the same day', !(await p.isVisible('#memCard')));
   await setS(`S.care.slot = null;`); // a new day
