@@ -4,6 +4,7 @@ import * as L from './longevity.js';
 import * as B from './bloods.js';
 import { readReport } from './bloodread.js';
 import { chartSVG } from './bloodchart.js';
+import * as PU from './picture-ui.js';
 
 // reading: { found, unreadable, date, day, keep:Set, pages, pageCount, truncated } after a report upload, until saved.
 // openHist: the test whose history (chart and every result) is open. editing: 'id|at' of the result being corrected.
@@ -37,15 +38,16 @@ export function initLongevity(x) {
 
 export function renderLongevity() {
   const S = X.S, d = inputs(S), dom = L.domains(d), sc = L.score(dom), act = L.nextAction(dom), warn = L.cautions(d), st = store();
+  PU.renderPicture(S);
   const bar = k => `<div class="lg-dom"><span>${L.LABELS[k]}</span><div class="bar"><i style="width:${dom[k] ?? 0}%"></i></div><b>${dom[k] ?? '–'}</b></div>`;
-  $('#lgScore').innerHTML = `<div class="card-head"><b>Healthspan fitness score</b><span class="muted small">out of 100</span></div>
+  $('#lgScore').innerHTML = `<div class="card-head"><b>Healthspan fitness</b><span class="muted small">out of 100</span></div>
     ${sc.score != null ? `<div class="num lg-big" id="lgNumber">${sc.score}</div>` : `<p class="muted" id="lgNeed" style="margin:0">Do ${sc.need} more checks below to see your score.</p>`}
     <div class="lg-doms">${Object.keys(L.WEIGHTS).map(bar).join('')}</div>
     ${act ? `<p class="qk-line" style="margin:0"><span class="eyebrow">Next step</span> ${esc(act.text)}</p>` : ''}
     ${warn.map(w => `<p class="small plan-short" style="margin:0">${esc(w)}</p>`).join('')}
-    <p class="muted small" style="margin:0">Your fitness today, from tests linked to staying healthy for longer. Not a lifespan prediction or medical advice.</p>`;
+    <p class="muted small" style="margin:0">Fitness tests linked to staying healthy for longer. Not a lifespan prediction or medical advice.</p>`;
 
-  $('#lgTests').innerHTML = `<div class="card-head"><b>Your checks</b><span class="muted small">retest every 4–12 weeks</span></div>` + L.TESTS.map(t => {
+  $('#lgTests').innerHTML = `<div class="card-head"><b>Six quick tests</b><span class="muted small">retest every 4–12 weeks</span></div>` + L.TESTS.map(t => {
     const last = L.latest(st.tests, t.id), open = openTest === t.id;
     return `<div class="lg-test"><button type="button" class="lg-test-head" data-lgopen="${t.id}" aria-expanded="${open}"><span><b>${esc(t.name)}</b><span class="muted small">${last ? `${last.value} ${esc(t.unit.split(',')[0].split(' (')[0])} · ${day(last.at)}` : 'Not done yet'}</span></span><span aria-hidden="true">${open ? '−' : '+'}</span></button>
       ${open ? `<div class="lg-test-body"><p class="small" style="margin:0">${esc(t.how)}</p>
@@ -55,7 +57,8 @@ export function renderLongevity() {
   const sex = S.profile?.sex, latest = B.latestAll(st.bloods, sex), ch = B.changesSinceLast(st.bloods, sex);
   const attention = latest.filter(r => r.level === 'urgent' || r.level === 'review');
   const groups = [...new Set(B.MARKERS.map(m => m.group))].map(g => [g, latest.filter(r => r.marker.group === g && !attention.includes(r))]).filter(([, rs]) => rs.length);
-  $('#lgBloods').innerHTML = `<div class="card-head"><b>Blood tests</b><span class="muted small">from your lab reports</span></div>
+  $('#lgBloods').innerHTML = `${PU.loopHTML(S)}
+    ${PU.pillsHTML(latest)}
     ${ch ? changesHTML(ch) : ''}
     ${attention.length ? `<span class="eyebrow">Needs attention</span>${attention.map(bloodCard).join('')}` : ''}
     ${groups.map(([g, rs]) => `<span class="eyebrow lg-group">${esc(g)}</span>${rs.map(bloodCard).join('')}`).join('')}
@@ -73,7 +76,7 @@ export function renderLongevity() {
       <div class="grid2"><label class="field">Lab's range: low<input id="lgbLo" type="number" inputmode="decimal" step="any" placeholder="optional"></label><label class="field">Lab's range: high<input id="lgbHi" type="number" inputmode="decimal" step="any" placeholder="optional"></label></div>
       <p class="err small" id="lgbErr" role="alert" hidden></p>
       <button type="button" class="cta" data-lgbadd>Save result</button></div></details>
-    <p class="muted small" style="margin:0">Compared with your lab's range, or a typical adult range. Not a diagnosis, and no medicine or supplement advice: talk to your doctor about results outside the range. Stays on this phone.</p>`;
+    <p class="muted small" style="margin:0">Compared with your lab's range, or a typical adult range. Not a diagnosis or medicine advice: talk to your doctor about results outside the range. Stays on this phone.</p>`;
   const sel = $('#lgbId'), units = () => { $('#lgbUnit').innerHTML = B.marker(sel.value).units.map(u => `<option>${esc(u)}</option>`).join(''); };
   sel.onchange = units; units();
   $('#lgbDate').value = new Date().toISOString().slice(0, 10);
@@ -174,7 +177,12 @@ function onClick(e) {
     if (xs.some(x => B.assess(x, X.S.profile?.sex).level === 'urgent')) X.toast('One result needs medical attention today. See its card.');
     return;
   }
-  const hs = e.target.closest('[data-lghist]'); if (hs) { openHist = openHist === hs.dataset.lghist ? null : hs.dataset.lghist; editing = null; return renderLongevity(); }
+  const hs = e.target.closest('[data-lghist]');
+  if (hs) { // a pill tag opens that test's history and goes to its card
+    const id = hs.dataset.lghist, pill = hs.hasAttribute('data-lgpill'); openHist = pill || openHist !== id ? id : null; editing = null; renderLongevity();
+    if (pill) document.querySelector(`[data-lgcard="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    return;
+  }
   const ed = e.target.closest('[data-lgedit]'); if (ed) { editing = ed.dataset.lgedit; return renderLongevity(); }
   if (e.target.closest('[data-lgecancel]')) { editing = null; return renderLongevity(); }
   const es = e.target.closest('[data-lgesave]');

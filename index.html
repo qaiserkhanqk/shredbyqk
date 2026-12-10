@@ -434,17 +434,23 @@
     <div class="card stack" id="hrDoctor"></div>
   </section>
   <section class="screen" id="longevity">
-    <div class="page-head"><div><span class="eyebrow">Longevity</span><h1 class="display h1">Fit for the long run</h1></div></div>
-    <div class="lg-tools" role="group" aria-label="Longevity tools">
-      <button type="button" class="quick-btn" data-go="fitage">Fitness age</button>
-      <button type="button" class="quick-btn" data-go="vitals">Heart and breathing</button>
-      <button type="button" class="quick-btn" data-go="skin">Skin</button>
-      <button type="button" class="quick-btn" data-go="hair">Hair</button>
-    </div>
-    <button type="button" class="card stack lg-skincheck" data-go="skincheck" id="lgSkinCheck"><span class="eyebrow">New · on this phone</span><b>Skin check</b><span class="muted small">A guided selfie that maps your face and shows what the camera can see, your skin type, and ingredient suggestions with their evidence.</span></button>
+    <div class="page-head"><div><span class="eyebrow">Longevity</span><h1 class="display h1">Fit for the long run.</h1></div></div>
+    <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">01</span> Your picture.</h2>
+    <div class="card stack" id="lgPicture"></div>
+    <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">02</span> Your fitness score.</h2>
     <div class="card stack" id="lgScore"></div>
+    <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">03</span> Your checks.</h2>
     <div class="card stack" id="lgTests"></div>
+    <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">04</span> Your bloods.</h2>
     <div class="card stack" id="lgBloods"></div>
+    <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">05</span> More tools.</h2>
+    <div class="lg-tools" role="group" aria-label="Longevity tools">
+      <button type="button" class="card lg-tool" data-go="fitage"><b>Fitness age</b><span class="muted small">Your fitness against age averages, from three numbers.</span></button>
+      <button type="button" class="card lg-tool" data-go="vitals"><b>Heart and breathing</b><span class="muted small">Pulse, heart-rate variability and alertness, with your camera.</span></button>
+      <button type="button" class="card lg-tool lg-skincheck" data-go="skincheck" id="lgSkinCheck"><b>Skin check</b><span class="muted small">A guided selfie: what the camera sees, your skin type, ingredient ideas.</span></button>
+      <button type="button" class="card lg-tool" data-go="skin"><b>Skin</b><span class="muted small">Your daily routine and how your skin feels.</span></button>
+      <button type="button" class="card lg-tool" data-go="hair"><b>Hair</b><span class="muted small">Shedding, scalp and routine, tracked over time.</span></button>
+    </div>
   </section>
   <section class="screen" id="fitage">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
@@ -841,6 +847,7 @@
         <p class="muted small" style="margin:0" id="remindNote">Your calendar reminds you on training days, 30 minutes before. The app also pops up today's plan when it's open.</p>
       </div>
     </details>
+    <details class="card" id="sourcesCard"><summary id="sourcesSum">Data sources</summary><div class="stack" id="sourcesBody" style="margin-top:14px"></div></details>
     <details class="card" id="healthCard">
       <summary id="healthTitle">Apple Health / Health Connect</summary>
       <div class="stack" id="healthBody" style="margin-top:14px"></div>

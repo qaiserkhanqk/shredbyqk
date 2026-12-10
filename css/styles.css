@@ -27,6 +27,9 @@
   --f-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-data: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --r-lg: 26px; --r-md: 18px; --r-sm: 12px;
+  /* Longevity "picture" cards (QK, 10 Dec 2026, after MYiOX): one mint accent for small status dots and the active step only. */
+  --accent-mint: #14D9A5; --accent-mint-rgb: 20,217,165; --font-mono: var(--f-data);
+  --grid-line: rgba(var(--hi-rgb),.035);
   color-scheme: dark;
 }
 /* Session screens (camera, breathing, set summary, measurements): the same palette on the darker night ground. */
@@ -2211,3 +2214,45 @@ body::before { background: transparent; }
 .hr-chart { width: 100%; height: auto; color: var(--accent, currentColor); }
 .hr-flags { border: 1px solid var(--warn); }
 #hrPhoto figure img { width: 100%; max-width: 320px; border-radius: var(--r-md); }
+/* Longevity: numbered sections, "Your picture" and the bloods loop (js/picture-ui.js). Same night-lab tokens, with
+   MYiOX-like restraint: hairline borders, a faint grid, mono detail text, one mint accent used only for small dots and
+   the active step. */
+.lg-sec { display: flex; align-items: center; gap: 10px; margin: 14px 2px -2px; font: 700 1.15rem/1.15 var(--f-display); font-stretch: 104%; letter-spacing: -.015em; color: var(--text); }
+.lg-sec::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-mint); }
+.lg-num { order: 2; margin-left: auto; font: 500 .74rem/1 var(--font-mono); letter-spacing: .1em; color: var(--muted); }
+#longevity > .card { border-color: var(--line); box-shadow: 0 10px 30px -18px rgba(var(--scrim-rgb),.8); }
+#lgPicture { background-color: var(--surface); background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size: 22px 22px; }
+.pic-eye, .pic-loop-wrap > .eyebrow { font: 500 .68rem/1.2 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--text-2); display: inline-flex; align-items: center; gap: 7px; }
+.pic-eye::before, .pic-loop-wrap > .eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-mint); }
+.pic-hl { margin: 0; font: 700 1.45rem/1.08 var(--f-display); font-stretch: 104%; letter-spacing: -.02em; color: var(--text); text-wrap: balance; }
+.pic-count { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.pic-big { font-size: 3.4rem; line-height: 1; color: var(--text); }
+.pic-of { font: 500 .9rem var(--font-mono); color: var(--text-2); }
+.pic-bar { display: flex; gap: 4px; }
+.pic-bar i { flex: 1; height: 4px; border-radius: 99px; background: var(--line); }
+.pic-bar i.on { background: var(--text-2); } .pic-bar i.stale { background: rgba(var(--warn-rgb),.7); }
+.pic-means, .pic-sub, #lgLoopLine { font-family: var(--font-mono); font-size: .76rem; line-height: 1.5; color: var(--text-2); }
+.pic-stale { font-family: var(--font-mono); font-size: .76rem; color: var(--warn); }
+.pic-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; border-top: 1px solid var(--line); }
+.pic-list li + li { border-top: 1px solid var(--line); }
+.pic-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pic-txt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pic-row.off .pic-sub { color: var(--muted); }
+.pic-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--line-strong); }
+.pic-dot.on { background: var(--accent-mint); border-color: var(--accent-mint); }
+.pic-dot.stale { background: var(--warn); border-color: var(--warn); }
+.pic-dot.apponly { border-style: dashed; }
+.pic-loop-wrap { display: grid; gap: 10px; }
+.pic-loop { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.pic-loop li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px; border-radius: var(--r-sm); border: 1px solid var(--line); font: 600 .78rem/1.2 var(--f-body); color: var(--muted); }
+.pic-loop li.done { color: var(--text-2); }
+.pic-loop li.now { color: var(--text); border-color: rgba(var(--accent-mint-rgb),.55); }
+.pic-step-n { font: 500 .7rem/1 var(--font-mono); display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line-strong); }
+.pic-loop li.done .pic-step-n { color: var(--text-2); }
+.pic-loop li.now .pic-step-n { min-width: 30px; background: var(--accent-mint); border-color: var(--accent-mint); color: var(--on-accent); }
+.pic-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 999px; padding: 5px 11px; min-height: 32px; font: 500 .74rem var(--font-mono); letter-spacing: .02em; cursor: pointer; }
+.pill.outside, .pill.review { border-color: rgba(var(--warn-rgb),.7); }
+.pill.urgent { border-color: var(--bad); background: rgba(var(--bad-rgb),.12); }
+.lg-tools .lg-tool { flex: 1 1 calc(50% - 4px); display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 14px; text-align: left; cursor: pointer; color: inherit; font: inherit; width: auto; }
+.lg-tools .lg-tool .small { font-family: var(--font-mono); font-size: .72rem; line-height: 1.45; }
