@@ -117,7 +117,7 @@ export function profileBrief(p = {}, extra = {}) {
   const sc = p.scores;
   if (sc && typeof sc === 'object') lines.push(`Scores (0–100): ${['health', 'nutrition', 'recovery', 'activity', 'workout'].filter(k => n(sc[k]) != null).map(k => `${k} ${n(sc[k])}`).join(', ')}${n(sc.fitnessAge) ? `; fitness age ${n(sc.fitnessAge)}` : ''}`);
   const prog = p.program?.name || (p.program?.id && extra.programName?.(p.program.id));
-  if (prog) lines.push(`Program: ${prog}, month ${n(p.program.block) || 1}`);
+  if (prog) lines.push(`Programme: ${prog}, month ${n(p.program.block) || 1}`);
   if (p.care && typeof p.care === 'object') {
     const c = p.care, bits = [];
     if (Array.isArray(c.pain) && c.pain.length) bits.push(`sore: ${c.pain.slice(0, 4).join(', ')}`);

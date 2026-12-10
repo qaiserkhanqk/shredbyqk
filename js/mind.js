@@ -9,7 +9,8 @@ const dayKey = t => new Date(t).toDateString();
 export function poorDays(S, now = Date.now()) {
   const days = new Set();
   for (const r of S.readiness || []) if (now - r.at < 4 * DAY && ((r.sleepQ ?? 0) >= 5 || (r.stress ?? 0) >= 5 || r.feel === 'rough')) days.add(dayKey(r.at));
-  for (const c of S.checkinLog || []) if (now - c.at < 4 * DAY && c.sleep === 'bad') days.add(dayKey(c.at));
+  // The old start-sheet check-in (moved into S.readiness by js/readyone.js; S.checkinLog only on data not yet moved).
+  for (const c of [...(S.readiness || []), ...(S.checkinLog || [])]) if (now - c.at < 4 * DAY && c.sleep === 'bad') days.add(dayKey(c.at));
   return days.size;
 }
 

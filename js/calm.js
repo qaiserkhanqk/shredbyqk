@@ -297,7 +297,7 @@ function finish(early) {
   $('#calmLive').hidden = true;
   if (r.hr0) {
     openSheet(`<div><span class="eyebrow">Before: ${r.hr0} bpm</span><h2 class="display h2" id="calmSheetTitle" style="margin-top:6px;font-size:1.3rem">Measure your heart rate again</h2></div>
-      <p class="muted small" style="margin:0">Same as before: fingertip over the back camera and flash, 30 seconds.</p>
+      <p class="muted small" style="margin:0">Same as before: fingertip over the flash and the lens beside it, 30 seconds.</p>
       <button class="cta" type="button" id="cHrAfter">Measure</button><button class="linkbtn" type="button" id="cHrSkip">Skip</button>`);
     $('#cHrAfter').onclick = async () => { closeSheet(); const m = await measureCamera({ mode: 'hr', title: 'Heart rate after' }); rateAfter(r, early, m?.bpm ?? null); };
     $('#cHrSkip').onclick = () => rateAfter(r, early, null);

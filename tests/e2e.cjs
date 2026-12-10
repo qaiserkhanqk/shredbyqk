@@ -102,7 +102,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // visible tabs and checks the Cycle tab stays hidden for this user.
   check('navigation: 5 tabs (Training, Nutrition, Home, Longevity, Mind), Home in the middle; Me is the avatar', (await p.$$eval('.tabs button:not([hidden])', bs => bs.map(b => b.textContent.trim()).join())) === 'Training,Nutrition,Home,Longevity,Mind' && await p.isVisible('#meBtn'));
   check('today: scores lead, then how you feel, and one line about today\'s training (QK, 2026-12-04)', await p.evaluate(() => { const ids = [...document.querySelectorAll('#today > [id]')].map(e => e.id); return ids.indexOf('scoreCard') < ids.indexOf('readyCard') && ids.indexOf('readyCard') < ids.indexOf('homeWorkout'); }) && await p.isVisible('#homeWorkout') && /this week/.test(await p.textContent('#homeWorkout')));
-  check('today: shortcuts are Peace and Brain optimisation; no All tools page', /Peace/.test(await p.textContent('#today [data-go=calm-now]')) && /Brain optimisation/.test(await p.textContent('#today [data-go=brain]')) && !(await p.$('#body')) && !(await p.$('#today #nextCard')));
+  check('today: shortcuts are Peace and Brain optimisation; no All tools page', /Peace/.test(await p.textContent('#today .quick [data-go=calm]')) && /Brain optimisation/.test(await p.textContent('#today [data-go=brain]')) && !(await p.$('#body')) && !(await p.$('#today #nextCard')));
   await p.click('#homeWorkout'); await p.waitForTimeout(200);
   check('training: today\'s workout card with one main button', await p.isVisible('#train #nextCard') && (await p.textContent('#nextCta')).length > 0, await p.textContent('#nextTitle'));
   check('training: a general fitness sign-up sees no sport or rehab section, and no exercise library', await p.evaluate(() => ['#athleteTools', '#rehabTools', '#exLibTile'].every(x => document.querySelector(x)?.offsetParent === null)) && await p.isVisible('#bodyMapTile') && await p.isVisible('#train [data-go=gait]'));
@@ -321,7 +321,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   for (const id of ['#rdS', '#rdF', '#rdT', '#rdM']) await p.fill(id, '6');
   await p.fill('#rdH', '5'); await p.click('#rdSave');
   check('readiness: poor check-in → lighter or recovery day', /lighter|Recovery/.test(await p.textContent('#readyTitle')), await p.textContent('#readyTitle'));
-  await go('train'); await ov(); await p.click('#rsheet [data-ovlog=rate]'); await p.fill('#mins', '60'); await p.click('#loadSave');
+  await go('train'); await ov(); await p.click('#ovOther summary'); await p.click('#rsheet [data-ovlog=rate]'); await p.fill('#mins', '60'); await p.click('#loadSave');
   await go('progress'); await p.waitForTimeout(300);
   check('load: weekly load shown in Progress', /300 points/.test(await p.textContent('#loadNow')) && !!(await p.$('#loadChart svg')));
   check('studio: hidden from clients', await p.evaluate(() => document.querySelector('#studioCard').hidden));
@@ -915,13 +915,14 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await go('progress'); await tap('[data-painarea=shoulder]'); await go('today'); await p.waitForTimeout(200);
   const shOk = await p.evaluate(async () => { const { LIB } = await import('/js/library.js'); const ids = [...document.querySelectorAll('#todayList [data-train]')].map(b => b.dataset.train); return ids[0] === 'bandER' && ids[1] === 'bandPullApart' && !ids.some(id => ['press', 'dip'].includes(LIB[id].pattern)); });
   check('pain: shoulder → two rehab moves first, no overhead pressing or dips', shOk, await p.textContent('#todayList'));
-  // Check-in: clear today's morning answer, then Start workout asks three questions and lightens a rough day.
+  // Check-in: clear today's morning answer, then Start workout asks the one readiness question (the same Great / OK /
+  // Rough as Home, optimise pass 2026-12-10) and lightens a rough day.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.readiness = []; delete S.checkin; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(500); await go('train');
   await ov();
-  check('check-in: Start workout asks how you are (sleep, soreness, energy)', /How are you today/.test(await p.textContent('#rsheetBody')) && (await p.$$('#rsheetBody [data-rq]')).length === 9);
-  await p.click('[data-rq="sleep:bad"]'); await p.click('[data-rq="sore:very"]'); await p.click('[data-rq="energy:low"]'); await p.waitForTimeout(100);
-  check('check-in: a rough day → lighter, with a recovery option', /10% less weight/.test(await p.textContent('#rsheetBody')) && await p.isVisible('#rqRecover'));
+  check('check-in: Start workout asks how you feel (Great / OK / Rough)', /How do you feel today/.test(await p.textContent('#rsheetBody')) && (await p.$$('#rsheetBody [data-ovfeel]')).length === 3);
+  await p.click('[data-ovfeel="rough"]'); await p.waitForTimeout(150);
+  check('check-in: a rough day → lighter, saved once in the one readiness list', /Today: Rough/.test(await p.textContent('#rsheetBody')) && /less weight|lighter|easier/i.test(await p.textContent('#rsheetBody')) && await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); return S.readiness.length === 1 && S.readiness[0].feel === 'rough' && !('checkinLog' in S); }), await p.textContent('#ovReady'));
   await ovClose(); await go('train'); await ov(); // the third answer saves it; the overview shows why today is lighter // QK's plan card lives in Training since #71
   check('check-in: Today shows why it is lighter', await p.isVisible('#readyNote') && /lighter/.test(await p.textContent('#readyNote')));
   await ovClose();

@@ -113,3 +113,6 @@ export function recommendToday({ check, history = [], sessions = [], jumpStatus 
   if (!reasons.length) reasons.push(check ? 'Sleep, soreness, stress and load all look good.' : 'Do your morning check-in for a personalised recommendation.');
   return { level, title, reasons, spike: sp };
 }
+/** Morning check-in "hours slept" box: what they typed, else the watch's night from Apple Health / Health Connect
+ *  (to the nearest half hour), else nothing. Never a made-up default: a saved default overrode Health (2026-12-10). */
+export const sleepPrefill = (typed, healthHours) => (typed != null && typed !== '' ? +typed : healthHours > 0 && healthHours < 24 ? Math.round(healthHours * 2) / 2 : null);

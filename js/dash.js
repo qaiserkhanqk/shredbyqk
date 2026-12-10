@@ -99,7 +99,7 @@ export function needsYou(cards = [], { max = 6 } = {}) {
 const PAIN_LABEL = { shoulder: 'shoulder', knee: 'knee', back: 'lower back', elbow: 'elbow', wrist: 'wrist', hip: 'hip' };
 export function careSummary(S, now = Date.now()) {
   const p = S?.profile || {}, wk = 7 * D;
-  const rough = new Set([...(S?.checkinLog || []).filter(c => ['rest', 'easy'].includes(c.level)), ...(S?.readiness || []).filter(c => /rough/.test(c.feel || ''))]
+  const rough = new Set([...(S?.checkinLog || []).filter(c => ['rest', 'easy'].includes(c.level)), ...(S?.readiness || []).filter(c => /rough/.test(c.feel || '') || ['rest', 'easy'].includes(c.level))]
     .filter(c => now - c.at < wk).map(c => dayKey(c.at))).size;
   const care = {
     pain: (p.pain || []).map(a => PAIN_LABEL[a] || a),

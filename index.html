@@ -58,6 +58,8 @@
       <div id="readyResult" hidden><b id="readyTitle"></b> <span class="ready-score num" id="readyScore"></span><ul class="issues" id="readyReasons" style="margin-top:6px"></ul></div>
       <div id="readyBand" hidden></div>
       <button type="button" class="linkbtn" id="morningCheck">Add more detail</button>
+      <!-- Morning HRV one tap from Home (optimise pass 2026-12-10; it was 3 taps deep in Longevity). Mornings only. -->
+      <button type="button" class="ghost" id="readyHrv" hidden>Measure HRV · 1 min</button>
     </div>
     <!-- A-to-Z #5 (2026-12-06): Connect Apple Health in the first 3 days, so the 14-day "normal" starts on day 1 (js/health-ui.js). -->
     <div class="card stack" id="healthNudge" hidden></div>
@@ -90,15 +92,15 @@
     <div class="stack" id="lifeCards" style="gap:10px"></div>
     <div class="quick" role="group" aria-label="Quick tools">
       <button type="button" class="quick-btn" id="snapMeal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Snap meal</button>
-      <button type="button" class="quick-btn" data-go="calm-now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Peace</button>
-      <button type="button" class="quick-btn" data-go="brain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg>Brain optimisation</button>
+      <button type="button" class="quick-btn" data-go="calm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Peace</button>
+      <button type="button" class="quick-btn" data-go="brain" data-scrollto="#brainMain .next-brain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg>Brain optimisation</button>
     </div>
     <button type="button" id="rehabToday" hidden></button>
   </section>
 
   <!-- TRAIN -->
   <section class="screen" id="train">
-    <div class="page-head"><div><span class="eyebrow">Train</span><h1 class="display h1" id="trainTitle">Your program</h1></div></div>
+    <div class="page-head"><div><span class="eyebrow">Train</span><h1 class="display h1" id="trainTitle">Your programme</h1></div></div>
     <!-- Day calendar (QK, 2026-12-05, like the Food tab's): two weeks back, one week ahead, the split on each training day -->
     <div class="tcal" id="trainCal" hidden></div>
     <!-- A past day tapped on the calendar opens here, under the strip, not in History (QK, 2026-12-05) -->
@@ -152,10 +154,10 @@
     <!-- Off the Train tab (QK, 2026-12-04): the programme comes from the sign-up answers (goal, where you train, days a week),
          so clients don't browse, copy or swap programmes. Kept in the page for QK's own use and the tests. -->
     <div id="trainLibrary" hidden>
-    <details class="fold" id="pickFold"><summary><span id="pickEyebrow">Choose your program</span><span class="muted small" id="progActive"></span></summary>
-    <div class="chips-scroll" id="collChips" role="group" aria-label="Program type"></div>
+    <details class="fold" id="pickFold"><summary><span id="pickEyebrow">Choose your programme</span><span class="muted small" id="progActive"></span></summary>
+    <div class="chips-scroll" id="collChips" role="group" aria-label="Programme type"></div>
     <div class="prog-list" id="progStrip" role="list"></div>
-    <button class="ghost build-btn" type="button" id="buildNew">+ Build your own program</button>
+    <button class="ghost build-btn" type="button" id="buildNew">+ Build your own programme</button>
     </details>
 
     <details class="fold" id="moreFold"><summary>Sport, running, classes and home workouts</summary>
@@ -179,8 +181,10 @@
     </div>
     <div class="stack train-tools" id="athleteTools" style="gap:10px" hidden>
     <div class="prog-head"><span class="eyebrow">Performance lab</span><span class="muted small">Test yourself like an athlete</span></div>
+      <!-- Sport and position, changeable here (optimise pass 2026-12-10: before, only by asking Muhammad). -->
+      <button type="button" class="prog-line" id="athSportLine"><span><span class="eyebrow">Sport and position</span><b id="athSportNow">Pick your sport</b><span class="muted small">Tap to change</span></span><span class="chev" aria-hidden="true">›</span></button>
       <button type="button" class="tile" data-go="combine"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4a2 2 0 1 0 0 .01M8 21l3-6 3 2v4M11 15l-1-5 4-1 3 3 3 1M10 10l-4 2"/></svg></span><span><b>Athlete Combine</b><span>Test power, speed and agility on camera, find your #1 limiter, and get your sport programme built around it.</span></span></button>
-      <button type="button" class="tile" data-go="lab"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/></svg></span><span><b>3D Lab · athletes</b><span>Two cameras, one movement: a 3D skeleton, rotations, knee alignment and a report. For bowlers, footballers and anyone.</span></span></button>
+      <button type="button" class="tile" data-go="lab"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/></svg></span><span><b>3D Lab · athletes</b><span>Two phones, one movement: a 3D skeleton, rotations, knee alignment and a report. For bowlers, footballers and anyone.</span></span></button>
     </div>
     <div class="card stack home-posture" id="homePosture" hidden></div>
     <div class="ex-area" id="exArea">
@@ -258,7 +262,8 @@
         <label class="field">Calories on training days<select id="tTrainShift"><option value="" selected>The same every day</option><option value="on">A bit more on training days, a bit less on rest days (same weekly total)</option></select></label>
         <label class="field">Pace of loss (when losing weight)<select id="tPace"><option value="" selected>Usual: about 20% under your estimated burn</option><option value="relaxed">Relaxed: aims for about 0.25% of your weight a week</option><option value="steady">Steady: aims for about 0.5% a week</option><option value="faster">Bigger push: aims for about 0.75% a week (more hunger; best kept short)</option></select></label>
         <div class="field"><span>Bigger-meal days (Friday lunch, Sunday family meal; same weekly total)</span><div class="grid3"><select id="tBig1" aria-label="First bigger-meal day"><option value="">None</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select><select id="tBig2" aria-label="Second bigger-meal day"><option value="">None</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select><select id="tBigExtra" aria-label="How much more on those days"><option value="200">+200 kcal</option><option value="300" selected>+300 kcal</option><option value="500">+500 kcal</option></select></div></div>
-        <label class="field">Training days a week<select id="tTrain"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
+        <p class="field small" id="tTrainFrom" hidden></p>
+        <label class="field" id="tTrainField">Training days a week<select id="tTrain"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
         <label class="field">Weekly check-in day<select id="tCheckinDay"><option value="">7 days after the last one</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
         <label class="field">Reminders from the app<select id="tNotify"><option value="essential" selected>Just the essentials: a weekly check-in and plan updates</option><option value="normal">A gentle nudge too: at most one a week if I go quiet</option><option value="off">Off</option></select></label>
         <label class="field">Meal reminders at your usual times<select id="tMealRemind"><option value="" selected>On once the app knows your usual meal times</option><option value="on">On</option><option value="off">Off</option></select></label>
@@ -279,7 +284,8 @@
     <button type="button" class="back" data-back="" hidden>‹ Back</button>
     <div class="scene-hero neuro"><canvas class="hero-canvas" data-hero="neurons" aria-hidden="true"></canvas><div class="scene-copy"><span class="eyebrow">Mind</span><h1 class="display h1">Mind and brain</h1></div></div>
     <div class="mind-quick" role="group" aria-label="Mind">
-      <!-- Three ways in (QK, 2026-12-04): Peace, Quran (reading and memory were two buttons), Brain optimisation. -->
+      <!-- Three ways in (QK, 2026-12-04): Peace, Quran (reading and memory were two buttons), Brain optimisation.
+           Peace and Brain do the same here as on Home (optimise pass 2026-12-10): Peace opens Sukoon, Brain goes to the next brain step. -->
       <button type="button" class="quick-btn" data-go="calm">Peace</button>
       <button type="button" class="quick-btn" data-go="reader">Quran</button>
       <button type="button" class="quick-btn" data-scrollto="#brainMain .next-brain">Brain optimisation</button>
@@ -392,7 +398,8 @@
   <!-- FITNESS AGE -->
   <section class="screen" id="skin">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
-    <div class="page-head"><div><span class="eyebrow">Skin Log</span><h1 class="display h1">Your skin, week by week</h1></div></div>
+    <div class="page-head"><div><span class="eyebrow">Skin</span><h1 class="display h1">Your skin, week by week</h1></div></div>
+    <button type="button" class="card stack lg-skincheck" data-go="skincheck" id="lgSkinCheck"><span class="eyebrow">On this phone</span><b>Skin check</b><span class="muted small">A guided selfie that maps your face and shows what the camera can see, your skin type, and ingredient suggestions with their evidence.</span></button>
     <div class="card stack" id="skSun"></div>
     <div class="card stack" id="skRoutine"></div>
     <div class="card stack" id="skRate"></div>
@@ -400,7 +407,7 @@
     <div class="card stack" id="skDoctor"></div>
   </section>
   <section class="screen" id="skincheck">
-    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
+    <button type="button" class="back" data-back="skin">‹ Skin</button>
     <div class="page-head"><div><span class="eyebrow">Skin check</span><h1 class="display h1">What the camera sees</h1></div></div>
     <div class="card stack" id="scIntro"></div>
     <div class="card stack" id="scCam" hidden>
@@ -441,7 +448,7 @@
       <button type="button" class="quick-btn" data-go="skin">Skin</button>
       <button type="button" class="quick-btn" data-go="hair">Hair</button>
     </div>
-    <button type="button" class="card stack lg-skincheck" data-go="skincheck" id="lgSkinCheck"><span class="eyebrow">New · on this phone</span><b>Skin check</b><span class="muted small">A guided selfie that maps your face and shows what the camera can see, your skin type, and ingredient suggestions with their evidence.</span></button>
+    <!-- One Skin entry here (optimise pass 2026-12-10): Skin check now sits at the top of the Skin page. -->
     <div class="card stack" id="lgScore"></div>
     <div class="card stack" id="lgTests"></div>
     <div class="card stack" id="lgBloods"></div>
@@ -528,7 +535,7 @@
   <!-- SUKOON (calm) -->
   <section class="screen" id="calm">
     <button type="button" class="back" data-back="brain">‹ Mind</button>
-    <div class="page-head"><div><span class="eyebrow">Sukoon</span><h1 class="display h1">Calm your mind</h1></div></div>
+    <div class="page-head"><div><span class="eyebrow">Peace · Sukoon</span><h1 class="display h1">Calm your mind</h1></div></div>
     <button class="cta calm-now" type="button" id="calmNow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Calm now</button>
     <p class="muted" style="margin:0">Or pick what you're feeling. You'll breathe slowly, listen to a short recitation, then make a dua from the Sunnah.</p>
     <div class="goal-grid" id="calmGoals" role="group" aria-label="What are you feeling?"></div>
@@ -1167,7 +1174,7 @@
         <!-- How to place the finger (QK, 2026-12-04: "I'm not sure which camera I need to put my finger on"). Shown until the
              fingertip is found, and again if it comes off. A loop of the finger laid over the camera block and flash. -->
         <div class="m-guide" id="mGuide">
-          <svg viewBox="0 0 160 200" role="img" aria-label="The flat pad of a finger laid over the camera block and the flash on the back of the phone">
+          <svg viewBox="0 0 160 200" role="img" aria-label="The flat pad of a finger laid over the flash and the lens beside it, on the back of the phone">
             <defs><clipPath id="mPhoneClip"><rect x="18" y="6" width="124" height="188" rx="20"/></clipPath></defs>
             <rect x="18" y="6" width="124" height="188" rx="20" class="m-phone"/>
             <g class="m-bump"><rect x="28" y="16" width="62" height="62" rx="14"/>
@@ -1357,9 +1364,9 @@
 
 <!-- Workout builder -->
 <div class="builder" id="builder" hidden>
-  <div class="bd-top"><button class="linkbtn" type="button" id="bdCancel">Cancel</button><b>Build a program</b><button class="linkbtn" type="button" id="bdSave">Save</button></div>
+  <div class="bd-top"><button class="linkbtn" type="button" id="bdCancel">Cancel</button><b>Build a programme</b><button class="linkbtn" type="button" id="bdSave">Save</button></div>
   <div class="bd-body">
-    <label class="field">Program name<input id="bdName" placeholder="e.g. QK Summer Shred" maxlength="40"></label>
+    <label class="field">Programme name<input id="bdName" placeholder="e.g. QK Summer Shred" maxlength="40"></label>
     <label class="field">Short description (optional)<input id="bdTag" placeholder="What it's for, in one line" maxlength="90"></label>
     <div id="bdDays"></div>
     <button class="ghost" type="button" id="bdAddDay">+ Add a day</button>

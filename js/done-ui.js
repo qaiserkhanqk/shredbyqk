@@ -36,6 +36,8 @@ export function initDone(c) {
       const n = $('#jfNote'); if (n) { n.textContent = msg || ''; n.hidden = !msg; }
       return;
     }
+    const ra = e.target.closest('[data-restask]');
+    if (ra && rateCtx?.restAsk) { const f = rateCtx.restAsk; rateCtx.restAsk = null; $('#doneRestAsk')?.remove(); return f(ra.dataset.restask === 'yes'); }
     const b = e.target.closest('[data-feelr]');
     if (b && rateCtx) { rateCtx.rated = true; markOverall(b.dataset.feelr); return rateCtx.onRate?.(b.dataset.feelr); }
     if (e.target.closest('#doneStretch') && rateCtx) { const go = rateCtx.onStretch; close(); go?.(); }
@@ -117,6 +119,8 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
         <div class="jf-rows">${rateCtx.joints.map(j => `<div class="jf-row"><span class="small">${esc(j.name)}</span><div class="jf-areas" role="group" aria-label="Joint pain on ${esc(j.name)}">${AREAS.map(a => `<button type="button" data-jf="${esc(j.id)}" data-area="${a.key}" aria-pressed="false">${a.label}</button>`).join('')}</div></div>`).join('')}</div>
         <p class="muted small jf-note" id="jfNote" role="status" hidden></p></details>` : ''}
       <label class="field"><span class="small">A note for QK <span class="muted">(optional)</span></span><textarea id="doneNote" rows="2" maxlength="500" placeholder="e.g. left shoulder felt tight on bench"></textarea></label>
+      ${rateCtx.restAsk ? `<div class="done-restask" id="doneRestAsk"><span class="small"><b>Alert me when rest is over?</b> Handy when the phone is locked between sets.</span>
+        <div class="btn-row"><button type="button" class="ghost" data-restask="yes">Yes</button><button type="button" class="linkbtn" data-restask="no">Not now</button></div></div>` : ''}
       ${rateCtx.stretch ? `<button type="button" class="ghost" id="doneStretch">Cool-down stretch with QK · ${esc(rateCtx.stretch)}</button>` : ''}
     </div>` : ''}`;
   $('#done').classList.toggle('big', !!big);
