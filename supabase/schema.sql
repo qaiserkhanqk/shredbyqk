@@ -229,6 +229,9 @@ begin
   if to_regclass('public.coach_habits') is not null then
     delete from public.coach_habits where client_id = auth.uid() and coach_id <> c.id;
   end if;
+  if to_regclass('public.coach_correctives') is not null then
+    delete from public.coach_correctives where client_id = auth.uid() and coach_id <> c.id;
+  end if;
   -- A shared rehab programme was shared with the previous coach only: the patient shares again with the new one.
   if to_regclass('public.rehab_records') is not null then
     delete from public.rehab_records where client_id = auth.uid() and shared_with is distinct from c.id;
@@ -616,3 +619,19 @@ grant execute on function public.delete_my_account() to authenticated;
 
 -- 2026-12-10: "Ask my physio to review me" from the app's joints screen (js/joints.js): the newest request { at, reason }.
 alter table public.profiles add column if not exists review_request jsonb;
+
+-- 2026-12-10: weak links (js/weaklinks.js). The app adds corrective exercises when it keeps noticing a movement
+-- pattern; the client's list goes to profiles.correctives, and the coach can remove or edit them (coach_correctives),
+-- same rules as coach_habits.
+alter table public.profiles add column if not exists correctives jsonb; -- [{ rule, label, since, retestAt, items }]
+create table if not exists public.coach_correctives (
+  client_id uuid primary key references public.profiles (id) on delete cascade,
+  coach_id uuid not null references public.profiles (id) on delete cascade,
+  edits jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.coach_correctives enable row level security;
+drop policy if exists "coach writes correctives" on public.coach_correctives;
+create policy "coach writes correctives" on public.coach_correctives for all using (public.is_my_client(client_id)) with check (coach_id = auth.uid() and public.is_my_client(client_id));
+drop policy if exists "client reads own correctives" on public.coach_correctives;
+create policy "client reads own correctives" on public.coach_correctives for select using (client_id = auth.uid());
