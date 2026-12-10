@@ -1335,6 +1335,10 @@ body.no-scroll { overflow: hidden; }
 .was-right .seg button.on { background: var(--z2); color: var(--on-accent); }
 .rep-line { display: block; font-size: .8rem; font-weight: 700; margin-top: 2px; min-height: 1.1em; }
 .rep-line.ok { color: var(--good); } .rep-line.f { color: var(--warn); } .rep-line.u { color: var(--muted); }
+.depth-meter { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.depth-meter .depth-bar { flex: 0 0 72px; height: 6px; border-radius: 3px; background: var(--line, rgba(255,255,255,.15)); overflow: hidden; }
+.depth-meter .depth-bar i { display: block; height: 100%; width: 0; background: var(--warn); transition: width .1s linear; }
+.depth-meter.ok .depth-bar i { background: var(--good); }
 #dots { display: flex; align-items: flex-end; gap: 3px; height: 28px; }
 #dots i { width: 7px; min-height: 6px; border-radius: 3px; background: var(--good); transition: height .25s; }
 #dots i.f { background: var(--warn); } #dots i.u { background: var(--muted); opacity: .6; }

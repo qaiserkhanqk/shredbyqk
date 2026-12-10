@@ -16,7 +16,7 @@ function frame(near, far, [vl, vr]) {
 }
 const squat = k => ({ k: 180 - (180 - k) / 2, s: 180 + (180 - k) / 2, t: (180 - k) / 3, u: 180, f: 180 }); // knee angle k
 const ex = exFor('squat') || exFor('bbSquat');
-const eng = new RepEngine(ex, 'side'); let t = 0;
+const eng = new RepEngine(ex, 'side', { noDepthRule: true }); let t = 0; // about the side lock, not squat depth (tests/squatdepth.test.mjs)
 const feed = (nearK, farK, vis) => { eng.update(ex.metrics(frame(squat(nearK), squat(farK), vis), 'side', eng.lockedSide?.()), t += 33); return eng.recent.at(-1); };
 
 for (let i = 0; i < 30; i++) feed(175, 175, [1, 0.3]);           // stand still: the counter arms on the left side

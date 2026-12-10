@@ -125,6 +125,9 @@ export function personalFor(pattern, b) {
     case 'squat':
       P.sqDepth = Math.max(105, b.kneeMin + 10);
       P.downT = Math.max(115, b.kneeMin + 20); // rep counting follows their range too
+      // Reps count at about 90° (js/squatdepth.js). Someone whose deepest comfortable squat stops above that is held to
+      // their own range instead (never more range than they showed): a little past their deepest.
+      if (b.kneeMin > 85) P.depthLine = Math.round(b.kneeMin + 5);
       P.upT = kneeTop(160); P.lockKnee = kneeLock(165);
       P.sqLean = Math.round(Math.min(62, Math.max(anthroLeanLimit(b.femurTorso), b.leanAtDepth + 6)));
       P.femurTorso = b.femurTorso;
