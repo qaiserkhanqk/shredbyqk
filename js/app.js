@@ -366,6 +366,7 @@ function tab(id) {
   if (id === 'reader') readerMod().then(m => m.renderReader());
   if (id === 'fitage') renderFitAge();
   if (id === 'longevity') longevityMod().then(m => m.renderLongevity());
+  if (id === 'progress') import('./picture-ui.js').then(m => m.renderSourcesSettings(S)).catch(e => console.warn('sources', e)); // Settings → Data sources
   if (id === 'skin') skinMod().then(m => m.renderSkin());
   if (id !== 'skincheck') skinCheckLoaded?.leaveSkinCheck();
   if (id === 'skincheck') skinCheckMod().then(m => m.renderSkinCheck());
