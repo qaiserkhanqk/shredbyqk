@@ -16,6 +16,7 @@ import { perfSummary } from './coachperf.js';
 import { reviewForSync } from './joints.js';
 import { dayKey as lDay } from './load.js';
 import { forSync as moodForSync } from './mood.js';
+import { forSync as correctivesForSync } from './weaklinks.js';
 
 const D = 864e5;
 export const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // Monday
@@ -203,6 +204,7 @@ export function localClient(S, now = Date.now()) {
   profile.sleep = sleepBaseline(S, now);
   profile.pain_flags = painForSync(S.jointFlags, PAIN_LIB, { now });
   profile.perf = perfSummary(S, now);
+  profile.correctives = correctivesForSync(S.weakLinks);
   profile.review_request = S.joints ? reviewForSync(S.joints) : null;
   return { profile, sets, opens, checks: (S.checkins || []).map(c => ({ ...c, client_id: LOCAL_ID })), food: foodDayRows(LOCAL_ID, S, now) };
 }

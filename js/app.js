@@ -132,6 +132,7 @@ import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
 import * as sigMod from './signature.js';
 import * as liftFix from './liftfix.js';
+import * as wlUI from './weaklinks-ui.js'; // weak links: noticed patterns → corrective exercises in the plan
 import * as runMod from './running.js';
 import * as lockMod from './lock.js';
 import * as heavier from './heavier.js';
@@ -727,7 +728,15 @@ function fitToday(items, cap) {
   const f = warm.fitTo(paired, cap, warmCount(paired));
   return { items: f.items, cut: f.cut, paired: np };
 }
-const dayItems = () => { let raw = dayItemsRaw(); if (!raw) return null; raw = personal.readyItems(raw, todayAdjust(), LIB); return withCardio(fitToday(raw, capToday()).items); };
+const dayItems = () => { let raw = dayItemsRaw(); if (!raw) return null; raw = personal.readyItems(raw, todayAdjust(), LIB); return withCardio(wlUI.forToday(fitToday(raw, capToday()).items)); };
+// Weak links (js/weaklinks.js): what the engine needs from the app to add correctives safely.
+function wlCtx() {
+  const p = S.program && activeProgram(), d = p && programDay(), n = p?.plan?.length || 1;
+  return { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile),
+    rehabPaused: !!S.rehab?.active?.paused, rehabArea: COND[S.rehab?.active?.cond]?.area || null,
+    nextIndex: d ? (d.doneToday ? (d.index + 1) % n : d.index) : 0, dayIndex: d?.index ?? 0, planLen: n, cap: capToday() };
+}
+wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
 // Easy cardio closes every gym workout, by goal: fat loss 20 min, recomposition 15, muscle building 10 (QK,
 // 2026-12-02). Not for athlete, rehab or running plans, and not when the day already has cardio in it.
 function withCardio(items) {
@@ -802,6 +811,7 @@ function renderToday() {
   try { renderFaithCard(); } catch (e) { console.warn('faith card', e); }
   try { renderRamadanMind(); renderRamadanHome(); } catch (e) { console.warn('ramadan cards', e); }
   try { renderLifeCards(); } catch (e) { console.warn('life cards', e); }
+  try { wlUI.update(); } catch (e) { console.warn('weak links', e); }
   try { renderHomeFood(); } catch (e) { console.warn('home food', e); }
   try { renderWalkCard(); } catch (e) { console.warn('walk card', e); }
   try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}
@@ -1629,6 +1639,7 @@ function endSet() {
       unsure: engine?.unsureReps || undefined, checks: Object.keys(engine?.checkTally || {}).length ? engine.checkTally : undefined, view: engine?.view, vis: live?.visN ? Math.round(live.visSum / live.visN * 100) / 100 : undefined,
       ...(rx ? { target: rx.reps, mode: rx.mode === 'wave' ? 'wave' : undefined, wave: rx.day, rxKg: rx.kg } : {}) });
     logProgramDay(exKey);
+    try { wlUI.update(); } catch (e) { console.warn('weak links', e); }
     // This lifter's usual full range (median of recent clean reps), for catching sets of half reps next time.
     if (live?.source !== 'demo') { const clean = roms.filter(r => r.clean).map(r => r.rom); if (clean.length >= 3) { const sorted = clean.sort((a, b) => a - b), med = sorted[sorted.length >> 1]; S.romTyp ||= {}; S.romTyp[exKey] = Math.round(S.romTyp[exKey] ? S.romTyp[exKey] * 0.7 + med * 0.3 : med); } }
     showWasRight({ at: lastSet.at, ex: exKey, counted: reps, cue: top?.id || null, view: engine?.view, vis: lastSet.vis, unsure: engine?.unsureReps || 0, demo: live?.source === 'demo' });
@@ -2354,6 +2365,7 @@ function renderPlan(rows) {
   const mw = p ? Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1) : 0, pw = null;
   $('#planEyebrow').textContent = p ? `${p.name} · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}` : 'QK\'s plan for today';
   renderNews();
+  try { wlUI.render(); } catch {}
   const known = lifts.filter(r => r.rx), needW = lifts.some(r => r.change === 'new');
   $('#planTitle').textContent = known.length ? (newWeek ? 'New week. Your weights are set.' : 'Your weights are set') : needW ? 'Pick your starting weights' : `Today: ${programDay()?.day?.name || 'your workout'}`;
   $('#planSummary').textContent = (brief.summary(known, { deload: deloadWeek() }) + (known.length ? ' Based on how your last session went. Just follow the numbers.' : needW ? ' Do your first set and the app plans every one after it.' : ' Tap Start workout and follow QK.')).trim();
