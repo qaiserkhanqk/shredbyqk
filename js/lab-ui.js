@@ -5,12 +5,14 @@ import { SKELETON } from './angles.js';
 import * as lab from './lab3d.js';
 import * as b3 from './body3d.js';
 import { col } from './theme.js';
+import { offerServer3D } from './server3d-ui.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let ctx; // { S, persist, toast, say, cloud: () => Cloud|null }
 let squad = []; // coach's athletes, when signed in as a coach
 let cur = null; // { rec, rep, meta }
+let sideFile = null; // the side-on video of the last analysis (for the optional server 3D analysis)
 let view = { yaw: -35, i: 0, playing: false, raf: 0 };
 let apple = { available: false, lidar: false }; // Apple 3D pose (iPhone app, iOS 17+): first choice when present
 
@@ -27,7 +29,7 @@ export function initLab(c) {
   cv.onpointerdown = e => { drag = e.clientX; cv.setPointerCapture(e.pointerId); };
   cv.onpointermove = e => { if (drag == null) return; view.yaw += (e.clientX - drag) * 0.5; drag = e.clientX; draw(); };
   cv.onpointerup = () => { drag = null; };
-  window.__qkLab = { analyse: (views, opts) => show(views, opts) }; // test hook: landmark frames straight in
+  window.__qkLab = { analyse: (views, opts) => { sideFile = null; return show(views, opts); } }; // test hook: landmark frames straight in
   b3.body3dAvailable().then(a => { apple = a; if (a.available) addRecordButton(); });
   $('#labSquad').onchange = () => { const a = squad.find(x => x.id === $('#labSquad').value); if (a) { $('#labName').value = a.name; if (a.height_cm) $('#labHeight').value = a.height_cm; } };
 }
@@ -142,6 +144,7 @@ async function run() {
   if (!sideSlot || !slots.some(s => s.pos === 'front' || s.pos === 'back')) { status(''); return ctx.toast(`${appleNote}${apple.available ? 'Add a side-on video.' : 'Add at least one side-on video and one front or back video.'}${appleNote ? ' The 2D method needs a front or back video too.' : ''}`); }
   // Side camera first: it sets the scale and the clock the others are lined up to.
   slots.sort((a, b) => (/^side/.test(b.pos) ? 1 : 0) - (/^side/.test(a.pos) ? 1 : 0));
+  sideFile = slots[0].file;
   $('#labGo').disabled = true; status('Loading the precise pose model…');
   const lm = await getVideoLandmarker($('#labFast').checked ? 'full' : 'heavy');
   const views = [];
@@ -218,6 +221,7 @@ async function present(rec, rep, meta, syncText, conf = null) {
   $('#labTitle').textContent = `${meta.athlete} · ${rep.preset}`;
   $('#labScrub').max = rec.frames.length - 1; view.i = rep.key?.i ?? 0; $('#labScrub').value = view.i; draw(); drawHistory();
   ctx.say?.(`3D analysis ready for ${meta.athlete}. ${rep.flags.length ? `${rep.flags.length} thing${rep.flags.length > 1 ? 's' : ''} to look at.` : 'Nothing stands out.'}`, { priority: 'high' });
+  offerServer3D(ctx, { file: sideFile, preset, heightCm: meta.heightCm, athlete: meta.athlete, arm: $('#labArm').value });
   $('#labResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
   return rep;
 }
