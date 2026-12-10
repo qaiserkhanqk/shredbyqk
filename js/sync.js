@@ -16,6 +16,7 @@ import { forSync as habitsForSync } from './habits.js';
 import { forSync as painForSync } from './jointflag.js';
 import { LIB as PAIN_LIB } from './library.js';
 import { shareRow } from './rehab-share.js';
+import { reviewForSync, pendingReview, markReviewsSent } from './joints.js';
 import { submissionRow, sharedPlace } from './menushare.js';
 import { perfSummary } from './coachperf.js';
 
@@ -207,6 +208,11 @@ export async function pushAll(cloud, S, mark = {}) {
     for (const id of R.unshare || []) await cloud.deleteRehab(id);
     if (R.unshare?.length) R.unshare = [];
   } catch (e) { console.warn('rehab sync skipped:', e.message); }
+  // "Ask my physio to review me" (js/joints.js): queued on the phone, sent here, marked sent only once it got through.
+  // Own try, so a server without the review_request column still syncs everything else.
+  try {
+    if (S.joints && pendingReview(S.joints)) { await cloud.updateMe({ review_request: reviewForSync(S.joints) }); markReviewsSent(S.joints); }
+  } catch (e) { console.warn('review request sync skipped:', e.message); }
   // Menus the client photographed for QK to approve. Own try: servers without the table skip it.
   try {
     const subs = (S.food?.menuSubs || []).filter(m => !m.sent);

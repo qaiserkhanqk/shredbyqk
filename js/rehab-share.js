@@ -8,6 +8,7 @@
 // Pure functions: sync.js sends the row, app.js and coach-rehab.js draw the screens.
 
 import { reportData } from './rehab.js';
+import { selfLogRows } from './joints.js';
 
 export const SHARE_VERSION = 1;
 const iso = t => (t == null ? '' : new Date(t).toISOString());
@@ -38,6 +39,8 @@ export function rehabRecord(plan, profile = {}, now = Date.now()) {
     validation: pick(plan.validation, ['at', 'test', 'side', 'method', 'app', 'ref', 'role']),
     clinicians: Object.entries(plan.clinicians || {}).map(([name, c]) => ({ name, ...c })),
     log: pick(plan.notes, ['at', 'by', 'kind', 'text']),
+    // Symptom diary, joint map, function ratings and review requests (js/joints.js selfLogSummary; never medicines).
+    ...(plan.selfLog ? { selfLog: plan.selfLog } : {}),
   };
 }
 
@@ -57,6 +60,7 @@ export function recordRows(r) {
   for (const k of r.checkins) rows.push({ at: k.at, type: 'checkin', item: 'pain during exercise', side: '', value: k.during ?? '', method: 'self', by: '', detail: k.nextMorning != null ? `next morning ${k.nextMorning}` : '' });
   for (const o of r.outcomes) rows.push({ at: o.at, type: 'questionnaire', item: o.id, side: '', value: o.value, method: o.method, by: o.by || '' });
   for (const s of r.strength) rows.push({ at: s.at, type: 'strength', item: s.test, side: s.value != null ? '' : 'L/R', value: s.value ?? `${s.L ?? ''}/${s.R ?? ''}`, method: s.method || '', by: s.by || '' });
+  rows.push(...selfLogRows(r.selfLog));
   for (const n of r.log) rows.push({ at: n.at, type: n.kind === 'safety' ? 'warning sign' : n.kind === 'consent' ? 'consent' : 'log', item: '', side: '', value: '', method: '', by: n.by || '', detail: n.text });
   return rows.sort((a, b) => a.at - b.at);
 }

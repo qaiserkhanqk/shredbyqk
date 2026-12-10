@@ -613,3 +613,6 @@ begin
 end $$;
 revoke execute on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- 2026-12-10: "Ask my physio to review me" from the app's joints screen (js/joints.js): the newest request { at, reason }.
+alter table public.profiles add column if not exists review_request jsonb;

@@ -83,6 +83,22 @@ const ALL = { cycleTracking: true, phaseEducation: true, patternInsights: true, 
       }
       await c.close();
     }
+    { // Rehab page: joints, flares and medicines (js/joints-ui.js), every section, on a 390 px phone.
+      const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+      await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
+      const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+      const cl = async s => { await p.click(s); await p.waitForTimeout(250); };
+      await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.fill('#welcomeName', 'Test');
+      for (const s of ['#welcomeBtn', '#obAreas [data-area=rehab]', '#obInjuries [data-obinjury=Knee]', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obDone']) await cl(s);
+      await p.evaluate(() => { window.__shred.S.profile.age = 40; window.__shred.S.profile.ageSetAt = Date.now(); });
+      await p.waitForSelector('#jtCard', { timeout: 5000 });
+      for (const sec of ['diary', 'map', 'meds', 'bone', 'fn', 'review', 'about']) {
+        await cl(`[data-jsec=${sec}]`);
+        if (sec === 'map') { await cl('svg.jt-fig [data-joint=knee_L]'); await cl('#jmPick [data-jmark=tender]'); }
+        await audit(p, `rehab joints: ${sec}`);
+      }
+      await c.close();
+    }
   } catch (e) { check('run completed', false, e.stack); }
   check('no JavaScript errors', errs.length === 0, errs.join(' | '));
   await b.close();

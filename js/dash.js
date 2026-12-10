@@ -13,6 +13,7 @@ import { ifStopped } from './fitnessage.js';
 import { forSync as habitsForSync, dayKey as hDay } from './habits.js';
 import { sleepBaseline } from './signals.js';
 import { perfSummary } from './coachperf.js';
+import { reviewForSync } from './joints.js';
 import { dayKey as lDay } from './load.js';
 import { forSync as moodForSync } from './mood.js';
 
@@ -202,6 +203,7 @@ export function localClient(S, now = Date.now()) {
   profile.sleep = sleepBaseline(S, now);
   profile.pain_flags = painForSync(S.jointFlags, PAIN_LIB, { now });
   profile.perf = perfSummary(S, now);
+  profile.review_request = S.joints ? reviewForSync(S.joints) : null;
   return { profile, sets, opens, checks: (S.checkins || []).map(c => ({ ...c, client_id: LOCAL_ID })), food: foodDayRows(LOCAL_ID, S, now) };
 }
 

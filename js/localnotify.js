@@ -17,6 +17,7 @@ export const CHANNELS = Object.freeze({
   mind: { base: 8230, max: 14 },     // Sukoon daily reminder
   brain: { base: 8250, max: 20 },    // speed-training booster
   combine: { base: 8270, max: 2 },   // combine re-test
+  meds: { base: 8400, max: 40 },     // medicine reminders the person typed in (js/joints.js medPlan)
 });
 
 const DAY = 864e5;

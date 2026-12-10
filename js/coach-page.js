@@ -14,7 +14,7 @@ import { scoreChips } from './scoreview.js';
 import { initCoachChat, loadChats, chatHTML } from './coach-chat.js';
 import { renderWeek, weekHTML, initReword } from './coach-summary.js';
 import { initCoachHabits, loadHabits, habitsHTML, habitChip } from './coach-habits.js';
-import { initCoachRehab, loadRehab, rehabHTML } from './coach-rehab.js';
+import { initCoachRehab, loadRehab, rehabHTML, reviewHTML } from './coach-rehab.js';
 import { initCoachMenus, loadMenus } from './coach-menus.js';
 import { initCoachPerf, loadPrograms, renderAlerts, perfRowChips, perfHTML, assignHTML } from './coach-perf.js';
 
@@ -116,6 +116,7 @@ function renderDetail() {
     ${foodHTML(c.food)}
     ${planHTML(c)}
     ${habitsHTML(c)}
+    ${reviewHTML(c, state.raw?.profiles.find(p => p.id === c.id))}
     ${rehabHTML(c)}
     <div class="cd-msg">
       <span class="eyebrow">${kind === 'cheer' ? 'Send a cheer' : 'Send a nudge'} · QK says it when they open the app</span>

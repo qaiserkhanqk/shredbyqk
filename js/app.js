@@ -159,6 +159,8 @@ let skinUI = null;
 const skinMod = () => (skinUI ||= import('./skin-ui.js').then(m => { m.initSkin(skinOpts()); return m; }));
 let skinCheckUI = null, skinCheckLoaded = null;
 const skinCheckMod = () => (skinCheckUI ||= import('./skincheck-ui.js').then(m => { m.initSkinCheck({ S, N, persist: () => persist(), toast: m => toast(m), cycleTags: keys => cycleMod().then(c => c.cycleTagsFor(keys)) }); return (skinCheckLoaded = m); }));
+let jointsUI = null; // joints, flares and medicines on the Rehab page (js/joints-ui.js), loaded the first time Rehab opens
+const jointsMod = () => (jointsUI ||= import('./joints-ui.js').then(m => { m.initJoints({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), cloud: () => cloud, syncNow: () => syncNow() }); return m; }));
 let hairUI = null;
 const hairMod = () => (hairUI ||= import('./hair-ui.js').then(m => { m.initHair({ S, persist: () => persist(), toast: m => toast(m), N, go: id => tab(id), periodStarts: () => cycleMod().then(c => c.periodStartsForHair()), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; const x = c.city === 'My location' ? null : prayer.city(c.city); return x ? { name: x.name } : { name: c.city }; } }); return m; }));
 import * as N from './nutrition.js';
@@ -348,7 +350,7 @@ function tab(id) {
   if (id === 'today') renderToday();
   if (id === 'train') { renderPrograms(); renderEnergyCard(); }
   if (id === 'progress') { renderProgress(); renderLoad(); renderToday(); $('#youName').textContent = S.profile.name || 'You'; renderBoardCard(); showCoachLink(); }
-  if (id === 'rehab') renderRehab();
+  if (id === 'rehab') { renderRehab(); jointsMod().then(m => m.renderJoints()).catch(e => console.warn('joints', e)); }
   if (id === 'cycle') cycleMod().then(m => m.renderCycle());
   if (id === 'calm') renderCalm();
   if (id === 'vitals') renderVitals();
@@ -4233,7 +4235,7 @@ function openShare() {
   const p = plan(), on = !!p.share?.on;
   openSheet(`<div><span class="eyebrow">Your physio's view</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${on ? 'Stop sharing?' : 'Share this programme?'}</h2>
     <p class="muted small" style="margin:6px 0 0">${on ? 'Your coach or physio will no longer see it. The copy on the server is deleted the next time the app syncs. Your programme stays on this phone.'
-      : 'The coach or physio you joined in Settings will see this programme: your injury, phase, every measurement and how it was taken, check-ins, pain ratings, questionnaire scores, warning-sign pauses and the programme log. It is stored on the app\'s server, and only they and you can read it. You can stop at any time.'}</p></div>
+      : 'The coach or physio you joined in Settings will see this programme: your injury, phase, every measurement and how it was taken, check-ins, pain ratings, questionnaire scores, warning-sign pauses, the programme log, and your symptom diary and joint map if you keep them (never your medicines). It is stored on the app\'s server, and only they and you can read it. You can stop at any time.'}</p></div>
     <div class="btn-row"><button class="ghost" type="button" id="shNo">${on ? 'Keep sharing' : 'Not now'}</button><button class="${on ? 'stop' : 'cta'}" type="button" id="shYes">${on ? 'Stop sharing' : 'I agree, share it'}</button></div>`);
   $('#shNo').onclick = closeSheet;
   $('#shYes').onclick = () => { setShare(p, !on); if (on) (S.rehab.unshare ||= []).push(programmeId(p)); persist(); closeSheet(); renderRehab(); toast(on ? 'Sharing stopped' : 'Shared with your coach or physio'); if (cloud?.signedIn) syncNow(); };
