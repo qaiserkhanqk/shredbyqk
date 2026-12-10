@@ -60,10 +60,11 @@ const statuses = p => p.$$eval('#healthBody .hrow[data-htype]', rows => Object.f
     check('settings card is named after the phone\'s store', /Apple Health/.test(await p.textContent('#healthTitle')));
     let st = await statuses(p);
     check('before connecting: every type "Not connected"', ['resting_hr', 'hrv_sdnn', 'breathing_rate', 'sleep'].every(t => st[t] === 'off') && !('hrv_rmssd' in st), JSON.stringify(st));
-    check('wrist temperature is listed as cycle-page only', /cycle page/.test(await p.textContent('#healthBody [data-htype=skin_temp]')));
+    // QK, 2026-12-10 ("Yes, everyone", commit 2490fda): wrist temperature is a Today type for everyone (illness check).
+    check('wrist temperature is listed with the other types', !!(await p.$('#healthBody [data-htype=skin_temp]')));
     await p.click('#healthConnect'); await p.waitForTimeout(1200);
     const asked = await p.evaluate(() => window.__healthAsked);
-    check('permission is asked per type, and not for temperature here', asked.includes('resting_hr') && asked.includes('sleep') && asked.includes('hrv_sdnn') && !asked.includes('skin_temp'), asked.join(','));
+    check('permission is asked per type, temperature included (illness check)', asked.includes('resting_hr') && asked.includes('sleep') && asked.includes('hrv_sdnn') && asked.includes('skin_temp'), asked.join(','));
     st = await statuses(p);
     check('after connecting: types with data "Connected", a type with none "No data"', st.resting_hr === 'connected' && st.hrv_sdnn === 'connected' && st.sleep === 'connected' && st.breathing_rate === 'nodata', JSON.stringify(st));
     check('"No data" explains Apple doesn\'t say if reading was refused', /Data Access & Devices/.test(await p.textContent('#healthBody [data-htype=breathing_rate]')));

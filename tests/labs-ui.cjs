@@ -80,7 +80,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     await tap('[data-lgcard=ferritin] .lg-hist-row [data-lgdel]');
     st = await read();
     check('remove: one ferritin result removed from history', st.longevity.bloods.filter(e => e.id === 'ferritin').length === 1);
-    check('wording: "talk to your doctor" and no diagnosis words', /talk to your doctor/i.test(await p.textContent('#lgBloods')) && !/diagnos(e|ed|ing)\b|deficien|you have/i.test(await p.textContent('#lgBloods')));
+    { const t = await p.textContent('#lgBloods'); // "If you have a fever…" in the lab-prep tips ("What should I test?", added with the Bloods plan) is advice, not a label.
+    check('wording: "talk to your doctor" and no diagnosis words', /talk to your doctor/i.test(t) && !/diagnos(e|ed|ing)\b|deficien|(?<!if )you have/i.test(t), t.match(/.{0,80}(doctor|diagnos|deficien|you have).{0,80}/gi)); }
     check('no page errors', !errs.length, errs.join(' | '));
   } catch (e) { fails++; console.log('FAIL crashed:', e.message); }
   await b.close();

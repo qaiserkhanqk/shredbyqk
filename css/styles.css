@@ -312,6 +312,7 @@ details[open] > summary::after { content: "–"; }
 .about { width: 100%; max-width: 340px; text-align: left; display: flex; flex-direction: column; gap: 12px; }
 .about-q { display: flex; flex-direction: column; gap: 8px; }
 .about-q .chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips-wrap .mchip { max-width: 100%; white-space: normal; text-align: left; } /* long answers wrap inside the chip on a 320 px screen */
 .welcome .big { font-family: var(--f-display); font-stretch: 125%; font-weight: 900; font-size: 3rem; letter-spacing: .04em; line-height: 1; margin: 0; }
 .welcome .big i { font-style: normal; background: var(--zone); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .welcome p { max-width: 340px; color: var(--muted); margin: 0; }
