@@ -1,0 +1,247 @@
+// Running sheet (lazy-loaded from js/app.js): paces, plan picker (incl. marathon levels, Hyrox-style, sprint), the week
+// laid out on days, gait add-ons ("Add to my plan"), the 4-week re-check, the drills library and the sprint form check.
+// Plan maths lives in js/running.js, drills in js/rundrills.js, gait → plan in js/gaitplan.js, sprint analysis in js/sprint.js.
+import * as runMod from './running.js';
+import { DRILLS, STRENGTH, BY_ID, EVIDENCE } from './rundrills.js';
+import * as GP from './gaitplan.js';
+import { analyseSprint, FILMING, simulateSprinter } from './sprint.js';
+
+let A = null; // app hooks
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const RUN = () => (A.S.run ||= { test: null, plan: null, done: {}, log: [] });
+const $ = s => document.querySelector(s);
+const bmi = () => { const p = A.S.profile || {}, h = +p.heightCm / 100; return h ? +p.weightKg / (h * h) : null; };
+const runLongest30 = () => Math.max(0, ...RUN().log.filter(x => Date.now() - x.at < 30 * 864e5).map(x => x.km));
+const runWeekly = () => Math.round(RUN().log.filter(x => Date.now() - x.at < 28 * 864e5).reduce((a, x) => a + x.km, 0) / 4 * 10) / 10;
+const parseClock = v => { const m = String(v || '').trim().match(/^(\d{1,3})[:.](\d{1,2})$/); return m ? +m[1] * 60 + +m[2] : null; };
+const lastRunGait = () => (A.S.gaits || []).filter(g => g.mode === 'run').at(-1) || null;
+let view = { week: null, pending: null };
+
+export function initRunUi(hooks) {
+  A = hooks;
+  document.addEventListener('click', onClick);
+  document.addEventListener('change', e => { if (e.target.id === 'sprintFile') { const f = e.target.files[0]; e.target.value = ''; if (f) { A.closeSheet(); A.startLive({ mode: 'sprint', source: 'file', file: f }); } } if (e.target.id === 'runPlanId') renderRun(readForm()); });
+}
+
+/* ---------- The running sheet ---------- */
+function readForm() {
+  const v = id => $(id)?.value;
+  return { id: v('#runPlanId'), days: +v('#runPlanDays') || null, level: v('#runLevel'), division: v('#runDivision'), sport: v('#runSport'), longest: v('#runLongest'), weekly: v('#runWeekly') };
+}
+export function renderRun(form = null) {
+  const S = A.S, R = RUN(), P = R.test ? runMod.paces(R.test.vdot) : null;
+  const slow = runMod.slowerTrack({ injuredLastYear: !!R.injured, bmi: bmi(), age: +S.profile?.age || null, novice: !R.test && !R.log.length });
+  const pred = R.test ? runMod.predict(R.test.distM, R.test.secs, { weeklyKm: runWeekly() || null }) : null;
+  const TESTS = [[2000, '2 km as fast as you can'], [2400, '2.4 km as fast as you can'], [5000, 'A 5 km run or race'], [0, 'How far you get in 12 minutes']];
+  const cond = A.isAthlete() && S.athlete?.sport ? runMod.conditioning(S.athlete.sport, S.athlete.phase || 'pre', { mas: R.mas || null }) : null;
+  A.openSheet(`<h2 class="display h2" id="rsheetTitle">Running</h2>
+    ${recheckHTML()}
+    <div class="card stack"><b>${P ? 'Your paces' : 'Step 1: one test run'}</b>
+      ${P ? `<div class="stack" style="gap:6px">${Object.values(P).map(b => `<div class="lf-row"><span><b>${esc(b.name)}</b><br><span class="muted small">${esc(b.feel)}</span></span><span class="data">${esc(b.text)}</span></div>`).join('')}</div>
+        <p class="small" style="margin:0">From this, a 10 km is about ${pred.k10.text} and a half marathon about ${pred.half.text}. Marathon: ${esc(pred.marathon.text)}.</p><p class="muted small" style="margin:0">${esc(pred.marathon.note)} Paces follow a widely used coaching system; how each one should feel matters more than the number.</p>` : '<p class="muted small" style="margin:0">Warm up for 10 minutes, then run it all-out on a flat route. Your time sets every pace in your plan.</p>'}
+      <div class="grid2"><label class="field">Test<select id="runTestKind">${TESTS.map(([d, l]) => `<option value="${d}" ${R.test?.kind === d ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label class="field" id="runTimeWrap">Time (min:sec)<input id="runTestTime" type="text" inputmode="numeric" placeholder="25:00" value="${R.test && R.test.kind ? runMod.fmtTime(R.test.secs) : ''}"></label><label class="field" id="runDistWrap" hidden>Distance (metres)<input id="runTestDist" type="number" inputmode="numeric" placeholder="2400"></label></div>
+      <button type="button" class="${P ? 'ghost' : 'cta'}" id="runTestSave">${P ? 'Update from a new test' : 'Set my paces'}</button></div>
+    ${R.plan ? planHTML() : view.pending ? gaitFirstHTML() : pickerHTML(form, slow)}
+    ${cond ? `<div class="card stack"><b>Conditioning for ${esc(A.sportName(S.athlete.sport) || 'your sport')}</b><p class="small" style="margin:0">${esc(cond.test)}</p>
+      <div class="row" style="gap:8px"><label class="field" style="flex:1">2 km time (min:sec)<input id="runMasTime" type="text" inputmode="numeric" placeholder="8:30"></label><button type="button" class="ghost" id="runMasSave">Save</button></div>
+      ${cond.sessions.map(s2 => `<div class="run-sess"><b>${esc(s2.name)}</b><span class="small">${esc(s2.dose)}</span><span class="muted small">${esc(s2.why)}</span></div>`).join('')}<p class="muted small" style="margin:0">${cond.perWeek} sessions a week. ${esc(cond.note)}</p></div>` : ''}
+    <div class="btn-row"><button type="button" class="ghost" id="runDrills">Drills and strength</button><button type="button" class="ghost" id="sprintCheck">Sprint form check</button></div>
+    <button type="button" class="ghost full" data-go="gait" id="runGaitGo">Film my running for a technique check</button>`);
+  const kind = $('#runTestKind'), sync = () => { const c = +kind.value === 0; $('#runDistWrap').hidden = !c; $('#runTimeWrap').hidden = c; }; kind.onchange = sync; sync();
+}
+
+function pickerHTML(f, slow) {
+  const id = f?.id || 'k5', T = runMod.TEMPLATES[id], L = id === 'marathon' ? runMod.MARATHON_LEVELS[f?.level || 'intermediate'] : null, days = L ? L.days : T.days;
+  const opt = (v, l, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
+  return `<div class="card stack" id="runPicker"><b>Step 2: pick a plan</b>
+    <label class="field">Goal<select id="runPlanId">${Object.entries(runMod.TEMPLATES).map(([k, t]) => opt(k, t.name, k === id)).join('')}</select></label>
+    ${id === 'marathon' ? `<label class="field">Level<select id="runLevel">${Object.entries(runMod.MARATHON_LEVELS).map(([k, l]) => opt(k, `${l.name}: ${l.entry}`, k === (f?.level || 'intermediate'))).join('')}</select></label>` : ''}
+    ${id === 'hyrox' ? `<label class="field">Division<select id="runDivision">${Object.entries(runMod.HYROX_DIVISIONS).map(([k, d]) => opt(k, d.name, k === f?.division)).join('')}</select></label>` : ''}
+    ${id === 'sprint' ? `<label class="field">Sport<select id="runSport">${Object.entries(runMod.SPRINT_SPORTS).map(([k, s]) => opt(k, s.name, k === (f?.sport || A.S.athlete?.sport))).join('')}</select></label>` : ''}
+    <div class="grid2"><label class="field">${id === 'sprint' ? 'Speed days a week' : 'Days a week'}<select id="runPlanDays">${[...days].sort().map(d => opt(d, d, d === (f?.days || days[0]))).join('')}</select></label>
+    ${id === 'sprint' ? '' : `<label class="field">Longest run in the last month (km)<input id="runLongest" type="number" inputmode="decimal" step="0.5" value="${esc(f?.longest ?? (runLongest30() || ''))}" placeholder="0 if none"></label>`}</div>
+    ${id === 'sprint' ? '' : `<label class="field">Usual km a week<input id="runWeekly" type="number" inputmode="decimal" value="${esc(f?.weekly ?? (runWeekly() || ''))}" placeholder="0 if none"></label>`}
+    <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input id="runInjured" type="checkbox" ${RUN().injured ? 'checked' : ''}> I had a running injury in the last 12 months</label>
+    ${slow.on ? `<p class="small" style="margin:0">You'll get the gentler version (longer, smaller steps) because ${esc(slow.why.join(' and '))}.</p>` : ''}
+    <button type="button" class="cta" id="runPlanStart">Start this plan</button></div>`;
+}
+
+/** Offered once when a plan starts: film a 1-minute check first, then build the plan from it. Skippable. */
+function gaitFirstHTML() {
+  const sprint = view.pending.id === 'sprint';
+  return `<div class="card stack" id="runGaitFirst"><span class="eyebrow">Before we build it · 1 minute</span><b>${sprint ? 'Film one sprint first?' : 'Film your running first?'}</b>
+    <p class="small" style="margin:0">${sprint ? 'A side-on video of one sprint shows how you accelerate and move at speed. Anything that stands out gets matching drills added to your plan, and you choose which.' : 'A 1-minute side-on video shows patterns like step rate and where your foot lands. Anything that stands out gets matching drills and strength work added to your plan, and you choose which.'}</p>
+    <button type="button" class="cta" id="runFilmFirst">${sprint ? 'Film a sprint first' : 'Film my running first'}</button>
+    <button type="button" class="ghost" id="runSkipFilm">Skip and build my plan</button></div>`;
+}
+
+function planHTML() {
+  const S = A.S, R = RUN(), wk = runMod.runningWeek(S, view.week || undefined); if (!wk) return '';
+  const cur = runMod.weekNumber(R, runMod.planFor(S)), add = R.addons || [];
+  const day = d => d.items.length ? `<div class="run-day"><span class="eyebrow">${WD[d.weekday]} ${new Date(d.at).getDate()}</span>${d.items.map(it => it.kind === 'run'
+    ? `<div class="run-sess ${it.done ? 'done' : ''}"><div class="row"><b>${esc(it.title)}</b><button type="button" class="${it.done ? 'linkbtn' : 'ghost'}" data-rundone="${it.key}" data-km="${it.km || ''}" aria-label="${it.done ? 'Mark not done' : 'Mark done'}: ${esc(it.title)}">${it.done ? 'Done ✓' : 'Done'}</button></div>
+        <span class="small">${esc(it.detail)}</span>${it.target ? `<span class="muted small">Target: ${esc([it.target.pace, it.target.effort, it.target.hr].filter(Boolean).join(' · '))}</span>` : ''}
+        ${it.warmup ? `<details><summary class="small">Warm-up (${it.warmup.mins} min)</summary><ol class="small lf-todo">${it.warmup.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>` : ''}</div>`
+    : `<div class="run-sess ${it.done ? 'done' : ''}"><div class="row"><b>${esc(it.title)}</b><button type="button" class="${it.done ? 'linkbtn' : 'ghost'}" data-rundone="${it.key}" data-km="0" aria-label="${it.done ? 'Mark not done' : 'Mark done'}: runner strength">${it.done ? 'Done ✓' : 'Done'}</button></div>
+        <ul class="small lf-todo">${it.items.map(x => `<li>${esc(x.name)}: ${esc(x.dose)}${x.added ? ' <span class="pill">from your check</span>' : ''}</li>`).join('')}</ul></div>`).join('')}</div>` : '';
+  const notes = runMod.planFor(S).notes;
+  return `<div class="card stack" id="runPlanCard"><b>${esc(wk.name)}</b>
+    <div class="row"><button type="button" class="linkbtn" data-runweek="${wk.week - 1}" ${wk.week <= 1 ? 'disabled' : ''} aria-label="Previous week">‹</button>
+      <p class="muted small" style="margin:0">Week ${wk.week} of ${wk.of}${wk.week === cur ? ' (this week)' : ''}${wk.kind !== 'build' ? ` · ${wk.kind}` : ''}${wk.km ? ` · about ${wk.km} km` : ''}</p>
+      <button type="button" class="linkbtn" data-runweek="${wk.week + 1}" ${wk.week >= wk.of ? 'disabled' : ''} aria-label="Next week">›</button></div>
+    <div class="stack" style="gap:8px">${wk.days.map(day).join('')}</div>
+    ${add.length ? `<div class="stack" id="runAddons"><b class="small">Added from your checks</b>${add.map(a => `<div class="run-sess"><span class="small">${esc(a.because)}</span><span class="muted small">${esc(addonText(a))}</span><button type="button" class="linkbtn" data-runremove="${esc(a.id)}">Remove</button></div>`).join('')}</div>` : ''}
+    <ul class="small lf-todo">${notes.slice(0, 5).map(n => `<li>${esc(n)}</li>`).join('')}</ul><button type="button" class="linkbtn" id="runPlanStop">Stop this plan</button></div>`;
+}
+
+/* ---------- 4-week re-check ---------- */
+function recheckHTML() {
+  const R = RUN(), due = GP.recheckDue(R, A.S.gaits || []);
+  if (!due) return '';
+  return `<div class="card stack" id="runRecheck"><span class="eyebrow">Re-check</span><b>${due.ready ? 'Time to film your running again' : `Re-check in ${due.daysLeft} day${due.daysLeft === 1 ? '' : 's'}`}</b>
+    <p class="small" style="margin:0">After about 4 weeks of the added drills, film the same way (same place, same pace) and you'll see your numbers side by side.</p>
+    ${due.ready ? '<button type="button" class="cta" id="runFilmAgain">Film my running</button>' : ''}</div>`;
+}
+function compareHTML(r) {
+  const R = RUN(), add = (R.addons || []).filter(a => a.source !== 'sprint'); if (!add.length) return '';
+  const from = Math.min(...add.map(a => a.gaitAt || a.at)), before = (A.S.gaits || []).find(g => g.mode === 'run' && Math.abs(g.at - from) < 6e4 && g.snap) || (A.S.gaits || []).filter(g => g.mode === 'run' && g.snap && g.at <= from + 6e4).at(-1);
+  if (!before || Date.now() - before.at < 14 * 864e5) return '';
+  const c = GP.compare(before.snap, GP.snapshot(r)); if (!c.rows.length) return '';
+  return `<div class="card stack" id="runCompare"><span class="eyebrow">Before and after</span><b>Since ${new Date(before.at).toLocaleDateString()}</b>
+    <table class="small"><thead><tr><th scope="col">Pattern</th><th scope="col">Before</th><th scope="col">Now</th><th scope="col"></th></tr></thead><tbody>${c.rows.map(x => `<tr><td>${esc(x.label)}</td><td>about ${x.before}${x.unit === '°' ? '°' : ''}</td><td>about ${x.after}${x.unit === '°' ? '°' : ''}</td><td>${esc(x.word)}</td></tr>`).join('')}</tbody></table>
+    <p class="muted small" style="margin:0">${esc(c.note)}</p></div>`;
+}
+
+/* ---------- After a gait check: offer the add-ons ---------- */
+export function afterGait(r, demo, box) {
+  if (r?.mode !== 'run' || !box) return;
+  const R = RUN();
+  if (!demo) { const g = (A.S.gaits || []).at(-1); if (g && g.mode === 'run') { g.snap = GP.snapshot(r); A.persist(); } }
+  const adds = GP.addonsFor(r, 'gait');
+  box.insertAdjacentHTML('beforeend', compareHTML(r) + addonsCard(adds, R, demo));
+  lastAdds = adds;
+}
+let lastAdds = [];
+const addonText = a => { const l = GP.addonLines(a); return [...l.drills, ...l.strength].map(x => `${x.name}: ${x.dose}`).join(' · '); };
+function addonsCard(adds, R, demo) {
+  const pending = R.plan ? null : view.pending || R.pendingPlan;
+  if (!adds.length) return pending ? `<div class="card stack" id="runAddCard"><b>Nothing to add from this check</b><p class="small" style="margin:0">Your plan uses the standard warm-up drills.</p><button type="button" class="cta" id="runBuildPending">Build my plan</button></div>` : '';
+  return `<div class="card stack" id="runAddCard"><span class="eyebrow">For your plan</span><b>Drills and strength that match this check</b>
+    ${adds.map(a => `<label class="field" style="flex-direction:row;align-items:flex-start;gap:8px"><input type="checkbox" data-runadd="${esc(a.id)}" checked><span><span class="small">${esc(a.because)}</span><br><span class="muted small">${esc(addonText(a))}</span></span></label>`).join('')}
+    <p class="muted small" style="margin:0">These are patterns from one phone video. The drills are coaching practice; they may help with the pattern, and they are not a treatment.</p>
+    ${demo ? '<p class="muted small" style="margin:0">Demo: nothing is saved.</p>' : `<button type="button" class="cta" id="runAddConfirm">${pending ? 'Add these and build my plan' : R.plan ? 'Add to my plan' : 'Save for my next plan'}</button>`}
+    ${pending ? '<button type="button" class="ghost" id="runBuildPending">Build my plan without them</button>' : ''}</div>`;
+}
+
+/* ---------- Sprint form check ---------- */
+function sprintSheet() {
+  A.openSheet(`<h2 class="display h2" id="rsheetTitle">Sprint form check</h2>
+    <p class="small" style="margin:0">Film one sprint side-on. The app measures ground contact, flight, step length and rate, your body angle in the first steps and at speed, how high the front knee comes through, and where your foot lands.</p>
+    <div class="card stack"><b>How to film it</b><ol class="small lf-todo">${FILMING.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>
+    <label class="field">What are you filming?<select id="sprintPhase"><option value="auto">Let the app decide</option><option value="accel">My start (first 10 m)</option><option value="maxv">Top speed (flying)</option></select></label>
+    <button type="button" class="cta" id="sprintRecord">Record with the camera</button>
+    <div class="grid2"><label class="field">Slow-motion video?<select id="sprintSlow"><option value="1">No, normal speed</option><option value="4">Yes, 120 fps</option><option value="8">Yes, 240 fps</option></select></label>
+    <label class="field">Upload a video<input id="sprintFile" type="file" accept="video/*"></label></div>
+    ${A.DEMO ? '<button type="button" class="ghost" id="sprintDemo">Watch a demo</button>' : ''}
+    <button type="button" class="linkbtn" id="runBack">Back to running</button>`);
+}
+let sprintPhase = 'auto';
+export function afterSprint(frames, q, { demo = false, box } = {}) {
+  // The demo animation loops across the screen; analyse a clean synthetic run at 120 fps instead.
+  if (demo) frames = Array.from({ length: 144 }, (_, i) => ({ t: i * 1000 / 120, px: simulateSprinter(i / 120, sprintPhase === 'accel' ? { lean: 35, thighPeak: 55 } : {}) }));
+  const r = analyseSprint(frames, { phase: sprintPhase, heightM: (+A.S.profile?.heightCm || 0) / 100 || null });
+  if (!r.ok) { box.innerHTML = `<div class="card"><b>No result yet</b><p class="muted small" style="margin:6px 0 0">${esc(r.reason)}</p></div>`; return r; }
+  if (!demo) { (A.S.sprints ||= []).push({ at: Date.now(), phase: r.phase, fps: r.fps, metrics: r.metrics, findings: r.findings.filter(f => !f.ok).map(f => f.title), quality: q?.score ?? null }); A.persist(); }
+  box.innerHTML = sprintHTML(r, demo);
+  return r;
+}
+export function sprintHTML(r, demo = false) {
+  const m = r.metrics, P = r.precision, rows = [
+    ['Ground contact', m.contactMs != null ? `about ${m.contactMs} ms${P.contactOk ? '' : ' (rough guide)'}` : '—'], ['Flight', m.flightMs != null ? `about ${m.flightMs} ms${P.contactOk ? '' : ' (rough guide)'}` : '—'],
+    ['Step rate', m.stepRate ? `about ${m.stepRate} steps a second` : '—'], ['Step length', m.stepLenM ? `about ${m.stepLenM} m` : m.stepLenLeg ? `about ${m.stepLenLeg} leg lengths` : '—'],
+    ...(m.speed ? [['Speed in the zone', `about ${m.speed} m/s`]] : []), ['Trunk angle, first steps', `about ${m.trunkEarly}° forward`], ['Trunk angle, later steps', `about ${m.trunkLate}° forward`],
+    ['Front thigh at toe-off', `about ${m.thighAtToeOff}° in front of vertical`], ['Knee fold in swing', `about ${m.heelFold}°`], ['Foot landing', m.footAhead > 0.05 ? `about ${Math.round(m.footAhead * 100)}% of a leg length ahead of the hips` : 'close to under the hips']];
+  const adds = GP.addonsFor(r, 'sprint'); lastAdds = adds;
+  return `<div class="card stack" id="sprintResult"><span class="eyebrow">${r.phase === 'accel' ? 'Acceleration' : 'Top speed'} · ${r.steps.length} steps seen${demo ? ' · demo' : ''}</span><b>Your sprint</b>
+    <div class="stack" style="gap:4px">${rows.map(([k, v]) => `<div class="lf-row"><span>${esc(k)}</span><span class="data">${esc(v)}</span></div>`).join('')}</div>
+    <p class="muted small" style="margin:0">${esc(P.text)}</p></div>
+    ${r.findings.map(f => `<div class="card stack"><b>${esc(f.title)}</b><p class="small" style="margin:0">${esc(f.why)}</p>${f.fix?.length ? `<p class="small" style="margin:0"><b>Try:</b> ${esc(f.fix.join(', '))}</p>` : ''}</div>`).join('')}
+    ${addonsCard(adds, RUN(), demo)}`;
+}
+
+/* ---------- Drills library ---------- */
+function drillsSheet() {
+  const card = d => `<details class="card"><summary><b>${esc(d.name)}</b> <span class="muted small">· ${esc(EVIDENCE[d.evidence])}</span></summary>
+    <p class="small">${esc(d.purpose)}</p>${d.how ? `<ol class="small lf-todo">${d.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol>` : ''}<p class="small"><b>Dose:</b> ${esc(d.dose)}</p><p class="muted small" style="margin:0">${esc(d.why)}</p></details>`;
+  A.openSheet(`<h2 class="display h2" id="rsheetTitle">Drills and strength for runners</h2>
+    <p class="muted small" style="margin:0">Drills rehearse movement; they are coaching practice more than proven fixes. Strength work has the better evidence. Each one says which.</p>
+    <h3 class="small eyebrow">Drills</h3>${DRILLS.map(card).join('')}
+    <h3 class="small eyebrow">Strength</h3>${STRENGTH.map(card).join('')}
+    <button type="button" class="linkbtn" id="runBack">Back to running</button>`);
+}
+
+/* ---------- Clicks ---------- */
+function startPlan(p, addIds = []) {
+  const R = RUN();
+  if (addIds.length && lastAdds.length) GP.applyAddons(R, lastAdds, addIds, { gaitAt: lastRunGait()?.at || Date.now() });
+  R.plan = { ...p, startedAt: Date.now() }; R.done = {}; view = { week: null, pending: null }; A.persist();
+}
+function onClick(e) {
+  const S = A.S, R = RUN(), t = e.target, id = t.id;
+  if (id === 'runTestSave') {
+    const kind = +$('#runTestKind').value, secs = kind ? parseClock($('#runTestTime').value) : 720, distM = kind || +$('#runTestDist').value, v = secs && distM > 0 ? runMod.vdot(distM, secs) : null;
+    if (!v || v < 15 || v > 90) return A.toast(kind ? 'Enter your time like 25:00.' : 'Enter how many metres you covered in 12 minutes.');
+    R.test = { at: Date.now(), kind, distM, secs, vdot: v }; A.persist(); renderRun(); return A.toast('Paces set from your test.');
+  }
+  if (id === 'runPlanStart') {
+    const f = readForm(); R.injured = $('#runInjured').checked;
+    const slow = runMod.slowerTrack({ injuredLastYear: R.injured, bmi: bmi(), age: +S.profile?.age || null, novice: !R.test && !R.log.length });
+    const p = { id: f.id, days: f.days, level: f.id === 'marathon' ? f.level : undefined, division: f.id === 'hyrox' ? f.division : undefined, sport: f.id === 'sprint' ? f.sport : undefined,
+      longestKm: +f.longest || 0, weeklyKm: +f.weekly || 0, slower: slow.on };
+    // Offer the 1-minute check first unless there is a recent one (60 days) or the plan is a run-walk start.
+    const recent = f.id === 'sprint' ? (S.sprints || []).some(x => Date.now() - x.at < 60 * 864e5) : (S.gaits || []).some(g => g.mode === 'run' && Date.now() - g.at < 60 * 864e5);
+    if (!recent && f.id !== 'first5k') { view.pending = p; R.pendingPlan = p; A.persist(); return renderRun(); }
+    startPlan(p); return renderRun();
+  }
+  if (id === 'runSkipFilm') { const p = view.pending || R.pendingPlan; delete R.pendingPlan; if (p) startPlan(p); return renderRun(); }
+  if (id === 'runFilmFirst' || id === 'runFilmAgain') {
+    if ((view.pending || R.pendingPlan)?.id === 'sprint' && id === 'runFilmFirst') return sprintSheet();
+    A.closeSheet(); A.setGaitMode('run'); A.tab('gait'); return A.toast('Side-on, phone at hip height, run at an easy pace. Tap Record when ready.');
+  }
+  if (id === 'runAddConfirm' || id === 'runBuildPending') {
+    const ids = id === 'runAddConfirm' ? [...document.querySelectorAll('[data-runadd]')].filter(x => x.checked).map(x => x.dataset.runadd) : [];
+    const p = view.pending || R.pendingPlan;
+    if (p) { delete R.pendingPlan; startPlan(p, ids); A.toast(ids.length ? 'Plan built with your added drills.' : 'Plan built.'); return renderRun(); }
+    if (ids.length) { GP.applyAddons(R, lastAdds, ids, { gaitAt: lastRunGait()?.at || Date.now() }); A.persist(); A.toast(R.plan ? 'Added to your plan. You can remove them in Running.' : 'Saved. They will be added when you start a plan.'); t.disabled = true; t.textContent = 'Added ✓'; }
+    return;
+  }
+  const rm = t.closest?.('[data-runremove]'); if (rm) { GP.removeAddon(R, rm.dataset.runremove); A.persist(); A.toast('Removed from your plan.'); return renderRun(); }
+  const wk = t.closest?.('[data-runweek]'); if (wk && !wk.disabled) { view.week = +wk.dataset.runweek; return renderRun(); }
+  if (id === 'runPlanStop') { R.plan = null; R.done = {}; view.week = null; A.persist(); return renderRun(); }
+  if (id === 'runMasSave') { const secs = parseClock($('#runMasTime').value), m = runMod.masFrom2k(secs); if (!m || m < 2 || m > 7) return A.toast('Enter your 2 km time like 8:30.'); R.mas = m; A.persist(); return renderRun(); }
+  if (id === 'runDrills') return drillsSheet();
+  if (id === 'sprintCheck') return sprintSheet();
+  if (id === 'runBack') return renderRun();
+  if (id === 'sprintRecord' || id === 'sprintDemo') { sprintPhase = $('#sprintPhase')?.value || 'auto'; A.closeSheet(); return A.startLive({ mode: 'sprint', source: id === 'sprintDemo' ? 'demo' : 'camera' }); }
+  if (t.id === 'sprintPhase') sprintPhase = t.value;
+  const d = t.closest?.('[data-rundone]');
+  if (d) {
+    const key = d.dataset.rundone;
+    if (R.done[key]) { delete R.done[key]; R.log = R.log.filter(x => x.key !== key); }
+    else { R.done[key] = Date.now(); const km = +d.dataset.km || 0; if (km) { R.log.push({ at: Date.now(), km, key }); R.log = R.log.slice(-400); S.sessions.push({ at: Date.now(), ex: 'run', name: 'Run', reps: 0, secs: 0, good: 0, guided: true, kind: 'run', km }); } }
+    A.persist(); renderRun(); try { A.renderToday(); } catch {}
+  }
+}
+
+/** Demo frames for the sprint check (no camera): a sprinter crossing the frame. */
+export class SprintDemo {
+  constructor(w = 700, h = 520) { this.t0 = null; this.w = w; this.h = h; }
+  frame(now) {
+    if (this.t0 == null) this.t0 = now;
+    const t = ((now - this.t0) / 1000) % 0.9; // re-enter from the left every 0.9 s
+    this.px = simulateSprinter(t, { legPx: 120, stepPx: 210, h: this.h, w: this.w }).map(p => ({ ...p, x: p.x - 60 }));
+    return this.px;
+  }
+  drawScene() {}
+}

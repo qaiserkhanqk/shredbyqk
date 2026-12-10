@@ -1071,7 +1071,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   $('#detectChip').hidden = !auto; $('#detectChip').classList.remove('found'); $('#detectAlt').hidden = true; $('#detectChange').hidden = true;
   $('#detectTxt').textContent = 'Start your exercise. I\'ll recognise it.';
   $('#liveEyebrow').textContent = auto ? 'Camera coach' : mode === 'form' ? ex.name : testName[mode];
-  $('#liveTitle').textContent = auto ? 'Start moving' : mode === 'form' ? `Set ${setsToday(exKey) + 1}${source === 'demo' ? ' · demo' : ''}` : (mode === 'bodymap' ? 'Stand still, side-on' : source === 'demo' ? 'Demo walker' : source === 'file' ? 'Analysing your video (precise mode)' : mode === 'gait' ? 'Walk naturally for 10 seconds' : mode === 'jump' ? 'Up to 3 jumps' : mode === 'rom' ? `${TEST.rom.secs} seconds` : mode === 'land' ? 'Step off and land, 3 times' : mode === 'bowl' ? 'Bowl one delivery' : isCombineMode(mode) ? 'Athlete Combine' : 'Left leg first, then right');
+  $('#liveTitle').textContent = auto ? 'Start moving' : mode === 'form' ? `Set ${setsToday(exKey) + 1}${source === 'demo' ? ' · demo' : ''}` : (mode === 'bodymap' ? 'Stand still, side-on' : source === 'demo' ? 'Demo walker' : source === 'file' ? 'Analysing your video (precise mode)' : mode === 'gait' ? 'Walk naturally for 10 seconds' : mode === 'jump' ? 'Up to 3 jumps' : mode === 'rom' ? `${TEST.rom.secs} seconds` : mode === 'land' ? 'Step off and land, 3 times' : mode === 'bowl' ? 'Bowl one delivery' : mode === 'sprint' ? 'Sprint through the picture' : isCombineMode(mode) ? 'Athlete Combine' : 'Left leg first, then right');
   $('#endLive').textContent = mode === 'form' ? 'End set' : 'Stop';
   $('#flipCam').hidden = source !== 'camera';
   $('#calBtn').hidden = !(mode === 'form' && vbtOn() && source !== 'demo');
@@ -1083,7 +1083,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
 
   try {
     if (source === 'demo') {
-      video.hidden = true; live.demo = auto && window.__qkFeed ? { frame: now => window.__qkFeed(now), drawScene() {} } : mode === 'bodymap' ? new BodyMapDemo() : mode !== 'form' ? new WalkDemo() : ex.patternKey === 'squat' ? new SquatDemo() : ex.patternKey === 'bench' ? new BenchDemo() : new HipThrustDemo();
+      video.hidden = true; live.demo = auto && window.__qkFeed ? { frame: now => window.__qkFeed(now), drawScene() {} } : mode === 'bodymap' ? new BodyMapDemo() : mode === 'sprint' ? new (await runUi()).SprintDemo(DEMO_W, DEMO_H) : mode !== 'form' ? new WalkDemo() : ex.patternKey === 'squat' ? new SquatDemo() : ex.patternKey === 'bench' ? new BenchDemo() : new HipThrustDemo();
       canvas.width = DEMO_W; canvas.height = DEMO_H;
     } else {
       video.hidden = false;
@@ -1092,7 +1092,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
         // A slow-motion file plays slowed down, so its media time runs 4× or 8× real time: divide it back.
         // Real-time uploads of tests play at half speed so the pose model sees more of the frames.
         // Timed tests and measurements read the file frame by frame (stepFile, js/videostep.js), not by playing it.
-        const slow = $(isCombineMode(mode) ? '#combSlow' : mode === 'rom' ? null : '#gaitSlow');
+        const slow = $(isCombineMode(mode) ? '#combSlow' : mode === 'rom' ? null : mode === 'sprint' ? '#sprintSlow' : '#gaitSlow');
         live.timeScale = mode === 'form' ? 1 : +(slow?.value || 1) || 1;
         live.stepped = mode !== 'form';
         video.playbackRate = 1;
@@ -1826,6 +1826,7 @@ const TEST = {
   sls: { secs: 30, label: 'Record knee test (30 s)', minFps: 25, view: 'front', intro: () => 'Stand on your left leg and do five slow squats.' },
   land: { secs: 12, label: 'Record 3 landings (12 s)', minFps: 25, view: 'front', intro: () => 'Step onto the box. Step off and land on both feet. Three times.' },
   bowl: { secs: 8, label: 'Record a delivery (8 s)', minFps: 25, view: null, intro: () => 'Bowl when you\'re ready. Keep your whole body in frame.' },
+  sprint: { secs: 6, label: 'Record a sprint (6 s)', minFps: 25, view: 'side', intro: () => 'Sprint through the picture after the countdown. Keep running past the phone.' }, // js/run-ui.js, js/sprint.js
   // Athlete Combine (js/combine/): tests and one-phone movement checks.
   ...Object.fromEntries(COMBINE_MODES.map(m => [m, { secs: m === 'c_cmj' || m === 'c_slHop' || m === 'c_nordic' ? 15 : 12, minFps: combineMinFps(m), view: 'side',
     intro: () => ({ c_cmj: 'Hands on hips. Stand still for a second, then jump as high as you can. Three jumps.', c_slHop: `On your ${live?.opts?.side === 'R' ? 'right' : 'left'} leg, with that leg nearest me. Hands on hips, stand still, then jump straight up. Three jumps.`,
@@ -1933,7 +1934,8 @@ const LEGS = [23, 25, 27, 29, 31];
 function gateJoints(mode, cfg, frames) {
   if (mode === 'rom') return qualityJoints(cfg.romId, frames, cfg.side);
   if (['jump', 'c_cmj', 'c_slHop', 'c_hops'].includes(mode)) return nearSideJoints(frames, LEGS);
-  if (mode === 'c_nordic') return nearSideJoints(frames, [11, 23, 25]); // the partner's hands cover the ankles
+  if (mode === 'c_nordic') return nearSideJoints(frames, [11, 23, 25]);
+  if (mode === 'sprint') return nearSideJoints(frames, [23, 25, 27]); // the partner's hands cover the ankles
   if (mode === 'gait') return majorityView(frames, viewOf) === 'side' ? nearSideJoints(frames, LEGS) : undefined;
   if (mode === 'bowl') return $('#bowlView').value === 'side' ? nearSideJoints(frames, [11, 23, 25, 27]) : [11, 12, 23, 24];
   if (isCombineMode(mode) && cfg.view === 'side') return nearSideJoints(frames, [23, 25, 27]);
@@ -1952,6 +1954,10 @@ function finishTest() {
   if (live0.fileFps) q.fileFps = live0.fileFps;
   if (mode === 'rom') { recorder2.finish({ mode, quality: q }); return finishRom(frames, q); }
   if (mode === 'bodymap') { recorder2.finish({ mode, quality: q }); return finishBodyMap(frames, demo); }
+  if (mode === 'sprint') { // the runner crosses the frame, so only the frame-rate warning applies
+    recorder2.finish({ mode, quality: q }); tab('gait'); const box = $('#gaitResult'); box.hidden = false; box.innerHTML = '<p class="muted small">Reading your sprint…</p>';
+    return runUi().then(m => { m.afterSprint(frames, q, { demo, box }); box.insertAdjacentHTML('afterbegin', qualityHTML({ ...q, issues: q.issues.filter(i => /frames a second/i.test(i)) })); box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }).catch(e => console.warn('sprint', e));
+  }
   if (isCombineMode(mode)) {
     recorder2.finish({ mode, quality: q });
     // Sprints, deliveries and punches cross the frame, so only the frame-rate warning applies there.
@@ -1977,6 +1983,7 @@ function finishTest() {
     if (speed > 0 && r.cadence) r.strideCm = Math.round((speed / 3.6) / (r.cadence / 120) * 100); // stride length = speed ÷ strides per second
     if (!demo) { S.gaits.push({ at: Date.now(), mode: r.mode, view: r.view, cadence: r.cadence, strideCm: r.strideCm, findings: r.findings.map(f => f.title), quality: q.score }); persist(); }
     box.innerHTML = qHTML + gaitHTML(r, demo) + (r.mode === 'run' ? runTechniqueHTML(r) + sigBlock('run', gaitNumbers(r), demo) : '');
+    if (r.mode === 'run') runUi().then(m => m.afterGait(r, demo, box)).catch(e => console.warn('run add-ons', e)); // "Add to my plan" (js/gaitplan.js)
     const issues = r.findings.filter(f => !f.ok);
     say(issues.length ? `Gait check done. ${Math.round(r.cadence)} steps a minute. The main thing I noticed: ${issues[0].title}. Your fixes are below.` : `Gait check done. ${Math.round(r.cadence)} steps a minute, and your left and right sides are well matched.`, { id: 'gait_done_' + Date.now(), priority: 'high' });
   } else if (mode === 'jump') {
@@ -3156,14 +3163,16 @@ const tcalDate = (t, opt = { weekday: 'short', day: 'numeric', month: 'short' })
 function renderTrainCal() {
   const box = $('#trainCal'); if (!box) return;
   const p = activeProgram(), real = (S.sessions || []).filter(s => !s.demo);
-  if (!p && !real.length) { box.hidden = true; box.innerHTML = ''; tcalCells = []; return; }
+  if (!p && !real.length && !S.run?.plan) { box.hidden = true; box.innerHTML = ''; tcalCells = []; return; }
   tcalCells = trainStrip(); box.hidden = false;
+  let runs = {}; try { runs = tcalCells.length ? runMod.runningDays(S, tcalCells[0].at, tcalCells.at(-1).at) : {}; } catch (e) { console.warn('run days', e); } // planned runs sit alongside workouts
   const word = { done: 'trained', missed: 'planned, not logged', rest: 'rest day', plan: 'planned' };
   const cells = tcalCells.map(c => {
     const out = c.n <= 0 && c.state !== 'done' ? OW.onDay(S.outside, c.key)[0] : null; // an outside workout (Apple Health) on a day with no session
-    const lab = out ? out.label.split(/[ /(]/)[0] : c.state === 'rest' ? 'Rest' : HIST.splitShort(c.split || (c.state === 'done' ? pastSplit(c.key) : '')) || (c.state === 'done' ? 'Trained' : '');
-    const label = `${c.n === 0 ? 'Today, ' : c.n === -1 ? 'Yesterday, ' : c.n === 1 ? 'Tomorrow, ' : ''}${tcalDate(c.at, { weekday: 'long', day: 'numeric', month: 'long' })}: ${c.split ? c.split + ', ' : ''}${word[c.state]}${out ? `, ${out.label} from Apple Health` : ''}`;
-    return `<button type="button" class="tcal-d ${c.state}${c.weekday === 1 ? ' mon' : ''}${out ? ' out' : ''}${c.n === 0 ? ' now' : ''}${(tdayKey ? c.key === tdayKey : c.n === 0) ? ' sel' : ''}${c.n > 0 ? ' fut' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''}>
+    const run = (runs[c.key] || []).find(x => x.kind === 'run'), lab0 = out ? out.label.split(/[ /(]/)[0] : c.state === 'rest' ? 'Rest' : HIST.splitShort(c.split || (c.state === 'done' ? pastSplit(c.key) : '')) || (c.state === 'done' ? 'Trained' : '');
+    const lab = run ? (lab0 && lab0 !== 'Rest' ? `${lab0} + run` : 'Run') : lab0;
+    const label = `${c.n === 0 ? 'Today, ' : c.n === -1 ? 'Yesterday, ' : c.n === 1 ? 'Tomorrow, ' : ''}${tcalDate(c.at, { weekday: 'long', day: 'numeric', month: 'long' })}: ${c.split ? c.split + ', ' : ''}${run ? `run: ${run.title}${run.done ? ', done' : ''}, ` : ''}${word[c.state]}${out ? `, ${out.label} from Apple Health` : ''}`;
+    return `<button type="button" class="tcal-d ${c.state}${c.weekday === 1 ? ' mon' : ''}${out ? ' out' : ''}${c.n === 0 ? ' now' : ''}${(tdayKey ? c.key === tdayKey : c.n === 0) ? ' sel' : ''}${c.n > 0 ? ' fut' : ''}${run ? ' run' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''}>
       <span class="tcal-w">${c.n === 0 ? 'Today' : tcalDate(c.at, { weekday: 'short' })}</span><b class="tcal-n num">${c.date}</b><span class="tcal-s">${esc(lab)}</span><i class="tcal-m" aria-hidden="true">${c.state === 'done' ? '✓' : ''}</i></button>`;
   }).join('');
   const mon = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -3202,9 +3211,16 @@ function renderTrainDay() {
     ${facts ? `<p class="muted small" style="margin:0">${facts}</p>` : ''}
     ${det.length ? `<ol class="hist-day tday-list">${det.map(e => `<li><b>${esc(e.name)}</b><span>${e.sets.map(setLabel).join(', ')}</span></li>`).join('')}</ol>` : ''}
     ${outs.length ? `<p class="eyebrow" style="margin:10px 0 0">From Apple Health</p><ul class="hist-out">${outs.map(w => `<li>${esc(OW.line(w, kgUser))}</li>`).join('')}</ul>` : ''}
+    ${runDayHTML(key)}
     ${!det.length && !outs.length ? '<p class="muted small" style="margin:0">Nothing logged this day.</p>' : ''}
     ${PL.canLog(key) ? (det.length ? '<button type="button" class="ghost tday-act" data-tdayadd>Add a set</button>' : '<button type="button" class="cta tday-act" data-tdaylog>Log a workout for this day</button>') : ''}
     <button type="button" class="linkbtn small tday-hist" data-tdayhist>See it in History</button>`;
+}
+/** The running plan's sessions on a day, for the day panel (js/running.js runningDay). */
+function runDayHTML(key) {
+  let items = []; try { items = runMod.runningDay(S, new Date(key + 'T12:00').getTime()); } catch { return ''; }
+  if (!items.length) return '';
+  return `<p class="eyebrow" style="margin:10px 0 0">Running plan</p><ul class="hist-out">${items.map(x => `<li>${esc(x.title)}${x.done ? ' ✓' : ''}</li>`).join('')}</ul><button type="button" class="linkbtn small" id="runOwnDay">Open my running plan</button>`;
 }
 /* ---------- Log a workout on an earlier day (js/pastlog.js; QK, 2026-12-05) ----------
    The live work log runs on today's clock (rest timer, re-planning each set, the finish screen), so an earlier day gets
@@ -6592,15 +6608,6 @@ try { renderLifeCards(); } catch (e) { console.warn('life cards', e); }
 
 /* ---------- Running: paces from a test, plans, conditioning (js/running.js) ---------- */
 const RUN = () => (S.run ||= { test: null, plan: null, done: {}, log: [] });
-const runLongest30 = () => Math.max(0, ...RUN().log.filter(x => Date.now() - x.at < 30 * 864e5).map(x => x.km));
-const runWeekly = () => Math.round(RUN().log.filter(x => Date.now() - x.at < 28 * 864e5).reduce((a, x) => a + x.km, 0) / 4 * 10) / 10;
-function runPlanNow() {
-  const R = RUN(); if (!R.plan) return null;
-  const hM = +S.profile.heightCm / 100, bmi = hM ? +S.profile.weightKg / (hM * hM) : null;
-  const pl = runMod.plan(R.plan.id, { days: R.plan.days, vdot: R.test?.vdot || null, weeklyKm: R.plan.weeklyKm, longest30Km: R.plan.longestKm, slower: R.plan.slower, bmi });
-  const week = Math.min(pl.weeks.length, Math.max(1, Math.floor((Date.now() - R.plan.startedAt) / (7 * 864e5)) + 1));
-  return { pl, week };
-}
 /** Coaching from a running check: one thing to try, or "nothing to change". */
 function runTechniqueHTML(r) {
   try {
@@ -6610,53 +6617,14 @@ function runTechniqueHTML(r) {
       <details><summary class="small">What the camera can and can't tell you</summary><ul class="small lf-todo" style="margin-top:8px">${[...runMod.CAMERA_CLAIMS.can, ...runMod.CAMERA_CLAIMS.cannot].map(x => `<li>${esc(x)}</li>`).join('')}</ul></details></div>`;
   } catch (e) { console.warn('run technique', e); return ''; }
 }
-function renderRun() {
-  const R = RUN(), P = R.test ? runMod.paces(R.test.vdot) : null, now = runPlanNow(), hM = +S.profile.heightCm / 100, bmi = hM ? +S.profile.weightKg / (hM * hM) : null;
-  const slow = runMod.slowerTrack({ injuredLastYear: !!R.injured, bmi, age: +S.profile.age || null, novice: !R.test && !R.log.length });
-  const pred = R.test ? runMod.predict(R.test.distM, R.test.secs, { weeklyKm: runWeekly() || null }) : null;
-  const TESTS = [[2000, '2 km as fast as you can'], [2400, '2.4 km as fast as you can'], [5000, 'A 5 km run or race'], [0, 'How far you get in 12 minutes']];
-  const mas = R.mas || null, cond = isAthlete() && S.athlete?.sport ? runMod.conditioning(S.athlete.sport, S.athlete.phase || 'pre', { mas }) : null;
-  openSheet(`<h2 class="display h2">Running</h2>
-    <div class="card stack"><b>${P ? 'Your paces' : 'Step 1: one test run'}</b>
-      ${P ? `<div class="stack" style="gap:6px">${Object.values(P).map(b => `<div class="lf-row"><span><b>${esc(b.name)}</b><br><span class="muted small">${esc(b.feel)}</span></span><span class="data">${esc(b.text)}</span></div>`).join('')}</div>
-        <p class="small" style="margin:0">From this, a 10 km is about ${pred.k10.text} and a half marathon about ${pred.half.text}. Marathon: ${esc(pred.marathon.text)}.</p><p class="muted small" style="margin:0">${esc(pred.marathon.note)} Paces follow a widely used coaching system; how each one should feel matters more than the number.</p>` : '<p class="muted small" style="margin:0">Warm up for 10 minutes, then run it all-out on a flat route. Your time sets every pace in your plan.</p>'}
-      <div class="grid2"><label class="field">Test<select id="runTestKind">${TESTS.map(([d, l]) => `<option value="${d}" ${R.test?.kind === d ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label class="field" id="runTimeWrap">Time (min:sec)<input id="runTestTime" type="text" inputmode="numeric" placeholder="25:00" value="${R.test && R.test.kind ? runMod.fmtTime(R.test.secs) : ''}"></label><label class="field" id="runDistWrap" hidden>Distance (metres)<input id="runTestDist" type="number" inputmode="numeric" placeholder="2400"></label></div>
-      <button type="button" class="${P ? 'ghost' : 'cta'}" id="runTestSave">${P ? 'Update from a new test' : 'Set my paces'}</button></div>
-    <div class="card stack"><b>${now ? esc(now.pl.name) : 'Step 2: pick a plan'}</b>
-      ${now ? `<p class="muted small" style="margin:0">Week ${now.week} of ${now.pl.weeks.length}${now.pl.weeks[now.week - 1].kind !== 'build' ? ` · ${now.pl.weeks[now.week - 1].kind}` : ''}${now.pl.weeks[now.week - 1].km ? ` · ${now.pl.weeks[now.week - 1].km} km` : ''}</p>
-        <div class="stack" style="gap:6px">${now.pl.weeks[now.week - 1].sessions.map((s2, i) => { const key = `${now.week}-${i}`, done = R.done[key]; return `<div class="run-sess ${done ? 'done' : ''}"><div class="row"><b>${esc(s2.title)}</b><button type="button" class="${done ? 'linkbtn' : 'ghost'}" data-rundone="${key}" data-km="${s2.km || ''}" data-min="${s2.runMin || ''}">${done ? 'Done ✓' : 'Done'}</button></div><span class="small">${esc(s2.detail)}</span></div>`; }).join('')}</div>
-        <ul class="small lf-todo">${now.pl.notes.slice(0, 4).map(n => `<li>${esc(n)}</li>`).join('')}</ul><button type="button" class="linkbtn" id="runPlanStop">Stop this plan</button>`
-        : `<div class="grid2"><label class="field">Goal<select id="runPlanId">${Object.entries(runMod.TEMPLATES).map(([id, t]) => `<option value="${id}">${esc(t.name)}</option>`).join('')}</select></label><label class="field">Days a week<select id="runPlanDays"><option>3</option><option>4</option><option>5</option></select></label></div>
-        <div class="grid2"><label class="field">Longest run in the last month (km)<input id="runLongest" type="number" inputmode="decimal" step="0.5" value="${runLongest30() || ''}" placeholder="0 if none"></label><label class="field">Usual km a week<input id="runWeekly" type="number" inputmode="decimal" value="${runWeekly() || ''}" placeholder="0 if none"></label></div>
-        <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input id="runInjured" type="checkbox" ${R.injured ? 'checked' : ''}> I had a running injury in the last 12 months</label>
-        ${slow.on ? `<p class="small" style="margin:0">You'll get the gentler version (longer, smaller steps) because ${esc(slow.why.join(' and '))}.</p>` : ''}
-        <button type="button" class="cta" id="runPlanStart">Start this plan</button>`}</div>
-    ${cond ? `<div class="card stack"><b>Conditioning for ${esc(scenes.SPORTS.find(x => x.id === S.athlete.sport)?.name || 'your sport')}</b><p class="small" style="margin:0">${esc(cond.test)}</p>
-      <div class="row" style="gap:8px"><label class="field" style="flex:1">2 km time (min:sec)<input id="runMasTime" type="text" inputmode="numeric" placeholder="8:30"></label><button type="button" class="ghost" id="runMasSave">Save</button></div>
-      ${cond.sessions.map(s2 => `<div class="run-sess"><b>${esc(s2.name)}</b><span class="small">${esc(s2.dose)}</span><span class="muted small">${esc(s2.why)}</span></div>`).join('')}<p class="muted small" style="margin:0">${cond.perWeek} sessions a week. ${esc(cond.note)}</p></div>` : ''}
-    <button type="button" class="ghost full" data-go="gait">Film my running for a technique check</button>`);
-  const kind = $('#runTestKind'), sync = () => { const c = +kind.value === 0; $('#runDistWrap').hidden = !c; $('#runTimeWrap').hidden = c; }; kind.onchange = sync; sync();
-}
-const parseClock = v => { const m = String(v || '').trim().match(/^(\d{1,3})[:.](\d{1,2})$/); return m ? +m[1] * 60 + +m[2] : null; };
+// The running sheet, plan picker, gait add-ons, re-check, drills library and sprint check live in js/run-ui.js (lazy).
+let runUI = null;
+const runUi = () => (runUI ||= import('./run-ui.js').then(m => { m.initRunUi({ S, persist: () => persist(), toast: m2 => toast(m2), openSheet, closeSheet, tab: id => tab(id), startLive, isAthlete,
+  sportName: id => scenes.SPORTS.find(x => x.id === id)?.name, renderToday: () => renderToday(), DEMO, setGaitMode: m2 => { gaitMode = m2; $$('[data-gmode]').forEach(x => x.classList.toggle('on', x.dataset.gmode === m2)); } }); return m; }));
+const renderRun = () => runUi().then(m => m.renderRun()).catch(e => { console.warn('running', e); toast('Running could not open. Try again.'); });
 $('#runBtn')?.addEventListener('click', renderRun);
 $('#runOwn')?.addEventListener('click', renderRun);
-document.addEventListener('click', e => {
-  const R = RUN(), id = e.target.id;
-  if (id === 'runTestSave') {
-    const kind = +$('#runTestKind').value, secs = kind ? parseClock($('#runTestTime').value) : 720, distM = kind || +$('#runTestDist').value, v = secs && distM > 0 ? runMod.vdot(distM, secs) : null;
-    if (!v || v < 15 || v > 90) return toast(kind ? 'Enter your time like 25:00.' : 'Enter how many metres you covered in 12 minutes.');
-    R.test = { at: Date.now(), kind, distM, secs, vdot: v }; persist(); renderRun(); return toast('Paces set from your test.');
-  }
-  if (id === 'runPlanStart') {
-    const hM = +S.profile.heightCm / 100, bmi = hM ? +S.profile.weightKg / (hM * hM) : null; R.injured = $('#runInjured').checked;
-    const slow = runMod.slowerTrack({ injuredLastYear: R.injured, bmi, age: +S.profile.age || null, novice: !R.test && !R.log.length });
-    R.plan = { id: $('#runPlanId').value, days: +$('#runPlanDays').value, startedAt: Date.now(), longestKm: +$('#runLongest').value || 0, weeklyKm: +$('#runWeekly').value || 0, slower: slow.on }; R.done = {}; persist(); return renderRun();
-  }
-  if (id === 'runPlanStop') { R.plan = null; R.done = {}; persist(); return renderRun(); }
-  if (id === 'runMasSave') { const secs = parseClock($('#runMasTime').value), m = runMod.masFrom2k(secs); if (!m || m < 2 || m > 7) return toast('Enter your 2 km time like 8:30.'); R.mas = m; persist(); return renderRun(); }
-  const d = e.target.closest('[data-rundone]');
-  if (d) { const key = d.dataset.rundone; if (R.done[key]) { delete R.done[key]; R.log = R.log.filter(x => x.key !== key); } else { R.done[key] = Date.now(); const km = +d.dataset.km || Math.round((+d.dataset.min || 0) / 7 * 10) / 10; R.log.push({ at: Date.now(), km, key }); R.log = R.log.slice(-400); S.sessions.push({ at: Date.now(), ex: 'run', name: 'Run', reps: 0, secs: 0, good: 0, guided: true, kind: 'run', km }); } persist(); renderRun(); try { renderToday(); } catch {} }
-});
+document.addEventListener('click', e => { if (e.target.id === 'runOwnDay') renderRun(); });
 /* ---------- Tape measurements: cm or inches, and the change since the first reading ---------- */
 function renderTape() {
   const inch = (S.prefs?.tapeUnit || 'cm') === 'in', u = inch ? 'in' : 'cm', show = cm => (inch ? Math.round(cm / 2.54 * 10) / 10 : Math.round(cm * 10) / 10);
