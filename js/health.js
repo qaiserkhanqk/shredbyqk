@@ -361,3 +361,17 @@ export async function saveWorkoutToHealth({ start, end, kcal, activeKcal }, P = 
   if (!P || platform() !== 'ios' || !P.saveWorkout) return false;
   try { const r = await P.saveWorkout({ start, end, kcal: kcal || 0, activeKcal: activeKcal || 0 }); return !!r?.saved; } catch { return false; }
 }
+
+/* ---------- Brisk walking plan: step samples (js/walking.js) ---------- */
+/**
+ * Raw step samples for the brisk-minute count, iPhone only (Apple Health "steps" through the same Health plugin).
+ * Each sample: { start, end, value (steps), tzOffsetMin, source, mine }. Samples this app saved itself are dropped.
+ * Returns { status: 'ok' | 'web' | 'unavailable' | 'error', samples }. Nothing is stored here.
+ */
+export async function readStepSamples(from, to, P = plugin()) {
+  if (!P) return { status: 'web', samples: [] };
+  try {
+    const r = await P.read({ from, to, types: ['steps'] });
+    return { status: 'ok', samples: (r?.samples || []).filter(s => s.type === 'steps' && !s.mine && s.value > 0 && s.value < 20000) };
+  } catch (e) { return { status: /unavailable/i.test(String(e?.message || e)) ? 'unavailable' : 'error', samples: [] }; }
+}

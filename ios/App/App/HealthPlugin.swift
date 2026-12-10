@@ -35,6 +35,8 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         // Workout calories (2026-12-04): what a watch or band wrote during the workout.
         case "active_kcal": return HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned).map { ($0, HKUnit.kilocalorie()) }
         case "heart_rate": return HKQuantityType.quantityType(forIdentifier: .heartRate).map { ($0, HKUnit.count().unitDivided(by: .minute())) }
+        // Step samples (2026-12-10): the brisk walking plan works out steps a minute from them (js/walking.js).
+        case "steps": return HKQuantityType.quantityType(forIdentifier: .stepCount).map { ($0, HKUnit.count()) }
         // Body weight (2026-12-09): read from smart scales, and written when the person types a weigh-in.
         case "body_mass": return HKQuantityType.quantityType(forIdentifier: .bodyMass).map { ($0, HKUnit.gramUnit(with: .kilo)) }
         // Food (2026-12-09): written only, one sample per logged meal.
@@ -55,7 +57,7 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         return quantity(name)?.0
     }
     private func unitName(_ name: String) -> String {
-        switch name { case "active_kcal", "diet_kcal": return "kcal"; case "body_mass": return "kg"; case "diet_protein", "diet_carbs", "diet_fat": return "g"; case "hrv_sdnn": return "ms"; case "breathing_rate": return "brpm"; case "skin_temp": return "degC"; default: return "bpm" }
+        switch name { case "active_kcal", "diet_kcal": return "kcal"; case "body_mass": return "kg"; case "diet_protein", "diet_carbs", "diet_fat": return "g"; case "steps": return "count"; case "hrv_sdnn": return "ms"; case "breathing_rate": return "brpm"; case "skin_temp": return "degC"; default: return "bpm" }
     }
 
     @objc func isAvailable(_ call: CAPPluginCall) { call.resolve(["available": HKHealthStore.isHealthDataAvailable()]) }
