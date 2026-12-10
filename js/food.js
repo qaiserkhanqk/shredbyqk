@@ -112,6 +112,7 @@ const fibreOf = e => e.fibre ?? (e.fibre = N.lookup(e.ref) ? (N.estimate(e.ref, 
 const F = () => {
   const f = (ctx.S.food ||= { log: [], prefs: {}, style: 'home' });
   f.water ||= {}; f.weights ||= []; f.places ||= []; f.products ||= {}; f.steps ||= {}; f.custom ||= []; f.favs ||= [];
+  if (f.supp?.flags?.includes('pcos')) f.supp.flags = SUPP.cleanFlags(f.supp.flags); // PCOS → PMOS (2026 rename)
   return f;
 };
 const prefFor = ref => (ref.t === 'dish' ? F().prefs[ref.id] : null) || {};

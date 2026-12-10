@@ -36,8 +36,10 @@
 // enough research to judge this one, so ask QK". The same safety rules apply to the client's own list.
 // PROVISIONAL until the clinical team approves it. Pure; tested by tests/supplements.test.mjs.
 
+/** PCOS was renamed PMOS in 2026 (js/cycle/status-rules.js ALIASES): an answer saved as 'pcos' reads as 'pmos'. */
+export const cleanFlags = list => [...new Set((list || []).map(x => (x === 'pcos' ? 'pmos' : x)))];
 export const FLAGS = Object.freeze([
-  { id: 'pcos', label: 'PCOS (diagnosed by a doctor)' },
+  { id: 'pmos', label: 'PMOS (previously called PCOS), diagnosed' },
   { id: 'veg', label: 'Vegetarian or vegan' },
   { id: 'pregnant', label: 'Pregnant or breastfeeding' },
   { id: 'kidney', label: 'Kidney disease' },
@@ -61,7 +63,7 @@ export function fishDays(log = [], now = Date.now()) {
  * @returns { blocked?: string, items: [{ id, name, dose, when, why, evidence, caution? }], notes: string[] }
  */
 export function guide(c = {}) {
-  const f = new Set(c.flags || []), items = [], notes = [];
+  const f = new Set(cleanFlags(c.flags)), items = [], notes = [];
   if (c.age && c.age < 18) return { blocked: 'The supplement guide is for adults. Under 18, food comes first: ask a parent or your doctor before taking any supplement.', items, notes };
   if (f.has('pregnant')) return { blocked: 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take (folic acid and vitamin D are the usual ones). This guide stays off until then.', items, notes };
   const meds = f.has('meds') ? ' You take regular medication: check with your doctor or pharmacist first.' : '';
@@ -96,14 +98,14 @@ export function guide(c = {}) {
   if (c.stressHigh && !f.has('thyroid') && !f.has('liver')) add('ashwagandha', 'Ashwagandha (KSM-66 or Sensoril)', '300–600 mg a day of a standardised extract', 'With food, in the evening.', 'Your check-ins show high stress. In trials it lowered stress and helped sleep, more at 600 mg and after 8 weeks.', 'moderate', 'Take it for 8 weeks, then a 2-week break. Stop and see a doctor if your skin or eyes turn yellow or your urine darkens. Not with liver or thyroid disease, or with sedatives.');
   // B12: vegetarians and vegans.
   if (f.has('veg')) add('b12', 'Vitamin B12', 'At least 10 µg a day, or 2,000 µg once a week', 'Any time.', 'B12 comes almost only from animal foods, so vegetarians and vegans need a reliable source.', 'strong');
-  // PCOS, as the client reported it.
-  if (f.has('pcos')) {
+  // PMOS (previously called PCOS), as the client reported it.
+  if (f.has('pmos')) {
     add('inositol', 'Myo-inositol', '2 g twice a day (4 g a day)', 'Morning and evening.',
-      'You told the app you have PCOS. The 2023 international PCOS guideline says inositol can be considered; it is well tolerated, and the evidence for cycles and insulin is limited.', 'limited', 'Tell the doctor who looks after your PCOS, especially if you are trying to conceive.');
+      'You told the app you have PMOS (previously called PCOS). The 2023 international PCOS guideline says inositol can be considered; it is well tolerated, and the evidence for cycles and insulin is limited.', 'limited', 'Tell the doctor who looks after your PMOS, especially if you are trying to conceive.');
     items.push({ id: 'berberine', name: 'Berberine', dose: 'Only with your doctor: studies used 500 mg two or three times a day with meals', when: 'Ask first.',
-      why: 'Small trials in PCOS show better insulin and cholesterol numbers. It acts like a medicine and interacts with others (including metformin).', evidence: EV.limited,
+      why: 'Small trials in PMOS (then called PCOS) show better insulin and cholesterol numbers. It acts like a medicine and interacts with others (including metformin).', evidence: EV.limited,
       caution: 'Ask your doctor before taking it. Never in pregnancy or while breastfeeding.', askFirst: true });
-    notes.push('With PCOS, the things with the strongest evidence are regular training, enough protein and a steady weight. Supplements come after those.');
+    notes.push('With PMOS, the things with the strongest evidence are regular training, enough protein and a steady weight. Supplements come after those.');
   }
   if (c.stressHigh && (f.has('thyroid') || f.has('liver'))) notes.push('Ashwagandha is left out because of your thyroid or liver condition.');
   if (f.has('kidney')) notes.push('With kidney disease, creatine and magnesium are left out. Ask your kidney doctor before any supplement.');
@@ -161,7 +163,7 @@ const n = x => x.toLocaleString('en', { maximumFractionDigits: 1 });
  * @returns { kind: 'ok'|'above'|'nodose'|'unknown'|'doctor'|'blocked', key, onGuide, text, caution }
  */
 export function check(s = {}, c = {}) {
-  const f = new Set(c.flags || []), k = match(s.name);
+  const f = new Set(cleanFlags(c.flags)), k = match(s.name);
   const meds = f.has('meds') ? 'You take regular medication: check with your doctor or pharmacist before taking any of these.' : '';
   const out = (kind, text, caution = '') => ({ kind, key: k?.id || null, onGuide, text, caution: [caution, meds].filter(Boolean).join(' ') });
   let onGuide = false;
@@ -337,7 +339,7 @@ const normalOf = s => ['optimal', 'within'].includes(s.band);
 /** Why this person gets food-only advice, as words for "Because of [X]…", or null. */
 export function restrictedBy(c = {}) {
   if (c.age && c.age < 18) return 'your age';
-  const f = new Set(c.flags || []), names = { meds: 'your regular medication', pregnant: 'pregnancy or breastfeeding', kidney: 'your kidney condition', liver: 'your liver condition', thyroid: 'your thyroid condition', heart: 'your heart or blood pressure condition', pcos: 'PMOS (previously called PCOS)' };
+  const f = new Set(cleanFlags(c.flags)), names = { meds: 'your regular medication', pregnant: 'pregnancy or breastfeeding', kidney: 'your kidney condition', liver: 'your liver condition', thyroid: 'your thyroid condition', heart: 'your heart or blood pressure condition', pmos: 'PMOS (previously called PCOS)' };
   const cyc = { pmos: 'PMOS (previously called PCOS)', thyroid: 'your thyroid condition', pregnant: 'pregnancy', postpartum: 'breastfeeding or a recent birth' };
   const why = [...Object.keys(names).filter(k => f.has(k)).map(k => names[k]), ...(cyc[c.cycleStatus] ? [cyc[c.cycleStatus]] : [])];
   return why.length ? [...new Set(why)].join(' and ') : null;
