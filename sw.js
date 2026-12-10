@@ -313,6 +313,7 @@ const SHELL = [
   'js/bloodchart.js',
   'js/voicefood.js',
   'js/foodvoicematch.js',
+  'js/food-mishear.js',
   'js/everyday.js',
   'js/voicecloud.js',
   'js/surahplay.js',
