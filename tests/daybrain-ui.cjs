@@ -1,6 +1,6 @@
 // Daily brain on screen (js/brain-today-ui.js): mocked signals (a "feeling ill" check-in and a low-ferritin result from
 // the bloods adapter) → the Home card "Today's plan was adjusted" with its reasons and Undo → the explain screen with
-// every signal and the winning rule → the monthly report (collapsed feature cards, tap to expand, share image).
+// every signal and the winning rule (ferritin comes from a real Bloods-page result, not a mock) → the monthly report (collapsed feature cards, tap to expand, share image).
 // Run: node tests/daybrain-ui.cjs   (E2E_BROWSER=chromium|firefox|webkit)
 const { launch, finishSignUp } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
@@ -14,8 +14,6 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', acceptDownloads: true });
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
-  // The bloods adapter the other branch will provide, mocked here.
-  await c.addInitScript(() => { globalThis.getBloodsSignals = () => ({ ferritin: { band: 'out', dir: 'low', label: 'Ferritin', date: new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10) } }); });
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
   const vis = s => p.evaluate(s => { const e = document.querySelector(s); if (!e || e.closest('[hidden]')) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, s);
   const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
@@ -29,6 +27,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
       S.moodLog = [{ day: dk(now), at: now, mood: 2, x: { ill: true } }];
       S.sessions = (S.sessions || []).concat([1, 2].map(h => ({ at: now - h * 3600e3, ex: 'squat', name: 'Squat', kg: 60, reps: 5 })));
       S.dayBrain = { reportOpen: dk(now).slice(0, 7) };
+      // A real low-ferritin result in the Bloods log: reaches the brain through the providers js/app.js registers.
+      S.longevity = { ...(S.longevity || {}), bloods: [{ id: 'ferritin', si: 18, unit: 'µg/L', at: now - 20 * 864e5, lo: 30, hi: 400 }] };
       localStorage.setItem('shred_qk_v1', JSON.stringify(S));
     });
     await p.goto('https://shred.local/'); await p.waitForTimeout(1800);
