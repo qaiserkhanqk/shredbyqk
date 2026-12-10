@@ -20,8 +20,9 @@ import { breakAdvice, breakCheckin, withBreak, startBreak, endBreak, tick as pha
 import { parseMeal, looksLikeMeal, bestTranscript, removeRequest, splitMeal, collapseRepeats } from './foodtext.js';
 import { askText } from './foodphoto.js';
 import { aiAllowed, MINOR_PHOTO_NOTE } from './aigate.js';
+import { voiceFallback, FOODCLOUD_CONFIG, cloudFoodState, setCloudFood } from './foodcloud.js'; // Claude voice fallback + Food AI switch
 // Photo, menu and label reading and "Ask QK's AI" go to the AI server (Gemini by default): adults only (js/aigate.js).
-const photoOK = () => !!PHOTO_CONFIG.endpoint && aiAllowed();
+const photoOK = () => !!PHOTO_CONFIG.endpoint && aiAllowed() && !cloudFoodState().off;
 const photoMinor = () => !!PHOTO_CONFIG.endpoint && !aiAllowed();
 import { lookupBarcode, loadSaved, canScan, scanFrom, canScanNative, scanNative } from './barcode.js';
 import { portionFactor, factors, studyCSV, studySummary } from './calibrate.js';
@@ -287,6 +288,7 @@ export function initFood(c) {
   $('#foodLang').onclick = () => { F().lang = getLang() === 'ur' ? 'en' : 'ur'; setLang(F().lang); ctx.persist(); applyLang(); renderFood(); };
   $('#foodVoice').onclick = startVoice;
   $('#foodCloudVoiceOn') && ($('#foodCloudVoiceOn').onchange = e => { F().cloudVoice = e.target.checked; ctx.persist(); renderCloudVoiceSetting(); });
+  $('#foodCloudAIOn') && ($('#foodCloudAIOn').onchange = e => { setCloudFood(e.target.checked); renderFood(); });
   renderCloudVoiceSetting();
   $('#foodScan').onclick = openScanSheet;
   $('#foodSheet').onclick = e => { if (e.target.id === 'foodSheet' || e.target.closest('[data-sheetback]')) closeSheet(); };
@@ -943,10 +945,9 @@ function renderResults() {
   // A whole sentence ("do roti aur karahi") becomes one card that logs everything in one tap.
   // "hum 4 the, karahi aur 2 roti": who ate it is read separately, so "hum 4 the" isn't taken for a food.
   const people = sharedCount(q), mq = people > 1 ? stripShared(q) : q;
-  if (looksLikeMeal(mq) || (people > 1 && mq) || (voiceOn && parseMeal(mq).items.length) || menuParts(mq).length) {
-    const m = withMenus(mq, parseMeal(mq));
-    if (m.items.length) {
-      const extra = aiExtra?.q === q ? aiExtra.items : [];
+  if (looksLikeMeal(mq) || (people > 1 && mq) || (voiceOn && parseMeal(mq).items.length) || menuParts(mq).length || aiExtra?.q === q) {
+    const m = withMenus(mq, parseMeal(mq)), extra = aiExtra?.q === q ? aiExtra.items : [];
+    if (m.items.length || extra.length) {
       if (extra.length) m.unknown = [];
       // "hum 4 the" / "shared with 3": the pot dishes are divided, rotis and kebabs stay theirs.
       mealPending = splitShared([...m.items, ...extra].map(it => ({ ...it, opts: { ...defaultOpts(it.ref), ...it.opts } })), people);
@@ -1390,7 +1391,7 @@ async function runPhoto(file, hint = null) {
     if (snap?.file === file) removeEntries(snap.ids, true); // re-reading the same photo with a note replaces the first try
     place(r);
   } catch (err) {
-    box.innerHTML = `<div class="card"><b>Couldn’t read the photo</b><p class="muted small" style="margin:6px 0 0">${esc(err.message === 'no-endpoint' ? 'Photo recognition isn’t switched on yet.' : err.message === 'no-consent' ? 'Nothing was sent. Search for the dish or say what you ate instead.' : err.message === 'busy' ? 'Lots of people are snapping right now. Try again in a minute, or say or search what you ate.' : 'Check your connection and try again, or search for the dish.')}</p></div>`;
+    box.innerHTML = `<div class="card"><b>Couldn’t read the photo</b><p class="muted small" style="margin:6px 0 0">${esc(err.message === 'no-endpoint' ? 'Photo recognition isn’t switched on yet.' : err.message === 'no-consent' ? (cloudFoodState().off ? 'Food AI is off in Food settings, so nothing was sent. Search for the dish or say what you ate.' : 'Nothing was sent. Search for the dish or say what you ate instead.') : err.message === 'busy' ? 'Lots of people are snapping right now. Try again in a minute, or say or search what you ate.' : err.message === 'timeout' ? 'Reading the photo took too long. Search for the dish or say what you ate.' : err.message === 'not-read' ? 'Couldn’t name the food in this photo. Search for the dish or say what you ate.' : 'Check your connection and try again, or search for the dish.')}</p></div>`;
   }
   function place(r) {
     // Food on a stove or a stall's display isn't a meal yet: don't log it unless the person says so.
@@ -1633,7 +1634,7 @@ function startVoice() {
     onText: (text, final, alts) => {
       if (session !== voiceSession) return;
       clearTimeout(voiceTimer);
-      if (final) { alts = alts.map(voiceFoodText); input.value = join(alts.length > 1 ? bestTranscript(alts) : voiceFoodText(text)); $('#foodClear').hidden = !input.value; renderResults(); return; }
+      if (final) { alts = alts.map(voiceFoodText); input.value = join(alts.length > 1 ? bestTranscript(alts) : voiceFoodText(text)); $('#foodClear').hidden = !input.value; renderResults(); cloudVoiceHelp(); return; }
       input.value = join(voiceFoodText(text)); $('#foodClear').hidden = !input.value; showHeard(input.value);
       // Throttle, not debounce: the first words match at once, then at most one full match per VOICE_SETTLE_MS while
       // the recogniser keeps sending partial results (often 5–10 a second), plus one at the end of each burst.
@@ -1667,9 +1668,25 @@ async function cloudHeard(blob, before, session) {
   voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate');
   if (session !== voiceSession) return;
   if (!text) { ctx.toast('Didn’t catch anything. Tap the mic and say it again.'); return renderResults(); }
-  input.value = collapseRepeats([before, voiceFoodText(text)].filter(Boolean).join(', ')); $('#foodClear').hidden = !input.value; renderResults();
+  input.value = collapseRepeats([before, voiceFoodText(text)].filter(Boolean).join(', ')); $('#foodClear').hidden = !input.value; renderResults(); cloudVoiceHelp();
+}
+// The on-device matcher was unsure or found nothing: ask Claude through the app's server (js/foodcloud.js). Adults who
+// allowed Food AI only; offline or any failure leaves the card exactly as the phone read it.
+async function cloudVoiceHelp() {
+  const q = $('#foodSearch').value; if (!heardByVoice || !q.trim() || aiExtra?.q === q) return;
+  const endpoint = FOODCLOUD_CONFIG.voiceParseEndpoint || (PHOTO_CONFIG.endpoint ? PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-voice-parse') : '');
+  const mq = sharedCount(q) > 1 ? stripShared(q) : q;
+  const found = await voiceFallback({ transcript: mq, local: withMenus(mq, parseMeal(mq)), search: N.search, lookup: N.lookup, endpoint });
+  if (!found?.length || $('#foodSearch').value !== q) return;
+  aiExtra = { q, items: found }; renderResults();
+}
+function renderFoodAISetting() {
+  const box = $('#foodCloudAI'); if (!box) return;
+  box.hidden = !PHOTO_CONFIG.endpoint || !aiAllowed();
+  const cb = $('#foodCloudAIOn'); if (cb) cb.checked = !cloudFoodState().off;
 }
 function renderCloudVoiceSetting() {
+  renderFoodAISetting();
   const box = $('#foodCloudVoice'); if (!box) return;
   const offered = !!VOICE_CONFIG.endpoint && cloudVoiceUsable({ enabled: true, profile: ctx.S.profile });
   box.hidden = !offered;
