@@ -36,7 +36,7 @@ const D = 864e5;
     check('the class programme started', await p.evaluate(() => window.__shred.S.rehab.active?.cond === 'oaClass'));
     await p.waitForSelector('#classCard', { timeout: 3000 }).catch(() => {});
     check('session 1 of 12 at level 1, with its own education topic', /Class session 1 of 12/.test(await text('#classCard')) && /Level 1/.test(await text('#classCard')) && /What osteoarthritis is/.test(await text('#classCard')));
-    check('the topic shows its source', /Source: NICE NG226/.test(await text('#classCard')));
+    check('no source line on the session card: one Sources fold per plan (QK, 2026-12-10 #5)', !/Source:/.test(await text('#classCard')) && /NICE NG226/.test(await text('#rehabSources')));
     check('the circuit uses the level-1 time', /2 rounds × 30 s/.test(await text('#rehabActive')));
     check('the "talk to your doctor or physio before starting if…" card is there', /Talk to your doctor or physio before starting if/.test(await text('#progSafety')));
     check('the walking plan card sits on the programme', await p.isVisible('#walkCard #walkPlan'));

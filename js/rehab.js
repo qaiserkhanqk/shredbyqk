@@ -410,7 +410,7 @@ export const CONDITIONS = [
       P('Build strength and control', 2, 'Strengthen the hips and trunk; get used to bending and lifting again.', [['walk', '20–30 min, at least 5 days a week'], ['gluteBridge', '3×12'], ['birdDog', '3×8 each side, 5 s hold'], ['deadBug', '3×8 each side'], ['sidePlank', '3×20 s each side'], ['pallofBand', '3×10 each side, 2 s hold'], ['hipHingeDowel', '3×10'], ['gobletSquat', '3×10'], ['dbRow', '3×10 each arm']], [pain(3), psfs(7)]),
       P('Return to full load', 3, 'Lift, carry and train normally.', [['rdl', '3×8'], ['squat', '3×8'], ['reverseLunge', '3×8 each side'], ['backExt', '3×12'], ['singleLegBridge', '3×10 each side'], ['sidePlank', '3×30 s each side'], ['woodChop', '3×10 each side'], ['farmerCarry', '3×40 s'], ['suitcaseCarry', '3×30 s each side'], ['walk', '30 min, at least 5 days a week']], [pain(2), psfs(9)]),
     ] },
-  { id: 'sciatica', name: 'Back pain with leg pain (sciatica)', area: 'Lower back', flags: R.spine, painLimit: 4, tests: [],
+  { id: 'sciatica', name: 'Back pain with leg pain (sciatica)', area: 'Lower back', flags: R.spine, painLimit: 4, tests: ['trunkFlexion'],
     about: 'Pain travelling down the leg below the knee, sometimes with pins and needles, from an irritated nerve in the lower back. Most cases settle over weeks to a few months; staying active is recommended.',
     evidence: 'NICE NG59 covers sciatica: staying active and exercise first. Emergency signs follow the GIRFT cauda equina pathway (2023). Nerve sliders and press-ups are used only while they ease the leg pain. The rest follows the JOSPT low back pain guideline (George 2021): trunk and hip strength, general exercise and nerve mobility for back pain with leg pain.',
     safetyNet: SAFETY_NET_BACK,
@@ -622,7 +622,7 @@ export const CONDITIONS = [
         [pain(4), test('chairStand30', '>=', 12, '30-second sit-to-stand: 12+ or better than your baseline'), psfs(7)]),
       P('Keep it strong', 4, 'Long-term strength habit (2–3 times a week, for life).', [['gobletSquat', '3×10 to a comfortable depth'], ['hipThrust', '3×10'], ['rdl', '3×10'], ['calfRaise', '3×15']], [pain(3), psfs(8)]),
     ] },
-  { id: 'fai', name: 'Groin or front-of-hip pain in active adults (FAI / hip-related pain)', area: 'Hip', flags: [...R.hip, ...R.stressFracture], painLimit: 3, needsDiagnosis: true, tests: [],
+  { id: 'fai', name: 'Groin or front-of-hip pain in active adults (FAI / hip-related pain)', area: 'Hip', flags: [...R.hip, ...R.stressFracture], painLimit: 3, needsDiagnosis: true, tests: ['hipFlexion'],
     about: 'Groin or front-of-hip pain with deep bending, twisting or long sitting, in younger active adults. Exercise for at least 3 months is a reasonable first option, and a surgical opinion is reasonable if it has not helped.',
     evidence: 'Zurich 2018 consensus (Kemp 2020): exercise-based care for at least 3 months, with education and shared decisions. UK FASHIoN trial: keyhole surgery gave a meaningfully better hip score than personalised hip therapy at 12 months; both groups improved.',
     referral: 'No meaningful improvement after 3 months of consistent exercise: ask a hip specialist about other options.',
@@ -644,7 +644,7 @@ export const CONDITIONS = [
       P('Sport', 4, 'Change of direction and kicking, built up gradually.', [['cuttingDrill', '3×6 each way'], ['kickProgression', '30% to 100% effort over 2–3 weeks'], ['copenhagen', '2×6 each side'], ['runSprints', 'build from 70% effort']],
         [pain(1), ask('sprintKickOk', 'Sprinting and kicking with pain 1/10 or less'), psfs(9)]),
     ] },
-  { id: 'hipFlexor', name: 'Hip flexor strain (front of hip)', area: 'Hip', flags: [...R.hip, ...R.stressFracture], painLimit: 3, tests: [],
+  { id: 'hipFlexor', name: 'Hip flexor strain (front of hip)', area: 'Hip', flags: [...R.hip, ...R.stressFracture], painLimit: 3, tests: ['hipExtension', 'hipFlexion'],
     about: 'A strain of the muscles that lift the knee, usually from sprinting or kicking. Rehab builds the muscle back up before speed and end-range work.',
     evidence: 'The Doha agreement (2015) recognises hip-flexor-related groin pain. No rehab trials were found, so the doses here are expert-derived.',
     phases: [
@@ -654,7 +654,7 @@ export const CONDITIONS = [
     ] },
 
   // ---------- Pelvis ----------
-  { id: 'pelvicGirdle', name: 'Pelvic girdle or SI joint pain (including in pregnancy)', area: 'Pelvis', flags: R.pelvis, painLimit: 3, needsDiagnosis: true, referralFirst: true, clinicianFirst: true, tests: [],
+  { id: 'pelvicGirdle', name: 'Pelvic girdle or SI joint pain (including in pregnancy)', area: 'Pelvis', flags: R.pelvis, painLimit: 3, needsDiagnosis: true, referralFirst: true, clinicianFirst: true, tests: ['hipFlexion', 'hipExtension'],
     about: 'Pain at the back of the pelvis or over the pubic bone, common in and after pregnancy. See a pelvic health physiotherapist first: your midwife or doctor can refer you. This programme only moves on once a clinician has confirmed it in clinician mode.',
     evidence: 'European pelvic girdle pain guideline (Vleeming 2008): individualised exercise, information and reassurance. Local NHS protocols refer to pelvic health physiotherapy as soon as the pain is mentioned. Position limits in later pregnancy are set by your clinician.',
     education: ['Keep your knees together when you turn in bed and get out of the car.', 'Take smaller steps, sit down to dress, and avoid standing on one leg.', 'In later pregnancy, use side-lying or sitting positions if lying flat on your back is uncomfortable or you have been told to avoid it.'],
@@ -1074,6 +1074,8 @@ const META = {
   ankleDorsiflexion: { part: 'ankle', verb: 'bend', higher: true, target: null, norm: 'compare sides' },
   trunkExtension: { part: 'back', verb: 'backward bend', higher: true, target: 20, norm: 'about 20–30° is typical' },
   trunkFlexion: { baseline: 'forward bend', unit: '°' },
+  hipFlexion: { part: 'hip', verb: 'forward lift', higher: true, target: null, norm: 'compare sides' },
+  hipExtension: { part: 'hip', verb: 'backward reach', higher: true, target: null, norm: 'compare sides' },
   chairStand30: { baseline: 'sit-to-stands in 30 seconds', unit: '' },
 };
 const SIDE = { L: 'left', R: 'right' };
@@ -1750,7 +1752,8 @@ export function classState(cond, plan = {}) {
 const TEST_NAMES = { shoulderER: ['Shoulder turn out', '°', true], shoulderIR: ['Shoulder turn in', '°', true], wristFlexion: ['Wrist bend down', '°', true], wristExtension: ['Wrist bend up', '°', true], kneeFlexion: ['Knee bend', '°', true], kneeExtension: ['Knee short of straight', '°', false], shoulderFlexion: ['Shoulder forward raise', '°', true],
   shoulderAbduction: ['Shoulder side raise', '°', true], trunkFlexion: ['Forward bend', '°', true], trunkExtension: ['Backward bend', '°', true],
   ankleDorsiflexion: ['Ankle bend (knee to wall)', '°', true], chairStand30: ['30-s sit-to-stand', ' reps', true], calfRaiseEndurance: ['Single-leg calf raises', ' reps', true],
-  hop: ['Single-leg hop', ' cm', true], landingFPPA: ['Landing knee drift', '°', false] };
+  hop: ['Single-leg hop', ' cm', true], landingFPPA: ['Landing knee drift', '°', false],
+  hipFlexion: ['Hip forward lift', '°', true], hipExtension: ['Hip backward reach', '°', true] };
 
 /** Everything a physio needs on one page, from the patient's own records. */
 /** "Dr A, Physiotherapist (entered in clinician mode, not verified by the app)" */

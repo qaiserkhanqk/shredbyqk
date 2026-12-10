@@ -58,6 +58,16 @@ export function armsFrontView(px) {
   const arm = Math.max(dist(px[11], px[13] || px[11]), dist(px[12], px[14] || px[12])) || 1;
   return dist(px[11], px[12]) / arm > 0.6 ? 'front' : 'side';
 }
+// Hip angle against the trunk, side-on, signed: positive = the thigh behind the trunk line (extension), negative =
+// in front (flexion). Facing from the feet when seen, else the head (facingAny). NaN where the joints aren't clear.
+function hipSigned(frames, side) {
+  const dir = facingAny(frames, side); if (dir == null) return frames.map(() => NaN);
+  return frames.map(f => {
+    const b = pick(f, side); if (!ok6(b.sh, b.hip, b.kn)) return NaN;
+    const tx = b.hip.x - b.sh.x, ty = b.hip.y - b.sh.y, gx = b.kn.x - b.hip.x, gy = b.kn.y - b.hip.y;
+    return dir * Math.atan2(tx * gy - ty * gx, tx * gx + ty * gy) * 180 / Math.PI;
+  });
+}
 // Knee flexion with a sign: positive = bent, negative = past straight (hyperextension). The unsigned joint angle can't
 // tell 5° bent from 5° past straight. Facing +x, bending swings the shin back, which makes thigh × shin positive.
 const signedKneeFlex = (j, dir) => { const tx = j.kn.x - j.hip.x, ty = j.kn.y - j.hip.y, sx = j.an.x - j.kn.x, sy = j.an.y - j.kn.y; return (Math.sign(dir * (tx * sy - ty * sx)) || 1) * (180 - angle(j.hip, j.kn, j.an)); };
@@ -91,7 +101,7 @@ export function repPeaks(sig) {
 
 // The limb segment that must lie across the camera's view for each side-on test (MediaPipe ids, left side;
 // the right side is +1). If it points towards or away from the camera, the 2D angle is foreshortened.
-const PLANE_SEG = { kneeFlexion: [23, 25], kneeExtension: [23, 25], ankleDorsiflexion: [25, 27], shoulderFlexion: [11, 13], trunkFlexion: [23, 11], trunkExtension: [23, 11] };
+const PLANE_SEG = { kneeFlexion: [23, 25], kneeExtension: [23, 25], ankleDorsiflexion: [25, 27], shoulderFlexion: [11, 13], trunkFlexion: [23, 11], trunkExtension: [23, 11], hipFlexion: [23, 25], hipExtension: [23, 25] };
 const OUT_OF_PLANE_MAX = 30;
 
 /**
@@ -183,6 +193,25 @@ export const ROM_TESTS = {
       const [s, L] = legFrames(frames, ['kn', 'an'], side);
       const v = L.map(j => (j ? fromVertical(j.an, j.kn) : NaN));
       return { value: p95(v), side: sideName(s), trials: repPeaks(v) };
+    },
+  },
+  // Hip tests for the pelvis and hip (QK phone test, 2026-12-10: the SI joint had no camera test). They measure how far
+  // the thigh moves against the trunk line, side-on. They don't test the SI joint itself: tilting the pelvis or leaning
+  // adds to the number, which is why the instructions ask for a tall trunk and the result is compared between sides.
+  hipFlexion: {
+    name: 'Hip forward lift (standing knee raise)', joints: [11, 23, 25], view: 'side', unit: '°', secs: 12, norm: 'about 90° or more standing; compare sides', higher: true, chooseSide: true,
+    measures: 'How far your thigh lifts forward against your trunk. Tilting the pelvis adds to it. It doesn\'t test the SI joint itself.',
+    how: 'Stand side-on, the leg to test nearest the camera, a hand on a wall or chair for balance. Stand tall and lift that knee up in front as high as is comfortable, 3 times, slowly.',
+    measure: (frames, { side }) => { const v = hipSigned(frames, side).map(x => (Number.isFinite(x) ? -x : NaN)); return { value: Math.max(0, p95(v)), side: sideName(side), trials: repPeaks(v) }; },
+  },
+  hipExtension: {
+    name: 'Hip backward reach (standing leg swing back)', joints: [11, 23, 25], view: 'side', unit: '°', secs: 12, norm: 'about 10–20°; compare sides', higher: true, chooseSide: true,
+    measures: 'How far your thigh reaches back behind your trunk. Arching the lower back adds to it. It doesn\'t test the SI joint itself.',
+    how: 'Stand side-on, the leg to test nearest the camera, both hands on a wall or chair. Keep your trunk upright and the knee straight, and take that leg back as far as is comfortable, 3 times, slowly.',
+    measure: (frames, { side }) => {
+      const v = hipSigned(frames, side);
+      if (!v.some(Number.isFinite)) return { value: NaN, issue: 'The camera couldn\'t tell which way you were facing. Keep your head and feet in view, side-on, and try again.' };
+      return { value: Math.max(0, p95(v)), side: sideName(side), trials: repPeaks(v) };
     },
   },
   chairStand30: {

@@ -22,7 +22,7 @@ function classHtml(c, p) {
   const st = classState(c, p); if (!st) return '';
   const s = st.current;
   return `<div class="card stack" id="classCard"><span class="eyebrow">${st.finished ? `Class finished: all ${st.total} sessions done` : `Class session ${st.session} of ${st.total}`} · ${esc(CLASS_LEVEL_NAME[st.level])}</span>
-    <b>Today's topic: ${esc(s.topic)}</b><span class="small">${esc(s.text)}</span><span class="muted small">Source: ${esc(s.src)}</span>
+    <b>Today's topic: ${esc(s.topic)}</b><span class="small">${esc(s.text)}</span>
     <span class="muted small">Then do the circuit below: each exercise for the time shown, one after another, then go round again. Two sessions a week, with a rest day between. After the session, check in: the circuit time goes up when the joint settled by the next morning, and down after a flare-up.</span></div>`;
 }
 function flareHtml(c, p) {
