@@ -182,6 +182,19 @@ using your unlocked phone or harmful software on the phone.
 If you choose "Use my location" for prayer times, the app reads your location once, rounds it to about 1 km and keeps
 it on your phone. It is not sent anywhere.
 
+**Run recording.** If you record a run, the app uses your
+phone's GPS while the run screen is open to measure distance, time, pace and splits and to draw your route. Recording
+stops if you leave the app or lock the phone; the app does not track you in the background. Your routes are saved on
+your phone only. Every run is private. If you choose to share a run (only possible once [APP NAME]'s server is switched
+on), others see the distance, time and splits; a map is included only if you turn maps on. On a shared map your
+privacy zones (home, work, or where your first run started; 500 m by default, adjustable from 200 m to 1 km) are drawn
+as soft grey circles that are not centred on the real place, and the route stops before each circle, so no point
+inside is shared. If you are under 18, or your age is not in your profile, your location is never shared. A community
+heatmap, if it is switched on, is opt-in, adults only, built from shared runs with privacy zones already removed, and
+shows a square only when 3 or more different people have run through it. Live location sharing with up to 3 contacts
+you choose is off unless you start it, stops at the time you set, and can be stopped at any time. You can delete all
+route data from the Privacy section of the run screen.
+
 ## Children and under-18s
 
 [APP NAME] is not for children under [MINIMUM AGE]. [AGE CHECK AT SIGN-UP: to be decided, see review notes] If you are
@@ -270,6 +283,10 @@ for your permission first.
 ---
 
 ## Review notes (internal, not shown in the app)
+
+- 2026-12-10, run recording (Location section): new draft text for GPS run recording, privacy zones, shared maps,
+  heatmaps and live location sharing. Needs compliance-checker review before release. App Store needs a location
+  purpose string review (NSLocationWhenInUseUsageDescription added; no background location).
 
 **Reviewer:** compliance-checker agent, 9 December 2026, on the first draft (written from js/store.js, js/cycle/store.js,
 js/sync.js, js/cloud-config.js, js/foodphoto.js, js/push.js, js/chatui.js, js/health.js, js/activity.js,

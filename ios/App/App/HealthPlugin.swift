@@ -227,6 +227,7 @@ extension HealthPlugin {
                 row["end"] = end
                 row["mins"] = w.duration / 60
                 row["kcal"] = kcal
+                if let d = w.totalDistance { row["km"] = d.doubleValue(for: .meter()) / 1000 } // runs: imported into the hybrid run log
                 row["sourceName"] = src.name
                 row["bundleId"] = src.bundleIdentifier
                 row["mine"] = src.bundleIdentifier == own

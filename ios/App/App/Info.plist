@@ -32,6 +32,8 @@
 	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>To read a barcode from a photo you choose, add a progress photo, or read a meal photo. Progress photos stay in the app on this phone. If you use food photo recognition, that photo is sent to our server and an AI service to name the food.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Shred uses your location only while you record a run with the app open, to measure distance, pace and splits and draw your route. Your route is saved on this phone and is not shared unless you choose to share a run.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>This app uses the camera to check your form, estimate your pulse from your fingertip and take progress photos. Form-check video is analysed on this phone and is not sent anywhere. If you use food photo recognition, that photo is sent to our server and an AI service to name the food.</string>
 	<key>NSFaceIDUsageDescription</key>

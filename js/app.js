@@ -154,6 +154,8 @@ import { personalise, GENDERS, AGES, PERIODS, NOT_NOW, NOTES as ABOUT_NOTES } fr
 import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
 // Speed (2026-12-09): the cycle screen (js/cycle/ui.js and its modules) loads the first time it is needed.
 let cycleUI = null;
+let hybridUI = null; // hybrid athlete + run recording (js/hybrid-ui.js)
+const hybridMod = () => (hybridUI ||= import('./hybrid-ui.js').then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t) }); return m; }));
 const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCycle({ root: $('#cycleRoot'), toast }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
@@ -331,7 +333,7 @@ $('#meBtn').onclick = () => tab('progress');
 $('#exLibTile').onclick = () => { document.body.classList.add('ex-open'); tab('train'); setTimeout(() => $('#exArea')?.scrollIntoView({ block: 'start' }), 150); };
 function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial').textContent = n ? n[0].toUpperCase() : 'Me'; $('#meBtn').classList.toggle('named', !!n); } // a small "Me" under the initial (UX sweep #16)
 // Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
-const hubOf = id => ['train', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
+const hubOf = id => ['train', 'hybrid', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
   : id === 'cycle' ? 'cycle' // its own tab for women who track periods (QK, 2026-12-06)
   : ['longevity', 'fitage', 'vitals', 'skin', 'skincheck', 'hair'].includes(id) ? 'longevity'
   : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
@@ -362,6 +364,7 @@ function tab(id) {
   if (id === 'progress') { renderProgress(); renderLoad(); renderToday(); $('#youName').textContent = S.profile.name || 'You'; renderBoardCard(); showCoachLink(); }
   if (id === 'rehab') { renderRehab(); jointsMod().then(m => m.renderJoints()).catch(e => console.warn('joints', e)); }
   if (id === 'cycle') cycleMod().then(m => m.renderCycle());
+  if (id === 'hybrid') hybridMod().then(m => m.renderHybrid()).catch(e => console.warn('hybrid', e));
   if (id === 'calm') renderCalm();
   if (id === 'vitals') renderVitals();
   if (id === 'brain') { try { renderMood(); } catch (e) { console.warn('mood', e); } brainMod().then(m => m.renderBrain()); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
@@ -3580,6 +3583,7 @@ function openHistory(month = histMonth, day = histDay) {
     <div id="histDayBox"><span class="eyebrow">${esc(new Date(histDay + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</span>${dayHTML}</div></div>`);
 }
 $('#histLine')?.addEventListener('click', () => openHistory(null, null));
+$('#hybridLine')?.addEventListener('click', () => tab('hybrid'));
 $('#rsheetBody').addEventListener('click', e => {
   const m = e.target.closest('[data-histm]'); if (m) { const d = new Date(histMonth.y, histMonth.m + +m.dataset.histm, 1); return openHistory({ y: d.getFullYear(), m: d.getMonth() }, histDay); }
   const d = e.target.closest('[data-histd]'); if (d) { openHistory(histMonth, d.dataset.histd); $('#histDayBox')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
@@ -5380,6 +5384,7 @@ $('#obGoals').onclick = e => {
   obGoalKey = b.dataset.goal; S.profile.goal = obGoalKey; persist();
   toTrain();
 };
+$('#obHybrid')?.addEventListener('click', () => { obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; S.hybridOffer = true; persist(); toTrain(); }); // the hybrid week is built on the Training tab
 // Where they train and how many days a week (QK, 2026-12-04): asked once here, so the Train tab shows one programme
 // built for them instead of a list to choose from. Athletes train where their sport puts them, so only days are asked.
 const OB_WHERE = [['gym', 'Gym', 'Machines, barbells and dumbbells'], ['none', 'Home, no equipment', 'Bodyweight only'],
@@ -5585,7 +5590,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
+window.__shred = { S, CONFIG, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */
