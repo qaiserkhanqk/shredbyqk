@@ -5358,14 +5358,14 @@ if (new URLSearchParams(location.search).get('start') === 'today' && S.profile.n
 // activity, then the plan with training, food and mind, and an email to save it.
 const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obSport', 'obRole', 'obTrain', 'obInjury', 'obAbout', 'obBody', 'obPosture', 'obActivity', 'obFood', 'obMind', 'ob3'];
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
-let obArea = null, obGoalKey = null;
+let obArea = null, obGoalKey = null, obHybrid = false; // obHybrid: picked Hybrid athlete on the focus step (area stays 'physical')
 const obStep = n => {
   const id = typeof n === 'number' ? ['ob1', 'ob2', 'ob3'][n - 1] : n;
   OB_STEPS.forEach(x => $('#' + x).hidden = x !== id);
   $('#obIntro').hidden = id !== 'ob1'; $('#welcome').classList.toggle('stepped', id !== 'ob1');
   // Step counter: physical health has one more question (the goal).
   // Each branch has its own questions: physical health the goal, athletes their sport and position, rehab the injury.
-  const order = OB_STEPS.filter(x => (x !== 'obGoal' || !obArea || obArea === 'physical') && (!['obSport', 'obRole'].includes(x) || obArea === 'performance') && (x !== 'obInjury' || obArea === 'rehab') && (x !== 'obTrain' || !obArea || obArea === 'physical' || obArea === 'performance')), i = order.indexOf(id);
+  const order = OB_STEPS.filter(x => (x !== 'obGoal' || !obArea || (obArea === 'physical' && !obHybrid)) && (!['obSport', 'obRole'].includes(x) || obArea === 'performance') && (x !== 'obInjury' || obArea === 'rehab') && (x !== 'obTrain' || !obArea || obArea === 'physical' || obArea === 'performance')), i = order.indexOf(id);
   $('#obProgress').hidden = id === 'ob1'; if ($('#obPrivacy')) $('#obPrivacy').hidden = id !== 'ob1';
   $('#obStepText').textContent = id === 'ob3' ? 'Last step' : `Step ${i + 1} of ${order.length}`;
   $('#obBar').style.width = `${Math.round((i + 1) / order.length * 100)}%`;
@@ -5379,11 +5379,17 @@ $('#welcomeBtn').onclick = () => {
 };
 // Three main ways in (QK, 2026-12-02): physical health, professional athlete, injury rehab; mind is part of every plan
 // (the sleep and stress step and the Mind tab). "Mainly mind and sleep" stays as a last, quieter option.
-function drawObAreas() { $('#obAreas').innerHTML = [...journey.AREAS.filter(a => a.id !== 'mental'), ...journey.AREAS.filter(a => a.id === 'mental')].map(a => `<button type="button" data-area="${a.id}" data-focus="${a.focus}"><b>${esc(a.label)}</b><span>${esc(a.sub)}</span></button>`).join(''); }
+// Hybrid athlete sits on this first choice, next to physical health and the competitive athlete (QK, 2026-12-10).
+// It is stored as area 'physical' (focus 'train') with goal 'hybrid', so the later steps treat it as physical health;
+// obHybrid only drops the goal question from the step counter.
+const OB_HYBRID = '<button type="button" id="obHybrid" data-area="hybrid" data-focus="train"><b>Hybrid athlete</b><span>Run and lift</span></button>';
+function drawObAreas() { $('#obAreas').innerHTML = [...journey.AREAS.filter(a => a.id !== 'mental'), ...journey.AREAS.filter(a => a.id === 'mental')].map(a => `<button type="button" data-area="${a.id}" data-focus="${a.focus}"><b>${esc(a.label)}</b><span>${esc(a.sub)}</span></button>${a.id === 'performance' ? OB_HYBRID : ''}`).join(''); }
 const toAbout = () => { if (S.profile.aboutDone) return toBody(); renderAbout(); obStep('obAbout'); };
 $('#ob2').onclick = e => {
   const b = e.target.closest('[data-area]'); if (!b) return;
-  obArea = b.dataset.area; S.profile.area = obArea; S.profile.focus = b.dataset.focus; persist();
+  obHybrid = b.dataset.area === 'hybrid'; obArea = obHybrid ? 'physical' : b.dataset.area;
+  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; S.hybridOffer = true; persist(); return toTrain(); } // the hybrid week is built on the Training tab
+  S.profile.area = obArea; S.profile.focus = b.dataset.focus; persist();
   if (obArea === 'physical') { drawObGoals(); return obStep('obGoal'); }
   if (obArea === 'performance') { drawObSports(); return obStep('obSport'); }
   if (obArea === 'rehab') { drawObInjuries(); return obStep('obInjury'); }
@@ -5416,7 +5422,6 @@ $('#obGoals').onclick = e => {
   obGoalKey = b.dataset.goal; S.profile.goal = obGoalKey; persist();
   toTrain();
 };
-$('#obHybrid')?.addEventListener('click', () => { obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; S.hybridOffer = true; persist(); toTrain(); }); // the hybrid week is built on the Training tab
 // Where they train and how many days a week (QK, 2026-12-04): asked once here, so the Train tab shows one programme
 // built for them instead of a list to choose from. Athletes train where their sport puts them, so only days are asked.
 const OB_WHERE = [['gym', 'Gym', 'Machines, barbells and dumbbells'], ['none', 'Home, no equipment', 'Bodyweight only'],

@@ -24,7 +24,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // The choices, in order, with mind last and quieter.
     { const { c, p } = await fresh();
       const areas = await p.$$eval('#obAreas [data-area] b', bs => bs.map(b => b.textContent.trim()));
-      check('sign-up: physical health, competitive athlete, injury rehab, then mind and sleep', areas.join('|') === 'Physical health|Injury rehab|Competitive athlete|Mainly mind and sleep' || areas.join('|') === 'Physical health|Competitive athlete|Injury rehab|Mainly mind and sleep', areas.join('|'));
+      check('sign-up: physical health, injury rehab, competitive athlete, hybrid athlete, then mind and sleep', areas.join('|') === 'Physical health|Injury rehab|Competitive athlete|Hybrid athlete|Mainly mind and sleep', areas.join('|'));
       await c.close(); }
     // Losing weight: the food step asks the pace and the check-in day, without adding a screen (QK, 2026-12-05).
     { const { c, p } = await fresh();
