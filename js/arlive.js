@@ -102,7 +102,27 @@ export function toLandmarks(frame, w, h) {
   const anchor = px[23].v ? px[23] : px[24];
   for (let i = 0; i < 33; i++) if (!Number.isFinite(px[i].x)) px[i] = { x: anchor.x || 0, y: anchor.y || 0, z: 0, v: 0 };
   px.world = world; px.arkit = true; px.a3 = angles3d(frame.j || {});
+  const sb = spineBend3d(frame.j || {}); if (sb != null) px.spineBend = sb;
   return px;
+}
+
+/**
+ * Lower-back bend from ARKit's 3D joints, degrees: the turn from the hips→spine segment to the spine→neck segment,
+ * + = rounding forward (flexion), − = arching back. Forward is the way the toes point. null without those joints.
+ * ARKit's "spine" is spine_4_joint (ios/App/App/ARBodyLivePlugin.swift). Not compared with lab measures here.
+ */
+export function spineBend3d(j) {
+  const J = k => (j[k] ? v3(j[k]) : null), hips = J('hips'), sp = J('spine'), nk = J('neck');
+  if (!hips || !sp || !nk) return null;
+  const u = sub(sp, hips), w = sub(nk, sp), lu = len(u), lw = len(w);
+  if (!lu || !lw) return null;
+  const toe = J('lToe') && J('lAnkle') ? sub(J('lToe'), J('lAnkle')) : J('rToe') && J('rAnkle') ? sub(J('rToe'), J('rAnkle')) : null;
+  const a = angle3(hips, sp, nk); if (!Number.isFinite(a)) return null;
+  const bend = 180 - a;
+  if (!toe) return r1(bend);
+  // Part of w across u: does the upper segment tip towards the toes (rounding) or away (arching)?
+  const k = (u.x * w.x + u.y * w.y + u.z * w.z) / (lu * lu), perp = { x: w.x - k * u.x, y: w.y - k * u.y, z: w.z - k * u.z };
+  return r1((Math.sign(perp.x * toe.x + perp.y * toe.y + perp.z * toe.z) || 1) * bend);
 }
 
 /* ---------- leg length ---------- */

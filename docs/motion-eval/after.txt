@@ -1,0 +1,217 @@
+Synthetic movement evaluation (full grid, 103.6 s). Not real people: see docs/motion-accuracy.md.
+
+Camera (standard tracker): counting and false alarms on good reps, % of reps
+pattern    sets  countExact  over  under  falseAlarm  partialOk  unsure  topFalse                                     
+squat      112   98.2        0     5      2.9         100        3.2     sq_chest 1.8%, sq_depth 0.7%, sq_lockout 0.4%
+rdl        42    100         0     0      1.4         100        0.5     rdl_squat 0.5%, rdl_arch 0.5%, rdl_arms 0.5% 
+lunge      28    100         0     0      0           0          0                                                    
+press      28    96.4        0     1      0.7         100        2.9     pr_even 0.7%                                 
+curl       42    95.2        0     2      0           100        0.5                                                  
+raise      14    92.9        0     1      0           100        2.9                                                  
+row        28    100         0     0      0           100        0                                                    
+pushUp     28    100         0     0      0           100        0.7                                                  
+hipThrust  28    100         0     0      0           100        0.7                                                  
+
+Faults: % of faulty reps flagged by the right rule (only views where it can be seen)
+pattern    fault        rules               safety  note         mild  moderate  severe  counted
+squat      valgus       sq_valgus           true                 0     0         62.5    99     
+squat      lean         sq_chest            false                100   100       100     100    
+squat      heels        sq_heels            false                0     0         100     100    
+squat      hipsFirst    sq_hips_first       false                0     0         46.9    100    
+squat      butt         sq_round            true    needs arkit  –     –         –       –      
+rdl        round        rdl_round           true    needs arkit  –     –         –       –      
+rdl        arch         rdl_arch            false                9.4   96.9      100     100    
+rdl        barAway      rdl_bar             false                0     0         100     100    
+rdl        squatting    rdl_squat           false                70.8  100       100     47.2   
+lunge      lean         lu_torso            false                100   96.9      100     99     
+lunge      shortStride  lu_stride           false                25    21.9      28.1    99     
+press      sideLean     pr_lean             true                 0     100       100     100    
+press      uneven       pr_even/pr_lockout  false                65.6  75        75      51     
+press      stack        pr_stack            false                0     0         18.8    79.2   
+curl       elbowSwing   cu_swing            false                0     100       100     100    
+curl       bodySway     cu_body             false                0     0         93.8    100    
+raise      tooHigh      raise_high          false                93.8  100       93.8    97.9   
+row        heave        row_body            false                100   100       100     100    
+pushUp     sag          pu_sag              true                 100   100       100     100    
+pushUp     pike         pu_pike             false                100   100       100     100    
+pushUp     headDrop     pu_head             false                100   100       100     100    
+hipThrust  feetFar      ht_feet_far         false                0     96.9      100     100    
+hipThrust  feetClose    ht_feet_close       false                0     90.6      100     100    
+hipThrust  arch         ht_arch             false                0     96.9      100     100    
+
+Rules: precision (% of firings on reps that had that fault), firings on good reps
+rule           fired  precision  onGood
+cu_body        30     100        0     
+cu_swing       64     100        0     
+ht_arch        64     98.4       0     
+ht_feet_close  61     100        0     
+ht_feet_far    126    50         0     
+lu_stride      24     100        0     
+lu_torso       95     100        0     
+pr_even        50     0          1     
+pr_lean        64     100        0     
+pr_lockout     22     100        0     
+pr_stack       3      100        0     
+pu_head        96     100        0     
+pu_pike        96     100        0     
+pu_sag         96     100        0     
+raise_high     46     100        0     
+rdl_arch       67     98.5       1     
+rdl_arms       1      0          1     
+rdl_bar        32     100        0     
+rdl_squat      56     96.4       1     
+row_angle      32     0          0     
+row_body       96     100        0     
+sq_chest       187    51.3       10    
+sq_depth       4      0          4     
+sq_heels       32     100        0     
+sq_hips_first  15     100        0     
+sq_lockout     3      0          2     
+sq_valgus      20     100        0     
+
+ARKit-shaped frames (quick grid)
+pattern  sets  countExact  over  under  falseAlarm  partialOk  unsure  topFalse
+squat    8     100         0     0      0           100        0               
+rdl      6     100         0     0      0           100        0               
+lunge    4     100         0     0      0           0          0               
+press    4     100         0     0      0           100        0               
+curl     6     100         0     0      0           100        0               
+pattern  fault        rules               safety  note  mild  moderate  severe  counted
+squat    valgus       sq_valgus           true          0     0         43.8    100    
+squat    lean         sq_chest            false         93.8  100       100     100    
+squat    heels        sq_heels            false         0     0         68.8    100    
+squat    hipsFirst    sq_hips_first       false         0     0         50      100    
+squat    butt         sq_round            true          29.2  62.5      66.7    100    
+rdl      round        rdl_round           true          75    95.8      100     100    
+rdl      arch         rdl_arch            false         12.5  100       100     100    
+rdl      barAway      rdl_bar             false         0     0         0       100    
+rdl      squatting    rdl_squat           false         79.2  100       100     45.8   
+lunge    lean         lu_torso            false         100   100       100     100    
+lunge    shortStride  lu_stride           false         100   100       100     100    
+press    sideLean     pr_lean             true          0     100       100     100    
+press    uneven       pr_even/pr_lockout  false         68.8  75        75      52.1   
+press    stack        pr_stack            false         0     12.5      62.5    87.5   
+curl     elbowSwing   cu_swing            false         0     100       100     100    
+curl     bodySway     cu_body             false         0     0         93.8    100    
+
+Tracker table: 2159/2159 cases match the expected tracker
+
+Rehab range tests (camera): angle error against the true angle, degrees
+test                 condition       n  bias  mae  p95   rejected
+shoulderFlexion      ideal           6  1.3   1.3  1.6   0/6     
+shoulderFlexion      camera 15° off  6  2.2   2.6  5     0/6     
+shoulderFlexion      camera 30° off  6  4.5   5.5  10    0/6     
+shoulderFlexion      noisy pose      6  4.1   4.1  4.5   0/6     
+shoulderFlexion      far (5 m)       6  2     2    2.3   0/6     
+trunkFlexion         ideal           6  0.6   0.6  0.8   0/6     
+trunkFlexion         camera 15° off  6  0.3   1    2.2   0/6     
+trunkFlexion         camera 30° off  6  -1.1  3.1  9.1   0/6     
+trunkFlexion         noisy pose      6  1.7   1.7  2.3   0/6     
+trunkFlexion         far (5 m)       6  0.4   0.4  0.6   0/6     
+hipFlexion           ideal           6  0.7   0.7  0.9   0/6     
+hipFlexion           camera 15° off  6  0.6   3.3  4.4   0/6     
+hipFlexion           camera 30° off  6  0.7   5.3  8.9   0/6     
+hipFlexion           noisy pose      6  2.1   2.1  3     0/6     
+hipFlexion           far (5 m)       6  0.9   0.9  1.5   0/6     
+ankleDorsiflexion    ideal           6  0.6   0.6  0.7   0/6     
+ankleDorsiflexion    camera 15° off  6  -0.1  2.7  3.8   0/6     
+ankleDorsiflexion    camera 30° off  6  -2.4  5.1  9.8   0/6     
+ankleDorsiflexion    noisy pose      6  2.2   2.2  3     0/6     
+ankleDorsiflexion    far (5 m)       6  0.9   0.9  1.1   0/6     
+kneeFlexion          ideal           6  -0.4  0.4  0.5   0/6     
+kneeFlexion          camera 15° off  6  1.3   1.3  3.3   0/6     
+kneeFlexion          camera 30° off  6  6.7   6.7  11.6  0/6     
+kneeFlexion          noisy pose      6  -0.2  0.3  0.5   0/6     
+kneeFlexion          far (5 m)       6  -0.3  0.3  0.4   0/6     
+hipInternalRotation  ideal           6  0.4   0.4  0.4   0/6     
+hipInternalRotation  camera 15° off  6  -0.6  0.6  1.1   0/6     
+hipInternalRotation  camera 30° off  6  -4.2  4.2  5.5   0/6     
+hipInternalRotation  noisy pose      6  1.7   1.7  2.1   0/6     
+hipInternalRotation  far (5 m)       6  0.7   0.7  0.8   0/6     
+thoracicRotation     ideal           6  -1.1  1.1  1.2   0/6     
+thoracicRotation     camera 15° off  6  0.4   1.2  2.6   0/6     
+thoracicRotation     camera 30° off  6  5.1   5.1  9.9   0/6     
+thoracicRotation     noisy pose      6  -0.4  0.4  0.6   0/6     
+thoracicRotation     far (5 m)       6  -1.2  1.2  1.4   0/6     
+
+Phone-on-limb sensor: angle error against the true angle, degrees
+test                 condition                      n   bias  mae  p95  noReading
+shoulderFlexion      steady, phone placed the same  18  0     0.1  0.2  0/18     
+shoulderFlexion      hand tremor                    18  0     0.2  0.5  0/18     
+shoulderFlexion      phone re-placed ±5°            18  -0.4  0.4  1.6  0/18     
+shoulderFlexion      phone re-placed ±10°           18  -1.4  1.4  5.6  0/18     
+shoulderFlexion      noisy sensor                   18  0.1   0.2  0.4  0/18     
+shoulderAbduction    steady, phone placed the same  18  0     0.1  0.3  0/18     
+shoulderAbduction    hand tremor                    18  0     0.2  0.6  0/18     
+shoulderAbduction    phone re-placed ±5°            18  -0.2  0.3  2.6  0/18     
+shoulderAbduction    phone re-placed ±10°           18  -0.9  1    4.6  0/18     
+shoulderAbduction    noisy sensor                   18  0.1   0.3  0.8  0/18     
+kneeFlexion          steady, phone placed the same  18  0     0.1  0.2  0/18     
+kneeFlexion          hand tremor                    18  0.1   0.2  0.4  0/18     
+kneeFlexion          phone re-placed ±5°            18  0     0.1  0.5  0/18     
+kneeFlexion          phone re-placed ±10°           18  -0.2  0.5  1.2  0/18     
+kneeFlexion          noisy sensor                   18  0.1   0.3  1.1  0/18     
+kneeExtension        steady, phone placed the same  18  0     0.1  0.2  0/18     
+kneeExtension        hand tremor                    18  0     0.1  0.4  0/18     
+kneeExtension        phone re-placed ±5°            18  0.7   0.7  3.5  0/18     
+kneeExtension        phone re-placed ±10°           18  3.2   3.3  8.4  0/18     
+kneeExtension        noisy sensor                   18  0.1   0.2  0.7  0/18     
+ankleDorsiflexion    steady, phone placed the same  18  -0.1  0.1  0.3  0/18     
+ankleDorsiflexion    hand tremor                    18  0     0.1  0.4  0/18     
+ankleDorsiflexion    phone re-placed ±5°            18  0     0.1  0.3  0/18     
+ankleDorsiflexion    phone re-placed ±10°           18  0.1   0.2  0.6  0/18     
+ankleDorsiflexion    noisy sensor                   18  0     0.2  0.4  0/18     
+wristFlexion         steady, phone placed the same  18  0     0.1  0.2  0/18     
+wristFlexion         hand tremor                    18  0.1   0.2  0.5  0/18     
+wristFlexion         phone re-placed ±5°            18  0     0.2  0.4  0/18     
+wristFlexion         phone re-placed ±10°           18  0.1   0.4  1.3  0/18     
+wristFlexion         noisy sensor                   18  0     0.2  0.6  0/18     
+shoulderER           steady, phone placed the same  18  0     0.1  0.2  0/18     
+shoulderER           hand tremor                    18  0     0.2  0.4  0/18     
+shoulderER           phone re-placed ±5°            18  0     0.1  0.2  0/18     
+shoulderER           phone re-placed ±10°           18  0.3   0.5  1.6  0/18     
+shoulderER           noisy sensor                   18  0     0.2  0.7  0/18     
+hipInternalRotation  steady, phone placed the same  18  0     0.1  0.1  0/18     
+hipInternalRotation  hand tremor                    18  0     0.2  0.4  0/18     
+hipInternalRotation  phone re-placed ±5°            18  0.2   0.3  0.8  0/18     
+hipInternalRotation  phone re-placed ±10°           18  0.8   0.8  4.7  0/18     
+hipInternalRotation  noisy sensor                   18  0     0.3  0.7  0/18     
+
+Before → after (camera)
+pattern    countExact   falseAlarm  partialOk
+squat      98.2 → 98.2  12.4 → 2.9  100 → 100
+rdl        100 → 100    0 → 1.4     100 → 100
+lunge      85.7 → 100   0 → 0       0 → 0    
+press      96.4 → 96.4  2.9 → 0.7   100 → 100
+curl       100 → 95.2   0 → 0       100 → 100
+raise      100 → 92.9   2.9 → 0     100 → 100
+row        100 → 100    0 → 0       100 → 100
+pushUp     96.4 → 100   0 → 0       100 → 100
+hipThrust  100 → 100    0 → 0       0 → 100  
+
+pattern    fault        mild         moderate     severe     
+squat      valgus       0 → 0        0 → 0        15.6 → 62.5
+squat      lean         83.3 → 100   66.7 → 100   66.7 → 100 
+squat      heels        0 → 0        0 → 0        100 → 100  
+squat      hipsFirst    0 → 0        0 → 0        37.5 → 46.9
+squat      butt         0 → null     0 → null     0 → null   
+rdl        round        0 → null     0 → null     0 → null   
+rdl        arch         0 → 9.4      0 → 96.9     0 → 100    
+rdl        barAway      0 → 0        0 → 0        96.9 → 100 
+rdl        squatting    70.8 → 70.8  100 → 100    100 → 100  
+lunge      lean         100 → 100    100 → 96.9   96.9 → 100 
+lunge      shortStride  15.6 → 25    21.9 → 21.9  15.6 → 28.1
+press      sideLean     0 → 0        93.8 → 100   96.9 → 100 
+press      uneven       0 → 65.6     0 → 75       0 → 75     
+press      stack        0 → 0        0 → 0        0 → 18.8   
+curl       elbowSwing   0 → 0        100 → 100    100 → 100  
+curl       bodySway     0 → 0        0 → 0        96.9 → 93.8
+raise      tooHigh      100 → 93.8   87.5 → 100   93.8 → 93.8
+row        heave        96.9 → 100   100 → 100    100 → 100  
+pushUp     sag          100 → 100    100 → 100    100 → 100  
+pushUp     pike         100 → 100    100 → 100    100 → 100  
+pushUp     headDrop     100 → 100    100 → 100    100 → 100  
+hipThrust  feetFar      0 → 0        18.8 → 96.9  75 → 100   
+hipThrust  feetClose    25 → 0       75 → 90.6    75 → 100   
+hipThrust  arch         0 → 0        0 → 96.9     0 → 100    
+

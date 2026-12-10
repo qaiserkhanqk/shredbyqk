@@ -1,0 +1,249 @@
+{
+ "squat clean": {
+  "findings": [
+   {
+    "rule": "good:noAsym",
+    "text": "Your left and right sides moved about the same. Keep it that way.",
+    "drills": []
+   },
+   {
+    "rule": "good:depth",
+    "text": "Your squat depth looked good for training (about 102° of knee bend).",
+    "drills": []
+   },
+   {
+    "rule": "good:trunk",
+    "text": "Your trunk stayed fairly upright (about 35° from upright).",
+    "drills": []
+   }
+  ],
+  "coachFlags": [],
+  "retestDays": 42
+ },
+ "squat faults": {
+  "findings": [
+   {
+    "rule": "asymKnee",
+    "text": "Your left knee bent about 22° less than your right knee. The plan below works each leg on its own.",
+    "drills": [
+     "bulgarian",
+     "singleLegBridge",
+     "stepUp"
+    ]
+   },
+   {
+    "rule": "kneeInL",
+    "text": "Your left knee moved in at the bottom (about 18°). The plan below trains the hip to keep the knee in line with the toes.",
+    "drills": [
+     "bandedWalk",
+     "clamshell",
+     "gobletSquat"
+    ]
+   },
+   {
+    "rule": "ankleR",
+    "text": "Your right ankle bent forward only about 20° at the bottom. Ankle mobility work may help you sit deeper.",
+    "drills": [
+     "kneeToWallMob",
+     "yCalfStretchHandsAgainstWall",
+     "gobletSquat"
+    ]
+   },
+   {
+    "rule": "shallowSquat",
+    "text": "Your squat reached about 70° of knee bend. If your coach wants more depth, the plan below works on it step by step.",
+    "drills": [
+     "xBoxSquat",
+     "gobletSquat",
+     "kneeToWallMob"
+    ]
+   },
+   {
+    "rule": "trunkLeanSquat",
+    "text": "You leaned forward a lot at the bottom (about 52° from upright). The plan below builds a more upright squat.",
+    "drills": [
+     "gobletSquat",
+     "deadBug",
+     "thoracicExt"
+    ]
+   }
+  ],
+  "coachFlags": [],
+  "retestDays": 28
+ },
+ "squat left ankle": {
+  "findings": [
+   {
+    "rule": "ankleL",
+    "text": "Your left ankle bent forward only about 19° at the bottom. Ankle mobility work may help you sit deeper.",
+    "drills": [
+     "kneeToWallMob",
+     "yCalfStretchHandsAgainstWall",
+     "gobletSquat"
+    ]
+   },
+   {
+    "rule": "good:noAsym",
+    "text": "Your left and right sides moved about the same. Keep it that way.",
+    "drills": []
+   },
+   {
+    "rule": "good:depth",
+    "text": "Your squat depth looked good for training (about 102° of knee bend).",
+    "drills": []
+   }
+  ],
+  "coachFlags": [],
+  "retestDays": 42
+ },
+ "sprint clean": {
+  "findings": [
+   {
+    "rule": "good:noAsym",
+    "text": "Your left and right sides moved about the same. Keep it that way.",
+    "drills": []
+   },
+   {
+    "rule": "good:steady",
+    "text": "The test was filmed clearly enough to compare with your next one.",
+    "drills": []
+   }
+  ],
+  "coachFlags": [],
+  "retestDays": 42
+ },
+ "sprint faults": {
+  "findings": [
+   {
+    "rule": "asymHip",
+    "text": "Your left hip bent about 18° less than your right hip. The plan below works each side on its own.",
+    "drills": [
+     "singleLegRdl",
+     "aSkip",
+     "yKneelingHipFlexor"
+    ]
+   },
+   {
+    "rule": "asymKnee",
+    "text": "Your left knee bent about 17° less than your right knee. The plan below works each leg on its own.",
+    "drills": [
+     "bulgarian",
+     "ySingleLegPushOff",
+     "singleLegRdl"
+    ]
+   },
+   {
+    "rule": "kneeDriveSprint",
+    "text": "Your knee drive reached about 60° of hip bend. The plan below works on lifting the knee higher in each stride.",
+    "drills": [
+     "aSkip",
+     "yLinearAccelerationWallDrill",
+     "standingKneeDriveBand"
+    ]
+   },
+   {
+    "rule": "trunkUprightSprint",
+    "text": "You stayed quite upright in the first steps (about 10° of forward lean). The plan below practises a stronger forward push.",
+    "drills": [
+     "yLinearAccelerationWallDrill",
+     "ySingleLegPushOff",
+     "plank"
+    ]
+   }
+  ],
+  "coachFlags": [],
+  "retestDays": 28
+ },
+ "bowling clean": {
+  "findings": [
+   {
+    "rule": "good:noAsym",
+    "text": "Your left and right sides moved about the same. Keep it that way.",
+    "drills": []
+   },
+   {
+    "rule": "good:steady",
+    "text": "The test was filmed clearly enough to compare with your next one.",
+    "drills": []
+   }
+  ],
+  "coachFlags": [],
+  "retestDays": 42
+ },
+ "bowling faults": {
+  "findings": [
+   {
+    "rule": "sideBendBowling",
+    "text": "Your trunk bent sideways a lot at ball release (about 46°). The plan below builds side-on trunk strength for bowling.",
+    "drills": [
+     "sidePlank",
+     "pallof",
+     "copenhagenShort"
+    ]
+   },
+   {
+    "rule": "separationLow",
+    "text": "Your hips and shoulders turned together, with about 12° between them. The plan below works on turning the upper back on its own.",
+    "drills": [
+     "seatedThoracicRot",
+     "landmineRotation",
+     "woodChop"
+    ]
+   },
+   {
+    "rule": "good:noAsym",
+    "text": "Your left and right sides moved about the same. Keep it that way.",
+    "drills": []
+   }
+  ],
+  "coachFlags": [
+   "bowlingElbow"
+  ],
+  "retestDays": 42
+ },
+ "kick faults": {
+  "findings": [
+   {
+    "rule": "kneeInR",
+    "text": "Your right knee moved in at the bottom (about 16°). The plan below trains the hip to keep the knee in line with the toes.",
+    "drills": [
+     "bandedWalk",
+     "clamshell",
+     "gobletSquat"
+    ]
+   },
+   {
+    "rule": "separationLow",
+    "text": "Your hips and shoulders turned together, with about 12° between them. The plan below works on turning the upper back on its own.",
+    "drills": [
+     "seatedThoracicRot",
+     "pallof",
+     "yTorsoRotation"
+    ]
+   },
+   {
+    "rule": "good:noAsym",
+    "text": "Your left and right sides moved about the same. Keep it that way.",
+    "drills": []
+   }
+  ],
+  "coachFlags": [],
+  "retestDays": 42
+ },
+ "other": {
+  "findings": [
+   {
+    "rule": "good:noAsym",
+    "text": "Your left and right sides moved about the same. Keep it that way.",
+    "drills": []
+   },
+   {
+    "rule": "good:steady",
+    "text": "The test was filmed clearly enough to compare with your next one.",
+    "drills": []
+   }
+  ],
+  "coachFlags": [],
+  "retestDays": 42
+ }
+}

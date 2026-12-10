@@ -26,7 +26,7 @@ export const RULES = Object.freeze([
     perSession: 2, perWeek: 3, retestWeeks: 3, areas: ['knee', 'hip'], rehab: ['Knee', 'Hip'] },
   { id: 'pelvicTilt', priority: 2, label: 'your lower back arching or your trunk tipping forward', short: 'Lower back arching',
     // lu_torso is the cue QK's camera coach gave in his Bulgarian split squats (its "possibly" line is core bracing).
-    camera: { lu_torso: 'lunge', ht_arch: 'hipThrust', pr_lean: 'press', pl_sag: 'plank', pu_sag: 'pushUp' },
+    camera: { lu_torso: 'lunge', ht_arch: 'hipThrust', rdl_arch: 'rdl', pr_lean: 'press', pl_sag: 'plank', pu_sag: 'pushUp' },
     add: [x('deadBug', 2, '8/side'), x('birdDog', 2, '8/side'), x('yKneelingHipFlexor', 2, '30s/side'), x('plank', 2, '30s', 'accessory')],
     perSession: 2, perWeek: 3, retestWeeks: 3, areas: ['back'], rehab: ['Lower back'] },
   { id: 'asymmetry', priority: 2, label: 'one side doing more of the work', short: 'One side working harder',
@@ -72,4 +72,7 @@ export const TEST_LIMITS = Object.freeze({
   ankleLsi: 80,         //   or the weaker side under 80% of the other
   shoulderFlexDeg: 150, // rehab range test, shoulder forward raise (partialBelow)
   bodyMapReachDeg: 160, // body map overhead reach (js/bodymap.js explainBodyMap)
+  hipIRDeg: 30,         // range test, seated hip turn-in (rom.js hipInternalRotation / limb.js): either side under this
+  thoracicRotDeg: 40,   // range test, kneeling upper-back turn (rom.js thoracicRotation): either side under this
+  rotSideGapDeg: 10,    //   or the two sides more than this apart
 });

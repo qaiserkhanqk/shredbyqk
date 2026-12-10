@@ -79,3 +79,16 @@ Start answers are kept per condition (and per area for the camera movement check
 goes straight to the tests and the plan, with "Update my answers". They are asked again when they are over 6 weeks old
 [J], or when the last two check-ins of the latest programme for that condition include a flare-up (pain 2+ above the
 limit), a "worse" weekly rating, or a pause. Repeating the safety check after flare-ups still asks everything.
+
+## 6. Rotation checks that feed weak links (added 2026-12-10) [J]
+
+Two range checks exist only to feed the everyday weak links (js/weaklinks.js collect, limits in
+js/correctives-rules.js TEST_LIMITS). They do not set rehab plan levels.
+
+| Check | Where | Flagged when | Typical (as shown) |
+|---|---|---|---|
+| Hip turn-in, seated (js/rom.js hipInternalRotation; phone-on-shin version js/limb.js) | front view, both sides | either side under 30° [J], or the sides more than 10° apart [J] | about 30–45° |
+| Upper-back turn, kneeling (js/rom.js thoracicRotation) | camera on the floor in front of the head | either side under 40° [J], or the sides more than 10° apart [J] | about 45°+ |
+
+Synthetic error figures for both are in docs/motion-accuracy.md. Neither has been compared with a goniometer on real
+people.

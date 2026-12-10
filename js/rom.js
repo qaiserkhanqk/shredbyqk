@@ -229,6 +229,39 @@ export const ROM_TESTS = {
       return { value: span > 0.15 ? countCycles(lift.map(v => -v), -(lo + span * 0.75), -(lo + span * 0.25)) : 0 };
     },
   },
+  // Hip turn-in (internal rotation), seated, facing the camera (QK brief 2026-12-10: weak links had no hip-rotation
+  // test). Sitting tall on a box, knees bent to a right angle, the foot swings OUT while the knee stays still, which turns
+  // the hip in. The shin's angle from vertical is the turn. Facing the camera the shin swings across the picture, so it
+  // stays in the camera's plane. Norms vary widely (about 30–45° seated); a side much lower than the other is the useful
+  // part. Synthetic check (tools/eval-motion.mjs): about 1–3° from the true angle on clean geometry. [J]
+  hipInternalRotation: {
+    name: 'Hip turn-in (seated)', joints: [23, 24, 25, 26, 27, 28], view: 'front', unit: '°', secs: 15, norm: 'about 30–45°; compare sides', higher: true, bothSides: true,
+    measures: 'How far your shin swings out while the knee stays still, which turns the hip in. Leaning or lifting the bottom adds to it.',
+    how: 'Sit tall on a box or bench facing the camera, knees bent to a right angle and together. Keep the knee still and let one foot swing out to the side as far as is comfortable, 3 times, then the other foot.',
+    measure: frames => {
+      // Signed shin angle from vertical, + = ankle further from the middle of the body than the knee (foot out).
+      const leg = (h, k, a) => frames.map(f => {
+        const p = f.px; if (!vis(p, [23, 24, k, a])) return NaN;
+        const out = Math.sign(p[h].x - (p[23].x + p[24].x) / 2) || 1;
+        return Math.atan2((p[a].x - p[k].x) * out, p[a].y - p[k].y) * 180 / Math.PI;
+      });
+      return { L: Math.max(0, p95(leg(23, 25, 27))), R: Math.max(0, p95(leg(24, 26, 28))) };
+    },
+  },
+  // Upper-back turn with the lower back locked: kneeling, sat back on the heels, chest low, one hand behind the head,
+  // the elbow turns up to the ceiling. The camera sits on the floor in front of the head, looking along the spine, so
+  // the turn shows as the shoulder line tilting in the picture. Norms are rough (about 45°+); compare sides. Synthetic
+  // check: a few degrees from the true angle with the camera straight along the spine. [J]
+  thoracicRotation: {
+    name: 'Upper-back turn (kneeling)', joints: [11, 12, 13, 14], view: 'front', viewOf: () => 'front', unit: '°', secs: 15, norm: 'about 45° or more; compare sides', higher: true, bothSides: true,
+    measures: 'How far your upper back turns when the lower back is locked by sitting back on your heels. Lifting the hips off the heels adds to it.',
+    how: 'Put the phone on the floor in front of you, about 2 metres away, facing you. Kneel, sit back on your heels and lean forward onto one forearm. Put the other hand behind your head and turn that elbow up to the ceiling as far as is comfortable, 3 times. Then the other side.',
+    measure: frames => {
+      // Shoulder line tilt in the picture, + = the left shoulder higher (turned to the left). Left and right separately.
+      const tilt = frames.map(f => { const p = f.px; if (!vis(p, [11, 12])) return NaN; return Math.atan2(p[12].y - p[11].y, Math.abs(p[11].x - p[12].x) || 1e-6) * 180 / Math.PI; });
+      return { L: Math.max(0, p95(tilt)), R: Math.max(0, p95(tilt.map(v => -v))) };
+    },
+  },
   hop: {
     name: 'Single-leg hop for distance', joints: [23, 25, 27, 29, 31], view: 'side', unit: 'cm', secs: 15, norm: '90%+ of the other leg to return to sport', higher: true, chooseSide: true, needsScale: true,
     how: 'Side-on, 3–4 m from the camera with space in front. Hop as far as you can on the leg you chose and stick the landing for 2 seconds. 2 hops, then record the other leg separately.',

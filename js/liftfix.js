@@ -100,6 +100,10 @@ export const MAYBE = Object.freeze({
   sq_depth: 'You may be cutting it short because the weight is heavy or the bottom feels unsteady. Go lighter and own the bottom.',
   sq_hips_first: 'Your legs may be handing the work to your lower back. Push through your quads and lead with your chest.',
   sq_lockout: 'You may not be finishing with your glutes. Squeeze them and stand all the way up.',
+  // Lower back (3D tracking) and hinge finish
+  sq_round: 'Your hips may run out of room at the bottom. Squat only as deep as your back stays flat, and brace before you go down.',
+  rdl_round: 'Your hamstrings may be reaching their end before the bar is low enough. Stop where your back stays flat and push your hips back.',
+  rdl_arch: 'You may be finishing with your lower back instead of your glutes. Squeeze your glutes to stand tall, ribs down.',
   // Hip thrust
   ht_arch: 'You may be lifting with your lower back instead of your glutes. Tuck your ribs, chin down, and squeeze your glutes at the top.',
   ht_feet_far: 'Your feet may be too far away, which moves the work to your hamstrings. Bring them in until your shins are upright at the top.',
