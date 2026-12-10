@@ -19,11 +19,16 @@ const NEGATED = /\b(not|never|none of these|doesn't|don't|no|nor|without|isn't)\
 const US = /\b(color|colors|behavior|behaviors|centered|fiber|favorite|favorites|optimiz\w*|analyz\w*|organiz\w*|gray|liters?|anemi\w*|hemoglobin|estrogen|pediatric|flavor|defense|catalog|yogurt|traveled|traveling|canceled|modeling|meters?|centimeters?|kilometers?|program|programs|aluminum|fulfill|enroll|counselor|realize[sd]?|recognize[sd]?|minimize[sd]?|maximize[sd]?|prioritize[sd]?|personalized)\b/;
 // Exceptions, by file and word.
 const ALLOW = [
+  // "Favorite Chicken & Ribs" is a UK chain's own name (fx-foods2), not US spelling.
+  { file: /^food-chains\.js$/, re: /\bfavorite\b/i },
   // Exercise names: "elevated" is a body position (a raised foot or hip), not a marketing word.
   { file: /^(library|library-more|exercises)\.js$/, re: /\belevated\b/i },
   // Food databases and restaurant menus: names as the source or the restaurant writes them, and search words people
   // type ("yogurt" finds dahi). Display names written by the app itself use "yoghurt".
   { file: /^(nutrition|foods-indb|foodtext|food-mishear|places-[\w-]+)\.js$/, re: /\b(yogurt|color)\b/ },
+  // Muhammad's matcher (fx-muhammad5k): search words and synonym lists of what people type ("change my program",
+  // "program badlo", "therapist counsellor counselor"). Muhammad's answers use "programme" and "counsellor".
+  { file: /^muhammad-knowledge\.js$/, re: /\b(program|counselor)\b/ },
   // Roman Urdu: "program" is how پروگرام is written in Roman Urdu.
   { file: /^assist-i18n\.js$/, re: /\bprogram\b/, when: /\b(chunein|nahi|mein)\b/ },
 ];
