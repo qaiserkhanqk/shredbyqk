@@ -92,7 +92,7 @@ const BANNED = /unlock|elevate|game-changer|prevents? injur|guarantee|\bcures?\b
     // 7. Drills library.
     await openRun(); await tap('#runDrills');
     const lib = await text('#rsheet');
-    check('drills library lists A-skip, wickets, pogo hops, Nordic curl, with no evidence labels', ['A-skip', 'Wickets', 'Pogo', 'Nordic'].every(x => lib.includes(x)) && !/Coaching practice|Good evidence|Some evidence|No evidence|evidence/i.test(lib));
+    check('drills library lists A-skip, wickets, pogo hops, Nordic curl, with no evidence labels', ['A-skip', 'Wickets', 'Pogo', 'Nordic'].every(x => lib.includes(x)) && !/Coaching practice|Good evidence|Some evidence/.test(lib) && !/evidence/i.test(lib), (lib.match(/.{0,60}(Coaching practice|evidence).{0,60}/i) || [''])[0] || ['A-skip', 'Wickets', 'Pogo', 'Nordic'].filter(x => !lib.includes(x)).join(', '));
     await tap('#runBack');
 
     // 8. Sprint form check: filming tips, then a demo result with honest precision.
