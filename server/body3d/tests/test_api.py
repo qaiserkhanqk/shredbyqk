@@ -18,7 +18,7 @@ from body3d import pipeline  # noqa: E402
 from body3d.config import Config  # noqa: E402
 from body3d.fixtures import squat_keypoints  # noqa: E402
 from body3d.jobs import JobStore  # noqa: E402
-from body3d.server import make_handler  # noqa: E402
+from body3d.server import make_handler, parse_opts  # noqa: E402
 
 TOKENS = {"tok-a": "11111111-1111-1111-1111-111111111111", "tok-b": "22222222-2222-2222-2222-222222222222"}
 SECRET = b"VIDEO-BYTES-MUST-NOT-BE-LOGGED"
@@ -145,6 +145,15 @@ class Api(unittest.TestCase):
         s, _, r = self.req("OPTIONS", "/body3d/jobs", token=None)
         self.assertEqual(s, 204)
         self.assertIn("authorization", r.getheader("access-control-allow-headers"))
+
+
+class Options(unittest.TestCase):
+    def test_lidar_segments_parsed_and_checked(self):
+        o = parse_opts("preset=squat&heightCm=181&thighM=0.45&shankM=0.43&upperArmM=0.31&forearmM=0.9")
+        self.assertEqual(o["height_m"], 1.81)
+        self.assertEqual(o["segments"], {"thighM": 0.45, "shankM": 0.43, "upperArmM": 0.31})  # forearm 0.9 m dropped
+        self.assertIsNone(parse_opts("preset=squat")["segments"])
+        self.assertIsNone(parse_opts("thighM=abc")["segments"])
 
 
 if __name__ == "__main__":

@@ -316,7 +316,8 @@ export function process(raw, opts = {}) {
     rec: { frames: frames.map(f => ({ t: f.t, P: f.P })), info: { hz, duration: n ? fr[n - 1].t - t0 : 0, cameras: ['apple3d'], engine: ENGINE.apple } },
     info: { hz, frames: n, up: upPick.source, gravityKnown, depth: depthFrac > 0, depthFraction: +depthFrac.toFixed(2), lidar: !!raw.lidar,
       tiltDeg: Number.isFinite(raw.tiltDeg) ? raw.tiltDeg : null, viewDeg: Number.isFinite(viewDeg) ? Math.round(viewDeg) : null,
-      bones: bones.lengths, scale: +scale.toFixed(3), observationConfidence: +obsConf.toFixed(2) },
+      bones: bones.lengths, scale: +scale.toFixed(3), observationConfidence: +obsConf.toFixed(2),
+      heightMeasured: !!raw.heightMeasured, bodyHeight: Number.isFinite(raw.bodyHeight) ? raw.bodyHeight : null },
   };
 }
 
@@ -349,9 +350,27 @@ export async function sendFile(file, onProgress = () => {}) {
   return id;
 }
 /** Run Apple 3D pose on a clip (from sendFile or record). Resolves the plugin's raw result. */
-export async function analyseClip(id, { maxFrames = 600, onProgress = () => {} } = {}) {
+export async function analyseClip(id, { maxFrames = 600, onProgress = () => {}, keep = false } = {}) {
   const P = nativeBody3D(); if (!P) throw new Error('Apple 3D pose needs the iPhone app.');
   let h = null;
   try { h = await P.addListener?.('progress', e => onProgress(e)); } catch {}
-  try { return await P.analyse({ id, maxFrames }); } finally { try { await h?.remove?.(); } catch {} }
+  try { return await P.analyse({ id, maxFrames, keep }); } finally { try { await h?.remove?.(); } catch {} }
 }
+/**
+ * A clip recorded in the app (kept with analyse({ keep: true })) read back as a File, in pieces, so the person can
+ * send it for the server 3D analysis they switched on. Call discardClip(id) afterwards; the file is deleted then.
+ */
+export async function readClip(id, { maxBytes = 80 * 1024 * 1024 } = {}) {
+  const P = nativeBody3D(); if (!P) throw new Error('Apple 3D pose needs the iPhone app.');
+  const parts = [];
+  let at = 0, size = Infinity;
+  while (at < size) {
+    const r = await P.readFile({ id, offset: at, length: CHUNK });
+    size = r.size; if (size > maxBytes) throw new Error('The recorded video is too large to send.');
+    const bin = atob(r.data || ''); if (!bin.length) break;
+    const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    parts.push(u8); at += u8.length;
+  }
+  return new File(parts, 'recorded.mov', { type: 'video/quicktime' });
+}
+export async function discardClip(id) { try { await nativeBody3D()?.discard({ id }); } catch {} }

@@ -35,11 +35,14 @@ def keypoints_from_frames(frames, model, progress=None, deadline=None):
 
 
 def analyse_keypoints(ts, kps_cam, *, setup_dir, preset="squat", height_m=1.75, mass_kg=70.0, pitch_deg=0.0,
-                      bowl_arm="R", hz=30.0, progress=None, deadline=None, work_dir=None):
+                      bowl_arm="R", hz=30.0, progress=None, deadline=None, work_dir=None, segments=None):
     """Everything after the GPU model. Pure apart from OpenSim; this is what the tests run."""
     ts, kps, tracked = fill_gaps(ts, kps_cam)
     kps = lowpass(kps, hz, CUTOFF.get(preset, 8.0))
     kps_os = markers.to_opensim(markers.level(kps, pitch_deg))
+    f = markers.leg_scale(kps_os, segments)
+    if f:
+        kps_os = kps_os * f  # LiDAR-measured legs: OpenSim scales the model from real lengths
     _check(deadline)
     with tempfile.TemporaryDirectory(dir=work_dir) as tmp:
         trc = os.path.join(tmp, "markers.trc")
@@ -59,12 +62,13 @@ def analyse_keypoints(ts, kps_cam, *, setup_dir, preset="squat", height_m=1.75, 
         "summary": rep,
         "series": report.public_series(S),
         "info": {"frames": int(len(ts)), "hz": round(float(hz), 2), "duration": round(float(ts[-1] - ts[0]), 2),
-                 "trackedFraction": round(tracked, 3), "preset": preset},
+                 "trackedFraction": round(tracked, 3), "preset": preset,
+                 "scaledFrom": "lidar" if f else "height", "legScale": round(float(f), 3) if f else None},
     }
 
 
 def run(video_path, model, cfg, *, preset="squat", height_m=1.75, mass_kg=70.0, pitch_deg=0.0, bowl_arm="R",
-        progress=None, deadline=None, on_frames_read=None):
+        progress=None, deadline=None, on_frames_read=None, segments=None):
     from .video import read_frames
 
     clip = read_frames(video_path, hz=cfg.analysis_hz, max_seconds=cfg.max_video_seconds)
@@ -76,4 +80,4 @@ def run(video_path, model, cfg, *, preset="squat", height_m=1.75, mass_kg=70.0, 
     del clip
     return analyse_keypoints(ts, kps, setup_dir=cfg.opensim_dir, preset=preset, height_m=height_m, mass_kg=mass_kg,
                              pitch_deg=pitch_deg, bowl_arm=bowl_arm, hz=cfg.analysis_hz, progress=progress,
-                             deadline=deadline, work_dir=cfg.work_dir)
+                             deadline=deadline, work_dir=cfg.work_dir, segments=segments)

@@ -6,6 +6,8 @@ import * as lab from './lab3d.js';
 import * as b3 from './body3d.js';
 import { col } from './theme.js';
 import { offerServer3D } from './server3d-ui.js';
+import { server3dReady } from './server3d.js';
+import * as fz from './fuse3d.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,7 +31,10 @@ export function initLab(c) {
   cv.onpointerdown = e => { drag = e.clientX; cv.setPointerCapture(e.pointerId); };
   cv.onpointermove = e => { if (drag == null) return; view.yaw += (e.clientX - drag) * 0.5; drag = e.clientX; draw(); };
   cv.onpointerup = () => { drag = null; };
-  window.__qkLab = { analyse: (views, opts) => { sideFile = null; return show(views, opts); } }; // test hook: landmark frames straight in
+  window.__qkLab = { // test hooks: landmark frames straight in (optionally with a side video for the server), and the instant series
+    analyse: (views, opts = {}) => { sideFile = opts.sideFile || null; return show(views, opts); },
+    current: () => cur && { t: cur.inst?.t, series: cur.inst?.series, engine: cur.inst?.engine, fused: !!cur.fused },
+  };
   b3.body3dAvailable().then(a => { apple = a; if (a.available) addRecordButton(); });
   $('#labSquad').onchange = () => { const a = squad.find(x => x.id === $('#labSquad').value); if (a) { $('#labName').value = a.name; if (a.height_cm) $('#labHeight').value = a.height_cm; } };
 }
@@ -135,6 +140,7 @@ async function run() {
     $('#labGo').disabled = true;
     try {
       const id = await b3.sendFile(sideSlot.file, f => status(`Preparing the video for Apple 3D pose: ${Math.round(f * 100)}%`));
+      sideFile = sideSlot.file; // also the one the optional server analysis would use
       const done = await runApple(id);
       if (done) { $('#labGo').disabled = false; return; }
       appleNote = 'Apple 3D pose couldn\'t follow the body in this video, so the 2D camera method was used. ';
@@ -158,9 +164,15 @@ async function run() {
 
 /* ---------- Apple 3D pose (one camera) ---------- */
 /** Analyse a clip already on the native side. Returns false when Apple's pose couldn't follow the body. */
-async function runApple(id) {
+async function runApple(id, { recorded = false } = {}) {
   status('Apple 3D pose: reading the video…');
-  const raw = await b3.analyseClip(id, { onProgress: e => status(`Apple 3D pose: ${Math.min(100, Math.round((e.done / Math.max(1, e.of)) * 100))}%`) });
+  // A clip recorded here is kept long enough to read it back when server 3D is switched on and agreed to.
+  const keep = recorded && server3dReady({ profile: ctx.S.profile, setting: ctx.S.labServer3d });
+  const raw = await b3.analyseClip(id, { keep, onProgress: e => status(`Apple 3D pose: ${Math.min(100, Math.round((e.done / Math.max(1, e.of)) * 100))}%`) });
+  if (recorded) {
+    sideFile = null;
+    if (keep) { try { sideFile = await b3.readClip(id); } catch (e) { console.warn('read recorded clip', e); } await b3.discardClip(id); }
+  }
   const heightM = (parseFloat($('#labHeight').value) || ctx.S.profile?.heightCm || 175) / 100;
   const out = b3.process(raw, { heightM });
   if (!out.ok) return false;
@@ -180,7 +192,7 @@ function addRecordButton() {
     b.disabled = true;
     try {
       const r = await b3.nativeBody3D().record({ maxSeconds: 10 });
-      if (!(await runApple(r.id))) { status(''); ctx.toast('Apple 3D pose couldn\'t follow the body. Film side-on with the whole body in view.'); }
+      if (!(await runApple(r.id, { recorded: true }))) { status(''); ctx.toast('Apple 3D pose couldn\'t follow the body. Film side-on with the whole body in view.'); }
     } catch (e) { status(''); if (!/cancel/i.test(String(e?.message || e))) ctx.toast(`Couldn't record: ${e?.message || e}`); }
     b.disabled = false;
   };
@@ -189,7 +201,8 @@ async function showApple(out, heightM) {
   const preset = $('#labPreset').value;
   const rep = lab.report(out.rec, { preset, bowlArm: $('#labArm').value, series: out.series, keys: b3.SINGLE_CAMERA_KEYS });
   const meta = { athlete: $('#labName').value.trim() || 'Athlete', preset, heightCm: Math.round(heightM * 100), cameras: 1, athleteId: $('#labSquad').value || null, engine: b3.ENGINE.apple };
-  return present(out.rec, rep, meta, `${out.rec.info.duration.toFixed(1)} s analysed at ${out.rec.info.hz} frames a second. ${b3.engineLine(out)}`, out.angles);
+  const inst = { engine: 'apple', t: out.frames.map(f => f.t), series: out.series, angles: out.angles, scaling: fz.scalingInput(out, Math.round(heightM * 100)) };
+  return present(out.rec, rep, meta, `${out.rec.info.duration.toFixed(1)} s analysed at ${out.rec.info.hz} frames a second. ${b3.engineLine(out)}`, out.angles, inst);
 }
 
 /** Sync, reconstruct, report and draw. views: [{ pos, frames, w, h }] (first = side camera). */
@@ -202,28 +215,65 @@ async function show(views, { claps = null, note = '' } = {}) {
   const rep = lab.report(rec, { preset, bowlArm: $('#labArm').value });
   const athleteId = $('#labSquad').value || null;
   const meta = { athlete: $('#labName').value.trim() || 'Athlete', preset, heightCm: Math.round(heightM * 100), cameras: views.length, athleteId, engine: b3.ENGINE.camera2d };
-  return present(rec, rep, meta, `${note}${views.length} cameras. ${how} · ${rec.info.duration.toFixed(1)} s analysed in 3D at ${rec.info.hz} frames a second. Engine: ${b3.ENGINE.camera2d}.`);
+  const inst = { engine: 'camera2d', t: rec.frames.map(f => f.t), series: rep.series, angles: null, scaling: fz.scalingInput(null, meta.heightCm) };
+  return present(rec, rep, meta, `${note}${views.length} cameras. ${how} · ${rec.info.duration.toFixed(1)} s analysed in 3D at ${rec.info.hz} frames a second. Engine: ${b3.ENGINE.camera2d}.`, null, inst);
 }
 
-/** Save, report and draw. conf: per-measurement confidence (Apple 3D pose only). */
-async function present(rec, rep, meta, syncText, conf = null) {
+/** Save, report and draw. conf: per-measurement confidence (Apple 3D pose only). inst: the instant engine's series
+ * (for combining with the server result later, js/fuse3d.js). */
+async function present(rec, rep, meta, syncText, conf = null, inst = null) {
   const S = ctx.S, athleteId = meta.athleteId;
-  cur = { rec, rep, meta, conf };
+  cur = { rec, rep, meta, conf, inst, syncText, fused: null };
   const sum = lab.summary(rep, meta);
   (S.lab ||= []).push(sum); if (S.lab.length > 60) S.lab.splice(0, S.lab.length - 60); ctx.persist();
+  cur.histAt = sum.at;
   let saved = '';
   if (athleteId) { try { await ctx.cloud().saveLabTest(athleteId, sum); saved = ' Saved to the squad dashboard.'; } catch (e) { saved = ` Not saved to the squad (${e.message}); kept on this phone.`; } }
   status(''); $('#labResult').hidden = false; $('#labSync').textContent = `${syncText}${saved}`;
   const f = v => (v == null || !Number.isFinite(v) ? '–' : `${Math.round(v)}°`);
+  $('#labTable').dataset.engine = meta.engine;
   $('#labTable').innerHTML = `<div class="lab-row head"><span>Measurement</span><span>Min</span><span>Max</span><span>${esc(rep.key?.label || 'Range')}</span></div>` +
     rep.rows.map(r => `<div class="lab-row"><span>${esc(r.name)}${conf?.[r.key] ? `<br><span class="muted small">${conf[r.key].estimate ? 'rough estimate, ' : ''}${esc(b3.CONFIDENCE_WORDS[conf[r.key].level])}</span>` : ''}</span><span>${f(r.min)}</span><span>${f(r.max)}</span><span><b>${rep.key ? f(r.at) : f(r.range)}</b></span></div>`).join('');
   $('#labFlags').innerHTML = rep.flags.length ? rep.flags.map(x => `<p class="fa-note low" style="margin:0">${esc(x)}</p>`).join('') : '<p class="fa-note great" style="margin:0">Nothing stands out. Left and right match within 10°.</p>';
   $('#labTitle').textContent = `${meta.athlete} · ${rep.preset}`;
   $('#labScrub').max = rec.frames.length - 1; view.i = rep.key?.i ?? 0; $('#labScrub').value = view.i; draw(); drawHistory();
   ctx.say?.(`3D analysis ready for ${meta.athlete}. ${rep.flags.length ? `${rep.flags.length} thing${rep.flags.length > 1 ? 's' : ''} to look at.` : 'Nothing stands out.'}`, { priority: 'high' });
-  offerServer3D(ctx, { file: sideFile, preset, heightCm: meta.heightCm, athlete: meta.athlete, arm: $('#labArm').value });
+  const mine = cur;
+  offerServer3D(ctx, { file: sideFile, preset: meta.preset, heightCm: meta.heightCm, athlete: meta.athlete, arm: $('#labArm').value,
+    scaling: inst?.scaling, auto: !!inst, onResult: inst ? result => cur === mine && showFused(result) : null });
   $('#labResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
   return rep;
+}
+
+/**
+ * The server result arrived: combine it with the instant result, angle by angle (js/fuse3d.js), and replace the
+ * table in place. Returns true when shown (the server card then shows one line instead of its own table).
+ */
+function showFused(result) {
+  if (!cur?.inst) return false;
+  const names = { ...lab.METRICS, ...Object.fromEntries((result?.summary?.rows || []).map(r => [r.k, r.name])) };
+  const A = fz.instantInput(cur.inst), B = fz.serverInput(result);
+  if (!B.t.length) return false;
+  const fused = fz.fuse(A, B, { names, keyIndex: cur.rep.key?.i ?? null });
+  const rep = fz.fusedReport(fused, { order: cur.rep.rows.map(r => r.key), keyLabel: cur.rep.key?.label || null, preset: cur.rep.preset, otherFlags: cur.rep.flags });
+  if (!rep.rows.length) return false;
+  cur.fused = { fused, rep };
+  const f = v => (v == null || !Number.isFinite(v) ? '–' : `about ${Math.round(v)}°`);
+  const tag = r => r.flag ? '<span class="fa-note low lab-disagree" style="display:inline-block;margin:2px 0 0">Engines disagree</span>' : '';
+  $('#labTable').dataset.engine = fused.engine;
+  $('#labTable').innerHTML = `<div class="lab-row head"><span>Measurement</span><span>Min</span><span>Max</span><span>${esc(rep.key || 'Range')}</span></div>` +
+    rep.rows.map(r => `<div class="lab-row fused" data-k="${esc(r.key)}" data-src="${esc(r.sources.join(','))}"${r.flag ? ' data-flag="1"' : ''}><span>${esc(r.name)}<br><span class="muted small">${esc(r.note)}</span>${tag(r)}</span><span>${f(r.min)}</span><span>${f(r.max)}</span><span><b>${rep.key ? f(r.at) : f(r.range)}</b></span></div>`).join('');
+  $('#labFlags').innerHTML = rep.flags.length ? rep.flags.map(x => `<p class="fa-note low" style="margin:0">${esc(x)}</p>`).join('') : '<p class="fa-note great" style="margin:0">Nothing stands out. Left and right match within 10°.</p>';
+  const lagTxt = Number.isFinite(fused.sync.lag) ? ` Lined up in time by ${fused.sync.signal || 'the movement'} (${fused.sync.lag >= 0 ? '+' : ''}${fused.sync.lag.toFixed(2)} s).` : '';
+  $('#labSync').textContent = `Engine: ${fused.engine}. The on-phone result was combined with the server's, angle by angle, giving more weight to whichever is more reliable for that angle.${lagTxt}${cur.inst.scaling?.source === 'lidar' ? ' The server sized the body from the phone\'s LiDAR measurements.' : ''} Estimates from one camera, not a medical test.`;
+  // History: the instant entry becomes the combined one (same test, better estimate).
+  const S = ctx.S, i = (S.lab || []).findIndex(h => h.at === cur.histAt);
+  const entry = { ...(i >= 0 ? S.lab[i] : lab.summary(cur.rep, cur.meta)), engine: fused.engine,
+    rows: rep.rows.map(r => ({ k: r.key, min: Math.round(r.min), max: Math.round(r.max), at: r.at == null || !Number.isFinite(r.at) ? null : Math.round(r.at), src: r.sources, ...(r.flag ? { disagree: true } : {}) })), flags: rep.flags };
+  if (i >= 0) S.lab[i] = entry; else (S.lab ||= []).push(entry);
+  ctx.persist(); drawHistory();
+  ctx.say?.(`Server result added. ${rep.rows.filter(r => r.flag).length ? 'The two engines disagree on some angles.' : 'The two engines agree.'}`);
+  return true;
 }
 
 /* ---------- 3D viewer: drag to turn, play or scrub through the movement ---------- */

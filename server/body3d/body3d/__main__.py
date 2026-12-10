@@ -17,7 +17,7 @@ def main():
         o = job["opts"]
         return pipeline.run(job["video"], m, cfg, preset=o["preset"], height_m=o["height_m"], mass_kg=o["mass_kg"],
                             pitch_deg=o["pitch_deg"], bowl_arm=o["bowl_arm"], progress=progress, deadline=deadline,
-                            on_frames_read=on_frames_read)
+                            on_frames_read=on_frames_read, segments=o.get("segments"))
 
     store = JobStore(cfg, runner)
     store.start()

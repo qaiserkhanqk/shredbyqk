@@ -43,13 +43,15 @@ const ERRORS = {
 };
 
 /** Upload the video; resolves to the job id. */
-export async function submitJob(file, { preset = 'squat', heightCm, massKg, arm = 'R', pitchDeg = 0 } = {}, { config = SERVER3D_CONFIG, fetchFn = globalThis.fetch } = {}) {
+export async function submitJob(file, { preset = 'squat', heightCm, massKg, arm = 'R', pitchDeg = 0, segments = null } = {}, { config = SERVER3D_CONFIG, fetchFn = globalThis.fetch } = {}) {
   if (!config.feature || !config.endpoint) throw new Error('off');
   if (!file || !file.size) throw new Error('Add a side-on video first.');
   if (file.size > config.maxBytes) throw new Error(ERRORS[413]);
   const q = new URLSearchParams({ preset, arm, pitchDeg: String(Math.round(pitchDeg)) });
   if (heightCm) q.set('heightCm', String(Math.round(heightCm)));
   if (massKg) q.set('massKg', String(Math.round(massKg)));
+  // Leg and arm lengths the phone measured with LiDAR (js/fuse3d.js scalingInput): OpenSim scales the model from them.
+  for (const [k, v] of Object.entries(segments || {})) if (/^(thigh|shank|upperArm|forearm)M$/.test(k) && Number.isFinite(v)) q.set(k, v.toFixed(3));
   const type = /^video\//.test(file.type || '') ? file.type : 'video/mp4';
   const r = await fetchFn(`${config.endpoint.replace(/\/$/, '')}?${q}`, { method: 'POST', headers: { 'content-type': type, ...auth(config) }, body: file });
   if (!r.ok) throw new Error(ERRORS[r.status] || `The server couldn’t take the video (${r.status}).`);
