@@ -38,7 +38,9 @@ const choosePhoto = (p, paint) => p.evaluate(async paintKind => {
     // One Skin entry in Longevity (optimise pass 2026-12-10): Skin check is the first card on the Skin page.
     check('Longevity has one skin entry, no separate Skin check card', (await p.$$eval('#longevity [data-go="skin"], #longevity [data-go="skincheck"]', els => els.filter(e => !e.closest('#lgPicture')).length)) === 1); // the "Your picture" status list links each source separately
     await p.click('#longevity [data-go="skin"]'); await p.waitForTimeout(300);
-    check('Skin page shows the Skin check card', await p.isVisible('#lgSkinCheck'));
+    check('Skin page: the skin check is the first card, with "Take a skin photo", a 4-zone map and use / avoid', await p.evaluate(() => document.querySelector('#skin > .card')?.id === 'skPhotoCheck') && /Take a skin photo/.test(await p.textContent('#lgSkinCheck')) && (await p.$$('#skPhotoCheck .sk-zmap [data-skzone]')).length === 4 && await p.isVisible('#skUse') && await p.isVisible('#skAvoid'));
+    check('Skin page: no long disclaimer, one short footer line', !/does not check your skin for conditions|does not measure hydration/.test(await p.textContent('#skin')) && /Cosmetic guidance, not a diagnosis\./.test(await p.textContent('#skDoctor')));
+    check('Skin page: "When to see a doctor" is a fold', await p.evaluate(() => document.querySelector('#skDoctorFold')?.tagName === 'DETAILS' && !document.querySelector('#skDoctorFold').open));
     await p.click('#lgSkinCheck'); await p.waitForTimeout(400);
     check('Skin check goes back to Skin', (await p.getAttribute('#skincheck .back', 'data-back')) === 'skin');
     const intro = await p.textContent('#scIntro');
@@ -56,11 +58,20 @@ const choosePhoto = (p, paint) => p.evaluate(async paintKind => {
     await p.click('[data-zone=chin]'); check('tap a zone name → its readings', /Chin/.test(await p.textContent('#scZoneDetail')));
     const saved = await p.evaluate(() => window.__shred.S.skinCheck);
     check('stored: numbers only, no photo, no image data', saved.checks.length === 1 && !saved.checks[0].photo && !JSON.stringify(saved).includes('data:image'));
+    // Back on the Skin page: the first card now shows the zones from that photo.
+    await p.click('#skincheck > .back'); await p.waitForTimeout(400);
+    const zt = await p.evaluate(() => [...document.querySelectorAll('#skZones tbody tr')].map(r => [r.dataset.zone, ...[...r.cells].map(c => c.innerText.trim())]));
+    check('Skin page after a photo: forehead, nose, cheeks and chin, each with oil / pigmentation / redness / breakouts', zt.map(r => r[0]).join() === 'forehead,nose,cheeks,chin' && zt.every(r => r.length === 6) && /Oil.*Pigmentation.*Redness.*Breakouts/.test(await p.textContent('#skZones thead')), JSON.stringify(zt));
+    check('the zone map is coloured from the photo', (await p.$$('#skPhotoCheck .sk-z:not(.none)')).length === 4);
+    check('use / avoid filled for what the photo showed; button now says "Take a new skin photo"', /Sunscreen/.test(await p.textContent('#skUse')) && (await p.$$('#skAvoid li')).length >= 2 && /Take a new skin photo/.test(await p.textContent('#lgSkinCheck')), await p.textContent('#skAvoid'));
+    check('no evidence labels and no diagnosis words on the card', !/evidence|diagnos(e|is|ed)\b|condition/i.test(await p.textContent('#skPhotoCheck')));
+    await p.screenshot({ path: require('path').join(ROOT, 'docs/screenshots/skin.png'), fullPage: true });
+    await p.click('#lgSkinCheck'); await p.waitForTimeout(400);
     check('nothing in the shred_skin photo store', (await p.evaluate(() => new Promise(res => { const r = indexedDB.open('shred_skin', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => { const q = r.result.transaction('photos').objectStore('photos').count(); q.onsuccess = () => res(q.result); }; }))) === 0);
 
     // Recommendations from the check
     const recs = await p.textContent('#scRecs');
-    check('recommendations: SPF 30+ first, cosmetic ingredients only for spots and dots, why and evidence level shown', /SPF 30/.test(recs) && !/Benzoyl peroxide|Adapalene/.test(recs) && /Salicylic acid/.test(recs) && /pharmacist or doctor/.test(recs) && /Why you're seeing this/.test(recs) && /evidence/i.test(recs));
+    check('recommendations: SPF 30+ first, cosmetic ingredients only for spots and dots, a short why, no evidence labels', /SPF 30/.test(recs) && !/Benzoyl peroxide|Adapalene/.test(recs) && /Salicylic acid/.test(recs) && /pharmacist or doctor/.test(recs) && /Why:/.test(recs) && !/Evidence levels|Strong evidence|Moderate evidence|Limited evidence/i.test(recs), recs.slice(0, 300));
     check('closing line: see a dermatologist', /If something on your skin worries you, see a dermatologist\./.test(recs));
     check('no sponsored product shown (catalogue empty)', !(await p.$('#scRecs .ev-sponsored')));
 
@@ -92,7 +103,7 @@ const choosePhoto = (p, paint) => p.evaluate(async paintKind => {
     await choosePhoto(p, 'clear'); await p.waitForFunction(() => window.__shred.S.skinCheck.checks.length === 2, null, { timeout: 20000 }); await p.waitForTimeout(300);
     const tr = await p.textContent('#scTrend');
     check('second check in similar light → "Compared with last time" shows changes', /similar light/.test(tr) && /less visible/.test(tr), tr);
-    check('patterns wait for 6 checks', /After 6 checks/.test(await p.textContent('#scPatterns')));
+    check('patterns wait for 6 checks', /Shows after 6 checks/.test(await p.textContent('#scPatterns')));
 
     // Under 18
     await p.evaluate(() => { window.__shred.S.profile.ageBand = 'under18'; });
@@ -119,7 +130,7 @@ const choosePhoto = (p, paint) => p.evaluate(async paintKind => {
     });
     await p.click('.tabs [data-tab=longevity]'); await p.click('#longevity [data-go="skin"]'); await p.waitForTimeout(200); await p.click('#lgSkinCheck'); await p.waitForTimeout(500);
     const pat = await p.textContent('#scPatterns');
-    check('patterns: water shown as my own pattern, with checks and days, "limited evidence", never a cause', /Water/.test(pat) && /Based on \d+ checks over \d+ days/.test(pat) && /Limited evidence/.test(pat) && /not proof/.test(pat), pat.slice(0, 400));
+    check('patterns: water shown as my own pattern, with checks and days, no evidence label, never a cause', /Water/.test(pat) && /Based on \d+ checks over \d+ days/.test(pat) && !/Limited evidence/.test(pat) && /not proof/.test(pat), pat.slice(0, 400));
     await p.click('[data-sc=wipe]'); await p.waitForTimeout(300);
 
     // Delete all my data includes skin checks

@@ -165,6 +165,7 @@ import * as season from './periodise.js';
 let longevityUI = null;
 const longevityMod = () => (longevityUI ||= import('./longevity-ui.js').then(m => { m.initLongevity({ S, persist: () => persist(), toast: m => toast(m) }); return m; }));
 import * as scen from './scenarios.js';
+import * as backnav from './backnav.js'; // Back returns to the same scroll position; edge swipe = Back (QK, 2026-12-10)
 let skinUI = null;
 const skinMod = () => (skinUI ||= import('./skin-ui.js').then(m => { m.initSkin(skinOpts()); return m; }));
 let skinCheckUI = null, skinCheckLoaded = null;
@@ -336,7 +337,7 @@ function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial')
 // Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
 const hubOf = id => ['train', 'hybrid', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
   : id === 'cycle' ? 'cycle' // its own tab for women who track periods (QK, 2026-12-06)
-  : ['longevity', 'fitage', 'vitals', 'skin', 'skincheck', 'hair'].includes(id) ? 'longevity'
+  : ['longevity', 'fitage', 'vitals', 'skin', 'skincheck', 'hair', 'bloods'].includes(id) ? 'longevity'
   : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
 // Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
 let cameFrom = null;
@@ -350,6 +351,7 @@ function setBacks(id, from) {
 }
 function tab(id) {
   const from = cameFrom; cameFrom = null;
+  backnav.leave($('.screen.on')?.id);
   if (id !== 'train') document.body.classList.remove('ex-open');
   if (id !== 'today') $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); // Home's tour spotlight only on Home
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
@@ -374,6 +376,7 @@ function tab(id) {
   if (id === 'reader') readerMod().then(m => m.renderReader());
   if (id === 'fitage') renderFitAge();
   if (id === 'longevity') longevityMod().then(m => m.renderLongevity());
+  if (id === 'bloods') longevityMod().then(m => m.renderBloods());
   if (id === 'progress') import('./picture-ui.js').then(m => m.renderSourcesSettings(S)).catch(e => console.warn('sources', e)); // Settings → Data sources
   if (id === 'skin') skinMod().then(m => m.renderSkin());
   if (id !== 'skincheck') skinCheckLoaded?.leaveSkinCheck();
@@ -385,8 +388,9 @@ function tab(id) {
   if (id === 'lab') labMod().then(m => m.renderLab());
   if (id === 'food') renderFood();
   if (id === 'scan') $('#hipWrap').hidden = S.profile.sex === 'male';
-  window.scrollTo(0, 0);
+  backnav.arrive(id);
 }
+backnav.initEdgeSwipe();
 // Prayer times (js/prayer.js): settings in Me > Profile. Today shows one line: the next prayer, or iftar and suhoor in Ramadan.
 function prayerOpts() {
   const c = S.prefs?.prayer || {}, city = c.city === 'My location' && c.here ? { ...c.here, ...prayer.methodFor(c.here.lat, c.here.lng) } : prayer.city(c.city) || prayer.CITIES[0];
@@ -620,9 +624,9 @@ $$('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.tab));
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
   if (g) { cameFrom = $('.screen.on')?.id || null; if (g.dataset.go === 'calm-now') { tab('calm'); return startCalmNow(); } tab(g.dataset.go); if (g.dataset.scrollto) setTimeout(() => document.querySelector(g.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); return; }
-  const bk = e.target.closest('[data-back]'); if (bk) tab(bk.dataset.to || bk.dataset.back || 'today');
+  const bk = e.target.closest('[data-back]'); if (bk) { backnav.markBack(); tab(bk.dataset.to || bk.dataset.back || 'today'); }
   if (e.target.closest('[data-home]')) tab('today');
-  const tg = e.target.closest('[data-tabgo]'); if (tg) tab(tg.dataset.tabgo);
+  const tg = e.target.closest('[data-tabgo]'); if (tg) { if (tg.classList.contains('back')) backnav.markBack(); tab(tg.dataset.tabgo); }
   const st = e.target.closest('[data-scrollto]'); if (st) document.querySelector(st.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 

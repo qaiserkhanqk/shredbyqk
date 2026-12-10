@@ -11,7 +11,7 @@ const row = (p, id) => p.rows.find(r => r.id === id);
 
 // Nothing yet: a man on the website. Apple Health is shown but can't be connected there, so it isn't counted.
 const empty = P.picture({ profile: { sex: 'male' } }, { now: NOW, platform: null });
-check('new person on the website: 0 of 7 (sleep, bloods, weight, strength, fitness age, skin, hair)', empty.connected === 0 && empty.total === 7, `${empty.connected}/${empty.total}`);
+check('new person on the website: 0 of 6 (sleep, bloods, weight, fitness age, skin, hair; the strength-test row went with the Your checks card)', empty.connected === 0 && empty.total === 6, `${empty.connected}/${empty.total}`);
 check('website: Apple Health is listed as "iPhone app only", not counted', row(empty, 'health').state === 'app' && /iPhone/.test(row(empty, 'health').status));
 check('cycle row hidden for men with tracking off; joints diary hidden until used', !row(empty, 'cycle') && !row(empty, 'joints'));
 check('every "not yet" row answers the cost inline ("Free. About …")', empty.rows.filter(r => r.state === 'off').every(r => /^Free/.test(r.friction) && /minute|second/.test(r.friction)));
@@ -19,7 +19,7 @@ check('the next thing to connect is the first one not yet connected', empty.next
 
 // In the iPhone app: Apple Health counts.
 const ios = P.picture({ profile: { sex: 'male' } }, { now: NOW, platform: 'ios' });
-check('iPhone app: Apple Health counts (0 of 8)', ios.total === 8 && row(ios, 'health').state === 'off' && row(ios, 'health').title === 'Apple Health');
+check('iPhone app: Apple Health counts (0 of 7)', ios.total === 7 && row(ios, 'health').state === 'off' && row(ios, 'health').title === 'Apple Health');
 check('Android app: the row is called Health Connect', P.picture({}, { now: NOW, platform: 'android' }).rows[0].title === 'Health Connect');
 
 // A fuller picture, with some old data.
@@ -35,12 +35,12 @@ const S = {
   joints: { diary: { [dk(NOW - 30 * DAY)]: { pain: 3 } }, flares: [] },
 };
 const p = P.picture(S, { now: NOW, platform: 'ios', cycleOn: true });
-check('fuller picture: the right sources apply (cycle for a woman, joints diary because it was used)', p.total === 10 && !!row(p, 'cycle') && !!row(p, 'joints'), `${p.total}`);
-check('connected = up to date + out of date: 9 of 10', p.connected === 9 && p.upToDate === 6 && p.stale === 3, `${p.connected} ${p.upToDate} ${p.stale}`);
+check('fuller picture: the right sources apply (cycle for a woman, joints diary because it was used)', p.total === 9 && !!row(p, 'cycle') && !!row(p, 'joints'), `${p.total}`);
+check('connected = up to date + out of date: 8 of 9', p.connected === 8 && p.upToDate === 5 && p.stale === 3, `${p.connected} ${p.upToDate} ${p.stale}`);
 check('Apple Health read 2 days ago: connected', row(p, 'health').state === 'on' && /2 days ago/.test(row(p, 'health').status));
 check('sleep from the watch counts even with no morning check-in', row(p, 'sleep').state === 'on');
-check('bloods 400 days old: out of date', row(p, 'bloods').state === 'stale' && /Out of date/.test(row(p, 'bloods').status));
-check('waist alone is not a strength test; push-ups 10 days ago are', row(p, 'strength').state === 'on');
+check('bloods 400 days old: out of date, opens the Bloods screen', row(p, 'bloods').state === 'stale' && row(p, 'bloods').go === 'bloods' && /Out of date/.test(row(p, 'bloods').status));
+check('no strength-test row any more (Your checks card removed); the saved tests stay', !row(p, 'strength') && S.longevity.tests.length === 2);
 check('fitness age 100 days ago: out of date', row(p, 'fitage').state === 'stale');
 check('skin check never done: not yet', row(p, 'skin').state === 'off' && row(p, 'skin').go === 'skincheck');
 check('hair pull test counts as hair data', row(p, 'hair').state === 'on');

@@ -115,7 +115,7 @@ check('empty paste → a hint, no flags', C.checkIngredients('').count === 0 && 
 
 /* ---- Evidence card and sponsored slot ---- */
 const card = EV.evidenceCard({ ...r1.routine[0] });
-check('evidence card shows the level, why and the source', /Strong evidence/.test(card) && /Why you're seeing this/.test(card) && /Hughes/.test(card));
+check('evidence card: one short line, why and source in a "More" fold, no evidence-level label (QK 2026-12-10)', !/Strong evidence|Moderate evidence|Limited evidence/.test(card) && /<details[^>]*>\s*<summary[^>]*>More<\/summary>/.test(card) && /Why:/.test(card) && /Hughes/.test(card));
 const ranked = EV.rank([{ id: 'a', level: 'limited', weight: 9 }, { id: 'b', level: 'strong', weight: 1 }]);
 check('rank: evidence first, relevance second', ranked[0].id === 'b');
 check('sponsored slot is labelled and says it changes nothing; empty without a product', /Sponsored/.test(EV.sponsoredSlot({ brand: 'B', name: 'N' })) && /does not change the evidence/.test(EV.sponsoredSlot({ brand: 'B', name: 'N' })) && EV.sponsoredSlot(null) === '');
@@ -137,7 +137,7 @@ const rows = PT.readingRows(checks, PT.lifestyleDays(S, null, keys));
 const links = PT.patternLinks(rows, K.SIGNS.filter(s => ['breakouts', 'shine'].includes(s.id)));
 const wl = links.find(l => l.factor === 'water' && l.sign === 'breakouts');
 check('pattern: fewer spots on checks after more water is shown as a pattern with checks and days', wl?.clear && /Based on 10 checks over 28 days/.test(wl.basis) && /not proof/.test(wl.basis), JSON.stringify(wl));
-check('pattern: water carries "limited evidence"; training says exercise doesn\'t clean pores and to wash off sweat', wl.level === 'limited' && /no good evidence that training changes how skin looks/i.test(PT.FACTORS.training.note) && /rinsing your face/.test(PT.FACTORS.training.note));
+check('pattern: water keeps level "limited" in the data; training note says it hasn\'t been shown to change skin, rinse off sweat', wl.level === 'limited' && /hasn't been shown to change how skin looks/i.test(PT.FACTORS.training.note) && /Rinse your face/.test(PT.FACTORS.training.note));
 check('pattern: diet links are "moderate evidence" (glycaemic load and dairy)', PT.FACTORS.glycaemic.level === 'moderate' && PT.FACTORS.dairy.level === 'moderate');
 check('pattern: no difference in shine → said plainly', links.find(l => l.factor === 'water' && l.sign === 'shine')?.clear === false);
 check('pattern: under 6 checks → nothing shown', PT.patternLinks(rows.slice(0, 5), K.SIGNS).length === 0);

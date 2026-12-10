@@ -30,24 +30,29 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
     await p.evaluate(k => { const S = JSON.parse(localStorage.getItem(k)); S.profile.sex = 'male'; localStorage.setItem(k, JSON.stringify(S)); }, K);
     await p.goto('https://shred.local/'); await p.waitForTimeout(600);
-    await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300);
+    const bloods = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(300); };
+    await bloods();
 
-    // In a browser there is no reader: it says where reading works.
-    await tap('[data-lgbscan]');
-    check('browser: says PDF reading works in the iPhone app', /app on iPhone/.test(await toastText()), await toastText());
+    // In a browser there is no reader: the button is shown but off, marked "coming soon".
+    check('browser: "Add from report photo" is disabled, "coming soon"', await p.isDisabled('[data-lgbscan]') && /coming soon/i.test(await p.textContent('#bdAdd')));
 
-    // 1. Upload → review with the date from the report.
-    await stub(reportA); await tap('[data-lgbscan]'); await p.waitForTimeout(300);
+    // 1. Upload → review with the date from the report. (The iPhone reader is stubbed; the screen redraws to pick it up.)
+    await stub(reportA); await bloods(); await tap('[data-lgbscan]'); await p.waitForTimeout(300);
     const rev = (await p.textContent('#lgReview').catch(() => '')) || '';
-    check('review: read all 25 pages, many results found', /Read 25 pages/.test(rev) && +(rev.match(/Found (\d+) results/) || [])[1] > 50, rev.slice(0, 160));
-    check('review: sample date filled from "Collected On 12/05/2026" (12 May)', (await p.inputValue('#lgbRDate')) === '2026-05-12' && /Collected On/.test(rev));
+    check('review: read all 25 pages, many results found', /on 25 pages/.test(rev) && +(rev.match(/Found (\d+) on/) || [])[1] > 50, rev.slice(0, 160));
+    check('review: sample date filled from "Collected On 12/05/2026" (12 May)', (await p.inputValue('#lgbRDate')) === '2026-05-12', await p.inputValue('#lgbRDate'));
+    check('review: nothing is ticked until you confirm it, and Save is off', !(await p.$('#lgReview input[data-lgkeep]:checked')) && await p.isDisabled('[data-lgbkeep]'));
+    await tap('#lgReview [data-lgkeep="0"]');
+    check('review: ticking one result turns Save on, "Save 1 confirmed"', !(await p.isDisabled('[data-lgbkeep]')) && /Save 1/.test(await p.textContent('[data-lgbkeep]')), await p.textContent('[data-lgbkeep]'));
+    await tap('[data-lgball]');
     await tap('[data-lgbkeep]');
     let st = await read(), n1 = st.longevity.bloods.length;
     check('saved under the sample date, not today', n1 > 50 && st.longevity.bloods.every(e => new Date(e.at).getMonth() === 4 && new Date(e.at).getDate() === 12), String(n1));
 
     // 2. The same report again is spotted and not doubled.
     await stub(reportA); await tap('[data-lgbscan]'); await p.waitForTimeout(300);
-    check('same report again: "already saved" shown', await p.isVisible('#lgbDup'));
+    await tap('[data-lgball]');
+    check('same report again: "already saved" shown once its results are ticked', await p.isVisible('#lgbDup'));
     await tap('[data-lgbkeep]');
     st = await read();
     check('same report again: nothing doubled', st.longevity.bloods.length === n1 && /Already saved/.test(await toastText()), `${st.longevity.bloods.length} vs ${n1}`);
@@ -55,12 +60,12 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // 3. A second report → changes since last time and a chart.
     await stub(reportB); await tap('[data-lgbscan]'); await p.waitForTimeout(300);
     check('second report: date 12 Nov 2026', (await p.inputValue('#lgbRDate')) === '2026-11-12');
-    await tap('[data-lgbkeep]');
+    await tap('[data-lgball]'); await tap('[data-lgbkeep]');
     st = await read();
     check('second report saved alongside the first', st.longevity.bloods.length === 2 * n1, String(st.longevity.bloods.length));
     const chg = (await p.textContent('#lgChanges').catch(() => '')) || '';
     check('"Changed since your last report" lists ferritin moving into the range', /Changed since your last report/.test(chg) && /Ferritin/.test(chg) && /Was below the range, now within it/.test(chg), chg.slice(0, 200));
-    await tap('[data-lghist=ferritin]');
+    await tap('#bdLatest [data-lghist=ferritin]');
     const circles = await p.$$eval('[data-lgcard=ferritin] svg.bc circle', xs => xs.length).catch(() => 0);
     check('trend chart: two results with the lab range shaded', circles === 2 && await p.isVisible('[data-lgcard=ferritin] svg.bc .bc-band'));
 
