@@ -13,6 +13,7 @@ import { loadSpike, dayKey } from './load.js';
 import { addDays } from './health.js';
 import { targets, maintenance } from './nutrition.js';
 import { e1rm } from './bests.js';
+import { RULES } from './bloods-rules.js';
 
 const DAY = 864e5;
 export const BASE_DAYS = 28;
@@ -32,6 +33,39 @@ export async function readBloods(S) {
 export async function readCycle(S) {
   const f = fnOf('getCycleSignals'); if (!f) return null;
   try { const c = await f(S); return c && typeof c === 'object' ? c : null; } catch { return null; }
+}
+/* ---------- Translators: the Bloods page and the cycle screen speak slightly differently from the brain ---------- */
+const HORMONE_BAND = { within: 'optimal', outside: 'out' };
+/**
+ * Bloods page rows (js/bloodsplan.js getBloodsSignals) → the brain's shape: { id, label, band, dir, trend, date, doctorFlag, stale }.
+ * band  hormone results say within/outside; markers with no reference range ('none') are dropped.
+ * dir   the page calls it `side` (low/high).
+ * doctorFlag  out of range on a side the Bloods page only sends to a doctor (bloods-rules doctorOnly), or urgent.
+ * stale its retest is due, so the brain doesn't plan around an old number.
+ */
+export function bloodsForBrain(rows, sex) {
+  return (Array.isArray(rows) ? rows : []).map(r => {
+    const band = HORMONE_BAND[r?.band] || r?.band;
+    if (!r?.id || !['optimal', 'borderline', 'out', 'urgent'].includes(band)) return null;
+    const rule = RULES.find(x => x.markers.includes(r.id) && (!x.men || sex === 'male'));
+    const doctorFlag = band === 'urgent' || (band === 'out' && !!r.side && (rule?.doctorOnly || []).includes(r.side));
+    return { id: r.id, label: r.name || r.id, band, dir: r.side || null, trend: r.trend || null, date: r.date || null, doctorFlag, stale: !!r.retestDue };
+  }).filter(Boolean);
+}
+const OV_EVIDENCE = { strong: 'high', medium: 'moderate', weak: 'weak', none: 'none' };
+/**
+ * Cycle screen (js/hormones-ui.js getCycleSignals) → the brain's shape: { status, phase, evidence, ovulationEvidence, lhUnreliable, starts, nextStart }.
+ * phase     a word the rules know: 'menstrual' (a period logged today) or 'luteal' (the cautious after-ovulation
+ *           estimate from wrist temperature); anything else, or paused, is null: the brain never guesses a phase.
+ * evidence  how sure the phase is: a logged period is 'observed'; the estimate takes the ovulation evidence (strong → high).
+ */
+export function cycleForBrain(c) {
+  if (!c || typeof c !== 'object' || !c.status) return null;
+  const ph = c.paused ? null : c.phase, ovulationEvidence = c.evidence ?? null;
+  const phase = ph?.status === 'observed' ? 'menstrual' : ph?.status === 'estimate' ? 'luteal' : null;
+  const evidence = phase === 'menstrual' ? 'observed' : phase === 'luteal' ? (OV_EVIDENCE[ovulationEvidence] || 'weak') : null;
+  return { status: c.status, label: c.label || null, paused: !!c.paused, phase, phaseLabel: ph?.label || null, evidence, ovulationEvidence,
+    lhUnreliable: !!c.lhUnreliable, irregularFlag: c.status === 'irregular', starts: [...(c.starts || [])].sort(), nextStart: c.nextStart || null, lastPeriod: c.lastPeriod || null };
 }
 export function normBloods(b) {
   if (!b) return {};

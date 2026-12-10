@@ -135,11 +135,13 @@ import * as scenes from './sportscenes.js';
 import * as sigMod from './signature.js';
 import * as liftFix from './liftfix.js';
 import * as dayBrainUI from './brain-today-ui.js';
+import { setProviders as setBrainProviders, bloodsForBrain, cycleForBrain } from './brain-signals.js';
+import { getBloodsSignals as bloodsSignalsOf } from './bloodsplan.js';
 import { reportReminders } from './brain-report.js'; // the daily brain: one decision a day from every signal (js/brain-today.js)
 import * as wlUI from './weaklinks-ui.js'; // weak links: noticed patterns → corrective exercises in the plan
 import * as bpUI from './bloodsplan-ui.js'; // blood results → plan changes (js/bloodsplan.js), same loop as the weak links
 import { initBloodsSignup } from './bloods-signup.js'; // optional bloods step at sign-up
-import { initHormones } from './hormones-ui.js'; // hormone results, home test strips and her own patterns (Bloods page)
+import { initHormones, getCycleSignals as hormonesCycleSignals } from './hormones-ui.js'; // hormone results, home test strips and her own patterns (Bloods page)
 import * as runMod from './running.js';
 import * as lockMod from './lock.js';
 import * as heavier from './heavier.js';
@@ -749,6 +751,8 @@ function wlCtx() {
 wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
 initHormones({ S: () => S, persist: () => persist(), toast: t => toast(t) });
 bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => ({ ...wlCtx(), rehabProgramme: /rehab/i.test(activeProgram()?.id || '') }), onChange: () => { try { renderToday(); } catch {} }, go: id => tab(id), toast: t => toast(t), notifyOff: () => notifyLevel(S) === 'off' });
+// The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
+setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S), S.profile?.sex), getCycleSignals: async () => cycleForBrain(await hormonesCycleSignals()) });
 dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => null, onChange: () => { try { renderToday(); } catch {} } });
 // Easy cardio closes every gym workout, by goal: fat loss 20 min, recomposition 15, muscle building 10 (QK,
 // 2026-12-02). Not for athlete, rehab or running plans, and not when the day already has cardio in it.

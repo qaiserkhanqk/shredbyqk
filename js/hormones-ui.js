@@ -160,7 +160,7 @@ export function statusCardHTML(st, { starts = [], today: t = today(), setup = nu
  * getCycleSignals(): read-only, for other modules (the "brain" that combines bloods, cycle, sleep, HRV, mood and
  * training). Null when cycle tracking is off or she hasn't agreed to it. Never a hormone level, never a cause.
  * @returns { status, label, paused, phase: { status, label } | null, evidence: 'strong'|'medium'|'weak'|'none'|null,
- *   lhUnreliable: boolean, lastPeriod: date | null }
+ *   lhUnreliable: boolean, lastPeriod: date | null, starts: [date], nextStart: date | null (the cycle screen's own estimate) }
  */
 export async function getCycleSignals() {
   if (!H) return null;
@@ -169,7 +169,7 @@ export async function getCycleSignals() {
   const h = store(), st = inp.status, S = H.S();
   const ev = st.show.ovulationConfirm && !st.paused ? EV.evidenceByCycle({ starts: inp.starts, strips: HM.allStrips(h, inp.lh), temps: h.temps || [], labs: progLabs(S), status: st.status, lhReliable: !h.lhUnreliable, today: today() }).at(-1) : null;
   return { status: st.status, label: st.label, paused: !!st.paused, phase: inp.phase || null, evidence: ev ? ev.level : null,
-    lhUnreliable: !!h.lhUnreliable, lastPeriod: inp.starts.at(-1) || null };
+    lhUnreliable: !!h.lhUnreliable, lastPeriod: inp.starts.at(-1) || null, starts: [...inp.starts], nextStart: inp.nextStart || null };
 }
 export const phasePaused = () => !!H && HM.phasePaused(H.S().hormones, today());
 

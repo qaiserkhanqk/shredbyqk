@@ -156,7 +156,8 @@ export async function hormoneInputs() {
     return { starts: (s.periods || []).map(p => p.start).filter(Boolean).sort(),
       lh: lhOn(s) ? Object.fromEntries(days.filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {},
       symptoms: { pain: on('pain', v => ['moderate', 'severe'].includes(v)), mood: on('mood', v => ['low', 'anxious', 'irritable'].includes(v)), cravings: on('cravings', v => v === 'strong') },
-      training: Object.fromEntries(days.filter(([, d]) => d.training).map(([k, d]) => [k, { easier: 1, usual: 0, harder: -1 }[d.training] ?? 0])), status, setup: s.setup || null, phase: status.show.phaseCards ? ph : null };
+      training: Object.fromEntries(days.filter(([, d]) => d.training).map(([k, d]) => [k, { easier: 1, usual: 0, harder: -1 }[d.training] ?? 0])), status, setup: s.setup || null, phase: status.show.phaseCards ? ph : null,
+      nextStart: (() => { try { const e = estimateNext(s, localToday()); return e.singleDate || e.rangeStart || null; } catch { return null; } })() }; // same estimate the cycle page shows
   } catch { return null; }
 }
 export async function periodStartsForHair() {
