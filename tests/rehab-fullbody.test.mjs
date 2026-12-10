@@ -22,10 +22,10 @@ const crit = c => c.phases.flatMap(p => p.criteria);
 
 // ---------------- 1. Every programme is well formed ----------------
 section('Content', () => {
-  const LEVELS = ['emergency', 'urgent', 'soon', 'assess'], TYPES = ['pain', 'psfs', 'since', 'test', 'lsi', 'kneeTest', 'strength', 'count', 'trend', 'selfCheck', 'clinician'];
+  const LEVELS = ['emergency', 'urgent', 'soon', 'assess'], TYPES = ['pain', 'psfs', 'since', 'test', 'lsi', 'kneeTest', 'strength', 'count', 'trend', 'selfCheck', 'clinician', 'sessions'];
   const ids = CONDITIONS.map(c => c.id);
   check('condition ids are unique', new Set(ids).size === ids.length);
-  check(`${CONDITIONS.length} programmes: 57 to choose from, plus the retired combined OA programme kept for old plans`, CONDITIONS.length === 57 && !!COND.oa && COND.oa.legacy && !ids.includes('oa') && Object.keys(COND).length === 58);
+  check(`${CONDITIONS.length} programmes: 60 to choose from (57 + OA class, RA, axSpA 2026-12-10), plus the retired combined OA programme kept for old plans`, CONDITIONS.length === 60 && !!COND.oa && COND.oa.legacy && !ids.includes('oa') && Object.keys(COND).length === 61);
   check('13 body areas, each with at least one named programme', AREAS.length === 13 && AREAS.every(a => CONDITIONS.some(c => c.area === a && !c.general)), AREAS.filter(a => !CONDITIONS.some(c => c.area === a && !c.general)).join());
   check('new areas present: Upper back, Wrist & hand, Pelvis, General', ['Upper back', 'Wrist & hand', 'Pelvis', 'General'].every(a => AREAS.includes(a)));
   const all = Object.values(COND);

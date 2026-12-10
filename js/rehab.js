@@ -19,6 +19,7 @@
 // physiotherapist before release, and user-facing wording goes through compliance review (decision D-013).
 
 import { recordOutcome, outcomeSummary, trendWords } from './outcomes.js';
+import { RHEUM_CONDITIONS, CLASS_LEVEL_DOSE } from './rheum.js';
 import { strengthSummary, saneTrend, agreement, realChange, errorBand, gapVerdict, STRENGTH_TESTS, DYNAMOMETER_GROUPS, GROC, AGREEMENT_MIN_PAIRS } from './assess.js';
 
 // ---------------- Safety screening ----------------
@@ -994,6 +995,13 @@ for (const c of CONDITIONS) c.about = [c.about, c.preStart, c.safetyNet, c.refer
 
 // Kept so programmes started before the 2026-11-29 split still open. Not offered for new programmes:
 // hip and knee osteoarthritis are now 'hipOA' and 'kneeOA'.
+// Joint-condition programmes (js/rheum.js, 2026-12-10): the OA class, rheumatoid arthritis and axial
+// spondyloarthritis. They are ordinary conditions here; rheum.js names the red-flag sets they need.
+const FLAG_SETS = { knee: R.knee, hipNoDvt: R.hip.filter(f => f !== DVT), oaAge: [OA_AGE], wrist: R.wrist,
+  // Axial spondyloarthritis is already diagnosed, so the "worth a check for inflammatory back pain" question is left out.
+  spineEmergency: R.spine.filter(f => f.level !== 'assess') };
+CONDITIONS.push(...RHEUM_CONDITIONS.map(c => ({ ...c, flags: [...(c.flags || []), ...(c.flagSets || []).flatMap(k => FLAG_SETS[k])] })));
+
 const LEGACY = [
   { id: 'oa', name: 'Hip or knee osteoarthritis', area: 'Knee', flags: [...R.knee, ...R.hip.filter(f => f !== DVT)], painLimit: 4, tests: ['chairStand30', 'kneeFlexion'], legacy: true, replacedBy: ['kneeOA', 'hipOA'],
     about: 'Joint changes that are very common with age. Pain doesn\'t always mean more damage. Guidelines recommend strengthening and staying active first.',
@@ -1315,6 +1323,9 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
       const ok = recent.length >= 3 && !noMorning && recent.every(r => r.during <= max && r.nextMorning <= Math.max(max, 1));
       add({ label: max === 0 ? 'Pain-free during exercise (last 3 session days)' : `Pain ${max}/10 or less during exercise (last 3 session days)`, met: ok,
         detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing` : recent.map(r => r.during).join(', ') });
+    } else if (c.type === 'sessions') {
+      const st = classState(cond, plan);
+      add({ label: c.label, met: !!st && st.done >= c.min, detail: `${st ? st.done : 0} of ${c.min} so far` });
     } else if (c.type === 'since') {
       const from = plan.surgeryAt ?? plan.injuryAt ?? null, months = from != null ? (now - from) / (30.44 * DAY) : null;
       add({ label: c.label, met: months != null && months >= c.months, detail: months == null ? 'add your surgery or injury date' : `${Math.floor(months)} months so far` });
@@ -1700,13 +1711,39 @@ export const pathwayFor = (condId, { postOp } = {}) => (COND[condId]?.noSurgeryC
  * plan.vertebralFracture and plan.graft ('hamstring' | 'patellar' | 'quadriceps') are set by the start questions;
  * plan.nordicAllowed is set once the surgeon or physio allows Nordic curls.
  */
-export function phaseExercises(cond, phaseIdx, plan = {}) {
+export function phaseExercises(cond, phaseIdx, plan = {}, { flare = false } = {}) {
+  // Flare day (rheum.js flareOn): the phase's lighter version, when it has one.
+  if (flare && cond.phases[phaseIdx].flare) return cond.phases[phaseIdx].flare.map(([id, d]) => [id, d]);
+  // Class programmes: this session's circuit at the level the pain rule has reached.
+  const cls = classState(cond, plan);
+  if (cls) return cls.current.circuit.map(id => [id, CLASS_LEVEL_DOSE[cls.level]]);
   const limit = plan.restrictions?.fields?.flexionLimitDeg;
   const bends = ['heelSlide', 'legPress', 'gobletSquat', 'stepUp', 'sitToStand', 'bikeEasy', 'squat', 'lunge'];
   return cond.phases[phaseIdx].exercises
     .filter(([id]) => !(plan.vertebralFracture && id === 'heelDropImpact'))
     .filter(([id]) => !(plan.graft === 'hamstring' && id === 'nordic' && cond.id === 'acl' && !plan.nordicAllowed))
     .map(([id, d]) => (limit && bends.includes(id) ? [id, `${d} (bend the knee no further than ${limit}°)`] : [id, d]));
+}
+
+/**
+ * Where a class programme (cond.classSessions, e.g. the OA class) has got to. One session = one calendar day with a
+ * check-in since the programme started (checkinDays, so tapping check-in twice in a day counts once).
+ * Level 1–3 sets the circuit dose. It follows the pain rule after each session [J, physio sign-off]:
+ *   green WITH a next-morning answer → up one level; red → down one level; amber, or no morning answer yet → same.
+ * Returns null for programmes that are not classes.
+ */
+export function classState(cond, plan = {}) {
+  const list = cond?.classSessions; if (!list?.length) return null;
+  const total = list.length, limit = Math.min(cond.painLimit, plan.painLimit ?? Infinity);
+  const days = checkinDays(plan.checkins || [], plan.startedAt || 0).slice(0, total);
+  let level = 1, light = null;
+  for (const d of days) {
+    light = painLight({ ...d, usualMorning: plan.usualMorning ?? null }, limit).light;
+    if (light === 'red') level = Math.max(1, level - 1);
+    else if (light === 'green' && d.nextMorning != null) level = Math.min(3, level + 1);
+  }
+  const done = days.length, session = Math.min(done + 1, total);
+  return { done, total, session, finished: done >= total, level, light, current: list[session - 1] };
 }
 
 // ---------------- Shareable report ----------------

@@ -113,6 +113,9 @@ Grouping is by file name, so a few files sit in a nearby group. Total: 261 files
 | `js/rehab-remind.js` | 78 | Rehab reminders (comparison doc 2026-12-06, Part 1 gap #7). Adherence is what the digital-rehab trials won on (Sword's back-pain trial: 16% vs 34% dropout), so the app reminds on session days, the next morning (the morning check d |
 | `js/rehab-share.js` | 75 | Sharing a rehab programme with the physio, and exporting it (comparison doc 2026-12-06, Part 1 gaps #6 and #3). Consent first: nothing about a rehab programme leaves the phone until the patient turns sharing on, and the consent is |
 | `js/rehab.js` | 1799 | Shred Rehab: evidence-informed rehabilitation exercise SUPPORT. Not diagnosis, not treatment, no clinician involved unless one uses clinician mode. Don't call it a clinic, care plan or treatment: see the 2026-11-27 compliance revi |
+| `js/rheum.js` | 133 | Joint-condition programmes (2026-12-10): a 6-week, 12-session knee and hip osteoarthritis class (education topic plus circuit, pain-guided level), rheumatoid arthritis and axial spondyloarthritis programmes with flare-day versions, "talk to your doctor or physio before starting if…" cards, and the flare-flag getter. Added to CONDITIONS by rehab.js. See docs/rheum-programmes.md. |
+| `js/walking.js` | 129 | Brisk walking plan: brisk minutes (about 100 steps a minute) in 10-minute spells from Apple Health step samples or a manual timer, and the weekly target. Pure; tests/walking.test.mjs. |
+| `js/programmes-ui.js` | 102 | Screens for the OA class card, flare-day switch, safety card and walking plan. Lazy-loaded by app.js (progMod). |
 | `js/safety.js` | 39 | One place for the crisis and emergency numbers the app shows when someone may be unsafe or very unwell. Before 2026-12-06 Mind said "998 in the UAE", the Sukoon support sheet said "998 ambulance, 999 police" and the chat said "UAE |
 
 ## Nutrition and food (66 files, 16,679 lines)
