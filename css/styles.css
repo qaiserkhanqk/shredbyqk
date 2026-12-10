@@ -2310,3 +2310,14 @@ body::before { background: transparent; }
 .sk-ztable thead th { font-weight: 600; color: var(--text-2); }
 .sk-ztable td.l2 { color: var(--warn); }
 .sk-ztable td.l3 { color: var(--bad); }
+
+/* ARKit live 3D tracking (js/arlive.js): the camera picture is a native view BEHIND the page, at the viewport's place.
+   The page turns see-through there; a wide shadow of the viewport keeps everything around it dark. */
+html.ar-live, html.ar-live body { background: transparent !important; }
+html.ar-live body::before { background: transparent; }
+html.ar-live body > :not(#live) { visibility: hidden !important; }
+html.ar-live #live { background: transparent; }
+html.ar-live #viewport { background: transparent; box-shadow: 0 0 0 200vmax var(--night); }
+html.ar-live #viewport.flash-good { box-shadow: inset 0 0 0 6px var(--good), 0 0 0 200vmax var(--night); }
+html.ar-live #viewport.flash-bad { box-shadow: inset 0 0 0 6px var(--bad), 0 0 0 200vmax var(--night); }
+html.ar-live #viewport video { display: none; }

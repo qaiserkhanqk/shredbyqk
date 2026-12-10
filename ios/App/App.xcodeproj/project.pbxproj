@@ -25,6 +25,7 @@
 		A1C0DE0000000000000000B7 /* TextScanPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000A7 /* TextScanPlugin.swift */; };
 		A1C0DE0000000000000000B9 /* Body3DPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000A9 /* Body3DPlugin.swift */; };
 		B2E570000000000000000002 /* RestActivityPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E570000000000000000001 /* RestActivityPlugin.swift */; };
+		A7B0D1E000000000000000B1 /* ARBodyLivePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B0D1E000000000000000A1 /* ARBodyLivePlugin.swift */; };
 		B2E570000000000000000004 /* RestTimerAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E570000000000000000003 /* RestTimerAttributes.swift */; };
 		B2E570000000000000000005 /* RestTimerAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E570000000000000000003 /* RestTimerAttributes.swift */; };
 		B2E570000000000000000007 /* RestTimerLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E570000000000000000006 /* RestTimerLiveActivity.swift */; };
@@ -77,6 +78,7 @@
 		A1C0DE0000000000000000A7 /* TextScanPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextScanPlugin.swift; sourceTree = "<group>"; };
 		A1C0DE0000000000000000A9 /* Body3DPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Body3DPlugin.swift; sourceTree = "<group>"; };
 		B2E570000000000000000001 /* RestActivityPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestActivityPlugin.swift; sourceTree = "<group>"; };
+		A7B0D1E000000000000000A1 /* ARBodyLivePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARBodyLivePlugin.swift; sourceTree = "<group>"; };
 		B2E570000000000000000003 /* RestTimerAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestTimerAttributes.swift; sourceTree = "<group>"; };
 		B2E570000000000000000006 /* RestTimerLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestTimerLiveActivity.swift; sourceTree = "<group>"; };
 		B2E570000000000000000008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -136,6 +138,7 @@
 				A1C0DE0000000000000000A2 /* PulseCameraPlugin.swift */,
 				A1C0DE0000000000000000A3 /* MainViewController.swift */,
 				B2E570000000000000000001 /* RestActivityPlugin.swift */,
+				A7B0D1E000000000000000A1 /* ARBodyLivePlugin.swift */,
 				B2E570000000000000000003 /* RestTimerAttributes.swift */,
 				A1C0DE0000000000000000C1 /* App.entitlements */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -280,6 +283,7 @@
 				A1C0DE0000000000000000B2 /* PulseCameraPlugin.swift in Sources */,
 				A1C0DE0000000000000000B3 /* MainViewController.swift in Sources */,
 				B2E570000000000000000002 /* RestActivityPlugin.swift in Sources */,
+				A7B0D1E000000000000000B1 /* ARBodyLivePlugin.swift in Sources */,
 				B2E570000000000000000004 /* RestTimerAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

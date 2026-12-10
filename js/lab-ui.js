@@ -8,6 +8,7 @@ import { col } from './theme.js';
 import { offerServer3D } from './server3d-ui.js';
 import { server3dReady } from './server3d.js';
 import * as fz from './fuse3d.js';
+import { pickTracker } from './arlive.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -35,7 +36,8 @@ export function initLab(c) {
     analyse: (views, opts = {}) => { sideFile = opts.sideFile || null; return show(views, opts); },
     current: () => cur && { t: cur.inst?.t, series: cur.inst?.series, engine: cur.inst?.engine, fused: !!cur.fused },
   };
-  b3.body3dAvailable().then(a => { apple = a; if (a.available) addRecordButton(); });
+  // The shared tracker table (js/tracker-table.js) decides; "Use standard tracking" in Settings turns Apple 3D off here too.
+  b3.body3dAvailable().then(a => { apple = a; if (pickTracker({ screen: 'lab3d', support: { supported: a.available }, prefs: ctx.S?.prefs }).tracker === 'arkit') addRecordButton(); });
   $('#labSquad').onchange = () => { const a = squad.find(x => x.id === $('#labSquad').value); if (a) { $('#labName').value = a.name; if (a.height_cm) $('#labHeight').value = a.height_cm; } };
 }
 
