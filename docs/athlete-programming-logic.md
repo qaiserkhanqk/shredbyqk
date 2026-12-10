@@ -288,3 +288,36 @@ Positions: Open; Pro; Doubles / relay. Numbers below are the range across positi
 3. Conditioning doses (rounds, work-to-rest) are [J]. Adjust per sport if your experience differs.
 4. Hang high pull and jump shrug loads: the guide says start light (about 30–45% of the hang clean for the jump shrug). Do you want percentages shown?
 5. Running and HYROX: a professional extra easy run was added. Confirm.
+
+## 9. Domain training, 10 Dec 2026
+
+`tools/domaintrain/training.mjs` runs 1,000 synthetic profiles (`makeProfiles` in `tools/sim100/personas.mjs`: 160 under 18,
+714 with a time cap, 25% with a sore area, nine equipment set-ups) through the same pipeline as Today's workout
+(`pickProgram` → `frequency.adapt` → `personal.startItems` → `personal.personalDay` → `reprange.fitItem` →
+`youth.youthItems` → `pairUp`/`fitTo`). It also runs 720 progression cases, 21 light-week cases, every athlete
+sport × role × phase (200) and 3,780 hybrid weeks. Test: `tests/domaintrain-training.test.mjs`.
+
+**Checks:** equipment, sore areas, sets per muscle per session (≤ 12) and per week (≤ 30; ≤ 20 for people new to lifting,
+except a specialisation programme's focus muscle) [J], 4+ weekly sets for chest, back and quads on muscle goals [J], time
+cap (+5 min), the main lift never dropped, goal fit (a heavy ≤6-rep lift on strength goals when a barbell is there; 80%+
+of sets in 4–30 reps on muscle goals), under-18 limits, progression steps, light-week timing, library tags and swaps.
+Sources: Schoenfeld 2017 (doi:10.1080/02640414.2016.1210197) and Pelland 2024 (SportRxiv, weekly sets dose–response) for
+volume; Schoenfeld 2017 (doi:10.1519/JSC.0000000000002200) for loads across 6–30 reps; Faigenbaum 2009 NSCA youth position
+statement (doi:10.1519/JSC.0b013e31819df407) and Lloyd 2014 consensus (doi:10.1136/bjsports-2013-092952) for under 18s.
+
+**Found and fixed (1,089 findings → 49, all in two known limits):**
+
+| Finding | Before | After | Fix |
+|---|---|---|---|
+| Sore-area moves needing a band given to people without one | 521 | 0 | `personalDay` picks the area's moves this set-up allows, with no-equipment fallbacks (`PAIN[area].alt`) |
+| Heavy barbell slot swapped for dumbbells kept 3–5 reps (e.g. a 3-rep goblet squat) | 310 | 0 | 6–10 reps after such a swap [J] |
+| Under-18 loaded sets of 1–5 reps | 191 | 0 | `js/youth.js`: 6–8 reps [J] |
+| Under-18 weight jumps over 10% (20 → 25 kg squat) | 40 | 0 | `nextFor({ youth })`: micro plates, else same weight + 1 rep [J] |
+| Programme exercises with no home swap (curls with bands only, presses with no equipment, Olympic lifts with no barbell, HYROX stations) | 67 | 0 | 7 exercises added (pike push-up, band curl, towel curl, dumbbell hang power clean, snatch, push press, farmers carry); nearest-kind fallback: Olympic → plyometric, HYROX → cardio/plyometric/gym [J] |
+| Time cap dropped real lifts or emptied a day (sore-area moves counted as the two "main lifts") | 42 | 0 | `fitTo` protects the first two real exercises and the sore-area moves; then sore-area moves to 1 set, main lifts to 2 [J] |
+| Gym day over a 30–45 min cap | 14 | 0 | same |
+
+**Known, not fixed:** runs and HYROX sessions over a short cap (28: a long run has no sets to cut; the app shows the
+length), and muscle goals with no equipment or bands only (21: the home programmes give chest or back 2–3 sets a week; a
+bodyweight hypertrophy programme would fix it). No violations in progression, light weeks, the athlete builder
+(per-muscle sets, after leaving out drills and sprints) or the hybrid week's own rules.

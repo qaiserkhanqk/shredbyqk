@@ -1114,17 +1114,21 @@ export function estimateProduct(p, opts = {}) {
 
 // Search: desi dish models first (they handle oil and portions), then INDB recipes, then ingredients.
 const norm = s => String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const INDEX = [
+// Built on the first search, not at start-up: normalising ~3,000 names took about 20 ms of start-up on a laptop
+// (about 80 ms on a mid-range phone) for a screen most opens never reach (domain training, 10 Dec 2026).
+let INDEX_ = null;
+const buildIndex = () => [
   ...DISHES.map(d => ({ ref: { t: 'dish', id: d.id }, name: d.name, alias: d.alias, hay: norm(d.name + ' ' + d.alias), rank: 0 })),
   ...INDB.map(r => ({ ref: { t: 'indb', id: r[0] }, name: r[1], hay: norm(r[1]), rank: 1, fried: !!r[9] })),
   ...Object.entries(ING).map(([id, r]) => ({ ref: { t: 'ing', id }, name: r[0], hay: norm(r[0] + ' ' + id), rank: 2 })),
 ];
+const index = () => (INDEX_ ||= buildIndex());
 // Every typed word must be in the name or its aliases; then ranked by how the NAME matches (js/foodrank.js): the
 // food typed first ("apple" → Apple, not apple pie), desi models before recipes within a tier.
 export function search(q, limit = 30) {
   const words = norm(q).split(' ').filter(Boolean);
   if (!words.length) return [];
-  const hits = INDEX.filter(e => words.every(w => e.hay.includes(w))).map(e => ({ ...e, kind: e.ref.t, key: `${e.ref.t}:${e.ref.id}` }));
+  const hits = index().filter(e => words.every(w => e.hay.includes(w))).map(e => ({ ...e, kind: e.ref.t, key: `${e.ref.t}:${e.ref.id}` }));
   return rankHits(q, hits).slice(0, limit);
 }
 
@@ -1189,7 +1193,8 @@ export function deficitHeld(p = {}, now = Date.now()) {
   const a = +p.age, w = +p.weightKg, hM = +p.heightCm / 100;
   if (a && a < 18) return 'under18';
   if (w && hM && w / (hM * hM) < 18.5) return 'underweight';
-  if ((p.healthFlags || []).includes('pregnant') || p.pregnant === true) return 'pregnant';
+  // Breastfeeding shares the pregnancy reason and text: no cut (domaintrain, 10 Dec 2026; it was missed before).
+  if ((p.healthFlags || []).some(f => f === 'pregnant' || f === 'breastfeeding') || p.pregnant === true || p.breastfeeding === true) return 'pregnant';
   if (+p.dietBreak?.until > now) return 'break';
   return null;
 }

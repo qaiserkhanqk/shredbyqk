@@ -794,7 +794,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // New training types: filters, a HYROX stopwatch and running intervals.
   await p.goto('https://shred.local/'); await go('train');
   await p.click('[data-muscle="HYROX"]');
-  check('library: HYROX filter lists the run and 8 stations', /^9 exercises/.test(await p.textContent('#exCount')), await p.textContent('#exCount'));
+  check('library: HYROX filter lists the run, 8 stations and the dumbbell farmers carry', /^10 exercises/.test(await p.textContent('#exCount')), await p.textContent('#exCount'));
   await tap('[data-train=hyroxSki]');
   check('HYROX station: stopwatch coaching', /QK times you/.test(await p.textContent('#setupTitle')));
   await p.click('#startGuided'); await p.waitForTimeout(14000); await p.click('#endLive'); await p.waitForTimeout(400);
@@ -915,8 +915,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   const eqOk = await p.evaluate(async () => { const { LIB } = await import('/js/library.js'); return [...document.querySelectorAll('#todayList [data-train]')].every(b => !['Barbell', 'Machine', 'Cable', 'EZ bar'].includes(LIB[b.dataset.train].equipment)); });
   check('my gym: dumbbells + bench → nothing needing a barbell, machine or cable today; QK says what it swapped', eqOk && /your equipment/.test(await p.textContent('#swapNote')), await p.textContent('#todayList'));
   await go('progress'); await tap('[data-painarea=shoulder]'); await go('today'); await p.waitForTimeout(200);
-  const shOk = await p.evaluate(async () => { const { LIB } = await import('/js/library.js'); const ids = [...document.querySelectorAll('#todayList [data-train]')].map(b => b.dataset.train); return ids[0] === 'bandER' && ids[1] === 'bandPullApart' && !ids.some(id => ['press', 'dip'].includes(LIB[id].pattern)); });
-  check('pain: shoulder → two rehab moves first, no overhead pressing or dips', shOk, await p.textContent('#todayList'));
+  const shOk = await p.evaluate(async () => { const { LIB } = await import('/js/library.js'); const ids = [...document.querySelectorAll('#todayList [data-train]')].map(b => b.dataset.train); return ['isoER', 'wallSlide', 'scapSetting'].includes(ids[0]) && ['isoER', 'wallSlide', 'scapSetting'].includes(ids[1]) && !ids.some(id => ['press', 'dip'].includes(LIB[id].pattern)); });
+  check('pain: shoulder → two rehab moves first (no band in this set-up, so no band moves), no overhead pressing or dips', shOk, await p.textContent('#todayList'));
   // Check-in: clear today's morning answer, then Start workout asks the one readiness question (the same Great / OK /
   // Rough as Home, optimise pass 2026-12-10) and lightens a rough day.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.readiness = []; delete S.checkin; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });

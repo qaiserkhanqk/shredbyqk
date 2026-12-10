@@ -22,11 +22,18 @@ export function mealFor(t = Date.now(), ramadan = false) {
   if (ramadan) return h < 9 ? 'Sehri' : h < 21 ? 'Iftar' : 'Late';
   return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Snack' : 'Dinner';
 }
-const HOUR = { Breakfast: 8, Lunch: 13, Snack: 17, Dinner: 20, Sehri: 4, Iftar: 18, Late: 22 };
+// Iftar was 18:00, which is before sunset for much of Ramadan in Karachi, Lahore, Quetta and the Gulf (Maghrib ~18:00-18:55
+// in Jan-Mar), so a back-logged Iftar was stamped inside the fast. 19:00 and 03:30 sit outside fasting hours in every city
+// the app lists for Ramadans through 2030 (domaintrain, 10 Dec 2026). With `fast` ({ suhoorEnds, iftar } in local decimal
+// hours, from js/prayer.js fasting()) the meal is put just after sunset / just before Fajr instead.
+const HOUR = { Breakfast: 8, Lunch: 13, Snack: 17, Dinner: 20, Sehri: 3.5, Iftar: 19, Late: 22 };
 /** A time for "I'm logging this meal for that day": now if it's today and the slot is now, else the slot's usual hour. */
-export function timeFor(meal, daysAgo = 0, now = Date.now(), ramadan = false) {
+export function timeFor(meal, daysAgo = 0, now = Date.now(), ramadan = false, fast = null) {
   if (!daysAgo && mealFor(now, ramadan) === meal) return now;
-  const d = new Date(now - daysAgo * DAY); d.setHours(HOUR[meal] ?? 12, 0, 0, 0);
+  let h = HOUR[meal] ?? 12;
+  if (fast && meal === 'Iftar' && Number.isFinite(fast.iftar)) h = fast.iftar + 0.25;
+  if (fast && meal === 'Sehri' && Number.isFinite(fast.suhoorEnds)) h = fast.suhoorEnds - 0.5;
+  const d = new Date(now - daysAgo * DAY); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0);
   // Logging a later meal of today in advance makes no sense: keep it today but not in the future.
   return Math.min(d.getTime(), now);
 }

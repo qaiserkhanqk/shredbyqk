@@ -13,6 +13,12 @@
 // Works on any script: the normaliser keeps letters and digits of every language (Urdu, Hindi, Arabic).
 
 export const norm = s => String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// Memo for the ranking (domain training, 10 Dec 2026): a one-letter search ranks ~3,000 names, and normalising and
+// splitting each name every time took about 30 ms on a laptop (over 100 ms on a mid-range phone). Food names repeat
+// from search to search, so their parts are kept; the memo is cleared if it grows past MEMO_MAX (menus, barcodes).
+const MEMO_MAX = 20000, memo = new Map();
+const cached = (k, f) => { let v = memo.get(k); if (v === undefined) { if (memo.size > MEMO_MAX) memo.clear(); v = f(); memo.set(k, v); } return v; };
+const normC = s => cached('n\u0000' + s, () => norm(s));
 
 // Words that describe how a plain food comes, not what it is: "Plain boiled rice" is rice, "Boiled egg" is egg.
 const PLAIN = new Set(['plain', 'boiled', 'steamed', 'cooked', 'raw', 'fresh', 'whole', 'ripe']);
@@ -20,7 +26,8 @@ const DRINK = /\b(juice|shake|milkshake|smoothie|tea|latte|coffee|cappuccino|fra
 const strip = words => { const w = words.filter(x => !PLAIN.has(x)); return w.length ? w : words; };
 
 /** The name's main part and its side names: "Apple (seb)" → main "apple", side ["seb"]; "Roti / chapati" → two mains. */
-function namesOf(name) {
+function namesOf(name) { return cached('m\u0000' + name, () => namesOfRaw(name)); }
+function namesOfRaw(name) {
   const side = [...String(name).matchAll(/\(([^)]*)\)/g)].flatMap(m => m[1].split(/[\/,]/));
   let main = String(name).replace(/\([^)]*\)/g, ' ').split(',')[0].split('/');
   // "Banana / mango shake" is a banana shake or a mango shake: the last part's extra words go with each.
@@ -56,7 +63,7 @@ export function matchTier(query, name, alias = '') {
   for (const q of forms) {
     for (const v of main) best = better(tierIn(v, q), best);
     // A side name is never the name itself: at best "the whole first word", and after the foods named that way.
-    for (const v of [...side, norm(alias)].filter(Boolean)) {
+    for (const v of [...side, normC(alias)].filter(Boolean)) {
       const t = tierIn(v, q);
       if (t && t.tier <= 3) best = better({ tier: Math.max(2, t.tier), sub: t.sub + 1.5 }, best);
     }
@@ -64,7 +71,7 @@ export function matchTier(query, name, alias = '') {
   // Several words typed, not side by side in the name ("chicken boneless" for "Boneless chicken"): every word is
   // still a whole word of the name.
   if (!best && qw.length > 1) {
-    const all = ' ' + [norm(name), norm(alias)].join(' ') + ' ';
+    const all = ' ' + [normC(name), normC(alias)].join(' ') + ' ';
     if (qw.every(w => all.includes(' ' + w + ' '))) best = { tier: 3, sub: 0.5 };
     else if (qw.every(w => all.includes(w))) best = { tier: 4, sub: 0 };
   }
@@ -105,7 +112,7 @@ export function rankHits(query, hits = [], uses = {}) {
   const scored = hits.map((h, i) => {
     let m = matchTier(query, h.name, h.alias);
     if (!m.tier) m = { tier: 4, sub: 2, words: m.words }; // found by the place's name or the recipe's ingredients
-    const drink = DRINK.test(norm(h.name)) && !DRINK.test(q) ? 2 : 0;
+    const drink = cached('d\u0000' + h.name, () => DRINK.test(norm(h.name))) && !DRINK.test(q) ? 2 : 0;
     const mine = h.kind === 'saved' ? 2 : uses[h.key] ? Math.min(3, 1.2 * Math.log2(1 + uses[h.key])) : 0;
     return { ...h, tier: m.tier, rank: m.sub + m.words + drink + kindCost(h.kind, m.tier) - mine, i };
   });

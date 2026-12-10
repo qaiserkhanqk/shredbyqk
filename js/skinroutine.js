@@ -92,6 +92,9 @@ export function buildRoutine(a = {}, ctx = {}) {
   if (minor) left.push('Retinoids and strong acids are left out for under-18s unless a doctor advises them.');
   if (rx.includes('tablets')) notes.push('You take tablets for your skin: your prescriber\'s plan comes first. This routine keeps to gentle basics; check anything new with them.');
   else if (rx.length) notes.push('You use a prescription product: use it exactly as your prescriber told you. No other retinoids, acids or benzoyl peroxide are added here.');
+  // [J] Domain training, 10 Dec 2026: a prescribed retinoid and pregnancy, trying or breastfeeding. NICE NG198 and AAD:
+  // topical retinoids are not for use in pregnancy or when planning one; the prescriber decides what replaces it.
+  if (preg && rx.includes('retinoid')) notes.push('You said you are pregnant, trying to get pregnant or breastfeeding and you use a prescribed retinoid: stop it and ask your prescriber or pharmacist what to use instead.');
 
   const am = [], pm = [];
   const G = id => GUIDE[id];
@@ -106,6 +109,7 @@ export function buildRoutine(a = {}, ctx = {}) {
   if ((want('oil') || want('pores') || want('redness') || want('pigment') || want('breakouts') || adj.has('redness') || (adj.has('tzoneOil') && preg)) && amTreat.length < 2) amTreat.push('niacinamide');
   if (want('breakouts') && (preg || minor || sensitive) && !rx.length && !amTreat.includes('azelaic') && amTreat.length < 2) amTreat.push('azelaic');
   if (rx.length) { const i = amTreat.indexOf('azelaic'); if (i >= 0) amTreat.splice(i, 1); const j = amTreat.indexOf('vitc'); if (j >= 0) amTreat.splice(j, 1); }
+  amTreat.sort((x, y) => THICKNESS[x] - THICKNESS[y]); // thinnest to thickest [J] (domain training, 10 Dec 2026)
   for (const id of amTreat) am.push({ id, slot: 'treat', title: G(id).name, short: G(id).short, line: G(id).line, guide: id, freq: id === 'vitc' && sensitive ? { per: 4, text: 'every other morning' } : { per: 7, text: 'every morning' },
     area: id === 'niacinamide' && (adj.has('tzoneOil') || zf.tzoneOil) && tzoneOnly ? 'T-zone' : null });
   am.push(moisturiser(type, sensitive, want('dullness') || type === 'dry', 'am', adj.has('tzoneOil') || tzoneOnly));
@@ -114,12 +118,12 @@ export function buildRoutine(a = {}, ctx = {}) {
   // Evening: cleanse, the scheduled actives, moisturise.
   pm.push(cleanser(type, sensitive, 'pm'));
   let retinoid = null, acid = null;
-  if (rx.includes('retinoid') || rx.includes('cream')) pm.push({ id: 'rx', slot: 'treat', title: 'Your prescription cream or gel', short: 'Prescription', line: 'As your prescriber told you, on the nights they said.', freq: { per: 7, text: 'as prescribed' } });
+  if (rx.includes('retinoid') || rx.includes('cream')) pm.push({ id: 'rx', slot: 'treat', title: 'Your prescription cream or gel', short: 'Prescription', line: preg && rx.includes('retinoid') ? 'Ask your prescriber before using it again: prescribed retinoids are not for pregnancy, trying to get pregnant or breastfeeding.' : 'As your prescriber told you, on the nights they said.', freq: { per: 7, text: 'as prescribed' } });
   if (!noRetinoid && (want('lines') || want('breakouts') || want('pores') || want('pigment') || want('dullness'))) {
     const base = sensitive || type === 'dry' ? 2 : 3;
     const n = retinoidNights(base, ctx.retinoidStart, ctx.irritatedAt, now, adj.has('redness') ? -1 : 0, sensitive ? 4 : 7);
     retinoid = { id: 'retinoid', slot: 'treat', title: want('breakouts') ? 'Retinoid: adapalene 0.1% gel (or retinol)' : 'Retinoid: low-strength retinol (or retinal)', short: G('retinoid').short, line: G('retinoid').line, guide: 'retinoid',
-      freq: { per: n, text: n >= 7 ? 'every night' : `${n} nights a week${ctx.retinoidStart ? '' : ' to start'}` } };
+      freq: { per: n, text: n >= 7 ? 'every night' : `${n} night${n === 1 ? '' : 's'} a week${ctx.retinoidStart ? '' : ' to start'}` } };
     pm.push(retinoid);
   }
   // Exfoliating acid: BHA for oil, pores and breakouts; AHA for dullness and pigmentation. One per evening.
@@ -132,7 +136,7 @@ export function buildRoutine(a = {}, ctx = {}) {
     if (n > 0) {
       const id = bhaWanted ? 'bha' : 'aha';
       acid = { id, slot: 'treat', title: bhaWanted ? 'Salicylic acid (BHA) toner or serum' : (sensitive ? 'Lactic or mandelic acid (gentle AHA)' : 'Glycolic or lactic acid (AHA)'), short: G(id).short, line: G(id).line, guide: id,
-        freq: { per: n, text: `${n} evening${n > 1 ? 's' : ''} a week, not on retinoid nights` }, area: bhaWanted && (adj.has('tzoneOil') || tzoneOnly) ? 'T-zone' : null };
+        freq: { per: n, text: `${n} evening${n > 1 ? 's' : ''} a week${retinoid ? ', not on retinoid nights' : ''}` }, ...(retinoid ? {} : { line: G(id).lineAlone || G(id).line }), area: bhaWanted && (adj.has('tzoneOil') || tzoneOnly) ? 'T-zone' : null };
       pm.push(acid);
     } else if (retinoid) notes.push('Your retinoid now uses most evenings, so the exfoliating acid is left out: the two together are too much.');
   }
@@ -148,6 +152,8 @@ export function buildRoutine(a = {}, ctx = {}) {
   return { am, pm, nights: { retinoid: retinoid?.freq.per || 0, acid: acid?.freq.per || 0 }, week, notes, left, concerns, zones: zf, guide };
 }
 
+// Treatment steps go on thinnest first: watery acids and vitamin C, then serums, then creams and gels.
+const THICKNESS = { vitc: 1, aha: 1, bha: 1, niacinamide: 2, azelaic: 3 };
 function cleanser(type, sensitive, part) {
   const kind = sensitive || type === 'dry' ? 'Gentle cream or non-foaming cleanser' : type === 'oily' || type === 'combination' ? 'Gentle gel or foaming cleanser' : 'Gentle cleanser';
   return { id: 'cleanse', slot: 'cleanse', title: kind, short: 'Cleanse', freq: { per: 7, text: part === 'am' ? 'every morning (a rinse with water is enough for dry skin)' : 'every evening' },

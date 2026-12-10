@@ -47,11 +47,12 @@ The type answer is saved as the app's one skin type (`beauty/profile.js chooseSk
 | R13 | Pigmentation when pregnant, sensitive or after the pigmentation adjustment: azelaic acid in the morning | aadAcne2024, chien2016, harvardMelasma |
 | R14 | Breakouts when pregnant, under 18 or sensitive: azelaic acid in the morning | aadAcne2024, chien2016 |
 | R15 | Oil, pores, redness, pigmentation or breakouts: niacinamide in the morning (max 2 morning treat steps) | bissett2005, draelos2006 |
-| R16 | Pregnant, trying or breastfeeding: no retinoids (said in one line); no leave-on salicylic acid (rinse-off wash suggested); check new products with a doctor or pharmacist | nice198, aadRetinoid, chien2016 |
+| R16 | Pregnant, trying or breastfeeding: no retinoids (said in one line); no leave-on salicylic acid (rinse-off wash suggested); check new products with a doctor or pharmacist. A prescribed retinoid gets "stop it and ask your prescriber" instead of "as prescribed" [J] | nice198, aadRetinoid, chien2016 |
 | R17 | Under 18: no retinoids, no AHA; "check with a parent or carer" | yaleKids |
 | R18 | Prescription cream/gel: shown as its own evening step "as your prescriber told you"; no other retinoid, acid, BPO, vitamin C or azelaic acid added | aadAcne2024 |
 | R19 | Skin tablets: gentle basics only; "your prescriber's plan comes first" | aadAcne2024 |
 | R20 | Sensitive: one new product at a time, patch-test a few days | aadSensitive |
+| R22 | Treatment steps in each half-day are ordered thinnest to thickest (vitamin C and acids, then niacinamide, then azelaic acid and creams) [J] | aadRetinoid, aadMoist |
 | R21 | Products are suggested by ingredient and type, never by brand (brand slot later; sponsored stays off, `beauty/evidence.js SPONSORED_ON = false`) | — |
 
 ## 4. Weak-link loop (like the gym weak-link feature)
@@ -91,6 +92,7 @@ sources in each entry's `src`.
 | `vitcNiacinamide` | vitamin C + niacinamide | fine | bissett2005, alniaimi2017 |
 | `pregRetinoid` | pregnant/trying/breastfeeding + retinoid | stop, ask your doctor | nice198, aadRetinoid, chien2016 |
 | `pregHq` | pregnant + hydroquinone | check with your doctor | chien2016, harvardMelasma |
+| `pregBha` | pregnant/breastfeeding + salicylic acid | wash-off or 2% or less on small areas; no peels; check [J] | chien2016, mayoPregAcne |
 | `hq` | hydroquinone | prescription in many countries; as a doctor told you | harvardMelasma |
 | `rxTablets` | skin tablets + retinoid/acid/BPO | check with your prescriber | aadAcne2024 |
 | `minorRetinoid` | under 18 + retinoid (not prescribed) | only with a doctor's advice | yaleKids |

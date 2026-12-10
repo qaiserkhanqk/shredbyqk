@@ -112,3 +112,36 @@ export function makePersonas(n = 100, seed = SEED) {
 
 /** The personas tests/sim100.test.mjs runs by default (the first 20 scenarios). */
 export const SUBSET = SCENARIOS.slice(0, 20).map(s => s[0]);
+
+/* ---- Domain training (tools/domaintrain/): 1,000+ profiles for the rule engines ----
+ * Built on makePersonas (same seed, same sex/age/goal/level/weight/body-fat traits), with the extra fields the training
+ * and nutrition engines read: height, programme goal, days and minutes, equipment, sore areas, diet (halal, vegetarian,
+ * allergies), Ramadan and pregnancy. The first 100 are the sim100 personas themselves; the rest are seeded "general"
+ * people. Every 8th profile is under 18 so the youth rules get real coverage. */
+const PROG_GOALS = ['lose', 'recomp', 'muscle', 'powerbuild', 'strength', 'powerlifting', 'mass', 'physique', 'athlete', 'power', 'hyrox', 'hybrid', 'glutes', 'olympic', 'jump', 'core', 'home', 'homeDb', 'homeBand'];
+const EQUIP_SETS = [[], [], [], ['dumbbells', 'bench'], ['none'], ['bands'], ['dumbbells', 'kettlebell', 'bands', 'pullup'], ['machines', 'cable', 'dumbbells', 'bench', 'cardio'], ['barbell', 'dumbbells', 'bench', 'pullup']];
+const PAIN_AREAS = ['shoulder', 'knee', 'back', 'elbow', 'wrist', 'hip'];
+const ALLERGIES = ['nuts', 'dairy', 'egg', 'gluten', 'fish', 'shellfish', 'soy'];
+export function makeProfiles(n = 1000, seed = SEED) {
+  const base = makePersonas(Math.max(100, n), seed), r = rng(seed + 7);
+  const pick = xs => xs[Math.floor(r() * xs.length)], between = (a, b) => a + Math.floor(r() * (b - a + 1));
+  return base.slice(0, n).map((p, i) => {
+    const age = i >= 100 && i % 8 === 0 ? between(13, 17) : p.age;
+    const heightCm = p.sex === 'male' ? between(158, 195) : between(147, 180);
+    const experience = { beginner: r() < 0.6 ? 'new' : 'some', intermediate: 'some', advanced: 'lots' }[p.level];
+    const progGoal = r() < 0.25 ? ({ lose: 'lose', muscle: 'muscle', athlete: 'athlete', longevity: 'core' }[p.goal] || pick(PROG_GOALS)) : pick(PROG_GOALS);
+    const pain = r() < 0.25 ? [pick(PAIN_AREAS), ...(r() < 0.25 ? [pick(PAIN_AREAS)] : [])] : [];
+    const veg = r() < 0.12, allergies = r() < 0.15 ? [pick(ALLERGIES), ...(r() < 0.2 ? [pick(ALLERGIES)] : [])] : [];
+    return {
+      ...p, age, heightCm, experience, progGoal, trainDays: Math.min(6, Math.max(2, p.trainDays + between(-1, 1))),
+      minutes: pick([null, null, 30, 45, 60, 75, 90]), equip: pick(EQUIP_SETS), pain: [...new Set(pain)],
+      dietGoal: pick([undefined, undefined, 'lose', 'maintain', 'gain']), job: pick(['desk', 'feet', 'physical', undefined]),
+      dietStyle: pick(['balanced', 'protein', 'lowcarb', 'lowfat']), pace: pick([undefined, 'relaxed', 'steady', 'faster']),
+      halal: r() < 0.92, veg, allergies: [...new Set(allergies)], ramadan: p.ramadan || r() < 0.08,
+      pregnant: p.pregnant || (p.sex === 'female' && age >= 20 && age <= 42 && r() < 0.04),
+      breastfeeding: p.sex === 'female' && age >= 20 && age <= 42 && r() < 0.03,
+      weightKg: age < 18 ? Math.min(p.weightKg, between(40, 80)) : p.weightKg,
+      unit: r() < 0.15 ? 'lb' : 'kg',
+    };
+  });
+}

@@ -200,10 +200,13 @@ function training(S, today, out, now) {
 
 /** Today's check-in extras, saved on the mood entry (js/brain-checkin.js): { cramps, irritability, cravings, breakouts, ill }. */
 export const extrasOn = (S, key) => (S.moodLog || []).find(e => e.day === key)?.x || null;
-/** Low mood for most of the last 14 days: at least 10 days logged and 80% of them on the two lowest faces. */
+/** Low mood for most of the last 14 days: at least 7 days logged and 80% of them on the two lowest faces. [J] 7 days, was
+ *  10 (domaintrain, 2026-12-10): PHQ-2 asks about "more than half the days" of two weeks, and someone who logs every other
+ *  day and is low each time must still get the card. */
+export const MOOD_LOW_MIN_DAYS = 7, SHIFT_SPREAD_MIN = 180;
 export function moodLowFortnight(log, now = Date.now()) {
   const from = dayKey(now - 13 * DAY), xs = (log || []).filter(e => e.day >= from && e.day <= dayKey(now) && e.mood >= 1);
-  return xs.length >= 10 && xs.filter(e => e.mood <= 2).length / xs.length >= 0.8 ? { days: xs.length, low: xs.filter(e => e.mood <= 2).length } : null;
+  return xs.length >= MOOD_LOW_MIN_DAYS && xs.filter(e => e.mood <= 2).length / xs.length >= 0.8 ? { days: xs.length, low: xs.filter(e => e.mood <= 2).length } : null;
 }
 function mind(S, today, out, now) {
   const e = (S.moodLog || []).find(x => x.day === today);
@@ -350,13 +353,18 @@ export function gather(S, opts = {}) {
   const hrMeds = !!(health.betaBlockers || health.bpMeds);
   if (hrMeds) for (const k of ['hrv', 'rhr']) if (out[k]) { delete out[k]; ignored.push({ key: k, why: 'not used: you take medicine that changes heart rate' }); }
   // Sources switched off in Settings → What the brain uses.
-  for (const key of Object.keys(out)) { const src = sourceOf(key) || (key === 'sleep' && out.sleep.source !== 'your check-in' ? 'health' : null); if (src && prefs.off?.[src]) delete out[key]; }
+  // Support for low mood is never switched off [J] (domaintrain, 2026-12-10): turning check-ins off as a brain source stops
+  // them changing the plan, not the "talk to someone" card after two low weeks.
+  for (const key of Object.keys(out)) { if (key === 'moodLow14') continue; const src = sourceOf(key) || (key === 'sleep' && out.sleep.source !== 'your check-in' ? 'health' : null); if (src && prefs.off?.[src]) delete out[key]; }
   for (const [src, v] of Object.entries(prefs.off || {})) if (v) ignored.push({ source: src, why: `${SOURCES[src]?.label || src}: switched off by you` });
   const ctx = {
     female: p.sex === 'female', minor: p.ageBand === 'under18' || (+p.age > 0 && +p.age < 18), goal: p.goal || null,
     cycleOn: !!C && !prefs.off?.cycle, natural: C?.status === 'natural' && !prefs.off?.cycle, pregnant: C?.status === 'pregnant' || p.pregnant === true || !!health.pregnant || (p.healthFlags || []).some(f => /pregnan/i.test(f)),
     weightGoal: /lose|recomp|gain|weight/i.test(p.goal || ''), hrMeds, meds: Object.keys(MEDS).filter(k => health[k]),
     ramadanSuggest: rd && !fasting && !prefs.ramadanNo ? rd : null,
+    // Shift work [J]: said so in the profile, or a wake time that varies by 3+ hours (SD) over 14 nights, which is a
+    // rota rather than a habit (domaintrain, 2026-12-10). Turns off clock-time caffeine and fixed-wake advice.
+    shift: p.shiftWork === true || (out.wakeSpread?.value ?? 0) >= SHIFT_SPREAD_MIN,
   };
   if (ctx.pregnant) out.pregnant = { key: 'pregnant', area: 'safety', label: 'Pregnancy', value: true, at: today, source: 'your profile', say: 'pregnancy mode is on', private: true };
   return { day: today, signals: out, ctx, ignored };

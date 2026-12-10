@@ -387,7 +387,7 @@ export function simulate(p, opts = {}) {
     if (p.hair === 'shedding') recall.hairPersistent = (fired['hair.persistent'] || 0) > 0;
     if (p.lowMood && p.lowMood[1] - p.lowMood[0] >= 14) check(mood14Seen, p.end, 'mind.low-mood-14-missed', 'high', '3 weeks of low mood logged, no support card');
   } finally { Date.now = realNow; }
-  return { p, V, fired, seen, stats, recall };
+  return { p, V, fired, seen, stats, recall, ...(opts.keepState ? { S } : {}) };
 
   /* ---------------- Supplements (weekly, and on upload days) ---------------- */
   function suppChecks(k, now, rows, cycleStatus) {
