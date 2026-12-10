@@ -3,6 +3,7 @@
 import { getVideoLandmarker } from './pose.js';
 import { SKELETON } from './angles.js';
 import * as lab from './lab3d.js';
+import * as b3 from './body3d.js';
 import { col } from './theme.js';
 
 const $ = s => document.querySelector(s);
@@ -11,6 +12,7 @@ let ctx; // { S, persist, toast, say, cloud: () => Cloud|null }
 let squad = []; // coach's athletes, when signed in as a coach
 let cur = null; // { rec, rep, meta }
 let view = { yaw: -35, i: 0, playing: false, raf: 0 };
+let apple = { available: false, lidar: false }; // Apple 3D pose (iPhone app, iOS 17+): first choice when present
 
 export function initLab(c) {
   ctx = c;
@@ -26,6 +28,7 @@ export function initLab(c) {
   cv.onpointermove = e => { if (drag == null) return; view.yaw += (e.clientX - drag) * 0.5; drag = e.clientX; draw(); };
   cv.onpointerup = () => { drag = null; };
   window.__qkLab = { analyse: (views, opts) => show(views, opts) }; // test hook: landmark frames straight in
+  b3.body3dAvailable().then(a => { apple = a; if (a.available) addRecordButton(); });
   $('#labSquad').onchange = () => { const a = squad.find(x => x.id === $('#labSquad').value); if (a) { $('#labName').value = a.name; if (a.height_cm) $('#labHeight').value = a.height_cm; } };
 }
 
@@ -123,7 +126,20 @@ async function clapOf(file) {
 const NAMES = { sideR: 'Right-side video', sideL: 'Left-side video', front: 'Front video', back: 'Back video' };
 async function run() {
   const slots = [...document.querySelectorAll('.lab-cams input[type=file]')].filter(i => i.files[0]).map(i => ({ pos: i.dataset.pos, file: i.files[0] }));
-  if (!slots.some(s => /^side/.test(s.pos)) || !slots.some(s => s.pos === 'front' || s.pos === 'back')) return ctx.toast('Add at least one side-on video and one front or back video.');
+  const sideSlot = slots.find(s => /^side/.test(s.pos));
+  let appleNote = '';
+  // First choice on an iPhone with iOS 17+: Apple 3D pose on the side-on video (one camera is enough).
+  if (apple.available && sideSlot && sideSlot.file.size <= b3.MAX_NATIVE_BYTES) {
+    $('#labGo').disabled = true;
+    try {
+      const id = await b3.sendFile(sideSlot.file, f => status(`Preparing the video for Apple 3D pose: ${Math.round(f * 100)}%`));
+      const done = await runApple(id);
+      if (done) { $('#labGo').disabled = false; return; }
+      appleNote = 'Apple 3D pose couldn\'t follow the body in this video, so the 2D camera method was used. ';
+    } catch (e) { console.warn('Apple 3D pose', e); appleNote = 'Apple 3D pose didn\'t work on this video, so the 2D camera method was used. '; }
+    $('#labGo').disabled = false;
+  }
+  if (!sideSlot || !slots.some(s => s.pos === 'front' || s.pos === 'back')) { status(''); return ctx.toast(`${appleNote}${apple.available ? 'Add a side-on video.' : 'Add at least one side-on video and one front or back video.'}${appleNote ? ' The 2D method needs a front or back video too.' : ''}`); }
   // Side camera first: it sets the scale and the clock the others are lined up to.
   slots.sort((a, b) => (/^side/.test(b.pos) ? 1 : 0) - (/^side/.test(a.pos) ? 1 : 0));
   $('#labGo').disabled = true; status('Loading the precise pose model…');
@@ -133,12 +149,48 @@ async function run() {
   status(`Lining the ${views.length} videos up…`);
   const claps = [];
   for (const s of slots) claps.push(await clapOf(s.file)); // one at a time: two decoded sound tracks at once can run a phone out of memory
-  await show(views, { claps });
+  await show(views, { claps, note: appleNote });
   $('#labGo').disabled = false;
 }
 
+/* ---------- Apple 3D pose (one camera) ---------- */
+/** Analyse a clip already on the native side. Returns false when Apple's pose couldn't follow the body. */
+async function runApple(id) {
+  status('Apple 3D pose: reading the video…');
+  const raw = await b3.analyseClip(id, { onProgress: e => status(`Apple 3D pose: ${Math.min(100, Math.round((e.done / Math.max(1, e.of)) * 100))}%`) });
+  const heightM = (parseFloat($('#labHeight').value) || ctx.S.profile?.heightCm || 175) / 100;
+  const out = b3.process(raw, { heightM });
+  if (!out.ok) return false;
+  await showApple(out, heightM);
+  return true;
+}
+function addRecordButton() {
+  if ($('#labRec3d')) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'ghost'; b.id = 'labRec3d';
+  b.textContent = apple.lidar ? 'Record with Apple 3D (LiDAR)' : 'Record with Apple 3D';
+  $('#labGo').insertAdjacentElement('beforebegin', b);
+  const p = document.createElement('p'); p.className = 'muted small'; p.id = 'labAppleNote'; p.style.margin = '0';
+  p.textContent = 'This iPhone can use Apple 3D pose: one side-on video is enough. Rotations need the two-camera method.';
+  $('#labStatus').insertAdjacentElement('beforebegin', p);
+  b.onclick = async () => {
+    b.disabled = true;
+    try {
+      const r = await b3.nativeBody3D().record({ maxSeconds: 10 });
+      if (!(await runApple(r.id))) { status(''); ctx.toast('Apple 3D pose couldn\'t follow the body. Film side-on with the whole body in view.'); }
+    } catch (e) { status(''); if (!/cancel/i.test(String(e?.message || e))) ctx.toast(`Couldn't record: ${e?.message || e}`); }
+    b.disabled = false;
+  };
+}
+async function showApple(out, heightM) {
+  const preset = $('#labPreset').value;
+  const rep = lab.report(out.rec, { preset, bowlArm: $('#labArm').value, series: out.series, keys: b3.SINGLE_CAMERA_KEYS });
+  const meta = { athlete: $('#labName').value.trim() || 'Athlete', preset, heightCm: Math.round(heightM * 100), cameras: 1, athleteId: $('#labSquad').value || null, engine: b3.ENGINE.apple };
+  return present(out.rec, rep, meta, `${out.rec.info.duration.toFixed(1)} s analysed at ${out.rec.info.hz} frames a second. ${b3.engineLine(out)}`, out.angles);
+}
+
 /** Sync, reconstruct, report and draw. views: [{ pos, frames, w, h }] (first = side camera). */
-async function show(views, { claps = null } = {}) {
+async function show(views, { claps = null, note = '' } = {}) {
   const S = ctx.S, preset = $('#labPreset').value, heightM = (parseFloat($('#labHeight').value) || S.profile?.heightCm || 175) / 100;
   const sy = lab.syncAll(views, { claps: claps && claps.every(c => c != null) ? claps : null });
   const lagTxt = sy.lags.slice(1).map((l, i) => `${NAMES[views[i + 1].pos].replace(' video', '')} ${l >= 0 ? '+' : ''}${l.toFixed(2)} s`).join(', ');
@@ -146,16 +198,22 @@ async function show(views, { claps = null } = {}) {
   const rec = lab.reconstructMulti(views.map((v, i) => ({ ...v, lag: sy.lags[i] })), { heightM });
   const rep = lab.report(rec, { preset, bowlArm: $('#labArm').value });
   const athleteId = $('#labSquad').value || null;
-  const meta = { athlete: $('#labName').value.trim() || 'Athlete', preset, heightCm: Math.round(heightM * 100), cameras: views.length, athleteId };
-  cur = { rec, rep, meta };
+  const meta = { athlete: $('#labName').value.trim() || 'Athlete', preset, heightCm: Math.round(heightM * 100), cameras: views.length, athleteId, engine: b3.ENGINE.camera2d };
+  return present(rec, rep, meta, `${note}${views.length} cameras. ${how} · ${rec.info.duration.toFixed(1)} s analysed in 3D at ${rec.info.hz} frames a second. Engine: ${b3.ENGINE.camera2d}.`);
+}
+
+/** Save, report and draw. conf: per-measurement confidence (Apple 3D pose only). */
+async function present(rec, rep, meta, syncText, conf = null) {
+  const S = ctx.S, athleteId = meta.athleteId;
+  cur = { rec, rep, meta, conf };
   const sum = lab.summary(rep, meta);
   (S.lab ||= []).push(sum); if (S.lab.length > 60) S.lab.splice(0, S.lab.length - 60); ctx.persist();
   let saved = '';
   if (athleteId) { try { await ctx.cloud().saveLabTest(athleteId, sum); saved = ' Saved to the squad dashboard.'; } catch (e) { saved = ` Not saved to the squad (${e.message}); kept on this phone.`; } }
-  status(''); $('#labResult').hidden = false; $('#labSync').textContent = `${views.length} cameras. ${how} · ${rec.info.duration.toFixed(1)} s analysed in 3D at ${rec.info.hz} frames a second.${saved}`;
+  status(''); $('#labResult').hidden = false; $('#labSync').textContent = `${syncText}${saved}`;
   const f = v => (v == null || !Number.isFinite(v) ? '–' : `${Math.round(v)}°`);
   $('#labTable').innerHTML = `<div class="lab-row head"><span>Measurement</span><span>Min</span><span>Max</span><span>${esc(rep.key?.label || 'Range')}</span></div>` +
-    rep.rows.map(r => `<div class="lab-row"><span>${esc(r.name)}</span><span>${f(r.min)}</span><span>${f(r.max)}</span><span><b>${rep.key ? f(r.at) : f(r.range)}</b></span></div>`).join('');
+    rep.rows.map(r => `<div class="lab-row"><span>${esc(r.name)}${conf?.[r.key] ? `<br><span class="muted small">${conf[r.key].estimate ? 'rough estimate, ' : ''}${esc(b3.CONFIDENCE_WORDS[conf[r.key].level])}</span>` : ''}</span><span>${f(r.min)}</span><span>${f(r.max)}</span><span><b>${rep.key ? f(r.at) : f(r.range)}</b></span></div>`).join('');
   $('#labFlags').innerHTML = rep.flags.length ? rep.flags.map(x => `<p class="fa-note low" style="margin:0">${esc(x)}</p>`).join('') : '<p class="fa-note great" style="margin:0">Nothing stands out. Left and right match within 10°.</p>';
   $('#labTitle').textContent = `${meta.athlete} · ${rep.preset}`;
   $('#labScrub').max = rec.frames.length - 1; view.i = rep.key?.i ?? 0; $('#labScrub').value = view.i; draw(); drawHistory();
@@ -178,7 +236,8 @@ function draw() {
   for (const [a, b] of SKELETON) { const left = [11, 13, 15, 23, 25, 27, 29, 31].includes(a); g.strokeStyle = left ? col('accent') : col('info'); g.beginPath(); g.moveTo(Q[a].u, Q[a].v); g.lineTo(Q[b].u, Q[b].v); g.stroke(); }
   g.fillStyle = col('text'); for (let i = 11; i < 33; i++) { g.beginPath(); g.arc(Q[i].u, Q[i].v, g.lineWidth * 0.8, 0, 7); g.fill(); }
   const m = cur.rep.series[view.i];
-  $('#labNow').textContent = `${fr.t.toFixed(2)} s · knees ${Math.round(m.kneeL)}° / ${Math.round(m.kneeR)}° · trunk ${Math.round(m.trunkLean)}° · separation ${Math.round(m.separation)}°`;
+  const a = v => (Number.isFinite(v) ? `${Math.round(v)}°` : '–');
+  $('#labNow').textContent = `${fr.t.toFixed(2)} s · knees about ${a(m.kneeL)} / ${a(m.kneeR)} · trunk about ${a(m.trunkLean)}${Number.isFinite(m.separation) ? ` · separation about ${a(m.separation)}` : ''}`;
 }
 function loop() { if (!view.playing || !cur) return; view.i = (view.i + 1) % cur.rec.frames.length; $('#labScrub').value = view.i; draw(); view.raf = setTimeout(() => requestAnimationFrame(loop), 1000 / 30); }
 
