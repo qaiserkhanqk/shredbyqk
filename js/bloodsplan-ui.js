@@ -68,6 +68,9 @@ export const holding = () => !!H && BP.holdActive(H.S().bloodPlan);
 
 /* ---------- Cards ---------- */
 const keyText = (w, k) => w.changes[k] ? BP.changeText(w.changes[k]) : null;
+// A long list shows its first few changes; the rest open under "Show all" (clean pass, 2026-12-11).
+const foldList = (items, show = 3) => items.length <= show ? `<ul class="bp-list">${items.join('')}</ul>`
+  : `<ul class="bp-list">${items.slice(0, show).join('')}</ul><details class="more-list"><summary>Show all ${items.length}</summary><ul class="bp-list">${items.slice(show).join('')}</ul></details>`;
 function changeLi(c, undo = true) {
   return `<li class="bp-change" data-bpkey="${esc(c.key)}"><span class="small"><b>${esc(BP.changeText(c))}</b></span>
     <span class="muted small bp-why">Why: ${esc(c.why)}</span>${undo ? ` <button type="button" class="linkbtn" style="margin-left:6px" data-bp="undo" data-key="${esc(c.key)}" aria-label="Undo: ${esc(c.text)}">Undo</button>` : ''}</li>`;
@@ -90,7 +93,7 @@ export function cardHTML(w, card) {
   return `<div class="card stack bp-card" data-bpcard="${esc(card.id)}" style="gap:6px"><span class="eyebrow">From your blood results</span>
     <b>${esc(head)}</b>${hold}
     ${urgent || doctor ? `<ul class="bp-list">${urgent}${doctor}</ul>` : ''}
-    ${n ? `<ul class="bp-list">${added.map(c => changeLi(c)).join('')}</ul>` : ''}
+    ${n ? foldList(added.map(c => changeLi(c))) : ''}
     ${removed ? `<ul class="bp-list">${removed}</ul>` : ''}
     ${n ? '<p class="muted small" style="margin:0">Patterns to plan around, not a diagnosis.</p>' : ''}
     <div class="btn-row">${H?.S().cloud?.coach ? '<button type="button" class="ghost" data-bpcoach="blood">Message your coach</button>' : ''}<button class="cta" type="button" data-bp="ok" data-card="${esc(card.id)}">OK</button></div></div>`;
@@ -123,7 +126,7 @@ export function bloodsHTML() {
   const tips = BP.foodBias(S).tips;
   return `<div class="card stack" id="bpPlan"><b>Your plan changes from bloods</b>
     ${card ? cardHTML(w, card) : ''}
-    ${ch.length ? `<ul class="bp-list">${ch.map(c => changeLi(c)).join('')}</ul>` : '<p class="muted small" style="margin:0" id="bpNone">No changes from your bloods right now.</p>'}
+    ${ch.length ? (card ? `<details class="more-list"><summary>All ${ch.length} changes</summary><ul class="bp-list">${ch.map(c => changeLi(c)).join('')}</ul></details>` : foldList(ch.map(c => changeLi(c)))) : '<p class="muted small" style="margin:0" id="bpNone">No changes from your bloods right now.</p>'}
     ${tips.length ? `<p class="muted small" style="margin:0">${esc(tips.join(' '))}</p>` : ''}
     ${BP.holdActive(w) ? '<p class="small" style="margin:0">No increase in your training this week, until you\'ve seen your doctor.</p>' : ''}</div>
     ${suppsHTML()}`;
