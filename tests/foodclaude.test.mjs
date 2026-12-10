@@ -125,6 +125,22 @@ const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? nu
   const sure = parse('do roti aur chicken karahi'), unsure = parse('do roti aur zzkadhi qqpakora wala salan');
   check('matcher sure → no cloud call', !C.needsCloud(sure));
   check('matcher unsure or found nothing → cloud', C.needsCloud(unsure) && C.needsCloud({ items: [], unknown: ['x'] }));
+  // Voice: the matcher's own verdict (voiceFoodInfo().sure) decides, not the confidence number.
+  const one = { items: [{ ref: { t: 'dish', id: 'roti' }, said: 'roti' }], unknown: [], confidence: 0.3 };
+  check('voice sure:false → cloud even when every word was placed', C.needsCloud({ ...one, confidence: 1 }, undefined, false));
+  check('voice sure:true and every word placed → no cloud, whatever the confidence number', !C.needsCloud(one, undefined, true));
+  check('voice sure:true but a food it does not know ("anda kari") → cloud', C.needsCloud({ ...one, unknown: ['anda kari'] }, undefined, true));
+  check('voice sure:true but nothing found → cloud', C.needsCloud({ items: [], unknown: [] }, undefined, true));
+  const V = await import('../js/voicefood.js');
+  check('voiceFoodInfo gives a sure flag the app passes on', typeof V.voiceFoodInfo('2 roti aur dal').sure === 'boolean');
+  {
+    let asked = 0; const fetchFn = async () => { asked++; return { ok: true, json: async () => ({ items: [] }) }; };
+    const lsMem = { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); } };
+    const base = { transcript: 'roti', local: one, search: () => [], lookup: () => null, ls: lsMem, ask: () => true, adult: true, online: true, endpoint: 'https://x/food-voice-parse', fetchFn };
+    await C.voiceFallback({ ...base, sure: true }); const afterSure = asked;
+    await C.voiceFallback({ ...base, sure: false });
+    check('voiceFallback: sure → no server call; unsure → one call', afterSure === 0 && asked === 1, `sure ${afterSure}, total ${asked}`);
+  }
   check('matcher\'s own confidence is used when given', C.matcherConfidence({ items: [1], unknown: [], confidence: 0.3 }) === 0.3);
   const sl = C.shortlistFor(parse('paneer paratha aur xyz'), N.search);
   check('shortlist: the matcher\'s finds first, as "t:id" keys', sl.length > 0 && sl.every(k => /^(dish|indb|ing):/.test(k)));

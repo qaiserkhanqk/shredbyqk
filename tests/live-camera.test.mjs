@@ -245,8 +245,9 @@ function runSet(key, gen, view, { reps = 5, opts, settle = 30, hold = 15, down =
 // ---------- G. Shallow reps ----------
 {
   const shallow = runSet('squat', d => sideSquat(d * 0.45), 'side', { reps: 3 });
-  const said = shallow.evs.filter(e => e.faults?.some(f => f.id === 'shallow'));
-  check('G half squats that never reach the bottom line: not counted, "use the full range" said once', shallow.reps === 0 && said.length === 1, `reps ${shallow.reps}, said ${said.length}`);
+  // Squats have a depth line (js/squatdepth.js, 2026-12-10): every shallow rep is "not counted", said each time.
+  const said = shallow.evs.filter(e => e.shallow);
+  check('G half squats that never reach the bottom line: not counted, "not counted" said on each of the 3', shallow.reps === 0 && said.length === 3 && said.every(e => e.faults[0].id === 'not_deep'), `reps ${shallow.reps}, said ${said.length}`);
   const full = runSet('squat', d => sideSquat(d), 'side');
   check('G full squats: no shallow cue', full.reps === 5 && !full.ids.includes('shallow'));
   setSeed(5); const still = runSet('squat', d => frontSquat(0, 500 + 2 * Math.sin(d * 9), 0.03), 'front');

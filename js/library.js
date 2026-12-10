@@ -349,7 +349,7 @@ export function exFor(id) {
   // Only a press done lying on a bench is "lying": a machine or cable chest press is done seated or standing (QK's
   // phone, 2026-11-30: a seated machine press counted nothing).
   return { ...base, lying: base.lying && !!item.bench, name: item.name, setup: item.setup || base.setup, patternKey: item.pattern, libId: id, free: item.free, bench: item.bench, skipRules: item.skipRules, kind: item.kind,
-    rack: item.rack, dl: item.dl, softKnee: item.softKnee, barOnBack: item.barOnBack, swing: item.swing, bentOver: item.bentOver, step: item.step };
+    rack: item.rack, dl: item.dl, softKnee: item.softKnee, barOnBack: item.barOnBack, swing: item.swing, bentOver: item.bentOver, step: item.step, rehab: item.rehab };
 }
 
 export const tracked = id => !!LIB[id]?.pattern;

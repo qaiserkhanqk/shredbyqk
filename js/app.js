@@ -15,6 +15,7 @@ import * as memory from './memory.js';
 import * as care from './care.js';
 import { parse as parseVoice } from './voicecmd.js';
 import { EXERCISES, RepEngine, allRules, estimateRIR, TIPS, BREATHING } from './exercises.js';
+import { showDepthMeter, NOT_DEEP as DEPTH_WORDS } from './squatdepth.js';
 import { FeedbackCoach, restSeconds } from './feedback.js';
 // Speed (2026-12-09): the pose model code (js/pose.js + MediaPipe) loads when the camera is first used, not at start-up.
 let POSE = null; const poseMod = () => import('./pose.js').then(m => (POSE = m));
@@ -1096,7 +1097,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
 
   try {
     if (source === 'demo') {
-      video.hidden = true; live.demo = auto && window.__qkFeed ? { frame: now => window.__qkFeed(now), drawScene() {} } : mode === 'bodymap' ? new BodyMapDemo() : mode === 'sprint' ? new (await runUi()).SprintDemo(DEMO_W, DEMO_H) : mode !== 'form' ? new WalkDemo() : ex.patternKey === 'squat' ? new SquatDemo() : ex.patternKey === 'bench' ? new BenchDemo() : new HipThrustDemo();
+      video.hidden = true; live.demo = auto && window.__qkFeed ? { frame: now => window.__qkFeed(now), drawScene() {} } : mode === 'form' && window.__qkFormFeed ? { frame: now => window.__qkFormFeed(now), drawScene() {} }: mode === 'bodymap' ? new BodyMapDemo() : mode === 'sprint' ? new (await runUi()).SprintDemo(DEMO_W, DEMO_H) : mode !== 'form' ? new WalkDemo() : ex.patternKey === 'squat' ? new SquatDemo() : ex.patternKey === 'bench' ? new BenchDemo() : new HipThrustDemo();
       canvas.width = DEMO_W; canvas.height = DEMO_H;
     } else {
       video.hidden = false;
@@ -1307,6 +1308,8 @@ function formFrame(px, ctx, t) {
     // NSCA (TSAC Report 80): with a painful or unstable shoulder, avoid full arm extension in pulldowns.
     const shoulderRehab = S.rehab?.active && COND[S.rehab.active.cond]?.area === 'Shoulder';
     if (shoulderRehab && ex.patternKey === 'vPull') live.P = { ...(live.P || {}), lockElbow: Math.min(live.P?.lockElbow ?? 155, 140), upT: Math.min(live.P?.upT ?? 150, 135) };
+    // Squats count at about 90° (js/squatdepth.js), except in a leg or back rehab plan, which keeps its own range.
+    if (S.rehab?.active && ['Knee', 'Hip', 'Thigh', 'Ankle & foot', 'Shin', 'Lower back', 'Pelvis'].includes(COND[S.rehab.active.cond]?.area)) live.P = { ...(live.P || {}), noDepthRule: true };
     // autoView: the view is re-decided from the ready frames, not taken from frame 1.
     engine = new RepEngine(ex, ex.view === 'either' ? view : ex.view, live.P, { autoView: true }); fb = new FeedbackCoach({ countAloud: !!S.prefs?.countAloud });
     live.cleanBase = rewards.lifetimeClean(S.sessions, isHoldId); // reward milestones count from here
@@ -1327,7 +1330,8 @@ function formFrame(px, ctx, t) {
 
   // Confidence gate: low-confidence landmarks give wrong angles, so stay quiet instead.
   if (raw.s.conf < 0.55) {
-    if (++live.lost === 10) engine?.disarm?.(); // out of view: the next rep needs the start position again
+    engine?.gap?.(t); // a lost frame mid-rep (often the bottom of a deep squat) is remembered, not a restart
+    if ((++live.lost === 10 && !engine?.midRep?.()) || live.lost === 45) engine?.disarm?.(); // out of view: the next rep needs the start position again
     if (live.lost === 45) speak('Move back a little. I need to see your whole body.', { id: 'not_visible', priority: 'high' });
     drawPose(ctx, px, { color: rgba('text', .35) }); if (!quiet) hudFrame(ctx, px, raw.s, t, false); return;
   }
@@ -1350,7 +1354,7 @@ function formFrame(px, ctx, t) {
     if (left === 0) { live.locked = true; live.bodyRef = proportions(px); $('#status').textContent = ''; engine?.disarm?.(); speak('Got you. Start when you\'re ready.', { id: 'lock_done', priority: 'high' }); }
     return;
   }
-  if (live.bodyRef && !plausible(live.bodyRef, px)) { live.odd = (live.odd || 0) + 1; drawPose(ctx, px, { color: rgba('text', .35) }); return; } // not this person's body: ignored
+  if (live.bodyRef && !plausible(live.bodyRef, px)) { live.odd = (live.odd || 0) + 1; engine?.gap?.(t); drawPose(ctx, px, { color: rgba('text', .35) }); return; } // not this person's body: ignored
   if (live.bodyRef && engine) engine.standRef = live.bodyRef.standH; // standing height from the map, for 'not standing' reps
   motion.push(raw.s[ex.track], torsoLen(px), t);
   if (!quiet) recorder2.push(t, px);
@@ -1395,6 +1399,13 @@ function formFrame(px, ctx, t) {
       if (!quiet) say(`I'm set for ${ex.name}, which is done lying on a bench, so I'm not counting these. Lie on the bench side-on to the camera, or change the exercise.`, { id: 'posture_lying', priority: 'high' });
       continue;
     }
+    // A squat above about thigh-parallel: not counted, said on screen every time (spoken in full once, then short).
+    if (ev.notDeep) {
+      $('#repLine').textContent = ev.line > 90 ? DEPTH_WORDS.own : DEPTH_WORDS.line; $('#repLine').className = 'rep-line f';
+      if (!quiet) say(ev.n === 1 ? DEPTH_WORDS.say : DEPTH_WORDS.short, { id: 'notdeep_' + ev.n, priority: 'high' });
+      continue;
+    }
+    if (ev.type === 'rep' && ev.depth?.unseen && engine.view === 'front' && !live.saidTurn && !quiet) { live.saidTurn = true; say(DEPTH_WORDS.turn, { id: 'depth_turn', priority: 'low' }); }
     if (ev.type === 'rep') {
       if (globalThis.Capacitor?.isNativePlatform?.()) console.log(`[rep] ${ex.name} #${ev.reps} view=${engine.view}/${view} locked=${!!live.locked} ${JSON.stringify(engine.lastCount || {})} faults=${(ev.faults || []).map(f => f.id).join(',') || '-'}`);
       live.lastRepT = t;
@@ -1442,8 +1453,9 @@ function formFrame(px, ctx, t) {
   if (live.badUntil > performance.now()) flagged = true; // skeleton stays red while the fault is on screen
   // With Pro view on, its own angle arcs replace these labels (no angle shown twice).
   drawPose(ctx, px, { color: flagged ? col('bad') : col('accent'), labels: S.prefs?.proView !== false ? [] : [{ at: s.kn, value: m.knee }, { at: s.hip, value: m.hip }, ...(ex.primary === 'elbow' ? [{ at: s.el, value: m.elbow }] : [])] });
-  if (ex.primary === 'knee') drawDepthArc(ctx, s.kn, s.hip, s.an, m.knee, { start: ex.upT + 10, target: 100 });
+  if (ex.primary === 'knee') drawDepthArc(ctx, s.kn, s.hip, s.an, m.knee, { start: ex.upT + 10, target: engine.depthLine ?? 100 });
   else if (ex.primary === 'elbow') drawDepthArc(ctx, s.el, s.sh, s.wr, m.elbow, { start: ex.upT + 15, target: 95 });
+  showDepthMeter(document, engine.depthOn ? engine.depthNow : null, engine.view, engine.depthLine); // live squat depth vs the line (hidden otherwise)
   fx.draw(ctx, px, s, t, { mirror: $('#viewport').classList.contains('mirror') });
   hudFrame(ctx, px, s, t, true);
   // Pro view (camera screen toggle): live angles, paths, telemetry strip, 3D skeleton and bar speed (js/prolab.js).
@@ -6376,7 +6388,7 @@ $('#wlList').addEventListener('click', e => {
   const wuNo = t.closest('[data-wlwarmno]'); if (wuNo) { (wl.warm ||= {})[wuNo.dataset.wlwarmno] = -1; return renderWorkLog(); }
   const nt = t.closest('[data-wlnote]'); if (nt) { wl.noteEdit = nt.dataset.wlnote; renderWorkLog(); const i = $(`[data-wlnotein="${nt.dataset.wlnote}"]`); i?.focus(); return; }
   const add = t.closest('[data-wladd]'); if (add) { wl.extra[add.dataset.wladd] = (wl.extra[add.dataset.wladd] || 0) + 1; return renderWorkLog(); }
-  const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; camFromWork = true; return startLive({ mode: 'form', source: 'camera' }); }
+  const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; camFromWork = true; return startLive({ mode: 'form', source: DEMO && window.__qkFormFeed ? 'demo' : 'camera' }); } // __qkFormFeed: scripted frames (browser tests, ?demo only)
   const wuB = t.closest('[data-wlwu]');
   if (wuB) {
     if (wuB.dataset.wlwu === 'skip') { wl.warmSkip = true; persist(); return renderWorkLog(); }

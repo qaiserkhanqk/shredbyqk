@@ -8,6 +8,7 @@
 //    (feedback after good trials improves learning — Chiviacowsky & Wulf 2007).
 // Thresholds are starting points from coaching standards; tune with real client footage.
 import { angle, fromVertical, dist, bestSide, sideJoints, mid, viewOf } from './angles.js';
+import { depthApplies, depthLine, depthOf, thighDeg, thighRise } from './squatdepth.js';
 
 // NSCA sources behind the rules (src: on each rule). Read directly from NSCA's own publications;
 // every cue is the app's own wording. Full list with pages in SCIENCE.md §11.
@@ -127,9 +128,14 @@ const squatLeanLimit = m => Math.min(60, Math.max(38, 45 + (m.femurTorso - 0.85)
 export const EXERCISES = {
   squat: {
     track: 'hip', name: 'Squat', view: 'either', primary: 'knee', downT: 115, upT: 160, concentric: 'up',
+    // A rep counts only at about thigh-parallel or deeper (js/squatdepth.js: knee 90° side-on, hip drop facing the
+    // camera). downT stays the line where the counter starts following the bottom of the rep.
+    depthRule: true,
     setup: 'Phone at hip height, side-on to the camera, whole body in frame.',
     metrics(p, view, side) {
       const m = common(p, side), s = m.s;
+      m.thighDeg = thighDeg(s.hip, s.kn); // thigh above horizontal, for the depth line
+      if (view === 'front') m.thighRise = thighRise(p);
       m.armFlex = angle(s.hip, s.sh, s.el); // upper arm vs torso: high in a front rack, low if the elbows drop
       // Heel rise: how far the heel sits above the toe, as a fraction of foot length.
       // Judged against the lifter's own standing value (ctx.base), so camera tilt cancels out.
@@ -781,6 +787,10 @@ export const UNCLEAR_FRAMES = 60;
 // it is never added to the rep's faults or the fault tally.
 export const SHALLOW = { id: 'shallow', priority: 1, cue: 'That one was too short to count. Use the full range.', yes: 'That one counted.', tag: 'Full range', wrong: 'Too short to count',
   why: 'A rep only counts when it reaches the bottom position.' };
+// A squat that turned back above about thigh-parallel (js/squatdepth.js). Sent as a live event every time it happens,
+// with the depth reached, so the screen can say "Not counted" on that rep. Not a form fault: never in the fault tally.
+export const NOT_DEEP = { id: 'not_deep', priority: 1, cue: 'Not counted. Go down to about thigh-parallel.', yes: 'That one counted.', tag: 'Lower', wrong: 'Not deep enough to count',
+  why: 'A squat rep counts at about thigh-parallel (knee bent to about 90°) or deeper.' };
 
 /** Is this exercise done standing? Leg patterns always; arm patterns unless the name says seated, bench, machine… */
 export const standingFor = ex => ['squat', 'rdl', 'lunge', 'calf', 'olyPull'].includes(ex.patternKey || '') ||
@@ -805,6 +815,42 @@ export class RepEngine {
     this.base = null; this.ascentSnap = null; // base = start position (standing / set up on the bench)
     this.liveSeen = new Set(); this.liveCount = {};
     this.unsureReps = 0; this.checkTally = {}; // reps counted but not judged (joint hidden); screening flags
+    // Depth line (squats): a rep counts only at about 90° knee / thigh-parallel or deeper, unless a rehab plan or the
+    // lifter's own range sets a smaller one. this.dep follows the deepest point of the rep in progress.
+    this.depthOn = depthApplies(ex, P); this.depthLine = this.depthOn ? depthLine(P) : null;
+    this.shallowReps = 0; this.dep = this.newDep(); this.depthNow = null;
+  }
+  newDep() { return { reached: false, n: 0, known: false, gap: false, best: null }; }
+  /** Is a rep under way (past the start of the way down)? A short loss of the body then mustn't restart the set. */
+  midRep() { return !!this.armed && (this.phase === 'bottom' || !!this.dep?.gap); }
+  /**
+   * The caller had no usable frame (joints lost, a low-confidence pose). At the bottom of a deep squat the hips and
+   * knees often disappear behind the thighs or the weight (QK's phone, 2026-12-10: a rep taken deeper on purpose was
+   * "not counted"). A gap that starts on the way down or at the bottom is remembered; if the lifter comes back up
+   * without the bottom being seen, the rep is counted but not judged, instead of being lost or called too short.
+   */
+  gap(t) {
+    if (!this.armed) return;
+    const top = this.topSnap?.[this.ex.primary], last = this.hist?.[this.hist.length - 1];
+    if (last == null) return;
+    if (this.phase === 'bottom' || (top != null && top - last >= 0.5 * (top - this.downT))) {
+      this.dep.gap = true; this.gapLow = Math.min(this.gapLow ?? Infinity, this.phase === 'bottom' ? this.bottomSnap?.[this.ex.primary] ?? last : last);
+      this.gapPending = true; this.dipMin = null;
+    }
+  }
+  /** The live event for a squat that didn't reach the line. */
+  notDeep(best) {
+    this.shallowReps++;
+    return { type: 'live', faults: [NOT_DEEP], shallow: true, notDeep: true, n: this.shallowReps, depth: best || null, line: this.depthLine, view: this.view };
+  }
+  /** Follow the depth of the rep in progress (squats with a depth line). */
+  trackDepth(m) {
+    const ref = this.base || this.topSnap, d = depthOf(m, this.view, ref, this.depthLine);
+    this.depthNow = d;
+    const D = this.dep;
+    if (d.known && !m.unsure) D.known = true;
+    if (d.reached) { if (++D.n >= 2) D.reached = true; } else D.n = 0;
+    if (d.known && (!D.best || d.pct > D.best.pct)) D.best = d;
   }
 
   // `only` limits a rule to some library exercises (e.g. heel rise is meaningless on a leg press).
@@ -856,14 +902,18 @@ export class RepEngine {
    */
   watchShallow(v, m, t, events) {
     const top = this.topSnap?.[this.ex.primary];
-    if (this.saidShallow || top == null || this.ex.hold) return;
+    // Squats with a depth line say "not counted" on every shallow rep; other exercises say SHALLOW once a set.
+    if ((this.saidShallow && !this.depthOn) || top == null || this.ex.hold) return;
     if (this.ex.afterRepMs && t - (this.tCounted ?? -1e9) < this.ex.afterRepMs) { this.dipMin = null; return; }
+    if (this.dep?.gap) { this.dipMin = null; return; } // the bottom wasn't seen: never called too short
     if (this.dipMin == null || v >= top) this.dipMin = v;
     this.dipMin = Math.min(this.dipMin, v);
     const dip = top - this.dipMin, need = Math.max(0.5 * (top - this.downT), 0.25 * (this.upT - this.downT));
-    if (!m.unsure && this.dipMin > this.downT && dip >= need && v - this.dipMin >= 0.5 * dip) {
-      this.saidShallow = true; this.dipMin = null; events.push({ type: 'live', faults: [SHALLOW], shallow: true });
-    } else if (v - this.dipMin >= 0.5 * dip && v >= top - 0.1 * (top - this.downT)) this.dipMin = v; // back at the top
+    if (!this.dipFired && !m.unsure && this.dipMin > this.downT && dip >= need && v - this.dipMin >= 0.5 * dip) {
+      this.dipFired = true; this.dipMin = null;
+      if (this.depthOn) { events.push(this.notDeep(this.dep.best)); this.dep = this.newDep(); }
+      else { this.saidShallow = true; events.push({ type: 'live', faults: [SHALLOW], shallow: true }); }
+    } else if (v - this.dipMin >= 0.5 * dip && v >= top - 0.1 * (top - this.downT)) { this.dipMin = v; this.dipFired = false; } // back at the top
   }
 
   // Velocity loss within a set (Sánchez-Medina & González-Badillo 2011): slowing of the lifting
@@ -932,8 +982,21 @@ export class RepEngine {
       return events;
     }
 
+    // First frame after frames were lost (gap): still going down → the bottom will be seen; otherwise the lifter turned
+    // round while unseen, so the bottom of the rep is taken as unseen (counted, not judged, if they stand back up).
+    if (this.gapPending) {
+      this.gapPending = false;
+      if (v < this.gapLow - 3) this.dep.gap = false;
+      else if (this.phase === 'top') {
+        this.base ||= { ...this.topSnap }; this.phase = 'bottom'; this.bottomSnap = { ...m, [ex.primary]: Math.min(this.gapLow, v), unsure: true };
+        this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {};
+      }
+      this.gapLow = null;
+    }
+    if (this.depthOn) this.trackDepth(m);
+
     if (this.phase === 'top') {
-      if (!this.topSnap || v > this.topSnap[ex.primary]) { this.topSnap = this.steadySnap(m); this.tLeaveTop = t; }
+      if (!this.topSnap || v > this.topSnap[ex.primary]) { this.topSnap = this.steadySnap(m); this.tLeaveTop = t; if (!this.dep.gap) this.dep = this.newDep(); }
       this.watchShallow(v, m, t, events);
       if (v < this.downT) { this.base ||= { ...this.topSnap }; this.phase = 'bottom'; this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {}; }
     } else {
@@ -959,7 +1022,7 @@ export class RepEngine {
       }
       // Not a rep: too fast to be a real one, or too small a movement (jitter that crossed both thresholds).
       if (v > this.upT && ((t - (this.tLeaveTop ?? t)) < MIN_REP_MS || (ex.afterRepMs && t - (this.tCounted ?? -1e9) < ex.afterRepMs) || Math.abs(v - this.bottomSnap[ex.primary]) < this.minRange)) {
-        this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
+        this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1; this.dep = this.newDep();
       }
       // A different movement that bends the elbow the same way (curls while set for a press): not a rep of this
       // exercise. Said once, after two in a row.
@@ -967,15 +1030,24 @@ export class RepEngine {
       // An Olympic pull is triple extension (NSCA): the hips have to travel UP, not just open. Arms raised while seated
       // or leaning back in a chair opens the hip angle without lifting anything.
       else if (v > this.upT && ((standingFor(ex) && notStanding(m, ex, this.standRef)) || (ex.minHipRise && !this.hipsRose(m)) || (ex.startOk && this.bottomSnap && !ex.startOk(this.bottomSnap)))) {
-        this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
+        this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1; this.dep = this.newDep();
         if ((this.sitting = (this.sitting || 0) + 1) === 1) events.push({ type: 'posture', need: 'standing' });
       }
       else if (v > this.upT && ex.shape && !ex.shape(this.steadySnap(m), this.bottomSnap, ex)) {
-        this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
+        this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1; this.dep = this.newDep();
         if ((this.wrongShape = (this.wrongShape || 0) + 1) === SHAPE.WRONG_REPS) events.push({ type: 'posture', need: 'shape' });
+      }
+      // Squats: the rep has to reach the depth line. Seen clearly and above it: not counted, said on screen every time.
+      // Depth not seen (joints hidden at the bottom, or lost for a moment): counted but not judged, never refused.
+      else if (v > this.upT && this.depthOn && !this.dep.reached && this.dep.known && !this.dep.gap) {
+        this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1;
+        events.push(this.notDeep(this.dep.best)); this.dep = this.newDep(); this.dipFired = true;
       }
       else if (v > this.upT) {
         this.wrongShape = 0; this.tCounted = t;
+        const depthUnseen = this.depthOn && !this.dep.reached; // only here when the depth couldn't be seen
+        if (depthUnseen) this.bottomSnap = { ...this.bottomSnap, unsure: true };
+        this.repDepth = this.depthOn ? { reached: this.dep.reached, unseen: depthUnseen, best: this.dep.best } : null; this.dep = this.newDep();
         const bs = this.bottomSnap, r2 = x => x == null ? null : Math.round(x * 100) / 100;
         this.lastCount = { bottom: Math.round(bs[ex.primary]), top: Math.round(v), standH: r2(m.standH), standRef: r2(this.standRef), thighDrop: r2(m.thighDrop),
           rise: bs?.s?.hip && m.s?.hip ? r2((bs.s.hip.y - m.s.hip.y) / (bs.T || 1)) : null, knee: Math.round(m.knee ?? -1) }; // for the phone log
@@ -1012,7 +1084,7 @@ export class RepEngine {
         else if (!faults.length) this.goodReps++;
         const rom = Math.abs(this.topSnap[ex.primary] - this.bottomSnap[ex.primary]);
         this.roms.push({ rom, clean: !faults.length && !unsure });
-        events.push({ type: 'rep', reps: this.reps, faults, checks, unsure, live: this.repLive || [], tempo: this.tempo[this.tempo.length - 1], vl: this.velocityLoss(), rom });
+        events.push({ type: 'rep', reps: this.reps, faults, checks, unsure, live: this.repLive || [], tempo: this.tempo[this.tempo.length - 1], vl: this.velocityLoss(), rom, depth: this.repDepth || undefined });
       }
     }
 

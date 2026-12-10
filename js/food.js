@@ -9,7 +9,7 @@
 import * as N from './nutrition.js';
 import * as CP from './calpick.js';
 import { hindiToRoman } from './translit.js';
-import { voiceFoodText } from './voicefood.js';
+import { voiceFoodText, voiceFoodInfo } from './voicefood.js';
 import { VOICE_CONFIG, cloudVoiceUsable, record as recordClip, transcribe } from './voicecloud.js';
 import { cityOptions } from './cities.js';
 import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal, readLabel, readFullMenu } from './foodphoto.js';
@@ -71,6 +71,7 @@ function throttled(fn, ms = 160) {
 }
 const sugThrottled = throttled(() => renderSuggestions(), 180);
 let heardByVoice = false; // the box holds what the mic heard (cleared when they type or start over)
+let voiceUnsure = false; // some piece of what was heard had two near-equal readings (voiceFoodInfo().sure === false)
 let backToSearch = () => {};
 let voiceSession = 0; // bumped by Back: words the iPhone sends after it are dropped
 let voiceOn = false; // the mic is open on Food: the meal card shows from the first food heard, as a live list
@@ -144,9 +145,9 @@ export function initFood(c) {
   // Typing waits for a short pause before searching, so each letter doesn't redo the whole search (QK's phone, 2026-11-30: lag).
   const showClear = () => { $('#foodClear').hidden = !$('#foodSearch').value; };
   const searchNow = throttled(renderResults);
-  $('#foodSearch').oninput = () => { heardByVoice = false; showClear(); searchNow(); };
+  $('#foodSearch').oninput = () => { heardByVoice = false; voiceUnsure = false; showClear(); searchNow(); };
   // Back on the card (QK, 2026-12-06: "there's no back button") and ✕ in the box both start over; Back doesn't open the keyboard.
-  const startOver = (focus, discard) => { voiceSession++; heardByVoice = false; $('#foodSearch').value = ''; if (listening()) stopListening(); cancelClip(); if (discard) heldMeal = null; mealPending = null; plateMeal = null; mealEdit = { q: null, items: {} }; aiExtra = null; removePending = null; addPending = null; showClear(); renderResults(); if (focus) $('#foodSearch').focus(); };
+  const startOver = (focus, discard) => { voiceSession++; heardByVoice = false; voiceUnsure = false; $('#foodSearch').value = ''; if (listening()) stopListening(); cancelClip(); if (discard) heldMeal = null; mealPending = null; plateMeal = null; mealEdit = { q: null, items: {} }; aiExtra = null; removePending = null; addPending = null; showClear(); renderResults(); if (focus) $('#foodSearch').focus(); };
   $('#foodClear').onclick = () => startOver(true);
   backToSearch = () => startOver(false, true);
   $('#foodResults').onclick = e => {
@@ -1634,7 +1635,9 @@ function startVoice() {
     onText: (text, final, alts) => {
       if (session !== voiceSession) return;
       clearTimeout(voiceTimer);
-      if (final) { alts = alts.map(voiceFoodText); input.value = join(alts.length > 1 ? bestTranscript(alts) : voiceFoodText(text)); $('#foodClear').hidden = !input.value; renderResults(); cloudVoiceHelp(); return; }
+      if (final) { const infos = (alts.length > 1 ? alts : [text]).map(voiceFoodInfo), texts = infos.map(i => i.text), pick = texts.length > 1 ? bestTranscript(texts) : texts[0];
+        if (infos[texts.indexOf(pick)]?.sure === false) voiceUnsure = true;
+        input.value = join(pick); $('#foodClear').hidden = !input.value; renderResults(); cloudVoiceHelp(); return; }
       input.value = join(voiceFoodText(text)); $('#foodClear').hidden = !input.value; showHeard(input.value);
       // Throttle, not debounce: the first words match at once, then at most one full match per VOICE_SETTLE_MS while
       // the recogniser keeps sending partial results (often 5–10 a second), plus one at the end of each burst.
@@ -1668,7 +1671,8 @@ async function cloudHeard(blob, before, session) {
   voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate');
   if (session !== voiceSession) return;
   if (!text) { ctx.toast('Didn’t catch anything. Tap the mic and say it again.'); return renderResults(); }
-  input.value = collapseRepeats([before, voiceFoodText(text)].filter(Boolean).join(', ')); $('#foodClear').hidden = !input.value; renderResults(); cloudVoiceHelp();
+  const info = voiceFoodInfo(text); if (info.sure === false) voiceUnsure = true;
+  input.value = collapseRepeats([before, info.text].filter(Boolean).join(', ')); $('#foodClear').hidden = !input.value; renderResults(); cloudVoiceHelp();
 }
 // The on-device matcher was unsure or found nothing: ask Claude through the app's server (js/foodcloud.js). Adults who
 // allowed Food AI only; offline or any failure leaves the card exactly as the phone read it.
@@ -1676,7 +1680,7 @@ async function cloudVoiceHelp() {
   const q = $('#foodSearch').value; if (!heardByVoice || !q.trim() || aiExtra?.q === q) return;
   const endpoint = FOODCLOUD_CONFIG.voiceParseEndpoint || (PHOTO_CONFIG.endpoint ? PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-voice-parse') : '');
   const mq = sharedCount(q) > 1 ? stripShared(q) : q;
-  const found = await voiceFallback({ transcript: mq, local: withMenus(mq, parseMeal(mq)), search: N.search, lookup: N.lookup, endpoint });
+  const found = await voiceFallback({ transcript: mq, local: withMenus(mq, parseMeal(mq)), search: N.search, lookup: N.lookup, endpoint, sure: !voiceUnsure });
   if (!found?.length || $('#foodSearch').value !== q) return;
   aiExtra = { q, items: found }; renderResults();
 }

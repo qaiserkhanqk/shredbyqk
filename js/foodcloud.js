@@ -61,7 +61,12 @@ export function matcherConfidence(local) {
   if (!found) return 0;
   return missed ? Math.min(0.5, found / (found + missed)) : 1;
 }
-export const needsCloud = (local, threshold = FOODCLOUD_CONFIG.lowConfidence) => !local?.items?.length || matcherConfidence(local) < threshold;
+/**
+ * Whether to ask the server. `sure` is the voice matcher's own verdict (js/voicefood.js voiceFoodInfo().sure): false →
+ * ask; true → ask only when it found nothing or left words it couldn't place (foods it doesn't know). Without it (e.g. typed text), the confidence rule above decides.
+ */
+export const needsCloud = (local, threshold = FOODCLOUD_CONFIG.lowConfidence, sure) => !local?.items?.length
+  || (typeof sure === 'boolean' ? !sure || (local.unknown || []).some(w => String(w).trim().length > 2) : matcherConfidence(local) < threshold);
 
 /** Candidate food keys for the server: what the matcher found, then search hits for each word it didn't catch. */
 export function shortlistFor(local, search, max = 30) {
@@ -102,9 +107,9 @@ export async function cloudVoiceParse(transcript, shortlist, { endpoint = FOODCL
  * The whole fallback: null unless the matcher was unsure, cloud food AI is allowed and agreed to, and the server
  * answered. deps: { search, lookup, ls, ask, adult, online, endpoint, fetchFn }.
  */
-export async function voiceFallback({ transcript, local, search, lookup, ls = globalThis.localStorage, ask = globalThis.confirm, adult = aiAllowed(), online = globalThis.navigator?.onLine !== false, endpoint = FOODCLOUD_CONFIG.voiceParseEndpoint, fetchFn = globalThis.fetch } = {}) {
+export async function voiceFallback({ transcript, local, search, lookup, ls = globalThis.localStorage, ask = globalThis.confirm, adult = aiAllowed(), online = globalThis.navigator?.onLine !== false, endpoint = FOODCLOUD_CONFIG.voiceParseEndpoint, fetchFn = globalThis.fetch, sure } = {}) {
   if (!String(transcript || '').trim() || !endpoint || !online) return null;
-  if (!needsCloud(local)) return null;
+  if (!needsCloud(local, undefined, sure)) return null;
   if (!askCloudConsent({ ls, ask, adult })) return null;
   try {
     const items = toMealItems(await cloudVoiceParse(transcript, shortlistFor(local, search), { endpoint, fetchFn }), lookup);
