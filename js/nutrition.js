@@ -14,6 +14,7 @@
 import { dailyBurnFromSteps } from './journey.js';
 import { INDB } from './foods-indb.js';
 import { rankHits } from './foodrank.js';
+import { CHAINS, CHAIN_ITEMS } from './food-chains.js';
 
 // [kcal, protein, carbs, fat, fibre] per 100 g, raw unless noted.
 export const ING = {
@@ -206,20 +207,20 @@ export const DISHES = [
   D('mutton_karahi', 'Mutton karahi', 'gosht karahi goat karahi dumba karahi ilyas dumba karahi gosht karahi lahori charsi karahi shinwari karahi landi kotal karahi peshawari karahi karhi ghost balti ghost lamb karahi tikka karahi', 'curry', 'katori', 240, ['mutton', 130], [['tomato', 95], ['spices', 10]], F('oil', 32, 47, 56)), // KHAN 2019: 242 kcal/100 g; home at the midpoint
   D('mutton_qorma', 'Mutton qorma', 'korma gosht qorma mutton korma', 'curry', 'katori', 240, ['mutton', 120], [['dahi', 55], ['onion', 50], ['spices', 7]], F('ghee', 24, 37, 46)), // KHAN 2019 korma 194 kcal/100 g
   D('aloo_gosht', 'Aloo gosht', 'aloo gosht potato meat curry gosht batalu batata gosht aloo shaspaq', 'curry', 'katori', 240, ['mutton', 95], [['potato', 70], ['onion', 30], ['tomato', 40], ['spices', 6]], F('oil', 25, 35, 42)), // KHAN 2019 potato-meat 199 kcal/100 g
-  D('nihari', 'Beef nihari', 'nihari nalli nehari نہاری javed nihari delhi nihari maghaz nihari nalli nihari', 'curry', 'bowl', 250, ['beef', 110], [['atta', 8], ['onion', 15], ['spices', 8]], F('ghee', 18, 35, 45)), // LFAC 2024: 1 cup = 240 g; KHAN 172 kcal/100 g
+  D('nihari', 'Beef nihari', 'nihari nalli nehari نہاری javed nihari delhi nihari maghaz nihari nalli nihari kala khan nihari kartarpura nihari', 'curry', 'bowl', 250, ['beef', 110], [['atta', 8], ['onion', 15], ['spices', 8]], F('ghee', 18, 35, 45)), // LFAC 2024: 1 cup = 240 g; KHAN 172 kcal/100 g
   D('haleem', 'Haleem', 'daleem haleem beef حلیم haleem karachi', 'curry', 'bowl', 250, ['beef', 60], [['dalia', 20], ['chanaDal', 8], ['masoor', 5], ['moong', 3], ['mash', 3], ['onion', 15], ['spices', 5]], F('ghee', 10, 29, 36)), // KHAN 2019: 128 kcal/100 g at home; restaurant tarka on top
   D('qeema', 'Qeema (beef mince)', 'keema kima mince beef qeema aloo qeema', 'curry', 'katori', 170, ['beefMince', 100], [['onion', 30], ['tomato', 40], ['spices', 6]], F('oil', 10, 20, 26)),
   D('chicken_qeema', 'Chicken qeema', 'chicken keema chicken kima chicken qeema chicken mince murgh qeema', 'curry', 'katori', 170, ['chickenMince', 100], [['onion', 30], ['tomato', 40], ['spices', 6]], F('oil', 10, 18, 24)),
   D('qeema_matar', 'Qeema matar', 'keema matar mince peas', 'curry', 'katori', 200, ['beefMince', 80], [['peas', 50], ['onion', 25], ['tomato', 40], ['spices', 6]], F('oil', 10, 20, 26)),
   D('palak_paneer', 'Palak paneer', 'saag paneer spinach paneer', 'curry', 'katori', 200, ['paneer', 50], [['spinach', 150], ['onion', 20], ['tomato', 20], ['cream', 5], ['spices', 5]], F('ghee', 10, 20, 26)),
   D('bhindi_gosht', 'Bhindi gosht', 'bhindi gosht okra meat', 'curry', 'katori', 220, ['mutton', 70], [['okra', 100], ['onion', 25], ['tomato', 30], ['spices', 5]], F('oil', 12, 22, 28)),
-  D('paye', 'Paye (trotters)', 'paye paya siri paye trotters mutton paye beef paye goat paye mutton paya beef paya siri paya nika paye', 'curry', 'bowl', 250, ['beef', 80], [['atta', 5], ['onion', 20], ['spices', 6]], F('ghee', 15, 25, 32)),
+  D('paye', 'Paye (trotters)', 'paye paya siri paye trotters mutton paye beef paye goat paye mutton paya beef paya siri paya nika paye siri paye kartarpura akbar jee siri paye phajjay paye', 'curry', 'bowl', 250, ['beef', 80], [['atta', 5], ['onion', 20], ['spices', 6]], F('ghee', 15, 25, 32)),
   D('kadhi_pakora', 'Kadhi pakora', 'kadhi karhi pakora saraiki karhi punjabi karhi karhi pakoray', 'curry', 'katori', 200, null, [['dahi', 100], ['besan', 35], ['onion', 15], ['spices', 3]], F('oil', 12, 18, 22)),
-  D('hareesa', 'Hareesa', 'hareesa harissa amritsari hareesa hareesa lahori kashmiri harissa harissa muzaffarabad', 'curry', 'bowl', 250, ['mutton', 60], [['dalia', 40], ['milk', 30], ['spices', 3]], F('ghee', 18, 25, 32)),
+  D('hareesa', 'Hareesa', 'hareesa harissa amritsari hareesa hareesa lahori kashmiri harissa harissa muzaffarabad amritsari hareesa gujranwala butt hareesa', 'curry', 'bowl', 250, ['mutton', 60], [['dalia', 40], ['milk', 30], ['spices', 3]], F('ghee', 18, 25, 32)),
   D('gushtaba', 'Gushtaba / rogan josh (Kashmiri)', 'gushtaba rogan roghan josh aab gosht kashmiri gushtaba muzaffarabad', 'curry', 'katori', 220, ['mutton', 110], [['dahi', 80], ['spices', 5]], F('ghee', 12, 18, 22)),
   D('dampukht', 'Dampukht (mutton in its own fat)', 'dampukht dum pukht dampukht shinwari balochi dampukht', 'curry', 'portion', 200, ['mutton', 220], [['spices', 3]], F('ghee', 10, 14, 18)),
   D('yakhni', 'Chicken yakhni (broth)', 'yakhni soup broth desi chicken rabaqgee soup boiled goat soup', 'drink', 'cup', 200, ['chicken', 20], [['spices', 2]], NOFAT),
-  D('corn_soup', 'Chicken corn soup', 'corn soup chicken corn soup', 'side', 'bowl', 250, ['chicken', 30], [['makki', 10], ['egg', 15], ['sugar', 3]], NOFAT),
+  D('corn_soup', 'Chicken corn soup', 'corn soup chicken corn soup soup cart thela corn soup chicken corn soup thela', 'side', 'bowl', 250, ['chicken', 30], [['makki', 10], ['egg', 15], ['sugar', 3]], NOFAT),
   D('palak_gosht', 'Palak gosht', 'spinach meat', 'curry', 'katori', 220, ['mutton', 80], [['spinach', 130], ['onion', 25], ['tomato', 25], ['spices', 6]], F('oil', 12, 22, 28)),
   D('sarson_saag', 'Sarson ka saag', 'saag sarson mustard greens saag makhan', 'curry', 'katori', 200, null, [['sarson', 170], ['spinach', 30], ['makki', 8], ['spices', 5]], F('butter', 12, 22, 30)),
   D('cholay', 'Cholay (chana masala)', 'chole chana masala chickpea curry channay pindi chanay pindi chana pindi chole pindi channay rawalpindi chanay naan chanay nan chanay naan cholay', 'curry', 'katori', 200, null, [['kabuli', 50], ['onion', 30], ['tomato', 40], ['spices', 6]], F('oil', 10, 18, 24)),
@@ -228,7 +229,7 @@ export const DISHES = [
   D('daal_moong', 'Daal moong', 'moong dal yellow daal', 'curry', 'katori', 200, null, [['moong', 42], ['onion', 15], ['tomato', 15], ['spices', 3]], F('ghee', 13, 22, 28)), // KHAN 183 vs CoFID 74-102 kcal/100 g: home ~135
   D('daal_mash', 'Daal mash', 'mash ki daal urad dal white', 'curry', 'katori', 180, null, [['mash', 45], ['onion', 15], ['spices', 4]], F('ghee', 22, 32, 38)), // KHAN 272 vs CoFID 154 kcal/100 g: home ~200
   D('daal_makhani', 'Daal makhani', 'dal makhani black dal', 'curry', 'katori', 200, null, [['mash', 30], ['rajma', 8], ['tomato', 30], ['cream', 15], ['spices', 4]], F('butter', 10, 20, 26)),
-  D('rajma', 'Rajma', 'kidney bean curry lobia lal lobia laal lobia lal lobiya', 'curry', 'katori', 200, null, [['rajma', 45], ['onion', 25], ['tomato', 30], ['spices', 3]], F('oil', 9, 16, 22)),
+  D('rajma', 'Rajma', 'kidney bean curry lobia lal lobia laal lobia lal lobiya lobia saddar pindi lobia', 'curry', 'katori', 200, null, [['rajma', 45], ['onion', 25], ['tomato', 30], ['spices', 3]], F('oil', 9, 16, 22)),
   D('aloo_sabzi', 'Aloo ki sabzi (aloo bhujia)', 'aloo ki sabzi aloo bhujia aloo bhaji potato sabzi aloo fry', 'curry', 'katori', 150, null, [['potato', 130], ['onion', 15], ['tomato', 15], ['spices', 3]], F('oil', 10, 16, 20)),
   D('aloo_gobi', 'Aloo gobi', 'aloo gobhi potato cauliflower', 'curry', 'katori', 150, null, [['potato', 70], ['cauliflower', 70], ['onion', 15], ['tomato', 15], ['spices', 3]], F('oil', 10, 18, 24)),
   D('aloo_matar', 'Aloo matar', 'aloo mattar potato peas', 'curry', 'katori', 190, null, [['potato', 80], ['peas', 50], ['onion', 15], ['tomato', 30], ['spices', 3]], F('oil', 9, 16, 22)),
@@ -275,7 +276,7 @@ export const DISHES = [
   D('chicken_boti', 'Chicken boti / malai boti (one seekh)', 'boti malai boti', 'bbq', 'seekh', 100, ['chicken', 130], [['dahi', 10], ['spices', 3]], F('oil', 4, 7, 9)),
   D('sajji', 'Sajji (chicken, quarter)', 'sajji chicken sajji roast lahori sajji balochi sajji', 'bbq', 'quarter', 200, ['chickenSkin', 220], [['spices', 3]], F('oil', 3, 4, 5)),
   D('lamb_sajji', 'Lamb sajji / namkeen tikka', 'lamb sajji namkeen tikka charsi tikka dumba mutton sajji dumba sajji balochi lamb sajji lamb skewer sajji namkeen gosht balochi rosh sajji', 'bbq', 'portion', 175, ['mutton', 250], [['spices', 2]], F('ghee', 10, 15, 20)),
-  D('mutton_chops', 'Mutton chops (chaanp)', 'chops chaanp champ multani champ chanpain champen choupan kabab', 'bbq', 'piece', 60, ['mutton', 90], [['spices', 2]], F('oil', 4, 6, 8)),
+  D('mutton_chops', 'Mutton chops (chaanp)', 'chops chaanp champ multani champ chanpain champen choupan kabab ghanta ghar chops multani chops', 'bbq', 'piece', 60, ['mutton', 90], [['spices', 2]], F('oil', 4, 6, 8)),
   D('chargha', 'Chargha (half chicken)', 'chargha lahori chargha steam chargha', 'fried', 'half', 250, ['chickenSkin', 350], [['spices', 4]], F('oil', 15, 20, 25)),
   D('fry_kebab', 'Fry kebab', 'fry kabab fried kebab', 'fried', 'kebab', 60, ['beefMince', 70], [['onion', 10], ['spices', 3]], F('oil', 8, 10, 12)),
   D('manchurian', 'Chicken manchurian', 'manchurian', 'fastfood', 'plate', 250, ['chicken', 120], [['maida', 15], ['ketchup', 30], ['capsicum', 30]], F('oil', 10, 15, 18)),
@@ -284,17 +285,17 @@ export const DISHES = [
   D('seekh_kebab', 'Seekh kebab', 'seekh kabab beef kebab', 'bbq', 'kebab', 70, ['beefMince', 90], [['onion', 8], ['spices', 3]], F('oil', 1.5, 3.5, 4.5)), // supplier 65-70 g/piece; CoFID kofta 290 kcal/100 g
   D('chapli_kebab', 'Chapli kebab', 'chapli kabab peshawari mardani chapli taru jabba chapli toray kabab anda chapli alamdar chapli kabab kandahari chapli', 'fried', 'kebab', 120, ['beefMince', 110], [['tomato', 15], ['onion', 15], ['egg', 10], ['makki', 5], ['spices', 4]], F('ghee', 8, 15, 18)),
   D('shami_kebab', 'Shami kebab', 'shami kabab', 'fried', 'kebab', 75, ['beef', 42], [['chanaDal', 20], ['egg', 8], ['spices', 3]], F('oil', 7, 10, 12)), // LFAC 2024: 1 shami = 76 g
-  D('fried_fish', 'Fried fish (Lahori)', 'lahori fish fry machli rahu fry rohu fry lahori machli peshawari fish', 'fried', 'portion', 130, ['fish', 120], [['besan', 15], ['spices', 3]], F('oil', 10, 16, 18)),
+  D('fried_fish', 'Fried fish (Lahori)', 'lahori fish fry machli rahu fry rohu fry lahori machli peshawari fish babu fried fish masala fried fish mustard oil fish siddique fish rahu machli', 'fried', 'portion', 130, ['fish', 120], [['besan', 15], ['spices', 3]], F('oil', 10, 16, 18)),
 
   // Snacks.
   D('samosa', 'Samosa (aloo)', 'aloo samosa potato samosa سموسہ', 'fried', 'samosa', 100, null, [['maida', 33], ['potato', 55], ['peas', 7], ['spices', 3]], F('oil', 13, 15, 16)), // LFAC aloo samosa 100 g, FNDDS 100 g
   D('keema_samosa', 'Samosa (qeema)', 'keema samosa meat samosa', 'fried', 'samosa', 50, ['beefMince', 21], [['maida', 18], ['onion', 6], ['spices', 1.5]], F('oil', 6.5, 8.5, 9)), // LFAC qeema samosa 45 g
   D('pakora', 'Pakoray', 'pakora pakoda bhajia fritters bhajiya ilyasi masjid pakoray ilyasi pakora pakoray abbottabad', 'fried', 'plate', 100, null, [['besan', 30], ['onion', 30], ['potato', 20], ['spinach', 10], ['spices', 2]], F('oil', 14, 18, 20)),
-  D('dahi_bhalla', 'Dahi bhalla', 'dahi baray dahi vada dahi bade', 'fried', 'plate', 220, null, [['mash', 30], ['dahi', 120], ['sugar', 6], ['spices', 2]], F('oil', 8, 10, 12)),
-  D('chana_chaat', 'Chana chaat', 'chaat chickpea chaat chana chat chole chaat', 'snack', 'plate', 180, null, [['kabuli', 40], ['potato', 30], ['onion', 15], ['tomato', 20], ['sugar', 3], ['spices', 3]], NOFAT),
+  D('dahi_bhalla', 'Dahi bhalla', 'dahi baray dahi vada dahi bade amritsari dahi bhallay dilbahar dahi baray hafiz dahi bhalle', 'fried', 'plate', 220, null, [['mash', 30], ['dahi', 120], ['sugar', 6], ['spices', 2]], F('oil', 8, 10, 12)),
+  D('chana_chaat', 'Chana chaat', 'chaat chickpea chaat chana chat chole chaat rajoo ki chaat shah alami chana chaat bohri bazaar chaat', 'snack', 'plate', 180, null, [['kabuli', 40], ['potato', 30], ['onion', 15], ['tomato', 20], ['sugar', 3], ['spices', 3]], NOFAT),
   D('aloo_chaat', 'Aloo chaat', 'aloo chaat alu chaat aaloo chaat aloo chat alu chat potato chaat chatpatay aloo آلو چاٹ', 'snack', 'plate', 200, null, [['potato', 150], ['kabuli', 15], ['onion', 15], ['tomato', 15], ['sugar', 8], ['spices', 3]], NOFAT), // boiled potato, imli chutney (sugar), chaat masala; QK's phone 2026-12-05: was heard as aloo gosht
   // 2 puris (LFAC 68 g each) + ~110 g halwa + ~160 g cholay; fat = puri oil 20 + halwa ghee 16 + cholay oil 10 at home.
-  D('halwa_puri', 'Halwa puri plate (2 puri, halwa, cholay)', 'halwa puri plate nashta thaal puri halwa halwa poori peshawari halwa puri', 'fried', 'plate', 400, null, [['atta', 90], ['suji', 35], ['sugar', 30], ['kabuli', 45], ['onion', 25], ['tomato', 35], ['spices', 5]], F('ghee', 46, 58, 66)),
+  D('halwa_puri', 'Halwa puri plate (2 puri, halwa, cholay)', 'halwa puri plate nashta thaal puri halwa halwa poori peshawari halwa puri sadiq halwa puri taj mahal halwa puri chand sahab halwa puri peshori halwa puri', 'fried', 'plate', 400, null, [['atta', 90], ['suji', 35], ['sugar', 30], ['kabuli', 45], ['onion', 25], ['tomato', 35], ['spices', 5]], F('ghee', 46, 58, 66)),
   D('suji_halwa', 'Suji halwa', 'halwa sooji halwa', 'sweet', 'katori', 110, null, [['suji', 35], ['sugar', 30]], F('ghee', 16, 20, 24)), // CoFID 17-799: 342 kcal/100 g
 
   // Fast food (chains). Built as recipes; official chain values can override them in js/menus.js.
@@ -322,10 +323,10 @@ export const DISHES = [
   D('milkshake', 'Milkshake', 'shake mango shake', 'drink', 'glass', 300, null, [['milk', 250], ['sugar', 25], ['cream', 20]], NOFAT),
 
   // Street carts and stalls.
-  D('bun_kebab', 'Bun kebab', 'bun kabab anda bun', 'street', 'bun kebab', 160, ['beefMince', 25], [['bun', 60], ['chanaDal', 20], ['egg', 25], ['onion', 15], ['ketchup', 10]], F('oil', 8, 10, 12)), // bun + lentil-heavy shami patty dipped in egg
+  D('bun_kebab', 'Bun kebab', 'bun kabab anda bun anda wala bun kabab bun kebab with egg nursery bun kabab tipu burger bun kabab', 'street', 'bun kebab', 160, ['beefMince', 25], [['bun', 60], ['chanaDal', 20], ['egg', 25], ['onion', 15], ['ketchup', 10]], F('oil', 8, 10, 12)), // bun + lentil-heavy shami patty dipped in egg
   D('anda_shami_burger', 'Anda shami burger', 'anda shami burger egg shami', 'street', 'burger', 205, ['beef', 42], [['bun', 60], ['chanaDal', 20], ['egg', 58], ['cabbage', 15], ['ketchup', 10]], F('oil', 11, 13, 15)), // bun + 75 g shami (LFAC) + fried egg
   D('paratha_roll', 'Chicken paratha roll', 'roll paratha roll chicken roll kathi roll paratha karachi', 'street', 'roll', 190, ['chicken', 65], [['atta', 85], ['mayo', 8], ['ketchup', 8], ['onion', 20], ['spices', 3]], F('ghee', 10, 14, 16)), // LFAC kabab roll 183 g with 71 g carbs
-  D('gol_gappay', 'Gol gappay (plate of 6)', 'gol gappay pani puri gol gappe nisbat gol gappay golgappa gol gappe lahori panipuri', 'street', 'plate', 150, null, [['suji', 24], ['kabuli', 10], ['potato', 30], ['sugar', 8], ['spices', 3]], F('oil', 6, 7, 8)),
+  D('gol_gappay', 'Gol gappay (plate of 6)', 'gol gappay pani puri gol gappe nisbat gol gappay golgappa gol gappe lahori panipuri khatay meethay gol gappay aminpur gol gappay pani puri prince road', 'street', 'plate', 150, null, [['suji', 24], ['kabuli', 10], ['potato', 30], ['sugar', 8], ['spices', 3]], F('oil', 6, 7, 8)),
   D('fruit_chaat', 'Fruit chaat', 'fruit chaat', 'street', 'plate', 200, null, [['banana', 60], ['apple', 60], ['mango', 40], ['sugar', 6], ['spices', 1]], NOFAT),
   D('samosa_chaat', 'Samosa chaat', 'samosa chaat chana samosa', 'street', 'plate', 250, null, [['maida', 25], ['potato', 40], ['kabuli', 30], ['dahi', 50], ['onion', 15], ['sugar', 6], ['spices', 3]], F('oil', 10, 12, 13)),
   D('pav_bhaji', 'Pav bhaji (2 pav)', 'pav bhaji pao bhaji paav bhaji', 'street', 'plate', 300, null, [['bun', 80], ['potato', 80], ['mixedVeg', 60], ['peas', 20], ['tomato', 60], ['onion', 30], ['capsicum', 20], ['spices', 5]], F('butter', 18, 25, 30)), // bhaji ~220 g + 2 pav (40 g each), butter in the bhaji and on the pav
@@ -338,13 +339,13 @@ export const DISHES = [
   D('biscuits', 'Biscuits (3)', 'biscuit biscuits cookies rusk papay', 'sweet', 'pack', 30, null, [['maida', 20], ['sugar', 6]], F('oil', 5, 5, 5)),
   D('donut', 'Glazed donut', 'donut doughnut', 'sweet', 'donut', 55, null, [['maida', 25], ['sugar', 12], ['milk', 5]], F('oil', 9, 10, 11)),
   D('ice_cream', 'Ice cream (2 scoops)', 'ice cream icecream scoop kulfi', 'sweet', 'cup', 140, null, [['iceCream', 140]], NOFAT),
-  D('rabri', 'Rabri', 'rabri rabdi haji rabri dehli rabri delhi rabri', 'sweet', 'katori', 120, null, [['milk', 300], ['sugar', 20], ['nuts', 3]], NOFAT),
-  D('ras_malai', 'Ras malai', 'ras malai rasmalai', 'sweet', 'piece', 60, null, [['paneer', 20], ['milk', 60], ['sugar', 10], ['nuts', 2]], NOFAT),
-  D('mithai', 'Mithai (barfi, chamcham)', 'mithai barfi chamcham milk cake sweets khoya barfi mishri wama chakwal barfi', 'sweet', 'piece', 45, null, [['khoya', 20], ['sugar', 12]], F('ghee', 1, 1, 1)), // LFAC barfi 40 g, FNDDS 45 g at 283 kcal/100 g
+  D('rabri', 'Rabri', 'rabri rabdi haji rabri dehli rabri delhi rabri burns road rabri rabri doodh karachi', 'sweet', 'katori', 120, null, [['milk', 300], ['sugar', 20], ['nuts', 3]], NOFAT),
+  D('ras_malai', 'Ras malai', 'ras malai rasmalai inayat ras malai sialkoti ras malai', 'sweet', 'piece', 60, null, [['paneer', 20], ['milk', 60], ['sugar', 10], ['nuts', 2]], NOFAT),
+  D('mithai', 'Mithai (barfi, chamcham)', 'mithai barfi chamcham milk cake sweets khoya barfi mishri wama chakwal barfi bengali mithai faisalabad', 'sweet', 'piece', 45, null, [['khoya', 20], ['sugar', 12]], F('ghee', 1, 1, 1)), // LFAC barfi 40 g, FNDDS 45 g at 283 kcal/100 g
   D('laddu', 'Laddu (besan / motichoor)', 'laddu ladoo laddoo motichoor besan laddu', 'sweet', 'piece', 60, null, [['besan', 25], ['sugar', 20]], F('ghee', 8, 8, 8)), // FNDDS ladoo 60 g at 411 kcal/100 g
   D('sohan_halwa', 'Sohan halwa', 'sohan halwa multani hafiz sohan halwa nawabi sohan halwa derewal sohan halwa qadeemi sohan halwa', 'sweet', 'piece', 50, null, [['sugar', 18], ['milk', 30], ['maida', 8], ['nuts', 7]], F('ghee', 8, 8, 8)), // LFAC 2024: 1 piece 50 g
-  D('kulfi', 'Kulfi', 'kulfi khoya kulfi malai kulfi matka kulfi', 'sweet', 'kulfi', 70, null, [['milk', 150], ['sugar', 12], ['nuts', 3]], NOFAT),
-  D('falooda', 'Falooda', 'falooda faluda kulfi falooda lahori falooda rabri falooda doodh falooda riaz falooda peshawari falooda yakatoot falooda khoya falooda gola falooda', 'sweet', 'glass', 300, null, [['milk', 200], ['sugar', 25], ['iceCream', 60], ['vermicelli', 10], ['nuts', 5]], NOFAT),
+  D('kulfi', 'Kulfi', 'kulfi khoya kulfi malai kulfi matka kulfi pista kulfi delhi jama masjid kulfi punjabi khoya qulfi shikarpuri kulfi', 'sweet', 'kulfi', 70, null, [['milk', 150], ['sugar', 12], ['nuts', 3]], NOFAT),
+  D('falooda', 'Falooda', 'falooda faluda kulfi falooda lahori falooda rabri falooda doodh falooda riaz falooda peshawari falooda yakatoot falooda khoya falooda gola falooda rooh afza falooda', 'sweet', 'glass', 300, null, [['milk', 200], ['sugar', 25], ['iceCream', 60], ['vermicelli', 10], ['nuts', 5]], NOFAT),
   D('nankhatai', 'Nankhatai', 'nankhatai nan khatai', 'sweet', 'piece', 25, null, [['maida', 12], ['sugar', 6]], F('ghee', 6, 6, 6)),
   D('cream_roll', 'Cream roll', 'cream roll bakery', 'sweet', 'piece', 50, null, [['maida', 18], ['cream', 10], ['sugar', 8]], F('butter', 8, 8, 8)),
   D('cake_slice', 'Cake slice', 'cake slice coffee cake sponge chocolate cake fudge cake', 'sweet', 'slice', 70, null, [['maida', 25], ['sugar', 20], ['egg', 10]], F('butter', 10, 10, 10)),
@@ -361,7 +362,7 @@ export const DISHES = [
   D('chai', 'Chai (doodh patti)', 'tea doodh patti chai milk tea چائے chaah sheer chai shiday chai tandoori chai gurr chai dhaba chai', 'drink', 'cup', 150, null, [['milk', 100], ['sugar', 10]], NOFAT),
   D('chai_no_sugar', 'Chai (no sugar)', 'chai bina cheeni sugar free chai pheeki chai tea without sugar', 'drink', 'cup', 150, null, [['milk', 100]], NOFAT),
   D('sugarcane_juice', 'Sugarcane juice (ganne ka ras)', 'ganne ka ras ganay ka ras ganna juice sugarcane juice گنے کا رس', 'drink', 'glass', 300, null, [['caneJuice', 300]], NOFAT),
-  D('kehwa', 'Kehwa (green tea)', 'kehwa qehwa green tea peshawari qehwa green chai kawha qawa northern qawa peshawari chai peshawari kehwa', 'drink', 'cup', 150, null, [['sugar', 5]], NOFAT),
+  D('kehwa', 'Kehwa (green tea)', 'kehwa qehwa green tea peshawari qehwa green chai kawha qawa northern qawa peshawari chai peshawari kehwa haji chai kehwa namak wala kehwa qissa khwani qehwa', 'drink', 'cup', 150, null, [['sugar', 5]], NOFAT),
   D('sweet_lassi', 'Lassi (sweet)', 'meethi lassi feeka lassi', 'drink', 'glass', 300, null, [['dahi', 200], ['milk', 50], ['sugar', 25]], NOFAT),
   D('salted_lassi', 'Lassi (salted)', 'namkeen lassi chaas lassi namkeen chhachh chaach shomleh shlombeh shlombe shalombay triwai shlombay shulambay diltar dilter', 'drink', 'glass', 300, null, [['dahi', 200]], NOFAT),
 
@@ -621,7 +622,7 @@ export const DISHES = [
   D('magaz_masala', 'Magaz masala (brain)', 'magaz masala maghaz masala bheja masala brain masala magaz', 'curry', 'plate', 220, ['brain', 180], [['onion', 30], ['tomato', 50], ['spices', 8]], F('oil', 16, 24, 30)), // goat brain in tawa masala (SR lamb brain 122, beef brain 143 kcal/100 g raw)
   D('brain_fry', 'Brain fry (magaz fry)', 'brain fry magaz fry maghaz fry bheja fry fried brain', 'fried', 'plate', 150, ['brain', 150], [['besan', 15], ['egg', 15], ['spices', 4]], F('oil', 14, 18, 22)), // brain slices in egg-besan batter, shallow-fried ≈ 290 kcal/100 g
   D('gurda_kapura', 'Gurda kapura (tawa)', 'gurda kapura gurde kapure kapooray gurda kapoora kapura', 'curry', 'plate', 200, ['kidney', 200], [['onion', 30], ['tomato', 50], ['spices', 8]], F('oil', 14, 22, 28)), // kidneys and kapura on the tawa (SR lamb kidney 97 kcal/100 g raw)
-  D('takatak', 'Takatak (mixed offal, tawa)', 'takatak taka tak katakat kata kat kata kat karachi karrakat', 'curry', 'plate', 250, ['kidney', 130], [['brain', 60], ['liver', 40], ['onion', 30], ['tomato', 50], ['spices', 8]], F('butter', 16, 24, 30)), // kidney, kapura, brain and liver chopped on the tawa with butter
+  D('takatak', 'Takatak (mixed offal, tawa)', 'takatak taka tak katakat kata kat kata kat karachi karrakat bolan katakat laziz katakat', 'curry', 'plate', 250, ['kidney', 130], [['brain', 60], ['liver', 40], ['onion', 30], ['tomato', 50], ['spices', 8]], F('butter', 16, 24, 30)), // kidney, kapura, brain and liver chopped on the tawa with butter
   D('testi_kebab', 'Testi kebab (kapura, tawa)', 'testi kebab testi kabab testi tikka', 'bbq', 'plate', 160, ['kidney', 200], [['onion', 20], ['tomato', 30], ['spices', 5]], F('butter', 10, 15, 20)), // ~140 g cooked kapura in tawa masala (SR lamb variety meats 85-97 kcal/100 g raw)
   D('dhaka_chicken', 'Dhaka chicken (plate)', 'dhaka chicken dhakka chicken dhaka murgh', 'fastfood', 'plate', 260, ['chickenSkin', 220], [['maida', 15], ['dahi', 20], ['ketchup', 20], ['spices', 8]], F('oil', 18, 24, 30)), // Lahori: marinated chicken fried, then tossed in chilli-garlic masala ≈ 300 kcal/100 g
   D('mirchi_salan', 'Mirchi ka salan', 'mirchi ka salan mirch ka salan mirchi salan hyderabadi mirchi', 'curry', 'katori', 150, null, [['capsicum', 70], ['peanuts', 15], ['sesame', 8], ['coconut', 10], ['onion', 15], ['spices', 5]], F('oil', 12, 18, 24)), // green chillies in peanut-sesame-coconut gravy ≈ 200-270 kcal/100 g
@@ -631,7 +632,7 @@ export const DISHES = [
   // Pakistani regional foods (pk-foods research, 2026-12-10: Punjab, Sindh, KPK, Balochistan, GB, Islamabad/Pindi),
   // deduped across regions. Ingredient grams are the researchers' estimates scaled from the cited recipe, not
   // weighed: QK to review. Shaadi fat = restaurant + 20% (estimate). See docs/research/pk-regional-foods-2026-12-10.md.
-  D('murgh_cholay', 'Murgh cholay (chicken with chickpeas)', 'murgh cholay murgh chanay murgh channay murgh chole chicken cholay chicken chanay lahori murgh cholay مرغ چھولے chicken channay anday murgh cholay', 'curry', 'katori', 280, ['chicken', 90], [['kabuli', 50], ['onion', 30], ['tomato', 40], ['dahi', 10], ['spices', 4]], F('oil', 12, 22, 26)), // pk-foods Islamabad, Punjab: https://foodfusion.com/recipe/murgh-cholay-recipe/; grams estimate
+  D('murgh_cholay', 'Murgh cholay (chicken with chickpeas)', 'murgh cholay murgh chanay murgh channay murgh chole chicken cholay chicken chanay lahori murgh cholay مرغ چھولے chicken channay anday murgh cholay chicken chaney tooba murgh chanay ghousia murgh channay bundu khan murgh cholay', 'curry', 'katori', 280, ['chicken', 90], [['kabuli', 50], ['onion', 30], ['tomato', 40], ['dahi', 10], ['spices', 4]], F('oil', 12, 22, 26)), // pk-foods Islamabad, Punjab: https://foodfusion.com/recipe/murgh-cholay-recipe/; grams estimate
   D('chikar_cholay', 'Chikar cholay', 'chikar cholay chikkar cholay chikkar chanay chikar chole chikar channay چکڑ چھولے', 'curry', 'plate', 250, null, [['kabuli', 140], ['masoor', 15], ['onion', 25], ['tomato', 25], ['spices', 5]], F('ghee', 12, 20, 24)), // pk-foods Punjab: https://patelbros.com/indian-recipes/chikar-cholay; grams estimate
   D('bong_paye', 'Bong paye (shank and trotters)', 'bong paye بونگ پائے', 'curry', 'bowl', 350, ['beef', 160], [['onion', 25], ['spices', 8], ['atta', 8]], F('oil', 25, 40, 48)), // pk-foods Punjab: https://masala.tv/lahori-special-bong-paye/; grams estimate
   D('kunna_gosht', 'Kunna gosht (Chinioti mutton kunna)', 'kunna gosht matka gosht کُنّا گوشت chinioti gosht کُنّا گوشت', 'curry', 'bowl', 300, ['mutton', 170], [['onion', 30], ['dahi', 20], ['garlic', 8], ['spices', 6]], F('ghee', 25, 40, 48)), // pk-foods Islamabad, Punjab: https://www.dawn.com/news/1168649/food-stories-kunna-gosht; grams estimate
@@ -666,7 +667,7 @@ export const DISHES = [
   D('bajra_roti', 'Bajra roti (millet roti)', 'bajra roti saraiki) bajra roti thari bajri roti', 'bread', 'piece', 90, null, [['bajra', 80]], F('ghee', 8, 10, 12)), // pk-foods Punjab, Sindh: https://en.wikipedia.org/wiki/Saraiki_cuisine; grams estimate
   D('malpura', 'Malpura / maal pooray', 'malpura malpura / maal pooray malpuray malpua malpoora مالپوڑے', 'sweet', 'piece', 60, null, [['maida', 25], ['milk', 20], ['sugar', 12]], F('ghee', 8, 12, 14)), // pk-foods Punjab: https://en.wikipedia.org/wiki/Saraiki_cuisine; grams estimate
   D('thandai', 'Thandai / sardai', 'thandai thandai / sardai thandayi sardayi ٹھنڈائی sardai sardai / thandai سردائی', 'drink', 'glass', 300, null, [['milk', 220], ['nuts', 12], ['sugar', 25], ['spices', 2]], NOFAT), // pk-foods Islamabad, Punjab: https://en.wikipedia.org/wiki/Saraiki_cuisine; grams estimate
-  D('gola_ganda', 'Gola ganda (shaved ice)', 'gola ganda gola gola gunda گولا گنڈا gola ganda malai', 'sweet', 'piece', 200, null, [['syrup', 50], ['condensedMilk', 15]], NOFAT), // pk-foods Islamabad, Punjab, Sindh: https://en.wikipedia.org/wiki/Saraiki_cuisine; grams estimate
+  D('gola_ganda', 'Gola ganda (shaved ice)', 'gola ganda gola gola gunda گولا گنڈا gola ganda malai dhoraji gola saleem qadir gola ganda gola with condensed milk', 'sweet', 'piece', 200, null, [['syrup', 50], ['condensedMilk', 15]], NOFAT), // pk-foods Islamabad, Punjab, Sindh: https://en.wikipedia.org/wiki/Saraiki_cuisine; grams estimate
   D('gur_wale_chawal', 'Gur wale chawal (jaggery rice)', 'gur wale chawal گڑ والے چاول', 'sweet', 'katori', 180, null, [['rice', 50], ['gur', 40], ['nuts', 5]], F('ghee', 8, 12, 14)), // pk-foods Punjab: https://masala.tv/gurh-walay-chawal/; grams estimate
   D('chirray', 'Chirray (barbecued sparrows)', 'chirray chiryan chiriyan چڑے', 'bbq', 'plate', 120, ['quail', 100], [['besan', 5], ['spices', 3]], F('oil', 8, 12, 14)), // pk-foods Punjab: https://www.dawn.com/news/1727924; grams estimate; small birds as quail
   D('camel_kebab', 'Camel kebab (tawa)', 'camel kebab oont kabab unt kabab unth kabab', 'street', 'plate', 180, ['beef', 120], [['onion', 20], ['spices', 4]], F('oil', 12, 18, 22)), // pk-foods Punjab: https://migrationology.com/gujranwala-food-tour/; grams estimate; camel/yak meat as lean beef (no FDC entry)
@@ -674,7 +675,7 @@ export const DISHES = [
   D('chicken_pakora', 'Chicken pakora', 'chicken pakora chicken pakoray chicken pakoda murgh pakora چکن پکوڑا', 'fried', 'plate', 150, ['chickenBreast', 90], [['besan', 30], ['spices', 3]], F('oil', 15, 22, 26)), // pk-foods Punjab: https://en.wikipedia.org/wiki/Lahori_cuisine; grams estimate
   D('qeema_paratha', 'Qeema paratha', 'qeema paratha keema paratha kima paratha qeema parantha qeema anda paratha قیمہ پراٹھا keema parantha', 'bread', 'piece', 180, ['beefMince', 60], [['atta', 80], ['onion', 15], ['spices', 3]], F('ghee', 12, 20, 24)), // pk-foods Islamabad, Punjab: https://food.tribune.com.pk/en/recipe/qeema-paratha; grams estimate
   D('gobhi_paratha', 'Gobhi paratha', 'gobhi paratha gobi paratha gobhi parantha گوبھی پراٹھا gobi parantha', 'bread', 'piece', 160, null, [['atta', 80], ['cauliflower', 60], ['spices', 2]], F('ghee', 10, 18, 22)), // pk-foods Islamabad, Punjab: https://en.wikipedia.org/wiki/Punjabi_cuisine; grams estimate
-  D('bhatura', 'Pathooray / bhature (fried bread, with chanay)', 'bhatura bhatura / pathooray pathooray pathoora pathura nan pathooray بھٹورا pathooray / bhature pathore patoore patooray chanay pathooray پٹھورے', 'bread', 'plate', 330, null, [['maida', 120], ['suji', 15], ['dahi', 20], ['kabuli', 50], ['onion', 20], ['tomato', 30], ['spices', 4]], F('oil', 28, 38, 46)), // pk-foods Islamabad, Punjab: https://tribune.com.pk/story/2354094/entertainment; grams estimate
+  D('bhatura', 'Pathooray / bhature (fried bread, with chanay)', 'bhatura bhatura / pathooray pathooray pathoora pathura nan pathooray بھٹورا pathooray / bhature pathore patoore patooray chanay pathooray پٹھورے pathooray channay lohari pathoora', 'bread', 'plate', 330, null, [['maida', 120], ['suji', 15], ['dahi', 20], ['kabuli', 50], ['onion', 20], ['tomato', 30], ['spices', 4]], F('oil', 28, 38, 46)), // pk-foods Islamabad, Punjab: https://tribune.com.pk/story/2354094/entertainment; grams estimate
   D('missi_roti', 'Besan roti (gram flour roti)', 'missi roti مسی روٹی besan roti vesan roti', 'bread', 'piece', 110, null, [['besan', 50], ['atta', 30], ['onion', 15], ['spices', 2]], F('ghee', 6, 10, 12)), // pk-foods Islamabad, Punjab: https://tribune.com.pk/article/77439/chilly-rainy-winter-this-besan-roti-and-muzaffar-will-surely-warm-you-up; grams estimate
   D('qatlama', 'Qatlama (fried spiced flatbread)', 'lahori katlama katlama qatlama katlamay katlamma qatlamah لاہوری قتلمہ qatlamay qatlame qatlamma قتلمہ', 'street', 'piece', 120, null, [['maida', 70], ['besan', 10], ['onion', 5], ['spices', 3]], F('oil', 15, 20, 24)), // pk-foods Islamabad, Punjab: https://tribune.com.pk/story/2354094/entertainment; grams estimate
   D('meethi_roti', 'Meethi roti / gur ki roti', 'meethi roti meethi tikki میٹھی روٹی', 'bread', 'piece', 110, null, [['atta', 70], ['gur', 25]], F('ghee', 8, 12, 14)), // pk-foods Punjab: https://www.vegrecipesofindia.com/gur-ki-roti-recipe-jaggery-roti/; grams estimate
@@ -738,7 +739,7 @@ export const DISHES = [
   D('thadal', 'Thadal (Sindhi cooling dry-fruit milk)', 'thadal thaadal thadhal thandal sindhi thandai ٹھنڈل / ٹھڈل', 'drink', 'glass', 250, null, [['milk', 150], ['nuts', 20], ['sugar', 20], ['spices', 2]], NOFAT), // pk-foods Sindh: https://en.wikipedia.org/wiki/Sindhi_cuisine; grams estimate
   D('khumbhi_thari', 'Khumbhi (Thar desert mushroom curry)', 'khumbhi thari khumbhi کھمبی sindhi', 'curry', 'bowl', 200, null, [['mushroom', 120], ['onion', 30], ['tomato', 30], ['spices', 3]], F('oil', 10, 12, 14)), // pk-foods Sindh: https://dailytimes.com.pk/453421/indigenous-vegetables-and-food-of-thar/; grams estimate
   D('shikarpuri_achar', 'Shikarpuri achar (mixed pickle)', 'شکارپوری اچار', 'side', 'katori', 20, null, [['mixedVeg', 12], ['spices', 2]], F('oil', 6, 6, 7)), // pk-foods Sindh: https://en.wikipedia.com/wiki/Shikarpuri_achar; grams estimate
-  D('sindhi_papad', 'Sindhi papad', 'sindhi papad papad pappad papad roasted سندھی پاپڑ', 'snack', 'piece', 18, null, [['mash', 12], ['spices', 1]], F('oil', 0, 4, 5)), // pk-foods Sindh: https://en.wikipedia.org/wiki/Sindhi_cuisine; grams estimate; serving weight set to its ingredient total (dense, little water)
+  D('sindhi_papad', 'Sindhi papad', 'sindhi papad papad pappad papad roasted سندھی پاپڑ sea view papar papar wala fried papar', 'snack', 'piece', 18, null, [['mash', 12], ['spices', 1]], F('oil', 0, 4, 5)), // pk-foods Sindh: https://en.wikipedia.org/wiki/Sindhi_cuisine; grams estimate; serving weight set to its ingredient total (dense, little water)
   D('khichiya', 'Khichiya / kheecha (rice-flour papad)', 'khichiya khichiya / kheecha khichiya papad کھیچا', 'snack', 'piece', 18, null, [['rice', 13]], F('oil', 0, 4, 5)), // pk-foods Sindh: https://en.wikipedia.org/wiki/Sindhi_cuisine; grams estimate; serving weight set to its ingredient total (dense, little water)
   D('qeema_masoor_pulao', 'Qeema masoor pulao (Memon)', 'qeema masoor pulao keema masoor pulao masoor qeema pulao قیمہ مسور پلاؤ', 'rice', 'plate', 300, ['beefMince', 80], [['rice', 80], ['masoor', 30], ['onion', 30], ['dahi', 15], ['spices', 4]], F('oil', 15, 22, 26)), // pk-foods Sindh: https://tribune.com.pk/story/1352820/5-mouth-watering-memoni-dishes-must-try; grams estimate
   D('memoni_dhokray', 'Dhokray (Memon gram-flour dumplings in tomato curry)', 'memoni dhokray dhokray dhokla curry ڈھوکرے', 'curry', 'bowl', 250, null, [['besan', 50], ['tomato', 100], ['onion', 20], ['spices', 4]], F('oil', 15, 20, 24)), // pk-foods Sindh: https://tribune.com.pk/story/1352820/5-mouth-watering-memoni-dishes-must-try; grams estimate
@@ -868,7 +869,7 @@ export const DISHES = [
   D('sheerag', 'Sheerag (date syrup)', 'sheerag shirag sheerg شیرگ', 'side', 'cup', 20, null, [['dateSyrup', 20]], NOFAT), // pk-foods Balochistan: https://jdss.org.pk/issues/v1/4/traditional-food-delicacies-across-the-balochistan.pdf; grams estimate
   D('shir_rogho', 'Shir rogho (butter milk tea)', 'shir rogho sheer rogho sheer roghan chai شیر روغو', 'drink', 'cup', 200, null, [['milk', 150]], F('butter', 8, 8, 10)), // pk-foods Balochistan: https://en.wikipedia.org/wiki/Hazara_cuisine; grams estimate
   D('sulemani_chai', 'Sulemani chai (black tea, no milk)', 'sulemani chai سلیمانی چائے', 'drink', 'cup', 150, null, [['sugar', 8]], NOFAT), // pk-foods Balochistan: https://jdss.org.pk/issues/v1/4/traditional-food-delicacies-across-the-balochistan.pdf; grams estimate
-  D('quetta_clay_pot_chai', 'Matka / clay-pot chai (Quetta café)', 'quetta clay pot chai matka / clay-pot chai matka chai kulhar chai kulhad chai مٹکا چائے', 'drink', 'cup', 150, null, [['milk', 90], ['sugar', 10]], NOFAT), // pk-foods Balochistan: https://www.arabnews.pk/pakistan/quetta-tea-cafes-bring-late-night-buzz-to-pakistans-sleepy-capital-3001375; grams estimate
+  D('quetta_clay_pot_chai', 'Matka / clay-pot chai (Quetta café)', 'quetta clay pot chai matka / clay-pot chai matka chai kulhar chai kulhad chai مٹکا چائے hussainabad matka chai matka chai karachi', 'drink', 'cup', 150, null, [['milk', 90], ['sugar', 10]], NOFAT), // pk-foods Balochistan: https://www.arabnews.pk/pakistan/quetta-tea-cafes-bring-late-night-buzz-to-pakistans-sleepy-capital-3001375; grams estimate
   D('chapshuro', 'Chapshuro (meat-stuffed flatbread)', 'chapshuro chapshoro chapshooro chapsuro chapshuro hunza چپ شورو', 'bread', 'piece', 190, ['beefMince', 50], [['atta', 75], ['onion', 30], ['tomato', 15], ['spices', 3]], F('oil', 8, 15, 18)), // pk-foods Gb: https://archive.aramcoworld.com/issue/200603/hunza/recipes.htm; grams estimate
   D('phitti', 'Phitti (Hunza wholewheat bread)', 'phitti hunza bread ptok پھٹی', 'bread', 'piece', 150, null, [['atta', 110]], F('butter', 10, 10, 12)), // pk-foods Gb: https://en.wikipedia.org/wiki/Phitti; grams estimate
   D('diram_phitti', 'Diram phitti (sprouted-wheat sweet bread)', 'diram phitti دیرم پھٹی', 'bread', 'piece', 120, null, [['atta', 90]], F('butter', 10, 12, 14)), // pk-foods Gb: https://thehighasia.com/?p=10090; grams estimate
@@ -915,11 +916,11 @@ export const DISHES = [
   D('aloo_anday', 'Aloo anday (egg and potato curry)', 'aloo anday anday aloo aloo anda egg aloo curry آلو انڈے', 'curry', 'katori', 260, null, [['egg', 100], ['potato', 110], ['onion', 30], ['tomato', 50], ['spices', 4]], F('oil', 12, 20, 24)), // pk-foods Islamabad: https://cookpad.com/pk/recipes/15348828-anday-aloo-koftay; grams estimate
   D('makhan_chanay', 'Makhan chanay (buttery Pindi chickpeas)', 'makhan chanay makhan channay makhni chana makhni chanay makkhan chanay butter chanay makhni cholay مکھن چنے', 'curry', 'katori', 250, null, [['kabuli', 70], ['tomato', 40], ['onion', 20], ['cream', 15], ['spices', 4]], F('butter', 12, 22, 26)), // pk-foods Islamabad: https://www.dawn.com/news/1120586/rawalpindi-treats-a-street-of-many-flavours; grams estimate
   D('aloo_naan', 'Aloo naan (potato-stuffed naan)', 'aloo naan alu naan aloo nan potato naan آلو نان', 'bread', 'piece', 190, null, [['maida', 110], ['potato', 70], ['onion', 10], ['spices', 3]], F('butter', 6, 12, 14)), // pk-foods Islamabad: https://www.dawn.com/news/1374457; grams estimate
-  D('chicken_naan', 'Chicken naan (chicken-stuffed roghni naan)', 'chicken naan chicken roghni naan chicken nan چکن نان', 'bread', 'piece', 200, ['chicken', 55], [['maida', 110], ['egg', 5], ['sesame', 2], ['spices', 3]], F('butter', 8, 14, 17)), // pk-foods Islamabad: https://www.dawn.com/news/1120586/rawalpindi-treats-a-street-of-many-flavours; grams estimate
+  D('chicken_naan', 'Chicken naan (chicken-stuffed roghni naan)', 'chicken naan chicken roghni naan chicken nan چکن نان banni chicken roghni naan', 'bread', 'piece', 200, ['chicken', 55], [['maida', 110], ['egg', 5], ['sesame', 2], ['spices', 3]], F('butter', 8, 14, 17)), // pk-foods Islamabad: https://www.dawn.com/news/1120586/rawalpindi-treats-a-street-of-many-flavours; grams estimate
   D('mooli_paratha', 'Mooli paratha (radish paratha)', 'mooli paratha', 'bread', 'piece', 150, null, [['atta', 80], ['radish', 60], ['spices', 2]], F('ghee', 10, 18, 22)), // pk-foods Islamabad: https://kfoods.com/recipes/how-to-make-mooli-paratha_sid756; grams estimate
   D('pizza_paratha', 'Pizza paratha', 'pizza paratha pizza parantha پیزا پراٹھا', 'street', 'piece', 200, ['chicken', 40], [['atta', 80], ['mozzarella', 30], ['capsicum', 15], ['onion', 10], ['ketchup', 10]], F('oil', 10, 15, 18)), // pk-foods Islamabad: https://masala.tv/pizza-paratha-by-shireen-anwar/; grams estimate
-  D('zinger_paratha_roll', 'Zinger paratha roll', 'zinger paratha roll zinger paratha zinger roll zinger roll paratha zingeratha zinger paratha wrap زنگر پراٹھا رول', 'street', 'piece', 280, ['chickenBreast', 100], [['maida', 95], ['mayo', 15], ['ketchup', 10], ['onion', 10], ['cabbage', 15], ['spices', 3]], F('oil', 22, 30, 36)), // pk-foods Islamabad: https://cookpad.com/eng/recipes/14768945; grams estimate
-  D('behari_roll', 'Behari kebab roll', 'behari roll behari kebab roll bihari roll behari kabab roll bihari kebab roll behari boti roll behari paratha roll bihari roll paratha بہاری رول bihari boti roll', 'street', 'piece', 260, ['beef', 90], [['maida', 80], ['dahi', 20], ['onion', 15], ['mayo', 10], ['spices', 4]], F('oil', 18, 25, 30)), // pk-foods Islamabad: https://masala.tv/behari-kabab-paratha-roll/; grams estimate
+  D('zinger_paratha_roll', 'Zinger paratha roll', 'zinger paratha roll zinger paratha zinger roll zinger roll paratha zingeratha zinger paratha wrap زنگر پراٹھا رول chicken crispy roll crispy roll zinger roll karachi چکن کرسپی رول', 'street', 'piece', 280, ['chickenBreast', 100], [['maida', 95], ['mayo', 15], ['ketchup', 10], ['onion', 10], ['cabbage', 15], ['spices', 3]], F('oil', 22, 30, 36)), // pk-foods Islamabad: https://cookpad.com/eng/recipes/14768945; grams estimate
+  D('behari_roll', 'Behari kebab roll', 'behari roll behari kebab roll bihari roll behari kabab roll bihari kebab roll behari boti roll behari paratha roll bihari roll paratha بہاری رول bihari boti roll bihari garlic mayo roll beef bihari paratha roll', 'street', 'piece', 260, ['beef', 90], [['maida', 80], ['dahi', 20], ['onion', 15], ['mayo', 10], ['spices', 4]], F('oil', 18, 25, 30)), // pk-foods Islamabad: https://masala.tv/behari-kabab-paratha-roll/; grams estimate
   D('zinger_shawarma', 'Zinger shawarma (crispy chicken in pita)', 'zinger shawarma zinger shawarma roll zinger shwarma crispy shawarma زنگر شوارما', 'street', 'piece', 250, ['chickenBreast', 90], [['pita', 70], ['maida', 15], ['mayo', 15], ['cabbage', 20], ['cucumber', 10], ['ketchup', 5]], F('oil', 15, 20, 24)), // pk-foods Islamabad: https://cookpad.com/uk/search/zinger%20strips; grams estimate
   D('shawarma_platter', 'Shawarma platter (rice, chicken, garlic sauce)', 'shawarma platter shawarma rice platter platter shawarma arabic platter شوارما پلیٹر', 'rice', 'plate', 450, ['chicken', 120], [['riceCooked', 200], ['pita', 40], ['mayo', 25], ['cucumber', 20], ['cabbage', 20], ['garlic', 3]], F('oil', 12, 18, 22)), // pk-foods Islamabad: https://foodfusion.com/recipe/shawarma-rice-platter/; grams estimate
   D('pizza_fries', 'Pizza fries', 'pizza fries pizza fry loaded pizza fries cheese pizza fries پیزا فرائز', 'street', 'plate', 290, ['chicken', 50], [['potato', 150], ['mozzarella', 30], ['cheese', 15], ['capsicum', 10], ['onion', 10], ['ketchup', 15]], F('oil', 15, 20, 24)), // pk-foods Islamabad: https://www.masala.tv/pizza-fries/; grams estimate
@@ -939,6 +940,47 @@ export const DISHES = [
   D('anday_ka_halwa', 'Anday ka halwa (egg halwa)', 'egg halwa anda halwa', 'sweet', 'katori', 120, null, [['egg', 50], ['khoya', 25], ['sugar', 25], ['nuts', 5]], F('ghee', 15, 20, 24)), // pk-foods Islamabad: https://foodfusion.com/recipe/anday-ka-halwa/; grams estimate
   D('muzaffar', 'Muzaffar (sweet vermicelli with ghee and khoya)', 'muzaffar muzafar seviyan muzaffar meethi seviyan مظفر', 'sweet', 'katori', 120, null, [['vermicelli', 40], ['sugar', 25], ['khoya', 15], ['nuts', 8]], F('ghee', 12, 15, 18)), // pk-foods Islamabad: https://tribune.com.pk/article/77439/chilly-rainy-winter-this-besan-roti-and-muzaffar-will-surely-warm-you-up; grams estimate
   D('gajak', 'Gajak / til chikki', 'gajak gajak / til chikki gachak moongphali patti gur patti گجک', 'sweet', 'piece', 40, null, [['sesame', 20], ['gur', 18]], F('ghee', 2, 2, 2)), // pk-foods Islamabad: https://cookpad.com/eng/recipes/24406121; grams estimate
+  // City street food, second pass (pk-foods PK-STREET, 2026-12-10): grams are estimates scaled from the cited recipe; conf: 'low' = thin source.
+  D('papri_chaat', 'Papri chaat', 'papri chaat papdi chaat papri chat papri chana chaat mix papri chaat پاپڑی چاٹ', 'street', 'plate', 220, null, [['maida', 30], ['kabuli', 60], ['potato', 50], ['dahi', 60], ['onion', 10], ['spices', 3], ['sugar', 5], ['tamarind', 8]], F('oil', 8, 12, 14)), // pk-foods street: https://masala.tv/papri-chaat/; grams estimate
+  D('dahi_puri', 'Dahi puri', 'dahi puri dahi poori dahi batata puri دہی پوری', 'street', 'plate', 180, null, [['suji', 20], ['maida', 10], ['potato', 40], ['dahi', 70], ['spices', 3], ['sugar', 6], ['tamarind', 8], ['besan', 8]], F('oil', 6, 9, 11), { conf: 'low' }), // pk-foods street: https://www.wikipedia.org/wiki/Dahipuri; grams estimate; low confidence (PK-STREET.md)
+  D('bhel_puri', 'Bhel puri', 'bhel puri bhel poori bhelpuri bhail puri بھیل پوری', 'street', 'plate', 150, null, [['rice', 35], ['potato', 30], ['onion', 20], ['tomato', 20], ['peanuts', 10], ['spices', 3], ['tamarind', 8], ['besan', 8]], F('oil', 4, 6, 7)), // pk-foods street: https://www.dawn.com/news/1238105; grams estimate
+  D('dahi_phulki', 'Dahi phulki (Burns Road style)', 'dahi phulki dahi phulkiyan dahi phulkian phulki chaat دہی پھلکی', 'street', 'plate', 220, null, [['besan', 35], ['dahi', 150], ['spices', 3], ['sugar', 5], ['tamarind', 6]], F('oil', 10, 14, 17)), // pk-foods street: https://hamariweb.com/recipes/dahi_phulki_rid2041.aspx; grams estimate
+  D('daal_kachori_aloo_tarkari', 'Daal kachori with aloo tarkari', 'daal kachori aloo tarkari kachori tarkari kachori aloo lal jalebi kachori دال کچوری آلو ترکاری', 'street', 'plate', 260, null, [['maida', 70], ['moong', 15], ['potato', 120], ['tomato', 20], ['spices', 4]], F('oil', 14, 20, 24)), // pk-foods street: https://propakistani.pk/lens/food-tales-from-revamped-burns-road-10-things-you-cannot-miss-photos-videos/; grams estimate
+  D('fruit_cream_chaat', 'Fruit cream chaat', 'fruit cream chaat cream chaat cream fruit chaat fruit cream فروٹ کریم چاٹ', 'sweet', 'bowl', 250, null, [['apple', 50], ['banana', 50], ['mango', 40], ['guava', 30], ['cream', 50], ['sugar', 15], ['condensedMilk', 15]], NOFAT), // pk-foods street: https://theculturetrip.com/asia/pakistan/articles/karachis-best-street-foods-and-where-to-find-them; grams estimate
+  D('makai_chanay', 'Makai chanay (corn and chickpea cart)', 'makai chanay makki chanay chanay makai corn chana masala corn chana مکئی چنے', 'snack', 'cup', 150, null, [['kabuli', 70], ['spices', 3], ['onion', 10], ['tomato', 10]], F('butter', 0, 3, 4)), // pk-foods street: https://migrationology.com/best-street-food-lahore/; grams estimate
+  D('khattay_aloo', 'Khattay aloo (Bohri)', 'khattay aloo khatte aloo khattay alu khatay aloo bohri aloo chaat کھٹے آلو', 'street', 'plate', 180, null, [['potato', 150], ['spices', 4], ['onion', 10], ['tamarind', 6]], F('oil', 3, 5, 6)), // pk-foods street: https://thekarachiwalla.com/2019/05/29/city-food-ramazan-food-stalls-frere-road/; grams estimate
+  D('fish_katakat', 'Fish katakat', 'fish katakat fish kata kat machli katakat fish takatak فش کٹاکٹ', 'bbq', 'plate', 300, ['fish', 220], [['onion', 30], ['tomato', 30], ['spices', 6]], F('oil', 15, 25, 30)), // pk-foods street: https://migrationology.com/karachi-fish-katakat/; grams estimate
+  D('daal_bun_kebab', 'Daal bun kebab', 'daal bun kabab dal bun kebab daal wala bun kebab دال بن کباب', 'street', 'piece', 200, null, [['bun', 60], ['chanaDal', 50], ['egg', 25], ['onion', 10], ['spices', 3]], F('oil', 10, 15, 18)), // pk-foods street: https://propakistani.pk/lens/food-tales-from-revamped-burns-road-10-things-you-cannot-miss-photos-videos/; grams estimate
+  D('chicken_bun_kebab', 'Chicken bun kebab', 'chicken bun kabab chicken bun kebab chicken wala bun kabab چکن بن کباب', 'street', 'piece', 200, ['chickenMince', 50], [['bun', 60], ['chanaDal', 20], ['egg', 25], ['onion', 10], ['spices', 3]], F('oil', 10, 15, 18)), // pk-foods street: https://en.wikipedia.org/wiki/Bun_kebab; grams estimate
+  D('aloo_bun_kebab', 'Aloo bun kebab', 'aloo bun kabab aloo wala bun kebab potato bun kebab آلو بن کباب', 'street', 'piece', 190, null, [['bun', 60], ['potato', 70], ['egg', 25], ['spices', 3]], F('oil', 10, 14, 17)), // pk-foods street: https://en.wikipedia.org/wiki/Bun_kebab; grams estimate
+  D('kaleji_bun_kebab', 'Kaleji bun kebab (Bohri)', 'kaleji bun kabab kaleji bun kebab bohri kaleji bun kalegi bun کلیجی بن کباب', 'street', 'plate', 220, ['liver', 100], [['bun', 60], ['onion', 15], ['spices', 4]], F('oil', 10, 14, 17)), // pk-foods street: https://thekarachiwalla.com/2019/05/29/city-food-ramazan-food-stalls-frere-road/; grams estimate
+  D('hunter_beef_bun', 'Hunter beef bun / burger', 'hunter beef bun hunter beef burger hunter beef sandwich hanifia hunter beef ہنٹر بیف بن', 'street', 'piece', 220, ['beef', 80], [['bun', 70], ['mayo', 15], ['cabbage', 20], ['onion', 10]], F('butter', 5, 8, 10)), // pk-foods street: https://theculturetrip.com/asia/pakistan/articles/karachis-best-street-foods-and-where-to-find-them; grams estimate
+  D('seekh_kebab_roll', 'Seekh kebab paratha roll', 'seekh kabab roll kabab roll beef kabab roll seekh roll kebab paratha roll سیخ کباب رول', 'street', 'piece', 230, ['beefMince', 90], [['maida', 80], ['onion', 15], ['spices', 3]], F('oil', 12, 18, 22)), // pk-foods street: https://tribune.com.pk/story/976166/karachis-top-5-paratha-roll-joints; grams estimate
+  D('malai_boti_roll', 'Malai roll (boti in paratha)', 'malai chicken roll malai roll chicken malai roll ملائی بوٹی رول', 'street', 'piece', 240, ['chickenBreast', 90], [['maida', 80], ['cream', 15], ['mayo', 10], ['onion', 10], ['spices', 2]], F('oil', 12, 18, 22)), // pk-foods street: https://tribune.com.pk/story/976166/karachis-top-5-paratha-roll-joints; grams estimate
+  D('malai_garlic_roll', 'Malai garlic roll', 'malai garlic roll garlic mayo roll chicken garlic roll ملائی گارلک رول', 'street', 'piece', 240, ['chickenBreast', 90], [['maida', 80], ['mayo', 20], ['garlic', 5], ['cream', 10]], F('oil', 12, 18, 22)), // pk-foods street: https://tribune.com.pk/story/976166/karachis-top-5-paratha-roll-joints; grams estimate
+  D('kabab_paratha', 'Kabab paratha (Meerath style)', 'kabab paratha kebab paratha meerath kabab paratha karachi kabab paratha paratha kabab کباب پراٹھا', 'street', 'plate', 300, ['beefMince', 120], [['maida', 90], ['onion', 20], ['spices', 4]], F('oil', 20, 28, 34)), // pk-foods street: https://www.zameen.com/blog/best-street-foods-karachi.html; grams estimate
+  D('arabian_paratha', 'Arabian paratha', 'arabian paratha arabic paratha fresco arabian paratha عربین پراٹھا', 'bread', 'piece', 220, ['chickenMince', 60], [['maida', 90], ['egg', 50], ['onion', 10], ['spices', 2]], F('oil', 15, 20, 24)), // pk-foods street: https://migrationology.com/pakistani-street-food-karachi; grams estimate
+  D('dhaga_kebab', 'Dhaga kebab', 'dhaga kabab dhaga kebab daga kabab thread kebab دھاگہ کباب', 'bbq', 'plate', 200, ['beefMince', 180], [['onion', 10], ['spices', 5]], F('oil', 10, 15, 18)), // pk-foods street: https://masala.tv/?p=21950; grams estimate
+  D('bhaiyya_kebab', 'Bhaiyya kebab (bite-size beef kebab)', 'bhaiya kabab bhaiyya kebab bhayya kabab model town bhaiya kebab بھیا کباب', 'bbq', 'plate', 200, ['beefMince', 170], [['onion', 15], ['spices', 5]], F('oil', 8, 14, 17)), // pk-foods street: https://propakistani.pk/lens/10-best-street-restaurants-in-lahore-you-must-try-out-pictures/; grams estimate
+  D('kali_mirch_karahi', 'Kali mirch karahi', 'kali mirch karahi black pepper karahi kali mirch chicken afridi karahi کالی مرچ کڑاہی', 'curry', 'plate', 300, ['chicken', 220], [['tomato', 30], ['dahi', 20], ['spices', 6]], F('oil', 20, 35, 42)), // pk-foods street: https://www.dawn.com/news/1140694; grams estimate
+  D('tawa_fish', 'Tawa fish (Mozang)', 'tawa fish tawa machli tava fish tawa machhi توا مچھلی', 'bbq', 'plate', 250, ['fish', 200], [['onion', 20], ['spices', 6]], F('oil', 12, 20, 24)), // pk-foods street: https://www.dawn.com/news/1308683; grams estimate
+  D('baam_fish_fry', 'Baam fry (eel)', 'baam fish bam machli baam machhi baam fry بام مچھلی', 'snack', 'plate', 250, ['fish', 200], [['besan', 20], ['spices', 6]], F('oil', 15, 25, 30)), // pk-foods street: https://www.dawn.com/news/1308683; grams estimate
+  D('anda_chanay', 'Anda chanay', 'anda chanay anda channa anda chana egg chana anda cholay انڈا چنے', 'street', 'plate', 300, null, [['egg', 100], ['kabuli', 120], ['onion', 20], ['tomato', 30], ['spices', 5]], F('oil', 15, 22, 26)), // pk-foods street: https://www.arabnews.com/node/2478261; grams estimate
+  D('anda_paratha_chola', 'Anda paratha with chola', 'anda paratha chola anda paratha cholay egg paratha chana anday wala paratha انڈا پراٹھا چولے', 'street', 'plate', 350, null, [['atta', 90], ['egg', 50], ['kabuli', 100], ['onion', 15], ['spices', 4]], F('ghee', 18, 28, 34)), // pk-foods street: https://images.dawn.com/news/1186741; grams estimate
+  D('khashkhash_naan', 'Khashkhash naan', 'khashkhash naan khash khash naan poppy seed naan khaskhas naan خشخاش نان', 'bread', 'piece', 150, null, [['maida', 120], ['milk', 10]], F('butter', 10, 10, 12)), // pk-foods street: https://www.dawn.com/news/1592993; grams estimate
+  D('doli_roti', 'Doli roti (Multani)', 'doli roti dolly roti multani doli roti doli ki roti ڈولی روٹی', 'bread', 'plate', 250, null, [['maida', 100], ['chanaDal', 30], ['kabuli', 40], ['spices', 3]], F('oil', 15, 22, 26), { conf: 'low' }), // pk-foods street: https://tribune.com.pk/story/2501829/entertainment; grams estimate; low confidence (PK-STREET.md)
+  D('pulao_kebab', 'Pulao kebab (Savour style)', 'pulao kabab pulao kebab savour pulao pulao kabab plate پلاؤ کباب', 'rice', 'plate', 450, ['chicken', 90], [['riceCooked', 300], ['beefMince', 40], ['chanaDal', 10], ['spices', 4]], F('oil', 15, 22, 26)), // pk-foods street: https://www.graana.com/blog/everything-you-need-to-know-about-rawalpindi-food-street/amp/; grams estimate
+  D('jaljeera', 'Jaljeera', 'jaljeera jal jeera jaljira zeera pani جل جیرا', 'drink', 'glass', 250, null, [['sugar', 8], ['spices', 3]], NOFAT), // pk-foods street: https://www.marham.pk/healthhub/summer-foods-and-cooling-drinks/; grams estimate
+  D('falsa_sharbat', 'Falsa sharbat', 'falsa sharbat falsa juice phalsa sharbat falsay ka sharbat فالسہ شربت', 'drink', 'glass', 250, null, [['sugar', 25]], NOFAT), // pk-foods street: https://www.zameen.com/blog/traditional-summer-drinks-pakistan.html; grams estimate
+  D('tukh_malanga_sharbat', 'Tukh malanga sharbat', 'tukh malanga tukh malanga sharbat tukhm-e-balanga takh malanga تخم ملنگا شربت', 'drink', 'glass', 250, null, [['sugar', 25]], NOFAT, { conf: 'low' }), // pk-foods street: https://www.graana.com/blog/must-try-summer-drinks-to-beat-the-heat/; grams estimate; low confidence (PK-STREET.md)
+  D('moong_daal_halwa', 'Moong daal halwa', 'moong daal halwa moong dal halwa moong ki daal ka halwa مونگ کی دال کا حلوہ', 'sweet', 'katori', 120, null, [['moong', 40], ['sugar', 30], ['milk', 30]], F('ghee', 25, 30, 36), { conf: 'low' }), // pk-foods street: https://www.urdupoint.com/en/pakistan/traditional-cuisines-attract-citizens-in-chi-1778039.html; grams estimate; low confidence (PK-STREET.md)
+  D('bengali_rasgulla', 'Bengali rasgulla', 'bengali rasgullay rasgulla rasgullay ras gulla rosogolla بنگالی رس گلا', 'sweet', 'piece', 60, null, [['milk', 60], ['sugar', 20]], NOFAT, { conf: 'low' }), // pk-foods street: https://tribune.com.pk/story/2500278/entertainment; grams estimate; low confidence (PK-STREET.md)
+  D('kaddu_halwa', 'Kaddu halwa', 'kaddu halwa kaddu ka halwa pumpkin halwa halwa kaddu کدو کا حلوہ', 'sweet', 'katori', 120, null, [['sugar', 25], ['milk', 30], ['nuts', 5], ['pumpkin', 60]], F('ghee', 15, 18, 22)), // pk-foods street: https://www.arabnews.pk/pakistan/a-family-a-recipe-a-city-ras-malai-dessert-defines-a-sialkot-institution-2631129; grams estimate
+  D('akhrot_gur_patti', 'Akhrot gur patti (walnut-jaggery brittle)', 'akhrot gur patti akhrot patti walnut patti akhrot ki patti اخروٹ گڑ پٹی', 'sweet', 'piece', 40, null, [['nuts', 20], ['gur', 15], ['dates', 5]], F('ghee', 1, 2, 2)), // pk-foods street: https://migrationology.com/best-street-food-lahore/; grams estimate
+  D('patti_samosa', 'Patti samosa', 'patti samosa patti wala samosa chicken patti samosa keema patti samosa sheet samosa پٹی سموسہ', 'snack', 'piece', 45, ['chickenMince', 15], [['maida', 18], ['onion', 8], ['spices', 1]], F('oil', 5, 7, 8)), // pk-foods street: https://www.dawn.com/news/1312764/samosa-patti-secret-behind-the-crunch; grams estimate
+  D('mirchi_pakora', 'Mirchi pakora', 'mirchi pakora mirch pakora mirchi bhajia مرچ پکوڑا', 'snack', 'piece', 50, null, [['besan', 15], ['potato', 15], ['spices', 1]], F('oil', 5, 8, 10)), // pk-foods street: https://tribune.com.pk/story/906262/entertainment; grams estimate
+  D('palak_pakora', 'Palak pakora', 'palak pakora palak pakoray spinach pakora پالک پکوڑا', 'snack', 'plate', 100, null, [['besan', 35], ['spinach', 40], ['onion', 10], ['spices', 2]], F('oil', 12, 18, 22)), // pk-foods street: https://www.bazaarapp.com/blogs/easy-iftar-dishes-for-ramadan; grams estimate
+  D('chicken_over_rice', 'Chicken over rice (halal cart platter)', 'chicken over rice halal cart chicken platter chicken and rice platter halal guys platter chicken rice platter', 'rice', 'plate', 450, ['chicken', 170], [['riceCooked', 240], ['cabbage', 30], ['tomato', 15], ['pita', 15], ['mayo', 15], ['spices', 3]], F('oil', 8, 12, 15)), // The Halal Guys regular chicken platter 648 kcal without white sauce (official guide, Jan 2023); carts add sauce
 ];
 export const DISH = Object.fromEntries(DISHES.map(d => [d.id, d]));
 const fam = (name, ids) => FAM(name, ids.map(id => DISH[id]));
@@ -1007,6 +1049,12 @@ export const hasOilChoice = d => hasFatChoice(d) && ['curry', 'rice'].includes(d
 // The raw ingredients behind one logged dish, in grams for the whole portion. Shared by the calorie
 // estimate and the weekly report (which counts veg, dairy, lentils and fish from the same numbers).
 export function dishParts(d, opts = {}) {
+  // A chain item: its generic dish's ingredients, scaled to the item's calories (the weekly report counts from these).
+  if (d.fixed) {
+    const s = opts.grams ? opts.grams / d.cooked : opts.servings ?? 1, g = DISH[d.generic];
+    if (!g || !d.gk) return { servings: s, meat: [], base: [], fat: [] };
+    return { ...dishParts(g, { style: 'restaurant', servings: s * d.fixed.kcal / d.gk }), servings: s };
+  }
   const style = opts.style || 'home';
   const size = SIZES.find(s => s.id === opts.size)?.f ?? 1;
   const servings = opts.grams ? opts.grams / d.cooked : (opts.servings ?? 1) * (d.sizes ? size : 1);
@@ -1034,6 +1082,7 @@ const total = list => list.reduce((a, [ing, g]) => sum(a, nut(ing, g)), [0, 0, 0
 // One dish → nutrition. opts: servings, grams (overrides servings), style, meat, oil, size, topping,
 // styleKnown (the user picked who cooked it — narrows the range), portionSd (photo portions are vaguer).
 export function estimateDish(d, opts = {}) {
+  if (d.fixed) return fixedEstimate(d, opts);
   const P = dishParts(d, opts), servings = P.servings;
   const meat = total(P.meat), fat = total(P.fat), all = sum(sum(meat, total(P.base)), fat);
   const kcal = all[0], fatKcal = fat[0], meatKcal = meat[0];
@@ -1112,10 +1161,73 @@ export function estimateProduct(p, opts = {}) {
     low: round10(k * 0.95), high: round10(k * 1.05), parts: { fat: v.fat * m * 9, meat: 0, rest: k - v.fat * m * 9 } };
 }
 
+// ---------- Restaurant-chain items (js/food-chains.js, pk-foods CHAINS research 2026-12-10) ----------
+// Branded menu items keyed chain + country ("KFC Zinger (UAE)"), each linked to the generic dish it is a version of.
+// Their nutrition is fixed (the chain's table, a database, or a recipe estimate), not worked out from a recipe here.
+// They live in DISH (so a logged one works everywhere) but not in DISHES, which the meal reader and the voice matcher
+// walk: a chain item is only chosen when the chain or the item's own name is said (js/voicetier.js).
+export const COUNTRY_NAME = { AE: 'UAE', PK: 'Pakistan', GB: 'UK', US: 'USA' };
+export const CHAIN_INFO = Object.fromEntries(CHAINS.map(c => [c.chain, c]));
+const chainLabel = c => c.replace(/\s*\(.*?\)/g, '').trim();
+// Uncertainty around a fixed figure: a chain's own table is tight; another country's table, a database or a recipe less so.
+const BASIS_SD = { official: 0.1, official_abroad: 0.15, third_party: 0.15, estimate: 0.25 };
+export const CHAIN_DISHES = CHAIN_ITEMS.map(r => {
+  const g = DISH[r.base], ge = g ? estimateDish(g, { style: 'restaurant' }) : null, m = r.mult || 1;
+  let { kcal, p, c, f } = r, scaled = null;
+  // Calories only (UK menus must show calories, not macros), or nothing usable: the generic dish fills the gaps,
+  // scaled to the item's calories, and says so.
+  if (kcal == null && ge) { kcal = ge.kcal * m; p = ge.protein * m; c = ge.carbs * m; f = ge.fat * m; scaled = 'all'; }
+  else if (ge && [p, c, f].some(v => v == null)) {
+    // The published macros stay; the missing ones share the calories left over, in the generic dish's proportions.
+    const known = (p ?? 0) * 4 + (c ?? 0) * 4 + (f ?? 0) * 9, gm = { p: ge.protein * 4, c: ge.carbs * 4, f: ge.fat * 9 };
+    const missE = (p == null ? gm.p : 0) + (c == null ? gm.c : 0) + (f == null ? gm.f : 0), k = Math.max(0, kcal - known) / (missE || 1);
+    p ??= gm.p * k / 4; c ??= gm.c * k / 4; f ??= gm.f * k / 9; scaled = 'macros';
+  }
+  const fibre = ge ? ge.fibre * kcal / ge.kcal : 0;
+  const label = chainLabel(r.chain), info = CHAIN_INFO[r.chain] || { words: [], say: [] };
+  return {
+    id: r.id, name: `${label} ${r.item} (${COUNTRY_NAME[r.cc] || r.cc})`, alias: [...r.keys, ...info.words, r.ur].filter(Boolean).join(' '),
+    kind: g?.kind || 'fastfood', serve: r.serve, cooked: r.g || (g ? Math.round(g.cooked * kcal / ge.kcal) : 200), meat: null, base: [], fat: NOFAT,
+    fixed: { kcal, protein: p, carbs: c, fat: f, fibre }, chain: r.chain, chainLabel: label, country: r.cc, item: r.item, keys: r.keys,
+    basis: r.basis, table: r.table, scaled, generic: r.base, baseGuess: !!r.baseGuess, gk: ge?.kcal || 0, gramsGuess: !r.g, src: r.src, note: r.note || '',
+  };
+});
+for (const d of CHAIN_DISHES) { if (DISH[d.id]) throw new Error('chain item id clashes with a dish: ' + d.id); DISH[d.id] = d; }
+function fixedEstimate(d, opts = {}) {
+  const s = opts.grams ? opts.grams / d.cooked : opts.servings ?? 1, f = d.fixed, k = f.kcal * s, sd = BASIS_SD[d.basis] ?? 0.25;
+  return { kcal: k, protein: f.protein * s, carbs: f.carbs * s, fat: f.fat * s, fibre: f.fibre * s, grams: d.cooked * s,
+    low: round10(k * (1 - sd)), high: round10(k * (1 + sd)), parts: { fat: f.fat * 9 * s, meat: 0, rest: k - f.fat * 9 * s },
+    fatLabel: 'Fat', fatGrams: 0, basis: d.basis };
+}
+/** The small "where the numbers come from" hint for a chain item: "official values", "official UK values", "QK estimate". */
+export function basisHint(d) {
+  if (!d?.chain) return '';
+  const h = { official: 'official values', official_abroad: `official ${COUNTRY_NAME[d.table] || d.table} values`, third_party: 'published values (not the chain’s own)', estimate: 'QK estimate' }[d.basis] || 'QK estimate';
+  return h + (d.scaled === 'macros' ? ' · macros estimated' : d.scaled === 'all' ? ' · from the generic dish' : '');
+}
+
+// The person's country (profile.shopsIn: pk, ae, gulf, uk, na, other), so their country's chain items come first.
+let HOME_CC = null;
+const SHOPS_CC = { pk: 'PK', ae: 'AE', gulf: 'AE', uk: 'GB', na: 'US' };
+export function setHomeCountry(where) { const w = String(where || ''); HOME_CC = SHOPS_CC[w.toLowerCase()] || (COUNTRY_NAME[w.toUpperCase()] ? w.toUpperCase() : null); return HOME_CC; }
+export const homeCountry = () => HOME_CC;
+const keyNorm = s => String(s).toLowerCase().replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+/**
+ * Chain items whose own name is `words` ("zinger" → KFC Zinger in each country), the person's country first.
+ * `cc` overrides the profile's country. Without a country every version is listed.
+ */
+export function chainVersions(words, { cc = HOME_CC, chain = null, onlyHome = false } = {}) {
+  const q = keyNorm(words); if (!q) return [];
+  const hits = CHAIN_DISHES.filter(d => (!chain || d.chain === chain) && d.keys.includes(q));
+  const mine = cc ? hits.filter(d => d.country === cc) : [];
+  return onlyHome && cc ? mine : [...mine, ...hits.filter(d => !mine.includes(d))];
+}
+
 // Search: desi dish models first (they handle oil and portions), then INDB recipes, then ingredients.
 const norm = s => String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const INDEX = [
   ...DISHES.map(d => ({ ref: { t: 'dish', id: d.id }, name: d.name, alias: d.alias, hay: norm(d.name + ' ' + d.alias), rank: 0 })),
+  ...CHAIN_DISHES.map(d => ({ ref: { t: 'dish', id: d.id }, name: d.name, alias: d.alias, hay: norm(d.name + ' ' + d.alias), rank: 0, chain: d })),
   ...INDB.map(r => ({ ref: { t: 'indb', id: r[0] }, name: r[1], hay: norm(r[1]), rank: 1, fried: !!r[9] })),
   ...Object.entries(ING).map(([id, r]) => ({ ref: { t: 'ing', id }, name: r[0], hay: norm(r[0] + ' ' + id), rank: 2 })),
 ];
@@ -1125,6 +1237,11 @@ export function search(q, limit = 30) {
   const words = norm(q).split(' ').filter(Boolean);
   if (!words.length) return [];
   const hits = INDEX.filter(e => words.every(w => e.hay.includes(w))).map(e => ({ ...e, kind: e.ref.t, key: `${e.ref.t}:${e.ref.id}` }));
+  // Chain items: the person's country's version of the item they named goes first ("zinger" → KFC Zinger (UAE) in the
+  // UAE); other countries' versions sit below everything else in their tier. No country set: every version is listed.
+  const qk = keyNorm(q), cc = HOME_CC;
+  const itemPart = d => { let t = ` ${qk} `; for (const w of CHAIN_INFO[d.chain]?.words || []) t = t.replace(` ${w} `, ' '); return t.trim(); };
+  for (const h of hits) if (h.chain) { h.first = !!cc && h.chain.country === cc && h.chain.keys.includes(itemPart(h.chain)); h.later = !!cc && h.chain.country !== cc; delete h.chain; }
   return rankHits(q, hits).slice(0, limit);
 }
 

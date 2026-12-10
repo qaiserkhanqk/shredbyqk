@@ -934,6 +934,7 @@ function onPlannedClick(e) {
 
 /* ---------- Search: places first, then foods ---------- */
 function renderResults() {
+  N.setHomeCountry(shopsIn()); // their country's chain versions first, in search and voice ("zinger" → KFC Zinger (UAE))
   const raw = $('#foodSearch').value, q = voiceFoodText(raw), box = $('#foodResults');
   if ($('#foodClear')) $('#foodClear').hidden = !q;
   const heldCard = () => `<div class="meal-card held"><span class="eyebrow">Not added yet</span>
@@ -997,7 +998,9 @@ function renderResults() {
   const prods = Object.values(F().products || {}).filter(p => p.name.toLowerCase().includes(q.toLowerCase().trim())).slice(0, 5);
   const menu = searchPlaces(q, F().places, 8, F().city);
   const res = N.search(q, 20);
-  const tag = e => e.ref.t === 'dish' ? '<span class="ftag desi">QK estimate</span>' : e.ref.t === 'indb' ? `<span class="ftag">Indian recipe${e.fried ? ' · fried' : ''}</span>` : '<span class="ftag">Ingredient</span>';
+  // A chain item (KFC Zinger (UAE)) says whose numbers they are: official, another country's official table, a database, or a QK estimate.
+  const chainTag = d => `<span class="ftag place">${esc(d.chainLabel)} · ${esc(N.COUNTRY_NAME[d.country] || d.country)}</span> ${esc(N.basisHint(d))}`;
+  const tag = e => e.ref.t === 'dish' && N.DISH[e.ref.id]?.chain ? chainTag(N.DISH[e.ref.id]) : e.ref.t === 'dish' ? '<span class="ftag desi">QK estimate</span>' : e.ref.t === 'indb' ? `<span class="ftag">Indian recipe${e.fried ? ' · fried' : ''}</span>` : '<span class="ftag">Ingredient</span>';
   // One list, ranked by how each name matches what was typed (js/foodrank.js): "apple" puts the fruit first, not a
   // café's apple iced tea (QK, 2026-12-03). The person's own foods move up only within their tier.
   const menuHits = menu.map(({ place, item }) => {
@@ -1008,7 +1011,7 @@ function renderResults() {
   const foodHits = res.map(e => {
     const est = N.estimate(e.ref, defaultOpts(e.ref));
     const unit = e.ref.t === 'dish' ? N.serveLabel(N.DISH[e.ref.id], 1) : e.ref.t === 'indb' ? (N.lookup(e.ref).food[7] || 'serving') : '100 g';
-    return { name: e.name, kind: e.ref.t, key: e.key, alias: e.alias,
+    return { name: e.name, kind: e.ref.t, key: e.key, alias: e.alias, first: e.first, later: e.later,
       html: `<button type="button" class="row food-hit" data-ref='${JSON.stringify(e.ref)}'><div><b>${esc(e.name)}</b><div class="muted small">${tag(e)} ${esc(unit)}</div></div><span class="r data">${fmt(est.kcal)} kcal</span></button>` };
   });
   const bcHit = (p, label, kind) => ({ name: p.name, kind, key: `bc:${p.code}`,
@@ -1097,7 +1100,7 @@ const seg = (key, items, val) => `<div class="seg fseg" data-key="${key}" role="
 function renderSheet() {
   const { ref, hit, opts } = cur, d = ref.t === 'dish' ? hit.food : null;
   const title = cur.name || hit.name;
-  const eyebrow = cur.verified && cur.official ? `${esc(cur.place || '')} · <span class="ftag verified">✓ Verified by the restaurant</span>` : cur.official?.fromMenu ? `${esc(cur.place || '')} · calories from the menu` : cur.official ? `${esc(cur.place || '')} · official values (${esc(cur.official.source)})` : cur.place ? `${esc(cur.place)} · QK estimate from the recipe` : ref.t === 'dish' ? 'QK estimate · worked out from the ingredients' : ref.t === 'indb' ? 'Indian Nutrient Databank' : ref.t === 'bc' ? (hit.food.source === 'FatSecret' ? 'FatSecret (live search)' : 'Packaged food · label values (Open Food Facts)') : 'Ingredient (USDA)';
+  const eyebrow = cur.verified && cur.official ? `${esc(cur.place || '')} · <span class="ftag verified">✓ Verified by the restaurant</span>` : cur.official?.fromMenu ? `${esc(cur.place || '')} · calories from the menu` : cur.official ? `${esc(cur.place || '')} · official values (${esc(cur.official.source)})` : cur.place ? `${esc(cur.place)} · QK estimate from the recipe` : ref.t === 'dish' && d?.chain ? `${esc(d.chainLabel)} (${esc(N.COUNTRY_NAME[d.country] || d.country)}) · ${esc(N.basisHint(d))}` : ref.t === 'dish' ? 'QK estimate · worked out from the ingredients' : ref.t === 'indb' ? 'Indian Nutrient Databank' : ref.t === 'bc' ? (hit.food.source === 'FatSecret' ? 'FatSecret (live search)' : 'Packaged food · label values (Open Food Facts)') : 'Ingredient (USDA)';
   const starred = FP.isFav(F().favs, ref, title);
   let html = `<div class="grab"></div><button type="button" class="sheet-back" data-sheetback>&#8249; Back</button><div class="sheet-title"><div><span class="eyebrow">${eyebrow}</span><h2 class="display h2" style="margin-top:6px">${esc(title)}</h2></div>
     <button type="button" class="star ${starred ? 'on' : ''}" id="fsStar" aria-pressed="${starred}" aria-label="${starred ? 'Remove from favourites' : 'Add to favourites'}">${starred ? '★' : '☆'}</button></div>`;

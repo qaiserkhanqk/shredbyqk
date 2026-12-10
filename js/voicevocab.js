@@ -5,7 +5,7 @@
 //  - Every iOS: the hardest words also go in as plain hints (contextualStrings), which older phones understand.
 //  - Android 13+ (later): the same list feeds speech biasing; see docs/voice-android-biasing.md.
 // Pure except prepareVocab(), which is a no-op off the iPhone app or on iOS below 17.
-import { DISHES } from './nutrition.js';
+import { DISHES, CHAIN_DISHES, CHAIN_INFO } from './nutrition.js';
 
 const clean = s => String(s || '').replace(/\(.*?\)/g, ' ').replace(/[^\p{L}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 const latin = s => /^[a-z0-9' -]+$/.test(s);
@@ -51,12 +51,22 @@ const NUMS = ['one', 'two', 'three', 'half a'];
 const TEMPLATES = [['i had <d>', 3], ['i ate <d>', 3], ['i had two <d>', 1], ['i had a plate of <d>', 1], ['two plates of <d>', 1],
   ['a bowl of <d>', 1], ['<d> for lunch', 1], ['<d> for dinner', 1], ['<d> and roti', 1], ['<n> <d>', 1]];
 
+// Restaurant chains (js/food-chains.js): "kfc zinger", "zinger from kfc", the item alone, the chain alone.
+const CHAIN_TEMPLATES = [['<c> <i>', 4], ['<i> from <c>', 2], ['i had a <c> <i>', 1], ['two <i>', 1]];
+// Brand words a recogniser mangles most; they get pronunciations (terms) after the desi words.
+export const CHAIN_HARD = ['zinger', 'zingeratha', 'krunch', 'mcarabia', 'broast', 'broasted', 'albaik', 'nandos', 'shawarma', 'tawook', 'manakish', 'markouk', 'saj', 'mandi', 'laffah', 'zaatar', 'kababjees', 'cheezious', 'optp', 'bundu', 'popeyes', 'hardees', 'jollibee', 'chickenjoy', 'twister', 'tower', 'peri', 'piri'];
+// Cut, documented: Apple gives no hard cap on custom-model phrases, but the model builds on the phone, and past a few
+// tens of thousands of phrases it takes long and adds little. Phrases are ranked by count (dish names and chain items
+// first, then alias words, then sentence templates) and the lowest-ranked are cut at MAX_PHRASES. contextualStrings
+// (plain hints, every iOS) stay at Apple's 100: the hard desi words first, then the brand words, in list order.
+export const MAX_PHRASES = 20000, MAX_HINTS = 100;
+
 let cached = null;
 /**
  * { hash, locale, phrases: [{ text, count }], terms: [{ text, phonemes }], hints: [...] } built from the dish list.
  * `dishes` can be passed in tests.
  */
-export function buildVocab(dishes = DISHES, locale = 'en-IN') {
+export function buildVocab(dishes = DISHES, locale = 'en-IN', chains = dishes === DISHES ? CHAIN_DISHES : []) {
   if (dishes === DISHES && cached) return cached;
   const names = new Map(), words = new Map();
   for (const d of dishes) {
@@ -69,13 +79,24 @@ export function buildVocab(dishes = DISHES, locale = 'en-IN') {
   for (const [n, c] of names) add(n, c);
   for (const [w, c] of words) add(w, 2 + c);
   for (const n of names.keys()) for (const [t, c] of TEMPLATES) add(t.replace('<d>', n).replace('<n>', NUMS[n.length % NUMS.length]), c);
-  const vocabWords = new Set([...names.keys()].flatMap(n => n.split(' ')).concat([...words.keys()]));
-  const hard = HARD_WORDS.filter(w => vocabWords.has(w));
+  // Chains: each chain's spoken names with each of its items' keys, plus the item alone.
+  const chainWords = new Set();
+  for (const d of chains) {
+    const own = clean(d.chainLabel || d.chain).replace(/'/g, ''); // the chain's own name first ("mcdonalds", not "macdonalds")
+    const says = (CHAIN_INFO[d.chain]?.say || []).filter(latin).sort((a, b) => (b === own) - (a === own)).slice(0, 2);
+    says.forEach(c => { add(c, 6); c.split(' ').forEach(w => chainWords.add(w)); });
+    for (const k of (d.keys || []).filter(k => latin(k)).slice(0, 3)) {
+      add(k, 8); k.split(' ').forEach(w => chainWords.add(w));
+      for (const c of says.slice(0, 1)) for (const [t, n] of CHAIN_TEMPLATES) add(t.replace('<c>', c).replace('<i>', k), n);
+    }
+  }
+  const vocabWords = new Set([...names.keys()].flatMap(n => n.split(' ')).concat([...words.keys()], [...chainWords]));
+  const hard = [...HARD_WORDS, ...CHAIN_HARD.filter(w => !HARD_WORDS.includes(w))].filter(w => vocabWords.has(w));
   // Two spellings of the English r ("r\\" in X-SAMPA, "r" in some phone sets): the phone keeps the one it knows.
   const terms = hard.map(w => { const p = xsampa(w); return { text: w, phonemes: [...new Set([p, p.replace(/r\\/g, 'r')])] }; });
-  const list = [...phrases].map(([text, count]) => ({ text, count }));
-  const hash = hashOf(JSON.stringify([locale, list.length, [...names.keys()], hard]));
-  const out = { hash, locale, phrases: list, terms, hints: hard.slice(0, 100) };
+  const list = [...phrases].map(([text, count]) => ({ text, count })).sort((a, b) => b.count - a.count).slice(0, MAX_PHRASES);
+  const hash = hashOf(JSON.stringify([locale, list.length, [...names.keys()], hard, chains.length]));
+  const out = { hash, locale, phrases: list, terms, hints: hard.slice(0, MAX_HINTS), cut: Math.max(0, phrases.size - MAX_PHRASES) };
   if (dishes === DISHES) cached = out;
   return out;
 }

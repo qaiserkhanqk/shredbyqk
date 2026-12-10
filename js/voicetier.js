@@ -11,11 +11,12 @@
 // neighbour ("palak paneer" + "matar pulao"). Words after "from" / "at" that aren't a known place are the place's name
 // ("French toast from Chai Khana" → French toast; no chai).
 // Pure logic (unit tested in tests/voicetier.test.mjs); the card is drawn by js/voicetier-ui.js.
-import { DISH, DISHES, search } from './nutrition.js';
+import { DISH, DISHES, search, homeCountry, CHAIN_DISHES, CHAIN_INFO } from './nutrition.js';
 import { parseMeal, readPhrase, NOT_FOOD, strictDishes, DEFAULT_DISH, SAY_DISH, dishWords } from './foodtext.js';
 import { exact, rawLev } from './fuzzy.js';
 import { key as soundKey, soundsLike, rescueFoodText } from './foodvoicematch.js';
 import { searchPlaces } from './menus.js';
+import { chainRead, homeVersions } from './voicechain.js';
 
 // ---------- known mishearings ----------
 // A small built-in list; js/food-mishear.js (a larger list, written separately) is added when it is present.
@@ -33,8 +34,12 @@ export const SEED_MISHEAR = {
 export const SEED_AMBIGUOUS = ['nearly', 'helium', 'pillow', 'pull out', 'sergey', 'such he', 'cut sorry', 'catch ori', 'kitchen tikka', 'bury honey', 'beer honey', 'new hurry', 'nay hurry'];
 
 const MISHEAR = new Map(), AMBIG = new Map(); // heard (lower case) → dish id; heard → [dish ids] (suggest only)
+const JOINED_HEARD = []; // mishearings with "and"/"with" in them ("and a halwa"): kept whole when a sentence is split
 function addMishears(map = {}, ambiguous = []) {
-  for (const [h, id] of Object.entries(map || {})) if (typeof id === 'string' && DISH[id]) MISHEAR.set(h.toLowerCase().trim(), id);
+  for (const [h, id] of Object.entries(map || {})) if (typeof id === 'string' && DISH[id]) {
+    const k = h.toLowerCase().trim(); MISHEAR.set(k, id);
+    if (/(^| )(and|with|aur)( |$)/.test(k) && k.includes(' ')) JOINED_HEARD.push(k);
+  }
   for (const a of ambiguous || []) {
     if (typeof a === 'string') { const h = a.toLowerCase().trim(); AMBIG.set(h, [...new Set([...(AMBIG.get(h) || []), ...(MISHEAR.has(h) ? [MISHEAR.get(h)] : [])])]); }
     else if (a && typeof a === 'object') {
@@ -181,14 +186,74 @@ function soundDishes(cw, limit = 4) {
  */
 const SEEN = new Map(); // the card is redrawn as words arrive: the same phrases come back again and again
 export function tierPhrase(phrase, { alts = [] } = {}) {
-  const k = `${phrase}\u0000${alts.join('\u0001')}`;
+  const k = `${homeCountry() || ''}\u0000${phrase}\u0000${alts.join('\u0001')}`; // the person's country changes the chain versions
   if (SEEN.has(k)) return SEEN.get(k);
   const g = tierPhraseNow(phrase, alts);
   if (SEEN.size > 300) SEEN.clear();
   SEEN.set(k, g);
   return g;
 }
+// Edge words around a mishearing ("half sindy biryani", "maine the money pulao khaya").
+const EDGE = new Set([...PLAIN, 'aaj', 'kal', 'for', 'khaya', 'khaye', 'khayi', 'had', 'ate']);
+/** The whole phrase is a known mishearing ("key char", "sindy biryani"): its dish, before the words are read one by one. */
+function wholeMishear(phrase) {
+  const tk = tokens(phrase), tries = [tk];
+  let a = 0, b = tk.length;
+  while (a < b && (EDGE.has(tk[a]) || isNumber(tk[a]))) a++;
+  while (b > a && EDGE.has(tk[b - 1])) b--;
+  tries.push(tk.slice(a, b));
+  for (const t of tries) {
+    const h = t.join(' ');
+    if (t.length < 2 && !MISHEAR.has(h)) continue;
+    if (AMBIG.has(h)) return { ambiguous: true, ids: AMBIG.get(h), heard: h };
+    if (MISHEAR.has(h)) return { ambiguous: false, ids: [MISHEAR.get(h)], heard: h };
+  }
+  return null;
+}
 function tierPhraseNow(phrase, alts) {
+  const wm = wholeMishear(phrase);
+  if (wm && !wm.ambiguous) {
+    const heardM = String(phrase || '').trim(), amount = readPhrase(` ${tokens(heardM).join(' ')} `.replace(` ${wm.heard} `, ' ').trim()).amount || 1; // "key char": char is the dish, not four
+    return { heard: heardM, tier: 'sure', items: [item(wm.ids[0], amount, { sure: true, said: heardM })], choices: [], place: null, words: contentWords(heardM) };
+  }
+  // A restaurant chain or a chain-only item ("KFC zinger", "mcarabia"): js/voicechain.js picks the version.
+  const ch = chainRead(phrase);
+  const generic = ch?.plain ? tierPhraseGeneric(phrase, alts) : null;
+  if (generic?.tier === 'sure') return withHome(generic, phrase);
+  if (ch?.ids.length) {
+    const heardC = String(phrase || '').trim(), amount = readPhrase(heardC.toLowerCase()).amount || 1;
+    const g = { heard: heardC, tier: 'sure', items: [], choices: [], place: null, words: contentWords(heardC), chain: ch.chain };
+    if (ch.sure) { g.items = [item(ch.sure, amount, { sure: true, said: heardC })]; return g; }
+    // The person's country's versions, then the generic dish, then other countries' versions.
+    const cc = homeCountry(), base = DISH[ch.ids[0]]?.generic, mine = ch.ids.filter(id => DISH[id].country === cc);
+    const ids = mine.length ? [...mine.slice(0, 2), base, ...ch.ids] : ch.plain ? [base, ...ch.ids] : [...ch.ids.slice(0, base ? 2 : 3), base];
+    g.tier = 'unsure'; g.amount = amount;
+    g.choices = [...new Set(ids.filter(Boolean))].slice(0, 3).map(id => ({ ref: { t: 'dish', id }, name: name(id) }));
+    return g;
+  }
+  const g = withHome(generic || tierPhraseGeneric(phrase, alts), phrase);
+  // A chain we know was named but not an item of its menu we know ("al baik broast"): ask, offering its items too.
+  if (ch?.chain && g?.tier === 'sure') {
+    const own = CHAIN_DISHES.filter(d => d.chain === ch.chain && g.items.some(it => d.generic === it.ref.id)).map(d => d.id);
+    g.choices = [...new Set([...own, ...g.items.map(it => it.ref.id)])].slice(0, 3).map(id => ({ ref: { t: 'dish', id }, name: name(id) }));
+    g.tier = 'unsure'; g.amount = g.items[0]?.opts?.servings || 1; g.items = [];
+  }
+  return g;
+}
+// A plain dish name: the person's country's chain versions ride along ("zinger" → KFC Zinger (UAE) as a choice).
+function withHome(g, phrase) {
+  if (!g) return g;
+  const home = homeVersions(phrase);
+  if (!home.length) return g;
+  if (g.tier === 'sure') g.branded = home.map(id => ({ ref: { t: 'dish', id }, name: name(id) }));
+  else {
+    const ids = [...new Set([...home.slice(0, 1), ...g.choices.map(c => c.ref.id)])].slice(0, 3);
+    g.choices = ids.map(id => ({ ref: { t: 'dish', id }, name: name(id) }));
+    g.tier = 'unsure';
+  }
+  return g;
+}
+function tierPhraseGeneric(phrase, alts) {
   let text = String(phrase || '').trim(), place = null, knownPlace = null;
   // "… from Chai Khana", "… at Kababjees": a known place keeps its menu; any other name is only the place.
   // Said the Urdu way ("Chai Khana se French toast"), the place comes first.
@@ -266,12 +331,23 @@ function splitAtNumbers(ph) {
   return out.map(p => p.join(' '));
 }
 // Split the sentence into phrases without the meal reader's sound swaps ("pie" stays pie here).
+// Names with "and"/"with" in them ("fish and chips", "Johnny & Jugnu", "zaatar and cheese manakeesh") stay whole.
+const JOINED = (() => {
+  const c = s => String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const all = [...DISHES.map(d => c(d.name)), ...CHAIN_DISHES.flatMap(d => d.keys), ...Object.values(CHAIN_INFO).flatMap(i => i.say || [])];
+  return [...new Set(all.filter(n => / (?:and|with|aur) /.test(` ${n} `) && n.split(' ').length <= 6))].sort((a, b) => b.length - a.length);
+})();
+function protect(t) {
+  let s = ` ${t.toLowerCase().replace(/&/g, ' and ').replace(/\s+/g, ' ')} `;
+  for (const n of [...JOINED_HEARD, ...JOINED]) if (s.includes(` ${n} `)) s = s.split(` ${n} `).join(` ${n.replace(/ /g, '_')} `);
+  return s.trim();
+}
 function phrases(text) {
-  const t = String(text || '').replace(/[.?!]+(\s|$)/g, ', ');
+  const t = protect(String(text || '').replace(/[.?!]+(\s|$)/g, ', '));
   // The meal reader's splitMeal also swaps sound-alikes; here the words are split as heard.
   // A new "I had…" / "maine… khaya" starts a new food too (the recogniser often writes no commas at all).
   const parts = t.split(/\s*(?:,|\+|&|\band\b|\baur\b|\bwith\b|\bplus\b|\bthen\b|\bi (?:had|ate)\b|\bmaine\b|\bkha(?:ya|yi|i|ye|ee)\b)\s*/i).map(s => s.trim()).filter(Boolean);
-  return parts.flatMap(p => (/\b(from|at)\b/i.test(p) ? [p] : splitAtNumbers(p)));
+  return parts.flatMap(p => (/\b(from|at)\b/i.test(p) || wholeMishear(p.replace(/_/g, ' ')) ? [p] : splitAtNumbers(p))).map(p => p.replace(/_/g, ' '));
 }
 
 /**

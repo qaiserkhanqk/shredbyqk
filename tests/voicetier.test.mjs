@@ -1,6 +1,7 @@
 // English voice food logging: a wrong food is never SURE (js/voicetier.js), the vocabulary for the phone's recogniser
 // (js/voicevocab.js), and the Gemini transcription scaffold on the server (mocked: no paid calls).
 import { tierText, tierPhrase, cloudVerdict, loadMishears, addMishearsForTest } from '../js/voicetier.js';
+import { setHomeCountry } from '../js/nutrition.js';
 import { buildVocab, xsampa, hashOf, prepareVocab, HARD_WORDS } from '../js/voicevocab.js';
 import { transcribeAudio, voiceProvider } from '../tools/food-vision-server.mjs';
 import { transcribe } from '../js/voicecloud.js';
@@ -14,13 +15,14 @@ const choiceIds = g => (g?.choices || []).map(c => c.ref.id);
 // ---------- QK's own sentences (2026-12-10) ----------
 const qk1 = tierText('I had two parathas, one kachori, two dahi phulki, French toast from Chai Khana, palak paneer, aloo gosht, palak matar and matar paneer');
 const OK1 = new Set(['paratha', 'kachori', 'french_toast', 'palak_paneer', 'aloo_gosht']);
-check('QK 1: every SURE food is one he said', ids(qk1).every(id => OK1.has(id)), ids(qk1).join());
+// Dahi phulki has been its own dish since the city street-food research (10 Dec 2026), so it may be SURE now.
+check('QK 1: every SURE food is one he said', ids(qk1).every(id => OK1.has(id) || id === 'dahi_phulki'), ids(qk1).join());
 check('QK 1: parathas (2), kachori, French toast, palak paneer, aloo gosht are SURE', [...OK1].every(id => ids(qk1).includes(id)), ids(qk1).join());
 check('QK 1: two parathas', qk1.sure.find(i => i.ref.id === 'paratha')?.opts.servings === 2);
 check('QK 1: "Chai Khana" is a place, not chai', !ids(qk1).includes('chai') && qk1.places.includes('Chai Khana'));
 check('QK 1: "palak matar" is never palak paneer (asks instead)', groupOf(qk1, 'palak matar')?.tier === 'unsure' && ids(qk1).filter(i => i === 'palak_paneer').length === 1);
 check('QK 1: "matar paneer" asks (not in the list)', groupOf(qk1, 'matar paneer')?.tier !== 'sure');
-check('QK 1: "dahi phulki" asks (not in the list)', groupOf(qk1, 'dahi phulki')?.tier !== 'sure' && !ids(qk1).includes('chapati_thin') && !ids(qk1).includes('dahi'));
+check('QK 1: "dahi phulki" is its own dish, never chapati or plain dahi', !ids(qk1).includes('chapati_thin') && !ids(qk1).includes('dahi') && (groupOf(qk1, 'dahi phulki')?.tier !== 'sure' || ids(qk1).includes('dahi_phulki')));
 
 const qk2 = tierText('I ate chana pulao, biryani and beef nehari');
 check('QK 2: biryani and beef nihari SURE', ['chicken_biryani', 'nihari'].every(id => ids(qk2).includes(id)), ids(qk2).join());
@@ -43,7 +45,11 @@ for (const [said, bad] of [['apple pie', 'paye'], ['coca', 'cola'], ['kadhai', '
 // A phrase is all or nothing: no half of an unknown pair is logged.
 check('unknown pair: nothing from "palak matar" is SURE', tierText('palak matar').sure.length === 0);
 check('two dishes said together ("halwa puri and cholay") are SURE', ['halwa_puri', 'cholay'].every(id => ids(tierText('halwa puri and cholay')).includes(id)));
-check('a known place keeps its menu ("zinger from KFC")', ids(tierText('zinger from KFC')).length === 1);
+// KFC's zinger differs by country (js/food-chains.js): with the person's country it is one sure item; without, it asks.
+setHomeCountry('ae');
+check('a known chain keeps its menu ("zinger from KFC", UAE)', ids(tierText('zinger from KFC')).join() === 'kfc_ae_zinger');
+setHomeCountry(null);
+check('no country: "zinger from KFC" asks between the versions', !ids(tierText('zinger from KFC')).length && tierText('zinger from KFC').unsure[0]?.choices.length >= 2);
 check('Urdu word order: "Chai Khana se French toast" is French toast', ids(tierText('maine Chai Khana se French toast khaya')).join() === 'french_toast', ids(tierText('maine Chai Khana se French toast khaya')).join());
 check('no commas: "maine do parathe khaye maine ek kachori khai"', ['paratha', 'kachori'].every(id => ids(tierText('maine do parathe khaye maine ek kachori khai')).includes(id)));
 check('nothing food-like gives no groups', tierText('I had it for lunch').groups.length === 0);

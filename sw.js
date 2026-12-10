@@ -345,6 +345,8 @@ const SHELL = [
   'js/foodvoicematch.js',
   'js/food-mishear.js',
   'js/voicetier.js',
+  'js/voicechain.js',
+  'js/food-chains.js',
   'js/voicetier-ui.js',
   'js/voicevocab.js',
   'js/everyday.js',
