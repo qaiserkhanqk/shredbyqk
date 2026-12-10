@@ -1,0 +1,4006 @@
+{
+ "when": "2026-12-10T18:18:32.342Z",
+ "quick": false,
+ "camera": {
+  "patterns": {
+   "squat": {
+    "sets": 112,
+    "exact": 110,
+    "expected": 560,
+    "counted": 555,
+    "over": 0,
+    "under": 5,
+    "goodReps": 555,
+    "goodFlagged": 69,
+    "faultsOnGood": {
+     "sq_lockout": 2,
+     "sq_shift": 58,
+     "sq_depth": 4,
+     "sq_chest": 9
+    },
+    "partial": 16,
+    "partialOk": 16,
+    "unsure": 18,
+    "byView": {
+     "0": {
+      "sets": 28,
+      "exact": 27,
+      "goodReps": 139,
+      "goodFlagged": 2
+     },
+     "45": {
+      "sets": 28,
+      "exact": 27,
+      "goodReps": 136,
+      "goodFlagged": 58
+     },
+     "90": {
+      "sets": 28,
+      "exact": 28,
+      "goodReps": 140,
+      "goodFlagged": 5
+     },
+     "-90": {
+      "sets": 28,
+      "exact": 28,
+      "goodReps": 140,
+      "goodFlagged": 4
+     }
+    }
+   },
+   "rdl": {
+    "sets": 42,
+    "exact": 42,
+    "expected": 210,
+    "counted": 210,
+    "over": 0,
+    "under": 0,
+    "goodReps": 210,
+    "goodFlagged": 0,
+    "faultsOnGood": {},
+    "partial": 12,
+    "partialOk": 12,
+    "unsure": 1,
+    "byView": {
+     "45": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 70,
+      "goodFlagged": 0
+     },
+     "90": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 70,
+      "goodFlagged": 0
+     },
+     "-90": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 70,
+      "goodFlagged": 0
+     }
+    }
+   },
+   "lunge": {
+    "sets": 28,
+    "exact": 24,
+    "expected": 140,
+    "counted": 132,
+    "over": 0,
+    "under": 8,
+    "goodReps": 132,
+    "goodFlagged": 0,
+    "faultsOnGood": {},
+    "partial": 8,
+    "partialOk": 0,
+    "unsure": 1,
+    "byView": {
+     "90": {
+      "sets": 14,
+      "exact": 11,
+      "goodReps": 63,
+      "goodFlagged": 0
+     },
+     "-90": {
+      "sets": 14,
+      "exact": 13,
+      "goodReps": 69,
+      "goodFlagged": 0
+     }
+    }
+   },
+   "press": {
+    "sets": 28,
+    "exact": 27,
+    "expected": 140,
+    "counted": 139,
+    "over": 0,
+    "under": 1,
+    "goodReps": 139,
+    "goodFlagged": 4,
+    "faultsOnGood": {
+     "pr_even": 4
+    },
+    "partial": 8,
+    "partialOk": 8,
+    "unsure": 2,
+    "byView": {
+     "0": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 70,
+      "goodFlagged": 0
+     },
+     "20": {
+      "sets": 14,
+      "exact": 13,
+      "goodReps": 69,
+      "goodFlagged": 4
+     }
+    }
+   },
+   "curl": {
+    "sets": 42,
+    "exact": 42,
+    "expected": 210,
+    "counted": 210,
+    "over": 0,
+    "under": 0,
+    "goodReps": 210,
+    "goodFlagged": 0,
+    "faultsOnGood": {},
+    "partial": 12,
+    "partialOk": 12,
+    "unsure": 1,
+    "byView": {
+     "0": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 70,
+      "goodFlagged": 0
+     },
+     "90": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 70,
+      "goodFlagged": 0
+     },
+     "-90": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 70,
+      "goodFlagged": 0
+     }
+    }
+   },
+   "raise": {
+    "sets": 14,
+    "exact": 14,
+    "expected": 70,
+    "counted": 70,
+    "over": 0,
+    "under": 0,
+    "goodReps": 70,
+    "goodFlagged": 2,
+    "faultsOnGood": {
+     "raise_high": 1,
+     "raise_body": 1
+    },
+    "partial": 4,
+    "partialOk": 4,
+    "unsure": 4,
+    "byView": {
+     "0": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 70,
+      "goodFlagged": 2
+     }
+    }
+   },
+   "row": {
+    "sets": 28,
+    "exact": 28,
+    "expected": 140,
+    "counted": 140,
+    "over": 0,
+    "under": 0,
+    "goodReps": 140,
+    "goodFlagged": 0,
+    "faultsOnGood": {},
+    "partial": 8,
+    "partialOk": 8,
+    "unsure": 1,
+    "byView": {
+     "90": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 70,
+      "goodFlagged": 0
+     },
+     "-90": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 70,
+      "goodFlagged": 0
+     }
+    }
+   },
+   "pushUp": {
+    "sets": 28,
+    "exact": 27,
+    "expected": 140,
+    "counted": 141,
+    "over": 1,
+    "under": 0,
+    "goodReps": 140,
+    "goodFlagged": 0,
+    "faultsOnGood": {},
+    "partial": 8,
+    "partialOk": 8,
+    "unsure": 1,
+    "byView": {
+     "90": {
+      "sets": 14,
+      "exact": 13,
+      "goodReps": 70,
+      "goodFlagged": 0
+     },
+     "-90": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 70,
+      "goodFlagged": 0
+     }
+    }
+   },
+   "hipThrust": {
+    "sets": 28,
+    "exact": 28,
+    "expected": 140,
+    "counted": 140,
+    "over": 0,
+    "under": 0,
+    "goodReps": 112,
+    "goodFlagged": 0,
+    "faultsOnGood": {},
+    "partial": 8,
+    "partialOk": 0,
+    "unsure": 0,
+    "byView": {
+     "90": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 56,
+      "goodFlagged": 0
+     },
+     "-90": {
+      "sets": 14,
+      "exact": 14,
+      "goodReps": 56,
+      "goodFlagged": 0
+     }
+    }
+   }
+  },
+  "rules": {
+   "sq_lockout": {
+    "fired": 3,
+    "onGood": 2,
+    "tp": 0,
+    "fp": 3
+   },
+   "sq_shift": {
+    "fired": 77,
+    "onGood": 58,
+    "tp": 0,
+    "fp": 77
+   },
+   "sq_depth": {
+    "fired": 4,
+    "onGood": 4,
+    "tp": 0,
+    "fp": 4
+   },
+   "sq_chest": {
+    "fired": 286,
+    "onGood": 9,
+    "tp": 104,
+    "fp": 182
+   },
+   "sq_valgus": {
+    "fired": 5,
+    "onGood": 0,
+    "tp": 5,
+    "fp": 0
+   },
+   "sq_heels": {
+    "fired": 32,
+    "onGood": 0,
+    "tp": 32,
+    "fp": 0
+   },
+   "sq_hips_first": {
+    "fired": 12,
+    "onGood": 0,
+    "tp": 12,
+    "fp": 0
+   },
+   "rdl_arms": {
+    "fired": 1,
+    "onGood": 0,
+    "tp": 0,
+    "fp": 1
+   },
+   "rdl_squat": {
+    "fired": 54,
+    "onGood": 0,
+    "tp": 53,
+    "fp": 1
+   },
+   "rdl_bar": {
+    "fired": 31,
+    "onGood": 0,
+    "tp": 31,
+    "fp": 0
+   },
+   "lu_torso": {
+    "fired": 95,
+    "onGood": 0,
+    "tp": 95,
+    "fp": 0
+   },
+   "lu_stride": {
+    "fired": 17,
+    "onGood": 0,
+    "tp": 17,
+    "fp": 0
+   },
+   "pr_even": {
+    "fired": 6,
+    "onGood": 4,
+    "tp": 0,
+    "fp": 6
+   },
+   "pr_lean": {
+    "fired": 61,
+    "onGood": 0,
+    "tp": 61,
+    "fp": 0
+   },
+   "cu_swing": {
+    "fired": 64,
+    "onGood": 0,
+    "tp": 64,
+    "fp": 0
+   },
+   "cu_body": {
+    "fired": 31,
+    "onGood": 0,
+    "tp": 31,
+    "fp": 0
+   },
+   "raise_high": {
+    "fired": 46,
+    "onGood": 1,
+    "tp": 45,
+    "fp": 1
+   },
+   "raise_body": {
+    "fired": 1,
+    "onGood": 1,
+    "tp": 0,
+    "fp": 1
+   },
+   "row_body": {
+    "fired": 95,
+    "onGood": 0,
+    "tp": 95,
+    "fp": 0
+   },
+   "row_angle": {
+    "fired": 32,
+    "onGood": 0,
+    "tp": 0,
+    "fp": 32
+   },
+   "pu_sag": {
+    "fired": 96,
+    "onGood": 0,
+    "tp": 96,
+    "fp": 0
+   },
+   "pu_head": {
+    "fired": 97,
+    "onGood": 0,
+    "tp": 96,
+    "fp": 1
+   },
+   "pu_pike": {
+    "fired": 96,
+    "onGood": 0,
+    "tp": 96,
+    "fp": 0
+   },
+   "ht_feet_far": {
+    "fired": 30,
+    "onGood": 0,
+    "tp": 30,
+    "fp": 0
+   },
+   "ht_feet_close": {
+    "fired": 56,
+    "onGood": 0,
+    "tp": 56,
+    "fp": 0
+   }
+  },
+  "faults": [
+   {
+    "pattern": "squat",
+    "kind": "valgus",
+    "rules": [
+     "sq_valgus"
+    ],
+    "safety": true,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 31
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 5,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "squat",
+    "kind": "lean",
+    "rules": [
+     "sq_chest"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 48,
+      "hit": 40,
+      "counted": 48
+     },
+     "moderate": {
+      "reps": 48,
+      "hit": 32,
+      "counted": 47
+     },
+     "severe": {
+      "reps": 48,
+      "hit": 32,
+      "counted": 43
+     }
+    }
+   },
+   {
+    "pattern": "squat",
+    "kind": "heels",
+    "rules": [
+     "sq_heels"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "squat",
+    "kind": "hipsFirst",
+    "rules": [
+     "sq_hips_first"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 12,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "squat",
+    "kind": "butt",
+    "rules": [
+     "sq_round"
+    ],
+    "safety": true,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "rdl",
+    "kind": "round",
+    "rules": [
+     "rdl_round"
+    ],
+    "safety": true,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "rdl",
+    "kind": "arch",
+    "rules": [
+     "rdl_arch"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "rdl",
+    "kind": "barAway",
+    "rules": [
+     "rdl_bar"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 31,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "rdl",
+    "kind": "squatting",
+    "rules": [
+     "rdl_squat"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 48,
+      "hit": 34,
+      "counted": 47
+     },
+     "moderate": {
+      "reps": 48,
+      "hit": 48,
+      "counted": 17
+     },
+     "severe": {
+      "reps": 48,
+      "hit": 48,
+      "counted": 3
+     }
+    }
+   },
+   {
+    "pattern": "lunge",
+    "kind": "lean",
+    "rules": [
+     "lu_torso"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 31,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "lunge",
+    "kind": "shortStride",
+    "rules": [
+     "lu_stride"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 5,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 7,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 5,
+      "counted": 25
+     }
+    }
+   },
+   {
+    "pattern": "press",
+    "kind": "sideLean",
+    "rules": [
+     "pr_lean"
+    ],
+    "safety": true,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 30,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 31,
+      "counted": 31
+     }
+    }
+   },
+   {
+    "pattern": "press",
+    "kind": "uneven",
+    "rules": [
+     "pr_even"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "press",
+    "kind": "stack",
+    "rules": [
+     "pr_stack"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 14
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 7
+     }
+    }
+   },
+   {
+    "pattern": "curl",
+    "kind": "elbowSwing",
+    "rules": [
+     "cu_swing"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "curl",
+    "kind": "bodySway",
+    "rules": [
+     "cu_body"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 31,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "raise",
+    "kind": "tooHigh",
+    "rules": [
+     "raise_high"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 16,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 14,
+      "counted": 15
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 15,
+      "counted": 15
+     }
+    }
+   },
+   {
+    "pattern": "row",
+    "kind": "heave",
+    "rules": [
+     "row_body"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 31,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "pushUp",
+    "kind": "sag",
+    "rules": [
+     "pu_sag"
+    ],
+    "safety": true,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "pushUp",
+    "kind": "pike",
+    "rules": [
+     "pu_pike"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "pushUp",
+    "kind": "headDrop",
+    "rules": [
+     "pu_head"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 32,
+      "counted": 32
+     }
+    }
+   },
+   {
+    "pattern": "hipThrust",
+    "kind": "feetFar",
+    "rules": [
+     "ht_feet_far"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 24
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 6,
+      "counted": 24
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 24,
+      "counted": 24
+     }
+    }
+   },
+   {
+    "pattern": "hipThrust",
+    "kind": "feetClose",
+    "rules": [
+     "ht_feet_close"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 8,
+      "counted": 24
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 24,
+      "counted": 24
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 24,
+      "counted": 24
+     }
+    }
+   },
+   {
+    "pattern": "hipThrust",
+    "kind": "arch",
+    "rules": [
+     "ht_arch"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 24
+     },
+     "moderate": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 24
+     },
+     "severe": {
+      "reps": 32,
+      "hit": 0,
+      "counted": 32
+     }
+    }
+   }
+  ],
+  "tracker": "mediapipe"
+ },
+ "arkit": {
+  "patterns": {
+   "squat": {
+    "sets": 8,
+    "exact": 8,
+    "expected": 40,
+    "counted": 40,
+    "over": 0,
+    "under": 0,
+    "goodReps": 40,
+    "goodFlagged": 10,
+    "faultsOnGood": {
+     "sq_shift": 10
+    },
+    "partial": 16,
+    "partialOk": 16,
+    "unsure": 0,
+    "byView": {
+     "0": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     },
+     "45": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 10
+     },
+     "90": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     },
+     "-90": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     }
+    }
+   },
+   "rdl": {
+    "sets": 6,
+    "exact": 6,
+    "expected": 30,
+    "counted": 30,
+    "over": 0,
+    "under": 0,
+    "goodReps": 30,
+    "goodFlagged": 0,
+    "faultsOnGood": {},
+    "partial": 12,
+    "partialOk": 12,
+    "unsure": 0,
+    "byView": {
+     "45": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     },
+     "90": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     },
+     "-90": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     }
+    }
+   },
+   "lunge": {
+    "sets": 4,
+    "exact": 4,
+    "expected": 20,
+    "counted": 20,
+    "over": 0,
+    "under": 0,
+    "goodReps": 20,
+    "goodFlagged": 0,
+    "faultsOnGood": {},
+    "partial": 8,
+    "partialOk": 0,
+    "unsure": 0,
+    "byView": {
+     "90": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     },
+     "-90": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     }
+    }
+   },
+   "press": {
+    "sets": 4,
+    "exact": 4,
+    "expected": 20,
+    "counted": 20,
+    "over": 0,
+    "under": 0,
+    "goodReps": 20,
+    "goodFlagged": 0,
+    "faultsOnGood": {},
+    "partial": 8,
+    "partialOk": 8,
+    "unsure": 0,
+    "byView": {
+     "0": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     },
+     "20": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     }
+    }
+   },
+   "curl": {
+    "sets": 6,
+    "exact": 6,
+    "expected": 30,
+    "counted": 30,
+    "over": 0,
+    "under": 0,
+    "goodReps": 30,
+    "goodFlagged": 0,
+    "faultsOnGood": {},
+    "partial": 12,
+    "partialOk": 12,
+    "unsure": 0,
+    "byView": {
+     "0": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     },
+     "90": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     },
+     "-90": {
+      "sets": 2,
+      "exact": 2,
+      "goodReps": 10,
+      "goodFlagged": 0
+     }
+    }
+   }
+  },
+  "rules": {
+   "sq_shift": {
+    "fired": 31,
+    "onGood": 10,
+    "tp": 0,
+    "fp": 31
+   },
+   "sq_valgus": {
+    "fired": 2,
+    "onGood": 0,
+    "tp": 2,
+    "fp": 0
+   },
+   "sq_chest": {
+    "fired": 117,
+    "onGood": 0,
+    "tp": 48,
+    "fp": 69
+   },
+   "sq_depth": {
+    "fired": 1,
+    "onGood": 0,
+    "tp": 0,
+    "fp": 1
+   },
+   "sq_heels": {
+    "fired": 8,
+    "onGood": 0,
+    "tp": 8,
+    "fp": 0
+   },
+   "sq_hips_first": {
+    "fired": 7,
+    "onGood": 0,
+    "tp": 7,
+    "fp": 0
+   },
+   "rdl_bar": {
+    "fired": 1,
+    "onGood": 0,
+    "tp": 1,
+    "fp": 0
+   },
+   "rdl_squat": {
+    "fired": 29,
+    "onGood": 0,
+    "tp": 29,
+    "fp": 0
+   },
+   "rdl_head": {
+    "fired": 1,
+    "onGood": 0,
+    "tp": 0,
+    "fp": 1
+   },
+   "lu_torso": {
+    "fired": 48,
+    "onGood": 0,
+    "tp": 48,
+    "fp": 0
+   },
+   "lu_stride": {
+    "fired": 48,
+    "onGood": 0,
+    "tp": 48,
+    "fp": 0
+   },
+   "pr_lean": {
+    "fired": 30,
+    "onGood": 0,
+    "tp": 30,
+    "fp": 0
+   },
+   "pr_even": {
+    "fired": 3,
+    "onGood": 0,
+    "tp": 0,
+    "fp": 3
+   },
+   "cu_swing": {
+    "fired": 32,
+    "onGood": 0,
+    "tp": 32,
+    "fp": 0
+   },
+   "cu_body": {
+    "fired": 15,
+    "onGood": 0,
+    "tp": 15,
+    "fp": 0
+   }
+  },
+  "faults": [
+   {
+    "pattern": "squat",
+    "kind": "valgus",
+    "rules": [
+     "sq_valgus"
+    ],
+    "safety": true,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 2,
+      "counted": 16
+     }
+    }
+   },
+   {
+    "pattern": "squat",
+    "kind": "lean",
+    "rules": [
+     "sq_chest"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 24,
+      "hit": 15,
+      "counted": 24
+     },
+     "moderate": {
+      "reps": 24,
+      "hit": 17,
+      "counted": 23
+     },
+     "severe": {
+      "reps": 24,
+      "hit": 16,
+      "counted": 21
+     }
+    }
+   },
+   {
+    "pattern": "squat",
+    "kind": "heels",
+    "rules": [
+     "sq_heels"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 8,
+      "counted": 16
+     }
+    }
+   },
+   {
+    "pattern": "squat",
+    "kind": "hipsFirst",
+    "rules": [
+     "sq_hips_first"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 7,
+      "counted": 16
+     }
+    }
+   },
+   {
+    "pattern": "squat",
+    "kind": "butt",
+    "rules": [
+     "sq_round"
+    ],
+    "safety": true,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     }
+    }
+   },
+   {
+    "pattern": "rdl",
+    "kind": "round",
+    "rules": [
+     "rdl_round"
+    ],
+    "safety": true,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     }
+    }
+   },
+   {
+    "pattern": "rdl",
+    "kind": "arch",
+    "rules": [
+     "rdl_arch"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     }
+    }
+   },
+   {
+    "pattern": "rdl",
+    "kind": "barAway",
+    "rules": [
+     "rdl_bar"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 1,
+      "counted": 16
+     }
+    }
+   },
+   {
+    "pattern": "rdl",
+    "kind": "squatting",
+    "rules": [
+     "rdl_squat"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 24,
+      "hit": 18,
+      "counted": 24
+     },
+     "moderate": {
+      "reps": 24,
+      "hit": 24,
+      "counted": 8
+     },
+     "severe": {
+      "reps": 24,
+      "hit": 24,
+      "counted": 3
+     }
+    }
+   },
+   {
+    "pattern": "lunge",
+    "kind": "lean",
+    "rules": [
+     "lu_torso"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 16,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 16,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 16,
+      "counted": 16
+     }
+    }
+   },
+   {
+    "pattern": "lunge",
+    "kind": "shortStride",
+    "rules": [
+     "lu_stride"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 16,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 16,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 16,
+      "counted": 16
+     }
+    }
+   },
+   {
+    "pattern": "press",
+    "kind": "sideLean",
+    "rules": [
+     "pr_lean"
+    ],
+    "safety": true,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 14,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 16,
+      "counted": 16
+     }
+    }
+   },
+   {
+    "pattern": "press",
+    "kind": "uneven",
+    "rules": [
+     "pr_even"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     }
+    }
+   },
+   {
+    "pattern": "press",
+    "kind": "stack",
+    "rules": [
+     "pr_stack"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 8,
+      "hit": 0,
+      "counted": 8
+     },
+     "moderate": {
+      "reps": 8,
+      "hit": 0,
+      "counted": 8
+     },
+     "severe": {
+      "reps": 8,
+      "hit": 0,
+      "counted": 2
+     }
+    }
+   },
+   {
+    "pattern": "curl",
+    "kind": "elbowSwing",
+    "rules": [
+     "cu_swing"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 16,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 16,
+      "counted": 16
+     }
+    }
+   },
+   {
+    "pattern": "curl",
+    "kind": "bodySway",
+    "rules": [
+     "cu_body"
+    ],
+    "safety": false,
+    "levels": {
+     "mild": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "moderate": {
+      "reps": 16,
+      "hit": 0,
+      "counted": 16
+     },
+     "severe": {
+      "reps": 16,
+      "hit": 15,
+      "counted": 16
+     }
+    }
+   }
+  ],
+  "tracker": "arkit"
+ },
+ "tracker": {
+  "total": 2143,
+  "ok": 2143,
+  "bad": [],
+  "gaps": []
+ },
+ "rom": {
+  "rows": [
+   {
+    "test": "shoulderFlexion",
+    "condition": "ideal",
+    "n": 6,
+    "bias": 1.3,
+    "mae": 1.3,
+    "p95": 1.6,
+    "rejected": "0/6"
+   },
+   {
+    "test": "shoulderFlexion",
+    "condition": "camera 15° off",
+    "n": 6,
+    "bias": 2.2,
+    "mae": 2.6,
+    "p95": 5,
+    "rejected": "0/6"
+   },
+   {
+    "test": "shoulderFlexion",
+    "condition": "camera 30° off",
+    "n": 6,
+    "bias": 4.5,
+    "mae": 5.5,
+    "p95": 10,
+    "rejected": "0/6"
+   },
+   {
+    "test": "shoulderFlexion",
+    "condition": "noisy pose",
+    "n": 6,
+    "bias": 4.1,
+    "mae": 4.1,
+    "p95": 4.5,
+    "rejected": "0/6"
+   },
+   {
+    "test": "shoulderFlexion",
+    "condition": "far (5 m)",
+    "n": 6,
+    "bias": 2,
+    "mae": 2,
+    "p95": 2.3,
+    "rejected": "0/6"
+   },
+   {
+    "test": "trunkFlexion",
+    "condition": "ideal",
+    "n": 6,
+    "bias": 0.6,
+    "mae": 0.6,
+    "p95": 0.8,
+    "rejected": "0/6"
+   },
+   {
+    "test": "trunkFlexion",
+    "condition": "camera 15° off",
+    "n": 6,
+    "bias": 0.3,
+    "mae": 1,
+    "p95": 2.2,
+    "rejected": "0/6"
+   },
+   {
+    "test": "trunkFlexion",
+    "condition": "camera 30° off",
+    "n": 6,
+    "bias": -1.1,
+    "mae": 3.1,
+    "p95": 9.1,
+    "rejected": "0/6"
+   },
+   {
+    "test": "trunkFlexion",
+    "condition": "noisy pose",
+    "n": 6,
+    "bias": 1.7,
+    "mae": 1.7,
+    "p95": 2.3,
+    "rejected": "0/6"
+   },
+   {
+    "test": "trunkFlexion",
+    "condition": "far (5 m)",
+    "n": 6,
+    "bias": 0.4,
+    "mae": 0.4,
+    "p95": 0.6,
+    "rejected": "0/6"
+   },
+   {
+    "test": "hipFlexion",
+    "condition": "ideal",
+    "n": 6,
+    "bias": 0.7,
+    "mae": 0.7,
+    "p95": 0.9,
+    "rejected": "0/6"
+   },
+   {
+    "test": "hipFlexion",
+    "condition": "camera 15° off",
+    "n": 6,
+    "bias": 0.6,
+    "mae": 3.3,
+    "p95": 4.4,
+    "rejected": "0/6"
+   },
+   {
+    "test": "hipFlexion",
+    "condition": "camera 30° off",
+    "n": 6,
+    "bias": 0.7,
+    "mae": 5.3,
+    "p95": 8.9,
+    "rejected": "0/6"
+   },
+   {
+    "test": "hipFlexion",
+    "condition": "noisy pose",
+    "n": 6,
+    "bias": 2.1,
+    "mae": 2.1,
+    "p95": 3,
+    "rejected": "0/6"
+   },
+   {
+    "test": "hipFlexion",
+    "condition": "far (5 m)",
+    "n": 6,
+    "bias": 0.9,
+    "mae": 0.9,
+    "p95": 1.5,
+    "rejected": "0/6"
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "condition": "ideal",
+    "n": 6,
+    "bias": 0.6,
+    "mae": 0.6,
+    "p95": 0.7,
+    "rejected": "0/6"
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "condition": "camera 15° off",
+    "n": 6,
+    "bias": -0.1,
+    "mae": 2.7,
+    "p95": 3.8,
+    "rejected": "0/6"
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "condition": "camera 30° off",
+    "n": 6,
+    "bias": -2.4,
+    "mae": 5.1,
+    "p95": 9.8,
+    "rejected": "0/6"
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "condition": "noisy pose",
+    "n": 6,
+    "bias": 2.2,
+    "mae": 2.2,
+    "p95": 3,
+    "rejected": "0/6"
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "condition": "far (5 m)",
+    "n": 6,
+    "bias": 0.9,
+    "mae": 0.9,
+    "p95": 1.1,
+    "rejected": "0/6"
+   },
+   {
+    "test": "kneeFlexion",
+    "condition": "ideal",
+    "n": 6,
+    "bias": -0.4,
+    "mae": 0.4,
+    "p95": 0.5,
+    "rejected": "0/6"
+   },
+   {
+    "test": "kneeFlexion",
+    "condition": "camera 15° off",
+    "n": 6,
+    "bias": 1.3,
+    "mae": 1.3,
+    "p95": 3.3,
+    "rejected": "0/6"
+   },
+   {
+    "test": "kneeFlexion",
+    "condition": "camera 30° off",
+    "n": 6,
+    "bias": 6.7,
+    "mae": 6.7,
+    "p95": 11.6,
+    "rejected": "0/6"
+   },
+   {
+    "test": "kneeFlexion",
+    "condition": "noisy pose",
+    "n": 6,
+    "bias": -0.2,
+    "mae": 0.3,
+    "p95": 0.5,
+    "rejected": "0/6"
+   },
+   {
+    "test": "kneeFlexion",
+    "condition": "far (5 m)",
+    "n": 6,
+    "bias": -0.3,
+    "mae": 0.3,
+    "p95": 0.4,
+    "rejected": "0/6"
+   },
+   {
+    "test": "hipInternalRotation",
+    "condition": "all",
+    "n": 0,
+    "bias": null,
+    "mae": null,
+    "p95": null,
+    "rejected": null,
+    "note": "no camera test"
+   },
+   {
+    "test": "thoracicRotation",
+    "condition": "all",
+    "n": 0,
+    "bias": null,
+    "mae": null,
+    "p95": null,
+    "rejected": null,
+    "note": "no camera test"
+   }
+  ],
+  "detail": [
+   {
+    "test": "shoulderFlexion",
+    "cond": "ideal",
+    "peak": 120,
+    "got": 121.2
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "ideal",
+    "peak": 120,
+    "got": 121.3
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "ideal",
+    "peak": 150,
+    "got": 151.6
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "ideal",
+    "peak": 150,
+    "got": 150.9
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "ideal",
+    "peak": 170,
+    "got": 171.2
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "ideal",
+    "peak": 170,
+    "got": 171.5
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "camera 15° off",
+    "peak": 120,
+    "got": 123.6
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "camera 15° off",
+    "peak": 120,
+    "got": 121.1
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "camera 15° off",
+    "peak": 150,
+    "got": 155
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "camera 15° off",
+    "peak": 150,
+    "got": 149.9
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "camera 15° off",
+    "peak": 170,
+    "got": 174.6
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "camera 15° off",
+    "peak": 170,
+    "got": 168.8
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "camera 30° off",
+    "peak": 120,
+    "got": 126.3
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "camera 30° off",
+    "peak": 120,
+    "got": 124.3
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "camera 30° off",
+    "peak": 150,
+    "got": 160
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "camera 30° off",
+    "peak": 150,
+    "got": 150.7
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "camera 30° off",
+    "peak": 170,
+    "got": 178.7
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "camera 30° off",
+    "peak": 170,
+    "got": 167
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "noisy pose",
+    "peak": 120,
+    "got": 124
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "noisy pose",
+    "peak": 120,
+    "got": 124.1
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "noisy pose",
+    "peak": 150,
+    "got": 154.5
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "noisy pose",
+    "peak": 150,
+    "got": 154.2
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "noisy pose",
+    "peak": 170,
+    "got": 174
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "noisy pose",
+    "peak": 170,
+    "got": 173.6
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "far (5 m)",
+    "peak": 120,
+    "got": 121.8
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "far (5 m)",
+    "peak": 120,
+    "got": 121.7
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "far (5 m)",
+    "peak": 150,
+    "got": 152
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "far (5 m)",
+    "peak": 150,
+    "got": 152.3
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "far (5 m)",
+    "peak": 170,
+    "got": 171.8
+   },
+   {
+    "test": "shoulderFlexion",
+    "cond": "far (5 m)",
+    "peak": 170,
+    "got": 172.2
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "ideal",
+    "peak": 50,
+    "got": 50.8
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "ideal",
+    "peak": 50,
+    "got": 50.6
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "ideal",
+    "peak": 80,
+    "got": 80.6
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "ideal",
+    "peak": 80,
+    "got": 80.8
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "ideal",
+    "peak": 105,
+    "got": 105.6
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "ideal",
+    "peak": 105,
+    "got": 105.5
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "camera 15° off",
+    "peak": 50,
+    "got": 51.2
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "camera 15° off",
+    "peak": 50,
+    "got": 47.8
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "camera 15° off",
+    "peak": 80,
+    "got": 80.5
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "camera 15° off",
+    "peak": 80,
+    "got": 80
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "camera 15° off",
+    "peak": 105,
+    "got": 104.9
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "camera 15° off",
+    "peak": 105,
+    "got": 107.2
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "camera 30° off",
+    "peak": 50,
+    "got": 50.3
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "camera 30° off",
+    "peak": 50,
+    "got": 40.9
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "camera 30° off",
+    "peak": 80,
+    "got": 80.3
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "camera 30° off",
+    "peak": 80,
+    "got": 76.6
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "camera 30° off",
+    "peak": 105,
+    "got": 106.1
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "camera 30° off",
+    "peak": 105,
+    "got": 109.2
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "noisy pose",
+    "peak": 50,
+    "got": 52.3
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "noisy pose",
+    "peak": 50,
+    "got": 52.1
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "noisy pose",
+    "peak": 80,
+    "got": 81.6
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "noisy pose",
+    "peak": 80,
+    "got": 81.5
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "noisy pose",
+    "peak": 105,
+    "got": 106.2
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "noisy pose",
+    "peak": 105,
+    "got": 106.4
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "far (5 m)",
+    "peak": 50,
+    "got": 50.6
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "far (5 m)",
+    "peak": 50,
+    "got": 50.6
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "far (5 m)",
+    "peak": 80,
+    "got": 80.3
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "far (5 m)",
+    "peak": 80,
+    "got": 80.4
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "far (5 m)",
+    "peak": 105,
+    "got": 105.2
+   },
+   {
+    "test": "trunkFlexion",
+    "cond": "far (5 m)",
+    "peak": 105,
+    "got": 105.4
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "ideal",
+    "peak": 70,
+    "got": 70.9
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "ideal",
+    "peak": 70,
+    "got": 70.8
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "ideal",
+    "peak": 90,
+    "got": 90.7
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "ideal",
+    "peak": 90,
+    "got": 90.7
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "ideal",
+    "peak": 110,
+    "got": 110.4
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "ideal",
+    "peak": 110,
+    "got": 110.4
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "camera 15° off",
+    "peak": 70,
+    "got": 73.2
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "camera 15° off",
+    "peak": 70,
+    "got": 66.9
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "camera 15° off",
+    "peak": 90,
+    "got": 94.1
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "camera 15° off",
+    "peak": 90,
+    "got": 87.3
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "camera 15° off",
+    "peak": 110,
+    "got": 114.4
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "camera 15° off",
+    "peak": 110,
+    "got": 107.9
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "camera 30° off",
+    "peak": 70,
+    "got": 73.2
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "camera 30° off",
+    "peak": 70,
+    "got": 62.5
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "camera 30° off",
+    "peak": 90,
+    "got": 96.1
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "camera 30° off",
+    "peak": 90,
+    "got": 85.4
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "camera 30° off",
+    "peak": 110,
+    "got": 118.9
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "camera 30° off",
+    "peak": 110,
+    "got": 108.2
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "noisy pose",
+    "peak": 70,
+    "got": 73
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "noisy pose",
+    "peak": 70,
+    "got": 73
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "noisy pose",
+    "peak": 90,
+    "got": 91.4
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "noisy pose",
+    "peak": 90,
+    "got": 91.9
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "noisy pose",
+    "peak": 110,
+    "got": 112.1
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "noisy pose",
+    "peak": 110,
+    "got": 111.1
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "far (5 m)",
+    "peak": 70,
+    "got": 71.1
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "far (5 m)",
+    "peak": 70,
+    "got": 71.5
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "far (5 m)",
+    "peak": 90,
+    "got": 90.9
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "far (5 m)",
+    "peak": 90,
+    "got": 90.7
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "far (5 m)",
+    "peak": 110,
+    "got": 110.5
+   },
+   {
+    "test": "hipFlexion",
+    "cond": "far (5 m)",
+    "peak": 110,
+    "got": 110.7
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "ideal",
+    "peak": 25,
+    "got": 25.6
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "ideal",
+    "peak": 25,
+    "got": 25.6
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "ideal",
+    "peak": 35,
+    "got": 35.6
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "ideal",
+    "peak": 35,
+    "got": 35.6
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "ideal",
+    "peak": 45,
+    "got": 45.7
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "ideal",
+    "peak": 45,
+    "got": 45.4
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "camera 15° off",
+    "peak": 25,
+    "got": 23.4
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "camera 15° off",
+    "peak": 25,
+    "got": 26.8
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "camera 15° off",
+    "peak": 35,
+    "got": 32.2
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "camera 15° off",
+    "peak": 35,
+    "got": 37.6
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "camera 15° off",
+    "peak": 45,
+    "got": 41.2
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "camera 15° off",
+    "peak": 45,
+    "got": 48.4
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "camera 30° off",
+    "peak": 25,
+    "got": 19.8
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "camera 30° off",
+    "peak": 25,
+    "got": 26.2
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "camera 30° off",
+    "peak": 35,
+    "got": 27.5
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "camera 30° off",
+    "peak": 35,
+    "got": 37.4
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "camera 30° off",
+    "peak": 45,
+    "got": 35.2
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "camera 30° off",
+    "peak": 45,
+    "got": 49.3
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "noisy pose",
+    "peak": 25,
+    "got": 28
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "noisy pose",
+    "peak": 25,
+    "got": 26.7
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "noisy pose",
+    "peak": 35,
+    "got": 37.1
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "noisy pose",
+    "peak": 35,
+    "got": 37.6
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "noisy pose",
+    "peak": 45,
+    "got": 46.8
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "noisy pose",
+    "peak": 45,
+    "got": 46.8
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "far (5 m)",
+    "peak": 25,
+    "got": 25.8
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "far (5 m)",
+    "peak": 25,
+    "got": 25.8
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "far (5 m)",
+    "peak": 35,
+    "got": 35.7
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "far (5 m)",
+    "peak": 35,
+    "got": 36.1
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "far (5 m)",
+    "peak": 45,
+    "got": 46
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "cond": "far (5 m)",
+    "peak": 45,
+    "got": 46
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "ideal",
+    "peak": 90,
+    "got": 89.7
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "ideal",
+    "peak": 90,
+    "got": 89.7
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "ideal",
+    "peak": 115,
+    "got": 114.6
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "ideal",
+    "peak": 115,
+    "got": 114.7
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "ideal",
+    "peak": 135,
+    "got": 134.5
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "ideal",
+    "peak": 135,
+    "got": 134.5
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "camera 15° off",
+    "peak": 90,
+    "got": 93.3
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "camera 15° off",
+    "peak": 90,
+    "got": 90.1
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "camera 15° off",
+    "peak": 115,
+    "got": 117.6
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "camera 15° off",
+    "peak": 115,
+    "got": 115.3
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "camera 15° off",
+    "peak": 135,
+    "got": 136.5
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "camera 15° off",
+    "peak": 135,
+    "got": 135.3
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "camera 30° off",
+    "peak": 90,
+    "got": 101.6
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "camera 30° off",
+    "peak": 90,
+    "got": 94.7
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "camera 30° off",
+    "peak": 115,
+    "got": 124.2
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "camera 30° off",
+    "peak": 115,
+    "got": 119.8
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "camera 30° off",
+    "peak": 135,
+    "got": 141.1
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "camera 30° off",
+    "peak": 135,
+    "got": 138.8
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "noisy pose",
+    "peak": 90,
+    "got": 89.9
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "noisy pose",
+    "peak": 90,
+    "got": 89.9
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "noisy pose",
+    "peak": 115,
+    "got": 114.8
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "noisy pose",
+    "peak": 115,
+    "got": 114.7
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "noisy pose",
+    "peak": 135,
+    "got": 134.7
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "noisy pose",
+    "peak": 135,
+    "got": 134.5
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "far (5 m)",
+    "peak": 90,
+    "got": 89.8
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "far (5 m)",
+    "peak": 90,
+    "got": 89.7
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "far (5 m)",
+    "peak": 115,
+    "got": 114.7
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "far (5 m)",
+    "peak": 115,
+    "got": 114.7
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "far (5 m)",
+    "peak": 135,
+    "got": 134.6
+   },
+   {
+    "test": "kneeFlexion",
+    "cond": "far (5 m)",
+    "peak": 135,
+    "got": 134.6
+   }
+  ]
+ },
+ "sensor": {
+  "rows": [
+   {
+    "test": "shoulderFlexion",
+    "condition": "steady, phone placed the same",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.1,
+    "p95": 0.2,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderFlexion",
+    "condition": "hand tremor",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.2,
+    "p95": 0.5,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderFlexion",
+    "condition": "phone re-placed ±5°",
+    "n": 18,
+    "bias": -0.4,
+    "mae": 0.4,
+    "p95": 1.6,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderFlexion",
+    "condition": "phone re-placed ±10°",
+    "n": 18,
+    "bias": -1.4,
+    "mae": 1.4,
+    "p95": 5.6,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderFlexion",
+    "condition": "noisy sensor",
+    "n": 18,
+    "bias": 0.1,
+    "mae": 0.2,
+    "p95": 0.4,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderAbduction",
+    "condition": "steady, phone placed the same",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.1,
+    "p95": 0.3,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderAbduction",
+    "condition": "hand tremor",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.2,
+    "p95": 0.6,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderAbduction",
+    "condition": "phone re-placed ±5°",
+    "n": 18,
+    "bias": -0.2,
+    "mae": 0.3,
+    "p95": 2.6,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderAbduction",
+    "condition": "phone re-placed ±10°",
+    "n": 18,
+    "bias": -0.9,
+    "mae": 1,
+    "p95": 4.6,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderAbduction",
+    "condition": "noisy sensor",
+    "n": 18,
+    "bias": 0.1,
+    "mae": 0.3,
+    "p95": 0.8,
+    "noReading": "0/18"
+   },
+   {
+    "test": "kneeFlexion",
+    "condition": "steady, phone placed the same",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.1,
+    "p95": 0.2,
+    "noReading": "0/18"
+   },
+   {
+    "test": "kneeFlexion",
+    "condition": "hand tremor",
+    "n": 18,
+    "bias": 0.1,
+    "mae": 0.2,
+    "p95": 0.4,
+    "noReading": "0/18"
+   },
+   {
+    "test": "kneeFlexion",
+    "condition": "phone re-placed ±5°",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.1,
+    "p95": 0.5,
+    "noReading": "0/18"
+   },
+   {
+    "test": "kneeFlexion",
+    "condition": "phone re-placed ±10°",
+    "n": 18,
+    "bias": -0.2,
+    "mae": 0.5,
+    "p95": 1.2,
+    "noReading": "0/18"
+   },
+   {
+    "test": "kneeFlexion",
+    "condition": "noisy sensor",
+    "n": 18,
+    "bias": 0.1,
+    "mae": 0.3,
+    "p95": 1.1,
+    "noReading": "0/18"
+   },
+   {
+    "test": "kneeExtension",
+    "condition": "steady, phone placed the same",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.1,
+    "p95": 0.2,
+    "noReading": "0/18"
+   },
+   {
+    "test": "kneeExtension",
+    "condition": "hand tremor",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.1,
+    "p95": 0.4,
+    "noReading": "0/18"
+   },
+   {
+    "test": "kneeExtension",
+    "condition": "phone re-placed ±5°",
+    "n": 18,
+    "bias": 0.7,
+    "mae": 0.7,
+    "p95": 3.5,
+    "noReading": "0/18"
+   },
+   {
+    "test": "kneeExtension",
+    "condition": "phone re-placed ±10°",
+    "n": 18,
+    "bias": 3.2,
+    "mae": 3.3,
+    "p95": 8.4,
+    "noReading": "0/18"
+   },
+   {
+    "test": "kneeExtension",
+    "condition": "noisy sensor",
+    "n": 18,
+    "bias": 0.1,
+    "mae": 0.2,
+    "p95": 0.7,
+    "noReading": "0/18"
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "condition": "steady, phone placed the same",
+    "n": 18,
+    "bias": -0.1,
+    "mae": 0.1,
+    "p95": 0.3,
+    "noReading": "0/18"
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "condition": "hand tremor",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.1,
+    "p95": 0.4,
+    "noReading": "0/18"
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "condition": "phone re-placed ±5°",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.1,
+    "p95": 0.3,
+    "noReading": "0/18"
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "condition": "phone re-placed ±10°",
+    "n": 18,
+    "bias": 0.1,
+    "mae": 0.2,
+    "p95": 0.6,
+    "noReading": "0/18"
+   },
+   {
+    "test": "ankleDorsiflexion",
+    "condition": "noisy sensor",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.2,
+    "p95": 0.4,
+    "noReading": "0/18"
+   },
+   {
+    "test": "wristFlexion",
+    "condition": "steady, phone placed the same",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.1,
+    "p95": 0.2,
+    "noReading": "0/18"
+   },
+   {
+    "test": "wristFlexion",
+    "condition": "hand tremor",
+    "n": 18,
+    "bias": 0.1,
+    "mae": 0.2,
+    "p95": 0.5,
+    "noReading": "0/18"
+   },
+   {
+    "test": "wristFlexion",
+    "condition": "phone re-placed ±5°",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.2,
+    "p95": 0.4,
+    "noReading": "0/18"
+   },
+   {
+    "test": "wristFlexion",
+    "condition": "phone re-placed ±10°",
+    "n": 18,
+    "bias": 0.1,
+    "mae": 0.4,
+    "p95": 1.3,
+    "noReading": "0/18"
+   },
+   {
+    "test": "wristFlexion",
+    "condition": "noisy sensor",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.2,
+    "p95": 0.6,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderER",
+    "condition": "steady, phone placed the same",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.1,
+    "p95": 0.2,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderER",
+    "condition": "hand tremor",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.2,
+    "p95": 0.4,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderER",
+    "condition": "phone re-placed ±5°",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.1,
+    "p95": 0.2,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderER",
+    "condition": "phone re-placed ±10°",
+    "n": 18,
+    "bias": 0.3,
+    "mae": 0.5,
+    "p95": 1.6,
+    "noReading": "0/18"
+   },
+   {
+    "test": "shoulderER",
+    "condition": "noisy sensor",
+    "n": 18,
+    "bias": 0,
+    "mae": 0.2,
+    "p95": 0.7,
+    "noReading": "0/18"
+   },
+   {
+    "test": "hipInternalRotation",
+    "condition": "all",
+    "n": 0,
+    "bias": null,
+    "mae": null,
+    "p95": null,
+    "noReading": null,
+    "note": "no sensor test"
+   }
+  ]
+ },
+ "summary": {
+  "camera": {
+   "rows": [
+    {
+     "pattern": "squat",
+     "sets": 112,
+     "countExact": 98.2,
+     "over": 0,
+     "under": 5,
+     "falseAlarm": 12.4,
+     "partialOk": 100,
+     "unsure": 3.2,
+     "topFalse": "sq_shift 10.5%, sq_chest 1.6%, sq_depth 0.7%"
+    },
+    {
+     "pattern": "rdl",
+     "sets": 42,
+     "countExact": 100,
+     "over": 0,
+     "under": 0,
+     "falseAlarm": 0,
+     "partialOk": 100,
+     "unsure": 0.5,
+     "topFalse": ""
+    },
+    {
+     "pattern": "lunge",
+     "sets": 28,
+     "countExact": 85.7,
+     "over": 0,
+     "under": 8,
+     "falseAlarm": 0,
+     "partialOk": 0,
+     "unsure": 0.8,
+     "topFalse": ""
+    },
+    {
+     "pattern": "press",
+     "sets": 28,
+     "countExact": 96.4,
+     "over": 0,
+     "under": 1,
+     "falseAlarm": 2.9,
+     "partialOk": 100,
+     "unsure": 1.4,
+     "topFalse": "pr_even 2.9%"
+    },
+    {
+     "pattern": "curl",
+     "sets": 42,
+     "countExact": 100,
+     "over": 0,
+     "under": 0,
+     "falseAlarm": 0,
+     "partialOk": 100,
+     "unsure": 0.5,
+     "topFalse": ""
+    },
+    {
+     "pattern": "raise",
+     "sets": 14,
+     "countExact": 100,
+     "over": 0,
+     "under": 0,
+     "falseAlarm": 2.9,
+     "partialOk": 100,
+     "unsure": 5.7,
+     "topFalse": "raise_high 1.4%, raise_body 1.4%"
+    },
+    {
+     "pattern": "row",
+     "sets": 28,
+     "countExact": 100,
+     "over": 0,
+     "under": 0,
+     "falseAlarm": 0,
+     "partialOk": 100,
+     "unsure": 0.7,
+     "topFalse": ""
+    },
+    {
+     "pattern": "pushUp",
+     "sets": 28,
+     "countExact": 96.4,
+     "over": 1,
+     "under": 0,
+     "falseAlarm": 0,
+     "partialOk": 100,
+     "unsure": 0.7,
+     "topFalse": ""
+    },
+    {
+     "pattern": "hipThrust",
+     "sets": 28,
+     "countExact": 100,
+     "over": 0,
+     "under": 0,
+     "falseAlarm": 0,
+     "partialOk": 0,
+     "unsure": 0,
+     "topFalse": ""
+    }
+   ],
+   "faults": [
+    {
+     "pattern": "squat",
+     "fault": "valgus",
+     "rules": "sq_valgus",
+     "safety": true,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 15.6,
+     "counted": 99
+    },
+    {
+     "pattern": "squat",
+     "fault": "lean",
+     "rules": "sq_chest",
+     "safety": false,
+     "mild": 83.3,
+     "moderate": 66.7,
+     "severe": 66.7,
+     "counted": 95.8
+    },
+    {
+     "pattern": "squat",
+     "fault": "heels",
+     "rules": "sq_heels",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 100,
+     "counted": 100
+    },
+    {
+     "pattern": "squat",
+     "fault": "hipsFirst",
+     "rules": "sq_hips_first",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 37.5,
+     "counted": 100
+    },
+    {
+     "pattern": "squat",
+     "fault": "butt",
+     "rules": "sq_round",
+     "safety": true,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 0,
+     "counted": 100
+    },
+    {
+     "pattern": "rdl",
+     "fault": "round",
+     "rules": "rdl_round",
+     "safety": true,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 0,
+     "counted": 100
+    },
+    {
+     "pattern": "rdl",
+     "fault": "arch",
+     "rules": "rdl_arch",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 0,
+     "counted": 100
+    },
+    {
+     "pattern": "rdl",
+     "fault": "barAway",
+     "rules": "rdl_bar",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 96.9,
+     "counted": 100
+    },
+    {
+     "pattern": "rdl",
+     "fault": "squatting",
+     "rules": "rdl_squat",
+     "safety": false,
+     "mild": 70.8,
+     "moderate": 100,
+     "severe": 100,
+     "counted": 46.5
+    },
+    {
+     "pattern": "lunge",
+     "fault": "lean",
+     "rules": "lu_torso",
+     "safety": false,
+     "mild": 100,
+     "moderate": 100,
+     "severe": 96.9,
+     "counted": 100
+    },
+    {
+     "pattern": "lunge",
+     "fault": "shortStride",
+     "rules": "lu_stride",
+     "safety": false,
+     "mild": 15.6,
+     "moderate": 21.9,
+     "severe": 15.6,
+     "counted": 92.7
+    },
+    {
+     "pattern": "press",
+     "fault": "sideLean",
+     "rules": "pr_lean",
+     "safety": true,
+     "mild": 0,
+     "moderate": 93.8,
+     "severe": 96.9,
+     "counted": 99
+    },
+    {
+     "pattern": "press",
+     "fault": "uneven",
+     "rules": "pr_even",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 0,
+     "counted": 100
+    },
+    {
+     "pattern": "press",
+     "fault": "stack",
+     "rules": "pr_stack",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 0,
+     "counted": 77.1
+    },
+    {
+     "pattern": "curl",
+     "fault": "elbowSwing",
+     "rules": "cu_swing",
+     "safety": false,
+     "mild": 0,
+     "moderate": 100,
+     "severe": 100,
+     "counted": 100
+    },
+    {
+     "pattern": "curl",
+     "fault": "bodySway",
+     "rules": "cu_body",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 96.9,
+     "counted": 100
+    },
+    {
+     "pattern": "raise",
+     "fault": "tooHigh",
+     "rules": "raise_high",
+     "safety": false,
+     "mild": 100,
+     "moderate": 87.5,
+     "severe": 93.8,
+     "counted": 95.8
+    },
+    {
+     "pattern": "row",
+     "fault": "heave",
+     "rules": "row_body",
+     "safety": false,
+     "mild": 96.9,
+     "moderate": 100,
+     "severe": 100,
+     "counted": 100
+    },
+    {
+     "pattern": "pushUp",
+     "fault": "sag",
+     "rules": "pu_sag",
+     "safety": true,
+     "mild": 100,
+     "moderate": 100,
+     "severe": 100,
+     "counted": 100
+    },
+    {
+     "pattern": "pushUp",
+     "fault": "pike",
+     "rules": "pu_pike",
+     "safety": false,
+     "mild": 100,
+     "moderate": 100,
+     "severe": 100,
+     "counted": 100
+    },
+    {
+     "pattern": "pushUp",
+     "fault": "headDrop",
+     "rules": "pu_head",
+     "safety": false,
+     "mild": 100,
+     "moderate": 100,
+     "severe": 100,
+     "counted": 100
+    },
+    {
+     "pattern": "hipThrust",
+     "fault": "feetFar",
+     "rules": "ht_feet_far",
+     "safety": false,
+     "mild": 0,
+     "moderate": 18.8,
+     "severe": 75,
+     "counted": 75
+    },
+    {
+     "pattern": "hipThrust",
+     "fault": "feetClose",
+     "rules": "ht_feet_close",
+     "safety": false,
+     "mild": 25,
+     "moderate": 75,
+     "severe": 75,
+     "counted": 75
+    },
+    {
+     "pattern": "hipThrust",
+     "fault": "arch",
+     "rules": "ht_arch",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 0,
+     "counted": 83.3
+    }
+   ],
+   "rules": [
+    {
+     "rule": "cu_body",
+     "fired": 31,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "cu_swing",
+     "fired": 64,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "ht_feet_close",
+     "fired": 56,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "ht_feet_far",
+     "fired": 30,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "lu_stride",
+     "fired": 17,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "lu_torso",
+     "fired": 95,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "pr_even",
+     "fired": 6,
+     "precision": 0,
+     "onGood": 4
+    },
+    {
+     "rule": "pr_lean",
+     "fired": 61,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "pu_head",
+     "fired": 97,
+     "precision": 99,
+     "onGood": 0
+    },
+    {
+     "rule": "pu_pike",
+     "fired": 96,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "pu_sag",
+     "fired": 96,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "raise_body",
+     "fired": 1,
+     "precision": 0,
+     "onGood": 1
+    },
+    {
+     "rule": "raise_high",
+     "fired": 46,
+     "precision": 97.8,
+     "onGood": 1
+    },
+    {
+     "rule": "rdl_arms",
+     "fired": 1,
+     "precision": 0,
+     "onGood": 0
+    },
+    {
+     "rule": "rdl_bar",
+     "fired": 31,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "rdl_squat",
+     "fired": 54,
+     "precision": 98.1,
+     "onGood": 0
+    },
+    {
+     "rule": "row_angle",
+     "fired": 32,
+     "precision": 0,
+     "onGood": 0
+    },
+    {
+     "rule": "row_body",
+     "fired": 95,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "sq_chest",
+     "fired": 286,
+     "precision": 36.4,
+     "onGood": 9
+    },
+    {
+     "rule": "sq_depth",
+     "fired": 4,
+     "precision": 0,
+     "onGood": 4
+    },
+    {
+     "rule": "sq_heels",
+     "fired": 32,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "sq_hips_first",
+     "fired": 12,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "sq_lockout",
+     "fired": 3,
+     "precision": 0,
+     "onGood": 2
+    },
+    {
+     "rule": "sq_shift",
+     "fired": 77,
+     "precision": 0,
+     "onGood": 58
+    },
+    {
+     "rule": "sq_valgus",
+     "fired": 5,
+     "precision": 100,
+     "onGood": 0
+    }
+   ]
+  },
+  "arkit": {
+   "rows": [
+    {
+     "pattern": "squat",
+     "sets": 8,
+     "countExact": 100,
+     "over": 0,
+     "under": 0,
+     "falseAlarm": 25,
+     "partialOk": 100,
+     "unsure": 0,
+     "topFalse": "sq_shift 25%"
+    },
+    {
+     "pattern": "rdl",
+     "sets": 6,
+     "countExact": 100,
+     "over": 0,
+     "under": 0,
+     "falseAlarm": 0,
+     "partialOk": 100,
+     "unsure": 0,
+     "topFalse": ""
+    },
+    {
+     "pattern": "lunge",
+     "sets": 4,
+     "countExact": 100,
+     "over": 0,
+     "under": 0,
+     "falseAlarm": 0,
+     "partialOk": 0,
+     "unsure": 0,
+     "topFalse": ""
+    },
+    {
+     "pattern": "press",
+     "sets": 4,
+     "countExact": 100,
+     "over": 0,
+     "under": 0,
+     "falseAlarm": 0,
+     "partialOk": 100,
+     "unsure": 0,
+     "topFalse": ""
+    },
+    {
+     "pattern": "curl",
+     "sets": 6,
+     "countExact": 100,
+     "over": 0,
+     "under": 0,
+     "falseAlarm": 0,
+     "partialOk": 100,
+     "unsure": 0,
+     "topFalse": ""
+    }
+   ],
+   "faults": [
+    {
+     "pattern": "squat",
+     "fault": "valgus",
+     "rules": "sq_valgus",
+     "safety": true,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 12.5,
+     "counted": 100
+    },
+    {
+     "pattern": "squat",
+     "fault": "lean",
+     "rules": "sq_chest",
+     "safety": false,
+     "mild": 62.5,
+     "moderate": 70.8,
+     "severe": 66.7,
+     "counted": 94.4
+    },
+    {
+     "pattern": "squat",
+     "fault": "heels",
+     "rules": "sq_heels",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 50,
+     "counted": 100
+    },
+    {
+     "pattern": "squat",
+     "fault": "hipsFirst",
+     "rules": "sq_hips_first",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 43.8,
+     "counted": 100
+    },
+    {
+     "pattern": "squat",
+     "fault": "butt",
+     "rules": "sq_round",
+     "safety": true,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 0,
+     "counted": 100
+    },
+    {
+     "pattern": "rdl",
+     "fault": "round",
+     "rules": "rdl_round",
+     "safety": true,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 0,
+     "counted": 100
+    },
+    {
+     "pattern": "rdl",
+     "fault": "arch",
+     "rules": "rdl_arch",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 0,
+     "counted": 100
+    },
+    {
+     "pattern": "rdl",
+     "fault": "barAway",
+     "rules": "rdl_bar",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 6.3,
+     "counted": 100
+    },
+    {
+     "pattern": "rdl",
+     "fault": "squatting",
+     "rules": "rdl_squat",
+     "safety": false,
+     "mild": 75,
+     "moderate": 100,
+     "severe": 100,
+     "counted": 48.6
+    },
+    {
+     "pattern": "lunge",
+     "fault": "lean",
+     "rules": "lu_torso",
+     "safety": false,
+     "mild": 100,
+     "moderate": 100,
+     "severe": 100,
+     "counted": 100
+    },
+    {
+     "pattern": "lunge",
+     "fault": "shortStride",
+     "rules": "lu_stride",
+     "safety": false,
+     "mild": 100,
+     "moderate": 100,
+     "severe": 100,
+     "counted": 100
+    },
+    {
+     "pattern": "press",
+     "fault": "sideLean",
+     "rules": "pr_lean",
+     "safety": true,
+     "mild": 0,
+     "moderate": 87.5,
+     "severe": 100,
+     "counted": 100
+    },
+    {
+     "pattern": "press",
+     "fault": "uneven",
+     "rules": "pr_even",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 0,
+     "counted": 100
+    },
+    {
+     "pattern": "press",
+     "fault": "stack",
+     "rules": "pr_stack",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 0,
+     "counted": 75
+    },
+    {
+     "pattern": "curl",
+     "fault": "elbowSwing",
+     "rules": "cu_swing",
+     "safety": false,
+     "mild": 0,
+     "moderate": 100,
+     "severe": 100,
+     "counted": 100
+    },
+    {
+     "pattern": "curl",
+     "fault": "bodySway",
+     "rules": "cu_body",
+     "safety": false,
+     "mild": 0,
+     "moderate": 0,
+     "severe": 93.8,
+     "counted": 100
+    }
+   ],
+   "rules": [
+    {
+     "rule": "cu_body",
+     "fired": 15,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "cu_swing",
+     "fired": 32,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "lu_stride",
+     "fired": 48,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "lu_torso",
+     "fired": 48,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "pr_even",
+     "fired": 3,
+     "precision": 0,
+     "onGood": 0
+    },
+    {
+     "rule": "pr_lean",
+     "fired": 30,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "rdl_bar",
+     "fired": 1,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "rdl_head",
+     "fired": 1,
+     "precision": 0,
+     "onGood": 0
+    },
+    {
+     "rule": "rdl_squat",
+     "fired": 29,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "sq_chest",
+     "fired": 117,
+     "precision": 41,
+     "onGood": 0
+    },
+    {
+     "rule": "sq_depth",
+     "fired": 1,
+     "precision": 0,
+     "onGood": 0
+    },
+    {
+     "rule": "sq_heels",
+     "fired": 8,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "sq_hips_first",
+     "fired": 7,
+     "precision": 100,
+     "onGood": 0
+    },
+    {
+     "rule": "sq_shift",
+     "fired": 31,
+     "precision": 0,
+     "onGood": 10
+    },
+    {
+     "rule": "sq_valgus",
+     "fired": 2,
+     "precision": 100,
+     "onGood": 0
+    }
+   ]
+  }
+ }
+}

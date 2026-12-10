@@ -66,7 +66,7 @@ import { BodyMapCoach } from './bmcoach.js';
 import { BodyMapClock } from './bmclock.js';
 import { sportIntent, sportReply, isGreeting, athleteNoSport, rehabTalk, greetReply, athleteReply, rehabReply } from './pa.js';
 import { ProView } from './prolab.js';
-import { standingInView, proportions, plausible, LOCK_FRAMES } from './lockon.js';
+import { standingInView, proportions, plausible, lockStep, LOCK_FRAMES } from './lockon.js';
 import { heroScan } from './hero.js';
 import { followUpDue } from './bloodread.js';
 import { FormFX, drawDepthArc } from './fx.js';
@@ -1356,7 +1356,7 @@ function formFrame(px, ctx, t) {
   }
   // Side-on, measured on the rep engine's locked side, so the smoothed angles don't jump to the far side's.
   const raw = ex.metrics(px, engine.view, engine.lockedSide?.()), m = { ...raw };
-  for (const k of ['knee', 'hip', 'elbow', 'torsoLean', 'heelLift', 'shY', 'hipY']) if (raw[k] != null) m[k] = smooth.push(k, raw[k], t);
+  for (const k of ['knee', 'hip', 'elbow', 'torsoLean', 'heelLift', 'shY', 'hipY', 'spineBend', 'leanBack', 'shoulder']) if (raw[k] != null) m[k] = smooth.push(k, raw[k], t);
   // Per-joint gate: if a joint this exercise is judged on is hidden or blurry, count the rep but don't judge it.
   const vis = jointVisibility(px, ex.primary, engine.view);
   m.unsure = vis < VIS_MIN; live.visSum = (live.visSum || 0) + vis; live.visN = (live.visN || 0) + 1;
@@ -1385,7 +1385,7 @@ function formFrame(px, ctx, t) {
   // Their proportions then filter out frames that aren't them (a chair moving, someone walking past).
   if (live.source === 'camera' && !live.locked) {
     const st = standingInView(px, ctx.canvas.width, ctx.canvas.height);
-    live.lockN = st.ok ? (live.lockN || 0) + 1 : 0;
+    live.lockN = lockStep(live.lockN || 0, st.ok);
     const left = Math.max(0, LOCK_FRAMES - live.lockN);
     $('#status').textContent = st.ok ? `Hold still… mapping you` : st.why === 'view' ? 'Stand in front of the camera, whole body in view, head to feet' : 'Stand up straight for a moment so I can map you';
     if (!live.lockSaid) { live.lockSaid = true; speak('Stand in front of the camera so I can see you head to feet. Then we start.', { id: 'lock_start', priority: 'high' }); }

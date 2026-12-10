@@ -160,7 +160,19 @@ function goodLines(report, have) {
   if (report.preset === 'squat' && knee >= 80 && !ids.has('shallowSquat')) out.push({ rule: 'good:depth', priority: 9, text: fill(GOOD_LINES.depthOk, { v: round(knee) }), why: `Knee bend at the deepest point about ${round(knee)}°.`, drills: [], swap: [] });
   const lean = metricValue(report, 'trunkLean');
   if (report.preset === 'squat' && lean != null && lean <= 45 && !ids.has('trunkLeanSquat')) out.push({ rule: 'good:trunk', priority: 9, text: fill(GOOD_LINES.trunkOk, { v: round(lean) }), why: `Trunk lean at the deepest point about ${round(lean)}°.`, drills: [], swap: [] });
+  // Sport-specific true lines: only when the matching rule did not fire and the number is on the good side of it.
+  const line = (rule, key, v, why) => out.push({ rule, priority: 9, text: fill(GOOD_LINES[key], { v: round(v) }), why, drills: [], swap: [] });
+  const hipMax = Math.max(metricValue(report, 'hipL', 'max') ?? -1, metricValue(report, 'hipR', 'max') ?? -1);
+  if (report.preset === 'sprint' && hipMax >= 70 && !ids.has('kneeDriveSprint')) line('good:kneeDrive', 'kneeDriveOk', hipMax, `Hip bend at its highest about ${round(hipMax)}° (rule: under 70° is flagged).`);
+  const leanMax = metricValue(report, 'trunkLean', 'max');
+  if (report.preset === 'sprint' && leanMax != null && leanMax >= 15 && !ids.has('trunkUprightSprint')) line('good:trunkSprint', 'trunkSprintOk', leanMax, `Trunk lean at its most about ${round(leanMax)}° (rule: under 15° is flagged).`);
+  const sb = metricValue(report, 'sideBend');
+  if (report.preset === 'bowling' && sb != null && Math.abs(sb) <= 40 && !ids.has('sideBendBowling')) line('good:sideBend', 'sideBendOk', Math.abs(sb), `Side-bend at release about ${round(Math.abs(sb))}° (rule: over 40° is flagged).`);
+  const sep = metricValue(report, 'separation', 'max');
+  if (['bowling', 'kick'].includes(report.preset) && sep != null && Math.abs(sep) >= 20 && !ids.has('separationLow')) line('good:separation', 'separationOk', Math.abs(sep), `Hip–shoulder separation at its most about ${round(Math.abs(sep))}° (rule: under 20° is flagged).`);
   out.push({ rule: 'good:steady', priority: 9, text: GOOD_LINES.steady, why: 'Baseline for the next test.', drills: [], swap: [] });
+  // Last resort, only when no rule fired at all: a plain "keep going" line with the usual retest interval.
+  if (!have.length) out.push({ rule: 'good:maintain', priority: 9, text: fill(GOOD_LINES.maintain, { d: Math.round(RETEST.days / 7) }), why: 'No rule fired; retest on the usual interval.', drills: [], swap: [] });
   return out;
 }
 

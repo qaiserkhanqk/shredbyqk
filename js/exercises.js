@@ -75,6 +75,8 @@ function common(p, side) {
     femurTorso: dist(s.hip, s.kn) / (dist(s.sh, s.hip) || 1),
     // Side-on or facing the camera, from this frame alone (the rep engine can re-decide its view from these: autoView).
     viewGuess: viewOf(p),
+    // Lower-back bend, degrees, + = rounding (3D trackers only: js/arlive.js toLandmarks sets px.spineBend).
+    spineBend: Number.isFinite(p.spineBend) ? p.spineBend : null,
     ...steadiness(p, s),
   };
 }
@@ -92,7 +94,19 @@ function steadiness(p, s) {
   const pos = { left: at(p[11], p[23], p[27]), right: at(p[12], p[24], p[28]), mid: at(ms, mh, ma) };
   const vis = side => SIDE_JOINTS[side].reduce((a, i) => a + (p[i]?.v ?? 0), 0);
   return { hipXn: s.hip.x / T, anXn: s.an.x / T, shiftXn: (mh.x - ma.x) / T, sideTilt: fromVertical(mh, ms), anX: s.an.x, T,
-    pos, sideVis: { left: vis('left'), right: vis('right') } };
+    pos, sideVis: { left: vis('left'), right: vis('right') }, turn: turnOf(p) };
+}
+/**
+ * How far the body is turned from square-on to the camera, degrees (0 = facing it, 90 = side-on), from the 3D world
+ * landmarks (both trackers give them): the shoulder and hip lines' angle out of the picture. null without them.
+ * A three-quarter camera turns sitting back into an apparent sideways shift on screen (synthetic check 2026-12-10:
+ * "shifting to one side" on 43% of clean squats filmed at 45°), so the side-shift checks need a square-on view.
+ */
+function turnOf(p) {
+  const w = p?.world; if (!w?.[24]) return null;
+  const yaw = (a, b) => (a && b ? Math.atan2(Math.abs(a.z - b.z), Math.abs(a.x - b.x) || 1e-6) * 180 / Math.PI : null);
+  const v = [yaw(w[11], w[12]), yaw(w[23], w[24])].filter(Number.isFinite);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 }
 // The joints bestSide() sums to pick the side facing the camera.
 const SIDE_JOINTS = { left: [11, 13, 15, 23, 25, 27], right: [12, 14, 16, 24, 26, 28] };
@@ -110,6 +124,29 @@ function frontKnee(p) {
   return Math.max(40, 85 + (r - 0.5) / 0.5 * 95);
 }
 const movedBy = (m, c, k, lim) => !!c?.top && c.top[k] != null && Math.abs(m[k] - c.top[k]) > lim;
+// Tuned on synthetic sets (tools/eval-motion.mjs, 2026-12-10); see docs/motion-accuracy.md for before/after numbers.
+// VALGUS_RATIO: knees narrower than this share of the ankle gap at the bottom = caving in. 0.8 caught only the most
+//   severe cases (knee about 20°+ in from the hip-ankle line); 0.9 catches about 15° and up. Clean reps sat at 1.18+.
+//   Not raised further (checked 2026-12-10): 1.05–1.15 caught more mild/moderate cave on synthetic squats with no extra
+//   false alarms, but only because every synthetic squatter pushes the knees out the same way. A real person squatting
+//   toes-forward with the knees straight over the feet sits near 1.0, so a line at or above 1.0 would flag good reps.
+//   Needs real front-view clips (docs/motion-training-plan.md #1) before it moves.
+// STACK_MAX: wrist outside the elbow, in upper-arm lengths. At 0.45 the forearm had to tilt ~35°, which also stops the
+//   elbow bending past the rep line, so a counted rep could never show it. 0.35 is about 26°.
+// ROUND_DEG: 3D trackers only (ARKit gives a spine joint): the lower-back bend at the bottom more than this past the
+//   person's own standing bend = rounding under load. A single 2D camera has no point on the lower back, so the
+//   standard tracker can't see it (synthetic check: no usable signal in shoulder–hip distance or neck angle).
+// ARCH_DEG: side-on, the trunk leaning back behind the hips at the top of a hinge (over-arching, pelvis tipped forward).
+// STAND_KNEE_RATIO: knees-to-ankles width standing in a squat stance is usually about 0.75 (hips narrower than the
+//   feet). Only a person who stands with the knees closer than that (knock-kneed) gets a lower line; before, everyone's
+//   ordinary standing ratio (~0.78) lowered the line, so the 0.8 rule in practice needed knees at about 0.62 of the ankles.
+export const STAND_KNEE_RATIO = 0.75;
+// LUNGE_HIP_MAX: lunge bottom, hips above the floor as a share of standing (see lu_depth).
+export const LUNGE_HIP_MAX = 0.7;
+export const VALGUS_RATIO = 0.9, STACK_MAX = 0.35, ROUND_DEG = 15, ARCH_DEG = 8, SQUARE_MAX_DEG = 30;
+// Side-shift checks need the body square to the camera (turnOf below); unknown turn (no 3D landmarks) = judged as before.
+const squareOn = c => !(c?.top?.turn > SQUARE_MAX_DEG);
+const roundedBack = (m, c) => m.spineBend != null && c?.top?.spineBend != null && m.spineBend - c.top.spineBend > ROUND_DEG;
 const bodySway = (m, c, lean = 12) => movedBy(m, c, 'torsoLean', lean) || movedBy(m, c, 'hipXn', 0.15);
 
 // Squat: forward lean is a consequence of femur length relative to torso (Fry et al. 2003;
@@ -148,7 +185,7 @@ export const EXERCISES = {
       return m;
     },
     bottom: [
-      { id: 'sq_valgus', view: 'front', priority: 1, screen: true, test: (m, c) => m.kneeGap < m.ankleGap * (c?.P?.sqValgus ?? 0.8) * (c?.base?.kneeGap && c.base.ankleGap ? Math.min(1, c.base.kneeGap / c.base.ankleGap) : 1),
+      { id: 'sq_valgus', view: 'front', priority: 1, screen: true, test: (m, c) => m.kneeGap < m.ankleGap * (c?.P?.sqValgus ?? VALGUS_RATIO) * (c?.base?.kneeGap && c.base.ankleGap ? Math.min(1, c.base.kneeGap / c.base.ankleGap / STAND_KNEE_RATIO) : 1),
         cue: 'Spread the floor apart with your feet.', yes: 'Yes, knees tracking out. That\'s it.', tag: 'Knees out', src: 'S1',
         why: 'Knees caving in (valgus) shifts load onto the inner knee ligaments.' },
       { id: 'sq_heels', view: 'side', only: FREE_SQUATS, priority: 2,
@@ -158,7 +195,7 @@ export const EXERCISES = {
       { id: 'sq_feet', priority: 2, test: (m, c) => feetMoved(m, c, 0.2),
         cue: 'Keep your feet planted. Stay rooted to the floor.', yes: 'Feet planted. Good.', tag: 'Feet planted',
         why: 'Feet that shift mid-rep mean the balance is off, and the load moves somewhere it shouldn\'t.' },
-      { id: 'sq_shift', view: 'front', priority: 2, test: (m, c) => movedBy(m, c, 'shiftXn', 0.12),
+      { id: 'sq_shift', view: 'front', priority: 2, test: (m, c) => squareOn(c) && movedBy(m, c, 'shiftXn', 0.12),
         cue: 'Stay centred. Push evenly through both feet.', yes: 'Centred. Nice and even.', tag: 'Stay centred',
         why: 'Shifting to one side loads one hip and knee more than the other.' },
       // NSCA (S1): in the front squat the elbow position must be maintained; dropped elbows tip the bar forward.
@@ -168,6 +205,10 @@ export const EXERCISES = {
       { id: 'sq_chest', view: 'side', priority: 2, test: (m, c) => m.torsoLean > (c?.P?.sqLean ?? squatLeanLimit(m)),
         cue: 'Show the logo on your shirt to the wall in front.', yes: 'Better, chest stayed proud.', tag: 'Chest up', src: 'S3',
         why: 'Leaning past what your limb proportions need moves load to the lower back.' },
+      // Lower back rounding at the bottom (3D tracking only, see ROUND_DEG).
+      { id: 'sq_round', priority: 1, src: 'S1', test: (m, c) => roundedBack(m, c),
+        cue: 'Keep your back flat at the bottom. Brace and only go as low as you can stay flat.', yes: 'Flat back. Good.', tag: 'Flat back',
+        why: 'A lower back that rounds at the bottom takes the load on the spine. The depth you can hold flat is your depth for now.' },
       { id: 'sq_depth', priority: 3, test: (m, c) => m.knee > (c?.P?.sqDepth ?? 105),
         cue: 'Sit down between your heels, a little deeper.', yes: 'Great depth.', tag: 'Deeper', src: 'S1',
         why: 'Deeper squats train the glutes and quads through a longer range (Kubo 2019).' },
@@ -192,6 +233,10 @@ export const EXERCISES = {
     metrics(p, view, side) {
       const m = common(p, side);
       m.arch = offsetFromLine(m.s.sh, m.s.hip, m.s.kn); // negative = hips above shoulder–knee line
+      // Past straight (hips pushed above the shoulder–knee line) the hip reads over 180°, not back under it. Before
+      // 2026-12-10 an over-arched top read as LESS open, so the top of the rep was taken before the arch and ht_arch never
+      // saw it (synthetic check, tools/eval-motion.mjs: 0% of arched reps flagged).
+      if (m.arch < 0 && Number.isFinite(m.hip)) m.hip = 360 - m.hip;
       return m;
     },
     top: [
@@ -258,9 +303,22 @@ export const EXERCISES = {
       // Bar (wrists) relative to mid-foot, in torso lengths: NSCA wants it over the mid-foot and close to the legs.
       const mf = s.he && s.ft ? mid(s.he, s.ft) : s.an;
       m.barOff = Math.abs(s.wr.x - mf.x) / T;
+      // Trunk leaning back behind the hips, degrees (facing from the foot, heel → toe): + = shoulders behind the hips.
+      if (s.he && s.ft && s.he.v >= 0.4 && s.ft.v >= 0.4) {
+        const dir = Math.sign(s.ft.x - s.he.x) || 1;
+        m.leanBack = Math.atan2(-(s.sh.x - s.hip.x) * dir, s.hip.y - s.sh.y) * 180 / Math.PI;
+        // Past straight (trunk tipped back further than the thigh) the hip reads over 180°, as for the hip thrust, so the
+        // top of the rep is the most leaned-back moment and rdl_arch can see it.
+        const thighBack = Math.atan2(-(s.hip.x - s.kn.x) * dir, s.kn.y - s.hip.y) * 180 / Math.PI;
+        if (m.leanBack > thighBack && Number.isFinite(m.hip)) m.hip = 180 + (m.leanBack - thighBack);
+      }
       return m;
     },
     bottom: [
+      // Rounding the lower back under the bar (3D tracking only, see ROUND_DEG). Safety first: priority 1, cued live.
+      { id: 'rdl_round', priority: 1, src: 'S1', test: (m, c) => roundedBack(m, c),
+        cue: 'Keep your back flat. Chest proud and push your hips back.', yes: 'Flat back. Good.', tag: 'Flat back',
+        why: 'A lower back that rounds under the bar takes the load on the spine instead of the hips and hamstrings.' },
       // NSCA technique checkpoints (S1): neutral neck, head in line with the spine.
       { id: 'rdl_head', view: 'side', priority: 2, live: true, src: 'S1', test: m => m.neck != null && m.neck < 125, // only a hard look-up: eyes a little ahead is fine
         cue: "Keep your head in line with your back. Eyes on the floor a little ahead.", yes: 'Head in line. Good.', tag: 'Head in line',
@@ -291,6 +349,10 @@ export const EXERCISES = {
         why: 'When the hips rise first, the back takes the weight the legs should be lifting.' },
     ],
     top: [
+      // Side-on: leaning back at the top over-arches the lower back (pelvis tipped forward). Finish with the hips instead.
+      { id: 'rdl_arch', view: 'side', priority: 2, src: 'S1', test: m => m.leanBack != null && m.leanBack > ARCH_DEG,
+        cue: 'Finish tall with your glutes, ribs down. Don\'t lean back.', yes: 'Tall finish. Good.', tag: 'Ribs down',
+        why: 'Leaning back at the top arches the lower back instead of finishing the lift with the hips.' },
       { id: 'rdl_lockout', priority: 3, test: (m, c) => m.hip < lim(c, 'lockHip', 168),
         cue: 'Stand tall and bring your hips to the bar.', yes: 'Locked out.',
         why: 'Finishing the hinge completes glute and hamstring contraction.' },
@@ -407,7 +469,13 @@ export const EXERCISES = {
       { id: 'lu_torso', priority: 2, test: (m, c) => m.torsoLean > lim(c, 'luLean', 25),
         cue: 'Stay tall, like a string pulling your head to the ceiling.', yes: 'Tall torso, good.',
         why: 'Excess lean reduces quad loading and stresses the lower back.' },
-      { id: 'lu_depth', priority: 3, test: (m, c) => m.knee > lim(c, 'luDepth', 105),
+      // Not deep enough: the front knee still above 105°, or the hips still more than LUNGE_HIP_MAX of their standing
+      // height above the floor (hip height is a vertical distance, so it reads the same from the side or three-quarter on
+      // and doesn't depend on which leg is hidden). A full lunge, back knee near the floor, brings the hips to about
+      // half their standing height. Synthetic check 2026-12-10: half-depth lunges were counted and never flagged
+      // (front knee about 94°), full reps sat at 0.55–0.64, half reps at 0.75–0.81.
+      { id: 'lu_depth', priority: 3, test: (m, c) => m.knee > lim(c, 'luDepth', 105)
+        || (m.standH != null && c?.base?.standH > 0 && m.standH / c.base.standH > LUNGE_HIP_MAX),
         cue: 'Kiss the floor with your back knee.', yes: 'Good depth.', src: 'S7',
         why: 'Full depth trains the glutes in their lengthened position.' },
     ],
@@ -457,12 +525,12 @@ export const EXERCISES = {
       return m;
     },
     bottom: [
-      { id: 'pr_stack', priority: 2, test: m => m.stack > 0.45,
+      { id: 'pr_stack', priority: 2, test: m => m.stack > STACK_MAX,
         cue: 'Stack your wrists right above your elbows.', yes: 'Stacked. Good.', tag: 'Wrists over elbows', src: 'S1',
         why: 'Hands, elbows and shoulders should line up vertically; tilted forearms push the load forward onto the shoulder.' },
     ],
     always: [
-      { id: 'pr_lean', priority: 1, test: (m, c) => m.sideTilt > 10 || movedBy(m, c, 'shiftXn', 0.12),
+      { id: 'pr_lean', priority: 1, test: (m, c) => m.sideTilt > 10 || (squareOn(c) && movedBy(m, c, 'shiftXn', 0.12)),
         cue: 'Stay tall and square. Don\'t lean to one side.', yes: 'Tall and square. Good.', tag: 'Stay square',
         why: 'Leaning to one side under a weight overhead loads the lower back unevenly.' },
     ],
@@ -719,7 +787,7 @@ export const EXERCISES = {
 
 // Faults that can be judged mid-rep (posture, alignment), not ones that need the end of the rep
 // (depth, lockout, range). These are cued the moment they show.
-const LIVE = new Set(['fsq_elbows', 'rdl_bar', 'rdl_arms', 'rdl_locked', 'lu_stride', 'row_angle', 'sq_feet', 'sq_shift', 'row_body', 'sq_valgus', 'sq_heels', 'sq_chest', 'bp_legs', 'pu_sag', 'pu_pike', 'rdl_squat', 'lu_torso', 'cu_swing', 'raise_swing', 'fly_bend', 'dip_deep']);
+const LIVE = new Set(['rdl_round', 'sq_round', 'fsq_elbows', 'rdl_bar', 'rdl_arms', 'rdl_locked', 'lu_stride', 'row_angle', 'sq_feet', 'sq_shift', 'row_body', 'sq_valgus', 'sq_heels', 'sq_chest', 'bp_legs', 'pu_sag', 'pu_pike', 'rdl_squat', 'lu_torso', 'cu_swing', 'raise_swing', 'fly_bend', 'dip_deep']);
 // What the lifter is doing wrong, in plain words, shown on screen next to the fix.
 export const WRONG = {
   fsq_elbows: 'Elbows dropping', rdl_bar: 'Bar drifting away from your legs', rdl_arms: 'Bending your arms', rdl_locked: 'Knees locked straight',
@@ -730,6 +798,7 @@ export const WRONG = {
   sq_valgus: 'Knees caving in', sq_heels: 'Heels lifting', sq_chest: 'Leaning too far forward', sq_depth: 'Not deep enough',
   sq_hips_first: 'Hips shooting up first', sq_lockout: 'Not standing all the way up',
   bp_legs: 'No leg drive', bp_butt: 'Hips coming off the bench', bp_scap: 'Shoulders rolling off the bench', bp_depth: 'Not touching your chest', bp_lockout: 'Not locking out',
+  rdl_round: 'Lower back rounding', sq_round: 'Lower back rounding at the bottom', rdl_arch: 'Leaning back at the top',
   ht_arch: 'Arching your lower back', ht_feet_far: 'Feet too far away', ht_feet_close: 'Feet too close', ht_lockout: 'Hips not all the way up',
   pu_sag: 'Hips sagging', pu_pike: 'Hips too high', pu_depth: 'Not going low enough',
   rdl_squat: 'Squatting, not hinging', rdl_short: 'Not hinging far enough', rdl_lockout: 'Not standing tall', lu_torso: 'Leaning forward', lu_depth: 'Not deep enough',
@@ -764,7 +833,7 @@ export const allRules = ex => [...(ex.bottom || []), ...(ex.ascent || []), ...(e
  */
 // A rep takes at least this long from leaving the top to getting back (fast reps are ~0.8–1 s), and moves the main
 // joint at least this far. Lying exercises need the torso at least this far from upright.
-const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T', 'armOut'];
+const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T', 'armOut', 'turn', 'spineBend', 'leanBack', 'standH'];
 /** Movement fingerprints (degrees of upper arm from the body, at the straight-arm end of the rep). */
 /** Counting starts only after this many steady frames in the start position (a new camera's first frames jump). */
 export const READY_FRAMES = 15, SIT_MAX_DROP = 0.45, STAND_MIN = 1.3, STAND_OF_MAP = 0.8;

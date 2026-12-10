@@ -150,6 +150,15 @@ export const SENSOR_TESTS = {
     ],
     compute: ([down, up]) => angleBetween(down, up),
   },
+  // Hip turn-in, seated (the camera version is rom.js hipInternalRotation): phone on the shin, the foot swings out.
+  hipInternalRotation: {
+    name: 'Hip turn-in (seated)', unit: '°', where: 'leg',
+    steps: [
+      { say: 'Sit tall on a box or bench, knee bent to a right angle, foot under the knee. Hold the phone flat on the front of your shin, top pointing down to your foot. Hold still.' },
+      { say: 'Keep the knee still and let the foot swing OUT to the side as far as is comfortable, phone still on your shin. Hold still.' },
+    ],
+    compute: ([start, end]) => angleBetween(start, end),
+  },
   shoulderAbduction: {
     name: 'Shoulder side raise', unit: '°', where: 'arm',
     steps: [

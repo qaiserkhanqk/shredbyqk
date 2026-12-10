@@ -26,6 +26,7 @@ export const TRACKER_TABLE = {
   'rom:shoulderFlexion': 'standard', 'rom:shoulderAbduction': 'standard', 'rom:trunkFlexion': 'standard', 'rom:trunkExtension': 'standard',
   'rom:kneeFlexion': 'standard', 'rom:kneeExtension': 'standard', 'rom:ankleDorsiflexion': 'standard', 'rom:hipFlexion': 'standard',
   'rom:hipExtension': 'standard', 'rom:chairStand30': 'standard', 'rom:calfRaiseEndurance': 'standard',
+  'rom:hipInternalRotation': 'standard', 'rom:thoracicRotation': 'standard', // seated / kneeling, close-up
   'rom:hop': 'arkit',              // hop for distance: a jump
   'rom:landingFPPA': 'arkit',      // box drop landing: a jump
 

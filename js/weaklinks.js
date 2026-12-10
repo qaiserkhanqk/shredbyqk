@@ -80,6 +80,14 @@ export function collect(S, lib, now = Date.now()) {
       if (Number.isFinite(lo)) out.push({ at: t.at, kind: 'ankleDF', source: 'assessment', test: 'range', seen: lo < T.ankleDeg || lsi < T.ankleLsi });
     }
     if (t.test === 'shoulderFlexion') { const v = Math.min(...[t.value, t.L, t.R].filter(Number.isFinite)); if (Number.isFinite(v)) out.push({ at: t.at, kind: 'shoulderFlex', source: 'assessment', test: 'range', seen: v < T.shoulderFlexDeg }); }
+    // Rotation checks (camera or phone on the limb): either side low, or the two sides far apart.
+    const rot = (kind, lim) => {
+      const v = [t.value, t.L, t.R].filter(Number.isFinite); if (!v.length) return;
+      const gap = Number.isFinite(t.L) && Number.isFinite(t.R) ? Math.abs(t.L - t.R) : 0;
+      out.push({ at: t.at, kind, source: 'assessment', test: 'range', seen: Math.min(...v) < lim || gap > T.rotSideGapDeg });
+    };
+    if (t.test === 'hipInternalRotation') rot('hipIR', T.hipIRDeg);
+    if (t.test === 'thoracicRotation') rot('thoracicRot', T.thoracicRotDeg);
   }
   // Combine single-leg jump: { L, R } heights; a gap over 15% of the better leg.
   const h = S.combine?.results?.slHop;
