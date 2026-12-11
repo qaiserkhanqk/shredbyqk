@@ -399,6 +399,37 @@ export const PERSISTENT_PAIN_CARDS = [
   { id: 'help', title: 'When to get help', text: 'See a doctor or physiotherapist if pain keeps getting worse, if new symptoms appear, or if it is getting you down. Repeat the safety check if anything worrying starts.' },
 ];
 
+// Rehab shoulder raises (js/exercises.js rehabRaise; library shoulderFlexRaise / shoulderAbdRaise). [J] every rule
+// and placement here, pending physio sign-off: docs/rehab-shoulder-programmes-for-physio.md.
+// Pain monitoring adapted from the pain-monitoring model (Silbernagel et al., Am J Sports Med 2007).
+const SHOULDER_RAISE_PAIN = 'Pain during the arm raises is acceptable up to your pain limit if it has settled by the next morning and is no worse than before. If it goes over your limit, or lasts into the next day, drop back: fewer repetitions, a lower height, or the easier version the plan offers.';
+// Urgent signs from the NHS shoulder pain page (reviewed 22 May 2023): stop and get the shoulder checked.
+const SHOULDER_RAISE_STOP = ['The arm suddenly becomes weak, or you can no longer lift it.', 'Pins and needles or numbness in the arm that does not go away.', 'The shoulder changes shape or becomes badly swollen.'];
+const RAISE_FWD = 'shoulderFlexRaise', RAISE_SIDE = 'shoulderAbdRaise';
+
+/**
+ * Where the rehab raises sit and why. Each entry names the programme, the phase (0-based), the raise and its dose,
+ * and the source. [J] all of it, pending physio sign-off. tests/rehab-shoulder-placement.test.mjs keeps this table and
+ * the programmes in step. The easier versions (table slide, side-raise isometric) come in through js/rehab-range.js
+ * when the measured range is limited, and are already in each programme's first phase.
+ */
+export const RAISE_PLACEMENT = [
+  { cond: 'frozenShoulder', phase: 1, ex: RAISE_FWD, dose: '2×10, as high as is comfortable', why: 'Stiff stage: active range within tolerance once pain settles.', src: 'BESS/BOA patient care pathway: frozen shoulder (Rangan et al., Shoulder Elbow 2015;7:299–307); NHS frozen shoulder page (reviewed 24 Jun 2024)' },
+  { cond: 'frozenShoulder', phase: 2, ex: RAISE_SIDE, dose: '3×10, as high as is comfortable', why: 'Thawing: strength through the range that has returned.', src: 'BESS/BOA frozen shoulder pathway (2015); UK FROST (Rangan et al., Lancet 2020)' },
+  { cond: 'cuff', phase: 1, ex: RAISE_FWD, dose: '3×10 slow, as high as is comfortable', why: 'Progressive loading dosed to pain; the forward raise usually avoids the painful arc of the side raise.', src: 'BESS/BOA patient care pathway: subacromial shoulder pain (Kulkarni et al., Shoulder Elbow 2015;7:135–143); JOSPT rotator cuff guideline 2025 (from summaries); GRASP (Hopewell et al., Lancet 2021)' },
+  { cond: 'cuff', phase: 2, ex: RAISE_SIDE, dose: '3×10 slow, full range', why: 'Side raise through the full range last, once the forward raise and strength checks are passed.', src: 'BESS/BOA subacromial pathway (2015); JOSPT 2025 (from summaries)' },
+  { cond: 'acJoint', phase: 1, ex: RAISE_FWD, dose: '2×10, stop below the top if the top of the shoulder hurts', why: 'Regain forward range; the top of the range loads the AC joint, so it is approached gradually.', src: 'Cote et al., Clin Sports Med 2010;29:213–228 (rehabilitation of AC joint separations)' },
+  { cond: 'acJoint', phase: 2, ex: RAISE_SIDE, dose: '3×10', why: 'Full side range with pressing, the positions that load the joint most.', src: 'Cote et al. 2010' },
+  { cond: 'shoulderInstability', phase: 1, ex: RAISE_FWD, dose: '3×10, arm in front, thumb up', why: 'Strength with the arm in front, a safe position; arm out to the side and turned back is avoided.', src: 'BESS/BOA patient care pathway: traumatic anterior shoulder instability (Brownson et al., Shoulder Elbow 2015;7:214–226); BESS/BOA atraumatic instability (Noorani et al., Shoulder Elbow 2019;11:60–70)' },
+  { cond: 'shoulderInstability', phase: 2, ex: RAISE_SIDE, dose: '3×10 slow; stop if the shoulder feels it could slip', why: 'Side raise only in the end-range phase, after strength and apprehension checks.', src: 'Brownson et al. 2015; Noorani et al. 2019' },
+  { cond: 'postCuffRepair', phase: 1, ex: RAISE_FWD, dose: '2×10, no weight, only as high as your surgeon allows', why: 'Active movement after the protected phase; the clinician starts this phase.', src: 'ASSET consensus on rehabilitation after rotator cuff repair (Thigpen et al., J Shoulder Elbow Surg 2016;25:521–535): active range after protected passive range, strengthening from about week 12' },
+  { cond: 'postCuffRepair', phase: 2, ex: RAISE_SIDE, dose: '2×10, no weight, then light', why: 'Side raise once resistance work has been started by the clinician.', src: 'Thigpen et al. 2016' },
+  { cond: 'shoulderCheck', phase: 1, ex: RAISE_FWD, dose: '3×10, as high as is comfortable', why: 'General shoulder pain: active range and strength, dosed to pain.', src: 'BESS/BOA subacromial pathway (2015); NHS shoulder pain page (reviewed 22 May 2023): keep the shoulder moving, exercises for 6 to 8 weeks' },
+  { cond: 'shoulderCheck', phase: 2, ex: RAISE_SIDE, dose: '3×10', why: 'Full side range with overhead use.', src: 'BESS/BOA subacromial pathway (2015)' },
+  { cond: 'raExercise', phase: 1, ex: RAISE_FWD, dose: '2×10, no weight, as high as is comfortable', why: 'Keeps shoulder range as part of flexibility work; swapped out on a flare day.', src: 'EULAR 2018 recommendations for physical activity in inflammatory arthritis and osteoarthritis (Rausch Osthoff et al., Ann Rheum Dis 2018;77:1251–1260)' },
+  { cond: 'raExercise', phase: 2, ex: RAISE_FWD, dose: '2×10, no weight, as high as is comfortable', why: 'Long-term routine keeps the shoulder range.', src: 'EULAR 2018' },
+];
+
 export const CONDITIONS = [
   // ---------- Lower back ----------
   { id: 'lbp', name: 'Lower back pain', area: 'Lower back', flags: R.spine, painLimit: 3, tests: ['trunkFlexion', 'trunkExtension'], selfStart: true, quotaOk: true,
@@ -495,30 +526,33 @@ export const CONDITIONS = [
   { id: 'frozenShoulder', name: 'Frozen shoulder', area: 'Shoulder', flags: R.shoulder, painLimit: 3, tests: ['shoulderFlexion', 'shoulderAbduction', 'shoulderER', 'shoulderIR'],
     about: 'The shoulder capsule becomes inflamed then stiff. It goes through painful, stiff and thawing stages and often improves over 1–3 years, though some people keep some stiffness. More common with diabetes and thyroid problems.',
     evidence: 'Gentle stretching within tolerance in the painful stage, more stretching as it stiffens. Ask your doctor whether an injection suits you; manipulation or surgery is only considered if it isn\'t improving. UK FROST (Lancet 2020): early structured physiotherapy, manipulation under anaesthetic and keyhole release gave similar results at 12 months; release carried more risk and cost.',
-    education: ['If you have diabetes or a thyroid problem, tell your doctor about the shoulder. If you have not had your blood sugar checked recently, it is worth asking.'],
+    education: [SHOULDER_RAISE_PAIN, 'If you have diabetes or a thyroid problem, tell your doctor about the shoulder. If you have not had your blood sugar checked recently, it is worth asking.'],
+    stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Painful stage: protect and keep moving', 2, 'Keep the movement you have without flaring it.', [['pendulum', '2 min, 3× daily'], ['tableSlide', '2×10'], ['isoER', '5×20 s'], ['walk', 'daily']], [pain(3), psfs(4)]),
-      P('Stiff stage: regain movement', 4, 'Stretch firmly but not into sharp pain.', [['wallSlide', '3×10'], ['crossBody', '3×30 s'], ['towelBehindBack', '3×30 s'], ['bandER', '3×12']], [pain(3), test('shoulderFlexion', '>=', 140, 'Forward raise 140°+'), psfs(6)]),
-      P('Thawing: strength and full use', 4, 'Rebuild strength through the new range.', [['lateralRaise', '3×12 light'], ['dbShoulderPress', '3×10 light'], ['cableRow', '3×12'], ['bandER', '3×15']], [pain(2), sym('shoulderAbduction', 90, 'Side raise within 10% of your other arm'), psfs(8)]),
+      P('Stiff stage: regain movement', 4, 'Stretch firmly but not into sharp pain.', [['wallSlide', '3×10'], ['crossBody', '3×30 s'], ['towelBehindBack', '3×30 s'], ['bandER', '3×12'], [RAISE_FWD, '2×10, as high as is comfortable']], [pain(3), test('shoulderFlexion', '>=', 140, 'Forward raise 140°+'), psfs(6)]),
+      P('Thawing: strength and full use', 4, 'Rebuild strength through the new range.', [['lateralRaise', '3×12 light'], ['dbShoulderPress', '3×10 light'], ['cableRow', '3×12'], ['bandER', '3×15'], [RAISE_SIDE, '3×10, as high as is comfortable']], [pain(2), sym('shoulderAbduction', 90, 'Side raise within 10% of your other arm'), psfs(8)]),
     ] },
   { id: 'cuff', name: 'Shoulder pain lifting the arm (rotator cuff)', area: 'Shoulder', flags: R.shoulder, painLimit: 4, tests: ['shoulderFlexion', 'shoulderAbduction', 'shoulderER', 'shoulderIR'],
     about: 'Pain at the top or side of the shoulder when lifting the arm, often from overload of the rotator cuff tendons. Progressive strengthening is the usual first approach. Most improvement takes about 12 weeks, and surgery is not usually considered before a full exercise trial.',
     evidence: 'Exercise is first-line (JOSPT 2025 rotator cuff guideline, from summaries: progressive resistance dosed to pain tolerance; no routine early scans). In the CSAW trial (Lancet 2018), decompression surgery was no better than placebo surgery for this type of shoulder pain. Progress is judged on strength compared with the other arm, not on range alone.',
+    education: [SHOULDER_RAISE_PAIN], stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Settle and activate', 2, 'Load the tendons gently with holds.', [['isoER', '5×30 s'], ['isoAbd', '5×30 s'], ['pendulum', '1–2 min'], ['walk', 'daily']], [pain(4), psfs(5)]),
-      P('Strengthen', 5, 'Progressive rotator cuff and shoulder blade strength.', [['bandER', '3×15'], ['lateralRaise', '3×12 light'], ['cableRow', '3×12'], ['wallSlide', '3×10'], ['inclinePushUp', '3×10']],
+      P('Strengthen', 5, 'Progressive rotator cuff and shoulder blade strength.', [['bandER', '3×15'], ['lateralRaise', '3×12 light'], ['cableRow', '3×12'], ['wallSlide', '3×10'], ['inclinePushUp', '3×10'], [RAISE_FWD, '3×10 slow, as high as is comfortable']],
         [pain(3), str(['dyn_shoulderER', 'armHold'], 80, 'Shoulder strength 80%+ of your other arm (straight-arm hold, or a clinician\'s dynamometer)'), test('shoulderFlexion', '>=', 160, 'Forward raise 160°+ (phone on arm)', SENSOR), psfs(7)]),
-      P('Overhead and full load', 5, 'Return to pressing, throwing and sport.', [['dbShoulderPress', '3×10'], ['facePull', '3×15'], ['pushUp', '3×12'], ['latPulldown', '3×10']],
+      P('Overhead and full load', 5, 'Return to pressing, throwing and sport.', [['dbShoulderPress', '3×10'], ['facePull', '3×15'], ['pushUp', '3×12'], ['latPulldown', '3×10'], [RAISE_SIDE, '3×10 slow, full range']],
         [pain(2), str(['dyn_shoulderER', 'armHold'], 90, 'Shoulder strength 90%+ of your other arm (straight-arm hold, or a clinician\'s dynamometer)'), sym('shoulderAbduction', 90, 'Side raise within 10% of your other arm (phone on arm)', SENSOR), psfs(9)]),
     ] },
   { id: 'acJoint', name: 'AC joint sprain (top of the shoulder)', area: 'Shoulder', flags: R.shoulder, painLimit: 3, needsDiagnosis: true, tests: ['shoulderFlexion', 'shoulderAbduction'],
     about: 'A sprain of the small joint where the collarbone meets the shoulder, usually from a fall onto the shoulder. Start only after an X-ray or a clinician has graded it. A visible step on top of the shoulder needs assessing first.',
     evidence: 'Lower-grade sprains (Rockwood I–II) are managed without surgery, with a short spell in a sling; grade III is debated and usually starts without surgery (ISAKOS). Return to contact sport or heavy lifting is commonly at about 8–12 weeks (narrative review).',
+    education: [SHOULDER_RAISE_PAIN], stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Protect', 1, 'Sling for comfort only; keep the elbow, wrist and hand moving.', [['pendulum', '1–2 min, 3× daily'], ['tableSlide', '2×10'], ['isoER', '5×20 s'], ['scapSetting', '3×10']], [pain(3)]),
-      P('Range and strength', 3, 'Full range, then cuff and shoulder-blade strength.', [['wallSlide', '3×10'], ['bandER', '3×15'], ['serratusPunch', '3×12'], ['cableRow', '3×12'], ['lateralRaise', '3×12 light']],
+      P('Range and strength', 3, 'Full range, then cuff and shoulder-blade strength.', [['wallSlide', '3×10'], ['bandER', '3×15'], ['serratusPunch', '3×12'], ['cableRow', '3×12'], ['lateralRaise', '3×12 light'], [RAISE_FWD, '2×10, stop below the top if the top of the shoulder hurts']],
         [pain(2), sym('shoulderFlexion', 90, 'Forward raise within 10% of your other arm (phone on arm)', SENSOR)]),
-      P('Pressing and contact', 4, 'Horizontal and overhead pressing last: they load this joint most.', [['inclinePushUp', '3×10'], ['dbShoulderPress', '3×10'], ['pushUp', '3×12'], ['benchPress', '3×8, build up'], ['crossBody', '3×20 s as a check: it should be pain-free']],
+      P('Pressing and contact', 4, 'Horizontal and overhead pressing last: they load this joint most.', [['inclinePushUp', '3×10'], ['dbShoulderPress', '3×10'], ['pushUp', '3×12'], ['benchPress', '3×8, build up'], ['crossBody', '3×20 s as a check: it should be pain-free'], [RAISE_SIDE, '3×10']],
         [pain(1), str('dyn_shoulderAbd', 90, 'Side-lift strength 90%+ of your other arm, measured by a clinician with a dynamometer'), psfs(9)]),
     ] },
   { id: 'shoulderInstability', name: 'Shoulder instability or after a dislocation', area: 'Shoulder', painLimit: 3, needsDiagnosis: true, tests: ['shoulderFlexion', 'shoulderAbduction'],
@@ -526,11 +560,12 @@ export const CONDITIONS = [
     about: 'A shoulder that has dislocated, or that feels as if it could slip. Rehab builds control and strength in safe positions first, and end-range positions last.',
     evidence: 'After a first traumatic dislocation in under-25s, pooled studies report re-dislocation in about 25% without surgery and 16% with surgery, so a surgical opinion is worth having early. Looseness without an injury is usually managed with rehab first.',
     preStart: 'If you are under 25, or play contact or overhead sport, and this was your first dislocation, ask a shoulder surgeon whether stabilisation surgery suits you before starting.',
+    education: [SHOULDER_RAISE_PAIN], stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Protect and control', 2, 'Avoid the arm out to the side and turned back (the "throwing" position).', [['isoER', '5×20 s'], ['isoAbd', '5×20 s'], ['isoIR', '5×20 s'], ['scapSetting', '3×10'], ['pendulum', '1–2 min']], [pain(3)]),
-      P('Strength in safe positions', 4, 'Cuff and shoulder-blade strength with the arm by your side, then in front.', [['bandER', '3×15'], ['bandIR', '3×15'], ['serratusPunch', '3×12'], ['cableRow', '3×12'], ['pronYTW', '3×10']],
+      P('Strength in safe positions', 4, 'Cuff and shoulder-blade strength with the arm by your side, then in front.', [['bandER', '3×15'], ['bandIR', '3×15'], ['serratusPunch', '3×12'], ['cableRow', '3×12'], ['pronYTW', '3×10'], [RAISE_FWD, '3×10, arm in front, thumb up']],
         [pain(2), str('dyn_shoulderER', 80, 'Outward-rotation strength 80%+ of your other arm, measured by a clinician with a dynamometer'), ask('noApprehension', 'No feeling of the shoulder slipping in daily life for 2 weeks')]),
-      P('End-range and sport', 6, 'Strength in overhead and throwing positions; fast catching and throwing last.', [['bandER90', '3×12 at 90° out to the side'], ['dbShoulderPress', '3×10'], ['pushUp', '3×12'], ['plyoBallWall', '3×20 s']],
+      P('End-range and sport', 6, 'Strength in overhead and throwing positions; fast catching and throwing last.', [['bandER90', '3×12 at 90° out to the side'], ['dbShoulderPress', '3×10'], ['pushUp', '3×12'], ['plyoBallWall', '3×20 s'], [RAISE_SIDE, '3×10 slow; stop if the shoulder feels it could slip']],
         [pain(1), str('dyn_shoulderER', 90, 'Outward-rotation strength 90%+ of your other arm, measured by a clinician with a dynamometer'), clin('endRange', 'Clinician cleared end-range positions and contact')]),
     ] },
   { id: 'bicepsTendon', name: 'Front-of-shoulder pain (biceps tendon)', area: 'Shoulder', flags: R.shoulder, painLimit: 4, needsDiagnosis: true, tests: ['shoulderFlexion'],
@@ -970,10 +1005,11 @@ export const CONDITIONS = [
     clinicianFields: ['tearSize', 'slingWeeks', 'passiveStartWeek', 'activeStartWeek', 'resistedStartWeek', 'notes'],
     about: 'For after a rotator cuff repair. Your surgeon decides when the sling comes off and when passive, active and resisted movement start, based on the size of the tear. The app never sets those dates: a clinician moves each phase in clinician mode.',
     evidence: 'Starting passive movement early (within 3 weeks) improved movement with no overall difference in re-tears (2023 pooled analysis), but may raise the re-tear risk in large tears. So the surgeon sets the start of each stage.',
+    education: [SHOULDER_RAISE_PAIN], stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Protected (passive only)', 0, 'Sling as told; passive movement only if your surgeon allows it.', [['pendulum', 'only as prescribed'], ['elbowWristHandAROM', '3×10']], [clin('activeStart', 'Clinician started active movement')]),
-      P('Active movement', 0, 'Moving the arm under its own power, with no added resistance.', [['tableSlide', '2×10'], ['wallSlide', '2×10'], ['scapSetting', '3×10'], ['isoER', '5×10 s gentle']], [pain(3), clin('resistStart', 'Clinician started resistance work')]),
-      P('Strength', 8, 'Light, progressive cuff and shoulder-blade strength.', [['bandER', '3×15'], ['bandIR', '3×15'], ['lateralRaise', '3×12 light'], ['cableRow', '3×12']],
+      P('Active movement', 0, 'Moving the arm under its own power, with no added resistance.', [['tableSlide', '2×10'], ['wallSlide', '2×10'], ['scapSetting', '3×10'], ['isoER', '5×10 s gentle'], [RAISE_FWD, '2×10, no weight, only as high as your surgeon allows']], [pain(3), clin('resistStart', 'Clinician started resistance work')]),
+      P('Strength', 8, 'Light, progressive cuff and shoulder-blade strength.', [['bandER', '3×15'], ['bandIR', '3×15'], ['lateralRaise', '3×12 light'], ['cableRow', '3×12'], [RAISE_SIDE, '2×10, no weight, then light']],
         [pain(3), sym('shoulderFlexion', 85, 'Forward raise 85%+ of your other arm (phone on arm)', SENSOR)]),
       P('Full function', 8, 'Strength for overhead and daily use.', [['dbShoulderPress', '3×10'], ['facePull', '3×15'], ['inclinePushUp', '3×10']],
         [pain(2), str('dyn_shoulderER', 85, 'Outward-rotation strength 85%+ of your other arm, measured by a clinician with a dynamometer'), psfs(8)]),
@@ -1029,10 +1065,11 @@ CONDITIONS.push(
   { id: 'shoulderCheck', general: true, name: 'Shoulder pain (movement check)', area: 'Shoulder', flags: R.shoulder, painLimit: 3, tests: ['shoulderFlexion', 'shoulderAbduction', 'shoulderER', 'shoulderIR'],
     about: CHECK_ABOUT('shoulder'),
     evidence: 'Exercise is a common first approach for shoulder pain without a recent injury. A physio can confirm the cause. Your goals come from your own measurements.',
+    education: [SHOULDER_RAISE_PAIN], stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Settle and keep moving', 2, 'Keep the movement you have without flaring it.', [['pendulum', '1–2 min'], ['isoER', '5×30 s'], ['tableSlide', '2×10'], ['walk', 'daily']], [pain(3), psfs(5)]),
-      P('Strength', 3, 'Rotator cuff and shoulder blade strength.', [['bandER', '3×15'], ['wallSlide', '3×10'], ['cableRow', '3×12'], ['lateralRaise', '3×12 light']], [pain(3), psfs(7)]),
-      P('Overhead and full use', 3, 'Pressing and full use of the arm.', [['dbShoulderPress', '3×10'], ['facePull', '3×15'], ['pushUp', '3×10']], [pain(2), psfs(9)]),
+      P('Strength', 3, 'Rotator cuff and shoulder blade strength.', [['bandER', '3×15'], ['wallSlide', '3×10'], ['cableRow', '3×12'], ['lateralRaise', '3×12 light'], [RAISE_FWD, '3×10, as high as is comfortable']], [pain(3), psfs(7)]),
+      P('Overhead and full use', 3, 'Pressing and full use of the arm.', [['dbShoulderPress', '3×10'], ['facePull', '3×15'], ['pushUp', '3×10'], [RAISE_SIDE, '3×10']], [pain(2), psfs(9)]),
     ] },
   { id: 'ankleCheck', general: true, name: 'Ankle or foot pain (movement check)', area: 'Ankle & foot', flags: R.ankle, painLimit: 3, tests: ['ankleDorsiflexion'],
     about: CHECK_ABOUT('ankle'),
