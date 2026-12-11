@@ -867,40 +867,6 @@ def smoke_frontends(frontends: str = "synthpose,sapiens2"):
         print(name, r)
 
 
-@app.function(image=kp_img, gpu="L4", volumes={"/data": data, "/weights": weights}, timeout=900)
-def _debug_synthpose():
-    """One smoke frame: HRNet vs SynthPose per keypoint, fp16 and fp32 (debug only)."""
-    import numpy as np
-    import torch
-
-    from deep import frontends as F, video
-    from deep.names import KP
-
-    base = Pose().run.remote("/data/smoke/clip.mp4", "other")
-    t, rgb = next(iter(video.read("/data/smoke/clip.mp4", "other")))
-    box = np.asarray(base["boxes"][0], float)
-    hr = np.asarray(base["kp"][0], float)
-    out = {"box": box.round(1).tolist(), "size": list(rgb.shape)}
-    for dt in ("fp16", "fp32"):
-        m = F.Keypoints2D("synthpose", device="cuda")
-        if dt == "fp32":
-            m.model = m.model.float(); m.dtype = torch.float32
-        k, s = m.image(rgb, box)
-        kk, _ = F.to_kp(k, s, m.index)
-        out[dt] = {n: [round(float(np.linalg.norm(kk[i] - hr[i])), 1), round(float(s[m.index[n]]) if n in m.index else 0, 2)]
-                   for i, n in enumerate(KP)}
-        out[dt + "_raw0_16"] = np.asarray(k[:17]).round(0).tolist()
-    out["hrnet"] = hr.round(0).tolist()
-    return out
-
-
-@app.local_entrypoint()
-def debug_synthpose():
-    import json
-
-    print(json.dumps(_debug_synthpose.remote()))
-
-
 @app.function(image=kp_img, gpu="L4", volumes={"/weights": weights}, timeout=900)
 def _check_frontends_on_fixture():
     """SynthPose vs Sapiens2 on transformers' own pose test image (COCO val 4016) with its documented box."""
