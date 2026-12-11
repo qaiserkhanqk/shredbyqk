@@ -1,7 +1,7 @@
 // Offline support: the app shell and the default model are cached at install, so the app opens with no
 // signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
 // its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v217';
+const CACHE = 'shred-qk-v218';
 const SHELL = [
   './',
   'index.html',
@@ -393,6 +393,11 @@ const SHELL = [
   'js/perflab-rules.js',
   'js/perflab-ui.js',
   'js/perflab-cloud.js',
+  'js/deep-config.js',
+  'js/deep.js',
+  'js/deep-ui.js',
+  'js/deep-upload.js',
+  'js/deep-clip.js',
   'js/coach-perflab.js',
   'js/server3d.js',
   'js/walking.js',

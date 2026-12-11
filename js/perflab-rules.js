@@ -110,6 +110,19 @@ export const RULES = [
     swap: ['aSkip', 'yLateralBound'],
   },
   {
+    // Deep analysis only (needs a slow-motion side-on clip: server/deep events.running). [J] needs QK sign-off
+    id: 'overstrideSprint', when: ['sprint'], metric: 'overstrideCm', moment: 'key', test: { gt: 30 }, priority: 2, unit: ' cm',
+    text: 'Your foot landed about {v} cm ahead of your hips. The plan below practises landing closer under your body.',
+    drills: { default: [D('aSkip', 3, '20 m', 2), D('run_bSkip', 3, '20 m', 2), D('pogoJumps', 3, '10', 2)] },
+    swap: ['yFastSkipping', 'yLinearAccelerationWallDrill'],
+  },
+  {
+    id: 'shinStrikeSprint', when: ['sprint'], metric: 'shinStrikeDeg', moment: 'key', test: { gt: 12 }, priority: 3,
+    text: 'At each landing your ankle was ahead of your knee, with the shin about {v}° off upright. The plan below works on landing with the shin closer to upright and a quicker, stiffer contact.',
+    drills: { default: [D('pogoJumps', 3, '10', 2), D('aSkip', 3, '20 m', 2), D('calfRaise', 3, '12', 3)] },
+    swap: ['yFastSkipping', 'run_bSkip'],
+  },
+  {
     // Coach only: one camera can't judge a bowling action. Never written into the athlete's version.
     id: 'bowlingElbow', when: ['bowling'], flagMatch: /^Bowling elbow/, priority: 1, athlete: false,
     text: 'Bowling arm straightened about {v}° before release (screening estimate only; official tests use accredited labs).',
@@ -126,6 +139,27 @@ export const WEAK_LINK = Object.freeze({
   asymKnee: 'asymmetry', asymHip: 'asymmetry', kneeInL: 'kneeValgus', kneeInR: 'kneeValgus',
   ankleL: 'ankleDF', ankleR: 'ankleDF', trunkLeanSquat: 'trunkLean', separationLow: 'thoracicRot',
 });
+/**
+ * "Why it matters" line shown under each approved finding (athlete's plain-English card). Coaching reasons, worded
+ * as "can" and "often", never as a medical claim. [J] needs QK sign-off
+ */
+export const MATTERS = Object.freeze({
+  asymKnee: 'A big left/right gap means one leg does more of the work, which can limit power and make training uneven.',
+  asymHip: 'When one hip moves less, the other side often makes up for it, which can make training uneven.',
+  kneeInL: 'Knees that move in under load often point to hips that aren’t yet strong enough to hold the line.',
+  kneeInR: 'Knees that move in under load often point to hips that aren’t yet strong enough to hold the line.',
+  ankleL: 'Stiff ankles can stop you squatting deep without your heels lifting or your trunk tipping forward.',
+  ankleR: 'Stiff ankles can stop you squatting deep without your heels lifting or your trunk tipping forward.',
+  trunkLeanSquat: 'A lot of forward lean shifts load to the lower back and hips.',
+  shallowSquat: 'More depth trains the legs through a bigger range, if your sport or coach needs it.',
+  sideBendBowling: 'A lot of side-bend at release puts extra load on the trunk with every delivery.',
+  separationLow: 'Turning the hips before the shoulders is one of the ways the body builds speed for throwing and kicking.',
+  kneeDriveSprint: 'Higher knee drive gives each stride more room to push the ground back.',
+  trunkUprightSprint: 'Leaning forward in the first steps helps you push back, not up.',
+  overstrideSprint: 'Landing far ahead of the hips acts like a brake at every step.',
+  shinStrikeSprint: 'Landing with the ankle well ahead of the knee often goes with a braking contact rather than a push.',
+});
+
 /** Days after the coach's retest date that the coach's programme still owns those faults. */
 export const COVER_GRACE_DAYS = 14;
 

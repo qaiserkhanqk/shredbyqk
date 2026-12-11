@@ -39,7 +39,16 @@ drill). Nothing reaches the athlete before that tap.
 | `separationLow` [J] needs QK sign-off | bowling, kick | separation (max) < 20° | 3 | Your hips and shoulders turned together, with about {v}° between them. The plan below works on turning the upper back on its own. | *default*: Seated Upper-back Turn 2×8 each side, 4/wk; Landmine Rotation 3×8 each side, 2/wk; Wood Chop (light weight) 2×10 each side, 2/wk<br>*kick*: Seated Upper-back Turn 2×8 each side, 4/wk; Pallof Press 3×10 each side, 2/wk; Torso Rotation 2×10 each side, 4/wk |
 | `kneeDriveSprint` [J] needs QK sign-off | sprint | hipL or hipR (max) < 70° | 2 | Your knee drive reached about {v}° of hip bend. The plan below works on lifting the knee higher in each stride. | *default*: A-skip Drill 3×20 m, 2/wk; Linear Acceleration Wall Drill 3×10 each leg, 2/wk; Standing Band Knee Drive 2×10 each leg, 3/wk |
 | `trunkUprightSprint` [J] needs QK sign-off | sprint | trunkLean (max) < 15° | 3 | You stayed quite upright in the first steps (about {v}° of forward lean). The plan below practises a stronger forward push. | *default*: Linear Acceleration Wall Drill 3×10 each leg, 2/wk; Single Leg Push-off 3×5 each leg, 2/wk; Plank 2×30 s, 3/wk |
+| `overstrideSprint` [J] needs QK sign-off | sprint (Deep analysis, slow-motion side-on clip only) | overstrideCm (median at foot strike) > 30 cm | 2 | Your foot landed about {v} cm ahead of your hips. The plan below practises landing closer under your body. | *default*: A-skip Drill 3×20 m, 2/wk; B-skip (running drill) 3×20 m, 2/wk; Pogo Jumps 3×10, 2/wk |
+| `shinStrikeSprint` [J] needs QK sign-off | sprint (Deep analysis, slow-motion side-on clip only) | shinStrikeDeg (median at foot strike, + = ankle ahead of knee) > 12° | 3 | At each landing your ankle was ahead of your knee, with the shin about {v}° off upright. The plan below works on landing with the shin closer to upright and a quicker, stiffer contact. | *default*: Pogo Jumps 3×10, 2/wk; A-skip Drill 3×20 m, 2/wk; Standing Calf Raise 3×12, 3/wk |
 | `bowlingElbow` [J] needs QK sign-off | bowling | server flag starting "Bowling elbow" | 1 (coach only) | Bowling arm straightened about {v}° before release (screening estimate only; official tests use accredited labs). | *default*: none |
+
+## "What it means" lines (athlete cards) — [J] needs QK sign-off
+
+Each approved finding is shown to the athlete as three short parts: **what we saw** (the finding text), **what it means**
+(`MATTERS` in `js/perflab-rules.js`, one coaching line per rule, worded as "can"/"often", no medical claims) and
+**what to do** (the drills). The running thresholds (30 cm overstride, 12° shin at strike) are coaching starting points,
+not clinical cut-offs: QK to confirm.
 
 ## Positive lines (used only to reach 3 findings) — [J] needs QK sign-off
 

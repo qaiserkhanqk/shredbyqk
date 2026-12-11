@@ -9,6 +9,7 @@ import { offerServer3D } from './server3d-ui.js';
 import { server3dReady } from './server3d.js';
 import * as fz from './fuse3d.js';
 import { pickTracker } from './arlive.js';
+import { DEEP_CONFIG } from './deep-config.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -43,6 +44,7 @@ export function initLab(c) {
 
 export async function renderLab() {
   if (!ctx) return;
+  deepLink();
   const p = ctx.S.profile || {};
   // Signed in as a coach: pick the squad athlete; results are saved to them for the squad dashboard.
   const cloud = ctx.cloud?.();
@@ -301,4 +303,13 @@ function drawHistory() {
   const H = (ctx.S.lab || []).slice().reverse();
   $('#labHistory').hidden = !H.length;
   $('#labHistory').innerHTML = `<span class="eyebrow">Earlier tests</span>` + H.slice(0, 12).map(h => `<div class="lab-row"><span><b>${esc(h.athlete)}</b> · ${esc(h.preset)}</span><span class="muted small">${new Date(h.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span><span class="muted small">${h.flags.length} flag${h.flags.length === 1 ? '' : 's'}</span></div>`).join('');
+}
+
+/** Deep analysis hook (js/deep-ui.js): when the server is switched on, point to it from the Lab (one card, no other change). */
+function deepLink() {
+  const root = document.getElementById('lab'); if (!root || root.querySelector('#labDeepLink')) return;
+  if (!(DEEP_CONFIG.feature && DEEP_CONFIG.endpoint)) return;
+  const el = document.createElement('div'); el.className = 'card stack'; el.id = 'labDeepLink';
+  el.innerHTML = '<p class="small" style="margin:0"><b>Deep analysis (test).</b> Send the same two videos to the analysis server for joint-angle estimates with an expected error per angle. Your coach reviews them first.</p><div class="btn-row"><button type="button" class="ghost" data-go="perflab">Open Deep analysis</button></div>';
+  root.querySelector('.page-head')?.after(el);
 }

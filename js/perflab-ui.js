@@ -7,6 +7,8 @@ import * as P from './perflab.js';
 import { SERVER3D_CONFIG, submitJob, pollJob } from './server3d.js';
 import { LIB } from './library.js';
 import { perfCloud } from './perflab-cloud.js';
+import { deepOffered } from './deep.js';
+import { deepCard, wireDeep, findingCardsHtml, trendHtml } from './deep-ui.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -47,10 +49,12 @@ export async function renderPerfLab() {
   root.innerHTML = `
     ${mode === 'local' ? '<p class="muted small" style="margin:0"><b>Demo on this phone.</b> No club server yet: the coach review is on this device at <code>coach.html</code> (Performance Lab).</p>' : ''}
     <div class="card stack" id="pfRecord">${recordCard(gate, me)}</div>
+    ${gate.ok && deepOffered() ? deepCard(ctx.S.deep) : ''}
     <p class="muted small" id="pfStatus" role="status" ${sent ? '' : 'hidden'}>${sent ? P.SENT_LINE + ' You’ll see their notes here once they’ve looked at it.' : ''}</p>
     ${view.waiting ? `<div class="card"><p class="small" style="margin:0" id="pfWaiting"><b>${view.waiting} test${view.waiting > 1 ? 's' : ''} with your coach.</b> ${P.SENT_LINE}</p></div>` : ''}
     <div class="stack" id="pfReports">${view.reports.length ? view.reports.map(reportCard).join('') : '<div class="card"><p class="muted small" style="margin:0">No notes from your coach yet.</p></div>'}</div>
-    ${progressCard(view.reports)}`;
+    ${progressCard(view.reports)}
+    ${trendHtml(view.reports)}`;
   wire(st, gate);
 }
 
@@ -75,8 +79,8 @@ function recordCard(gate, me) {
 
 function reportCard(r) {
   return `<div class="card stack pf-report"><span class="eyebrow">${esc(r.presetName)} · ${day(r.at)}</span><h3 class="display h3" style="margin:0">From your coach</h3>
-    <ol class="stack small" style="margin:0;padding-left:18px;gap:10px">${r.findings.map(f => `<li><span>${esc(f.text)}</span>${f.drills.length ? `<ul class="muted" style="margin:4px 0 0;padding-left:16px">${f.drills.map(d => `<li><b>${esc(d.name)}</b>: ${d.sets} × ${esc(d.reps)}, ${d.perWeek}× a week</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>
-    <p class="muted small" style="margin:0">Retest around ${day(r.retestAt)}. Coaching estimates from one camera, not a medical test.</p></div>`;
+    ${findingCardsHtml(r)}
+    <p class="muted small" style="margin:0">Retest around ${day(r.retestAt)}. Coaching estimates, not a medical test.</p></div>`;
 }
 
 function progressCard(reports) {
@@ -142,6 +146,7 @@ function wire(st, gate) {
       return pollJob(id, { onProgress: (s, f) => status(s === 'queued' ? 'Waiting for the server…' : `Working it out: ${Math.round(f * 100)}%`) });
     });
   };
+  wireDeep({ ctx, me, send, status });
   const sample = $('#pfSample');
   if (sample) sample.onclick = () => send(async preset => P.sampleResult(preset, preset === 'squat' ? { kneeL: 88, kneeR: 102, hipAddL: 13, trunkLean: 48 } : {}));
 }

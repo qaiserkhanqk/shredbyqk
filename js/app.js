@@ -198,6 +198,7 @@ import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
 import { formScore, repsLine } from './formscore.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
+import { wireDeepKeySetting } from './deep-config.js'; // Settings → Deep analysis key (hidden unless switched on)
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -479,6 +480,7 @@ $('#faithCard')?.addEventListener('change', async e => {
   checkFaithNotify();
 });
 function syncFaithSetting() { const c = $('#faithShow'); if (c) c.checked = S.faith?.hide !== true; }
+wireDeepKeySetting();
 $('#faithShow')?.addEventListener('change', e => { (S.faith ||= {}).hide = !e.target.checked; persist(); renderFaithCard(); });
 syncFaithSetting();
 

@@ -285,5 +285,34 @@
   ],
   "coachFlags": [],
   "retestDays": 42
+ },
+ "sprint slow-motion overstride (Deep analysis)": {
+  "findings": [
+   {
+    "rule": "overstrideSprint",
+    "text": "Your foot landed about 38 cm ahead of your hips. The plan below practises landing closer under your body.",
+    "drills": [
+     "aSkip",
+     "run_bSkip",
+     "pogoJumps"
+    ]
+   },
+   {
+    "rule": "shinStrikeSprint",
+    "text": "At each landing your ankle was ahead of your knee, with the shin about 16° off upright. The plan below works on landing with the shin closer to upright and a quicker, stiffer contact.",
+    "drills": [
+     "pogoJumps",
+     "aSkip",
+     "calfRaise"
+    ]
+   },
+   {
+    "rule": "good:noAsym",
+    "text": "Your left and right sides moved about the same. Keep it that way.",
+    "drills": []
+   }
+  ],
+  "coachFlags": [],
+  "retestDays": 42
  }
 }
