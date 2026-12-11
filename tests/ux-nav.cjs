@@ -36,8 +36,10 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // #26: the tour is the first thing under the greeting while it's unfinished.
   await setS(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.startedAt = Date.now(); S.prefs.guided = false; S.prefs.guideStep = 0; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(800);
-  const firstCard = await p.evaluate(() => [...document.querySelectorAll('#today > *')].find(e => e.offsetHeight > 0 && !e.classList.contains('hero'))?.querySelector('.guide-card, #guideCard')?.id || [...document.querySelectorAll('#today > *')].find(e => e.offsetHeight > 0 && !e.classList.contains('hero'))?.id);
-  check('#26 Muhammad\'s tour card is right under the greeting', firstCard === 'guideCard', firstCard);
+  // The daily name of Allah sits first on Home (QK, 2026-12-11), so the tour is the first card after it.
+  const firstCard = await p.evaluate(() => { const c = [...document.querySelectorAll('#today > *')].filter(e => e.offsetHeight > 0 && !e.classList.contains('hero') && e.id !== 'faithCard')[0];
+    return c?.querySelector('.guide-card, #guideCard')?.id || c?.id; });
+  check('#26 Muhammad\'s tour card is right under the greeting (after the daily name of Allah)', firstCard === 'guideCard', firstCard);
   check('#26 …and above the scores and the workout line', await p.evaluate(() => { const g = document.querySelector('#guideCard'), w = document.querySelector('#homeWorkout'); return !!g && !!(g.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING); }));
   await tap('#guideCard [data-guide=skip]');
   check('#26 …Skip removes it', !(await p.$('#guideCard')));
