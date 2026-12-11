@@ -71,9 +71,12 @@ export function pattern(log = [], id, weekStats = () => null) {
 /* ---------- Photos: are two photos comparable? ---------- */
 /** Mean brightness (0–255) of RGBA pixel data. */
 export function brightness(data) { let s = 0, n = 0; for (let i = 0; i < data.length; i += 16) { s += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]; n++; } return n ? s / n : 0; }
-/** Advice on a new photo: too dark, too bright, or lit differently from the first one. */
+/** Advice on a new photo: too dark, too bright, or lit differently from the first one.
+ * Skin-tone fairness (2026-12-11): the "too dark" cut-off was 60, which turned away 10–15% of well-taken photos of
+ * deep skin (Monk 7–10) and 1–2% of lighter skin (docs/skin-tone-fairness-2026-12-11.md). 40 keeps truly dark
+ * photos out; the comparison with the person's own first photo (below) does the rest. [J] 40 */
 export function lightCheck(now, first = null) {
-  if (now < 60) return { ok: false, text: 'Too dark to compare. Face a window or a light and take it again.' };
+  if (now < 40) return { ok: false, text: 'Too dark to compare. Face a window or a light and take it again.' };
   if (now > 215) return { ok: false, text: 'Too bright: the light is washing your skin out. Step back from the light and take it again.' };
   if (first != null && Math.abs(now - first) > 0.25 * first) return { ok: false, text: 'The light is different from your first photo, so the two won\'t compare well. Use the same spot and time of day.' };
   return { ok: true, text: first == null ? 'Good light. Use this same spot and time of day for the next ones.' : 'The light matches your first photo.' };

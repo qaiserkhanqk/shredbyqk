@@ -39,6 +39,21 @@ check('hair over the forehead (dark) is dropped by the skin gate, not read as da
 check('polygons come back in photo pixels for the overlay', flat.polygons.nose.length === 4 && flat.polygons.nose.every(p => p.x > 200 && p.x < 280));
 check('level labels', K.level(10) === 'Barely visible' && K.level(30) === 'Slight' && K.level(60) === 'Noticeable' && K.level(90) === 'Very noticeable' && /Not enough/.test(K.level(null)));
 
+/* ---- Skin-tone fairness (docs/skin-tone-fairness-2026-12-11.md) ---- */
+// Monk Skin Tone scale reference colours (Monk 1 … 10), as an sRGB face colour with no camera exposure correction.
+const MONK = ['f6ede4', 'f3e7db', 'f7ead0', 'eadaba', 'd7bd96', 'a07e56', '825c43', '604134', '3a312a', '292420'].map(h => [0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16)));
+check('deep skin in good light is not "too dark" (Monk 8 and 9 faces pass the light check)', [7, 8].every(i => K.lightCheck(K.lightStats(faceImage({ skin: MONK[i] }), lm)).ok), JSON.stringify([7, 8].map(i => K.lightStats(faceImage({ skin: MONK[i] }), lm))));
+check('very fair skin in good light is not "too bright" (L* 93, nothing clipped)', K.lightCheck({ L: 93, clipped: 0.01, crushed: 0, side: 0 }).ok);
+check('a dark face with detail kept passes; lost shadow detail or L* under 20 is still too dark', K.lightCheck({ L: 25, clipped: 0, crushed: 0.02, side: 2 }).ok && K.lightCheck({ L: 25, clipped: 0, crushed: 0.2, side: 0 }).issues.some(i => i.id === 'dark') && K.lightCheck({ L: 15, clipped: 0, side: 0 }).issues.some(i => i.id === 'dark'));
+check('uneven light is judged as a light ratio: a smaller L* gap on a darker face is still flagged', K.lightCheck({ L: 30, clipped: 0, crushed: 0, side: 7 }).issues.some(i => i.id === 'uneven') && K.lightCheck({ L: 62, clipped: 0, crushed: 0, side: 9 }).ok);
+check('similar light uses light ratios too', K.similarLight({ L: 60, side: 0, warm: 10 }, { L: 66, side: 0, warm: 10 }) && !K.similarLight({ L: 25, side: 0, warm: 10 }, { L: 31, side: 0, warm: 10 }));
+const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }, nxOf = rgb => K.noiseExcess(...rgb.map(lin));
+const nxs = MONK.map(nxOf);
+check('camera-noise correction: none for Monk 1–5, growing from Monk 7 to 10', nxs.slice(0, 5).every(n => n.L2 === 0 && n.a === 0) && nxs[6].L2 > 0 && nxs[6].L2 < nxs[7].L2 && nxs[7].L2 < nxs[8].L2 && nxs[8].L2 < nxs[9].L2, JSON.stringify(nxs.map(n => +n.L2.toFixed(2))));
+const texOf = i => K.faceScores(K.analyseFace(faceImage({ skin: MONK[i], noise: 2 }), lm).zones).texture;
+check('the same flat, slightly noisy face on Monk 9 skin no longer reads much more "texture" (was 55 vs 8 on Monk 5)', texOf(8) - texOf(4) <= 33 && texOf(4) <= 12, `${texOf(4)} ${texOf(8)}`);
+check('a clean photo never gains texture from the correction (flat Monk 9 face, no noise)', K.faceScores(K.analyseFace(faceImage({ skin: MONK[8] }), lm).zones).texture <= 2);
+
 /* ---- Light and pose ---- */
 check('good light and a centred, level face pass', K.lightCheck(K.lightStats(faceImage(), lm)).ok && K.poseCheck(lm, 480, 640).ok);
 check('too dark is flagged', K.lightCheck(K.lightStats(faceImage({ skin: [45, 32, 28] }), lm)).issues.some(i => i.id === 'dark'));
