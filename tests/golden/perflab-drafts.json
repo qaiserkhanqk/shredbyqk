@@ -12,8 +12,8 @@
     "drills": []
    },
    {
-    "rule": "good:trunk",
-    "text": "Your trunk stayed fairly upright (about 35° from upright).",
+    "rule": "good:steady",
+    "text": "The test was filmed clearly enough to compare with your next one.",
     "drills": []
    }
   ],
@@ -33,7 +33,7 @@
    },
    {
     "rule": "kneeInL",
-    "text": "Your left knee moved in at the bottom (about 18°). The plan below trains the hip to keep the knee in line with the toes.",
+    "text": "Your left knee moved in on the way down (about 16°). The plan below trains the hip to keep the knee in line with the toes.",
     "drills": [
      "bandedWalk",
      "clamshell",
@@ -42,7 +42,7 @@
    },
    {
     "rule": "ankleR",
-    "text": "Your right ankle bent forward only about 20° at the bottom. Ankle mobility work may help you sit deeper.",
+    "text": "Your right ankle bent forward only about 15° at the bottom. Ankle mobility work may help you sit deeper.",
     "drills": [
      "kneeToWallMob",
      "yCalfStretchHandsAgainstWall",
@@ -60,7 +60,7 @@
    },
    {
     "rule": "trunkLeanSquat",
-    "text": "You leaned forward a lot at the bottom (about 52° from upright). The plan below builds a more upright squat.",
+    "text": "You leaned forward a lot at the bottom (about 70° from upright). The plan below builds a more upright squat.",
     "drills": [
      "gobletSquat",
      "deadBug",
@@ -75,7 +75,7 @@
   "findings": [
    {
     "rule": "ankleL",
-    "text": "Your left ankle bent forward only about 19° at the bottom. Ankle mobility work may help you sit deeper.",
+    "text": "Your left ankle bent forward only about 15° at the bottom. Ankle mobility work may help you sit deeper.",
     "drills": [
      "kneeToWallMob",
      "yCalfStretchHandsAgainstWall",
@@ -215,7 +215,7 @@
   "findings": [
    {
     "rule": "kneeInR",
-    "text": "Your right knee moved in at the bottom (about 16°). The plan below trains the hip to keep the knee in line with the toes.",
+    "text": "Your right knee moved in on the way down (about 13°). The plan below trains the hip to keep the knee in line with the toes.",
     "drills": [
      "bandedWalk",
      "clamshell",

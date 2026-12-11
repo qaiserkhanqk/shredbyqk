@@ -1,6 +1,8 @@
 # Shred coaching thresholds against lab data (AddBiomechanics), 11 December 2026
 
-Markers: **[J]** is a suggested change. It is coaching judgement read from the lab spread, not a validated cut-off, and QK should review every one before anything changes. **No threshold in the code has been changed by this work.**
+Markers: **[J]** is a suggested change. It is coaching judgement read from the lab spread, not a validated cut-off, and QK should review every one before anything changes.
+
+**Update, 11 December 2026:** QK replied "Apply all". Every [J] below is marked with the value used in the code (branch `claude/fx-norms`; pinned by `tests/norms-signoff.test.mjs` and `tests/combine-screens.test.mjs`). The two Deep analysis rules awaiting sign-off (overstride 30 cm, shin 12°) live on another branch and were not changed here.
 
 ## Summary for QK
 
@@ -54,11 +56,11 @@ We took 26 people's motion-capture recordings from a free Stanford dataset and m
 | Depth, side view: knee ≤ 92° or thigh within 10° of level | js/squatdepth.js:23 | Included knee angle 77° (65 to 82). Thigh 9° above level (−0.3 to 12) | 1/10 not counted | Sensible | Keep |
 | Depth, front view: thigh ratio ≤ 0.38 | js/squatdepth.js:23 | 0.18 (0.02 to 0.23) | 0/10 | Sensible | Keep |
 | shallowSquat: knee flexion < 80° | js/perflab-rules.js:80 | Model knee flexion 103° (97 to 114) | 0/10 | Sensible | Keep |
-| trunkLeanSquat > 45° | js/perflab-rules.js:74 | 59° (48 to 74) | 9/10 | Too strict | [J] 65°, or show as information only |
-| ankleL/R < 25° dorsiflexion | js/perflab-rules.js:62, 68 | Worse side 24.7° (17.3 to 27.8) | 5/10 | Too strict | [J] 18° |
-| tightAnkles: shin from vertical < 28° | js/bodymap.js:164 | Worse side 22.9° (16.1 to 26.2) | 10/10 | Too strict | [J] 17° |
-| "Typical" squat values: trunk 35°, ankle 32–33°, shin 35° | js/perflab.js:352, js/bodymap.js:207 | Trunk 59°, ankle 25°, shin 23° | — | Reference values sit above the lab spread | [J] update to the lab medians |
-| Knee valgus 3D at deepest ≥ 10° | js/perflab-rules.js:50, 56; js/lab3d.js:217 | −53° (−91 to −39). Asymmetric: −17° | 0/10 | Not measurable at depth (see limitations) | [J] measure at about 60° knee bend, or use the kneecave shin-length method |
+| trunkLeanSquat > 45° | js/perflab-rules.js:74 | 59° (48 to 74) | 9/10 | Too strict | [J] 65°, or show as information only. **Signed off by QK, 11 Dec 2026 — applied: 65°** |
+| ankleL/R < 25° dorsiflexion | js/perflab-rules.js:62, 68 | Worse side 24.7° (17.3 to 27.8) | 5/10 | Too strict | [J] 18°. **Signed off by QK, 11 Dec 2026 — applied: 18°** |
+| tightAnkles: shin from vertical < 28° | js/bodymap.js:164 | Worse side 22.9° (16.1 to 26.2) | 10/10 | Too strict | [J] 17°. **Signed off by QK, 11 Dec 2026 — applied: 17°** |
+| "Typical" squat values: trunk 35°, ankle 32–33°, shin 35° | js/perflab.js:352, js/bodymap.js:207 | Trunk 59°, ankle 25°, shin 23° | — | Reference values sit above the lab spread | [J] update to the lab medians. **Signed off by QK, 11 Dec 2026 — applied: trunk 59°, ankle 25° (perflab sample); lean 59°, shin 23° (body map typical)** |
+| Knee valgus 3D at deepest ≥ 10° | js/perflab-rules.js:50, 56; js/lab3d.js:217 | −53° (−91 to −39). Asymmetric: −17° | 0/10 | Not measurable at depth (see limitations) | [J] measure at about 60° knee bend, or use the kneecave shin-length method. **Signed off by QK, 11 Dec 2026 — applied: measured at about 60° of knee bend (±15°) on the way down to the deepest point, still ≥ 10°** |
 | Left/right knee bend difference > 10° | js/perflab-rules.js:32 | 1.6° (0.4 to 3.8). Asymmetric: 3.6° (1.8 to 8.8) | 0/10. Asymmetric: 1/10 | Sensible (lenient) | Keep |
 
 ### Drop-jump landings (Uhlrich, 10 people, normal jumps)
@@ -66,9 +68,9 @@ We took 26 people's motion-capture recordings from a free Stanford dataset and m
 | Rule | File:line | Lab spread | Flagged | Verdict | Suggested |
 |---|---|---|---|---|---|
 | Knee inward angle (2D) > 10° within 0.25 s | js/combine/screens.js:250 | −4.3° (−7.7 to 1.4). Asymmetric: 0.7° (−5.6 to 15.1) | 0/10. Asymmetric: 2/9 | Sensible | Keep |
-| Knee/ankle width ratio < 0.8 | js/combine/screens.js:250 | 0.86 (0.76 to 0.95) | 3/10 | Slightly strict | [J] 0.75 |
+| Knee/ankle width ratio < 0.8 | js/combine/screens.js:250 | 0.86 (0.76 to 0.95) | 3/10 | Slightly strict | [J] 0.75. **Signed off by QK, 11 Dec 2026 — applied: 0.75** |
 | Trunk side lean > 10° | js/combine/screens.js:251 | 2.7° (1.8 to 4.9) | 0/10 | Sensible | Keep |
-| Knee bend at touch-down < 30° | js/combine/screens.js:263 | 17.6° (14.5 to 24.3) | 10/10 | Too strict as a fault (it is a LESS scoring item, not a norm) | [J] 15°, or report as information only |
+| Knee bend at touch-down < 30° | js/combine/screens.js:263 | 17.6° (14.5 to 24.3) | 10/10 | Too strict as a fault (it is a LESS scoring item, not a norm) | [J] 15°, or report as information only. **Signed off by QK, 11 Dec 2026 — applied: 15°** |
 | Extra knee bend after touch-down < 45° | js/combine/screens.js:263 | 85° (75 to 93) | 0/10 | Sensible | Keep |
 | 3D valgus at deepest landing ≥ 10° | js/lab3d.js:217 | −21° (−62 to −0.3) | 0/10 | Not measurable at depth | As for squats |
 
@@ -84,23 +86,23 @@ These were not reactive drop jumps, so the contact times are long.
 
 | Rule | File:line | Lab spread by speed (median, people flagged) | Verdict | Suggested |
 |---|---|---|---|---|
-| Cadence 160–190 spm | js/gait.js:38 | 2 m/s: 161 (5/10 under 160). 3 m/s: 167 (0/10). 4 m/s: 179 (1/10). 5 m/s: 193 (7/10 over 190). Carter: 175 (0/6) | Fine at 3–4 m/s, wrong at either end | [J] Make it speed-aware: flag under 160 only above about 2.5 m/s, and never flag over 190 |
-| Stance 25–45% of stride | js/gait.js:38 | 2 m/s: 44% (3/10 over 45). Faster: 27–40% (0) | Sensible | Keep, or [J] 48% upper for jogging |
+| Cadence 160–190 spm | js/gait.js:38 | 2 m/s: 161 (5/10 under 160). 3 m/s: 167 (0/10). 4 m/s: 179 (1/10). 5 m/s: 193 (7/10 over 190). Carter: 175 (0/6) | Fine at 3–4 m/s, wrong at either end | [J] Make it speed-aware: flag under 160 only above about 2.5 m/s, and never flag over 190. **Signed off by QK, 11 Dec 2026 — applied: never over 190; under 160 only above 2.5 m/s when speed is known; with no speed, under 160 is still flagged** |
+| Stance 25–45% of stride | js/gait.js:38 | 2 m/s: 44% (3/10 over 45). Faster: 27–40% (0) | Sensible | Keep, or [J] 48% upper for jogging. **Signed off by QK, 11 Dec 2026 — kept at 25–45% (48% not applied)** |
 | Swing knee 80–130° | js/gait.js:38 | 83° at 2 m/s (2/10 under) up to 123° at 5 m/s | Sensible | Keep |
 | Hip extension ≥ 5° | js/gait.js:38 | 21° (16 to 23), 0/16 | Sensible (never fires) | Keep |
-| Trunk lean 2–15° | js/gait.js:38 | 15.0° (10.4 to 17.7), 8/16 people over 15 | Too strict at the top | [J] 2–20° |
+| Trunk lean 2–15° | js/gait.js:38 | 15.0° (10.4 to 17.7), 8/16 people over 15 | Too strict at the top | [J] 2–20°. **Signed off by QK, 11 Dec 2026 — applied: 2–20°** |
 | Knee bend at contact ≥ 12° | js/gait.js:38, 142 | 18° (10 to 25), 3/16 | Sensible | Keep |
-| Overstriding: ankle strike > 0.32 leg lengths | js/gait.js:142 | 2 m/s 0.21 → 5 m/s 0.41. 8/16 overall, 10/10 at 5 m/s | Too strict at speed | [J] Scale with speed, or 0.40 |
+| Overstriding: ankle strike > 0.32 leg lengths | js/gait.js:142 | 2 m/s 0.21 → 5 m/s 0.41. 8/16 overall, 10/10 at 5 m/s | Too strict at speed | [J] Scale with speed, or 0.40. **Signed off by QK, 11 Dec 2026 — applied: 0.40 with no speed; with a known speed, lab median + 0.06 (0.30 at 2 m/s, 0.40 at 4, 0.47 at 5), kept within 0.30–0.50** |
 | Left/right symmetry > 10% | js/gait.js:22, 145 | Not computed in this pass | — | — |
 | Front view: pelvic drop < 5°, knee < 5%, step width 40–110% | js/gait.js frontView | Not computed in this pass | — | — |
 | *sprint* Foot ahead of hips > 0.35 leg lengths (top speed) | js/sprint.js:103 | 5 m/s: 0.34 (0.27 to 0.40), 5/10 | Not measurable at sprint speed. Borderline at 5 m/s | Keep; recheck on sprint video |
-| *sprint* Foot ahead at touchdown > 0.30 | js/combine/screens.js:220 | 4 m/s 7/10, 5 m/s 10/10 | Not measurable at sprint speed. Inconsistent with sprint.js (0.35) | [J] Use one number in both files |
+| *sprint* Foot ahead at touchdown > 0.30 | js/combine/screens.js:220 | 4 m/s 7/10, 5 m/s 10/10 | Not measurable at sprint speed. Inconsistent with sprint.js (0.35) | [J] Use one number in both files. **Signed off by QK, 11 Dec 2026 — applied: 0.35 in both** |
 | *sprint* Contact > 140 ms | js/sprint.js:104 | 172–360 ms, all flagged | Not measurable (rule is for sprinting only) | Make sure it never runs on jogging |
 | *sprint* Heel fold < 100° | js/sprint.js:102 | 83° (2 m/s), 101° (3), 121° (4), 123° (5) | Sensible for fast running | Keep |
 | *sprint* Thigh at toe-off < 50° (top speed) | js/sprint.js:101 | 20° → 31° → 42° → 48° from 2 to 5 m/s | Not measurable. The trend suggests 50° fits only true sprinting | Keep |
 | *sprint* Free thigh more than 20° behind at touchdown | js/combine/screens.js:221 | −29° (2 m/s) to −51° (5 m/s), all flagged | Not measurable. It flags every runner below sprint speed | Make sure it runs only on sprint video |
 | *sprint* Hip drop in stance > 0.08 leg lengths | js/combine/screens.js:222 | 0.06 (0.05 to 0.07), 0/16 | Sensible | Keep |
-| *sprint* Trunk lean > 15° (combine) / > 20° (sprint.js) | js/combine/screens.js:223; js/sprint.js:100 | 15.0° (10.4 to 17.7). Over 15: 8/16. Over 20: 0/16 | 15 too strict, 20 sensible | [J] 20° in both |
+| *sprint* Trunk lean > 15° (combine) / > 20° (sprint.js) | js/combine/screens.js:223; js/sprint.js:100 | 15.0° (10.4 to 17.7). Over 15: 8/16. Over 20: 0/16 | 15 too strict, 20 sensible | [J] 20° in both. **Signed off by QK, 11 Dec 2026 — applied: 20° in both** |
 | *sprint* Knee drive: hip bend max < 70° | js/perflab-rules.js:101 | 48° → 54° → 61° → 65° (5 m/s P90 69.5), 15/16 | Not measurable. It flags almost every runner | Use only on sprint video |
 | *sprint* Early-step trunk < 25° (sprint.js) / < 15° (perflab) | js/sprint.js:99; js/perflab-rules.js:107 | No sprint starts in data | Not measurable | — |
 | **Awaiting sign-off:** overstride > 30 cm, heel ahead of pelvis | fx-deepanalysis js/perflab-rules.js:114 | 19 cm (10 to 28), 0/16. At 5 m/s: 28.6 cm, 4/10 | Sensible for running; unknown for sprinting | [J] Express as % of leg length so height doesn't matter |

@@ -12,6 +12,7 @@
 // Wording: coaching and screening estimates, never a diagnosis; angles are "about"; no promised results.
 import { RULES, RETEST, FINDINGS, GOOD_LINES, BANNED, WEAK_LINK, COVER_GRACE_DAYS } from './perflab-rules.js';
 import { ageNow } from './aigate.js';
+import { indexAtKneeBend } from './lab3d.js';
 
 export const PERF_KEY = 'shred_perflab_v1';
 export const PRESETS = { squat: 'Squat', sprint: 'Sprint', bowling: 'Fast bowling', kick: 'Kick', other: 'Other movement' };
@@ -73,9 +74,24 @@ export function buildReport(result, { preset = 'squat', arm = 'R' } = {}) {
   };
 }
 
-/** The value of a measurement: at the key moment, or max / min over the clip. */
+/**
+ * A measurement at about 60° of knee bend (same side's knee) on the way down to the key moment, read from the stored
+ * curves. null when there are no curves or the knee never came near 60°.
+ */
+export function atKneeBend(report, k) {
+  const c = report?.curves, side = k.slice(-1), knee = c?.['knee' + side], vals = c?.[k];
+  if (!Array.isArray(knee) || !Array.isArray(vals) || (side !== 'L' && side !== 'R')) return null;
+  let end = knee.length - 1;
+  if (report.key?.t != null && Array.isArray(c.t) && c.t.length) end = c.t.reduce((b, t, i) => (Math.abs(t - report.key.t) < Math.abs(c.t[b] - report.key.t) ? i : b), 0);
+  else end = knee.reduce((b, v, i) => (fin(v) && (!fin(knee[b]) || v > knee[b]) ? i : b), 0);
+  const i = indexAtKneeBend(knee, end); if (i < 0) return null;
+  return fin(vals[i]) ? +vals[i] : null;
+}
+
+/** The value of a measurement: at the key moment, max / min over the clip, or at about 60° of knee bend ('knee60'). */
 export function metricValue(report, k, moment = 'key') {
   const r = report?.rows?.find(x => x.k === k); if (!r) return null;
+  if (moment === 'knee60') return atKneeBend(report, k);
   const v = moment === 'min' ? r.min : moment === 'max' ? r.max : (r.at ?? r.max);
   return fin(v) ? +v : null;
 }
@@ -121,7 +137,7 @@ export function evaluate(rule, report) {
   }
   // A list of alternatives (valgus OR hip in/out) is one measurement; a list of sides (knee L, knee R) fires on either.
   if (!best) return null;
-  const when = rule.moment === 'max' ? 'highest over the clip' : rule.moment === 'min' ? 'lowest over the clip' : (report.key?.label?.toLowerCase() || 'key moment');
+  const when = rule.moment === 'max' ? 'highest over the clip' : rule.moment === 'min' ? 'lowest over the clip' : rule.moment === 'knee60' ? 'about 60° of knee bend on the way down' : (report.key?.label?.toLowerCase() || 'key moment');
   return { v: round(best.v), side: rule.side || null, score: best.score, k: best.k,
     why: `${metricName(report, best.k)}: about ${round(best.v)}° at the ${when} (rule: ${rule.test.gt != null ? 'more than ' + rule.test.gt : 'less than ' + rule.test.lt}°).` };
 }
@@ -349,7 +365,8 @@ export function demoDb(profile = {}, now = Date.now()) {
 export function sampleResult(preset = 'squat', v = {}) {
   const names = { kneeL: 'Knee bend, left', kneeR: 'Knee bend, right', hipL: 'Hip bend, left', hipR: 'Hip bend, right', trunkLean: 'Trunk lean (forward +)', sideBend: 'Trunk side-bend (left +)', separation: 'Hip–shoulder separation', hipAddL: 'Hip in/out, left (in +)', hipAddR: 'Hip in/out, right (in +)', ankleL: 'Ankle bend, left', ankleR: 'Ankle bend, right', elbowL: 'Elbow bend, left', elbowR: 'Elbow bend, right' };
   const base = {
-    squat: { kneeL: 100, kneeR: 102, hipL: 95, hipR: 96, trunkLean: 35, hipAddL: 5, hipAddR: 4, ankleL: 32, ankleR: 33 },
+    // Squat trunk lean and ankle bend are the AddBiomechanics lab medians (59°, 25°), signed off by QK 11 Dec 2026.
+    squat: { kneeL: 100, kneeR: 102, hipL: 95, hipR: 96, trunkLean: 59, hipAddL: 5, hipAddR: 4, ankleL: 25, ankleR: 25 },
     sprint: { kneeL: 110, kneeR: 112, hipL: 80, hipR: 82, trunkLean: 25, separation: 20 },
     bowling: { elbowL: 40, elbowR: 15, kneeL: 25, kneeR: 40, sideBend: 30, trunkLean: 30, separation: 30 },
     kick: { kneeL: 100, kneeR: 102, hipL: 90, hipR: 92, separation: 30, trunkLean: 20, sideBend: 15 },

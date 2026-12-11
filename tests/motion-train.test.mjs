@@ -92,13 +92,13 @@ ok('Combine: a leg gap over 15% comes first', !pr.limiter || pr.limiter.test ===
 /* ---------- Performance Lab: every rule fires on a crafted sample, and golden drafts ---------- */
 const SAMPLES = {
   'squat clean': ['squat', {}],
-  'squat faults': ['squat', { kneeL: 70, kneeR: 92, hipAddL: 18, ankleR: 20, trunkLean: 52 }],
-  'squat left ankle': ['squat', { ankleL: 19 }],
+  'squat faults': ['squat', { kneeL: 70, kneeR: 92, hipAddL: 18, ankleR: 15, trunkLean: 70 }],
+  'squat left ankle': ['squat', { ankleL: 15 }],
   'sprint clean': ['sprint', {}],
   'sprint faults': ['sprint', { hipL: 60, hipR: 78, kneeL: 95, kneeR: 112, trunkLean: 10 }],
   'bowling clean': ['bowling', {}],
   'bowling faults': ['bowling', { sideBend: 46, separation: 12, elbowFlag: 18 }],
-  'kick faults': ['kick', { separation: 12, hipAddR: 16 }],
+  'kick faults': ['kick', { separation: 12, hipAddR: 22 }],
   'other': ['other', {}],
   'sprint low drive only': ['sprint', { hipL: 60, hipR: 62 }],
 };
