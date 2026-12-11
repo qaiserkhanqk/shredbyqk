@@ -9,7 +9,7 @@ const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 let fails = 0, count = 0;
 const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
-const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guideSlot', 'homeWeigh', 'faithCard', 'homeFood', 'weekMoment', 'ramadanHome', 'healthNudge', 'habitsCard', 'assignCard', 'worryDue', 'homeCycle', 'bloodDue', 'recoverCard', 'memCard', 'backupNudge', 'wlHome', 'lifeCards'];
+const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guideSlot', 'homeWeigh', 'homeFood', 'weekMoment', 'ramadanHome', 'healthNudge', 'habitsCard', 'assignCard', 'worryDue', 'homeCycle', 'bloodDue', 'recoverCard', 'memCard', 'backupNudge', 'wlHome', 'lifeCards'];
 (async () => {
   const b = await launch(), errs = [];
   const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
@@ -35,6 +35,10 @@ const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guide
   check('at most 2 cards outside the fold (brain card and workout line apart)', h.out.length <= 2, h.out.join(', '));
   check('the rest are in the fold, with their count on the fold', h.inFold.length === 0 ? h.hidden : (!h.hidden && +h.n >= h.inFold.length), `${h.inFold.join(', ')} n=${h.n}`);
   check('scores and how you feel stay first (QK, 2026-12-04)', h.out.join() === 'scoreCard,readyCard' || h.out.length < 2, h.out.join());
+  check('the daily name of Allah is the first card on Home, outside the fold (QK, 2026-12-11)', await p.evaluate(() => {
+    const f = document.getElementById('faithCard'), body = document.querySelector('#homeMore .fold-body');
+    const first = [...document.querySelectorAll('#today > .card, #today > [id]')].find(el => !el.hidden && el.id !== 'heroOrb' && (el.childElementCount || el.textContent.trim()));
+    return f && !f.hidden && !body.contains(f) && first === f; }));
   check('today\'s workout line and the brain card stay outside', await p.evaluate(() => { const body = document.querySelector('#homeMore .fold-body');
     return !body.contains(document.getElementById('homeWorkout')) && !body.contains(document.getElementById('brainHome')); }));
   // Opening the fold shows the cards; each module still draws into its own container (same id, moved not copied).

@@ -21,11 +21,11 @@ const HOME_PRIORITY = [
   'bpHome',       // new blood results to confirm
   'guideSlot',    // first-day tour
   'homeWeigh',    // weigh-in day
-  'faithCard',    // daily name, switched on in Settings
   'homeFood', 'weekMoment', 'ramadanHome', 'healthNudge', 'habitsCard', 'assignCard', 'worryDue',
   'homeCycle', 'bloodDue', 'recoverCard', 'memCard', 'backupNudge', 'wlHome', 'lifeCards',
 ];
 // Safety first: Muhammad's low-mood card is never folded and does not count towards the 2.
+// The daily name of Allah (#faithCard) is not in this list at all: it sits first on Home and is never folded (QK, 2026-12-11).
 const ALWAYS = el => el.id === 'moodHome' && !!el.querySelector('#moodCareHome');
 const HOME_KEEP = 2;
 // Brain card: the first card stays; any further daily-brain cards (habit, report…) go into the fold.
