@@ -16,6 +16,7 @@ import { HealthAdapter, canReadHealth, cycleTempNights, storeName as healthStore
 import { openCycleRepo, indexedDbKeys, indexedDbStorage, migrateLegacyLocalStorage, webLock, resetCycleStorage } from './store.js';
 import { today as localToday, localMinutes, addDays, diffDays, human, deviceTimeZone } from './dates.js';
 import { readFlags, setFlag, FLAG_DEFS } from './flags.js';
+import { previewScenario } from '../ownerpreview.js';
 import { clinicianSummary, summaryText, SUMMARY_MONTHS } from './summary.js';
 import { learningStage } from './learning.js';
 import { companionToday, answerCheckIn, dismissCompanion, setCompanionName, companionName } from './companion.js';
@@ -73,7 +74,8 @@ function release() {
 }
 let channel = null;
 // Scenario viewer (js/scenarios.js): a simulated person's cycle lives in its own encrypted store, never in the real one.
-const SCEN = (() => { try { return JSON.parse(localStorage.getItem('shred_scenario') || 'null'); } catch { return null; } })();
+// Owner preview (js/ownerpreview.js): the persona's demo cycle, in the same separate store a scenario uses.
+const SCEN = previewScenario() || (() => { try { return JSON.parse(localStorage.getItem('shred_scenario') || 'null'); } catch { return null; } })();
 const SCEN_DB = 'shred_cycle_keys_scenario';
 const storage = SCEN ? indexedDbStorage(SCEN_DB) : indexedDbStorage(), keys = SCEN ? indexedDbKeys(SCEN_DB) : indexedDbKeys();
 const uidNow = () => (SCEN ? 'scenario' : localStorage.getItem('shred_cycle_uid'));

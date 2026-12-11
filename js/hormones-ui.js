@@ -4,6 +4,7 @@
 // same marks inside its own history (cycleCardHTML, called from js/cycle/ui.js), so there is one calendar, not two.
 // Track and trend only: no plan change, no interpretation beyond in or out of the lab's range, never a hormone level
 // estimated from sleep, heart or temperature, and never contraception.
+import { sandboxHealth } from './ownerpreview.js';
 import * as B from './bloods.js';
 import * as HM from './hormones.js';
 import * as CS from './cycle/status.js';
@@ -25,7 +26,7 @@ export function initHormones(host) {
   syncBbt();
 }
 const store = () => (H.S().hormones ||= HM.blank());
-const health = () => globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Health;
+const health = () => sandboxHealth(globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Health); // no writes during an owner preview
 const female = S => S.profile?.sex === 'female' || S.profile?.gender === 'woman';
 
 /** Period starts, cycle-page LH results and symptoms, from her (encrypted, consented) cycle tracking. */
