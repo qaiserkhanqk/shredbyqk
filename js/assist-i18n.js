@@ -25,10 +25,10 @@ const P = {
   partMissing: { en: x => ` I couldn't find ${x}, so add that in Food.`, ur: x => ` ${x} نہیں ملا، وہ فوڈ میں ڈال دیں۔`, roman: x => ` ${x} nahi mila, woh Food mein daal dein.`, hi: x => ` ${x} नहीं मिला, उसे Food में डाल दें।` },
   that: { en: 'that', ur: 'یہ', roman: 'yeh', hi: 'यह' },
   noProgram: { en: 'You don\'t have a programme yet. Tap Training and pick one, or tell me your goal.', ur: 'ابھی آپ کا کوئی پروگرام نہیں۔ Train پر جا کر ایک چنیں، یا مجھے اپنا مقصد بتائیں۔', roman: 'Abhi aap ka koi program nahi. Train par ja kar ek chunein, ya mujhe apna goal batayein.', hi: 'अभी आपका कोई प्रोग्राम नहीं है। Train पर जाकर एक चुनें, या मुझे अपना लक्ष्य बताएँ।' },
-  trainedAlready: { en: (n, d) => `You've already trained today: ${n}. Rest and eat well; your next session is ${d}.`, ur: (n, d) => `آج آپ ٹریننگ کر چکے ہیں: ${n}۔ آرام کریں اور اچھا کھائیں؛ اگلا سیشن ${d}۔`, roman: (n, d) => `Aaj aap training kar chuke hain: ${n}. Aaram karein aur acha khayein; agla session ${d}.`, hi: (n, d) => `आज आप ट्रेनिंग कर चुके हैं: ${n}। आराम करें और अच्छा खाएँ; अगला सेशन ${d}।` },
+  trainedAlready: { en: (n, d) => `You've already trained today: ${n}. Rest and eat well; your next session is ${d}.`, ur: (n, d) => `آج کی ٹریننگ ہو چکی ہے: ${n}۔ آرام کریں اور اچھا کھائیں؛ اگلا سیشن ${d}۔`, roman: (n, d) => `Aaj ki training ho chuki hai: ${n}. Ab aaram karein aur acha khayein; agla session ${d}.`, hi: (n, d) => `आज आप ट्रेनिंग कर चुके हैं: ${n}। आराम करें और अच्छा खाएँ; अगला सेशन ${d}।` },
   nextDayFallback: { en: 'on your next training day', ur: 'اگلے ٹریننگ والے دن', roman: 'agle training wale din', hi: 'अगले ट्रेनिंग वाले दिन' },
   workoutHead: { en: (rest, n, m) => `${rest ? 'Today is a rest day, but here\'s your next session if you want it' : 'Today'}: ${n}, about ${m} minutes.`, ur: (rest, n, m) => `${rest ? 'آج آرام کا دن ہے، لیکن اگر چاہیں تو اگلا سیشن یہ ہے' : 'آج'}: ${n}، تقریباً ${m} منٹ۔`, roman: (rest, n, m) => `${rest ? 'Aaj aaram ka din hai, lekin chahein to agla session yeh hai' : 'Aaj'}: ${n}, taqreeban ${m} minute.`, hi: (rest, n, m) => `${rest ? 'आज आराम का दिन है, लेकिन चाहें तो अगला सेशन यह है' : 'आज'}: ${n}, लगभग ${m} मिनट।` },
-  formCheck: { en: 'QK checks your form on camera.', ur: 'QK کیمرے پر آپ کی فارم چیک کرتا ہے۔', roman: 'QK camera par aap ki form check karta hai.', hi: 'QK कैमरे पर आपका फ़ॉर्म चेक करता है।' },
+  formCheck: { en: 'QK checks your form on camera.', ur: 'QK کیمرے پر آپ کی فارم چیک کرتا ہے۔', roman: 'QK camera par aap ka form check karte hain.', hi: 'QK कैमरे पर आपका फ़ॉर्म चेक करता है।' },
   tTraining: { en: 'Training', ur: 'ٹریننگ', roman: 'Training', hi: 'ट्रेनिंग' },
   tFood: { en: 'Food', ur: 'کھانا', roman: 'Khana', hi: 'खाना' },
   tMind: { en: 'Mind', ur: 'ذہن', roman: 'Zehan', hi: 'मन' },
@@ -39,7 +39,7 @@ const P = {
   mindDefault: { en: 'three minutes of calm breathing.', ur: 'تین منٹ آرام سے سانس لیں۔', roman: 'teen minute aaram se saans lein.', hi: 'तीन मिनट आराम से साँस लें।' },
   oneFix: { en: 'One thing to fix', ur: 'ایک چیز ٹھیک کرنی ہے', roman: 'Ek cheez theek karni hai', hi: 'एक चीज़ ठीक करनी है' },
   fixHead: { en: 'Here\'s what to fix:', ur: 'یہ ٹھیک کرنا ہے:', roman: 'Yeh theek karna hai:', hi: 'यह ठीक करना है:' },
-  onTrack: { en: 'You\'re on track: sessions, food and check-ins all look right. Keep going.', ur: 'آپ ٹھیک جا رہے ہیں: سیشن، کھانا اور چیک اِن سب درست ہیں۔ جاری رکھیں۔', roman: 'Aap theek ja rahe hain: session, khana aur check-in sab sahi hain. Jaari rakhein.', hi: 'आप सही चल रहे हैं: सेशन, खाना और चेक-इन सब ठीक हैं। लगे रहिए।' },
+  onTrack: { en: 'You\'re on track: sessions, food and check-ins all look right. Keep going.', ur: 'سب ٹھیک چل رہا ہے: سیشن، کھانا اور چیک اِن سب درست ہیں۔ جاری رکھیں۔', roman: 'Sab theek chal raha hai: session, khana aur check-in sab sahi hain. Isi tarah jaari rakhein.', hi: 'आप सही चल रहे हैं: सेशन, खाना और चेक-इन सब ठीक हैं। लगे रहिए।' },
   planReady: { en: (k, g) => `Your diet plan is ready: ${k} kcal and ${g} g protein a day, with exact amounts.`, ur: (k, g) => `آپ کا ڈائٹ پلان تیار ہے: روزانہ ${k} کیلوریز اور ${g} گرام پروٹین، پوری مقدار کے ساتھ۔`, roman: (k, g) => `Aap ka diet plan tayyar hai: rozana ${k} kcal aur ${g} g protein, poori miqdaar ke saath.`, hi: (k, g) => `आपका डाइट प्लान तैयार है: रोज़ ${k} kcal और ${g} ग्राम प्रोटीन, पूरी मात्रा के साथ।` },
   planHeard: { en: 'I heard', ur: 'میں نے سنا', roman: 'Maine suna', hi: 'मैंने सुना' },
   planMore: { en: 'Each meal has 2–3 options. Open Food to see them all, and tap "I ate this" to log one.', ur: 'ہر کھانے کے 2 سے 3 آپشن ہیں۔ سب دیکھنے کے لیے Food کھولیں، اور "I ate this" دبا کر لکھیں۔', roman: 'Har khane ke 2 se 3 option hain. Sab dekhne ke liye Food kholein, aur "I ate this" daba kar likhein.', hi: 'हर खाने के 2-3 विकल्प हैं। सब देखने के लिए Food खोलें, और "I ate this" दबाकर लिखें।' },
@@ -49,7 +49,7 @@ const P = {
   cOver: { en: k => `You're ${k} kcal over today. No need to make up for it: just keep tomorrow on target.`, ur: k => `آج آپ ${k} کیلوریز زیادہ ہیں۔ پریشان نہ ہوں: بس کل ہدف پر رہیں۔`, roman: k => `Aaj aap ${k} kcal zyada hain. Pareshan na hon: bas kal target par rahein.`, hi: k => `आज आप ${k} kcal ज़्यादा हैं। चिंता न करें: बस कल लक्ष्य पर रहें।` },
   cProtein: { en: (e, t) => `Protein is low: ${e} of ${t} g. Add a protein-heavy dinner (chicken, eggs, daal, yoghurt).`, ur: (e, t) => `پروٹین کم ہے: ${t} میں سے ${e} گرام۔ رات کے کھانے میں پروٹین بڑھائیں (چکن، انڈے، دال، دہی)۔`, roman: (e, t) => `Protein kam hai: ${t} mein se ${e} g. Raat ke khane mein protein barhayein (chicken, anday, daal, dahi).`, hi: (e, t) => `प्रोटीन कम है: ${t} में से ${e} ग्राम। रात के खाने में प्रोटीन बढ़ाएँ (चिकन, अंडे, दाल, दही)।` },
   cNothing: { en: 'Nothing logged today. Tell me what you ate, like "add 2 roti and daal", and I\'ll log it.', ur: 'آج کچھ نہیں لکھا۔ مجھے بتائیں کیا کھایا، جیسے "2 روٹی اور دال"، میں لکھ دوں گا۔', roman: 'Aaj kuch nahi likha. Mujhe batayein kya khaya, jaise "2 roti aur daal", main likh dunga.', hi: 'आज कुछ नहीं लिखा। मुझे बताएँ क्या खाया, जैसे "2 roti aur daal", मैं लिख दूँगा।' },
-  cWeigh: { en: d => `No weigh-in for ${d} days. Weigh yourself tomorrow morning so QK can keep your food targets right.`, ur: d => `${d} دن سے وزن نہیں کیا۔ کل صبح وزن کریں تاکہ QK آپ کے کھانے کے ہدف درست رکھے۔`, roman: d => `${d} din se wazan nahi kiya. Kal subah wazan karein taa ke QK aap ke khane ke target sahi rakhe.`, hi: d => `${d} दिन से वज़न नहीं किया। कल सुबह वज़न करें ताकि QK आपके खाने के लक्ष्य सही रखे।` },
+  cWeigh: { en: d => `No weigh-in for ${d} days. Weigh yourself tomorrow morning so QK can keep your food targets right.`, ur: d => `${d} دن سے وزن نہیں کیا۔ کل صبح وزن کریں تاکہ QK آپ کے کھانے کے ہدف درست رکھے۔`, roman: d => `${d} din se wazan nahi kiya. Kal subah wazan karein taake QK aap ke khane ke target sahi rakhe.`, hi: d => `${d} दिन से वज़न नहीं किया। कल सुबह वज़न करें ताकि QK आपके खाने के लक्ष्य सही रखे।` },
 };
 /** A phrase in the client's language (English if a translation is missing). */
 export function T(lang, key, ...args) {
@@ -82,9 +82,9 @@ const SLANG_SEX = {
 };
 const SLANG_AAP = {
   done: { roman: ['Ho gaya! 👍', 'Likh diya, aap fikar na karein.', 'Kaam ho gaya. 👍'], ur: ['ہو گیا! 👍', 'لکھ دیا، آپ فکر نہ کریں۔'], hi: ['हो गया! 👍', 'लिख दिया, आप फ़िक्र न करें।'] },
-  go: { roman: ['Chaliye, shuru karte hain! 💪', 'Aaj zabardast session ho ga!', 'Scene on hai! 🔥'], ur: ['چلیے، شروع کرتے ہیں! 💪', 'آج زبردست سیشن ہو گا!'], hi: ['चलिए, शुरू करते हैं! 💪', 'आज ज़बरदस्त सेशन होगा!'] },
+  go: { roman: ['Chaliye, shuru karte hain! 💪', 'Aaj zabardast session hoga!', 'Scene on hai! 🔥'], ur: ['چلیے، شروع کرتے ہیں! 💪', 'آج زبردست سیشن ہو گا!'], hi: ['चलिए, शुरू करते हैं! 💪', 'आज ज़बरदस्त सेशन होगा!'] },
   lift: { roman: ['Himmat rakhiye. 💪', 'Aap fikar na karein.', 'Picture abhi baaki hai. 🎬', 'Ab rukna nahi hai.'], ur: ['ہمت رکھیے۔ 💪', 'آپ فکر نہ کریں۔'], hi: ['हिम्मत रखिए। 💪', 'आप फ़िक्र न करें।'] },
-  win: { roman: ['Shabash! 🔥', 'Zabardast!', 'Kya baat hai!', 'Kamaal kar diya! 🔥', 'Chha gaye aap!'], ur: ['شاباش! 🔥', 'زبردست!', 'کیا بات ہے!'], hi: ['शाबाश! 🔥', 'ज़बरदस्त!', 'क्या बात है!'] },
+  win: { roman: ['Shabash! 🔥', 'Zabardast!', 'Kya baat hai!', 'Kamaal kar diya! 🔥', 'Bohat khoob!'], ur: ['شاباش! 🔥', 'زبردست!', 'کیا بات ہے!'], hi: ['शाबाश! 🔥', 'ज़बरदस्त!', 'क्या बात है!'] },
 };
 const SLANG_AAP_SEX = {
   lift: { male: { roman: ['Aap kar sakte hain. 💪'], ur: ['آپ کر سکتے ہیں۔ 💪'], hi: ['आप कर सकते हैं। 💪'] },
@@ -99,7 +99,9 @@ export function noProgressLine({ sex = null, age = null, lang = 'roman', genz = 
   if (genz) return sex === 'female' ? 'Trust the process, queen. 👑' : sex === 'male' ? 'Trust the process, king. 👑' : 'Trust the process, no cap.';
   const L = lang === 'ur' || lang === 'hi' ? lang : 'roman';
   if (familiar({ age, sex })) return SLANG_SEX.lift.male[L][0];
-  return SLANG_AAP_SEX.lift[sex === 'female' ? 'female' : 'male'][L][0];
+  // Sex unknown: "sakte" / "sakti" would guess it, so a line that doesn't show gender.
+  if (sex !== 'female' && sex !== 'male') return SLANG_AAP.lift[L][0];
+  return SLANG_AAP_SEX.lift[sex][L][0];
 }
 // Gen Z lines (product owner, 2026-11-29: "Gen Z slang should all be sent to Gen Z"). English only, and only for
 // clients aged 13 to 29 (born 1997 or later): nobody older ever gets one. Same moments as above, same styles
@@ -130,7 +132,7 @@ export function slang(kind, { lang = 'en', text = '', style = 'match', age = nul
   const L = lang === 'ur' || lang === 'hi' ? lang : 'roman';
   const fam = familiar({ age, sex });
   const list = fam ? [...set[L], ...(SLANG_SEX[kind]?.[sex]?.[L] || [])]
-    : [...SLANG_AAP[kind][L], ...(SLANG_AAP_SEX[kind]?.[sex === 'female' ? 'female' : 'male']?.[L] || [])];
+    : [...SLANG_AAP[kind][L], ...(sex === 'female' || sex === 'male' ? SLANG_AAP_SEX[kind]?.[sex]?.[L] || [] : [])];
   let h = 0; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return list[h % list.length];
 }
