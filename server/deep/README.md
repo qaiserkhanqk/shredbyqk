@@ -29,11 +29,10 @@ clean-up job, self-test, bench). App side: `js/deep*.js`, `js/perflab.js` (repor
 cd server/deep && ~/.local/bin/modal deploy modal_app.py
 ```
 
-Needs, in Modal: a **payment method on the account** (Modal refuses GPU functions without one, even on the free
-US$30 a month), the secret `shred-deep` (`DEEP_ACCESS_KEYS`, comma-separated test keys) and the secret `shred-hf`
+Needs, in Modal: a payment method on the account (in place, with a US$30 monthly limit), the secret `shred-deep` (`DEEP_ACCESS_KEYS`, comma-separated test keys) and the secret `shred-hf`
 (`HF_TOKEN`, a Hugging Face token whose account has accepted the SAM 3D Body licence). Both secrets exist.
 
-The address is `https://<workspace>--shred-deep.modal.run`. To switch the app on, set `feature: true` and that
+Deployed: `https://qaiserkhanqk525--shred-deep.us-east.modal.run` (`/health` answers; calls without a key get 401). To switch the app on, set `feature: true` and that
 `endpoint` in `js/deep-config.js`, then enter the test key in Settings → Deep analysis key (test) on each test phone.
 
 Self-test (CPU only, real OpenSim and the real augmenter, about a minute):
@@ -78,12 +77,15 @@ stopped after a dropped connection (tested against a fake server that drops ever
 
 ## Cost per video
 
-To be filled in from the Modal dashboard after the first real jobs (Modal won't run GPU functions yet; see Deploy).
-Estimate from Modal's list prices (T4 about US$0.59 an hour, L4 about US$0.80 an hour, CPU about US$0.05 per core-hour):
-a 15 s, 30 fps two-phone job is roughly 1–2 GPU-minutes of keypoints plus 2–3 CPU-minutes of OpenSim, so about
-**US$0.03–0.06**; adding the one-phone path adds about 1–2 L4-minutes (**about US$0.02–0.03**). The first job after
-a quiet spell also pays a cold start (models loading) of about a minute. On US$30 a month that is several hundred
-videos. Measured numbers replace these once jobs have run.
+**Measured** (Modal billing report, 11 Dec 2026): a one-phone job on a 4 s, 30 fps test clip (keypoints on a T4,
+SAM 3D Body on an L4, OpenSim on CPU), from cold, cost **US$0.046** (T4 $0.019, L4 $0.019, CPU and memory $0.008).
+Timings: keypoints 36 s, 3D body 83 s, whole job 137 s, each including a cold start (and the first download of the
+weights). About half of each GPU charge is start-up and the 60 s the container stays warm afterwards, so a second
+video soon after costs less, and a 15 s clip costs more (keypoints and 3D body scale with the number of frames).
+
+Estimate for a real 15 s two-phone + one-phone job: about **US$0.08–0.15** cold, less warm. On US$30 a month that is
+roughly 200–350 videos. The smoke test can be rerun at any time (no personal data: it uses an example image from the
+SAM 3D Body repository): `cd server/deep && ~/.local/bin/modal run modal_app.py::smoke`.
 
 ## Public-dataset bench test
 
@@ -92,5 +94,5 @@ as the reference) into a Modal volume (never onto the Mac), runs path A, path B 
 and writes `bench/RESULTS.md` (MAE, RMSE, Bland–Altman bias and 95% limits per joint and plane). Label it a
 **public-dataset bench test**, not a validation.
 
-Status: not run yet. The SimTK download needs a logged-in session that has accepted the dataset licence, so the
-saved link can't be used by a server (see the hand-over notes for the options).
+Status: not run yet. The saved SimTK link returns SimTK's "Please agree to license" page to anything without the
+browser's login session, so a server can't use it (see the hand-over notes for the options).

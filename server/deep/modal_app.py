@@ -42,8 +42,8 @@ RESULT_TTL_S = 7 * 24 * 3600
 _CPU_ONLY = os.environ.get("DEEP_CPU_ONLY") == "1"
 
 
-def _src(img):
-    return (img.env({"PYTHONPATH": "/srv"})
+def _src(img, pythonpath="/srv"):
+    return (img.env({"PYTHONPATH": pythonpath})
             .add_local_dir(os.path.join(HERE, "deep"), "/srv/deep")
             .add_local_dir(BODY3D, "/srv/body3d"))
 
@@ -96,7 +96,8 @@ sam_img = _src(
                  "numpy==2.2.6", "scipy==1.15.3", "opencv-python-headless==4.11.0.86")
     .run_commands(f"git clone https://github.com/facebookresearch/sam-3d-body.git /opt/sam-3d-body && "
                   f"cd /opt/sam-3d-body && git checkout {SAM3D}")
-    .env({"PYTHONPATH": "/srv:/opt/sam-3d-body", "HF_HOME": "/weights/hf", "PYOPENGL_PLATFORM": "egl"})
+    .env({"PYTHONPATH": "/srv:/opt/sam-3d-body", "HF_HOME": "/weights/hf", "PYOPENGL_PLATFORM": "egl"}),
+    pythonpath="/srv:/opt/sam-3d-body",
 )
 
 
@@ -552,3 +553,64 @@ def bench(subjects: str = "subject2,subject3", activities: str = "squat,DJ,STS",
     with open(os.path.join(HERE, "bench", "results.json"), "w") as fh:
         json.dump({"meta": meta, "pooled": pooled, "trials": slim}, fh, indent=1)
     print(B.report_md(pooled, meta))
+
+
+# ---------- Smoke test: one real job on the GPUs with no personal data (an example image from the SAM 3D Body repo) ----------
+
+@app.function(image=sam_img, volumes={"/data": data}, timeout=300)
+def smoke_clip(seconds=4.0, fps=30):
+    """Writes /data/smoke/clip.mp4: a still example person from the SAM 3D Body repo, gently moving (zoom), 4 s."""
+    import glob
+    import re
+
+    import cv2
+    import numpy as np
+
+    allp = sorted(p for p in glob.glob("/opt/sam-3d-body/**/*.*", recursive=True) if p.lower().endswith((".jpg", ".jpeg", ".png")))
+    pics = [p for p in allp if re.search(r"(?i)example|demo|sample|test|image", p) and not re.search(r"(?i)diagram|logo|teaser|arch|pipeline", p)]
+    if not pics:
+        raise RuntimeError("no example photo of a person in the repo: " + ", ".join(os.path.relpath(p, "/opt/sam-3d-body") for p in allp[:30]))
+    img = cv2.imread(pics[0])
+    h, w = img.shape[:2]
+    s = 720 / max(h, w)
+    img = cv2.resize(img, (int(w * s) // 2 * 2, int(h * s) // 2 * 2))
+    h, w = img.shape[:2]
+    os.makedirs("/data/smoke", exist_ok=True)
+    out = cv2.VideoWriter("/data/smoke/clip.mp4", cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+    n = int(seconds * fps)
+    for i in range(n):
+        z = 1 + 0.04 * np.sin(2 * np.pi * i / n)
+        M = cv2.getRotationMatrix2D((w / 2, h / 2), 0, z)
+        out.write(cv2.warpAffine(img, M, (w, h), borderMode=cv2.BORDER_REFLECT))
+    out.release()
+    data.commit()
+    return {"image": os.path.relpath(pics[0], "/opt/sam-3d-body"), "frames": n, "size": [w, h]}
+
+
+@app.function(image=cpu_img, cpu=2, memory=4096, timeout=1800, volumes={"/data": data}, secrets=hf)
+def smoke_job():
+    """The one-phone job end to end through analyse() with the real GPU classes; returns timings and the summary."""
+    import time as _t
+
+    data.reload()
+    t0 = _t.time()
+    timing = {}
+
+    def pose(*a):
+        s = _t.time(); r = Pose().run.remote(*a); timing["poseS"] = round(_t.time() - s, 1); return r
+
+    def body(*a):
+        s = _t.time(); r = Body().run.remote(*a); timing["bodyS"] = round(_t.time() - s, 1); return r
+
+    req = {"uploads": [{"id": "smoke"}], "preset": "other", "heightCm": 175, "massKg": 70}
+    out = analyse("smoke", req, ["/data/smoke/clip.mp4"], pose, body, hf_ok=bool(os.environ.get("HF_TOKEN")))
+    timing["totalS"] = round(_t.time() - t0, 1)
+    return {"timing": timing, "method": out["deep"]["method"], "rows": [(r["k"], r.get("max"), r.get("sd"), r.get("level")) for r in out["summary"]["rows"]],
+            "hidden": out["deep"]["hidden"], "frames": out["info"]["frames"]}
+
+
+@app.local_entrypoint()
+def smoke():
+    """modal run modal_app.py::smoke  (uses the deployed GPU classes' images; costs a few cents)."""
+    print(smoke_clip.remote())
+    print(smoke_job.remote())
