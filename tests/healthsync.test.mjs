@@ -102,7 +102,7 @@ const log = [
 }
 {
   const P = fakeHealthKit({ weights: [{ type: 'body_mass', value: 79.8, unit: 'kg', start: at(0, 7), source: { name: 'Eufy' } }] }); ios(P);
-  check('asking for weight: read and write body mass, in one sheet', (await HS.askWeight(P)).ok && JSON.stringify(P.calls[0][1]) === JSON.stringify({ types: ['body_mass'], write: ['body_mass'] }));
+  check('asking for weight: read and write body mass, and read body fat and lean mass, in one sheet', (await HS.askWeight(P)).ok && JSON.stringify(P.calls[0][1]) === JSON.stringify({ types: ['body_mass', 'body_fat_pct', 'lean_mass'], write: ['body_mass'] }));
   check('asking for food: write only, the four food types', (await HS.askFood(P)).ok && P.calls[1][1].write.length === 4 && !P.calls[1][1].types.length);
   const ws = await HS.readWeights({ today: '2026-12-09', now, P });
   check('reading weights through the plugin', ws.length === 1 && ws[0].kg === 79.8 && P.calls.some(c => c[0] === 'read' && c[1][0] === 'body_mass'));

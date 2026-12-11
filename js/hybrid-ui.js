@@ -147,6 +147,14 @@ export function trainCardHtml() {
     <div class="card" id="hyTrainWeek">${w.days.map(d => `<div class="hy-hero-day${d.dow === td ? ' today' : ''}"><span>${H.DAY_NAMES[d.dow].slice(0, 3)}</span><span>${list(d)}</span></div>`).join('')}</div>`;
 }
 
+// Home's workout card for a hybrid user (QK 2026-12-11): today's hybrid sessions, not the gym plan.
+export function homeToday() {
+  if (!HY()) return { title: 'Hybrid athlete', sub: 'Build your hybrid week' };
+  const { w } = currentWeek(), td = todayDow(), today = w.days.find(d => d.dow === td);
+  const items = today?.items || [];
+  return { title: items.length ? items.map(s => s.title).join(' + ') : 'Rest day', sub: `Hybrid athlete · week ${w.week}` };
+}
+
 /* ---------- Recording ---------- */
 let rec = null; // { r, watch, native, startedAt, manualPause, resumeNext, last, tick, seg, wake }
 const geo = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Geolocation) || null;

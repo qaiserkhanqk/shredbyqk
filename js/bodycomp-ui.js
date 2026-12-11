@@ -27,7 +27,7 @@ export function renderBodyComp(S) {
   const t = b.trend30, change = t ? (t.kg === 0 ? `About the same over ${t.days} days` : `${t.kg > 0 ? 'Up' : 'Down'} ${Math.abs(t.kg)} kg over ${t.days} days`) : null;
   root.innerHTML = `<div class="bio-grid" id="bcTiles">
       ${tile('Weight', b.weight, b.weight?.kg, 'kg', b.weight?.health ? 'From Apple Health' : null)}
-      ${tile('Body fat', b.bodyFat, b.bodyFat?.pct, '%', b.bodyFat ? (b.bodyFat.from === 'device' ? 'Scale or scan' : 'Tape method, ±3–4%') : null)}
+      ${tile('Body fat', b.bodyFat, b.bodyFat?.pct, '%', b.bodyFat ? (b.bodyFat.from === 'health' ? 'From Apple Health' : b.bodyFat.from === 'device' ? 'Scale or scan' : 'Tape method, ±3–4%') : null)}
       ${tile('Fat-free mass', b.ffm, b.ffm?.kg, 'kg', 'Everything but fat')}
       ${tile('Waist', b.waist, b.waist?.cm, 'cm', null)}
     </div>

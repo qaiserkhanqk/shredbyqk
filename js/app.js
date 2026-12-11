@@ -5318,6 +5318,13 @@ function renderHomeWorkout(step) {
   const w = motivate.weekStatus(S, Date.now()), wk = `${w.done} of ${w.target} this week`;
   const p = activeProgram(), d = p ? programDay() : null;
   $('#hwEyebrow').textContent = step.eyebrow;
+  if (trainSec().kind === 'hybrid' && !String(step.kind || '').startsWith('rehab')) {
+    // A hybrid week is the programme (js/trainmode.js): Home names today's hybrid session, the same as Training,
+    // whatever the gym plan says about today.
+    $('#hwEyebrow').textContent = 'Today'; $('#hwTitle').textContent = 'Hybrid athlete'; $('#hwSub').textContent = wk;
+    return void hybridMod().then(m => { const t = m.homeToday(); $('#hwTitle').textContent = t.title; $('#hwSub').textContent = `${t.sub} · ${wk}`;
+      el.setAttribute('aria-label', `Today: ${t.title}, ${t.sub}. Opens Training.`); }).catch(e => console.warn('hybrid home', e));
+  }
   if (step.kind === 'workout') {
     const mins = (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems());
     $('#hwTitle').textContent = p ? p.name : todayName();

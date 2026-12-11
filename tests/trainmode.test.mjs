@@ -2,6 +2,7 @@
 // Run: node tests/trainmode.test.mjs
 import { activeKind, trainSections } from '../js/trainmode.js';
 import { bodyComp } from '../js/bodycomp.js';
+import { normaliseBody } from '../js/healthsync.js';
 
 let fails = 0;
 const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
@@ -45,6 +46,20 @@ check('waist: the newest of tape and the Longevity waist test', b.waist.cm === 8
 check('30-day trend: −1.6 kg over 24 days', b.trend30.kg === -1.6 && b.trend30.days === 24, JSON.stringify(b.trend30));
 check('device muscle mass kept as typed', b.muscle.kg === 36.1);
 check('empty state: nothing measured', !bodyComp({}, NOW).any && bodyComp({}, NOW).weight === null);
+
+// --- body fat and lean mass from Apple Health (a smart scale)
+const hb = normaliseBody([
+  { type: 'body_fat_pct', value: 0.214, unit: 'fraction', start: NOW - 2 * DAY, source: { name: 'Withings' } },
+  { type: 'lean_mass', value: 61.3, unit: 'kg', start: NOW - 2 * DAY + 60e3 },
+  { type: 'body_fat_pct', value: 0.9, unit: 'fraction', start: NOW - DAY },            // 90%: not a real reading
+  { type: 'body_fat_pct', value: 0.2, unit: 'fraction', start: NOW - DAY, mine: true }, // saved by this app
+  { type: 'body_fat_pct', value: 0.2, unit: 'fraction', start: NOW + DAY },             // from the future
+], { now: NOW });
+check('Health body fat: fraction read as a percentage, odd readings dropped', hb.fat.length === 1 && hb.fat[0].pct === 21.4 && hb.fat[0].source === 'Withings', JSON.stringify(hb));
+check('Health lean mass kept in kg', hb.lean.length === 1 && hb.lean[0].kg === 61.3);
+const bh = bodyComp({ food: { weights: [{ at: NOW - 2 * DAY, kg: 78 }] }, healthBody: hb }, NOW);
+check('Body composition fills in from Apple Health body fat', bh.bodyFat?.pct === 21.4 && bh.bodyFat.from === 'health', JSON.stringify(bh.bodyFat));
+check('…with the scale\'s lean mass as fat-free mass', bh.ffm?.kg === 61.3, JSON.stringify(bh.ffm));
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

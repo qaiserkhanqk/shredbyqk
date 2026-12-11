@@ -61,6 +61,13 @@ function fakeNative() {
     check('…not the earlier cricket plan', !/cricket|in-season/i.test(hero) && !(await vis('#nextCard')) && !(await vis('#trainCal')), hero.slice(0, 120));
     shown = await progCards();
     check('…and no sport or rehab cards with it', shown.join() === '#hyTrainLine', shown.join(', '));
+    // Home's workout card reads the same programme (coordinator 2026-12-11): today's hybrid session, not the gym or cricket plan.
+    const hyToday = (hero.match(/today: ([^\n·]+?)(?:\s{2,}|\n|$)/) || [])[1]?.replace(/[›\u203a]/g, '').trim() || '';
+    await p.evaluate(() => document.querySelector('.tabs [data-tab=today]').click()); await p.waitForTimeout(600);
+    const hw = (await p.textContent('#homeWorkout')).replace(/\s+/g, ' ');
+    check('hybrid user: Home names today\'s hybrid session, not the cricket plan', /Hybrid athlete · week \d/.test(hw) && !/cricket|spin/i.test(hw)
+      && (hyToday === 'rest' ? /Rest day/.test(hw) : hyToday.split(' + ').every(t => hw.includes(t))), `${hw} | today: ${hyToday}`);
+    await train();
     await p.click('#hyTrainLine'); await p.waitForTimeout(500);
     check('tapping it opens the hybrid week', await vis('#hyWeekCard'));
 

@@ -2,6 +2,7 @@
 // is unit tested (tests/bodycomp.test.mjs). Reads only what the app already stores:
 //   weigh-ins   S.food.weights (typed, or from Apple Health / a smart scale) and weights saved with a body-fat entry
 //   body fat    S.scans entries with bf (tape method or a device reading), with lean, muscle, water and tape sizes
+//   Apple Health  S.healthBody.fat / .lean: body fat and lean mass a smart scale saved (js/healthsync.js readBody)
 //   waist       the newest of a body-fat entry's waist and the Longevity waist test (S.longevity.tests id 'waist')
 // Fat-free mass is weight × (1 − body fat %): the saved value when there is one, else worked out from the body-fat
 // entry's own weight, else the nearest weigh-in within 14 days. Arrows are direction only, never "better" or "worse".
@@ -14,7 +15,11 @@ const sorted = xs => xs.filter(x => x && Number.isFinite(+x.at)).sort((a, b) => 
 
 export function bodyComp(S = {}, now = Date.now()) {
   const weights = sorted(allWeights(S).filter(w => +w.kg > 0)).map(w => ({ at: w.at, kg: +w.kg, src: w.src || null, srcName: w.srcName || null }));
-  const scans = sorted((S.scans || []).filter(x => +x.bf > 0));
+  // Smart-scale body fat from Apple Health joins the body-fat entries; its lean mass is the one measured within an hour.
+  const hLean = S.healthBody?.lean || [];
+  const fromHealth = (S.healthBody?.fat || []).map(x => ({ at: x.at, bf: +x.pct, bfFrom: 'health', srcName: x.source,
+    lean: hLean.find(l => Math.abs(l.at - x.at) <= 3600e3)?.kg }));
+  const scans = sorted([...(S.scans || []), ...fromHealth].filter(x => +x.bf > 0));
   const w = weights[weights.length - 1] || null, w0 = weights[weights.length - 2] || null;
   const s = scans[scans.length - 1] || null, s0 = scans[scans.length - 2] || null;
   const nearKg = at => { const c = weights.filter(x => Math.abs(x.at - at) <= 14 * DAY).sort((a, b) => Math.abs(a.at - at) - Math.abs(b.at - at))[0]; return c ? c.kg : null; };
@@ -34,7 +39,7 @@ export function bodyComp(S = {}, now = Date.now()) {
   return {
     any: !!(w || s || wa),
     weight: w ? { kg: r1(w.kg), at: w.at, health: w.src === 'health', srcName: w.srcName, dir: w0 ? dir(w0.kg, w.kg, 0.2) : null } : null,
-    bodyFat: s ? { pct: r1(s.bf), at: s.at, from: s.bfFrom === 'device' ? 'device' : 'tape', dir: s0 ? dir(s0.bf, s.bf, 0.3) : null } : null,
+    bodyFat: s ? { pct: r1(s.bf), at: s.at, from: s.bfFrom === 'device' || s.bfFrom === 'health' ? s.bfFrom : 'tape', srcName: s.srcName || null, dir: s0 ? dir(s0.bf, s.bf, 0.3) : null } : null,
     ffm: ffm ? { kg: r1(ffm), at: s.at, dir: ffm0 ? dir(ffm0, ffm, 0.2) : null } : null,
     waist: wa ? { cm: r1(wa.cm), at: wa.at, dir: wa0 ? dir(wa0.cm, wa.cm, 0.5) : null } : null,
     muscle: mu ? { kg: r1(+mu.muscle), at: mu.at } : null,

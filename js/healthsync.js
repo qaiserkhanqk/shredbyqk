@@ -12,6 +12,8 @@ import { dayKey } from './load.js';
 
 const DAY = 864e5;
 export const WEIGHT_TYPE = 'body_mass';
+export const BODY_TYPES = ['body_fat_pct', 'lean_mass']; // read only, from a smart scale (2026-12-11)
+export const BODY_DAYS = 365;      // body fat is measured less often than weight
 export const FOOD_TYPES = ['diet_kcal', 'diet_protein', 'diet_carbs', 'diet_fat'];
 export const FOOD_WINDOW_DAYS = 30; // meals older than this are left as they are in Apple Health
 export const WEIGHT_DAYS = 30;      // how far back scale weigh-ins are read
@@ -34,6 +36,21 @@ export function normaliseWeights(raw, { now = Date.now() } = {}) {
     out.set(s.start, { at: s.start, kg: r1(kg), source: s.source?.name || 'Apple Health' });
   }
   return [...out.values()].sort((a, b) => a.at - b.at);
+}
+
+/** Body fat (%) and lean mass (kg) from a smart scale through Apple Health, checked: not saved by this app, not from the
+ *  future, body fat 3–70%, lean mass 15–200 kg. Apple gives body fat as a fraction (unit "fraction"). Oldest first. */
+export function normaliseBody(raw, { now = Date.now() } = {}) {
+  const fat = new Map(), lean = new Map();
+  for (const s of raw || []) {
+    if (!s || s.mine || !Number.isFinite(s.start) || s.start > now + 5 * 60e3) continue;
+    const v = Number(s.value), source = s.source?.name || 'Apple Health';
+    if (!Number.isFinite(v)) continue;
+    if (s.type === 'body_fat_pct') { const pct = s.unit === 'fraction' || v <= 1 ? v * 100 : v; if (pct >= 3 && pct <= 70) fat.set(s.start, { at: s.start, pct: r1(pct), source }); }
+    else if (s.type === 'lean_mass' && s.unit === 'kg' && v >= 15 && v <= 200) lean.set(s.start, { at: s.start, kg: r1(v), source });
+  }
+  const by = m => [...m.values()].sort((a, b) => a.at - b.at);
+  return { fat: by(fat), lean: by(lean) };
 }
 
 /**
@@ -127,7 +144,7 @@ export async function syncFood(log, state, { now = Date.now(), P = plugin() } = 
 /** Apple's sheet for weight: read (from a scale) and write (what is typed in Shred). */
 export async function askWeight(P = plugin()) {
   if (!canSyncHealth(P)) return { ok: false };
-  try { await P.requestAuthorization({ types: [WEIGHT_TYPE], write: [WEIGHT_TYPE] }); return { ok: true }; } catch { return { ok: false }; }
+  try { await P.requestAuthorization({ types: [WEIGHT_TYPE, ...BODY_TYPES], write: [WEIGHT_TYPE] }); return { ok: true }; } catch { return { ok: false }; }
 }
 /** Apple's sheet for food: write only. */
 export async function askFood(P = plugin()) {
@@ -146,6 +163,15 @@ export async function readWeights({ today = dayKey(Date.now()), days = WEIGHT_DA
     const from = dayKey(Date.parse(today + 'T12:00:00') - days * DAY);
     const r = await P.read({ from, to: today, types: [WEIGHT_TYPE] });
     return normaliseWeights(r?.samples || [], { now });
+  } catch { return null; }
+}
+/** Body fat and lean mass of the last `days`, checked; null if the read failed. */
+export async function readBody({ today = dayKey(Date.now()), days = BODY_DAYS, now = Date.now(), P = plugin() } = {}) {
+  if (!canSyncHealth(P)) return { fat: [], lean: [] };
+  try {
+    const from = dayKey(Date.parse(today + 'T12:00:00') - days * DAY);
+    const r = await P.read({ from, to: today, types: BODY_TYPES });
+    return normaliseBody(r?.samples || [], { now });
   } catch { return null; }
 }
 /** Save one typed weigh-in. True when Apple Health took it; false when not allowed (or not on an iPhone). */
