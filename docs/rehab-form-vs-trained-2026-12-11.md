@@ -161,3 +161,32 @@ brought back, to the session scratchpad, not the repo.
 ~/.local/bin/modal run tools/rehab-eval/modal_prep.py --out <folder>
 node tools/rehab-eval/eval.mjs --dir <folder> --boot 2000
 ```
+
+## Follow-up: the rehab shoulder raise (added later on 11 Dec 2026)
+
+QK asked for a separate full-range rehab shoulder raise (`EXERCISES.rehabRaise`; library `shoulderFlexRaise`,
+`shoulderAbdRaise`; thresholds in `docs/rehab-range-rules.md` section 7, all pending physio sign-off). The gym raise is
+unchanged. The thresholds were set from clinical reasoning before re-scoring and were **not** tuned on this data.
+
+Same data, same method, same people. Balanced accuracy (strict verdict, as in the tables above), with Shred's
+engine-only verdict (faults on counted reps) in brackets. The trained model's figures do not change.
+
+| Movement | Gym raise (before) | Rehab raise (after) | Trained model |
+|---|---|---|---|
+| Shoulder abduction, UI-PRMD (facing) | 41% (39%) | **68% (53%)** | 94% |
+| Shoulder scaption, UI-PRMD (facing) | 50% (40%) | **85% (76%)** | 83% |
+| Shoulder flexion, IntelliRehabDS (side-on) | 43% (39%) | **62% (82%)** | 89% |
+| Shoulder abduction, IntelliRehabDS (facing) | 49% (49%) | **71% (76%)** | 77% |
+| Shoulder flexion, patients only | 44% (41%) | **62% (75%)** | 84% |
+| Shoulder abduction, patients only | 49% (49%) | **59% (59%)** | 72% |
+
+What it means:
+- Correct full-range raises are no longer flagged as "too high". Leaving correct reps alone rose from 0–2% to 34–91%,
+  depending on movement and verdict.
+- On scaption the rehab raise is level with the trained model. On the others the model is still ahead.
+- Many reps are still not counted at all (for example 198 of 681 shoulder-flexion episodes, many of them seated
+  patients with a small range). That is a rep-counting question for a phone test, not a fault rule.
+- These are agreement figures with lab labels on Kinect skeletons projected to a virtual phone camera, not a test on
+  real phone video.
+
+Reproduce: `node tools/rehab-eval/eval.mjs --task <key>` with the `*-rehab` task keys.

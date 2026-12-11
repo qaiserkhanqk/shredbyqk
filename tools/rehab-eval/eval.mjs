@@ -126,6 +126,14 @@ export const TASKS = [
   { key: 'irds-curl-pat', ds: 'irds', move: ['0', '1'], libId: 'curl', view: 'side', h: 'chest', label: 'Elbow flexion, patients only', seatedName: 'Seated Dumbbell Curl', patients: true },
   { key: 'irds-flex-pat', ds: 'irds', move: ['2', '3'], libId: 'frontRaise', view: 'side', h: 'chest', label: 'Shoulder flexion, patients only', seatedName: 'Seated Front Raise', patients: true },
   { key: 'irds-abd-pat', ds: 'irds', move: ['4', '5'], libId: 'lateralRaise', view: 'front', h: 'chest', label: 'Shoulder abduction, patients only', seatedName: 'Seated Lateral Raise', patients: true },
+  // The same shoulder movements run as the full-range rehab raise (EXERCISES.rehabRaise, added 2026-12-11 after this
+  // check showed the gym raise's "stop at shoulder height" rule flags nearly every correct rehab raise).
+  { key: 'uiprmd-abd-rehab', ds: 'uiprmd', move: 'm07', libId: 'shoulderAbdRaise', view: 'front', h: 'chest', label: 'Shoulder abduction (facing), rehab raise' },
+  { key: 'uiprmd-scap-rehab', ds: 'uiprmd', move: 'm10', libId: 'shoulderAbdRaise', view: 'front', h: 'chest', label: 'Shoulder scaption (facing), rehab raise' },
+  { key: 'irds-flex-rehab', ds: 'irds', move: ['2', '3'], libId: 'shoulderFlexRaise', view: 'side', h: 'chest', label: 'Shoulder flexion (side-on), rehab raise', seatedName: 'Seated Shoulder Forward Raise (rehab)' },
+  { key: 'irds-abd-rehab', ds: 'irds', move: ['4', '5'], libId: 'shoulderAbdRaise', view: 'front', h: 'chest', label: 'Shoulder abduction (facing), rehab raise', seatedName: 'Seated Shoulder Side Raise (rehab)' },
+  { key: 'irds-flex-rehab-pat', ds: 'irds', move: ['2', '3'], libId: 'shoulderFlexRaise', view: 'side', h: 'chest', label: 'Shoulder flexion, patients only, rehab raise', seatedName: 'Seated Shoulder Forward Raise (rehab)', patients: true },
+  { key: 'irds-abd-rehab-pat', ds: 'irds', move: ['4', '5'], libId: 'shoulderAbdRaise', view: 'front', h: 'chest', label: 'Shoulder abduction, patients only, rehab raise', seatedName: 'Seated Shoulder Side Raise (rehab)', patients: true },
 ];
 // The limb that moves. UI-PRMD: set in modal_prep.py from which wrist/ankle travels further. IntelliRehabDS: the same
 // test here, on the wrists of the set's episodes; the gesture names ("left"/"right") turned out to be the opposite of

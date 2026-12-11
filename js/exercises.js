@@ -43,6 +43,16 @@ export const BREATHING = { cue: 'Brace, and go.', safety: "If you have high bloo
 // A personal limit from the lifter's body map (bodymap.js → personalFor), or the textbook default.
 const lim = (c, k, d) => c?.P?.[k] ?? d;
 
+/**
+ * Rehab shoulder raise (EXERCISES.rehabRaise). Degrees as the camera reports them. [J] every number, pending physio
+ * sign-off (docs/rehab-range-rules.md section 7). Set from clinical reasoning, NOT tuned on the lab data used to score it.
+ *  lowDeg: top of the lift below this is cued "a little higher if comfortable" (shoulder height). A person whose measured
+ *          range is lower gets their own line instead (bodymap.js personalFor 'rehabRaise').
+ *  leanDeg: trunk lean from upright that counts as leaning to make the arm look higher.
+ *  elbowMin / armUpDeg: once the arm is past armUpDeg, an elbow bent below elbowMin is cued.
+ */
+export const REHAB_RAISE = Object.freeze({ lowDeg: 90, leanDeg: 15, elbowMin: 140, armUpDeg: 60 });
+
 // Signed offset of p from line a->c as a fraction of |ac|. Negative = above the line on screen.
 function offsetFromLine(a, p, c) {
   const L = dist(a, c) || 1;
@@ -738,6 +748,28 @@ export const EXERCISES = {
     ],
   },
 
+  // Rehab shoulder raise: forward (flexion, side-on) or out to the side (abduction, facing), lifted through the FULL range
+  // the person has, not stopped at shoulder height. Kept separate from the gym raise above, whose "stop at shoulder
+  // height" rule flagged nearly every correct full-range rehab raise on public lab data (docs/rehab-form-vs-trained-2026-12-11.md).
+  // Every number is in REHAB_RAISE below and marked [J] in docs/rehab-range-rules.md, pending physio sign-off.
+  rehabRaise: {
+    track: 'wr', name: 'Rehab Shoulder Raise', view: 'either', primary: 'shoulderClosed', downT: 105, upT: 150, concentric: 'down',
+    setup: 'Side-on to the camera for the forward raise, facing it for the side raise. Whole arm in frame.',
+    metrics(p, view, side) { return EXERCISES.raise.metrics(p, view, side); },
+    bottom: [
+      { id: 'rr_low', priority: 3, test: (m, c) => m.shoulder < lim(c, 'rehabRaiseLow', REHAB_RAISE.lowDeg), cue: 'Lift a little higher if it stays comfortable.', yes: 'Good range.',
+        tag: 'Higher if comfortable', why: 'Using the range you have keeps the shoulder moving. Stay within mild discomfort.' },
+    ],
+    always: [
+      { id: 'rr_lean', priority: 2, test: m => m.torsoLean > REHAB_RAISE.leanDeg, cue: 'Stand tall. Let the arm do the lifting, not your body.', yes: 'Tall and steady.',
+        tag: 'Stand tall', why: 'Leaning the body makes the arm look higher than the shoulder is really moving.' },
+      { id: 'rr_body', priority: 2, test: (m, c) => bodySway(m, c, 10), cue: 'Keep your body still. Lift slowly.', yes: 'Steady body. Good.', tag: 'Body still',
+        why: 'Rocking the body flings the arm up instead of the shoulder lifting it.' },
+      { id: 'rr_elbow', priority: 3, test: m => m.shoulder > REHAB_RAISE.armUpDeg && m.elbow < REHAB_RAISE.elbowMin, cue: 'Keep the arm long, thumb pointing up.', yes: 'Long arm. Good.',
+        tag: 'Long arm', why: 'A bent elbow shortens the lever, so the shoulder does less of the work.' },
+    ],
+  },
+
   calf: {
     // minRange: the heel lift its own "full height" cue accepts (lift 0.35 = heelDrop 79) has to count as a rep. With the
     // old fixed 25-unit range a rep needed lift 0.48 by the time it passed upT, so calf raises never counted (audit 2026-12-06).
@@ -831,7 +863,7 @@ export const WRONG = {
   pu_sag: 'Hips sagging', pu_pike: 'Hips too high', pu_depth: 'Not going low enough',
   rdl_squat: 'Squatting, not hinging', rdl_short: 'Not hinging far enough', rdl_lockout: 'Not standing tall', lu_torso: 'Leaning forward', lu_depth: 'Not deep enough',
   cu_swing: 'Swinging your elbows', cu_squeeze: 'Not curling all the way', cu_extend: 'Not lowering all the way',
-  pr_even: 'Pressing unevenly', pr_lockout: 'Not locking out', raise_swing: 'Using momentum', raise_high: 'Lifting too high', raise_low: 'Not lifting high enough',
+  pr_even: 'Pressing unevenly', pr_lockout: 'Not locking out', raise_swing: 'Using momentum', raise_high: 'Lifting too high', raise_low: 'Not lifting high enough', rr_low: 'Short of your range', rr_lean: 'Leaning the body', rr_body: 'Swinging your body', rr_elbow: 'Bending the elbow',
   dip_deep: 'Going too deep', fly_bend: 'Bending your elbows too much', pl_sag: 'Hips sagging', pl_pike: 'Hips too high',
 };
 // Short coach's shout used once the full cue has been said twice.
@@ -849,7 +881,7 @@ for (const ex of Object.values(EXERCISES)) {
 
 // Upper-body exercises: the legs are not used to count or judge them, so the set-up check doesn't need the feet in the
 // picture (audit 2026-12-06: curls were told "move the phone back so your head and feet are both in view").
-for (const k of ['curl', 'press', 'raise', 'row', 'vPull', 'fly', 'triExt', 'dip']) EXERCISES[k].legs = false;
+for (const k of ['curl', 'press', 'raise', 'rehabRaise', 'row', 'vPull', 'fly', 'triExt', 'dip']) EXERCISES[k].legs = false;
 /** Does this exercise need the legs (hips to feet) in the picture? Library exercises carry `legs` from their pattern. */
 export const needsLegs = ex => ex?.legs !== false;
 
@@ -891,7 +923,7 @@ export const NOT_DEEP = { id: 'not_deep', priority: 1, cue: 'Not counted. Go dow
 
 /** Is this exercise done standing? Leg patterns always; arm patterns unless the name says seated, bench, machine… */
 export const standingFor = ex => ['squat', 'rdl', 'lunge', 'calf', 'olyPull'].includes(ex.patternKey || '') ||
-  (['curl', 'press', 'raise', 'row', 'triExt'].includes(ex.patternKey || '') && !/seated|sitting|bench|machine|incline|preacher|lying|kneel|floor|cable|smith|spider|concentration|bent|chest supported|lat pull|pulldown/i.test(ex.name || ''));
+  (['curl', 'press', 'raise', 'rehabRaise', 'row', 'triExt'].includes(ex.patternKey || '') && !/seated|sitting|bench|machine|incline|preacher|lying|kneel|floor|cable|smith|spider|concentration|bent|chest supported|lat pull|pulldown/i.test(ex.name || ''));
 export class RepEngine {
   /**
    * @param P personal thresholds from the lifter's body map (bodymap.js), or null for defaults

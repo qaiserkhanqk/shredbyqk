@@ -192,6 +192,11 @@ export function personalFor(pattern, b) {
       P.raiseLow = range < 100 ? range - 15 : 75;
       break;
     }
+    case 'rehabRaise': { // [J] own measured range, less a margin, when it is below shoulder height plus a little
+      const range = Math.min(b.shoulderAbd ?? 180, b.shoulderFlex ?? 180);
+      P.rehabRaiseLow = range < 105 ? range - 15 : 90;
+      break;
+    }
     case 'calf': if (b.calfLift) P.calfLift = r2(Math.min(0.35, b.calfLift * 0.8)); break;
     case 'legRaise': if (b.hingeMin != null) P.legRaise = Math.max(115, b.hingeMin + 10); break;
     case 'kneeExt': P.upT = kneeTop(160); P.lockKnee = kneeLock(165); break;

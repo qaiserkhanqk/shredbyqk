@@ -92,3 +92,30 @@ js/correctives-rules.js TEST_LIMITS). They do not set rehab plan levels.
 
 Synthetic error figures for both are in docs/motion-accuracy.md. Neither has been compared with a goniometer on real
 people.
+
+## 7. Rehab shoulder raise (added 2026-12-11) [J]
+
+Code: `EXERCISES.rehabRaise` and `REHAB_RAISE` in `js/exercises.js`; library items `shoulderFlexRaise` (forward raise,
+side-on) and `shoulderAbdRaise` (side raise, facing the camera) in `js/library.js`. Tests: `tests/rehabraise.test.mjs`.
+
+**Why it exists.** The gym lateral and front raises cue "stop at shoulder height" above 110°. On public lab data
+(UI-PRMD and IntelliRehabDS, `docs/rehab-form-vs-trained-2026-12-11.md`), correct full-range rehab raises peaked at
+112–168°, so that rule flagged nearly every correct rehab raise. The rehab raise is a separate exercise; the gym raise
+is unchanged.
+
+| Check | Number | What the person hears |
+|---|---|---|
+| Top of the lift short of range | below 90° [J] (shoulder height); if their measured shoulder range is under 105°, their own range less 15° | "Lift a little higher if it stays comfortable." (refinement, lowest priority) |
+| Leaning the body to make the arm look higher | trunk more than 15° [J] from upright | "Stand tall. Let the arm do the lifting, not your body." |
+| Rocking the body | the same body-sway check as the gym raise | "Keep your body still. Lift slowly." |
+| Bent elbow | elbow under 140° [J] once the arm is past 60° [J] | "Keep the arm long, thumb pointing up." |
+
+There is no "too high" check: the aim is the full range the person has, within mild discomfort.
+
+**Range levels [J]:** shoulder forward raise limited → forward rehab raise swapped for table slide; partial → "only as
+high as is comfortable". Shoulder side raise limited → side rehab raise swapped for the abduction isometric; partial →
+"only as high as is comfortable".
+
+**Not yet decided (physio):** which rehab programme phases should use these raises. They are in the library but have
+not been added to any programme, and no programme content was changed. The numbers were set from clinical reasoning,
+not tuned on the lab data used to score them.

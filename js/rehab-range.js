@@ -31,13 +31,13 @@ const DEEP_SQUAT_NOTE = 'only as deep as stays comfortable';
 const EFFECTS = {
   shoulder: {
     why: 'Lifting or pulling with the arm above your head goes past the range you have now and could flare the shoulder.',
-    limited: { swap: { ...OVERHEAD_SWAP, wallSlide: 'tableSlide', pronYTW: 'bandPullApart' } },
-    partial: { swap: OVERHEAD_SWAP, note: { wallSlide: 'only as high as is comfortable', pronYTW: 'leave out the Y (arms overhead)' } },
+    limited: { swap: { ...OVERHEAD_SWAP, wallSlide: 'tableSlide', pronYTW: 'bandPullApart', shoulderFlexRaise: 'tableSlide' } },
+    partial: { swap: OVERHEAD_SWAP, note: { wallSlide: 'only as high as is comfortable', pronYTW: 'leave out the Y (arms overhead)', shoulderFlexRaise: 'only as high as is comfortable' } },
   },
   shoulderSide: {
     why: 'Raising the arm out to the side above shoulder height goes past the range you have now.',
-    limited: { swap: { ...OVERHEAD_SWAP, lateralRaise: 'isoAbd', wallSlide: 'tableSlide', pronYTW: 'bandPullApart' } },
-    partial: { swap: { press: 'serratusPunch', dbShoulderPress: 'serratusPunch' }, note: { lateralRaise: 'to shoulder height or below' } },
+    limited: { swap: { ...OVERHEAD_SWAP, lateralRaise: 'isoAbd', wallSlide: 'tableSlide', pronYTW: 'bandPullApart', shoulderAbdRaise: 'isoAbd' } },
+    partial: { swap: { press: 'serratusPunch', dbShoulderPress: 'serratusPunch' }, note: { lateralRaise: 'to shoulder height or below', shoulderAbdRaise: 'only as high as is comfortable' } },
   },
   backBend: {
     why: 'Loaded bending into the end of your forward bend is left out until it moves further. You keep moving within the range you have.',
