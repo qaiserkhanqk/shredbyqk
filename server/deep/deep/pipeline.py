@@ -92,8 +92,8 @@ def path_a(cams, *, height_m, mass_kg, preset, setup_dir, augmenter_dir, boards=
     cf2 = np.nan_to_num(G.shift_series(c2["ts"], c2["conf"], -lag, ts))
     kp1, cf1 = c1["kp"], c1["conf"]
     # 2. Calibrate.
-    K1 = G.intrinsics(c1["w"], c1["h"], focal_px=c1.get("focal_px"))
-    K2 = G.intrinsics(c2["w"], c2["h"], focal_px=c2.get("focal_px"))
+    K1 = np.asarray(c1["K"], float) if c1.get("K") is not None else G.intrinsics(c1["w"], c1["h"], focal_px=c1.get("focal_px"))
+    K2 = np.asarray(c2["K"], float) if c2.get("K") is not None else G.intrinsics(c2["w"], c2["h"], focal_px=c2.get("focal_px"))
     if boards and boards[0] is not None and boards[1] is not None:
         R, t = G.relative_from_boards(boards[0], boards[1])
         method, metric = "checkerboard", True
@@ -110,12 +110,17 @@ def path_a(cams, *, height_m, mass_kg, preset, setup_dir, augmenter_dir, boards=
     w = np.where(w >= 0.3, w, 0.0)
     X = G.triangulate(Ps, uv, w).reshape(T, J, 3)
     reproj = G.reprojection_error(cams_krt, X.reshape(-1, 3), uv, w)
+    study = _triangulate_study(c1, c2, lag, ts, Ps)  # SynthPose's anatomical markers, if this front-end gives them
     if not metric:
         f = G.metric_scale(X, height_m)
         X, t = X * f, t * f
+        study = None if study is None else study * f
     # 4. Smooth, level, augment, OpenSim.
     X, tracked = fill_and_smooth(ts, X, hz, CUTOFF.get(preset, 8.0))
     Xw, Rw, st = to_world(X, hz)
+    if study is not None:
+        study, _ = fill_and_smooth(ts, study, hz, CUTOFF.get(preset, 8.0))
+        study = (study - G.world_frame(X, st)[1]) @ Rw.T
     markers = {n: Xw[:, KPI[n]] for n in set(AUG_LOWER_IN + AUG_UPPER_IN + ["midHip"])}
     good = np.isfinite(np.stack(list(markers.values()))).all(axis=(0, 2))
     if good.sum() < hz:  # less than a second where every marker is known
@@ -125,16 +130,53 @@ def path_a(cams, *, height_m, mass_kg, preset, setup_dir, augmenter_dir, boards=
     ts_c, Xc = ts[sl], Xw[sl]
     markers = {k: np.nan_to_num(v[sl]) for k, v in markers.items()}
     aug = augment.augment(markers, height_m, mass_kg, augmenter_dir, predict=predict)
+    direct = 0
+    if study is not None:
+        aug, direct = use_direct_markers(aug, markers, study[sl], c1["studyNames"])
     st_c = G.standing_slice(Xc, 0.5, hz)
     mot = run_opensim(ts_c, aug, setup_dir=setup_dir, files=osim.AUGMENTED, height_m=height_m, mass_kg=mass_kg,
                       standing=st_c, work_dir=work_dir)
     S = series.from_mot(mot, ts_c, Xc)
     cam_angle = angle_between_cameras(R)
     q = {"calibration": method, "reprojectionPx": round(float(np.nanmean(reproj)), 1), "camerasAngleDeg": round(cam_angle),
-         "syncLagS": round(float(lag), 3), "syncScore": round(float(sync_score), 2), "tracked": round(tracked, 3), "hz": round(float(hz), 1)}
+         "syncLagS": round(float(lag), 3), "syncScore": round(float(sync_score), 2), "tracked": round(tracked, 3), "hz": round(float(hz), 1),
+         "frontend": c1.get("frontend", "hrnet"), "directMarkers": direct}
     sd = {k: fuse.sd_path_a(PLANE[k], reproj_px=q["reprojectionPx"], board=metric, cams_angle_deg=cam_angle,
                             tracked=tracked, preset=preset) for k in PLANE}
-    return {"S": S, "X": Xc, "ts": ts_c, "quality": q, "sd": sd}
+    return {"S": S, "X": Xc, "ts": ts_c, "quality": q, "sd": sd, "markers": aug}
+
+
+def _triangulate_study(c1, c2, lag, ts, Ps):
+    if "study" not in c1 or "study" not in c2:
+        return None
+    s1, w1 = np.asarray(c1["study"], float), np.asarray(c1["studyConf"], float)
+    s2 = G.shift_series(c2["ts"], np.asarray(c2["study"], float), -lag, ts)
+    w2 = np.nan_to_num(G.shift_series(c2["ts"], np.asarray(c2["studyConf"], float), -lag, ts))
+    T, M = s1.shape[:2]
+    uv = np.stack([s1.reshape(-1, 2), s2.reshape(-1, 2)])
+    w = np.stack([w1.reshape(-1), w2.reshape(-1)])
+    w = np.where(w >= 0.3, w, 0.0)
+    return G.triangulate(Ps, uv, w).reshape(T, M, 3)
+
+
+def use_direct_markers(aug, markers, study, names, min_seen=0.8):
+    """Put the triangulated anatomical markers in place of the augmenter's guesses for the same landmarks.
+    augment() lifts everything by one constant (floor offset); the same lift is applied here. A marker seen in fewer
+    than min_seen of the frames is left to the augmenter; single missing frames take the augmenter's value.
+    Returns (markers, how many were replaced)."""
+    out = dict(aug)
+    lift = np.nanmedian(aug["Neck"] - markers["Neck"], axis=0)
+    n = 0
+    for j, name in enumerate(names):
+        if name not in out:
+            continue
+        m = study[:, j] + lift
+        ok = np.isfinite(m).all(axis=1)
+        if ok.mean() < min_seen:
+            continue
+        out[name] = np.where(ok[:, None], m, out[name])
+        n += 1
+    return out, n
 
 
 # ---------- Path B: one phone ----------
@@ -180,7 +222,7 @@ def path_b(ts, K70, *, height_m, mass_kg, preset, setup_dir, work_dir=None):
     view = G.view_angle_deg(np.stack([np.zeros(3), np.zeros(3), Rw @ np.array([-1.0, 0, 0])]), np.array([1.0, 0, 0]))
     q = {"viewDeg": round(view), "tracked": round(tracked, 3), "hz": round(float(hz), 1)}
     sd = {k: fuse.sd_path_b(PLANE[k], view_deg=view, tracked=tracked, preset=preset) for k in PLANE}
-    return {"S": S, "X": Xc, "ts": ts_c, "quality": q, "sd": sd}
+    return {"S": S, "X": Xc, "ts": ts_c, "quality": q, "sd": sd, "markers": markers}
 
 
 # ---------- Both ----------

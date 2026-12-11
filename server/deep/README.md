@@ -75,6 +75,22 @@ Clips are trimmed to at most 20 s. Normal-speed clips over 25 MB are re-recorded
 slow-motion clips are never re-recorded (they'd lose frames). Uploads go in 4 MB pieces and pick up where they
 stopped after a dropped connection (tested against a fake server that drops every other piece).
 
+## Keypoint front-end bake-off (SynthPose, Sapiens2 vs HRNet)
+
+Optional front-ends for the two-phone path live in `deep/frontends.py`; the default stays HRNet. Switch the live
+server only after the bake-off backs it: `DEEP_KEYPOINTS=synthpose|sapiens2 modal deploy modal_app.py`.
+Licences: see LICENCES.md (SynthPose's training data is non-commercial; Sapiens2 has use limits).
+
+1. Pull only the needed trials out of OpenCap's zip (standard library, no unpacking of the whole 19 GB):
+   `python3 -I tools/opencap_extract.py ~/Downloads/LabValidation_withVideos.zip ~/shred-eval-data/opencap --cams 1,3 --per-activity 1`
+2. Upload them: `~/.local/bin/modal volume put shred-deep-bench ~/shred-eval-data/opencap /opencap`
+3. One trial first (prints its cost and the estimate): `~/.local/bin/modal run modal_app.py::bakeoff`
+4. The rest, refused if the estimate is over US$10: `~/.local/bin/modal run modal_app.py::bakeoff --no-first-only`
+   Results: `bench/bakeoff-summary.json` (committed) and `bench/bakeoff-results.json` (per-sample, not committed).
+   Write-up: `docs/pose-frontend-bakeoff.md`.
+
+GPU check without the dataset: `modal run modal_app.py::smoke_clip` then `modal run modal_app.py::smoke_frontends`.
+
 ## Cost per video
 
 **Measured** (Modal billing report, 11 Dec 2026): a one-phone job on a 4 s, 30 fps test clip (keypoints on a T4,

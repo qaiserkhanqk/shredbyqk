@@ -19,3 +19,11 @@ CameraHMR, GVHMR: non-commercial body model), MotionBERT (licence unclear).
 Bench data: OpenCap lab validation recordings (SimTK project 2385) are downloaded only into a Modal volume for the
 bench test, under the dataset's own licence (accepted on SimTK by the person downloading). They are never shipped
 with the app.
+
+## Optional keypoint front-ends (bake-off only; default stays HRNet)
+
+| Part | Used for | Licence | Notes |
+|---|---|---|---|
+| SynthPose weights (stanfordmimi/synthpose-vitpose-huge-hf, -base-hf) | 2D anatomical markers (two-phone path), option `synthpose` | Apache-2.0 on the model card | **Training data is the catch.** The OpenCapBench paper (arXiv 2406.09788) fine-tunes on BEDLAM (Max Planck licence: *non-commercial scientific research only*), Infinity VisionFit (Infinity AI's synthetic data, its own terms) and COCO, with labels made by projecting **SMPL** body-mesh vertices (SMPL: non-commercial without a Meshcapade licence). An Apache-2.0 tag on weights trained this way does not clearly clear those terms. **Bench use only until a lawyer says otherwise; do not ship it as the default.** |
+| Sapiens2 pose (facebook/sapiens2-pose-0.4b, -1b) | 308 2D keypoints with feet, option `sapiens2` | **Sapiens2 Licence** (Meta): royalty-free, commercial use allowed | Use limits (section 1.b.vi) bar use for surveillance, **biometric processing**, inferring health or other sensitive information "without rights and consents required by applicable laws", and the **unlicensed practice of a medical/health profession**. Shred's consent flow covers the consent part; the medical-practice clause matters if the rehab side becomes a regulated medical device. Not Sapiens v1 (CC BY-NC). |
+| Hugging Face transformers 5.27, accelerate | runs both | Apache-2.0 | |

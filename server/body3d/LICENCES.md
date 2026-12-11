@@ -40,3 +40,11 @@ check, not legal advice: have a lawyer read the SAM Licence and the CC BY-SA ter
 3. **Gated weights**: someone at Shred must accept the Hugging Face access terms with a real account. That
    acceptance is personal to that account, so use a company account.
 4. **Nothing above is "non-commercial only".** The only copyleft-style term is the CC BY-SA on the detector weights.
+
+## Keypoint front-end candidates (checked 11 December 2026; used only by server/deep's bake-off)
+
+| Part | Licence | Commercial use | Source |
+|---|---|---|---|
+| SynthPose weights `stanfordmimi/synthpose-vitpose-huge-hf` / `-base-hf` | Apache-2.0 (model card) | **Unclear: treat as no.** Trained on BEDLAM (non-commercial research licence), Infinity VisionFit (Infinity AI terms) and COCO, with labels from SMPL meshes (non-commercial) | https://huggingface.co/stanfordmimi/synthpose-vitpose-huge-hf; arXiv 2406.09788 §3; https://bedlam.is.tue.mpg.de/license.html |
+| Sapiens2 pose `facebook/sapiens2-pose-0.4b` / `-1b` | Sapiens2 Licence (Meta) | Allowed, with use limits: no surveillance, no biometric processing, no inferring health information without legally required consent, no unlicensed medical/health practice | https://github.com/facebookresearch/sapiens2/blob/main/LICENSE.md |
+| Sapiens v1 (any) | CC BY-NC 4.0 | **No.** Not used | https://github.com/facebookresearch/sapiens |

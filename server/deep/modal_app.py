@@ -101,6 +101,18 @@ sam_img = _src(
 )
 
 
+# Optional keypoint front-ends (deep/frontends.py) through Hugging Face transformers. Default stays HRNet.
+FRONTEND = os.environ.get("DEEP_KEYPOINTS", "hrnet")
+kp_img = _src(
+    modal.Image.debian_slim(python_version="3.11")
+    .apt_install("libgl1", "libglib2.0-0")
+    .pip_install("torch==2.6.0", "torchvision==0.21.0", index_url="https://download.pytorch.org/whl/cu124")
+    .pip_install("transformers==5.27.0", "accelerate==1.10.1", "safetensors", "pillow", "numpy<2.3",
+                 "opencv-python-headless==4.11.0.86", "scipy==1.15.3")
+    .env({"HF_HOME": "/weights/hf"})
+)
+
+
 def _job_set(jid, **kw):
     cur = jobs.get(jid) or {}
     cur.update(kw, updated=time.time())
@@ -126,6 +138,45 @@ class Pose:
         bench_vol.reload()
         out = self.m.video(video.read(path, preset, start_s, end_s))
         return {k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in out.items()}
+
+
+# ---------- GPU: optional keypoint front-ends (SynthPose, Sapiens2) ----------
+
+@app.cls(image=kp_img, gpu=None if _CPU_ONLY else "L4", volumes={"/data": data, "/weights": weights, "/bench": bench_vol},
+         secrets=hf, timeout=1800, scaledown_window=60)
+class Keypoints:
+    frontend: str = modal.parameter(default="synthpose")
+
+    @modal.enter()
+    def load(self):
+        import torch
+
+        from deep.frontends import Keypoints2D
+
+        self.m = Keypoints2D(self.frontend, device="cuda" if torch.cuda.is_available() else "cpu")
+        weights.commit()
+
+    @modal.method()
+    def run(self, path, preset, boxes, start_s=0.0, end_s=None):
+        """Keypoints inside the person boxes the default HRNet pass found for the same frames."""
+        from deep import video
+
+        data.reload()
+        bench_vol.reload()
+        out = self.m.video(video.read(path, preset, start_s, end_s), boxes)
+        return {k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in out.items()}
+
+
+def pose_with_frontend(frontend=None):
+    """pose_fn for analyse(): HRNet finds and tracks the athlete; another front-end, if chosen, redoes the keypoints."""
+    frontend = frontend or FRONTEND
+
+    def run(path, preset, start_s=0.0, end_s=None):
+        c = Pose().run.remote(path, preset, start_s, end_s)
+        if frontend == "hrnet":
+            return c
+        return Keypoints(frontend=frontend).run.remote(path, preset, c["boxes"], start_s, end_s)
+    return run
 
 
 # ---------- GPU: SAM 3D Body ----------
@@ -229,7 +280,7 @@ def process(job_id, req, owner):
     try:
         paths = [uploads.assemble("/data", i, owner) for i in ids]
         data.commit()
-        out = analyse(job_id, req, paths, lambda *a: Pose().run.remote(*a),
+        out = analyse(job_id, req, paths, pose_with_frontend(),
                       lambda *a: Body().run.remote(*a), hf_ok=bool(os.environ.get("HF_TOKEN")))
         _job_set(job_id, status="done", progress=1.0, step="Done", result=out)
     except Exception as ex:  # noqa: BLE001  (message only: never the video, never the request body)
@@ -555,6 +606,181 @@ def bench(subjects: str = "subject2,subject3", activities: str = "squat,DJ,STS",
     print(B.report_md(pooled, meta))
 
 
+# ---------- Keypoint front-end bake-off on the OpenCap lab recordings (docs/pose-frontend-bakeoff.md) ----------
+
+# Modal list prices used for the estimate (US$ per second; check `modal billing rates` if they change).
+RATE = {"T4": 0.59 / 3600, "L4": 0.80 / 3600, "cpu_core": 0.0473 / 3600, "gib": 0.008 / 3600}
+
+
+def _arrays(c):
+    import numpy as np
+
+    return {k: (np.asarray(v, float) if isinstance(v, list) and k not in ("studyNames",) else v) for k, v in c.items()}
+
+
+def _dataset_calibration(pair, base):
+    """The lab's own camera calibration for the two videos, if found and if the frames are the calibrated size."""
+    from deep import bakeoff as BO
+
+    files = [BO.find_camera_file(p) for p in pair]
+    if not all(files):
+        return None, "no camera file"
+    cs = [BO.load_camera(f) for f in files]
+    for c, po in zip(cs, base):
+        if c["size"] and (po["w"], po["h"]) != c["size"]:
+            if (po["h"], po["w"]) == c["size"]:
+                return None, "video rotated against its calibration"
+            c["K"] = c["K"].copy()
+            c["K"][:2] *= po["w"] / c["size"][0]
+    return cs, "dataset"
+
+
+@app.function(image=bench_img, cpu=2, memory=6144, timeout=3600, volumes={"/bench": bench_vol}, secrets=hf)
+def bakeoff_trial(trial, cams, frontends, one_phone=True):
+    """One trial: path A with each front-end (lab calibration when available), path B once (SAM 3D Body does not use a
+    2D front-end); each compared with the lab's mocap IK (+ knee frontal angle from the lab markers)."""
+    import time as _t
+
+    import numpy as np
+
+    from deep import bakeoff as BO, geometry as G, osim, pipeline
+
+    t_start = _t.time()
+    bench_vol.reload()
+    vids = {int(k): v for k, v in trial["videos"].items()}
+    pair = [vids[c] for c in cams if c in vids]
+    name = f"{trial['subject']}/{trial['trial']}"
+    if len(pair) < 2:
+        return {"trial": name, "skipped": "camera pair not in this trial"}
+    preset = next((p for a, p in ACTIVITY_PRESET.items() if a in trial["trial"].lower()), "other")
+    h, m = _session_body(trial["mot"])
+    ref = osim.read_mot(trial["mot"])
+    trc = BO.find_trc(trial["mot"])
+    ref_trc = BO.read_trc(trc) if trc else None
+    gpu = {"T4": 0.0, "L4": 0.0}
+    t0 = _t.time()
+    base = [_arrays(c) for c in Pose().run.map(pair, kwargs={"preset": preset})]
+    gpu["T4"] += 2 * (_t.time() - t0)
+    calib, cal_note = _dataset_calibration(pair, base)
+    out = {"trial": name, "preset": preset, "calibration": cal_note, "frames": int(len(base[0]["ts"])),
+           "hasLabMarkers": ref_trc is not None, "A": {}, "B": {}, "errors": {}}
+    for fe in frontends:
+        try:
+            if fe == "hrnet":
+                cams_fe = [dict(c) for c in base]
+            else:
+                t0 = _t.time()
+                kp = Keypoints(frontend=fe)
+                cams_fe = [_arrays(c) for c in kp.run.starmap([(p, preset, b["boxes"].tolist()) for p, b in zip(pair, base)])]
+                gpu["L4"] += 2 * (_t.time() - t0)
+            boards = None
+            if calib:
+                for c, k in zip(cams_fe, calib):
+                    c["K"] = k["K"]
+                boards = [(calib[0]["R"], calib[0]["t"]), (calib[1]["R"], calib[1]["t"])]
+            a = pipeline.path_a(cams_fe, height_m=h, mass_kg=m, preset=preset, setup_dir="/assets/opensim",
+                                augmenter_dir="/assets/augmenter", boards=boards)
+            c = BO.compare(ref, ref_trc, a["S"], a["markers"])
+            out["A"][fe] = {"lagS": c["lagS"], "fields": c["fields"], "quality": a["quality"],
+                            "diffs": {f: np.asarray(d).round(2).tolist() for f, d in c["diffs"].items()}}
+        except Exception as ex:  # noqa: BLE001
+            out["errors"][f"A/{fe}"] = str(ex)[:300]
+    if one_phone and os.environ.get("HF_TOKEN"):
+        try:
+            K = calib[0]["K"] if calib else G.intrinsics(base[0]["w"], base[0]["h"])
+            t0 = _t.time()
+            r = Body().run.remote(pair[0], preset, base[0]["boxes"].tolist(), np.asarray(K).tolist())
+            gpu["L4"] += _t.time() - t0
+            b = pipeline.path_b(r["ts"], np.asarray(r["k70"], float), height_m=h, mass_kg=m, preset=preset,
+                                setup_dir="/assets/opensim")
+            c = BO.compare(ref, ref_trc, b["S"], b["markers"])
+            out["B"]["sam3dbody"] = {"lagS": c["lagS"], "fields": c["fields"], "quality": b["quality"],
+                                     "diffs": {f: np.asarray(d).round(2).tolist() for f, d in c["diffs"].items()}}
+        except Exception as ex:  # noqa: BLE001
+            out["errors"]["B"] = str(ex)[:300]
+    cpu_s = _t.time() - t_start
+    out["gpuSeconds"] = {k: round(v) for k, v in gpu.items()}
+    out["costUsd"] = round(gpu["T4"] * RATE["T4"] + gpu["L4"] * RATE["L4"] + cpu_s * (2 * RATE["cpu_core"] + 6 * RATE["gib"]), 3)
+    return out
+
+
+@app.function(image=bench_img, cpu=1, memory=4096, timeout=900)
+def bakeoff_pool(done):
+    """Pooled RMSE and bias per configuration, the Markdown table and the mean RMSE (runs where numpy is)."""
+    from deep import bakeoff as BO
+
+    configs = {}
+    for r in done:
+        for fe, c in r.get("A", {}).items():
+            configs.setdefault(f"2-phone {fe}", []).append({"diffs": c["diffs"]})
+        for fe, c in r.get("B", {}).items():
+            configs.setdefault(f"1-phone {fe}", []).append({"diffs": c["diffs"]})
+    pooled = {k: BO.pool(v) for k, v in configs.items()}
+    return pooled, BO.table_md(pooled, list(pooled)), {k: BO.mean_rmse(v) for k, v in pooled.items()}
+
+
+@app.local_entrypoint()
+def bakeoff(subjects: str = "", activities: str = "squat,DJ,STS,walking", cams: str = "1,3",
+            frontends: str = "hrnet,synthpose,sapiens2", per_activity: int = 1, first_only: bool = True,
+            budget_usd: float = 10.0, one_phone: bool = True):
+    """Front-end bake-off. Data: OpenCap trials uploaded to the shred-deep-bench volume under /opencap.
+    Step 1 (default): one trial only, prints its cost and the estimate for the full run.
+    Step 2: --no-first-only runs the rest, refusing if the estimate is over --budget-usd.
+    Writes bench/bakeoff-results.json and prints the tables for docs/pose-frontend-bakeoff.md."""
+    import datetime
+    import json
+    import statistics
+
+    acts = [a for a in activities.split(",") if a]
+    subj = [s for s in subjects.split(",") if s]
+    pair = [int(c) for c in cams.split(",")]
+    fes = [f for f in frontends.split(",") if f]
+    trials = [t for t in bench_list.remote(acts) if not subj or t["subject"] in subj]
+    chosen, seen = [], {}
+    for t in trials:  # per_activity trials per subject and activity
+        a = next((x for x in acts if x.lower() in t["trial"].lower()), "?")
+        key = (t["subject"], a)
+        if seen.get(key, 0) < per_activity:
+            chosen.append(t)
+            seen[key] = seen.get(key, 0) + 1
+    print(f"{len(chosen)} trials chosen from {len(trials)} found")
+    if not chosen:
+        raise SystemExit("No trials found on the bench volume under /opencap.")
+    os.makedirs(os.path.join(HERE, "bench"), exist_ok=True)
+    path = os.path.join(HERE, "bench", "bakeoff-results.json")
+    done = json.load(open(path))["trials"] if os.path.exists(path) else []
+    have = {r["trial"] for r in done}
+    todo = [t for t in chosen if f"{t['subject']}/{t['trial']}" not in have]
+    if first_only:
+        todo = todo[:1]
+    elif done:
+        per = float(statistics.median([r.get("costUsd", 0) for r in done if "costUsd" in r] or [0.2]))
+        est = per * len(todo)
+        print(f"Estimate for {len(todo)} more trials: US${est:.2f} (US${per:.3f} per trial, from the trials already run)")
+        if est > budget_usd:
+            raise SystemExit(f"Over the US${budget_usd:.0f} budget: stopping. Cut subjects or front-ends.")
+    res = list(bakeoff_trial.map(todo, kwargs={"cams": pair, "frontends": fes, "one_phone": one_phone},
+                                 return_exceptions=True))
+    for t, r in zip(todo, res):
+        if isinstance(r, Exception):
+            done.append({"trial": f"{t['subject']}/{t['trial']}", "errors": {"run": str(r)[:300]}})
+        else:
+            done.append(r)
+    pooled, table, means = bakeoff_pool.remote(done)
+    cost = round(sum(r.get("costUsd", 0) for r in done), 2)
+    meta = {"date": datetime.date.today().isoformat(), "trials": len(done), "cameras": pair, "frontends": fes,
+            "estimatedCostUsd": cost,
+            "label": "public-dataset bench test (OpenCap lab recordings, marker-based reference) — not a validation"}
+    slim = [{k: v for k, v in r.items() if k not in ("A", "B")} |
+            {s: {fe: {kk: vv for kk, vv in c.items() if kk != "diffs"} for fe, c in r.get(s, {}).items()} for s in ("A", "B")}
+            for r in done]
+    json.dump({"meta": meta, "pooled": pooled, "trials": done}, open(path, "w"))
+    json.dump({"meta": meta, "pooled": pooled, "trials": slim}, open(os.path.join(HERE, "bench", "bakeoff-summary.json"), "w"), indent=1)
+    print(json.dumps(slim[-len(todo):], indent=1)[:6000])
+    print(table)
+    print(means, "cost so far US$", cost)
+
+
 # ---------- Smoke test: one real job on the GPUs with no personal data (an example image from the SAM 3D Body repo) ----------
 
 @app.function(image=sam_img, volumes={"/data": data}, timeout=300)
@@ -614,3 +840,88 @@ def smoke():
     """modal run modal_app.py::smoke  (uses the deployed GPU classes' images; costs a few cents)."""
     print(smoke_clip.remote())
     print(smoke_job.remote())
+
+
+@app.function(image=kp_img, volumes={"/data": data}, timeout=1800)
+def _smoke_frontends(frontends):
+    import time as _t
+
+    import numpy as np
+
+    base = Pose().run.remote("/data/smoke/clip.mp4", "other")
+    out = [("hrnet", {"frames": len(base["ts"]), "meanConf": round(float(np.mean(base["conf"])), 3)})]
+    for fe in frontends:
+        t0 = _t.time()
+        r = Keypoints(frontend=fe).run.remote("/data/smoke/clip.mp4", "other", base["boxes"])
+        kp, conf = np.asarray(r["kp"], float), np.asarray(r["conf"], float)
+        d = np.nanmean(np.linalg.norm(kp - np.asarray(base["kp"], float), axis=-1))
+        out.append((fe, {"seconds": round(_t.time() - t0, 1), "frames": len(r["ts"]), "meanConf": round(float(np.mean(conf)), 3),
+                         "pxFromHrnet": round(float(d), 1), "study": list(np.asarray(r.get("study", [])).shape)}))
+    return out
+
+
+@app.local_entrypoint()
+def smoke_frontends(frontends: str = "synthpose,sapiens2"):
+    """modal run modal_app.py::smoke_frontends — each optional front-end on the smoke clip (needs smoke_clip first)."""
+    for name, r in _smoke_frontends.remote(frontends.split(",")):
+        print(name, r)
+
+
+@app.function(image=kp_img, gpu="L4", volumes={"/data": data, "/weights": weights}, timeout=900)
+def _debug_synthpose():
+    """One smoke frame: HRNet vs SynthPose per keypoint, fp16 and fp32 (debug only)."""
+    import numpy as np
+    import torch
+
+    from deep import frontends as F, video
+    from deep.names import KP
+
+    base = Pose().run.remote("/data/smoke/clip.mp4", "other")
+    t, rgb = next(iter(video.read("/data/smoke/clip.mp4", "other")))
+    box = np.asarray(base["boxes"][0], float)
+    hr = np.asarray(base["kp"][0], float)
+    out = {"box": box.round(1).tolist(), "size": list(rgb.shape)}
+    for dt in ("fp16", "fp32"):
+        m = F.Keypoints2D("synthpose", device="cuda")
+        if dt == "fp32":
+            m.model = m.model.float(); m.dtype = torch.float32
+        k, s = m.image(rgb, box)
+        kk, _ = F.to_kp(k, s, m.index)
+        out[dt] = {n: [round(float(np.linalg.norm(kk[i] - hr[i])), 1), round(float(s[m.index[n]]) if n in m.index else 0, 2)]
+                   for i, n in enumerate(KP)}
+        out[dt + "_raw0_16"] = np.asarray(k[:17]).round(0).tolist()
+    out["hrnet"] = hr.round(0).tolist()
+    return out
+
+
+@app.local_entrypoint()
+def debug_synthpose():
+    import json
+
+    print(json.dumps(_debug_synthpose.remote()))
+
+
+@app.function(image=kp_img, gpu="L4", volumes={"/weights": weights}, timeout=900)
+def _check_frontends_on_fixture():
+    """SynthPose vs Sapiens2 on transformers' own pose test image (COCO val 4016) with its documented box."""
+    import numpy as np
+    from transformers.image_utils import load_image
+
+    from deep import frontends as F
+    from deep.names import KP
+
+    img = np.asarray(load_image("https://huggingface.co/datasets/hf-internal-testing/fixtures-coco/resolve/main/val2017/000000004016.png").convert("RGB"))
+    x, y, w, h = 270.8, 0.6, 294.1, 379.5
+    box = np.array([x, y, x + w, y + h])
+    res = {}
+    for fe in ("synthpose", "sapiens2"):
+        m = F.Keypoints2D(fe)
+        k, s = m.image(img, box)
+        res[fe] = F.to_kp(k, s, m.index)
+    d = {n: round(float(np.linalg.norm(res["synthpose"][0][i] - res["sapiens2"][0][i])), 1) for i, n in enumerate(KP)}
+    return {"pxBetween": d, "meanConf": {k: round(float(v[1].mean()), 2) for k, v in res.items()}, "boxH": h}
+
+
+@app.local_entrypoint()
+def check_frontends():
+    print(_check_frontends_on_fixture.remote())
