@@ -9,6 +9,8 @@ import { offerServer3D } from './server3d-ui.js';
 import { server3dReady } from './server3d.js';
 import * as fz from './fuse3d.js';
 import { pickTracker } from './arlive.js';
+import * as cal from './lab3d-calib.js';
+import { twoPhone, PAIR_PLACES, readPairClip, pairError, pairLags, pairTilts } from './lab-twophone.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -38,6 +40,7 @@ export function initLab(c) {
   };
   // The shared tracker table (js/tracker-table.js) decides; "Use standard tracking" in Settings turns Apple 3D off here too.
   b3.body3dAvailable().then(a => { apple = a; if (pickTracker({ screen: 'lab3d', support: { supported: a.available }, prefs: ctx.S?.prefs }).tracker === 'arkit') addRecordButton(); });
+  initPair();
   $('#labSquad').onchange = () => { const a = squad.find(x => x.id === $('#labSquad').value); if (a) { $('#labName').value = a.name; if (a.height_cm) $('#labHeight').value = a.height_cm; } };
 }
 
@@ -92,7 +95,7 @@ async function framesOf(file, lm, label, { hz = 30, maxSec = 20, idx = 1, of = 1
     v.pause();
     const full = Number.isFinite(v.duration) ? v.duration : maxSec;
     const dur = Math.min(full - 0.05, maxSec), out = [], t0 = performance.now();
-    let misses = 0, n = 0;
+    let misses = 0, n = 0, board = null, boardTries = 0;
     const total = Math.max(1, Math.floor(dur * hz));
     for (let t = 0; t < dur; t += 1 / hz, n++) {
       if (performance.now() - t0 > LAB_LIMITS.perVideoMs) throw new Error(`${who}: reading took longer than ${LAB_LIMITS.perVideoMs / 60000} minutes, so it was stopped. Use shorter clips (under 10 seconds), or tick "Faster analysis", and try again.`);
@@ -101,12 +104,28 @@ async function framesOf(file, lm, label, { hz = 30, maxSec = 20, idx = 1, of = 1
       misses = 0;
       const r = lm.detectForVideo(v, performance.now());
       if (r?.landmarks?.[0]) out.push({ t, lm: r.landmarks[0].map(p => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })) });
+      // The optional printed board: looked for in a few frames of the first 2 seconds.
+      if (!board && t < 2 && boardTries < 5 && n % Math.max(1, Math.round(hz / 2)) === 0) { boardTries++; board = boardIn(v); }
       status(`${who}: ${Math.min(100, Math.round((n + 1) / total * 100))}%`);
       if (n % 5 === 4) await new Promise(r2 => setTimeout(r2, 0)); // let the screen update
     }
     if (out.length < hz) throw new Error(`${label}: no athlete found. The whole body should be in view the whole time.`);
-    return { frames: out, w: v.videoWidth, h: v.videoHeight };
+    return { frames: out, w: v.videoWidth, h: v.videoHeight, board };
   } finally { release(); }
+}
+/** Look for the printed board in the frame on screen. Corners in video pixels, or null. */
+let boardCanvas;
+function boardIn(v) {
+  try {
+    const W = v.videoWidth, H = v.videoHeight; if (!W || !H) return null;
+    const k = Math.min(1, 960 / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k);
+    boardCanvas ||= document.createElement('canvas'); boardCanvas.width = w; boardCanvas.height = h;
+    const g = boardCanvas.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data, grey = new Uint8Array(w * h);
+    for (let i = 0; i < grey.length; i++) grey[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
+    const c = cal.detectBoard(grey, w, h);
+    return c ? { corners: c.map(p => ({ x: p.x / k, y: p.y / k })), w: W, h: H } : null;
+  } catch (e) { console.warn('board', e); return null; }
 }
 /** Seek and wait, at most ms. false when the browser never confirmed the seek. */
 function seekTo(v, t, ms) {
@@ -164,6 +183,46 @@ async function run() {
   $('#labGo').disabled = false;
 }
 
+/* ---------- Two paired phones (iPhone app) ---------- */
+function initPair() {
+  const opts = list => list.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('');
+  $('#labPairMe').innerHTML = opts(PAIR_PLACES.me); $('#labPairHelper').innerHTML = opts(PAIR_PLACES.helper);
+  if (!twoPhone()) {
+    $('#labPairPlaces').hidden = true; $('#labPairBtns').hidden = true;
+    $('#labPairNote').textContent = 'Two-phone recording (one button records both phones) works in the Shred iPhone app. Here, film with two cameras and load both videos below.';
+    return;
+  }
+  const busy = on => { $('#labPairHost').disabled = on; $('#labPairJoin').disabled = on; $('#labGo').disabled = on; };
+  const fail = e => { status(''); const m = pairError(e); if (m) ctx.toast(m); };
+  $('#labPairJoin').onclick = async () => {
+    busy(true);
+    try { await twoPhone().join(); ctx.toast('Video sent to the main phone. The report is on that phone.'); } catch (e) { fail(e); }
+    busy(false);
+  };
+  $('#labPairHost').onclick = async () => {
+    busy(true);
+    try { await runPair(); } catch (e) { console.error(e); fail(e); }
+    busy(false);
+  };
+}
+async function runPair() {
+  const P = twoPhone();
+  const r = await P.host({ myPos: $('#labPairMe').value, helperPos: $('#labPairHelper').value, maxSeconds: 20 });
+  const files = [];
+  try {
+    for (const [i, c] of [r.main, r.helper].entries()) files.push(await readPairClip(P, c.id, { onProgress: f => status(`Opening video ${i + 1} of 2: ${Math.round(f * 100)}%`) }));
+  } finally { for (const c of [r.main, r.helper]) { try { await P.discard({ id: c.id }); } catch {} } }
+  sideFile = files[0];
+  status('Loading the precise pose model…');
+  const lm = await getVideoLandmarker($('#labFast').checked ? 'full' : 'heavy');
+  const views = [];
+  for (const [i, c] of [r.main, r.helper].entries()) views.push({ pos: c.pos, ...(await framesOf(files[i], lm, NAMES[c.pos] || 'Video', { idx: i + 1, of: 2 })) });
+  const sync = pairLags(r);
+  let claps = null;
+  if (!sync) { status('Lining the 2 videos up…'); claps = []; for (const f of files) claps.push(await clapOf(f)); }
+  await show(views, { claps, lags: sync?.lags || null, syncText: sync?.text || '', tilts: pairTilts(r), note: 'Recorded on two paired phones. ' });
+}
+
 /* ---------- Apple 3D pose (one camera) ---------- */
 /** Analyse a clip already on the native side. Returns false when Apple's pose couldn't follow the body. */
 async function runApple(id, { recorded = false } = {}) {
@@ -207,13 +266,27 @@ async function showApple(out, heightM) {
   return present(out.rec, rep, meta, `${out.rec.info.duration.toFixed(1)} s analysed at ${out.rec.info.hz} frames a second. ${b3.engineLine(out)}`, out.angles, inst);
 }
 
-/** Sync, reconstruct, report and draw. views: [{ pos, frames, w, h }] (first = side camera). */
-async function show(views, { claps = null, note = '' } = {}) {
+/**
+ * Sync, reconstruct, report and draw. views: [{ pos, frames, w, h, board? }] (first = side camera).
+ * opts.lags + opts.syncText: the videos are already lined up (two paired phones' clocks). opts.tilts: each phone's
+ * gravity tilt ({ tiltDeg, rollDeg } or null).
+ */
+async function show(views, { claps = null, note = '', lags = null, syncText = '', tilts = [] } = {}) {
   const S = ctx.S, preset = $('#labPreset').value, heightM = (parseFloat($('#labHeight').value) || S.profile?.heightCm || 175) / 100;
-  const sy = lab.syncAll(views, { claps: claps && claps.every(c => c != null) ? claps : null });
-  const lagTxt = sy.lags.slice(1).map((l, i) => `${NAMES[views[i + 1].pos].replace(' video', '')} ${l >= 0 ? '+' : ''}${l.toFixed(2)} s`).join(', ');
-  const how = sy.how === 'clap' ? `Synced by the clap (${lagTxt})` : `Synced by the movement (${lagTxt}; match ${Math.round(sy.r * 100)}%)${sy.r < 0.8 ? '. Weak match: clap at the start next time.' : ''}`;
-  const rec = lab.reconstructMulti(views.map((v, i) => ({ ...v, lag: sy.lags[i] })), { heightM });
+  let how;
+  if (lags) how = syncText || 'Synced by the phones\' clocks';
+  else {
+    const sy = lab.syncAll(views, { claps: claps && claps.every(c => c != null) ? claps : null });
+    lags = sy.lags;
+    const lagTxt = sy.lags.slice(1).map((l, i) => `${NAMES[views[i + 1].pos].replace(' video', '')} ${l >= 0 ? '+' : ''}${l.toFixed(2)} s`).join(', ');
+    how = sy.how === 'clap' ? `Synced by the clap (${lagTxt})` : `Synced by the movement (${lagTxt}; match ${Math.round(sy.r * 100)}%)${sy.r < 0.8 ? '. Weak match: clap at the start next time.' : ''}`;
+  }
+  // Camera set-up measured from the still pose (or the printed board); the old assumed-90° method when that fails.
+  const lagged = views.map((v, i) => ({ ...v, lag: lags[i] }));
+  const boards = views.map(v => v.board || null);
+  let rec;
+  try { rec = cal.reconstructCalibrated(lagged, { heightM, tilts, boards }); } catch (e) { console.warn('calibration', e); rec = lab.reconstructMulti(lagged, { heightM }); }
+  how += `. ${cal.calibLine(rec.info.calib) || 'Camera set-up: assumed 90° apart and level (not measured).'}`;
   const rep = lab.report(rec, { preset, bowlArm: $('#labArm').value });
   const athleteId = $('#labSquad').value || null;
   const meta = { athlete: $('#labName').value.trim() || 'Athlete', preset, heightCm: Math.round(heightM * 100), cameras: views.length, athleteId, engine: b3.ENGINE.camera2d };

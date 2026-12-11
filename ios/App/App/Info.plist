@@ -42,6 +42,13 @@
 	<string>Shred reads your steps, sleep, resting heart rate, heart rate variability, breathing rate, wrist temperature at night, body weight from a smart scale, and heart rate and active calories during workouts. Shred reads your wrist temperature to spot signs you may be getting ill and adjust your training, and, if you track your cycle, to help confirm ovulation. If you turn on cycle tracking, it also reads basal body temperature and the ovulation, progesterone and pregnancy test results you logged in Health; a pregnancy test result is used only to pause cycle-phase advice. It uses these to adjust your training and food and to estimate the calories of each workout. Each one is read only after you turn it on in the app. Sleep, heart, breathing and temperature data stay on your iPhone; daily step totals are shared only with a coach you choose to join.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>If you turn these on in the app, Shred saves to Apple Health: each workout you finish (as Strength Training, with its estimated calories), the weight you type in, and the calories, protein, carbs and fat of each meal you log. Changing or deleting a meal in Shred changes or deletes it in Apple Health too.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>The 3D Lab connects two iPhones directly (Wi-Fi and Bluetooth between the phones, no internet) so one record button starts both and the second phone's video goes straight to the first. The video never leaves the two phones.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_shred-lab._tcp</string>
+		<string>_shred-lab._udp</string>
+	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Shred uses the microphone when you talk to Muhammad or log food by voice.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

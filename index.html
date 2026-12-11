@@ -381,13 +381,20 @@
     <details class="card" open><summary><b>How to film (2 minutes)</b></summary>
       <ol class="small lab-steps">
         <li>Two cameras: two phones, or a phone and a DJI. Both on tripods at hip height, 3–5 m from the athlete, at 60 fps or more if they can.</li>
-        <li>One camera side-on and one in front (or behind), about 90° apart. With four: add the other side and the back, so every limb has a camera that sees it.</li>
-        <li>Press record on every camera, then <b>clap once</b> where all can hear it. That lines the videos up.</li>
+        <li>One camera side-on and one behind (or in front). Anywhere from 30° to 90° apart works: Shred measures the angle. With four: add the other side and the back, so every limb has a camera that sees it.</li>
+        <li>Press record on every camera. The athlete then <b>stands still for 2 seconds, arms slightly out</b>: Shred uses this to work out where the cameras are. Then <b>clap once</b> where all can hear it, to line the videos up (not needed with the Two phones button below).</li>
         <li>The athlete does the movement: 3–5 squats, landings, deliveries or kicks, whole body in view the whole time.</li>
         <li>Load the videos below. They are analysed on this device and never uploaded. Only the results are saved to the athlete.</li>
       </ol>
+      <p class="muted small" style="margin:0">Optional: a printed board in view of both cameras at the start measures the set-up more precisely. <a href="print/lab-board.pdf" target="_blank" rel="noopener" id="labBoardLink">Print board (A4)</a>, at 100% size, flat on card.</p>
       <p class="muted small" style="margin:0">Four separate videos from four angles at different times are four flat views, not 3D. 3D needs the same moment from two cameras.</p>
     </details>
+    <div class="card stack" id="labPair">
+      <span class="eyebrow">Two phones</span>
+      <p class="small" id="labPairNote" style="margin:0">Pair two iPhones and record both with one button. The second phone sends its video straight to this one: no internet, no server, and the video never leaves the two phones.</p>
+      <div class="grid2" id="labPairPlaces"><label class="field">This phone<select id="labPairMe"></select></label><label class="field">Second phone<select id="labPairHelper"></select></label></div>
+      <div class="btn-row" id="labPairBtns"><button type="button" class="ghost" id="labPairJoin">Join as the second phone</button><button type="button" class="cta" id="labPairHost">Start on this phone</button></div>
+    </div>
     <div class="card stack">
       <div class="grid2"><label class="field">Athlete<input id="labName" autocomplete="off"></label><label class="field">Height (cm)<input id="labHeight" type="number" inputmode="numeric" min="100" max="230"></label></div>
       <div class="grid2"><label class="field">Movement<select id="labPreset"></select></label><label class="field" id="labArmWrap" hidden>Bowling arm<select id="labArm"><option value="R">Right</option><option value="L">Left</option></select></label></div>
