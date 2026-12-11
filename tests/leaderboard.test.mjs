@@ -114,7 +114,7 @@ check('hasn\'t trained for 3+ days: longest away first, never-trained included',
 check('hasn\'t opened for 1 month+', audienceOf(clients, 'noopen', { lastOpen, away: 30, now: NOW }).map(c => c.id).join() === 'c,b');
 check('hasn\'t opened for 3 months+', audienceOf(clients, 'noopen', { lastOpen, away: 90, now: NOW }).map(c => c.id).join() === 'c');
 check('away text: days, weeks, months, never', [awayText(4), awayText(21), awayText(95), awayText(Infinity)].join() === '4 days,3 weeks,3 months,never');
-check('templates: the Dr. Doom one is there, with their name filled in', /Dr\. Doom aa gaya lekin aap gym nahi aaye, Ali\?/.test(fill(BROADCAST_TEMPLATES[0].body, 'Ali Khan')));
+check('templates: the Dr. Doom one is there, with their name filled in', /Dr\. Doom aa gaya, lekin gym abhi tak aap ka intezar kar raha hai, Ali!/.test(fill(BROADCAST_TEMPLATES[0].body, 'Ali Khan')));
 
 if (fail) { console.log(`\n${fail} failed`); process.exit(1); }
 console.log('\nleaderboard, mind, lapse and broadcast: all passed');

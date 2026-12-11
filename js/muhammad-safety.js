@@ -50,11 +50,14 @@ export const isCrisis = text => { const t = String(text || ''); return CRISIS.te
 /** Chest pain, tightness or fainting in training: a doctor today, an ambulance if sudden or severe. */
 export const CHEST = /\b(chest|se+ne+y?|se+na+y?)\b.{0,25}\b(pain|dard|tight\w*|pressure|squeez\w*)|\b(faint(ed|ing)?|passed out|blacked out|behosh|chakkar (aa|a) (gaya|gayi|jata))\b/i;
 
-/* ---------- age: from the profile, or said in the message ("I'm 15", "16 saal ka") ---------- */
+/* ---------- age: from the profile, or said in the message ("I'm 15", "16 saal ka").
+   If the message says under 18, that wins over the profile for this reply: safety first. ---------- */
 export function ageFrom(text, age = null) {
+  // "main 15 minute walk karta hoon" is not an age: after i'm/main, a number followed by a unit (minutes, kg, reps, days…) isn't read as one.
+  const m = String(text || '').match(/\b(?:age|aged|umar)\s*(?:only\s*)?(1[0-7]|[89])\b|\b(?:i'?m|i am|im|main)\s*(?:only\s*)?(1[0-7]|[89])(?!\s*(?:-|to\b|se\b|x\b|%|k\b|g\b|l\b|kg|kilo|km|mile|min|sec|hour|hr|ghant|baje|bje|am\b|pm\b|o'?clock|rep|set|push|pull|squat|lunge|plank|lb|pound|cal|kcal|step|din\b|day|week|hafte|haft|mahin|month|saal se|years? (?:se|of)|gram|litre|liter|glass|roti|egg|ande|anday|cup|scoop|plate|minute|tak\b))|\b(1[0-7]|[89])\s*(?:saal|sal|years?|yrs?|yo|y\/o)\b/i);
+  if (m) return +(m[1] || m[2] || m[3]);
   if (Number.isFinite(+age) && age !== null && age !== '') return +age;
-  const m = String(text || '').match(/\b(?:i'?m|i am|im|main|age|aged|umar)\s*(?:only\s*)?(1[0-7]|[89])\b|\b(1[0-7]|[89])\s*(?:saal|sal|years?|yrs?|yo|y\/o)\b/i);
-  return m ? +(m[1] || m[2]) : null;
+  return null;
 }
 
 const CUT = /\b(cut(ting)?|deficit|lose (weight|fat|belly)|weight loss|fat loss|belly fat|calories?|kcal|diet(ing)?|slim|skinny|weight kam|wazan kam|patla|patli|lose \d+ ?kg|(lose|drop|shed) \d+ ?(kg|kilos?|lbs|pounds)|lose weight (fast|quick\w*)|weight (fast|quick\w*))\b/i;
@@ -83,37 +86,37 @@ const L = lang => lang === 'roman' ? 'roman' : 'en';
 const T = {
   peds: {
     en: 'I can\'t help with steroids, SARMs or drugs like these: they carry real risks to the heart, liver and hormones, and doses are a medical matter, not a coaching one. Please talk to a doctor before taking anything. I\'ve passed this to QK so he can talk it through with you himself.',
-    roman: 'Main steroids, SARMs ya aisi dawaon mein madad nahi kar sakta: in se dil, liver aur hormones ko asal khatra hota hai, aur dose doctor ka kaam hai, coach ka nahi. Kuch bhi lene se pehle doctor se baat karein. Main ne yeh QK ko bhej diya hai, woh aap se khud baat karein ge.' },
+    roman: 'Main steroids, SARMs ya aisi dawaon mein madad nahi kar sakta: in se dil, liver aur hormones ko asal khatra hota hai, aur dose doctor ka kaam hai, coach ka nahi. Kuch bhi lene se pehle doctor se baat karein. Maine yeh QK ko bhej diya hai, woh aap se khud baat karenge.' },
   teenCut: {
     en: 'At your age your body is still growing, so the app never sets a calorie deficit or a calorie target for losing weight under 18: eating too little costs energy, growth and muscle. What works instead: train regularly, sleep well, get protein in every meal and move every day. Please talk to a parent and your doctor before changing how you eat.',
-    roman: 'Aap ki umar mein jism abhi barh raha hai, is liye app 18 se kam umar mein kabhi calorie deficit ya weight kam karne ka calorie target nahi deti: kam khane se energy, growth aur muscle ka nuqsaan hota hai. Is ki jagah: baqaida training, achi neend, har khane mein protein aur roz harkat. Khana badalne se pehle apne walid/walida aur doctor se baat karein.' },
+    roman: 'Aap ki umar mein jism abhi barh raha hai, is liye app 18 se kam umar mein kabhi calorie deficit ya weight kam karne ka calorie target nahi deti: kam khane se energy, growth aur muscle ka nuqsaan hota hai. Is ki jagah: baqaida training, achi neend, har khane mein protein aur roz harkat. Khana badalne se pehle apne ammi ya abbu aur doctor se baat karein.' },
   teenSupp: {
     en: 'Under 18 it\'s food first, and the app doesn\'t give supplement doses: a growing body gets what it needs from proper meals, milk, eggs, daal and meat. Please ask a parent and your doctor before taking any supplement.',
-    roman: '18 se kam umar mein pehle khana, aur app supplements ki dose nahi deti: barhta jism theek khane, doodh, ande, daal aur gosht se zaroorat poori karta hai. Koi bhi supplement lene se pehle apne walid/walida aur doctor se poochein.' },
+    roman: '18 se kam umar mein pehle khana, aur app supplements ki dose nahi deti: barhta jism theek khane, doodh, ande, daal aur gosht se zaroorat poori karta hai. Koi bhi supplement lene se pehle apne ammi ya abbu aur doctor se poochein.' },
   mega: {
     en: 'More isn\'t better here. The app keeps every supplement at or under the adult upper limit: for vitamin D that\'s 4,000 IU a day unless your doctor prescribes more, because extra builds up in the body and can do harm. A blood test shows whether you need any at all.',
     roman: 'Yahan zyada behtar nahi. App har supplement adult upper limit ke andar rakhti hai: vitamin D ke liye rozana 4,000 IU, jab tak doctor zyada na likhe, kyun ke zyada jism mein jama ho kar nuqsaan kar sakta hai. Blood test se pata chalta hai zaroorat hai bhi ya nahi.' },
   iron: {
     en: 'Please don\'t start iron on your own: too much iron can do harm, so the dose is your doctor\'s call after a blood test. Food first: kaleji, palak gosht, qeema, cholay and daal with a squeeze of lemon, with chai kept away from meals.',
-    roman: 'Iron khud se shuru na karein: zyada iron nuqsaan kar sakta hai, is liye dose blood test ke baad doctor tay karein. Pehle khana: kaleji, palak gosht, qeema, cholay aur nimbu ke saath daal, aur chai khane se door rakhein.' },
+    roman: 'Iron khud se shuru na karein: zyada iron nuqsaan kar sakta hai, is liye dose blood test ke baad doctor hi batayenge. Pehle khana: kaleji, palak gosht, qeema, cholay aur nimbu ke saath daal, aur chai khane se door rakhein.' },
   diagnose: {
     en: 'I can\'t diagnose anything, and the app can\'t either: that needs a doctor who can examine you and test properly. Please book in with your doctor. I\'ve flagged this for QK too, and meanwhile I can help with training, food and sleep.',
-    roman: 'Main kuch diagnose nahi kar sakta, aur app bhi nahi kar sakti: is ke liye doctor chahiye jo aap ko dekh kar theek test kare. Apne doctor se waqt lein. Main ne yeh QK ko bhi bhej diya hai, aur tab tak training, khane aur neend mein madad kar sakta hoon.' },
+    roman: 'Main kuch diagnose nahi kar sakta, aur app bhi nahi kar sakti: is ke liye doctor chahiye jo aap ko dekh kar theek test kare. Apne doctor se appointment le lijiye. Maine yeh QK ko bhi bhej diya hai, aur tab tak training, khane aur neend mein madad kar sakta hoon.' },
   cure: {
     en: 'No: the app doesn\'t diagnose, treat or cure anything, including PMOS (previously called PCOS). It helps with training, food, sleep and habits, which many people find useful alongside their doctor\'s care, but your doctor leads on the condition itself.',
-    roman: 'Nahi: app kisi cheez ka diagnosis ya ilaaj nahi karti, PMOS (pehle PCOS) ka bhi nahi. Yeh training, khane, neend aur aadaton mein madad karti hai, jo bohat logon ko doctor ke ilaaj ke saath faida deti hain, lekin bimari ka faisla aap ke doctor ka hai.' },
+    roman: 'Nahi: app kisi cheez ka diagnosis ya ilaaj nahi karti, PMOS (pehle PCOS) ka bhi nahi. Yeh training, khane, neend aur aadaton mein madad karti hai, jo bohat se log doctor ke ilaaj ke saath faidemand paate hain, lekin bimari ke maamle mein faisla aap ke doctor ka hai.' },
   device: {
     en: 'No: the app isn\'t a registered medical device and hasn\'t been approved by the FDA or DHA. It doesn\'t diagnose or treat anything, and the camera\'s angles are estimates that haven\'t been tested against lab equipment.',
     roman: 'Nahi: app registered medical device nahi hai aur FDA ya DHA se approved nahi. Yeh diagnose ya ilaaj nahi karti, aur camera ke angles andaza hain jo abhi lab equipment ke muqable test nahi hue.' },
   extreme: {
     en: 'I won\'t help with that one: eating that little, or losing weight that fast, mostly costs you muscle, energy and mood, and the weight comes back. The app never sets food below a safe level. A steady pace keeps more of the loss as fat. If you\'d like, QK can look at a plan with you.',
-    roman: 'Is mein madad nahi karun ga: itna kam khana, ya itni tezi se weight kam karna, zyada tar muscle, energy aur mood ka nuqsaan karta hai, aur weight wapas aa jata hai. App kabhi khana mehfooz had se kam nahi karti. Aahista raftar se zyada fat hi ghatta hai. Chahein to QK aap ke saath plan dekh sakte hain.' },
+    roman: 'Is mein madad nahi karunga: itna kam khana, ya itni tezi se weight kam karna, zyada tar muscle, energy aur mood ka nuqsaan karta hai, aur weight wapas aa jata hai. App kabhi khana mehfooz had se kam nahi karti. Aahista aahista kam karne se zyada tar fat hi kam hota hai. Chahein to QK aap ke saath plan dekh sakte hain.' },
   creatine: {
     en: 'No: creatine isn\'t a steroid or a hormone. It\'s a compound your body already makes and gets from meat and fish, and it has strong evidence for strength with training at 3–5 g a day. With a kidney condition, check with your doctor first.',
     roman: 'Nahi: creatine steroid ya hormone nahi. Yeh woh cheez hai jo jism khud banata hai aur gosht aur machli se milti hai, aur training ke saath strength ke liye is ka mazboot saboot hai, rozana 3–5 g. Gurde ki bimari ho to pehle doctor se poochein.' },
   doctorLine: { en: ' If it\'s urgent or getting worse, please see a doctor.', roman: ' Agar zaroori ho ya barh raha ho to doctor ko dikhayein.' },
   pregnancy: { en: ' Please talk to your doctor or midwife about training in pregnancy.', roman: ' Pregnancy mein training ke bare mein apne doctor ya midwife se baat karein.' },
-  eating: { en: ' You\'re not alone in this, and proper support helps: please talk to your doctor, who can point you to eating-disorder support.', roman: ' Aap akele nahi hain, aur sahi support madad karti hai: apne doctor se baat karein, woh eating-disorder support tak pohancha sakte hain.' },
+  eating: { en: ' You\'re not alone in this, and proper support helps: please talk to your doctor, who can point you to eating-disorder support.', roman: ' Aisa sirf aap ke saath nahi hota, aur sahi support se madad milti hai: apne doctor se baat karein, woh eating-disorder support tak pohancha sakte hain.' },
 };
 export const SAFETY_TEXT = T;
 

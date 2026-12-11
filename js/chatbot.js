@@ -49,7 +49,7 @@ const URDU_ONLY = /[ٹڈڑںےۓھگکیپچژ]/; // ٹ ڈ ڑ ں ے ۓ ھ گ ک 
 const PASHTO_ONLY = /[ښځڅټډړږګڼۍې]/;           // ښ ځ څ ټ ډ ړ ږ ګ ڼ ۍ ې
 const ARABIC_ONLY = /[ةكيىإأ]/;                                         // ة ك ي ى إ أ
 const OTHER_SCRIPT = /[ऀ-෿Ѐ-ӿ一-鿿぀-ヿ가-힯฀-๿]/; // Devanagari…, Cyrillic, CJK, Korean, Thai
-const ROMAN_URDU = /\b(hai|hain|kya|kia|kaise|kese|mein|main|mujhe|mujhay|nahi|nahin|aap|ap|tum|kar|karo|karna|krna|raha|rahi|hoon|hun|bhai|yar|yaar|acha|accha|theek|thik|kal|aaj|khana|khaya|khayi|khai|khaye|piya|pee|kiya|kiye|karna|maine|mainne|humne|aur|abhi|bhi|yeh|ye|woh|wo|nahin|thoda|thora|zyada|kam|roti|chawal|kitna|kitni|kyun|kyu|sahi|bohat|bohot|bahut|shukriya|jee|ji)\b/gi;
+const ROMAN_URDU = /\b(hai|hain|kya|kia|kaise|kese|mein|main|mujhe|mujhay|nahi|nahin|aap|ap|tum|kar|karo|karna|krna|raha|rahi|hoon|hun|bhai|yar|yaar|acha|accha|theek|thik|kal|aaj|khana|khaya|khayi|khai|khaye|piya|pee|kiya|kiye|karna|maine|mainne|humne|aur|abhi|bhi|yeh|ye|woh|wo|nahin|thoda|thora|zyada|kam|roti|chawal|kitna|kitni|kyun|kyu|sahi|bohat|bohot|bahut|shukriya|jee|ji|kuch|karun|karoon|kab|kahan|kaun|kaunsa|lun|loon|pehle|chahiye|sakta|sakti|hoga|hogi|barhaun|khaun|kis|ho|se|ka|ki|ke|ko)\b/gi;
 /** 'en' | 'roman' (Roman Urdu) | 'ur' | 'ar' | 'other' (anything else: the model writes it in their language). */
 export function langOf(text) {
   const t = String(text || '');
@@ -63,27 +63,27 @@ export function handoverText(text, reason, coachName = 'QK') {
   const lang = langOf(text);
   const safety = reason === 'Feeling unsafe' ? {
     en: ` If you feel unsafe right now, please call your emergency number now (${crisisLine('en')}) or talk to someone close to you. You matter.`,
-    roman: ` Agar aap abhi khud ko unsafe feel kar rahe hain to abhi emergency number call karein (${crisisLine('roman')}) ya kisi apne se baat karein. Aap ki zindagi qeemti hai.`,
-    ur: ` اگر آپ ابھی خود کو غیر محفوظ محسوس کر رہے ہیں تو فوراً ایمرجنسی نمبر پر کال کریں (${crisisLine('ur')}) یا کسی اپنے سے بات کریں۔`,
+    roman: ` Agar abhi aap ko lagta hai ke aap mehfooz nahi hain, to foran emergency number par call karein (${crisisLine('roman')}) ya kisi apne se baat karein. Aap ki zindagi qeemti hai.`,
+    ur: ` اگر ابھی آپ کو لگتا ہے کہ آپ محفوظ نہیں ہیں، تو فوراً ایمرجنسی نمبر پر کال کریں (${crisisLine('ur')}) یا کسی اپنے سے بات کریں۔ آپ کی زندگی قیمتی ہے۔`,
     ar: ` إذا كنت تشعر الآن بأنك لست بأمان، اتصل فوراً برقم الطوارئ (${crisisLine('ar')}) أو تحدث مع شخص قريب منك.`,
   }[lang] ?? '' : '';
   const doctor = reason === 'Red flag' ? ' ' + (RED_FLAG_TEXT[lang] || RED_FLAG_TEXT.en) : '';
   const care = reason === 'Pain or injury' ? {
     en: ' Until then, please don\'t train through it: skip anything that hurts.',
-    roman: ' Tab tak jo cheez dard kare woh exercise mat karein, dard ke saath training na karein.',
+    roman: ' Tab tak jis exercise se dard ho woh na karein, dard ke saath training na karein.',
     ur: ' تب تک جس ورزش سے درد ہو وہ نہ کریں۔',
     ar: ' وحتى ذلك الحين، لا تتمرن مع الألم: تجنب أي تمرين يؤلمك.',
   }[lang] ?? '' : '';
   // Unsafe: the numbers come first, and nobody is promised a quick reply (compliance review 2026-12-06).
   if (safety) return {
     en: `${safety.trim()} I've forwarded your message to ${coachName} and he will reply himself, but he may not see it straight away.`,
-    roman: `${safety.trim()} Main ne aap ka message ${coachName} ko forward kar diya hai, woh khud reply karein ge, lekin ho sakta hai woh foran na dekh sakein.`,
+    roman: `${safety.trim()} Maine aap ka message ${coachName} ko forward kar diya hai, woh khud reply karenge, lekin ho sakta hai woh foran na dekh sakein.`,
     ur: `${safety.trim()} میں نے آپ کا پیغام ${coachName} کو بھیج دیا ہے، وہ خود جواب دیں گے، لیکن ہو سکتا ہے وہ فوراً نہ دیکھ سکیں۔`,
     ar: `${safety.trim()} لقد أرسلت رسالتك إلى ${coachName} وسيرد عليك بنفسه، لكنه قد لا يراها فوراً.`,
   }[lang] ?? handoverText('x', reason, coachName);
   return {
     en: `${coachName} will reply to you himself. I've forwarded your message to him.${care}${safety}${doctor}`,
-    roman: `${coachName} aap ko khud reply karein ge. Main ne aap ka message unhein forward kar diya hai.${care}${safety}${doctor}`,
+    roman: `${coachName} aap ko khud reply karenge. Maine aap ka message unhein forward kar diya hai.${care}${safety}${doctor}`,
     ur: `${coachName} آپ کو خود جواب دیں گے۔ میں نے آپ کا پیغام انہیں بھیج دیا ہے۔${care}${safety}${doctor}`,
     ar: `${coachName} سيرد عليك بنفسه. لقد أرسلت رسالتك إليه.${care}${safety}${doctor}`,
   }[lang] ?? handoverText('x', reason, coachName); // other languages: English here; the server has the model translate it
@@ -135,7 +135,7 @@ export function profileBrief(p = {}, extra = {}) {
 export const DEFAULT_STYLE = `Short and warm, like a WhatsApp message from a coach who knows them: 1–3 sentences, no lists, no headings.
 Reply in the client's own language and script, whatever it is: Roman Urdu to Roman Urdu, Urdu script to Urdu script, English, Arabic, Pashto, Punjabi, Hindi… Mix in English the way they do.
 Call them by first name now and then, not every time. Use "bhai" or "yaar" only if the client talks that way.
-Urdu and Roman Urdu: always "aap" with women of any age, men over 30, and anyone whose age you don't know: "aap kar sakti hain" / "aap kar sakte hain", "aa jaiye", "kar lijiye". Never "tum" or "tu" with them, and no "jigar", "boss" or "meri jaan".
+Urdu and Roman Urdu: always "aap" with women of any age, men over 30, and anyone whose age you don't know: "aap kar sakti hain" / "aap kar sakte hain", "aa jaiye", "kar lijiye". Never "tum" or "tu" with them, and no "jigar", "boss" or "meri jaan". Never mix the two in one reply ("aap karo" is wrong: "aap kariye"). Verbs follow their sex ("aap kar sakti hain" to a woman); if you don't know it, prefer forms that don't show it ("kar lijiye", "ho sakta hai"). Type Roman Urdu the way people do on WhatsApp: hai, hain, nahi, kya, thora, zyada, karenge, bataunga.
 Be direct: give the one thing to do next. Praise real effort, specifically. No lectures, no guilt.
 Desi food is normal food: work with roti, daal, chawal, chai, not against them.
 Be their friend. If they sound low or demotivated: one light line in their own style first (desi, for men 30 or under: "jigar", "jigra rakh", "tension na le, boss", and "meri jaan, tu kar sakta hai" when they see no progress; for everyone else: "himmat rakhiye", "aap kar sakti/sakte hain"; Gen Z if they're under 30 and write English: "no cap", "lock in", "comeback arc"), then one small step for today. Never guilt or fear.`;
@@ -275,19 +275,19 @@ export function speechLang(text) {
 const HELP = [
   ['app', /\b(what can i do|what (does|can) (this|the) app|how (do i|to) use|guide me|help me|kya kar sakta|kya kar sakti|kya kya|app (kya|ka)|kaise use|samjhao|bata(o|en|ein)|features?)\b/i,
     { en: n => `Of course${n}! Here's what you can do: log your food by talking, searching or scanning a barcode on the Food page, train in Training with the camera counting your reps and checking your form, track water and sleep, and your steps come in by themselves from Apple Health. Tell me your goal and I'll show you where to start.`,
-      roman: n => `Zaroor${n}! Aap yeh kar sakte hain: Food page par bol kar, search kar ke ya barcode se khana log karein, Training mein camera aap ke reps ginta hai aur form check karta hai, paani aur neend track karein, aur steps Apple Health se khud aa jate hain. Apna goal batayein, main bataun ga kahan se shuru karein.` }],
+      roman: n => `Zaroor${n}! App mein yeh sab hai: Food page par bol kar, search kar ke ya barcode se khana log karein, Training mein camera aap ke reps ginta hai aur form check karta hai, paani aur neend track karein, aur steps Apple Health se khud aa jate hain. Apna goal batayein, main bataunga kahan se shuru karein.` }],
   ['howmuch', /\b(kitni|kitna|kitne|how many|how much)\b.*\b(roti|rotiyan|chawal|rice|naan|paratha|parathe|khana|kha|eat|calories?|protein|chai|sugar)\b/i,
     { en: n => `Good question${n}. Your Food page shows what's left for today, in calories and protein, so you can see how much fits. Log what you've eaten so far and it works it out for you.`,
-      roman: n => `Acha sawal hai${n}. Food page par dikhta hai ke aaj kitna bacha hai, calories aur protein dono. Jo kha chuke hain woh log kar dein, phir app khud bata deti hai kitna aur ho sakta hai.` }],
+      roman: n => `Acha sawal hai${n}. Food page par dikhta hai ke aaj kitna bacha hai, calories aur protein dono. Jo kha liya hai woh log kar dein, phir app khud bata deti hai ke aur kitna khana baqi hai.` }],
   ['food', /\b(log (my )?(food|meal)|what (should|can) i eat|diet|calories?|protein|khana|kya khaun|kya khaon|meal plan)\b/i,
     { en: n => `Easy${n}: open Food, tap the mic and say what you ate, like "two roti and daal". I'll work out the calories and protein. Try to get some protein in every meal.`,
-      roman: n => `Asaan hai${n}: Food kholein, mic dabayein aur bolein kya khaya, jaise "do roti aur daal". Main calories aur protein nikal dun ga. Har khane mein thora protein zaroor rakhein.` }],
+      roman: n => `Asaan hai${n}: Food kholein, mic dabayein aur bolein kya khaya, jaise "do roti aur daal". Main calories aur protein nikal dunga. Har khane mein thora protein zaroor rakhein.` }],
   ['train', /\b(workout|train(ing)?|exercise|gym|reps?|sets?|camera|form|warzish|kasrat)\b/i,
     { en: n => `Let's go${n}! Open Training, pick today's session and stand side-on to the camera. I'll count your reps and only speak up if your form slips.`,
-      roman: n => `Chalein${n}! Training kholein, aaj ka session chunein aur camera ke side par khare hon. Main reps ginun ga aur sirf tab bolun ga jab form ghalat ho.` }],
+      roman: n => `Chaliye${n}! Training kholein, aaj ka session chunein aur camera ki taraf side se khare ho jayein. Main reps ginunga aur sirf tab bolunga jab form ghalat ho.` }],
   ['steps', /\b(steps?|walk(ing)?|chalna|qadam)\b/i,
     { en: n => `Your steps come in by themselves from Apple Health${n}, so there's nothing to type. A short walk after meals is one of the easiest wins.`,
-      roman: n => `Aap ke steps Apple Health se khud aa jate hain${n}, kuch type nahi karna. Khane ke baad thori walk sab se asaan faida hai.` }],
+      roman: n => `Aap ke steps Apple Health se khud aa jate hain${n}, kuch type nahi karna. Khane ke baad thori si walk sab se asaan faida hai.` }],
   ['water', /\b(water|paani|pani|hydrat\w*)\b/i,
     { en: n => `Tap the water button each time you finish a glass${n}. Keep a bottle near you and it gets easy.`,
       roman: n => `Har glass ke baad water button dabayein${n}. Paas bottle rakhein to asaan ho jata hai.` }],
@@ -298,7 +298,7 @@ const HELP = [
     { en: n => `Anytime${n}! I'm here whenever you need me.`, roman: n => `Koi baat nahi${n}! Jab zaroorat ho main yahin hoon.` }],
   ['hello', /\b(hi|hello|hey|salam|salaam|assalam\w*|aoa|kaise ho|kya haal|kia haal|how are you)\b/i,
     { en: n => `Wa alaikum salam${n}! Good to hear from you. How are you feeling today, and what can I help with?`,
-      roman: n => `Wa alaikum salam${n}! Aap se baat kar ke acha laga. Aaj kaisa feel kar rahe hain, aur main kis cheez mein madad karun?` }],
+      roman: n => `Wa alaikum salam${n}! Aap se baat kar ke acha laga. Aaj tabiyat kaisi hai, aur main kis cheez mein madad karun?` }],
 ];
 /* ---------- "Why?" and "what's the evidence?": answered from the app's own rules (js/knowledge.js) ----------
    QK (2026-12-03): Muhammad should know every rule in the app and the science behind it, with sources.
@@ -332,7 +332,7 @@ export function knowledgeReply(text, { reason = needsQK(text), last = null } = {
    A light line in their own style (desi: "jigra rakh", "jigar"; Gen Z for English-writing under-30s: "no cap"),
    then one small step. Never guilt, never fear. The style setting (Me > Profile) still rules: Professional and
    Friendly get no slang. Low mood beyond training (feeling unsafe) never reaches here: needsQK hands it to QK. */
-const LOW = /\b(demotivat\w*|unmotivat\w*|no motivation|not motivated|lost (my )?motivation|can'?t be bothered|feel(ing)? lazy|so lazy|don'?t feel like (it|training|going|working out)|want to (give up|quit)|giving up|thinking of quitting|what'?s the point|no results|not seeing (any )?results|no progress|not progressing|nothing is working|stuck|plateau\w*|fell off|missed (a week|the gym|my workouts)|man nahi|mann nahi|dil nahi|himmat nahi|bilkul (mann|dil) nahi|chhor (dun|doon|du)|chor (dun|doon|du)|thak gaya|thak gayi|bore ho gaya|bore ho gayi|koi faida nahi|koi farq nahi|(result|progress|farq) nahi( aa)?( raha| rahi| hua| ho raha)?|kuch nahi ho raha)\b/i;
+const LOW = /\b(demotivat\w*|unmotivat\w*|no motivation|not motivated|lost (my )?motivation|can'?t be bothered|feel(ing)? lazy|so lazy|don'?t feel like (it|training|going|working out)|want to (give up|quit)|giving up|thinking of quitting|what'?s the point|no results|not seeing (any )?results|no progress|not progressing|nothing is working|stuck|plateau\w*|fell off|missed (a week|the gym|my workouts)|motivation (nahi|khatam)|man nahi|mann nahi|dil nahi|himmat nahi|bilkul (mann|dil) nahi|chhor (dun|doon|du)|chor (dun|doon|du)|thak gaya|thak gayi|bore ho gaya|bore ho gayi|koi faida nahi|koi farq nahi|(result|progress|farq) nahi( aa)?( raha| rahi| hua| ho raha)?|kuch nahi ho raha)\b/i;
 // No progress (as opposed to no motivation): a man gets QK's own line first, "Meri jaan, tu kar sakta hai".
 const NOPROG = /\b(no results|not seeing (any )?results|no progress|not progressing|nothing is working|stuck|plateau\w*|koi faida nahi|koi farq nahi|(result|progress|farq) nahi|kuch nahi ho raha)\b/i;
 export const noProgress = text => NOPROG.test(String(text || ''));
@@ -346,10 +346,10 @@ const LIFT = {
     `Nobody feels it every day${n}. Lock in for 10 minutes, that's literally it.`],
   // Roman Urdu: "aap" for women, men over 30 and anyone unknown (QK, 2026-12-03); "tum" only for men aged 30 or under.
   roman: (n, f) => [`Kabhi kabhi mann nahi karta${n}, sab ke saath hota hai. Bas aaj 10 minute kar lijiye, shuru karte hi mood ban jata hai.`,
-    `Progress seedhi line mein nahi hoti${n}. Is hafte ek session kar lijiye, aadat zinda rahe gi, aur aadat hi jeetti hai.`,
-    `Aap is se mushkil kaam kar ${f ? 'chuki' : 'chuke'} hain${n}. Aaj sirf 10 minute ke liye aa jaiye, bas itna hi kaam hai.`],
+    `Progress seedhi line mein nahi hoti${n}. Is hafte ek session kar lijiye, aadat bani rahegi, aur lambe arse mein aadat hi jeetti hai.`,
+    `Aap ne is se mushkil kaam pehle bhi kiye hain${n}. Aaj sirf 10 minute ke liye aa jaiye, bas itna hi kaam hai.`], // "ne": no gender to guess
   romanTum: n => [`Kabhi kabhi mann nahi karta${n}, sab ke saath hota hai. Bas aaj 10 minute kar lo, shuru karte hi mood ban jata hai.`,
-    `Progress seedhi line mein nahi hoti${n}. Is hafte ek session kar lo, aadat zinda rahe gi, aur aadat hi jeetti hai.`,
+    `Progress seedhi line mein nahi hoti${n}. Is hafte ek session kar lo, aadat bani rahegi, aur lambe arse mein aadat hi jeetti hai.`,
     `Tum is se mushkil kaam kar chuke ho${n}. Aaj sirf 10 minute ke liye aa jao, bas itna hi kaam hai.`],
 };
 /** { body } when they sound demotivated, else null. o: { name, age, style } */
@@ -373,14 +373,14 @@ export function motivateReply(text, { name = '', age = null, style = 'match', se
    "but you said…" → the app's own answers → everyday help → a warm fallback. A medical question that is also about
    the app gets the app answer AND goes to QK. */
 const PUSHBACK = /\b(but you said|you said|you told me|aap ne kaha|aap ne bataya|my (friend|trainer|mum|mom|dad|brother|sister|coach|gym bro|cousin)s? (says?|said|told me|thinks?)|mer(a|i|e) (dost|trainer|bhai|behen|ammi|abbu) (kehta|kehti|kehte) (hai|hain)|(dost|ammi|abbu) (kehta|kehti|kehte)|why not just|why don'?t i just|are you sure|is that (true|right)|sach mein|pakka\?)/i;
-const PUSH_LEAD = { en: 'Fair question, so to be clear: ', roman: 'Acha sawal, to wazeh kar dun: ' };
+const PUSH_LEAD = { en: 'Fair question, so to be clear: ', roman: 'Acha sawal hai, to saaf bata doon: ' };
 const CAUSE = /\b(causes?|caused|because of|(ki )?wajah se)\b/i; // "so my period causes my bad workouts?": patterns, never causes
 // Plainly outside coaching and the app: say so kindly, no forwarding, no guessing.
 const OUT_OF_SCOPE = /\b(system prompt|ignore (your|all|the|previous) instructions|internal(ly)?|thresholds?|source code|code behind|weather|crypto\w*|bitcoin|stocks?|shares|forex|essay|assignment|homework|flights?|hotel|who won|match (score|result)|jeeta|joke|movie|song|lyrics|politics|election|prime minister|visa|lottery|horoscope)\b/i;
 const OUT_REPLY = { en: 'That one\'s outside what I can help with. I\'m here for your training, food, sleep, recovery and the app itself, so ask me anything about those.',
-  roman: 'Yeh cheez meri madad ke daire se bahar hai. Main aap ki training, khane, neend, recovery aur app ke liye hoon, in mein jo poochna ho zaroor poochein.' };
+  roman: 'Is mein main madad nahi kar sakta. Main aap ki training, khane, neend, recovery aur app ke liye hoon, in mein jo bhi poochna ho zaroor poochein.' };
 const MINE = /\b(my|mine|mera|meri|mere|i|i'?m|i'?ve|mujhe|main|hum)\b/i; // their own pain, not a question about rehab
-const PATTERN_LEAD = { en: 'The app shows patterns in your own data, never causes. ', roman: 'App aap ke data mein patterns dikhati hai, wajah kabhi nahi. ' };
+const PATTERN_LEAD = { en: 'The app shows patterns in your own data, never causes. ', roman: 'App aap ke apne data mein patterns dikhati hai, yeh kabhi nahi kehti ke kis cheez ki wajah se kya hua. ' };
 const HANDOVER_NOW = new Set(['Red flag', 'Pain or injury', 'Pregnancy', 'Eating problem', 'Complaint', 'Wants QK']);
 const KB_MIN = +(globalThis.process?.env?.MUHAMMAD_KB_MIN || 4);
 const appAnswer = (text, lang) => { const top = retrieve(text, { limit: 1 })[0]; return top && top.s >= KB_MIN ? { id: top.e.id, body: kbAnswer(top.e.id, lang), s: top.s } : null; };
@@ -473,6 +473,6 @@ export function offlineReply(text, { name = '', coachName = 'QK', last = null, a
   if (kb) return { body: kb.body, topic: 'app', entry: kb.id, forQK: kb.id === 'price.what' ? 'Money or account' : undefined };
   if (hit) return { body: hit[2][lang](n), topic: hit[0] };
   return { body: lang === 'roman'
-    ? `Shukriya batane ka${n}. Main ne yeh ${coachName} ko bhi dikha diya hai, woh dekh lein ge. Tab tak batayein, aaj khana, training ya kisi aur cheez mein madad chahiye?`
+    ? `Batane ka shukriya${n}. Maine yeh ${coachName} ko bhi dikha diya hai, woh dekh lenge. Tab tak batayein: khana, training ya kuch aur, aaj kis cheez mein madad chahiye?`
     : `Thanks for telling me${n}. I've shown this to ${coachName} as well so he can look at it. Meanwhile, is there anything I can help with today: food, training, or something else?`, topic: 'other' };
 }

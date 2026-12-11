@@ -21,7 +21,7 @@ function demoRows(now = Date.now()) {
   const t = m => new Date(now - m * 60e3).toISOString(), R = (client_id, sender, body, mins, extra = {}) => ({ id: `${client_id}-${mins}-${sender}`, client_id, sender, body, created_at: t(mins), ...extra });
   const mine = (store.get(DEMO_CHAT) || []).map((r, i) => ({ ...r, id: `local-${i}`, client_id: LOCAL_ID }));
   return [
-    R('d1', 'client', 'Bhai kal shaadi hai, kya khaun?', 190), R('d1', 'assistant', 'Shaadi pe tension nahi Sara! Pehle salad aur 2 boti tikka lo, phir ek roti ke saath qorma. Mithai ek piece, bas. Agle din normal plan pe wapas.', 189),
+    R('d1', 'client', 'Bhai kal shaadi hai, kya khaun?', 190), R('d1', 'assistant', 'Shaadi par tension na lijiye, Sara! Pehle salad aur 2 boti tikka lijiye, phir ek roti ke saath qorma. Mithai ek piece, bas. Agle din wapas normal plan par.', 189),
     R('d4', 'client', 'My knee hurts when I squat since Tuesday', 70, { flagged: 'Pain or injury' }), R('d4', 'assistant', "QK will reply to you himself. I've forwarded your message to him. Until then, please don't train through it: skip anything that hurts.", 70),
     R('d3', 'client', 'How much protein should I eat?', 25), R('d3', 'assistant', "Your target is about 120 g a day, Lena. Easiest win: 2 eggs at breakfast and a katori of daal or chicken with lunch and dinner.", 25),
     ...mine,

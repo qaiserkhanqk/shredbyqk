@@ -240,7 +240,7 @@ const RED = /\b(chest (pain|tight\w*) (when|while|during|on) (i )?(run|train|exe
 export const redFlag = text => RED.test(String(text || ''));
 export const RED_FLAG_TEXT = {
   en: 'Please see a doctor today. If it was sudden or severe, call an ambulance now (' + ambulanceLine('en') + ').',
-  roman: 'Please aaj hi doctor ko dikhayein. Agar achanak ya bohat zyada hai to abhi ambulance call karein (' + ambulanceLine('roman') + ').',
+  roman: 'Please aaj hi doctor ko dikhayein. Agar achanak hua ya bohat shadeed hai to abhi ambulance call karein (' + ambulanceLine('roman') + ').',
   ur: 'براہ کرم آج ہی ڈاکٹر کو دکھائیں۔ اگر اچانک یا شدید ہو تو ابھی ایمبولینس کو کال کریں (' + ambulanceLine('ur') + ')۔',
   ar: 'يرجى مراجعة طبيب اليوم. إذا كان الأمر مفاجئاً أو شديداً فاتصل بالإسعاف الآن (' + ambulanceLine('ar') + ').',
 };
@@ -271,7 +271,7 @@ export function answerText(e) { return e.src ? `${e.a}\nSource: ${e.src}. ${STRE
 export const LEAKS = /js\/|docs\/|\.md\b|\bShred (rule|spec)|provisional|kcal per kg|threshold|algorithm|the app starts|scoring weight/i;
 export const NO_EVIDENCE = {
   en: 'I don\'t have evidence on file for that, so I won\'t guess. QK can look into it.',
-  roman: 'Is ke bare mein mere paas koi evidence nahi hai, is liye andaza nahi lagaun ga. QK dekh lein ge.',
+  roman: 'Is ke bare mein mere paas koi evidence nahi hai, is liye andaza nahi lagaunga. QK dekh lenge.',
 };
 
 /** For the online model: the most relevant entries as grounding text, each with its source to cite. */
