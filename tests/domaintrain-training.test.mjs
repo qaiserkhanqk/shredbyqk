@@ -1,30 +1,23 @@
 // Domain training, workouts: 1,000 synthetic profiles through the real programme pipeline (tools/domaintrain/training.mjs),
-// plus one test per rule fixed on 10 Dec 2026. Fails on any violation type not in KNOWN, or a known one past its ceiling.
+// plus one test per rule fixed on 10 and 11 Dec 2026. Fails on any violation: there are no known limits left (the two
+// from 10 Dec, runs/HYROX over a short cap and home muscle goals with too few sets, were fixed on 11 Dec).
 import { runTraining, summarise, planFor } from '../tools/domaintrain/training.mjs';
 import { LIB } from '../js/library.js';
 import * as P from '../js/personal.js';
 import { fitTo, dayMinutes } from '../js/warmup.js';
-import { nextFor } from '../js/progression.js';
+import { nextFor, liftClass } from '../js/progression.js';
+import { sessionsOf } from '../js/sessioncap.js';
+const warmSets = items => items.reduce((a, it) => a + ((liftClass(LIB[it[0]]) || '').startsWith('big') ? 3 : liftClass(LIB[it[0]]) === 'mid' ? 1 : 0), 0);
 import { youthItems, youthReps, isYouth } from '../js/youth.js';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, got) => { if (cond) pass++; else { fail++; console.log('FAIL', name, got === undefined ? '' : JSON.stringify(got)); } };
 
-/** Known limits, each with a ceiling (count in the 1,000-profile run). See docs/athlete-programming-logic.md. */
-const KNOWN = {
-  // Runs and HYROX sessions have a fixed length; a 30–45 minute cap can't shorten a long run. The app shows the length.
-  'time.over.fixed-session': 40,
-  // No equipment or bands only + a muscle-building goal: the home programmes give 2–3 sets a week for chest or back.
-  'volume.week.low': 30,
-};
-
 const t0 = Date.now(), out = runTraining({ n: 1000 }), secs = (Date.now() - t0) / 1000;
 const types = summarise(out);
 console.log(`training: ${out.cases} profiles, ${out.stats.days} days, ${out.stats.items} items, ${out.violations.length} findings, ${secs.toFixed(1)} s`);
-for (const t of types) {
-  if (KNOWN[t.type] != null) { ok(`known ${t.type} within ceiling`, t.count <= KNOWN[t.type], t); console.log(`  known ${t.type}: ${t.count} (≤ ${KNOWN[t.type]})`); }
-  else ok(`no ${t.type}`, false, t.examples);
-}
+for (const t of types) ok(`no ${t.type}`, false, { count: t.count, examples: t.examples });
+ok('0 findings', out.violations.length === 0, out.violations.length);
 ok('1,000 profiles', out.cases === 1000);
 ok('youth covered', out.stats.minors >= 100, out.stats.minors);
 ok('athlete and hybrid combos ran', out.stats.athlete >= 150 && out.stats.hybrid >= 1000, out.stats);
@@ -76,6 +69,33 @@ ok('under 20 s', secs < 20, secs);
   const pl = planFor({ id: 't', age: 15, progGoal: 'powerlifting', experience: 'some', trainDays: 4, equip: [], pain: [], heightCm: 170, weightKg: 60 });
   const heavy = pl.days.flatMap(d => d.items).filter(it => LIB[it[0]] && !LIB[it[0]].kind && /^[1-5](-|$)/.test(String(it[2])) && P.canDo(LIB, it[0], ['barbell']) && LIB[it[0]].equipment === 'Barbell');
   ok('youth: powerlifting plan at 15', heavy.length === 0, heavy);
+}
+
+{ // 11 Dec: a short cap shortens runs and HYROX blocks instead of breaking the cap (js/sessioncap.js via planFor).
+  const base = { age: 30, experience: 'some', trainDays: 4, equip: [], pain: [], heightCm: 178, weightKg: 78 };
+  for (const minutes of [30, 45, 60]) {
+    const pl = planFor({ ...base, id: 'h' + minutes, progGoal: 'hyrox', minutes });
+    for (const d of pl.days) { const m = Math.max(...sessionsOf(d.items).map(x => dayMinutes(x, warmSets(x), LIB))); ok(`hyrox ${minutes}: ${d.name} within the cap`, m <= minutes, [d.name, m]); }
+    const comp = pl.days.find(d => d.name === 'Compromised run');
+    ok(`hyrox ${minutes}: run then at least one station`, comp.items[0][0] === 'hyroxRun' && comp.items.some(it => LIB[it[0]]?.kind === 'hyrox' && it[0] !== 'hyroxRun'), comp.items);
+    const long = pl.days.find(d => d.name === 'Long run').items.find(it => it[0] === 'runLong');
+    ok(`hyrox ${minutes}: long run kept, at least 10 min`, long && parseInt(long[2]) >= 10, long);
+  }
+  const hy = planFor({ ...base, id: 'hy', progGoal: 'hybrid', minutes: 30, trainDays: 5 });
+  ok('hybrid 30: the long run is no longer dropped after the lifts', hy.days.some(d => d.items.some(it => it[0] === 'runLong')), hy.days.map(d => d.items.map(it => it[0])));
+}
+{ // 11 Dec: muscle goals at home get the bodyweight or band muscle programmes, with enough weekly sets.
+  const base = { age: 28, experience: 'some', trainDays: 4, pain: [], heightCm: 175, weightKg: 75 };
+  const none = planFor({ ...base, id: 'b1', progGoal: 'muscle', equip: ['none'] }), bands = planFor({ ...base, id: 'b2', progGoal: 'muscle', equip: ['bands'] });
+  ok('home muscle: no equipment → Bodyweight Builder', none.p.id === 'bodyBuild', none.p.id);
+  ok('home muscle: bands → Band Builder', bands.p.id === 'bandBuild', bands.p.id);
+  ok('home fat loss still Anywhere Burn', planFor({ ...base, id: 'b3', progGoal: 'lose', equip: ['none'] }).p.id === 'anywhereBurn');
+  ok('bands plan uses band moves', bands.days.flatMap(d => d.items).filter(it => LIB[it[0]]?.equipment === 'Band').length >= 8);
+  const teen = planFor({ ...base, id: 'b4', age: 15, progGoal: 'muscle', equip: ['none'] });
+  const notes = teen.days.flatMap(d => d.items.map(it => it[4] || '')).join(' ');
+  ok('home muscle at 15: sets end 2–3 reps short of failure', /2–3 reps short/.test(notes) && !/1–2 reps short/.test(notes));
+  const newbie = planFor({ ...base, id: 'b5', experience: 'new', progGoal: 'muscle', equip: ['none'] });
+  ok('home muscle, new: easier versions in month one', !newbie.days.flatMap(d => d.items).some(it => ['archerPushUp', 'pseudoPlanchePushUp', 'shrimpSquat', 'assistedPistol'].includes(it[0])), newbie.days.map(d => d.items.map(it => it[0])));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

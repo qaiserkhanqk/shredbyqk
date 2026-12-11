@@ -70,12 +70,12 @@ export function canDo(lib, id, have) {
 // Not a diagnosis. Rules keep loaded movements away from the sore area and add gentle exercises a physio
 // would commonly start with. Sharp pain, swelling, numbness or pain past two weeks: see a professional.
 export const PAIN = {
-  shoulder: { label: 'Shoulder', avoidPattern: ['press', 'dip'], avoidIds: ['uprightRow', 'arnoldPress', 'frontRaise', 'yPushPressBehindTheNeck', 'yOverheadSquat', 'xOneArmOverheadKettlebellSquat', 'pikePushUp', 'dbPushPress'], rehab: ['bandER', 'bandPullApart'], alt: ['isoER', 'wallSlide', 'scapSetting'] },
-  knee: { label: 'Knee', avoidPattern: ['lunge'], avoidKinds: ['plyo'], avoidIds: ['legExtension', 'jumpSquat', 'xZercherSquat'], rehab: ['spanishSquat', 'terminalKneeExt'], alt: ['straightLegRaise', 'quadSet'] },
+  shoulder: { label: 'Shoulder', avoidPattern: ['press', 'dip'], avoidIds: ['uprightRow', 'arnoldPress', 'frontRaise', 'yPushPressBehindTheNeck', 'yOverheadSquat', 'xOneArmOverheadKettlebellSquat', 'pikePushUp', 'dbPushPress', 'elevatedPikePushUp', 'pseudoPlanchePushUp'], rehab: ['bandER', 'bandPullApart'], alt: ['isoER', 'wallSlide', 'scapSetting'] },
+  knee: { label: 'Knee', avoidPattern: ['lunge'], avoidKinds: ['plyo'], avoidIds: ['legExtension', 'jumpSquat', 'xZercherSquat', 'shrimpSquat', 'assistedPistol'], rehab: ['spanishSquat', 'terminalKneeExt'], alt: ['straightLegRaise', 'quadSet'] },
   back: { label: 'Lower back', avoidPattern: [], avoidIds: ['deadlift', 'goodMorning', 'bentRow', 'xBarbellRearDeltRow', 'xLandmineRow', 'yCleanPull', 'backExt', 'dbSnatch', 'dbHangPowerClean'], rehab: ['mcgillCurlUp', 'birdDog'] },
-  elbow: { label: 'Elbow', avoidPattern: ['triExt'], avoidIds: ['closeGrip', 'chinUp', 'chestDip', 'benchDip', 'xSmithMachineCloseGripBenchPress'], rehab: ['eccWristExt', 'isoWristExt'], alt: ['elbowWristHandAROM', 'wallPushWristExt'] },
-  wrist: { label: 'Wrist', avoidPattern: ['pushUp'], avoidIds: ['frontSquat', 'wristCurl', 'xBarbellFloorPress', 'pikePushUp'], rehab: ['isoWristFlex', 'gripSqueeze'], alt: ['wristAROM', 'towelBehindBack'] },
-  hip: { label: 'Hip', avoidPattern: ['lunge'], avoidIds: ['xWideStanceBarbellSquat', 'xPliDumbbellSquat', 'bulgarian'], rehab: ['clamshell', 'sideLyingAbd'], alt: ['birdDog'] },
+  elbow: { label: 'Elbow', avoidPattern: ['triExt'], avoidIds: ['closeGrip', 'chinUp', 'chestDip', 'benchDip', 'xSmithMachineCloseGripBenchPress', 'chairDip', 'bandPushdown'], rehab: ['eccWristExt', 'isoWristExt'], alt: ['elbowWristHandAROM', 'wallPushWristExt'] },
+  wrist: { label: 'Wrist', avoidPattern: ['pushUp'], avoidIds: ['frontSquat', 'wristCurl', 'xBarbellFloorPress', 'pikePushUp', 'archerPushUp', 'pseudoPlanchePushUp', 'elevatedPikePushUp'], rehab: ['isoWristFlex', 'gripSqueeze'], alt: ['wristAROM', 'towelBehindBack'] },
+  hip: { label: 'Hip', avoidPattern: ['lunge'], avoidIds: ['xWideStanceBarbellSquat', 'xPliDumbbellSquat', 'bulgarian', 'shrimpSquat', 'assistedPistol'], rehab: ['clamshell', 'sideLyingAbd'], alt: ['birdDog'] },
 };
 // When the usual kind of training can't be done at all (Olympic lifts with no barbell or dumbbells, HYROX stations
 // with no sled or ski machine), the nearest kind that trains the same qualities [J] (domain training, 10 Dec 2026).
@@ -148,7 +148,11 @@ export const cautious = (p = {}) => p.experience === 'new' || (p.age || 0) >= 50
 export const lightEvery = (p = {}) => ((p.age || 0) >= 50 ? 5 : 7);
 export function startItems(items, lib, profile, block = 1) {
   if (block > 1 || !cautious(profile)) return items;
-  return items.map((it, i) => (isMain(lib, items, i) || it[1] <= 2 ? it : [it[0], it[1] - 1, ...it.slice(2)]));
+  const cut = items.map((it, i) => (isMain(lib, items, i) || it[1] <= 2 ? it : [it[0], it[1] - 1, ...it.slice(2)]));
+  // The hardest bodyweight versions (archer, pseudo-planche, shrimp, pistol...) start as their easier version in month
+  // one: the library's `easier` (js/bodybuild.js), unless that one is already in the day.
+  const ids = new Set(cut.map(it => it[0]));
+  return cut.map(it => { const e = lib[it[0]]?.easier; if (!e || !lib[e] || ids.has(e)) return it; ids.add(e); return [e, ...it.slice(1)]; });
 }
 
 // ---------- 6. Weak points: from the client's own numbers and form ----------

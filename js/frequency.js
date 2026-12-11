@@ -12,7 +12,7 @@ import { dayMinutes } from './warmup.js';
 
 /** Programs whose sessions can be re-packed. Circuits, sport, HYROX, plyometric and specialist blocks
  *  keep their own days because moving their pieces would break how they work. */
-export const FLEX = ['gainsEngine', 'powerPump', 'hypertrophyLab', 'platformPrep', 'strengthBuilder', 'massMonster', 'elitePhysique', 'gluteLab', 'dumbbellDen', 'bandStrong'];
+export const FLEX = ['gainsEngine', 'powerPump', 'hypertrophyLab', 'platformPrep', 'strengthBuilder', 'massMonster', 'elitePhysique', 'gluteLab', 'dumbbellDen', 'bandStrong', 'bodyBuild', 'bandBuild'];
 export const DAY_CHOICES = [3, 4, 5, 6];
 export const MIN_DAYS = 3, MAX_DAYS = 6;
 export const canAdapt = p => !!p && FLEX.includes(p.id);

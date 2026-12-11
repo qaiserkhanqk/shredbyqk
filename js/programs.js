@@ -6,6 +6,8 @@
 //   reps: '5' fixed · '8-12' range (double progression) · '30s' time · '400m' distance · '10/side'
 // Volume is summarised per program as working sets per week, so programs can be compared.
 
+import { BODY_PROGRAMS } from './bodybuild.js';
+
 const d = (name, focus, items) => ({ name, focus, items });
 
 export const PROGRAMS = [
@@ -227,6 +229,7 @@ export const PROGRAMS = [
       d('Full body C', 'Legs and core', [['xBandedSquat', 3, '15', 60], ['singleLegBridge', 3, '12/side', 45], ['xBandedLateralRaise', 3, '15', 45], ['xBandedCalfRaise', 3, '20', 30], ['deadBug', 3, '10/side', 30]]),
     ],
   },
+  ...BODY_PROGRAMS, // muscle building at home with nothing or with bands (js/bodybuild.js)
 ];
 
 /** Reps text → numeric scheme for the progression engine, or null for time / distance work. */
@@ -292,7 +295,7 @@ export const COLLECTIONS = [
   { key: 'athletic', name: 'Athletic', sub: 'Power, speed and spring', ids: ['powerStrength', 'athleteMode', 'springLoaded', 'barSpeed'] },
   { key: 'engine', name: 'Fitness & races', sub: 'HYROX and hybrid', ids: ['raceReady', 'engineIron'] },
   { key: 'shape', name: 'Shape & mobility', sub: 'Glutes, core and hips', ids: ['gluteLab', 'coreControl'] },
-  { key: 'home', name: 'At home', sub: 'No gym needed', ids: ['anywhereBurn', 'dumbbellDen', 'bandStrong'] },
+  { key: 'home', name: 'At home', sub: 'No gym needed', ids: ['anywhereBurn', 'dumbbellDen', 'bandStrong', 'bodyBuild', 'bandBuild'] },
 ];
 /** The collection a program belongs to. */
 export const collectionOf = id => COLLECTIONS.find(c => c.ids.includes(id)) || null;

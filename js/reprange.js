@@ -11,6 +11,8 @@
 // on purpose: Nordic curls, pull-ups and chin-ups, dips, pistols, jumps and throws (power work), isometric holds,
 // Pilates (slow, few reps by design), timed or distance work.
 
+import { BODY_HARDER } from './bodybuild.js';
+
 const LOADED = ['Barbell', 'EZ bar', 'Dumbbells', 'Dumbbell', 'Machine', 'Cable', 'Kettlebell', 'Kettlebells', 'Plate', 'Sandbag', 'Sled', 'Medicine ball'];
 const NOT_LOW = ['Pull-up bar', 'Dip bars', 'Ab wheel', 'Rower', 'SkiErg', 'Treadmill', 'Exercise bike', 'Court', 'Hammer', 'Other'];
 // Hard at low reps on purpose, or not a rep-count exercise at all.
@@ -55,4 +57,5 @@ export const HARDER = Object.freeze({
   singleLegBridge: 'a loaded Hip Thrust',
   inclinePushUp: 'Push-ups from the floor',
   pushUp: 'Push-ups with your feet raised, or a loaded Bench Press',
+  ...BODY_HARDER, // bodyweight muscle building (js/bodybuild.js)
 });

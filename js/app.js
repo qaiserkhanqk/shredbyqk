@@ -94,6 +94,8 @@ import { PROGRAMS, scheme as progScheme, weeklySets, currentDay, missedSwap, byI
 import * as builder from './builder.js';
 import * as SS from './supersets.js';
 import * as warm from './warmup.js';
+import * as sessionCap from './sessioncap.js'; // short time cap on run and HYROX days, weekly run ramp
+import { homeProgramFor } from './bodybuild.js'; // home muscle programmes (no equipment, bands)
 import * as freq from './frequency.js';
 import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
@@ -740,11 +742,13 @@ function adjustKg(id, kg, cls) {
 }
 // Fit a day into the time allowed: first pair the extras into supersets (similar results, about half the time),
 // then trim accessory sets if it still doesn't fit. Main lifts are never cut.
+// Run and HYROX days: runs get shorter (same easy pace), HYROX loses rounds, never past the cap; after a shorter week runs
+// come back about 10% a week (js/sessioncap.js, fx-workoutgaps 11 Dec 2026).
 function fitToday(items, cap) {
-  if (!cap || warm.dayMinutes(items, warmCount(items)) <= cap) return { items, cut: [], paired: 0 };
-  const paired = personal.pairUp(items, LIB), np = paired.filter((it, i) => it[5] && it[5] !== items[i][5]).length / 2;
-  const f = warm.fitTo(paired, cap, warmCount(paired));
-  return { items: f.items, cut: f.cut, paired: np };
+  const f = sessionCap.fitDay(items, cap, LIB, { warm: warmCount, last: S.runRamp || {}, longest: sessionCap.longestDay(S.plan?.minutes, S.plan?.days || []) });
+  const next = sessionCap.rampAfter(S.runRamp || {}, f.scaled);
+  if (JSON.stringify(Object.keys(next).sort()) !== JSON.stringify(Object.keys(S.runRamp || {}).sort()) || Object.entries(f.scaled).some(([id, x]) => x.given < x.full && S.runRamp?.[id]?.given !== x.given)) { S.runRamp = next; try { persist(); } catch {} }
+  return { items: f.items, cut: f.cut, paired: f.paired, notes: f.notes };
 }
 const dayItems = () => { let raw = dayItemsRaw(); if (!raw) return null; raw = personal.readyItems(raw, todayAdjust(), LIB); return withCardio(bpUI.forToday(wlUI.forToday(fitToday(raw, capToday()).items))); };
 // Weak links (js/weaklinks.js): what the engine needs from the app to add correctives safely.
@@ -1035,7 +1039,9 @@ function openSetup(k) {
     // One line on screen, the rest folded (QK, 2026-12-10 #4: the easy bike's screen was all text). Steady cardio is
     // timed in minutes, not as a "hold".
     const guide = String(item.guide || ''), first = guide.split(/(?<=\.)\s/)[0], rest = guide.slice(first.length).trim();
-    const how = cardio ? `QK times about ${Math.round((item.hold || 600) / 60)} minutes and tells you the time left. A camera can't judge this one, so there's no form score.` : c.how(item);
+    // Today's dose, not the library default, so the intro line says the same minutes or rounds as the timer.
+    const it = (dayItems() || []).find(x => x[0] === k);
+    const how = cardio ? `QK times about ${sessionCap.steadyMins(item, it)} minutes and tells you the time left. A camera can't judge this one, so there's no form score.` : c.how(sessionCap.withDose(item, it));
     $('#setupTitle').textContent = cardio ? 'QK times your session' : c.title;
     $('#setupSteps').innerHTML = `<li>${esc(first)}<details class="fold setup-more"><summary class="small">More detail</summary><p class="small" style="margin:6px 0 0">${esc([rest, how, ...(c.note && !cardio ? [c.note] : [])].filter(Boolean).join(' '))}</p></details></li>`;
   }
@@ -1842,8 +1848,8 @@ $('#restBtn').onclick = () => {
 // Used where a phone camera can't judge the movement. QK paces a controlled tempo
 // (3 s lowering, 1 s pause, 1 s lifting) or times a hold — no form score is invented.
 function startGuided() {
-  const item = LIB[exKey], mode = coachOf(item);
-  const target = mode === 'hold' ? item.hold || 10 : mode === 'timer' ? (item.mins || 20) * 60 : mode === 'intervals' ? item.rounds : mode === 'stopwatch' ? 0 : item.reps || 10;
+  const item = LIB[exKey], mode = coachOf(item), dose = sessionCap.withDose(item, (dayItems() || []).find(x => x[0] === exKey)); // today's minutes or rounds, as the intro line says
+  const target = mode === 'hold' ? item.hold || 10 : mode === 'timer' ? (dose.mins || 20) * 60 : mode === 'intervals' ? dose.rounds : mode === 'stopwatch' ? 0 : item.reps || 10;
   $('#setup').hidden = true; $('#summary').hidden = true; $('#live').hidden = false;
   live = { mode: 'guided', coach: mode, source: 'voice', done: false, reps: 0, secs: 0, timers: [], target };
   $('#formMeters').hidden = true; $('#gaitMeters').hidden = true; $('#repBig').hidden = false; $('#cueHint').hidden = true; $('#detectChip').hidden = true;
@@ -2494,14 +2500,14 @@ function renderPlan(rows) {
   const raw = dayItemsRaw(), cap = capToday();
   $('#planTime').hidden = !raw;
   if (raw) {
-    const shown = dayItems(), mins = warm.dayMinutes(shown, warmCount(shown)), full = warm.dayMinutes(raw, warmCount(raw));
+    const shown = dayItems(), mins = Math.max(...sessionCap.sessionsOf(shown).map(x => warm.dayMinutes(x, warmCount(x), LIB))), full = warm.dayMinutes(raw, warmCount(raw), LIB);
     $('#planMins').textContent = cap ? `About ${mins} min (trimmed from ${full})` : `About ${mins} min`;
     $('#planTime').querySelectorAll('[data-cap]').forEach(b => { b.classList.toggle('on', +b.dataset.cap === cap); b.hidden = +b.dataset.cap >= full && +b.dataset.cap !== cap; });
     // One line per exercise: if it was cut down and then skipped, just say skipped.
     const ft = fitToday(personal.readyItems(raw, todayAdjust(), LIB), cap), cut = Object.values(Object.fromEntries(ft.cut.map(c => [c.id, c])));
     const pairTxt = ft.paired ? `QK paired ${ft.paired * 2} extras into supersets to save time. ` : '';
-    $('#planCut').hidden = !cut.length && !ft.paired;
-    $('#planCut').textContent = pairTxt + (cut.length ? 'Trimmed: ' + cut.map(c => c.to ? `${LIB[c.id]?.name} ${c.from}→${c.to} sets` : `skipped ${LIB[c.id]?.name}`).join(', ') + '. Main lifts stay.' : ft.paired ? 'Same sets, less waiting.' : '');
+    $('#planCut').hidden = !cut.length && !ft.paired && !ft.notes?.length;
+    $('#planCut').textContent = pairTxt + (cut.length ? 'Trimmed: ' + cut.map(c => c.to ? `${LIB[c.id]?.name} ${c.from}→${c.to} sets` : `skipped ${LIB[c.id]?.name}`).join(', ') + '. Main lifts stay.' : ft.paired ? 'Same sets, less waiting.' : '') + (ft.notes?.length ? ' ' + ft.notes.join(' ') : '');
   }
   const firstWeek = r => r.change === 'new' && quickMode();
   $('#planRows').innerHTML = lifts.map((r, i) => `<button type="button" class="plan-row ${r.change} ${i >= 4 && !planAll ? 'more' : ''}" data-train="${r.id}"><b>${lab[r.id] ? `<span class="ss">${lab[r.id]}</span> ` : ''}${esc(r.name)}</b><span class="tgt">${esc(firstWeek(r) ? r.line.replace('pick weight', 'the app finds it') : r.line)}</span>${r.change === 'new' || r.change === 'none' ? '' : `<span class="why">${esc(r.why)}</span>`}<span class="chg">${esc(r.tag || '')}</span>${platesFor(r)}</button>`).join('')
@@ -3326,7 +3332,7 @@ function renderAthleteBtn() {
 
 /* ---------- Programs ---------- */
 // The home programme for where they said they train at sign-up (gym uses their goal's programme).
-function homeProgram(place) { return { none: 'anywhereBurn', dumbbells: 'dumbbellDen', bands: 'bandStrong' }[place] || null; } // a function: renderHero runs before this line at start-up
+function homeProgram(place) { return homeProgramFor(place, S.profile?.goal); } // muscle goals: js/bodybuild.js // a function: renderHero runs before this line at start-up
 // The program's rep target for an exercise on today's program day (feeds the progression engine).
 function programScheme(k) {
   const it = (dayItems() || []).find(x => x[0] === k);
@@ -5804,7 +5810,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
+window.__shred = { S, CONFIG, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */
