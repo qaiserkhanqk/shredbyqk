@@ -53,11 +53,11 @@ function bloods(S) {
 }
 function body(S) {
   const scans = lastOf((S.scans || []).filter(x => +x.bf > 0)), a = scans[scans.length - 1], b = scans[scans.length - 2];
-  if (a) return { id: 'body', title: 'Body composition', go: 'scan', at: a.at, value: `${Math.round(a.bf * 10) / 10}`, unit: '% body fat', sub: null, dir: b ? dir(b.bf, a.bf, 0.3) : null };
+  if (a) return { id: 'body', title: 'Body composition', go: 'bodycomp', at: a.at, value: `${Math.round(a.bf * 10) / 10}`, unit: '% body fat', sub: null, dir: b ? dir(b.bf, a.bf, 0.3) : null };
   const w = lastOf([...(S.food?.weights || []), ...(S.scans || []).filter(x => +x.weight > 0).map(x => ({ at: x.at, kg: +x.weight }))]).filter(x => +x.kg > 0);
   const c = w[w.length - 1], d = w[w.length - 2];
   if (!c) return null; // only when there is something to show
-  return { id: 'body', title: 'Body composition', go: 'food', at: c.at, value: `${Math.round(c.kg * 10) / 10}`, unit: 'kg', sub: 'Weight', dir: d ? dir(d.kg, c.kg, 0.2) : null };
+  return { id: 'body', title: 'Body composition', go: 'bodycomp', at: c.at, value: `${Math.round(c.kg * 10) / 10}`, unit: 'kg', sub: 'Weight', dir: d ? dir(d.kg, c.kg, 0.2) : null };
 }
 /** The tiles, in a fixed order. genes: true adds the "coming soon" placeholder (no data, never a value). */
 export function tiles(S = {}, { genes = true } = {}) {

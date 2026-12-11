@@ -2186,6 +2186,11 @@ body::before { background: transparent; }
 #welcome .ob-scale button { min-height: 44px; }
 #welcome summary, #train summary, #food summary, #brain summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; }
 #train .train-more > summary, #brain details.fold > summary { padding: 2px 0; }
+/* One programme on Training (js/trainmode.js): the gym/sport programme parts hide for a hybrid week or rehab. */
+#train[data-kind="hybrid"] :is(#trainCal, #trainDay, #nextCard, #setupRow, #trainWeek),
+#train[data-kind="rehab"] :is(#trainCal, #trainDay, #nextCard, #setupRow, #trainWeek) { display: none !important; }
+.hy-hero-day { display: grid; grid-template-columns: 40px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: .88rem; }
+.hy-hero-day.today { color: var(--text); font-weight: 600; }
 #food .iconbtn { min-width: 44px; min-height: 44px; }
 .tcal-d.rest .tcal-s { opacity: 1; color: var(--muted); }
 .tcal-d.missed .tcal-s { opacity: 1; color: var(--text-2); }

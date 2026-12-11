@@ -398,12 +398,13 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   { // UX sweep #15: rehab is one tap from Training for everyone, not only for people who chose rehab at sign-up.
     await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.area = 'physical'; S.profile.also = []; delete S.rehab; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
     await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
-    await p.evaluate(() => { const d = document.querySelector('#trainMore'); if (d) d.open = true; }); // tools sit under Training's "More" (2026-12-09)
+    await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); // other programmes sit under one fold (QK 2026-12-11)
     check('#15 Training ends with "Pain or injury?" for a client who didn\'t pick rehab', await vis('#painLine') && /Pain or injury/i.test(await text('#painLine')), await text('#painLine'));
     await tap('#painLine');
     check('#15 …it opens Rehab', await p.evaluate(() => document.querySelector('#rehab')?.classList.contains('on')));
-    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.area = 'rehab'; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
-    await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
+    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.area = 'rehab'; S.rehab = { ...(S.rehab || {}), active: { cond: 'lbp', startedAt: Date.now(), phase: 0, phaseStartedAt: Date.now(), acts: [], psfs: [], checkins: [], tests: [], kneeTests: [], notes: [], lastReassessAt: Date.now() } }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); // rehab shows on Training with a plan running (QK 2026-12-11)
+    await p.reload(); await p.waitForTimeout(700); await p.evaluate(() => document.querySelector('.tabs [data-tab=train]').click()); await p.waitForTimeout(500); // a rehab check-in sheet may be open over the tabs
+    await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; });
     check('#15 …and is hidden when the Rehab section is already on Training', !(await vis('#painLine'))); }
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();

@@ -45,8 +45,10 @@ const MOCK_GEO = () => {
 
     // Training tab entry → setup
     await p.evaluate(() => document.querySelector('[data-tab=train]')?.click()); await p.waitForTimeout(300);
-    check('the Training tab has the Hybrid athlete entry', await p.isVisible('#hybridLine'));
-    await tap('#hybridLine'); await p.waitForSelector('#hySetup', { timeout: 4000 }).catch(() => {});
+    // A hybrid sign-up: the hybrid week is the programme on Training (QK 2026-12-11), so the entry is the programme card.
+    await p.waitForSelector('#hyTrainLine', { timeout: 4000 }).catch(() => {});
+    check('the Training tab shows the hybrid programme card, asking to build the week', await p.isVisible('#hyTrainLine') && /Build your hybrid week/.test(await text('#progHero')));
+    await tap('#hyTrainLine'); await p.waitForSelector('#hySetup', { timeout: 4000 }).catch(() => {});
     check('the hybrid screen opens on the setup', await p.isVisible('#hySetup'));
     await p.selectOption('#hyRunGoal', 'half'); await p.selectOption('#hyRunDays', '4');
     await p.selectOption('#hyGymGoal', 'strength'); await p.selectOption('#hyGymDays', '3'); await p.selectOption('#hyPriority', 'run');

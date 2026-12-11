@@ -119,8 +119,6 @@
       <button class="linkbtn" type="button" id="nextAlt" hidden></button>
     </div>
     <!-- History, sets per muscle this week and recovery (2026-12-04, like Hevy and Fitbod) -->
-    <!-- Hybrid athlete: running + gym or running + sport in one week, with run recording (2026-12-10, js/hybrid-ui.js) -->
-    <button type="button" class="prog-line" id="hybridLine"><span><span class="eyebrow">Hybrid athlete</span><b>Running plus gym or sport, one week</b><span class="muted small" id="hybridSub">Record runs, see splits and bests</span></span><span class="chev" aria-hidden="true">›</span></button>
     <button type="button" class="prog-line" id="histLine" hidden><span><span class="eyebrow">History</span><b>Calendar and muscles hit this week</b><span class="muted small" id="histSub"></span></span><span class="chev" aria-hidden="true">›</span></button>
     <!-- Where you train today: Gym / Home / Travel, each with its own equipment (2026-12-05, like Fitbod).
          Below History, not at the top (QK, 2026-12-05: "not important, place it below calendar and muscles hit this week"). -->
@@ -157,7 +155,6 @@
       <p class="log-line">Trained without the app? <button class="linkbtn" type="button" id="checkinBtn">Log it</button> · <button class="linkbtn" type="button" id="logSession">Rate effort</button></p>
     </div>
 
-    <button type="button" class="ghost full" id="runOwn" hidden>Your running plan</button>
 
     <!-- Off the Train tab (QK, 2026-12-04): the programme comes from the sign-up answers (goal, where you train, days a week),
          so clients don't browse, copy or swap programmes. Kept in the page for QK's own use and the tests. -->
@@ -207,18 +204,27 @@
     </div>
     <!-- Training reads like a dashboard (ease-of-use pass, 2026-12-09): today's workout first, the rarely used tools behind one
          "More" row. Every tool keeps its id, and stays one tap further away. -->
-    <details class="card fold train-more" id="trainMore"><summary><b>More</b><span class="muted small">Body map, movement tests, posture, pain, sport</span></summary>
+    <!-- One programme on Training (QK, 2026-12-11: "only that shows over here, to make it simple"). The other programme
+         types sit behind this one quiet fold; js/trainmode.js decides which programme is active and what shows. -->
+    <details class="card fold train-more" id="progSwitch"><summary><b>Other programmes</b><span class="muted small" id="progSwitchSub">Gym, hybrid, sport or rehab</span></summary>
+    <div class="stack" style="gap:10px">
+      <button type="button" class="prog-line" id="pickGym"><span><span class="eyebrow">Gym programme</span><b>Built from your goal and where you train</b><span class="muted small">The app plans every session and every weight</span></span><span class="chev" aria-hidden="true">›</span></button>
+      <!-- Hybrid athlete: running + gym or running + sport in one week, with run recording (2026-12-10, js/hybrid-ui.js) -->
+      <button type="button" class="prog-line" id="hybridLine"><span><span class="eyebrow">Hybrid athlete</span><b>Running plus gym or sport, one week</b><span class="muted small" id="hybridSub">Record runs, see splits and bests</span></span><span class="chev" aria-hidden="true">›</span></button>
+      <!-- A gym sign-up can still reach the sport tools (QK, 2026-12-06). -->
+      <p class="log-line" id="perfLine">Play a sport? <button class="linkbtn" type="button" id="perfLabBtn">Performance lab</button></p>
+      <!-- Rehab for everyone (UX sweep #15). Hidden when a rehab plan is already on Training. -->
+      <button type="button" class="prog-line pain-line" id="painLine" data-go="rehab"><span><span class="eyebrow">Pain or injury?</span><b>Rehab, step by step</b><span class="muted small">Guided exercises for a sore knee, back, shoulder and more</span></span><span class="chev" aria-hidden="true">›</span></button>
+      <button type="button" class="ghost full" id="runOwn" hidden>Your running plan</button>
+    </div>
+    </details>
+    <details class="card fold train-more" id="trainMore"><summary><b>More</b><span class="muted small">Body map, movement tests, posture</span></summary>
     <div class="stack train-tools" style="gap:10px">
       <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. The app learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
       <button type="button" class="tile" data-go="gait"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M8 4c2 0 3 2 3 4s-1 5-3 5-3-3-3-5 1-4 3-4zM16 9c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span><span><b>Test how you move</b><span>Walking and running, jump height, knee control.</span></span></button>
       <button type="button" class="tile" data-go="scan" id="postureTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="M12 7v13M8 10h8M7 21h10"/></svg></span><span><b>Check how you stand</b><span>Posture: two photos, 1 minute. The app gives you a short daily routine for what it sees.</span></span></button>
       <button type="button" class="tile" id="exLibTile" hidden><span class="tile-ic"></span><span><b>Exercise library</b><span>Any single exercise, with the camera checking your form.</span></span></button>
     </div>
-    <!-- For everyone (UX sweep #15): rehab was listed only for people who chose it at sign-up, so a client who hurt a knee
-           later couldn't find it. Hidden when the Rehab section above is already shown. -->
-      <button type="button" class="prog-line pain-line" id="painLine" data-go="rehab"><span><span class="eyebrow">Pain or injury?</span><b>Rehab, step by step</b><span class="muted small">Guided exercises for a sore knee, back, shoulder and more</span></span><span class="chev" aria-hidden="true">›</span></button>
-      <!-- Always on Training (QK, 2026-12-06): a gym sign-up can still reach the sport tools. -->
-      <p class="log-line" id="perfLine">Play a sport? <button class="linkbtn" type="button" id="perfLabBtn">Performance lab</button></p>
     </details>
   </section>
 
@@ -486,6 +492,11 @@
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Bloods</span><h1 class="display h1">Your blood results</h1></div></div>
     <div class="stack" id="lgBloods"></div>
+  </section>
+  <section class="screen" id="bodycomp">
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
+    <div class="page-head"><div><span class="eyebrow">Body composition</span><h1 class="display h1">Your body</h1></div></div>
+    <div class="stack" id="bcRoot"></div>
   </section>
   <section class="screen" id="fitage">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>

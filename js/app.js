@@ -195,6 +195,7 @@ import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
 import { formScore, repsLine } from './formscore.js';
+import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -354,7 +355,7 @@ function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial')
 // Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
 const hubOf = id => ['train', 'hybrid', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
   : id === 'cycle' ? 'cycle' // its own tab for women who track periods (QK, 2026-12-06)
-  : ['longevity', 'fitage', 'vitals', 'skin', 'skincheck', 'skinroutine', 'hair', 'bloods'].includes(id) ? 'longevity'
+  : ['longevity', 'bodycomp', 'fitage', 'vitals', 'skin', 'skincheck', 'skinroutine', 'hair', 'bloods'].includes(id) ? 'longevity'
   : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
 // Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
 let cameFrom = null;
@@ -394,6 +395,7 @@ function tab(id) {
   if (id === 'fitage') renderFitAge();
   if (id === 'longevity') longevityMod().then(m => m.renderLongevity());
   if (id === 'bloods') longevityMod().then(m => m.renderBloods());
+  if (id === 'bodycomp') import('./bodycomp-ui.js').then(m => m.renderBodyComp(S)).catch(e => console.warn('body composition', e));
   if (id === 'progress') import('./picture-ui.js').then(m => m.renderSourcesSettings(S)).catch(e => console.warn('sources', e)); // Settings → Data sources
   if (id === 'skin') skinMod().then(m => m.renderSkin());
   if (id === 'skinroutine') skinMod().then(() => import('./skinroutine-ui.js')).then(m => m.renderSkinRoutine()).catch(e => console.warn('skin routine', e));
@@ -667,6 +669,7 @@ const withSport = p => {
   const out = sportplay.addSportWork(p, pl, LIB); sportMemo = { p, sport: pl.sport, n: pl.perWeek, out }; return out;
 };
 const activeProgram = () => { const b = baseProgram(); return b ? withSport(daysView(b, S.program.days)) : b; };
+const trainSec = () => TM.trainSections(S, { athleteProgram: !!(S.program && (activeProgram()?.athlete || athletes.parseId(S.program.id))) });
 // A missed training day: the more important of the missed session and the next one runs today, the other is left out
 // this week (programs.js missedSwap; QK, 2026-12-09). Only on the weekdays the person chose. "Keep the old order" undoes it.
 const dayWeight = dd => (dd?.items || []).reduce((a, it) => { const c = prog.liftClass(LIB[it[0]]) || ''; return a + (+it[1] || 1) * (c.startsWith('big') ? 3 : c ? 2 : 1); }, 0);
@@ -3618,6 +3621,12 @@ function renderHero() {
   try { renderTrainCal(); } catch (e) { console.warn('train calendar', e); }
   try { renderSetupRow(); } catch (e) { console.warn('setup row', e); }
   const p = activeProgram(), box = $('#progHero');
+  // A hybrid week is the programme: Training shows it in place of the gym or sport programme (QK 2026-12-11).
+  if (trainSec().kind === 'hybrid') {
+    if (!box.querySelector('#hyTrainLine')) box.innerHTML = '<div class="prog-line" id="hyTrainLine"><span><span class="eyebrow">Your programme · Hybrid athlete</span><b>Loading your week…</b></span></div>';
+    hybridMod().then(m => { if (trainSec().kind !== 'hybrid') return; box.innerHTML = m.trainCardHtml(); $('#hyTrainLine').onclick = () => tab('hybrid'); }).catch(e => console.warn('hybrid card', e));
+    return;
+  }
   if (!p) {
     const recId = homeProgram(S.profile.trainPlace) || (S.profile.goal ? pickProgram(S.profile.goal) : null), rec = recId && programById(recId);
     // No programme and none to recommend (e.g. signed up for rehab): don't say "ready" when nothing is (UX pass 2026-12-06).
@@ -3751,7 +3760,16 @@ function openHistory(month = histMonth, day = histDay) {
     <div id="histDayBox"><span class="eyebrow">${esc(new Date(histDay + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</span>${dayHTML}</div></div>`);
 }
 $('#histLine')?.addEventListener('click', () => openHistory(null, null));
-$('#hybridLine')?.addEventListener('click', () => tab('hybrid'));
+// "Other programmes" (QK 2026-12-11): picking one makes it the programme on Training and the old one stops showing.
+$('#hybridLine')?.addEventListener('click', () => { if (S.hybrid) { S.trainPick = { kind: 'hybrid', at: Date.now() }; persist(); } $('#progSwitch').open = false; tab('hybrid'); }); // no week yet: it becomes the programme once saved
+$('#pickGym')?.addEventListener('click', () => {
+  $('#progSwitch').open = false;
+  const ap = S.program?.id ? activeProgram() : null;
+  if (ap && !ap.athlete) { S.trainPick = { kind: 'gym', at: Date.now() }; persist(); renderPrograms(); renderToday(); return toast(`Back to ${ap.name}.`); }
+  const goal = S.profile.goal && S.profile.goal !== 'hybrid' ? S.profile.goal : 'recomp';
+  const rec = homeProgram(S.profile.trainPlace) || pickProgram(goal) || pickProgram('recomp') || COLLECTIONS[0]?.ids?.[0];
+  if (rec) startProgram(rec);
+});
 $('#rsheetBody').addEventListener('click', e => {
   const m = e.target.closest('[data-histm]'); if (m) { const d = new Date(histMonth.y, histMonth.m + +m.dataset.histm, 1); return openHistory({ y: d.getFullYear(), m: d.getMonth() }, histDay); }
   const d = e.target.closest('[data-histd]'); if (d) { openHistory(histMonth, d.dataset.histd); $('#histDayBox')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
@@ -3767,6 +3785,7 @@ $('#rsheetBody').addEventListener('click', e => {
   if (e.target.closest('.hero-prog')) heroClick(e);
 });
 function renderPrograms() {
+  $('#train').dataset.kind = trainSec().kind; // css hides the gym programme parts for a hybrid week or rehab
   renderAthleteBtn(); renderHero();
   { const rp = S.run?.plan; $('#runOwn').hidden = !rp; } // a running plan they started stays one tap away
   try { applyToolPrefs(); } catch {} // sport and rehab sections follow the sign-up answers
@@ -5744,6 +5763,7 @@ function toPlan() {
     const nd = freq.canAdapt(p) && S.profile.daysWanted ? freq.clampDays(S.profile.daysWanted) : freq.defaultDaysFor(p);
     if (S.plan.days.length && S.plan.days.length !== (freq.canAdapt(p) ? nd : p.days)) S.plan.days = [];
     S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(freq.canAdapt(p) ? { days: nd } : {}) };
+    if (S.profile.goal === 'hybrid') S.trainPick = { kind: 'hybrid', at: Date.now() + 1 }; // a hybrid sign-up: the hybrid week is the programme on Training (js/trainmode.js)
     if (!S.plan.days.length) { S.plan.days = defaultDays(nd); S.profile.weeklyGoal = nd; }
     S.profile.trainDays = S.plan.days.length;
     drawObDays(); drawObKnow(p);
@@ -6922,11 +6942,13 @@ const toolKey = t => t.dataset.go || t.id || toolName(t);
 /** Athlete-only buttons for athletes only. */
 const isRehab = () => S.profile?.area === 'rehab' || !!S.rehab?.active || (S.profile?.also || []).includes('rehab');
 /** Training shows the sport section to athletes only and the rehab section to people in rehab only (QK, 2026-12-04). */
+// QK 2026-12-11: Training shows only the programme the person picked (js/trainmode.js). Sport tools with a sport
+// programme (or "Train for a sport" in Profile), rehab only with a rehab plan running; the rest behind "Other programmes".
 function applyToolPrefs() {
-  const a = $('#athleteTools'), r = $('#rehabTools'), pl = $('#painLine'), perf = $('#perfLine'); if (a) a.hidden = !isAthlete(); if (r) r.hidden = !isRehab(); if (pl) pl.hidden = isRehab();
-  // UX pass 2026-12-06: an athlete already has the Performance section, so no "Play a sport?" line under it; and with a
-  // rehab plan running, the rehab tile opens that plan by name instead of offering to start one.
-  if (perf) perf.hidden = isAthlete();
+  const sec = trainSec(), a = $('#athleteTools'), r = $('#rehabTools'), pl = $('#painLine'), perf = $('#perfLine');
+  if (a) a.hidden = !sec.sportTools; if (r) r.hidden = !sec.rehab; if (pl) pl.hidden = sec.rehab;
+  if (perf) perf.hidden = sec.sportTools;
+  const hl = $('#hybridLine'), pg = $('#pickGym'); if (hl) hl.hidden = sec.kind === 'hybrid'; if (pg) pg.hidden = sec.kind === 'gym';
   const t = r?.querySelector('[data-go=rehab]'), rp = S.rehab?.active, c = rp && COND[rp.cond];
   if (t && t.querySelector('b')) {
     t.querySelector('b').textContent = c ? 'Your rehab plan' : 'Rehab for a pain or injury';
