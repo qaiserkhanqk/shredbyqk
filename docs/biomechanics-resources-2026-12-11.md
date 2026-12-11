@@ -79,3 +79,46 @@ SimTK project search on 11 Dec 2026, first page of results for each term:
 
 There was no search for cricket, football or squash specifically, and nothing sport-specific beyond sprinting, cutting
 and throwing appeared.
+
+---
+
+# Hugging Face review (11 December 2026)
+
+Searched the Hugging Face dataset and model hubs for biomechanics, motion capture, pose (2D/3D/4D), SMPL, gait,
+exercise, fitness and sport terms. There were about 800 dataset hits, most of them unrelated (sports betting, robots,
+code "exercises"). Licences were read from each card or the linked licence on 11 Dec 2026.
+
+## Worth trying
+
+| What | Link | Why it matters to Shred | Licence | Next step |
+|---|---|---|---|---|
+| **SynthPose** (Stanford OpenCap team: Gozlan, Falisse, Uhlrich, Chaudhari) | https://huggingface.co/stanfordmimi/synthpose-vitpose-huge-hf (also a `-base-hf` version) | A video pose model that outputs **anatomical marker positions**, like lab mocap markers, not just joints. It comes from the OpenCapBench paper (arXiv 2406.09788), which showed denser markers improve OpenSim joint angles. It could replace or sit alongside the detector on the Deep analysis server. | Apache 2.0 on the card. Its synthetic training data may carry other terms, so check before charging for it. | Test on the OpenCap videos once downloaded and compare joint-angle error with the current server pipeline. |
+| **Sapiens2 pose** (Meta) | https://huggingface.co/facebook/sapiens2-pose-1b (0.4b, 0.8b and 5b versions too) | 308 keypoints, including detailed **feet and hands**. Foot keypoints matter for foot strike, overstride and knee-over-toe checks. Server only (too big for a phone). | Sapiens2 licence: royalty-free, commercial use allowed, with use limits such as no surveillance (github.com/facebookresearch/sapiens2 LICENSE.md). Sapiens **v1** models are CC BY-NC, so don't use those. | Same comparison as SynthPose. Keep the licence copy. |
+| **RTMPose / MediaPipe Pose (LiteRT, Core ML builds)** | e.g. https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Full, https://huggingface.co/qualcomm/RTMPose-Body2d | On-phone pose models. Shred already uses MediaPipe-style pose (js/pose.js, js/angles.js). RTMPose is a possible on-device alternative if MediaPipe struggles. | Apache 2.0 | Only if the on-phone tracker needs replacing. |
+| **SAME-Limb** (Tdongxu) | https://huggingface.co/datasets/Tdongxu/A_Synchronized_Lower_Limb_AMG_sEMG_and_Mocap | 30 people, "everyday training" lower-limb movements with synchronised muscle sensors, optical mocap and knee/ankle angles. Could check the rehab phone-on-limb sensor angles (the accelerometer side) against mocap. | CC BY 4.0 | Read the task list first (not on the card summary). |
+| **Gait120** (cleaned subset, amathislab) | https://huggingface.co/datasets/amathislab/Gait120-EMG | 120 people walking, with EMG, joint angles, mocap markers and SMPL fits. Normal walking ranges for rehab. | CC BY 4.0 (original: Koo et al. 2025, figshare doi 10.6084/m9.figshare.27677016) | Use for walking norms in rehab if needed. |
+| **RepDB exercise database** | https://huggingface.co/datasets/RepDB/exercise-dataset | 708 exercises with images, target muscles, equipment, MET values and instructions (EN/DE/ES). | Free for commercial app use **with an attribution link** (repdb-free licence) | Compare against Shred's own exercise library for gaps. MET values could feed calorie estimates. |
+| **High-speed running motion + force** | https://huggingface.co/datasets/ml303/vector-high-speed-running-motion-force | One runner at 5.2 and 7.0 m/s, 51 markers plus ground forces. Tiny, but real sprint-speed lab data. | MIT | Sanity check for sprint contact-time maths only. |
+
+## Not usable or low value
+
+- **Qualcomm QEVD-FIT-COACH**, https://huggingface.co/datasets/Voxel51/qualcomm-exercise-video-dataset-benchmark
+  - Workout videos with live coaching feedback, which would be very relevant.
+  - Under the **Qualcomm Data Research License**, so research only and not for a paid app.
+- **EgoExo-Fitness** is gated, with an OpenRAIL licence. Fitness videos from first-person and outside cameras. Would need an access request and a licence read.
+- **Sapiens v1** (`facebook/sapiens-*-torchscript`): CC BY-NC.
+- **SportsReflector benchmark** and **PickleBase**: CC BY, but they are a company's own AI form scores, not lab measurements, so they can't check accuracy.
+- **CMU mocap (GLB)**: 2,426 general motion clips, free to use with credit. Animation-grade, not biomechanics-grade. Possibly useful for 3D demo animations in the app.
+- **FineGym-skeleton** (CC BY 4.0): 2D poses of gymnastics for action recognition. No 3D or lab truth.
+- **OPPO2026 squat/lunge/deadlift**: a small set of labelled form-fault images (e.g. lateral raise shrug, torso swing). Apache 2.0, but tiny and unverified.
+- **SAM 3D Body copies** (Comfy-Org, MLX, ONNX ports): the server already uses Meta's original under the SAM Licence. Third-party re-uploads add no rights.
+- **Synthetic tennis, soccer tracking, betting and robot data**: not biomechanics.
+
+## How the search was done
+
+The Hugging Face public API was searched, sorted by downloads. Search terms:
+- biomechanics, motion capture, mocap, human pose, 3d pose, pose estimation
+- sports, athlete, squat, gait, kinematics, opensim, smpl, exercise, fitness, running, sprint, jump
+- basketball, soccer, football, tennis, cricket, golf, yoga, 4d human, markerless, imu, skeleton
+
+Models were searched for pose, 3d human, SMPL, sapiens, vitpose, rtmpose, sam 3d body, gait and sports.
