@@ -8,6 +8,7 @@
 // Each is asked for only when the person turns it on in Settings (never at sign-up). On the website and on Android
 // none of this shows and every call here does nothing.
 // The pure parts (normaliseWeights, importWeights, mealGroups, foodPlan) are unit tested in tests/healthsync.test.mjs.
+import { sandboxHealth } from './ownerpreview.js';
 import { dayKey } from './load.js';
 
 const DAY = 864e5;
@@ -16,7 +17,7 @@ export const FOOD_TYPES = ['diet_kcal', 'diet_protein', 'diet_carbs', 'diet_fat'
 export const FOOD_WINDOW_DAYS = 30; // meals older than this are left as they are in Apple Health
 export const WEIGHT_DAYS = 30;      // how far back scale weigh-ins are read
 
-const plugin = () => globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Health;
+const plugin = () => sandboxHealth(globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Health); // no writes during an owner preview
 /** Only the iPhone app can write to Apple Health. Android (Health Connect) and the website: false. */
 export const canSyncHealth = (P = plugin()) => !!P && globalThis.Capacitor?.getPlatform?.() === 'ios';
 

@@ -1,3 +1,5 @@
+// First import on purpose: the owner preview sandbox must be in place before any module reads storage.
+import * as OP from './ownerpreview.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
@@ -212,6 +214,7 @@ const GUIDE = [
   { text: 'Every tool sits in its own tab at the bottom: Training, Nutrition, Longevity and Mind. That\'s all you need to know for now.', spot: '.tabs' },
 ];
 renderScenBanner(); // a loaded scenario says so from the first frame (js/scenarios.js)
+OP.initOwnerPreview({ toast: m => toast(m) }); // owner preview banner and Settings switch (js/ownerpreview.js)
 // Screenshot runs on the Mac's iPhone simulator: ?scenario=<id>&week=<n> loads that person. Only on this computer (localhost).
 { const q = new URLSearchParams(location.search), id = q.get('scenario');
   if (id && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
@@ -2825,7 +2828,7 @@ $('#rsheetBody').addEventListener('click', e => {
 /* ---------- Coach connection: sync numbers, hear the coach's messages ---------- */
 // Off unless the server is configured (js/cloud-config.js). Everything works offline; sync catches up later.
 // A loaded scenario (js/scenarios.js) is simulated data: no cloud client, so nothing of it reaches the coach server.
-const cloud = cloudOn() && !scen.scenarioOn() ? new Cloud({ url: CLOUD.url, anonKey: CLOUD.anonKey, session: S.cloud?.session || null, onSession: s => { (S.cloud ||= {}).session = s; persist(); } }) : null;
+const cloud = cloudOn() && !scen.scenarioOn() && !OP.previewOn() ? new Cloud({ url: CLOUD.url, anonKey: CLOUD.anonKey, session: S.cloud?.session || null, onSession: s => { (S.cloud ||= {}).session = s; persist(); } }) : null;
 let syncing = false;
 PHOTO_CONFIG.getToken = () => cloud?.session?.access_token || null; // lets the photo server check it's a real client
 VOICE_CONFIG.getToken = () => cloud?.session?.access_token || null; // same for the voice server (js/voicecloud.js)
@@ -4062,7 +4065,7 @@ $('#scanSide').onchange = e => { guidedScan(e.target.files[0], 'side'); e.target
 /* ---------- Diagnostics ---------- */
 function renderDiag() {
   const errs = ErrorLog.read(), last = recorder2.toJSON();
-  $('#diagTable').innerHTML = `<span>App version</span><span>${APP_VERSION}</span><span>Live tracking model</span><span>${liveModelName()}</span>
+  $('#diagTable').innerHTML = `<span data-appver>App version</span><span data-appver>${APP_VERSION}</span><span>Live tracking model</span><span>${liveModelName()}</span>
     <span>Last session</span><span>${last.frames.length ? `${last.meta.kind} · ${last.frames.length} frames · ${Math.round(measuredFps(last.frames.map(f => f.t))) || '–'} fps` : 'none yet'}</span>
     ${last.meta?.result?.quality ? `<span>Last recording quality</span><span>${last.meta.result.quality.score}/100</span>` : ''}
     <span>Errors logged</span><span class="${errs.length ? 'hot' : 'ok'}">${errs.length}</span>

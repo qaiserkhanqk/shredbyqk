@@ -21,6 +21,7 @@
 // "Longest sleep that night" is the app's own rule: neither Apple Health nor Health Connect marks a main sleep. It is
 // used only for hours slept and for which HRV/breathing readings belong to the night. The cycle's temperature
 // contract needs the SOURCE's own night attribution; see cycleTempPackets.
+import { sandboxHealth } from './ownerpreview.js';
 import { WearableAdapter, METRICS, validTzOffset } from './cycle/wearables.js';
 
 const DAY = 864e5;
@@ -47,7 +48,7 @@ export const PARAMS = Object.freeze({
 const ASLEEP = ['asleep', 'core', 'deep', 'rem'];
 
 /* ---------- Where the plugin is ---------- */
-const plugin = () => globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Health;
+const plugin = () => sandboxHealth(globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Health); // no writes during an owner preview
 export const canReadHealth = () => !!plugin();
 export const platform = () => (canReadHealth() ? (globalThis.Capacitor.getPlatform?.() === 'android' ? 'android' : 'ios') : null);
 export const storeName = (p = platform()) => (p === 'android' ? 'Health Connect' : 'Apple Health');

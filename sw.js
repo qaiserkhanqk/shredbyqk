@@ -40,6 +40,8 @@ const SHELL = [
   'js/setups.js',
   'js/jointflag.js',
   'js/scenarios.js',
+  'js/ownerpreview.js',
+  'js/ownerpreview-personas.js',
   'js/assess.js',
   'js/assist-i18n.js',
   'js/assist.js',
