@@ -13,7 +13,7 @@ const check = (name, ok, detail = '') => { count++; console.log(`${ok ? 'ok  ' :
 (async () => {
   const P = await import('../js/perflab.js');
   // Known problems: left knee bends 14° less than the right; left knee moves in 14° at the bottom.
-  const RESULT = P.sampleResult('squat', { kneeL: 86, kneeR: 100, hipAddL: 14 });
+  const RESULT = P.sampleResult('squat', { kneeL: 86, kneeR: 100, hipAddL: 20 });
   const b = await launch();
   const c = await b.newContext({ viewport: { width: 1100, height: 900 }, serviceWorkers: 'block' });
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });

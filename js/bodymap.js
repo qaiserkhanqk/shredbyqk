@@ -134,6 +134,10 @@ export function analyseBodyMap(frames) {
 // asks for more range than the person showed they have. Keys are read by the rules in exercises.js
 // (via lim()), plus downT / upT, which set where a rep counts.
 
+// Shin tilt from vertical at the bottom of a squat below which ankles count as tight. Was 28°, which flagged all 10
+// healthy lab squatters (AddBiomechanics, worse side 22.9°, P10–P90 16.1–26.2°). 17° signed off by QK, 11 Dec 2026.
+// docs/norms-addbiomechanics-2026-12-11.md.
+export const TIGHT_SHIN_DEG = 17;
 export const anthroLeanLimit = femurTorso => Math.min(60, Math.max(38, 45 + (femurTorso - 0.85) * 60));
 
 // Lockout: "straight" is judged against how straight THEIR joint goes, standing relaxed.
@@ -161,7 +165,7 @@ export function personalFor(pattern, b) {
       P.sqLean = Math.round(Math.min(62, Math.max(anthroLeanLimit(b.femurTorso), b.leanAtDepth + 6)));
       P.femurTorso = b.femurTorso;
       P.sqValgus = b.kneeRatioStand ? Math.min(0.8, r2(b.kneeRatioStand * 0.85)) : 0.8;
-      P.tightAnkles = (b.shinAtDepth != null && b.shinAtDepth < 28) || (b.heelRise != null && b.heelRise > 0.2);
+      P.tightAnkles = (b.shinAtDepth != null && b.shinAtDepth < TIGHT_SHIN_DEG) || (b.heelRise != null && b.heelRise > 0.2);
       break;
     case 'lunge':
       P.luLean = Math.round(clamp(25 + (b.femurTorso - 0.85) * 40, 20, 35));
@@ -202,9 +206,10 @@ export function personalFor(pattern, b) {
 export const personalThresholds = b => personalFor('squat', b);
 
 // What the body map changed for a pattern, in plain words (shown on the setup sheet). A line appears
-// only when this person's limit differs from what a typical body would get.
+// only when this person's limit differs from what a typical body would get. Lean and shin at depth are the
+// AddBiomechanics lab medians (59° and 23°, signed off by QK, 11 Dec 2026; docs/norms-addbiomechanics-2026-12-11.md).
 const TYPICAL = { ok: true, femurTorso: 0.85, armTorso: 1.15, kneeStraight: 180, hipStraight: 180, elbowStraight: 180, line: 180, calfLift: 0.5,
-  kneeMin: 70, leanAtDepth: 35, shinAtDepth: 35, heelRise: 0, hingeMin: 60, shoulderFlex: 175, shoulderAbd: 175, kneeRatioStand: 1 };
+  kneeMin: 70, leanAtDepth: 59, shinAtDepth: 23, heelRise: 0, hingeMin: 60, shoulderFlex: 175, shoulderAbd: 175, kneeRatioStand: 1 };
 export function fitLines(pattern, b) {
   const P = personalFor(pattern, b), D = personalFor(pattern, TYPICAL); if (!P) return [];
   const ch = k => P[k] != null && P[k] !== D[k], out = [];
@@ -233,7 +238,7 @@ export function explainBodyMap(b) {
   const sq = personalFor('squat', b), out = [];
   const ft = b.femurTorso;
   out.push(ft >= 0.95
-    ? { title: 'Long thighs for your torso', detail: `Your thigh-to-torso ratio is ${ft} (about 0.85 is typical). To stay balanced over your feet you have to lean forward more in squats and lunges, so that's normal for you. QK allows you up to ${sq.sqLean}° of lean in a squat instead of the usual 45°.` }
+    ? { title: 'Long thighs for your torso', detail: `Your thigh-to-torso ratio is ${ft} (about 0.85 is typical). To stay balanced over your feet you have to lean forward more in squats and lunges, so that's normal for you. QK allows you up to ${sq.sqLean}° of lean in a squat, more than the 45° starting point for typical proportions.` }
     : ft <= 0.78
       ? { title: 'Short thighs for your torso', detail: `Your thigh-to-torso ratio is ${ft}. You can squat quite upright, so QK expects your chest to stay tall (up to ${sq.sqLean}° of lean).` }
       : { title: 'Typical proportions', detail: `Your thigh-to-torso ratio is ${ft}. QK allows up to ${sq.sqLean}° of forward lean at the bottom of your squat.` });

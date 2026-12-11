@@ -103,7 +103,7 @@ Each rule in the app comes from a published principle. This file maps the code t
 | Measure | How it's measured | Typical range | Evidence |
 |---|---|---|---|
 | Gait events | Heel strike is the foot's most-forward point relative to the pelvis; toe-off is its most-backward point. | — | Zeni, Richards & Higginson (2008), *Gait & Posture*: coordinate-based event detection |
-| Cadence | Median step time | Walk 100–125, run 160–190 steps/min | Perry & Burnfield, *Gait Analysis* |
+| Cadence | Median step time | Walk 100–125, run 160–190 steps/min (running: never flagged over 190; under 160 flagged only above about 2.5 m/s when speed is known) | Perry & Burnfield, *Gait Analysis*; AddBiomechanics lab running (QK sign-off 11 Dec 2026) |
 | Stance time | Heel strike to toe-off, as a % of the stride | Walk ~60% | Perry & Burnfield |
 | Knee bend in swing | Peak knee flexion between toe-off and the next heel strike | Walk ~55–70° | Perry & Burnfield |
 | Hip extension | Thigh angle behind vertical in late stance | Walk 8°+ | Reduced hip extension is linked to tight hip flexors and shorter stride |
@@ -205,7 +205,7 @@ A 5–15 minute session: rate tension (0–10) → slow breathing with optional 
   - `tools/import-categories.py` gives each one a coaching mode and a guide in the app's own words. Olympic squat, press and hinge variants use the matching camera checks; the full lifts are labelled as needing a coach, because they're too fast and complex for a phone to judge reliably.
   - Running sessions and HYROX are hand-written. HYROX uses the race order and distances (8 × 1 km run plus SkiErg, sled push, sled pull, burpee broad jump, row, farmer's carry, sandbag lunges and wall balls); weights vary by division, so the app points to hyrox.com.
   - Pilates follows the classical mat order from Joseph Pilates' *Return to Life Through Contrology* (1945), with guides in the app's own words.
-- **Not yet verified:** NSCA text, wording against the manual itself (it couldn't be fetched); the exact ankle dorsiflexion cut-off (no consensus value was found, so the app uses a conservative 28° shin angle and doesn't quote a "typical" number).
+- **Not yet verified:** NSCA text, wording against the manual itself (it couldn't be fetched); the exact ankle dorsiflexion cut-off (no consensus value was found, so the app uses a 17° shin angle, set from AddBiomechanics lab squats and signed off by QK on 11 Dec 2026 (the earlier 28° flagged every healthy lab squatter; docs/norms-addbiomechanics-2026-12-11.md), and doesn't quote a "typical" number).
 
 ### NSCA-based rules (built from the sources above, read directly)
 

@@ -146,6 +146,25 @@ export const angle3 = (a, b, c) => { const u = sub(a, b), w = sub(c, b), m = len
 /** Heading of a left→right line about the vertical axis (degrees): 0 = square to the front camera. */
 const heading = (l, r) => deg(Math.atan2(r.z - l.z, r.x - l.x));
 
+// Knee-in (valgus) is judged at about 60° of knee bend on the way down, not at the deepest point. At deep bend the
+// thigh is foreshortened and the hip–knee–ankle angle mostly tracks depth: in AddBiomechanics lab squats it read about
+// −53° at depth for every healthy squatter. Signed off by QK, 11 Dec 2026 (docs/norms-addbiomechanics-2026-12-11.md).
+export const KNEE_REF_DEG = 60, KNEE_REF_TOL = 15;
+/**
+ * Index of the frame with about `target` degrees of knee bend on the way down to frame `end` (the deepest point): walks
+ * back from `end` until the knee is at or below target and returns the closest frame. -1 when no frame comes within tol
+ * degrees (the person never bent that far, or the leg wasn't seen).
+ */
+export function indexAtKneeBend(knee, end = knee.length - 1, target = KNEE_REF_DEG, tol = KNEE_REF_TOL) {
+  let best = -1, gap = Infinity;
+  for (let i = Math.min(end, knee.length - 1); i >= 0; i--) {
+    const v = knee[i]; if (v == null || !Number.isFinite(v)) continue;
+    const d = Math.abs(v - target); if (d < gap) { gap = d; best = i; }
+    if (v <= target) break;
+  }
+  return gap <= tol ? best : -1;
+}
+
 /** Every measurement for one frame. Flexion: 0 = straight. */
 export function measure(P) {
   const hip = mid3(P[L.lHip], P[L.rHip]), sh = mid3(P[L.lSh], P[L.rSh]), trunk = sub(sh, hip);
@@ -213,8 +232,9 @@ export function report(rec, { preset = 'squat', bowlArm = 'R', series = null, ke
   const flags = [];
   for (const s of asym) if (s.diff >= 10 && s.pct >= 10) flags.push(`${s.name}: ${Math.round(s.diff)}° difference between left and right. Worth checking strength and mobility on the ${s.left < s.right ? 'left' : 'right'}.`);
   if (pr.key === 'deepest') {
-    const v = Math.max(M[ki].valgusL, M[ki].valgusR);
-    if (v >= 10) flags.push(`Knees moving in about ${Math.round(v)}° at the bottom. In lab studies, more knee-inward angle went with higher knee load (Sigward 2015). Re-test and coach knees over toes.${keys ? ' From one camera this is a rough estimate: re-check with a front-on video.' : ''}`);
+    const at60 = side => { const i = indexAtKneeBend(M.map(m => m['knee' + side]), ki); return i < 0 ? NaN : M[i]['valgus' + side]; };
+    const v = Math.max(...['L', 'R'].map(at60).filter(Number.isFinite));
+    if (v >= 10) flags.push(`Knees moving in about ${Math.round(v)}° on the way down (measured at about ${KNEE_REF_DEG}° of knee bend). In lab studies, more knee-inward angle went with higher knee load (Sigward 2015). Re-test and coach knees over toes.${keys ? ' From one camera this is a rough estimate: re-check with a front-on video.' : ''}`);
   }
   if (preset === 'bowling') {
     const e = bowlArm === 'L' ? 'elbowL' : 'elbowR', hz = rec.info.hz, from = Math.max(0, ki - Math.round(0.15 * hz));

@@ -19,13 +19,14 @@ const errs = rec.frames.map(f => { const truth = pose(f.t + 0).k; const m = meas
 const mae = errs.reduce((a, b) => a + b, 0) / errs.length;
 check(`3D knee bend matches the truth (mean error ${mae.toFixed(1)}°, worst ${Math.max(...errs).toFixed(1)}°)`, mae < 3 && Math.max(...errs) < 8);
 
-// A pose with both knees moving in: the front view sees it; the 3D angle reports it as valgus.
-const vS = film('side', { W: 1920, H: 1080, ppm: 420, opts: { valgus: 1 } }), vF = film('front', { W: 1080, H: 1920, ppm: 600, opts: { valgus: 1 } });
+// A pose with both knees moving in: the front view sees it; the 3D angle reports it as valgus. Knee-in is judged at about
+// 60° of knee bend on the way down (QK sign-off 11 Dec 2026), where this pose's cave is smaller than at depth, so 1.5.
+const vS = film('side', { W: 1920, H: 1080, ppm: 420, opts: { valgus: 1.5 } }), vF = film('front', { W: 1080, H: 1920, ppm: 600, opts: { valgus: 1.5 } });
 const vRec = reconstruct(vS, vF, { heightM: 1.75, sideW: 1920, sideH: 1080, frontW: 1080, frontH: 1920 });
 const vRep = report(vRec, { preset: 'squat' });
 check('squat report: deepest point found', vRep.key?.label === 'Deepest point' && Math.abs(vRep.rows.find(r => r.key === 'kneeL').at - 100) < 6, JSON.stringify(vRep.rows.find(r => r.key === 'kneeL')));
 const valgAt = Math.max(vRep.rows.find(r => r.key === 'valgusL').at, vRep.rows.find(r => r.key === 'valgusR').at);
-check(`knee alignment: valgus seen at the bottom (${valgAt.toFixed(0)}°) and flagged`, valgAt > 5 && vRep.flags.some(f => /Knees moving in/.test(f)), JSON.stringify(vRep.flags));
+check(`knee alignment: valgus seen at the bottom (${valgAt.toFixed(0)}°) and flagged`, valgAt > 5 && vRep.flags.some(f => /Knees moving in/.test(f) && /about 60° of knee bend/.test(f)), JSON.stringify(vRep.flags));
 const plain = report(rec, { preset: 'squat' });
 check('knee alignment: straight knees are not flagged', !plain.flags.some(f => /Knees moving in/.test(f)), JSON.stringify(plain.flags));
 

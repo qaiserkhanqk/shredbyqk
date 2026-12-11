@@ -19,7 +19,7 @@ const doc = readFileSync(new URL('../docs/perflab-rules.md', import.meta.url), '
 check('doc lists every rule marked "[J] needs QK sign-off"', RULES.every(r => new RegExp('`' + r.id + '`[^\\n]*\\[J\\] needs QK sign-off').test(doc)));
 
 // ---- Draft from a mocked squat report with known problems ----
-const squat = P.buildReport(P.sampleResult('squat', { kneeL: 86, kneeR: 104, hipAddL: 14, ankleR: 18, trunkLean: 52 }), { preset: 'squat' });
+const squat = P.buildReport(P.sampleResult('squat', { kneeL: 86, kneeR: 104, hipAddL: 20, ankleR: 15, trunkLean: 70 }), { preset: 'squat' });
 const d = P.draftFor(squat, { lib: LIB, now: NOW });
 const rules = d.findings.map(f => f.rule);
 check('squat draft: 3–5 findings', d.findings.length >= 3 && d.findings.length <= 5, rules.join());
