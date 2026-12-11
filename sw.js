@@ -14,6 +14,8 @@ const SHELL = [
   'icons/icon-192.png',
   'icons/apple-touch-icon.png',
   'js/accuracy.js',
+  'js/library-howto.js',
+  'js/library-img.js',
   'js/menushare.js',
   'js/coach-menus.js',
   'js/activity.js',

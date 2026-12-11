@@ -9,6 +9,8 @@ import { MORE } from './library-more.js';
 import { ATHLETE } from './library-athlete.js';
 import { LIB_ENTRIES as RUN_DRILLS } from './rundrills.js';
 import { BODY_EXERCISES } from './bodybuild.js';
+import { HOWTO } from './library-howto.js';
+import { EX_IMG, IMG_DIR } from './library-img.js';
 
 // Training types shown as extra filters next to the muscle groups.
 export const KINDS = { Plyometrics: 'plyo', Olympic: 'olympic', Stretching: 'stretch', Cardio: 'cardio', Running: 'run', HYROX: 'hyrox', Pilates: 'pilates' };
@@ -341,6 +343,12 @@ const FLAGS = {
   stepUp: { step: true }, xBarbellStepUp: { step: true }, xStepUpWithKneeRaise: { step: true }, stepDown: { step: true },
 };
 for (const x of LIBRARY) Object.assign(x, FLAGS[x.id]);
+// "How to do it" for camera lifts that had no guide (js/library-howto.js), and RepDB pictures (js/library-img.js).
+// An exercise's own guide always wins. img: picture paths, start pose first.
+for (const x of LIBRARY) {
+  if (!x.guide && HOWTO[x.id]) x.guide = HOWTO[x.id];
+  if (EX_IMG[x.id]) x.img = EX_IMG[x.id].map(f => `${IMG_DIR}${f}.webp`);
+}
 
 export const LIB = Object.fromEntries(LIBRARY.map(x => [x.id, x]));
 

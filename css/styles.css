@@ -2416,3 +2416,6 @@ details.fold-more > .fold-body > #lgPicture { padding: 0; background: none; bord
 #skRoutine .cta, details.fold-more .cta:not([data-mood]):not([data-bxcard=support] .cta) {
   background: transparent; color: var(--text); border: 1px solid var(--hair-strong); padding: 12px 18px; min-height: 44px; font-weight: 650; }
 #skRoutine .cta:hover, details.fold-more .cta:not([data-mood]):not([data-bxcard=support] .cta):hover { background: rgba(var(--hi-rgb), .04); border-color: rgba(var(--accent-rgb), .45); }
+/* Exercise pictures in the workout log's "How to do it" fold (RepDB, 2026-12-11). Light-blue backgrounds, so rounded tiles. */
+.ex-pics { display: flex; gap: 8px; margin: 6px 0 2px; }
+.ex-pics img { width: 128px; max-width: 46%; height: auto; aspect-ratio: 1; border-radius: 12px; }
