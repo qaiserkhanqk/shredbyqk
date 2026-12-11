@@ -208,3 +208,15 @@ export function doseOf(x, it) {
   const r = String(it?.[2] ?? '').trim(), m = MIN_RE.exec(r), n = /^(\d+)\s*(rounds?\b|×|x\b)/.exec(r);
   return { mins: m ? +m[1] : x?.mins, rounds: n ? +n[1] : x?.rounds };
 }
+
+/** The library item with today's dose laid over it, so the coach's intro line and the timer use the same numbers. */
+export function withDose(x, it) {
+  const d = doseOf(x, it);
+  return { ...x, ...(d.mins != null && { mins: d.mins }), ...(d.rounds != null && { rounds: d.rounds }) };
+}
+
+/** Minutes for steady cardio (walk, easy bike, easy run): today's plan minutes, else the timed default, else the hold. */
+export function steadyMins(x, it) {
+  const m = withDose(x, it).mins;
+  return m != null ? m : Math.round((x?.hold || 600) / 60);
+}

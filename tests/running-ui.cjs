@@ -126,6 +126,12 @@ const BANNED = /unlock|elevate|game-changer|prevents? injur|guarantee|\bcures?\b
       const v = await p.evaluate(async () => (await axe.run('#rsheet', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })).violations.filter(x => ['critical', 'serious'].includes(x.impact)).map(x => `${x.id}: ${x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(' | ')}`));
       check('running sheet: no critical or serious WCAG A/AA violations (axe)', !v.length, v.join(' ;; '));
     } else console.log('note: axe-core not installed, WCAG audit of the running sheet skipped');
+    // The setup's intro line says the same minutes as the timer will run (today's plan dose, not the library default).
+    for (const k of ['runEasy', 'runLong', 'runTempo']) {
+      const r = await p.evaluate(k => { const sh = window.__shred; sh.openSetup(k); const d = document.querySelector('#setupSteps details'); if (d) d.open = true;
+        return { mins: sh.timerMins(k), text: document.querySelector('#setupSteps')?.textContent || '' }; }, k);
+      check(`${k}: intro line says the timer's ${r.mins} minutes`, r.mins > 0 && new RegExp(`\\b${r.mins} minutes`).test(r.text) && !/\b10 minutes\b/.test(k === 'runEasy' ? r.text : ''), r.text.slice(0, 200));
+    }
     check('no page errors', !errs.length, errs.join(' | '));
   } catch (e) { fails++; console.log('FAIL crashed: ' + e.message); }
   finally { await b.close(); }

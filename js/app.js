@@ -1039,7 +1039,9 @@ function openSetup(k) {
     // One line on screen, the rest folded (QK, 2026-12-10 #4: the easy bike's screen was all text). Steady cardio is
     // timed in minutes, not as a "hold".
     const guide = String(item.guide || ''), first = guide.split(/(?<=\.)\s/)[0], rest = guide.slice(first.length).trim();
-    const how = cardio ? `QK times about ${Math.round((item.hold || 600) / 60)} minutes and tells you the time left. A camera can't judge this one, so there's no form score.` : c.how(item);
+    // Today's dose, not the library default, so the intro line says the same minutes or rounds as the timer.
+    const it = (dayItems() || []).find(x => x[0] === k);
+    const how = cardio ? `QK times about ${sessionCap.steadyMins(item, it)} minutes and tells you the time left. A camera can't judge this one, so there's no form score.` : c.how(sessionCap.withDose(item, it));
     $('#setupTitle').textContent = cardio ? 'QK times your session' : c.title;
     $('#setupSteps').innerHTML = `<li>${esc(first)}<details class="fold setup-more"><summary class="small">More detail</summary><p class="small" style="margin:6px 0 0">${esc([rest, how, ...(c.note && !cardio ? [c.note] : [])].filter(Boolean).join(' '))}</p></details></li>`;
   }
@@ -1846,7 +1848,7 @@ $('#restBtn').onclick = () => {
 // Used where a phone camera can't judge the movement. QK paces a controlled tempo
 // (3 s lowering, 1 s pause, 1 s lifting) or times a hold — no form score is invented.
 function startGuided() {
-  const item = LIB[exKey], mode = coachOf(item), dose = sessionCap.doseOf(item, (dayItems() || []).find(x => x[0] === exKey)); // today's minutes or rounds
+  const item = LIB[exKey], mode = coachOf(item), dose = sessionCap.withDose(item, (dayItems() || []).find(x => x[0] === exKey)); // today's minutes or rounds, as the intro line says
   const target = mode === 'hold' ? item.hold || 10 : mode === 'timer' ? (dose.mins || 20) * 60 : mode === 'intervals' ? dose.rounds : mode === 'stopwatch' ? 0 : item.reps || 10;
   $('#setup').hidden = true; $('#summary').hidden = true; $('#live').hidden = false;
   live = { mode: 'guided', coach: mode, source: 'voice', done: false, reps: 0, secs: 0, timers: [], target };
@@ -5808,7 +5810,7 @@ function finishWelcome() {
 }
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__shred = { S, CONFIG, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
+window.__shred = { S, CONFIG, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */

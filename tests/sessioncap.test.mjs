@@ -102,5 +102,19 @@ ok('dose: library default', C.doseOf(LIB.runLong, null).mins === 60);
   ok('notes: no banned words', !/unlock|elevate|revolutionis|game.?changer|guarantee/i.test(all), all);
 }
 
+// The coach's intro line and the timer read the same dose (coordinator, 2026-12-11).
+{
+  const capped = ['runLong', 1, '25 min', 0];
+  ok('intro dose: shortened long run says 25 min', C.withDose(LIB.runLong, capped).mins === 25);
+  ok('intro dose: matches the timer dose', C.withDose(LIB.runLong, capped).mins === C.doseOf(LIB.runLong, capped).mins);
+  ok('intro dose: timer line text says 25 minutes', /^25 minutes/.test(`${C.withDose(LIB.runLong, capped).mins} minutes`));
+  ok('intro dose: rounds follow the plan', C.withDose(LIB.runIntervals, ['runIntervals', 1, '4 rounds', 0]).rounds === 4);
+  ok('intro dose: library default when not in the plan', C.withDose(LIB.runLong, null).mins === 60);
+  ok('intro dose: library item is not changed', LIB.runLong.mins === 60);
+  ok('steady cardio: easy run uses its 30 min default, not 10', C.steadyMins(LIB.runEasy, null) === 30);
+  ok('steady cardio: shortened easy run says the plan minutes', C.steadyMins(LIB.runEasy, ['runEasy', 1, '15 min', 0]) === 15);
+  ok('steady cardio: walk keeps its 10-minute hold', C.steadyMins(LIB.walk, null) === 10);
+}
+
 console.log(`sessioncap: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
