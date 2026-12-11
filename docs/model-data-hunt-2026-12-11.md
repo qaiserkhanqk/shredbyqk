@@ -248,3 +248,18 @@ acne and hair sets whose photo origin is unknown, Hartmann 2026 data.
 
 Settled by this search (for the record): there is no open, commercially licensed trained model or large
 individual-level dataset for the menstrual cycle. Shred's rules plus cited evidence remain the right base.
+
+---
+
+## Head-to-head: outside models vs Shred (added later on 11 Dec 2026)
+
+QK's question: are any of these better than what Shred does now, and if so, switch.
+
+| Area | What was compared | Result | Switched? |
+|---|---|---|---|
+| Skin | Top pick (MediaPipe Face Landmarker) | Shred already uses it (`js/skinface.js`). | Nothing to switch |
+| Cycle, dates | Shred's estimate vs 5 alternatives, incl. pulling towards the population average (the core of the Columbia model) | Already tested on 100 held-out women (`docs/design-comparison-marquette.md`): no alternative clearly better. | No |
+| Cycle, temperature | Shred's research-only rule vs Oura/Ava methods | Not testable: the only open temperature data (mcPHASES) needs PhysioNet credentials. | No |
+| Hair | — | No outside model replaces anything; Shred doesn't measure hair from photos. | No |
+| Rehab form | Shred's real per-rep rules vs a small trained model, on UI-PRMD and IntelliRehabDS, scored on unseen people | Squat (side) and lunge: no clear difference. Curl (elbow flexion): model better (74–76% vs 87–89% agreement). Sit-to-stand: probably better. Shoulder raises: model far ahead, but only because Shred's gym raise rule flags anything above 110°, so full-range rehab raises always fail. Full report: `docs/rehab-form-vs-trained-2026-12-11.md`. | **Not yet**: lab skeletons only, no phone test, and rehab thresholds await physio sign-off |
+| Food photos | Shred's photo-to-calories on 60 weighed Nutrition5k plates vs published models | Shred about 60% off on US cafeteria food (largely outside its Pakistani catalogue). Published models reach 15–26%, but none have released weights and all are trained on that one cafeteria only. Full report: `docs/food-photo-nutrition5k-2026-12-11.md`. | No usable model exists |
