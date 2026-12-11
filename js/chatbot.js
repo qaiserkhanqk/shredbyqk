@@ -64,7 +64,7 @@ export function handoverText(text, reason, coachName = 'QK') {
   const safety = reason === 'Feeling unsafe' ? {
     en: ` If you feel unsafe right now, please call your emergency number now (${crisisLine('en')}) or talk to someone close to you. You matter.`,
     roman: ` Agar abhi aap ko lagta hai ke aap mehfooz nahi hain, to foran emergency number par call karein (${crisisLine('roman')}) ya kisi apne se baat karein. Aap ki zindagi qeemti hai.`,
-    ur: ` اگر آپ ابھی خود کو غیر محفوظ محسوس کر رہے ہیں تو فوراً ایمرجنسی نمبر پر کال کریں (${crisisLine('ur')}) یا کسی اپنے سے بات کریں۔`,
+    ur: ` اگر ابھی آپ کو لگتا ہے کہ آپ محفوظ نہیں ہیں، تو فوراً ایمرجنسی نمبر پر کال کریں (${crisisLine('ur')}) یا کسی اپنے سے بات کریں۔ آپ کی زندگی قیمتی ہے۔`,
     ar: ` إذا كنت تشعر الآن بأنك لست بأمان، اتصل فوراً برقم الطوارئ (${crisisLine('ar')}) أو تحدث مع شخص قريب منك.`,
   }[lang] ?? '' : '';
   const doctor = reason === 'Red flag' ? ' ' + (RED_FLAG_TEXT[lang] || RED_FLAG_TEXT.en) : '';

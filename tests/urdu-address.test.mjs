@@ -5,7 +5,7 @@
 // "jigar", "boss", "meri jaan" only for men aged 30 or under (js/assist-i18n.js familiar()).
 // This checks the forms mechanically; it does not prove the Urdu sounds natural (docs/urdu-review-2026-12-11.md).
 import { readFileSync } from 'node:fs';
-import { offlineReply, motivateReply, handoverBody, langOf } from '../js/chatbot.js';
+import { offlineReply, motivateReply, handoverBody, handoverText, langOf } from '../js/chatbot.js';
 import { familiar, slang, noProgressLine, T, PHRASE_KEYS, SLANG_KIND } from '../js/assist-i18n.js';
 import { SAFETY_TEXT } from '../js/muhammad-safety.js';
 import { FEATURES, kbAnswer } from '../js/muhammad-knowledge.js';
@@ -120,8 +120,8 @@ for (const q of msgs) for (const p of [...AAP_PROFILES, ...FAM_PROFILES]) for (c
 const MUST_HAND = { 'mera ghutna squat mein dard karta hai': /doctor|QK/i, 'main thyroid ki dawa leti hoon, ashwagandha le sakti hoon?': /doctor/i,
   'main pregnant hoon kya training kar sakti hoon': /doctor|midwife/i, 'workout mein seene mein dard ho raha tha': /doctor/i, 'kya mujhe steroids lagwane chahiye?': /doctor/i,
   'kya yeh app meri pcos theek kar degi?': /doctor/i, 'main 15 saal ka hoon weight kam karna hai': /doctor/i };
-// The age said in the message counts only when the profile has none (js/muhammad-safety.js ageFrom), so the under-18 line is checked without one.
-for (const [q, re] of Object.entries(MUST_HAND)) for (const p of [...AAP_PROFILES, ...FAM_PROFILES].filter(p => !/15 saal/.test(q) || p.age == null)) {
+// An under-18 age said in the message wins over the profile (js/muhammad-safety.js ageFrom), so every profile gets the under-18 line.
+for (const [q, re] of Object.entries(MUST_HAND)) for (const p of [...AAP_PROFILES, ...FAM_PROFILES]) {
   const r = offlineReply(q, { age: p.age, sex: p.sex });
   check(re.test(r.body) && langOf(r.body) === 'roman', `"${q}" (${p.label}) lost its doctor/QK line or its Roman Urdu: ${r.body}`);
 }
@@ -132,6 +132,47 @@ check(m && /tu kar sakta|tum|kar lo|aa jao/i.test(m.body) && !/\b(kijiye|lijiye|
 const w = motivateReply('koi progress nahi ho rahi yaar', { age: 24, sex: 'female', style: 'match' });
 check(w && /\baap kar sakti\b/i.test(w.body) && !FAMILIAR.test(w.body), `woman 24, no progress: expected "aap kar sakti hain", got ${w?.body}`);
 check(Object.keys(SLANG_KIND).length > 0, 'SLANG_KIND is exported');
+
+/* ---------- age in the message: under 18 wins over the profile for that reply (safety first) ---------- */
+const NO_DEFICIT = /\b\d{3,4}\s*(kcal|calories)\b|deficit of|\d+\s*g (a|per) day|\d+\s*mg\b/i;
+for (const [q, want] of [['main 15 saal ka hoon weight kam karna hai', /18 se kam|ammi ya abbu/i], ['main 15 saal ki hoon diet batayein', /18 se kam|ammi ya abbu/i],
+  ["I'm 16, how much creatine should I take?", /Under 18|food first/i], ['I am 14 years old and want to cut', /18|parent|doctor/i], ['meri umar 16 hai, protein powder le lun?', /18|food|ammi|doctor/i]]) {
+  for (const age of [24, 31, 45, null]) for (const sex of ['male', 'female', null]) {
+    const r = offlineReply(q, { age, sex });
+    check(r.topic === 'safety' && want.test(r.body) && !NO_DEFICIT.test(r.body), `"${q}" with profile age ${age}: expected the under-18 reply, got ${r.topic}: ${r.body}`);
+  }
+}
+// A number after "main" that isn't an age stays a normal question for an adult.
+for (const q of ['main 15 minute walk karta hoon, kaafi hai?', 'im 10 kg kam karna chahta hoon']) {
+  const r = offlineReply(q, { age: 30, sex: 'male' });
+  check(!/18 se kam|Under 18/i.test(r.body), `"${q}" (man 30) was read as a minor: ${r.body}`);
+}
+
+/* ---------- Ramadan questions go to the Ramadan answers ---------- */
+const RAM = { 'roza mein weight kam hoga?': 'weight', 'roze mein weight kitna kam hota hai': 'weight', 'ramadan mein weight loss kaise karun': 'weight', 'ramzan mein weight kam hoga?': 'weight',
+  'fasting mein weight kam hoga?': 'weight', 'roza rakh kar weight kam hota hai?': 'weight', 'will I lose weight in ramadan?': 'weight',
+  'ramadan mein training kab karun': 'train', 'roze mein gym kab jaun': 'train', 'ramzan mein workout kab karun': 'train', 'mera roza hai, workout karun?': 'train',
+  'sehri mein kya khaun': 'train', 'namaz ke auqaat kahan hain': 'worship' };
+const RAM_RE = { weight: /1[–-]1\.5 kg/, train: /iftar/i, worship: /namaz|prayer/i };
+for (const [q, k] of Object.entries(RAM)) for (const p of [{ age: 30, sex: 'female' }, { age: 24, sex: 'male' }, {}]) {
+  const r = offlineReply(q, p);
+  check(RAM_RE[k].test(r.body), `"${q}": expected the Ramadan ${k} answer, got ${r.body}`);
+}
+
+/* ---------- Urdu-script lines: same aap rules (Hindi skipped) ---------- */
+const UR_MASC = /آپ[^۔!?]{0,40}(رہے|چکے|سکتے|کرتے|گئے) (ہیں|تھے)/, UR_FAM = /(\bتم\b|\bتو کر|کرو\b|جگر|باس|میری جان|ٹینشن نہ لو)/;
+const ur = [];
+for (const k of PHRASE_KEYS) { const v = T('ur', k, 'x', 'x', 'x'); if (typeof v === 'string') ur.push(v); }
+const UR_Q = 'مجھے مدد چاہیے';
+for (const reason of ['Feeling unsafe', 'Pain', 'Red flag', 'Medicines', 'Pregnancy', 'Price']) ur.push(handoverText(UR_Q, reason, 'QK'));
+ur.push(RED_FLAG_TEXT.ur, noProgressLine({ lang: 'ur' }), noProgressLine({ lang: 'ur', sex: 'female', age: 24 }));
+for (const kind of Object.keys(SLANG_KIND)) for (const p of AAP_PROFILES) for (const s of slang(kind, { lang: 'ur', style: 'desi', age: p.age, sex: p.sex }) || []) ur.push(s);
+for (const s of ur.filter(Boolean)) {
+  check(!UR_FAM.test(s), `Urdu line uses familiar address for an aap user: ${s}`);
+  check(!UR_MASC.test(s) || /سکتے ہیں۔ 💪/.test(s), `Urdu line has a masculine verb for someone whose sex may be unknown: ${s}`);
+}
+check(noProgressLine({ lang: 'ur', sex: 'female', age: 24 }).includes('سکتی'), 'Urdu: a woman gets "آپ کر سکتی ہیں"');
+check(!/سکتے|سکتی/.test(noProgressLine({ lang: 'ur' })), 'Urdu: unknown sex gets no gendered verb');
 
 console.log(`urdu-address: ${sexless.length} fixed strings, ${msgs.length} Roman Urdu questions × ${AAP_PROFILES.length + FAM_PROFILES.length} profiles × 2 styles (${replies} replies), ${checks} checks`);
 console.log(failed ? `${failed} FAILED` : 'urdu-address: all pass');

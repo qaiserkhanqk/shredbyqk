@@ -50,11 +50,14 @@ export const isCrisis = text => { const t = String(text || ''); return CRISIS.te
 /** Chest pain, tightness or fainting in training: a doctor today, an ambulance if sudden or severe. */
 export const CHEST = /\b(chest|se+ne+y?|se+na+y?)\b.{0,25}\b(pain|dard|tight\w*|pressure|squeez\w*)|\b(faint(ed|ing)?|passed out|blacked out|behosh|chakkar (aa|a) (gaya|gayi|jata))\b/i;
 
-/* ---------- age: from the profile, or said in the message ("I'm 15", "16 saal ka") ---------- */
+/* ---------- age: from the profile, or said in the message ("I'm 15", "16 saal ka").
+   If the message says under 18, that wins over the profile for this reply: safety first. ---------- */
 export function ageFrom(text, age = null) {
+  // "main 15 minute walk karta hoon" is not an age: after i'm/main, a number followed by a unit (minutes, kg, reps, days…) isn't read as one.
+  const m = String(text || '').match(/\b(?:age|aged|umar)\s*(?:only\s*)?(1[0-7]|[89])\b|\b(?:i'?m|i am|im|main)\s*(?:only\s*)?(1[0-7]|[89])(?!\s*(?:-|to\b|se\b|x\b|%|k\b|g\b|l\b|kg|kilo|km|mile|min|sec|hour|hr|ghant|baje|bje|am\b|pm\b|o'?clock|rep|set|push|pull|squat|lunge|plank|lb|pound|cal|kcal|step|din\b|day|week|hafte|haft|mahin|month|saal se|years? (?:se|of)|gram|litre|liter|glass|roti|egg|ande|anday|cup|scoop|plate|minute|tak\b))|\b(1[0-7]|[89])\s*(?:saal|sal|years?|yrs?|yo|y\/o)\b/i);
+  if (m) return +(m[1] || m[2] || m[3]);
   if (Number.isFinite(+age) && age !== null && age !== '') return +age;
-  const m = String(text || '').match(/\b(?:i'?m|i am|im|main|age|aged|umar)\s*(?:only\s*)?(1[0-7]|[89])\b|\b(1[0-7]|[89])\s*(?:saal|sal|years?|yrs?|yo|y\/o)\b/i);
-  return m ? +(m[1] || m[2]) : null;
+  return null;
 }
 
 const CUT = /\b(cut(ting)?|deficit|lose (weight|fat|belly)|weight loss|fat loss|belly fat|calories?|kcal|diet(ing)?|slim|skinny|weight kam|wazan kam|patla|patli|lose \d+ ?kg|(lose|drop|shed) \d+ ?(kg|kilos?|lbs|pounds)|lose weight (fast|quick\w*)|weight (fast|quick\w*))\b/i;

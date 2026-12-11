@@ -76,13 +76,23 @@ Every Roman Urdu line Muhammad can say:
 6. **"Himmat rakhiye, aap sherni hain. 🦁"** This line is for women only. Some women may find "sherni" too much.
 7. **"Halka hafta jism ko mehnat jazb karne deta hai"** (the light-week FAQ). It may read as bookish.
 8. **"Aaj tabiyat kaisi hai?" in the greeting.** "Tabiyat" can sound like "are you ill?". An alternative is "Aaj kya haal hai?"
-9. **The broadcast templates on the coach dashboard** (`js/dash.js`) are in your voice, not Muhammad's, so I left them alone. One says "lekin aap gym nahi **aaye**", which is the male form and goes to women too.
+9. **The Dr. Doom broadcast** (`js/dash.js`, your voice). Fixed in the follow-up (below): it no longer uses the male "aaye". Please check the new wording reads like you.
 
 ## Things I noticed but didn't change (not wording)
 
-- **Age in the message vs age in the profile.** If someone writes "main 15 saal ka hoon" but their profile says 24, the profile age wins. They then don't get the under-18 reply. When the profile has no age, it works.
-- **Wrong answers to some Roman Urdu questions.** "Roza mein weight kam hoga?" gets the goal-weight answer, not the Ramadan weight answer. "Yeh app kis kaam ki hai" gets the general fallback, not the app tour.
-- **Urdu-script messages.** When Muhammad answers on the phone without the server, a message in Urdu script gets a Roman Urdu reply. The Urdu-script and Hindi lines in `js/assist-i18n.js` were fixed only where the Roman line was fixed (two lines). They have not been reviewed one by one.
+- **"Yeh app kis kaam ki hai"** gets the general fallback, not the app tour.
+- **Urdu-script messages.** When Muhammad answers on the phone without the server, a message in Urdu script gets a Roman Urdu reply. Hindi lines were not reviewed.
+
+## Follow-up fixes (same day)
+
+| Where | Before | After |
+|---|---|---|
+| Dr. Doom broadcast (`js/dash.js`) | Dr. Doom aa gaya lekin aap gym nahi aaye, {name}? | Dr. Doom aa gaya, lekin gym abhi tak aap ka intezar kar raha hai, {name}! |
+| Age (`js/muhammad-safety.js`) | Profile age 24 + "main 15 saal ka hoon weight kam karna hai" got an adult answer | An under-18 age in the message wins for that reply: the under-18 line (no deficit, no doses). "Main 15 minute walk…" is not read as an age. |
+| Ramadan routing (`js/muhammad-knowledge.js`) | "Roza mein weight kam hoga?", "fasting mein weight kam hoga?" got the goal-weight answer; "sehri mein kya khaun" got the diet-plan answer | They get the Ramadan weight or Ramadan training answer. "Ramzan" spelling added. Still open: "taraweeh ke baad gym theek hai?" gets the prayer/khatam answer (adding "taraweeh" to training broke "does the app track taraweeh"). |
+| Urdu-script crisis line (`js/chatbot.js`) | اگر آپ ابھی خود کو غیر محفوظ محسوس کر **رہے** ہیں (male form) | اگر ابھی آپ کو لگتا ہے کہ آپ محفوظ نہیں ہیں… آپ کی زندگی قیمتی ہے۔ |
+
+Urdu-script pass: I checked every Urdu-script line in `js/` for familiar address and for verbs that show gender after آپ. The crisis line was the only one to change. "آپ کر سکتے/سکتی ہیں" is used only when the client's sex is known. Not checked by a native speaker.
 
 ## Tests
 
@@ -93,6 +103,9 @@ Every Roman Urdu line Muhammad can say:
   - the split future spelling
   - treat, cure or promised-result wording
   - a missing doctor or QK line for pain, medicines, pregnancy or urgent cases
+  - (follow-up) an under-18 age in the message not getting the under-18 reply, whatever the profile age
+  - (follow-up) 13 Ramadan phrasings not reaching the Ramadan answers
+  - (follow-up) familiar address or a male verb after آپ in the Urdu-script lines
 
   I ran it against the old code, and it caught the old wording.
 - **Muhammad 5,000 set:** 95.9% before and after, with safety at 803/803 both times. The set of failing questions is the same.
