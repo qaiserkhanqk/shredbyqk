@@ -118,13 +118,37 @@ function legUp(d, an, shank, thigh, medial = 0, sideSign = 1, kneeOut = 0) {
 // far up the rising part is, 0..1) so faults that only happen on the way up can be shaped.
 const ease = x => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
+/**
+ * Knee cave (valgus) size for this frame, in metres towards the midline at the knee. f.kind:
+ *   'valgus'   grows with depth and holds on the way up (the original shape);
+ *   'valgusUp' small at the bottom, largest early in the drive up (where cave usually shows), gone at the top.
+ * f.one: only the LEFT knee caves (one-sided cave is common).
+ */
+function caveOf(f, d, ph) {
+  if (f.kind === 'valgus') return f.sev * d;
+  if (f.kind !== 'valgusUp') return 0;
+  if (ph.phase !== 'up') return 0.3 * f.sev * d;
+  return f.sev * Math.max(0.3 * d, Math.sin(Math.PI * Math.min(1, ph.u * 1.5)));
+}
+
+/**
+ * The person (o.who in makeSet): squat stance and how the knees travel. Defaults are the original single squatter.
+ *   stance  half the distance between the ankles, share of height (0.1 = the original)
+ *   toeOut  degrees each foot turns out (15)
+ *   track   how far the knee follows the line of the toes: 1 = straight over the toes, 0.8 = a little inside the toe
+ *           line, 1.2 = pushed a little further out (all good reps)
+ *   push    extra knee travel out to the side, metres, at the bottom (a lifter who shoves the knees out; can be 0)
+ */
+const WHO = { stance: 0.1, toeOut: 15, track: 1, push: 0 };
+
 function squat(D, d, f, ph) {
-  const w = 0.1 * D.H, toeOut = 15, k = ph.depth ?? 1, shank = 32 * d * k, thigh = 98 * d * k;
+  const who = { ...WHO, ...(ph.who || {}) };
+  const w = who.stance * D.H, toeOut = who.toeOut, k = ph.depth ?? 1, shank = 32 * d * k, thigh = 98 * d * k;
   const heel = f.kind === 'heels' ? f.sev * d : 0;
   const L = foot(D, 0, w, toeOut, heel, 1), R = foot(D, 0, -w, toeOut, heel, -1);
   // Good: knees track over the toes (out a little with the toe-out); valgus pulls them in towards the midline.
-  const out = Math.sin(toeOut * D2R) * D.shank * sin(shank), med = f.kind === 'valgus' ? f.sev * d : 0;
-  const lk = legUp(D, L.an, shank, thigh, med, 1, out), rk = legUp(D, R.an, shank, thigh, med, -1, out);
+  const out = who.track * Math.sin(toeOut * D2R) * D.shank * sin(shank) + who.push * d * k, cave = caveOf(f, d * k, ph);
+  const lk = legUp(D, L.an, shank, thigh, cave, 1, out), rk = legUp(D, R.an, shank, thigh, f.one ? 0 : cave, -1, out);
   const hipC = mul(add(lk.hip, rk.hip), 0.5);
   let lean = 40 * d * k + (f.kind === 'lean' ? f.sev * d : 0);
   if (f.kind === 'hipsFirst' && ph.phase === 'up') lean += f.sev * Math.sin(Math.PI * Math.min(1, ph.u * 1.25));
@@ -158,8 +182,11 @@ function rdl(D, d, f, ph) {
 
 function lunge(D, d, f, ph) {
   // Reverse-lunge style split stance: the LEFT foot in front. Hips go straight down.
-  const legLen = D.shank + D.thigh, w = 0.06 * D.H, stride = (f.kind === 'shortStride' ? 0.8 - f.sev : 0.8) * legLen, k = ph.depth ?? 1;
-  const L = foot(D, stride / 2, w, 0, 0, 1);
+  // o.who for lunges: stance = half the side-to-side gap between the feet (share of height, 0.06 original), toeOut of
+  // the front foot (0), track = how far the front knee follows the toe line (1 = over the toes).
+  const who = { stance: 0.06, toeOut: 0, track: 1, push: 0, ...(ph.who || {}) };
+  const legLen = D.shank + D.thigh, w = who.stance * D.H, stride = (f.kind === 'shortStride' ? 0.8 - f.sev : 0.8) * legLen, k = ph.depth ?? 1;
+  const L = foot(D, stride / 2, w, who.toeOut, 0, 1);
   const backToe = V(-stride / 2 + D.footFwd, 0, -w);
   const drop = (0.42 * legLen) * d * k;
   // Top of the rep: split stance, hips midway between the feet, both legs nearly straight.
@@ -167,7 +194,11 @@ function lunge(D, d, f, ph) {
   const hip0 = V(hx, D.ankleH + Math.sqrt(Math.max(0, legLen * legLen - half * half)) * 0.995, 0);
   const hipC = add(hip0, V(-0.06 * D.H * d, -drop, 0));
   const lHip = add(hipC, V(0, 0, D.hipHalf)), rHip = add(hipC, V(0, 0, -D.hipHalf));
-  const lKn = ik(lHip, L.an, D.thigh, D.shank, V(1, 0, 0));
+  // The front knee bends along the line of the front foot (toe-out turns it out with the foot), then knee cave pulls it
+  // towards the midline (−z for the left leg).
+  let lKn = ik(lHip, L.an, D.thigh, D.shank, V(cos(who.toeOut * who.track), 0, sin(who.toeOut * who.track)));
+  const cave = caveOf(f, d * k, ph), push = who.push * d * k;
+  if (cave || push) lKn = add(lKn, V(0, 0, push - cave));
   // Back foot: on the toes, heel up; the back knee bends towards the floor.
   const rAn = V(bx, D.ankleH, -w), rHe = add(rAn, V(-0.03 * D.H, 0.01 * D.H, 0));
   const rKn = ik(rHip, rAn, D.thigh, D.shank, V(0.5, -1, 0));
@@ -452,7 +483,8 @@ export function timeline(reps, { ecc = 1.4, con = 1.1, hold = 0.8, lead = 3.0, t
 /**
  * Frames for one synthetic set.
  * o: { pattern, body, cam (camera() options), noise, fps, reps, tl (timeline options), tracker 'mediapipe' | 'arkit',
- *      dropouts: { rate (bursts per second), len (frames) }, seed, mirrorWho (left-handed: the lead side swapped) }
+ *      dropouts: { rate (bursts per second), len (frames) }, seed, mirrorWho (left-handed: the lead side swapped),
+ *      who (the person's stance and knee travel: see WHO, squat and lunge only) }
  */
 export function makeSet(o) {
   const R = rng(o.seed || 1), D = dims(o.body || BODIES.average), pose = POSES[o.pattern];
@@ -463,7 +495,7 @@ export function makeSet(o) {
     const st = tl.at(ms), r = st.rep, f = r?.fault || { kind: null, sev: 0 };
     // Exercises that start at the bottom (hip thrust): a partial rep stops short of the TOP, not of the bottom.
     let d = st.d, depth = r?.depth ?? 1; if (inv) { d = 1 - d * depth; depth = 1; }
-    const J = pose(D, d, f, { phase: st.phase, u: st.u, depth });
+    const J = pose(D, d, f, { phase: st.phase, u: st.u, depth, who: o.who });
     if (o.swapSides) swapLR(J);
     if (o.tracker === 'arkit') { frames.push({ t: ms, ar: toArkit(J, cam, R, ms, o.noise || {}) }); continue; }
     const px = toMediaPipe(J, cam, R, o.noise || {});

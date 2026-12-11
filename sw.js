@@ -152,6 +152,7 @@ const SHELL = [
   'js/lifelog.js',
   'js/jump.js',
   'js/kneetest.js',
+  'js/kneecave.js',
   'js/lab-demo.js',
   'js/lab-ui.js',
   'js/lab3d.js',

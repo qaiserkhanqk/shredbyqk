@@ -56,12 +56,56 @@ that start at the bottom, and a fault held through the top of the rep), not from
 ## Still weak
 
 - Mild faults on a single camera: knee cave, heels lifting, hips rising first, bar drifting, body sway, press flare.
-- Knee cave, mild and moderate: still 0%. Moving the line to 1.05–1.15 of ankle width caught 38–63% of moderate cave
-  with no extra synthetic false alarms. That only holds because every synthetic squatter pushes the knees out the same
-  way. A real person squatting toes-forward with the knees straight over the feet reads about 1.0, so the line stays at
-  0.9 until real front-view clips show where good reps sit.
+- Knee cave, mild: about 17% on squats (see the knee-cave section below), 2% on lunges. Mild cave and ordinary knee
+  travel overlap on one 2D camera.
 - Lunge short stride: about 20–30% on the camera tracker.
 - Lower-back rounding can't be seen without 3D tracking.
+
+## Knee cave against the person's own feet (2026-12-11)
+
+The knee-cave check (squat `sq_valgus`, new lunge `lu_valgus`, code in `js/kneecave.js`) no longer uses one fixed
+knee-width line. From the standing frames it reads each shin's length and each foot's angle; at the bottom and early in
+the drive up it works out where a knee following its own foot would be, and how far inside that the knee is, in shin
+lengths. A rep is flagged past a fixed line (squat 0.14, lunge 0.10), or 0.08 past the person's own first two reps
+(cave that starts part-way through a set). The old line (knees narrower than 0.9 of the ankles) stays for severe cave.
+Squats are judged square on and three-quarter on (turned up to 60°); lunges only square on (up to 30°), because turned
+45° the front knee's forward travel and its drift inwards land on the same line on screen. Side-on it says nothing.
+
+Why not the hip–knee–ankle angle on screen (FPPA): on double-leg tasks it agreed poorly with 3D (ICC 0–0.57) while
+knee-to-ankle width measures agreed well (ICC 0.94–0.96) (Ortiz et al. 2016, doi 10.2147/OAJSM.S100242). The 0.08 drop
+is close to the 7.5–9° smallest change a 2D knee angle can tell apart from noise (Munro, Herrington & Carolan 2012,
+doi 10.1123/jsr.21.1.7). On one leg FPPA holds up better (r = 0.79 with 3D; Herrington et al. 2017,
+doi 10.1016/j.jelekin.2017.04.004), but on the synthetic lunges it mixed thigh foreshortening into the angle.
+
+The synthetic people now differ: stance width, toes forward to 30° out, knees tracking 0.8–1.2 of the foot line,
+and a small habitual push out. Full grid, `node tools/eval-kneecave.mjs` (docs/motion-eval/kneecave-before.txt and
+kneecave-after.txt). **Synthetic people only. These numbers need QK's real front-view clips to confirm them.**
+
+| Squat, % of caving reps caught | Before | After |
+|---|---|---|
+| Mild (about 3.5 cm in) | 3.9 | 16.5 |
+| Moderate (about 6 cm) | 12.6 | 57.8 |
+| Severe (about 9 cm) | 19.5 | 84.4 |
+| Mild / moderate cave that starts at rep 3 | 3.3 / 3.8 | 50.7 / 85.5 |
+
+| Squat, good reps flagged % | Before | After |
+|---|---|---|
+| Narrow, toes forward | 0 | 0.9 |
+| Hip-width, toes forward | 0 | 0.4 |
+| Shoulder-width, toes out 15° | 0 | 0 |
+| Wide, toes out 30° | 0 | 0 |
+| Side-on (good and severe cave) | 0 | 0 |
+
+| Lunge (front knee, square on) | Before | After |
+|---|---|---|
+| Mild / moderate / severe caught | 0 / 0 / 0 | 2.3 / 16.2 / 59.8 |
+| Mild / moderate cave that starts at rep 3 | 0 / 0 | 68 / 95.9 |
+| Good reps flagged: narrow / hip-width / wide track | 0 / 0 / 0 | 2.2 / 0.8 / 0.6 |
+| Three-quarter and side-on reps flagged | 0 | 0 |
+
+The lines were set so every stance stays under 5% false alarms on the smaller quick grid too (worst: one rep in 20).
+A lower squat line (0.11–0.12) caught more mild cave but flagged 7–15% of good reps in a wide, toes-out stance with the
+phone close. Squat counting is unchanged (94.1%); the lunge "counted" figure moved because the views tested changed.
 
 ## Rehab range tests: angle error against the true angle (degrees)
 

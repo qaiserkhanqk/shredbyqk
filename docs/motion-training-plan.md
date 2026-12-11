@@ -36,7 +36,7 @@ Each block is one person unless it says otherwise. Aim for 3 people of different
 
 | # | Exercise | Camera | Sets × reps | What to do in the set | Why |
 |---|---|---|---|---|---|
-| 1 | Back squat (bar or goblet) | front, 3 m, hip height | 3 × 8 clean (one set toes forward, one toes out, one wide stance), 2 × 6 knees caving in on purpose (mild, then obvious) | | knee cave: line at 0.9 of ankle width; mild/moderate cave is missed. These clips decide whether it can move towards 1.0 |
+| 1 | Back squat (bar or goblet) | front, 3 m, hip height | 3 × 8 clean (one set toes forward, one toes out, one wide stance), 2 × 6 knees caving in on purpose (mild, then obvious) | | knee cave is now judged against each person's own feet and first reps (js/kneecave.js); the 0.14 line and 0.08 drop are synthetic only. Film one set caving only on reps 4–6 so the own-reps check is tested |
 | 2 | Back squat | three-quarter (45°), 3 m | 2 × 8 clean | | the new "square to the camera" gate for side shift; synthetic false alarms fell from 43% to 0 at 45° |
 | 3 | Back squat | side, 3 m | 2 × 8 clean, 1 × 6 chest dropping, 1 × 6 heels lifting | | chest and heel rules at mild levels (heels caught only when severe) |
 | 4 | Romanian deadlift | side, 3 m | 2 × 8 clean, 1 × 6 leaning back at the top | | new rdl_arch rule (leaning back) |
@@ -44,7 +44,7 @@ Each block is one person unless it says otherwise. Aim for 3 people of different
 | 6 | Hip thrust | side, 2.5 m, bench height | 2 × 10 clean, 1 × 8 over-arching at the top, 1 × 8 feet too far | | hip thrust arch now caught (was never caught); feet-position rules |
 | 7 | Overhead press | front, 3 m | 2 × 8 clean, 1 × 6 one arm short, 1 × 6 leaning to one side | | uneven press and side lean (safety) |
 | 8 | Lateral raise | front, 3 m | 2 × 12 clean to shoulder height, 1 × 10 lifting too high | | shoulder angle now smoothed: clean false alarms went 7% → 0, mild "too high" recall 100% → 81% |
-| 9 | Lunge | side and 45°, 3 m | 2 × 8 each leg, 1 × 6 short steps, 1 × 6 stopping at half depth | | short-stride rule is weak on synthetic data (about 25%); new hip-height depth line (0.7 of standing) is synthetic only |
+| 9 | Lunge | side and 45°, 3 m; **plus front (square on), 3 m** | 2 × 8 each leg, 1 × 6 short steps, 1 × 6 stopping at half depth; front: 2 × 8 clean, 1 × 6 front knee drifting in | | short-stride rule is weak on synthetic data (about 25%); new hip-height depth line (0.7 of standing) is synthetic only; front-knee cave (lu_valgus, line 0.10) is synthetic only |
 | 10 | Push-up | side, floor level, 2 m | 2 × 10 clean, 1 × 8 hips sagging, 1 × 8 head dropping | | hips sagging is a safety rule |
 | 11 | Curl, bent-over row | side, 3 m | 1 × 10 each clean, 1 × 8 swinging | | body sway and swing at mild levels |
 
