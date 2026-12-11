@@ -9,6 +9,7 @@
 // Thresholds are starting points from coaching standards; tune with real client footage.
 import { angle, fromVertical, dist, bestSide, sideJoints, mid, viewOf } from './angles.js';
 import { depthApplies, depthLine, depthOf, thighDeg, thighRise } from './squatdepth.js';
+import { standRef, kneeInNear, facing, ownRef, caved, KNEE_IN_MAX, LUNGE_IN_MAX, FACE_MAX_DEG, LUNGE_FACE_MAX_DEG } from './kneecave.js';
 
 // NSCA sources behind the rules (src: on each rule). Read directly from NSCA's own publications;
 // every cue is the app's own wording. Full list with pages in SCIENCE.md §11.
@@ -131,6 +132,8 @@ const movedBy = (m, c, k, lim) => !!c?.top && c.top[k] != null && Math.abs(m[k] 
 //   false alarms, but only because every synthetic squatter pushes the knees out the same way. A real person squatting
 //   toes-forward with the knees straight over the feet sits near 1.0, so a line at or above 1.0 would flag good reps.
 //   Needs real front-view clips (docs/motion-training-plan.md #1) before it moves.
+//   2026-12-11: mild and moderate cave are now judged against the person's own feet and first reps (js/kneecave.js);
+//   this ratio stays as the severe-cave backstop.
 // STACK_MAX: wrist outside the elbow, in upper-arm lengths. At 0.45 the forearm had to tilt ~35°, which also stops the
 //   elbow bending past the rep line, so a counted rep could never show it. 0.35 is about 26°.
 // ROUND_DEG: 3D trackers only (ARKit gives a spine joint): the lower-back bend at the bottom more than this past the
@@ -146,6 +149,22 @@ export const LUNGE_HIP_MAX = 0.7;
 export const VALGUS_RATIO = 0.9, STACK_MAX = 0.35, ROUND_DEG = 15, ARCH_DEG = 8, SQUARE_MAX_DEG = 30;
 // Side-shift checks need the body square to the camera (turnOf below); unknown turn (no 3D landmarks) = judged as before.
 const squareOn = c => !(c?.top?.turn > SQUARE_MAX_DEG);
+/**
+ * Knee cave against the person's own feet (js/kneecave.js): at the bottom (m) or early in the drive up (c.ascent), past
+ * the fixed line or past this person's first reps of the set (c.history). legs 'LR' (squat) or 'front' (lunge: the leg
+ * whose foot is nearer the camera, lower on screen). Never side-on.
+ */
+function kneeCave(m, c, legs) {
+  const lunge = legs === 'front', max = lunge ? LUNGE_IN_MAX : KNEE_IN_MAX;
+  const base = c?.base; if (!base || !facing(m, base, lunge ? LUNGE_FACE_MAX_DEG : FACE_MAX_DEG)) return false;
+  const pick = snap => {
+    if (!snap?.px) return null;
+    const p = snap.px, l = legs === 'front' ? (p[27].y > p[28].y ? 'L' : 'R') : legs;
+    return kneeInNear(snap.pxNear?.length ? snap.pxNear : [p], base, l);
+  };
+  const ref = ownRef((c.history || []).map(h => ({ bottom: { kcIn: pick(h.bottom) }, ascent: { kcIn: pick(h.ascent) } })), 'kcIn', max);
+  return caved(pick(m), ref, max) || caved(pick(c.ascent), ref, max);
+}
 const roundedBack = (m, c) => m.spineBend != null && c?.top?.spineBend != null && m.spineBend - c.top.spineBend > ROUND_DEG;
 const bodySway = (m, c, lean = 12) => movedBy(m, c, 'torsoLean', lean) || movedBy(m, c, 'hipXn', 0.15);
 
@@ -177,16 +196,20 @@ export const EXERCISES = {
       // Heel rise: how far the heel sits above the toe, as a fraction of foot length.
       // Judged against the lifter's own standing value (ctx.base), so camera tilt cancels out.
       if (s.he && s.ft && s.he.v > 0.4 && s.ft.v > 0.4) m.heelLift = (s.ft.y - s.he.y) / (dist(s.he, s.ft) || 1);
-      if (view === 'front') {
-        m.kneeGap = dist(p[25], p[26]);
-        m.ankleGap = dist(p[27], p[28]);
-        m.knee = frontKnee(p);
-      }
+      // Knee and ankle gaps and each foot's standing reference (js/kneecave.js) in every view: the knee-cave check
+      // decides from the body's turn whether it can see the knees (square on or three-quarter), not from the view.
+      m.kneeGap = dist(p[25], p[26]);
+      m.ankleGap = dist(p[27], p[28]);
+      Object.assign(m, standRef(p));
+      if (view === 'front') m.knee = frontKnee(p);
       return m;
     },
     bottom: [
-      { id: 'sq_valgus', view: 'front', priority: 1, screen: true, test: (m, c) => m.kneeGap < m.ankleGap * (c?.P?.sqValgus ?? VALGUS_RATIO) * (c?.base?.kneeGap && c.base.ankleGap ? Math.min(1, c.base.kneeGap / c.base.ankleGap / STAND_KNEE_RATIO) : 1),
-        cue: 'Spread the floor apart with your feet.', yes: 'Yes, knees tracking out. That\'s it.', tag: 'Knees out', src: 'S1',
+      // Knee cave: each knee against the line of its own foot, judged against the person's stance and first reps
+      // (js/kneecave.js), at the bottom and early in the drive up. The old knee-width line stays for severe cave.
+      // Only facing the camera or about three-quarter on; side-on it says nothing.
+      { id: 'sq_valgus', priority: 1, screen: true, test: (m, c) => kneeCave(m, c, 'LR') || (facing(m, c?.base) && m.kneeGap < m.ankleGap * (c?.P?.sqValgus ?? VALGUS_RATIO) * (c?.base?.kneeGap && c.base.ankleGap ? Math.min(1, c.base.kneeGap / c.base.ankleGap / STAND_KNEE_RATIO) : 1)),
+        cue: 'Knees drifting in. Push them out over your toes.', yes: 'Yes, knees tracking out. That\'s it.', tag: 'Knees out', src: 'S1',
         why: 'Knees caving in (valgus) shifts load onto the inner knee ligaments.' },
       { id: 'sq_heels', view: 'side', only: FREE_SQUATS, priority: 2,
         test: (m, c) => m.heelLift != null && c?.base?.heelLift != null && m.heelLift - c.base.heelLift > 0.3,
@@ -451,6 +474,7 @@ export const EXERCISES = {
       }
       // Stride: distance between the feet, in leg lengths (only when both ankles are clearly seen).
       if (p[27].v > 0.5 && p[28].v > 0.5) m.stride = Math.abs(p[27].x - p[28].x) / ((dist(s.hip, s.kn) + dist(s.kn, s.an)) || 1);
+      Object.assign(m, standRef(p)); // each foot's standing reference, for the knee-cave check (js/kneecave.js)
       return m;
     },
     bottom: [
@@ -466,6 +490,10 @@ export const EXERCISES = {
         test: m => m.shinFwd != null && m.shinFwd > 35 && m.kneePastToe > 0.25,
         cue: 'Move your front foot further from the bench, so your knee stays over your foot.', yes: 'Front shin steady. Good.', tag: 'Foot further out',
         why: 'With the front foot close to the bench, the knee travels well past the toes and the knee takes more of the load than the hip.' },
+      // Front knee caving in, facing the camera or about three-quarter on (js/kneecave.js); side-on it says nothing.
+      { id: 'lu_valgus', priority: 1, screen: true, test: (m, c) => kneeCave(m, c, 'front'),
+        cue: 'Front knee drifting in. Push it out over your toes.', yes: 'Front knee over your toes. Good.', tag: 'Knee out', src: 'S7',
+        why: 'A front knee that drifts in puts more load on the inside of the knee.' },
       { id: 'lu_torso', priority: 2, test: (m, c) => m.torsoLean > lim(c, 'luLean', 25),
         cue: 'Stay tall, like a string pulling your head to the ceiling.', yes: 'Tall torso, good.',
         why: 'Excess lean reduces quad loading and stresses the lower back.' },
@@ -795,7 +823,7 @@ export const WRONG = {
   row_angle: 'Torso too upright', pu_hands: 'Hands too far forward',
   sq_feet: 'Feet moving', sq_shift: 'Shifting to one side', cu_body: 'Swinging your body', tri_body: 'Moving your body',
   pr_lean: 'Leaning to one side', row_body: 'Heaving with your body', raise_body: 'Swinging your body',
-  sq_valgus: 'Knees caving in', sq_heels: 'Heels lifting', sq_chest: 'Leaning too far forward', sq_depth: 'Not deep enough',
+  sq_valgus: 'Knees caving in', lu_valgus: 'Front knee caving in', sq_heels: 'Heels lifting', sq_chest: 'Leaning too far forward', sq_depth: 'Not deep enough',
   sq_hips_first: 'Hips shooting up first', sq_lockout: 'Not standing all the way up',
   bp_legs: 'No leg drive', bp_butt: 'Hips coming off the bench', bp_scap: 'Shoulders rolling off the bench', bp_depth: 'Not touching your chest', bp_lockout: 'Not locking out',
   rdl_round: 'Lower back rounding', sq_round: 'Lower back rounding at the bottom', rdl_arch: 'Leaning back at the top',
@@ -833,7 +861,7 @@ export const allRules = ex => [...(ex.bottom || []), ...(ex.ascent || []), ...(e
  */
 // A rep takes at least this long from leaving the top to getting back (fast reps are ~0.8–1 s), and moves the main
 // joint at least this far. Lying exercises need the torso at least this far from upright.
-const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T', 'armOut', 'turn', 'spineBend', 'leanBack', 'standH'];
+const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T', 'armOut', 'turn', 'spineBend', 'leanBack', 'standH', 'kcShinL', 'kcShinR', 'kcToeL', 'kcToeR'];
 /** Movement fingerprints (degrees of upper arm from the body, at the straight-arm end of the rep). */
 /** Counting starts only after this many steady frames in the start position (a new camera's first frames jump). */
 export const READY_FRAMES = 15, SIT_MAX_DROP = 0.45, STAND_MIN = 1.3, STAND_OF_MAP = 0.8;
@@ -953,7 +981,8 @@ export class RepEngine {
     if (this.sideRun >= SIDE_SWITCH_FRAMES) { this.side = other; this.sideRun = 0; }
     return this.side;
   }
-  ctx() { return { base: this.base, bottom: this.bottomSnap, top: this.topSnap, ascent: this.ascentSnap, P: this.P }; }
+  // history: this set's first counted reps ({ bottom, ascent } snapshots), for checks judged against the person's own reps.
+  ctx() { return { base: this.base, bottom: this.bottomSnap, top: this.topSnap, ascent: this.ascentSnap, P: this.P, history: this.repHist || [] }; }
   // The start-of-rep reference for the "moving too much" checks: positions averaged over the last 8 frames, so one
   // shaky frame from a real phone camera doesn't become the reference (a single noisy frame caused false
   // "feet moving" cues on shaky footage).
@@ -1022,6 +1051,8 @@ export class RepEngine {
     const v = [...this.hist].sort((a, b) => a - b)[this.hist.length >> 1];
     m = { ...m, [ex.primary]: v }; // snapshots keep the same smoothed value the thresholds use
     (this.recent ||= []).push(m); if (this.recent.length > 8) this.recent.shift();
+    // The last few frames' landmarks travel with each snapshot, so a check can take the median instead of one jittery frame.
+    if (m.px) m.pxNear = this.recent.slice(-4).map(r => r.px).filter(Boolean);
     if (ex.lying && m.torsoLean != null && m.torsoLean < LYING_MIN) {
       if (++this.wrongPose === WRONG_POSE_FRAMES) events.push({ type: 'posture', need: 'lying' });
       this.phase = 'top'; this.topSnap = null; this.hist = [];
@@ -1132,6 +1163,7 @@ export class RepEngine {
           ...(this.ascentSnap && !this.ascentSnap.unsure ? this.rules(ex.ascent).filter(r => r.test(this.ascentSnap, c)) : [])];
         // Faults caught live during the rep count for the rep even if the bottom snapshot missed them.
         for (const r of all) if (this.liveSeen.has(r.id) && !this.repFaults.includes(r)) this.repFaults.push(r);
+        if ((this.repHist ||= []).length < 3 && !this.repUnsure) this.repHist.push({ bottom: this.bottomSnap, ascent: this.ascentSnap });
         this.repLive = [...this.liveSeen];
         this.repBottom = this.bottomSnap;
         this.pendingTop = true; this.topSnap = this.steadySnap(m); this.topFrames = 0; this.tLeaveTop = t;

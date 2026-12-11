@@ -21,7 +21,7 @@ const x = (id, sets, reps, where = 'warmup') => ({ id, sets, reps, where });
 
 export const RULES = Object.freeze([
   { id: 'kneeValgus', priority: 1, label: 'your knees moving inwards', short: 'Knees moving in',
-    camera: { sq_valgus: 'squat' }, test: 'your knee check',
+    camera: { sq_valgus: 'squat', lu_valgus: 'lunge' }, test: 'your knee check',
     add: [x('bandedWalk', 2, '12/side'), x('sideLyingAbd', 2, '12/side'), x('stepDown', 2, '8/side', 'accessory'), x('singleLegBridge', 2, '10/side', 'accessory')],
     perSession: 2, perWeek: 3, retestWeeks: 3, areas: ['knee', 'hip'], rehab: ['Knee', 'Hip'] },
   { id: 'pelvicTilt', priority: 2, label: 'your lower back arching or your trunk tipping forward', short: 'Lower back arching',
