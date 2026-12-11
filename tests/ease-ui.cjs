@@ -60,7 +60,9 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     const kept = await p.evaluate(() => ['#bodyMapTile', '#postureTile', '#painLine', '#perfLabBtn', '#exLibTile'].filter(s => !document.querySelector(s)));
     check('Training: rarely used tools sit under one "More" row, none removed', await p.isVisible('#trainMore > summary') && !kept.length, kept.join(' '));
     await p.click('#trainMore > summary'); await p.waitForTimeout(200);
-    check('Training: opening "More" shows the tools', await p.isVisible('#bodyMapTile') && await p.isVisible('#train [data-go=gait]') && await p.isVisible('#perfLabBtn'));
+    check('Training: opening "More" shows the tools', await p.isVisible('#bodyMapTile') && await p.isVisible('#train [data-go=gait]'));
+    await p.click('#progSwitch > summary'); await p.waitForTimeout(200); // other programme types, one fold (QK 2026-12-11)
+    check('Training: opening "Other programmes" shows sport and rehab', await p.isVisible('#perfLabBtn') && await p.isVisible('#painLine'));
     await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(600);
     const fd = await measure('#food');
     check(`Nutrition: under 350 words (${fd.words})`, fd.words < 350);

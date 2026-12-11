@@ -33,7 +33,7 @@ check('heart: Apple Health resting heart rate is used too', BIO.tiles({ health: 
 check('skin: number of checks, visible signs went down', T.skin.value === '2' && T.skin.dir === 'down' && T.skin.go === 'skin');
 check('hair: comb count, a change of 2 is "about the same"', T.hair.value === '62' && T.hair.dir === 'same');
 check('bloods: 2 tests, 1 to look at (HbA1c above the typical range), opens the bloods screen', T.bloods.value === '2' && T.bloods.look === 1 && /1 to look at/.test(T.bloods.sub) && T.bloods.go === 'bloods', JSON.stringify(T.bloods));
-check('body composition shown when there is data: body fat, arrow down', T.body.value === '20.5' && T.body.dir === 'down' && T.body.go === 'scan');
+check('body composition shown when there is data: body fat, arrow down', T.body.value === '20.5' && T.body.dir === 'down' && T.body.go === 'bodycomp');
 check('body composition falls back to weight', BIO.tiles({ food: { weights: [{ at: NOW - DAY, kg: 80.24 }] } }).find(t => t.id === 'body').value === '80.2');
 const words = JSON.stringify(BIO.tiles(S)) + JSON.stringify(BIO.ARROWS);
 check('wording: no score, grade, "better/worse", diagnosis or genes claims', !/score|grade|better|worse|healthy|diagnos|gene(?!s")/i.test(words.replace(/"Genes"/g, '')), words.match(/score|grade|better|worse|healthy|diagnos/i)?.[0]);

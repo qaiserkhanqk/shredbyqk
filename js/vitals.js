@@ -316,7 +316,7 @@ function showResult(mode, r) {
   }
   $('#mValue').textContent = hrv ? `${r.rmssd} ms` : `${r.bpm} bpm`;
   $('#mWhat').textContent = hrv
-    ? `HRV estimate (RMSSD), heart rate about ${r.bpm} bpm. ${r.corrected ? `Corrected using ${fit.n} chest-strap comparisons (camera read ${r.raw} ms).` : 'A phone camera reads HRV a little high, so Shred only compares it with your own readings.'} Not a medical reading.`
+    ? `HRV estimate (RMSSD), heart rate about ${r.bpm} bpm. RMSSD: how much the gap between heartbeats varies. Higher usually means better recovered. Compare with your own readings.${r.corrected ? ` Corrected using ${fit.n} chest-strap comparisons (camera read ${r.raw} ms).` : ''} Not a medical reading.`
     : 'Heart rate estimate from your fingertip, for your own tracking. Not a medical reading.';
   if (r.secs) $('#mWhat').textContent += ` Worked out from the first ${r.secs} seconds: your finger moved after that.`;
   const val = !!ctx.S.validation?.on && r.source !== 'taps';

@@ -80,6 +80,9 @@ async function importScaleWeights() {
     const last = ws[ws.length - 1]; if (last?.kg) (ctx.S.profile ||= {}).weightKg = last.kg;
     globalThis.dispatchEvent?.(new CustomEvent('shred:weights'));
   }
+  // Body fat and lean mass from the same scale (2026-12-11): kept as read, for Longevity → Body composition.
+  const body = await HS.readBody({ today: dayKey(Date.now()) });
+  if (body) ctx.S.healthBody = { fat: body.fat.slice(-200), lean: body.lean.slice(-200), at: Date.now() };
   return added.length;
 }
 

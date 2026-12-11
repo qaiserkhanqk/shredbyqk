@@ -39,6 +39,9 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         case "steps": return HKQuantityType.quantityType(forIdentifier: .stepCount).map { ($0, HKUnit.count()) }
         // Body weight (2026-12-09): read from smart scales, and written when the person types a weigh-in.
         case "body_mass": return HKQuantityType.quantityType(forIdentifier: .bodyMass).map { ($0, HKUnit.gramUnit(with: .kilo)) }
+        // Body composition (2026-12-11): body fat and lean mass from smart scales, read only. Body fat comes as a fraction (0.18 = 18%).
+        case "body_fat_pct": return HKQuantityType.quantityType(forIdentifier: .bodyFatPercentage).map { ($0, HKUnit.percent()) }
+        case "lean_mass": return HKQuantityType.quantityType(forIdentifier: .leanBodyMass).map { ($0, HKUnit.gramUnit(with: .kilo)) }
         // Food (2026-12-09): written only, one sample per logged meal.
         case "diet_kcal": return HKQuantityType.quantityType(forIdentifier: .dietaryEnergyConsumed).map { ($0, HKUnit.kilocalorie()) }
         case "diet_protein": return HKQuantityType.quantityType(forIdentifier: .dietaryProtein).map { ($0, HKUnit.gram()) }
@@ -74,7 +77,7 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         return quantity(name)?.0
     }
     private func unitName(_ name: String) -> String {
-        switch name { case "active_kcal", "diet_kcal": return "kcal"; case "body_mass": return "kg"; case "diet_protein", "diet_carbs", "diet_fat": return "g"; case "steps": return "count"; case "hrv_sdnn": return "ms"; case "breathing_rate": return "brpm"; case "skin_temp", "basal_temp": return "degC"; default: return "bpm" }
+        switch name { case "active_kcal", "diet_kcal": return "kcal"; case "body_mass", "lean_mass": return "kg"; case "body_fat_pct": return "fraction"; case "diet_protein", "diet_carbs", "diet_fat": return "g"; case "steps": return "count"; case "hrv_sdnn": return "ms"; case "breathing_rate": return "brpm"; case "skin_temp", "basal_temp": return "degC"; default: return "bpm" }
     }
 
     @objc func isAvailable(_ call: CAPPluginCall) { call.resolve(["available": HKHealthStore.isHealthDataAvailable()]) }
