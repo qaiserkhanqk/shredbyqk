@@ -2323,13 +2323,14 @@ async function runScan(file) {
   const { landmarksFrom, analyse, render, stanceProblem } = await bodyscanMod();
   $('#scanStatus').textContent = 'Analysing your posture…'; $('#scanResult').hidden = true;
   try {
-    const { source, w, h, lms } = await landmarksFrom(file);
+    const { source, w, h, lms, mask } = await landmarksFrom(file);
     if (!lms) { $('#scanStatus').textContent = 'I couldn\'t find a full body. Stand further back, in good light.'; return; }
     const px = toPx(lms, w, h);
     const problem = stanceProblem(px, viewOf(px));
     if (problem) { $('#scanStatus').textContent = problem; say(problem, { id: 'stance', priority: 'high' }); return; }
-    const r = analyse(px);
+    const r = analyse(px, viewOf(px), mask, w, h);
     render($('#scanCanvas'), source, w, h, px, r.labels, r.view);
+    tiltReset(r.view === 'side' ? { source, w, h, px, labels: r.labels } : null);
     $('#scanWhen').textContent = `${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${r.view} view`;
     $('#scanMetrics').innerHTML = r.metrics.map(([k, v, bad]) => `<span>${esc(k)}</span><span class="${bad ? 'hot' : 'ok'}">${esc(v)}</span>`).join('');
     $('#scanFindings').innerHTML = r.findings.map(f => `<div class="finding ${f.good ? 'ok' : ''}"><b>${esc(f.title)}</b><p>${esc(f.why)}</p>${f.fix.length ? `<div class="fixes">${f.fix.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>`).join('');
@@ -2339,6 +2340,33 @@ async function runScan(file) {
     say(issues.length ? `Scan done. I spotted ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on. The main one: ${issues[0].title}.` : 'Scan done. Your alignment looks good.', { id: 'scan_' + Date.now(), priority: 'high' });
   } catch (e) { if (noWebGL(e)) { $('#scanStatus').textContent = NO_WEBGL; return; } console.error(e); $('#scanStatus').textContent = 'That file couldn\'t be read. Try a JPG photo instead.'; }
 }
+// Pelvic tilt (QK, 2026-12-11): the pose model has no pelvis points, so the person taps the front hip bone, then the
+// back dimple, on their side photo. Shown as information only: a forward tilt is the common case (js/bodyscan.js).
+let tiltScan = null, tiltTaps = [];
+function tiltReset(scan) {
+  tiltScan = scan; tiltTaps = [];
+  $('#tiltBox').hidden = !scan; $('#tiltHelp').textContent = ''; $('#tiltStart').hidden = false;
+  $('#scanCanvas').classList.remove('tapping');
+}
+$('#tiltStart').onclick = () => {
+  tiltTaps = []; $('#tiltStart').hidden = true; $('#scanCanvas').classList.add('tapping');
+  $('#tiltHelp').textContent = 'Tap the bony point at the front of your hip (it helps to lift your top for the photo).';
+};
+$('#scanCanvas').addEventListener('click', async e => {
+  if (!tiltScan || !$('#scanCanvas').classList.contains('tapping')) return;
+  const c = $('#scanCanvas'), b = c.getBoundingClientRect(), k = tiltScan.w / b.width;
+  tiltTaps.push({ x: (e.clientX - b.left) * k, y: (e.clientY - b.top) * k });
+  const { pelvicTilt, render } = await bodyscanMod();
+  const ctx = c.getContext('2d'), sc = c.width / tiltScan.w;
+  ctx.fillStyle = col('accent'); for (const t of tiltTaps) { ctx.beginPath(); ctx.arc(t.x * sc, t.y * sc, 6, 0, Math.PI * 2); ctx.fill(); }
+  if (tiltTaps.length === 1) { $('#tiltHelp').textContent = 'Now tap the dimple at the back of your pelvis, just above the buttock.'; return; }
+  const r = pelvicTilt(tiltTaps[0], tiltTaps[1]);
+  render(c, tiltScan.source, tiltScan.w, tiltScan.h, tiltScan.px, tiltScan.labels, 'side');
+  ctx.strokeStyle = col('accent'); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(tiltTaps[0].x * sc, tiltTaps[0].y * sc); ctx.lineTo(tiltTaps[1].x * sc, tiltTaps[1].y * sc); ctx.stroke();
+  c.classList.remove('tapping'); $('#tiltStart').hidden = false; $('#tiltStart').textContent = 'Tap the points again';
+  $('#tiltHelp').textContent = r ? `Pelvic tilt about ${Math.abs(r.deg)}° ${r.dir === 'level' ? '(about level)' : r.dir}. ${r.note}` : 'Those two points were straight above each other. Try again.';
+  if (r) { S.pelvicTilt = { at: Date.now(), deg: r.deg }; persist(); }
+});
 $('#scanFile').onchange = e => { runScan(e.target.files[0]); e.target.value = ''; };
 $('#scanFile2').onchange = e => { runScan(e.target.files[0]); e.target.value = ''; };
 
@@ -4063,14 +4091,14 @@ async function guidedScan(file, want) {
   const { landmarksFrom, analyse, stanceProblem } = await bodyscanMod();
   const slot = $(want === 'front' ? '#frontSlot' : '#sideSlot');
   try {
-    const { w, h, lms } = await landmarksFrom(file);
+    const { w, h, lms, mask } = await landmarksFrom(file);
     if (!lms) return toast('No full body found. Stand further back in good light.');
     const px = toPx(lms, w, h), view = viewOf(px);
     // Trust the slot they tapped (QK's phone, 2026-12-02: the shoulder-width guess took a side photo as the front and
     // refused the real front one). A mismatch is only mentioned, never a refusal.
     if (view !== want) toast(want === 'front' ? 'Saved as the front photo. If it was side-on, take it again facing the camera.' : 'Saved as the side photo. If it was facing the camera, take it again side-on.');
     const problem = stanceProblem(px, want); if (problem) return toast(problem);
-    fullScan[want] = analyse(px, want);
+    fullScan[want] = analyse(px, want, mask, w, h);
     slot.firstChild.textContent = (want === 'front' ? '1 · Front ✓' : '2 · Side ✓');
     renderFullScan();
   } catch (e) { if (noWebGL(e)) return toast(NO_WEBGL); console.error(e); toast('That file couldn\'t be read. Try a JPG photo.'); }

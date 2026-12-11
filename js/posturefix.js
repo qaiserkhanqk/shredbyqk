@@ -4,7 +4,7 @@
 // tests/posturefix.test.mjs.
 
 // Findings that need the most attention come first; the rest keep the order the scan gave them.
-const PRIORITY = ['Forward head posture', 'Rounded shoulders', 'Hips pushed forward', 'Hip tilt', 'Uneven shoulders'];
+const PRIORITY = ['Forward head posture', 'Rounded shoulders', 'Upper back looks', 'Hips pushed forward', 'Lower back looks', 'Back looks flatter', 'Hip tilt', 'Uneven shoulders'];
 const rank = f => { const i = PRIORITY.findIndex(p => f.title.startsWith(p)); return i < 0 ? PRIORITY.length : i; };
 
 /** Up to `max` exercises ([libraryId, dose]), no repeats, from the findings that carry ids. */

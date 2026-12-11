@@ -23,11 +23,11 @@ export function hasWebGL() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
 }
 
-async function create(mode, model) {
+async function create(mode, model, masks = false) {
   fileset ||= await FilesetResolver.forVisionTasks(new URL('../vendor/wasm', import.meta.url).href);
   const opts = delegate => ({
     baseOptions: { modelAssetPath: new URL(`../models/pose_landmarker_${model}.task`, import.meta.url).href, delegate },
-    runningMode: mode, numPoses: 1,
+    runningMode: mode, numPoses: 1, outputSegmentationMasks: masks,
     minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
   });
   // MediaPipe's web tasks need WebGL even with the CPU delegate: without it, creation still "succeeds" and the first
@@ -45,9 +45,10 @@ export function getVideoLandmarker(model = preferredLiveModel()) {
   const key = 'VIDEO:' + model;
   return (cache[key] ||= create('VIDEO', model).catch(e => { delete cache[key]; throw e; }));
 }
-export function getImageLandmarker(model = 'heavy') {
-  const key = 'IMAGE:' + model;
-  return (cache[key] ||= create('IMAGE', model).catch(e => { delete cache[key]; throw e; }));
+/** @param masks also return a person-outline mask (the posture scan reads the back's outline from it). */
+export function getImageLandmarker(model = 'heavy', { masks = false } = {}) {
+  const key = 'IMAGE:' + model + (masks ? ':mask' : '');
+  return (cache[key] ||= create('IMAGE', model, masks).catch(e => { delete cache[key]; throw e; }));
 }
 export const liveModelName = () => preferredLiveModel();
 
