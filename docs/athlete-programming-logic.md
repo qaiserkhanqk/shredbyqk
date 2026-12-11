@@ -299,7 +299,7 @@ sport × role × phase (200) and 3,780 hybrid weeks. Test: `tests/domaintrain-tr
 
 **Checks:** equipment, sore areas, sets per muscle per session (≤ 12) and per week (≤ 30; ≤ 20 for people new to lifting,
 except a specialisation programme's focus muscle) [J], 4+ weekly sets for chest, back and quads on muscle goals [J], time
-cap (+5 min), the main lift never dropped, goal fit (a heavy ≤6-rep lift on strength goals when a barbell is there; 80%+
+cap (strict since 11 Dec; +5 min before), the main lift never dropped, goal fit (a heavy ≤6-rep lift on strength goals when a barbell is there; 80%+
 of sets in 4–30 reps on muscle goals), under-18 limits, progression steps, light-week timing, library tags and swaps.
 Sources: Schoenfeld 2017 (doi:10.1080/02640414.2016.1210197) and Pelland 2024 (SportRxiv, weekly sets dose–response) for
 volume; Schoenfeld 2017 (doi:10.1519/JSC.0000000000002200) for loads across 6–30 reps; Faigenbaum 2009 NSCA youth position
@@ -317,7 +317,63 @@ statement (doi:10.1519/JSC.0b013e31819df407) and Lloyd 2014 consensus (doi:10.11
 | Time cap dropped real lifts or emptied a day (sore-area moves counted as the two "main lifts") | 42 | 0 | `fitTo` protects the first two real exercises and the sore-area moves; then sore-area moves to 1 set, main lifts to 2 [J] |
 | Gym day over a 30–45 min cap | 14 | 0 | same |
 
-**Known, not fixed:** runs and HYROX sessions over a short cap (28: a long run has no sets to cut; the app shows the
-length), and muscle goals with no equipment or bands only (21: the home programmes give chest or back 2–3 sets a week; a
-bodyweight hypertrophy programme would fix it). No violations in progression, light weeks, the athlete builder
+**Known, not fixed (on 10 Dec):** runs and HYROX sessions over a short cap (28) and muscle goals with no equipment or bands
+only (21). Both fixed on 11 Dec (section 10). No violations in progression, light weeks, the athlete builder
 (per-muscle sets, after leaving out drills and sprints) or the hybrid week's own rules.
+
+## 10. The two known limits, fixed (11 Dec 2026)
+
+The 1,000-profile run now allows no known limits: 49 findings → 0, and the time cap is strict (no session over the cap;
+it was cap + 5 min). For QK to sign off: every [J] below.
+
+### Short time cap on run and HYROX days (`js/sessioncap.js`, used by Today's workout and the test)
+
+Before: the general cap only cut sets, so a 30-minute cap gave a 60-minute long run, and a long run placed after lifts
+("Lift + long run") was silently dropped. The length estimate also timed a 1 km run at 4 seconds and a 250 m ski at
+15 minutes; distances now count about 5.5 min per km (at least 30 s), and interval runs count rounds × (work + rest).
+
+1. **Easy and long runs get shorter, never faster.** The run is cut to what fits and keeps its intent: the note says to
+   stay at talking pace and not speed up to make up the distance. Shortest worthwhile: long run 20 min, easy run 15,
+   tempo 10 [J]; below that only when nothing else fits, never under 10 [J]. Extras on the day (plank, calf raises) are
+   trimmed first.
+2. **The long run can move.** When another training day this week has time for the full long run (the minutes set per
+   weekday), the note names that day [J]. Today still gets the shortened run, so nothing is missed if they can't move it.
+3. **A run the programme does as its own session** ("later in the day or the next morning") is fitted to the cap on its
+   own, after the lifts are fitted; it is no longer dropped.
+4. **HYROX keeps run-then-station.** First rounds come down (interval runs not below 3 rounds or half, HYROX blocks not
+   below 2 rounds) [J]; then stations go from the end, at least one stays [J]; then runs drop to 500 m, a shorter
+   compromised-running block with the same run-into-station rhythm [J]. On a lifting day, HYROX stations are treated as
+   accessories (the main lifts stay).
+5. **Weekly running comes back gradually.** After a shortened run, that run grows about 10% a week (at least 1 minute),
+   interval and HYROX rounds by one a week, until it is back to full [J]. A step needs 5+ days since the last one;
+   the record is forgotten after 6 weeks [J]. The usual guide is no more than about 10% more running a week; in one
+   trial, novices on 10% and 24% weekly increases had similar injury rates (Buist 2008,
+   doi:10.1177/0363546507307505), so this is a cautious default, not a proven limit. Under 18s: same rules.
+6. **The guided timer runs today's dose** (the plan's minutes or rounds), not the library default. Before, the long run
+   timer always ran 60 minutes, even when the plan said 50.
+
+### Muscle building with no equipment or bands only (`js/bodybuild.js`)
+
+Before: Anywhere Burn (fat-loss circuit) or Band Strong (three easy full-body days), 2–3 hard sets a week for chest or
+back. Now muscle goals (build muscle, recomposition, bigger, aesthetic, power building) training at home with nothing get
+**Bodyweight Builder**, and with bands **Band Builder**: 4-day upper/lower, re-packable to 3–6 days.
+
+- **Weekly hard sets:** chest 12–13, back 14–16, quads 16–17, hamstrings 9 (above the app's minimum of 4, under the
+  month-one limit of 20) [J]. Muscle grows across a wide range of loads when sets are close to failure (Schoenfeld 2017,
+  doi:10.1519/JSC.0000000000002200; Lasevicius 2018, doi:10.1080/17461391.2018.1450898); push-ups can match the bench
+  press for chest growth at matched effort (Kikuchi & Nakazato 2017, doi:10.1111/1440-1681.12804).
+- **Keeping bodyweight sets hard:** 3-second lowering and pauses, 1.5 reps, sets stopping 1–2 reps short of failure, and
+  harder versions: deficit, archer and pseudo-planche push-ups; rear-foot-raised split squats on a chair, shrimp squats
+  and assisted pistols; table rows and towel door rows; Nordic lowering; feet-raised pike push-ups [J]. Band Builder adds
+  band push-ups, chest press, seated rows, pulldowns, split squats and the existing band moves.
+- **Easier start:** people new to training, 50+ or BMI 30+ get the easier version of the hardest moves in month one
+  (archer and pseudo-planche → wide push-up, deficit → push-up, feet-raised pike → pike, shrimp and pistol → walking
+  lunge) [J].
+- **Under 18:** the programme has no loaded sets, so `js/youth.js` rep limits don't change it; sets stop 2–3 reps short of
+  failure instead of 1–2 [J].
+- **New exercises (17)**, each with a no-equipment swap and a sore-area rule (knee and hip: shrimp, pistol; wrist:
+  archer, pseudo-planche, feet-raised pike; shoulder: pseudo-planche, feet-raised pike; elbow: chair dip, band pushdown).
+  Camera checks only where an existing check fits the same movement: deficit and band push-ups (push-up), table row and
+  band seated row (row, as for the inverted and cable rows), chair dip (dip), chair and band split squats (lunge). The rest
+  are voice-guided.
+

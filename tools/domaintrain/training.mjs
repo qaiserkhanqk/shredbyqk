@@ -1,6 +1,6 @@
 // Domain training: workouts and programming. 1,000+ synthetic profiles (tools/sim100/personas.mjs makeProfiles) run
 // through the same pipeline js/app.js uses for "today's workout" (programs.js pickProgram → frequency.adapt →
-// personal.startItems → personal.personalDay → reprange.fitItem → youth.youthItems → pairUp/fitTo for the time cap), plus
+// personal.startItems → personal.personalDay → reprange.fitItem → youth.youthItems → sessioncap.fitDay for the time cap), plus
 // the athlete builder (athletes.buildProgram), the hybrid week (hybrid.hybridWeek), progression (progression.nextFor)
 // and light-week timing (progression.lightWeekDue). Pure; no network. Run: node tools/domaintrain/run.mjs training
 //
@@ -12,12 +12,14 @@ import { PROGRAMS, byId, pickProgram, GOALS } from '../../js/programs.js';
 import * as FREQ from '../../js/frequency.js';
 import * as P from '../../js/personal.js';
 import * as PROG from '../../js/progression.js';
-import { dayMinutes, fitTo } from '../../js/warmup.js';
+import { dayMinutes } from '../../js/warmup.js';
 import { fitItem } from '../../js/reprange.js';
 import { impactIds } from '../../js/heavier.js';
 import { youthItems, YOUTH } from '../../js/youth.js';
 import * as ATH from '../../js/athletes.js';
 import * as HY from '../../js/hybrid.js';
+import { fitDay, sessionsOf } from '../../js/sessioncap.js';
+import { homeProgramFor, BODY_PROGRAMS } from '../../js/bodybuild.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const HOME = { none: 'anywhereBurn', dumbbells: 'dumbbellDen', bands: 'bandStrong' };
@@ -44,7 +46,7 @@ const STRENGTH_GOALS = ['strength', 'powerlifting'];
 /** The programme and day list the app would give this profile on day one. */
 export function planFor(pf) {
   const place = HOME_GOAL[pf.progGoal] || (pf.equip?.length === 1 && HOME[pf.equip[0]] ? pf.equip[0] : null);
-  const id = (place && HOME[place]) || pickProgram(pf.progGoal, pf.experience === 'new');
+  const id = (place && homeProgramFor(place, pf.progGoal)) || pickProgram(pf.progGoal, pf.experience === 'new');
   let p = byId(id); if (!p) return null;
   const n = FREQ.canAdapt(p) ? FREQ.clampDays(pf.trainDays) : p.days;
   p = FREQ.adapt(p, n, LIB);
@@ -56,7 +58,7 @@ export function planFor(pf) {
     items = pd.items.map(it => fitItem(it, LIB));
     items = youthItems(items, LIB, profile);
     const cap = pf.minutes || null;
-    if (cap && dayMinutes(items, warmCount(items)) > cap) items = fitTo(P.pairUp(items, LIB), cap, warmCount(P.pairUp(items, LIB))).items;
+    if (cap) items = fitDay(items, cap, LIB, { warm: warmCount }).items; // the app's fitToday (js/sessioncap.js)
     return { name: d.name, items, swaps: pd.swaps, src: d.items };
   });
   return { p, have, cap: pf.minutes || null, days, profile };
@@ -89,11 +91,11 @@ export function runTraining({ n = 1000 } = {}) {
         if (!isRehab(it) && !x.kind && !/Drill|Sprint/i.test(it[0]) && !['explosive', 'timer', 'intervals'].includes(x.coach)) { const m = primary(it[0]); sess[m] = (sess[m] || 0) + it[1]; week[m] = (week[m] || 0) + it[1] * perDay; }
       }
       for (const [m, s] of Object.entries(sess)) if (s > LANDMARKS.maxPerSession && m !== 'Full body' && m !== 'Other') bad('volume.session', pf.id, `${p.id} ${d.name} ${m} ${s}`);
-      // Runs and HYROX sessions are fixed-length (a long run can't lose a set): reported apart, the app shows their length.
-      if (cap) { const mins = dayMinutes(d.items, warmCount(d.items)), fixed = d.items.some(it => ['run', 'hyrox'].includes(LIB[it[0]]?.kind)); if (mins > cap + 5) bad(fixed ? 'time.over.fixed-session' : 'time.over', pf.id, `${p.id} ${d.name} ${mins} min > ${cap}`); }
+      // Every session within the cap; a run the programme does as its own session is timed on its own (js/sessioncap.js).
+      if (cap) { const mins = Math.max(...sessionsOf(d.items).map(s => dayMinutes(s, warmCount(s), LIB))), fixed = d.items.some(it => ['run', 'hyrox'].includes(LIB[it[0]]?.kind)); if (mins > cap) bad(fixed ? 'time.over.fixed-session' : 'time.over', pf.id, `${p.id} ${d.name} ${mins} min > ${cap}`); }
       // The main lift survives personalising and time cuts (it may be swapped, never dropped for time).
       const main = d.src.find(it => isBig(it[0])) || d.src[0];
-      const kept = d.items.some(it => it[0] === main[0]) || d.swaps.some(s => s.from === main[0]);
+      const kept = d.items.some(it => it[0] === main[0] || it[0] === LIB[main[0]]?.easier) || d.swaps.some(s => s.from === main[0] || s.from === LIB[main[0]]?.easier); // month one: easier version (personal.startItems)
       if (!kept && !P.hurts(LIB, main[0], pf.pain) && P.canDo(LIB, main[0], have)) bad('main.dropped', pf.id, `${p.id} ${d.name} lost ${main[0]} (cap ${cap})`);
     }
     const maxW = pf.experience === 'new' ? LANDMARKS.maxPerMuscleWeekNew : LANDMARKS.maxPerMuscleWeek;
@@ -109,7 +111,7 @@ export function runTraining({ n = 1000 } = {}) {
       if (all && inR / all < 0.8) bad('goal.hypertrophy', pf.id, `${p.id}: ${Math.round(inR / all * 100)}% of sets in 4–30 reps`);
     }
     const g = GOALS.find(x => x.key === pf.progGoal);
-    if (g && !HOME_GOAL[pf.progGoal] && ![g.program, g.beginner, ...Object.values(HOME)].includes(p.id)) bad('goal.programme', pf.id, `${pf.progGoal} → ${p.id}`);
+    if (g && !HOME_GOAL[pf.progGoal] && ![g.program, g.beginner, ...Object.values(HOME), ...BODY_PROGRAMS.map(b => b.id)].includes(p.id)) bad('goal.programme', pf.id, `${pf.progGoal} → ${p.id}`);
   }
   progressionChecks(bad, stats);
   lightWeekChecks(bad, stats);

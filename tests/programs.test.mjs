@@ -2,6 +2,7 @@
 import { PROGRAMS, scheme, weeklySets, currentDay, byId, GOALS, pickProgram, defaultDays, COLLECTIONS, collectionOf } from '../js/programs.js';
 import { LIB } from '../js/library.js';
 import { nextFor } from '../js/progression.js';
+import { homeProgramFor } from '../js/bodybuild.js';
 
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
@@ -38,7 +39,9 @@ check('range on a barbell lift: double progression inside the range', r.kg === 6
 
 // Sign-up goal → program.
 check('every goal starts a real program', GOALS.every(g => byId(g.program) && (!g.beginner || byId(g.beginner))));
-check('every program except the 10×10 specialist block is reachable from a goal', PROGRAMS.filter(p => p.id !== 'inferno').every(p => GOALS.some(g => g.program === p.id || g.beginner === p.id)), PROGRAMS.filter(p => !GOALS.some(g => g.program === p.id || g.beginner === p.id)).map(p => p.id).join());
+// Home muscle programmes are reached by goal + where they train (js/bodybuild.js homeProgramFor), not by a goal of their own.
+const reach = p => GOALS.some(g => g.program === p.id || g.beginner === p.id || ['none', 'dumbbells', 'bands'].some(place => homeProgramFor(place, g.key) === p.id));
+check('every program except the 10×10 specialist block is reachable from a goal', PROGRAMS.filter(p => p.id !== 'inferno').every(reach), PROGRAMS.filter(p => !reach(p)).map(p => p.id).join());
 check('HYROX goal → Race Ready', pickProgram('hyrox') === 'raceReady' && pickProgram('hyrox', true) === 'raceReady');
 check('new to lifting, build muscle → Gains Engine', pickProgram('muscle', true) === 'gainsEngine' && pickProgram('muscle') === 'hypertrophyLab');
 check('default days spread through the week', defaultDays(3).join() === '1,3,5' && defaultDays(4).length === 4);
