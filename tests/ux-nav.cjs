@@ -19,19 +19,13 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const setS = fn => p.evaluate(fn);
   const words = s => p.evaluate(s => (document.querySelector(s)?.innerText || '').split(/\s+/).filter(Boolean).length, s);
 
-  // #19: walk sign-up by hand up to the food step to read it, then finish.
+  // #19 (deleted 2026-12-12): it read the sign-up food step ("under 130 words", "Calories stay the same", Skip). The short
+  // sign-up has no food step; the eating question is asked later on Home (#laterQ). Sign-up here is just the way in.
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
   await p.waitForSelector('#welcome', { timeout: 5000 }).catch(() => {});
-  if (await p.isVisible('#welcomeName').catch(() => false)) await p.fill('#welcomeName', 'Sara');
-  if (await p.isVisible('#welcomeBtn').catch(() => false)) await p.click('#welcomeBtn');
-  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]']) if (await p.isVisible(sel).catch(() => false)) { await p.click(sel); await p.waitForTimeout(150); }
-  if (await vis('#obFood')) {
-    const n = await words('#obFood');
-    check('#19 the sign-up food step is short (under 130 words; it was 193)', n < 130, `${n} words: ${await text('#obFood')}`);
-    check('#19 …still says the calories stay the same, and offers Skip', /Calories stay the same/.test(await text('#obFood')) && await vis('#obFoodSkip'));
-  } else check('#19 the sign-up reaches the food step', false, await p.evaluate(() => document.querySelector('.ob:not([hidden])')?.id));
-  for (const sel of ['#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) if (await p.isVisible(sel).catch(() => false)) { await p.click(sel); await p.waitForTimeout(200); }
-  for (let i = 0; i < 8 && await p.isVisible('#welcomeBtn').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
+  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip']) { await p.click(sel); await p.waitForTimeout(150); }
+  await p.fill('#welcomeName', 'Sara'); await p.click('#obDone'); await p.waitForTimeout(400); // the name (for #16's "S") is typed on the plan screen now
+  for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
 
   // #26: the tour is the first thing under the greeting while it's unfinished.
   await setS(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.startedAt = Date.now(); S.prefs.guided = false; S.prefs.guideStep = 0; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });

@@ -178,6 +178,7 @@ const hybridMod = () => (hybridUI ||= import('./hybrid-ui.js').then(m => { m.ini
 const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onLifeStage: x => { if (lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding)) persist(); } }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
+import * as laterq from './laterq.js';
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
@@ -320,7 +321,7 @@ async function scheduleWeekNote() {
   try {
     await LN.cancel({ notifications: [{ id: WEEK_NOTE_ID }] });
     // Only for someone who turned training reminders on and hasn't set notifications to off.
-    if (!S.profile?.name || !S.plan?.days?.length || !S.profile.remind || notifyLevel(S) === 'off') return;
+    if (!(S.profile?.name || S.profile?.signedUp) || !S.plan?.days?.length || !S.profile.remind || notifyLevel(S) === 'off') return;
     if ((await LN.checkPermissions()).display !== 'granted') return;
     await LN.schedule({ notifications: [{ id: WEEK_NOTE_ID, title: 'Your week in review is ready', body: 'Three numbers from last week and one thing for this week.', schedule: { at: new Date(nextMondayMorning()) }, extra: { url: './?tab=today' } }] });
   } catch (e) { console.warn('week note', e); }
@@ -838,11 +839,53 @@ function renderBloodDue() {
     if (b.dataset.blooddue === 'later') { (S.longevity ||= {}).bloodSnooze = Date.now() + 30 * 864e5; persist(); box.hidden = true; return toast('The app will ask again in a month.'); }
     tab('longevity'); setTimeout(() => document.querySelector('[data-lgbscan]')?.scrollIntoView({ block: 'center' }), 200); };
 }
+// One short question a day on Home (js/laterq.js): what sign-up no longer asks. Tapping an answer saves it and closes
+// the card until tomorrow; "Not now" asks again another day, and after two of those it stops (it stays in Settings).
+function laterCtx() { return { profile: S.profile, area: S.profile.area, hybrid: S.profile.goal === 'hybrid', athlete: S.athlete, postureDone: !!S.posture?.at, bloodsDone: !!(S.bloods?.results?.length || S.bloods?.panels?.length || S.labs?.length) }; }
+function renderLaterQ() {
+  const box = $('#laterQ'); if (!box) return;
+  const q = laterq.next(laterCtx(), S.profile.laterQ); box.hidden = !q; if (!q) { box.innerHTML = ''; return; }
+  const chip = (v, label, sub) => `<button type="button" data-lq="${esc(String(v))}"${sub ? ` aria-label="${esc(label)}: ${esc(sub)}"` : ''}><b>${esc(label)}</b></button>`;
+  const scale = () => `<div class="ob-scale" role="group" aria-label="${esc(q.title)}">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-lq="${i + 1}">${i + 1}</button>`).join('')}</div>`;
+  const picks = {
+    level: () => athletes.LEVELS.map(l => chip(l.id, l.name, l.sub)),
+    activity: () => [...journey.STEP_BANDS.map(b => chip(b.id, b.sub.split(' · ')[0], b.label)), chip(journey.NOT_SURE_BAND + ':ns', 'Not sure')],
+    diet: () => [['balanced', 'Balanced'], ['protein', 'More protein'], ['lowcarb', 'Lower carb'], ['lowfat', 'Lower fat']].map(([k, l]) => chip(k, l)),
+    style: () => [['strength', 'Strength'], ['pilates', 'Pilates'], ['both', 'Both']].map(([k, l]) => chip(k, l)),
+    sport: () => [chip('none', 'No'), ...sportplay.playSports().map(sp => chip(sp.id, `${sp.icon} ${sp.name}`))],
+  };
+  const body = q.action ? `<button class="cta" type="button" data-lq="go">${q.id === 'posture' ? 'Check how I stand' : 'Add my results'}</button>`
+    : picks[q.id] ? `<div class="ob-pick" role="group" aria-label="${esc(q.title)}">${picks[q.id]().join('')}</div>` : scale();
+  box.innerHTML = `<div class="later-row"><span class="eyebrow">One quick question</span><button type="button" class="linkbtn" data-lq="skip">Not now</button></div><b>${esc(q.title)}</b><span class="muted small">${esc(q.why)}</span>${body}`;
+  box.onclick = e => {
+    const b = e.target.closest('[data-lq]'); if (!b) return; const v = b.dataset.lq, skip = v === 'skip';
+    // A sport was picked: ask how often in the same card, then close it.
+    if (b.dataset.lqweek) { S.profile.playsSport = sportplay.cleanPlay({ ...S.profile.playsSport, perWeek: +b.dataset.lqweek }); S.profile.laterQ = laterq.answered(S.profile.laterQ, 'sport'); persist(); toast('Saved. Thank you.'); return renderToday(); }
+    if (!skip) {
+      if (q.id === 'level' && S.athlete) S.athlete.level = v;
+      else if (q.id === 'activity') S.profile.stepsBand = v.split(':')[0];
+      else if (q.id === 'diet') S.profile.dietStyle = v;
+      else if (q.id === 'style') S.profile.trainStyle = v;
+      else if (q.id === 'sleep' || q.id === 'stress') { const n = +v; S.profile[q.id + 'Score'] = n; (S.mindLog ||= []).push({ at: Date.now(), sleep: q.id === 'sleep' ? n : null, stress: q.id === 'stress' ? n : null }); }
+      else if (q.id === 'sport' && v !== 'none') {
+        S.profile.playsSport = sportplay.cleanPlay({ sport: v, perWeek: 2 }); S.profile.also = goalsMod.clean([...(S.profile.also || []), 'sport'], S.profile.goal); persist();
+        box.innerHTML = `<span class="eyebrow">One quick question</span><b>How many times a week?</b><div class="ob-scale" role="group" aria-label="Times a week">${sportplay.PER_WEEK.map(n => `<button type="button" data-lq="w" data-lqweek="${n}">${n === 4 ? '4+' : n}</button>`).join('')}</div>`; return;
+      }
+    }
+    S.profile.laterQ = laterq.answered(S.profile.laterQ, q.id, { skip }); persist();
+    if (!skip && q.id === 'posture') return tab('scan');
+    if (!skip && q.id === 'bloods') { tab('longevity'); let tries = 0; const go = () => { const t = document.querySelector('#lgBio [data-bio=bloods]'); if (t) { t.click(); setTimeout(() => { if (!$('#bdAdd')?.offsetParent) document.querySelector('[data-bdup]')?.click(); }, 400); } else if (tries++ < 20) setTimeout(go, 150); }; go(); return; } // straight to the Bloods page, add form open
+    if (!skip) toast('Saved. Thank you.');
+    renderToday();
+  };
+}
+
 function renderToday() {
   try { meInitial(); } catch {}
   try { applyPhotoGate(); } catch {} // Snap meal: adults only (js/aigate.js); re-checked so an 18th birthday unlocks it
   try { renderBloodDue(); } catch (e) { console.warn('blood due', e); }
   try { renderPostureCard(); } catch (e) { console.warn('posture card', e); }
+  try { renderLaterQ(); } catch (e) { console.warn('later question', e); }
   renderScores($('#scoreCard'), S);
   // Day 1: no wall of empty scores. They appear once there is something to score.
   $('#scoreCard').hidden = !(S.sessions.some(x => !x.demo) || (S.checkins || []).length || (S.food?.log || []).length || (S.calm || []).length);
@@ -4187,7 +4230,7 @@ $('#wipeBtn').onclick = async () => {
 // After the first finished workout: the history is only on this phone, so offer a backup file once (A-to-Z #8).
 function offerBackup() {
   const el = $('#backupNudge'); if (!el) return;
-  const show = !S.prog?.backupOffered && !!S.profile?.name && S.sessions.some(x => !x.demo);
+  const show = !S.prog?.backupOffered && !!(S.profile?.name || S.profile?.signedUp) && S.sessions.some(x => !x.demo);
   el.hidden = !show; if (!show) { el.innerHTML = ''; return; }
   el.innerHTML = `<span class="eyebrow">Keep a copy</span><b>Your history is only on this phone</b>
     <span class="muted small">If the phone is lost or replaced, your history may be gone. Saving a backup file takes a moment. Keep it somewhere private: anyone with the file can read it.</span>
@@ -4761,7 +4804,7 @@ try {
   const ln = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications;
   ln?.addListener?.('localNotificationActionPerformed', a => {
     const t = new URLSearchParams(String(a?.notification?.extra?.url || '').split('?')[1] || '').get('tab');
-    if (t && document.getElementById(t)?.classList.contains('screen') && S.profile?.name) { $('#welcome').hidden = true; tab(t); }
+    if (t && document.getElementById(t)?.classList.contains('screen') && (S.profile?.name || S.profile?.signedUp)) { $('#welcome').hidden = true; tab(t); }
   });
 } catch (e) { console.warn('reminder taps', e); }
 
@@ -5574,7 +5617,8 @@ const skinOpts = () => ({ S, N, persist: () => persist(), toast: m => toast(m), 
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
 // Speed (2026-12-09): the restaurant lists (js/places-*.js) load on the first tap or key press, not at start-up.
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => loadPlaces().catch(() => {}), { once: true, capture: true });
-if (S.profile.name) {
+const joined = () => !!(S.profile?.name || S.profile?.signedUp); // the short sign-up makes the name optional (2026-12-12)
+if (joined()) {
   // Returning client: straight to Today. The first tap anywhere wakes the voice (phones need a tap before sound).
   $('#welcome').hidden = true;
   document.addEventListener('pointerdown', () => { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {} getVideoLandmarker().catch(() => {}); }, { once: true });
@@ -5583,34 +5627,37 @@ if (S.profile.name) {
 if (new URLSearchParams(location.search).has('calm') || location.hash === '#calm') { $('#welcome').hidden = true; tab('calm'); startCalmNow(); }
 // A notification tap: ?tab=food opens Food (check-in day, or a plan the app updated); the reminders in js/localnotify.js
 // open their own screen the same way.
-else if (['food', 'train', 'today', 'progress', 'calm', 'brain', 'combine', 'cycle', 'rehab'].includes(new URLSearchParams(location.search).get('tab')) && S.profile?.name) { $('#welcome').hidden = true; tab(new URLSearchParams(location.search).get('tab')); }
+else if (['food', 'train', 'today', 'progress', 'calm', 'brain', 'combine', 'cycle', 'rehab'].includes(new URLSearchParams(location.search).get('tab')) && joined()) { $('#welcome').hidden = true; tab(new URLSearchParams(location.search).get('tab')); }
 // "Log a meal" shortcut and photos shared from the gallery/WhatsApp open Food (js/food.js reads the shared photo).
-if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')) && S.profile?.name) { $('#welcome').hidden = true; tab('food'); }
+if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')) && joined()) { $('#welcome').hidden = true; tab('food'); }
 // From a calendar reminder or the app-icon shortcut: ?start=today opens straight into today's workout.
-if (new URLSearchParams(location.search).get('start') === 'today' && S.profile.name) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
+if (new URLSearchParams(location.search).get('start') === 'today' && joined()) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
 // First run (js/journey.js): name, main focus, goal (physical health only), about you, height and weight, daily
 // activity, then the plan with training, food and mind, and an email to save it.
-const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obSport', 'obRole', 'obTrain', 'obInjury', 'obAbout', 'obBody', 'obPosture', 'obActivity', 'obFood', 'obMind', 'obBloods', 'ob3'];
+// Short sign-up (QK, 2026-12-12, docs/research/ux-benchmark-2026-12-12-mind-signup-overall.md 4.6): six screens at most.
+// Focus, goal (or sport and position, or the injury), about you, height and weight, training, plan. Everything else is
+// asked later, one question a day on Home (js/laterq.js). OB_ALL also lists the retired screens so they stay hidden.
+const OB_STEPS = ['ob2', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obAbout', 'obBody', 'obTrain', 'ob3'];
+const OB_ALL = [...OB_STEPS, 'obPosture', 'obActivity', 'obFood', 'obMind', 'obBloods'];
+const obHist = []; let obCur = 'ob2';
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
 let obArea = null, obGoalKey = null, obHybrid = false; // obHybrid: picked Hybrid athlete on the focus step (area stays 'physical')
-const obStep = n => {
-  const id = typeof n === 'number' ? ['ob1', 'ob2', 'ob3'][n - 1] : n;
-  OB_STEPS.forEach(x => $('#' + x).hidden = x !== id);
-  $('#obIntro').hidden = id !== 'ob1'; $('#welcome').classList.toggle('stepped', id !== 'ob1');
+const obStep = (n, back = false) => {
+  const id = typeof n === 'number' ? [null, 'ob2', 'ob3'][n - 1] : n;
+  if (!back && obCur !== id) obHist.push(obCur);
+  obCur = id; $('#obBack').hidden = !obHist.length;
+  OB_ALL.forEach(x => $('#' + x).hidden = x !== id);
+  $('#obIntro').hidden = id !== 'ob2'; $('#welcome').classList.toggle('stepped', id !== 'ob2');
   // Step counter: physical health has one more question (the goal).
   // Each branch has its own questions: physical health the goal, athletes their sport and position, rehab the injury.
   const order = OB_STEPS.filter(x => (x !== 'obGoal' || !obArea || (obArea === 'physical' && !obHybrid)) && (!['obSport', 'obRole'].includes(x) || obArea === 'performance') && (x !== 'obInjury' || obArea === 'rehab') && (x !== 'obTrain' || !obArea || obArea === 'physical' || obArea === 'performance')), i = order.indexOf(id);
-  $('#obProgress').hidden = id === 'ob1'; if ($('#obPrivacy')) $('#obPrivacy').hidden = id !== 'ob1';
+  $('#obProgress').hidden = id === 'ob2'; if ($('#obPrivacy')) $('#obPrivacy').hidden = id !== 'ob2';
   $('#obStepText').textContent = id === 'ob3' ? 'Last step' : `Step ${i + 1} of ${order.length}`;
   $('#obBar').style.width = `${Math.round((i + 1) / order.length * 100)}%`;
   $('#welcome').scrollTo?.(0, 0);
 };
-$('#welcomeBtn').onclick = () => {
-  const nm = $('#welcomeName').value.trim();
-  if (nm && !S.profile.name) { S.profile.name = nm; $('#pName').value = nm; persist(); }
-  drawObAreas(); obStep(2);
-  try { getVideoLandmarker().catch(() => {}); } catch {} // warm the model up in the background; never block the next step
-};
+// Back: one screen at a time. The screens keep what was tapped; a new focus clears the answers that hung off the old one.
+$('#obBack').onclick = () => { const prev = obHist.pop(); if (prev) obStep(prev, true); };
 // Three main ways in (QK, 2026-12-02): physical health, professional athlete, injury rehab; mind is part of every plan
 // (the sleep and stress step and the Mind tab). "Mainly mind and sleep" stays as a last, quieter option.
 // Hybrid athlete sits on this first choice, next to physical health and the competitive athlete (QK, 2026-12-10).
@@ -5622,7 +5669,10 @@ const toAbout = () => { if (S.profile.aboutDone) return toBody(); renderAbout();
 $('#ob2').onclick = e => {
   const b = e.target.closest('[data-area]'); if (!b) return;
   obHybrid = b.dataset.area === 'hybrid'; obArea = obHybrid ? 'physical' : b.dataset.area;
-  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; S.hybridOffer = true; persist(); return toTrain(); } // the hybrid week is built on the Training tab
+  // A changed mind (Back, then another focus): drop what belonged to the earlier choice.
+  if (obArea !== 'performance') delete S.athlete; if (obArea !== 'rehab') delete S.profile.injuryArea; if (!obHybrid) delete S.hybridOffer; delete S.profile.goal; obGoalKey = null;
+  try { getVideoLandmarker().catch(() => {}); } catch {} // warm the model up in the background; never block the next step
+  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; S.hybridOffer = true; persist(); return toAbout(); } // the hybrid week is built on the Training tab
   S.profile.area = obArea; S.profile.focus = b.dataset.focus; persist();
   if (obArea === 'physical') { drawObGoals(); return obStep('obGoal'); }
   if (obArea === 'performance') { drawObSports(); return obStep('obSport'); }
@@ -5642,7 +5692,7 @@ $('#obRoles').onclick = e => {
   // Their sport sets the programme and the Performance lab (one place, so they can't disagree).
   S.athlete = { sport: obSportId, role: b.dataset.obrole, phase: 'pre', season: { start: Date.now(), matchDays: [] } };
   S.combine = { ...(S.combine || {}), sport: obSportId, role: b.dataset.obrole };
-  obGoalKey = journey.goalFor('performance'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toTrain();
+  obGoalKey = journey.goalFor('performance'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toAbout();
 };
 function drawObInjuries() { $('#obInjuries').innerHTML = AREAS.map(a => `<button type="button" data-obinjury="${esc(a)}"><b>${esc(a)}</b></button>`).join(''); }
 $('#obInjuries').onclick = e => {
@@ -5654,7 +5704,7 @@ function drawObGoals() { $('#obGoals').innerHTML = journey.PHYSICAL_GOALS.map(g 
 $('#obGoals').onclick = e => {
   const b = e.target.closest('[data-goal]'); if (!b) return;
   obGoalKey = b.dataset.goal; S.profile.goal = obGoalKey; persist();
-  toTrain();
+  toAbout();
 };
 // Where they train and how many days a week (QK, 2026-12-04): asked once here, so the Train tab shows one programme
 // built for them instead of a list to choose from. Athletes train where their sport puts them, so only days are asked.
@@ -5671,15 +5721,15 @@ function drawObTrain() {
   $('#obWhereQ').hidden = obArea === 'performance';
   // Competitive athletes: their level and where they are in the season (sign-up level 3).
   const ath = obArea === 'performance' && S.athlete, lv = S.athlete?.level, ph = S.athlete?.phase || 'pre';
-  $('#obLevelQ').hidden = $('#obSeasonQ').hidden = !ath;
-  if (ath) {
+  $('#obLevelQ').hidden = $('#obSeasonQ').hidden = true; // asked later on Home (js/laterq.js); pre-season is the default
+  if (false && ath) {
     $('#obLevels').innerHTML = athletes.LEVELS.map(l => `<button type="button" data-level="${l.id}" class="${l.id === lv ? 'on' : ''}" aria-pressed="${l.id === lv}"><b>${esc(l.name)}</b><span>${esc(l.sub)}</span></button>`).join('');
     $('#obSeason').innerHTML = athletes.PHASES.filter(x => ['off', 'pre', 'in'].includes(x.id)).map(x => `<button type="button" data-season="${x.id}" class="${x.id === ph ? 'on' : ''}" aria-pressed="${x.id === ph}"><b>${esc(x.name)}</b><span>${esc(x.sub)}</span></button>`).join('');
   }
   // Physical health: do they play a sport regularly (sign-up level 2)? "No" is the default.
   const phys = obArea === 'physical', pl = S.profile.playsSport;
-  $('#obPlaysQ').hidden = !phys; $('#obPerWeekQ').hidden = !phys || !pl;
-  if (phys) {
+  $('#obPlaysQ').hidden = $('#obPerWeekQ').hidden = true; // asked later on Home
+  if (false && phys) {
     const none = !pl && !obPlaysOpen;
     $('#obPlaySports').innerHTML = `<button type="button" data-play="none" class="${none ? 'on' : ''}" aria-pressed="${none}"><b>No</b></button>`
       + (pl || obPlaysOpen ? '' : '<button type="button" data-play="yes" aria-pressed="false"><b>Yes</b></button>')
@@ -5690,11 +5740,11 @@ function drawObTrain() {
   $('#obWhere').innerHTML = pick('where', 'gym', 'Gym', !home) + pick('where', 'home', 'Home', home);
   $('#obEquip').hidden = !home || style === 'pilates'; // mat Pilates needs no kit
   $('#obEquip').innerHTML = OB_EQUIP.map(([k, l, sub]) => pick('where', k, l, k === where, `${l}: ${sub}`)).join('');
-  $('#obStyleQ').hidden = obArea === 'performance'; // athletes train for their sport
+  $('#obStyleQ').hidden = true; // asked later on Home; strength is the default
   $('#obStyle').innerHTML = OB_STYLE.map(([k, l]) => pick('style', k, l, k === style)).join('');
   const bodyQ = obArea === 'performance' || obHybrid, bg = ['lose', 'maintain', 'gain'].includes(S.profile.dietGoal) ? S.profile.dietGoal : 'maintain';
-  $('#obBodyQ').hidden = !bodyQ;
-  if (bodyQ) $('#obBodyGoal').innerHTML = OB_BODY.map(([k, l]) => pick('bodygoal', k, l, k === bg)).join('');
+  $('#obBodyQ').hidden = true; // "Keep it" is the default; changed in Nutrition
+  if (false && bodyQ) $('#obBodyGoal').innerHTML = OB_BODY.map(([k, l]) => pick('bodygoal', k, l, k === bg)).join('');
   $('#obDaysN').innerHTML = freq.DAY_CHOICES.map(d => `<button type="button" data-daysn="${d}" class="${d === n ? 'on' : ''}" aria-pressed="${d === n}">${d}</button>`).join('');
 }
 const toTrain = () => { drawObTrain(); obStep('obTrain'); };
@@ -5718,7 +5768,7 @@ $('#obTrain').onclick = e => {
 $('#obTrainNext').onclick = () => {
   S.profile.trainPlace ||= 'gym'; S.profile.daysWanted ||= 3; if (obArea !== 'performance') S.profile.trainStyle ||= 'strength';
   if ((obArea === 'performance' || obHybrid) && !S.profile.dietGoal) S.profile.dietGoal = 'maintain';
-  persist(); toAbout();
+  persist(); toPlan();
 };
 $('#aboutNext').onclick = () => { obRoute = applyAbout(); toBody(); };
 // Height and weight, in cm or ft + in, kg or lb.
@@ -5753,9 +5803,11 @@ $('#obBodyNext').onclick = () => {
   if (err) return;
   if ($('#obCountry')?.value) S.profile.shopsIn = $('#obCountry').value;
   S.profile.heightCm = b.heightCm; S.profile.weightKg = b.weightKg; if (obWU === 'lb' && S.profile.units == null) S.profile.units = 'lb';
-  persist(); obStep('obPosture');
+  persist(); afterBody();
 };
-$('#obBodySkip').onclick = () => obStep('obPosture');
+// Rehab and mind have no training question: straight to the plan.
+const afterBody = () => (obArea === 'physical' || obArea === 'performance') ? toTrain() : toPlan();
+$('#obBodySkip').onclick = () => afterBody();
 // Posture check for everyone, whatever the goal (QK, 2026-12-03). The camera part runs right after sign-up.
 $('#obPostureGo').onclick = () => { S.profile.postureNext = true; persist(); drawObSteps(); obStep('obActivity'); };
 $('#obPostureSkip').onclick = () => { S.profile.postureNext = false; persist(); drawObSteps(); obStep('obActivity'); };
@@ -5816,6 +5868,8 @@ $('#obMindSkip').onclick = () => obStep('obBloods');
 initBloodsSignup({ S: () => S, persist: () => persist(), toast: t => toast(t), next: () => { try { bpUI.update(); } catch {} toPlan(); } });
 // The plan: the program for their focus, food targets, and the mind line. Everyone gets all three.
 function toPlan() {
+  // Defaults for what sign-up no longer asks; each is refined by a Home question later (js/laterq.js).
+  S.profile.stepsBand ||= journey.NOT_SURE_BAND; S.profile.dietStyle ||= 'balanced';
   const home = obArea === 'physical' && homeProgram(S.profile.trainPlace);
   const id = obArea === 'performance' && S.athlete ? `ath-${S.athlete.sport}-${S.athlete.role}-${S.athlete.phase}` : home || (obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true) : journey.AREA_PROGRAM[obArea]);
   const p = id && programById(id);
@@ -5838,7 +5892,7 @@ function drawObPlan(p) {
   const training = p ? `${esc(p.name)}, ${S.plan.days.length} days a week.`
     : area === 'rehab' ? 'Your rehab plan comes first: a few safety questions, then step-by-step exercises. Gym sessions open when rehab says you\'re ready.'
     : 'Pick a programme on the Training tab when you\'re ready.';
-  const food = t ? `${t.kcal.toLocaleString()} kcal · ${t.protein} g protein a day.`
+  const food = t ? `About ${t.kcal.toLocaleString()} kcal · ${t.protein} g protein a day.`
     : 'Add your height, weight and age in Nutrition > Your targets to get your daily calories.';
   $('#obPlan').innerHTML = [['Training', training], ['Food', food], ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)]]
     .map(([k, v]) => `<div class="ob-plan-row"><b>${k}</b><span>${v}</span></div>`).join('');
@@ -5875,6 +5929,8 @@ $('#obDone').onclick = () => {
 };
 $('#obSkip').onclick = () => finishWelcome();
 function finishWelcome() {
+  const nm = $('#welcomeName').value.trim(); if (nm && !S.profile.name) { S.profile.name = nm; $('#pName').value = nm; }
+  S.profile.signedUp = true; S.profile.startedAt ||= Date.now(); persist(); meInitial(); // signedUp, not the name, says sign-up is finished
   saveObKnow();
   if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan');
   $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday(); tab(obRoute === 'cycle' ? 'cycle' : 'today');
@@ -5883,6 +5939,7 @@ function finishWelcome() {
   else if (S.profile.postureNext && obRoute !== 'cycle') setTimeout(() => tab('scan'), 600);
   say(`${greeting(S.profile.name)} ${nudgeLine()}`, { id: 'greet', priority: 'high' });
 }
+if (!joined()) drawObAreas(); // sign-up opens on the focus question
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__shred = { S, CONFIG, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };

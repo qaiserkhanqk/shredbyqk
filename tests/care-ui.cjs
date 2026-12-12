@@ -24,8 +24,10 @@ const DAY = 864e5;
     const toastText = () => p.textContent('#toast').catch(() => '');
 
     // Sign up the short way.
-    await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Sara');
-    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
+    await p.goto('https://shred.local/'); await p.waitForTimeout(400);
+    // Short sign-up (2026-12-12): focus, goal, about, body, training, plan; the name is on the plan screen.
+    for (const s of ['#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#aboutNext', '#obBodySkip', '#obTrainNext']) { await p.click(s); await p.waitForTimeout(150); }
+    await p.fill('#welcomeName', 'Sara'); await p.click('#obDone'); await p.waitForTimeout(150);
     check('signed up and on the app', (await read()).profile?.name === 'Sara');
 
     // 1. Chat memory: said 3 days ago → "How's the hip today?"; "Worse" (no major signs) → rehab plan, not a doctor.
@@ -51,6 +53,8 @@ const DAY = 864e5;
     check('major sign, not better → "get your knee checked by a doctor"', /checked by a doctor/.test(await toastText()), await toastText());
 
     // 4. Chat: what they type is remembered.
+    // 2026-12-12: Home is taller now (the #laterQ card), so tapping the check-in scrolls down and the chat button slides away; scroll back up as a user would.
+    await p.evaluate(() => { scrollTo(0, 400); scrollTo(0, 0); }); await p.waitForTimeout(200);
     await p.click('#chatFab'); await p.waitForTimeout(300);
     await p.fill('#chatText', 'I have a match on Saturday'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
     check('chat: "match on Saturday" is remembered for a follow-up', (await read()).care.heard.some(h => h.kind === 'event' && h.what === 'match'));

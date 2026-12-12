@@ -28,14 +28,15 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const cl = async s => { await p.click(s); await p.waitForTimeout(250); };
   try {
     await p.goto('https://shred.local/'); await p.waitForTimeout(700);
-    // Sign-up as a man of 29 who wants to lose fat (the longest food step: the pace question shows).
+    // Sign-up as a man of 29 who wants to lose fat. Short sign-up (2026-12-12): focus, goal, about you, height and weight,
+    // training, plan; the name is typed on the plan screen.
     const seen = []; const note = async () => { const st = await stepWords(); if (st) seen.push(st); };
-    await note(); await p.fill('#welcomeName', 'Ali'); await cl('#welcomeBtn'); await note(); await cl('[data-focus=train]'); await note();
-    await cl('#obGoals [data-goal=lose]'); await note(); await cl('#obTrainNext');
+    await note(); await cl('[data-focus=train]'); await note();
+    await cl('#obGoals [data-goal=lose]');
     await cl('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '29'); await p.dispatchEvent('#aboutYears', 'change'); await p.waitForTimeout(150);
     await note(); await cl('#aboutNext');
-    await note(); await p.fill('#obHeightCm', '175'); await p.fill('#obWeight', '82'); await cl('#obBodyNext'); await note(); await cl('#obPostureSkip');
-    await note(); await cl('[data-steps=light]'); await note(); await cl('#obFoodNext'); await note(); await cl('#obMindSkip'); await cl('#obBloodsLater'); await note();
+    await note(); await p.fill('#obHeightCm', '175'); await p.fill('#obWeight', '82'); await cl('#obBodyNext');
+    await note(); await cl('#obTrainNext'); await note(); await p.fill('#welcomeName', 'Ali');
     const long = seen.filter(x => x.n > 40);
     check(`sign-up: no step over 40 words (${seen.map(x => `${x.id} ${x.n}`).join(', ')})`, !long.length, JSON.stringify(long));
     check('sign-up: the plan step is under 40 words', (seen.find(x => x.id === 'ob3')?.n ?? 99) < 40);

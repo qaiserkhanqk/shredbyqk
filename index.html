@@ -43,6 +43,7 @@
     <div class="card faith-card" id="faithCard" hidden></div>
     <!-- Muhammad's first-day tour (guideCard in js/app.js), first under the greeting until it's finished (UX sweep #26). -->
     <div id="guideSlot"></div>
+     <div class="card stack later-q" id="laterQ" hidden></div>
     <!-- A-to-Z #4 (2026-12-06): first open of a new week, last week in 3 numbers and one thing for this week (showWeekMoment). -->
     <div class="card stack" id="weekMoment" hidden></div>
     <!-- Ramadan worship pinned from Mind (js/ramadanworship.js, renderRamadanHome in js/app.js): empty unless the person pins a card. -->
@@ -1313,18 +1314,15 @@
   <span class="orb-slot" data-size="132"></span>
   <h1 class="big lab-mark lab-big"><i>HEALTH</i><b>HUMAN PERFORMANCE LAB</b></h1>
   <p id="obIntro">Your coach in your pocket. QK watches your form, counts your reps and talks you through every set.</p>
+  <button class="linkbtn ob-back" type="button" id="obBack" hidden>&larr; Back</button>
   <div class="ob-progress" id="obProgress" hidden><span id="obStepText">Step 2 of 6</span><i><b id="obBar"></b></i></div>
-  <div class="ob" id="ob1">
-    <label class="field" id="welcomeNameWrap" style="width:100%;text-align:left">What should QK call you?<input id="welcomeName" placeholder="Your first name" autocomplete="given-name"></label>
-    <button class="cta" type="button" id="welcomeBtn">Next</button>
-  </div>
   <div class="ob" id="obAbout" hidden>
     <div class="about" id="aboutYou"></div>
     <button class="cta" type="button" id="aboutNext">Next</button>
   </div>
   <div class="ob" id="obBody" hidden>
     <h2 class="display h2">Your height and weight</h2>
-    <label class="field">Where do you live?<select id="obCountry" aria-describedby="obCountryWhy"></select></label>
+    <label class="field" hidden>Where do you live?<select id="obCountry" aria-describedby="obCountryWhy"></select></label>
     <p class="note" id="obCountryWhy" style="margin:0" hidden>So your food plan uses what you can buy there.</p>
     <div class="ob-unit"><b>Height</b><span class="ob-seg" role="group" aria-label="Height unit"><button type="button" data-hu="cm" class="on" aria-pressed="true">cm</button><button type="button" data-hu="ftin" aria-pressed="false">ft + in</button></span></div>
     <div class="ob-row" id="obHcm"><label class="field">cm<input id="obHeightCm" type="number" inputmode="decimal" min="120" max="230" placeholder="e.g. 175"></label></div>
@@ -1347,7 +1345,7 @@
     <p class="note" style="margin:0">Not counting workouts.</p>
     <div class="ob-pick" id="obSteps" role="group" aria-label="How active is a normal day?"></div>
   </div>
-  <div class="ob" id="ob2" hidden>
+  <div class="ob" id="ob2">
     <h2 class="display h2">What's your main focus?</h2>
     <div class="ob-pick" id="obAreas" role="group" aria-label="What's your main focus?"></div>
   </div>
@@ -1417,8 +1415,9 @@
     <div class="ob-plan" id="obPlan"></div>
     <p class="note" style="margin:0" id="obDaysNote">Tap to change.</p>
     <div class="days" id="obDays" role="group" aria-label="Training days, tap to change"></div>
+    <label class="field" id="welcomeNameWrap" style="width:100%;text-align:left"><input id="welcomeName" aria-label="Your first name (optional)" placeholder="Your first name (optional)" autocomplete="given-name"></label>
     <!-- Optional extras folded (ease-of-use pass, 2026-12-09): the plan step reads in a few lines. -->
-    <details class="ob-know" id="obExtras"><summary>Email, lifts</summary>
+    <details class="ob-know" id="obExtras"><summary>More</summary>
     <details class="ob-know" id="obKnowWrap" hidden><summary>I know my numbers <span class="muted small">(optional)</span></summary>
       <p class="muted small" style="margin:6px 0">Your usual weight and reps on the big lifts. The app fills in day 1 from these. Leave it and the app finds your weights with a light first set.</p>
       <div class="stack" id="obKnow"></div></details>

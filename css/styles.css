@@ -2417,3 +2417,10 @@ details.fold-more > .fold-body > #lgPicture { padding: 0; background: none; bord
 #skRoutine .cta, details.fold-more .cta:not([data-mood]):not([data-bxcard=support] .cta) {
   background: transparent; color: var(--text); border: 1px solid var(--hair-strong); padding: 12px 18px; min-height: 44px; font-weight: 650; }
 #skRoutine .cta:hover, details.fold-more .cta:not([data-mood]):not([data-bxcard=support] .cta):hover { background: rgba(var(--hi-rgb), .04); border-color: rgba(var(--accent-rgb), .45); }
+
+/* Short sign-up (2026-12-12): Back link, and the one-question-a-day card on Home. */
+.ob-back { align-self: flex-start; padding: 4px 0; }
+.later-q .ob-pick, .later-q .ob-scale { margin-top: 4px; }
+.later-q .later-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+#laterQ .later-row .linkbtn, #welcome .ob-back { min-width: 44px; min-height: 44px; white-space: nowrap; flex: none; }
+.guide-card .linkbtn { min-width: 44px; min-height: 44px; }

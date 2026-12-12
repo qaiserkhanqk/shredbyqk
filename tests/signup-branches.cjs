@@ -15,9 +15,11 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
-    await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test'); await p.click('#welcomeBtn'); return { c, p };
+    await p.goto('https://shred.local/'); await p.waitForTimeout(400); return { c, p }; // short sign-up (2026-12-12): opens on the focus question
   }
-  const finish = async p => { if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(900); };
+  // Short sign-up (2026-12-12): after the branch's own question come about you, height and weight, training (physical
+  // and athletes only; onTrain taps things there), then the plan, where the optional name now lives.
+  const finish = async (p, onTrain) => { await p.click('#aboutNext'); await p.click('#obBodySkip'); if (await p.isVisible('#obTrainNext')) { if (onTrain) await onTrain(); await p.click('#obTrainNext'); } await p.fill('#welcomeName', 'Test'); await p.click('#obDone'); await p.waitForTimeout(900); };
   const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
   const screenOn = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
   try {
@@ -26,25 +28,22 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       const areas = await p.$$eval('#obAreas [data-area] b', bs => bs.map(b => b.textContent.trim()));
       check('sign-up: physical health, injury rehab, competitive athlete, hybrid athlete, then mind and sleep', areas.join('|') === 'Physical health|Injury rehab|Competitive athlete|Hybrid athlete|Mainly mind and sleep', areas.join('|'));
       await c.close(); }
-    // Losing weight: the food step asks the pace and the check-in day, without adding a screen (QK, 2026-12-05).
+    // Losing weight: sign-up no longer has a food step (2026-12-12), so the pace and the check-in day are set where
+    // they live now, Nutrition > Your targets.
     { const { c, p } = await fresh();
       await p.click('#obAreas [data-area=physical]'); await p.waitForTimeout(150);
-      if (await p.isVisible('#obGoals [data-goal=lose]')) await p.click('#obGoals [data-goal=lose]');
-      if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext');
-      await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.waitForTimeout(150);
-      check('lose: the food step offers relaxed / steady / faster', await p.isVisible('#obPaceQ') && (await p.$$('#obPace [data-pace]')).length === 3);
-      await p.click('#obPace [data-pace=steady]'); await p.click('#obFoodMore summary'); await p.selectOption('#obCheckinDay', '1');
-      await p.click('#obFoodNext'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(900);
+      await p.click('#obGoals [data-goal=lose]');
+      await p.click('#aboutNext'); await p.click('#obBodySkip'); const paceAtTrain = await p.isVisible('#obPaceQ'); await p.click('#obTrainNext');
+      check('lose: sign-up does not ask the pace (no food step)', !paceAtTrain && !(await p.isVisible('#obPaceQ')) && !(await p.isVisible('#obFood')) && (await p.isVisible('#ob3')));
+      await p.click('#obDone'); await p.waitForTimeout(900);
+      await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
+      await p.evaluate(() => { document.querySelector('#foodMore').open = true; document.querySelector('#foodTargets').open = true; }); // Your targets sits under Nutrition's "More"
+      check('lose: Nutrition > Your targets offers relaxed / steady / faster', (await p.$$eval('#tPace option', os => os.map(o => o.value).filter(Boolean))).join() === 'relaxed,steady,faster', (await p.$$eval('#tPace option', os => os.map(o => o.value))).join());
+      await p.selectOption('#tPace', 'steady'); await p.selectOption('#tCheckinDay', '1'); await p.waitForTimeout(200);
       const st = await S(p);
       check('lose: pace and check-in day saved', st.profile?.pace === 'steady' && st.food?.adapt?.checkinDow === 1, JSON.stringify({ pace: st.profile?.pace, dow: st.food?.adapt?.checkinDow }));
       await c.close(); }
-    { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=physical]'); await p.waitForTimeout(150);
-      if (await p.isVisible('#obGoals [data-goal=muscle]')) await p.click('#obGoals [data-goal=muscle]');
-      if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext');
-      await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.waitForTimeout(150);
-      check('muscle: no pace question (it only matters on a cut)', !(await p.isVisible('#obPaceQ')));
-      await c.close(); }
+    // Deleted 2026-12-12: "muscle: no pace question" checked the sign-up food step, which no longer exists for any goal.
     // Athlete: sport → position → their sport's programme.
     { const { c, p } = await fresh();
       await p.click('#obAreas [data-area=performance]'); await p.waitForTimeout(150);
@@ -67,12 +66,19 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       check('rehab: lands on the rehab plan for that area', (await screenOn(p)) === 'rehab' && (await S(p)).profile?.injuryArea === first, `${await screenOn(p)} ${first}`);
       check('rehab: Training is the lit tab', await p.$eval('.tabs [data-tab=train]', b => b.classList.contains('on')));
       await c.close(); }
-    // Posture check for everyone (QK, 2026-12-03): offered at sign-up; "check" opens the camera check right after.
+    // Posture check for everyone (QK, 2026-12-03). Since the short sign-up (2026-12-12) it is not a sign-up step: Home
+    // asks it as one of the daily questions (#laterQ). The four questions before it are marked answered here (seeded
+    // in localStorage) so the posture one is today's.
     { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]'); await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip');
-      check('posture: offered at sign-up', await p.isVisible('#obPosture'));
-      await p.click('#obPostureGo'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(1200);
-      check('posture: "check" opens the posture camera check after sign-up', (await screenOn(p)) === 'scan', await screenOn(p));
+      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]');
+      const seen = []; const note = async () => seen.push(await p.isVisible('#obPosture'));
+      await p.click('#aboutNext'); await note(); await p.click('#obBodySkip'); await note(); await p.click('#obTrainNext'); await note(); await p.click('#obDone'); await p.waitForTimeout(1200);
+      check('posture: not a sign-up step, and sign-up ends on Home, not the camera', !seen.includes(true) && (await screenOn(p)) === 'today' && (await S(p)).profile.postureNext === undefined, `${seen} ${await screenOn(p)}`);
+      await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); const now = Date.now(); s.profile.laterQ = { done: { activity: now, sleep: now, diet: now, stress: now } }; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
+      await p.reload(); await p.waitForTimeout(800);
+      check('posture: offered on Home as the quick question', await p.isVisible('#laterQ') && /Check how you stand/.test(await p.textContent('#laterQ')), await p.textContent('#laterQ'));
+      await p.click('#laterQ [data-lq=go]'); await p.waitForTimeout(800);
+      check('posture: "Check how I stand" opens the posture camera check', (await screenOn(p)) === 'scan', await screenOn(p));
       await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(300);
       await p.evaluate(() => { const d = document.querySelector('#trainMore'); if (d) d.open = true; }); // tools sit under Training's "More" (2026-12-09)
       check('posture: a Training tool, not a Home card (QK, 2026-12-04)', await p.isVisible('#postureTile') && /Check how you stand/.test(await p.textContent('#postureTile')) && !(await p.isVisible('#homePosture')));
@@ -85,12 +91,12 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // Where you train and days a week (QK, 2026-12-04): home with dumbbells gets the dumbbell programme; 5 days re-packs a gym one.
     { const { c, p } = await fresh();
       await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]');
-      await p.click('#obWhere [data-where=home]'); await p.click('#obEquip [data-where=dumbbells]'); await p.click('#obDaysN [data-daysn="3"]'); await finish(p);
+      await finish(p, async () => { await p.click('#obWhere [data-where=home]'); await p.click('#obEquip [data-where=dumbbells]'); await p.click('#obDaysN [data-daysn="3"]'); });
       check('home with dumbbells: starts Dumbbell Den', (await S(p)).program?.id === 'dumbbellDen', (await S(p)).program?.id);
       await c.close(); }
     { const { c, p } = await fresh();
       await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]');
-      await p.click('#obDaysN [data-daysn="5"]'); await finish(p);
+      await finish(p, () => p.click('#obDaysN [data-daysn="5"]'));
       const st = await S(p);
       check('gym, 5 days: the goal\'s programme on 5 days, 5 training days picked', st.program?.days === 5 && st.plan?.days?.length === 5, JSON.stringify([st.program, st.plan?.days]));
       await c.close(); }
