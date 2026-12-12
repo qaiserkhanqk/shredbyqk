@@ -81,6 +81,13 @@ async function page(b) {
       await p.reload(); await p.waitForTimeout(1200);
       const sr = await S(p);
       check('remember on: reopened offline, the choice is kept and the first example is saved', /20 minutes/.test(await text(p, '#qkToday')) && sr?.prefs?.remember === true && (sr?.firstChoices || []).some(x => x.intent === 'strength' && x.mins === 20 && x.kind === 'stated'), JSON.stringify([sr?.prefs, sr?.firstChoices]));
+      // Memory controls: "What you told QK" lists the saved choice; Forget removes it everywhere on this phone.
+      await p.evaluate(() => document.querySelector('#meBtn')?.click()); await p.waitForTimeout(500);
+      const told = await p.evaluate(() => document.querySelector('#qkTold')?.textContent || 'none');
+      check('"What you told QK" shows the saved choice with Forget', /Strength, 20 minutes/.test(told) && await p.evaluate(() => !!document.querySelector('[data-qkforget]')), told);
+      await tap(p, '[data-qkforget]'); await p.waitForTimeout(200);
+      const sf = await S(p);
+      check('Forget: the example is gone from the saved record and today\'s saved choice too', !(sf.firstChoices || []).length && !sf.qkToday, JSON.stringify([sf.firstChoices, sf.qkToday]));
       { const o = globalThis.OUT || [], other = o.filter(x => !/^fonts\.(googleapis|gstatic)\.com/.test(x));
         check('no request except the typeface stylesheet left the phone (no personal data)', other.length === 0, other.join(', '));
         console.log(`note: typeface requests attempted offline: ${o.length - other.length} (fonts.googleapis.com; known gap: self-host the fonts)`); }
