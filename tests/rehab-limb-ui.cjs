@@ -44,6 +44,27 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     check('LB-2 three tries saved as a phone-on-limb shoulder turn-out of about 71°', /Shoulder turn out[^:]*: 7[01](\.\d)? degrees \(right\), phone on limb/.test(log), (log.match(/Shoulder turn out[^.]*\./) || [''])[0]);
     const t = await p.evaluate(() => window.__shred.S.rehab.active.tests.slice(-1)[0]);
     check('LB-2 stored with the sensor method and the right side', t?.test === 'shoulderER' && t.method === 'sensor' && t.side === 'R', JSON.stringify(t));
+
+    // LB-5 knee straightening in the real app: "past straight" only when more than 5° past straight, with the physio line.
+    // Signed off by QK, 12 Dec 2026 (physio-approved).
+    const kneeRun = async past => {
+      if (await p.$('#rdDone')) await tap('#rdDone');
+      await p.evaluate(() => { window.__shred.S.rehab.active.cond = 'aclNonOp'; window.__shred.S.rehab.active.phase = 0; window.__shred.renderRehab(); });
+      await p.evaluate(() => document.querySelector('#rehabActive [data-romtest=kneeExtension]').click()); await p.waitForTimeout(150); await p.click('#romSensor'); await p.click('#snGo');
+      await p.evaluate(async past => {
+        const g = 9.81, r = d => d * Math.PI / 180, wait = ms => new Promise(res => setTimeout(res, ms));
+        const motion = init => { try { return new DeviceMotionEvent('devicemotion', init); } catch { return Object.assign(new Event('devicemotion'), init); } };
+        const emit = async (deg, ms, wobble = 0) => { const end = performance.now() + ms; let i = 0; while (performance.now() < end) { const d = deg + (wobble ? Math.sin(i++) * wobble : 0); window.dispatchEvent(motion({ accelerationIncludingGravity: { x: 0, y: g * Math.cos(r(d)), z: g * Math.sin(r(d)) } })); await wait(16); } };
+        // Thigh flat (90°), then the shin `past`° past straight, three times.
+        for (let t = 0; t < 3; t++) { await emit(90, 2300); await emit(40, 400, 40); await emit(90 - past, 2300); await emit(40, 400, 40); }
+      }, past);
+      await p.waitForTimeout(500);
+      return { sheet: await p.textContent('#rsheetBody'), msg: await p.$('#pastStraightMsg') ? await p.textContent('#pastStraightMsg') : '', rec: await p.evaluate(() => window.__shred.S.rehab.active.tests.slice(-1)[0]) };
+    };
+    const k3 = await kneeRun(3);
+    check('LB-5 knee 3° past straight: shown as straight (0°), no "past straight" and no physio line', k3.rec?.test === 'kneeExtension' && k3.rec.value === 0 && !k3.rec.pastStraight && !k3.msg && !/past straight|physio/i.test(k3.sheet), JSON.stringify(k3));
+    const k7 = await kneeRun(7);
+    check('LB-5 knee 7° past straight: shown as past straight, with "Check with your physio if this says past straight."', k7.rec?.value === 0 && k7.rec.pastStraight === 7 && k7.msg === 'The phone read about 7° past straight. Check with your physio if this says past straight.', JSON.stringify(k7));
     await c.close();
     check('no page errors', !errs.length, errs.join(' | '));
   } catch (e) { console.error(e); fails++; }
