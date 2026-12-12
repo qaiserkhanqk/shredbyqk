@@ -30,8 +30,9 @@ What changed:
     "check with your doctor first, so no hard intervals" (277) and "you're eating too little, so eat enough and do one
     set fewer" (98). Locked days with no safety signal did not change.
   - **117** are days where the "harder days" pattern now really lightens today, instead of only saying so.
-  - **Your call.** If you'd rather the app never lightens a day automatically for cycle patterns, and only gives the
-    heads-up, that is a one-line change.
+  - **QK's decision (12 Dec): heads-up only.** The cycle pattern now never lightens a day by itself
+    (`CYCLE_AUTO_LIGHTER = false` in `js/brain-today.js`). The card says "Go by how you feel: you can choose a lighter
+    session any day", so these 117 days stay as planned.
 - **Permanent test.** The study's own generator is now in the repo (`tools/yearstudy/sim/`), and
   `tests/yearstudy-safety.test.mjs` replays the named cases on every test run: PK0001 day 180, PK0002 days 176 and
   291, PK0601 day 185.

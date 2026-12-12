@@ -23,5 +23,6 @@ check('PK0002 day 291: no claim without a lighter plan', day(2, 291)[C.mismatch]
 const all = Object.values(year).flat();
 check(`every illness + lock day in these 3 years keeps rest (${all.filter(d => d[C.illnessLock]).length} days)`, all.every(d => !d[C.unsafe]));
 check(`every "lightened today" claim matches the plan (${all.filter(d => d[C.claim]).length} claims)`, all.every(d => !d[C.mismatch]));
+check('heads-up only (QK 12 Dec): no day in these years was lightened by the cycle pattern', all.every(d => !String(d[22] || '').includes('cycle.pattern-planned')));
 console.log(`yearstudy-safety: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
