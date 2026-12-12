@@ -377,3 +377,39 @@ back. Now muscle goals (build muscle, recomposition, bigger, aesthetic, power bu
   band seated row (row, as for the inverted and cable rows), chair dip (dip), chair and band split squats (lunge). The rest
   are voice-guided.
 
+
+## 11. Sprint strength: calves, hip flexors and adductors (11 Dec 2026)
+
+Why: sprint and speed programmes had Nordics, RDLs, hip thrusts, calves and Copenhagen work, but no loaded hip-flexion
+exercise, and the field-sport speed day had no sprint-specific strength. Three papers, all checked on PubMed:
+
+| Finding | Source | Marker |
+|---|---|---|
+| Up to about 7 m/s, speed rises mainly through the calves (soleus, gastrocnemius) giving support force and a longer stride; above it, through the hip muscles (iliopsoas, gluteus maximus, hamstrings) swinging the legs faster (higher step rate). | Dorn, Schache & Pandy 2012, J Exp Biol, doi:10.1242/jeb.064527 (PMID 22573774); data simtk.org/projects/runningspeeds | [E] modelling of measured running in 9 people |
+| Quadriceps brake and support early in stance; soleus and gastrocnemius propel and support late in stance; the arms give under 1% of the push and mainly balance the legs' rotation. | Hamner, Seth & Delp 2010, J Biomech, doi:10.1016/j.jbiomech.2010.06.025 (PMID 20691972); simtk.org/projects/runningsim | [E] one muscle-driven simulation |
+| In a predictive simulation, top sprint speed was most sensitive to hip-flexor strength, then hip adductors, then plantarflexors; quads and hamstrings < 1%. | Yang, Lin & Pandy 2026, Ann Biomed Eng, doi:10.1007/s10439-026-04184-9 (PMID 42189432); simtk.org/projects/predict_sprint | **Simulation only.** No training trial yet. Shown to users as "a model, not yet a training study". |
+
+What changed:
+
+1. **New exercises** (`js/library-athlete.js`): Banded Standing Hip Flexion (band or low cable, knee to hip height fast,
+   2 s down) and Banded Psoas March (lying, band round both feet). No camera check for either. [J]
+2. **Field-sport speed day** (`js/athletes.js`, `SP` day, pre-season): roles in football, hockey and cricket whose top two
+   movement demands include straight-line sprinting get banded hip flexion, Copenhagen plank and single-leg calf raise,
+   at the pre-season prevention dose (2 sets; bodyweight rep range from `fitReps`). Excluded: goalkeepers, wicketkeepers,
+   attacking midfielders, hockey defenders, racket and combat sports (short footwork bursts, not straight sprints).
+   Copenhagen is not doubled where the sport already has it. The programme's "How it works" says why. [J] for: which
+   roles, the pre-season speed day only (not off-season or in-season), and the dose.
+3. **Sprint and speed running plan** (`js/running.js`, `strengthWeek('sprint')`): banded hip flexion added to Nordic,
+   RDL, hip thrust, straight-knee calf raise and Copenhagen. A plan note (`SPRINT_WHY`) explains calves for acceleration,
+   hip flexors and adductors for top speed, arms for balance. [J] for adding a sixth exercise to two sessions a week.
+4. **Speed block in hybrid weeks** (`js/run-adapter.js`): acceleration day ends with single-leg calf raises 3 × 10 each
+   leg; top-speed day adds banded hip-flexor raises 2 × 8 each leg after the Nordics. [J]
+5. **Sprint check add-ons** (`js/rundrills.js`, `js/gaitplan.js` mapping unchanged): the "front thigh stays low" finding
+   now offers banded hip flexion (evidence "some", why says simulation) and the psoas march (coaching). The camera
+   thresholds are not touched. [J] for linking that finding to hip-flexor strength.
+6. **Why-lines** for the calf, Copenhagen and hip-flexor items, and Muhammad's answers (`js/knowledge.js`
+   `sprintMuscles`, `js/muhammad-knowledge.js` `train.sprintmuscles`, English and Roman Urdu with "aap"-style neutral
+   verbs). They explain the science only.
+
+**Not claimed:** that hip-flexor training makes anyone faster. The direct evidence is a simulation; the observational
+model says which muscles do the work, not what training changes. If a training study appears, update the marker.
