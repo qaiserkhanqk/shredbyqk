@@ -23,14 +23,14 @@ const at = (k, h = 8) => Date.parse(`${k}T${String(h).padStart(2, '0')}:00:00`);
   BT.state(S, NOW).coach = { at: '2026-12-10', locks: { [TODAY]: { intensity: 'harder' } } };
   const d = BT.decideToday(S, { now: NOW });
   ok('B1: illness day + coach harder → no harder change', !d.changes.some(c => c.value === 'harder'), d.changes);
-  ok('B1: kept as planned (no brain changes either)', d.changes.length === 0 && d.locked, d.changes);
+  ok('B1: not raised, and the illness rest stays (review 02B, 2026-12-12)', d.locked && d.changes.every(c => c.tier <= 1) && d.changes.some(c => c.value === 'rest'), d.changes);
   ok('B1: rejected as no-increase', d.rejected.some(r => r.rule === 'coach.override' && r.reason === 'no-increase'), d.rejected);
   ok('B1: the coach sees why', d.coachNote === 'Not raised: illness signs today' && BT.forSync(S, d).coachNote === 'Not raised: illness signs today', d.coachNote);
   ok('B1: the plan card says so', d.cards.find(c => c.id === 'plan')?.note?.includes('Kept as planned, not harder'), d.cards);
   // A lighter override and a plain lock are still followed on a flag day.
   BT.state(S).coach.locks[TODAY] = { intensity: 'lighter' };
   const l = BT.decideToday(S, { now: NOW });
-  ok('B1: coach lighter on a flag day still applies', l.changes.length === 1 && l.changes[0].value === 'lighter' && !l.coachNote, l.changes);
+  ok('B1: coach lighter on an illness day: the safety rest is the stricter one and wins', l.changes.some(c => c.value === 'rest') && !l.changes.some(c => c.value === 'lighter') && !l.coachNote, l.changes);
   // No flag: harder applies.
   const S2 = { profile: { sex: 'male', age: 32, goal: 'muscle' }, sessions: [], loads: [], readiness: [], moodLog: [] };
   BT.state(S2, NOW).coach = { at: '2026-12-10', locks: { [TODAY]: { intensity: 'harder' } } };

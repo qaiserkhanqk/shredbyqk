@@ -114,10 +114,12 @@ function habits(S, mk) {
 }
 function cycleCard(S, mk, cyc) {
   if (!cyc || cyc.status !== 'natural') return null;
-  const st = [...(cyc.starts || [])].sort(), inM = st.filter(s => s.startsWith(mk));
+  // Only what was known by the end of this month: a cycle that ends in a later month is not this month's length
+  // (ChatGPT review 02A, 2026-12-12).
+  const st = [...(cyc.starts || [])].filter(s => s.slice(0, 7) <= mk).sort(), inM = st.filter(s => s.startsWith(mk));
   const lens = st.slice(1).map((s, i) => Math.round((Date.parse(s) - Date.parse(st[i])) / DAY)).filter(n => n >= 15 && n <= 60);
   const sym = {}; for (const e of S.moodLog || []) if (e.day?.startsWith(mk)) for (const k of ['cramps', 'irritability', 'cravings']) if ((e.x?.[k] ?? 0) >= 2) sym[k] = (sym[k] || 0) + 1;
-  const top = Object.entries(sym).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, n]) => `${k} (${n} days)`);
+  const top = Object.entries(sym).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, n]) => `${k} (${n} ${n === 1 ? 'day' : 'days'})`);
   if (!inM.length && !top.length && !lens.length) return null;
   return { length: lens.length ? lens[lens.length - 1] : null, ovulation: cyc.ovulation == null ? null : cyc.ovulation ? 'yes' : 'not seen', evidence: cyc.evidenceText || null, symptoms: top.join(', ') || null };
 }

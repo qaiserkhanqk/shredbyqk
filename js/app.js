@@ -2659,7 +2659,17 @@ let ovChange = false;
 const warmedToday = () => (S.classes || []).some(r => r.routine === 'drills' && new Date(r.at).toDateString() === new Date().toDateString());
 const askReadyHere = () => S.prefs?.checkin !== false && !!activeProgram();
 function startFlow() { openOverview(); }
+// One plan before any session starts or resumes (ChatGPT review 02B, 2026-12-12): wait for today's brain decision on a
+// cold start, then refuse to start loaded work on a safety hold. Deep links, reminders and voice all come through here.
+let planWaited = false;
+function holdGuard() {
+  let hold = false; try { hold = !!todayAdjust()?.hold; } catch { /* no brain yet */ }
+  if (hold) { toast('Rest today: your check-in or health data says no training. Rehab and mobility are still open.'); renderNext(); }
+  return hold;
+}
 function openOverview() {
+  if (!planWaited && !dayBrainUI.decision?.()) { planWaited = true; return Promise.resolve(dayBrainUI.refresh?.()).catch(() => null).then(() => openOverview()); }
+  if (holdGuard()) return;
   const ids = todayItems().map(x => x[0]); if (!ids.length) return runFlow();
   ovChange = false;
   // Coached mode (QK takes you through each set) still leads with the warm-up, so its switch stays here; the quick
@@ -2713,6 +2723,7 @@ function runFlow() {
   beginFlow(ids);
 }
 function beginFlow(ids) {
+  if (holdGuard()) return;
   flow = { items: ids }; voiceListen(true);
   if (quickMode()) { say(`Let's go. ${ids.length} exercises today. Your weights are filled in. Tick each set as you finish it.`, { id: 'flow_start', priority: 'high' }); return openWorkLog(ids); }
   say(`Let's go. ${flow.items.length} exercises today. I'll take you through every set.`, { id: 'flow_start', priority: 'high' });
@@ -4397,6 +4408,9 @@ function openSafety(c, opts = {}) {
       openAssessment(c2, { diagnosed: !!ans.dx, postOp: !!ans.op, screen: !!opts.screen, area: opts.area || c2.area, minorNote: opts.minorNote || null, flagAck: ack, key: answersKey(c, opts), origCond: c.id });
     };
     // A warning sign used to end the flow here (QK, 2026-12-10 #3): now the advice, then an explicit, logged choice to continue.
+    // Emergency-level signs (possible clot, cauda equina, aneurysm, neck artery) stop the flow again: a tickbox is not
+    // medical clearance, and the app does not build a programme on top of them (QK, 2026-12-12, ChatGPT review 02B).
+    if (level === 'emergency') return showStop(level, hit);
     if (level) return showFlagWarning(level, hit, go);
     go(null);
   };
@@ -5347,6 +5361,7 @@ function renderNext(level) {
     rehab: p ? { name: c.name, phase: p.phase, phases: c.phases.length, morningDue: !!morningDue } : null,
     workout: { name: todayName(), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()), count: todayItems().length },
     inProgress: wlOpen(),
+    hold: (() => { try { return todayAdjust()?.hold ? 'Your check-in or health data says rest today.' : null; } catch { return null; } })(),
   });
   // Today's programme session already done: it stays in the programme, open to check or change (QK, 2026-12-04).
   const pd = S.program && programDay();
@@ -5373,7 +5388,7 @@ function renderNext(level) {
   const go = {
     'rehab-morning': () => { tab('rehab'); openMorning(morningDue); },
     rehab: () => tab('rehab'), 'rehab-start': () => tab('rehab'),
-    calm: () => { tab('calm'); startCalmNow(); }, rest: () => { tab('calm'); startCalmNow(); },
+    calm: () => { tab('calm'); startCalmNow(); }, rest: () => { tab('calm'); startCalmNow(); }, hold: () => { tab('calm'); startCalmNow(); },
     done: () => tab('progress'), workout: () => openOverview(), restTrain: () => openOverview(), continue: () => resumeWorkout(), reviewDay: () => reviewToday(),
   };
   $('#nextBtn').onclick = go[step.kind];
@@ -5381,12 +5396,12 @@ function renderNext(level) {
   const hs = $('#hwStart');
   if (hs) {
     // Rest or recovery day (clean pass 2026-12-11): Home still has one filled action, the existing "Calm now".
-    const rest = step.kind === 'restTrain';
+    const rest = step.kind === 'restTrain' || step.kind === 'hold';
     hs.hidden = !['workout', 'continue'].includes(step.kind) && !rest;
-    hs.textContent = rest ? (step.secondary || 'Calm now') : step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
+    hs.textContent = rest ? (step.kind === 'hold' ? 'Calm now' : step.secondary || 'Calm now') : step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
     hs.onclick = rest ? () => { tab('calm'); startCalmNow(); } : () => { tab('train'); go[step.kind](); };
   }
-  $('#nextAlt').onclick = step.kind === 'continue' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
+  $('#nextAlt').onclick = step.kind === 'continue' || step.kind === 'hold' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
 }
 // Home's one line about food (UX sweep #25): the same "left" number as Nutrition's calories card.
 function renderHomeFood() {
@@ -6430,7 +6445,14 @@ function wlOpen() {
   const done = w.ids.reduce((a, k) => a + setsToday(k), 0); if (!done) return null;
   return { done, total: Math.max(done, w.ids.reduce((a, k) => a + plannedSets(k), 0)) };
 }
-function resumeWorkout() { if (!S.wl) return openOverview(); flow = { items: S.wl.ids }; voiceListen(true); openWorkLog(S.wl.ids); }
+// Resume follows today's current plan: exercises the plan has since dropped (a shorter time cap, a lighter day) leave the
+// list unless sets were already logged on them (ChatGPT review 02B, 2026-12-12).
+function resumeWorkout() {
+  if (!S.wl) return openOverview();
+  if (holdGuard()) return;
+  const now = new Set((dayItems() || []).map(x => x[0])), ids = S.wl.ids.filter(k => now.has(k) || workToday(k) > 0);
+  flow = { items: ids.length ? ids : S.wl.ids }; voiceListen(true); openWorkLog(flow.items);
+}
 function endWorkout() { if (!S.wl) return; wl = S.wl; flow ||= { items: S.wl.ids }; $('#wlFinish').onclick(); }
 const wlLoggable = k => {
   const it = LIB[k]; if (!it) return false;

@@ -18,10 +18,10 @@ export const CYCLE_EVIDENCE_OK = Object.freeze(['observed', 'logged', 'confirmed
 
 /** What each setting value means for the person (the card) and for the plan (js/personal.js combine shape). */
 export const SETTINGS = Object.freeze({
-  intensity: { rest: { text: 'Much lighter: 10% less weight, one set fewer', load: 0.9, setDelta: -1 }, lighter: { text: 'Lighter session: 5% less weight', load: 0.95 }, harder: { text: 'Push a little harder' } },
+  intensity: { rest: { text: 'Rest today: no weights', load: 0.9, setDelta: -1 }, lighter: { text: 'Lighter session: 5% less weight', load: 0.95 }, harder: { text: 'Push a little harder' } },
   volume: { less: { text: 'One set fewer on the extras', setDelta: -1 }, more: { text: 'One extra set on the extras', setDelta: 1 } },
   session: {
-    'rest-day': { text: 'Recovery day: a walk, mobility or easy cardio. If you train, it is lighter', load: 0.9, setDelta: -1 },
+    'rest-day': { text: 'Recovery day: a walk, mobility or easy cardio', load: 0.9, setDelta: -1 },
     'no-hiit': { text: 'No hard intervals today: keep cardio easy' },
     'indoor-or-early': { text: 'Train indoors, or early before the heat', load: 0.95 },
     'earlier-shorter': { text: 'Go earlier and keep intervals shorter' },

@@ -70,7 +70,9 @@ export function decideToday(S, opts = {}) {
     const stale = (r.why || []).some(k => sig[k]?.stale);
     for (const [setting, value] of Object.entries(r.set || {})) {
       const base = { setting, value, rule: r.id, tier: r.tier };
-      if (lock) { rejected.push({ ...base, reason: 'coach-lock' }); continue; }
+      // A coach lock keeps the plan as written, but never cancels a safety rule (illness, urgent bloods, heat):
+      // a coach can make a day easier, not lift a hold (ChatGPT review 02B, 2026-12-12).
+      if (lock && r.tier > TIER.safety) { rejected.push({ ...base, reason: 'coach-lock' }); continue; }
       if (stale) { rejected.push({ ...base, reason: 'stale' }); continue; }
       if (dir(setting, value) > 0 && flagDay) { rejected.push({ ...base, reason: 'no-increase' }); continue; }
       if (decided[setting]) { rejected.push({ ...base, reason: 'overruled', by: decided[setting].rule }); continue; }
@@ -84,15 +86,22 @@ export function decideToday(S, opts = {}) {
   // The coach's override replaces the brain's changes (a lock simply keeps the plan as written). Safety and recovery
   // flags still cap intensity: a coach "harder" on a flag day becomes "kept as planned, not harder" [J].
   let coachNote = null;
+  // Safety changes always stay; the coach's intensity applies only when it is at least as easy as safety's.
+  const safe = changes.filter(c => c.tier <= TIER.safety);
   if (lock?.intensity && lock.intensity !== 'as-planned') {
+    const coach = { setting: 'intensity', value: lock.intensity, rule: 'coach.override', tier: 0, text: SETTINGS.intensity[lock.intensity]?.text || lock.intensity, why: 'Your coach set today\'s session' };
+    const safeInt = safe.find(c => c.setting === 'intensity');
     if (flagDay && dir('intensity', lock.intensity) > 0) {
-      changes = [];
+      changes = safe;
       coachNote = `Not raised: ${flagReason(fired)}`;
       rejected.push({ setting: 'intensity', value: lock.intensity, rule: 'coach.override', tier: 0, reason: 'no-increase', note: coachNote });
-    } else changes = [{ setting: 'intensity', value: lock.intensity, rule: 'coach.override', tier: 0, text: SETTINGS.intensity[lock.intensity]?.text || lock.intensity, why: 'Your coach set today\'s session' }];
+    } else if (safeInt && dir('intensity', safeInt.value) < dir('intensity', lock.intensity)) {
+      changes = safe;
+      rejected.push({ ...coach, reason: 'overruled', by: safeInt.rule });
+    } else changes = [...safe.filter(c => c.setting !== 'intensity'), coach];
   }
   const undone = st.days[day]?.undone || {};
-  for (const c of changes) c.undone = !!undone[c.setting];
+  for (const c of changes) c.undone = c.tier > TIER.safety && !!undone[c.setting];
 
   // Cards: support first, the plan card, the heads-up, then the rules' own cards (doctor lines before tips). Max 3.
   const cards = [];
@@ -132,6 +141,7 @@ export function applyToday(S, d, now = Date.now()) {
 /** Undo one change for today. A planned lighter day undone is also forgotten. */
 export function undo(S, day, setting) {
   const st = state(S), d = (st.days[day] ||= { set: {}, rules: {}, undone: {} });
+  if (RULE[d.rules?.[setting]]?.tier <= TIER.safety) return false; // safety changes have no Undo (review 02B)
   (d.undone ||= {})[setting] = true;
   if (d.rules?.[setting]?.includes('planned') && st.planned[day]) st.planned[day].undone = true;
 }
@@ -140,20 +150,40 @@ export function planAdjust(d) {
   const live = (d?.changes || []).filter(c => !c.undone).map(c => ({ c, s: SETTINGS[c.setting]?.[c.value] || {} })).filter(x => x.s.load || x.s.setDelta);
   if (!live.length) return null;
   const ds = live.map(x => x.s.setDelta || 0), setDelta = ds.some(v => v < 0) ? Math.min(...ds) : Math.max(...ds);
-  return { level: live.some(x => (x.s.load || 1) < 0.95) ? 'rest' : 'easy', load: Math.min(...live.map(x => x.s.load || 1)), setDelta, note: `Today's plan was adjusted: ${live.map(x => x.c.text.split(':')[0].toLowerCase()).join(', ')}.` };
+  // A safety rest (illness, urgent bloods) is a hold: no loaded session today, on every screen (review 02B).
+  const hold = live.some(x => x.c.tier <= TIER.safety && (x.c.value === 'rest' || x.c.value === 'rest-day'));
+  return { level: live.some(x => (x.s.load || 1) < 0.95) ? 'rest' : 'easy', load: Math.min(...live.map(x => x.s.load || 1)), setDelta, ...(hold ? { hold: true } : {}), note: hold ? 'Rest today: no weights. A walk or gentle mobility is plenty.' : `Today's plan was adjusted: ${live.map(x => x.c.text.split(':')[0].toLowerCase()).join(', ')}.` };
 }
 
 /* ---------- Coach ---------- */
-/** What the coach dashboard sees: the decision and its reasons, numbers only; private signals (cycle) are not named. */
+/** What the coach dashboard sees: an explicit allowlist (ChatGPT review 02A, 2026-12-12). A change driven by a private
+ * signal (cycle, pregnancy) shows only that the session was lighter: no rule id, no food or recovery tip that could reveal
+ * the reason, no cycle or pregnancy flag, and a generic note. Safety still applies on the phone. */
+const COACH_PRIVATE_AREAS = new Set(['cycle']);
+const isPrivateRule = (id, d) => { const r = RULE[id]; return !!r && (COACH_PRIVATE_AREAS.has(r.area) || (r.why || []).some(k => d.signals?.[k]?.private)); };
 export function forSync(S, d) {
   if (!d) return null;
-  return { day: d.day, locked: d.locked, ...(d.coachNote ? { coachNote: d.coachNote } : {}), changes: d.changes.map(c => ({ setting: c.setting, value: c.value, text: c.text, rule: c.rule, undone: !!c.undone, why: c.private ? 'A private signal on their phone' : c.why })),
-    flags: d.explain.fired.filter(f => f.tier <= TIER.recovery).map(f => f.id) };
+  const priv = d.changes.some(c => c.private || isPrivateRule(c.rule, d)) || d.fired.some(id => isPrivateRule(id, d));
+  const note = d.coachNote && priv ? 'Not raised: a safety or recovery flag today' : d.coachNote;
+  const changes = d.changes.filter(c => !((c.private || isPrivateRule(c.rule, d)) && !['intensity', 'volume', 'session'].includes(c.setting)))
+    .map(c => { const p = c.private || isPrivateRule(c.rule, d); return { setting: c.setting, value: c.value, text: c.text, rule: p ? 'private' : c.rule, undone: !!c.undone, why: p ? 'A private signal on their phone' : c.why }; });
+  return { day: d.day, locked: d.locked, ...(note ? { coachNote: note } : {}), changes,
+    flags: d.explain.fired.filter(f => f.tier <= TIER.recovery && !isPrivateRule(f.id, d)).map(f => f.id) };
 }
-/** What goes to profiles.brain: today's saved decision (already coach-safe) and the latest monthly report. */
+/** Report features a coach may see, matching privacy.html "Connecting to a coach": training, form, cardio, food totals,
+ * habits and biomechanics. Never cycle, mood, Apple Health sleep or HRV, bloods, skin, hair or rehab (rehab has its own
+ * opt-in share). Summary lines that mention any of those are dropped. The phone keeps the full private report. */
+export const COACH_REPORT_FEATURES = Object.freeze(['training', 'form', 'cardio', 'nutrition', 'habits', 'biomech']);
+const COACH_LINE_DENY = /sleep|wake|mood|mind|cycle|period|cramp|pregnan|skin|breakout|hair|blood|marker|hrv|heart|rehab|weight change/i;
+export function coachReport(rep) {
+  if (!rep) return null;
+  const features = (rep.features || []).filter(f => COACH_REPORT_FEATURES.includes(f.id)).map(f => ({ id: f.id, title: f.title, headline: f.headline, metrics: f.metrics }));
+  return { month: rep.month, title: rep.title, lines: (rep.lines || []).filter(l => !COACH_LINE_DENY.test(l)), features };
+}
+/** What goes to profiles.brain: today's saved decision (already coach-safe) and the coach copy of the latest report. */
 export function brainForSync(S) {
   const b = S?.dayBrain; if (!b) return null;
-  const rk = Object.keys(b.reports || {}).sort().pop(), rep = rk ? { month: rk, ...b.reports[rk] } : null;
+  const rk = Object.keys(b.reports || {}).sort().pop(), rep = rk ? coachReport({ month: rk, ...b.reports[rk] }) : null;
   return b.sync || rep ? { decision: b.sync || null, report: rep } : null;
 }
 /** The coach's locks and overrides: { at, locks: { 'YYYY-MM-DD': { lock: true } | { intensity } } }. */

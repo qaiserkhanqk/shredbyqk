@@ -30,14 +30,17 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await tap('#areaChips [data-area=Pelvis]');
     check('pelvic girdle / SI joint pain shows 2 camera tests', /2 camera tests/.test(await text('#condList [data-cond=pelvicGirdle]')));
 
-    // Item 3: a warning sign → advice, then an explicit, logged choice to continue.
+    // Item 3: an emergency sign stops the flow (QK, 2026-12-12, ChatGPT review 02B): advice and number, no "continue".
     await tap('#areaChips [data-area="Lower back"]'); await tap('#condList [data-cond=lbp]');
     await answer(id => id === '0'); await tap('#safetyGo');
     const warn = await text('#rsheetBody');
-    check('warning card keeps the advice and the emergency number', /Get emergency help now/.test(warn) && /998|999/.test(warn));
-    check('emergency: "continue" stays off until the tick', await p.isDisabled('#flagContinue'));
-    await tap('#flagTick');
-    check('…and turns on with it', !(await p.isDisabled('#flagContinue')));
+    check('emergency card keeps the advice and the emergency number', /Get emergency help now/.test(warn) && /998|999/.test(warn));
+    check('emergency: no way to continue to a plan', !(await p.$('#flagContinue')) && !(await p.$('#flagTick')));
+    await tap('#stopOk');
+    // A non-emergency sign (pain down both legs: "soon") → advice, then an explicit, logged choice to continue.
+    await tap('#areaChips [data-area="Lower back"]'); await tap('#condList [data-cond=lbp]');
+    await answer(id => id === '3'); await tap('#safetyGo');
+    check('"soon" sign: continue is offered without a tick', await p.isVisible('#flagContinue') && !(await p.isDisabled('#flagContinue')));
     await tap('#flagContinue');
     check('continuing goes on to the pain questions (4 steps)', /Step 2 of 4/.test(await text('#rsheetBody')));
 
@@ -51,7 +54,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     check('one "Sources" fold on the plan', (await p.$$('#rsheetBody #planSources')).length === 1 && !/sources behind/i.test(pl));
     await tap('#startPlan'); await p.waitForTimeout(300);
     const st = await p.evaluate(() => window.__shred.S.rehab.active);
-    check('acknowledgement logged with the time and the answer', st.flagAck?.level === 'emergency' && st.flagAck.at > 0 && st.flagAck.hits.length === 1 && st.notes.some(n => /You chose to continue/.test(n.text)), JSON.stringify(st.flagAck));
+    check('acknowledgement logged with the time and the answer', st.flagAck?.level === 'soon' && st.flagAck.at > 0 && st.flagAck.hits.length === 1 && st.notes.some(n => /You chose to continue/.test(n.text)), JSON.stringify(st.flagAck));
     check('a small warning banner stays on the programme', await p.isVisible('#rehabActive #flagBanner') && /see a doctor/.test(await text('#flagBanner')));
     check('cautious plan: the range line offers to measure now', /No range measured yet/.test(await text('#rangeLine')) && await p.isVisible('#rangeLine [data-romtest]'));
 
