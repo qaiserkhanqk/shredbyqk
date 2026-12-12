@@ -1,0 +1,129 @@
+// Tests to request + how to prepare (js/bloods-tests.js) and supplements from blood results (js/supplements.js
+// fromBloods, clashes). Run: node tests/bloods-supps.test.mjs
+import * as BT from '../js/bloods-tests.js';
+import * as SUPP from '../js/supplements.js';
+import * as BP from '../js/bloodsplan.js';
+
+let fails = 0, n = 0;
+const ok = (name, cond, detail = '') => { n++; if (!cond) fails++; console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${!cond && detail ? '  — ' + JSON.stringify(detail).slice(0, 300) : ''}`); };
+const ids = l => l.main.map(x => x.id);
+
+/* ---------- Personal test list ---------- */
+{
+  const m = BT.testList({ sex: 'male', age: 30 }), f = BT.testList({ sex: 'female', age: 30, cycle: { status: 'natural' } });
+  ok('everyone: CBC, ferritin, vitamin D, B12, HbA1c, lipids, LFT, RFT, TSH', ['cbc', 'ferritin', 'vitd', 'b12', 'hba1c', 'lipid', 'lft', 'rft', 'tsh'].every(x => ids(m).includes(x) && ids(f).includes(x)));
+  ok('lab-form names with a plain name in brackets', m.main.map(x => x.label).join('|').includes('CBC (complete blood count)|Serum Ferritin (iron stores)|25-OH Vitamin D|Vitamin B12|HbA1c (3-month blood sugar)|Lipid Profile (cholesterol)|LFT (liver)|RFT / Creatinine (kidney)|TSH (thyroid)'), m.main.map(x => x.label));
+  ok('men add Total Testosterone and SHBG; not prolactin', ids(m).includes('testo') && ids(m).includes('shbg') && !ids(m).includes('prolactin'));
+  ok('women add Prolactin; progesterone is optional and timed', ids(f).includes('prolactin') && !ids(f).includes('testo') && f.timed?.id === 'progesterone');
+  ok('optional extras (fasting insulin, hs-CRP, omega-3 index) sit in their own group', f.optional.map(x => x.id).join() === 'insulin,hscrp,omega3');
+  const h = BT.testList({ sex: 'female', cycle: { status: 'hormonal' } }), pg = BT.testList({ sex: 'female', cycle: { status: 'pregnant' } });
+  ok('cycle status: hormonal contraception → no progesterone timing (no ovulation to time)', !h.timed);
+  ok('cycle status: pregnant → no progesterone and no testosterone', !pg.timed && !ids(pg).includes('testo'));
+  const pm = BT.testList({ sex: 'female', cycle: { status: 'pmos' } });
+  ok('cycle status: PMOS adds testosterone, SHBG and fasting insulin', ['testo', 'shbg', 'insulin'].every(x => ids(pm).includes(x)));
+  const rep = BT.testList({ sex: 'male', outOfRange: ['ferritin'], retestDue: ['vitd'] });
+  ok('out-of-range and repeat-due tests come first', ids(rep)[0] === 'vitd' && ids(rep)[1] === 'ferritin' && rep.main[0].why === 'repeat', ids(rep));
+  const thy = BT.testList({ sex: 'male', conditions: ['thyroid'] });
+  ok('declared thyroid condition adds Free T4', ids(thy).includes('ft4'));
+}
+/* ---------- Progesterone date ---------- */
+{
+  const starts = ['2026-10-01', '2026-10-29', '2026-11-26'];
+  ok('28-day cycles: next period 24 Dec → progesterone 17 Dec', BT.progesteroneDate(starts, '2026-12-01') === '2026-12-17', BT.progesteroneDate(starts, '2026-12-01'));
+  ok('…already past that date → the next cycle (14 Jan)', BT.progesteroneDate(starts, '2026-12-20') === '2027-01-14', BT.progesteroneDate(starts, '2026-12-20'));
+  ok('one logged period → no date (not enough to time it)', BT.progesteroneDate(['2026-11-26'], '2026-12-01') === null);
+  ok('very uneven cycles → no date', BT.progesteroneDate(['2026-08-01', '2026-08-23', '2026-09-30', '2026-10-22'], '2026-11-01') === null);
+  const f = BT.testList({ sex: 'female', cycle: { status: 'natural', starts, today: '2026-12-01' } });
+  ok('the list carries the suggested date', f.timed.date === '2026-12-17' && /2026-12-17/.test(f.timed.note));
+}
+/* ---------- How to prepare ---------- */
+{
+  const withLipid = BT.testList({ sex: 'male' }), noFast = { main: [{ id: 'cbc' }, { id: 'vitd' }], fasting: false };
+  const p1 = BT.prepChecklist(withLipid, {}), p2 = BT.prepChecklist(noFast, {});
+  ok('fasting line only when a fasting test is on the list', p1.some(x => x.id === 'fast' && /10–12 hours/.test(x.text)) && !p2.some(x => x.id === 'fast'));
+  ok('biotin line only when TSH is on the list', p1.some(x => x.id === 'biotin' && /2–3 days/.test(x.text)) && !p2.some(x => x.id === 'biotin'));
+  ok('…and it says to check with the doctor before stopping prescribed medicine', /check with your doctor before stopping any prescribed medicine/i.test(p1.find(x => x.id === 'biotin').text));
+  ok('morning, training, water and unwell lines always', ['morning', 'training', 'water', 'unwell'].every(id => p2.some(x => x.id === id)));
+  ok('testosterone on the list → "highest in the morning"', /highest in the morning/.test(p1.find(x => x.id === 'morning').text));
+  ok('women: cycle day line (automatic when tracking is on)', /automatically/.test(BT.prepChecklist(noFast, { female: true, cycleOn: true }).find(x => x.id === 'cycle').text) && !p2.some(x => x.id === 'cycle'));
+}
+/* ---------- "Tests to request" card ---------- */
+{
+  const list = BT.testList({ sex: 'female', cycle: { status: 'natural' } }), html = BT.cardHTML(list, 'Ayesha Khan Malik'), txt = BT.cardText(list, 'Ayesha Khan Malik');
+  ok('card title "Tests to request" and a plain list', /Tests to request/.test(html) && /<ul/.test(html) && /CBC \(complete blood count\)/.test(html));
+  ok('no Rx symbol, no prescription wording', !/℞|\bRx\b|prescri/i.test(html + txt));
+  ok('only her first name: no surname, age or other details', /Ayesha/.test(html) && !/Khan|Malik/.test(html + txt));
+  ok('says the lab or doctor can advise', /lab or your doctor can advise/.test(html) && /lab or your doctor can advise/.test(txt));
+}
+/* ---------- Supplements from blood results ---------- */
+const sig = (id, band, side, extra = {}) => ({ id, name: { vitd: 'Vitamin D', b12: 'Vitamin B12', omega3: 'Omega-3 index', mg: 'Magnesium', ferritin: 'Ferritin', tsh: 'TSH', testo: 'Testosterone', k: 'Potassium', alt: 'ALT', creat: 'Creatinine' }[id] || id, band, side, value: 1, unit: '', date: '2026-12-01', at: Date.parse('2026-12-01'), ...extra });
+const adult = { age: 30, flags: [] };
+const UL = { vitd: 4000, omega3: 2000, mg: 350, folate: 1000 };
+const top = c => { const xs = (c.supplement?.dose || '').replace(/,/g, '').match(/\d+(\.\d+)?/g)?.map(Number) || []; const g = /\bg\b/.test(c.supplement?.dose || '') ? 1000 : 1; return Math.max(0, ...xs) * g; };
+{
+  const low = SUPP.fromBloods([sig('vitd', 'out', 'low'), sig('b12', 'borderline', 'low'), sig('omega3', 'borderline', 'low'), sig('mg', 'outside', 'below')], adult);
+  ok('low result → a higher top-up dose for D, B12, omega-3 and magnesium', low.every(c => c.kind === 'topup' && c.supplement), low.map(c => c.kind));
+  ok('…never above the adult upper limit', low.every(c => !UL[c.marker] || top(c) <= UL[c.marker]), low.map(c => [c.marker, top(c)]));
+  ok('…vitamin D tops out at 4,000 IU, no megadose', top(low[0]) === 4000 && !/50,000|weekly/i.test(JSON.stringify(low)));
+  ok('…each with a retest date 8–12 weeks out', low.every(c => c.retestAt - Date.parse('2026-12-01') >= 8 * 7 * 864e5 && c.retestAt - Date.parse('2026-12-01') <= 12 * 7 * 864e5));
+  const norm = SUPP.fromBloods([sig('vitd', 'optimal', null)], adult)[0];
+  ok('normal result → maintenance dose (1,000–2,000 IU), with a retest date', norm.kind === 'maintain' && /1,000–2,000 IU/.test(norm.supplement.dose) && norm.retestAt > 0);
+  const step = SUPP.fromBloods([sig('vitd', 'optimal', null, { previousBand: 'out', previous: { value: 30, date: '2026-09-01' } })], adult)[0];
+  ok('retest back in range → steps down to maintenance or stop, with a Why line', step.kind === 'stepdown' && /drop to the everyday dose|or stop/.test(step.line) && /up from 30/.test(step.why));
+  ok('food always comes first: food actions, then the supplement as a second step', low.every(c => c.food.length && /top up faster/.test(c.supplement.lead)));
+  ok('no routine doctor or pharmacist line on these cards', [...low, norm].every(c => !c.line && !c.doctor && !/doctor|pharmacist/i.test(JSON.stringify(c.supplement))));
+  ok('wording: "support"/"top up", never treat, cure or fix', !/\b(treat|cure|fix)\b/i.test(JSON.stringify([low, norm, step])));
+}
+{
+  const red = SUPP.fromBloods([sig('ferritin', 'out', 'low'), sig('tsh', 'out', 'high'), sig('testo', 'borderline', 'low', { hormone: true }), sig('k', 'outside', 'below'), sig('alt', 'out', 'high'), sig('creat', 'out', 'high')], adult);
+  ok('red zone: iron, hormones, potassium, liver, kidney → never a supplement or dose', red.length === 6 && red.every(c => !c.supplement && c.doctor), red.map(c => c.marker));
+  ok('…iron: food first plus "talk to your doctor about iron"', red[0].food.length > 0 && /Talk to your doctor about iron/.test(red[0].line));
+  ok('…the doctor line stays for each of them', red.every(c => /doctor/i.test(c.line)));
+  const urg = SUPP.fromBloods([sig('vitd', 'urgent', 'low')], adult)[0];
+  ok('urgent band → no supplement at all, doctor message only', !urg.supplement && !urg.food.length && /See your doctor soon/.test(urg.line));
+}
+{
+  const meds = SUPP.fromBloods([sig('vitd', 'out', 'low')], { age: 30, flags: ['meds'] })[0];
+  ok('declared medicine → food only, no dose, and the pharmacist line', !meds.supplement && meds.food.length && /You told the app about a regular medicine, so check supplements with your pharmacist or doctor/.test(meds.line));
+  const cyc = SUPP.fromBloods([sig('b12', 'out', 'low')], { age: 30, flags: [], cycleStatus: 'pmos' })[0];
+  ok('declared condition in the cycle status (PMOS) → no dosed suggestion', !cyc.supplement && /told the app about PMOS/.test(cyc.line));
+  const preg = SUPP.fromBloods([sig('vitd', 'out', 'low')], { age: 30, flags: [], cycleStatus: 'pregnant' })[0];
+  ok('pregnancy → no dosed suggestion', !preg.supplement && /pregnancy/.test(preg.line));
+  const kid = SUPP.fromBloods([sig('vitd', 'out', 'low'), sig('ferritin', 'out', 'low')], { age: 16, flags: [] });
+  ok('under 18 → food first only, "ask a parent and your doctor"', kid.every(c => !c.supplement && /Ask a parent and your doctor/.test(c.line)));
+  const none = SUPP.fromBloods([sig('vitd', 'out', 'low')], { age: 30, flags: ['veg', 'lowSun'] })[0];
+  ok('no condition or medicine (vegetarian, indoors are not conditions) → the tiered dose', !!none.supplement && !none.line);
+}
+{
+  const mine = [{ name: 'Vitamin D3', dose: '2000 IU' }, { name: 'Multivitamin', contains: 'vitamin D3 1000 IU' }];
+  const c = SUPP.fromBloods([sig('vitd', 'out', 'low')], { age: 30, flags: [], mine })[0];
+  ok('own stack + the app\'s suggestion would pass the upper limit → flagged, with the room left', /would go over the upper limit/.test(c.clash) && /at most 1,000 IU more/.test(c.clash), c.clash);
+  const cl = SUPP.clashes([{ name: 'Vitamin D3', dose: '4000 IU' }, { name: 'Multivitamin', contains: 'vitamin D3 2000 IU' }]);
+  ok('clash checker: duplicate vitamin D over the upper limit', cl.some(x => x.id === 'vitd' && x.level === 'warn' && /4,000 IU/.test(x.text)));
+  const ic = SUPP.clashes([{ name: 'Iron', dose: '65 mg', time: 'morning' }, { name: 'Calcium', dose: '500 mg', time: 'morning' }]);
+  ok('clash checker: iron with calcium → space them apart', ic.some(x => x.id === 'ironCalcium' && /2 hours apart/.test(x.text)));
+  ok('clash checker: iron with tea or coffee', SUPP.clashes([{ name: 'Iron' }], { foodToday: ['Chai'] }).some(x => x.id === 'ironTea'));
+  ok('clash checker: biotin before a thyroid test', SUPP.clashes([{ name: 'Hair, skin & nails', contains: 'biotin 5000 mcg' }], { testSoon: { tsh: true } }).some(x => x.id === 'biotin') && !SUPP.clashes([{ name: 'Biotin' }], {}).some(x => x.id === 'biotin'));
+  ok('clash checker: St John\'s wort → check with your pharmacist', SUPP.clashes([{ name: "St John's wort" }]).some(x => x.id === 'interact' && /pharmacist/.test(x.text)));
+  ok('clash checker: vitamin A over the upper limit', SUPP.clashes([{ name: 'Vitamin A', dose: '10000 IU' }, { name: 'Cod liver oil', contains: 'vitamin A 1500 µg' }]).some(x => x.id === 'vita' && x.level === 'warn'));
+  ok('clash checker: pre-workout in the evening → caffeine cut-off', SUPP.clashes([{ name: 'Pre-workout', time: 'evening' }]).some(x => x.id === 'stimLate'));
+  ok('partner shop link is off by default', SUPP.supplementsCommercialLink === null);
+}
+/* ---------- From the blood log to the cards (retest switches to maintenance) ---------- */
+{
+  const e = (id, si, at) => ({ id, si, unit: 'nmol/L', at: Date.parse(at), lo: 50, hi: 150 });
+  const S = { profile: { sex: 'male', age: 30 }, longevity: { bloods: [e('vitd', 30, '2026-06-01')] } };
+  let c = SUPP.fromBloods(BP.getBloodsSignals(S), { age: 30 })[0];
+  ok('blood log: low vitamin D → top-up', c?.kind === 'topup', c);
+  S.longevity.bloods.push(e('vitd', 95, '2026-09-01'));
+  c = SUPP.fromBloods(BP.getBloodsSignals(S), { age: 30 })[0];
+  ok('…after the retest, back in range → maintenance or stop', c?.kind === 'stepdown' && /1,000–2,000 IU/.test(c.supplement.dose), c);
+}
+/* ---------- The reminder names the personal list ---------- */
+{
+  const S = { profile: { sex: 'male' }, longevity: { signup: { at: Date.parse('2026-12-01') } } };
+  const r = BP.nudgeDue(S, Date.parse('2026-12-08') + 3600e3);
+  ok('weekly reminder lists the exact tests by their lab names', /CBC \(complete blood count\).*Total Testosterone.*SHBG/.test(r?.text), r?.text);
+}
+console.log(fails ? `bloods-supps: ${fails} of ${n} FAILED` : `bloods-supps: all ${n} pass`);
+process.exit(fails ? 1 : 0);

@@ -21,6 +21,28 @@ const r2 = x => (x == null ? null : Math.round(x * 100) / 100);
 const rd = x => (x == null ? null : Math.round(x));
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
+// Each step's name in plain words, for "measured" / "not measured this time" (a map stopped part-way keeps what it
+// measured: QK, 2026-12-10, "body mapping stopped midway and never completed").
+export const BM_PARTS = { stand: 'proportions and posture', toes: 'calf raise', squat: 'squat depth and ankles', reach: 'overhead reach', hinge: 'hamstrings (hinge)', front: 'knee tracking and arms out (facing the camera)' };
+/** Which parts a result measured, and which it didn't. */
+export function bmParts(b) {
+  const has = { stand: b?.femurTorso != null, toes: b?.calfLift != null, squat: b?.kneeMin != null, reach: b?.shoulderFlex != null, hinge: b?.hingeMin != null, front: b?.kneeRatioStand != null || b?.shoulderAbd != null };
+  const keys = Object.keys(BM_PARTS);
+  return { done: keys.filter(k => has[k]), missing: keys.filter(k => !has[k]) };
+}
+/**
+ * A new map that is ok but missed some optional steps keeps those measurements from the person's previous complete
+ * map (marked in kept[]), so a map cut short never wipes what was measured before.
+ */
+export function mergeBodyMap(b, prev) {
+  if (!b?.ok || !prev?.ok) return b;
+  const out = { ...b }, kept = [];
+  const groups = { toes: ['calfLift'], reach: ['shoulderFlex'], hinge: ['hingeMin'], front: ['kneeRatioStand', 'kneeRatioBottom', 'shoulderAbd'] };
+  for (const [part, keys] of Object.entries(groups)) if (keys.every(k => out[k] == null) && keys.some(k => prev[k] != null)) { keys.forEach(k => { if (prev[k] != null) out[k] = prev[k]; }); kept.push(part); }
+  if (kept.length) out.kept = kept;
+  return out;
+}
+
 /** @param frames [{t, px}] covering the whole calibration (side then front) */
 export function analyseBodyMap(frames) {
   const side = [], front = [];
@@ -41,6 +63,7 @@ export function analyseBodyMap(frames) {
   // 1. Standing still: knees and hips straight, arms by the sides.
   const stand = F.filter(x => x.knee > 165 && x.hip > 160 && x.flex < 35);
   if (stand.length < 8) { out.issues.push('Stand still and tall for a few seconds at the start, arms by your sides.'); return out; }
+  out.partial = true; // from here on, whatever was measured is kept even if a later step is missing
   const L = k => med(stand.map(x => k(x.s)));
   const torso = L(s => dist(s.sh, s.hip)), femur = L(s => dist(s.hip, s.kn)), tibia = L(s => dist(s.kn, s.an));
   const upperArm = L(s => dist(s.sh, s.el)), forearm = L(s => dist(s.el, s.wr));
@@ -65,7 +88,13 @@ export function analyseBodyMap(frames) {
     else if (x.knee > 155 && cur) { bottoms.push(cur); cur = null; }
   });
   if (cur) bottoms.push(cur);
-  if (bottoms.length < 2) { out.issues.push('Do three slow squats side-on, as deep as is comfortable.'); return out; }
+  if (bottoms.length < 2) {
+    out.issues.push('Do three slow squats side-on, as deep as is comfortable.');
+    // Still read the overhead reach if it was done (the steps run in order, so usually it wasn't).
+    const over0 = F.filter(x => x.knee > 160 && x.hip > 150 && x.flex > 110);
+    if (over0.length >= 5) out.shoulderFlex = rd(pct(over0.map(x => x.flex), 0.9));
+    return out;
+  }
   out.reps = bottoms.length;
   out.kneeMin = rd(med(bottoms.map(b => b.knee)));
   out.leanAtDepth = rd(med(bottoms.map(b => fromVertical(b.s.hip, b.s.sh))));
@@ -96,7 +125,7 @@ export function analyseBodyMap(frames) {
     const abd = front.map(f => Math.max(angle(f.px[23], f.px[11], f.px[13]), angle(f.px[24], f.px[12], f.px[14])));
     const a = pct(abd, 0.95); if (a > 100) out.shoulderAbd = rd(a);
   }
-  out.ok = true;
+  out.ok = true; delete out.partial;
   return out;
 }
 
@@ -105,6 +134,10 @@ export function analyseBodyMap(frames) {
 // asks for more range than the person showed they have. Keys are read by the rules in exercises.js
 // (via lim()), plus downT / upT, which set where a rep counts.
 
+// Shin tilt from vertical at the bottom of a squat below which ankles count as tight. Was 28°, which flagged all 10
+// healthy lab squatters (AddBiomechanics, worse side 22.9°, P10–P90 16.1–26.2°). 17° signed off by QK, 11 Dec 2026.
+// docs/norms-addbiomechanics-2026-12-11.md.
+export const TIGHT_SHIN_DEG = 17;
 export const anthroLeanLimit = femurTorso => Math.min(60, Math.max(38, 45 + (femurTorso - 0.85) * 60));
 
 // Lockout: "straight" is judged against how straight THEIR joint goes, standing relaxed.
@@ -125,11 +158,14 @@ export function personalFor(pattern, b) {
     case 'squat':
       P.sqDepth = Math.max(105, b.kneeMin + 10);
       P.downT = Math.max(115, b.kneeMin + 20); // rep counting follows their range too
+      // Reps count at about 90° (js/squatdepth.js). Someone whose deepest comfortable squat stops above that is held to
+      // their own range instead (never more range than they showed): a little past their deepest.
+      if (b.kneeMin > 85) P.depthLine = Math.round(b.kneeMin + 5);
       P.upT = kneeTop(160); P.lockKnee = kneeLock(165);
       P.sqLean = Math.round(Math.min(62, Math.max(anthroLeanLimit(b.femurTorso), b.leanAtDepth + 6)));
       P.femurTorso = b.femurTorso;
       P.sqValgus = b.kneeRatioStand ? Math.min(0.8, r2(b.kneeRatioStand * 0.85)) : 0.8;
-      P.tightAnkles = (b.shinAtDepth != null && b.shinAtDepth < 28) || (b.heelRise != null && b.heelRise > 0.2);
+      P.tightAnkles = (b.shinAtDepth != null && b.shinAtDepth < TIGHT_SHIN_DEG) || (b.heelRise != null && b.heelRise > 0.2);
       break;
     case 'lunge':
       P.luLean = Math.round(clamp(25 + (b.femurTorso - 0.85) * 40, 20, 35));
@@ -156,6 +192,10 @@ export function personalFor(pattern, b) {
       P.raiseLow = range < 100 ? range - 15 : 75;
       break;
     }
+    case 'rehabRaise': // [J] the measured ranges; exercises.js rehabRaiseLine takes the range less a margin when lower than the line
+      if (Number.isFinite(b.shoulderFlex)) P.rehabFlexRange = b.shoulderFlex;
+      if (Number.isFinite(b.shoulderAbd)) P.rehabAbdRange = b.shoulderAbd;
+      break;
     case 'calf': if (b.calfLift) P.calfLift = r2(Math.min(0.35, b.calfLift * 0.8)); break;
     case 'legRaise': if (b.hingeMin != null) P.legRaise = Math.max(115, b.hingeMin + 10); break;
     case 'kneeExt': P.upT = kneeTop(160); P.lockKnee = kneeLock(165); break;
@@ -170,9 +210,10 @@ export function personalFor(pattern, b) {
 export const personalThresholds = b => personalFor('squat', b);
 
 // What the body map changed for a pattern, in plain words (shown on the setup sheet). A line appears
-// only when this person's limit differs from what a typical body would get.
+// only when this person's limit differs from what a typical body would get. Lean and shin at depth are the
+// AddBiomechanics lab medians (59° and 23°, signed off by QK, 11 Dec 2026; docs/norms-addbiomechanics-2026-12-11.md).
 const TYPICAL = { ok: true, femurTorso: 0.85, armTorso: 1.15, kneeStraight: 180, hipStraight: 180, elbowStraight: 180, line: 180, calfLift: 0.5,
-  kneeMin: 70, leanAtDepth: 35, shinAtDepth: 35, heelRise: 0, hingeMin: 60, shoulderFlex: 175, shoulderAbd: 175, kneeRatioStand: 1 };
+  kneeMin: 70, leanAtDepth: 59, shinAtDepth: 23, heelRise: 0, hingeMin: 60, shoulderFlex: 175, shoulderAbd: 175, kneeRatioStand: 1 };
 export function fitLines(pattern, b) {
   const P = personalFor(pattern, b), D = personalFor(pattern, TYPICAL); if (!P) return [];
   const ch = k => P[k] != null && P[k] !== D[k], out = [];
@@ -201,7 +242,7 @@ export function explainBodyMap(b) {
   const sq = personalFor('squat', b), out = [];
   const ft = b.femurTorso;
   out.push(ft >= 0.95
-    ? { title: 'Long thighs for your torso', detail: `Your thigh-to-torso ratio is ${ft} (about 0.85 is typical). To stay balanced over your feet you have to lean forward more in squats and lunges, so that's normal for you. QK allows you up to ${sq.sqLean}° of lean in a squat instead of the usual 45°.` }
+    ? { title: 'Long thighs for your torso', detail: `Your thigh-to-torso ratio is ${ft} (about 0.85 is typical). To stay balanced over your feet you have to lean forward more in squats and lunges, so that's normal for you. QK allows you up to ${sq.sqLean}° of lean in a squat, more than the 45° starting point for typical proportions.` }
     : ft <= 0.78
       ? { title: 'Short thighs for your torso', detail: `Your thigh-to-torso ratio is ${ft}. You can squat quite upright, so QK expects your chest to stay tall (up to ${sq.sqLean}° of lean).` }
       : { title: 'Typical proportions', detail: `Your thigh-to-torso ratio is ${ft}. QK allows up to ${sq.sqLean}° of forward lean at the bottom of your squat.` });

@@ -10,6 +10,7 @@
 // The training-day reminders stay where they are.
 //
 // The pure planners at the bottom take plain data and return [{ key, at, title, body, url }] so they can be unit-tested.
+import { previewOn } from './ownerpreview.js';
 
 export const CHANNELS = Object.freeze({
   checkin: { base: 8200, max: 4 },   // nutrition weekly check-in
@@ -17,10 +18,14 @@ export const CHANNELS = Object.freeze({
   mind: { base: 8230, max: 14 },     // Sukoon daily reminder
   brain: { base: 8250, max: 20 },    // speed-training booster
   combine: { base: 8270, max: 2 },   // combine re-test
+  bloods: { base: 8280, max: 3 },    // optional bloods reminder (js/bloodsplan.js nudgePlan): one at a time, 3 in all
+  bbt: { base: 8290, max: 7 },       // morning temperature reminder she switched on (js/cycle/evidence.js bbtReminders)
+  report: { base: 8300, max: 2 },   // monthly report (js/brain-report.js reportReminders)
+  meds: { base: 8400, max: 40 },     // medicine reminders the person typed in (js/joints.js medPlan)
 });
 
 const DAY = 864e5;
-const LN = () => globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications;
+const LN = () => !previewOn() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; // none during an owner preview
 export const isNative = () => !!LN();
 
 /** Asks once for permission to show notifications. True when allowed. */

@@ -4,13 +4,15 @@ import { liftClass, e1rm } from './progression.js';
 import { alternatives } from './refresh.js';
 import { dayMinutes } from './warmup.js';
 import { setupEquip } from './setups.js';
+import { HARDER } from './reprange.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const primary = (lib, id) => lib[id]?.muscles?.[0] || 'Other';
 const isBig = (lib, id) => (liftClass(lib[id]) || '').startsWith('big');
 const isRehab = it => /^Rehab/.test(it[4] || '');
+const isSport = it => /^Sport · /.test(it[4] || ''); // sport-player extras (js/sportplay.js) are never the main lift
 // Main lift: a heavy barbell lift, or the first real exercise of the day (rehab warm-ups don't count).
-const isMain = (lib, items, i) => !isRehab(items[i]) && (isBig(lib, items[i][0]) || i === items.findIndex(x => !isRehab(x)));
+const isMain = (lib, items, i) => !isRehab(items[i]) && !isSport(items[i]) && (isBig(lib, items[i][0]) || i === items.findIndex(x => !isRehab(x) && !isSport(x)));
 
 // ---------- 1. Readiness: three taps before the session ----------
 // Short wellness questions track training stress better than many objective markers
@@ -37,6 +39,8 @@ export function readiness(a = {}, { restHr, baseHr } = {}) {
 }
 /** Today's items with the readiness adjustment: accessories lose sets (never below 2), main lifts keep theirs. */
 export function readyItems(items, r, lib) {
+  // A safety hold (illness, urgent bloods): rest means rest. Only rehab and mobility work stays (review 02B).
+  if (r?.hold) return items.filter(it => { const L = lib?.[it[0]] || {}; return isRehab(it) || L.rehab || (L.category || L.type || L.kind) === 'stretch' || /stretch|mobility|breathing/i.test(L.name || ''); });
   if (!r?.setDelta) return items;
   // Fewer sets: extras only, never below 2. More sets: extras only, at most one more.
   return items.map((it, i) => (isMain(lib, items, i) || isRehab(it) || (r.setDelta < 0 && it[1] <= 2) ? it : [it[0], Math.max(2, it[1] + Math.max(-1, Math.min(1, r.setDelta))), ...it.slice(2)]));
@@ -68,13 +72,16 @@ export function canDo(lib, id, have) {
 // Not a diagnosis. Rules keep loaded movements away from the sore area and add gentle exercises a physio
 // would commonly start with. Sharp pain, swelling, numbness or pain past two weeks: see a professional.
 export const PAIN = {
-  shoulder: { label: 'Shoulder', avoidPattern: ['press', 'dip'], avoidIds: ['uprightRow', 'arnoldPress', 'frontRaise', 'yPushPressBehindTheNeck', 'yOverheadSquat', 'xOneArmOverheadKettlebellSquat'], rehab: ['bandER', 'bandPullApart'] },
-  knee: { label: 'Knee', avoidPattern: ['lunge'], avoidKinds: ['plyo'], avoidIds: ['legExtension', 'jumpSquat', 'xZercherSquat'], rehab: ['spanishSquat', 'terminalKneeExt'] },
-  back: { label: 'Lower back', avoidPattern: [], avoidIds: ['deadlift', 'goodMorning', 'bentRow', 'xBarbellRearDeltRow', 'xLandmineRow', 'yCleanPull', 'backExt'], rehab: ['mcgillCurlUp', 'birdDog'] },
-  elbow: { label: 'Elbow', avoidPattern: ['triExt'], avoidIds: ['closeGrip', 'chinUp', 'chestDip', 'benchDip', 'xSmithMachineCloseGripBenchPress'], rehab: ['eccWristExt', 'isoWristExt'] },
-  wrist: { label: 'Wrist', avoidPattern: ['pushUp'], avoidIds: ['frontSquat', 'wristCurl', 'xBarbellFloorPress'], rehab: ['isoWristFlex', 'gripSqueeze'] },
-  hip: { label: 'Hip', avoidPattern: ['lunge'], avoidIds: ['xWideStanceBarbellSquat', 'xPliDumbbellSquat', 'bulgarian'], rehab: ['clamshell', 'sideLyingAbd'] },
+  shoulder: { label: 'Shoulder', avoidPattern: ['press', 'dip'], avoidIds: ['uprightRow', 'arnoldPress', 'frontRaise', 'yPushPressBehindTheNeck', 'yOverheadSquat', 'xOneArmOverheadKettlebellSquat', 'pikePushUp', 'dbPushPress', 'elevatedPikePushUp', 'pseudoPlanchePushUp'], rehab: ['bandER', 'bandPullApart'], alt: ['isoER', 'wallSlide', 'scapSetting'] },
+  knee: { label: 'Knee', avoidPattern: ['lunge'], avoidKinds: ['plyo'], avoidIds: ['legExtension', 'jumpSquat', 'xZercherSquat', 'shrimpSquat', 'assistedPistol'], rehab: ['spanishSquat', 'terminalKneeExt'], alt: ['straightLegRaise', 'quadSet'] },
+  back: { label: 'Lower back', avoidPattern: [], avoidIds: ['deadlift', 'goodMorning', 'bentRow', 'xBarbellRearDeltRow', 'xLandmineRow', 'yCleanPull', 'backExt', 'dbSnatch', 'dbHangPowerClean'], rehab: ['mcgillCurlUp', 'birdDog'] },
+  elbow: { label: 'Elbow', avoidPattern: ['triExt'], avoidIds: ['closeGrip', 'chinUp', 'chestDip', 'benchDip', 'xSmithMachineCloseGripBenchPress', 'chairDip', 'bandPushdown'], rehab: ['eccWristExt', 'isoWristExt'], alt: ['elbowWristHandAROM', 'wallPushWristExt'] },
+  wrist: { label: 'Wrist', avoidPattern: ['pushUp'], avoidIds: ['frontSquat', 'wristCurl', 'xBarbellFloorPress', 'pikePushUp', 'archerPushUp', 'pseudoPlanchePushUp', 'elevatedPikePushUp'], rehab: ['isoWristFlex', 'gripSqueeze'], alt: ['wristAROM', 'towelBehindBack'] },
+  hip: { label: 'Hip', avoidPattern: ['lunge'], avoidIds: ['xWideStanceBarbellSquat', 'xPliDumbbellSquat', 'bulgarian', 'shrimpSquat', 'assistedPistol'], rehab: ['clamshell', 'sideLyingAbd'], alt: ['birdDog'] },
 };
+// When the usual kind of training can't be done at all (Olympic lifts with no barbell or dumbbells, HYROX stations
+// with no sled or ski machine), the nearest kind that trains the same qualities [J] (domain training, 10 Dec 2026).
+const NEAR_KIND = { olympic: ['plyo'], hyrox: ['cardio', 'plyo', 'gym'], cardio: ['run'], run: ['cardio'] };
 export function hurts(lib, id, areas = []) {
   const x = lib[id]; if (!x) return false;
   return areas.some(a => { const r = PAIN[a]; return r && (r.avoidIds.includes(id) || r.avoidPattern.includes(x.pattern) || (r.avoidKinds || []).includes(x.kind)); });
@@ -95,17 +102,31 @@ export function personalDay(items, lib, { have, pain = [], avoid = [], impact = 
     const exclude = [...used];
     let to = alternatives(it[0], lib, { avoid, exclude, n: 20 }).find(ok);
     if (!to) {
-      // Wider search: same main muscle, same kind of training, anything doable.
-      const me = lib[it[0]];
-      to = Object.values(lib).find(x => !x.rehab && x.id !== it[0] && !used.has(x.id) && (x.kind || 'gym') === (me.kind || 'gym') && x.muscles?.[0] === me.muscles?.[0] && ok(x.id))?.id;
+      // Wider search: same kind of training and main muscle; then same kind and any shared muscle; then the nearest
+      // kind (NEAR_KIND) with the same main muscle, then any shared muscle. Domain training (10 Dec 2026) found 67
+      // programme exercises with nothing for a home set-up (e.g. curls with only bands, Olympic lifts with no barbell).
+      const me = lib[it[0]], kind = me.kind || 'gym', mus = new Set(me.muscles || []), pool = Object.values(lib).filter(x => !x.rehab && x.id !== it[0] && !used.has(x.id) && ok(x.id));
+      for (const k of [kind, ...(NEAR_KIND[kind] || [])]) {
+        const same = pool.filter(x => (x.kind || 'gym') === k);
+        to = same.find(x => x.muscles?.[0] === me.muscles?.[0])?.id || same.find(x => (x.muscles || []).some(m => mus.has(m) && m !== 'Full body'))?.id;
+        if (to) break;
+      }
     }
     // Nothing suitable: an exercise they can't do or that loads a sore spot is left out (and listed);
     // one they merely skipped stays, and they can still swap it by hand.
     if (!to) { if (why === 'skipped') return it; swaps.push({ from: it[0], to: null, why }); return null; }
     swaps.push({ from: it[0], to, why }); used.add(to);
+    // A heavy barbell slot (3–5 reps) swapped for dumbbells, a machine or a kettlebell keeps the effort, not the rep
+    // number: those can't be loaded that heavy or in small enough steps, so 6–10 reps [J] (domain training, 10 Dec
+    // 2026: 310 swaps had kept 3–5 reps, e.g. a 3-rep goblet squat). Similar growth across 6–30 reps when sets are hard
+    // (Schoenfeld 2017, doi:10.1519/JSC.0000000000002200).
+    const lo = +(/^(\d+)(?:-\d+)?$/.exec(String(it[2] ?? '').trim()) || [])[1];
+    if (lo && lo < 6 && isBig(lib, it[0]) && !isBig(lib, to) && liftClass(lib[to]) && !lib[to].kind) return [to, it[1], '6-10', ...it.slice(3)];
     return [to, ...it.slice(1)];
   });
-  const rehab = [...new Set(pain.flatMap(a => PAIN[a]?.rehab || []))].filter(id => lib[id] && !used.has(id)).map(id => [id, 2, lib[id].hold || /iso|Iso/.test(id) ? '30s' : '12', 45, 'Rehab: easy, pain-free range']);
+  // Two gentle moves per sore area, from the ones this set-up allows (a band move needs a band; domain training found
+  // 521 band moves given to people with no band). Falls back to the area's no-equipment moves.
+  const rehab = [...new Set(pain.flatMap(a => [...(PAIN[a]?.rehab || []), ...(PAIN[a]?.alt || [])].filter(id => lib[id] && !used.has(id) && canDo(lib, id, have)).slice(0, 2)))].map(id => [id, 2, lib[id].hold || /iso|Iso/.test(id) ? '30s' : '12', 45, 'Rehab: easy, pain-free range']);
   return { items: [...rehab, ...out.filter(Boolean)], swaps };
 }
 
@@ -129,7 +150,11 @@ export const cautious = (p = {}) => p.experience === 'new' || (p.age || 0) >= 50
 export const lightEvery = (p = {}) => ((p.age || 0) >= 50 ? 5 : 7);
 export function startItems(items, lib, profile, block = 1) {
   if (block > 1 || !cautious(profile)) return items;
-  return items.map((it, i) => (isMain(lib, items, i) || it[1] <= 2 ? it : [it[0], it[1] - 1, ...it.slice(2)]));
+  const cut = items.map((it, i) => (isMain(lib, items, i) || it[1] <= 2 ? it : [it[0], it[1] - 1, ...it.slice(2)]));
+  // The hardest bodyweight versions (archer, pseudo-planche, shrimp, pistol...) start as their easier version in month
+  // one: the library's `easier` (js/bodybuild.js), unless that one is already in the day.
+  const ids = new Set(cut.map(it => it[0]));
+  return cut.map(it => { const e = lib[it[0]]?.easier; if (!e || !lib[e] || ids.has(e)) return it; ids.add(e); return [e, ...it.slice(1)]; });
 }
 
 // ---------- 6. Weak points: from the client's own numbers and form ----------
@@ -266,7 +291,7 @@ export function combine(...adj) {
   const a = adj.filter(Boolean); if (!a.length) return null;
   // Any reason to go lighter wins over a reason to add a set.
   const ds = a.map(x => x.setDelta ?? 0), setDelta = ds.some(d => d < 0) ? Math.min(...ds) : Math.max(...ds);
-  return { level: a.find(x => x.level)?.level || 'normal', load: Math.min(...a.map(x => x.load ?? 1)), setDelta, note: a.map(x => x.note).filter(Boolean).join(' ') };
+  return { level: a.find(x => x.level)?.level || 'normal', load: Math.min(...a.map(x => x.load ?? 1)), setDelta, ...(a.some(x => x.hold) ? { hold: true } : {}), note: a.map(x => x.note).filter(Boolean).join(' ') };
 }
 
 // ---------- 10. Home weights have a ceiling ----------
@@ -306,7 +331,7 @@ export function lightWeekOffer(sessions = [], checks = [], { now = Date.now() } 
     const x = (g[s.ex] ||= { early: 0, late: 0 }); if (now - s.at < 3 * WEEK) x.late = Math.max(x.late, v); else x.early = Math.max(x.early, v);
   }
   const ch = Object.values(g).filter(x => x.early && x.late).map(x => (x.late - x.early) / x.early * 100);
-  if (ch.length >= 3 && ch.every(p => p <= 1)) return { why: 'plateau', note: `Your lifts have all stalled for 6 weeks. That usually means tiredness, sleep or food, not one weak lift. A light week now, then QK freshens the program. Check your sleep and protein too.` };
+  if (ch.length >= 3 && ch.every(p => p <= 1)) return { why: 'plateau', note: `Your lifts have all stalled for 6 weeks. That usually means tiredness, sleep or food, not one weak lift. A light week now, then QK freshens the programme. Check your sleep and protein too.` };
   return null;
 }
 
@@ -345,9 +370,11 @@ export function bwTarget(sessions = [], id, scheme, { now = Date.now() } = {}) {
   }
   const reps = Math.min(...day.map(s => s.reps || 0)); if (!reps) return null;
   const top = Math.max(scheme.hi || reps, reps);
-  if (reps >= 25) return { reps: 25, line: `${n} × 25, 3 seconds down`, why: '25+ reps a set: time to make each rep harder. Lower for 3 seconds and pause at the bottom.' };
+  // 20+ on every set: a harder version is the better next step than ever more reps (QK, 2026-12-09).
+  const harder = reps >= 20 && HARDER[id] ? ` Ready for a harder version: ${HARDER[id]}. Swap it in when you like.` : '';
+  if (reps >= 25) return { reps: 25, line: `${n} × 25, 3 seconds down`, why: '25+ reps a set: time to make each rep harder. Lower for 3 seconds and pause at the bottom.' + harder, harder: !!harder };
   const target = reps >= (scheme.hi || reps) ? Math.min(25, reps + 2) : scheme.hi || reps;
-  return { reps: target, line: `${n} × ${target}`, why: reps >= (scheme.hi || reps) ? `Last time you got ${reps} on every set. 2 more today.` : `Aim for ${target} on every set.` };
+  return { reps: target, line: `${n} × ${target}`, why: (reps >= (scheme.hi || reps) ? `Last time you got ${reps} on every set. 2 more today.` : `Aim for ${target} on every set.`) + harder, ...(harder ? { harder: true } : {}) };
 }
 
 // ---------- 16. First time on an exercise: "how many more could you have done?" ----------

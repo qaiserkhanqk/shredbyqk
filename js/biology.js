@@ -1,0 +1,73 @@
+// "Know your biology" (Longevity overview, QK 2026-12-10): one compact tile per thing the app already measures, with
+// the latest value or status, a direction arrow against the reading before, the date it was last checked, and where
+// to open it. Pure (tests/biology.test.mjs). Wording rules: these are patterns in the person's own readings. No health
+// score, no grade, no diagnosis. Arrows show direction only (up / down / same), never "better" or "worse".
+// There is no genetic data in the app: the Genes tile is a "coming soon" placeholder that never shows a value.
+import { faceScores } from './skincheck.js';
+import { latestAll } from './bloods.js';
+
+const DAY = 864e5;
+const lastOf = xs => xs.filter(x => x && Number.isFinite(+x.at)).sort((a, b) => a.at - b.at);
+/** Direction between two numbers; changes within `same` (absolute) count as the same. */
+export function dir(prev, now, same = 0) {
+  if (prev == null || now == null || !Number.isFinite(+prev) || !Number.isFinite(+now)) return null;
+  const d = now - prev; return Math.abs(d) <= same ? 'same' : d > 0 ? 'up' : 'down';
+}
+const dayAt = k => new Date(k + 'T12:00').getTime();
+
+function fitage(S) {
+  const xs = lastOf(S.fitage || []), a = xs[xs.length - 1], b = xs[xs.length - 2];
+  return { id: 'fitage', title: 'Fitness age', go: 'fitage', at: a?.at ?? null,
+    value: a ? `${a.fitnessAge}` : null, unit: a ? 'years' : '', sub: a && a.age ? `Your age ${a.age}` : null, dir: a && b ? dir(b.fitnessAge, a.fitnessAge) : null };
+}
+function heart(S) {
+  const v = lastOf(S.vitals || []), hr = v.filter(x => (x.kind === 'hr' || x.kind === 'hrv') && x.bpm > 30 && x.bpm < 130), hrv = v.filter(x => x.kind === 'hrv' && x.rmssd > 0);
+  // Apple Health resting heart rate (S.health.data.daily.resting_hr: { day: { value } }), when the phone shares it.
+  const rs = Object.entries(S.health?.data?.daily?.resting_hr || {}).filter(([, x]) => x && x.value > 30).map(([k, x]) => ({ at: dayAt(k), bpm: Math.round(x.value) }));
+  const pulses = lastOf([...hr.map(x => ({ at: x.at, bpm: Math.round(x.bpm) })), ...rs]);
+  const p = pulses[pulses.length - 1], pp = pulses[pulses.length - 2], h = hrv[hrv.length - 1];
+  const at = Math.max(p?.at || 0, h?.at || 0) || null;
+  return { id: 'heart', title: 'Heart', go: 'vitals', at,
+    value: p ? `${p.bpm}` : h ? `${Math.round(h.rmssd)}` : null, unit: p ? 'bpm resting pulse' : h ? 'ms HRV' : '',
+    sub: p && h ? `HRV ${Math.round(h.rmssd)} ms` : null, dir: p && pp ? dir(pp.bpm, p.bpm, 1) : null };
+}
+const SKIN_SIGNS = ['shine', 'spots', 'redness', 'breakouts'];
+function skin(S) {
+  const xs = lastOf((S.skinCheck?.checks || []).filter(c => c.lightOk !== false)), a = xs[xs.length - 1], b = xs[xs.length - 2];
+  const avg = c => { const f = faceScores(c.zones), v = SKIN_SIGNS.map(k => f[k]).filter(x => x != null); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : null; };
+  const n = (S.skinCheck?.checks || []).length;
+  return { id: 'skin', title: 'Skin', go: 'skin', at: a?.at ?? lastOf(S.skinCheck?.checks || []).pop()?.at ?? null,
+    value: n ? `${n}` : null, unit: n ? (n === 1 ? 'skin check' : 'skin checks') : '', sub: a && b ? 'Visible signs vs last check' : null, dir: a && b ? dir(avg(b), avg(a), 8) : null };
+}
+function hair(S) {
+  const xs = lastOf(S.beauty?.hair?.counts || []), a = xs[xs.length - 1], b = xs[xs.length - 2];
+  return { id: 'hair', title: 'Hair', go: 'hair', at: a?.at ?? null,
+    value: a ? `${a.n}` : null, unit: a ? 'hairs, comb count' : '', sub: null, dir: a && b ? dir(b.n, a.n, 5) : null };
+}
+function bloods(S) {
+  const log = S.longevity?.bloods || [], latest = latestAll(log, S.profile?.sex), look = latest.filter(r => ['urgent', 'review', 'outside'].includes(r.level)).length;
+  const at = latest.length ? Math.max(...latest.map(r => r.entry.at)) : null;
+  return { id: 'bloods', title: 'Blood results', go: 'bloods', at,
+    value: latest.length ? `${latest.length}` : null, unit: latest.length ? (latest.length === 1 ? 'test' : 'tests') : '',
+    sub: latest.length ? (look ? `${look} to look at` : 'All within range') : null, look, dir: null };
+}
+function body(S) {
+  const scans = lastOf((S.scans || []).filter(x => +x.bf > 0)), a = scans[scans.length - 1], b = scans[scans.length - 2];
+  if (a) return { id: 'body', title: 'Body composition', go: 'bodycomp', at: a.at, value: `${Math.round(a.bf * 10) / 10}`, unit: '% body fat', sub: null, dir: b ? dir(b.bf, a.bf, 0.3) : null };
+  const w = lastOf([...(S.food?.weights || []), ...(S.scans || []).filter(x => +x.weight > 0).map(x => ({ at: x.at, kg: +x.weight }))]).filter(x => +x.kg > 0);
+  const c = w[w.length - 1], d = w[w.length - 2];
+  if (!c) return null; // only when there is something to show
+  return { id: 'body', title: 'Body composition', go: 'bodycomp', at: c.at, value: `${Math.round(c.kg * 10) / 10}`, unit: 'kg', sub: 'Weight', dir: d ? dir(d.kg, c.kg, 0.2) : null };
+}
+/** The tiles, in a fixed order. genes: true adds the "coming soon" placeholder (no data, never a value). */
+export function tiles(S = {}, { genes = true } = {}) {
+  const out = [fitage(S), heart(S), skin(S), hair(S), bloods(S), body(S)].filter(Boolean);
+  if (genes) out.push({ id: 'genes', title: 'Genes', go: null, at: null, value: null, unit: '', sub: 'Add a DNA report', soon: true, dir: null });
+  return out;
+}
+export const ARROWS = Object.freeze({ up: ['↑', 'up since the reading before'], down: ['↓', 'down since the reading before'], same: ['→', 'about the same as the reading before'] });
+export const ago = (at, now = Date.now()) => {
+  if (!at) return 'Not checked yet';
+  const d = Math.floor((now - at) / DAY);
+  return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 14 ? `${d} days ago` : new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d > 300 ? 'numeric' : undefined });
+};

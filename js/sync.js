@@ -1,8 +1,8 @@
 // Talks to the coach server (Supabase) over plain HTTPS: no SDK, so nothing extra to download or cache.
 // Used by the client app (sign in with an email code, join a coach, sync numbers, read coach messages)
 // and by the coach dashboard (sign in, list clients, send cheers).
-// Only numbers are sent: sets, reps, weights, form scores, check-ins, app opens, and food totals with dish
-// names (no photos). Never video.
+// Only numbers are sent: sets, reps, weights, form scores, check-ins, readiness, training load, jump heights, Combine
+// scores, app opens, and food totals with dish names (no photos). Never video.
 // The fetch function is injected, so this is unit tested without a network.
 
 import { foodDayRows, foodWeekSummary, placeRows } from './foodsync.js';
@@ -10,12 +10,18 @@ import { careSummary } from './dash.js';
 import { weekScore, weekStart, weekKey } from './leaderboard.js';
 import { allWeights, daysToCheckin, checkinDue } from './adapt.js';
 import { notifyLevel, sleepBaseline } from './signals.js';
+import { ageNow } from './aigate.js';
 import { allScores, scoreSummary } from './scores.js';
 import { forSync as habitsForSync } from './habits.js';
 import { forSync as painForSync } from './jointflag.js';
 import { LIB as PAIN_LIB } from './library.js';
 import { shareRow } from './rehab-share.js';
+import { reviewForSync, pendingReview, markReviewsSent } from './joints.js';
 import { submissionRow, sharedPlace } from './menushare.js';
+import { perfSummary } from './coachperf.js';
+import { forSync as correctivesForSync } from './weaklinks.js';
+import { forSync as bloodPlanForSync } from './bloodsplan.js';
+import { brainForSync } from './brain-today.js';
 
 export class Cloud {
   /** @param o { url, anonKey, fetch, session: { access_token, refresh_token, expires_at, user } | null, onSession } */
@@ -49,6 +55,8 @@ export class Cloud {
   sendCode(email) { return this.req('/auth/v1/otp', { method: 'POST', auth: false, body: { email: email.trim(), create_user: true } }); }
   async verify(email, code) { const s = await this.req('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'email', email: email.trim(), token: String(code).trim() } }); this.setSession(s); return s.user; }
   signOut() { this.setSession(null); }
+  /** Delete my account and everything stored with it on the server (supabase/schema.sql delete_my_account), then sign out. */
+  async deleteAccount() { await this.req('/rest/v1/rpc/delete_my_account', { method: 'POST', body: {} }); this.setSession(null); }
 
   /* ---- client ---- */
   joinCoach(code) { return this.req('/rest/v1/rpc/join_coach', { method: 'POST', body: { code } }); }
@@ -58,6 +66,14 @@ export class Cloud {
   /** The plan QK edited for me, or null. */
   /** The habits QK assigned me, or null. */
   coachHabits() { return this.req(`/rest/v1/coach_habits?client_id=eq.${this.uid}&select=habits,note,updated_at`).then(r => r?.[0] || null); }
+  /** The programme QK assigned me, or null: { program_id, note, assigned_at, accepted_at }. */
+  coachProgram() { return this.req(`/rest/v1/coach_programs?client_id=eq.${this.uid}&select=program_id,note,assigned_at,accepted_at`).then(r => r?.[0] || null); }
+  /** I started the programme QK assigned (the database stamps the time; nothing else can change). */
+  acceptProgram() { return this.req('/rest/v1/rpc/accept_program', { method: 'POST', body: {} }); }
+  /** The coach's removals and edits of my corrective exercises (js/weaklinks.js), or null: { edits, at }. */
+  coachBloodPlan() { return this.req(`/rest/v1/coach_bloodplan?client_id=eq.${this.uid}&select=edits,updated_at`).then(r => (r?.[0] ? { edits: r[0].edits, at: r[0].updated_at } : null)); }
+  coachCorrectives() { return this.req(`/rest/v1/coach_correctives?client_id=eq.${this.uid}&select=edits,updated_at`).then(r => (r?.[0] ? { edits: r[0].edits, at: r[0].updated_at } : null)); }
+  coachBrain() { return this.req(`/rest/v1/coach_brain?client_id=eq.${this.uid}&select=locks,report_line,updated_at`).then(r => (r?.[0] ? { locks: r[0].locks, report_line: r[0].report_line, at: r[0].updated_at } : null)); }
   coachPlan() { return this.req(`/rest/v1/coach_plans?client_id=eq.${this.uid}&select=plan,note,updated_at`).then(r => r?.[0] || null); }
   updateMe(fields) { return this.req(`/rest/v1/profiles?id=eq.${this.uid}`, { method: 'PATCH', body: fields, headers: { Prefer: 'return=minimal' } }); }
   upsert(table, rows, conflict) {
@@ -107,6 +123,18 @@ export class Cloud {
   setPlan(clientId, plan, note = '') { return this.upsert('coach_plans', [{ client_id: clientId, coach_id: this.uid, plan, note, updated_at: new Date().toISOString(), notified_at: null }], 'client_id'); }
   /** Coach: assign a client's habits (they get them next time the app syncs). */
   setHabits(clientId, habits, note = '') { return this.upsert('coach_habits', [{ client_id: clientId, coach_id: this.uid, habits, note, updated_at: new Date().toISOString() }], 'client_id'); }
+  /** Coach: assign a client a programme (an id from js/programs.js or an athlete programme id); they see it next sync. */
+  setProgram(clientId, programId, note = '') { return this.upsert('coach_programs', [{ client_id: clientId, coach_id: this.uid, program_id: programId, note: String(note).slice(0, 200) || null, assigned_at: new Date().toISOString(), accepted_at: null }], 'client_id'); }
+  programs(ids) { return ids.length ? this.req(`/rest/v1/coach_programs?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
+  /** Coach: corrective-exercise edits for a client (js/coach-correctives.js). */
+  setCorrectives(clientId, edits) { return this.upsert('coach_correctives', [{ client_id: clientId, coach_id: this.uid, edits, updated_at: new Date().toISOString() }], 'client_id'); }
+  /** Coach: edits to the plan changes made from a client's blood results (js/coach-bloodplan.js). */
+  setBloodPlan(clientId, edits) { return this.upsert('coach_bloodplan', [{ client_id: clientId, coach_id: this.uid, edits, updated_at: new Date().toISOString() }], 'client_id'); }
+  bloodPlans(ids) { return ids.length ? this.req(`/rest/v1/coach_bloodplan?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
+  correctives(ids) { return ids.length ? this.req(`/rest/v1/coach_correctives?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
+  /** Coach: day locks and the report line for a client (js/coach-brain.js). */
+  setCoachBrain(clientId, row) { return this.upsert('coach_brain', [{ client_id: clientId, coach_id: this.uid, locks: row.locks || {}, report_line: row.report_line || {}, updated_at: new Date().toISOString() }], 'client_id'); }
+  coachBrains(ids) { return ids.length ? this.req(`/rest/v1/coach_brain?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   habits(ids) { return ids.length ? this.req(`/rest/v1/coach_habits?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   plans(ids) { return ids.length ? this.req(`/rest/v1/coach_plans?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   send(clientId, kind, body) { return this.req('/rest/v1/messages', { method: 'POST', body: { coach_id: this.uid, client_id: clientId, kind, body }, headers: { Prefer: 'return=minimal' } }); }
@@ -185,6 +213,16 @@ export async function pushAll(cloud, S, mark = {}) {
   try { await cloud.updateMe({ pain_flags: painForSync(S.jointFlags, PAIN_LIB) }); } catch (e) { console.warn('pain flag sync skipped:', e.message); }
   // Sleep: 7-day and 28-day averages, so the weekly summary can say "slept less than usual". Own try for older servers.
   try { await cloud.updateMe({ sleep: sleepBaseline(S) }); } catch (e) { console.warn('sleep sync skipped:', e.message); }
+  // Readiness, training load, jumps and Combine scores for the coach (js/coachperf.js): numbers, dates and fixed ids
+  // only. Own try, so a server without the perf column still syncs everything else.
+  try { await cloud.updateMe({ perf: perfSummary(S) }); } catch (e) { console.warn('perf sync skipped:', e.message); }
+  // Corrective exercises the app added from noticed movement patterns (js/weaklinks.js), for the coach to see and edit.
+  try { await cloud.updateMe({ correctives: correctivesForSync(S.weakLinks) }); } catch (e) { console.warn('correctives sync skipped:', e.message); }
+  try { await cloud.updateMe({ blood_plan: bloodPlanForSync(S) }); } catch (e) { console.warn('blood plan sync skipped:', e.message); }
+  // Cycle information never goes to a coach (privacy.html; ChatGPT review 02A, 2026-12-12). Always null, which also
+  // clears any irregular-periods flag an older version sent.
+  try { await cloud.updateMe({ cycle_flag: null }); } catch (e) { console.warn('cycle flag sync skipped:', e.message); }
+  try { await cloud.updateMe({ brain: brainForSync(S) }); } catch (e) { console.warn('day brain sync skipped:', e.message); }
   // Rehab: only a programme the patient agreed to share (js/rehab-share.js), and deletes for ones they stopped sharing.
   // Own try, so a server without the rehab_records table still syncs everything else.
   try {
@@ -193,6 +231,11 @@ export async function pushAll(cloud, S, mark = {}) {
     for (const id of R.unshare || []) await cloud.deleteRehab(id);
     if (R.unshare?.length) R.unshare = [];
   } catch (e) { console.warn('rehab sync skipped:', e.message); }
+  // "Ask my physio to review me" (js/joints.js): queued on the phone, sent here, marked sent only once it got through.
+  // Own try, so a server without the review_request column still syncs everything else.
+  try {
+    if (S.joints && pendingReview(S.joints)) { await cloud.updateMe({ review_request: reviewForSync(S.joints) }); markReviewsSent(S.joints); }
+  } catch (e) { console.warn('review request sync skipped:', e.message); }
   // Menus the client photographed for QK to approve. Own try: servers without the table skip it.
   try {
     const subs = (S.food?.menuSubs || []).filter(m => !m.sent);
@@ -200,7 +243,7 @@ export async function pushAll(cloud, S, mark = {}) {
     subs.forEach(m => { m.sent = true; });
   } catch (e) { console.warn('menu sync skipped:', e.message); }
   // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
-  try { await cloud.updateMe({ age: syncAge(S.profile?.age) }); } catch (e) { console.warn('age sync skipped:', e.message); }
+  try { await cloud.updateMe({ age: syncAge(ageNow(S.profile)) }) /* counted forward from when it was entered (js/aigate.js) */; } catch (e) { console.warn('age sync skipped:', e.message); }
   await cloud.updateMe({
     ...(food ? { food_week: food } : {}),
     name: S.profile?.name || null, goal: S.profile?.goal || null, sex: S.profile?.sex || null, area: S.profile?.area || null, weekly_goal: S.profile?.weeklyGoal || null,

@@ -2,7 +2,13 @@
 // Food photo recogniser: a tiny server that keeps your AI key off the phone.
 // No dependencies (Node 18+).
 //
-//   ANTHROPIC_API_KEY=... node tools/food-vision-server.mjs          # Claude (default model claude-sonnet-5-5)
+//   FOOD_AI=claude ANTHROPIC_API_KEY=... node tools/food-vision-server.mjs
+//                                                                     # Claude through the official SDK (tools/food-claude.mjs).
+//                                                                     # FOOD_AI_MODEL=claude-sonnet-5-5 (default, QK 2026-12-10) | claude-haiku-5-5,
+//                                                                     # FOOD_AI_EFFORT=low | medium (default). Only when asked for:
+//                                                                     # an Anthropic key alone does not change the photo provider.
+//   With ANTHROPIC_API_KEY set, POST /food-voice-parse is on (voice fallback, VOICE_PARSE_MODEL default claude-haiku-5-5,
+//   effort low) whatever the photo provider. CLAUDE_DAILY_PER_USER (default 150) caps Claude calls per client per day.
 //   OPENAI_API_KEY=...    node tools/food-vision-server.mjs          # OpenAI (set OPENAI_MODEL, default gpt-4o)
 //   GEMINI_API_KEY=...    node tools/food-vision-server.mjs          # Google Gemini (set GEMINI_MODEL, default gemini-3.8-flash)
 //   OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai OPENAI_MODEL=gemini-3.8-flash OPENAI_API_KEY=<gemini key> …
@@ -27,6 +33,15 @@
 //   - GET /health: provider, queue, calls, tokens (incl. cached) and an estimated cost so far.
 //   FATSECRET_CLIENT_ID=... FATSECRET_CLIENT_SECRET=...   # optional: live fallback search, GET /food-search?q=
 //
+//   OPENAI_TRANSCRIBE_KEY=... (or OPENAI_API_KEY)                    # optional: better voice food logging, POST /voice-text
+//   VOICE_STT=gemini|openai                                          # which service /voice-text uses (default off;
+//                                                                    #   an OpenAI transcribe key alone keeps openai).
+//                                                                    #   gemini needs GEMINI_API_KEY (GEMINI_STT_MODEL) and
+//                                                                    #   is only used for adults (the app sends adult: true).
+//   OPENAI_TRANSCRIBE_MODEL=gpt-4o-mini-transcribe                    #   (default; gpt-4o-transcribe is dearer and a bit better)
+//   If you set OPENAI_API_KEY only for voice, also set FOOD_AI=gemini so photos stay on Gemini.
+//   Then set VOICE_CONFIG.endpoint in js/voicecloud.js to http(s)://<host>:8787/voice-text.
+//
 // Then set PHOTO_CONFIG.endpoint in js/foodphoto.js to http(s)://<host>:8787/food-vision.
 // POST /food-text understands meal descriptions the app's own parser couldn't.
 //
@@ -39,6 +54,9 @@ import { parseFatSecret } from '../js/fatsecret.js';
 import { catalogue as appCatalogue } from '../js/foodphoto.js';
 import { answer as chatAnswer, speak, voiceOn, rewordSummary } from './chat-assistant.mjs';
 import { TASK as REWORD_TASK } from '../js/summary-reword.js';
+import { foodPrompt } from '../js/voicefood.js';
+import { makeClaudeFood, ClaudeFoodError, imageSize, CLAUDE_MODELS, costOf } from './food-claude.mjs';
+import { lookup as dbLookup } from '../js/nutrition.js';
 
 // The dish list comes from the app's own code, never from the request: a caller can't add dishes, inject text into
 // the prompt through dish names, or poison the shared cache. Its version is part of every cache key.
@@ -51,17 +69,22 @@ const RATE = +process.env.RATE_PER_MIN || 20; // requests per minute per signed-
 
 const PORT = +process.env.PORT || 8787;
 const ORIGIN = process.env.ALLOW_ORIGIN || '*';
-const KEYS = { anthropic: process.env.ANTHROPIC_API_KEY, openai: process.env.OPENAI_API_KEY, gemini: process.env.GEMINI_API_KEY };
-const PROVIDER = process.env.FOOD_AI === 'mock' ? 'mock' : KEYS[process.env.FOOD_AI] ? process.env.FOOD_AI : ['anthropic', 'openai', 'gemini'].find(k => KEYS[k]) || null;
-const MODEL = { anthropic: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', openai: process.env.OPENAI_MODEL || 'gpt-4o', gemini: process.env.GEMINI_MODEL || 'gemini-3.8-flash', mock: 'mock' }[PROVIDER];
+const KEYS = { claude: process.env.ANTHROPIC_API_KEY, openai: process.env.OPENAI_API_KEY, gemini: process.env.GEMINI_API_KEY };
+// "anthropic" is the old name of the Claude provider. Claude is used for photos only when FOOD_AI says so (or it's the
+// only key): adding an Anthropic key for the voice fallback must not move photos off the provider in use (Gemini).
+const ASKED = process.env.FOOD_AI === 'anthropic' ? 'claude' : process.env.FOOD_AI;
+const PROVIDER = ASKED === 'mock' ? 'mock' : ASKED === 'claude' || KEYS[ASKED] ? ASKED : ['gemini', 'openai', 'claude'].find(k => KEYS[k]) || null;
+const MODEL = { claude: process.env.FOOD_AI_MODEL || process.env.ANTHROPIC_MODEL || CLAUDE_MODELS.sonnet, openai: process.env.OPENAI_MODEL || 'gpt-4o', gemini: process.env.GEMINI_MODEL || 'gemini-3.8-flash', mock: 'mock' }[PROVIDER];
 const FALLBACK = PROVIDER === 'gemini' ? (process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.1-flash-lite') : '';
 // The first answer comes from a fast model with thinking off (measured 1.3–2.3 s per photo on Flash-Lite, Nov 2026);
 // a stronger model double-checks in the background only when that answer is unsure. FAST_MODEL='' turns it off.
 const FAST = process.env.FAST_MODEL ?? (PROVIDER === 'gemini' ? 'gemini-3.1-flash-lite' : PROVIDER === 'mock' ? 'mock' : '');
+const MAX_SIDE = +process.env.MAX_IMAGE_SIDE || 1600;
 const CONCURRENCY = +process.env.AI_CONCURRENCY || 16, MAX_QUEUE = +process.env.MAX_QUEUE || 300;
 // $ per million tokens (input, cached input, output) for the /health estimate; set to your plan's prices.
 const PRICE = { in: +process.env.PRICE_IN || 1.5, cached: +process.env.PRICE_CACHED || 0.15, out: +process.env.PRICE_OUT || 7.5 };
-const cache = new Map(); // version|image hash|note|mode → samples
+const cache = new Map(); // version|image hash|note|mode → samples (answers only: photos are never kept, see handle())
+export const cacheHoldsImages = () => [...cache.values()].some(v => /base64|data:image/.test(JSON.stringify(v)));
 
 const RULES = `For each separate food:
 - dish: pick the closest id from the catalogue below. Use "other" only if nothing is close, and then name it in other_name.
@@ -140,25 +163,27 @@ const track = (i = 0, c = 0, o = 0) => { usage.calls++; usage.in += i; usage.cac
 const httpError = async (who, r) => { const e = new Error(`${who} ${r.status}: ${(await r.text()).slice(0, 300)}`); e.status = r.status; e.retryAfter = +r.headers.get('retry-after') || 0; return e; };
 const imageOf = image => { const [, mime, data] = String(image).match(/^data:(image\/[a-z]+);base64,(.+)$/) || []; return { mime, data }; };
 
-async function askAnthropic({ image, stat, text, ids, model = MODEL, timeout = 45e3 }) {
-  // The fixed rules + dish list carry a cache marker: after the first call they're billed at a fraction.
-  const content = [{ type: 'text', text: stat, cache_control: { type: 'ephemeral' } }, { type: 'text', text }];
-  if (image) { const { mime, data } = imageOf(image); content.push({ type: 'image', source: { type: 'base64', media_type: mime, data } }); }
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST', signal: AbortSignal.timeout(timeout),
-    headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({
-      model, max_tokens: 1500,
-      tools: [{ name: 'report_plate', description: 'Report the foods.', input_schema: schema(ids) }],
-      tool_choice: { type: 'tool', name: 'report_plate' },
-      messages: [{ role: 'user', content }],
-    }),
-  });
-  if (!r.ok) throw await httpError('anthropic', r);
-  const j = await r.json(), u = j.usage || {};
-  track((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0), u.cache_read_input_tokens || 0, u.output_tokens || 0);
-  return j.content.find(b => b.type === 'tool_use')?.input;
+// Claude: tools/food-claude.mjs (official SDK, structured outputs, cached system prompt, refusal handling).
+// Tests swap the client with setClaudeClient(mock).
+let claudeCost = 0;
+const claudeUsage = (u, c) => { claudeCost += c; track((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0), u.cache_read_input_tokens || 0, u.output_tokens || 0); };
+const EFFORT = ['low', 'medium', 'high'].includes(process.env.FOOD_AI_EFFORT) ? process.env.FOOD_AI_EFFORT : 'medium';
+let claude = makeClaudeFood({ model: PROVIDER === 'claude' ? MODEL : CLAUDE_MODELS.haiku, effort: EFFORT, onUsage: claudeUsage });
+const VOICE_MODEL = process.env.VOICE_PARSE_MODEL || CLAUDE_MODELS.haiku;
+const VOICE_ON = () => !!(process.env.ANTHROPIC_API_KEY || PROVIDER === 'claude' || voiceTestClient);
+let voiceTestClient = null;
+let claudeVoice = makeClaudeFood({ model: VOICE_MODEL, effort: process.env.VOICE_PARSE_EFFORT || 'low', onUsage: claudeUsage });
+export function setClaudeClient(client) {
+  claude = makeClaudeFood({ client, model: PROVIDER === 'claude' ? MODEL : CLAUDE_MODELS.haiku, effort: EFFORT, onUsage: claudeUsage, log: () => {} });
+  claudeVoice = makeClaudeFood({ client, model: VOICE_MODEL, effort: 'low', onUsage: claudeUsage, log: () => {} });
+  voiceTestClient = client;
 }
+// Claude also gives grams per dish (portion check); the app keeps using servings.
+const claudeSchema = ids => { const sc = schema(ids), it = sc.properties.items.items; return { ...sc, properties: { ...sc.properties, items: { ...sc.properties.items, items: { ...it, required: [...it.required, 'grams'], properties: { ...it.properties, grams: { type: 'number', description: 'estimated grams of this food on the plate' } } } } } }; };
+async function askClaude({ image, stat, text, ids, model = MODEL, timeout = CLAUDE_TIMEOUT }) {
+  return image ? claude.askPhoto({ image, stat, text, schema: claudeSchema(ids), model, timeout }) : claude.askText({ stat, text, schema: claudeSchema(ids), model, timeout });
+}
+const CLAUDE_TIMEOUT = +process.env.CLAUDE_TIMEOUT_MS || 25e3;
 
 async function askOpenAI({ image, stat, text, ids, model = MODEL, timeout = 45e3 }) {
   // OpenAI caches a repeated prompt prefix automatically (1,024+ tokens), so the fixed part goes first.
@@ -255,11 +280,11 @@ export async function withRetry(fn, { tries = 4, base = 500 } = {}) {
     }
   }
 }
-const providers = () => ({ anthropic: askAnthropic, openai: askOpenAI, gemini: askGemini, mock: askMock });
+const providers = () => ({ claude: askClaude, openai: askOpenAI, gemini: askGemini, mock: askMock });
 async function askOne(job) {
   await slot();
   try {
-    try { return checkAnswer(await withRetry(() => providers()[PROVIDER](job)), job.ids); }
+    try { return checkAnswer(await withRetry(() => providers()[PROVIDER](job), PROVIDER === 'claude' ? { tries: 1 } : undefined), job.ids); } // the Claude SDK retries by itself
     catch (e) {
       if (FALLBACK && [429, 500, 503].includes(e.status)) { console.warn(`${MODEL} busy (${e.status}); using ${FALLBACK}`); return checkAnswer(await withRetry(() => askGemini({ ...job, model: FALLBACK }), { tries: 2 }), job.ids); }
       throw e;
@@ -298,7 +323,7 @@ async function ask(job, samples) {
   if (adaptive && !(out.length && sureEnough(out[0]))) { const more = await run(2); settled = [...settled, ...more]; out = [...out, ...more.filter(s => s.status === 'fulfilled' && s.value).map(s => s.value)]; }
   const err = settled.find(s => s.status === 'rejected')?.reason;
   if (err) console.error(`${settled.filter(s => s.status === 'rejected').length}/${settled.length} requests failed: ${err.message}`);
-  if (!out.length) { const e = new Error('every request failed: ' + (err?.message || 'empty answers')); e.status = err?.status; throw e; }
+  if (!out.length) { const e = new Error('every request failed: ' + (err?.message || 'empty answers')); e.status = err?.status; e.code = err?.code; throw e; }
   return out;
 }
 const remember = (key, v) => { cache.set(key, v); if (cache.size > 500) cache.delete(cache.keys().next().value); return v; };
@@ -346,6 +371,48 @@ async function fatsecretSearch(q) {
     .filter(f => Number.isFinite(f.kcal));
 }
 
+// Voice: OpenAI transcription. The key stays here; the prompt is the app's own food list.
+const TRANSCRIBE_KEY = process.env.OPENAI_TRANSCRIBE_KEY || process.env.OPENAI_API_KEY || '';
+const TRANSCRIBE_MODEL = process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-4o-mini-transcribe';
+const VOICE_PROMPT = foodPrompt();
+/** Which service turns a clip into words: 'gemini', 'openai' or '' (off). */
+export function voiceProvider(env = process.env) {
+  const want = String(env.VOICE_STT || '').toLowerCase();
+  const openaiKey = env.OPENAI_TRANSCRIBE_KEY || env.OPENAI_API_KEY;
+  if (want === 'gemini') return env.GEMINI_API_KEY ? 'gemini' : '';
+  if (want === 'openai') return openaiKey ? 'openai' : '';
+  if (want === 'off' || want === 'none') return '';
+  return env.OPENAI_TRANSCRIBE_KEY ? 'openai' : ''; // the earlier set-up keeps working
+}
+// Gemini: the clip with the app's dish names as hints, asked for the words as said (Roman letters, nothing added).
+const GEMINI_STT_PROMPT = () => `Write down exactly what this person says about the food they ate. They speak English, often with Pakistani, Indian or Arab dish names. Write dish names in Roman letters as they are usually spelt, for example: ${VOICE_PROMPT}. Write only the words said: no notes, no translation, nothing added. If nothing is said, reply with an empty line.`;
+async function transcribeGemini(buf, mime, fetchFn, env) {
+  const model = env.GEMINI_STT_MODEL || env.GEMINI_MODEL || 'gemini-3.8-flash';
+  const r = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST', signal: AbortSignal.timeout(20e3),
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: GEMINI_STT_PROMPT() }, { inline_data: { mime_type: mime, data: buf.toString('base64') } }] }], generationConfig: { temperature: 0 } }),
+  });
+  if (!r.ok) throw new Error(`gemini ${r.status}`);
+  const j = await r.json();
+  return String(j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '').trim().slice(0, 1000);
+}
+/** A clip → the words said. `provider` defaults to OpenAI (as before); 'gemini' uses Google Gemini. */
+export async function transcribeAudio(buf, mime, fetchFn = fetch, { provider = 'openai', env = process.env } = {}) {
+  if (!buf?.length || buf.length > 2e6) throw new Error('bad request');
+  if (provider === 'gemini') return transcribeGemini(buf, mime, fetchFn, env);
+  const ext = /mp4|m4a|aac/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : /wav/.test(mime) ? 'wav' : /mpeg|mp3/.test(mime) ? 'mp3' : 'webm';
+  const form = new FormData();
+  form.append('file', new Blob([buf], { type: mime }), `clip.${ext}`);
+  form.append('model', TRANSCRIBE_MODEL);
+  form.append('prompt', VOICE_PROMPT);
+  form.append('response_format', 'json');
+  const r = await fetchFn('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', signal: AbortSignal.timeout(20e3), headers: { authorization: `Bearer ${TRANSCRIBE_KEY}` }, body: form });
+  if (!r.ok) throw new Error(`openai ${r.status}`);
+  const j = await r.json();
+  return String(j?.text || '').trim().slice(0, 1000);
+}
+
 let served = 0, failed = 0, busy = 0, pending = 0;
 export const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', ORIGIN);
@@ -353,8 +420,8 @@ export const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return res.end();
   if (req.method === 'GET' && req.url.startsWith('/health')) {
     res.setHeader('content-type', 'application/json');
-    const cost = (usage.in * PRICE.in + usage.cached * PRICE.cached + usage.out * PRICE.out) / 1e6;
-    return res.end(JSON.stringify({ ok: !!PROVIDER, provider: PROVIDER, model: MODEL, fast: FAST || null, fallback: FALLBACK || null, ...queueState(), pending, served, failed, busy, usage, estCostUsd: Math.round(cost * 1e4) / 1e4, costPerPhotoUsd: served ? Math.round(cost / served * 1e5) / 1e5 : null }));
+    const cost = claudeCost + (PROVIDER === 'claude' ? 0 : (usage.in * PRICE.in + usage.cached * PRICE.cached + usage.out * PRICE.out) / 1e6);
+    return res.end(JSON.stringify({ ok: !!PROVIDER, provider: PROVIDER, model: MODEL, voiceParse: VOICE_ON() ? VOICE_MODEL : null, fast: FAST || null, fallback: FALLBACK || null, ...queueState(), pending, served, failed, busy, usage, estCostUsd: Math.round(cost * 1e4) / 1e4, costPerPhotoUsd: served ? Math.round(cost / served * 1e5) / 1e5 : null }));
   }
   if (req.method === 'GET' && req.url.startsWith('/food-search')) {
     const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
@@ -389,6 +456,44 @@ export const server = http.createServer(async (req, res) => {
     if (!allow('chat:' + who, Date.now(), 3)) /* key isn't a bare id, so the limit is 3 × 10 = 30 a minute */ { res.statusCode = 429; return res.end('{"error":"busy"}'); }
     try { const r = await chatAnswer(who); return res.end(JSON.stringify({ ok: true, posted: !!r.posted })); }
     catch (e) { console.error('chat:', e.message); res.statusCode = 502; return res.end('{"error":"failed"}'); }
+  }
+  // Voice food log: { audio: data:audio/...;base64 } → { text }. OpenAI transcription with the app's own food words as
+  // the prompt (built here from js/voicefood.js, never from the request). The audio is passed through, not stored.
+  // The app only calls this for people aged 13 or over who switched it on (js/voicecloud.js).
+  if (req.method === 'POST' && req.url.startsWith('/voice-text')) {
+    res.setHeader('content-type', 'application/json');
+    let body = ''; for await (const c of req) { body += c; if (body.length > 2.8e6) { res.statusCode = 413; return res.end('{"error":"too big"}'); } }
+    const who = await caller(req);
+    if (who === false) { res.statusCode = 401; return res.end('{"error":"sign in"}'); }
+    const provider = voiceProvider();
+    if (!provider) { res.statusCode = 501; return res.end('{"error":"no voice"}'); }
+    if (!allow('stt:' + (who || req.socket.remoteAddress), Date.now(), 1)) { res.statusCode = 429; return res.end('{"error":"busy"}'); }
+    try {
+      const q = JSON.parse(body || '{}');
+      const m = typeof q.audio === 'string' && /^data:(audio\/[a-z0-9.+-]+)(?:;[^,]*)?;base64,(.+)$/i.exec(q.audio);
+      if (!m) throw new Error('bad request');
+      // Gemini is for adults only (the app's rule, js/aigate.js): anyone else is never sent there.
+      if (provider === 'gemini' && q.adult !== true) { res.statusCode = 403; return res.end('{"error":"adults only"}'); }
+      return res.end(JSON.stringify({ text: await transcribeAudio(Buffer.from(m[2], 'base64'), m[1], fetch, { provider }) }));
+    } catch (e) { console.error('voice-text:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
+  }
+  // Voice fallback: { text, shortlist: ["dish:roti", "indb:ASC105", …] } → { items: [{ id, heard, quantity, unit, confidence }] }.
+  // The app calls this only when its own matcher is unsure or found nothing, for adults who allowed cloud food AI
+  // (js/foodcloud.js). Names for the shortlist come from the app's own food data here, never from the request.
+  if (req.method === 'POST' && req.url.startsWith('/food-voice-parse')) {
+    res.setHeader('content-type', 'application/json');
+    let body = ''; for await (const c of req) { body += c; if (body.length > 8000) { res.statusCode = 413; return res.end('{"error":"too big","fallback":"search"}'); } }
+    const who = await caller(req);
+    if (who === false) { res.statusCode = 401; return res.end('{"error":"sign in"}'); }
+    if (!VOICE_ON()) { res.statusCode = 501; return res.end('{"error":"off","fallback":"search"}'); }
+    const id = who || req.socket.remoteAddress;
+    if (!allow('vparse:' + id, Date.now(), 1) || !dailyAllow(id)) { res.statusCode = 429; res.setHeader('Retry-After', '30'); return res.end('{"error":"busy","fallback":"search"}'); }
+    try {
+      let q; try { q = JSON.parse(body || '{}'); } catch { throw new ClaudeFoodError('bad-image', 400, 'bad request'); }
+      if (typeof q.text !== 'string' || !q.text.trim()) throw new ClaudeFoodError('bad-image', 400, 'bad request');
+      const out = await voiceParse(q.text.slice(0, 400), Array.isArray(q.shortlist) ? q.shortlist : []);
+      return res.end(JSON.stringify(out));
+    } catch (e) { const [code, j] = failure(e); res.statusCode = code; return res.end(JSON.stringify(j)); }
   }
   // Menu board: { image, item } → { kcal } read off a photo of the menu (UAE menus must show calories).
   // { image, all: true } → { place, items: [{ name, price, kcal, section }] }: the whole menu, for a client sharing it with QK.
@@ -430,21 +535,28 @@ async function handle(req, res) {
   for await (const chunk of req) { body += chunk; if (body.length > 1.5e6) { res.statusCode = 413; return res.end('{"error":"too big"}'); } }
   const who = await caller(req);
   if (who === false) { res.statusCode = 401; return res.end('{"error":"sign in"}'); }
-  if (!allow(who || req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress)) { res.statusCode = 429; res.setHeader('Retry-After', '30'); return res.end('{"error":"busy"}'); }
+  const id = who || req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+  if (!allow(id) || (PROVIDER === 'claude' && !dailyAllow(id))) { res.statusCode = 429; res.setHeader('Retry-After', '30'); return res.end('{"error":"busy","fallback":"search"}'); }
   try {
     let q; try { q = JSON.parse(body); } catch { throw new Error('bad request'); }
     if (!q || typeof q !== 'object') throw new Error('bad request');
     let samples;
     if (req.url.startsWith('/food-text')) { if (typeof q.text !== 'string' || !q.text.trim()) throw new Error('bad request'); samples = await understand(q); }
-    else { if (typeof q.image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(q.image)) throw new Error('bad request'); samples = await recognise(q); }
+    else {
+      if (typeof q.image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(q.image)) throw new Error('bad request');
+      // The app sends 640 px; anything over MAX_SIDE isn't from the app and would only cost more tokens.
+      const size = imageSize(Buffer.from(q.image.slice(q.image.indexOf(',') + 1, 200000), 'base64'));
+      if (size && Math.max(size.w, size.h) > MAX_SIDE) throw new Error('bad request');
+      try { samples = await recognise(q); } finally { q.image = null; body = null; } // the photo is dropped here, never written anywhere
+    }
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify(Array.isArray(samples) ? { samples } : samples)); served++;
   } catch (e) {
-    console.error(e.message); failed++;
-    const limited = e.status === 429 || e.status === 503;
-    res.statusCode = limited ? 503 : e.message === 'bad request' ? 400 : 502; if (limited) res.setHeader('Retry-After', '10');
-    // Never echo internal or provider error text to the caller.
-    res.end(JSON.stringify({ error: limited ? 'busy' : e.message === 'bad request' ? 'bad request' : 'failed' }));
+    failed++;
+    // Never echo internal or provider error text to the caller. fallback:"search" = offer manual search.
+    const [code, j] = failure(e);
+    res.statusCode = code; if (code === 503) res.setHeader('Retry-After', '10');
+    res.end(JSON.stringify(j));
   }
 }
 if (import.meta.url === `file://${process.argv[1]}`)
@@ -477,6 +589,45 @@ export function allow(who, now = Date.now(), perMin = RATE) {
   list.push(now); hits.set(who, list);
   if (hits.size > 50000) hits.delete(hits.keys().next().value);
   return true;
+}
+
+// Claude spends QK's credit: at most CLAUDE_DAILY_PER_USER calls per client (or address) per UTC day, photos and voice.
+const DAILY = +process.env.CLAUDE_DAILY_PER_USER || 150, daily = new Map();
+export function dailyAllow(who, now = Date.now(), cap = DAILY) {
+  const day = Math.floor(now / 864e5), k = String(who), d = daily.get(k);
+  if (!d || d.day !== day) { daily.set(k, { day, n: 1 }); if (daily.size > 50000) daily.delete(daily.keys().next().value); return true; }
+  if (d.n >= cap) return false;
+  d.n++; return true;
+}
+/** An error → [status, body]. Every failure tells the app to offer manual search; provider text is never echoed. */
+export function failure(e) {
+  if (e?.message === 'bad request' || e?.code === 'bad-image') return [400, { error: 'bad request' }];
+  if (e?.code === 'timeout') return [504, { error: 'timeout', fallback: 'search' }];
+  if (e?.code === 'refusal') return [422, { error: 'not read', fallback: 'search' }];
+  if (e?.status === 429 || e?.status === 503 || e?.status === 529) return [503, { error: 'busy', fallback: 'search' }];
+  console.error('food ai:', e?.message); return [502, { error: 'failed', fallback: 'search' }];
+}
+// The shortlist from the phone: only keys that resolve in the app's own food data are kept, with the names from here.
+const CATALOGUE_TEXT = 'Catalogue (dish:<id>: name, serving unit):\n' + CATALOGUE.map(c => `${c.id}: ${c.name} (${c.serving})`).join('\n');
+const DISH_KEYS = IDS.map(i => 'dish:' + i);
+export function resolveShortlist(list) {
+  const out = [], seen = new Set();
+  for (const k of list.slice(0, 40)) {
+    const [t, ...rest] = String(k).split(':'), id = rest.join(':');
+    if (!['dish', 'indb', 'ing'].includes(t) || !id || seen.has(`${t}:${id}`)) continue;
+    const hit = dbLookup({ t, id }); if (!hit) continue;
+    seen.add(`${t}:${id}`); out.push({ key: `${t}:${id}`, name: String(hit.name).slice(0, 80) });
+  }
+  return out;
+}
+const vcache = new Map();
+async function voiceParse(text, list) {
+  const shortlist = resolveShortlist(list), allowed = new Set([...DISH_KEYS, ...shortlist.map(s => s.key)]);
+  const key = `${CAT_VERSION}|${text.toLowerCase().trim()}|${shortlist.map(s => s.key).join(',')}`;
+  if (vcache.has(key)) return vcache.get(key);
+  const out = await claudeVoice.parseVoice({ text, shortlist, catalogueText: CATALOGUE_TEXT, allowed });
+  vcache.set(key, out); if (vcache.size > 500) vcache.delete(vcache.keys().next().value);
+  return out;
 }
 
 /* ---------- Menu board: read one item's calories ---------- */
@@ -517,14 +668,7 @@ async function askImageJSON(image, ask, maxTokens = 300) {
     if (!r.ok) throw await httpError('openai', r);
     return JSON.parse((await r.json()).choices[0].message.content);
   }
-  const { mime, data } = imageOf(image);
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST', signal: AbortSignal.timeout(20e3), headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: mime, data } }, { type: 'text', text: ask }] }] }),
-  });
-  if (!r.ok) throw await httpError('anthropic', r);
-  const t = (await r.json()).content?.map(c => c.text || '').join('') || '{}';
-  return JSON.parse(t.match(/\{[\s\S]*\}/)?.[0] || '{}');
+  return claude.askImageText({ image, ask, maxTokens });
 }
 
 /* ---------- Nutrition label: the numbers on a pack, for a custom food (MacroFactor-style label scan) ---------- */
@@ -536,3 +680,6 @@ export async function readLabel(image) {
   if (PROVIDER === 'mock') return clean({ name: 'Mock biscuits', per: '100g', kcal: 480, protein: 6, carbs: 68, fat: 20, fibre: 2, sugar: 30, salt: 0.8 });
   return clean(await askImageJSON(image, ask, 300));
 }
+
+// For tools/eval-food-claude.mjs: the exact prompts and schema the server sends, so the comparison measures production.
+export const evalHooks = { STATIC_PHOTO, PHOTO_CONTEXT, claudeSchema, CATALOGUE, CATALOGUE_TEXT, IDS, resolveShortlist };

@@ -1,0 +1,70 @@
+Knee cave on synthetic people (full grid, 175.6 s). Not real people. Before → after.
+
+SQUAT  (good reps counted: 94.1 → 94.1% of reps; side-on reps flagged (lunge: and three-quarter): 0 → 0%)
+  Cave caught, % of caving reps:
+    mild                               3.9 → 16.5
+    moderate                           12.6 → 57.8
+    severe                             19.5 → 84.4
+    mild · bottom                      7.4 → 23.8
+    mild · up                          3.6 → 17.7
+    mild · one knee                    0.6 → 7.9
+    moderate · bottom                  28.2 → 73.4
+    moderate · up                      3 → 56.5
+    moderate · one knee                6.3 → 43
+    severe · bottom                    31.3 → 88.9
+    severe · up                        9.1 → 85.7
+    severe · one knee                  17.9 → 78.6
+    view mild · 0                      2.1 → 14.4
+    view moderate · 0                  16 → 76.3
+    view severe · 0                    27.1 → 97.9
+    view mild · 45                     4.3 → 17.6
+    view moderate · 45                 10.9 → 47.5
+    view severe · 45                   17.3 → 78.1
+    view mild · -45                    5.4 → 17.7
+    view moderate · -45                10.7 → 48.4
+    view severe · -45                  13.6 → 76.4
+  Cave starting part-way through a set, % flagged:
+    clean (reps 1–2)                   0 → 1.4
+    mild cave (reps 3–5)               3.3 → 50.7
+    moderate cave (reps 3–5)           3.8 → 85.5
+  Good reps flagged (false alarms), %:
+    narrow, toes forward               0 → 0.9
+    hip-width, toes forward            0 → 0.4
+    shoulder-width, toes out 15°       0 → 0
+    wide, toes out 30°                 0 → 0
+    view 0                             0 → 0
+    view 45                            0 → 0.7
+    view -45                           0 → 0.3
+    all                                0 → 0.3
+
+LUNGE  (good reps counted: 92.1 → 87.5% of reps; side-on reps flagged (lunge: and three-quarter): 0 → 0%)
+  Cave caught, % of caving reps:
+    mild                               0 → 2.3
+    moderate                           0 → 16.2
+    severe                             0 → 59.8
+    mild · bottom                      0 → 2.4
+    mild · up                          0 → 2.4
+    mild · one knee                    0 → 2.1
+    moderate · bottom                  0 → 10.7
+    moderate · up                      0 → 25.2
+    moderate · one knee                0 → 12.5
+    severe · bottom                    0 → 50
+    severe · up                        0 → 77.4
+    severe · one knee                  0 → 50.5
+    view mild · 0                      0 → 3.7
+    view moderate · 0                  0 → 23.2
+    view severe · 0                    0 → 70
+    view mild · 20                     – → 1.2
+    view moderate · 20                 – → 11.5
+    view severe · 20                   – → 52.2
+  Cave starting part-way through a set, % flagged:
+    clean (reps 1–2)                   0 → 0.6
+    mild cave (reps 3–5)               0 → 68
+    moderate cave (reps 3–5)           0 → 95.9
+  Good reps flagged (false alarms), %:
+    narrow track, toes forward         0 → 2.2
+    hip-width track, toes forward      0 → 0.8
+    wide track, toes out               0 → 0.6
+    view 0                             0 → 0
+    view 20                            – → 2.1
+    all                                0 → 1.2

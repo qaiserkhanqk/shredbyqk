@@ -1,9 +1,10 @@
 // Overnight data from Apple Health: resting heart rate, HRV (SDNN, Apple's measure), breathing rate, sleep and
 // Apple Watch's sleeping wrist temperature. Whatever band, ring or watch writes these to Health (Apple Watch, Oura,
 // WHOOP, Garmin, Fitbit via their apps) comes along. The JS side (js/health.js) checks, summarises and stores only
-// nightly and daily summaries on the phone. This plugin only READS; it never writes to Health.
+// nightly and daily summaries on the phone. Writes (each only after the person turns it on and Apple's sheet allows it):
+// finished workouts, body weight the person types in, and each logged meal's calories, protein, carbs and fat.
 // Apple never tells an app whether reading was refused: a refused type just returns nothing ("No data" in settings).
-// Needs the HealthKit capability (App.entitlements) and NSHealthShareUsageDescription in Info.plist.
+// Needs the HealthKit capability (App.entitlements) and NSHealthShareUsageDescription / NSHealthUpdateUsageDescription in Info.plist.
 // NOT YET RUN ON A PHONE: see docs/health-integration.md for the on-device checks.
 import Capacitor
 import HealthKit
@@ -18,6 +19,10 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "read", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveWorkout", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readWorkouts", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "writeStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveWeight", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveMeals", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deleteMeals", returnType: CAPPluginReturnPromise),
     ]
     private let store = HKHealthStore()
 
@@ -30,20 +35,49 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         // Workout calories (2026-12-04): what a watch or band wrote during the workout.
         case "active_kcal": return HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned).map { ($0, HKUnit.kilocalorie()) }
         case "heart_rate": return HKQuantityType.quantityType(forIdentifier: .heartRate).map { ($0, HKUnit.count().unitDivided(by: .minute())) }
+        // Step samples (2026-12-10): the brisk walking plan works out steps a minute from them (js/walking.js).
+        case "steps": return HKQuantityType.quantityType(forIdentifier: .stepCount).map { ($0, HKUnit.count()) }
+        // Body weight (2026-12-09): read from smart scales, and written when the person types a weigh-in.
+        case "body_mass": return HKQuantityType.quantityType(forIdentifier: .bodyMass).map { ($0, HKUnit.gramUnit(with: .kilo)) }
+        // Body composition (2026-12-11): body fat and lean mass from smart scales, read only. Body fat comes as a fraction (0.18 = 18%).
+        case "body_fat_pct": return HKQuantityType.quantityType(forIdentifier: .bodyFatPercentage).map { ($0, HKUnit.percent()) }
+        case "lean_mass": return HKQuantityType.quantityType(forIdentifier: .leanBodyMass).map { ($0, HKUnit.gramUnit(with: .kilo)) }
+        // Food (2026-12-09): written only, one sample per logged meal.
+        case "diet_kcal": return HKQuantityType.quantityType(forIdentifier: .dietaryEnergyConsumed).map { ($0, HKUnit.kilocalorie()) }
+        case "diet_protein": return HKQuantityType.quantityType(forIdentifier: .dietaryProtein).map { ($0, HKUnit.gram()) }
+        case "diet_carbs": return HKQuantityType.quantityType(forIdentifier: .dietaryCarbohydrates).map { ($0, HKUnit.gram()) }
+        case "diet_fat": return HKQuantityType.quantityType(forIdentifier: .dietaryFatTotal).map { ($0, HKUnit.gram()) }
+        // Hormone tracking (2026-12-10): basal body temperature a person or a thermometer app logged. Read only.
+        case "basal_temp": return HKQuantityType.quantityType(forIdentifier: .basalBodyTemperature).map { ($0, HKUnit.degreeCelsius()) }
         case "skin_temp":
             if #available(iOS 16.0, *) { return HKQuantityType.quantityType(forIdentifier: .appleSleepingWristTemperature).map { ($0, HKUnit.degreeCelsius()) } }
             return nil
         default: return nil
         }
     }
+    /// Hormone tracking (2026-12-10), read only: home test strips logged in Health. The pregnancy test result is read
+    /// only to pause cycle-phase advice. The progesterone test needs iOS 15.4, the pregnancy test iOS 15.
+    private func categoryType(_ name: String) -> HKCategoryType? {
+        switch name {
+        case "ovulation_test": return HKObjectType.categoryType(forIdentifier: .ovulationTestResult)
+        case "progesterone_test":
+            if #available(iOS 15.4, *) { return HKObjectType.categoryType(forIdentifier: .progesteroneTestResult) }
+            return nil
+        case "pregnancy_test":
+            if #available(iOS 15.0, *) { return HKObjectType.categoryType(forIdentifier: .pregnancyTestResult) }
+            return nil
+        default: return nil
+        }
+    }
     private func objectType(_ name: String) -> HKObjectType? {
         if name == "sleep" { return HKObjectType.categoryType(forIdentifier: .sleepAnalysis) }
+        if let c = categoryType(name) { return c }
         // Outside workouts (2026-12-05): reading workouts other apps and watches saved (cricket, football, runs...).
         if name == "workout" { return HKObjectType.workoutType() }
         return quantity(name)?.0
     }
     private func unitName(_ name: String) -> String {
-        switch name { case "active_kcal": return "kcal"; case "hrv_sdnn": return "ms"; case "breathing_rate": return "brpm"; case "skin_temp": return "degC"; default: return "bpm" }
+        switch name { case "active_kcal", "diet_kcal": return "kcal"; case "body_mass", "lean_mass": return "kg"; case "body_fat_pct": return "fraction"; case "diet_protein", "diet_carbs", "diet_fat": return "g"; case "steps": return "count"; case "hrv_sdnn": return "ms"; case "breathing_rate": return "brpm"; case "skin_temp", "basal_temp": return "degC"; default: return "bpm" }
     }
 
     @objc func isAvailable(_ call: CAPPluginCall) { call.resolve(["available": HKHealthStore.isHealthDataAvailable()]) }
@@ -94,6 +128,8 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
             var row: [String: Any] = ["type": name, "start": start, "end": end]
             row["tzOffsetMin"] = tz
             row["source"] = source
+            // Saved by this app itself (a weigh-in typed in Shred): the JS side skips these so nothing is counted twice.
+            row["mine"] = src.bundleIdentifier == (Bundle.main.bundleIdentifier ?? "")
             return row
         }
         for name in names {
@@ -112,6 +148,17 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
                         } else { stage = s.value == HKCategoryValueSleepAnalysis.inBed.rawValue ? "inBed" : s.value == HKCategoryValueSleepAnalysis.awake.rawValue ? "awake" : "asleep" }
                         var r = base(s, "sleep"); r["stage"] = stage; rows.append(r)
                     }
+                    lock.lock(); out += rows; lock.unlock(); group.leave()
+                })
+                continue
+            }
+            // Test strips: the raw HealthKit value (js/hormones.js maps it: 1 negative, 2 LH surge / positive, 3 indeterminate,
+            // 4 oestrogen surge), so the mapping can be tested without a phone.
+            if let t = categoryType(name) {
+                group.enter()
+                store.execute(HKSampleQuery(sampleType: t, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, res, _ in
+                    var rows: [[String: Any]] = []
+                    for case let c as HKCategorySample in res ?? [] { var r = base(c, name); r["valueRaw"] = c.value; rows.append(r) }
                     lock.lock(); out += rows; lock.unlock(); group.leave()
                 })
                 continue
@@ -211,6 +258,7 @@ extension HealthPlugin {
                 row["end"] = end
                 row["mins"] = w.duration / 60
                 row["kcal"] = kcal
+                if let d = w.totalDistance { row["km"] = d.doubleValue(for: .meter()) / 1000 } // runs: imported into the hybrid run log
                 row["sourceName"] = src.name
                 row["bundleId"] = src.bundleIdentifier
                 row["mine"] = src.bundleIdentifier == own
@@ -218,5 +266,92 @@ extension HealthPlugin {
             }
             DispatchQueue.main.async { call.resolve(["workouts": rows]) }
         })
+    }
+}
+
+extension HealthPlugin {
+    /// Metadata key on every food sample this app saves: the meal's id in the app ("2026-12-09-lunch"), so a meal's
+    /// samples can be found and deleted together.
+    fileprivate static let mealKey = "ShredMealId"
+    fileprivate static let foodTypes = ["diet_kcal", "diet_protein", "diet_carbs", "diet_fat"]
+
+    /// { types: ["body_mass", ...] } → { status: { body_mass: "authorized" | "denied" | "notDetermined" } }.
+    /// Apple tells an app whether it may WRITE a type (never whether it may read one).
+    @objc func writeStatus(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.reject("Health data unavailable"); return }
+        var out: [String: String] = [:]
+        for name in call.getArray("types", String.self) ?? [] {
+            guard let t = quantity(name)?.0 else { continue }
+            switch store.authorizationStatus(for: t) {
+            case .sharingAuthorized: out[name] = "authorized"
+            case .sharingDenied: out[name] = "denied"
+            default: out[name] = "notDetermined"
+            }
+        }
+        call.resolve(["status": out])
+    }
+
+    /// { kg, at (ms) } → saves one body-weight sample. Rejects "permission" unless writing weight is allowed.
+    @objc func saveWeight(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.reject("Health data unavailable"); return }
+        guard let kg = call.getDouble("kg"), kg > 20, kg < 400, let t = quantity("body_mass")?.0 else { call.reject("Bad weight"); return }
+        if store.authorizationStatus(for: t) != .sharingAuthorized { call.reject("permission"); return }
+        let at = Date(timeIntervalSince1970: (call.getDouble("at") ?? Date().timeIntervalSince1970 * 1000) / 1000)
+        // A stable id per weigh-in: saving the same one again replaces it instead of adding a second sample.
+        let meta: [String: Any] = [HKMetadataKeySyncIdentifier: "shred-weight-\(Int64(at.timeIntervalSince1970 * 1000))", HKMetadataKeySyncVersion: NSNumber(value: Int64(Date().timeIntervalSince1970 * 1000))]
+        let sample = HKQuantitySample(type: t, quantity: HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: kg), start: at, end: at, metadata: meta)
+        store.save(sample) { ok, error in
+            if let error = error { call.reject(error.localizedDescription); return }
+            call.resolve(["saved": ok])
+        }
+    }
+
+    /// { meals: [{ id, at (ms), version, label, kcal, protein, carbs, fat }] } → one sample per meal for each food type
+    /// this app may write. Each sample's sync identifier is "shred-meal-<id>-<type>" with the meal's version, so a
+    /// changed meal REPLACES its earlier samples (HealthKit keeps the higher version) instead of adding more.
+    @objc func saveMeals(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.reject("Health data unavailable"); return }
+        let meals = call.getArray("meals", JSObject.self) ?? []
+        var samples: [HKQuantitySample] = []
+        let fields: [String: String] = ["diet_kcal": "kcal", "diet_protein": "protein", "diet_carbs": "carbs", "diet_fat": "fat"]
+        for name in HealthPlugin.foodTypes {
+            guard let (t, unit) = quantity(name), store.authorizationStatus(for: t) == .sharingAuthorized, let field = fields[name] else { continue }
+            for m in meals {
+                guard let id = m["id"] as? String, let atMs = (m["at"] as? NSNumber)?.doubleValue else { continue }
+                let value = (m[field] as? NSNumber)?.doubleValue ?? 0
+                let version = (m["version"] as? NSNumber)?.int64Value ?? 1
+                let at = Date(timeIntervalSince1970: atMs / 1000)
+                var meta: [String: Any] = [HKMetadataKeySyncIdentifier: "shred-meal-\(id)-\(name)", HKMetadataKeySyncVersion: NSNumber(value: version), HealthPlugin.mealKey: id]
+                if let label = m["label"] as? String { meta[HKMetadataKeyFoodType] = label }
+                samples.append(HKQuantitySample(type: t, quantity: HKQuantity(unit: unit, doubleValue: max(0, value)), start: at, end: at, metadata: meta))
+            }
+        }
+        if samples.isEmpty { call.resolve(["saved": 0]); return }
+        store.save(samples) { ok, error in
+            if let error = error { call.reject(error.localizedDescription); return }
+            call.resolve(["saved": ok ? samples.count : 0])
+        }
+    }
+
+    /// { ids: ["2026-12-09-lunch", ...] } → deletes this app's food samples for those meals (an app can only delete
+    /// what it saved itself).
+    @objc func deleteMeals(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.reject("Health data unavailable"); return }
+        let ids = call.getArray("ids", String.self) ?? []
+        if ids.isEmpty { call.resolve(["deleted": 0]); return }
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: HealthPlugin.mealKey, allowedValues: ids)
+        let group = DispatchGroup(), lock = NSLock()
+        var total = 0, failed: String? = nil
+        for name in HealthPlugin.foodTypes {
+            guard let t = quantity(name)?.0, store.authorizationStatus(for: t) == .sharingAuthorized else { continue }
+            group.enter()
+            store.deleteObjects(of: t, predicate: predicate) { _, n, error in
+                lock.lock(); total += n; if let error = error { failed = error.localizedDescription }; lock.unlock(); group.leave()
+            }
+        }
+        group.notify(queue: .main) {
+            if let f = failed { call.reject(f); return }
+            call.resolve(["deleted": total])
+        }
     }
 }

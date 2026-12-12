@@ -1,5 +1,5 @@
 // Supplement guide (js/supplements.js): personal, food first, with safety rules. Run: node tests/supplements.test.mjs
-import { guide, fishDays, FLAGS, check as verdict, parseDose, match, CHOICES, TIMES, totals, contents, foodCaffeine } from '../js/supplements.js';
+import { guide, fishDays, FLAGS, cleanFlags, check as verdict, parseDose, match, CHOICES, TIMES, totals, contents, foodCaffeine } from '../js/supplements.js';
 
 let fails = 0;
 const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
@@ -82,5 +82,10 @@ check('choices and times for the add form', CHOICES.length >= 10 && !CHOICES.som
 check('label contents: "D3" is not read as 3 IU', JSON.stringify(contents('Vitamin D3 1000 IU, omega-3 500 mg')) === JSON.stringify([{ key: 'vitd', amount: 1000 }, { key: 'omega3', amount: 500 }]));
 check('coffee counts as caffeine; "2 cups" is about 200 mg', match('Coffee')?.id === 'caffeine' && parseDose('2 cups', 'mg')?.amount === 200 && parseDose('1 shot', 'mg')?.amount === 65);
 check('caffeine from the food log: a chai and a latte ≈ 105 mg; daal adds nothing', foodCaffeine([{ name: 'Doodh patti chai' }, { name: 'Latte' }, { name: 'Daal' }]) === 105);
+// PCOS → PMOS (2026 rename): the old stored answer still works, and the list shows the new name.
+check('old "pcos" flag still gives the PMOS advice', guide({ ...base, sex: 'female', flags: ['pcos'] }).items.some(i => i.id === 'inositol'));
+check('new "pmos" flag gives the same advice', guide({ ...base, sex: 'female', flags: ['pmos'] }).items.some(i => i.id === 'inositol'));
+check('cleanFlags migrates pcos → pmos without duplicates', cleanFlags(['pcos', 'pmos', 'veg']).join() === 'pmos,veg');
+check('the option says PMOS (previously called PCOS)', FLAGS.find(f => f.id === 'pmos')?.label.startsWith('PMOS (previously called PCOS)') && !FLAGS.some(f => f.id === 'pcos'));
 console.log(fails ? `${fails} FAILED` : 'supplements: all pass');
 process.exit(fails ? 1 : 0);

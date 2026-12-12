@@ -26,12 +26,13 @@ export const recordable = text => !!text && !/\d/.test(text) && String(text).tri
 const FIXED = [
   ['not_visible', 'I can\'t see you. Step back so your whole body is in the frame.'],
   ['wrong_view', 'Turn side-on to the camera for this one.'],
+  ['wrong_view_front', 'Face the camera for this one.'],
   ['ask_none', 'Do a couple of reps and ask me again.'],
   ['vl25', 'It\'s getting hard now. Two more strong reps.'],
   ['vl40', 'Your reps have slowed right down. That\'s a great place to end the set. Quality over quantity.'],
   ['tempo_ecc', 'Control the way down. Take two seconds.'],
   ['rest10', 'Ten seconds. Get set up.'],
-  ['rest0', 'Rest over. Let\'s go again.'],
+  ['rest0', 'Rest over. Go when you\'re ready.'],
   ['hold_go', 'Go. Hold it.'],
   ['hold_half', 'Halfway. Breathe.'],
   ['hold_10', 'Ten seconds left.'],
@@ -48,7 +49,8 @@ export function cueList(extra = []) {
   FIXED.forEach(([id, t]) => add(id, t, /^n\d+$/.test(id) ? 'Rep counts' : /^praise/.test(id) ? 'Praise' : 'Coaching'));
   for (const [key, ex] of Object.entries(EXERCISES)) for (const r of allRules(ex)) { add(r.id, r.cue, ex.name); if (r.yes) add('yes_' + r.id, r.yes, ex.name); }
   // Lines matched by their words: other spoken instructions, Muhammad, slang, and the Urdu version of every line that has one.
-  const byText = (text, group) => { const id = textId(text); if (id && recordable(text)) add(id, text, group); };
+  // A line already listed under a fixed id is not listed again under its words (review 04F: "Ten seconds" twice).
+  const byText = (text, group) => { const id = textId(text); if (id && recordable(text) && !out.some(c => c.text === text)) add(id, text, group); };
   const english = out.map(c => c.text);
   for (const [t, g] of SPOKEN) byText(t, g);
   for (const l of fixedLines()) byText(l.text, l.kind === 'slang' ? 'Slang' : l.lang === 'ur' ? 'Muhammad (Urdu)' : l.lang === 'hi' ? 'Muhammad (Hindi)' : 'Muhammad');

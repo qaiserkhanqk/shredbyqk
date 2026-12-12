@@ -21,6 +21,7 @@
 // "Longest sleep that night" is the app's own rule: neither Apple Health nor Health Connect marks a main sleep. It is
 // used only for hours slept and for which HRV/breathing readings belong to the night. The cycle's temperature
 // contract needs the SOURCE's own night attribution; see cycleTempPackets.
+import { sandboxHealth } from './ownerpreview.js';
 import { WearableAdapter, METRICS, validTzOffset } from './cycle/wearables.js';
 
 const DAY = 864e5;
@@ -30,10 +31,11 @@ export const TYPES = Object.freeze({
   hrv_rmssd: { label: 'HRV (RMSSD)', unit: 'ms', min: 1, max: 300, platforms: ['android'] },
   breathing_rate: { label: 'Breathing rate during sleep', unit: 'brpm', min: 4, max: 40, platforms: ['ios', 'android'] },
   sleep: { label: 'Sleep', unit: 'min', platforms: ['ios', 'android'] },
-  skin_temp: { label: 'Wrist temperature at night', unit: 'degC', min: METRICS.skin_temp.min, max: METRICS.skin_temp.max, platforms: ['ios', 'android'], cycleOnly: true },
+  skin_temp: { label: 'Wrist temperature at night', unit: 'degC', min: METRICS.skin_temp.min, max: METRICS.skin_temp.max, platforms: ['ios', 'android'] },
 });
-/** Types the Today screen reads (skin temperature is asked for only from the cycle page). */
-export const TODAY_TYPES = ['resting_hr', 'hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'sleep'];
+/** Types the Today screen reads. Wrist temperature (QK, 2026-12-10: "Yes, everyone") is read for everyone who allows it:
+ *  the daily brain's illness check needs it with resting heart rate; the cycle page also uses it for women who track. */
+export const TODAY_TYPES = ['resting_hr', 'hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'sleep', 'skin_temp'];
 export const PARAMS = Object.freeze({
   baselineDays: 28, minBaseline: 14,         // 14 nights or days before anything changes
   recentNights: 7, minRecent: 4,             // HRV: the last 7 nights' average, needs 4 of them
@@ -46,7 +48,7 @@ export const PARAMS = Object.freeze({
 const ASLEEP = ['asleep', 'core', 'deep', 'rem'];
 
 /* ---------- Where the plugin is ---------- */
-const plugin = () => globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Health;
+const plugin = () => sandboxHealth(globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Health); // no writes during an owner preview
 export const canReadHealth = () => !!plugin();
 export const platform = () => (canReadHealth() ? (globalThis.Capacitor.getPlatform?.() === 'android' ? 'android' : 'ios') : null);
 export const storeName = (p = platform()) => (p === 'android' ? 'Health Connect' : 'Apple Health');
@@ -140,7 +142,7 @@ export function mainSleeps(sessions) {
  */
 export function summariseHealth(samples) {
   const main = mainSleeps(sleepSessions(samples));
-  const res = { nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {} } };
+  const res = { nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {}, skin_temp: {} } };
   for (const s of main) res.nights[s.night] = { asleepMin: s.asleepMin, start: s.start, end: s.end, source: s.source, sourceName: s.sourceName };
   const group = (list, keyOf) => {
     const m = new Map();
@@ -153,6 +155,10 @@ export function summariseHealth(samples) {
   pick(res.daily.resting_hr, group(samples.filter(x => x.type === 'resting_hr'), x => localKey(x.start, x.tzOffsetMin)));
   for (const t of ['hrv_sdnn', 'hrv_rmssd', 'breathing_rate'])
     pick(res.nightly[t], group(samples.filter(x => x.type === t), x => main.find(s => x.start >= s.start && x.start <= s.end)?.night || null));
+  // Wrist temperature at night: the watch writes one value per sleep. It goes to
+  // the sleep it falls in, else to the evening before (same as js/hormones.js), so the daily brain's illness rule
+  // (temperature up AND resting heart rate up) can compare it with this person's own normal.
+  pick(res.nightly.skin_temp, group(samples.filter(x => x.type === 'skin_temp'), x => main.find(s => x.start >= s.start && x.start <= s.end)?.night || localKey(x.start - 12 * 3600e3, x.tzOffsetMin)));
   return res;
 }
 /** Merge fresh summaries into stored ones. A night or day seen again is replaced by the newer read (Health can
@@ -163,7 +169,7 @@ export function mergeHealth(stored = {}, fresh, { today, params = PARAMS } = {})
   return {
     nights: keep({ ...stored.nights, ...fresh.nights }),
     daily: { resting_hr: keep({ ...stored.daily?.resting_hr, ...fresh.daily.resting_hr }) },
-    nightly: Object.fromEntries(['hrv_sdnn', 'hrv_rmssd', 'breathing_rate'].map(t => [t, keep({ ...stored.nightly?.[t], ...fresh.nightly[t] })])),
+    nightly: Object.fromEntries(['hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'skin_temp'].map(t => [t, keep({ ...stored.nightly?.[t], ...fresh.nightly[t] })])),
   };
 }
 
@@ -360,4 +366,18 @@ export async function readOutsideWorkouts(days = 14, P = plugin()) {
 export async function saveWorkoutToHealth({ start, end, kcal, activeKcal }, P = plugin()) {
   if (!P || platform() !== 'ios' || !P.saveWorkout) return false;
   try { const r = await P.saveWorkout({ start, end, kcal: kcal || 0, activeKcal: activeKcal || 0 }); return !!r?.saved; } catch { return false; }
+}
+
+/* ---------- Brisk walking plan: step samples (js/walking.js) ---------- */
+/**
+ * Raw step samples for the brisk-minute count, iPhone only (Apple Health "steps" through the same Health plugin).
+ * Each sample: { start, end, value (steps), tzOffsetMin, source, mine }. Samples this app saved itself are dropped.
+ * Returns { status: 'ok' | 'web' | 'unavailable' | 'error', samples }. Nothing is stored here.
+ */
+export async function readStepSamples(from, to, P = plugin()) {
+  if (!P) return { status: 'web', samples: [] };
+  try {
+    const r = await P.read({ from, to, types: ['steps'] });
+    return { status: 'ok', samples: (r?.samples || []).filter(s => s.type === 'steps' && !s.mine && s.value > 0 && s.value < 20000) };
+  } catch (e) { return { status: /unavailable/i.test(String(e?.message || e)) ? 'unavailable' : 'error', samples: [] }; }
 }

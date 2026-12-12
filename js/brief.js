@@ -7,7 +7,9 @@ import { nextFor, fmtW, liftClass, sessionsOf, toUnit } from './progression.js';
 
 const W = 7 * 864e5;
 /** Monday-based week number, so "a new week" starts on Monday. */
-export const weekOf = t => Math.floor((t - 4 * 864e5) / W); // 1 Jan 1970 was a Thursday
+// Local time (QK, 2026-12-09: the week ended early): in UTC+4 a UTC week turned over at 04:00 on Monday, so an early
+// Monday session counted in the week before. Same rule as js/frequency.js weekOf.
+export const weekOf = t => Math.floor((t - new Date(t).getTimezoneOffset() * 6e4 - 4 * 864e5) / W); // 1 Jan 1970 was a Thursday
 
 /** Last working weight for an exercise (kg), or null. */
 export function lastKg(sets, id) {
@@ -21,12 +23,12 @@ export function lastKg(sets, id) {
  * @returns [{ id, name, rx, prevKg, delta, change: 'up'|'down'|'same'|'reps'|'new'|'light'|'none', line, why }]
  */
 export function planRows(ids, o) {
-  const { lib, sets, unit = 'kg', light = false, schemeFor = () => undefined, micro = false, pct = null, week = null } = o;
+  const { lib, sets, unit = 'kg', light = false, schemeFor = () => undefined, micro = false, pct = null, week = null, youth = false } = o;
   return ids.map(id => {
     const item = lib[id]; if (!item) return null;
     const cls = liftClass(item), sc = schemeFor(id);
     if (!cls) return { id, name: item.name, change: 'none' };
-    const rx = nextFor(item, sets, { unit, light, scheme: sc, micro, pct, week }), prevKg = lastKg(sets, id);
+    const rx = nextFor(item, sets, { unit, light, scheme: sc, micro, pct, week, youth }), prevKg = lastKg(sets, id);
     if (!rx) {
       const target = sc ? `${sc.sets} × ${sc.lo === sc.hi ? sc.lo : sc.lo + '–' + sc.hi}` : '3 × 8';
       return { id, name: item.name, change: 'new', line: `${target} · pick weight`, why: 'First time: choose a weight you can do with good form. The app takes it from there.' };

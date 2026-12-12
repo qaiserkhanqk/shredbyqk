@@ -21,7 +21,20 @@ export const hooper = c => c.sleepQ + c.fatigue + c.stress + c.soreness;
  * @param c today's check-in {sleepQ, fatigue, stress, soreness, sleepH}
  * @param history earlier check-ins (most recent last)
  */
-export function readiness(c, history = []) {
+/**
+ * Resting heart rate's part in the readiness score (Apple Health / Health Connect, js/health.js healthSignals().rhr).
+ * Compared only with the person's own normal, and only once that normal exists (14 days of readings); until then it
+ * changes nothing ("learning your normal"). From 3 bpm above normal, 2 points off for each bpm past 2, at most 15.
+ * A resting heart rate below normal adds nothing: it is a pattern to watch, not a reason to push harder.
+ */
+export const RHR_POINTS = Object.freeze({ fromBpm: 3, perBpm: 2, max: 15 });
+export function rhrAdjust(rhr) {
+  if (!rhr || rhr.normal == null || !Number.isFinite(rhr.value)) return { points: 0, learning: !!rhr && rhr.normal == null };
+  const diff = Math.round(rhr.value - rhr.normal);
+  return { points: diff >= RHR_POINTS.fromBpm ? -Math.min(RHR_POINTS.max, RHR_POINTS.perBpm * (diff - 2)) : 0, diff, learning: false };
+}
+
+export function readiness(c, history = [], { rhr = null } = {}) {
   const h = hooper(c);
   const base = history.slice(-28).map(hooper);
   let score, basis;
@@ -36,7 +49,9 @@ export function readiness(c, history = []) {
     basis = 'absolute';
   }
   if (c.sleepH != null && c.sleepH < 6) score = Math.max(0, score - 10); // short sleep penalty
-  return { score, hooper: h, basis };
+  const ra = rhrAdjust(rhr);
+  if (ra.points) score = Math.max(0, Math.min(100, score + ra.points));
+  return { score, hooper: h, basis, rhr: ra };
 }
 
 /** Session load in AU from effort (0–10 CR-10) and minutes. */
@@ -77,9 +92,11 @@ export function recommendToday({ check, history = [], sessions = [], jumpStatus 
   const bump = l => { if (l === 'recover' || (l === 'adjust' && level === 'go')) level = l; };
   check = withBandSleep(check, band);
   if (check) {
-    const r = readiness(check, history);
+    const r = readiness(check, history, { rhr: band?.rhr });
     if (r.score < 40) { bump('recover'); reasons.push(`Readiness is low today (${r.score}/100).`); }
     else if (r.score < 60) { bump('adjust'); reasons.push(`Readiness is below your usual (${r.score}/100).`); }
+    // Resting heart rate a little above normal lowers the score; the "clearly off" case already gives its own reason below.
+    if (r.rhr.points && !band?.rhr?.high) reasons.push(`Resting heart rate is ${r.rhr.diff} bpm above your normal, so readiness is ${-r.rhr.points} points lower.`);
     if (check.sleepH != null && check.sleepH < 6) reasons.push(`Only ${check.sleepH} h of sleep${check.sleepFrom ? ` (from ${check.sleepFrom})` : ''}: short sleep is linked to higher injury risk.`);
   } else if (band?.sleep && band.sleep.hours < 6) reasons.push(`Only ${band.sleep.hours} h of sleep (from ${band.sleep.source}): short sleep is linked to higher injury risk.`);
   // Apple Health / Health Connect (js/health.js): resting heart rate or HRV clearly off the person's own normal can make
@@ -96,3 +113,6 @@ export function recommendToday({ check, history = [], sessions = [], jumpStatus 
   if (!reasons.length) reasons.push(check ? 'Sleep, soreness, stress and load all look good.' : 'Do your morning check-in for a personalised recommendation.');
   return { level, title, reasons, spike: sp };
 }
+/** Morning check-in "hours slept" box: what they typed, else the watch's night from Apple Health / Health Connect
+ *  (to the nearest half hour), else nothing. Never a made-up default: a saved default overrode Health (2026-12-10). */
+export const sleepPrefill = (typed, healthHours) => (typed != null && typed !== '' ? +typed : healthHours > 0 && healthHours < 24 ? Math.round(healthHours * 2) / 2 : null);

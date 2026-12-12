@@ -13,7 +13,7 @@ const DAY = 864e5;
   const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
   try {
-    const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+    const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch {} }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const K = 'shred_qk_v1';
@@ -24,8 +24,10 @@ const DAY = 864e5;
     const toastText = () => p.textContent('#toast').catch(() => '');
 
     // Sign up the short way.
-    await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Sara');
-    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
+    await p.goto('https://shred.local/'); await p.waitForTimeout(400);
+    // Short sign-up (2026-12-12): focus, goal, about, body, training, plan; the name is on the plan screen.
+    for (const s of ['#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#aboutNext', '#obBodySkip', '#obTrainNext']) { await p.click(s); await p.waitForTimeout(150); }
+    await p.fill('#welcomeName', 'Sara'); await p.click('#obDone'); await p.waitForTimeout(150);
     check('signed up and on the app', (await read()).profile?.name === 'Sara');
 
     // 1. Chat memory: said 3 days ago → "How's the hip today?"; "Worse" (no major signs) → rehab plan, not a doctor.
@@ -44,22 +46,25 @@ const DAY = 864e5;
     check('next day: the rough-day follow-up shows', /Feeling better today/.test(await card()), await card());
 
     // 3. A major-injury sign said in chat → a doctor is named.
-    await setS(`S.memory.done = Object.fromEntries(Object.keys(S.memory.done).concat(['x']).map(k => [k, 1])); S.checkinLog = []; S.care.slot = null; S.care.heard.push({ id: 'pain-knee-2', kind: 'pain', key: 'knee', major: true, at: Date.now() - ${DAY}, nextAt: Date.now() - 3600e3, asks: 0 });`);
+    await setS(`S.memory.done = Object.fromEntries(Object.keys(S.memory.done).concat(['x']).map(k => [k, 1])); S.checkinLog = []; S.readiness = (S.readiness || []).filter(r => !r.level); S.care.slot = null; S.care.heard.push({ id: 'pain-knee-2', kind: 'pain', key: 'knee', major: true, at: Date.now() - ${DAY}, nextAt: Date.now() - 3600e3, asks: 0 });`);
     await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
     check('major sign (a pop, swelling…): the check-in names a doctor', /How's the knee today/.test(await card()) && /see a doctor/.test(await card()), await card());
     await tap('#memCard [data-mem="heard:pain-knee-2:same"]');
     check('major sign, not better → "get your knee checked by a doctor"', /checked by a doctor/.test(await toastText()), await toastText());
 
     // 4. Chat: what they type is remembered.
+    // 2026-12-12: Home is taller now (the #laterQ card), so tapping the check-in scrolls down and the chat button slides away; scroll back up as a user would.
+    await p.evaluate(() => { scrollTo(0, 400); scrollTo(0, 0); }); await p.waitForTimeout(200);
     await p.click('#chatFab'); await p.waitForTimeout(300);
     await p.fill('#chatText', 'I have a match on Saturday'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
     check('chat: "match on Saturday" is remembered for a follow-up', (await read()).care.heard.some(h => h.kind === 'event' && h.what === 'match'));
     await p.goto('https://shred.local/'); await p.waitForTimeout(500);
 
-    // 5. Labs take the daily slot (no second card), then pause stops check-ins for a week.
-    await setS(`S.care.slot = null; S.care.heard = []; S.longevity = { lastReportAt: Date.now() - 40 * ${DAY} };`);
+    // 5. A check-in takes the daily slot, then pause stops check-ins for a week. (Blood work no longer has a monthly
+    //    check-in here: js/bloodsplan.js sends one weekly reminder instead.)
+    await setS(`S.care.slot = null; S.care.heard = []; S.longevity = { lastReportAt: Date.now() - 40 * ${DAY} }; S.mind = [{ at: Date.now() - 3 * ${DAY}, answer: 'low' }];`);
     await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
-    check('labs: "New blood work yet?" in the daily slot; the old card stays hidden', /New blood work yet/.test(await card()) && await p.$eval('#bloodDue', e => e.hidden), await card());
+    check('a check-in in the daily slot; no monthly blood prompt; the old card stays hidden', /How are you today/.test(await card()) && !/New blood work yet/.test(await card()) && await p.$eval('#bloodDue', e => e.hidden), await card());
     await tap('#memCard [data-mem="pause"]');
     check('pause: card gone, paused for 7 days', !(await p.isVisible('#memCard')) && (await read()).care.pausedUntil > Date.now() + 6 * DAY);
 

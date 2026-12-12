@@ -14,7 +14,9 @@ const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
 let fails = 0, count = 0;
 const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
-const PHONES = ['iPhone SE', 'iPhone 13', 'Pixel 7'];
+const PHONES = ['iPhone SE', 'iPhone 13', 'Pixel 7', '320 wide phone'];
+// The narrowest phone still in use (320 CSS px, e.g. iPhone SE first generation); added in the clean-and-easy pass (2026-12-11).
+const CUSTOM = { '320 wide phone': { ...devices['iPhone SE'], viewport: { width: 320, height: 568 }, screen: { width: 320, height: 568 } } };
 const dayStr = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const FLAGS = { cycleTracking: true, phaseEducation: true, patternInsights: true, symptomForecast: true, quickSuggestions: true, sensorPrompts: true, temperatureResearch: true, lhTests: true, comfortSuggestions: true, midlifeMode: true, companion: true, temperatureEstimate: true, pregnancyMode: true };
 
@@ -53,7 +55,7 @@ function measure() {
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
   const isFirefox = b.browserType().name() === 'firefox';
   for (const phone of PHONES) {
-    const d = { ...devices[phone] }; delete d.defaultBrowserType; if (isFirefox) delete d.isMobile; // Firefox has no mobile mode
+    const d = { ...(CUSTOM[phone] || devices[phone]) }; delete d.defaultBrowserType; if (isFirefox) delete d.isMobile; // Firefox has no mobile mode
     const c = await b.newContext({ ...d, serviceWorkers: 'block' });
     await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } })); // no network in tests

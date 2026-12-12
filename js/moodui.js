@@ -1,0 +1,124 @@
+// Mood check-in on screen: the card on Mind (faces, energy, a one-line note), the 7/30-day chart, the patterns card
+// (14+ days) and Muhammad's care card after three lowest days in a row; on Home, the evening prompt or the care card.
+// Logic in js/mood.js. Crisis numbers come from js/safety.js, never typed here.
+import * as MD from './mood.js';
+import { crisisLine, NUMBERS } from './safety.js';
+import * as BC from './brain-checkin.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let ctx; // { S, persist, toast }
+let range = 7;
+
+export function initMood(c) {
+  ctx = c;
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-mood]'); if (!b) return;
+    const [act, arg] = b.dataset.mood.split(':'), S = ctx.S, now = Date.now();
+    if (act === 'set') {
+      const first = !MD.todayEntry(S.moodLog, now);
+      S.moodLog = MD.logMood(S.moodLog, { mood: +arg }, now);
+      ctx.persist(); ctx.toast(first ? 'Saved for today. You can change it until midnight.' : 'Updated.');
+    } else if (act === 'energy') {
+      const cur = MD.todayEntry(S.moodLog, now); if (!cur) return;
+      S.moodLog = MD.logMood(S.moodLog, { energy: cur.energy === +arg ? null : +arg }, now); ctx.persist();
+    } else if (act === 'note') {
+      const inp = b.closest('.mood-card')?.querySelector('.mood-note'); if (!inp || !MD.todayEntry(S.moodLog, now)) return;
+      S.moodLog = MD.logMood(S.moodLog, { note: inp.value }, now); ctx.persist(); ctx.toast(inp.value.trim() ? 'Note saved. It stays on this phone.' : 'Note removed.');
+    } else if (act === 'x') {
+      const [k, v] = arg.split('='), day = MD.todayEntry(S.moodLog, now)?.day; if (!day) return;
+      S.moodLog = BC.setExtra(S.moodLog, day, k, v); ctx.persist(); ctx.onExtras?.();
+    } else if (act === 'range') {
+      range = +arg === 30 ? 30 : 7;
+    } else if (act === 'qk') {
+      $('#chatFab')?.click();
+    } else if (act === 'help') {
+      window.open(`https://${NUMBERS.helplines}`, '_blank', 'noopener');
+    } else if (act === 'close') {
+      MD.closeCare(S, now); ctx.persist();
+    } else if (act === 'open') {
+      ctx.go?.('brain');
+    }
+    renderMood(); renderMoodHome();
+  });
+}
+
+const faces = (cur, where) => `<div class="mood-faces" role="group" aria-label="How is your mood today?">${MD.MOODS.map(m =>
+  `<button type="button" class="mood-face${cur?.mood === m.v ? ' on' : ''}" data-mood="set:${m.v}" aria-pressed="${cur?.mood === m.v}" id="${where}Face${m.v}"><span aria-hidden="true">${m.face}</span><span>${esc(m.word)}</span></button>`).join('')}</div>`;
+
+/* One matching next step after a mood tap (QK, 2026-12-12; ux-benchmark mental health 3.4 #1). An exercise, easy to
+   ignore, never advice about a condition. Muhammad's care card keeps priority: when it shows, this does not. */
+export const NEXT_STEP = Object.freeze({
+  low: { line: 'A few minutes of slow breathing is here if you want it.', cta: 'Calm now', attr: 'data-go="calm-now"' },
+  mid: { line: 'One minute of grounding is here if you want it.', cta: 'Start grounding', attr: 'data-brain="ground"' },
+  high: { line: 'A good day is worth noting: three good things.', cta: 'Three good things', attr: 'data-brain="gratitude"' },
+});
+export const nextStepFor = mood => NEXT_STEP[mood <= 2 ? 'low' : mood === 3 ? 'mid' : 'high'];
+function nextStepHTML(mood) {
+  const n = nextStepFor(mood);
+  return `<div class="mood-next" id="moodNext"><span class="small">${esc(n.line)}</span><button type="button" class="ghost" id="moodNextBtn" ${n.attr}>${esc(n.cta)}</button></div>`;
+}
+
+/** Muhammad's card after three lowest days in a row. */
+function careCard(st) {
+  const linked = !!ctx.S.cloud?.coach;
+  return `<div class="card stack mood-care" id="moodCare" role="region" aria-label="A message from Muhammad">
+    <span class="eyebrow">Muhammad</span>
+    <b>The last ${st.days} days have felt really low</b>
+    <p class="small" style="margin:0">Thank you for being honest about it. You don't have to carry this on your own. Talking to someone you trust today, a friend, family or a doctor, is a good next step. QK is here too.</p>
+    <p class="small" style="margin:0"><b>If you ever feel unsafe, call now:</b> ${esc(crisisLine('en'))}.</p>
+    ${linked ? '<p class="muted small" style="margin:0">QK can see that your mood has been low for a few days in a row. He never sees your notes.</p>' : ''}
+    <div class="btn-row"><button type="button" class="cta" data-mood="qk">Message QK</button><button type="button" class="ghost" data-mood="help">Find a helpline</button><button type="button" class="linkbtn" data-mood="close">Thanks</button></div>
+  </div>`;
+}
+
+function chart(log, days, now) {
+  const s = MD.series(log, days, now), W = 320, H = 110, pad = 6, bw = (W - pad * 2) / days, y = v => H - 14 - (v - 1) * (H - 30) / 4;
+  const bars = s.map((d, i) => {
+    const x = pad + i * bw + bw * 0.15, w = Math.max(2, bw * 0.7);
+    return d.mood ? `<rect x="${x.toFixed(1)}" y="${y(d.mood).toFixed(1)}" width="${w.toFixed(1)}" height="${(H - 14 - y(d.mood) + 4).toFixed(1)}" rx="2" class="mb m${d.mood}"><title>${d.day}: ${MD.MOODS[d.mood - 1].word}</title></rect>`
+      : `<circle cx="${(x + w / 2).toFixed(1)}" cy="${H - 12}" r="1.5" class="mb-none"/>`;
+  }).join('');
+  const lab = days === 7 ? s.map((d, i) => `<text x="${(pad + i * bw + bw / 2).toFixed(1)}" y="${H}" class="mb-lab">${new Date(d.day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'narrow' })}</text>`).join('') : '';
+  const a = MD.seriesAverage(s);
+  return { svg: `<svg viewBox="0 0 ${W} ${H + 2}" class="mood-chart" role="img" aria-label="Mood over the last ${days} days: ${a.n} days logged${a.avg != null ? `, average ${a.avg} out of 5` : ''}">${bars}${lab}</svg>`, a };
+}
+
+export function renderMood() {
+  const el = $('#moodMind'); if (!el || !ctx) return;
+  const S = ctx.S, now = Date.now(), cur = MD.todayEntry(S.moodLog, now), st = MD.careDue(S, now), pt = MD.patterns(S, now);
+  const logged = (S.moodLog || []).length, c = chart(S.moodLog, range, now);
+  el.innerHTML = `${st ? careCard(st) : ''}
+    <div class="card stack mood-card" id="moodCard">
+      <div class="card-head"><b>Today's mood</b><span class="muted small">${cur ? 'Saved · change it until midnight' : 'One tap, once a day'}</span></div>
+      ${faces(cur, 'mind')}
+      ${cur ? `<div class="mood-energy" role="group" aria-label="Energy (optional)"><span class="muted small">Energy</span>${MD.ENERGY.map(x => `<button type="button" class="mood-chip${cur.energy === x.v ? ' on' : ''}" data-mood="energy:${x.v}" aria-pressed="${cur.energy === x.v}">${esc(x.word)}</button>`).join('')}</div>
+      <div class="mood-note-row"><input type="text" class="mood-note" id="moodNote" maxlength="${MD.MOOD.noteMax}" placeholder="One line about today (optional)" aria-label="Note about today (optional)" value="${esc(cur.note || '')}"><button type="button" class="ghost" data-mood="note">Save</button></div>
+      <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}` : ''}
+      ${cur && !st ? nextStepHTML(cur.mood) : ''}
+    </div>
+    <div class="card stack" id="moodChartCard">
+      <div class="card-head"><b>Your mood</b><div class="seg" role="group" aria-label="Chart range"><button type="button" class="${range === 7 ? 'on' : ''}" data-mood="range:7" aria-pressed="${range === 7}">7 days</button><button type="button" class="${range === 30 ? 'on' : ''}" data-mood="range:30" aria-pressed="${range === 30}">30 days</button></div></div>
+      ${c.svg}
+      <p class="small muted" style="margin:0" id="moodAvg">${c.a.n ? `${c.a.n} of ${range} days logged · average ${c.a.avg} out of 5` : `Nothing logged in the last ${range} days yet.`}</p>
+      ${!pt ? `<p class="muted small" style="margin:0">Patterns show here after ${MD.MOOD.patternDays} days of check-ins (${logged} so far).</p>` : ''}
+    </div>
+    ${pt ? `<div class="card stack" id="moodPatterns">
+      <div class="card-head"><b>Patterns</b><span class="muted small">from ${pt.days} days you logged</span></div>
+      ${pt.items.length ? pt.items.map(i => `<p class="small" style="margin:0" data-pattern="${i.id}">${esc(i.line)}</p>`).join('') : '<p class="small muted" style="margin:0">Not enough days on each side to compare yet. Keep logging training and your morning sleep.</p>'}
+      <p class="muted small" style="margin:0">These are patterns in your own log, not causes. Lots of things affect mood, and they can change as you log more.</p>
+    </div>` : ''}`;
+}
+
+/** Home: Muhammad's care card when due; otherwise, in the evening, the one-tap check-in if today isn't logged. */
+export function renderMoodHome() {
+  const el = $('#moodHome'); if (!el || !ctx) return;
+  const S = ctx.S, now = Date.now(), st = MD.careDue(S, now);
+  if (st) { el.hidden = false; el.innerHTML = careCard(st).replace('id="moodCare"', 'id="moodCareHome"'); return; }
+  const cur = MD.todayEntry(S.moodLog, now), justSet = cur && now - (cur.edited || cur.at) < 10 * 60e3 && el.dataset.shown === MD.dayKey(now);
+  if (!MD.eveningDue(S, now) && !justSet) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false; el.dataset.shown = MD.dayKey(now);
+  el.innerHTML = cur
+    ? `<div class="card stack mood-card"><span class="eyebrow">Mood</span><b>Saved: ${esc(MD.MOODS[cur.mood - 1].word)}</b><span class="muted small">Add energy or a note, and see your week, on Mind.</span><button type="button" class="ghost" data-mood="open">Open Mind</button></div>`
+    : `<div class="card stack mood-card"><span class="eyebrow">Evening check-in</span><b>How was your mood today?</b>${faces(null, 'home')}</div>`;
+}

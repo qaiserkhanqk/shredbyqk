@@ -55,7 +55,9 @@ check('visibility: front view needs both knees, side view the clearer side', joi
 {
   const ex = exFor('squat'), rule = [...ex.bottom].find(r => r.id === 'sq_valgus');
   check('knee cave: marked as a screening check (front-view angles are not valid measurements)', rule?.screen === true);
-  check('knee cave: judged against their own standing knee gap', rule.test({ kneeGap: 60, ankleGap: 100 }, { base: { kneeGap: 85, ankleGap: 100 } }) === true && rule.test({ kneeGap: 60, ankleGap: 100 }, { base: { kneeGap: 70, ankleGap: 100 } }) === false);
+  // 2026-12-10 (motion training): the line is 0.9 of ankle width, lowered only for someone who stands with the knees
+  // closer than the usual 0.75 (js/exercises.js VALGUS_RATIO, STAND_KNEE_RATIO). Was 0.8 lowered by everyone's stance.
+  check('knee cave: judged against their own standing knee gap', rule.test({ kneeGap: 86, ankleGap: 100 }, { base: { kneeGap: 85, ankleGap: 100 } }) === true && rule.test({ kneeGap: 86, ankleGap: 100 }, { base: { kneeGap: 60, ankleGap: 100 } }) === false);
 }
 
 // Partial reps: a whole set of half reps is caught against their usual range.

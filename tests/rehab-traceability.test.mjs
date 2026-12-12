@@ -9,7 +9,7 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
 
 const doc = readFileSync(join(ROOT, 'docs/rehab-design-history.md'), 'utf8');
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts;
-const chains = [pkg.test, pkg['test:e2e'], pkg['test:db']].join(' ');
+const chains = [pkg.test, pkg['test:unit'], pkg['test:e2e'], pkg['test:db']].join(' ');
 const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const code = [...walk(join(ROOT, 'js')).filter(f => f.endsWith('.js')), join(ROOT, 'supabase/schema.sql'), join(ROOT, 'index.html')].map(f => readFileSync(f, 'utf8')).join('\n');
 const cells = line => line.split('|').slice(1, -1).map(c => c.trim());

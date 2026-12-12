@@ -59,7 +59,28 @@ export function rehabHTML(c) {
     ${m ? `<table class="rp"><tr><th>Measurement</th><th>First → latest</th><th>How</th></tr>${m}</table>` : '<p class="muted small" style="margin:0">No measurements yet.</p>'}
     ${pauses.length ? `<p class="small" style="margin:0"><b>Warning signs</b><br>${pauses.map(n => `${day(n.at)}: ${esc(n.text)}`).join('<br>')}</p>` : ''}
     ${(r.clinicians || []).length ? `<p class="muted small" style="margin:0">Clinician mode used by: ${r.clinicians.map(x => esc(clinicianWords(x))).join('; ')}</p>` : ''}
+    ${selfLogHTML(r.selfLog)}
     <details><summary class="small">Programme log (${(r.log || []).length})</summary><div class="small">${[...(r.log || [])].reverse().slice(0, 30).map(n => `<div>${day(n.at)} · ${esc(n.text)}</div>`).join('')}</div></details>
     <div class="btn-row"><button class="ghost" type="button" data-rhexport="csv">Export (CSV)</button><button class="ghost" type="button" data-rhexport="json">Export everything (JSON)</button></div>
     <p class="muted small" style="margin:0">Read-only. To change the programme, use clinician mode on the client's phone, so every change is logged under your name.</p></div>`;
+}
+
+/** "Ask my physio to review me" (js/joints.js), from the client's profile row. '' when none. */
+export function reviewHTML(c, profile) {
+  const r = profile?.review_request; if (!r || !r.at) return '';
+  return `<div class="cd-food cd-review"><span class="eyebrow">Review asked for · ${day(Date.parse(r.at))}</span>
+    <p class="small" style="margin:0">${r.reason ? esc(String(r.reason).slice(0, 300)) : 'No reason given.'}</p>
+    <p class="muted small" style="margin:0">The client was told this is not urgent care.</p></div>`;
+}
+
+/** The client's symptom diary and joint map inside a shared record (js/joints.js selfLogSummary). */
+export function selfLogHTML(s) {
+  if (!s) return '';
+  const last = (s.diary || []).slice(-7), joints = (s.joints || []).slice(-12);
+  return `<details><summary class="small">Symptom diary and joint map (${(s.diary || []).length} days, ${(s.flares || []).length} flares)</summary><div class="small">
+    ${last.map(e => `<div>${esc(e.date)} · pain ${e.pain ?? '–'} · stiffness ${e.stiffMin ?? '–'} min · tiredness ${e.fatigue ?? '–'} · swelling ${e.swelling == null ? '–' : e.swelling ? 'yes' : 'no'} · sleep ${e.sleep ?? '–'} · stress ${e.stress ?? '–'}</div>`).join('')}
+    ${(s.flares || []).map(f => `<div>Flare: ${esc(f.start)} to ${esc(f.end || 'ongoing')}</div>`).join('')}
+    ${joints.map(j => `<div>${esc(j.date)} · ${esc(j.label)}: ${esc((j.marks || []).join(', '))}</div>`).join('')}
+    ${(s.buildUp || []).length ? `<div><b>Before past flares (patterns in the client's own logs):</b> ${s.buildUp.map(esc).join(' ')}</div>` : ''}
+    <div class="muted">Self-reported. No disease-activity score is worked out.</div></div></details>`;
 }

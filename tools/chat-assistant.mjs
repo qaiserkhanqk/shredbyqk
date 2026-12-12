@@ -12,10 +12,11 @@
 // AI key: GEMINI_API_KEY (default, model CHAT_MODEL or gemini-3.1-flash-lite, falling back to gemini-3.8-flash when busy), OPENAI_API_KEY or ANTHROPIC_API_KEY.
 // CHAT_AI=mock gives canned replies with no AI (for testing).
 import { familiar } from '../js/assist-i18n.js';
-import { needsQK, handoverText, profileBrief, buildPrompt, readAnswer, shouldAnswer, DEFAULT_NAME, langOf, translatePrompt, isKnowledge, withSources, factsFor, asksWhy } from '../js/chatbot.js';
+import { handoverText, handoverBody, profileBrief, buildPrompt, readAnswer, shouldAnswer, DEFAULT_NAME, langOf, translatePrompt, isKnowledge, withSources, factsFor, asksWhy, preRoute, appFactsFor } from '../js/chatbot.js';
 import crypto from 'node:crypto';
 import { byId as programById } from '../js/programs.js';
 import { guardReword, REWORD_SYSTEM } from '../js/summary-reword.js';
+import { isAdult } from '../js/aigate.js';
 
 const E = process.env;
 
@@ -53,6 +54,9 @@ const FALLBACK = E.CHAT_FALLBACK_MODEL ?? (PROVIDER === 'gemini' || /googleapis/
 // Live research lookup for knowledge questions (supplements, trends, "what does the research say"): Gemini's Google
 // Search grounding or Claude's web search. CHAT_SEARCH=off turns it off (answers then come from the model's own
 // knowledge and say so). OpenAI's chat endpoint has no search here, so it also answers without.
+// Google's Gemini API terms bar users under 18 (owner decision, 9 Dec 2026): with Gemini, a client whose profile age is
+// under 18 or missing is never sent to the model; QK answers them himself.
+export const usesGemini = () => PROVIDER === 'gemini' || /googleapis/.test(E.OPENAI_BASE_URL || '');
 export const canSearch = () => E.CHAT_SEARCH !== 'off' && (PROVIDER === 'gemini' || PROVIDER === 'anthropic' || PROVIDER === 'mock');
 const SEARCH_TIMEOUT = +E.CHAT_SEARCH_TIMEOUT_MS || 40e3, SEARCH_MAX = +E.CHAT_SEARCH_MAX || 3;
 /** Ask the model; when it's busy (429/5xx), wait a moment and try again, then try the lighter fallback model.
@@ -209,7 +213,7 @@ const busy = new Set(); // one answer per client at a time (a client often sends
  * Answer what the client is waiting for, if Muhammad should. Returns { posted, kind: 'reply'|'handover'|null, why }.
  * deps lets the tests swap the database and the model.
  */
-export async function answer(clientId, { db = supabase(), ai = think, now = Date.now(), searchOn = canSearch() } = {}) {
+export async function answer(clientId, { db = supabase(), ai = think, now = Date.now(), searchOn = canSearch(), gemini = usesGemini() } = {}) {
   if (!/^[\w-]{1,64}$/.test(String(clientId))) return { posted: false, why: 'bad id' }; // goes into a query: letters, digits, - and _ only
   if (busy.has(clientId)) return { posted: false, why: 'already answering' };
   busy.add(clientId);
@@ -221,15 +225,21 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
     const go = shouldAnswer(history, { now, on: cfg.on !== false, paused: await db.paused(clientId) });
     if (!go.answer) return { posted: false, why: go.why };
     const text = go.pending.map(m => m.body).join('\n');
-    // 1. The rules first: some messages are QK's alone, whatever the model would say.
-    let reason = needsQK(text), reply = null;
-    // 2. Otherwise ask the model, which can also hand over.
-    if (!reason) {
+    // 1. The rules first: some messages are QK's alone, whatever the model would say; some get a fixed safety answer
+    //    (steroids, iron, megadoses, "do I have PCOS?", under-18 cutting…) that QK may also see (js/muhammad-safety.js).
+    const pre = preRoute(text, { age: profile.age, coachName });
+    let reason = pre.reason || null, reply = pre.reply || null;
+    const flagWhy = pre.reply ? pre.flag : null;
+    // Under 18 or age unknown, on Gemini: no model at all (not even to translate the handover).
+    const noAI = gemini && !isAdult({ age: profile.age }, now);
+    if (!reason && !reply && noAI) reason = 'Under 18 or age not set: QK replies himself';
+    // 2. Otherwise ask the model, which can also hand over. It gets the parts of the app this message is about.
+    if (!reason && !reply) {
       const examples = await db.examples(coach.id).catch(() => []);
       // A knowledge question (supplements, trends, research) gets the evidence rules, and a live search when the AI can.
       // "Why?" questions about the app's own rules get those rules and their sources as grounding (js/knowledge.js).
       const facts = factsFor(text), research = isKnowledge(text) || (asksWhy(text) && !!facts), search = research && searchOn;
-      const prompt = buildPrompt({ assistantName: name, coachName, style: cfg.style, examples, brief: profileBrief(profile, { programName: id => programById(id)?.name }), history, research, search, facts, familiar: familiar({ age: profile?.age, sex: profile?.sex }) });
+      const prompt = buildPrompt({ assistantName: name, coachName, style: cfg.style, examples, brief: profileBrief(profile, { programName: id => programById(id)?.name }), history, research, search, facts, familiar: familiar({ age: profile?.age, sex: profile?.sex }), appKnowledge: appFactsFor(text), minor: !isAdult({ age: profile.age }, now) });
       const out = await ai(prompt, { search }), a = readAnswer(typeof out === 'string' ? out : out?.text, { research });
       if (!a) return { posted: false, why: 'no usable answer' };
       if (a.handover) reason = a.reason || 'Asked for QK'; else reply = withSources(a.reply, typeof out === 'string' ? [] : out?.sources);
@@ -239,14 +249,15 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
     if (!lastNow || lastNow.sender !== 'client' || lastNow.id !== go.pending[go.pending.length - 1].id) return { posted: false, why: 'conversation moved on' };
     if (reason) {
       await db.flag(go.pending.map(m => m.id), reason);
-      let body = handoverText(text, reason, coachName);
+      let body = handoverBody(text, reason, coachName);
       // A language we have no fixed words for (Pashto, Hindi, Punjabi…): the model translates; English if it can't.
-      if (langOf(text) === 'other') body = readAnswer(await ai(translatePrompt(body, text)).catch(() => null))?.reply || body;
+      if (langOf(text) === 'other' && !noAI) body = readAnswer(await ai(translatePrompt(body, text)).catch(() => null))?.reply || body;
       await db.post({ client_id: clientId, coach_id: coach.id, sender: 'assistant', body });
       return { posted: true, kind: 'handover', why: reason };
     }
+    if (flagWhy) await db.flag(go.pending.map(m => m.id), flagWhy); // a fixed safety answer QK should also see
     await db.post({ client_id: clientId, coach_id: coach.id, sender: 'assistant', body: reply });
-    return { posted: true, kind: 'reply' };
+    return { posted: true, kind: pre.reply ? 'safety' : 'reply' };
   } finally { busy.delete(clientId); }
 }
 

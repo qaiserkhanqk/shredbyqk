@@ -22,6 +22,13 @@ export function nextStep(s) {
     kind: 'rehab-morning', eyebrow: 'Rehab · quick check', title: `How does your ${s.rehab.name.toLowerCase()} feel this morning?`,
     sub: 'Ten seconds. It tells QK whether yesterday\'s load was right.', cta: 'Check in',
   };
+  // A safety hold (illness, urgent bloods) beats everything, including a half-finished workout: no "Continue" or
+  // "Train anyway" today. Rehab mobility stays available (ChatGPT review 02B, 2026-12-12).
+  if (s.hold) return {
+    kind: 'hold', eyebrow: 'Recovery day', title: 'Rest today',
+    sub: s.inProgress ? `${s.hold} Today's workout is paused. A walk or gentle mobility is plenty.` : `${s.hold} A walk or gentle mobility is plenty.`,
+    cta: 'Calm now', secondary: s.inProgress ? 'End workout' : null,
+  };
   // A workout started today and not finished: pick it up (Everfit's Continue / Cancel).
   if (s.inProgress) return {
     kind: 'continue', eyebrow: 'Workout in progress', title: s.workout?.name || 'Today\'s workout',

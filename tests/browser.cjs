@@ -36,24 +36,23 @@ async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
   }
 }
 
-/** Merge 2026-11-27: the app's first launch is now a multi-step sign-up (name, an optional "about you" step, a focus
- *  question...), returning users skip it, and there is no Body tab. This gets past the sign-up if it is showing (name
- *  "Test", the optional step skipped, "calm" as the focus, which finishes the sign-up at once) and opens the cycle
- *  screen: the Cycle tab when shown, otherwise Today > Body > Cycle. */
+/** Gets past the sign-up if it is showing and leaves the app on its first screen. Returning users skip it.
+ *  Short sign-up (QK, 2026-12-12): the focus question is the first screen; "calm" (mind) goes focus → about you →
+ *  body (skipped) → plan, where the optional name is filled ("Test") before Start. No food, mind, posture, activity
+ *  or bloods step any more: those are asked later by the Home card #laterQ. */
 async function finishSignUp(p, { tap = 'click' } = {}) {
   // Right after goto the app may not have shown the sign-up yet; checking too early skipped it and left it covering the page.
   await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(400);
   if (!(await p.isVisible('#welcome').catch(() => false))) return;
+  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip', '#obTrainNext']) {
+    if (await p.isVisible(sel).catch(() => false)) { await p[tap](sel); await p.waitForTimeout(120); }
+  }
   if (await p.isVisible('#welcomeName').catch(() => false)) await p.fill('#welcomeName', 'Test');
-  await p[tap]('#welcomeBtn');
-  // 2026-11-28 journey: focus → about you → body (skipped) → activity → plan.
-  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obDone'])
-    if (await p.isVisible(sel).catch(() => false)) await p[tap](sel);
+  if (await p.isVisible('#obDone').catch(() => false)) await p[tap]('#obDone');
   await p.waitForTimeout(200);
 }
 async function openCycle(p, { tap = 'click' } = {}) {
   await finishSignUp(p, { tap });
-  if (await p.isVisible('.tabs [data-tab=cycle]').catch(() => false)) await p[tap]('.tabs [data-tab=cycle]');
-  else { await p[tap]('.tabs [data-tab=longevity]'); await p[tap]('#lgCycle'); } // the cycle lives in Longevity (no All tools page since 2026-12-04)
+  await p[tap]('.tabs [data-tab=cycle]'); // its own tab for women who track periods (QK, 2026-12-06)
 }
 module.exports = { launch, chosen, NAMES, finishSignUp, openCycle };

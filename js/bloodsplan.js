@@ -1,0 +1,376 @@
+// Bloods plan: blood results DRIVE the plan, the same loop as the weak links (js/weaklinks.js):
+//  1. band()      each rule marker's latest result → optimal / borderline / out / urgent, against the LAB'S OWN range
+//                 when the report printed one (js/bloods-rules.js has the defaults and their sources).
+//  2. update()    after every upload: new changes go in (food, training, recovery, nudge), changes for a marker back in
+//                 its optimal band come out, doctor-only and urgent results change nothing but say "see your doctor".
+//                 One card per upload lists it all, each change with a "Why" line and Undo.
+//  3. effects     foodBias() / rankOptions() feed the existing diet plan (js/food.js personalPlan); forSession() puts
+//                 the training changes into the coming sessions (lighter day, easy cardio) within the weak-link
+//                 safeguards (equipment, sore areas, rehab pause; js/weaklinks.js usable/daysFor); adjust() and
+//                 holdActive() stop any intensity increase for a week after an urgent result.
+//  4. retest      a retest date per marker (8–12 weeks); the next upload compares and removes what is back in range.
+//  5. coach       forSync() for the dashboard; applyCoachEdits() takes the coach's removals and edits.
+//  6. nudge       bloods stay optional: nudgeDue() gives at most one gentle reminder a week (no cap); snooze and stop are respected.
+// Wording: patterns, never causes; never a diagnosis or a treatment; supplements are "talk to your doctor".
+// Pure (no DOM); tests/bloodsplan.test.mjs.
+import * as B from './bloods.js';
+import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits } from './bloods-rules.js';
+import * as BT from './bloods-tests.js';
+import { daysFor, usable, NOTE_PREFIX } from './weaklinks.js';
+
+const DAY = 864e5, WEEK = 7 * DAY;
+export const CARD_MAX = 10;
+
+export function blank() { return { changes: {}, markers: {}, undone: {}, cards: [], holdUntil: 0, coachAt: 0, ask: {} }; }
+export function ensure(S) {
+  const w = (S.bloodPlan ||= blank());
+  for (const [k, v] of Object.entries(blank())) if (w[k] == null) w[k] = v;
+  return w;
+}
+const logOf = S => S?.longevity?.bloods || [];
+const sexOf = S => S?.profile?.sex || (S?.profile?.gender === 'man' ? 'male' : S?.profile?.gender === 'woman' ? 'female' : null);
+
+/* ---------- 1. Bands ---------- */
+const pickSex = (v, sex, id) => (v == null ? null : Array.isArray(v) ? v : v[id] ?? v[sex === 'female' ? 'female' : 'male'] ?? null);
+/** The range the band is read against: the lab's own when printed, else the rule's default, else bloods.js typical. */
+export function rangeOf(rule, entry, sex) {
+  if (entry.lo != null || entry.hi != null) return { lo: entry.lo ?? null, hi: entry.hi ?? null, source: 'lab' };
+  const r = pickSex(rule.range, sex, entry.id);
+  if (r) return { lo: r[0], hi: r[1], source: 'typical' };
+  const t = B.rangeFor(entry, sex); return { lo: t.lo, hi: t.hi, source: t.source === 'none' ? 'none' : 'typical' };
+}
+/**
+ * Where one result sits for this rule. @returns { band: 'optimal'|'borderline'|'out'|'urgent', side: 'low'|'high'|null, range }
+ */
+const band_ = (...a) => band(...a);
+export function band(rule, entry, sex) {
+  const v = entry.si, range = rangeOf(rule, entry, sex), a = B.assess(entry, sex);
+  const u = rule.urgent || {};
+  if (a.level === 'urgent' || a.level === 'review' || (u.below != null && v < u.below) || (u.above != null && v > u.above)
+    || (rule.urgentTimesHigh && range.hi != null && v > rule.urgentTimesHigh * range.hi))
+    return { band: 'urgent', side: range.lo != null && v < range.lo ? 'low' : range.hi != null && v > range.hi ? 'high' : (u.below != null && v < u.below ? 'low' : 'high'), range };
+  if (range.lo != null && v < range.lo) return { band: 'out', side: 'low', range };
+  if (range.hi != null && v > range.hi) return { band: 'out', side: 'high', range };
+  let o = pickSex(rule.optimal, sex, entry.id);
+  if (rule.optimalPad && range.lo != null) o = [range.lo + rule.optimalPad, null];
+  if (o && o[0] != null && v < o[0]) return { band: 'borderline', side: 'low', range };
+  if (o && o[1] != null && v > o[1]) return { band: 'borderline', side: 'high', range };
+  return { band: 'optimal', side: null, range };
+}
+/** The rule's latest result (of any of its markers), and the one before it. */
+export function latestFor(rule, log) {
+  const xs = (log || []).filter(e => rule.markers.includes(e.id)).sort((a, b) => a.at - b.at);
+  const last = xs[xs.length - 1] || null, prev = last ? [...xs].reverse().find(e => e.id === last.id && B.dayKey(e.at) < B.dayKey(last.at)) || null : null;
+  return { last, prev };
+}
+/** What to do for one band: { kind: 'plan'|'doctor'|'urgent'|'clear'|'none', actions } */
+export function actionsFor(rule, b, sex) {
+  if (rule.men && sex !== 'male') return { kind: 'none', actions: [] };
+  if (b.band === 'urgent') return { kind: 'urgent', actions: [] };
+  if (b.band === 'optimal') return { kind: 'clear', actions: [] };
+  const acts = rule[b.side]?.[b.band] || [];
+  if ((rule.doctorOnly || []).includes(b.side) || !acts.length) return { kind: b.band === 'out' ? 'doctor' : 'none', actions: [] };
+  return { kind: 'plan', actions: acts };
+}
+
+/* ---------- Wording ---------- */
+const MONTH = t => new Date(t).toLocaleDateString('en-GB', { month: 'long' });
+const fmt = (e, si) => B.show(B.marker(e.id), e.unit, si);
+export function rangeText(e, r) {
+  if (r.source === 'none' || (r.lo == null && r.hi == null)) return 'no range saved';
+  const name = r.source === 'lab' ? 'lab range' : 'typical range';
+  if (r.lo != null && r.hi != null) return `${name} ${fmt(e, r.lo)}–${fmt(e, r.hi)}`;
+  return r.lo != null ? `${name} ${fmt(e, r.lo)} and above` : `${name} up to ${fmt(e, r.hi)}`;
+}
+/** "Ferritin 18 µg/L (lab range 30–400), down from 42 in March". */
+export function whyText(rule, e, r, prev) {
+  const m = B.marker(e.id), name = rule.markers.length > 1 ? m.name : rule.name;
+  const was = prev ? `, ${prev.si > e.si ? 'down' : prev.si < e.si ? 'up' : 'the same as'}${prev.si === e.si ? '' : ' from'} ${fmt(e, prev.si)} in ${MONTH(prev.at)}` : '';
+  return `${name} ${fmt(e, e.si)} ${e.unit} (${rangeText(e, r)})${was}`;
+}
+
+/* ---------- 2. Update after an upload ---------- */
+const keyOf = (rid, aid) => `${rid}:${aid}`;
+/**
+ * Bring the plan up to date with the saved results. Safe to call often: a rule only acts on a result it hasn't seen.
+ * @returns the new card, or null when nothing changed
+ */
+export function update(S, now = Date.now()) {
+  const w = ensure(S), log = logOf(S), sex = sexOf(S);
+  const card = { id: `bp_${now}`, at: now, day: null, added: [], kept: [], removed: [], doctor: [], urgent: [] };
+  for (const rule of RULES) {
+    const { last: e, prev } = latestFor(rule, log); if (!e || !B.marker(e.id)) continue;
+    const seen = w.markers[rule.id]; if (seen && seen.sampleAt >= e.at && seen.si === e.si) continue;
+    const b = band(rule, e, sex), what = actionsFor(rule, b, sex), why = whyText(rule, e, b.range, prev);
+    card.day = Math.max(card.day || 0, e.at);
+    const mine = Object.values(w.changes).filter(c => c.rule === rule.id);
+    const want = what.kind === 'plan' ? what.actions : [], wantKeys = new Set(want.map(a => keyOf(rule.id, a.id)));
+    // Out: everything this rule had that the new band doesn't ask for.
+    const gone = mine.filter(c => !wantKeys.has(c.key));
+    for (const c of gone) delete w.changes[c.key];
+    if (gone.length) card.removed.push({ rule: rule.id, why, back: b.band === 'optimal', keys: gone.map(c => c.key), texts: gone.map(c => c.text) });
+    if (what.kind === 'urgent') { card.urgent.push({ rule: rule.id, why }); w.holdUntil = Math.max(w.holdUntil || 0, now + HOLD_DAYS * DAY); }
+    if (what.kind === 'doctor') card.doctor.push({ rule: rule.id, why });
+    for (const a of want) {
+      const key = keyOf(rule.id, a.id);
+      if (w.changes[key]) { Object.assign(w.changes[key], { why, sampleAt: e.at, band: b.band }); card.kept.push(key); continue; }
+      if (w.undone[key] != null && w.undone[key] >= e.at) continue; // undone for this result: only a newer one brings it back
+      w.changes[key] = { key, rule: rule.id, action: a.id, area: a.area, kind: a.kind || a.id, text: a.text, why, band: b.band, side: b.side,
+        sampleAt: e.at, since: now, ...(a.perWeek ? { perWeek: a.perWeek } : {}), startIndex: 0 };
+      card.added.push(key);
+    }
+    const retestAt = b.band === 'optimal' ? null : Math.max(e.at + (rule.retestWeeks || RETEST_WEEKS) * WEEK, now + 2 * WEEK);
+    w.markers[rule.id] = { band: b.band, side: b.side, sampleAt: e.at, si: e.si, unit: e.unit, id: e.id, retestAt, why };
+  }
+  if (!card.added.length && !card.removed.length && !card.doctor.length && !card.urgent.length) return null;
+  // One card per upload: results saved on the same sample day join the card that is still open.
+  const open = w.cards.find(c => !c.done && c.day && card.day && B.dayKey(c.day) === B.dayKey(card.day));
+  if (open) { for (const k of ['added', 'kept', 'removed', 'doctor', 'urgent']) open[k] = [...(open[k] || []), ...card[k]]; open.at = now; w.cards = w.cards.slice(-CARD_MAX); return open; }
+  w.cards.push(card); w.cards = w.cards.slice(-CARD_MAX);
+  return card;
+}
+/** Undo one change: out of the plan now, and not back for this result (a newer report can bring it back). */
+export function undo(S, key) {
+  const w = ensure(S), c = w.changes[key]; if (!c) return false;
+  delete w.changes[key]; w.undone[key] = c.sampleAt;
+  for (const card of w.cards) if ((card.added || []).includes(key)) (card.undone ||= []).push(key);
+  return true;
+}
+export function closeCard(S, id) { const c = ensure(S).cards.find(x => x.id === id); if (c) c.done = true; return !!c; }
+/** The newest card still to show, or null. */
+export const openCard = w => [...(w?.cards || [])].reverse().find(c => !c.done) || null;
+/** Active changes (coach removals excluded). */
+export const active = w => Object.values(w?.changes || {}).filter(c => !c.coachRemoved);
+export const changeText = c => c.coachNote ? `${c.text}. Your coach: ${c.coachNote}` : c.text;
+
+/* ---------- 3a. Food: preferences for the existing diet plan ---------- */
+/**
+ * @returns { prefer: Set<dietplan food id>, less: Set, dishes: [dish id], avoid: [dish id], tips: [string] }
+ * Dishes are filtered by their diet (js/dietplan.js DIETS); `has` says which dish ids exist in the food list.
+ */
+export function foodBias(S, { diet, has = () => true } = {}) {
+  const d = diet || S?.food?.planAnswers?.diet || S?.profile?.diet || 'all', out = { prefer: new Set(), less: new Set(), dishes: [], avoid: [], tips: [] };
+  for (const c of active(S?.bloodPlan)) {
+    if (c.area !== 'food') continue;
+    const a = RULE[c.rule] && [...(RULE[c.rule][c.side]?.borderline || []), ...(RULE[c.rule][c.side]?.out || [])].find(x => x.id === c.action); if (!a) continue;
+    a.prefer.forEach(x => out.prefer.add(x)); a.less.forEach(x => out.less.add(x));
+    for (const x of a.dishes) if (has(x) && dishFits(x, d)) (a.less.length ? out.avoid : out.dishes).push(x);
+    out.tips.push(...a.tips);
+  }
+  for (const x of out.less) out.prefer.delete(x);
+  out.dishes = [...new Set(out.dishes)]; out.avoid = [...new Set(out.avoid)]; out.tips = [...new Set(out.tips)];
+  return out;
+}
+/** A plan option's score: foods to have more of count +1, foods to have less of −1. */
+export const optionScore = (o, bias) => (o?.items || []).reduce((s, it) => s + (bias.prefer.has(it.id) ? 1 : 0) - (bias.less.has(it.id) ? 1 : 0), 0);
+/** The meal's options with the bloods preferences first (stable: equal scores keep their order). Amounts unchanged. */
+export function rankOptions(options = [], bias) {
+  if (!bias || (!bias.prefer.size && !bias.less.size)) return options;
+  return options.map((o, i) => ({ o, i, s: optionScore(o, bias) })).sort((a, b) => b.s - a.s || a.i - b.i).map(x => x.o);
+}
+/** Whole diet plan: every meal's options re-ranked. Returns the same plan object. */
+export function rankPlan(plan, bias) {
+  for (const m of plan?.meals || []) if (m.options?.length > 1) m.options = rankOptions(m.options, bias);
+  return plan;
+}
+
+/* ---------- 3b. Training: into the coming sessions ---------- */
+const isCardio = (lib, id) => { const x = lib[id]; return !!x && (x.finisher || x.kind === 'run' || x.kind === 'cardio' || /^(cardio|walk$|run|bike)/.test(id)); };
+const isOurs = it => String(it[4] || '').startsWith(NOTE_PREFIX) || /^Rehab/.test(it[4] || '');
+export const CARDIO_NOTE = `${NOTE_PREFIX}easy cardio · from your bloods plan`;
+/**
+ * One session with the bloods training changes in. items: [[id, sets, reps, rest, note?]].
+ * ctx: { have, pain, avoid, impact, rehabPaused, rehabProgramme, dayIndex, planLen, cap }.
+ * @returns { items, lighter: bool, cardio: id|null, notes: [string] }
+ */
+export function forSession(items, state, lib, ctx = {}) {
+  const res = { items: (items || []).map(it => it.slice()), lighter: false, cardio: null, notes: [] };
+  if (!items?.length || ctx.rehabPaused) return res;
+  const ch = active(state).filter(c => c.area === 'training'), n = Math.max(1, ctx.planLen || 1), day = (ctx.dayIndex || 0) % n;
+  const on = c => daysFor({ perWeek: c.perWeek || 1, startIndex: (c.startIndex || 0) + (c.kind === 'easyCardio' ? 1 : 0) }, n).includes(day);
+  // Lighter day (low iron) or a deload check (raised CRP): one set fewer on the extras, never the first two lifts.
+  const light = ch.find(c => (c.kind === 'lighterDay' || c.kind === 'deloadCheck') && on(c));
+  if (light) {
+    const main = res.items.filter(it => !isOurs(it)).slice(0, 2).map(it => it[0]);
+    res.items = res.items.map(it => (isOurs(it) || main.includes(it[0]) || +it[1] <= 2 ? it : [it[0], +it[1] - 1, ...it.slice(2)]));
+    res.lighter = true;
+    res.notes.push(light.kind === 'deloadCheck' ? 'Deload check today: if you feel run-down, keep it light. One set fewer on the extras.' : 'Lighter day from your bloods plan: one set fewer on the extras.');
+  }
+  // Easy cardio (sugar, lipids): at the end, unless the session already has cardio or it's a rehab programme.
+  const cardio = ch.find(c => c.kind === 'easyCardio' && on(c));
+  if (cardio && !ctx.rehabProgramme && !res.items.some(it => isCardio(lib, it[0]))) {
+    const id = ctx.cap ? 'cardio10' : 'cardio20';
+    if (usable(lib, id, ctx)) { res.items.push([id, 1, `${(lib[id].hold || 600) / 60} min`, 0, CARDIO_NOTE]); res.cardio = id; }
+  }
+  if (ch.some(c => c.kind === 'deloadCheck') && !light) res.notes.push('Your bloods plan has a weekly deload check: if you feel run-down, take today lighter.');
+  return res;
+}
+/** Recovery and nudge lines for today (the workout card). */
+export function todayNotes(state) {
+  const seen = new Set();
+  return active(state).filter(c => c.area === 'recovery' && !seen.has(c.action) && seen.add(c.action)).map(changeText);
+}
+/** An urgent result in the last week: no training intensity increase. */
+export const holdActive = (state, now = Date.now()) => (state?.holdUntil || 0) > now;
+/** The day's adjustment (js/personal.js combine), with no added sets while the hold is on. */
+export function adjust(r, state, now = Date.now()) {
+  if (!holdActive(state, now)) return r;
+  const note = 'No increase this week: please see your doctor about your blood result first.';
+  if (!r) return { level: 'normal', load: 1, setDelta: 0, note };
+  return { ...r, setDelta: Math.min(0, r.setDelta || 0), note: [r.note, note].filter(Boolean).join(' ') };
+}
+
+/* ---------- 5. Coach ---------- */
+/** What the coach dashboard sees: the latest result per rule marker with its band, and the changes made. */
+/** For the coach: 'never' (no results uploaded), 'retest' (a retest date reached) or 'current'. */
+export const bloodsStatus = (S, now = Date.now()) => (!logOf(S).length ? 'never' : retestsDue(S, now).length ? 'retest' : 'current');
+export function forSync(S) {
+  const w = S?.bloodPlan; if (!w && !logOf(S).length) return { status: 'never', results: [], changes: [], hold: null };
+  if (!w) return { status: bloodsStatus(S), results: [], changes: [], hold: null };
+  return {
+    status: bloodsStatus(S),
+    results: Object.entries(w.markers || {}).map(([rule, m]) => ({ rule, name: RULE[rule]?.name || rule, why: m.why, band: m.band, side: m.side, at: m.sampleAt, retestAt: m.retestAt })),
+    changes: Object.values(w.changes || {}).map(c => ({ key: c.key, rule: c.rule, area: c.area, text: c.text, why: c.why, since: c.since, perWeek: c.perWeek || null, removed: !!c.coachRemoved, note: c.coachNote || null })),
+    hold: holdActive(w) ? w.holdUntil : null,
+  };
+}
+/**
+ * The coach's changes: { at, edits: { key: { remove: true } | { perWeek, note } } }. Applied once per saved version.
+ * A removal keeps the change (so the same result doesn't add it again) but takes it out of the plan.
+ */
+export function applyCoachEdits(S, row, now = Date.now()) {
+  const w = ensure(S), at = +new Date(row?.at || 0); if (!row?.edits || !(at > (w.coachAt || 0))) return [];
+  const changed = [];
+  for (const [key, e] of Object.entries(row.edits)) {
+    const c = w.changes[key]; if (!c) continue;
+    if (e.remove) { if (!c.coachRemoved) { c.coachRemoved = now; changed.push(key); } continue; }
+    if (e.perWeek != null && c.area === 'training' && +e.perWeek >= 1 && +e.perWeek <= 4 && +e.perWeek !== c.perWeek) { c.perWeek = +e.perWeek; changed.push(key); }
+    if (e.note != null) { const t = String(e.note).trim().slice(0, 140); if ((t || null) !== (c.coachNote || null)) { c.coachNote = t || undefined; changed.push(key); } }
+  }
+  w.coachAt = at;
+  if (changed.length) { w.cards.push({ id: `bpc_${now}`, at: now, coach: [...new Set(changed)] }); w.cards = w.cards.slice(-CARD_MAX); }
+  return [...new Set(changed)];
+}
+
+/* ---------- 6. Reminders: blood tests are part of coaching ---------- */
+/** What to ask the lab for, by sex. Everyone: the core panel; men add testosterone and SHBG; women add prolactin,
+ *  with mid-luteal progesterone optional (timed about 7 days before the expected period). [J] */
+export const CORE_TESTS = Object.freeze(['full blood count (CBC)', 'ferritin', 'vitamin D', 'vitamin B12', 'HbA1c', 'lipid profile', 'liver and kidney tests', 'TSH']);
+export function whatToTest(sex) {
+  const male = sex === 'male', female = sex === 'female';
+  return {
+    core: [...CORE_TESTS],
+    add: male ? ['total testosterone', 'SHBG'] : female ? ['prolactin'] : [],
+    optional: female ? [{ name: 'progesterone (mid-luteal)', note: 'Time it about 7 days before your expected period.' }] : [],
+  };
+}
+const listText = sex => { const w = whatToTest(sex); return [...w.core, ...w.add].join(', '); };
+/** The personal lab list for this person (js/bloods-tests.js): repeat-due and out-of-range tests first. */
+export function labListFor(S, now = Date.now()) {
+  const w = S?.bloodPlan || {}, out = Object.entries(w.markers || {}).filter(([, m]) => ['borderline', 'out', 'urgent'].includes(m.band)).map(([, m]) => m.id).filter(Boolean);
+  return BT.testList({ sex: nudgeSex(S) === 'other' ? null : nudgeSex(S), age: +S?.profile?.age || null, goal: S?.profile?.goal,
+    conditions: S?.food?.supp?.flags || [], outOfRange: out, retestDue: retestsDue(S, now).flatMap(d => RULE[d.rule]?.markers || []) });
+}
+const labText = (S, now) => labListFor(S, now).main.map(x => x.label).join(', ');
+export const LAB_LIST = listText(null);
+/** Weekly wording, rotated, tied to what bloods would add for this person. */
+export const NUDGE_TEXT = Object.freeze({
+  male: ['We can read your energy, recovery and hormones better.', 'Your training and food can be tuned to your own numbers, not averages.', 'Iron, vitamin D and testosterone all show up in how you recover.'],
+  female: ['We can link your cycle, cramps, mood and energy to your results.', 'Iron and vitamin D often show up in energy and training. Your results tell us yours.', 'Your plan can be tuned to your own numbers, not averages.'],
+  other: ['We can read your energy and recovery better from your own results.', 'Your plan can be tuned to your own numbers, not averages.'],
+});
+const nudgeSex = S => (S?.profile?.sex === 'male' ? 'male' : S?.profile?.sex === 'female' || S?.profile?.gender === 'woman' ? 'female' : 'other');
+/** A doctor-flag card shown today (a blood result for the doctor, or the irregular-periods card): no reminder today. */
+export function doctorFlagToday(S, now = Date.now()) {
+  const w = S?.bloodPlan, day = B.dayKey(now);
+  const card = (w?.cards || []).some(c => !c.done && (c.doctor?.length || c.urgent?.length) && B.dayKey(c.at) === day);
+  return card || (!!S?.cycleFlag?.irregular && B.dayKey(Date.parse(S.cycleFlag.at) || 0) === day);
+}
+/** Retests that are due (date reached, no newer result since): [{ rule, name, at }]. */
+export function retestsDue(S, now = Date.now()) {
+  const w = S?.bloodPlan, log = logOf(S);
+  return Object.entries(w?.markers || {}).filter(([rule, m]) => m.retestAt && m.retestAt <= now && !log.some(e => RULE[rule]?.markers.includes(e.id) && e.at > m.sampleAt))
+    .map(([rule, m]) => ({ rule, name: RULE[rule]?.name || rule, at: m.retestAt })).sort((a, b) => a.at - b.at);
+}
+/**
+ * The blood reminder due now, or null.
+ *  • No results: from NUDGE.firstAfterDays after sign-up (or after the first time the app looked, for older accounts),
+ *    every week. • Results with a retest date reached: every week until it's uploaded.
+ *  • One a week at most; not while snoozed ("Remind me next month"); never after "Stop these reminders" (until she
+ *    turns them back on); never on a day with a doctor-flag card.
+ * @returns { kind: 'first'|'retest', id, at, title, text, due? }
+ */
+export function nudgeDue(S, now = Date.now()) {
+  const w = S?.bloodPlan || blank(), ask = w.ask || {};
+  if (ask.stopped) return null;
+  if (ask.until && now < ask.until) return null;
+  if (ask.lastAt && now - ask.lastAt < NUDGE.everyDays * DAY && B.dayKey(ask.lastAt) !== B.dayKey(now)) return null;
+  if (doctorFlagToday(S, now)) return null;
+  const sex = nudgeSex(S), n = ask.n || 0, shownToday = ask.lastAt && B.dayKey(ask.lastAt) === B.dayKey(now);
+  if (!logOf(S).length) {
+    const start = S?.longevity?.signup?.at || ask.since; if (!start) return null;
+    const at = Math.max(start + NUDGE.firstAfterDays * DAY, ask.lastAt ? ask.lastAt + NUDGE.everyDays * DAY : 0, ask.until || 0);
+    if (!shownToday && now < at) return null;
+    const lines = NUDGE_TEXT[sex];
+    return { kind: 'first', id: `labs:first:${B.dayKey(shownToday ? ask.lastAt : now)}`, at, title: 'Get your blood work done',
+      text: `${lines[(shownToday ? n - 1 : n) % lines.length]} Ask the lab for: ${labText(S, now)}.` };
+  }
+  const due = retestsDue(S, now); if (!due.length) return null;
+  const at = Math.max(due[0].at, ask.lastAt ? ask.lastAt + NUDGE.everyDays * DAY : 0, ask.until || 0);
+  if (!shownToday && now < at) return null;
+  return { kind: 'retest', id: `labs:retest:${B.dayKey(shownToday ? ask.lastAt : now)}`, at, due, title: 'Time to retest',
+    text: `Retest due: ${due.map(d => d.name).join(', ')}. A new result shows whether your plan changes are working. Ask the lab for: ${labText(S, now)}.` };
+}
+/** Retest dates still to come, soonest first: [{ rule, name, at }]. */
+export function retests(state) {
+  return Object.entries(state?.markers || {}).filter(([, m]) => m.retestAt).map(([rule, m]) => ({ rule, name: RULE[rule]?.name || rule, at: m.retestAt })).sort((a, b) => a.at - b.at);
+}
+/** The reminder took its turn (Home card or notification): one a week. */
+export function markAsked(S, kind, now = Date.now()) {
+  const a = ensure(S).ask;
+  if (a.lastAt && B.dayKey(a.lastAt) === B.dayKey(now)) return false;
+  a.n = (a.n || 0) + 1; a.lastAt = now; a.until = null; a.lastKind = kind; return true;
+}
+/** "Remind me next month" (4 weeks, then weekly again) / "Stop these reminders" / turn them back on (Settings). */
+export function answerAsk(S, how, now = Date.now()) {
+  const a = ensure(S).ask;
+  if (how === 'never' || how === 'stop') { a.stopped = now; return; }
+  if (how === 'resume') { delete a.stopped; a.lastAt = a.lastAt || 0; return; }
+  a.until = now + NUDGE.snoozeDays * DAY; a.lastAt = a.lastAt || now;
+}
+/** For older accounts with no sign-up date: the weekly count starts from the first time the app looked. */
+export function startClock(S, now = Date.now()) { const a = ensure(S).ask; if (!S?.longevity?.signup?.at && !a.since) { a.since = now; return true; } return false; }
+/** The reminder as a local notification at 10:00 on its day (js/localnotify.js item), or []. */
+export function nudgePlan(S, now = Date.now()) {
+  let n = nudgeDue(S, now);
+  // Not due yet: the next one, found as if it were that day.
+  for (let d = 1; !n && d <= 120 && !S?.bloodPlan?.ask?.stopped; d++) n = nudgeDue(S, now + d * DAY);
+  if (!n) return [];
+  const d = new Date(Math.max(n.at, now)); d.setHours(NUDGE.hour, 0, 0, 0); if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+  return [{ key: n.id, at: d.getTime(), url: './?tab=bloods', title: n.title, body: n.text }];
+}
+
+/* ---------- 7. Read-only signals for other modules (the "brain") ---------- */
+/**
+ * getBloodsSignals(S): every marker she has a result for, latest first per marker. Read-only: no plan changes, no
+ * interpretation beyond the band. Bloods never "predict mood"; another module combines these with cycle, sleep, HRV,
+ * mood and training.
+ * @returns [{ id, name, band: 'optimal'|'borderline'|'out'|'urgent'|'within'|'outside'|'none', side, value, unit, date,
+ *   trend: 'up'|'down'|'flat'|null, previous: { value, date } | null, hormone: boolean, retestDue: boolean }]
+ */
+export function getBloodsSignals(S, now = Date.now()) {
+  const log = logOf(S), sex = S?.profile?.sex, due = new Set(retestsDue(S, now).flatMap(d => RULE[d.rule]?.markers || []));
+  const ids = [...new Set(log.map(e => e.id))];
+  return ids.map(id => {
+    const xs = log.filter(e => e.id === id).sort((a, b) => a.at - b.at), last = xs.at(-1), prev = xs.length > 1 ? xs.at(-2) : null, m = B.marker(id);
+    const rule = RULES.find(r => r.markers.includes(id) && (!r.men || sex === 'male'));
+    let band = 'none', side = null;
+    const bandOf = x => { if (rule && !m?.hormone) { const b = band_(rule, x, sex); return [b.band, b.side]; }
+      const a = B.assess(x, sex); return [a.level === 'within' ? 'within' : a.level === 'none' ? 'none' : 'outside', a.where || null]; };
+    [band, side] = bandOf(last); const previousBand = prev ? bandOf(prev)[0] : null;
+    const d = prev ? last.si - prev.si : null, eps = Math.abs(prev?.si || 0) * 0.05;
+    return { id, name: m?.name || id, band, side, value: last.si, unit: last.unit, date: B.dayKey(last.at), at: last.at,
+      trend: prev == null ? null : Math.abs(d) <= eps ? 'flat' : d > 0 ? 'up' : 'down', previous: prev ? { value: prev.si, date: B.dayKey(prev.at) } : null, previousBand,
+      hormone: !!m?.hormone, retestDue: due.has(id), ...(last.phase ? { phase: last.phase } : {}), ...(last.time ? { time: last.time } : {}) };
+  }).sort((a, b) => b.at - a.at);
+}

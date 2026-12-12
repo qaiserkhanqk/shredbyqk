@@ -1,6 +1,7 @@
 // Athlete Combine movement-check tests: each screen run on synthetic athletes with a known fault (and without it).
 // Run: node tests/combine-screens.test.mjs
-import { FAULTS, SCREENS, ANALYSE, screensFor, topFixes } from '../js/combine/screens.js';
+import { FAULTS, SCREENS, ANALYSE, screensFor, topFixes, LAND_KNEE_ANKLE_RATIO, LAND_TOUCHDOWN_KNEE_DEG } from '../js/combine/screens.js';
+import { SPRINT_FOOT_AHEAD, SPRINT_LEAN_DEG } from '../js/sprint.js';
 import { buildProgram } from '../js/athletes.js';
 import { programFocus } from '../js/combine/combine.js';
 import { LIB } from '../js/library.js';
@@ -158,7 +159,21 @@ check('racket sports get the lunge; boxers and strikers get the punch', ['squash
   check('female bowlers get the male-data caveat', ANALYSE.bowlSide(bowler(() => 170), { sex: 'f' }).notes.some(n => /male bowlers/.test(n)));
   const p = buildProgram('cricket', 'fastSide', 'pre', LIB, programFocus({ sport: 'cricket', role: 'fastSide', sex: 'm', age: 22, results: {} }, fixes));
   const fixIds = [...new Set(fixes.flatMap(f => f.ex.map(([x]) => x)))].slice(0, 2);
-  check('fix exercises appear in every programme day', p.plan.every(d => fixIds.every(x => d.items.some(i => i[0] === x))), JSON.stringify(p.plan.map(d => d.items.map(i => i[0]))));
+  check('fix exercises appear in every gym day', p.plan.filter(d => d.kind === 'gym').every(d => fixIds.every(x => d.items.some(i => i[0] === x))), JSON.stringify(p.plan.map(d => d.items.map(i => i[0]))));
+}
+
+// ---------------- Thresholds signed off by QK, 11 Dec 2026 (docs/norms-addbiomechanics-2026-12-11.md)
+{
+  const s33 = ANALYSE.sprint(sprinter(45)), s36 = ANALYSE.sprint(sprinter(50));
+  check('sign-off: sprint foot 33% of leg ahead at touch-down is not overstride (line is 35%, was 30%)', s33.ok && !ids(s33).includes('overstride'), s33.metrics?.map(m => `${m.label}=${m.value}`).join(', '));
+  check('sign-off: sprint foot 36% of leg ahead is overstride', ids(s36).includes('overstride') && /over 35%/.test(s36.faults.find(f => f.id === 'overstride').threshold));
+  check('sign-off: combine and sprint.js share 0.35 and 20°', SPRINT_FOOT_AHEAD === 0.35 && SPRINT_LEAN_DEG === 20);
+  const f78 = ANALYSE.landFront(frontLander(9)), f72 = ANALYSE.landFront(frontLander(11));
+  check('sign-off: landing knees at 78% of ankle width pass (line is 75%, was 80%)', f78.ok && !ids(f78).includes('kneeValgus') && LAND_KNEE_ANKLE_RATIO === 0.75, f78.metrics?.map(m => `${m.label}=${m.value}`).join(', '));
+  check('sign-off: landing knees at 72% of ankle width flagged', ids(f72).includes('kneeValgus') && /75% of ankle width/.test(f72.faults[0].threshold));
+  const t20 = ANALYSE.landSide(lander(20, 90)), t12 = ANALYSE.landSide(lander(12, 82));
+  check('sign-off: about 19° knee bend at touch-down passes (line is 15°, was 30°)', t20.ok && !ids(t20).includes('stiffLanding') && LAND_TOUCHDOWN_KNEE_DEG === 15, t20.metrics?.map(m => `${m.label}=${m.value}`).join(', '));
+  check('sign-off: about 11° knee bend at touch-down is a stiff landing', ids(t12).includes('stiffLanding') && /under 15° at touch-down/.test(t12.faults[0].threshold));
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');

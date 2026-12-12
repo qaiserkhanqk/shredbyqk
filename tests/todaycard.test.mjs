@@ -1,0 +1,35 @@
+// Home's Today card (js/todaycard.js): one sentence, one button.
+import assert from 'node:assert/strict';
+import { pick } from '../js/todaycard.js';
+let n = 0; const eq = (a, b, m) => { assert.equal(a, b, m); n++; };
+const base = { hour: 9, feelAnswered: false, weighDue: true, mealsToday: 0 };
+eq(pick({ ...base, step: { kind: 'continue' } }).cta, 'Continue workout', 'a workout in progress wins');
+eq(pick({ ...base, step: { kind: 'rehab', title: 'Knee: phase 1' } }).act, 'rehab', 'rehab comes before everything but a workout in progress');
+eq(pick({ ...base, step: { kind: 'rehab-morning', title: 'Morning check' } }).act, 'rehab', 'the rehab morning check too');
+const w = pick({ ...base, step: { kind: 'workout', eyebrow: 'Today' }, name: 'Upper A', minutes: 40 });
+eq(w.act, 'start', 'a session to start wins over the morning question'); eq(w.line, 'Upper A, about 40 min.', 'names the session and its length'); eq(w.cta, 'Start today\'s workout');
+const opt = { kind: 'workout', eyebrow: 'Optional today · rest day' };
+eq(pick({ step: opt, name: 'Upper A', hour: 14, feelAnswered: true }).cta, 'Start optional workout', 'optional on a rest day says so');
+eq(pick({ step: opt, hour: 9, feelAnswered: false }).act, 'feel', 'an optional session gives way to the morning question');
+eq(pick({ step: opt, hour: 14, feelAnswered: true, weighDue: true }).act, 'weigh', '…and to a check-in day weigh-in');
+eq(pick({ step: opt, hour: 22, feelAnswered: true }).act, 'calm', '…and to winding down at night');
+eq(pick({ step: opt, hour: 22, feelAnswered: true, weighDue: true }).act, 'calm', 'late at night, winding down comes before the weigh-in');
+eq(pick({ step: { kind: 'workout', eyebrow: 'Today' }, hour: 22 }).act, 'start', 'a planned session never gives way');
+eq(pick({ step: { kind: 'done' }, hour: 2, feelAnswered: false, mealsToday: 1 }).act, 'calm', '2 am is night, not morning');
+const r = pick({ ...base, step: { kind: 'restTrain' } });
+eq(r.cta, 'Calm now', 'rest day offers calm'); eq(r.eyebrow, 'Rest day'); assert.match(r.line, /part of the plan/); n++;
+const none = { kind: 'done' };
+eq(pick({ ...base, step: none }).act, 'feel', 'morning, nothing to start: how do you feel');
+eq(pick({ ...base, step: none, feelAnswered: true }).act, 'weigh', 'then the weigh-in on a check-in day');
+eq(pick({ ...base, step: none, feelAnswered: true, weighDue: false, hour: 14 }).act, 'food', 'midday with nothing logged: food');
+eq(pick({ step: none, hour: 22, feelAnswered: false, mealsToday: 0 }).act, 'calm', 'late evening: wind down, not the morning question');
+eq(pick({ step: none, hour: 15, feelAnswered: true, mealsToday: 2 }).act, 'week', 'session done and food logged: see the week');
+eq(pick({ step: { kind: 'calm' }, hour: 15, feelAnswered: true, mealsToday: 2 }).act, 'food', 'a quiet day still has one kind action');
+eq(pick().act, 'food', 'no context at all still returns a card');
+// Wording: nothing that scolds, promises or sounds clinical.
+const all = [['continue'], ['rehab'], ['workout'], ['restTrain'], ['done'], ['calm']].flatMap(([k]) => [8, 14, 22].flatMap(h => [true, false].map(f => pick({ step: { kind: k, title: 'T' }, hour: h, feelAnswered: f, weighDue: f, mealsToday: f ? 0 : 1 }))));
+for (const c of all) { assert.ok(c.line && c.cta && c.eyebrow && c.act, 'every card is complete'); assert.ok(c.line.split(/\s+/).length <= 14, `one short sentence: "${c.line}"`); assert.ok(!/accurate|validated|diagnos|cure|treat|must|should|fail|missed|behind/i.test(c.line + c.cta), `wording: "${c.line}"`); n++; }
+// A safety hold: rest or calm only, never Start or Continue, whatever the hour and even with a workout in progress.
+for (const h of [3, 8, 14, 22]) { const c = pick({ step: { kind: 'hold', title: 'Rest today' }, hour: h, feelAnswered: false, weighDue: true, mealsToday: 0 });
+  assert.equal(c.act, 'calm'); assert.equal(c.cta, 'Calm now'); assert.ok(!/start|continue|workout/i.test(c.line + c.cta), 'no way into training on a hold day'); n++; }
+console.log(`todaycard: all pass (${n})`);

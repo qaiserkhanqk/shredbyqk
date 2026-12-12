@@ -1,0 +1,116 @@
+// Clean-and-easy pass, round 2 (QK, 11 Dec 2026): show less at once, move the rest into one fold.
+// Display only. Every card is still built by its own module, into its own container (same id), and that container is
+// moved, never copied, so each module keeps rendering and handling clicks exactly as before.
+//
+//  • Home: the brain card, today's workout and at most 2 other cards. Everything else goes under "More for today".
+//    The 2 are picked by priority, so a safety or "please confirm" card is never the one folded away.
+//  • Other screens (FOLDS): named blocks always sit under one "More" fold at the end of the screen.
+// Tests and screenshots that need everything open set localStorage qk_unfold = 1 (as for the other folds).
+
+const $ = q => document.querySelector(q);
+// qk_openfolds opens these folds without the rest of qk_unfold (for browser tests that check a card on Home).
+const unfold = () => { try { return localStorage.getItem('qk_unfold') === '1' || localStorage.getItem('qk_openfolds') === '1'; } catch { return false; } };
+
+// Home slots, most important first. Only these move; the greeting, workout line, Start button and quick tools stay.
+// Scores, then how you feel, lead Home (QK, 2026-12-04), so they are the 2 kept on a normal day.
+const HOME_PRIORITY = [
+  'scoreCard',    // the scores
+  'readyCard',    // how do you feel today
+  'moodHome',     // evening mood check-in
+  'chatCard',     // QK's check-in ("How's the hip today?")
+  'bpHome',       // new blood results to confirm
+  'guideSlot',    // first-day tour
+  'homeWeigh',    // weigh-in day
+  'homeFood', 'weekMoment', 'ramadanHome', 'healthNudge', 'habitsCard', 'assignCard', 'worryDue',
+  'homeCycle', 'bloodDue', 'recoverCard', 'memCard', 'backupNudge', 'wlHome', 'lifeCards',
+];
+// Safety first: Muhammad's low-mood card is never folded and does not count towards the 2.
+// The daily name of Allah (#faithCard) is not in this list at all: it sits first on Home and is never folded (QK, 2026-12-11).
+const ALWAYS = el => el.id === 'moodHome' && !!el.querySelector('#moodCareHome');
+const HOME_KEEP = 2;
+// Brain card: the first card stays; any further daily-brain cards (habit, report…) go into the fold.
+
+// Each fold: a screen, its label, the blocks it holds (selectors, page order kept) and where it sits (before a
+// selector, or at the end of the screen).
+const FOLDS = [
+  { screen: 'skin', label: 'More for your skin', q: ['#skSun', '#skRate', '#skPhotos', '#skDoctor'] },
+  { screen: 'hair', label: 'More for your hair', q: ['#hrFood', '#hrComb', '#hrPull', '#hrLinks', '#hrDoctor'] },
+  { screen: 'longevity', label: 'Your picture', q: ['#longevity > h2.lg-sec:nth-of-type(2)', '#lgPicture'] },
+  { screen: 'progress', label: 'More progress', before: '#settingsHead',
+    q: ['#rewardsCard', '#photoCard', '#learnCard', '#lifeCard'] }, // the training stats stay in view
+];
+
+const anchors = new Map();
+const shown = el => el && !el.hidden && (el.childElementCount > 0 || el.textContent.trim() !== '' || el.tagName === 'BUTTON');
+
+function makeFold(id, label) {
+  const d = document.createElement('details');
+  d.className = 'card fold-more'; d.id = id;
+  d.innerHTML = `<summary><span>${label}</span><span class="muted small fold-n"></span></summary><div class="stack fold-body"></div>`;
+  if (unfold()) d.open = true;
+  return d;
+}
+function park(el) { // remember where a container lives, so it can go back to exactly that place
+  if (!anchors.has(el.id)) { const a = document.createComment(`slot ${el.id}`); el.before(a); anchors.set(el.id, a); }
+}
+function restore(el) { const a = anchors.get(el.id); if (a && a.nextSibling !== el) a.after(el); }
+
+/* ---------- Home ---------- */
+let homeFold, homeBody, brainMore, obs, busy = false;
+function arrangeHome() {
+  if (busy || !homeFold) return; busy = true;
+  try {
+    // Brain card: first card stays in #brainHome, the rest move to #brainHomeMore inside the fold.
+    // A fresh render puts every card back in #brainHome; only then do the extras move (and replace the old ones).
+    const bh = $('#brainHome');
+    // The first card is marked once split; an unmarked first card means the module drew #brainHome afresh.
+    if (!bh || bh.hidden || !bh.childElementCount) brainMore.replaceChildren();
+    else if (!bh.firstElementChild.hasAttribute('data-ux-split')) {
+      // A plan change (with its Undo) or the support card always stays on Home, wherever it sits.
+      brainMore.replaceChildren(...[...bh.children].slice(1).filter(c => !c.matches('[data-bxcard=plan], [data-bxcard=support]')));
+      bh.firstElementChild.setAttribute('data-ux-split', '');
+    }
+    brainMore.hidden = !brainMore.childElementCount;
+    let kept = 0, folded = brainMore.childElementCount;
+    for (const id of HOME_PRIORITY) {
+      const el = document.getElementById(id); if (!el) continue;
+      park(el);
+      if (!shown(el)) { restore(el); continue; }
+      if (ALWAYS(el)) restore(el);
+      else if (kept < HOME_KEEP) { kept++; restore(el); }
+      else { homeBody.appendChild(el); folded++; }
+    }
+    // Inside the fold, cards keep the order they have on the page.
+    for (const id of anchors.keys()) { const el = document.getElementById(id); if (el?.parentElement === homeBody) homeBody.appendChild(el); }
+    homeFold.hidden = !folded;
+    homeFold.querySelector('.fold-n').textContent = folded ? String(folded) : '';
+  } finally { obs?.takeRecords(); busy = false; }
+}
+function initHome() {
+  const today = $('#today'), quick = today?.querySelector('.quick'); if (!today || !quick) return;
+  homeFold = makeFold('homeMore', 'More for today'); homeBody = homeFold.querySelector('.fold-body');
+  brainMore = document.createElement('div'); brainMore.className = 'stack'; brainMore.id = 'brainHomeMore'; brainMore.hidden = true;
+  homeBody.appendChild(brainMore);
+  quick.before(homeFold);
+  // Remember every slot's place in the page order before anything moves.
+  for (const el of today.querySelectorAll(':scope > [id]')) if (HOME_PRIORITY.includes(el.id)) park(el);
+  let t = 0;
+  const later = () => { clearTimeout(t); t = setTimeout(arrangeHome, 30); };
+  obs = new MutationObserver(later);
+  obs.observe(today, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+  arrangeHome();
+}
+
+/* ---------- Other screens ---------- */
+function initFolds() {
+  for (const f of FOLDS) {
+    const sec = document.getElementById(f.screen); if (!sec) continue;
+    const els = f.q.flatMap(q => [...document.querySelectorAll(q)]); if (!els.length) continue;
+    const d = makeFold(`${f.screen}More`, f.label), body = d.querySelector('.fold-body');
+    const at = f.before && sec.querySelector(f.before);
+    if (at) at.before(d); else sec.appendChild(d);
+    els.forEach(e => body.appendChild(e));
+  }
+}
+
+export function initUxFold() { try { initHome(); initFolds(); } catch (e) { console.warn('ux fold', e); } }

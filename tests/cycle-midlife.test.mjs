@@ -25,7 +25,7 @@ const words = v => JSON.stringify(v);
 const run = (label, fn) => { try { fn(); } catch (e) { check(`${label} ran to the end`, false, e.stack.split('\n').slice(0, 2).join(' ')); } };
 
 run('flag', () => {
-  check('a separate flag, off by default', FLAG_DEFS.midlifeMode?.default === false && readFlags({ getItem: () => null }).midlifeMode === false);
+  check('a separate flag, on by default since 2026-12-06', FLAG_DEFS.midlifeMode?.default === true && readFlags({ getItem: () => null }).midlifeMode === true);
 });
 
 /* ---------- Symptoms (own wording; domains from validated instruments and consensus terminology) ---------- */

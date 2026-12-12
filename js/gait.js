@@ -36,14 +36,29 @@ function peaks(sig, minGap, wantMax = true) {
 
 const NORMS = {
   walk: { cadence: [100, 125], stance: [57, 65], swingKnee: [55, 72], hipExt: [8, 25], trunk: [-5, 8] },
-  run: { cadence: [160, 190], stance: [25, 45], swingKnee: [80, 130], hipExt: [5, 30], trunk: [2, 15], contactKnee: [12, 30] },
+  run: { cadence: [160, 190], stance: [25, 45], swingKnee: [80, 130], hipExt: [5, 30], trunk: [2, 20], contactKnee: [12, 30] },
 };
+
+// Running lines signed off by QK, 11 Dec 2026, after checking them against AddBiomechanics lab running at 2–5 m/s
+// (docs/norms-addbiomechanics-2026-12-11.md). Cadence, trunk lean and how far the foot lands ahead all rise with speed:
+//  - cadence: never flagged for being over 190 (median 193 at 5 m/s); under 160 is flagged only above about 2.5 m/s
+//    (median 161 at 2 m/s). With no speed known the 160 line still applies.
+//  - trunk lean 2–20° (15° flagged 8 of 16 lab runners).
+//  - overstride: ankle at heel strike more than OVERSTRIDE_LEG leg lengths ahead of the hips, or with a known speed,
+//    the lab median at that speed (0.21 at 2 m/s rising to 0.41 at 5 m/s) plus 0.06, kept between 0.30 and 0.50.
+export const CADENCE_LOW_MIN_SPEED = 2.5, OVERSTRIDE_LEG = 0.40;
+/** Overstride line in leg lengths for a running speed in m/s (null or unknown speed: OVERSTRIDE_LEG). */
+export function overstrideLimit(speed) {
+  if (!Number.isFinite(speed) || speed <= 0) return OVERSTRIDE_LEG;
+  return Math.round(Math.min(0.5, Math.max(0.3, 0.21 + (speed - 2) * 0.2 / 3 + 0.06)) * 100) / 100;
+}
 
 /**
  * frames: [{ t: ms, px: 33 landmarks in pixels {x,y,v} }]
+ * speed: running speed in m/s when known (treadmill setting or GPS); makes the cadence and overstride lines speed-aware.
  * returns { ok, reason?, view, mode, metrics:[...], findings:[...], curves:{L,R} }
  */
-export function analyseGait(frames, { mode = 'walk' } = {}) {
+export function analyseGait(frames, { mode = 'walk', speed = null } = {}) {
   // A frame is kept when at least ONE leg's hip, knee and ankle are seen (audit 2026-12-06: side-on, the far leg is hidden
   // behind the body, so demanding both legs dropped every frame). Which legs get numbers is decided per leg below.
   frames = frames.filter(f => f.px && Object.values(SIDE).some(s => [s.hip, s.knee, s.ankle].every(i => f.px[i]?.v > 0.3)));
@@ -51,10 +66,10 @@ export function analyseGait(frames, { mode = 'walk' } = {}) {
   const fps = (frames.length - 1) / ((frames[frames.length - 1].t - frames[0].t) / 1000);
   const views = frames.map(f => viewOf(f.px));
   const view = views.filter(v => v === 'side').length >= views.length / 2 ? 'side' : 'front';
-  return view === 'side' ? sideView(frames, fps, mode) : frontView(frames, fps, mode);
+  return view === 'side' ? sideView(frames, fps, mode, speed) : frontView(frames, fps, mode);
 }
 
-function sideView(frames, fps, mode) {
+function sideView(frames, fps, mode, speed = null) {
   const N = NORMS[mode];
   // Walking direction from the feet (toe ahead of heel) — works on a treadmill and overground.
   const dir = Math.sign(mean(frames.map(f => (f.px[31].x - f.px[29].x) + (f.px[32].x - f.px[30].x)))) || 1;
@@ -123,7 +138,11 @@ function sideView(frames, fps, mode) {
   const lowest = key => Math.min(...[stats.L[key], stats.R[key]].filter(Number.isFinite));
   const m = (label, value, unit, norm, ok, si) => metrics.push({ label, value, unit, norm, ok, si });
 
-  m('Cadence', fmt(cadence), 'steps/min', `${N.cadence[0]}–${N.cadence[1]}`, inRange(cadence, N.cadence));
+  // Running: a high cadence is never a fault, and a low one only counts above about 2.5 m/s (or when speed is unknown).
+  const run = mode === 'run', slowJog = run && Number.isFinite(speed) && speed <= CADENCE_LOW_MIN_SPEED;
+  const cadenceLow = !slowJog && cadence < N.cadence[0];
+  const cadenceNorm = !run ? `${N.cadence[0]}–${N.cadence[1]}` : slowJog ? 'no target at a slow jog' : Number.isFinite(speed) ? `${N.cadence[0]}+` : `${N.cadence[0]}–${N.cadence[1]} (higher is fine at speed)`;
+  m('Cadence', fmt(cadence), 'steps/min', cadenceNorm, run ? !cadenceLow : inRange(cadence, N.cadence));
   const stSI = symmetry(stats.L.stance, stats.R.stance);
   m('Stance time', `${fmt(stats.L.stance)} / ${fmt(stats.R.stance)}`, '% L / R', `${N.stance[0]}–${N.stance[1]}%`, inRange(avg('stance'), N.stance) && !(stSI > 10), stSI);
   const slSI = symmetry(stats.L.stepLen, stats.R.stepLen);
@@ -136,15 +155,22 @@ function sideView(frames, fps, mode) {
   if (mode === 'run') m('Knee bend at landing', `${fmt(stats.L.contactKnee)}° / ${fmt(stats.R.contactKnee)}°`, 'L / R', `${N.contactKnee[0]}°+`, avg('contactKnee') >= N.contactKnee[0]);
 
   const weaker = a => (!both ? (seen.L ? 'left' : 'right') : stats.L[a] < stats.R[a] ? 'left' : 'right');
-  if (cadence < N.cadence[0]) findings.push(mode === 'run'
+  if (cadenceLow) findings.push(mode === 'run'
     ? { title: 'Low running cadence', why: 'Fewer, longer steps raise braking and impact loads at the knee and hip. A 5–10% cadence increase lowers them (Heiderscheit 2011).', fix: [`Run to a ${Math.round(cadence * 1.07)} bpm metronome`, 'Shorter, quicker steps', 'Land with the foot under the hip'] }
     : { title: 'Slow cadence', why: 'Slower stepping is linked to lower walking confidence and leg power.', fix: ['Brisk walking intervals', 'Calf raises 3×15', 'Step-ups'] });
-  if (mode === 'run' && (stats.L.strike > 0.32 || stats.R.strike > 0.32 || avg('contactKnee') < N.contactKnee[0])) findings.push({ title: 'Overstriding', why: 'The foot lands well ahead of the hips with a near-straight knee, which acts like a brake on every step.', fix: ['Raise cadence 5–10%', 'Think "land under you"', 'A-skips and quick-feet drills'] });
+  const strikeMax = overstrideLimit(speed);
+  if (mode === 'run' && (stats.L.strike > strikeMax || stats.R.strike > strikeMax || avg('contactKnee') < N.contactKnee[0])) findings.push({ title: 'Overstriding', why: 'The foot lands well ahead of the hips with a near-straight knee, which acts like a brake on every step.', fix: ['Raise cadence 5–10%', 'Think "land under you"', 'A-skips and quick-feet drills'] });
   if (lowest('hipExt') < N.hipExt[0]) findings.push({ title: `Limited hip extension (${weaker('hipExt')} side)`, why: 'The thigh doesn\'t travel far enough behind the body at push-off. Common with tight hip flexors from sitting and under-active glutes; it shortens the stride.', fix: ['Half-kneeling hip-flexor stretch 2×45 s', 'Glute bridges and hip thrusts', 'Split squats'] });
   if (avg('swingKnee') < N.swingKnee[0]) findings.push({ title: 'Stiff-knee swing', why: 'The knee doesn\'t bend enough while the leg swings through, which reduces toe clearance and can mean tight quads or weak hip flexors.', fix: ['Quad stretch', 'High-knee marching', 'Hamstring curls'] });
   if (slSI > 10 || stSI > 10) findings.push({ title: `Uneven steps (${slSI > 10 ? 'step length' : 'stance time'} differs ${fmt(Math.max(slSI || 0, stSI || 0))}%)`, why: 'One leg is doing more work, or one side is being protected. Asymmetry over 10% is worth addressing, and over 15% after an injury suggests incomplete rehab.', fix: ['Single-leg work, weaker side first', 'Single-leg balance 3×30 s', 'See a physio if there was an injury'] });
   if (trunk > N.trunk[1]) findings.push({ title: 'Leaning forward', why: 'Extra forward trunk lean often compensates for weak glutes or limited hip extension.', fix: ['Tall posture cue: "head to the ceiling"', 'Glute and back-extensor strength'] });
-  if (!findings.length) findings.push({ ok: true, title: 'Balanced, efficient gait', why: 'All measures are inside typical ranges and your left and right sides are well matched.', fix: [] });
+  // The summary must agree with the numbers (ChatGPT review 02D, 2026-12-12): a side comparison needs both legs, a
+  // metric with no value is not "in range", and the positive summary needs every metric in range and both legs seen.
+  for (const x of metrics) if (/^–°? \/ –°?$|^–$/.test(x.value)) x.ok = null; // no value on either side: not judged
+  const outOf = metrics.filter(x => x.ok === false && !findings.some(f => f.title.toLowerCase().includes(x.label.toLowerCase().split(' ')[0])));
+  if (outOf.length) findings.push({ title: `${outOf.map(x => x.label).join(', ')} outside the typical range`, why: 'This is a single film, so treat it as something to recheck rather than a conclusion. Film again on a flat path at your usual pace.', fix: [] });
+  if (!findings.length && both && metrics.every(x => x.ok !== false)) findings.push({ ok: true, title: 'Balanced, efficient gait', why: 'All measures are inside typical ranges and your left and right sides are well matched.', fix: [] });
+  else if (!findings.length && !both) findings.push({ ok: true, title: 'The leg we could see moved within typical ranges', why: 'Only one leg was filmed clearly, so nothing here compares your left and right sides.', fix: [] });
 
   if (!both) findings.push({ title: `Only your ${seen.L ? 'left' : 'right'} leg was seen clearly`, why: 'Side-on, the far leg is hidden behind the body, so its numbers would be guesses. Left/right comparison is left out.', fix: [`Film again walking the other way to measure your ${seen.L ? 'right' : 'left'} leg, then compare`] });
   return { ok: true, view: 'side', mode, metrics, findings, curves, cadence, steps: allHS.length, cycles: stats.L.n + stats.R.n, legs: both ? 'both' : seen.L ? 'L' : 'R' };

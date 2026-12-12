@@ -1,0 +1,443 @@
+[
+ {
+  "key": "sitToStand",
+  "label": "Sit to stand (side-on)",
+  "n": 200,
+  "people": 10,
+  "incorrect": 100,
+  "withModelInput": 187,
+  "rules": {
+   "tp": 55,
+   "fn": 45,
+   "tn": 83,
+   "fp": 17,
+   "sens": 0.55,
+   "spec": 0.83,
+   "ba": 0.69
+  },
+  "combined": {
+   "tp": 88,
+   "fn": 12,
+   "tn": 75,
+   "fp": 25,
+   "sens": 0.88,
+   "spec": 0.75,
+   "ba": 0.815
+  },
+  "diffCI": [
+   0.040000000000000036,
+   0.20500000000000007
+  ],
+  "unsureShare": 0.09,
+  "outerChoices": {
+   "stack": 2,
+   "model": 8
+  },
+  "patients": null,
+  "byTask": null,
+  "shipped": {
+   "mode": "model",
+   "lambda": 3,
+   "thr": 0.55,
+   "cvScore": 0.8300000000000001
+  }
+ },
+ {
+  "key": "gobletSquat:side",
+  "label": "Squat (side-on), in a rehab plan",
+  "n": 200,
+  "people": 10,
+  "incorrect": 100,
+  "withModelInput": 159,
+  "rules": {
+   "tp": 70,
+   "fn": 30,
+   "tn": 83,
+   "fp": 17,
+   "sens": 0.7,
+   "spec": 0.83,
+   "ba": 0.7649999999999999
+  },
+  "combined": {
+   "tp": 87,
+   "fn": 13,
+   "tn": 90,
+   "fp": 10,
+   "sens": 0.87,
+   "spec": 0.9,
+   "ba": 0.885
+  },
+  "diffCI": [
+   0.05999999999999994,
+   0.18999999999999995
+  ],
+  "unsureShare": 0.05,
+  "outerChoices": {
+   "stack": 5,
+   "model": 5
+  },
+  "patients": null,
+  "byTask": null,
+  "shipped": {
+   "mode": "model",
+   "lambda": 30,
+   "thr": 0.6,
+   "cvScore": 0.865
+  }
+ },
+ {
+  "key": "gobletSquat:front",
+  "label": "Squat (facing), in a rehab plan",
+  "n": 200,
+  "people": 10,
+  "incorrect": 100,
+  "withModelInput": 75,
+  "rules": {
+   "tp": 94,
+   "fn": 6,
+   "tn": 16,
+   "fp": 84,
+   "sens": 0.94,
+   "spec": 0.16,
+   "ba": 0.5499999999999999
+  },
+  "combined": {
+   "tp": 95,
+   "fn": 5,
+   "tn": 13,
+   "fp": 87,
+   "sens": 0.95,
+   "spec": 0.13,
+   "ba": 0.54
+  },
+  "diffCI": [
+   -0.08000000000000007,
+   0.05999999999999994
+  ],
+  "unsureShare": 0.15,
+  "outerChoices": {
+   "model": 8,
+   "rules": 1,
+   "stack": 1
+  },
+  "patients": null,
+  "byTask": null,
+  "shipped": {
+   "mode": "rules",
+   "heldOutNotBetter": true
+  }
+ },
+ {
+  "key": "reverseLunge",
+  "label": "Lunge (side-on), in a rehab plan",
+  "n": 180,
+  "people": 9,
+  "incorrect": 90,
+  "withModelInput": 130,
+  "rules": {
+   "tp": 60,
+   "fn": 30,
+   "tn": 70,
+   "fp": 20,
+   "sens": 0.6666666666666666,
+   "spec": 0.7777777777777778,
+   "ba": 0.7222222222222222
+  },
+  "combined": {
+   "tp": 66,
+   "fn": 24,
+   "tn": 53,
+   "fp": 37,
+   "sens": 0.7333333333333333,
+   "spec": 0.5888888888888889,
+   "ba": 0.6611111111111111
+  },
+  "diffCI": [
+   -0.18333333333333335,
+   0.022222222222222254
+  ],
+  "unsureShare": 0.05,
+  "outerChoices": {
+   "rules": 2,
+   "or": 7
+  },
+  "patients": null,
+  "byTask": null,
+  "shipped": {
+   "mode": "rules",
+   "heldOutNotBetter": true
+  }
+ },
+ {
+  "key": "curl",
+  "label": "Elbow flexion / curl (side-on), in a rehab plan",
+  "n": 524,
+  "people": 27,
+  "incorrect": 89,
+  "withModelInput": 336,
+  "rules": {
+   "tp": 85,
+   "fn": 4,
+   "tn": 227,
+   "fp": 208,
+   "sens": 0.9550561797752809,
+   "spec": 0.5218390804597701,
+   "ba": 0.7384476301175256
+  },
+  "combined": {
+   "tp": 83,
+   "fn": 6,
+   "tn": 270,
+   "fp": 165,
+   "sens": 0.9325842696629213,
+   "spec": 0.6206896551724138,
+   "ba": 0.7766369624176676
+  },
+  "diffCI": [
+   0.008185840707964687,
+   0.08342836918478902
+  ],
+  "unsureShare": 0.04770992366412214,
+  "outerChoices": {
+   "model": 23,
+   "stack": 4
+  },
+  "patients": {
+   "n": 213,
+   "rules": {
+    "tp": 83,
+    "fn": 4,
+    "tn": 28,
+    "fp": 98,
+    "sens": 0.9540229885057471,
+    "spec": 0.2222222222222222,
+    "ba": 0.5881226053639846
+   },
+   "combined": {
+    "tp": 81,
+    "fn": 6,
+    "tn": 47,
+    "fp": 79,
+    "sens": 0.9310344827586207,
+    "spec": 0.373015873015873,
+    "ba": 0.6520251778872468
+   }
+  },
+  "byTask": null,
+  "shipped": {
+   "mode": "model",
+   "lambda": 30,
+   "thr": 0.55,
+   "cvScore": 0.7900426191398683
+  }
+ },
+ {
+  "key": "shoulderAbdRaise",
+  "label": "Shoulder side raise (rehab, facing)",
+  "n": 722,
+  "people": 38,
+  "incorrect": 183,
+  "withModelInput": 675,
+  "rules": {
+   "tp": 164,
+   "fn": 19,
+   "tn": 477,
+   "fp": 62,
+   "sens": 0.8961748633879781,
+   "spec": 0.8849721706864564,
+   "ba": 0.8905735170372173
+  },
+  "combined": {
+   "tp": 164,
+   "fn": 19,
+   "tn": 477,
+   "fp": 62,
+   "sens": 0.8961748633879781,
+   "spec": 0.8849721706864564,
+   "ba": 0.8905735170372173
+  },
+  "diffCI": [
+   0,
+   0
+  ],
+  "unsureShare": 0,
+  "outerChoices": {
+   "rules": 38
+  },
+  "patients": {
+   "n": 205,
+   "rules": {
+    "tp": 66,
+    "fn": 12,
+    "tn": 82,
+    "fp": 45,
+    "sens": 0.8461538461538461,
+    "spec": 0.6456692913385826,
+    "ba": 0.7459115687462143
+   },
+   "combined": {
+    "tp": 66,
+    "fn": 12,
+    "tn": 82,
+    "fp": 45,
+    "sens": 0.8461538461538461,
+    "spec": 0.6456692913385826,
+    "ba": 0.7459115687462143
+   }
+  },
+  "byTask": {
+   "uiprmd-abd-rehab": {
+    "n": 200,
+    "rules": {
+     "tp": 93,
+     "fn": 7,
+     "tn": 96,
+     "fp": 4,
+     "sens": 0.93,
+     "spec": 0.96,
+     "ba": 0.9450000000000001
+    },
+    "combined": {
+     "tp": 93,
+     "fn": 7,
+     "tn": 96,
+     "fp": 4,
+     "sens": 0.93,
+     "spec": 0.96,
+     "ba": 0.9450000000000001
+    }
+   },
+   "irds-abd-rehab": {
+    "n": 522,
+    "rules": {
+     "tp": 71,
+     "fn": 12,
+     "tn": 381,
+     "fp": 58,
+     "sens": 0.8554216867469879,
+     "spec": 0.8678815489749431,
+     "ba": 0.8616516178609654
+    },
+    "combined": {
+     "tp": 71,
+     "fn": 12,
+     "tn": 381,
+     "fp": 58,
+     "sens": 0.8554216867469879,
+     "spec": 0.8678815489749431,
+     "ba": 0.8616516178609654
+    }
+   }
+  },
+  "shipped": {
+   "mode": "rules",
+   "heldOutNotBetter": true
+  }
+ },
+ {
+  "key": "shoulderScapRaise",
+  "label": "Shoulder scaption raise (rehab, facing)",
+  "n": 199,
+  "people": 10,
+  "incorrect": 99,
+  "withModelInput": 175,
+  "rules": {
+   "tp": 73,
+   "fn": 26,
+   "tn": 90,
+   "fp": 10,
+   "sens": 0.7373737373737373,
+   "spec": 0.9,
+   "ba": 0.8186868686868687
+  },
+  "combined": {
+   "tp": 90,
+   "fn": 9,
+   "tn": 80,
+   "fp": 20,
+   "sens": 0.9090909090909091,
+   "spec": 0.8,
+   "ba": 0.8545454545454545
+  },
+  "diffCI": [
+   -0.03499999999999992,
+   0.10999999999999999
+  ],
+  "unsureShare": 0.11557788944723618,
+  "outerChoices": {
+   "stack": 3,
+   "or": 6,
+   "model": 1
+  },
+  "patients": null,
+  "byTask": null,
+  "shipped": {
+   "mode": "stack",
+   "lambda": 10,
+   "thr": 0.45,
+   "cvScore": 0.8697474747474747
+  }
+ },
+ {
+  "key": "shoulderFlexRaise",
+  "label": "Shoulder forward raise (rehab, side-on)",
+  "n": 681,
+  "people": 28,
+  "incorrect": 249,
+  "withModelInput": 545,
+  "rules": {
+   "tp": 237,
+   "fn": 12,
+   "tn": 362,
+   "fp": 70,
+   "sens": 0.9518072289156626,
+   "spec": 0.8379629629629629,
+   "ba": 0.8948850959393128
+  },
+  "combined": {
+   "tp": 233,
+   "fn": 16,
+   "tn": 358,
+   "fp": 74,
+   "sens": 0.9357429718875502,
+   "spec": 0.8287037037037037,
+   "ba": 0.882223337795627
+  },
+  "diffCI": [
+   -0.029716428655856775,
+   0.005102040816326592
+  ],
+  "unsureShare": 0.027900146842878122,
+  "outerChoices": {
+   "rules": 24,
+   "model": 3,
+   "or": 1
+  },
+  "patients": {
+   "n": 377,
+   "rules": {
+    "tp": 237,
+    "fn": 12,
+    "tn": 67,
+    "fp": 61,
+    "sens": 0.9518072289156626,
+    "spec": 0.5234375,
+    "ba": 0.7376223644578312
+   },
+   "combined": {
+    "tp": 233,
+    "fn": 16,
+    "tn": 69,
+    "fp": 59,
+    "sens": 0.9357429718875502,
+    "spec": 0.5390625,
+    "ba": 0.7374027359437751
+   }
+  },
+  "byTask": null,
+  "shipped": {
+   "mode": "rules",
+   "heldOutNotBetter": true
+  }
+ }
+]

@@ -104,6 +104,10 @@ const WRITTEN = [
   { id: 'hyrox', topic: 'athletes', keys: ['hyrox', 'hybrid race', 'sled push', 'wall balls'],
     a: 'HYROX training mixes running with the stations at race weight, plus strength. HYROX-specific research is new, so it draws on hybrid-training studies and race demands.',
     src: 'Concurrent-training research', strength: 'limited' },
+  { id: 'sprintMuscles', topic: 'athletes', keys: ['sprint faster', 'run faster', 'faster sprinter', 'top speed', 'sprint speed', 'hip flexors sprint', 'hip flexor strength', 'why hip flexor', 'psoas march', 'adductors sprint', 'calf raises sprint', 'calves for running', 'muscles for sprinting', 'which muscles sprint', 'arm swing', 'tez bhagna', 'speed kaise barhayen'],
+    a: 'Up to a fast stride, you speed up mostly through your calves pushing harder into the ground, which lengthens each step. At top speed the hip muscles take over, mainly the hip flexors, swinging your legs through faster so your steps come quicker. That is why speed work has calf raises plus hip-flexor and inner-thigh strength.',
+    more: 'A 2026 computer simulation ranked hip-flexor strength first and inner-thigh strength second for top speed. It is a model, not a training study yet, so think of it as a strong hint. Your arms mostly keep you balanced; they add very little push.',
+    src: 'Dorn, Schache & Pandy 2012 (PMID 22573774); Hamner, Seth & Delp 2010 (PMID 20691972); Yang, Lin & Pandy 2026, simulation (doi 10.1007/s10439-026-04184-9)', strength: 'limited' },
   // ---------- Rehab ----------
   { id: 'painlimit', topic: 'rehab', keys: ['pain limit', 'pain scale', '3/10', '3 out of 10', 'pain during exercise', 'traffic light', 'pain rule', 'how much pain', 'okay to feel pain'],
     a: 'Some mild pain during rehab exercise is okay if it settles by the next morning: that is how tissues get stronger. If it flares or is worse the next day, ease off.',
@@ -202,10 +206,10 @@ const fromLongevity = () => LONGEVITY_TESTS.filter(t => LONGEVITY_SRC[t.id]).map
   a: `${first(t.how)} Population studies link it to health: they describe groups, not one person.`, src: LONGEVITY_SRC[t.id], from: 'js/longevity.js', strength: 'moderate',
 }));
 // Blood markers: the typical range the app compares with when the lab's range isn't entered.
-const rng = (m, sex) => { const t = Array.isArray(m.typical) ? m.typical : m.typical[sex]; return t[0] == null ? `under ${t[1]}` : t[1] == null ? `over ${t[0]}` : `${t[0]}–${t[1]}`; };
+const rng = (m, sex) => { const t = m.typical == null ? null : Array.isArray(m.typical) ? m.typical : m.typical[sex]; return !t ? 'set by your lab (it changes through the cycle)' : t[0] == null ? `under ${t[1]}` : t[1] == null ? `over ${t[0]}` : `${t[0]}–${t[1]}`; };
 const fromBloods = () => MARKERS.map(m => ({
   id: `blood:${m.id}`, topic: 'bloods', keys: [m.name.toLowerCase().replace(/\s*\(.*?\)/, ''), m.id],
-  a: `${m.name}: the app compares it with your lab's range first, otherwise a typical adult range of ${Array.isArray(m.typical) ? rng(m) : `${rng(m, 'male')} (men), ${rng(m, 'female')} (women)`} ${m.units[0]}. Outside it means worth discussing with your doctor, not a diagnosis.`,
+  a: `${m.name}: the app compares it with your lab's range first, otherwise a typical adult range of ${Array.isArray(m.typical) ? rng(m) : `${rng(m, 'male')} (men), ${rng(m, 'female')} (women)`} ${m.units[0]}. Talk to your doctor about results outside the range; it is not a diagnosis.`,
   src: 'General adult reference ranges', from: 'js/bloods.js', strength: 'none',
 }));
 // Brain lab: each drill's own honest claim.
@@ -240,7 +244,7 @@ const RED = /\b(chest (pain|tight\w*) (when|while|during|on) (i )?(run|train|exe
 export const redFlag = text => RED.test(String(text || ''));
 export const RED_FLAG_TEXT = {
   en: 'Please see a doctor today. If it was sudden or severe, call an ambulance now (' + ambulanceLine('en') + ').',
-  roman: 'Please aaj hi doctor ko dikhayein. Agar achanak ya bohat zyada hai to abhi ambulance call karein (' + ambulanceLine('roman') + ').',
+  roman: 'Please aaj hi doctor ko dikhayein. Agar achanak hua ya bohat shadeed hai to abhi ambulance call karein (' + ambulanceLine('roman') + ').',
   ur: 'براہ کرم آج ہی ڈاکٹر کو دکھائیں۔ اگر اچانک یا شدید ہو تو ابھی ایمبولینس کو کال کریں (' + ambulanceLine('ur') + ')۔',
   ar: 'يرجى مراجعة طبيب اليوم. إذا كان الأمر مفاجئاً أو شديداً فاتصل بالإسعاف الآن (' + ambulanceLine('ar') + ').',
 };
@@ -271,7 +275,7 @@ export function answerText(e) { return e.src ? `${e.a}\nSource: ${e.src}. ${STRE
 export const LEAKS = /js\/|docs\/|\.md\b|\bShred (rule|spec)|provisional|kcal per kg|threshold|algorithm|the app starts|scoring weight/i;
 export const NO_EVIDENCE = {
   en: 'I don\'t have evidence on file for that, so I won\'t guess. QK can look into it.',
-  roman: 'Is ke bare mein mere paas koi evidence nahi hai, is liye andaza nahi lagaun ga. QK dekh lein ge.',
+  roman: 'Is ke bare mein mere paas koi evidence nahi hai, is liye andaza nahi lagaunga. QK dekh lenge.',
 };
 
 /** For the online model: the most relevant entries as grounding text, each with its source to cite. */

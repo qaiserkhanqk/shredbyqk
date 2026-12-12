@@ -12,6 +12,8 @@
 //   - results are cached by a hash of the image, so the same photo always returns the same answer
 //   - the user confirms who cooked it, the one thing a camera can't see, and the app remembers it per dish
 import { DISHES, DISH } from './nutrition.js';
+import { requireAdult } from './aigate.js'; // Gemini terms: adults only (owner, 9 Dec 2026)
+import { CLOUD_FOOD_CONSENT, cloudFoodState, askCloudConsent } from './foodcloud.js';
 
 export const PHOTO_CONFIG = {
   // Your server route (see tools/food-vision-server.mjs). Keep the AI key on the server, never in the app.
@@ -97,13 +99,26 @@ function writeCache(hash, result) {
  */
 // When many people snap at once the server says "busy, try in N seconds": wait once (up to 12 s), then give up
 // politely (the app offers voice and search instead), so phones never hammer an overloaded server.
+// Apple 5.1.2(i) and the privacy policy (docs/PRIVACY-POLICY.md): ask once before the first photo or meal text goes to
+// the food server and its AI service. Nothing is stored until they say yes; "no" throws 'no-consent' and nothing is sent.
+// Where there is no confirm() (Node tests), nothing is asked.
+// One consent and one off switch for photos and voice (js/foodcloud.js). A yes given to the earlier wording (same
+// meaning: photo or text to an AI service, photo not kept) still counts, so nobody is asked twice.
+export const AI_CONSENT_KEY = 'shred_ai_food_ok_v1';
+export const AI_CONSENT_TEXT = CLOUD_FOOD_CONSENT;
+export function aiConsent(ls = globalThis.localStorage, ask = globalThis.confirm) {
+  if (cloudFoodState(ls).off) return false;
+  try { if (ls?.getItem(AI_CONSENT_KEY) && !cloudFoodState(ls).consented) return true; } catch {}
+  return askCloudConsent({ ls, ask, adult: true }); // the age gate is requireAdult(), checked before this
+}
 async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  if (!aiConsent()) throw new Error('no-consent');
   for (let attempt = 0; ; attempt++) {
     const token = PHOTO_CONFIG.getToken?.();
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
     if (r.ok) return r;
     if (r.status === 503 && attempt === 0) { await wait(Math.min(12, +r.headers.get('Retry-After') || 5) * 1000 * (0.8 + Math.random() * 0.4)); continue; }
-    throw new Error(r.status === 503 ? 'busy' : 'server ' + r.status);
+    throw new Error(r.status === 503 ? 'busy' : r.status === 504 ? 'timeout' : r.status === 422 ? 'not-read' : 'server ' + r.status); // all: offer search
   }
 }
 
@@ -111,6 +126,7 @@ async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeo
  * onRefined(result): called later, only if the fast answer was unsure and the double-check came back.
  */
 export async function recognise(file, ctx = {}, onRefined = null) {
+  requireAdult(); // under 18 or age unknown: stop before anything is read or sent
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl, hash, quality } = await prepareImage(file);
   const key = hash + '|' + (ctx.hint || '');
@@ -153,6 +169,7 @@ export function imageQuality(pixels, w, h) {
 /** Words the app's own parser didn't catch ("kadhi chawal ki plate") → dishes from the catalogue, via the server. */
 /** Read one item's calories off a photo of a menu board: { kcal, name } (kcal null when none is printed). */
 export async function readMenuKcal(file, item) {
+  requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl } = await prepareImage(file);
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, item });
@@ -160,6 +177,7 @@ export async function readMenuKcal(file, item) {
 }
 /** A whole menu off a photo: { place, items: [{ name, price, kcal, section }] } (kcal only where printed). */
 export async function readFullMenu(file) {
+  requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl } = await prepareImage(file, 1600); // menu text needs more pixels than a plate
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, all: true });
@@ -167,12 +185,14 @@ export async function readFullMenu(file) {
 }
 /** The numbers on a nutrition label photo (tools/food-vision-server.mjs /food-label). */
 export async function readLabel(file) {
+  requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl } = await prepareImage(file);
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-label'), { image: dataUrl });
   return r.json();
 }
 export async function askText(text) {
+  requireAdult();
   if (!PHOTO_CONFIG.endpoint || !text.trim()) return [];
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-text'), { text });
   return consensus((await r.json()).samples).items.filter(i => i.dish);

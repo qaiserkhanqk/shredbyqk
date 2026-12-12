@@ -144,6 +144,13 @@ export function nextFor(item, sets, o = {}) {
     }
   }
   let kg = round(day ? base * WAVE[day].f : base);
+  // Under 18 (js/youth.js): never more than 10% up from the last weight. Micro plates first; if even those jump
+  // more, keep the weight and add a rep instead [J] (domain training, 10 Dec 2026).
+  if (o.youth && kg > j.kg && (kg - j.kg) / j.kg > 0.1 + 1e-9) {
+    const mk = roundLoad(j.kg + stepKg(cls, unit, true), cls, unit, true);
+    if (mk > j.kg && (mk - j.kg) / j.kg <= 0.1 + 1e-9) { kg = mk; why = `${why} Under 18: a small jump (micro plates).`; }
+    else { kg = j.kg; base = j.kg; action = 'reps'; reps = Math.min((reps || j.best) + 1, Math.max(reps || 0, j.best + 1)); why = 'Under 18: same weight, one more rep. The weight goes up when the jump is 10% or less.'; }
+  }
   if (o.light) { kg = round(day ? (j.kg / (lastDay ? WAVE[lastDay].f : 1)) * WAVE[day].f : j.kg); nSets = Math.max(1, Math.round(nSets * 2 / 3)); why = 'Light week: same weight, fewer sets, so you recover and come back stronger.'; action = 'light'; }
   // Strength programmes: a weekly wave in % of the estimated max (o.pct, e.g. 0.75 → 0.825 → 0.9, then a deload),
   // for the barbell lifts with a fixed rep target. Capped so the target reps still leave a rep in the tank, because

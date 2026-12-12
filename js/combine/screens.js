@@ -11,13 +11,19 @@
 import { angle } from '../angles.js';
 import { fppa } from '../kneetest.js';
 import { measuredFps } from '../measure.js';
+import { SPRINT_LEAN_DEG, SPRINT_FOOT_AHEAD } from '../sprint.js';
+
+// Drop-landing lines, signed off by QK on 11 Dec 2026 after the AddBiomechanics check
+// (docs/norms-addbiomechanics-2026-12-11.md): knees narrower than 75% of ankle width (front), under 15° of knee bend at
+// touch-down (side).
+export const LAND_KNEE_ANKLE_RATIO = 0.75, LAND_TOUCHDOWN_KNEE_DEG = 15;
 
 const median = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
 const r0 = v => Math.round(v);
 const hipX = px => (px[23].x + px[24].x) / 2, hipY = px => (px[23].y + px[24].y) / 2;
-const SIDE = { L: { s: 11, h: 23, k: 25, a: 27, heel: 29, toe: 31 }, R: { s: 12, h: 24, k: 26, a: 28, heel: 30, toe: 32 } };
-const kneeA = (px, j) => angle(px[j.h], px[j.k], px[j.a]); // 180 = straight
-const fromVert = (top, bot) => Math.atan2(top.x - bot.x, bot.y - top.y) * 180 / Math.PI; // signed, + = top ahead in +x
+export const SIDE = { L: { s: 11, h: 23, k: 25, a: 27, heel: 29, toe: 31 }, R: { s: 12, h: 24, k: 26, a: 28, heel: 30, toe: 32 } };
+export const kneeA = (px, j) => angle(px[j.h], px[j.k], px[j.a]); // 180 = straight
+export const fromVert = (top, bot) => Math.atan2(top.x - bot.x, bot.y - top.y) * 180 / Math.PI; // signed, + = top ahead in +x
 const legLenPx = (px, j) => Math.hypot(px[j.h].x - px[j.a].x, px[j.h].y - px[j.a].y);
 
 /* ------------------------------------------------------------------ faults → fixes */
@@ -217,26 +223,37 @@ export function sprint(frames) {
     metric('Trunk lean', r0(lean), '°', 'tall at top speed', 'coaching'),
   ];
   const faults = [];
-  if (td > 0.3) faults.push(finding('overstride', r0(td * 100), '% of leg length', { threshold: 'over 30% (coaching guide; no validated cut-off)' }));
+  // Foot-ahead 0.35 and trunk lean 20°: the same lines as js/sprint.js (AddBiomechanics lab running already passes 0.30
+  // at 5 m/s and 15° lean flagged half the runners). Signed off by QK, 11 Dec 2026; docs/norms-addbiomechanics-2026-12-11.md.
+  if (td > SPRINT_FOOT_AHEAD) faults.push(finding('overstride', r0(td * 100), '% of leg length', { threshold: `over ${SPRINT_FOOT_AHEAD * 100}% (coaching guide; no validated cut-off)` }));
   if (sep < -20) faults.push(finding('poorFrontSide', r0(sep), '° (free thigh behind)', { threshold: 'free thigh more than 20° behind the stance thigh (coaching guide)' }));
   if (drop > 0.08) faults.push(finding('sprintCollapse', +(drop * 100).toFixed(1), '% of leg length', { threshold: 'over 8% (coaching guide)' }));
-  if (lean > 15) faults.push(finding('sprintLean', r0(lean), '°', { threshold: 'over 15° at top speed (coaching guide)' }));
+  if (lean > SPRINT_LEAN_DEG) faults.push(finding('sprintLean', r0(lean), '°', { threshold: `over ${SPRINT_LEAN_DEG}° at top speed (coaching guide)` }));
   const notes = ['These items are taken from the Sprint Mechanics Assessment Score (S-MAS), which coaches score by eye from 240 fps video. Automatic scoring of S-MAS is new and not yet validated, so use it as a screen and have QK review the video.'];
   if (fps < 120) notes.unshift(`Filmed at ${Math.round(fps)} fps. Sprint touch-downs need 240 fps slow-motion.`);
   return { ok: true, fps: Math.round(fps), steps: tds.length, metrics, faults, notes };
 }
 
 /* ---- drop landing: initial contact = feet arrive at the floor after the drop */
-function landingContact(frames) {
-  const footY = px => Math.max(px[27].y, px[28].y, px[29].y, px[30].y, px[31].y, px[32].y);
+const bothFeetY = px => Math.max(px[27].y, px[28].y, px[29].y, px[30].y, px[31].y, px[32].y);
+/** Every frame where the feet (footY: lowest foot point, px) arrive at the floor after being well above it (on the box or
+ *  in the air). minGapMs: a later arrival sooner than this after the last one (the rebound jump) is not counted.
+ *  floorY: the floor's height in the picture, when the caller knows it (default: where the feet are at the end). */
+export function landingContacts(frames, footY = bothFeetY, minGapMs = 0, floorY = null) {
   const n = frames.length, end = frames.slice(Math.round(n * 0.8));
-  const floor = median(end.map(f => footY(f.px)));
+  const floor = floorY ?? median(end.map(f => footY(f.px)));
   const leg = median(frames.map(f => legLenPx(f.px, SIDE.L)));
-  // First frame the feet are on the floor, after having been well above it (on the box / in the air).
+  const out = [];
   let up = false;
-  for (let i = 0; i < n; i++) { const y = footY(frames[i].px); if (y < floor - leg * 0.15) up = true; else if (up && y >= floor - leg * 0.03) return i; }
-  return -1;
+  for (let i = 0; i < n; i++) {
+    const y = footY(frames[i].px);
+    if (y < floor - leg * 0.15) up = true;
+    else if (up && y >= floor - leg * 0.03) { up = false; if (!out.length || frames[i].t - frames[out[out.length - 1]].t >= minGapMs) out.push(i); }
+  }
+  return out;
 }
+// First frame the feet are on the floor, after having been well above it (on the box / in the air).
+const landingContact = frames => landingContacts(frames)[0] ?? -1;
 export function landFront(frames) {
   const fps = measuredFps(frames.map(f => f.t)), ic = landingContact(frames);
   if (ic < 0) return fail('Couldn\'t see the landing. Step off the box with your feet in view.');
@@ -247,7 +264,8 @@ export function landFront(frames) {
   const lat = Math.max(...win.map(f => Math.abs(fromVert({ x: (f.px[11].x + f.px[12].x) / 2, y: (f.px[11].y + f.px[12].y) / 2 }, { x: hipX(f.px), y: hipY(f.px) }))));
   const metrics = [metric('Knee inward angle (worse knee)', r0(fp), '°', 'smaller is better', 'study'), metric('Knee-to-ankle width ratio', +ratio.toFixed(2), '', '1.0 = knees as wide as ankles', 'study'), metric('Trunk side lean', r0(lat), '°', 'minimal', 'study')];
   const faults = [];
-  if (fp > 10 || ratio < 0.8) faults.push(finding('kneeValgus', r0(fp), '° inward', { threshold: 'over 10° or knees narrower than 80% of ankle width (coaching guide; no validated cut-off)' }));
+  // Width ratio 0.75 (was 0.8, which flagged 3 of 10 healthy lab landings). Signed off by QK, 11 Dec 2026.
+  if (fp > 10 || ratio < LAND_KNEE_ANKLE_RATIO) faults.push(finding('kneeValgus', r0(fp), '° inward', { threshold: `over 10° or knees narrower than ${LAND_KNEE_ANKLE_RATIO * 100}% of ankle width (coaching guide; no validated cut-off)` }));
   if (lat > 10) faults.push(finding('landTrunkLean', r0(lat), '°', { threshold: 'over 10° (coaching guide; trunk lean is a LESS item)' }));
   return { ok: true, fps: Math.round(fps), metrics, faults, notes: ['Front-view angles are rough. In 2D video studies, changes under about 8° between tests were within measurement noise (Munro 2012).'] };
 }
@@ -259,8 +277,10 @@ export function landSide(frames) {
   const flexIC = 180 - kneeA(frames[ic].px, S);
   const peak = Math.max(...frames.slice(ic, ic + Math.max(4, Math.round(fps * 0.35))).map(f => 180 - kneeA(f.px, S)));
   const disp = peak - flexIC;
-  const metrics = [metric('Knee bend at touch-down', r0(flexIC), '°', 'over 30° (based on LESS)', 'coaching'), metric('Extra knee bend after touch-down', r0(disp), '°', 'over 45° (based on LESS)', 'coaching')];
-  const faults = flexIC < 30 || disp < 45 ? [finding('stiffLanding', `${r0(flexIC)}° / ${r0(disp)}°`, '', { threshold: 'under 30° at touch-down or under 45° after it (coaching guide based on LESS items, Padua 2009)' })] : [];
+  // Touch-down 15° (was 30°, the LESS scoring item, which flagged all 10 healthy lab drop landings: median about 18°).
+  // Signed off by QK, 11 Dec 2026; docs/norms-addbiomechanics-2026-12-11.md.
+  const metrics = [metric('Knee bend at touch-down', r0(flexIC), '°', `over ${LAND_TOUCHDOWN_KNEE_DEG}° (coaching guide)`, 'coaching'), metric('Extra knee bend after touch-down', r0(disp), '°', 'over 45° (based on LESS)', 'coaching')];
+  const faults = flexIC < LAND_TOUCHDOWN_KNEE_DEG || disp < 45 ? [finding('stiffLanding', `${r0(flexIC)}° / ${r0(disp)}°`, '', { threshold: `under ${LAND_TOUCHDOWN_KNEE_DEG}° at touch-down or under 45° after it (coaching guide; the after-touch-down item is from LESS, Padua 2009)` })] : [];
   return { ok: true, fps: Math.round(fps), metrics, faults, notes: [] };
 }
 

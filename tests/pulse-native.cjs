@@ -15,7 +15,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
 // Runs inside the page before the app loads. window.__pulse.kind picks what the "camera" sees.
 function fakeNative() {
   const speed = 10, fps = 240, t0 = 512345.678; // camera clock: seconds since boot, as on an iPhone
-  const st = window.__pulse = { kind: 'good', starts: 0, stops: 0, locks: 0, unlocks: 0, listeners: 0 };
+  const st = window.__pulse = { kind: 'good', starts: 0, stops: 0, locks: 0, unlocks: 0, listeners: 0, dims: [] };
   let timer = 0, cb = null, simT = t0, lastIbi = 0.9, nextBeat = t0 + 0.5, prevBeat = t0;
   const sample = () => {
     simT += 1 / fps;
@@ -32,6 +32,11 @@ function fakeNative() {
       case 'lateslip': { const e = simT - st.startT; return e > 52 ? { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() } : { r: 200 - 3 * pulse + noise(), g: 40 - 0.8 * pulse + noise(), b: 25 + noise() }; }
       case 'uncovered': return { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() };
       case 'dark': return { r: 6 + noise(), g: 3, b: 3 };
+      // QK's iPhone 12, 2026-12-09: flash on, automatic exposure and white balance pin red at 255 and lift green and blue.
+      // The old finger check (red at least 1.3 × green) never accepted this, so no reading ever started.
+      case 'iphone12': return { r: 255, g: 212 - 6 * pulse + noise(), b: 188 - 2 * pulse + noise() };
+      // Finger sliding on and off the lens every ~0.3 s.
+      case 'moving': return Math.floor(simT / 0.3) % 2 ? { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() } : { r: 200 - 3 * pulse + noise(), g: 40 + noise(), b: 25 + noise() };
     }
   };
   const PulseCamera = {
@@ -44,6 +49,7 @@ function fakeNative() {
       return { fps: 240, torch: true }; },
     async stop() { st.stops++; clearInterval(timer); cb = null; },
     async lock() { st.locks++; }, async unlock() { st.unlocks++; },
+    async torchLevel(o) { st.dims.push(o.level); return { torchLevel: o.level }; },
     async addListener(ev, fn) { st.listeners++; cb = fn; return { remove: async () => { cb = null; } }; },
     async removeAllListeners() { cb = null; },
   };
@@ -62,7 +68,7 @@ function fakeNative() {
     await p.evaluate(k => { window.__pulse.kind = k; }, kind);
     await p.evaluate(s => document.querySelector(s).click(), btn);
     const got = await p.waitForSelector('#mResult:not([hidden])', { timeout: ms }).then(() => true).catch(() => false);
-    const out = { got, value: got ? await p.textContent('#mValue') : '', status: await p.textContent('#mStatus'), quality: await p.textContent('#mQuality'),
+    const out = { got, value: got ? await p.textContent('#mValue') : '', what: got ? await p.textContent('#mWhat') : '', chip: await p.textContent('#mFinger'), bar: await p.evaluate(() => parseFloat(document.querySelector('#mQBar')?.style.getPropertyValue('--q')) || 0), status: await p.textContent('#mStatus'), quality: await p.textContent('#mQuality'),
       retry: await p.isVisible('#mRetry'), guide: await p.isVisible('#mGuide'), found: await p.textContent('#mFound'), st: await p.evaluate(() => ({ ...window.__pulse })),
       wave: await p.evaluate(() => { const cv = document.querySelector('#mWave'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }) };
     await p.evaluate(() => { const ov = document.querySelector('#measure'); if (!ov.hidden) (document.querySelector('#mResult').hidden ? document.querySelector('#mCancel') : document.querySelector('#mDone')).click(); });
@@ -73,11 +79,26 @@ function fakeNative() {
     check('the app sees the native pulse camera', await p.evaluate(() => !!window.Capacitor?.Plugins?.PulseCamera));
 
     let r = await run('good', '#vHrv', 20000);
+    check('HRV asks the plugin for 120 fps, not 240 (darker frames at 240; needs trying on the phone)', r.st.fps === 120, `asked ${r.st.fps}`);
+    check('a well-lit fingertip keeps the torch at full power', r.st.dims.length === 0, JSON.stringify(r.st.dims));
     check('1-minute HRV with a steady fingertip gives a reading', r.got && /ms/.test(r.value), JSON.stringify({ value: r.value, status: r.status }));
     check('reading done: the guide is out of the way', !r.guide);
     check('the pulse wave is drawn while measuring', r.wave > 50, `${r.wave} painted pixels`);
     check('the camera is stopped afterwards', r.st.stops >= 1);
     check('exposure is frozen only once the fingertip is on (the app asks for it)', r.st.locks >= 1, `locks ${r.st.locks}`);
+
+    r = await run('iphone12', '#vHrv', 20000);
+    check('iPhone 12 picture (red pinned at 255, flash on): finger detected and an HRV estimate given', r.got && /ms/.test(r.value) && /estimate/i.test(r.what), JSON.stringify({ value: r.value, status: r.status, what: r.what }));
+    check('finger chip and signal-quality bar are on screen', /Finger detected/.test(r.chip) && r.bar > 50, JSON.stringify({ chip: r.chip, bar: r.bar }));
+
+    check('red pinned at 255: the torch is dimmed once, slightly below full power', r.st.dims.length === 1 && r.st.dims[0] > 0.5 && r.st.dims[0] < 1, JSON.stringify(r.st.dims));
+    await p.evaluate(() => { window.__pulse.dims = []; });
+    r = await run('iphone12', '#vHr', 15000);
+    check('heart rate asks for 60 fps', r.st.fps === 60, `asked ${r.st.fps}`);
+    check('iPhone 12 picture: 30-second heart rate given', r.got && /bpm/.test(r.value), JSON.stringify({ value: r.value, status: r.status }));
+
+    r = await run('moving', '#vHrv', 9000);
+    check('finger moving on and off: says it is moving, keep still', !r.got && /moving/i.test(r.status) && /still/i.test(r.status), r.status);
 
     r = await run('good', '#vHrv2', 30000);
     check('2-minute HRV gives a reading', r.got && /ms/.test(r.value), JSON.stringify({ value: r.value, status: r.status }));
@@ -86,7 +107,7 @@ function fakeNative() {
     check('a 2-second slip after 35 s: the reading still finishes', r.got && /ms/.test(r.value), JSON.stringify({ value: r.value, status: r.status, quality: r.quality }));
 
     r = await run('lateslip', '#vHrv', 20000);
-    check('finger slips off after ~48 s of signal: the reading is worked out from what was recorded', r.got && /ms/.test(r.value) && /first \d+ seconds/.test(await p.textContent('#mWhat')), JSON.stringify({ value: r.value, status: r.status }));
+    check('finger slips off after ~48 s of signal: heart rate only (HRV needs a full minute), and it says so', r.got && /bpm/.test(r.value) && /HRV not shown/.test(r.what) && /minute/.test(r.what) && /estimate/.test(r.what), JSON.stringify({ value: r.value, what: r.what }));
     const lg = await p.evaluate(() => JSON.parse(localStorage.getItem('pulseLog') || 'null'));
     check('what the camera saw is kept on the phone for checking', lg && lg.native && lg.log.some(x => x.what === 'finger lost'), JSON.stringify(lg && { how: lg.how, n: lg.log.length }));
 
@@ -95,7 +116,8 @@ function fakeNative() {
 
     await p.evaluate(() => { window.__pulse.locks = 0; });
     r = await run('uncovered', '#vHrv', 9000);
-    check('no fingertip: says to cover the lens and the flash', !r.got && /lens/i.test(r.status) && /flash/i.test(r.status), r.status);
+    check('no fingertip: says to cover the flash and the lens beside it', !r.got && /lens/i.test(r.status) && /flash/i.test(r.status), r.status);
+    check('no fingertip: the chip says no finger', /No finger/.test(r.chip), r.chip);
     check('no fingertip: the placement guide is showing', r.guide && /Looking/.test(r.found), JSON.stringify({ guide: r.guide, found: r.found }));
     check('exposure is not frozen while no fingertip is on', r.st.locks === 0, `locks ${r.st.locks}`);
 

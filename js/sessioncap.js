@@ -1,0 +1,222 @@
+// Run and HYROX days under a short time cap (fx-workoutgaps, 11 Dec 2026). Pure; tests/sessioncap.test.mjs and the
+// 1,000-profile run (tests/domaintrain-training.test.mjs). Rules and judgement calls: docs/athlete-programming-logic.md
+// ("Short time cap on run and HYROX days").
+//
+// Before: the general time cap (warmup.fitTo) only knows sets. It can't shorten a long run, so a 30-minute cap gave a
+// 60-minute long run (28 sessions over the cap in the 1,000-profile run), or it dropped the run that came after the
+// lifts. Now:
+//   - Timed runs are shortened to fit, keeping their intent: an easy or long run stays easy (the note says not to
+//     speed up to make up the distance). Shortest worthwhile: long 20 min, easy 15, tempo 10 [J]; below that only when
+//     nothing else fits, never under 10.
+//   - The long run can move: when another training day this week has time for the full run, the note names it.
+//   - Interval runs lose rounds (not below 3) and HYROX blocks lose rounds (not below 2), keeping run-then-station.
+//     Then stations go from the end (at least one stays), then runs drop to 500 m: a compromised-running block, still
+//     straight from the run into the station.
+//   - A run the programme does as its own session ("later in the day or the next morning") is fitted on its own.
+//   - Weekly running comes back gradually: after a shortened run, the same run grows about 10% a week (at least
+//     1 minute), interval and HYROX rounds by one a week, until back to the full session. Common practice is to raise
+//     weekly running by about 10% at most [J]; one trial found no difference in injuries between 10% and 24% weekly
+//     increases in novices (Buist 2008, doi:10.1177/0363546507307505), so this is a cautious default, not a proven limit.
+import { dayMinutes, fitTo } from './warmup.js';
+import { pairUp } from './personal.js';
+
+export const RUNCAP = Object.freeze({
+  floor: { long: 20, easy: 15, tempo: 10 }, // [J] shortest worthwhile run of each type
+  hardFloor: 10,                            // [J] never shorter than this
+  minIntervalRounds: 3, minHyroxRounds: 2,  // [J]
+  shortRun: '500 m',
+  ramp: 0.1, rampDays: 5, keepDays: 42,     // [J] +10% a week (a step needs 5+ days since the last one); forget after 6 weeks
+});
+
+const ENDURANCE = ['run', 'hyrox'];
+const isRehab = it => /^Rehab/.test(it?.[4] || '');
+// The programme says this run is its own session (engineIron: "Later in the day or the next morning").
+export const SEPARATE = /later in the day|next morning|own session/i;
+const MIN_RE = /^(\d+)\s*min$/;
+
+/** What kind of piece an item is on a run or HYROX day. */
+export function partOf(it, lib) {
+  const x = lib[it[0]]; if (!x || isRehab(it)) return isRehab(it) ? 'rehab' : 'other';
+  if (ENDURANCE.includes(x.kind) || x.kind === 'cardio') {
+    if (MIN_RE.test(String(it[2]).trim())) return 'timed';
+    if (x.work && /^(\d+)\s*(rounds?\b|×|x\b)/.test(String(it[2]).trim())) return 'interval';
+    if (it[0] === 'hyroxRun') return 'hyroxRun';
+    if (x.kind === 'hyrox') return 'station';
+  }
+  return 'other';
+}
+const runType = id => (id === 'runLong' ? 'long' : id === 'runTempo' ? 'tempo' : 'easy');
+
+/** The running volume an item carries: { unit: 'min'|'rounds'|'sets', n } or null. */
+export function amountOf(it, lib) {
+  const part = partOf(it, lib), r = String(it[2]).trim();
+  if (part === 'timed') return { unit: 'min', n: +MIN_RE.exec(r)[1] };
+  if (part === 'interval') return { unit: 'rounds', n: +/^(\d+)/.exec(r)[1] };
+  if (part === 'hyroxRun') return { unit: 'sets', n: it[1] };
+  return null;
+}
+function withAmount(it, unit, n) {
+  const o = it.slice();
+  if (unit === 'min') o[2] = `${n} min`;
+  else if (unit === 'rounds') o[2] = String(o[2]).replace(/^\d+/, String(n));
+  else o[1] = n;
+  return o;
+}
+
+const DAY = 864e5, dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+/** Today's ceiling for a run that was shortened before: about +10% a week (rounds: +1), from the last time it was
+ *  shortened. `rec` = { given, at, base } from rampAfter. null = no ceiling. */
+export function rampCeiling(rec, unit, now = Date.now()) {
+  if (!rec || now - rec.at > RUNCAP.keepDays * DAY) return null;
+  const sameDay = dayStart(rec.at) === dayStart(now), basis = sameDay ? rec.base : rec.given;
+  if (basis == null) return null;
+  if (sameDay || now - rec.at < RUNCAP.rampDays * DAY) return basis;
+  return unit === 'min' ? Math.max(basis + 1, Math.floor(basis * (1 + RUNCAP.ramp))) : basis + 1;
+}
+/** The ramp record after today's session: kept while a run is below its full length, cleared once it is back. */
+export function rampAfter(store = {}, scaled = {}, now = Date.now()) {
+  const out = { ...store };
+  for (const [id, s] of Object.entries(scaled)) {
+    const prev = store[id];
+    if (s.given >= s.full) { delete out[id]; continue; }
+    const base = prev && dayStart(prev.at) !== dayStart(now) ? prev.given : prev?.base ?? null;
+    out[id] = { given: s.given, at: now, base, unit: s.unit };
+  }
+  return out;
+}
+
+/** The weekday (0–6) among the training days with the most time, and its minutes (Infinity when no limit is set). */
+export function longestDay(budget = {}, days = []) {
+  let best = null;
+  for (const d of days) { const m = budget?.[d] ? +budget[d] : Infinity; if (!best || m > best.minutes) best = { day: d, minutes: m }; }
+  return best;
+}
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** The items a run or HYROX day splits into: the main session, then any run done as its own session. */
+export function sessionsOf(items) {
+  const own = items.filter(it => SEPARATE.test(it[4] || '')), main = items.filter(it => !SEPARATE.test(it[4] || ''));
+  return own.length && main.length ? [main, own] : [items];
+}
+const has = (items, lib) => items.some(it => ['timed', 'interval', 'hyroxRun', 'station'].includes(partOf(it, lib)));
+const led = (items, lib) => { const first = items.find(it => !isRehab(it)); return !!first && partOf(first, lib) !== 'other'; };
+
+/**
+ * Today's items fitted into `cap` minutes (null = no cap; the weekly run ramp still applies).
+ * opts: warm(items) → warm-up sets, last (ramp records from rampAfter), now, longest ({ day, minutes } from longestDay).
+ * @returns { items, minutes, cut, notes, scaled: { id: { full, given, unit } } for every run on the day (for rampAfter), paired }
+ */
+export function fitDay(items, cap, lib, { warm = () => 0, last = {}, now = Date.now(), longest = null } = {}) {
+  const notes = [], scaled = {};
+  const mins = list => dayMinutes(list, warm(list), lib);
+  // 1. The weekly run ramp, before any time cap.
+  let out = items.map(it => {
+    const a = amountOf(it, lib); if (!a) return it;
+    const ceil = rampCeiling(last?.[it[0]], a.unit, now);
+    if (ceil == null || ceil >= a.n) return it;
+    scaled[it[0]] = { full: a.n, given: ceil, unit: a.unit };
+    notes.push(`${lib[it[0]].name}: ${ceil}${a.unit === 'min' ? ' min' : a.unit === 'rounds' ? ' rounds' : ' rounds'} of ${a.n} this week. After a shorter week, runs go back up about 10% a week.`);
+    return withAmount(it, a.unit, ceil);
+  });
+  const finish = (list, cut = [], paired = 0) => {
+    for (const it of list) { const a = amountOf(it, lib), src = items.find(x => x[0] === it[0]), full = src && amountOf(src, lib); if (a && full) scaled[it[0]] = { full: full.n, given: a.n, unit: a.unit }; }
+    return { items: list, minutes: Math.max(...sessionsOf(list).map(mins)), cut, notes, scaled, paired };
+  };
+  if (!cap) return finish(out);
+  const sessions = sessionsOf(out);
+  if (sessions.length > 1) { // lifts, then a run as its own session: each fits the cap on its own
+    const a = fitPlain(sessions[0], cap, lib, warm), b = fitRun(sessions[1], cap, lib, warm, notes, items, longest);
+    if (b.moved) notes.push(`${lib[b.moved].name} is its own session: later today or tomorrow morning.`);
+    return finish([...a.items, ...b.items], [...a.cut, ...b.cut], a.paired);
+  }
+  if (!has(out, lib) || !led(out, lib)) { const a = fitPlain(out, cap, lib, warm); return finish(a.items, a.cut, a.paired); }
+  const r = fitRun(out, cap, lib, warm, notes, items, longest);
+  return finish(r.items, r.cut);
+}
+
+// A lifting day: supersets first, then the usual trim (warmup.fitTo). HYROX stations on a lifting day are accessories.
+function fitPlain(items, cap, lib, warm) {
+  if (dayMinutes(items, warm(items), lib) <= cap) return { items, cut: [], paired: 0 };
+  const paired = pairUp(items, lib), np = paired.filter((it, i) => it[5] && it[5] !== items[i]?.[5]).length / 2;
+  const f = fitTo(paired, cap, warm(paired), lib);
+  return { items: f.items, cut: f.cut, paired: np };
+}
+
+// A run or HYROX day (or a run as its own session).
+function fitRun(items, cap, lib, warm, notes, src, longest) {
+  const out = items.map(it => it.slice()), cut = [];
+  const fits = () => { const l = out.filter(Boolean); return dayMinutes(l, warm(l), lib) <= cap; };
+  const idx = part => out.map((it, i) => (partOf(it, lib) === part ? i : -1)).filter(i => i >= 0);
+  const name = it => lib[it[0]]?.name || it[0];
+  if (fits()) return { items: out, cut };
+  // a. Extras (plank, calf raises): 2 sets, then left out.
+  for (const i of idx('other').reverse()) if (!fits() && out[i][1] > 2) { cut.push({ id: out[i][0], from: out[i][1], to: 2 }); out[i][1] = 2; }
+  for (const i of idx('other').reverse()) if (!fits()) { cut.push({ id: out[i][0], from: out[i][1], to: 0 }); out[i] = null; }
+  for (let i = out.length - 1; i >= 0; i--) if (!out[i]) out.splice(i, 1);
+  // b. Rounds: interval rounds and HYROX rounds come down together, one at a time.
+  const roundsBefore = Object.fromEntries(out.map(it => [it[0], amountOf(it, lib)?.n ?? it[1]]));
+  for (let guard = 0; guard < 20 && !fits(); guard++) {
+    let changed = false;
+    for (const it of out) {
+      const p = partOf(it, lib);
+      if (p === 'interval') { const a = amountOf(it, lib), lo = Math.max(RUNCAP.minIntervalRounds, Math.ceil(a.n / 2)); if (a.n > lo) { Object.assign(it, withAmount(it, 'rounds', a.n - 1)); changed = true; } }
+      else if ((p === 'hyroxRun' || p === 'station') && it[1] > RUNCAP.minHyroxRounds) { it[1]--; changed = true; }
+    }
+    if (!changed) break;
+  }
+  // c. Timed runs: shorter, same intent.
+  const shorten = floorOf => {
+    for (const it of out) {
+      if (partOf(it, lib) !== 'timed' || fits()) continue;
+      const full = amountOf(it, lib).n, floor = Math.min(full, floorOf(it));
+      let m = full; const step = n => (n > 30 ? (n % 5 ? n - (n % 5) : n - 5) : n - 1); // 5-minute steps above 30 min
+      while (m > floor) { m = Math.max(floor, step(m)); Object.assign(it, withAmount(it, 'min', m)); if (fits()) break; }
+    }
+  };
+  shorten(it => RUNCAP.floor[runType(it[0])]);
+  // d. HYROX stations (and the stations after intervals) from the end; at least one stays after the runs.
+  const stations = idx('station');
+  for (const i of stations.slice(1).reverse()) if (!fits()) { cut.push({ id: out[i][0], from: out[i][1], to: 0 }); out[i] = null; }
+  for (let i = out.length - 1; i >= 0; i--) if (!out[i]) out.splice(i, 1);
+  // e. Compromised running: 500 m runs, still straight into the station.
+  let shortRuns = false;
+  for (const i of idx('hyroxRun')) if (!fits() && /km/.test(String(out[i][2]))) { out[i][2] = RUNCAP.shortRun; shortRuns = true; }
+  // f. Sore-area moves to one set; then runs below their usual floor, never under 10 minutes; then 2 interval rounds.
+  for (const it of out) if (!fits() && isRehab(it) && it[1] > 1) { cut.push({ id: it[0], from: it[1], to: 1 }); it[1] = 1; }
+  shorten(() => RUNCAP.hardFloor);
+  for (const it of out) { const a = partOf(it, lib) === 'interval' && amountOf(it, lib); while (a && !fits() && amountOf(it, lib).n > 2) Object.assign(it, withAmount(it, 'rounds', amountOf(it, lib).n - 1)); }
+
+  // What changed, in words.
+  for (const it of out) {
+    const a = amountOf(it, lib), s = src.find(x => x[0] === it[0]), full = s && amountOf(s, lib);
+    if (!a || !full || a.n >= full.n) continue;
+    if (a.unit === 'min') {
+      const t = runType(it[0]), what = { long: 'Long run', easy: 'Easy run', tempo: 'Tempo run' }[t] || name(it);
+      notes.push(`${what} shortened to ${a.n} of ${full.n} min to fit your time. ${t === 'tempo' ? 'Same effort, fewer minutes.' : 'Keep it easy: you should be able to talk in full sentences. Don\'t speed up to make up the distance.'}`);
+      if (t === 'long' && longest && longest.minutes >= full.n + 10) notes.push(`Your longest training day is ${WEEKDAY[longest.day]}${Number.isFinite(longest.minutes) ? ` (${longest.minutes} min)` : ''}: do the full long run then if you can.`);
+    } else if (a.unit === 'rounds') notes.push(`${name(it)}: ${a.n} of ${full.n} rounds today. Same pace every round.`);
+  }
+  const hy = out.find(it => partOf(it, lib) === 'hyroxRun');
+  if (hy && hy[1] < roundsBefore[hy[0]]) notes.push(`HYROX block: ${hy[1]} rounds today to fit your time. Still run straight into each station.`);
+  if (shortRuns) notes.push(`Runs cut to ${RUNCAP.shortRun} today: a shorter compromised-running block, same run-into-station rhythm.`);
+  for (const it of out) if (partOf(it, lib) === 'station') { const s = src.find(x => x[0] === it[0]); if (s && it[1] < s[1] && !cut.some(c => c.id === it[0])) cut.push({ id: it[0], from: s[1], to: it[1] }); }
+  return { items: out, cut, moved: out.some(it => SEPARATE.test(it[4] || '')) ? out.find(it => SEPARATE.test(it[4] || ''))[0] : null };
+}
+
+/** The dose for the guided timer: today's minutes or rounds from the plan, else the library default. */
+export function doseOf(x, it) {
+  const r = String(it?.[2] ?? '').trim(), m = MIN_RE.exec(r), n = /^(\d+)\s*(rounds?\b|×|x\b)/.exec(r);
+  return { mins: m ? +m[1] : x?.mins, rounds: n ? +n[1] : x?.rounds };
+}
+
+/** The library item with today's dose laid over it, so the coach's intro line and the timer use the same numbers. */
+export function withDose(x, it) {
+  const d = doseOf(x, it);
+  return { ...x, ...(d.mins != null && { mins: d.mins }), ...(d.rounds != null && { rounds: d.rounds }) };
+}
+
+/** Minutes for steady cardio (walk, easy bike, easy run): today's plan minutes, else the timed default, else the hold. */
+export function steadyMins(x, it) {
+  const m = withDose(x, it).mins;
+  return m != null ? m : Math.round((x?.hold || 600) / 60);
+}

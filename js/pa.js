@@ -91,7 +91,7 @@ export function greetReply(ctx = {}, lang = 'en', said = '') {
   const R = lang === 'roman', n = ctx.name ? ` ${ctx.name}` : '', kind = clientKind(ctx), w = ctx.workout, f = ctx.food;
   const hi = /salam|salaam|assalam|\baoa\b|\bslm\b/i.test(said) ? `Wa alaikum salam${n}!` : R ? `Hi${n}!` : `Hey${n}!`;
   const items = w?.items?.length ? w.items.slice(0, 3).map(x => x.replace(/\s+\d.*$/, '')).join(', ') : '';
-  const today = !w ? '' : w.done ? (R ? ' Aaj ki workout ho chuki, shabash.' : ' Today\'s workout is done, well done.')
+  const today = !w ? '' : w.done ? (R ? ' Aaj ka workout ho gaya, shabash.' : ' Today\'s workout is done, well done.')
     : w.rest ? (R ? ' Aaj rest day hai.' : ' Today is a rest day.') : (R ? ` Aaj: ${w.name}${items ? ` (${items})` : ''}.` : ` Today: ${w.name}${items ? ` (${items})` : ''}.`);
   const left = f && f.kcalLeft != null ? (R ? ` ${f.kcalLeft.toLocaleString('en-GB')} kcal aur ${f.proteinLeft} g protein baqi hain.` : ` ${f.kcalLeft.toLocaleString('en-GB')} kcal and ${f.proteinLeft} g protein left today.`) : '';
   const start = w && !w.done && !w.rest ? [{ label: R ? 'Workout shuru' : 'Start today\'s session', a: 'start' }] : [];
@@ -111,12 +111,12 @@ export function greetReply(ctx = {}, lang = 'en', said = '') {
 /** "I'm an athlete" with no sport: ask which, and offer the tests. */
 export function athleteReply(lang = 'en') {
   return lang === 'roman'
-    ? { reply: 'Zabardast! Kaunsa sport khelte hain, aur position kya hai? Bata dein (jaise "cricket, fast bowler") aur main plan set kar dun ga. Pehle apni speed aur power test karni ho to Performance Lab mein Athlete Combine hai.', acts: [{ label: 'Sport chunein', a: 'sport' }, { label: 'Performance Lab', a: 'go:combine' }] }
+    ? { reply: 'Zabardast! Aap ka sport kaunsa hai, aur position kya hai? Bata dein (jaise "cricket, fast bowler") aur main plan set kar dunga. Pehle apni speed aur power test karni ho to Performance Lab mein Athlete Combine hai.', acts: [{ label: 'Sport chunein', a: 'sport' }, { label: 'Performance Lab', a: 'go:combine' }] }
     : { reply: 'Great! Which sport do you play, and in what position? Tell me (like "cricket, fast bowler") and I\'ll set your plan up. Want to test your speed and power first? The Athlete Combine in the Performance Lab does that.', acts: [{ label: 'Pick my sport', a: 'sport' }, { label: 'Performance Lab', a: 'go:combine' }] };
 }
 /** Coming back from injury, no programme yet: the Rehab section, and QK hears about it. */
 export function rehabReply(lang = 'en', coach = 'QK') {
   return lang === 'roman'
-    ? { reply: `${coach} ko bata diya hai, woh khud dekhein ge. Tab tak Rehab section mein apni injury chunein: woh kuch sawal pooch kar har phase ki exercises deta hai, aur dard ke hisaab se aage barhata hai.`, acts: [{ label: 'Rehab kholein', a: 'go:rehab' }] }
+    ? { reply: `${coach} ko bata diya hai, woh khud dekhenge. Tab tak Rehab section mein apni injury chunein: woh kuch sawal pooch kar har phase ki exercises deta hai, aur dard ke hisaab se aage barhata hai.`, acts: [{ label: 'Rehab kholein', a: 'go:rehab' }] }
     : { reply: `I've told ${coach}, he'll look at it himself. Meanwhile, open Rehab and pick your injury: it asks a few questions, then gives you each phase's exercises and moves you on as the pain allows.`, acts: [{ label: 'Open Rehab', a: 'go:rehab' }] };
 }

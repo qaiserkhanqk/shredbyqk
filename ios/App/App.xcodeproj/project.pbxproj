@@ -23,7 +23,39 @@
 		A1C0DE0000000000000000B5 /* SpeechPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000A5 /* SpeechPlugin.swift */; };
 		A1C0DE0000000000000000B6 /* BarcodePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000A6 /* BarcodePlugin.swift */; };
 		A1C0DE0000000000000000B7 /* TextScanPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000A7 /* TextScanPlugin.swift */; };
+		A1C0DE0000000000000000B9 /* Body3DPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000A9 /* Body3DPlugin.swift */; };
+		B2E570000000000000000002 /* RestActivityPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E570000000000000000001 /* RestActivityPlugin.swift */; };
+		A7B0D1E000000000000000B1 /* ARBodyLivePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B0D1E000000000000000A1 /* ARBodyLivePlugin.swift */; };
+		A7B0D2F000000000000000B2 /* TwoPhonePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B0D2F000000000000000A2 /* TwoPhonePlugin.swift */; };
+		B2E570000000000000000004 /* RestTimerAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E570000000000000000003 /* RestTimerAttributes.swift */; };
+		B2E570000000000000000005 /* RestTimerAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E570000000000000000003 /* RestTimerAttributes.swift */; };
+		B2E570000000000000000007 /* RestTimerLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E570000000000000000006 /* RestTimerLiveActivity.swift */; };
+		B2E57000000000000000000A /* RestTimer.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B2E570000000000000000009 /* RestTimer.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B2E570000000000000000011 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B2E57000000000000000000C;
+			remoteInfo = RestTimer;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B2E570000000000000000010 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B2E57000000000000000000A /* RestTimer.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -45,6 +77,14 @@
 		A1C0DE0000000000000000A5 /* SpeechPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechPlugin.swift; sourceTree = "<group>"; };
 		A1C0DE0000000000000000A6 /* BarcodePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodePlugin.swift; sourceTree = "<group>"; };
 		A1C0DE0000000000000000A7 /* TextScanPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextScanPlugin.swift; sourceTree = "<group>"; };
+		A1C0DE0000000000000000A9 /* Body3DPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Body3DPlugin.swift; sourceTree = "<group>"; };
+		B2E570000000000000000001 /* RestActivityPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestActivityPlugin.swift; sourceTree = "<group>"; };
+		A7B0D1E000000000000000A1 /* ARBodyLivePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARBodyLivePlugin.swift; sourceTree = "<group>"; };
+		A7B0D2F000000000000000A2 /* TwoPhonePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TwoPhonePlugin.swift; sourceTree = "<group>"; };
+		B2E570000000000000000003 /* RestTimerAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestTimerAttributes.swift; sourceTree = "<group>"; };
+		B2E570000000000000000006 /* RestTimerLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestTimerLiveActivity.swift; sourceTree = "<group>"; };
+		B2E570000000000000000008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B2E570000000000000000009 /* RestTimer.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RestTimer.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,6 +96,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B2E57000000000000000000E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -64,6 +111,7 @@
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
+				B2E57000000000000000000B /* RestTimer */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -72,6 +120,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				B2E570000000000000000009 /* RestTimer.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -84,11 +133,16 @@
 				A1C0DE0000000000000000A5 /* SpeechPlugin.swift */,
 				A1C0DE0000000000000000A6 /* BarcodePlugin.swift */,
 				A1C0DE0000000000000000A7 /* TextScanPlugin.swift */,
+				A1C0DE0000000000000000A9 /* Body3DPlugin.swift */,
 				A1C0DE0000000000000000A4 /* SceneDelegate.swift */,
 				A1C0DE0000000000000000A1 /* StepsPlugin.swift */,
 				A1C0DE0000000000000000A8 /* HealthPlugin.swift */,
 				A1C0DE0000000000000000A2 /* PulseCameraPlugin.swift */,
 				A1C0DE0000000000000000A3 /* MainViewController.swift */,
+				B2E570000000000000000001 /* RestActivityPlugin.swift */,
+				A7B0D1E000000000000000A1 /* ARBodyLivePlugin.swift */,
+				A7B0D2F000000000000000A2 /* TwoPhonePlugin.swift */,
+				B2E570000000000000000003 /* RestTimerAttributes.swift */,
 				A1C0DE0000000000000000C1 /* App.entitlements */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -98,6 +152,15 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		B2E57000000000000000000B /* RestTimer */ = {
+			isa = PBXGroup;
+			children = (
+				B2E570000000000000000006 /* RestTimerLiveActivity.swift */,
+				B2E570000000000000000008 /* Info.plist */,
+			);
+			path = RestTimer;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -110,10 +173,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				B2E570000000000000000010 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B2E570000000000000000012 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -122,6 +187,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B2E57000000000000000000C /* RestTimer */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B2E570000000000000000013 /* Build configuration list for PBXNativeTarget "RestTimer" */;
+			buildPhases = (
+				B2E57000000000000000000D /* Sources */,
+				B2E57000000000000000000E /* Frameworks */,
+				B2E57000000000000000000F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RestTimer;
+			productName = RestTimer;
+			productReference = B2E570000000000000000009 /* RestTimer.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -135,6 +217,10 @@
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
+						ProvisioningStyle = Automatic;
+					};
+					B2E57000000000000000000C = {
+						CreatedOnToolsVersion = 16.0;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -156,6 +242,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				B2E57000000000000000000C /* RestTimer */,
 			);
 		};
 /* End PBXProject section */
@@ -174,6 +261,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B2E57000000000000000000F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -185,15 +279,37 @@
 				A1C0DE0000000000000000B5 /* SpeechPlugin.swift in Sources */,
 				A1C0DE0000000000000000B6 /* BarcodePlugin.swift in Sources */,
 				A1C0DE0000000000000000B7 /* TextScanPlugin.swift in Sources */,
+				A1C0DE0000000000000000B9 /* Body3DPlugin.swift in Sources */,
 				A1C0DE0000000000000000B4 /* SceneDelegate.swift in Sources */,
 				A1C0DE0000000000000000B1 /* StepsPlugin.swift in Sources */,
 				A1C0DE0000000000000000B8 /* HealthPlugin.swift in Sources */,
 				A1C0DE0000000000000000B2 /* PulseCameraPlugin.swift in Sources */,
 				A1C0DE0000000000000000B3 /* MainViewController.swift in Sources */,
+				B2E570000000000000000002 /* RestActivityPlugin.swift in Sources */,
+				A7B0D1E000000000000000B1 /* ARBodyLivePlugin.swift in Sources */,
+				A7B0D2F000000000000000B2 /* TwoPhonePlugin.swift in Sources */,
+				B2E570000000000000000004 /* RestTimerAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B2E57000000000000000000D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B2E570000000000000000007 /* RestTimerLiveActivity.swift in Sources */,
+				B2E570000000000000000005 /* RestTimerAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B2E570000000000000000012 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B2E57000000000000000000C /* RestTimer */;
+			targetProxy = B2E570000000000000000011 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -370,6 +486,52 @@
 			};
 			name = Release;
 		};
+		B2E570000000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = RestTimer/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.shredbyqk.app.RestTimer;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B2E570000000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = RestTimer/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.shredbyqk.app.RestTimer;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -387,6 +549,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B2E570000000000000000013 /* Build configuration list for PBXNativeTarget "RestTimer" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B2E570000000000000000014 /* Debug */,
+				B2E570000000000000000015 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

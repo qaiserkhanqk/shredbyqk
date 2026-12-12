@@ -1,0 +1,309 @@
+// Personal skin routine (Longevity > Skin > Your routine): the short questionnaire, the morning and evening routine
+// built from skin type + concerns + what the skin check's zones showed, how often each step happens (and how a
+// retinoid builds up), the daily tracker helpers, the user's own patterns, and the "weak-link" loop: when the same
+// zone finding shows on 2+ checks in a row, the routine is adjusted once, said in one line, with Undo, and re-checked
+// after 5 weeks. Pure (no DOM); tested by tests/skinroutine.test.mjs. Ingredient how-to and the clash checker:
+// js/skinactives.js. Every rule and its sources: docs/skin-routines-sources.md (source ids in
+// data/skin-routine-sources.json). Cosmetic guidance only: nothing here diagnoses, treats or promises a result.
+import * as Z from './skinzones.js';
+import { GUIDE } from './skinactives.js';
+
+const DAY = 864e5;
+export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/* ---------- 1. Questions ---------- */
+// Plain descriptions, not a proprietary typing system. Type comes from the person (or the 5-question quiz on the
+// skin check screen, js/skincare.js), never from the camera alone.
+export const QUESTIONS = Object.freeze([
+  { id: 'type', type: 'one', q: 'Which sounds most like your skin?', options: [
+    { id: 'oily', label: 'Oily: shiny most of the day' },
+    { id: 'dry', label: 'Dry: tight or flaky' },
+    { id: 'combination', label: 'Combination: oily T-zone, normal or dry cheeks' },
+    { id: 'normal', label: 'Normal: rarely oily or dry' }] },
+  { id: 'sensitive', type: 'one', q: 'Do new products often sting, burn or make your skin red?', options: [
+    { id: 'yes', label: 'Yes, often' }, { id: 'no', label: 'No, rarely' }] },
+  { id: 'concerns', type: 'many', q: 'What would you like help with?', options: [
+    { id: 'breakouts', label: 'Breakouts' }, { id: 'pigment', label: 'Pigmentation (dark spots or patches)' },
+    { id: 'redness', label: 'Redness' }, { id: 'lines', label: 'Early lines' }, { id: 'dullness', label: 'Dullness' },
+    { id: 'pores', label: 'Large-looking pores' }, { id: 'none', label: 'Just the basics' }] },
+  { id: 'preg', type: 'one', q: 'Are you pregnant, trying to get pregnant or breastfeeding?', options: [
+    { id: 'no', label: 'No' }, { id: 'pregnant', label: 'Pregnant' }, { id: 'trying', label: 'Trying to get pregnant' }, { id: 'breastfeeding', label: 'Breastfeeding' }] },
+  { id: 'rx', type: 'many', q: 'Do you use anything a doctor prescribed for your skin?', options: [
+    { id: 'none', label: 'No' }, { id: 'retinoid', label: 'A retinoid cream or gel (such as tretinoin)' },
+    { id: 'cream', label: 'Another cream or gel for spots or patches' }, { id: 'tablets', label: 'Tablets for my skin' }] },
+]);
+export const TYPE_NAME = Object.freeze({ oily: 'Oily', dry: 'Dry', combination: 'Combination', normal: 'Normal' });
+/** Missing answers (ids). Concerns and rx count once anything is ticked. */
+export const missing = (a = {}) => QUESTIONS.filter(q => (q.type === 'many' ? !(a[q.id] || []).length : !a[q.id])).map(q => q.id);
+/** Toggle a 'many' answer ('none' clears the rest; anything else clears 'none'). */
+export function toggleMany(list = [], opt) {
+  const s = new Set(list); if (s.has(opt)) s.delete(opt); else { if (opt === 'none') s.clear(); else s.delete('none'); s.add(opt); }
+  return [...s];
+}
+
+/* ---------- 2. What the skin check's zones showed ---------- */
+// Usable checks only (light and angle fine). Thresholds are the skin-check scale (0–100): 50 = "Medium" or more;
+// breakouts = 3+ small red spots counted in that zone.
+export const ZONE_RULES = Object.freeze([
+  { id: 'redness', concern: 'redness', label: 'redness on your cheeks', test: t => (t.cheeks?.redness ?? 0) >= 50, area: 'cheeks' },
+  { id: 'breakouts', concern: 'breakouts', label: 'breakouts', test: t => Object.values(t).some(r => (r?.breakoutCount ?? 0) >= 3), area: t => Z.MAP_ZONES.filter(z => (t[z.id]?.breakoutCount ?? 0) >= 3).map(z => z.label.toLowerCase()).join(' and ') },
+  { id: 'tzoneOil', concern: 'oil', label: 'shine on your T-zone (forehead and nose)', test: t => Math.max(t.forehead?.oil ?? 0, t.nose?.oil ?? 0) >= 50, area: 'T-zone' },
+  { id: 'pigment', concern: 'pigment', label: 'pigmentation', test: t => Object.values(t).some(r => (r?.pigment ?? 0) >= 50), area: 'face' },
+]);
+export const usable = (checks = []) => checks.filter(c => c && c.zones && c.lightOk !== false).sort((a, b) => a.at - b.at);
+/** Findings in one check: { ruleId: areaText }. */
+export function findings(check) {
+  if (!check?.zones) return {};
+  const t = Z.zoneTable(check.zones), out = {};
+  for (const R of ZONE_RULES) if (R.test(t)) out[R.id] = typeof R.area === 'function' ? R.area(t) : R.area;
+  return out;
+}
+
+/* ---------- 3. The routine ---------- */
+export const ADJUST_MIN_CHECKS = 2, RECHECK_DAYS = 35, UNDO_HOLD_DAYS = 42, FRESH_DAYS = 21;
+
+/**
+ * Builds the routine.
+ * @param a   answers { type, sensitive:'yes'|'no', concerns:[], preg:'no'|'pregnant'|'trying'|'breastfeeding', rx:[] }
+ * @param ctx { minor, check (latest usable check or null), adjust: [active adjustments], retinoidStart, irritatedAt, now }
+ * @returns { am:[step], pm:[step], nights:{ retinoid, acid }, week:[{ day, pm:[stepId] }], notes:[string], left:[string],
+ *            concerns:{ id: 'you'|'zone' }, guide:[ingredientId] }
+ *   step: { id, slot, title, short, line, freq: { per: 7|n, text }, area?, guide?, look? }
+ */
+export function buildRoutine(a = {}, ctx = {}) {
+  const now = ctx.now ?? Date.now(), type = a.type || 'normal', sensitive = a.sensitive === 'yes';
+  const preg = a.preg && a.preg !== 'no', rx = (a.rx || []).filter(x => x !== 'none'), minor = !!ctx.minor;
+  const adj = new Set((ctx.adjust || []).filter(x => !x.undone).map(x => x.rule));
+  const notes = [], left = [];
+  // Concerns: what they ticked, plus what the latest usable check showed by zone.
+  const concerns = {};
+  for (const c of a.concerns || []) if (c !== 'none') concerns[c] = 'you';
+  const zf = findings(ctx.check);
+  for (const R of ZONE_RULES) if (zf[R.id] && !concerns[R.concern]) concerns[R.concern] = 'zone';
+  const want = id => !!concerns[id];
+  const tzoneOnly = zf.tzoneOil && !(Z.zoneTable(ctx.check?.zones || {}).cheeks?.oil >= 50);
+
+  // Which actives are allowed for this person.
+  const noRetinoid = preg || minor || rx.length > 0;
+  const noAha = minor || rx.length > 0 || (sensitive && !want('dullness'));
+  const noBha = rx.length > 0;
+  const noBpo = rx.length > 0 || sensitive && !adj.has('breakouts');
+  if (preg) left.push('Retinoids are left out: not for use when pregnant, trying to get pregnant or breastfeeding.');
+  if (minor) left.push('Retinoids and strong acids are left out for under-18s unless a doctor advises them.');
+  if (rx.includes('tablets')) notes.push('You take tablets for your skin: your prescriber\'s plan comes first. This routine keeps to gentle basics; check anything new with them.');
+  else if (rx.length) notes.push('You use a prescription product: use it exactly as your prescriber told you. No other retinoids, acids or benzoyl peroxide are added here.');
+  // [J] Domain training, 10 Dec 2026: a prescribed retinoid and pregnancy, trying or breastfeeding. NICE NG198 and AAD:
+  // topical retinoids are not for use in pregnancy or when planning one; the prescriber decides what replaces it.
+  if (preg && rx.includes('retinoid')) notes.push('You said you are pregnant, trying to get pregnant or breastfeeding and you use a prescribed retinoid: stop it and ask your prescriber or pharmacist what to use instead.');
+
+  const am = [], pm = [];
+  const G = id => GUIDE[id];
+  // Morning
+  const bpoWash = !noBpo && (want('breakouts') || adj.has('breakouts'));
+  am.push(bpoWash
+    ? { id: 'bpo', slot: 'cleanse', title: 'Benzoyl peroxide wash (2.5%)', short: G('bpo').short, line: G('bpo').line, guide: 'bpo', freq: { per: 4, text: 'every other morning (a gentle cleanser on the others)' }, area: zf.breakouts && concerns.breakouts === 'zone' ? zf.breakouts : null }
+    : cleanser(type, sensitive, 'am'));
+  const amTreat = [];
+  if (want('pigment') && (preg || sensitive || adj.has('pigment'))) amTreat.push('azelaic');
+  if ((want('pigment') || want('dullness') || want('lines')) && !sensitive && !bpoWash && !amTreat.includes('azelaic')) amTreat.push('vitc');
+  if ((want('oil') || want('pores') || want('redness') || want('pigment') || want('breakouts') || adj.has('redness') || (adj.has('tzoneOil') && preg)) && amTreat.length < 2) amTreat.push('niacinamide');
+  if (want('breakouts') && (preg || minor || sensitive) && !rx.length && !amTreat.includes('azelaic') && amTreat.length < 2) amTreat.push('azelaic');
+  if (rx.length) { const i = amTreat.indexOf('azelaic'); if (i >= 0) amTreat.splice(i, 1); const j = amTreat.indexOf('vitc'); if (j >= 0) amTreat.splice(j, 1); }
+  amTreat.sort((x, y) => THICKNESS[x] - THICKNESS[y]); // thinnest to thickest [J] (domain training, 10 Dec 2026)
+  for (const id of amTreat) am.push({ id, slot: 'treat', title: G(id).name, short: G(id).short, line: G(id).line, guide: id, freq: id === 'vitc' && sensitive ? { per: 4, text: 'every other morning' } : { per: 7, text: 'every morning' },
+    area: id === 'niacinamide' && (adj.has('tzoneOil') || zf.tzoneOil) && tzoneOnly ? 'T-zone' : null });
+  am.push(moisturiser(type, sensitive, want('dullness') || type === 'dry', 'am', adj.has('tzoneOil') || tzoneOnly));
+  am.push(sunscreen(type, want('pigment'), adj.has('pigment')));
+
+  // Evening: cleanse, the scheduled actives, moisturise.
+  pm.push(cleanser(type, sensitive, 'pm'));
+  let retinoid = null, acid = null;
+  if (rx.includes('retinoid') || rx.includes('cream')) pm.push({ id: 'rx', slot: 'treat', title: 'Your prescription cream or gel', short: 'Prescription', line: preg && rx.includes('retinoid') ? 'Ask your prescriber before using it again: prescribed retinoids are not for pregnancy, trying to get pregnant or breastfeeding.' : 'As your prescriber told you, on the nights they said.', freq: { per: 7, text: 'as prescribed' } });
+  if (!noRetinoid && (want('lines') || want('breakouts') || want('pores') || want('pigment') || want('dullness'))) {
+    const base = sensitive || type === 'dry' ? 2 : 3;
+    const n = retinoidNights(base, ctx.retinoidStart, ctx.irritatedAt, now, adj.has('redness') ? -1 : 0, sensitive ? 4 : 7);
+    retinoid = { id: 'retinoid', slot: 'treat', title: want('breakouts') ? 'Retinoid: adapalene 0.1% gel (or retinol)' : 'Retinoid: low-strength retinol (or retinal)', short: G('retinoid').short, line: G('retinoid').line, guide: 'retinoid',
+      freq: { per: n, text: n >= 7 ? 'every night' : `${n} night${n === 1 ? '' : 's'} a week${ctx.retinoidStart ? '' : ' to start'}` } };
+    pm.push(retinoid);
+  }
+  // Exfoliating acid: BHA for oil, pores and breakouts; AHA for dullness and pigmentation. One per evening.
+  const bhaWanted = !noBha && !preg && (want('oil') || want('pores') || want('breakouts') && !bpoWash || adj.has('tzoneOil'));
+  const ahaWanted = !noAha && !bhaWanted && (want('dullness') || want('pigment') && !sensitive);
+  if ((bhaWanted || ahaWanted) && !adj.has('redness')) {
+    const free = 7 - (retinoid?.freq.per || 0) - 1; // keep at least one evening with no actives
+    let n = bhaWanted ? (adj.has('tzoneOil') ? 3 : 2) : (sensitive ? 1 : 2);
+    n = Math.max(0, Math.min(n, free));
+    if (n > 0) {
+      const id = bhaWanted ? 'bha' : 'aha';
+      acid = { id, slot: 'treat', title: bhaWanted ? 'Salicylic acid (BHA) toner or serum' : (sensitive ? 'Lactic or mandelic acid (gentle AHA)' : 'Glycolic or lactic acid (AHA)'), short: G(id).short, line: G(id).line, guide: id,
+        freq: { per: n, text: `${n} evening${n > 1 ? 's' : ''} a week${retinoid ? ', not on retinoid nights' : ''}` }, ...(retinoid ? {} : { line: G(id).lineAlone || G(id).line }), area: bhaWanted && (adj.has('tzoneOil') || tzoneOnly) ? 'T-zone' : null };
+      pm.push(acid);
+    } else if (retinoid) notes.push('Your retinoid now uses most evenings, so the exfoliating acid is left out: the two together are too much.');
+  }
+  if (preg && (want('oil') || want('pores') || want('breakouts'))) notes.push('Pregnant or breastfeeding: a salicylic acid wash (rinsed off) is the gentler choice over leave-on acids. Check new products with your doctor or pharmacist.');
+  if (adj.has('redness')) notes.push('Your routine is calmer for now: acids are paused and the retinoid is on fewer nights.');
+  const sandwich = !!retinoid && (sensitive || type === 'dry' || !ctx.retinoidStart || now - ctx.retinoidStart < 28 * DAY);
+  pm.push({ ...moisturiser(type, sensitive, type === 'dry' || want('dullness'), 'pm', false), line: sandwich ? 'On retinoid nights, sandwich it: a thin layer before the retinoid and again after.' : moisturiser(type, sensitive, false, 'pm').line });
+
+  if (minor) notes.push('Under 18: check any new product with a parent or carer.');
+  if (sensitive) notes.push('Sensitive skin: one new product at a time, and patch-test it for a few days first.');
+  const week = schedule(retinoid?.freq.per || 0, acid?.freq.per || 0).map((k, day) => ({ day, pm: pm.filter(s => s.slot !== 'treat' || s.id === 'rx' || s.id === k).map(s => s.id), active: k }));
+  const guide = [...new Set([...am, ...pm].map(s => s.guide).filter(Boolean))];
+  return { am, pm, nights: { retinoid: retinoid?.freq.per || 0, acid: acid?.freq.per || 0 }, week, notes, left, concerns, zones: zf, guide };
+}
+
+// Treatment steps go on thinnest first: watery acids and vitamin C, then serums, then creams and gels.
+const THICKNESS = { vitc: 1, aha: 1, bha: 1, niacinamide: 2, azelaic: 3 };
+function cleanser(type, sensitive, part) {
+  const kind = sensitive || type === 'dry' ? 'Gentle cream or non-foaming cleanser' : type === 'oily' || type === 'combination' ? 'Gentle gel or foaming cleanser' : 'Gentle cleanser';
+  return { id: 'cleanse', slot: 'cleanse', title: kind, short: 'Cleanse', freq: { per: 7, text: part === 'am' ? 'every morning (a rinse with water is enough for dry skin)' : 'every evening' },
+    line: part === 'pm' ? 'Lukewarm water, fingertips, no scrubbing. If you wore sunscreen or make-up, wash twice.' : 'Lukewarm water, fingertips, no scrubbing.', src: ['aadWash'] };
+}
+function moisturiser(type, sensitive, hydrate, part, tzoneGel) {
+  const look = type === 'dry' ? 'a richer cream with ceramides or glycerin' : type === 'oily' ? 'a light, oil-free gel or lotion marked "non-comedogenic"' : type === 'combination' ? 'a light lotion; a little richer cream only on dry areas' : 'a light lotion';
+  return { id: 'moisturise', slot: 'moisturise', title: `Moisturiser${sensitive ? ', fragrance-free' : ''}`, short: 'Moisturise', freq: { per: 7, text: part === 'am' ? 'every morning' : 'every evening' },
+    line: `Look for ${look}${hydrate ? '; a hyaluronic acid serum underneath helps' : ''}.${tzoneGel && type !== 'oily' ? ' Use a gel on your T-zone.' : ''}`, guide: hydrate ? 'ha' : 'ceramides' };
+}
+function sunscreen(type, pigment, adjPigment) {
+  const tex = type === 'oily' || type === 'combination' ? 'a light fluid or gel' : type === 'dry' ? 'a moisturising cream' : 'a lotion or fluid';
+  return { id: 'spf', slot: 'spf', title: 'Sunscreen: broad-spectrum SPF 30 or higher', short: GUIDE.spf.short, guide: 'spf', freq: { per: 7, text: 'every morning; reapply every 2 hours outside' },
+    line: `Two finger-lengths for face and neck, as the last step. Look for ${tex}${pigment || adjPigment ? ', tinted with iron oxides' : ''}. SPF 50 for long time outside in Dubai.` };
+}
+
+/**
+ * Retinoid nights a week: start at base (2 or 3), add one every 2 weeks while comfortable, up to max.
+ * A "red or stinging" day logged in the last 7 days steps back one night (never below 1).
+ */
+export function retinoidNights(base, startedAt, irritatedAt, now = Date.now(), shift = 0, max = 7) {
+  let n = base;
+  if (startedAt) n = base + Math.floor(Math.max(0, now - startedAt) / (14 * DAY));
+  if (irritatedAt && now - irritatedAt < 7 * DAY) n -= 1;
+  return Math.max(1, Math.min(max, n + shift));
+}
+/** Spread retinoid and acid evenings across Mon–Sun (index 0 = Monday) so they never share a night. */
+export function schedule(r, acid) {
+  const out = Array(7).fill(null);
+  const spread = n => { const idx = []; for (let i = 0; i < n; i++) idx.push(Math.floor(i * 7 / n)); return idx; };
+  for (const i of spread(Math.min(7, r))) out[i] = 'retinoid';
+  let left = acid;
+  for (let i = 0; i < 7 && left > 0; i++) { const j = (i * 3 + 1) % 7; if (!out[j]) { out[j] = 'acid'; left--; } }
+  return out; // 'retinoid' | 'acid' | null (a rest evening)
+}
+const DOW = d => (new Date(d).getDay() + 6) % 7; // Monday = 0
+/** Steps for one day: { am:[step], pm:[step] } (acids and retinoid only on their evenings; every-other-morning steps on alternate days). */
+export function stepsFor(routine, t = Date.now()) {
+  const k = routine.week[DOW(t)]?.active, evenDay = Math.floor(t / DAY) % 2 === 0;
+  const am = routine.am.map(s => (s.freq.per < 7 && s.slot === 'cleanse' && !evenDay ? { ...s, id: 'cleanse', title: 'Gentle cleanser', short: 'Cleanse' } : s))
+    .filter(s => !(s.slot === 'treat' && s.freq.per < 7 && !evenDay));
+  const pm = routine.pm.filter(s => s.slot !== 'treat' || s.id === 'rx' || (s.id === 'retinoid' && k === 'retinoid') || ((s.id === 'aha' || s.id === 'bha') && k === 'acid'));
+  return { am, pm };
+}
+
+/* ---------- 4. Weak-link loop ---------- */
+/**
+ * Rule ids whose finding showed on each of the last ADJUST_MIN_CHECKS usable checks (and the latest is recent).
+ * Returns [{ rule, area, checks }].
+ */
+export function persistent(checks = [], now = Date.now(), min = ADJUST_MIN_CHECKS) {
+  const xs = usable(checks); if (xs.length < min) return [];
+  const lastN = xs.slice(-min); if (now - lastN[lastN.length - 1].at > FRESH_DAYS * DAY) return [];
+  const fs = lastN.map(findings);
+  return ZONE_RULES.filter(R => fs.every(f => f[R.id])).map(R => ({ rule: R.id, area: fs[fs.length - 1][R.id], checks: min }));
+}
+export const ADJUST_TEXT = Object.freeze({
+  redness: 'so your routine is calmer: acids paused, retinoid on fewer nights, niacinamide in the morning.',
+  breakouts: 'so a benzoyl peroxide wash was added every other morning.',
+  tzoneOil: 'so salicylic acid was added on your T-zone 3 evenings a week, with a gel moisturiser there.',
+  tzoneOilPreg: 'so niacinamide was added on your T-zone in the morning, with a gel moisturiser there.',
+  pigment: 'so azelaic acid was added in the morning and a tinted sunscreen suggested.',
+});
+const ORDER = ['redness', 'breakouts', 'tzoneOil', 'pigment'];
+/**
+ * One step of the loop. state: { adjust: [ { id, rule, area, at, recheckAt, undone, undoneAt, review } ] }.
+ * Returns { add: adjustment | null, line: string | null }. Pure: the caller pushes `add` and persists.
+ * Never adjusts with a prescription (the prescriber decides), never two at once, never a rule undone in the last
+ * 6 weeks, never one already active, and never acids on top of active redness.
+ */
+export function nextAdjustment(checks, answers = {}, state = {}, now = Date.now(), ctx = {}) {
+  const rx = (answers.rx || []).filter(x => x !== 'none'), preg = answers.preg && answers.preg !== 'no';
+  if (rx.length) return { add: null, line: null };
+  const adj = state.adjust || [], live = adj.filter(x => !x.undone);
+  const blocked = rule => adj.some(x => x.rule === rule && (!x.undone || now - (x.undoneAt || x.at) < UNDO_HOLD_DAYS * DAY));
+  const calm = live.some(x => x.rule === 'redness');
+  for (const p of persistent(checks, now).sort((a, b) => ORDER.indexOf(a.rule) - ORDER.indexOf(b.rule))) {
+    if (blocked(p.rule)) continue;
+    if (calm && ['breakouts', 'tzoneOil'].includes(p.rule)) continue;
+    const adds = { breakouts: 'bpo', tzoneOil: preg ? 'niacinamide' : 'bha', pigment: 'azelaic' }[p.rule];
+    if (adds && (ctx.has || []).includes(adds) && (p.rule !== 'tzoneOil' || preg)) continue; // nothing would change
+    const R = ZONE_RULES.find(r => r.id === p.rule);
+    const add = { id: `adj${now}`, rule: p.rule, area: p.area, at: now, recheckAt: now + RECHECK_DAYS * DAY, undone: false };
+    return { add, line: `Your last ${p.checks} checks showed ${R.label}, ${ADJUST_TEXT[p.rule === 'tzoneOil' && preg ? 'tzoneOilPreg' : p.rule]}` };
+  }
+  return { add: null, line: null };
+}
+/** Re-check after 5 weeks: { due, text } for one adjustment, from checks taken since recheckAt. */
+export function review(adjustment, checks = [], now = Date.now()) {
+  if (!adjustment || adjustment.undone) return null;
+  if (now < adjustment.recheckAt) return { due: false, text: null };
+  const after = usable(checks).filter(c => c.at >= adjustment.recheckAt - 3 * DAY);
+  if (!after.length) return { due: true, text: 'It has been about 5 weeks: take a skin photo to see how this zone looks now.' };
+  const still = !!findings(after[after.length - 1])[adjustment.rule];
+  return { due: false, done: true, still, text: still ? 'Still showing after about 5 weeks. A pharmacist or dermatologist can suggest what to try next.' : 'Less of it showing than when this was added. Keep going.' };
+}
+/** Undo: marks it undone (kept for the 6-week hold, so it is not added straight back). */
+export const undo = (state, id, now = Date.now()) => { const x = (state.adjust || []).find(a => a.id === id); if (x) { x.undone = true; x.undoneAt = now; } return x || null; };
+
+/* ---------- 5. Daily tracker and the user's own patterns ---------- */
+export const FEEL = Object.freeze([{ v: 0, label: 'Good' }, { v: 1, label: 'OK' }, { v: 2, label: 'Not great' }]);
+export const FEEL_TAGS = Object.freeze([{ id: 'spots', label: 'Breakouts' }, { id: 'oily', label: 'Oily' }, { id: 'dry', label: 'Dry or tight' }, { id: 'irritated', label: 'Red or stinging' }]);
+/** Last day a "red or stinging" tag was logged (for the retinoid step-back). */
+export const lastIrritated = (feel = {}) => { const ks = Object.keys(feel).filter(k => feel[k]?.tags?.includes('irritated')).sort(); return ks.length ? new Date(`${ks[ks.length - 1]}T12:00:00`).getTime() : null; };
+/** Days in the last 7 (ending today) where every step of that day was ticked. */
+export function doneDays(done = {}, routine, now = Date.now()) {
+  let n = 0;
+  for (let i = 0; i < 7; i++) {
+    const t = now - i * DAY, d = done[dayKey(t)], s = stepsFor(routine, t);
+    if (d && s.am.every(x => d.am?.includes(x.short)) && s.pm.every(x => d.pm?.includes(x.short))) n++;
+  }
+  return n;
+}
+export const PATTERN_MIN = Object.freeze({ days: 10, span: 14, side: 4 });
+const PFACT = { water: { more: 'more water', less: 'less water' }, glycaemic: { more: 'more refined grains and sugar', less: 'less' }, dairy: { more: 'more dairy', less: 'less dairy' }, sleep: { more: 'better sleep', less: 'poorer sleep' } };
+/**
+ * Days rated "not great" next to their own logs. feel: { dayKey: { v } }, life: { dayKey: { water, glycaemic, dairy, sleep } }
+ * (js/beauty/patterns.js lifestyleDays), tags: { dayKey: 'premenstrual'|'period'|'other' } or null.
+ * Returns { lines:[{ factor, text }], basis } or null below the minimum. Patterns only; never a cause.
+ */
+export function feelPatterns(feel = {}, life = {}, tags = null) {
+  const days = Object.keys(feel).filter(k => feel[k]?.v != null).sort();
+  if (days.length < PATTERN_MIN.days) return null;
+  const span = Math.round((new Date(days[days.length - 1]) - new Date(days[0])) / DAY) + 1;
+  if (span < PATTERN_MIN.span) return null;
+  const prev = k => dayKey(new Date(`${k}T12:00:00`).getTime() - DAY);
+  const bad = k => feel[k].v === 2, lines = [];
+  const med = xs => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  for (const f of Object.keys(PFACT)) {
+    const val = k => { if (f === 'sleep') return life[k]?.sleep ?? null; const v = [life[k]?.[f], life[prev(k)]?.[f]].filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    const xs = days.map(k => ({ k, x: val(k) })).filter(o => o.x != null); if (xs.length < 2 * PATTERN_MIN.side) continue;
+    const m = med(xs.map(o => o.x));
+    const hi = f === 'sleep' ? xs.filter(o => o.x < m) : xs.filter(o => o.x > m), lo = f === 'sleep' ? xs.filter(o => o.x >= m) : xs.filter(o => o.x <= m);
+    if (hi.length < PATTERN_MIN.side || lo.length < PATTERN_MIN.side) continue;
+    const a = hi.filter(o => bad(o.k)).length, b = lo.filter(o => bad(o.k)).length;
+    lines.push({ factor: f, text: `Skin "not great" on ${a} of ${hi.length} days after ${PFACT[f].more}, and ${b} of ${lo.length} after ${f === 'glycaemic' ? 'less' : PFACT[f].less}.` });
+  }
+  if (tags) {
+    const pre = days.filter(k => tags[k] === 'premenstrual'), rest = days.filter(k => tags[k] && tags[k] !== 'premenstrual');
+    if (pre.length >= 3 && rest.length >= 3) lines.unshift({ factor: 'cycle', text: `Skin "not great" on ${pre.filter(bad).length} of ${pre.length} days in the week before a period, and ${rest.filter(bad).length} of ${rest.length} at other times.` });
+  }
+  if (!lines.length) return null;
+  return { lines, basis: `Based on ${days.length} days you rated over ${span} days. Patterns in your own records, not proof that one causes the other.` };
+}
+
+/* ---------- 6. When to see a doctor (red flags; plain, never a finding of the app) ---------- */
+export const RED_FLAGS = Object.freeze([
+  'A mole or spot that changes size, shape or colour, itches or bleeds.',
+  'Breakouts that are painful, deep, leave scars, or don\'t settle after a few months of care.',
+  'A sudden rash, especially one that spreads, blisters or comes with a fever.',
+  'Burning, swelling or a rash after a new product: stop it and get advice.',
+]);
+export const FOOTER = 'Cosmetic guidance, not a diagnosis.';

@@ -62,7 +62,8 @@ check('textbook thresholds: this lifter\'s best squat never even counts as a rep
 check('their body map counts every rep', personalReps === 4, `${personalReps} reps`);
 check('their body map accepts the same squat', !personal.includes('sq_chest') && !personal.includes('sq_depth'), personal.join(','));
 const worse = runSet(P, { ...LONG, thighDeg: 26 }, 54);
-check('…but still cues them when they cut depth short of THEIR range', worse.includes('sq_depth'), worse.join(','));
+// Since 2026-12-10 a squat short of their own range isn't counted at all (js/squatdepth.js), and says so.
+check('…but still cues them when they cut depth short of THEIR range', worse.includes('sq_depth') || worse.includes('not_deep'), worse.join(','));
 const leaning = runSet(P, LONG, 66);
 check('…and still cues them when they lean past THEIR limit', leaning.includes('sq_chest'), leaning.join(','));
 const avg = runSet(null, AVG_BODY, 38);

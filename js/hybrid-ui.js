@@ -1,0 +1,444 @@
+// Hybrid athlete screen (#hybrid): the combined week, run recording with GPS, run summaries, segments, routes,
+// heatmap, social (personal until the server is on), privacy, and one progress page for running, strength and body.
+// Logic: js/hybrid.js, js/run-adapter.js, js/runtrack.js, js/runprivacy.js, js/segments.js, js/runsocial.js.
+// Loaded lazily by js/app.js (hybridMod) the first time the screen opens. Everything is stored on this phone.
+import * as H from './hybrid.js';
+import { RUN_GOALS } from './run-adapter.js';
+import * as T from './runtrack.js';
+import * as Z from './runprivacy.js';
+import * as G from './segments.js';
+import * as SO from './runsocial.js';
+import { SPORTS } from './athletes.js';
+import { recommendToday, dayKey, sessionLoad } from './load.js';
+import { paces, maxHr } from './running.js';
+import { bestsFor, e1rm } from './bests.js';
+import { allWeights } from './adapt.js';
+import { readOutsideWorkouts, canReadHealth } from './health.js';
+import { cloudOn } from './cloud-config.js';
+
+let ctx = { S: {}, persist() {}, toast() {}, say() {}, go() {} };
+export function initHybrid(c) { ctx = { ...ctx, ...c }; injectCss(); }
+const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const $ = s => document.querySelector(s);
+const S = () => ctx.S;
+const HY = () => S().hybrid;
+const RUNS = () => (S().runs ||= []);
+const PRIV = () => (S().runPrivacy ||= { zones: [], shareMap: false, heatOptIn: false });
+const SEGS = () => (S().runSegments ||= []);
+const GEAR = () => (S().runGear ||= []);
+const todayDow = () => (new Date().getDay() + 6) % 7;
+const km = m => (m / 1000).toFixed(2);
+let view = 'week', openRun = null, segDraft = null, routeDraft = [];
+
+const VIEWS = [['week', 'Week'], ['record', 'Record'], ['runs', 'Runs'], ['progress', 'Progress'], ['segments', 'Segments'], ['routes', 'Routes'], ['heat', 'Heatmap'], ['social', 'Social'], ['privacy', 'Privacy']];
+
+/* ---------- Packing tracks (localStorage is small: keep a 15 m track with times) ---------- */
+export function pack(points) {
+  if (!points?.length) return null;
+  const t0 = points[0].t, rs = [points[0], ...T.resample(points, 15).slice(1), points[points.length - 1]];
+  return { t0, p: rs.map(p => [Math.round((p.t - t0) / 100) / 10, +p.lat.toFixed(6), +p.lng.toFixed(6), isFinite(p.alt) ? Math.round(p.alt * 10) / 10 : null]) };
+}
+export const unpack = trk => (trk?.p || []).map(([s, lat, lng, alt]) => ({ t: trk.t0 + s * 1000, lat, lng, ...(alt != null ? { alt } : {}) }));
+const withPts = r => (r.points ? r : { ...r, points: unpack(r.trk) });
+
+/* ---------- Readiness (the same morning check the rest of the app uses) ---------- */
+function readinessLevel() {
+  const R = S().readiness || [], c = R.find(x => dayKey(x.at) === dayKey(Date.now())); if (!c) return null;
+  try { return recommendToday({ check: c, history: R.filter(x => x !== c), sessions: S().loads || [] }).level; } catch { return null; }
+}
+function weekNo() { const h = HY(); return Math.max(1, Math.floor((Date.now() - (h?.startedAt || Date.now())) / (7 * 864e5)) + 1); }
+export function currentWeek() {
+  const h = HY(); if (!h) return null;
+  const sport = h.side.kind === 'sport' ? SPORTS.find(s => s.id === h.side.sport) : null;
+  const w = H.hybridWeek({ run: h.run, side: { ...h.side, sport }, priority: h.priority, week: weekNo(), vdot: S().run?.test?.vdot || null, S: S() });
+  const lvl = readinessLevel(); if (!lvl || lvl === 'go') return { w, note: '' };
+  const a = H.adjustDay(w, todayDow(), lvl); return { w: a.week, note: a.note };
+}
+
+/* ---------- Drawing ---------- */
+function injectCss() {
+  if (document.getElementById('hyCss')) return;
+  const st = document.createElement('style'); st.id = 'hyCss';
+  st.textContent = `#hyTabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px}
+  .hy-day{display:grid;grid-template-columns:44px 1fr;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.hy-day.today{background:rgba(var(--accent-rgb),.07);border-radius:10px;padding:10px 6px}
+  .hy-dn{font-weight:700;font-size:.85rem}.hy-item{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.hy-tag{font-size:.7rem;padding:2px 6px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+  .hy-tag.hard{border-color:rgba(var(--accent-rgb),.6);color:var(--text)}.hy-why{font-size:.78rem;color:var(--muted);margin:2px 0 0}
+  .hy-big{font-size:2.2rem;font-weight:800;font-variant-numeric:tabular-nums}.hy-live{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+  .hy-map{width:100%;height:auto;background:var(--surface);border-radius:12px;touch-action:none}.hy-row{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+  .hy-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.hy-bar>i{display:block;height:100%;background:var(--accent,#7cf)}`;
+  document.head.appendChild(st);
+}
+/** SVG map: route(s) on a plain background (no map tiles, so no third-party server and no key). */
+function mapSvg(sets, { circles = [], fades = [], heat = null, w = 340, h = 220, id = '', tap = false } = {}) {
+  const all = [...sets.flat(), ...circles.map(c => c)];
+  if (heat) for (const k of heat.keys()) all.push(Z.cellCentre(k));
+  if (!all.length) return `<svg class="hy-map" ${id ? `id="${id}"` : ''} viewBox="0 0 ${w} ${h}" role="img" aria-label="Map: no route yet"><text x="${w / 2}" y="${h / 2}" text-anchor="middle" fill="currentColor" opacity=".5" font-size="12">${tap ? 'Tap to add points' : 'No route'}</text></svg>`;
+  const lat0 = all.reduce((a, p) => a + p.lat, 0) / all.length, kx = Math.cos(lat0 * Math.PI / 180);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of all) { const x = p.lng * kx, y = p.lat; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  for (const c of circles) { const dd = c.r / 111195; x0 = Math.min(x0, c.lng * kx - dd); x1 = Math.max(x1, c.lng * kx + dd); y0 = Math.min(y0, c.lat - dd); y1 = Math.max(y1, c.lat + dd); }
+  const pad = 14, sc = Math.min((w - 2 * pad) / Math.max(1e-6, x1 - x0), (h - 2 * pad) / Math.max(1e-6, y1 - y0));
+  const X = p => (pad + (p.lng * kx - x0) * sc).toFixed(1), Y = p => (h - pad - (p.lat - y0) * sc).toFixed(1);
+  mapSvg.last = { x0, y0, sc, kx, pad, h };
+  let s = `<svg class="hy-map" ${id ? `id="${id}"` : ''} viewBox="0 0 ${w} ${h}" role="img" aria-label="Map of the route">`;
+  if (heat) { const max = Math.max(1, ...heat.values()), cs = Math.max(2, Z.HEAT.CELL_DEG * sc); for (const [k, n] of heat) { const c = Z.cellCentre(k); s += `<rect x="${(+X(c) - cs / 2).toFixed(1)}" y="${(+Y(c) - cs / 2).toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" fill="#ff6a3d" opacity="${(0.2 + 0.8 * n / max).toFixed(2)}"/>`; } }
+  for (const c of circles) s += `<circle cx="${X(c)}" cy="${Y(c)}" r="${(c.r / 111195 * sc).toFixed(1)}" fill="rgba(140,140,160,.28)" stroke="rgba(140,140,160,.5)" stroke-dasharray="4 4"/>`;
+  for (const pts of sets) if (pts.length > 1) s += `<polyline fill="none" stroke="#ff6a3d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(p => `${X(p)},${Y(p)}`).join(' ')}"/>`;
+  for (const f of fades) { const pc = sets[f.piece]; if (!pc || !circles.length) continue; const p = f.end === 'start' ? pc[0] : pc[pc.length - 1], c = circles.reduce((m, q) => (T.dist(p, q) < T.dist(p, m) ? q : m), circles[0]);
+    const dx = +X(c) - +X(p), dy = +Y(c) - +Y(p), L = Math.hypot(dx, dy) || 1, len = Math.min(L * 0.5, 18); s += `<line x1="${X(p)}" y1="${Y(p)}" x2="${(+X(p) + dx / L * len).toFixed(1)}" y2="${(+Y(p) + dy / L * len).toFixed(1)}" stroke="#ff6a3d" stroke-width="3" opacity=".25" stroke-linecap="round"/>`; }
+  const first = sets.find(x => x.length)?.[0], last = [...sets].reverse().find(x => x.length)?.slice(-1)[0];
+  if (first && !heat) s += `<circle cx="${X(first)}" cy="${Y(first)}" r="4" fill="#3c3"/>`; if (last && !heat) s += `<circle cx="${X(last)}" cy="${Y(last)}" r="4" fill="#c33"/>`;
+  return s + '</svg>';
+}
+const lineChart = (series, { w = 340, h = 120, labels = [] } = {}) => {
+  const all = series.flatMap(x => x.v), max = Math.max(1, ...all), min = Math.min(0, ...all), n = Math.max(...series.map(x => x.v.length));
+  const X = i => (8 + i * (w - 16) / Math.max(1, n - 1)).toFixed(1), Y = v => (h - 14 - (v - min) / (max - min) * (h - 24)).toFixed(1);
+  return `<svg viewBox="0 0 ${w} ${h}" class="hy-map" role="img" aria-label="${esc(labels.join(', '))}">${min < 0 ? `<line x1="8" x2="${w - 8}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".2"/>` : ''}${series.map(x => `<polyline fill="none" stroke="${x.c}" stroke-width="2" points="${x.v.map((v, i) => `${X(i)},${Y(v)}`).join(' ')}"/>`).join('')}</svg>
+    <div class="muted small">${series.map(x => `<span style="color:${x.c}">■</span> ${esc(x.name)}`).join(' · ')}</div>`;
+};
+
+/* ---------- Render ---------- */
+export function renderHybrid(v) {
+  if (v) view = v;
+  const root = $('#hybridRoot'); if (!root) return;
+  $('#hyTabs').innerHTML = VIEWS.map(([k, l]) => `<button type="button" class="mchip ${k === view ? 'on' : ''}" data-hyview="${k}" aria-pressed="${k === view}">${l}</button>`).join('');
+  const f = { week: weekHtml, record: recordHtml, runs: runsHtml, run: runHtml, progress: progressHtml, segments: segmentsHtml, routes: routesHtml, heat: heatHtml, social: socialHtml, privacy: privacyHtml }[view] || weekHtml;
+  root.innerHTML = f();
+  if (view === 'record') syncLive();
+}
+
+function setupHtml() {
+  const h = HY() || { run: { goal: 'k10', days: 3 }, side: { kind: 'gym', goal: 'general', days: 2, practiceDays: [1, 3], matchDay: 5 }, priority: 'balanced' };
+  const sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const sp = h.side.kind === 'sport';
+  return `<div class="card stack" id="hySetup"><b>${HY() ? 'Change your hybrid week' : 'Build your hybrid week'}</b>
+    <span class="muted small">Pick a running goal, then either a gym goal or your sport. The app puts both into one week and says why each day is where it is.</span>
+    <div class="grid2"><label class="field">Running goal${sel('hyRunGoal', RUN_GOALS.map(g => [g.id, g.name]), h.run.goal)}</label><label class="field">Runs a week${sel('hyRunDays', [[2, 2], [3, 3], [4, 4], [5, 5]], h.run.days)}</label></div>
+    <div class="row" role="group" aria-label="Along with running" style="gap:6px"><button type="button" class="mchip ${!sp ? 'on' : ''}" data-hyside="gym" aria-pressed="${!sp}">+ Gym</button><button type="button" class="mchip ${sp ? 'on' : ''}" data-hyside="sport" aria-pressed="${sp}">+ Sport</button></div>
+    ${sp ? `<label class="field">Sport${sel('hySport', SPORTS.map(s => [s.id, s.name]), h.side.sport || SPORTS[0].id)}</label>
+      <label class="field">Match day${sel('hyMatchDay', [['', 'No match this week'], ...H.DAY_NAMES.map((d, i) => [i, d])], h.side.matchDay ?? '')}</label>
+      <span class="small">Team training days</span><div class="row" style="gap:4px;flex-wrap:wrap" id="hyPractice">${H.DAY_NAMES.map((d, i) => `<button type="button" class="mchip ${(h.side.practiceDays || []).includes(i) ? 'on' : ''}" data-hyprac="${i}" aria-pressed="${(h.side.practiceDays || []).includes(i)}">${d.slice(0, 3)}</button>`).join('')}</div>`
+    : `<div class="grid2"><label class="field">Gym goal${sel('hyGymGoal', H.GYM_GOALS.map(g => [g.id, g.name]), h.side.goal || 'general')}</label><label class="field">Gym days a week${sel('hyGymDays', [[1, 1], [2, 2], [3, 3], [4, 4]], h.side.days || 2)}</label></div>`}
+    <label class="field">What comes first${sel('hyPriority', H.PRIORITIES.map(p => [p.id, p.name]), h.priority)}</label>
+    <button type="button" class="cta" id="hySave">${HY() ? 'Update my week' : 'Make my week'}</button></div>`;
+}
+function weekHtml() {
+  if (!HY()) { const keep = S().hybrid; S().hybrid = draft(); const h = setupHtml().replace('Change your hybrid week', 'Build your hybrid week').replace('Update my week', 'Make my week'); S().hybrid = keep; return h; }
+  const { w, note } = currentWeek(), td = todayDow();
+  const tag = s => `${s.slot ? `<span class="hy-tag">${s.slot === 'am' ? 'Morning' : 'Evening'}</span>` : ''}${s.hard ? '<span class="hy-tag hard">Hard</span>' : ''}${s.kind === 'gym' && s.legs === 'heavy' ? '<span class="hy-tag">Heavy legs</span>' : ''}`;
+  return `<div class="card stack" id="hyWeekCard"><div class="row" style="justify-content:space-between"><span class="eyebrow">Week ${w.week}${w.deload ? ' · lighter week' : w.taper ? ' · taper' : ''} · ${esc(w.runGoal)}</span><button type="button" class="linkbtn" id="hyEdit">Change</button></div>
+    ${note ? `<p class="small" id="hyReadyNote" style="margin:0"><b>${esc(note)}</b></p>` : ''}
+    ${w.warnings.map(x => `<p class="small" style="margin:0">${esc(x)}</p>`).join('')}
+    <div id="hyWeek">${w.days.map(d => `<div class="hy-day ${d.dow === td ? 'today' : ''}" data-dow="${d.dow}"><span class="hy-dn">${H.DAY_NAMES[d.dow].slice(0, 3)}${d.dow === td ? '<br><span class="muted small">today</span>' : ''}</span><div>
+      ${d.items.length ? d.items.map(s => `<details><summary class="hy-item"><b>${esc(s.title)}</b>${tag(s)}</summary><span class="small">${esc(s.detail)}</span>${s.kind === 'run' && d.dow === td ? ' <button type="button" class="linkbtn" data-hyview="record">Record this run</button>' : ''}</details>`).join('') : '<span class="muted small">Rest</span>'}
+      ${d.why.map(x => `<p class="hy-why">Why: ${esc(x)}</p>`).join('')}</div></div>`).join('')}</div>
+    <p class="muted small" style="margin:0">About ${w.runKm} km of running this week, ${w.hardDays} hard day${w.hardDays === 1 ? '' : 's'}. These are coaching rules of thumb from research on combining running and lifting; listen to your body and change the week if you need to.</p></div>
+    ${HY()?.side.kind === 'gym' ? '' : '<p class="muted small">Sport weeks change with fixtures: update the match day each week.</p>'}`;
+}
+
+/** The hybrid week as Training's programme card (QK 2026-12-11: Training shows the programme the person picked). */
+export function trainCardHtml() {
+  if (!HY()) return `<button type="button" class="prog-line" id="hyTrainLine" aria-label="Your programme: Hybrid athlete. Build your week."><span><span class="eyebrow">Your programme · Hybrid athlete</span><b>Build your hybrid week</b><span class="muted small">Pick a running goal and gym or sport; the app puts both into one week</span></span><span class="chev" aria-hidden="true">›</span></button>`;
+  const { w, note } = currentWeek(), td = todayDow(), today = w.days.find(d => d.dow === td);
+  const list = d => d.items.length ? d.items.map(s => `${esc(s.title)}${s.hard ? ' (hard)' : ''}`).join(' + ') : '<span class="muted">Rest</span>';
+  return `<button type="button" class="prog-line" id="hyTrainLine" aria-label="Your programme: Hybrid athlete. Opens the hybrid week."><span><span class="eyebrow">Your programme · Hybrid athlete · week ${w.week}${w.deload ? ' · lighter week' : ''}</span><b>${esc(w.runGoal)}</b>
+    <span class="muted small">About ${w.runKm} km running · ${w.hardDays} hard day${w.hardDays === 1 ? '' : 's'} this week · today: ${today?.items.length ? today.items.map(s => esc(s.title)).join(' + ') : 'rest'}</span></span><span class="chev" aria-hidden="true">›</span></button>
+    ${note ? `<p class="small" style="margin:0"><b>${esc(note)}</b></p>` : ''}
+    ${startHtml(today)}
+    <div class="card" id="hyTrainWeek">${w.days.map(d => `<div class="hy-hero-day${d.dow === td ? ' today' : ''}"><span>${H.DAY_NAMES[d.dow].slice(0, 3)}</span><span>${list(d)}</span></div>`).join('')}</div>`;
+}
+
+/** Today's gym session in the hybrid week ({ name, items } with programme-day items), or null (QK 2026-12-12: "where is the workout?"). */
+export function todayGym() {
+  if (!HY()) return null;
+  const { w } = currentWeek(), today = w.days.find(d => d.dow === todayDow());
+  const g = today?.items.find(s => s.kind === 'gym' && s.items?.length);
+  return g ? { name: g.title, items: g.items, detail: g.detail } : null;
+}
+// Training's Start buttons for today: the gym session opens the normal workout; a run opens Record.
+function startHtml(today) {
+  const items = today?.items || [], gym = items.find(s => s.kind === 'gym' && s.items?.length), run = items.find(s => s.kind === 'run');
+  return `${gym ? `<button class="cta" type="button" id="hyStartGym"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Start today's workout</button>` : ''}
+    ${run ? `<button class="${gym ? 'ghost full' : 'cta'}" type="button" id="hyStartRun">${gym ? 'Record today\'s run' : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Record today\'s run'}</button>` : ''}`;
+}
+
+// Home's workout card for a hybrid user (QK 2026-12-11): today's hybrid sessions, not the gym plan.
+export function homeToday() {
+  if (!HY()) return { title: 'Hybrid athlete', sub: 'Build your hybrid week' };
+  const { w } = currentWeek(), td = todayDow(), today = w.days.find(d => d.dow === td);
+  const items = today?.items || [];
+  return { title: items.length ? items.map(s => s.title).join(' + ') : 'Rest day', sub: `Hybrid athlete · week ${w.week}` };
+}
+
+/* ---------- Recording ---------- */
+let rec = null; // { r, watch, native, startedAt, manualPause, resumeNext, last, tick, seg, wake }
+const geo = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Geolocation) || null;
+function recordHtml() {
+  const minor = !Z.canShareLocation(S().profile) && +S().profile?.age > 0;
+  if (!rec) return `<div class="card stack" id="hyRecIntro"><b>Record a run</b>
+    <span class="small">Uses your phone's GPS while this screen is open: distance, time, pace, km splits read out by QK, and the route.</span>
+    <span class="muted small">Your route is saved on this phone only. Nothing is shared unless you choose to share a run, and even then the map stays off unless you turn it on. ${minor ? 'Because you are under 18, your location is never shared.' : ''} Keep the screen on and the app open: recording pauses if you switch apps or lock the phone.</span>
+    <label class="field">Shoes${gearSelect('hyRecGear')}</label>
+    <button type="button" class="cta" id="hyRecStart">Start run</button>
+    ${canReadHealth() ? '<button type="button" class="ghost" id="hyHealthImport">Import runs from Apple Health</button>' : ''}
+    <button type="button" class="linkbtn" id="hyManual">Log a run without GPS</button></div>`;
+  if (rec.done) return `<div class="card stack" id="hyRecDone"><b>Run finished</b><span class="small">${km(rec.done.distM)} km in ${T.fmtDur(rec.done.movingSec)}.</span>
+    <label class="field">How hard was it? (1 easy – 10 all-out)<select id="hyRpe">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option ${n === 5 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="field">Name<input id="hyRunName" type="text" value="${esc(defaultName())}" maxlength="60"></label>
+    <button type="button" class="cta" id="hyRecSave">Save run</button><button type="button" class="linkbtn" id="hyRecDiscard">Discard</button></div>`;
+  return `<div class="card stack" id="hyRecLive"><span class="eyebrow" id="hyLiveState">${rec.manualPause ? 'Paused' : rec.autoPaused ? 'Auto-paused' : rec.last ? 'Recording' : 'Waiting for GPS…'}</span>
+    <div class="hy-live"><div><div class="hy-big" id="hyLiveDist">0.00</div><span class="muted small">km</span></div><div><div class="hy-big" id="hyLiveTime">0:00</div><span class="muted small">moving time</span></div><div><div class="hy-big" id="hyLivePace">–</div><span class="muted small">pace /km</span></div></div>
+    <div id="hyLiveMap"></div>
+    <div class="row" style="gap:8px"><button type="button" class="ghost" id="hyRecPause">${rec.manualPause ? 'Resume' : 'Pause'}</button><button type="button" class="cta" id="hyRecStop">Finish</button></div></div>`;
+}
+const defaultName = () => { const h = new Date().getHours(); return `${h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'} run`; };
+function gearSelect(id) { const g = GEAR().filter(x => !x.retired); return `<select id="${id}"><option value="">No shoes chosen</option>${g.map(x => `<option value="${esc(x.id)}" ${S().runGearDefault === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`; }
+function syncLive() {
+  if (!rec || rec.done) return; const st = rec.state || { distM: 0, movingSec: 0, pace: null };
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  set('hyLiveDist', km(st.distM)); set('hyLiveTime', T.fmtDur(st.movingSec)); set('hyLivePace', st.pace ? T.fmtPace(st.pace) : '–');
+  set('hyLiveState', rec.manualPause ? 'Paused' : st.paused ? 'Auto-paused' : rec.last ? 'Recording' : 'Waiting for GPS…');
+  const m = document.getElementById('hyLiveMap'); if (m && rec.r.points.length > 1 && (!rec.drawn || Date.now() - rec.drawn > 5000)) { m.innerHTML = mapSvg([rec.r.points]); rec.drawn = Date.now(); }
+}
+function onFix(pos) {
+  if (!rec || rec.done || rec.manualPause || !pos?.coords) return;
+  const c = pos.coords, p = { t: pos.timestamp || Date.now(), lat: c.latitude, lng: c.longitude, acc: c.accuracy, seg: rec.seg, ...(c.altitude != null && isFinite(c.altitude) ? { alt: c.altitude } : {}) };
+  const st = rec.r.push(p, { resume: rec.resumeNext }); rec.resumeNext = false; rec.last = p;
+  if (st.paused && !rec.autoPaused) ctx.say('Auto-paused.'); if (!st.paused && rec.autoPaused) ctx.say('Resumed.');
+  rec.autoPaused = st.paused; rec.state = st;
+  if (st.split) { const m = Math.floor(st.split.secs / 60), s = Math.round(st.split.secs % 60); ctx.say(`${st.split.n} kilometre${st.split.n === 1 ? '' : 's'}. That one took ${m} minute${m === 1 ? '' : 's'} ${s} second${s === 1 ? '' : 's'}.`); }
+  syncLive();
+}
+async function startRec() {
+  rec = { r: T.recorder(), seg: 0, startedAt: Date.now(), gear: $('#hyRecGear')?.value || '' };
+  const N = geo();
+  try {
+    if (N) { const p = await N.requestPermissions?.().catch(() => null); if (p && p.location === 'denied') throw new Error('denied'); rec.watch = await N.watchPosition({ enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }, (pos, err) => { if (!err) onFix(pos); }); rec.native = true; }
+    else if (navigator.geolocation) rec.watch = navigator.geolocation.watchPosition(onFix, e => { if (e?.code === 1) { ctx.toast('Location is off for this app. Turn it on in Settings to record a run.'); stopWatch(); rec = null; renderHybrid(); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+    else throw new Error('none');
+  } catch { rec = null; ctx.toast('This phone did not allow location. Turn it on in Settings to record a run.'); return renderHybrid(); }
+  try { rec.wake = await navigator.wakeLock?.request('screen'); } catch { /* not supported: the intro asks to keep the screen on */ }
+  rec.tick = setInterval(syncLive, 1000);
+  ctx.say('Run started.'); renderHybrid();
+}
+function stopWatch() { try { if (rec?.native) geo()?.clearWatch({ id: rec.watch }); else if (rec?.watch != null) navigator.geolocation?.clearWatch(rec.watch); } catch {} clearInterval(rec?.tick); try { rec?.wake?.release(); } catch {} }
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && rec && !rec.done) try { rec.wake = await navigator.wakeLock?.request('screen'); } catch {} });
+
+function saveRun(points, { title, rpe, gearId = '', source = 'gps', extra = {} } = {}) {
+  const P = S().profile || {}, hrMx = maxHr(+P.age) || null;
+  const sm = points.length ? T.summarise(points, { rpe, hrMax: hrMx, hrRest: S().health?.rhr || null, sex: P.sex }) : null;
+  const run = { id: `r${Date.now().toString(36)}`, at: points[0]?.t || Date.now(), title: title || defaultName(), source, rpe, gearId, private: true, shareMap: false, photos: [],
+    ...(sm ? { distM: sm.distM, movingSec: sm.movingSec, elapsedSec: sm.elapsedSec, splits: sm.splits.map(s => ({ n: s.n, m: s.m, secs: Math.round(s.secs), elev: s.elev, partial: !!s.partial })), best: sm.best, elev: sm.elev, gapPace: sm.gapPace, hrAvg: sm.hrAvg, effort: sm.effort, pauses: sm.pauses.length, trk: pack(sm.points) } : {}), ...extra };
+  if (!run.effort && rpe && run.movingSec) run.effort = T.effortScore({ minutes: run.movingSec / 60, rpe });
+  const prev = RUNS().map(withPts); run.trophies = T.trophies(run, prev);
+  RUNS().push(run);
+  if (points.length) { const z = Z.autoZone(S(), { points }); if (z) ctx.toast('Privacy zone added around where this run started. You can move it or change its size in Privacy.'); }
+  // The rest of the app counts training: a run is a session with a load (effort × minutes).
+  (S().loads ||= []).push({ at: run.at, rpe: rpe || 5, minutes: Math.round((run.movingSec || 0) / 60), kind: 'run' });
+  (S().sessions ||= []).push({ at: run.at, ex: 'run', name: 'Run', reps: 0, secs: run.movingSec || 0, good: 0, guided: true, kind: 'run', km: Math.round((run.distM || 0) / 100) / 10 });
+  ctx.persist(); return run;
+}
+
+/* ---------- Runs list and one run ---------- */
+function runsHtml() {
+  const rs = [...RUNS()].sort((a, b) => b.at - a.at);
+  return `<div class="card stack" id="hyRunList"><b>Your runs</b>${rs.length ? rs.map(r => `<button type="button" class="hy-row linkbtn" data-hyrun="${esc(r.id)}" style="width:100%;text-align:left"><span>${esc(r.title)}<br><span class="muted small">${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${r.source === 'health' ? ' · Apple Health' : ''}</span></span><span>${km(r.distM || 0)} km · ${T.fmtDur(r.movingSec || 0)}</span></button>`).join('') : '<span class="muted small">No runs yet. Tap Record to start one.</span>'}</div>`;
+}
+function runHtml() {
+  const r0 = RUNS().find(x => x.id === openRun); if (!r0) return runsHtml();
+  const r = withPts(r0), all = RUNS().map(withPts), zones = PRIV().zones, pz = S().run?.test?.vdot ? T.paceZones(paces(S().run.test.vdot)) : null;
+  const a = r.points.length > 1 ? T.analyse(r.points) : null, mx = maxHr(+S().profile?.age);
+  const mr = r.points.length > 1 ? T.matchedRuns(r, all) : null, segs = SEGS().map(s => ({ s, m: G.matchSegment(s, r.points) })).filter(x => x.m);
+  const share = Z.sharedRun(r, zones, { map: true, profile: S().profile });
+  const best = Object.entries(r.best || {}).map(([k, v]) => [T.EFFORTS.find(e => e.id === k)?.name, v]);
+  return `<div class="card stack" id="hyRunSummary"><button type="button" class="linkbtn" data-hyview="runs">‹ All runs</button>
+    <span class="eyebrow">${new Date(r.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · private</span><b>${esc(r.title)}</b>
+    <div class="hy-live"><div><div class="hy-big">${km(r.distM || 0)}</div><span class="muted small">km</span></div><div><div class="hy-big">${T.fmtDur(r.movingSec || 0)}</div><span class="muted small">moving</span></div><div><div class="hy-big">${r.distM ? T.fmtPace(r.movingSec / 60 / (r.distM / 1000)) : '–'}</div><span class="muted small">pace /km</span></div></div>
+    ${r.points.length > 1 ? mapSvg([r.points], { circles: zones.map(Z.shownCircle), id: 'hyMap' }) + '<span class="muted small">Your full route. Grey circles are your privacy zones: on anything you share, the route stops before them.</span>' : ''}
+    ${r.trophies?.length ? `<div id="hyTrophies">${r.trophies.map(t => `<span class="hy-tag" style="margin-right:4px">${t.icon} ${esc(t.text)}</span>`).join('')}</div>` : ''}
+    ${r.effort ? `<div class="hy-row" id="hyEffort"><span>Effort score</span><b>${r.effort.score} <span class="muted small">from ${esc(r.effort.from)}</span></b></div>` : ''}
+    ${r.elev ? `<div class="hy-row"><span>Climb</span><b>${r.elev.gain} m up · ${r.elev.loss} m down</b></div>` : ''}${r.gapPace ? `<div class="hy-row"><span>Grade-adjusted pace</span><b>${T.fmtPace(r.gapPace)} /km</b></div>` : ''}
+    ${r.hrAvg ? `<div class="hy-row"><span>Average heart rate</span><b>${r.hrAvg}</b></div>` : ''}
+    ${r.splits?.length ? `<div id="hySplits"><span class="eyebrow">Splits</span>${r.splits.map(s => `<div class="hy-row"><span>${s.partial ? `${(s.m / 1000).toFixed(2)} km` : `Km ${s.n}`}</span><span>${T.fmtPace(s.secs / 60 / (s.m / 1000))} /km${s.elev != null ? ` · ${s.elev >= 0 ? '+' : ''}${s.elev} m` : ''}</span></div>`).join('')}</div>` : ''}
+    ${best.length ? `<div id="hyBest"><span class="eyebrow">Best efforts in this run</span>${best.map(([n, v]) => `<div class="hy-row"><span>${esc(n)}</span><b>${T.fmtDur(v)}</b></div>`).join('')}</div>` : ''}
+    ${a && (pz || (r.hrAvg && mx)) ? `<div id="hyZones"><span class="eyebrow">Time in zones</span>${(() => { if (r.hrAvg && mx) { const z = T.hrZones(mx), t = T.timeInZones(a, z, p => p.hr); return z.map((x, i) => `<div class="hy-row"><span>Heart rate ${x.lo}–${x.hi}</span><span>${T.fmtDur(t[i])}</span></div>`).join(''); } const t = T.timeInPaceZones(a, pz); return pz.map((x, i) => `<div class="hy-row"><span>${esc(x.name)} (${T.fmtPace(x.fastest)}–${T.fmtPace(x.slowest)})</span><span>${T.fmtDur(t[i])}</span></div>`).join(''); })()}</div>` : ''}
+    ${mr && mr.runs.length ? `<div id="hyMatched"><span class="eyebrow">Same route</span><p class="small" style="margin:0">${mr.rank === 1 ? 'Your fastest' : `Number ${mr.rank}`} of ${mr.of} runs on this route. Best: ${T.fmtDur(mr.best.movingSec)} on ${new Date(mr.best.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.</p></div>` : ''}
+    ${segs.length ? `<div><span class="eyebrow">Segments on this run</span>${segs.map(({ s, m }) => `<div class="hy-row"><span>${esc(s.name)}</span><span>${T.fmtDur(m.secs)} · ${G.effortsOn(s, all).findIndex(e => e.runId === r.id) + 1} of ${G.effortsOn(s, all).length}</span></div>`).join('')}</div>` : ''}
+    <div class="stack"><span class="eyebrow">Photos</span><div class="row" style="gap:6px;flex-wrap:wrap">${(r.photos || []).map(p => `<img src="${p}" alt="Run photo" style="width:96px;height:96px;object-fit:cover;border-radius:8px">`).join('')}</div>
+      ${(r.photos || []).length < 3 ? '<label class="ghost" style="display:inline-block;padding:8px 12px">Add a photo<input type="file" accept="image/*" id="hyPhoto" hidden></label>' : ''}<span class="muted small">Photos stay on this phone.</span></div>
+    <details id="hyShare"><summary>What others would see if you shared this</summary>
+      <p class="small">${km(share.stats.distM || 0)} km · ${T.fmtDur(share.stats.movingSec || 0)} · splits${share.map && (r.shareMap || PRIV().shareMap) ? ' · map with your privacy zones shaded' : '. No map (maps are off unless you turn them on in Privacy).'}</p>
+      ${share.map && (r.shareMap || PRIV().shareMap) ? mapSvg(share.map.pieces, { circles: share.map.circles, fades: share.map.fades, id: 'hyShareMap' }) : ''}
+      ${!Z.canShareLocation(S().profile) ? '<p class="muted small">Location is never shared for under-18s.</p>' : ''}
+      <p class="muted small">${SO.socialOn(S()) ? '' : 'Sharing with other people needs QK\'s server, which isn\'t switched on yet. For now this run is only on your phone.'}</p></details>
+    <label class="field">Shoes${gearSelect('hyRunGear').replace(`value="${esc(r.gearId)}"`, `value="${esc(r.gearId)}" selected`)}</label>
+    <button type="button" class="linkbtn" id="hyDeleteRun">Delete this run</button></div>`;
+}
+
+/* ---------- Progress: running PRs + strength PRs + body ---------- */
+const LIFTS = [['squat', 'Back squat'], ['benchPress', 'Bench press'], ['deadlift', 'Deadlift'], ['press', 'Overhead press'], ['pullUp', 'Pull-up']];
+function dailyLoads(days = 120) {
+  const out = {}; for (const l of S().loads || []) { const k = new Date(l.at).toISOString().slice(0, 10); out[k] = (out[k] || 0) + sessionLoad(l); } return out;
+}
+function progressHtml() {
+  const rs = RUNS(), best = {}; for (const e of T.EFFORTS) { const r = rs.filter(x => x.best?.[e.id] > 0).sort((a, b) => a.best[e.id] - b.best[e.id])[0]; if (r) best[e.id] = r; }
+  const lifts = LIFTS.map(([id, n]) => { const b = bestsFor(S().sessions || [], id).bestE1; return b ? [n, Math.round(e1rm(b.kg, b.reps) * 2) / 2, b] : null; }).filter(Boolean);
+  const wts = allWeights(S()).sort((a, b) => a.at - b.at), waist = (S().scans || []).filter(s => s.waistCm > 0);
+  const ff = T.fitnessFreshness(dailyLoads(), { days: 90 }), last = ff[ff.length - 1];
+  const goal = S().runWeekGoal || { km: 15 }, wp = T.weeklyProgress(goal, rs), ch = T.monthChallenges(rs), yr = T.yearInReview(rs), gear = T.gearMileage(GEAR(), rs);
+  return `<div class="card stack" id="hyProgress"><b>Running</b>${T.EFFORTS.map(e => `<div class="hy-row"><span>${esc(e.name)}</span><b>${best[e.id] ? `${T.fmtDur(best[e.id].best[e.id])} <span class="muted small">${new Date(best[e.id].at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' })}</span>` : '<span class="muted small">–</span>'}</b></div>`).join('')}
+    <b>Strength (estimated 1-rep max)</b>${lifts.length ? lifts.map(([n, kg]) => `<div class="hy-row"><span>${esc(n)}</span><b>${kg} kg</b></div>`).join('') : '<span class="muted small">Log sets of the big lifts and your bests appear here.</span>'}
+    <b>Body</b>${wts.length ? `<div class="hy-row"><span>Weight</span><b>${wts[wts.length - 1].kg} kg${wts.length > 1 ? ` <span class="muted small">from ${wts[0].kg}</span>` : ''}</b></div>` : ''}${waist.length ? `<div class="hy-row"><span>Waist</span><b>${waist[waist.length - 1].waistCm} cm</b></div>` : ''}${!wts.length && !waist.length ? '<span class="muted small">Weigh-ins and tape measurements appear here.</span>' : ''}</div>
+  <div class="card stack" id="hyFF"><b>Fitness and freshness</b>${lineChart([{ name: 'Fitness (6-week average)', c: '#4aa3ff', v: ff.map(x => x.fitness) }, { name: 'Fatigue (1-week average)', c: '#ff6a3d', v: ff.map(x => x.fatigue) }, { name: 'Form', c: '#888', v: ff.map(x => x.form) }], { labels: ['fitness', 'fatigue', 'form'] })}
+    <p class="small" style="margin:0">${esc(T.formWords(last))}</p><p class="muted small" style="margin:0">An estimate from your effort ratings (effort × minutes) for runs and gym sessions. It describes your training load. It does not predict injury or measure health.</p></div>
+  <div class="card stack" id="hyWeekGoal"><b>This week</b><div class="hy-bar"><i style="width:${wp.pct}%"></i></div><span class="small">${wp.have} of ${wp.target} ${wp.kind === 'km' ? 'km' : wp.kind === 'mins' ? 'minutes' : 'runs'}${wp.done ? ': done ✓' : ''}</span>
+    <div class="row" style="gap:6px"><label class="field" style="flex:1">Weekly goal (km)<input id="hyGoalKm" type="number" inputmode="decimal" value="${goal.km || ''}"></label><button type="button" class="ghost" id="hyGoalSave">Save</button></div></div>
+  <div class="card stack" id="hyChallenges"><b>Monthly challenges</b>${ch.map(c => `<div class="stack" style="gap:2px"><span class="small">${c.done ? c.badge + ' ' : ''}<b>${esc(c.name)}</b>: ${c.have} of ${c.target}${c.kind === 'mins' ? ' min' : c.kind === 'km' ? ' km' : ' days'}</span><div class="hy-bar"><i style="width:${Math.min(100, Math.round(c.have / c.target * 100))}%"></i></div></div>`).join('')}</div>
+  <div class="card stack" id="hyGear"><b>Shoes</b>${gear.map(g => `<div class="hy-row"><span>${esc(g.name)}${g.note ? `<br><span class="muted small">${esc(g.note)}</span>` : ''}</span><b>${g.km} km</b></div>`).join('') || '<span class="muted small">Add your running shoes to track their distance.</span>'}
+    <div class="row" style="gap:6px"><input id="hyGearName" type="text" placeholder="e.g. Blue trainers" maxlength="40" aria-label="Shoe name" style="flex:1"><button type="button" class="ghost" id="hyGearAdd">Add</button></div></div>
+  ${yr ? `<div class="card stack" id="hyYear"><b>Your ${yr.year} in running</b><span class="small">${yr.runs} runs · ${yr.km} km · ${yr.hours} hours · ${yr.days} days out running · longest ${yr.longestKm} km${yr.climbM ? ` · ${yr.climbM} m climbed` : ''}</span><span class="muted small">Biggest month: ${new Date(2000, yr.topMonth, 1).toLocaleString('en-GB', { month: 'long' })}</span></div>` : ''}`;
+}
+
+/* ---------- Segments, routes, heatmap ---------- */
+function segmentsHtml() {
+  const all = RUNS().map(withPts).filter(r => r.points.length > 1), list = SEGS();
+  const r = segDraft && all.find(x => x.id === segDraft.runId);
+  return `<div class="card stack" id="hySegments"><b>Your segments</b><span class="muted small">A segment is a stretch of road you run often. Each run that passes along it is timed and ranked against your own efforts.</span>
+    ${list.map(s => { const eff = G.effortsOn(s, all), hg = G.homeGround(eff); return `<details class="stack"><summary><b>${esc(s.name)}</b> · ${(s.distM / 1000).toFixed(2)} km · ${eff.length} effort${eff.length === 1 ? '' : 's'}${hg.holder ? ' · 🏠 Home Ground' : ''}</summary>
+      ${eff.slice(0, 10).map(e => `<div class="hy-row"><span>${e.rank}. ${new Date(e.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><b>${T.fmtDur(e.secs)}</b></div>`).join('')}
+      <p class="muted small">${esc(hg.text)} Home Ground goes to whoever has run a segment most often in 90 days.${SO.socialOn(S()) ? '' : ' Leaderboards with other people need QK\'s server, which isn\'t switched on yet.'}</p><button type="button" class="linkbtn" data-hysegdel="${esc(s.id)}">Delete segment</button></details>`; }).join('') || '<span class="muted small">No segments yet.</span>'}
+    ${all.length ? (r ? `<div class="stack" id="hySegDraft"><b>New segment from ${esc(r.title)}</b>${mapSvg([r.points.slice(segDraft.a, segDraft.b + 1)], {})}
+      <label class="field">Start<input type="range" id="hySegA" min="0" max="${r.points.length - 1}" value="${segDraft.a}"></label><label class="field">End<input type="range" id="hySegB" min="0" max="${r.points.length - 1}" value="${segDraft.b}"></label>
+      <label class="field">Name<input id="hySegName" type="text" maxlength="40" value="${esc(segDraft.name || '')}" placeholder="e.g. Corniche straight"></label><button type="button" class="cta" id="hySegSave">Save segment</button></div>`
+      : `<label class="field">Make a segment from a run<select id="hySegRun"><option value="">Choose a run</option>${all.map(x => `<option value="${esc(x.id)}">${esc(x.title)} · ${new Date(x.at).toLocaleDateString('en-GB')}</option>`).join('')}</select></label>`) : ''}</div>`;
+}
+function routesHtml() {
+  const all = RUNS().map(withPts).filter(r => r.points.length > 1), sug = G.suggestRoutes(all, null), saved = S().runRoutes || [];
+  return `<div class="card stack" id="hyRoutes"><b>Route builder</b><span class="muted small">Tap the map to add points; your own heatmap is behind it. The route is straight lines between your points, so check it on the ground.</span>
+    ${mapSvg(routeDraft.length ? [routeDraft] : [], { heat: Z.personalHeat(all), id: 'hyRouteMap', tap: true })}
+    <span class="small" id="hyRouteDist">${routeDraft.length > 1 ? `${(G.routeDistance(routeDraft) / 1000).toFixed(2)} km` : 'Add at least two points.'}</span>
+    <div class="row" style="gap:6px"><button type="button" class="ghost" id="hyRouteUndo">Undo</button><button type="button" class="ghost" id="hyRouteClear">Clear</button><button type="button" class="cta" id="hyRouteSave">Save route</button></div>
+    <b>Your most-run routes</b>${sug.map(s => `<div class="hy-row"><span>${(s.distM / 1000).toFixed(1)} km · run ${s.count} time${s.count === 1 ? '' : 's'}</span><button type="button" class="linkbtn" data-hyroute="${esc(s.runId)}">Use</button></div>`).join('') || '<span class="muted small">Record a few runs and your favourites show up here.</span>'}
+    ${saved.length ? `<b>Saved routes</b>${saved.map(x => `<div class="hy-row"><span>${esc(x.name)}</span><span>${(x.distM / 1000).toFixed(2)} km</span></div>`).join('')}` : ''}</div>`;
+}
+function heatHtml() {
+  const all = RUNS().map(withPts).filter(r => r.points.length > 1), heat = Z.personalHeat(all);
+  return `<div class="card stack" id="hyHeat"><b>Your heatmap</b><span class="muted small">Every run you have recorded, on one map. Brighter squares are where you run most. Only you can see this.</span>
+    ${mapSvg([], { heat, circles: PRIV().zones.map(Z.shownCircle), id: 'hyHeatMap' })}
+    <button type="button" class="ghost" id="hyHeatShare" ${heat.size ? '' : 'disabled'}>Make a share image</button><span class="muted small">The share image leaves out everything inside your privacy zones.</span>
+    <b>Community heatmap</b><span class="muted small">${SO.socialOn(S()) ? (PRIV().heatOptIn ? 'You are in. Only squares run by 3 or more people are shown; no single person\'s runs can be picked out.' : 'Off for you. Turn it on in Privacy.') : 'Needs QK\'s server, which isn\'t switched on yet. When it is, it is opt-in, adults only, built from shared runs with privacy zones already removed, and a square shows only when 3 or more people have run there.'}</span></div>`;
+}
+
+/* ---------- Social ---------- */
+function socialHtml() {
+  const on = SO.socialOn(S()), f = SO.feed(S()).slice(0, 20), s = S().runSocial || {}, live = SO.beaconLive(S());
+  return `<div class="card stack" id="hySocial"><b>Feed</b><span class="muted small">${on ? 'You, the people you follow and your club.' : 'Just you for now. Following, clubs and comments from others need QK\'s server, which isn\'t switched on yet.'}</span>
+    ${f.map(r => `<div class="stack" style="gap:2px;border-top:1px solid var(--line);padding-top:6px"><span class="small"><b>${esc(r.who)}</b> · ${esc(r.title)} · ${km(r.distM || 0)} km</span>
+      <div class="row" style="gap:8px"><button type="button" class="linkbtn" data-hykudos="${esc(r.id)}">👏 ${r.kudos}</button><span class="muted small">${r.comments.length} comment${r.comments.length === 1 ? '' : 's'}</span></div>
+      ${r.comments.map(c => `<span class="small">${esc(c.text)}</span>`).join('')}<div class="row" style="gap:6px"><input type="text" maxlength="500" placeholder="Add a comment" data-hycomment="${esc(r.id)}" aria-label="Comment" style="flex:1"><button type="button" class="ghost" data-hycommentgo="${esc(r.id)}">Post</button></div></div>`).join('') || '<span class="muted small">Your runs will show here.</span>'}</div>
+  <div class="card stack" id="hyClubs"><b>Clubs</b>${SO.CLUBS.map(c => `<div class="hy-row"><span>${esc(c.name)}<br><span class="muted small">${esc(c.sub)}</span></span><button type="button" class="ghost" data-hyclub="${c.id}" ${on ? '' : 'disabled'}>${(s.clubs || []).includes(c.id) ? 'Leave' : 'Join'}</button></div>`).join('')}${on ? '' : '<span class="muted small">Clubs open when QK\'s server is on.</span>'}</div>
+  <div class="card stack" id="hyBeacon"><b>Safety: share my live location</b><span class="small">While you run, up to 3 people you choose can see where you are. It stops by itself at the time you set, and you can stop it any time.</span>
+    ${!Z.canShareLocation(S().profile) ? '<span class="muted small">Not available under 18, or until your age is in your profile.</span>' : live ? `<span class="small"><b>On</b> until ${new Date(s.beacon.expiresAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} for ${esc(s.beacon.contacts.join(', '))}.</span><button type="button" class="cta" id="hyBeaconStop">Stop sharing now</button>`
+      : `<label class="field">Contacts (names or phone numbers, comma between)<input id="hyBeaconWho" type="text" maxlength="200"></label><label class="field">For<select id="hyBeaconMins"><option value="60">1 hour</option><option value="90" selected>1½ hours</option><option value="120">2 hours</option><option value="240">4 hours</option></select></label>
+      <button type="button" class="ghost" id="hyBeaconStart" ${on ? '' : 'disabled'}>Start sharing</button>${on ? '' : '<span class="muted small">Needs QK\'s server, which isn\'t switched on yet.</span>'}`}</div>
+  <div class="card stack"><b>Blocked and reported</b><span class="muted small">${(s.blocked || []).length} blocked. Long-press a name in the feed to block or report (when others appear).</span></div>`;
+}
+
+/* ---------- Privacy ---------- */
+function privacyHtml() {
+  const P = PRIV(), adult = Z.canShareLocation(S().profile), on = cloudOn();
+  return `<div class="card stack" id="hyPrivacy"><b>Run privacy</b>
+    <ul class="small" style="margin:0;padding-left:18px"><li>Every run is private: it stays on this phone.</li><li>If you share a run, others see the distance, time and splits. A map is only included if you turn maps on below.</li><li>On a shared map, your privacy zones are drawn as soft grey circles that are not centred on your home, and the route stops before each circle. Nothing inside is shared.</li><li>${adult ? 'You are 18 or over, so you can choose to share maps.' : 'Under 18 (or no age in your profile): your location is never shared, and your runs are never in the community heatmap.'}</li><li>There is no public map of everyone's runs.</li></ul>
+    <label class="tool-toggle"><input type="checkbox" id="hyShareMap" ${P.shareMap ? 'checked' : ''} ${adult ? '' : 'disabled'}><span>Include a map when I share a run (privacy zones applied)</span></label>
+    <label class="tool-toggle"><input type="checkbox" id="hyHeatOpt" ${P.heatOptIn ? 'checked' : ''} ${adult && on ? '' : 'disabled'}><span>Add my shared runs to the community heatmap (squares only, 3+ people)</span></label>
+    <b>Privacy zones</b><span class="muted small">Around home, work or anywhere you start from. The circle stays in the same place every time, so it can't be worked out by comparing runs.</span>
+    ${P.zones.map(z => `<div class="stack" style="gap:2px;border-top:1px solid var(--line);padding-top:6px"><span class="small"><b>${esc(z.label)}</b> · ${z.radiusM} m</span><input type="range" min="${Z.ZONE.MIN_M}" max="${Z.ZONE.MAX_M}" step="50" value="${z.radiusM}" data-hyzone="${esc(z.id)}" aria-label="Zone size for ${esc(z.label)}"><button type="button" class="linkbtn" data-hyzonedel="${esc(z.id)}">Remove</button></div>`).join('') || '<span class="muted small">No zones yet. Your first recorded run adds one where it starts.</span>'}
+    ${RUNS().some(r => r.trk) ? '<button type="button" class="ghost" id="hyZoneAdd">Add a zone where my last run started</button>' : ''}
+    <button type="button" class="linkbtn" id="hyWipeLoc">Delete all my route data (keeps distance and times)</button>
+    <p class="muted small" style="margin:0">Draft wording, to be checked by compliance before release.</p></div>`;
+}
+
+/* ---------- Events ---------- */
+async function photoFrom(file) {
+  const img = await createImageBitmap(file), s = Math.min(1, 480 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.7);
+}
+function heatImage() {
+  const all = RUNS().map(withPts).filter(r => r.points.length > 1), zones = PRIV().zones, heat = Z.shareableHeat(Z.personalHeat(all), zones);
+  const c = document.createElement('canvas'); c.width = c.height = 1080; const g = c.getContext('2d'); g.fillStyle = '#101418'; g.fillRect(0, 0, 1080, 1080);
+  const pts = [...heat.keys()].map(Z.cellCentre); if (!pts.length) return null;
+  const lat0 = pts.reduce((a, p) => a + p.lat, 0) / pts.length, kx = Math.cos(lat0 * Math.PI / 180), xs = pts.map(p => p.lng * kx), ys = pts.map(p => p.lat);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), sc = 940 / Math.max(1e-6, Math.max(...xs) - x0, Math.max(...ys) - y0), max = Math.max(...heat.values()), cs = Math.max(3, Z.HEAT.CELL_DEG * sc);
+  for (const [k, n] of heat) { const p = Z.cellCentre(k); g.fillStyle = `rgba(255,106,61,${0.25 + 0.75 * n / max})`; g.fillRect(70 + (p.lng * kx - x0) * sc - cs / 2, 1010 - (p.lat - y0) * sc - cs / 2, cs, cs); }
+  for (const z of zones.map(Z.shownCircle)) { g.fillStyle = 'rgba(140,140,160,.3)'; g.beginPath(); g.arc(70 + (z.lng * kx - x0) * sc, 1010 - (z.lat - y0) * sc, z.r / 111195 * sc, 0, 7); g.fill(); }
+  g.fillStyle = '#fff'; g.font = '600 40px system-ui'; g.fillText(`My runs · ${all.length} runs · ${Math.round(all.reduce((a, r) => a + r.distM, 0) / 1000)} km`, 60, 70);
+  return c;
+}
+document.addEventListener('click', async e => {
+  const t = e.target, id = t.id, h = HY();
+  const v = t.closest('[data-hyview]'); if (v && document.getElementById('hybrid')?.contains(v)) { if (v.dataset.hyview !== 'record' || !rec) openRun = null; return renderHybrid(v.dataset.hyview); }
+  if (!document.getElementById('hybrid')?.contains(t)) return;
+  const side = t.closest('[data-hyside]'); if (side) { const d = readSetupInto(draft()); d.side.kind = side.dataset.hyside; if (d.side.kind === 'sport') d.side.sport ||= SPORTS[0].id; else { d.side.goal ||= 'general'; d.side.days ||= 2; } return drawSetupWith(d); }
+  const pr = t.closest('[data-hyprac]'); if (pr) { const d = draft(); const i = +pr.dataset.hyprac, P = (d.side.practiceDays ||= []); d.side.practiceDays = P.includes(i) ? P.filter(x => x !== i) : [...P, i].sort(); return drawSetupWith(d); }
+  if (id === 'hySave') { const d = draft(); const x = readSetupInto(d); S().hybrid = x; delete S().hybridDraft; S().trainPick = { kind: 'hybrid', at: Date.now() };  /* the hybrid week is now the programme on Training (js/trainmode.js) */ ctx.persist(); ctx.toast('Your hybrid week is ready.'); return renderHybrid('week'); }
+  if (id === 'hyEdit') { S().hybridDraft = structuredClone(h); return drawSetupWith(S().hybridDraft); }
+  if (id === 'hyRecStart') { S().runGearDefault = $('#hyRecGear')?.value || ''; return startRec(); }
+  if (id === 'hyRecPause' && rec) { rec.manualPause = !rec.manualPause; if (!rec.manualPause) { rec.resumeNext = true; rec.seg++; } ctx.say(rec.manualPause ? 'Paused.' : 'Resumed.'); return renderHybrid(); }
+  if (id === 'hyRecStop' && rec) { stopWatch(); const st = rec.state || { distM: 0, movingSec: 0 }; rec.done = { distM: st.distM, movingSec: st.movingSec }; ctx.say(`Run finished. ${km(st.distM)} kilometres.`); return renderHybrid(); }
+  if (id === 'hyRecDiscard') { rec = null; return renderHybrid('record'); }
+  if (id === 'hyRecSave' && rec) { const run = saveRun(rec.r.points, { title: $('#hyRunName').value, rpe: +$('#hyRpe').value, gearId: rec.gear }); rec = null; openRun = run.id; return renderHybrid('run'); }
+  if (id === 'hyManual') { const k = +prompt('Distance in km?', '5'); const m = String(prompt('Time (min:sec)?', '30:00') || '').match(/^(\d+)[:.](\d{1,2})$/); if (!(k > 0) || !m) return; const run = saveRun([], { title: 'Run', rpe: 5, source: 'manual', extra: { distM: Math.round(k * 1000), movingSec: +m[1] * 60 + +m[2], elapsedSec: +m[1] * 60 + +m[2] } }); openRun = run.id; return renderHybrid('run'); }
+  if (id === 'hyHealthImport') { const ws = await readOutsideWorkouts(60); if (!ws) return ctx.toast('Apple Health did not allow reading workouts. Turn it on in Settings → Health.');
+    let n = 0; for (const w of ws.filter(x => x.activity === 'running' && !x.mine)) { const rid = `hk${Math.round(w.start)}`; if (RUNS().some(r => r.id === rid)) continue; RUNS().push({ id: rid, at: w.start, title: `Run from ${w.sourceName || 'Apple Health'}`, source: 'health', distM: Math.round((w.km || 0) * 1000), movingSec: Math.round(w.mins * 60), elapsedSec: Math.round(w.mins * 60), private: true, photos: [] }); n++; }
+    ctx.persist(); ctx.toast(n ? `${n} run${n === 1 ? '' : 's'} imported.` : 'No new runs in Apple Health.'); return renderHybrid('runs'); }
+  const rr = t.closest('[data-hyrun]'); if (rr) { openRun = rr.dataset.hyrun; return renderHybrid('run'); }
+  if (id === 'hyDeleteRun' && confirm('Delete this run? This cannot be undone.')) { S().runs = RUNS().filter(r => r.id !== openRun); openRun = null; ctx.persist(); return renderHybrid('runs'); }
+  if (id === 'hyGoalSave') { const k = +$('#hyGoalKm').value; if (k > 0) S().runWeekGoal = { km: k }; ctx.persist(); return renderHybrid(); }
+  if (id === 'hyGearAdd') { const n = $('#hyGearName').value.trim(); if (!n) return; GEAR().push({ id: `g${Date.now().toString(36)}`, name: n.slice(0, 40), startKm: 0 }); ctx.persist(); return renderHybrid(); }
+  if (id === 'hySegSave' && segDraft) { const r = withPts(RUNS().find(x => x.id === segDraft.runId)); const s = G.makeSegment(r, segDraft.a, segDraft.b, $('#hySegName').value.trim() || 'My segment'); if (!s) return ctx.toast('Make the segment at least 200 m long.'); const { pts, ...rest } = s; SEGS().push({ ...rest, pts: pts.map(p => ({ lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) })) }); segDraft = null; ctx.persist(); return renderHybrid(); }
+  const sd = t.closest('[data-hysegdel]'); if (sd) { S().runSegments = SEGS().filter(s => s.id !== sd.dataset.hysegdel); ctx.persist(); return renderHybrid(); }
+  if (t.closest('#hyRouteMap') && mapSvg.last) { const svg = t.closest('svg'), b = svg.getBoundingClientRect(), L = mapSvg.last, x = (e.clientX - b.left) * 340 / b.width, y = (e.clientY - b.top) * 220 / b.height;
+    const p = routeDraft.length || RUNS().some(r => r.trk) ? { lat: L.y0 + (L.h - L.pad - y) / L.sc, lng: (L.x0 + (x - L.pad) / L.sc) / L.kx } : null;
+    if (p) { routeDraft.push(p); return renderHybrid(); } return ctx.toast('Record a run first, so the map knows where you are.'); }
+  if (id === 'hyRouteUndo') { routeDraft.pop(); return renderHybrid(); }
+  if (id === 'hyRouteClear') { routeDraft = []; return renderHybrid(); }
+  if (id === 'hyRouteSave' && routeDraft.length > 1) { (S().runRoutes ||= []).push({ id: `rt${Date.now().toString(36)}`, name: `Route ${(S().runRoutes.length || 0) + 1}`, wps: routeDraft.map(p => ({ lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) })), distM: G.routeDistance(routeDraft) }); routeDraft = []; ctx.persist(); ctx.toast('Route saved.'); return renderHybrid(); }
+  const ur = t.closest('[data-hyroute]'); if (ur) { const s = G.suggestRoutes(RUNS().map(withPts).filter(r => r.points.length > 1), null).find(x => x.runId === ur.dataset.hyroute); if (s) routeDraft = s.wps.slice(); return renderHybrid(); }
+  if (id === 'hyHeatShare') { const c = heatImage(); if (!c) return; c.toBlob(async b => { const f = new File([b], 'my-runs.png', { type: 'image/png' }); try { if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f], title: 'My runs' }); } catch { return; } const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'my-runs.png'; a.click(); }); return; }
+  const kd = t.closest('[data-hykudos]'); if (kd) { SO.giveKudos(S(), kd.dataset.hykudos); ctx.persist(); return renderHybrid(); }
+  const cg = t.closest('[data-hycommentgo]'); if (cg) { const inp = document.querySelector(`[data-hycomment="${CSS.escape(cg.dataset.hycommentgo)}"]`); if (SO.addComment(S(), cg.dataset.hycommentgo, inp?.value)) { ctx.persist(); renderHybrid(); } return; }
+  const cl = t.closest('[data-hyclub]'); if (cl) { const s = S().runSocial || {}; (s.clubs || []).includes(cl.dataset.hyclub) ? SO.leaveClub(S(), cl.dataset.hyclub) : SO.joinClub(S(), cl.dataset.hyclub); ctx.persist(); return renderHybrid(); }
+  if (id === 'hyBeaconStart') { const b = SO.startBeacon(S(), { contacts: $('#hyBeaconWho').value.split(','), minutes: +$('#hyBeaconMins').value }); if (b.error) return ctx.toast(b.error); ctx.persist(); return renderHybrid(); }
+  if (id === 'hyBeaconStop') { SO.stopBeacon(S()); ctx.persist(); ctx.toast('Live location sharing stopped.'); return renderHybrid(); }
+  if (id === 'hyZoneAdd') { const last = [...RUNS()].filter(r => r.trk).sort((a, b) => b.at - a.at)[0]; const p = unpack(last.trk)[0]; PRIV().zones.push(Z.makeZone(p, { label: `Start of ${last.title}` })); ctx.persist(); return renderHybrid(); }
+  const zd = t.closest('[data-hyzonedel]'); if (zd && confirm('Remove this privacy zone?')) { PRIV().zones = PRIV().zones.filter(z => z.id !== zd.dataset.hyzonedel); ctx.persist(); return renderHybrid(); }
+  if (id === 'hyWipeLoc' && confirm('Delete the route of every run? Distances, times and splits are kept. This cannot be undone.')) { for (const r of RUNS()) delete r.trk; S().runSegments = []; ctx.persist(); ctx.toast('Route data deleted.'); return renderHybrid(); }
+});
+document.addEventListener('change', async e => {
+  const t = e.target; if (!document.getElementById('hybrid')?.contains(t)) return;
+  if (t.id === 'hyShareMap') { PRIV().shareMap = t.checked && Z.canShareLocation(S().profile); ctx.persist(); return; }
+  if (t.id === 'hyHeatOpt') { PRIV().heatOptIn = t.checked; ctx.persist(); return; }
+  if (t.dataset.hyzone) { const z = PRIV().zones.find(x => x.id === t.dataset.hyzone); if (z) Object.assign(z, Z.resizeZone(z, +t.value)); ctx.persist(); return renderHybrid(); }
+  if (t.id === 'hySegRun' && t.value) { const r = withPts(RUNS().find(x => x.id === t.value)); segDraft = { runId: r.id, a: Math.floor(r.points.length * 0.25), b: Math.floor(r.points.length * 0.6) }; return renderHybrid(); }
+  if ((t.id === 'hySegA' || t.id === 'hySegB') && segDraft) { segDraft[t.id === 'hySegA' ? 'a' : 'b'] = +t.value; segDraft.name = $('#hySegName')?.value || ''; if (segDraft.a > segDraft.b) [segDraft.a, segDraft.b] = [segDraft.b, segDraft.a]; return renderHybrid(); }
+  if (t.id === 'hyRunGear') { const r = RUNS().find(x => x.id === openRun); if (r) { r.gearId = t.value; ctx.persist(); } return; }
+  if (t.id === 'hyPhoto' && t.files?.[0]) { const r = RUNS().find(x => x.id === openRun); if (!r) return; try { (r.photos ||= []).push(await photoFrom(t.files[0])); r.photos = r.photos.slice(0, 3); ctx.persist(); } catch { ctx.toast('That photo could not be read.'); } return renderHybrid(); }
+  if (['hyRunGoal', 'hyRunDays', 'hyGymGoal', 'hyGymDays', 'hySport', 'hyMatchDay', 'hyPriority'].includes(t.id)) { readSetupInto(draft()); }
+});
+// The setup form keeps a draft while it is open, so switching Gym/Sport or tapping training days doesn't lose choices.
+function draft() { return (S().hybridDraft ||= structuredClone(HY() || { startedAt: Date.now(), run: { goal: 'k10', days: 3 }, side: { kind: 'gym', goal: 'general', days: 2, practiceDays: [1, 3], matchDay: 5 }, priority: 'balanced' })); }
+function readSetupInto(d) {
+  if ($('#hyRunGoal')) d.run = { goal: $('#hyRunGoal').value, days: +$('#hyRunDays').value };
+  if ($('#hyPriority')) d.priority = $('#hyPriority').value;
+  if (d.side.kind === 'sport' && $('#hySport')) { d.side.sport = $('#hySport').value; const m = $('#hyMatchDay').value; d.side.matchDay = m === '' ? null : +m; }
+  if (d.side.kind === 'gym' && $('#hyGymGoal')) { d.side.goal = $('#hyGymGoal').value; d.side.days = +$('#hyGymDays').value; }
+  d.startedAt ||= Date.now(); return d;
+}
+function drawSetupWith(d) {
+  S().hybridDraft = d; const keep = S().hybrid; S().hybrid = d; let html = setupHtml(); S().hybrid = keep;
+  if (!keep) html = html.replace('Change your hybrid week', 'Build your hybrid week').replace('Update my week', 'Make my week');
+  view = 'week'; $('#hyTabs').innerHTML = VIEWS.map(([k, l]) => `<button type="button" class="mchip ${k === view ? 'on' : ''}" data-hyview="${k}" aria-pressed="${k === view}">${l}</button>`).join('');
+  $('#hybridRoot').innerHTML = html;
+}
+/** For the browser tests and the Training card. */
+export const hybridSummary = () => { const c = currentWeek(); if (!c) return null; const d = c.w.days[todayDow()]; return { today: d.items.map(s => s.title), week: c.w.week }; };

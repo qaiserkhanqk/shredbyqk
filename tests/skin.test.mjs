@@ -36,6 +36,7 @@ check('fewer than 4 rated weeks → no pattern shown', K.pattern(log.slice(0, 3)
 const px = v => { const a = new Uint8ClampedArray(64 * 4); for (let i = 0; i < a.length; i += 4) { a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255; } return a; };
 check('brightness of a mid-grey image is 128', Math.round(K.brightness(px(128))) === 128);
 check('too dark and too bright photos are refused', !K.lightCheck(30).ok && !K.lightCheck(240).ok);
+check('a well-lit photo of deep skin (mean brightness 45) is not refused as too dark', K.lightCheck(45).ok);
 check('light very different from the first photo is flagged', !K.lightCheck(180, 120).ok && K.lightCheck(130, 120).ok);
 
 // Honesty

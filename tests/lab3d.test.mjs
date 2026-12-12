@@ -2,7 +2,8 @@
 // resolutions, zoom and placement, the front camera started 0.5 s late, with pixel jitter). The lab must find the
 // sync and recover the true angles.
 import { reconstruct, reconstructMulti, syncAll, motionLag, resample, clapTime, measure, report, toCSV, summary, facingSign, LANDMARK as L } from '../js/lab3d.js';
-import { pose, film, demoVideos4 } from '../js/lab-demo.js';
+import { pose, film, demoVideos4, filmCam } from '../js/lab-demo.js';
+import { reconstructCalibrated, findStill, tiltToCam, calibLine } from '../js/lab3d-calib.js';
 
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
@@ -18,13 +19,14 @@ const errs = rec.frames.map(f => { const truth = pose(f.t + 0).k; const m = meas
 const mae = errs.reduce((a, b) => a + b, 0) / errs.length;
 check(`3D knee bend matches the truth (mean error ${mae.toFixed(1)}°, worst ${Math.max(...errs).toFixed(1)}°)`, mae < 3 && Math.max(...errs) < 8);
 
-// A pose with both knees moving in: the front view sees it; the 3D angle reports it as valgus.
-const vS = film('side', { W: 1920, H: 1080, ppm: 420, opts: { valgus: 1 } }), vF = film('front', { W: 1080, H: 1920, ppm: 600, opts: { valgus: 1 } });
+// A pose with both knees moving in: the front view sees it; the 3D angle reports it as valgus. Knee-in is judged at about
+// 60° of knee bend on the way down (QK sign-off 11 Dec 2026), where this pose's cave is smaller than at depth, so 1.5.
+const vS = film('side', { W: 1920, H: 1080, ppm: 420, opts: { valgus: 1.5 } }), vF = film('front', { W: 1080, H: 1920, ppm: 600, opts: { valgus: 1.5 } });
 const vRec = reconstruct(vS, vF, { heightM: 1.75, sideW: 1920, sideH: 1080, frontW: 1080, frontH: 1920 });
 const vRep = report(vRec, { preset: 'squat' });
 check('squat report: deepest point found', vRep.key?.label === 'Deepest point' && Math.abs(vRep.rows.find(r => r.key === 'kneeL').at - 100) < 6, JSON.stringify(vRep.rows.find(r => r.key === 'kneeL')));
 const valgAt = Math.max(vRep.rows.find(r => r.key === 'valgusL').at, vRep.rows.find(r => r.key === 'valgusR').at);
-check(`knee alignment: valgus seen at the bottom (${valgAt.toFixed(0)}°) and flagged`, valgAt > 5 && vRep.flags.some(f => /Knees moving in/.test(f)), JSON.stringify(vRep.flags));
+check(`knee alignment: valgus seen at the bottom (${valgAt.toFixed(0)}°) and flagged`, valgAt > 5 && vRep.flags.some(f => /Knees moving in/.test(f) && /about 60° of knee bend/.test(f)), JSON.stringify(vRep.flags));
 const plain = report(rec, { preset: 'squat' });
 check('knee alignment: straight knees are not flagged', !plain.flags.some(f => /Knees moving in/.test(f)), JSON.stringify(plain.flags));
 
@@ -68,6 +70,60 @@ check('history summary: no video or frames kept', !('frames' in summary(plain, {
   let threw = ''; try { reconstructMulti([views[0], views[2]]); } catch (e) { threw = e.message; }
   check('4 cameras: two side cameras alone → asks for a front or back camera', /front or back/.test(threw));
   check('4 cameras: clap sync when every video has a clap', JSON.stringify(syncAll(V, { claps: [2.0, 1.5, 0.8, 1.2] }).lags) === JSON.stringify([0, 0.5, 1.2, 0.8]));
+}
+
+// ---- Calibration (js/lab3d-calib.js): the cameras are NOT exactly 90° apart and level. A synthetic athlete stands still
+// for 2 s (arms slightly out, feet turned out 8°), then squats; real pinhole cameras 4 m away film it with perspective
+// and pixel jitter. The old method assumes 90° and level; the calibrated one solves the camera angle from the still
+// pose. All numbers below are SYNTHETIC: they show the maths works, not how it does on real phones.
+{
+  const opts = { still: 2, toeOut: 8 };
+  const K = ['kneeL', 'kneeR', 'hipL', 'hipR', 'valgusL', 'valgusR', 'trunkLean', 'sideBend', 'pelvisRot'];
+  const mae = rec => { const e = []; for (const f of rec.frames) { const m = measure(f.P), tr = measure(pose(f.t, opts).P); for (const k of K) if (Number.isFinite(m[k]) && Number.isFinite(tr[k])) e.push(Math.abs(m[k] - tr[k])); } return e.reduce((a, b) => a + b, 0) / e.length; };
+  const rig = ({ sideAz = -96, beta, second = 'back', pitch = 0, roll = 0, jitter = 2 }) => {
+    const s = filmCam({ az: sideAz, W: 1920, H: 1080, pitch, roll, opts, seed: 3, jitter });
+    const b = filmCam({ az: second === 'back' ? sideAz - beta : sideAz + beta, W: 1080, H: 1920, pitch, roll: -roll, opts, seed: 5, jitter, kind: second });
+    return { views: [{ pos: 'sideR', ...s }, { pos: second, ...b }], tilts: [s.tilt, b.tilt] };
+  };
+  const ref = resample(filmCam({ az: -96, W: 1920, H: 1080, opts, jitter: 6 }).frames, 60);
+  const st = findStill(ref, { hz: 60, w: 1920, h: 1080 });
+  check(`calibration: the still pose at the start is found (${st ? st.t0.toFixed(2) + '–' + st.t1.toFixed(2) + ' s' : 'none'})`, st && st.t0 < 0.3 && st.t1 > 1.3 && st.t1 < 2.05);
+  check('calibration: a clip that starts moving has no still pose', findStill(resample(filmCam({ az: -96, W: 1920, H: 1080, opts: { still: 0 } }).frames, 60), { hz: 60, w: 1920, h: 1080 }) === null);
+  const t = tiltToCam({ tiltDeg: -5, rollDeg: 92 });
+  check('calibration: phone gravity → camera pitch 5° down, landscape roll taken out', t.pitch === 5 && Math.abs(t.roll - 2) < 1e-9);
+  const table = [];
+  for (const c of [
+    { name: 'side + back, 60° apart, side phone 6° off', beta: 60 },
+    { name: 'side + back, 75° apart', beta: 75 },
+    { name: 'side + back, 90° apart (the classic set-up)', beta: 90 },
+    { name: 'side + back, 75°, both tilted 5° down and rolled 2° (tilt sensor)', beta: 75, pitch: 5, roll: 2, sensor: true },
+    { name: 'side + back, 75°, tilted 5° and rolled 2° (no sensor)', beta: 75, pitch: 5, roll: 2 },
+    { name: 'side + front, 70° apart', beta: 70, second: 'front' },
+    { name: 'side + back, 30° apart', beta: 30 },
+    { name: 'side + back, 60°, heavy tracker jitter (10 px)', beta: 60, jitter: 10 },
+  ]) {
+    const { views, tilts } = rig(c);
+    const old = reconstructMulti(views, { heightM: 1.75 }), cal = reconstructCalibrated(views, { heightM: 1.75, tilts: c.sensor ? tilts : [] });
+    const eo = mae(old), en = mae(cal), got = cal.info.calib.between;
+    table.push(`   ${c.name}: solved ${got}° (true ${c.beta}°), joint-angle error ${eo.toFixed(1)}° assumed → ${en.toFixed(1)}° calibrated`);
+    check(`calibration: ${c.name}: angle within 3° and joint angles no worse`, cal.info.calib.method === 'body' && Math.abs(got - c.beta) <= 3 && en <= eo + 0.2 && en < 2.5, `${got} ${eo} ${en}`);
+    if (c.beta !== 90 || c.pitch) check(`calibration: ${c.name}: clearly better than assuming 90° and level`, en < eo * 0.6, `${eo} → ${en}`);
+  }
+  console.log('   SYNTHETIC results (mean error over knee, hip, knee-alignment, trunk and pelvis angles, every frame):\n' + table.join('\n'));
+  // Tilt from the sensor is used as measured.
+  const tl = rig({ beta: 75, pitch: 5, roll: 2 }), withSensor = reconstructCalibrated(tl.views, { heightM: 1.75, tilts: tl.tilts });
+  check('calibration: the tilt sensor reading is used (5° down) and named', withSensor.info.calib.cams.every(c => c.pitchDeg === 5 && c.tilt === 'sensor'));
+  const noSensor = reconstructCalibrated(tl.views, { heightM: 1.75 });
+  check('calibration: without a sensor, roll comes from the standing body (about 2°)', noSensor.info.calib.cams.every(c => Math.abs(Math.abs(c.rollDeg) - 2) < 1 && c.tilt === 'body'));
+  check('calibration: camera places round the athlete (side ≈ 96°, back ≈ 156°)', (() => { const r = reconstructCalibrated(rig({ beta: 60 }).views, { heightM: 1.75 }).info.calib.cams; return Math.abs(r[0].place - 96) <= 3 && Math.abs(Math.abs(r[1].place) - 156) <= 3 && r.every(c => c.distM > 3 && c.distM < 5); })());
+  // No still pose: falls back to the old method, unchanged, and says so.
+  const mv = { still: 0 };
+  const nv = [{ pos: 'sideR', ...filmCam({ az: -96, W: 1920, H: 1080, opts: mv, seed: 3 }) }, { pos: 'back', ...filmCam({ az: -156, W: 1080, H: 1920, opts: mv, seed: 5, kind: 'back' }) }];
+  const fb = reconstructCalibrated(nv, { heightM: 1.75 }), plainOld = reconstructMulti(nv, { heightM: 1.75 });
+  check('calibration: no still pose → falls back to "assumed 90° and level", same result as before', fb.info.calib.method === 'assumed' && JSON.stringify(fb.frames[10].P[25]) === JSON.stringify(plainOld.frames[10].P[25]));
+  check('calibration: the report line says what was used, with no overclaiming', /assumed 90° apart/.test(calibLine(fb.info.calib)) && /about 6\d° apart/.test(calibLine(reconstructCalibrated(rig({ beta: 60 }).views, { heightM: 1.75 }).info.calib)) && !/accura|validat/i.test(calibLine(fb.info.calib) + calibLine(withSensor.info.calib)));
+  // Old demo still works through the calibrated path (no still pose there): unchanged numbers.
+  check('calibration: the existing 4-camera demo still reconstructs (falls back cleanly)', reconstructCalibrated(demoVideos4({}).map(v => v), { heightM: 1.75 }).frames.length > 100);
 }
 
 if (fail) { console.log(`\n${fail} failed`); process.exit(1); }

@@ -1,0 +1,156 @@
+// Performance Lab, the athlete's side (screen #perflab): consent, film one side-on video, send it. The result goes to
+// the coach, never shown here; the athlete sees "Sent to your coach for review", then only what the coach approved:
+// findings, the programme, the retest date and their own progress. Logic: js/perflab.js. Rules: js/perflab-rules.js.
+// The video is passed straight to the upload and never kept by the app; the server deletes it after reading.
+// Storage: the local fallback (one device, demo) unless the app is signed in to the club server (js/perflab-cloud.js).
+import * as P from './perflab.js';
+import { SERVER3D_CONFIG, submitJob, pollJob } from './server3d.js';
+import { LIB } from './library.js';
+import { perfCloud } from './perflab-cloud.js';
+import { deepOffered } from './deep.js';
+import { deepCard, wireDeep, findingCardsHtml, trendHtml } from './deep-ui.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+let ctx = null, busy = false, sent = false;
+
+export function initPerfLab(c) { ctx = c; }
+
+const serverOn = () => !!(SERVER3D_CONFIG.feature && SERVER3D_CONFIG.endpoint);
+const remote = () => { const c = ctx?.cloud?.(); return c?.signedIn ? perfCloud(c) : null; };
+
+/** Local db with this phone's user as an athlete in the demo club; name and age kept in step with the profile. */
+function localDb() {
+  const p = ctx.S.profile || {};
+  let db = P.loadDb() || P.demoDb(p);
+  db = { ...db, athletes: db.athletes.map(a => (a.userId === P.LOCAL_ME ? { ...a, name: p.name || a.name, age: p.age ?? null, ageSetAt: p.ageSetAt ?? null } : a)) };
+  P.saveDb(db);
+  return db;
+}
+
+/** Everything the screen needs: { me, view: { reports, waiting }, mode } */
+async function load() {
+  const r = remote();
+  if (r) { const me = (await r.myAthletes())[0] || null; return { me, view: me ? await r.athleteView() : { reports: [], waiting: 0 }, mode: 'cloud', r }; }
+  const db = localDb();
+  return { me: P.athleteOf(db, P.LOCAL_ME)[0], view: P.athleteView(db, P.LOCAL_ME), mode: 'local', db };
+}
+
+export async function renderPerfLab() {
+  const root = $('#perfRoot'); if (!root || !ctx) return;
+  let st; try { st = await load(); } catch (e) { root.innerHTML = `<div class="card"><p class="small">Couldn’t reach the club server: ${esc(e.message)}</p></div>`; return; }
+  const { me, view, mode } = st;
+  // The weak links the coach's programme covers: the app's own correctives for them stand down (js/weaklinks.js).
+  const cov = P.coachCovers(view.reports);
+  if (JSON.stringify(cov) !== JSON.stringify(ctx.S.perflabCovers || { kinds: [], until: 0 })) { ctx.S.perflabCovers = cov; ctx.persist?.(); }
+  if (!me) { root.innerHTML = joinCard(); wireJoin(st); return; }
+  const gate = P.uploadGate(me);
+  root.innerHTML = `
+    ${mode === 'local' ? '<p class="muted small" style="margin:0"><b>Demo on this phone.</b> No club server yet: the coach review is on this device at <code>coach.html</code> (Performance Lab).</p>' : ''}
+    <div class="card stack" id="pfRecord">${recordCard(gate, me)}</div>
+    ${gate.ok && deepOffered() ? deepCard(ctx.S.deep) : ''}
+    <p class="muted small" id="pfStatus" role="status" ${sent ? '' : 'hidden'}>${sent ? P.SENT_LINE + ' You’ll see their notes here once they’ve looked at it.' : ''}</p>
+    ${view.waiting ? `<div class="card"><p class="small" style="margin:0" id="pfWaiting"><b>${view.waiting} test${view.waiting > 1 ? 's' : ''} with your coach.</b> ${P.SENT_LINE}</p></div>` : ''}
+    <div class="stack" id="pfReports">${view.reports.length ? view.reports.map(reportCard).join('') : '<div class="card"><p class="muted small" style="margin:0">No notes from your coach yet.</p></div>'}</div>
+    ${progressCard(view.reports)}
+    ${trendHtml(view.reports)}`;
+  wire(st, gate);
+}
+
+function recordCard(gate, me) {
+  const head = '<span class="eyebrow">Club test</span><h2 class="display h2" style="margin:0">Film one side-on video</h2>';
+  if (gate.need === 'age') return `${head}<p class="small" style="margin:0">Add your age in Me → Profile first. Under-18s need a parent or guardian to agree before a video is sent.</p>`;
+  if (gate.need === 'parent') return `${head}<p class="small" style="margin:0">${esc(P.PARENT_CONSENT)}</p>
+    <label class="field">Parent or guardian’s name<input id="pfParent" maxlength="80" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="pfParentOk"> I am this athlete’s parent or guardian and I agree.</label>
+    <div class="btn-row"><button type="button" class="cta" id="pfParentGo">Record agreement</button></div>`;
+  if (gate.need === 'adult') return `${head}<p class="small" style="margin:0">${esc(P.ADULT_CONSENT)}</p><div class="btn-row"><button type="button" class="cta" id="pfAgree">I agree</button></div>`;
+  return `${head}
+    <ol class="small" style="margin:0;padding-left:18px"><li>Phone on a tripod at hip height, 3–5 m away, side-on.</li><li>Whole body in view the whole time; 3–5 reps, deliveries, kicks or one sprint start.</li><li>Under 20 seconds.</li></ol>
+    <div class="grid2"><label class="field">Movement<select id="pfPreset">${Object.entries(P.PRESETS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+      <label class="field" id="pfArmWrap" hidden>Bowling arm<select id="pfArm"><option value="R">Right</option><option value="L">Left</option></select></label></div>
+    ${serverOn() ? `<label class="field">Side-on video<input id="pfFile" type="file" accept="video/*"></label>
+      <div class="btn-row"><button type="button" class="cta" id="pfSend">Send to my coach</button></div>`
+      : `<p class="muted small" style="margin:0">The analysis server isn’t switched on yet. You can try the whole flow with a sample result (invented numbers).</p>
+      <div class="btn-row"><button type="button" class="cta" id="pfSample">Send a sample test</button></div>`}
+    <p class="muted small" style="margin:0">Your video is deleted after reading. Your coach sees the full report and sends you a short plan.${gate.minor ? ` Parent or guardian agreement recorded${me.parentConsentBy ? ` (${esc(me.parentConsentBy)})` : ''}.` : ''} <button type="button" class="ghost" style="padding:2px 8px;font-size:12px" id="pfWithdraw">Withdraw agreement</button></p>`;
+}
+
+function reportCard(r) {
+  return `<div class="card stack pf-report"><span class="eyebrow">${r.sample ? 'Sample · invented numbers · ' : ''}${esc(r.presetName)} · ${day(r.at)}</span><h3 class="display h3" style="margin:0">From your coach</h3>
+    ${findingCardsHtml(r)}
+    <p class="muted small" style="margin:0">Retest around ${day(r.retestAt)}. Coaching estimates, not a medical test.</p></div>`;
+}
+
+function progressCard(reports) {
+  const prog = P.athleteProgress(reports);
+  if (!prog.length) return reports.length ? '<div class="card"><p class="muted small" style="margin:0">Your progress shows here after your second approved test of the same movement.</p></div>' : '';
+  return `<div class="card stack" id="pfProgress"><span class="eyebrow">Your progress</span>${prog.map(p => `<div><b class="small">${esc(p.presetName)}</b> <span class="muted small">${day(p.from)} → ${day(p.to)}, ${p.tests} tests</span>
+    ${p.rows.map(x => `<div class="lab-row"><span>${esc(x.label)}</span><span>about ${x.base}°</span><span>about ${x.latest}°</span><span class="muted">${x.change > 0 ? '+' : ''}${x.change}°</span></div>`).join('')}</div>`).join('')}</div>`;
+}
+
+const joinCard = () => `<div class="card stack"><span class="eyebrow">Club test</span><p class="small" style="margin:0">Your club or QK gives you a club code.</p>
+  <div class="grid2"><label class="field">Club code<input id="pfCode" maxlength="12" autocomplete="off"></label><label class="field">Date of birth<input id="pfDob" type="date"></label></div>
+  <div class="btn-row"><button type="button" class="cta" id="pfJoin">Join the club</button></div></div>`;
+function wireJoin(st) {
+  $('#pfJoin').onclick = async () => {
+    try { await st.r.joinClub($('#pfCode').value.trim(), ctx.S.profile?.name || 'Athlete', $('#pfDob').value || null); renderPerfLab(); }
+    catch (e) { ctx.toast(`Couldn’t join: ${e.message}`); }
+  };
+}
+
+const status = t => { const el = $('#pfStatus'); if (el) { el.textContent = t; el.hidden = !t; } };
+
+function wire(st, gate) {
+  const { me, mode } = st;
+  const save = async fn => {
+    if (mode === 'cloud') await fn.cloud();
+    else { const db = P.loadDb(); P.saveDb({ ...db, athletes: db.athletes.map(a => (a.id === me.id ? fn.local(a) : a)) }); }
+    renderPerfLab();
+  };
+  const agree = $('#pfAgree'); if (agree) agree.onclick = () => save({ local: a => P.giveAdultConsent(a), cloud: () => st.r.giveConsent() });
+  const pg = $('#pfParentGo');
+  if (pg) pg.onclick = () => {
+    if (!$('#pfParentOk').checked) return ctx.toast('Tick the box to agree.');
+    try { const name = $('#pfParent').value; P.recordParentConsent(me, name); save({ local: a => P.recordParentConsent(a, name), cloud: () => st.r.parentConsent(me.id, name) }); }
+    catch (e) { ctx.toast(e.message); }
+  };
+  const wd = $('#pfWithdraw'); if (wd) wd.onclick = () => save({ local: a => P.withdrawConsent(a), cloud: () => st.r.withdrawConsent() });
+  const pre = $('#pfPreset'); if (pre) pre.onchange = () => { $('#pfArmWrap').hidden = pre.value !== 'bowling'; };
+  const send = async getResult => {
+    if (busy) return;
+    if (!P.uploadGate(me).ok) return renderPerfLab(); // re-check consent at the moment of sending
+    busy = true; sent = false;
+    const btn = $('#pfSend') || $('#pfSample'); if (btn) btn.disabled = true;
+    const preset = pre.value, arm = $('#pfArm').value;
+    try {
+      const result = await getResult(preset, arm);
+      if (result?.saved) { /* the server saved it for the coach; nothing comes back to this phone */ }
+      // A sample stays on this phone: invented numbers never go to the coach's server (review 04E).
+      else if (mode === 'cloud' && !result?.sample) await st.r.addTest(me, { result, preset, arm, lib: LIB });
+      else { const { db } = P.addTest(P.loadDb(), { athleteId: me.id, by: P.LOCAL_ME, result, preset, arm, lib: LIB }); P.saveDb(db); }
+      sent = true; busy = false; await renderPerfLab(); // the result itself is never shown here
+    } catch (e) { busy = false; if (btn) btn.disabled = false; status(e.message || 'Sending failed. Try again.'); }
+  };
+  const go = $('#pfSend');
+  if (go) go.onclick = () => {
+    const file = $('#pfFile').files?.[0];
+    if (!file) return ctx.toast('Add a side-on video first.');
+    SERVER3D_CONFIG.getToken = () => ctx.cloud?.()?.session?.access_token || null;
+    send(async (preset, arm) => {
+      status('Uploading the video…');
+      const p = ctx.S.profile || {};
+      const id = await submitJob(file, { preset, arm, heightCm: p.heightCm, massKg: p.weightKg, perfAthlete: mode === 'cloud' ? me.id : null });
+      $('#pfFile').value = ''; // the app keeps no copy
+      status('Uploaded. The server reads it, then deletes the video. This takes a minute or two.');
+      return pollJob(id, { onProgress: (s, f) => status(s === 'queued' ? 'Waiting for the server…' : `Working it out: ${Math.round(f * 100)}%`) });
+    });
+  };
+  wireDeep({ ctx: { ...ctx, rerender: () => renderPerfLab() }, me, send, status });
+  const sample = $('#pfSample');
+  if (sample) sample.onclick = () => send(async preset => P.sampleResult(preset, preset === 'squat' ? { kneeL: 88, kneeR: 102, hipAddL: 13, trunkLean: 48 } : {}));
+}
+
+// Test hook (browser tests): the module's own state.
+if (typeof window !== 'undefined') window.__qkPerf = { render: () => renderPerfLab(), db: () => P.loadDb() };

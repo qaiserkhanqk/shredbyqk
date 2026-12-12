@@ -89,7 +89,7 @@ check('seen list carries the shown ids', r.seen.length === 3);
 const wk = buildRewards({ ...base, weekDone: 4, program: { ...base.program, doneThisWeek: 4 } });
 check('weekly goal hit: badge + "week 3 is up next"', wk.badges.some(b => b.name === 'Weekly goal hit') && /Week 3 of 4 is up next/.test(wk.unlocked[0]) && /Weekly goal done/.test(wk.say), [wk.badges, wk.unlocked, wk.say]);
 const m4 = buildRewards({ ...base, program: { ...base.program, week: 4, doneThisWeek: 4, nextBlockOn: 'Mon 4 Jan' } });
-check('end of month: next block date', /Month 1 of Mass Monster is complete\. Month 2 unlocks on Mon 4 Jan/.test(m4.unlocked[0]), m4.unlocked);
+check('end of month: next block date', /Month 1 of Mass Monster is complete\. Month 2 starts on Mon 4 Jan/.test(m4.unlocked[0]), m4.unlocked);
 check('streak badges on the exact day', STREAK_BADGES.includes(7) && buildRewards({ ...base, streak: 7 }).badges.some(b => b.name === '7-day streak') && !buildRewards({ ...base, streak: 8 }).badges.some(b => /streak/.test(b.name)));
 const pr = buildRewards({ ...base, prs: [{ name: 'Bench Press', text: 'Heaviest ever: 80 kg' }] });
 check('a personal best leads the spoken line', /^Shabash Ali! New personal best on Bench Press\./.test(pr.say), pr.say);

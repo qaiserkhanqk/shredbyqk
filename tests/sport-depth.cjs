@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const vis = s => p.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, s);
   const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
   const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
-  const tap = async sel => { await p.$eval(sel, el => el.scrollIntoView({ block: 'center' })); await p.click(sel); await p.waitForTimeout(350); };
+  const tap = async sel => { await p.$eval(sel, el => { for (let d = el.closest('details'); d; d = d.parentElement?.closest('details')) if (!el.closest('summary') || el.closest('summary').parentElement !== d) d.open = true; el.scrollIntoView({ block: 'center' }); }); /* opens folds such as Training's "More" (2026-12-09) */ await p.click(sel); await p.waitForTimeout(350); };
 
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
   for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
@@ -25,7 +25,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
 
   // Football: sport → position → phase. (No programme running, so the 4-week lock doesn't apply.)
-  await tap('#perfLabBtn'); await tap('#rsheet [data-perf=sport]'); await tap('#rsheet [data-sport=football]');
+  await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); await p.evaluate(() => document.querySelector('#perfLabBtn').click()); await p.waitForTimeout(250); await tap('#rsheet [data-perf=sport]'); await tap('#rsheet [data-sport=football]');
   const roles = await p.$$eval('#rsheet [data-role]', bs => bs.map(b => b.dataset.role));
   check('football lists eight positions, incl. box-to-box and number 10', roles.join() === 'gk,cb,fb,cdm,cm,cam,wide,st', roles.join());
   await tap('#rsheet [data-role=cam]');
@@ -34,6 +34,11 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('…each with what it means for football', /key match or tournament/.test(await text('#rsheet [data-phase=peak]')) && /match minutes/.test(await text('#rsheet [data-phase=rtp]')));
   await tap('#rsheet [data-phase=pre]');
   check('the number 10 pre-season programme opens, with movement drills in it', /Attacking midfielder/.test(await text('#rsheetTitle')) && /45° and 90° Cuts|Shuffle and Crossover|Flying Sprints/.test(await text('#rsheetBody')), await text('#rsheetTitle'));
+  // Training level (2026-12-09, QK feedback item 14): recreational / competitive amateur / professional changes the week.
+  check('training level: three choices, competitive amateur by default, 4 sessions', (await p.$$('#athTier [data-athtier]')).length === 3 && await p.$eval('#athTier [data-athtier=am]', e => e.classList.contains('on')) && /\b4 days a week/.test(await text('#rsheetBody')));
+  await tap('#athTier [data-athtier=pro]');
+  check('…professional: 5 sessions with two conditioning days and the push press', (await S()).athlete.tier === 'pro' && /\b5 days a week/.test(await text('#rsheetBody')) && (await text('#rsheetBody')).match(/Conditioning [AB]/g)?.length === 2 && /Push Press/.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 400));
+  await tap('#athTier [data-athtier=am]');
   check('"Your sport in detail" sits on the programme, folded', await vis('#sportDepth') && !(await p.$eval('#sportDepth', e => e.open)));
   await tap('#sportDepth summary');
   if (process.env.SHOTS) { await p.$eval('#rsheet .phase-seg', e => e.scrollIntoView()); await p.screenshot({ path: path.join(process.env.SHOTS, 'depth-1.png') }); await p.$eval('#sportDepth [data-tref=cmj]', e => e.scrollIntoView()); await p.screenshot({ path: path.join(process.env.SHOTS, 'depth-2.png') }); }

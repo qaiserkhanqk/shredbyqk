@@ -47,7 +47,7 @@ export function buildRewards(f) {
   // 4. What this session unlocked, and the next thing to chase.
   const unlocked = [], P = f.program;
   if (P) {
-    if (P.doneThisWeek >= P.perWeek) unlocked.push(P.week < 4 ? `All ${P.perWeek} sessions of week ${P.week} done. Week ${P.week + 1} of 4 is up next.` : `Month ${P.block} of ${P.name} is complete.${P.nextBlockOn ? ` Month ${P.block + 1} unlocks on ${P.nextBlockOn}, with fresh exercises.` : ''}`);
+    if (P.doneThisWeek >= P.perWeek) unlocked.push(P.week < 4 ? `All ${P.perWeek} sessions of week ${P.week} done. Week ${P.week + 1} of 4 is up next.` : `Month ${P.block} of ${P.name} is complete.${P.nextBlockOn ? ` Month ${P.block + 1} starts on ${P.nextBlockOn}, with fresh exercises.` : ''}`);
     else unlocked.push(`Session ${P.doneThisWeek} of ${P.perWeek} in week ${P.week} of 4 ✓`);
   }
   const nextTier = TIERS.find(t => (f.cleanAfter || 0) < t.n);

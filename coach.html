@@ -32,8 +32,13 @@
 
   <section id="cdMain" hidden>
     <nav class="cd-nav" id="cdNav" aria-label="Sections">
-      <a href="#cdToday">Today</a><a href="#cdWeek">This week</a><a href="#ccInboxCard">Messages</a><a href="#cdClients">Clients</a><a href="#cdBroadcast">Send</a><a href="#cdMenus">Menus</a><a href="#cdBoard">Leaderboard</a><a href="#cdSquad">Squad</a>
+      <a href="#cdAlerts">Alerts</a><a href="#cdToday">Today</a><a href="#cdWeek">This week</a><a href="#cbTeamCard">Team</a><a href="#ccInboxCard">Messages</a><a href="#cdClients">Clients</a><a href="#cdBroadcast">Send</a><a href="#cdMenus">Menus</a><a href="#cdBoard">Leaderboard</a><a href="#cdSquad">Squad</a><a href="#cdPerfLab">Performance Lab</a>
     </nav>
+    <section class="card stack" id="cdAlerts">
+      <div class="card-head"><div><span class="eyebrow">Readiness, load, jumps, check-ins</span><h2 class="display h2">Alerts</h2></div><span class="cc-count" id="cdAlertsCount"></span></div>
+      <p class="muted small" style="margin:0">Each client against their own usual numbers. Patterns worth a conversation, not a diagnosis. Tap one to open the client.</p>
+      <div class="stack" id="cdAlertsList" style="gap:6px"></div>
+    </section>
     <section class="card stack" id="cdToday">
       <div class="card-head"><div><span class="eyebrow">Today</span><h2 class="display h2">Needs you today</h2></div><span class="cc-count" id="cdTodayCount"></span></div>
       <div class="stack" id="cdTodayList" style="gap:6px"></div>
@@ -43,6 +48,11 @@
       <p class="muted small" id="wsRewordNote" style="margin:0" aria-live="polite"></p>
       <p class="muted small" style="margin:0">Built from what each client logged. Clients who need you most are first. Open a client, then tap a line to see the numbers behind it.</p>
       <div class="stack" id="cdWeekList" style="gap:6px"></div>
+    </section>
+    <section class="card stack" id="cbTeamCard">
+      <div class="card-head"><div><span class="eyebrow">Monthly reports</span><h2 class="display h2">Team view</h2></div></div>
+      <p class="muted small" style="margin:0">Each client's headline number for the month. Tap a feature to sort, a name to open the client.</p>
+      <div class="stack" id="cbTeam" style="gap:6px"></div>
     </section>
     <div class="cd-stats" id="cdStats"></div>
     <div class="cd-grid cd-extra cc-top">
@@ -135,9 +145,15 @@
         <p class="muted small" style="margin:6px 0 0">Athletes don't need the app. Test them with the app's 3D Lab on a laptop signed in as you: pick them under "Squad athlete" and results save here.</p>
       </details>
     </section>
+    <section class="card stack cd-squad" id="cdPerfLab">
+      <div class="card-head" style="margin:0"><div><span class="eyebrow">Performance Lab · coach review</span><h2 class="display h2">Club tests</h2></div><span class="muted small" id="pfCount"></span></div>
+      <p class="muted small" style="margin:0">Each test arrives with a draft written by the app from the report. Check it, edit lightly, then Approve &amp; send. Athletes see nothing until you do. Coaching and screening estimates from one camera, not a medical test.</p>
+      <div id="pfCoachRoot"></div>
+    </section>
   </section>
 </main>
 <div class="toast" id="toast" hidden></div>
 <script type="module" src="js/coach-page.js"></script>
+<script type="module" src="js/coach-jump.js"></script>
 </body>
 </html>

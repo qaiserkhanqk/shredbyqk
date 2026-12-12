@@ -35,7 +35,7 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null, areaO
   // 2. A rough day yesterday (pre-workout check-in or the morning card).
   const y = dayStart(now) - DAY;
   const roughY = (S.checkinLog || []).some(c => dayStart(c.at) === y && ['rest', 'easy'].includes(c.level))
-    || (S.readiness || []).some(c => dayStart(c.at) === y && /rough/.test(c.feel || ''));
+    || (S.readiness || []).some(c => dayStart(c.at) === y && (/rough/.test(c.feel || '') || ['rest', 'easy'].includes(c.level)));
   if (roughY) add({ id: `rough:${y}`, kind: 'rough', title: `Feeling better today${name}?`, text: 'Yesterday you were running on empty. Tell me how today feels and I\'ll set the weights to match.',
     say: `Yesterday you were wiped out. Feeling better today?`, actions: [{ label: 'Much better', act: 'rough:better' }, { label: 'Still tired', act: 'rough:tired' }] });
   // 3. A personal best in the last 7 days, celebrated once.
@@ -82,11 +82,11 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null, areaO
   // 9. A program's planned weeks are done: celebrate, then keep going or switch.
   if (program && S.program?.start && now - S.program.start >= (program.weeks || 99) * WEEK)
     add({ id: `finished:${S.program.id}:${S.program.start}`, kind: 'finished', title: `You finished ${program.name}!`, text: `${program.weeks} weeks done. Keep going with a fresh month of the same, or try something new?`,
-      say: `You finished ${program.name}. ${program.weeks} weeks. Amazing work.`, actions: [{ label: 'Keep going', act: 'ok' }, { label: 'See programs', act: 'programs' }] });
+      say: `You finished ${program.name}. ${program.weeks} weeks. Amazing work.`, actions: [{ label: 'Keep going', act: 'ok' }, { label: 'See programmes', act: 'programs' }] });
   // 10. Every 3 months: still the same goal?
   if (S.program?.start && now - S.program.start >= 90 * DAY) {
     const q = Math.floor((now - S.program.start) / (90 * DAY));
-    add({ id: `goal:${S.program.start}:${q}`, kind: 'goal', title: `Still training for the same thing${name}?`, text: `It's been ${q * 3} months on ${program?.name || 'your program'}. Goals change: QK can switch you to something new in one tap.`,
+    add({ id: `goal:${S.program.start}:${q}`, kind: 'goal', title: `Still training for the same thing${name}?`, text: `It's been ${q * 3} months on ${program?.name || 'your programme'}. Goals change: QK can switch you to something new in one tap.`,
       say: 'Quick check. Is your goal still the same?', actions: [{ label: 'Same goal', act: 'ok' }, { label: 'Change it', act: 'programs' }] });
   }
   // 11. Fitness Age: retest monthly; first test offered after two weeks of training.
@@ -99,6 +99,12 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null, areaO
     add({ id: 'fitage:first', kind: 'fitage', title: 'Want to know your Fitness Age?', text: 'How old your body really is, from the HUNT fitness research. You need your waist size and a resting heart rate.',
       say: 'Want to find out your fitness age? It takes two minutes.', actions: [{ label: 'Find out', act: 'fitage' }, { label: 'Not now', act: 'ok' }] });
   }
+  // 11b. Athlete Combine: re-test four weeks after the last test (comparison doc 2026-12-06: VALD and My Jump Lab re-test
+  // against your own history; the iPhone reminder in js/localnotify.js fires on the same day).
+  const CB = S.combine, cbLast = CB?.ready ? Math.max(0, ...Object.values(CB.history || {}).flat().map(h => h?.at || 0)) : 0;
+  if (cbLast && now - cbLast >= 28 * DAY)
+    add({ id: `combine:${cbLast}`, kind: 'combine', title: 'Time to re-test your combine', text: 'Four weeks since your last tests. Re-test to see what changed, next to your last results.',
+      say: 'Four weeks since your last combine. Time to see what changed.', actions: [{ label: 'Re-test now', act: 'combine' }, { label: 'Later', act: 'ok' }] });
   // 12. Training stopped: the Fitness Age they earned is slipping (the HUNT activity term drops after 14 days).
   const live = liveFitAge(FA, S.sessions || [], now);
   if (live?.lapsed && live.fitnessAge > live.was) {

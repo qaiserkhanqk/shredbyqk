@@ -6,68 +6,152 @@
 //   - A small set of results that can be dangerous shows an urgent card telling them to get medical help now.
 //   - Units are chosen per result (UAE reports often print both); implausible value-and-unit pairs are refused.
 // Typical ranges are general adult reference ranges (they are NOT targets and not for children or pregnancy).
-// PROVISIONAL until the clinical team approves them. Pure; tested by tests/bloods.test.mjs.
+// PROVISIONAL until the clinical team approves them. Pure; tested by tests/longevity.test.mjs and tests/labs.test.mjs.
+// Repeat reports: each result is saved under the day the sample was taken, so trends line up; mergeResults never doubles
+// a report saved twice; changesSinceLast lists what moved since the previous report.
+// For other features (hair, skin): latestBlood(log, id) / latestBloodFrom(S, id) give the latest value and its date
+// (e.g. 'ferritin', 'vitd'); see the function below and docs/labs.md.
 
-// unit list: first is the SI unit the value is stored in; toSI converts from the others.
+// unit list: first is the unit the value is stored in; toSI converts from the others. same: other spellings that are the
+// same number (ng/mL = µg/L). strict: only read from a report when the unit is printed (e.g. "Neutrophils 60 %" is a
+// percentage, not the count). typical null for women: it changes through the cycle, so only the lab's range is used.
+// group: the panel the test belongs to on a report (full blood count, liver, kidney, ...).
+const k = f => v => v * f;
 export const MARKERS = Object.freeze([
-  { id: 'hba1c', name: 'HbA1c', units: ['%', 'mmol/mol'], toSI: { 'mmol/mol': v => v / 10.929 + 2.15 }, typical: [4, 5.6], plausible: [3, 20] },
-  { id: 'glucose', name: 'Fasting glucose', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 18.016 }, typical: [3.9, 5.5], plausible: [1, 50], urgent: { below: 2.8, above: 22 } },
-  { id: 'chol', name: 'Total cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: [null, 5.2], plausible: [1, 20] },
-  { id: 'ldl', name: 'LDL cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: [null, 3.4], plausible: [0.3, 15], review: { above: 4.9 } },
-  { id: 'hdl', name: 'HDL cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: { male: [1.0, null], female: [1.3, null] }, plausible: [0.2, 5] },
-  { id: 'tg', name: 'Triglycerides', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 88.57 }, typical: [null, 1.7], plausible: [0.2, 60], urgent: { above: 10 } },
-  { id: 'apob', name: 'ApoB', units: ['g/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 100 }, typical: [null, 1.3], plausible: [0.2, 3] },
-  { id: 'vitd', name: 'Vitamin D (25-OH)', units: ['nmol/L', 'ng/mL'], toSI: { 'ng/mL': v => v * 2.496 }, typical: [50, 125], plausible: [5, 700], urgent: { above: 375 } },
-  { id: 'b12', name: 'Vitamin B12', units: ['pmol/L', 'pg/mL'], toSI: { 'pg/mL': v => v * 0.738 }, typical: [148, 664], plausible: [30, 5000] },
-  { id: 'ferritin', name: 'Ferritin', units: ['µg/L'], toSI: {}, typical: { male: [30, 300], female: [15, 150] }, plausible: [1, 10000] },
-  { id: 'hb', name: 'Haemoglobin', units: ['g/L', 'g/dL'], toSI: { 'g/dL': v => v * 10 }, typical: { male: [130, 170], female: [120, 150] }, plausible: [30, 250], urgent: { below: 70 } },
-  { id: 'tsh', name: 'TSH', units: ['mIU/L'], toSI: {}, typical: [0.4, 4.0], plausible: [0.001, 150] },
-  { id: 'crp', name: 'CRP', units: ['mg/L'], toSI: {}, typical: [null, 5], plausible: [0, 500] },
-  { id: 'alt', name: 'ALT', units: ['U/L'], toSI: {}, typical: [null, 40], plausible: [1, 10000], review: { aboveTimesHigh: 5 } },
-  { id: 'creat', name: 'Creatinine', units: ['µmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v * 88.4 }, typical: { male: [60, 110], female: [45, 90] }, plausible: [10, 2000] },
-  { id: 'egfr', name: 'eGFR', units: ['mL/min/1.73m²'], toSI: {}, typical: [60, null], plausible: [1, 200], urgent: { below: 15 }, review: { below: 30 } },
-  { id: 'testo', name: 'Testosterone (total)', units: ['nmol/L', 'ng/dL'], toSI: { 'ng/dL': v => v * 0.0347 }, typical: { male: [8.6, 29], female: [0.3, 2.4] }, plausible: [0.05, 100] },
+  // Sugar
+  { id: 'hba1c', group: 'Sugar', name: 'HbA1c', units: ['%', 'mmol/mol'], toSI: { 'mmol/mol': v => v / 10.929 + 2.15 }, typical: [4, 5.6], plausible: [3, 20] },
+  { id: 'glucose', group: 'Sugar', name: 'Fasting glucose', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 18.016 }, typical: [3.9, 5.5], plausible: [1, 50], urgent: { below: 2.8, above: 22 } },
+  { id: 'rglucose', group: 'Sugar', name: 'Glucose (fasting not stated)', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 18.016 }, typical: [3.9, 7.8], plausible: [1, 50], urgent: { below: 2.8, above: 22 } },
+  { id: 'insulin', group: 'Sugar', name: 'Insulin (fasting)', hormone: true, units: ['mIU/L', 'pmol/L'], same: { 'µIU/mL': 'mIU/L' }, toSI: { 'pmol/L': v => v / 6 }, typical: [2.6, 24.9], plausible: [0.2, 1000] },
+  // Lipids
+  { id: 'chol', group: 'Lipids', name: 'Total cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: [null, 5.2], plausible: [1, 20] },
+  { id: 'ldl', group: 'Lipids', name: 'LDL cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: [null, 3.4], plausible: [0.3, 15], review: { above: 4.9 } },
+  { id: 'hdl', group: 'Lipids', name: 'HDL cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: { male: [1.0, null], female: [1.3, null] }, plausible: [0.2, 5] },
+  { id: 'nonhdl', group: 'Lipids', name: 'Non-HDL cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: [null, 4.0], plausible: [0.3, 20] },
+  { id: 'tg', group: 'Lipids', name: 'Triglycerides', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 88.57 }, typical: [null, 1.7], plausible: [0.2, 60], urgent: { above: 10 } },
+  { id: 'omega3', group: 'Lipids', name: 'Omega-3 index', plain: 'Omega-3 level', units: ['%'], toSI: {}, typical: [4, null], plausible: [1, 20], strict: true },
+  { id: 'apob', group: 'Lipids', name: 'ApoB', units: ['g/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 100 }, typical: [null, 1.3], plausible: [0.2, 3] },
+  // Vitamins and minerals
+  { id: 'vitd', group: 'Vitamins and minerals', name: 'Vitamin D (25-OH)', units: ['nmol/L', 'ng/mL'], toSI: { 'ng/mL': k(2.496) }, typical: [50, 125], plausible: [5, 700], urgent: { above: 375 } },
+  { id: 'b12', group: 'Vitamins and minerals', name: 'Vitamin B12', units: ['pmol/L', 'pg/mL'], same: { 'ng/L': 'pg/mL' }, toSI: { 'pg/mL': k(0.738) }, typical: [148, 664], plausible: [30, 5000] },
+  { id: 'folate', group: 'Vitamins and minerals', name: 'Folate', units: ['nmol/L', 'ng/mL'], same: { 'µg/L': 'ng/mL' }, toSI: { 'ng/mL': k(2.266) }, typical: [7, 45], plausible: [1, 150] },
+  { id: 'mg', group: 'Vitamins and minerals', name: 'Magnesium', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': k(0.4114) }, typical: [0.7, 1.0], plausible: [0.1, 5] },
+  { id: 'zinc', group: 'Vitamins and minerals', name: 'Zinc', units: ['µmol/L', 'µg/dL'], toSI: { 'µg/dL': k(0.153) }, typical: [11, 24], plausible: [1, 100] },
+  // Iron studies
+  { id: 'ferritin', group: 'Iron', name: 'Ferritin', units: ['µg/L'], same: { 'ng/mL': 'µg/L' }, toSI: {}, typical: { male: [30, 300], female: [15, 150] }, plausible: [1, 10000] },
+  { id: 'iron', group: 'Iron', name: 'Iron (serum)', units: ['µmol/L', 'µg/dL'], toSI: { 'µg/dL': k(0.179) }, typical: [10, 30], plausible: [1, 100] },
+  { id: 'tibc', group: 'Iron', name: 'TIBC', units: ['µmol/L', 'µg/dL'], toSI: { 'µg/dL': k(0.179) }, typical: [45, 72], plausible: [10, 150] },
+  { id: 'tsat', group: 'Iron', name: 'Transferrin saturation', units: ['%'], toSI: {}, typical: [20, 50], plausible: [1, 100], strict: true },
+  { id: 'transferrin', group: 'Iron', name: 'Transferrin', units: ['g/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 100 }, typical: [2.0, 3.6], plausible: [0.5, 8] },
+  // Full blood count
+  { id: 'hb', group: 'Full blood count', name: 'Haemoglobin', units: ['g/L', 'g/dL'], toSI: { 'g/dL': k(10) }, typical: { male: [130, 170], female: [120, 150] }, plausible: [30, 250], urgent: { below: 70 } },
+  { id: 'wbc', group: 'Full blood count', name: 'White cells (WBC)', units: ['×10⁹/L', '/µL'], same: { '×10³/µL': '×10⁹/L' }, toSI: { '/µL': v => v / 1000 }, typical: [4.0, 11.0], plausible: [0.1, 500] },
+  { id: 'rbc', group: 'Full blood count', name: 'Red cells (RBC)', units: ['×10¹²/L'], same: { '×10⁶/µL': '×10¹²/L' }, toSI: {}, typical: { male: [4.5, 5.9], female: [3.8, 5.2] }, plausible: [0.5, 10] },
+  { id: 'hct', group: 'Full blood count', name: 'Haematocrit', units: ['%', 'L/L'], toSI: { 'L/L': k(100) }, typical: { male: [40, 52], female: [36, 46] }, plausible: [5, 80] },
+  { id: 'mcv', group: 'Full blood count', name: 'MCV', units: ['fL'], toSI: {}, typical: [80, 100], plausible: [40, 150] },
+  { id: 'mch', group: 'Full blood count', name: 'MCH', units: ['pg'], toSI: {}, typical: [27, 33], plausible: [10, 50] },
+  { id: 'mchc', group: 'Full blood count', name: 'MCHC', units: ['g/L', 'g/dL'], toSI: { 'g/dL': k(10) }, typical: [320, 360], plausible: [200, 450] },
+  { id: 'rdw', group: 'Full blood count', name: 'RDW', units: ['%'], toSI: {}, typical: [11.5, 14.5], plausible: [5, 40], strict: true },
+  { id: 'plt', group: 'Full blood count', name: 'Platelets', units: ['×10⁹/L', '/µL'], same: { '×10³/µL': '×10⁹/L' }, toSI: { '/µL': v => v / 1000 }, typical: [150, 400], plausible: [1, 3000], urgent: { below: 20 } },
+  { id: 'neut', group: 'Full blood count', name: 'Neutrophils (count)', units: ['×10⁹/L', '/µL'], same: { '×10³/µL': '×10⁹/L' }, toSI: { '/µL': v => v / 1000 }, typical: [2.0, 7.5], plausible: [0, 100], strict: true },
+  { id: 'lymph', group: 'Full blood count', name: 'Lymphocytes (count)', units: ['×10⁹/L', '/µL'], same: { '×10³/µL': '×10⁹/L' }, toSI: { '/µL': v => v / 1000 }, typical: [1.0, 4.0], plausible: [0, 200], strict: true },
+  // Thyroid
+  { id: 'tsh', group: 'Thyroid', name: 'TSH', units: ['mIU/L'], same: { 'µIU/mL': 'mIU/L' }, toSI: {}, typical: [0.4, 4.0], plausible: [0.001, 150] },
+  { id: 'ft4', group: 'Thyroid', name: 'Free T4', units: ['pmol/L', 'ng/dL'], toSI: { 'ng/dL': k(12.87) }, typical: [12, 22], plausible: [1, 150] },
+  { id: 'ft3', group: 'Thyroid', name: 'Free T3', units: ['pmol/L', 'pg/mL'], toSI: { 'pg/mL': k(1.536) }, typical: [3.1, 6.8], plausible: [0.5, 50] },
+  // Liver
+  { id: 'alt', group: 'Liver', name: 'ALT', units: ['U/L'], same: { 'IU/L': 'U/L' }, toSI: {}, typical: [null, 40], plausible: [1, 10000], review: { aboveTimesHigh: 5 } },
+  { id: 'ast', group: 'Liver', name: 'AST', units: ['U/L'], same: { 'IU/L': 'U/L' }, toSI: {}, typical: [null, 40], plausible: [1, 10000], review: { aboveTimesHigh: 5 } },
+  { id: 'alp', group: 'Liver', name: 'Alkaline phosphatase (ALP)', units: ['U/L'], same: { 'IU/L': 'U/L' }, toSI: {}, typical: [30, 130], plausible: [5, 5000] },
+  { id: 'ggt', group: 'Liver', name: 'GGT', units: ['U/L'], same: { 'IU/L': 'U/L' }, toSI: {}, typical: { male: [null, 60], female: [null, 40] }, plausible: [1, 5000] },
+  { id: 'bili', group: 'Liver', name: 'Bilirubin (total)', units: ['µmol/L', 'mg/dL'], toSI: { 'mg/dL': k(17.1) }, typical: [null, 21], plausible: [1, 800] },
+  { id: 'albumin', group: 'Liver', name: 'Albumin', units: ['g/L', 'g/dL'], toSI: { 'g/dL': k(10) }, typical: [35, 50], plausible: [10, 70] },
+  { id: 'tprot', group: 'Liver', name: 'Total protein', units: ['g/L', 'g/dL'], toSI: { 'g/dL': k(10) }, typical: [60, 80], plausible: [20, 150] },
+  // Kidney
+  { id: 'creat', group: 'Kidney', name: 'Creatinine', units: ['µmol/L', 'mg/dL'], toSI: { 'mg/dL': k(88.4) }, typical: { male: [60, 110], female: [45, 90] }, plausible: [10, 2000] },
+  { id: 'egfr', group: 'Kidney', name: 'eGFR', units: ['mL/min/1.73m²'], toSI: {}, typical: [60, null], plausible: [1, 200], urgent: { below: 15 }, review: { below: 30 } },
+  { id: 'urea', group: 'Kidney', name: 'Urea', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': k(0.1665) }, typical: [2.5, 7.8], plausible: [0.5, 100] },
+  { id: 'bun', group: 'Kidney', name: 'Urea nitrogen (BUN)', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': k(0.357) }, typical: [2.5, 7.1], plausible: [0.5, 100] },
+  { id: 'urate', group: 'Kidney', name: 'Uric acid', units: ['µmol/L', 'mg/dL'], toSI: { 'mg/dL': k(59.48) }, typical: { male: [200, 430], female: [140, 360] }, plausible: [30, 1500] },
+  // Salts (electrolytes) and bone
+  { id: 'na', group: 'Salts and minerals', name: 'Sodium', units: ['mmol/L'], same: { 'mEq/L': 'mmol/L' }, toSI: {}, typical: [135, 145], plausible: [90, 200], urgent: { below: 120, above: 160 } },
+  { id: 'k', group: 'Salts and minerals', name: 'Potassium', units: ['mmol/L'], same: { 'mEq/L': 'mmol/L' }, toSI: {}, typical: [3.5, 5.1], plausible: [1, 10], urgent: { below: 2.5, above: 6.5 } },
+  { id: 'cl', group: 'Salts and minerals', name: 'Chloride', units: ['mmol/L'], same: { 'mEq/L': 'mmol/L' }, toSI: {}, typical: [98, 107], plausible: [60, 150] },
+  { id: 'bicarb', group: 'Salts and minerals', name: 'Bicarbonate', units: ['mmol/L'], same: { 'mEq/L': 'mmol/L' }, toSI: {}, typical: [22, 29], plausible: [2, 60] },
+  { id: 'ca', group: 'Salts and minerals', name: 'Calcium (total)', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': k(0.2495) }, typical: [2.15, 2.6], plausible: [0.5, 5], urgent: { below: 1.6, above: 3.5 } },
+  { id: 'phos', group: 'Salts and minerals', name: 'Phosphate', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': k(0.3229) }, typical: [0.8, 1.5], plausible: [0.1, 5] },
+  // Inflammation and muscle
+  { id: 'crp', group: 'Inflammation and muscle', name: 'CRP', units: ['mg/L'], toSI: {}, typical: [null, 5], plausible: [0, 500] },
+  { id: 'hscrp', group: 'Inflammation and muscle', name: 'hs-CRP', units: ['mg/L'], toSI: {}, typical: [null, 3], plausible: [0, 500] },
+  { id: 'ck', group: 'Inflammation and muscle', name: 'CK (creatine kinase)', units: ['U/L'], same: { 'IU/L': 'U/L' }, toSI: {}, typical: { male: [null, 300], female: [null, 200] }, plausible: [1, 200000] },
+  // Hormones
+  // Hormones: track-and-trend only (js/bloods-rules.js has no plan rules for them). hormone: out of range says only
+  // "talk to your doctor". phase: in women the range depends on the cycle phase, so only the lab's range for that phase
+  // is used (typical null) and the cycle day/phase is saved with the result. timed: the time of day is saved with it.
+  { id: 'testo', group: 'Hormones', name: 'Testosterone (total)', units: ['nmol/L', 'ng/dL'], toSI: { 'ng/dL': k(0.0347) }, typical: { male: [8.6, 29], female: [0.3, 2.4] }, plausible: [0.05, 100], hormone: true },
+  { id: 'ftesto', group: 'Hormones', name: 'Free testosterone', units: ['pmol/L', 'pg/mL'], toSI: { 'pg/mL': k(3.467) }, typical: { male: [170, 700], female: null }, plausible: [1, 5000], hormone: true },
+  { id: 'shbg', group: 'Hormones', name: 'SHBG', units: ['nmol/L'], toSI: {}, typical: { male: [18, 54], female: [26, 110] }, plausible: [1, 300], hormone: true },
+  { id: 'e2', group: 'Hormones', name: 'Oestradiol', units: ['pmol/L', 'pg/mL'], toSI: { 'pg/mL': k(3.671) }, typical: { male: [40, 160], female: null }, plausible: [5, 20000], hormone: true, phase: true },
+  { id: 'progesterone', group: 'Hormones', name: 'Progesterone', units: ['nmol/L', 'ng/mL'], toSI: { 'ng/mL': k(3.18) }, typical: { male: [0.2, 1.4], female: null }, plausible: [0.05, 1000], hormone: true, phase: true },
+  { id: 'lh', group: 'Hormones', name: 'LH', units: ['IU/L'], same: { 'mIU/mL': 'IU/L' }, toSI: {}, typical: { male: [1.7, 8.6], female: null }, plausible: [0.05, 300], hormone: true, phase: true },
+  { id: 'fsh', group: 'Hormones', name: 'FSH', units: ['IU/L'], same: { 'mIU/mL': 'IU/L' }, toSI: {}, typical: { male: [1.5, 12.4], female: null }, plausible: [0.05, 300], hormone: true, phase: true },
+  { id: 'amh', group: 'Hormones', name: 'AMH', units: ['pmol/L', 'ng/mL'], toSI: { 'ng/mL': k(7.14) }, typical: null, plausible: [0.1, 300], hormone: true },
+  { id: 'prolactin', group: 'Hormones', name: 'Prolactin', units: ['mIU/L', 'ng/mL'], same: { 'µIU/mL': 'mIU/L', 'µg/L': 'ng/mL' }, toSI: { 'ng/mL': k(21.2) }, typical: { male: [86, 324], female: [102, 496] }, plausible: [1, 50000], hormone: true, when: 'Prolactin is affected by stress, sleep and exercise. Test in the morning, rested, at least a few hours after waking.' },
+  { id: 'cortisol', group: 'Hormones', name: 'Cortisol', units: ['nmol/L', 'µg/dL'], toSI: { 'µg/dL': k(27.59) }, typical: null, plausible: [5, 3000], hormone: true, timed: true, when: 'Cortisol changes through the day (highest in the morning) and with stress and sleep. Test at the same time each time, usually around 8 to 9 am, and compare with the lab\'s range for that time.' },
+  { id: 'dheas', group: 'Hormones', name: 'DHEA-S', units: ['µmol/L', 'µg/dL'], toSI: { 'µg/dL': k(0.02714) }, typical: null, plausible: [0.05, 50], hormone: true },
 ]);
 export const marker = id => MARKERS.find(m => m.id === id) || null;
+/** A unit as printed → the marker's own unit name ('ng/mL' for ferritin → 'µg/L'), or null if it isn't one of them. */
+export const unitFor = (m, unit) => (m.units.includes(unit) ? unit : m.same?.[unit] ?? null);
 const fromSI = (m, unit, v) => { if (unit === m.units[0]) return v; const f = m.toSI[unit]; if (!f) return v; const a = f(1), b = f(2), k = b - a, c = a - k; return (v - c) / k; }; // toSI is linear: invert it
 export const toSI = (m, unit, v) => (unit === m.units[0] || !m.toSI[unit] ? +v : m.toSI[unit](+v));
-export const show = (m, unit, si) => { const v = fromSI(m, unit, si); return Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10; };
+export const show = (m, unit, si) => { const v = fromSI(m, unit, si); return Math.abs(v) >= 100 ? Math.round(v) : Math.abs(v) >= 1 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100; };
 
+/** Cycle phase saved with a female sex-hormone result: its range depends on it, so it is compared with the lab's range
+ *  for that phase only. */
+export const PHASES = Object.freeze([{ id: 'follicular', label: 'Follicular (after the period)' }, { id: 'ovulation', label: 'Around ovulation' }, { id: 'luteal', label: 'Luteal (before the period)' }, { id: 'none', label: 'No cycle / not sure' }]);
+export const TIMES = Object.freeze([{ id: 'morning', label: 'Morning' }, { id: 'afternoon', label: 'Afternoon or later' }]);
 /**
  * Read one typed result. Returns { ok: true, entry } or { ok: false, error } in plain words.
  * @param x { id, value, unit, labLow?, labHigh?, at? } labLow/labHigh: the range printed on their report, in the same unit
  */
-export function readResult({ id, value, unit, labLow, labHigh, at = Date.now() } = {}) {
+export function readResult({ id, value, unit, labLow, labHigh, at = Date.now(), phase, cycleDay, time } = {}) {
   const m = marker(id); if (!m) return { ok: false, error: 'Pick a test from the list.' };
-  const u = m.units.includes(unit) ? unit : m.units[0], v = parseFloat(value);
+  const u = unitFor(m, unit) || m.units[0], v = parseFloat(value);
   if (!(v >= 0) || !Number.isFinite(v)) return { ok: false, error: 'Type the number from your report.' };
   const si = toSI(m, u, v);
   if (si < m.plausible[0] || si > m.plausible[1]) return { ok: false, error: `${v} ${u} doesn't look right for ${m.name}. Check the number and the unit on your report.` };
   const lo = labLow !== '' && labLow != null && Number.isFinite(+labLow) ? toSI(m, u, +labLow) : null, hi = labHigh !== '' && labHigh != null && Number.isFinite(+labHigh) ? toSI(m, u, +labHigh) : null;
   if (lo != null && hi != null && lo >= hi) return { ok: false, error: 'The low end of your lab\'s range should be smaller than the high end.' };
-  return { ok: true, entry: { id, si, unit: u, at, ...(lo != null ? { lo } : {}), ...(hi != null ? { hi } : {}) } };
+  const extra = { ...(m.phase && PHASES.some(p => p.id === phase) ? { phase } : {}), ...(m.phase && +cycleDay >= 1 && +cycleDay <= 60 ? { cycleDay: Math.round(+cycleDay) } : {}), ...(m.timed && TIMES.some(t => t.id === time) ? { time } : {}) };
+  return { ok: true, entry: { id, si, unit: u, at, ...(lo != null ? { lo } : {}), ...(hi != null ? { hi } : {}), ...extra } };
 }
 /** The range a result is compared with: the lab's own if entered, else the typical adult range for their sex. */
 export function rangeFor(entry, sex) {
   const m = marker(entry.id);
   if (entry.lo != null || entry.hi != null) return { lo: entry.lo ?? null, hi: entry.hi ?? null, source: 'lab' };
-  const t = Array.isArray(m.typical) ? m.typical : (m.typical[sex === 'female' ? 'female' : 'male']);
+  const t = m.typical == null ? null : Array.isArray(m.typical) ? m.typical : (m.typical[sex === 'female' ? 'female' : 'male']);
+  if (!t) return { lo: null, hi: null, source: 'none' }; // e.g. oestradiol in women: it changes through the cycle
   return { lo: t[0], hi: t[1], source: 'typical' };
 }
+/** Where a value sits against a range: 'below' | 'above' | 'within' | null (no range). */
+export const whereIn = (v, r) => (r.lo == null && r.hi == null ? null : r.lo != null && v < r.lo ? 'below' : r.hi != null && v > r.hi ? 'above' : 'within');
 /**
- * What to say about one result. level: 'urgent' | 'review' | 'outside' | 'within'.
+ * What to say about one result. level: 'urgent' | 'review' | 'outside' | 'within' | 'none'.
  * Never a diagnosis: where it sits against the range, and who to talk to.
  */
 export function assess(entry, sex) {
   const m = marker(entry.id), r = rangeFor(entry, sex), v = entry.si;
-  const where = r.lo != null && v < r.lo ? 'below' : r.hi != null && v > r.hi ? 'above' : 'within';
+  const where = whereIn(v, r) || 'within';
   const rangeName = r.source === 'lab' ? 'your lab\'s range' : 'the typical adult range';
   if (m.urgent && ((m.urgent.below != null && v < m.urgent.below) || (m.urgent.above != null && v > m.urgent.above)))
     return { level: 'urgent', where, text: `This ${m.name} result is far outside the usual range. Contact a doctor or go to an emergency department today, and take the report with you. If you feel unwell, call an ambulance (998 in the UAE, 1122 in Pakistan).` };
   const rv = m.review;
   if (rv && ((rv.above != null && v >= rv.above) || (rv.below != null && v < rv.below) || (rv.aboveTimesHigh && r.hi != null && v > rv.aboveTimesHigh * r.hi)))
     return { level: 'review', where, text: `This ${m.name} result is well outside ${rangeName}. Book a doctor's appointment soon to go through it.` };
-  if (where !== 'within') return { level: 'outside', where, text: `${where === 'above' ? 'Above' : 'Below'} ${rangeName}. Worth discussing with your doctor at your next visit; one result on its own rarely tells the whole story.` };
+  if (r.source === 'none') return { level: 'none', where: null, text: 'No range saved for this result. Compare it with the range printed on your report.' };
+  if (where !== 'within' && m.hormone) return { level: 'outside', where, text: `${where === 'above' ? 'Above' : 'Below'} ${rangeName}. Talk to your doctor about this result.` };
+  if (where !== 'within') return { level: 'outside', where, text: `${where === 'above' ? 'Above' : 'Below'} ${rangeName}. Talk to your doctor about results outside the range; one result on its own rarely tells the whole story.` };
   return { level: 'within', where, text: `Within ${rangeName}.` };
 }
 /** Results for one marker, oldest first, with the change since the previous one. */
@@ -78,6 +162,66 @@ export function trend(log = [], id) {
 /** The most recent result of each marker, most urgent first. */
 export function latestAll(log = [], sex) {
   const by = new Map(); for (const e of log) if (!by.has(e.id) || by.get(e.id).at < e.at) by.set(e.id, e);
-  const rank = { urgent: 0, review: 1, outside: 2, within: 3 };
-  return [...by.values()].map(e => ({ entry: e, marker: marker(e.id), ...assess(e, sex) })).sort((a, b) => rank[a.level] - rank[b.level] || b.entry.at - a.entry.at);
+  const rank = { urgent: 0, review: 1, outside: 2, within: 3, none: 3 };
+  return [...by.values()].filter(e => marker(e.id)).map(e => ({ entry: e, marker: marker(e.id), ...assess(e, sex) })).sort((a, b) => rank[a.level] - rank[b.level] || b.entry.at - a.entry.at);
 }
+
+/** The calendar day of a time, on this phone: '2026-11-12'. Results are grouped by the day the sample was taken. */
+export const dayKey = at => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** The same result, allowing for rounding when a report prints a converted number (0.5%, at least 0.01). */
+const sameValue = (a, b) => Math.abs(a - b) <= Math.max(0.01, Math.abs(b) * 0.005);
+
+/**
+ * Add results to the log without doubling a report that was already saved.
+ * Same test on the same sample day with the same value → skipped (already saved). Same test and day with a
+ * different value → the new one replaces it (a corrected report or a fixed typo). Otherwise added.
+ * @returns {{ log, added: number, same: number, updated: number }}
+ */
+export function mergeResults(log = [], incoming = []) {
+  const out = log.slice(); let added = 0, same = 0, updated = 0;
+  for (const e of incoming) {
+    const i = out.findIndex(x => x.id === e.id && dayKey(x.at) === dayKey(e.at));
+    if (i < 0) { out.push(e); added++; } else if (sameValue(out[i].si, e.si)) same++; else { out[i] = { ...out[i], ...e }; updated++; }
+  }
+  return { log: out, added, same, updated };
+}
+/** The days results were taken on, oldest first. */
+export const reportDays = (log = []) => [...new Set(log.map(e => dayKey(e.at)))].sort();
+
+/**
+ * "Changed since last report": every test on the most recent report day that also has an earlier result.
+ * moved: it crossed the range (within → above, …). Tests that moved come first, then the biggest relative changes.
+ * @returns {{ from, to, items: { marker, prev, now, change, pct, dir: 'up'|'down'|'same', before, after, moved }[] } | null}
+ */
+export function changesSinceLast(log = [], sex) {
+  const days = reportDays(log); if (days.length < 2) return null;
+  const to = days[days.length - 1], items = [];
+  let from = null;
+  for (const now of log.filter(e => dayKey(e.at) === to && marker(e.id))) {
+    const prev = log.filter(e => e.id === now.id && dayKey(e.at) < to).sort((a, b) => b.at - a.at)[0];
+    if (!prev) continue;
+    const m = marker(now.id), change = now.si - prev.si, pct = prev.si ? change / prev.si : 0;
+    const before = whereIn(prev.si, rangeFor(prev, sex)), after = whereIn(now.si, rangeFor(now, sex));
+    if (!from || dayKey(prev.at) > from) from = dayKey(prev.at);
+    items.push({ marker: m, prev, now, change, pct, dir: Math.abs(pct) < 0.02 ? 'same' : change > 0 ? 'up' : 'down', before, after, moved: !!(before && after && before !== after) });
+  }
+  if (!items.length) return null;
+  items.sort((a, b) => (b.moved - a.moved) || Math.abs(b.pct) - Math.abs(a.pct));
+  return { from, to, items };
+}
+
+/**
+ * For other features (hair, skin, energy): the latest saved result of one test.
+ *   latestBlood(S.longevity.bloods, 'ferritin') → { id, name, value, unit, at, date, lo, hi, where } | null
+ * value is in the test's stored unit (unit; e.g. ferritin µg/L, vitamin D nmol/L); lo/hi are the lab's range in that unit
+ * when the report printed one, else null; where is 'below' | 'within' | 'above' | null against that range (or the
+ * typical adult range when there is no lab range). date is the day the sample was taken ('2026-11-12').
+ * Use it to show a result or to say "a pattern worth asking your doctor about"; never to diagnose.
+ */
+export function latestBlood(log = [], id, sex) {
+  const m = marker(id); if (!m) return null;
+  const e = (log || []).filter(x => x.id === id).sort((a, b) => b.at - a.at)[0]; if (!e) return null;
+  return { id, name: m.name, value: e.si, unit: m.units[0], at: e.at, date: dayKey(e.at), lo: e.lo ?? null, hi: e.hi ?? null, where: whereIn(e.si, rangeFor(e, sex)) };
+}
+/** latestBlood straight from the app state S. */
+export const latestBloodFrom = (S, id) => latestBlood(S?.longevity?.bloods || [], id, S?.profile?.sex);

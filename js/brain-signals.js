@@ -1,0 +1,374 @@
+// Daily brain, step 1: every signal the app has about this person today, in one object.
+// Each signal: { key, area, label, value, unit, baseline: { mean, sd, n } | null, dev, pct, z, at, source, say }.
+//   baseline  the person's OWN rolling 28-day normal (only where a normal makes sense, and only once enough days exist)
+//   dev/pct/z how far today is from that normal (absolute, per cent, in standard deviations)
+//   at        freshness: the local date (YYYY-MM-DD) the value belongs to
+//   say       a short plain line with the real numbers, used in every "why" ("HRV 18% below your normal")
+// Missing data → the signal is simply absent. Nothing is guessed or filled in.
+// Areas: recovery, load, nutrition, training, mind, habits, skin, hair, bloods, cycle.
+// Bloods and cycle come through an adapter (getBloodsSignals / getCycleSignals, built on branch claude/fx-bloodsplan);
+// until those exist the adapter returns empty and those rules simply never fire.
+// Pure apart from reading the adapters; tests/daybrain.test.mjs. Rules: js/brain-rules.js. Decision: js/brain-today.js.
+import { loadSpike, dayKey } from './load.js';
+import { addDays } from './health.js';
+import { isEstimate, measured } from './readyone.js';
+import { targets, maintenance } from './nutrition.js';
+import { e1rm } from './bests.js';
+import { RULES } from './bloods-rules.js';
+
+const DAY = 864e5;
+export const BASE_DAYS = 28;
+export const MIN_BASE = Object.freeze({ health: 14, checkin: 7 });
+
+/* ---------- Adapter: bloods and cycle (the other branch) ---------- */
+let providers = {};
+/** The integrator wires the real functions here: setProviders({ getBloodsSignals, getCycleSignals }). */
+export function setProviders(p = {}) { providers = { ...providers, ...p }; }
+const fnOf = name => providers[name] || (typeof globalThis[name] === 'function' ? globalThis[name] : null);
+/** getBloodsSignals() → per marker { band: optimal|borderline|out|urgent, trend, date, doctorFlag, dir? }. Safe: {} when absent. */
+export async function readBloods(S) {
+  const f = fnOf('getBloodsSignals'); if (!f) return {};
+  try { return normBloods(await f(S)); } catch { return {}; }
+}
+/** getCycleSignals() → { phase, evidence, status, lhUnreliable, irregularFlag, starts?, nextStart? }. Safe: null when absent. */
+export async function readCycle(S) {
+  const f = fnOf('getCycleSignals'); if (!f) return null;
+  try { const c = await f(S); return c && typeof c === 'object' ? c : null; } catch { return null; }
+}
+/* ---------- Translators: the Bloods page and the cycle screen speak slightly differently from the brain ---------- */
+const HORMONE_BAND = { within: 'optimal', outside: 'out' };
+/**
+ * Bloods page rows (js/bloodsplan.js getBloodsSignals) → the brain's shape: { id, label, band, dir, trend, date, doctorFlag, stale }.
+ * band  hormone results say within/outside; markers with no reference range ('none') are dropped.
+ * dir   the page calls it `side` (low/high).
+ * doctorFlag  out of range on a side the Bloods page only sends to a doctor (bloods-rules doctorOnly), or urgent.
+ * stale its retest is due, so the brain doesn't plan around an old number.
+ */
+export function bloodsForBrain(rows, sex) {
+  return (Array.isArray(rows) ? rows : []).map(r => {
+    const band = HORMONE_BAND[r?.band] || r?.band;
+    if (!r?.id || !['optimal', 'borderline', 'out', 'urgent'].includes(band)) return null;
+    const rule = RULES.find(x => x.markers.includes(r.id) && (!x.men || sex === 'male'));
+    const doctorFlag = band === 'urgent' || (band === 'out' && !!r.side && (rule?.doctorOnly || []).includes(r.side));
+    return { id: r.id, label: r.name || r.id, band, dir: r.side || null, trend: r.trend || null, date: r.date || null, doctorFlag, stale: !!r.retestDue, ...(r.previousBand ? { previousBand: HORMONE_BAND[r.previousBand] || r.previousBand } : {}) };
+  }).filter(Boolean);
+}
+const OV_EVIDENCE = { strong: 'high', medium: 'moderate', weak: 'weak', none: 'none' };
+/**
+ * Cycle screen (js/hormones-ui.js getCycleSignals) → the brain's shape: { status, phase, evidence, ovulationEvidence, lhUnreliable, starts, nextStart }.
+ * phase     a word the rules know: 'menstrual' (a period logged today) or 'luteal' (the cautious after-ovulation
+ *           estimate from wrist temperature); anything else, or paused, is null: the brain never guesses a phase.
+ * evidence  how sure the phase is: a logged period is 'observed'; the estimate takes the ovulation evidence (strong → high).
+ */
+export function cycleForBrain(c) {
+  if (!c || typeof c !== 'object' || !c.status) return null;
+  const ph = c.paused ? null : c.phase, ovulationEvidence = c.evidence ?? null;
+  const phase = ph?.status === 'observed' ? 'menstrual' : ph?.status === 'estimate' ? 'luteal' : null;
+  const evidence = phase === 'menstrual' ? 'observed' : phase === 'luteal' ? (OV_EVIDENCE[ovulationEvidence] || 'weak') : null;
+  return { status: c.status, label: c.label || null, paused: !!c.paused, phase, phaseLabel: ph?.label || null, evidence, ovulationEvidence,
+    lhUnreliable: !!c.lhUnreliable, irregularFlag: c.status === 'irregular', starts: [...(c.starts || [])].sort(), nextStart: c.nextStart || null, lastPeriod: c.lastPeriod || null };
+}
+export function normBloods(b) {
+  if (!b) return {};
+  const list = Array.isArray(b) ? b : Object.entries(b).map(([id, v]) => ({ id, ...v }));
+  return Object.fromEntries(list.filter(m => m && m.id && m.band).map(m => [m.id, m]));
+}
+
+/* ---------- Small maths ---------- */
+const mean = xs => xs.reduce((a, b) => a + b, 0) / xs.length;
+const sd = xs => { if (xs.length < 2) return 0; const m = mean(xs); return Math.sqrt(xs.reduce((a, v) => a + (v - m) ** 2, 0) / (xs.length - 1)); };
+const r1 = v => Math.round(v * 10) / 10;
+export const hm = h => `${Math.floor(h)}h${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+/** Baseline from earlier values (oldest first), or null below `min`. */
+export function baselineOf(xs, min) { const v = xs.filter(Number.isFinite); return v.length >= min ? { mean: mean(v), sd: sd(v), n: v.length } : null; }
+function withBase(sig, base, { log = false } = {}) {
+  if (!base) return { ...sig, baseline: null };
+  if (log) { const lv = Math.log(sig.value), z = base.sd > 0 ? (lv - base.mean) / base.sd : 0; return { ...sig, baseline: { mean: Math.exp(base.mean), sd: base.sd, n: base.n, log: true }, dev: sig.value - Math.exp(base.mean), pct: Math.round((Math.exp(lv - base.mean) - 1) * 100), z: r1(z) }; }
+  const dev = sig.value - base.mean;
+  return { ...sig, baseline: base, dev: r1(dev), pct: base.mean ? Math.round(dev / base.mean * 100) : null, z: base.sd > 0 ? r1(dev / base.sd) : 0 };
+}
+const vsNormal = (pct, word = 'normal') => (pct == null ? '' : pct === 0 ? `at your ${word}` : `${Math.abs(pct)}% ${pct < 0 ? 'below' : 'above'} your ${word}`);
+/** Values of a { 'YYYY-MM-DD': { value, source } } series between two keys, one source only (the most common). */
+function series(obj, from, to) {
+  const rows = Object.entries(obj || {}).filter(([k, v]) => k >= from && k <= to && Number.isFinite(+v?.value));
+  const n = {}; for (const [, v] of rows) n[v.source] = (n[v.source] || 0) + 1;
+  const src = Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0];
+  return rows.filter(([, v]) => v.source === src).sort(([a], [b]) => a.localeCompare(b));
+}
+
+/* ---------- Area readers ---------- */
+function recovery(S, today, out, opts) {
+  const h = S.health?.data || {}, last = addDays(today, -1), from = addDays(today, -BASE_DAYS - 1);
+  // Sleep: what they typed today wins, else last night's main sleep from Apple Health / Health Connect.
+  const nights = h.nights || {}, typed = (S.readiness || []).find(r => dayKey(r.at) === today && +r.sleepH > 0);
+  const night = nights[last], hours = typed ? +typed.sleepH : night ? night.asleepMin / 60 : null;
+  if (hours != null) {
+    const base = baselineOf(Object.entries(nights).filter(([k]) => k >= from && k < last).map(([, n]) => n.asleepMin / 60), MIN_BASE.health);
+    out.sleep = withBase({ key: 'sleep', area: 'recovery', label: 'Sleep last night', value: r1(hours), unit: 'h', at: today, source: typed ? 'your check-in' : night.sourceName || 'Apple Health', say: `${hm(hours)} sleep` }, base);
+  }
+  // HRV: last night against the 28 nights before (log scale; SDNN and RMSSD are never mixed).
+  for (const t of ['hrv_sdnn', 'hrv_rmssd']) {
+    const s = series(h.nightly?.[t], from, last), lastRow = s.find(([k]) => k === last); if (!lastRow) continue;
+    const base = baselineOf(s.filter(([k]) => k < last).map(([, v]) => Math.log(v.value)), MIN_BASE.health);
+    const sig = withBase({ key: 'hrv', area: 'recovery', label: 'HRV last night', value: Math.round(lastRow[1].value), unit: 'ms', at: last, source: lastRow[1].sourceName || 'Apple Health' }, base, { log: true });
+    sig.say = sig.baseline ? `HRV ${vsNormal(sig.pct)}` : `HRV ${sig.value} ms`;
+    out.hrv = sig; break;
+  }
+  // Resting heart rate: today's value, else yesterday's.
+  const rs = h.daily?.resting_hr; const rDay = [today, last].find(d => rs?.[d]);
+  if (rDay) {
+    const s = series(rs, addDays(rDay, -BASE_DAYS), addDays(rDay, -1)), base = baselineOf(s.map(([, v]) => +v.value), MIN_BASE.health);
+    const sig = withBase({ key: 'rhr', area: 'recovery', label: 'Resting heart rate', value: Math.round(rs[rDay].value), unit: 'bpm', at: rDay, source: rs[rDay].sourceName || 'Apple Health' }, base);
+    sig.say = sig.baseline ? `resting heart rate ${Math.round(Math.abs(sig.dev))} bpm ${sig.dev >= 0 ? 'above' : 'below'} your normal` : `resting heart rate ${sig.value} bpm`;
+    out.rhr = sig;
+  }
+  // Wrist temperature at night: S.health nightly summary (js/health.js, read for everyone who allows it), or passed in.
+  const temp = opts.wristTemp || h.nightly?.skin_temp;
+  if (temp?.[last]) {
+    const s = series(temp, from, last), base = baselineOf(s.filter(([k]) => k < last).map(([, v]) => +v.value), MIN_BASE.health);
+    const sig = withBase({ key: 'wristTemp', area: 'recovery', label: 'Wrist temperature at night', value: r1(+temp[last].value), unit: '°C', at: last, source: temp[last].sourceName || 'Apple Health' }, base);
+    sig.say = sig.baseline ? `wrist temperature ${Math.abs(sig.dev).toFixed(1)}°C ${sig.dev >= 0 ? 'above' : 'below'} your normal` : `wrist temperature ${sig.value}°C`;
+    out.wristTemp = sig;
+  }
+  // Morning check-in (Hooper 1–7, 7 = very bad): soreness, fatigue and stress against their own last 28 check-ins.
+  // A one-tap Great/OK/Rough still shapes today's plan, but its four numbers are estimates: they never join the 28-day
+  // baseline, and the signal says what the person actually tapped (review 02C, 2026-12-12).
+  const checks = (S.readiness || []).filter(r => r.at > Date.parse(from)), todayC = checks.find(r => dayKey(r.at) === today), est = isEstimate(todayC);
+  const words = { soreness: 'muscle soreness', fatigue: 'tiredness', stress: 'stress', sleepQ: 'sleep quality' };
+  if (todayC) for (const k of Object.keys(words)) {
+    if (!Number.isFinite(todayC[k])) continue;
+    const base = baselineOf(measured(checks.filter(r => r !== todayC)).map(r => r[k]), MIN_BASE.checkin);
+    out[k] = withBase({ key: k, area: k === 'stress' ? 'mind' : 'recovery', label: `${words[k][0].toUpperCase()}${words[k].slice(1)} (1 good to 7 bad)`, value: todayC[k], unit: '/7', at: today, source: est ? 'your one-tap answer' : 'your check-in', say: est ? `you said you feel ${String(todayC.feel).toLowerCase()} today` : `${words[k]} ${todayC[k]} out of 7`, ...(est ? { estimated: true } : {}) }, est ? null : base);
+  }
+}
+
+function load(S, today, out, now) {
+  const sp = loadSpike(S.loads || [], now);
+  if (sp.ratio != null) out.acwr = { key: 'acwr', area: 'load', label: 'This week\'s training load vs your last 3 weeks', value: sp.ratio, unit: '×', baseline: { mean: sp.chronic, n: 21 }, dev: sp.thisWeek - sp.chronic, pct: Math.round((sp.ratio - 1) * 100), at: today, source: 'your training log', say: `training load ${Math.round((sp.ratio - 1) * 100)}% ${sp.ratio >= 1 ? 'above' : 'below'} your last 3 weeks` };
+}
+
+/** Food per day for the last `days` days (only days with real logs): { key: { kcal, protein } }. */
+export function foodDays(S, now, days = 7) {
+  const out = {}, since = now - days * DAY;
+  for (const e of S.food?.log || []) { if (!(e.at > since && e.at <= now)) continue; const k = dayKey(e.at); const d = (out[k] ||= { kcal: 0, protein: 0 }); d.kcal += +e.kcal || 0; d.protein += +e.protein || 0; }
+  for (const k of Object.keys(out)) if (out[k].kcal < 300) delete out[k]; // a coffee is not a logged day
+  return out;
+}
+function nutrition(S, today, out, now) {
+  const p = S.profile || {}, t = (() => { try { return targets(p); } catch { return null; } })(), days = Object.values(foodDays(S, now - DAY, 7)); // complete days only (not today)
+  if (days.length < 4) return;
+  const kcal = Math.round(mean(days.map(d => d.kcal))), prot = Math.round(mean(days.map(d => d.protein)));
+  if (t?.kcal) out.kcal = { key: 'kcal', area: 'nutrition', label: 'Calories, last 7 days (average)', value: kcal, unit: 'kcal', baseline: { mean: t.kcal, n: days.length, target: true }, dev: kcal - t.kcal, pct: Math.round((kcal / t.kcal - 1) * 100), at: today, source: 'your food log', say: `${kcal.toLocaleString('en-GB')} kcal a day against a ${t.kcal.toLocaleString('en-GB')} target` };
+  if (t?.protein) { const hit = days.filter(d => d.protein >= 0.9 * t.protein).length; out.protein = { key: 'protein', area: 'nutrition', label: 'Days protein hit (last 7 logged)', value: Math.round(hit / days.length * 100), unit: '%', baseline: { mean: t.protein, n: days.length, target: true }, avg: prot, at: today, source: 'your food log', say: `protein target hit on ${hit} of ${days.length} days` }; }
+  // Energy availability: intake minus training energy, per kg of fat-free mass (Loucks; IOC REDs statement 2023).
+  // Fat-free mass only when they gave a body-fat figure; otherwise intake left after training against their own BMR.
+  const m = (() => { try { return maintenance(p); } catch { return null; } })(), w = +p.weightKg;
+  const trainMin = (S.loads || []).filter(l => l.at > now - 7 * DAY).reduce((a, l) => a + (+l.minutes || 0), 0);
+  const burnKcal = (S.burns || []).filter(b => b.at > now - 7 * DAY).reduce((a, b) => a + (+b.kcal || 0), 0);
+  const exKcal = burnKcal || trainMin * 6; // 6 kcal a minute when no watch burn exists [J]
+  const exDay = exKcal / 7, bf = +p.bodyFat;
+  // Eating the app's own calorie target is never "low" [J] (sim100 B2): targets() already keeps planned energy
+  // availability at 30 or more on training days. Low means eating under 95% of the target (or no target known).
+  const atTarget = !!(t?.kcal && kcal >= 0.95 * t.kcal);
+  if (bf > 3 && bf < 60 && w > 30) {
+    const ffm = w * (1 - bf / 100), ea = Math.round((kcal - exDay) / ffm);
+    out.ea = { key: 'ea', area: 'nutrition', label: 'Energy available after training', value: ea, unit: 'kcal/kg FFM', at: today, source: 'your food and training log', say: `about ${ea} kcal per kg of lean mass left after training`, low: ea < 30 && !atTarget, atTarget };
+  } else if (m?.bmr && trainMin > 0) {
+    const left = Math.round(kcal - exDay);
+    out.ea = { key: 'ea', area: 'nutrition', label: 'Food left after training', value: left, unit: 'kcal', baseline: { mean: Math.round(m.bmr), target: true }, at: today, source: 'your food and training log', say: `about ${left.toLocaleString('en-GB')} kcal a day left after training, under your resting burn of ${Math.round(m.bmr).toLocaleString('en-GB')}`, low: left < m.bmr && !atTarget, atTarget };
+  }
+  // Weight trend: only the number; the rules decide if it is ever mentioned (weight goals only).
+  const ws = (S.food?.weights || []).filter(x => x.at > now - 28 * DAY && x.kg > 0).sort((a, b) => a.at - b.at);
+  if (ws.length >= 4) out.weightTrend = { key: 'weightTrend', area: 'nutrition', label: 'Weight change, 4 weeks', value: r1(ws[ws.length - 1].kg - ws[0].kg), unit: 'kg', at: dayKey(ws[ws.length - 1].at), source: 'your weigh-ins', say: `weight ${r1(ws[ws.length - 1].kg - ws[0].kg)} kg over 4 weeks` };
+}
+
+function training(S, today, out, now) {
+  const real = (S.sessions || []).filter(s => !s.demo);
+  const days7 = new Set(real.filter(s => s.at > now - 7 * DAY).map(s => dayKey(s.at))).size, goal = +S.profile?.weeklyGoal || S.plan?.days?.length || 0;
+  if (real.length && goal) out.adherence = { key: 'adherence', area: 'training', label: 'Training days, last 7', value: days7, unit: `of ${goal}`, baseline: { mean: goal, target: true }, onTarget: days7 >= goal, at: today, source: 'your training log', say: `${days7} of ${goal} planned sessions this week` };
+  // Stall: the best estimated 1-rep max on their 3 most-trained lifts, last 3 weeks vs the 3 weeks before.
+  const best = (ex, a, b) => Math.max(0, ...real.filter(s => s.ex === ex && s.at > a && s.at <= b).map(s => e1rm(s.kg, s.reps)));
+  const count = {}; for (const s of real) if (s.at > now - 42 * DAY && s.kg > 0) count[s.ex] = (count[s.ex] || 0) + 1;
+  const lifts = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([ex]) => ex)
+    .filter(ex => best(ex, now - 42 * DAY, now - 21 * DAY) > 0 && best(ex, now - 21 * DAY, now) > 0);
+  if (lifts.length >= 2) {
+    const flat = lifts.filter(ex => best(ex, now - 21 * DAY, now) <= best(ex, now - 42 * DAY, now - 21 * DAY) * 1.005);
+    out.stall = { key: 'stall', area: 'training', label: 'Main lifts not moving (3 weeks)', value: flat.length, unit: `of ${lifts.length}`, at: today, source: 'your training log', say: `${flat.length} of your ${lifts.length} main lifts flat for 3 weeks`, lifts: flat };
+  }
+  const rpes = (S.loads || []).filter(l => l.at > now - 7 * DAY && l.rpe > 0).map(l => +l.rpe);
+  if (rpes.length >= 2) { const prev = (S.loads || []).filter(l => l.at > now - 35 * DAY && l.at <= now - 7 * DAY && l.rpe > 0).map(l => +l.rpe); out.rpe = withBase({ key: 'rpe', area: 'training', label: 'Session effort, last 7 days', value: r1(mean(rpes)), unit: '/10', at: today, source: 'your session ratings', say: `session effort ${r1(mean(rpes))} out of 10` }, baselineOf(prev, 4)); }
+  const wl = Object.values(S.weakLinks?.active || {}).filter(a => !a.coachRemoved);
+  if (wl.length) out.weakLinks = { key: 'weakLinks', area: 'training', label: 'Corrective exercises in your plan', value: wl.length, unit: '', due: wl.filter(a => a.due).length, at: today, source: 'camera and checks', say: `${wl.length} corrective${wl.length > 1 ? 's' : ''} in your plan${wl.some(a => a.due) ? ', a re-check is due' : ''}` };
+}
+
+/** Today's check-in extras, saved on the mood entry (js/brain-checkin.js): { cramps, irritability, cravings, breakouts, ill }. */
+export const extrasOn = (S, key) => (S.moodLog || []).find(e => e.day === key)?.x || null;
+/** Low mood for most of the last 14 days: at least 7 days logged and 80% of them on the two lowest faces. [J] 7 days, was
+ *  10 (domaintrain, 2026-12-10): PHQ-2 asks about "more than half the days" of two weeks, and someone who logs every other
+ *  day and is low each time must still get the card. */
+export const MOOD_LOW_MIN_DAYS = 7, SHIFT_SPREAD_MIN = 180;
+export function moodLowFortnight(log, now = Date.now()) {
+  const from = dayKey(now - 13 * DAY), xs = (log || []).filter(e => e.day >= from && e.day <= dayKey(now) && e.mood >= 1);
+  return xs.length >= MOOD_LOW_MIN_DAYS && xs.filter(e => e.mood <= 2).length / xs.length >= 0.8 ? { days: xs.length, low: xs.filter(e => e.mood <= 2).length } : null;
+}
+function mind(S, today, out, now) {
+  const e = (S.moodLog || []).find(x => x.day === today);
+  if (e?.mood) {
+    const base = baselineOf((S.moodLog || []).filter(x => x.day < today && x.day >= dayKey(now - 28 * DAY)).map(x => x.mood), MIN_BASE.checkin);
+    out.mood = withBase({ key: 'mood', area: 'mind', label: 'Mood today (1 to 5)', value: e.mood, unit: '/5', at: today, source: 'your mood check-in', say: `mood ${e.mood} out of 5` }, base);
+  }
+  const lf = moodLowFortnight(S.moodLog, now);
+  if (lf) out.moodLow14 = { key: 'moodLow14', area: 'mind', label: 'Low mood, last 2 weeks', value: lf.low, unit: `of ${lf.days} days`, at: today, source: 'your mood check-in', say: `low mood on ${lf.low} of the last ${lf.days} days you logged` };
+  const x = extrasOn(S, today);
+  if (x?.ill) out.ill = { key: 'ill', area: 'recovery', label: 'Feeling ill', value: true, unit: '', at: today, source: 'your check-in', say: 'you said you feel ill' };
+  for (const k of ['irritability', 'cravings', 'cramps']) if (Number.isFinite(x?.[k])) out[k] = { key: k, area: k === 'cramps' ? 'cycle' : 'mind', label: `${k[0].toUpperCase()}${k.slice(1)} (0 to 3)`, value: x[k], unit: '/3', at: today, source: 'your check-in', say: `${k} ${x[k]} out of 3` };
+  const sess = mindSessions(S, now - 7 * DAY, now);
+  out.mindSessions = { key: 'mindSessions', area: 'mind', label: 'Mind sessions, last 7 days', value: sess, unit: '', at: today, source: 'Mind tab', say: `${sess} Mind session${sess === 1 ? '' : 's'} this week` };
+}
+/** Breathing (Sukoon), journal, gratitude and visualisation entries in a time range. */
+export function mindSessions(S, a, b) {
+  let n = (S.calm || []).filter(c => c.at > a && c.at <= b).length;
+  for (const v of Object.values(S.reflect || {})) if (Array.isArray(v)) n += v.filter(x => x?.at > a && x.at <= b).length;
+  return n;
+}
+function habits(S, today, out) {
+  // Wake-time consistency from Health's nights: spread (SD, minutes) of the wake time over the last 14 nights.
+  const ns = Object.entries(S.health?.data?.nights || {}).filter(([k]) => k >= addDays(today, -15) && k < today).map(([, n]) => n.end).filter(Number.isFinite);
+  if (ns.length >= 7) {
+    const mins = ns.map(t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); }), s = Math.round(sd(mins));
+    out.wakeSpread = { key: 'wakeSpread', area: 'habits', label: 'Wake-time spread, 14 nights', value: s, unit: 'min', at: today, source: 'Apple Health', say: `wake time varying by about ${s} minutes` };
+  }
+}
+function skin(S, today, out, now) {
+  const days = [], spots = k => !!(extrasOn(S, k)?.breakouts || S.skin?.feel?.[k]?.tags?.includes('spots'));
+  for (let i = 0; i < 14; i++) days.push(dayKey(now - i * DAY));
+  const logged = days.filter(k => extrasOn(S, k) || S.skin?.feel?.[k]), n = logged.filter(spots).length;
+  if (logged.length) out.breakouts = { key: 'breakouts', area: 'skin', label: 'Breakout days, last 14', value: n, unit: `of ${logged.length} logged`, at: today, source: 'your check-in', say: `breakouts on ${n} of ${logged.length} days logged`, today: spots(today), severe: (S.skin?.ratings || []).some(r => r.at > now - 14 * DAY && r.r?.breakouts >= 4) };
+  if (S.beauty?.skin?.routine) { const done = S.skin?.done || {}; out.skinRoutine = { key: 'skinRoutine', area: 'skin', label: 'Skin routine days, last 7', value: days.slice(0, 7).filter(k => done[k]).length, unit: 'of 7', at: today, source: 'skin routine', say: '', todayDone: !!done[today] }; }
+}
+function hair(S, today, out, now) {
+  const c = (S.beauty?.hair?.counts || []).filter(x => x.n >= 0).sort((a, b) => a.at - b.at); if (!c.length) return;
+  const first = c.slice(0, 3).map(x => x.n), recent = c.filter(x => x.at > now - 28 * DAY).map(x => x.n);
+  if (!recent.length) return;
+  const sig = withBase({ key: 'shedding', area: 'hair', label: 'Comb count (weekly)', value: Math.round(mean(recent)), unit: 'hairs', at: dayKey(c[c.length - 1].at), source: 'your comb counts' }, c.length >= 4 ? baselineOf(first, 3) : null);
+  sig.say = sig.baseline ? `comb count ${vsNormal(sig.pct, 'first weeks')}` : `comb count about ${sig.value}`;
+  const weeksHigh = c.slice(-12), persistent = c.length >= 8 && weeksHigh.filter(x => x.n >= 1.5 * mean(first)).length >= 6;
+  out.shedding = { ...sig, persistent };
+}
+function bloods(out, B, today) {
+  for (const [id, m] of Object.entries(B || {})) {
+    out[`blood.${id}`] = { key: `blood.${id}`, area: 'bloods', label: m.label || id, value: m.band, unit: '', dir: m.dir || (m.low ? 'low' : m.high ? 'high' : null), trend: m.trend || null, doctorFlag: !!m.doctorFlag, ...(m.stale ? { stale: true, retestDue: true } : {}), at: m.date || today, source: 'your blood results', say: `${m.label || id} ${m.band === 'out' ? 'out of range' : m.band}${m.dir === 'low' || m.low ? ' (low)' : ''}` };
+  }
+  const flagged = Object.values(B || {}).filter(m => m.doctorFlag), urgent = Object.values(B || {}).filter(m => m.band === 'urgent');
+  const newest = xs => xs.map(m => m.date).filter(Boolean).sort().pop() || today;
+  if (flagged.length) out.doctorFlag = { key: 'doctorFlag', area: 'bloods', label: 'A blood result to talk to a doctor about', value: flagged.length, at: newest(flagged), source: 'your blood results', say: 'a blood result worth talking to a doctor about' };
+  if (urgent.length) out.bloodUrgent = { key: 'bloodUrgent', area: 'bloods', label: 'A blood result outside the safe range', value: urgent.length, at: newest(urgent), source: 'your blood results', say: 'a blood result that needs a doctor soon' };
+}
+function cycle(out, C, today) {
+  if (!C) return;
+  out.cycle = { key: 'cycle', area: 'cycle', label: 'Cycle', value: C.phase || null, unit: '', status: C.status || null, evidence: C.evidence ?? null, at: today, source: 'cycle tracking (private)', say: C.phase ? `cycle: ${String(C.phase).replace(/-/g, ' ')}` : 'cycle tracking', private: true };
+}
+
+/* ---------- DNA (feature flag `dna`, OFF by default; the gene feature itself is "Coming soon") ---------- */
+// Trait tendencies only. Disease-risk genes are never read: anything not on this list is dropped.
+export const DNA_TRAITS = Object.freeze(['powerEndurance', 'caffeine', 'lactose', 'vitaminD', 'omega3', 'appetite', 'sun', 'hairThinning']);
+/** getDnaSignals() → { trait: tendency }. Safe: {} when absent, when the flag is off, or for any non-trait key. */
+export async function readDna(S) {
+  if (!prefsOf(S).dna) return {};
+  const f = fnOf('getDnaSignals'); if (!f) return {};
+  try { return cleanDna(await f(S)); } catch { return {}; }
+}
+export const cleanDna = d => Object.fromEntries(Object.entries(d || {}).filter(([k, v]) => DNA_TRAITS.includes(k) && v != null && typeof v !== 'object'));
+/** DNA's weight: about 30% at the start, falling to about 10% by week 12 as the person's own data builds up. [J] */
+export function dnaWeight(startAt, now = Date.now()) {
+  const wk = Math.max(0, (now - (startAt || now)) / (7 * DAY));
+  return Math.round(Math.max(0.1, 0.3 - (0.2 * Math.min(12, wk)) / 12) * 100) / 100;
+}
+
+/* ---------- Ramadan: switched on by the person (js/personal.js ramadanOn), or suggested by date ---------- */
+// Approximate first days (Umm al-Qura calendar, may differ by a day locally) [J].
+export const RAMADAN_STARTS = Object.freeze(['2026-02-18', '2027-02-08', '2028-01-28', '2029-01-16', '2030-01-06']);
+export function ramadanNear(today) {
+  for (const s of RAMADAN_STARTS) { const e = addDays(s, 29); if (today >= addDays(s, -7) && today <= e) return { start: s, end: e, during: today >= s }; }
+  return null;
+}
+
+/* ---------- What the brain uses (Settings): sources the person switched off ---------- */
+export const SOURCES = Object.freeze({
+  health: { label: 'Apple Health / Health Connect (sleep, HRV, resting heart rate, temperature)', keys: ['hrv', 'rhr', 'wristTemp', 'wakeSpread', 'wakeShift'] },
+  checkin: { label: 'Morning and mood check-ins', keys: ['soreness', 'fatigue', 'stress', 'sleepQ', 'mood', 'moodLow14', 'ill', 'irritability', 'cravings', 'cramps'] },
+  food: { label: 'Food log and weigh-ins', keys: ['kcal', 'protein', 'ea', 'weightTrend'] },
+  training: { label: 'Training log and camera', keys: ['acwr', 'adherence', 'stall', 'rpe', 'weakLinks'] },
+  skin: { label: 'Skin', keys: ['breakouts', 'skinRoutine'] },
+  hair: { label: 'Hair', keys: ['shedding'] },
+  bloods: { label: 'Blood results', keys: ['doctorFlag', 'bloodUrgent'], prefix: 'blood.' },
+  cycle: { label: 'Cycle tracking', keys: ['cycle', 'cramps'] },
+  dna: { label: 'DNA (coming soon)', keys: [], prefix: 'dna.' },
+});
+/** S.dayBrainPrefs: { off: { source: true }, dna: false, outdoor: { day: 'outdoor'|'hot'|'very-hot' } }. */
+export const prefsOf = S => S?.dayBrainPrefs || {};
+const sourceOf = key => Object.entries(SOURCES).find(([, v]) => v.keys.includes(key) || (v.prefix && key.startsWith(v.prefix)))?.[0] || null;
+// Medicines that change heart rate make HR and HRV rules meaningless for that person [J].
+export const MEDS = Object.freeze({ betaBlockers: 'Beta-blockers', bpMeds: 'Blood-pressure medicine', thyroidMeds: 'Thyroid medication', diabetesMeds: 'Diabetes medication', pregnant: 'Pregnancy' });
+export const WEARABLE_STALE_DAYS = 2, BLOODS_STALE_DAYS = 183;
+
+/**
+ * Today's signals. opts: { now, bloods (readBloods), cycle (readCycle), dna (readDna), wristTemp, tempC, history }.
+ * @returns { day, signals: { key: signal }, ctx, ignored: [{ key|source, why }] }
+ */
+export function gather(S, opts = {}) {
+  const now = opts.now ?? Date.now(), today = dayKey(now), out = {}, ignored = [], prefs = prefsOf(S);
+  recovery(S, today, out, opts); load(S, today, out, now); nutrition(S, today, out, now); training(S, today, out, now);
+  mind(S, today, out, now); habits(S, today, out); skin(S, today, out, now); hair(S, today, out, now);
+  bloods(out, opts.bloods, today); cycle(out, opts.cycle, today);
+  const p = S.profile || {}, C = opts.cycle, health = p.health || {};
+  // Travel or shift work: last night's wake time more than 3 hours from the usual one.
+  const nights = S.health?.data?.nights || {}, ln = nights[addDays(today, -1)];
+  if (ln?.end) {
+    const mins = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+    const prev = Object.entries(nights).filter(([k]) => k < addDays(today, -1) && k >= addDays(today, -15)).map(([, n]) => n.end).filter(Number.isFinite).map(mins).sort((a, b) => a - b);
+    if (prev.length >= 5) { const med = prev[prev.length >> 1], d = mins(ln.end) - med, shift = Math.min(Math.abs(d), 1440 - Math.abs(d)); if (shift > 180) out.wakeShift = { key: 'wakeShift', area: 'habits', label: 'Wake time vs your usual', value: Math.round(shift / 60 * 10) / 10, unit: 'h', at: today, source: ln.sourceName || 'Apple Health', say: `woke about ${Math.round(shift / 60)} hours off your usual time` }; }
+  }
+  if (p.travel && now < p.travel.until && !out.wakeShift) out.travel = { key: 'travel', area: 'habits', label: 'Travelling', value: true, at: today, source: 'your profile', say: 'you are travelling' };
+  // Rehab: an active programme's area (js/rehab.js) is protected from any added load.
+  const R = S.rehab?.active; if (R) out.rehab = { key: 'rehab', area: 'safety', label: 'Rehab programme', value: R.cond || 'active', area2: opts.rehabArea || null, paused: !!R.paused, at: today, source: 'your rehab programme', say: R.paused ? 'your rehab programme is paused for a warning sign' : 'your rehab programme is active' };
+  // Illness clearing: days since the last day an illness rule fired (history from js/brain-today.js).
+  const ill = Object.entries(opts.history || {}).filter(([k, d]) => k < today && d.ill).map(([k]) => k).sort().pop();
+  if (ill && !out.ill && !(out.wristTemp?.dev >= 0.5 && out.rhr?.dev >= 5)) { const n = Math.round((Date.parse(today) - Date.parse(ill)) / DAY); if (n >= 1 && n <= 2) out.illReturn = { key: 'illReturn', area: 'recovery', label: 'Back after feeling ill', value: n, unit: n === 1 ? 'day' : 'days', at: today, source: 'your last few days', say: `day ${n} back after feeling ill` }; }
+  // Heat: a weather source (opts.tempC) or the person marking today's session outdoor / hot / very hot.
+  const od = prefs.outdoor?.[today];
+  if (od || Number.isFinite(opts.tempC)) { const t = opts.tempC; const lvl = od === 'very-hot' || t >= 40 ? 'extreme' : od === 'hot' || t >= 32 ? 'hot' : od ? 'outdoor' : null; if (lvl) out.heat = { key: 'heat', area: 'safety', label: 'Outdoor session', value: lvl, unit: '', at: today, source: Number.isFinite(t) ? 'weather' : 'you', say: lvl === 'extreme' ? `extreme heat outdoors${Number.isFinite(t) ? ` (${t}°C)` : ''}` : lvl === 'hot' ? 'a hot outdoor session' : 'an outdoor session' }; }
+  const rd = ramadanNear(today), fasting = !!(p.ramadan && now < p.ramadan.until), notFasting = !!extrasOn(S, today)?.notFasting;
+  if (fasting) out.ramadan = { key: 'ramadan', area: 'habits', label: 'Ramadan mode', value: notFasting ? 'not fasting today' : 'fasting', at: today, source: 'your profile', say: notFasting ? 'not fasting today' : 'fasting today', fasting: !notFasting };
+  // DNA tendencies (only when the flag is on and the adapter gave any): the lowest-weight source of all.
+  const dna = cleanDna(opts.dna);
+  if (prefs.dna && Object.keys(dna).length) { const w = dnaWeight(prefs.dnaAt || S.dayBrain?.since, now); for (const [k, v] of Object.entries(dna)) out[`dna.${k}`] = { key: `dna.${k}`, area: 'dna', label: `DNA tendency: ${k}`, value: v, unit: '', weight: w, at: today, source: 'DNA (tendency only)', say: `a DNA tendency (${k}: ${v})` }; }
+  // Freshness: wearable data that hasn't synced for 2+ days is ignored; old blood results can't change the plan.
+  const hd = [...Object.keys(nights), ...Object.keys(S.health?.data?.daily?.resting_hr || {})].sort().pop();
+  if (hd && hd <= addDays(today, -WEARABLE_STALE_DAYS)) { for (const k of SOURCES.health.keys) delete out[k]; if (out.sleep && out.sleep.source !== 'your check-in') delete out.sleep; ignored.push({ source: 'health', why: `Apple Health last synced ${hd}: older than ${WEARABLE_STALE_DAYS} days, so it isn't used today` }); }
+  // Blood results are stale over 6 months old or once their retest date has passed, whichever comes first (sim100 B5).
+  for (const s of Object.values(out)) {
+    if (s.area !== 'bloods' || !s.at) continue;
+    if (s.at < addDays(today, -BLOODS_STALE_DAYS)) { s.stale = true; ignored.push({ key: s.key, why: `${s.label} is from ${s.at}: over 6 months old, shown but not used to change the plan` }); }
+    else if (s.retestDue) ignored.push({ key: s.key, why: `${s.label} from ${s.at} is due a retest: shown but not used to change the plan until a new result is in` });
+  }
+  // Medicines that change heart rate: heart-rate and HRV rules are switched off for this person.
+  const hrMeds = !!(health.betaBlockers || health.bpMeds);
+  if (hrMeds) for (const k of ['hrv', 'rhr']) if (out[k]) { delete out[k]; ignored.push({ key: k, why: 'not used: you take medicine that changes heart rate' }); }
+  // Sources switched off in Settings → What the brain uses.
+  // Support for low mood is never switched off [J] (domaintrain, 2026-12-10): turning check-ins off as a brain source stops
+  // them changing the plan, not the "talk to someone" card after two low weeks.
+  for (const key of Object.keys(out)) { if (key === 'moodLow14') continue; const src = sourceOf(key) || (key === 'sleep' && out.sleep.source !== 'your check-in' ? 'health' : null); if (src && prefs.off?.[src]) delete out[key]; }
+  for (const [src, v] of Object.entries(prefs.off || {})) if (v) ignored.push({ source: src, why: `${SOURCES[src]?.label || src}: switched off by you` });
+  const ctx = {
+    female: p.sex === 'female', minor: p.ageBand === 'under18' || (+p.age > 0 && +p.age < 18), goal: p.goal || null,
+    cycleOn: !!C && !prefs.off?.cycle, natural: C?.status === 'natural' && !prefs.off?.cycle, pregnant: C?.status === 'pregnant' || p.pregnant === true || !!health.pregnant || (p.healthFlags || []).some(f => /pregnan/i.test(f)),
+    weightGoal: /lose|recomp|gain|weight/i.test(p.goal || ''), hrMeds, meds: Object.keys(MEDS).filter(k => health[k]),
+    ramadanSuggest: rd && !fasting && !prefs.ramadanNo ? rd : null,
+    // Shift work [J]: said so in the profile, or a wake time that varies by 3+ hours (SD) over 14 nights, which is a
+    // rota rather than a habit (domaintrain, 2026-12-10). Turns off clock-time caffeine and fixed-wake advice.
+    shift: p.shiftWork === true || (out.wakeSpread?.value ?? 0) >= SHIFT_SPREAD_MIN,
+  };
+  if (ctx.pregnant) out.pregnant = { key: 'pregnant', area: 'safety', label: 'Pregnancy', value: true, at: today, source: 'your profile', say: 'pregnancy mode is on', private: true };
+  return { day: today, signals: out, ctx, ignored };
+}

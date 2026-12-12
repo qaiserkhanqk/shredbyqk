@@ -4,7 +4,7 @@ import { CRISIS_FULL } from './safety.js';
 import { mindPlan, syncChannel, showDue, askPermission } from './localnotify.js';
 import { notifyLevel } from './signals.js';
 import { PATTERNS } from './sukoon.js';
-import { GOALS, GOAL, EVIDENCE, RECITERS, SURAH, silentWav, playlist, passageLabel, quranComUrl, breathAt, breathsPerMin, needsSupport, summarize, SukoonTones } from './sukoon.js';
+import { GOALS, GOAL, EVIDENCE, RECITERS, SURAH, silentWav, playlist, passageLabel, quranComUrl, breathAt, breathsPerMin, needsSupport, summarize, fourWeeks, SukoonTones, toneSpec } from './sukoon.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -42,6 +42,8 @@ export function initCalm(c) {
     if (!document.hidden && run && run.step !== 'listen') try { run.lock = await navigator.wakeLock?.request('screen'); } catch {}
   });
   $('#calmSupportLink').onclick = () => showSupport();
+  // The same sheet from the top of Peace and Mind (the sheet sits outside both screens).
+  document.addEventListener('click', e => { if (e.target.closest('[data-support]')) showSupport(); });
   $('#calmSheet').onclick = e => { if (e.target.id === 'calmSheet' || e.target.closest('[data-sheetback]')) closeSheet(); };
   $('#calmEnd').onclick = () => finish(true);
   $('#calmSkip').onclick = () => run && next();
@@ -88,7 +90,7 @@ export function renderCalm() {
     <p class="muted small" style="margin:0">${p.minutes} min ${p.breath === 'sigh' ? 'cyclic sighing' : 'slow breathing'} · ${p.quran ? 'recitation' : 'no recitation'} · dua${p.hr ? ' · heart rate before and after' : ''}</p>`;
   $('#calmSettings').innerHTML = `
     <label class="field">Breathing style<select id="cBreath">${Object.entries(PATTERNS).map(([k, v]) => `<option value="${k}" ${(p.breath || 'slow') === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
-    <label class="check"><input type="checkbox" id="cHr" ${p.hr ? 'checked' : ''}> Measure my heart rate before and after (15 s each, fingertip on the camera)</label>
+    <label class="check"><input type="checkbox" id="cHr" ${p.hr ? 'checked' : ''}> Measure my heart rate before and after (30 s each, fingertip on the camera)</label>
     <label class="check"><input type="checkbox" id="cCue" ${p.cue !== false ? 'checked' : ''}> Breath sound and vibration, so you can close your eyes</label>
     <label class="field">Background tone<select id="cTones">
       <option value="before" ${p.tones === 'before' ? 'selected' : ''}>On while breathing (plain tone, no music or instruments)</option>
@@ -96,7 +98,9 @@ export function renderCalm() {
     <label class="field">Tone type<select id="cMode">
       <option value="binaural" ${p.mode === 'binaural' ? 'selected' : ''}>Binaural (headphones)</option>
       <option value="isochronic" ${p.mode === 'isochronic' ? 'selected' : ''}>Pulsing (phone speaker)</option></select></label>
-    ${p.tones === 'off' ? '' : `<p class="ev ${g.evidence}"><b>${g.band} ${g.beat} Hz on a ${g.carrier} Hz tone. Evidence: ${g.evidence}.</b> ${esc(EVIDENCE[g.evidence])}</p>`}
+    ${p.tones === 'off' ? '' : `<p class="ev ${g.evidence}"><b>${g.band} ${g.beat} Hz on a ${g.carrier} Hz tone. Evidence: ${g.evidence}.</b> ${esc(EVIDENCE[g.evidence])}</p>
+    <p class="small" id="cToneSpec" style="margin:0">${esc(toneSpec(g, p.mode).text)} Each goal has its own pitch so you can tell them apart. The pitch is not chosen to treat or ease anything. Don’t use while driving or when you need to stay alert. Keep the volume low.</p>
+    <button type="button" class="ghost sm" id="cHear">Play a 6-second sample</button>`}
     <label class="field">Breathing<select id="cMin">${[[2, '2 minutes (quick, less effect)'], [3, '3 minutes'], [5, '5 minutes (recommended)'], [10, '10 minutes']].map(([m, l]) => `<option value="${m}" ${p.minutes === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="field">Reciter<select id="cRec">${RECITERS.map(r => `<option value="${r.id}" ${p.reciter === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
     <label class="check"><input type="checkbox" id="cQuran" ${p.quran ? 'checked' : ''}> Play the recitation (needs internet)</label>
@@ -104,13 +108,14 @@ export function renderCalm() {
     ${ctx.S.calmRemind?.on ? `<label class="field">Reminder time<input id="cRemindTime" type="time" value="${esc(ctx.S.calmRemind.time || '')}"></label>` : ''}`;
   const bind = (id, k, f = v => v) => $(id).onchange = e => { p[k] = f(e.target.type === 'checkbox' ? e.target.checked : e.target.value); ctx.persist(); renderCalm(); };
   bind('#cBreath', 'breath'); bind('#cHr', 'hr'); bind('#cCue', 'cue'); bind('#cTones', 'tones'); bind('#cMode', 'mode'); bind('#cMin', 'minutes', Number); bind('#cRec', 'reciter'); bind('#cQuran', 'quran');
+  $('#cHear') && ($('#cHear').onclick = () => { const t = toneSpec(g, p.mode); tones.start({ beat: t.beat, carrier: t.carrier, mode: t.mode, volume: 0.6, seconds: 6 }); });
   $('#cRemind').onchange = e => setMindReminder(e.target.checked).then(renderCalm);
   $('#cRemindTime') && ($('#cRemindTime').onchange = e => e.target.value && setMindReminder(true, e.target.value));
   renderHistory();
 }
 
 function renderHistory() {
-  const list = ctx.S.calm, sum = summarize(list);
+  const list = ctx.S.calm, sum = summarize(list), fw = fourWeeks(list);
   $('#calmHistory').hidden = !list.length;
   if (!list.length) return;
   $('#calmTrend').innerHTML = sum.avgDrop === null ? '' : `
@@ -118,7 +123,8 @@ function renderHistory() {
     <span>Average tension drop (last 7)</span><span class="num">${sum.avgDrop > 0 ? '−' : ''}${Math.abs(sum.avgDrop)} / 10</span>
     <span>Sessions that helped</span><span class="num">${sum.helpedPct}%</span>
     ${sum.hrDrop != null ? `<span>Average heart-rate change</span><span class="num">${sum.hrDrop > 0 ? '−' : '+'}${Math.abs(sum.hrDrop)} bpm</span>` : ''}
-    ${sum.bestGoal ? `<span>Works best for you</span><span>${esc(GOAL[sum.bestGoal].name)}</span>` : ''}</div>`;
+    ${sum.bestGoal ? `<span>Works best for you</span><span>${esc(GOAL[sum.bestGoal].name)}</span>` : ''}</div>
+    ${fw ? `<p class="small" id="calmFourWeeks" style="margin:8px 0 0"><b>Last 4 weeks.</b> Average tension before a session, week by week: ${fw.map(w => w.before ?? '–').join(' → ')} <span class="muted">(${fw.reduce((a, w) => a + w.n, 0)} sessions). A pattern in your own ratings, not a measurement.</span></p>` : ''}`;
   $('#calmList').innerHTML = list.slice(-6).reverse().map(s => `<div class="row"><span>${esc(GOAL[s.goal]?.name || s.goal)} · ${new Date(s.at).toLocaleDateString()}</span><span class="num">${s.before ?? '–'} → ${s.after ?? '–'}${s.hr?.after ? ` · ${s.hr.before}→${s.hr.after} bpm` : ''}</span></div>`).join('');
 }
 
@@ -191,7 +197,7 @@ function breathe() {
   const { g, p } = run;
   const cue = p.cue !== false, still = reducedMotion();
   setStep('breathe', `${g.name} · step 1 of 3`, cue ? 'Breathe with the sound, eyes closed if you like' : 'Breathe with the circle');
-  if (p.tones !== 'off') run.tonesOn = tones.start({ beat: g.beat, carrier: g.carrier, mode: g.pulse ? 'isochronic' : p.mode, volume: 0.6 }); // g.pulse: too fast to hear as a binaural beat
+  if (p.tones !== 'off') { const t = toneSpec(g, p.mode); run.tonesOn = tones.start({ beat: t.beat, carrier: t.carrier, mode: t.mode, volume: 0.6 }); } // g.pulse: too fast to hear as a binaural beat (toneSpec)
   const total = p.minutes * 60, start = performance.now(), pat = PATTERNS[p.breath] || PATTERNS.slow, sigh = pat === PATTERNS.sigh;
   const WORD = { in: sigh ? 'Breathe in through your nose' : 'Breathe in', top: 'Top up: one more short breath in', out: sigh ? 'Long, slow breath out' : 'Breathe out' };
   let phase = null;
@@ -293,7 +299,7 @@ function finish(early) {
   $('#calmLive').hidden = true;
   if (r.hr0) {
     openSheet(`<div><span class="eyebrow">Before: ${r.hr0} bpm</span><h2 class="display h2" id="calmSheetTitle" style="margin-top:6px;font-size:1.3rem">Measure your heart rate again</h2></div>
-      <p class="muted small" style="margin:0">Same as before: fingertip over the back camera, 15 seconds.</p>
+      <p class="muted small" style="margin:0">Same as before: fingertip over the flash and the lens beside it, 30 seconds.</p>
       <button class="cta" type="button" id="cHrAfter">Measure</button><button class="linkbtn" type="button" id="cHrSkip">Skip</button>`);
     $('#cHrAfter').onclick = async () => { closeSheet(); const m = await measureCamera({ mode: 'hr', title: 'Heart rate after' }); rateAfter(r, early, m?.bpm ?? null); };
     $('#cHrSkip').onclick = () => rateAfter(r, early, null);

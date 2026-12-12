@@ -20,6 +20,7 @@ export const QUALITIES = {
   upper: { name: 'Upper-body strength', short: 'Upper body', why: 'Pushing, pulling and holding off opponents.' },
   grip: { name: 'Grip strength', short: 'Grip', why: 'Holding on: the bat, the stick, the racket, the opponent.' },
   trunk: { name: 'Trunk strength', short: 'Trunk', why: 'Transfers force from legs to arms and helps you control rotation.' },
+  maxforce: { name: 'Maximal force', short: 'Max force', why: 'The most force you can produce, measured on a force plate. Recorded, not scored yet: the app has no reference ranges for it.' },
   groin: { name: 'Groin (adductor) strength', short: 'Groin', why: 'A common training target in sports with kicking, side-to-side pushes and deep lunges.' },
 };
 
@@ -47,7 +48,20 @@ export const TESTS = {
     how: ['Forearm under the shoulder, body straight, hips lifted.', 'Time each side. Enter the shorter of the two.'] },
   copenhagen: { name: 'Copenhagen plank (weaker side)', quality: 'groin', kind: 'manual', unit: 's', higher: true, bands: { m: [10, 20, 30, 45], f: [8, 15, 25, 40] },
     how: ['Side plank with your top foot (or knee, if that\'s too hard) on a bench, bottom leg off the floor.', 'Time each side. Enter the shorter of the two, and note if you used the knee.'] },
+  // Lab equipment only (js/combine/plates.js): imported or typed in, never filmed. Not in any sport's test list, so they
+  // join the profile only when a result exists. bands.f missing = no reference ranges for women yet: shown, not scored.
+  // nordicF male bands are provisional strength reference points (newtons, weaker leg), rounded from published NordBord
+  // testing of elite male football and Australian-football squads. They describe strength only. They are NOT injury-risk
+  // thresholds: pre-season NordBord strength does not usefully predict hamstring injury (Opar et al. 2021, Sports Med
+  // meta-analysis). Never present them as risk. To replace with published percentiles once a physio signs them off.
+  nordicF: { name: 'NordBord hamstring force (weaker leg)', quality: 'hamstring', kind: 'lab', unit: 'N', higher: true, bands: { m: [250, 300, 350, 400] },
+    how: ['Tested on a NordBord by your club or testing centre.', 'Import the export file or type in the left and right peak force.'] },
+  groinF: { name: 'ForceFrame groin squeeze (weaker side)', quality: 'groin', kind: 'lab', unit: 'N', higher: true, bands: null,
+    how: ['Tested on a ForceFrame by your club or testing centre.', 'Recorded and tracked over time. Not scored: no reference ranges in the app yet.'] },
+  imtp: { name: 'Mid-thigh pull peak force', quality: 'maxforce', kind: 'lab', unit: 'N', higher: true, bands: null,
+    how: ['Tested on force plates by your club or testing centre.', 'Recorded and tracked over time. Not scored: no reference ranges in the app yet.'] },
 };
+export const LAB_ONLY = ['nordicF', 'groinF', 'imtp'];
 
 const T = 'cmj hops fly10 s505 nordic slHop yoyo';
 export const SPORT_TESTS = {
@@ -77,7 +91,8 @@ export const SELF_A = [['Slower than most', 25], ['About average', 50], ['Faster
 /** Which self-rating questions this position gets (the qualities it needs that the quick tests can't measure). */
 export const selfQsFor = (sport, role) => Object.keys(SELF_Q).filter(q => (weightsFor(sport, role)[q] || 0) >= 2);
 /** quick unless they chose the full combine (or already did tests outside the quick ones). */
-export const modeOf = c => c.mode || (Object.keys(c.results || {}).some(id => c.results[id] != null && !quickTestsFor(c.sport, c.role).includes(id)) ? 'full' : 'quick');
+// Lab results (js/combine/plates.js) never switch the mode: they join the profile as extras instead.
+export const modeOf = c => c.mode || (Object.keys(c.results || {}).some(id => c.results[id] != null && c.results[id].source !== 'lab' && !LAB_ONLY.includes(id) && !quickTestsFor(c.sport, c.role).includes(id)) ? 'full' : 'quick');
 
 // Position weights, keyed sport:role (role ids from athletes.js). 3 = key quality, 0/absent = not weighted.
 const w = s => Object.fromEntries(s.split(' ').map(p => { const [k, v] = p.split(':'); return [k, +v]; }));
@@ -139,6 +154,8 @@ export const LIMITER_WORK = {
   grip: { cat: 'protect', ex: ['deadHang', 'towelPullUp'] },
   trunk: { cat: 'trunk', ex: ['sidePlank', 'pallof'] },
   groin: { cat: 'protect', ex: ['copenhagen', 'lateralLunge'] },
+  // Recorded from force plates, not scored yet, so it is never picked as a limiter; heavy pulls and squats if it ever is.
+  maxforce: { cat: 'strength', ex: ['trapBarDeadlift', 'squat'] },
 };
 
 /** Raw value from a stored result. slHop stores { L, R }. */
@@ -151,7 +168,7 @@ export function valueOf(testId, res) {
 /** Score 0–100 against the guide bands: developing=25, solid=50, strong=75, elite=100. */
 export function scoreTest(testId, value, sex = 'm') {
   const t = TESTS[testId]; if (!t || value == null) return null;
-  const b = t.bands[sex === 'f' ? 'f' : 'm'];
+  const b = t.bands?.[sex === 'f' ? 'f' : 'm']; if (!b) return null;
   const better = (x, y) => (t.higher ? x >= y : x <= y);
   if (better(value, b[3])) return 100;
   if (!better(value, b[0])) return Math.max(0, Math.round(25 - Math.abs(value - b[0]) / (Math.abs(b[1] - b[0]) || 1) * 25));
@@ -168,7 +185,11 @@ export const bandName = s => s == null ? '–' : s >= 90 ? 'Elite' : s >= 70 ? '
  * @param c { sport, role, sex: 'm'|'f', age, results: { testId: {value} | {L,R} } }
  */
 export function profile(c) {
-  const mode = modeOf(c), tests = mode === 'full' ? testsFor(c.sport) : quickTestsFor(c.sport, c.role), weights = weightsFor(c.sport, c.role);
+  const mode = modeOf(c), base = mode === 'full' ? testsFor(c.sport) : quickTestsFor(c.sport, c.role), weights = weightsFor(c.sport, c.role);
+  // Lab results outside this list (lab-only tests, or a lab hop test for a sport without one) join as extras,
+  // counted apart from the tests done.
+  const extra = Object.keys(c.results || {}).filter(id => TESTS[id] && !base.includes(id) && (LAB_ONLY.includes(id) || c.results[id]?.source === 'lab') && valueOf(id, c.results[id]) != null);
+  const tests = [...base, ...extra];
   const youth = c.age > 0 && c.age < 16;
   const qualities = tests.map(id => {
     const t = TESTS[id], value = valueOf(id, c.results?.[id]);
@@ -183,7 +204,7 @@ export function profile(c) {
   const asym = qualities.find(q => q.test === 'slHop' && q.value != null && q.value > 15);
   if (asym && !youth) { const i = ranked.findIndex(q => q.test === 'slHop'); if (i > 0) ranked.unshift(...ranked.splice(i, 1)); }
   return {
-    mode, tests, qualities, youth, done: qualities.filter(q => q.value != null && !q.self).length, total: tests.length, selfQs: mode === 'quick' ? selfQsFor(c.sport, c.role) : [],
+    mode, tests, qualities, youth, done: qualities.filter(q => q.value != null && !q.self && base.includes(q.test)).length, total: base.length, labDone: extra.length, selfQs: mode === 'quick' ? selfQsFor(c.sport, c.role) : [],
     limiter: ranked[0]?.gap > 0 ? ranked[0] : null,
     next: ranked.slice(1, 3).filter(q => q.gap > 0),
     strengths: qualities.filter(q => q.score >= 70).sort((a, b) => b.score - a.score).slice(0, 2),

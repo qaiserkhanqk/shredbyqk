@@ -35,18 +35,76 @@ export function hrvReading(rawRR, { minBeats = 40, maxArtefacts = 0.1 } = {}) {
 
 /* ---------- Phone camera (fingertip photoplethysmography) ---------- */
 // The fingertip covers the camera and flash; each heartbeat briefly darkens the image.
-// Red clearly dominant. Loose enough for a strong flash, where green and blue also brighten.
-// Without a flash (iPhone browsers can't switch it on) room light through a fingertip is dim, so the brightness bar is low.
-export function fingerOn({ r, g, b }) { return r > 20 && r > 1.3 * g && r > 1.3 * b; }
-
-// What to fix when no fingertip is seen, judged from the picture's average colour. torch: the flash is on.
-// "Too bright" is the burnt-out picture QK's iPhone gave when exposure had been frozen before the finger arrived.
-export function noFingerTip({ r, g, b }, torch) {
-  const cover = torch ? 'the lens and the flash next to it' : 'the whole lens';
-  if (r < 20) return torch ? `Too dark: the flash isn't reaching your fingertip. Cover ${cover} with one fingertip.` : 'Too dark. Face a bright lamp or window so light shines through your fingertip.';
-  if (r > 230 && g > 0.77 * r) return `Too bright to see your pulse. Keep ${cover} covered, press gently and hold still while the camera adjusts.`;
-  return `No fingertip found. Cover ${cover} with the pad of one finger.`;
+// Red clearly dominant. Without a flash (iPhone browsers can't switch it on) room light through a fingertip is dim.
+// torch: the flash is on. wasOn: a fingertip was seen on the last frame, so small changes (pressure, breathing) don't
+// drop it.
+// iPhone 12 (QK, 2026-12-09, "doesn't register my finger at all"): with the flash on, red sits at or near 255 and the
+// camera's automatic exposure and white balance pull green and blue up as they chase a "normal" picture, e.g. red 255,
+// green 212, blue 188. The old rule wanted red at least 1.3 times green, so that frame was never a fingertip; and
+// because exposure is only frozen once a fingertip is seen, the camera never settled and no reading ever started.
+// A fingertip lit by the flash still has red highest, then green, then blue, well apart; a burnt-out picture
+// (light getting round the finger) has all three near 255.
+export function fingerOn({ r, g, b }, { torch = false, wasOn = false } = {}) {
+  if (!(r > (wasOn ? 15 : 20))) return false;
+  const k = wasOn ? 1.15 : 1.3;
+  if (r > k * g && r > k * b) return true;
+  return (torch || wasOn) && r >= 200 && g <= (wasOn ? 0.95 : 0.92) * r && b <= 0.85 * r && r - b >= 40;
 }
+
+// How well the fingertip sits over the right lens, 0–1, for the live "find the spot" bar (QK's iPhone 12 Pro Max,
+// 2026-12-10: three lenses, didn't know which one; the phone's log showed red 41 of 255, i.e. the finger was on a lens
+// away from the flash). Only one lens is used. Over it, with the flash under the same fingertip, the picture is bright
+// and clearly red; over another lens it is dim red; with light getting round the finger it is pale or white.
+export function placementScore({ r, g, b }, { torch = false } = {}) {
+  if (!(r > 15)) return 0;
+  const clamp = x => Math.max(0, Math.min(1, x));
+  const redness = clamp((r / Math.max(1, g) - 1.05) / 0.35) * clamp((r - b) / 60);
+  const lit = torch ? (r < 150 ? clamp((r - 15) / 135) : r <= 248 ? 1 : 0.75) : clamp((r - 15) / 80);
+  return Math.round(redness * lit * 100) / 100;
+}
+
+// Where the fingertip goes, said the same way everywhere (index.html #mGuide, js/vitals.js): only one lens is used,
+// the main one, and it sits beside the flash on every iPhone.
+export const FINGER_SPOT = 'the flash and the lens beside it';
+export const fingerSpot = torch => torch ? FINGER_SPOT : 'the whole lens of the back camera';
+
+// The lit fingertip is burnt out: red pinned at the top of the scale for most of the last second, so the small
+// darkening of each heartbeat can't show in it. js/vitals.js then dims the torch a little (native app only).
+// Likely, not proven, cause of failed readings on QK's iPhone: needs trying on the phone.
+export function torchSaturated(frames, { minSecs = 1 } = {}) {
+  if (frames.length < 10 || frames.at(-1).t - frames[0].t < minSecs) return false;
+  return frames.filter(f => f.r >= 250).length / frames.length >= 0.9;
+}
+
+// What one frame shows when it isn't a fingertip.
+function frameKind({ r, g, b }) {
+  if (r < 20) return 'dark';
+  if ((r > 230 && g > 0.77 * r) || Math.min(r, g, b) > 200) return 'bright';
+  return 'ambient';
+}
+
+// Is a fingertip on the camera over the last second or so of frames, and if not, why not and what to do.
+// why: 'finger' | 'dark' | 'bright' | 'moving' | 'ambient' (camera uncovered).
+export function fingerCheck(frames, torch) {
+  const cover = fingerSpot(torch);
+  if (!frames.length) return { on: false, why: 'ambient', text: `Looking for your fingertip. Cover ${cover}.` };
+  let was = false; const on = frames.map(f => (was = fingerOn(f, { torch, wasOn: was })));
+  const share = on.filter(Boolean).length / frames.length;
+  if (share >= 0.9) return { on: true, why: 'finger', text: 'Finger detected. Keep it there and stay still.' };
+  const br = frames.map(f => f.r + f.g + f.b), m = mean(br), cv = sd(br) / Math.max(30, m);
+  if ((share > 0.1 && share < 0.9) || cv > 0.15)
+    return { on: false, why: 'moving', text: `Your finger is moving. Rest your hand and the phone on a table, lay your fingertip lightly over ${cover} and keep still.` };
+  const mid = { r: median(frames.map(f => f.r)), g: median(frames.map(f => f.g)), b: median(frames.map(f => f.b)) }, why = frameKind(mid);
+  const text = {
+    dark: torch ? 'Too dark: your finger is on a lens the app doesn\'t use, or isn\'t over the flash. Slide it slowly across the lenses until the bar fills and your fingertip glows red.'
+      : 'Too dark. Face a bright lamp or window so light shines through your fingertip.',
+    bright: `Too bright: light is getting round your fingertip. Cover ${cover} completely, rest your finger lightly (don't press hard) and hold still.`,
+    ambient: `No fingertip found. Cover ${cover} with the pad of one finger.`,
+  }[why];
+  return { on: false, why, text };
+}
+// One frame only (kept for older callers): the same words as fingerCheck.
+export const noFingerTip = (rgb, torch) => fingerCheck([rgb], torch).text;
 
 function movAvg(x, w) {
   const out = new Float64Array(x.length), h = w >> 1; let s = 0, lo = 0, hi = -1;
@@ -101,7 +159,7 @@ export function ppgHeartRate(samples, { fs = frameRate(samples), minBeats = 8 } 
   const trend = movAvg(x, Math.round(fs * 1.5)), detr = x.map((v, i) => trend[i] - v); // remove drift; invert so beats are peaks
   const y = movAvg(detr, Math.max(3, Math.round(fs / 6))), s = sd([...y]); // ~170 ms smoothing at any frame rate
   // A flat signal (e.g. red maxed out by the flash) has no pulse in it; without this every sample would count as a beat.
-  if (!(s > 1e-3)) return { ok: false, reason: 'No clear pulse. Cover the camera and flash completely, and press gently.' };
+  if (!(s > 1e-3)) return { ok: false, reason: `No clear pulse. Cover ${FINGER_SPOT} completely, and press gently.` };
   const gap = Math.round(fs * 60 / 200), peaks = [];  // no two beats closer than 200 bpm
   for (let i = gap; i < n - gap; i++) {
     if (y[i] < 0.3 * s) continue;
@@ -112,7 +170,7 @@ export function ppgHeartRate(samples, { fs = frameRate(samples), minBeats = 8 } 
   const at = refineBeats(detr, peaks, fs);
   const ibi = at.slice(1).map((p, i) => (p - at[i]) * 1000 / fs);
   const c = cleanRR(ibi);
-  if (c.rr.length < minBeats) return { ok: false, reason: 'No clear pulse. Cover the camera and flash completely, and press gently.' };
+  if (c.rr.length < minBeats) return { ok: false, reason: `No clear pulse. Cover ${FINGER_SPOT} completely, and press gently.` };
   const quality = 1 - c.pctRemoved;
   if (quality < 0.75) return { ok: false, reason: 'The signal was too noisy. Keep your hand still and try again.' };
   return { ok: true, bpm: Math.round(60000 / median(c.rr)), beats: c.rr.length, quality: Math.round(quality * 100) / 100, rr: c.rr };
@@ -125,16 +183,20 @@ export function ppgHeartRate(samples, { fs = frameRate(samples), minBeats = 8 } 
 // tests; 9.8 ms at 60 fps). The rate is MEASURED from the samples, not taken from what the camera claimed. Below it,
 // heart rate is still given (it averages many beats, so frame timing cancels out) and HRV is refused with a reason.
 export const HRV_MIN_FPS = 55; // a 60 fps camera that drops the odd frame still counts
+// HRV only from a full minute of good signal (one second of slack for frame timing). Anything less, or a signal
+// that isn't steady enough, gives heart rate only, and says why (QK, 2026-12-09).
+export const HRV_MIN_SECS = 60;
 export const measuredRate = samples => (samples.length < 2 ? 0 : (samples.length - 1) / (samples.at(-1).t - samples[0].t));
 export function ppgHrv(samples, opts = {}) {
   const r = ppgHeartRate(samples, opts);
   if (!r.ok) return r;
-  const fps = measuredRate(samples);
-  if (fps < HRV_MIN_FPS && !opts.allowLowFps) return { ok: false, lowFps: true, bpm: r.bpm, fps: Math.round(fps),
-    reason: `Heart rate ${r.bpm} bpm. HRV needs the camera at 60 frames a second, and it ran at ${Math.round(fps)} here, which would make HRV read too high. Heart rate is fine at this speed.` };
+  const hrOnly = (why, extra = {}) => ({ ok: false, hrOnly: true, bpm: r.bpm, beats: r.beats, quality: r.quality, ...extra,
+    reason: `Heart rate about ${r.bpm} bpm (an estimate). HRV not shown: ${why}` });
+  const fps = measuredRate(samples), secs = samples.at(-1).t - samples[0].t;
+  if (fps < HRV_MIN_FPS && !opts.allowLowFps) return hrOnly(`it needs the camera at 60 frames a second, and it ran at ${Math.round(fps)} here, which would make HRV read too high. Heart rate is fine at this speed.`, { lowFps: true, fps: Math.round(fps) });
+  if (secs + 1 < HRV_MIN_SECS) return hrOnly(`HRV needs a full minute of steady signal, and this reading had ${Math.round(secs)} seconds.`, { secs: Math.round(secs) });
   const h = hrvReading(r.rr, { minBeats: 40, maxArtefacts: 0.1 });
-  if (!h.ok) return h;
-  if (r.quality < 0.9) return { ok: false, reason: 'The signal wasn\'t steady enough for HRV. Rest your hand on a table and try again.' };
+  if (!h.ok || r.quality < 0.9) return hrOnly('the signal wasn\'t steady enough for the whole minute. Rest your hand on a table and try again.');
   return { ...h, bpm: r.bpm };
 }
 
@@ -196,7 +258,11 @@ export function ppgBest(samples, fn = ppgHeartRate) {
   const run = ch => ({ ch, res: fn(samples.map(s => ({ t: s.t, v: s[ch] }))) });
   const cands = ['r', 'g'].filter(ch => samples.every(s => Number.isFinite(s[ch]))).map(run);
   const ok = cands.filter(c => c.res.ok);
-  if (!ok.length) return cands[0]?.res || { ok: false, reason: 'No clear pulse.' };
+  if (!ok.length) {
+    // HRV refused on both channels: still give the heart rate from the cleaner one.
+    const hr = cands.filter(c => c.res.hrOnly).sort((a, b) => (b.res.quality ?? 0) - (a.res.quality ?? 0))[0];
+    return hr ? { ...hr.res, channel: hr.ch } : cands[0]?.res || { ok: false, reason: 'No clear pulse.' };
+  }
   const score = c => (c.res.quality ?? 1) * 100 + (c.res.beats ?? 0) / 10 - (c.res.artefacts ?? 0);
   const best = ok.sort((a, b) => score(b) - score(a))[0];
   return { ...best.res, channel: best.ch };
@@ -204,20 +270,21 @@ export function ppgBest(samples, fn = ppgHeartRate) {
 
 /* ---------- Live signal quality ---------- */
 // Judges the last few seconds while the person holds still, so they can fix problems before the reading ends.
+// score (0–1) fills the signal-quality bar on the screen.
 export function signalQuality(samples, ch = 'r') {
-  if (samples.length < 2) return { level: 'finding', tip: 'Finding your pulse…' };
+  if (samples.length < 2) return { level: 'finding', score: 0.1, tip: 'Finding your pulse…' };
   const end = samples.at(-1).t, win = samples.filter(s => s.t > end - 5).map(s => ({ t: s.t, v: s[ch] }));
-  if (win.length < 30 || end - win[0].t < 4) return { level: 'finding', tip: 'Finding your pulse…' };
+  if (win.length < 30 || end - win[0].t < 4) return { level: 'finding', score: 0.1, tip: 'Finding your pulse…' };
   const vals = win.map(s => s.v), m = mean(vals);
   const jumps = vals.slice(1).map((v, i) => Math.abs(v - vals[i]));
   const swing = (Math.max(...vals) - Math.min(...vals)) / Math.max(1, m);
-  if (swing > 0.15 || Math.max(...jumps) > 0.06 * m) return { level: 'noisy', tip: 'Hold still: rest your hand on something.' };
+  if (swing > 0.15 || Math.max(...jumps) > 0.06 * m) return { level: 'noisy', score: 0.25, tip: 'Hold still: rest your hand on something.' };
   // Too faint first: with no real pulse, random noise alone produced a "good" verdict about 15% of the time
   // (found 2026-12-04). The final reading was never fooled; this was the live tip only.
-  if (swing < 0.004) return { level: 'weak', tip: 'Pulse too faint. Press a little lighter, or move closer to a light.' };
+  if (swing < 0.004) return { level: 'weak', score: 0.3, tip: 'Pulse too faint. Press a little lighter, or move closer to a light.' };
   const r = ppgHeartRate(win, { minBeats: 3 });
-  if (!r.ok) return { level: 'weak', tip: 'Pulse unclear. Keep your fingertip flat over the camera.' };
-  return { level: 'good', tip: 'Good signal. Keep still…', bpm: r.bpm };
+  if (!r.ok) return { level: 'weak', score: 0.45, tip: 'Pulse unclear. Keep your fingertip flat over the flash and the lens beside it.' };
+  return { level: 'good', score: Math.min(1, 0.6 + 1.6 * (r.quality - 0.75)), tip: 'Good signal. Keep still…', bpm: r.bpm };
 }
 
 /* ---------- 7-day average ---------- */

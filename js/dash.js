@@ -12,6 +12,13 @@ import { foodCard, foodDayRows, foodWeekSummary } from './foodsync.js';
 import { ifStopped } from './fitnessage.js';
 import { forSync as habitsForSync, dayKey as hDay } from './habits.js';
 import { sleepBaseline } from './signals.js';
+import { perfSummary } from './coachperf.js';
+import { reviewForSync } from './joints.js';
+import { dayKey as lDay } from './load.js';
+import { forSync as moodForSync } from './mood.js';
+import { forSync as correctivesForSync } from './weaklinks.js';
+import { forSync as bloodPlanForSync } from './bloodsplan.js';
+import { brainForSync } from './brain-today.js';
 
 const D = 864e5;
 export const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // Monday
@@ -80,7 +87,7 @@ export function needsYou(cards = [], { max = 6 } = {}) {
   const out = [];
   for (const c of cards) {
     const care = c.care || {};
-    if (care.pain?.length || care.rough7 >= 2) out.push({ id: c.id, name: c.name, rank: 0, why: [care.pain?.length ? `sore ${care.pain.join(', ')}` : '', care.rough7 >= 2 ? `${care.rough7} rough days this week` : ''].filter(Boolean).join(' · '), action: 'Check in' });
+    if (care.pain?.length || care.rough7 >= 2 || care.moodLow) out.push({ id: c.id, name: c.name, rank: 0, why: [care.moodLow ? `low mood ${care.moodLow} days in a row` : '', care.pain?.length ? `sore ${care.pain.join(', ')}` : '', care.rough7 >= 2 ? `${care.rough7} rough days this week` : ''].filter(Boolean).join(' · '), action: 'Check in' });
     else if (c.status === 'inactive') out.push({ id: c.id, name: c.name, rank: 1, why: c.daysAway == null ? 'has not started yet' : `quiet for ${c.daysAway} days`, action: 'Send a nudge' });
     else if (c.status === 'slipping') out.push({ id: c.id, name: c.name, rank: 2, why: `${c.daysTrained} of ${c.weeklyGoal} sessions this week`, action: 'Encourage' });
     else if (c.prs?.length) out.push({ id: c.id, name: c.name, rank: 3, why: `${c.prs.length} personal best${c.prs.length > 1 ? 's' : ''} this week`, action: 'Send a cheer' });
@@ -95,7 +102,7 @@ export function needsYou(cards = [], { max = 6 } = {}) {
 const PAIN_LABEL = { shoulder: 'shoulder', knee: 'knee', back: 'lower back', elbow: 'elbow', wrist: 'wrist', hip: 'hip' };
 export function careSummary(S, now = Date.now()) {
   const p = S?.profile || {}, wk = 7 * D;
-  const rough = new Set([...(S?.checkinLog || []).filter(c => ['rest', 'easy'].includes(c.level)), ...(S?.readiness || []).filter(c => /rough/.test(c.feel || ''))]
+  const rough = new Set([...(S?.checkinLog || []).filter(c => ['rest', 'easy'].includes(c.level)), ...(S?.readiness || []).filter(c => /rough/.test(c.feel || '') || ['rest', 'easy'].includes(c.level))]
     .filter(c => now - c.at < wk).map(c => dayKey(c.at))).size;
   const care = {
     pain: (p.pain || []).map(a => PAIN_LABEL[a] || a),
@@ -106,12 +113,14 @@ export function careSummary(S, now = Date.now()) {
   const fa = (S?.fitage || []).slice(-1)[0];
   if (fa) care.fitAge = { fa: fa.fitnessAge, age: fa.age, at: fa.at, ifStopped: fa.active ? ifStopped(fa) : null };
   if (S?.mindShare && now - S.mindShare.at < wk) care.mind = S.mindShare.answer;
+  // Mood check-in: only how many lowest-face days in a row (3+), never the faces, energy or note (js/mood.js).
+  const ml = moodForSync(S, now); if (ml) care.moodLow = ml.lowDays;
   const lastRep = Object.values(S?.reports || {}).sort((x, y) => (x.week < y.week ? -1 : 1)).pop();
   if (lastRep && now - Date.parse(lastRep.week) < 15 * D) care.week = { days: lastRep.days, planned: lastRep.planned, kg: lastRep.kg, prs: lastRep.prs };
-  return care.pain.length || care.rough7 || care.travel || care.ramadan || care.fitAge || care.mind || care.week ? care : null;
+  return care.pain.length || care.rough7 || care.travel || care.ramadan || care.fitAge || care.mind || care.moodLow || care.week ? care : null;
 }
 /** Short chips for the coach: "Sore: knee", "2 rough days", "Travelling", "Ramadan". */
-export const careChips = c => (c ? [...(c.pain?.length ? [`Sore: ${c.pain.join(', ')}`] : []), ...(c.rough7 ? [`${c.rough7} rough day${c.rough7 > 1 ? 's' : ''}`] : []), ...(c.travel ? ['Travelling'] : []), ...(c.ramadan ? ['Ramadan'] : []), ...(c.week ? [`Last week ${c.week.days}/${c.week.planned} days · ${c.week.kg >= 1000 ? (c.week.kg / 1000).toFixed(1) + ' t' : c.week.kg + ' kg'}${c.week.prs ? ` · ${c.week.prs} PR${c.week.prs > 1 ? 's' : ''}` : ''}`] : []), ...(c.mind ? [c.mind === 'struggling' ? 'Asked for support' : 'Feeling low'] : []), ...(c.fitAge ? [`Fitness Age ${c.fitAge.fa} (${c.fitAge.fa - c.fitAge.age > 0 ? '+' : ''}${c.fitAge.fa - c.fitAge.age})`] : [])] : []);
+export const careChips = c => (c ? [...(c.pain?.length ? [`Sore: ${c.pain.join(', ')}`] : []), ...(c.rough7 ? [`${c.rough7} rough day${c.rough7 > 1 ? 's' : ''}`] : []), ...(c.travel ? ['Travelling'] : []), ...(c.ramadan ? ['Ramadan'] : []), ...(c.week ? [`Last week ${c.week.days}/${c.week.planned} days · ${c.week.kg >= 1000 ? (c.week.kg / 1000).toFixed(1) + ' t' : c.week.kg + ' kg'}${c.week.prs ? ` · ${c.week.prs} PR${c.week.prs > 1 ? 's' : ''}` : ''}`] : []), ...(c.mind ? [c.mind === 'struggling' ? 'Asked for support' : 'Feeling low'] : []), ...(c.moodLow ? [`Low mood ${c.moodLow} days in a row`] : []), ...(c.fitAge ? [`Fitness Age ${c.fitAge.fa} (${c.fitAge.fa - c.fitAge.age > 0 ? '+' : ''}${c.fitAge.fa - c.fitAge.age})`] : [])] : []);
 
 /** Ready-made messages. {name} is the client's first name. */
 export const TEMPLATES = {
@@ -122,7 +131,7 @@ export const fill = (t, name) => t.replace(/\{name\}/g, (name || '').split(' ')[
 
 /** Sample clients for trying the dashboard before the server is connected. */
 export function demoData(now = Date.now()) {
-  const P = (id, name, goal, program, wg, extra = {}) => ({ id, name, goal, program: { id: program, block: 2 }, weekly_goal: wg, ...extra });
+  const P = (id, name, goal, program, wg, extra = {}) => ({ id, name, goal, program: { id: program, block: 2 }, weekly_goal: wg, age: 30 /* synthetic adults: AI rewording is 18+ only (js/aigate.js) */, ...extra });
   const profiles = [P('d1', 'Sara Ahmed', 'muscle', 'hypertrophyLab', 4), P('d2', 'Omar Khan', 'hyrox', 'raceReady', 4), P('d3', 'Lena Fischer', 'lose', 'shredCircuit', 3), P('d4', 'Bilal Raza', 'strength', 'platformPrep', 4), P('d5', 'Maya Chen', 'glutes', 'gluteLab', 3), P('d6', 'Jon Park', 'powerbuild', 'powerPump', 4)];
   const WHO = { d1: ['female', 'physical'], d2: ['male', 'performance'], d3: ['female', 'physical'], d4: ['male', 'rehab'], d5: ['female', 'mental'], d6: ['male', 'physical'] };
   for (const pr of profiles) if (WHO[pr.id]) [pr.sex, pr.area] = WHO[pr.id];
@@ -153,7 +162,30 @@ export function demoData(now = Date.now()) {
   profiles[0].habits = { list: [{ id: 'steps', kind: 'steps', target: 8000, since }, { id: 'bed', kind: 'bed', target: '23:00', since }], log: { ...hlog(['steps', 'bed'], [1, 2, 3, 5]), ...hlog(['steps'], [0, 4]) } };
   profiles[2].habits = { list: [{ id: 'water', kind: 'water', target: 2.5, since }, { id: 'protein', kind: 'protein', target: 130, since }], log: hlog(['water'], [2, 6]) };
   profiles[3].sleep = { avg7: 5.9, n7: 5, avg28: 7.1, n28: 22 }; // Bilal: short nights this week
+  // Readiness, load, jumps and Combine (js/coachperf.js), built by the same code the app syncs with, so every alert
+  // type shows in the demo: Bilal 3 low readiness days, Omar a load spike and a jump drop, Lena stopped checking in.
+  for (const [i, S] of Object.entries(demoPerfStates(now))) profiles[i].perf = perfSummary(S, now);
+  profiles[2].perf.weekly = { due: lDay(now - 4 * D) };
   return { profiles, sets, opens, checks: [], food };
+}
+
+/** Sample app states behind the demo clients' readiness, load, jumps and Combine numbers. */
+function demoPerfStates(now) {
+  // d days ago, about 7 am; never in the future (before 7 am, today's sample is a minute ago instead of later today).
+  const ago = (d, h = 7) => Math.min(now - d * D + (h - new Date(now).getHours()) * 36e5 - 60e3, now - d * D - 60e3);
+  const hooper = (d, h) => { const a = Math.floor(h / 4), r = h - a * 4; return { at: ago(d), sleepH: 7, sleepQ: a + (r > 0), fatigue: a + (r > 1), stress: a + (r > 2), soreness: a }; };
+  const checks = (from, to, fn) => { const out = []; for (let d = from; d >= to; d--) { const h = fn(d); if (h) out.push(hooper(d, h)); } return out; };
+  const usual = d => [8, 10, 9, 11, 8, 10, 12][d % 7];
+  const loads = (weeks, perDay) => { const out = []; for (let d = weeks * 7 - 1; d >= 0; d--) if (d % 7 !== 3 && d % 7 !== 6) out.push({ at: ago(d, 18), rpe: 6, minutes: Math.round(perDay(d)) }); return out; };
+  const jumps = cms => cms.map(([d, cm]) => ({ at: ago(d, 9), cm }));
+  return {
+    0: { readiness: checks(41, 0, usual), loads: loads(6, () => 60), jumps: jumps([[20, 31.2], [13, 31.8], [6, 32.0], [1, 32.4]]),
+      combine: { sport: 'football', role: 'cm', sex: 'f', age: 27, results: { cmj: { value: 32.4, at: ago(1) }, hops: { value: 1.7, at: ago(1) }, slHop: { L: 18, R: 19, at: ago(1) } } } },
+    1: { readiness: checks(30, 0, d => (d % 2 ? 9 : 10)), loads: loads(6, d => (d < 7 ? 130 : 55)), jumps: jumps([[22, 41.0], [15, 40.2], [8, 41.4], [0, 35.6]]),
+      combine: { sport: 'football', role: 'st', sex: 'm', age: 24, results: { cmj: { value: 35.6, at: ago(0) }, hops: { value: 2.1, at: ago(8) }, slHop: { L: 30, R: 26, at: ago(8) } } } },
+    2: { readiness: checks(19, 5, usual), loads: loads(4, () => 40) },
+    3: { readiness: checks(24, 0, d => (d < 3 ? [14, 13, 13][d] : usual(d))), loads: loads(6, () => 70) },
+  };
 }
 
 export const LOCAL_ID = 'this-phone';
@@ -174,6 +206,12 @@ export function localClient(S, now = Date.now()) {
   profile.habits = habitsForSync(S.habits, now);
   profile.sleep = sleepBaseline(S, now);
   profile.pain_flags = painForSync(S.jointFlags, PAIN_LIB, { now });
+  profile.perf = perfSummary(S, now);
+  profile.correctives = correctivesForSync(S.weakLinks);
+  profile.blood_plan = bloodPlanForSync(S);
+  profile.cycle_flag = null; // cycle information never goes to a coach (ChatGPT review 02A, 2026-12-12)
+  profile.brain = brainForSync(S);
+  profile.review_request = S.joints ? reviewForSync(S.joints) : null;
   return { profile, sets, opens, checks: (S.checkins || []).map(c => ({ ...c, client_id: LOCAL_ID })), food: foodDayRows(LOCAL_ID, S, now) };
 }
 
@@ -214,7 +252,7 @@ function audienceOfRest(clients, id, { days, top }) {
 }
 /** Ready-made, with {name}. Funny ones in Roman Urdu and English: QK's voice, not a robot's. */
 export const BROADCAST_TEMPLATES = [
-  { title: 'Dr. Doom aa gaya', body: 'Dr. Doom aa gaya lekin aap gym nahi aaye, {name}? Villain bhi time pe aata hai. Aaj ka session ready hai.' },
+  { title: 'Dr. Doom aa gaya', body: 'Dr. Doom aa gaya, lekin gym abhi tak aap ka intezar kar raha hai, {name}! Villain bhi time pe aata hai. Aaj ka session ready hai.' },
   { title: 'Movie night?', body: 'Movie dekhni hai? Pehle 20 minute ka session, phir popcorn guilt-free, {name}.' },
   { title: 'Biryani alert', body: 'Shaadi season hai, {name}. Biryani khaiye, lekin kal gym zaroor aaiye. Deal?' },
   { title: 'Monday motivation', body: 'Naya hafta, naya record, {name}. Your plan is set. Just press Start.' },

@@ -1,16 +1,26 @@
 // Body check: heart rate and HRV from a fingertip on the phone camera, and a 3-minute alertness test.
 // Everything stays on the phone. Maths lives in hr.js (unit tested); this file is the camera, timing and screens.
 import { col } from './theme.js';
-import { fingerOn, noFingerTip, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from './hr.js';
+import { fingerOn, fingerCheck, placementScore, FINGER_SPOT, fingerSpot, torchSaturated, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from './hr.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let ctx; // { S, persist, toast }
+/** The 1-minute HRV reading, started from elsewhere (Home's readiness card). Resolves when it is saved or cancelled. */
+export let morningHrv = async () => null;
 
+/** Home's readiness card offers the 1-minute HRV in the morning (before noon) until one is taken today. */
+export function hrvDueThisMorning(vitals = [], now = new Date()) {
+  if (now.getHours() < 4 || now.getHours() >= 12) return false;
+  const d = now.toDateString();
+  return !vitals.some(v => v.kind === 'hrv' && new Date(v.at).toDateString() === d);
+}
 export function initVitals(c) {
   ctx = c; ctx.S.vitals ||= [];
   $('#vHr').onclick = async () => { const r = await measureCamera({ mode: 'hr' }); if (r) { save({ kind: 'hr', bpm: r.bpm, source: r.source || 'camera' }); renderVitals(); } };
-  const hrvRun = mode => async () => { const r = await measureCamera({ mode }); if (r) { save({ kind: 'hrv', rmssd: r.rmssd, ln: r.ln, bpm: r.bpm, raw: r.raw, corrected: r.corrected || undefined, secs: r.secs || (mode === 'hrv2' ? 120 : 60) }); renderVitals(); } };
+  // When HRV couldn't be given (less than a minute of good signal), the heart rate from the same reading is kept.
+  const hrvRun = mode => async () => { const r = await measureCamera({ mode }); if (r?.hrOnly) { save({ kind: 'hr', bpm: r.bpm, source: 'camera' }); renderVitals(); } else if (r) { save({ kind: 'hrv', rmssd: r.rmssd, ln: r.ln, bpm: r.bpm, raw: r.raw, corrected: r.corrected || undefined, secs: r.secs || (mode === 'hrv2' ? 120 : 60) }); renderVitals(); } return r; };
+  morningHrv = hrvRun('hrv');
   $('#vHrv').onclick = hrvRun('hrv');
   $('#vHrv2').onclick = hrvRun('hrv2');
   // Checking the phone against a chest strap (SCIENCE.md §11): pairs of readings taken at the same moment.
@@ -47,12 +57,19 @@ export function renderVitals() {
 /* ---------- Camera measurement ---------- */
 // Fingertip over the back camera (and flash, where it can be switched on). Each heartbeat darkens the image slightly.
 // Returns the result, or null if cancelled or failed (the overlay explains why and offers a retry).
-// mode: 'hr' (15 s), 'hrv' (1 min) or 'hrv2' (2 min, most accurate HRV).
-const DURATION = { hr: 15, hrv: 60, hrv2: 120 };
+// mode: 'hr' (30 s), 'hrv' (1 min) or 'hrv2' (2 min, the steadiest HRV estimate).
+const DURATION = { hr: 30, hrv: 60, hrv2: 120 };
+// No fingertip after this long: say why (too dark, too bright, moving, or the camera uncovered).
+const ADVICE_AFTER = 10;
 // If the finger slips off after at least this many seconds of clean signal, the reading is worked out from what was
 // recorded instead of starting again (HRV still needs 40 clean beats, so a short stretch is refused as before).
-const KEEP_AFTER = { hr: 10, hrv: 45, hrv2: 60 };
+// For HRV mode a stretch shorter than a minute gives heart rate only (js/hr.js HRV_MIN_SECS).
+const KEEP_AFTER = { hr: 20, hrv: 45, hrv2: 60 };
 // In the native app (native/README.md) a plugin reads the camera directly: flash on iPhone too, and up to 240 fps.
+export const HRV_NATIVE_FPS = 120;
+// Torch level used if the lit fingertip burns out (red pinned at 255 for a second before measuring starts): slightly
+// below full power. Full power stays the default; this only applies when the frame is saturated.
+export const DIM_TORCH = 0.7;
 const nativeCam = () => globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.PulseCamera;
 
 export function measureCamera({ mode = 'hr', title } = {}) {
@@ -60,26 +77,37 @@ export function measureCamera({ mode = 'hr', title } = {}) {
   return new Promise(async resolve => {
     const ov = $('#measure'), wave = $('#mWave'), g = wave.getContext('2d');
     let stream = null, track = null, done = false, samples = [], fingerSince = null, lostSince = null, raf = 0, stopNative = null, nat = null, torch = false, waveRaf = 0, noSignal = 0;
-    $('#mTitle').textContent = title || (mode === 'hrv2' ? 'HRV · 2 minutes' : mode === 'hrv' ? 'HRV · 1 minute' : 'Heart rate · 15 seconds');
+    $('#mTitle').textContent = title || (mode === 'hrv2' ? 'HRV · 2 minutes' : mode === 'hrv' ? 'HRV · 1 minute' : 'Heart rate · 30 seconds');
     $('#mResult').hidden = true; $('#mLive').hidden = false; $('#mRetry').hidden = true; $('#mQuality').textContent = ''; $('#mQuality').className = 'm-quality';
-    $('#mTip').textContent = hrv
-      ? 'Sit still, rest your hand on a table and breathe normally. Best done each morning before coffee, in the same position.'
-      : 'Rest your hand and keep still.';
+    const howLong = mode === 'hrv2' ? 'about 2 minutes' : mode === 'hrv' ? 'about a minute' : 'about 30 seconds';
+    $('#mTip').textContent = `Rest your fingertip over ${FINGER_SPOT}, and keep still for ${howLong}.`
+      + (hrv ? ' Sit, rest your hand on a table and breathe normally. Best done each morning before coffee.' : ' Rest your hand on a table.');
+    // Live "finger detected" state and signal-quality bar, shown the whole time the camera is on.
+    const qbar = (score, level) => { const b = $('#mQBar'); if (!b) return; b.style.setProperty('--q', `${Math.round(Math.max(0, Math.min(1, score)) * 100)}%`); b.className = 'm-qbar ' + (level || ''); };
+    const fingerChip = on => { const c = $('#mFinger'); if (!c) return; c.textContent = on ? 'Finger detected' : 'No finger on the camera'; c.className = 'm-finger-chip' + (on ? ' on' : ''); };
+    qbar(0); fingerChip(false);
+    // Before measuring, the bar shows how well the fingertip sits over the lens the app uses (it fills as the finger
+    // reaches the right lens and the flash), so the right spot can be found by feel on any iPhone's lens layout.
+    const placeBar = v => { qbar(v, v >= 0.7 ? 'good' : 'finding'); const h = $('#mPlace'); if (h) h.textContent = v >= 0.7 ? 'Right spot. Hold still.' : v >= 0.3 ? 'Nearly there: move your fingertip a little towards the flash.' : 'Slide your fingertip slowly over the lenses and the flash until this bar fills.'; };
     setProg(0); ov.hidden = false;
     // The placement guide shows until the fingertip is found, and again if it comes off; the ring shows while measuring.
     const guide = on => { $('#mGuide').hidden = !on; $('#mRing').hidden = on; $('#mWave').hidden = on; };
-    const found = on => { const f = $('#mFound'); f.textContent = on ? 'Fingertip found. Keep it there and stay still.' : 'Looking for your fingertip…'; f.className = 'm-found' + (on ? ' good' : ''); };
+    const found = on => { const f = $('#mFound'); f.textContent = on ? 'Finger detected. Keep it there and stay still.' : 'Looking for your fingertip…'; f.className = 'm-found' + (on ? ' good' : ''); fingerChip(on); if (!on) qbar(0); };
     guide(true); found(false);
     // A short log of what the camera saw, kept on the phone so a failed reading can be looked at afterwards.
     const log = [], note = (pn, what, rgb) => { log.push({ s: Math.round((pn - firstAt) / 100) / 10, what, ...(rgb && { r: Math.round(rgb.r), g: Math.round(rgb.g), b: Math.round(rgb.b) }), locked }); if (log.length > 600) log.shift(); };
-    const keepLog = how => { try { localStorage.setItem('pulseLog', JSON.stringify({ at: new Date().toISOString(), mode, fps, torch, native: !!nat, how, log })); } catch {} };
+    const keepLog = how => { try {
+      // The last 5 attempts stay on the phone (one was not enough to see why readings kept failing).
+      const entry = { at: new Date().toISOString(), mode, fps, torch, native: !!nat, cam: natInfo, how, log };
+      let all = []; try { all = JSON.parse(localStorage.getItem('pulseLogs') || '[]'); } catch {}
+      localStorage.setItem('pulseLogs', JSON.stringify([...all, entry].slice(-5))); localStorage.setItem('pulseLog', JSON.stringify(entry));
+    } catch {} };
     const stopAll = () => { cancelAnimationFrame(raf); cancelAnimationFrame(waveRaf); clearTimeout(noSignal); stream?.getTracks().forEach(t => t.stop()); stopNative?.(); };
     const finish = r => {
       if (done) return; done = true; stopAll();
       keepLog(r === undefined ? 'cancelled' : r.ok ? 'ok' : r.reason);
       if (r === undefined) { ov.hidden = true; resolve(null); }
-      else if (r.ok) { r = showResult(mode, r); $('#mDone').onclick = () => { ov.hidden = true; saveValidation(mode, r); resolve(r); }; }
-      else if (r.lowFps) { $('#mStatus').textContent = r.reason; $('#mRetry').hidden = true; } // retrying won't speed the camera up
+      else if (r.ok || r.hrOnly) { r = showResult(mode, r); $('#mDone').onclick = () => { ov.hidden = true; saveValidation(mode, r); resolve(r); }; }
       else { $('#mStatus').textContent = r.reason; $('#mRetry').hidden = false; $('#mRetry').onclick = () => { ov.hidden = true; measureCamera({ mode, title }).then(resolve); }; }
     };
     const retryLater = msg => {
@@ -93,9 +121,11 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     // Hand over to tap-along: stop the camera without ending the measurement, then return the tap result instead.
     $('#mTap').onclick = () => { if (mode !== 'hr' || done) return; done = true; stopAll(); ov.hidden = true; tapPulse().then(resolve); };
     $('#mTap').textContent = mode === 'hr' ? 'Can\'t get a reading? Tap along with your pulse instead' : '';
-    $('#mStatus').textContent = 'Cover the back camera with your fingertip. Press gently.';
+    $('#mStatus').textContent = `Cover ${FINGER_SPOT} with your fingertip. Rest it lightly.`;
 
-    let frames = 0, firstAt = performance.now(), locked = false, lastQ = 0, lastSig = 0, lastLog = 0, fps = 0;
+    let frames = 0, firstAt = performance.now(), locked = false, lastQ = 0, lastSig = 0, lastLog = 0, fps = 0, natInfo = null;
+    // The last second or so of frames (camera time), to tell "moving" from "too dark/bright" when no fingertip is seen.
+    let recent = [], wasOn = false, camStart = null, dimmed = false;
     // Exposure frozen (native app: by the plugin; browser: Android Chrome only) once the fingertip has been on for 1.5 s,
     // and back to automatic when it comes off, so the camera can adjust to the lit fingertip next time.
     const lock = () => { locked = true; if (nat) nat.lock?.().catch?.(() => {}); else lockCamera(track); };
@@ -109,8 +139,18 @@ export function measureCamera({ mode = 'hr', title } = {}) {
       frames++;
       const pn = performance.now();
       // At 240 fps (native app) updating the screen on every frame is wasted work: four times a second is plenty.
-      if (pn - lastSig > 250) { lastSig = pn; $('#mSignal').textContent = `Signal: red ${Math.round(rgb.r)} · green ${Math.round(rgb.g)} · blue ${Math.round(rgb.b)} · ${fps || Math.round(frames / Math.max(0.001, (pn - firstAt) / 1000))} fps`; }
-      const on = fingerOn(rgb);
+      if (pn - lastSig > 250) { lastSig = pn; if (!samples.length) placeBar(placementScore(rgb, { torch })); $('#mSignal').textContent = `Signal: red ${Math.round(rgb.r)} · green ${Math.round(rgb.g)} · blue ${Math.round(rgb.b)} · ${fps || Math.round(frames / Math.max(0.001, (pn - firstAt) / 1000))} fps`; }
+      camStart ??= now;
+      recent.push({ t: now, ...rgb }); while (recent.length > 2 && recent[0].t < now - 1.2) recent.shift();
+      // Native app, before measuring: a burnt-out fingertip (red pinned at the top) can't show a pulse, so dim the
+      // torch once and let the fingertip settle again under the softer light.
+      if (nat && torch && !dimmed && !samples.length && torchSaturated(recent)) {
+        dimmed = true; note(pn, 'torch dimmed', rgb);
+        nat.torchLevel?.({ level: DIM_TORCH }).then?.(r => { if (natInfo) natInfo.torchLevel = r?.torchLevel; }).catch?.(() => {});
+        if (fingerSince != null) { fingerSince = null; unlock(); }
+        recent = [];
+      }
+      const on = wasOn = fingerOn(rgb, { torch, wasOn });
       if (pn - lastLog > 500) { lastLog = pn; note(pn, on ? (fingerSince != null && now - fingerSince >= settle ? 'measuring' : 'finger') : 'no finger', rgb); }
       if (on) {
         lostSince = null;
@@ -124,12 +164,20 @@ export function measureCamera({ mode = 'hr', title } = {}) {
           samples.push({ t: now, r: rgb.r, g: rgb.g });
           setProg((t - settle) / secs);
           waveRaf ||= requestAnimationFrame(() => { waveRaf = 0; if (!done) drawWave(g, wave, samples, rgb.r > 245 ? 'g' : 'r'); });
-          if (pn - lastQ > 1000) { lastQ = pn; const q = signalQuality(samples, rgb.r > 245 ? 'g' : 'r'); $('#mQuality').textContent = q.tip; $('#mQuality').className = 'm-quality ' + q.level; $('#mStatus').textContent = ''; }
+          if (pn - lastQ > 1000) { lastQ = pn; const q = signalQuality(samples, rgb.r > 245 ? 'g' : 'r'); $('#mQuality').textContent = q.tip; $('#mQuality').className = 'm-quality ' + q.level; qbar(q.score, q.level); $('#mStatus').textContent = ''; }
           if (t - settle >= secs) {
             globalThis.__shredLastPulse = samples.map(s => ({ t: s.t, v: s.r })); // read by tests/camera-pulse.cjs
             return finish(ppgBest(samples, hrv ? ppgHrv : ppgHeartRate));
           }
-        } else $('#mStatus').textContent = 'Finding your pulse…';
+        } else if (pn - lastQ > 500) {
+          // A fingertip that keeps coming and going never settles: after 10 s, say it is moving.
+          lastQ = pn; const c = now - camStart > ADVICE_AFTER ? fingerCheck(recent, torch) : null;
+          $('#mStatus').textContent = c?.why === 'moving' ? c.text : 'Finding your pulse…'; qbar(0.1, 'finding');
+        }
+      } else if (fingerSince != null && !samples.length) {
+        // Not measuring yet: a fingertip that comes and goes doesn't count. It has to stay put for the settle time.
+        lostSince ??= now;
+        if (now - lostSince > 0.25) { fingerSince = null; lostSince = null; unlock(); found(false); }
       } else if (fingerSince != null) {
         lostSince ??= now;
         if (now - lostSince > 1) {
@@ -138,13 +186,14 @@ export function measureCamera({ mode = 'hr', title } = {}) {
           const have = samples.length > 1 ? samples.at(-1).t - samples[0].t : 0;
           if (have >= KEEP_AFTER[mode]) {
             const r = ppgBest(samples, hrv ? ppgHrv : ppgHeartRate);
-            if (r.ok) return finish({ ...r, secs: Math.round(have) });
+            if (r.ok || r.hrOnly) return finish({ ...r, secs: Math.round(have) });
           }
           fingerSince = null; samples = []; unlock(); setProg(0); guide(true); found(false); $('#mQuality').textContent = '';
-          $('#mStatus').textContent = `Finger moved, so the reading starts again. Lay your fingertip back over the ${torch ? 'lenses and the flash' : 'lens'} and keep still.`;
+          $('#mStatus').textContent = `Finger moved, so the reading starts again. Lay your fingertip back over ${fingerSpot(torch)} and keep still.`;
         }
-      } else if (pn - firstAt > 5000) {
-        $('#mStatus').textContent = noFingerTip(rgb, torch);
+      } else if (now - camStart > ADVICE_AFTER && pn - lastQ > 500) {
+        lastQ = pn;
+        $('#mStatus').textContent = fingerCheck(recent, torch).text;
         $('#mTap').hidden = mode !== 'hr';
       }
     };
@@ -156,9 +205,12 @@ export function measureCamera({ mode = 'hr', title } = {}) {
         // Listen first, so no early frames are lost.
         const h = await nat.addListener('samples', d => { for (let i = 0; i < d.t.length; i++) onSample(d.t[i], { r: d.r[i], g: d.g[i], b: d.b[i] }); });
         stopNative = () => { h?.remove?.(); nat.stop().catch(() => {}); };
-        const info = await nat.start({ fps: hrv ? 240 : 60 });
+        // HRV asks for 120 fps, not 240: at 240 each frame gets at most 1/240 s of light, so the fingertip image is
+        // darker and noisier (likely, not proven, cause of dark frames: needs trying on the phone). The plugin falls back to
+        // the fastest rate the phone has up to 120, and to 60 if the torch won't light; hr.js needs 55+ for HRV.
+        const info = await nat.start({ fps: hrv ? HRV_NATIVE_FPS : 60 });
         if (done) { nat.stop().catch(() => {}); return; } // cancelled while the camera was starting
-        fps = Math.round(info?.fps || 0); torch = info?.torch !== false; $('#mLight').hidden = true; $('#mVideo').hidden = true;
+        fps = Math.round(info?.fps || 0); torch = info?.torch !== false; natInfo = info || null; $('#mLight').hidden = true; $('#mVideo').hidden = true;
         if (torch) $('#mStatus').textContent = ''; // the placement guide says it
         watchNoSignal(); // the clock starts once the camera is running
         return;
@@ -253,12 +305,19 @@ function showResult(mode, r) {
   const hrv = mode !== 'hr';
   // If enough chest-strap comparisons exist and the client turned the correction on, show the corrected HRV (raw is kept).
   const fit = hrv && ctx.S.validation?.useFix ? fitCorrection(pairsOf('hrv')) : null;
-  if (hrv) { r = { ...r, raw: r.rmssd }; if (fit?.ok) { r.rmssd = applyCorrection(r.raw, fit); r.ln = Math.log(r.rmssd); r.corrected = true; } }
+  if (hrv && !r.hrOnly) { r = { ...r, raw: r.rmssd }; if (fit?.ok) { r.rmssd = applyCorrection(r.raw, fit); r.ln = Math.log(r.rmssd); r.corrected = true; } }
   $('#mLive').hidden = true; $('#mResult').hidden = false;
+  // HRV needs a full minute of good signal; otherwise the same reading gives heart rate only, and says why.
+  if (r.hrOnly) {
+    $('#mValue').textContent = `${r.bpm} bpm`;
+    $('#mWhat').textContent = `${r.reason} An estimate for your own tracking, not a medical reading.`;
+    $('#mRef').hidden = true; $('#mStatus').textContent = '';
+    return r;
+  }
   $('#mValue').textContent = hrv ? `${r.rmssd} ms` : `${r.bpm} bpm`;
   $('#mWhat').textContent = hrv
-    ? `HRV (RMSSD), heart rate ${r.bpm} bpm. ${r.corrected ? `Corrected using ${fit.n} chest-strap comparisons (camera read ${r.raw} ms).` : 'A phone camera reads HRV a little high, so Shred only compares it with your own readings.'}`
-    : 'Heart rate from your fingertip, about ±3 bpm sitting still (working figure from published phone studies, not yet tested for this app).';
+    ? `HRV estimate (RMSSD), heart rate about ${r.bpm} bpm. RMSSD: how much the gap between heartbeats varies. Higher usually means better recovered. Compare with your own readings.${r.corrected ? ` Corrected using ${fit.n} chest-strap comparisons (camera read ${r.raw} ms).` : ''} Not a medical reading.`
+    : 'Heart rate estimate from your fingertip, for your own tracking. Not a medical reading.';
   if (r.secs) $('#mWhat').textContent += ` Worked out from the first ${r.secs} seconds: your finger moved after that.`;
   const val = !!ctx.S.validation?.on && r.source !== 'taps';
   $('#mRef').hidden = !val; $('#mRefVal').value = '';

@@ -9,7 +9,8 @@ const dayKey = t => new Date(t).toDateString();
 export function poorDays(S, now = Date.now()) {
   const days = new Set();
   for (const r of S.readiness || []) if (now - r.at < 4 * DAY && ((r.sleepQ ?? 0) >= 5 || (r.stress ?? 0) >= 5 || r.feel === 'rough')) days.add(dayKey(r.at));
-  for (const c of S.checkinLog || []) if (now - c.at < 4 * DAY && c.sleep === 'bad') days.add(dayKey(c.at));
+  // The old start-sheet check-in (moved into S.readiness by js/readyone.js; S.checkinLog only on data not yet moved).
+  for (const c of [...(S.readiness || []), ...(S.checkinLog || [])]) if (now - c.at < 4 * DAY && c.sleep === 'bad') days.add(dayKey(c.at));
   return days.size;
 }
 
@@ -45,8 +46,8 @@ export function goodNews(S, now = Date.now()) {
 /** What QK says back for each answer. 'struggling' always includes reaching out to a person. */
 export function reply(answer, S, now = Date.now()) {
   const news = goodNews(S, now);
-  if (answer === 'good') return { title: 'Glad to hear it', text: `${news[0]} Tonight: same bedtime, screens away 30 minutes before, and keep caffeine to the morning.`, light: false };
-  if (answer === 'low') return { title: 'Thanks for telling me', text: `${news.join(' ')} Today I've made your session a little lighter. A 10-minute calm session before bed helps sleep too.`, light: true };
+  if (answer === 'good') return { title: 'Glad to hear it', text: `${news[0]} Tonight: same bedtime, screens away 30 minutes before, and no tea or coffee in the 9 hours before bed.`, light: false };
+  if (answer === 'low') return { title: 'Thanks for telling me', text: `${news.join(' ')} Today I've made your session a little lighter. A 10-minute calm session before bed may help you sleep too.`, light: true };
   return {
     title: "I'm really glad you told me", light: true, support: true,
     text: `${news[0]} But how you feel matters more than any number. Please talk to someone today: a friend, family, or a doctor. If you ever feel unsafe, call your local emergency number now (${crisisLine('en')}).`,

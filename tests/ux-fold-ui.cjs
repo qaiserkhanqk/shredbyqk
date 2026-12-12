@@ -1,0 +1,87 @@
+// Browser test: the clean pass, round 2 (js/ux-fold.js, js/coach-jump.js). Home shows the brain card, today's workout
+// and at most 2 other cards, the rest under "More for today", and a card inside the fold still works. A rest day
+// still has one filled action. Skin, Hair, Longevity and Progress keep their extra blocks under one fold. The coach
+// dashboard's jump row marks the section a chip goes to.
+// Run: NODE_PATH=<playwright> node tests/ux-fold-ui.cjs
+const { launch, finishSignUp } = require('./browser.cjs');
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+let fails = 0, count = 0;
+const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
+const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guideSlot', 'homeWeigh', 'homeFood', 'weekMoment', 'ramadanHome', 'healthNudge', 'habitsCard', 'assignCard', 'worryDue', 'homeCycle', 'bloodDue', 'recoverCard', 'memCard', 'backupNudge', 'wlHome', 'lifeCards'];
+(async () => {
+  const b = await launch(), errs = [];
+  const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
+    if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
+  const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+  await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
+  const p = await c.newPage(); p.on('pageerror', e => errs.push('app: ' + e.message)); p.on('dialog', d => d.accept());
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(800);
+
+  const home = () => p.evaluate(ids => {
+    const fold = document.getElementById('homeMore'), body = fold?.querySelector('.fold-body');
+    const shown = el => el && !el.hidden && (el.childElementCount > 0 || el.textContent.trim() !== '' || el.tagName === 'BUTTON');
+    const out = ids.map(id => document.getElementById(id)).filter(el => shown(el) && !body?.contains(el)).map(el => el.id);
+    const inFold = ids.map(id => document.getElementById(id)).filter(el => shown(el) && body?.contains(el)).map(el => el.id);
+    return { out, inFold, fold: !!fold, open: !!fold?.open, hidden: !!fold?.hidden, n: fold?.querySelector('.fold-n')?.textContent || '',
+      beforeQuick: !!fold && !!(fold.compareDocumentPosition(document.querySelector('#today .quick')) & Node.DOCUMENT_POSITION_FOLLOWING) };
+  }, HOME);
+  // A busy day: a check-in from QK, habits, a weigh-in, the backup offer… more than 2 cards on Home.
+  await p.evaluate(() => { const S = window.__shred.S; S.sessions = [{ at: Date.now() - 864e5, ex: 'squat', kg: 60, reps: 5, good: 5 }]; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(1200);
+  let h = await home();
+  check('Home has one "More for today" fold, closed, above the quick tools', h.fold && !h.open && h.beforeQuick, JSON.stringify(h));
+  check('at most 2 cards outside the fold (brain card and workout line apart)', h.out.length <= 2, h.out.join(', '));
+  check('the rest are in the fold, with their count on the fold', h.inFold.length === 0 ? h.hidden : (!h.hidden && +h.n >= h.inFold.length), `${h.inFold.join(', ')} n=${h.n}`);
+  check('scores and how you feel stay first (QK, 2026-12-04)', h.out.join() === 'scoreCard,readyCard' || h.out.length < 2, h.out.join());
+  check('the daily name of Allah is the first card on Home, outside the fold (QK, 2026-12-11)', await p.evaluate(() => {
+    const f = document.getElementById('faithCard'), body = document.querySelector('#homeMore .fold-body');
+    const first = [...document.querySelectorAll('#today > .card, #today > [id]')].find(el => !el.hidden && el.id !== 'heroOrb' && (el.childElementCount || el.textContent.trim()));
+    return f && !f.hidden && !body.contains(f) && first === f; }));
+  check('today\'s workout line and the brain card stay outside', await p.evaluate(() => { const body = document.querySelector('#homeMore .fold-body');
+    return !body.contains(document.getElementById('homeWorkout')) && !body.contains(document.getElementById('brainHome')); }));
+  // Opening the fold shows the cards; each module still draws into its own container (same id, moved not copied).
+  await p.click('#homeMore > summary'); await p.waitForTimeout(200);
+  h = await home();
+  check('opening the fold shows the folded cards', h.open && h.inFold.every(Boolean));
+  const ids = await p.evaluate(() => [...document.querySelectorAll('#today [id]')].map(e => e.id));
+  check('no card is duplicated', ids.length === new Set(ids).size);
+  // A redraw (another day's render) keeps the split: still at most 2 outside.
+  await p.evaluate(() => window.dispatchEvent(new Event('focus'))); await p.click('.tabs [data-tab=train]'); await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(500);
+  h = await home();
+  check('after going away and back to Home, still at most 2 outside', h.out.length <= 2, h.out.join(', '));
+
+  // Rest day: Home's Start button becomes the existing "Calm now", filled, so the screen still has one primary action.
+  await p.evaluate(() => { const S = window.__shred.S; S.plan = { ...(S.plan || {}), days: [(new Date().getDay() + 3) % 7] }; S.readiness = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(1200);
+  const hs = await p.evaluate(() => { const b = document.getElementById('hwStart'); return { shown: !b.hidden, text: b.textContent, kind: document.getElementById('nextCard')?.dataset.kind }; });
+  if (hs.kind === 'restTrain' || hs.kind === 'calm') {
+    check('rest day: Home shows one filled action, "Calm now"', hs.shown && /calm now/i.test(hs.text), JSON.stringify(hs));
+    await p.click('#hwStart'); await p.waitForTimeout(600);
+    check('it opens Calm, as Training\'s "Calm now" does', await p.evaluate(() => document.querySelector('.screen.on')?.id === 'calm'));
+  } else check(`rest day not reached in this demo (kind ${hs.kind}); Start button shown for a session day`, hs.shown, JSON.stringify(hs));
+
+  // Other screens: one fold at the end, holding the extra blocks.
+  const go = id => p.evaluate(id => { const x = document.createElement('button'); x.dataset.go = id; x.hidden = true; document.body.appendChild(x); x.click(); x.remove(); }, id).then(() => p.waitForTimeout(500));
+  for (const [screen, inside] of [['skin', ['skSun', 'skRate', 'skPhotos', 'skDoctor']], ['hair', ['hrFood', 'hrComb', 'hrPull', 'hrLinks', 'hrDoctor']], ['longevity', ['lgPicture']], ['progress', ['rewardsCard', 'learnCard']]]) {
+    await go(screen);
+    const r = await p.evaluate(([s, ids]) => { const f = document.getElementById(`${s}More`); return { f: !!f, closed: f && !f.open, all: ids.every(id => f?.querySelector('.fold-body')?.contains(document.getElementById(id))) }; }, [screen, inside]);
+    check(`${screen}: extra blocks under one closed fold`, r.f && r.closed && r.all, JSON.stringify(r));
+  }
+  check('Progress: the fold sits before Settings', await p.evaluate(() => !!(document.getElementById('progressMore').compareDocumentPosition(document.getElementById('settingsHead')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  await go('brain');
+  check('Mind: today\'s brain step is drawn above the mood check-in', await p.evaluate(() => document.querySelector('#brainMain .next-brain').getBoundingClientRect().top < document.getElementById('moodMind').getBoundingClientRect().top));
+
+  // Coach dashboard: the jump row marks the chip for the section it scrolls to.
+  const q = await c.newPage(); q.on('pageerror', e => errs.push('coach: ' + e.message));
+  await q.goto('https://shred.local/coach.html'); await q.waitForTimeout(1200);
+  const nav = await q.evaluate(() => { const n = document.getElementById('cdNav'); return { sticky: n && getComputedStyle(n).position === 'sticky', chips: [...n.querySelectorAll('a')].filter(a => !a.hidden).length }; });
+  check('coach: sticky jump row with chips', nav.sticky && nav.chips >= 5, JSON.stringify(nav));
+  await q.click('#cdNav a[href="#cdSquad"]'); await q.waitForTimeout(800);
+  check('coach: the tapped chip is marked as the current section', await q.evaluate(() => document.querySelector('#cdNav a[href="#cdSquad"]').getAttribute('aria-current') === 'true'));
+
+  check('no page errors', !errs.length, errs.join(' | '));
+  await b.close();
+  console.log(`\n${count - fails}/${count} passed`); if (fails) { console.log(`${fails} FAILED`); process.exit(1); }
+})().catch(e => { console.error(e); process.exit(1); });

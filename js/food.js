@@ -9,14 +9,23 @@
 import * as N from './nutrition.js';
 import * as CP from './calpick.js';
 import { hindiToRoman } from './translit.js';
+import { voiceFoodText, voiceFoodInfo } from './voicefood.js';
+import { VOICE_CONFIG, cloudVoiceUsable, record as recordClip, transcribe } from './voicecloud.js';
 import { cityOptions } from './cities.js';
 import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal, readLabel, readFullMenu } from './foodphoto.js';
 import { mapMenu, rowKcal, submission, ownPlace, sharedPlace } from './menushare.js';
-import { searchPlaces, allPlaces, itemNutrition, suggestDish, setSharedPlaces } from './menus.js';
+import { searchPlaces, allPlaces, itemNutrition, suggestDish, setSharedPlaces, loadPlaces, onPlacesLoaded } from './menus.js';
 import { weekReport, reportText, waterGoal, dayKey, fmtL, litres, WATER_UNIT_L, weightTrend } from './weekly.js';
 import { breakAdvice, breakCheckin, withBreak, startBreak, endBreak, tick as phaseTick, learn as phaseLearn, activeBreak, weeksCutting, trendWeights, BREAK_WHY, weekPattern, weekendShift, breakKcal } from './phase.js';
 import { parseMeal, looksLikeMeal, bestTranscript, removeRequest, splitMeal, collapseRepeats } from './foodtext.js';
 import { askText } from './foodphoto.js';
+import { aiAllowed, MINOR_PHOTO_NOTE } from './aigate.js';
+import { voiceFallback, FOODCLOUD_CONFIG, cloudFoodState, setCloudFood } from './foodcloud.js'; // Claude voice fallback + Food AI switch
+import * as VT from './voicetier-ui.js'; // English voice: sure / did you mean / not caught (js/voicetier.js)
+import { prepareVocab, hardHints } from './voicevocab.js'; // iOS 17+: the dish list as the recogniser's custom vocabulary
+// Photo, menu and label reading and "Ask QK's AI" go to the AI server (Gemini by default): adults only (js/aigate.js).
+const photoOK = () => !!PHOTO_CONFIG.endpoint && aiAllowed() && !cloudFoodState().off;
+const photoMinor = () => !!PHOTO_CONFIG.endpoint && !aiAllowed();
 import { lookupBarcode, loadSaved, canScan, scanFrom, canScanNative, scanNative } from './barcode.js';
 import { portionFactor, factors, studyCSV, studySummary } from './calibrate.js';
 import { listen, listening, stopListening, canListen } from './listen.js';
@@ -26,14 +35,18 @@ import { t as tr, setLang, getLang, translate } from './food-ur.js';
 import { readSignals, engagement, cycle, cycleTag, notifyLevel } from './signals.js';
 import * as LNX from './localnotify.js';
 import * as WK from './foodweek.js';
+import { healthWeighIn } from './healthsync.js';
+import { saveTypedWeight } from './health-ui.js';
 import { allWeights, checkinDue, nextCheckinAt, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
 import { makePlan, refuseFrom, familyOf, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor } from './dietplan.js';
 import * as OUT from './eatout.js';
 import * as FT from './fueltiming.js';
 import { prefsFromText, refusedFoods, allergiesIn, kindsRefused } from './dietvoice.js';
 import * as MEM from './foodmemory.js';
+import * as BP from './bloodsplan.js';
 import { rankHits, usesFrom } from './foodrank.js';
 import * as SUPP from './supplements.js';
+import { nudgeDue as bloodTestDue } from './bloodsplan.js';
 import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, stripShared, isShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, MEALS, RAMADAN_MEALS, labelOf, EXTRAS, PROTEIN_IDEAS } from './foodquick.js';
 import { ramadanOn } from './personal.js';
 import * as FP from './foodplus.js';
@@ -62,9 +75,13 @@ function throttled(fn, ms = 160) {
 }
 const sugThrottled = throttled(() => renderSuggestions(), 180);
 let heardByVoice = false; // the box holds what the mic heard (cleared when they type or start over)
+let voiceUnsure = false; // some piece of what was heard had two near-equal readings (voiceFoodInfo().sure === false)
 let backToSearch = () => {};
 let voiceSession = 0; // bumped by Back: words the iPhone sends after it are dropped
 let voiceOn = false; // the mic is open on Food: the meal card shows from the first food heard, as a live list
+// English only (Food → "Voice: English only"): one English recogniser, and each food is sure, a question, or not caught.
+const englishVoice = () => !!F().voiceEnglish;
+let lastTier = null; // the last tiers drawn on the card (js/voicetier-ui.js)
 let mealPending = null, aiExtra = null, pendingPhoto = null, mealEdit = { q: null, items: {} }; // mealEdit: servings changed on the card, by row // parsed sentence waiting for "Add all"
 // A meal read from a sentence but not added yet stays on screen while they search for something it missed (QK's phone,
 // 2026-11-30: searched one missing food, tapped it, and the other six were gone).
@@ -86,6 +103,8 @@ let plateMeal = null;
 const DAYMS = 864e5;
 const ramadan = () => ramadanOn(ctx.S.profile);
 const nowMeal = () => mealFor(Date.now(), ramadan());
+// That day's Fajr and Maghrib from the prayer-times place (js/lifestage.js fastHours); null → the 19:00 / 03:30 defaults.
+const fastOn = (daysAgo = 0) => (ramadan() && ctx.fast ? ctx.fast(new Date(Date.now() - (daysAgo || 0) * 864e5)) : null);
 const mealList = () => ramadan() ? RAMADAN_MEALS : MEALS;
 const viewT = () => Date.now() - viewDays * DAYMS; // a moment on the day being looked at
 const dayName = d => d === 0 ? 'Today' : d === 1 ? 'Yesterday' : d === -1 ? 'Tomorrow' : new Date(Date.now() - d * DAYMS).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -95,6 +114,7 @@ const fibreOf = e => e.fibre ?? (e.fibre = N.lookup(e.ref) ? (N.estimate(e.ref, 
 const F = () => {
   const f = (ctx.S.food ||= { log: [], prefs: {}, style: 'home' });
   f.water ||= {}; f.weights ||= []; f.places ||= []; f.products ||= {}; f.steps ||= {}; f.custom ||= []; f.favs ||= [];
+  if (f.supp?.flags?.includes('pcos')) f.supp.flags = SUPP.cleanFlags(f.supp.flags); // PCOS → PMOS (2026 rename)
   return f;
 };
 const prefFor = ref => (ref.t === 'dish' ? F().prefs[ref.id] : null) || {};
@@ -120,6 +140,7 @@ function stepsCard() {
 }
 export function initFood(c) {
   ctx = c; F(); applyShared();
+  onPlacesLoaded(() => { if ($('#foodSearch')?.value) renderResults(); }); // typed before the restaurant lists loaded: search again
   $('#foodPlan').onclick = onPlanClick;
   $('#foodSupp') && ($('#foodSupp').onclick = e => { if (onMySupp(e)) return; const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; if (ctx.S.profile) ctx.S.profile.healthFlags = [...fl].filter(x => ['pregnant', 'kidney'].includes(x)); ctx.persist(); renderSupp(); });
   $('#foodMemory') && ($('#foodMemory').onclick = e => {
@@ -134,12 +155,14 @@ export function initFood(c) {
   // Typing waits for a short pause before searching, so each letter doesn't redo the whole search (QK's phone, 2026-11-30: lag).
   const showClear = () => { $('#foodClear').hidden = !$('#foodSearch').value; };
   const searchNow = throttled(renderResults);
-  $('#foodSearch').oninput = () => { heardByVoice = false; showClear(); searchNow(); };
+  $('#foodSearch').oninput = () => { heardByVoice = false; voiceUnsure = false; showClear(); searchNow(); };
   // Back on the card (QK, 2026-12-06: "there's no back button") and ✕ in the box both start over; Back doesn't open the keyboard.
-  const startOver = (focus, discard) => { voiceSession++; heardByVoice = false; $('#foodSearch').value = ''; if (listening()) stopListening(); if (discard) heldMeal = null; mealPending = null; plateMeal = null; mealEdit = { q: null, items: {} }; aiExtra = null; removePending = null; addPending = null; showClear(); renderResults(); if (focus) $('#foodSearch').focus(); };
+  const startOver = (focus, discard) => { voiceSession++; heardByVoice = false; voiceUnsure = false; $('#foodSearch').value = ''; if (listening()) stopListening(); cancelClip(); if (discard) heldMeal = null; mealPending = null; plateMeal = null; mealEdit = { q: null, items: {} }; aiExtra = null; removePending = null; addPending = null; VT.reset(); lastTier = null; showClear(); renderResults(); if (focus) $('#foodSearch').focus(); };
   $('#foodClear').onclick = () => startOver(true);
   backToSearch = () => startOver(false, true);
   $('#foodResults').onclick = e => {
+    const tv = lastTier && VT.click(e.target, lastTier);
+    if (tv) { if (tv.search != null) { heardByVoice = false; $('#foodSearch').value = tv.search; showClear(); $('#foodSearch').focus(); } renderResults(); return; }
     const m = e.target.closest('[data-menu]');
     if (m) { const [pid, i] = m.dataset.menu.split('|'); const place = allPlaces(F().places).find(p => p.id === pid); return openMenuItem(place, place.items[+i]); }
     const b = e.target.closest('[data-ref]'); if (b) return openSheet(JSON.parse(b.dataset.ref));
@@ -181,14 +204,14 @@ export function initFood(c) {
     }
     if (e.target.closest('#heldDrop')) { heldMeal = null; renderResults(); }
   };
-  const snapIt = () => { if (!PHOTO_CONFIG.endpoint) return showNoEndpoint(); $('#foodPhoto').click(); };
+  const snapIt = () => { if (photoMinor()) return applyPhotoGate(); if (!PHOTO_CONFIG.endpoint) return showNoEndpoint(); $('#foodPhoto').click(); };
   $('#foodPhotoBtn').onclick = snapIt;
   // No photo server yet (docs/SERVER-SETUP-CHECKLIST.md): hide Snap rather than show a button that does nothing useful
-  // (QK's phone, 2026-11-30: "I'm tapping on it, but it's not working").
-  if (!PHOTO_CONFIG.endpoint) for (const id of ['#foodPhotoBtn', '#snapMeal']) { const b = $(id); if (b) b.hidden = true; }
+  // (QK's phone, 2026-11-30: "I'm tapping on it, but it's not working"). Under 18 or age unknown: hidden too, with one line.
+  applyPhotoGate();
   // From Today: switch to Food and open the camera in the same tap (browsers need the tap for the file picker).
   const sm = $('#snapMeal'); if (sm) sm.onclick = () => { $('.tabs [data-tab=food]').click(); snapIt(); };
-  $('#foodPhoto').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) runPhoto(f); };
+  $('#foodPhoto').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (photoMinor()) return applyPhotoGate(); runPhoto(f); };
   $('#foodQuick').onclick = onQuickClick;
   $('#foodDayNav').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; viewDays = Math.max(-CAL_AHEAD, Math.min(CAL_MAX_BACK, viewDays + +b.dataset.day)); renderFood(); };
   $('#foodCal').onclick = e => {
@@ -259,6 +282,8 @@ export function initFood(c) {
   $('#foodTags') && ($('#foodTags').onclick = onTagsClick);
   $('#foodWeek').onclick = onWeekClick;
   $('#foodWeight').onclick = onWeightClick;
+  // Scale weigh-ins that just came in from Apple Health (js/health-ui.js): redraw the weight card and its check-in.
+  globalThis.addEventListener?.('shred:weights', () => { decision = null; try { renderWeight(); } catch (e) { console.warn('weight redraw', e); } });
   $('#foodWeight').addEventListener('change', e => { if (e.target.id !== 'wkNoteText') return; NOTE.setText(adaptState(), e.target.value); decision = null; ctx.persist(); renderWeight(); });
   setInterval(checkinNotice, 30 * 60e3); setTimeout(checkinNotice, 2000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkinNotice(); });
   // Opening the app (start, or coming back to it) catches up on meal reminders missed while it was closed.
@@ -275,6 +300,10 @@ export function initFood(c) {
   setLang(F().lang); applyLang();
   $('#foodLang').onclick = () => { F().lang = getLang() === 'ur' ? 'en' : 'ur'; setLang(F().lang); ctx.persist(); applyLang(); renderFood(); };
   $('#foodVoice').onclick = startVoice;
+  $('#foodCloudVoiceOn') && ($('#foodCloudVoiceOn').onchange = e => { F().cloudVoice = e.target.checked; ctx.persist(); renderCloudVoiceSetting(); });
+  $('#foodCloudAIOn') && ($('#foodCloudAIOn').onchange = e => { setCloudFood(e.target.checked); renderFood(); });
+  $('#foodVoiceEnOn') && ($('#foodVoiceEnOn').onchange = e => { F().voiceEnglish = e.target.checked; ctx.persist(); });
+  renderCloudVoiceSetting();
   $('#foodScan').onclick = openScanSheet;
   $('#foodSheet').onclick = e => { if (e.target.id === 'foodSheet' || e.target.closest('[data-sheetback]')) closeSheet(); };
   $('#foodSheetBody').onclick = onSheetClick;
@@ -315,7 +344,12 @@ export function initFood(c) {
   const pl = $('#tPlate'); pl.value = F().plateCm || ''; pl.onchange = () => { F().plateCm = pl.value; ctx.persist(); };
   // Cities of the country they live in only (js/cities.js), redrawn when the country changes.
   const ct = $('#tCity'); ct.innerHTML = cityOptions(shopsIn(), F().city || ''); ct.onchange = () => { F().city = ct.value; ctx.persist(); };
-  if (p.trainDays == null && ctx.S.plan?.days?.length) p.trainDays = ctx.S.plan.days.length; // from the training plan picked at sign-up
+  // Training days: with a programme, its days are the number (calories use it), shown read-only with a way to change
+  // them in Training; the old box could disagree with the programme and editing it did nothing (optimise pass 2026-12-10).
+  { const n = programDays(ctx.S); if (n) p.trainDays = n;
+    const from = $('#tTrainFrom'), fld = $('#tTrainField');
+    if (from && fld) { from.hidden = !n; fld.hidden = !!n;
+      if (n) { from.innerHTML = `<span>Training days a week</span> <b>${n}</b>, from your programme. <button type="button" class="linkbtn" id="tTrainGo">Change in Training</button>`; $('#tTrainGo').onclick = () => document.querySelector('[data-tab="train"], [data-go="train"]')?.click(); } } }
   for (const [id, key] of [['#tWeight', 'weightKg'], ['#tHeight', 'heightCm'], ['#tAge', 'age'], ['#tSex', 'sex'], ['#tGoal', 'dietGoal'], ['#tJob', 'job'], ['#tDieted', 'dieted'], ['#tTrain', 'trainDays'], ['#tNotify', 'notify'], ['#tBreaks', 'breakMode'], ['#tStyle', 'dietStyle'], ['#tTrainShift', 'trainShift']]) {
     const el = $(id); el.value = key === 'dietGoal' ? N.dietGoal(p) : p[key] ?? el.value;
     el.onchange = () => {
@@ -405,6 +439,7 @@ function personalPlan(a, t, seed = 0) {
   if (timing) { plan.timing = { meals: timing.meals, notes: timing.notes, fluids: timing.fluids, training: timing.training }; plan.answers = { ...plan.answers, shape: undefined }; }
   const mem = memory();
   for (const m of plan.meals) { const r = MEM.rankOptions(mem, m.name, m.options), ok = r.filter(o => MEM.optionScore(mem, m.name, o) !== -Infinity); m.options = ok.length ? ok : r; }
+  BP.rankPlan(plan, BP.foodBias(ctx.S)); // blood results (js/bloodsplan.js): e.g. low iron puts qeema and cholay first; amounts unchanged
   // Ranking by taste can put the same dish first at lunch and dinner again: the next main leads with a different one.
   let prevMain = null;
   for (const m of plan.meals) {
@@ -464,18 +499,21 @@ function renderMemory() {
     ${none ? '' : '<button type="button" class="linkbtn" data-memforget>Forget what the app learned</button>'}</div></details>`;
 }
 
+/** Training days a week from the programme (S.plan.days, kept in step with Training's days setting), or 0. */
+export const programDays = S => (S?.program && S?.plan?.days?.length) || 0;
+
 /* ---------- Supplement guide (js/supplements.js): from their goal, training, food log and what they tell the app ---------- */
 function suppContext() {
   const S = ctx.S, p = S.profile || {}, now = Date.now(), t = N.targets(p);
   const days = [...new Set(F().log.filter(e => now - e.at <= 14 * 864e5).map(e => new Date(e.at).toDateString()))];
   const last7 = [0, 1, 2, 3, 4, 5, 6].map(i => N.dayTotals(F().log, now - i * 864e5)).filter(d => d.items.length);
-  const checks = (S.checkinLog || []).filter(c => now - c.at <= 4 * 864e5), vitD = (S.longevity?.bloods || []).filter(b => b.id === 'vitd').sort((a, b) => b.at - a.at)[0];
+  const checks = [...(S.readiness || []), ...(S.checkinLog || [])].filter(c => now - c.at <= 4 * 864e5), vitD = (S.longevity?.bloods || []).filter(b => b.id === 'vitd').sort((a, b) => b.at - a.at)[0];
   const veg = ['veg', 'eggetarian'].includes(F().planAnswers?.diet);
   return { age: +p.age || null, sex: p.sex, goal: p.goal, trainDays: S.plan?.days?.length || +p.trainDays || 0,
     proteinAvg: last7.length >= 3 ? last7.reduce((a, d) => a + d.protein, 0) / last7.length : null, proteinTarget: t?.protein || null,
     weightKg: +p.weightKg || null, stressHigh: (p.stressScore || 0) >= 7 || checks.filter(c => c.stress === 'high' || c.mood === 'stressed').length >= 2,
     fishDays: SUPP.fishDays(F().log, now), loggedDays: days.length, sleepPoor: checks.filter(c => c.sleep === 'bad').length >= 2 || (S.profile.sleepScore || 10) <= 4,
-    vitD: vitD ? vitD.si : null, flags: [...new Set([...(F().supp?.flags || []), ...(veg ? ['veg'] : [])])] };
+    vitD: vitD ? vitD.si : null, flags: [...new Set([...SUPP.declaredFlags(S), ...(veg ? ['veg'] : [])])] };
 }
 /** For Muhammad: the guide as a short list, and the client's own list with the app's check of each. */
 export function chatSupplements() {
@@ -501,9 +539,11 @@ function mySuppHTML(c) {
   const totHTML = tot.length ? `<div class="supp-totals" id="suppTotals"><span class="eyebrow">${tr('Daily totals')}</span>${tot.map(x => `<p class="small${x.over ? ' over' : ''}" style="margin:0" data-supptot="${x.key}"><b>${esc(x.name)}: ${fmt(x.amount)} ${x.unit}</b> from ${esc(x.sources.join(' + '))}. ${x.over
       ? `That's above the usual daily upper limit of ${fmt(x.max)} ${x.unit} ${esc(x.why)}. Consider a lower dose, and check with your doctor or pharmacist.`
       : `Under the usual daily limit of ${fmt(x.max)} ${x.unit}.`}</p>`).join('')}</div>` : '';
+  const cl = SUPP.clashes(mine, { foodToday: dayFood.map(x => x.name || ''), testSoon: { tsh: !!bloodTestDue(ctx.S) } });
+  const clHTML = cl.length ? `<div class="supp-totals" id="suppClashes"><span class="eyebrow">${tr('Worth knowing')}</span>${cl.map(x => `<p class="small${x.level === 'warn' ? ' over' : ''}" style="margin:0" data-suppclash="${x.id}">${esc(x.text)}</p>`).join('')}</div>` : '';
   return `<div class="stack" id="mySupp"><div class="card-head"><b>${tr('My supplements')}</b>${mine.length && !future ? `<span class="data small" id="suppTaken">${took.size ? [...took].filter(id => mine.some(m => m.id === id)).length : 0} / ${mine.length} ${viewDays === 0 ? tr('today') : esc(when)}</span>` : ''}</div>
     ${rows || (mine.length ? '' : `<p class="muted small" style="margin:0">${tr('Tap Take on the ones above that you use, or add your own below. The app compares each dose with what studies used. General information, not medical advice.')}</p>`)}
-    ${totHTML}
+    ${totHTML}${clHTML}
     <details class="fold" id="suppAddFold"${suppAddOpen ? ' open' : ''}><summary class="small"><b>+ ${tr('Add another supplement')}</b></summary><div class="supp-add"><input id="suppName" list="suppChoices" placeholder="${tr('Supplement')}" aria-label="Supplement name" autocomplete="off"><datalist id="suppChoices">${names.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       <input id="suppDose" placeholder="${tr('Dose, like 5 g')}" aria-label="Dose from the label" autocomplete="off">
       <select id="suppTime" aria-label="When you take it">${SUPP.TIMES.map(x => `<option value="${x.id}">${tr(x.label)}</option>`).join('')}</select>
@@ -695,7 +735,7 @@ function dayWhy(t) {
 }
 function initPlusUI() {
   PLUS.initPlus({ F, esc, fmt, r0, tr, S: ctx.S, toast: m => ctx.toast(m), persist: () => ctx.persist(), addEntry, renderFood, closeSheet, mealList, profile: () => ctx.S.profile,
-    defaultMeal: () => addTarget || nowMeal(), readLabel, canRead: !!PHOTO_CONFIG.endpoint,
+    defaultMeal: () => addTarget || nowMeal(), readLabel, get canRead() { return photoOK(); }, get minorRead() { return photoMinor(); },
     openPlus: () => { cur = { mode: 'plus' }; $('#foodSheet').hidden = false; },
     setSearch: q => { const i = $('#foodSearch'); i.value = q; i.dispatchEvent(new Event('input')); i.scrollIntoView({ block: 'center' }); } });
   // The add panel: Recent, Favourites, Quick add, My recipes, Scan a label. Only while adding (search focused or "+ Add").
@@ -704,7 +744,11 @@ function initPlusUI() {
   search.addEventListener('input', renderAdd);
   document.addEventListener('pointerdown', e => {
     if (!addOpen || e.target.closest('#foodAdd, #foodSearch, #foodSheet, [data-addmeal], .search-wrap')) return;
-    addOpen = false; if (!e.target.closest('#foodResults')) addTarget = null; renderAdd();
+    const close = () => { if (!addOpen) return; addOpen = false; if (!e.target.closest('#foodResults')) addTarget = null; renderAdd(); };
+    // A tap on the results or the add bar must land first: closing the panel at finger-down slid the results up
+    // under the finger, so "Add these 3" and the first result needed two taps (found 2026-12-12). Close after the tap.
+    if (e.target.closest('#foodResults, #foodAddBar')) return void document.addEventListener('click', close, { once: true });
+    close();
   });
   box.onclick = e => {
     if (e.target.closest('[data-addto-clear]')) { addTarget = null; addOpen = false; return renderAdd(); }
@@ -750,7 +794,9 @@ function renderLeftBar(t, d) {
 }
 
 export function renderFood() {
+  loadPlaces().catch(e => console.warn('places', e)); // restaurant lists (js/menus.js) are not part of start-up
   normEvents();
+  applyPhotoGate();
   try { renderOutDay(); } catch (e) { console.warn('eat out', e); }
   if (phaseTick({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S) }) === 'ended') { ctx.persist(); setTimeout(() => ctx.toast(`Diet break done. Back to ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day: let's go.`), 300); }
   learnFromBreak();
@@ -894,7 +940,8 @@ function onPlannedClick(e) {
 
 /* ---------- Search: places first, then foods ---------- */
 function renderResults() {
-  const raw = $('#foodSearch').value, q = /[\u0900-\u097F]/.test(raw) ? hindiToRoman(raw) : raw, box = $('#foodResults');
+  N.setHomeCountry(shopsIn()); // their country's chain versions first, in search and voice ("zinger" → KFC Zinger (UAE))
+  const raw = $('#foodSearch').value, q = voiceFoodText(raw), box = $('#foodResults');
   if ($('#foodClear')) $('#foodClear').hidden = !q;
   const heldCard = () => `<div class="meal-card held"><span class="eyebrow">Not added yet</span>
     <p class="small" style="margin:0">${heldMeal.items.map(it => esc(it.name)).join(', ')}</p>
@@ -920,10 +967,11 @@ function renderResults() {
   // A whole sentence ("do roti aur karahi") becomes one card that logs everything in one tap.
   // "hum 4 the, karahi aur 2 roti": who ate it is read separately, so "hum 4 the" isn't taken for a food.
   const people = sharedCount(q), mq = people > 1 ? stripShared(q) : q;
-  if (looksLikeMeal(mq) || (people > 1 && mq) || (voiceOn && parseMeal(mq).items.length) || menuParts(mq).length) {
-    const m = withMenus(mq, parseMeal(mq));
-    if (m.items.length) {
-      const extra = aiExtra?.q === q ? aiExtra.items : [];
+  // English voice: the words as heard are judged food by food (never respelt first); only sure or chosen foods are listed.
+  const tierRes = lastTier = heardByVoice && englishVoice() ? VT.read(people > 1 ? stripShared(raw) : raw) : null;
+  if (tierRes ? tierRes.any : looksLikeMeal(mq) || (people > 1 && mq) || (voiceOn && parseMeal(mq).items.length) || menuParts(mq).length || aiExtra?.q === q) {
+    const m = tierRes ? { items: tierRes.items, unknown: [] } : withMenus(mq, parseMeal(mq)), extra = !tierRes && aiExtra?.q === q ? aiExtra.items : [];
+    if (m.items.length || extra.length || tierRes?.ask.length) {
       if (extra.length) m.unknown = [];
       // "hum 4 the" / "shared with 3": the pot dishes are divided, rotis and kebabs stay theirs.
       mealPending = splitShared([...m.items, ...extra].map(it => ({ ...it, opts: { ...defaultOpts(it.ref), ...it.opts } })), people);
@@ -943,19 +991,22 @@ function renderResults() {
       mealCard = `<div class="meal-card${voiceOn ? ' live' : ''}" aria-live="polite"><div class="meal-top"><button type="button" class="linkbtn meal-back" id="mealBack" aria-label="${tr('Back')}">‹ ${tr('Back')}</button><span class="eyebrow">${voiceOn ? `<i class="live-dot" aria-hidden="true"></i>${tr('Listening')} · ${kept.length} ${kept.length === 1 ? 'food' : 'foods'} so far` : tr('Check your plate')}</span></div>
         ${voiceOn || heardByVoice ? `<p class="meal-heard"><span class="muted small">${tr('Heard')}</span> “${esc(raw.trim())}”</p>` : ''}
         <p class="muted small" style="margin:0">${voiceOn ? tr('Keep going: each food shows here as it’s heard. ✕ takes one off; tap the mic when you’re done.') : tr('Nothing is saved yet. Tap a food to fix it, use − and + for the amount, or ✕ to take it off.')}</p>
-        <div class="list">${mealPending.map((it, i) => it.removed ? '' : `<div class="row meal-item"><button type="button" class="food-hit" data-mealedit="${i}" aria-label="Change ${esc(it.name)}"><div><b>${esc(it.name)}</b><div class="muted small">${esc(amountLabel(it))}</div></div></button>
+        <div class="list">${mealPending.map((it, i) => it.removed ? '' : `<div class="row meal-item"><button type="button" class="food-hit" data-mealedit="${i}" aria-label="Change ${esc(it.name)}"><div><b>${it.sure || it.picked ? '<span class="tier-tick" aria-label="Sure">✓</span> ' : ''}${esc(it.name)}</b><div class="muted small">${esc(amountLabel(it))}</div></div></button>
           <span class="meal-step"><button type="button" class="ql-step" data-mealstep="${i}:-1" aria-label="Less ${esc(it.name)}">−</button><span class="r data">${fmt(kc(it))}</span><button type="button" class="ql-step" data-mealstep="${i}:1" aria-label="More ${esc(it.name)}">+</button></span>
           <button type="button" class="linkbtn del" data-mealdel="${i}" aria-label="Take off ${esc(it.name)}">✕</button></div>`).join('')}</div>
         ${mealPending.people > 1 ? `<p class="muted small" style="margin:0">Shared by ${mealPending.people}: dishes from the pot are divided by ${mealPending.people}; rotis and pieces you counted are yours.</p>` : ''}
-        ${m.unknown.length ? `<p class="muted small" style="margin:0">Didn’t catch: ${[...new Set(m.unknown)].map(esc).join(', ')}${PHOTO_CONFIG.endpoint ? ` · <button type="button" class="linkbtn" id="mealAskAI">Ask QK’s AI</button>` : ''}</p>` : ''}
+        ${tierRes ? VT.html(tierRes) + (tierRes.places.length ? `<p class="muted small" style="margin:0">Read as a place, not a food: ${tierRes.places.map(esc).join(', ')}</p>` : '') : ''}
+        ${m.unknown.length ? `<p class="muted small" style="margin:0">Didn’t catch: ${[...new Set(m.unknown)].map(esc).join(', ')}${photoOK() ? ` · <button type="button" class="linkbtn" id="mealAskAI">Ask QK’s AI</button>` : ''}</p>` : ''}
         ${kept.length ? `<div class="plate-meal" role="group" aria-label="Which meal?"><span class="small muted">${tr('Which meal?')}</span><div class="chips-scroll">${mealList().map(ml => { const on = ml === (plateMeal || addTarget || nowMeal()); return `<button type="button" class="mchip${on ? ' on' : ''}" data-platemeal="${esc(ml)}" aria-pressed="${on}">${esc(tr(ml))}</button>`; }).join('')}</div></div>` : ''}
-        ${kept.length ? `<button type="button" class="cta" id="mealAddAll">${tr('Log it')} · ${fmt(tot)} kcal</button>` : `<p class="muted small" style="margin:0">${tr('Everything is taken off. Clear the search to start again.')}</p>`}</div>`;
+        ${kept.length ? `<button type="button" class="cta" id="mealAddAll">${tr('Log it')} · ${fmt(tot)} kcal</button>` : tierRes?.ask.length ? '' : `<p class="muted small" style="margin:0">${tr('Everything is taken off. Clear the search to start again.')}</p>`}</div>`;
     }
   }
   const prods = Object.values(F().products || {}).filter(p => p.name.toLowerCase().includes(q.toLowerCase().trim())).slice(0, 5);
   const menu = searchPlaces(q, F().places, 8, F().city);
   const res = N.search(q, 20);
-  const tag = e => e.ref.t === 'dish' ? '<span class="ftag desi">QK estimate</span>' : e.ref.t === 'indb' ? `<span class="ftag">Indian recipe${e.fried ? ' · fried' : ''}</span>` : '<span class="ftag">Ingredient</span>';
+  // A chain item (KFC Zinger (UAE)) says whose numbers they are: official, another country's official table, a database, or a QK estimate.
+  const chainTag = d => `<span class="ftag place">${esc(d.chainLabel)} · ${esc(N.COUNTRY_NAME[d.country] || d.country)}</span> ${esc(N.basisHint(d))}`;
+  const tag = e => e.ref.t === 'dish' && N.DISH[e.ref.id]?.chain ? chainTag(N.DISH[e.ref.id]) : e.ref.t === 'dish' ? '<span class="ftag desi">QK estimate</span>' : e.ref.t === 'indb' ? `<span class="ftag">Indian recipe${e.fried ? ' · fried' : ''}</span>` : '<span class="ftag">Ingredient</span>';
   // One list, ranked by how each name matches what was typed (js/foodrank.js): "apple" puts the fruit first, not a
   // café's apple iced tea (QK, 2026-12-03). The person's own foods move up only within their tier.
   const menuHits = menu.map(({ place, item }) => {
@@ -966,7 +1017,7 @@ function renderResults() {
   const foodHits = res.map(e => {
     const est = N.estimate(e.ref, defaultOpts(e.ref));
     const unit = e.ref.t === 'dish' ? N.serveLabel(N.DISH[e.ref.id], 1) : e.ref.t === 'indb' ? (N.lookup(e.ref).food[7] || 'serving') : '100 g';
-    return { name: e.name, kind: e.ref.t, key: e.key, alias: e.alias,
+    return { name: e.name, kind: e.ref.t, key: e.key, alias: e.alias, first: e.first, later: e.later,
       html: `<button type="button" class="row food-hit" data-ref='${JSON.stringify(e.ref)}'><div><b>${esc(e.name)}</b><div class="muted small">${tag(e)} ${esc(unit)}</div></div><span class="r data">${fmt(est.kcal)} kcal</span></button>` };
   });
   const bcHit = (p, label, kind) => ({ name: p.name, kind, key: `bc:${p.code}`,
@@ -1055,7 +1106,7 @@ const seg = (key, items, val) => `<div class="seg fseg" data-key="${key}" role="
 function renderSheet() {
   const { ref, hit, opts } = cur, d = ref.t === 'dish' ? hit.food : null;
   const title = cur.name || hit.name;
-  const eyebrow = cur.verified && cur.official ? `${esc(cur.place || '')} · <span class="ftag verified">✓ Verified by the restaurant</span>` : cur.official?.fromMenu ? `${esc(cur.place || '')} · calories from the menu` : cur.official ? `${esc(cur.place || '')} · official values (${esc(cur.official.source)})` : cur.place ? `${esc(cur.place)} · QK estimate from the recipe` : ref.t === 'dish' ? 'QK estimate · worked out from the ingredients' : ref.t === 'indb' ? 'Indian Nutrient Databank' : ref.t === 'bc' ? (hit.food.source === 'FatSecret' ? 'FatSecret (live search)' : 'Packaged food · label values (Open Food Facts)') : 'Ingredient (USDA)';
+  const eyebrow = cur.verified && cur.official ? `${esc(cur.place || '')} · <span class="ftag verified">✓ Verified by the restaurant</span>` : cur.official?.fromMenu ? `${esc(cur.place || '')} · calories from the menu` : cur.official ? `${esc(cur.place || '')} · official values (${esc(cur.official.source)})` : cur.place ? `${esc(cur.place)} · QK estimate from the recipe` : ref.t === 'dish' && d?.chain ? `${esc(d.chainLabel)} (${esc(N.COUNTRY_NAME[d.country] || d.country)}) · ${esc(N.basisHint(d))}` : ref.t === 'dish' ? 'QK estimate · worked out from the ingredients' : ref.t === 'indb' ? 'Indian Nutrient Databank' : ref.t === 'bc' ? (hit.food.source === 'FatSecret' ? 'FatSecret (live search)' : 'Packaged food · label values (Open Food Facts)') : 'Ingredient (USDA)';
   const starred = FP.isFav(F().favs, ref, title);
   let html = `<div class="grab"></div><button type="button" class="sheet-back" data-sheetback>&#8249; Back</button><div class="sheet-title"><div><span class="eyebrow">${eyebrow}</span><h2 class="display h2" style="margin-top:6px">${esc(title)}</h2></div>
     <button type="button" class="star ${starred ? 'on' : ''}" id="fsStar" aria-pressed="${starred}" aria-label="${starred ? 'Remove from favourites' : 'Add to favourites'}">${starred ? '★' : '☆'}</button></div>`;
@@ -1074,7 +1125,7 @@ function renderSheet() {
   }
   if (cur.weigh) html += `<label class="field">Weighed it? Plate contents in grams (optional)<input id="fsWeighed" type="number" inputmode="decimal" placeholder="e.g. 260" value="${cur.weighedG || ''}"></label>
     <p class="muted small fq-why" style="margin-top:-6px">Weigh a few photo meals and the app learns your portion sizes, so every photo after that is closer.</p>`;
-  if (cur.menuKey) html += `<div class="menu-kcal"><label class="field">${tr('Menu shows calories?')} (optional)<input id="fsMenuKcal" type="number" inputmode="numeric" placeholder="e.g. 550" value="${cur.official?.fromMenu ? cur.official.kcal : ''}"></label>${PHOTO_CONFIG.endpoint ? `<button type="button" class="ghost" id="fsMenuSnap" aria-label="Snap the menu to read the calories">📷 Snap menu</button><input type="file" accept="image/*" capture="environment" id="fsMenuPhoto" hidden>` : ''}</div>`;
+  if (cur.menuKey) html += `<div class="menu-kcal"><label class="field">${tr('Menu shows calories?')} (optional)<input id="fsMenuKcal" type="number" inputmode="numeric" placeholder="e.g. 550" value="${cur.official?.fromMenu ? cur.official.kcal : ''}"></label>${photoOK() ? `<button type="button" class="ghost" id="fsMenuSnap" aria-label="Snap the menu to read the calories">📷 Snap menu</button><input type="file" accept="image/*" capture="environment" id="fsMenuPhoto" hidden>` : ''}</div>`;
   if (cur.menuKey) html += `
     <p class="muted small fq-why" style="margin-top:-6px">In the UAE, chain menus must show calories. Type the number and the app uses it, for you now and next time. QK reviews it too.</p>`;
   // Which meal (logging lunch at 7 pm, or yesterday's dinner): one tap, defaults to now.
@@ -1161,7 +1212,7 @@ function addEntry(ref, opts, source, extra = {}) {
   if (viewDays < 0) { viewDays = 0; queueMicrotask(() => ctx.toast('Logged for today: food is logged on the day you eat it')); }
   const meal = extra.meal || addTarget || nowMeal();
   if (addTarget) queueMicrotask(() => { addTarget = null; renderAdd(); }); // everything added in this tap goes to that meal
-  const at = extra.at ?? (viewDays || meal !== nowMeal() ? timeFor(meal, viewDays, Date.now(), ramadan()) : Date.now());
+  const at = extra.at ?? (viewDays || meal !== nowMeal() ? timeFor(meal, viewDays, Date.now(), ramadan(), fastOn(viewDays)) : Date.now());
   const e = { id: uid(), at, meal, source, ...entryFrom(ref, opts, extra), ...(extra.photo ? { photo: extra.photo } : {}) };
   if (extra.stage) { staged.push(e); return e; }
   F().log.push(e);
@@ -1178,7 +1229,7 @@ function editEntry(id) {
   openSheet(it.ref, it.opts, (o, ref, extra) => {
     if (ref.id !== it.ref.id) { delete it.photoG; delete it.weighedG; } // a different dish: the photo estimate no longer applies
     const days = Math.round((new Date(dayKeyOf(Date.now())) - new Date(dayKeyOf(it.at))) / DAYMS);
-    const meal = extra.meal || it.meal, at = meal === it.meal ? it.at : timeFor(meal, days, Date.now(), ramadan());
+    const meal = extra.meal || it.meal, at = meal === it.meal ? it.at : timeFor(meal, days, Date.now(), ramadan(), fastOn(days));
     Object.assign(it, entryFrom(ref, o, extra), { id: it.id, at, meal });
     if (weigh && ref.id === it.ref.id) { if (extra.weighedG) it.weighedG = extra.weighedG; else delete it.weighedG; }
     ctx.persist(); renderFood(); renderSnap();
@@ -1271,7 +1322,7 @@ function openPlaceSheet(q = '') {
   cur = { mode: 'place', dish: null };
   const places = F().places.map(p => `<option value="${esc(p.name)}">`).join('');
   $('#foodSheetBody').innerHTML = `<div class="grab"></div><div><span class="eyebrow">Add a place</span><h2 class="display h2" style="margin-top:6px">Where did you eat?</h2></div>
-    ${PHOTO_CONFIG.endpoint ? `<label class="ghost full mn-snap" id="plMenuSnap">📷 Photo of the whole menu<input type="file" id="plMenuFile" accept="image/*" hidden></label>
+    ${photoOK() ? `<label class="ghost full mn-snap" id="plMenuSnap">📷 Photo of the whole menu<input type="file" id="plMenuFile" accept="image/*" hidden></label>
     <p class="muted small" style="margin:-4px 0 0">The app reads every item. QK checks it, then everyone using the app can find this place.</p>` : ''}
     <label class="field">Place<input id="plName" list="plList" placeholder="e.g. Ali's dhaba, the cart outside the gym" value=""><datalist id="plList">${places}</datalist></label>
     <label class="field">What you had<input id="plItem" placeholder="e.g. Chicken cheese burger" value="${esc(q)}"></label>
@@ -1367,7 +1418,7 @@ async function runPhoto(file, hint = null) {
     if (snap?.file === file) removeEntries(snap.ids, true); // re-reading the same photo with a note replaces the first try
     place(r);
   } catch (err) {
-    box.innerHTML = `<div class="card"><b>Couldn’t read the photo</b><p class="muted small" style="margin:6px 0 0">${esc(err.message === 'no-endpoint' ? 'Photo recognition isn’t switched on yet.' : err.message === 'busy' ? 'Lots of people are snapping right now. Try again in a minute, or say or search what you ate.' : 'Check your connection and try again, or search for the dish.')}</p></div>`;
+    box.innerHTML = `<div class="card"><b>Couldn’t read the photo</b><p class="muted small" style="margin:6px 0 0">${esc(err.message === 'no-endpoint' ? 'Photo recognition isn’t switched on yet.' : err.message === 'no-consent' ? (cloudFoodState().off ? 'Food AI is off in Food settings, so nothing was sent. Search for the dish or say what you ate.' : 'Nothing was sent. Search for the dish or say what you ate instead.') : err.message === 'busy' ? 'Lots of people are snapping right now. Try again in a minute, or say or search what you ate.' : err.message === 'timeout' ? 'Reading the photo took too long. Search for the dish or say what you ate.' : err.message === 'not-read' ? 'Couldn’t name the food in this photo. Search for the dish or say what you ate.' : 'Check your connection and try again, or search for the dish.')}</p></div>`;
   }
   function place(r) {
     // Food on a stove or a stall's display isn't a meal yet: don't log it unless the person says so.
@@ -1481,6 +1532,18 @@ function onSnapClick(e) {
     snap = null; $('#foodPhotoBox').hidden = true; $('#foodPhotoBox').innerHTML = '';
   }
 }
+/**
+ * Snap buttons (Nutrition and Today): shown only with the photo server AND an adult. Under 18 or age unknown, one plain
+ * line takes the button's place. Runs on every Nutrition draw, so a corrected age or an 18th birthday unlocks it.
+ */
+export function applyPhotoGate() {
+  const ok = photoOK(), minor = photoMinor();
+  for (const id of ['#foodPhotoBtn', '#snapMeal']) { const b = $(id); if (b) b.hidden = !ok; }
+  const btn = $('#foodPhotoBtn'); if (!btn) return;
+  let note = $('#foodPhotoMinor');
+  if (minor && !note) { note = document.createElement('p'); note.id = 'foodPhotoMinor'; note.className = 'muted small'; note.textContent = MINOR_PHOTO_NOTE; (btn.closest('.add-bar') || btn).after(note); }
+  if (note) note.hidden = !minor;
+}
 function showNoEndpoint() {
   const box = $('#foodPhotoBox'); box.hidden = false;
   box.innerHTML = `<div class="card"><b>Photo recognition needs its server</b><p class="muted small" style="margin:6px 0 0">Run <code>tools/food-vision-server.mjs</code> with your AI key and set <code>PHOTO_CONFIG.endpoint</code> in <code>js/foodphoto.js</code>. Until then, search for the dish; it takes two taps.</p></div>`;
@@ -1557,13 +1620,31 @@ function withMenus(q, m) {
 
 /* ---------- Say it ---------- */
 // js/listen.js keeps the microphone from getting stuck after the first use (found on a real iPhone).
+// Words heard while speaking show in the box at once; reading them into foods (the slow part) waits for a pause in the
+// words or the final result, instead of running on every partial guess (QK's phone, 2026-12-09: voice logging lagged).
+let voiceTimer = 0, lastVoiceRender = 0;
+const VOICE_SETTLE_MS = 200;
+function showHeard(text) {
+  const h = $('#foodResults .meal-heard'); if (!h) return;
+  h.innerHTML = `<span class="muted small">${tr('Heard')}</span> “${esc(text.trim())}”`;
+}
+// After a failed upload the phone's own recogniser is used for 10 minutes, so "say it again" works without the server.
+const cloudVoiceOn = () => cloudVoiceUsable({ enabled: !!F().cloudVoice, profile: ctx.S.profile }) && !(Date.now() - (F().cloudVoiceFail || 0) < 6e5);
+let clip = null;
+function cancelClip() {
+  if (!clip) return; clip.cancel(); clip = null; voiceOn = false;
+  const btn = $('#foodVoice'); btn?.classList.remove('listening'); const l = btn?.querySelector('span'); if (l) l.textContent = tr('Say what you ate');
+}
 function startVoice() {
   const input = $('#foodSearch'), btn = $('#foodVoice'), label = btn.querySelector('span');
+  if (clip) { const c = clip; clip = null; c.stop().then(blob => cloudHeard(blob, c.before, c.session)); return; }
   if (listening() && btn.classList.contains('listening')) { stopListening(); return; }
+  if (cloudVoiceOn()) return startCloudVoice();
   if (!canListen()) { input.focus(); input.placeholder = 'Type it: do roti aur chicken karahi'; ctx.toast('Type what you ate, e.g. “do roti aur karahi”'); return; }
   // Urdu screen → Urdu speech; otherwise Indian English, which hears desi dish names and Roman Urdu best.
   // If the phone can't do the language (no iPhone can do Urdu), js/listen.js moves to the next one by itself.
-  const lang = F().voiceLang || (getLang() === 'ur' ? 'ur-PK' : 'en-IN');
+  const en = englishVoice(), lang = en ? 'en-IN' : F().voiceLang || (getLang() === 'ur' ? 'ur-PK' : 'en-IN');
+  if (en) prepareVocab();
   btn.classList.add('listening'); label.textContent = tr('Listening… tap to stop'); voiceOn = true;
   // Tapping again adds to what's already there instead of starting over (QK, 2026-11-30: a pause stopped it, and the
   // next tap wiped the first half).
@@ -1575,16 +1656,85 @@ function startVoice() {
   input.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   listen({
     // Stops only when they tap the mic again: a pause while remembering the next food doesn't end it.
-    lang, manual: true,
+    lang, manual: true, ...(en ? { dual: false, english: true, hints: hardHints() } : {}),
     // Each piece of speech comes with a few guesses: keep the one that names the most foods.
     // The iPhone writes Hindi words in Hindi letters ("घी"): the food list reads Roman Urdu ("ghee").
-    onText: (text, final, alts) => { if (session !== voiceSession) return; alts = alts.map(hindiToRoman); input.value = join(final && alts.length > 1 ? bestTranscript(alts) : hindiToRoman(text)); $('#foodClear').hidden = !input.value; renderResults(); },
+    onText: (text, final, alts) => {
+      if (session !== voiceSession) return;
+      clearTimeout(voiceTimer);
+      // English only: the words stay exactly as heard; the recogniser's other guesses only feed "Did you mean".
+      if (en) { if (final) VT.setAlts(alts.filter(a => a !== text)); input.value = join(text); $('#foodClear').hidden = !input.value; }
+      if (en && final) { renderResults(); cloudVoiceHelp(); return; }
+      if (en) { showHeard(input.value); const wait = lastVoiceRender + VOICE_SETTLE_MS - Date.now(); if (wait <= 0) { lastVoiceRender = Date.now(); renderResults(); } else voiceTimer = setTimeout(() => { if (session === voiceSession) { lastVoiceRender = Date.now(); renderResults(); } }, wait); return; }
+      if (final) { const infos = (alts.length > 1 ? alts : [text]).map(voiceFoodInfo), texts = infos.map(i => i.text), pick = texts.length > 1 ? bestTranscript(texts) : texts[0];
+        if (infos[texts.indexOf(pick)]?.sure === false) voiceUnsure = true;
+        input.value = join(pick); $('#foodClear').hidden = !input.value; renderResults(); cloudVoiceHelp(); return; }
+      input.value = join(voiceFoodText(text)); $('#foodClear').hidden = !input.value; showHeard(input.value);
+      // Throttle, not debounce: the first words match at once, then at most one full match per VOICE_SETTLE_MS while
+      // the recogniser keeps sending partial results (often 5–10 a second), plus one at the end of each burst.
+      const wait = lastVoiceRender + VOICE_SETTLE_MS - Date.now();
+      if (wait <= 0) { lastVoiceRender = Date.now(); renderResults(); }
+      else voiceTimer = setTimeout(() => { if (session === voiceSession) { lastVoiceRender = Date.now(); renderResults(); } }, wait);
+    },
     onEnd: heard => {
-      voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); renderResults();
+      clearTimeout(voiceTimer); voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); renderResults();
       if (!heard) ctx.toast('Didn’t catch anything. Tap the mic and say it again.');
     },
     onError: () => ctx.toast('Couldn’t hear that. Try again, or type it.'),
   });
+}
+
+// Cloud voice (js/voicecloud.js, off unless set up and switched on): record the clip, then the app's server sends it to
+// OpenAI with the food words to listen for. Any failure falls back to the phone's own recogniser.
+async function startCloudVoice() {
+  const input = $('#foodSearch'), btn = $('#foodVoice'), label = btn.querySelector('span');
+  const before = input.value.trim(), session = ++voiceSession;
+  try { const c = await recordClip(); clip = { ...c, before, session }; }
+  catch { F().cloudVoice = false; ctx.persist(); ctx.toast('Couldn’t use cloud recognition. Using your phone’s own instead.'); return startVoice(); }
+  btn.classList.add('listening'); label.textContent = tr('Listening… tap to stop'); voiceOn = true; heardByVoice = true;
+}
+async function cloudHeard(blob, before, session) {
+  const input = $('#foodSearch'), btn = $('#foodVoice'), label = btn.querySelector('span');
+  label.textContent = tr('Reading what you said…');
+  let text = '';
+  try { text = await transcribe(blob, { adult: aiAllowed() }); }
+  catch { voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); ctx.toast('Couldn’t reach the server. Say it again and your phone will listen.'); F().cloudVoiceFail = Date.now(); return; }
+  voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate');
+  if (session !== voiceSession) return;
+  if (!text) { ctx.toast('Didn’t catch anything. Tap the mic and say it again.'); return renderResults(); }
+  const info = englishVoice() ? { text, sure: true } : voiceFoodInfo(text); if (info.sure === false) voiceUnsure = true;
+  input.value = collapseRepeats([before, info.text].filter(Boolean).join(', ')); $('#foodClear').hidden = !input.value; renderResults(); cloudVoiceHelp();
+}
+// The on-device matcher was unsure or found nothing: ask Claude through the app's server (js/foodcloud.js). Adults who
+// allowed Food AI only; offline or any failure leaves the card exactly as the phone read it.
+async function cloudVoiceHelp() {
+  const q = $('#foodSearch').value; if (!heardByVoice || !q.trim() || aiExtra?.q === q) return;
+  const endpoint = FOODCLOUD_CONFIG.voiceParseEndpoint || (PHOTO_CONFIG.endpoint ? PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-voice-parse') : '');
+  // English only: each open question goes on its own (words only); an answer can tick a food only if it names one dish
+  // in the app's list (js/voicetier.js cloudVerdict).
+  if (englishVoice()) {
+    if (!endpoint || !lastTier?.ask.length) return;
+    const changed = await VT.askCloud(lastTier, g => voiceFallback({ transcript: g.heard, local: { items: [], unknown: [g.heard] }, search: N.search, lookup: N.lookup, endpoint, sure: false }));
+    if (changed && $('#foodSearch').value === q) renderResults();
+    return;
+  }
+  const mq = sharedCount(q) > 1 ? stripShared(q) : q;
+  const found = await voiceFallback({ transcript: mq, local: withMenus(mq, parseMeal(mq)), search: N.search, lookup: N.lookup, endpoint, sure: !voiceUnsure });
+  if (!found?.length || $('#foodSearch').value !== q) return;
+  aiExtra = { q, items: found }; renderResults();
+}
+function renderFoodAISetting() {
+  const box = $('#foodCloudAI'); if (!box) return;
+  box.hidden = !PHOTO_CONFIG.endpoint || !aiAllowed();
+  const cb = $('#foodCloudAIOn'); if (cb) cb.checked = !cloudFoodState().off;
+}
+function renderCloudVoiceSetting() {
+  renderFoodAISetting();
+  const box = $('#foodCloudVoice'); if (!box) return;
+  const offered = !!VOICE_CONFIG.endpoint && cloudVoiceUsable({ enabled: true, profile: ctx.S.profile });
+  box.hidden = !offered;
+  const cb = $('#foodCloudVoiceOn'); if (cb) cb.checked = !!F().cloudVoice && offered;
+  const ve = $('#foodVoiceEnOn'); if (ve) ve.checked = !!F().voiceEnglish;
 }
 
 /* ---------- Scan a barcode ---------- */
@@ -1694,7 +1844,7 @@ function renderPlanForm(box, a, first) {
     ${+a.meals > 3 ? `<div class="fq"><span class="eyebrow">Snacks you like</span>${likes('snack')}</div>` : ''}
     <div class="fq" id="planWhere"><span class="eyebrow">Where do you buy your food?</span>${chips('pwhere', WHERE.map(w => [w.id, w.label]), id => (a.where || shopsIn()) === id)}</div>
     <div class="fq" id="planBudget"><span class="eyebrow">Budget</span>${chips('pbudget', BUDGETS.map(w => [w.id, w.label]), id => (a.budget || 'normal') === id)}
-      <p class="muted small" style="margin:4px 0 0">${(a.where || shopsIn()) === 'pk' || a.budget === 'tight' ? 'The app leaves out foods that are hard to find or costly there, like Greek yogurt, tofu' + (a.budget === 'tight' ? ', whey, nuts and mutton' : '') + ', unless you tick them above.' : 'Choose "Keep it affordable" and the app builds the plan from everyday staples.'}</p></div>
+      <p class="muted small" style="margin:4px 0 0">${(a.where || shopsIn()) === 'pk' || a.budget === 'tight' ? 'The app leaves out foods that are hard to find or costly there, like Greek yoghurt, tofu' + (a.budget === 'tight' ? ', whey, nuts and mutton' : '') + ', unless you tick them above.' : 'Choose "Keep it affordable" and the app builds the plan from everyday staples.'}</p></div>
     <div class="fq"><span class="eyebrow">Anything you can't eat?</span>${chips('pavoid', AVOID.map(x => [x.id, x.label]), id => a.avoid.includes(id))}</div>
     <button type="button" class="cta full" data-plan="make">${tr('Make my plan')}</button>`;
 }
@@ -1839,18 +1989,26 @@ function renderWeight() {
   const recentW = ws.slice(-7).reverse();
   box.innerHTML = `<div class="card-head"><b>${tr('Your weight')}</b>${last ? `<span class="data">${last.kg} kg${trendNow != null ? ` <span class="muted">· trend ${trendNow}</span>` : ''}</span>` : ''}</div>
     ${ci}
+    ${hkWeighHTML(ws)}
     ${weekNoteHTML(due)}
     ${decision && decision.kind !== 'weigh' ? '' : burnHTML()}
     ${ser.pts.length > 1 ? `<div class="seg wrange" role="group" aria-label="Range">${RANGES.map(r => `<button type="button" data-range="${r.id}" class="${r.id === wRange ? 'on' : ''}" aria-pressed="${r.id === wRange}">${r.label}</button>`).join('')}</div>
       ${chartSVG(ser)}
       <p class="muted small" style="margin:0">${ser.change != null ? `${fmtKg(ser.change)} in ${ser.days} days` : ''}${ser.sinceStart != null && wRange !== 'all' ? ` · ${fmtKg(ser.sinceStart)} since you started (${new Date(ser.startAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })})` : ''}</p>`
       : ws.length ? '<p class="muted small" style="margin:0">Your graph starts with your second weigh-in.</p>' : ''}
-    ${recentW.length > 1 ? `<details class="fold"><summary class="small">Recent weigh-ins, with the trend</summary><div class="list">${recentW.map(w => { const tw = FP.trendAt(ws, w.at); return `<div class="row small"><span>${new Date(w.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="data">Scale ${w.kg}${tw != null ? ` · trend ${tw}` : ''}${cycleTag(ctx.S, w.at) ? ' <span class="ftag">before period</span>' : ''}</span></div>`; }).join('')}</div>
+    ${recentW.length > 1 ? `<details class="fold"><summary class="small">Recent weigh-ins, with the trend</summary><div class="list">${recentW.map(w => { const tw = FP.trendAt(ws, w.at); return `<div class="row small"><span>${new Date(w.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="data">Scale ${w.kg}${tw != null ? ` · trend ${tw}` : ''}${w.src === 'health' ? ' <span class="ftag">Apple Health</span>' : ''}${cycleTag(ctx.S, w.at) ? ' <span class="ftag">before period</span>' : ''}</span></div>`; }).join('')}</div>
       <p class="muted small" style="margin:4px 0 0">The trend is the average of the last 7 days. One high morning (salt, water, a late dinner) barely moves it.</p></details>` : ''}
     <div class="weigh"><label class="field">Weigh-in (${ctx.S.profile.unit === 'lb' ? 'lb' : 'kg'})<input id="wkKg" type="number" inputmode="decimal" step="0.1" placeholder="${last ? last.kg : 'e.g. 72.5'}"></label><button type="button" class="ghost" id="wkSave">Save</button></div>
     <p class="muted small" style="margin:0">${due ? '' : `Next check-in ${A.checkinDow != null ? `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][A.checkinDow]}, ` : ''}in ${daysToCheckin(ws, A)} day${daysToCheckin(ws, A) === 1 ? '' : 's'} (<button type="button" class="linkbtn" id="wkDay">${A.checkinDow != null ? 'change day' : 'pick a day'}</button>). `}Step goal: <b>${fmt(stepGoal(A, avgStepsNow()))}</b> a day${t?.adjust ? ` · calories ${t.adjust > 0 ? '+' : '−'}${Math.abs(t.adjust)} from your check-ins` : ''}.
       <button type="button" class="linkbtn" id="wkCal">Add check-in reminders to my calendar</button></p>
     ${cycleHTML()}`;
+}
+// The newest weigh-in came from a smart scale through Apple Health (js/healthsync.js): say so, and let them change it.
+let fixHk = null;
+function hkWeighHTML(ws) {
+  const hw = healthWeighIn(ws); if (!hw) return '';
+  const when = new Date(hw.at).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  return `<p class="small" style="margin:0" id="wkFromHealth">${hw.kg} kg from Apple Health (${esc(hw.srcName || 'your scale')}), ${esc(when)}${hw.edited ? ', changed by you' : ''}. <button type="button" class="linkbtn" id="wkFix">Change it</button></p>`;
 }
 // A note on this week's check-in (js/weeknote.js): quick reasons and a line of text. Any reason holds the targets.
 function weekNoteHTML(due) {
@@ -1880,16 +2038,8 @@ function onWeightClick(e) {
   if (wn) { NOTE.toggleReason(adaptState(), wn.dataset.wnote); decision = null; ctx.persist(); return renderWeight(); }
   const r = e.target.closest('[data-range]'); if (r) { wRange = r.dataset.range; return renderWeight(); }
   const bd = e.target.closest('[data-bigday]'); if (bd) return addBigDay(+bd.dataset.bigday);
-  if (e.target.closest('#wkSave')) {
-    const lb = ctx.S.profile.unit === 'lb', raw = +$('#wkKg').value, kg = Math.round((lb ? raw / 2.2046 : raw) * 10) / 10;
-    if (!(kg > 25 && kg < 350)) return ctx.toast(`Enter your weight in ${lb ? 'lb' : 'kg'}`);
-    // A big jump from the last two weeks is usually a typo (or lb typed as kg): check before it moves the targets.
-    const recent = allWeights(ctx.S).filter(w => w.at > Date.now() - 14 * 864e5).slice(-3), ref = recent.length ? recent.reduce((a, w) => a + w.kg, 0) / recent.length : null;
-    if (ref && Math.abs(kg - ref) / ref > 0.05 && typeof confirm === 'function' && !confirm(`${kg} kg is ${Math.abs(Math.round((kg - ref) * 10) / 10)} kg ${kg > ref ? 'more' : 'less'} than your recent weigh-ins. Save it anyway?`)) return;
-    F().weights.push({ at: Date.now(), kg }); ctx.S.profile.weightKg = kg; $('#tWeight').value = kg;
-    decision = checkinDue(allWeights(ctx.S), adaptState()) ? currentDecision() : null;
-    ctx.persist(); ctx.toast('Weight saved'); return renderFood();
-  }
+  if (e.target.closest('#wkFix')) { const hw = healthWeighIn(allWeights(ctx.S)); if (!hw) return; fixHk = hw.hk; const lb = ctx.S.profile.unit === 'lb'; $('#wkKg').value = lb ? Math.round(hw.kg * 2.2046 * 10) / 10 : hw.kg; $('#wkKg').focus(); return; }
+  if (e.target.closest('#wkSave')) { saveWeighIn($('#wkKg').value); return; }
   const c = e.target.closest('[data-choice]');
   if (c && decision && c.dataset.choice === 'undo') {
     // Only weigh-ins typed here can be undone (body-scan weights belong to their scan).
@@ -1935,7 +2085,7 @@ const mrOn = usual => MR.enabled(F().mealRemind, usual) && notifyLevel(ctx.S) !=
 const loggedSlots = t => new Set(F().log.filter(e => dayKeyOf(e.at) === dayKeyOf(t)).map(e => e.meal));
 async function mealReminders({ opened = false } = {}) {
   if (!ctx) return;
-  const now = Date.now(), today = dayKeyOf(now), f = F(), usual = MR.usualTimes(f.log, now);
+  const now = Date.now(), today = dayKeyOf(now), f = F(), usual = MR.withStarter(MR.usualTimes(f.log, now), f.log, now);
   // Anything scheduled earlier whose time has passed has gone out: count it as sent, so it never repeats today.
   const sent = (f.remindSent ||= {}), planned = f.remindPlanned || {};
   for (const [k, slots] of Object.entries(planned)) for (const [slot, at] of Object.entries(slots)) if (at <= now) { const l = (sent[k] ||= []); if (!l.includes(slot)) l.push(slot); }
@@ -1950,7 +2100,7 @@ async function mealReminders({ opened = false } = {}) {
       f.remindPlanned = {};
       if (on && (await ln.checkPermissions()).display === 'granted') {
         const list = [...todayPlan.map(x => ({ ...x, off: 0 })), ...tomorrowPlan.map(x => ({ ...x, off: 1 }))].map(x => ({ ...x, at: x.due ? now + 2000 : x.at }));
-        if (list.length) await ln.schedule({ notifications: list.map(x => ({ id: MR.notifId(x.slot, x.off), ...MR.message(x.slot), schedule: { at: new Date(x.at) }, extra: { url: './?tab=food' } })) });
+        if (list.length) await ln.schedule({ notifications: list.map(x => ({ id: MR.notifId(x.slot, x.off), ...MR.message(x.slot, !!usual[x.slot]?.starter), schedule: { at: new Date(x.at) }, extra: { url: './?tab=food' } })) });
         for (const x of list) ((f.remindPlanned[dayKeyOf(x.at)] ||= {})[x.slot] = x.at);
         ctx.persist(); return;
       }
@@ -1969,7 +2119,7 @@ async function mealReminders({ opened = false } = {}) {
     // While the app is open: a reminder that's due now, as a notification if allowed, else the same in-app nudge.
     const due = todayPlan.filter(x => x.due && !(sent[today] || []).includes(x.slot));
     if (!due.length) return save();
-    const x = due[0], m = MR.message(x.slot); // at most one at a time; the next waits for the next check
+    const x = due[0], m = MR.message(x.slot, !!usual[x.slot]?.starter); // at most one at a time; the next waits for the next check
     if (!ln && 'Notification' in window && Notification.permission === 'granted') {
       const reg = await navigator.serviceWorker?.getRegistration?.();
       reg ? reg.showNotification(m.title, { body: m.body, icon: 'icons/icon-192.png', tag: 'qk-meal-' + x.slot }) : new Notification(m.title, { body: m.body, tag: 'qk-meal-' + x.slot });
@@ -1985,7 +2135,7 @@ function renderMealRemindInfo() {
   el.textContent = ramadan() ? 'Paused during Ramadan: meal times change while fasting.'
     : set === 'off' ? 'Off. Your training-day and check-in reminders are separate.'
     : known.length ? `You usually log ${known.map(s => `${s.toLowerCase()} around ${MR.fmtMin(usual[s].min)}`).join(', ')}. If one isn't logged ${MR.GRACE_MIN} minutes after that, the app sends one gentle reminder that day (never 11 pm–8 am).${LN() ? '' : ' If the app is closed then, you see it when you next open the app.'}${notifyLevel(ctx.S) === 'off' ? ' Reminders are off above, so none go out.' : ''}`
-    : `The app learns your usual meal times from your logs: about ${MR.MIN_LOGS} days of a meal in the last two weeks. Until then, no meal reminders.`;
+    : `The app learns your usual meal times from your logs: about ${MR.MIN_LOGS} days of a meal in the last two weeks. Until then, in your first two weeks after your first log, starter reminders come at 9:00, 1:30 pm and 8:00 pm.`;
 }
 // The weekly check-in reminder (feature-flow comparison 2026-12-06: MacroFactor's check-in fires on the chosen day).
 // iPhone: a local notification at 09:00 on the check-in day, so it arrives with the app closed. Web: shown while the
@@ -2101,6 +2251,7 @@ async function openShared() {
     await c.delete('shared-meal');
     const blob = await r.blob(), taken = +r.headers.get('x-taken') || Date.now();
     history.replaceState(null, '', location.pathname);
+    if (photoMinor()) return applyPhotoGate();
     if (!PHOTO_CONFIG.endpoint) return showNoEndpoint();
     runPhoto(new File([blob], 'shared.jpg', { type: blob.type || 'image/jpeg', lastModified: taken }));
   } catch {}
@@ -2198,6 +2349,26 @@ function learnFromBreak() {
   if (out) ctx.persist();
 }
 
+/** Saves a weigh-in typed in kg or lb (the Nutrition weight card, and Home on a check-in day). Returns true when saved. */
+export function saveWeighIn(value) {
+  const lb = ctx.S.profile.unit === 'lb', raw = +value, kg = Math.round((lb ? raw / 2.2046 : raw) * 10) / 10;
+  if (!(kg > 25 && kg < 350)) { ctx.toast(`Enter your weight in ${lb ? 'lb' : 'kg'}`); return false; }
+  // A big jump from the last two weeks is usually a typo (or lb typed as kg): check before it moves the targets.
+  const recent = allWeights(ctx.S).filter(w => w.at > Date.now() - 14 * 864e5).slice(-3), ref = recent.length ? recent.reduce((a, w) => a + w.kg, 0) / recent.length : null;
+  if (ref && Math.abs(kg - ref) / ref > 0.05 && typeof confirm === 'function' && !confirm(`${kg} kg is ${Math.abs(Math.round((kg - ref) * 10) / 10)} kg ${kg > ref ? 'more' : 'less'} than your recent weigh-ins. Save it anyway?`)) return false;
+  const fixing = fixHk != null && F().weights.find(w => w.hk === fixHk); fixHk = null;
+  if (fixing) { fixing.kg = kg; fixing.edited = true; } // a scale weigh-in corrected by hand: changed here only (it stays as it was in Apple Health)
+  else { const at = Date.now(); F().weights.push({ at, kg }); saveTypedWeight(kg, at).catch(() => {}); } // to Apple Health too, when weight is turned on there
+  ctx.S.profile.weightKg = allWeights(ctx.S).pop()?.kg ?? kg; if ($('#tWeight')) $('#tWeight').value = ctx.S.profile.weightKg;
+  decision = checkinDue(allWeights(ctx.S), adaptState()) ? currentDecision() : null;
+  ctx.persist(); ctx.toast('Weight saved'); renderFood(); return true;
+}
+/** For Home (js/app.js): is today a check-in day with no weigh-in yet? { due, first, unit, last } */
+export function weighInToday(now = Date.now()) {
+  const ws = allWeights(ctx.S), last = ws[ws.length - 1], today = FP.dayKey(now);
+  const weighed = !!last && FP.dayKey(last.at) === today;
+  return { due: checkinDue(ws, adaptState(), now) && !weighed, first: !ws.length, unit: ctx.S.profile.unit === 'lb' ? 'lb' : 'kg', last: last?.kg ?? null };
+}
 /** For Home's food line (js/app.js, UX sweep #25): today's calories left against the same target as the calories card. */
 export function foodLeftToday() {
   const t = dayT(0); if (!t) return null;

@@ -12,7 +12,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
 (async () => {
   const b = await launch();
-  const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); await c.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch {} });
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/supabase\.co/, r => r.fulfill({ status: 200, body: '' }));
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -21,7 +21,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
   const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
   const shot = n => process.env.SHOTS ? p.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }) : null; // SHOTS=dir to save screens
-  const tap = async sel => { await p.$eval(sel, el => el.scrollIntoView({ block: 'center' })); await p.click(sel); await p.waitForTimeout(350); };
+  const tap = async sel => { await p.$eval(sel, el => { for (let d = el.closest('details'); d; d = d.parentElement?.closest('details')) if (!el.closest('summary') || el.closest('summary').parentElement !== d) d.open = true; el.scrollIntoView({ block: 'center' }); }); /* opens folds such as Training's "More" (2026-12-09) */ await p.click(sel); await p.waitForTimeout(350); };
 
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
   for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
@@ -41,18 +41,18 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
   await tap('#nextBtn');
   check('Start opens the workout overview: today\'s exercises and minutes in one place', await vis('#rsheet #qkPlan') && (await p.$$('#rsheet #planRows .plan-row')).length > 0 && /min/.test(await text('#planMins')));
-  check('…"How are you today?" is on it, optional (3 questions), not a pop-up', await vis('#ovReady') && (await p.$$('#ovReady [data-rq]')).length === 9);
-  check('…the warm-up is a switch, on by default', await vis('#ovWarm') && await p.isChecked('#ovWarm'));
-  check('…one Start button at the bottom, and Log it for training done elsewhere', await vis('#rsheetBody > #planStart') && await vis('#rsheet [data-ovlog=log]'));
-  check('…and the camera coach, for training without a plan', await vis('#rsheet [data-ovcam]'));
-  await p.click('#ovWarm'); await p.waitForTimeout(150);
-  check('…turning the warm-up off is remembered', (await S()).prog?.skipDrills === true);
+  // Optimise pass 2026-12-10: Start at the top; the one readiness question (Home's Great / OK / Rough), optional;
+  // no warm-up tick (the warm-up is the first card of the workout list); Log it and the camera under "Other ways".
+  check('…"How do you feel today?" is on it, optional (Great / OK / Rough), not a pop-up', await vis('#ovReady') && (await p.$$('#ovReady [data-ovfeel]')).length === 3);
+  check('…quick mode: no warm-up tick on the sheet', !(await p.$('#ovWarm')));
+  check('…one Start button at the top, and Log it for training done elsewhere', await vis('#rsheetBody #ovStart > #planStart') && !!(await p.$('#rsheet [data-ovlog=log]')));
+  check('…and the camera coach, for training without a plan', !!(await p.$('#rsheet [data-ovcam]')));
   await tap('#rsheetBack');
   check('closing the overview puts QK\'s plan back off the tab', !(await vis('#qkPlan')) && await p.evaluate(() => document.querySelector('#qkPlan').parentElement.id === 'qkHome'));
 
   await tap('#nextBtn'); await tap('#planStart'); await p.waitForTimeout(400);
   check('Start goes straight to the set list (no warm-up, no question pop-up)', await vis('#workout') && await vis('[data-wlex]') && await p.evaluate(() => document.querySelector('#rsheet').hidden));
-  check('…the skipped question is not asked again today', (await S()).checkin?.day === await p.evaluate(() => new Date().toDateString()));
+  check('…the warm-up is the first card of the set list', await p.$eval('#wlList > :first-child', el => el.id === 'wlWarmCard').catch(() => false));
   check('the help line shows for a first workout', await vis('#wlHelp'));
   const ex = await p.evaluate(() => [...document.querySelectorAll('[data-wlex]')].find(e => e.querySelectorAll('.wl-row').length >= 3)?.dataset.wlex); // set 2 must be a middle set
   const row = n => `[data-wlex="${ex}"] .wl-row[data-wln="${n}"]`;
@@ -125,6 +125,11 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('the workout screen lights Training in the tab bar, not Home', await p.evaluate(() => document.querySelector('.tabs [data-tab=train]').classList.contains('on')));
   const cd = '[data-wlcardio="cardio20"]';
   check('cardio: every machine to pick, minutes, no timer', (await p.$$(`${cd} [data-cdm]`)).length >= 6 && (await p.$$(`${cd} [data-cdmin]`)).length >= 4 && !/QK coaches this one with a timer/.test(await text(cd)));
+  // 2026-12-12: rower uses the 2024 Compendium steady value (02071, 5.0); the air bike has no source, so it says so.
+  await p.click(`${cd} [data-cdm=rower]`); await p.click(`${cd} [data-cdmin="30"]`); await p.waitForTimeout(150);
+  check('…80 kg, 30 min rower: about 200 kcal, no estimate note', /About 200 kcal for 80 kg/.test(await text(cd)) && !(await p.$(`${cd} #cdEstNote`)), await text(cd));
+  await p.click(`${cd} [data-cdm=airbike]`); await p.waitForTimeout(150);
+  check('…air bike: the calories are labelled a rough estimate', /Rough estimate: there is no published figure for air bikes/.test(await text(cd)), await text(cd));
   await p.click(`${cd} [data-cdm=treadmill]`); await p.click(`${cd} [data-cdmin="10"]`); await p.waitForTimeout(150);
   check('…80 kg, 10 min treadmill: about 70 kcal', /About 70 kcal for 80 kg/.test(await text(cd)), await text(cd));
   await p.click(`${cd} [data-cddone]`); await p.waitForTimeout(200);
@@ -139,7 +144,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // Next day, set 1 far heavier than planned (QK, 2026-12-04): no typo question; "How did it feel?" re-plans the rest.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.sessions.forEach(x => { x.at -= 864e5; }); delete S.wl; delete S.checkin; S.prog = { ...(S.prog || {}), override: {} }; S.program.log = []; delete S.program.pick; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
-  await tap('#nextBtn'); if (await p.isChecked('#ovWarm').catch(() => false)) await p.click('#ovWarm'); await tap('#planStart'); await p.waitForTimeout(400);
+  await tap('#nextBtn'); await tap('#planStart'); await p.waitForTimeout(400);
   const r1 = `[data-wlex="${ex}"] .wl-row[data-wln="1"]`, r2 = `[data-wlex="${ex}"] .wl-row[data-wln="2"]`;
   const planKg = +(await p.inputValue(`${r1} [data-wlf=kg]`));
   await p.fill(`${r1} [data-wlf=kg]`, String(planKg * 2)); await tap(`${r1} [data-wltick]`);
@@ -166,7 +171,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // Day calendar on top of Training (QK, 2026-12-05): 21 days, today selected, trained days ticked, splits shown.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.plan = { ...(S.plan || {}), days: [1, 2, 3, 4, 5, 6, 0] }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
-  check('day calendar sits on top of Training, above the programme', await vis('#trainCal') && await p.evaluate(() => { const c = document.querySelector('#trainCal'), h = document.querySelector('#progHero'); return !!(c.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+  // Training redesign (v221, 2026-12-12): the programme leads and the day calendar sits below it.
+  check('the programme leads Training, with the day calendar below it', await vis('#trainCal') && await p.evaluate(() => { const c = document.querySelector('#trainCal'), h = document.querySelector('#progHero'); return !!(h.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING); }));
   check('…21 days: two weeks back, today, one week ahead', (await p.$$('#trainCal .tcal-d')).length === 21, (await p.$$('#trainCal .tcal-d')).length);
   check('…today is selected and in view', await p.evaluate(() => { const t = document.querySelector('#trainCal .tcal-d.sel'), s = document.querySelector('#trainCal .tcal-strip'); if (!t || t.dataset.tcal !== '0' || !/Today/.test(t.innerText)) return false; const a = t.getBoundingClientRect(), b = s.getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }));
   check('…the date shows on every day', await p.evaluate(() => [...document.querySelectorAll('#trainCal .tcal-n')].every(n => /^\d{1,2}$/.test(n.textContent))));
@@ -398,11 +404,13 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   { // UX sweep #15: rehab is one tap from Training for everyone, not only for people who chose rehab at sign-up.
     await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.area = 'physical'; S.profile.also = []; delete S.rehab; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
     await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
+    await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); // other programmes sit under one fold (QK 2026-12-11)
     check('#15 Training ends with "Pain or injury?" for a client who didn\'t pick rehab', await vis('#painLine') && /Pain or injury/i.test(await text('#painLine')), await text('#painLine'));
     await tap('#painLine');
     check('#15 …it opens Rehab', await p.evaluate(() => document.querySelector('#rehab')?.classList.contains('on')));
-    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.area = 'rehab'; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
-    await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
+    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.area = 'rehab'; S.rehab = { ...(S.rehab || {}), active: { cond: 'lbp', startedAt: Date.now(), phase: 0, phaseStartedAt: Date.now(), acts: [], psfs: [], checkins: [], tests: [], kneeTests: [], notes: [], lastReassessAt: Date.now() } }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); // rehab shows on Training with a plan running (QK 2026-12-11)
+    await p.reload(); await p.waitForTimeout(700); await p.evaluate(() => document.querySelector('.tabs [data-tab=train]').click()); await p.waitForTimeout(500); // a rehab check-in sheet may be open over the tabs
+    await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; });
     check('#15 …and is hidden when the Rehab section is already on Training', !(await vis('#painLine'))); }
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();

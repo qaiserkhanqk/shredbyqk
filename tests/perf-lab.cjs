@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const vis = s => p.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, s);
   const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
   const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
-  const tap = async sel => { await p.$eval(sel, el => el.scrollIntoView({ block: 'center' })); await p.click(sel); await p.waitForTimeout(350); };
+  const tap = async sel => { await p.$eval(sel, el => { for (let d = el.closest('details'); d; d = d.parentElement?.closest('details')) if (!el.closest('summary') || el.closest('summary').parentElement !== d) d.open = true; el.scrollIntoView({ block: 'center' }); }); /* opens folds such as Training's "More" (2026-12-09) */ await p.click(sel); await p.waitForTimeout(350); };
   const train = async () => { await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400); };
 
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
@@ -27,15 +27,16 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.reload(); await p.waitForTimeout(700); await train();
 
   check('gym client: the sport section is hidden on Training', !(await vis('#athleteTools')));
-  check('…but the Performance lab line is at the bottom of Training', await vis('#perfLabBtn') && /Play a sport\?/.test(await text('#perfLine')));
-  await tap('#perfLabBtn');
+  await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); // under "Other programmes" (QK 2026-12-11)
+  check('…and no Performance lab line either: it is for athletes only (QK 2026-12-12)', !(await vis('#perfLabBtn')));
+  await p.evaluate(() => document.querySelector('#perfLabBtn').click()); // the sheet itself, still reachable from code
   check('the line opens the Performance lab: sport programme, Combine and 3D Lab', await vis('#rsheet [data-perf=sport]') && await vis('#rsheet [data-perf=combine]') && await vis('#rsheet [data-perf=lab]'));
   check('…every sport the app lists is named', /Cricket/.test(await text('#rsheet [data-perf=sport]')) && /Football/.test(await text('#rsheet [data-perf=sport]')) && /HYROX/.test(await text('#rsheet [data-perf=sport]')));
   await tap('#rsheet [data-perf=sport]');
   check('"Train for your sport" opens the sport picker', await vis('#rsheet .sport-grid [data-sport=football]'));
-  await tap('#rsheetBack'); await tap('#perfLabBtn'); await tap('#rsheet [data-perf=combine]');
+  await tap('#rsheetBack'); await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); await p.evaluate(() => document.querySelector('#perfLabBtn').click()); await p.waitForTimeout(250); await tap('#rsheet [data-perf=combine]');
   check('"Athlete Combine" opens the Combine', await p.evaluate(() => document.querySelector('#combine')?.classList.contains('on')) && await p.evaluate(() => document.querySelector('#rsheet').hidden));
-  await train(); await tap('#perfLabBtn'); await tap('#rsheet [data-perf=pin]');
+  await train(); await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); await p.evaluate(() => document.querySelector('#perfLabBtn').click()); await p.waitForTimeout(250); await tap('#rsheet [data-perf=pin]');
   check('"Show these on Training" adds "Train for a sport" to Also working on', ((await S()).profile.also || []).includes('sport') && /Shown on Training/.test(await text('#rsheet [data-perf=pin]')));
   await tap('#rsheetBack');
   check('…and the sport section now shows on Training, after a reload too', await vis('#athleteTools') && await (async () => { await p.reload(); await p.waitForTimeout(700); await train(); return vis('#athleteTools'); })());
