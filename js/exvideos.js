@@ -1,7 +1,8 @@
 // Exercise demo videos: 20 library exercises matched to the free clips from Your Move
 // (https://ymove.app/free-exercise-videos, downloaded 12 Dec 2026). Licence on that page: free for commercial use,
-// credit required wherever a video shows, not to be resold or offered as a standalone library. The MP4 files are not in
-// the repository; they are hosted at MEDIA.exerciseVideos (js/cloud-config.js). Empty address: nothing is shown.
+// credit required wherever a video shows, not to be resold or offered as a standalone library. The 25 MP4 files are
+// bundled in media/exercise (source list: media/exercise/SOURCE.json); MEDIA.exerciseVideos (js/cloud-config.js) says
+// where they are. Empty address: nothing is shown.
 // Not matched (no like-for-like library exercise): kettlebell-push-press, kettlebell-romanian-deadlift,
 // goblet-squat-with-kettlebell, glute-kickback-machine,
 // cable-woodchop-high-to-low (the library's wood chop is a rehab exercise: rehab items go through the physio).

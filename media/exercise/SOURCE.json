@@ -1,0 +1,158 @@
+{
+ "source": "https://ymove.app/free-exercise-videos",
+ "downloaded": "2026-12-12",
+ "licence": "Free for commercial use; credit required; not to be resold or redistributed as a standalone library (page as of 9 Nov 2026)",
+ "credit": "Exercise video by Your Move (ymove.app)",
+ "clips": [
+  {
+   "name": "Barbell Back Squat",
+   "file": "barbell-back-squat.mp4",
+   "ymoveId": "fd0eaa34-d14b-4421-b41c-1669f93253b3",
+   "bytes": 1756362
+  },
+  {
+   "name": "Barbell Bench Press",
+   "file": "barbell-bench-press.mp4",
+   "ymoveId": "dd7e706c-2086-4f4b-867f-d7fece2f720d",
+   "bytes": 1147598
+  },
+  {
+   "name": "Barbell Deadlift",
+   "file": "barbell-deadlift.mp4",
+   "ymoveId": "b59952ca-1551-4c07-835d-ab78bfe9953c",
+   "bytes": 2650584
+  },
+  {
+   "name": "Dumbbell Lateral Raise",
+   "file": "dumbbell-lateral-raise.mp4",
+   "ymoveId": "a16f0235-20eb-4306-b9cc-c01ae51b3b9b",
+   "bytes": 1545671
+  },
+  {
+   "name": "Hammer Curls",
+   "file": "hammer-curls.mp4",
+   "ymoveId": "b11e6c6f-b2e8-44ca-95dc-adf0dcd34426",
+   "bytes": 1145474
+  },
+  {
+   "name": "Single Arm Dumbbell Row - Legs apart",
+   "file": "single-arm-dumbbell-row-legs-apart.mp4",
+   "ymoveId": "d3fece95-c7e2-4794-ba8f-65a5b3e30a28",
+   "bytes": 1074064
+  },
+  {
+   "name": "Dumbbell Goblet Squat",
+   "file": "dumbbell-goblet-squat.mp4",
+   "ymoveId": "a2a797d0-f6f6-436e-8616-6c1d93e73d67",
+   "bytes": 1875528
+  },
+  {
+   "name": "Kettlebell swing",
+   "file": "kettlebell-swing.mp4",
+   "ymoveId": "13263f92-5fe2-4d92-bec0-808f8b315620",
+   "bytes": 1041986
+  },
+  {
+   "name": "Kettlebell Push Press",
+   "file": "kettlebell-push-press.mp4",
+   "ymoveId": "3880aaa4-e1c0-4153-95d0-da44ea01e099",
+   "bytes": 1823922
+  },
+  {
+   "name": "Kettlebell Romanian Deadlift",
+   "file": "kettlebell-romanian-deadlift.mp4",
+   "ymoveId": "e7175536-9d7d-4f5d-8d49-26c3411eac80",
+   "bytes": 2311948
+  },
+  {
+   "name": "Goblet Squat with Kettlebell",
+   "file": "goblet-squat-with-kettlebell.mp4",
+   "ymoveId": "198d4a7d-bc23-41f8-ad67-4fe9ab876b89",
+   "bytes": 1702959
+  },
+  {
+   "name": "Cable Crossover (Mid)",
+   "file": "cable-crossover-mid.mp4",
+   "ymoveId": "e2b1d801-055a-4dc5-ad6e-486e3dbfcfb7",
+   "bytes": 1423751
+  },
+  {
+   "name": "Lying Cable Leg Curl",
+   "file": "lying-cable-leg-curl.mp4",
+   "ymoveId": "856b4128-b57d-4b08-b0de-7f19b4553020",
+   "bytes": 618805
+  },
+  {
+   "name": "Cable Woodchop (High to Low)",
+   "file": "cable-woodchop-high-to-low.mp4",
+   "ymoveId": "02f17b45-d37d-4452-9082-4679e06f8c03",
+   "bytes": 1664424
+  },
+  {
+   "name": "Lat Pulldown",
+   "file": "lat-pulldown.mp4",
+   "ymoveId": "a695c691-cf4f-4d93-92e4-b832c08de504",
+   "bytes": 2521837
+  },
+  {
+   "name": "Seated Cable Row close V bar",
+   "file": "seated-cable-row-close-v-bar.mp4",
+   "ymoveId": "77976f52-b13a-4fd0-addf-f4404e3a8e95",
+   "bytes": 864914
+  },
+  {
+   "name": "Seated Machine Chest Press",
+   "file": "seated-machine-chest-press.mp4",
+   "ymoveId": "20cc4825-dd52-4887-99db-c492546741dc",
+   "bytes": 3607641
+  },
+  {
+   "name": "Cable Lateral Raise",
+   "file": "cable-lateral-raise.mp4",
+   "ymoveId": "710d4aa4-e4ea-4fad-8930-a7b9bf582cae",
+   "bytes": 3237290
+  },
+  {
+   "name": "Cable Rope Face Pull",
+   "file": "cable-rope-face-pull.mp4",
+   "ymoveId": "d9b9cf47-c5ff-4672-b8a8-2fe5f4845231",
+   "bytes": 2928967
+  },
+  {
+   "name": "Cable Bicep Curl rope",
+   "file": "cable-bicep-curl-rope.mp4",
+   "ymoveId": "f32940f7-7da6-4741-a72f-13e52c56a79c",
+   "bytes": 2536321
+  },
+  {
+   "name": "Cable Tricep Pushdown",
+   "file": "cable-tricep-pushdown.mp4",
+   "ymoveId": "3875dae4-14a6-4533-84d3-ef9acbadbaea",
+   "bytes": 2050298
+  },
+  {
+   "name": "Overhead Cable Rope Extension",
+   "file": "overhead-cable-rope-extension.mp4",
+   "ymoveId": "a1c3384e-62db-4595-9b97-df2e7f131234",
+   "bytes": 2021301
+  },
+  {
+   "name": "Leg Extension",
+   "file": "leg-extension.mp4",
+   "ymoveId": "af0c3d19-5ee2-4a19-8688-f8504bb33e3c",
+   "bytes": 3802381
+  },
+  {
+   "name": "Leg Press",
+   "file": "leg-press.mp4",
+   "ymoveId": "d0bc669e-0d78-46f0-95f1-86503ab746e1",
+   "bytes": 2005204
+  },
+  {
+   "name": "Glute Kickback Machine",
+   "file": "glute-kickback-machine.mp4",
+   "ymoveId": "5611abf4-57f7-4153-b29d-a17cd7e2907d",
+   "bytes": 2485051
+  }
+ ]
+}

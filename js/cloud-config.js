@@ -19,8 +19,9 @@ export const PUSH = {
 export const CHAT = {
   endpoint: '',
 };
-// Exercise demo videos (js/exvideos.js): the folder address where the MP4 files are hosted, e.g.
-// 'https://your-storage/exercise-videos'. Empty: no demo videos are shown.
+// Exercise demo videos (js/exvideos.js): the folder the MP4 files are in. 'media/exercise' = bundled inside the app
+// (QK's choice, 12 Dec 2026). To host them instead, put the folder's address here, e.g.
+// 'https://your-storage/exercise-videos', and remove media/exercise. Empty: no demo videos are shown.
 export const MEDIA = {
-  exerciseVideos: '',
+  exerciseVideos: 'media/exercise',
 };
