@@ -13,7 +13,7 @@ const NOW = new Date(2026, 11, 10, 12).getTime(), DAY = 864e5;
 
 /* ---------- Know your biology ---------- */
 const empty = BIO.tiles({});
-check('tiles in order: fitness age, heart, skin, hair, bloods, genes (no body tile without data)', empty.map(t => t.id).join() === 'fitage,heart,skin,hair,bloods,genes', empty.map(t => t.id).join());
+check('tiles in order: fitness age, heart, skin, hair, bloods, family history, genes (no body tile without data)', empty.map(t => t.id).join() === 'fitage,heart,skin,hair,bloods,family,genes', empty.map(t => t.id).join());
 check('empty tiles have no value and no arrow', empty.every(t => t.value == null && t.dir == null));
 check('genes tile is a placeholder: coming soon, no screen, never a value', (t => t.soon && t.go == null && t.value == null && /DNA report/.test(t.sub))(empty.find(t => t.id === 'genes')));
 check('genes can be left out', !BIO.tiles({}, { genes: false }).some(t => t.id === 'genes'));

@@ -62,9 +62,9 @@ const NOW = at(30, 21);
   check('sync: a count of low days only', JSON.stringify(f) === '{"lowDays":3}');
   check('sync: nothing below 3 days', MD.forSync({ moodLog: S.moodLog.slice(1) }, NOW) === null);
   const care = careSummary(S, NOW);
-  check('coach: care summary carries moodLow, never the note', care?.moodLow === 3 && !JSON.stringify(care).includes('PRIVATE') && !JSON.stringify(care).includes('energy'));
-  check('coach: chip "Low mood 3 days in a row"', careChips(care).includes('Low mood 3 days in a row'));
-  check('coach: "Needs you today" lists them first', needsYou([{ id: 'a', name: 'A', care, status: 'on track', prs: [] }, { id: 'b', name: 'B', status: 'inactive', daysAway: 4 }])[0].id === 'a' && /low mood 3 days/.test(needsYou([{ id: 'a', name: 'A', care, status: 'on track', prs: [] }])[0].why));
+  check('coach: no moodLow unless the person turned sharing on (a coach link is not consent)', care?.moodLow === undefined); const careOn = careSummary({ ...S, profile: { shareMoodLow: true } }, NOW); check('coach: with sharing on, care summary carries moodLow, never the note', careOn?.moodLow === 3 && !JSON.stringify(careOn).includes('PRIVATE') && !JSON.stringify(careOn).includes('energy'));
+  check('coach: chip "Low mood 3 days in a row"', careChips(careOn).includes('Low mood 3 days in a row'));
+  check('coach: "Needs you today" lists them first', needsYou([{ id: 'a', name: 'A', care: careOn, status: 'on track', prs: [] }, { id: 'b', name: 'B', status: 'inactive', daysAway: 4 }])[0].id === 'a' && /low mood 3 days/.test(needsYou([{ id: 'a', name: 'A', care: careOn, status: 'on track', prs: [] }])[0].why));
   check('coach: no mood flag without a streak', careSummary({ moodLog: [{ day: '2026-12-30', mood: 1 }], profile: {} }, NOW) === null);
 }
 

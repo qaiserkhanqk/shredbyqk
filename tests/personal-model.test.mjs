@@ -82,7 +82,7 @@ function feed(M, days, linkUntil = 1e9, from = 0) {
   const g = PM.signal(M, 'sleep', key(59));
   check('baseline from the last 56 days, median 7 h', g.baseline?.median === 7, g.baseline);
   check('the last week is lower than the weeks before', g.trend < -1, g.trend);
-  check('layers are filled', g.layers.immediate.n === 8 && g.layers.short.n === 49, g.layers);
+  check('layers are filled: exactly 7 days, then 49 (brief A3: the week used to count 8)', g.layers.immediate.n === 7 && g.layers.short.n === 49, g.layers);
 }
 
 // 7. Predictions carry horizon, basis, expiry and limits; scored against a frozen comparator.

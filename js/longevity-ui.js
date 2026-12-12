@@ -6,6 +6,7 @@ import * as PU from './picture-ui.js';
 import * as BIO from './biology.js';
 import { nextStep } from './lgnext.js';
 import { initBloods, renderBloods } from './bloods-ui.js';
+import { initFamily, renderFamily } from './family-ui.js';
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -25,8 +26,8 @@ export function inputs(S, now = Date.now()) {
     steps: steps.length >= 3 ? steps.reduce((a, b) => a + b, 0) / steps.length : null, waist: v('waist'), restHr: pulse, sleepQ: sleep.length >= 3 ? sleep.reduce((a, b) => a + b, 0) / sleep.length : null, grip: v('grip') };
 }
 
-export function initLongevity(x) { X = x; initBloods(x); }
-export { renderBloods };
+export function initLongevity(x) { X = x; initBloods(x); initFamily(x); }
+export { renderBloods, renderFamily };
 
 const tileHTML = t => {
   const a = t.dir ? BIO.ARROWS[t.dir] : null;

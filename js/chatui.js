@@ -66,7 +66,10 @@ export function initChat(x) {
     sheet.addEventListener('touchmove', e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); sheet.style.transform = `translateY(${dy}px)`; }, { passive: true });
     sheet.addEventListener('touchend', () => { if (y0 == null) return; sheet.style.transform = ''; if (dy > 90) closeChat(); y0 = null; dy = 0; });
   }
-  $('#chatSheet').onclick = e => { if (e.target.id === 'chatSheet' || e.target.closest('#chatClose')) closeChat(); };
+  $('#chatSheet').onclick = e => {
+    const h = e.target.closest('.chat-head [data-chatgo]'); if (h) { closeChat(); X.go?.(h.dataset.chatgo); return; } // "Help now" in the header
+    if (e.target.id === 'chatSheet' || e.target.closest('#chatClose')) closeChat();
+  };
   $('#chatForm').onsubmit = e => { e.preventDefault(); send(); };
   $('#chatText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
   $('#chatMic').onclick = listen;

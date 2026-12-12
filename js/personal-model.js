@@ -8,7 +8,8 @@
 // How it works, in plain terms:
 //   - Every day it reads one row of that day's own logs (sleep, energy, mood, stress, HRV, training) and nothing later.
 //     A missing value stays missing: an unlogged workout is "unknown", never "missed".
-//   - Memory layers per signal: today-7 days, 8-56 days, 2-6 months, 6+ months. Recent days weigh more, and how fast
+//   - Memory layers per signal: the last 7 days (today and 6 before), the 49 before those, then up to day 182, then
+//     older. Windows never overlap and each counts exactly its own days. Recent days weigh more, and how fast
 //     old days fade depends on the kind of signal (habits fade fast, body signals slower). Safety facts never fade.
 //   - Links (e.g. "short nights → low energy") are checked weekly on the last 56 days AND the longer history. A link
 //     must hold on two weekly reviews in a row before it counts (fewer false alarms), fades when recent days stop
@@ -17,16 +18,18 @@
 //   - Every prediction is scored against what actually happened next (Brier score), so we can see if it helps.
 // Numbers are engineering settings, tested on invented people (tools/yearstudy). Never clinical claims.
 
-export const LEARN_VERSION = 1;
+export const LEARN_VERSION = 2; // 2: opportunities per day, rebuild on change, exact windows (QK brief A1–A6, 12 Dec 2026)
 // enabled: the whole personal model (set false to switch it off: no learning, nothing shown; the plan never depended on it).
 // shadow: it may learn and show "What I've learned"; it never changes plans. suggest: client-facing offers (time of day).
 export const LEARN_FLAGS = Object.freeze({ enabled: true, shadow: true, suggest: false });
 const DAY = 864e5;
 
 /** Memory layers in days back from today (configurable; evaluated in tools/yearstudy). */
-export const LAYERS = Object.freeze({ immediate: [0, 7], short: [8, 56], medium: [57, 182], long: [183, 1e9] });
+// Ages in whole local days (0 = today). [lo, hi] inclusive, no overlap: 7 + 49 + 126 days, then older.
+export const LAYERS = Object.freeze({ immediate: [0, 6], short: [7, 55], medium: [56, 181], long: [182, 1e9] });
+export const BASE_DAYS = 56;                // the baseline window: today and the 55 days before
 /** How fast old days lose weight (half-life in days) per kind of signal. null = never fades. */
-export const HALF_LIFE = Object.freeze({ sleep: 42, hrv: 42, rhr: 42, energy: 28, mood: 28, stress: 28, sore: 21, rpe: 28, train: 21, safety: null });
+export const HALF_LIFE = Object.freeze({ sleep: 42, hrv: 42, rmssd: 42, rhr: 42, energy: 28, mood: 28, stress: 28, sore: 21, rpe: 28, train: 21, safety: null });
 export const KEEP_DAYS = 400;               // daily digest kept on the phone (about 13 months)
 export const MIN_BASE = 14;                 // observations before a baseline is shown
 const SHORT_NIGHT_H = 6;
@@ -41,37 +44,79 @@ export function newModel(since = null) {
 }
 
 // ── 1. Observations ────────────────────────────────────────────────────────────────────────────────────────────────
-const FIELDS = ['sleep', 'energy', 'mood', 'stress', 'hrv', 'sore', 'rpe', 'slot', 'done', 'minutes'];
-/** Keep only known fields with real values. Missing stays missing (never 0). */
+// hrv is SDNN (Apple Health); rmssd is its own series (Health Connect, Oura...). They are never mixed.
+const FIELDS = ['sleep', 'energy', 'mood', 'stress', 'hrv', 'rmssd', 'sore', 'rpe', 'minutes'];
+/**
+ * What can happen to a planned or offered session. Only 'completed', 'partial' (it happened) and 'missed' (the person
+ * or a confirmed record said it did not) are outcomes; everything else, silence included, is not a label.
+ */
+export const OPP_STATUS = Object.freeze(['scheduled', 'offered', 'accepted', 'rescheduled', 'cancelled', 'blocked', 'partial', 'missed', 'completed', 'unknown']);
+const OUTCOME = { completed: 1, partial: 1, missed: 0 };
+/** Keep only known fields with real values. Missing stays missing (never 0). Sessions are kept one by one. */
 export function cleanRow(r = {}) {
   const o = {};
-  for (const f of FIELDS) {
-    const v = r[f];
-    if (f === 'slot') { if (v === 'am' || v === 'pm') o.slot = v; }
-    else if (f === 'done') { if (v === 0 || v === 1) o.done = v; }
-    else if (isNum(v)) o[f] = v;
+  for (const f of FIELDS) if (isNum(r[f])) o[f] = r[f];
+  let opps = Array.isArray(r.opps) ? r.opps : null;
+  if (!opps && (r.slot === 'am' || r.slot === 'pm') && (r.done === 0 || r.done === 1)) opps = [{ id: 'day', slot: r.slot, status: r.done ? 'completed' : 'missed' }]; // older rows and the simulator
+  const out = [];
+  for (const x of opps || []) {
+    if (!x || (x.slot !== 'am' && x.slot !== 'pm') || !OPP_STATUS.includes(x.status)) continue;
+    const c = { id: String(x.id ?? out.length).slice(0, 60), slot: x.slot, status: x.status };
+    if (isNum(x.plannedAt)) c.plannedAt = x.plannedAt;
+    if (typeof x.src === 'string') c.src = x.src.slice(0, 20);
+    if (!out.some(y => y.id === c.id)) out.push(c);
   }
+  if (out.length) o.opps = out.sort((a, b) => (a.plannedAt ?? (a.slot === 'am' ? 0 : 1)) - (b.plannedAt ?? (b.slot === 'am' ? 0 : 1)) || (a.id < b.id ? -1 : 1));
   return o;
+}
+/** Outcomes of the day, in order: [{ slot, y }]. Silence and unknown are never here. */
+const resolved = r => (r?.opps || []).filter(x => x.status in OUTCOME).map(x => ({ slot: x.slot, y: OUTCOME[x.status] }));
+/** The day in one line: done (1 if any session happened, 0 if only confirmed misses, null otherwise) and its slot. */
+export function daySummary(r) {
+  const res = resolved(r), hit = res.find(x => x.y === 1);
+  return { done: hit ? 1 : res.length ? 0 : null, slot: hit?.slot ?? res[0]?.slot ?? null, sessions: res.filter(x => x.y === 1).length };
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const labelsOf = r => JSON.stringify(resolved(r));
+
+/** Learn one day on top of everything before it: score the day's outcomes first, then learn, then the weekly review. */
+function learnDay(M, day, r) {
+  if (!M.since || day < M.since) M.since = day;
+  const t = dayIndex(day);
+  for (const o of resolved(r)) scoreAndLearn(M.pred, t, o.slot, o.y);
+  M.last = day;
+  if (M.nextReview == null) M.nextReview = dayIndex(M.since) + 6;
+  if (t >= M.nextReview) { review(M, day); M.nextReview = t + 7; }
+}
+const trim = (M, day) => { const cut = keyOf(dayIndex(day) - KEEP_DAYS); for (const k of Object.keys(M.rows)) if (k < cut) delete M.rows[k]; };
+const KEEP = ['feedback', 'schedule', 'decisions', 'lastOffer', 'said', 'labels', 'off', 'tools'];
+/**
+ * Re-learn everything from the stored days, in day order. The same days always give the same model, whatever order
+ * they arrived in. What the app actually said at the time (M.said) and the person's feedback are kept as they were.
+ */
+export function rebuild(M) {
+  const rows = Object.fromEntries(Object.entries(M.rows).sort(([a], [b]) => (a < b ? -1 : 1))), keep = Object.fromEntries(KEEP.filter(k => k in M).map(k => [k, M[k]]));
+  Object.assign(M, newModel(null), keep, { rows });
+  for (const k of Object.keys(rows).sort()) learnDay(M, k, rows[k]);
+  if (M.last) trim(M, M.last);
+  return M;
 }
 
 /**
- * Feed one day. Order matters and is enforced: first score yesterday's predictions against this row, then learn.
- * A row for a day already seen replaces it (late or corrected logs) without double counting the predictor.
+ * Feed one day (all of that day's logs so far). A new day is learned on top; the same day again with nothing new
+ * changes nothing (replays never count twice); a changed, late or corrected day re-learns from the stored days.
+ * Corrected outcomes on days already scored bump M.labels, so evaluations can say which labels they used.
  */
 export function observe(M, day, row) {
-  const r = cleanRow(row);
-  if (M.last && day < M.last) { M.rows[day] = r; return M; } // late arrival for an old day: stored, used from next review
-  if (!M.since) M.since = day;
-  const fresh = M.last !== day;
-  if (fresh && isNum(r.done) && r.slot) scoreAndLearn(M.pred, dayIndex(day), r.slot, r.done);
-  M.rows[day] = r; M.last = day;
-  const cut = keyOf(dayIndex(day) - KEEP_DAYS);
-  for (const k of Object.keys(M.rows)) if (k < cut) delete M.rows[k];
-  // Weekly review, also when days without any log were skipped.
-  if (M.nextReview == null) M.nextReview = dayIndex(M.since) + 6;
-  if (fresh && dayIndex(day) >= M.nextReview) { review(M, day); M.nextReview = dayIndex(day) + 7; }
-  return M;
+  const r = cleanRow(row), prev = M.rows[day];
+  if (prev && same(prev, r)) return M;
+  if (M.last == null || day > M.last) { M.rows[day] = r; learnDay(M, day, r); trim(M, day); return M; }
+  if (prev && labelsOf(prev) !== labelsOf(r) && resolved(prev).length) M.labels = (M.labels || 0) + 1;
+  M.rows[day] = r;
+  return rebuild(M);
 }
+/** Take a day out (the person deleted the logs behind it). */
+export function unobserve(M, day) { if (!(day in M.rows)) return M; if (resolved(M.rows[day]).length) M.labels = (M.labels || 0) + 1; delete M.rows[day]; return rebuild(M); }
 
 // ── 2. Baselines and memory layers ─────────────────────────────────────────────────────────────────────────────────
 const median = xs => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
@@ -86,9 +131,9 @@ export function signal(M, key, day) {
   const layers = Object.fromEntries(Object.entries(LAYERS).map(([k, w]) => [k, layer(w)]));
   let ws = 0, wv = 0;
   for (const [a, v] of pts) { const w = hl ? 2 ** (-a / hl) : 1; ws += w; wv += w * v; }
-  const base = pts.filter(([a]) => a <= 56).map(p => p[1]);
+  const base = pts.filter(([a]) => a < BASE_DAYS).map(p => p[1]);
   const med = median(base), mad = med == null ? null : median(base.map(v => Math.abs(v - med)));
-  const span = Math.min(56, t - dayIndex(M.since || day) + 1), missing = span > 0 ? 1 - base.length / span : 1;
+  const span = Math.min(BASE_DAYS, t - dayIndex(M.since || day) + 1), missing = span > 0 ? 1 - base.length / span : 1;
   const lastAge = pts.length ? Math.min(...pts.map(p => p[0])) : null;
   const trend = layers.immediate.n >= 3 && layers.short.n >= 7 ? layers.immediate.mean - layers.short.mean : null;
   const confidence = base.length < MIN_BASE ? 'not yet' : missing > 0.6 ? 'low' : base.length >= 35 && missing < 0.3 ? 'good' : 'moderate';
@@ -100,7 +145,7 @@ export function signal(M, key, day) {
 function counts(M, day, from) {
   const t = dayIndex(day), c = [0, 0, 0, 0];
   for (const [k, r] of Object.entries(M.rows)) {
-    const a = t - dayIndex(k); if (a < 0 || a > from || !isNum(r.sleep) || !isNum(r.energy)) continue;
+    const a = t - dayIndex(k); if (a < 0 || a >= from || !isNum(r.sleep) || !isNum(r.energy)) continue;
     const i = r.sleep < SHORT_NIGHT_H ? 0 : 2; c[i] += +(r.energy === 1); c[i + 1]++;
   }
   return c;
@@ -125,9 +170,10 @@ const LINK = 'sleep-energy';
 function review(M, day) {
   M.reviews++;
   const recent = judge(counts(M, day, 56)), long = judge(counts(M, day, 182));
-  const L = M.links[LINK] ||= { id: LINK, status: 'none', streak: 0, since: null, history: [] };
   const fb = M.feedback[LINK];
   const vote = recent === 'support' || (recent !== 'against' && recent !== 'sparse' && long === 'support') ? 1 : recent === 'against' ? -1 : 0;
+  if (!M.links[LINK] && vote === 0) return; // nothing to keep until there is some evidence either way
+  const L = M.links[LINK] ||= { id: LINK, status: 'none', streak: 0, since: null, history: [] };
   L.streak = vote === 0 ? L.streak : Math.sign(L.streak) === vote ? L.streak + vote : vote;
   L.counts = counts(M, day, 56); L.checked = day;
   const to = s => { if (L.status !== s) { L.history.push({ day, from: L.status, to: s }); L.status = s; L.since = day; } };
@@ -178,16 +224,25 @@ function scoreAndLearn(P, t, slot, y) {
 export function predict(M, day, slot) {
   const P = M.pred, i = slot === 'pm' ? 1 : 0, n = P.all[i][1];
   if (n < 8) return { what: `session done (${slot})`, state: 'insufficient', n, need: 8 - n };
+  const done = P.all[i][0];
+  if (done === n) return { what: `session done (${slot})`, state: 'descriptive', n, text: `${n} ${slot === 'pm' ? 'afternoon/evening' : 'morning'} sessions logged. No confirmed misses, so there is no rate to predict from.` };
   const p = mixP(P, dayIndex(day), i);
   const calibrated = P.n >= 60 && P.brier / P.n < (P.brierFrozen / P.n) * 0.97;
   return { what: `session done (${slot})`, horizon: '24h', p: Math.round(p * 100) / 100, n, basis: `${n} logged ${slot === 'pm' ? 'afternoon/evening' : 'morning'} sessions`, calibrated, confidence: n >= 30 && calibrated ? 'moderate' : 'low', expires: keyOf(dayIndex(day) + 1), limits: 'From your own logs only; days you did not log are left out.' };
+}
+/** Keep what the app actually said, as it said it. Rebuilds and corrections never rewrite this log. */
+export function recordPrediction(M, day, slot, at = Date.now()) {
+  const x = predict(M, day, slot), said = (M.said ||= []);
+  said.push({ day, slot, at, state: x.state || 'ok', p: x.p ?? null, n: x.n, v: LEARN_VERSION, labels: M.labels || 0 });
+  if (said.length > 200) said.splice(0, said.length - 200);
+  return x;
 }
 /** The engine's raw chance for a slot, even with little data (for evaluation harnesses; the app uses predict()). */
 export const chance = (M, day, slot) => mixP(M.pred, dayIndex(day), slot === 'pm' ? 1 : 0);
 /** Prequential scores: mean Brier for the engine and the frozen comparator, plus a reliability table. */
 export function scores(M) {
   const P = M.pred; if (!P.n) return { n: 0 };
-  return { n: P.n, brier: P.brier / P.n, frozen: P.brierFrozen / P.n, bins: P.bins.map(([k, sp, sy]) => k ? { n: k, said: sp / k, happened: sy / k } : { n: 0 }) };
+  return { n: P.n, labels: M.labels || 0, brier: P.brier / P.n, frozen: P.brierFrozen / P.n, bins: P.bins.map(([k, sp, sy]) => k ? { n: k, said: sp / k, happened: sy / k } : { n: 0 }) };
 }
 
 // ── 5. Schedule changes (morning → evening) ───────────────────────────────────────────────────────────────────────
@@ -196,8 +251,8 @@ export function scheduleShift(M, day) {
   if (M.schedule?.told && dayIndex(day) - dayIndex(M.schedule.day) < 28) return { slot: M.schedule.slot, source: 'you told us' };
   const t = dayIndex(day), win = [[0, 0], [0, 0]];
   for (const [k, r] of Object.entries(M.rows)) {
-    const a = t - dayIndex(k); if (a < 0 || a >= 56 || r.done !== 1 || !r.slot) continue;
-    win[a < 28 ? 0 : 1][r.slot === 'pm' ? 1 : 0]++;
+    const a = t - dayIndex(k); if (a < 0 || a >= 56) continue;
+    for (const o of resolved(r)) if (o.y === 1) win[a < 28 ? 0 : 1][o.slot === 'pm' ? 1 : 0]++;
   }
   const share = ([am, pm]) => am + pm >= 6 ? pm / (am + pm) : null, now = share(win[0]), before = share(win[1]);
   if (now == null || before == null || Math.abs(now - before) < 0.4) return null;
@@ -212,12 +267,13 @@ export function tellSchedule(M, day, slot) { M.schedule = { told: true, day, slo
 export function timingOffer(M, day) {
   const t = dayIndex(day), half = [[[0, 0], [0, 0]], [[0, 0], [0, 0]]], all = [[0, 0], [0, 0]];
   for (const [k, r] of Object.entries(M.rows)) {
-    const a = t - dayIndex(k); if (a < 0 || a >= 56 || !r.slot || !isNum(r.done)) continue;
-    const i = r.slot === 'pm' ? 1 : 0; half[a < 28 ? 0 : 1][i][0] += r.done; half[a < 28 ? 0 : 1][i][1]++; all[i][0] += r.done; all[i][1]++;
+    const a = t - dayIndex(k); if (a < 0 || a >= 56) continue;
+    for (const o of resolved(r)) { const i = o.slot === 'pm' ? 1 : 0; half[a < 28 ? 0 : 1][i][0] += o.y; half[a < 28 ? 0 : 1][i][1]++; all[i][0] += o.y; all[i][1]++; }
   }
   const rate = ([y, n]) => (y + 1) / (n + 2), gap = c => rate(c[0]) - rate(c[1]), g = gap(all);
   const agree = half.every(h => h.every(c => c[1] >= 4) && Math.sign(gap(h)) === Math.sign(g) && Math.abs(gap(h)) >= 0.1);
-  if (all[0][1] < 8 || all[1][1] < 8 || Math.abs(g) < 0.25 || !agree) return null;
+  const misses = all[0][1] - all[0][0] + all[1][1] - all[1][0];
+  if (all[0][1] < 8 || all[1][1] < 8 || misses < 4 || Math.abs(g) < 0.25 || !agree) return null; // no confirmed misses: no rate to compare
   if (M.lastOffer && t - dayIndex(M.lastOffer.day) < 56 && M.lastOffer.slot === (g > 0 ? 'am' : 'pm')) return null;
   return { slot: g > 0 ? 'am' : 'pm', counts: all };
 }
@@ -236,24 +292,43 @@ export function noteDecision(M, d) {
 }
 /** Plan changes with what happened that day: done, not logged, or a stated skip. Associations only, never causes. */
 export function outcomes(M) {
-  return M.decisions.filter(x => x.changes.length).map(x => ({ ...x, done: M.rows[x.day]?.done ?? null, rpe: M.rows[x.day]?.rpe ?? null }));
+  return M.decisions.filter(x => x.changes.length).map(x => ({ ...x, done: daySummary(M.rows[x.day]).done, rpe: M.rows[x.day]?.rpe ?? null }));
 }
 
-// ── 7. How mature is the model, per area (evidence, not days) ────────────────────────────────────────────────────
-export function maturity(M, day) {
+// ── 7. How mature is the model, per area (its own evidence each; never forced to 5) ───────────────────────────────
+/** The person's answer after a self-chosen wellbeing tool: 'better' | 'same' | 'worse' | 'skip' | 'off' (don't suggest). */
+export function toolFeedback(M, tool, answer, day) {
+  const T = ((M.tools ||= {})[tool] ||= { better: 0, same: 0, worse: 0, skip: 0, off: false, history: [] });
+  if (answer === 'off') T.off = true; else if (answer === 'on') T.off = false; else if (answer in T) T[answer]++;
+  T.history.push({ day, answer }); if (T.history.length > 40) T.history.shift();
+  return T;
+}
+/**
+ * Per area, levels 1–5 with the evidence for each step (maturityDetail). Recovery: baselines, a sustained link, the
+ * person confirming it, then seeing it change. Wellbeing: access and control, not prediction: baselines, the person
+ * using the controls, tools rated useful, preferences that changed. Training: resolved sessions, credible misses, a
+ * forecast that beats the frozen one, then outcomes over a schedule change.
+ */
+export function maturityDetail(M, day) {
   const s = k => signal(M, k, day), P = M.pred;
   const base = k => !!s(k).baseline && s(k).missing <= 0.5;
   const sustained = id => M.links[id]?.status === 'active' && dayIndex(day) - dayIndex(M.links[id].since) >= 14;
-  const changed = Object.values(M.links).some(l => l.history.some(h => h.to === 'retired' || (h.from === 'fading' && h.to === 'active')));
+  const changedLink = Object.values(M.links).some(l => l.history.some(h => h.to === 'retired' || (h.from === 'fading' && h.to === 'active')));
+  const tools = Object.values(M.tools || {}), rated = tools.reduce((a, t) => a + t.better + t.same + t.worse, 0);
+  const prefChanged = tools.some(t => t.history.some((h, i) => i && h.answer !== t.history[i - 1].answer && (h.answer === 'off' || h.answer === 'worse')));
+  const res = Object.values(M.rows).flatMap(resolved), misses = res.filter(x => !x.y).length;
   const calibrated = P.n >= 60 && P.brier < P.brierFrozen * 0.95;
   const outcomesN = outcomes(M).filter(o => o.done != null).length;
-  const lvl = (l2, l3, l4, l5) => !l2 ? 1 : !l3 ? 2 : !l4 ? 3 : !l5 ? 4 : 5;
-  return {
-    recovery: lvl(base('sleep') || base('hrv'), sustained(LINK), calibrated, changed && outcomesN >= 10),
-    wellbeing: lvl(base('energy') || base('mood') || base('stress'), sustained(LINK), false, false),
-    training: lvl(base('rpe') || P.all[0][1] + P.all[1][1] >= MIN_BASE, !!scheduleShift(M, day) || sustained(LINK), calibrated, outcomesN >= 10 && changed),
+  const steps = {
+    recovery: [['a baseline for sleep or HRV', base('sleep') || base('hrv') || base('rmssd')], ['a link that has held 2+ weeks', sustained(LINK)], ['you confirmed it', M.feedback[LINK]?.verdict === 'confirm' && (s('sleep').confidence === 'good' || s('hrv').confidence === 'good')], ['seen to change and come back or retire', changedLink]],
+    wellbeing: [['a baseline for energy, mood or stress', base('energy') || base('mood') || base('stress')], ['you used the controls (confirm, hide, rate a tool)', Object.keys(M.feedback).length > 0 || rated >= 3], ['10+ tool ratings, one helping repeatedly', rated >= 10 && tools.some(t => t.better >= 2)], ['a preference that changed and was respected', prefChanged]],
+    training: [['14+ sessions with a known outcome', res.length >= 14], ['a time-of-day change, or 28+ outcomes with 4+ confirmed misses', !!scheduleShift(M, day) || (res.length >= 28 && misses >= 4)], ['a forecast that beats the frozen one', calibrated], ['10+ plan changes with outcomes, and a change seen', outcomesN >= 10 && (changedLink || !!M.schedule?.told || !!M.lastOffer?.answer)]],
   };
+  const out = {};
+  for (const [k, st] of Object.entries(steps)) { let l = 1; for (const [, ok] of st) { if (!ok) break; l++; } out[k] = { level: l, next: st[l - 1]?.[0] || null, steps: st.map(([what, ok]) => ({ what, ok: !!ok })) }; }
+  return out;
 }
+export function maturity(M, day) { const d = maturityDetail(M, day); return Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v.level])); }
 
 // ── 8. "What I've learned about you" (plain words, with the evidence) ─────────────────────────────────────────────
 export function insights(M, day) {
@@ -280,8 +355,6 @@ export function forget(M) { Object.assign(M, newModel(null)); return M; }
  * re-learn from what is left, so a revoked source can never come back through the model. Feedback is kept.
  */
 export function purge(M, fields) {
-  const rows = Object.entries(M.rows).sort(([a], [b]) => (a < b ? -1 : 1)), keep = { feedback: M.feedback, schedule: M.schedule, decisions: M.decisions };
-  Object.assign(M, newModel(null), keep);
-  for (const [k, r] of rows) { const o = { ...r }; for (const f of fields) delete o[f]; observe(M, k, o); }
-  return M;
+  for (const r of Object.values(M.rows)) for (const f of fields) { if (f === 'done' || f === 'slot') delete r.opps; else delete r[f]; }
+  return rebuild(M);
 }
