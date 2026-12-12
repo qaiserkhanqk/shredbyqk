@@ -59,8 +59,14 @@ const show = e => `${B.show(B.marker(e.id), e.unit, e.si)} ${e.unit}`;
  * Everything about a low ferritin for this person, decided once. Returns null when there is no confirmed ferritin.
  * { flagged, entry, range, links:[{id,text}], excluded:[{id,why}], uncertain:[...], invitation, choices, todayCard, timeline }
  */
+const notForThisPerson = S => S?.profile?.ageBand === 'under18' || (+S?.profile?.age > 0 && +S.profile.age < 18)
+  || (S?.profile?.healthFlags || []).some(f => /pregnan|breastfeed/i.test(f)) || S?.profile?.pregnant === true || S?.beauty?.pregnant === true;
 export function ferritin(S, now = Date.now()) {
   const e = latest(S, 'ferritin'); if (!e || !B.marker('ferritin')) return null;
+  // Adults only, and not in pregnancy or while breastfeeding (the register's population; js/bloods.js: typical ranges
+  // are "not for children or pregnancy"). They keep the plain "Ask your doctor about this result" line from
+  // js/bloods-rules.js, with no food ideas, lighter-day offer or links (compliance review, 2026-12-12).
+  if (notForThisPerson(S)) return null;
   const b = band(RULE.ferritin, e, sexOf(S));
   const flagged = (b.band === 'out' || b.band === 'urgent') && b.side === 'low';
   const rep = reported(S), has = k => !!rep[k];
@@ -83,8 +89,10 @@ export function ferritin(S, now = Date.now()) {
   // One invitation, built only from what this person reported.
   const said = [has('tired') && 'tiredness', has('harder') && 'workouts feeling harder', has('shedding') && 'hair shedding', has('heavy') && 'heavier periods'].filter(Boolean);
   const list = said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}` : said[0];
-  out.invitation = said.length ? `Your report flags low ferritin. You also mentioned ${list}. Would you like a short summary to take to your doctor?` : null;
-  out.todayCard = out.invitation || 'Your report flags low ferritin. Worth asking your doctor about it. Nothing in your training changes.';
+  // Only say "your report flags" when the report's own range did; with the app's typical range, say so.
+  const lead = b.range.source === 'lab' ? 'Your report flags low ferritin.' : 'Your ferritin is below the typical range. Your lab\'s own range may differ.';
+  out.invitation = said.length ? `${lead} You also mentioned ${list}. Would you like a short summary to take to your doctor?` : null;
+  out.todayCard = out.invitation || `${lead} Worth asking your doctor about it. Nothing in your training changes.`;
   out.choices.push({ id: 'summary', label: 'Make a summary for my doctor' }, { id: 'food', label: 'Show food ideas' });
   if (has('tired') || has('harder')) out.choices.push({ id: 'lighter', label: 'A lighter day each week, while this is looked at' });
   return out;
@@ -104,7 +112,7 @@ export function summaryDraft(S, now = Date.now()) {
   lines.push('', 'Written by me with the Shred app. Not a diagnosis.');
   return lines.join('\n');
 }
-export const FOOD_IDEAS = Object.freeze(['Kaleji, qeema or other red meat a few times a week, if you eat meat', 'Daal, cholay or rajma with lemon, guava or an orange on the side', 'Palak with something rich in vitamin C', 'Chai or coffee an hour away from meals, not with them']);
+export const FOOD_IDEAS = Object.freeze(['Red meat such as qeema a few times a week, if you eat meat', 'Daal, cholay or rajma with lemon, guava or an orange on the side', 'Palak with something rich in vitamin C', 'Chai or coffee an hour away from meals, not with them']);
 
 /** The person's choice: a lighter training day each week while the low ferritin is looked at (never automatic). */
 export function chooseLighter(S, on, now = Date.now()) {

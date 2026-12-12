@@ -78,7 +78,7 @@ export function connectionsHTML() {
       <textarea id="cnSummary" rows="12">${esc(draft)}</textarea></label>
       <div class="btn-row"><button type="button" class="cta" data-cn="copy">Copy</button><button type="button" class="linkbtn" data-cn="reset">Start again</button></div>` : ''}
     ${open.food ? `<ul class="bp-list" id="cnFood">${C.FOOD_IDEAS.map(t => `<li class="small">${esc(t)}</li>`).join('')}</ul>
-      <p class="muted small" style="margin:0">Food ideas only. Ask your doctor before taking iron.</p>` : ''}
+      <p class="muted small" style="margin:0">Everyday food ideas, not a treatment. Talk to your doctor about this result before taking any iron.</p>` : ''}
     <p class="muted small" style="margin:0">Not a diagnosis. Your coach sees the result, not what you tick here.</p></div>`;
 }
 

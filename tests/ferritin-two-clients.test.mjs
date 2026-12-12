@@ -69,5 +69,14 @@ ok('…the summary is gone', C.summaryDraft(A, NOW + DAY) === null);
 ok('…and a lighter day can no longer be chosen on it', C.chooseLighter(A, true, NOW + DAY) === false);
 ok('…the reports themselves stay (they are A\'s, not the lab\'s)', !!C.reported(A).tired);
 
+// Who it is for (compliance review, 2026-12-12): adults only, not in pregnancy; and "your report flags" only when it did.
+{ const minor = client(); minor.profile.age = 16; const preg = client(); preg.profile.pregnant = true; const bf = client(); bf.profile.healthFlags = ['Breastfeeding'];
+  ok('under 18: no connections card, links, food ideas or lighter-day offer', C.ferritin(minor, NOW) === null);
+  ok('pregnant or breastfeeding: the same', C.ferritin(preg, NOW) === null && C.ferritin(bf, NOW) === null);
+  const lab = C.ferritin(client(), NOW), typ = client(); delete typ.longevity.bloods[0].lo; delete typ.longevity.bloods[0].hi; const t = C.ferritin(typ, NOW);
+  ok('a lab range on the report: "Your report flags low ferritin"', /^Your report flags low ferritin\./.test(lab.todayCard));
+  ok('no lab range: says "typical range", never "your report flags"', !t?.flagged || (/below the typical range/.test(t.todayCard) && !/report flags/.test(t.todayCard)), t?.todayCard);
+  ok('food ideas do not suggest liver', !C.FOOD_IDEAS.some(x => /kaleji|liver/i.test(x))); }
+
 console.log(fails ? `ferritin-two-clients: ${fails} of ${n} FAILED` : `ferritin-two-clients: all ${n} pass`);
 process.exit(fails ? 1 : 0);
