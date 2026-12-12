@@ -11,6 +11,7 @@ import * as R from '../js/family.js';
 import * as WL from '../js/worklog.js';
 import { tiles } from '../js/biology.js';
 import { normalise } from '../js/outside.js';
+import * as LL from '../js/lifelog.js';
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
 const day = '2026-12-12', D = 864e5, at = hm => Date.parse(`${day}T${hm}:00`), now = at('09:00'), profile = { age: 34, sex: 'female' };
@@ -65,6 +66,13 @@ for (const n of [13, 14, 30, 60, 90]) { const live = F.liveFitAge([test], [{ at:
 
 { const oldTest = { ...test, at: now - 200 * D }, t = tiles({ fitage: [oldTest], sessions: [] }).find(x => x.id === 'fitage');
   ok('fitness age tile: same value, with its date, and "update due" when old (never a new number)', t.value === String(test.fitnessAge) && t.at === oldTest.at && /update due/.test(t.sub), t); }
+
+// D2. An edit or deletion to last month's session reaches the month summary (item 21).
+{ const L = { profile: {}, sessions: [{ at: now - 40 * D, ex: 'squat', kg: 60, reps: 5 }, { at: now - 38 * D, ex: 'squat', kg: 62.5, reps: 5 }] }, mk = LL.monthKey(now - 40 * D);
+  LL.keep(L, { now }); const k0 = L.life.months[mk].kg; L.sessions[1].kg = 80; LL.keep(L, { now });
+  ok('editing last month\'s session updates that month (volume)', L.life.months[mk].kg !== k0 && L.life.months[mk].kg === 700, L.life.months[mk]);
+  L.sessions.splice(1, 1); LL.keep(L, { now });
+  ok('deleting it updates that month too (1 day, 1 set)', L.life.months[mk].days === 1 && L.life.months[mk].sets === 1, L.life.months[mk]); }
 
 // E. Family history: one mother with two conditions is not two people.
 const z = { profile: { ...profile } };

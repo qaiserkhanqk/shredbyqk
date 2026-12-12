@@ -4,7 +4,7 @@
 // Built to last for years on a phone: one small summary per month (a few hundred bytes, kept forever) and a dated
 // list of wins. Ten years is about 120 summaries: tens of kilobytes. Raw sets older than 13 months are slimmed
 // (camera detail removed, weight and reps kept), so charts and totals still work.
-// Pure functions, unit tested (tests/lifelog.test.mjs).
+// Pure functions, tested in tests/learn.test.mjs and tests/brief-replay-1212.test.mjs.
 import { e1rm } from './progression.js';
 
 const DAY = 864e5;
@@ -65,7 +65,11 @@ export function keep(S, { now = Date.now(), names = {}, goal = S.profile?.goal }
   if (!L.start) L.start = { at: first, kg: weightsOf(S)[0]?.kg ?? (+S.profile?.weightKg || null), sleep: S.profile?.sleepScore ?? null, stress: S.profile?.stressScore ?? null };
   if (L.start.kg == null) L.start.kg = weightsOf(S)[0]?.kg ?? null;
   const cur = monthKey(now);
-  for (const mk of monthsBetween(monthKey(first), cur)) if (mk < cur && !L.months[mk]) L.months[mk] = monthSummary(S, mk);
+  // Months with full raw data (the last 13) are rebuilt every time, so an edit or deletion to an older session reaches
+  // the month and year views (review 12 Dec 2026, item 21). Older months were summarised before their sets were slimmed
+  // and stay as recorded.
+  const fresh = monthKey(now - 395 * DAY);
+  for (const mk of monthsBetween(monthKey(first), cur)) if (mk < cur && (!L.months[mk] || mk >= fresh)) L.months[mk] = monthSummary(S, mk);
   // The first reading of each lift and each brain game: the "where you started" that never changes.
   for (const s of [...(S.sessions || [])].filter(real).sort((a, b) => a.at - b.at)) { const v = e1rm(s.kg, s.reps); if (v && !L.firsts[s.ex]) L.firsts[s.ex] = { at: s.at, v: Math.round(v * 2) / 2, name: s.name || names[s.ex] || s.ex }; }
   for (const g of [...(S.brain?.games || [])].sort((a, b) => a.at - b.at)) if (g.score != null && !L.firsts['brain:' + g.game]) L.firsts['brain:' + g.game] = { at: g.at, v: g.score };
