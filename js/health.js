@@ -143,7 +143,16 @@ export function mainSleeps(sessions) {
 export function summariseHealth(samples) {
   const main = mainSleeps(sleepSessions(samples));
   const res = { nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {}, skin_temp: {} } };
-  for (const s of main) res.nights[s.night] = { asleepMin: s.asleepMin, start: s.start, end: s.end, source: s.source, sourceName: s.sourceName };
+  // Split sleep and naps (brief area 12): other sleeps from the same source on the same night. A block of 90+ minutes
+  // is split sleep and counts towards the night; a shorter one is a nap, shown but not added (it does not replace
+  // night sleep). Normal nights keep the old shape.
+  const all = sleepSessions(samples);
+  for (const s of main) {
+    const n = res.nights[s.night] = { asleepMin: s.asleepMin, start: s.start, end: s.end, source: s.source, sourceName: s.sourceName };
+    const others = all.filter(o => o !== s && o.night === s.night && o.source === s.source && o.asleepMin > 0 && !(o.start === s.start && o.end === s.end));
+    const split = others.filter(o => o.asleepMin >= 90).reduce((a, o) => a + o.asleepMin, 0), nap = others.filter(o => o.asleepMin < 90).reduce((a, o) => a + o.asleepMin, 0);
+    if (split) n.splitMin = split; if (nap) n.napMin = nap;
+  }
   const group = (list, keyOf) => {
     const m = new Map();
     for (const x of list) { const k = keyOf(x); if (!k) continue; const id = `${k}|${x.source}`; if (!m.has(id)) m.set(id, { k, xs: [] }); m.get(id).xs.push(x); }
