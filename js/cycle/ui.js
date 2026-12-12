@@ -31,6 +31,7 @@ import { midlifeObservations, SOURCES as MIDLIFE_SOURCES, INTRO as MIDLIFE_INTRO
 import { doctorCard, hideDoctorChecks, overdueNextStep, TITLE as DOCTOR_TITLE, SOURCES as DOCTOR_SOURCES } from './doctorchecks.js';
 import { comfortSuggestions, pendingComfortQuestions, logComfortTry, answerComfort, deleteComfort, ANSWERS, REVIEW_STATUS } from './comfort.js';
 import { energyToday, markEnergyChoice, lighterToday, LIGHTER_KEY } from './energy.js';
+import { todayBlock } from './todayblock.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MSG = {
@@ -207,7 +208,7 @@ function render() {
   // questions, Zara does not ask as well.
   const pmNow = f.premenstrualPatterns ? premenstrualNow(s, today, est) : null;
   const askedToday = !!pmNow || !!periodCheckIn(s, today);
-  root.innerHTML = [banner(), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
+  root.innerHTML = [banner(), todayHTML(s, est, today, cst, f), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
     f.phaseEducation && cst.show.phaseCards && !HMUI.phasePaused() ? phaseHTML(s, today, tempShift, est) : '', historyHTML(s), HMUI.cycleCardHTML(lhOn(s) ? Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {}, cst), f.patternInsights ? patternsHTML(s, today, f) : '', remindersHTML(s, est, today, nowMin),
     wearableHTML(s, today, f, tempShift), `<details class="card" id="cyYourCycle"><summary><span class="eyebrow">Your cycle: contraception and situation</span></summary><div style="margin-top:10px">${setupHTML(s.setup || {}, { id: 'cySetup' })}</div></details>`, situationHTML(s, f), settingsHTML(s, f)].join('');
   for (const id of open) { const d = root.querySelector('#' + id); if (d) d.open = true; }
@@ -363,6 +364,20 @@ function estimateHTML(s, est, today) {
       ${est.excluded.length ? `<p>Left out:</p><ul class="issues">${est.excluded.map(c => `<li>${human(c.start)} – ${human(c.nextStart)} (${c.length} d): ${esc(c.reason)}</li>`).join('')}</ul>` : ''}
       <p class="muted">Method: the date is your last start plus the typical length (median) of your last 6 usable cycles. The range around it depends on how much your cycles vary, steadied by a typical figure from research data when you have few cycles; it was set so that, in a research dataset of real cycles (Marquette, 1,637 cycles, from US women with fairly regular cycles), about 8 in 10 next periods started inside it. It has not been validated for you or in a clinical study. No 28-day default and no assumed ovulation day. Wearable data is not used.</p>
       <p class="muted">${esc(DISCLAIMER)}</p></div></details></div>`;
+}
+
+/* Today block (js/cycle/todayblock.js): where she is, and one large button. It only ever saves today's date. */
+function todayHTML(s, est, today, cst, f) {
+  const open = [...s.periods].reverse().find(p => p.start && p.start <= today && !p.end);
+  const b = todayBlock({ est, today, human, openPeriod: open ? { start: open.start, day: diffDays(open.start, today) + 1 } : null, startedToday: !!open && open.start === today,
+    asking: !!periodCheckIn(s, today) || M.pendingPrompts(s, today).length > 0, pregnancy: !!(f.pregnancyMode && (PG.pregnancyToday(s, today) || PG.postpartumToday(s, today))) || !!s.situation?.pregnant,
+    paused: !!cst.paused, pausedLine: cst.paused ? cst.lines?.[0] || '' : '' });
+  if (!b) return '';
+  return `<div class="card stack cy-today" id="cyToday"><span class="eyebrow">Today</span><b class="cy-today-line" id="cyTodayLine">${esc(b.line)}</b>
+    ${b.sub ? `<p class="small" style="margin:0">${esc(b.sub)}</p>` : ''}
+    ${b.button ? `<button class="cta" type="button" id="cyTodayBtn" data-act="${b.button.act}">${esc(b.button.label)}</button>` : ''}
+    ${b.otherDay ? `<button class="linkbtn" type="button" data-act="todayOtherDay">${esc(b.otherLabel)}</button>` : ''}
+    ${b.caveat ? `<p class="muted small" style="margin:0">${esc(b.caveat)}</p>` : ''}</div>`;
 }
 
 function logHTML(s, today) {
@@ -644,6 +659,8 @@ async function onClick(e) {
     zaraFirstSkip: () => act((s, t) => M.dismissPrompt(s, 'zaraFirst', t), 'No problem. Log your next period when it starts.'),
     logStart: () => act((s, t) => M.logPeriodStart(s, date(), { today: t }), 'Period start saved'),
     logStartToday: () => act((s, t) => M.logPeriodStart(s, t, { today: t }), 'Period start saved'),
+    logEndToday: () => act((s, t) => { const p = [...s.periods].reverse().find(x => x.start <= t && !x.end); if (!p) throw new M.CycleError('NOT_FOUND'); M.logPeriodEnd(s, p.id, t, { today: t }); }, 'Period end saved'),
+    todayOtherDay: () => { const d = root.querySelector('#cyDate'); if (!d) return; d.scrollIntoView({ block: 'center', behavior: 'smooth' }); d.focus({ preventScroll: true }); },
     logStartOn: () => act((s, t) => answerPeriodCheckIn(s, t, ds.date), 'Period start saved'),
     logStartPicked: () => { const d = root.querySelector('#cyCheckDate')?.value; if (!d) return; return act((s, t) => answerPeriodCheckIn(s, t, d), 'Period start saved'); },
     missedYes: () => act((s, t) => answerMissedLog(s, ds.id, true, { today: t }), 'Thanks. That gap won\'t be used as one cycle.'),

@@ -422,6 +422,8 @@ details[open] > summary::after { content: "–"; }
 /* Cycle tracking (prototype) */
 .cy-banner { margin: 0; padding: 10px 12px; border: 1px dashed var(--warn); border-radius: var(--r-sm); color: var(--warn); font-size: .8rem; }
 .cy-range { font-size: 1.6rem; }
+.cy-today-line { font-size: 1.1rem; line-height: 1.3; }
+.cy-today .linkbtn { align-self: flex-start; min-height: 44px; }
 .cy-ask { border-color: var(--z2); }
 .cy-row { align-items: flex-start !important; flex-wrap: wrap; }
 .cy-row input[type=time] { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 8px; color: var(--text); }
