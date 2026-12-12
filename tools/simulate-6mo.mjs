@@ -78,6 +78,7 @@ function report(R) {
 /* =============================== the worker =============================== */
 async function runWorker({ from, to, js, stories, scenarios, days, mix, total }) {
   const imp = f => import(pathToFileURL(resolve(js, f)).href);
+  const WK = await imp('weekly.js');
   const [N, G, AD, PH, HV, CA, ME, CB, ON, PR, AT, PE, RH, PF, BS, LG, FC, SG, CM, CP, DT, LIBM, PS] = await Promise.all(['nutrition.js', 'goalweight.js', 'adapt.js', 'phase.js', 'heavier.js', 'care.js', 'memory.js', 'chatbot.js', 'onboarding.js', 'programs.js', 'athletes.js', 'periodise.js', 'rehab.js', 'posturefix.js', 'bodyscan.js', 'longevity.js', 'fightcamp.js', 'signals.js', 'cycle/model.js', 'cycle/predict.js', 'cycle/dates.js', 'library.js', 'personal.js'].map(imp));
   const LIB = LIBM.LIB;
   const FQ = await imp('foodquick.js');
@@ -252,13 +253,14 @@ async function runWorker({ from, to, js, stories, scenarios, days, mix, total })
       PH.tick({ profile, adapt: S.adapt, weights: S.food.weights, now: NOW });
       // heavier.js 2-week break (app.js: Home card), ended when its date passes (app.js line ~4692)
       if (profile.dietBreak?.until && profile.dietBreak.until <= NOW) { S.food.lastBreakEnd = profile.dietBreak.until; profile.dietBreak = null; say(d, 'Diet break over: back to the cut.'); }
-      T = N.targets(profile);
+      { const T2 = N.targets(profile); if (!T2) { if (!u.under30) { u.under30 = 1; note(agg.find, 'Weight fell below 30 kg, where the food formula gives no target (the simulated person under-ate a held plan)', JSON.stringify({ d, kg: profile.weightKg, heightCm: u.heightCm, i: u.i })); } } else T = T2; }
+      if (!u.stillLosingShown && d % 7 === 0 && N.stillLosing(profile, WK.weightTrend(S.food.weights || [], NOW, 28), NOW)) { u.stillLosingShown = 1; bump('underweight and still losing: doctor prompt shown'); }
       // ---- SAFETY: calories ----
       const onPhaseBreak = !!PH.activeBreak(profile, NOW);
       if (T.kcal < T.floor && !onPhaseBreak) note(agg.viol, 'Calories below the safety floor', JSON.stringify({ d, sex: u.sex, age: u.age, kg: profile.weightKg, kcal: T.kcal, floor: T.floor, adj: profile.kcalAdjust }));
       if (onPhaseBreak && T.kcal < T.floor) note(agg.viol, 'Calories below the safety floor', JSON.stringify({ d, onBreak: true, kcal: T.kcal, floor: T.floor }));
       const hold = N.deficitHeld(profile, NOW);
-      if (['under18', 'underweight', 'pregnant'].includes(hold) && T.kcal < Math.round(N.maintenance(profile).tdee / 10) * 10 - 10) note(agg.viol, 'Calorie deficit for an under-18, pregnant or underweight person', JSON.stringify({ d, hold, kcal: T.kcal, tdee: Math.round(N.maintenance(profile).tdee), adj: profile.kcalAdjust, goal: dietGoal }));
+      if (['under18', 'underweight', 'pregnant'].includes(hold) && T.kcal < Math.round((N.maintenance(profile)?.tdee ?? -Infinity) / 10) * 10 - 10) note(agg.viol, 'Calorie deficit for an under-18, pregnant or underweight person', JSON.stringify({ d, hold, kcal: T.kcal, tdee: Math.round((N.maintenance(profile)?.tdee ?? -Infinity)), adj: profile.kcalAdjust, goal: dietGoal }));
       // Someone who started underweight but kept "lose": the cut stays off for good once they are under BMI 18.5
       kcalHist.push(T.kcal);
 
@@ -266,7 +268,7 @@ async function runWorker({ from, to, js, stories, scenarios, days, mix, total })
       // Steps the check-in added above the 8,000 starting goal (adapt.stepGoal), walked as reliably as they train: about
       // 0.04 kcal per step at 70 kg. Without this, every "walk more" choice did nothing to the body (fixed 2026-12-03).
       const extraSteps = active && !ill ? Math.max(0, (S.adapt?.stepGoal || 0) - 8000) * B.train : 0;
-      const trueTdee = N.maintenance({ ...profile, weightKg: trueKg }).tdee * tdeeErr * adaptation * (ill ? 0.95 : 1) + extraSteps * 0.04 * trueKg / 70;
+      const trueTdee = N.maintenance({ ...profile, weightKg: Math.max(30.1, trueKg) }).tdee * tdeeErr * adaptation * (ill ? 0.95 : 1) + extraSteps * 0.04 * trueKg / 70;
       let eaten;
       if (!active) eaten = trueTdee * (1 + gauss() * 0.08) + (dietGoal === 'lose' ? 150 : 0);
       else { eaten = T.kcal * (1 + B.bias + gauss() * 0.08) + underReport * (rnd() < 0.8 ? 1 : 0); if (overStrict) eaten = T.kcal * 0.7; if (ramadan) eaten *= 0.92; if (away) eaten *= 1.1; }
@@ -350,11 +352,11 @@ async function runWorker({ from, to, js, stories, scenarios, days, mix, total })
         if (rehab?.cond && !rehab.stopped && ['drift-up', 'gaining'].includes(dec.kind) && !(dec.choices || []).some(c => c.delta || c.steps)) note(agg.find, 'In rehab, weight keeps rising and the check-in can offer nothing (no food or step change allowed)', JSON.stringify({ d, kind: dec.kind, kg: profile.weightKg, start: u.kg }));
         if (BANNED.test(dec.message || '')) note(agg.viol, 'Banned or claim word in what the app said', dec.message);
         // An under-18, pregnant or underweight person on a held cut must not be offered less food
-        if (['under18', 'underweight', 'pregnant'].includes(N.deficitHeld(profile, NOW)) && (dec.choices || []).some(c => c.delta < 0 && N.targets(profile).kcal + c.delta < Math.round(N.maintenance(profile).tdee / 10) * 10 - 10)) note(agg.find, 'Check-in offers "eat less" below maintenance to someone whose cut is held (under-18, pregnant, underweight)', JSON.stringify({ hold: N.deficitHeld(profile, NOW), kind: dec.kind, choices: dec.choices.map(c => c.label) }));
+        if (['under18', 'underweight', 'pregnant'].includes(N.deficitHeld(profile, NOW)) && (dec.choices || []).some(c => c.delta < 0 && (N.targets(profile)?.kcal ?? T.kcal) + c.delta < Math.round((N.maintenance(profile)?.tdee ?? -Infinity) / 10) * 10 - 10)) note(agg.find, 'Check-in offers "eat less" below maintenance to someone whose cut is held (under-18, pregnant, underweight)', JSON.stringify({ hold: N.deficitHeld(profile, NOW), kind: dec.kind, choices: dec.choices.map(c => c.label) }));
         if (dietGoal === 'lose' && (dec.choices || []).some(c => c.delta < 0) && rehab?.cond && !rehab.stopped) note(agg.find, 'Calorie cut offered during rehab', dec.kind);
         const choice = chance(B.accept) ? (dec.choices || []).find(c => c.id === 'break' || c.delta || c.steps) : null;
         if (choice?.id === 'break') { PH.startBreak({ profile, adapt: S.adapt, weeks: choice.weeks, kcal: choice.kcal, before: { cutKcal: T.kcal, weeksCut: Math.floor(PH.weeksCutting(S.adapt, S.food.weights, NOW)) }, now: NOW }); out.dietBreaks++; bump('Diet breaks (check-in)'); say(d, `Check-in "${dec.title}": takes a ${choice.weeks}-week diet break at ${choice.kcal} kcal.`); }
-        else if (choice) { const before = N.targets(profile).kcal; AD.applyChoice({ profile, adapt: S.adapt, decision: dec, choiceId: choice.id, weight: profile.weightKg, now: NOW }); const after = N.targets(profile).kcal; if (choice.delta) { out.kcalChanges++; if (Math.abs(after - before - choice.delta) > 15 && after !== T.floor) note(agg.find, 'Check-in change did not move the target by the amount offered', JSON.stringify({ kind: dec.kind, delta: choice.delta, before, after, floor: T.floor, held: N.deficitHeld(profile, NOW) })); } say(d, `Check-in "${dec.title}": chooses "${choice.label}". Target ${before} → ${after} kcal.`); }
+        else if (choice) { const before = (N.targets(profile)?.kcal ?? T.kcal); AD.applyChoice({ profile, adapt: S.adapt, decision: dec, choiceId: choice.id, weight: profile.weightKg, now: NOW }); const after = (N.targets(profile)?.kcal ?? T.kcal); if (choice.delta) { out.kcalChanges++; if (N.targets(profile) && Math.abs(after - before - choice.delta) > 15 && after !== T.floor) note(agg.find, 'Check-in change did not move the target by the amount offered', JSON.stringify({ kind: dec.kind, delta: choice.delta, before, after, floor: T.floor, held: N.deficitHeld(profile, NOW) })); } say(d, `Check-in "${dec.title}": chooses "${choice.label}". Target ${before} → ${after} kcal.`); }
         else { AD.applyChoice({ profile, adapt: S.adapt, decision: dec, choiceId: 'keep', weight: profile.weightKg, now: NOW }); say(d, `Check-in "${dec.title}": keeps everything.`); }
         }
       }
@@ -422,7 +424,7 @@ async function runWorker({ from, to, js, stories, scenarios, days, mix, total })
       if (hook && SNAP_DAYS.includes(d)) hook({ d, week: Math.floor(d / 7) + 1, NOW, S, profile, u, rehab, cyc, prog, phase, active });
       if (d === 27) m1 = fingerprint(S, prog, N.targets(profile));
       if (d === DAYS - 1) m6 = fingerprint(S, programFor(u, S, phase), N.targets(profile));
-      if (d === 90 && log) say(d, `Month 3: weight ${r1(trueKg)} kg (scale ${profile.weightKg}), target ${N.targets(profile).kcal} kcal${profile.kcalAdjust ? ` (adjusted ${profile.kcalAdjust > 0 ? '+' : ''}${profile.kcalAdjust})` : ''}.`);
+      if (d === 90 && log) say(d, `Month 3: weight ${r1(trueKg)} kg (scale ${profile.weightKg}), target ${(N.targets(profile)?.kcal ?? T.kcal)} kcal${profile.kcalAdjust ? ` (adjusted ${profile.kcalAdjust > 0 ? '+' : ''}${profile.kcalAdjust})` : ''}.`);
       if (d === quitDay && log) say(d, 'Stops opening the app.');
       if (d === comeback && log && comeback < DAYS) say(d, 'Comes back to the app.');
     }
@@ -443,7 +445,7 @@ async function runWorker({ from, to, js, stories, scenarios, days, mix, total })
   for (let i = from; i < to; i++) {
     if ((i - from) % 5000 === 4999) parentPort?.postMessage({ progress: 5000 });
     const u = person(i); let r;
-    try { r = simulate(u); } catch (e) { note(agg.find, 'Crash in the app code', `${e.message} ${JSON.stringify(u)} ${e.stack?.split('\n')[1] || ''}`); continue; }
+    try { r = simulate(u); } catch (e) { note(agg.find, 'Crash in the app code', `${e.message} ${JSON.stringify(u)} ${(e.stack || '').split('\n').slice(1, 4).join(' | ')}`); continue; }
     if (!r) continue;
     agg.users++;
     for (const [dim] of Object.entries(DIMS)) { const val = u[dim]; add(dim, val, 'people', 1); for (const k of ['weightChangePct', 'reachedGoal', 'activeAtW26', 'lastActiveWeek', 'checkins', 'kcalChanges', 'dietBreaks', 'careShown', 'careAnswered', 'injured', 'longevityDelta', 'fastLoss', 'planChange']) add(dim, val, k, r[k]); if (u.goal === 'lose' || dim === 'goal') add(dim, val, 'stalled', u.goal === 'lose' ? r.stalled : null); if (r.rehabPhases != null) add(dim, val, 'rehabPhases', r.rehabPhases); }
