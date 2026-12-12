@@ -17,6 +17,9 @@ const NEW = ['hollowHold', 'reverseCrunch', 'flutterKicks', 'deadBugHold', 'bear
   'jumpingJacks', 'heelFlicks', 'plyoLunge'];
 const miss = NEW.filter(id => !LIB[id]);
 check('all 27 new exercises are in the library', NEW.length === 27 && !miss.length, miss.join(', '));
+{ const { EX_IMG, IMG_DIR } = await import('../js/library-img.js'), fs = await import('node:fs');
+  const noPic = NEW.filter(id => !(EX_IMG[id]?.length >= 1 && EX_IMG[id].every(f => fs.existsSync(root + IMG_DIR + f + '.webp'))));
+  check('all 27 have their pictures in the app (QK go-ahead, 2026-12-12)', !noPic.length, noPic.join(', ')); }
 const xs = NEW.map(id => LIB[id]).filter(Boolean);
 const bad = f => xs.filter(x => !f(x)).map(x => x.id).join(', ');
 check('each has a guide of a useful length', !bad(x => typeof x.guide === 'string' && x.guide.length >= 60 && x.guide.length <= 260), bad(x => typeof x.guide === 'string' && x.guide.length >= 60 && x.guide.length <= 260));

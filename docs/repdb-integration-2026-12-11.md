@@ -116,8 +116,9 @@ RepDB's MET values are **not** fit to use: they are category defaults, not per-e
   `estimate: true` in the data and shown as a rough estimate under the calories in the machine picker.
 - **[J] 3, missing exercises:** all 27 in section (b) are in `js/library.js`, each with muscles, equipment, level and
   the app's own "How to do it" wording. They are in the library only; no programme was changed. The four balance
-  moves are general training entries, not marked `rehab`. **No pictures yet:** RepDB has pictures for all 27
-  (41 files), but they are not in the local copy and downloading them needs QK's go-ahead.
+  moves are general training entries, not marked `rehab`. **Pictures added 12 Dec 2026** (QK's go-ahead): 40 files for all 27,
+  downloaded from the RepDB dataset and each checked by eye against the movement. `img/ex/` now holds 468 files for
+  261 exercises.
 - **[J] 4, muscles:** 22 lunge, squat and split-squat rows no longer list calves (or forearms, barbell hack squat) as
   helpers; glutes and hamstrings instead. The main muscle is unchanged. Applied as `MUSCLE_FIX` in `js/library.js` so
   a re-import of the generated files keeps it.
