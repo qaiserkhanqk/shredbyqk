@@ -39,5 +39,21 @@ const a = run1(base), b = run1({ ...base, profile: { ...base.profile, health: { 
 ok('very hot, no limit: the usual fluids line', /Drink before/.test(fluidOf(a) || ''), fluidOf(a) || a);
 ok('very hot, blood-pressure medicine: points to their own limit, never "drink more"', /Keep to the fluid amount/.test(fluidOf(b) || '') && !/Drink before/.test(JSON.stringify(b)), fluidOf(b) || b);
 ok('very hot, a fluid limit entered: same', /Keep to the fluid amount/.test(fluidOf(c) || ''), fluidOf(c) || c);
+// End to end through the Today decision (review 12 Dec 2026, item 18): a Dubai outdoor run moved indoors at the same
+// hour, then a fasting shift change. Only the heat suggestion changes; fasting stays its own, chosen context.
+{ const T = await import('../js/brain-today.js');
+  const dk = '2026-06-15', base = { profile: { age: 30, sex: 'male' }, plan: { time: '18:30', days: [1] }, dayBrainPrefs: {} };
+  const decide = (S, venue, time) => { const wx = W.sessionTemp({ fc: dubai, dateKey: dk, time, venue, now: NOW }); return T.decideToday(S, { now: NOW, tempC: wx.tempC ?? undefined }); };
+  const heatRules = d => d.changes.filter(c => /heat|outdoor/.test(c.rule)).map(c => c.rule);
+  const out1 = decide({ ...base, dayBrainPrefs: { outdoor: { [dk]: 'outdoor' } } }, 'outdoor', '18:30');
+  ok('outdoor run at 18:30 in Dubai (feels 46°C): the heat rule applies', heatRules(out1).some(r => /extreme-heat/.test(r)), heatRules(out1));
+  const in1 = decide({ ...base }, undefined, '18:30');
+  ok('moved indoors at the same hour: no heat or outdoor suggestion is left', !heatRules(in1).length, heatRules(in1));
+  const S2 = { ...base, plan: { ...base.plan, time: '06:00' }, profile: { ...base.profile, ramadan: { until: NOW + 10 * 864e5 } }, dayBrainPrefs: { outdoor: { [dk]: 'outdoor' } } };
+  const early = decide(S2, 'outdoor', '06:00');
+  ok('shift change to 06:00 outdoors (feels 33°C): heat re-read for the new hour as "hot", no extreme-heat rule', early.signals?.heat?.value === 'hot' && !heatRules(early).some(r => /extreme/.test(r)), { sig: early.signals?.heat?.value, rules: early.changes.map(c => c.rule) });
+  ok('fasting: the Ramadan rule (fluids at suhoor/iftar) takes the place of general "drink more" heat advice', early.changes.some(c => c.rule === 'recovery.ramadan') && !early.changes.some(c => c.rule === 'recovery.heat'), early.changes.map(c => c.rule));
+  ok('fasting comes only from the person\'s own Ramadan setting, never inferred from venue or time', !!early.signals?.ramadan && !decide(base, undefined, '18:30').signals?.ramadan);
+  ok('weather off and no location: training is still planned, with no heat advice', T.decideToday(base, { now: NOW }).changes.every(c => !/heat/.test(c.rule))); }
 console.log(fail ? `weather: ${fail} of ${pass + fail} FAILED` : `weather: all ${pass} pass`);
 process.exit(fail ? 1 : 0);
