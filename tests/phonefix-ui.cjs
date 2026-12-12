@@ -116,7 +116,7 @@ function fakeNative() {
     check('…showing weight, body fat, fat-free mass, waist and a trend', /80\.6/.test(bc) && /19\.8/.test(bc) && /Fat-free mass/.test(bc) && /64\.8/.test(bc) && /86/.test(bc) && /Down 1\.4 kg over 19 days/.test(bc), bc.replace(/\s+/g, ' ').slice(0, 300));
     check('…with a way back to Longevity', /Longevity/.test(await p.textContent('#bodycomp > .back')));
     check('…and no grades or diagnosis words', !/\b(diagnos(e|is)|healthy|unhealthy|obese|accurate|validated)\b/i.test(bc.replace('Not a diagnosis', '')));
-    const tiles = await p.evaluate(() => [...document.querySelectorAll('#lgBio [data-go]')].map(b => [b.dataset.bio, b.dataset.go]));
+    const tiles = await p.evaluate(() => [...document.querySelectorAll('#lgBio .bio-tile[data-go]')].map(b => [b.dataset.bio, b.dataset.go]));
     const want = { fitage: 'fitage', heart: 'vitals', skin: 'skin', hair: 'hair', bloods: 'bloods', body: 'bodycomp' };
     check('every Longevity tile goes where its label says', tiles.every(([k, g]) => want[k] === g), JSON.stringify(tiles));
 
