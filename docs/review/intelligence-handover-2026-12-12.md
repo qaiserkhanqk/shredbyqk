@@ -80,7 +80,16 @@ States: **tested** (implemented and tested) · **unverified** (implemented, not 
 | Split sleep counts, naps do not | `js/health.js`, `js/brain-signals.js` | sleep-split 8 |
 | Seated only | `js/classes.js` | seated 26, seated-ui 4 |
 | Tests brought in line with the handoff patch (ferritin private, no silent Fitness Age change) | `tests/daybrain-ui.cjs`, `tests/leaderboard.test.mjs` | all pass; the new checks are stricter, not looser |
+| Underweight and still losing → doctor prompt on Food (found by the simulation) | `js/nutrition.js`, `js/food.js` | still-losing 6 |
 | Simulator: 150,000 people × 365 days, health layer, `--mix adult3y` | `tools/simulate-6mo.mjs`, `tools/sim-qk/health.mjs` | see the simulation reports |
+
+## Simulations (software tests on made-up people)
+
+- 150,000 × 365 days: 0 safety breaks across 16 rules. One crash was found and fixed.
+  Report: `docs/scenarios/twelve-month-qk150/departments.md`.
+- 10,000 adults × 3 years: 0 safety breaks and 0 crashes. New finding: on the gain goal, weight drifted up +34% over
+  three years. Report: `docs/scenarios/three-year-adult10k/summary.md`.
+- sim100, 100 detailed personas: 0 crashes, the same on the previous code.
 
 ## Decisions only QK can make
 
@@ -89,7 +98,10 @@ States: **tested** (implemented and tested) · **unverified** (implemented, not 
    maintenance. Needs QK's yes.
 2. **Weather on for clients?** It sends the city's rough location to Open-Meteo. Their free tier is for non-commercial use;
    a commercial plan is needed for a paid app (see `competitors-and-costs-2026-12-12.md`).
-3. **Google Fonts.** The first screen loads fonts from Google (reported by the offline test). Self-hosting them removes
+3. **Low mood and the coach.** 53,589 times in the year-long run a struggling person said they felt low and nothing
+   reached QK, because sharing is opt-in. Should Muhammad offer a one-tap "tell QK" when low mood repeats?
+4. **Gain goal.** Should the app offer to switch to maintain once a gain goal is reached?
+5. **Google Fonts.** The first screen loads fonts from Google (reported by the offline test). Self-hosting them removes
    that outbound call.
 
 ## Not done, and why
