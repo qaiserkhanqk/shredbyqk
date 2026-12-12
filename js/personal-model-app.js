@@ -105,11 +105,12 @@ export function update(S, d = null, now = Date.now()) {
 // 'rescheduled' = "Doing it another day": not an outcome, so it never counts as a miss.
 // 'missed'      = "Skipping today": the person said it will not happen, so it is a real miss.
 // A session logged later the same day still wins (opportunities() marks it completed). null takes the answer back.
-export const PLAN_ANSWERS = Object.freeze(['rescheduled', 'missed']);
+// 'completed'   = "Yes, I trained" from the evening question (trained without logging it in the app).
+export const PLAN_ANSWERS = Object.freeze(['rescheduled', 'missed', 'completed']);
 const KEEP_ANSWERS = 200;
-export function answerPlan(S, status, now = Date.now()) {
+export function answerPlan(S, status, now = Date.now(), day = dayKey(now)) {
   if (status !== null && !PLAN_ANSWERS.includes(status)) return undefined;
-  const day = dayKey(now), log = (S.oppLog ||= []);
+  const log = (S.oppLog ||= []);
   for (let i = log.length - 1; i >= 0; i--) if (log[i]?.day === day && log[i].id === 'plan') log.splice(i, 1);
   if (status) log.push({ day, id: 'plan', status, at: now });
   if (log.length > KEEP_ANSWERS) log.splice(0, log.length - KEEP_ANSWERS);
@@ -117,3 +118,25 @@ export function answerPlan(S, status, now = Date.now()) {
 }
 /** Today's answer, or null. */
 export const planAnswer = (S, now = Date.now()) => (S.oppLog || []).filter(e => e?.day === dayKey(now) && e.id === 'plan').pop()?.status || null;
+
+/* ---------- The evening question: "Did you train today?" ---------- */
+// On a planned day with nothing logged and no answer: from 19:00, or two hours after the planned time if later. Until
+// noon the next morning it asks about yesterday instead. "Not now" (S.trainAsk[day]) leaves the day silent: unknown,
+// never a miss. Returns { day, yesterday } or null.
+export const ASK_FROM_HOUR = 19;
+export function trainAsk(S, now = Date.now()) {
+  const h = new Date(now).getHours(), yesterday = h < 12, day = dayKey(yesterday ? now - DAY : now);
+  if (!(S.plan?.days || []).includes(new Date(`${day}T12:00:00`).getDay())) return null;
+  if (!yesterday) {
+    const pa = planAt(day, S.plan?.time), from = Math.max(pa ? pa + 2 * 3600e3 : 0, new Date(`${day}T${String(ASK_FROM_HOUR).padStart(2, '0')}:00:00`).getTime());
+    if (now < from) return null;
+  }
+  if (S.trainAsk?.[day]) return null;
+  const o = (opportunities(S, day, day)[day] || []).find(x => x.id === 'plan');
+  return o && o.status === 'unknown' ? { day, yesterday } : null;
+}
+/** "Not now": no answer, no miss; the question does not come back for that day. Old entries are dropped after 2 weeks. */
+export function askLater(S, day, now = Date.now()) {
+  const t = (S.trainAsk ||= {}); t[day] = 'later';
+  for (const k of Object.keys(t)) if (k < dayKey(now - 14 * DAY)) delete t[k];
+}

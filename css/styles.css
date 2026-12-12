@@ -2463,3 +2463,7 @@ details.fold-more > .fold-body > #lgPicture { padding: 0; background: none; bord
 /* "Not training today?" on the Training card: answers are easy to tap */
 .plan-ans .tc-btns button { padding: 7px 12px; margin: 4px 6px 0 0; }
 .plan-ans { justify-content: flex-start; }
+
+/* "Did you train today?" (js/trainask-ui.js) */
+#trainAsk .trask-row { flex-wrap: wrap; gap: 8px; }
+#trainAsk .linkbtn { align-self: flex-start; }

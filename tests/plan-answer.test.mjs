@@ -28,7 +28,7 @@ const status = (S, k) => PMA.opportunities(S, k, k)[k]?.[0]?.status;
   S.sessions = [];
   PMA.answerPlan(S, null, t);
   check('Undo takes the answer back → unknown again', status(S, mon) === 'unknown' && !S.oppLog.length);
-  check('only the two answers are accepted', PMA.answerPlan(S, 'completed', t) === undefined && PMA.answerPlan(S, 'banana', t) === undefined && !S.oppLog.length);
+  check('only real answers are accepted', PMA.answerPlan(S, 'banana', t) === undefined && PMA.answerPlan(S, 'unknown', t) === undefined && !S.oppLog.length);
   for (let i = 0; i < 250; i++) PMA.answerPlan(S, 'missed', t + i * DAY);
   check('the log keeps the last 200 answers', S.oppLog.length === 200 && S.oppLog[199].day === key(mon, 249), S.oppLog.length);
 }
