@@ -67,3 +67,35 @@ This part is a roadmap. My honest view:
 3. **Later, as features:** the learning loop, "What QK has learned about you", and the weekly review, built on the fixed foundation.
 
 Nothing has been changed in the app yet. This branch contains only this report and ChatGPT's original text (`docs/review/chatgpt-master-prompt-2026-12-12.txt`).
+
+---
+
+## 7. What was fixed (12 December 2026, branch `claude/qk-health-review`)
+
+QK asked for the safety fixes first, then the rest of the report's fixes. Commits `da64c33`, `accadaf` and `0cd44be`.
+
+| Item | Status | What changed |
+|---|---|---|
+| 1 Cycle data to coach | **Fixed** | Coach copy of the brain uses an explicit allowlist: training, form, cardio, food totals, habits and biomechanics only (matches privacy.html). No cycle card, cramps, rule names, pregnancy flag, iron tip, mood, Apple Health sleep or HRV. Coach note is generic. `cycle_flag` is always sent as empty, which also clears old values on the next sync. The phone keeps the full private report. |
+| 2 Coach lock vs illness | **Fixed** | A coach lock or override never cancels a safety rule. A coach can make a day easier, not harder or less safe. |
+| 3 Rest day built a lifting session | **Fixed** | Illness or urgent bloods = a "hold": only stretches and rehab moves remain, and there's no Undo on safety changes. |
+| 4 Home disagreed with the brain | **Fixed** | On a hold, Home says "Rest today" (no Start, Continue or Train anyway; "End workout" if one is half done). Start, resume, deep links and voice all check the hold. A cold start waits for today's decision first. |
+| 5 Emergency rehab signs | **Fixed (your earlier choice changed for the emergency tier only)** | Emergency signs stop the flow again, with advice and the emergency number. Urgent and "soon" signs keep the logged choice to continue. |
+| 6 Model softening safety faults | **Fixed** | Priority-1 faults are never downgraded by the form model. |
+| 7 One tap stored as four ratings | **Fixed** | Stored as one answer (marked as an estimate). It still shapes today's plan, but trends, baselines, patterns, the monthly report and the coach summary leave it out. A detailed check-in replaces it and keeps the one-tap word. Older entries are recognised. |
+| 8 Walking analysis contradictions | **Fixed** | Positive summary only when every measure is in range and both legs were seen. One leg: one-leg wording, no left/right claim. A red measure gets a "recheck" note and no plan change. |
+| 9, 10 Voice cue IDs | **Fixed** | Separate front and side "wrong view" recordings. Rest-timer cues use fixed IDs with a separate cooldown. Spoken text matches Studio and the Urdu version (with aap). The check-in line with a live number no longer uses a fixed recording. Studio no longer lists a line twice. |
+| 11 November peeking into December | **Fixed** | Each month's cycle card uses only what was known by that month's end. |
+| Deep: delete / withdraw | **Fixed** | The server is asked to delete the job on failure, timeout or lost connection too. Athletes can delete kept videos early and withdraw the feature's agreement. |
+| Workout list frozen at start | **Fixed** | Resuming follows today's current plan. Exercises that were removed drop out unless sets were already logged on them. |
+| Perf Lab sample | **Fixed** | Labelled "invented numbers" everywhere, and never sent to the coach's server. |
+| Wording | **Fixed** | Expected errors are described as "from published studies, not yet checked on Shred's own tests". Stale comments corrected. |
+| Blood "tick all" | **Left as is** | It's an explicit "I've checked them" statement. Changing it is your product call. |
+
+**Tests.** `tests/review-1212.test.mjs` (33 checks) replays each case from ChatGPT's review. Updated tests: daybrain, simfix, sim100 checker, daybrain-ui, rehab-flow-ui and e2e. These now expect the safer behaviour; none were weakened to pass.
+
+**Not done here (needs you or a later step):**
+- **The cache version bump and phone install.** The merge session owns version numbers (now v225). This branch touches `js/app.js` near the Home card the merge session just changed, so merging needs care.
+- **Old coach-server rows.** Existing server rows may still hold cycle data from before. The next sync from each phone overwrites them. A one-off server clean-up would need your approval and is not run here.
+- **Clinical review.** Physio sign-off on the emergency-tier change, and the walking norms (the test walker's stance of 67% sits outside the 57–65% range).
+- **Everything in section 5** (the learning loop, the "what QK has learned" view, the weekly review) remains feature work.
