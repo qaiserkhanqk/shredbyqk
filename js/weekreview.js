@@ -54,3 +54,43 @@ export function review(S = {}, o = {}) {
   const text = [`What changed: ${changed}`, `What helped: ${helped}`, `Uncertain: ${uncertain}`, `Next: ${next}`].join('\n');
   return { changed, helped, uncertain, next, text, words: words(text) };
 }
+
+/**
+ * The four-week look back (review 12 Dec 2026, Ayesha day 28). Counts planned days against confirmed completions only:
+ * a planned day with no log and no answer stays "unknown", never "missed" (silence is not a failure). A day the
+ * person said they skipped is a skip; "doing it another day" is neither. Never claims the app caused anything.
+ * @param plannedDays ['YYYY-MM-DD'] the days a session was planned in the window
+ * @param o { now, days: 28, shortMins: 20 }
+ * @returns { planned, confirmed, short, skipped, unknown, offerShort, text }
+ */
+export function monthReview(S = {}, plannedDays = [], o = {}) {
+  const now = o.now ?? Date.now(), span = o.days ?? 28, shortMins = o.shortMins ?? 20, from = now - span * DAY;
+  const inWin = [...new Set(plannedDays)].filter(d => d >= dk(from) && d <= dk(now));
+  const doneBy = new Map();
+  for (const s of real(S, from, now + 1)) { const d = dk(s.at); doneBy.set(d, [...(doneBy.get(d) || []), s]); }
+  const answer = new Map((S.oppLog || []).filter(e => e?.day).map(e => [e.day, e.status]));
+  const short = d => (S.firstChoices || []).some(c => dk(c.at) === d && c.mins && c.mins <= shortMins);
+  let confirmed = 0, shortN = 0, skipped = 0, unknown = 0;
+  for (const d of inWin) {
+    if (doneBy.has(d) || answer.get(d) === 'completed') { confirmed++; if (short(d)) shortN++; }
+    else if (answer.get(d) === 'missed') skipped++;
+    else if (answer.get(d) !== 'rescheduled') unknown++;
+  }
+  const offerShort = shortN > 0;
+  const text = [`${confirmed} of ${inWin.length} planned sessions are confirmed${shortN ? `, ${shortN} of them short` : ''}.`,
+    unknown ? `${unknown} ${unknown === 1 ? 'has' : 'have'} no record, so ${unknown === 1 ? 'it is' : 'they are'} left as unknown.` : '',
+    skipped ? `You skipped ${skipped} on purpose.` : '',
+    offerShort ? 'Keep the shorter option available next week? You can change it any day.' : ''].filter(Boolean).join(' ');
+  return { planned: inWin.length, confirmed, short: shortN, skipped, unknown, offerShort, text };
+}
+
+/** Planned dates in the last `span` days from the training days now set (weekday numbers), from the person's start.
+ *  Today is left out (it is not over yet). Returns [] for someone who started less than 21 days ago: a four-week view
+ *  needs most of the four weeks first. The plan may have changed in the window, which the screen says. */
+export function plannedDays(plan = {}, startedAt = null, now = Date.now(), span = 28) {
+  const days = Array.isArray(plan.days) ? plan.days : [];
+  if (!days.length || !(startedAt > 0) || now - startedAt < 21 * DAY) return [];
+  const out = [], t0 = new Date(now); t0.setHours(12, 0, 0, 0);
+  for (let i = 1; i <= span; i++) { const t = t0.getTime() - i * DAY; if (t >= startedAt - DAY / 2 && days.includes(new Date(t).getDay())) out.push(dk(t)); }
+  return out.reverse();
+}

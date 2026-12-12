@@ -6,7 +6,7 @@ import * as care from './care.js';
 import * as PM from './personal-model.js';
 import * as PMA from './personal-model-app.js';
 import { dayKey } from './load.js';
-import { review as weekReview } from './weekreview.js';
+import { review as weekReview, monthReview, plannedDays } from './weekreview.js';
 
 let ctx = null, showAll = false;
 const $ = s => document.querySelector(s);
@@ -60,7 +60,7 @@ const INTENT = { strength: 'Strength', quiet: 'A quiet break', move: 'Easy movem
 function weekHTML(S) {
   let r; try { r = weekReview(S, { weights: [...(S.food?.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], planned: (S.plan?.days || []).length }); } catch (e) { console.warn('week review', e); return ''; }
   const row = (k, v) => `<div class="lr-row"><span class="lr-tag">${k}</span><span class="small">${esc(v)}</span></div>`;
-  return `<span class="eyebrow">Your week</span><div class="stack" style="gap:6px" id="weekReview">${row('Changed', r.changed)}${row('Helped', r.helped)}${row('Not sure', r.uncertain)}${row('Next', r.next)}</div>`;
+  return `<span class="eyebrow">Your week</span><div class="stack" style="gap:6px" id="weekReview">${row('Changed', r.changed)}${row('Helped', r.helped)}${row('Not sure', r.uncertain)}${row('Next', r.next)}</div>${fourWeeks(S)}`;
 }
 function toldHTML(S) {
   const told = (S.firstChoices || []).map((x, i) => ({ ...x, i })).reverse(), on = S.prefs?.remember === true;
@@ -100,3 +100,10 @@ export function renderLearn() {
     ${wins.length ? `<span class="eyebrow">Your wins</span><div class="stack" style="gap:6px" id="lifeWins">${wins.map(w => `<div class="lf-win"><span>${KIND[w.kind] || '✓'}</span><span class="small"><b>${esc(w.text)}</b><br><span class="muted">${esc(day(w.at))}</span></span></div>`).join('')}</div>${story.wins.length > 5 ? `<button type="button" class="linkbtn" id="lifeMore">${showAll ? 'Show fewer' : `Show all ${story.wins.length} wins`}</button>` : ''}` : ''}
     ${todo.length ? `<span class="eyebrow">To work on next</span><ul class="small lf-todo">${todo.slice(0, 4).map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`;
 }
+
+// The four-week look back (js/weekreview.js monthReview): confirmed sessions only; days with no record stay unknown.
+function fourWeeks(S) {
+  let m; try { const pd = plannedDays(S.plan, S.profile?.startedAt, Date.now()); if (!pd.length) return ''; m = monthReview(S, pd); } catch (e) { console.warn('four weeks', e); return ''; }
+  return `<details class="note" id="fourWeeks" style="margin-top:8px"><summary>Last four weeks</summary><p style="margin:6px 0 0">${esc(m.text)}</p><p class="muted" style="margin:4px 0 0;font-size:.85em">Counted against the training days set now. Only sessions logged or confirmed by you count.</p></details>`;
+}
+
