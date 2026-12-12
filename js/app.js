@@ -364,7 +364,7 @@ function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial')
 // Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
 const hubOf = id => ['train', 'hybrid', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
   : id === 'cycle' ? 'cycle' // its own tab for women who track periods (QK, 2026-12-06)
-  : ['longevity', 'bodycomp', 'fitage', 'vitals', 'skin', 'skincheck', 'skinroutine', 'hair', 'bloods'].includes(id) ? 'longevity'
+  : ['longevity', 'bodycomp', 'family', 'fitage', 'vitals', 'skin', 'skincheck', 'skinroutine', 'hair', 'bloods'].includes(id) ? 'longevity'
   : ['brain', 'calm', 'quran', 'reader'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
 // Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
 let cameFrom = null;
@@ -404,6 +404,7 @@ function tab(id) {
   if (id === 'fitage') renderFitAge();
   if (id === 'longevity') longevityMod().then(m => m.renderLongevity());
   if (id === 'bloods') longevityMod().then(m => m.renderBloods());
+  if (id === 'family') longevityMod().then(m => m.renderFamily()).catch(e => console.warn('family', e));
   if (id === 'bodycomp') import('./bodycomp-ui.js').then(m => m.renderBodyComp(S)).catch(e => console.warn('body composition', e));
   if (id === 'progress') import('./picture-ui.js').then(m => m.renderSourcesSettings(S)).catch(e => console.warn('sources', e)); // Settings → Data sources
   if (id === 'skin') skinMod().then(m => m.renderSkin());

@@ -5,6 +5,7 @@
 // There is no genetic data in the app: the Genes tile is a "coming soon" placeholder that never shows a value.
 import { faceScores } from './skincheck.js';
 import { latestAll } from './bloods.js';
+import { tile as familyTile } from './family.js';
 
 const DAY = 864e5;
 const lastOf = xs => xs.filter(x => x && Number.isFinite(+x.at)).sort((a, b) => a.at - b.at);
@@ -61,7 +62,7 @@ function body(S) {
 }
 /** The tiles, in a fixed order. genes: true adds the "coming soon" placeholder (no data, never a value). */
 export function tiles(S = {}, { genes = true } = {}) {
-  const out = [fitage(S), heart(S), skin(S), hair(S), bloods(S), body(S)].filter(Boolean);
+  const out = [fitage(S), heart(S), skin(S), hair(S), bloods(S), body(S), familyTile(S)].filter(Boolean);
   if (genes) out.push({ id: 'genes', title: 'Genes', go: null, at: null, value: null, unit: '', sub: 'Add a DNA report', soon: true, dir: null });
   return out;
 }

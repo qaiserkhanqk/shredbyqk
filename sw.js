@@ -244,6 +244,8 @@ const SHELL = [
   'js/biology.js',
   'js/bodycomp.js',
   'js/bodycomp-ui.js',
+  'js/family.js',
+  'js/family-ui.js',
   'js/trainmode.js',
   'js/skinzones.js',
   'js/skinroutine.js',
