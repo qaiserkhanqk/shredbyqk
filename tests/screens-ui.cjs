@@ -79,10 +79,10 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await go(p, 'brain');
       const step = (await p.textContent('#brain')).replace(/\s+/g, ' ');
       check('Brain: a new user\'s first step is the 45-second game', /Colour Clash · 45 seconds/.test(step) && /Start Colour Clash/.test(step), step.slice(0, 200));
-      check('Mind: "Need support?" is on the first screenful', await p.evaluate(() => { const b = document.querySelector('#brain [data-support]'), r = b.getBoundingClientRect(); return r.height >= 44 && r.top < innerHeight; }));
-      await p.click('#brain [data-support]'); await p.waitForTimeout(500);
-      check('…and opens the support sheet', await p.isVisible('#calmSheet'), '');
-      await p.evaluate(() => { document.querySelector('#calmSheet').hidden = true; });
+      check('Mind: "Help now" is on the first screenful, once', await p.evaluate(() => { const b = document.querySelector('#brain [data-go=help]'), r = b.getBoundingClientRect(); return r.height >= 44 && r.top < innerHeight && !document.querySelector('#brain [data-support]'); }));
+      await p.click('#brain [data-go=help]'); await p.waitForTimeout(600);
+      check('…and opens the Help now screen', (await screenOn(p)) === 'help', await screenOn(p));
+      await go(p, 'brain');
       await p.click('#mindFace2'); await p.waitForTimeout(500);
       const low = await p.evaluate(() => ({ line: document.querySelector('#moodNext')?.textContent, btn: document.querySelector('#moodNextBtn')?.textContent }));
       check('Mood "Low": one gentle next step, a calming exercise', low.btn === 'Calm now' && /slow breathing/.test(low.line || ''), JSON.stringify(low));

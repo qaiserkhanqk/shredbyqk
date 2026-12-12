@@ -78,8 +78,9 @@ it:
   your notification setting, and the total weight you have lifted.
 - **Performance:** your daily readiness score and the four morning check-in answers behind it (last 6 weeks), weekly
   training load and its ratio to the 3 weeks before, jump heights, Combine test scores and your weekly check-in due date.
-- **Mood:** if you log mood, only a flag that you chose the lowest mood 3 days in a row. Your mood faces, energy and
-  notes stay on your phone.
+- **Mood:** nothing, unless you turn on "Share a low-mood streak with my coach" in Mind. If it is on, only a count of
+  days in a row that you chose the lowest mood. Your mood faces, energy and notes stay on your phone. If you tap
+  "Let QK know I asked for support", your coach sees that you asked, and nothing else.
 - **Assigned programme:** which programme your coach set for you and when you accepted it.
 - **Support request:** if, in a Mind check-in, you choose to let your coach know you are struggling, your coach sees
   that you asked for support. Nothing else from that check-in is sent.

@@ -54,7 +54,7 @@ export function renderMindHelp(next = null) {
     <details class="small" id="mhShare"><summary>What your coach sees from Mind</summary>
       <p style="margin:6px 0">Nothing from your moods, notes or tools, unless you turn this on.</p>
       <label class="check"><input type="checkbox" id="mhShareMood" ${H.shareMoodLow(S) ? 'checked' : ''}> Share a low-mood streak with my coach</label>
-      <p class="muted" style="margin:4px 0 0">If on, your coach would see only: "Low mood 3 days in a row" (the count). Never your faces, energy or notes.</p>
+      <p class="muted" style="margin:4px 0 0">If on, your coach would see only a count, for example "Low mood 3 days in a row". Never your faces, energy or notes.</p>
     </details>
     <p class="muted small" style="margin:0">Self-help tools, not treatment. Answers stay on this phone.</p>
   </div>`;

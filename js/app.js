@@ -3060,7 +3060,7 @@ function renderCoachLink() {
   $('#clStep1').hidden = signed; $('#clStep2').hidden = true; $('#clStep3').hidden = !signed || !!coach; $('#clOut').hidden = !signed;
   $('#clDelete').hidden = !signed;
   // Must match docs/PRIVACY-POLICY.md "Connecting to a coach" (compliance review 2026-12-09: "only numbers" was untrue).
-  const shares = 'Connecting shares your training, food totals and dish names, steps, profile (name, age, sex, goals), pain and injury flags, readiness, training load, jump and test scores, a low-mood flag (no mood notes) and a weekly summary with your coach. Your coach reads your chats, and an AI assistant answers them. Videos and photos are not sent.';
+  const shares = 'Connecting shares your training, food totals and dish names, steps, profile (name, age, sex, goals), pain and injury flags, readiness, training load, jump and test scores and a weekly summary with your coach. A low-mood streak count is shared only if you turn it on in Mind, and your coach sees that you asked for support only if you tap "Let QK know". Your coach reads your chats, and an AI assistant answers them. Videos and photos are not sent.';
   $('#clStatus').textContent = coach ? `Connected to ${coach} ✓ Your data syncs automatically. ${shares}`
     : signed ? `Signed in. Now enter your coach's invite code. ${shares}` : `Connect to your coach so they can see your training and cheer you on. ${shares}`;
 }

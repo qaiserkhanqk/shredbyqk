@@ -25,7 +25,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await tile.click(); await p.waitForTimeout(600);
     const screen = () => p.evaluate(() => document.getElementById('famRoot')?.textContent || '');
     let t = await screen();
-    check('the tile opens the screen, which says it stays on the phone and does not change the plan', await p.evaluate(() => document.getElementById('family').classList.contains('on')) && /Stays on this phone only/.test(t) && /does not change your training or food plan/.test(t), t.slice(0, 200));
+    check('the tile opens the screen, which says it stays on the phone and does not change the plan', await p.evaluate(() => document.getElementById('family').classList.contains('on')) && /Stays on this phone, and in any backup file you download yourself/.test(t) && /does not change your training or food plan/.test(t), t.slice(0, 200));
     check('every answer is offered: add, none, don\'t know, prefer not to say, skip', ['Yes, add a condition', 'None that I know of', "I don't know my family history", 'Prefer not to say', 'Skip for now'].every(x => t.includes(x)));
     await p.click('[data-famadd]'); await p.waitForTimeout(300);
     await p.selectOption('#famK', 'diabetes'); await p.selectOption('#famWho', 'father'); await p.selectOption('#famType', 'type2');

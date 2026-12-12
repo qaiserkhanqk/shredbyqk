@@ -78,11 +78,11 @@ export function doctorList(S, { bloods = [] } = {}) {
   const h = history(S); if (h.status !== 'reported') return [];
   const has = k => h.rows.some(r => r.k === k), b = new Set(bloods), out = [];
   if (has('diabetes')) out.push({ id: 'diabetes', text: b.has('hba1c') || b.has('glucose') ? 'Diabetes in the family: take your latest HbA1c or glucose result to your next appointment.' : 'Diabetes in the family: ask your doctor whether a blood sugar test (HbA1c or fasting glucose) makes sense for you.' });
-  if (has('bp')) out.push({ id: 'bp', text: 'High blood pressure in the family: ask for a blood pressure check at your next appointment.' });
+  if (has('bp')) out.push({ id: 'bp', text: 'High blood pressure in the family: mention it at your next appointment. Your doctor may suggest a blood pressure check.' });
   if (has('heart')) out.push({ id: 'heart', text: b.has('ldl') ? 'Heart disease in the family: take your latest cholesterol result to your next appointment, and say at what age your relative was affected.' : 'Heart disease in the family: mention it, and the age your relative was affected. Your doctor may suggest a cholesterol check.' });
   if (has('cancer')) out.push({ id: 'cancer', text: 'Cancer in the family: tell your doctor which relative, which kind and at what age. Screening advice can depend on family history.' });
   if (has('thal')) out.push({ id: 'thal', text: `Thalassaemia in the family: tell your doctor. It matters for family planning${b.has('hba1c') ? ', and it can affect how an HbA1c result is read' : ''}.` });
-  if (has('pcos')) out.push({ id: 'pcos', text: 'PCOS in the family: if your periods are irregular or you notice other symptoms, mention it to your doctor.' });
+  if (has('pcos')) out.push({ id: 'pcos', text: 'PCOS in the family: mention it to your doctor.' });
   if (has('thyroid')) out.push({ id: 'thyroid', text: 'Thyroid condition in the family: mention it, especially if you often feel tired, cold or notice weight changes.' });
   return out;
 }
