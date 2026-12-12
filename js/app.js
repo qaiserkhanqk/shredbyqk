@@ -3180,7 +3180,7 @@ function renderClasses() {
 }
 function showClass(id) {
   const c = classes.byId(id); if (!c) return;
-  const t = classes.timeline(c, { pain: S.profile.pain || [] }), best = classes.bestScore(S.classes || [], id);
+  const t = classes.timeline(c, { pain: S.profile.pain || [], seated: !!S.profile.seated && !!classes.byId(c.id) }), best = classes.bestScore(S.classes || [], id);
   const blocks = c.blocks.map(b => `<div class="prog-day"><h3>${esc(b.name)} <span class="muted small">· ${b.type === 'intervals' ? `${b.rounds} rounds, ${b.work} s on / ${b.rest} s off` : b.type === 'tabata' ? '8 × 20 s on / 10 s off' : b.type === 'emom' ? `${b.minutes} minutes, every minute` : `${b.secs / 60} minutes, as many rounds as possible`}</span></h3>
     <ol>${(b.moves || []).map(m => { const [id2, reps] = Array.isArray(m) ? m : [m]; return `<li>${esc(classes.MOVES[id2].name)}${reps ? ` <span>${reps} reps</span>` : ''}</li>`; }).join('')}</ol></div>`).join('');
   openSheet(`<div><span class="eyebrow">QK class · ${classes.minutes(c)} min · ${esc(c.level)}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(c.name)}</h2></div>
@@ -3204,7 +3204,7 @@ $('#rsheetBody').addEventListener('click', e => { const b = e.target.closest('[d
 
 let cls = null;
 function startClass(id, { quiet = false, then = null } = {}) {
-  const c = typeof id === 'string' ? classes.byId(id) || routineById(id) : id, { segs, total } = classes.timeline(c, { quiet: quiet || c.quiet || !!sorePounding(), pain: S.profile.pain || [] });
+  const c = typeof id === 'string' ? classes.byId(id) || routineById(id) : id, { segs, total } = classes.timeline(c, { quiet: quiet || c.quiet || !!sorePounding(), pain: S.profile.pain || [], seated: !!S.profile.seated && !!classes.byId(c.id) });
   cls = { c, segs, total, i: -1, left: 0, done: 0, paused: false, score: 0, t0: Date.now(), last: Date.now(), timer: null, then };
   $('#classPlayer').hidden = false; keepAwake(true);
   say(c.routine ? `${c.name}. ${Math.round(total / 60)} minutes. Follow my voice.` : `${c.name}. ${Math.round(total / 60)} minutes. Let's warm up.`, { id: 'class_start', priority: 'now' });
@@ -7104,8 +7104,10 @@ function renderAlsoSettings() {
   box.innerHTML = alsoPicker();
   const fits = goalsMod.plan(S.profile, S).today.filter(t => t.fit).map(t => `<p class="muted small" style="margin:0"><b>${esc(t.title)}:</b> ${esc(t.fit)}</p>`).join('');
   $('#pAlsoFit').innerHTML = fits;
+  { const se = $('#pSeated'); if (se) se.checked = !!S.profile.seated; }
   const li = $('#pLowImpact'); if (li) { $('#pLowImpactWrap').hidden = heavier.tier(S.profile) == null; li.checked = heavier.lowImpactOn(S.profile); }
 }
+document.addEventListener('change', e => { if (e.target?.id !== 'pSeated') return; S.profile.seated = e.target.checked; persist(); toast(e.target.checked ? 'Seated only: classes now use chair versions of every move.' : 'Standing moves are back in classes.'); });
 document.addEventListener('change', e => { if (e.target?.id !== 'pLowImpact') return; S.profile.lowImpact = e.target.checked; persist(); try { renderToday(); } catch {} toast(e.target.checked ? 'Joint-friendly training is on.' : 'Joint-friendly training is off: jumps are back in your sessions.'); });
 try { renderAlsoSettings(); } catch {}
 document.addEventListener('click', e => {
