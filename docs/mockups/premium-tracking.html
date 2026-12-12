@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shred — premium tracking mock-up</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#060708; --night:#0A0B0D; --surface:#15171A; --surface-2:#1D2024; --surface-3:#262A2F;
+    --line:#2B2F35; --text:#E9EAEC; --text-2:#B6BBC2; --muted:#8E949C;
+    --accent:#CDB68A; --z1:#E2D4B4; --z3:#9E8A66; --good:#8CC49F; --warn:#D9A05F; --bad:#E0837D; --info:#97AFD0;
+    --f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
+    --f-body:"Figtree",system-ui,-apple-system,sans-serif;
+    --f-data:"IBM Plex Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#050506;color:var(--text);font-family:var(--f-body);padding:40px 24px 60px}
+  header{max-width:1320px;margin:0 auto 36px}
+  h1{font-family:var(--f-display);font-stretch:75%;font-weight:800;font-size:40px;letter-spacing:-.5px}
+  header p{color:var(--text-2);margin-top:8px;max-width:760px;line-height:1.5}
+  .row{display:flex;flex-wrap:wrap;gap:36px;justify-content:center;max-width:1320px;margin:0 auto}
+  .col{display:flex;flex-direction:column;align-items:center;gap:16px;width:300px}
+  .cap{font-size:13px;color:var(--text-2);line-height:1.45;text-align:left;width:100%}
+  .cap b{color:var(--z1);font-weight:600;display:block;margin-bottom:3px;font-size:14px}
+  .phone{width:300px;height:640px;border-radius:44px;background:var(--night);border:1px solid #23262b;
+    box-shadow:0 30px 80px rgba(0,0,0,.6), inset 0 0 0 6px #0d0e10;position:relative;overflow:hidden}
+  .notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:92px;height:26px;border-radius:14px;background:#000;z-index:5}
+  .scr{position:absolute;inset:6px;border-radius:38px;overflow:hidden;padding:46px 18px 18px;display:flex;flex-direction:column}
+  .top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-2)}
+  .title{font-family:var(--f-display);font-stretch:80%;font-weight:700;font-size:19px;color:var(--text);margin-top:4px}
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;padding:4px 8px;border-radius:20px;
+    background:rgba(205,182,138,.1);border:1px solid rgba(205,182,138,.28);color:var(--z1);font-family:var(--f-data)}
+  .chip.good{background:rgba(140,196,159,.1);border-color:rgba(140,196,159,.3);color:var(--good)}
+  .chip.warn{background:rgba(217,160,95,.1);border-color:rgba(217,160,95,.32);color:var(--warn)}
+  .dot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+  .stage{position:relative;flex:1;margin:10px -18px 0;background:
+     radial-gradient(120% 70% at 50% 85%, rgba(205,182,138,.12), transparent 60%),
+     radial-gradient(80% 50% at 50% 20%, #15171b, transparent 70%);}
+  .glass{background:rgba(21,23,26,.72);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.06);border-radius:18px}
+  .big{font-family:var(--f-display);font-stretch:68%;font-weight:800;line-height:.9}
+  .data{font-family:var(--f-data)}
+  .lbl{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+  .bar{height:5px;border-radius:3px;background:var(--surface-3);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--z3),var(--z1))}
+  .btn{display:block;text-align:center;padding:13px;border-radius:14px;font-weight:600;font-size:14px;
+    background:linear-gradient(120deg,#D6C197,#C2AA7C);color:#121009}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .tile{padding:11px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+  .tile .v{font-family:var(--f-display);font-stretch:70%;font-weight:800;font-size:26px;margin-top:3px}
+  .tile .v small{font-family:var(--f-body);font-size:11px;color:var(--muted);font-weight:500;margin-left:2px}
+  .seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px;font-size:12px}
+  .seg span{flex:1;text-align:center;padding:6px 0;border-radius:9px;color:var(--text-2)}
+  .seg span.on{background:var(--surface-3);color:var(--text)}
+  @keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+  .fig{animation:breathe 2.6s ease-in-out infinite}
+  @keyframes scan{0%{transform:translateY(-10px);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateY(330px);opacity:0}}
+  .scanline{animation:scan 3.4s linear infinite}
+  .note{max-width:1320px;margin:40px auto 0;color:var(--muted);font-size:12.5px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <h1>Premium tracking — mock-up for QK</h1>
+  <p>Four screens: live tracking on every set (free, on the phone), the end-of-set card, rep replay, and the server Form Scan (the 3D "see yourself" moment). Static mock-up, not working code. Numbers are made up for layout only.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="limb" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4a4f57"/><stop offset=".55" stop-color="#2a2d33"/><stop offset="1" stop-color="#1a1c20"/>
+    </linearGradient>
+    <radialGradient id="headg" cx=".35" cy=".3" r=".8">
+      <stop offset="0" stop-color="#5a5f68"/><stop offset="1" stop-color="#1c1e22"/>
+    </radialGradient>
+    <linearGradient id="goldlimb" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E2D4B4"/><stop offset=".6" stop-color="#B49A6E"/><stop offset="1" stop-color="#6e5d40"/>
+    </linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <pattern id="mesh" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <path d="M0 0 L0 7" stroke="rgba(226,212,180,.22)" stroke-width="1"/>
+    </pattern>
+
+    <!-- Squat figure, side view, facing right. Capsule limbs = thick round strokes + rim light -->
+    <g id="squat">
+      <ellipse cx="150" cy="300" rx="70" ry="9" fill="#000" opacity=".55" filter="url(#soft)"/>
+      <!-- far leg (darker) -->
+      <g stroke-linecap="round" fill="none" opacity=".55">
+        <line x1="112" y1="203" x2="172" y2="219" stroke="#22252a" stroke-width="27"/>
+        <line x1="172" y1="219" x2="155" y2="284" stroke="#22252a" stroke-width="20"/>
+        <line x1="152" y1="290" x2="186" y2="294" stroke="#22252a" stroke-width="10"/>
+      </g>
+      <g stroke-linecap="round" fill="none">
+        <!-- torso -->
+        <line x1="116" y1="198" x2="166" y2="128" stroke="url(#limb)" stroke-width="40"/>
+        <line x1="120" y1="190" x2="163" y2="131" stroke="rgba(226,212,180,.28)" stroke-width="6" transform="translate(-6,-4)"/>
+        <!-- near thigh -->
+        <line x1="116" y1="206" x2="182" y2="215" stroke="url(#limb)" stroke-width="29"/>
+        <line x1="120" y1="200" x2="180" y2="208" stroke="rgba(226,212,180,.3)" stroke-width="5"/>
+        <!-- near shin -->
+        <line x1="182" y1="215" x2="163" y2="283" stroke="url(#limb)" stroke-width="21"/>
+        <line x1="186" y1="222" x2="170" y2="278" stroke="rgba(226,212,180,.26)" stroke-width="4"/>
+        <!-- foot -->
+        <line x1="160" y1="290" x2="197" y2="293" stroke="url(#limb)" stroke-width="11"/>
+        <!-- arms forward -->
+        <line x1="164" y1="132" x2="203" y2="158" stroke="url(#limb)" stroke-width="16"/>
+        <line x1="203" y1="158" x2="232" y2="146" stroke="url(#limb)" stroke-width="13"/>
+        <line x1="166" y1="128" x2="203" y2="152" stroke="rgba(226,212,180,.25)" stroke-width="3"/>
+      </g>
+      <!-- head -->
+      <circle cx="180" cy="98" r="17" fill="url(#headg)"/>
+      <path d="M168 88 a15 15 0 0 1 20 -4" stroke="rgba(226,212,180,.45)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </g>
+  </defs>
+</svg>
+
+<div class="row">
+
+  <!-- 1. LIVE SET -->
+  <div class="col">
+    <div class="phone"><div class="notch"></div><div class="scr">
+      <div class="top"><span class="data">SET 2 / 4</span><span class="chip"><span class="dot"></span>3D · on phone</span></div>
+      <div class="title">Back squat · 80 kg</div>
+      <div class="stage">
+        <svg viewBox="0 0 300 330" width="100%" height="100%">
+          <g class="fig"><use href="#squat"/></g>
+          <!-- knee arc -->
+          <path d="M152 211 A 30 30 0 0 1 174 242" fill="none" stroke="var(--good)" stroke-width="3" filter="url(#glow)"/>
+          <g transform="translate(196,236)"><rect x="-2" y="-14" width="48" height="22" rx="11" fill="rgba(10,11,13,.8)" stroke="rgba(140,196,159,.5)"/>
+            <text x="22" y="2" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="12" fill="#8CC49F">94°</text></g>
+          <!-- trunk line -->
+          <line x1="116" y1="198" x2="182" y2="106" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 4" opacity=".8"/>
+          <g transform="translate(36,112)"><rect width="72" height="22" rx="11" fill="rgba(10,11,13,.8)" stroke="rgba(205,182,138,.45)"/>
+            <text x="36" y="15" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="11" fill="#E2D4B4">Trunk 38°</text></g>
+          <!-- hip depth marker -->
+          <line x1="70" y1="215" x2="240" y2="215" stroke="rgba(255,255,255,.12)" stroke-width="1"/>
+          <text x="72" y="210" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="9.5" fill="#8E949C">PARALLEL</text>
+        </svg>
+      </div>
+      <div class="glass" style="padding:12px 14px;display:flex;align-items:center;gap:14px">
+        <div><div class="lbl">Rep</div><div class="big" style="font-size:56px">6</div></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:7px">
+          <div style="display:flex;justify-content:space-between;font-size:11.5px"><span style="color:var(--text-2)">Tempo</span><span class="data">3·1·1</span></div>
+          <div class="bar"><i style="width:72%"></i></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px">
+            <span class="chip good"><span class="dot"></span>Depth</span>
+            <span class="chip good"><span class="dot"></span>Knees</span>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="cap"><b>1 · Live set: free, instant</b>Apple's 3D body tracking runs on the phone. A shaded 3D figure in Shred's style moves with you; colour appears only where it matters. No video leaves the phone.</div>
+  </div>
+
+  <!-- 2. END OF SET -->
+  <div class="col">
+    <div class="phone"><div class="notch"></div><div class="scr" style="gap:10px">
+      <div class="top"><span class="data">SET 2 COMPLETE</span><span class="data" style="color:var(--muted)">18:42</span></div>
+      <div style="display:flex;align-items:flex-end;gap:10px;margin-top:2px">
+        <div class="big" style="font-size:76px;background:linear-gradient(110deg,#E2D4B4,#CDB68A 55%,#9E8A66);-webkit-background-clip:text;color:transparent">8</div>
+        <div style="padding-bottom:10px"><div style="font-weight:600">clean reps</div><div style="font-size:12px;color:var(--muted)">of 8 · 80 kg · RPE 8</div></div>
+      </div>
+      <div class="tile" style="padding:12px">
+        <div style="display:flex;justify-content:space-between"><span class="lbl">Depth per rep</span><span class="data" style="font-size:11px;color:var(--text-2)">avg 96°</span></div>
+        <svg viewBox="0 0 240 56" width="100%" height="56" style="margin-top:6px">
+          <line x1="0" y1="20" x2="240" y2="20" stroke="rgba(140,196,159,.35)" stroke-dasharray="3 4"/>
+          <g fill="#CDB68A">
+            <rect x="6" y="14" width="18" height="42" rx="4"/><rect x="36" y="12" width="18" height="44" rx="4"/>
+            <rect x="66" y="13" width="18" height="43" rx="4"/><rect x="96" y="15" width="18" height="41" rx="4"/>
+            <rect x="126" y="16" width="18" height="40" rx="4"/><rect x="156" y="18" width="18" height="38" rx="4"/>
+            <rect x="186" y="21" width="18" height="35" rx="4" fill="#D9A05F"/><rect x="216" y="24" width="18" height="32" rx="4" fill="#D9A05F"/>
+          </g>
+        </svg>
+      </div>
+      <div class="grid2">
+        <div class="tile"><div class="lbl">Left / right</div><div class="v">48<small>/ 52</small></div></div>
+        <div class="tile"><div class="lbl">Bar speed</div><div class="v">0.52<small>m/s</small></div></div>
+        <div class="tile"><div class="lbl">Trunk lean</div><div class="v">38<small>°</small></div></div>
+        <div class="tile"><div class="lbl">Time under load</div><div class="v">41<small>s</small></div></div>
+      </div>
+      <div class="tile" style="border-color:rgba(217,160,95,.35);background:rgba(217,160,95,.06)">
+        <div class="lbl" style="color:var(--warn)">One cue for next set</div>
+        <div style="margin-top:4px;font-size:14px;line-height:1.35">Depth dropped on reps 7–8. Take a bigger breath and brace before each descent.</div>
+      </div>
+      <div style="margin-top:auto;display:flex;gap:8px">
+        <span class="btn ghost" style="flex:1">Replay</span><span class="btn" style="flex:1.4">Next set · 2:30</span>
+      </div>
+    </div></div>
+    <div class="cap"><b>2 · End-of-set card</b>A finished summary like Apple Fitness or Whoop: depth per rep, left/right balance, tempo and one plain-English cue. Judged by the rules and the trained rep-quality model together.</div>
+  </div>
+
+  <!-- 3. REPLAY -->
+  <div class="col">
+    <div class="phone"><div class="notch"></div><div class="scr">
+      <div class="top"><span class="data">REPLAY · SET 2</span><span class="chip">0.25×</span></div>
+      <div class="title">Best rep vs worst rep</div>
+      <div class="stage">
+        <svg viewBox="0 0 300 330" width="100%" height="100%">
+          <!-- ghost best rep -->
+          <g opacity=".32" transform="translate(-4,-6)"><use href="#squat"/></g>
+          <!-- worst rep in gold, slightly higher hips -->
+          <g transform="translate(6,-14) rotate(-3 150 200)">
+            <g stroke-linecap="round" fill="none">
+              <line x1="116" y1="198" x2="166" y2="128" stroke="url(#goldlimb)" stroke-width="38" opacity=".9"/>
+              <line x1="116" y1="206" x2="182" y2="222" stroke="url(#goldlimb)" stroke-width="27" opacity=".9"/>
+              <line x1="182" y1="222" x2="163" y2="290" stroke="url(#goldlimb)" stroke-width="20" opacity=".9"/>
+              <line x1="164" y1="132" x2="203" y2="158" stroke="url(#goldlimb)" stroke-width="15" opacity=".9"/>
+              <line x1="203" y1="158" x2="232" y2="146" stroke="url(#goldlimb)" stroke-width="12" opacity=".9"/>
+            </g>
+            <circle cx="180" cy="98" r="17" fill="url(#goldlimb)" opacity=".9"/>
+          </g>
+          <g transform="translate(24,40)"><rect width="104" height="40" rx="12" fill="rgba(10,11,13,.82)" stroke="rgba(255,255,255,.08)"/>
+            <circle cx="14" cy="14" r="4" fill="#B6BBC2" opacity=".6"/><text x="24" y="18" font-family="Figtree, -apple-system, Helvetica, sans-serif" font-size="11" fill="#B6BBC2">Rep 2 · 99°</text>
+            <circle cx="14" cy="29" r="4" fill="#CDB68A"/><text x="24" y="33" font-family="Figtree, -apple-system, Helvetica, sans-serif" font-size="11" fill="#E2D4B4">Rep 8 · 84°</text></g>
+        </svg>
+      </div>
+      <div class="seg" style="margin-bottom:10px"><span>Side</span><span>Front</span><span class="on">3D orbit</span></div>
+      <div style="display:flex;gap:5px;margin-bottom:10px">
+        <span class="chip" style="flex:1;justify-content:center">1</span><span class="chip good" style="flex:1;justify-content:center">2</span>
+        <span class="chip" style="flex:1;justify-content:center">3</span><span class="chip" style="flex:1;justify-content:center">4</span>
+        <span class="chip" style="flex:1;justify-content:center">5</span><span class="chip" style="flex:1;justify-content:center">6</span>
+        <span class="chip warn" style="flex:1;justify-content:center">7</span><span class="chip warn" style="flex:1;justify-content:center">8</span>
+      </div>
+      <div class="bar" style="height:4px"><i style="width:58%"></i></div>
+    </div></div>
+    <div class="cap"><b>3 · Rep replay</b>Your best rep as a ghost, your weakest in gold, on the same body. Spin the figure in 3D, slow it to a quarter speed, tap any rep. Still free and on the phone.</div>
+  </div>
+
+  <!-- 4. FORM SCAN -->
+  <div class="col">
+    <div class="phone"><div class="notch"></div><div class="scr" style="gap:10px">
+      <div class="top"><span class="data">FORM SCAN</span><span class="chip"><span class="dot"></span>Server · 48 s</span></div>
+      <div class="title">Your body in 3D</div>
+      <div style="position:relative;height:290px;margin:0 -18px;background:radial-gradient(90% 60% at 50% 75%, rgba(205,182,138,.16), transparent 65%)">
+        <svg viewBox="0 0 300 330" width="100%" height="100%">
+          <!-- turntable ring -->
+          <ellipse cx="150" cy="298" rx="96" ry="16" fill="none" stroke="rgba(205,182,138,.35)"/>
+          <ellipse cx="150" cy="298" rx="76" ry="11" fill="none" stroke="rgba(205,182,138,.18)"/>
+          <!-- body silhouette with mesh texture (the person's own shape from SAM 3D) -->
+          <g>
+            <use href="#squat"/>
+            <g stroke-linecap="round" fill="none" opacity=".9">
+              <line x1="116" y1="198" x2="166" y2="128" stroke="url(#mesh)" stroke-width="40"/>
+              <line x1="116" y1="206" x2="182" y2="215" stroke="url(#mesh)" stroke-width="29"/>
+              <line x1="182" y1="215" x2="163" y2="283" stroke="url(#mesh)" stroke-width="21"/>
+              <line x1="164" y1="132" x2="203" y2="158" stroke="url(#mesh)" stroke-width="16"/>
+            </g>
+          </g>
+          <rect class="scanline" x="40" y="60" width="220" height="2" fill="#E2D4B4" opacity=".7" filter="url(#glow)"/>
+          <text x="150" y="324" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="9.5" fill="#8E949C">DRAG TO ROTATE</text>
+        </svg>
+      </div>
+      <div class="grid2">
+        <div class="tile"><div class="lbl">Knee bend</div><div class="v">97<small>° deepest</small></div></div>
+        <div class="tile"><div class="lbl">Hip bend</div><div class="v">112<small>°</small></div></div>
+        <div class="tile"><div class="lbl">Ankle bend</div><div class="v">31<small>°</small></div></div>
+        <div class="tile"><div class="lbl">Knee path</div><div class="v" style="color:var(--good)">Steady</div></div>
+      </div>
+      <div class="tile" style="font-size:12.5px;line-height:1.45;color:var(--text-2)">
+        <span style="color:var(--z1);font-weight:600">Tracking tuned to you.</span> Your limb lengths from this scan are saved, so free live tracking reads your joints more closely from now on.
+      </div>
+      <span class="btn" style="margin-top:auto">Share my 3D replay</span>
+    </div></div>
+    <div class="cap"><b>4 · Form Scan (premium)</b>The Meta-style moment: your own body shape in 3D, rotatable, with lab-style joint angles. Runs on the server a few times a month, not every set, so it stays affordable.</div>
+  </div>
+
+</div>
+
+<p class="note">Mock-up only. Numbers are placeholders, not measurements. The 3D figures would be real-time renders in the app, not drawings. Form Scan sharing would be opt-in, and off for under-18s.</p>
+</body>
+</html>
