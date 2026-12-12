@@ -84,6 +84,8 @@ async function page(b) {
       // Memory controls: "What you told QK" lists the saved choice; Forget removes it everywhere on this phone.
       await p.evaluate(() => document.querySelector('#meBtn')?.click()); await p.waitForTimeout(500);
       const told = await p.evaluate(() => document.querySelector('#qkTold')?.textContent || 'none');
+      const wk = await p.evaluate(() => document.querySelector('#weekReview')?.textContent || 'none');
+      check('weekly review: four short lines next to the memory controls, honest about gaps', /Changed/.test(wk) && /Helped/.test(wk) && /Not sure/.test(wk) && /Next/.test(wk) && wk.trim().split(/\s+/).length <= 130, wk);
       check('"What you told QK" shows the saved choice with Forget', /Strength, 20 minutes/.test(told) && await p.evaluate(() => !!document.querySelector('[data-qkforget]')), told);
       await tap(p, '[data-qkforget]'); await p.waitForTimeout(200);
       const sf = await S(p);
