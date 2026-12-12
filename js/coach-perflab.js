@@ -122,7 +122,7 @@ function deepHead(r) {
   if (ev.jump) bits.push(`flight time ${Math.round(ev.jump.flightS * 1000)} ms (jump height about ${Math.round(ev.jump.jumpHeightCm)} cm)`);
   if (run?.available && run.cadence) bits.push(`cadence about ${run.cadence} steps a minute`);
   if (run && !run.available) bits.push(run.reason);
-  return `<p class="small" style="margin:0"><b>Deep analysis.</b> ${esc(r.deep.methodText)} ${esc(r.deep.grade)}: each value shows its expected error.</p>
+  return `<p class="small" style="margin:0"><b>Deep analysis.</b> ${esc(r.deep.methodText)} ${esc(r.deep.grade)}: each value shows its expected error, taken from published studies (not yet checked on Shred's own tests).</p>
     ${bits.length ? `<p class="muted small" style="margin:0">${esc(bits.join(' · '))}</p>` : ''}`;
 }
 

@@ -27,7 +27,9 @@ export function deepCard(setting) {
     ${consented ? '' : `<label class="check"><input type="checkbox" id="dpConsent"> ${esc(D.CONSENT_TEXT)}</label>`}
     <div class="btn-row"><button type="button" class="cta" id="dpSend">Send for deep analysis</button></div>
     <progress id="dpProg" max="1" value="0" hidden style="width:100%"></progress>
-    <p class="muted small" style="margin:0">Coaching and screening grade estimates, each with its expected error. Angles the cameras can’t judge well are left out. Your coach sees the report before you do.</p></div>`;
+    <p class="muted small" style="margin:0">Coaching and screening grade estimates, each with an expected error taken from published studies (not yet checked on Shred's own tests). Angles the cameras can’t judge well are left out. Your coach sees the report before you do.</p>
+    ${(setting?.kept || []).length ? `<div class="btn-row"><button type="button" class="ghost" id="dpDeleteKept">Delete my kept videos now (${setting.kept.length})</button></div>` : ''}
+    ${consented ? '<div class="btn-row"><button type="button" class="ghost" id="dpWithdraw">Withdraw my agreement for deep analysis</button></div>' : ''}</div>`;
 }
 
 /** One video: trim, shrink on the phone if large, then resumable upload. Resolves to { uploadId, role, startS, endS }. */
@@ -50,6 +52,15 @@ async function prepare(file, role, startS, endS, { transport, onStep, onBytes })
  * me: the Performance Lab athlete. ctx: the app context (S, persist, toast).
  */
 export function wireDeep({ ctx, me, send, status }) {
+  // Delete kept videos early, or withdraw this feature's agreement (which also deletes them).
+  const dropKept = async () => {
+    const kept = (ctx.S.deep?.kept || []).filter(k => k.until > Date.now());
+    if (kept.length) { const t = modalTransport({ endpoint: D.DEEP_CONFIG.endpoint, key: D.accessKey() }); for (const k of kept) await t.remove(k.id); }
+    if (ctx.S.deep) delete ctx.S.deep.kept;
+    return kept.length;
+  };
+  const del = $('#dpDeleteKept'); if (del) del.onclick = async () => { const n = await dropKept(); ctx.persist?.(); ctx.toast(n ? 'Deleted your kept videos from the server.' : 'No kept videos left on the server.'); ctx.rerender?.(); };
+  const wd = $('#dpWithdraw'); if (wd) wd.onclick = async () => { await dropKept(); ctx.S.deep = null; ctx.persist?.(); ctx.toast('Agreement withdrawn. Nothing more is sent for deep analysis.'); ctx.rerender?.(); };
   const go = $('#dpSend'); if (!go) return;
   const prog = $('#dpProg');
   const bar = (a, b) => { if (prog) { prog.hidden = false; prog.value = b ? a / b : 0; } };
@@ -70,6 +81,8 @@ export function wireDeep({ ctx, me, send, status }) {
       $('#dpA').value = ''; if ($('#dpB')) $('#dpB').value = ''; // the app keeps no copy
       const p = ctx.S.profile || {};
       const req = D.jobRequest({ videos, preset, arm, heightCm: p.heightCm, massKg: p.weightKg, board, consent: D.consentPayload(me, { keepVideo: keep, keepDays }) });
+      // Kept videos are remembered on the phone so the athlete can delete them early (ChatGPT review 04E, 2026-12-12).
+      if (keep) { const until = Date.now() + keepDays * 864e5; ctx.S.deep = { ...(ctx.S.deep || {}), kept: [...(ctx.S.deep?.kept || []).filter(k => k.until > Date.now()), ...videos.map(v => ({ id: v.uploadId, until }))] }; ctx.persist?.(); }
       const id = await D.startJob(req);
       status(keep ? `Uploaded. The server works it out and keeps the videos for ${keepDays} days.` : 'Uploaded. The server works it out, then deletes the videos. This can take a few minutes.');
       const result = await D.waitJob(id, { onProgress: (step, f) => { status(`Working it out: ${esc(step)}`); bar(f, 1); } });

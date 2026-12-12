@@ -65,7 +65,7 @@ export function buildReport(result, { preset = 'squat', arm = 'R' } = {}) {
   const curves = {};
   if (Array.isArray(ser.t)) { curves.t = thin(ser.t, 120); for (const k of Object.keys(ser)) if (k !== 't') curves[k] = thin(ser[k], 120); }
   const out = {
-    preset, presetName: PRESETS[preset] || PRESETS.other, arm, engine: result?.engine?.name || 'SAM 3D Body + OpenSim (server)',
+    preset, presetName: PRESETS[preset] || PRESETS.other, arm, engine: result?.engine?.name || 'SAM 3D Body + OpenSim (server)', ...(result?.sample ? { sample: true } : {}),
     key: s.key ? { label: s.key.label, t: s.key.t ?? null } : null,
     rows: (s.rows || []).map(r => ({ k: r.k, name: r.name, min: r.min, max: r.max, range: r.range, at: r.at ?? null })),
     sides: (s.asym || []).map(x => ({ name: x.name, left: x.left, right: x.right, diff: x.diff, pct: x.pct })),
@@ -285,7 +285,7 @@ export function addTest(db, { athleteId, by, result, preset = 'squat', arm = 'R'
   if (!(a.userId === by || isStaff(db, by, a.clubId))) throw new Error('Only the athlete or their club staff can add a test.');
   const gate = uploadGate(a, now); if (!gate.ok) throw new Error('Consent is needed before a test can be sent.');
   const report = buildReport(result, { preset, arm });
-  const test = { id: newId('t'), clubId: a.clubId, athleteId, recordedBy: by, at: now, preset, engine: report.engine, keyNumbers: keyNumbers(report), report, draft: draftFor(report, { lib, now }), status: 'review' };
+  const test = { id: newId('t'), clubId: a.clubId, athleteId, recordedBy: by, at: now, preset, engine: report.engine, keyNumbers: keyNumbers(report), report, draft: draftFor(report, { lib, now }), status: 'review', ...(report.sample ? { sample: true } : {}) };
   return { db: { ...db, tests: [...db.tests, test] }, test };
 }
 
@@ -403,7 +403,8 @@ export function sampleResult(preset = 'squat', v = {}) {
   if (preset === 'bowling' && v.elbowFlag != null) flags.push(`Bowling elbow: straightened about ${v.elbowFlag}° in the last 0.15 s before release. One camera can't judge this reliably: screening only, official tests use accredited labs.`);
   const t = Array.from({ length: 90 }, (_, i) => +(i / 30).toFixed(3));
   const series = { t, ...Object.fromEntries(Object.entries(vals).map(([k, x]) => [k, t.map((_, i) => +(x * (0.5 - 0.5 * Math.cos(i / 89 * 2 * Math.PI))).toFixed(1))])) };
-  const out = { engine: { name: 'SAM 3D Body + OpenSim (server)' }, summary: { preset, key, rows, asym, flags, notes: ['Estimate from one camera, processed on the app’s server.', 'Coaching and screening grade. Not a medical test.'] }, series, info: { frames: 90, hz: 30, duration: 3, trackedFraction: 1 } };
+  // A sample says so everywhere it shows (ChatGPT review 04E, 2026-12-12): invented numbers never look like a server result.
+  const out = { sample: true, engine: { name: 'Sample (invented numbers)' }, summary: { preset, key, rows, asym, flags, notes: ['Sample with invented numbers, to show how the flow works. Not a measurement.', 'Coaching and screening grade. Not a medical test.'] }, series, info: { frames: 90, hz: 30, duration: 3, trackedFraction: 1 } };
   // v.running = { overstrideCm, shinDeg, contactMs }: a sample Deep analysis slow-motion sprint (js/deep.js).
   if (v.running) out.deep = { method: 'one-camera', methodText: 'Sample', grade: 'coaching and screening grade estimate', hidden: [], reliability: {}, events: { running: { available: true, ...v.running } } };
   return out;
