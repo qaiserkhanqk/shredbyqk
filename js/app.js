@@ -6506,7 +6506,7 @@ function cardioBlock(e, it, how) {
     <p class="muted small" style="margin:0">Easy pace: you can talk, but not sing.</p>
     <div class="cd-chips" role="group" aria-label="Machine">${CARDIO.MACHINES.map(m => `<button type="button" data-cdm="${m.id}" class="${m.id === c.m ? 'on' : ''}" aria-pressed="${m.id === c.m}">${esc(m.name)}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="Minutes">${CARDIO.MINUTES.map(n => `<button type="button" data-cdmin="${n}" class="${n === c.min ? 'on' : ''}">${n} min</button>`).join('')}</div>
-    <p class="muted small" style="margin:0">${esc(CARDIO.byId(c.m).how)}. ${est ? `About <b>${est} kcal</b> for ${Math.round(kg)} kg.` : 'Add your weight in Me to see the calories.'}</p>
+    <p class="muted small" style="margin:0">${esc(CARDIO.byId(c.m).how)}. ${est ? `About <b>${est} kcal</b> for ${Math.round(kg)} kg.${CARDIO.byId(c.m).estimate ? ` <span id="cdEstNote">${esc(CARDIO.byId(c.m).note)}</span>` : ''}` : 'Add your weight in Me to see the calories.'}</p>
     ${how}
     <button type="button" class="cta" data-cddone>Done</button></div>`;
 }

@@ -2,7 +2,8 @@
 // cues for the set itself, but the workout log's "How to do it" fold was empty for 190 of them. Written in the
 // app's own coaching voice: short, external-focus cues, British spelling. RepDB (repdb.co, free tier, in-app use
 // with credit) was used only as a checklist of which steps matter; no RepDB text is copied (licence and wording:
-// docs/repdb-integration-2026-12-11.md). Rehab exercises are left out: their wording needs physiotherapist sign-off.
+// docs/repdb-integration-2026-12-11.md). Rehab exercises are left out: their own guides in
+// library.js are the reviewed wording (Physio-approved, signed off by QK 12 Dec 2026); any new rehab wording needs the same review.
 // Applied in library.js to exercises that have no guide of their own; an existing guide always wins.
 export const HOWTO = {
   // Chest

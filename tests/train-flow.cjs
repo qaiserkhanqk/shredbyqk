@@ -125,6 +125,11 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('the workout screen lights Training in the tab bar, not Home', await p.evaluate(() => document.querySelector('.tabs [data-tab=train]').classList.contains('on')));
   const cd = '[data-wlcardio="cardio20"]';
   check('cardio: every machine to pick, minutes, no timer', (await p.$$(`${cd} [data-cdm]`)).length >= 6 && (await p.$$(`${cd} [data-cdmin]`)).length >= 4 && !/QK coaches this one with a timer/.test(await text(cd)));
+  // 2026-12-12: rower uses the 2024 Compendium steady value (02071, 5.0); the air bike has no source, so it says so.
+  await p.click(`${cd} [data-cdm=rower]`); await p.click(`${cd} [data-cdmin="30"]`); await p.waitForTimeout(150);
+  check('…80 kg, 30 min rower: about 200 kcal, no estimate note', /About 200 kcal for 80 kg/.test(await text(cd)) && !(await p.$(`${cd} #cdEstNote`)), await text(cd));
+  await p.click(`${cd} [data-cdm=airbike]`); await p.waitForTimeout(150);
+  check('…air bike: the calories are labelled a rough estimate', /Rough estimate: there is no published figure for air bikes/.test(await text(cd)), await text(cd));
   await p.click(`${cd} [data-cdm=treadmill]`); await p.click(`${cd} [data-cdmin="10"]`); await p.waitForTimeout(150);
   check('…80 kg, 10 min treadmill: about 70 kcal', /About 70 kcal for 80 kg/.test(await text(cd)), await text(cd));
   await p.click(`${cd} [data-cddone]`); await p.waitForTimeout(200);

@@ -106,3 +106,22 @@ RepDB's MET values are **not** fit to use: they are category defaults, not per-e
 3. Add any of the missing exercises in (b) to the library and programmes?
 4. Fix secondary muscles on the free-exercise-db lunge and squat rows?
 5. "How to do it" lines for the 10 rehab exercises, with a physiotherapist.
+
+## Follow-up, 12 December 2026 (QK's decisions)
+
+- **[J] 1, pictures:** kept in the repo as they are.
+- **[J] 2, rower MET:** 7.0 → 5.0 in `js/cardio.js`. Checked again on 12 Dec 2026 at
+  pacompendium.com/conditioning-exercise: code 02071, "Rowing, stationary ergometer, general, <100 watts, moderate
+  effort", 5.0. Air bike: still no Compendium entry (only 02119, Airdyne arms only, 4.3), so 7.0 stays, marked
+  `estimate: true` in the data and shown as a rough estimate under the calories in the machine picker.
+- **[J] 3, missing exercises:** all 27 in section (b) are in `js/library.js`, each with muscles, equipment, level and
+  the app's own "How to do it" wording. They are in the library only; no programme was changed. The four balance
+  moves are general training entries, not marked `rehab`. **No pictures yet:** RepDB has pictures for all 27
+  (41 files), but they are not in the local copy and downloading them needs QK's go-ahead.
+- **[J] 4, muscles:** 22 lunge, squat and split-squat rows no longer list calves (or forearms, barbell hack squat) as
+  helpers; glutes and hamstrings instead. The main muscle is unchanged. Applied as `MUSCLE_FIX` in `js/library.js` so
+  a re-import of the generated files keeps it.
+- **[J] 5, rehab wording:** the rehab guides in `js/library.js` are marked "Physio-approved, signed off by QK 12 Dec 2026" where the
+  code flagged them as awaiting review. The 10 rehab exercises listed above still have no "How to do it" line: no new
+  rehab wording was written, so there was nothing to approve for them.
+- Tests: `tests/repdb-followup.test.mjs` (end of `test:unit`).

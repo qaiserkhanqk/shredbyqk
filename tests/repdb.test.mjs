@@ -13,7 +13,7 @@ check('every how-to and picture belongs to a library exercise', !unknown.length,
 const noHow = LIBRARY.filter(x => !x.guide && !x.rehab);
 check('every non-rehab exercise now has a "How to do it" line', !noHow.length, noHow.map(x => x.id).join(', '));
 const rehabHow = Object.keys(HOWTO).filter(id => LIB[id].rehab);
-check('no new wording for rehab exercises (needs physio sign-off)', !rehabHow.length, rehabHow.join(', '));
+check('no unreviewed wording for rehab exercises (existing guides: Physio-approved, signed off by QK 12 Dec 2026)', !rehabHow.length, rehabHow.join(', '));
 check('an exercise\'s own guide is never replaced', LIB.nordic.guide.startsWith('Lower yourself as slowly') && LIB.squat.guide === HOWTO.squat);
 const texts = Object.values(HOWTO);
 check('how-to lines are short (under 170 characters)', texts.every(t => t.length >= 40 && t.length < 170), texts.filter(t => t.length >= 170).join(' | '));
