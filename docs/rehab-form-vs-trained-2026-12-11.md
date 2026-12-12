@@ -190,3 +190,46 @@ What it means:
   real phone video.
 
 Reproduce: `node tools/rehab-eval/eval.mjs --task <key>` with the `*-rehab` task keys.
+
+## Follow-up 2: rehab raise retuned on the lab data (12 Dec 2026)
+
+QK asked for Shred to be brought level with the trained models where possible. What changed in the rehab raise
+(`docs/rehab-range-rules.md` section 7; all [J], needs the physio again):
+
+1. **Counting from where the person rests.** A rep starts 30° above the resting arm, not at a fixed height, so
+   small-range reps count (before, most patients' reps were never counted).
+2. **Short-of-range line per raise:** forward 120°, side 140°, and a new scaption raise at 90°.
+3. **Body movement as change during the rep** (trunk forwards/back or sideways more than 10°), not absolute lean,
+   which flagged seated people who lean all through.
+4. **Dropped:** elbow bend, hip sway and shrug checks; each made the score worse.
+
+The numbers were chosen with `tools/rehab-eval/tune.mjs` on the same 1,601 reps. To keep the score honest, each person
+is scored with numbers chosen without them ("held-out"). The "app" column is the real engine with the final numbers
+(chosen on everyone, so slightly optimistic). The trained model is held-out in the same way.
+
+| Movement | Before (11 Dec rehab raise) | Shred held-out | Shred in app (final numbers) | Trained model |
+|---|---|---|---|---|
+| Shoulder abduction, UI-PRMD | 68% | **95%** | 95% | 94% |
+| Shoulder scaption, UI-PRMD | 85% | 82% | 82% | 83% |
+| Shoulder flexion, IntelliRehabDS | 62% | 88% | 89% | 89% |
+| Shoulder abduction, IntelliRehabDS | 71% | **83%** | 86% | 77% |
+| Shoulder flexion, patients only | 62% | 71% | 74% | 84% |
+| Shoulder abduction, patients only | 59% | **74%** | 75% | 72% |
+
+Shred is ahead or level on four movements and within a point on scaption; it is still behind on shoulder flexion in
+patients. What holds it back there:
+- Some reps labelled "correct" barely move (2–4° of arm movement in total), which no counter can count.
+- Correct patient reps peak lower than healthy ones; a single line can't separate them from short reps. The app's
+  personal line (measured range less 15°) is meant for this, but the lab labels call a patient's partial lift
+  "incorrect" whatever their range, so it can't be scored fairly here.
+
+Limits as before: Kinect skeletons projected to a virtual phone camera, lab labels, not real phone video. Next proof
+step: the same check on phone video of real patients.
+
+Reproduce: `REHAB_SERIES=1 node tools/rehab-eval/tune.mjs` (held-out), then `node tools/rehab-eval/eval.mjs --task <key>-rehab`.
+
+## Follow-up 3: trained form model on the phone (12 Dec 2026)
+
+A small per-exercise model now runs beside the rules in rehab (`js/rehab-model.js`). On people it never saw it lifts
+sit to stand from 69% to 82%, side-on squat from 76% to 89% and curl from 74% to 78%; elsewhere the rules stay in
+charge and the model is only logged. Full figures, licences and limits: `docs/rehab-model-card.md`.

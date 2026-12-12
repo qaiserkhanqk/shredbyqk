@@ -129,7 +129,7 @@ export const TASKS = [
   // The same shoulder movements run as the full-range rehab raise (EXERCISES.rehabRaise, added 2026-12-11 after this
   // check showed the gym raise's "stop at shoulder height" rule flags nearly every correct rehab raise).
   { key: 'uiprmd-abd-rehab', ds: 'uiprmd', move: 'm07', libId: 'shoulderAbdRaise', view: 'front', h: 'chest', label: 'Shoulder abduction (facing), rehab raise' },
-  { key: 'uiprmd-scap-rehab', ds: 'uiprmd', move: 'm10', libId: 'shoulderAbdRaise', view: 'front', h: 'chest', label: 'Shoulder scaption (facing), rehab raise' },
+  { key: 'uiprmd-scap-rehab', ds: 'uiprmd', move: 'm10', libId: 'shoulderScapRaise', view: 'front', h: 'chest', label: 'Shoulder scaption (facing), rehab raise' },
   { key: 'irds-flex-rehab', ds: 'irds', move: ['2', '3'], libId: 'shoulderFlexRaise', view: 'side', h: 'chest', label: 'Shoulder flexion (side-on), rehab raise', seatedName: 'Seated Shoulder Forward Raise (rehab)' },
   { key: 'irds-abd-rehab', ds: 'irds', move: ['4', '5'], libId: 'shoulderAbdRaise', view: 'front', h: 'chest', label: 'Shoulder abduction (facing), rehab raise', seatedName: 'Seated Shoulder Side Raise (rehab)' },
   { key: 'irds-flex-rehab-pat', ds: 'irds', move: ['2', '3'], libId: 'shoulderFlexRaise', view: 'side', h: 'chest', label: 'Shoulder flexion, patients only, rehab raise', seatedName: 'Seated Shoulder Forward Raise (rehab)', patients: true },
@@ -178,7 +178,7 @@ function shredVerdicts(task, eps, ex) {
   const standRef = proportions(proj(tall)).standH;
   // The camera is placed where the exercise's set-up asks, so the engine is told that view (its own guess, viewOf, is
   // kept as a finding: how often it would have disagreed).
-  const run = runSet(frames, ex, { w: W, h: H, lock: false, onFrame: (t, m, e) => {
+  const run = runSet(frames, ex, { w: W, h: H, lock: false, collect: true, model: !!task.useModel, P: task.P || null, onFrame: (t, m, e) => {
     if (standingFor(ex)) e.standRef = standRef;
     if (e.view !== task.view && !e.forced) { e.view = task.view; e.autoView = false; e.forced = true; }
     viewStat.n++; if (m.viewGuess && m.viewGuess !== task.view) viewStat.off++;
@@ -186,8 +186,8 @@ function shredVerdicts(task, eps, ex) {
   // An episode owns the time from its first frame to the next episode's first frame (its rep is counted as the person
   // gets back to the start, and judged up to 12 frames later, inside the hold).
   const owner = tMs => { const f = tMs * FPS / 1000; let o = -1; for (let k = 0; k < win.length; k++) if (win[k].start <= f + 0.5) o = k; return o; };
-  const out = eps.map(() => ({ counted: 0, unsure: false, faults: new Set(), checks: new Set(), always: new Set(), notDeep: false }));
-  for (const r of run.reps) { const k = owner(r.t); if (k < 0) continue; const o = out[k]; o.counted++; o.unsure ||= r.unsure; r.faults.forEach(x => o.faults.add(x)); r.checks.forEach(x => o.checks.add(x)); }
+  const out = eps.map(() => ({ counted: 0, unsure: false, faults: new Set(), checks: new Set(), always: new Set(), notDeep: false, rows: null, model: null, modelUnsure: false }));
+  for (const r of run.reps) { const k = owner(r.t); if (k < 0) continue; const o = out[k]; o.counted++; o.unsure ||= r.unsure; if (!o.rows) { o.rows = r.rows; o.model = r.model; o.modelUnsure = r.modelUnsure; o.ruleFlag = r.ruleFlag; o.view = run.engine?.view; } r.faults.forEach(x => o.faults.add(x)); r.checks.forEach(x => o.checks.add(x)); }
   for (const ev of run.events) {
     const k = owner(ev.t); if (k < 0) continue;
     if (ev.type === 'fault' || ev.type === 'active') ev.ids.forEach(x => out[k].always.add(x));
@@ -197,7 +197,7 @@ function shredVerdicts(task, eps, ex) {
     const judged = o.counted > 0 && !o.unsure;
     const engineClean = judged && !o.faults.size;
     const strictClean = engineClean && !o.checks.size && !o.always.size && !o.notDeep;
-    return { counted: o.counted, judged, engineClean, strictClean, ids: [...o.faults, ...o.checks, ...o.always, ...(o.notDeep ? [ex.depthRule ? 'not_deep' : 'too_short'] : [])] };
+    return { counted: o.counted, judged, engineClean, strictClean, rows: o.rows, model: o.model, modelUnsure: o.modelUnsure, ruleFlag: !!o.ruleFlag, view: o.view, ids: [...o.faults, ...o.checks, ...o.always, ...(o.notDeep ? [ex.depthRule ? 'not_deep' : 'too_short'] : [])] };
   });
 }
 
@@ -238,6 +238,24 @@ function features(task, ep, fr3, ex, timing = true) {
     v.push(fr3.length / FPS, ext / FPS);
   }
   return v;
+}
+
+/**
+ * Per-frame signals for tuning Shred's own rules (tools/rehab-eval/tune.mjs): the same projection and ex.metrics the
+ * engine sees. shoulder: arm elevation; lean / sideTilt: trunk angles; hipXn: hip position in torso lengths (middle of
+ * the body facing the camera); elbow; shrug: ear above shoulder on the moving side, in torso lengths.
+ */
+function series(task, ep, fr3, ex) {
+  const side = sideOf(ep, task, fr3), proj = projector(fr3, task.ds, task.view, side, task.h);
+  const out = { shoulder: [], lean: [], sideTilt: [], hipXn: [], elbow: [], shrug: [] };
+  for (const f of fr3) {
+    const px = proj(f), m = ex.metrics(px, task.view, task.view === 'side' ? (side === 'R' ? 'right' : 'left') : null);
+    const T = m.T || 1, sh = side === 'R' ? px[12] : px[11], ear = side === 'R' ? px[8] : px[7];
+    out.shoulder.push(m.shoulder); out.lean.push(m.torsoLean); out.sideTilt.push(m.sideTilt);
+    out.hipXn.push(task.view === 'front' ? m.pos?.mid?.hipXn ?? m.hipXn : m.hipXn); out.elbow.push(m.elbow);
+    out.shrug.push(ear && sh ? (sh.y - ear.y) / T : NaN);
+  }
+  return out;
 }
 
 // ---------- logistic regression (L2, class-balanced, Newton steps) ----------
@@ -299,7 +317,8 @@ function bootstrap(rows, preds, B = BOOT) { // rows: [{subj, truth}], preds: {na
 }
 
 // ---------- main ----------
-function runTask(task) {
+/** The labelled episodes of a task, each with Shred's verdict and the trained model's features. */
+export function buildRows(task) {
   const moves = [].concat(task.move);
   const eps = meta.episodes.filter(e => e.ds === task.ds && moves.includes(e.move) && (e.label === 0 || e.label === 1) && (!task.patients || /^2/.test(e.subj)));
   viewStat.n = 0; viewStat.off = 0;
@@ -322,7 +341,19 @@ function runTask(task) {
     const ex = exFor2(items[0].ep);
     const v = shredVerdicts(task, items, ex);
     if (args.includes('--debug')) items.forEach((it, k) => { if (!v[k].counted) console.log('uncounted', it.ep.subj, it.ep.move, it.ep.label, it.ep.rep, 'set pos', k, 'frames', it.fr3.length); });
-    items.forEach((it, k) => rows.push({ subj: it.ep.subj, truth: it.ep.label === 0 ? 1 : 0, pos: it.ep.pos, shred: v[k], feat: features(task, it.ep, it.fr3, ex, true), featNoT: features(task, it.ep, it.fr3, ex, false) }));
+    items.forEach((it, k) => rows.push({ subj: it.ep.subj, truth: it.ep.label === 0 ? 1 : 0, pos: it.ep.pos, shred: v[k], feat: features(task, it.ep, it.fr3, ex, true), featNoT: features(task, it.ep, it.fr3, ex, false), sig: args.includes('--series') || process.env.REHAB_SERIES ? series(task, it.ep, it.fr3, ex) : null }));
+  }
+  return rows;
+}
+
+function runTask(task) {
+  const rows = buildRows(task); if (!rows) return null;
+  if (args.includes('--diag')) { // which Shred checks fire on correct vs incorrect reps, and how many are not counted
+    for (const [lab, t] of [['correct', 0], ['incorrect', 1]]) {
+      const rs = rows.filter(r => r.truth === t), ids = {};
+      rs.forEach(r => new Set(r.shred.ids).forEach(id => { ids[id] = (ids[id] || 0) + 1; }));
+      console.log(`  diag ${lab}: n=${rs.length} notCounted=${rs.filter(r => !r.shred.counted).length} unsure=${rs.filter(r => r.shred.counted && !r.shred.judged).length} clean=${rs.filter(r => r.shred.strictClean).length}`, JSON.stringify(ids));
+    }
   }
   // Leave-one-person-out
   const subs = [...new Set(rows.map(r => r.subj))];
@@ -364,7 +395,7 @@ function rowSignals(task, rows) {
   return out;
 }
 
-export { meta, W, H, FPS };
+export { meta, W, H, FPS, fitLR, metrics };
 const only = argv('--task');
 if (import.meta.url === `file://${process.argv[1]}`) {
 const results = [];

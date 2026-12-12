@@ -119,6 +119,8 @@ const SHELL = [
   'js/eatout.js',
   'js/exercises.js',
   'js/squatdepth.js',
+  'js/rehab-model.js',
+  'js/rehab-model-weights.js',
   'js/fatsecret.js',
   'js/feedback.js',
   'js/fitage-ui.js',

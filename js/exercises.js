@@ -9,6 +9,7 @@
 // Thresholds are starting points from coaching standards; tune with real client footage.
 import { angle, fromVertical, dist, bestSide, sideJoints, mid, viewOf } from './angles.js';
 import { depthApplies, depthLine, depthOf, thighDeg, thighRise } from './squatdepth.js';
+import { frameSignals, judgeRep, modelFor, PRE_FRAMES, MODEL_FLAG } from './rehab-model.js';
 import { standRef, kneeInNear, facing, ownRef, caved, KNEE_IN_MAX, LUNGE_IN_MAX, FACE_MAX_DEG, LUNGE_FACE_MAX_DEG } from './kneecave.js';
 
 // NSCA sources behind the rules (src: on each rule). Read directly from NSCA's own publications;
@@ -44,14 +45,25 @@ export const BREATHING = { cue: 'Brace, and go.', safety: "If you have high bloo
 const lim = (c, k, d) => c?.P?.[k] ?? d;
 
 /**
- * Rehab shoulder raise (EXERCISES.rehabRaise). Degrees as the camera reports them. [J] every number, pending physio
- * sign-off (docs/rehab-range-rules.md section 7). Set from clinical reasoning, NOT tuned on the lab data used to score it.
- *  lowDeg: top of the lift below this is cued "a little higher if comfortable" (shoulder height). A person whose measured
- *          range is lower gets their own line instead (bodymap.js personalFor 'rehabRaise').
- *  leanDeg: trunk lean from upright that counts as leaning to make the arm look higher.
- *  elbowMin / armUpDeg: once the arm is past armUpDeg, an elbow bent below elbowMin is cued.
+ * Rehab shoulder raise (EXERCISES.rehabRaise). Degrees as the camera reports them. Tuned 12 Dec 2026 on 1,601 labelled
+ * lab reps (UI-PRMD, IntelliRehabDS) with each person scored by numbers chosen without them (tools/rehab-eval/tune.mjs;
+ * docs/rehab-form-vs-trained-2026-12-11.md). [J] pending physio sign-off: docs/rehab-range-rules.md section 7.
+ *  relRise / relBack: a rep starts once the arm is relRise° above where it rested and ends once it is back within
+ *          relBack° of it, so small-range reps count (a fixed height line missed most patients' reps).
+ *  low: top of the lift below this is cued "a little higher if comfortable", per raise (side-on forward raise,
+ *          facing side raise, facing scaption). A measured range lower than the line gives the person's own line:
+ *          their range less personalMargin (bodymap.js personalFor 'rehabRaise').
+ *  leanD / tiltD: the trunk leaning forwards or back, or bending sideways, by more than this from the start of the rep
+ *          while the arm is up (armUpD° above rest) is cued.
  */
-export const REHAB_RAISE = Object.freeze({ lowDeg: 90, leanDeg: 15, elbowMin: 140, armUpDeg: 60 });
+export const REHAB_RAISE = Object.freeze({ relRise: 30, relBack: 15, low: Object.freeze({ shoulderFlexRaise: 120, shoulderAbdRaise: 140, shoulderScapRaise: 90 }),
+  lowDefault: 120, personalMargin: 15, leanD: 10, tiltD: 10, armUpD: 20 });
+// The "short of range" line for the raise being done: the default for that raise, or the person's own when lower.
+export function rehabRaiseLine(c) {
+  const id = c?.ex?.libId, def = REHAB_RAISE.low[id] ?? REHAB_RAISE.lowDefault;
+  const range = id === 'shoulderFlexRaise' ? c?.P?.rehabFlexRange : c?.P?.rehabAbdRange;
+  return Number.isFinite(range) ? Math.min(def, range - REHAB_RAISE.personalMargin) : def;
+}
 
 // Signed offset of p from line a->c as a fraction of |ac|. Negative = above the line on screen.
 function offsetFromLine(a, p, c) {
@@ -134,6 +146,8 @@ function frontKnee(p) {
   const r = Math.max(0, Math.min(1, ext / (2.1 * shin)));
   return Math.max(40, 85 + (r - 0.5) / 0.5 * 95);
 }
+// Rehab raise: the arm is clearly up (armUpD° above where it rested at the start of the rep).
+const armUp = (m, c) => c?.top?.shoulder != null && m.shoulder > c.top.shoulder + REHAB_RAISE.armUpD;
 const movedBy = (m, c, k, lim) => !!c?.top && c.top[k] != null && Math.abs(m[k] - c.top[k]) > lim;
 // Tuned on synthetic sets (tools/eval-motion.mjs, 2026-12-10); see docs/motion-accuracy.md for before/after numbers.
 // VALGUS_RATIO: knees narrower than this share of the ankle gap at the bottom = caving in. 0.8 caught only the most
@@ -754,19 +768,18 @@ export const EXERCISES = {
   // Every number is in REHAB_RAISE below and marked [J] in docs/rehab-range-rules.md, pending physio sign-off.
   rehabRaise: {
     track: 'wr', name: 'Rehab Shoulder Raise', view: 'either', primary: 'shoulderClosed', downT: 105, upT: 150, concentric: 'down',
-    setup: 'Side-on to the camera for the forward raise, facing it for the side raise. Whole arm in frame.',
+    relRise: REHAB_RAISE.relRise, relBack: REHAB_RAISE.relBack, minRange: REHAB_RAISE.relRise - REHAB_RAISE.relBack, // counted where it crosses back (relBack from rest)
+    setup: 'Side-on to the camera for the forward raise, facing it for the side and scaption raises. Whole arm in frame.',
     metrics(p, view, side) { return EXERCISES.raise.metrics(p, view, side); },
     bottom: [
-      { id: 'rr_low', priority: 3, test: (m, c) => m.shoulder < lim(c, 'rehabRaiseLow', REHAB_RAISE.lowDeg), cue: 'Lift a little higher if it stays comfortable.', yes: 'Good range.',
+      { id: 'rr_low', priority: 3, test: (m, c) => m.shoulder < rehabRaiseLine(c), cue: 'Lift a little higher if it stays comfortable.', yes: 'Good range.',
         tag: 'Higher if comfortable', why: 'Using the range you have keeps the shoulder moving. Stay within mild discomfort.' },
     ],
     always: [
-      { id: 'rr_lean', priority: 2, test: m => m.torsoLean > REHAB_RAISE.leanDeg, cue: 'Stand tall. Let the arm do the lifting, not your body.', yes: 'Tall and steady.',
+      { id: 'rr_lean', priority: 2, test: (m, c) => armUp(m, c) && movedBy(m, c, 'torsoLean', REHAB_RAISE.leanD), cue: 'Stand tall. Let the arm do the lifting, not your body.', yes: 'Tall and steady.',
         tag: 'Stand tall', why: 'Leaning the body makes the arm look higher than the shoulder is really moving.' },
-      { id: 'rr_body', priority: 2, test: (m, c) => bodySway(m, c, 10), cue: 'Keep your body still. Lift slowly.', yes: 'Steady body. Good.', tag: 'Body still',
-        why: 'Rocking the body flings the arm up instead of the shoulder lifting it.' },
-      { id: 'rr_elbow', priority: 3, test: m => m.shoulder > REHAB_RAISE.armUpDeg && m.elbow < REHAB_RAISE.elbowMin, cue: 'Keep the arm long, thumb pointing up.', yes: 'Long arm. Good.',
-        tag: 'Long arm', why: 'A bent elbow shortens the lever, so the shoulder does less of the work.' },
+      { id: 'rr_tilt', priority: 2, test: (m, c) => armUp(m, c) && movedBy(m, c, 'sideTilt', REHAB_RAISE.tiltD), cue: 'Keep your body upright. Don\'t lean to the side to lift higher.', yes: 'Upright. Good.',
+        tag: 'Stay upright', why: 'Bending sideways lifts the hand without the shoulder doing the work.' },
     ],
   },
 
@@ -863,7 +876,7 @@ export const WRONG = {
   pu_sag: 'Hips sagging', pu_pike: 'Hips too high', pu_depth: 'Not going low enough',
   rdl_squat: 'Squatting, not hinging', rdl_short: 'Not hinging far enough', rdl_lockout: 'Not standing tall', lu_torso: 'Leaning forward', lu_depth: 'Not deep enough',
   cu_swing: 'Swinging your elbows', cu_squeeze: 'Not curling all the way', cu_extend: 'Not lowering all the way',
-  pr_even: 'Pressing unevenly', pr_lockout: 'Not locking out', raise_swing: 'Using momentum', raise_high: 'Lifting too high', raise_low: 'Not lifting high enough', rr_low: 'Short of your range', rr_lean: 'Leaning the body', rr_body: 'Swinging your body', rr_elbow: 'Bending the elbow',
+  pr_even: 'Pressing unevenly', pr_lockout: 'Not locking out', raise_swing: 'Using momentum', raise_high: 'Lifting too high', raise_low: 'Not lifting high enough', rr_low: 'Short of your range', rr_lean: 'Leaning the body', rr_tilt: 'Leaning to the side',
   dip_deep: 'Going too deep', fly_bend: 'Bending your elbows too much', pl_sag: 'Hips sagging', pl_pike: 'Hips too high',
 };
 // Short coach's shout used once the full cue has been said twice.
@@ -948,6 +961,10 @@ export class RepEngine {
     // lifter's own range sets a smaller one. this.dep follows the deepest point of the rep in progress.
     this.depthOn = depthApplies(ex, P); this.depthLine = this.depthOn ? depthLine(P) : null;
     this.shallowReps = 0; this.dep = this.newDep(); this.depthNow = null;
+    // Rehab form model (js/rehab-model.js): on for a rehab exercise that has one, or any exercise with one inside a
+    // rehab plan (P.rehab). opts.collect keeps each rep's frames on the rep event (modelRows), for training and logs.
+    this.modelOn = opts?.model !== false && !!(modelFor(ex.libId, 'side') || modelFor(ex.libId, 'front')) && (!!ex.rehab || !!P?.rehab);
+    this.collect = this.modelOn || !!opts?.collect; this.modelLog = []; this.pre = []; this.repRows = null; this.repAlways = new Set();
   }
   newDep() { return { reached: false, n: 0, known: false, gap: false, best: null }; }
   /** Is a rep under way (past the start of the way down)? A short loss of the body then mustn't restart the set. */
@@ -1014,7 +1031,7 @@ export class RepEngine {
     return this.side;
   }
   // history: this set's first counted reps ({ bottom, ascent } snapshots), for checks judged against the person's own reps.
-  ctx() { return { base: this.base, bottom: this.bottomSnap, top: this.topSnap, ascent: this.ascentSnap, P: this.P, history: this.repHist || [] }; }
+  ctx() { return { base: this.base, bottom: this.bottomSnap, top: this.topSnap, ascent: this.ascentSnap, P: this.P, history: this.repHist || [], ex: this.ex }; }
   // The start-of-rep reference for the "moving too much" checks: positions averaged over the last 8 frames, so one
   // shaky frame from a real phone camera doesn't become the reference (a single noisy frame caused false
   // "feet moving" cues on shaky footage).
@@ -1129,6 +1146,8 @@ export class RepEngine {
 
     if (this.phase === 'top') {
       if (!this.topSnap || v > this.topSnap[ex.primary]) { this.topSnap = this.steadySnap(m); this.tLeaveTop = t; if (!this.dep.gap) this.dep = this.newDep(); }
+      // Relative lines (rehab raise): measured from where this person rests, so a small-range rep still counts.
+      if (ex.relRise && this.topSnap) { const rest = this.topSnap[ex.primary]; this.downT = rest - ex.relRise; this.upT = rest - ex.relBack; }
       this.watchShallow(v, m, t, events);
       if (v < this.downT) { this.base ||= { ...this.topSnap }; this.phase = 'bottom'; this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {}; }
     } else {
@@ -1202,6 +1221,12 @@ export class RepEngine {
       }
     }
 
+    // Frames for the form model: a few from the start position, then every frame of the rep until it is judged.
+    if (this.collect) {
+      const r = frameSignals(m, this.view, this.lockedSide());
+      if (this.phase === 'bottom' || this.pendingTop) { if (!this.repRows) { this.repRows = [...this.pre]; this.repAlways = new Set(); } this.repRows.push(r); }
+      else { this.repRows = null; this.pre.push(r); if (this.pre.length > PRE_FRAMES) this.pre.shift(); }
+    }
     // Give ~12 frames at the top to reach full lockout before judging it.
     if (this.pendingTop) {
       if (v > this.topSnap[ex.primary]) { this.topSnap = this.steadySnap(m); this.tLeaveTop = t; }
@@ -1210,20 +1235,34 @@ export class RepEngine {
         const c = { ...this.ctx(), bottom: this.repBottom };
         const found = [...this.repFaults, ...(this.topSnap.unsure ? [] : this.rules(ex.top).filter(r => r.test(this.topSnap, c)))]
           .sort((a, b) => a.priority - b.priority);
-        const faults = found.filter(f => !f.screen), checks = found.filter(f => f.screen), unsure = this.repUnsure;
+        let faults = found.filter(f => !f.screen), checks = found.filter(f => f.screen);
+        const unsure = this.repUnsure;
+        // Form model (js/rehab-model.js): decides the rep where it beat the rules on the lab data. Rule faults it clears
+        // become replay notes (checks), not dropped; a fault only it sees gets the general "check this rep" flag; strong
+        // disagreement is shown as "not sure".
+        const rows = this.repRows || [], ruleFlag = faults.length > 0 || this.repAlways.size > 0;
+        const model = this.modelOn && !unsure ? judgeRep(ex.libId, this.view, rows, ruleFlag) : null;
+        if (model?.demote) { checks = [...checks, ...faults]; faults = []; }
+        if (model?.flagged && !faults.length) faults.push(MODEL_FLAG);
+        const modelUnsure = !!model?.unsure;
+        // Both verdicts logged with the set, so the model can be checked on real phone clips later.
+        if (model) this.modelLog.push({ rep: this.reps, p: model.p, rule: model.ruleFlag ? 1 : 0, flagged: model.flagged ? 1 : 0, unsure: modelUnsure ? 1 : 0, mode: model.mode, v: model.version });
         faults.forEach(f => { this.faultTally[f.id] = (this.faultTally[f.id] || 0) + 1; });
         checks.forEach(f => { this.checkTally[f.id] = (this.checkTally[f.id] || 0) + 1; });
         if (unsure) this.unsureReps++;
-        else if (!faults.length) this.goodReps++;
+        else if (!faults.length && !modelUnsure) this.goodReps++;
         const rom = Math.abs(this.topSnap[ex.primary] - this.bottomSnap[ex.primary]);
         this.roms.push({ rom, clean: !faults.length && !unsure });
-        events.push({ type: 'rep', reps: this.reps, faults, checks, unsure, live: this.repLive || [], tempo: this.tempo[this.tempo.length - 1], vl: this.velocityLoss(), rom, depth: this.repDepth || undefined });
+        events.push({ type: 'rep', reps: this.reps, faults, checks, unsure, live: this.repLive || [], tempo: this.tempo[this.tempo.length - 1], vl: this.velocityLoss(), rom, depth: this.repDepth || undefined,
+          model: model || undefined, modelUnsure: modelUnsure || undefined, ruleFlag, modelRows: this.collect ? rows : undefined });
+        this.repRows = null;
       }
     }
 
     // Continuous faults must persist ~10 frames (~0.33 s) — a "bandwidth" so brief wobbles are ignored.
     for (const r of this.rules(ex.always)) {
       this.alwaysCount[r.id] = !m.unsure && !r.screen && r.test(m, this.ctx()) ? (this.alwaysCount[r.id] || 0) + 1 : 0;
+      if (this.alwaysCount[r.id] >= 10 && (this.phase === 'bottom' || this.pendingTop)) this.repAlways.add(r.id);
       if (this.alwaysCount[r.id] === 10) {
         this.faultTally[r.id] = (this.faultTally[r.id] || 0) + 1;
         events.push({ type: 'fault', faults: [r] });

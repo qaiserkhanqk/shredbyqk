@@ -36,8 +36,8 @@ const EFFECTS = {
   },
   shoulderSide: {
     why: 'Raising the arm out to the side above shoulder height goes past the range you have now.',
-    limited: { swap: { ...OVERHEAD_SWAP, lateralRaise: 'isoAbd', wallSlide: 'tableSlide', pronYTW: 'bandPullApart', shoulderAbdRaise: 'isoAbd' } },
-    partial: { swap: { press: 'serratusPunch', dbShoulderPress: 'serratusPunch' }, note: { lateralRaise: 'to shoulder height or below', shoulderAbdRaise: 'only as high as is comfortable' } },
+    limited: { swap: { ...OVERHEAD_SWAP, lateralRaise: 'isoAbd', wallSlide: 'tableSlide', pronYTW: 'bandPullApart', shoulderAbdRaise: 'isoAbd', shoulderScapRaise: 'isoAbd' } },
+    partial: { swap: { press: 'serratusPunch', dbShoulderPress: 'serratusPunch' }, note: { lateralRaise: 'to shoulder height or below', shoulderAbdRaise: 'only as high as is comfortable', shoulderScapRaise: 'only as high as is comfortable' } },
   },
   backBend: {
     why: 'Loaded bending into the end of your forward bend is left out until it moves further. You keep moving within the range you have.',

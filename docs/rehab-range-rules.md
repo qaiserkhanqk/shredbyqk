@@ -93,29 +93,43 @@ js/correctives-rules.js TEST_LIMITS). They do not set rehab plan levels.
 Synthetic error figures for both are in docs/motion-accuracy.md. Neither has been compared with a goniometer on real
 people.
 
-## 7. Rehab shoulder raise (added 2026-12-11) [J]
+## 7. Rehab shoulder raise (added 2026-12-11, retuned 2026-12-12) [J]
 
-Code: `EXERCISES.rehabRaise` and `REHAB_RAISE` in `js/exercises.js`; library items `shoulderFlexRaise` (forward raise,
-side-on) and `shoulderAbdRaise` (side raise, facing the camera) in `js/library.js`. Tests: `tests/rehabraise.test.mjs`.
+Code: `EXERCISES.rehabRaise`, `REHAB_RAISE` and `rehabRaiseLine` in `js/exercises.js`; library items `shoulderFlexRaise`
+(forward raise, side-on), `shoulderAbdRaise` (side raise, facing the camera) and `shoulderScapRaise` (scaption raise,
+facing; added 12 Dec) in `js/library.js`. Tests: `tests/rehabraise.test.mjs`. Tuning: `tools/rehab-eval/tune.mjs`.
 
 **Why it exists.** The gym lateral and front raises cue "stop at shoulder height" above 110°. On public lab data
-(UI-PRMD and IntelliRehabDS, `docs/rehab-form-vs-trained-2026-12-11.md`), correct full-range rehab raises peaked at
-112–168°, so that rule flagged nearly every correct rehab raise. The rehab raise is a separate exercise; the gym raise
-is unchanged.
+(UI-PRMD and IntelliRehabDS, `docs/rehab-form-vs-trained-2026-12-11.md`) that rule flagged nearly every correct
+full-range rehab raise. The rehab raise is a separate exercise; the gym raise is unchanged.
+
+**How the numbers were set (12 Dec 2026).** Chosen on 1,601 labelled lab reps. Each person was scored with numbers
+chosen without them (leave-one-person-out), so the reported scores are not the numbers marking their own homework.
+The first version (11 Dec, set from clinical reasoning: short below 90°, lean over 15°, elbow under 140°, body sway) was
+replaced. Physio signed off the 11 Dec placements; **every number below changed after sign-off and needs the physio
+again.**
 
 | Check | Number | What the person hears |
 |---|---|---|
-| Top of the lift short of range | below 90° [J] (shoulder height); if their measured shoulder range is under 105°, their own range less 15° | "Lift a little higher if it stays comfortable." (refinement, lowest priority) |
-| Leaning the body to make the arm look higher | trunk more than 15° [J] from upright | "Stand tall. Let the arm do the lifting, not your body." |
-| Rocking the body | the same body-sway check as the gym raise | "Keep your body still. Lift slowly." |
-| Bent elbow | elbow under 140° [J] once the arm is past 60° [J] | "Keep the arm long, thumb pointing up." |
+| Counting a rep | starts once the arm is 30° [J] above where it rested; counted once back within 15° [J] of it | — |
+| Forward raise short of range | top below 120° [J] | "Lift a little higher if it stays comfortable." (refinement, lowest priority) |
+| Side raise short of range | top below 140° [J] | the same |
+| Scaption raise short of range | top below 90° [J] | the same |
+| Personal line | measured range less 15° [J], when lower than the raise's line | the same |
+| Leaning forwards or back | trunk moves more than 10° [J] from the start of the rep, with the arm 20° [J] above rest | "Stand tall. Let the arm do the lifting, not your body." |
+| Leaning to the side | trunk side-bend changes more than 10° [J] from the start of the rep, arm up | "Keep your body upright. Don't lean to the side to lift higher." |
+
+Tried and dropped because they made the lab score worse: elbow bend (any line from 110° to 150°), hip sway (unreliable
+seated and in wheelchairs), shrugging (ear-to-shoulder distance). The old absolute lean check (lean over 15°) flagged
+seated people who lean all through the set; the new one looks only at change during the rep.
 
 There is no "too high" check: the aim is the full range the person has, within mild discomfort.
 
-**Range levels [J]:** shoulder forward raise limited → forward rehab raise swapped for table slide; partial → "only as
-high as is comfortable". Shoulder side raise limited → side rehab raise swapped for the abduction isometric; partial →
-"only as high as is comfortable".
+**Trade-off for the physio.** The lab experts marked a partial lift as incorrect even when it was a patient's most. The
+personal line (measured range less 15°) does the opposite on purpose: it stops a person with limited range being told
+to go higher. Tested by standing in each person's best lift for their measured range, it lowered the lab score a little;
+it is kept as the safety choice. ☐ Keep ☐ Remove
 
-**Not yet decided (physio):** which rehab programme phases should use these raises. They are in the library but have
-not been added to any programme, and no programme content was changed. The numbers were set from clinical reasoning,
-not tuned on the lab data used to score them.
+**Range levels [J]:** shoulder forward raise limited → forward rehab raise swapped for table slide; partial → "only as
+high as is comfortable". Shoulder side raise limited → side and scaption rehab raises swapped for the abduction
+isometric; partial → "only as high as is comfortable".
