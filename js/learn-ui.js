@@ -7,6 +7,7 @@ import * as PM from './personal-model.js';
 import * as PMA from './personal-model-app.js';
 import { dayKey } from './load.js';
 import { review as weekReview, monthReview, plannedDays } from './weekreview.js';
+import * as EXP from './experiment.js';
 
 let ctx = null, showAll = false;
 const $ = s => document.querySelector(s);
@@ -20,6 +21,10 @@ export function initLearn(c) {
   ctx = c;
   try { lifelog.keep(c.S, { names: c.names(), goal: c.S.profile?.goal }); if (lifelog.slim(c.S)) c.persist(); else c.persist(); } catch (e) { console.warn('lifelog', e); }
   document.addEventListener('click', e => { if (e.target.closest('#lifeMore')) { showAll = !showAll; renderLearn(); } });
+  // "Try this for me" (js/experiment.js): start, stop, keep, decline, reset. Each re-plans the reminders at once.
+  document.addEventListener('click', e => { const b = e.target.closest('[data-exp]'); if (!b) return; const S = ctx.S, v = b.dataset.exp;
+    if (v === 'stop') EXP.stop(S); else if (v === 'keep') EXP.keep(S); else if (v === 'decline') EXP.decline(S); else if (v === 'reset') EXP.reset(S); else EXP.start(S, +v);
+    ctx.persist(); ctx.reminders?.(); renderLearn(); });
   // "Forget this": something they mentioned in chat that QK was going to ask about.
   document.addEventListener('click', e => { const b = e.target.closest('[data-qkforget]'); if (!b) return; (ctx.S.firstChoices || []).splice(+b.dataset.qkforget, 1); delete ctx.S.qkToday; ctx.persist(); renderLearn(); ctx.toast?.('Forgotten.'); });
   document.addEventListener('change', e => { if (e.target.id !== 'qkRememberLearn') return; (ctx.S.prefs ||= {}).remember = e.target.checked; if (!e.target.checked) delete ctx.S.qkToday; ctx.persist(); renderLearn(); });
@@ -60,7 +65,7 @@ const INTENT = { strength: 'Strength', quiet: 'A quiet break', move: 'Easy movem
 function weekHTML(S) {
   let r; try { r = weekReview(S, { weights: [...(S.food?.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], planned: (S.plan?.days || []).length }); } catch (e) { console.warn('week review', e); return ''; }
   const row = (k, v) => `<div class="lr-row"><span class="lr-tag">${k}</span><span class="small">${esc(v)}</span></div>`;
-  return `<span class="eyebrow">Your week</span><div class="stack" style="gap:6px" id="weekReview">${row('Changed', r.changed)}${row('Helped', r.helped)}${row('Not sure', r.uncertain)}${row('Next', r.next)}</div>${fourWeeks(S)}`;
+  return `<span class="eyebrow">Your week</span><div class="stack" style="gap:6px" id="weekReview">${row('Changed', r.changed)}${row('Helped', r.helped)}${row('Not sure', r.uncertain)}${row('Next', r.next)}</div>${fourWeeks(S)}${tryThis(S)}`;
 }
 function toldHTML(S) {
   const told = (S.firstChoices || []).map((x, i) => ({ ...x, i })).reverse(), on = S.prefs?.remember === true;
@@ -105,5 +110,16 @@ export function renderLearn() {
 function fourWeeks(S) {
   let m; try { const pd = plannedDays(S.plan, S.profile?.startedAt, Date.now()); if (!pd.length) return ''; m = monthReview(S, pd); } catch (e) { console.warn('four weeks', e); return ''; }
   return `<details class="note" id="fourWeeks" style="margin-top:8px"><summary>Last four weeks</summary><p style="margin:6px 0 0">${esc(m.text)}</p><p class="muted" style="margin:4px 0 0;font-size:.85em">Counted against the training days set now. Only sessions logged or confirmed by you count.</p></details>`;
+}
+
+// "Try this for me": one everyday-timing trial at a time, folded. Never a health or treatment change.
+function tryThis(S) {
+  if (!(S.plan?.days || []).length) return '';
+  const e = S.experiment, r = e ? EXP.result(S) : null, cur = EXP.leadNow(S);
+  const btn = (v, t) => `<button type="button" class="linkbtn small" data-exp="${v}">${esc(t)}</button>`;
+  let body;
+  if (!e || e.status === 'declined' || e.status === 'kept') body = `<p class="small" style="margin:6px 0 0">Your training reminder comes ${cur} minutes before. Try a different time for two weeks and compare with the two weeks before?</p><p style="margin:4px 0 0">${EXP.LEADS.filter(l => l !== cur).map(l => btn(l, `${l} min before`)).join(' · ')}</p>`;
+  else body = `<p class="small" style="margin:6px 0 0">${esc(r.text)}</p><p class="muted small" style="margin:4px 0 0">${esc(`Trial ${e.trialFrom} to ${e.trialTo}. Days you cancel or move are left out; days with no record stay unknown.`)}</p><p style="margin:4px 0 0">${e.status === 'running' && r.verdict === 'running' ? btn('stop', 'Stop the trial') : `${r.verdict === 'better' ? btn('keep', `Keep ${e.trialLead} min`) + ' · ' : ''}${btn('decline', 'No thanks')} · ${btn('reset', 'Forget it')}`}</p>`;
+  return `<details class="note" id="tryThis" style="margin-top:8px"${e?.status === 'running' ? ' open' : ''}><summary>Try this for me</summary>${body}</details>`;
 }
 

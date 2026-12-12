@@ -1,4 +1,4 @@
-// Browser test: "Last four weeks" under Your week (js/weekreview.js monthReview). Confirmed sessions only; planned
+// Browser test: "Last four weeks" and "Try this for me" under Your week (js/weekreview.js, js/experiment.js). Confirmed sessions only; planned
 // days with no record are shown as unknown, never as missed.
 // Run: NODE_PATH=<playwright> node tests/fourweeks-ui.cjs  (SHOT=/path/prefix for screenshots)
 const { launch, finishSignUp } = require('./browser.cjs');
@@ -33,6 +33,13 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await p.evaluate(() => { document.querySelector('#fourWeeks').open = true; }); await p.evaluate(() => document.querySelector('#fourWeeks')?.scrollIntoView()); await shot('fourweeks').catch(() => {});
     const t = await text('#fourWeeks');
     check('it counts confirmed sessions against planned days and leaves the rest unknown', /\d+ of \d+ planned sessions are confirmed/.test(t) && /left as unknown/.test(t) && !/missed|failed/i.test(t), t);
+    // "Try this for me" (js/experiment.js): start a reminder-timing trial, then stop it.
+    check('"Try this for me" offers other reminder times', /Try this for me/.test(await text('#tryThis')) && await p.evaluate(() => document.querySelectorAll('#tryThis [data-exp]').length === 3));
+    await p.evaluate(() => document.querySelector('#tryThis [data-exp="60"]').click()); await p.waitForTimeout(400);
+    const ex = await p.evaluate(async () => { const m = await import('./js/experiment.js'); const S = window.__shred.S; return { st: S.experiment?.status, lead: m.leadNow(S), txt: document.querySelector('#tryThis')?.textContent || '' }; });
+    check('starting it: a 2-week trial runs and the reminder moves to 60 minutes before', ex.st === 'running' && ex.lead === 60 && /Still running/.test(ex.txt), JSON.stringify(ex).slice(0, 300));
+    await p.evaluate(() => document.querySelector('#tryThis [data-exp="stop"]').click()); await p.waitForTimeout(400);
+    check('Stop: the reminder goes back at once', await p.evaluate(async () => { const m = await import('./js/experiment.js'); return m.leadNow(window.__shred.S) === 30 && window.__shred.S.experiment.status === 'stopped'; }));
     check('no page errors', !errs.length, errs.join(' | '));
   } catch (e) { check('ran without throwing', false, e.stack); }
   await b.close(); console.log(fails ? `fourweeks-ui: ${fails} of ${count} FAILED` : `fourweeks-ui: all ${count} pass`); process.exit(fails ? 1 : 0);

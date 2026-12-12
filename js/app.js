@@ -81,6 +81,7 @@ import * as rewards from './rewards.js';
 import * as prog from './progression.js';
 import * as brief from './brief.js';
 import { icsFor, dueToday, upcomingTraining, missesInRow, noReminderTime, TRAIN_ID_BASE, TRAIN_MAX } from './reminders.js';
+import * as EXP from './experiment.js';
 import { notifyLevel } from './signals.js';
 import * as refresh from './refresh.js';
 import { CLOUD, cloudOn } from './cloud-config.js';
@@ -2874,13 +2875,13 @@ async function checkReminder() {
 // turns them back on.
 const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
 const trainedDaySet = () => new Set([...S.sessions.filter(x => !x.demo), ...(S.checkins || [])].map(x => new Date(x.at).toDateString()));
-const trainMisses = () => missesInRow(S.plan, { trainedDays: trainedDaySet(), since: S.prog?.remindSince || Date.now() });
+const trainMisses = () => missesInRow(S.plan, { trainedDays: trainedDaySet(), since: S.prog?.remindSince || Date.now(), leadMin: EXP.leadNow(S) });
 let trainSig = null;
 async function syncTrainReminders(force = false) {
   const LN = nativeLN(); if (!LN) return;
   if (wiping) return;
   const on = !!S.profile.remind && !!S.prog?.remindSince && notifyLevel(S) !== 'off';
-  const list = on ? upcomingTraining(S.plan, { trainedToday: trainedDaySet().has(new Date().toDateString()), misses: trainMisses() }) : [];
+  const list = on ? upcomingTraining(S.plan, { trainedToday: trainedDaySet().has(new Date().toDateString()), misses: trainMisses(), leadMin: EXP.leadNow(S) }) : [];
   const sig = JSON.stringify(list);
   if (!force && sig === trainSig) return;
   try {
@@ -6975,7 +6976,7 @@ document.addEventListener('click', e => {
   $('#wrThanks').hidden = false; persist();
 });
 // What QK has learned + the lifelong record (Progress screen). Names for lifts, camera cues and brain games.
-initLearn({ S, persist: () => persist(), lineChart, areaOf: careAreaOf,
+initLearn({ S, persist: () => persist(), lineChart, areaOf: careAreaOf, reminders: () => syncTrainReminders(true),
   targets: () => { try { const t = N.targets(S.profile); return t ? { kcal: t.kcal, protein: t.protein } : null; } catch { return null; } },
   names: () => ({ ...Object.fromEntries(Object.values(LIB).map(x => [x.id, x.name])), ...Object.fromEntries([...BRAIN_GAMES, ...BRAIN_LAB].map(g => ['brain:' + g.id, g.name])) }),
   faultLabels: () => Object.fromEntries(Object.values(EXERCISES).flatMap(allRules).map(r => [r.id, r.cue || r.id])) });
