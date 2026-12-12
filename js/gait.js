@@ -164,7 +164,13 @@ function sideView(frames, fps, mode, speed = null) {
   if (avg('swingKnee') < N.swingKnee[0]) findings.push({ title: 'Stiff-knee swing', why: 'The knee doesn\'t bend enough while the leg swings through, which reduces toe clearance and can mean tight quads or weak hip flexors.', fix: ['Quad stretch', 'High-knee marching', 'Hamstring curls'] });
   if (slSI > 10 || stSI > 10) findings.push({ title: `Uneven steps (${slSI > 10 ? 'step length' : 'stance time'} differs ${fmt(Math.max(slSI || 0, stSI || 0))}%)`, why: 'One leg is doing more work, or one side is being protected. Asymmetry over 10% is worth addressing, and over 15% after an injury suggests incomplete rehab.', fix: ['Single-leg work, weaker side first', 'Single-leg balance 3×30 s', 'See a physio if there was an injury'] });
   if (trunk > N.trunk[1]) findings.push({ title: 'Leaning forward', why: 'Extra forward trunk lean often compensates for weak glutes or limited hip extension.', fix: ['Tall posture cue: "head to the ceiling"', 'Glute and back-extensor strength'] });
-  if (!findings.length) findings.push({ ok: true, title: 'Balanced, efficient gait', why: 'All measures are inside typical ranges and your left and right sides are well matched.', fix: [] });
+  // The summary must agree with the numbers (ChatGPT review 02D, 2026-12-12): a side comparison needs both legs, a
+  // metric with no value is not "in range", and the positive summary needs every metric in range and both legs seen.
+  for (const x of metrics) if (/^–°? \/ –°?$|^–$/.test(x.value)) x.ok = null; // no value on either side: not judged
+  const outOf = metrics.filter(x => x.ok === false && !findings.some(f => f.title.toLowerCase().includes(x.label.toLowerCase().split(' ')[0])));
+  if (outOf.length) findings.push({ title: `${outOf.map(x => x.label).join(', ')} outside the typical range`, why: 'This is a single film, so treat it as something to recheck rather than a conclusion. Film again on a flat path at your usual pace.', fix: [] });
+  if (!findings.length && both && metrics.every(x => x.ok !== false)) findings.push({ ok: true, title: 'Balanced, efficient gait', why: 'All measures are inside typical ranges and your left and right sides are well matched.', fix: [] });
+  else if (!findings.length && !both) findings.push({ ok: true, title: 'The leg we could see moved within typical ranges', why: 'Only one leg was filmed clearly, so nothing here compares your left and right sides.', fix: [] });
 
   if (!both) findings.push({ title: `Only your ${seen.L ? 'left' : 'right'} leg was seen clearly`, why: 'Side-on, the far leg is hidden behind the body, so its numbers would be guesses. Left/right comparison is left out.', fix: [`Film again walking the other way to measure your ${seen.L ? 'right' : 'left'} leg, then compare`] });
   return { ok: true, view: 'side', mode, metrics, findings, curves, cadence, steps: allHS.length, cycles: stats.L.n + stats.R.n, legs: both ? 'both' : seen.L ? 'L' : 'R' };

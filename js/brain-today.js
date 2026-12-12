@@ -22,7 +22,7 @@ export function state(S, now = Date.now()) {
   return b;
 }
 const cap1 = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
-const whyOf = (r, sig) => cap1((r.why || []).map(k => sig[k]?.say).filter(Boolean).join(' and '));
+const whyOf = (r, sig) => cap1([...new Set((r.why || []).map(k => sig[k]?.say).filter(Boolean))].join(' and '));
 const dir = (setting, value) => RANK[setting]?.[value] ?? 0;
 
 /** Did this setting go the opposite way in the last 3 days (and wasn't undone)? */

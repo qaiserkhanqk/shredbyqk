@@ -85,5 +85,51 @@ const LEAK = /cycle|cramp|period|pregnan|iron-rich|Iron-rich|menstru/i;
   ok('the form model never demotes a priority-1 fault', /faults\.filter\(f => f\.priority === 1\)/.test(ex));
 }
 
+
+/* ---- 02C Honest inputs: one tap is one answer ---- */
+{
+  const R1 = await import('../js/readyone.js');
+  const { perfSummary } = await import('../js/coachperf.js');
+  const { gather } = await import('../js/brain-signals.js');
+  const rough = R1.feelEntry('rough', NOW);
+  ok('a one-tap Rough is marked as an estimate with its real answer', rough.est === true && rough.feel === 'rough' && rough.source === 'one-tap');
+  ok('an entry saved before the flag (same numbers, no detail) still counts as an estimate', R1.isEstimate({ at: 1, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }));
+  ok('a detailed check-in is a real answer, even with the one-tap word kept on it', !R1.isEstimate({ at: 1, feel: 'rough', detailed: true, sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }));
+  const S = { profile: { sex: 'male', age: 30 }, sessions: [], loads: [], moodLog: [], readiness: [rough] };
+  const ps = perfSummary(S, NOW);
+  ok('the coach summary does not show a one-tap as four ratings', !ps?.today && !(ps?.days || []).length, ps);
+  const sig = gather(S, { now: NOW }).signals;
+  ok('today\'s brain signal says what was tapped, with no invented baseline', sig.fatigue?.estimated && /feel rough/.test(sig.fatigue.say) && !sig.fatigue.baseline, sig.fatigue);
+  S.readiness = [{ at: NOW, feel: 'rough', detailed: true, sleepQ: 3, fatigue: 2, stress: 2, soreness: 2 }];
+  ok('a later detailed check-in supersedes it and keeps the original word', perfSummary(S, NOW)?.today?.fa === 2 && S.readiness[0].feel === 'rough');
+}
+
+/* ---- 02D Movement: the gait summary agrees with its numbers ---- */
+{
+  const { analyseGait, simulateWalker } = await import('../js/gait.js');
+  const { addonsFor } = await import('../js/gaitplan.js');
+  const run = farVis => analyseGait(Array.from({ length: 240 }, (_, i) => ({ t: i / 30 * 1000, px: simulateWalker(i / 30, { asym: false, farVis }) })), { mode: 'walk' });
+  const one = run(0.4), titles = one.findings.map(f => f.title).join(' | ');
+  ok('one leg seen: no "left and right well matched" claim', !/well matched|Balanced, efficient/.test(JSON.stringify(one.findings)), titles);
+  ok('one leg seen: a metric with no value on either side is not marked in range', one.metrics.find(m => m.label === 'Step length').ok === null);
+  ok('one leg seen: says only the left leg was seen', /Only your left leg/.test(titles));
+  const both = run(1), bt = both.findings.map(f => f.title).join(' | ');
+  ok('a red stance metric is never next to "all measures in range"', !/Balanced, efficient/.test(bt) && /Stance time outside/.test(bt), bt);
+  ok('the "outside the typical range" note adds nothing to the plan', addonsFor(both).every(a => !/outside the typical range/.test(a.title)));
+}
+
+/* ---- 04F Voice: recording ids match what is said ---- */
+{
+  const fs = await import('node:fs/promises');
+  const app = await fs.readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const studio = await fs.readFile(new URL('../js/studio.js', import.meta.url), 'utf8');
+  ok('front and side "wrong view" cues have their own recordings', /'wrong_view_front'/.test(app) && /\['wrong_view_front', 'Face the camera for this one\.'\]/.test(studio));
+  ok('rest cues use the fixed recording ids, with a separate cooldown key', !/id: 'rest(10|0)_'/.test(app) && /id: 'rest10', event:/.test(app) && /id: 'rest0', event:/.test(app));
+  ok('every "Rest over" line says what Studio records', !app.includes("say('Rest over. Let") && !app.includes("say('Rest over. Next") && studio.includes("['rest0', 'Rest over. Go when you\\'re ready.']"));
+  ok('the check-in line with a live number has no fixed recording id', !/on plan\. Keep showing up\.`, \{ id: 'checkin'/.test(app));
+  const { toUrdu } = await import('../js/coach-ur.js');
+  ok('the rest-over line has an Urdu version (with aap)', /آپ/.test(toUrdu("Rest over. Go when you're ready.") || ''));
+}
+
 console.log(`review-1212: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

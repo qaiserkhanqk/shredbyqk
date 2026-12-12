@@ -14,8 +14,21 @@ export const FEEL_WORD = Object.freeze({ great: 'Great', ok: 'OK', rough: 'Rough
 // The old start-sheet result (js/personal.js readiness levels) → the one-tap answer closest to it.
 const LEVEL_FEEL = { rest: 'rough', easy: 'rough', normal: 'ok', ready: 'great' };
 
-/** Today's answer from a one-tap. */
-export const feelEntry = (feel, at = Date.now()) => ({ at, sleepH: null, feel, ...FEEL[feel] });
+/** Today's answer from a one-tap. The four numbers are an estimate for today's plan only, marked est: true and
+ *  source 'one-tap', so trends, baselines, patterns, reports and the coach summary leave them out (ChatGPT review 02C,
+ *  2026-12-12). The person's actual answer is `feel`. */
+export const feelEntry = (feel, at = Date.now()) => ({ at, sleepH: null, feel, source: 'one-tap', est: true, ...FEEL[feel] });
+/** True when an entry's four numbers were not entered by the person: a one-tap answer, including ones saved before the
+ *  est flag existed (a `feel` with exactly that answer's numbers and no detailed check-in). */
+export function isEstimate(r) {
+  if (!r) return false;
+  if (r.est) return true;
+  if (r.detailed || !r.feel || !FEEL[r.feel]) return false;
+  const f = FEEL[r.feel];
+  return ['sleepQ', 'fatigue', 'stress', 'soreness'].every(k => r[k] === f[k]);
+}
+/** Only answers the person actually gave (for trends, baselines, patterns, reports and the coach). */
+export const measured = list => (list || []).filter(r => !isEstimate(r));
 
 /** One old start-sheet check-in as a readiness entry. Its own answers (sleep, sore, energy, level) stay on it, so
  *  everything that read them (Muhammad's care notes, supplements, the coach's rough-day count) still can. */

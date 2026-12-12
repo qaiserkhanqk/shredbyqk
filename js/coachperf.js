@@ -8,6 +8,7 @@
 // say why, with the numbers, and the detail view draws 6-week trends from it.
 // Alert wording describes patterns in the client's own numbers. It never names a cause or a condition.
 import { readiness, weekStats, loadSpike, dayKey } from './load.js';
+import { measured } from './readyone.js';
 import { profile as combineProfile, TESTS, QUALITIES } from './combine/combine.js';
 import { PROGRAMS, byId as programById } from './programs.js';
 import * as athletes from './athletes.js';
@@ -50,7 +51,8 @@ const isNum = v => typeof v === 'number' && Number.isFinite(v);
  */
 export function perfSummary(S, now = Date.now()) {
   if (!S) return null;
-  const checks = (S.readiness || []).filter(c => isNum(c?.at) && [c.sleepQ, c.fatigue, c.stress, c.soreness].every(isNum)).sort((a, b) => a.at - b.at);
+  // Only answers the client actually gave: a one-tap Great/OK/Rough is not four ratings (review 02C, 2026-12-12).
+  const checks = measured(S.readiness).filter(c => isNum(c?.at) && [c.sleepQ, c.fatigue, c.stress, c.soreness].every(isNum)).sort((a, b) => a.at - b.at);
   const from = now - DAYS * D, days = [];
   checks.forEach((c, i) => {
     if (c.at < from || c.at > now) return;

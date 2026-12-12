@@ -8,6 +8,7 @@
 // Reads the app's existing stores (sessions, loads, food, readiness, health, mood, calm, skin, hair, rehab, lab) and
 // js/lifelog.js monthSummary. Pure; tests/daybrain-report.test.mjs. Screen: js/brain-today-ui.js.
 import { monthSummary, monthKey } from './lifelog.js';
+import { measured } from './readyone.js';
 import { targets } from './nutrition.js';
 import { mindSessions } from './brain-signals.js';
 import { isDue as bioScanDue } from './bioscan.js';
@@ -101,7 +102,7 @@ function recovery(S, mk) {
   return { sleepH: hrs.length >= 5 ? r1(avg(hrs)) : null, wakeSpread: wake.length >= 7 ? Math.round(sd(wake)) : null, hrv: hrv.length >= 5 ? Math.round(avg(hrv)) : null, adjusted: adjusted || null };
 }
 function mind(S, mk) {
-  const m = (S.moodLog || []).filter(e => e.day?.startsWith(mk) && e.mood), st = (S.readiness || []).filter(r => monthKey(r.at) === mk && r.stress > 0).map(r => r.stress);
+  const m = (S.moodLog || []).filter(e => e.day?.startsWith(mk) && e.mood), st = measured(S.readiness).filter(r => monthKey(r.at) === mk && r.stress > 0).map(r => r.stress);
   const [y, mo] = mk.split('-').map(Number), a = new Date(y, mo - 1, 1).getTime() - 1, b = new Date(y, mo, 1).getTime() - 1, sess = mindSessions(S, a, b);
   if (m.length < 3 && !sess && st.length < 3) return null;
   return { mood: m.length >= 3 ? r1(avg(m.map(e => e.mood))) : null, stress: st.length >= 3 ? r1(avg(st)) : null, sessions: sess || null };
