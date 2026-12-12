@@ -7079,7 +7079,7 @@ function renderLifeCards() {
   // ----- Also working on (js/goals.js): asked in Me > Profile; today's small steps sit in Training -----
   top.shift(); // the week card: the programme card already shows this week's sessions (QK, 2026-12-04)
   const gp2 = goalsMod.plan(S.profile, S, now), train = [];
-  if (gp2.today.length) train.push(`<div class="card stack" id="alsoCard" style="gap:6px"><div class="card-head"><b>Also today</b><span class="muted small">${gp2.today.length - gp2.left} of ${gp2.today.length} done</span></div>${gp2.today.map(t => `<button type="button" class="lf-row also-row ${t.done ? 'done' : ''}" ${t.go ? `data-go="${t.go}"` : `data-life="gotab" data-tab="${t.tab}"`}><span><b>${t.done ? '✓ ' : ''}${esc(t.title)}</b><span class="muted small" style="display:block">${esc(t.done ? 'Done today.' : t.sub)}</span></span></button>`).join('')}</div>`);
+  if (gp2.today.length) train.push(`<div class="card stack" id="alsoCard" style="gap:6px"><div class="card-head"><b>Also today</b><span class="muted small">${gp2.today.length - gp2.left} of ${gp2.today.length} done</span></div>${gp2.today.map(t => `<button type="button" class="lf-row also-row ${t.done ? 'done' : ''}" ${t.go ? `data-go="${t.go}"` : `data-life="gotab" data-tab="${t.tab}"`}><span><b>${t.done ? '✓ ' : ''}${esc(t.title)}</b><span class="muted small" style="display:block">${esc(t.done ? 'Done today.' : t.sub)}</span></span></button>${t.id === 'brain' ? `<button type="button" class="linkbtn small" data-life="nogames" aria-pressed="${!!S.prefs?.noGamesBeforeWork}">${S.prefs?.noGamesBeforeWork ? 'Allow games before work' : 'No games before work'}</button>` : ''}`).join('')}</div>`);
   // ----- Heavier clients, hunger and diet breaks (js/heavier.js) -----
   const losing = N.effectiveGoal(S.profile, now) === 'lose'; // a held cut (under 18, pregnant, underweight) gets no hunger question or break offer
   if (losing) F2.dietSince ||= now; else F2.dietSince = null;
@@ -7113,6 +7113,7 @@ document.addEventListener('click', e => {
   const F2 = (S.food ||= {}), now = Date.now(), act = b.dataset.life;
   if (act === 'commit') { const n = motivate.commit(S, +b.dataset.n, now); pickingWeek = false; persist(); renderToday(); return toast(`${n} sessions this week. I'll keep count.`); }
   if (act === 'recommit') { pickingWeek = true; return renderToday(); }
+  if (act === 'nogames') { (S.prefs ||= {}).noGamesBeforeWork = !S.prefs.noGamesBeforeWork; persist(); renderToday(); return toast(S.prefs.noGamesBeforeWork ? `Done: no game suggestions before ${goalsMod.workStart(S)} on work days. Games stay on Mind.` : 'Games can be suggested before work again.'); }
   if (act === 'gotab') { return document.querySelector(`.tabs [data-tab="${b.dataset.tab}"]`)?.click(); }
   if (act === 'also') { S.profile.also = goalsMod.toggle(S.profile.also || [], b.dataset.id, S.profile.goal); S.profile.alsoAsked = true; persist(); renderAlsoSettings(); try { applyToolPrefs(); } catch {} return renderToday(); }
   if (act === 'hunger') { (F2.hunger ||= []).push({ at: now, level: +b.dataset.n }); F2.hunger = F2.hunger.slice(-60); F2.hungerOffer = null; persist(); return renderToday(); }

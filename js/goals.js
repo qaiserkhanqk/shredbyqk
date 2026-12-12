@@ -56,8 +56,18 @@ export function fit(main, id, profile = {}) {
  * Today's extras.
  * @returns { also: [{ id, label }], today: [{ id, title, sub, go, tab, done, fit }], left: number not yet done }
  */
+// "No games before work" (QK intelligence brief, area 06): a standing instruction that applies at once. Only the
+// suggestion waits until work starts; games stay one tap away on Mind whenever the person wants them.
+export const workStart = S => (/^\d{1,2}:\d{2}$/.test(S?.profile?.workStart || '') ? S.profile.workStart : '09:00');
+export function beforeWork(S = {}, now = Date.now()) {
+  const d = new Date(now), days = S.profile?.workDays || [1, 2, 3, 4, 5];
+  const [h, m] = workStart(S).split(':').map(Number);
+  return days.includes(d.getDay()) && d.getHours() * 60 + d.getMinutes() < h * 60 + m;
+}
 export function plan(profile = {}, S = {}, now = Date.now()) {
-  const also = clean(profile.also || [], profile.goal), today = also.map(id => ({ id, title: BY[id].title, sub: BY[id].sub, go: BY[id].go, tab: BY[id].tab || null, done: doneToday(id, S, now), fit: fit(profile.goal, id, profile) }));
+  const also = clean(profile.also || [], profile.goal), today = also.map(id => (id === 'brain' && S.prefs?.noGamesBeforeWork && beforeWork(S, now) && !doneToday(id, S, now)
+    ? { id, title: BY[id].title, sub: `Not before work, as you asked. It comes back after ${workStart(S)}; games are still on Mind if you want one now.`, go: null, tab: null, done: false, deferred: true, fit: fit(profile.goal, id, profile) }
+    : { id, title: BY[id].title, sub: BY[id].sub, go: BY[id].go, tab: BY[id].tab || null, done: doneToday(id, S, now), fit: fit(profile.goal, id, profile) }));
   return { also: also.map(id => ({ id, label: BY[id].label })), today, left: today.filter(t => !t.done).length };
 }
 /** Ask once, a few days after sign-up, whether they are working on anything else. */
