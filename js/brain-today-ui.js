@@ -98,6 +98,7 @@ export function explainHTML(d = last) {
     ${lost ? `<details><summary class="muted small">Rules that didn't change anything</summary><ul class="bx-list">${lost}</ul></details>` : ''}
     ${ign ? `<b>Not used today</b><ul class="bx-list">${ign}</ul>` : ''}
     <div class="mood-energy" role="group" aria-label="Training outdoors today"><span class="muted small">Training outdoors today?</span>${[['outdoor', 'Yes'], ['hot', 'Hot'], ['very-hot', 'Very hot']].map(([v, w]) => `<button type="button" class="mood-chip${od === v ? ' on' : ''}" data-bx="outdoor:${v}" aria-pressed="${od === v}">${w}</button>`).join('')}</div>
+    ${host.weatherLine ? `<p class="muted small" style="margin:0" id="bxWeather">${esc(host.weatherLine(od))} <button type="button" class="linkbtn small" data-bx="weather">${host.weatherOn?.() ? 'Stop using the forecast' : 'Use the local forecast'}</button></p>` : ''}
     <p class="muted small" style="margin:0">These are patterns in your own numbers, not a diagnosis. Ask a doctor about anything that worries you.</p>
     <div class="btn-row"><button type="button" class="ghost" data-bx="prefs" id="bxPrefsBtn">What the brain uses</button></div></div>`;
 }
@@ -160,6 +161,7 @@ async function onClick(e) {
   else if (act === 'pdf') window.print();
   else if (act === 'go') host.go?.(a1);
   else if (act === 'habit' && k) { ((s.dayBrain ||= {}).habits ||= {})[k] = { ...(s.dayBrain.habits[k] || {}), [a1]: a2 === '1' }; host.persist(); host.toast(a2 === '1' ? 'Nice. Ticked for today.' : 'No problem.'); }
+  else if (act === 'weather') { await host.toggleWeather?.(); await refresh({ force: true }); host.openSheet(explainHTML()); return; }
   else if (act === 'outdoor' && k) { const p = (s.dayBrainPrefs ||= {}); p.outdoor = { [k]: p.outdoor?.[k] === a1 ? undefined : a1 }; host.persist(); await refresh({ force: true }); host.openSheet(explainHTML()); return; }
   render();
 }

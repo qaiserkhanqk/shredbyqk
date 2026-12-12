@@ -195,6 +195,7 @@ const SHELL = [
   'js/nocal.js',
   'js/quickstart.js',
   'js/quickstart-ui.js',
+  'js/weather.js',
   'js/bloods-signup.js',
   'js/pdftext.js',
   'js/coach-bloodplan.js',

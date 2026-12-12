@@ -187,6 +187,7 @@ import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
 import { daysFrom as QS_days } from './quickstart.js';
+import * as WX from './weather.js';
 import * as QSUI from './quickstart-ui.js';
 import * as todayCard from './todaycard.js';
 import * as prayer from './prayer.js';
@@ -807,7 +808,10 @@ cnUI.initConnections({ S: () => S, persist: () => persist(), go: id => tab(id), 
 askUI.initTrainAsk({ S: () => S, persist: () => persist(), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} }, decision: () => dayBrainUI.decision() });
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
 setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).filter(x=>x.id!=="ferritin" || x.band==="urgent"), S.profile?.sex), getCycleSignals: async () => cycleForBrain(await hormonesCycleSignals()) });
-dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => null, onChange: () => { try { renderToday(); } catch {} } });
+dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => wxToday().tempC, weatherLine: od => wxToday(od).note + (S.prefs?.weather ? '' : ' Local forecast is off.'),
+  weatherOn: () => S.prefs?.weather === true,
+  // On sends only the rough location of the city chosen for prayer times (Me > Profile) to the forecast service.
+  toggleWeather: async () => { (S.prefs ||= {}).weather = !S.prefs.weather; if (!S.prefs.weather) delete S.weather; persist(); if (S.prefs.weather) { const r = await WX.refresh(S, (u, o) => fetch(u, o), Date.now(), prayerOpts()); persist(); toast(r.ok ? `Forecast on for ${S.prefs?.prayer?.city || 'your city'} (rough location only).` : `Forecast on, but not available now: ${r.why}.`); } else toast('Forecast off. Tap Hot or Very hot when it is.'); }, onChange: () => { try { renderToday(); } catch {} } });
 // Easy cardio closes every gym workout, by goal: fat loss 20 min, recomposition 15, muscle building 10 (QK,
 // 2026-12-02). Not for athlete, rehab or running plans, and not when the day already has cardio in it.
 function withCardio(items) {
@@ -5404,6 +5408,13 @@ function renderReady() {
 }
 $('#readyHrv') && ($('#readyHrv').onclick = () => morningHrv().then(() => renderReady()));
 $('#readyChange').onclick = () => { $('#readyCard').classList.remove('answered'); $('#readyChange').hidden = true; };
+
+/* ---------- Weather for an outdoor session (js/weather.js) ---------- */
+function wxToday(venue) {
+  const k = dayKey(Date.now()); venue ??= S.dayBrainPrefs?.outdoor?.[k];
+  return WX.sessionTemp({ fc: S.weather, dateKey: k, time: S.plan?.time, venue, now: Date.now() });
+}
+if (S.prefs?.weather) WX.refresh(S, (u, o) => fetch(u, o), Date.now(), prayerOpts()).then(r => { if (r.ok && r.why !== 'fresh') { persist(); try { renderToday(); } catch {} } }).catch(() => {});
 
 /* ---------- The one next step on Today ---------- */
 // Home's Today card: one sentence, one button (js/todaycard.js). The Start button keeps its own handler from
