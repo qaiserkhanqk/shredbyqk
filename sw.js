@@ -186,6 +186,7 @@ const SHELL = [
   'js/bloodsplan-ui.js',
   'js/connections.js',
   'js/connections-ui.js',
+  'js/trainask-ui.js',
   'js/bloods-signup.js',
   'js/pdftext.js',
   'js/coach-bloodplan.js',
