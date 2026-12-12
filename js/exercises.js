@@ -1242,7 +1242,9 @@ export class RepEngine {
         // disagreement is shown as "not sure".
         const rows = this.repRows || [], ruleFlag = faults.length > 0 || this.repAlways.size > 0;
         const model = this.modelOn && !unsure ? judgeRep(ex.libId, this.view, rows, ruleFlag) : null;
-        if (model?.demote) { checks = [...checks, ...faults]; faults = []; }
+        // A priority-1 (safety) fault is never softened by the model: it stays a counted fault with its cue
+        // (ChatGPT review 04E, 2026-12-12). Only lower-priority faults become replay notes.
+        if (model?.demote) { checks = [...checks, ...faults.filter(f => f.priority !== 1)]; faults = faults.filter(f => f.priority === 1); }
         if (model?.flagged && !faults.length) faults.push(MODEL_FLAG);
         const modelUnsure = !!model?.unsure;
         // Both verdicts logged with the set, so the model can be checked on real phone clips later.

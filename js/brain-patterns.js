@@ -5,6 +5,7 @@
 // Shown only once there are 6 weeks of logs (or 2 full cycles), and only when a link passes BOTH a minimum count and a
 // consistency threshold. Wording: "usually / often for you", never "will"; never a hormone, never a diagnosis.
 // Also here: the forward-looking "heads up" card, and the low-mood support wording. Pure; tests/daybrain.test.mjs.
+import { measured } from './readyone.js';
 import { dayKey } from './load.js';
 import { addDays } from './health.js';
 
@@ -34,7 +35,7 @@ export function dayTable(S, now = Date.now(), days = 180) {
     for (const [k, f] of [['irritable', 'irritability'], ['cramps', 'cramps'], ['cravings', 'cravings']]) if (Number.isFinite(x[f])) r[k] = x[f] >= 2;
     if (x.breakouts != null) r.breakouts = !!x.breakouts;
   }
-  for (const c of S.readiness || []) {
+  for (const c of measured(S.readiness)) { // one-tap estimates are not learned from (review 02C)
     const k = dayKey(c.at); if (k < from) continue; const r = row(k);
     if (Number.isFinite(c.soreness)) r.sore = c.soreness >= 5;
     if (Number.isFinite(c.fatigue) && r.lowEnergy == null) r.lowEnergy = c.fatigue >= 5;

@@ -35,7 +35,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     const card = await text('#brainHome');
     check('Home shows "Today\'s plan was adjusted"', await vis('#bxPlan') && /Today's plan was adjusted/.test(card), card);
     check('the reason uses what they said', /you said you feel ill/i.test(card), card);
-    check('each change has Undo', (await p.$$('#bxPlan [data-bx^="undo:"]')).length >= 1);
+    check('illness (safety) changes have no Undo (review 02B, 2026-12-12)', (await p.$$('#bxPlan [data-bx^="undo:"]')).length === 0);
     check('at most 3 brain cards', (await p.$$('#brainHome .bx-card:not([data-bxcard="report"])')).length <= 3);
     check('no cause or diagnosis words on Home', !/caus|cure|treat|diagnos|\bwill\b/i.test(card), card);
     const st = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).dayBrain);
@@ -52,8 +52,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     check('"What the brain uses" opens with switches', await vis('#bxPrefs') && (await p.$$('#bxPrefs [data-bxsrc]')).length >= 6);
     check('"Anything we should know?" list', /Beta-blockers/.test(await text('#bxPrefs')));
     await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; });
-    await p.click('#bxPlan [data-bx="undo:intensity"]'); await p.waitForTimeout(600);
-    check('Undo marks the change', /undone/.test(await text('#bxPlan')));
+    check('the plan card does not offer to undo a safety rest', !/undone/.test(await text('#bxPlan')));
     // Monthly report.
     check('report card on Home', await vis('#bxReportBtn'));
     await p.click('#bxReportBtn'); await p.waitForTimeout(800);

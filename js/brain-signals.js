@@ -11,6 +11,7 @@
 // Pure apart from reading the adapters; tests/daybrain.test.mjs. Rules: js/brain-rules.js. Decision: js/brain-today.js.
 import { loadSpike, dayKey } from './load.js';
 import { addDays } from './health.js';
+import { isEstimate, measured } from './readyone.js';
 import { targets, maintenance } from './nutrition.js';
 import { e1rm } from './bests.js';
 import { RULES } from './bloods-rules.js';
@@ -130,12 +131,14 @@ function recovery(S, today, out, opts) {
     out.wristTemp = sig;
   }
   // Morning check-in (Hooper 1–7, 7 = very bad): soreness, fatigue and stress against their own last 28 check-ins.
-  const checks = (S.readiness || []).filter(r => r.at > Date.parse(from)), todayC = checks.find(r => dayKey(r.at) === today);
+  // A one-tap Great/OK/Rough still shapes today's plan, but its four numbers are estimates: they never join the 28-day
+  // baseline, and the signal says what the person actually tapped (review 02C, 2026-12-12).
+  const checks = (S.readiness || []).filter(r => r.at > Date.parse(from)), todayC = checks.find(r => dayKey(r.at) === today), est = isEstimate(todayC);
   const words = { soreness: 'muscle soreness', fatigue: 'tiredness', stress: 'stress', sleepQ: 'sleep quality' };
   if (todayC) for (const k of Object.keys(words)) {
     if (!Number.isFinite(todayC[k])) continue;
-    const base = baselineOf(checks.filter(r => r !== todayC).map(r => r[k]), MIN_BASE.checkin);
-    out[k] = withBase({ key: k, area: k === 'stress' ? 'mind' : 'recovery', label: `${words[k][0].toUpperCase()}${words[k].slice(1)} (1 good to 7 bad)`, value: todayC[k], unit: '/7', at: today, source: 'your check-in', say: `${words[k]} ${todayC[k]} out of 7` }, base);
+    const base = baselineOf(measured(checks.filter(r => r !== todayC)).map(r => r[k]), MIN_BASE.checkin);
+    out[k] = withBase({ key: k, area: k === 'stress' ? 'mind' : 'recovery', label: `${words[k][0].toUpperCase()}${words[k].slice(1)} (1 good to 7 bad)`, value: todayC[k], unit: '/7', at: today, source: est ? 'your one-tap answer' : 'your check-in', say: est ? `you said you feel ${String(todayC.feel).toLowerCase()} today` : `${words[k]} ${todayC[k]} out of 7`, ...(est ? { estimated: true } : {}) }, est ? null : base);
   }
 }
 

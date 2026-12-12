@@ -59,7 +59,7 @@ const habitBtns = c => (c.habit ? `<div class="btn-row"><button type="button" cl
 function cardHTML(c, d) {
   if (c.kind === 'support') return `<div class="card stack bx-card" data-bxcard="support"><span class="eyebrow">Checking in</span><p style="margin:0">${esc(c.text)}</p><p class="muted small" style="margin:0">${esc(crisisLine('en'))}</p><div class="btn-row"><button type="button" class="ghost" data-mood="help">Find a helpline</button><button type="button" class="cta" data-mood="qk">Message QK</button></div></div>`;
   if (c.kind === 'plan') {
-    const items = d.changes.map(x => `<li class="${x.undone ? 'muted' : ''}"><b>${esc(x.text)}</b>${x.why ? `<br><span class="muted small">${esc(x.why)}</span>` : ''}${x.undone ? ' <span class="muted small">(undone)</span>' : x.rule === 'coach.override' ? '' : ` <button type="button" class="linkish small" data-bx="undo:${x.setting}">Undo</button>`}</li>`), rows = items.join('');
+    const items = d.changes.map(x => `<li class="${x.undone ? 'muted' : ''}"><b>${esc(x.text)}</b>${x.why ? `<br><span class="muted small">${esc(x.why)}</span>` : ''}${x.undone ? ' <span class="muted small">(undone)</span>' : x.rule === 'coach.override' || x.tier <= 1 ? '' : ` <button type="button" class="linkish small" data-bx="undo:${x.setting}">Undo</button>`}</li>`), rows = items.join('');
     return `<div class="card stack bx-card" id="bxPlan" data-bxcard="plan"><span class="eyebrow">Today</span><b>${d.locked && !d.changes.length ? 'Your coach set today\'s plan' : 'Today\'s plan was adjusted'}</b>${items.length > 3 ? `<ul class="bx-list">${items.slice(0, 3).join('')}</ul><details class="more-list"><summary>Show all ${items.length}</summary><ul class="bx-list">${items.slice(3).join('')}</ul></details>` : rows ? `<ul class="bx-list">${rows}</ul>` : ''}${c.note ? `<p class="small" style="margin:0" data-bxcoachnote>${esc(c.note)}</p>` : ''}${d.doctor ? `<p class="muted small" style="margin:0">${esc(d.doctor)}</p>` : ''}<div class="btn-row"><button type="button" class="ghost" data-bx="explain" id="bxWhy">Why?</button></div></div>`;
   }
   const eyebrow = { forecast: 'Heads up', doctor: 'Worth a check', mind: 'Mind', habit: 'Small habit', pattern: 'Pattern noticed', skin: 'Skin', test: 'Next test', tip: 'Tip' }[c.kind] || 'Tip';
@@ -124,7 +124,8 @@ let report = null;
 export async function openReport() {
   const s = S(); if (!last) await refresh();
   const ctx = { weightGoal: !!last?.ctx?.weightGoal, minor: !!last?.ctx?.minor };
-  report = BR.buildReport(s, { bloods: inputs.bloods, cycle: inputs.cycle, ctx });
+  // "Cycle tracking" unticked in the brain's sources: no cycle card in the report either (ChatGPT review 02A).
+  report = BR.buildReport(s, { bloods: inputs.bloods, cycle: s.dayBrainPrefs?.off?.cycle ? null : inputs.cycle, ctx });
   BR.saveReport(s, report); host.persist();
   host.openSheet(reportHTML(report));
 }

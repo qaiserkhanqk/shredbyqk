@@ -8,6 +8,7 @@
 // Reads the app's existing stores (sessions, loads, food, readiness, health, mood, calm, skin, hair, rehab, lab) and
 // js/lifelog.js monthSummary. Pure; tests/daybrain-report.test.mjs. Screen: js/brain-today-ui.js.
 import { monthSummary, monthKey } from './lifelog.js';
+import { measured } from './readyone.js';
 import { targets } from './nutrition.js';
 import { mindSessions } from './brain-signals.js';
 import { isDue as bioScanDue } from './bioscan.js';
@@ -101,7 +102,7 @@ function recovery(S, mk) {
   return { sleepH: hrs.length >= 5 ? r1(avg(hrs)) : null, wakeSpread: wake.length >= 7 ? Math.round(sd(wake)) : null, hrv: hrv.length >= 5 ? Math.round(avg(hrv)) : null, adjusted: adjusted || null };
 }
 function mind(S, mk) {
-  const m = (S.moodLog || []).filter(e => e.day?.startsWith(mk) && e.mood), st = (S.readiness || []).filter(r => monthKey(r.at) === mk && r.stress > 0).map(r => r.stress);
+  const m = (S.moodLog || []).filter(e => e.day?.startsWith(mk) && e.mood), st = measured(S.readiness).filter(r => monthKey(r.at) === mk && r.stress > 0).map(r => r.stress);
   const [y, mo] = mk.split('-').map(Number), a = new Date(y, mo - 1, 1).getTime() - 1, b = new Date(y, mo, 1).getTime() - 1, sess = mindSessions(S, a, b);
   if (m.length < 3 && !sess && st.length < 3) return null;
   return { mood: m.length >= 3 ? r1(avg(m.map(e => e.mood))) : null, stress: st.length >= 3 ? r1(avg(st)) : null, sessions: sess || null };
@@ -114,10 +115,12 @@ function habits(S, mk) {
 }
 function cycleCard(S, mk, cyc) {
   if (!cyc || cyc.status !== 'natural') return null;
-  const st = [...(cyc.starts || [])].sort(), inM = st.filter(s => s.startsWith(mk));
+  // Only what was known by the end of this month: a cycle that ends in a later month is not this month's length
+  // (ChatGPT review 02A, 2026-12-12).
+  const st = [...(cyc.starts || [])].filter(s => s.slice(0, 7) <= mk).sort(), inM = st.filter(s => s.startsWith(mk));
   const lens = st.slice(1).map((s, i) => Math.round((Date.parse(s) - Date.parse(st[i])) / DAY)).filter(n => n >= 15 && n <= 60);
   const sym = {}; for (const e of S.moodLog || []) if (e.day?.startsWith(mk)) for (const k of ['cramps', 'irritability', 'cravings']) if ((e.x?.[k] ?? 0) >= 2) sym[k] = (sym[k] || 0) + 1;
-  const top = Object.entries(sym).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, n]) => `${k} (${n} days)`);
+  const top = Object.entries(sym).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, n]) => `${k} (${n} ${n === 1 ? 'day' : 'days'})`);
   if (!inM.length && !top.length && !lens.length) return null;
   return { length: lens.length ? lens[lens.length - 1] : null, ovulation: cyc.ovulation == null ? null : cyc.ovulation ? 'yes' : 'not seen', evidence: cyc.evidenceText || null, symptoms: top.join(', ') || null };
 }

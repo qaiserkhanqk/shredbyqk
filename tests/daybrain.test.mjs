@@ -124,16 +124,30 @@ function lowEA({ minor = false } = {}) {
   return S;
 }
 
-/* ---- Coach lock respected ---- */
+/* ---- Coach lock respected, but never over a safety rule (ChatGPT review 02B, 2026-12-12) ---- */
 {
   const S = extra(mood(base()), 'ill'); BT.state(S, NOW).coach = { at: '2026-12-10', locks: { [TODAY]: { lock: true } } };
   const d = decide(S);
-  ok('coach lock: no brain changes', d.changes.length === 0 && d.locked, d.changes);
-  ok('coach lock: rejections say coach-lock', d.rejected.every(r => r.reason === 'coach-lock'));
+  ok('coach lock: illness rest still applies', d.locked && setOf(d).intensity === 'rest' && setOf(d).session === 'rest-day', d.changes);
+  ok('coach lock: only non-safety changes are rejected as coach-lock', d.rejected.filter(r => r.reason === 'coach-lock').every(r => r.tier > 1));
+  ok('coach lock + illness: the plan is a hold (no loaded session)', BT.planAdjust(d)?.hold === true);
+  BT.state(S).coach.locks[TODAY] = { intensity: 'lighter' };
+  const o = decide(S);
+  ok('coach "lighter" on an illness day: the illness rest wins', setOf(o).intensity === 'rest' && setOf(o).session === 'rest-day' && BT.planAdjust(o)?.hold, o.changes);
+  BT.state(S).coach.locks[TODAY] = { intensity: 'harder' };
+  const h = decide(S);
+  ok('coach "harder" on an illness day: not raised, and the rest stays', setOf(h).intensity === 'rest' && /^Not raised/.test(h.coachNote || ''), h.changes);
+  BT.applyToday(S, h, NOW); ok('safety changes cannot be undone', BT.undo(S, TODAY, 'intensity') === false && !BT.state(S).days[TODAY].undone?.intensity);
+  ok('applyCoach takes a newer row only', BT.applyCoach(S, { at: '2026-12-11', locks: {} }) && !BT.applyCoach(S, { at: '2026-12-01', locks: { x: 1 } }));
+}
+{
+  // No safety rule: the lock keeps the plan as written and the coach's override replaces the brain's changes.
+  const S = mood(base()); BT.state(S, NOW).coach = { at: '2026-12-10', locks: { [TODAY]: { lock: true } } };
+  const d = decide(S);
+  ok('coach lock, no safety flag: no brain changes', d.changes.length === 0 && d.locked, d.changes);
   BT.state(S).coach.locks[TODAY] = { intensity: 'lighter' };
   const o = decide(S);
   ok('coach override replaces the decision', o.changes.length === 1 && o.changes[0].rule === 'coach.override' && setOf(o).intensity === 'lighter', o.changes);
-  ok('applyCoach takes a newer row only', BT.applyCoach(S, { at: '2026-12-11', locks: {} }) && !BT.applyCoach(S, { at: '2026-12-01', locks: { x: 1 } }));
 }
 
 /* ---- Low energy availability is a safety-level flag ---- */

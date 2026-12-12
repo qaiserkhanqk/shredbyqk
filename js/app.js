@@ -967,7 +967,7 @@ $('#listenBtn').onclick = () => say($('#nudge').textContent, { id: 'nudge_' + Da
 $('#checkinBtn').onclick = () => {
   S.checkins.push({ at: Date.now() }); persist(); renderToday();
   const st = store.streak(S);
-  say(`Logged. That's ${st} day${st > 1 ? 's' : ''} on plan. Keep showing up.`, { id: 'checkin', priority: 'high' });
+  say(`Logged. That's ${st} day${st > 1 ? 's' : ''} on plan. Keep showing up.`, { priority: 'high' }); // a live number: no fixed recording (review 04F)
   toast('Session logged');
 };
 
@@ -1455,7 +1455,7 @@ function formFrame(px, ctx, t) {
   live.lost = 0;
   // About 2 s without starting because the joints aren't clear: say so once, instead of staying silent.
   if (engine?.unclear && !live.saidUnclear) { live.saidUnclear = true; speak('I can\'t see you clearly yet. Step back or turn the way the set-up shows.', { id: 'unclear_start', priority: 'high' }); }
-  if (ex.view !== 'either' && view !== ex.view) { if (++live.wrong === 60) speak(ex.view === 'side' ? 'Turn side-on to the camera for this one.' : 'Face the camera for this one.', { id: 'wrong_view', priority: 'high' }); }
+  if (ex.view !== 'either' && view !== ex.view) { if (++live.wrong === 60) speak(ex.view === 'side' ? 'Turn side-on to the camera for this one.' : 'Face the camera for this one.', { id: ex.view === 'side' ? 'wrong_view' : 'wrong_view_front', priority: 'high' }); }
   else live.wrong = 0;
 
   // Map me first (QK, 2026-11-30): on the real camera nothing counts until the person has stood in full view for ~1.5 s.
@@ -1904,12 +1904,12 @@ $('#restBtn').onclick = () => {
   RA.startRest(restLeft, { exercise: LIB[exKey]?.name || 'Rest' }); // lock screen and Dynamic Island (iPhone)
   restTimer = setInterval(() => {
     restLeft = Math.max(0, restLeft - 1); drawRest();
-    if (restLeft === 10) say('Ten seconds. Get set up.', { id: 'rest10_' + Date.now(), priority: 'high' });
+    if (restLeft === 10) say('Ten seconds. Get set up.', { id: 'rest10', event: 'rest10_' + Date.now(), priority: 'high' });
     // Rest over: say so, then wait. The next set starts only when they tap (QK, 2026-12-02: looking at the graph, the
     // timer ended and it jumped to the next set; some people want 3 minutes).
     if (restLeft === 0) { stopRest(); restLeft = restTotal; drawRest(); $('#restBtn').textContent = 'Rest more';
       if (flow && !$('#summary').hidden && $('#flowNext')) { const eb = $('#flowNext .eyebrow'); if (eb) eb.textContent = 'Up next · rest is over, go when ready'; }
-      say('Rest over. Go when you\'re ready.', { id: 'rest0_' + Date.now(), priority: 'high' }); }
+      say('Rest over. Go when you\'re ready.', { id: 'rest0', event: 'rest0_' + Date.now(), priority: 'high' }); }
   }, 1000);
 };
 
@@ -2662,7 +2662,17 @@ let ovChange = false;
 const warmedToday = () => (S.classes || []).some(r => r.routine === 'drills' && new Date(r.at).toDateString() === new Date().toDateString());
 const askReadyHere = () => S.prefs?.checkin !== false && !!activeProgram();
 function startFlow() { openOverview(); }
+// One plan before any session starts or resumes (ChatGPT review 02B, 2026-12-12): wait for today's brain decision on a
+// cold start, then refuse to start loaded work on a safety hold. Deep links, reminders and voice all come through here.
+let planWaited = false;
+function holdGuard() {
+  let hold = false; try { hold = !!todayAdjust()?.hold; } catch { /* no brain yet */ }
+  if (hold) { toast('Rest today: your check-in or health data says no training. Rehab and mobility are still open.'); renderNext(); }
+  return hold;
+}
 function openOverview() {
+  if (!planWaited && !dayBrainUI.decision?.()) { planWaited = true; return Promise.resolve(dayBrainUI.refresh?.()).catch(() => null).then(() => openOverview()); }
+  if (holdGuard()) return;
   const ids = todayItems().map(x => x[0]); if (!ids.length) return runFlow();
   ovChange = false;
   // Coached mode (QK takes you through each set) still leads with the warm-up, so its switch stays here; the quick
@@ -2716,6 +2726,7 @@ function runFlow() {
   beginFlow(ids);
 }
 function beginFlow(ids) {
+  if (holdGuard()) return;
   flow = { items: ids }; voiceListen(true);
   if (quickMode()) { say(`Let's go. ${ids.length} exercises today. Your weights are filled in. Tick each set as you finish it.`, { id: 'flow_start', priority: 'high' }); return openWorkLog(ids); }
   say(`Let's go. ${flow.items.length} exercises today. I'll take you through every set.`, { id: 'flow_start', priority: 'high' });
@@ -4400,6 +4411,9 @@ function openSafety(c, opts = {}) {
       openAssessment(c2, { diagnosed: !!ans.dx, postOp: !!ans.op, screen: !!opts.screen, area: opts.area || c2.area, minorNote: opts.minorNote || null, flagAck: ack, key: answersKey(c, opts), origCond: c.id });
     };
     // A warning sign used to end the flow here (QK, 2026-12-10 #3): now the advice, then an explicit, logged choice to continue.
+    // Emergency-level signs (possible clot, cauda equina, aneurysm, neck artery) stop the flow again: a tickbox is not
+    // medical clearance, and the app does not build a programme on top of them (QK, 2026-12-12, ChatGPT review 02B).
+    if (level === 'emergency') return showStop(level, hit);
     if (level) return showFlagWarning(level, hit, go);
     go(null);
   };
@@ -4630,7 +4644,7 @@ function renderRehabDashboard() {
       // Safety prompts above keep their place; a paused programme or the first range test shows no Start here.
       if (p.paused || firstTest || !rng.list.length) return '';
       const n = rng.list.length, first = rng.list[0][0], doneToday = p.checkins.some(k => dayKey(k.at) === dayKey(Date.now())), { done, want } = rehabWeek(p);
-      return `<div class="card stack" id="rehabSession"><span class="eyebrow">Today's session</span><b>${n} exercise${n === 1 ? '' : 's'} · pain limit ${limitOf(p)}/10</b>
+      return `<div class="card stack" id="rehabSession"><span class="eyebrow">Today's session</span><b>${n} exercise${n === 1 ? '' : 's'} · stop if pain goes above ${limitOf(p)}/10</b>
         <span class="muted small" id="rsWeek">${Math.min(done, 7)} of ${want} this week${doneToday ? ' · today\'s check-in is saved' : ''}</span>
         ${doneToday ? '' : `<button class="cta" type="button" id="rsStart" data-train="${first}">Start with ${esc(LIB[first].name)}</button>`}
         <button class="linkbtn" type="button" id="rsList" style="align-self:flex-start;min-height:44px">See all ${n} exercises</button></div>`; })()}
@@ -5377,6 +5391,7 @@ function renderNext(level) {
     rehab: p ? { name: c.name, phase: p.phase, phases: c.phases.length, morningDue: !!morningDue } : null,
     workout: { name: todayName(), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()), count: todayItems().length },
     inProgress: wlOpen(),
+    hold: (() => { try { return todayAdjust()?.hold ? 'Your check-in or health data says rest today.' : null; } catch { return null; } })(),
   });
   // Today's programme session already done: it stays in the programme, open to check or change (QK, 2026-12-04).
   const pd = S.program && programDay();
@@ -5403,7 +5418,7 @@ function renderNext(level) {
   const go = {
     'rehab-morning': () => { tab('rehab'); openMorning(morningDue); },
     rehab: () => tab('rehab'), 'rehab-start': () => tab('rehab'),
-    calm: () => { tab('calm'); startCalmNow(); }, rest: () => { tab('calm'); startCalmNow(); },
+    calm: () => { tab('calm'); startCalmNow(); }, rest: () => { tab('calm'); startCalmNow(); }, hold: () => { tab('calm'); startCalmNow(); },
     done: () => tab('progress'), workout: () => openOverview(), restTrain: () => openOverview(), continue: () => resumeWorkout(), reviewDay: () => reviewToday(),
   };
   $('#nextBtn').onclick = go[step.kind];
@@ -5411,14 +5426,14 @@ function renderNext(level) {
   const hs = $('#hwStart');
   if (hs) {
     // Rest or recovery day (clean pass 2026-12-11): Home still has one filled action, the existing "Calm now".
-    const rest = step.kind === 'restTrain';
+    const rest = step.kind === 'restTrain' || step.kind === 'hold';
     hs.hidden = !['workout', 'continue'].includes(step.kind) && !rest;
     hs.dataset.on = hs.hidden ? '0' : '1'; // the Today card decides whether it actually shows (renderTodayCard)
-    hs.textContent = rest ? (step.secondary || 'Calm now') : step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
+    hs.textContent = rest ? (step.kind === 'hold' ? 'Calm now' : step.secondary || 'Calm now') : step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
     hs.onclick = rest ? () => { tab('calm'); startCalmNow(); } : () => { tab('train'); go[step.kind](); };
   }
   lastStep = step; try { renderTodayCard(); } catch (e) { console.warn('today card', e); }
-  $('#nextAlt').onclick = step.kind === 'continue' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
+  $('#nextAlt').onclick = step.kind === 'continue' || step.kind === 'hold' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
 }
 // Home's one line about food (UX sweep #25): the same "left" number as Nutrition's calories card.
 function renderHomeFood() {
@@ -5503,7 +5518,9 @@ $('#morningCheck').onclick = () => {
     <button class="cta" type="button" id="rdSave">Save</button>`);
   bindSliders(['rdS', 'rdF', 'rdT', 'rdM']);
   $('#rdSave').onclick = () => {
-    const entry = { at: Date.now(), sleepH: parseFloat($('#rdH').value) || null, sleepQ: +$('#rdS').value, fatigue: +$('#rdF').value, stress: +$('#rdT').value, soreness: +$('#rdM').value };
+    // A detailed answer supersedes today's one-tap estimate; the one-tap word is kept on it (review 02C).
+    const prevFeel = S.readiness.find(x => dayKey(x.at) === dayKey(Date.now()))?.feel;
+    const entry = { at: Date.now(), sleepH: parseFloat($('#rdH').value) || null, sleepQ: +$('#rdS').value, fatigue: +$('#rdF').value, stress: +$('#rdT').value, soreness: +$('#rdM').value, detailed: true, ...(prevFeel ? { feel: prevFeel } : {}) };
     S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); if (S.checkin?.day === todayKey()) delete S.checkin; persist(); closeSheet(); renderReady();
     say(`${$('#readyTitle').textContent}.`, { id: 'ready_' + Date.now(), priority: 'high' });
   };
@@ -6448,7 +6465,7 @@ function qlRest(secs, then) {
   const end = () => { clearInterval(qlTimer); qlTimer = null; box.hidden = true; then(); };
   $('#qlRestSkip').onclick = end; $('#qlRestSkip').textContent = 'Skip';
   // At zero it waits for a tap rather than moving on by itself.
-  qlTimer = setInterval(() => { left--; if (left <= 0) { clearInterval(qlTimer); qlTimer = null; $('#qlRestT').textContent = 'Ready'; $('#qlRestSkip').textContent = 'Go'; say('Rest over. Go when you\'re ready.', { priority: 'high' }); return; } draw(); if (left === 10) say('Ten seconds.', { priority: 'low' }); }, 1000);
+  qlTimer = setInterval(() => { left--; if (left <= 0) { clearInterval(qlTimer); qlTimer = null; $('#qlRestT').textContent = 'Ready'; $('#qlRestSkip').textContent = 'Go'; say('Rest over. Go when you\'re ready.', { id: 'rest0', event: 'rest0_' + Date.now(), priority: 'high' }); return; } draw(); if (left === 10) say('Ten seconds. Get set up.', { id: 'rest10', event: 'rest10_' + Date.now(), priority: 'low' }); }, 1000);
 }
 
 /* ---------- Workout list: today's whole session on one screen (Hevy / Everfit style) ---------- */
@@ -6462,7 +6479,14 @@ function wlOpen() {
   const done = w.ids.reduce((a, k) => a + setsToday(k), 0); if (!done) return null;
   return { done, total: Math.max(done, w.ids.reduce((a, k) => a + plannedSets(k), 0)) };
 }
-function resumeWorkout() { if (!S.wl) return openOverview(); flow = { items: S.wl.ids }; voiceListen(true); openWorkLog(S.wl.ids); }
+// Resume follows today's current plan: exercises the plan has since dropped (a shorter time cap, a lighter day) leave the
+// list unless sets were already logged on them (ChatGPT review 02B, 2026-12-12).
+function resumeWorkout() {
+  if (!S.wl) return openOverview();
+  if (holdGuard()) return;
+  const now = new Set((dayItems() || []).map(x => x[0])), ids = S.wl.ids.filter(k => now.has(k) || workToday(k) > 0);
+  flow = { items: ids.length ? ids : S.wl.ids }; voiceListen(true); openWorkLog(flow.items);
+}
 function endWorkout() { if (!S.wl) return; wl = S.wl; flow ||= { items: S.wl.ids }; $('#wlFinish').onclick(); }
 const wlLoggable = k => {
   const it = LIB[k]; if (!it) return false;
@@ -6605,7 +6629,7 @@ function wlRest(secs, k) {
   RA.startRest(secs, { exercise: LIB[k]?.name || 'Rest', next: RA.nextSetText(wlNextSet(k), unit()) }); // lock screen and Dynamic Island (iPhone)
   $('#wlRestSkip').onclick = () => { clearInterval(wlTimer); box.hidden = true; restAlert(0); RA.endRest(); };
   $('#wlRestAdd').onclick = () => { left += 15; draw(); restAlert(left); RA.updateRest(left); };
-  wlTimer = setInterval(() => { left--; draw(); if (left === 10) say('Ten seconds.', { priority: 'low' }); if (left <= 0) { clearInterval(wlTimer); RA.endRest(); say('Rest over. Next set when you\'re ready.', { priority: 'high' }); setTimeout(() => { box.hidden = true; }, 8000); } }, 1000);
+  wlTimer = setInterval(() => { left--; draw(); if (left === 10) say('Ten seconds. Get set up.', { id: 'rest10', event: 'rest10_' + Date.now(), priority: 'low' }); if (left <= 0) { clearInterval(wlTimer); RA.endRest(); say('Rest over. Go when you\'re ready.', { id: 'rest0', event: 'rest0_' + Date.now(), priority: 'high' }); setTimeout(() => { box.hidden = true; }, 8000); } }, 1000);
 }
 // The voice says "Rest over" while the app is open; with the phone locked or another app in front, a local
 // notification does. secs 0 cancels it. Web and Android without the plugin: nothing happens.

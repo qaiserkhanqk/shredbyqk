@@ -15,7 +15,7 @@ eq(s.kind, 'none', 'everything recent: nothing to do'); eq(s.cta, null); eq(s.li
 
 // 1. Something already marked worth a look leads, bloods before the rest.
 s = nextStep(swap('skin', { look: true }), NOW);
-eq(s.kind, 'look'); eq(s.id, 'skin'); eq(s.line, 'Your skin has something worth a look.'); eq(s.cta, 'Open Skin'); eq(s.go, 'skin');
+eq(s.kind, 'look'); eq(s.id, 'skin'); eq(s.line, 'Skin: one of your readings is worth a look.'); eq(s.cta, 'Open Skin'); eq(s.go, 'skin');
 s = nextStep(swap('skin', { look: true }).map(t => (t.id === 'bloods' ? { ...t, look: true } : t)), NOW);
 eq(s.id, 'bloods', 'a blood result comes first');
 eq(nextStep(swap('hair', { look: true, value: null, at: null }).map(t => (t.id === 'heart' ? { ...t, value: null, at: null } : t)), NOW).id, 'hair', 'worth a look beats a check never done');

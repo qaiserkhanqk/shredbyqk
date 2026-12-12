@@ -27,10 +27,10 @@ export function todayBlock(ctx = {}) {
   }
   const button = ctx.asking ? null : { label: 'My period started today', act: 'logStartToday' };
   const base = { button, otherDay: other, otherLabel: 'It started on another day' };
-  if (ctx.paused || est.status === 'paused') return { ...base, line: `${day} Estimates are paused.`.trim(), sub: ctx.pausedLine || '', caveat: '' };
+  if (ctx.paused || est.status === 'paused') return { ...base, line: 'Estimates are paused.', sub: ctx.pausedLine || '', caveat: '' };
   if (!est.rangeStart) {
     const why = est.status === 'stale' ? 'Your last logged start is a while ago, so there is no estimate.'
-      : est.status === 'too_variable' ? 'Your cycles vary too much for a useful range.'
+      : est.status === 'too_variable' ? 'Your recent cycles vary a lot, so a range would not be useful yet.'
         : 'No estimate yet. Two logged starts are enough to begin.';
     return { ...base, line: `${day} ${why}`.trim(), sub: '', caveat: '' };
   }

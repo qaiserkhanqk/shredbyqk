@@ -78,7 +78,7 @@ function recordCard(gate, me) {
 }
 
 function reportCard(r) {
-  return `<div class="card stack pf-report"><span class="eyebrow">${esc(r.presetName)} · ${day(r.at)}</span><h3 class="display h3" style="margin:0">From your coach</h3>
+  return `<div class="card stack pf-report"><span class="eyebrow">${r.sample ? 'Sample · invented numbers · ' : ''}${esc(r.presetName)} · ${day(r.at)}</span><h3 class="display h3" style="margin:0">From your coach</h3>
     ${findingCardsHtml(r)}
     <p class="muted small" style="margin:0">Retest around ${day(r.retestAt)}. Coaching estimates, not a medical test.</p></div>`;
 }
@@ -127,7 +127,8 @@ function wire(st, gate) {
     try {
       const result = await getResult(preset, arm);
       if (result?.saved) { /* the server saved it for the coach; nothing comes back to this phone */ }
-      else if (mode === 'cloud') await st.r.addTest(me, { result, preset, arm, lib: LIB });
+      // A sample stays on this phone: invented numbers never go to the coach's server (review 04E).
+      else if (mode === 'cloud' && !result?.sample) await st.r.addTest(me, { result, preset, arm, lib: LIB });
       else { const { db } = P.addTest(P.loadDb(), { athleteId: me.id, by: P.LOCAL_ME, result, preset, arm, lib: LIB }); P.saveDb(db); }
       sent = true; busy = false; await renderPerfLab(); // the result itself is never shown here
     } catch (e) { busy = false; if (btn) btn.disabled = false; status(e.message || 'Sending failed. Try again.'); }
@@ -146,7 +147,7 @@ function wire(st, gate) {
       return pollJob(id, { onProgress: (s, f) => status(s === 'queued' ? 'Waiting for the server…' : `Working it out: ${Math.round(f * 100)}%`) });
     });
   };
-  wireDeep({ ctx, me, send, status });
+  wireDeep({ ctx: { ...ctx, rerender: () => renderPerfLab() }, me, send, status });
   const sample = $('#pfSample');
   if (sample) sample.onclick = () => send(async preset => P.sampleResult(preset, preset === 'squat' ? { kneeL: 88, kneeR: 102, hipAddL: 13, trunkLean: 48 } : {}));
 }

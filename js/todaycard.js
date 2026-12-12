@@ -9,6 +9,9 @@
 //   'start' (Home's Start button does it) | 'rehab' | 'feel' | 'weigh' | 'food' | 'calm' | 'week'
 export function pick(ctx = {}) {
   const s = ctx.step || {}, kind = String(s.kind || ''), hour = ctx.hour ?? 12;
+  // A safety hold (illness, urgent bloods; js/today.js) beats everything, a half-finished workout included: rest or
+  // calm only, never Start or Continue (ChatGPT review 02B, 2026-12-12).
+  if (kind === 'hold') return { eyebrow: 'Recovery day', line: 'Rest today. A walk or gentle mobility is plenty.', cta: 'Calm now', act: 'calm' };
   if (kind === 'continue') return { eyebrow: 'Today', line: 'You have a workout in progress.', cta: 'Continue workout', act: 'start' };
   if (kind.startsWith('rehab')) return { eyebrow: 'Today', line: `${s.title || 'Your rehab plan'}. Rehab comes first.`, cta: 'Open rehab', act: 'rehab' };
   if (kind === 'workout') {
@@ -17,7 +20,7 @@ export function pick(ctx = {}) {
     // check-in day's weigh-in, winding down at night. Training keeps its own line on Home either way.
     if (optional) {
       if (hour < 12 && hour >= 4 && !ctx.feelAnswered) return { eyebrow: 'This morning', line: 'How do you feel today? One tap shapes today\'s plan.', cta: 'Answer', act: 'feel' };
-      if (hour >= 21 || hour < 4) return { eyebrow: 'Tonight', line: 'Time to wind down. Three minutes of slow breathing helps.', cta: 'Calm now', act: 'calm' };
+      if (hour >= 21 || hour < 4) return { eyebrow: 'Tonight', line: 'Time to wind down. Slow breathing is here if you want it.', cta: 'Calm now', act: 'calm' };
       if (ctx.weighDue) return { eyebrow: 'Check-in day', line: 'A quick weigh-in keeps your food plan on track.', cta: 'Weigh in', act: 'weigh' };
     }
     return { eyebrow: s.eyebrow || 'Today', line: `${ctx.name || s.title || 'Your session'}${ctx.minutes ? `, about ${ctx.minutes} min` : ''}.`, cta: optional ? 'Start optional workout' : 'Start today\'s workout', act: 'start' };
@@ -25,7 +28,7 @@ export function pick(ctx = {}) {
   if (kind === 'restTrain' || kind === 'rest') return { eyebrow: 'Rest day', line: 'Rest is part of the plan. A short walk or calm session is plenty.', cta: 'Calm now', act: 'start' };
   // No session to start: follow the clock.
   if (hour < 12 && hour >= 4 && !ctx.feelAnswered) return { eyebrow: 'This morning', line: 'How do you feel today? One tap shapes today\'s plan.', cta: 'Answer', act: 'feel' };
-  if (hour >= 21 || hour < 4) return { eyebrow: 'Tonight', line: 'Time to wind down. Three minutes of slow breathing helps.', cta: 'Calm now', act: 'calm' };
+  if (hour >= 21 || hour < 4) return { eyebrow: 'Tonight', line: 'Time to wind down. Slow breathing is here if you want it.', cta: 'Calm now', act: 'calm' };
   if (ctx.weighDue) return { eyebrow: 'Check-in day', line: 'A quick weigh-in keeps your food plan on track.', cta: 'Weigh in', act: 'weigh' };
   if (!ctx.mealsToday) return { eyebrow: 'Today', line: 'Nothing logged yet today. Add what you\'ve eaten.', cta: 'Log a meal', act: 'food' };
   if (kind === 'reviewDay' || kind === 'done') return { eyebrow: 'Done today', line: 'Today\'s session is done. Nice work.', cta: 'See my week', act: 'week' };

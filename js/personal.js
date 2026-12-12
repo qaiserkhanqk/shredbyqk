@@ -39,6 +39,8 @@ export function readiness(a = {}, { restHr, baseHr } = {}) {
 }
 /** Today's items with the readiness adjustment: accessories lose sets (never below 2), main lifts keep theirs. */
 export function readyItems(items, r, lib) {
+  // A safety hold (illness, urgent bloods): rest means rest. Only rehab and mobility work stays (review 02B).
+  if (r?.hold) return items.filter(it => { const L = lib?.[it[0]] || {}; return isRehab(it) || L.rehab || (L.category || L.type || L.kind) === 'stretch' || /stretch|mobility|breathing/i.test(L.name || ''); });
   if (!r?.setDelta) return items;
   // Fewer sets: extras only, never below 2. More sets: extras only, at most one more.
   return items.map((it, i) => (isMain(lib, items, i) || isRehab(it) || (r.setDelta < 0 && it[1] <= 2) ? it : [it[0], Math.max(2, it[1] + Math.max(-1, Math.min(1, r.setDelta))), ...it.slice(2)]));
@@ -289,7 +291,7 @@ export function combine(...adj) {
   const a = adj.filter(Boolean); if (!a.length) return null;
   // Any reason to go lighter wins over a reason to add a set.
   const ds = a.map(x => x.setDelta ?? 0), setDelta = ds.some(d => d < 0) ? Math.min(...ds) : Math.max(...ds);
-  return { level: a.find(x => x.level)?.level || 'normal', load: Math.min(...a.map(x => x.load ?? 1)), setDelta, note: a.map(x => x.note).filter(Boolean).join(' ') };
+  return { level: a.find(x => x.level)?.level || 'normal', load: Math.min(...a.map(x => x.load ?? 1)), setDelta, ...(a.some(x => x.hold) ? { hold: true } : {}), note: a.map(x => x.note).filter(Boolean).join(' ') };
 }
 
 // ---------- 10. Home weights have a ceiling ----------

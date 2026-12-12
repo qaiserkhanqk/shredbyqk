@@ -18,7 +18,7 @@ export function nextStep(tiles = [], now = Date.now(), recheck = RECHECK) {
   if (!live.length) return null;
   const name = t => String(t.title || '').toLowerCase();
   const look = live.filter(t => t.look).sort((a, b) => (b.id === 'bloods') - (a.id === 'bloods'))[0];
-  if (look) return { kind: 'look', id: look.id, go: look.go, line: `Your ${name(look)} has something worth a look.`, cta: `Open ${look.title}` };
+  if (look) return { kind: 'look', id: look.id, go: look.go, line: `${look.title}: one of your readings is worth a look.`, cta: `Open ${look.title}` };
   const never = live.find(t => t.value == null && !t.at);
   if (never) return { kind: 'start', id: never.id, go: never.go, line: `You haven't done your ${name(never)} check yet.`, cta: `Start ${never.title}` };
   const due = live.map(t => ({ t, age: Math.floor((now - (t.at || 0)) / DAY) })).filter(x => x.t.at && x.age >= (recheck[x.t.id] ?? 30)).sort((a, b) => b.age / (recheck[b.t.id] ?? 30) - a.age / (recheck[a.t.id] ?? 30))[0];

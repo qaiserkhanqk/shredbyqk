@@ -314,7 +314,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await answerAll(0); await p.click('#safetyGo');
   const alertText = await p.textContent('#rsheetBody');
   check('rehab: cauda equina red flag → emergency advice with the local number', /Get emergency help now/.test(alertText) && /998|999|911/.test(alertText));
-  check('rehab: a warning sign can be acknowledged to continue (QK, 2026-12-10 #3), with a tick for an emergency', await p.isVisible('#flagContinue') && await p.isDisabled('#flagContinue'));
+  check('rehab: an emergency sign stops the flow, with no way to continue (QK, 2026-12-12)', !(await p.$('#flagContinue')));
   await p.click('#stopOk');
 
   // 7. Readiness, load and Studio

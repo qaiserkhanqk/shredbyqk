@@ -3,8 +3,8 @@
 // as a normal club test: the coach sees the full report (with each angle's uncertainty), the app drafts findings and a
 // programme (js/perflab-rules.js), and the athlete sees nothing until the coach taps Approve & send.
 //
-// OFF by default, three ways:
-//  1. DEEP_CONFIG.feature is false and endpoint is empty until QK switches it on (server/deep/README.md);
+// Gated three ways (switched on by QK, with the live endpoint in js/deep-config.js):
+//  1. DEEP_CONFIG.feature and endpoint (server/deep/README.md);
 //  2. consent: the Performance Lab's own gate (adult consent, or a parent's for under-18s: js/perflab.js uploadGate)
 //     plus this feature's own consent line, stored with its version;
 //  3. test mode: an access key (Settings → Deep analysis key) is needed; strangers can't use the server.
@@ -70,15 +70,18 @@ export async function startJob(req, { config = DEEP_CONFIG, key = accessKey(unde
 /** Ask until done or failed. Resolves to the result; throws with a message to show. */
 export async function waitJob(id, { config = DEEP_CONFIG, key = accessKey(undefined, config), fetchFn = globalThis.fetch, sleep = ms => new Promise(r => setTimeout(r, ms)), now = () => Date.now(), onProgress } = {}) {
   const start = now(), url = `${config.endpoint.replace(/\/$/, '')}/jobs/${encodeURIComponent(id)}`;
+  // Whatever happens, ask the server to delete the job and its result (review 04E): done, failed, timed out or unreachable.
+  const drop = async () => { try { await fetchFn(url, { method: 'DELETE', headers: head(key) }); } catch {} };
+  const fail = async msg => { await drop(); throw new Error(msg); };
   let misses = 0;
   for (;;) {
-    if (now() - start > config.timeoutMs) throw new Error('The server took too long. Try again later.');
+    if (now() - start > config.timeoutMs) return fail('The server took too long. Try again later.');
     let j = null;
     try { const r = await fetchFn(url, { headers: head(key) }); if (r.status === 404) throw new Error('The job was lost. Send the videos again.'); if (r.ok) j = await r.json(); else misses++; }
     catch (e) { if (/lost/.test(e.message)) throw e; misses++; }
-    if (misses > 12) throw new Error('Can’t reach the analysis server. Check your connection.');
-    if (j?.status === 'done') { try { await fetchFn(url, { method: 'DELETE', headers: head(key) }); } catch {} return j.result; }
-    if (j?.status === 'failed') throw new Error(j.error || 'The analysis failed.');
+    if (misses > 12) return fail('Can’t reach the analysis server. Check your connection.');
+    if (j?.status === 'done') { await drop(); return j.result; }
+    if (j?.status === 'failed') return fail(j.error || 'The analysis failed.');
     if (j) { misses = 0; onProgress?.(j.step || j.status, j.progress || 0); }
     await sleep(config.pollMs);
   }

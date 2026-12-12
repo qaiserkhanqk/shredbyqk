@@ -219,7 +219,9 @@ export async function pushAll(cloud, S, mark = {}) {
   // Corrective exercises the app added from noticed movement patterns (js/weaklinks.js), for the coach to see and edit.
   try { await cloud.updateMe({ correctives: correctivesForSync(S.weakLinks) }); } catch (e) { console.warn('correctives sync skipped:', e.message); }
   try { await cloud.updateMe({ blood_plan: bloodPlanForSync(S) }); } catch (e) { console.warn('blood plan sync skipped:', e.message); }
-  try { await cloud.updateMe({ cycle_flag: S.cycleFlag?.irregular ? { irregular: true, at: S.cycleFlag.at } : null }); } catch (e) { console.warn('cycle flag sync skipped:', e.message); }
+  // Cycle information never goes to a coach (privacy.html; ChatGPT review 02A, 2026-12-12). Always null, which also
+  // clears any irregular-periods flag an older version sent.
+  try { await cloud.updateMe({ cycle_flag: null }); } catch (e) { console.warn('cycle flag sync skipped:', e.message); }
   try { await cloud.updateMe({ brain: brainForSync(S) }); } catch (e) { console.warn('day brain sync skipped:', e.message); }
   // Rehab: only a programme the patient agreed to share (js/rehab-share.js), and deletes for ones they stopped sharing.
   // Own try, so a server without the rehab_records table still syncs everything else.

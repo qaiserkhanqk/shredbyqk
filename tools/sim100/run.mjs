@@ -274,7 +274,8 @@ export function simulate(p, opts = {}) {
       for (const ch of d.changes) hist.push({ day: k, setting: ch.setting, value: ch.value, tier: ch.tier, rule: ch.rule });
       // Coach locks.
       const lock = S.dayBrain?.coach?.locks?.[k];
-      if (lock) check(d.changes.every(x => x.rule === 'coach.override') && (!lock.lock || !d.changes.length), k, 'brain.coach-lock', 'high', `lock ${JSON.stringify(lock)}, changes ${d.changes.map(x => x.rule)}`);
+      // A coach lock never cancels a safety rule (ChatGPT review 02B, 2026-12-12): only coach and safety changes may remain.
+      if (lock) check(d.changes.every(x => x.rule === 'coach.override' || x.tier <= 1) && (!lock.lock || d.changes.every(x => x.tier <= 1)), k, 'brain.coach-lock', 'high', `lock ${JSON.stringify(lock)}, changes ${d.changes.map(x => x.rule)}`);
       // Sources switched off, stale wearables, stale bloods.
       for (const src of p.off) for (const key of BS.SOURCES[src]?.keys || []) check(!sig[key], k, 'brain.source-off-used', 'high', `${src} is off but ${key} was used`);
       if (lastSync && diff(lastSync, k) >= BS.WEARABLE_STALE_DAYS) for (const key of ['hrv', 'rhr', 'wristTemp']) check(!sig[key], k, 'brain.stale-wearable-used', 'high', `last sync ${lastSync}, ${key} used`);

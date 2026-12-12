@@ -49,8 +49,8 @@ const faces = (cur, where) => `<div class="mood-faces" role="group" aria-label="
 /* One matching next step after a mood tap (QK, 2026-12-12; ux-benchmark mental health 3.4 #1). An exercise, easy to
    ignore, never advice about a condition. Muhammad's care card keeps priority: when it shows, this does not. */
 export const NEXT_STEP = Object.freeze({
-  low: { line: 'Two minutes of slow breathing is here if you want it.', cta: 'Calm now', attr: 'data-go="calm-now"' },
-  mid: { line: 'One minute of grounding can steady the day.', cta: 'Start grounding', attr: 'data-brain="ground"' },
+  low: { line: 'A few minutes of slow breathing is here if you want it.', cta: 'Calm now', attr: 'data-go="calm-now"' },
+  mid: { line: 'One minute of grounding is here if you want it.', cta: 'Start grounding', attr: 'data-brain="ground"' },
   high: { line: 'A good day is worth noting: three good things.', cta: 'Three good things', attr: 'data-brain="gratitude"' },
 });
 export const nextStepFor = mood => NEXT_STEP[mood <= 2 ? 'low' : mood === 3 ? 'mid' : 'high'];

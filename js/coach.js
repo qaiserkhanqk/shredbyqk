@@ -112,31 +112,37 @@ function showCaption(text) {
 /**
  * Speak a line as the coach.
  * opts.id       cue id (enables recorded clips + per-cue cooldown)
+ * opts.event    optional cooldown key for a one-off event (e.g. one rest period), so the recording id stays fixed
+ *               (ChatGPT review 04F, 2026-12-12: timer ids used to carry Date.now(), so recordings never matched)
  * opts.priority 'now' (live correction: interrupts the current line and speaks at once)
  *              | 'high' (corrections, queued if busy) | 'low' (counts/praise, dropped if busy)
  */
 export function say(text, opts = {}) {
   if (muted) { showCaption(text); return; }
+  if (opts.event) { const { event, ...rest } = opts; return sayKeyed(text, rest, event); }
+  return sayKeyed(text, opts, opts.id);
+}
+function sayKeyed(text, opts, key) {
   const now = Date.now();
   if (opts.priority === 'now') {
     // Same fault again within 1.5 s is the same moment, not a new mistake.
-    if (opts.id && lastSaid[opts.id] && now - lastSaid[opts.id] < 1500) return;
+    if (key && lastSaid[key] && now - lastSaid[opts.id] < 1500) return;
     stopSpeaking(); queued = null;
-    if (opts.id) lastSaid[opts.id] = now;
+    if (key) lastSaid[key] = now;
     lastAny = now;
     play(text, opts.id);
     return;
   }
-  if (opts.id && lastSaid[opts.id] && now - lastSaid[opts.id] < CONFIG.sameCueCooldownMs) return;
+  if (key && lastSaid[key] && now - lastSaid[opts.id] < CONFIG.sameCueCooldownMs) return;
   if (opts.priority === 'high' && !speaking && now - lastAny < CONFIG.anyCueGapMs) {
-    setTimeout(() => say(text, opts), CONFIG.anyCueGapMs - (now - lastAny));
+    setTimeout(() => sayKeyed(text, opts, key), CONFIG.anyCueGapMs - (now - lastAny));
     return;
   }
   if (speaking) {
     if (opts.priority === 'high') queued = { text, opts };
     return;
   }
-  if (opts.id) lastSaid[opts.id] = now;
+  if (key) lastSaid[key] = now;
   if (opts.priority === 'high') lastAny = now;
   play(text, opts.id);
 }

@@ -1,6 +1,6 @@
 """Shred "Deep analysis": lab-style joint-angle estimates from one or two phone videos.
 
-Path A (two calibrated videos, OpenCap-style): HRNet 2D keypoints -> camera calibration -> triangulation ->
+Path A (two calibrated videos, OpenCap-style): Sapiens2 2D keypoints (HRNet only for offline comparison, never live) -> camera calibration -> triangulation ->
 OpenCap marker augmenter (43 markers) -> OpenSim scaling + inverse kinematics.
 Path B (one video): SAM 3D Body + MHR -> OpenSim (the existing server/body3d pipeline).
 When both run, angles are combined per joint, weighted by reliability and the camera's view of each plane.

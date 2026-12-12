@@ -29,4 +29,7 @@ eq(pick().act, 'food', 'no context at all still returns a card');
 // Wording: nothing that scolds, promises or sounds clinical.
 const all = [['continue'], ['rehab'], ['workout'], ['restTrain'], ['done'], ['calm']].flatMap(([k]) => [8, 14, 22].flatMap(h => [true, false].map(f => pick({ step: { kind: k, title: 'T' }, hour: h, feelAnswered: f, weighDue: f, mealsToday: f ? 0 : 1 }))));
 for (const c of all) { assert.ok(c.line && c.cta && c.eyebrow && c.act, 'every card is complete'); assert.ok(c.line.split(/\s+/).length <= 14, `one short sentence: "${c.line}"`); assert.ok(!/accurate|validated|diagnos|cure|treat|must|should|fail|missed|behind/i.test(c.line + c.cta), `wording: "${c.line}"`); n++; }
+// A safety hold: rest or calm only, never Start or Continue, whatever the hour and even with a workout in progress.
+for (const h of [3, 8, 14, 22]) { const c = pick({ step: { kind: 'hold', title: 'Rest today' }, hour: h, feelAnswered: false, weighDue: true, mealsToday: 0 });
+  assert.equal(c.act, 'calm'); assert.equal(c.cta, 'Calm now'); assert.ok(!/start|continue|workout/i.test(c.line + c.cta), 'no way into training on a hold day'); n++; }
 console.log(`todaycard: all pass (${n})`);

@@ -22,12 +22,12 @@ eq(b.line, 'Day 33. Later than your recent cycles.'); eq(b.sub, 'The range was 2
 eq(todayBlock({ est: { status: 'none', cycleDay: null }, human }).line, 'No estimate yet. Two logged starts are enough to begin.', 'first days: says what is needed');
 eq(todayBlock({ est: { status: 'none', cycleDay: 5 }, human }).line, 'Day 5. No estimate yet. Two logged starts are enough to begin.');
 eq(todayBlock({ est: { status: 'stale', cycleDay: 90 }, human }).line, 'Day 90. Your last logged start is a while ago, so there is no estimate.');
-eq(todayBlock({ est: { status: 'too_variable', cycleDay: 9 }, human }).line, 'Day 9. Your cycles vary too much for a useful range.');
+eq(todayBlock({ est: { status: 'too_variable', cycleDay: 9 }, human }).line, 'Day 9. Your recent cycles vary a lot, so a range would not be useful yet.');
 eq(todayBlock({ est: { status: 'none' }, human }).caveat, '', 'no caveat when there is no estimate to qualify');
 
 // Paused (for example on hormonal contraception): no range is shown, logging still works.
 b = todayBlock({ est, human, paused: true, pausedLine: 'Paused while you use the pill.' });
-eq(b.line, 'Day 14. Estimates are paused.'); eq(b.sub, 'Paused while you use the pill.'); ok(b.button && !/expected/.test(b.line), 'no range while paused');
+eq(b.line, 'Estimates are paused.'); eq(b.sub, 'Paused while you use the pill.'); ok(b.button && !/expected/.test(b.line), 'no range while paused');
 eq(todayBlock({ est: { status: 'paused', cycleDay: null }, human }).line, 'Estimates are paused.');
 
 // Pregnancy mode: the block steps back completely.
