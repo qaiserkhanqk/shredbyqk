@@ -107,6 +107,13 @@ export function confirmed(obs, kind, { now = Date.now(), after = 0 } = {}) {
   if (test?.seen) return { by: 'assessment', n: 1, at: test.at, test: test.test };
   const sets = mine.filter(o => o.source === 'camera' && o.seen && now - o.at <= CONFIRM_WINDOW_DAYS * DAY && (!test || o.at > test.at));
   if (sets.length >= CONFIRM_SETS) { const last = sets[sets.length - 1]; return { by: 'sets', n: sets.length, at: last.at, ex: last.ex, fault: last.fault }; }
+  // A clean test doesn't cancel training sets that showed it in the weeks just before (QK 2026-12-12: the monthly
+  // Biomechanics Scan and the daily camera must never contradict each other). The pattern may only show under load or
+  // when tired, so it still counts, and the notice says so. Same rule as js/bioscan.js reconcile() 'underLoad'.
+  if (test && !test.seen) {
+    const before = mine.filter(o => o.source === 'camera' && o.seen && o.at <= test.at && test.at - o.at <= CONFIRM_WINDOW_DAYS * DAY && now - o.at <= 2 * CONFIRM_WINDOW_DAYS * DAY);
+    if (before.length >= CONFIRM_SETS) { const last = before[before.length - 1]; return { by: 'sets', underLoad: true, n: before.length, at: last.at, ex: last.ex, fault: last.fault, test: test.test }; }
+  }
   return null;
 }
 
@@ -170,7 +177,7 @@ export function update(S, lib, ctx = {}, now = Date.now()) {
     }
     if (why) continue;
     const items = pick(rule, lib, ctx); if (!items.length) continue;
-    w.active[rule.id] = { id: rule.id, since: now, by: c.by, n: c.n, ex: c.ex || null, test: c.test || null, items, perWeek: rule.perWeek,
+    w.active[rule.id] = { id: rule.id, since: now, by: c.by, ...(c.underLoad ? { underLoad: true } : {}), n: c.n, ex: c.ex || null, test: c.test || null, items, perWeek: rule.perWeek,
       startIndex: ctx.nextIndex || 0, retestAt: now + rule.retestWeeks * WEEK, coached: !!ctx.coached };
     added.push(rule.id);
     w.notices.push({ id: `add_${rule.id}_${now}`, at: now, kind: 'added', rule: rule.id, items: items.map(i => i.id), ex: c.ex || null });
@@ -234,12 +241,13 @@ const list = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1)
 /** "We noticed X in your split squats, so we've added Y to your plan." Plain words, no diagnosis, no promise. */
 export function noticeText(n, state, lib) {
   const r = RULE[n.rule]; if (!r) return '';
-  const a = state?.active?.[n.rule], where = n.ex ? `in your ${nameOf(lib, n.ex)} sets` : a?.test || r.test ? `in ${a?.test === 'bodymap' ? 'your body map' : r.test}` : '';
+  const a = state?.active?.[n.rule], where = n.ex ? `in your ${nameOf(lib, n.ex)} sets` : a?.test || r.test ? `in ${a?.test === 'bodymap' ? 'your Biomechanics Scan' : r.test}` : '';
   const names = n.items.map(id => nameOf(lib, id));
   if (n.kind === 'removed') return `Your re-check looked steady: we didn't see ${r.label} ${where}. We've taken ${list(names)} out of your plan.`;
   if (n.kind === 'rehab') return `We noticed ${r.label} ${where}, and you've told us that area hurts. Rather than add exercises to a sore area, a rehab plan for your ${(n.area || r.rehab[0]).toLowerCase()} can take you step by step. It starts with a few safety questions.`;
   if (n.kind === 'coach') return `Your coach changed the ${r.short.toLowerCase()} exercises in your plan.`;
   const spots = [...new Set((a?.items || []).map(i => i.where))].map(w => (w === 'warmup' ? 'your warm-up' : 'the end of your session'));
+  if (a?.underLoad) return `Your ${a.test === 'bodymap' ? 'Biomechanics Scan' : 'check'} looked steady, but we noticed ${r.label} in ${a.n} of your ${n.ex ? nameOf(lib, n.ex) + ' ' : ''}sets. It may show up under load or when you're tired, so we've added ${list(names)} to ${list(spots) || 'your plan'}, ${a.perWeek || r.perWeek} days a week.`;
   return `We noticed ${r.label} ${where}, so we've added ${list(names)} to ${list(spots) || 'your plan'}, ${a?.perWeek || r.perWeek} days a week.`;
 }
 /** The short line under the notice: when the re-check is, and that it's a pattern, not a verdict. */

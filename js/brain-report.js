@@ -10,6 +10,7 @@
 import { monthSummary, monthKey } from './lifelog.js';
 import { targets } from './nutrition.js';
 import { mindSessions } from './brain-signals.js';
+import { isDue as bioScanDue } from './bioscan.js';
 
 const DAY = 864e5;
 const pad = n => String(n).padStart(2, '0');
@@ -147,6 +148,15 @@ function rehabLab(S, mk) {
   return { sessions: ck.length || null, pain: pain.length ? r1(avg(pain)) : null, tests: lab.length || null };
 }
 
+// Biomechanics Scan (js/bioscan.js): the month's latest scan. Joint angles in degrees; weak spots = patterns found.
+function biomech(S, mk) {
+  const s = (S.bioScan?.scans || []).filter(x => monthKey(x.at) === mk); if (!s.length) return null;
+  // Compared with the scan before it, even if that was two months ago (a skipped month still gets a comparison).
+  const c = s[s.length - 1], all = S.bioScan.scans, before = all.filter(x => x.at < c.at).pop();
+  const pick = x => ({ found: (x.findings || []).filter(f => f.seen).length, ...x.nums });
+  return { ...pick(c), prev: before ? pick(before) : null };
+}
+
 /* ---------- Feature cards: headline first, then up to 4 more metrics ---------- */
 const FEATURES = [
   ['training', 'Training', null], // builder set below
@@ -161,9 +171,11 @@ const FEATURES = [
   ['bloods', 'Bloods', (c, p) => [metric('Markers in range', c.inRange, p?.inRange), metric('Borderline', c.borderline, p?.borderline, { better: 'down' }), metric('Out of range', c.out, p?.out, { better: 'down' }), metric('Improved', c.improved, p?.improved), metric('Retests due', c.retests, null, { better: null })]],
   ['skin', 'Skin', (c, p) => [metric('Breakout days', c.breakouts, p?.breakouts, { better: 'down' }), metric('Morning routine days', c.am, p?.am), metric('Evening routine days', c.pm, p?.pm)]],
   ['hair', 'Hair', (c, p) => [c.photo && { label: 'Hairline photo taken', value: c.photo, text: c.photo, arrow: '', change: '' }, metric('Comb count (weekly average)', c.comb, p?.comb, { unit: ' hairs', better: 'down' })]],
+  ['biomech', 'Biomechanics', (c, _p, p = c.prev) => [metric('Weak spots found', c.found, p?.found, { better: 'down' }), metric('Ankle bend', c.ankle, p?.ankle, { unit: '°' }), metric('Overhead reach', c.reach, p?.reach, { unit: '°' }),
+    metric('Squat depth (knee angle)', c.depth, p?.depth, { unit: '°', better: 'down' }), metric('Hip hinge', c.hinge, p?.hinge, { unit: '°', better: 'down' })]],
   ['rehab', 'Rehab and Performance Lab', (c, p) => [metric('Rehab sessions', c.sessions, p?.sessions), metric('Average pain', c.pain, p?.pain, { unit: '/10', better: 'down', round: 1 }), metric('Lab tests', c.tests, p?.tests)]],
 ];
-const READ = { training, form, cardio, nutrition: (S, mk, o) => nutrition(S, mk, o.ctx), recovery, mind, habits, cycle: (S, mk, o) => cycleCard(S, mk, o.cycle), bloods: (S, mk, o) => bloodsCard(o.bloods, mk), skin, hair, rehab: rehabLab };
+const READ = { training, form, cardio, nutrition: (S, mk, o) => nutrition(S, mk, o.ctx), recovery, mind, habits, cycle: (S, mk, o) => cycleCard(S, mk, o.cycle), bloods: (S, mk, o) => bloodsCard(o.bloods, mk), skin, hair, biomech, rehab: rehabLab };
 FEATURES[0][2] = (c, p) => [
   { ...metric('Sessions', c.sessions, p?.sessions), text: c.planned ? `${c.sessions} of ${c.planned}` : `${c.sessions}` },
   metric('Total volume', c.kg, p?.kg, { unit: ' kg', fmt: v => Math.round(v).toLocaleString('en-GB') }),
@@ -207,6 +219,7 @@ export function buildReport(S, opts = {}) {
   if (!Object.keys(B).length) coming.push('No blood results yet: upload your last test, or book one, for tips based on your bloods');
   else if (dueB.length) coming.push(`${dueB.length === 1 ? `${dueB[0].label || dueB[0].id}: due a retest` : `${dueB.length} blood markers due a retest`}`);
   if (S.weakLinks?.active && Object.values(S.weakLinks.active).some(a => a.due)) coming.push('A camera re-check of your weak spot is due');
+  if (S.bioScan?.scans?.length && bioScanDue(S, now + 7 * DAY)) coming.push('Your monthly Biomechanics Scan: see what changed since last month');
   const lastLab = (S.lab || []).map(l => l.at || 0).sort().pop(); if (S.lab?.length && now - lastLab > 42 * DAY) coming.push('Time for your next Performance Lab test');
   // The month in one line.
   const bits = [];

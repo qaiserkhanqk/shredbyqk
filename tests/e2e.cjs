@@ -545,7 +545,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // Map my body: demo calibration → personal body map sheet.
   await p.goto('https://shred.local/'); await go('train'); await tap('#bodyMapTile');
-  check('body map: intro explains the one-minute calibration', /Map my body/.test(await p.textContent('#rsheetBody')));
+  check('body map: intro is the one-minute Biomechanics Scan', /Biomechanics Scan/.test(await p.textContent('#rsheetBody')));
   await p.click('[data-bm=demo]');
   await p.waitForFunction(() => /QK now coaches your body/.test(document.querySelector('#rsheetBody')?.textContent || '') && !document.querySelector('#rsheet').hidden, null, { timeout: 90000 });
   const bm = await p.textContent('#rsheetBody');

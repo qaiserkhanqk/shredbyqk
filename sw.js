@@ -169,6 +169,8 @@ const SHELL = [
   'js/liftfix.js',
   'js/weaklinks.js',
   'js/weaklinks-ui.js',
+  'js/bioscan.js',
+  'js/bioscan-ui.js',
   'js/bloods-rules.js',
   'js/bloodsplan.js',
   'js/bloodsplan-ui.js',
