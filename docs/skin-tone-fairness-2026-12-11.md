@@ -107,8 +107,9 @@ All in `js/skincheck.js` unless stated; tests in `tests/skincheck.test.mjs` and 
    for deeper skin). Scaled so a face at L* 62 keeps the old limits (10 and 8). **[J]**
 3. **Camera-noise correction** (`noiseExcess`): for a face darker in the raw photo than L* 55, the extra noise the
    normalisation adds is taken off texture and redness and added to the dark-dot thresholds. Faces at or above that
-   exposure are untouched; nothing is ever added. **[J] `NOISE_SD = 1.5`** code values is an assumption; measuring a
-   plain grey card on QK's iPhone in dim light would replace it.
+   exposure are untouched; nothing is ever added. **[J] `NOISE_SD = 1.5`** code values is an assumption.
+   **Provisional (12 Dec 2026):** it stays at 1.5 for now and is to be replaced once QK takes a grey-card photo (a
+   plain grey card on QK's iPhone in dim light), which gives the measured value.
 4. **`scoreZones`** exported (the pixel maths after zoning), so this fairness check runs the production code.
 5. `js/skin.js` progress photos: "too dark" cut-off 60 → **40 [J]**; the comparison with the person's own first photo
    is unchanged.
@@ -152,8 +153,29 @@ Would Shred's checks cope? Probably yes for heart rate, with one caution:
   not face-level score accuracy. Monk 9–10 has only 13 photos.
 - The synthetic patches are idealised; real skin, make-up, beard and phone processing differ.
 - `NOISE_SD` and the new light thresholds were set on synthetic images; none of this is validated on people.
-- Hair photos (`js/hair.js` `lightCheck`, cut-off 60) have the same absolute-brightness pattern with dark hair. Not
-  changed here (out of scope). **[J]** consider the same change.
+- `NOISE_SD = 1.5` is provisional until QK's grey-card photo (see fix 3).
+- Hair photos (`js/hair.js` `lightCheck`, cut-off 60) had the same absolute-brightness pattern with dark hair.
+  Changed on 12 Dec 2026: see "Hair photos" below.
+
+## Hair photos (12 Dec 2026)
+
+The parting photo check used the mean brightness of the whole picture (under 60 = "too dark"). A close-up of black or
+dark brown hair is mostly dark pixels, so well-lit photos were turned away. It now uses the same relative-light
+approach as the skin check, through one shared helper in `js/skin.js` (`photoLight`, `exposureIssue`,
+`lightDiffers`), used by both `js/skin.js` and `js/hair.js`:
+
+- "Too dark" = more than 10% of the picture at 12/255 or below (lost shadow detail, the same rule as the face
+  check), or the lightest 2% of the picture (scalp along the parting, skin, surroundings) under 60. The mean
+  brightness is no longer used for "too dark". **[J] 10%, 12, 2%, 60**
+- "Too bright" = mean brightness over 215 (unchanged).
+- "Different from your first photo" = mean brightness more than 25% away from the first photo (unchanged; already a
+  ratio, so it does not depend on hair colour).
+- Skin progress photos (`js/skin.js` `lightCheck`) give the same results as before: under 40 too dark, over 215 too
+  bright.
+
+Tests: `tests/hairlight.test.mjs` (dark hair in good light passes, dark hair in poor light is still flagged, light
+hair passes, skin results unchanged). The hair cut-offs were set on synthetic pictures only, not on real photos of
+people.
 
 ## Attribution
 

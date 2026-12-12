@@ -71,14 +71,56 @@ export function pattern(log = [], id, weekStats = () => null) {
 /* ---------- Photos: are two photos comparable? ---------- */
 /** Mean brightness (0–255) of RGBA pixel data. */
 export function brightness(data) { let s = 0, n = 0; for (let i = 0; i < data.length; i += 16) { s += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]; n++; } return n ? s / n : 0; }
+/* Shared light helpers for progress photos (skin here, hair in js/hair.js). One place, so skin and hair stay in step. */
+/**
+ * Light readings of a whole photo (RGBA pixel data, every 4th pixel): { mean, top, crushed, clipped }.
+ *   mean    = mean brightness 0–255 (the same number as brightness())
+ *   top     = brightness of the lightest 2% of the picture (98th percentile): the scalp along a parting, skin, or the
+ *             surroundings. It says how much light there is without judging how dark the hair or skin itself is.
+ *   crushed = share of pixels at 12 of 255 or below on every channel (shadow detail lost)
+ *   clipped = share of pixels at 250 or above on any channel
+ */
+export function photoLight(data) {
+  const hist = new Uint32Array(256); let s = 0, n = 0, crush = 0, clip = 0;
+  for (let i = 0; i < data.length; i += 16) {
+    const r = data[i], g = data[i + 1], b = data[i + 2], y = 0.299 * r + 0.587 * g + 0.114 * b;
+    s += y; n++; hist[Math.min(255, Math.round(y))]++;
+    if (Math.max(r, g, b) <= 12) crush++; if (r >= 250 || g >= 250 || b >= 250) clip++;
+  }
+  if (!n) return { mean: 0, top: 0, crushed: 0, clipped: 0 };
+  let top = 255, seen = 0; for (; top > 0; top--) { seen += hist[top]; if (seen >= 0.02 * n) break; }
+  return { mean: s / n, top, crushed: +(crush / n).toFixed(3), clipped: +(clip / n).toFixed(3) };
+}
+// Cut-offs. DARK_MEAN and BRIGHT_MEAN judge a mean brightness on its own (skin progress photos, and older saved
+// photos that only have the mean). The other two judge light relative to the person's own tone and the surroundings:
+// CRUSHED is the same lost-shadow-detail rule as the skin check (js/skincheck.js lightCheck, 10% at 12/255 or below);
+// TOP_DARK is the old hair cut-off of 60, now applied to the lightest parts of the picture, not to the mean.
+// [J] 40 (see lightCheck below). [J] 10%, 60 for hair photos: set on synthetic pictures only, needs QK sign-off.
+export const DARK_MEAN = 40, BRIGHT_MEAN = 215, CRUSHED = 0.10, TOP_DARK = 60;
+/**
+ * Is a photo too dark or too bright? Returns 'dark', 'bright' or null.
+ * light: a mean brightness (number), or the readings from photoLight(). With the full readings, "too dark" is judged
+ * relative to the picture (lost shadow detail, or even the lightest parts are dim), never by the mean alone, so dark
+ * hair or deep skin in good light is not turned away.
+ */
+export function exposureIssue(light) {
+  if (typeof light === 'number') return light < DARK_MEAN ? 'dark' : light > BRIGHT_MEAN ? 'bright' : null;
+  if (!light) return 'dark';
+  if (light.crushed > CRUSHED || light.top < TOP_DARK) return 'dark';
+  return light.mean > BRIGHT_MEAN ? 'bright' : null;
+}
+/** The light differs from the first photo by more than a quarter (a ratio, so it does not depend on tone). */
+export const lightDiffers = (now, first) => first != null && Math.abs(now - first) > 0.25 * first;
+
 /** Advice on a new photo: too dark, too bright, or lit differently from the first one.
  * Skin-tone fairness (2026-12-11): the "too dark" cut-off was 60, which turned away 10–15% of well-taken photos of
  * deep skin (Monk 7–10) and 1–2% of lighter skin (docs/skin-tone-fairness-2026-12-11.md). 40 keeps truly dark
  * photos out; the comparison with the person's own first photo (below) does the rest. [J] 40 */
 export function lightCheck(now, first = null) {
-  if (now < 40) return { ok: false, text: 'Too dark to compare. Face a window or a light and take it again.' };
-  if (now > 215) return { ok: false, text: 'Too bright: the light is washing your skin out. Step back from the light and take it again.' };
-  if (first != null && Math.abs(now - first) > 0.25 * first) return { ok: false, text: 'The light is different from your first photo, so the two won\'t compare well. Use the same spot and time of day.' };
+  const issue = exposureIssue(now);
+  if (issue === 'dark') return { ok: false, text: 'Too dark to compare. Face a window or a light and take it again.' };
+  if (issue === 'bright') return { ok: false, text: 'Too bright: the light is washing your skin out. Step back from the light and take it again.' };
+  if (lightDiffers(now, first)) return { ok: false, text: 'The light is different from your first photo, so the two won\'t compare well. Use the same spot and time of day.' };
   return { ok: true, text: first == null ? 'Good light. Use this same spot and time of day for the next ones.' : 'The light matches your first photo.' };
 }
 /** When to see a skin doctor: said plainly, never as a finding of the app. */

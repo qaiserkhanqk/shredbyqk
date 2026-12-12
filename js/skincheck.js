@@ -252,8 +252,9 @@ function components(mark, px, w, h) {
 // whose raw median is at L* 55, the exposure the thresholds were set on. That much is taken off texture and redness,
 // and added to the dark-dot thresholds, so a darker raw face isn't scored higher for the camera's noise. Faces at or
 // above that exposure are unchanged.
-// [J] NOISE_SD = 1.5 (camera noise in 8-bit code values, after the phone's own noise reduction) is an assumption, not
-// measured on QK's iPhone: a photo of a plain grey card in dim light would measure it.
+// PROVISIONAL [J]: NOISE_SD = 1.5 (camera noise in 8-bit code values, after the phone's own noise reduction) is an
+// assumption, not measured on QK's iPhone. Keep it at 1.5 until QK takes a grey-card photo (a plain grey card in dim
+// light); then replace it with the measured value and re-run tests/skincheck.test.mjs.
 export const NOISE_SD = 1.5, REF_Y = 0.23;
 const encode = v => { v = Math.max(0, Math.min(1, v)); return 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055); };
 function noiseSd(mr, mg, mb) {
