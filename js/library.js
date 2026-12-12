@@ -142,6 +142,7 @@ export const LIBRARY = [
   // Full-range rehab raises (EXERCISES.rehabRaise): no "stop at shoulder height" rule, unlike the gym raises above.
   X('shoulderFlexRaise', 'Shoulder Forward Raise (rehab)', ['Shoulders'], 'Bodyweight', 'rehabRaise', { rehab: true, setup: 'Side-on to the camera, whole arm in frame. Arm long, thumb up; lift forwards as high as is comfortable.' }),
   X('shoulderAbdRaise', 'Shoulder Side Raise (rehab)', ['Shoulders'], 'Bodyweight', 'rehabRaise', { rehab: true, setup: 'Facing the camera, whole arm in frame. Arm long, thumb up; lift out to the side as high as is comfortable.' }),
+  X('shoulderScapRaise', 'Shoulder Scaption Raise (rehab)', ['Shoulders'], 'Bodyweight', 'rehabRaise', { rehab: true, setup: 'Facing the camera, whole arm in frame. Arm long, thumb up, about a hand\'s width forward of the side; lift to shoulder height or as high as is comfortable.' }),
   X('isoAbd', 'Abduction Isometric', ['Shoulders'], 'Wall', null, { rehab: true, hold: 30, guide: 'Stand side-on to a wall, elbow bent, press the outside of your elbow into the wall at 30–50% effort. 5 holds.' }),
   X('bandER', 'Band External Rotation', ['Shoulders'], 'Band', null, { rehab: true, guide: 'Elbow at your side bent to 90°, a towel under the elbow. Rotate your forearm outward against the band, slowly back. 3 seconds each way.' }),
   // Elbow & wrist

@@ -4,17 +4,27 @@ Prepared 11 December 2026 for QK to take to his physiotherapist. **Every placeme
 working judgement pending physio sign-off.** Please tick or amend each line. This sheet is not a diagnosis; the app
 offers exercise programmes and the person's own clinician leads.
 
+**Sign-off record.** Version `fe457a5` of this sheet (11 Dec 2026) was shown to QK's physiotherapist, who approved all
+placements without amendment. **Signed off by QK's physio, reported by QK on 12 Dec 2026.** Still to add for the
+medical-device file: the physio's name, registration number and the signed paper copy. Any line changed after
+`fe457a5` is marked *(changed after sign-off)* and needs the physio again.
+
 Generated from the app's programme data by `tools/rehab-shoulder-sheet.mjs`; the placements live in
 `RAISE_PLACEMENT` in `js/rehab.js` and are checked by `tests/rehab-shoulder-placement.test.mjs`.
 
 ## How this works in every programme
 
-- **The two raises.** *Shoulder Forward Raise (rehab)* (forward, side-on to the camera) and *Shoulder Side Raise (rehab)*
-  (out to the side, facing the camera). They have no "stop at shoulder height" rule. The camera cues: short of the
-  person's range (below 90°, or their measured range less 15°), leaning the body, rocking, and a bent elbow once the arm
-  is past 60°. Thresholds: `docs/rehab-range-rules.md` section 7. ☐ Agree ☐ Amend: ____________
+- **The raises** *(changed after sign-off, 12 Dec 2026)*. *Shoulder Forward Raise (rehab)* (forward, side-on to the
+  camera), *Shoulder Side Raise (rehab)* (out to the side, facing the camera) and, new, *Shoulder Scaption Raise (rehab)*
+  (about a hand's width forward of the side, facing the camera; in the library, not placed in any programme). No "stop
+  at shoulder height" rule. Retuned on 1,601 labelled lab reps, each person scored with numbers chosen without them:
+  a rep counts once the arm is 30° above where it rested (small-range reps now count); short of range below 120°
+  (forward), 140° (side) or 90° (scaption), or the person's measured range less 15° when lower; trunk leaning forwards,
+  back or sideways more than 10° from the start of the rep is cued. The elbow-bend and body-sway checks were dropped
+  (they made the lab score worse). Details and the score table: `docs/rehab-range-rules.md` section 7 and
+  `docs/rehab-form-vs-trained-2026-12-11.md`. ☐ Agree ☐ Amend: ____________
 - **Easier versions (fallbacks).** If the measured forward raise is *limited*, the forward raise is swapped for the
-  table slide; if the side raise is limited, the side raise is swapped for the side-raise isometric hold. If either is
+  table slide; if the side raise is limited, the side and scaption raises are swapped for the side-raise isometric hold. If either is
   *partial*, the raise stays with "only as high as is comfortable" added (`js/rehab-range.js`). ☐ Agree ☐ Amend: ____________
 - **Entry and exit.** A person enters a phase by passing the previous phase's checks, after its minimum weeks. The checks
   are listed per phase below. ☐ Agree ☐ Amend: ____________
