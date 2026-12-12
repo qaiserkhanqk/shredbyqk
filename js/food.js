@@ -1574,6 +1574,7 @@ function renderWeek() {
     <div class="wk-block"><span class="eyebrow">${tr('Went well')}</span><ul class="wins">${r.wins.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>
     ${r.focus.length ? `<div class="wk-block"><span class="eyebrow">${tr('For next week')}</span>${r.focus.map(f => `<div class="focus"><b>${esc(f.title)}</b><p>${esc(f.why)}</p><p class="tip">${esc(f.tip)}</p>${f.nutrients ? `<div class="nut">${f.nutrients.map(n => `<span class="ftag">${esc(n)}</span>`).join('')}</div>` : ''}</div>`).join('')}</div>` : ''}
     ${r.notes.length ? `<div class="wk-block"><span class="eyebrow">${tr('Worth knowing')}</span>${r.notes.map(n => `<p class="muted small" style="margin:4px 0 0">${esc(n)}</p>`).join('')}</div>` : ''}
+    ${daysCountedHTML(r)}
     ${weekInsightHTML({ fold: true })}
     <p class="qk-line"><span class="eyebrow">QK</span> ${esc(r.line)}</p>
     <button type="button" class="ghost full" id="wkShare">${tr('Send my week to QK')}</button>`;
@@ -1966,6 +1967,13 @@ function weekInsight() {
   const pat = WK.weekPatterns({ log: F().log, incomplete: F().incomplete || {}, targetFor: k => { const days = Math.round((Date.parse(FP.dayKey(Date.now()) + 'T12:00') - Date.parse(k + 'T12:00')) / DAYMS); return dayT(days)?.kcal; } });
   const made = WK.weekMadeOf({ log: F().log });
   return { pat: pat && !(p.bigDays || []).includes(pat.dow) ? pat : null, made };
+}
+// Which days the week used, and why the others were left out (review 12 Dec 2026). Folded: one tap to see it.
+function daysCountedHTML(r) {
+  if (!r.counted) return '';
+  const wd = k => new Date(k + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short' });
+  const out = (r.excluded || []).map(x => `${wd(x.day)} (${x.why})`);
+  return `<details class="wk-block" id="wkDays"><summary class="small">${r.counted.length} of 7 days counted</summary><p class="muted small" style="margin:4px 0 0">${esc(`Counted: ${r.counted.map(wd).join(', ') || 'none'}.${out.length ? ` Left out: ${out.join(', ')}.` : ''} A day you mark "I didn't log everything" is never read as a low day. Editing a meal updates this at once.`)}</p></details>`;
 }
 function weekInsightHTML({ fold = false } = {}) {
   const { pat, made } = weekInsight();
