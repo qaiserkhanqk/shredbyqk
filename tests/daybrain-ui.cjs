@@ -1,4 +1,4 @@
-// Daily brain on screen (js/brain-today-ui.js): mocked signals (a "feeling ill" check-in and a low-ferritin result from
+// Daily brain on screen (js/brain-today-ui.js): mocked signals (a "feeling ill" check-in, real low ferritin and vitamin D results from
 // the bloods adapter) → the Home card "Today's plan was adjusted" with its reasons and Undo → the explain screen with
 // every signal and the winning rule (ferritin comes from a real Bloods-page result, not a mock) → the monthly report (collapsed feature cards, tap to expand, share image).
 // Run: node tests/daybrain-ui.cjs   (E2E_BROWSER=chromium|firefox|webkit)
@@ -28,7 +28,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
       S.sessions = (S.sessions || []).concat([1, 2].map(h => ({ at: now - h * 3600e3, ex: 'squat', name: 'Squat', kg: 60, reps: 5 })));
       S.dayBrain = { reportOpen: dk(now).slice(0, 7) };
       // A real low-ferritin result in the Bloods log: reaches the brain through the providers js/app.js registers.
-      S.longevity = { ...(S.longevity || {}), bloods: [{ id: 'ferritin', si: 18, unit: 'µg/L', at: now - 20 * 864e5, lo: 30, hi: 400 }] };
+      S.longevity = { ...(S.longevity || {}), bloods: [{ id: 'ferritin', si: 18, unit: 'µg/L', at: now - 20 * 864e5, lo: 30, hi: 400 }, { id: 'vitd', si: 30, unit: 'nmol/L', at: now - 20 * 864e5 }] };
       localStorage.setItem('shred_qk_v1', JSON.stringify(S));
     });
     await p.goto('https://shred.local/'); await p.waitForTimeout(1800);
@@ -44,10 +44,11 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await p.click('#bxWhy'); await p.waitForTimeout(500);
     const ex = await text('#bxExplain');
     check('explain screen opens', await vis('#bxExplain'));
-    check('explain lists the signals used', /Feeling ill/.test(ex) && /Ferritin/.test(ex), ex);
+    check('explain lists the signals used (a real vitamin D result reaches it)', /Feeling ill/.test(ex) && /Vitamin D/.test(ex), ex);
     check('explain names the winning rule', /safety\.ill-checkin/.test(ex), ex);
     const exAll = await p.evaluate(() => document.querySelector('#bxExplain').textContent);
-    check('explain says the bloods rule lost and why', /bloods\.ferritin-low: not used, a higher-priority rule already set it/.test(exAll), exAll);
+    check('a ferritin result never reaches the daily brain (private review only, 12 Dec 2026)', !/ferritin/i.test(exAll), exAll);
+    check('the vitamin D rule still applies alongside the illness rule (different setting, no conflict)', /bloods\.vitd-low/.test(exAll), exAll);
     await p.click('#bxPrefsBtn'); await p.waitForTimeout(400);
     check('"What the brain uses" opens with switches', await vis('#bxPrefs') && (await p.$$('#bxPrefs [data-bxsrc]')).length >= 6);
     check('"Anything we should know?" list', /Beta-blockers/.test(await text('#bxPrefs')));
