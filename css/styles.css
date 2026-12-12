@@ -2456,3 +2456,6 @@ details.fold-more > .fold-body > #lgPicture { padding: 0; background: none; bord
 .help-calls { display: grid; gap: 8px; }
 .help-calls .help-call { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; white-space: nowrap; text-decoration: none; }
 .help-calls .help-call .num { font-size: 1.15em; font-weight: 700; }
+
+/* How this connects (js/connections-ui.js): the doctor summary is plain text in the app font */
+#cnSummary { font: inherit; font-size: .9rem; line-height: 1.45; width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }

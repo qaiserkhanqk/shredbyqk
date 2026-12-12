@@ -65,7 +65,10 @@ const SUPP = what => nudge('suppDoctor', `If you are thinking about ${what} supp
 
 export const RULES = Object.freeze([
   { id: 'ferritin', name: 'Ferritin', markers: ['ferritin'], optimal: [50, null], retestWeeks: 10, doctorOnly: ['high'],
-    low: { borderline: [IRON_FOODS, SUPP('iron')], out: [IRON_FOODS, LIGHTER, FATIGUE, SEE('Ask your doctor about this result.'), SUPP('iron')] } },
+    // QK brief 12 Dec 2026: the preferred 50 is not a flag (inside the lab range nothing changes); below the lab range
+    // nothing in training changes by itself. A lighter day is a choice in js/connections.js, offered only when the
+    // person reported tiredness or harder workouts. Food ideas on request there too.
+    low: { borderline: [], out: [FATIGUE, SEE('Ask your doctor about this result.'), SUPP('iron')] } },
   { id: 'hb', name: 'Haemoglobin', markers: ['hb'], urgent: { below: 100 }, retestWeeks: 8, doctorOnly: ['high'],
     optimalPad: 10, // borderline: inside the range but within 10 g/L of its low end
     low: { borderline: [IRON_FOODS], out: [IRON_FOODS, LIGHTER, FATIGUE, SEE('Ask your doctor about this result.')] } },

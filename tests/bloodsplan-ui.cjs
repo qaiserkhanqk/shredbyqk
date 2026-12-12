@@ -70,13 +70,13 @@ function reportPdf() {
       check('typed result saved', ((await h.S()).longevity?.bloods || []).some(x => x.id === 'ferritin'), JSON.stringify((await h.S()).longevity?.bloods || null));
       await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(1200);
       const st = await h.S();
-      check('the plan has the bloods changes (ferritin: iron-rich food, a lighter day)', !!st.bloodPlan?.changes?.['ferritin:ironFoods'] && !!st.bloodPlan.changes['ferritin:lighterDay'], Object.keys(st.bloodPlan?.changes || {}));
+      check('the plan has the bloods changes (ferritin: watch tiredness, see the doctor; no automatic lighter day or diet change)', !!st.bloodPlan?.changes?.['ferritin:watchFatigue'] && !!st.bloodPlan.changes['ferritin:seeDoctor'] && !st.bloodPlan.changes['ferritin:lighterDay'] && !st.bloodPlan.changes['ferritin:ironFoods'], Object.keys(st.bloodPlan?.changes || {}));
       const card = await h.text('#bpHome');
       check('the Home card explains what changed, each with a Why line', await h.vis('#bpHome .bp-card') && /from your blood results/i.test(card) && /Why: Ferritin 18/.test(card), card);
-      check('each change has Undo', (await p.$$('#bpHome [data-bp=undo]')).length >= 3);
+      check('each change has Undo', (await p.$$('#bpHome [data-bp=undo]')).length >= 2);
       check('no diagnose/treat/cure words on the card', !/diagnos(?!is\.)|treat|cure|prevent/i.test(card.replace(/not a diagnosis/i, '')), card);
-      await h.tap('#bpHome [data-bp=undo][data-key="ferritin:lighterDay"]');
-      check('Undo takes that change out of the plan', !(await h.S()).bloodPlan.changes['ferritin:lighterDay']);
+      await h.tap('#bpHome [data-bp=undo][data-key="ferritin:watchFatigue"]');
+      check('Undo takes that change out of the plan', !(await h.S()).bloodPlan.changes['ferritin:watchFatigue']);
       check('no page errors', !errs.length, errs.join(' | '));
       await c.close();
     }

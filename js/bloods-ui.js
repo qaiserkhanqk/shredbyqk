@@ -14,6 +14,7 @@ import * as BP from './bloodsplan.js';
 import { RULES } from './bloods-rules.js';
 import { pdfLines } from './pdftext.js';
 import { bloodsHTML, ruleChangesHTML } from './bloodsplan-ui.js';
+import { connectionsHTML } from './connections-ui.js';
 import { cycleDay } from './hair.js';
 import { sectionHTML as hormonesHTML, render as renderHormones } from './hormones-ui.js';
 import * as P from './picture.js';
@@ -123,6 +124,7 @@ export function renderBloods() {
     </div>
     ${need.length ? `<div class="card stack" id="bdNeed"><b>Needs attention</b><div class="stack bd-need-list" style="gap:0">${need.map(needLine).join('')}</div></div>` : ''}
     <div id="bpBloods">${bloodsHTML()}</div>
+    <div id="cnBloods">${connectionsHTML()}</div>
     <div id="bdHormones">${hormonesHTML()}</div>
     <details class="card bd-all" id="bdAll"${openHist && (inAll || !need.some(x => x.r.entry.id === openHist)) ? ' open' : ''}><summary><b>All results and markers</b></summary>
     <div class="stack" style="gap:12px;margin-top:10px">
