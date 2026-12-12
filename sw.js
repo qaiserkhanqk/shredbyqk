@@ -152,6 +152,7 @@ const SHELL = [
   'js/hydration.js',
   'js/journey.js',
   'js/laterq.js',
+  'js/combine/dropjump.js',
   'js/learn.js',
   'js/learn-ui.js',
   'js/lifelog.js',

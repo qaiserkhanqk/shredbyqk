@@ -149,3 +149,49 @@ their own earlier screens and their other leg, never a risk score, and no injury
 - SimTK project page: https://simtk.org/projects/acl_val_opencap
 - Shred's own 2D measurement notes: Ortiz 2016 (doi 10.2147/OAJSM.S100242), Munro 2012 (doi 10.1123/jsr.21.1.7),
   Herrington 2017 (doi 10.1016/j.jelekin.2017.04.004), cited in `js/kneecave.js`.
+
+## 8. What was built (12 Dec 2026)
+
+QK approved building section 6 on 12 Dec 2026, with tighter terms than the proposal. Where the two differ, the sign-off wins.
+
+**Where:** Athlete Combine, under the movement checks, as a closed fold marked "Optional": **Landing control · single leg**.
+Code: `js/combine/dropjump.js` (logic, no screen code), `js/combine/ui.js` (the card), tests in
+`tests/combine-dropjump.test.mjs` and `tests/combine-dropjump.cjs`.
+
+**Who sees it:** people in the app as athletes, in football, hockey, tennis, padel or squash. Nobody else. It is never
+counted in the Combine's tests, progress bar or #1 limiter, and the Combine works the same if it is never opened.
+Under-18s need a parent's or guardian's agreement first: the same record the Performance Lab keeps (`js/perflab.js`), so
+one agreement covers both. The video stays on the phone.
+
+**What is filmed:** a single-leg drop jump off a 20–30 cm box, 3 each leg, once front-on and once side-on, at 60 frames a
+second or more (slower clips are refused). The gentler option is a single-leg squat facing the phone (`js/kneetest.js`).
+
+**What is measured (degrees, median of the landings):**
+- Front view: knee moving inwards (the same 2D knee angle as the knee test), trunk leaning to the side.
+- Side view: knee bend at touch-down, deepest knee bend after it, hip bend at touch-down, trunk bend forward at touch-down.
+- Single-leg squat: knee moving inwards, free-side hip dropping.
+- Left out, as proposed: cuts, the ankle, any combined number.
+
+**What it says:** only what the camera saw, against two things: the person's other leg (same day only) and the person's
+own last screen of that leg. Example: "Your left knee moved inwards about 9° more on landing than your right." A
+difference under about 8° is reported as "about the same", because a 2D video angle can't tell smaller changes from
+noise between sessions (Munro 2012). No group line, no cut-off, no score, band, colour or label. A big angle on a first
+screen is not commented on at all: there is nothing of the person's own to compare it with yet.
+
+**What it does about it:** a difference in the direction listed in section 3 (knee further in, more side lean, less
+bend) is matched to training already in the library (step-down, side-lying hip abduction, single-leg drop and stick,
+Copenhagen plank, goblet squat with a slow lowering, lateral bound with a stick). It joins the Combine's existing
+"Update your programme?" question; nothing changes unless the athlete says yes.
+
+**Wording in the app:** it describes movement only. The screen, Muhammad's answer (`pl.landing`) and the tests never say
+what a pattern means for the body, and the tests fail if the screen's words include any of the six words and phrases
+QK listed in the sign-off (the list is in `tests/combine-dropjump.test.mjs`). This is stricter than the wording rule at
+the end of section 6.
+
+**Still open for QK:**
+- [J] The 8° "about the same" line is from front-view knee-angle studies. It is used for the side-view angles too until
+  your own clips say otherwise.
+- The numbers have only been run on synthetic stick figures. Your own front and side clips of single-leg landings are
+  still needed before release, as section 6 says.
+- The compliance check on every line of copy, and the D-013 answer, are still to do before release.
+- `sw.js` was not touched: `js/combine/dropjump.js` needs adding to the offline file list when this is merged.
