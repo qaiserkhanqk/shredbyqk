@@ -162,6 +162,14 @@ export function update(S, d = null, now = Date.now()) {
   if (trainingOff) { M.schedule = null; delete M.lastOffer; }
   const T = rowsFrom(S, from, today, now, events);
   for (const k of Object.keys(M.rows)) if (k >= from && k <= today && !T[k]) PM.unobserve(M, k); // logs deleted
+  // Older days: a session the person deleted is forgotten even outside the 14-day re-read (review 12 Dec 2026). Only when
+  // the sessions list is really loaded: a missing list is an incomplete load, never a deletion.
+  if (Array.isArray(S.sessions) && !S.modelLoading?.training && !trainingOff) {
+    const appDays = new Set(S.sessions.filter(x => x && !x.demo && Number.isFinite(x.at)).map(x => dayKey(x.at)));
+    for (const k of Object.keys(M.rows)) if (k < from && (M.rows[k].opps || []).some(o => o.src === 'app') && !appDays.has(k)) {
+      const R = rowsFrom(S, k, k, now, events); PM.unobserve(M, k); if (R[k]) PM.observe(M, k, R[k]);
+    }
+  }
   for (const k of Object.keys(T).sort()) PM.observe(M, k, T[k]);
   if (d?.day === today) PM.noteDecision(M, d);
   return M;

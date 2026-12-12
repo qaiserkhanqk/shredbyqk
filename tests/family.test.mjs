@@ -48,7 +48,7 @@ check('an unknown status is refused', F.save(adult(), 'maybe') === null);
 // The Longevity tile.
 check('tile is there before any answer, with no value', (t => t && t.go === 'family' && t.value == null)(BIO.tiles(adult()).find(t => t.id === 'family')));
 { const S = adult(); F.save(S, 'reported', [{ k: 'bp', who: 'mother' }, { k: 'bp', who: 'father' }], { kept: true });
-  const t = BIO.tiles(S).find(x => x.id === 'family'); check('tile shows the count and "Private to you"', t.value === '2' && t.unit === 'relatives noted' && t.sub === 'Private to you'); }
+  const t = BIO.tiles(S).find(x => x.id === 'family'); check('tile shows the entry count (not a guessed number of people) and "Private to you"', t.value === '2' && t.unit === 'entries noted' && t.sub === 'Private to you'); }
 
 // Privacy: family history never leaves the phone and never changes the plan.
 const readers = readdirSync('js').filter(f => f.endsWith('.js')).filter(f => /S\.family|\bfamily\.js|from '\.\/family/.test(readFileSync(`js/${f}`, 'utf8')));

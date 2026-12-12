@@ -48,7 +48,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     const sync = await p.evaluate(async () => { const BT = await import('/js/brain-today.js'); return JSON.stringify(BT.forSync(window.__shred.S, BT.decideToday(window.__shred.S, {})) || {}); });
     check('family history is not in the coach copy', !/family|diabetes|Heart attack|grandparent/i.test(sync), sync.slice(0, 200));
     await go('longevity'); await p.waitForTimeout(500);
-    check('the tile now shows "2 relatives noted · Private to you"', /2\s*relatives noted/.test(await p.$eval('#lgBio [data-bio="family"]', e => e.textContent)) && /Private to you/.test(await p.$eval('#lgBio [data-bio="family"]', e => e.textContent)));
+    check('the tile now shows "2 entries noted · Private to you"', /2\s*entries noted/.test(await p.$eval('#lgBio [data-bio="family"]', e => e.textContent)) && /Private to you/.test(await p.$eval('#lgBio [data-bio="family"]', e => e.textContent)));
     await go('family'); await p.waitForTimeout(400);
     await p.click('[data-famdel="0"]'); await p.waitForTimeout(300);
     t = await screen();
