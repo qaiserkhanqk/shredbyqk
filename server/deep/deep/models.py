@@ -82,6 +82,30 @@ class Pose2D:
                 "w": wh[0] if wh else 0, "h": wh[1] if wh else 0}
 
 
+class Boxes:
+    """Person boxes only: RTMDet (MMDetection, Apache-2.0; COCO detection labels CC BY 4.0), same tracker as Pose2D.
+    The live job uses this with Sapiens2 keypoints, so HRNet (COCO-WholeBody, non-commercial labels) never runs."""
+
+    def __init__(self, device="cuda"):
+        from mmdet.apis import DetInferencer
+
+        self.inf = DetInferencer(model=DETECTOR, device=device)
+
+    def video(self, frames, min_score=0.5):
+        """frames: iterable of (t, rgb). Returns dict(ts, boxes (T,4) xyxy, NaN where the athlete was lost, w, h)."""
+        tr, ts, boxes, wh = Tracker(), [], [], None
+        for t, rgb in frames:
+            wh = rgb.shape[1], rgb.shape[0]
+            p = self.inf(rgb[..., ::-1].copy(), return_vis=False, no_save_pred=True)["predictions"][0]
+            bxs = [list(map(float, b[:4])) for b, lab, s in zip(p["bboxes"], p["labels"], p["scores"])
+                   if int(lab) == 0 and float(s) >= min_score]
+            i = tr.pick(bxs)
+            ts.append(t)
+            boxes.append([np.nan] * 4 if i is None else bxs[i])
+        return {"ts": np.asarray(ts), "boxes": np.asarray(boxes, float).reshape(-1, 4),
+                "w": wh[0] if wh else 0, "h": wh[1] if wh else 0}
+
+
 class Body3D:
     def __init__(self, hf_repo="facebook/sam-3d-body-dinov3", device="cuda"):
         from sam_3d_body import SAM3DBodyEstimator, load_sam_3d_body_hf

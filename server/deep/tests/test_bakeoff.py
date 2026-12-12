@@ -139,6 +139,18 @@ class Frontends(unittest.TestCase):
         self.assertTrue(np.allclose(out["C7_study"], 7.0))
 
 
+class LiveFrontend(unittest.TestCase):
+    def test_live_default_is_sapiens2(self):
+        self.assertEqual(F.DEFAULT, "sapiens2")
+        self.assertEqual(F.live_frontend(), "sapiens2")
+        self.assertEqual(F.live_frontend("sapiens2-1b"), "sapiens2-1b")
+
+    def test_bench_only_frontends_refused_for_live_jobs(self):
+        for name in ("hrnet", "synthpose", "synthpose-base"):
+            with self.assertRaises(ValueError):
+                F.live_frontend(name)
+
+
 class Pool(unittest.TestCase):
     def test_pool_and_table(self):
         tr = [{"diffs": {"kneeR": np.array([1.0, -1.0, 3.0]), "kneeFrontalR": np.array([2.0, 2.0])}},

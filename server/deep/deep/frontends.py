@@ -1,4 +1,5 @@
-"""Optional 2D keypoint front-ends, for the two-phone path (path A). The default stays HRNet (models.Pose2D).
+"""2D keypoint front-ends. The live job uses Sapiens2 (QK's decision, 12 Dec 2026): HRNet's COCO-WholeBody training
+labels are non-commercial, so HRNet (models.Pose2D) and SynthPose are kept for the bench and bake-off only.
 
 - "synthpose": SynthPose (OpenCapBench, Gozlan et al. 2024, arXiv 2406.09788), a VitPose model fine-tuned to predict
   35 anatomical motion-capture markers on top of the 17 COCO keypoints. Weights stanfordmimi/synthpose-vitpose-*-hf
@@ -6,8 +7,9 @@
   triangulated and used directly.
 - "sapiens2": Meta Sapiens2 pose (308 keypoints with feet), facebook/sapiens2-pose-0.4b (Sapiens2 Licence).
 
-Both are run through Hugging Face transformers, one image at a time, inside the person box that the default HRNet
-pass already found (same detector and tracker for every front-end, so a comparison only changes the keypoint model).
+Both are run through Hugging Face transformers, one image at a time, inside the person box that the RTMDet pass
+already found (models.Boxes; same detector and tracker for every front-end, so a comparison only changes the keypoint
+model).
 """
 import numpy as np
 
@@ -19,7 +21,17 @@ MODELS = {
     "sapiens2": "facebook/sapiens2-pose-0.4b",
     "sapiens2-1b": "facebook/sapiens2-pose-1b",
 }
-DEFAULT = "hrnet"
+DEFAULT = "sapiens2"
+# Front-ends whose weights and training data allow commercial use (see LICENCES.md). Only these may serve live jobs.
+LIVE_OK = ("sapiens2", "sapiens2-1b")
+
+
+def live_frontend(name=None):
+    """The front-end a live (paying-user) job may use; refuses HRNet and SynthPose, which are bench-only."""
+    name = name or DEFAULT
+    if name not in LIVE_OK:
+        raise ValueError(f"keypoint front-end {name!r} is bench-only; live jobs use one of {LIVE_OK}")
+    return name
 
 
 def to_kp(kps, scores, index):

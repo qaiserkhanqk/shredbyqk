@@ -5,12 +5,14 @@ Selftest: cd server/deep && ~/.local/bin/modal run modal_app.py::selftest      (
 
 Functions and hardware (chosen per job, so the GPU only runs while a network runs):
   api        web endpoint (uploads, jobs)            CPU, 1 container, scales to zero
-  pose2d     HRNet 2D keypoints + person boxes       T4 GPU     (path A, and boxes for path B)
+  detect     RTMDet person boxes + tracking          T4 GPU     (live jobs: both paths)
+  keypoints  Sapiens2 2D keypoints in those boxes    L4 GPU     (live jobs; needs the Hugging Face token)
+  pose2d     HRNet 2D keypoints + boxes              T4 GPU     (bench and bake-off only: non-commercial labels)
   body3d     SAM 3D Body 3D keypoints                L4 GPU     (path B; needs the Hugging Face token)
   process    calibration, triangulation, augmenter,  CPU x2
              OpenSim, combining, events
   sweep      daily clean-up of abandoned/expired uploads   CPU
-Secrets: `shred-deep` (DEEP_ACCESS_KEYS), optional `shred-hf` (HF_TOKEN for the SAM 3D Body weights).
+Secrets: `shred-deep` (DEEP_ACCESS_KEYS), `shred-hf` (HF_TOKEN for the SAM 3D Body and Sapiens2 weights).
 """
 import os
 import time
@@ -101,8 +103,9 @@ sam_img = _src(
 )
 
 
-# Optional keypoint front-ends (deep/frontends.py) through Hugging Face transformers. Default stays HRNet.
-FRONTEND = os.environ.get("DEEP_KEYPOINTS", "hrnet")
+# Keypoint front-ends (deep/frontends.py) through Hugging Face transformers. Live jobs use Sapiens2 (QK, 12 Dec 2026);
+# HRNet and SynthPose are bench-only because of their training-data licences (LICENCES.md).
+FRONTEND = os.environ.get("DEEP_KEYPOINTS", "sapiens2")
 kp_img = _src(
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("libgl1", "libglib2.0-0")
@@ -140,12 +143,32 @@ class Pose:
         return {k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in out.items()}
 
 
-# ---------- GPU: optional keypoint front-ends (SynthPose, Sapiens2) ----------
+# ---------- GPU: person boxes only (RTMDet), for live jobs ----------
+
+@app.cls(image=pose_img, gpu=None if _CPU_ONLY else "T4", volumes={"/data": data, "/weights": weights}, timeout=900, scaledown_window=60)
+class Detect:
+    @modal.enter()
+    def load(self):
+        from deep.models import Boxes
+
+        self.m = Boxes()
+        weights.commit()
+
+    @modal.method()
+    def run(self, path, preset, start_s=0.0, end_s=None):
+        from deep import video
+
+        data.reload()
+        out = self.m.video(video.read(path, preset, start_s, end_s))
+        return {k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in out.items()}
+
+
+# ---------- GPU: keypoint front-ends (Sapiens2 live; SynthPose bench-only) ----------
 
 @app.cls(image=kp_img, gpu=None if _CPU_ONLY else "L4", volumes={"/data": data, "/weights": weights, "/bench": bench_vol},
          secrets=hf, timeout=1800, scaledown_window=60)
 class Keypoints:
-    frontend: str = modal.parameter(default="synthpose")
+    frontend: str = modal.parameter(default="sapiens2")
 
     @modal.enter()
     def load(self):
@@ -158,7 +181,7 @@ class Keypoints:
 
     @modal.method()
     def run(self, path, preset, boxes, start_s=0.0, end_s=None):
-        """Keypoints inside the person boxes the default HRNet pass found for the same frames."""
+        """Keypoints inside the person boxes the RTMDet pass (Detect, or Pose on the bench) found for the same frames."""
         from deep import video
 
         data.reload()
@@ -167,15 +190,22 @@ class Keypoints:
         return {k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in out.items()}
 
 
-def pose_with_frontend(frontend=None):
-    """pose_fn for analyse(): HRNet finds and tracks the athlete; another front-end, if chosen, redoes the keypoints."""
+def pose_with_frontend(frontend=None, timing=None):
+    """pose_fn for live jobs: RTMDet finds and tracks the athlete, then a commercially usable front-end (Sapiens2)
+    gives the keypoints. HRNet never runs here; deep.frontends.live_frontend refuses bench-only front-ends."""
     frontend = frontend or FRONTEND
+    if frontend not in ("sapiens2", "sapiens2-1b"):  # same list as deep.frontends.LIVE_OK (numpy-free here)
+        raise ValueError(f"keypoint front-end {frontend!r} is bench-only")
 
     def run(path, preset, start_s=0.0, end_s=None):
-        c = Pose().run.remote(path, preset, start_s, end_s)
-        if frontend == "hrnet":
-            return c
-        return Keypoints(frontend=frontend).run.remote(path, preset, c["boxes"], start_s, end_s)
+        t0 = time.time()
+        c = Detect().run.remote(path, preset, start_s, end_s)
+        t1 = time.time()
+        out = Keypoints(frontend=frontend).run.remote(path, preset, c["boxes"], start_s, end_s)
+        if timing is not None:
+            timing["detectS"] = round(t1 - t0, 1)
+            timing["keypointsS"] = round(time.time() - t1, 1)
+        return out
     return run
 
 
@@ -822,8 +852,7 @@ def smoke_job():
     t0 = _t.time()
     timing = {}
 
-    def pose(*a):
-        s = _t.time(); r = Pose().run.remote(*a); timing["poseS"] = round(_t.time() - s, 1); return r
+    pose = pose_with_frontend(timing=timing)
 
     def body(*a):
         s = _t.time(); r = Body().run.remote(*a); timing["bodyS"] = round(_t.time() - s, 1); return r
@@ -831,7 +860,7 @@ def smoke_job():
     req = {"uploads": [{"id": "smoke"}], "preset": "other", "heightCm": 175, "massKg": 70}
     out = analyse("smoke", req, ["/data/smoke/clip.mp4"], pose, body, hf_ok=bool(os.environ.get("HF_TOKEN")))
     timing["totalS"] = round(_t.time() - t0, 1)
-    return {"timing": timing, "method": out["deep"]["method"], "rows": [(r["k"], r.get("max"), r.get("sd"), r.get("level")) for r in out["summary"]["rows"]],
+    return {"timing": timing, "frontend": out["deep"].get("quality", {}).get("frontend"), "method": out["deep"]["method"], "rows": [(r["k"], r.get("max"), r.get("sd"), r.get("level")) for r in out["summary"]["rows"]],
             "hidden": out["deep"]["hidden"], "frames": out["info"]["frames"]}
 
 

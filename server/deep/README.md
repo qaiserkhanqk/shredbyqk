@@ -12,7 +12,7 @@ Never call the output "accurate" or "validated" in the app. The only external co
 
 | Path | Input | Steps | Machine |
 |---|---|---|---|
-| **A: two phones** | two videos of the same reps (side-on + front corner) | HRNet-W48 2D keypoints (MMPose, with RTMDet person boxes) → time sync from movement → calibration from the athlete's own body (or an 8 × 6 checkerboard with 3 cm squares) → triangulation → OpenCap marker augmenter (43 markers) → OpenSim scaling + inverse kinematics | T4 GPU for keypoints, CPU for the rest |
+| **A: two phones** | two videos of the same reps (side-on + front corner) | Sapiens2 2D keypoints (inside RTMDet person boxes) → time sync from movement → calibration from the athlete's own body (or an 8 × 6 checkerboard with 3 cm squares) → triangulation → OpenCap marker augmenter (43 markers) → OpenSim scaling + inverse kinematics | T4 GPU for boxes, L4 GPU for keypoints, CPU for the rest |
 | **B: one phone** | one side-on video | SAM 3D Body (MHR skeleton) → OpenSim (same model as `server/body3d`) | L4 GPU, CPU |
 | **Combined** | both | each angle weighted by how much each path can be trusted for it (camera view, plane of movement, tracking); angles too uncertain to show are **left out**, so no Performance Lab rule can fire on them | CPU |
 
@@ -77,8 +77,9 @@ stopped after a dropped connection (tested against a fake server that drops ever
 
 ## Keypoint front-end bake-off (SynthPose, Sapiens2 vs HRNet)
 
-Optional front-ends for the two-phone path live in `deep/frontends.py`; the default stays HRNet. Switch the live
-server only after the bake-off backs it: `DEEP_KEYPOINTS=synthpose|sapiens2 modal deploy modal_app.py`.
+Front-ends live in `deep/frontends.py`. Since 12 Dec 2026 live jobs use **Sapiens2** (QK's decision: HRNet's
+COCO-WholeBody training labels are non-commercial). HRNet and SynthPose run only in the bench and bake-off; the
+server refuses them for live jobs. `DEEP_KEYPOINTS=sapiens2-1b` picks the larger Sapiens2 model.
 Licences: see LICENCES.md (SynthPose's training data is non-commercial; Sapiens2 has use limits).
 
 1. Pull only the needed trials out of OpenCap's zip (standard library, no unpacking of the whole 19 GB):
