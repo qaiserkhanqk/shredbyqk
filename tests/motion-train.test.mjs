@@ -101,6 +101,7 @@ const SAMPLES = {
   'kick faults': ['kick', { separation: 12, hipAddR: 22 }],
   'other': ['other', {}],
   'sprint low drive only': ['sprint', { hipL: 60, hipR: 62 }],
+  'sprint slow-motion overstride (Deep analysis)': ['sprint', { running: { overstrideCm: 38, shinDeg: 16, contactMs: 130 } }],
 };
 const fired = new Set(), drafts = {};
 for (const [name, [preset, v]] of Object.entries(SAMPLES)) {

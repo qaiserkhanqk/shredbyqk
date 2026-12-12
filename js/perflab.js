@@ -10,7 +10,7 @@
 // and enforced again by row-level security on the server. Local-only fallback: the object lives in localStorage
 // (PERF_KEY) so the whole flow works on one device now, for demos.
 // Wording: coaching and screening estimates, never a diagnosis; angles are "about"; no promised results.
-import { RULES, RETEST, FINDINGS, GOOD_LINES, BANNED, WEAK_LINK, COVER_GRACE_DAYS } from './perflab-rules.js';
+import { MATTERS, RULES, RETEST, FINDINGS, GOOD_LINES, BANNED, WEAK_LINK, COVER_GRACE_DAYS } from './perflab-rules.js';
 import { ageNow } from './aigate.js';
 import { indexAtKneeBend } from './lab3d.js';
 
@@ -64,13 +64,32 @@ export function buildReport(result, { preset = 'squat', arm = 'R' } = {}) {
   const s = result?.summary || {}, ser = result?.series || {};
   const curves = {};
   if (Array.isArray(ser.t)) { curves.t = thin(ser.t, 120); for (const k of Object.keys(ser)) if (k !== 't') curves[k] = thin(ser[k], 120); }
-  return {
+  const out = {
     preset, presetName: PRESETS[preset] || PRESETS.other, arm, engine: result?.engine?.name || 'SAM 3D Body + OpenSim (server)',
     key: s.key ? { label: s.key.label, t: s.key.t ?? null } : null,
     rows: (s.rows || []).map(r => ({ k: r.k, name: r.name, min: r.min, max: r.max, range: r.range, at: r.at ?? null })),
     sides: (s.asym || []).map(x => ({ name: x.name, left: x.left, right: x.right, diff: x.diff, pct: x.pct })),
     flags: [...(s.flags || [])], notes: [...(s.notes || [])], curves,
     info: result?.info ? { frames: result.info.frames, duration: result.info.duration, trackedFraction: result.info.trackedFraction } : null,
+    ...deepPart(result?.deep),
+  };
+  if (out.runRows) { out.rows.push(...out.runRows); delete out.runRows; }
+  return out;
+}
+
+/** Running numbers from a slow-motion Deep analysis clip become ordinary rows, so the sprint rules can read them. */
+const RUN_ROWS = [['overstrideCm', 'Overstride at foot strike (cm)', 'overstrideCm'], ['shinStrikeDeg', 'Shin angle at foot strike', 'shinDeg'], ['contactMs', 'Ground contact time (ms)', 'contactMs']];
+
+/** Deep analysis extras (server/deep): how it was measured, how sure we are per angle, what was hidden, key events. */
+function deepPart(d) {
+  if (!d || typeof d !== 'object') return {};
+  const rel = {};
+  for (const [k, r] of Object.entries(d.reliability || {})) if (r && typeof r === 'object') rel[k] = { name: r.name || null, sd: fin(r.sd) ? +(+r.sd).toFixed(1) : null, level: r.level || null, shown: r.shown !== false, note: r.note || null };
+  const run = d.events?.running;
+  const runRows = run?.available ? RUN_ROWS.filter(([, , src]) => fin(run[src])).map(([k, name, src]) => ({ k, name, min: run[src], max: run[src], range: 0, at: run[src] })) : [];
+  return {
+    deep: { method: d.method || null, methodText: d.methodText || '', grade: d.grade || 'coaching and screening grade estimate', hidden: [...(d.hidden || [])], reliability: rel, events: d.events || {} },
+    ...(runRows.length ? { runRows } : {}),
   };
 }
 
@@ -139,7 +158,7 @@ export function evaluate(rule, report) {
   if (!best) return null;
   const when = rule.moment === 'max' ? 'highest over the clip' : rule.moment === 'min' ? 'lowest over the clip' : rule.moment === 'knee60' ? 'about 60° of knee bend on the way down' : (report.key?.label?.toLowerCase() || 'key moment');
   return { v: round(best.v), side: rule.side || null, score: best.score, k: best.k,
-    why: `${metricName(report, best.k)}: about ${round(best.v)}° at the ${when} (rule: ${rule.test.gt != null ? 'more than ' + rule.test.gt : 'less than ' + rule.test.lt}°).` };
+    why: `${metricName(report, best.k)}: about ${round(best.v)}${rule.unit ?? '°'} at the ${when} (rule: ${rule.test.gt != null ? 'more than ' + rule.test.gt : 'less than ' + rule.test.lt}${rule.unit ?? '°'}).` };
 }
 
 /** Programme for a rule and movement: the movement's list, else the default. */
@@ -227,7 +246,7 @@ export function swapDrill(draft, i, j, id) {
 export function athleteVersion(test, draft, lib = null, { by = null, now = Date.now() } = {}) {
   return {
     testId: test.id, athleteId: test.athleteId, clubId: test.clubId, at: test.at, preset: test.preset, presetName: PRESETS[test.preset] || PRESETS.other,
-    findings: draft.findings.map(f => ({ text: String(f.text).trim(), weakLink: WEAK_LINK[f.rule] || null, drills: (f.drills || []).map(d => ({ id: d.id, name: lib?.[d.id]?.name || d.id, sets: d.sets, reps: d.reps, perWeek: d.perWeek })) })),
+    findings: draft.findings.map(f => ({ text: String(f.text).trim(), matters: MATTERS[f.rule] || null, weakLink: WEAK_LINK[f.rule] || null, drills: (f.drills || []).map(d => ({ id: d.id, name: lib?.[d.id]?.name || d.id, sets: d.sets, reps: d.reps, perWeek: d.perWeek })) })),
     retestAt: draft.retestAt, keyNumbers: (test.keyNumbers || []).map(k => ({ k: k.k, label: k.label, v: k.v })),
     releasedBy: by, releasedAt: now,
   };
@@ -384,5 +403,8 @@ export function sampleResult(preset = 'squat', v = {}) {
   if (preset === 'bowling' && v.elbowFlag != null) flags.push(`Bowling elbow: straightened about ${v.elbowFlag}° in the last 0.15 s before release. One camera can't judge this reliably: screening only, official tests use accredited labs.`);
   const t = Array.from({ length: 90 }, (_, i) => +(i / 30).toFixed(3));
   const series = { t, ...Object.fromEntries(Object.entries(vals).map(([k, x]) => [k, t.map((_, i) => +(x * (0.5 - 0.5 * Math.cos(i / 89 * 2 * Math.PI))).toFixed(1))])) };
-  return { engine: { name: 'SAM 3D Body + OpenSim (server)' }, summary: { preset, key, rows, asym, flags, notes: ['Estimate from one camera, processed on the app’s server.', 'Coaching and screening grade. Not a medical test.'] }, series, info: { frames: 90, hz: 30, duration: 3, trackedFraction: 1 } };
+  const out = { engine: { name: 'SAM 3D Body + OpenSim (server)' }, summary: { preset, key, rows, asym, flags, notes: ['Estimate from one camera, processed on the app’s server.', 'Coaching and screening grade. Not a medical test.'] }, series, info: { frames: 90, hz: 30, duration: 3, trackedFraction: 1 } };
+  // v.running = { overstrideCm, shinDeg, contactMs }: a sample Deep analysis slow-motion sprint (js/deep.js).
+  if (v.running) out.deep = { method: 'one-camera', methodText: 'Sample', grade: 'coaching and screening grade estimate', hidden: [], reliability: {}, events: { running: { available: true, ...v.running } } };
+  return out;
 }
