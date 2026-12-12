@@ -31,7 +31,8 @@ function health({ sleepH = 7.5, hrv = 60, rhr = 55, temp = 34.0 } = {}) {
   return { data: { nights, nightly, daily } };
 }
 const ferritin = (si, agoDays) => ({ id: 'ferritin', si, unit: B.marker('ferritin').units[0], at: NOW - agoDays * DAY, lo: 30, hi: 400 });
-const person = ({ sleepH = 4.5, bloods = [ferritin(18, 3)] } = {}) => ({ profile: { sex: 'female', age: 29, goal: 'muscle' }, sessions: [], loads: [], readiness: [], moodLog: [], health: health({ sleepH }), longevity: { bloods } });
+const vitd = (si, agoDays) => ({ id: 'vitd', si, unit: B.marker('vitd').units[0], at: NOW - agoDays * DAY });
+const person = ({ sleepH = 4.5, bloods = [ferritin(18, 3), vitd(30, 3)] } = {}) => ({ profile: { sex: 'female', age: 29, goal: 'muscle' }, sessions: [], loads: [], readiness: [], moodLog: [], health: health({ sleepH }), longevity: { bloods } });
 /** What js/hormones-ui.js getCycleSignals returns for a natural cycle on the after-ovulation estimate. */
 const cycleScreen = (o = {}) => ({ status: 'natural', label: 'Natural cycle', paused: false, phase: { status: 'estimate', label: 'Possibly after ovulation (estimate)' }, evidence: 'strong', lhUnreliable: false, lastPeriod: '2026-11-20', starts: ['2026-09-26', '2026-10-24', '2026-11-20'], nextStart: '2026-12-18', ...o });
 
@@ -70,10 +71,11 @@ const decide = async (s, o = {}) => BT.decideToday(s, { now: NOW, ...(await inpu
   const d = await decide(S);
   const tiers = d.changes.map(c => c.tier), rules = d.changes.map(c => c.rule);
   ok('very short sleep fires (recovery)', d.fired.includes('recovery.very-short-sleep'), d.fired);
-  ok('low ferritin fires (bloods)', d.fired.includes('bloods.ferritin-low'), d.fired);
+  // Ferritin is private review only since the 12 Dec handoff patch: it never reaches the daily brain. Vitamin D carries the ranking checks.
+  ok('low ferritin never fires; low vitamin D does (bloods)', !d.fired.includes('bloods.ferritin-low') && d.fired.includes('bloods.vitd-low'), d.fired);
   ok('recovery change comes first', d.changes[0]?.rule.startsWith('recovery.'), rules);
   // Sleep takes both of today's change slots (CAP.changesPerDay); the iron change is ranked after it and capped, not lost.
-  const iron = d.changes.find(c => c.rule === 'bloods.ferritin-low') || d.rejected.find(r => r.rule === 'bloods.ferritin-low');
+  const iron = d.changes.find(c => c.rule === 'bloods.vitd-low') || d.rejected.find(r => r.rule === 'bloods.vitd-low');
   ok('the bloods change ranks after recovery (kept or capped)', iron && iron.tier > d.changes[0].tier && (d.changes.includes(iron) || ['cap', 'overruled'].includes(iron.reason)), { changes: rules, rejected: d.rejected });
   ok('changes ordered by tier', tiers.every((t, i) => !i || tiers[i - 1] <= t), tiers);
   const sig = Object.fromEntries(d.explain.signals.map(x => [x.key, x]));
@@ -89,7 +91,7 @@ const decide = async (s, o = {}) => BT.decideToday(s, { now: NOW, ...(await inpu
   ok('Why: sleep row', /Sleep last night/.test(html), html.slice(0, 200));
   ok('Why: ferritin row', /Ferritin/.test(html));
   ok('Why: cycle row, marked private', /Cycle<\/td>|Cycle <span class="muted small">\(private\)/.test(html) && /luteal/.test(html));
-  ok('Why: the sleep change and the iron rule both listed', /very-short-sleep/.test(html) && /ferritin-low/.test(html));
+  ok('Why: the sleep change and the vitamin D rule both listed, no ferritin rule', /very-short-sleep/.test(html) && /vitd-low/.test(html) && !/ferritin-low/.test(html));
 
   // A logged period with cramps: the cycle rule fires too, and ranks below recovery and bloods.
   screen = cycleScreen({ phase: { status: 'observed', label: 'Menstruation' } });
@@ -97,7 +99,7 @@ const decide = async (s, o = {}) => BT.decideToday(s, { now: NOW, ...(await inpu
   const d2 = await decide(S2);
   ok('period + cramps fires the cycle rule', d2.fired.includes('cycle.period-cramps'), d2.fired);
   const tierOf = id => d2.explain.fired.find(f => f.id === id)?.tier;
-  ok('tiers: recovery < bloods < cycle', tierOf('recovery.very-short-sleep') < tierOf('bloods.ferritin-low') && tierOf('bloods.ferritin-low') < tierOf('cycle.period-cramps'), d2.explain.fired);
+  ok('tiers: recovery < bloods < cycle', tierOf('recovery.very-short-sleep') < tierOf('bloods.vitd-low') && tierOf('bloods.vitd-low') < tierOf('cycle.period-cramps'), d2.explain.fired);
 
   // Old ferritin (retest due) is shown but not acted on.
   screen = cycleScreen();
