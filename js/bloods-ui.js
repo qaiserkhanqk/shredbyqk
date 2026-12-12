@@ -47,7 +47,7 @@ export function plainName(id) {
 /** Low / High / Good, from the plan band when there is a rule for it, else from the range. */
 export function statusOf(r, sex) {
   const rule = RULES.find(x => x.markers.includes(r.entry.id));
-  if (rule && !r.marker.hormone && BP.band(rule, r.entry, sex).band !== 'none') { const b = BP.band(rule, r.entry, sex); if (b.band !== 'optimal') return { word: b.side === 'low' ? 'Low' : 'High', need: true, urgent: b.band === 'urgent', rule: rule.id }; return { word: 'Good', need: false, rule: rule.id }; }
+  if (rule && !r.marker.hormone && BP.band(rule, r.entry, sex).band !== 'none') { const b = BP.band(rule, r.entry, sex); if (b.band === 'preferred') return { word: 'In range', need: false, rule: rule.id, note: `Inside the lab's range. Some guidance prefers it a little ${b.side === 'low' ? 'higher' : 'lower'}; nothing in your plan changes.` }; if (b.band !== 'optimal') return { word: b.side === 'low' ? 'Low' : 'High', need: true, urgent: b.band === 'urgent', rule: rule.id }; return { word: 'Good', need: false, rule: rule.id }; }
   if (r.level === 'urgent' || r.level === 'review' || r.level === 'outside') return { word: r.where === 'below' ? 'Low' : 'High', need: true, urgent: r.level !== 'outside', rule: null };
   return { word: r.level === 'none' ? 'No range' : 'Good', need: false, rule: null };
 }

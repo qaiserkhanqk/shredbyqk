@@ -54,8 +54,12 @@ export function band(rule, entry, sex) {
   if (range.hi != null && v > range.hi) return { band: 'out', side: 'high', range };
   let o = pickSex(rule.optimal, sex, entry.id);
   if (rule.optimalPad && range.lo != null) o = [range.lo + rule.optimalPad, null];
-  if (o && o[0] != null && v < o[0]) return { band: 'borderline', side: 'low', range };
-  if (o && o[1] != null && v > o[1]) return { band: 'borderline', side: 'high', range };
+  // Inside the lab's own printed range, the app's preferred target is a preference, not a lab flag (review 12 Dec 2026,
+  // same as ferritin 40): band 'preferred', described privately, with no automatic plan, meal, supplement or Today
+  // change. With no lab range entered, the app's typical range applies and 'borderline' keeps its plan actions.
+  const pref = range.source === 'lab' ? 'preferred' : 'borderline';
+  if (o && o[0] != null && v < o[0]) return { band: pref, side: 'low', range };
+  if (o && o[1] != null && v > o[1]) return { band: pref, side: 'high', range };
   return { band: 'optimal', side: null, range };
 }
 /** The rule's latest result (of any of its markers), and the one before it. */
@@ -69,7 +73,7 @@ export function actionsFor(rule, b, sex) {
   if (rule.men && sex !== 'male') return { kind: 'none', actions: [] };
   if (b.band === 'urgent') return { kind: 'urgent', actions: [] };
   if (rule.privateReview) return {kind:'none',actions:[]};
-  if (b.band === 'optimal') return { kind: 'clear', actions: [] };
+  if (b.band === 'optimal' || b.band === 'preferred') return { kind: 'clear', actions: [] }; // preferred: inside the lab range
   const acts = rule[b.side]?.[b.band] || [];
   if ((rule.doctorOnly || []).includes(b.side) || !acts.length) return { kind: b.band === 'out' ? 'doctor' : 'none', actions: [] };
   return { kind: 'plan', actions: acts };
@@ -122,7 +126,16 @@ export function update(S, now = Date.now()) {
   retireLegacyFerritin(w);
   for (const rule of RULES) {
     if(rule.privateReview)continue;
-    const { last: e, prev } = latestFor(rule, log); if (!e || !B.marker(e.id)) continue;
+    const { last: e, prev } = latestFor(rule, log);
+    // Result deleted: remove everything this rule added (review 12 Dec 2026). Only when the results list is really
+    // loaded; a missing list is an incomplete load, never a deletion.
+    if (!e && Array.isArray(S?.longevity?.bloods)) {
+      const mine = Object.values(w.changes).filter(c => c.rule === rule.id);
+      for (const c of mine) delete w.changes[c.key];
+      if (mine.length) card.removed.push({ rule: rule.id, why: `${rule.name}: result removed`, back: false, keys: mine.map(c => c.key), texts: mine.map(c => c.text) });
+      delete w.markers[rule.id];
+    }
+    if (!e || !B.marker(e.id)) continue;
     const seen = w.markers[rule.id]; if (seen && seen.sampleAt >= e.at && seen.si === e.si) continue;
     const b = band(rule, e, sex), what = actionsFor(rule, b, sex), why = whyText(rule, e, b.range, prev);
     card.day = Math.max(card.day || 0, e.at);
@@ -142,7 +155,7 @@ export function update(S, now = Date.now()) {
         sampleAt: e.at, since: now, ...(a.perWeek ? { perWeek: a.perWeek } : {}), startIndex: 0 };
       card.added.push(key);
     }
-    const retestAt = b.band === 'optimal' ? null : Math.max(e.at + (rule.retestWeeks || RETEST_WEEKS) * WEEK, now + 2 * WEEK);
+    const retestAt = b.band === 'optimal' || b.band === 'preferred' ? null : Math.max(e.at + (rule.retestWeeks || RETEST_WEEKS) * WEEK, now + 2 * WEEK);
     w.markers[rule.id] = { band: b.band, side: b.side, sampleAt: e.at, si: e.si, unit: e.unit, id: e.id, retestAt, why };
   }
   if (!card.added.length && !card.removed.length && !card.doctor.length && !card.urgent.length) return null;

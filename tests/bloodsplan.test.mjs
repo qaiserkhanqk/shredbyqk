@@ -21,7 +21,9 @@ ok('ferritin 40 (in lab range, under 50) → inside lab interval', band('ferriti
 ok('ferritin 80 → optimal', band('ferritin', e('ferritin', 80, 3, { lo: 30, hi: 400 })) === 'optimal');
 ok('ferritin: the lab\'s own range is used (lab low 10: 18 is optimal, not out)', band('ferritin', e('ferritin', 18, 3, { lo: 10, hi: 300 })) === 'optimal');
 ok('haemoglobin 95 g/L → urgent', band('hb', e('hb', 95, 3, { lo: 120, hi: 155 })) === 'urgent');
-ok('haemoglobin 125 (within 10 of lab low 120) → borderline', band('hb', e('hb', 125, 3, { lo: 120, hi: 155 })) === 'borderline');
+// Changed 12 Dec 2026 (review): inside the lab's own printed range the app's preferred target is a preference, not a lab
+// flag. It is 'preferred' (no automatic plan change). Without a lab range, 'borderline' and its actions are unchanged (below).
+ok('haemoglobin 125 inside lab range 120–155 → preferred (was borderline)', band('hb', e('hb', 125, 3, { lo: 120, hi: 155 })) === 'preferred');
 ok('haemoglobin 140 → optimal', band('hb', e('hb', 140, 3, { lo: 120, hi: 155 })) === 'optimal');
 ok('vitamin D 40 nmol/L (no lab range) → out; 60 → borderline; 90 → optimal', band('vitd', e('vitd', 40)) === 'out' && band('vitd', e('vitd', 60)) === 'borderline' && band('vitd', e('vitd', 90)) === 'optimal');
 ok('B12 120 → out; 180 → borderline; 300 → optimal', band('b12', e('b12', 120)) === 'out' && band('b12', e('b12', 180)) === 'borderline' && band('b12', e('b12', 300)) === 'optimal');
@@ -31,7 +33,8 @@ ok('LDL 2.5 → optimal; 3.2 → borderline; 4.2 (lab high 3.4) → out', band('
 ok('triglycerides 1.2 → optimal; 1.6 → borderline', band('tg', e('tg', 1.2)) === 'optimal' && band('tg', e('tg', 1.6)) === 'borderline');
 ok('hs-CRP 0.6 → optimal; 2 → borderline; 5 → out; 12 → urgent', band('crp', e('hscrp', 0.6)) === 'optimal' && band('crp', e('hscrp', 2)) === 'borderline' && band('crp', e('hscrp', 5)) === 'out' && band('crp', e('hscrp', 12)) === 'urgent');
 ok('omega-3 index 3% → out; 6% → borderline; 9% → optimal', band('omega3', e('omega3', 3)) === 'out' && band('omega3', e('omega3', 6)) === 'borderline' && band('omega3', e('omega3', 9)) === 'optimal');
-ok('HDL: men 1.1 → borderline, women 1.3 → borderline', band('hdl', e('hdl', 1.1, 3, { lo: 1.0 }), 'male') === 'borderline' && band('hdl', e('hdl', 1.3, 3, { lo: 1.2 }), 'female') === 'borderline');
+ok('HDL inside the lab low (men 1.1 / lo 1.0, women 1.3 / lo 1.2) → preferred (was borderline)', band('hdl', e('hdl', 1.1, 3, { lo: 1.0 }), 'male') === 'preferred' && band('hdl', e('hdl', 1.3, 3, { lo: 1.2 }), 'female') === 'preferred');
+ok('HDL with no lab range: men 1.1 → still borderline', band('hdl', e('hdl', 1.1), 'male') === 'borderline');
 ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c', 'glucose', 'ldl', 'hdl', 'tg', 'hscrp', 'tsh', 'alt', 'ast', 'creat', 'egfr', 'testo', 'omega3'].every(id => RULES.some(r => r.markers.includes(id))));
 
 /* ---------- Update: low hb → changes, with a Why line ---------- */
