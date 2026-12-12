@@ -4626,6 +4626,14 @@ function renderRehabDashboard() {
       const req = ev.items.filter(i => !i.advisory), wait = req.filter(i => !i.met && (i.test || i.check));
       return wait.length && req.every(i => i.met || i.test || i.check) && p.phase < c.phases.length - 1 && !p.paused
         ? `<button type="button" class="card rehab-today" id="measureWait"><span class="eyebrow" style="color:var(--z1)">Next phase</span><b>Only ${wait.length === 1 ? 'one measurement' : `${wait.length} measurements`} left</b><span class="muted small">${esc(wait.map(i => i.label).slice(0, 2).join('; '))}. Measure it now to see if you can move on.</span></button>` : ''; })()}
+    ${(() => { // Today's session first (QK, 2026-12-12; ux-benchmark rehab B5 #1 and #8): one card, one filled Start.
+      // Safety prompts above keep their place; a paused programme or the first range test shows no Start here.
+      if (p.paused || firstTest || !rng.list.length) return '';
+      const n = rng.list.length, first = rng.list[0][0], doneToday = p.checkins.some(k => dayKey(k.at) === dayKey(Date.now())), { done, want } = rehabWeek(p);
+      return `<div class="card stack" id="rehabSession"><span class="eyebrow">Today's session</span><b>${n} exercise${n === 1 ? '' : 's'} · pain limit ${limitOf(p)}/10</b>
+        <span class="muted small" id="rsWeek">${Math.min(done, 7)} of ${want} this week${doneToday ? ' · today\'s check-in is saved' : ''}</span>
+        ${doneToday ? '' : `<button class="cta" type="button" id="rsStart" data-train="${first}">Start with ${esc(LIB[first].name)}</button>`}
+        <button class="linkbtn" type="button" id="rsList" style="align-self:flex-start;min-height:44px">See all ${n} exercises</button></div>`; })()}
     <div class="card stack patient-file">
       <div class="card-head" style="margin:0"><div><span class="eyebrow">Your programme · phase ${p.phase + 1} of ${c.phases.length}${p.postOp ? ' · after surgery: follow your physio\'s plan' : ''}</span><h2 class="display h2">${esc(ph.name)}</h2><span class="muted small">${esc(ph.goal)}</span></div></div>
       <div class="phase-track">${c.phases.map((_, i) => `<i class="${i < p.phase ? 'done' : i === p.phase ? 'now' : ''}"></i>`).join('')}</div>
@@ -4637,7 +4645,7 @@ function renderRehabDashboard() {
       <div class="btn-row"><button class="ghost" type="button" id="shareReport">Share report</button><button class="ghost" type="button" id="clinicianBtn">Clinician mode</button></div>
     </div>
     <div id="progCards"></div>
-    <div class="card"><span class="eyebrow">Today's exercises</span>
+    <div class="card" id="rehabExList"><span class="eyebrow">Today's exercises</span>
       ${prof.length ? `<p class="small" id="rangeLine" style="margin:6px 0 0">${esc(rangeLine(prof))}${notMeasured.length && !firstTest ? ` <button type="button" class="linkbtn" data-romtest="${notMeasured[0].test}">Measure now</button>` : ''}</p>
         ${rng.changes.length ? `<details class="fold" id="rangeChanges"><summary class="small">What changed for your range (${rng.changes.length})</summary><ul class="small" style="margin:6px 0 0;padding-left:18px">${rng.changes.map(x => `<li>${esc(changeWords(x))}</li>`).join('')}</ul>
         <p class="muted small" style="margin:6px 0 0">Measure again as it improves: fuller versions come back when your range does.</p></details>` : ''}` : ''}
@@ -4693,6 +4701,7 @@ function renderRehabDashboard() {
   $('#reassessBtn') && ($('#reassessBtn').onclick = openReassess);
   $('#reviewAgain') && ($('#reviewAgain').onclick = () => openSafety(c, { area: c.area, screen: !!c.general }));
   $('#tfSkipDash') && ($('#tfSkipDash').onclick = () => { p.rangeCautious = true; note(p, 'Range tests skipped: cautious versions kept until you measure.'); persist(); renderRehab(); });
+  if ($('#rsList')) $('#rsList').onclick = () => $('#rehabExList')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   $('#shareReport').onclick = openReport;
   $('#clinicianBtn').onclick = openClinician;
   $('#nextPhase') && ($('#nextPhase').onclick = () => { p.phase++; p.phaseStartedAt = Date.now(); note(p, `Passed phase ${p.phase} checks. Moved to phase ${p.phase + 1}: ${c.phases[p.phase].name}.`); persist(); renderRehab(); say(`Great work. Phase ${p.phase + 1}: ${c.phases[p.phase].name}.`, { id: 'phase_' + Date.now(), priority: 'high' }); });
@@ -6571,6 +6580,12 @@ function renderWorkLog() {
       <div class="wl-foot"><button type="button" class="linkbtn wl-add" data-wladd="${e.k}">+ Add set</button>${S.exNotes?.[e.k] || wl.noteEdit === e.k ? '' : `<button type="button" class="linkbtn wl-add" data-wlnote="${e.k}">+ Note</button>`}</div>
     </div>`;
   }).join('');
+  // The next set to do gets a clear outline (QK, 2026-12-12; ux-benchmark training A5 #5), and comes into view after
+  // a tick. Never while a number is being typed, so it cannot fight the keyboard.
+  const nextRow = document.querySelector('#wlList .wl-row:not(.done)');
+  if (nextRow) { nextRow.classList.add('wl-next'); nextRow.setAttribute('aria-current', 'step');
+    if (wl.justTicked && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) nextRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  wl.justTicked = false;
   $('#wlRestToggle').textContent = `Rest timer: ${S.prefs?.restTimer === false ? 'off' : 'on'}`;
   $('#wlHelp').hidden = (S.workouts || []).length >= 2; // after two workouts the ✓ explains itself
   $('#wlFinish').textContent = wl.review ? 'Save changes' : p.done >= p.total && p.total ? 'Finish workout ✓' : 'Finish workout';
@@ -6681,7 +6696,7 @@ $('#wlList').addEventListener('click', e => {
     // No typo question: what they lift is what they lift (QK, 2026-12-04).
     const ty = wl.types?.[k]?.[row.dataset.wln] || '';
     const s = { at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: ty === 'F' ? 0 : 2.5, manual: true, target: plan.reps, ...(ty ? { type: ty } : {}) };
-    S.sessions.push(lastSet = s); logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
+    S.sessions.push(lastSet = s); logProgramDay(k); persist(); wl.justTicked = true; setTimeout(() => syncNow?.(), 2000);
     if (ty !== 'W') delete wl.edit[k]?.[row.dataset.wln]; // a warm-up row keeps its own weight if the set is undone
     // Ask how it felt only where it matters: a lift's first set ever (sets the working weight) and the last
     // planned set (how close to the limit). Middle sets keep the default. (QK, 2026-12-04: fewer taps.)

@@ -241,19 +241,22 @@
   <section class="screen" id="food">
     <div class="page-head"><div><span class="eyebrow" data-t>Nutrition</span><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
     <div class="food-cal" id="foodCal" aria-label="Days"></div>
-    <div class="card stack" id="foodToday"></div>
-    <div class="left-bar" id="foodLeftBar" hidden aria-live="off"></div>
-    <button type="button" class="cam-start" id="foodPhotoBtn"><span class="cam-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b data-t>Snap your meal</b><span data-t>One photo and it’s logged. The app names each dish and counts the portions; tap to fix anything.</span></span></button>
+    <!-- Add bar (QK, 2026-12-12; ux-benchmark nutrition 2d #1): one place to add food, whatever the method. Search on
+         top; photo, voice and barcode under it with the same ids and handlers as before. Photo leads. -->
+    <div class="card add-bar" id="foodAddBar">
+      <label class="field add-search"><span class="eyebrow" data-t>Search, or type the whole meal</span><span class="search-wrap"><input id="foodSearch" type="search" placeholder="do roti aur karahi · KFC zinger · gol gappay" autocomplete="off"><button type="button" class="search-clear" id="foodClear" aria-label="Clear" hidden>×</button></span></label>
+      <div class="add-ways"><button type="button" class="cam-start" id="foodPhotoBtn"><span class="cam-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b data-t>Snap your meal</b><span class="sr-only" data-t>One photo and it’s logged. The app names each dish and counts the portions; tap to fix anything.</span></span></button><button type="button" class="ghost" id="foodVoice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span data-t>Say what you ate</span></button><button type="button" class="ghost" id="foodScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg><span data-t>Scan barcode</span></button></div>
+    </div>
     <input type="file" accept="image/*" capture="environment" id="foodPhoto" hidden>
     <div id="foodPhotoBox" hidden></div>
     <div class="card stack quick-card" id="foodQuick" hidden></div>
-    <div class="log-tools"><button type="button" class="ghost" id="foodVoice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span data-t>Say what you ate</span></button><button type="button" class="ghost" id="foodScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg><span data-t>Scan barcode</span></button></div>
+    <div class="card stack add-panel" id="foodAdd" hidden></div>
+    <div class="card" id="foodResults" hidden></div>
+    <div class="card stack" id="foodToday"></div>
+    <div class="left-bar" id="foodLeftBar" hidden aria-live="off"></div>
     <label class="check small" id="foodVoiceEn"><input type="checkbox" id="foodVoiceEnOn"> <span><b>Voice: English only</b> <span class="muted">Listens in English. A food it isn’t sure of asks you first, and nothing is added until you tap Log it.</span></span></label>
     <label class="check small" id="foodCloudVoice" hidden><input type="checkbox" id="foodCloudVoiceOn"> <span><b>Cloud voice recognition (AI)</b> <span class="muted">Your voice clip goes through Shred’s server to OpenAI (an AI company in the US), which writes down what you said. Neither keeps the clip afterwards. Off by default; turn it off any time. Off: your phone’s built-in speech recognition is used (Apple may process it).</span></span></label>
     <label class="check small" id="foodCloudAI" hidden><input type="checkbox" id="foodCloudAIOn"> <span><b>Food AI (photos and voice help)</b> <span class="muted">Photos and food descriptions are sent to our AI provider to identify food; we don’t keep the photos. Off: nothing is sent, and you log by search, barcode or your phone’s own voice typing.</span></span></label>
-    <label class="field"><span class="eyebrow" data-t>Search, or type the whole meal</span><span class="search-wrap"><input id="foodSearch" type="search" placeholder="do roti aur karahi · KFC zinger · gol gappay" autocomplete="off"><button type="button" class="search-clear" id="foodClear" aria-label="Clear" hidden>×</button></span></label>
-    <div class="card stack add-panel" id="foodAdd" hidden></div>
-    <div class="card" id="foodResults" hidden></div>
     <!-- Food page order (QK, 2026-11-30): your numbers, add food, today (what you ate + what's left from your plan), what
          QK has learned, then your plan with the supplement guide inside it; weight and the weekly report below. -->
     <!-- A wedding or dawat today: one line above the day's food, which carries the adjusted meals (QK, 2026-12-05). -->
@@ -309,6 +312,8 @@
   <section class="screen" id="brain">
     <button type="button" class="back" data-back="" hidden>‹ Back</button>
     <div class="scene-hero neuro"><canvas class="hero-canvas" data-hero="neurons" aria-hidden="true"></canvas><div class="scene-copy"><span class="eyebrow">Mind</span><h1 class="display h1">Mind and brain</h1></div></div>
+    <!-- Support is one tap from the top of Mind and Peace (QK, 2026-12-12; ux-benchmark mental health 3.4 #2). -->
+    <button type="button" class="linkbtn support-top" data-support style="align-self:flex-end">Need support?</button>
     <div class="mind-quick" role="group" aria-label="Mind">
       <!-- Three ways in (QK, 2026-12-04): Peace, Quran (reading and memory were two buttons), Brain optimisation.
            Peace and Brain do the same here as on Home (optimise pass 2026-12-10): Peace opens Sukoon, Brain goes to the next brain step. -->
@@ -597,7 +602,7 @@
   <!-- SUKOON (calm) -->
   <section class="screen" id="calm">
     <button type="button" class="back" data-back="brain">‹ Mind</button>
-    <div class="page-head"><div><span class="eyebrow">Peace · Sukoon</span><h1 class="display h1">Calm your mind</h1></div></div>
+    <div class="page-head"><div><span class="eyebrow">Peace · Sukoon</span><h1 class="display h1">Calm your mind</h1></div><button type="button" class="linkbtn support-top" data-support>Need support?</button></div>
     <button class="cta calm-now" type="button" id="calmNow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Calm now</button>
     <p class="muted" style="margin:0">Or pick what you're feeling. You'll breathe slowly, listen to a short recitation, then make a dua from the Sunnah.</p>
     <div class="goal-grid" id="calmGoals" role="group" aria-label="What are you feeling?"></div>

@@ -42,6 +42,8 @@ export function initCalm(c) {
     if (!document.hidden && run && run.step !== 'listen') try { run.lock = await navigator.wakeLock?.request('screen'); } catch {}
   });
   $('#calmSupportLink').onclick = () => showSupport();
+  // The same sheet from the top of Peace and Mind (the sheet sits outside both screens).
+  document.addEventListener('click', e => { if (e.target.closest('[data-support]')) showSupport(); });
   $('#calmSheet').onclick = e => { if (e.target.id === 'calmSheet' || e.target.closest('[data-sheetback]')) closeSheet(); };
   $('#calmEnd').onclick = () => finish(true);
   $('#calmSkip').onclick = () => run && next();

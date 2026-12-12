@@ -46,6 +46,19 @@ export function initMood(c) {
 const faces = (cur, where) => `<div class="mood-faces" role="group" aria-label="How is your mood today?">${MD.MOODS.map(m =>
   `<button type="button" class="mood-face${cur?.mood === m.v ? ' on' : ''}" data-mood="set:${m.v}" aria-pressed="${cur?.mood === m.v}" id="${where}Face${m.v}"><span aria-hidden="true">${m.face}</span><span>${esc(m.word)}</span></button>`).join('')}</div>`;
 
+/* One matching next step after a mood tap (QK, 2026-12-12; ux-benchmark mental health 3.4 #1). An exercise, easy to
+   ignore, never advice about a condition. Muhammad's care card keeps priority: when it shows, this does not. */
+export const NEXT_STEP = Object.freeze({
+  low: { line: 'Two minutes of slow breathing is here if you want it.', cta: 'Calm now', attr: 'data-go="calm-now"' },
+  mid: { line: 'One minute of grounding can steady the day.', cta: 'Start grounding', attr: 'data-brain="ground"' },
+  high: { line: 'A good day is worth noting: three good things.', cta: 'Three good things', attr: 'data-brain="gratitude"' },
+});
+export const nextStepFor = mood => NEXT_STEP[mood <= 2 ? 'low' : mood === 3 ? 'mid' : 'high'];
+function nextStepHTML(mood) {
+  const n = nextStepFor(mood);
+  return `<div class="mood-next" id="moodNext"><span class="small">${esc(n.line)}</span><button type="button" class="ghost" id="moodNextBtn" ${n.attr}>${esc(n.cta)}</button></div>`;
+}
+
 /** Muhammad's card after three lowest days in a row. */
 function careCard(st) {
   const linked = !!ctx.S.cloud?.coach;
@@ -82,6 +95,7 @@ export function renderMood() {
       ${cur ? `<div class="mood-energy" role="group" aria-label="Energy (optional)"><span class="muted small">Energy</span>${MD.ENERGY.map(x => `<button type="button" class="mood-chip${cur.energy === x.v ? ' on' : ''}" data-mood="energy:${x.v}" aria-pressed="${cur.energy === x.v}">${esc(x.word)}</button>`).join('')}</div>
       <div class="mood-note-row"><input type="text" class="mood-note" id="moodNote" maxlength="${MD.MOOD.noteMax}" placeholder="One line about today (optional)" aria-label="Note about today (optional)" value="${esc(cur.note || '')}"><button type="button" class="ghost" data-mood="note">Save</button></div>
       <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}` : ''}
+      ${cur && !st ? nextStepHTML(cur.mood) : ''}
     </div>
     <div class="card stack" id="moodChartCard">
       <div class="card-head"><b>Your mood</b><div class="seg" role="group" aria-label="Chart range"><button type="button" class="${range === 7 ? 'on' : ''}" data-mood="range:7" aria-pressed="${range === 7}">7 days</button><button type="button" class="${range === 30 ? 'on' : ''}" data-mood="range:30" aria-pressed="${range === 30}">30 days</button></div></div>

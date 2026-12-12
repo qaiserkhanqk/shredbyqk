@@ -172,7 +172,7 @@ function doNext() {
   if (nx.kind === 'speed') return startSpeed();
   if (nx.kind === 'quran') return startReview();
   if (nx.kind === 'lesson') return openLesson(nx.id);
-  if (nx.kind === 'game') return showGames();
+  if (nx.kind === 'game') return nx.game === 'grid' ? startGrid() : nx.game === 'clash' ? startClash() : showGames();
   ctx.go('quran');
 }
 

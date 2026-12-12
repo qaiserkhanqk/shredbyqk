@@ -4,6 +4,7 @@
 import * as L from './longevity.js';
 import * as PU from './picture-ui.js';
 import * as BIO from './biology.js';
+import { nextStep } from './lgnext.js';
 import { initBloods, renderBloods } from './bloods-ui.js';
 
 let X = null;
@@ -38,7 +39,10 @@ const tileHTML = t => {
 
 export function renderLongevity() {
   const S = X.S;
-  $('#lgBio').innerHTML = `<div class="bio-grid">${BIO.tiles(S).map(tileHTML).join('')}</div>
+  // "Your next step" leads (js/lgnext.js). The "Genes, coming soon" tile is left out until there is something behind it.
+  const tiles = BIO.tiles(S, { genes: false }), ns = nextStep(tiles);
+  $('#lgBio').innerHTML = `${ns ? `<div class="card stack" id="lgNext" data-kind="${ns.kind}"><span class="eyebrow">Your next step</span><b id="lgNextLine">${esc(ns.line)}</b>${ns.cta ? `<button type="button" class="cta" id="lgNextBtn" data-go="${ns.go}">${esc(ns.cta)}</button>` : ''}</div>` : ''}
+    <div class="bio-grid">${tiles.map(tileHTML).join('')}</div>
     <p class="muted small" style="margin:0">Patterns from your own readings. Not a diagnosis.</p>`;
   PU.renderPicture(S);
 }

@@ -744,7 +744,11 @@ function initPlusUI() {
   search.addEventListener('input', renderAdd);
   document.addEventListener('pointerdown', e => {
     if (!addOpen || e.target.closest('#foodAdd, #foodSearch, #foodSheet, [data-addmeal], .search-wrap')) return;
-    addOpen = false; if (!e.target.closest('#foodResults')) addTarget = null; renderAdd();
+    const close = () => { if (!addOpen) return; addOpen = false; if (!e.target.closest('#foodResults')) addTarget = null; renderAdd(); };
+    // A tap on the results or the add bar must land first: closing the panel at finger-down slid the results up
+    // under the finger, so "Add these 3" and the first result needed two taps (found 2026-12-12). Close after the tap.
+    if (e.target.closest('#foodResults, #foodAddBar')) return void document.addEventListener('click', close, { once: true });
+    close();
   });
   box.onclick = e => {
     if (e.target.closest('[data-addto-clear]')) { addTarget = null; addOpen = false; return renderAdd(); }
@@ -1537,7 +1541,7 @@ export function applyPhotoGate() {
   for (const id of ['#foodPhotoBtn', '#snapMeal']) { const b = $(id); if (b) b.hidden = !ok; }
   const btn = $('#foodPhotoBtn'); if (!btn) return;
   let note = $('#foodPhotoMinor');
-  if (minor && !note) { note = document.createElement('p'); note.id = 'foodPhotoMinor'; note.className = 'muted small'; note.textContent = MINOR_PHOTO_NOTE; btn.after(note); }
+  if (minor && !note) { note = document.createElement('p'); note.id = 'foodPhotoMinor'; note.className = 'muted small'; note.textContent = MINOR_PHOTO_NOTE; (btn.closest('.add-bar') || btn).after(note); }
   if (note) note.hidden = !minor;
 }
 function showNoEndpoint() {
