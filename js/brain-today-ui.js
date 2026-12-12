@@ -11,6 +11,7 @@ import * as BS from './brain-signals.js';
 import * as BR from './brain-report.js';
 import { crisisLine } from './safety.js';
 import { dayKey } from './load.js';
+import * as PMA from './personal-model-app.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,7 +42,9 @@ export async function refresh({ force = false } = {}) {
     inputs = { bloods: await BS.readBloods(s), cycle: cycleOn ? await BS.readCycle(s) : null, dna: await BS.readDna(s), rehabArea: host.rehabArea?.() || null, tempC: host.tempC?.() };
     const before = JSON.stringify(BT.planAdjust(last));
     last = BT.decideToday(s, inputs); lastAt = Date.now();
-    BT.applyToday(s, last); host.persist();
+    BT.applyToday(s, last);
+    try { PMA.update(s, last); } catch (e) { console.warn('personal model', e); } // shadow learning; never changes the plan
+    host.persist();
     render();
     if (JSON.stringify(BT.planAdjust(last)) !== before) host.onChange?.();
     return last;

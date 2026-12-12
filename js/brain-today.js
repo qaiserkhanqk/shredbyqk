@@ -63,6 +63,10 @@ export function decideToday(S, opts = {}) {
   if (pl && !pl.undone && pl.rule === 'cycle.pattern-planned') sig.planned = { key: 'planned', value: true, at: day, source: 'your patterns', say: 'a day you usually find harder', private: true };
   ctx.caffeineMeasured = caffeineMeasured(S, now);
   const lock = st.coach?.locks?.[day] || null;
+  // Patterns and the heads-up are worked out first, so a plan for today can take part in today's rules (review 12-12, year replay).
+  let pats = null, fc = null;
+  try { pats = findPatterns(S, { now, cycle: ctx.natural ? opts.cycle : null, food: opts.food }); fc = forecast(S, pats, { now, cycle: ctx.natural ? opts.cycle : null }); } catch { pats = null; }
+  if (fc?.plan?.day === day && !pl) sig.planned = { key: 'planned', value: true, at: day, source: 'your patterns', say: 'a day you usually find harder', private: true };
   const fired = RULES.filter(r => applies(r, ctx, sig) && test(r.when, sig, ctx));
   const flagDay = fired.some(r => r.tier <= TIER.recovery);
   const decided = {}, rejected = [];
@@ -107,13 +111,15 @@ export function decideToday(S, opts = {}) {
   const cards = [];
   if (sig.moodLow14) cards.push({ kind: 'support', id: 'mind.support', text: SUPPORT_TEXT });
   if (changes.some(c => !c.undone) || lock) cards.push({ kind: 'plan', id: 'plan', ...(coachNote ? { note: `Your coach asked for a harder session. Kept as planned, not harder: ${flagReason(fired)}.` } : {}) });
-  let pats = null, fc = null;
-  try { pats = findPatterns(S, { now, cycle: ctx.natural ? opts.cycle : null, food: opts.food }); fc = forecast(S, pats, { now, cycle: ctx.natural ? opts.cycle : null }); } catch { pats = null; }
-  if (fc) cards.push({ kind: 'forecast', id: `forecast.${fc.kind}`, text: fc.text });
+  // Any sentence about today's plan is built from the FINAL changes (after locks, caps, undo and the coach), never from
+  // what a rule hoped to do. Protected (safety rest) days show no optional heads-up at all.
+  const hold = changes.some(c => c.tier <= TIER.safety && ['rest', 'rest-day'].includes(c.value));
+  const fcText = fc && !hold ? forecastText(fc, day, changes) : null;
+  if (fcText) cards.push({ kind: 'forecast', id: `forecast.${fc.kind}`, text: fcText });
   const ruleCards = fired.filter(r => r.card).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
   for (const p of pats?.items || []) if (p.kind === 'skin') ruleCards.push({ kind: 'pattern', id: `pattern.${p.id}`, tier: TIER.low, text: `Pattern noticed: ${p.text.replace(/^./, c => c.toLowerCase())}` });
   ruleCards.sort((a, b) => a.tier - b.tier || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.dna - b.dna);
-  for (const c of ruleCards) if (!cards.some(x => x.id === c.id)) cards.push(c);
+  for (const c of ruleCards) if (!cards.some(x => x.id === c.id) && !(hold && c.tier > TIER.recovery)) cards.push(c);
   const shown = cards.slice(0, CAP.cardsPerDay);
 
   const doctor = ctx.meds.length && changes.some(c => ['intensity', 'volume', 'session'].includes(c.setting)) ? 'You told us about a medicine or condition: check training changes with your doctor.' : null;
@@ -124,7 +130,19 @@ export function decideToday(S, opts = {}) {
     rejected, ignored: g.ignored,
     dnaBeaten: !!(sig['dna.caffeine']?.value === 'slow' && ctx.caffeineMeasured),
   };
-  return { day, changes, rejected, fired: fired.map(r => r.id), cards: shown, allCards: cards, explain, locked: !!lock, coach: lock, coachNote, doctor, signals: sig, ctx, ill: fired.some(r => r.ill), plannedNext: fc?.plan || null, patterns: pats?.items || [] };
+  return { day, changes, rejected, fired: fired.map(r => r.id), cards: shown, allCards: cards, explain, locked: !!lock, coach: lock, coachNote, doctor, signals: sig, ctx, ill: fired.some(r => r.ill), hold, plannedNext: fc?.plan && fc.plan.day > day ? fc.plan : null, patterns: pats?.items || [] };
+}
+
+const LIGHTER = Object.freeze({ intensity: ['rest', 'lighter'], volume: ['less'], session: ['rest-day'] });
+/** True when today's effective plan (changes that were not undone) carries less load than the written plan. */
+export const effectivelyLighter = changes => changes.some(c => !c.undone && (LIGHTER[c.setting] || []).includes(c.value));
+const WD_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** The heads-up text, true to the final plan: "lightened today" only when today really is lighter. */
+export function forecastText(fc, day, changes) {
+  if (fc.kind !== 'cycle' || !fc.plan) return fc.text;
+  const lead = 'Heads up: the next 3 days usually feel harder for you.';
+  if (fc.plan.day === day) return effectivelyLighter(changes) ? `${lead} We've lightened today.` : `${lead} Today's plan is unchanged, so go by how you feel.`;
+  return `${lead} We've planned a lighter ${WD_NAMES[new Date(`${fc.plan.day}T12:00:00`).getDay()]}.`;
 }
 
 /** Save today's decision (what the flip-flop rule reads tomorrow) and any planned lighter day. */
