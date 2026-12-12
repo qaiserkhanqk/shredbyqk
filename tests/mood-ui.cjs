@@ -27,8 +27,10 @@ const DAY = 864e5;
     const mind = async () => { await p.click('.tabs [data-tab=brain]'); await p.waitForTimeout(400); };
     const home = async () => { await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(400); };
 
-    await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Sara');
-    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
+    await p.goto('https://shred.local/'); await p.waitForTimeout(400);
+    // Short sign-up (2026-12-12): focus, goal, about, body, training, plan; the name is on the plan screen.
+    for (const s of ['#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#aboutNext', '#obBodySkip', '#obTrainNext']) { await p.click(s); await p.waitForTimeout(150); }
+    await p.fill('#welcomeName', 'Sara'); await p.click('#obDone'); await p.waitForTimeout(150);
     check('signed up', (await read()).profile?.name === 'Sara');
 
     // 1. Home in the evening: the one-tap prompt; tapping a face saves today.

@@ -57,16 +57,15 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // instead, and the log says the pose analysis itself was NOT tested in this browser.
   const webgl = await p.evaluate(() => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); });
   if (!webgl) console.log('note: this browser has no WebGL here, so camera and photo pose analysis were NOT tested; the no-WebGL message was checked instead');
-  check('welcome: asks for a first name', await p.isVisible('#welcomeName'));
-  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn');
-  // 2026-11-28 journey (js/journey.js): name → main focus → goal → about you → height & weight → activity → plan + email.
+  // Short sign-up (QK, 2026-12-12): main focus → goal → about you → height & weight → training (where, days) → plan.
+  // The name is optional and sits on the plan; posture, activity, food, mind and bloods are asked later on Home (#laterQ).
+  check('welcome: opens on the main focus, not a name box', await p.isVisible('#ob2') && !(await p.isVisible('#welcomeName')) && !(await p.$('#welcomeBtn')));
   check('first run: asks the main focus (4 areas plus Hybrid athlete)', (await p.$$('#obAreas [data-area]')).length === 5 && /Hybrid athlete/.test(await p.textContent('#obAreas')) && /Physical health/.test(await p.textContent('#obAreas')) && /Mainly mind and sleep/.test(await p.textContent('#obAreas')) && /Injury rehab/.test(await p.textContent('#obAreas')) && /Competitive athlete/.test(await p.textContent('#obAreas')));
-  check('first run: shows a step counter', /Step 2 of \d+/.test(await p.textContent('#obProgress')), await p.textContent('#obProgress'));
+  check('first run: no step counter or Back on the first screen', !(await p.isVisible('#obProgress')) && !(await p.isVisible('#obBack')));
   await p.click('[data-area=physical]');
+  check('first run: shows a step counter (six steps for physical health) and a Back link', /Step 2 of 6/.test(await p.textContent('#obProgress')) && await p.isVisible('#obBack'), await p.textContent('#obProgress'));
   check('first run: physical health asks the goal (4 goals)', (await p.$$('#obGoals [data-goal]')).length === 4 && /recomposition/i.test(await p.textContent('#obGoals')));
   await p.click('[data-goal=muscle]');
-  check('first run: asks gym or home, strength or Pilates, and days a week (3–6)', await p.isVisible('#obTrain') && (await p.$$('#obWhere [data-where]')).length === 2 && (await p.$$('#obStyle [data-style]')).length === 3 && (await p.$$('#obDaysN [data-daysn]')).length === 4);
-  await p.click('#obDaysN [data-daysn="3"]'); await p.click('#obTrainNext');
   check('first run: an optional "which best describes you?" step with age', await p.isVisible('#obAbout') && /describes you/i.test(await p.textContent('#obAbout')) && await p.isVisible('#aboutYears'));
   await p.fill('#aboutYears', '30'); await p.click('#aboutNext');
   check('first run: asks height and weight, cm/ft and kg/lb', await p.isVisible('#obBody') && await p.isVisible('[data-hu=ftin]') && await p.isVisible('[data-wu=lb]'));
@@ -77,26 +76,29 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.fill('#obHeightCm', '40'); await p.click('#obBodyNext');
   check('first run: an impossible height is refused in plain words', await p.isVisible('#obBodyErr') && /Height/.test(await p.textContent('#obBodyErr')));
   await p.fill('#obHeightCm', '165'); await p.click('#obBodyNext');
-  check('first run: posture check offered to everyone, with a skip', await p.isVisible('#obPosture') && await p.isVisible('#obPostureSkip'));
-  await p.click('#obPostureSkip');
-  check('first run: asks daily activity in step bands, with "Not sure"', (await p.$$('#obSteps [data-steps]')).length === 6 && /15,000\+/.test(await p.textContent('#obSteps')) && /Not sure/.test(await p.textContent('#obSteps')));
-  await p.click('[data-steps=active]');
-  check('first run: asks how they like to eat (4 styles) and training-day calories', (await p.$$('#obDiet [data-diet]')).length === 4 && (await p.$$('#obShift [data-shift]')).length === 2);
-  await p.click('#obDiet [data-diet=lowcarb]'); await p.click('#obFoodMore summary'); await p.click('#obShift [data-shift=on]'); // training-day calories sit under "More options" (2026-12-09)
-  check('first run: the picks show as chosen', /on/.test(await p.getAttribute('#obDiet [data-diet=lowcarb]', 'class')) && await p.getAttribute('#obShift [data-shift=on]', 'aria-pressed') === 'true');
-  await p.click('#obFoodNext');
-  check('first run: diet style and training-day shift saved', await p.evaluate(() => { const s = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /shred/i.test(k) && localStorage.getItem(k).includes('dietStyle')) || '{}') || '{}'); return JSON.stringify(s).includes('"dietStyle":"lowcarb"') && JSON.stringify(s).includes('"trainShift":"on"'); }));
-  check('first run: asks sleep and stress, 1 to 10', (await p.$$('#obSleep [data-sleep]')).length === 10 && (await p.$$('#obStress [data-stress]')).length === 10);
-  await p.click('#obSleep [data-sleep="4"]'); await p.click('#obStress [data-stress="8"]'); await p.click('#obMindNext'); await p.click('#obBloodsLater');
-  check('plan: poor sleep and high stress shape the Mind line', /sleep 4\/10 and stress 8\/10/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
+  check('first run: training asks only gym or home and days a week (3–6); style, sport, level and season are not asked', await p.isVisible('#obTrain') && (await p.$$('#obWhere [data-where]')).length === 2 && (await p.$$('#obDaysN [data-daysn]')).length === 4 && (await p.$$eval('#obTrain .about-q', qs => qs.filter(q => !q.hidden).map(q => q.querySelector('b').textContent).join('|'))) === 'Where?|How many days a week?');
+  await p.click('#obDaysN [data-daysn="3"]'); await p.click('#obTrainNext');
+  check('first run: the plan follows at once: no posture, activity, food, mind or bloods step', await p.isVisible('#ob3') && !(await p.isVisible('#obPosture')) && !(await p.isVisible('#obActivity')) && !(await p.isVisible('#obFood')) && !(await p.isVisible('#obMind')) && !(await p.isVisible('#obBloods')) && /Last step/.test(await p.textContent('#obProgress')));
+  // 2026-12-12: deleted "the picks show as chosen", "diet style and training-day shift saved", "asks sleep and stress"
+  // and "poor sleep and high stress shape the Mind line": those steps left sign-up. Activity is answered on the Home
+  // card below; diet style, training-day calories, sleep and stress are seeded after sign-up for the later checks.
   check('plan: training, food and mind for everyone', /Training/.test(await p.textContent('#obPlan')) && /kcal/.test(await p.textContent('#obPlan')) && /Mind/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
   check('plan: picks a program for the goal', /Gains Engine|Hypertrophy Lab/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
   check('plan: training days to choose', await p.isVisible('#obDays'));
+  check('plan: offers an optional first name', await p.isVisible('#welcomeName') && /optional/i.test(await p.evaluate(() => { const i = document.querySelector('#welcomeName'); return [i.closest('label')?.textContent, i.placeholder, i.getAttribute('aria-label')].join(' '); })));
+  await p.fill('#welcomeName', 'Sara');
   await p.click('#obDays [data-day="1"]'); await p.click('#obDays [data-day="3"]'); await p.click('#obDays [data-day="2"]'); await p.click('#obDays [data-day="6"]'); // Tue, Fri, Sat (later checks rely on these days)
   await p.click('#obExtras summary'); await p.fill('#welcomeEmail', 'sara@example'); await p.click('#obDone'); // email sits under "Email, lifts" (2026-12-09)
   check('plan: a mistyped email is caught', await p.isVisible('#welcomeErr') && await p.isVisible('#obDone'));
   await p.fill('#welcomeEmail', 'sara@example.com'); await p.click('#obDone');
-  check('sign-up saved height, weight (lb → kg), age, steps and email', await p.evaluate(() => { const p = window.__shred.S.profile; return p.heightCm === 165 && Math.abs(p.weightKg - 63.5) < 0.2 && p.age === 30 && p.stepsBand === 'active' && p.email === 'sara@example.com' && p.area === 'physical'; }), JSON.stringify(await p.evaluate(() => window.__shred.S.profile)));
+  check('sign-up saved height, weight (lb → kg), age, email and the name; steps and diet start on safe defaults', await p.evaluate(() => { const p = window.__shred.S.profile; return p.heightCm === 165 && Math.abs(p.weightKg - 63.5) < 0.2 && p.age === 30 && p.stepsBand === 'light' && p.dietStyle === 'balanced' && p.signedUp === true && p.name === 'Sara' && p.email === 'sara@example.com' && p.area === 'physical'; }), JSON.stringify(await p.evaluate(() => window.__shred.S.profile)));
+  check('home: one quick question a day; the first is daily activity, in step bands with "Not sure"', await p.isVisible('#laterQ') && /How active is a normal day/.test(await p.textContent('#laterQ')) && (await p.$$('#laterQ .ob-pick [data-lq]')).length === 6 && /Not sure/.test(await p.textContent('#laterQ')) && await p.isVisible('#laterQ [data-lq=skip]'), await p.textContent('#laterQ').catch(() => ''));
+  await p.click('#laterQ [data-lq=active]'); await p.waitForTimeout(200);
+  check('home: the answer is saved and the card closes for today', await p.evaluate(() => window.__shred.S.profile.stepsBand === 'active') && !(await p.isVisible('#laterQ')));
+  // Seeded (not asked in sign-up any more; the Home card asks one a day): what the old food and mind steps saved.
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); Object.assign(S.profile, { dietStyle: 'lowcarb', trainShift: 'on', sleepScore: 4, stressScore: 8 }); (S.mindLog ||= []).push({ at: Date.now(), sleep: 4, stress: 8 }); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(600);
+  check('a reload after sign-up opens Home, not the sign-up', !(await p.isVisible('#welcome')) && await p.evaluate(() => window.__shred.S.profile.dietStyle === 'lowcarb' && window.__shred.S.profile.sleepScore === 4));
   check('today: greets by name', /Sara/.test(await p.textContent('#hello')));
   // Merge 2026-11-27: the bar also holds a Cycle tab, hidden unless she chose to track her periods, so this counts the
   // visible tabs and checks the Cycle tab stays hidden for this user.
@@ -545,7 +547,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // Map my body: demo calibration → personal body map sheet.
   await p.goto('https://shred.local/'); await go('train'); await tap('#bodyMapTile');
-  check('body map: intro explains the one-minute calibration', /Map my body/.test(await p.textContent('#rsheetBody')));
+  check('body map: intro is the one-minute Biomechanics Scan', /Biomechanics Scan/.test(await p.textContent('#rsheetBody')));
   await p.click('[data-bm=demo]');
   await p.waitForFunction(() => /QK now coaches your body/.test(document.querySelector('#rsheetBody')?.textContent || '') && !document.querySelector('#rsheet').hidden, null, { timeout: 90000 });
   const bm = await p.textContent('#rsheetBody');

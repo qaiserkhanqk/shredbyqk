@@ -317,6 +317,15 @@ export const CONDITIONING = {
 };
 const condFor = (sportId, phase, day) => { const c = CONDITIONING[COND_GROUP[sportId]]?.[phase]; return c?.[day] || c?.C1 || c?.C3 || []; };
 
+/* Sprint strength (11 Dec 2026, docs/athlete-programming-logic.md section 11; the [J] items below were signed off by QK on 12 Dec 2026): roles whose sport has
+   straight-line sprinting (a field sport, and linear speed one of the role's top two movement demands) get loaded hip flexion, adductor and calf work on the pre-season speed day. Below about 7 m/s
+   the calves give most of the support (longer steps); faster than that the hip muscles, mainly iliopsoas, swing the
+   legs faster (Dorn, Schache & Pandy 2012, doi:10.1242/jeb.064527). A 2026 simulation ranked hip-flexor then adductor
+   strength first for top speed (Yang, Lin & Pandy, doi:10.1007/s10439-026-04184-9): a model, not a training trial. */
+export const SPRINT_STRENGTH = ['bandHipFlexion', 'copenhagen', 'singleCalf'];
+export const SPRINT_SPORTS = ['football', 'hockey', 'cricket']; // field sports where straight sprints decide moments; racket and combat footwork are short bursts [J]
+export const SPRINT_WHY = 'Speed day also has hip-flexor, inner-thigh and calf strength: the calves drive acceleration and longer steps, and at top speed the hip muscles swing the legs through faster.';
+
 /** Working sets a week of gym work (strength, power, trunk, prevention), not counting conditioning or drills. */
 export function weeklySets(p, lib) {
   let n = 0;
@@ -347,6 +356,7 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
   const pull2 = ['chinUp', 'dbRow', 'cableRow', 'bentRow'].find(x => lib[x] && !rolePulls.includes(x) && x !== B.pull);
   const press2 = ['dbBench', 'landminePress', 'benchPress'].find(x => lib[x] && !rolePress.includes(x) && x !== B.push);
   const piece = I(r.condition, 'condition');
+  const sprinter = SPRINT_SPORTS.includes(sportId) && dirs.slice(0, 2).includes('linear'); // straight-line sprinting is one of the role's top two movement demands [J]
   const condDay = (key) => [D(0), ...condFor(sportId, phase, key).map(x => I(x, 'condition')), I(T[T.length - 1], 'trunk'), I(protect[protect.length - 1], 'protect')];
   const DAYS = {
     S1: () => ({ name: 'Strength A', focus: 'Heavy: main lifts at about 80–85% of your max, 1–2 reps in reserve', items: [...uniq([B.hinge, S[0], S[1], B.pull, B.push, S[2]]).slice(0, 5).map(x => I(x, 'strength')), ...T.slice(0, 2).map(x => I(x, 'trunk')), I(protect[0], 'protect')] }),
@@ -354,7 +364,7 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
     S2: () => ({ name: 'Strength B', focus: 'Single-leg strength, a jump and trunk', items: [D(1), ...S.slice(1, 3).map(x => I(x, 'strength')), I(B.pull || pull2, 'strength'), I(P[2] || P[0], 'power'), ...T.slice(2).map(x => I(x, 'trunk')), I(protect[0], 'protect')] }),
     U1: () => ({ name: 'Strength C', focus: 'Upper body, a weightlifting pull and trunk', items: [Oly(1), I(B.pull || rolePulls[0], 'strength'), I(B.push || rolePress[0], 'strength'), I(pull2, 'strength'), I(press2, 'strength'), I(T[0], 'trunk'), I(protect[1] || protect[0], 'protect')] }),
     PA: () => ({ name: 'Power A', focus: 'Weightlifting first, then heavy, then fast. Fewer strength sets than the off-season', items: [D(0), Oly(0), I(B.hinge || S[0], 'strength'), B.hinge ? I(S[0], 'strength') : null, ...P.slice(0, 3).map(x => I(x, 'power')), I(T[0], 'trunk'), I(protect[0], 'protect')] }),
-    SP: () => ({ name: 'Speed + protect', focus: 'Sport-speed drills, upper body and prevention', items: [D(1), D(2), Oly(tier === 'pro' ? 2 : 1), I(S[1] || S[0], 'strength'), I(B.pull || pull2, 'strength'), I(B.push || press2, 'strength'), I(P[1] || P[0], 'power'), ...protect.slice(1, 4).map(x => I(x, 'protect'))] }),
+    SP: () => ({ name: 'Speed + protect', focus: sprinter ? 'Sport-speed drills, upper body, sprint strength and prevention' : 'Sport-speed drills, upper body and prevention', items: [D(1), D(2), Oly(tier === 'pro' ? 2 : 1), I(S[1] || S[0], 'strength'), I(B.pull || pull2, 'strength'), I(B.push || press2, 'strength'), I(P[1] || P[0], 'power'), ...protect.slice(1, 4).map(x => I(x, 'protect')), ...(sprinter ? SPRINT_STRENGTH.map(x => I(x, 'protect')) : [])] }),
     PB: () => ({ name: 'Power B', focus: 'Second power day: a weightlifting lift, single-leg strength, jumps', items: [D(3) || D(0), tier === 'pro' ? Oly(1) : null, I(S[2] || S[1] || S[0], 'strength'), I(pull2, 'strength'), I(P[2] || P[0], 'power'), I(T[1] || T[0], 'trunk'), I(protect[0], 'protect'), I(protect[1], 'protect')] }),
     MA: () => ({ name: 'Maintain A', focus: 'Short and heavy, early in the week (about 4 days before a match)', items: [Oly(0), I(B.hinge || S[0], 'strength'), B.hinge ? I(S[0], 'strength') : null, I(P[0], 'power'), I(T[0], 'trunk'), I(protect[0], 'protect')] }),
     MB: () => ({ name: 'Maintain B', focus: 'Prevention dose and a primer (about 2 days before a match)', items: [D(0), tier === 'pro' ? Oly(1) : null, I(S[1] || S[0], 'strength'), I(B.pull || pull2, 'strength'), ...protect.slice(1, 3).map(x => I(x, 'protect')), I(P[1] || P[0], 'power')] }),
@@ -410,7 +420,7 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
     id: `ath-${sportId}-${roleId}-${phase}`, name: `${sp.name}: ${r.name}`, goal: `${sp.name} · ${ph.name}`, level: tr.name,
     days: days.length, weeks: phase === 'in' ? 12 : phase === 'peak' ? 2 : 6, athlete: { sport: sportId, role: roleId, phase, tier },
     block: blk ? { id: blk.block, name: BLOCKS[blk.block].name, week: blk.week, emphasis: BLOCKS[blk.block].emphasis, rir: BLOCKS[blk.block].rir } : undefined,
-    tagline: r.desc, method: `${sp.season[phase]} ${tierNote(tier, phase, days)}${r.why ? ' ' + r.why : ''}${focusNote(focus)}`.trim(), flag: r.flag, focus: focus || undefined, gaps: [r.gaps, sp.gaps].filter(Boolean).join(' '),
+    tagline: r.desc, method: `${sp.season[phase]} ${tierNote(tier, phase, days)}${sprinter && keys?.some(k => k.startsWith('SP')) ? ' ' + SPRINT_WHY : ''}${r.why ? ' ' + r.why : ''}${focusNote(focus)}`.trim(), flag: r.flag, focus: focus || undefined, gaps: [r.gaps, sp.gaps].filter(Boolean).join(' '),
     plan: days,
   };
 }

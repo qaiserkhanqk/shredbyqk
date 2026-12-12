@@ -3,9 +3,9 @@
 // Measures the frontal plane projection angle (FPPA): the 2D angle between the thigh (hip→knee) and
 // the shin (knee→ankle) seen from the front. 0° = hip, knee and ankle in a straight line.
 // Positive = knee moves toward the midline (dynamic knee valgus). This single-camera measure is
-// widely used in clinics and research as a screen for patellofemoral pain and ACL injury risk
-// (Willson & Davis 2008; Munro et al. 2012). Typical healthy values are small (single digits);
-// thresholds here are screening values to discuss with a physio, not a diagnosis.
+// widely used in clinics and research to describe how the knee moves on one leg
+// (Willson & Davis 2008; Munro et al. 2012). Typical values are small (single digits);
+// thresholds here are movement lines to discuss with a physio, not a diagnosis.
 import { measuredFps } from './measure.js';
 
 export const SIDE = { L: { hip: 23, knee: 25, ankle: 27 }, R: { hip: 24, knee: 26, ankle: 28 } };

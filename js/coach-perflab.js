@@ -95,16 +95,41 @@ function sentView(t) {
     <p class="muted small" style="margin:0">Retest around ${day((rel || d).retestAt)}.</p></div>`;
 }
 
-const ROWVAL = v => (v == null || !Number.isFinite(+v) ? '–' : `about ${Math.round(v)}°`);
+const UNIT = { overstrideCm: ' cm', contactMs: ' ms' };
+const ROWVAL = (v, k) => (v == null || !Number.isFinite(+v) ? '–' : `about ${Math.round(v)}${UNIT[k] ?? '°'}`);
+const LEVEL = { good: 'steady', fair: 'rough' };
+/** Deep analysis: the expected error after a value, e.g. "± 5° · rough". */
+const pm = (r, k) => { const x = r.deep?.reliability?.[k]; return x?.sd != null ? ` <span class="muted small">± ${Math.max(1, Math.round(x.sd))}°${LEVEL[x.level] ? ' · ' + LEVEL[x.level] : ''}</span>` : ''; };
+
 function reportView(r) {
   if (!r) return '';
   return `<details class="card stack" id="pfReport" open><summary><b>Full report</b> <span class="muted small">${esc(r.engine)} · ${esc(r.presetName)}</span></summary>
+    ${deepHead(r)}
     <div class="lab-row head"><span>Measurement</span><span>Min</span><span>Max</span><span>${esc(r.key?.label || 'Range')}</span></div>
-    ${r.rows.map(x => `<div class="lab-row"><span>${esc(x.name)}</span><span>${ROWVAL(x.min)}</span><span>${ROWVAL(x.max)}</span><span><b>${r.key ? ROWVAL(x.at) : ROWVAL(x.range)}</b></span></div>`).join('')}
+    ${r.rows.map(x => `<div class="lab-row"><span>${esc(x.name)}</span><span>${ROWVAL(x.min, x.k)}</span><span>${ROWVAL(x.max, x.k)}</span><span><b>${r.key ? ROWVAL(x.at, x.k) : ROWVAL(x.range, x.k)}</b>${pm(r, x.k)}</span></div>`).join('')}
     ${r.sides.length ? `<span class="eyebrow" style="margin-top:8px">Left / right</span>${r.sides.map(s => `<div class="lab-row"><span>${esc(s.name)}</span><span>L ${ROWVAL(s.left)}</span><span>R ${ROWVAL(s.right)}</span><span>${Math.round(s.diff)}° (${s.pct}%)</span></div>`).join('')}` : ''}
+    ${deepHidden(r)}
     ${r.flags.map(f => `<p class="fa-note low" style="margin:0">${esc(f)}</p>`).join('')}
     ${curves(r)}
     ${r.notes.map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}</details>`;
+}
+
+/** Deep analysis: how it was measured and what grade of estimate it is. */
+function deepHead(r) {
+  if (!r.deep) return '';
+  const ev = r.deep.events || {}, run = ev.running, bits = [];
+  if (ev.reps?.length) bits.push(`${ev.reps.length} reps found`);
+  if (ev.jump) bits.push(`flight time ${Math.round(ev.jump.flightS * 1000)} ms (jump height about ${Math.round(ev.jump.jumpHeightCm)} cm)`);
+  if (run?.available && run.cadence) bits.push(`cadence about ${run.cadence} steps a minute`);
+  if (run && !run.available) bits.push(run.reason);
+  return `<p class="small" style="margin:0"><b>Deep analysis.</b> ${esc(r.deep.methodText)} ${esc(r.deep.grade)}: each value shows its expected error.</p>
+    ${bits.length ? `<p class="muted small" style="margin:0">${esc(bits.join(' · '))}</p>` : ''}`;
+}
+
+/** Deep analysis: angles left out because the cameras couldn't judge them well (no rule can fire on them). */
+function deepHidden(r) {
+  const h = r.deep?.hidden || []; if (!h.length) return '';
+  return `<p class="muted small" style="margin:0"><b>Left out (too uncertain for this camera set-up):</b> ${h.map(k => { const x = r.deep.reliability?.[k]; return esc(x?.name || k) + (x?.sd != null ? ` (± ${Math.round(x.sd)}°)` : ''); }).join(', ')}.</p>`;
 }
 
 function curves(r) {

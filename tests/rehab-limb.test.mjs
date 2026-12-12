@@ -1,9 +1,9 @@
 // Phone-on-limb shoulder rotation and wrist tests (comparison doc 2026-12-06, Part 1 gap #9). Requirement IDs LB-*
 // are traced in docs/rehab-design-history.md. Run: node tests/rehab-limb.test.mjs
-import { SENSOR_TESTS, sensorResult } from '../js/limb.js';
+import { SENSOR_TESTS, sensorResult, PAST_STRAIGHT_MIN, PAST_STRAIGHT_PHYSIO, pastStraightNote } from '../js/limb.js';
 import { ROM_TESTS } from '../js/rom.js';
 import { COND, reportData, reportText } from '../js/rehab.js';
-import { ANGLE_TESTS, errorBand } from '../js/assess.js';
+import { ANGLE_TESTS, errorBand, MEASURE_ERROR } from '../js/assess.js';
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
 const NEW = ['shoulderER', 'shoulderIR', 'wristFlexion', 'wristExtension'];
 const g = 9.81, rad = d => d * Math.PI / 180;
@@ -41,12 +41,23 @@ const ext = knee('kneeExtension', [0, 0, 0]);
 check('LB-5 knee straight: 0° short of straight, not past straight', ext.value === 0 && ext.pastStraight === 0, JSON.stringify(ext));
 const short = knee('kneeExtension', [8, 7, 9]);
 check('LB-5 knee 7-9° short of straight: 8° (unchanged)', short.value === 8 && short.pastStraight === 0, JSON.stringify(short));
-const hyper = knee('kneeExtension', [-5, -6, -5]);
-check('LB-5 knee 5° past straight: 0° short of straight, pastStraight 5 (was read as 5° short)', hyper.value === 0 && hyper.pastStraight === 5, JSON.stringify(hyper));
-const hyperIos = knee('kneeExtension', [-5, -6, -5], -1);
-check('LB-5 same answer when gravity is reported with the opposite sign (iOS vs Android)', hyperIos.value === 0 && hyperIos.pastStraight === 5, JSON.stringify(hyperIos));
+// "Past straight" only when MORE than 5° past straight (was 2°), with the physio line. Signed off by QK, 12 Dec 2026 (physio-approved).
+const PHYSIO = 'Check with your physio if this says past straight.';
+check('LB-5 the past-straight cut-off is 5°, the same as the phone\'s working margin', PAST_STRAIGHT_MIN === 5 && PAST_STRAIGHT_MIN === MEASURE_ERROR.sensor.default && PAST_STRAIGHT_PHYSIO === PHYSIO);
+check('LB-5 margins unchanged: phone 5°, ankle 4°', MEASURE_ERROR.sensor.default === 5 && MEASURE_ERROR.sensor.ankleDorsiflexion === 4 && errorBand('kneeExtension', 'sensor') === 5 && errorBand('kneeFlexion', 'sensor') === 5 && errorBand('ankleDorsiflexion', 'sensor') === 4);
+const hyper3 = knee('kneeExtension', [-3, -3, -4]);
+check('LB-5 knee 3° past straight: shown as straight, no physio line', hyper3.value === 0 && hyper3.pastStraight === 0 && !('pastStraightNote' in hyper3) && !JSON.stringify(hyper3).includes('physio'), JSON.stringify(hyper3));
+const hyper5 = knee('kneeExtension', [-5, -6, -5]);
+check('LB-5 knee exactly 5° past straight: still shown as straight (must be more than 5°)', hyper5.value === 0 && hyper5.pastStraight === 0 && !hyper5.pastStraightNote, JSON.stringify(hyper5));
+const hyper = knee('kneeExtension', [-6, -7, -6]);
+check('LB-5 knee 6° past straight: 0° short of straight, pastStraight 6, with the physio line', hyper.value === 0 && hyper.pastStraight === 6 && hyper.pastStraightNote === `The phone read about 6° past straight. ${PHYSIO}`, JSON.stringify(hyper));
+const hyperIos = knee('kneeExtension', [-6, -7, -6], -1);
+check('LB-5 same answer when gravity is reported with the opposite sign (iOS vs Android)', hyperIos.value === 0 && hyperIos.pastStraight === 6 && hyperIos.pastStraightNote === hyper.pastStraightNote, JSON.stringify(hyperIos));
+check('LB-5 the physio line goes with every past-straight wording, and none without it', pastStraightNote(6).endsWith(PHYSIO) && pastStraightNote(12).endsWith(PHYSIO) && pastStraightNote(0) === '');
+check('LB-5 results that are not past straight carry no physio line', ![ext, short].some(r => r.pastStraightNote));
+check('LB-5 wording: no "accurate", "validated", diagnosis or promise', !/accurate|validated|diagnos|treat|cure|will /i.test(pastStraightNote(6)));
 const flex = knee('kneeFlexion', [120, 118, 121]);
-check('LB-5 knee bend 118-121°: 120° (unchanged)', flex.value === 120 && !flex.pastStraight, JSON.stringify(flex));
+check('LB-5 knee bend 118-121°: 120° (unchanged)', flex.value === 120 && !flex.pastStraight && !flex.pastStraightNote, JSON.stringify(flex));
 const upside = v => ({ x: -v.x, y: -v.y, z: v.z }); // phone turned round (top pointing up the leg) for both readings
 check('LB-5 a big bend counts as a bend whichever way round the phone is held', knee('kneeFlexion', [120, 118, 121], 1, upside).value === 120);
 const screenIn = v => ({ x: -v.x, y: v.y, z: -v.z }); // screen against the leg

@@ -29,13 +29,15 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
       const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
       await p.goto('https://shred.local/'); await p.waitForTimeout(500);
       check('sign-up: "Privacy policy" link is shown on the first screen', await p.isVisible('#obPrivacyLink') && /privacy policy/i.test(await p.textContent('#obPrivacyLink')) && (await p.getAttribute('#obPrivacyLink', 'href')) === 'privacy.html');
+      // The name box moved to the plan screen (short sign-up, 2026-12-12): walk there, type it, then open the policy.
+      for (const s of ['[data-area=mental]', '#aboutNext', '#obBodySkip']) { await p.click(s); await p.waitForTimeout(150); }
       await p.fill('#welcomeName', 'Tester');
       await p.click('#obPrivacyLink'); await p.waitForTimeout(600);
       const frame = p.frame({ url: /privacy\.html/ });
       check('sign-up: the link opens the policy inside the app', await p.isVisible('#privacySheet') && !!frame && /Privacy policy/.test(await frame.textContent('h1')));
       check('in the app the page hides its own "Back to the app" link', frame && !(await frame.isVisible('#privacyBack')));
       await p.click('#privacyClose'); await p.waitForTimeout(200);
-      check('closing it returns to sign-up with the name still typed', !(await p.isVisible('#privacySheet')) && (await p.inputValue('#welcomeName')) === 'Tester');
+      check('closing it returns to sign-up (the plan screen) with the name still typed', !(await p.isVisible('#privacySheet')) && (await p.isVisible('#ob3')) && (await p.inputValue('#welcomeName')) === 'Tester');
       // Finish sign-up the quick way, then find the Settings link.
       await p.evaluate(() => { localStorage.setItem('shred_qk_v1', JSON.stringify({ profile: { name: 'Tester', sex: 'male', heightCm: '', weeklyGoal: 4 }, sessions: [], scans: [], checkins: [], plan: { days: [] } })); });
       await p.reload(); await p.waitForTimeout(600);

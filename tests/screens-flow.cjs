@@ -15,10 +15,10 @@ fs.mkdirSync(OUT, { recursive: true });
     const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
-    await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.waitForTimeout(200); return { c, p };
+    await p.goto('https://shred.local/'); await p.waitForTimeout(500); return { c, p }; // short sign-up (2026-12-12): opens on the focus question; the name is typed on the plan screen
   }
   const tap = async (p, sel) => { await p.click(sel); await p.waitForTimeout(200); };
-  const rest = async p => { if (await p.isVisible('#obTrainNext')) await tap(p, '#obTrainNext'); await tap(p, '#aboutNext'); await tap(p, '#obBodySkip'); await tap(p, '#obPostureSkip'); await tap(p, '[data-steps=light]'); await tap(p, '#obFoodSkip'); await tap(p, '#obMindSkip'); await tap(p, '#obBloodsLater'); await tap(p, '#obDone'); await p.waitForTimeout(1000); };
+  const rest = async p => { await tap(p, '#aboutNext'); await tap(p, '#obBodySkip'); if (await p.isVisible('#obTrainNext')) await tap(p, '#obTrainNext'); await p.fill('#welcomeName', 'Sara'); await tap(p, '#obDone'); await p.waitForTimeout(1000); };
   // Whole page in one image with the tab bar where it really sits (a full-page capture paints fixed bars mid-page).
   const shot = async (p, name) => { await p.waitForTimeout(400); const h = Math.min(6000, await p.evaluate(() => document.documentElement.scrollHeight));
     await p.setViewportSize({ width: 390, height: Math.max(844, h) }); await p.waitForTimeout(300); await p.screenshot({ path: path.join(OUT, name + '.png') });
@@ -27,8 +27,7 @@ fs.mkdirSync(OUT, { recursive: true });
   try {
     if (!ONLY || ONLY === 'cycle') { // A woman who tracks her periods
       const { c, p } = await fresh();
-      await tap(p, '#obAreas [data-area=physical]'); if (await p.isVisible('#obGoals [data-goal=lose]')) await tap(p, '#obGoals [data-goal=lose]');
-      if (await p.isVisible('#obTrainNext')) await tap(p, '#obTrainNext');
+      await tap(p, '#obAreas [data-area=physical]'); await tap(p, '#obGoals [data-goal=lose]'); // then about you (training comes after height and weight now)
       await tap(p, '#aboutYou [data-about=gender][data-val="woman"]'); await p.fill('#aboutYears', '29'); await p.dispatchEvent('#aboutYears', 'change'); await p.waitForTimeout(150);
       await tap(p, '#aboutYou [data-about=periods][data-val="yes"]'); await rest(p);
       await shot(p, '01-cycle-consent');
@@ -65,8 +64,7 @@ fs.mkdirSync(OUT, { recursive: true });
     }
     if (!ONLY || ONLY === 'tour') { // Every tab for a woman who tracks her periods, with the default features
       const { c, p } = await fresh();
-      await tap(p, '#obAreas [data-area=physical]'); if (await p.isVisible('#obGoals [data-goal=lose]')) await tap(p, '#obGoals [data-goal=lose]');
-      if (await p.isVisible('#obTrainNext')) await tap(p, '#obTrainNext');
+      await tap(p, '#obAreas [data-area=physical]'); await tap(p, '#obGoals [data-goal=lose]'); // then about you (training comes after height and weight now)
       await tap(p, '#aboutYou [data-about=gender][data-val="woman"]'); await p.fill('#aboutYears', '29'); await p.dispatchEvent('#aboutYears', 'change'); await p.waitForTimeout(150);
       await tap(p, '#aboutYou [data-about=periods][data-val="yes"]'); await rest(p);
       await p.check('#cyAgree'); await tap(p, '[data-act=consent]'); await p.waitForTimeout(500);

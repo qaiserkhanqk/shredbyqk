@@ -26,8 +26,10 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       addListener: (n, f) => { globalThis.__prog = f; return Promise.resolve({ remove() { globalThis.__prog = null; } }); },
       scan: async () => { globalThis.__prog?.({ page: 3, of: 25 }); await new Promise(r => setTimeout(r, 50)); return { lines: ls, pages: 25, pageCount: 25, truncated: false }; } } } }; }, lines);
 
-    await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Omar');
-    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) { if (await p.$(s)) await p.click(s); await p.waitForTimeout(150); }
+    // Short sign-up (2026-12-12): focus, goal, about you, height and weight, training, then the plan with the optional name.
+    await p.goto('https://shred.local/'); await p.waitForTimeout(400);
+    for (const s of ['#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#aboutNext', '#obBodySkip', '#obTrainNext']) { await p.click(s); await p.waitForTimeout(150); }
+    await p.fill('#welcomeName', 'Omar'); await p.click('#obDone'); await p.waitForTimeout(150);
     await p.evaluate(k => { const S = JSON.parse(localStorage.getItem(k)); S.profile.sex = 'male'; localStorage.setItem(k, JSON.stringify(S)); }, K);
     await p.goto('https://shred.local/'); await p.waitForTimeout(600);
     const bloods = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(300); };

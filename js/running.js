@@ -219,7 +219,7 @@ export function heatBand(wbgt) {
 export function strengthWeek(id, kind = 'build', n = 1, { add = [], last = false } = {}) {
   const per = last && id !== 'general' && id !== 'base' ? 0 : kind === 'build' ? 2 : 1;
   const base = id === 'first5k' ? ['calfStraight', 'calfBent', 'slBridge', 'sideAbd', 'shortFoot']
-    : id === 'sprint' ? ['nordic', 'rdl', 'hipThrust', 'calfStraight', 'copenhagen']
+    : id === 'sprint' ? ['nordic', 'rdl', 'hipThrust', 'calfStraight', 'copenhagen', 'hipFlexBand'] // hip flexors, adductors, calves: docs/athlete-programming-logic.md section 11 [J]
     : id === 'hyrox' ? ['squat', 'rdl', 'calfStraight', 'nordic', 'sideAbd']
     : ['squat', 'rdl', 'calfStraight', 'calfBent', 'sideAbd', 'shortFoot', ...(n >= 3 ? ['nordic'] : [])];
   const plyo = id === 'first5k' ? (n >= 5 ? ['pogos'] : []) : id === 'sprint' ? [] : ['pogos', ...(n >= 4 && id !== 'general' ? ['bounding'] : [])];
@@ -289,6 +289,10 @@ function hyroxPlan(o = {}) {
 }
 
 /* ---------- Sprint and speed plan ---------- */
+/** Why the plan's strength list has calves, hip flexors and inner thighs (shown with the plan; science, not app logic).
+ * Dorn, Schache & Pandy 2012 (PMID 22573774); Hamner, Seth & Delp 2010 (PMID 20691972); Yang, Lin & Pandy 2026
+ * (doi 10.1007/s10439-026-04184-9, a simulation). */
+export const SPRINT_WHY = 'Why these muscles: up to a fast stride, speed comes mostly from the calves pushing into the ground for longer steps; at top speed the hip muscles take over, swinging the legs through faster. So the strength list has calf raises for acceleration, and hip-flexor and inner-thigh work for top speed (a 2026 computer simulation ranked these two first; it is a model, not yet a training study). Arm swing mainly keeps you balanced; it adds very little push.';
 export const SPRINT_SPORTS = Object.freeze({
   track: { name: 'Track / general speed', accel: [10, 30], fly: [10, 30], footwork: false },
   football: { name: 'Football', accel: [5, 20], fly: [10, 20], extra: 'Finish some reps with a curved run or a cut, and practise slowing down under control.' },
@@ -329,7 +333,7 @@ function sprintPlan(o = {}) {
   }
   return { template: 'sprint', name: `${T.name}: ${sp.name}`, sport: sportId, days, weeks, slower,
     notes: ['Speed is trained fresh: full rest between reps, and stop the set when a rep is clearly slower than your best of the day (about 3% if you time it).', 'At least 48 hours between fast days. No sprints the day after heavy legs.',
-      'Plan goes short to long: short accelerations first, longer top-speed work later.', 'Nordic curls twice a week: in team-sport studies, programmes with them went with about half the hamstring injuries (PMID 30808663). This may lower the risk; it does not remove it.',
+      'Plan goes short to long: short accelerations first, longer top-speed work later.', SPRINT_WHY, 'Nordic curls twice a week: in team-sport studies, programmes with them went with about half the hamstring injuries (PMID 30808663). This may lower the risk; it does not remove it.',
       'Any pull or sharp pain at the back of the thigh: stop sprinting that day and see a physio if it is still there tomorrow.', HEAT_NOTE] };
 }
 

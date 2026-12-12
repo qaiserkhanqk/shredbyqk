@@ -9,6 +9,8 @@ import { MORE } from './library-more.js';
 import { ATHLETE } from './library-athlete.js';
 import { LIB_ENTRIES as RUN_DRILLS } from './rundrills.js';
 import { BODY_EXERCISES } from './bodybuild.js';
+import { HOWTO } from './library-howto.js';
+import { EX_IMG, IMG_DIR } from './library-img.js';
 
 // Training types shown as extra filters next to the muscle groups.
 export const KINDS = { Plyometrics: 'plyo', Olympic: 'olympic', Stretching: 'stretch', Cardio: 'cardio', Running: 'run', HYROX: 'hyrox', Pilates: 'pilates' };
@@ -179,7 +181,7 @@ export const LIBRARY = [
   X('plantarStretch', 'Plantar Fascia Stretch', ['Calves'], 'Bodyweight', null, { rehab: true, hold: 30, guide: 'Sit, cross the foot over your knee, pull your toes back towards you until you feel a stretch under the arch. First thing in the morning helps most.' }),
   X('towelHeelRaise', 'High-load Heel Raise (towel under toes)', ['Calves'], 'Step', 'calf', { rehab: true, setup: 'Side-on to the camera, toes on a rolled towel on a step. 3 seconds up, 2 at the top, 3 down.' }),
   // ---- Rehab exercises added with the full-body programmes (2026-11-29). Voice-guided: a phone camera can't check
-  // these small or slow movements reliably. Wording needs physiotherapist sign-off like the programmes that use them. ----
+  // these small or slow movements reliably. Wording: Physio-approved, signed off by QK 12 Dec 2026. ----
   X('neckRotAROM', 'Neck Turns', ['Back'], 'Bodyweight', null, { rehab: true, guide: 'Sit tall. Turn your head slowly to look over one shoulder, then the other. Go only as far as is comfortable. Do not force the end of the movement.' }),
   X('deepNeckFlexHold', 'Chin-tuck Head Lift', ['Back'], 'Bodyweight', null, { rehab: true, hold: 10, guide: 'Lie on your back. Tuck your chin gently, then lift your head 2 cm off the floor and hold. Keep the chin tucked. Rest when the chin pokes forward.' }),
   X('craniocervicalFlexion', 'Gentle Nod Hold', ['Back'], 'Bodyweight', null, { rehab: true, hold: 10, guide: 'Lie on your back with your head on the floor. Nod slowly as if saying a small "yes", so the back of your neck lengthens. Hold 10 seconds at an easy effort. The big muscles at the front of the neck stay relaxed.' }),
@@ -250,7 +252,7 @@ export const LIBRARY = [
   X('wallPushUp', 'Wall Push-up', ['Chest', 'Triceps'], 'Wall', null, { rehab: true, guide: 'Hands on a wall at chest height, feet a step back. Bend your elbows to bring your chest to the wall, then push away. Keep your body straight.' }),
   X('gentleMobilityFlow', 'Gentle Mobility Flow', ['Full body'], 'Bodyweight', null, { rehab: true, hold: 300, guide: '5 to 10 minutes of easy movement: shoulder rolls, gentle trunk turns, knee lifts and ankle circles. Stay well within comfort. The aim is to move, not to push.' }),
   // ---- Back and neck exercises added with the 2026-12-06 programme upgrade (docs/rehab-back-neck-evidence-2026-12-06.md).
-  // Voice-guided; wording needs physiotherapist sign-off like the programmes that use them. ----
+  // Voice-guided. Wording: Physio-approved, signed off by QK 12 Dec 2026. ----
   X('kneeRolls', 'Knee Rolls', ['Back', 'Core'], 'Bodyweight', null, { rehab: true, guide: 'Lie on your back, knees bent and together, arms out to the sides. Let both knees fall slowly to one side, keeping your shoulders on the floor, then bring them back and go the other way. Only as far as is comfortable.' }),
   X('sidePlankKnee', 'Side Plank from the Knees', ['Core', 'Glutes'], 'Bodyweight', null, { rehab: true, hold: 15, guide: 'Lie on your side, propped on your elbow under your shoulder, knees bent behind you. Lift your hips so your body is straight from head to knees. Breathe normally. Switch sides.' }),
   X('pallofBand', 'Band Pallof Press', ['Core'], 'Band', null, { rehab: true, guide: 'Anchor a band at chest height to your side. Hold it at your chest, then press your hands straight out and hold 2 seconds. Don\'t let the band turn you. Bring your hands back slowly.' }),
@@ -317,6 +319,41 @@ export const LIBRARY = [
   X('pilPushUp', 'Pilates Push Up', ['Chest', 'Triceps', 'Core'], 'Mat', 'pushUp', { kind: 'pilates', level: 'intermediate', setup: 'Side-on to the camera, camera on the floor about two metres away.', guide: 'Roll down to the mat, walk your hands into a plank, do three slow push-ups with elbows close to your ribs, then walk back and roll up. QK checks each push-up on camera.' }),
   X('pilChestLift', 'Chest Lift', ['Core'], 'Mat', null, { kind: 'pilates', coach: 'mobility', reps: 10, gap: 4, level: 'beginner', guide: 'Knees bent, hands behind your head. Breathe out to curl your head and shoulders up, keeping your lower back on the mat, then lower slowly.' }),
   X('pilCrissCross', 'Criss-Cross', ['Core'], 'Mat', null, { kind: 'pilates', coach: 'mobility', reps: 12, gap: 2, level: 'intermediate', guide: 'Head and shoulders lifted, rotate your ribs towards the opposite knee as the other leg reaches long. Turn from your waist, not your elbows.' }),
+  // ---- Common bodyweight, mobility and balance moves the library lacked (QK, 2026-12-12; list from
+  // docs/repdb-integration-2026-12-11.md, section b). Voice-guided. Wording is the app's own, not RepDB's.
+  // The four balance moves are general training, not rehab-programme items: they are not marked `rehab`. ----
+  // Core
+  X('hollowHold', 'Hollow Body Hold', ['Core'], 'Bodyweight', null, { coach: 'hold', hold: 20, level: 'intermediate', guide: 'Lie on your back and press your lower back into the floor. Lift your shoulders and straight legs a little off the ground, arms by your ears. If your back lifts, bend your knees or raise your legs higher.' }),
+  X('reverseCrunch', 'Reverse Crunch', ['Core'], 'Bodyweight', null, { level: 'beginner', guide: 'On your back, knees bent over your hips. Curl your hips off the floor towards your ribs, then lower them slowly. No swinging: your abs do the lifting, not your legs.' }),
+  X('flutterKicks', 'Flutter Kicks', ['Core', 'Quads'], 'Bodyweight', null, { coach: 'hold', hold: 30, level: 'intermediate', guide: 'On your back, hands under your hips, legs straight and just off the floor. Kick up and down in small, quick beats. Keep your lower back down; lift your legs higher if it starts to arch.' }),
+  X('deadBugHold', 'Dead Bug Hold', ['Core'], 'Bodyweight', null, { coach: 'hold', hold: 20, level: 'beginner', guide: 'On your back, arms straight up, knees bent over your hips. Press your lower back into the floor and hold it there. Breathe normally: if you can\'t talk, you\'re bracing too hard.' }),
+  X('bearCrawl', 'Bear Crawl', ['Core', 'Shoulders', 'Quads'], 'Bodyweight', null, { coach: 'hold', hold: 30, level: 'beginner', guide: 'Hands under shoulders, knees under hips and hovering a few centimetres up. Crawl with opposite hand and foot, small steps. Keep your back flat enough to carry a cup of chai.' }),
+  X('vUp', 'V-up', ['Core'], 'Bodyweight', null, { level: 'intermediate', guide: 'Lie flat, arms overhead. Lift your straight legs and your chest together and reach for your toes, folding into a V. Lower with control. Too tough today? Bend your knees and tuck instead.' }),
+  // Glutes and hips
+  X('fireHydrant', 'Fire Hydrant', ['Glutes'], 'Bodyweight', null, { level: 'beginner', guide: 'On hands and knees. Keeping the knee bent, lift one leg out to the side as high as you can without your hips tipping. Pause a second, lower slowly. Add a mini band above the knees to make it harder.' }),
+  X('gluteKickback', 'Quadruped Glute Kickback', ['Glutes', 'Hamstrings'], 'Bodyweight', null, { level: 'beginner', guide: 'On hands and knees, core braced. Push one heel up towards the ceiling with the knee bent, until your thigh lines up with your back. Squeeze, lower slowly. Your lower back stays still.' }),
+  X('gluteBridgeHold', 'Glute Bridge Hold', ['Glutes', 'Hamstrings'], 'Bodyweight', null, { coach: 'hold', hold: 30, level: 'beginner', guide: 'On your back, knees bent, feet flat. Push through your heels and lift your hips until knees, hips and shoulders line up. Hold and keep squeezing your glutes. Ribs down, no arching.' }),
+  X('sideLyingAdduction', 'Side-lying Hip Adduction', ['Glutes', 'Quads'], 'Bodyweight', null, { level: 'beginner', guide: 'Lie on your side, top foot planted on the floor in front of you. Lift the bottom leg straight up, inner thigh doing the work, pause, then lower slowly. Small lift, no rocking back.' }),
+  X('hipSwitch9090', '90/90 Hip Switch', ['Glutes'], 'Bodyweight', null, { kind: 'stretch', coach: 'mobility', reps: 8, gap: 4, level: 'intermediate', guide: 'Sit with both knees bent to 90°, one leg in front, one to the side. Keeping your heels planted, swing both knees over to the other side and sit tall. Lean on your hands behind you if you need to.' }),
+  X('deepSquatHold', 'Deep Squat Hold', ['Quads', 'Glutes'], 'Bodyweight', null, { kind: 'stretch', coach: 'hold', hold: 30, level: 'beginner', guide: 'Feet a little wider than your hips, toes turned out slightly. Sink as low as feels comfortable with your heels down, chest up. Push your knees out with your elbows. Hold a door frame if you tip back.' }),
+  // Balance
+  X('tandemStance', 'Tandem Stance', ['Calves', 'Core'], 'Bodyweight', null, { coach: 'hold', hold: 30, level: 'beginner', guide: 'Stand with one foot directly in front of the other, heel touching toe, near a wall or worktop. Stand tall, eyes on a spot ahead. Switch which foot leads each round.' }),
+  X('heelToeWalk', 'Heel-to-toe Walk', ['Calves', 'Core'], 'Bodyweight', null, { coach: 'mobility', reps: 10, gap: 3, level: 'beginner', guide: 'Walk along a straight line, placing each heel right against the toes of the other foot. Slow steps, eyes ahead, not on your feet. Walk beside a wall so you can steady yourself.' }),
+  X('stepUpBalance', 'Step-up to Balance', ['Quads', 'Glutes', 'Core'], 'Step', null, { level: 'beginner', guide: 'Step onto a low step and stand tall on that leg, lifting the other knee to hip height. Pause 2 seconds, then step down slowly with the same leg. Have a rail or wall within reach.' }),
+  X('supportedLegStand', 'Supported Single-leg Stand', ['Calves', 'Glutes'], 'Chair', null, { coach: 'hold', hold: 30, level: 'beginner', guide: 'Hold the back of a sturdy chair. Lift one foot off the floor and stand tall on the other leg, knee soft. As it gets easier, go to fingertips, then one finger, then let go.' }),
+  // Mobility
+  X('threadNeedle', 'Thread the Needle', ['Back', 'Shoulders'], 'Bodyweight', null, { kind: 'stretch', coach: 'mobility', reps: 8, gap: 4, level: 'beginner', guide: 'On hands and knees. Slide one arm under your body, palm up, until that shoulder rests near the floor. Then open the same arm up to the ceiling and follow it with your eyes. Hips stay over knees.' }),
+  X('pigeonStretch', 'Pigeon Stretch', ['Glutes'], 'Bodyweight', null, { kind: 'stretch', coach: 'hold', hold: 30, level: 'beginner', guide: 'From hands and knees, bring one knee forward behind your wrist and slide the other leg straight back. Keep your hips square and fold forward until you feel the outer hip. Knee unhappy? Do it lying on your back instead.' }),
+  X('downwardDog', 'Downward Dog', ['Hamstrings', 'Calves', 'Shoulders'], 'Bodyweight', null, { kind: 'stretch', coach: 'hold', hold: 30, level: 'beginner', guide: 'From hands and knees, lift your hips up and back into an upside-down V. Push the floor away and lengthen your back first; bend your knees as much as you need. Heels reach towards the floor.' }),
+  X('doorwayChestStretch', 'Doorway Chest Stretch', ['Chest', 'Shoulders'], 'Wall', null, { kind: 'stretch', coach: 'hold', hold: 30, level: 'beginner', guide: 'Forearm on a door frame, elbow at shoulder height. Step through with the same-side foot and turn your chest away until you feel a gentle stretch across the front. Shoulder stays down, away from your ear.' }),
+  X('sphinx', 'Sphinx', ['Back', 'Core'], 'Bodyweight', null, { kind: 'stretch', coach: 'hold', hold: 30, level: 'beginner', guide: 'Lie face down and prop yourself on your forearms, elbows under your shoulders. Lift your chest, let your hips stay heavy on the floor and breathe slowly. Ease out of it if your lower back pinches.' }),
+  X('lizardStretch', 'Lizard Stretch', ['Glutes', 'Quads', 'Hamstrings'], 'Bodyweight', null, { kind: 'stretch', coach: 'hold', hold: 30, level: 'beginner', guide: 'Step one foot to the outside of your hands in a long lunge and lower the back knee. Sink your hips forward and down. Stay on your hands, or drop to your forearms for more.' }),
+  X('legSwingFront', 'Leg Swings (front to back)', ['Hamstrings', 'Glutes', 'Quads'], 'Wall', null, { kind: 'stretch', coach: 'mobility', reps: 10, gap: 2, level: 'beginner', guide: 'Stand side-on to a wall, one hand on it. Swing the outside leg forward and back like a pendulum, a little higher each time. Stay tall: the leg moves, your back doesn\'t.' }),
+  X('legSwingSide', 'Leg Swings (side to side)', ['Glutes', 'Quads'], 'Wall', null, { kind: 'stretch', coach: 'mobility', reps: 10, gap: 2, level: 'beginner', guide: 'Face a wall, both hands on it. Swing one leg across in front of you and then out to the side, loose and rhythmic. Toes point forward and your hips stay facing the wall.' }),
+  // Conditioning
+  X('jumpingJacks', 'Jumping Jacks', ['Full body', 'Calves'], 'Bodyweight', null, { coach: 'hold', hold: 30, level: 'beginner', guide: 'Jump your feet wide as your arms go overhead, then jump back in. Stay light on the balls of your feet and keep a rhythm you could hum along to. Low-impact option: step out one side at a time.' }),
+  X('heelFlicks', 'Heel Flicks', ['Hamstrings', 'Calves'], 'Bodyweight', null, { coach: 'hold', hold: 30, level: 'beginner', guide: 'Jog on the spot, flicking each heel up towards your seat. Quick, light feet, knees pointing down, arms pumping. Stay tall rather than leaning forward.' }),
+  X('plyoLunge', 'Plyo Lunge', ['Quads', 'Glutes', 'Hamstrings'], 'Bodyweight', null, { kind: 'plyo', coach: 'explosive', reps: 6, gap: 5, level: 'intermediate', guide: 'From a lunge, jump and switch legs in the air, landing softly in a lunge on the other side. Front knee tracks over your toes. Own the normal lunge first, and stop when your landings get loud.' }),
   // ---- From free-exercise-db (public domain), each hand-matched to a camera-checked pattern ----
   ...EXTRA.map(([id, name, muscles, equipment, pattern, extra]) => X(id, name, muscles, equipment, pattern, extra)),
   // ---- Plyometrics, Olympic lifts, stretching/mobility and cardio from free-exercise-db ----
@@ -345,6 +382,26 @@ const FLAGS = {
   stepUp: { step: true }, xBarbellStepUp: { step: true }, xStepUpWithKneeRaise: { step: true }, stepDown: { step: true },
 };
 for (const x of LIBRARY) Object.assign(x, FLAGS[x.id]);
+// Muscle corrections (QK, 2026-12-12; docs/repdb-integration-2026-12-11.md). free-exercise-db lists "Calves" second
+// for these lunges, squats and split squats, and "Forearms" for the barbell hack squat. The working muscles are
+// the glutes and hamstrings (the app has no separate adductor group). The first muscle, the one that counts in
+// weekly sets, is unchanged. Done here, not in the generated library-extra.js / library-more.js, so a re-import
+// keeps the fix.
+const QGH = ['Quads', 'Glutes', 'Hamstrings'], QCG = ['Quads', 'Core', 'Glutes'];
+export const MUSCLE_FIX = {
+  xBarbellLunge: QGH, xBarbellStepUp: QGH, xBarbellWalkingLunge: QGH, xBodyweightWalkingLunge: QGH, xDumbbellForwardLunge: QGH,
+  xSmithMachineSplitSquat: QGH, xSuspendedSplitSquat: QGH, xBarbellHackSquatBarBehindLegs: QGH, xBoxSquat: QGH,
+  xDumbbellSquat: QGH, xDoubleKettlebellFrontSquat: QGH, xNarrowStanceSquat: QGH, xOneArmOverheadKettlebellSquat: QGH,
+  xPliDumbbellSquat: ['Quads', 'Glutes', 'Core'], xSmithMachineSquat: QGH, xBandedSquat: QGH, xWideStanceBarbellSquat: QGH,
+  xZercherSquat: QGH, yOlympicSquat: QGH, yFrankensteinSquat: QCG, yOverheadSquat: QCG, ySplitSquats: ['Hamstrings', 'Glutes', 'Quads'],
+};
+for (const x of LIBRARY) if (MUSCLE_FIX[x.id]) x.muscles = [...MUSCLE_FIX[x.id]];
+// "How to do it" for camera lifts that had no guide (js/library-howto.js), and RepDB pictures (js/library-img.js).
+// An exercise's own guide always wins. img: picture paths, start pose first.
+for (const x of LIBRARY) {
+  if (!x.guide && HOWTO[x.id]) x.guide = HOWTO[x.id];
+  if (EX_IMG[x.id]) x.img = EX_IMG[x.id].map(f => `${IMG_DIR}${f}.webp`);
+}
 
 export const LIB = Object.fromEntries(LIBRARY.map(x => [x.id, x]));
 

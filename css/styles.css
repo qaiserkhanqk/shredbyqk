@@ -279,6 +279,7 @@ details[open] > summary::after { content: "–"; }
 .fixes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .fixes span { font-size: .76rem; padding: 6px 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); }
 #scanCanvas { width: 100%; border-radius: var(--r-md); display: block; background: var(--surface-2); }
+#scanCanvas.tapping { cursor: crosshair; outline: 2px solid var(--accent); }
 .gauge { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; }
 .gauge svg { width: 132px; height: 80px; }
 .comp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -2419,3 +2420,13 @@ details.fold-more > .fold-body > #lgPicture { padding: 0; background: none; bord
 #skRoutine .cta, details.fold-more .cta:not([data-mood]):not([data-bxcard=support] .cta) {
   background: transparent; color: var(--text); border: 1px solid var(--hair-strong); padding: 12px 18px; min-height: 44px; font-weight: 650; }
 #skRoutine .cta:hover, details.fold-more .cta:not([data-mood]):not([data-bxcard=support] .cta):hover { background: rgba(var(--hi-rgb), .04); border-color: rgba(var(--accent-rgb), .45); }
+
+/* Short sign-up (2026-12-12): Back link, and the one-question-a-day card on Home. */
+.ob-back { align-self: flex-start; padding: 4px 0; }
+.later-q .ob-pick, .later-q .ob-scale { margin-top: 4px; }
+.later-q .later-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+#laterQ .later-row .linkbtn, #welcome .ob-back { min-width: 44px; min-height: 44px; white-space: nowrap; flex: none; }
+.guide-card .linkbtn { min-width: 44px; min-height: 44px; }
+/* Exercise pictures in the workout log's "How to do it" fold (RepDB, 2026-12-11). Light-blue backgrounds, so rounded tiles. */
+.ex-pics { display: flex; gap: 8px; margin: 6px 0 2px; }
+.ex-pics img { width: 128px; max-width: 46%; height: auto; aspect-ratio: 1; border-radius: 12px; }

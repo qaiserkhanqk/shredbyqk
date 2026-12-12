@@ -21,9 +21,9 @@ export const LAND_KNEE_ANKLE_RATIO = 0.75, LAND_TOUCHDOWN_KNEE_DEG = 15;
 const median = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
 const r0 = v => Math.round(v);
 const hipX = px => (px[23].x + px[24].x) / 2, hipY = px => (px[23].y + px[24].y) / 2;
-const SIDE = { L: { s: 11, h: 23, k: 25, a: 27, heel: 29, toe: 31 }, R: { s: 12, h: 24, k: 26, a: 28, heel: 30, toe: 32 } };
-const kneeA = (px, j) => angle(px[j.h], px[j.k], px[j.a]); // 180 = straight
-const fromVert = (top, bot) => Math.atan2(top.x - bot.x, bot.y - top.y) * 180 / Math.PI; // signed, + = top ahead in +x
+export const SIDE = { L: { s: 11, h: 23, k: 25, a: 27, heel: 29, toe: 31 }, R: { s: 12, h: 24, k: 26, a: 28, heel: 30, toe: 32 } };
+export const kneeA = (px, j) => angle(px[j.h], px[j.k], px[j.a]); // 180 = straight
+export const fromVert = (top, bot) => Math.atan2(top.x - bot.x, bot.y - top.y) * 180 / Math.PI; // signed, + = top ahead in +x
 const legLenPx = (px, j) => Math.hypot(px[j.h].x - px[j.a].x, px[j.h].y - px[j.a].y);
 
 /* ------------------------------------------------------------------ faults → fixes */
@@ -235,16 +235,25 @@ export function sprint(frames) {
 }
 
 /* ---- drop landing: initial contact = feet arrive at the floor after the drop */
-function landingContact(frames) {
-  const footY = px => Math.max(px[27].y, px[28].y, px[29].y, px[30].y, px[31].y, px[32].y);
+const bothFeetY = px => Math.max(px[27].y, px[28].y, px[29].y, px[30].y, px[31].y, px[32].y);
+/** Every frame where the feet (footY: lowest foot point, px) arrive at the floor after being well above it (on the box or
+ *  in the air). minGapMs: a later arrival sooner than this after the last one (the rebound jump) is not counted.
+ *  floorY: the floor's height in the picture, when the caller knows it (default: where the feet are at the end). */
+export function landingContacts(frames, footY = bothFeetY, minGapMs = 0, floorY = null) {
   const n = frames.length, end = frames.slice(Math.round(n * 0.8));
-  const floor = median(end.map(f => footY(f.px)));
+  const floor = floorY ?? median(end.map(f => footY(f.px)));
   const leg = median(frames.map(f => legLenPx(f.px, SIDE.L)));
-  // First frame the feet are on the floor, after having been well above it (on the box / in the air).
+  const out = [];
   let up = false;
-  for (let i = 0; i < n; i++) { const y = footY(frames[i].px); if (y < floor - leg * 0.15) up = true; else if (up && y >= floor - leg * 0.03) return i; }
-  return -1;
+  for (let i = 0; i < n; i++) {
+    const y = footY(frames[i].px);
+    if (y < floor - leg * 0.15) up = true;
+    else if (up && y >= floor - leg * 0.03) { up = false; if (!out.length || frames[i].t - frames[out[out.length - 1]].t >= minGapMs) out.push(i); }
+  }
+  return out;
 }
+// First frame the feet are on the floor, after having been well above it (on the box / in the air).
+const landingContact = frames => landingContacts(frames)[0] ?? -1;
 export function landFront(frames) {
   const fps = measuredFps(frames.map(f => f.t)), ic = landingContact(frames);
   if (ic < 0) return fail('Couldn\'t see the landing. Step off the box with your feet in view.');

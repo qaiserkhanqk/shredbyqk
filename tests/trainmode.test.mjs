@@ -26,6 +26,8 @@ check('a hybrid pick without a saved week does not count', activeKind({ program:
 // --- what Training shows
 const gym = trainSections({ profile: { goal: 'muscle', area: 'physical' }, program: { id: 'g', start: NOW } });
 check('gym user: programme parts, no sport tools, no rehab', gym.programParts && !gym.sportTools && !gym.rehab, JSON.stringify(gym));
+check('Performance lab sign-up with no programme yet: sport tools show (QK 2026-12-12)', trainSections({ profile: { area: 'performance' } }).sportTools);
+check('gym user: no sport tools at all', !trainSections({ profile: { area: 'physical' }, program: { id: 'g', start: NOW } }).sportTools);
 check('gym user who once said "also rehab" but has no plan: no rehab', !trainSections({ profile: { also: ['rehab'] }, program: { id: 'g', start: NOW } }).rehab);
 check('gym user who chose "Train for a sport" in Profile keeps the sport tools', trainSections({ profile: { also: ['sport'] }, program: { id: 'g', start: NOW } }).sportTools);
 const q = trainSections(qk, { athleteProgram: true });

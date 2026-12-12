@@ -22,8 +22,8 @@ const norm = s => ({ type: s.type || 'easy', title: s.title || 'Run', km: +s.km 
 function speedWeek(week, days) {
   const light = week % 4 === 0, reps = light ? 4 : Math.min(8, 4 + Math.floor((week - 1) / 2));
   const out = [
-    { type: 'sprint', title: `Acceleration: ${reps} × 20 m`, km: 3, detail: `Warm up 10 min with A-skips and wall drills. ${reps} × 20 m from a 2- or 3-point start, 1–2 min rest. Stop the set when a rep is clearly slower (about 3%) than your best today.` },
-    { type: 'sprint', title: `Top speed: ${Math.max(3, reps - 2)} × flying 20 m`, km: 3.5, detail: `Warm up 10 min with drills. Build up over 20–30 m, then ${Math.max(3, reps - 2)} × 20 m at full speed, 3–5 min rest between. Fresh legs only: quality, not tiredness. Finish with Nordic curls, 2 × 3–5.` },
+    { type: 'sprint', title: `Acceleration: ${reps} × 20 m`, km: 3, detail: `Warm up 10 min with A-skips and wall drills. ${reps} × 20 m from a 2- or 3-point start, 1–2 min rest. Stop the set when a rep is clearly slower (about 3%) than your best today. Finish with single-leg calf raises, 3 × 10 each leg: the calves drive the first steps.` },
+    { type: 'sprint', title: `Top speed: ${Math.max(3, reps - 2)} × flying 20 m`, km: 3.5, detail: `Warm up 10 min with drills. Build up over 20–30 m, then ${Math.max(3, reps - 2)} × 20 m at full speed, 3–5 min rest between. Fresh legs only: quality, not tiredness. Finish with Nordic curls, 2 × 3–5, and banded hip-flexor raises, 2 × 8 each leg: at top speed the hip flexors swing the legs through.` },
   ];
   for (let i = 2; i < Math.max(3, days); i++) out.push({ type: 'easy', title: '25 min easy', km: 4, detail: 'Easy jog you could talk through, plus 4 strides at the end.' });
   return { kind: light ? 'easy week' : 'build', sessions: out };

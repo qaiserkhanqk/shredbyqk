@@ -43,6 +43,7 @@
     <div class="card faith-card" id="faithCard" hidden></div>
     <!-- Muhammad's first-day tour (guideCard in js/app.js), first under the greeting until it's finished (UX sweep #26). -->
     <div id="guideSlot"></div>
+     <div class="card stack later-q" id="laterQ" hidden></div>
     <!-- A-to-Z #4 (2026-12-06): first open of a new week, last week in 3 numbers and one thing for this week (showWeekMoment). -->
     <div class="card stack" id="weekMoment" hidden></div>
     <!-- Ramadan worship pinned from Mind (js/ramadanworship.js, renderRamadanHome in js/app.js): empty unless the person pins a card. -->
@@ -91,6 +92,7 @@
     <!-- A-to-Z #8: after the first workout, offer a backup file once (offerBackup). -->
     <div class="card stack" id="backupNudge" hidden></div>
     <!-- Weak links: a pattern the app noticed and the exercise it added (js/weaklinks-ui.js) -->
+    <div class="card stack" id="bsHome" hidden></div>
     <div class="stack" id="wlHome" hidden></div>
     <div class="stack" id="bpHome" hidden></div>
     <div class="stack" id="lifeCards" style="gap:10px"></div>
@@ -105,10 +107,6 @@
   <!-- TRAIN -->
   <section class="screen" id="train">
     <div class="page-head"><div><span class="eyebrow">Train</span><h1 class="display h1" id="trainTitle">Your programme</h1></div></div>
-    <!-- Day calendar (QK, 2026-12-05, like the Food tab's): two weeks back, one week ahead, the split on each training day -->
-    <div class="tcal" id="trainCal" hidden></div>
-    <!-- A past day tapped on the calendar opens here, under the strip, not in History (QK, 2026-12-05) -->
-    <div class="tday" id="trainDay" hidden></div>
     <div id="progHero"></div>
     <!-- Today's workout sits inside the programme, under its line (QK, 2026-12-04: "today's workout should be visible in my program"). -->
     <div class="card next" id="nextCard">
@@ -118,6 +116,22 @@
       <button class="cta" type="button" id="nextBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span id="nextCta"></span></button>
       <button class="linkbtn" type="button" id="nextAlt" hidden></button>
     </div>
+    <!-- Fixes the app added from what it noticed (js/weaklinks-ui.js), right under the programme (QK 2026-12-12). -->
+    <div class="card stack" id="bsRemind" hidden></div>
+    <div class="card stack" id="wlTrainTop" hidden></div>
+    <div class="card stack home-posture" id="homePosture" hidden></div>
+    <!-- Check yourself (QK 2026-12-12: "below my programme I can map my body, test how I move"): always visible. -->
+    <div class="stack train-tools" id="checkTools" style="gap:10px">
+    <div class="prog-head"><span class="eyebrow">Check yourself</span><span class="muted small">Body map, movement and posture</span></div>
+      <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. The app learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
+      <button type="button" class="tile" data-go="gait"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M8 4c2 0 3 2 3 4s-1 5-3 5-3-3-3-5 1-4 3-4zM16 9c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span><span><b>Test how you move</b><span>Walking and running, jump height, knee control.</span></span></button>
+      <button type="button" class="tile" data-go="scan" id="postureTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="M12 7v13M8 10h8M7 21h10"/></svg></span><span><b>Check how you stand</b><span>Posture: two photos, 1 minute. The app gives you a short daily routine for what it sees.</span></span></button>
+      <button type="button" class="tile" id="exLibTile" hidden><span class="tile-ic"></span><span><b>Exercise library</b><span>Any single exercise, with the camera checking your form.</span></span></button>
+    </div>
+    <!-- Day calendar (QK, 2026-12-05, like the Food tab's): two weeks back, one week ahead, the split on each training day -->
+    <div class="tcal" id="trainCal" hidden></div>
+    <!-- A past day tapped on the calendar opens here, under the strip, not in History (QK, 2026-12-05) -->
+    <div class="tday" id="trainDay" hidden></div>
     <!-- History, sets per muscle this week and recovery (2026-12-04, like Hevy and Fitbod) -->
     <button type="button" class="prog-line" id="histLine" hidden><span><span class="eyebrow">History</span><b>Calendar and muscles hit this week</b><span class="muted small" id="histSub"></span></span><span class="chev" aria-hidden="true">›</span></button>
     <!-- Where you train today: Gym / Home / Travel, each with its own equipment (2026-12-05, like Fitbod).
@@ -192,7 +206,6 @@
       <button type="button" class="tile" data-go="lab"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/></svg></span><span><b>3D Lab · athletes</b><span>Two phones, one movement: a 3D skeleton, rotations, knee alignment and a report. For bowlers, footballers and anyone.</span></span></button>
       <button type="button" class="tile" data-go="perflab"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span><b>Performance Lab · club test</b><span>Film one side-on video. Your coach reviews the report and sends you a plan.</span></span></button>
     </div>
-    <div class="card stack home-posture" id="homePosture" hidden></div>
     <div class="ex-area" id="exArea">
     <div class="prog-head more-head"><span class="eyebrow">Single exercises</span><span class="muted small">Train one move with the camera</span></div>
     <button type="button" class="cam-start" id="camCoach2"><span class="cam-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5zM1 5h15v14H1z"/></svg></span><span><b>Just start moving</b><span>Open the camera and do your exercise. QK recognises it and corrects you live.</span></span></button>
@@ -206,7 +219,7 @@
          "More" row. Every tool keeps its id, and stays one tap further away. -->
     <!-- One programme on Training (QK, 2026-12-11: "only that shows over here, to make it simple"). The other programme
          types sit behind this one quiet fold; js/trainmode.js decides which programme is active and what shows. -->
-    <details class="card fold train-more" id="progSwitch"><summary><b>Other programmes</b><span class="muted small" id="progSwitchSub">Gym, hybrid, sport or rehab</span></summary>
+    <details class="card fold train-more" id="progSwitch"><summary><b>Change programme</b><span class="muted small" id="progSwitchSub">Gym, hybrid, sport or rehab</span></summary>
     <div class="stack" style="gap:10px">
       <button type="button" class="prog-line" id="pickGym"><span><span class="eyebrow">Gym programme</span><b>Built from your goal and where you train</b><span class="muted small">The app plans every session and every weight</span></span><span class="chev" aria-hidden="true">›</span></button>
       <!-- Hybrid athlete: running + gym or running + sport in one week, with run recording (2026-12-10, js/hybrid-ui.js) -->
@@ -216,14 +229,6 @@
       <!-- Rehab for everyone (UX sweep #15). Hidden when a rehab plan is already on Training. -->
       <button type="button" class="prog-line pain-line" id="painLine" data-go="rehab"><span><span class="eyebrow">Pain or injury?</span><b>Rehab, step by step</b><span class="muted small">Guided exercises for a sore knee, back, shoulder and more</span></span><span class="chev" aria-hidden="true">›</span></button>
       <button type="button" class="ghost full" id="runOwn" hidden>Your running plan</button>
-    </div>
-    </details>
-    <details class="card fold train-more" id="trainMore"><summary><b>More</b><span class="muted small">Body map, movement tests, posture</span></summary>
-    <div class="stack train-tools" style="gap:10px">
-      <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. The app learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
-      <button type="button" class="tile" data-go="gait"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M8 4c2 0 3 2 3 4s-1 5-3 5-3-3-3-5 1-4 3-4zM16 9c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span><span><b>Test how you move</b><span>Walking and running, jump height, knee control.</span></span></button>
-      <button type="button" class="tile" data-go="scan" id="postureTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="M12 7v13M8 10h8M7 21h10"/></svg></span><span><b>Check how you stand</b><span>Posture: two photos, 1 minute. The app gives you a short daily routine for what it sees.</span></span></button>
-      <button type="button" class="tile" id="exLibTile" hidden><span class="tile-ic"></span><span><b>Exercise library</b><span>Any single exercise, with the camera checking your form.</span></span></button>
     </div>
     </details>
   </section>
@@ -735,6 +740,10 @@
       <canvas id="scanCanvas" aria-label="Your photo with joint angles marked"></canvas>
       <div class="kv" id="scanMetrics"></div>
       <div class="stack" id="scanFindings"></div>
+      <div class="stack" id="tiltBox" hidden>
+        <button type="button" class="btn ghost" id="tiltStart">Check pelvic tilt</button>
+        <p class="muted small" id="tiltHelp" style="margin:0" aria-live="polite"></p>
+      </div>
       <p class="muted small" style="margin:0">A screen, not a diagnosis. If something hurts, see a physio.</p>
     </div>
     <div class="card stack">
@@ -906,6 +915,9 @@
       <summary id="healthTitle">Apple Health / Health Connect</summary>
       <div class="stack" id="healthBody" style="margin-top:14px"></div>
     </details>
+    <details class="card" id="deepKeyCard" hidden><summary>Deep analysis key (test)</summary><div class="stack" style="margin-top:14px">
+      <p class="muted small" style="margin:0">QK gives testers a key for the Deep analysis server. It stays on this phone only.</p>
+      <label class="field">Key<input id="deepKey" type="password" autocomplete="off" spellcheck="false"></label></div></details>
     <label class="card check" id="faithSetting"><input type="checkbox" id="faithShow"> Show a name of Allah on Home each day</label>
     <details class="card" id="profileCard">
       <summary>Profile &amp; coach</summary>
@@ -1019,6 +1031,8 @@
       </div>
     </details>
     <a class="card coach-dash-link" href="privacy.html" id="privacyLink" data-privacy><span><b>Privacy policy</b><span class="muted small">What the app keeps, what it sends and how to delete it.</span></span><span aria-hidden="true">→</span></a>
+    <!-- Credits (2026-12-11): RepDB's free licence needs this visible link for the exercise pictures. -->
+    <p class="muted small" id="creditsLine" style="margin:0 4px">Exercise data by <a href="https://repdb.co" target="_blank" rel="noopener nofollow">RepDB (repdb.co)</a>. Some exercise names and muscles from free-exercise-db (public domain).</p>
     <!-- A-to-Z #8 (2026-12-06): one place to wipe everything this app keeps on the phone, with a typed confirm. -->
     <details class="card" id="wipeCard">
       <summary>Delete all my data</summary>
@@ -1307,18 +1321,15 @@
   <span class="orb-slot" data-size="132"></span>
   <h1 class="big lab-mark lab-big"><i>HEALTH</i><b>HUMAN PERFORMANCE LAB</b></h1>
   <p id="obIntro">Your coach in your pocket. QK watches your form, counts your reps and talks you through every set.</p>
+  <button class="linkbtn ob-back" type="button" id="obBack" hidden>&larr; Back</button>
   <div class="ob-progress" id="obProgress" hidden><span id="obStepText">Step 2 of 6</span><i><b id="obBar"></b></i></div>
-  <div class="ob" id="ob1">
-    <label class="field" id="welcomeNameWrap" style="width:100%;text-align:left">What should QK call you?<input id="welcomeName" placeholder="Your first name" autocomplete="given-name"></label>
-    <button class="cta" type="button" id="welcomeBtn">Next</button>
-  </div>
   <div class="ob" id="obAbout" hidden>
     <div class="about" id="aboutYou"></div>
     <button class="cta" type="button" id="aboutNext">Next</button>
   </div>
   <div class="ob" id="obBody" hidden>
     <h2 class="display h2">Your height and weight</h2>
-    <label class="field">Where do you live?<select id="obCountry" aria-describedby="obCountryWhy"></select></label>
+    <label class="field" hidden>Where do you live?<select id="obCountry" aria-describedby="obCountryWhy"></select></label>
     <p class="note" id="obCountryWhy" style="margin:0" hidden>So your food plan uses what you can buy there.</p>
     <div class="ob-unit"><b>Height</b><span class="ob-seg" role="group" aria-label="Height unit"><button type="button" data-hu="cm" class="on" aria-pressed="true">cm</button><button type="button" data-hu="ftin" aria-pressed="false">ft + in</button></span></div>
     <div class="ob-row" id="obHcm"><label class="field">cm<input id="obHeightCm" type="number" inputmode="decimal" min="120" max="230" placeholder="e.g. 175"></label></div>
@@ -1341,7 +1352,7 @@
     <p class="note" style="margin:0">Not counting workouts.</p>
     <div class="ob-pick" id="obSteps" role="group" aria-label="How active is a normal day?"></div>
   </div>
-  <div class="ob" id="ob2" hidden>
+  <div class="ob" id="ob2">
     <h2 class="display h2">What's your main focus?</h2>
     <div class="ob-pick" id="obAreas" role="group" aria-label="What's your main focus?"></div>
   </div>
@@ -1411,8 +1422,9 @@
     <div class="ob-plan" id="obPlan"></div>
     <p class="note" style="margin:0" id="obDaysNote">Tap to change.</p>
     <div class="days" id="obDays" role="group" aria-label="Training days, tap to change"></div>
+    <label class="field" id="welcomeNameWrap" style="width:100%;text-align:left"><input id="welcomeName" aria-label="Your first name (optional)" placeholder="Your first name (optional)" autocomplete="given-name"></label>
     <!-- Optional extras folded (ease-of-use pass, 2026-12-09): the plan step reads in a few lines. -->
-    <details class="ob-know" id="obExtras"><summary>Email, lifts</summary>
+    <details class="ob-know" id="obExtras"><summary>More</summary>
     <details class="ob-know" id="obKnowWrap" hidden><summary>I know my numbers <span class="muted small">(optional)</span></summary>
       <p class="muted small" style="margin:6px 0">Your usual weight and reps on the big lifts. The app fills in day 1 from these. Leave it and the app finds your weights with a light first set.</p>
       <div class="stack" id="obKnow"></div></details>

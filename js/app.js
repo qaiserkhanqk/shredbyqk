@@ -88,7 +88,7 @@ import * as classes from './classes.js';
 import * as routines from './routines.js';
 import * as athletes from './athletes.js';
 import * as sportplay from './sportplay.js';
-import { initCombine, renderCombine, finishCombine, currentFocus, isCombineMode, combineModeName, combineMinFps, combineMoving, gatesFor, COMBINE_MODES } from './combine/ui.js';
+import { initCombine, renderCombine, finishCombine, currentFocus, isCombineMode, combineModeName, combineMinFps, combineMoving, combineView, combineSecs, combineIntro, gatesFor, COMBINE_MODES } from './combine/ui.js';
 import { jumpCheck } from './combine/flow.js';
 import { analyseBowling, analyseLanding } from './sportsbio.js';
 import { initAssign } from './assign-ui.js';
@@ -146,7 +146,9 @@ import * as dayBrainUI from './brain-today-ui.js';
 import { setProviders as setBrainProviders, bloodsForBrain, cycleForBrain } from './brain-signals.js';
 import { getBloodsSignals as bloodsSignalsOf } from './bloodsplan.js';
 import { reportReminders } from './brain-report.js'; // the daily brain: one decision a day from every signal (js/brain-today.js)
-import * as wlUI from './weaklinks-ui.js'; // weak links: noticed patterns → corrective exercises in the plan
+import * as wlUI from './weaklinks-ui.js';
+import * as BS from './bioscan.js'; // Biomechanics Scan: monthly guided check, read together with the camera sets
+import * as bsUI from './bioscan-ui.js'; // weak links: noticed patterns → corrective exercises in the plan
 import * as bpUI from './bloodsplan-ui.js'; // blood results → plan changes (js/bloodsplan.js), same loop as the weak links
 import { initBloodsSignup } from './bloods-signup.js'; // optional bloods step at sign-up
 import { initHormones, getCycleSignals as hormonesCycleSignals } from './hormones-ui.js'; // hormone results, home test strips and her own patterns (Bloods page)
@@ -179,6 +181,7 @@ const hybridMod = () => (hybridUI ||= import('./hybrid-ui.js').then(m => { m.ini
 const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onLifeStage: x => { if (lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding)) persist(); } }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
+import * as laterq from './laterq.js';
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
@@ -201,6 +204,7 @@ import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
 import { formScore, repsLine } from './formscore.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
+import { wireDeepKeySetting } from './deep-config.js'; // Settings → Deep analysis key (hidden unless switched on)
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -321,7 +325,7 @@ async function scheduleWeekNote() {
   try {
     await LN.cancel({ notifications: [{ id: WEEK_NOTE_ID }] });
     // Only for someone who turned training reminders on and hasn't set notifications to off.
-    if (!S.profile?.name || !S.plan?.days?.length || !S.profile.remind || notifyLevel(S) === 'off') return;
+    if (!(S.profile?.name || S.profile?.signedUp) || !S.plan?.days?.length || !S.profile.remind || notifyLevel(S) === 'off') return;
     if ((await LN.checkPermissions()).display !== 'granted') return;
     await LN.schedule({ notifications: [{ id: WEEK_NOTE_ID, title: 'Your week in review is ready', body: 'Three numbers from last week and one thing for this week.', schedule: { at: new Date(nextMondayMorning()) }, extra: { url: './?tab=today' } }] });
   } catch (e) { console.warn('week note', e); }
@@ -483,6 +487,7 @@ $('#faithCard')?.addEventListener('change', async e => {
   checkFaithNotify();
 });
 function syncFaithSetting() { const c = $('#faithShow'); if (c) c.checked = S.faith?.hide !== true; }
+wireDeepKeySetting();
 $('#faithShow')?.addEventListener('change', e => { (S.faith ||= {}).hide = !e.target.checked; persist(); renderFaithCard(); });
 syncFaithSetting();
 
@@ -694,7 +699,15 @@ const warmCount = items => items.reduce((a, it) => a + ((prog.liftClass(LIB[it[0
 let personalNote = { swaps: [], rescue: null }, rawMemo = { key: null, items: null, note: null };
 const todayKey = () => new Date().toDateString();
 const avoidList = () => [...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])];
+// Today's gym session from a hybrid week (set when Training draws the hybrid card): it replaces the gym programme's day.
+let hyGym = null;
+const hyGymOn = () => !!hyGym && hyGym.day === todayKey() && trainSec().kind === 'hybrid';
 function dayItemsRaw() {
+  if (hyGymOn()) {
+    const pd = personal.personalDay(personal.startItems(hyGym.items, LIB, S.profile, 1), LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
+    personalNote = { swaps: pd.swaps, rescue: null, vol: [] };
+    return youthItems(pd.items.map(it => fitItem(it, LIB)), LIB, S.profile);
+  }
   const d = programDay(); if (!d?.day) return null;
   const p = activeProgram(), key = JSON.stringify([p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), S.profile.pain, S.profile.age, S.profile.experience, heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
@@ -766,7 +779,8 @@ function wlCtx() {
     coachCovers: Date.now() < (S.perflabCovers?.until || 0) ? S.perflabCovers.kinds || [] : [],
     nextIndex: d ? (d.doneToday ? (d.index + 1) % n : d.index) : 0, dayIndex: d?.index ?? 0, planLen: n, cap: capToday() };
 }
-wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
+bsUI.initBioScan({ S: () => S, LIB, persist: () => persist(), startScan: () => showBodyMapIntro() });
+wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), openRehab: area => { if (area) rehabArea = area; tab('rehab'); }, cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
 initHormones({ S: () => S, persist: () => persist(), toast: t => toast(t) });
 bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => ({ ...wlCtx(), rehabProgramme: /rehab/i.test(activeProgram()?.id || '') }), onChange: () => { try { renderToday(); } catch {} }, go: id => tab(id), toast: t => toast(t), notifyOff: () => notifyLevel(S) === 'off' });
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
@@ -782,7 +796,7 @@ function withCardio(items) {
   return [...items, [id, 1, `${LIB[id].hold / 60} min`, 0]];
 }
 const todayItems = () => { const items = dayItems(); return items ? items.map(it => [it[0], `${it[1]}×${it[2]}`]) : TODAY_DEFAULT; };
-const todayName = () => { const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Glute Builder'; };
+const todayName = () => { if (hyGymOn()) return `Hybrid athlete: ${hyGym.name}`; const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Glute Builder'; };
 const ICONS = {
   hipThrust: '<path d="M6 20h9l8-5 8 3M23 15l3 11M6 28h14"/><circle cx="23" cy="13" r="3.5"/>',
   squat: '<circle cx="18" cy="6" r="3.5"/><path d="M18 10l2 10-8 4 2 10M20 20l6 6-2 8"/>',
@@ -831,11 +845,53 @@ function renderBloodDue() {
     if (b.dataset.blooddue === 'later') { (S.longevity ||= {}).bloodSnooze = Date.now() + 30 * 864e5; persist(); box.hidden = true; return toast('The app will ask again in a month.'); }
     tab('longevity'); setTimeout(() => document.querySelector('[data-lgbscan]')?.scrollIntoView({ block: 'center' }), 200); };
 }
+// One short question a day on Home (js/laterq.js): what sign-up no longer asks. Tapping an answer saves it and closes
+// the card until tomorrow; "Not now" asks again another day, and after two of those it stops (it stays in Settings).
+function laterCtx() { return { profile: S.profile, area: S.profile.area, hybrid: S.profile.goal === 'hybrid', athlete: S.athlete, postureDone: !!S.posture?.at, bloodsDone: !!(S.bloods?.results?.length || S.bloods?.panels?.length || S.labs?.length) }; }
+function renderLaterQ() {
+  const box = $('#laterQ'); if (!box) return;
+  const q = laterq.next(laterCtx(), S.profile.laterQ); box.hidden = !q; if (!q) { box.innerHTML = ''; return; }
+  const chip = (v, label, sub) => `<button type="button" data-lq="${esc(String(v))}"${sub ? ` aria-label="${esc(label)}: ${esc(sub)}"` : ''}><b>${esc(label)}</b></button>`;
+  const scale = () => `<div class="ob-scale" role="group" aria-label="${esc(q.title)}">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-lq="${i + 1}">${i + 1}</button>`).join('')}</div>`;
+  const picks = {
+    level: () => athletes.LEVELS.map(l => chip(l.id, l.name, l.sub)),
+    activity: () => [...journey.STEP_BANDS.map(b => chip(b.id, b.sub.split(' · ')[0], b.label)), chip(journey.NOT_SURE_BAND + ':ns', 'Not sure')],
+    diet: () => [['balanced', 'Balanced'], ['protein', 'More protein'], ['lowcarb', 'Lower carb'], ['lowfat', 'Lower fat']].map(([k, l]) => chip(k, l)),
+    style: () => [['strength', 'Strength'], ['pilates', 'Pilates'], ['both', 'Both']].map(([k, l]) => chip(k, l)),
+    sport: () => [chip('none', 'No'), ...sportplay.playSports().map(sp => chip(sp.id, `${sp.icon} ${sp.name}`))],
+  };
+  const body = q.action ? `<button class="cta" type="button" data-lq="go">${q.id === 'posture' ? 'Check how I stand' : 'Add my results'}</button>`
+    : picks[q.id] ? `<div class="ob-pick" role="group" aria-label="${esc(q.title)}">${picks[q.id]().join('')}</div>` : scale();
+  box.innerHTML = `<div class="later-row"><span class="eyebrow">One quick question</span><button type="button" class="linkbtn" data-lq="skip">Not now</button></div><b>${esc(q.title)}</b><span class="muted small">${esc(q.why)}</span>${body}`;
+  box.onclick = e => {
+    const b = e.target.closest('[data-lq]'); if (!b) return; const v = b.dataset.lq, skip = v === 'skip';
+    // A sport was picked: ask how often in the same card, then close it.
+    if (b.dataset.lqweek) { S.profile.playsSport = sportplay.cleanPlay({ ...S.profile.playsSport, perWeek: +b.dataset.lqweek }); S.profile.laterQ = laterq.answered(S.profile.laterQ, 'sport'); persist(); toast('Saved. Thank you.'); return renderToday(); }
+    if (!skip) {
+      if (q.id === 'level' && S.athlete) S.athlete.level = v;
+      else if (q.id === 'activity') S.profile.stepsBand = v.split(':')[0];
+      else if (q.id === 'diet') S.profile.dietStyle = v;
+      else if (q.id === 'style') S.profile.trainStyle = v;
+      else if (q.id === 'sleep' || q.id === 'stress') { const n = +v; S.profile[q.id + 'Score'] = n; (S.mindLog ||= []).push({ at: Date.now(), sleep: q.id === 'sleep' ? n : null, stress: q.id === 'stress' ? n : null }); }
+      else if (q.id === 'sport' && v !== 'none') {
+        S.profile.playsSport = sportplay.cleanPlay({ sport: v, perWeek: 2 }); S.profile.also = goalsMod.clean([...(S.profile.also || []), 'sport'], S.profile.goal); persist();
+        box.innerHTML = `<span class="eyebrow">One quick question</span><b>How many times a week?</b><div class="ob-scale" role="group" aria-label="Times a week">${sportplay.PER_WEEK.map(n => `<button type="button" data-lq="w" data-lqweek="${n}">${n === 4 ? '4+' : n}</button>`).join('')}</div>`; return;
+      }
+    }
+    S.profile.laterQ = laterq.answered(S.profile.laterQ, q.id, { skip }); persist();
+    if (!skip && q.id === 'posture') return tab('scan');
+    if (!skip && q.id === 'bloods') { tab('longevity'); let tries = 0; const go = () => { const t = document.querySelector('#lgBio [data-bio=bloods]'); if (t) { t.click(); setTimeout(() => { if (!$('#bdAdd')?.offsetParent) document.querySelector('[data-bdup]')?.click(); }, 400); } else if (tries++ < 20) setTimeout(go, 150); }; go(); return; } // straight to the Bloods page, add form open
+    if (!skip) toast('Saved. Thank you.');
+    renderToday();
+  };
+}
+
 function renderToday() {
   try { meInitial(); } catch {}
   try { applyPhotoGate(); } catch {} // Snap meal: adults only (js/aigate.js); re-checked so an 18th birthday unlocks it
   try { renderBloodDue(); } catch (e) { console.warn('blood due', e); }
   try { renderPostureCard(); } catch (e) { console.warn('posture card', e); }
+  try { renderLaterQ(); } catch (e) { console.warn('later question', e); }
   renderScores($('#scoreCard'), S);
   // Day 1: no wall of empty scores. They appear once there is something to score.
   $('#scoreCard').hidden = !(S.sessions.some(x => !x.demo) || (S.checkins || []).length || (S.food?.log || []).length || (S.calm || []).length);
@@ -1059,7 +1115,7 @@ function openSetup(k) {
   const fit = !!ex, mapped = S.profile.body?.ok, lines = mapped && ex ? fitLines(ex.patternKey, S.profile.body) : [];
   $('#fitNote').hidden = !fit; $('#fitNote').classList.toggle('on', !!mapped);
   $('#fitNote').innerHTML = mapped ? `<span><b>✓ Fit to your body.</b> ${lines.length ? esc(lines.join('. ')) + '.' : 'Your body matches the standard limits for this one.'}</span><button class="ghost" type="button" id="fitView">View</button>`
-    : `<span>QK uses standard limits until it maps your body (1 min).</span><button class="ghost" type="button" id="fitMap">Map my body</button>`;
+    : `<span>QK uses standard limits until your Biomechanics Scan (1 min).</span><button class="ghost" type="button" id="fitMap">Biomechanics Scan</button>`;
   $('#fitView')?.addEventListener('click', () => { $('#setup').hidden = true; showBodyMap(S.profile.body); });
   $('#fitMap')?.addEventListener('click', () => { $('#setup').hidden = true; showBodyMapIntro(); });
   $('#loadWrap').hidden = !vbtOn();
@@ -1131,7 +1187,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   $('#repBig').hidden = mode !== 'form'; $('#trackChip').hidden = mode !== 'form'; $('#cueHint').hidden = mode !== 'form';
   $('#repNum').textContent = '0'; $('#repLbl').textContent = ex?.hold ? 'seconds' : 'reps'; $('#dots').innerHTML = ''; $('#repLine').textContent = ''; $('#repLine').className = 'rep-line'; $('#cleanCt').textContent = '0 clean'; $('#vlKnob').style.left = '0%'; $('#vlTxt').textContent = 'fresh';
   $('#gSteps').textContent = '0'; $('#gProg').style.width = '0'; $('#gStepsLbl').textContent = mode === 'gait' ? 'Steps seen' : 'Time';
-  const testName = { rom: TEST.rom?.label || 'Measurement', gait: `Gait · ${gaitMode === 'run' ? 'running' : 'walking'}`, jump: 'Jump test', sls: 'Single-leg squat knee test', land: 'Landing test', bowl: 'Bowling action check', bodymap: 'Map my body' };
+  const testName = { rom: TEST.rom?.label || 'Measurement', gait: `Gait · ${gaitMode === 'run' ? 'running' : 'walking'}`, jump: 'Jump test', sls: 'Single-leg squat knee test', land: 'Landing test', bowl: 'Bowling action check', bodymap: 'Biomechanics Scan' };
   if (isCombineMode(mode)) testName[mode] = combineModeName(mode, opts);
   $('#detectChip').hidden = !auto; $('#detectChip').classList.remove('found'); $('#detectAlt').hidden = true; $('#detectChange').hidden = true;
   $('#detectTxt').textContent = 'Start your exercise. I\'ll recognise it.';
@@ -1686,6 +1742,7 @@ function endSet() {
       ...(rx ? { target: rx.reps, mode: rx.mode === 'wave' ? 'wave' : undefined, wave: rx.day, rxKg: rx.kg } : {}) });
     logProgramDay(exKey);
     try { wlUI.update(); } catch (e) { console.warn('weak links', e); }
+    if (live?.source !== 'demo') try { bsUI.afterSet(); } catch (e) { console.warn('bioscan', e); }
     // This lifter's usual full range (median of recent clean reps), for catching sets of half reps next time.
     if (live?.source !== 'demo') { const clean = roms.filter(r => r.clean).map(r => r.rom); if (clean.length >= 3) { const sorted = clean.sort((a, b) => a - b), med = sorted[sorted.length >> 1]; S.romTyp ||= {}; S.romTyp[exKey] = Math.round(S.romTyp[exKey] ? S.romTyp[exKey] * 0.7 + med * 0.3 : med); } }
     showWasRight({ at: lastSet.at, ex: exKey, counted: reps, cue: top?.id || null, view: engine?.view, vis: lastSet.vis, unsure: engine?.unsureReps || 0, demo: live?.source === 'demo' });
@@ -1992,7 +2049,7 @@ const BM_STEP = {
 const TEST = {
   gait: { secs: 10, label: 'Record 10 seconds', minFps: 25, view: null, intro: () => gaitMode === 'run' ? 'Start running at an easy pace. Recording starts after the countdown.' : 'Walk naturally. Recording starts after the countdown.' },
   jump: { secs: 15, label: 'Record jumps (15 s)', minFps: 50, view: 'side', intro: () => 'Hands on hips. Stand still for a second, then jump as high as you can. Three jumps with a short rest.' },
-  bodymap: { secs: 62, label: 'Map my body', minFps: 15, view: null, intro: () => 'Let\'s map your body. Stand side-on to me, whole body in view, arms by your sides, and stay still.',
+  bodymap: { secs: 62, label: 'Biomechanics Scan', minFps: 15, view: null, intro: () => 'Let\'s map your body. Stand side-on to me, whole body in view, arms by your sides, and stay still.',
     // [seconds, step]. The demo athlete runs a faster timeline (BODYMAP_DEMO_STEPS in demo.js).
     steps: demo => demo ? BODYMAP_DEMO_STEPS : [[0, 'stand'], [5, 'toes'], [10, 'squat'], [25, 'reach'], [31, 'hinge'], [41, 'face'], [45, 'arms'], [51, 'fsquat']] },
   sls: { secs: 30, label: 'Record knee test (30 s)', minFps: 25, view: 'front', intro: () => 'Stand on your left leg and do five slow squats.' },
@@ -2000,9 +2057,9 @@ const TEST = {
   bowl: { secs: 8, label: 'Record a delivery (8 s)', minFps: 25, view: null, intro: () => 'Bowl when you\'re ready. Keep your whole body in frame.' },
   sprint: { secs: 6, label: 'Record a sprint (6 s)', minFps: 25, view: 'side', intro: () => 'Sprint through the picture after the countdown. Keep running past the phone.' }, // js/run-ui.js, js/sprint.js
   // Athlete Combine (js/combine/): tests and one-phone movement checks.
-  ...Object.fromEntries(COMBINE_MODES.map(m => [m, { secs: m === 'c_cmj' || m === 'c_slHop' || m === 'c_nordic' ? 15 : 12, minFps: combineMinFps(m), view: m === 'c_slHop' ? null : 'side', // the hop works facing the phone too
+  ...Object.fromEntries(COMBINE_MODES.map(m => [m, { secs: combineSecs(m), minFps: combineMinFps(m), view: combineView(m), // the hop works facing the phone too
     intro: () => ({ c_cmj: 'Hands on hips. Stand still for a second, then jump as high as you can. Three jumps.', c_slHop: `On your ${live?.opts?.side === 'R' ? 'right' : 'left'} leg, hands on hips. Side-on with that leg nearest me, or facing me. Stand still, then jump straight up. Three jumps.`,
-      c_hops: 'Hands on hips. Stand still for a second, then ten fast, high hops. As little time on the ground as you can.', c_nordic: 'Kneel upright, side-on to me. Lower forward as slowly as you can.' }[m] || 'Go when you\'re ready. Keep your whole body in frame.') }])),
+      c_hops: 'Hands on hips. Stand still for a second, then ten fast, high hops. As little time on the ground as you can.', c_nordic: 'Kneel upright, side-on to me. Lower forward as slowly as you can.' }[m] || combineIntro(m, live?.opts) || 'Go when you\'re ready. Keep your whole body in frame.') }])),
 };
 $$('[data-gmode]').forEach(b => b.onclick = () => { gaitMode = b.dataset.gmode; $$('[data-gmode]').forEach(x => x.classList.toggle('on', x === b)); });
 $$('[data-test]').forEach(b => b.onclick = () => {
@@ -2016,8 +2073,8 @@ $$('[data-test]').forEach(b => b.onclick = () => {
 /* ---------- Map my body ---------- */
 $('#bodyMapTile').onclick = () => S.profile.body?.ok ? showBodyMap(S.profile.body) : showBodyMapIntro();
 function showBodyMapIntro() {
-  openSheet(`<div><span class="eyebrow">1 minute · on camera</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Map my body</h2></div>
-    <p class="muted" style="margin:0">Everyone's built differently. Long thighs need more forward lean, tight hamstrings limit a hinge, and some elbows never fully straighten. QK measures yours, then judges every exercise against <b>your</b> body instead of one textbook number.</p>
+  openSheet(`<div><span class="eyebrow">Monthly · 1 minute · on camera</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Biomechanics Scan</h2></div>
+    <p class="muted" style="margin:0">QK finds the joints and movement patterns to work on, reads them together with any sets you've filmed, and adds the right exercises to your plan. It also fits every exercise to <b>your</b> body: long thighs need more forward lean, tight hamstrings limit a hinge.</p>
     <ol class="steps"><li>Phone at hip height, 2–3 metres away. Whole body in view.</li><li>Side-on: stand still, rise onto your toes, 3 slow squats, reach overhead, 2 slow hinges.</li><li>Facing the camera: stand still, arms out and up, 2 slow squats. QK talks you through each step.</li><li>If you step out of view, the map pauses and carries on when you're back. Tap Stop to finish early: what was measured is kept.</li></ol>
     <button class="cta" type="button" data-bm="start">Start (1 min)</button>
     <div class="btn-row">${DEMO ? '<button class="ghost" type="button" data-bm="demo">Watch a demo</button>' : ''}<button class="ghost" type="button" data-bm="close">Not now</button></div>`);
@@ -2025,8 +2082,8 @@ function showBodyMapIntro() {
 function startBodyMap(demo) { closeSheet(); $('#setup').hidden = true; startLive({ mode: 'bodymap', source: demo ? 'demo' : 'camera' }); }
 function renderBodyMapTile() {
   const b = S.profile.body;
-  $('#bodyMapTitle').textContent = b?.ok ? 'Your body map' : 'Map my body';
-  $('#bodyMapSub').textContent = b?.ok ? (b.v >= 2 ? `Mapped ${new Date(b.at).toLocaleDateString()}. Every exercise is judged against your proportions and mobility.` : 'Re-map (1 min) so the app can fit every exercise to you, not just squats.') : 'One minute on camera. The app learns your proportions and mobility, then judges every exercise against your body, not a textbook.';
+  $('#bodyMapTitle').textContent = b?.ok ? 'Your Biomechanics Scan' : 'Biomechanics Scan';
+  $('#bodyMapSub').textContent = b?.ok ? (b.v >= 2 ? `Scanned ${new Date(b.at).toLocaleDateString()}${BS.isDue(S) ? ' · your monthly scan is due' : ''}. Your weak spots are in your plan, and every exercise is judged against your body.` : 'Re-map (1 min) so the app can fit every exercise to you, not just squats.') : 'One minute on camera. The app learns your proportions and mobility, then judges every exercise against your body, not a textbook.';
 }
 // No body in view (or no camera frames at all): pause the map, say so once, and end it with what it has if they've gone.
 function bodyMapLost(now) {
@@ -2074,7 +2131,7 @@ function finishBodyMap(frames, demo, why = null) {
   const b = demo ? b0 : mergeBodyMap(b0, prev);
   b.demo = demo || undefined;
   if (why) b.stopped = why;
-  if (!demo) { S.profile.body = b; delete S.profile.bodyPartial; persist(); renderBodyMapTile(); }
+  if (!demo) { S.profile.body = b; delete S.profile.bodyPartial; try { BS.recordScan(S, b, LIB); } catch (e) { console.warn('bioscan', e); } persist(); renderBodyMapTile(); try { wlUI.update(); bsUI.render(); } catch (e) { console.warn('weak links', e); } }
   const P = personalFor('squat', b), fixes = explainBodyMap(b).filter(x => x.fix);
   say(`${reason}Body mapped. ${demo ? 'This is a demo lifter. ' : ''}From now on I'll judge every exercise against your own body. ${P.sqLean > 50 ? 'You have long thighs, so leaning forward more is normal for you.' : ''} ${fixes.length ? 'One thing to work on: ' + fixes[0].title.toLowerCase() + '.' : ''}`, { id: 'bm_done_' + Date.now(), priority: 'high' });
   showBodyMap(b);
@@ -2084,7 +2141,7 @@ function showBodyMap(b) {
   // Which exercises it changed, grouped by movement, so the lifter sees it applies everywhere.
   const GROUPS = [['squat', 'Squats'], ['lunge', 'Lunges'], ['rdl', 'Hinges'], ['bench', 'Bench'], ['pushUp', 'Push-ups'], ['press', 'Overhead press'], ['dip', 'Dips'], ['triExt', 'Triceps'], ['curl', 'Curls'], ['row', 'Rows'], ['vPull', 'Pull-downs'], ['raise', 'Raises'], ['calf', 'Calf raises'], ['legRaise', 'Leg raises'], ['kneeExt', 'Leg extension'], ['kneeFlex', 'Leg curl'], ['hipThrust', 'Hip thrust'], ['plank', 'Plank']];
   const changed = GROUPS.map(([k, n]) => [n, fitLines(k, b)]).filter(([, l]) => l.length);
-  openSheet(`<div><span class="eyebrow">${b.demo ? 'Demo lifter · not saved' : 'Your body map'}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">QK now coaches your body</h2></div>
+  openSheet(`<div><span class="eyebrow">${b.demo ? 'Demo lifter · not saved' : 'Your Biomechanics Scan'}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">QK now coaches your body</h2></div>
     <div class="bm-grid">
       <div><span class="num">${b.femurTorso}</span><small>thigh : torso</small></div>
       <div><span class="num">${b.kneeMin}°</span><small>your best depth</small></div>
@@ -2093,6 +2150,7 @@ function showBodyMap(b) {
       ${b.shoulderFlex != null ? `<div><span class="num">${b.shoulderFlex}°</span><small>overhead reach</small></div>` : ''}
       ${b.elbowStraight != null ? `<div><span class="num">${b.elbowStraight}°</span><small>elbow straight</small></div>` : ''}
     </div>
+    ${b.demo ? '' : bsUI.resultsHTML(S, LIB)}
     <div class="card stack" style="padding:12px 14px;gap:8px"><span class="eyebrow">Fitted to you · ${changed.length} movement${changed.length === 1 ? '' : 's'}</span>${changed.map(([n, l]) => `<div><b class="small">${esc(n)}</b>${l.map(x => `<div class="muted small">${esc(x)}</div>`).join('')}</div>`).join('') || '<span class="muted small">Your body matches the standard limits for every movement.</span>'}<span class="muted small">Every other limit stays at the standard, which already suits your body.</span></div>
     ${find.map(f => `<div class="bm-find ${f.fix ? 'fix' : ''}"><b>${esc(f.title)}</b><span class="muted small">${esc(f.detail)}</span></div>`).join('')}
     ${(() => { const m = bmParts(b).missing, k = b.kept || []; return (m.length || k.length) ? `<p class="muted small" style="margin:0">${k.length ? `Kept from your last map: ${esc(k.map(x => BM_PARTS[x]).join(', '))}. ` : ''}${m.length ? `Not measured in this map: ${esc(m.map(x => BM_PARTS[x]).join(', '))}. Re-map to add ${m.length > 1 ? 'them' : 'it'}.` : ''}</p>` : ''; })()}
@@ -2327,22 +2385,54 @@ async function runScan(file) {
   const { landmarksFrom, analyse, render, stanceProblem } = await bodyscanMod();
   $('#scanStatus').textContent = 'Analysing your posture…'; $('#scanResult').hidden = true;
   try {
-    const { source, w, h, lms } = await landmarksFrom(file);
+    const { source, w, h, lms, mask } = await landmarksFrom(file);
     if (!lms) { $('#scanStatus').textContent = 'I couldn\'t find a full body. Stand further back, in good light.'; return; }
     const px = toPx(lms, w, h);
     const problem = stanceProblem(px, viewOf(px));
     if (problem) { $('#scanStatus').textContent = problem; say(problem, { id: 'stance', priority: 'high' }); return; }
-    const r = analyse(px);
+    const r = analyse(px, viewOf(px), mask, w, h);
     render($('#scanCanvas'), source, w, h, px, r.labels, r.view);
+    tiltReset(r.view === 'side' ? { source, w, h, px, labels: r.labels } : null);
     $('#scanWhen').textContent = `${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${r.view} view`;
     $('#scanMetrics').innerHTML = r.metrics.map(([k, v, bad]) => `<span>${esc(k)}</span><span class="${bad ? 'hot' : 'ok'}">${esc(v)}</span>`).join('');
     $('#scanFindings').innerHTML = r.findings.map(f => `<div class="finding ${f.good ? 'ok' : ''}"><b>${esc(f.title)}</b><p>${esc(f.why)}</p>${f.fix.length ? `<div class="fixes">${f.fix.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>`).join('');
     $('#scanResult').hidden = false; $('#scanStatus').textContent = '';
-    S.scans.push({ at: Date.now(), view: r.view, findings: r.findings.map(f => f.title) }); persist();
+    S.scans.push({ at: Date.now(), view: r.view, findings: r.findings.map(f => f.title) });
     const issues = r.findings.filter(f => !f.good);
+    // One photo also updates the daily posture routine under the programme (QK 2026-12-12), keeping the other view's findings.
+    { const keep = (S.posture?.views?.[r.view === 'front' ? 'side' : 'front']) || [], all = [...keep, ...issues];
+      S.posture = { at: Date.now(), views: { ...(S.posture?.views || {}), [r.view]: issues }, findings: all.map(x => x.title), routine: postureRoutine(all), physio: needsPhysio(all), physioTitle: all.find(x => x.physio)?.title || null, done: S.posture?.done || [] }; }
+    persist(); try { renderPostureCard(); } catch {}
     say(issues.length ? `Scan done. I spotted ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on. The main one: ${issues[0].title}.` : 'Scan done. Your alignment looks good.', { id: 'scan_' + Date.now(), priority: 'high' });
   } catch (e) { if (noWebGL(e)) { $('#scanStatus').textContent = NO_WEBGL; return; } console.error(e); $('#scanStatus').textContent = 'That file couldn\'t be read. Try a JPG photo instead.'; }
 }
+// Pelvic tilt (QK, 2026-12-11): the pose model has no pelvis points, so the person taps the front hip bone, then the
+// back dimple, on their side photo. Shown as information only: a forward tilt is the common case (js/bodyscan.js).
+let tiltScan = null, tiltTaps = [];
+function tiltReset(scan) {
+  tiltScan = scan; tiltTaps = [];
+  $('#tiltBox').hidden = !scan; $('#tiltHelp').textContent = ''; $('#tiltStart').hidden = false;
+  $('#scanCanvas').classList.remove('tapping');
+}
+$('#tiltStart').onclick = () => {
+  tiltTaps = []; $('#tiltStart').hidden = true; $('#scanCanvas').classList.add('tapping');
+  $('#tiltHelp').textContent = 'Tap the bony point at the front of your hip (it helps to lift your top for the photo).';
+};
+$('#scanCanvas').addEventListener('click', async e => {
+  if (!tiltScan || !$('#scanCanvas').classList.contains('tapping')) return;
+  const c = $('#scanCanvas'), b = c.getBoundingClientRect(), k = tiltScan.w / b.width;
+  tiltTaps.push({ x: (e.clientX - b.left) * k, y: (e.clientY - b.top) * k });
+  const { pelvicTilt, render } = await bodyscanMod();
+  const ctx = c.getContext('2d'), sc = c.width / tiltScan.w;
+  ctx.fillStyle = col('accent'); for (const t of tiltTaps) { ctx.beginPath(); ctx.arc(t.x * sc, t.y * sc, 6, 0, Math.PI * 2); ctx.fill(); }
+  if (tiltTaps.length === 1) { $('#tiltHelp').textContent = 'Now tap the dimple at the back of your pelvis, just above the buttock.'; return; }
+  const r = pelvicTilt(tiltTaps[0], tiltTaps[1]);
+  render(c, tiltScan.source, tiltScan.w, tiltScan.h, tiltScan.px, tiltScan.labels, 'side');
+  ctx.strokeStyle = col('accent'); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(tiltTaps[0].x * sc, tiltTaps[0].y * sc); ctx.lineTo(tiltTaps[1].x * sc, tiltTaps[1].y * sc); ctx.stroke();
+  c.classList.remove('tapping'); $('#tiltStart').hidden = false; $('#tiltStart').textContent = 'Tap the points again';
+  $('#tiltHelp').textContent = r ? `Pelvic tilt about ${Math.abs(r.deg)}° ${r.dir === 'level' ? '(about level)' : r.dir}. ${r.note}` : 'Those two points were straight above each other. Try again.';
+  if (r) { S.pelvicTilt = { at: Date.now(), deg: r.deg }; persist(); }
+});
 $('#scanFile').onchange = e => { runScan(e.target.files[0]); e.target.value = ''; };
 $('#scanFile2').onchange = e => { runScan(e.target.files[0]); e.target.value = ''; };
 
@@ -2499,9 +2589,9 @@ function renderPlan(rows) {
   card.hidden = false;
   const p = activeProgram(), newWeek = (S.prog?.briefWeek ?? -1) !== brief.weekOf(Date.now());
   const mw = p ? Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1) : 0, pw = null;
-  $('#planEyebrow').textContent = p ? `${p.name} · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}` : 'QK\'s plan for today';
+  $('#planEyebrow').textContent = hyGymOn() ? 'Hybrid athlete · today\'s gym session' : p ? `${p.name} · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}` : 'QK\'s plan for today';
   renderNews();
-  try { wlUI.render(); bpUI.render(); } catch {}
+  try { wlUI.render(); bpUI.render(); bsUI.render(); } catch {}
   const known = lifts.filter(r => r.rx), needW = lifts.some(r => r.change === 'new');
   $('#planTitle').textContent = known.length ? (newWeek ? 'New week. Your weights are set.' : 'Your weights are set') : needW ? 'Pick your starting weights' : `Today: ${programDay()?.day?.name || 'your workout'}`;
   $('#planSummary').textContent = (brief.summary(known, { deload: deloadWeek() }) + (known.length ? ' Based on how your last session went. Just follow the numbers.' : needW ? ' Do your first set and the app plans every one after it.' : ' Tap Start workout and follow QK.')).trim();
@@ -3350,6 +3440,7 @@ function programScheme(k) {
 }
 // A program day counts as trained when a set of one of its exercises is saved.
 function logProgramDay(k) {
+  if (hyGymOn()) return; // a hybrid gym day is not a day of the gym programme
   const d = programDay(); if (!d || d.doneToday || !(dayItems() || []).some(x => x[0] === k)) return;
   const r = personalNote.rescue;
   const drop = d.swap && d.swap.index === d.swap.missedIndex ? d.swap.dropped : null; // the next session was left out
@@ -3637,7 +3728,11 @@ function renderHero() {
   // A hybrid week is the programme: Training shows it in place of the gym or sport programme (QK 2026-12-11).
   if (trainSec().kind === 'hybrid') {
     if (!box.querySelector('#hyTrainLine')) box.innerHTML = '<div class="prog-line" id="hyTrainLine"><span><span class="eyebrow">Your programme · Hybrid athlete</span><b>Loading your week…</b></span></div>';
-    hybridMod().then(m => { if (trainSec().kind !== 'hybrid') return; box.innerHTML = m.trainCardHtml(); $('#hyTrainLine').onclick = () => tab('hybrid'); }).catch(e => console.warn('hybrid card', e));
+    hybridMod().then(m => { if (trainSec().kind !== 'hybrid') return; box.innerHTML = m.trainCardHtml(); $('#hyTrainLine').onclick = () => tab('hybrid');
+      const g = m.todayGym(); hyGym = g ? { ...g, day: todayKey() } : null; rawMemo.key = null;
+      if ($('#hyStartGym')) $('#hyStartGym').onclick = () => openOverview();
+      if ($('#hyStartRun')) $('#hyStartRun').onclick = () => { tab('hybrid'); m.renderHybrid('record'); };
+    }).catch(e => console.warn('hybrid card', e));
     return;
   }
   if (!p) {
@@ -4049,7 +4144,7 @@ function renderPostureCard() {
   if (!P) { el.hidden = true; return; }
   // Shoulders and hips both uneven: only the physio line, no routine (compliance review 2026-12-03: exercises for a
   // possible spine curve read as treatment).
-  if (P.physio) { el.hidden = false; el.innerHTML = `<span class="eyebrow">Posture</span><b>Shoulders and hips both look uneven</b><span class="muted small">A camera can't tell why. A physio can check it.</span><button class="linkbtn" type="button" data-go="scan">Retake check</button>`; return; }
+  if (P.physio) { el.hidden = false; el.innerHTML = `<span class="eyebrow">Posture</span><b>${esc(P.physioTitle || 'Shoulders and hips both look uneven')}</b><span class="muted small">A camera can't tell why. A physio can check it.</span><button class="linkbtn" type="button" data-go="scan">Retake check</button>`; return; }
   if (!P.routine?.length) { el.hidden = true; return; } // nothing stood out: no daily routine
   const done = (P.done || []).includes(today), n = postureStreak(P.done || []);
   el.hidden = false;
@@ -4067,14 +4162,14 @@ async function guidedScan(file, want) {
   const { landmarksFrom, analyse, stanceProblem } = await bodyscanMod();
   const slot = $(want === 'front' ? '#frontSlot' : '#sideSlot');
   try {
-    const { w, h, lms } = await landmarksFrom(file);
+    const { w, h, lms, mask } = await landmarksFrom(file);
     if (!lms) return toast('No full body found. Stand further back in good light.');
     const px = toPx(lms, w, h), view = viewOf(px);
     // Trust the slot they tapped (QK's phone, 2026-12-02: the shoulder-width guess took a side photo as the front and
     // refused the real front one). A mismatch is only mentioned, never a refusal.
     if (view !== want) toast(want === 'front' ? 'Saved as the front photo. If it was side-on, take it again facing the camera.' : 'Saved as the side photo. If it was facing the camera, take it again side-on.');
     const problem = stanceProblem(px, want); if (problem) return toast(problem);
-    fullScan[want] = analyse(px, want);
+    fullScan[want] = analyse(px, want, mask, w, h);
     slot.firstChild.textContent = (want === 'front' ? '1 · Front ✓' : '2 · Side ✓');
     renderFullScan();
   } catch (e) { if (noWebGL(e)) return toast(NO_WEBGL); console.error(e); toast('That file couldn\'t be read. Try a JPG photo.'); }
@@ -4086,7 +4181,7 @@ function renderFullScan() {
   box.innerHTML = `${!f || !sd ? `<p class="muted small" style="margin:0">${f ? 'Now add the side photo.' : 'Now add the front photo.'}</p>` : ''}
     <div class="kv">${[...(f?.metrics || []), ...(sd?.metrics || [])].map(([k, v, bad]) => `<span>${esc(k)}</span><span class="${bad ? 'hot' : 'ok'}">${esc(v)}</span>`).join('')}</div>
     ${issues.length ? findingsHTML(issues.map(x => ({ ...x, ok: false }))) : f && sd ? findingsHTML([{ ok: true, title: 'Balanced posture from both views', why: 'No alignment issues beyond normal ranges.', fix: [] }]) : ''}`;
-  if (f && sd) { S.scans.push({ at: Date.now(), view: 'both', findings: issues.map(x => x.title) }); S.posture = { at: Date.now(), findings: issues.map(x => x.title), routine: postureRoutine(issues), physio: needsPhysio(issues), done: S.posture?.done || [] }; S.profile.postureNext = false; persist(); say(issues.length ? `Full screen done. ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on, starting with ${issues[0].title}.` : 'Full screen done. Your posture looks balanced from the front and the side.', { id: 'fullscan_' + Date.now(), priority: 'high' }); }
+  if (f && sd) { S.scans.push({ at: Date.now(), view: 'both', findings: issues.map(x => x.title) }); S.posture = { at: Date.now(), views: { front: f.findings.filter(x => !x.good), side: sd.findings.filter(x => !x.good) }, findings: issues.map(x => x.title), routine: postureRoutine(issues), physio: needsPhysio(issues), physioTitle: issues.find(x => x.physio)?.title || null, done: S.posture?.done || [] }; S.profile.postureNext = false; persist(); say(issues.length ? `Full screen done. ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on, starting with ${issues[0].title}.` : 'Full screen done. Your posture looks balanced from the front and the side.', { id: 'fullscan_' + Date.now(), priority: 'high' }); }
 }
 $('#scanFront').onchange = e => { guidedScan(e.target.files[0], 'front'); e.target.value = ''; };
 $('#scanSide').onchange = e => { guidedScan(e.target.files[0], 'side'); e.target.value = ''; };
@@ -4146,7 +4241,7 @@ $('#wipeBtn').onclick = async () => {
 // After the first finished workout: the history is only on this phone, so offer a backup file once (A-to-Z #8).
 function offerBackup() {
   const el = $('#backupNudge'); if (!el) return;
-  const show = !S.prog?.backupOffered && !!S.profile?.name && S.sessions.some(x => !x.demo);
+  const show = !S.prog?.backupOffered && !!(S.profile?.name || S.profile?.signedUp) && S.sessions.some(x => !x.demo);
   el.hidden = !show; if (!show) { el.innerHTML = ''; return; }
   el.innerHTML = `<span class="eyebrow">Keep a copy</span><b>Your history is only on this phone</b>
     <span class="muted small">If the phone is lost or replaced, your history may be gone. Saving a backup file takes a moment. Keep it somewhere private: anyone with the file can read it.</span>
@@ -4720,7 +4815,7 @@ try {
   const ln = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications;
   ln?.addListener?.('localNotificationActionPerformed', a => {
     const t = new URLSearchParams(String(a?.notification?.extra?.url || '').split('?')[1] || '').get('tab');
-    if (t && document.getElementById(t)?.classList.contains('screen') && S.profile?.name) { $('#welcome').hidden = true; tab(t); }
+    if (t && document.getElementById(t)?.classList.contains('screen') && (S.profile?.name || S.profile?.signedUp)) { $('#welcome').hidden = true; tab(t); }
   });
 } catch (e) { console.warn('reminder taps', e); }
 
@@ -5096,12 +5191,12 @@ async function finishRom(frames, q) {
 function storeRom(cfg, r, quality) {
   const d = ROM_TESTS[cfg.romId], p = plan();
   const rec = { at: Date.now(), test: cfg.romId, side: cfg.side || r.side || null, value: r.value, L: r.L, R: r.R, quality, method: r.method || 'camera',
-    ...(r.trials?.length ? { trials: r.trials } : {}), ...(r.spread != null ? { spread: r.spread } : {}) };
+    ...(r.trials?.length ? { trials: r.trials } : {}), ...(r.spread != null ? { spread: r.spread } : {}), ...(r.pastStraightNote ? { pastStraight: r.pastStraight } : {}) };
   const unsure = r.issues?.[0] || '';
   if (cfg.intake && S.rehab.intake) {
     const ik = S.rehab.intake; ik.results.push(rec); ik.idx++; persist();
     say(`${d.name}: done.`, { id: 'rom_' + Date.now(), priority: 'high' });
-    if (unsure) toast(unsure);
+    if (r.pastStraightNote || unsure) toast([r.pastStraightNote, unsure].filter(Boolean).join(' '));
     return openScreenRunner();
   }
   const val = r.value != null ? `${r.value}${d.unit === '°' ? ' degrees' : ' ' + d.unit}` : `left ${r.L}, right ${r.R}`;
@@ -5130,6 +5225,7 @@ function romDoneSheet(cfg, r, unsure = '', rangeMsg = '') {
   const list = c?.tests || [], at = list.indexOf(cfg.romId), next = at >= 0 ? list.slice(at + 1).find(t => ROM_TESTS[t]) : null;
   openSheet(`<div><span class="eyebrow">Measurement saved</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}: about ${esc(shown)}</h2>
       <p class="muted small" style="margin:6px 0 0">${esc(d.norm ? 'Typical: ' + d.norm + '. ' : '')}Camera angles are estimates, not clinical measurements.${unsure ? ' ' + esc(unsure) : ''}</p></div>
+    ${r.pastStraightNote ? `<p class="small" style="margin:0" id="pastStraightMsg">${esc(r.pastStraightNote)}</p>` : ''}
     ${rangeMsg ? `<p class="small" style="margin:0" id="rangeMsg"><b>Your plan:</b> ${esc(rangeMsg)}</p>` : ''}
     <p class="small" style="margin:0"><b>Next:</b> ${next ? `measure ${esc(ROM_TESTS[next].name.toLowerCase())}.` : p ? 'carry on with today\'s exercises in your programme. Measure again in about a week to see the trend.' : 'measure again in about a week, at the same time of day, to see the trend.'}</p>
     ${next ? `<button class="cta" type="button" id="rdNext">Next: ${esc(ROM_TESTS[next].name)}</button>` : ''}
@@ -5450,7 +5546,7 @@ function tapGates(prompts) {
   if (v?.videoWidth && (c.width !== v.videoWidth || c.height !== v.videoHeight)) { c.width = v.videoWidth; c.height = v.videoHeight; }
   return new Promise(res => { live.gateWait = { prompts, res }; $('#viewport').classList.add('calibrating'); $('#status').textContent = prompts[0]; });
 }
-initCombine({ $, esc, S, persist, say, toast, lib: LIB,
+initCombine({ $, esc, S, persist, say, toast, lib: LIB, isAthlete: () => isAthlete(),
   // The sport and position picked in the Performance lab is the training programme's too (QK, 2026-12-02: picked
   // defensive midfielder, the programme stayed cricket all-rounder from an earlier chat).
   setAthlete: (sport, role) => {
@@ -5533,7 +5629,8 @@ const skinOpts = () => ({ S, N, persist: () => persist(), toast: m => toast(m), 
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
 // Speed (2026-12-09): the restaurant lists (js/places-*.js) load on the first tap or key press, not at start-up.
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => loadPlaces().catch(() => {}), { once: true, capture: true });
-if (S.profile.name) {
+const joined = () => !!(S.profile?.name || S.profile?.signedUp); // the short sign-up makes the name optional (2026-12-12)
+if (joined()) {
   // Returning client: straight to Today. The first tap anywhere wakes the voice (phones need a tap before sound).
   $('#welcome').hidden = true;
   document.addEventListener('pointerdown', () => { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {} getVideoLandmarker().catch(() => {}); }, { once: true });
@@ -5542,34 +5639,37 @@ if (S.profile.name) {
 if (new URLSearchParams(location.search).has('calm') || location.hash === '#calm') { $('#welcome').hidden = true; tab('calm'); startCalmNow(); }
 // A notification tap: ?tab=food opens Food (check-in day, or a plan the app updated); the reminders in js/localnotify.js
 // open their own screen the same way.
-else if (['food', 'train', 'today', 'progress', 'calm', 'brain', 'combine', 'cycle', 'rehab'].includes(new URLSearchParams(location.search).get('tab')) && S.profile?.name) { $('#welcome').hidden = true; tab(new URLSearchParams(location.search).get('tab')); }
+else if (['food', 'train', 'today', 'progress', 'calm', 'brain', 'combine', 'cycle', 'rehab'].includes(new URLSearchParams(location.search).get('tab')) && joined()) { $('#welcome').hidden = true; tab(new URLSearchParams(location.search).get('tab')); }
 // "Log a meal" shortcut and photos shared from the gallery/WhatsApp open Food (js/food.js reads the shared photo).
-if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')) && S.profile?.name) { $('#welcome').hidden = true; tab('food'); }
+if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')) && joined()) { $('#welcome').hidden = true; tab('food'); }
 // From a calendar reminder or the app-icon shortcut: ?start=today opens straight into today's workout.
-if (new URLSearchParams(location.search).get('start') === 'today' && S.profile.name) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
+if (new URLSearchParams(location.search).get('start') === 'today' && joined()) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
 // First run (js/journey.js): name, main focus, goal (physical health only), about you, height and weight, daily
 // activity, then the plan with training, food and mind, and an email to save it.
-const OB_STEPS = ['ob1', 'ob2', 'obGoal', 'obSport', 'obRole', 'obTrain', 'obInjury', 'obAbout', 'obBody', 'obPosture', 'obActivity', 'obFood', 'obMind', 'obBloods', 'ob3'];
+// Short sign-up (QK, 2026-12-12, docs/research/ux-benchmark-2026-12-12-mind-signup-overall.md 4.6): six screens at most.
+// Focus, goal (or sport and position, or the injury), about you, height and weight, training, plan. Everything else is
+// asked later, one question a day on Home (js/laterq.js). OB_ALL also lists the retired screens so they stay hidden.
+const OB_STEPS = ['ob2', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obAbout', 'obBody', 'obTrain', 'ob3'];
+const OB_ALL = [...OB_STEPS, 'obPosture', 'obActivity', 'obFood', 'obMind', 'obBloods'];
+const obHist = []; let obCur = 'ob2';
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
 let obArea = null, obGoalKey = null, obHybrid = false; // obHybrid: picked Hybrid athlete on the focus step (area stays 'physical')
-const obStep = n => {
-  const id = typeof n === 'number' ? ['ob1', 'ob2', 'ob3'][n - 1] : n;
-  OB_STEPS.forEach(x => $('#' + x).hidden = x !== id);
-  $('#obIntro').hidden = id !== 'ob1'; $('#welcome').classList.toggle('stepped', id !== 'ob1');
+const obStep = (n, back = false) => {
+  const id = typeof n === 'number' ? [null, 'ob2', 'ob3'][n - 1] : n;
+  if (!back && obCur !== id) obHist.push(obCur);
+  obCur = id; $('#obBack').hidden = !obHist.length;
+  OB_ALL.forEach(x => $('#' + x).hidden = x !== id);
+  $('#obIntro').hidden = id !== 'ob2'; $('#welcome').classList.toggle('stepped', id !== 'ob2');
   // Step counter: physical health has one more question (the goal).
   // Each branch has its own questions: physical health the goal, athletes their sport and position, rehab the injury.
   const order = OB_STEPS.filter(x => (x !== 'obGoal' || !obArea || (obArea === 'physical' && !obHybrid)) && (!['obSport', 'obRole'].includes(x) || obArea === 'performance') && (x !== 'obInjury' || obArea === 'rehab') && (x !== 'obTrain' || !obArea || obArea === 'physical' || obArea === 'performance')), i = order.indexOf(id);
-  $('#obProgress').hidden = id === 'ob1'; if ($('#obPrivacy')) $('#obPrivacy').hidden = id !== 'ob1';
+  $('#obProgress').hidden = id === 'ob2'; if ($('#obPrivacy')) $('#obPrivacy').hidden = id !== 'ob2';
   $('#obStepText').textContent = id === 'ob3' ? 'Last step' : `Step ${i + 1} of ${order.length}`;
   $('#obBar').style.width = `${Math.round((i + 1) / order.length * 100)}%`;
   $('#welcome').scrollTo?.(0, 0);
 };
-$('#welcomeBtn').onclick = () => {
-  const nm = $('#welcomeName').value.trim();
-  if (nm && !S.profile.name) { S.profile.name = nm; $('#pName').value = nm; persist(); }
-  drawObAreas(); obStep(2);
-  try { getVideoLandmarker().catch(() => {}); } catch {} // warm the model up in the background; never block the next step
-};
+// Back: one screen at a time. The screens keep what was tapped; a new focus clears the answers that hung off the old one.
+$('#obBack').onclick = () => { const prev = obHist.pop(); if (prev) obStep(prev, true); };
 // Three main ways in (QK, 2026-12-02): physical health, professional athlete, injury rehab; mind is part of every plan
 // (the sleep and stress step and the Mind tab). "Mainly mind and sleep" stays as a last, quieter option.
 // Hybrid athlete sits on this first choice, next to physical health and the competitive athlete (QK, 2026-12-10).
@@ -5581,7 +5681,10 @@ const toAbout = () => { if (S.profile.aboutDone) return toBody(); renderAbout();
 $('#ob2').onclick = e => {
   const b = e.target.closest('[data-area]'); if (!b) return;
   obHybrid = b.dataset.area === 'hybrid'; obArea = obHybrid ? 'physical' : b.dataset.area;
-  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; S.hybridOffer = true; persist(); return toTrain(); } // the hybrid week is built on the Training tab
+  // A changed mind (Back, then another focus): drop what belonged to the earlier choice.
+  if (obArea !== 'performance') delete S.athlete; if (obArea !== 'rehab') delete S.profile.injuryArea; if (!obHybrid) delete S.hybridOffer; delete S.profile.goal; obGoalKey = null;
+  try { getVideoLandmarker().catch(() => {}); } catch {} // warm the model up in the background; never block the next step
+  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; S.hybridOffer = true; persist(); return toAbout(); } // the hybrid week is built on the Training tab
   S.profile.area = obArea; S.profile.focus = b.dataset.focus; persist();
   if (obArea === 'physical') { drawObGoals(); return obStep('obGoal'); }
   if (obArea === 'performance') { drawObSports(); return obStep('obSport'); }
@@ -5601,7 +5704,7 @@ $('#obRoles').onclick = e => {
   // Their sport sets the programme and the Performance lab (one place, so they can't disagree).
   S.athlete = { sport: obSportId, role: b.dataset.obrole, phase: 'pre', season: { start: Date.now(), matchDays: [] } };
   S.combine = { ...(S.combine || {}), sport: obSportId, role: b.dataset.obrole };
-  obGoalKey = journey.goalFor('performance'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toTrain();
+  obGoalKey = journey.goalFor('performance'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toAbout();
 };
 function drawObInjuries() { $('#obInjuries').innerHTML = AREAS.map(a => `<button type="button" data-obinjury="${esc(a)}"><b>${esc(a)}</b></button>`).join(''); }
 $('#obInjuries').onclick = e => {
@@ -5613,7 +5716,7 @@ function drawObGoals() { $('#obGoals').innerHTML = journey.PHYSICAL_GOALS.map(g 
 $('#obGoals').onclick = e => {
   const b = e.target.closest('[data-goal]'); if (!b) return;
   obGoalKey = b.dataset.goal; S.profile.goal = obGoalKey; persist();
-  toTrain();
+  toAbout();
 };
 // Where they train and how many days a week (QK, 2026-12-04): asked once here, so the Train tab shows one programme
 // built for them instead of a list to choose from. Athletes train where their sport puts them, so only days are asked.
@@ -5630,15 +5733,15 @@ function drawObTrain() {
   $('#obWhereQ').hidden = obArea === 'performance';
   // Competitive athletes: their level and where they are in the season (sign-up level 3).
   const ath = obArea === 'performance' && S.athlete, lv = S.athlete?.level, ph = S.athlete?.phase || 'pre';
-  $('#obLevelQ').hidden = $('#obSeasonQ').hidden = !ath;
-  if (ath) {
+  $('#obLevelQ').hidden = $('#obSeasonQ').hidden = true; // asked later on Home (js/laterq.js); pre-season is the default
+  if (false && ath) {
     $('#obLevels').innerHTML = athletes.LEVELS.map(l => `<button type="button" data-level="${l.id}" class="${l.id === lv ? 'on' : ''}" aria-pressed="${l.id === lv}"><b>${esc(l.name)}</b><span>${esc(l.sub)}</span></button>`).join('');
     $('#obSeason').innerHTML = athletes.PHASES.filter(x => ['off', 'pre', 'in'].includes(x.id)).map(x => `<button type="button" data-season="${x.id}" class="${x.id === ph ? 'on' : ''}" aria-pressed="${x.id === ph}"><b>${esc(x.name)}</b><span>${esc(x.sub)}</span></button>`).join('');
   }
   // Physical health: do they play a sport regularly (sign-up level 2)? "No" is the default.
   const phys = obArea === 'physical', pl = S.profile.playsSport;
-  $('#obPlaysQ').hidden = !phys; $('#obPerWeekQ').hidden = !phys || !pl;
-  if (phys) {
+  $('#obPlaysQ').hidden = $('#obPerWeekQ').hidden = true; // asked later on Home
+  if (false && phys) {
     const none = !pl && !obPlaysOpen;
     $('#obPlaySports').innerHTML = `<button type="button" data-play="none" class="${none ? 'on' : ''}" aria-pressed="${none}"><b>No</b></button>`
       + (pl || obPlaysOpen ? '' : '<button type="button" data-play="yes" aria-pressed="false"><b>Yes</b></button>')
@@ -5649,11 +5752,11 @@ function drawObTrain() {
   $('#obWhere').innerHTML = pick('where', 'gym', 'Gym', !home) + pick('where', 'home', 'Home', home);
   $('#obEquip').hidden = !home || style === 'pilates'; // mat Pilates needs no kit
   $('#obEquip').innerHTML = OB_EQUIP.map(([k, l, sub]) => pick('where', k, l, k === where, `${l}: ${sub}`)).join('');
-  $('#obStyleQ').hidden = obArea === 'performance'; // athletes train for their sport
+  $('#obStyleQ').hidden = true; // asked later on Home; strength is the default
   $('#obStyle').innerHTML = OB_STYLE.map(([k, l]) => pick('style', k, l, k === style)).join('');
   const bodyQ = obArea === 'performance' || obHybrid, bg = ['lose', 'maintain', 'gain'].includes(S.profile.dietGoal) ? S.profile.dietGoal : 'maintain';
-  $('#obBodyQ').hidden = !bodyQ;
-  if (bodyQ) $('#obBodyGoal').innerHTML = OB_BODY.map(([k, l]) => pick('bodygoal', k, l, k === bg)).join('');
+  $('#obBodyQ').hidden = true; // "Keep it" is the default; changed in Nutrition
+  if (false && bodyQ) $('#obBodyGoal').innerHTML = OB_BODY.map(([k, l]) => pick('bodygoal', k, l, k === bg)).join('');
   $('#obDaysN').innerHTML = freq.DAY_CHOICES.map(d => `<button type="button" data-daysn="${d}" class="${d === n ? 'on' : ''}" aria-pressed="${d === n}">${d}</button>`).join('');
 }
 const toTrain = () => { drawObTrain(); obStep('obTrain'); };
@@ -5677,7 +5780,7 @@ $('#obTrain').onclick = e => {
 $('#obTrainNext').onclick = () => {
   S.profile.trainPlace ||= 'gym'; S.profile.daysWanted ||= 3; if (obArea !== 'performance') S.profile.trainStyle ||= 'strength';
   if ((obArea === 'performance' || obHybrid) && !S.profile.dietGoal) S.profile.dietGoal = 'maintain';
-  persist(); toAbout();
+  persist(); toPlan();
 };
 $('#aboutNext').onclick = () => { obRoute = applyAbout(); toBody(); };
 // Height and weight, in cm or ft + in, kg or lb.
@@ -5712,9 +5815,11 @@ $('#obBodyNext').onclick = () => {
   if (err) return;
   if ($('#obCountry')?.value) S.profile.shopsIn = $('#obCountry').value;
   S.profile.heightCm = b.heightCm; S.profile.weightKg = b.weightKg; if (obWU === 'lb' && S.profile.units == null) S.profile.units = 'lb';
-  persist(); obStep('obPosture');
+  persist(); afterBody();
 };
-$('#obBodySkip').onclick = () => obStep('obPosture');
+// Rehab and mind have no training question: straight to the plan.
+const afterBody = () => (obArea === 'physical' || obArea === 'performance') ? toTrain() : toPlan();
+$('#obBodySkip').onclick = () => afterBody();
 // Posture check for everyone, whatever the goal (QK, 2026-12-03). The camera part runs right after sign-up.
 $('#obPostureGo').onclick = () => { S.profile.postureNext = true; persist(); drawObSteps(); obStep('obActivity'); };
 $('#obPostureSkip').onclick = () => { S.profile.postureNext = false; persist(); drawObSteps(); obStep('obActivity'); };
@@ -5775,6 +5880,8 @@ $('#obMindSkip').onclick = () => obStep('obBloods');
 initBloodsSignup({ S: () => S, persist: () => persist(), toast: t => toast(t), next: () => { try { bpUI.update(); } catch {} toPlan(); } });
 // The plan: the program for their focus, food targets, and the mind line. Everyone gets all three.
 function toPlan() {
+  // Defaults for what sign-up no longer asks; each is refined by a Home question later (js/laterq.js).
+  S.profile.stepsBand ||= journey.NOT_SURE_BAND; S.profile.dietStyle ||= 'balanced';
   const home = obArea === 'physical' && homeProgram(S.profile.trainPlace);
   const id = obArea === 'performance' && S.athlete ? `ath-${S.athlete.sport}-${S.athlete.role}-${S.athlete.phase}` : home || (obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true) : journey.AREA_PROGRAM[obArea]);
   const p = id && programById(id);
@@ -5797,7 +5904,7 @@ function drawObPlan(p) {
   const training = p ? `${esc(p.name)}, ${S.plan.days.length} days a week.`
     : area === 'rehab' ? 'Your rehab plan comes first: a few safety questions, then step-by-step exercises. Gym sessions open when rehab says you\'re ready.'
     : 'Pick a programme on the Training tab when you\'re ready.';
-  const food = t ? `${t.kcal.toLocaleString()} kcal · ${t.protein} g protein a day.`
+  const food = t ? `About ${t.kcal.toLocaleString()} kcal · ${t.protein} g protein a day.`
     : 'Add your height, weight and age in Nutrition > Your targets to get your daily calories.';
   $('#obPlan').innerHTML = [['Training', training], ['Food', food], ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)]]
     .map(([k, v]) => `<div class="ob-plan-row"><b>${k}</b><span>${v}</span></div>`).join('');
@@ -5834,6 +5941,8 @@ $('#obDone').onclick = () => {
 };
 $('#obSkip').onclick = () => finishWelcome();
 function finishWelcome() {
+  const nm = $('#welcomeName').value.trim(); if (nm && !S.profile.name) { S.profile.name = nm; $('#pName').value = nm; }
+  S.profile.signedUp = true; S.profile.startedAt ||= Date.now(); persist(); meInitial(); // signedUp, not the name, says sign-up is finished
   saveObKnow();
   if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan');
   $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday(); tab(obRoute === 'cycle' ? 'cycle' : 'today');
@@ -5842,6 +5951,7 @@ function finishWelcome() {
   else if (S.profile.postureNext && obRoute !== 'cycle') setTimeout(() => tab('scan'), 600);
   say(`${greeting(S.profile.name)} ${nudgeLine()}`, { id: 'greet', priority: 'high' });
 }
+if (!joined()) drawObAreas(); // sign-up opens on the focus question
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__shred = { S, CONFIG, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
@@ -6273,6 +6383,7 @@ $('#qlFeel').addEventListener('click', e => {
   const rir = +b.dataset.qlog, k = ql.k, it = LIB[k];
   S.sessions.push(lastSet = { at: Date.now(), ex: k, name: it.name, reps: ql.reps, kg: ql.cls ? ql.kg : undefined, rir, manual: true, target: ql.target });
   logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
+  try { bsUI.afterSet(); } catch (e) { console.warn('bioscan', e); }
   $$('#qlFeel button').forEach(x => x.classList.toggle('on', x === b)); setTimeout(() => $$('#qlFeel button').forEach(x => x.classList.remove('on')), 900);
   // First time: the answer sets the next set. Otherwise: keep the weight, and say what it means.
   let note;
@@ -6415,8 +6526,10 @@ function renderWorkLog() {
     const it = LIB[e.k], rest = item(e.k)?.[3] || 90, first = wlFirstTime(e.k) && !e.doneCount;
     const tools = [exFor(e.k) ? `<button type="button" class="ghost" data-wlcam="${e.k}">Form check</button>` : '', inPlan(e.k) ? `<button type="button" class="ghost" data-wlswap="${e.k}">Swap</button>` : ''].join('');
     const note = `${first ? 'First time: start light. Tap how the first set felt and the app sets your working weight. ' : ''}${S.prefs?.restTimer === false ? `Rest ${rest} s between sets. ` : ''}`;
-    const vid = videoHtml(e.k, it.name, esc); // demo video with its credit (js/exvideos.js); empty until videos are hosted
-    const how = it.guide || vid ? `<details class="fold"><summary class="muted small">How to do it</summary>${vid}${it.guide ? `<p class="small" style="margin:6px 0 0">${esc(it.guide)}</p>` : ''}</details>` : '';
+    const vid = videoHtml(e.k, it.name, esc); // demo video with its credit (js/exvideos.js)
+    // Pictures (RepDB, credit in Settings): start and end pose, loaded only when the fold opens.
+    const pics = it.img?.length ? `<div class="ex-pics">${it.img.map((src, i) => `<img src="${esc(src)}" alt="${esc(it.name)}: ${it.img.length > 1 ? (i ? 'end position' : 'start position') : 'position'}" loading="lazy" decoding="async" width="128" height="128">`).join('')}</div>` : '';
+    const how = it.guide || vid || pics ? `<details class="fold"><summary class="muted small">How to do it</summary>${vid || pics}${it.guide ? `<p class="small" style="margin:6px 0 0">${esc(it.guide)}</p>` : ''}</details>` : '';
     if (CARDIO.isCardio(e.k, it)) return cardioBlock(e, it, how);
     if (!e.loggable) return `<div class="wl-ex${e.complete ? ' complete' : ''}"><div class="wl-exhead"><b>${esc(it.name)}</b><span class="muted small">${e.doneCount}/${e.planned} done</span></div>
       <p class="muted small" style="margin:0">${esc(String(item(e.k)?.[1] || e.planned))} × ${esc(String(item(e.k)?.[2] || ''))}. QK coaches this one with a timer.</p>${how}
@@ -6509,7 +6622,7 @@ function cardioBlock(e, it, how) {
     <p class="muted small" style="margin:0">Easy pace: you can talk, but not sing.</p>
     <div class="cd-chips" role="group" aria-label="Machine">${CARDIO.MACHINES.map(m => `<button type="button" data-cdm="${m.id}" class="${m.id === c.m ? 'on' : ''}" aria-pressed="${m.id === c.m}">${esc(m.name)}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="Minutes">${CARDIO.MINUTES.map(n => `<button type="button" data-cdmin="${n}" class="${n === c.min ? 'on' : ''}">${n} min</button>`).join('')}</div>
-    <p class="muted small" style="margin:0">${esc(CARDIO.byId(c.m).how)}. ${est ? `About <b>${est} kcal</b> for ${Math.round(kg)} kg.` : 'Add your weight in Me to see the calories.'}</p>
+    <p class="muted small" style="margin:0">${esc(CARDIO.byId(c.m).how)}. ${est ? `About <b>${est} kcal</b> for ${Math.round(kg)} kg.${CARDIO.byId(c.m).estimate ? ` <span id="cdEstNote">${esc(CARDIO.byId(c.m).note)}</span>` : ''}` : 'Add your weight in Me to see the calories.'}</p>
     ${how}
     <button type="button" class="cta" data-cddone>Done</button></div>`;
 }
@@ -6957,7 +7070,8 @@ function renderLiftFix(ex, reps, tally, drift) {
 // An athlete: signed up for performance, or running a sport programme now. A sport picked once and then left for
 // a gym programme (Mass Monster, fat loss) no longer counts, so that lifter sees no sport tools. (QK, 2026-12-04)
 // Or chose "Train for a sport" under Me → Profile → Also working on (QK, 2026-12-06: any client can reach the lab).
-const isAthlete = () => S.profile?.area === 'performance' || (S.profile?.also || []).includes('sport') || (S.program ? !!activeProgram()?.athlete : !!S.athlete);
+// A function declaration (hoisted): the Combine asks this while the page is still starting up on ?tab=combine.
+function isAthlete() { return S.profile?.area === 'performance' || (S.profile?.also || []).includes('sport') || (S.program ? !!activeProgram()?.athlete : !!S.athlete); }
 const toolName = t => (t.querySelector('b')?.textContent || t.textContent || '').trim().slice(0, 40);
 const toolKey = t => t.dataset.go || t.id || toolName(t);
 /** Athlete-only buttons for athletes only. */
@@ -6968,7 +7082,7 @@ const isRehab = () => S.profile?.area === 'rehab' || !!S.rehab?.active || (S.pro
 function applyToolPrefs() {
   const sec = trainSec(), a = $('#athleteTools'), r = $('#rehabTools'), pl = $('#painLine'), perf = $('#perfLine');
   if (a) a.hidden = !sec.sportTools; if (r) r.hidden = !sec.rehab; if (pl) pl.hidden = sec.rehab;
-  if (perf) perf.hidden = sec.sportTools;
+  if (perf) perf.hidden = true; // athletes only (QK 2026-12-12): athletes get the Performance lab section itself
   const hl = $('#hybridLine'), pg = $('#pickGym'); if (hl) hl.hidden = sec.kind === 'hybrid'; if (pg) pg.hidden = sec.kind === 'gym';
   const t = r?.querySelector('[data-go=rehab]'), rp = S.rehab?.active, c = rp && COND[rp.cond];
   if (t && t.querySelector('b')) {

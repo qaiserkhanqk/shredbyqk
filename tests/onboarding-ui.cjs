@@ -20,10 +20,10 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
   }
   // 2026-11-28 journey: age is a number box for everyone (the calorie formula needs it); the period rules still use 18.
   const pick = async (p, q, v) => q === 'age' ? (await p.fill('#aboutYears', v === '18+' ? '30' : '16'), await p.dispatchEvent('#aboutYears', 'change'), await p.waitForTimeout(100)) : p.click(`#aboutYou [data-about=${q}][data-val="${v}"]`);
-  // Merge 2026-11-27: the sign-up is now multi-step (main). Our questions are one optional step right after the name;
-  // "Next" goes on to main's steps, and choosing "calm" as the focus finishes the sign-up at once.
-  const toAbout = async p => { await p.fill('#welcomeName', 'Test'); await p.click('#welcomeBtn'); await p.click('[data-area=mental]'); await p.waitForTimeout(200); };
-  const finish = async (p, wait = 400) => { if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(wait); };
+  // Short sign-up (2026-12-12): the focus question is first; "mainly mind" goes straight to these questions, then
+  // height and weight, then the plan (where the optional name now lives). Food, mind, posture, steps and bloods are gone.
+  const toAbout = async p => { await p.click('[data-area=mental]'); await p.waitForTimeout(200); };
+  const finish = async (p, wait = 400) => { await p.click('#aboutNext'); await p.click('#obBodySkip'); if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext'); await p.fill('#welcomeName', 'Test'); await p.click('#obDone'); await p.waitForTimeout(wait); };
   const visible = (p, sel) => p.isVisible(sel).catch(() => false);
   const flags = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_flags_v1') || '{}'));
   const screenOn = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
@@ -31,7 +31,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
     { // Man
       const { c, p } = await fresh();
       await toAbout(p);
-      check('first launch: "Which best describes you?" comes right after the name', await visible(p, '#aboutYou') && /describes you/i.test(await p.textContent('#aboutYou')));
+      check('first launch: "Which best describes you?" comes right after the focus question (the name moved to the plan, 2026-12-12)', await visible(p, '#aboutYou') && /describes you/i.test(await p.textContent('#aboutYou')));
       await pick(p, 'gender', 'man');
       check('man: asked his age (for calories) but never the period question', await visible(p, '#aboutAge') && !(await visible(p, '#aboutPeriods')));
       await finish(p);

@@ -104,6 +104,10 @@ const WRITTEN = [
   { id: 'hyrox', topic: 'athletes', keys: ['hyrox', 'hybrid race', 'sled push', 'wall balls'],
     a: 'HYROX training mixes running with the stations at race weight, plus strength. HYROX-specific research is new, so it draws on hybrid-training studies and race demands.',
     src: 'Concurrent-training research', strength: 'limited' },
+  { id: 'sprintMuscles', topic: 'athletes', keys: ['sprint faster', 'run faster', 'faster sprinter', 'top speed', 'sprint speed', 'hip flexors sprint', 'hip flexor strength', 'why hip flexor', 'psoas march', 'adductors sprint', 'calf raises sprint', 'calves for running', 'muscles for sprinting', 'which muscles sprint', 'arm swing', 'tez bhagna', 'speed kaise barhayen'],
+    a: 'Up to a fast stride, you speed up mostly through your calves pushing harder into the ground, which lengthens each step. At top speed the hip muscles take over, mainly the hip flexors, swinging your legs through faster so your steps come quicker. That is why speed work has calf raises plus hip-flexor and inner-thigh strength.',
+    more: 'A 2026 computer simulation ranked hip-flexor strength first and inner-thigh strength second for top speed. It is a model, not a training study yet, so think of it as a strong hint. Your arms mostly keep you balanced; they add very little push.',
+    src: 'Dorn, Schache & Pandy 2012 (PMID 22573774); Hamner, Seth & Delp 2010 (PMID 20691972); Yang, Lin & Pandy 2026, simulation (doi 10.1007/s10439-026-04184-9)', strength: 'limited' },
   // ---------- Rehab ----------
   { id: 'painlimit', topic: 'rehab', keys: ['pain limit', 'pain scale', '3/10', '3 out of 10', 'pain during exercise', 'traffic light', 'pain rule', 'how much pain', 'okay to feel pain'],
     a: 'Some mild pain during rehab exercise is okay if it settles by the next morning: that is how tissues get stronger. If it flares or is worse the next day, ease off.',

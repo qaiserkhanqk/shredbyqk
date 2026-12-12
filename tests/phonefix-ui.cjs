@@ -48,7 +48,7 @@ function fakeNative() {
     check('gym user: no sport, hybrid, athlete or rehab cards on Training', shown.length === 0, shown.join(', '));
     check('…the other programme types sit behind one closed "Other programmes" fold', await vis('#progSwitch > summary') && !(await p.evaluate(() => document.querySelector('#progSwitch').open)) && (await p.$$('#train details#progSwitch')).length === 1);
     await p.click('#progSwitch > summary'); await p.waitForTimeout(150);
-    check('…opening it offers hybrid, sport and rehab, not the gym programme they already have', await vis('#hybridLine') && await vis('#perfLabBtn') && await vis('#painLine') && !(await vis('#pickGym')));
+    check('…opening it offers hybrid and rehab, not the gym programme they already have, and no Performance lab (athletes only)', await vis('#hybridLine') && !(await vis('#perfLabBtn')) && await vis('#painLine') && !(await vis('#pickGym')));
     check('no "accurate" or "validated" wording on Training', !/\b(accurate|validated)\b/i.test(await p.textContent('#train')));
 
     // 2. A hybrid user: their hybrid week on Training, even with a sport plan picked earlier (QK's phone).
@@ -61,6 +61,22 @@ function fakeNative() {
     check('…not the earlier cricket plan', !/cricket|in-season/i.test(hero) && !(await vis('#nextCard')) && !(await vis('#trainCal')), hero.slice(0, 120));
     shown = await progCards();
     check('…and no sport or rehab cards with it', shown.join() === '#hyTrainLine', shown.join(', '));
+    // QK 2026-12-12 ("where is the workout?"): today's hybrid gym session starts the normal workout.
+    for (let dow = 0; dow < 7; dow++) {
+      const has = await p.evaluate(async d => { const m = await import('/js/hybrid-ui.js'); const { w } = m.currentWeek(); return w.days.find(x => x.dow === d)?.items.some(s => s.kind === 'gym' && s.items?.length); }, dow);
+      if (!has) continue;
+      await p.evaluate(d => { window.__realGetDay = Date.prototype.getDay; Date.prototype.getDay = function () { return (d + 1) % 7; }; }, dow); // hybrid days count from Monday
+      await p.evaluate(() => { document.querySelector('.tabs [data-tab=today]').click(); document.querySelector('.tabs [data-tab=train]').click(); });
+      await p.waitForSelector('#hyStartGym', { timeout: 4000 }).catch(() => {});
+      check('hybrid gym day: Training has a Start button for today\'s workout', await vis('#hyStartGym'));
+      if (await vis('#hyStartGym')) {
+        await p.click('#hyStartGym'); await p.waitForTimeout(600);
+        check('...and it opens today\'s workout with the hybrid gym session in it', await vis('#rsheet') && /Hybrid athlete/.test(await p.textContent('#rsheetTitle')) && (await p.$$('#planRows > *')).length > 0, await p.textContent('#rsheetTitle').catch(() => ''));
+        await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+      }
+      await p.evaluate(() => { Date.prototype.getDay = window.__realGetDay; });
+      break;
+    }
     // Home's workout card reads the same programme (coordinator 2026-12-11): today's hybrid session, not the gym or cricket plan.
     const hyToday = (hero.match(/today: ([^\n·]+?)(?:\s{2,}|\n|$)/) || [])[1]?.replace(/[›\u203a]/g, '').trim() || '';
     await p.evaluate(() => document.querySelector('.tabs [data-tab=today]').click()); await p.waitForTimeout(600);

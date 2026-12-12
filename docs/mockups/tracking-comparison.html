@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shred — three tracking options compared (mock-up)</title>
+<style>
+  :root{
+    --night:#0A0B0D; --surface:#15171A; --surface-2:#1D2024; --surface-3:#262A2F; --line:#2B2F35;
+    --text:#E9EAEC; --text-2:#B6BBC2; --muted:#8E949C;
+    --accent:#CDB68A; --z1:#E2D4B4; --z3:#9E8A66; --good:#8CC49F; --warn:#D9A05F; --bad:#E0837D; --info:#97AFD0;
+    --f-display:"Archivo","Arial Narrow","Helvetica Neue",system-ui,sans-serif;
+    --f-body:"Figtree",-apple-system,"Helvetica Neue",system-ui,sans-serif;
+    --f-data:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#050506;color:var(--text);font-family:var(--f-body);padding:40px 24px 60px}
+  header{max-width:1100px;margin:0 auto 30px}
+  h1{font-family:var(--f-display);font-weight:800;font-size:36px;letter-spacing:-.5px}
+  header p{color:var(--text-2);margin-top:8px;line-height:1.5}
+  .row{display:flex;flex-wrap:wrap;gap:30px;justify-content:center;max-width:1100px;margin:0 auto}
+  .col{width:300px;display:flex;flex-direction:column;gap:14px}
+  .tag{font-family:var(--f-data);font-size:11px;letter-spacing:1px;color:var(--muted)}
+  .name{font-family:var(--f-display);font-weight:800;font-size:22px;margin-top:2px}
+  .phone{width:300px;height:600px;border-radius:44px;background:var(--night);border:1px solid #23262b;
+    box-shadow:0 30px 80px rgba(0,0,0,.6), inset 0 0 0 6px #0d0e10;position:relative;overflow:hidden}
+  .notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:92px;height:26px;border-radius:14px;background:#000;z-index:5}
+  .scr{position:absolute;inset:6px;border-radius:38px;overflow:hidden;padding:46px 16px 16px;display:flex;flex-direction:column;gap:8px}
+  .top{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--text-2);font-family:var(--f-data)}
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:10px;padding:4px 8px;border-radius:20px;font-family:var(--f-data);
+    background:rgba(205,182,138,.1);border:1px solid rgba(205,182,138,.28);color:var(--z1)}
+  .chip.info{background:rgba(151,175,208,.1);border-color:rgba(151,175,208,.3);color:var(--info)}
+  .chip.good{background:rgba(140,196,159,.1);border-color:rgba(140,196,159,.3);color:var(--good)}
+  .dot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+  .stage{height:330px;margin:0 -16px;position:relative}
+  .rows{display:flex;flex-direction:column;gap:6px}
+  .r{display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:12px}
+  .r span:first-child{color:var(--text-2)}
+  .r b{font-family:var(--f-data);font-weight:600;font-size:12px}
+  .stars{color:var(--accent);letter-spacing:1px;font-size:13px}
+  .stars i{color:#3a3e45;font-style:normal}
+  .who{font-size:12.5px;color:var(--text-2);line-height:1.5}
+  .who b{color:var(--text);font-weight:600}
+  table{width:100%;max-width:1100px;margin:40px auto 0;border-collapse:separate;border-spacing:0;font-size:13px}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+  th{font-family:var(--f-data);font-size:11px;letter-spacing:.8px;color:var(--muted);font-weight:500}
+  td:first-child{color:var(--text-2);width:170px}
+  .wrap{max-width:1100px;margin:0 auto}
+  .note{max-width:1100px;margin:22px auto 0;color:var(--muted);font-size:12.5px;line-height:1.6}
+  @keyframes scan{0%{transform:translateY(0);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateY(300px);opacity:0}}
+  .scanline{animation:scan 3.4s linear infinite}
+  @keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+  .pulse{animation:pulse 1.8s ease-in-out infinite}
+</style>
+</head>
+<body>
+<header>
+  <h1>The same squat, three ways</h1>
+  <p>One rep, shown as each option would show it. Mock-up only: the figures are drawings and the numbers are placeholders, not measurements. Star ratings are estimates until our own lab comparison runs.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="limb" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4a4f57"/><stop offset=".55" stop-color="#2a2d33"/><stop offset="1" stop-color="#1a1c20"/>
+    </linearGradient>
+    <radialGradient id="headg" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#5a5f68"/><stop offset="1" stop-color="#1c1e22"/></radialGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#cdb08f"/><stop offset=".6" stop-color="#8f7457"/><stop offset="1" stop-color="#4f3e2d"/>
+    </linearGradient>
+    <pattern id="mesh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <path d="M0 0 L0 6 M0 0 L6 0" stroke="rgba(255,240,215,.25)" stroke-width=".8"/>
+    </pattern>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <g id="shadow"><ellipse cx="150" cy="300" rx="70" ry="9" fill="#000" opacity=".55" filter="url(#soft)"/></g>
+  </defs>
+</svg>
+
+<div class="row">
+
+  <!-- 1. FREE -->
+  <div class="col">
+    <div><div class="tag">OPTION 1 · EVERY SET</div><div class="name">Free, on the phone</div></div>
+    <div class="phone"><div class="notch"></div><div class="scr">
+      <div class="top"><span>LIVE · REP 6</span><span class="chip good"><span class="dot"></span>instant</span></div>
+      <div class="stage">
+        <svg viewBox="0 0 300 330" width="100%" height="100%">
+          <use href="#shadow"/>
+          <g stroke-linecap="round" fill="none">
+            <line x1="116" y1="198" x2="166" y2="128" stroke="url(#limb)" stroke-width="40"/>
+            <line x1="116" y1="206" x2="182" y2="215" stroke="url(#limb)" stroke-width="29"/>
+            <line x1="182" y1="215" x2="163" y2="283" stroke="url(#limb)" stroke-width="21"/>
+            <line x1="160" y1="290" x2="197" y2="293" stroke="url(#limb)" stroke-width="11"/>
+            <line x1="164" y1="132" x2="203" y2="158" stroke="url(#limb)" stroke-width="16"/>
+            <line x1="203" y1="158" x2="232" y2="146" stroke="url(#limb)" stroke-width="13"/>
+            <line x1="120" y1="200" x2="180" y2="208" stroke="rgba(226,212,180,.3)" stroke-width="5"/>
+          </g>
+          <circle cx="180" cy="98" r="17" fill="url(#headg)"/>
+          <path d="M152 211 A 30 30 0 0 1 174 242" fill="none" stroke="#8CC49F" stroke-width="3" filter="url(#glow)"/>
+          <g transform="translate(196,236)"><rect width="46" height="22" rx="11" fill="rgba(10,11,13,.85)" stroke="rgba(140,196,159,.5)"/>
+            <text x="23" y="15" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="12" fill="#8CC49F">94°</text></g>
+        </svg>
+      </div>
+      <div class="rows">
+        <div class="r"><span>Knee bend</span><b>94°</b></div>
+        <div class="r"><span>Trunk lean</span><b>38°</b></div>
+        <div class="r"><span>Rep quality (trained model)</span><b style="color:var(--good)">Good</b></div>
+      </div>
+    </div></div>
+    <div class="rows">
+      <div class="r"><span>Accuracy</span><span class="stars">★★★<i>★★</i></span></div>
+      <div class="r"><span>Speed</span><b>Instant</b></div>
+      <div class="r"><span>Cost to you</span><b>US$0</b></div>
+    </div>
+    <p class="who"><b>What they see:</b> a Shred-style 3D figure that moves with them. <b>For:</b> everyone, every set.</p>
+  </div>
+
+  <!-- 2. SAM 3D -->
+  <div class="col">
+    <div><div class="tag">OPTION 2 · FORM SCAN</div><div class="name">SAM 3D + OpenSim</div></div>
+    <div class="phone"><div class="notch"></div><div class="scr">
+      <div class="top"><span>FORM SCAN · 1 VIDEO</span><span class="chip"><span class="dot"></span>~1 min</span></div>
+      <div class="stage" style="background:radial-gradient(90% 60% at 50% 80%, rgba(205,182,138,.16), transparent 65%)">
+        <svg viewBox="0 0 300 330" width="100%" height="100%">
+          <use href="#shadow"/>
+          <ellipse cx="150" cy="298" rx="96" ry="16" fill="none" stroke="rgba(205,182,138,.35)"/>
+          <!-- the person's own body shape: fuller, skin-toned surface with mesh -->
+          <g stroke-linecap="round" fill="none">
+            <line x1="116" y1="198" x2="166" y2="128" stroke="url(#skin)" stroke-width="46"/>
+            <line x1="116" y1="206" x2="182" y2="215" stroke="url(#skin)" stroke-width="34"/>
+            <line x1="182" y1="215" x2="163" y2="283" stroke="url(#skin)" stroke-width="23"/>
+            <line x1="160" y1="290" x2="197" y2="293" stroke="url(#skin)" stroke-width="12"/>
+            <line x1="164" y1="132" x2="203" y2="158" stroke="url(#skin)" stroke-width="18"/>
+            <line x1="203" y1="158" x2="232" y2="146" stroke="url(#skin)" stroke-width="14"/>
+            <line x1="116" y1="198" x2="166" y2="128" stroke="url(#mesh)" stroke-width="46"/>
+            <line x1="116" y1="206" x2="182" y2="215" stroke="url(#mesh)" stroke-width="34"/>
+            <line x1="182" y1="215" x2="163" y2="283" stroke="url(#mesh)" stroke-width="23"/>
+            <line x1="164" y1="132" x2="203" y2="158" stroke="url(#mesh)" stroke-width="18"/>
+          </g>
+          <circle cx="180" cy="97" r="18" fill="url(#skin)"/>
+          <circle cx="180" cy="97" r="18" fill="url(#mesh)"/>
+          <rect class="scanline" x="40" y="10" width="220" height="2" fill="#E2D4B4" opacity=".7" filter="url(#glow)"/>
+          <text x="150" y="324" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="9.5" fill="#8E949C">YOUR OWN BODY · DRAG TO ROTATE</text>
+        </svg>
+      </div>
+      <div class="rows">
+        <div class="r"><span>Knee bend</span><b>97°</b></div>
+        <div class="r"><span>Hip / ankle bend</span><b>112° / 31°</b></div>
+        <div class="r"><span>Limb lengths saved</span><b style="color:var(--good)">Yes</b></div>
+      </div>
+    </div></div>
+    <div class="rows">
+      <div class="r"><span>Accuracy</span><span class="stars">★★★½<i>★</i></span></div>
+      <div class="r"><span>Speed</span><b>30 s – 2 min</b></div>
+      <div class="r"><span>Cost to you</span><b>≈ US$0.05–0.15</b></div>
+    </div>
+    <p class="who"><b>What they see:</b> their own body shape in 3D, the "Meta" moment. <b>For:</b> paying users, a few scans a month.</p>
+  </div>
+
+  <!-- 3. OPENCAP -->
+  <div class="col">
+    <div><div class="tag">OPTION 3 · PERFORMANCE LAB</div><div class="name">Two videos (OpenCap code)</div></div>
+    <div class="phone"><div class="notch"></div><div class="scr">
+      <div class="top"><span>LAB TEST · 2 VIDEOS</span><span class="chip info"><span class="dot"></span>~3–5 min</span></div>
+      <div class="stage" style="background:radial-gradient(90% 60% at 50% 80%, rgba(151,175,208,.13), transparent 65%)">
+        <svg viewBox="0 0 300 330" width="100%" height="100%">
+          <!-- two camera icons -->
+          <g fill="none" stroke="#97AFD0" stroke-width="1.5" opacity=".9">
+            <rect x="18" y="22" width="26" height="16" rx="3"/><circle cx="31" cy="30" r="4"/>
+            <rect x="256" y="22" width="26" height="16" rx="3"/><circle cx="269" cy="30" r="4"/>
+            <path d="M44 34 L120 140" stroke-dasharray="3 5" opacity=".5"/><path d="M256 34 L180 140" stroke-dasharray="3 5" opacity=".5"/>
+          </g>
+          <!-- checkerboard on floor -->
+          <g transform="translate(212,282) skewX(-30) scale(1,.5)" opacity=".7">
+            <rect width="36" height="24" fill="#E9EAEC"/>
+            <rect width="6" height="6" fill="#111"/><rect x="12" width="6" height="6" fill="#111"/><rect x="24" width="6" height="6" fill="#111"/>
+            <rect x="6" y="6" width="6" height="6" fill="#111"/><rect x="18" y="6" width="6" height="6" fill="#111"/><rect x="30" y="6" width="6" height="6" fill="#111"/>
+            <rect y="12" width="6" height="6" fill="#111"/><rect x="12" y="12" width="6" height="6" fill="#111"/><rect x="24" y="12" width="6" height="6" fill="#111"/>
+            <rect x="6" y="18" width="6" height="6" fill="#111"/><rect x="18" y="18" width="6" height="6" fill="#111"/><rect x="30" y="18" width="6" height="6" fill="#111"/>
+          </g>
+          <use href="#shadow"/>
+          <!-- musculoskeletal model: bones + muscle lines + markers -->
+          <g stroke-linecap="round" fill="none">
+            <line x1="116" y1="202" x2="164" y2="130" stroke="#d8dbe0" stroke-width="5"/>
+            <line x1="116" y1="206" x2="182" y2="215" stroke="#d8dbe0" stroke-width="6"/>
+            <line x1="182" y1="215" x2="163" y2="283" stroke="#d8dbe0" stroke-width="5"/>
+            <line x1="160" y1="290" x2="197" y2="293" stroke="#d8dbe0" stroke-width="4"/>
+            <line x1="164" y1="132" x2="203" y2="158" stroke="#d8dbe0" stroke-width="4"/>
+            <line x1="203" y1="158" x2="232" y2="146" stroke="#d8dbe0" stroke-width="3.5"/>
+            <!-- muscles -->
+            <path d="M120 196 Q150 196 178 208" stroke="#E0837D" stroke-width="4" opacity=".85"/>
+            <path d="M118 214 Q150 228 176 224" stroke="#E0837D" stroke-width="3.5" opacity=".7"/>
+            <path d="M184 222 Q176 252 168 278" stroke="#E0837D" stroke-width="3" opacity=".75"/>
+            <path d="M110 200 Q114 170 140 150" stroke="#E0837D" stroke-width="3" opacity=".6"/>
+          </g>
+          <!-- pelvis + ribcage hints -->
+          <ellipse cx="118" cy="203" rx="12" ry="9" fill="none" stroke="#d8dbe0" stroke-width="2"/>
+          <ellipse cx="152" cy="148" rx="15" ry="20" transform="rotate(35 152 148)" fill="none" stroke="#d8dbe0" stroke-width="1.5" opacity=".6"/>
+          <circle cx="180" cy="98" r="15" fill="none" stroke="#d8dbe0" stroke-width="2.5"/>
+          <!-- markers -->
+          <g fill="#97AFD0" class="pulse">
+            <circle cx="116" cy="206" r="3.5"/><circle cx="182" cy="215" r="3.5"/><circle cx="163" cy="283" r="3.5"/>
+            <circle cx="197" cy="293" r="3"/><circle cx="164" cy="130" r="3.5"/><circle cx="203" cy="158" r="3"/>
+            <circle cx="232" cy="146" r="3"/><circle cx="140" cy="168" r="2.5"/><circle cx="150" cy="211" r="2.5"/>
+          </g>
+          <text x="150" y="324" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="9.5" fill="#8E949C">BONES · MUSCLES · LAB MARKERS</text>
+        </svg>
+      </div>
+      <div class="rows">
+        <div class="r"><span>Knee bend L / R</span><b>96° / 99°</b></div>
+        <div class="r"><span>Knee cave L / R</span><b>4° / 7°</b></div>
+        <div class="r"><span>Hip rotation</span><b>12°</b></div>
+      </div>
+    </div></div>
+    <div class="rows">
+      <div class="r"><span>Accuracy</span><span class="stars">★★★★½</span></div>
+      <div class="r"><span>Speed</span><b>3–5 min</b></div>
+      <div class="r"><span>Cost to you</span><b>≈ US$0.15–0.25</b></div>
+    </div>
+    <p class="who"><b>What they see:</b> a lab-style skeleton with muscles and both legs measured separately. <b>For:</b> Performance Lab, teams, clinics.</p>
+  </div>
+
+</div>
+
+<div class="wrap">
+<table>
+  <tr><th></th><th>FREE, ON THE PHONE</th><th>SAM 3D + OPENSIM</th><th>TWO VIDEOS (OPENCAP)</th></tr>
+  <tr><td>Videos needed</td><td>None saved; live camera</td><td>1 video, any angle (side best)</td><td>2 videos filmed at the same moment + a printed checkerboard</td></tr>
+  <tr><td>Where it runs</td><td>On the iPhone (Apple 3D body tracking)</td><td>Our server (Modal)</td><td>Our server (Modal)</td></tr>
+  <tr><td>What they see</td><td>Shred's own 3D figure, joint arcs, rep count, set card</td><td>Their own body shape in 3D, rotatable replay</td><td>Skeleton, muscles, markers; left and right legs separately</td></tr>
+  <tr><td>Accuracy (estimate)</td><td>★★★ — good for depth, tempo, reps</td><td>★★★½ — real 3D from one view</td><td>★★★★½ — published ~4–5° vs lab motion capture</td></tr>
+  <tr><td>Wait</td><td>Instant</td><td>30 s – 2 min</td><td>3–5 min</td></tr>
+  <tr><td>Cost per use</td><td>US$0</td><td>≈ US$0.05–0.15</td><td>≈ US$0.15–0.25</td></tr>
+  <tr><td>Privacy</td><td>Nothing leaves the phone</td><td>Video uploaded, deleted after the job; consent screen</td><td>Videos uploaded, deleted after the job; consent screen</td></tr>
+  <tr><td>Best for</td><td>Everyone, every set</td><td>Paying users, a few Form Scans a month</td><td>Performance Lab, teams (PCB, PFF), clinics</td></tr>
+</table>
+</div>
+<p class="note">The trained rep-quality model (being built for rehab now) runs on the phone, so it can also judge reps in the free option for the movements it was trained on: squat, lunge, sit-to-stand, curl and shoulder raise. Gym lifts outside those need more training data before it can judge them.</p>
+</body>
+</html>

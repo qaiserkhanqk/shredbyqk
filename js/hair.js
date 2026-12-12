@@ -6,6 +6,7 @@
 import * as P from './beauty/profile.js';
 import * as E from './beauty/evidence.js';
 import * as PT from './beauty/patterns.js';
+import { photoLight, exposureIssue, lightDiffers } from './skin.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 
@@ -196,11 +197,22 @@ export function chart(counts = [], w = 300, h = 90) {
 }
 
 /* ---------- Photos: same light each time ---------- */
+// The light is judged relative to the person's own hair and the surroundings, not by how dark the picture is overall
+// (2026-12-12, same approach as the skin check, docs/skin-tone-fairness-2026-12-11.md). A parting photo of black or
+// dark brown hair is mostly dark pixels, so the old rule (mean brightness under 60) turned well-lit photos away.
+// Now "too dark" means the picture has lost shadow detail, or even its lightest parts (scalp, skin, surroundings)
+// are dim. The helpers are shared with skin (js/skin.js). The fix is signed off by QK (12 Dec 2026); the cut-offs are PROVISIONAL [J], set on synthetic pictures, to re-check on real photos.
+export { photoLight };
+/**
+ * Advice on a new parting photo. now: the readings from photoLight() (or, for older callers, a mean brightness).
+ * first: mean brightness of the first photo. Returns { ok, id: 'dark'|'bright'|'different'|null, text }.
+ */
 export function lightCheck(now, first = null) {
-  if (now < 60) return { ok: false, text: 'Too dark to compare. Stand under the same light as last time and take it again.' };
-  if (now > 215) return { ok: false, text: 'Too bright: the light is washing the parting out. Step away from the light and take it again.' };
-  if (first != null && Math.abs(now - first) > 0.25 * first) return { ok: false, text: 'The light is different from your first photo, so they won\'t compare well. Use the same spot, time of day and parting.' };
-  return { ok: true, text: first == null ? 'Good light. Use this same spot, time of day and parting next time.' : 'The light matches your first photo.' };
+  const issue = exposureIssue(now), mean = typeof now === 'number' ? now : now?.mean ?? 0;
+  if (issue === 'dark') return { ok: false, id: 'dark', text: 'Too dark to compare. Stand under the same light as last time and take it again.' };
+  if (issue === 'bright') return { ok: false, id: 'bright', text: 'Too bright: the light is washing the parting out. Step away from the light and take it again.' };
+  if (lightDiffers(mean, first)) return { ok: false, id: 'different', text: 'The light is different from your first photo, so they won\'t compare well. Use the same spot, time of day and parting.' };
+  return { ok: true, id: null, text: first == null ? 'Good light. Use this same spot, time of day and parting next time.' : 'The light matches your first photo.' };
 }
 
 /* ---------- Their own patterns (js/beauty/patterns.js) ---------- */

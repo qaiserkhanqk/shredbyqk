@@ -1,6 +1,7 @@
-// Bloods plan on screen: sign-up with an upload → the first plan has the bloods changes and the first card says what
-// changed (Why line, Undo); sign-up with "I'll do it later" → the normal plan, and the reminder on day 7; "Don't ask
-// again" stops it; the simplified Bloods page (header, needs attention, plan changes, everything else folded); a
+// Bloods plan on screen. Sign-up no longer has a bloods step (short sign-up, 2026-12-12): Home asks "Have recent blood
+// results?" as one of its daily questions and results go in on the Bloods page → the plan has the bloods changes and
+// the Home card says what changed (Why line, Undo); no results → the normal plan, and the reminder on day 7; "Don't
+// ask again" stops it; the simplified Bloods page (header, needs attention, plan changes, everything else folded); a
 // mock PDF upload → card → plan; the hormones section with a home test strip; and the coach demo edit.
 // Saves a screenshot to docs/screenshots/bloods-simple.png. Run: node tests/bloodsplan-ui.cjs
 const { launch } = require('./browser.cjs');
@@ -38,30 +39,40 @@ function reportPdf() {
     tap: async s => { await p.click(s); await p.waitForTimeout(200); },
   });
   const toBloods = async p => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(500); };
-  const upTo = async (p, sex) => {
-    await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.fill('#welcomeName', 'Sara');
-    for (const s of ['#welcomeBtn', '#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip']) { if (await p.$(s) && await p.isVisible(s)) await p.click(s); await p.waitForTimeout(150); }
+  // Short sign-up (2026-12-12): focus, goal, about you, height and weight, training, plan (name typed there), Start.
+  // Returns true if the retired bloods step (#obBloods) was ever on screen.
+  const signUp = async p => {
+    let sawBloods = false; const look = async () => { sawBloods ||= await p.isVisible('#obBloods').catch(() => false); };
+    await p.goto('https://shred.local/'); await p.waitForTimeout(500);
+    for (const s of ['#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#aboutNext', '#obBodySkip', '#obTrainNext']) { await p.click(s); await p.waitForTimeout(150); await look(); }
+    await p.fill('#welcomeName', 'Sara'); await p.click('#obDone'); await look();
+    return sawBloods;
   };
 
   try {
-    /* ---------- 1. Sign-up with an upload ---------- */
+    /* ---------- 1. No bloods step at sign-up; Home asks; a result typed on the Bloods page changes the plan ---------- */
     {
       const { c, p, errs } = await ctx(), h = helpers(p);
-      await upTo(p);
-      check('sign-up: the bloods step comes near the end, one screen', await h.vis('#obBloods') && /Have recent blood results\?/.test(await h.text('#obBloods')) && /Upload them so we understand your body better and build your plan/.test(await h.text('#obBloods')));
-      check('three choices: Upload now, I\'ll do it later, I don\'t have any', await h.vis('[data-obchoice=now]') && await h.vis('#obBloodsLater') && await h.vis('#obBloodsNone'));
-      await h.tap('[data-obchoice=now]');
-      check('Upload now: PDF and typing (no photo reader in a browser)', await h.vis('#obbPdf') === false && await p.$('#obbPdf') && await h.vis('#obbTypeFold'));
-      await h.tap('#obbTypeFold summary');
-      await p.selectOption('#obbId', 'ferritin'); await p.fill('#obbVal', '18'); await h.tap('[data-obb=add]');
-      check('typed result listed, confirmed', await p.isChecked('[data-obbkeep="0"]') && /Save 1 and continue/.test(await h.text('[data-obb=save]')));
-      await h.tap('[data-obb=save]'); await p.waitForTimeout(300);
-      check('saved, and on to the plan', await h.vis('#ob3'));
-      await h.tap('#obDone'); await p.waitForTimeout(1200);
+      const saw = await signUp(p); await p.waitForTimeout(1000);
+      const s0 = await h.S();
+      check('sign-up: no bloods step, and nothing saved for bloods', !saw && !s0.longevity?.signup && !Object.keys(s0.bloodPlan?.changes || {}).length, JSON.stringify(s0.longevity || null));
+      // Home asks it as the last of the daily questions; the earlier ones are marked answered here (seeded in localStorage).
+      await h.setS(`S.profile.laterQ = { done: Object.fromEntries(['level', 'activity', 'sleep', 'diet', 'stress', 'posture', 'style', 'sport'].map(i => [i, Date.now()])) };`);
+      await p.goto('https://shred.local/'); await p.waitForTimeout(900);
+      check('Home asks "Have recent blood results?" with one button, and "Not now"', /Have recent blood results\?/.test(await h.text('#laterQ')) && /Add my results/.test(await h.text('#laterQ [data-lq=go]')) && await h.vis('#laterQ [data-lq=skip]'), await h.text('#laterQ'));
+      await h.tap('#laterQ [data-lq=go]'); await p.waitForTimeout(500);
+      await p.waitForTimeout(600);
+      check('"Add my results" opens the Bloods page', (await p.evaluate(() => document.querySelector('.screen.on')?.id)) === 'bloods', await p.evaluate(() => document.querySelector('.screen.on')?.id));
+      if (!(await h.vis('#bdAdd'))) await h.tap('[data-bdup]');
+      check('Bloods page: a PDF or typing (no photo reader in a browser)', await p.isDisabled('[data-lgbscan]') && !!(await p.$('#bdPdf')) && !!(await p.$('#lgbVal')));
+      await p.evaluate(() => document.querySelectorAll('#bdAdd details').forEach(d => { d.open = true; }));
+      await p.selectOption('#lgbId', 'ferritin'); await p.fill('#lgbVal', '18'); await h.tap('[data-lgbadd]'); await p.waitForTimeout(600);
+      check('typed result saved', ((await h.S()).longevity?.bloods || []).some(x => x.id === 'ferritin'), JSON.stringify((await h.S()).longevity?.bloods || null));
+      await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(1200);
       const st = await h.S();
-      check('the first plan has the bloods changes (ferritin: iron-rich food, a lighter day)', !!st.bloodPlan?.changes?.['ferritin:ironFoods'] && !!st.bloodPlan.changes['ferritin:lighterDay'], Object.keys(st.bloodPlan?.changes || {}));
+      check('the plan has the bloods changes (ferritin: iron-rich food, a lighter day)', !!st.bloodPlan?.changes?.['ferritin:ironFoods'] && !!st.bloodPlan.changes['ferritin:lighterDay'], Object.keys(st.bloodPlan?.changes || {}));
       const card = await h.text('#bpHome');
-      check('the first card explains what changed, each with a Why line', await h.vis('#bpHome .bp-card') && /from your blood results/i.test(card) && /Why: Ferritin 18/.test(card), card);
+      check('the Home card explains what changed, each with a Why line', await h.vis('#bpHome .bp-card') && /from your blood results/i.test(card) && /Why: Ferritin 18/.test(card), card);
       check('each change has Undo', (await p.$$('#bpHome [data-bp=undo]')).length >= 3);
       check('no diagnose/treat/cure words on the card', !/diagnos(?!is\.)|treat|cure|prevent/i.test(card.replace(/not a diagnosis/i, '')), card);
       await h.tap('#bpHome [data-bp=undo][data-key="ferritin:lighterDay"]');
@@ -70,20 +81,21 @@ function reportPdf() {
       await c.close();
     }
 
-    /* ---------- 2. Sign-up with skip → normal plan, reminder on day 7, Don't ask again ---------- */
+    /* ---------- 2. No results → normal plan, reminder on day 7, Don't ask again ---------- */
     {
       const { c, p, errs } = await ctx(), h = helpers(p);
-      await upTo(p); await h.tap('#obBloodsLater'); await h.tap('#obDone'); await p.waitForTimeout(1000);
+      await signUp(p); await p.waitForTimeout(1000);
       let st = await h.S();
-      check('skip: normal plan, no bloods changes, no card', !Object.keys(st.bloodPlan?.changes || {}).length && !(await h.vis('#bpHome .bp-card')) && st.longevity?.signup?.choice === 'later');
-      check('skip: no reminder before day 7', !(await h.vis('#bpNudge')));
-      await h.setS(`S.profile.sex = 'female'; S.longevity.signup.at = Date.now() - 7 * ${DAY} - 1000;`); await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
+      // 2026-12-12: there is no "I'll do it later" choice to save (longevity.signup); the reminder counts from sign-up day.
+      check('no results: normal plan, no bloods changes, no card', !Object.keys(st.bloodPlan?.changes || {}).length && !(await h.vis('#bpHome .bp-card')) && !st.longevity?.signup);
+      check('no results: no reminder before day 7, and the count starts at sign-up', !(await h.vis('#bpNudge')) && Date.now() - (st.bloodPlan?.ask?.since || 0) < 60000, JSON.stringify(st.bloodPlan?.ask || null));
+      await h.setS(`S.profile.sex = 'female'; S.bloodPlan.ask.since = Date.now() - 7 * ${DAY} - 1000;`); await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
       const nudge = await h.text('#bpNudge');
       check('day 7: the reminder on Home, tied to what bloods unlock for her', /We can link your cycle, cramps, mood and energy to your results/.test(nudge) && /CBC/.test(nudge) && /TSH/.test(nudge) && /Prolactin/.test(nudge), nudge);
       check('…with Upload results, Remind me next month, Stop these reminders', await h.vis('#bpNudge [data-bp=upload]') && await h.vis('#bpNudge [data-bp=later]') && await h.vis('#bpNudge [data-bp=never]'));
       check('…counted once (one a week)', (await h.S()).bloodPlan.ask.n === 1);
       await h.tap('#bpNudge [data-bp=never]');
-      await h.setS(`S.longevity.signup.at = Date.now() - 90 * ${DAY};`); await p.goto('https://shred.local/'); await p.waitForTimeout(1200);
+      await h.setS(`S.bloodPlan.ask.since = Date.now() - 90 * ${DAY};`); await p.goto('https://shred.local/'); await p.waitForTimeout(1200);
       check('"Stop these reminders": no more reminders', !(await h.vis('#bpNudge')) && !!(await h.S()).bloodPlan.ask.stopped);
       check('…and Settings shows them off, ready to turn back on', !(await p.isChecked('#flagBloodRemind')));
       check('no page errors', !errs.length, errs.join(' | '));
@@ -93,7 +105,7 @@ function reportPdf() {
     /* ---------- 3. Bloods page: simple layout, mock PDF upload → card → plan, hormones ---------- */
     {
       const { c, p, errs } = await ctx(), h = helpers(p);
-      await upTo(p); await h.tap('#obBloodsNone'); await h.tap('#obDone'); await p.waitForTimeout(800);
+      await signUp(p); await p.waitForTimeout(800);
       await h.setS(`S.profile.sex = 'female';`); await p.goto('https://shred.local/'); await p.waitForTimeout(800);
       await toBloods(p);
       check('no results: "No results yet", Upload results and "What should I test?"', /No results yet/.test(await h.text('#bdHead')) && await h.vis('[data-bdup]') && /What should I test\?/.test(await h.text('#bdWhat')));
@@ -135,8 +147,8 @@ function reportPdf() {
     /* ---------- 4. Coach demo edit reaches the phone ---------- */
     {
       const { c, p, errs } = await ctx(), h = helpers(p);
-      await upTo(p); await h.tap('#obBloodsNone'); await h.tap('#obDone'); await p.waitForTimeout(600);
-      await h.setS(`S.longevity.bloods = [{ id: 'hba1c', si: 6.0, unit: '%', at: Date.now() - 3 * ${DAY} }];`); await p.goto('https://shred.local/'); await p.waitForTimeout(1200);
+      await signUp(p); await p.waitForTimeout(600);
+      await h.setS(`S.longevity ||= {}; S.longevity.bloods = [{ id: 'hba1c', si: 6.0, unit: '%', at: Date.now() - 3 * ${DAY} }];`); await p.goto('https://shred.local/'); await p.waitForTimeout(1200);
       check('HbA1c 6.0 → changes', !!(await h.S()).bloodPlan.changes['hba1c:easyCardio']);
       await p.evaluate(() => localStorage.setItem('qk_coach_bloodplan', JSON.stringify({ 'this-phone': { at: new Date(Date.now() + 1000).toISOString(), edits: { 'hba1c:lessSugar': { remove: true }, 'hba1c:easyCardio': { perWeek: 3, note: 'Walk after iftar' } } } })));
       await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
@@ -147,16 +159,17 @@ function reportPdf() {
       await c.close();
     }
 
-    /* ---------- 5. Cycle set-up at sign-up → cycle page status; morning temperature on Bloods ---------- */
+    /* ---------- 5. Cycle set-up at sign-up (focus first, then about you; short sign-up 2026-12-12) → cycle page status; morning temperature on Bloods ---------- */
     {
       const { c, p, errs } = await ctx(), h = helpers(p);
-      await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.fill('#welcomeName', 'Hina'); await p.click('#welcomeBtn'); await p.click('[data-area=mental]'); await p.waitForTimeout(200);
+      await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('[data-area=mental]'); await p.waitForTimeout(200);
       await p.click('#aboutYou [data-about=gender][data-val=woman]'); await p.fill('#aboutYears', '30'); await p.dispatchEvent('#aboutYears', 'change'); await p.waitForTimeout(100);
       await p.click('#aboutYou [data-about=periods][data-val=yes]');
       check('sign-up: "Your cycle" questions appear for a woman who tracks her periods', await h.vis('#obCycleSetup') && /Hormonal contraception\?/.test(await h.text('#obCycleSetup')) && /PMOS, previously called PCOS/.test(await h.text('#obCycleSetup')));
       await h.tap('#obCycleSetup [data-cysetup=contraception][data-val=pill]'); await h.tap('#obCycleSetup [data-cysetup=regularity][data-val=regular]');
       check('answers are marked as chosen', await p.getAttribute('#obCycleSetup [data-cysetup=contraception][data-val=pill]', 'aria-pressed') === 'true');
-      for (const sel of ['#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) { if (await p.isVisible(sel).catch(() => false)) await p.click(sel); await p.waitForTimeout(150); }
+      for (const sel of ['#aboutNext', '#obBodySkip', '#obTrainNext']) { if (await p.isVisible(sel).catch(() => false)) await p.click(sel); await p.waitForTimeout(150); }
+      await p.fill('#welcomeName', 'Hina'); await p.click('#obDone');
       await p.waitForTimeout(600);
       if (!(await h.vis('#cyAgree'))) { await p.click('.tabs [data-tab=cycle]').catch(() => {}); await p.waitForTimeout(500); }
       await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(1200);
@@ -180,7 +193,7 @@ function reportPdf() {
     /* ---------- 6. What to test, how to prepare, the lab card; supplements from results (coached client) ---------- */
     {
       const { c, p, errs } = await ctx(), h = helpers(p);
-      await upTo(p); await h.tap('#obBloodsNone'); await h.tap('#obDone'); await p.waitForTimeout(600);
+      await signUp(p); await p.waitForTimeout(600);
       await h.setS(`S.profile.sex = 'male'; S.profile.age = 32; S.profile.name = 'Bilal Ahmed'; S.cloud = { ...(S.cloud || {}), coach: true };`);
       await p.goto('https://shred.local/'); await p.waitForTimeout(900);
       await toBloods(p); await p.evaluate(() => { const d = document.getElementById('bdWhat'); if (d) d.open = true; });
@@ -189,7 +202,7 @@ function reportPdf() {
       check('how to prepare: fasting (a lipid profile is on the list) and the biotin note (TSH is on it)', /Fast for 10–12 hours/.test(what) && /biotin/i.test(what));
       const card = await h.text('#bdLabCard');
       check('"Tests to request" card: first name only, no Rx, lab or doctor can advise', /Tests to request/.test(card) && /Bilal/.test(card) && !/Ahmed|℞|\bRx\b/.test(card) && /lab or your doctor can advise/.test(card), card);
-      await h.setS(`S.longevity.bloods = [{ id: 'vitd', si: 35, unit: 'nmol/L', at: Date.now() - 2 * ${DAY}, lo: 50, hi: 150 }];`);
+      await h.setS(`S.longevity ||= {}; S.longevity.bloods = [{ id: 'vitd', si: 35, unit: 'nmol/L', at: Date.now() - 2 * ${DAY}, lo: 50, hi: 150 }];`);
       await p.goto('https://shred.local/'); await p.waitForTimeout(1000); await toBloods(p);
       const sup = await h.text('#bpSupps');
       check('supplements from results: food first, then "if you\'d rather top up faster"', sup.indexOf('Food first') >= 0 && sup.indexOf('Food first') < sup.indexOf('top up faster') && /4,000 IU/.test(sup), sup);

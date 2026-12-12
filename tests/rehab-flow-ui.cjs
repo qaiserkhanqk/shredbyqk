@@ -20,9 +20,10 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     const text = async sel => (await p.textContent(sel)) || '';
     const answer = async (yes = () => false) => { for (let i = 0; ; i++) { const rows = await p.$$('#flagList .flag-q'); if (i >= rows.length) break; const id = await rows[i].getAttribute('data-i'); await (await rows[i].$(id === 'dx' || yes(id) ? '[data-v="1"]' : '[data-v="0"]')).click(); } };
     const exNames = () => p.$$eval('#rehabActive [data-train] b', bs => bs.map(x => x.textContent));
-    await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test');
-    await tap('#welcomeBtn'); await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
-    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obDone'); await p.waitForTimeout(800);
+    await p.goto('https://shred.local/'); await p.waitForTimeout(400);
+    // Short sign-up (2026-12-12): focus first, no posture/activity/food/mind/bloods steps; the name is on the plan screen.
+    await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
+    await tap('#aboutNext'); await tap('#obBodySkip'); await p.fill('#welcomeName', 'Test'); await tap('#obDone'); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
 
     // Item 2: the SI joint / pelvis programme now lists camera tests.
