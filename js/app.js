@@ -811,7 +811,7 @@ setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).fi
 dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => wxToday().tempC, weatherLine: od => wxToday(od).note + (S.prefs?.weather ? '' : ' Local forecast is off.'),
   weatherOn: () => S.prefs?.weather === true,
   // On sends only the rough location of the city chosen for prayer times (Me > Profile) to the forecast service.
-  toggleWeather: async () => { (S.prefs ||= {}).weather = !S.prefs.weather; if (!S.prefs.weather) delete S.weather; persist(); if (S.prefs.weather) { const r = await WX.refresh(S, (u, o) => fetch(u, o), Date.now(), prayerOpts()); persist(); toast(r.ok ? `Forecast on for ${S.prefs?.prayer?.city || 'your city'} (rough location only).` : `Forecast on, but not available now: ${r.why}.`); } else toast('Forecast off. Tap Hot or Very hot when it is.'); }, onChange: () => { try { renderToday(); } catch {} } });
+  toggleWeather: async () => { (S.prefs ||= {}).weather = !S.prefs.weather; if (!S.prefs.weather) delete S.weather; persist(); if (S.prefs.weather) { const r = await WX.refresh(S, (u, o) => fetch(u, o), Date.now(), prayerOpts()); persist(); toast(r.ok ? `Forecast on for ${S.prefs?.prayer?.city || 'your city'}. Its rough location (about 10 km) is sent to Open-Meteo; no name or health data.` : `Forecast on, but not available now: ${r.why}.`); } else toast('Forecast off. Tap Hot or Very hot when it is.'); }, onChange: () => { try { renderToday(); } catch {} } });
 // Easy cardio closes every gym workout, by goal: fat loss 20 min, recomposition 15, muscle building 10 (QK,
 // 2026-12-02). Not for athlete, rehab or running plans, and not when the day already has cardio in it.
 function withCardio(items) {
@@ -5499,7 +5499,7 @@ function renderHomeFood() {
   if (!f) { $('#hfTitle').textContent = 'How much to eat each day'; $('#hfSub').textContent = 'Add your weight, height and age'; }
   else {
     const n = Math.round(Math.abs(f.left)).toLocaleString('en-US');
-    $('#hfTitle').textContent = f.left >= 0 ? `${n} kcal left` : `${n} kcal above today`;
+    $('#hfTitle').textContent = S.prefs?.noCalories === true ? 'Log a meal' : f.left >= 0 ? `${n} kcal left` : `${n} kcal above today`; // calorie-free mode (js/nocal.js)
     $('#hfSub').textContent = f.count ? `${f.count} logged today · log a meal` : 'Nothing logged yet · log a meal';
   }
   el.setAttribute('aria-label', `Nutrition: ${$('#hfTitle').textContent}. ${$('#hfSub').textContent}. Opens Nutrition.`);

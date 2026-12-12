@@ -144,7 +144,7 @@ function fakeSupabase(route) {
   await c.fill('#chatText', 'kamar mein dard hai'); await c.click('#chatForm .cta'); await c.waitForTimeout(500);
   check('back pain → handed to QK', (await answer('client-0', { db, ai })).kind === 'handover' && DB.chats.find(r => r.body === 'kamar mein dard hai').flagged === 'Pain or injury');
   await c.waitForTimeout(3500);
-  check('client: "QK aap ko khud reply karenge"', /QK aap ko khud reply karenge/.test(await c.textContent('#chatThread')), (await c.textContent('#chatThread')).slice(-400));
+  check('client: told to contact QK directly, no promised reply', /QK se seedha rabta karein/.test(await c.textContent('#chatThread')), (await c.textContent('#chatThread')).slice(-400));
   await c.click('#chatClose');
   // QK: the dashboard shows it needs him; he replies, it's handled, Sara sees it.
   await k.reload(); await k.waitForTimeout(1000);

@@ -46,6 +46,8 @@ export function review(S = {}, o = {}) {
   const uncertain = gaps.length ? `Not sure yet about ${gaps.join(' and ')}.` : 'Nothing important is missing.';
 
   let next = 'Nothing to change: keep the same week.';
+  // Below the healthy range for their height: point to a doctor, never "nothing to change" (compliance review, 2026-12-12).
+  { const w = +S.profile?.weightKg, h = +S.profile?.heightCm / 100; if (w && h && !(+S.profile?.age < 18) && w / (h * h) < 18.5) next = 'Your weight is below the healthy range for your height. Please talk to your doctor before changing anything else.'; }
   if (S.dayBrain?.days?.[dk(now)]?.ill || (S.profile?.pregnant && !S.profile?.pregnancyCleared)) next = 'Nothing to add this week. Rest and recovery come first.';
   else if (planned && tw < planned) { const d = new Date(now + DAY); next = `Optional: one short session on ${WD[d.getDay()]}, even 10 minutes.`; }
   else if (gaps[0]?.startsWith('weight')) next = 'Optional: weigh in on two mornings this week, same time, after the toilet.';
