@@ -1366,6 +1366,8 @@ function formFrame(px, ctx, t) {
     if (shoulderRehab && ex.patternKey === 'vPull') live.P = { ...(live.P || {}), lockElbow: Math.min(live.P?.lockElbow ?? 155, 140), upT: Math.min(live.P?.upT ?? 150, 135) };
     // Squats count at about 90° (js/squatdepth.js), except in a leg or back rehab plan, which keeps its own range.
     if (S.rehab?.active && ['Knee', 'Hip', 'Thigh', 'Ankle & foot', 'Shin', 'Lower back', 'Pelvis'].includes(COND[S.rehab.active.cond]?.area)) live.P = { ...(live.P || {}), noDepthRule: true };
+    // In a rehab plan, exercises with a trained form model use it (js/rehab-model.js); rehab exercises always do.
+    if (S.rehab?.active) live.P = { ...(live.P || {}), rehab: true };
     // autoView: the view is re-decided from the ready frames, not taken from frame 1.
     engine = new RepEngine(ex, ex.view === 'either' ? view : ex.view, live.P, { autoView: true }); fb = new FeedbackCoach({ countAloud: !!S.prefs?.countAloud });
     live.cleanBase = rewards.lifetimeClean(S.sessions, isHoldId); // reward milestones count from here
@@ -1463,18 +1465,18 @@ function formFrame(px, ctx, t) {
     }
     if (ev.type === 'rep' && ev.depth?.unseen && engine.view === 'front' && !live.saidTurn && !quiet) { live.saidTurn = true; say(DEPTH_WORDS.turn, { id: 'depth_turn', priority: 'low' }); }
     if (ev.type === 'rep') {
-      if (globalThis.Capacitor?.isNativePlatform?.()) console.log(`[rep] ${ex.name} #${ev.reps} view=${engine.view}/${view} locked=${!!live.locked} ${JSON.stringify(engine.lastCount || {})} faults=${(ev.faults || []).map(f => f.id).join(',') || '-'}`);
+      if (globalThis.Capacitor?.isNativePlatform?.()) console.log(`[rep] ${ex.name} #${ev.reps} view=${engine.view}/${view} locked=${!!live.locked} ${JSON.stringify(engine.lastCount || {})} faults=${(ev.faults || []).map(f => f.id).join(',') || '-'}${ev.model ? ` model=${JSON.stringify({ p: ev.model.p, rule: ev.model.ruleFlag, flagged: ev.model.flagged, unsure: ev.model.unsure, mode: ev.model.mode })}` : ''}`);
       live.lastRepT = t;
       ev.drift = motion.endRep();
       $('#repNum').textContent = engine.reps;
       flash(ev.faults.length ? 'bad' : 'good');
-      const dot = document.createElement('i'); dot.className = ev.unsure ? 'u' : ev.faults.length ? 'f' : ''; dot.dataset.rom = ev.rom || 0; $('#dots').appendChild(dot);
+      const dot = document.createElement('i'); dot.className = ev.unsure || ev.modelUnsure ? 'u' : ev.faults.length ? 'f' : ''; dot.dataset.rom = ev.rom || 0; $('#dots').appendChild(dot);
       // Visual feedback after every rep (Weakley 2023: visual beat verbal): bar height = depth vs your best rep.
       const all = [...$('#dots').children], best = Math.max(1, ...all.map(d => +d.dataset.rom));
       all.forEach(d => { d.style.height = `${Math.max(20, Math.round(+d.dataset.rom / best * 100))}%`; });
       const depthPct = Math.round((ev.rom || 0) / best * 100), slow = ev.vl >= 0.25;
-      $('#repLine').textContent = ev.unsure ? `Rep ${engine.reps} counted · couldn't see clearly, not judged` : `Rep ${engine.reps} · ${depthPct >= 95 ? 'full range' : depthPct + '% range'} · ${slow ? 'slowing down' : 'speed holding'}`;
-      $('#repLine').className = `rep-line ${ev.unsure ? 'u' : ev.faults.length ? 'f' : 'ok'}`;
+      $('#repLine').textContent = ev.unsure ? `Rep ${engine.reps} counted · couldn't see clearly, not judged` : ev.modelUnsure ? `Rep ${engine.reps} counted · not sure about this one, check the replay` : `Rep ${engine.reps} · ${depthPct >= 95 ? 'full range' : depthPct + '% range'} · ${slow ? 'slowing down' : 'speed holding'}`;
+      $('#repLine').className = `rep-line ${ev.unsure || ev.modelUnsure ? 'u' : ev.faults.length ? 'f' : 'ok'}`;
       if (ev.unsure && !live.saidUnsure && !quiet) { live.saidUnsure = true; say("Rep counted. I couldn't see your joints clearly, so I didn't judge that one.", { id: 'unsure_' + Date.now(), priority: 'low' }); }
       $('#cleanCt').textContent = `${engine.goodReps} clean`;
       $('#vlKnob').style.left = Math.min(100, ev.vl / .5 * 100) + '%';
@@ -1598,7 +1600,7 @@ function adoptExercise(res, t, replay) {
 function saveQuietSet() {
   if (!engine?.reps || !exKey) return;
   const ex = curEx(), reps = engine.reps;
-  S.sessions.push({ at: Date.now(), ex: exKey, name: ex.name, reps, good: engine.goodReps, faults: engine.faultTally, vl: engine.velocityLoss(), tempo: engine.tempo, roms: engine.roms.map(r => Math.round(r.rom)), auto: true });
+  S.sessions.push({ at: Date.now(), ex: exKey, name: ex.name, reps, good: engine.goodReps, faults: engine.faultTally, vl: engine.velocityLoss(), tempo: engine.tempo, roms: engine.roms.map(r => Math.round(r.rom)), auto: true, formModel: engine.modelLog?.length ? engine.modelLog : undefined });
   persist(); live.sets.push(`${ex.name} ${reps}`); toast(`${ex.name}: ${reps} reps saved`);
 }
 
@@ -1679,6 +1681,7 @@ function endSet() {
     const rx = live?.rx;
     S.sessions.push(lastSet = { at: Date.now(), ex: exKey, name: ex.name, reps, good, faults: tally, vl, tempo, roms: roms.map(r => Math.round(r.rom)), kg, demo: live?.source === 'demo' || undefined,
       unsure: engine?.unsureReps || undefined, checks: Object.keys(engine?.checkTally || {}).length ? engine.checkTally : undefined, view: engine?.view, vis: live?.visN ? Math.round(live.visSum / live.visN * 100) / 100 : undefined,
+      formModel: engine?.modelLog?.length ? engine.modelLog : undefined, // model and rules per rep (js/rehab-model.js)
       ...(rx ? { target: rx.reps, mode: rx.mode === 'wave' ? 'wave' : undefined, wave: rx.day, rxKg: rx.kg } : {}) });
     logProgramDay(exKey);
     try { wlUI.update(); } catch (e) { console.warn('weak links', e); }

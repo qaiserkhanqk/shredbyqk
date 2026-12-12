@@ -9,6 +9,7 @@
 // Thresholds are starting points from coaching standards; tune with real client footage.
 import { angle, fromVertical, dist, bestSide, sideJoints, mid, viewOf } from './angles.js';
 import { depthApplies, depthLine, depthOf, thighDeg, thighRise } from './squatdepth.js';
+import { frameSignals, judgeRep, modelFor, PRE_FRAMES, MODEL_FLAG } from './rehab-model.js';
 import { standRef, kneeInNear, facing, ownRef, caved, KNEE_IN_MAX, LUNGE_IN_MAX, FACE_MAX_DEG, LUNGE_FACE_MAX_DEG } from './kneecave.js';
 
 // NSCA sources behind the rules (src: on each rule). Read directly from NSCA's own publications;
@@ -960,6 +961,10 @@ export class RepEngine {
     // lifter's own range sets a smaller one. this.dep follows the deepest point of the rep in progress.
     this.depthOn = depthApplies(ex, P); this.depthLine = this.depthOn ? depthLine(P) : null;
     this.shallowReps = 0; this.dep = this.newDep(); this.depthNow = null;
+    // Rehab form model (js/rehab-model.js): on for a rehab exercise that has one, or any exercise with one inside a
+    // rehab plan (P.rehab). opts.collect keeps each rep's frames on the rep event (modelRows), for training and logs.
+    this.modelOn = opts?.model !== false && !!(modelFor(ex.libId, 'side') || modelFor(ex.libId, 'front')) && (!!ex.rehab || !!P?.rehab);
+    this.collect = this.modelOn || !!opts?.collect; this.modelLog = []; this.pre = []; this.repRows = null; this.repAlways = new Set();
   }
   newDep() { return { reached: false, n: 0, known: false, gap: false, best: null }; }
   /** Is a rep under way (past the start of the way down)? A short loss of the body then mustn't restart the set. */
@@ -1216,6 +1221,12 @@ export class RepEngine {
       }
     }
 
+    // Frames for the form model: a few from the start position, then every frame of the rep until it is judged.
+    if (this.collect) {
+      const r = frameSignals(m, this.view, this.lockedSide());
+      if (this.phase === 'bottom' || this.pendingTop) { if (!this.repRows) { this.repRows = [...this.pre]; this.repAlways = new Set(); } this.repRows.push(r); }
+      else { this.repRows = null; this.pre.push(r); if (this.pre.length > PRE_FRAMES) this.pre.shift(); }
+    }
     // Give ~12 frames at the top to reach full lockout before judging it.
     if (this.pendingTop) {
       if (v > this.topSnap[ex.primary]) { this.topSnap = this.steadySnap(m); this.tLeaveTop = t; }
@@ -1224,20 +1235,34 @@ export class RepEngine {
         const c = { ...this.ctx(), bottom: this.repBottom };
         const found = [...this.repFaults, ...(this.topSnap.unsure ? [] : this.rules(ex.top).filter(r => r.test(this.topSnap, c)))]
           .sort((a, b) => a.priority - b.priority);
-        const faults = found.filter(f => !f.screen), checks = found.filter(f => f.screen), unsure = this.repUnsure;
+        let faults = found.filter(f => !f.screen), checks = found.filter(f => f.screen);
+        const unsure = this.repUnsure;
+        // Form model (js/rehab-model.js): decides the rep where it beat the rules on the lab data. Rule faults it clears
+        // become replay notes (checks), not dropped; a fault only it sees gets the general "check this rep" flag; strong
+        // disagreement is shown as "not sure".
+        const rows = this.repRows || [], ruleFlag = faults.length > 0 || this.repAlways.size > 0;
+        const model = this.modelOn && !unsure ? judgeRep(ex.libId, this.view, rows, ruleFlag) : null;
+        if (model?.demote) { checks = [...checks, ...faults]; faults = []; }
+        if (model?.flagged && !faults.length) faults.push(MODEL_FLAG);
+        const modelUnsure = !!model?.unsure;
+        // Both verdicts logged with the set, so the model can be checked on real phone clips later.
+        if (model) this.modelLog.push({ rep: this.reps, p: model.p, rule: model.ruleFlag ? 1 : 0, flagged: model.flagged ? 1 : 0, unsure: modelUnsure ? 1 : 0, mode: model.mode, v: model.version });
         faults.forEach(f => { this.faultTally[f.id] = (this.faultTally[f.id] || 0) + 1; });
         checks.forEach(f => { this.checkTally[f.id] = (this.checkTally[f.id] || 0) + 1; });
         if (unsure) this.unsureReps++;
-        else if (!faults.length) this.goodReps++;
+        else if (!faults.length && !modelUnsure) this.goodReps++;
         const rom = Math.abs(this.topSnap[ex.primary] - this.bottomSnap[ex.primary]);
         this.roms.push({ rom, clean: !faults.length && !unsure });
-        events.push({ type: 'rep', reps: this.reps, faults, checks, unsure, live: this.repLive || [], tempo: this.tempo[this.tempo.length - 1], vl: this.velocityLoss(), rom, depth: this.repDepth || undefined });
+        events.push({ type: 'rep', reps: this.reps, faults, checks, unsure, live: this.repLive || [], tempo: this.tempo[this.tempo.length - 1], vl: this.velocityLoss(), rom, depth: this.repDepth || undefined,
+          model: model || undefined, modelUnsure: modelUnsure || undefined, ruleFlag, modelRows: this.collect ? rows : undefined });
+        this.repRows = null;
       }
     }
 
     // Continuous faults must persist ~10 frames (~0.33 s) — a "bandwidth" so brief wobbles are ignored.
     for (const r of this.rules(ex.always)) {
       this.alwaysCount[r.id] = !m.unsure && !r.screen && r.test(m, this.ctx()) ? (this.alwaysCount[r.id] || 0) + 1 : 0;
+      if (this.alwaysCount[r.id] >= 10 && (this.phase === 'bottom' || this.pendingTop)) this.repAlways.add(r.id);
       if (this.alwaysCount[r.id] === 10) {
         this.faultTally[r.id] = (this.faultTally[r.id] || 0) + 1;
         events.push({ type: 'fault', faults: [r] });

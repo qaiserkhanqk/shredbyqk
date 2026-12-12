@@ -227,3 +227,9 @@ Limits as before: Kinect skeletons projected to a virtual phone camera, lab labe
 step: the same check on phone video of real patients.
 
 Reproduce: `REHAB_SERIES=1 node tools/rehab-eval/tune.mjs` (held-out), then `node tools/rehab-eval/eval.mjs --task <key>-rehab`.
+
+## Follow-up 3: trained form model on the phone (12 Dec 2026)
+
+A small per-exercise model now runs beside the rules in rehab (`js/rehab-model.js`). On people it never saw it lifts
+sit to stand from 69% to 82%, side-on squat from 76% to 89% and curl from 74% to 78%; elsewhere the rules stay in
+charge and the model is only logged. Full figures, licences and limits: `docs/rehab-model-card.md`.

@@ -14,14 +14,14 @@ const SMOOTH_KEYS = ['knee', 'hip', 'elbow', 'torsoLean', 'heelLift', 'shY', 'hi
  * frames: [{ t, px }] or [{ t, ar }] (ARKit frames, converted with toLandmarks at w × h).
  * Returns { reps: [{ t, faults: [ids], unsure, live }], events (all, with t), engine, locked }.
  */
-export function runSet(frames, ex, { w = 720, h = 1280, lock = true, P = null, onFrame = null } = {}) {
+export function runSet(frames, ex, { w = 720, h = 1280, lock = true, P = null, onFrame = null, collect = false, model = true } = {}) {
   const smooth = new OneEuro();
   let engine = null, lost = 0, locked = !lock || !standingFor(ex), lockN = 0, bodyRef = null;
   const reps = [], events = [];
   for (const f of frames) {
     const t = f.t, px = f.px || toLandmarks(f.ar, w, h);
     const view = viewOf(px);
-    if (!engine) engine = new RepEngine(ex, ex.view === 'either' ? view : ex.view, P, { autoView: true });
+    if (!engine) engine = new RepEngine(ex, ex.view === 'either' ? view : ex.view, P, { autoView: true, collect, model });
     const raw = ex.metrics(px, engine.view, engine.lockedSide?.()), m = { ...raw };
     for (const k of SMOOTH_KEYS) if (raw[k] != null) m[k] = smooth.push(k, raw[k], t);
     m.unsure = jointVisibility(px, ex.primary, engine.view) < VIS_MIN;
@@ -44,7 +44,7 @@ export function runSet(frames, ex, { w = 720, h = 1280, lock = true, P = null, o
     if ((events.length + Math.round(t / 100)) % 3 === 0) for (const [id, n] of Object.entries(engine.alwaysCount || {})) if (n >= 10) events.push({ t, type: 'active', ids: [id] });
     for (const ev of engine.update(m, t)) {
       events.push({ ...ev, t, ids: (ev.faults || []).map(x => x.id) });
-      if (ev.type === 'rep') reps.push({ t, faults: ev.faults.map(x => x.id), checks: (ev.checks || []).map(x => x.id), unsure: !!ev.unsure, live: ev.live || [] });
+      if (ev.type === 'rep') reps.push({ t, faults: ev.faults.map(x => x.id), checks: (ev.checks || []).map(x => x.id), unsure: !!ev.unsure, live: ev.live || [], model: ev.model, modelUnsure: !!ev.modelUnsure, ruleFlag: ev.ruleFlag, rows: ev.modelRows });
     }
   }
   return { reps, events, engine, locked };

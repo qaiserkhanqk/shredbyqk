@@ -178,7 +178,7 @@ function shredVerdicts(task, eps, ex) {
   const standRef = proportions(proj(tall)).standH;
   // The camera is placed where the exercise's set-up asks, so the engine is told that view (its own guess, viewOf, is
   // kept as a finding: how often it would have disagreed).
-  const run = runSet(frames, ex, { w: W, h: H, lock: false, onFrame: (t, m, e) => {
+  const run = runSet(frames, ex, { w: W, h: H, lock: false, collect: true, model: !!task.useModel, P: task.P || null, onFrame: (t, m, e) => {
     if (standingFor(ex)) e.standRef = standRef;
     if (e.view !== task.view && !e.forced) { e.view = task.view; e.autoView = false; e.forced = true; }
     viewStat.n++; if (m.viewGuess && m.viewGuess !== task.view) viewStat.off++;
@@ -186,8 +186,8 @@ function shredVerdicts(task, eps, ex) {
   // An episode owns the time from its first frame to the next episode's first frame (its rep is counted as the person
   // gets back to the start, and judged up to 12 frames later, inside the hold).
   const owner = tMs => { const f = tMs * FPS / 1000; let o = -1; for (let k = 0; k < win.length; k++) if (win[k].start <= f + 0.5) o = k; return o; };
-  const out = eps.map(() => ({ counted: 0, unsure: false, faults: new Set(), checks: new Set(), always: new Set(), notDeep: false }));
-  for (const r of run.reps) { const k = owner(r.t); if (k < 0) continue; const o = out[k]; o.counted++; o.unsure ||= r.unsure; r.faults.forEach(x => o.faults.add(x)); r.checks.forEach(x => o.checks.add(x)); }
+  const out = eps.map(() => ({ counted: 0, unsure: false, faults: new Set(), checks: new Set(), always: new Set(), notDeep: false, rows: null, model: null, modelUnsure: false }));
+  for (const r of run.reps) { const k = owner(r.t); if (k < 0) continue; const o = out[k]; o.counted++; o.unsure ||= r.unsure; if (!o.rows) { o.rows = r.rows; o.model = r.model; o.modelUnsure = r.modelUnsure; o.ruleFlag = r.ruleFlag; o.view = run.engine?.view; } r.faults.forEach(x => o.faults.add(x)); r.checks.forEach(x => o.checks.add(x)); }
   for (const ev of run.events) {
     const k = owner(ev.t); if (k < 0) continue;
     if (ev.type === 'fault' || ev.type === 'active') ev.ids.forEach(x => out[k].always.add(x));
@@ -197,7 +197,7 @@ function shredVerdicts(task, eps, ex) {
     const judged = o.counted > 0 && !o.unsure;
     const engineClean = judged && !o.faults.size;
     const strictClean = engineClean && !o.checks.size && !o.always.size && !o.notDeep;
-    return { counted: o.counted, judged, engineClean, strictClean, ids: [...o.faults, ...o.checks, ...o.always, ...(o.notDeep ? [ex.depthRule ? 'not_deep' : 'too_short'] : [])] };
+    return { counted: o.counted, judged, engineClean, strictClean, rows: o.rows, model: o.model, modelUnsure: o.modelUnsure, ruleFlag: !!o.ruleFlag, view: o.view, ids: [...o.faults, ...o.checks, ...o.always, ...(o.notDeep ? [ex.depthRule ? 'not_deep' : 'too_short'] : [])] };
   });
 }
 
@@ -395,7 +395,7 @@ function rowSignals(task, rows) {
   return out;
 }
 
-export { meta, W, H, FPS };
+export { meta, W, H, FPS, fitLR, metrics };
 const only = argv('--task');
 if (import.meta.url === `file://${process.argv[1]}`) {
 const results = [];
