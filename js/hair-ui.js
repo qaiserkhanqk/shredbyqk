@@ -25,8 +25,8 @@ const clearAll = async () => { const d = await db(); await new Promise(res => { 
 async function shrink(file) {
   const img = await createImageBitmap(file), w = 480, h = Math.round(img.height / img.width * w), c = document.createElement('canvas');
   c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
-  let s = 0, n = 0; const px = g.getImageData(0, 0, w, h).data; for (let i = 0; i < px.length; i += 16) { s += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; n++; }
-  return { blob: await new Promise(r => c.toBlob(r, 'image/jpeg', 0.75)), light: n ? s / n : 0 };
+  const stats = H.photoLight(g.getImageData(0, 0, w, h).data); // light relative to the picture, so dark hair is not "too dark"
+  return { blob: await new Promise(r => c.toBlob(r, 'image/jpeg', 0.75)), light: stats.mean, stats };
 }
 
 export function initHair(x) {
@@ -159,9 +159,9 @@ async function onChange(e) {
   if (e.target.matches('[data-hrcycle]')) { s.useCycle = e.target.checked; X.persist(); return renderHair(); }
   if (e.target.id === 'hrFile' && e.target.files?.[0]) {
     try {
-      const { blob, light } = await shrink(e.target.files[0]), chk = H.lightCheck(light, s.photos[0]?.light ?? null);
+      const { blob, light, stats } = await shrink(e.target.files[0]), chk = H.lightCheck(stats, s.photos[0]?.light ?? null);
       X.hairLight = chk.text;
-      if (!chk.ok && (light < 60 || light > 215)) { renderHair(); return X.toast('Photo not saved: check the light and try again.'); }
+      if (chk.id === 'dark' || chk.id === 'bright') { renderHair(); return X.toast('Photo not saved: check the light and try again.'); }
       const id = `h${Date.now()}`;
       if (s.keepPhotos) { await put(id, blob); s.photos.push({ id, at: Date.now(), light: Math.round(light), kept: true }); }
       else { s.photos.push({ id, at: Date.now(), light: Math.round(light) }); sessionPhoto = URL.createObjectURL(blob); }
