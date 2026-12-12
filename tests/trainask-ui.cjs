@@ -13,7 +13,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
-  const p = await c.newPage(); await p.clock.install({ time: new Date('2026-12-14T21:00:00') }); // a Monday evening p.on('pageerror', e => errs.push(e.message));
+  const p = await c.newPage(); await p.clock.install({ time: new Date('2026-12-14T21:00:00') }); // a Monday evening
+  p.on('pageerror', e => errs.push(e.message));
   const S = () => p.evaluate(k => JSON.parse(localStorage.getItem(k)), K);
   const setS = f => p.evaluate(([k, f]) => { const S = JSON.parse(localStorage.getItem(k)); new Function('S', f)(S); localStorage.setItem(k, JSON.stringify(S)); }, [K, f]);
   const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);

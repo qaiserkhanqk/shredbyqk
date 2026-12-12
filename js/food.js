@@ -6,6 +6,7 @@
 //    who cooked it, meat or gravy, and oil.
 //  - Add a place: clients add their own dhaba or cart; each item is tied to a dish model.
 //  - Water taps, weigh-ins, and QK's weekly report (js/weekly.js).
+import * as NOCAL from './nocal.js';
 import * as N from './nutrition.js';
 import * as CP from './calpick.js';
 import { hindiToRoman } from './translit.js';
@@ -140,6 +141,9 @@ function stepsCard() {
 }
 export function initFood(c) {
   ctx = c; F(); applyShared();
+  NOCAL.watch($('#food'), () => NOCAL.on(ctx.S)); // calorie-free mode (js/nocal.js)
+  $('#tNoCal') && ($('#tNoCal').checked = NOCAL.on(ctx.S));
+  $('#tNoCal') && ($('#tNoCal').onchange = e => { (ctx.S.prefs ||= {}).noCalories = e.target.checked; ctx.persist(); renderFood(); ctx.toast(e.target.checked ? 'Calorie-free: meals, portions and protein only. Your plan is unchanged.' : 'Calories are shown again.'); });
   onPlacesLoaded(() => { if ($('#foodSearch')?.value) renderResults(); }); // typed before the restaurant lists loaded: search again
   $('#foodPlan').onclick = onPlanClick;
   $('#foodSupp') && ($('#foodSupp').onclick = e => { if (onMySupp(e)) return; const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; if (ctx.S.profile) ctx.S.profile.healthFlags = [...fl].filter(x => ['pregnant', 'kidney'].includes(x)); ctx.persist(); renderSupp(); });

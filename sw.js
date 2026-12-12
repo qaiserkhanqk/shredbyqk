@@ -192,6 +192,7 @@ const SHELL = [
   'js/connections.js',
   'js/connections-ui.js',
   'js/trainask-ui.js',
+  'js/nocal.js',
   'js/bloods-signup.js',
   'js/pdftext.js',
   'js/coach-bloodplan.js',
