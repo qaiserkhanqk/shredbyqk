@@ -22,9 +22,10 @@ const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guide
   const home = () => p.evaluate(ids => {
     const fold = document.getElementById('homeMore'), body = fold?.querySelector('.fold-body');
     const shown = el => el && !el.hidden && (el.childElementCount > 0 || el.textContent.trim() !== '' || el.tagName === 'BUTTON');
-    const out = ids.map(id => document.getElementById(id)).filter(el => shown(el) && !body?.contains(el)).map(el => el.id);
+    const out = ids.map(id => document.getElementById(id)).filter(el => shown(el) && !body?.contains(el)).map(el => el.id).filter(id => id !== 'guideSlot'); // the first-day tour never folds and is not one of the 2
     const inFold = ids.map(id => document.getElementById(id)).filter(el => shown(el) && body?.contains(el)).map(el => el.id);
-    return { out, inFold, fold: !!fold, open: !!fold?.open, hidden: !!fold?.hidden, n: fold?.querySelector('.fold-n')?.textContent || '',
+    const tourOut = shown(document.getElementById('guideSlot')) ? !body?.contains(document.getElementById('guideSlot')) : null;
+    return { tourOut, out, inFold, fold: !!fold, open: !!fold?.open, hidden: !!fold?.hidden, n: fold?.querySelector('.fold-n')?.textContent || '',
       beforeQuick: !!fold && !!(fold.compareDocumentPosition(document.querySelector('#today .quick')) & Node.DOCUMENT_POSITION_FOLLOWING) };
   }, HOME);
   // A busy day: a check-in from QK, habits, a weigh-in, the backup offer… more than 2 cards on Home.
@@ -34,6 +35,7 @@ const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guide
   check('Home has one "More for today" fold, closed, above the quick tools', h.fold && !h.open && h.beforeQuick, JSON.stringify(h));
   check('at most 2 cards outside the fold (brain card and workout line apart)', h.out.length <= 2, h.out.join(', '));
   check('the rest are in the fold, with their count on the fold', h.inFold.length === 0 ? h.hidden : (!h.hidden && +h.n >= h.inFold.length), `${h.inFold.join(', ')} n=${h.n}`);
+  check('the first-day tour, while unfinished, is never folded', h.tourOut !== false, String(h.tourOut));
   check('scores and how you feel stay first (QK, 2026-12-04)', h.out.join() === 'scoreCard,readyCard' || h.out.length < 2, h.out.join());
   check('the daily name of Allah is the first card on Home, outside the fold (QK, 2026-12-11)', await p.evaluate(() => {
     const f = document.getElementById('faithCard'), body = document.querySelector('#homeMore .fold-body');

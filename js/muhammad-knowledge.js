@@ -301,8 +301,8 @@ export const FEATURES = [
         en: 'The monthly report comes on the last day of the month (day 30 for new users) with a 6 p.m. reminder: the month in one line, what improved, small wins, two things to work on, and a card per feature you used. Share it as an image or save as PDF. Weight shows only if your goal involves weight.',
         roman: 'Monthly report mahine ke aakhri din (naye users ke liye din 30) shaam 6 baje reminder ke saath aati hai: mahina ek line mein, kya behtar hua, chhoti jeet, kaam karne ki do cheezein, aur har feature ka card. Image ke tor par share karein ya PDF save karein. Weight sirf tab jab goal weight ka ho.' },
       { id: 'brain.coach', keys: ['coach override', 'qk changed my day', 'lock as planned', 'qk see my day', 'about my day', 'my day', 'override the app', 'override', 'period data', 'daily brief', 'daily summary', 'coach see my day', 'qk see my day'],
-        en: 'QK sees today\'s decision and its reasons, and can lock the day as planned, make it lighter or make it a recovery day; his call wins. Cycle-based reasons are hidden from him as "a private signal on their phone".',
-        roman: 'QK aaj ka faisla aur us ki wajah dekhte hain, aur din ko as planned lock, halka ya recovery day bana sakte hain; un ka faisla chalta hai. Cycle wali wajah un se chhupi rehti hai, "a private signal on their phone" ke tor par.' },
+        en: 'QK sees today\'s decision and, for most changes, the reason. He can lock the day as planned, make it lighter or make it a recovery day; his call wins. Reasons from your cycle, pregnancy, mood or stress are hidden from him: he sees that the plan changed, not why.',
+        roman: 'QK aaj ka faisla dekhte hain aur zyada tar changes ki wajah bhi. Woh din ko as planned lock, halka ya recovery day bana sakte hain; un ka faisla chalta hai. Aap ke cycle, pregnancy, mood ya stress wali wajah un se chhupi rehti hai: unhein sirf yeh dikhta hai ke plan badla, kyun nahi.' },
     ] },
 
   /* ---------------- Bloods ---------------- */
