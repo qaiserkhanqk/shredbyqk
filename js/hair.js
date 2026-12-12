@@ -201,7 +201,7 @@ export function chart(counts = [], w = 300, h = 90) {
 // (2026-12-12, same approach as the skin check, docs/skin-tone-fairness-2026-12-11.md). A parting photo of black or
 // dark brown hair is mostly dark pixels, so the old rule (mean brightness under 60) turned well-lit photos away.
 // Now "too dark" means the picture has lost shadow detail, or even its lightest parts (scalp, skin, surroundings)
-// are dim. The helpers are shared with skin (js/skin.js). [J] cut-offs set on synthetic pictures, need QK sign-off.
+// are dim. The helpers are shared with skin (js/skin.js). The fix is signed off by QK (12 Dec 2026); the cut-offs are PROVISIONAL [J], set on synthetic pictures, to re-check on real photos.
 export { photoLight };
 /**
  * Advice on a new parting photo. now: the readings from photoLight() (or, for older callers, a mean brightness).

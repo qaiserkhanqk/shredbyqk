@@ -95,7 +95,8 @@ export function photoLight(data) {
 // photos that only have the mean). The other two judge light relative to the person's own tone and the surroundings:
 // CRUSHED is the same lost-shadow-detail rule as the skin check (js/skincheck.js lightCheck, 10% at 12/255 or below);
 // TOP_DARK is the old hair cut-off of 60, now applied to the lightest parts of the picture, not to the mean.
-// [J] 40 (see lightCheck below). [J] 10%, 60 for hair photos: set on synthetic pictures only, needs QK sign-off.
+// 40 (see lightCheck below): Signed off by QK, 12 Dec 2026. Hair photos 10%, 60: the relative-light fix is signed off by QK (12 Dec 2026);
+// the two cut-offs are PROVISIONAL [J], set on synthetic pictures only, to re-check on real photos.
 export const DARK_MEAN = 40, BRIGHT_MEAN = 215, CRUSHED = 0.10, TOP_DARK = 60;
 /**
  * Is a photo too dark or too bright? Returns 'dark', 'bright' or null.
@@ -115,7 +116,7 @@ export const lightDiffers = (now, first) => first != null && Math.abs(now - firs
 /** Advice on a new photo: too dark, too bright, or lit differently from the first one.
  * Skin-tone fairness (2026-12-11): the "too dark" cut-off was 60, which turned away 10–15% of well-taken photos of
  * deep skin (Monk 7–10) and 1–2% of lighter skin (docs/skin-tone-fairness-2026-12-11.md). 40 keeps truly dark
- * photos out; the comparison with the person's own first photo (below) does the rest. [J] 40 */
+ * photos out; the comparison with the person's own first photo (below) does the rest. 40: Signed off by QK, 12 Dec 2026. */
 export function lightCheck(now, first = null) {
   const issue = exposureIssue(now);
   if (issue === 'dark') return { ok: false, text: 'Too dark to compare. Face a window or a light and take it again.' };

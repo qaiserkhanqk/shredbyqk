@@ -101,17 +101,17 @@ correction is set so it never removes real texture in either noise model tested.
 All in `js/skincheck.js` unless stated; tests in `tests/skincheck.test.mjs` and `tests/skin.test.mjs`.
 
 1. **Light check no longer depends on skin tone.** "Too dark" = more than 10% of face pixels at 12/255 or below, or L*
-   under 20. "Too bright" = more than 4% clipped, or L* over 95. `lightStats` now also returns `crushed`. **[J]**
+   under 20. "Too bright" = more than 4% clipped, or L* over 95. `lightStats` now also returns `crushed`. **Signed off by QK, 12 Dec 2026.**
 2. **Uneven light and "similar light" are compared as light ratios**, not raw L* gaps (the same lamp to one side
    makes a smaller L* gap on darker skin, so uneven light was under-detected and similar-light tolerance was looser
-   for deeper skin). Scaled so a face at L* 62 keeps the old limits (10 and 8). **[J]**
+   for deeper skin). Scaled so a face at L* 62 keeps the old limits (10 and 8). **Signed off by QK, 12 Dec 2026.**
 3. **Camera-noise correction** (`noiseExcess`): for a face darker in the raw photo than L* 55, the extra noise the
    normalisation adds is taken off texture and redness and added to the dark-dot thresholds. Faces at or above that
    exposure are untouched; nothing is ever added. **[J] `NOISE_SD = 1.5`** code values is an assumption.
    **Provisional (12 Dec 2026):** it stays at 1.5 for now and is to be replaced once QK takes a grey-card photo (a
    plain grey card on QK's iPhone in dim light), which gives the measured value.
 4. **`scoreZones`** exported (the pixel maths after zoning), so this fairness check runs the production code.
-5. `js/skin.js` progress photos: "too dark" cut-off 60 → **40 [J]**; the comparison with the person's own first photo
+5. `js/skin.js` progress photos: "too dark" cut-off 60 → **40** (Signed off by QK, 12 Dec 2026); the comparison with the person's own first photo
    is unchanged.
 
 Wording untouched: no disease names, no diagnose/treat/cure, no accuracy claims.
@@ -166,7 +166,7 @@ approach as the skin check, through one shared helper in `js/skin.js` (`photoLig
 
 - "Too dark" = more than 10% of the picture at 12/255 or below (lost shadow detail, the same rule as the face
   check), or the lightest 2% of the picture (scalp along the parting, skin, surroundings) under 60. The mean
-  brightness is no longer used for "too dark". **[J] 10%, 12, 2%, 60**
+  brightness is no longer used for "too dark". **The fix is signed off by QK (12 Dec 2026); 10%, 12, 2%, 60 stay provisional [J] until checked on real photos.**
 - "Too bright" = mean brightness over 215 (unchanged).
 - "Different from your first photo" = mean brightness more than 25% away from the first photo (unchanged; already a
   ratio, so it does not depend on hair colour).

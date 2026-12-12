@@ -170,8 +170,8 @@ export function lightStats(img, lm) {
 // own brightness (L* 38–82), so a well-lit face with deep skin (Monk 8–10, L* about 14–30) was "too dark" and a very
 // fair face (Monk 1–4, L* about 87–94) "too bright", and those checks were left out of every comparison. Now:
 //   dark   = the picture has lost detail in the shadows: more than 10% of face pixels at 12 of 255 or below, or
-//            L* under 20 (very dim for any skin)                                            [J] 10%, 12, 20
-//   bright = more than 4% of face pixels clipped, or L* over 95                              [J] 95
+//            L* under 20 (very dim for any skin)                                            10%, 12, 20: Signed off by QK, 12 Dec 2026
+//   bright = more than 4% of face pixels clipped, or L* over 95                              95: Signed off by QK, 12 Dec 2026
 //   side   = the left/right difference measured as a light RATIO, not in L* units: the same lamp to one side makes
 //            a smaller L* gap on darker skin. Converted so a face at L* 62 keeps the old limit of 10.
 // Older saved checks have no "crushed" value; they are judged on L* alone.
@@ -200,7 +200,7 @@ export function poseCheck(lm, w, h) {
   return { ok: !issues.length, issues };
 }
 /** Two checks were taken in similar light (so a comparison means something). Brightness and side differences are
- * compared as light ratios (scaled to L* at 62), so darker and lighter skin get the same tolerance. [J] */
+ * compared as light ratios (scaled to L* at 62), so darker and lighter skin get the same tolerance. Signed off by QK, 12 Dec 2026. */
 export const similarLight = (a, b) => {
   if (!a || !b) return false;
   const k = 78 / Math.max(20, (a.L + b.L) / 2 + 16);
