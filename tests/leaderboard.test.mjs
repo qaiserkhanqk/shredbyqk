@@ -29,8 +29,8 @@ const full = {
 const f = weekScore(full, WS, NOW);
 check('score: everything done → 100', f.score === 100, JSON.stringify(f));
 check('score: nothing logged → 0, with tips', weekScore({}, WS, NOW).score === 0 && weekScore({}, WS, NOW).tips.length >= 2);
-check('score: fair at any age: 10 years younger than your age = full fitness points at 60 or 25',
-  weekScore({ fitage: [{ at: NOW, fitnessAge: 50, age: 60 }] }, WS, NOW).parts.fitness === weekScore({ fitage: [{ at: NOW, fitnessAge: 15, age: 25 }] }, WS, NOW).parts.fitness);
+check('score: fair at any age: 10 years younger than your age = full fitness points at 60 or 30 (model floor is 18)',
+  weekScore({ fitage: [{ at: NOW, fitnessAge: 50, age: 60 }] }, WS, NOW).parts.fitness === weekScore({ fitage: [{ at: NOW, fitnessAge: 20, age: 30 }] }, WS, NOW).parts.fitness && weekScore({ fitage: [{ at: NOW, fitnessAge: 20, age: 30 }] }, WS, NOW).parts.fitness > 0);
 check('score: Fitness Age older than you scores less', weekScore({ fitage: [{ at: NOW, fitnessAge: 45, age: 40 }] }, WS, NOW).parts.fitness === 3); // 5 years older: a quarter of the 10 points (2.5, rounded)
 check('score: a Fitness Age test over 45 days old earns nothing (retest monthly)', weekScore({ fitage: [{ at: NOW - 60 * DAY, fitnessAge: 30, age: 40 }] }, WS, NOW).parts.fitness === 0);
 check('score: training half the planned days → half the training points', weekScore({ plan: { days: [1, 3, 5, 0] }, sessions: [{ at: at(0) }, { at: at(1) }] }, WS, NOW).parts.train === Math.round(MAX.train / 2));
@@ -88,18 +88,20 @@ check('mind: "struggling" → support, talk to someone, emergency number', s.sup
 const test = { at: NOW - 30 * DAY, sex: 'male', age: 40, waist: 95, rhr: 66, active: true, fitnessAge: 38 };
 check('lapse: days since training', daysSinceTraining([{ at: NOW - 3 * DAY }, { at: NOW - 16 * DAY }], NOW) === 3);
 const live = liveFitAge([test], [{ at: NOW - 16 * DAY }], NOW);
-check('lapse: 16 days off → Fitness Age goes up (activity term drops)', live.lapsed && live.fitnessAge > 38 && live.was === 38, JSON.stringify(live));
+// QK Health brief (12 Dec 2026): a gap can prompt a re-test; only a confirmed reassessment changes the result.
+check('lapse: 16 days off → same Fitness Age, and a prompt to re-test (no silent change)', !live.lapsed && live.fitnessAge === 38 && live.needsUpdate === true, JSON.stringify(live));
+for (const d of [14, 30, 60, 90]) check(`lapse: day ${d} with no new test → still 38 (no silent change)`, liveFitAge([{ ...test, at: NOW - d * DAY }], [{ at: NOW - d * DAY }], NOW).fitnessAge === 38);
 check('lapse: 10 days off → no change (a busy week is fine)', !liveFitAge([test], [{ at: NOW - 10 * DAY }], NOW).lapsed);
-check('lapse: the server knows the "if stopped" age for closed apps', ifStopped(test) === live.fitnessAge);
+check('lapse: no "if you stopped" age is sent to the server (no counterfactual score off the phone)', ifStopped(test) === null);
 
 // ---- Push: lapse and broadcasts ----
 const day = '2026-11-27';
 const prof = { id: 'a', name: 'Ali Khan', notify: 'essential', last_train: '2026-11-10', care: { fitAge: { fa: 38, ifStopped: 41 } } };
-check('push: 17 days off → "Your Fitness Age went up to 41"', /went up to 41/.test(lapseMsg(prof, day)?.title || ''), JSON.stringify(lapseMsg(prof, day)));
+check('push: 17 days off → no "Your Fitness Age went up" message (it did not change)', lapseMsg(prof, day) === null, JSON.stringify(lapseMsg(prof, day)));
 check('push: not again within 14 days', lapseMsg({ ...prof, lapse_sent: '2026-11-20' }, day) === null);
 check('push: trained recently → nothing', lapseMsg({ ...prof, last_train: '2026-11-25' }, day) === null);
 const subs = [{ client_id: 'a', endpoint: 'e1' }, { client_id: 'b', endpoint: 'e2' }];
-check('push: lapse reminder goes through the daily budget', plan({ profiles: [prof], subs, plans: [], day }).some(j => j.kind === 'lapse'));
+check('push: no lapse job is planned', !plan({ profiles: [prof], subs, plans: [], day }).some(j => j.kind === 'lapse'));
 const bj = broadcastJobs({ messages: [{ id: 1, client_id: 'a', title: 'Dr. Doom aa gaya', body: 'Lekin tum gym nahi aaye' }, { id: 2, client_id: 'b', title: 'x', body: 'y' }], subs, profiles: [prof, { id: 'b', notify: 'off' }] });
 check('broadcast: sent to each phone, not to people who turned notifications off', bj.length === 1 && bj[0].msg.title === 'Dr. Doom aa gaya');
 
