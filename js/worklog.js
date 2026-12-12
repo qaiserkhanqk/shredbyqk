@@ -143,3 +143,14 @@ export function forWorkout(sessions, w, now = Date.now()) {
   const start = dayStart(now);
   return sessions.filter(s => s.at < start || s.workoutId === w.identity.workoutId || (!s.workoutId && w.legacy));
 }
+
+// One rating per workout (review 12 Dec 2026, item 09). With a workout id, a second workout the same day gets its own
+// rating instead of overwriting the first; tapping again on the same workout changes it. Without an id (older data,
+// a class), the old one-per-day rule applies. Returns the list (mutated in place).
+export function rateWorkout(feels, rating, { at = Date.now(), workoutId = null } = {}) {
+  const F = feels || [], last = F[F.length - 1];
+  const same = workoutId ? F.find(f => f.workoutId === workoutId)
+    : last && !last.workoutId && dayStart(last.at) === dayStart(at) ? last : null;
+  if (same) same.rating = rating; else F.push({ at, rating, ...(workoutId ? { workoutId } : {}) });
+  return F;
+}

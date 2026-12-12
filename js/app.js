@@ -6434,15 +6434,15 @@ function saveJointFlag(ex, area) {
 /** Areas flagged in the last 2+ training sessions in a row. */
 const jointStreaks = ({ beforeToday = false } = {}) => JF.streaks(S.jointFlags, (S.sessions || []).filter(s => !s.demo && (!beforeToday || dayKey(s.at) !== dayKey(Date.now()))).map(s => s.at));
 function saveFeel(rating, quiet = false) {
-  const F = (S.feels ||= []), last = F[F.length - 1];
-  if (last && dayKey(last.at) === dayKey(Date.now())) last.rating = rating; else F.push({ at: Date.now(), rating });
+  S.feels = WL.rateWorkout(S.feels ||= [], rating, { workoutId: S.wl?.identity?.workoutId || null });
   persist(); if (quiet) return;
   const f = memory.sessionFeel(S.feels);
   toast(f ? f.note : 'Got it. The app remembers how each workout felt.');
 }
 function saveWorkoutNote(text) {
   const t = String(text || '').trim().slice(0, 500); if (!t) return;
-  (S.workoutNotes ||= []).push({ at: Date.now(), text: t }); S.workoutNotes = S.workoutNotes.slice(-30); persist();
+  const workoutId = S.wl?.identity?.workoutId; // the note belongs to the workout just finished (review 12 Dec 2026)
+  (S.workoutNotes ||= []).push({ at: Date.now(), text: t, ...(workoutId ? { workoutId } : {}) }); S.workoutNotes = S.workoutNotes.slice(-30); persist();
 }
 // Classes follow the client: no jumping with a sore knee or hip; no dumbbell classes without dumbbells.
 function sorePounding() { const a = (S.profile.pain || []).find(x => x === 'knee' || x === 'hip'); return a ? personal.PAIN[a].label.toLowerCase() : ''; }

@@ -43,6 +43,13 @@ ok('two workouts 45 minutes apart with their own ids count as two', count({ sess
 const watch = { start: at('17:00'), end: at('17:35'), id: 'same-activity' };
 ok('the same watch workout imported twice counts once through the normal importer', count({ outside: normalise([watch, { ...watch }], { now: at('18:00') }) }) === 1);
 
+// B2. One rating per workout: a second workout the same day keeps its own rating.
+{ const F = []; WL.rateWorkout(F, 'good', { at: at('07:40'), workoutId: A1.identity.workoutId }); WL.rateWorkout(F, 'hard', { at: at('20:00'), workoutId: B1.identity.workoutId });
+  WL.rateWorkout(F, 'ok', { at: at('20:05'), workoutId: B1.identity.workoutId });
+  ok('two workouts, two ratings; changing B leaves A', F.length === 2 && F[0].rating === 'good' && F[1].rating === 'ok', F);
+  const L = []; WL.rateWorkout(L, 'good', { at: at('07:40') }); WL.rateWorkout(L, 'hard', { at: at('20:00') });
+  ok('no workout id (older data): one rating per day, as before', L.length === 1 && L[0].rating === 'hard', L); }
+
 // C. Learning model: an explicit removal is forgotten; a missing (unloaded) source is not a removal.
 const old = '2026-11-21', x = { profile: { ...profile }, moodLog: [{ day, energy: 2, at: now }], sessions: [{ at: now - 21 * D, ex: 'squat' }] };
 A.update(x, null, now); x.sessions = []; A.update(x, null, now);
