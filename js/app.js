@@ -775,7 +775,11 @@ function fitToday(items, cap) {
   if (JSON.stringify(Object.keys(next).sort()) !== JSON.stringify(Object.keys(S.runRamp || {}).sort()) || Object.entries(f.scaled).some(([id, x]) => x.given < x.full && S.runRamp?.[id]?.given !== x.given)) { S.runRamp = next; try { persist(); } catch {} }
   return { items: f.items, cut: f.cut, paired: f.paired, notes: f.notes };
 }
-const dayItems = () => { let raw = dayItemsRaw(); if (!raw) return null; raw = personal.readyItems(raw, todayAdjust(), LIB); return withCardio(bpUI.forToday(wlUI.forToday(fitToday(raw, capToday()).items))); };
+const dayItems = (full = false) => { let raw = dayItemsRaw(); if (!raw) return null; raw = personal.readyItems(raw, todayAdjust(), LIB); const list = withCardio(bpUI.forToday(wlUI.forToday(fitToday(raw, capToday()).items))); return full ? list : withRestCap(list); };
+// Mid-session "Short on time?" (js/sessioncap.js fitRest): each exercise's sets for today, fixed when the person chose,
+// so what is already done never changes and every screen shows the same trimmed workout.
+const restCap = () => (S.timeCap?.sets && S.timeCap.day === todayKey() ? S.timeCap.sets : null);
+const withRestCap = list => { const rc = restCap(); return rc && list ? list.map(it => (it[0] in rc ? [it[0], rc[it[0]], ...it.slice(2)] : it)).filter(it => !(it[0] in rc) || rc[it[0]] > 0) : list; };
 // Weak links (js/weaklinks.js): what the engine needs from the app to add correctives safely.
 function wlCtx() {
   const p = S.program && activeProgram(), d = p && programDay(), n = p?.plan?.length || 1;
@@ -1129,7 +1133,7 @@ function openSetup(k) {
   $('#setupLast').textContent = ll ? `Last time: ${prog.fmtW(ll.kg, unit())} × ${ll.reps}` : '';
   showRx(k); quickLog(k);
   const inT = (dayItems() || []).some(x => x[0] === k);
-  $('#busyBtn').hidden = $('#painBtn').hidden = !inT; $('#skipEx').hidden = !flow || !inT;
+  $('#busyBtn').hidden = $('#painBtn').hidden = !inT; $('#timeLeftBtn').hidden = !inT || !S.sessions.some(s => s.at >= new Date().setHours(0, 0, 0, 0) && !s.demo); $('#skipEx').hidden = !flow || !inT;
   $('#setup').hidden = false;
 }
 const setsToday = k => { const d = new Date(); d.setHours(0, 0, 0, 0); return S.sessions.filter(s => s.ex === k && s.at >= d.getTime()).length; };
@@ -2583,7 +2587,8 @@ $('#stRange').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) r
 /* ---------- QK's plan: every weight decided before the lifter asks ---------- */
 const planToday = () => {
   const rows = brief.planRows(todayItems().map(x => x[0]), { lib: LIB, sets: S.sessions, unit: unit(), light: lightWeek(), schemeFor: programScheme, micro: !!S.profile.micro, pct: strengthPct(), week: blockWeek(), youth: isYouth(S.profile) });
-  return rows.map(x => { if (!x.rx) return x; const a = adjustKg(x.id, x.rx.kg, x.rx.cls); if (!a.changed) return x; return { ...x, rx: { ...x.rx, kg: a.kg }, change: x.change === 'up' ? 'same' : x.change, tag: 'adjusted today', line: `${x.rx.sets} × ${x.rx.reps} · ${prog.fmtW(a.kg, unit())}`, why: a.note }; });
+  const rc = restCap();
+  return rows.map(x => { if (x.rx && rc && x.id in rc && rc[x.id] < x.rx.sets) x = { ...x, rx: { ...x.rx, sets: rc[x.id] } }; if (!x.rx) return x; const a = adjustKg(x.id, x.rx.kg, x.rx.cls); if (!a.changed) return x; return { ...x, rx: { ...x.rx, kg: a.kg }, change: x.change === 'up' ? 'same' : x.change, tag: 'adjusted today', line: `${x.rx.sets} × ${x.rx.reps} · ${prog.fmtW(a.kg, unit())}`, why: a.note }; });
 };
 let planAll = false;
 function renderPlan(rows) {
@@ -6141,6 +6146,30 @@ $('#rsheetBody').addEventListener('click', e => {
   if (flow) flow.items = flow.items.map(x => (x === from ? to : x));
   closeSheet(); renderToday(); openSetup(to);
   toast(`${LIB[to].name} today. ${LIB[from].name} is back next time.`);
+});
+// Short on time, mid-session: "I have N minutes left". Done sets stay; the rest is fitted into N minutes (main lifts
+// stay, extras are paired or trimmed). "Back to the full workout" undoes it.
+$('#timeLeftBtn').onclick = () => {
+  $('#setup').hidden = true;
+  openSheet(`<div><span class="eyebrow">Short on time</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">How long have you got left?</h2></div>
+    <p class="muted small" style="margin:0">What you've done stays. Your main lifts stay. QK trims the extras still to come.</p>
+    <div class="swap-list">${[10, 15, 20, 30].map(m => `<button type="button" class="ghost" data-leftmin="${m}"><b>${m} minutes</b></button>`).join('')}</div>
+    ${restCap() ? '<button type="button" class="linkbtn" data-leftmin="0">Back to the full workout</button>' : ''}`);
+};
+$('#rsheetBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-leftmin]'); if (!b) return;
+  const m = +b.dataset.leftmin;
+  const pre = S.timeCap?.day === todayKey() && S.timeCap.mins ? { day: todayKey(), mins: S.timeCap.mins } : null; // a cap chosen before the start stays
+  if (!m) { S.timeCap = pre; persist(); closeSheet(); renderToday(); if (exKey) openSetup(exKey); return toast('Back to the full workout.'); }
+  const items = dayItems(true) || [], done = Object.fromEntries(items.map(it => [it[0], setsToday(it[0])]).filter(([, n]) => n > 0));
+  const r = sessionCap.fitRest(items, done, m, LIB, { warm: warmCount });
+  S.timeCap = { ...(pre || {}), day: todayKey(), left: m, at: Date.now(), sets: r.sets }; persist();
+  if (flow) flow.items = flow.items.filter(x => !(x in r.sets) || r.sets[x] > 0);
+  const gone = items.filter(it => r.sets[it[0]] === 0 && !done[it[0]]).map(it => LIB[it[0]]?.name || it[0]);
+  const fewer = items.filter(it => r.sets[it[0]] > 0 && r.sets[it[0]] < +it[1]).length;
+  closeSheet(); renderToday(); if (exKey && (r.sets[exKey] ?? 1) > setsToday(exKey)) openSetup(exKey); else if (flow) nextInFlow();
+  const msg = gone.length || fewer ? `${m} minutes: main lifts stay.${fewer ? ` ${fewer} exercise${fewer === 1 ? '' : 's'} with fewer sets.` : ''}${gone.length ? ` Left out today: ${gone.join(', ')}.` : ''}` : `${m} minutes is enough for the rest. Nothing changes.`;
+  toast(msg); say(msg, { priority: 'high' });
 });
 // Skip: twice in four weeks and QK swaps it out for good.
 $('#skipEx').onclick = () => {

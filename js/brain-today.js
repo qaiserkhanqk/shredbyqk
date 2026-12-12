@@ -184,7 +184,9 @@ export function planAdjust(d) {
 /** What the coach dashboard sees: an explicit allowlist (ChatGPT review 02A, 2026-12-12). A change driven by a private
  * signal (cycle, pregnancy) shows only that the session was lighter: no rule id, no food or recovery tip that could reveal
  * the reason, no cycle or pregnancy flag, and a generic note. Safety still applies on the phone. */
-const COACH_PRIVATE_AREAS = new Set(['cycle']);
+// 'mind' added 12 Dec (coach privacy check): low mood and very high stress are private unless the client shares them
+// (js/dash.js careSummary, profile.shareMoodLow); the coach sees only that the session was lighter.
+const COACH_PRIVATE_AREAS = new Set(['cycle', 'mind']);
 const isPrivateRule = (id, d) => { const r = RULE[id]; return !!r && (COACH_PRIVATE_AREAS.has(r.area) || (r.why || []).some(k => d.signals?.[k]?.private)); };
 export function forSync(S, d) {
   if (!d) return null;
@@ -199,7 +201,7 @@ export function forSync(S, d) {
  * habits and biomechanics. Never cycle, mood, Apple Health sleep or HRV, bloods, skin, hair or rehab (rehab has its own
  * opt-in share). Summary lines that mention any of those are dropped. The phone keeps the full private report. */
 export const COACH_REPORT_FEATURES = Object.freeze(['training', 'form', 'cardio', 'nutrition', 'habits', 'biomech']);
-const COACH_LINE_DENY = /sleep|wake|mood|mind|cycle|period|cramp|pregnan|skin|breakout|hair|blood|marker|hrv|heart|rehab|weight change/i;
+const COACH_LINE_DENY = /sleep|wake|mood|mind|stress|calm|sukoon|worr|anxi|cycle|period|cramp|pregnan|skin|routine|breakout|hair|blood|marker|ferritin|hrv|heart|rehab|pain|family|weight change/i;
 export function coachReport(rep) {
   if (!rep) return null;
   const features = (rep.features || []).filter(f => COACH_REPORT_FEATURES.includes(f.id)).map(f => ({ id: f.id, title: f.title, headline: f.headline, metrics: f.metrics }));

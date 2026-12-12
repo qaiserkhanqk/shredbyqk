@@ -220,3 +220,25 @@ export function steadyMins(x, it) {
   const m = withDose(x, it).mins;
   return m != null ? m : Math.round((x?.hold || 600) / 60);
 }
+
+/**
+ * Mid-session "Short on time?": the person has `left` minutes for the rest of the workout. Sets already done stay as
+ * they are; only what is still to come is fitted into `left` (same rules as before the start: supersets first, then
+ * extras trimmed, main lifts never cut). Warm-ups are not counted again for exercises already started.
+ * done: { exerciseId: setsDoneToday }. Returns { items, cut, paired, notes, sets: { id: totalSetsToday } }.
+ */
+export function fitRest(items, done, left, lib, { warm = () => 0, last = {}, now = Date.now() } = {}) {
+  // The day's first two lifts stay the main lifts even when finished (kept at 0 sets to come), so the trim never
+  // mistakes the next accessory for a main lift.
+  const mains = items.filter(it => !/^Rehab/.test(it[4] || '')).slice(0, 2).map(it => it[0]);
+  const rest = items.map(it => { const d = Math.min(+done[it[0]] || 0, +it[1] || 0); return d ? [it[0], (+it[1] || 0) - d, ...it.slice(2)] : it.slice(); }).filter(it => it[1] > 0 || mains.includes(it[0]));
+  const f = fitDay(rest, left, lib, { warm: list => warm(list.filter(it => !done[it[0]])), last, now });
+  const sets = {}, out = [];
+  for (const it of items) {
+    const d = Math.min(+done[it[0]] || 0, +it[1] || 0), r = f.items.find(x => x[0] === it[0]), n = d + (r ? +r[1] || 0 : 0);
+    sets[it[0]] = n;
+    if (n > 0) out.push(r ? [it[0], n, ...r.slice(2)] : [it[0], n, ...it.slice(2)]);
+  }
+  const cut = f.cut.map(c => { const d = Math.min(+done[c.id] || 0, +(items.find(x => x[0] === c.id)?.[1]) || 0); return { ...c, from: c.from + d, to: c.to + d }; });
+  return { items: out, cut, paired: f.paired, notes: f.notes, sets };
+}

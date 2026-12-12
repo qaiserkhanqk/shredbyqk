@@ -158,6 +158,10 @@ export class Cloud {
   sent(fromIso) { return this.req(`/rest/v1/messages?coach_id=eq.${this.uid}&created_at=gte.${encodeURIComponent(fromIso)}&order=created_at.desc`); }
 }
 
+/** The weekly snapshot for the coach: without stress and Sukoon (mind-tool) use, which stay on the phone (privacy check 12 Dec). */
+export const coachWeek = w => { if (!w) return w; const { stress, calm, ...rest } = w; return rest; };
+/** Score parts for the server: the mind part (stress and Sukoon use) stays on the phone; the total still counts it. */
+export const coachParts = p => { if (!p) return p; const { mind, ...rest } = p; return rest; };
 /** A local set → a server row (numbers only). */
 export const sessionRow = (uid, s) => ({
   client_id: uid, at: new Date(s.at).toISOString(), ex: s.ex, name: s.name ?? null, reps: s.reps ?? null, good: s.good ?? null,
@@ -203,9 +207,9 @@ export async function pushAll(cloud, S, mark = {}) {
     const now = Date.now(), lastT = Math.max(0, ...(S.sessions || []).filter(s => !s.demo).map(s => s.at), ...(S.classes || []).map(c => c.at));
     await cloud.updateMe({ nickname: S.profile?.nickname || null, board_hidden: !!S.profile?.boardHidden, last_train: lastT ? new Date(lastT).toISOString().slice(0, 10) : null });
     const rows = [weekStart(now), weekStart(now) - 7 * 864e5].map(ws => { const r = weekScore(S, ws, now); return { client_id: uid, week: weekKey(ws), score: r.score, parts: r.parts, updated_at: new Date().toISOString() }; });
-    await cloud.upsert('scores', rows.filter(r => r.score > 0), 'client_id,week');
+    await cloud.upsert('scores', rows.filter(r => r.score > 0).map(r => ({ ...r, parts: coachParts(r.parts) })), 'client_id,week');
     const reps = Object.values(S.reports || {}).sort((a, b) => (a.week < b.week ? -1 : 1));
-    if (reps.length) await cloud.updateMe({ week_report: reps[reps.length - 1], lifetime_kg: Math.round(S.totals?.kg || 0) });
+    if (reps.length) await cloud.updateMe({ week_report: coachWeek(reps[reps.length - 1]), lifetime_kg: Math.round(S.totals?.kg || 0) });
   } catch (e) { console.warn('leaderboard sync skipped:', e.message); }
   // Habits QK assigned and the last 14 days of ticks. Servers without the habits column just skip this.
   try { await cloud.updateMe({ habits: habitsForSync(S.habits) }); } catch (e) { console.warn('habits sync skipped:', e.message); }
