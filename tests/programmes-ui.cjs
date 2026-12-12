@@ -23,9 +23,9 @@ const D = 864e5;
       for (let i = 0; ; i++) { const rows = await p.$$('#flagList .flag-q'); if (i >= rows.length) break; await (await rows[i].$((await rows[i].getAttribute('data-i')) === 'dx' ? '[data-v="1"]' : '[data-v="0"]')).click(); }
       await tap('#safetyGo'); await tap('#seePlan'); await tap('#startPlan'); await p.waitForTimeout(400);
     };
-    await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test');
-    await tap('#welcomeBtn'); await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
-    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obDone'); await p.waitForTimeout(800);
+    await p.goto('https://shred.local/'); await p.waitForTimeout(400); // short sign-up 2026-12-12: focus, injury, about, body, plan (name optional, on the plan)
+    await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
+    await tap('#aboutNext'); await tap('#obBodySkip'); await p.fill('#welcomeName', 'Test'); await tap('#obDone'); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__shred.S.profile.age = 60; });
 
     // 1. OA class: listed under Knee and Hip.

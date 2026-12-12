@@ -24,22 +24,22 @@ const MOCK_GEO = () => {
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const tap = async sel => { await p.click(sel); await p.waitForTimeout(150); };
     const text = async sel => (await p.textContent(sel)) || '';
-    await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test');
-    await tap('#welcomeBtn');
+    // Short sign-up (2026-12-12): the focus question is first; hybrid has no goal screen: about you, body, training, plan.
+    await p.goto('https://shred.local/'); await p.waitForTimeout(400);
     check('sign-up offers "Hybrid athlete" on the first focus choice, right after the competitive athlete', await p.isVisible('#obAreas #obHybrid') && await p.evaluate(() => document.querySelector('#obAreas [data-area=performance]').nextElementSibling?.id === 'obHybrid'));
     check('the goal step has no separate hybrid button any more', (await p.$$('#obGoal #obHybrid')).length === 0);
     await tap('#obHybrid');
-    check('hybrid is asked its body goal this season, "Keep it" chosen by default', await p.isVisible('#obBodyQ') && await p.evaluate(() => document.querySelector('#obBodyGoal [data-bodygoal=maintain]')?.classList.contains('on')));
-    await tap('#obBodyGoal [data-bodygoal=gain]');
-    check('choosing "Gain muscle" sets the food goal to gain', await p.evaluate(() => window.__shred.S.profile.dietGoal === 'gain'));
+    check('hybrid skips the goal question (straight to about you), stored as physical health', await p.isVisible('#obAbout') && await p.evaluate(() => window.__shred.S.profile.area === 'physical' && window.__shred.S.profile.focus === 'train'));
+    check('choosing it sets the hybrid goal', await p.evaluate(() => window.__shred.S.profile.goal === 'hybrid'));
+    await tap('#aboutNext'); await tap('#obBodySkip');
+    // 2026-12-12: the body-goal and style rows left sign-up ("Keep it" and strength are the defaults; the body goal is
+    // changed in Nutrition). The old checks "Gain muscle sets the food goal" and "Pilates at home hides the kit" are
+    // deleted: those rows are never shown here, and the Home style question is not asked of hybrid athletes.
+    check('hybrid is asked the training questions after the body step, without the body-goal or style rows', await p.isVisible('#obTrain') && !(await p.isVisible('#obBodyQ')) && !(await p.isVisible('#obStyleQ')));
     await tap('#obWhere [data-where=home]');
     check('home shows the kit choices', await p.isVisible('#obEquip [data-where=dumbbells]'));
-    await tap('#obStyle [data-style=pilates]');
-    check('Pilates at home hides the kit (mat only) and saves the style', !(await p.isVisible('#obEquip')) && await p.evaluate(() => window.__shred.S.profile.trainStyle === 'pilates' && window.__shred.S.profile.trainPlace === 'none'));
-    await tap('#obStyle [data-style=both]'); await tap('#obWhere [data-where=gym]');
-    check('hybrid goes straight to the training questions, stored as physical health', await p.isVisible('#obTrain') && await p.evaluate(() => window.__shred.S.profile.area === 'physical' && window.__shred.S.profile.focus === 'train'));
-    check('choosing it sets the hybrid goal', await p.evaluate(() => window.__shred.S.profile.goal === 'hybrid'));
-    for (const s of ['#obTrainNext', '#aboutNext', '#obBodySkip', '#obPostureSkip', '[data-steps=light]', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) { if (await p.$(s)) await p.click(s).catch(() => {}); await p.waitForTimeout(150); }
+    await tap('#obWhere [data-where=gym]');
+    await tap('#obTrainNext'); await p.fill('#welcomeName', 'Test'); await tap('#obDone');
     await p.waitForTimeout(600);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
 

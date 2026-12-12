@@ -18,9 +18,9 @@ const BANNED = /unlock|elevate|game-changer|prevents? injur|guarantee|\bcures?\b
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const tap = async sel => { await p.click(sel); await p.waitForTimeout(200); };
     const text = async sel => (await p.textContent(sel).catch(() => '')) || '';
-    await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test');
-    await tap('#welcomeBtn'); await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
-    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obDone'); await p.waitForTimeout(800);
+    await p.goto('https://shred.local/'); await p.waitForTimeout(400); // short sign-up 2026-12-12: focus, injury, about, body, plan (name optional, on the plan)
+    await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
+    await tap('#aboutNext'); await tap('#obBodySkip'); await p.fill('#welcomeName', 'Test'); await tap('#obDone'); await p.waitForTimeout(800);
     await p.evaluate(() => { const S = window.__shred.S; S.profile.age = 35; S.gaits = []; });
     const openRun = async () => { await p.evaluate(() => document.querySelector('#runBtn').click()); await p.waitForSelector('#rsheet:not([hidden]) #runTestSave', { timeout: 5000 }); await p.waitForTimeout(200); };
 
