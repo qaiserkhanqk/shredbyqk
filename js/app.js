@@ -148,6 +148,7 @@ import { reportReminders } from './brain-report.js'; // the daily brain: one dec
 import * as wlUI from './weaklinks-ui.js';
 import * as BS from './bioscan.js'; // Biomechanics Scan: monthly guided check, read together with the camera sets
 import * as bsUI from './bioscan-ui.js'; // weak links: noticed patterns → corrective exercises in the plan
+import * as cnUI from './connections-ui.js'; // how things connect: low ferritin first (js/connections.js)
 import * as bpUI from './bloodsplan-ui.js'; // blood results → plan changes (js/bloodsplan.js), same loop as the weak links
 import { initBloodsSignup } from './bloods-signup.js'; // optional bloods step at sign-up
 import { initHormones, getCycleSignals as hormonesCycleSignals } from './hormones-ui.js'; // hormone results, home test strips and her own patterns (Bloods page)
@@ -786,6 +787,7 @@ bsUI.initBioScan({ S: () => S, LIB, persist: () => persist(), startScan: () => s
 wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), openRehab: area => { if (area) rehabArea = area; tab('rehab'); }, cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
 initHormones({ S: () => S, persist: () => persist(), toast: t => toast(t) });
 bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => ({ ...wlCtx(), rehabProgramme: /rehab/i.test(activeProgram()?.id || '') }), onChange: () => { try { renderToday(); } catch {} }, go: id => tab(id), toast: t => toast(t), notifyOff: () => notifyLevel(S) === 'off' });
+cnUI.initConnections({ S: () => S, persist: () => persist(), go: id => tab(id), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} } });
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
 setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S), S.profile?.sex), getCycleSignals: async () => cycleForBrain(await hormonesCycleSignals()) });
 dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => null, onChange: () => { try { renderToday(); } catch {} } });
@@ -2594,7 +2596,7 @@ function renderPlan(rows) {
   const mw = p ? Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1) : 0, pw = null;
   $('#planEyebrow').textContent = hyGymOn() ? 'Hybrid athlete · today\'s gym session' : p ? `${p.name} · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}` : 'QK\'s plan for today';
   renderNews();
-  try { wlUI.render(); bpUI.render(); bsUI.render(); } catch {}
+  try { wlUI.render(); bpUI.render(); bsUI.render(); cnUI.render(); } catch {}
   const known = lifts.filter(r => r.rx), needW = lifts.some(r => r.change === 'new');
   $('#planTitle').textContent = known.length ? (newWeek ? 'New week. Your weights are set.' : 'Your weights are set') : needW ? 'Pick your starting weights' : `Today: ${programDay()?.day?.name || 'your workout'}`;
   $('#planSummary').textContent = (brief.summary(known, { deload: deloadWeek() }) + (known.length ? ' Based on how your last session went. Just follow the numbers.' : needW ? ' Do your first set and the app plans every one after it.' : ' Tap Start workout and follow QK.')).trim();

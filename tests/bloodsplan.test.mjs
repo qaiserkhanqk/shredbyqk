@@ -38,20 +38,22 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
 {
   const S = S0([e('ferritin', 42, 0, { at: MARCH }), e('ferritin', 18, 3, { lo: 30, hi: 400 })]);
   const card = BP.update(S, NOW), ch = S.bloodPlan.changes;
-  ok('low ferritin: iron-rich food, a lighter day, watch tiredness, see the doctor', ['ferritin:ironFoods', 'ferritin:lighterDay', 'ferritin:watchFatigue', 'ferritin:seeDoctor'].every(k => ch[k]), Object.keys(ch));
-  ok('one card per upload lists the changes', card && card.added.length >= 4);
-  ok('"Why" line: value, the lab range and the previous value', /^Ferritin 18 µg\/L \(lab range 30–400\), down from 42 in March$/.test(ch['ferritin:ironFoods'].why), ch['ferritin:ironFoods'].why);
+  ok('low ferritin: watch tiredness, see the doctor, no iron dose (QK brief 12 Dec: no automatic lighter day or diet change)', ['ferritin:watchFatigue', 'ferritin:seeDoctor', 'ferritin:suppDoctor'].every(k => ch[k]) && !ch['ferritin:lighterDay'] && !ch['ferritin:ironFoods'], Object.keys(ch));
+  ok('one card per upload lists the changes', card && card.added.length >= 3);
+  ok('"Why" line: value, the lab range and the previous value', /^Ferritin 18 µg\/L \(lab range 30–400\), down from 42 in March$/.test(ch['ferritin:seeDoctor'].why), ch['ferritin:seeDoctor'].why);
   ok('running update again changes nothing (one card per upload)', BP.update(S, NOW + 1000) === null);
   ok('retest date set 8–12 weeks out', S.bloodPlan.markers.ferritin.retestAt - (NOW - 3 * DAY) >= 8 * 7 * DAY && S.bloodPlan.markers.ferritin.retestAt - (NOW - 3 * DAY) <= 12 * 7 * DAY);
   // Undo
-  ok('Undo takes a change out', BP.undo(S, 'ferritin:lighterDay') && !S.bloodPlan.changes['ferritin:lighterDay']);
+  ok('Undo takes a change out', BP.undo(S, 'ferritin:watchFatigue') && !S.bloodPlan.changes['ferritin:watchFatigue']);
   BP.update(S, NOW + DAY);
-  ok('…and the same result never adds it back', !S.bloodPlan.changes['ferritin:lighterDay']);
-  // Food into the diet plan
-  const bias = BP.foodBias(S, { has: id => !!DISH[id] });
+  ok('…and the same result never adds it back', !S.bloodPlan.changes['ferritin:watchFatigue']);
+  ok('low ferritin alone changes no meals (QK brief 12 Dec)', BP.foodBias(S, { has: id => !!DISH[id] }).dishes.length === 0);
+  // Food into the diet plan: low haemoglobin still brings iron-rich dishes
+  const H = S0([e('hb', 112, 3, { lo: 120, hi: 155 })]); BP.update(H, NOW);
+  const bias = BP.foodBias(H, { has: id => !!DISH[id] });
   ok('food: dishes from the DISHES list (kaleji, cholay, palak gosht)', ['kaleji', 'cholay', 'palak_gosht'].every(d => bias.dishes.includes(d)) && bias.dishes.every(d => DISH[d]), bias.dishes);
   ok('food: chai away from meals, lemon with palak and daal', bias.tips.some(t => /chai/.test(t)) && bias.tips.some(t => /lemon/.test(t)));
-  const veg = BP.foodBias(S, { diet: 'veg', has: id => !!DISH[id] });
+  const veg = BP.foodBias(H, { diet: 'veg', has: id => !!DISH[id] });
   ok('food: a vegetarian never gets kaleji or palak gosht', !veg.dishes.includes('kaleji') && !veg.dishes.includes('palak_gosht') && veg.dishes.includes('cholay'));
   const plan = { meals: [{ name: 'Lunch', options: [{ items: [{ id: 'chicken' }] }, { items: [{ id: 'qeema' }] }] }] };
   ok('diet plan: options with iron-rich food come first (amounts unchanged)', BP.rankPlan(plan, bias).meals[0].options[0].items[0].id === 'qeema');
@@ -100,9 +102,9 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   ok('…not for a rehab programme', !BP.forSession(items, S.bloodPlan, LIB, { dayIndex: 1, planLen: 4, rehabProgramme: true }).cardio);
   ok('…and nothing while rehab is paused', BP.forSession(items, S.bloodPlan, LIB, { dayIndex: 1, planLen: 4, rehabPaused: true }).items.length === items.length);
   ok('high HbA1c: a 10-minute walk after meals', BP.todayNotes(S.bloodPlan).some(t => /10-minute walk after/.test(t)));
-  const L = S0([e('ferritin', 18, 3, { lo: 30, hi: 400 })]); BP.update(L, NOW);
+  const L = S0([e('hb', 112, 3, { lo: 120, hi: 155 })]); BP.update(L, NOW);
   const r = BP.forSession(items, L.bloodPlan, LIB, { dayIndex: 0, planLen: 4 });
-  ok('low ferritin: one lighter day a week, main lifts keep their sets', r.lighter && r.items[0][1] === 3 && r.items[1][1] === 3 && r.items[2][1] === 2);
+  ok('low haemoglobin: one lighter day a week, main lifts keep their sets', r.lighter && r.items[0][1] === 3 && r.items[1][1] === 3 && r.items[2][1] === 2);
   ok('…the other days are not lighter', [1, 2, 3].every(d => !BP.forSession(items, L.bloodPlan, LIB, { dayIndex: d, planLen: 4 }).lighter));
   const C = S0([e('hscrp', 5)]); BP.update(C, NOW);
   ok('raised CRP: deload check and sleep target up', C.bloodPlan.changes['crp:deloadCheck'] && C.bloodPlan.changes['crp:sleepUp']);
