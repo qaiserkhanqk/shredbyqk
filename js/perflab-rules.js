@@ -6,7 +6,8 @@
 //   when:      which movements it applies to ('squat', 'sprint', 'bowling', 'kick', 'other'); empty = all
 //   metric:    the measurement it reads (js/lab3d.js / server body3d field names). Several = first one present.
 //              Special: 'asym:Knee bend' / 'asym:Hip bend' read the left/right difference from the report.
-//   moment:    'key' = the value at the key moment (deepest point / ball release), else 'max' or 'min' over the clip
+//   moment:    'key' = the value at the key moment (deepest point / ball release), else 'max' or 'min' over the clip,
+//              or 'knee60' = at about 60° of knee bend on the way down (same side's knee, from the stored curves)
 //   test:      { gt } or { lt }: the threshold in degrees. For asymmetry also { pct } (both must be met).
 //   side:      'L' | 'R' when the rule is about one side (the text gets "left"/"right").
 //   priority:  1 = most important. Findings are ordered by this, then by how far past the threshold.
@@ -46,32 +47,36 @@ export const RULES = [
     },
     swap: ['hipHingeDowel', 'xDeficitReverseLunge', 'yIntermediateHipFlexorAndQuadStretch'],
   },
+  // Knee in: judged at about 60° of knee bend, not at the deepest point, where the 3D angle mostly tracks depth
+  // (AddBiomechanics lab squats). Signed off by QK, 11 Dec 2026; docs/norms-addbiomechanics-2026-12-11.md.
   {
-    id: 'kneeInL', when: ['squat', 'kick', 'other'], metric: ['valgusL', 'hipAddL'], moment: 'key', side: 'L', test: { gt: 10 }, priority: 2,
-    text: 'Your {side} knee moved in at the bottom (about {v}°). The plan below trains the hip to keep the knee in line with the toes.',
+    id: 'kneeInL', when: ['squat', 'kick', 'other'], metric: ['valgusL', 'hipAddL'], moment: 'knee60', side: 'L', test: { gt: 10 }, priority: 2,
+    text: 'Your {side} knee moved in on the way down (about {v}°). The plan below trains the hip to keep the knee in line with the toes.',
     drills: { default: [D('bandedWalk', 3, '12 steps each way', 3), D('clamshell', 2, '15 each side', 3), D('gobletSquat', 3, '8, slow down', 2)] },
     swap: ['hipAbduction', 'isoHipAbd', 'xBandedSquat', 'sidePlankAbd'],
   },
   {
-    id: 'kneeInR', when: ['squat', 'kick', 'other'], metric: ['valgusR', 'hipAddR'], moment: 'key', side: 'R', test: { gt: 10 }, priority: 2,
-    text: 'Your {side} knee moved in at the bottom (about {v}°). The plan below trains the hip to keep the knee in line with the toes.',
+    id: 'kneeInR', when: ['squat', 'kick', 'other'], metric: ['valgusR', 'hipAddR'], moment: 'knee60', side: 'R', test: { gt: 10 }, priority: 2,
+    text: 'Your {side} knee moved in on the way down (about {v}°). The plan below trains the hip to keep the knee in line with the toes.',
     drills: { default: [D('bandedWalk', 3, '12 steps each way', 3), D('clamshell', 2, '15 each side', 3), D('gobletSquat', 3, '8, slow down', 2)] },
     swap: ['hipAbduction', 'isoHipAbd', 'xBandedSquat', 'sidePlankAbd'],
   },
+  // Ankle 18° (was 25°) and trunk lean 65° (was 45°): the old lines flagged 5 and 9 of 10 healthy lab squatters
+  // (AddBiomechanics). Signed off by QK, 11 Dec 2026; docs/norms-addbiomechanics-2026-12-11.md.
   {
-    id: 'ankleL', when: ['squat'], metric: 'ankleL', moment: 'key', side: 'L', test: { lt: 25 }, priority: 2,
+    id: 'ankleL', when: ['squat'], metric: 'ankleL', moment: 'key', side: 'L', test: { lt: 18 }, priority: 2,
     text: 'Your {side} ankle bent forward only about {v}° at the bottom. Ankle mobility work may help you sit deeper.',
     drills: { default: [D('kneeToWallMob', 2, '10 each side', 5), D('yCalfStretchHandsAgainstWall', 2, '30 s each side', 5), D('gobletSquat', 2, '5 with a 3 s pause', 2)] },
     swap: ['yAnkleCircles', 'ankleAlphabet', 'yCalfStretchElbowsAgainstWall'],
   },
   {
-    id: 'ankleR', when: ['squat'], metric: 'ankleR', moment: 'key', side: 'R', test: { lt: 25 }, priority: 2,
+    id: 'ankleR', when: ['squat'], metric: 'ankleR', moment: 'key', side: 'R', test: { lt: 18 }, priority: 2,
     text: 'Your {side} ankle bent forward only about {v}° at the bottom. Ankle mobility work may help you sit deeper.',
     drills: { default: [D('kneeToWallMob', 2, '10 each side', 5), D('yCalfStretchHandsAgainstWall', 2, '30 s each side', 5), D('gobletSquat', 2, '5 with a 3 s pause', 2)] },
     swap: ['yAnkleCircles', 'ankleAlphabet', 'yCalfStretchElbowsAgainstWall'],
   },
   {
-    id: 'trunkLeanSquat', when: ['squat'], metric: 'trunkLean', moment: 'key', test: { gt: 45 }, priority: 3,
+    id: 'trunkLeanSquat', when: ['squat'], metric: 'trunkLean', moment: 'key', test: { gt: 65 }, priority: 3,
     text: 'You leaned forward a lot at the bottom (about {v}° from upright). The plan below builds a more upright squat.',
     drills: { default: [D('gobletSquat', 3, '8, chest tall', 2), D('deadBug', 3, '8 each side', 3), D('thoracicExt', 2, '10', 4)] },
     swap: ['xBoxSquat', 'wallSit', 'birdDog'],

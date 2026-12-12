@@ -59,6 +59,14 @@ npx cap add android
 3. `android/app/src/main/AndroidManifest.xml` needs `<uses-permission android:name="android.permission.CAMERA" />` and `<uses-permission android:name="android.permission.RECORD_AUDIO" />` (voice Studio).
 4. `npx cap open android` and run on a real phone.
 
+## Two phones for the 3D Lab (Multipeer Connectivity)
+
+`TwoPhonePlugin.swift` (JavaScript name `TwoPhone`, registered in `MainViewController.swift`) pairs two iPhones for
+the 3D Lab: QR code on the main phone, scan on the second, a direct encrypted connection (no internet, no server),
+one record button for both, clock-synced start, and the second phone's video sent to the main one. It needs in
+`Info.plist`: **NSLocalNetworkUsageDescription** and **NSBonjourServices** with `_shred-lab._tcp` and
+`_shred-lab._udp` (both already added), plus the camera permission. Testing needs two iPhones with the app installed.
+
 ## Every time the web app changes
 ```bash
 node tools/build-native-web.mjs

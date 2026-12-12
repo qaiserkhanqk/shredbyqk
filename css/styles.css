@@ -279,6 +279,7 @@ details[open] > summary::after { content: "–"; }
 .fixes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .fixes span { font-size: .76rem; padding: 6px 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); }
 #scanCanvas { width: 100%; border-radius: var(--r-md); display: block; background: var(--surface-2); }
+#scanCanvas.tapping { cursor: crosshair; outline: 2px solid var(--accent); }
 .gauge { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; }
 .gauge svg { width: 132px; height: 80px; }
 .comp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -1688,11 +1689,14 @@ select, input, textarea { max-width: 100%; min-width: 0; }
 body.ex-open #exArea, body.unfold #exArea { display: block; }
 
 /* Scenario viewer banner (js/scenarios.js) */
-#scenBanner { position: sticky; top: 0; z-index: 60; }
+#scenBanner, #opBanner { position: sticky; top: 0; z-index: 60; }
 /* Back stays in reach while you scroll (QK, 2026-12-04). */
 .screen > .back { position: sticky; top: 0; z-index: 20; background: var(--ink); padding: 8px 10px 8px 2px; border-radius: 0 0 var(--r-sm) 0; }
 .scen-banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px; background: var(--surface-3); color: var(--text); border-bottom: 1px solid rgba(var(--accent-rgb),.5); font-size: .82rem; }
 .scen-banner .linkbtn { color: var(--accent); text-decoration: underline; }
+/* Owner preview banner (js/ownerpreview.js): the whole bar is the exit button. */
+.op-banner { -webkit-appearance: none; appearance: none; width: 100%; border: 0; border-bottom: 1px solid rgba(var(--accent-rgb),.5); border-radius: 0; text-align: left; font: inherit; font-size: .82rem; cursor: pointer; }
+.op-banner .op-exit { color: var(--accent); font-weight: 700; text-decoration: underline; flex: none; }
 
 /* Plain chips and file pickers had no dark style and fell back to the browser's grey buttons (2026-12-04 restyle). */
 .chip { border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 7px 12px; font: 600 .82rem var(--f-body); cursor: pointer; min-height: 36px; }

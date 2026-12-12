@@ -1,3 +1,5 @@
+// First import on purpose: the owner preview sandbox must be in place before any module reads storage.
+import * as OP from './ownerpreview.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
@@ -216,6 +218,7 @@ const GUIDE = [
   { text: 'Every tool sits in its own tab at the bottom: Training, Nutrition, Longevity and Mind. That\'s all you need to know for now.', spot: '.tabs' },
 ];
 renderScenBanner(); // a loaded scenario says so from the first frame (js/scenarios.js)
+OP.initOwnerPreview({ toast: m => toast(m) }); // owner preview banner and Settings switch (js/ownerpreview.js)
 // Screenshot runs on the Mac's iPhone simulator: ?scenario=<id>&week=<n> loads that person. Only on this computer (localhost).
 { const q = new URLSearchParams(location.search), id = q.get('scenario');
   if (id && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
@@ -692,7 +695,15 @@ const warmCount = items => items.reduce((a, it) => a + ((prog.liftClass(LIB[it[0
 let personalNote = { swaps: [], rescue: null }, rawMemo = { key: null, items: null, note: null };
 const todayKey = () => new Date().toDateString();
 const avoidList = () => [...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])];
+// Today's gym session from a hybrid week (set when Training draws the hybrid card): it replaces the gym programme's day.
+let hyGym = null;
+const hyGymOn = () => !!hyGym && hyGym.day === todayKey() && trainSec().kind === 'hybrid';
 function dayItemsRaw() {
+  if (hyGymOn()) {
+    const pd = personal.personalDay(personal.startItems(hyGym.items, LIB, S.profile, 1), LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
+    personalNote = { swaps: pd.swaps, rescue: null, vol: [] };
+    return youthItems(pd.items.map(it => fitItem(it, LIB)), LIB, S.profile);
+  }
   const d = programDay(); if (!d?.day) return null;
   const p = activeProgram(), key = JSON.stringify([p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), S.profile.pain, S.profile.age, S.profile.experience, heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
@@ -764,7 +775,7 @@ function wlCtx() {
     coachCovers: Date.now() < (S.perflabCovers?.until || 0) ? S.perflabCovers.kinds || [] : [],
     nextIndex: d ? (d.doneToday ? (d.index + 1) % n : d.index) : 0, dayIndex: d?.index ?? 0, planLen: n, cap: capToday() };
 }
-wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
+wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), openRehab: area => { if (area) rehabArea = area; tab('rehab'); }, cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
 initHormones({ S: () => S, persist: () => persist(), toast: t => toast(t) });
 bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => ({ ...wlCtx(), rehabProgramme: /rehab/i.test(activeProgram()?.id || '') }), onChange: () => { try { renderToday(); } catch {} }, go: id => tab(id), toast: t => toast(t), notifyOff: () => notifyLevel(S) === 'off' });
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
@@ -780,7 +791,7 @@ function withCardio(items) {
   return [...items, [id, 1, `${LIB[id].hold / 60} min`, 0]];
 }
 const todayItems = () => { const items = dayItems(); return items ? items.map(it => [it[0], `${it[1]}×${it[2]}`]) : TODAY_DEFAULT; };
-const todayName = () => { const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Glute Builder'; };
+const todayName = () => { if (hyGymOn()) return `Hybrid athlete: ${hyGym.name}`; const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Glute Builder'; };
 const ICONS = {
   hipThrust: '<path d="M6 20h9l8-5 8 3M23 15l3 11M6 28h14"/><circle cx="23" cy="13" r="3.5"/>',
   squat: '<circle cx="18" cy="6" r="3.5"/><path d="M18 10l2 10-8 4 2 10M20 20l6 6-2 8"/>',
@@ -2322,22 +2333,54 @@ async function runScan(file) {
   const { landmarksFrom, analyse, render, stanceProblem } = await bodyscanMod();
   $('#scanStatus').textContent = 'Analysing your posture…'; $('#scanResult').hidden = true;
   try {
-    const { source, w, h, lms } = await landmarksFrom(file);
+    const { source, w, h, lms, mask } = await landmarksFrom(file);
     if (!lms) { $('#scanStatus').textContent = 'I couldn\'t find a full body. Stand further back, in good light.'; return; }
     const px = toPx(lms, w, h);
     const problem = stanceProblem(px, viewOf(px));
     if (problem) { $('#scanStatus').textContent = problem; say(problem, { id: 'stance', priority: 'high' }); return; }
-    const r = analyse(px);
+    const r = analyse(px, viewOf(px), mask, w, h);
     render($('#scanCanvas'), source, w, h, px, r.labels, r.view);
+    tiltReset(r.view === 'side' ? { source, w, h, px, labels: r.labels } : null);
     $('#scanWhen').textContent = `${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${r.view} view`;
     $('#scanMetrics').innerHTML = r.metrics.map(([k, v, bad]) => `<span>${esc(k)}</span><span class="${bad ? 'hot' : 'ok'}">${esc(v)}</span>`).join('');
     $('#scanFindings').innerHTML = r.findings.map(f => `<div class="finding ${f.good ? 'ok' : ''}"><b>${esc(f.title)}</b><p>${esc(f.why)}</p>${f.fix.length ? `<div class="fixes">${f.fix.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>`).join('');
     $('#scanResult').hidden = false; $('#scanStatus').textContent = '';
-    S.scans.push({ at: Date.now(), view: r.view, findings: r.findings.map(f => f.title) }); persist();
+    S.scans.push({ at: Date.now(), view: r.view, findings: r.findings.map(f => f.title) });
     const issues = r.findings.filter(f => !f.good);
+    // One photo also updates the daily posture routine under the programme (QK 2026-12-12), keeping the other view's findings.
+    { const keep = (S.posture?.views?.[r.view === 'front' ? 'side' : 'front']) || [], all = [...keep, ...issues];
+      S.posture = { at: Date.now(), views: { ...(S.posture?.views || {}), [r.view]: issues }, findings: all.map(x => x.title), routine: postureRoutine(all), physio: needsPhysio(all), physioTitle: all.find(x => x.physio)?.title || null, done: S.posture?.done || [] }; }
+    persist(); try { renderPostureCard(); } catch {}
     say(issues.length ? `Scan done. I spotted ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on. The main one: ${issues[0].title}.` : 'Scan done. Your alignment looks good.', { id: 'scan_' + Date.now(), priority: 'high' });
   } catch (e) { if (noWebGL(e)) { $('#scanStatus').textContent = NO_WEBGL; return; } console.error(e); $('#scanStatus').textContent = 'That file couldn\'t be read. Try a JPG photo instead.'; }
 }
+// Pelvic tilt (QK, 2026-12-11): the pose model has no pelvis points, so the person taps the front hip bone, then the
+// back dimple, on their side photo. Shown as information only: a forward tilt is the common case (js/bodyscan.js).
+let tiltScan = null, tiltTaps = [];
+function tiltReset(scan) {
+  tiltScan = scan; tiltTaps = [];
+  $('#tiltBox').hidden = !scan; $('#tiltHelp').textContent = ''; $('#tiltStart').hidden = false;
+  $('#scanCanvas').classList.remove('tapping');
+}
+$('#tiltStart').onclick = () => {
+  tiltTaps = []; $('#tiltStart').hidden = true; $('#scanCanvas').classList.add('tapping');
+  $('#tiltHelp').textContent = 'Tap the bony point at the front of your hip (it helps to lift your top for the photo).';
+};
+$('#scanCanvas').addEventListener('click', async e => {
+  if (!tiltScan || !$('#scanCanvas').classList.contains('tapping')) return;
+  const c = $('#scanCanvas'), b = c.getBoundingClientRect(), k = tiltScan.w / b.width;
+  tiltTaps.push({ x: (e.clientX - b.left) * k, y: (e.clientY - b.top) * k });
+  const { pelvicTilt, render } = await bodyscanMod();
+  const ctx = c.getContext('2d'), sc = c.width / tiltScan.w;
+  ctx.fillStyle = col('accent'); for (const t of tiltTaps) { ctx.beginPath(); ctx.arc(t.x * sc, t.y * sc, 6, 0, Math.PI * 2); ctx.fill(); }
+  if (tiltTaps.length === 1) { $('#tiltHelp').textContent = 'Now tap the dimple at the back of your pelvis, just above the buttock.'; return; }
+  const r = pelvicTilt(tiltTaps[0], tiltTaps[1]);
+  render(c, tiltScan.source, tiltScan.w, tiltScan.h, tiltScan.px, tiltScan.labels, 'side');
+  ctx.strokeStyle = col('accent'); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(tiltTaps[0].x * sc, tiltTaps[0].y * sc); ctx.lineTo(tiltTaps[1].x * sc, tiltTaps[1].y * sc); ctx.stroke();
+  c.classList.remove('tapping'); $('#tiltStart').hidden = false; $('#tiltStart').textContent = 'Tap the points again';
+  $('#tiltHelp').textContent = r ? `Pelvic tilt about ${Math.abs(r.deg)}° ${r.dir === 'level' ? '(about level)' : r.dir}. ${r.note}` : 'Those two points were straight above each other. Try again.';
+  if (r) { S.pelvicTilt = { at: Date.now(), deg: r.deg }; persist(); }
+});
 $('#scanFile').onchange = e => { runScan(e.target.files[0]); e.target.value = ''; };
 $('#scanFile2').onchange = e => { runScan(e.target.files[0]); e.target.value = ''; };
 
@@ -2494,7 +2537,7 @@ function renderPlan(rows) {
   card.hidden = false;
   const p = activeProgram(), newWeek = (S.prog?.briefWeek ?? -1) !== brief.weekOf(Date.now());
   const mw = p ? Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1) : 0, pw = null;
-  $('#planEyebrow').textContent = p ? `${p.name} · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}` : 'QK\'s plan for today';
+  $('#planEyebrow').textContent = hyGymOn() ? 'Hybrid athlete · today\'s gym session' : p ? `${p.name} · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}` : 'QK\'s plan for today';
   renderNews();
   try { wlUI.render(); bpUI.render(); } catch {}
   const known = lifts.filter(r => r.rx), needW = lifts.some(r => r.change === 'new');
@@ -2836,7 +2879,7 @@ $('#rsheetBody').addEventListener('click', e => {
 /* ---------- Coach connection: sync numbers, hear the coach's messages ---------- */
 // Off unless the server is configured (js/cloud-config.js). Everything works offline; sync catches up later.
 // A loaded scenario (js/scenarios.js) is simulated data: no cloud client, so nothing of it reaches the coach server.
-const cloud = cloudOn() && !scen.scenarioOn() ? new Cloud({ url: CLOUD.url, anonKey: CLOUD.anonKey, session: S.cloud?.session || null, onSession: s => { (S.cloud ||= {}).session = s; persist(); } }) : null;
+const cloud = cloudOn() && !scen.scenarioOn() && !OP.previewOn() ? new Cloud({ url: CLOUD.url, anonKey: CLOUD.anonKey, session: S.cloud?.session || null, onSession: s => { (S.cloud ||= {}).session = s; persist(); } }) : null;
 let syncing = false;
 PHOTO_CONFIG.getToken = () => cloud?.session?.access_token || null; // lets the photo server check it's a real client
 VOICE_CONFIG.getToken = () => cloud?.session?.access_token || null; // same for the voice server (js/voicecloud.js)
@@ -3345,6 +3388,7 @@ function programScheme(k) {
 }
 // A program day counts as trained when a set of one of its exercises is saved.
 function logProgramDay(k) {
+  if (hyGymOn()) return; // a hybrid gym day is not a day of the gym programme
   const d = programDay(); if (!d || d.doneToday || !(dayItems() || []).some(x => x[0] === k)) return;
   const r = personalNote.rescue;
   const drop = d.swap && d.swap.index === d.swap.missedIndex ? d.swap.dropped : null; // the next session was left out
@@ -3632,7 +3676,11 @@ function renderHero() {
   // A hybrid week is the programme: Training shows it in place of the gym or sport programme (QK 2026-12-11).
   if (trainSec().kind === 'hybrid') {
     if (!box.querySelector('#hyTrainLine')) box.innerHTML = '<div class="prog-line" id="hyTrainLine"><span><span class="eyebrow">Your programme · Hybrid athlete</span><b>Loading your week…</b></span></div>';
-    hybridMod().then(m => { if (trainSec().kind !== 'hybrid') return; box.innerHTML = m.trainCardHtml(); $('#hyTrainLine').onclick = () => tab('hybrid'); }).catch(e => console.warn('hybrid card', e));
+    hybridMod().then(m => { if (trainSec().kind !== 'hybrid') return; box.innerHTML = m.trainCardHtml(); $('#hyTrainLine').onclick = () => tab('hybrid');
+      const g = m.todayGym(); hyGym = g ? { ...g, day: todayKey() } : null; rawMemo.key = null;
+      if ($('#hyStartGym')) $('#hyStartGym').onclick = () => openOverview();
+      if ($('#hyStartRun')) $('#hyStartRun').onclick = () => { tab('hybrid'); m.renderHybrid('record'); };
+    }).catch(e => console.warn('hybrid card', e));
     return;
   }
   if (!p) {
@@ -4044,7 +4092,7 @@ function renderPostureCard() {
   if (!P) { el.hidden = true; return; }
   // Shoulders and hips both uneven: only the physio line, no routine (compliance review 2026-12-03: exercises for a
   // possible spine curve read as treatment).
-  if (P.physio) { el.hidden = false; el.innerHTML = `<span class="eyebrow">Posture</span><b>Shoulders and hips both look uneven</b><span class="muted small">A camera can't tell why. A physio can check it.</span><button class="linkbtn" type="button" data-go="scan">Retake check</button>`; return; }
+  if (P.physio) { el.hidden = false; el.innerHTML = `<span class="eyebrow">Posture</span><b>${esc(P.physioTitle || 'Shoulders and hips both look uneven')}</b><span class="muted small">A camera can't tell why. A physio can check it.</span><button class="linkbtn" type="button" data-go="scan">Retake check</button>`; return; }
   if (!P.routine?.length) { el.hidden = true; return; } // nothing stood out: no daily routine
   const done = (P.done || []).includes(today), n = postureStreak(P.done || []);
   el.hidden = false;
@@ -4062,14 +4110,14 @@ async function guidedScan(file, want) {
   const { landmarksFrom, analyse, stanceProblem } = await bodyscanMod();
   const slot = $(want === 'front' ? '#frontSlot' : '#sideSlot');
   try {
-    const { w, h, lms } = await landmarksFrom(file);
+    const { w, h, lms, mask } = await landmarksFrom(file);
     if (!lms) return toast('No full body found. Stand further back in good light.');
     const px = toPx(lms, w, h), view = viewOf(px);
     // Trust the slot they tapped (QK's phone, 2026-12-02: the shoulder-width guess took a side photo as the front and
     // refused the real front one). A mismatch is only mentioned, never a refusal.
     if (view !== want) toast(want === 'front' ? 'Saved as the front photo. If it was side-on, take it again facing the camera.' : 'Saved as the side photo. If it was facing the camera, take it again side-on.');
     const problem = stanceProblem(px, want); if (problem) return toast(problem);
-    fullScan[want] = analyse(px, want);
+    fullScan[want] = analyse(px, want, mask, w, h);
     slot.firstChild.textContent = (want === 'front' ? '1 · Front ✓' : '2 · Side ✓');
     renderFullScan();
   } catch (e) { if (noWebGL(e)) return toast(NO_WEBGL); console.error(e); toast('That file couldn\'t be read. Try a JPG photo.'); }
@@ -4081,7 +4129,7 @@ function renderFullScan() {
   box.innerHTML = `${!f || !sd ? `<p class="muted small" style="margin:0">${f ? 'Now add the side photo.' : 'Now add the front photo.'}</p>` : ''}
     <div class="kv">${[...(f?.metrics || []), ...(sd?.metrics || [])].map(([k, v, bad]) => `<span>${esc(k)}</span><span class="${bad ? 'hot' : 'ok'}">${esc(v)}</span>`).join('')}</div>
     ${issues.length ? findingsHTML(issues.map(x => ({ ...x, ok: false }))) : f && sd ? findingsHTML([{ ok: true, title: 'Balanced posture from both views', why: 'No alignment issues beyond normal ranges.', fix: [] }]) : ''}`;
-  if (f && sd) { S.scans.push({ at: Date.now(), view: 'both', findings: issues.map(x => x.title) }); S.posture = { at: Date.now(), findings: issues.map(x => x.title), routine: postureRoutine(issues), physio: needsPhysio(issues), done: S.posture?.done || [] }; S.profile.postureNext = false; persist(); say(issues.length ? `Full screen done. ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on, starting with ${issues[0].title}.` : 'Full screen done. Your posture looks balanced from the front and the side.', { id: 'fullscan_' + Date.now(), priority: 'high' }); }
+  if (f && sd) { S.scans.push({ at: Date.now(), view: 'both', findings: issues.map(x => x.title) }); S.posture = { at: Date.now(), views: { front: f.findings.filter(x => !x.good), side: sd.findings.filter(x => !x.good) }, findings: issues.map(x => x.title), routine: postureRoutine(issues), physio: needsPhysio(issues), physioTitle: issues.find(x => x.physio)?.title || null, done: S.posture?.done || [] }; S.profile.postureNext = false; persist(); say(issues.length ? `Full screen done. ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on, starting with ${issues[0].title}.` : 'Full screen done. Your posture looks balanced from the front and the side.', { id: 'fullscan_' + Date.now(), priority: 'high' }); }
 }
 $('#scanFront').onchange = e => { guidedScan(e.target.files[0], 'front'); e.target.value = ''; };
 $('#scanSide').onchange = e => { guidedScan(e.target.files[0], 'side'); e.target.value = ''; };
@@ -4089,7 +4137,7 @@ $('#scanSide').onchange = e => { guidedScan(e.target.files[0], 'side'); e.target
 /* ---------- Diagnostics ---------- */
 function renderDiag() {
   const errs = ErrorLog.read(), last = recorder2.toJSON();
-  $('#diagTable').innerHTML = `<span>App version</span><span>${APP_VERSION}</span><span>Live tracking model</span><span>${liveModelName()}</span>
+  $('#diagTable').innerHTML = `<span data-appver>App version</span><span data-appver>${APP_VERSION}</span><span>Live tracking model</span><span>${liveModelName()}</span>
     <span>Last session</span><span>${last.frames.length ? `${last.meta.kind} · ${last.frames.length} frames · ${Math.round(measuredFps(last.frames.map(f => f.t))) || '–'} fps` : 'none yet'}</span>
     ${last.meta?.result?.quality ? `<span>Last recording quality</span><span>${last.meta.result.quality.score}/100</span>` : ''}
     <span>Errors logged</span><span class="${errs.length ? 'hot' : 'ok'}">${errs.length}</span>
@@ -6962,7 +7010,7 @@ const isRehab = () => S.profile?.area === 'rehab' || !!S.rehab?.active || (S.pro
 function applyToolPrefs() {
   const sec = trainSec(), a = $('#athleteTools'), r = $('#rehabTools'), pl = $('#painLine'), perf = $('#perfLine');
   if (a) a.hidden = !sec.sportTools; if (r) r.hidden = !sec.rehab; if (pl) pl.hidden = sec.rehab;
-  if (perf) perf.hidden = sec.sportTools;
+  if (perf) perf.hidden = true; // athletes only (QK 2026-12-12): athletes get the Performance lab section itself
   const hl = $('#hybridLine'), pg = $('#pickGym'); if (hl) hl.hidden = sec.kind === 'hybrid'; if (pg) pg.hidden = sec.kind === 'gym';
   const t = r?.querySelector('[data-go=rehab]'), rp = S.rehab?.active, c = rp && COND[rp.cond];
   if (t && t.querySelector('b')) {

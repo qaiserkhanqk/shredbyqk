@@ -144,7 +144,22 @@ export function trainCardHtml() {
   return `<button type="button" class="prog-line" id="hyTrainLine" aria-label="Your programme: Hybrid athlete. Opens the hybrid week."><span><span class="eyebrow">Your programme · Hybrid athlete · week ${w.week}${w.deload ? ' · lighter week' : ''}</span><b>${esc(w.runGoal)}</b>
     <span class="muted small">About ${w.runKm} km running · ${w.hardDays} hard day${w.hardDays === 1 ? '' : 's'} this week · today: ${today?.items.length ? today.items.map(s => esc(s.title)).join(' + ') : 'rest'}</span></span><span class="chev" aria-hidden="true">›</span></button>
     ${note ? `<p class="small" style="margin:0"><b>${esc(note)}</b></p>` : ''}
+    ${startHtml(today)}
     <div class="card" id="hyTrainWeek">${w.days.map(d => `<div class="hy-hero-day${d.dow === td ? ' today' : ''}"><span>${H.DAY_NAMES[d.dow].slice(0, 3)}</span><span>${list(d)}</span></div>`).join('')}</div>`;
+}
+
+/** Today's gym session in the hybrid week ({ name, items } with programme-day items), or null (QK 2026-12-12: "where is the workout?"). */
+export function todayGym() {
+  if (!HY()) return null;
+  const { w } = currentWeek(), today = w.days.find(d => d.dow === todayDow());
+  const g = today?.items.find(s => s.kind === 'gym' && s.items?.length);
+  return g ? { name: g.title, items: g.items, detail: g.detail } : null;
+}
+// Training's Start buttons for today: the gym session opens the normal workout; a run opens Record.
+function startHtml(today) {
+  const items = today?.items || [], gym = items.find(s => s.kind === 'gym' && s.items?.length), run = items.find(s => s.kind === 'run');
+  return `${gym ? `<button class="cta" type="button" id="hyStartGym"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Start today's workout</button>` : ''}
+    ${run ? `<button class="${gym ? 'ghost full' : 'cta'}" type="button" id="hyStartRun">${gym ? 'Record today\'s run' : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Record today\'s run'}</button>` : ''}`;
 }
 
 // Home's workout card for a hybrid user (QK 2026-12-11): today's hybrid sessions, not the gym plan.

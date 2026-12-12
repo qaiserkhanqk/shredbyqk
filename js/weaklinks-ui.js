@@ -16,6 +16,7 @@ export function initWeakLinks(host) {
     if (how === 'undo' || how === 'notnow') WL.dismiss(S, b.dataset.rule, how);
     else WL.seen(S, b.dataset.notice);
     H.persist(); render(); H.onChange?.();
+    if (how === 'rehab') H.openRehab?.(b.dataset.area || null);
   });
 }
 
@@ -57,8 +58,10 @@ function cardHTML(where) {
   const n = WL.openNotices(w)[0];
   if (n) {
     const a = w.active[n.rule], text = WL.noticeText(n, w, H.LIB), sub = n.kind === 'added' ? WL.retestText(a, H.LIB) : '';
-    const eyebrow = n.kind === 'added' ? 'Added to your plan' : n.kind === 'removed' ? 'Taken out of your plan' : 'Changed by your coach';
-    const btns = n.kind === 'added'
+    const eyebrow = n.kind === 'added' ? 'Added to your plan' : n.kind === 'removed' ? 'Taken out of your plan' : n.kind === 'rehab' ? 'Worth a rehab plan' : 'Changed by your coach';
+    const btns = n.kind === 'rehab'
+      ? `<button class="ghost" type="button" data-wl="ok" data-notice="${esc(n.id)}">Not now</button><button class="cta" type="button" data-wl="rehab" data-notice="${esc(n.id)}" data-area="${esc(n.area || '')}">Start rehab</button>`
+      : n.kind === 'added'
       ? `<button class="ghost" type="button" data-wl="undo" data-rule="${esc(n.rule)}">Undo</button><button class="ghost" type="button" data-wl="notnow" data-rule="${esc(n.rule)}">Not now</button><button class="cta" type="button" data-wl="ok" data-notice="${esc(n.id)}">OK</button>`
       : `<button class="cta" type="button" data-wl="ok" data-notice="${esc(n.id)}">OK</button>`;
     return `<div class="card stack wl-card" data-wlcard="${where}" data-kind="${n.kind}" data-rule="${esc(n.rule)}" style="gap:6px"><span class="eyebrow">${eyebrow}</span>
@@ -70,7 +73,7 @@ function cardHTML(where) {
 }
 export function render() {
   if (!H) return;
-  for (const [sel, where] of [['#wlHome', 'home'], ['#wlTrain', 'train']]) {
+  for (const [sel, where] of [['#wlHome', 'home'], ['#wlTrain', 'train'], ['#wlTrainTop', 'train']]) {
     const el = document.querySelector(sel); if (!el) continue;
     const html = cardHTML(where); el.innerHTML = html; el.hidden = !html;
   }

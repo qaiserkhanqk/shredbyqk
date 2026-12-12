@@ -25,7 +25,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
 
   // Football: sport → position → phase. (No programme running, so the 4-week lock doesn't apply.)
-  await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); await tap('#perfLabBtn'); await tap('#rsheet [data-perf=sport]'); await tap('#rsheet [data-sport=football]');
+  await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); await p.evaluate(() => document.querySelector('#perfLabBtn').click()); await p.waitForTimeout(250); await tap('#rsheet [data-perf=sport]'); await tap('#rsheet [data-sport=football]');
   const roles = await p.$$eval('#rsheet [data-role]', bs => bs.map(b => b.dataset.role));
   check('football lists eight positions, incl. box-to-box and number 10', roles.join() === 'gk,cb,fb,cdm,cm,cam,wide,st', roles.join());
   await tap('#rsheet [data-role=cam]');

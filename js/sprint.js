@@ -9,6 +9,11 @@
 // Pure, unit tested on synthetic landmark data (tests/sprint.test.mjs).
 import { mid } from './angles.js';
 
+// Top-speed lines shared with the combine sprint screen (js/combine/screens.js), so both screens judge the same way.
+// Signed off by QK, 11 Dec 2026 (docs/norms-addbiomechanics-2026-12-11.md): trunk lean over 20° (15° flagged half the
+// healthy lab runners) and foot ahead of the hips at touch-down over 0.35 leg lengths.
+export const SPRINT_LEAN_DEG = 20, SPRINT_FOOT_AHEAD = 0.35;
+
 const median = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
 const mean = a => { const s = a.filter(Number.isFinite); return s.length ? s.reduce((x, y) => x + y, 0) / s.length : NaN; };
 const pct = (a, q) => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.round(q * (s.length - 1)))] : NaN; };
@@ -97,10 +102,10 @@ export function analyseSprint(frames, { phase = 'auto', heightM = null } = {}) {
   const P = precision(fps), findings = [];
   // Thresholds [J]: coaching ranges, deliberately loose because angles from one phone camera are about ±5–8°.
   if (ph === 'accel' && m.trunkEarly < 25) findings.push({ id: 'accelUpright', title: 'Upright too soon in the first steps', why: `Your trunk was about ${m.trunkEarly}° from upright in the first steps. In acceleration most coaches look for a clear forward lean in a straight line from head to heel, rising gradually over 10–20 m.`, fix: ['Wall drill', 'Push the ground back, not down', 'Let the lean come from the ankles, not the waist'] });
-  if (ph === 'maxv' && m.trunkLate > 20) findings.push({ id: 'trunkLean', title: 'Leaning forward at top speed', why: `You leaned about ${m.trunkLate}° forward once you were up to speed. Most sprinters run close to upright at top speed.`, fix: ['Run tall: "head to the sky"', 'Hip-flexor stretch and glute work'] });
+  if (ph === 'maxv' && m.trunkLate > SPRINT_LEAN_DEG) findings.push({ id: 'trunkLean', title: 'Leaning forward at top speed', why: `You leaned about ${m.trunkLate}° forward once you were up to speed. Most sprinters run close to upright at top speed.`, fix: ['Run tall: "head to the sky"', 'Hip-flexor stretch and glute work'] });
   if (Number.isFinite(m.thighAtToeOff) && m.thighAtToeOff < (ph === 'accel' ? 40 : 50)) findings.push({ id: 'frontSide', title: 'Front thigh stays low at toe-off', why: `When one foot leaves the ground the other thigh was about ${m.thighAtToeOff}° in front of vertical. Getting the knee up in front sooner gives the leg more room to strike down under the hips.`, fix: ['A-skips', 'High knees', 'Wickets'] });
   if (ph === 'maxv' && Number.isFinite(m.heelFold) && m.heelFold < 100) findings.push({ id: 'heelRecovery', title: 'Heel stays low as the leg comes through', why: `Your knee folded to about ${m.heelFold}° in swing. A tighter fold brings the leg through faster at top speed.`, fix: ['Butt kicks', 'Nordic curls for hamstring strength'] });
-  if (ph === 'maxv' && m.footAhead > 0.35) findings.push({ id: 'footAhead', title: 'Foot lands ahead of the hips at speed', why: 'At top speed the foot touched down well in front of your hips, which tends to brake each step.', fix: ['B-skips', 'Straight-leg bounds', 'Ankling'] });
+  if (ph === 'maxv' && m.footAhead > SPRINT_FOOT_AHEAD) findings.push({ id: 'footAhead', title: 'Foot lands ahead of the hips at speed', why: 'At top speed the foot touched down well in front of your hips, which tends to brake each step.', fix: ['B-skips', 'Straight-leg bounds', 'Ankling'] });
   if (P.contactOk && ph === 'maxv' && m.contactMs > 140) findings.push({ id: 'longContact', title: 'Long ground contacts', why: `About ${m.contactMs} ms on the ground per step at top speed. Quicker, stiffer contacts come with practice and strength.`, fix: ['Pogo hops', 'Ankling', 'Calf strength'] });
   if (!findings.length) findings.push({ ok: true, title: 'Nothing stands out', why: 'Nothing here is outside the ranges coaches usually look for. Keep the drills in your warm-up.', fix: [] });
   return { ok: true, phase: ph, fps: Math.round(fps), precision: P, metrics: m, findings, steps };

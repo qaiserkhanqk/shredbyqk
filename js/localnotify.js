@@ -10,6 +10,7 @@
 // The training-day reminders stay where they are.
 //
 // The pure planners at the bottom take plain data and return [{ key, at, title, body, url }] so they can be unit-tested.
+import { previewOn } from './ownerpreview.js';
 
 export const CHANNELS = Object.freeze({
   checkin: { base: 8200, max: 4 },   // nutrition weekly check-in
@@ -24,7 +25,7 @@ export const CHANNELS = Object.freeze({
 });
 
 const DAY = 864e5;
-const LN = () => globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications;
+const LN = () => !previewOn() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; // none during an owner preview
 export const isNative = () => !!LN();
 
 /** Asks once for permission to show notifications. True when allowed. */

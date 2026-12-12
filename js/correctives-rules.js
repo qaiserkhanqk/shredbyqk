@@ -29,6 +29,12 @@ export const RULES = Object.freeze([
     camera: { lu_torso: 'lunge', ht_arch: 'hipThrust', rdl_arch: 'rdl', pr_lean: 'press', pl_sag: 'plank', pu_sag: 'pushUp' },
     add: [x('deadBug', 2, '8/side'), x('birdDog', 2, '8/side'), x('yKneelingHipFlexor', 2, '30s/side'), x('plank', 2, '30s', 'accessory')],
     perSession: 2, perWeek: 3, retestWeeks: 3, areas: ['back'], rehab: ['Lower back'] },
+  // Butt wink (QK, 2026-12-11): the lower back rounding at the bottom of a squat or in a hinge. Read from the iPhone's
+  // 3D tracking only (js/exercises.js roundedBack needs ARKit's spine joint), so the web camera never fires it.
+  { id: 'backRound', priority: 2, label: 'your lower back rounding at the bottom of a squat or during a hinge', short: 'Lower back rounding',
+    camera: { sq_round: 'squat', rdl_round: 'rdl' },
+    add: [x('hipHingeDowel', 2, '8'), x('kneeToWallMob', 2, '10/side'), x('deadBug', 2, '8/side'), x('gobletSquat', 2, '8, only as deep as your back stays still', 'accessory')],
+    perSession: 2, perWeek: 3, retestWeeks: 3, areas: ['back'], rehab: ['Lower back'] },
   { id: 'asymmetry', priority: 2, label: 'one side doing more of the work', short: 'One side working harder',
     camera: { sq_shift: 'squat', pr_even: 'press', vp_even: 'vPull' }, test: 'your left and right knee check',
     add: [x('xDumbbellSplitSquat', 2, '8/side', 'accessory'), x('singleLegRdl', 2, '8/side', 'accessory'), x('stepDown', 2, '8/side', 'accessory')],

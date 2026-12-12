@@ -103,7 +103,7 @@ Each rule in the app comes from a published principle. This file maps the code t
 | Measure | How it's measured | Typical range | Evidence |
 |---|---|---|---|
 | Gait events | Heel strike is the foot's most-forward point relative to the pelvis; toe-off is its most-backward point. | — | Zeni, Richards & Higginson (2008), *Gait & Posture*: coordinate-based event detection |
-| Cadence | Median step time | Walk 100–125, run 160–190 steps/min | Perry & Burnfield, *Gait Analysis* |
+| Cadence | Median step time | Walk 100–125, run 160–190 steps/min (running: never flagged over 190; under 160 flagged only above about 2.5 m/s when speed is known) | Perry & Burnfield, *Gait Analysis*; AddBiomechanics lab running (QK sign-off 11 Dec 2026) |
 | Stance time | Heel strike to toe-off, as a % of the stride | Walk ~60% | Perry & Burnfield |
 | Knee bend in swing | Peak knee flexion between toe-off and the next heel strike | Walk ~55–70° | Perry & Burnfield |
 | Hip extension | Thigh angle behind vertical in late stance | Walk 8°+ | Reduced hip extension is linked to tight hip flexors and shorter stride |
@@ -205,7 +205,7 @@ A 5–15 minute session: rate tension (0–10) → slow breathing with optional 
   - `tools/import-categories.py` gives each one a coaching mode and a guide in the app's own words. Olympic squat, press and hinge variants use the matching camera checks; the full lifts are labelled as needing a coach, because they're too fast and complex for a phone to judge reliably.
   - Running sessions and HYROX are hand-written. HYROX uses the race order and distances (8 × 1 km run plus SkiErg, sled push, sled pull, burpee broad jump, row, farmer's carry, sandbag lunges and wall balls); weights vary by division, so the app points to hyrox.com.
   - Pilates follows the classical mat order from Joseph Pilates' *Return to Life Through Contrology* (1945), with guides in the app's own words.
-- **Not yet verified:** NSCA text, wording against the manual itself (it couldn't be fetched); the exact ankle dorsiflexion cut-off (no consensus value was found, so the app uses a conservative 28° shin angle and doesn't quote a "typical" number).
+- **Not yet verified:** NSCA text, wording against the manual itself (it couldn't be fetched); the exact ankle dorsiflexion cut-off (no consensus value was found, so the app uses a 17° shin angle, set from AddBiomechanics lab squats and signed off by QK on 11 Dec 2026 (the earlier 28° flagged every healthy lab squatter; docs/norms-addbiomechanics-2026-12-11.md), and doesn't quote a "typical" number).
 
 ### NSCA-based rules (built from the sources above, read directly)
 
@@ -672,7 +672,17 @@ So QK's job is to be a trustworthy coach: count accurately, give the big side-vi
 - Camera B films from the front or back, which gives left/right (X) and height (Y).
 - Each landmark seen by both cameras at the same moment becomes one 3D point, with Y averaged and weighted by each camera's visibility.
 - **Scale:** the athlete's height (nose-to-ankle ≈ 88% of stature, from the tallest 20% of frames). The second camera is scaled so its vertical matches the first, because vertical is the axis both cameras share.
-- **No calibration object.** Assumptions: cameras about 90° apart, level, 3–5 m away (so perspective is small), whole body in view.
+- **Fallback (assumed set-up):** cameras about 90° apart, level, 3–5 m away (so perspective is small), whole body in view.
+
+**Camera calibration (`js/lab3d-calib.js`), 2026-12-11.** The set-up is measured instead of assumed whenever it can be, and the report always says which was used.
+- **Still pose.** The clip starts with about 2 seconds standing still, arms slightly out. It is found automatically: a window of 1.5 s or more in which every joint moves less than 1.2% of body height (pixel standard deviation) while standing at full height.
+- **From the body (weak-perspective model, shared vertical).** Each camera is placed round the athlete by one angle about the vertical, plus pitch and roll. In the still pose the hip and shoulder lines must be square to the direction the feet and face point; over the whole clip the bone lengths must stay the same and match left to right. The angle between the cameras is the one that best meets both (a search from 20° to 160°, then refined). If the best angle is not clearly better than angles 12° either side (cost ratio 1.25), it falls back to the assumed 90°.
+- **Tilt.** Each phone's gravity sensor gives pitch and roll when the two-phone recording is used; otherwise roll comes from the body in the still pose and pitch is taken as level.
+- **Printed board (optional).** An A4 board of 8 × 6 squares of 3 cm (`print/lab-board.pdf`, printed at 100%). When both cameras see it, its 35 inner corners are found (corner response, grid growth, sub-pixel refinement) and each camera's pose comes from the board's homography (Zhang's method, focal length from the rotation constraints). That replaces the body estimate.
+- **What it supports:** cameras 30–90° apart, side + back or side + front.
+- **Synthetic check (tests/lab3d.test.mjs, not real athletes).** A simulated athlete filmed by pinhole cameras with 2 px tracker jitter; mean absolute error of knee, hip, knee alignment, trunk lean, side-bend and pelvis rotation over every frame, assumed 90° → calibrated: 60° apart 6.3° → 0.9°; 75° apart 3.0° → 0.8°; 90° apart 2.3° → 0.8°; 75° with the phones tilted 5° and rolled 2° 3.4° → 0.8°; side + front 70° apart 6.7° → 0.8°; 30° apart 12.6° → 0.9°; 60° with 10 px jitter 6.7° → 2.0°. Board: corners within about 1 px, angle 60.0°, error 1.0°. These are estimates on simulated data; the real-world error has not been measured. Without the still pose, the movement alone did not pin the angle down in the simulation, so the still pose is asked for.
+
+**Two paired phones (`js/lab-twophone.js`, `ios/App/App/TwoPhonePlugin.swift`).** In the iPhone app the main phone shows a QR code and the second phone scans it; they connect directly with Apple's Multipeer Connectivity (encrypted, no internet or server). Before recording, the phones compare clocks by sending short messages back and forth; the exchange with the shortest round trip gives the offset, to within half that round trip. Both start recording at the same instant; the second phone's lag is then known without a clap (the clap and movement sync stay as the backup). The second phone sends its video straight to the main phone and deletes its copy once it has arrived. The video never leaves the two phones.
 
 **Why two cameras.** One camera can't see depth. Combining views roughly halved the error compared with guessing 3D from one camera (Dill 2024, doi:10.3390/s24237772). Three synced cameras reached about 6.4° mean angle error against Vicon, and 4.6° with per-subject correction (Chen 2026, doi:10.3390/s26216773). Markerless and marker-based systems are still not interchangeable (Amdi 2026, doi:10.1080/02640414.2026.2760586). So the lab is coaching and screening grade, and says so on screen.
 

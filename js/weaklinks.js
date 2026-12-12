@@ -160,7 +160,15 @@ export function update(S, lib, ctx = {}, now = Date.now()) {
     const sn = w.snooze[rule.id]; if (sn && now < sn.until) continue;
     const after = Math.max(w.cleared[rule.id] || 0, sn?.at || 0);
     const c = confirmed(obs, rule.id, { now, after }); if (!c) continue;
-    if (blocked(rule, ctx)) continue;
+    const why = blocked(rule, ctx);
+    // A pattern seen where the person has pain (QK 2026-12-12: "the brain assigns them a rehab workout"): no correctives
+    // on a sore area, but one offer to start the matching rehab programme (its safety questions come first). Once per
+    // rule until it is cleared; never for someone whose rehab is already running.
+    if (why === 'pain' && !ctx.rehabArea && (rule.rehab || []).length && !(w.rehabOffered ||= {})[rule.id]) {
+      w.rehabOffered[rule.id] = now;
+      w.notices.push({ id: `rehab_${rule.id}_${now}`, at: now, kind: 'rehab', rule: rule.id, items: [], ex: c.ex || null, area: rule.rehab[0] });
+    }
+    if (why) continue;
     const items = pick(rule, lib, ctx); if (!items.length) continue;
     w.active[rule.id] = { id: rule.id, since: now, by: c.by, n: c.n, ex: c.ex || null, test: c.test || null, items, perWeek: rule.perWeek,
       startIndex: ctx.nextIndex || 0, retestAt: now + rule.retestWeeks * WEEK, coached: !!ctx.coached };
@@ -229,6 +237,7 @@ export function noticeText(n, state, lib) {
   const a = state?.active?.[n.rule], where = n.ex ? `in your ${nameOf(lib, n.ex)} sets` : a?.test || r.test ? `in ${a?.test === 'bodymap' ? 'your body map' : r.test}` : '';
   const names = n.items.map(id => nameOf(lib, id));
   if (n.kind === 'removed') return `Your re-check looked steady: we didn't see ${r.label} ${where}. We've taken ${list(names)} out of your plan.`;
+  if (n.kind === 'rehab') return `We noticed ${r.label} ${where}, and you've told us that area hurts. Rather than add exercises to a sore area, a rehab plan for your ${(n.area || r.rehab[0]).toLowerCase()} can take you step by step. It starts with a few safety questions.`;
   if (n.kind === 'coach') return `Your coach changed the ${r.short.toLowerCase()} exercises in your plan.`;
   const spots = [...new Set((a?.items || []).map(i => i.where))].map(w => (w === 'warmup' ? 'your warm-up' : 'the end of your session'));
   return `We noticed ${r.label} ${where}, so we've added ${list(names)} to ${list(spots) || 'your plan'}, ${a?.perWeek || r.perWeek} days a week.`;
