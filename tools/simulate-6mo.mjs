@@ -144,6 +144,7 @@ async function runWorker({ from, to, js, stories, scenarios, days, mix, total })
     return { i, cohort, sport, role, band, age, stage, sex, mood, goal, heightCm, kg, rehabArea, muslim: chance(0.95), lang: chance(0.5) ? 'roman' : 'en' };
   }
   function person(i) {
+    if (mix === 'adult3y') return personMix(Math.floor(i * 100000 / (total || 10000))); // brief step 4: general adults only, 70% women
     if (mix === 'qk150') return personMix(total && total < 150000 ? Math.floor(i * 150000 / total) : i); // small runs sample every cohort
     seed = (i + 1) * 2654435761 >>> 0; rnd(); rnd();
     const sport = SPORTS[i % 8], band = BANDS[Math.floor(i / 8) % 5], mood = MOODS[Math.floor(i / 40) % 4];
@@ -236,7 +237,7 @@ async function runWorker({ from, to, js, stories, scenarios, days, mix, total })
     let trueKg = u.kg, tdeeErr = 1 + gauss() * 0.07, adaptation = 1, underReport = u.underReport ?? (dietGoal === 'lose' && chance(0.15) ? 300 + rnd() * 250 : 0), overStrict = dietGoal === 'lose' && chance(0.08);
     let quitDay = Math.min(DAYS, Math.round((B.quitW + gauss() * B.quitW * 0.4) * 7 * (0.6 + rnd() * 0.8))), comeback = chance(u.mood === 'motivated' ? 0.2 : 0.35) ? quitDay + 14 + Math.floor(rnd() * 40) : Infinity;
     const injuryDay = chance(u.sport === 'general' ? 0.1 : 0.2) ? 7 + Math.floor(rnd() * (DAYS - 22)) : null, illness = chance(0.3) ? Math.floor(rnd() * (DAYS - 12)) : null, travel = chance(0.3) ? Math.floor(rnd() * (DAYS - 12)) : null;
-    const H = mix === 'qk150' ? healthSetup(u, rnd) : null; // vitamins, minerals, conditions, medicines, family history
+    const H = mix === 'qk150' || mix === 'adult3y' ? healthSetup(u, rnd) : null; // vitamins, minerals, conditions, medicines, family history
     let rehab = u.goal === 'rehab' ? { start: 0, area: u.rehabArea } : null, fastWeeks = 0, maxFast = 0, stallWeeks = 0, maxStall = 0, lastWkKg = u.kg, hungerLog = [], hungerEased = 0, breakSince = START;
     const careByDay = new Map(), chats = [];
     let m1 = null, m6 = null, crisisSent = false;
@@ -587,7 +588,7 @@ if (isMainThread && process.argv.includes('--scenarios')) {
   writeFileSync(resolve(dir, 'index.json'), JSON.stringify({ generated: 'tools/simulate-6mo.mjs --scenarios', synthetic: true, personas }, null, 1));
   console.log(`Wrote ${personas.length} scenarios to ${dir}`);
 } else if (isMainThread) {
-  const mix = arg('--mix', null), days = +arg('--days', 182), N = +arg('--n', mix === 'qk150' ? 150000 : 800000), W = Math.max(1, Math.min(+arg('--workers', cpus().length), N)), js = resolve(arg('--js', resolve(ROOT, 'js')));
+  const mix = arg('--mix', null), days = +arg('--days', 182), N = +arg('--n', mix === 'qk150' ? 150000 : mix === 'adult3y' ? 10000 : 800000), W = Math.max(1, Math.min(+arg('--workers', cpus().length), N)), js = resolve(arg('--js', resolve(ROOT, 'js')));
   const t0 = Date.now(), per = Math.ceil(N / W);
   console.log(`Simulating ${N.toLocaleString('en-GB')} people for ${days} days on ${W} threads (mix: ${mix || 'default'}, modules: ${js})`);
   let done = 0, shown = 0; // progress: one line per 5% (long runs take hours on a hot laptop)
