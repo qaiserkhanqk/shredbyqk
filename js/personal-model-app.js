@@ -8,10 +8,58 @@ import { measured } from './readyone.js';
 
 const DAY = 864e5;
 /** Which digest fields come from which data source (Settings → "What the brain uses" switches). */
-export const FIELDS_OF = Object.freeze({ health: ['sleep', 'hrv'], checkin: ['energy', 'mood', 'stress', 'sore'], training: ['rpe', 'slot', 'done', 'minutes'] });
+export const FIELDS_OF = Object.freeze({ health: ['sleep', 'hrv', 'rmssd'], checkin: ['energy', 'mood', 'stress', 'sore'], training: ['rpe', 'slot', 'done', 'minutes'] });
 
-export const model = S => (S.pmodel ||= PM.newModel(null));
+/** The model, upgraded in place when it was saved by an older version (its stored days are re-read and re-learned). */
+export function model(S) {
+  const M = (S.pmodel ||= PM.newModel(null));
+  if (M.v !== PM.LEARN_VERSION) { for (const [k, r] of Object.entries(M.rows || {})) M.rows[k] = PM.cleanRow(r); M.v = PM.LEARN_VERSION; PM.rebuild(M); }
+  return M;
+}
 const offList = S => Object.entries(S?.dayBrainPrefs?.off || {}).filter(([, v]) => v).map(([k]) => k);
+const GAP = 90 * 60e3, SAME = 20 * 60e3;
+const slotOf = at => (new Date(at).getHours() < 12 ? 'am' : 'pm');
+const planAt = (k, time) => { const m = /^(\d{1,2}):(\d{2})/.exec(time || ''); return m ? new Date(`${k}T${m[1].padStart(2, '0')}:${m[2]}:00`).getTime() : null; };
+
+/**
+ * Every session opportunity of each day, one by one: what was planned beforehand (S.plan days and time), what the
+ * person answered (S.oppLog: missed, rescheduled, cancelled, partial...), what was logged in the app (sets grouped
+ * into sessions) and what a watch or another app saved (counted once when it is the same workout). A planned day with
+ * nothing logged and no answer stays 'unknown': silence is never a miss.
+ */
+export function opportunities(S, from, to) {
+  const out = {}, add = (k, o) => { if (k < from || k > to) return; (out[k] ||= []).push(o); };
+  // Logged sessions: sets more than 90 minutes apart start a new session.
+  const ses = [];
+  for (const x of (S.sessions || []).filter(x => !x.demo && x.at).sort((a, b) => a.at - b.at)) {
+    const c = ses[ses.length - 1];
+    if (c && x.at - c.end <= GAP) c.end = x.at; else ses.push({ start: x.at, end: x.at, src: 'app' });
+  }
+  for (const w of S.outside || []) if (+w.start && +w.end && !ses.some(m => m.src === 'app' && w.start <= m.end + SAME && w.end >= m.start - SAME)) ses.push({ start: +w.start, end: +w.end, src: 'watch' });
+  const done = {};
+  for (const m of ses.sort((a, b) => a.start - b.start)) (done[dayKey(m.start)] ||= []).push(m);
+  // Planned beforehand.
+  const plan = S.plan || {}, days = Array.isArray(plan.days) ? plan.days : [];
+  const answers = {};
+  for (const e of S.oppLog || []) if (e?.day && e.id) answers[`${e.day}|${e.id}`] = e; // later entries win
+  const start = Date.parse(`${from}T12:00:00`), end = Date.parse(`${to}T12:00:00`);
+  for (let t = start; t <= end; t += DAY) {
+    const k = dayKey(t), list = [...(done[k] || [])];
+    if (days.includes(new Date(t).getDay())) {
+      const at = planAt(k, plan.time), id = 'plan', slot = at ? slotOf(at) : list[0] ? slotOf(list[0].start) : 'am';
+      const ans = answers[`${k}|${id}`], hit = list.findIndex(m => m.src === 'app' || m.src === 'watch');
+      let status = ans?.status || 'unknown';
+      if (hit >= 0 && !['partial'].includes(status)) { status = 'completed'; list.splice(hit, 1); }
+      else if (S.dayBrain?.days?.[k]?.ill && status === 'unknown') status = 'blocked';
+      add(k, { id, slot, status, ...(at ? { plannedAt: at } : {}), src: 'plan' });
+    }
+    for (const m of list) add(k, { id: `${m.src}-${m.start}`, slot: slotOf(m.start), status: 'completed', src: m.src });
+  }
+  // Answers about opportunities that were not on the plan (an offered extra session, a moved one).
+  for (const e of Object.values(answers)) if (e.id !== 'plan' && OPP_OK.includes(e.status) && (e.slot === 'am' || e.slot === 'pm') && !(out[e.day] || []).some(o => o.id === e.id)) add(e.day, { id: e.id, slot: e.slot, status: e.status, src: 'you' });
+  return out;
+}
+const OPP_OK = PM.OPP_STATUS;
 
 /** One row per day from the stored logs, between `from` and `to` (day keys), respecting switched-off sources. */
 export function rowsFrom(S, from, to) {
@@ -24,13 +72,10 @@ export function rowsFrom(S, from, to) {
     const shift = k => dayKey(Date.parse(`${k}T12:00:00`) + DAY); // a night belongs to the morning after
     for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const r = row(shift(k)); if (r && n?.asleepMin > 0) r.sleep = n.asleepMin / 60; }
     for (const [k, v] of Object.entries(S.health?.data?.nightly?.hrv_sdnn || {})) { const r = row(shift(k)); if (r && Number.isFinite(v?.value)) r.hrv = v.value; }
+    for (const [k, v] of Object.entries(S.health?.data?.nightly?.hrv_rmssd || {})) { const r = row(shift(k)); if (r && Number.isFinite(v?.value)) r.rmssd = v.value; }
   }
   if (!off.has('training')) {
-    for (const x of S.sessions || []) {
-      if (x.demo || !x.at) continue; const r = row(dayKey(x.at)); if (!r) continue;
-      if (r.first == null || x.at < r.first) { r.first = x.at; r.slot = new Date(x.at).getHours() < 12 ? 'am' : 'pm'; }
-      r.done = 1; // a logged session; a day with nothing logged stays unknown, never a miss
-    }
+    for (const [k, opps] of Object.entries(opportunities(S, from, to))) { const r = row(k); if (r) r.opps = opps; }
     for (const l of S.loads || []) { const r = row(dayKey(l.at)); if (!r) continue; if (l.rpe > 0) r.rpe = +l.rpe; if (l.minutes > 0) r.minutes = +l.minutes; }
   }
   return T;
@@ -47,7 +92,10 @@ export function update(S, d = null, now = Date.now()) {
   const off = offList(S).flatMap(k => FIELDS_OF[k] || []), was = M.off || [];
   if (off.some(f => !was.includes(f))) PM.purge(M, off);
   M.off = off;
-  const from = M.last || dayKey(now - 120 * DAY), T = rowsFrom(S, from, today);
+  // Re-read the last 14 days every time (late logs, edits, a watch that synced late, deletions), older days once.
+  const back = dayKey(now - 14 * DAY), from = M.last && M.last < back ? M.last : M.last ? back : dayKey(now - 120 * DAY);
+  const T = rowsFrom(S, from, today);
+  for (const k of Object.keys(M.rows)) if (k >= from && k <= today && !T[k]) PM.unobserve(M, k); // logs deleted
   for (const k of Object.keys(T).sort()) PM.observe(M, k, T[k]);
   if (d?.day === today) PM.noteDecision(M, d);
   return M;
