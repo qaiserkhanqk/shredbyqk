@@ -143,6 +143,7 @@ import * as scenes from './sportscenes.js';
 import * as sigMod from './signature.js';
 import * as liftFix from './liftfix.js';
 import * as dayBrainUI from './brain-today-ui.js';
+import * as PMA from './personal-model-app.js'; // "Not training today?" answers → S.oppLog (learning only)
 import { setProviders as setBrainProviders, bloodsForBrain, cycleForBrain } from './brain-signals.js';
 import { getBloodsSignals as bloodsSignalsOf } from './bloodsplan.js';
 import { reportReminders } from './brain-report.js'; // the daily brain: one decision a day from every signal (js/brain-today.js)
@@ -2617,6 +2618,7 @@ function renderPlan(rows) {
     $('#planCut').hidden = !cut.length && !ft.paired && !ft.notes?.length;
     $('#planCut').textContent = pairTxt + (cut.length ? 'Trimmed: ' + cut.map(c => c.to ? `${LIB[c.id]?.name} ${c.from}→${c.to} sets` : `skipped ${LIB[c.id]?.name}`).join(', ') + '. Main lifts stay.' : ft.paired ? 'Same sets, less waiting.' : '') + (ft.notes?.length ? ' ' + ft.notes.join(' ') : '');
   }
+  renderPlanAnswer(!!raw);
   const firstWeek = r => r.change === 'new' && quickMode();
   $('#planRows').innerHTML = lifts.map((r, i) => `<button type="button" class="plan-row ${r.change} ${i >= 4 && !planAll ? 'more' : ''}" data-train="${r.id}"><b>${lab[r.id] ? `<span class="ss">${lab[r.id]}</span> ` : ''}${esc(r.name)}</b><span class="tgt">${esc(firstWeek(r) ? r.line.replace('pick weight', 'the app finds it') : r.line)}</span>${r.change === 'new' || r.change === 'none' ? '' : `<span class="why">${esc(r.why)}</span>`}<span class="chg">${esc(r.tag || '')}</span>${platesFor(r)}</button>`).join('')
     + (lifts.length > 4 && !planAll ? `<button type="button" class="linkbtn" id="planAllBtn">Show all ${lifts.length} exercises</button>` : '');
@@ -2633,6 +2635,22 @@ $('#planTime').onclick = e => {
   const m = +b.dataset.cap, today = new Date().toDateString();
   S.timeCap = capToday() === m ? null : { day: today, mins: m }; persist(); renderToday();
   if (S.timeCap) say(`Got it. ${m} minutes. I've trimmed today's workout and kept your main lifts.`, { priority: 'high' });
+};
+// "Not training today?" on a planned day: the person's own answer, kept for the learning model (js/personal-model-app.js).
+// It changes nothing in the plan: the same session is still next, and training later today still counts as done.
+const PLAN_ANS_NOTE = { rescheduled: 'Noted: you\'ll do it another day. This session stays next.', missed: 'Noted: skipping today. This session stays next.' };
+function renderPlanAnswer(hasWorkout) {
+  const el = $('#planAns'), planned = (S.plan?.days || []).includes(new Date().getDay()) && !programDay()?.doneToday;
+  el.hidden = !hasWorkout || !planned; if (el.hidden) return;
+  const a = PMA.planAnswer(S);
+  el.innerHTML = a ? `<span>${PLAN_ANS_NOTE[a]}</span><span class="tc-btns"><button type="button" data-planans="undo">Undo</button></span>`
+    : '<span>Not training today?</span><span class="tc-btns"><button type="button" data-planans="rescheduled">Another day</button><button type="button" data-planans="missed">Skipping today</button></span>';
+}
+$('#planAns').onclick = e => {
+  const b = e.target.closest('[data-planans]'); if (!b) return;
+  const v = b.dataset.planans; PMA.answerPlan(S, v === 'undo' ? null : v);
+  try { PMA.update(S, dayBrainUI.decision()); } catch {}
+  persist(); renderPlanAnswer(true);
 };
 $('#planListen').onclick = () => { const t = planSpeech(); if (t) say(t, { id: 'plan_' + Date.now(), priority: 'now' }); };
 

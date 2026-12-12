@@ -2,6 +2,8 @@
 // B a simple fixed rule (all history, equal weight, no forgetting) and C the new personal model (js/personal-model.js).
 // Input: a folder of PKxxxx.json.gz day files from QK-Year-Study (invented people; never committed to this repo).
 //   node tools/yearstudy/engine-eval.mjs <work-dir> [out.json]
+// ANSWER=0.6 (env): only that share of missed days is told to the model (the person tapped "Skipping today"); the rest
+// stay silent (no label), as on the phone. Predictions are still scored against what really happened. Default 1.
 // Every prediction is made before that day's outcome is read. IDs alternate in blocks of four (each block holds all four sleep groups): blocks 1, 3, 5... = development, 2, 4, 6... = evaluation.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +16,8 @@ if (!dir) { console.error('usage: engine-eval.mjs <work-dir> [out.json]'); proce
 const COL = { sleep: 1, energy: 2, slot: 11, walk: 12, sleepLink: 16 };
 const START = Date.UTC(2025, 11, 13), key = t => new Date(START + t * 864e5).toISOString().slice(0, 10);
 const CHECK = [1, 7, 14, 30, 60, 90, 180, 270, 365], SWITCH = 182; // zero-based day 182 = day 183
+const ANSWER = Math.min(1, Math.max(0, +(process.env.ANSWER ?? 1)));
+const told = (id, t) => { let h = (id * 2654435761 + t * 40503) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return (h % 10000) / 10000 < ANSWER; }; // same days for every run
 const files = fs.readdirSync(dir).filter(f => /^PK\d{4}\.json\.gz$/.test(f)).sort();
 
 // B: one fixed rule over all history, equal weight, same thresholds as the study's simple memory (src/memory.mjs).
@@ -35,7 +39,7 @@ for (const f of files) {
       r.brier.n++; r.brier.C += (pc - walk) ** 2; r.brier.frozen += (pr(fz[slot]) - walk) ** 2; r.brier.full += (pr(full[slot]) - walk) ** 2;
       const b = r.bins[Math.min(4, Math.floor(pc * 5))]; b[0]++; b[1] += pc; b[2] += walk;
     }
-    PM.observe(M, day, { sleep: d[COL.sleep], energy: d[COL.energy], slot, done: walk });
+    PM.observe(M, day, { sleep: d[COL.sleep], energy: d[COL.energy], slot, done: walk === 0 && !told(id, t) ? undefined : walk });
     if (walk === 0 || walk === 1) { full[slot][0] += walk; full[slot][1]++; if (t < 30) { fz[slot][0] += walk; fz[slot][1]++; } }
     if (d[COL.sleep] != null && d[COL.energy] != null) { const i = d[COL.sleep] < 6 ? 0 : 2; c[i] += +(d[COL.energy] === 1); c[i + 1]++; }
     r.A.push(d[COL.sleepLink] ? 1 : 0); r.B.push(t >= 41 && fixedLink(c) ? 1 : 0); r.C.push(M.links['sleep-energy']?.status === 'active' ? 1 : 0);

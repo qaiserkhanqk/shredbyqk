@@ -100,3 +100,20 @@ export function update(S, d = null, now = Date.now()) {
   if (d?.day === today) PM.noteDecision(M, d);
   return M;
 }
+
+/* ---------- The person's own answer about today's planned session (S.oppLog, on this phone only) ---------- */
+// 'rescheduled' = "Doing it another day": not an outcome, so it never counts as a miss.
+// 'missed'      = "Skipping today": the person said it will not happen, so it is a real miss.
+// A session logged later the same day still wins (opportunities() marks it completed). null takes the answer back.
+export const PLAN_ANSWERS = Object.freeze(['rescheduled', 'missed']);
+const KEEP_ANSWERS = 200;
+export function answerPlan(S, status, now = Date.now()) {
+  if (status !== null && !PLAN_ANSWERS.includes(status)) return undefined;
+  const day = dayKey(now), log = (S.oppLog ||= []);
+  for (let i = log.length - 1; i >= 0; i--) if (log[i]?.day === day && log[i].id === 'plan') log.splice(i, 1);
+  if (status) log.push({ day, id: 'plan', status, at: now });
+  if (log.length > KEEP_ANSWERS) log.splice(0, log.length - KEEP_ANSWERS);
+  return status;
+}
+/** Today's answer, or null. */
+export const planAnswer = (S, now = Date.now()) => (S.oppLog || []).filter(e => e?.day === dayKey(now) && e.id === 'plan').pop()?.status || null;
