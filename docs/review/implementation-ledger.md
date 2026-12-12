@@ -59,3 +59,9 @@ Columns: current behaviour · client problem · benchmark · risk · test · cha
 ## 12 December, night run
 
 Levels per intelligence and per area, decisions for QK, rollback and the resume note: `docs/review/intelligence-handover-2026-12-12.md`.
+
+## 12 December, second round (five-star review)
+
+Row-by-row status from the review's replay (already works / reproduced failure / fixed / gated), the two lab profiles,
+the three-way simulation and the decisions for QK: `docs/review/intelligence-handover-2026-12-12.md`, section
+"Second round". Permanent replay: `tests/brief-replay-1212.test.mjs`.
