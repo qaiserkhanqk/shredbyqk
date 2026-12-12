@@ -67,6 +67,7 @@ Commercial use matters because Shred is a paid app.
 | C3D Force Analyzer, https://simtk.org/projects/biotoolbox | Force-plate tool; Shred has no force plates. New (March 2026) and little used. If C3D files ever need reading, use ezc3d. |
 | Neuromuscular Models Library, https://simtk.org/projects/nmblmodels | Old index page (2016) pointing to OpenSim's model list. |
 | OpenSim 3D World Objects (SimGym), https://simtk.org/projects/simgym | Decorative 3D props from 2010. Shred's 3D views are drawn in the app. |
+| SCONE, https://simtk.org/projects/scone | Desktop research software that simulates movement from muscle models (walking speed, energy use; Python API for reinforcement learning). Takes hours per simulation on a computer and needs a modelling expert. It doesn't analyse phone video, so it has no place in the app. Check the licence before any use; its fast Hyfydy engine is a separate paid product. |
 | The Fatigable Runner, https://simtk.org/projects/fatigablerunner | Small student project with preliminary data. |
 | ACL ligament-strain, finite-element and knee-contact models | Ligament and cartilage simulations need MRI and lab data. Outside a phone app. |
 
