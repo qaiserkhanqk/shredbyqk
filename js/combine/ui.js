@@ -62,9 +62,12 @@ export function initCombine(host) {
 // silently rewrote their sessions). The first read keeps whatever focus the programme already had.
 const focusNow = c => programFocus(c, topFixes(labFor(c)));
 const focusSig = f => JSON.stringify(f ? [f.limiter?.name || '', (f.fixes || []).map(x => x.title)] : null);
+let focusBusy = false;
 export function currentFocus() {
   const c = H?.S.combine; if (!c?.ready) return null;
-  if (!('focusApplied' in c)) { c.focusApplied = focusNow(c); H.persist(); }
+  // Working out the first focus asks "is this an athlete?", which reads the active programme, which asks for the
+  // focus again: an endless loop (found by tests/optimise-ui.cjs, 2026-12-12). The inner ask gets "none yet".
+  if (!('focusApplied' in c)) { if (focusBusy) return null; focusBusy = true; try { c.focusApplied = focusNow(c); } finally { focusBusy = false; } H.persist(); }
   return c.focusApplied;
 }
 /** A changed focus waiting for the athlete's answer, or null. */
