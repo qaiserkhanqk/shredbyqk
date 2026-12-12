@@ -557,7 +557,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Brain: score, Speed Flash (shortened), Memory Grid, Quran practice and spaced review, a lesson.
   await p.goto('https://shred.local/'); await p.waitForTimeout(600);
   await go('today'); await tap('#today [data-go=brain]'); await p.waitForTimeout(500);
-  check('brain: score waits for a first drill, next step is Speed Flash 1 of 10', /Not started/.test(await p.textContent('.brain-score')) && /session 1 of 10/.test(await p.textContent('.next-brain')));
+  check('brain: score waits for a first drill, a new user\'s first step is the 45-second game', /Not started/.test(await p.textContent('.brain-score')) && /Colour Clash · 45 seconds/.test(await p.textContent('.next-brain')));
   check('brain: seven games (three reflex) and ten lessons', (await p.$$('.game-card')).length === 7 && (await p.$$('#reflexGames .game-card')).length === 3 && (await p.$$('.lesson-row')).length === 10);
   await p.evaluate(() => { window.__shredSpeedTrials = 3; });
   await tap('[data-brain=speed]'); await p.click('#sfGo');
@@ -1164,7 +1164,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('weekly report: wins, training with kg lifted, health, sleep & mind, one focus', /Wins/.test(rt) && /kg lifted|tonnes lifted/.test(rt) && /Your health/.test(rt) && /Sleep & mind/.test(rt) && /Next week, one thing/.test(rt), rt.slice(0, 300));
   // Longevity (2026-12-10): "Know your biology" tiles and "Your picture"; the blood log is its own screen behind the Blood results tile.
   await go('longevity'); await p.waitForTimeout(200);
-  check('longevity: the overview shows the biology tiles and no "Your checks" card', (await p.$$('#lgBio .bio-tile')).length >= 6 && !(await p.$('#lgTests')) && !(await p.$('[data-lgopen]')));
+  check('longevity: the overview shows the next step, the biology tiles (no Genes placeholder) and no "Your checks" card', (await p.$$('#lgBio .bio-tile')).length >= 5 && !!(await p.$('#lgNext')) && !(await p.$('#lgBio [data-bio=genes]')) && !(await p.$('#lgTests')) && !(await p.$('[data-lgopen]')));
   await go('bloods'); await p.waitForTimeout(250);
   check('bloods: the tile opens the Bloods screen with a Back button to Longevity', await p.isVisible('#bloods') && await p.isVisible('#lgBloods') && (await p.getAttribute('#bloods > .back', 'data-back')) === 'longevity');
   // The typed entry sits in a fold ("Type a result instead"); open it as a user would, and again after each save redraws it.
