@@ -31,9 +31,11 @@ function checkinFor(S, now) {
   const f = S.food || {}, h = f.adapt?.history || [], note = coachNote(currentNote(f.adapt, now));
   return h.length || note ? { last: h.length ? privateCycle(h[h.length - 1]) : null, kcalAdjust: +(S.profile?.kcalAdjust || 0), stepGoal: f.adapt?.stepGoal || null, note } : null;
 }
+// The client's own words (custom tags) and "Stressful day" stay on the phone (privacy check 12 Dec).
+export const coachTag = id => !String(id || '').startsWith('c:') && id !== 'stress';
 // Day-tag patterns (js/daytags.js): the same plain lines the client sees, for the coach and Muhammad.
 function patternsFor(S, now) {
-  try { const t = targets(S.profile || {}); return patternsFromState(S, { targetFor: () => t?.kcal, now }).insights.slice(0, 4).map(i => ({ tag: i.tag, label: i.label, outcome: i.outcome, line: i.line })); } catch { return []; }
+  try { const t = targets(S.profile || {}); return patternsFromState(S, { targetFor: () => t?.kcal, now }).insights.filter(i => coachTag(i.tag)).slice(0, 4).map(i => ({ tag: i.tag, label: i.label, outcome: i.outcome, line: i.line })); } catch { return []; }
 }
 
 /**
