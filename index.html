@@ -41,6 +41,11 @@
     </div>
     <!-- Daily name of Allah (js/dailyname.js, renderFaithCard in js/app.js): first card on Home, never folded (QK, 2026-12-11). -->
     <div class="card faith-card" id="faithCard" hidden></div>
+     <!-- Today card (QK, 2026-12-12): one sentence and one button that say what to do now (js/todaycard.js). On a
+          training or rest day the button is Home's Start button (#hwStart), moved up here from the training line. -->
+     <div class="card stack today-card" id="todayCard" hidden><span class="eyebrow" id="tcEyebrow"></span><b id="tcLine"></b>
+       <button type="button" class="cta hw-start" id="hwStart" hidden>Start today's workout</button>
+       <button type="button" class="cta hw-start" id="tcBtn" hidden></button></div>
     <!-- Muhammad's first-day tour (guideCard in js/app.js), first under the greeting until it's finished (UX sweep #26). -->
     <div id="guideSlot"></div>
      <div class="card stack later-q" id="laterQ" hidden></div>
@@ -68,7 +73,6 @@
          about today's training. The full workout card lives in Training. -->
     <button type="button" class="card b-card home-workout" id="homeWorkout" data-tabgo="train"><span><span class="eyebrow" id="hwEyebrow">Today</span><b id="hwTitle"></b><span class="muted small" id="hwSub"></span></span><span class="b-chev">›</span></button>
     <!-- A-to-Z #1 (2026-12-06): one tap from Home to the first set on a training day, under the training line. -->
-    <button type="button" class="cta hw-start" id="hwStart" hidden>Start today's workout</button>
     <!-- One line about food (UX sweep #25): calories left today, a tap opens Nutrition. -->
     <button type="button" class="card b-card home-workout" id="homeFood" data-tabgo="food"><span><span class="eyebrow">Nutrition</span><b id="hfTitle"></b><span class="muted small" id="hfSub"></span></span><span class="chev" aria-hidden="true">›</span></button>
     <!-- Weigh-in on a check-in day (ease-of-use pass, 2026-12-09): typed here, one tap from Home, instead of four taps into

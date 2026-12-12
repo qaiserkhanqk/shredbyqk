@@ -181,6 +181,7 @@ const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCy
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
+import * as todayCard from './todaycard.js';
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
@@ -903,6 +904,7 @@ function renderToday() {
   try { bpUI.update(); } catch (e) { console.warn('bloods plan', e); }
   try { dayBrainUI.update(); } catch (e) { console.warn('day brain', e); }
   try { renderHomeFood(); } catch (e) { console.warn('home food', e); }
+  try { renderTodayCard(); } catch (e) { console.warn('today card', e); } // after the food line and weigh-in are drawn
   try { renderWalkCard(); } catch (e) { console.warn('walk card', e); }
   try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}
   try { renderMoodHome(); } catch (e) { console.warn('mood home', e); }
@@ -5334,6 +5336,24 @@ $('#readyHrv') && ($('#readyHrv').onclick = () => morningHrv().then(() => render
 $('#readyChange').onclick = () => { $('#readyCard').classList.remove('answered'); $('#readyChange').hidden = true; };
 
 /* ---------- The one next step on Today ---------- */
+// Home's Today card: one sentence, one button (js/todaycard.js). The Start button keeps its own handler from
+// renderNext; every other action gets #tcBtn, so exactly one filled button shows.
+let lastStep = null;
+function renderTodayCard() {
+  const box = $('#todayCard'); if (!box || !lastStep) return;
+  const f = (() => { try { return foodLeftToday(); } catch { return null; } })();
+  const c = todayCard.pick({ step: lastStep, hour: new Date().getHours(), feelAnswered: !!todayCheck(), weighDue: !!$('#homeWeigh #hwKg'), mealsToday: f?.count || 0,
+    name: lastStep.kind === 'workout' ? todayName() : '', minutes: lastStep.kind === 'workout' ? (it => (it ? warm.dayMinutes(it, warmCount(it)) : 0))(dayItems()) : 0 });
+  box.hidden = false; $('#tcEyebrow').textContent = c.eyebrow; $('#tcLine').textContent = c.line;
+  // The Start button (Start, Continue, or Calm now on a rest day) shows only when the card says so and renderNext
+  // armed it (data-on); this runs more than once a render, so it never reads the button's own hidden state.
+  const hs = $('#hwStart'), tb = $('#tcBtn'), own = c.act === 'start' && hs.dataset.on === '1';
+  hs.hidden = !own; tb.hidden = own; if (own) return;
+  if (c.act === 'start') { tb.textContent = 'Open Training'; tb.onclick = () => tab('train'); return; }
+  tb.textContent = c.cta;
+  const see = sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); };
+  tb.onclick = { rehab: () => tab('rehab'), feel: () => see('#readyCard'), weigh: () => see('#homeWeigh'), food: () => tab('food'), calm: () => { tab('calm'); startCalmNow(); }, week: () => tab('progress') }[c.act];
+}
 function renderNext(level) {
   const today = dayKey(Date.now()), now = new Date();
   const p = S.rehab?.active, c = p && COND[p.cond];
@@ -5383,9 +5403,11 @@ function renderNext(level) {
     // Rest or recovery day (clean pass 2026-12-11): Home still has one filled action, the existing "Calm now".
     const rest = step.kind === 'restTrain';
     hs.hidden = !['workout', 'continue'].includes(step.kind) && !rest;
+    hs.dataset.on = hs.hidden ? '0' : '1'; // the Today card decides whether it actually shows (renderTodayCard)
     hs.textContent = rest ? (step.secondary || 'Calm now') : step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
     hs.onclick = rest ? () => { tab('calm'); startCalmNow(); } : () => { tab('train'); go[step.kind](); };
   }
+  lastStep = step; try { renderTodayCard(); } catch (e) { console.warn('today card', e); }
   $('#nextAlt').onclick = step.kind === 'continue' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
 }
 // Home's one line about food (UX sweep #25): the same "left" number as Nutrition's calories card.

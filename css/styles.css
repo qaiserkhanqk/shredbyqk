@@ -1012,7 +1012,8 @@ details.adj[hidden] { display: none; }
 
 /* Leaderboard */
 .b-card { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; cursor: pointer; border: 1px solid var(--line); }
-.hw-start { margin-top: -4px; } /* Home Start button sits right under the training line */
+.hw-start { margin-top: 2px; } /* Home's one filled button, inside the Today card */
+.today-card b { font-size: 1.05rem; line-height: 1.3; }
 .home-workout > span:first-child > * { display: block; } .home-workout b { margin: 2px 0; } /* Home: one line about today's training, tap for Training */
 .b-chev { font-size: 1.6rem; color: var(--muted); }
 .b-row { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-top: 1px solid var(--line); }

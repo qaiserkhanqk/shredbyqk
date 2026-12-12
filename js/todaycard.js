@@ -1,0 +1,33 @@
+// Home's "Today" card (QK, 2026-12-12; docs/research/ux-benchmark-2026-12-12-nutrition-home.md 3d #1, #4, #8): one
+// sentence and one button that answer "what do I do now?". Pure logic; js/app.js draws it.
+//   • A session to start, continue or rest from always wins, whatever the time: the button is Home's Start button.
+//   • Rehab comes before gym training, as everywhere else in the app.
+//   • Otherwise the card follows the clock: how you feel in the morning, the weigh-in on a check-in day, food through
+//     the day, winding down at night. Nothing here counts down or scolds; a quiet day reads as a plan.
+// ctx = { step: {kind, eyebrow, title, sub}, hour, feelAnswered, weighDue, mealsToday, minutes, name }
+// Returns { eyebrow, line, cta, act } where act is one of:
+//   'start' (Home's Start button does it) | 'rehab' | 'feel' | 'weigh' | 'food' | 'calm' | 'week'
+export function pick(ctx = {}) {
+  const s = ctx.step || {}, kind = String(s.kind || ''), hour = ctx.hour ?? 12;
+  if (kind === 'continue') return { eyebrow: 'Today', line: 'You have a workout in progress.', cta: 'Continue workout', act: 'start' };
+  if (kind.startsWith('rehab')) return { eyebrow: 'Today', line: `${s.title || 'Your rehab plan'}. Rehab comes first.`, cta: 'Open rehab', act: 'rehab' };
+  if (kind === 'workout') {
+    const optional = /^optional/i.test(s.eyebrow || '');
+    // An optional session (not one of their training days) gives way to the timed asks: the morning question, a
+    // check-in day's weigh-in, winding down at night. Training keeps its own line on Home either way.
+    if (optional) {
+      if (hour < 12 && hour >= 4 && !ctx.feelAnswered) return { eyebrow: 'This morning', line: 'How do you feel today? One tap shapes today\'s plan.', cta: 'Answer', act: 'feel' };
+      if (hour >= 21 || hour < 4) return { eyebrow: 'Tonight', line: 'Time to wind down. Three minutes of slow breathing helps.', cta: 'Calm now', act: 'calm' };
+      if (ctx.weighDue) return { eyebrow: 'Check-in day', line: 'A quick weigh-in keeps your food plan on track.', cta: 'Weigh in', act: 'weigh' };
+    }
+    return { eyebrow: s.eyebrow || 'Today', line: `${ctx.name || s.title || 'Your session'}${ctx.minutes ? `, about ${ctx.minutes} min` : ''}.`, cta: optional ? 'Start optional workout' : 'Start today\'s workout', act: 'start' };
+  }
+  if (kind === 'restTrain' || kind === 'rest') return { eyebrow: 'Rest day', line: 'Rest is part of the plan. A short walk or calm session is plenty.', cta: 'Calm now', act: 'start' };
+  // No session to start: follow the clock.
+  if (hour < 12 && hour >= 4 && !ctx.feelAnswered) return { eyebrow: 'This morning', line: 'How do you feel today? One tap shapes today\'s plan.', cta: 'Answer', act: 'feel' };
+  if (hour >= 21 || hour < 4) return { eyebrow: 'Tonight', line: 'Time to wind down. Three minutes of slow breathing helps.', cta: 'Calm now', act: 'calm' };
+  if (ctx.weighDue) return { eyebrow: 'Check-in day', line: 'A quick weigh-in keeps your food plan on track.', cta: 'Weigh in', act: 'weigh' };
+  if (!ctx.mealsToday) return { eyebrow: 'Today', line: 'Nothing logged yet today. Add what you\'ve eaten.', cta: 'Log a meal', act: 'food' };
+  if (kind === 'reviewDay' || kind === 'done') return { eyebrow: 'Done today', line: 'Today\'s session is done. Nice work.', cta: 'See my week', act: 'week' };
+  return { eyebrow: 'Today', line: 'You\'re up to date. Log your next meal when you eat.', cta: 'Log a meal', act: 'food' };
+}
