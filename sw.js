@@ -1,7 +1,7 @@
 // Offline support: the app shell and the default model are cached at install, so the app opens with no
 // signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
 // its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v225';
+const CACHE = 'shred-qk-v227';
 const SHELL = [
   './',
   'index.html',
@@ -119,6 +119,7 @@ const SHELL = [
   'js/eatout.js',
   'js/exercises.js',
   'js/squatdepth.js',
+  'js/exvideos.js',
   'js/rehab-model.js',
   'js/rehab-model-weights.js',
   'js/fatsecret.js',
@@ -434,6 +435,7 @@ self.addEventListener('fetch', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;
+  if (/\/media\//.test(e.request.url)) return; // demo videos: left to the browser (they load in parts, which the cache can't store)
   const heavy = /\/(models|audio|vendor|data\/quran)\//.test(e.request.url); // the Quran text never changes: cache-first
   const save = res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } return res; };
   e.respondWith(heavy
