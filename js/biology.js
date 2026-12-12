@@ -1,4 +1,4 @@
-import { visibleTests } from './fitnessage.js';
+import { visibleTests, liveFitAge } from './fitnessage.js';
 // "Know your biology" (Longevity overview, QK 2026-12-10): one compact tile per thing the app already measures, with
 // the latest value or status, a direction arrow against the reading before, the date it was last checked, and where
 // to open it. Pure (tests/biology.test.mjs). Wording rules: these are patterns in the person's own readings. No health
@@ -20,8 +20,10 @@ const dayAt = k => new Date(k + 'T12:00').getTime();
 function fitage(S) {
   if (S.prefs?.hideFitnessAge) return null;
   const xs = visibleTests(S), a = xs[xs.length - 1], b = xs[xs.length - 2];
+  // Same last confirmed value and date as the detail screen; silence never changes it, it only says an update is due.
+  const due = a ? !!liveFitAge(xs, S.sessions || [])?.needsUpdate : false;
   return { id: 'fitage', title: 'Fitness age', go: 'fitage', at: a?.at ?? null,
-    value: a ? `${a.fitnessAge}` : null, unit: a ? 'years' : '', sub: a && a.age ? `Your age ${a.age}` : null, dir: a && b ? dir(b.fitnessAge, a.fitnessAge) : null };
+    value: a ? `${a.fitnessAge}` : null, unit: a ? 'years' : '', sub: a && a.age ? `Your age ${a.age}${due ? ' · update due' : ''}` : due ? 'Update due' : null, dir: a && b ? dir(b.fitnessAge, a.fitnessAge) : null };
 }
 function heart(S) {
   const v = lastOf(S.vitals || []), hr = v.filter(x => (x.kind === 'hr' || x.kind === 'hrv') && x.bpm > 30 && x.bpm < 130), hrv = v.filter(x => x.kind === 'hrv' && x.rmssd > 0);

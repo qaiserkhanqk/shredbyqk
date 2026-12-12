@@ -63,6 +63,9 @@ const p = { age: 40, sex: 'male', waistCm: 90, rhr: 65, active: true }, test = {
 const saved = tiles({ fitage: [test] }).find(t => t.id === 'fitage')?.value;
 for (const n of [13, 14, 30, 60, 90]) { const live = F.liveFitAge([test], [{ at: now }], now + n * D); ok(`fitness age day ${n}: tile and detail agree, unchanged`, String(live?.fitnessAge) === String(saved), { saved, live: live?.fitnessAge }); }
 
+{ const oldTest = { ...test, at: now - 200 * D }, t = tiles({ fitage: [oldTest], sessions: [] }).find(x => x.id === 'fitage');
+  ok('fitness age tile: same value, with its date, and "update due" when old (never a new number)', t.value === String(test.fitnessAge) && t.at === oldTest.at && /update due/.test(t.sub), t); }
+
 // E. Family history: one mother with two conditions is not two people.
 const z = { profile: { ...profile } };
 R.save(z, 'reported', [{ who: 'mother', k: 'bp' }, { who: 'mother', k: 'diabetes' }], { kept: true, now });
