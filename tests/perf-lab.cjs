@@ -28,15 +28,15 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
   check('gym client: the sport section is hidden on Training', !(await vis('#athleteTools')));
   await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); // under "Other programmes" (QK 2026-12-11)
-  check('…but the Performance lab line is under "Other programmes" on Training', await vis('#perfLabBtn') && /Play a sport\?/.test(await text('#perfLine')));
-  await tap('#perfLabBtn');
+  check('…and no Performance lab line either: it is for athletes only (QK 2026-12-12)', !(await vis('#perfLabBtn')));
+  await p.evaluate(() => document.querySelector('#perfLabBtn').click()); // the sheet itself, still reachable from code
   check('the line opens the Performance lab: sport programme, Combine and 3D Lab', await vis('#rsheet [data-perf=sport]') && await vis('#rsheet [data-perf=combine]') && await vis('#rsheet [data-perf=lab]'));
   check('…every sport the app lists is named', /Cricket/.test(await text('#rsheet [data-perf=sport]')) && /Football/.test(await text('#rsheet [data-perf=sport]')) && /HYROX/.test(await text('#rsheet [data-perf=sport]')));
   await tap('#rsheet [data-perf=sport]');
   check('"Train for your sport" opens the sport picker', await vis('#rsheet .sport-grid [data-sport=football]'));
-  await tap('#rsheetBack'); await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); await tap('#perfLabBtn'); await tap('#rsheet [data-perf=combine]');
+  await tap('#rsheetBack'); await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); await p.evaluate(() => document.querySelector('#perfLabBtn').click()); await p.waitForTimeout(250); await tap('#rsheet [data-perf=combine]');
   check('"Athlete Combine" opens the Combine', await p.evaluate(() => document.querySelector('#combine')?.classList.contains('on')) && await p.evaluate(() => document.querySelector('#rsheet').hidden));
-  await train(); await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); await tap('#perfLabBtn'); await tap('#rsheet [data-perf=pin]');
+  await train(); await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; }); await p.evaluate(() => document.querySelector('#perfLabBtn').click()); await p.waitForTimeout(250); await tap('#rsheet [data-perf=pin]');
   check('"Show these on Training" adds "Train for a sport" to Also working on', ((await S()).profile.also || []).includes('sport') && /Shown on Training/.test(await text('#rsheet [data-perf=pin]')));
   await tap('#rsheetBack');
   check('…and the sport section now shows on Training, after a reload too', await vis('#athleteTools') && await (async () => { await p.reload(); await p.waitForTimeout(700); await train(); return vis('#athleteTools'); })());

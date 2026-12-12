@@ -155,6 +155,19 @@ ok('3 of 8 reps counts', WL.setShows(3, 8));
   ok('a recorded hip turn-in finding adds hip work', WL.update(S, LIB, {}, NOW).added.includes('hipIR'));
   ok('unknown kinds are ignored', WL.recordFinding(S, { kind: 'nonsense' }, NOW) === null);
 }
+// Pain in the area (QK 2026-12-12): no correctives on a sore area, one offer to start the matching rehab instead.
+{
+  const S = fresh([set(3, 'bulgarian', { lu_torso: 4 }), set(1, 'bulgarian', { lu_torso: 4 })]);
+  WL.update(S, LIB, { pain: ['back'] }, NOW);
+  const n = S.weakLinks.notices.find(x => x.kind === 'rehab');
+  ok('pattern + pain in that area: nothing added, a rehab offer for the lower back instead', !S.weakLinks.active.pelvicTilt && n && n.area === 'Lower back', S.weakLinks.notices);
+  ok('…its text names the pattern, the pain and the safety questions, and promises nothing', /hurts/.test(WL.noticeText(n, S.weakLinks, LIB)) && /safety questions/.test(WL.noticeText(n, S.weakLinks, LIB)) && !/will fix|cure|treat/i.test(WL.noticeText(n, S.weakLinks, LIB)));
+  WL.update(S, LIB, { pain: ['back'] }, NOW + DAY);
+  ok('…offered once, not again on every update', S.weakLinks.notices.filter(x => x.kind === 'rehab').length === 1);
+  const R = fresh([set(3, 'bulgarian', { lu_torso: 4 }), set(1, 'bulgarian', { lu_torso: 4 })]);
+  WL.update(R, LIB, { pain: ['back'], rehabArea: 'Lower back' }, NOW);
+  ok('…never while a rehab plan is already running', !R.weakLinks.notices.some(x => x.kind === 'rehab'));
+}
 ok('every rule is documented with a [J] sign-off marker', RULES.length === Object.keys(RULE).length);
 
 console.log(fails ? `weaklinks: ${fails} of ${n} FAILED` : `weaklinks: all ${n} pass`);

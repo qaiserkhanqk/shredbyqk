@@ -693,7 +693,15 @@ const warmCount = items => items.reduce((a, it) => a + ((prog.liftClass(LIB[it[0
 let personalNote = { swaps: [], rescue: null }, rawMemo = { key: null, items: null, note: null };
 const todayKey = () => new Date().toDateString();
 const avoidList = () => [...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])];
+// Today's gym session from a hybrid week (set when Training draws the hybrid card): it replaces the gym programme's day.
+let hyGym = null;
+const hyGymOn = () => !!hyGym && hyGym.day === todayKey() && trainSec().kind === 'hybrid';
 function dayItemsRaw() {
+  if (hyGymOn()) {
+    const pd = personal.personalDay(personal.startItems(hyGym.items, LIB, S.profile, 1), LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
+    personalNote = { swaps: pd.swaps, rescue: null, vol: [] };
+    return youthItems(pd.items.map(it => fitItem(it, LIB)), LIB, S.profile);
+  }
   const d = programDay(); if (!d?.day) return null;
   const p = activeProgram(), key = JSON.stringify([p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), S.profile.pain, S.profile.age, S.profile.experience, heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
@@ -765,7 +773,7 @@ function wlCtx() {
     coachCovers: Date.now() < (S.perflabCovers?.until || 0) ? S.perflabCovers.kinds || [] : [],
     nextIndex: d ? (d.doneToday ? (d.index + 1) % n : d.index) : 0, dayIndex: d?.index ?? 0, planLen: n, cap: capToday() };
 }
-wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
+wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), openRehab: area => { if (area) rehabArea = area; tab('rehab'); }, cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
 initHormones({ S: () => S, persist: () => persist(), toast: t => toast(t) });
 bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => ({ ...wlCtx(), rehabProgramme: /rehab/i.test(activeProgram()?.id || '') }), onChange: () => { try { renderToday(); } catch {} }, go: id => tab(id), toast: t => toast(t), notifyOff: () => notifyLevel(S) === 'off' });
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
@@ -781,7 +789,7 @@ function withCardio(items) {
   return [...items, [id, 1, `${LIB[id].hold / 60} min`, 0]];
 }
 const todayItems = () => { const items = dayItems(); return items ? items.map(it => [it[0], `${it[1]}×${it[2]}`]) : TODAY_DEFAULT; };
-const todayName = () => { const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Glute Builder'; };
+const todayName = () => { if (hyGymOn()) return `Hybrid athlete: ${hyGym.name}`; const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Glute Builder'; };
 const ICONS = {
   hipThrust: '<path d="M6 20h9l8-5 8 3M23 15l3 11M6 28h14"/><circle cx="23" cy="13" r="3.5"/>',
   squat: '<circle cx="18" cy="6" r="3.5"/><path d="M18 10l2 10-8 4 2 10M20 20l6 6-2 8"/>',
@@ -2335,8 +2343,12 @@ async function runScan(file) {
     $('#scanMetrics').innerHTML = r.metrics.map(([k, v, bad]) => `<span>${esc(k)}</span><span class="${bad ? 'hot' : 'ok'}">${esc(v)}</span>`).join('');
     $('#scanFindings').innerHTML = r.findings.map(f => `<div class="finding ${f.good ? 'ok' : ''}"><b>${esc(f.title)}</b><p>${esc(f.why)}</p>${f.fix.length ? `<div class="fixes">${f.fix.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>`).join('');
     $('#scanResult').hidden = false; $('#scanStatus').textContent = '';
-    S.scans.push({ at: Date.now(), view: r.view, findings: r.findings.map(f => f.title) }); persist();
+    S.scans.push({ at: Date.now(), view: r.view, findings: r.findings.map(f => f.title) });
     const issues = r.findings.filter(f => !f.good);
+    // One photo also updates the daily posture routine under the programme (QK 2026-12-12), keeping the other view's findings.
+    { const keep = (S.posture?.views?.[r.view === 'front' ? 'side' : 'front']) || [], all = [...keep, ...issues];
+      S.posture = { at: Date.now(), views: { ...(S.posture?.views || {}), [r.view]: issues }, findings: all.map(x => x.title), routine: postureRoutine(all), physio: needsPhysio(all), physioTitle: all.find(x => x.physio)?.title || null, done: S.posture?.done || [] }; }
+    persist(); try { renderPostureCard(); } catch {}
     say(issues.length ? `Scan done. I spotted ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on. The main one: ${issues[0].title}.` : 'Scan done. Your alignment looks good.', { id: 'scan_' + Date.now(), priority: 'high' });
   } catch (e) { if (noWebGL(e)) { $('#scanStatus').textContent = NO_WEBGL; return; } console.error(e); $('#scanStatus').textContent = 'That file couldn\'t be read. Try a JPG photo instead.'; }
 }
@@ -2523,7 +2535,7 @@ function renderPlan(rows) {
   card.hidden = false;
   const p = activeProgram(), newWeek = (S.prog?.briefWeek ?? -1) !== brief.weekOf(Date.now());
   const mw = p ? Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1) : 0, pw = null;
-  $('#planEyebrow').textContent = p ? `${p.name} · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}` : 'QK\'s plan for today';
+  $('#planEyebrow').textContent = hyGymOn() ? 'Hybrid athlete · today\'s gym session' : p ? `${p.name} · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}` : 'QK\'s plan for today';
   renderNews();
   try { wlUI.render(); bpUI.render(); } catch {}
   const known = lifts.filter(r => r.rx), needW = lifts.some(r => r.change === 'new');
@@ -3374,6 +3386,7 @@ function programScheme(k) {
 }
 // A program day counts as trained when a set of one of its exercises is saved.
 function logProgramDay(k) {
+  if (hyGymOn()) return; // a hybrid gym day is not a day of the gym programme
   const d = programDay(); if (!d || d.doneToday || !(dayItems() || []).some(x => x[0] === k)) return;
   const r = personalNote.rescue;
   const drop = d.swap && d.swap.index === d.swap.missedIndex ? d.swap.dropped : null; // the next session was left out
@@ -3661,7 +3674,11 @@ function renderHero() {
   // A hybrid week is the programme: Training shows it in place of the gym or sport programme (QK 2026-12-11).
   if (trainSec().kind === 'hybrid') {
     if (!box.querySelector('#hyTrainLine')) box.innerHTML = '<div class="prog-line" id="hyTrainLine"><span><span class="eyebrow">Your programme · Hybrid athlete</span><b>Loading your week…</b></span></div>';
-    hybridMod().then(m => { if (trainSec().kind !== 'hybrid') return; box.innerHTML = m.trainCardHtml(); $('#hyTrainLine').onclick = () => tab('hybrid'); }).catch(e => console.warn('hybrid card', e));
+    hybridMod().then(m => { if (trainSec().kind !== 'hybrid') return; box.innerHTML = m.trainCardHtml(); $('#hyTrainLine').onclick = () => tab('hybrid');
+      const g = m.todayGym(); hyGym = g ? { ...g, day: todayKey() } : null; rawMemo.key = null;
+      if ($('#hyStartGym')) $('#hyStartGym').onclick = () => openOverview();
+      if ($('#hyStartRun')) $('#hyStartRun').onclick = () => { tab('hybrid'); m.renderHybrid('record'); };
+    }).catch(e => console.warn('hybrid card', e));
     return;
   }
   if (!p) {
@@ -4073,7 +4090,7 @@ function renderPostureCard() {
   if (!P) { el.hidden = true; return; }
   // Shoulders and hips both uneven: only the physio line, no routine (compliance review 2026-12-03: exercises for a
   // possible spine curve read as treatment).
-  if (P.physio) { el.hidden = false; el.innerHTML = `<span class="eyebrow">Posture</span><b>Shoulders and hips both look uneven</b><span class="muted small">A camera can't tell why. A physio can check it.</span><button class="linkbtn" type="button" data-go="scan">Retake check</button>`; return; }
+  if (P.physio) { el.hidden = false; el.innerHTML = `<span class="eyebrow">Posture</span><b>${esc(P.physioTitle || 'Shoulders and hips both look uneven')}</b><span class="muted small">A camera can't tell why. A physio can check it.</span><button class="linkbtn" type="button" data-go="scan">Retake check</button>`; return; }
   if (!P.routine?.length) { el.hidden = true; return; } // nothing stood out: no daily routine
   const done = (P.done || []).includes(today), n = postureStreak(P.done || []);
   el.hidden = false;
@@ -4110,7 +4127,7 @@ function renderFullScan() {
   box.innerHTML = `${!f || !sd ? `<p class="muted small" style="margin:0">${f ? 'Now add the side photo.' : 'Now add the front photo.'}</p>` : ''}
     <div class="kv">${[...(f?.metrics || []), ...(sd?.metrics || [])].map(([k, v, bad]) => `<span>${esc(k)}</span><span class="${bad ? 'hot' : 'ok'}">${esc(v)}</span>`).join('')}</div>
     ${issues.length ? findingsHTML(issues.map(x => ({ ...x, ok: false }))) : f && sd ? findingsHTML([{ ok: true, title: 'Balanced posture from both views', why: 'No alignment issues beyond normal ranges.', fix: [] }]) : ''}`;
-  if (f && sd) { S.scans.push({ at: Date.now(), view: 'both', findings: issues.map(x => x.title) }); S.posture = { at: Date.now(), findings: issues.map(x => x.title), routine: postureRoutine(issues), physio: needsPhysio(issues), done: S.posture?.done || [] }; S.profile.postureNext = false; persist(); say(issues.length ? `Full screen done. ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on, starting with ${issues[0].title}.` : 'Full screen done. Your posture looks balanced from the front and the side.', { id: 'fullscan_' + Date.now(), priority: 'high' }); }
+  if (f && sd) { S.scans.push({ at: Date.now(), view: 'both', findings: issues.map(x => x.title) }); S.posture = { at: Date.now(), views: { front: f.findings.filter(x => !x.good), side: sd.findings.filter(x => !x.good) }, findings: issues.map(x => x.title), routine: postureRoutine(issues), physio: needsPhysio(issues), physioTitle: issues.find(x => x.physio)?.title || null, done: S.posture?.done || [] }; S.profile.postureNext = false; persist(); say(issues.length ? `Full screen done. ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on, starting with ${issues[0].title}.` : 'Full screen done. Your posture looks balanced from the front and the side.', { id: 'fullscan_' + Date.now(), priority: 'high' }); }
 }
 $('#scanFront').onchange = e => { guidedScan(e.target.files[0], 'front'); e.target.value = ''; };
 $('#scanSide').onchange = e => { guidedScan(e.target.files[0], 'side'); e.target.value = ''; };
@@ -6991,7 +7008,7 @@ const isRehab = () => S.profile?.area === 'rehab' || !!S.rehab?.active || (S.pro
 function applyToolPrefs() {
   const sec = trainSec(), a = $('#athleteTools'), r = $('#rehabTools'), pl = $('#painLine'), perf = $('#perfLine');
   if (a) a.hidden = !sec.sportTools; if (r) r.hidden = !sec.rehab; if (pl) pl.hidden = sec.rehab;
-  if (perf) perf.hidden = sec.sportTools;
+  if (perf) perf.hidden = true; // athletes only (QK 2026-12-12): athletes get the Performance lab section itself
   const hl = $('#hybridLine'), pg = $('#pickGym'); if (hl) hl.hidden = sec.kind === 'hybrid'; if (pg) pg.hidden = sec.kind === 'gym';
   const t = r?.querySelector('[data-go=rehab]'), rp = S.rehab?.active, c = rp && COND[rp.cond];
   if (t && t.querySelector('b')) {

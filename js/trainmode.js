@@ -41,6 +41,9 @@ export function trainSections(S = {}, opts = {}) {
     // The gym/sport programme parts (calendar, today's workout, equipment, week): only for a gym or sport programme.
     programParts: kind === 'gym' || kind === 'sport',
     // Sport tools (Combine, 3D lab, Performance lab): a sport programme, or "Train for a sport" chosen in Profile.
+    // QK 2026-12-12: "performance lab should be only for athletes": a sport programme (the Performance lab sign-up
+    // gets one) or "Train for a sport" in Profile. Nobody else sees it, not even behind a fold; switching to hybrid or
+    // gym takes it away with the old sport plan (QK 2026-12-11).
     sportTools: kind === 'sport' || also.includes('sport'),
     // Rehab: only with a rehab plan running, or when rehab is the programme picked.
     rehab: !!S.rehab?.active || kind === 'rehab',

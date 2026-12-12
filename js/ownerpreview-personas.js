@@ -20,6 +20,9 @@ export const PERSONAS = Object.freeze([
   { id: 'perimenopause', label: 'Perimenopause', age: 49, cycle: true },
   { id: 'teen', label: 'Teen girl (15)', age: 15, cycle: false, minor: true },
   { id: 'ramadan', label: 'Woman in Ramadan (regular cycle)', age: 29, cycle: true, ramadan: true },
+  // QK 2026-12-12: "I want to start my whole sign up again": an empty app in the sandbox, so sign-up starts from the
+  // welcome screen and nothing he enters touches his real data.
+  { id: 'fresh', label: 'New person: sign up from scratch', fresh: true, cycle: false },
 ]);
 export const personaById = id => PERSONAS.find(p => p.id === id) || null;
 
@@ -29,6 +32,7 @@ export const localDay = (t = Date.now()) => { const d = new Date(t); return `${d
 /** The real state with this persona's profile laid over it. Returns a NEW object; `real` is never changed. */
 export function applyPersona(real, id, now = Date.now()) {
   const p = personaById(id); if (!p) throw new Error('unknown persona');
+  if (p.fresh) return {}; // no profile: the welcome screen and the whole sign-up show
   const s = structuredClone(real && typeof real === 'object' ? real : {});
   delete s.cloud; // no coach-server session in a preview
   const pr = s.profile = { ...(s.profile || {}) };
