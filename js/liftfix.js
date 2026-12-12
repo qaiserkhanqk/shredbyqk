@@ -182,6 +182,10 @@ export const MAYBE = Object.freeze({
   raise_high: 'You may be lifting too high, which brings in your traps. Stop at shoulder height.',
   raise_body: 'You may be leaning or shrugging to lift it. Go lighter and keep your shoulders down.',
   raise_swing: 'You may be swinging the weights. Slow down; lead with your elbows.',
+  rr_low: 'You may be stopping short of the range you have. Lift a little higher if it stays comfortable; don\'t push into sharp pain.',
+  rr_lean: 'You may be leaning your body to get the arm higher. Stand tall and lift only as high as the shoulder goes.',
+  rr_body: 'You may be rocking your body to lift the arm. Slow down and keep your body still.',
+  rr_elbow: 'You may be bending the elbow as the arm goes up. Keep the arm long, thumb pointing up.',
   // Calf raise, crunch, leg raise
   calf_high: 'You may not be rising all the way onto your toes. Pause at the top and squeeze your calves.',
   cr_short: 'You may be pulling with your neck or stopping early. Curl your ribs towards your hips and breathe out.',

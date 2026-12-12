@@ -139,6 +139,9 @@ export const LIBRARY = [
   X('crossBody', 'Cross-body Stretch', ['Shoulders'], 'Bodyweight', null, { rehab: true, hold: 30, guide: 'Bring your arm across your chest and gently hold it with the other hand. Mild stretch only, never sharp pain.' }),
   X('towelBehindBack', 'Towel Stretch Behind Back', ['Shoulders'], 'Towel', null, { rehab: true, hold: 30, guide: 'Hold a towel behind your back, top hand over the shoulder. Gently pull the lower hand up with the top hand.' }),
   X('isoER', 'External Rotation Isometric', ['Shoulders'], 'Wall', null, { rehab: true, hold: 30, guide: 'Elbow bent to 90° at your side, back of the hand against a door frame. Push outward at about 30–50% effort without moving. 5 holds.' }),
+  // Full-range rehab raises (EXERCISES.rehabRaise): no "stop at shoulder height" rule, unlike the gym raises above.
+  X('shoulderFlexRaise', 'Shoulder Forward Raise (rehab)', ['Shoulders'], 'Bodyweight', 'rehabRaise', { rehab: true, setup: 'Side-on to the camera, whole arm in frame. Arm long, thumb up; lift forwards as high as is comfortable.' }),
+  X('shoulderAbdRaise', 'Shoulder Side Raise (rehab)', ['Shoulders'], 'Bodyweight', 'rehabRaise', { rehab: true, setup: 'Facing the camera, whole arm in frame. Arm long, thumb up; lift out to the side as high as is comfortable.' }),
   X('isoAbd', 'Abduction Isometric', ['Shoulders'], 'Wall', null, { rehab: true, hold: 30, guide: 'Stand side-on to a wall, elbow bent, press the outside of your elbow into the wall at 30–50% effort. 5 holds.' }),
   X('bandER', 'Band External Rotation', ['Shoulders'], 'Band', null, { rehab: true, guide: 'Elbow at your side bent to 90°, a towel under the elbow. Rotate your forearm outward against the band, slowly back. 3 seconds each way.' }),
   // Elbow & wrist
