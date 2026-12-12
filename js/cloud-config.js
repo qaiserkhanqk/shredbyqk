@@ -19,3 +19,8 @@ export const PUSH = {
 export const CHAT = {
   endpoint: '',
 };
+// Exercise demo videos (js/exvideos.js): the folder address where the MP4 files are hosted, e.g.
+// 'https://your-storage/exercise-videos'. Empty: no demo videos are shown.
+export const MEDIA = {
+  exerciseVideos: '',
+};

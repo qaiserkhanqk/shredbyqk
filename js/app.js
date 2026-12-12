@@ -1,5 +1,6 @@
 // First import on purpose: the owner preview sandbox must be in place before any module reads storage.
 import * as OP from './ownerpreview.js';
+import { videoHtml } from './exvideos.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
@@ -6414,7 +6415,8 @@ function renderWorkLog() {
     const it = LIB[e.k], rest = item(e.k)?.[3] || 90, first = wlFirstTime(e.k) && !e.doneCount;
     const tools = [exFor(e.k) ? `<button type="button" class="ghost" data-wlcam="${e.k}">Form check</button>` : '', inPlan(e.k) ? `<button type="button" class="ghost" data-wlswap="${e.k}">Swap</button>` : ''].join('');
     const note = `${first ? 'First time: start light. Tap how the first set felt and the app sets your working weight. ' : ''}${S.prefs?.restTimer === false ? `Rest ${rest} s between sets. ` : ''}`;
-    const how = it.guide ? `<details class="fold"><summary class="muted small">How to do it</summary><p class="small" style="margin:6px 0 0">${esc(it.guide)}</p></details>` : '';
+    const vid = videoHtml(e.k, it.name, esc); // demo video with its credit (js/exvideos.js); empty until videos are hosted
+    const how = it.guide || vid ? `<details class="fold"><summary class="muted small">How to do it</summary>${vid}${it.guide ? `<p class="small" style="margin:6px 0 0">${esc(it.guide)}</p>` : ''}</details>` : '';
     if (CARDIO.isCardio(e.k, it)) return cardioBlock(e, it, how);
     if (!e.loggable) return `<div class="wl-ex${e.complete ? ' complete' : ''}"><div class="wl-exhead"><b>${esc(it.name)}</b><span class="muted small">${e.doneCount}/${e.planned} done</span></div>
       <p class="muted small" style="margin:0">${esc(String(item(e.k)?.[1] || e.planned))} × ${esc(String(item(e.k)?.[2] || ''))}. QK coaches this one with a timer.</p>${how}
