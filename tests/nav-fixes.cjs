@@ -86,7 +86,7 @@ let fails = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAI
     check('calendar opens on this week, Monday to Sunday, all seven days in view', cal.vis.length === 7 && /Mon/.test(cal.vis[0] === 'Today' ? 'Mon' : cal.vis[0]) && /Sun/.test(cal.vis[6] === 'Today' ? 'Sun' : cal.vis[6]), cal.vis.join(','));
     await p.click('[data-tab="today"]'); await p.waitForTimeout(600);
     const note = await p.evaluate(() => { const n = document.querySelector('#rescueNews'); return n && !n.hidden ? n.textContent.replace(/\s+/g, ' ') : ''; });
-    check('missed day: a short note says what moved', /Your week moved/.test(note) && /Compromised run/.test(note) && /left out this week/.test(note), note);
+    check('missed day: a short note says what moved (no session logged, not "missed": review 12 Dec 2026)', /your week moved/.test(note) && /No session logged on/.test(note) && /Compromised run/.test(note) && /left out this week/.test(note), note);
     check('no error on the page', !errs.length, errs.join(' | '));
   } catch (e) { check('suite ran', false, e.stack); }
   await b.close();

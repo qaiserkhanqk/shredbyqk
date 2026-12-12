@@ -6181,9 +6181,9 @@ function renderPersonalNotes() {
   const mv = !r && programDay()?.swap, pl = activeProgram()?.plan;
   if (mv && pl) {
     box.hidden = false;
-    box.innerHTML = `<b>Missed ${WDAY_(mv.missedDays[mv.missedDays.length - 1])}? Your week moved.</b><p class="muted small">Today: ${esc(pl[mv.index].name)}, the more important session. ${esc(pl[mv.dropped].name)} is left out this week, so the rest of your week keeps its days.</p><div class="btn-row"><button class="ghost" type="button" id="swapOff">Keep the old order</button></div>`;
+    box.innerHTML = `<b>No session logged on ${WDAY_(mv.missedDays[mv.missedDays.length - 1])}, so your week moved.</b><p class="muted small">Today: ${esc(pl[mv.index].name)}, the more important session. ${esc(pl[mv.dropped].name)} is left out this week, so the rest of your week keeps its days.</p><div class="btn-row"><button class="ghost" type="button" id="swapOff">Keep the old order</button></div>`;
   }
-  if (r) box.innerHTML = `<b>Missed ${r.missedDays.map(d => WDAY_(d)).join(' and ')}? Nothing is lost.</b><p class="muted small">Today also has the main lifts from ${esc(r.nextName)}: ${r.added.map(id => esc(LIB[id]?.name || id)).join(', ')}. One set lighter each, so it still fits.</p><div class="btn-row"><button class="ghost" type="button" id="rescueOff">Just today's session</button></div>`;
+  if (r) box.innerHTML = `<b>No session logged on ${r.missedDays.map(d => WDAY_(d)).join(' and ')}. Nothing is lost.</b><p class="muted small">Today also has the main lifts from ${esc(r.nextName)}: ${r.added.map(id => esc(LIB[id]?.name || id)).join(', ')}. One set lighter each, so it still fits.</p><div class="btn-row"><button class="ghost" type="button" id="rescueOff">Just today's session</button></div>`;
   const travelling = S.profile.travel && Date.now() < S.profile.travel.until;
   const sk = SU.setupKey(S.profile), sw = personalNote.swaps, why = { equipment: travelling ? 'your travel kit' : sk !== 'gym' ? `your ${SU.setupLabel(sk).toLowerCase()} setup` : 'your equipment', pain: 'easy on the sore spot', skipped: 'you skipped it twice', busy: 'machine taken' };
   // Sets changed by how each muscle felt: said in the same "fitted to you" box (js/musclefeel.js).

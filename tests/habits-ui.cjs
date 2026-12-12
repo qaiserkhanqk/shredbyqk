@@ -76,6 +76,12 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('105 g logged: ticked by the app from your food log', /105 of 100 g logged today · ticked by the app from your food log/.test(await proteinText()) && await p.evaluate(() => { const S = window.__shred.S, d = new Date(), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return Object.values(S.habits.log[k] || {}).includes('food'); }), await proteinText());
   const banned = /accurate|validated|approved|unlock|elevate|revolutionis|game-changer/i;
   check('no banned words on Home habits or the dashboard summary', !banned.test(await text(p, '#habitsCard')) && !banned.test(await text(q, '#cdWeekList')));
+  // Travel pause (review 12 Dec 2026): earlier days kept, streak waits, no reminders; resume ends it.
+  await p.evaluate(() => document.querySelector('#hbPause')?.click()); await p.waitForTimeout(300);
+  const pz = await p.evaluate(() => ({ pauses: window.__shred.S.habits?.pauses, label: document.querySelector('#hbPause')?.textContent }));
+  check('Pause (travel, ill) saves a pause from today and the button offers resume', pz.pauses?.length === 1 && /resume/i.test(pz.label), JSON.stringify(pz));
+  await p.evaluate(() => document.querySelector('#hbPause')?.click()); await p.waitForTimeout(300);
+  check('Resume on the same day removes the pause', await p.evaluate(() => !(window.__shred.S.habits?.pauses || []).length));
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(fails ? `${fails} of ${count} FAILED` : `habits-ui: all ${count} pass`);

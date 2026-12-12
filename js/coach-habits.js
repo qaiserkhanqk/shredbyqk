@@ -20,7 +20,7 @@ const progressOf = id => ctx?.state.raw?.profiles.find(p => p.id === id)?.habits
 /** 7-day stats for one client, or null with no habits. */
 export function statsOf(id, now = Date.now()) {
   const h = progressOf(id); if (!h?.list?.length) return null;
-  return H.habitStats(h.list, h.log || {}, { now });
+  return H.habitStats(h.list, h.log || {}, { now, pauses: h.pauses || [] });
 }
 /** What QK has set for the client: an unsaved edit, else the last saved assignment, else what the client has. */
 const assignedOf = id => ctx.state.hbEdit[id]?.habits || ctx.state.coachHabits[id]?.habits || progressOf(id)?.list || [];
