@@ -2427,3 +2427,10 @@ details.fold-more > .fold-body > #lgPicture { padding: 0; background: none; bord
 /* Exercise pictures in the workout log's "How to do it" fold (RepDB, 2026-12-11). Light-blue backgrounds, so rounded tiles. */
 .ex-pics { display: flex; gap: 8px; margin: 6px 0 2px; }
 .ex-pics img { width: 128px; max-width: 46%; height: auto; aspect-ratio: 1; border-radius: 12px; }
+
+/* Help now and "What would help right now?" (js/helpnow-ui.js, QK brief 12 Dec 2026): first on Mind, before the brain
+   step (which is order -2), and call buttons one per line so the number never wraps. */
+#mindHelp { order: -3; }
+.help-calls { display: grid; gap: 8px; }
+.help-calls .help-call { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; white-space: nowrap; text-decoration: none; }
+.help-calls .help-call .num { font-size: 1.15em; font-weight: 700; }

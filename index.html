@@ -308,6 +308,7 @@
     <div class="mind-quick" role="group" aria-label="Mind">
       <!-- Three ways in (QK, 2026-12-04): Peace, Quran (reading and memory were two buttons), Brain optimisation.
            Peace and Brain do the same here as on Home (optimise pass 2026-12-10): Peace opens Sukoon, Brain goes to the next brain step. -->
+      <button type="button" class="quick-btn help-btn" data-go="help">Help now</button>
       <button type="button" class="quick-btn" data-go="calm">Peace</button>
       <button type="button" class="quick-btn" data-go="reader">Quran</button>
       <button type="button" class="quick-btn" data-scrollto="#brainMain .next-brain">Brain optimisation</button>
@@ -318,6 +319,8 @@
       <div class="card stack kh-card" id="khatamCard" hidden></div>
       <div class="card stack wk-card" id="worshipCard" hidden></div>
     </div>
+    <!-- "What would help right now?" (js/helpnow-ui.js, QK brief 12 Dec 2026 section 01): works offline, no questionnaire. -->
+    <div class="stack" id="mindHelp"></div>
     <!-- Daily mood check-in, chart, patterns (14+ days) and the low-mood care card: js/moodui.js, logic in js/mood.js. -->
     <div class="stack" id="moodMind"></div>
     <div class="stack" id="brainMain"></div>
@@ -504,6 +507,12 @@
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Bloods</span><h1 class="display h1">Your blood results</h1></div></div>
     <div class="stack" id="lgBloods"></div>
+  </section>
+  <section class="screen" id="help">
+    <button type="button" class="back" data-back="brain">‹ Mind</button>
+    <div class="page-head"><div><span class="eyebrow">Help now</span><h1 class="display h1">You don't have to handle this alone.</h1></div></div>
+    <!-- js/helpnow-ui.js fills this; the line below is the fallback if the script has not loaded. -->
+    <div class="stack" id="helpRoot"><div class="card"><p style="margin:0"><b>If you might hurt yourself, or you are in danger, call now.</b> UAE: <a href="tel:998">998</a> ambulance, <a href="tel:999">999</a> police. Pakistan: <a href="tel:1122">1122</a> rescue, <a href="tel:15">15</a> police.</p></div></div>
   </section>
   <section class="screen" id="family">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
@@ -1228,7 +1237,7 @@
 <div class="sheet-wrap" id="chatSheet" hidden>
   <div class="sheet chat-sheet" role="dialog" aria-modal="true" aria-labelledby="chatTitle">
     <div class="grab"></div>
-    <div class="chat-head"><div><span class="eyebrow">Chat</span><h2 class="display h2" id="chatTitle" style="margin:4px 0 0;font-size:1.3rem">Chat with <span id="chatBotName">Muhammad</span></h2></div><button type="button" class="linkbtn" id="chatClose">Close</button></div>
+    <div class="chat-head"><div><span class="eyebrow">Chat</span><h2 class="display h2" id="chatTitle" style="margin:4px 0 0;font-size:1.3rem">Chat with <span id="chatBotName">Muhammad</span></h2></div><span class="btn-row" style="margin:0"><button type="button" class="linkbtn help-link" data-chatgo="help">Help now</button><button type="button" class="linkbtn" id="chatClose">Close</button></span></div>
     <p class="muted small" id="chatNote" style="margin:0"></p>
     <div class="chat-thread" id="chatThread" aria-live="polite"></div>
     <p class="muted small chat-typing" id="chatTyping" hidden>Muhammad is typing…</p>

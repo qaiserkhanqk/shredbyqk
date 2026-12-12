@@ -114,7 +114,8 @@ export function careSummary(S, now = Date.now()) {
   if (fa) care.fitAge = { fa: fa.fitnessAge, age: fa.age, at: fa.at, ifStopped: fa.active ? ifStopped(fa) : null };
   if (S?.mindShare && now - S.mindShare.at < wk) care.mind = S.mindShare.answer;
   // Mood check-in: only how many lowest-face days in a row (3+), never the faces, energy or note (js/mood.js).
-  const ml = moodForSync(S, now); if (ml) care.moodLow = ml.lowDays;
+  // Only if the person turned it on (Mind → What your coach sees). A coach link alone is not consent (QK brief 12 Dec).
+  const ml = S?.profile?.shareMoodLow === true ? moodForSync(S, now) : null; if (ml) care.moodLow = ml.lowDays;
   const lastRep = Object.values(S?.reports || {}).sort((x, y) => (x.week < y.week ? -1 : 1)).pop();
   if (lastRep && now - Date.parse(lastRep.week) < 15 * D) care.week = { days: lastRep.days, planned: lastRep.planned, kg: lastRep.kg, prs: lastRep.prs };
   return care.pain.length || care.rough7 || care.travel || care.ramadan || care.fitAge || care.mind || care.moodLow || care.week ? care : null;

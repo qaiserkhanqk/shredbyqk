@@ -170,9 +170,10 @@ const LINK = 'sleep-energy';
 function review(M, day) {
   M.reviews++;
   const recent = judge(counts(M, day, 56)), long = judge(counts(M, day, 182));
-  const L = M.links[LINK] ||= { id: LINK, status: 'none', streak: 0, since: null, history: [] };
   const fb = M.feedback[LINK];
   const vote = recent === 'support' || (recent !== 'against' && recent !== 'sparse' && long === 'support') ? 1 : recent === 'against' ? -1 : 0;
+  if (!M.links[LINK] && vote === 0) return; // nothing to keep until there is some evidence either way
+  const L = M.links[LINK] ||= { id: LINK, status: 'none', streak: 0, since: null, history: [] };
   L.streak = vote === 0 ? L.streak : Math.sign(L.streak) === vote ? L.streak + vote : vote;
   L.counts = counts(M, day, 56); L.checked = day;
   const to = s => { if (L.status !== s) { L.history.push({ day, from: L.status, to: s }); L.status = s; L.since = day; } };
