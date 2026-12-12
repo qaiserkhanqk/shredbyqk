@@ -3,6 +3,9 @@
 import * as learn from './learn.js';
 import * as lifelog from './lifelog.js';
 import * as care from './care.js';
+import * as PM from './personal-model.js';
+import * as PMA from './personal-model-app.js';
+import { dayKey } from './load.js';
 
 let ctx = null, showAll = false;
 const $ = s => document.querySelector(s);
@@ -18,11 +21,35 @@ export function initLearn(c) {
   document.addEventListener('click', e => { if (e.target.closest('#lifeMore')) { showAll = !showAll; renderLearn(); } });
   // "Forget this": something they mentioned in chat that QK was going to ask about.
   document.addEventListener('click', e => { const b = e.target.closest('[data-careforget]'); if (!b) return; care.forget(ctx.S, b.dataset.careforget); ctx.persist(); renderLearn(); });
+  // "What I've learned about you": the person can confirm, correct or hide anything the personal model says.
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-pmfb]'); if (!b) return;
+    const [id, verdict] = b.dataset.pmfb.split(':'), M = PMA.model(ctx.S), today = dayKey(Date.now());
+    if (id === 'schedule' && verdict === 'confirm') PM.tellSchedule(M, today, PM.scheduleShift(M, today)?.slot || 'pm');
+    PM.feedback(M, id, verdict, today); ctx.persist(); renderLearn();
+    ctx.toast?.(verdict === 'confirm' ? 'Thanks. Noted.' : verdict === 'reject' ? 'Noted. It won\'t show this again unless it keeps happening.' : 'Hidden.');
+  });
 }
 /** What QK has learned, for other parts of the app (today's workout, Muhammad). */
 export const learnedNow = () => learn.learned(ctx.S, { targets: ctx.targets?.() || null });
 
 /** What QK is keeping an eye on (js/care.js watching), with Forget on things said in chat. */
+const VERB = { confirm: 'That\'s right', reject: 'Not right', hide: 'Hide' };
+const MAT = ['', 'Getting to know you', 'Knows your normal', 'Spots your patterns', 'Can look ahead', 'Keeps up as you change'];
+/** "What I've learned about you", "No longer true" and "How your plan has evolved", from js/personal-model.js. */
+function modelHTML(S) {
+  const M = S.pmodel; if (!PM.LEARN_FLAGS.enabled || !M?.since) return '';
+  const today = dayKey(Date.now()), ins = PM.insights(M, today), gone = PM.retired(M), mat = PM.maturity(M, today);
+  const evolved = (M.decisions || []).filter(x => x.changes.length).slice(-6).reverse();
+  const area = { recovery: 'Recovery', wellbeing: 'Wellbeing', training: 'Training' };
+  return `<span class="eyebrow">What I've learned about you</span>
+    <div class="stack" style="gap:8px" id="pmInsights">${ins.length ? ins.map(i => `<div class="stack" style="gap:2px"><span class="small"><b>${esc(i.text)}</b></span><span class="muted small">${esc(i.evidence)}</span>
+      <div class="btn-row">${i.can.map(v => `<button type="button" class="linkbtn small" data-pmfb="${esc(i.id)}:${v}">${VERB[v]}</button>`).join('')}</div></div>`).join('') : '<p class="muted small" style="margin:0">Nothing yet that holds up week after week. Keep logging sleep, how you feel and your sessions.</p>'}</div>
+    ${gone.length ? `<span class="eyebrow">No longer true</span><div class="stack" style="gap:4px">${gone.map(g => `<span class="small muted">${g.id === 'sleep-energy' ? 'Short nights no longer go with low energy for you' : esc(g.id)} (since ${esc(day(g.since))}).</span>`).join('')}</div>` : ''}
+    <div class="lr-row" id="pmLevels">${Object.entries(mat).map(([k, v]) => `<span class="lr-tag">${esc(area[k])}</span><span class="small">${esc(MAT[v])}</span>`).join(' ')}</div>
+    ${evolved.length ? `<span class="eyebrow">How your plan has evolved</span><div class="stack" style="gap:4px" id="pmEvolved">${evolved.map(x => `<span class="small"><span class="muted">${esc(day(x.day + 'T12:00'))}:</span> ${esc(x.changes.map(c => c.text).join('; '))}${x.hold ? ' (rest day for safety)' : ''}</span>`).join('')}</div>` : ''}
+    <p class="muted small" style="margin:0">Learned on this phone from your own logs only. Days you didn't log count as unknown, not missed. This is not medical advice.</p>`;
+}
 function watchHTML(S) {
   const w = care.watching(S, { areaOf: ctx.areaOf }); if (!w.length) return '';
   return `<span class="eyebrow">Keeping an eye on</span><div class="stack" style="gap:6px" id="careWatch">${w.map(x => `<div class="lr-row"><span class="small" style="flex:1">${esc(x.text)}</span>${x.forget ? `<button type="button" class="linkbtn small" data-careforget="${esc(x.id)}">Forget</button>` : ''}</div>`).join('')}</div>
@@ -37,7 +64,7 @@ export function renderLearn() {
   $('#learnCard').innerHTML = `<div><span class="eyebrow">Personal to you</span><h2 class="display h2">${esc(st.label)}</h2></div>
     <div class="lr-steps">${steps}</div><div class="bar"><i style="width:${Math.round(st.progress * 100)}%"></i></div>
     <p class="muted small" style="margin:0">${st.id === 'new' ? `The app is learning how you train, eat, sleep and move. First changes come after ${need || 'a few more workouts'}.` : st.id === 'learning' ? `The app is making small changes from what it has seen in ${L.trainDays} workouts. Full changes after ${need || 'a little more data'}.` : `Your plan is now shaped by ${L.trainDays} workouts over ${L.weeks} weeks, and it keeps changing every month.`}</p>
-    ${ins.length ? `<div class="stack" style="gap:8px">${ins.map(i => `<div class="lr-row"><span class="lr-tag">${esc(AREA[i.area] || i.area)}</span><span class="small">${esc(i.text)}</span></div>`).join('')}</div>` : ''}${watchHTML(S)}`;
+    ${ins.length ? `<div class="stack" style="gap:8px">${ins.map(i => `<div class="lr-row"><span class="lr-tag">${esc(AREA[i.area] || i.area)}</span><span class="small">${esc(i.text)}</span></div>`).join('')}</div>` : ''}${watchHTML(S)}${(() => { try { return modelHTML(S); } catch (e) { console.warn('personal model', e); return ''; } })()}`;
 
   try { if (lifelog.keep(S, { names, goal: S.profile?.goal }).length) ctx.persist(); } catch {}
   const story = lifelog.story(S, { names }), keepGoing = lifelog.consistency(S, { names }), todo = learn.toImprove(L, { labels: ctx.faultLabels(), goal: S.profile?.goal });

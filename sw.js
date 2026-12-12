@@ -157,6 +157,8 @@ const SHELL = [
   'js/combine/dropjump.js',
   'js/learn.js',
   'js/learn-ui.js',
+  'js/personal-model.js',
+  'js/personal-model-app.js',
   'js/lifelog.js',
   'js/jump.js',
   'js/kneetest.js',
