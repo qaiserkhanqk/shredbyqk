@@ -26,24 +26,22 @@ export function renderScores(el, S, now = Date.now()) {
     const v = key === 'health' ? h : s[key];
     return `<div class="sc-detail ${v.band.id}"><b>${key === 'health' ? 'Health score' : NAMES[key]}: ${esc(v.band.label)}</b><p class="small">${esc(v.why)}</p><p class="small"><b>${v.score != null && v.score < 50 ? 'Fix first: ' : 'Next step: '}</b>${esc(v.fix)}</p></div>`;
   };
-  const faText = fa.age != null
-    ? `<b class="num">${fa.age}</b><span class="sc-band">${fa.diff <= -3 ? `${-fa.diff} years younger than you are` : fa.diff >= 3 ? `${fa.diff} years older than you are` : 'about your real age'}</span>`
-    : `<b class="num">?</b><span class="sc-band">Add your ${esc(fa.missing.join(' and '))}</span>`;
+  if (fa.hidden && open==='fitness') open=null;
+  const faLabel = fa.tested ? 'Fitness age · ' + new Date(fa.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Fitness age';
   // Dark "genes" hero (QK, 2026-11-30): fitness age glowing in front of a turning particle helix, scores as glass tiles.
   el.classList.add('dna-card');
   const faBig = fa.age != null ? `<b class="num">${fa.age}</b><span>${fa.diff <= -3 ? `${-fa.diff} years younger than you are` : fa.diff >= 3 ? `${fa.diff} years older than you are` : 'about your real age'}</span>` : `<b class="num">?</b><span>Add your ${esc(fa.missing.join(' and '))}</span>`;
   el.innerHTML = `<canvas class="hero-canvas" data-hero="helix" aria-hidden="true"></canvas>
-    <div class="dna-top"><button type="button" class="dna-age" data-score="fitness" aria-expanded="${open === 'fitness'}"><span class="sc-name">Fitness age</span>${faBig}</button>
+    <div class="dna-top"><button type="button" class="dna-age" ${fa.hidden ? 'hidden' : ''} data-score="fitness" aria-expanded="${open === 'fitness'}"><span class="sc-name">${esc(faLabel)}</span>${faBig}</button>
       <span class="dna-when">Your scores · last 7 days</span></div>
     <div class="sc-top">
       <button type="button" class="sc-health ${h.band.id}" data-score="health" aria-expanded="${open === 'health'}">${ring(h.score, h.band.id)}<span><span class="sc-name">Health score</span><span class="sc-band">${esc(h.band.label)}</span></span></button>
-      <button type="button" class="sc-fit ${fa.age == null ? 'none' : fa.diff <= 0 ? 'good' : fa.diff <= 5 ? 'mid' : 'low'}" data-score="fitness" aria-expanded="${open === 'fitness'}"><span class="sc-name">Fitness age</span>${faText}</button>
     </div>
     ${(() => { const has = Object.keys(NAMES).filter(k => s[k].score != null), none = Object.keys(NAMES).filter(k => s[k].score == null);
       const list = n => n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0];
       // Only scores with data get a tile; the rest are one line, so the card isn't a wall of "not enough data".
       return `${has.length ? `<div class="sc-grid">${has.map(k => tile(k, s[k])).join('')}</div>` : ''}${none.length ? `<p class="dna-wait small">${esc(list(none.map(k => NAMES[k])))} fill${none.length === 1 ? 's' : ''} in as you train and log.</p>` : ''}`; })()}
-    ${open === 'fitness' ? `<div class="sc-detail ${fa.age == null ? 'none' : 'mid'}"><b>Fitness age</b><p class="small">${fa.age != null ? `Your fitness (VO2max ${fa.vo2}) matches the healthy average for someone aged ${fa.age}; you are ${fa.actualAge}. Built on the HUNT Study, from your age, waist, resting heart rate and how often you train.${fa.lapsed ? ' It has gone up because you have not trained for two weeks.' : ''} <button type="button" class="linkbtn" data-go="fitage">${fa.tested ? 'See your Fitness Age' : 'Do the full Fitness Age test'}</button>` : `QK needs your ${esc(fa.missing.join(' and '))}: the Fitness Age tool (Longevity → Fitness age) takes both in two minutes. <button type="button" class="linkbtn" data-go="fitage">Open it</button>`}</p><p class="small"><b>Next step: </b>${fa.age != null && fa.diff > 0 ? 'Train 3–4 times a week, walk daily, and bring your waist down: each one makes your fitness age younger.' : 'Keep training: remeasure your resting heart rate and waist every two weeks.'}</p></div>` : open ? detail(open) : ''}`;
+    ${open === 'fitness' ? `<div class="sc-detail mid"><b>${esc(faLabel)}</b><p class="small">${fa.tested ? 'This estimates aerobic fitness from your last confirmed details. It cannot measure cellular age.' : 'Confirm your measurements and activity to get a fitness estimate.'} ${fa.needsUpdate ? 'Would you like to update it?' : ''} <button type="button" class="linkbtn" data-go="fitage">Review fitness age</button></p></div>` : open ? detail(open) : ''}`;
   heroScan(el);
   el.onclick = e => { const b = e.target.closest('[data-score]'); if (!b) return; open = open === b.dataset.score ? null : b.dataset.score; renderScores(el, S, now); };
 }

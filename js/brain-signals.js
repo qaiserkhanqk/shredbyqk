@@ -101,10 +101,11 @@ function recovery(S, today, out, opts) {
   const h = S.health?.data || {}, last = addDays(today, -1), from = addDays(today, -BASE_DAYS - 1);
   // Sleep: what they typed today wins, else last night's main sleep from Apple Health / Health Connect.
   const nights = h.nights || {}, typed = (S.readiness || []).find(r => dayKey(r.at) === today && +r.sleepH > 0);
-  const night = nights[last], hours = typed ? +typed.sleepH : night ? night.asleepMin / 60 : null;
+  const nightH = n => (n.asleepMin + (n.splitMin || 0)) / 60; // split sleep counts; naps do not (js/health.js)
+  const night = nights[last], hours = typed ? +typed.sleepH : night ? nightH(night) : null;
   if (hours != null) {
-    const base = baselineOf(Object.entries(nights).filter(([k]) => k >= from && k < last).map(([, n]) => n.asleepMin / 60), MIN_BASE.health);
-    out.sleep = withBase({ key: 'sleep', area: 'recovery', label: 'Sleep last night', value: r1(hours), unit: 'h', at: today, source: typed ? 'your check-in' : night.sourceName || 'Apple Health', say: `${hm(hours)} sleep` }, base);
+    const base = baselineOf(Object.entries(nights).filter(([k]) => k >= from && k < last).map(([, n]) => nightH(n)), MIN_BASE.health);
+    out.sleep = withBase({ key: 'sleep', area: 'recovery', label: 'Sleep last night', value: r1(hours), unit: 'h', at: today, source: typed ? 'your check-in' : night.sourceName || 'Apple Health', say: !typed && night?.splitMin ? `${hm(hours)} sleep in two blocks (${hm(night.asleepMin / 60)} + ${hm(night.splitMin / 60)})` : `${hm(hours)} sleep` }, base);
   }
   // HRV: last night against the 28 nights before (log scale; SDNN and RMSSD are never mixed).
   for (const t of ['hrv_sdnn', 'hrv_rmssd']) {

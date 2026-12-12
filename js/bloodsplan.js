@@ -49,6 +49,7 @@ export function band(rule, entry, sex) {
   if (a.level === 'urgent' || a.level === 'review' || (u.below != null && v < u.below) || (u.above != null && v > u.above)
     || (rule.urgentTimesHigh && range.hi != null && v > rule.urgentTimesHigh * range.hi))
     return { band: 'urgent', side: range.lo != null && v < range.lo ? 'low' : range.hi != null && v > range.hi ? 'high' : (u.below != null && v < u.below ? 'low' : 'high'), range };
+  if (rule.privateReview && range.source !== 'lab') return {band:'none',side:null,range};
   if (range.lo != null && v < range.lo) return { band: 'out', side: 'low', range };
   if (range.hi != null && v > range.hi) return { band: 'out', side: 'high', range };
   let o = pickSex(rule.optimal, sex, entry.id);
@@ -67,6 +68,7 @@ export function latestFor(rule, log) {
 export function actionsFor(rule, b, sex) {
   if (rule.men && sex !== 'male') return { kind: 'none', actions: [] };
   if (b.band === 'urgent') return { kind: 'urgent', actions: [] };
+  if (rule.privateReview) return {kind:'none',actions:[]};
   if (b.band === 'optimal') return { kind: 'clear', actions: [] };
   const acts = rule[b.side]?.[b.band] || [];
   if ((rule.doctorOnly || []).includes(b.side) || !acts.length) return { kind: b.band === 'out' ? 'doctor' : 'none', actions: [] };
@@ -95,10 +97,31 @@ const keyOf = (rid, aid) => `${rid}:${aid}`;
  * Bring the plan up to date with the saved results. Safe to call often: a rule only acts on a result it hasn't seen.
  * @returns the new card, or null when nothing changed
  */
+// A previous version used one ferritin flag to change meals, workouts and
+// reminders. Retire only those consequences. Keep independent safety holds.
+export function retireLegacyFerritin(w) {
+  if (!w) return false;
+  // A lighter day the person chose herself (js/connections.js chooseLighter, by: 'person') is hers to keep.
+  const legacy = k => (typeof k==='string'?k.split(':')[0]:k?.rule)==='ferritin' && !(k && typeof k==='object' && k.by==='person') && !(typeof k==='string' && w.changes?.[k]?.by==='person');
+  let changed=false;
+  for (const group of [w.markers,w.changes,w.undone]) {
+    for(const [k,v] of Object.entries(group||{})) if(legacy(k)||legacy(v)){delete group[k];changed=true}
+  }
+  if (w.cards) w.cards=w.cards.filter(c=>{
+    const keys=['added','kept','removed','doctor','urgent'];
+    if(!keys.some(k=>c[k]?.some(legacy)))return true;
+    changed=true;
+    for(const k of keys) if(c[k]) c[k]=c[k].filter(x=>!legacy(x));
+    return keys.some(k=>c[k]?.length);
+  });
+  return changed;
+}
 export function update(S, now = Date.now()) {
   const w = ensure(S), log = logOf(S), sex = sexOf(S);
   const card = { id: `bp_${now}`, at: now, day: null, added: [], kept: [], removed: [], doctor: [], urgent: [] };
+  retireLegacyFerritin(w);
   for (const rule of RULES) {
+    if(rule.privateReview)continue;
     const { last: e, prev } = latestFor(rule, log); if (!e || !B.marker(e.id)) continue;
     const seen = w.markers[rule.id]; if (seen && seen.sampleAt >= e.at && seen.si === e.si) continue;
     const b = band(rule, e, sex), what = actionsFor(rule, b, sex), why = whyText(rule, e, b.range, prev);
@@ -225,12 +248,16 @@ export function adjust(r, state, now = Date.now()) {
 /** For the coach: 'never' (no results uploaded), 'retest' (a retest date reached) or 'current'. */
 export const bloodsStatus = (S, now = Date.now()) => (!logOf(S).length ? 'never' : retestsDue(S, now).length ? 'retest' : 'current');
 export function forSync(S) {
+  // Coach linking alone does not authorise disclosing a private marker.
+  const publicLog=logOf(S).filter(e=>e.id!=='ferritin');
+  if(!publicLog.length && !holdActive(S?.bloodPlan))return {status:'never',results:[],changes:[],hold:null};
+  S={...S,longevity:{...S.longevity,bloods:publicLog}};
   const w = S?.bloodPlan; if (!w && !logOf(S).length) return { status: 'never', results: [], changes: [], hold: null };
   if (!w) return { status: bloodsStatus(S), results: [], changes: [], hold: null };
   return {
     status: bloodsStatus(S),
-    results: Object.entries(w.markers || {}).map(([rule, m]) => ({ rule, name: RULE[rule]?.name || rule, why: m.why, band: m.band, side: m.side, at: m.sampleAt, retestAt: m.retestAt })),
-    changes: Object.values(w.changes || {}).map(c => ({ key: c.key, rule: c.rule, area: c.area, text: c.text, why: c.why, since: c.since, perWeek: c.perWeek || null, removed: !!c.coachRemoved, note: c.coachNote || null })),
+    results: Object.entries(w.markers || {}).filter(([k])=>k!=="ferritin").map(([rule, m]) => ({ rule, name: RULE[rule]?.name || rule, why: m.why, band: m.band, side: m.side, at: m.sampleAt, retestAt: m.retestAt })),
+    changes: Object.values(w.changes || {}).filter(c=>c.rule!=="ferritin").map(c => ({ key: c.key, rule: c.rule, area: c.area, text: c.text, why: c.why, since: c.since, perWeek: c.perWeek || null, removed: !!c.coachRemoved, note: c.coachNote || null })),
     hold: holdActive(w) ? w.holdUntil : null,
   };
 }

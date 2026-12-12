@@ -1,3 +1,4 @@
+import { visibleTests } from './fitnessage.js';
 // The weekly report every client gets on Monday: physical, mental and food health in one place, plus the weight
 // they lifted. Opens with wins, compares with their plan (never "beat last week"), ends with one focus.
 // Each week is saved as a small snapshot in S.reports (a few hundred bytes), so months of history cost nothing.
@@ -46,8 +47,8 @@ export function buildReport(S, ws = lastWeekStart(), { lib = {} } = {}) {
   };
   const f = S.food?.log?.length ? foodReport({ log: S.food.log, water: S.food.water, steps: S.food.steps, weights: [...(S.food.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], sessions: all, profile: S.profile || {}, now: end }) : null;
   const food = f ? { logged: f.logged, enough: f.enough, wins: f.wins || [], focus: f.focus?.[0]?.title || null, protein: f.avg?.protein, target: f.target } : null;
-  const fa = liveFitAge(S.fitage || [], all, end);
-  const fitness = fa ? { fitnessAge: fa.fitnessAge, age: fa.age, lapsed: fa.lapsed } : sc.fitness?.age != null ? { fitnessAge: sc.fitness.age, age: sc.fitness.actualAge } : null;
+  const fa = liveFitAge(visibleTests(S,end), all, end);
+  const fitness = fa ? { fitnessAge: fa.fitnessAge, at: fa.at, age: fa.age, lapsed: fa.lapsed } : sc.fitness?.age != null ? { fitnessAge: sc.fitness.age, age: sc.fitness.actualAge } : null;
   const board = { score: weekScore(S, ws, end).score };
 
   /* ---------- Wins: always first, always true ---------- */
@@ -78,7 +79,7 @@ export function buildReport(S, ws = lastWeekStart(), { lib = {} } = {}) {
 /** The compact snapshot kept forever (and sent to the coach). */
 export const snapshot = r => ({
   week: r.week, days: r.training.days, planned: r.training.planned, kg: r.training.kg, sets: r.training.sets, prs: r.training.prs.length,
-  form: r.training.form, health: r.health.health, nutrition: r.health.nutrition, recovery: r.health.recovery, fitnessAge: r.fitness?.fitnessAge ?? null,
+  form: r.training.form, health: r.health.health, nutrition: r.health.nutrition, recovery: r.health.recovery, fitnessAge: r.fitness?.fitnessAge ?? null, fitnessAgeAt: r.fitness?.at ?? null,
   sleep: r.mind.sleep == null ? null : Math.round(r.mind.sleep * 10) / 10, stress: r.mind.stress == null ? null : Math.round(r.mind.stress * 10) / 10, calm: r.mind.calm, points: r.board.score,
 });
 

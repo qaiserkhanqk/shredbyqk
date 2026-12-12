@@ -6,6 +6,7 @@ import * as care from './care.js';
 import * as PM from './personal-model.js';
 import * as PMA from './personal-model-app.js';
 import { dayKey } from './load.js';
+import { review as weekReview } from './weekreview.js';
 
 let ctx = null, showAll = false;
 const $ = s => document.querySelector(s);
@@ -20,6 +21,8 @@ export function initLearn(c) {
   try { lifelog.keep(c.S, { names: c.names(), goal: c.S.profile?.goal }); if (lifelog.slim(c.S)) c.persist(); else c.persist(); } catch (e) { console.warn('lifelog', e); }
   document.addEventListener('click', e => { if (e.target.closest('#lifeMore')) { showAll = !showAll; renderLearn(); } });
   // "Forget this": something they mentioned in chat that QK was going to ask about.
+  document.addEventListener('click', e => { const b = e.target.closest('[data-qkforget]'); if (!b) return; (ctx.S.firstChoices || []).splice(+b.dataset.qkforget, 1); delete ctx.S.qkToday; ctx.persist(); renderLearn(); ctx.toast?.('Forgotten.'); });
+  document.addEventListener('change', e => { if (e.target.id !== 'qkRememberLearn') return; (ctx.S.prefs ||= {}).remember = e.target.checked; if (!e.target.checked) delete ctx.S.qkToday; ctx.persist(); renderLearn(); });
   document.addEventListener('click', e => { const b = e.target.closest('[data-careforget]'); if (!b) return; care.forget(ctx.S, b.dataset.careforget); ctx.persist(); renderLearn(); });
   // "What I've learned about you": the person can confirm, correct or hide anything the personal model says.
   document.addEventListener('click', e => {
@@ -50,6 +53,22 @@ function modelHTML(S) {
     ${evolved.length ? `<span class="eyebrow">How your plan has evolved</span><div class="stack" style="gap:4px" id="pmEvolved">${evolved.map(x => `<span class="small"><span class="muted">${esc(day(x.day + 'T12:00'))}:</span> ${esc(x.changes.map(c => c.text).join('; '))}${x.hold ? ' (rest day for safety)' : ''}</span>`).join('')}</div>` : ''}
     <p class="muted small" style="margin:0">Learned on this phone from your own logs only. Days you didn't log count as unknown, not missed. This is not medical advice.</p>`;
 }
+/** "What you told QK" (QK intelligence brief, section 02): the quick-start choices saved with Remember on, each with
+ *  Forget, and the Remember switch itself. Forgetting removes the item from every later decision on this phone. */
+const INTENT = { strength: 'Strength', quiet: 'A quiet break', move: 'Easy movement' };
+// The weekly review (js/weekreview.js): four short lines, under a minute to read.
+function weekHTML(S) {
+  let r; try { r = weekReview(S, { weights: [...(S.food?.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], planned: (S.plan?.days || []).length }); } catch (e) { console.warn('week review', e); return ''; }
+  const row = (k, v) => `<div class="lr-row"><span class="lr-tag">${k}</span><span class="small">${esc(v)}</span></div>`;
+  return `<span class="eyebrow">Your week</span><div class="stack" style="gap:6px" id="weekReview">${row('Changed', r.changed)}${row('Helped', r.helped)}${row('Not sure', r.uncertain)}${row('Next', r.next)}</div>`;
+}
+function toldHTML(S) {
+  const told = (S.firstChoices || []).map((x, i) => ({ ...x, i })).reverse(), on = S.prefs?.remember === true;
+  if (!told.length && !S.profile?.quickStart) return '';
+  return `<span class="eyebrow">What you told QK</span><div class="stack" style="gap:6px" id="qkTold">${told.length ? told.map(x => `<div class="lr-row"><span class="small" style="flex:1">${esc(day(x.at))}: ${esc(INTENT[x.intent] || x.intent)}${x.mins ? `, ${x.mins} minutes` : ''}${x.beforeWork ? ', before work' : ''} <span class="muted">(${x.scope === 'standing' ? 'usually' : 'that day'})</span></span><button type="button" class="linkbtn small" data-qkforget="${x.i}">Forget</button></div>`).join('') : '<p class="muted small" style="margin:0">Nothing saved.</p>'}</div>
+    <label class="check small"><input type="checkbox" id="qkRememberLearn" ${on ? 'checked' : ''}> Remember my choices on this phone</label>
+    <p class="muted small" style="margin:0">${on ? 'Your choices are kept on this phone only. Forget removes one; turning this off keeps nothing new.' : 'Off: choices last for the session only and nothing new is saved.'}</p>`;
+}
 function watchHTML(S) {
   const w = care.watching(S, { areaOf: ctx.areaOf }); if (!w.length) return '';
   return `<span class="eyebrow">Keeping an eye on</span><div class="stack" style="gap:6px" id="careWatch">${w.map(x => `<div class="lr-row"><span class="small" style="flex:1">${esc(x.text)}</span>${x.forget ? `<button type="button" class="linkbtn small" data-careforget="${esc(x.id)}">Forget</button>` : ''}</div>`).join('')}</div>
@@ -64,7 +83,7 @@ export function renderLearn() {
   $('#learnCard').innerHTML = `<div><span class="eyebrow">Personal to you</span><h2 class="display h2">${esc(st.label)}</h2></div>
     <div class="lr-steps">${steps}</div><div class="bar"><i style="width:${Math.round(st.progress * 100)}%"></i></div>
     <p class="muted small" style="margin:0">${st.id === 'new' ? `The app is learning how you train, eat, sleep and move. First changes come after ${need || 'a few more workouts'}.` : st.id === 'learning' ? `The app is making small changes from what it has seen in ${L.trainDays} workouts. Full changes after ${need || 'a little more data'}.` : `Your plan is now shaped by ${L.trainDays} workouts over ${L.weeks} weeks, and it keeps changing every month.`}</p>
-    ${ins.length ? `<div class="stack" style="gap:8px">${ins.map(i => `<div class="lr-row"><span class="lr-tag">${esc(AREA[i.area] || i.area)}</span><span class="small">${esc(i.text)}</span></div>`).join('')}</div>` : ''}${watchHTML(S)}${(() => { try { return modelHTML(S); } catch (e) { console.warn('personal model', e); return ''; } })()}`;
+    ${ins.length ? `<div class="stack" style="gap:8px">${ins.map(i => `<div class="lr-row"><span class="lr-tag">${esc(AREA[i.area] || i.area)}</span><span class="small">${esc(i.text)}</span></div>`).join('')}</div>` : ''}${weekHTML(S)}${watchHTML(S)}${toldHTML(S)}${(() => { try { return modelHTML(S); } catch (e) { console.warn('personal model', e); return ''; } })()}`;
 
   try { if (lifelog.keep(S, { names, goal: S.profile?.goal }).length) ctx.persist(); } catch {}
   const story = lifelog.story(S, { names }), keepGoing = lifelog.consistency(S, { names }), todo = learn.toImprove(L, { labels: ctx.faultLabels(), goal: S.profile?.goal });

@@ -1,5 +1,6 @@
 // First import on purpose: the owner preview sandbox must be in place before any module reads storage.
 import * as OP from './ownerpreview.js';
+import { crisisLine as localHelp } from './safety.js';
 import { videoHtml } from './exvideos.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
@@ -185,11 +186,14 @@ const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCy
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
+import { daysFrom as QS_days } from './quickstart.js';
+import * as WX from './weather.js';
+import * as QSUI from './quickstart-ui.js';
 import * as todayCard from './todaycard.js';
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
-const longevityMod = () => (longevityUI ||= import('./longevity-ui.js').then(m => { m.initLongevity({ S, persist: () => persist(), toast: m => toast(m), onSaved: () => { try { bpUI.update(); } catch {} } }); return m; }));
+const longevityMod = () => (longevityUI ||= import('./longevity-ui.js').then(m => { m.initLongevity({ S, persist: () => persist(), toast: m => toast(m), onSaved: () => { try { bpUI.update(); dayBrainUI.refresh({force:true}).catch(()=>{}); } catch {} } }); return m; }));
 import * as scen from './scenarios.js';
 import * as backnav from './backnav.js'; // Back returns to the same scroll position; edge swipe = Back (QK, 2026-12-10)
 let skinUI = null;
@@ -239,6 +243,7 @@ S.gaits ||= [];
 let persistAsked = false, wiping = false, trainSyncT = 0;
 const persist = () => {
   if (wiping) return; // "Delete all my data" is running: nothing may be written back
+  delete S.privateVisit; // the handoff's draft note (v241): the ferritin flow is js/connections.js
   store.save(S);
   clearTimeout(trainSyncT); trainSyncT = setTimeout(() => syncTrainReminders(), 400); // plan, time or a session may have changed
   queueFoodSync(); // meals to Apple Health, when the person turned that on (js/healthsync.js); nothing otherwise
@@ -782,7 +787,11 @@ const dayItems = (full = false) => { let raw = dayItemsRaw(); if (!raw) return n
 // Mid-session "Short on time?" (js/sessioncap.js fitRest): each exercise's sets for today, fixed when the person chose,
 // so what is already done never changes and every screen shows the same trimmed workout.
 const restCap = () => (S.timeCap?.sets && S.timeCap.day === todayKey() ? S.timeCap.sets : null);
-const withRestCap = list => { const rc = restCap(); return rc && list ? list.map(it => (it[0] in rc ? [it[0], rc[it[0]], ...it.slice(2)] : it)).filter(it => !(it[0] in rc) || rc[it[0]] > 0) : list; };
+const withRestCap = list => {
+  const rc = restCap(), g = S.timeCap?.groups || {};
+  if (!rc || !list) return list;
+  return list.map(it => { if (!(it[0] in rc)) return it; const x = [it[0], rc[it[0]], ...it.slice(2)]; if (g[it[0]]) { while (x.length < 5) x.push(''); x[5] = g[it[0]]; } return x; }).filter(it => !(it[0] in rc) || rc[it[0]] > 0);
+};
 // Weak links (js/weaklinks.js): what the engine needs from the app to add correctives safely.
 function wlCtx() {
   const p = S.program && activeProgram(), d = p && programDay(), n = p?.plan?.length || 1;
@@ -798,8 +807,11 @@ bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { 
 cnUI.initConnections({ S: () => S, persist: () => persist(), go: id => tab(id), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} } });
 askUI.initTrainAsk({ S: () => S, persist: () => persist(), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} }, decision: () => dayBrainUI.decision() });
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
-setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S), S.profile?.sex), getCycleSignals: async () => cycleForBrain(await hormonesCycleSignals()) });
-dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => null, onChange: () => { try { renderToday(); } catch {} } });
+setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).filter(x=>x.id!=="ferritin" || x.band==="urgent"), S.profile?.sex), getCycleSignals: async () => cycleForBrain(await hormonesCycleSignals()) });
+dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => wxToday().tempC, weatherLine: od => wxToday(od).note + (S.prefs?.weather ? '' : ' Local forecast is off.'),
+  weatherOn: () => S.prefs?.weather === true,
+  // On sends only the rough location of the city chosen for prayer times (Me > Profile) to the forecast service.
+  toggleWeather: async () => { (S.prefs ||= {}).weather = !S.prefs.weather; if (!S.prefs.weather) delete S.weather; persist(); if (S.prefs.weather) { const r = await WX.refresh(S, (u, o) => fetch(u, o), Date.now(), prayerOpts()); persist(); toast(r.ok ? `Forecast on for ${S.prefs?.prayer?.city || 'your city'} (rough location only).` : `Forecast on, but not available now: ${r.why}.`); } else toast('Forecast off. Tap Hot or Very hot when it is.'); }, onChange: () => { try { renderToday(); } catch {} } });
 // Easy cardio closes every gym workout, by goal: fat loss 20 min, recomposition 15, muscle building 10 (QK,
 // 2026-12-02). Not for athlete, rehab or running plans, and not when the day already has cardio in it.
 function withCardio(items) {
@@ -901,6 +913,9 @@ function renderLaterQ() {
 }
 
 function renderToday() {
+  try { QSUI.render(); } catch (e) { console.warn('quick start', e); }
+  $('#qkHelpLine').textContent=localHelp('en');
+  $('#qkHelpUr').textContent=localHelp('ur');
   try { meInitial(); } catch {}
   try { applyPhotoGate(); } catch {} // Snap meal: adults only (js/aigate.js); re-checked so an 18th birthday unlocks it
   try { renderBloodDue(); } catch (e) { console.warn('blood due', e); }
@@ -947,8 +962,10 @@ function renderToday() {
   $('#sessionMeta').textContent = [p.time, p.place].filter(Boolean).join(' · ');
   rollMonth(); autoDays();
   const plan = planToday(), tgt = Object.fromEntries(plan.map(r => [r.id, r]));
+  // Superset labels (A1, A2…) in the workout list too, including pairs made by "Short on time?" (ledger 09).
+  const tdItems = dayItems() || [], tdLab = Object.fromEntries(SS.labels(tdItems).map((l, i) => [tdItems[i][0], l]));
   $('#todayList').innerHTML = todayItems().map(([k, sets]) => `<button type="button" class="ex-row" data-train="${k}" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer;padding-inline:0"><span class="pic">${icon(iconKey(k))}</span>
-    <div><b>${esc(LIB[k].name)}</b>${LIB[k].pattern ? '<span class="tag">The app checks your form</span>' : '<span class="tag" style="color:var(--z3)">The app coaches your tempo</span>'}</div>
+    <div><b>${tdLab[k] ? `<span class="ss">${tdLab[k]}</span> ` : ''}${esc(LIB[k].name)}</b>${LIB[k].pattern ? '<span class="tag">The app checks your form</span>' : '<span class="tag" style="color:var(--z3)">The app coaches your tempo</span>'}</div>
     <span class="sets">${tgt[k]?.rx ? esc(tgt[k].line) : sets}</span></button>`).join('');
   renderPlan(plan); renderRecover();
 
@@ -1672,7 +1689,7 @@ function adoptExercise(res, t, replay) {
 function saveQuietSet() {
   if (!engine?.reps || !exKey) return;
   const ex = curEx(), reps = engine.reps;
-  S.sessions.push({ at: Date.now(), ex: exKey, name: ex.name, reps, good: engine.goodReps, faults: engine.faultTally, vl: engine.velocityLoss(), tempo: engine.tempo, roms: engine.roms.map(r => Math.round(r.rom)), auto: true, formModel: engine.modelLog?.length ? engine.modelLog : undefined });
+  S.sessions.push({ ...activeStamp(), at: Date.now(), ex: exKey, name: ex.name, reps, good: engine.goodReps, faults: engine.faultTally, vl: engine.velocityLoss(), tempo: engine.tempo, roms: engine.roms.map(r => Math.round(r.rom)), auto: true, formModel: engine.modelLog?.length ? engine.modelLog : undefined });
   persist(); live.sets.push(`${ex.name} ${reps}`); toast(`${ex.name}: ${reps} reps saved`);
 }
 
@@ -1751,7 +1768,7 @@ function endSet() {
   if (reps) {
     const kg = weighted && parseFloat($('#setKg').value) > 0 ? prog.fromUnit(parseFloat($('#setKg').value), unit()) : undefined;
     const rx = live?.rx;
-    S.sessions.push(lastSet = { at: Date.now(), ex: exKey, name: ex.name, reps, good, faults: tally, vl, tempo, roms: roms.map(r => Math.round(r.rom)), kg, demo: live?.source === 'demo' || undefined,
+    S.sessions.push(lastSet = { ...activeStamp(), at: Date.now(), ex: exKey, name: ex.name, reps, good, faults: tally, vl, tempo, roms: roms.map(r => Math.round(r.rom)), kg, demo: live?.source === 'demo' || undefined,
       unsure: engine?.unsureReps || undefined, checks: Object.keys(engine?.checkTally || {}).length ? engine.checkTally : undefined, view: engine?.view, vis: live?.visN ? Math.round(live.visSum / live.visN * 100) / 100 : undefined,
       formModel: engine?.modelLog?.length ? engine.modelLog : undefined, // model and rules per rep (js/rehab-model.js)
       ...(rx ? { target: rx.reps, mode: rx.mode === 'wave' ? 'wave' : undefined, wave: rx.day, rxKg: rx.kg } : {}) });
@@ -2042,7 +2059,7 @@ function endGuided() {
   $('#restWhy').textContent = 'Recovery for the next set'; $('#restCard').hidden = !reps || timed || mode === 'intervals';
   $('#playback').hidden = true;
   const done = timed ? secs >= 10 : reps > 0;
-  if (done) { S.sessions.push({ at: Date.now(), ex: exKey, name: item.name, reps: timed ? 0 : reps, secs: secs || undefined, good: 0, guided: true, kind: item.kind }); persist(); logProgramDay(exKey); }
+  if (done) { S.sessions.push({ ...activeStamp(), at: Date.now(), ex: exKey, name: item.name, reps: timed ? 0 : reps, secs: secs || undefined, good: 0, guided: true, kind: item.kind }); persist(); logProgramDay(exKey); }
   say(!done ? 'Ended.' : timed ? `Done. ${Math.floor(secs / 60)} minutes ${secs % 60} seconds.` : mode === 'intervals' ? `Done. ${reps} rounds. Great work.` : `Set done. ${hold ? reps + ' seconds' : reps + ' reps'}. Nice work.`, { id: 'gsum_' + Date.now(), priority: 'high' });
   // In a workout, rest runs by itself (when there's rest) and QK moves on; otherwise show what's next.
   if (flow) { showFlowNext(); if (done && !$('#restCard').hidden) { stopRest(); $('#restBtn').click(); } }
@@ -3163,7 +3180,7 @@ function renderClasses() {
 }
 function showClass(id) {
   const c = classes.byId(id); if (!c) return;
-  const t = classes.timeline(c, { pain: S.profile.pain || [] }), best = classes.bestScore(S.classes || [], id);
+  const t = classes.timeline(c, { pain: S.profile.pain || [], seated: !!S.profile.seated && !!classes.byId(c.id) }), best = classes.bestScore(S.classes || [], id);
   const blocks = c.blocks.map(b => `<div class="prog-day"><h3>${esc(b.name)} <span class="muted small">· ${b.type === 'intervals' ? `${b.rounds} rounds, ${b.work} s on / ${b.rest} s off` : b.type === 'tabata' ? '8 × 20 s on / 10 s off' : b.type === 'emom' ? `${b.minutes} minutes, every minute` : `${b.secs / 60} minutes, as many rounds as possible`}</span></h3>
     <ol>${(b.moves || []).map(m => { const [id2, reps] = Array.isArray(m) ? m : [m]; return `<li>${esc(classes.MOVES[id2].name)}${reps ? ` <span>${reps} reps</span>` : ''}</li>`; }).join('')}</ol></div>`).join('');
   openSheet(`<div><span class="eyebrow">QK class · ${classes.minutes(c)} min · ${esc(c.level)}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(c.name)}</h2></div>
@@ -3187,7 +3204,7 @@ $('#rsheetBody').addEventListener('click', e => { const b = e.target.closest('[d
 
 let cls = null;
 function startClass(id, { quiet = false, then = null } = {}) {
-  const c = typeof id === 'string' ? classes.byId(id) || routineById(id) : id, { segs, total } = classes.timeline(c, { quiet: quiet || c.quiet || !!sorePounding(), pain: S.profile.pain || [] });
+  const c = typeof id === 'string' ? classes.byId(id) || routineById(id) : id, { segs, total } = classes.timeline(c, { quiet: quiet || c.quiet || !!sorePounding(), pain: S.profile.pain || [], seated: !!S.profile.seated && !!classes.byId(c.id) });
   cls = { c, segs, total, i: -1, left: 0, done: 0, paused: false, score: 0, t0: Date.now(), last: Date.now(), timer: null, then };
   $('#classPlayer').hidden = false; keepAwake(true);
   say(c.routine ? `${c.name}. ${Math.round(total / 60)} minutes. Follow my voice.` : `${c.name}. ${Math.round(total / 60)} minutes. Let's warm up.`, { id: 'class_start', priority: 'now' });
@@ -3655,6 +3672,8 @@ function savePastLog() {
   const rows = L.items.flatMap(it => it.rows.map(r => ({ ex: it.ex, kg: wOut(r.kg), reps: r.reps })));
   const sets = PL.buildSets(rows, L.key, LIB, { sessions: S.sessions, planDay: typeof L.planDay === 'number' ? L.planDay : null });
   if (!sets.length) return toast('Enter the reps for at least one set.');
+  const historyStamp = WL.workoutStamp({ start: sets[0].at });
+  for (const set of sets) Object.assign(set, historyStamp);
   PL.insertSorted(S.sessions, sets); persist(); setTimeout(() => syncNow?.(), 2000);
   const key = L.key; pastLog = null; closeSheet(); tdayKey = key;
   try { renderToday(); } catch (e) { console.warn('past log redraw', e); }
@@ -5390,6 +5409,13 @@ function renderReady() {
 $('#readyHrv') && ($('#readyHrv').onclick = () => morningHrv().then(() => renderReady()));
 $('#readyChange').onclick = () => { $('#readyCard').classList.remove('answered'); $('#readyChange').hidden = true; };
 
+/* ---------- Weather for an outdoor session (js/weather.js) ---------- */
+function wxToday(venue) {
+  const k = dayKey(Date.now()); venue ??= S.dayBrainPrefs?.outdoor?.[k];
+  return WX.sessionTemp({ fc: S.weather, dateKey: k, time: S.plan?.time, venue, now: Date.now() });
+}
+if (S.prefs?.weather) WX.refresh(S, (u, o) => fetch(u, o), Date.now(), prayerOpts()).then(r => { if (r.ok && r.why !== 'fresh') { persist(); try { renderToday(); } catch {} } }).catch(() => {});
+
 /* ---------- The one next step on Today ---------- */
 // Home's Today card: one sentence, one button (js/todaycard.js). The Start button keeps its own handler from
 // renderNext; every other action gets #tcBtn, so exactly one filled button shows.
@@ -6021,7 +6047,7 @@ $('#obDone').onclick = () => {
 $('#obSkip').onclick = () => finishWelcome();
 function finishWelcome() {
   const nm = $('#welcomeName').value.trim(); if (nm && !S.profile.name) { S.profile.name = nm; $('#pName').value = nm; }
-  S.profile.signedUp = true; S.profile.startedAt ||= Date.now(); persist(); meInitial(); // signedUp, not the name, says sign-up is finished
+  S.profile.signedUp = true; S.profile.startedAt ||= Date.now(); if (S.profile.quickStart) S.profile.fullSetup = Date.now(); persist(); meInitial(); // signedUp, not the name, says sign-up is finished
   saveObKnow();
   if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan');
   $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday(); tab(obRoute === 'cycle' ? 'cycle' : 'today');
@@ -6031,6 +6057,24 @@ function finishWelcome() {
   say(`${greeting(S.profile.name)} ${nudgeLine()}`, { id: 'greet', priority: 'high' });
 }
 if (!joined()) drawObAreas(); // sign-up opens on the focus question
+// Quick start (js/quickstart-ui.js): the first screen's "What would you like help with today?".
+QSUI.init({
+  S: () => S, persist: () => persist(), renderToday: () => renderToday(), tab: t => tab(t), toast: t => toast(t),
+  closeWelcome: () => { $('#welcome').hidden = true; bindPlan(); renderPrograms(); tab('today'); },
+  // Strength with no programme yet: a no-equipment session today (asks nothing about kit; the full set-up refines it).
+  setupStrength: () => {
+    if (S.program) return;
+    const id = homeProgramFor('none', 'muscle') || 'anywhereBurn', p = programById(id); if (!p) return;
+    const nd = freq.canAdapt(p) ? 3 : p.days;
+    S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(freq.canAdapt(p) ? { days: nd } : {}) };
+    S.plan ||= {}; S.plan.days = QS_days(new Date().getDay(), nd); S.profile.weeklyGoal = nd;
+  },
+  session: () => { const it = dayItems(); if (!it) return null; const m = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); return { name: todayName(), minutes: m }; },
+  hold: () => lastStep?.kind === 'hold',
+  startWorkout: () => { tab('today'); if (activeProgram()) startFlow(); else tab('train'); },
+  startCalm: () => { tab('calm'); startCalmNow(); },
+  openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
+});
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__shred = { S, CONFIG, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
@@ -6197,12 +6241,13 @@ $('#rsheetBody').addEventListener('click', e => {
   if (!m) { S.timeCap = pre; persist(); closeSheet(); renderToday(); if (exKey) openSetup(exKey); return toast('Back to the full workout.'); }
   const items = dayItems(true) || [], done = Object.fromEntries(items.map(it => [it[0], setsToday(it[0])]).filter(([, n]) => n > 0));
   const r = sessionCap.fitRest(items, done, m, LIB, { warm: warmCount });
-  S.timeCap = { ...(pre || {}), day: todayKey(), left: m, at: Date.now(), sets: r.sets }; persist();
+  S.timeCap = { ...(pre || {}), day: todayKey(), left: m, at: Date.now(), sets: r.sets, groups: r.groups }; persist();
   if (flow) flow.items = flow.items.filter(x => !(x in r.sets) || r.sets[x] > 0);
   const gone = items.filter(it => r.sets[it[0]] === 0 && !done[it[0]]).map(it => LIB[it[0]]?.name || it[0]);
   const fewer = items.filter(it => r.sets[it[0]] > 0 && r.sets[it[0]] < +it[1]).length;
   closeSheet(); renderToday(); if (exKey && (r.sets[exKey] ?? 1) > setsToday(exKey)) openSetup(exKey); else if (flow) nextInFlow();
-  const msg = gone.length || fewer ? `${m} minutes: main lifts stay.${fewer ? ` ${fewer} exercise${fewer === 1 ? '' : 's'} with fewer sets.` : ''}${gone.length ? ` Left out today: ${gone.join(', ')}.` : ''}` : `${m} minutes is enough for the rest. Nothing changes.`;
+  const pairs = Object.keys(r.groups || {}).length / 2 | 0;
+  const msg = gone.length || fewer || pairs ? `${m} minutes: main lifts stay.${pairs ? ` ${pairs * 2} extras paired into supersets.` : ''}${fewer ? ` ${fewer} exercise${fewer === 1 ? '' : 's'} with fewer sets.` : ''}${gone.length ? ` Left out today: ${gone.join(', ')}.` : ''}` : `${m} minutes is enough for the rest. Nothing changes.`;
   toast(msg); say(msg, { priority: 'high' });
 });
 // Skip: twice in four weeks and QK swaps it out for good.
@@ -6484,7 +6529,7 @@ $('#qlReps').onchange = e => { if (ql) { const v = parseInt(e.target.value, 10);
 $('#qlFeel').addEventListener('click', e => {
   const b = e.target.closest('[data-qlog]'); if (!b || !ql) return;
   const rir = +b.dataset.qlog, k = ql.k, it = LIB[k];
-  S.sessions.push(lastSet = { at: Date.now(), ex: k, name: it.name, reps: ql.reps, kg: ql.cls ? ql.kg : undefined, rir, manual: true, target: ql.target });
+  S.sessions.push(lastSet = { ...activeStamp(), at: Date.now(), ex: k, name: it.name, reps: ql.reps, kg: ql.cls ? ql.kg : undefined, rir, manual: true, target: ql.target });
   logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
   try { bsUI.afterSet(); } catch (e) { console.warn('bioscan', e); }
   $$('#qlFeel button').forEach(x => x.classList.toggle('on', x === b)); setTimeout(() => $$('#qlFeel button').forEach(x => x.classList.remove('on')), 900);
@@ -6527,6 +6572,13 @@ function qlRest(secs, then) {
 // Every exercise and set row is visible. Weights come from QK's plan; ✓ logs a set, tapping it again undoes it.
 // Sets go in any order, can be edited after logging, and the camera form check is an option per exercise.
 // The open workout is kept in S.wl, so closing the app never loses it: Training then says "Continue workout".
+// No synthetic session boundaries for stand-alone sets without an open list.
+function activeStamp() {
+  const w = S.wl;
+  if (!w || (w.done && !w.review) || w.day !== todayKey()) return {};
+  if (w.review && !w.identity) return {};
+  return WL.workoutStamp(w);
+}
 let wl = S.wl?.day === new Date().toDateString() && !S.wl.done ? S.wl : null, wlTimer = null, wlClock = null;
 /** Today's started, unfinished workout: { done, total } sets, or null. */
 function wlOpen() {
@@ -6558,8 +6610,9 @@ function wlPlan(k) {
 }
 const wlFirstTime = k => !!prog.liftClass(LIB[k]) && !S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && new Date(s.at).toDateString() !== todayKey());
 function openWorkLog(ids) {
+  if (wl && !wl.identity && !wl.done) wl.legacy = true;
   if (!wl || wl.day !== todayKey() || wl.done) wl = { day: todayKey(), start: Date.now(), extra: {}, edit: {}, next: {}, feel: null };
-  wl.ids = ids; S.wl = wl; persist(); tab('workout'); renderWorkLog(); keepAwake?.(true);
+  WL.workoutStamp(wl); wl.ids = ids; S.wl = wl; persist(); tab('workout'); renderWorkLog(); keepAwake?.(true);
   clearInterval(wlClock); wlClock = setInterval(() => { if (!$('#workout').classList.contains('on')) return; const s = Math.floor((Date.now() - wl.start) / 1000); $('#wlTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
 }
 /** Working sets logged today for one exercise (warm-ups left out). */
@@ -6624,7 +6677,7 @@ function renderWorkLog() {
   if (!wl) return;
   const u = unit(), show = kg => (kg == null ? '' : +prog.toUnit(kg, u).toFixed(2));
   const exs = wl.ids.filter(k => LIB[k]).map(k => {
-    const plan = wlPlan(k), e = WL.exerciseRows(S.sessions, k, plan, { extra: wl.extra[k] || 0, nextKg: wl.next[k] ?? null, types: wl.types?.[k] || {} });
+    const plan = wlPlan(k), e = WL.exerciseRows(WL.forWorkout(S.sessions, wl), k, plan, { extra: wl.extra[k] || 0, nextKg: wl.next[k] ?? null, types: wl.types?.[k] || {} });
     e.rows.forEach(r => { const ed = wl.edit[k]?.[r.n]; if (ed && !r.done) Object.assign(r, ed); });
     return { ...e, plan, loggable: wlLoggable(k) };
   });
@@ -6755,7 +6808,7 @@ $('#wlList').addEventListener('click', e => {
     const mn = t.closest('[data-cdmin]'); if (mn) { c.min = +mn.dataset.cdmin; return renderWorkLog(); }
     if (t.closest('[data-cddone]')) {
       const kcal = CARDIO.kcal(c.m, c.min, S.profile.weightKg);
-      S.sessions.push({ at: Date.now(), ex: k, name: LIB[k].name, reps: 1, mins: c.min, machine: c.m, kcal, manual: true });
+      S.sessions.push({ ...activeStamp(), at: Date.now(), ex: k, name: LIB[k].name, reps: 1, mins: c.min, machine: c.m, kcal, manual: true });
       logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
       say(kcal ? `${c.min} minutes done. About ${kcal} calories.` : `${c.min} minutes of cardio done.`, { priority: 'high' });
       return renderWorkLog();
@@ -6774,7 +6827,7 @@ $('#wlList').addEventListener('click', e => {
     if (!v.reps) return toast('Enter the reps first.');
     // No typo question: what they lift is what they lift (QK, 2026-12-04).
     const ty = wl.types?.[k]?.[row.dataset.wln] || '';
-    const s = { at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: ty === 'F' ? 0 : 2.5, manual: true, target: plan.reps, ...(ty ? { type: ty } : {}) };
+    const s = { ...activeStamp(), at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: ty === 'F' ? 0 : 2.5, manual: true, target: plan.reps, ...(ty ? { type: ty } : {}) };
     S.sessions.push(lastSet = s); logProgramDay(k); persist(); wl.justTicked = true; setTimeout(() => syncNow?.(), 2000);
     if (ty !== 'W') delete wl.edit[k]?.[row.dataset.wln]; // a warm-up row keeps its own weight if the set is undone
     // Ask how it felt only where it matters: a lift's first set ever (sets the working weight) and the last
@@ -6889,7 +6942,7 @@ $('#wlBack').onclick = () => { tab('train'); renderToday(); };
 $('#wlRestToggle').onclick = () => { const P = (S.prefs ||= {}); P.restTimer = P.restTimer === false; persist(); if (P.restTimer === false) { clearInterval(wlTimer); $('#wlRest').hidden = true; restAlert(0); RA.endRest(); } renderWorkLog(); };
 $('#wlFinish').onclick = () => {
   if (wl?.review) { clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest(); delete wl.review; persist(); tab('train'); renderToday(); return toast('Changes saved.'); }
-  const done = wl?.ids.some(k => setsToday(k) > 0);
+  const done = wl?.ids.some(k => WL.todaySets(WL.forWorkout(S.sessions, wl), k).length > 0);
   if (!done) return toast('Log at least one set first, or go back to Today.');
   clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest();
   if (wl) { wl.done = true; S.wl = wl; persist(); }
@@ -7026,7 +7079,7 @@ function renderLifeCards() {
   // ----- Also working on (js/goals.js): asked in Me > Profile; today's small steps sit in Training -----
   top.shift(); // the week card: the programme card already shows this week's sessions (QK, 2026-12-04)
   const gp2 = goalsMod.plan(S.profile, S, now), train = [];
-  if (gp2.today.length) train.push(`<div class="card stack" id="alsoCard" style="gap:6px"><div class="card-head"><b>Also today</b><span class="muted small">${gp2.today.length - gp2.left} of ${gp2.today.length} done</span></div>${gp2.today.map(t => `<button type="button" class="lf-row also-row ${t.done ? 'done' : ''}" ${t.go ? `data-go="${t.go}"` : `data-life="gotab" data-tab="${t.tab}"`}><span><b>${t.done ? '✓ ' : ''}${esc(t.title)}</b><span class="muted small" style="display:block">${esc(t.done ? 'Done today.' : t.sub)}</span></span></button>`).join('')}</div>`);
+  if (gp2.today.length) train.push(`<div class="card stack" id="alsoCard" style="gap:6px"><div class="card-head"><b>Also today</b><span class="muted small">${gp2.today.length - gp2.left} of ${gp2.today.length} done</span></div>${gp2.today.map(t => `<button type="button" class="lf-row also-row ${t.done ? 'done' : ''}" ${t.go ? `data-go="${t.go}"` : `data-life="gotab" data-tab="${t.tab}"`}><span><b>${t.done ? '✓ ' : ''}${esc(t.title)}</b><span class="muted small" style="display:block">${esc(t.done ? 'Done today.' : t.sub)}</span></span></button>${t.id === 'brain' ? `<button type="button" class="linkbtn small" data-life="nogames" aria-pressed="${!!S.prefs?.noGamesBeforeWork}">${S.prefs?.noGamesBeforeWork ? 'Allow games before work' : 'No games before work'}</button>` : ''}`).join('')}</div>`);
   // ----- Heavier clients, hunger and diet breaks (js/heavier.js) -----
   const losing = N.effectiveGoal(S.profile, now) === 'lose'; // a held cut (under 18, pregnant, underweight) gets no hunger question or break offer
   if (losing) F2.dietSince ||= now; else F2.dietSince = null;
@@ -7051,8 +7104,10 @@ function renderAlsoSettings() {
   box.innerHTML = alsoPicker();
   const fits = goalsMod.plan(S.profile, S).today.filter(t => t.fit).map(t => `<p class="muted small" style="margin:0"><b>${esc(t.title)}:</b> ${esc(t.fit)}</p>`).join('');
   $('#pAlsoFit').innerHTML = fits;
+  { const se = $('#pSeated'); if (se) se.checked = !!S.profile.seated; }
   const li = $('#pLowImpact'); if (li) { $('#pLowImpactWrap').hidden = heavier.tier(S.profile) == null; li.checked = heavier.lowImpactOn(S.profile); }
 }
+document.addEventListener('change', e => { if (e.target?.id !== 'pSeated') return; S.profile.seated = e.target.checked; persist(); toast(e.target.checked ? 'Seated only: classes now use chair versions of every move.' : 'Standing moves are back in classes.'); });
 document.addEventListener('change', e => { if (e.target?.id !== 'pLowImpact') return; S.profile.lowImpact = e.target.checked; persist(); try { renderToday(); } catch {} toast(e.target.checked ? 'Joint-friendly training is on.' : 'Joint-friendly training is off: jumps are back in your sessions.'); });
 try { renderAlsoSettings(); } catch {}
 document.addEventListener('click', e => {
@@ -7060,6 +7115,7 @@ document.addEventListener('click', e => {
   const F2 = (S.food ||= {}), now = Date.now(), act = b.dataset.life;
   if (act === 'commit') { const n = motivate.commit(S, +b.dataset.n, now); pickingWeek = false; persist(); renderToday(); return toast(`${n} sessions this week. I'll keep count.`); }
   if (act === 'recommit') { pickingWeek = true; return renderToday(); }
+  if (act === 'nogames') { (S.prefs ||= {}).noGamesBeforeWork = !S.prefs.noGamesBeforeWork; persist(); renderToday(); return toast(S.prefs.noGamesBeforeWork ? `Done: no game suggestions before ${goalsMod.workStart(S)} on work days. Games stay on Mind.` : 'Games can be suggested before work again.'); }
   if (act === 'gotab') { return document.querySelector(`.tabs [data-tab="${b.dataset.tab}"]`)?.click(); }
   if (act === 'also') { S.profile.also = goalsMod.toggle(S.profile.also || [], b.dataset.id, S.profile.goal); S.profile.alsoAsked = true; persist(); renderAlsoSettings(); try { applyToolPrefs(); } catch {} return renderToday(); }
   if (act === 'hunger') { (F2.hunger ||= []).push({ at: now, level: +b.dataset.n }); F2.hunger = F2.hunger.slice(-60); F2.hungerOffer = null; persist(); return renderToday(); }
@@ -7089,7 +7145,7 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-videodone]'); if (!b) return;
   const v = videoMod.playable().find(x => x.id === b.dataset.videodone); if (!v) return;
-  S.sessions.push({ at: Date.now(), ex: 'video:' + v.id, name: v.title, reps: 0, secs: (v.minutes || 0) * 60, good: 0, guided: true, kind: v.kind === 'reformer' || v.kind === 'mat' ? 'pilates' : v.kind });
+  S.sessions.push({ ...WL.workoutStamp({start:Date.now()}), at: Date.now(), ex: 'video:' + v.id, name: v.title, reps: 0, secs: (v.minutes || 0) * 60, good: 0, guided: true, kind: v.kind === 'reformer' || v.kind === 'mat' ? 'pilates' : v.kind });
   persist(); closeSheet(); renderToday(); toast(`${v.title} done. Logged.`);
 });
 /* ---------- Sport situations, fluids and fight camp (sheet opened from Train) ---------- */

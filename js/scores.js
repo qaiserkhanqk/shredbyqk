@@ -109,10 +109,10 @@ export function fitnessAge({ age, sex, waist, rhr, perWeek = 0, minutes = 50 }) 
   if (!r) return { missing: ['waist', 'resting heart rate'] }; // outside realistic ranges: ask them to re-measure
   return { age: r.fitnessAge, vo2: r.vo2, actualAge: r0(age), diff: r.diff };
 }
-/** The latest Fitness Age test, if there is one from the last 60 days (re-scored if training stopped). */
+/** Do not let the rolling score replace a dated assessment, even after 60 days. */
 function tested(S, now) {
-  const live = FA.liveFitAge(S.fitage || [], S.sessions || [], now);
-  return live && now - live.at < 60 * DAY ? { age: live.fitnessAge, vo2: live.vo2, actualAge: live.age, diff: live.fitnessAge - live.age, tested: true, lapsed: live.lapsed } : null;
+  const live = FA.liveFitAge(FA.visibleTests(S,now), S.sessions || [], now);
+  return live ? { age: live.fitnessAge, vo2: live.vo2, actualAge: live.age, diff: live.fitnessAge - live.age, tested: true, at: live.at, needsUpdate: live.needsUpdate } : null;
 }
 
 /** Everything for the Today card and the coach. */
@@ -124,12 +124,12 @@ export function allScores(S, now = Date.now()) {
   const weakest = have.sort((a, b) => a[1].score - b[1].score)[0];
   const health = out(healthVal, have.length >= 2 ? `From your ${have.map(([k]) => k).join(', ')} scores.` : 'Two of the scores below give you a health score.',
     weakest ? weakest[1].fix : 'Log your meals and answer the morning card for a few days.', { weakest: weakest?.[0] || null });
-  const fit = tested(S, now) || fitnessAge(fitnessInputs(S, now));
+  const fit = S.prefs?.hideFitnessAge ? { hidden:true, missing:[] } : tested(S, now) || { missing: ['confirmed Fitness Age inputs'] };
   return { health, nutrition, recovery, activity, workout, fitness: fit };
 }
 
 /** Compact version for sync to the coach dashboard. */
 export const scoreSummary = s => ({
   health: s.health.score, nutrition: s.nutrition.score, recovery: s.recovery.score, activity: s.activity.score, workout: s.workout.score,
-  fitnessAge: s.fitness.age ?? null, age: s.fitness.actualAge ?? null,
+  fitnessAge: s.fitness.age ?? null, fitnessAgeAt: s.fitness.at ?? null, age: s.fitness.actualAge ?? null,
 });

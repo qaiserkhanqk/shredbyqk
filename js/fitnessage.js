@@ -121,21 +121,30 @@ export function rhrNote(rhr) {
   return { level: 'low', text: `${rhr} bpm: on the high side. Each 10 beats higher was linked to about 9% higher mortality. Cardio brings it down.` };
 }
 
-/* ---------- When training stops ---------- */
-// The HUNT model's activity term: stop meeting the guideline and the estimate drops by 3.1 (men) / 2.7 (women)
-// mL/kg/min. We switch it off after 14 days with no training, so a busy week doesn't count against anyone.
+/* A gap in logging can prompt a review. Only a confirmed reassessment changes the result. */
 export const LAPSE_DAYS = 14;
 export function daysSinceTraining(sessions = [], now = Date.now()) {
-  const real = sessions.filter(s => !s.demo).map(s => s.at);
+  const real = sessions.filter(s => !s.demo && Number.isFinite(s.at) && s.at <= now).map(s => s.at);
   return real.length ? Math.floor((now - Math.max(...real)) / 864e5) : null;
 }
-/** The latest test re-scored for today: if they've stopped training, the activity term goes. */
-export function liveFitAge(tests = [], sessions = [], now = Date.now()) {
-  const t = tests[tests.length - 1]; if (!t) return null;
-  const off = daysSinceTraining(sessions, now), lapsed = t.active && off !== null && off >= LAPSE_DAYS;
-  if (!lapsed) return { ...t, lapsed: false, daysOff: off };
-  const r = fitnessAge({ sex: t.sex, age: t.age, waistCm: t.waist, rhr: t.rhr, active: false });
-  return { ...t, ...r, active: false, was: t.fitnessAge, lapsed: true, daysOff: off };
+// A legacy estimate is a historical record. An explicit projection, a corrupt
+// timestamp or a later record cannot substitute for the assessment in this view.
+export function validTest(t, now) {
+  return t && Number.isFinite(t.at) && t.at > 0 && t.at <= now &&
+    Number.isFinite(t.fitnessAge) && t.fitnessAge >= 18 && t.fitnessAge <= 90 &&
+    !t.lapsed && !t.projection && !t.deleted;
 }
-/** What it would be if they stopped now (sent to the server so a closed app can still be reminded). */
-export function ifStopped(t) { return t?.active ? fitnessAge({ sex: t.sex, age: t.age, waistCm: t.waist, rhr: t.rhr, active: false })?.fitnessAge ?? null : null; }
+export function visibleTests(S, now=Date.now()) {
+  return S?.prefs?.hideFitnessAge ? [] : (S?.fitage || []).filter(t=>validTest(t,now)).sort((a,b)=>a.at-b.at);
+}
+export function liveFitAge(tests = [], sessions = [], now = Date.now()) {
+  const t = tests.filter(t => validTest(t,now))
+    .reduce((latest, item) => !latest || item.at >= latest.at ? item : latest, null);
+  if (!t) return null;
+  const off = daysSinceTraining(sessions, now);
+  const ageDays = Math.floor((now - t.at) / 864e5);
+  const gap = ageDays >= LAPSE_DAYS && off !== null && off >= LAPSE_DAYS;
+  return { ...t, daysOff: off, lapsed: false, needsUpdate: gap || ageDays >= RETEST_DAYS };
+}
+// Backward compatible for clients with an old import. No counterfactual score goes to another device.
+export function ifStopped() { return null; }

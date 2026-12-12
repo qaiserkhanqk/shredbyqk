@@ -1315,6 +1315,12 @@ export function deficitHeld(p = {}, now = Date.now()) {
   if (+p.dietBreak?.until > now) return 'break';
   return null;
 }
+/** Underweight, held at maintenance, and still losing (simulation finding, 12 Dec 2026): the app has nothing more to
+ *  change, so it says so and points to a doctor. perWeek from js/weekly.js weightTrend over 28 days. Never a diagnosis. */
+export const STILL_LOSING = 'Your weight is still going down, and it is already below the healthy range for your height. Please see your doctor soon. The app will not suggest anything that lowers it further.';
+export function stillLosing(p = {}, trend = null, now = Date.now()) {
+  return deficitHeld(p, now) === 'underweight' && !!trend && trend.spanDays >= 14 && trend.perWeek <= -0.2;
+}
 /** The food goal the numbers actually use: "lose" turns into "maintain" when a deficit is held back (see above). */
 export function effectiveGoal(p = {}, now = Date.now()) {
   const g = dietGoal(p);

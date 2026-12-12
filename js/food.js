@@ -6,6 +6,7 @@
 //    who cooked it, meat or gravy, and oil.
 //  - Add a place: clients add their own dhaba or cart; each item is tied to a dish model.
 //  - Water taps, weigh-ins, and QK's weekly report (js/weekly.js).
+import * as NOCAL from './nocal.js';
 import * as N from './nutrition.js';
 import * as CP from './calpick.js';
 import { hindiToRoman } from './translit.js';
@@ -140,6 +141,9 @@ function stepsCard() {
 }
 export function initFood(c) {
   ctx = c; F(); applyShared();
+  NOCAL.watch($('#food'), () => NOCAL.on(ctx.S)); // calorie-free mode (js/nocal.js)
+  $('#tNoCal') && ($('#tNoCal').checked = NOCAL.on(ctx.S));
+  $('#tNoCal') && ($('#tNoCal').onchange = e => { (ctx.S.prefs ||= {}).noCalories = e.target.checked; ctx.persist(); renderFood(); ctx.toast(e.target.checked ? 'Calorie-free: meals, portions and protein only. Your plan is unchanged.' : 'Calories are shown again.'); });
   onPlacesLoaded(() => { if ($('#foodSearch')?.value) renderResults(); }); // typed before the restaurant lists loaded: search again
   $('#foodPlan').onclick = onPlanClick;
   $('#foodSupp') && ($('#foodSupp').onclick = e => { if (onMySupp(e)) return; const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; if (ctx.S.profile) ctx.S.profile.healthFlags = [...fl].filter(x => ['pregnant', 'kidney'].includes(x)); ctx.persist(); renderSupp(); });
@@ -539,7 +543,7 @@ function mySuppHTML(c) {
   const totHTML = tot.length ? `<div class="supp-totals" id="suppTotals"><span class="eyebrow">${tr('Daily totals')}</span>${tot.map(x => `<p class="small${x.over ? ' over' : ''}" style="margin:0" data-supptot="${x.key}"><b>${esc(x.name)}: ${fmt(x.amount)} ${x.unit}</b> from ${esc(x.sources.join(' + '))}. ${x.over
       ? `That's above the usual daily upper limit of ${fmt(x.max)} ${x.unit} ${esc(x.why)}. Consider a lower dose, and check with your doctor or pharmacist.`
       : `Under the usual daily limit of ${fmt(x.max)} ${x.unit}.`}</p>`).join('')}</div>` : '';
-  const cl = SUPP.clashes(mine, { foodToday: dayFood.map(x => x.name || ''), testSoon: { tsh: !!bloodTestDue(ctx.S) } });
+  const cl = SUPP.clashes(mine, { foodToday: dayFood.map(x => x.name || ''), testSoon: { tsh: !!bloodTestDue(ctx.S) }, meds: Object.keys(ctx.S?.profile?.health || {}).filter(k => k !== 'pregnant' && ctx.S.profile.health[k]), flags: SUPP.declaredFlags(ctx.S) });
   const clHTML = cl.length ? `<div class="supp-totals" id="suppClashes"><span class="eyebrow">${tr('Worth knowing')}</span>${cl.map(x => `<p class="small${x.level === 'warn' ? ' over' : ''}" style="margin:0" data-suppclash="${x.id}">${esc(x.text)}</p>`).join('')}</div>` : '';
   return `<div class="stack" id="mySupp"><div class="card-head"><b>${tr('My supplements')}</b>${mine.length && !future ? `<span class="data small" id="suppTaken">${took.size ? [...took].filter(id => mine.some(m => m.id === id)).length : 0} / ${mine.length} ${viewDays === 0 ? tr('today') : esc(when)}</span>` : ''}</div>
     ${rows || (mine.length ? '' : `<p class="muted small" style="margin:0">${tr('Tap Take on the ones above that you use, or add your own below. The app compares each dose with what studies used. General information, not medical advice.')}</p>`)}
@@ -820,6 +824,7 @@ export function renderFood() {
     ${t && left < 0 ? `<p class="muted small" style="margin:4px 0 0">${fmt(-left)} kcal above ${today ? 'today\'s' : 'that day\'s'} target. That's fine: the weekly numbers count, not one day. Keep logging.</p>` : ''}
     ${today ? dayWhy(t) : viewDays > 0 && t?.day && (t.day.event || t.day.big) ? dayWhy(t) : ''}
     ${t?.held && t.held !== 'break' ? `<p class="muted small" id="heldWhy" style="margin:4px 0">${esc(t.heldWhy)}</p>` : ''}
+    ${t?.held === 'underweight' && N.stillLosing(ctx.S.profile, weightTrend([...F().weights, ...(ctx.S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))], Date.now(), 28)) ? `<p class="small" id="heldStillLosing" style="margin:4px 0">${esc(N.STILL_LOSING)}</p>` : ''}
     ${bar(tr('Protein'), d.protein, t?.protein, 'g')}
     ${pn ? `<div class="pnudge"><span class="small"><b>${tr('Protein left')} ${pn.left} g.</b> ${tr('One tap:')}</span><div class="chips-scroll">${pn.ideas.map(i => `<button type="button" class="mchip" data-pidea="${i.id}">${esc(i.label)} · ${i.protein} g</button>`).join('')}</div></div>` : ''}
     ${today ? `<div class="water water-l"><div class="water-top"><span class="eyebrow">${tr('Water')}</span><span class="data" id="waterNow">${fmtL(glasses)} / ${fmtL(wGoal)}</span></div>

@@ -56,6 +56,14 @@ const KIND_ORDER = ['support', 'plan', 'forecast', 'doctor', 'mind', 'habit', 'p
  * Today's decision. opts: { now, bloods, cycle, dna, wristTemp, tempC } (adapter results, already resolved).
  * @returns { day, changes, rejected, fired, cards, explain, locked, coach, signals, ctx, plannedNext }
  */
+// A fluid limit the person entered, or a declared kidney or heart condition (or blood-pressure medicine): heat never
+// asks them to drink more; it points to their own limit (QK intelligence brief I04: preserve fluid restrictions).
+function fluidText(S, setting, value) {
+  if (setting !== 'recovery' || value !== 'fluids') return null;
+  const p = S?.profile || {}, h = p.health || {}, f = new Set([...(p.healthFlags || []), ...(S?.food?.supp?.flags || [])]);
+  if (p.fluidLimit || h.bpMeds || f.has('kidney') || f.has('heart')) return 'Keep to the fluid amount your doctor gave you, even in the heat. Train in the cooler part of the day instead';
+  return null;
+}
 export function decideToday(S, opts = {}) {
   const now = opts.now ?? Date.now(), st = state(S, now);
   const g = gather(S, { ...opts, now, history: st.days }), day = g.day, sig = { ...g.signals }, ctx = { ...g.ctx };
@@ -81,7 +89,7 @@ export function decideToday(S, opts = {}) {
       if (dir(setting, value) > 0 && flagDay) { rejected.push({ ...base, reason: 'no-increase' }); continue; }
       if (decided[setting]) { rejected.push({ ...base, reason: 'overruled', by: decided[setting].rule }); continue; }
       if (r.tier > TIER.safety && flipped(st, setting, value, day)) { rejected.push({ ...base, reason: 'no-flip' }); continue; }
-      decided[setting] = { ...base, text: SETTINGS[setting]?.[value]?.text || value, why: whyOf(r, sig), private: (r.why || []).some(k => sig[k]?.private) };
+      decided[setting] = { ...base, text: fluidText(S, setting, value) || SETTINGS[setting]?.[value]?.text || value, why: whyOf(r, sig), private: (r.why || []).some(k => sig[k]?.private) };
     }
   }
   let changes = Object.values(decided).sort((a, b) => a.tier - b.tier);

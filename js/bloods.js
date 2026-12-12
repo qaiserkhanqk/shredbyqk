@@ -117,7 +117,10 @@ export const TIMES = Object.freeze([{ id: 'morning', label: 'Morning' }, { id: '
  */
 export function readResult({ id, value, unit, labLow, labHigh, at = Date.now(), phase, cycleDay, time } = {}) {
   const m = marker(id); if (!m) return { ok: false, error: 'Pick a test from the list.' };
-  const u = unitFor(m, unit) || m.units[0], v = parseFloat(value);
+  if (unit != null && !unitFor(m, unit)) return {ok:false,error:'Confirm the unit printed on your report.'};
+  if (!Number.isFinite(at) || at <= 0 || !Number.isFinite(new Date(at).getTime())) return {ok:false,error:'Check the sample date.'};
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(value).trim())) return {ok:false,error:'Enter one complete number. Check the decimal point.'};
+  const u = unitFor(m, unit) || m.units[0], v = Number(value);
   if (!(v >= 0) || !Number.isFinite(v)) return { ok: false, error: 'Type the number from your report.' };
   const si = toSI(m, u, v);
   if (si < m.plausible[0] || si > m.plausible[1]) return { ok: false, error: `${v} ${u} doesn't look right for ${m.name}. Check the number and the unit on your report.` };

@@ -47,11 +47,11 @@ ok('the register keeps acne as "insufficient evidence" and mood as "do nothing"'
 ok('private timeline (A): the result and each report, in date order', fa.timeline.length === 4 && fa.timeline.every((x, i, a) => !i || a[i - 1].at <= x.at) && /Ferritin .*below the range/.test(fa.timeline[3].what), fa.timeline);
 ok('Today (A) is the invitation', fa.todayCard === fa.invitation);
 const coachA = JSON.stringify(BP.forSync(A)), coachB = JSON.stringify(BP.forSync(Bc));
-ok('coach view: sees the ferritin result for both', /ferritin/i.test(coachA) && /ferritin/i.test(coachB));
-const onlyA = JSON.parse(coachA).changes.filter(c => !JSON.parse(coachB).changes.some(d => d.key === c.key));
-ok('coach view (A): the only extra is the lighter day A chose, without why A felt the need', onlyA.length === 1 && onlyA[0].key === 'ferritin:lighterDay' && !/tired|period|shedding|hair/i.test(JSON.stringify(onlyA)), onlyA);
-ok('coach view: no reports in either copy', !/shedding|heavier periods|reported|noticed/i.test(coachA + coachB));
-ok('coach view: A and B differ only by A\'s chosen change', JSON.parse(coachA).results.length === JSON.parse(coachB).results.length);
+// QK health update (12 Dec): a coach link alone is not permission for a ferritin result, so the coach copy leaves it out
+// entirely, including a lighter day chosen because of it. Stricter than before: both clients look the same to the coach.
+ok('coach view: no ferritin result, change or reason for either client', !/ferritin|iron/i.test(coachA + coachB));
+ok('coach view: no reports in either copy', !/shedding|heavier periods|reported|noticed|tired/i.test(coachA + coachB));
+ok('coach view: A and B are identical', coachA === coachB, [coachA, coachB]);
 
 /* ---------- Correcting the report ---------- */
 C.report(A, 'heavy', false, NOW);

@@ -79,7 +79,6 @@ export const RULES = Object.freeze([
   { id: 'mind.low-mood', tier: 2, area: 'mind', why: ['mood'], when: { s: 'mood', op: '<=', v: 2 }, set: {},
     card: C('A low day. A short Mind session, like three good things or a few minutes of breathing, is there if you want it.', 'mind', { go: 'brain' }) },
   /* ---- 3 Bloods (bands come from the bloods module; results over 6 months old never change the plan) ---- */
-  { id: 'bloods.ferritin-low', tier: 3, area: 'bloods', why: ['blood.ferritin'], when: lowBlood('ferritin'), set: { session: 'no-hiit', food: 'iron' } },
   { id: 'bloods.vitd-low', tier: 3, area: 'bloods', why: ['blood.vitd'], when: lowBlood('vitd'), set: { food: 'vitamin-d' } },
   { id: 'bloods.b12-low', tier: 3, area: 'bloods', why: ['blood.b12'], when: lowBlood('b12'), set: { food: 'b12' } },
   /* ---- 4 Cycle (natural cycles only, with enough evidence) ---- */
@@ -109,8 +108,8 @@ export const RULES = Object.freeze([
   { id: 'skin.routine', tier: 6, area: 'skin', why: ['skinRoutine'], when: { s: 'skinRoutine', f: 'todayDone', op: '==', v: false }, card: C('Your skin routine for today is still open. Two minutes, morning or evening.', 'skin', { go: 'skinroutine' }) },
   { id: 'skin.persistent', tier: 6, area: 'skin', why: ['breakouts'], when: { any: [{ s: 'breakouts', op: '>=', v: 10 }, { s: 'breakouts', f: 'severe', op: '==', v: true }] }, card: C('Breakouts on most days for two weeks. Worth seeing a dermatologist: they can look at it properly.', 'doctor') },
   { id: 'hair.persistent', tier: 6, area: 'hair', why: ['shedding'], when: { s: 'shedding', f: 'persistent', op: '==', v: true }, card: C('Your comb counts have stayed high for weeks. Worth seeing a dermatologist early: they can check what is behind it.', 'doctor') },
-  { id: 'hair.link', tier: 6, area: 'hair', why: ['shedding', 'blood.ferritin', 'blood.vitd', 'blood.tsh', 'protein', 'stress'],
-    when: { all: [{ s: 'shedding', f: 'pct', op: '>=', v: 50 }, { any: [lowBlood('ferritin'), lowBlood('vitd'), { all: [{ s: 'blood.tsh', op: 'in', v: ['out', 'borderline'] }, { s: 'blood.tsh', f: 'stale', op: '!=', v: true }] }, { s: 'protein', op: '<', v: 60 }, { s: 'stress', op: '>=', v: 5 }] }] },
+  { id: 'hair.link', tier: 6, area: 'hair', why: ['shedding', 'blood.vitd', 'blood.tsh', 'protein', 'stress'],
+    when: { all: [{ s: 'shedding', f: 'pct', op: '>=', v: 50 }, { any: [lowBlood('vitd'), { all: [{ s: 'blood.tsh', op: 'in', v: ['out', 'borderline'] }, { s: 'blood.tsh', f: 'stale', op: '!=', v: true }] }, { s: 'protein', op: '<', v: 60 }, { s: 'stress', op: '>=', v: 5 }] }] },
     card: C('Pattern noticed: your comb counts went up in the same weeks as other changes in your logs. Worth mentioning to a dermatologist or your doctor.', 'pattern') },
   { id: 'dna.test-first', tier: 6, area: 'dna', why: ['dna.vitaminD'], when: { all: [{ s: 'dna.vitaminD', op: '==', v: 'low' }, { not: { s: 'blood.vitd' } }] }, card: C('Next time you get blood work done, ask for vitamin D first.', 'test') },
   { id: 'dna.caffeine', tier: 6, area: 'dna', why: ['dna.caffeine'], when: { all: [{ s: 'dna.caffeine', op: '==', v: 'slow' }, { not: { ctx: 'caffeineMeasured' } }, NOT_FASTING, { not: { ctx: 'shift' } }, { not: { ctx: 'minor' } }] }, card: C('Try your last coffee before noon for a couple of weeks and see how you sleep.', 'habit', { habit: 'caffeine' }) },

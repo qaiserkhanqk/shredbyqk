@@ -72,11 +72,11 @@ const extra = (S, k, v) => { S.moodLog = setExtra(S.moodLog, TODAY, k, v); retur
   const d = decide(S, { bloods, cycle });
   ok('safety wins intensity over cycle', setOf(d).intensity === 'rest', setOf(d));
   ok('safety wins session over bloods', setOf(d).session === 'rest-day', setOf(d));
-  ok('bloods session overruled by safety', d.rejected.some(r => r.rule === 'bloods.ferritin-low' && r.setting === 'session' && r.reason === 'overruled'), d.rejected);
+  ok('isolated ferritin is private and cannot prescribe a session', !fired(d, 'bloods.ferritin-low'));
   const S2 = extra(mood(base({ profile: { sex: 'female', age: 30 } })), 'cramps', 3);
   const d2 = decide(S2, { bloods, cycle });
-  ok('bloods beats cycle (food)', d2.changes.find(c => c.setting === 'food')?.rule === 'bloods.ferritin-low', d2.changes);
-  ok('cycle change dropped by the cap after bloods', d2.rejected.some(r => r.rule === 'cycle.period-cramps' && ['cap', 'overruled'].includes(r.reason)), d2.rejected);
+  ok('isolated ferritin cannot drive a food change', !d2.changes.some(c => c.rule === 'bloods.ferritin-low'));
+  ok('with ferritin withheld, the eligible cycle rule can still run', fired(d2, 'cycle.period-cramps'));
   const d3 = decide(S2, { cycle: { ...cycle, status: 'hormonal-contraception' } });
   ok('cycle rules only for natural cycles', !fired(d3, 'cycle.period-cramps'), d3.fired);
   const d4 = decide(S2, { cycle: { ...cycle, evidence: 'estimate' } });

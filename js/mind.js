@@ -1,3 +1,4 @@
+import { visibleTests } from './fitnessage.js';
 // Mind check: when sleep or stress has been poor for a few days, QK asks how they're doing, and answers with
 // reassurance built from their own numbers. Pure, unit tested. Research: SCIENCE.md "Mind check".
 import { crisisLine } from './safety.js';
@@ -35,7 +36,7 @@ export function goodNews(S, now = Date.now()) {
     const r = Math.min(...recent), b = Math.min(...before);
     if (r <= b + 3) out.push(`Your resting heart rate is ${Math.round(r)}, right where it usually is. Your body is coping fine.`);
   }
-  const fa = (S.fitage || []).slice(-1)[0];
+  const fa = visibleTests(S,now).at(-1);
   if (fa && fa.fitnessAge < fa.age) out.push(`Your Fitness Age is ${fa.fitnessAge}, younger than you are. A rough patch doesn't change that.`);
   const calm = (S.calm || []).filter(c => now - c.at < 30 * DAY).length;
   if (calm) out.push(`You've done ${calm} calm session${calm > 1 ? 's' : ''} this month. You already know how to bring your stress down.`);

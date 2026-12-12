@@ -42,7 +42,8 @@ export function report(S, id, on, now = Date.now()) {
 }
 /** Asking about periods only makes sense for someone who has them; cycle links can be switched off. */
 export const periodsRelevant = S => S?.profile?.sex === 'female' || !!S?.profile?.cycleTracking;
-const cycleLinksOff = S => S?.profile?.cycleLinks === false;
+// Either switch withdraws cycle links: the Connections toggle or "What the brain uses" → cycle off.
+const cycleLinksOff = S => S?.profile?.cycleLinks === false || !!S?.dayBrainPrefs?.off?.cycle;
 export function reported(S) {
   const items = { ...(S?.reported?.items || {}) };
   if (cycleLinksOff(S) || !periodsRelevant(S)) delete items.heavy;
@@ -119,6 +120,6 @@ export function chooseLighter(S, on, now = Date.now()) {
   const f = ferritin(S, now), w = ensure(S), key = 'ferritin:lighterDay';
   if (!on) { delete w.changes[key]; return false; }
   if (!f?.flagged || !(reported(S).tired || reported(S).harder)) return false;
-  w.changes[key] = { key, rule: 'ferritin', action: 'lighterDay', area: 'training', kind: 'lighterDay', text: 'One lighter day a week: one set fewer on the extra exercises', why: 'You chose this while your ferritin result is looked at', band: 'out', side: 'low', sampleAt: f.entry.at, since: now, perWeek: 1, startIndex: 0, chosen: true };
+  w.changes[key] = { key, by: 'person', rule: 'ferritin', action: 'lighterDay', area: 'training', kind: 'lighterDay', text: 'One lighter day a week: one set fewer on the extra exercises', why: 'You chose this while your ferritin result is looked at', band: 'out', side: 'low', sampleAt: f.entry.at, since: now, perWeek: 1, startIndex: 0, chosen: true };
   return true;
 }

@@ -12,7 +12,7 @@ import { getLang } from './food-ur.js';
 import { loadPlaces } from './menus.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import { hindiToRoman } from './translit.js';
-import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply, knowledgeReply, motivateReply } from './chatbot.js';
+import { preRoute, needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply, knowledgeReply, motivateReply } from './chatbot.js';
 import { navIntent } from './journey.js';
 import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
 import { replyLang, slang, SLANG_KIND } from './assist-i18n.js';
@@ -181,6 +181,19 @@ async function send() {
   const text = $('#chatText').value.trim(); if (!text) return;
   $('#chatText').value = '';
   const mine = { id: 'local' + Date.now(), sender: 'client', body: text.slice(0, 2000), created_at: new Date().toISOString() };
+  // A support reply must be visible even if the next network operation fails.
+  const route = preRoute(text, {age:X.S.profile?.age});
+  if (route.reason==='Feeling unsafe' || route.reason==='Red flag' || route.kind==='support') {
+    const answer = offlineReply(text,{age:X.S.profile?.age,coachName:coachName()});
+    rows.push(mine, {id:'local-help-'+Date.now(),sender:'assistant',body:answer.body,created_at:new Date().toISOString()});
+    waitUntil=0;render();
+    if (!live()) { store.set(DEMO_CHAT, rows.slice(-100)); return; }
+    try {
+      X.S.cloud.coachId ||= (await X.cloud.me())?.coach_id || null;
+      await X.cloud.sendChat(mine.body,X.S.cloud.coachId);
+    } catch { X.toast('Message not sent. The help above is available offline.'); }
+    return;
+  }
   // Remember what they mention (a sore hip, a match on Saturday, a bad night) so QK can check on it later (js/care.js).
   try { X.hear?.(text); } catch {}
   // "I don't like daal" / "fish nahi khata": remembered (food memory), and the plan stops suggesting it.

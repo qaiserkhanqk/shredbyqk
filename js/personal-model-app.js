@@ -29,15 +29,28 @@ const planAt = (k, time) => { const m = /^(\d{1,2}):(\d{2})/.exec(time || ''); r
  */
 export function opportunities(S, from, to) {
   const out = {}, add = (k, o) => { if (k < from || k > to) return; (out[k] ||= []).push(o); };
-  // Logged sessions: sets more than 90 minutes apart start a new session.
-  const ses = [];
-  for (const x of (S.sessions || []).filter(x => !x.demo && x.at).sort((a, b) => a.at - b.at)) {
-    const c = ses[ses.length - 1];
-    if (c && x.at - c.end <= GAP) c.end = x.at; else ses.push({ start: x.at, end: x.at, src: 'app' });
+  // Logged sessions. Sets stamped with a workout id (js/worklog.js workoutStamp, or a linked watch copy via
+  // sameWorkoutAs) are one workout each, whatever their order or the clock: two morning workouts count twice, one that
+  // crosses noon counts once in the slot it started. Older sets without an id: more than 90 minutes apart is a new
+  // session. Demo sets and warm-up sets (type 'W') are not workouts.
+  const ses = [], byId = new Map(), legacy = [];
+  for (const x of S.sessions || []) {
+    if (!x || x.demo || x.deleted || x.type === 'W' || !(x.at > 0)) continue;
+    const id = idOK(x.sameWorkoutAs) ? x.sameWorkoutAs : idOK(x.workoutId) ? x.workoutId : null;
+    if (!id) { legacy.push(x); continue; }
+    const start = x.workoutStart > 0 ? x.workoutStart : x.at, w = byId.get(id);
+    const rank = [idOK(x.sameWorkoutAs) ? 1 : 0, x.workoutStart > 0 ? 0 : 1, start];
+    if (!w || rank < w.rank) byId.set(id, { id, start, end: Math.max(start, w?.end || 0, x.at), day: /^\d{4}-\d{2}-\d{2}$/.test(x.workoutDay) ? x.workoutDay : null, slot: x.workoutSlot === 'am' || x.workoutSlot === 'pm' ? x.workoutSlot : null, src: 'app', rank });
+    else w.end = Math.max(w.end, x.at);
+  }
+  for (const w of byId.values()) ses.push(w);
+  for (const x of legacy.sort((a, b) => a.at - b.at)) {
+    const c = ses.findLast(m => !m.id && m.src === 'app');
+    if (c && x.at - c.end <= GAP && x.at >= c.start) c.end = x.at; else ses.push({ start: x.at, end: x.at, src: 'app' });
   }
   for (const w of S.outside || []) if (+w.start && +w.end && !ses.some(m => m.src === 'app' && w.start <= m.end + SAME && w.end >= m.start - SAME)) ses.push({ start: +w.start, end: +w.end, src: 'watch' });
   const done = {};
-  for (const m of ses.sort((a, b) => a.start - b.start)) (done[dayKey(m.start)] ||= []).push(m);
+  for (const m of ses.sort((a, b) => a.start - b.start || String(a.id).localeCompare(String(b.id)))) (done[m.day || dayKey(m.start)] ||= []).push(m);
   // Planned beforehand.
   const plan = S.plan || {}, days = Array.isArray(plan.days) ? plan.days : [];
   const answers = {};
@@ -46,37 +59,84 @@ export function opportunities(S, from, to) {
   for (let t = start; t <= end; t += DAY) {
     const k = dayKey(t), list = [...(done[k] || [])];
     if (days.includes(new Date(t).getDay())) {
-      const at = planAt(k, plan.time), id = 'plan', slot = at ? slotOf(at) : list[0] ? slotOf(list[0].start) : 'am';
+      const at = planAt(k, plan.time), id = 'plan', slot = at ? slotOf(at) : list[0] ? (list[0].slot || slotOf(list[0].start)) : 'am';
       const ans = answers[`${k}|${id}`], hit = list.findIndex(m => m.src === 'app' || m.src === 'watch');
       let status = ans?.status || 'unknown';
       if (hit >= 0 && !['partial'].includes(status)) { status = 'completed'; list.splice(hit, 1); }
       else if (S.dayBrain?.days?.[k]?.ill && status === 'unknown') status = 'blocked';
       add(k, { id, slot, status, ...(at ? { plannedAt: at } : {}), src: 'plan' });
     }
-    for (const m of list) add(k, { id: `${m.src}-${m.start}`, slot: slotOf(m.start), status: 'completed', src: m.src });
+    for (const m of list) add(k, { id: m.id ? `w:${m.id}` : `${m.src}-${m.start}`, slot: m.slot || slotOf(m.start), status: 'completed', src: m.src });
   }
   // Answers about opportunities that were not on the plan (an offered extra session, a moved one).
   for (const e of Object.values(answers)) if (e.id !== 'plan' && OPP_OK.includes(e.status) && (e.slot === 'am' || e.slot === 'pm') && !(out[e.day] || []).some(o => o.id === e.id)) add(e.day, { id: e.id, slot: e.slot, status: e.status, src: 'you' });
   return out;
 }
 const OPP_OK = PM.OPP_STATUS;
+const idOK = x => typeof x === 'string' && /^[\w.:~-]{1,128}$/.test(x);
 
-/** One row per day from the stored logs, between `from` and `to` (day keys), respecting switched-off sources. */
-export function rowsFrom(S, from, to) {
-  const off = new Set(offList(S)), T = {}, row = k => (k >= from && k <= to ? (T[k] ||= {}) : null);
-  if (!off.has('checkin')) {
-    for (const e of S.moodLog || []) { const r = row(e.day); if (!r) continue; if (e.energy) r.energy = e.energy; if (e.mood) r.mood = e.mood; }
-    for (const c of measured(S.readiness)) { const r = row(dayKey(c.at)); if (!r) continue; if (Number.isFinite(c.stress)) r.stress = c.stress; if (Number.isFinite(c.soreness)) r.sore = c.soreness; if (+c.sleepH > 0 && r.sleep == null) r.sleep = +c.sleepH; }
+import { workoutFacts, opportunityFacts, recordHistory } from './workout-evidence.js';
+const chronological = (xs, now) => (xs || []).filter(x=>x && (x.at==null || x.at<=now))
+  .sort((a,b)=>(a.at||0)-(b.at||0) || (a.rev||0)-(b.rev||0) || JSON.stringify(a).localeCompare(JSON.stringify(b)));
+
+// Missing arrays or a marked partial read do not authorise replacing a snapshot.
+// Loaded [] means an explicit empty list. Revocation always beats preservation.
+function retained(S, old, off, day) {
+  const r={}, loading=S.modelLoading||{}, data=S.health?.data;
+  const keep=(...keys)=>{for (const k of keys) if(old[k]!=null)r[k]=old[k]};
+  if(!off.has('training')){
+    if(loading.training || !Array.isArray(S.sessions)) keep('opps');
+    if(loading.training || !Array.isArray(S.loads)) keep('rpe','minutes');
+    if(loading.training || !Array.isArray(S.opportunities)) keep('opportunities');
   }
-  if (!off.has('health')) {
+  const healthMissing=loading.health || !data?.nights || (S.modelCoverage?.health && day<S.modelCoverage.health);
+  const checkMissing=loading.checkin || !Array.isArray(S.readiness);
+  if(!off.has('checkin')){
+    if(checkMissing) keep('sore','stress');
+    if(loading.checkin || !Array.isArray(S.moodLog)) keep('mood','energy');
+  }
+  if(!off.has('health') && (loading.health || !data?.nightly?.hrv_sdnn || (S.modelCoverage?.health && day<S.modelCoverage.health))) keep('hrv');
+  if(old.sleepSource==='health' ? !off.has('health') && healthMissing :
+     old.sleepSource==='checkin' ? !off.has('checkin') && checkMissing :
+     !off.has('health') && !off.has('checkin') && healthMissing && checkMissing) keep('sleep','sleepSource');
+  return r;
+}
+export function rowsFrom(S, from, to, now=Infinity, events=opportunityFacts(S.opportunities,now)) {
+  const off=new Set(offList(S)), T={}, loading=S.modelLoading||{};
+  const row=k=> /^\d{4}-\d{2}-\d{2}$/.test(k) && k>=from && k<=to && Number.isFinite(Date.parse(k))
+    && new Date(k).toISOString().slice(0,10)===k ? (T[k] ||= {}) : null;
+  for(const [day,old] of Object.entries(S.pmodel?.rows||{})){
+    if(day<from || day>to)continue;
+    const r=retained(S,old,off,day);
+    if(Object.keys(r).length)T[day]=r;
+  }
+  if(!off.has('checkin') && !loading.checkin) {
+    for(const e of chronological(S.moodLog,now)){
+      const r=row(e.day); if(!r)continue;
+      if(e.energy)r.energy=e.energy; if(e.mood)r.mood=e.mood;
+    }
+    for(const c of chronological(measured(S.readiness),now)){
+      const r=row(dayKey(c.at)); if(!r)continue;
+      if(Number.isFinite(c.stress))r.stress=c.stress;
+      if(Number.isFinite(c.soreness))r.sore=c.soreness;
+      if(+c.sleepH>0 && r.sleepSource!=='health'){r.sleep=+c.sleepH;r.sleepSource='checkin'}
+    }
+  }
+  if (!off.has('health') && !loading.health) {
     const shift = k => dayKey(Date.parse(`${k}T12:00:00`) + DAY); // a night belongs to the morning after
-    for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const r = row(shift(k)); if (r && n?.asleepMin > 0) r.sleep = n.asleepMin / 60; }
+    for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const r = row(shift(k)); if (r && n?.asleepMin > 0) { r.sleep = n.asleepMin / 60; r.sleepSource = 'health'; } }
     for (const [k, v] of Object.entries(S.health?.data?.nightly?.hrv_sdnn || {})) { const r = row(shift(k)); if (r && Number.isFinite(v?.value)) r.hrv = v.value; }
     for (const [k, v] of Object.entries(S.health?.data?.nightly?.hrv_rmssd || {})) { const r = row(shift(k)); if (r && Number.isFinite(v?.value)) r.rmssd = v.value; }
   }
-  if (!off.has('training')) {
-    for (const [k, opps] of Object.entries(opportunities(S, from, to))) { const r = row(k); if (r) r.opps = opps; }
-    for (const l of S.loads || []) { const r = row(dayKey(l.at)); if (!r) continue; if (l.rpe > 0) r.rpe = +l.rpe; if (l.minutes > 0) r.minutes = +l.minutes; }
+  if (!off.has('training') && !loading.training) {
+    // A cache that has not loaded (no sessions array) keeps the stored days; an explicitly empty list is real.
+    if (Array.isArray(S.sessions)) {
+      for (const k of Object.keys(T)) delete T[k].opps;
+      for (const [k, opps] of Object.entries(opportunities(S, from, to))) { const r = row(k); if (r) r.opps = opps; }
+    }
+    // Calendar plan events (S.opportunities, with revisions): kept for the day's record, never a label by themselves.
+    for (const e of events) { if (['deleted', 'conflict'].includes(e.status)) continue; const r = row(e.day); if (r) (r.opportunities ||= []).push({ slot: e.slot, status: e.status }); }
+    for (const l of chronological(S.loads, now)) { const r = row(dayKey(l.at)); if (!r) continue; if (l.rpe > 0) r.rpe = +l.rpe; if (l.minutes > 0) r.minutes = +l.minutes; }
   }
   return T;
 }
@@ -94,7 +154,13 @@ export function update(S, d = null, now = Date.now()) {
   M.off = off;
   // Re-read the last 14 days every time (late logs, edits, a watch that synced late, deletions), older days once.
   const back = dayKey(now - 14 * DAY), from = M.last && M.last < back ? M.last : M.last ? back : dayKey(now - 120 * DAY);
-  const T = rowsFrom(S, from, today);
+  // Calendar plan revisions: a dated record of what was planned before it happened, and later corrected outcomes kept
+  // apart from it (M.forecasts / M.evaluations, js/workout-evidence.js). Never rewritten afterwards.
+  const trainingOff = offList(S).includes('training');
+  const events = trainingOff || S.modelLoading?.training ? [] : opportunityFacts(S.opportunities, now);
+  recordHistory(M, events, dayKey(now - (PM.KEEP_DAYS - 1) * DAY), now, trainingOff);
+  if (trainingOff) { M.schedule = null; delete M.lastOffer; }
+  const T = rowsFrom(S, from, today, now, events);
   for (const k of Object.keys(M.rows)) if (k >= from && k <= today && !T[k]) PM.unobserve(M, k); // logs deleted
   for (const k of Object.keys(T).sort()) PM.observe(M, k, T[k]);
   if (d?.day === today) PM.noteDecision(M, d);

@@ -119,3 +119,27 @@ export function warmupSets(workKg, cls, { grain = 2.5, bar = 20 } = {}) {
   }
   return out;
 }
+
+// Persist the identity on the open workout itself. Distinct starts can have the
+// same timestamp. Freeze the local day and slot at start, even across travel.
+export function workoutStamp(w) {
+  if (!w || !Number.isFinite(w.start) || !Number.isFinite(new Date(w.start).getTime())) return {};
+  if (!w.identity) {
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    const id = Array.from(bytes, x => x.toString(16).padStart(2,'0')).join('');
+    const d = new Date(w.start);
+    const day = [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+    w.identity = { workoutId: 'w-'+id, opportunityId: w.opportunityId || 'o-'+id,
+      workoutStart: w.start, workoutDay: day, workoutSlot: d.getHours()<12?'am':'pm',
+      workoutOffset: d.getTimezoneOffset(), workoutZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+  }
+  return { ...w.identity };
+}
+
+// Keep past days for the Previous column. Scope today's ticks to this workout.
+// During migration old, unstamped ticks are kept on a resumed legacy list.
+export function forWorkout(sessions, w, now = Date.now()) {
+  if (!w?.identity || w.review) return sessions;
+  const start = dayStart(now);
+  return sessions.filter(s => s.at < start || s.workoutId === w.identity.workoutId || (!s.workoutId && w.legacy));
+}

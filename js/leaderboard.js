@@ -1,3 +1,4 @@
+import { visibleTests } from './fitnessage.js';
 // Weekly health score for the leaderboard (0–100). Fair across ages and fitness levels: Fitness Age is scored
 // against your own age, recovery against your own baseline, and most points come from showing up and logging.
 // Pure, unit tested. How it's scored: SCIENCE.md "Leaderboard".
@@ -32,7 +33,7 @@ export function weekScore(S, ws = weekStart(), now = Date.now()) {
   const trainDays = new Set([...(S.sessions || []).filter(s => !s.demo && inWeek(s.at)), ...(S.classes || []).filter(c => inWeek(c.at))].map(s => dayKey(s.at))).size;
   const parts = { train: Math.round(MAX.train * Math.min(1, trainDays / target(S))) };
 
-  const fa = (S.fitage || []).filter(t => t.at < we).slice(-1)[0];
+  const fa = visibleTests(S, Math.min(now,we-1)).at(-1);
   const faFresh = fa && we - fa.at < 45 * DAY;
   parts.fitness = faFresh ? Math.round(Math.max(0, Math.min(MAX.fitness, MAX.fitness * (10 - (fa.fitnessAge - fa.age)) / 20))) : 0; // 10 years younger = full, 10 older = 0
 

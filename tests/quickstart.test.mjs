@@ -1,0 +1,28 @@
+// Quick start logic (js/quickstart.js). Run: node tests/quickstart.test.mjs
+import { parse, card, observation, daysFrom } from '../js/quickstart.js';
+let pass = 0, fail = 0;
+const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
+const p = t => parse(t);
+ok('"I have 20 minutes before work": 20, today, before work', p('I have 20 minutes before work').mins === 20 && p('I have 20 minutes before work').scope === 'today' && p('I have 20 minutes before work').beforeWork);
+ok('"only ten minutes today": 10', p('only ten minutes today').mins === 10);
+ok('Roman Urdu "bas 20 minute hain": 20', p('Neend achi nahi hui, bas 20 minute hain').mins === 20);
+ok('Roman Urdu "das minat": 10', p('aaj sirf das minat hain').mins === 10);
+ok('Urdu digits "۲۰ منٹ": 20', p('میرے پاس ۲۰ منٹ ہیں').mins === 20);
+ok('"half an hour": 30', p('I have half an hour').mins === 30);
+ok('"Weekdays before work are usually best": standing, no minutes invented', p('Weekdays before work are usually best').mins === null && p('Weekdays before work are usually best').beforeWork);
+ok('"usually 30 minutes": standing preference', p('I usually have 30 minutes').scope === 'standing');
+ok('"my knee hurts" gives no time and no intent (nothing guessed)', p('my knee hurts').mins === null && p('my knee hurts').intent === null);
+ok('"2 parathas" is not read as minutes', p('had 2 parathas and eggs').mins === null);
+ok('strength intent from words', p('I want to lift').intent === 'strength' && p('stressed, need a break').intent === 'quiet');
+const s20 = card({ intent: 'strength', mins: 20 }, { session: { name: 'Full body A', minutes: 18 } });
+ok('card: strength 20 says 20 minutes and the session', /Strength, 20 minutes: Full body A, about 18 min/.test(s20.line) && /you said you have 20 minutes/.test(s20.why), s20);
+const s10 = card({ intent: 'strength', mins: 10 }, { session: { name: 'Full body A', minutes: 13 } });
+ok('card: 10 does not fit a 13-min floor: says so, offers a walk', /shortest safe version today is about 13 min/.test(s10.line) && s10.alt === 'move', s10);
+ok('card: a hold wins over any choice, no workout', card({ intent: 'strength', mins: 20 }, { hold: true }).start === 'calm');
+ok('card: no choice asks the question', card(null).ask === true);
+ok('card: quiet break, no workout words', /quiet break/.test(card({ intent: 'quiet' }).line) && !/workout/i.test(card({ intent: 'quiet' }).line));
+ok('observation only with remember on', observation({ intent: 'strength', mins: 20 }, false) === null && observation({ intent: 'strength', mins: 20 }, true).kind === 'stated');
+ok('observation keeps no typed words', !('said' in observation({ intent: 'strength', mins: 20, said: 'x' }, true)));
+ok('days start today', daysFrom(5, 3)[0] === 5 && new Set(daysFrom(5, 3)).size === 3);
+console.log(fail ? `quickstart: ${fail} of ${pass + fail} FAILED` : `quickstart: all ${pass} pass`);
+process.exit(fail ? 1 : 0);

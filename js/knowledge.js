@@ -243,9 +243,9 @@ export const asksWhy = text => WHY.test(String(text || ''));
 const RED = /\b(chest (pain|tight\w*) (when|while|during|on) (i )?(run|train|exercis|lift|walk)\w*|faint(ed|ing)?|passed out|black(ed)? out|coughing (up )?blood|sudden (weakness|numbness|breathless\w*)|can'?t (bear|put) weight|heard a pop|numb(ness)? (around|in) (my )?(bottom|groin|genitals|saddle)|lost (bladder|bowel) control|calf (is )?(swollen|hot)|slurred speech|face drooping|(knee|ankle|shoulder|calf|achilles|hamstring|it) (just )?(popped|snapped)|swell(ed|s)? up (straight away|right away|immediately|fast|quickly)|hit (my|his|her) head|head (injury|knock)|concussion|knocked out|(foot|leg) (feels |is |has gone |went )?(weak|floppy)|foot drop|legs? giving way|chakkar (aa|a) (gaya|gayi|gya))\b|seene mein dard|behosh/i;
 export const redFlag = text => RED.test(String(text || ''));
 export const RED_FLAG_TEXT = {
-  en: 'Please see a doctor today. If it was sudden or severe, call an ambulance now (' + ambulanceLine('en') + ').',
-  roman: 'Please aaj hi doctor ko dikhayein. Agar achanak hua ya bohat shadeed hai to abhi ambulance call karein (' + ambulanceLine('roman') + ').',
-  ur: 'براہ کرم آج ہی ڈاکٹر کو دکھائیں۔ اگر اچانک یا شدید ہو تو ابھی ایمبولینس کو کال کریں (' + ambulanceLine('ur') + ')۔',
+  en: 'Please see a doctor today. If you fainted during exercise, have ongoing chest pain, or symptoms are sudden or severe, call an ambulance now (' + ambulanceLine('en') + ').',
+  roman: 'Please aaj hi doctor ko dikhayein. Agar exercise ke dauran behosh hue, seene mein dard abhi bhi hai, ya alamat achanak ya bohat shadeed hain to abhi ambulance call karein (' + ambulanceLine('roman') + ').',
+  ur: 'براہ کرم آج ہی ڈاکٹر کو دکھائیں۔ اگر ورزش کے دوران بے ہوشی ہوئی، سینے میں درد جاری ہے، یا علامات اچانک یا شدید ہیں تو ابھی ایمبولینس کو کال کریں (' + ambulanceLine('ur') + ')۔',
   ar: 'يرجى مراجعة طبيب اليوم. إذا كان الأمر مفاجئاً أو شديداً فاتصل بالإسعاف الآن (' + ambulanceLine('ar') + ').',
 };
 

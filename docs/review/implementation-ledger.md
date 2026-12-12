@@ -39,18 +39,23 @@ Columns: current behaviour · client problem · benchmark · risk · test · cha
 | 05 Habits | Streaks, plan kept | Self-defined success | — | Low | — | — | — | — | — |
 | 06 Brain games | `js/brain.js` | Task-specific progress only | CogniFit (not tested) | Low | — | — | — | — | — |
 | 07 Children | Under-18 limits; no child mode | Default-off child experience | — | **High** | — | — | — | Keep off pending review | — |
-| 08 Everyday movement | Walks, steps | Seated/low-equipment goals | — | Low | — | — | — | — | — |
+| 08 Everyday movement | Walks, steps. **12 Dec night:** Seated only (chair version of every class move, `js/classes.js SEATED`; seated 26, seated-ui 4) | Seated programmes (not just classes) | — | Low | — | — | — | — | — |
 | 09 Workout execution | Today, Studio, logs. **12 Dec:** mid-session "Short on time?" on the exercise screen (10/15/20/30 min left, `sessioncap.fitRest`): done sets stay, the day's first two lifts keep their sets, extras trimmed from the end; saved per exercise so the list, plan and exercise screen agree; "Back to the full workout" undoes it | Was: no way to cut time once started | — | Medium | `tests/fitrest.test.mjs` 11, `tests/fitrest-ui.cjs` 11 (60→20 min mid-session) | `js/sessioncap.js`, `js/app.js` | this row | Supersets are worked out but not shown as pairs mid-session (sets only) | — |
 | 10 Performance Lab | Camera, gait, perflab | Validation vs raters | OpenCap (not tested) | High | camera-live | — | — | Licences inventory | — |
 | 11 Rehab | Medical-device standard flow | Physio sign-off pending | — | **High** | rehab-flow-ui | — | — | — | — |
-| 12 Nutrition | Food memory, photo, barcode | Pakistani measures, calorie-free mode | Passio/Healthify (not tested) | Medium | food tests | — | — | — | — |
-| 13 Sleep | Health nights | Shift/split sleep | — | Medium | — | — | — | — | — |
+| 12 Nutrition | Food memory, photo, barcode. **12 Dec:** calorie-free mode (`js/nocal.js`; nocal 8, nocal-ui 7) | Pakistani measures review | Passio/Healthify (not tested) | Medium | food tests | — | — | — | — |
+| 13 Sleep | Health nights. **12 Dec night:** split sleep counts, naps do not (`js/health.js`, `js/brain-signals.js`; sleep-split 8) | Shift-work personal range | — | Medium | — | — | — | — | — |
 | 14 Wearables | HealthKit/Health Connect plugins | SDNN vs RMSSD now separate in the model | — | Medium | learning-a1-a6 (HRV) | `rmssd` field | — | Connected Health screen, device-change test | — |
 | 15 Bloods | Upload, rules, plan. **Traced 12 Dec:** `js/bloods-rules.js:67-68` ferritin `optimal: [50, null]`; inside the lab range but under 50 = "borderline" → iron foods + `SUPP('iron')` (a talk-to-your-doctor line, no dose). Below the lab range = "out" → iron foods + `LIGHTER` (one lighter training day a week, applied to the plan) + `FATIGUE` + see doctor + `SUPP`. | A fixed 50 acts as a universal threshold; an out-of-range ferritin lightens training even when the person feels well | — | **High** | bloods tests | — | this row | Done 12 Dec: LIGHTER and iron-rich dishes removed from the ferritin rule; a lighter day is now the person's choice (`connections.chooseLighter`) after reporting tiredness. Still open: label 50 as a preference not a flag (borderline band) | Partly done |
 | 16 Family history | **Built** (c3a6186): private, adults only, none/unsure/skip/private kept apart, doctor list | Multi-select one-screen variant; disabled genomics interface | — | Medium | family 28, family-ui 18 | `js/family.js`, `js/family-ui.js` | Screenshot in report | Genomics stub | — |
 | 17 Longevity, meds, supplements | Supplements policy, food first | Duplication/interaction checks | — | High | — | — | — | — | — |
-| 18 Environment | — | Weather by session hour | — | Medium | — | — | — | — | — |
+| 18 Environment | **12 Dec night:** weather for marked-outdoor sessions, planned hour, 3-hour freshness, manual wins, off by default (`js/weather.js`; weather 14); heat advice keeps fluid limits | Commercial forecast plan (QK decision) | — | Medium | — | — | — | — | — |
 | 19 Voice, camera, chat | Recorded cues, Muhammad chat | One cue queue | — | Medium | — | — | — | — | — |
 | 20 Coach dashboard | Allowlist `forSync`. **Leakage audit done 12 Dec** (every field of `js/sync.js pushAll`, chat, AI, analytics). Fixed: low mood and very high stress rule ids/notes in `brain.flags` (now private), monthly report lines on stress, skin routines and rehab pain, the weekly snapshot's stress and Sukoon count, the score's mind part, custom day tags and "Stressful day" in food patterns | Indirect leakage | — | **High** | `tests/coach-privacy.test.mjs` 9 | `js/brain-today.js`, `js/sync.js`, `js/foodsync.js` | audit notes in this commit | Week note free text goes to the coach (the client is told); the score total still includes the mind part (no breakdown) | Re-run the audit when a new synced field is added |
-| 21 Timeline, weekly review | Monthly report | Weekly under one minute | — | Low | — | — | — | — | — |
+| 21 Timeline, weekly review | Monthly report. **12 Dec night:** weekly review, 4 lines, ≤110 words (`js/weekreview.js`; weekreview 14) | Year and same-season views | — | Low | — | — | — | — | — |
 | 22 Experiments | — | "Try this for me" | — | Low | — | — | — | — | — |
+
+
+## 12 December, night run
+
+Levels per intelligence and per area, decisions for QK, rollback and the resume note: `docs/review/intelligence-handover-2026-12-12.md`.
