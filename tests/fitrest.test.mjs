@@ -32,5 +32,15 @@ check('enough time left: nothing changes', day.every(it => plenty.sets[it[0]] ==
 const started = SC.fitRest(day, { lateralRaise: 4 }, 5, LIB);
 check('an extra already finished is never taken away', started.sets.lateralRaise === 4);
 
+// Supersets made for the time left are reported per exercise (groups), so the workout list and the exercise screen show
+// them as pairs, not as separate sets (ledger 09, 12 Dec 2026).
+const mid = SC.fitRest(day, done, 30, LIB);
+const g = mid.groups || {}, byGroup = {};
+for (const [id, grp] of Object.entries(g)) (byGroup[grp] ||= []).push(id);
+check('30 minutes left: extras paired, and the pairs are named', mid.paired > 0 && Object.keys(g).length >= 2, mid);
+check('…every superset has at least two exercises, and no main lift is in one', Object.values(byGroup).every(ids => ids.length >= 2) && !Object.keys(g).some(id => main(id)), byGroup);
+check('…the groups match the items (column 5)', mid.items.every(it => (it[5] || undefined) === g[it[0]]));
+check('enough time: no pairs made', !Object.keys(plenty.groups || {}).length);
+
 console.log(fail ? `fitrest: ${fail} of ${pass + fail} FAILED` : `fitrest: all ${pass} pass`);
 process.exit(fail ? 1 : 0);

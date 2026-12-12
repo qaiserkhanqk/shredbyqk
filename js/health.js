@@ -198,6 +198,10 @@ export function healthSignals(h, today, params = PARAMS) {
   if (n) { res.sleep = { hours: +(n.asleepMin / 60).toFixed(1), source: n.sourceName }; res.lines.push(`Sleep last night: ${fmtH(n.asleepMin)} (from ${n.sourceName}).`); }
   // Resting heart rate: today's value, or yesterday's (watches often finish today's later in the day).
   const rs = h.daily?.resting_hr, rsrc = primarySource(rs);
+  // A reading from another device than the one the normal was learned from is never compared with it (ledger 14,
+  // 12 Dec 2026): a new watch, ring or a forwarded copy says so instead of showing a change.
+  const other = (series, src, label) => { const d = [today, lastNight].find(k => series?.[k] && series[k].source !== src); if (d && src) res.learning.push(`${label} from ${series[d].sourceName || 'a new device'} (not compared with ${Object.values(series).find(x => x.source === src)?.sourceName || 'your usual device'} until it has its own normal)`); };
+  other(rs, rsrc, 'resting heart rate');
   if (rsrc) {
     const day = [today, lastNight].find(d => rs[d]?.source === rsrc);
     if (day) {
@@ -217,6 +221,7 @@ export function healthSignals(h, today, params = PARAMS) {
   const ht = ['hrv_sdnn', 'hrv_rmssd'].map(t => [t, h.nightly?.[t]]).filter(([, s]) => s && Object.keys(s).length).sort((a, b) => Object.keys(b[1]).length - Object.keys(a[1]).length)[0];
   if (ht) {
     const [type, series] = ht, hsrc = primarySource(series);
+    other(series, hsrc, type === 'hrv_sdnn' ? 'HRV (SDNN)' : 'HRV (RMSSD)');
     const recent = inRange(series, hsrc, addDays(today, -params.recentNights), lastNight).map(([, x]) => x.value);
     const base = inRange(series, hsrc, addDays(today, -params.recentNights - params.baselineDays), addDays(today, -params.recentNights - 1)).map(([, x]) => x.value);
     const name = type === 'hrv_sdnn' ? 'HRV (SDNN)' : 'HRV (RMSSD)', srcName = Object.values(series).find(x => x.source === hsrc)?.sourceName;
@@ -240,6 +245,17 @@ export function healthSignals(h, today, params = PARAMS) {
   return res;
 }
 const fmtH = min => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+
+/* ---------- Connected Health (ledger 14) ---------- */
+/** Per type: the newest reading on this phone, its date and which app or device it came from; null when there is none. */
+export function lastReadings(h = {}) {
+  const out = {}, pick = (type, series) => { const k = Object.keys(series || {}).sort().pop(); if (k) out[type] = { day: k, source: series[k].sourceName || series[k].source || null, sources: [...new Set(Object.values(series).map(x => x.sourceName || x.source).filter(Boolean))] }; };
+  const nights = h.nights || {}, k = Object.keys(nights).sort().pop();
+  if (k) out.sleep = { day: k, source: nights[k].sourceName || null, sources: [...new Set(Object.values(nights).map(x => x.sourceName).filter(Boolean))] };
+  pick('resting_hr', h.daily?.resting_hr);
+  for (const t of ['hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'skin_temp']) pick(t, h.nightly?.[t]);
+  return out;
+}
 
 /* ---------- Settings status ---------- */
 /**

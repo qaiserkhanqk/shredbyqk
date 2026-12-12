@@ -280,8 +280,35 @@ export function clashes(mine = [], ctx = {}) {
   const stim = mine.filter(m => has(m, EXTRA.preworkout) || /caffeine/i.test(m.name || ''));
   if (stim.length > 1) add('stim', 'info', `${stim.map(m => m.name).join(' and ')} both have caffeine. Count them together and stay under 400 mg a day.`);
   if (stim.some(m => m.time === 'evening')) add('stimLate', 'warn', 'Caffeine in the evening delays sleep. Take stimulants before about 2 pm, or 8 hours before bed.');
+  // Against the medicines the person declared (ledger 17, 12 Dec 2026). Only well-documented pairs; never blocks, never
+  // tells anyone to stop a medicine. Sources: NHS levothyroxine page ("take iron, calcium or antacids at least 4 hours
+  // apart"); NIH ODS iron, calcium and magnesium fact sheets (levothyroxine absorption); NHS ramipril / losartan pages
+  // and NIH ODS potassium fact sheet (potassium with ACE inhibitors, ARBs, potassium-sparing diuretics); NIH NCCIH
+  // (berberine, chromium and cinnamon with diabetes medicines). Anything the app does not recognise is said plainly.
+  const meds = new Set(ctx.meds || []), flags = new Set(cleanFlags(ctx.flags));
+  if (meds.has('thyroidMeds')) {
+    const bind = mine.filter(m => has(m, EXTRA.iron) || has(m, EXTRA.calcium) || has(m, MEDX.magnesium) || has(m, MEDX.multi) || has(m, MEDX.antacid));
+    if (bind.length) add('medThyroid', 'warn', `${bind.map(m => m.name).join(', ')} can reduce how much of your thyroid medicine your body absorbs. Take them at least 4 hours apart from it, and check the timing with your pharmacist.`);
+    if (mine.some(m => has(m, EXTRA.biotin)) && !ctx.testSoon?.tsh) add('medBiotin', 'info', 'Biotin can make thyroid blood tests read wrong. Tell your doctor you take it, and stop it 2–3 days before a thyroid test.');
+  }
+  if (meds.has('bpMeds') && mine.some(m => has(m, MEDX.potassium))) add('medPotassium', 'warn', 'Potassium supplements with some blood-pressure medicines (for example ramipril, losartan or spironolactone) can push potassium too high. Check with your pharmacist before taking it.');
+  if (meds.has('diabetesMeds')) {
+    const sugar = mine.filter(m => has(m, MEDX.sugar));
+    if (sugar.length) add('medSugar', 'warn', `${sugar.map(m => m.name).join(', ')} may lower blood sugar on top of your diabetes medicine. Check with your doctor or pharmacist first.`);
+  }
+  if (meds.size || flags.has('meds')) {
+    const unknown = mine.filter(m => !match(m.name || '') && !Object.values(EXTRA).concat(Object.values(MEDX)).some(re => has(m, re)));
+    if (unknown.length) add('medUnknown', 'info', `The app has no interaction information for ${unknown.map(m => m.name).join(', ')}. You take a regular medicine, so show this list to your pharmacist.`);
+  }
   return out;
 }
+const MEDX = {
+  magnesium: /magnesium|\bmag\b/i,
+  multi: /multi-?vit|multivitamin|multi-?mineral|centrum|supradyn/i,
+  antacid: /antacid|gaviscon|rennie|tums|aluminium hydroxide/i,
+  potassium: /potassium|\bk\+|salt substitute|lo-?salt/i,
+  sugar: /berberine|chromium|cinnamon|bitter melon|karela|gymnema|fenugreek|methi/i,
+};
 
 /* ---------- Supplements from blood results (QK, 2026-12-10; final rule) [J] ----------
    REQUIRED before release: compliance-checker review of this whole table (UAE health-claim rules).

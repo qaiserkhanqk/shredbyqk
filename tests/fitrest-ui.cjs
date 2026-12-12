@@ -47,6 +47,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     check('…extras trimmed: the workout list is shorter or has fewer sets', JSON.stringify(l1) !== JSON.stringify(lMid), JSON.stringify(l1));
     check('…the list matches the saved plan (no exercise left out still listed)', l1.every(([id]) => !(id in sets) || sets[id] > 0) && Object.entries(sets).filter(([, n]) => n > 0).every(([id]) => l1.some(x => x[0] === id)), JSON.stringify([l1, sets]));
     check('…and the list shows the trimmed set counts', l1.every(([id, t]) => !(id in sets) || new RegExp(`\\b${sets[id]}\\s*[×x]`).test(t)), JSON.stringify(l1));
+    const grp = s1.timeCap?.groups || {};
+    check('…extras paired for the time left are shown as pairs (A1, A2…) in the list', Object.keys(grp).every(id => /\b[A-Z][1-9]\b/.test((l1.find(x => x[0] === id) || [, ''])[1])), JSON.stringify([grp, l1]));
     await p.goto('https://shred.local/'); await p.waitForTimeout(1500); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(800);
     check('after a restart the trimmed workout is the same', JSON.stringify(await list()) === JSON.stringify(l1));
     await p.evaluate(id => { const b = document.createElement('button'); b.dataset.train = id; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, ids[1]); await p.waitForTimeout(500);

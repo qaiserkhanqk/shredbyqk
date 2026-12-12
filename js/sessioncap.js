@@ -240,5 +240,7 @@ export function fitRest(items, done, left, lib, { warm = () => 0, last = {}, now
     if (n > 0) out.push(r ? [it[0], n, ...r.slice(2)] : [it[0], n, ...it.slice(2)]);
   }
   const cut = f.cut.map(c => { const d = Math.min(+done[c.id] || 0, +(items.find(x => x[0] === c.id)?.[1]) || 0); return { ...c, from: c.from + d, to: c.to + d }; });
-  return { items: out, cut, paired: f.paired, notes: f.notes, sets };
+  // Supersets made for the time left (column 5, js/supersets.js groupOf), so every screen shows them as pairs.
+  const groups = Object.fromEntries(out.filter(it => it[5]).map(it => [it[0], it[5]]));
+  return { items: out, cut, paired: f.paired, notes: f.notes, sets, groups };
 }

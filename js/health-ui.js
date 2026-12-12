@@ -1,7 +1,7 @@
 // Apple Health / Health Connect on screen: the settings card (per-type Connected / Not connected / No data) and the
 // lines on Today's readiness card. The logic is in js/health.js. Everything stays in the phone's own app store
 // (S.health); it is not part of what js/sync.js sends to the coach.
-import { PARAMS, addDays, TODAY_TYPES, TYPES, canReadHealth, platform, storeName, typesFor, typeStatus, STATUS_LABEL, statusHelp, askHealth, syncHealth, healthSignals, WORKOUT_TYPES, askSaveWorkouts, OUTSIDE_TYPES, readOutsideWorkouts } from './health.js';
+import { lastReadings, PARAMS, addDays, TODAY_TYPES, TYPES, canReadHealth, platform, storeName, typesFor, typeStatus, STATUS_LABEL, statusHelp, askHealth, syncHealth, healthSignals, WORKOUT_TYPES, askSaveWorkouts, OUTSIDE_TYPES, readOutsideWorkouts } from './health.js';
 import { normalise as outsideNormalise } from './outside.js';
 import { dayKey } from './load.js';
 import * as HS from './healthsync.js';
@@ -48,13 +48,16 @@ export function healthCardHTML(S, now = Date.now()) {
   const p = platform(), h = S.health || {}, today = dayKey(now);
   const head = `<p class="muted small" style="margin:0">${p ? `Reads what your band, ring or watch (WHOOP, Oura, Fitbit, Garmin, Apple Watch and others) writes to ${storeName(p)}. It stays on this phone and is not sent to your coach.` : 'In the iPhone and Android app, this reads what your band, ring or watch writes to Apple Health or Health Connect. A website can\'t.'}</p>`;
   const rows = typesFor(p || 'ios').map(t => {
-    const st = typeStatus(t, { p, asked: h.asked || {}, granted: h.granted, health: h.data || {}, today }), help = statusHelp(t, st, p);
+    const st = typeStatus(t, { p, asked: h.asked || {}, granted: h.granted, health: h.data || {}, today }), last = lastReadings(h.data || {})[t];
+    const help = [statusHelp(t, st, p), last ? `Last reading ${new Date(last.day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${last.source ? ` from ${last.source}` : ''}${last.sources.length > 1 ? ` (also ${last.sources.filter(x => x !== last.source).join(', ')}: each has its own normal)` : ''}.` : ''].filter(Boolean).join(' ');
     return `<div class="hrow" data-htype="${t}"><div><b>${esc(TYPES[t].label)}</b>${help ? `<span class="muted small" style="display:block">${esc(help)}</span>` : ''}</div><span class="chip hstatus ${st}" data-status="${st}">${STATUS_LABEL[st]}</span></div>`;
   }).join('');
   const what = '<p class="muted small" style="margin:0">Resting heart rate and HRV are compared with your own normal (after 14 nights). If they are clearly off, Today says "go lighter" and tells you why. Sleep fills in your hours if you didn\'t type them. If your wrist temperature at night and your resting heart rate are both clearly above your normal, Today suggests a rest day, as you may be getting ill. Breathing rate is shown only.</p>';
   const btns = p ? `<div class="btn-row"><button type="button" class="ghost" id="healthConnect">${Object.keys(h.asked || {}).length || h.granted?.length ? 'Choose what to share' : `Connect ${storeName(p)}`}</button><button type="button" class="ghost" id="healthSync">Read again</button></div>` : '';
   const err = h.status && h.status !== 'ok' ? `<p class="muted small" style="margin:0" id="healthErr">${esc(h.status === 'unavailable' ? (p === 'android' ? 'This phone needs the Health Connect app from the Play Store.' : 'Apple Health isn\'t available on this device.') : 'Couldn\'t read just now. It tries again next time you open the app.')}</p>` : '';
-  return head + `<div class="stack" style="gap:8px">${rows}</div>` + what + btns + err + syncHTML(S);
+  const when = h.at ? `<p class="muted small" style="margin:0" id="healthLast">Last read: ${new Date(h.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${h.status && h.status !== 'ok' ? ' (that read did not work)' : ''}.</p>` : '';
+  const forget = Object.keys(h.data || {}).some(k => Object.keys(h.data[k] || {}).length) ? `<button type="button" class="linkbtn" id="healthForget">Delete the health data this app saved on this phone</button><p class="muted small" style="margin:0">To stop sharing, turn it off in ${p === 'android' ? 'Health Connect → App permissions' : 'Settings → Health → Data Access & Devices → Shred by QK'}. The app then keeps nothing new.</p>` : '';
+  return head + when + `<div class="stack" style="gap:8px">${rows}</div>` + what + btns + err + forget + syncHTML(S);
 }
 
 /**
@@ -174,6 +177,14 @@ export function initHealthUI(c) {
     if (e.target.closest?.('#healthNudgeGo')) { connect().then(renderHealthNudge); return; }
     if (e.target.closest?.('#healthNudgeOff')) { (ctx.S.prog ||= {}).healthNudgeOff = true; ctx.persist(); renderHealthNudge(); return; }
     if (e.target.closest?.('#healthSync')) { refreshHealth(true); return; }
+    const fg = e.target.closest?.('#healthForget');
+    if (fg) { // two taps: deleting is not undoable
+      if (!fg.dataset.armed) { fg.dataset.armed = '1'; fg.textContent = 'Tap again to delete. This cannot be undone.'; return; }
+      // An explicitly empty store (not a missing one) so the learning model drops these nights too (js/personal-model-app.js).
+      H().data = { nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {}, skin_temp: {} } };
+      delete ctx.S.modelCoverage?.health; ctx.persist(); ctx.onChange?.(); renderHealthCard();
+      ctx.toast?.('Health data deleted from this app. Apple Health or Health Connect still has its own copy.'); return;
+    }
     const ts = e.target.closest?.('[data-hsync-toggle]'); if (ts) toggleSync(ts.dataset.hsyncToggle);
   });
   doc?.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') refreshHealth(); });

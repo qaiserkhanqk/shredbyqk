@@ -784,7 +784,11 @@ const dayItems = (full = false) => { let raw = dayItemsRaw(); if (!raw) return n
 // Mid-session "Short on time?" (js/sessioncap.js fitRest): each exercise's sets for today, fixed when the person chose,
 // so what is already done never changes and every screen shows the same trimmed workout.
 const restCap = () => (S.timeCap?.sets && S.timeCap.day === todayKey() ? S.timeCap.sets : null);
-const withRestCap = list => { const rc = restCap(); return rc && list ? list.map(it => (it[0] in rc ? [it[0], rc[it[0]], ...it.slice(2)] : it)).filter(it => !(it[0] in rc) || rc[it[0]] > 0) : list; };
+const withRestCap = list => {
+  const rc = restCap(), g = S.timeCap?.groups || {};
+  if (!rc || !list) return list;
+  return list.map(it => { if (!(it[0] in rc)) return it; const x = [it[0], rc[it[0]], ...it.slice(2)]; if (g[it[0]]) { while (x.length < 5) x.push(''); x[5] = g[it[0]]; } return x; }).filter(it => !(it[0] in rc) || rc[it[0]] > 0);
+};
 // Weak links (js/weaklinks.js): what the engine needs from the app to add correctives safely.
 function wlCtx() {
   const p = S.program && activeProgram(), d = p && programDay(), n = p?.plan?.length || 1;
@@ -951,8 +955,10 @@ function renderToday() {
   $('#sessionMeta').textContent = [p.time, p.place].filter(Boolean).join(' · ');
   rollMonth(); autoDays();
   const plan = planToday(), tgt = Object.fromEntries(plan.map(r => [r.id, r]));
+  // Superset labels (A1, A2…) in the workout list too, including pairs made by "Short on time?" (ledger 09).
+  const tdItems = dayItems() || [], tdLab = Object.fromEntries(SS.labels(tdItems).map((l, i) => [tdItems[i][0], l]));
   $('#todayList').innerHTML = todayItems().map(([k, sets]) => `<button type="button" class="ex-row" data-train="${k}" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer;padding-inline:0"><span class="pic">${icon(iconKey(k))}</span>
-    <div><b>${esc(LIB[k].name)}</b>${LIB[k].pattern ? '<span class="tag">The app checks your form</span>' : '<span class="tag" style="color:var(--z3)">The app coaches your tempo</span>'}</div>
+    <div><b>${tdLab[k] ? `<span class="ss">${tdLab[k]}</span> ` : ''}${esc(LIB[k].name)}</b>${LIB[k].pattern ? '<span class="tag">The app checks your form</span>' : '<span class="tag" style="color:var(--z3)">The app coaches your tempo</span>'}</div>
     <span class="sets">${tgt[k]?.rx ? esc(tgt[k].line) : sets}</span></button>`).join('');
   renderPlan(plan); renderRecover();
 
@@ -6203,12 +6209,13 @@ $('#rsheetBody').addEventListener('click', e => {
   if (!m) { S.timeCap = pre; persist(); closeSheet(); renderToday(); if (exKey) openSetup(exKey); return toast('Back to the full workout.'); }
   const items = dayItems(true) || [], done = Object.fromEntries(items.map(it => [it[0], setsToday(it[0])]).filter(([, n]) => n > 0));
   const r = sessionCap.fitRest(items, done, m, LIB, { warm: warmCount });
-  S.timeCap = { ...(pre || {}), day: todayKey(), left: m, at: Date.now(), sets: r.sets }; persist();
+  S.timeCap = { ...(pre || {}), day: todayKey(), left: m, at: Date.now(), sets: r.sets, groups: r.groups }; persist();
   if (flow) flow.items = flow.items.filter(x => !(x in r.sets) || r.sets[x] > 0);
   const gone = items.filter(it => r.sets[it[0]] === 0 && !done[it[0]]).map(it => LIB[it[0]]?.name || it[0]);
   const fewer = items.filter(it => r.sets[it[0]] > 0 && r.sets[it[0]] < +it[1]).length;
   closeSheet(); renderToday(); if (exKey && (r.sets[exKey] ?? 1) > setsToday(exKey)) openSetup(exKey); else if (flow) nextInFlow();
-  const msg = gone.length || fewer ? `${m} minutes: main lifts stay.${fewer ? ` ${fewer} exercise${fewer === 1 ? '' : 's'} with fewer sets.` : ''}${gone.length ? ` Left out today: ${gone.join(', ')}.` : ''}` : `${m} minutes is enough for the rest. Nothing changes.`;
+  const pairs = Object.keys(r.groups || {}).length / 2 | 0;
+  const msg = gone.length || fewer || pairs ? `${m} minutes: main lifts stay.${pairs ? ` ${pairs * 2} extras paired into supersets.` : ''}${fewer ? ` ${fewer} exercise${fewer === 1 ? '' : 's'} with fewer sets.` : ''}${gone.length ? ` Left out today: ${gone.join(', ')}.` : ''}` : `${m} minutes is enough for the rest. Nothing changes.`;
   toast(msg); say(msg, { priority: 'high' });
 });
 // Skip: twice in four weeks and QK swaps it out for good.
