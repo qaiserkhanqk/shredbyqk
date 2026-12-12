@@ -132,6 +132,10 @@ check is ever shown in the Combine.
 
 ## 7. [J] items for QK (if this goes ahead)
 
+**Signed off by QK, 12 Dec 2026:** build the single-leg drop-jump screen as proposed, comparing each person only with
+their own earlier screens and their other leg, never a risk score, and no injury-prediction wording.
+
+
 - [J] Single-leg drop jump as the one task to add, single-leg squat as the gentler option, cuts left out.
 - [J] 20–30 cm box; 3 landings each leg; 60 fps minimum.
 - [J] Compare each person with their own earlier screens and their other leg, not with the kAIR group thresholds,

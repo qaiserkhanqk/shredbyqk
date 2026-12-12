@@ -317,7 +317,7 @@ export const CONDITIONING = {
 };
 const condFor = (sportId, phase, day) => { const c = CONDITIONING[COND_GROUP[sportId]]?.[phase]; return c?.[day] || c?.C1 || c?.C3 || []; };
 
-/* Sprint strength (11 Dec 2026, docs/athlete-programming-logic.md section 11, all [J] for QK): roles whose sport has
+/* Sprint strength (11 Dec 2026, docs/athlete-programming-logic.md section 11; the [J] items below were signed off by QK on 12 Dec 2026): roles whose sport has
    straight-line sprinting (a field sport, and linear speed one of the role's top two movement demands) get loaded hip flexion, adductor and calf work on the pre-season speed day. Below about 7 m/s
    the calves give most of the support (longer steps); faster than that the hip muscles, mainly iliopsoas, swing the
    legs faster (Dorn, Schache & Pandy 2012, doi:10.1242/jeb.064527). A 2026 simulation ranked hip-flexor then adductor

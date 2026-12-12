@@ -380,6 +380,8 @@ back. Now muscle goals (build muscle, recomposition, bigger, aesthetic, power bu
 
 ## 11. Sprint strength: calves, hip flexors and adductors (11 Dec 2026)
 
+**Signed off by QK, 12 Dec 2026:** all six [J] items in this section.
+
 Why: sprint and speed programmes had Nordics, RDLs, hip thrusts, calves and Copenhagen work, but no loaded hip-flexion
 exercise, and the field-sport speed day had no sprint-specific strength. Three papers, all checked on PubMed:
 
