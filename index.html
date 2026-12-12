@@ -14,6 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&family=Noto+Nastaliq+Urdu:wght@400;600&family=Amiri+Quran&family=Instrument+Serif&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
+<style>#ob2.qk-first #obAreas button > span{display:none} #ob2.qk-first #obFocusTitle{font-size:1.05rem;margin-top:14px}</style>
 </head>
 <body>
 <canvas id="ambient" data-hero="ambient" aria-hidden="true"></canvas>
@@ -44,6 +45,8 @@
     <details class="fold" id="qkHelp"><summary>Get help now</summary>
       <p>If you are in immediate danger, call local emergency services. Do not wait for a coach reply.</p>
       <p id="qkHelpLine"></p><p id="qkHelpUr" dir="rtl" lang="ur"></p></details>
+    <!-- Quick-start card (js/quickstart-ui.js): today's choice, Why this?, Change, Undo. -->
+    <div class="card stack" id="qkToday" hidden></div>
     <div id="guideSlot"></div>
      <!-- Today card (QK, 2026-12-12): one sentence and one button that say what to do now (js/todaycard.js). On a
           training or rest day the button is Home's Start button (#hwStart), moved up here from the training line. -->
@@ -1387,7 +1390,21 @@
     <div class="ob-pick" id="obSteps" role="group" aria-label="How active is a normal day?"></div>
   </div>
   <div class="ob" id="ob2">
-    <h2 class="display h2">What's your main focus?</h2>
+    <!-- Quick start (QK intelligence brief, 2026-12-12, js/quickstart-ui.js): useful in one tap, no survey first. -->
+    <div class="qk-start stack" id="qkStart">
+      <h2 class="display h2">What would you like help with today?</h2>
+      <div class="ob-pick" role="group" aria-label="What would you like help with today?">
+        <button type="button" data-qs-intent="strength" aria-pressed="false"><b>Strength</b></button>
+        <button type="button" data-qs-intent="quiet" aria-pressed="false"><b>A quiet break</b></button>
+        <button type="button" data-qs-intent="move" aria-pressed="false"><b>Easy movement</b></button>
+      </div>
+      <div class="chips-scroll" id="qkStartMins" role="group" aria-label="How long have you got?" hidden><button type="button" class="chip" data-qs-min="5" aria-pressed="false">5 min</button><button type="button" class="chip" data-qs-min="10" aria-pressed="false">10 min</button><button type="button" class="chip" data-qs-min="20" aria-pressed="false">20 min</button><button type="button" class="chip" data-qs-min="30" aria-pressed="false">30 min</button></div>
+      <div class="row" style="gap:8px"><input id="qkStartText" type="text" aria-label="Or say it in your own words" placeholder="Or type it: I have 20 minutes before work" style="flex:1"><button type="button" class="chip" id="qkStartGo">Go</button></div>
+      <p class="small muted" id="qkStartHint" role="status" aria-live="polite"></p>
+      <label class="check small" title="Off: your choices last for this session only"><input type="checkbox" id="qkRemember" aria-describedby="qkRememberWhy"> Remember on this phone</label><span id="qkRememberWhy" hidden>Off: your choices last for this session only.</span>
+      <button type="button" class="linkbtn" id="qkStartSkip">Skip</button>
+    </div>
+    <h2 class="display h2" id="obFocusTitle">What's your main focus?</h2>
     <div class="ob-pick" id="obAreas" role="group" aria-label="What's your main focus?"></div>
   </div>
   <div class="ob" id="obGoal" hidden>

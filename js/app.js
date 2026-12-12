@@ -186,6 +186,8 @@ const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCy
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
+import { daysFrom as QS_days } from './quickstart.js';
+import * as QSUI from './quickstart-ui.js';
 import * as todayCard from './todaycard.js';
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
@@ -907,6 +909,7 @@ function renderLaterQ() {
 }
 
 function renderToday() {
+  try { QSUI.render(); } catch (e) { console.warn('quick start', e); }
   $('#qkHelpLine').textContent=localHelp('en');
   $('#qkHelpUr').textContent=localHelp('ur');
   try { meInitial(); } catch {}
@@ -6033,7 +6036,7 @@ $('#obDone').onclick = () => {
 $('#obSkip').onclick = () => finishWelcome();
 function finishWelcome() {
   const nm = $('#welcomeName').value.trim(); if (nm && !S.profile.name) { S.profile.name = nm; $('#pName').value = nm; }
-  S.profile.signedUp = true; S.profile.startedAt ||= Date.now(); persist(); meInitial(); // signedUp, not the name, says sign-up is finished
+  S.profile.signedUp = true; S.profile.startedAt ||= Date.now(); if (S.profile.quickStart) S.profile.fullSetup = Date.now(); persist(); meInitial(); // signedUp, not the name, says sign-up is finished
   saveObKnow();
   if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan');
   $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday(); tab(obRoute === 'cycle' ? 'cycle' : 'today');
@@ -6043,6 +6046,24 @@ function finishWelcome() {
   say(`${greeting(S.profile.name)} ${nudgeLine()}`, { id: 'greet', priority: 'high' });
 }
 if (!joined()) drawObAreas(); // sign-up opens on the focus question
+// Quick start (js/quickstart-ui.js): the first screen's "What would you like help with today?".
+QSUI.init({
+  S: () => S, persist: () => persist(), renderToday: () => renderToday(), tab: t => tab(t), toast: t => toast(t),
+  closeWelcome: () => { $('#welcome').hidden = true; bindPlan(); renderPrograms(); tab('today'); },
+  // Strength with no programme yet: a no-equipment session today (asks nothing about kit; the full set-up refines it).
+  setupStrength: () => {
+    if (S.program) return;
+    const id = homeProgramFor('none', 'muscle') || 'anywhereBurn', p = programById(id); if (!p) return;
+    const nd = freq.canAdapt(p) ? 3 : p.days;
+    S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(freq.canAdapt(p) ? { days: nd } : {}) };
+    S.plan ||= {}; S.plan.days = QS_days(new Date().getDay(), nd); S.profile.weeklyGoal = nd;
+  },
+  session: () => { const it = dayItems(); if (!it) return null; const m = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); return { name: todayName(), minutes: m }; },
+  hold: () => lastStep?.kind === 'hold',
+  startWorkout: () => { tab('today'); if (activeProgram()) startFlow(); else tab('train'); },
+  startCalm: () => { tab('calm'); startCalmNow(); },
+  openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
+});
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__shred = { S, CONFIG, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
