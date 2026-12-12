@@ -1,6 +1,8 @@
 # Model card: rehab form models (`rehab-form-2026-12-12a`)
 
-Status: built 12 Dec 2026. **Not yet checked on phone video. Needs physio review before release.**
+Status: built 12 Dec 2026. **Not yet checked on phone video.**
+Physio approval: reported by QK on 12 Dec 2026 (said in chat). Still to add for the file: the physio's name, registration
+number and a signed copy naming this version.
 Code: `js/rehab-model.js` (runs on the phone), `js/rehab-model-weights.js` (the numbers), `tools/rehab-eval/train.mjs`
 (training), `tests/rehab-model.test.mjs` (tests).
 
@@ -88,7 +90,7 @@ Reading it:
 
 ## Before release
 
-1. Physio reviews this card and the "not sure" wording. ☐
+1. Physio reviews this card and the "not sure" wording. Approval reported by QK 12 Dec 2026; signed copy with name and registration ☐
 2. Phone check: QK films labelled clips per exercise; compare the logged model and rule verdicts with the physio's. ☐
 3. Decide per exercise whether the model keeps deciding or goes back to logged-only. ☐
 4. Add the IntelliRehabDS credit (CC BY 4.0) to the app's credits screen. ☐
