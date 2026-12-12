@@ -1,7 +1,7 @@
 // Deep analysis switch and server address (see js/deep.js). No imports, so the app can read it at start-up cheaply.
 export const DEEP_CONFIG = {
-  feature: false,          // master switch (developer flag)
-  endpoint: '',            // e.g. 'https://<workspace>--shred-deep.modal.run'. Empty = off.
+  feature: true,           // master switch (QK approved going live, 12 Dec 2026)
+  endpoint: 'https://qaiserkhanqk525--shred-deep.us-east.modal.run', // Modal app shred-deep. Empty = off.
   keyStorage: 'shred_deep_key', // test mode: the access key lives on this phone only (never in the code)
   pollMs: 5000,
   timeoutMs: 20 * 60e3,

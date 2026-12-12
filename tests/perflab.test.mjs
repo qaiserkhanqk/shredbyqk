@@ -16,7 +16,7 @@ check('every drill and swap in the rule table is in the exercise library', ids.e
 check('every rule has a sport list, priority and text', RULES.every(r => Array.isArray(r.when) && r.priority >= 1 && r.text));
 check('rule wording passes the banned-words check', RULES.every(r => !BANNED.test(r.text)), RULES.filter(r => BANNED.test(r.text)).map(r => r.id).join());
 const doc = readFileSync(new URL('../docs/perflab-rules.md', import.meta.url), 'utf8');
-check('doc lists every rule marked "[J] needs QK sign-off"', RULES.every(r => new RegExp('`' + r.id + '`[^\\n]*\\[J\\] needs QK sign-off').test(doc)));
+check('doc lists every rule marked "[J] needs QK sign-off" or "[J] signed off"', RULES.every(r => new RegExp('`' + r.id + '`[^\\n]*\\[J\\] (needs QK sign-off|signed off)').test(doc)));
 
 // ---- Draft from a mocked squat report with known problems ----
 const squat = P.buildReport(P.sampleResult('squat', { kneeL: 86, kneeR: 104, hipAddL: 14, ankleR: 18, trunkLean: 52 }), { preset: 'squat' });

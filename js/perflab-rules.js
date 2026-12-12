@@ -110,14 +110,16 @@ export const RULES = [
     swap: ['aSkip', 'yLateralBound'],
   },
   {
-    // Deep analysis only (needs a slow-motion side-on clip: server/deep events.running). [J] needs QK sign-off
+    // Deep analysis only (needs a slow-motion side-on clip: server/deep events.running). Limits set 12 Dec 2026 from the
+    // AddBiomechanics check (docs/norms-addbiomechanics-2026-12-11.md on claude/fx-norms): overstride 30 cm kept (0 of 16
+    // runners flagged); shin at strike raised 12° -> 15° (8 of 10 normal runners passed 12° at 5 m/s).
     id: 'overstrideSprint', when: ['sprint'], metric: 'overstrideCm', moment: 'key', test: { gt: 30 }, priority: 2, unit: ' cm',
     text: 'Your foot landed about {v} cm ahead of your hips. The plan below practises landing closer under your body.',
     drills: { default: [D('aSkip', 3, '20 m', 2), D('run_bSkip', 3, '20 m', 2), D('pogoJumps', 3, '10', 2)] },
     swap: ['yFastSkipping', 'yLinearAccelerationWallDrill'],
   },
   {
-    id: 'shinStrikeSprint', when: ['sprint'], metric: 'shinStrikeDeg', moment: 'key', test: { gt: 12 }, priority: 3,
+    id: 'shinStrikeSprint', when: ['sprint'], metric: 'shinStrikeDeg', moment: 'key', test: { gt: 15 }, priority: 3,
     text: 'At each landing your ankle was ahead of your knee, with the shin about {v}° off upright. The plan below works on landing with the shin closer to upright and a quicker, stiffer contact.',
     drills: { default: [D('pogoJumps', 3, '10', 2), D('aSkip', 3, '20 m', 2), D('calfRaise', 3, '12', 3)] },
     swap: ['yFastSkipping', 'run_bSkip'],

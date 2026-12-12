@@ -146,6 +146,9 @@ const dr = P.draftFor(rep, { lib: LIB, now: NOW });
 const over = dr.findings.find(f => f.rule === 'overstrideSprint'), shin = dr.findings.find(f => f.rule === 'shinStrikeSprint');
 check('overstride rule fires with cm in its text and why line', over && /36 cm ahead of your hips/.test(over.text) && /36 cm/.test(over.why) && /30 cm/.test(over.why), JSON.stringify(over));
 check('shin-at-strike rule fires', !!shin, dr.findings.map(f => f.rule).join());
+const runAt = (overstrideCm, shinDeg) => P.draftFor(P.buildReport({ ...deepResult(), deep: { ...deepResult().deep, events: { reps: [], running: { available: true, contactMs: 120, overstrideCm, shinDeg, cadence: 185, steps: [] } } } }, { preset: 'sprint' }), { lib: LIB, now: NOW }).findings.map(f => f.rule);
+check('shin limit is 15°: 14° quiet, 16° flagged', !runAt(10, 14).includes('shinStrikeSprint') && runAt(10, 16).includes('shinStrikeSprint'), `${runAt(10, 14)} / ${runAt(10, 16)}`);
+check('overstride limit stays 30 cm: 29 quiet, 31 flagged', !runAt(29, 5).includes('overstrideSprint') && runAt(31, 5).includes('overstrideSprint'), `${runAt(29, 5)} / ${runAt(31, 5)}`);
 check('running rules use library drills only', [over, shin].every(f => f.drills.every(d => LIB[d.id])));
 const calm = P.buildReport({ ...deepResult(), deep: { ...deepResult().deep, events: { running: { available: true, contactMs: 110, overstrideCm: 12, shinDeg: 4 } } } }, { preset: 'sprint' });
 check('no running finding when landing is under the hips', !P.draftFor(calm, { lib: LIB, now: NOW }).findings.some(f => /Sprint$/.test(f.rule) && /stride|shin/i.test(f.rule)));
@@ -189,8 +192,9 @@ check('every rule has a "what it means" line', RULES.filter(r => !r.coachOnly &&
 {
   const els = { deepKeyCard: { hidden: true }, deepKey: { value: '' } }, doc = { getElementById: id => els[id] }, mem = {};
   const st = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; }, removeItem: k => { delete mem[k]; } };
-  wireDeepKeySetting(doc, st);
+  wireDeepKeySetting(doc, st, { ...D.DEEP_CONFIG, feature: false });
   check('Settings key field hidden while the feature is off', els.deepKeyCard.hidden === true);
+  check('shipped config: switched on, pointing at the Modal server', D.DEEP_CONFIG.feature === true && /^https:\/\/[a-z0-9-]+--shred-deep\.[a-z0-9-]+\.modal\.run$/.test(D.DEEP_CONFIG.endpoint));
   wireDeepKeySetting(doc, st, { ...D.DEEP_CONFIG, feature: true, endpoint: 'https://x' });
   els.deepKey.value = '  t-123 '; els.deepKey.onchange();
   check('switched on: field shown, key saved on this phone, trimmed', els.deepKeyCard.hidden === false && mem.shred_deep_key === 't-123');
