@@ -47,7 +47,8 @@ async function coachRow() {
 /** Bring the plan up to date with the saved results and the coach's edits. Safe to call often. */
 export function update() {
   if (!H) return null;
-  const S = H.S(), card = BP.update(S);
+  const S = H.S(); if(BP.retireLegacyFerritin(S.bloodPlan)) H.persist();
+  const card = BP.update(S);
   if (card) { H.persist(); H.onChange?.(); }
   if (BP.startClock(S)) H.persist(); // older accounts: the weekly count starts now
   settingsSync();
@@ -136,7 +137,7 @@ let cycleStatus; // from getCycleSignals (encrypted store), loaded once, async
 export function suppContext(S) {
   return SUPP.contextOf(S, { cycleStatus }); // every declared medicine and condition (sim100 B3)
 }
-export function suppCards(S) { return SUPP.fromBloods(BP.getBloodsSignals(S), suppContext(S)); }
+export function suppCards(S) { return SUPP.fromBloods(BP.getBloodsSignals(S).filter(x=>x.id!=="ferritin"), suppContext(S)); }
 const shortDate = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 function suppCardHTML(c, hidden, coached) {
   if (hidden) return `<li class="bp-supp hidden" data-suppcard="${esc(c.id)}"><span class="small muted">${esc(c.name)}: hidden.</span> <button type="button" class="linkbtn" data-bpsupp="undo" data-id="${esc(c.id)}">Undo</button></li>`;

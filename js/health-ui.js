@@ -1,7 +1,7 @@
 // Apple Health / Health Connect on screen: the settings card (per-type Connected / Not connected / No data) and the
 // lines on Today's readiness card. The logic is in js/health.js. Everything stays in the phone's own app store
 // (S.health); it is not part of what js/sync.js sends to the coach.
-import { TODAY_TYPES, TYPES, canReadHealth, platform, storeName, typesFor, typeStatus, STATUS_LABEL, statusHelp, askHealth, syncHealth, healthSignals, WORKOUT_TYPES, askSaveWorkouts, OUTSIDE_TYPES, readOutsideWorkouts } from './health.js';
+import { PARAMS, addDays, TODAY_TYPES, TYPES, canReadHealth, platform, storeName, typesFor, typeStatus, STATUS_LABEL, statusHelp, askHealth, syncHealth, healthSignals, WORKOUT_TYPES, askSaveWorkouts, OUTSIDE_TYPES, readOutsideWorkouts } from './health.js';
 import { normalise as outsideNormalise } from './outside.js';
 import { dayKey } from './load.js';
 import * as HS from './healthsync.js';
@@ -22,7 +22,8 @@ export async function refreshHealth(force = false) {
   if (!types.length && !outside && !h.weight?.on) { queueFoodSync(0); return; } // nothing asked for yet: wait for the person to press Connect
   busy = true;
   try {
-    if (types.length) { const r = await syncHealth(h.data, { types, today: dayKey(Date.now()) }); Object.assign(h, { data: r.health, status: r.status }); }
+    if (types.length) { const r = await syncHealth(h.data, { types, today: dayKey(Date.now()) }); Object.assign(h, { data: r.health, status: r.status });
+      if (r.status === 'ok') (ctx.S.modelCoverage ||= {}).health = addDays(dayKey(Date.now()), 1-PARAMS.keepDays); }
     h.at = Date.now();
     // Outside workouts (cricket, football, runs...) from other apps and watches, last 14 days. A failed read keeps
     // the last list; workouts this app saved are dropped (js/outside.js).

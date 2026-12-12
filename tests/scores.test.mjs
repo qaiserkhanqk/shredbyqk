@@ -51,6 +51,6 @@ check('fit 30-year-old (waist 82, resting HR 56, trains 4×) → younger fitness
 check('unfit 30-year-old (waist 108, resting HR 82, no training) → older fitness age', unfit.age > 40, JSON.stringify(unfit));
 check('women use their own equation and reference', fitnessAge({ age: 35, sex: 'female', waist: 72, rhr: 62, perWeek: 3 }).age < 35);
 check('missing waist or heart rate → tells them what to measure', JSON.stringify(fitnessAge({ age: 30, sex: 'male', waist: null, rhr: null }).missing) === '["waist","resting heart rate"]');
-check('summary for the coach has every score', Object.keys(scoreSummary(good)).join() === 'health,nutrition,recovery,activity,workout,fitnessAge,age');
+check('summary for the coach has every score', Object.keys(scoreSummary(good)).join() === 'health,nutrition,recovery,activity,workout,fitnessAge,fitnessAgeAt,age');
 console.log(fails ? `\n${fails} failed` : '\nall score checks pass');
 process.exit(fails ? 1 : 0);

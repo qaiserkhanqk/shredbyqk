@@ -66,6 +66,8 @@ export function cleanRow(r = {}) {
     if (typeof x.src === 'string') c.src = x.src.slice(0, 20);
     if (!out.some(y => y.id === c.id)) out.push(c);
   }
+  if (r.sleepSource === 'health' || r.sleepSource === 'checkin') { if (isNum(o.sleep)) o.sleepSource = r.sleepSource; }
+  if (Array.isArray(r.opportunities) && r.opportunities.length) o.opportunities = r.opportunities.filter(x => x && (x.slot === 'am' || x.slot === 'pm') && typeof x.status === 'string').map(({ slot, status }) => ({ slot, status: status.slice(0, 20) }));
   if (out.length) o.opps = out.sort((a, b) => (a.plannedAt ?? (a.slot === 'am' ? 0 : 1)) - (b.plannedAt ?? (b.slot === 'am' ? 0 : 1)) || (a.id < b.id ? -1 : 1));
   return o;
 }
@@ -89,7 +91,7 @@ function learnDay(M, day, r) {
   if (t >= M.nextReview) { review(M, day); M.nextReview = t + 7; }
 }
 const trim = (M, day) => { const cut = keyOf(dayIndex(day) - KEEP_DAYS); for (const k of Object.keys(M.rows)) if (k < cut) delete M.rows[k]; };
-const KEEP = ['feedback', 'schedule', 'decisions', 'lastOffer', 'said', 'labels', 'off', 'tools'];
+const KEEP = ['feedback', 'schedule', 'decisions', 'lastOffer', 'said', 'labels', 'off', 'tools', 'forecasts', 'evaluations'];
 /**
  * Re-learn everything from the stored days, in day order. The same days always give the same model, whatever order
  * they arrived in. What the app actually said at the time (M.said) and the person's feedback are kept as they were.
@@ -223,6 +225,7 @@ function scoreAndLearn(P, t, slot, y) {
  */
 export function predict(M, day, slot) {
   const P = M.pred, i = slot === 'pm' ? 1 : 0, n = P.all[i][1];
+  if (M.descriptiveOnly) return { what: 'activity logged', state: 'descriptive', n };
   if (n < 8) return { what: `session done (${slot})`, state: 'insufficient', n, need: 8 - n };
   const done = P.all[i][0];
   if (done === n) return { what: `session done (${slot})`, state: 'descriptive', n, text: `${n} ${slot === 'pm' ? 'afternoon/evening' : 'morning'} sessions logged. No confirmed misses, so there is no rate to predict from.` };
@@ -265,6 +268,7 @@ export function tellSchedule(M, day, slot) { M.schedule = { told: true, day, slo
  * Returns { slot, counts } or null. Client-facing only when LEARN_FLAGS.suggest is on (off until review).
  */
 export function timingOffer(M, day) {
+  if (M.descriptiveOnly) return null;
   const t = dayIndex(day), half = [[[0, 0], [0, 0]], [[0, 0], [0, 0]]], all = [[0, 0], [0, 0]];
   for (const [k, r] of Object.entries(M.rows)) {
     const a = t - dayIndex(k); if (a < 0 || a >= 56) continue;
@@ -349,12 +353,14 @@ export function insights(M, day) {
 export const retired = M => Object.values(M.links).filter(l => l.status === 'retired').map(l => ({ id: l.id, since: l.since }));
 
 /** Withdrawal of everything: wipe all that was learned, the digest and the feedback. The app's own logs have their own delete paths. */
-export function forget(M) { Object.assign(M, newModel(null)); return M; }
+export function forget(M) { for (const k of Object.keys(M)) delete M[k]; Object.assign(M, newModel(null)); return M; }
 /**
  * Withdrawal of one kind of data (e.g. Apple Health switched off): remove those fields from every stored day and
  * re-learn from what is left, so a revoked source can never come back through the model. Feedback is kept.
  */
 export function purge(M, fields) {
-  for (const r of Object.values(M.rows)) for (const f of fields) { if (f === 'done' || f === 'slot') delete r.opps; else delete r[f]; }
+  for (const r of Object.values(M.rows)) for (const f of fields) { if (f === 'done' || f === 'slot') { delete r.opps; delete r.opportunities; } else delete r[f]; if (f === 'sleep') delete r.sleepSource; }
+  if (fields.includes('slot') || fields.includes('done')) { delete M.forecasts; delete M.evaluations; delete M.lastOffer; M.schedule = null; }
+  for (const k of Object.keys(M.rows)) if (!Object.keys(M.rows[k]).length) delete M.rows[k];
   return rebuild(M);
 }

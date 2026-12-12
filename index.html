@@ -41,6 +41,9 @@
     </div>
     <!-- Daily name of Allah (js/dailyname.js, renderFaithCard in js/app.js): first card on Home, never folded (QK, 2026-12-11). -->
     <div class="card faith-card" id="faithCard" hidden></div>
+    <details class="fold" id="qkHelp"><summary>Get help now</summary>
+      <p>If you are in immediate danger, call local emergency services. Do not wait for a coach reply.</p>
+      <p id="qkHelpLine"></p><p id="qkHelpUr" dir="rtl" lang="ur"></p></details>
     <div id="guideSlot"></div>
      <!-- Today card (QK, 2026-12-12): one sentence and one button that say what to do now (js/todaycard.js). On a
           training or rest day the button is Home's Start button (#hwStart), moved up here from the training line. -->
@@ -513,6 +516,7 @@
     <div class="page-head"><div><span class="eyebrow">Longevity</span><h1 class="display h1">Fit for the long run.</h1></div></div>
     <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">01</span> Know your biology.</h2>
     <div class="stack" id="lgBio"></div>
+    <button type="button" data-go="fitage" class="linkbtn" id="faSettings">Fitness estimate settings</button>
     <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">02</span> Your picture.</h2>
     <div class="card stack" id="lgPicture"></div>
   </section>
@@ -539,18 +543,20 @@
   </section>
   <section class="screen" id="fitage">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
-    <div class="page-head"><div><span class="eyebrow">Fitness Age</span><h1 class="display h1">How old is your body, really?</h1></div></div>
-    <p class="muted" style="margin:0">Three numbers give your fitness, as an age.</p>
+    <div class="page-head"><div><span class="eyebrow">Fitness Age</span><h1 class="display h1">Your aerobic fitness</h1></div></div>
+    <p class="muted" style="margin:0">This optional estimate compares aerobic fitness with age-group averages. It cannot measure your biological age.</p>
+    <label class="check"><input type="checkbox" id="faHide"> Hide my estimate, its history and reminders</label>
+    <p class="muted small" id="faPrivacy">Hiding affects new summaries on this device. Previously shared copies may still exist.</p>
     <div class="card stack" id="faResult" hidden></div>
     <div class="card stack">
       <p class="muted small" id="faNeed" style="margin:0" hidden>Add your age and sex under Me → Profile first.</p>
       <label class="field">Waist at the belly button, relaxed (cm, or inches: 34 = 34 in)<input type="number" inputmode="decimal" id="faWaist" min="20" max="200" step="0.5"></label>
       <div class="stack" style="gap:6px"><label class="field">Resting heart rate (beats a minute)<input type="number" inputmode="numeric" id="faRhr" min="30" max="130"></label>
         <button type="button" class="ghost" id="faRhrBtn">Measure with the camera</button></div>
-      <div class="stack" style="gap:6px"><span class="eyebrow">150 minutes of training or brisk activity a week?</span>
+      <div class="stack" style="gap:6px"><span class="eyebrow">In a typical recent week, did you do 150 minutes of moderate activity, 75 minutes of vigorous activity, or an equivalent mix?</span>
         <div class="chip-wrap"><button type="button" class="chip" data-faact="yes">Yes</button><button type="button" class="chip" data-faact="no">Not yet</button></div>
         <p class="muted small" id="faActNote" style="margin:0"></p></div>
-      <button type="button" class="cta" id="faGo">Work out my Fitness Age</button>
+      <button type="button" class="cta" id="faGo">Save my estimate</button>
     </div>
     <div class="card stack" id="faHistory" hidden></div>
     <details class="card"><summary><b>Extra checks: push-ups and sit-and-rise</b></summary>

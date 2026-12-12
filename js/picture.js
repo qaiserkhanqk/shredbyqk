@@ -1,3 +1,4 @@
+import { visibleTests } from './fitnessage.js';
 // "Your picture": how much of a person's data is linked to Shred, and the bloods loop (upload → act → retest → see the
 // change). Pure functions over the app state S; no DOM, no storage, no clock unless passed `now`.
 // The number counts sources, never health: "this shows how complete your picture is, not how healthy you are".
@@ -42,8 +43,8 @@ export const SOURCES = Object.freeze([
   { id: 'weight', title: () => 'Weight', friction: 'Free. 10 seconds on any scale.', staleDays: 14, go: 'food', focus: '#foodWeight',
     last: S => lastAt([...(S.food?.weights || []), ...(S.scans || []).filter(x => +x.weight > 0)]) },
   // "Strength test" row removed with the "Your checks" card (QK 2026-12-10); saved results stay in S.longevity.tests.
-  { id: 'fitage', title: () => 'Fitness age', friction: 'Free. About 3 minutes.', staleDays: 90, go: 'fitage',
-    last: S => lastAt(S.fitage || []) },
+  { id: 'fitage', relevant: S => !S.prefs?.hideFitnessAge, title: () => 'Fitness age', friction: 'Free. About 3 minutes.', staleDays: 90, go: 'fitage',
+    last: (S,o) => lastAt(visibleTests(S,o.now)) },
   { id: 'skin', title: () => 'Skin check', friction: 'Free. About 2 minutes, on this phone.', staleDays: 90, go: 'skincheck',
     last: S => lastAt(S.skinCheck?.checks || []) },
   { id: 'hair', title: () => 'Hair', friction: 'Free. About 2 minutes.', staleDays: 90, go: 'hair',

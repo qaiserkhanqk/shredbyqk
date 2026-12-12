@@ -1,3 +1,4 @@
+import { visibleTests } from './fitnessage.js';
 // Longevity overview (QK 2026-12-10): "Know your biology" tiles (js/biology.js) and "Your picture" (js/picture-ui.js).
 // The bloods screen is js/bloods-ui.js. The old "Your checks" card (push-ups, waist, pulse, grip...) is gone from here;
 // its saved results (S.longevity.tests) stay, and inputs() below still reads them for the Healthspan score maths.
@@ -16,7 +17,7 @@ const DAY = 864e5;
 /** Everything the score uses, from what the app already knows plus the tests logged here. */
 export function inputs(S, now = Date.now()) {
   const p = S.profile || {}, t = S.longevity?.tests || [], v = id => L.latest(t, id, now)?.value ?? null;
-  const fa = (S.fitage || []).filter(x => now - x.at <= 90 * DAY).slice(-1)[0];
+  const fa = visibleTests(S,now).at(-1);
   const days = new Set((S.sessions || []).filter(x => !x.demo && now - x.at <= 28 * DAY).map(x => new Date(x.at).toDateString()));
   const steps = Object.entries(S.food?.steps || {}).filter(([k, n]) => now - new Date(k).getTime() <= 14 * DAY && +n > 0).map(([, n]) => +n);
   const sleep = (S.readiness || []).filter(r => now - r.at <= 14 * DAY && r.sleepQ).map(r => r.sleepQ);

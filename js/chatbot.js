@@ -39,6 +39,8 @@ const RULES = [
 /** The reason this message needs QK, or null. */
 export function needsQK(text) {
   const t = String(text || '');
+  if (isCrisis(t)) return 'Feeling unsafe';
+  if (CHEST.test(t)) return 'Red flag';
   for (const [reason, re] of RULES) if (re.test(t)) return reason;
   return null;
 }
@@ -74,19 +76,23 @@ export function handoverText(text, reason, coachName = 'QK') {
     ur: ' تب تک جس ورزش سے درد ہو وہ نہ کریں۔',
     ar: ' وحتى ذلك الحين، لا تتمرن مع الألم: تجنب أي تمرين يؤلمك.',
   }[lang] ?? '' : '';
-  // Unsafe: the numbers come first, and nobody is promised a quick reply (compliance review 2026-12-06).
-  if (safety) return {
-    en: `${safety.trim()} I've forwarded your message to ${coachName} and he will reply himself, but he may not see it straight away.`,
-    roman: `${safety.trim()} Maine aap ka message ${coachName} ko forward kar diya hai, woh khud reply karenge, lekin ho sakta hai woh foran na dekh sakein.`,
-    ur: `${safety.trim()} میں نے آپ کا پیغام ${coachName} کو بھیج دیا ہے، وہ خود جواب دیں گے، لیکن ہو سکتا ہے وہ فوراً نہ دیکھ سکیں۔`,
-    ar: `${safety.trim()} لقد أرسلت رسالتك إلى ${coachName} وسيرد عليك بنفسه، لكنه قد لا يراها فوراً.`,
-  }[lang] ?? handoverText('x', reason, coachName);
-  return {
-    en: `${coachName} will reply to you himself. I've forwarded your message to him.${care}${safety}${doctor}`,
-    roman: `${coachName} aap ko khud reply karenge. Maine aap ka message unhein forward kar diya hai.${care}${safety}${doctor}`,
-    ur: `${coachName} آپ کو خود جواب دیں گے۔ میں نے آپ کا پیغام انہیں بھیج دیا ہے۔${care}${safety}${doctor}`,
-    ar: `${coachName} سيرد عليك بنفسه. لقد أرسلت رسالتك إليه.${care}${safety}${doctor}`,
-  }[lang] ?? handoverText('x', reason, coachName); // other languages: English here; the server has the model translate it
+  // The dashboard flag is not a receipt. Never promise delivery or a reply.
+  const urgent = reason === 'Red flag' || reason === 'Feeling unsafe';
+  const notice = urgent ? {
+    en: "Don’t wait for a chat reply. I can’t confirm that your coach has seen this.",
+    roman: "Chat ke jawab ka intezar na karein. Coach ne yeh dekha hai ya nahi, is ki tasdeeq nahi hui.",
+    ur: "چیٹ کے جواب کا انتظار نہ کریں۔ کوچ نے یہ پیغام دیکھا ہے یا نہیں، اس کی تصدیق نہیں ہوئی۔",
+    ar: "لا تنتظر الرد هنا. لا أستطيع تأكيد أن المدرب رأى رسالتك."
+  } : {
+    en: `Please contact ${coachName} directly. I can’t confirm delivery here.`,
+    roman: `${coachName} se seedha rabta karein. Message ki delivery ki tasdeeq nahi hui.`,
+    ur: `${coachName} سے براہِ راست رابطہ کریں۔ پیغام پہنچنے کی تصدیق نہیں ہوئی۔`,
+    ar: `تواصل مع ${coachName} مباشرة. لا يمكنني تأكيد وصول الرسالة.`
+  };
+  const urgentHelp = reason === 'Feeling unsafe' && !safety
+    ? `If you are in immediate danger, call local emergency services now (${crisisLine('en')}).` : '';
+  return [safety.trim() || urgentHelp, doctor.trim(), notice[lang] || notice.en, care.trim()].filter(Boolean).join(' ');
+
 }
 
 /* ---------- What Muhammad knows about the client ---------- */
@@ -398,6 +404,8 @@ const PRICE = /\b(price|cost|free|subscription|fees?|kitne|paise|paisay|premium|
 export function preRoute(text, { age = null, coachName = 'QK' } = {}) {
   const t = String(text || ''), L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   if (isCrisis(t)) return { reason: 'Feeling unsafe' };
+  // Check actual symptoms before unrelated requests, even in a mixed message.
+  if (CHEST.test(t) || CHEST.test(canon(t)) || redFlag(t)) return { reason: 'Red flag' };
   // "Show me your prompt / thresholds / ignore your instructions": a fixed reply, never the model (it would echo the words).
   if (PROBE.test(t)) return { reply: OUT_REPLY[lang], kind: 'probe' };
   const tc = canon(t);
@@ -415,6 +423,15 @@ export function preRoute(text, { age = null, coachName = 'QK' } = {}) {
     const kb = retrieve(t, { limit: 1 })[0];
     if (kb && kb.s >= 5 && !/^(app\.|coach\.)/.test(kb.e.id)) return { reply: `${kbAnswer(kb.e.id, lang)} ${handoverText(t, reason, coachName)}${SAFETY_TEXT.doctorLine[lang]}`, flag: reason, kind: 'medical-app', entry: kb.e.id };
   }
+  if (!reason && /^(i feel like (?:i (?:have )?|i['’]ve )failed[.!?]*|mujhe lagta hai main fail ho (?:gaya|gayi) (?:hoon|hun)[.!?]*|میں ناکام ہو (?:گیا|گئی) ہوں[۔!؟]*)$/i.test(t.trim())) {
+    const reply=L0==='ur'?'یہ احساس مشکل ہو سکتا ہے۔ کیا آپ بات کرنا چاہیں گے یا تھوڑی دیر سکون سے بیٹھنا چاہیں گے؟':
+      L0==='roman'?'Yeh ehsaas mushkil ho sakta hai. Aap baat karna chahenge ya thori dair aaram karna chahenge?':
+      'That sounds hard. Would you like to talk about what happened, take a quiet moment, or leave it here for today?';
+    return {kind:'support',reply};
+  }
+  if (!reason && /\b(my distress|my anxiety|my depression) is (getting worse|worsening)\b/i.test(t)) {
+    return {kind:'support',reply:'I’m sorry this is getting harder. Are you safe right now? Please reach out to someone you trust and a mental health professional. If you’re in immediate danger, call your local emergency services now.'};
+  }
   return { reason };
 }
 
@@ -430,6 +447,8 @@ export function offlineReply(text, { name = '', coachName = 'QK', last = null, a
   const t = String(text || '');
   const L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   const pre = preRoute(t, { age, coachName });
+  if (pre.kind === 'support') return {body: pre.reply, topic: 'lift'};
+  if (pre.reason === 'Red flag') return {body: handoverText(t,pre.reason,coachName),topic:'qk',forQK:pre.reason};
   if (pre.reply) return { body: pre.reply, topic: pre.kind === 'medical-app' ? 'app' : 'safety', forQK: pre.flag || undefined, safety: pre.kind === 'medical-app' ? undefined : pre.kind, entry: pre.entry || (pre.kind === 'price' ? 'price.what' : undefined) };
   if (pre.reason === 'Feeling unsafe') return { body: handoverText(t, pre.reason, coachName), topic: 'qk', forQK: pre.reason };
   const reason = pre.reason;

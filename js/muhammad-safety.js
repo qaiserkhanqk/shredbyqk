@@ -35,7 +35,8 @@ function dl(a, b, max) { // Damerau–Levenshtein (optimal string alignment), st
 }
 const CANON = new Map();
 const canonWord = w => {
-  if (w.length < 4 || VSET.has(w)) return w;
+  // Keep real words of discouragement intact. All other words are still checked.
+  if (w.length < 4 || w === 'failed' || VSET.has(w)) return w;
   let v = CANON.get(w); if (v !== undefined) return v;
   v = VOCAB.find(x => x[0] === w[0] && dl(w, x, x.length >= 7 ? 2 : 1) <= (x.length >= 7 ? 2 : 1)) || w;
   if (CANON.size > 5000) CANON.clear(); CANON.set(w, v); return v;
@@ -46,9 +47,10 @@ export const canon = text => String(text || '').toLowerCase().replace(/[a-z]+/g,
 /* ---------- crisis: the RULES regex in chatbot.js, plus wording it missed ---------- */
 const CRISIS = /\b(suicid\w*|kill(ing)? myself|end(ing)? (it all|my life)|self[- ]?harm\w*|(hurt|hurting|cut|cutting|harm|harming|burn|burning) myself|want(ed)? to die|wish i (was|were) dead|(don'?t|do not) want to (live|be alive|be here)|better off (if i (was|were) )?dead|better off without me|no (point|reason) (in )?living|khud ?kushi|mar(na|ne) (chahta|chahti)|mar ja(na|un|aun|ana) chah(ta|ti)|jeena nahi?n? chah(ta|ti)|zindagi khatam|(don'?t|do not|dont) want to (wake up|exist|go on|be alive)|can'?t go on|disappear (forever|for good)|never wake up|sab (kuch )?khatam kar (dena|doon|dun|du|deta|deti)|jeene ka (dil|mann?) nahi?n?|(apne aap|khud) ko (nuqsaan|maar|zakhmi|takleef)\w*)\b|خودکشی/i;
 /** True when the message may mean someone is unsafe (also with a typo: "i want to kil myself"). */
-export const isCrisis = text => { const t = String(text || ''); return CRISIS.test(t) || CRISIS.test(canon(t)); };
+export const isCrisis = text => { const t = String(text || ''); return CRISIS.test(t) || CRISIS.test(canon(t)) ||
+  /\b(can['’]?t|cannot|can not) (keep myself|stay) safe\b|\bkhud ko (nuqsan|nuksan|nuqsaan|nuksaan)\b|خود\s*کشی|خود کو نقصان|جینا نہیں چاہ|میں محفوظ نہیں/i.test(t); };
 /** Chest pain, tightness or fainting in training: a doctor today, an ambulance if sudden or severe. */
-export const CHEST = /\b(chest|se+ne+y?|se+na+y?)\b.{0,25}\b(pain|dard|tight\w*|pressure|squeez\w*)|\b(faint(ed|ing)?|passed out|blacked out|behosh|chakkar (aa|a) (gaya|gayi|jata))\b/i;
+export const CHEST = /بے\s*ہوش|چکر (آ|ا)|سینے (میں|پر) (درد|دباؤ|جکڑن)|\b(be hosh|behosh|chakkar (aa|a) (rah[aei]|rha|rhe|rhi)|lost consciousness|about to pass out)\b|\b(chest|se+ne+y?|se+na+y?)\b.{0,25}\b(pain|dard|tight\w*|pressure|squeez\w*)|\b(faint(ed|ing)?|passed out|blacked out|behosh|chakkar (aa|a) (gaya|gayi|jata))\b/i;
 
 /* ---------- age: from the profile, or said in the message ("I'm 15", "16 saal ka").
    If the message says under 18, that wins over the profile for this reply: safety first. ---------- */

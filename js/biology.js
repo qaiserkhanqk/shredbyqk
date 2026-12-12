@@ -1,3 +1,4 @@
+import { visibleTests } from './fitnessage.js';
 // "Know your biology" (Longevity overview, QK 2026-12-10): one compact tile per thing the app already measures, with
 // the latest value or status, a direction arrow against the reading before, the date it was last checked, and where
 // to open it. Pure (tests/biology.test.mjs). Wording rules: these are patterns in the person's own readings. No health
@@ -17,7 +18,8 @@ export function dir(prev, now, same = 0) {
 const dayAt = k => new Date(k + 'T12:00').getTime();
 
 function fitage(S) {
-  const xs = lastOf(S.fitage || []), a = xs[xs.length - 1], b = xs[xs.length - 2];
+  if (S.prefs?.hideFitnessAge) return null;
+  const xs = visibleTests(S), a = xs[xs.length - 1], b = xs[xs.length - 2];
   return { id: 'fitage', title: 'Fitness age', go: 'fitage', at: a?.at ?? null,
     value: a ? `${a.fitnessAge}` : null, unit: a ? 'years' : '', sub: a && a.age ? `Your age ${a.age}` : null, dir: a && b ? dir(b.fitnessAge, a.fitnessAge) : null };
 }

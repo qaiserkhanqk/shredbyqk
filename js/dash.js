@@ -1,3 +1,4 @@
+import { visibleTests } from './fitnessage.js';
 // Coach dashboard model: turns synced rows into one card per client. Pure functions, unit tested.
 // Status, in plain words a coach can act on:
 //   inactive  – hasn't opened the app in 3+ days
@@ -9,7 +10,6 @@ import { lifetimeClean, progress as rewardProgress } from './rewards.js';
 import { allScores, scoreSummary } from './scores.js';
 import { e1rm } from './progression.js';
 import { foodCard, foodDayRows, foodWeekSummary } from './foodsync.js';
-import { ifStopped } from './fitnessage.js';
 import { forSync as habitsForSync, dayKey as hDay } from './habits.js';
 import { sleepBaseline } from './signals.js';
 import { perfSummary } from './coachperf.js';
@@ -110,8 +110,8 @@ export function careSummary(S, now = Date.now()) {
     travel: p.travel && now < p.travel.until ? p.travel.kind : null,
     ramadan: !!(p.ramadan && now < p.ramadan.until),
   };
-  const fa = (S?.fitage || []).slice(-1)[0];
-  if (fa) care.fitAge = { fa: fa.fitnessAge, age: fa.age, at: fa.at, ifStopped: fa.active ? ifStopped(fa) : null };
+  const fa = visibleTests(S,now).at(-1);
+  if (fa) care.fitAge = { fa: fa.fitnessAge, age: fa.age, at: fa.at, ifStopped: null };
   if (S?.mindShare && now - S.mindShare.at < wk) care.mind = S.mindShare.answer;
   // Mood check-in: only how many lowest-face days in a row (3+), never the faces, energy or note (js/mood.js).
   // Only if the person turned it on (Mind → What your coach sees). A coach link alone is not consent (QK brief 12 Dec).

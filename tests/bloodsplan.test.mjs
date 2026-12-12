@@ -17,9 +17,9 @@ const band = (rule, entry, sex = 'female') => BP.band(RULE[rule], entry, sex).ba
 
 /* ---------- Bands per marker (lab range wins; defaults otherwise) ---------- */
 ok('ferritin 18 with lab range 30–400 → out (low)', band('ferritin', e('ferritin', 18, 3, { lo: 30, hi: 400 })) === 'out');
-ok('ferritin 40 (in lab range, under 50) → borderline', band('ferritin', e('ferritin', 40, 3, { lo: 30, hi: 400 })) === 'borderline');
+ok('ferritin 40 (in lab range, under 50) → inside lab interval', band('ferritin', e('ferritin', 40, 3, { lo: 30, hi: 400 })) === 'optimal');
 ok('ferritin 80 → optimal', band('ferritin', e('ferritin', 80, 3, { lo: 30, hi: 400 })) === 'optimal');
-ok('ferritin: the lab\'s own range is used (lab low 10: 18 is borderline, not out)', band('ferritin', e('ferritin', 18, 3, { lo: 10, hi: 300 })) === 'borderline');
+ok('ferritin: the lab\'s own range is used (lab low 10: 18 is optimal, not out)', band('ferritin', e('ferritin', 18, 3, { lo: 10, hi: 300 })) === 'optimal');
 ok('haemoglobin 95 g/L → urgent', band('hb', e('hb', 95, 3, { lo: 120, hi: 155 })) === 'urgent');
 ok('haemoglobin 125 (within 10 of lab low 120) → borderline', band('hb', e('hb', 125, 3, { lo: 120, hi: 155 })) === 'borderline');
 ok('haemoglobin 140 → optimal', band('hb', e('hb', 140, 3, { lo: 120, hi: 155 })) === 'optimal');
@@ -34,34 +34,32 @@ ok('omega-3 index 3% → out; 6% → borderline; 9% → optimal', band('omega3',
 ok('HDL: men 1.1 → borderline, women 1.3 → borderline', band('hdl', e('hdl', 1.1, 3, { lo: 1.0 }), 'male') === 'borderline' && band('hdl', e('hdl', 1.3, 3, { lo: 1.2 }), 'female') === 'borderline');
 ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c', 'glucose', 'ldl', 'hdl', 'tg', 'hscrp', 'tsh', 'alt', 'ast', 'creat', 'egfr', 'testo', 'omega3'].every(id => RULES.some(r => r.markers.includes(id))));
 
-/* ---------- Update: low ferritin → changes, with a Why line ---------- */
+/* ---------- Update: low hb → changes, with a Why line ---------- */
 {
-  const S = S0([e('ferritin', 42, 0, { at: MARCH }), e('ferritin', 18, 3, { lo: 30, hi: 400 })]);
+  const S = S0([e('hb', 142, 0, { at: MARCH }), e('hb', 110, 3, { lo: 120, hi: 155 })]);
   const card = BP.update(S, NOW), ch = S.bloodPlan.changes;
-  ok('low ferritin: watch tiredness, see the doctor, no iron dose (QK brief 12 Dec: no automatic lighter day or diet change)', ['ferritin:watchFatigue', 'ferritin:seeDoctor', 'ferritin:suppDoctor'].every(k => ch[k]) && !ch['ferritin:lighterDay'] && !ch['ferritin:ironFoods'], Object.keys(ch));
-  ok('one card per upload lists the changes', card && card.added.length >= 3);
-  ok('"Why" line: value, the lab range and the previous value', /^Ferritin 18 µg\/L \(lab range 30–400\), down from 42 in March$/.test(ch['ferritin:seeDoctor'].why), ch['ferritin:seeDoctor'].why);
+  ok('low hb: iron-rich food, a lighter day, watch tiredness, see the doctor', ['hb:ironFoods', 'hb:lighterDay', 'hb:watchFatigue', 'hb:seeDoctor'].every(k => ch[k]), Object.keys(ch));
+  ok('one card per upload lists the changes', card && card.added.length >= 4);
+  ok('"Why" line: value, the lab range and the previous value', /^Haemoglobin 110 g\/L \(lab range 120–155\), down from 142 in March$/.test(ch['hb:ironFoods'].why), ch['hb:ironFoods'].why);
   ok('running update again changes nothing (one card per upload)', BP.update(S, NOW + 1000) === null);
-  ok('retest date set 8–12 weeks out', S.bloodPlan.markers.ferritin.retestAt - (NOW - 3 * DAY) >= 8 * 7 * DAY && S.bloodPlan.markers.ferritin.retestAt - (NOW - 3 * DAY) <= 12 * 7 * DAY);
+  ok('retest date set 8–12 weeks out', S.bloodPlan.markers.hb.retestAt - (NOW - 3 * DAY) >= 8 * 7 * DAY && S.bloodPlan.markers.hb.retestAt - (NOW - 3 * DAY) <= 12 * 7 * DAY);
   // Undo
-  ok('Undo takes a change out', BP.undo(S, 'ferritin:watchFatigue') && !S.bloodPlan.changes['ferritin:watchFatigue']);
+  ok('Undo takes a change out', BP.undo(S, 'hb:lighterDay') && !S.bloodPlan.changes['hb:lighterDay']);
   BP.update(S, NOW + DAY);
-  ok('…and the same result never adds it back', !S.bloodPlan.changes['ferritin:watchFatigue']);
-  ok('low ferritin alone changes no meals (QK brief 12 Dec)', BP.foodBias(S, { has: id => !!DISH[id] }).dishes.length === 0);
-  // Food into the diet plan: low haemoglobin still brings iron-rich dishes
-  const H = S0([e('hb', 112, 3, { lo: 120, hi: 155 })]); BP.update(H, NOW);
-  const bias = BP.foodBias(H, { has: id => !!DISH[id] });
+  ok('…and the same result never adds it back', !S.bloodPlan.changes['hb:lighterDay']);
+  // Food into the diet plan
+  const bias = BP.foodBias(S, { has: id => !!DISH[id] });
   ok('food: dishes from the DISHES list (kaleji, cholay, palak gosht)', ['kaleji', 'cholay', 'palak_gosht'].every(d => bias.dishes.includes(d)) && bias.dishes.every(d => DISH[d]), bias.dishes);
   ok('food: chai away from meals, lemon with palak and daal', bias.tips.some(t => /chai/.test(t)) && bias.tips.some(t => /lemon/.test(t)));
-  const veg = BP.foodBias(H, { diet: 'veg', has: id => !!DISH[id] });
+  const veg = BP.foodBias(S, { diet: 'veg', has: id => !!DISH[id] });
   ok('food: a vegetarian never gets kaleji or palak gosht', !veg.dishes.includes('kaleji') && !veg.dishes.includes('palak_gosht') && veg.dishes.includes('cholay'));
   const plan = { meals: [{ name: 'Lunch', options: [{ items: [{ id: 'chicken' }] }, { items: [{ id: 'qeema' }] }] }] };
   ok('diet plan: options with iron-rich food come first (amounts unchanged)', BP.rankPlan(plan, bias).meals[0].options[0].items[0].id === 'qeema');
   // Retest: back in range → removed, user told
-  S.longevity.bloods.push(e('ferritin', 75, 0, { lo: 30, hi: 400, at: NOW + 70 * DAY }));
+  S.longevity.bloods.push(e('hb', 145, 0, { lo: 120, hi: 155, at: NOW + 70 * DAY }));
   const c2 = BP.update(S, NOW + 70 * DAY);
-  ok('retest: back in the optimal band → its changes come out', !Object.keys(S.bloodPlan.changes).some(k => k.startsWith('ferritin:')));
-  ok('…and the card says so ("back in range")', c2.removed.some(r => r.rule === 'ferritin' && r.back));
+  ok('retest: back in the optimal band → its changes come out', !Object.keys(S.bloodPlan.changes).some(k => k.startsWith('hb:')));
+  ok('…and the card says so ("back in range")', c2.removed.some(r => r.rule === 'hb' && r.back));
 }
 
 /* ---------- Doctor-only markers make no plan change ---------- */
@@ -105,6 +103,9 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   const L = S0([e('hb', 112, 3, { lo: 120, hi: 155 })]); BP.update(L, NOW);
   const r = BP.forSession(items, L.bloodPlan, LIB, { dayIndex: 0, planLen: 4 });
   ok('low haemoglobin: one lighter day a week, main lifts keep their sets', r.lighter && r.items[0][1] === 3 && r.items[1][1] === 3 && r.items[2][1] === 2);
+  const F = S0([e('ferritin', 18, 3, { lo: 30, hi: 400 })]); BP.update(F, NOW);
+  const rf = BP.forSession(items, F.bloodPlan, LIB, { dayIndex: 0, planLen: 4 });
+  ok('isolated ferritin flag leaves training unchanged', !rf.lighter && rf.items.every((item,i)=>item[1]===items[i][1]));
   ok('…the other days are not lighter', [1, 2, 3].every(d => !BP.forSession(items, L.bloodPlan, LIB, { dayIndex: d, planLen: 4 }).lighter));
   const C = S0([e('hscrp', 5)]); BP.update(C, NOW);
   ok('raised CRP: deload check and sleep target up', C.bloodPlan.changes['crp:deloadCheck'] && C.bloodPlan.changes['crp:sleepUp']);
@@ -159,15 +160,15 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   BP.update(U, SIGN);
   ok('…including a blood result for the doctor that day', !BP.nudgeDue(U, SIGN));
   // Results uploaded → no "get tested" reminder; retest due → weekly until uploaded
-  const R = { profile: { sex: 'female' }, longevity: { signup: { at: SIGN }, bloods: [e('ferritin', 18, 0, { lo: 30, hi: 400, at: SIGN })] } };
+  const R = { profile: { sex: 'female' }, longevity: { signup: { at: SIGN }, bloods: [e('hb', 110, 0, { lo: 120, hi: 155, at: SIGN })] } };
   BP.update(R, SIGN);
   ok('results uploaded: no "get tested" reminder', !BP.nudgeDue(R, SIGN + 7 * DAY) && !BP.nudgeDue(R, SIGN + 30 * DAY));
-  const due = R.bloodPlan.markers.ferritin.retestAt, statusAtDue = BP.bloodsStatus(R, due);
+  const due = R.bloodPlan.markers.hb.retestAt, statusAtDue = BP.bloodsStatus(R, due);
   const r1 = BP.nudgeDue(R, due);
-  ok('retest date reached: a weekly retest reminder naming the marker', r1?.kind === 'retest' && /Retest due: Ferritin/.test(r1.text), r1);
+  ok('retest date reached: a weekly retest reminder naming the marker', r1?.kind === 'retest' && /Retest due: Haemoglobin/.test(r1.text), r1);
   BP.markAsked(R, 'retest', due);
   ok('…one a week until it is uploaded', !BP.nudgeDue(R, due + 3 * DAY) && !!BP.nudgeDue(R, due + W));
-  R.longevity.bloods.push(e('ferritin', 70, 0, { lo: 30, hi: 400, at: due + W + DAY })); BP.update(R, due + W + DAY);
+  R.longevity.bloods.push(e('hb', 145, 0, { lo: 120, hi: 155, at: due + W + DAY })); BP.update(R, due + W + DAY);
   ok('…and stops once the new result is in', !BP.nudgeDue(R, due + 3 * W));
   ok('older accounts with no sign-up date: the weekly count starts the first time the app looks', (() => { const O = { profile: {} }; BP.startClock(O, SIGN); return !BP.nudgeDue(O, SIGN + 6 * DAY) && !!BP.nudgeDue(O, SIGN + 7 * DAY); })());
   const plan = BP.nudgePlan(fresh(), SIGN);

@@ -66,17 +66,17 @@ function reportPdf() {
       if (!(await h.vis('#bdAdd'))) await h.tap('[data-bdup]');
       check('Bloods page: a PDF or typing (no photo reader in a browser)', await p.isDisabled('[data-lgbscan]') && !!(await p.$('#bdPdf')) && !!(await p.$('#lgbVal')));
       await p.evaluate(() => document.querySelectorAll('#bdAdd details').forEach(d => { d.open = true; }));
-      await p.selectOption('#lgbId', 'ferritin'); await p.fill('#lgbVal', '18'); await h.tap('[data-lgbadd]'); await p.waitForTimeout(600);
-      check('typed result saved', ((await h.S()).longevity?.bloods || []).some(x => x.id === 'ferritin'), JSON.stringify((await h.S()).longevity?.bloods || null));
+      await p.selectOption('#lgbId', 'hb'); await p.fill('#lgbVal', '105'); await h.tap('[data-lgbadd]'); await p.waitForTimeout(600);
+      check('typed result saved', ((await h.S()).longevity?.bloods || []).some(x => x.id === 'hb'), JSON.stringify((await h.S()).longevity?.bloods || null));
       await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(1200);
       const st = await h.S();
-      check('the plan has the bloods changes (ferritin: watch tiredness, see the doctor; no automatic lighter day or diet change)', !!st.bloodPlan?.changes?.['ferritin:watchFatigue'] && !!st.bloodPlan.changes['ferritin:seeDoctor'] && !st.bloodPlan.changes['ferritin:lighterDay'] && !st.bloodPlan.changes['ferritin:ironFoods'], Object.keys(st.bloodPlan?.changes || {}));
+      check('the plan has the bloods changes (haemoglobin below range: watch tiredness, see the doctor)', !!st.bloodPlan?.changes?.['hb:watchFatigue'] && !!st.bloodPlan.changes['hb:seeDoctor'], Object.keys(st.bloodPlan?.changes || {}));
       const card = await h.text('#bpHome');
-      check('the Home card explains what changed, each with a Why line', await h.vis('#bpHome .bp-card') && /from your blood results/i.test(card) && /Why: Ferritin 18/.test(card), card);
+      check('the Home card explains what changed, each with a Why line', await h.vis('#bpHome .bp-card') && /from your blood results/i.test(card) && /Why: Haemoglobin 105/.test(card), card);
       check('each change has Undo', (await p.$$('#bpHome [data-bp=undo]')).length >= 2);
       check('no diagnose/treat/cure words on the card', !/diagnos(?!is\.)|treat|cure|prevent/i.test(card.replace(/not a diagnosis/i, '')), card);
-      await h.tap('#bpHome [data-bp=undo][data-key="ferritin:watchFatigue"]');
-      check('Undo takes that change out of the plan', !(await h.S()).bloodPlan.changes['ferritin:watchFatigue']);
+      await h.tap('#bpHome [data-bp=undo][data-key="hb:watchFatigue"]');
+      check('Undo takes that change out of the plan', !(await h.S()).bloodPlan.changes['hb:watchFatigue']);
       check('no page errors', !errs.length, errs.join(' | '));
       await c.close();
     }
@@ -126,7 +126,7 @@ function reportPdf() {
       await p.screenshot({ path: path.join(ROOT, 'docs/screenshots/bloods-simple.png') });
       await h.tap('#bdNeed [data-bdneed=ferritin]');
       const det = await h.text('#bdDetail');
-      check('tap a line: its Why and the plan changes it made', /Why: Ferritin 18 µg\/L \(lab range 30–400\)/.test(det) && /Changes to your plan/.test(det), det);
+      check('tap ferritin: its result line, and no plan changes from it (QK health update: a ferritin flag changes nothing by itself)', /Ferritin/.test(det) && !/Changes to your plan/.test(det), det);
       const st = await h.S();
       check('plan: HbA1c adds easy cardio and a walk after meals', !!st.bloodPlan.changes['hba1c:easyCardio'] && !!st.bloodPlan.changes['hba1c:walkAfterMeals']);
       // Hormones: a home test strip
