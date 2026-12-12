@@ -87,7 +87,7 @@ import * as classes from './classes.js';
 import * as routines from './routines.js';
 import * as athletes from './athletes.js';
 import * as sportplay from './sportplay.js';
-import { initCombine, renderCombine, finishCombine, currentFocus, isCombineMode, combineModeName, combineMinFps, combineMoving, gatesFor, COMBINE_MODES } from './combine/ui.js';
+import { initCombine, renderCombine, finishCombine, currentFocus, isCombineMode, combineModeName, combineMinFps, combineMoving, combineView, combineSecs, combineIntro, gatesFor, COMBINE_MODES } from './combine/ui.js';
 import { jumpCheck } from './combine/flow.js';
 import { analyseBowling, analyseLanding } from './sportsbio.js';
 import { initAssign } from './assign-ui.js';
@@ -2004,9 +2004,9 @@ const TEST = {
   bowl: { secs: 8, label: 'Record a delivery (8 s)', minFps: 25, view: null, intro: () => 'Bowl when you\'re ready. Keep your whole body in frame.' },
   sprint: { secs: 6, label: 'Record a sprint (6 s)', minFps: 25, view: 'side', intro: () => 'Sprint through the picture after the countdown. Keep running past the phone.' }, // js/run-ui.js, js/sprint.js
   // Athlete Combine (js/combine/): tests and one-phone movement checks.
-  ...Object.fromEntries(COMBINE_MODES.map(m => [m, { secs: m === 'c_cmj' || m === 'c_slHop' || m === 'c_nordic' ? 15 : 12, minFps: combineMinFps(m), view: m === 'c_slHop' ? null : 'side', // the hop works facing the phone too
+  ...Object.fromEntries(COMBINE_MODES.map(m => [m, { secs: combineSecs(m), minFps: combineMinFps(m), view: combineView(m), // the hop works facing the phone too
     intro: () => ({ c_cmj: 'Hands on hips. Stand still for a second, then jump as high as you can. Three jumps.', c_slHop: `On your ${live?.opts?.side === 'R' ? 'right' : 'left'} leg, hands on hips. Side-on with that leg nearest me, or facing me. Stand still, then jump straight up. Three jumps.`,
-      c_hops: 'Hands on hips. Stand still for a second, then ten fast, high hops. As little time on the ground as you can.', c_nordic: 'Kneel upright, side-on to me. Lower forward as slowly as you can.' }[m] || 'Go when you\'re ready. Keep your whole body in frame.') }])),
+      c_hops: 'Hands on hips. Stand still for a second, then ten fast, high hops. As little time on the ground as you can.', c_nordic: 'Kneel upright, side-on to me. Lower forward as slowly as you can.' }[m] || combineIntro(m, live?.opts) || 'Go when you\'re ready. Keep your whole body in frame.') }])),
 };
 $$('[data-gmode]').forEach(b => b.onclick = () => { gaitMode = b.dataset.gmode; $$('[data-gmode]').forEach(x => x.classList.toggle('on', x === b)); });
 $$('[data-test]').forEach(b => b.onclick = () => {
@@ -5491,7 +5491,7 @@ function tapGates(prompts) {
   if (v?.videoWidth && (c.width !== v.videoWidth || c.height !== v.videoHeight)) { c.width = v.videoWidth; c.height = v.videoHeight; }
   return new Promise(res => { live.gateWait = { prompts, res }; $('#viewport').classList.add('calibrating'); $('#status').textContent = prompts[0]; });
 }
-initCombine({ $, esc, S, persist, say, toast, lib: LIB,
+initCombine({ $, esc, S, persist, say, toast, lib: LIB, isAthlete: () => isAthlete(),
   // The sport and position picked in the Performance lab is the training programme's too (QK, 2026-12-02: picked
   // defensive midfielder, the programme stayed cricket all-rounder from an earlier chat).
   setAthlete: (sport, role) => {
@@ -6997,7 +6997,8 @@ function renderLiftFix(ex, reps, tally, drift) {
 // An athlete: signed up for performance, or running a sport programme now. A sport picked once and then left for
 // a gym programme (Mass Monster, fat loss) no longer counts, so that lifter sees no sport tools. (QK, 2026-12-04)
 // Or chose "Train for a sport" under Me → Profile → Also working on (QK, 2026-12-06: any client can reach the lab).
-const isAthlete = () => S.profile?.area === 'performance' || (S.profile?.also || []).includes('sport') || (S.program ? !!activeProgram()?.athlete : !!S.athlete);
+// A function declaration (hoisted): the Combine asks this while the page is still starting up on ?tab=combine.
+function isAthlete() { return S.profile?.area === 'performance' || (S.profile?.also || []).includes('sport') || (S.program ? !!activeProgram()?.athlete : !!S.athlete); }
 const toolName = t => (t.querySelector('b')?.textContent || t.textContent || '').trim().slice(0, 40);
 const toolKey = t => t.dataset.go || t.id || toolName(t);
 /** Athlete-only buttons for athletes only. */

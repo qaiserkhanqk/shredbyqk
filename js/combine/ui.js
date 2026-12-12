@@ -9,13 +9,20 @@ import { analyseJumps } from '../jump.js';
 import { addJump, mergeJumps } from '../jumps.js';
 import { LAB_KINDS, kindById, importLab, manualLab, unitFor } from './plates.js';
 import { HOW_IT_WORKS, filmTips, jumpCheck, nextStep, applyOffer, removeExtra } from './flow.js';
+import { DJ_NAME, DJ_VIEWS, DJ_TEXT, DJ_HOW, DJ_INTRO, MEASURES, viewOfMode, dropJumpGate, gateRefusal, analyseDropJump, analyseSquat, addEntry, summary } from './dropjump.js';
 
 let H; // host from app.js: { $, esc, S, persist, say, toast, startTest(mode, source, file, opts), openProgram(id), lib }
 const TEST_MODES = ['cmj', 'hops', 'slHop', 'fly10', 's505', 'nordic'];
-export const COMBINE_MODES = [...TEST_MODES.map(m => 'c_' + m), ...Object.keys(SCREENS).map(id => 'c_chk_' + id)];
+const DJ_MODES = Object.values(DJ_VIEWS).map(v => v.mode); // the optional single-leg landing screen (dropjump.js)
+export const COMBINE_MODES = [...TEST_MODES.map(m => 'c_' + m), ...Object.keys(SCREENS).map(id => 'c_chk_' + id), ...DJ_MODES];
 export const isCombineMode = m => COMBINE_MODES.includes(m);
-export const combineModeName = (m, opts = {}) => m.startsWith('c_chk_') ? SCREENS[m.slice(6)].name : TESTS[m.slice(2)].name + (m === 'c_slHop' ? (opts.side === 'R' ? ' · right' : ' · left') : '');
-export const combineMinFps = m => m.startsWith('c_chk_') ? SCREENS[m.slice(6)].minFps : m === 'c_nordic' ? 25 : 50;
+const legName = s => (s === 'R' ? 'right' : s === 'L' ? 'left' : '');
+export const combineModeName = (m, opts = {}) => DJ_MODES.includes(m) ? `${DJ_NAME} · ${DJ_VIEWS[viewOfMode(m)].name.toLowerCase()}${legName(opts.side) ? ' · ' + legName(opts.side) : ''}` : m.startsWith('c_chk_') ? SCREENS[m.slice(6)].name : TESTS[m.slice(2)].name + (m === 'c_slHop' ? (opts.side === 'R' ? ' · right' : ' · left') : '');
+export const combineMinFps = m => DJ_MODES.includes(m) ? DJ_VIEWS[viewOfMode(m)].minFps : m.startsWith('c_chk_') ? SCREENS[m.slice(6)].minFps : m === 'c_nordic' ? 25 : 50;
+/** Which way the athlete faces the phone for a test (null = either), how long it records, and what the voice says first. */
+export const combineView = m => m === 'c_slHop' ? null : m === 'c_dj_front' || m === 'c_dj_sls' ? 'front' : 'side';
+export const combineSecs = m => DJ_MODES.includes(m) ? DJ_VIEWS[viewOfMode(m)].secs : m === 'c_cmj' || m === 'c_slHop' || m === 'c_nordic' ? 15 : 12;
+export const combineIntro = (m, opts = {}) => DJ_INTRO[m]?.(opts?.side) || null;
 // Sprints, deliveries and punches cross the frame, so a partly visible body is expected there.
 export const combineMoving = m => ['c_fly10', 'c_s505', 'c_chk_bowlSide', 'c_chk_sprint', 'c_chk_punch', 'c_chk_lunge'].includes(m);
 /** Cone taps a test needs on the video before timing starts. */
@@ -73,7 +80,8 @@ function focusHTML() {
     <b>Update your programme?</b><p class="muted small" style="margin:0">${what.length ? `Work for ${e(what.slice(0, 3).join(', ').toLowerCase())} would open each session.` : 'Nothing extra needs to open your sessions now.'} Your current programme stays as it is unless you say yes.</p>
     <div class="btn-row"><button class="cta" type="button" data-cact="focusYes">Update my programme</button><button class="ghost" type="button" data-cact="focusNo">Keep it as it is</button></div></div>`;
 }
-const labFor = c => Object.fromEntries(screensFor(c.sport, c.role).filter(id => c.checks?.[id]).map(id => [id, c.checks[id]]));
+const labFor = c => ({ ...Object.fromEntries(screensFor(c.sport, c.role).filter(id => c.checks?.[id]).map(id => [id, c.checks[id]])),
+  ...(djGate(c).ok && c.dropJump?.faults?.length ? { dropJump: { faults: c.dropJump.faults } } : {}) });
 
 /** Sign-up already gave sport, position, sex, age and weight: fill the gaps from it and skip the set-up form, straight
  *  to the tests; "Edit" on the dashboard still changes them (optimise pass 2026-12-10). Returns true if it did. */
@@ -93,7 +101,9 @@ export function renderCombine(msg = '') {
   try { if (H.S.combine && mergeJumps(H.S)) H.persist(); } catch {}
   const c = C();
   if (autoReady(c, H.S)) H.persist();
+  const djOpen = H.$('#djFold')?.open; // the optional landing screen stays open across a redraw
   H.$('#combineRoot').innerHTML = (msg ? `<div class="card"><p style="margin:0">${e(msg)}</p></div>` : '') + howHTML() + (!c.ready || c.editing ? setupHTML(c) : dashHTML(c));
+  if (djOpen) H.$('#djFold')?.setAttribute('open', '');
 }
 
 /* ---------- how it works, and what happens after a test (js/combine/flow.js, docs/combine-flow.md) ---------- */
@@ -160,6 +170,7 @@ function dashHTML(c) {
     <button class="linkbtn" type="button" data-cact="mode">${p.mode === 'quick' ? `Want the complete picture? Do the full combine (${testsFor(c.sport).length} tests, needs cones and space)` : 'Back to the quick check (3 tests)'}</button>
     ${labHTML(c)}
     ${checksHTML(c)}
+    ${dropJumpHTML(c)}
     <div class="card stack"><b>Your programme</b>
       <p class="muted small" style="margin:0">${focus ? `Your ${e(sp.name)} programme now opens every session with ${[focus.limiter && `work for your #1 limiter (${e(focus.limiter.name.toLowerCase())})`, focus.fixes.length && `movement work for ${e(focus.fixes.map(f => f.title.toLowerCase()).join(' and '))}`].filter(Boolean).join(', then ')}.` : 'Do a few tests and your programme will be rebuilt around what you need most.'}</p>
       ${(focus?.extra || []).map(x => `<div class="btn-row"><span class="small">Added by you: ${e(x.ex.map(id => H.lib[id]?.name || id).join(', '))} (${e(x.name.toLowerCase())})</span><button class="linkbtn" type="button" data-cact="rmWork" data-q="${e(x.quality)}">Remove</button></div>`).join('')}
@@ -282,6 +293,78 @@ function checkCard(id, r) {
     </div></details>`;
 }
 
+/* ---------- optional: single-leg landing screen (dropjump.js; docs/acl-screening-kair-2026-12-11.md) ---------- */
+// Under-18s: the parent's or guardian's agreement is the Performance Lab's own record (js/perflab.js), read and written
+// through its functions, so one agreement covers both. perflab.js is loaded only when an under-18 opens the Combine.
+let PF = null, pfAsked = false;
+const isAth = () => (H.isAthlete ? !!H.isAthlete() : false);
+function pfMe() {
+  if (!PF) return { db: null, me: null };
+  const p = H.S.profile || {}, db = PF.loadDb() || PF.demoDb(p);
+  let me = PF.athleteOf(db, PF.LOCAL_ME)[0];
+  if (!me) { me = { id: 'ath-me', clubId: PF.DEMO_CLUB, userId: PF.LOCAL_ME, name: p.name || 'You (this phone)', age: p.age ?? null, ageSetAt: p.ageSetAt ?? null }; db.athletes.push(me); }
+  return { db, me };
+}
+function djGate(c) {
+  const minor = +c.age > 0 && +c.age < 18;
+  if (minor && !PF && !pfAsked && isAth()) { pfAsked = true; import('../perflab.js').then(m => { PF = m; renderCombine(); }, () => {}); }
+  return dropJumpGate({ athlete: isAth(), sport: c.sport, age: c.age, parentConsentAt: minor ? pfMe().me?.parentConsentAt || null : null });
+}
+function dropJumpHTML(c) {
+  const gate = djGate(c); if (!gate.show) return '';
+  const d = c.dropJump || { entries: [] }, sum = summary(d.entries), noted = sum.lines.filter(l => l.noted).length, name = x => H.lib[x]?.name || x;
+  const head = `<summary style="display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none">
+      <span><b>${e(DJ_NAME)}</b><br><span class="muted small">${e(DJ_TEXT.sub)}</span></span>
+      <span>${!sum.done.length ? '<span class="pill voice">Optional</span>' : `<span class="pill cam">${noted ? `${noted} noted` : 'Filmed'}</span>`}</span></summary>`;
+  const p = t => `<p class="muted small" style="margin:0">${e(t)}</p>`;
+  let body;
+  if (gate.need === 'age') body = p(DJ_TEXT.age);
+  else if (gate.need === 'parent') body = `<p class="small" style="margin:0">${e(DJ_TEXT.parent)}</p>
+      <label class="field">Parent or guardian’s name<input id="djParent" maxlength="80" autocomplete="off"></label>
+      <label class="check"><input type="checkbox" id="djParentOk"> I am this athlete’s parent or guardian and I agree.</label>
+      <div class="btn-row"><button type="button" class="cta" data-cact="djParentGo">Record agreement</button></div>`;
+  else {
+    const val = (v, s, k) => (sum.latest[v]?.[s] ? `${e(sum.latest[v][s].m[k])}°` : '–');
+    const table = sum.done.map(v => `<span class="eyebrow">${e(DJ_VIEWS[v].name)}</span><div class="kv">${Object.keys((sum.latest[v].L || sum.latest[v].R).m).map(k => `<span>${e(MEASURES[k].label)}</span><span>left ${val(v, 'L', k)} · right ${val(v, 'R', k)}</span>`).join('')}</div>`).join('');
+    const rec = (v, s = '') => `<button class="ghost" type="button" data-crec="${DJ_VIEWS[v].mode}"${s ? ` data-side="${s}"` : ''}>Record${s ? ' ' + legName(s) : ''}</button>`;
+    const up = (v, s = '') => `<label class="ghost">Upload${s ? ' ' + legName(s) : ' a video'}<input type="file" accept="video/*" data-cup="${DJ_VIEWS[v].mode}"${s ? ` data-side="${s}"` : ''} hidden></label>`;
+    const film = v => `<span class="eyebrow">${e(DJ_VIEWS[v].name)}</span><ol class="steps">${DJ_HOW[v].map(x => `<li>${e(x)}</li>`).join('')}</ol>
+      ${DJ_VIEWS[v].sides ? `<div class="btn-row">${rec(v, 'L')}${rec(v, 'R')}</div><div class="btn-row">${up(v, 'L')}${up(v, 'R')}</div>` : `<div class="btn-row">${rec(v)}${up(v)}</div>`}`;
+    body = `${sum.done.length ? `<div class="stack" id="djSeen"><span class="eyebrow">What the camera saw</span>
+        ${sum.lines.length ? sum.lines.map(l => `<p class="small" style="margin:0">${e(l.text)}</p>`).join('') : p(DJ_TEXT.none)}
+        ${sum.same.map(p).join('')}${sum.hints.map(p).join('')}${table}
+        ${sum.faults.length ? `${p(DJ_TEXT.fixes)}${sum.faults.map(f => `<div class="finding"><b>${e(f.title)}</b><div class="fixes">${f.ex.map(([x, dose]) => `<span>${e(name(x))} · ${e(dose)}</span>`).join('')}</div><p class="small"><b>Cue:</b> ${e(f.cue)}</p></div>`).join('')}` : ''}</div>` : ''}
+      ${p(DJ_TEXT.ready)}${film('front')}${film('side')}${film('sls')}${p(DJ_TEXT.camera)}${p(DJ_TEXT.limits)}
+      ${gate.minor ? p(`${DJ_TEXT.parentDone}${pfMe().me?.parentConsentBy ? ` (${pfMe().me.parentConsentBy})` : ''}.`) : ''}`;
+  }
+  return `<span class="eyebrow">${e(DJ_TEXT.eyebrow)}</span>
+    <details class="card" id="djFold">${head}<div class="stack" style="margin-top:10px">${p(DJ_TEXT.intro)}${p(DJ_TEXT.skip)}${body}</div></details>`;
+}
+function djParentAgree() {
+  if (!PF) return H.toast('One moment, then try again.');
+  const name = H.$('#djParent')?.value || '';
+  if (!H.$('#djParentOk')?.checked) return H.toast('A parent or guardian needs to tick the box.');
+  try { const { db, me } = pfMe(), got = PF.recordParentConsent(me, name); PF.saveDb({ ...db, athletes: db.athletes.map(a => (a.id === me.id ? got : a)) }); }
+  catch (err) { return H.toast(err.message); }
+  renderCombine(); H.$('#djFold')?.setAttribute('open', '');
+}
+/** Read a finished recording of the optional screen, add it to the athlete's own history and say what was seen. */
+function finishDropJump(mode, frames, opts, fail) {
+  const c = C(), gate = djGate(c), view = viewOfMode(mode);
+  if (!gate.ok) return fail(gateRefusal(gate));
+  const r = view === 'sls' ? analyseSquat(frames) : analyseDropJump(frames, { view, side: opts.side || null });
+  if (!r.ok) return fail(r.issues[0]);
+  const at = Date.now(), d = c.dropJump ||= { entries: [] }, got = view === 'sls' ? r.legs : [r];
+  for (const g of got) d.entries = addEntry(d.entries, g, at);
+  const sum = summary(d.entries); d.faults = sum.faults;
+  H.persist(); renderCombine(); H.$('#djFold')?.setAttribute('open', '');
+  const mine = sum.lines.filter(l => l.view === view), notes = [...(r.notes || []), ...got.flatMap(g => g.notes || [])];
+  const said = mine.length ? mine.map(l => l.text) : [sum.hints.find(h => h.startsWith(DJ_VIEWS[view].name)) || DJ_TEXT.none];
+  return { ok: true, say: `${DJ_VIEWS[view].name} done. ${said[0]}`,
+    html: `<div class="card stack" id="djResult"><span class="eyebrow">${e(combineModeName(mode, opts))}</span>${said.map(t => `<p class="small" style="margin:0">${e(t)}</p>`).join('')}
+      ${notes.map(n => `<p class="muted small" style="margin:0">${e(n)}</p>`).join('')}<span class="muted small">${e(DJ_TEXT.camera)}</span></div>${focusHTML()}` };
+}
+
 /* ---------- events ---------- */
 function readInputs() {
   const c = C(), a = H.$('#cAge'), m = H.$('#cMass');
@@ -311,6 +394,7 @@ function onClick(ev) {
   if (t.dataset.cact === 'edit') { c.editing = true; return renderCombine(); }
   if (t.dataset.cact === 'mode') { c.mode = profile(c).mode === 'quick' ? 'full' : 'quick'; H.persist(); return renderCombine(); }
   if (t.dataset.cact === 'share') return share();
+  if (t.dataset.cact === 'djParentGo') return djParentAgree();
   if (t.dataset.cact === 'report') return printReport();
   if (t.dataset.cact === 'focusYes') { const ex = c.focusApplied?.extra; c.focusApplied = focusNow(c) || (ex ? { limiter: null, fixes: [] } : null); if (ex && c.focusApplied) c.focusApplied.extra = ex; delete c.focusDeclined; H.persist(); H.toast('Programme updated. Your next session starts with this work.'); return renderCombine(); }
   if (t.dataset.cact === 'focusNo') { c.focusDeclined = focusSig(focusNow(c)); H.persist(); H.toast('Kept as it is. Add the new work from this page any time.'); return renderCombine(); }
@@ -395,6 +479,7 @@ function resultCard(test, head, line, r, q, extra = []) {
 /** Analyse a finished combine recording, store it, and return { ok, say, html } for app.js to show. */
 export function finishCombine(mode, frames, q, opts = {}) {
   const c = C(), fail = msg => ({ ok: false, say: msg, html: `<div class="card"><b>No result yet</b><p class="muted small" style="margin:6px 0 0">${e(msg)}</p></div>` });
+  if (DJ_MODES.includes(mode)) return finishDropJump(mode, frames, opts, fail);
   if (mode.startsWith('c_chk_')) {
     const id = mode.slice(6), res = ANALYSE[id](frames, { heightCm: H.S.profile?.heightCm, sex: c.sex, arm: opts.arm });
     if (!res.ok) return fail(res.issues[0]);
@@ -456,12 +541,14 @@ export function reportHTML(c = C(), now = Date.now()) {
     const ch = c.checks[id], f = ch.faults || [];
     return `<li><b>${e(SCREENS[id].name)}</b>: ${f.length ? f.map(x => `${e(x.title)} (${e(x.value)} ${e(x.unit)})`).join('; ') : 'nothing flagged'}</li>`;
   }).join('');
+  const dj = H && djGate(c).ok ? summary(c.dropJump?.entries || []).lines : [];
   return `<div class="report"><h3>Athlete Combine report</h3>
     <p class="muted">${e(who)}${who ? ' · ' : ''}${e(sp.name)}: ${e(r.name)} · ${d(now)}${c.age ? ` · age ${e(c.age)}` : ''}${c.massKg ? ` · ${e(c.massKg)} kg` : ''}</p>
     <h4>Tests</h4><table class="rp"><thead><tr><th>Test</th><th>Latest</th><th>Guide band</th><th>History</th></tr></thead><tbody>${rows}</tbody></table>
     ${p.youth ? '<p>Under 16: results are compared with the athlete\'s own last test, not adult bands.</p>' : p.limiter ? `<h4>#1 limiter</h4><p>${e(QUALITIES[p.limiter.quality].name)}: ${e(bandName(p.limiter.score).toLowerCase())} for a ${e(r.name.toLowerCase())}${p.limiter.self ? ' (self-rated)' : ''}.</p>` : ''}
     ${p.strengths.length ? `<p>Strengths: ${p.strengths.map(q => e(QUALITIES[q.quality].short)).join(', ')}.</p>` : ''}
     ${checks ? `<h4>Movement checks</h4><ul>${checks}</ul>` : ''}
+    ${dj.length ? `<h4>${e(DJ_NAME)} (optional)</h4><ul>${dj.map(l => `<li>${e(l.text)}</li>`).join('')}</ul><p class="muted">Compared only with the athlete's own earlier screens and their other leg.</p>` : ''}
     <h4>Programme</h4><p>${focus ? `Each session opens with ${[focus.limiter && `work for the #1 limiter (${e(focus.limiter.name.toLowerCase())})`, focus.fixes?.length && `movement work for ${e(focus.fixes.map(x => x.title.toLowerCase()).join(' and '))}`].filter(Boolean).join(', then ')}.` : 'The sport programme runs without combine changes.'}</p>
     <p class="muted">Guide bands are provisional ranges from published team-sport testing, not a validated norm. Camera readings are estimates and have not been checked against lab equipment. A performance screen, not a medical assessment.</p></div>`;
 }
