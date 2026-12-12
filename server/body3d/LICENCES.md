@@ -48,3 +48,16 @@ check, not legal advice: have a lawyer read the SAM Licence and the CC BY-SA ter
 | SynthPose weights `stanfordmimi/synthpose-vitpose-huge-hf` / `-base-hf` | Apache-2.0 (model card) | **Unclear: treat as no.** Trained on BEDLAM (non-commercial research licence), Infinity VisionFit (Infinity AI terms) and COCO, with labels from SMPL meshes (non-commercial) | https://huggingface.co/stanfordmimi/synthpose-vitpose-huge-hf; arXiv 2406.09788 §3; https://bedlam.is.tue.mpg.de/license.html |
 | Sapiens2 pose `facebook/sapiens2-pose-0.4b` / `-1b` | Sapiens2 Licence (Meta) | Allowed, with use limits: no surveillance, no biometric processing, no inferring health information without legally required consent, no unlicensed medical/health practice | https://github.com/facebookresearch/sapiens2/blob/main/LICENSE.md |
 | Sapiens v1 (any) | CC BY-NC 4.0 | **No.** Not used | https://github.com/facebookresearch/sapiens |
+
+## Two-phone path with opencap-core (checked 12 December 2026)
+
+| Part | Licence | Commercial use | Source |
+|---|---|---|---|
+| opencap-core code, set-up files, LaiUhlrich2022 model (Stanford NMBL, commit e5d29f1 or later) | Apache-2.0 (single repository `LICENSE`; no separate notice in sub-folders) | Yes; keep the notice and credit Stanford/OpenCap | https://github.com/stanfordnmbl/opencap-core |
+| MarkerAugmenter LSTM models (`MarkerAugmenter/LSTM/v0.3_*`, inside opencap-core) | Apache-2.0 (covered by the repository licence; no separate licence file) | Yes | same repository |
+| HRNet-W48 DARK COCO-WholeBody 384×288 weights (`hrnet_w48_coco_wholebody_384x288_dark-f5726563_20200918.pth`, OpenMMLab model zoo; the model opencap-core's mmpose path uses, and the same file Shred's default already uses) | MMPose repository Apache-2.0 | **Flag.** Trained on COCO-WholeBody, whose annotations are "ONLY for research and non-commercial use" (SenseTime, CC BY-NC 4.0); commercial use of the annotations by arrangement with SenseTime. Whether that binds the trained weights is a legal question | https://github.com/open-mmlab/mmpose; https://github.com/jin-s13/COCO-WholeBody (Terms of Use) |
+| Faster R-CNN R50-FPN COCO person detector (`faster_rcnn_r50_fpn_1x_coco_20200130-047c8118.pth`, MMDetection) | Apache-2.0; COCO annotations CC BY 4.0 | Yes | https://github.com/open-mmlab/mmdetection |
+| OpenPose (CMU) | Non-commercial research licence | **No. Never used** (opencap-core's OpenPose option stays off) | https://github.com/CMU-Perceptual-Computing-Lab/openpose |
+
+Credit line for the app's licences page: "Two-phone joint angles use OpenCap's open-source processing (Stanford
+University, Neuromuscular Biomechanics Lab; Apache License 2.0)."
