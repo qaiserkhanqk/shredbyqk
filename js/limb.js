@@ -32,6 +32,16 @@ export function signedKneeBend(thigh, shin) {
 }
 /** Knees don't go more than about 15° past straight, so a reading bigger than that is a bend whatever its sign. */
 export const KNEE_BENT_MIN = 15;
+/**
+ * "Past straight" is only reported when the knee reads MORE than this many degrees past straight; from 0° to this it is
+ * shown as straight. 5° matches the phone's working margin (js/assess.js MEASURE_ERROR.sensor); it was 2°.
+ * Signed off by QK, 12 Dec 2026 (physio-approved). See docs/rehab-sensor-vs-mocap-2026-12-11.md.
+ */
+export const PAST_STRAIGHT_MIN = 5;
+/** Shown to the person with every "past straight" result. Signed off by QK, 12 Dec 2026 (physio-approved). */
+export const PAST_STRAIGHT_PHYSIO = 'Check with your physio if this says past straight.';
+/** The words for a past-straight result ('' when there is none): how far, then the physio line. */
+export const pastStraightNote = past => (past > 0 ? `The phone read about ${past}° past straight. ${PAST_STRAIGHT_PHYSIO}` : '');
 /** Which sign means "bent" for a set of signed knee readings: from the clearly bent ones; if none, the placement the steps ask for. */
 export function kneeDir(vals) {
   const bent = vals.filter(v => Math.abs(v) > KNEE_BENT_MIN);
@@ -132,7 +142,8 @@ export const SENSOR_TESTS = {
       { say: 'Sit with your leg out in front and straighten the knee as much as you comfortably can. Hold the phone flat on the front of your THIGH, top pointing to your knee. Hold still.' },
       { say: 'Keep the knee straight. Move the phone to the front of your SHIN, top still pointing towards your foot. Hold still.' },
     ],
-    // Negative = past straight. sensorResult reports that as 0° short of straight plus pastStraight.
+    // Negative = past straight. sensorResult reports that as 0° short of straight plus pastStraight (only when more than
+    // PAST_STRAIGHT_MIN past straight).
     signed: true, compute: ([thigh, shin]) => { const v = signedKneeBend(thigh, shin); return v * kneeDir([v]); },
   },
   ankleDorsiflexion: {
@@ -189,8 +200,11 @@ export function sensorResult(id, tries) {
   const issues = spread > 6 ? [`Your ${vals.length} tries differed by ${spread}°, so this result is less certain. Repeat it the same way each time.`] : [];
   const mid = Math.round(median(vals) * 10) / 10;
   // A knee past straight is 0° short of straight (never a negative bend), and how far past is kept as pastStraight, as
-  // the camera test does (rom.js).
-  if (t.signed) return { ok: true, test: id, unit: t.unit, value: Math.max(0, mid), trials: vals, spread, method: 'sensor', issues, pastStraight: mid < -2 ? Math.round(-mid) : 0 };
+  // the camera test does (rom.js). Only more than PAST_STRAIGHT_MIN past straight is reported; up to that it is straight.
+  if (t.signed) {
+    const pastStraight = -mid > PAST_STRAIGHT_MIN ? Math.round(-mid) : 0;
+    return { ok: true, test: id, unit: t.unit, value: Math.max(0, mid), trials: vals, spread, method: 'sensor', issues, pastStraight, ...(pastStraight ? { pastStraightNote: pastStraightNote(pastStraight) } : {}) };
+  }
   return { ok: true, test: id, unit: t.unit, value: mid, trials: vals, spread, method: 'sensor', issues };
 }
 

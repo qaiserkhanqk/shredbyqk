@@ -33,20 +33,27 @@ They do say two useful things: the formulas behave sensibly on real limbs (sitti
 and the near-straight "past straight" call is fragile. Nothing here supports saying the phone test is accurate or
 validated, and the doc makes no such claim. Our own goniometer comparison (TESTING.md) is still the study that counts.
 
-**No code was changed in the app.** The two possible changes below need your and the physio's sign-off ([J]).
+**No code was changed in the app by this report (11 Dec 2026).** The two items below were then signed off and item 1
+was applied on 12 Dec 2026.
 
-## For QK and physio sign-off [J]
+## Signed off by QK, 12 Dec 2026 (physio-approved)
 
-1. **[J] "Past straight" near a straight knee.** In the knee-straightening test, when all three tries are under 15°,
-   the sign that says "bent" or "past straight" comes only from which way gravity turned about the phone's across-leg
-   axis. If the phone is rolled on the leg, that sign can be wrong. Options: (a) only report "past straight" when the
-   turn is mostly about the across-leg axis (needs a cut-off, for example 70% of the turn; this dataset cannot set it,
-   because its sensors' axes are not lined up with the leg); (b) report "past straight" only above a larger margin
-   than the current 2°; (c) keep as is and add "check with your physio if this says past straight". Not applied.
-2. **[J] The phone's working margin (js/assess.js MEASURE_ERROR.sensor, 5°; 4° for the ankle).** This dataset's misses
-   (about 8–12° knee, 4–7° shin lean) are larger than the margin, but they come from muscle-mounted sensors, not a
-   phone, against a mocap angle with its own offset. They are not grounds to change the margin either way; the
-   goniometer study should set it. Flagged so the margin is not described as checked.
+1. **"Past straight" near a straight knee. Signed off by QK, 12 Dec 2026 (physio-approved).** In the
+   knee-straightening test, when all three tries are under 15°, the sign that says "bent" or "past straight" comes only
+   from which way gravity turned about the phone's across-leg axis. If the phone is rolled on the leg, that sign can be
+   wrong. Decision (options b and c together), applied in `js/limb.js` (`PAST_STRAIGHT_MIN`, `PAST_STRAIGHT_PHYSIO`):
+   - "Past straight" is reported only when the phone reads **more than 5°** past straight (raised from 2°, to match
+     the phone's working margin). From 0° to 5° past straight the result is shown as straight.
+   - Wherever "past straight" is shown to the person, this line goes with it: "Check with your physio if this says
+     past straight."
+   - Option (a), the across-leg-axis cut-off, is not applied.
+   - The "Shown as past straight" figures in this report and in `docs/rehab-sensor-eval/samelimb-2026-12-11.md` were
+     worked out with the earlier 2° rule and have not been re-run.
+2. **The phone's working margin (js/assess.js MEASURE_ERROR.sensor, 5°; 4° for the ankle). Signed off by QK,
+   12 Dec 2026 (physio-approved): kept as it is.** This dataset's misses (about 8–12° knee, 4–7° shin lean) are larger
+   than the margin, but they come from muscle-mounted sensors, not a phone, against a mocap angle with its own offset.
+   They are not grounds to change the margin either way; the goniometer study should set it. The margin is still a
+   working value, not one checked against a goniometer.
 
 ## Method
 
