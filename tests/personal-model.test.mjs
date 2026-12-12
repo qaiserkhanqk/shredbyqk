@@ -130,10 +130,11 @@ function feed(M, days, linkUntil = 1e9, from = 0) {
 // 11. The heads-up text follows the FINAL plan (year-study finding 2: "lightened today" with no lighter plan).
 {
   const fc = { kind: 'cycle', text: 'x', plan: { day: '2026-06-03', rule: 'cycle.pattern-planned' } };
-  check('no lighter change → no claim that today was lightened', !/lightened/.test(BT.forecastText(fc, '2026-06-03', [])) && /unchanged/.test(BT.forecastText(fc, '2026-06-03', [])));
+  check('no lighter change → no claim that today was lightened', !/lightened/.test(BT.forecastText(fc, '2026-06-03', [])));
   check('an undone lighter change does not count', !/lightened/.test(BT.forecastText(fc, '2026-06-03', [{ setting: 'intensity', value: 'lighter', undone: true }])));
-  check('a real lighter change → "We\'ve lightened today"', /lightened today/.test(BT.forecastText(fc, '2026-06-03', [{ setting: 'volume', value: 'less' }])));
-  check('a future day is a plan, not a claim about today', /planned a lighter/.test(BT.forecastText({ ...fc, plan: { day: '2026-06-05' } }, '2026-06-03', [])));
+  check('heads-up only (QK 12 Dec): automatic lighter days are off', BT.CYCLE_AUTO_LIGHTER === false);
+  check('…the text never says a day was or will be lightened', [[], [{ setting: 'volume', value: 'less' }]].every(c => !/lightened|planned a lighter/.test(BT.forecastText(fc, '2026-06-03', c)) && !/planned a lighter/.test(BT.forecastText({ ...fc, plan: { day: '2026-06-05' } }, '2026-06-03', c))));
+  check('…and it leaves the choice to the person', /Go by how you feel/.test(BT.forecastText(fc, '2026-06-03', [])));
 }
 
 // 12. Time-of-day offers: only with clear, consistent evidence; never twice within 8 weeks for the same time.

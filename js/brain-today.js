@@ -60,13 +60,13 @@ export function decideToday(S, opts = {}) {
   const now = opts.now ?? Date.now(), st = state(S, now);
   const g = gather(S, { ...opts, now, history: st.days }), day = g.day, sig = { ...g.signals }, ctx = { ...g.ctx };
   const pl = st.planned[day];
-  if (pl && !pl.undone && pl.rule === 'cycle.pattern-planned') sig.planned = { key: 'planned', value: true, at: day, source: 'your patterns', say: 'a day you usually find harder', private: true };
+  if (CYCLE_AUTO_LIGHTER && pl && !pl.undone && pl.rule === 'cycle.pattern-planned') sig.planned = { key: 'planned', value: true, at: day, source: 'your patterns', say: 'a day you usually find harder', private: true };
   ctx.caffeineMeasured = caffeineMeasured(S, now);
   const lock = st.coach?.locks?.[day] || null;
   // Patterns and the heads-up are worked out first, so a plan for today can take part in today's rules (review 12-12, year replay).
   let pats = null, fc = null;
   try { pats = findPatterns(S, { now, cycle: ctx.natural ? opts.cycle : null, food: opts.food }); fc = forecast(S, pats, { now, cycle: ctx.natural ? opts.cycle : null }); } catch { pats = null; }
-  if (fc?.plan?.day === day && !pl) sig.planned = { key: 'planned', value: true, at: day, source: 'your patterns', say: 'a day you usually find harder', private: true };
+  if (CYCLE_AUTO_LIGHTER && fc?.plan?.day === day && !pl) sig.planned = { key: 'planned', value: true, at: day, source: 'your patterns', say: 'a day you usually find harder', private: true };
   const fired = RULES.filter(r => applies(r, ctx, sig) && test(r.when, sig, ctx));
   const flagDay = fired.some(r => r.tier <= TIER.recovery);
   const decided = {}, rejected = [];
@@ -130,9 +130,15 @@ export function decideToday(S, opts = {}) {
     rejected, ignored: g.ignored,
     dnaBeaten: !!(sig['dna.caffeine']?.value === 'slow' && ctx.caffeineMeasured),
   };
-  return { day, changes, rejected, fired: fired.map(r => r.id), cards: shown, allCards: cards, explain, locked: !!lock, coach: lock, coachNote, doctor, signals: sig, ctx, ill: fired.some(r => r.ill), hold, plannedNext: fc?.plan && fc.plan.day > day ? fc.plan : null, patterns: pats?.items || [] };
+  return { day, changes, rejected, fired: fired.map(r => r.id), cards: shown, allCards: cards, explain, locked: !!lock, coach: lock, coachNote, doctor, signals: sig, ctx, ill: fired.some(r => r.ill), hold, plannedNext: CYCLE_AUTO_LIGHTER && fc?.plan && fc.plan.day > day ? fc.plan : null, patterns: pats?.items || [] };
 }
 
+/**
+ * QK, 12 Dec 2026: "only show the heads-up, don't lighten automatically". A personal "harder days" cycle pattern
+ * gives the heads-up card only; it never lightens a day by itself (rule cycle.pattern-planned stays in the table,
+ * unused). Set true to bring automatic lighter days back.
+ */
+export const CYCLE_AUTO_LIGHTER = false;
 const LIGHTER = Object.freeze({ intensity: ['rest', 'lighter'], volume: ['less'], session: ['rest-day'] });
 /** True when today's effective plan (changes that were not undone) carries less load than the written plan. */
 export const effectivelyLighter = changes => changes.some(c => !c.undone && (LIGHTER[c.setting] || []).includes(c.value));
@@ -141,6 +147,7 @@ const WD_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 export function forecastText(fc, day, changes) {
   if (fc.kind !== 'cycle' || !fc.plan) return fc.text;
   const lead = 'Heads up: the next 3 days usually feel harder for you.';
+  if (!CYCLE_AUTO_LIGHTER) return `${lead} Go by how you feel: you can choose a lighter session any day.`;
   if (fc.plan.day === day) return effectivelyLighter(changes) ? `${lead} We've lightened today.` : `${lead} Today's plan is unchanged, so go by how you feel.`;
   return `${lead} We've planned a lighter ${WD_NAMES[new Date(`${fc.plan.day}T12:00:00`).getDay()]}.`;
 }
