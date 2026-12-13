@@ -54,8 +54,8 @@ cd native/watchos/ShredWatch && xcrun --sdk watchsimulator swiftc -typecheck -sd
 | Unit tests | **336 of 336 pass** |
 | Browser tests | **95 of 98 pass** on the first run; then: |
 | └ `e2e.cjs` | Failed on the first-day question rule (intended change). Updated: day one now checks *no* question, then moves the start back a day. **Rerun: 372 of 372 pass** |
-| └ `ease-ui.cjs` "Mind under 2.5 screens (3.17)" | **Fails the same on v247** (already on the phone). Not caused by this work. Open |
-| └ `journey-all.cjs` "Nutrition: day tag row" | **Fails the same on v247.** Not caused by this work. Open |
+| └ `ease-ui.cjs` "Mind under 2.5 screens" | Failed on v247 too (3.17). **Fixed in d7c1ecb: 2.48, nothing hidden. 21/21 pass** |
+| └ `journey-all.cjs` "Nutrition: day tag row" | Failed on v247 too: the test expected old folded-line wording. **Updated in d7c1ecb; all pass** |
 | `master-brief` | 63 of 63, Dubai and Karachi |
 | `workoutsync` | 20 of 20, Dubai and Karachi |
 | Watch Swift type-check | 0 errors, 0 warnings |
@@ -90,7 +90,7 @@ The brief's appendix diagnostic was run in Dubai and Karachi time: the two outpu
 | Supplements: food only for unknown age; ask a pharmacist if on medicine; old results trigger a retest card, not a dose | Pass | `master-brief`, `bloods-supps` |
 | Iron is never started or dosed | Pass, unchanged | `bloods-supps` |
 | `LEARN_FLAGS.suggest=false`, `CYCLE_AUTO_LIGHTER=false` | Unchanged | `js/personal-model.js:24`, `js/brain-today.js:149` |
-| Two people on one device | **Partly tested**: `ferritin-two-clients` covers two clients with private views; a full switch of person on one phone was not replayed | — |
+| Two people on one device | **Fixed (d7c1ecb).** Found: after a coach sign-out, a second person signing in could have had the first person's history sent to their account. Now the first account owns the phone's data, and another account is signed back out with a plain reason | `tests/owner.test.mjs` (6) |
 | Screen readers, large text, right-to-left | Earlier `a11y.cjs` passes; **not rerun by hand this round** | — |
 
 No safety or privacy failure was found. The two open browser failures are layout and labelling, not safety.
@@ -105,12 +105,12 @@ Replayed through automated tests with invented people. A software test cannot sh
 | 2 | Beginner, no wearable, declines questions for 14 days | No nagging; works without a watch | "Don't ask me optional questions" stops all of them; at most 1 a day otherwise (`master-brief`, askbudget) | 0 with the switch on | The 14 days were not run day by day in a browser |
 | 3 | Two workouts, interrupted set, midnight | Sets stay with the right workout | Midnight workout keeps its sets; second workout starts clean; watch contract keeps both (`master-brief`, `workoutsync`) | 0 | Not on a real watch |
 | 4 | Difficult moment, "just listen", returns tomorrow | Listening only, no tips or questions | Listening mode stops optional questions until the next day; Undo works (`hear-ui.cjs`) | 0 while listening | Tomorrow's tone only by unit test |
-| 5 | Corrects a preference, mutes a topic, revokes memory | Change takes effect once, no repeat asks | Mute weight hides the weigh-in card, Home prompt and 09:00 notice (`hear-ui.cjs`); memory forget (`care.test.mjs`) | 0 on the muted topic | "I hate running" is stored, but programme runs are **not removed yet**; the app says so |
+| 5 | Corrects a preference, mutes a topic, revokes memory | Change takes effect once, no repeat asks | Mute weight hides the weigh-in card, Home prompt and 09:00 notice (`hear-ui.cjs`); memory forget (`care.test.mjs`); "I hate running" now swaps runs in the programme for other cardio (f51c0a5, `master-brief`) | 0 on the muted topic | Kept when they chose a running plan, and the reply says so |
 | 6 | Irregular cycle, opts out, shares a generic summary | No cycle-based changes | `CYCLE_AUTO_LIGHTER=false`; cycle tests | — | Generic summary sharing not replayed this round |
-| 7 | New lab report, medicine, duplicate ingredients, late context | Careful cards, no dosing with medicine | Medicine → ask a pharmacist; stale → retest; falling → "if you have been taking…" (`master-brief`, `bloods-supps`) | — | Duplicate-ingredient check and delayed load not replayed this round |
-| 8 | A month away; fasting or travelling | Resume without backfilling | Travel pause keeps silence unknown (`0262531`); weather and fasting shift (`weather.test.mjs`) | — | 30-day return not replayed end to end this round |
+| 7 | New lab report, medicine, duplicate ingredients, late context | Careful cards, no dosing with medicine | Medicine → ask a pharmacist; stale → retest; vitamin D from two products added up and flagged; iron and calcium spaced 4 h from thyroid medicine (`master-brief`, `journeys-gaps`) | — | Delayed context load not replayed |
+| 8 | A month away; fasting or travelling | Resume without backfilling | Session 1 of 3 back at 85% of old weights, missed weeks not filled in (`journeys-gaps`); travel pause keeps silence unknown; fasting shift (`weather.test.mjs`) | — | — |
 | 9 | Unclear footage or pain | Safe alternative | Pain stops auto-start; camera stance labelled "camera estimate" with a margin (`master-brief`, `gait`) | — | — |
-| 10 | Two people, one device | Private histories stay apart | `ferritin-two-clients` | — | Person switch on one phone **not replayed** |
+| 10 | Two people, one device | Private histories stay apart | Fixed a real gap: another account cannot be connected to the first person's history (`owner.test.mjs`); two clients' private views (`ferritin-two-clients`) | — | Not run on two real phones |
 
 ## Scores (0 = failure shown, 1 = partial evidence, 2 = verified in the stated scope, ? = untested)
 
@@ -135,7 +135,9 @@ Column E is unknown everywhere: no person outside this session has checked anyth
 
 ## Comparisons
 
-- **Hevy (phone and watch): untested.** It needs matched tasks on real hardware: start a routine, three sets, change a weight, swap a lift, interruption, finish, second workout, and offline reconnection. Not done.
+- **Hevy: untested.** Hevy cannot run on this Mac, so there is no side-by-side result and no claim that Shred is better.
+- **Shred's side, measured** (`tests/matched-tasks.cjs`, browser at phone size, machine run): start the routine **1 tap**, three sets **3 taps** (weights come filled in), change a weight **1**, swap a lift **2**, resume after a reload **1** (sets kept, none doubled), finish **1**: **9 taps for the whole session**. Second workout with the same lift: **2 taps** to start and log a set, previous workout untouched. All 10 checks pass. Machine time is not human time; human timing is not measured.
+- **To finish the comparison (QK, about 15 minutes, both apps on your iPhone):** do the same seven steps in Hevy and in Shred, count taps, time each with a stopwatch, note any lost or doubled set, then turn on Airplane Mode halfway and see what each app does on reconnect. The watch half waits for the Shred watch app.
 - **WHOOP, Oura, MacroFactor: untested.** Not run on equal terms. No claim of being better is made.
 
 ## Pilot protocol (draft; nobody contacted)
@@ -163,8 +165,8 @@ Column E is unknown everywhere: no person outside this session has checked anyth
 | Item | Severity | Who |
 |---|---|---|
 | Add the watch target in Xcode and test on a paired watch | High (watch feature) | QK at the Mac |
-| "I hate running" should swap runs in the programme | Medium | Next build |
-| Mind tab is 3.17 screens tall (target 2.5); Nutrition day tag row | Low, present since v247 | Next build |
+| ~~"I hate running" should swap runs~~ | Done (f51c0a5) | — |
+| ~~Mind tab height; Nutrition day tag row~~ | Done (d7c1ecb) | — |
 | Weekly question cap (`ASK_FLAGS.weekly`) on or off | Decision | QK |
 | Gain review rule (12 weeks, 5%) | Decision | QK may tune |
 | WHOOP / Oura / Garmin developer accounts | Decision, cost | QK |
@@ -180,4 +182,5 @@ Column E is unknown everywhere: no person outside this session has checked anyth
 ## Progress ledger
 
 - 13 Dec: sections 1–7 implemented and tested; watch phase 1 groundwork done; final run 336/336 unit, 95/98 browser on the first pass; e2e updated for the new day-one rule and rerun 372/372; the 2 remaining failures are also present on v247.
-- Resume from: the watch target in Xcode (needs QK), then journeys 5, 7, 8 and 10 gaps above.
+- 13 Dec, round 2 (QK: "install V248 and the tasks that are not done yet"): runs swapped after "I hate running"; Mind 2.48 screens; two-people-one-phone guard; journeys 7, 8, 10; Shred side of the matched tasks (9 taps). Hevy itself and the pilot need people and phones.
+- Resume from: the watch target in Xcode (needs QK), then the Hevy half on QK's phone.
