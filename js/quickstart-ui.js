@@ -58,6 +58,8 @@ export function init(c) {
     if (r.mins) { pending.mins = r.mins; pending.scope = r.scope; }
     pending.beforeWork = r.beforeWork;
     if (r.intent) pending.intent = r.intent;
+    // Pain mentioned: nothing is started from the text. The person picks a gentle option themselves (master brief).
+    if (r.pain) { pending.intent = null; drawStart(); $('#qkStartHint').textContent = 'You mentioned pain, so nothing starts automatically. If it is sharp, new or getting worse, check with a physio or doctor first. Otherwise pick an easy choice above.'; return; }
     if (pending.intent && (pending.intent !== 'strength' || pending.mins)) return commit();
     drawStart(); if (!r.mins && !r.intent) $('#qkStartHint').textContent = 'Tap one of the choices above, or Skip.';
   };

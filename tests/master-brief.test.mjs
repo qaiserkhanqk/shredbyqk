@@ -6,6 +6,7 @@ import * as B from '../js/bloodsplan.js';
 import * as BS from '../js/brain-signals.js';
 import * as T from '../js/brain-today.js';
 import * as H from '../js/family.js';
+import * as Q from '../js/quickstart.js';
 
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
@@ -71,6 +72,21 @@ const set = (st, t, ex = 'squat') => ({ ...st, at: t, ex, reps: 8, kg: 40 });
 {
   const t = H.tile({ profile: { age: 31 }, family: { kept: true, status: 'reported', rows: [{ k: 'bp', who: 'mother' }, { k: 'heart', who: 'mother' }] } });
   ok('one mother with two conditions is "2 entries", never "2 relatives"', t.value === '2' && /entries/.test(t.unit) && !/relative/.test(t.unit), t);
+}
+
+// --- Quick start: what was said is what happens today -------------------------------------------------------------
+{
+  const p = s => Q.parse(s);
+  ok('"No gym today, just a 10 minute walk" → a 10-minute walk today', (r => r.intent === 'move' && r.mins === 10 && r.scope === 'today')(p('No gym today, just a 10 minute walk')), p('No gym today, just a 10 minute walk'));
+  ok('"Aaj gym nahi, sirf 10 minute walk" → the same', (r => r.intent === 'move' && r.mins === 10 && r.scope === 'today')(p('Aaj gym nahi, sirf 10 minute walk')));
+  ok('Urdu script with Urdu digits: "آج ۱۰ منٹ چہل قدمی" → a 10-minute walk', (r => r.intent === 'move' && r.mins === 10)(p('آج ۱۰ منٹ چہل قدمی')));
+  ok('"Usually I train 45 minutes, today only 10 minutes" → 10 today, never saved as a standing 45', (r => r.mins === 10 && r.scope === 'today')(p('Usually I train 45 minutes, today only 10 minutes')));
+  ok('"usually 45 minutes" on its own is still a standing preference', p('usually 45 minutes').scope === 'standing');
+  ok('time alone does not choose a workout ("10 minutes before a meeting")', p('I have 10 minutes before a meeting').intent === null && p('I have 10 minutes before a meeting').beforeWork);
+  ok('pain is flagged, so the screen does not auto-start a workout', p('I have knee pain, 20 minutes for a workout').pain === true);
+  ok('"walk to the gym and lift" is still strength', p('walk to the gym and lift for 30 minutes').intent === 'strength');
+  ok('Remember off keeps nothing; Remember on keeps one stated example, never the words', Q.observation({ intent: 'move', mins: 10 }, false) === null && !('text' in (Q.observation({ intent: 'move', mins: 10, scope: 'today' }, true) || {})));
+  ok('a one-off walk card shows a walk and nothing about attendance', (c => c.start === 'walk' && !/every|streak|missed/i.test(c.line + c.why))(Q.card({ intent: 'move', mins: 10 })));
 }
 
 console.log(fail ? `master-brief: ${fail} of ${pass + fail} FAILED` : `master-brief: all ${pass} pass`);
