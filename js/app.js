@@ -5,7 +5,8 @@ import { videoHtml } from './exvideos.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
 import * as SD from './signup-draft.js';
-import { RUN_GOALS } from './run-adapter.js'; // sign-up draft, kept apart from the live plan until Use my plan (complete brief, section 2)
+import { RUN_GOALS } from './run-adapter.js';
+import * as HYB from './hybrid.js'; // the same calendar solver the Training tab uses, so the sign-up preview is the saved week // sign-up draft, kept apart from the live plan until Use my plan (complete brief, section 2)
 import { localUserId as cycleLocalUserId, hasCycleRecord } from './cycle/store.js';
 const cycleVault = () => hasCycleRecord(); // presence of the encrypted Cycle record, for the owner check (js/owner.js) // owner tag for sign-up cycle answers held in memory
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
@@ -5920,6 +5921,9 @@ $('#obWell').onclick = e => {
 $('#obWellNext').onclick = () => toMind();
 /* Stage 5 · Gym + running: one combined week (js/hybrid.js). Run days are chosen here and can be changed before Use my plan. */
 const OB_DOW = [1, 2, 3, 4, 5, 6, 0], OB_DOW_NAME = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// Sign-up choices → the solver's weekly preferences (Monday-zero, js/hybrid.js weekPrefs). Run days are must-locks.
+const obHybPrefs = h => ({ v: 1, activeDays: h.active, runDays: { must: h.runDows.map(HYB.toMon0) }, doubles: h.doubles ? [0, 1, 2, 3, 4, 5, 6] : [] });
+const obHybCfg = h => ({ startedAt: Date.now(), run: { goal: h.runGoal, days: h.run, level: S.profile.trainingAge === 'starting' ? 'beginner' : S.profile.trainingAge === 'returning' ? 'returning' : 'prepared' }, side: { kind: 'gym', goal: 'general', days: h.gym }, priority: 'balanced', prefs: obHybPrefs(h) });
 function obHybDefault() { return { runGoal: 'general', active: 5, gym: 3, run: 2, runDows: [2, 6], doubles: false }; }
 function drawObHybrid() {
   const h = obHyb ||= obHybDefault();
@@ -6186,6 +6190,17 @@ let obPreview = null;
 function drawObWeek(p) {
   const box = $('#obWeek'); if (!box) return;
   const today = new Date(); today.setHours(12, 0, 0, 0); const rows = [];
+  if (obPreview?.hybrid) {
+    let w = null; try { const c = obHybCfg(obPreview.hybrid); w = HYB.hybridWeek({ ...c, week: 1, weekStart: HYB.mondayOf(Date.now()), S: {} }); } catch (e) { console.warn('hybrid preview', e); }
+    obPreview.hybridWeek = w;
+    if (w?.conflict) rows.push(`<p class="err small" role="alert" style="margin:8px 16px">${esc(w.conflict.message)}</p>`);
+    for (const d of w?.days || []) {
+      const label = d.date ? new Date(d.date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : HYB.DAY_NAMES?.[d.dow] || '';
+      const what = d.items.length ? d.items.map(x => x.kind === 'run' ? (x.type === 'long' ? 'Longer run' : x.hard ? 'Run (hard)' : 'Easy run') : 'Gym').join(' + ') : 'Rest';
+      rows.push(`<div class="ob-week-row"><span>${esc(label)}</span><b>${esc(what)}</b></div>`);
+    }
+    box.hidden = false; box.innerHTML = rows.join(''); return;
+  }
   const runs = obPreview?.hybrid ? obPreview.hybrid.runDows : [], gyms = obPreview?.hybrid ? OB_DOW.filter(d => !runs.includes(d)).slice(0, obPreview.hybrid.gym) : (obPreview?.days || []);
   const v = p && (obPreview?.adapt ? daysView(p, obPreview.nd) : p); let gi = 0;
   for (let i = 0; i < 7; i++) {
@@ -6252,7 +6267,7 @@ function applyObPreview() {
   }
   if (obHybrid && pv.hybrid) {
     const h = pv.hybrid;
-    S.hybrid = { startedAt: Date.now(), run: { goal: h.runGoal, days: h.run }, side: { kind: 'gym', goal: 'general', days: h.gym }, priority: 'balanced', prefs: { v: 1, activeDays: h.active, runDows: h.runDows.slice(), doubles: !!h.doubles } };
+    S.hybrid = obHybCfg(h); // exactly what the preview showed: same solver, same preferences
     S.trainPick = { kind: 'hybrid', at: Date.now() };
   } else if (pv.id) {
     const p = programById(pv.id);
