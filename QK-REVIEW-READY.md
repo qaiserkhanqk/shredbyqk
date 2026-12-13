@@ -14,9 +14,9 @@ Plain summary for QK first, then the evidence for a second reviewer.
 | | |
 |---|---|
 | Baseline | `claude/integrate` at `e707de1`, service worker v247 (on QK's iPhone) |
-| Final | `claude/qk-health-update` at the commit that adds this file, on top of `679403a`, service worker **v248** |
+| Final | `claude/qk-health-update` at `de2abac`, merged into `claude/integrate` as **v251 (`21b1327`)** |
 | Committed | Yes, every change is committed. The working tree is clean apart from `.DS_Store` files, which are never committed |
-| Visible remotely | **No.** Local only, not pushed |
+| Visible remotely | Yes: v251 was pushed and **installed on QK's iPhone** by the merge session, with QK's approval (13 Dec). Main browser suite on v251: **372 of 372** (second run; four camera checks failed once on the loaded Mac and did not repeat) |
 | Patch for review | `QK-REVIEW-PATCH.diff` (`git diff e707de1..HEAD`, without `.DS_Store` files or keys; no client data exists in the repo) |
 
 ### Commits since the installed build (newest first, this brief)
@@ -183,4 +183,5 @@ Column E is unknown everywhere: no person outside this session has checked anyth
 
 - 13 Dec: sections 1–7 implemented and tested; watch phase 1 groundwork done; final run 336/336 unit, 95/98 browser on the first pass; e2e updated for the new day-one rule and rerun 372/372; the 2 remaining failures are also present on v247.
 - 13 Dec, round 2 (QK: "install V248 and the tasks that are not done yet"): runs swapped after "I hate running"; Mind 2.48 screens; two-people-one-phone guard; journeys 7, 8, 10; Shred side of the matched tasks (9 taps). Hevy itself and the pilot need people and phones.
+- 13 Dec, evening: v251 installed on QK's iPhone; vegetarian protein checks pass after the merge.
 - Resume from: the watch target in Xcode (needs QK), then the Hevy half on QK's phone.
