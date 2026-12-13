@@ -38,3 +38,13 @@ export function nextSetup(cur = {}, q, v) {
   return s;
 }
 export const answered = s => !!(s && (s.contraception || s.regularity || s.affects?.length));
+
+/* "You told us" (js/cycle/stated.js; QK brief section 5): her own sense of sleep before her period. Private Cycle screen
+   only (never the sign-up form, which is before consent). Labelled as stated, never as detected. Tap again to clear. */
+export const STATED_SPANS = Object.freeze({ '1-2': { min: 1, max: 2, label: '1–2 nights' }, '3-4': { min: 3, max: 4, label: '3–4 nights' }, '5-7': { min: 5, max: 7, label: 'About a week' } });
+export function statedHTML(st) {
+  const cur = st?.nights ? `${st.nights.min}-${st.nights.max}` : null;
+  return `<div class="about-q" id="cyStated"><b class="small">Is sleep often harder before your period? If so, for how long?</b>
+    <div class="chips-wrap" role="group">${Object.entries(STATED_SPANS).map(([k, v]) => `<button type="button" class="mchip ${cur === k ? 'on' : ''}" data-cystated="${k}" aria-pressed="${cur === k}">${esc(v.label)}</button>`).join('')}</div>
+    ${st ? `<p class="small" style="margin:0">${esc(st.summary)} ${esc(st.text)}</p>` : '<p class="muted small" style="margin:0">Optional. Your answer is saved as something you told us, not as a pattern the app found.</p>'}</div>`;
+}
