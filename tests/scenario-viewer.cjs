@@ -22,7 +22,7 @@ const SNAP = { __meta: { simNow }, profile: { name: 'Sim Bowler', sex: 'male', a
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
   try {
-    await p.goto('https://shred.local/'); await p.waitForSelector('#welcome', { state: 'visible', timeout: 20000 }).catch(() => {}); for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); } // a busy machine renders each step late
+    await p.goto('https://shred.local/'); await p.waitForSelector('#welcome', { state: 'visible', timeout: 20000 }).catch(() => {}); for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p, { route: 'physical' }) /* complete brief 13 Dec 2026 stage 3: wellbeing has no programme; this test needs one */; await p.waitForTimeout(400); } // a busy machine renders each step late
     await p.waitForFunction(() => localStorage.getItem('shred_qk_v1'), null, { timeout: 20000 });
     const realName = await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.name = 'Real QK'; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); return S.profile.name; });
     await p.reload(); await p.waitForTimeout(600);

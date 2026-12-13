@@ -15,7 +15,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   await c.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch {} });
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
   const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
-  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(500);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p, { route: 'physical' }) /* complete brief 13 Dec 2026 stage 3: wellbeing has no programme; this test needs one */; await p.waitForTimeout(500);
   const text = sel => p.evaluate(s => document.querySelector(s)?.innerText || '', sel), has = sel => p.evaluate(s => !!document.querySelector(s), sel);
   const set = async fn => { await p.evaluate(fn); await p.evaluate(() => { const S = window.__shred.S; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); await p.reload(); await p.waitForTimeout(700); };
   const noSide = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);

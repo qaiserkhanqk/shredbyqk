@@ -37,13 +37,16 @@ async function page(b) {
   const text = (p, s) => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
   const S = p => p.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), K);
   const tap = async (p, s) => { await p.evaluate(s => document.querySelector(s)?.click(), s); };
+  // complete brief 13 Dec 2026, stage 1: Welcome comes first ("Make my plan" / "Sign in" / "Explore first"); the
+  // quick question is behind "Explore first", still with no survey. One tap, counted in the first-screen timing.
+  const explore = async p => { await p.waitForSelector('#obExplore', { state: 'visible', timeout: 8000 }).catch(() => {}); await p.evaluate(() => { const b = document.querySelector('#obExplore'); if (b && !b.closest('[hidden]')) b.click(); }); };
   const mins = p => p.evaluate(() => +(/About (\d+) min/.exec(document.querySelector('#planMins')?.textContent || '') || [])[1] || null);
   try {
     // ---- 1–3: strength, 20 minutes, then 10, then Undo -------------------------------------------------------
     for (let run = 0; run < 5; run++) {
       const { c, p, errs, outside } = await page(b);
       const t0 = Date.now();
-      await p.goto('https://shred.local/');
+      await p.goto('https://shred.local/'); await explore(p);
       await p.waitForSelector('#qkStart', { state: 'visible', timeout: 8000 }).catch(() => {});
       timings.firstScreen.push(Date.now() - t0);
       const asks = await vis(p, '#qkStart') && /What would you like help with today\?/.test(await text(p, '#qkStart'));
@@ -78,7 +81,7 @@ async function page(b) {
       const su = await S(p);
       check('Undo: back to 20 minutes, one card, no sets added', su?.timeCap?.mins === 20 && /20 minutes/.test(await text(p, '#qkToday')) && n0 === 1 && (await p.evaluate(() => document.querySelectorAll('#qkToday').length)) === 1 && !(su.sessions || []).some(x => !x.demo));
       // ---- 5a: remember on: reopen offline keeps the choice and the first saved example ----
-      await p.reload(); await p.waitForTimeout(1200);
+      await p.reload(); await p.waitForTimeout(1200); await explore(p);
       const sr = await S(p);
       check('remember on: reopened offline, the choice is kept and the first example is saved', /20 minutes/.test(await text(p, '#qkToday')) && sr?.prefs?.remember === true && (sr?.firstChoices || []).some(x => x.intent === 'strength' && x.mins === 20 && x.kind === 'stated'), JSON.stringify([sr?.prefs, sr?.firstChoices]));
       // Memory controls: "What you told QK" lists the saved choice; Forget removes it everywhere on this phone.
@@ -99,14 +102,14 @@ async function page(b) {
     // ---- 4 + 5b: control account, quiet break, remember off ----------------------------------------------------
     {
       const { c, p, errs } = await page(b);
-      await p.goto('https://shred.local/'); await p.waitForTimeout(800);
+      await p.goto('https://shred.local/'); await p.waitForTimeout(800); await explore(p);
       if (await vis(p, '#qkStart')) {
         await tap(p, '#qkStart [data-qs-intent=quiet]'); await p.waitForTimeout(300);
         const card = await text(p, '#qkToday');
         check('control: "A quiet break" gives a different first screen (calm, no workout)', /quiet|calm|breath/i.test(card) && !/minutes of strength|workout/i.test(card), card);
         const s = await S(p);
         check('remember off: no example saved to the learning record', !(s?.firstChoices || []).length && s?.prefs?.remember !== true, JSON.stringify(s?.firstChoices));
-        await p.reload(); await p.waitForTimeout(1200);
+        await p.reload(); await p.waitForTimeout(1200); await explore(p);
         { const t = await text(p, '#qkToday b'); check('remember off: reopened, nothing about the quiet break was kept (neutral, asks again)', !/quiet break:/i.test(t) && /What would you like help with today\?/.test(t), t); }
       } else check('control run needs the question', false);
       check('no JavaScript errors (control run)', errs.length === 0, errs.join(' | '));
@@ -115,7 +118,7 @@ async function page(b) {
     // ---- 6: typed and Roman Urdu --------------------------------------------------------------------------
     for (const [said, want] of [['I have 20 minutes before work', 20], ['Neend achi nahi hui, bas 20 minute hain', 20], ['only ten minutes today', 10]]) {
       const { c, p } = await page(b);
-      await p.goto('https://shred.local/'); await p.waitForTimeout(800);
+      await p.goto('https://shred.local/'); await p.waitForTimeout(800); await explore(p);
       if (!(await vis(p, '#qkStartText'))) { check(`typed "${said}"`, false, 'no text box'); await c.close(); continue; }
       await p.fill('#qkStartText', said); await tap(p, '#qkStartGo'); await p.waitForTimeout(300);
       await tap(p, '#qkStart [data-qs-intent=strength]'); await p.waitForTimeout(300);

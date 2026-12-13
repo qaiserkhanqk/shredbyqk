@@ -1426,11 +1426,11 @@
   </div>
   <!-- Stage 4 · Lifestyle: work, movement, experience, shifts and any limitation. -->
   <div class="ob" id="obLife" hidden>
-    <h2 class="display h2">What does your usual week look like?</h2>
+    <h2 class="display h2">Your usual week</h2>
     <div class="about-q"><b>Your work</b><div class="ob-pick ob-row4" id="obWork" role="group" aria-label="Your work"></div></div>
-    <div class="about-q"><b>Training so far</b><div class="ob-pick ob-row4" id="obExp" role="group" aria-label="Training so far"></div></div>
+    <div class="about-q"><b>Experience</b><div class="ob-pick ob-row4" id="obExp" role="group" aria-label="Training so far"></div></div>
     <div class="about-q"><b>Shifts</b><div class="ob-pick" id="obShifts" role="group" aria-label="Your shifts"></div></div>
-    <div class="about-q"><b>Anything that limits exercise right now?</b><span class="muted small">Pain, an injury or a doctor's advice. This comes before any exercise is suggested.</span><div class="ob-pick" id="obLimit" role="group" aria-label="Anything that limits exercise right now?"></div><div class="ob-pick" id="obLimitWhere" role="group" aria-label="Where?" hidden></div></div>
+    <div class="about-q"><b>Any limits on exercise?</b><span class="muted small">Pain, injury or a doctor's advice.</span><div class="ob-pick" id="obLimit" role="group" aria-label="Anything that limits exercise right now?"></div><div class="ob-pick" id="obLimitWhere" role="group" aria-label="Where?" hidden></div></div>
     <button class="cta" type="button" id="obLifeNext">Next</button>
     <button class="linkbtn" type="button" id="obLifeSkip">Do this later</button>
   </div>
@@ -1484,30 +1484,28 @@
     <div class="ob-pick" id="obInjuries" role="group" aria-label="Where is the injury?"></div>
   </div>
   <div class="ob" id="obFood" hidden>
-    <h2 class="display h2">How you like to eat</h2>
-    <p class="note" style="margin:0">Calories stay the same.</p>
+    <h2 class="display h2">How you eat</h2>
     <div class="ob-pick" id="obDiet" role="group" aria-label="How do you like to eat? Sets your mix of protein, carbs and fat; calories stay the same."></div>
-    <div class="about-q" id="obAllergyQ"><b>Any food allergies?</b><span class="muted small">Foods you name are kept out of every meal idea. Skipping is not the same as "none".</span><div class="ob-pick" id="obAllergy" role="group" aria-label="Any food allergies?"></div><div class="chips-wrap" id="obAllergyItems" role="group" aria-label="Which foods?" hidden></div></div>
-    <label class="check small"><input type="checkbox" id="obNoCal"> Don't show me calories</label>
-    <div class="about-q" id="obPaceQ" hidden><b>Pace</b><span class="muted small">Minimum calories always apply.</span><div class="ob-pick" id="obPace" role="group" aria-label="Pick a pace: about this share of your weight a week"></div></div>
+    <div class="about-q" id="obAllergyQ"><b>Allergies?</b><span class="muted small">Kept out of every meal idea.</span><div class="ob-pick" id="obAllergy" role="group" aria-label="Any food allergies?"></div><div class="chips-wrap" id="obAllergyItems" role="group" aria-label="Which foods?" hidden></div></div>
+    <label class="check small"><input type="checkbox" id="obNoCal"> Hide calories</label>
+    <div class="about-q" id="obPaceQ" hidden><b>Pace</b><span class="muted small">Minimum calories apply.</span><div class="ob-pick" id="obPace" role="group" aria-label="Pick a pace: about this share of your weight a week"></div></div>
     <!-- Asked later as well (Nutrition > Your targets), so folded here (ease-of-use pass, 2026-12-09). -->
     <details class="ob-know" id="obFoodMore"><summary>More options</summary>
     <div class="about-q"><b>Calories on training days</b><div class="ob-pick" id="obShift" role="group" aria-label="Calories on training days"></div></div>
     <label class="field">Weekly check-in day<select id="obCheckinDay"><option value="">7 days after the last one</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
     </details>
     <button class="cta" type="button" id="obFoodNext">Next</button>
-    <button class="linkbtn" type="button" id="obFoodSkip">Skip for now</button>
+    <button class="linkbtn" type="button" id="obFoodSkip">Skip</button>
   </div>
   <div class="ob" id="obMind" hidden>
-    <h2 class="display h2">Anything else you'd like us to consider?</h2>
-    <p class="note" style="margin:0">All optional. Continue in one tap.</p>
+    <h2 class="display h2">Anything else?</h2>
     <div class="about-q"><b>Sleep quality</b><span class="muted small">1 = badly, 10 = great</span><div class="ob-scale" id="obSleep" role="group" aria-label="How well do you sleep, 1 to 10"></div></div>
     <div class="about-q"><b>Stress level</b><span class="muted small">1 = calm, 10 = very stressed</span><div class="ob-scale" id="obStress" role="group" aria-label="How stressed do you feel, 1 to 10"></div></div>
     <!-- Cycle is available privately to eligible adult women; nothing is saved or switched on here. -->
     <div class="about-q" id="obCycleOffer" hidden><b>Private Cycle tools</b><span class="muted small">In Me › Private tools. Nothing is saved unless you choose to.</span><div class="ob-pick" role="group" aria-label="Private Cycle tools"><button type="button" data-cyoffer="explore" aria-pressed="false"><b>Explore Cycle</b></button><button type="button" data-cyoffer="sleep" aria-pressed="false"><b>Sleep support</b></button><button type="button" data-cyoffer="later" aria-pressed="false"><b>Maybe later</b></button></div></div>
-    <p class="muted small" style="margin:0" id="obDevicesNote">A watch or ring is optional. Connect one later in Settings; nothing asks for access now.</p>
+    <details class="ob-know" id="obDevicesNote"><summary>Watch or ring?</summary><p class="muted small" style="margin:0">Optional. Connect one later in Settings; nothing asks for access now.</p></details>
     <button class="cta" type="button" id="obMindNext">Next</button>
-    <button class="linkbtn" type="button" id="obMindSkip">Skip for now</button>
+    <button class="linkbtn" type="button" id="obMindSkip">Skip</button>
   </div>
   <!-- Optional bloods step (js/bloods-signup.js, QK 2026-12-10): results uploaded here shape the first plan. -->
   <div class="ob" id="obBloods" hidden>

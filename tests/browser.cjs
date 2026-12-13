@@ -40,11 +40,13 @@ async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
  *  complete brief 13 Dec 2026 §2: the sign-up now opens on Welcome ("Make my plan"); the helper walks the nine-stage
  *  flow on the General wellbeing route (the old "calm" focus) with the optional name "Test", skipping every optional
  *  step, then "Use my plan". */
-async function finishSignUp(p, { tap = 'click' } = {}) {
+// route: which sign-up route to take. Wellbeing (default) has no training plan since the complete brief (13 Dec 2026,
+// stage 3); tests of training features pass route: 'physical' so the member has a programme.
+async function finishSignUp(p, { tap = 'click', route = 'wellbeing' } = {}) {
   // Right after goto the app may not have shown the sign-up yet; checking too early skipped it and left it covering the page.
   await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(400);
   if (!(await p.isVisible('#welcome').catch(() => false))) return;
-  if (await p.isVisible('#obMake').catch(() => false)) await require('./lib/signup.cjs').signUp(p, { route: 'wellbeing', name: 'Test', tap });
+  if (await p.isVisible('#obMake').catch(() => false)) await require('./lib/signup.cjs').signUp(p, { route, name: 'Test', tap });
   await p.waitForTimeout(200);
 }
 async function openCycle(p, { tap = 'click' } = {}) {

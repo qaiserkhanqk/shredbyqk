@@ -13,10 +13,10 @@ export const DRAFT_VERSION = 1;
 
 // The five routes at stage 3, mapped onto the identifiers the app already uses (S.profile.area / focus / goal).
 export const ROUTES = Object.freeze([
-  { id: 'physical', area: 'physical', focus: 'train', label: 'Physical health', sub: 'Lose fat, build muscle or get stronger' },
-  { id: 'sport', area: 'performance', focus: 'athlete', label: 'Sports performance', sub: 'Your sport, position, level and season' },
-  { id: 'hybrid', area: 'physical', focus: 'train', goal: 'hybrid', label: 'Gym + running', sub: 'Lift and run in one week' },
-  { id: 'rehab', area: 'rehab', focus: 'recover', label: 'Injury rehab', sub: 'Pain or injury, safety checks first' },
+  { id: 'physical', area: 'physical', focus: 'train', label: 'Physical health', sub: 'Fat loss, muscle or strength' },
+  { id: 'sport', area: 'performance', focus: 'athlete', label: 'Sports performance', sub: 'Your sport, role and season' },
+  { id: 'hybrid', area: 'physical', focus: 'train', goal: 'hybrid', label: 'Gym + running', sub: 'Lift and run' },
+  { id: 'rehab', area: 'rehab', focus: 'recover', label: 'Injury rehab', sub: 'Pain or injury: safety first' },
   { id: 'wellbeing', area: 'mental', focus: 'calm', label: 'General wellbeing', sub: 'Mind, sleep or everyday wellbeing' },
 ]);
 export const route = id => ROUTES.find(r => r.id === id) || null;

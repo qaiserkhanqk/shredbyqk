@@ -36,8 +36,11 @@ async function page(b, { native, samples, time }) {
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('https://shred.local/'); await p.waitForSelector('#welcome', { state: 'visible', timeout: 20000 }).catch(() => {});
-  for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
+  for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p, { route: 'physical' }) /* complete brief 13 Dec 2026 stage 3: wellbeing has no programme; this test needs one */; await p.waitForTimeout(400); }
   await p.waitForFunction(() => localStorage.getItem('shred_qk_v1'), null, { timeout: 20000 });
+  // Today is a training day whatever the date (the physical sign-up picks its own weekdays), so the readiness advice
+  // has a session to adjust.
+  await p.evaluate(() => { const S = window.__shred?.S; if (S) { S.plan = { ...(S.plan || {}), days: [0, 1, 2, 3, 4, 5, 6] }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); } });
   return { c, p, errs };
 }
 const statuses = p => p.$$eval('#healthBody .hrow[data-htype]', rows => Object.fromEntries(rows.map(r => [r.dataset.htype, r.querySelector('.hstatus')?.dataset.status || null])));

@@ -21,7 +21,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const tap = async s => { await p.click(s); await p.waitForTimeout(250); };
   const shot = async (n, sel) => { if (!process.env.SHOT) return; const el = sel && await p.$(sel); await (el || p).screenshot({ path: `${process.env.SHOT}-${n}.png`, ...(el ? {} : { fullPage: true }) }); };
   try {
-    await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(800);
+    await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p, { route: 'physical' }) /* complete brief 13 Dec 2026 stage 3: wellbeing has no programme; this test needs one */; await p.waitForTimeout(800);
     await setS(`S.plan ||= {}; S.plan.days = [new Date().getDay()]; S.plan.time = '18:30';`);
     await p.goto('https://shred.local/'); await p.waitForTimeout(1500); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(800);
     if (process.env.DEBUG) console.log(await p.evaluate(() => ({ ans: document.getElementById('planAns')?.outerHTML.slice(0, 200), time: document.getElementById('planTime')?.hidden, card: document.querySelector('#planTime')?.closest('[hidden]')?.id, scr: document.querySelector('.screen.on')?.id })));
