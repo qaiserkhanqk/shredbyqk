@@ -463,6 +463,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodSupp [data-suppflag=pregnant]'); await p.click('#foodSupp [data-suppflag=pmos]');
   // My supplements (QK, 2026-12-05): Take on each guide item, one "+ Add another", daily totals against the limits.
   check('my supplements: empty list says to tap Take or add your own, with the doctor or pharmacist line', /Tap Take on the ones above/.test(await p.textContent('#mySupp')) && /doctor or pharmacist/.test(await p.textContent('#mySupp')));
+  // 13 Dec 2026 review (clinical.md medication): Take waits for an explicit "no conditions, no regular medicines" answer.
+  if (await p.$('#foodSupp [data-suppconfirm]')) { await p.click('#foodSupp [data-suppconfirm]'); await p.waitForTimeout(100); }
   await p.click('#foodSupp [data-supp=creatine] [data-supptake]'); await p.waitForTimeout(100);
   { const st = await p.evaluate(() => { const s = window.__shred.S.food.supp; const k = Object.keys(s.ticks).find(k => s.ticks[k].length); return { k, n: s.ticks[k]?.length, id: s.mine[0]?.id, name: s.mine[0]?.name, saved: JSON.parse(localStorage.getItem('shred_qk_v1')).food.supp.ticks[k]?.[0] }; });
     check('Take on a guide item: it goes on the list, ticked for today, and saved', st.n === 1 && st.saved === st.id && st.name === 'Creatine monohydrate' && /1 \/ 1 today/.test(await p.textContent('#suppTaken')) && await p.getAttribute('#foodSupp [data-supp=creatine] [data-supptake]', 'aria-pressed') === 'true', JSON.stringify(st));

@@ -52,16 +52,17 @@ export function reported(S) {
 
 /* ---------- The ferritin evaluation ---------- */
 const sexOf = S => S?.profile?.sex;
-const latest = (S, id) => (S?.longevity?.bloods || []).filter(e => e.id === id).sort((a, b) => b.at - a.at)[0] || null;
+// Only readable results (13 Dec 2026 review, clinical.md validation: a malformed stored record never drives anything).
+const latest = (S, id) => B.validLog(S?.longevity?.bloods || []).filter(e => e.id === id).sort((a, b) => b.at - a.at)[0] || null;
 const fmtDay = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const show = e => `${B.show(B.marker(e.id), e.unit, e.si)} ${e.unit}`;
+const show = e => { const x = B.shown(e); return `${x.value} ${x.unit}`; };
 
 /**
  * Everything about a low ferritin for this person, decided once. Returns null when there is no confirmed ferritin.
  * { flagged, entry, range, links:[{id,text}], excluded:[{id,why}], uncertain:[...], invitation, choices, todayCard, timeline }
  */
 const notForThisPerson = S => S?.profile?.ageBand === 'under18' || (+S?.profile?.age > 0 && +S.profile.age < 18)
-  || (S?.profile?.healthFlags || []).some(f => /pregnan|breastfeed/i.test(f)) || S?.profile?.pregnant === true || S?.beauty?.pregnant === true;
+  || (S?.profile?.healthFlags || []).some(f => /pregnan|breastfeed/i.test(f)) || S?.profile?.pregnant === true || S?.beauty?.pregnant === true || S?.profile?.breastfeeding === true;
 export function ferritin(S, now = Date.now()) {
   const e = latest(S, 'ferritin'); if (!e || !B.marker('ferritin')) return null;
   // Adults only, and not in pregnancy or while breastfeeding (the register's population; js/bloods.js: typical ranges

@@ -31,7 +31,9 @@ function health({ sleepH = 7.5, hrv = 60, rhr = 55, temp = 34.0 } = {}) {
   return { data: { nights, nightly, daily } };
 }
 const ferritin = (si, agoDays) => ({ id: 'ferritin', si, unit: B.marker('ferritin').units[0], at: NOW - agoDays * DAY, lo: 30, hi: 400 });
-const vitd = (si, agoDays) => ({ id: 'vitd', si, unit: B.marker('vitd').units[0], at: NOW - agoDays * DAY });
+// 13 Dec 2026 review (clinical.md missing range): only a result with its lab range can drive a Today change, so the
+// low vitamin D fixture carries the printed range.
+const vitd = (si, agoDays) => ({ id: 'vitd', si, unit: B.marker('vitd').units[0], at: NOW - agoDays * DAY, lo: 50, hi: 125 });
 const person = ({ sleepH = 4.5, bloods = [ferritin(18, 3), vitd(30, 3)] } = {}) => ({ profile: { sex: 'female', age: 29, goal: 'muscle' }, sessions: [], loads: [], readiness: [], moodLog: [], health: health({ sleepH }), longevity: { bloods } });
 /** What js/hormones-ui.js getCycleSignals returns for a natural cycle on the after-ovulation estimate. */
 const cycleScreen = (o = {}) => ({ status: 'natural', label: 'Natural cycle', paused: false, phase: { status: 'estimate', label: 'Possibly after ovulation (estimate)' }, evidence: 'strong', lhUnreliable: false, lastPeriod: '2026-11-20', starts: ['2026-09-26', '2026-10-24', '2026-11-20'], nextStart: '2026-12-18', ...o });

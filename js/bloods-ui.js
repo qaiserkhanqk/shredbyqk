@@ -47,9 +47,14 @@ export function plainName(id) {
 /** Low / High / Good, from the plan band when there is a rule for it, else from the range. */
 export function statusOf(r, sex) {
   const rule = RULES.find(x => x.markers.includes(r.entry.id));
+  if (r.invalid) return { word: 'Check this result', need: false, rule: null, note: r.text }; // unreadable saved record (13 Dec 2026 review)
   if (rule && !r.marker.hormone && BP.band(rule, r.entry, sex).band !== 'none') { const b = BP.band(rule, r.entry, sex); if (b.band === 'preferred') return { word: 'In range', need: false, rule: rule.id, note: `Inside the lab's range. Some guidance prefers it a little ${b.side === 'low' ? 'higher' : 'lower'}; nothing in your plan changes.` }; if (b.band !== 'optimal') return { word: b.side === 'low' ? 'Low' : 'High', need: true, urgent: b.band === 'urgent', rule: rule.id }; return { word: 'Good', need: false, rule: rule.id }; }
-  if (r.level === 'urgent' || r.level === 'review' || r.level === 'outside') return { word: r.where === 'below' ? 'Low' : 'High', need: true, urgent: r.level !== 'outside', rule: null };
-  return { word: r.level === 'none' ? 'No range' : 'Good', need: false, rule: null };
+  if (r.level === 'urgent' || r.level === 'review') return { word: r.where === 'below' ? 'Low' : 'High', need: true, urgent: true, rule: null };
+  // No range printed on the report: the typical range is information only, never "Low", "High" or "Good" (13 Dec 2026
+  // review, clinical.md missing range).
+  if (r.rangeSource && r.rangeSource !== 'lab') return { word: 'Needs lab range', need: false, rule: rule?.id || null, note: 'Add the range printed on your report to see where this sits. The typical adult range is shown for information only.' };
+  if (r.level === 'outside') return { word: r.where === 'below' ? 'Low' : 'High', need: true, urgent: false, rule: null };
+  return { word: r.level === 'none' ? 'Needs lab range' : 'Good', need: false, rule: null };
 }
 /** What to ask the lab for: the default panel, then optional extras. */
 export const TEST_HELP = Object.freeze({
@@ -95,9 +100,10 @@ export function renderBloods() {
   const S = X.S, st = store(), sex = S.profile?.sex, latest = B.latestAll(st.bloods, sex), groups = groupSummary(latest), ch = B.changesSinceLast(st.bloods, sex);
   const scan = canScan(), lastAt = latest.length ? Math.max(...latest.map(r => r.entry.at)) : null;
   const need = latestOrdered(latest).map(r => ({ r, s: statusOf(r, sex) })).filter(x => x.s.need);
+  const noRange = latest.filter(r => statusOf(r, sex).word === 'Needs lab range').length; // never "all good" without ranges (13 Dec 2026 review)
   $('#lgBloods').innerHTML = `
     <div class="card stack bd-head" id="bdHead">
-      ${latest.length ? `<p style="margin:0" id="bdHeadLine"><b>Your last results: ${shortDay(lastAt)}</b>${need.length ? ` · ${need.length} need${need.length === 1 ? 's' : ''} attention` : ' · all good'}</p>`
+      ${latest.length ? `<p style="margin:0" id="bdHeadLine"><b>Your last results: ${shortDay(lastAt)}</b>${need.length ? ` · ${need.length} need${need.length === 1 ? 's' : ''} attention` : noRange ? ` · ${noRange} need${noRange === 1 ? 's' : ''} the lab range` : ' · all inside your lab\'s ranges'}</p>`
         : '<p style="margin:0" id="bdHeadLine"><b>No results yet</b></p><p class="muted small" style="margin:0">Blood tests are part of your coaching: your results let us fine-tune your plan.</p>'}
       <button type="button" class="cta bd-upload" data-bdup aria-expanded="${uploading || !!reading}">Upload results</button>
       <details class="lg-add-fold" id="bdWhat"${latest.length ? '' : ' open'}><summary>What should I test?</summary>
@@ -269,8 +275,9 @@ function bloodCard(r) {
     ${open ? histHTML(r, tr) : ''}</div>`;
 }
 const SHORT = {
-  outside: r => `${r.where === 'above' ? 'Above' : 'Below'} the range · ${day(r.entry.at)}. Worth asking your doctor.`,
-  within: r => `Within the range · ${day(r.entry.at)}`,
+  // No printed range: lead with what's missing, never a reassurance (13 Dec 2026 review, clinical.md missing range).
+  outside: r => r.rangeSource !== 'lab' ? `Needs the lab range · ${day(r.entry.at)}. ${r.where === 'above' ? 'Above' : 'Below'} the typical adult range (for information only): add the range from your report.` : `${r.where === 'above' ? 'Above' : 'Below'} the range · ${day(r.entry.at)}. Worth asking your doctor.`,
+  within: r => r.rangeSource !== 'lab' ? `Needs the lab range · ${day(r.entry.at)}. Add the range from your report; the typical adult range is for information only.` : `Within the range · ${day(r.entry.at)}`,
   none: r => `No range saved · ${day(r.entry.at)}`,
 };
 function histHTML(r, tr) {
@@ -376,7 +383,7 @@ function onClick(e) {
     const old = st.bloods[i], at = $('#lgeDate').value ? new Date($('#lgeDate').value + 'T12:00').getTime() : old.at;
     const r = B.readResult({ id, value: $('#lgeVal').value, unit: old.unit, at });
     $('#lgeErr').hidden = r.ok; $('#lgeErr').textContent = r.error || ''; if (!r.ok) return;
-    const { q, ...keep } = old; st.bloods[i] = { ...keep, si: r.entry.si, at, edited: Date.now() };
+    const { q, ...keep } = old; st.bloods[i] = { ...keep, si: r.entry.si, value: r.entry.value, at, edited: Date.now() };
     editing = null; X.persist(); X.onSaved?.(); renderBloods(); return X.toast(`${B.marker(id).name} corrected`);
   }
   if (e.target.closest('[data-lgbadd]')) {

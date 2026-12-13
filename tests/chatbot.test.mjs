@@ -37,7 +37,8 @@ check('prompt: any language', /any language/.test(buildPrompt({}).system));
 check('prompt: never says it is a person', /Never say or suggest you're a person/.test(buildPrompt({}).system));
 
 /* ---- What Muhammad knows ---- */
-const profile = { id: '00000000-0000-0000-0000-00000000000a', name: 'Sara Ahmed', goal: 'lose', weekly_goal: 4, coach_id: '00000000-0000-0000-0000-0000000000c1',
+// age 30: the server never asks a model for under-18s or an unknown age, on any provider (13 Dec 2026 review, mind.md M03).
+const profile = { id: '00000000-0000-0000-0000-00000000000a', name: 'Sara Ahmed', age: 30, goal: 'lose', weekly_goal: 4, coach_id: '00000000-0000-0000-0000-0000000000c1',
   food_week: { target: { kcal: 1650, protein: 120 }, daysLogged: 5, avgKcal: 1820, avgProtein: 84, weightPerWeek: -0.3, lastDay: { items: [{ name: 'Roti' }, { name: 'Daal' }] }, focus: ['More protein at breakfast'] },
   scores: { health: 68, nutrition: 55, recovery: 72 }, diet_plan: { meals: [{ name: 'Breakfast', options: [{ items: [{ name: 'Egg', amount: 2 }, { name: 'Roti', amount: 1 }] }] }] },
   care: { pain: ['knee'] }, program: { name: 'Shred Circuit', block: 2 } };

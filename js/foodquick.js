@@ -10,6 +10,12 @@
 // - protein ideas: "Protein left 60 g" with desi ways to get it.
 // - Ramadan: meals become Sehri, Iftar and Late.
 import { DISH } from './nutrition.js';
+import { refAllowed } from './dietplan.js';
+
+/* Exclusions (13 Dec 2026 review, food.md F1): every one-tap suggestion here takes the client's confirmed rules
+ * ({ diet, avoid, noTags }) and leaves out anything they rule out, or anything whose ingredients the app doesn't know
+ * while a rule is set. This never says a food is allergy-safe. */
+const fits = (items, rules) => !rules || items.every(i => refAllowed(i.ref, rules));
 
 const DAY = 864e5;
 export const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -51,7 +57,7 @@ export function mealGroups(log = []) {
  * One-tap chips for a meal slot: whole meals eaten on 2+ days in the last 30 (most frequent first, the latest
  * portions), then single dishes the client logs often in this slot. Already-logged-today meals are left out.
  */
-export function usualMeals(log = [], meal, now = Date.now(), max = 5) {
+export function usualMeals(log = [], meal, now = Date.now(), max = 5, rules = null) {
   const since = now - 30 * DAY, today = dayKey(now);
   const groups = mealGroups(log.filter(e => e.at >= since && e.at <= now)).filter(g => g.meal === meal);
   const todays = new Set(groups.filter(g => g.day === today).map(g => sig(g.items)));
@@ -70,7 +76,7 @@ export function usualMeals(log = [], meal, now = Date.now(), max = 5) {
   const inWhole = new Set(whole.flatMap(w => w.items.map(i => sig([i]))));
   const singles = [...single.entries()].filter(([s, x]) => x.days.size >= 3 && !whole.some(w => w.key === s) && !inWhole.has(s)).sort((a, b) => b[1].days.size - a[1].days.size)
     .map(([s, x]) => ({ key: s, items: [itemOf(x.last)], days: x.days.size }));
-  return [...whole, ...singles].slice(0, max).map(u => ({ ...u, label: labelOf(u.items), kcal: Math.round(u.items.reduce((a, i) => a + (kcalOf(i, log) || 0), 0)) }));
+  return [...whole, ...singles].filter(u => fits(u.items, rules)).slice(0, max).map(u => ({ ...u, label: labelOf(u.items), kcal: Math.round(u.items.reduce((a, i) => a + (kcalOf(i, log) || 0), 0)) }));
 }
 const short = n => String(n || '').split(' · ').pop().replace(/\s*\(.*?\)\s*/g, ' ').trim();
 export const labelOf = items => items.slice(0, 3).map(i => short(i.name)).join(' + ') + (items.length > 3 ? ` +${items.length - 3}` : '');
@@ -140,10 +146,10 @@ export const EXTRAS = [
   { id: 'salad', label: '+ Salad', ref: { t: 'dish', id: 'salad' } },
 ];
 /** The extras worth offering after a meal: not already in it, and fitting the meal (no fries with breakfast). */
-export function extrasFor(mealItems = [], meal = 'Lunch') {
+export function extrasFor(mealItems = [], meal = 'Lunch', rules = null) {
   const have = new Set(mealItems.map(e => e.ref?.id));
   const breakfast = meal === 'Breakfast' || meal === 'Sehri';
-  return EXTRAS.filter(x => DISH[x.ref.id] && !have.has(x.ref.id) && !(breakfast && ['fries', 'cola', 'raita', 'salad'].includes(x.id)) && !(x.id === 'roti' && !mealItems.some(e => isShared(e.ref) || /roti|naan|paratha/.test(e.ref?.id || ''))))
+  return EXTRAS.filter(x => DISH[x.ref.id] && fits([x], rules) && !have.has(x.ref.id) && !(breakfast && ['fries', 'cola', 'raita', 'salad'].includes(x.id)) && !(x.id === 'roti' && !mealItems.some(e => isShared(e.ref) || /roti|naan|paratha/.test(e.ref?.id || ''))))
     .slice(0, 5);
 }
 
@@ -158,9 +164,11 @@ export const PROTEIN_IDEAS = [
   { id: 'daal', label: '1 katori daal', ref: { t: 'dish', id: 'daal_masoor' }, opts: { servings: 1, style: 'home' }, protein: 10 },
 ];
 /** Show "Protein left" from 2 pm, when 20 g+ is left: 2–3 ideas that fit (a big gap gets the bigger ones). */
-export function proteinNudge(left, now = Date.now(), dislikes = []) {
+/** rules: { diet, avoid, noTags } the client confirmed. Ideas they rule out are dropped; if none is left, the gap is
+ *  still shown, with no ideas (never an excluded one to fill it). */
+export function proteinNudge(left, now = Date.now(), dislikes = [], rules = null) {
   if (!(left >= 20) || new Date(now).getHours() < 14) return null;
-  const ok = PROTEIN_IDEAS.filter(i => DISH[i.ref.id] && !dislikes.includes(i.id));
+  const ok = PROTEIN_IDEAS.filter(i => DISH[i.ref.id] && !dislikes.includes(i.id) && fits([i], rules));
   const pick = left >= 40 ? ok.filter(i => i.protein >= 10).sort((a, b) => b.protein - a.protein) : ok.filter(i => i.protein <= left + 5).sort((a, b) => b.protein - a.protein);
   return { left: Math.round(left), ideas: pick.slice(0, 3) };
 }

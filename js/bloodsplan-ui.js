@@ -17,6 +17,8 @@ export function initBloodsPlan(host) {
   H = host;
   document.addEventListener('click', e => {
     const sb = e.target.closest('[data-bpsupp]');
+    // "I have no health conditions and take no regular medicines": the explicit answer a dose needs (13 Dec 2026 review).
+    if (sb && H && sb.dataset.bpsupp === 'confirmnone') { const S = H.S(); ((S.food ||= {}).supp ||= { flags: [] }).confirmedNone = true; S.food.supp.confirmedNoneAt = Date.now(); H.persist(); render(); return; }
     if (sb && H) { const w = H.S().bloodPlan || (H.S().bloodPlan = BP.blank()); w.suppHidden ||= {}; if (sb.dataset.bpsupp === 'hide') w.suppHidden[sb.dataset.id] = Date.now(); else delete w.suppHidden[sb.dataset.id]; H.persist(); render(); return; }
     const cb = e.target.closest('[data-bpcoach]'); if (cb) { messageCoach(cb.dataset.bpcoach); return; }
     const b = e.target.closest('[data-bp]'); if (!b || !H) return;
@@ -27,6 +29,7 @@ export function initBloodsPlan(host) {
     else if (how === 'later') { BP.answerAsk(S, 'later'); H.toast?.('We\'ll remind you in 4 weeks.'); }
     else if (how === 'never') { BP.answerAsk(S, 'stop'); H.toast?.('Blood test reminders are off. Turn them back on in Settings.'); }
     else if (how === 'resume') { BP.answerAsk(S, 'resume'); H.toast?.('Blood test reminders are back on.'); }
+    else if (how === 'resolve') { BP.resolveUrgent(S); H.toast?.('Noted. Your training can build again.'); }
     else return;
     H.persist(); render(); H.onChange?.(); syncReminder(); settingsSync();
   });
@@ -129,7 +132,7 @@ export function bloodsHTML() {
     ${card ? cardHTML(w, card) : ''}
     ${ch.length ? (card ? `<details class="more-list"><summary>All ${ch.length} changes</summary><ul class="bp-list">${ch.map(c => changeLi(c)).join('')}</ul></details>` : foldList(ch.map(c => changeLi(c)))) : '<p class="muted small" style="margin:0" id="bpNone">No changes from your bloods right now.</p>'}
     ${tips.length ? `<p class="muted small" style="margin:0">${esc(tips.join(' '))}</p>` : ''}
-    ${BP.holdActive(w) ? '<p class="small" style="margin:0">No increase in your training this week, until you\'ve seen your doctor.</p>' : ''}</div>
+    ${BP.holdActive(w) ? `<p class="small" style="margin:0">No increase in your training until you've seen your doctor about your result.</p>${Object.keys(w.urgentOpen || {}).length ? '<div class="btn-row"><button type="button" class="ghost" data-bp="resolve">I\'ve seen a doctor about this result</button></div>' : ''}` : ''}</div>
     ${suppsHTML()}`;
 }
 /* ---------- Supplements from your results (js/supplements.js fromBloods): food first, a dose only as a second step ---------- */
@@ -148,6 +151,7 @@ function suppCardHTML(c, hidden, coached) {
     ${c.line ? `<p class="small" style="margin:2px 0 0" data-supp-line>${esc(c.line)}</p>` : ''}
     ${c.retestAt ? `<p class="muted small" style="margin:2px 0 0">Retest by ${shortDate(c.retestAt)}.</p>` : ''}
     <p class="muted small" style="margin:2px 0 0">Why: ${esc(c.why)}</p>
+    ${c.needsConfirm ? `<div class="btn-row"><button type="button" class="ghost" data-bpsupp="confirmnone" data-id="${esc(c.id)}">I have no health conditions and take no regular medicines</button></div>` : ''}
     <div class="btn-row">${coached ? `<button type="button" class="ghost" data-bpcoach="${esc(c.name)}">Message your coach</button>` : ''}<button type="button" class="linkbtn" data-bpsupp="hide" data-id="${esc(c.id)}">Hide</button></div></li>`;
 }
 export function suppsHTML() {

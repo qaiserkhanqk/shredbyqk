@@ -12,7 +12,9 @@ const r = v => Math.round(v || 0);
 
 /** The last `days` days of food as server rows (re-sent each sync, so edits and deletions catch up). */
 export function foodDayRows(uid, S, now = Date.now(), days = 8) {
-  const f = S.food; if (!f?.log?.length && !Object.keys(f?.water || {}).length) return [];
+  // An empty log still sends its empty days: deleting the last food must clear the coach's copy too (13 Dec 2026
+  // review, coach.md C2: the server kept a 150 kcal item). Only a member who never had a food log sends nothing.
+  const f = S.food; if (!f || (!Array.isArray(f.log) && !Object.keys(f.water || {}).length)) return [];
   const out = [];
   for (let i = days - 1; i >= 0; i--) {
     const k = dayKey(now - i * 864e5), items = (f.log || []).filter(e => dayKey(e.at) === k);

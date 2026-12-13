@@ -1192,7 +1192,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Since the Bloods plan (94784ed) the typed entry sits under "Upload results" → "Type a result".
   const openAdd = async () => { if (await p.isVisible('#lgbId')) return; if (!(await p.isVisible('#bdAdd'))) { await p.click('[data-bdup]'); await p.waitForTimeout(150); } if (!(await p.isVisible('#lgbId'))) await p.click('#bdTypeFold > summary'); };
   await openAdd(); await p.selectOption('#lgbId', 'glucose'); await p.selectOption('#lgbUnit', 'mg/dL'); await p.fill('#lgbVal', '99'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
-  check('blood log: glucose 99 mg/dL saved, within the typical range', /Fasting glucose/.test(await p.textContent('#lgBloods')) && /Within the range/.test(await p.textContent('#bdLatest')), (await p.textContent('#lgBloods')).slice(0, 200));
+  // Changed 13 Dec 2026 (review, clinical.md missing range): no printed lab range → "needs its lab range", never "within".
+  check('blood log: glucose 99 mg/dL saved, asks for the lab range', /Fasting glucose/.test(await p.textContent('#lgBloods')) && /lab range/i.test(await p.textContent('#bdLatest')) && !/Within the range/.test(await p.textContent('#bdLatest')), (await p.textContent('#lgBloods')).slice(0, 200));
   await openAdd(); await p.selectOption('#lgbId', 'glucose'); await p.selectOption('#lgbUnit', 'mmol/L'); await p.fill('#lgbVal', '99'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
   check('blood log: a wrong unit is refused in plain words', await p.isVisible('#lgbErr') && /unit/.test(await p.textContent('#lgbErr')));
   await openAdd(); await p.selectOption('#lgbId', 'hb'); await p.selectOption('#lgbUnit', 'g/dL'); await p.fill('#lgbVal', '6.5'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);

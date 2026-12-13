@@ -11,6 +11,15 @@ export const NUMBERS = Object.freeze({
   pakistan: { ambulance: '1122', police: '15' },
   uk: { emergency: '999', samaritans: '116 123' },
   us: { crisis: '988', emergency: '911' },
+  // Single national emergency numbers, widely published (added 13 Dec 2026 review, mind.md M02, so a profile that says
+  // "Canada" or "Germany" no longer falls back to the UAE/Pakistan pair). Not yet checked against the official sources
+  // like the four above: do that before release. Saudi Arabia and other countries without a checked number get a neutral
+  // "call your local emergency number" line instead (js/helpnow.js countriesFor).
+  canada: { emergency: '911' },
+  australia: { emergency: '000' },
+  germany: { emergency: '112' },
+  india: { emergency: '112' },
+  singapore: { ambulance: '995' },
   helplines: 'findahelpline.com',
 });
 

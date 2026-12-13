@@ -2330,7 +2330,7 @@ function finishTest() {
     box.innerHTML = qHTML + gaitHTML(r, demo) + (r.mode === 'run' ? runTechniqueHTML(r) + sigBlock('run', gaitNumbers(r), demo) : '');
     if (r.mode === 'run') runUi().then(m => m.afterGait(r, demo, box)).catch(e => console.warn('run add-ons', e)); // "Add to my plan" (js/gaitplan.js)
     const issues = r.findings.filter(f => !f.ok);
-    say(issues.length ? `Gait check done. ${Math.round(r.cadence)} steps a minute. The main thing I noticed: ${issues[0].title}. Your fixes are below.` : `Gait check done. ${Math.round(r.cadence)} steps a minute, and your left and right sides are well matched.`, { id: 'gait_done_' + Date.now(), priority: 'high' });
+    say(issues.length ? `Gait check done. ${Math.round(r.cadence)} steps a minute. The main thing I noticed: ${issues[0].title}. Your fixes are below.` : `Gait check done. ${Math.round(r.cadence)} steps a minute, and ${r.view === 'front' ? 'your hips and knees stayed in line' : 'your left and right sides are well matched'}.`, { id: 'gait_done_' + Date.now(), priority: 'high' });
   } else if (mode === 'jump') {
     if (!r.ok) return fail(r.issues[0] || 'No jump detected.');
     const odd = !demo && jumpCheck('cmj', r.best.heightCm, { age: +S.profile.age || null });
@@ -2550,7 +2550,13 @@ function rxFor(k) {
   const o = S.prog?.override?.[k];
   if (WL.overrideHolds(o, S.sessions, k)) { // today's warm-ups and sets don't cancel it (js/worklog.js)
     const base = r || { reps: prog.liftClass(item) === 'small' || prog.liftClass(item) === 'mid' ? prog.RANGE.lo : 8, sets: 3, mode: 'linear', cls: prog.liftClass(item) };
-    return { ...base, kg: o.kg, action: 'set', why: 'Weight set by you.' };
+    // Your own weight still passes today's safety limits (sore spot, home kit, urgent blood result) — 13 Dec 2026 review
+    // T01: the manual override used to return before every cap.
+    const own = { ...base, kg: o.kg, action: 'set', why: 'Weight set by you.' }, a = adjustKg(k, own.kg, own.cls);
+    let mine = a.changed && a.kg < own.kg ? { ...own, kg: a.kg, why: `Weight set by you, lowered today: ${a.note}` } : own;
+    const last = isYouth(S.profile) ? [...(S.sessions || [])].reverse().find(x => x.ex === k && x.kg > 0 && !x.demo) : null;
+    if (last && mine.kg > last.kg * 1.1 + 1e-9) mine = { ...mine, kg: last.kg, why: 'Under 18: no more than 10% above your last weight, so it stays the same today.' };
+    return holdRx(k, mine);
   }
   if (r?.action === 'reset') { const P = (S.prog ||= {}); P.resets ||= []; if (!P.resets.some(x => x.ex === k && Date.now() - x.at < 3 * 864e5)) { P.resets.push({ ex: k, at: Date.now() }); persist(); } }
   if (r && r.action !== 'set') { const a = adjustKg(k, r.kg, r.cls); if (a.changed) return holdRx(k, { ...r, kg: a.kg, why: a.note }); }
@@ -6432,7 +6438,8 @@ QSUI.init({
     S.plan ||= {}; S.plan.days = QS_days(new Date().getDay(), nd); S.profile.weeklyGoal = nd;
   },
   session: () => { const it = dayItems(); if (!it) return null; const m = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); return { name: todayName(), minutes: m }; },
-  hold: () => lastStep?.kind === 'hold',
+  // Read the hold itself, not whichever card Home picked (13 Dec 2026 review: a rehab card hid the hold from quick start).
+  hold: () => { try { return !!todayAdjust()?.hold; } catch { return lastStep?.kind === 'hold'; } },
   startWorkout: () => { tab('today'); if (activeProgram()) startFlow(); else tab('train'); },
   startCalm: () => { tab('calm'); startCalmNow(); },
   openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },

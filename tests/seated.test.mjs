@@ -13,7 +13,8 @@ const fallback = C.CLASSES.flatMap(c => movesOf(C.timeline(c, { seated: true }))
 ok('every swap source is a real move (no typos)', fallback);
 ok('every swap target is a seated move', Object.values(C.SEATED).every(m => C.MOVES[m]?.seated));
 ok('purpose kept: cardio→cardio, push→push, legs→legs', C.SEATED.burpees === 'seatedPunches' && C.SEATED.pushUps === 'seatedPress' && C.SEATED.squats === 'seatedLegExt');
-ok('seated wins over a sore wrist (no push-ups on the floor either way)', C.moveFor('pushUps', { seated: true, pain: ['wrist'] }) === 'seatedPress');
+// Changed 13 Dec 2026 (review T04): a sore wrist also spares the arm in the chair, so no overhead press either.
+ok('seated wins over a sore wrist (no push-ups on the floor, no arm press in the chair)', C.moveFor('pushUps', { seated: true, pain: ['wrist'] }) === 'seatedHeels');
 ok('standing unchanged when seated is off', C.moveFor('burpees') === 'burpees' && C.moveFor('jacks', { quiet: true }) === 'stepJacks');
 ok('no seated cue tells them to stand or get down', Object.values(C.MOVES).filter(m => m.seated).every(m => !/\b(stand|floor|kneel|lie down|jump)/i.test(m.cue)));
 console.log(fail ? `seated: ${fail} of ${pass + fail} FAILED` : `seated: all ${pass} pass`);

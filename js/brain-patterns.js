@@ -7,7 +7,7 @@
 // Also here: the forward-looking "heads up" card, and the low-mood support wording. Pure; tests/daybrain.test.mjs.
 import { measured } from './readyone.js';
 import { dayKey } from './load.js';
-import { addDays } from './health.js';
+import { addDays, nightSleepMin } from './health.js';
 
 const DAY = 864e5;
 export const P = Object.freeze({
@@ -41,7 +41,7 @@ export function dayTable(S, now = Date.now(), days = 180) {
     if (Number.isFinite(c.fatigue) && r.lowEnergy == null) r.lowEnergy = c.fatigue >= 5;
     if (+c.sleepH > 0) r.sleepH = +c.sleepH;
   }
-  for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const d = addDays(k, 1); if (d >= from && T[d]?.sleepH == null) row(d).sleepH = n.asleepMin / 60; }
+  for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const d = addDays(k, 1); if (d >= from && T[d]?.sleepH == null) row(d).sleepH = nightSleepMin(n) / 60; }
   for (const [k, f] of Object.entries(S.skin?.feel || {})) if (k >= from && f?.tags) row(k).breakouts = f.tags.includes('spots');
   for (const l of S.loads || []) { const k = dayKey(l.at); if (k >= from && l.rpe > 0) row(k).rpe = +l.rpe; }
   return T;

@@ -16,7 +16,7 @@
 //     perspective changes bone lengths more than a wrong angle does. So without the still pose it falls back.)
 // If neither is usable it falls back to the old method and says so. Everything is an estimate: coaching and screening
 // grade, not a lab. Tested on a synthetic athlete filmed by virtual pinhole cameras (tests/lab3d.test.mjs).
-import { resample, facingSign, reconstructMulti, LANDMARK as L } from './lab3d.js';
+import { resample, facingSign, reconstructMulti, LANDMARK as L, MIN_VIS_3D } from './lab3d.js';
 
 const RAD = Math.PI / 180, DEG = 180 / Math.PI;
 const median = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : NaN; };
@@ -266,8 +266,10 @@ export function reconstructCalibrated(views, { heightM = 1.75, hz = 60, tilts = 
     const P = [];
     for (let j = 0; j < 33; j++) {
       const obs = cams.map((c, k) => { const o = M[k][i][j]; const w = o.w * (near[k] && (LEFT(j) || RIGHT(j)) && !near[k](j) ? 0.35 : 1); return { ...o, w }; });
-      P[j] = triangulate(obs, rows) || [0, 0, 0];
-      P[j].v = Math.min(...cams.map((_, k) => M[k][i][j].w));
+      // Fewer than two cameras seeing the point: unknown, not 0 (13 Dec 2026 review, movement.md).
+      const seenBy = obs.filter(o => o.w >= MIN_VIS_3D).length;
+      P[j] = (seenBy >= 2 && triangulate(obs.map(o => (o.w >= MIN_VIS_3D ? o : { ...o, w: 0 })), rows)) || [NaN, NaN, NaN];
+      P[j].v = seenBy >= 2 ? Math.min(...cams.map((_, k) => M[k][i][j].w)) : 0;
     }
     raw.push(P);
   }
@@ -276,7 +278,7 @@ export function reconstructCalibrated(views, { heightM = 1.75, hz = 60, tilts = 
   const span = still ? [still.i0, Math.min(still.i1, nF - 1)] : [0, nF - 1];
   const hx = median(raw.slice(span[0], span[1] + 1).map(P => P[L.lHip][0] - P[L.rHip][0])), hb = median(raw.slice(span[0], span[1] + 1).map(P => P[L.lHip][2] - P[L.rHip][2]));
   const m = Math.hypot(hx, hb) || 1, X = [hx / m, hb / m], Z = [-X[1], X[0]];
-  const f0 = raw[0], ox = (f0[L.lAn][0] + f0[L.rAn][0]) / 2, ob = (f0[L.lAn][2] + f0[L.rAn][2]) / 2, oy = (f0[L.lAn][1] + f0[L.rAn][1]) / 2;
+  const f0 = raw.find(P => [L.lAn, L.rAn].every(j => P[j].every(Number.isFinite))) || raw[0], ox = (f0[L.lAn][0] + f0[L.rAn][0]) / 2, ob = (f0[L.lAn][2] + f0[L.rAn][2]) / 2, oy = (f0[L.lAn][1] + f0[L.rAn][1]) / 2;
   const frames = raw.map((P, i) => ({ t: i / hz, P: P.map(p => { const a = p[0] - ox, b = p[2] - ob; return { x: a * X[0] + b * X[1], y: p[1] - oy, z: a * Z[0] + b * Z[1], v: p.v }; }) }));
   // Where each camera stood round the athlete (0 = in front, 90 = their right, 180 = behind), from its viewing direction.
   const placeDeg = c => { const f = [Math.sin(c.g * RAD), -Math.cos(c.g * RAD)], pos = [-f[0], -f[1]]; const x = pos[0] * X[0] + pos[1] * X[1], z = pos[0] * Z[0] + pos[1] * Z[1]; return Math.round(Math.atan2(-x, z) * DEG); };

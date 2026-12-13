@@ -45,12 +45,13 @@ const set = (st, t, ex = 'squat') => ({ ...st, at: t, ex, reps: 8, kg: 40 });
 {
   const N = at('20:00');
   const blood = (si, days = 1, id = 'vitd', lo = 50, hi = 125, unit = 'nmol/L') => ({ id, at: N - days * D, si, lo, hi, unit });
-  const run = (records, age, flags = []) => {
-    const person = { profile: { age, sex: 'female', healthFlags: flags }, longevity: { bloods: records } };
+  // 13 Dec 2026 review (clinical.md medication): unanswered is not "none"; `confirmed` is the explicit answer a dose needs.
+  const run = (records, age, flags = [], confirmed = false) => {
+    const person = { profile: { age, sex: 'female', healthFlags: flags }, longevity: { bloods: records }, ...(confirmed ? { food: { supp: { flags: [], confirmedNone: true } } } : {}) };
     B.update(person, N);
     const signals = B.getBloodsSignals(person, N);
     const cards = S.fromBloods(signals.filter(v => v.id !== 'ferritin'), S.contextOf(person));
-    const guide = S.guide({ age, flags, vitD: records.filter(r => r.id === 'vitd').at(-1)?.si ?? null });
+    const guide = S.guide({ age, flags, confirmedNone: confirmed, vitD: records.filter(r => r.id === 'vitd').at(-1)?.si ?? null });
     const d = T.decideToday(person, { now: N, bloods: BS.normBloods(BS.bloodsForBrain(signals, 'female')) });
     return { signals, cards, guide, rules: d.changes.map(c => c.rule), sync: B.forSync(person).results.map(x => x.rule) };
   };
@@ -60,8 +61,10 @@ const set = (st, t, ex = 'squat') => ({ ...st, at: t, ex, reps: 8, kg: 40 });
   const meds = run([blood(30)], 31, ['meds']);
   ok('medicine declared, low vitamin D: card without a dose', meds.cards.length === 1 && !meds.cards[0].supplement, meds.cards);
   ok('…and the guide agrees ("ask first" on every item), so Bloods and Food never disagree', meds.guide.items.every(i => i.askFirst));
-  const adult = run([blood(30)], 31);
-  ok('adult, nothing declared, low vitamin D: a dose within the limit and no "ask first"', !!adult.cards[0]?.supplement && adult.guide.items.every(i => !i.askFirst));
+  const unconfirmed = run([blood(30)], 31);
+  ok('adult, nothing ticked but not confirmed, low vitamin D: food card, no dose, guide "ask first" (13 Dec 2026 review)', unconfirmed.cards.length === 1 && !unconfirmed.cards[0].supplement && unconfirmed.guide.items.every(i => i.askFirst));
+  const adult = run([blood(30)], 31, [], true);
+  ok('adult, confirmed no conditions and no medicines, low vitamin D: a dose within the limit and no "ask first"', !!adult.cards[0]?.supplement && adult.guide.items.every(i => !i.askFirst));
   const stale = run([blood(30, 390)], 31);
   ok('a 390-day-old result: a retest card, no supplement, no food change', stale.cards.length === 1 && stale.cards[0].kind === 'retest' && !stale.cards[0].supplement && !stale.cards[0].food.length, stale.cards);
   ok('…marked due for a retest', stale.signals[0].retestDue === true && stale.signals[0].stale === true);
@@ -148,7 +151,10 @@ const set = (st, t, ex = 'squat') => ({ ...st, at: t, ex, reps: 8, kg: 40 });
     return { t: i * 1000 / 30, px: a.map((p, j) => p ? { ...p, x: p.x + (b[j].x - p.x) * scale, y: p.y + (b[j].y - p.y) * scale } : p) };
   }), { mode: 'walk' });
   const neutral = run(1, 0), strong = run(1, 1), oneLeg = run(0.4, 1);
-  ok('neutral simulated walker: no finding, "balanced"', neutral.findings.length === 1 && neutral.findings[0].ok, neutral.findings.map(f => f.title));
+  // Changed 13 Dec 2026 (review, movement.md / tests/review-1212.test.mjs): this walker's stance reads 67/67%, outside the
+  // displayed 57–65% reference. A value outside the shown range is never next to an all-clear; it gets the camera-margin
+  // note instead. Whether the 3-point margin is right is open for a measurement reviewer.
+  ok('neutral simulated walker: only the camera-margin stance note, no "balanced" all-clear', neutral.findings.length === 1 && /camera margin/.test(neutral.findings[0].title) && !neutral.findings.some(f => /Balanced/.test(f.title)), neutral.findings.map(f => f.title));
   ok('pronounced synthetic difference: right-side hip and uneven steps found', strong.findings.some(f => /hip extension \(right/i.test(f.title)) && strong.findings.some(f => /Uneven steps/.test(f.title)));
   ok('far leg hidden: no left/right conclusion, one recapture cue', oneLeg.legs !== 'both' && !oneLeg.findings.some(f => /Uneven|right side/.test(f.title)) && oneLeg.findings.some(f => /Only your/.test(f.title)));
 }

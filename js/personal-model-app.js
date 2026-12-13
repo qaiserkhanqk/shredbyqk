@@ -5,6 +5,7 @@
 import * as PM from './personal-model.js';
 import { dayKey } from './load.js';
 import { measured } from './readyone.js';
+import { nightSleepMin } from './health.js';
 
 const DAY = 864e5;
 /** Which digest fields come from which data source (Settings → "What the brain uses" switches). */
@@ -124,7 +125,7 @@ export function rowsFrom(S, from, to, now=Infinity, events=opportunityFacts(S.op
   }
   if (!off.has('health') && !loading.health) {
     const shift = k => dayKey(Date.parse(`${k}T12:00:00`) + DAY); // a night belongs to the morning after
-    for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const r = row(shift(k)); if (r && n?.asleepMin > 0) { r.sleep = n.asleepMin / 60; r.sleepSource = 'health'; } }
+    for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const r = row(shift(k)); if (r && n?.asleepMin > 0) { r.sleep = nightSleepMin(n) / 60; r.sleepSource = 'health'; } }
     for (const [k, v] of Object.entries(S.health?.data?.nightly?.hrv_sdnn || {})) { const r = row(shift(k)); if (r && Number.isFinite(v?.value)) r.hrv = v.value; }
     for (const [k, v] of Object.entries(S.health?.data?.nightly?.hrv_rmssd || {})) { const r = row(shift(k)); if (r && Number.isFinite(v?.value)) r.rmssd = v.value; }
   }

@@ -5,6 +5,7 @@
 // Track and trend only: no plan change, no interpretation beyond in or out of the lab's range, never a hormone level
 // estimated from sleep, heart or temperature, and never contraception.
 import { sandboxHealth } from './ownerpreview.js';
+import { nightSleepMin } from './health.js';
 import * as B from './bloods.js';
 import * as HM from './hormones.js';
 import * as CS from './cycle/status.js';
@@ -37,7 +38,7 @@ async function loadCycle() {
 export function seriesFrom(S, hm = S.hormones, training = {}) {
   const d = S.health?.data || {}, pick = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, +v.value]).filter(([, v]) => Number.isFinite(v)));
   return {
-    sleep: Object.fromEntries(Object.entries(d.nights || {}).map(([k, v]) => [k, v.asleepMin]).filter(([, v]) => v > 0)),
+    sleep: Object.fromEntries(Object.entries(d.nights || {}).map(([k, v]) => [k, nightSleepMin(v)]).filter(([, v]) => v > 0)),
     rhr: pick(d.daily?.resting_hr), hrv: pick(d.nightly?.hrv_sdnn),
     wrist: Object.fromEntries((hm?.temps || []).filter(t => t.kind === 'wrist').map(t => [t.date, t.value])),
     training,

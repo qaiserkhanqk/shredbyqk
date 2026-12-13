@@ -77,30 +77,38 @@ const ORDER = { limited: 0, partial: 1, full: 2 };
 /** The tests in a condition that change its plan. */
 export const rangeTests = cond => (cond?.tests || []).filter(t => RANGE_RULES[t]);
 
-// The latest value for one side ('L' | 'R') or the midline (null), from the plan's measurement records.
+// The latest value for one side ('L' | 'R') or the midline (null), from the plan's measurement records. A later skip
+// of the same test (for that side, or with no side) supersedes any earlier reading: 13 Dec 2026 review (movement.md),
+// a skipped left test kept reusing an earlier full reading.
 function latest(tests, id, side) {
   for (let i = tests.length - 1; i >= 0; i--) {
-    const t = tests[i]; if (t.test !== id || t.skipped) continue;
+    const t = tests[i]; if (t.test !== id) continue;
+    if (t.skipped) { if (t.side == null || t.side === side || !side) return null; continue; }
     if (side && t[side] != null) return t[side];
     if (side && t.side === side && t.value != null) return t.value;
-    if (!side && t.value != null) return t.value;
+    if (!side && t.side == null && t.value != null) return t.value;
   }
   return null;
 }
 
 /**
- * One measurement's level. The injured side when known, else the lower side; for a midline test, the value.
- * Returns { test, value, lsi, level, measured } or null when the condition doesn't use the test.
+ * One measurement's level. With a known injured side, only that side's reading counts: the other side is never used in
+ * its place (13 Dec 2026 review, movement.md, release blocker: an injured left knee with only a right reading of 135°
+ * was set to "full"). The other side is used only for the left/right percentage. With no injured side, the lower side;
+ * for a midline test, the value. Returns { test, value, lsi, level, measured } or null when the condition doesn't use the test.
  */
 export function rangeLevel(id, tests = [], injured = null) {
   const r = RANGE_RULES[id]; if (!r) return null;
   const L = latest(tests, id, 'L'), R = latest(tests, id, 'R'), mid = latest(tests, id, null);
-  let value = mid, side = null;
-  if (L != null || R != null) {
-    side = injured && (injured === 'L' ? L : R) != null ? injured : L == null ? 'R' : R == null ? 'L' : L <= R ? 'L' : 'R';
+  const sided = tests.some(t => t.test === id && (t.side === 'L' || t.side === 'R' || t.L != null || t.R != null));
+  let value = sided ? null : mid, side = null;
+  if (injured === 'L' || injured === 'R') {
+    if (sided) { side = injured; value = injured === 'L' ? L : R; }
+  } else if (L != null || R != null) {
+    side = L == null ? 'R' : R == null ? 'L' : L <= R ? 'L' : 'R';
     value = side === 'L' ? L : R;
   }
-  if (value == null) return { test: id, value: null, lsi: null, level: null, measured: false };
+  if (value == null) return { test: id, value: null, lsi: null, level: null, measured: false, ...(side ? { side } : {}) };
   const other = side === 'L' ? R : side === 'R' ? L : null;
   const lsi = other ? Math.round(value / other * 100) : null;
   let level = 'full';
@@ -116,7 +124,7 @@ export function rangeLevel(id, tests = [], injured = null) {
 export function rangeProfile(cond, tests = [], { injured = null, skipped = [] } = {}) {
   return rangeTests(cond).map(id => {
     const x = rangeLevel(id, tests, injured);
-    if (x.measured) return x;
+    if (x.measured && !skipped.includes(id)) return x; // a test skipped this time supersedes an earlier reading
     return { ...x, level: 'limited', cautious: true, skipped: skipped.includes(id) };
   });
 }

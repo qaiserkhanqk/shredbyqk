@@ -117,17 +117,45 @@ export const TIMES = Object.freeze([{ id: 'morning', label: 'Morning' }, { id: '
  */
 export function readResult({ id, value, unit, labLow, labHigh, at = Date.now(), phase, cycleDay, time } = {}) {
   const m = marker(id); if (!m) return { ok: false, error: 'Pick a test from the list.' };
-  if (unit != null && !unitFor(m, unit)) return {ok:false,error:'Confirm the unit printed on your report.'};
+  // A unit is required: an omitted unit is never read as the default one (13 Dec 2026 review, clinical.md validation).
+  if (unit == null || String(unit).trim() === '') return { ok: false, error: 'Pick the unit printed on your report.' };
+  if (!unitFor(m, unit)) return {ok:false,error:'Confirm the unit printed on your report.'};
   if (!Number.isFinite(at) || at <= 0 || !Number.isFinite(new Date(at).getTime())) return {ok:false,error:'Check the sample date.'};
   if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(value).trim())) return {ok:false,error:'Enter one complete number. Check the decimal point.'};
-  const u = unitFor(m, unit) || m.units[0], v = Number(value);
+  const u = unitFor(m, unit), v = Number(value);
   if (!(v >= 0) || !Number.isFinite(v)) return { ok: false, error: 'Type the number from your report.' };
   const si = toSI(m, u, v);
   if (si < m.plausible[0] || si > m.plausible[1]) return { ok: false, error: `${v} ${u} doesn't look right for ${m.name}. Check the number and the unit on your report.` };
   const lo = labLow !== '' && labLow != null && Number.isFinite(+labLow) ? toSI(m, u, +labLow) : null, hi = labHigh !== '' && labHigh != null && Number.isFinite(+labHigh) ? toSI(m, u, +labHigh) : null;
   if (lo != null && hi != null && lo >= hi) return { ok: false, error: 'The low end of your lab\'s range should be smaller than the high end.' };
   const extra = { ...(m.phase && PHASES.some(p => p.id === phase) ? { phase } : {}), ...(m.phase && +cycleDay >= 1 && +cycleDay <= 60 ? { cycleDay: Math.round(+cycleDay) } : {}), ...(m.timed && TIMES.some(t => t.id === time) ? { time } : {}) };
-  return { ok: true, entry: { id, si, unit: u, at, ...(lo != null ? { lo } : {}), ...(hi != null ? { hi } : {}), ...extra } };
+  // value: the number exactly as typed, in `unit`; si: the same result in the stored unit (m.units[0]). Shown from value.
+  return { ok: true, entry: { id, si, unit: u, value: v, at, ...(lo != null ? { lo } : {}), ...(hi != null ? { hi } : {}), ...extra } };
+}
+const fin = x => typeof x === 'number' && Number.isFinite(x);
+/**
+ * A saved result the app can use: a known test, a unit that test uses, a plausible stored number, a real date and a
+ * sensible range. Anything else is held back from the plan, supplements and summaries until it is edited (13 Dec 2026
+ * review, clinical.md: a malformed stored record must not produce actions). A record without a unit is read in the
+ * stored unit, because `si` is always kept in it.
+ */
+export function validEntry(e) {
+  const m = e && marker(e.id); if (!m) return false;
+  if (e.unit != null && !m.units.includes(e.unit)) return false;
+  if (!fin(e.si) || e.si < m.plausible[0] || e.si > m.plausible[1]) return false;
+  if (!fin(e.at) || e.at <= 0) return false;
+  if (e.lo != null && !fin(e.lo)) return false;
+  if (e.hi != null && !fin(e.hi)) return false;
+  if (e.lo != null && e.hi != null && e.lo >= e.hi) return false;
+  return true;
+}
+export const validLog = (log = []) => (Array.isArray(log) ? log : []).filter(validEntry);
+/** The result as it should appear: the number and unit from the report, never the stored number with another unit. */
+export function shown(e) {
+  const m = marker(e?.id), unit = e?.unit && m && (m.units.includes(e.unit)) ? e.unit : m?.units[0] || '';
+  if (!m) return { value: e?.si ?? null, unit };
+  const fromReport = fin(e.value) && unit === e.unit && Math.abs(toSI(m, unit, e.value) - e.si) <= Math.max(1e-9, Math.abs(e.si) * 1e-6);
+  return { value: fromReport ? e.value : show(m, unit, e.si), unit };
 }
 /** The range a result is compared with: the lab's own if entered, else the typical adult range for their sex. */
 export function rangeFor(entry, sex) {
@@ -144,7 +172,11 @@ export const whereIn = (v, r) => (r.lo == null && r.hi == null ? null : r.lo != 
  * Never a diagnosis: where it sits against the range, and who to talk to.
  */
 export function assess(entry, sex) {
+  if (!validEntry(entry)) return { level: 'none', where: null, rangeSource: 'none', invalid: true, text: 'This saved result can\'t be read: check its number and unit against your report and edit it.' };
   const m = marker(entry.id), r = rangeFor(entry, sex), v = entry.si;
+  return { ...assess_(m, r, v), rangeSource: r.source };
+}
+function assess_(m, r, v) {
   const where = whereIn(v, r) || 'within';
   const rangeName = r.source === 'lab' ? 'your lab\'s range' : 'the typical adult range';
   if (m.urgent && ((m.urgent.below != null && v < m.urgent.below) || (m.urgent.above != null && v > m.urgent.above)))
@@ -174,17 +206,22 @@ export const dayKey = at => { const d = new Date(at); return `${d.getFullYear()}
 /** The same result, allowing for rounding when a report prints a converted number (0.5%, at least 0.01). */
 const sameValue = (a, b) => Math.abs(a - b) <= Math.max(0.01, Math.abs(b) * 0.005);
 
+const sameBound = (a, b) => (a == null && b == null) || (a != null && b != null && sameValue(a, b));
+const sameResult = (a, b) => sameValue(a.si, b.si) && (a.unit || null) === (b.unit || null) && sameBound(a.lo, b.lo) && sameBound(a.hi, b.hi)
+  && (a.phase || null) === (b.phase || null) && (a.time || null) === (b.time || null) && (a.q || null) === (b.q || null);
 /**
  * Add results to the log without doubling a report that was already saved.
  * Same test on the same sample day with the same value → skipped (already saved). Same test and day with a
- * different value → the new one replaces it (a corrected report or a fixed typo). Otherwise added.
+ * different value, unit or lab range → the new one replaces it whole (a corrected report or a fixed typo). Otherwise added.
  * @returns {{ log, added: number, same: number, updated: number }}
  */
 export function mergeResults(log = [], incoming = []) {
   const out = log.slice(); let added = 0, same = 0, updated = 0;
   for (const e of incoming) {
     const i = out.findIndex(x => x.id === e.id && dayKey(x.at) === dayKey(e.at));
-    if (i < 0) { out.push(e); added++; } else if (sameValue(out[i].si, e.si)) same++; else { out[i] = { ...out[i], ...e }; updated++; }
+    // Same only when nothing about the result changed: value, unit, the lab's range and the saved context. A changed range
+    // (a corrected report) replaces the old record whole, so no old bound is kept (13 Dec 2026 review, clinical.md correction).
+    if (i < 0) { out.push(e); added++; } else if (sameResult(out[i], e)) same++; else { out[i] = { ...e }; updated++; }
   }
   return { log: out, added, same, updated };
 }

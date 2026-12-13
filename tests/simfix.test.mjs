@@ -78,8 +78,12 @@ const at = (k, h = 8) => Date.parse(`${k}T${String(h).padStart(2, '0')}:00:00`);
   }
   const cyc = SUPP.fromBloods([row], SUPP.contextOf({ profile: { age: 30 } }, { cycleStatus: 'pmos' }))[0];
   ok('B3: cycle status PMOS → food first', !cyc.supplement && /PMOS/.test(cyc.line), cyc);
-  const none = SUPP.fromBloods([row], SUPP.contextOf({ profile: { age: 40, health: { betaBlockers: false } } }))[0];
-  ok('B3: nothing declared → a dose is offered', !!none.supplement, none);
+  // 13 Dec 2026 review (clinical.md medication): nothing ticked is not "none". Unconfirmed → food only; a dose needs the
+  // explicit "no conditions, no regular medicines" answer.
+  const unc = SUPP.fromBloods([row], SUPP.contextOf({ profile: { age: 40, health: { betaBlockers: false } } }))[0];
+  ok('B3: nothing declared but not confirmed → food only, no dose', !unc.supplement && unc.needsConfirm, unc);
+  const none = SUPP.fromBloods([row], SUPP.contextOf({ profile: { age: 40, health: { betaBlockers: false } }, food: { supp: { flags: [], confirmedNone: true } } }))[0];
+  ok('B3: confirmed nothing to declare → a dose is offered', !!none.supplement, none);
   ok('B3: the declared line passes the app\'s own guard', !CS.diagnosisClaim(SUPP.fromBloods([row], SUPP.contextOf({ profile: { age: 40, health: { bpMeds: true } } }))[0].line));
 }
 
@@ -90,9 +94,9 @@ const at = (k, h = 8) => Date.parse(`${k}T${String(h).padStart(2, '0')}:00:00`);
   ok('B4: summed across the stack', tot?.amount === 1400 && tot.over, tot);
   ok('B4: clash shown for two products over the limit', SUPP.clashes([{ name: 'Folic acid', dose: '1000 mcg' }, { name: 'Multivitamin', contains: 'folic acid 400 mcg' }]).some(x => x.id === 'folate'));
   const row = { id: 'folate', name: 'Folate', value: 5, unit: 'nmol/L', band: 'out', side: 'low', date: '2026-12-01' };
-  const full = SUPP.fromBloods([row], { age: 30, flags: [], mine: [{ name: 'Folic acid', dose: '1000 mcg' }] })[0];
+  const full = SUPP.fromBloods([row], { age: 30, flags: [], confirmedNone: true, mine: [{ name: 'Folic acid', dose: '1000 mcg' }] })[0];
   ok('B4: 1,000 µg already → no extra dose, a clash', !full.supplement && /upper limit/.test(full.clash), full);
-  const part = SUPP.fromBloods([row], { age: 30, flags: [], mine: [{ name: 'Folic acid', dose: '800 mcg' }] })[0];
+  const part = SUPP.fromBloods([row], { age: 30, flags: [], confirmedNone: true, mine: [{ name: 'Folic acid', dose: '800 mcg' }] })[0];
   ok('B4: 800 µg already → at most 200 µg more', part.supplement?.top === 200 && /up to 200 µg a day/.test(part.supplement.dose) && /at most 200 µg more/.test(part.clash), part);
   ok('B4: the check flags one product over the limit', SUPP.check({ name: 'Folic acid', dose: '5 mg' }, { age: 30, flags: [] }).kind === 'above');
 }
@@ -100,9 +104,10 @@ const at = (k, h = 8) => Date.parse(`${k}T${String(h).padStart(2, '0')}:00:00`);
 /* ---- B8: the dose line and the clash use one number (P038: 2,000 IU taken, low vitamin D) ---- */
 {
   const row = { id: 'vitd', name: 'Vitamin D', value: 38, unit: 'nmol/L', band: 'borderline', side: 'low', date: '2026-12-01' };
-  const c = SUPP.fromBloods([row], { age: 30, flags: [], mine: [{ name: 'Vitamin D3', dose: '2000 IU' }] })[0];
+  // 13 Dec 2026 review (clinical.md medication): doses need the explicit "none" answer (confirmedNone).
+  const c = SUPP.fromBloods([row], { age: 30, flags: [], confirmedNone: true, mine: [{ name: 'Vitamin D3', dose: '2000 IU' }] })[0];
   ok('B8: dose says 2,000 IU, as the clash does', /up to 2,000 IU a day with a meal/.test(c.supplement.dose) && /at most 2,000 IU more/.test(c.clash), c);
-  const free = SUPP.fromBloods([row], { age: 30, flags: [], mine: [] })[0];
+  const free = SUPP.fromBloods([row], { age: 30, flags: [], confirmedNone: true, mine: [] })[0];
   ok('B8: nothing taken → the table dose', free.supplement.dose === 'up to 4,000 IU a day with a meal' && !free.clash, free);
 }
 

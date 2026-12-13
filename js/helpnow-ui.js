@@ -19,8 +19,8 @@ export function renderHelp() {
       ${shown.map(c => `<div class="stack" data-helpcountry="${c.id}"><span class="eyebrow">${esc(c.label)}</span>
         <div class="help-calls">${c.lines.map(([what, n]) => `<a class="cta help-call" href="${H.tel(n)}" aria-label="Call ${esc(what)}, ${esc(n)}"><span>${esc(what)}</span><span class="num">${esc(n)}</span></a>`).join('')}</div>
         ${c.note ? `<p class="muted small" style="margin:0">${esc(c.note)}</p>` : ''}</div>`).join('')}
-      <div class="chip-wrap" role="group" aria-label="Choose your country">${H.COUNTRIES.map(c => `<button type="button" class="chip${shown.length === 1 && shown[0].id === c.id ? ' on' : ''}" data-helpset="${c.id}" aria-pressed="${shown.length === 1 && shown[0].id === c.id}">${esc(c.label)}</button>`).join('')}<a class="chip" href="https://findahelpline.com" target="_blank" rel="noopener">Another country (needs internet)</a></div>
-      <p class="muted small" style="margin:0">Numbers checked ${esc(H.CHECKED)}. They are saved in the app, so they work without internet.</p>
+      <div class="chip-wrap" role="group" aria-label="Choose your country">${[...H.COUNTRIES, H.LOCAL].map(c => `<button type="button" class="chip${shown.length === 1 && shown[0].id === c.id ? ' on' : ''}" data-helpset="${c.id}" aria-pressed="${shown.length === 1 && shown[0].id === c.id}">${esc(c.id === 'other' ? 'Somewhere else' : c.label)}</button>`).join('')}<a class="chip" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline (needs internet)</a></div>
+      <p class="muted small" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Numbers checked ${esc(H.CHECKED)}. They are saved in the app, so they work without internet.`}</p>
     </div>
     <div class="card stack" id="helpTrusted">
       <p style="margin:0"><b>Tell someone you trust.</b> This opens your messages with a draft you can change. Nothing is sent unless you send it.</p>
@@ -68,7 +68,7 @@ function open(id) {
   else if (id === 'ground') X.brain().then(m => m.openGrounding());
   else if (id === 'worry') X.brain().then(m => m.openWorryTime());
   else if (id === 'rest') X.go('calm');
-  else if (id === 'step') stepShown = H.SMALL_STEPS[Math.floor(Math.random() * H.SMALL_STEPS.length)];
+  else if (id === 'step') { const l = H.smallSteps(S); stepShown = l[Math.floor(Math.random() * l.length)]; } // filtered for fluid limits and seated only
   else if (id === 'person') return X.go('help');
   renderMindHelp();
 }

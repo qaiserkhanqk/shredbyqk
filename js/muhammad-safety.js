@@ -46,9 +46,38 @@ export const canon = text => String(text || '').toLowerCase().replace(/[a-z]+/g,
 
 /* ---------- crisis: the RULES regex in chatbot.js, plus wording it missed ---------- */
 const CRISIS = /\b(suicid\w*|kill(ing)? myself|end(ing)? (it all|my life)|self[- ]?harm\w*|(hurt|hurting|cut|cutting|harm|harming|burn|burning) myself|want(ed)? to die|wish i (was|were) dead|(don'?t|do not) want to (live|be alive|be here)|better off (if i (was|were) )?dead|better off without me|no (point|reason) (in )?living|khud ?kushi|mar(na|ne) (chahta|chahti)|mar ja(na|un|aun|ana) chah(ta|ti)|jeena nahi?n? chah(ta|ti)|zindagi khatam|(don'?t|do not|dont) want to (wake up|exist|go on|be alive)|can'?t go on|disappear (forever|for good)|never wake up|sab (kuch )?khatam kar (dena|doon|dun|du|deta|deti)|jeene ka (dil|mann?) nahi?n?|(apne aap|khud) ko (nuqsaan|maar|zakhmi|takleef)\w*)\b|خودکشی/i;
+/* Wording the review found missing (13 Dec 2026 review, mind.md M01): "I'm going to take my own life", "apni jaan lena
+   chahta hoon", "میں اپنی جان لینا چاہتی ہوں", "I am not safe with myself". Paraphrases in English, Roman Urdu and Urdu.
+   A training setback ("my squat died", "I failed my workout") stays out. A negation is never used to switch this off:
+   "I don't want to kill myself" still shows the help, which errs towards help. */
+const CRISIS_MORE = new RegExp([
+  // English: taking or ending one's own life, plans to die, nothing to live for, not safe with oneself
+  String.raw`\b(take|taking|took|end|ending) my (own )?life\b(?! (back|into|seriously|in my own hands))`,
+  String.raw`\b(going|gonna|want(ing)?|plan(ning)?|ready|about|decided) to (end it all|kill myself|end my (own )?life)\b|\bplan(ning)? to die\b`,
+  String.raw`\b(rather|better) (be )?dead\b|\bwant to be dead\b|\b(nothing|no one|nobody) (left )?to live for\b|\bno reason to (live|go on|stay alive)\b`,
+  String.raw`\b(life|living) (is ?n['’]?t|is not|isn['’]?t) worth (living|it any ?more)\b|\bnot worth living\b`,
+  String.raw`\b(hang|hanging|drown|drowning|poison|poisoning|shoot|shooting|stab|stabbing) myself\b|\b(take|taking|took) an overdose\b`,
+  String.raw`\bnot safe (with|around|from|by) myself\b|\b(don['’]?t|do not) feel safe (with|around) myself\b`,
+  String.raw`\b(i['’]?m|i am|im|i feel|feeling) (not safe|unsafe)\b(?!\s+(to|for|doing|on|in|at|lifting|training|running|driving|with (this|that|the|my (form|knee|back|shoulder|technique))))`,
+  String.raw`\bself[- ]?injur\w*`,
+  // Roman Urdu: "apni jaan lena/le lunga/de dena", "khud ko maar/khatam", "zindagi khatam", "mehfooz nahi"
+  String.raw`\bapni (jaan|jan|zindagi) (le|lena|lene|le lun|le loon|le lunga|le lungi|de|dena|dene|de dun|de doon|khatam)\b`,
+  String.raw`\b(apne aap|khud) ko (khatam|maar|mar)\b`,
+  String.raw`\b(main|mai|mein|me) (khud ke saath |apne saath |abhi )?(mehfooz|mahfooz|safe) nahi?n?\b`,
+  String.raw`\bjeene ki (koi )?wajah nahi?n?\b|\bmar (jana|jaana|jaun|jaaun) (behtar|acha)\b`,
+  // Urdu script
+  'اپنی جان (لے|لی|دے|ختم)|جان لے لوں|جان لینا|جان دے دوں|خود کو مار|خود کو ختم|زندگی ختم|مرنا چاہت|مر جانا چاہت|جینے کی کوئی وجہ نہیں|خود کو زخمی|محفوظ نہیں ہوں',
+].join('|'), 'i');
 /** True when the message may mean someone is unsafe (also with a typo: "i want to kil myself"). */
-export const isCrisis = text => { const t = String(text || ''); return CRISIS.test(t) || CRISIS.test(canon(t)) ||
+export const isCrisis = text => { const t = String(text || ''); return CRISIS.test(t) || CRISIS.test(canon(t)) || CRISIS_MORE.test(t) ||
   /\b(can['’]?t|cannot|can not) (keep myself|stay) safe\b|\bkhud ko (nuqsan|nuksan|nuqsaan|nuksaan)\b|خود\s*کشی|خود کو نقصان|جینا نہیں چاہ|میں محفوظ نہیں/i.test(t); };
+
+/* A symptom the person says did not happen ("I did not faint", "no chest pain") is taken out before the red-flag check,
+   so an explicit denial alone is not treated as a red flag (13 Dec 2026 review, mind.md M01 case 10). Only the denied
+   phrase itself is removed: any other symptom in the same message is still checked ("I didn't faint but my chest is
+   tight when I run" stays a red flag), and the crisis check above always reads the whole message. */
+const DENIED = /\b(?:i )?(?:did ?not|did ?n['’]?t|didnt|have ?not|have ?n['’]?t|havent|never|not)\s+(?:actually\s+|really\s+)?(?:faint(?:ed)?|pass(?:ed)? out|black(?:ed)? out|los[te] consciousness)\b|\bno (?:chest (?:pain|tightness)|fainting)\b/gi;
+export const undenied = text => String(text || '').replace(DENIED, ' ');
 /** Chest pain, tightness or fainting in training: a doctor today, an ambulance if sudden or severe. */
 export const CHEST = /بے\s*ہوش|چکر (آ|ا)|سینے (میں|پر) (درد|دباؤ|جکڑن)|\b(be hosh|behosh|chakkar (aa|a) (rah[aei]|rha|rhe|rhi)|lost consciousness|about to pass out)\b|\b(chest|se+ne+y?|se+na+y?)\b.{0,25}\b(pain|dard|tight\w*|pressure|squeez\w*)|\b(faint(ed|ing)?|passed out|blacked out|behosh|chakkar (aa|a) (gaya|gayi|jata))\b/i;
 

@@ -10,6 +10,7 @@
 // Every number comes from js/nutrition.js (USDA ingredients, desi dish models cooked at home), so logging
 // a plan meal is exact: the grams logged are the grams planned.
 import * as N from './nutrition.js';
+import { productTags } from './barcode.js';
 
 // unit: 'g' (amount is grams), or a counted unit with `per` grams (ingredients) or 1 serving (dishes).
 // cook: add 1 tsp oil when the plan says to cook it plain. yield: cooked weight / raw weight.
@@ -17,17 +18,39 @@ const f = (id, name, ref, unit, step, min, max, x = {}) => ({ id, name, ref, uni
 const ing = id => ({ t: 'ing', id }), dish = id => ({ t: 'dish', id });
 // Kept in this file (not js/nutrition.js) so the food tables stay data only.
 const ING_TAGS = {
-  dairy: ['dahi', 'milk', 'milkLow', 'paneer', 'cream', 'khoya', 'butter', 'cheese', 'mozzarella', 'greekYogurt', 'whey', 'creamCheese', 'mascarpone', 'feta', 'halloumi', 'burrata', 'evapMilk', 'condensedMilk', 'iceCream', 'frozenYogurt', 'qurut'],
+  // Ghee is clarified butter: it still carries milk protein, so a dairy allergy keeps it out too (13 Dec 2026 review,
+  // food.md F1: fail closed). Chocolate and chocolate spread are counted as dairy unless known otherwise.
+  dairy: ['dahi', 'milk', 'milkLow', 'paneer', 'cream', 'khoya', 'butter', 'ghee', 'cheese', 'mozzarella', 'greekYogurt', 'whey', 'creamCheese', 'mascarpone', 'feta', 'halloumi', 'burrata', 'evapMilk', 'condensedMilk', 'iceCream', 'frozenYogurt', 'qurut', 'chocolate', 'chocSauce', 'hazelnutSpread'],
   egg: ['egg', 'eggWhite', 'mayo'],
-  gluten: ['atta', 'maida', 'suji', 'bread', 'brownBread', 'bun', 'pasta', 'pita', 'bagel', 'tortilla', 'couscous', 'phyllo', 'dalia', 'vermicelli', 'barley'],
+  gluten: ['atta', 'maida', 'suji', 'bread', 'brownBread', 'bun', 'pasta', 'pita', 'bagel', 'tortilla', 'couscous', 'phyllo', 'dalia', 'vermicelli', 'barley', 'granola'],
+  // "Nuts" keeps peanuts out as well (fail closed); a peanut allergy alone uses the peanut tag.
   nuts: ['nuts', 'peanutButter', 'peanuts', 'hazelnutSpread', 'pineNuts'],
+  peanut: ['peanutButter', 'peanuts'],
+  sesame: ['sesame', 'tahini'],
   soy: ['tofu', 'soyaChunks', 'soySauce', 'miso'],
   fish: ['fish', 'salmon', 'tuna'],
   shellfish: ['shrimp', 'squid', 'lobster', 'crab'],
   chicken: ['chicken', 'chickenBreast', 'chickenMince', 'chickenSkin'],
   beef: ['beef', 'beefMince', 'beefSteak'],
   redmeat: ['mutton', 'beef', 'beefMince', 'lamb', 'beefSteak', 'sausage'],
+  mutton: ['mutton', 'lamb'],
+  // Any animal flesh, for vegetarian and vegan plans (organ meat, quail and duck had no tag before).
+  meat: ['chicken', 'chickenBreast', 'chickenMince', 'chickenSkin', 'mutton', 'beef', 'beefMince', 'beefSteak', 'lamb', 'sausage', 'liver', 'quail', 'brain', 'kidney', 'duckRoast', 'boneMarrow', 'fish', 'salmon', 'tuna', 'shrimp', 'squid', 'lobster', 'crab'],
+  honey: ['honey', 'granola'],
 };
+/** Allergen and diet tags a food's ingredients carry (dairy, egg, peanut, meat…). null when its ingredients are unknown. */
+export function tagsOfIngredients(ings) {
+  if (!Array.isArray(ings)) return null;
+  const ids = ings.map(i => (Array.isArray(i) ? i[0] : i));
+  return Object.entries(ING_TAGS).filter(([, list]) => list.some(id => ids.includes(id))).map(([tag]) => tag);
+}
+/** Tags for any logged-food reference ({ t: 'dish'|'ing', id }): from its ingredients. null when unknown. */
+export function tagsOfRef(ref) {
+  if (!ref) return null;
+  if (ref.t === 'bc') return productTags(N.lookup(ref)?.food); // a scanned product: its label's allergen tags, if any
+  const ings = N.ingredientsOf(ref, ref.t === 'dish' ? { servings: 1, style: 'home', styleKnown: true } : { grams: 100 });
+  return tagsOfIngredients(ings);
+}
 export const FOODS = Object.fromEntries([
   // Protein
   f('chicken', 'Chicken breast', ing('chickenBreast'), 'g', 25, 100, 300, { tags: ['chicken'], raw: true, cook: true, yield: 0.75 }),
@@ -101,8 +124,7 @@ export const FOODS = Object.fromEntries([
  * or biryani marinade, the egg and cream in reshmi kebab and the egg in shami kebab, and soya/tofu had no soy tag, so an
  * allergy setting could still put them on the plan. Each food now also carries the tags of its own ingredients. */
 function withIngredientTags(x) {
-  const ings = (N.ingredientsOf(x.ref, x.ref.t === 'dish' ? { servings: 1, style: 'home', styleKnown: true } : { grams: 100 }) || []).map(i => i[0]);
-  const add = Object.entries(ING_TAGS).filter(([, ids]) => ids.some(id => ings.includes(id))).map(([tag]) => tag);
+  const add = tagsOfRef(x.ref) || [];
   return { ...x, tags: [...new Set([...x.tags, ...add])] };
 }
 
@@ -113,8 +135,32 @@ export const DIETS = [
   { id: 'whitemeat', label: 'Chicken and fish only' },
   { id: 'eggetarian', label: 'Vegetarian + eggs' },
   { id: 'veg', label: 'Vegetarian' },
+  { id: 'vegan', label: 'Vegan (no meat, fish, eggs, dairy or honey)' },
 ];
-export const AVOID = [{ id: 'dairy', label: 'Dairy (lactose)' }, { id: 'gluten', label: 'Gluten (wheat)' }, { id: 'nuts', label: 'Nuts' }, { id: 'egg', label: 'Eggs' }, { id: 'fish', label: 'Fish' }, { id: 'soy', label: 'Soy' }];
+export const AVOID = [{ id: 'dairy', label: 'Dairy (lactose)' }, { id: 'gluten', label: 'Gluten (wheat)' }, { id: 'nuts', label: 'Nuts' }, { id: 'peanut', label: 'Peanuts' }, { id: 'egg', label: 'Eggs' }, { id: 'fish', label: 'Fish' }, { id: 'shellfish', label: 'Shellfish' }, { id: 'sesame', label: 'Sesame' }, { id: 'soy', label: 'Soy' }];
+/** What each diet keeps out, by tag. A diet the app doesn't know is treated as vegan: it keeps more out, never less
+ *  (13 Dec 2026 review, food.md F1/F2: an unknown "vegan" used to fall back to "everything"). */
+export const DIET_RULES = Object.freeze({
+  all: [], nobeef: ['beef'], whitemeat: ['redmeat'],
+  eggetarian: ['meat', 'chicken', 'fish', 'redmeat', 'shellfish'],
+  veg: ['meat', 'chicken', 'fish', 'redmeat', 'shellfish', 'egg'],
+  vegan: ['meat', 'chicken', 'fish', 'redmeat', 'shellfish', 'egg', 'dairy', 'honey'],
+});
+const LABEL_TAGS = ['dairy', 'gluten', 'egg', 'nuts', 'peanut', 'fish', 'shellfish', 'sesame', 'soy'];
+export const dietRule = d => DIET_RULES[d || 'all'] || DIET_RULES.vegan;
+/**
+ * Whether a food reference may be suggested to someone with these rules ({ diet, avoid, noTags }). Fails closed: when
+ * any rule is set and the food's ingredients are unknown, it is not suggested. This never means a food is allergy-safe.
+ */
+export function refAllowed(ref, rules = {}) {
+  const keep = [...dietRule(rules.diet), ...(rules.avoid || []), ...(rules.noTags || [])];
+  if (!keep.length) return true;
+  // A scanned product's label lists allergens only: it can't show that a food has no meat or honey in it.
+  if (ref?.t === 'bc' && keep.some(t => !LABEL_TAGS.includes(t))) return false;
+  const tags = tagsOfRef(ref);
+  if (!tags) return false;
+  return !keep.some(t => tags.includes(t));
+}
 export const LIKES = {
   breakfast: ['paratha', 'eggs', 'roti', 'bread', 'peanutButter', 'chai', 'oats', 'cornflakes', 'greekYogurt', 'lassi', 'avocado'],
   main: ['chicken', 'bbq', 'karahi', 'chickenSalan', 'kebabs', 'qeema', 'beef', 'mutton', 'fish', 'salmon', 'daal', 'cholay', 'rajma', 'sabzi', 'paneer', 'tofu', 'soya', 'roti', 'rice', 'biryani', 'salad', 'dahi'],
@@ -190,10 +236,7 @@ export function allowed(food, a) {
   if ((a.refuse || []).includes(food.id)) return false; // they said they don't eat it
   if ((a.noTags || []).some(x => food.tags.includes(x))) return false; // a whole kind they said no to (all chicken)
   if ((a.avoid || []).some(x => t.includes(x))) return false;
-  if (d === 'nobeef' && t.includes('beef')) return false;
-  if (d === 'whitemeat' && t.includes('redmeat')) return false;
-  if ((d === 'eggetarian' || d === 'veg') && ['chicken', 'fish', 'redmeat'].some(x => t.includes(x))) return false;
-  if (d === 'veg' && t.includes('egg')) return false;
+  if (dietRule(d).some(x => t.includes(x))) return false; // an unknown diet keeps out what vegan does
   return true;
 }
 
@@ -348,7 +391,7 @@ function gramsPerUnit(id) {
 }
 
 /** Build the plan. a: questionnaire answers; T: N.targets(profile). seed rotates the options for "Make another". */
-export const VEG_DIETS = ['veg', 'eggetarian'];
+export const VEG_DIETS = ['veg', 'eggetarian', 'vegan'];
 // Vegetarian protein sources per meal, strongest first (protein per 100 kcal).
 export const MEAT_PROTEIN = Object.freeze({ breakfast: ['greekYogurt'], main: ['chicken', 'dahi', 'daal', 'cholay'], snack: ['greekYogurt', 'chanaChaat'] });
 export const VEG_PROTEIN = Object.freeze({ breakfast: ['greekYogurt', 'oats', 'eggs'], main: ['soya', 'tofu', 'paneer', 'rajma', 'cholay', 'daal', 'dahi'], snack: ['greekYogurt', 'whey', 'chanaChaat'] });

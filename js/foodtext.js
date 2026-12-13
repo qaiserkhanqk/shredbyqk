@@ -323,7 +323,12 @@ export function parseMeal(text) {
   // Typed or pasted in Hindi script ("मैंने एक प्लेट निहारी खाई", QK's phone 2026-11-30): read as Roman Urdu, like the mic.
   if (/[\u0900-\u097F]/.test(text || '')) text = hindiToRoman(text);
   // Everyday talk with no food in it ("remind me to drink water", "the weather is really hot") is not a meal (js/everyday.js).
+  // "Mujhe doodh se allergy hai", "I'm vegan", "I can't eat wheat": a rule about what they eat, not a meal. Nothing is
+  // logged (13 Dec 2026 review, food.md F1/F3); the chat keeps the rule (js/dietvoice.js).
+  if (RULE_SAID.test(String(text || ''))) return { items: [], unknown: [], rule: true };
   if (chatter(text)) return { items: [], unknown: [String(text).trim()] };
+  // "I did not eat two rotis", "two rotis and no eggs", "ande nahi khaye": what was not eaten is not logged.
+  { const kept = dropNotEaten(text); if (kept !== text) { if (!kept.trim()) return { items: [], unknown: [], negated: true }; text = kept; } }
   // Oil or ghee said with a dish ("omelette, 1 teaspoon oil mein") sets that dish's cooking fat instead of adding
   // more on top: the omelette already includes ~2 tsp. Said on its own, it's logged as oil/ghee/butter by the spoon.
   const said = String(text || ''), fats = [...said.matchAll(FAT_SAID)];
@@ -345,6 +350,40 @@ export function parseMeal(text) {
     return once(r);
   }
   return once(parseMealOnce(said));
+}
+/* ---------- What was not eaten (13 Dec 2026 review, food.md F3) ---------- */
+const RULE_SAID = /allerg|alerg|elarj|elerj|intoleran|celiac|coeliac|\bvegan\b|plant[- ]based|الرج|ایلرج|ہضم نہیں|ویگن|\b(?:can ?t|cant|cannot|can not)\s+(?:eat|have|drink|digest)\b|nahi (?:kha|pi|pee) (?:sakta|sakti|sakte)|نہیں (?:کھا|پی) سک/i;
+// English: the clause is cut where "did not eat / didn't have / never ate / skipped" starts.
+const NEG_EAT = /\b(?:did ?n[o']?t|didnt|did not|have ?n[o']?t|havent|hasnt|has not|had not|hadnt|never|not|dont|do not|doesnt|does not|no longer|wont|will not)\s+(?:\w+\s+){0,2}?(?:eat|ate|eaten|eating|have|had|drink|drank|drunk|take|took|taken|log)\b|\bskipped\b|\bskip\b/i;
+// Urdu (the verb comes last): "roti aur daal nahi khayi" leaves the whole clause out.
+const NEG_EAT_UR = /\b(?:nahi|nahin|nai|na)\s+(?:khaya|khayi|khaye|khai|khaa|kha|khaye|piya|pi|pee|piye|liya|lia|li)\b|نہیں\s*(?:کھا|پی|لی)/i;
+const NEG_WORD_UR = /\b(?:nahi|nahin|nai)\b|نہیں/i;
+const SUGAR = '(?:cheeni|chini|shakar|sugar)';
+/** The text with every part that says what was NOT eaten taken out. Unchanged text comes back as the same string. */
+export function dropNotEaten(text) {
+  const raw = String(text || ''); if (!/\b(?:no|not|never|without|bina|minus|except|skip|skipped|nahi|nahin|nai|na|didnt|dont|havent|hasnt|hadnt|doesnt|wont|did|have|has)\b|n['’]t\b|نہیں/i.test(raw)) return raw;
+  const t = raw.replace(/['’]/g, ''), parts = t.split(/(,|;|\.|،|۔|\bbut\b|\blekin\b|\bmagar\b|\bhowever\b|لیکن|مگر)/i);
+  let changed = false;
+  const out = parts.map((c, i) => {
+    if (i % 2) return /[,;.،۔]/.test(c) ? c : ', '; // a separator ("but" becomes a comma)
+    let x = c;
+    if (NEG_EAT_UR.test(x)) { changed = true; return ''; }
+    const m = x.match(NEG_EAT); if (m) { x = x.slice(0, m.index); changed = true; }
+    // "X ke bina" (without X): the X goes.
+    x = x.replace(new RegExp(`\\S+\\s+(?:ke|ki|k)\\s+bina\\b(?!\\s+${SUGAR})`, 'gi'), () => { changed = true; return ' '; });
+    const subs = x.split(/(\s+(?:and|aur|&|plus|te|اور)\s+|\s*\+\s*)/i);
+    return subs.map((sub, j) => {
+      if (j % 2) return sub;
+      if (new RegExp(`^\\s*(?:no|not|without|bina|zero|minus)\\s+(?!${SUGAR}\\b|bake\\b)`, 'i').test(sub)) { changed = true; return ''; }
+      if (NEG_WORD_UR.test(sub)) { changed = true; return ''; }
+      const cut = sub.match(new RegExp(`\\s(?:no|without|bina|minus|except)\\s+(?!${SUGAR}\\b|bake\\b)`, 'i'));
+      if (cut) { changed = true; return sub.slice(0, cut.index); }
+      return sub;
+    }).join('');
+  });
+  if (!changed) return raw;
+  // Tidy the joins left behind ("two roti and " → "two roti").
+  return out.join('').replace(/(?:\s+(?:and|aur|&|plus|te|اور)\s*|\s*\+\s*)+(?=\s*(?:[,;.،۔]|$))/gi, ' ').replace(/^\s*(?:and|aur|&|plus|te)\s+/i, '').replace(/\s*[,;]\s*(?=[,;]|$)/g, '').replace(/\s{2,}/g, ' ').trim();
 }
 /** The same food named twice in one breath with no number ("french toast khaya… tea french toast", QK's phone): the
  *  recogniser repeated it, so it's counted once. "do roti … ek roti aur" (a number each time) stays as said. */

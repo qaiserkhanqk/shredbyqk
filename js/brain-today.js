@@ -194,7 +194,9 @@ export function planAdjust(d) {
  * the reason, no cycle or pregnancy flag, and a generic note. Safety still applies on the phone. */
 // 'mind' added 12 Dec (coach privacy check): low mood and very high stress are private unless the client shares them
 // (js/dash.js careSummary, profile.shareMoodLow); the coach sees only that the session was lighter.
-const COACH_PRIVATE_AREAS = new Set(['cycle', 'mind']);
+// 'bloods', 'dna', 'skin' and 'hair' added 13 Dec 2026 (review, coach.md/clinical.md disclosure): privacy.html already says a
+// coach never sees these; the urgent-glucose fixture still sent safety.urgent-bloods. The coach sees the rest, not the reason.
+const COACH_PRIVATE_AREAS = new Set(['cycle', 'mind', 'bloods', 'dna', 'skin', 'hair']);
 const isPrivateRule = (id, d) => { const r = RULE[id]; return !!r && (COACH_PRIVATE_AREAS.has(r.area) || (r.why || []).some(k => d.signals?.[k]?.private)); };
 export function forSync(S, d) {
   if (!d) return null;

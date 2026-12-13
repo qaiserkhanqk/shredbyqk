@@ -167,9 +167,20 @@ export const SEATED = { jacks: 'seatedJacks', stepJacks: 'seatedJacks', highKnee
   dbRow: 'seatedFly', dbRdl: 'seatedFly', dbRenegade: 'seatedFly', superman: 'seatedFly', bearCrawl: 'seatedFly',
   plank: 'seatedLean', plankTaps: 'seatedLean', plankJacks: 'seatedLean', flutterKicks: 'seatedLean', crunches: 'seatedLean', russianTwist: 'seatedTwist', inchworm: 'seatedTwist', hipCircles: 'seatedTwist' };
 export const SEATED_OK = new Set(['armCircles', 'breathe']);
+// Seated and sore (13 Dec 2026 review, T04: the chair version used to ignore shoulder and knee pain). Arm moves leave
+// the sore arm alone; knee and hip moves leave the sore leg alone; with both, the slot becomes slow breathing.
+const SEATED_ARMS = { seatedPress: 'seatedHeels', seatedFly: 'seatedHeels', seatedPunches: 'seatedMarch', seatedJacks: 'seatedMarch', armCircles: 'seatedTwist' };
+const SEATED_LEGS = { seatedLegExt: 'seatedHeels', seatedMarch: 'seatedPunches', seatedJacks: 'seatedPunches' };
+function seatedPain(m, pain) {
+  const arm = pain.some(a => ['wrist', 'elbow', 'shoulder'].includes(a)), leg = pain.some(a => ['knee', 'hip'].includes(a));
+  if (arm && SEATED_ARMS[m]) m = SEATED_ARMS[m];
+  if (leg && SEATED_LEGS[m]) m = SEATED_LEGS[m];
+  if (arm && SEATED_ARMS[m]) m = 'breathe'; // a leg swap landed on an arm move: nothing left that spares both
+  return m;
+}
 /** The move to do, given quiet mode, sore areas and seated-only. */
 export function moveFor(id, { quiet = false, pain = [], seated = false } = {}) {
-  if (seated) return MOVES[id]?.seated || SEATED_OK.has(id) ? id : SEATED[id] || 'seatedMarch';
+  if (seated) return seatedPain(MOVES[id]?.seated || SEATED_OK.has(id) ? id : SEATED[id] || 'seatedMarch', pain);
   let m = quiet && MOVES[id]?.jump && MOVES[id].quiet ? MOVES[id].quiet : id;
   if (pain.some(a => ['wrist', 'elbow', 'shoulder'].includes(a)) && HANDS[m]) m = HANDS[m];
   if (pain.some(a => ['knee', 'hip'].includes(a)) && (LEGS[m] || MOVES[m]?.jump)) m = LEGS[m] || MOVES[m]?.quiet || m;

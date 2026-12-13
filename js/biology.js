@@ -51,10 +51,14 @@ function hair(S) {
 }
 function bloods(S) {
   const log = S.longevity?.bloods || [], latest = latestAll(log, S.profile?.sex), look = latest.filter(r => ['urgent', 'review', 'outside'].includes(r.level)).length;
+  // "All within range" only when every result sits inside its own lab's printed range. A result with no lab range
+  // (oestradiol in women, anything typed without one) or one that can't be read never counts as within (13 Dec 2026
+  // review, clinical.md missing range).
+  const noLab = latest.filter(r => !['urgent', 'review', 'outside'].includes(r.level) && (r.level !== 'within' || r.rangeSource !== 'lab')).length;
   const at = latest.length ? Math.max(...latest.map(r => r.entry.at)) : null;
   return { id: 'bloods', title: 'Blood results', go: 'bloods', at,
     value: latest.length ? `${latest.length}` : null, unit: latest.length ? (latest.length === 1 ? 'test' : 'tests') : '',
-    sub: latest.length ? (look ? `${look} to look at` : 'All within range') : null, look, dir: null };
+    sub: latest.length ? (look ? `${look} to look at` : noLab ? `${noLab} need${noLab === 1 ? 's' : ''} the lab's range` : 'All within your lab\'s ranges') : null, look, dir: null };
 }
 function body(S) {
   const scans = lastOf((S.scans || []).filter(x => +x.bf > 0)), a = scans[scans.length - 1], b = scans[scans.length - 2];

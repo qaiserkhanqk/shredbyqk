@@ -91,6 +91,10 @@ export function reconstruct(side, front, { heightM = 1.75, sideW = 1, sideH = 1,
  * camera on each side, both legs are measured by the camera that can actually see them.
  */
 const LEFT = i => i >= 11 && i % 2 === 1, RIGHT = i => i >= 12 && i % 2 === 0;
+/** A camera's view of a point counts only at this visibility or more (below it the tracker is guessing). */
+export const MIN_VIS_3D = 0.2;
+/** A measurement is reported only when it can be worked out in at least this share of the frames. */
+export const MIN_COVERAGE = 0.5;
 export function reconstructMulti(views, { heightM = 1.75, hz = 60 } = {}) {
   const sides = views.filter(v => /^side/.test(v.pos)), fronts = views.filter(v => v.pos === 'front' || v.pos === 'back');
   if (!sides.length || !fronts.length) throw new Error('Needs at least one side-on camera and one front or back camera.');
@@ -116,11 +120,16 @@ export function reconstructMulti(views, { heightM = 1.75, hz = 60 } = {}) {
       let x = 0, wx = 0, z = 0, wz = 0, y = 0, wy = 0, vis = 1;
       for (const { v, lm } of now) {
         const p = lm[i], vi = p.v ?? 1, h = v.sign * (p.x - v.h0) * v.aspect * v.s, yy = (v.y0 - p.y) * v.s;
+        vis = Math.min(vis, vi);
+        if (!(vi >= MIN_VIS_3D) || !Number.isFinite(h) || !Number.isFinite(yy)) continue; // this camera didn't see it
         const w = vi * (v.near && (LEFT(i) || RIGHT(i)) && !v.near(i) ? 0.35 : 1);
         if (/^side/.test(v.pos)) { z += h * w; wz += w; } else { x += h * w; wx += w; }
-        y += yy * w; wy += w; vis = Math.min(vis, vi);
+        y += yy * w; wy += w;
       }
-      return { x: wx ? x / wx : 0, y: wy ? y / wy : 0, z: wz ? z / wz : 0, v: vis };
+      // 13 Dec 2026 review (movement.md): a coordinate no camera saw used to become 0, and a knee hidden from the front
+      // camera in every frame was reported as a 56° left/right difference and 37° knees-in. Unseen stays unknown (NaN):
+      // every angle that needs this point is then "not measured".
+      return { x: wx ? x / wx : NaN, y: wy ? y / wy : NaN, z: wz ? z / wz : NaN, v: wx && wz ? vis : 0 };
     });
     out.push({ t: t - t0, P });
   }
@@ -220,19 +229,25 @@ export function report(rec, { preset = 'squat', bowlArm = 'R', series = null, ke
   let ki = null, label = null;
   if (pr.key === 'deepest') { ki = M.reduce((b, m, i) => (m.hipHeight < M[b].hipHeight ? i : b), 0); label = 'Deepest point'; }
   if (pr.key === 'release') { const w = bowlArm === 'L' ? L.lWr : L.rWr; ki = F.reduce((b, f, i) => (f.P[w].y > F[b].P[w].y ? i : b), 0); label = 'Ball release (bowling hand highest)'; }
+  // A measurement that can't be worked out in most frames (a joint one camera never saw) is "not measured": no min,
+  // max or key-moment value, no left/right comparison and no flag from it (13 Dec 2026 review, movement.md).
+  const fin = k => M.map(m => m[k]).filter(Number.isFinite);
+  const measured = k => fin(k).length >= Math.max(2, MIN_COVERAGE * M.length);
   const rows = pr.keys.map(k => {
-    const v = M.map(m => m[k]).filter(Number.isFinite);
-    return { key: k, name: METRICS[k], min: Math.min(...v), max: Math.max(...v), range: Math.max(...v) - Math.min(...v), at: ki == null ? null : M[ki][k] };
+    if (!measured(k)) return { key: k, name: METRICS[k], min: null, max: null, range: null, at: null, measured: false };
+    const v = fin(k), a = ki == null ? null : M[ki][k];
+    return { key: k, name: METRICS[k], min: Math.min(...v), max: Math.max(...v), range: Math.max(...v) - Math.min(...v), at: Number.isFinite(a) ? a : null, measured: true };
   });
+  const notMeasured = rows.filter(r => !r.measured).map(r => r.name);
   const asym = [['kneeL', 'kneeR', 'Knee bend'], ['hipL', 'hipR', 'Hip bend'], ['valgusL', 'valgusR', 'Knee alignment']]
-    .filter(([a]) => pr.keys.includes(a)).map(([a, b, name]) => {
-      const fin = k => M.map(m => m[k]).filter(Number.isFinite), A = Math.max(...fin(a)), B = Math.max(...fin(b));
+    .filter(([a, b]) => pr.keys.includes(a) && measured(a) && measured(b)).map(([a, b, name]) => {
+      const A = Math.max(...fin(a)), B = Math.max(...fin(b));
       return { name, left: A, right: B, diff: Math.abs(A - B), pct: Math.round(Math.abs(A - B) / Math.max(1, Math.max(A, B)) * 100) };
     });
   const flags = [];
   for (const s of asym) if (s.diff >= 10 && s.pct >= 10) flags.push(`${s.name}: ${Math.round(s.diff)}° difference between left and right. Worth checking strength and mobility on the ${s.left < s.right ? 'left' : 'right'}.`);
   if (pr.key === 'deepest') {
-    const at60 = side => { const i = indexAtKneeBend(M.map(m => m['knee' + side]), ki); return i < 0 ? NaN : M[i]['valgus' + side]; };
+    const at60 = side => { if (!measured('knee' + side) || !measured('valgus' + side)) return NaN; const i = indexAtKneeBend(M.map(m => m['knee' + side]), ki); return i < 0 ? NaN : M[i]['valgus' + side]; };
     const v = Math.max(...['L', 'R'].map(at60).filter(Number.isFinite));
     if (v >= 10) flags.push(`Knees moving in about ${Math.round(v)}° on the way down (measured at about ${KNEE_REF_DEG}° of knee bend). In lab studies, more knee-inward angle went with higher knee load (Sigward 2015). Re-test and coach knees over toes.${keys ? ' From one camera this is a rough estimate: re-check with a front-on video.' : ''}`);
   }
@@ -245,16 +260,16 @@ export function report(rec, { preset = 'squat', bowlArm = 'R', series = null, ke
     const sepRange = Math.max(...M.map(m => m.shoulderRot)) - Math.min(...M.map(m => m.shoulderRot));
     if (rot) flags.push(`Shoulder line turned through about ${Math.round(sepRange)}° during the delivery. Large counter-rotation is what defines a mixed action, which bowling coaches review closely (Elliott 2000). Two-camera rotation estimates are rough, so treat this as a reason for a coach review.`);
   }
-  return { preset: pr.name, key: ki == null ? null : { i: ki, t: F[ki].t, label }, rows, asym, flags, series: M };
+  return { preset: pr.name, key: ki == null ? null : { i: ki, t: F[ki].t, label }, rows, asym, flags, notMeasured, series: M };
 }
 
 /** CSV of every frame's 3D points and measurements (for physios, spreadsheets or other software). */
 export function toCSV(rec, rep) {
   const names = Object.keys(L), head = ['t', ...names.flatMap(n => [`${n}_x`, `${n}_y`, `${n}_z`]), ...Object.keys(METRICS)];
   const lines = [head.join(',')];
-  rec.frames.forEach((f, i) => lines.push([f.t.toFixed(3), ...names.flatMap(n => { const p = f.P[L[n]]; return [p.x, p.y, p.z].map(v => v.toFixed(4)); }), ...Object.keys(METRICS).map(k => (rep.series[i][k] ?? 0).toFixed(1))].join(',')));
+  rec.frames.forEach((f, i) => lines.push([f.t.toFixed(3), ...names.flatMap(n => { const p = f.P[L[n]]; return [p.x, p.y, p.z].map(v => Number.isFinite(v) ? v.toFixed(4) : ''); }), ...Object.keys(METRICS).map(k => Number.isFinite(rep.series[i][k]) ? rep.series[i][k].toFixed(1) : '')].join(',')));
   return lines.join('\n');
 }
 
 /** Small summary kept in the athlete's history (no video, no frames). */
-export const summary = (rep, meta) => ({ at: Date.now(), ...meta, preset: rep.preset, key: rep.key?.label || null, rows: rep.rows.map(r => ({ k: r.key, min: Math.round(r.min), max: Math.round(r.max), at: r.at == null ? null : Math.round(r.at) })), flags: rep.flags });
+export const summary = (rep, meta) => ({ at: Date.now(), ...meta, preset: rep.preset, key: rep.key?.label || null, rows: rep.rows.map(r => ({ k: r.key, min: Number.isFinite(r.min) ? Math.round(r.min) : null, max: Number.isFinite(r.max) ? Math.round(r.max) : null, at: Number.isFinite(r.at) ? Math.round(r.at) : null, ...(r.measured === false ? { measured: false } : {}) })), flags: rep.flags, ...(rep.notMeasured?.length ? { notMeasured: rep.notMeasured } : {}) });

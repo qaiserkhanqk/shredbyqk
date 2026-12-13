@@ -296,6 +296,16 @@ async function show(views, { claps = null, note = '', lags = null, syncText = ''
   return present(rec, rep, meta, `${note}${views.length} cameras. ${how} · ${rec.info.duration.toFixed(1)} s analysed in 3D at ${rec.info.hz} frames a second. Engine: ${b3.ENGINE.camera2d}.`, null, inst);
 }
 
+/**
+ * The notes under the table. "Nothing stands out" only when every measurement was made (13 Dec 2026 review,
+ * movement.md): a joint a camera never saw is listed as not measured, never folded into an all-clear.
+ */
+export function flagsHTML(flags, notMeasured = []) {
+  const miss = notMeasured?.length ? `<p class="fa-note low" style="margin:0">Not measured: ${esc(notMeasured.join(', '))}. A camera couldn't see ${notMeasured.length > 1 ? 'these joints' : 'this joint'} clearly, so there is no number or left/right comparison for ${notMeasured.length > 1 ? 'them' : 'it'}. Film again with the whole body in view of both phones.</p>` : '';
+  if (flags.length) return flags.map(x => `<p class="fa-note low" style="margin:0">${esc(x)}</p>`).join('') + miss;
+  return miss || '<p class="fa-note great" style="margin:0">Nothing stands out. Left and right match within 10°.</p>';
+}
+
 /** Save, report and draw. conf: per-measurement confidence (Apple 3D pose only). inst: the instant engine's series
  * (for combining with the server result later, js/fuse3d.js). */
 async function present(rec, rep, meta, syncText, conf = null, inst = null) {
@@ -310,11 +320,13 @@ async function present(rec, rep, meta, syncText, conf = null, inst = null) {
   const f = v => (v == null || !Number.isFinite(v) ? '–' : `${Math.round(v)}°`);
   $('#labTable').dataset.engine = meta.engine;
   $('#labTable').innerHTML = `<div class="lab-row head"><span>Measurement</span><span>Min</span><span>Max</span><span>${esc(rep.key?.label || 'Range')}</span></div>` +
-    rep.rows.map(r => `<div class="lab-row"><span>${esc(r.name)}${conf?.[r.key] ? `<br><span class="muted small">${conf[r.key].estimate ? 'rough estimate, ' : ''}${esc(b3.CONFIDENCE_WORDS[conf[r.key].level])}</span>` : ''}</span><span>${f(r.min)}</span><span>${f(r.max)}</span><span><b>${rep.key ? f(r.at) : f(r.range)}</b></span></div>`).join('');
-  $('#labFlags').innerHTML = rep.flags.length ? rep.flags.map(x => `<p class="fa-note low" style="margin:0">${esc(x)}</p>`).join('') : '<p class="fa-note great" style="margin:0">Nothing stands out. Left and right match within 10°.</p>';
+    rep.rows.map(r => r.measured === false
+      ? `<div class="lab-row" data-measured="0"><span>${esc(r.name)}</span><span class="muted small">not measured</span><span></span><span></span></div>`
+      : `<div class="lab-row"><span>${esc(r.name)}${conf?.[r.key] ? `<br><span class="muted small">${conf[r.key].estimate ? 'rough estimate, ' : ''}${esc(b3.CONFIDENCE_WORDS[conf[r.key].level])}</span>` : ''}</span><span>${f(r.min)}</span><span>${f(r.max)}</span><span><b>${rep.key ? f(r.at) : f(r.range)}</b></span></div>`).join('');
+  $('#labFlags').innerHTML = flagsHTML(rep.flags, rep.notMeasured);
   $('#labTitle').textContent = `${meta.athlete} · ${rep.preset}`;
   $('#labScrub').max = rec.frames.length - 1; view.i = rep.key?.i ?? 0; $('#labScrub').value = view.i; draw(); drawHistory();
-  ctx.say?.(`3D analysis ready for ${meta.athlete}. ${rep.flags.length ? `${rep.flags.length} thing${rep.flags.length > 1 ? 's' : ''} to look at.` : 'Nothing stands out.'}`, { priority: 'high' });
+  ctx.say?.(`3D analysis ready for ${meta.athlete}. ${rep.flags.length ? `${rep.flags.length} thing${rep.flags.length > 1 ? 's' : ''} to look at.` : rep.notMeasured?.length ? 'Some joints were not measured, so check the notes.' : 'Nothing stands out.'}`, { priority: 'high' });
   const mine = cur;
   offerServer3D(ctx, { file: sideFile, preset: meta.preset, heightCm: meta.heightCm, athlete: meta.athlete, arm: $('#labArm').value,
     scaling: inst?.scaling, auto: !!inst, onResult: inst ? result => cur === mine && showFused(result) : null });
@@ -340,7 +352,7 @@ function showFused(result) {
   $('#labTable').dataset.engine = fused.engine;
   $('#labTable').innerHTML = `<div class="lab-row head"><span>Measurement</span><span>Min</span><span>Max</span><span>${esc(rep.key || 'Range')}</span></div>` +
     rep.rows.map(r => `<div class="lab-row fused" data-k="${esc(r.key)}" data-src="${esc(r.sources.join(','))}"${r.flag ? ' data-flag="1"' : ''}><span>${esc(r.name)}<br><span class="muted small">${esc(r.note)}</span>${tag(r)}</span><span>${f(r.min)}</span><span>${f(r.max)}</span><span><b>${rep.key ? f(r.at) : f(r.range)}</b></span></div>`).join('');
-  $('#labFlags').innerHTML = rep.flags.length ? rep.flags.map(x => `<p class="fa-note low" style="margin:0">${esc(x)}</p>`).join('') : '<p class="fa-note great" style="margin:0">Nothing stands out. Left and right match within 10°.</p>';
+  $('#labFlags').innerHTML = flagsHTML(rep.flags, cur.rep.notMeasured);
   const lagTxt = Number.isFinite(fused.sync.lag) ? ` Lined up in time by ${fused.sync.signal || 'the movement'} (${fused.sync.lag >= 0 ? '+' : ''}${fused.sync.lag.toFixed(2)} s).` : '';
   $('#labSync').textContent = `Engine: ${fused.engine}. The on-phone result was combined with the server's, angle by angle, giving more weight to whichever is more reliable for that angle.${lagTxt}${cur.inst.scaling?.source === 'lidar' ? ' The server sized the body from the phone\'s LiDAR measurements.' : ''} Estimates from one camera, not a medical test.`;
   // History: the instant entry becomes the combined one (same test, better estimate).

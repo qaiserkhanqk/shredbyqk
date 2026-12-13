@@ -20,16 +20,18 @@ export function nextStep(s) {
   const planned = !s.noTraining && (!s.plan?.days?.length || s.plan.days.includes(s.weekday) || !!s.neverTrained);
   const late = s.hour >= 21;
 
-  if (s.rehab?.morningDue) return {
-    kind: 'rehab-morning', eyebrow: 'Rehab · quick check', title: `How does your ${s.rehab.name.toLowerCase()} feel this morning?`,
-    sub: 'Ten seconds. It tells QK whether yesterday\'s load was right.', cta: 'Check in',
-  };
   // A safety hold (illness, urgent bloods) beats everything, including a half-finished workout: no "Continue" or
   // "Train anyway" today. Rehab mobility stays available (ChatGPT review 02B, 2026-12-12).
   if (s.hold) return {
     kind: 'hold', eyebrow: 'Recovery day', title: 'Rest today',
-    sub: s.inProgress ? `${s.hold} Today's workout is paused. A walk or gentle mobility is plenty.` : `${s.hold} A walk or gentle mobility is plenty.`,
+    sub: `${s.hold} ${s.inProgress ? 'Today\'s workout is paused. ' : ''}A walk or gentle mobility is plenty.${s.rehab?.morningDue ? ' Your rehab check is still in Rehab.' : ''}`,
     cta: 'Calm now', secondary: s.inProgress ? 'End workout' : null,
+  };
+  // The rehab morning check comes after a safety hold, never before it: a due check used to take the Home slot and let
+  // quick start offer "Start workout" on a held day (13 Dec 2026 review, client/findings.md first fix; 4,439 of 28,530).
+  if (s.rehab?.morningDue) return {
+    kind: 'rehab-morning', eyebrow: 'Rehab · quick check', title: `How does your ${s.rehab.name.toLowerCase()} feel this morning?`,
+    sub: 'Ten seconds. It tells QK whether yesterday\'s load was right.', cta: 'Check in',
   };
   // A workout started today and not finished: pick it up (Everfit's Continue / Cancel).
   if (s.inProgress) return {

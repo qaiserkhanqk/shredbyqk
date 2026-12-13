@@ -9,6 +9,7 @@
 // js/lifelog.js monthSummary. Pure; tests/daybrain-report.test.mjs. Screen: js/brain-today-ui.js.
 import { monthSummary, monthKey } from './lifelog.js';
 import { measured } from './readyone.js';
+import { nightSleepMin } from './health.js';
 import { targets } from './nutrition.js';
 import { mindSessions } from './brain-signals.js';
 import { isDue as bioScanDue } from './bioscan.js';
@@ -94,7 +95,7 @@ function nutrition(S, mk, ctx) {
 function recovery(S, mk) {
   const nights = Object.entries(S.health?.data?.nights || {}).filter(([k]) => k.startsWith(mk)).map(([, n]) => n);
   const typed = (S.readiness || []).filter(r => monthKey(r.at) === mk && +r.sleepH > 0).map(r => +r.sleepH);
-  const hrs = nights.length >= typed.length ? nights.map(n => n.asleepMin / 60) : typed;
+  const hrs = nights.length >= typed.length ? nights.map(n => nightSleepMin(n) / 60) : typed;
   const wake = nights.map(n => n.end).filter(Number.isFinite).map(t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); });
   const hrv = Object.entries(S.health?.data?.nightly?.hrv_sdnn || S.health?.data?.nightly?.hrv_rmssd || {}).filter(([k]) => k.startsWith(mk)).map(([, v]) => +v.value);
   const adjusted = Object.entries(S.dayBrain?.days || {}).filter(([k, d]) => k.startsWith(mk) && Object.keys(d.set || {}).length).length;

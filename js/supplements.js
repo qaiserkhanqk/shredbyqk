@@ -69,8 +69,11 @@ export function guide(c = {}) {
   const meds = f.has('meds') ? ' You take regular medication: check with your doctor or pharmacist first.' : '';
   // Master brief (13 Dec 2026): with a declared medicine, or no age on file, nothing here counts as a go-ahead; every
   // surface that reads the guide (Food, chat, the supplement checker) treats the items as "ask first".
-  const noAge = !(+c.age > 0), askFirst = f.has('meds') || noAge;
-  const ageNote = noAge ? ' Your age is not on file, so treat this as general information and ask a pharmacist before starting.' : '';
+  // Unanswered is not "none" (13 Dec 2026 review, clinical.md medication): without a confirmed "no conditions, no regular
+  // medicines" (c.confirmedNone), every item is "ask first" too.
+  const noAge = !(+c.age > 0), unconfirmed = !noAge && !f.has('meds') && c.confirmedNone !== true, askFirst = f.has('meds') || noAge || c.confirmedNone !== true;
+  const ageNote = noAge ? ' Your age is not on file, so treat this as general information and ask a pharmacist before starting.'
+    : unconfirmed ? ' You haven\'t yet told the app whether any health condition or regular medicine applies to you, so ask a pharmacist before starting.' : '';
   const add = (id, name, dose, when, why, evidence, caution = '') => items.push({ id, name, dose, when, why, evidence: EV[evidence], caution: (caution + meds + ageNote).trim(), ...(askFirst ? { askFirst: true } : {}) });
 
   // Creatine: anyone doing strength or power training.
@@ -239,7 +242,7 @@ export function foodCaffeine(entries = []) {
    Sources: vitamin A upper limit 3,000 µg RAE (10,000 IU) a day for adults (NIH ODS fact sheet; EFSA 2006); iron and
    calcium compete for absorption, so space them about 2 hours apart (NIH ODS iron fact sheet); tea and coffee
    polyphenols cut non-haem iron absorption (Hurrell 1999, Br J Nutr); biotin can make thyroid and other immunoassay
-   results wrong, so stop it 2–3 days before blood tests (FDA safety communication 2019); St John's wort and grapefruit
+   results wrong, so the person tells the lab they take it (FDA safety communication 2019; no fixed pause time in the app); St John's wort and grapefruit
    change how the liver handles many medicines (NIH NCCIH; FDA). Caffeine after mid-afternoon delays sleep (Drake 2013,
    J Clin Sleep Med: 400 mg 6 hours before bed). Never blocks, never prescribes. */
 const EXTRA = {
@@ -260,12 +263,15 @@ const has = (m, re) => re.test(`${m.name || ''} ${m.contains || ''}`);
 export function clashes(mine = [], ctx = {}) {
   const out = [], add = (id, level, text) => out.push({ id, level, text });
   // Vitamin A across products (label in IU or µg RAE).
-  const vitA = mine.filter(m => has(m, EXTRA.vita)).map(m => { const part = (m.contains || '').split(/[,;\n]/).find(p => EXTRA.vita.test(p)) || m.dose || '';
-    const iu = /iu/i.test(part), d = String(part).replace(/,/g, '').match(/(\d+(?:\.\d+)?)/); return d ? (iu ? +d[1] * 0.3 : +d[1]) : 0; });
-  const aTotal = Math.round(vitA.reduce((a, b) => a + b, 0));
-  if (vitA.length > 1 || aTotal > VITA_LIMIT.max) add('vita', aTotal > VITA_LIMIT.max ? 'warn' : 'info', aTotal > VITA_LIMIT.max
-    ? `Vitamin A adds up to about ${aTotal.toLocaleString('en')} µg a day, above the adult upper limit of ${VITA_LIMIT.max.toLocaleString('en')} µg (${VITA_LIMIT.maxIU.toLocaleString('en')} IU). Drop one of the products.`
-    : `Vitamin A is in ${vitA.length} of your products. Together they stay under the adult upper limit of ${VITA_LIMIT.max.toLocaleString('en')} µg (${VITA_LIMIT.maxIU.toLocaleString('en')} IU).`);
+  // A product with no readable amount is unknown, never zero: the app never says "under the limit" when it can't add
+  // them up (13 Dec 2026 review, clinical.md shared exclusions).
+  const aProd = mine.filter(m => has(m, EXTRA.vita)), vitA = aProd.map(m => { const part = (m.contains || '').split(/[,;\n]/).find(p => EXTRA.vita.test(p)) || m.dose || '';
+    const iu = /iu/i.test(part), d = String(part).replace(/,/g, '').match(/(\d+(?:\.\d+)?)/); return d ? (iu ? +d[1] * 0.3 : +d[1]) : null; });
+  const aTotal = Math.round(vitA.reduce((a, b) => a + (b || 0), 0)), aUnknown = aProd.filter((m, i) => vitA[i] == null).map(m => m.name || 'a product');
+  const lim = `${VITA_LIMIT.max.toLocaleString('en')} µg (${VITA_LIMIT.maxIU.toLocaleString('en')} IU)`;
+  if (aTotal > VITA_LIMIT.max) add('vita', 'warn', `Vitamin A adds up to ${aUnknown.length ? 'at least' : 'about'} ${aTotal.toLocaleString('en')} µg a day, above the adult upper limit of ${lim}. Drop one of the products.`);
+  else if (vitA.length > 1 && aUnknown.length) add('vita', 'info', `Vitamin A is in ${vitA.length} of your products, and the amount isn't known for ${aUnknown.join(', ')}. The app can't add them up, so it can't check them against the adult upper limit of ${lim}. Show the labels to your pharmacist.`);
+  else if (vitA.length > 1) add('vita', 'info', `Vitamin A is in ${vitA.length} of your products. From the amounts you entered, together they come to about ${aTotal.toLocaleString('en')} µg a day, under the adult upper limit of ${lim}.`);
   // Vitamin D in more than one product, over the limit.
   const d = totals(mine).find(x => x.key === 'vitd');
   if (d?.over && d.sources.length > 1) add('vitd', 'warn', `Vitamin D from ${d.sources.join(' + ')} adds up to ${d.amount.toLocaleString('en')} IU a day, above the adult upper limit of ${LIMITS.vitd.max.toLocaleString('en')} IU (NIH ODS, EFSA). Drop one of them.`);
@@ -279,7 +285,8 @@ export function clashes(mine = [], ctx = {}) {
   }
   if (iron.length && ((ctx.foodToday || []).some(n => /\b(tea|chai|coffee|espresso|latte|cappuccino|nescafe)\b/i.test(n)) || mine.some(m => /coffee|caffeine/i.test(m.name || ''))))
     add('ironTea', 'info', 'Tea and coffee cut how much iron you absorb. Keep them an hour away from your iron.');
-  if (mine.some(m => has(m, EXTRA.biotin)) && ctx.testSoon?.tsh) add('biotin', 'warn', 'Biotin (often in hair and skin supplements) can make thyroid test results wrong. Stop it 2–3 days before your blood test.');
+  // No fixed pause time: how long to stop depends on the dose and the lab's test, so the lab decides (13 Dec 2026 review).
+  if (mine.some(m => has(m, EXTRA.biotin)) && ctx.testSoon?.tsh) add('biotin', 'warn', 'Biotin (often in hair and skin supplements) can make thyroid and some other blood test results wrong. Tell the lab and your doctor that you take biotin before your blood test, and ask them whether to pause it.');
   if (mine.some(m => has(m, EXTRA.stjohn) || has(m, EXTRA.grapefruit))) add('interact', 'warn', 'St John\'s wort and grapefruit change how the body handles many medicines. Check with your pharmacist.');
   const stim = mine.filter(m => has(m, EXTRA.preworkout) || /caffeine/i.test(m.name || ''));
   if (stim.length > 1) add('stim', 'info', `${stim.map(m => m.name).join(' and ')} both have caffeine. Count them together and stay under 400 mg a day.`);
@@ -293,7 +300,7 @@ export function clashes(mine = [], ctx = {}) {
   if (meds.has('thyroidMeds')) {
     const bind = mine.filter(m => has(m, EXTRA.iron) || has(m, EXTRA.calcium) || has(m, MEDX.magnesium) || has(m, MEDX.multi) || has(m, MEDX.antacid));
     if (bind.length) add('medThyroid', 'warn', `${bind.map(m => m.name).join(', ')} can reduce how much of your thyroid medicine your body absorbs. Take them at least 4 hours apart from it, and check the timing with your pharmacist.`);
-    if (mine.some(m => has(m, EXTRA.biotin)) && !ctx.testSoon?.tsh) add('medBiotin', 'info', 'Biotin can make thyroid blood tests read wrong. Tell your doctor you take it, and stop it 2–3 days before a thyroid test.');
+    if (mine.some(m => has(m, EXTRA.biotin)) && !ctx.testSoon?.tsh) add('medBiotin', 'info', 'Biotin can make thyroid blood tests read wrong. Tell your doctor and the lab that you take biotin before a thyroid test.');
   }
   if (meds.has('bpMeds') && mine.some(m => has(m, MEDX.potassium))) add('medPotassium', 'warn', 'Potassium supplements with some blood-pressure medicines (for example ramipril, losartan or spironolactone) can push potassium too high. Check with your pharmacist before taking it.');
   if (meds.has('diabetesMeds')) {
@@ -331,7 +338,10 @@ const MEDX = {
    "Because of [X], check supplements with your pharmacist or doctor."
    Red zone, unchanged, never dosed: iron (overload risk: food first, "talk to your doctor about iron"), hormones
    (thyroid, testosterone and others), potassium, liver and kidney results, and any urgent result (doctor only).
-   After the retest: back in range → step down to maintenance or stop. Every suggestion has a retest date.
+   After the retest: back in range → no dose, a line to ask the pharmacist about stopping. Every suggestion has a retest date.
+   13 Dec 2026 review (clinical.md): a dose shows only when the person has CONFIRMED no condition and no regular medicine
+   (contextOf().confirmedNone), is 18 or over, and is not pregnant, breastfeeding or trying; unanswered is never "none".
+   A result with no lab range, or inside it, gets no card and no dose ("maintenance" doses are gone).
    Wording: supplements "support" or "help top up", never treat, cure or fix. No brands. */
 export const supplementsCommercialLink = null; // QK may add a partner shop later, always labelled "partner". Off.
 const W = 7 * 864e5;
@@ -391,11 +401,18 @@ export function declaredFlags(S = {}, cycleStatus = null) {
 }
 /** The context fromBloods() and the cards need, from the app state: one place, so every screen sees the same flags. */
 export function contextOf(S = {}, { cycleStatus = null } = {}) {
-  return { age: +S.profile?.age || null, flags: declaredFlags(S, cycleStatus), cycleStatus: cycleStatus || null, mine: S.food?.supp?.mine || [], coached: !!S.cloud?.coach };
+  const p = S.profile || {}, preg = S.beauty?.skin?.routine?.answers?.preg;
+  return { age: +p.age || null, flags: declaredFlags(S, cycleStatus), cycleStatus: cycleStatus || null, mine: S.food?.supp?.mine || [], coached: !!S.cloud?.coach,
+    // Explicit "none of these" for conditions and medicines; nothing ticked is NOT the same (13 Dec 2026 review).
+    confirmedNone: S.food?.supp?.confirmedNone === true || p.healthConfirmedNone === true,
+    // Pregnancy, breastfeeding or trying, from any screen that asked.
+    lifeStage: p.breastfeeding === true || p.pregnant === true || p.tryingToConceive === true || (preg && preg !== 'no') ? true : false,
+    minor: p.ageBand === 'under18' };
 }
 /** Why this person gets food-only advice, as words for "You told the app about [X]…", or null. */
 export function restrictedBy(c = {}) {
-  if (c.age && c.age < 18) return 'your age';
+  if ((c.age && c.age < 18) || c.minor) return 'your age';
+  if (c.lifeStage) return 'pregnancy, breastfeeding or trying for a baby';
   const f = new Set(cleanFlags(c.flags)), names = { meds: 'a regular medicine', pregnant: 'pregnancy or breastfeeding', kidney: 'a kidney condition', liver: 'a liver condition', thyroid: 'a thyroid condition', heart: 'a heart or blood-pressure condition', pmos: 'PMOS (previously called PCOS)' };
   const cyc = { pmos: 'PMOS (previously called PCOS)', thyroid: 'a thyroid condition', pregnant: 'pregnancy', postpartum: 'breastfeeding or a recent birth' };
   const why = [...Object.keys(names).filter(k => f.has(k)).map(k => names[k]), ...(cyc[c.cycleStatus] ? [cyc[c.cycleStatus]] : [])];
@@ -409,7 +426,7 @@ export function restrictedBy(c = {}) {
  *   name, dose, ul, lead: "If you'd rather top up faster:" }, line: string|null, doctor: boolean, retestAt, why, src, clash? }]
  */
 export function fromBloods(signals = [], c = {}) {
-  const out = [], restricted = restrictedBy(c), kid = c.age && c.age < 18, stack = totals(c.mine || []), noAge = !(+c.age > 0);
+  const out = [], restricted = restrictedBy(c), kid = (c.age && c.age < 18) || c.minor, stack = totals(c.mine || []), noAge = !(+c.age > 0);
   for (const s of signals) {
     const id = s.id, at = s.at || Date.parse(s.date) || Date.now();
     const urgent = s.band === 'urgent', red = urgent ? 'urgent' : RED[id] || (s.hormone ? 'hormone' : null);
@@ -420,6 +437,8 @@ export function fromBloods(signals = [], c = {}) {
       continue;
     }
     const t = BLOOD_SUPPS[id]; if (!t) continue;
+    // No lab range on the report (or a result that can't be read): nothing until it has one (13 Dec 2026 review).
+    if (!['borderline', 'out', 'outside', 'optimal', 'within', 'preferred'].includes(s.band)) continue;
     // A result over a year old: one quiet retest card, no food or supplement change (master brief, 13 Dec 2026).
     if (s.stale) { out.push({ id: `${id}:${s.date}`, marker: id, name: s.name, kind: 'retest', food: [], supplement: null, doctor: false, retestAt: Date.now(), src: t.src,
       line: `This result is over a year old. A new test shows where you are now; nothing changes until then.`, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.replace(/\s+/g, ' ').trim() }); continue; }
@@ -428,17 +447,19 @@ export function fromBloods(signals = [], c = {}) {
     const prevLow = s.previousBand ? ['borderline', 'out', 'outside'].includes(s.previousBand) && (s.previousSide ? s.previousSide === 'low' : s.previous && s.previous.value < s.value) : false;
     let kind = null, tier = null;
     if (lowOf(s)) { kind = 'topup'; tier = t.low; }
-    else if (normalOf(s) && prevLow) { kind = 'stepdown'; tier = t.normal; }
-    else if (normalOf(s) && t.normal) { kind = 'maintain'; tier = t.normal; }
+    else if (normalOf(s) && prevLow) { kind = 'stepdown'; tier = null; }
+    // In range: no card and no "maintenance" dose (13 Dec 2026 review, clinical.md: D 100 inside 50–250 gave a dose).
     else if (highOf(s)) { out.push({ id: `${id}:${s.date}`, marker: id, name: s.name, kind: 'food', food: [], supplement: null, doctor: false, line: `Your ${s.name.toLowerCase()} is above the range: don't add a ${t.name.toLowerCase()} supplement, and stop one if you take it. Retest to check.`, retestAt: at + 12 * W, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.trim(), src: t.src }); continue; }
     else continue;
     const retestAt = at + (kind === 'topup' ? 10 : 26) * W; // top-up: retest in 8–12 weeks; maintenance: 6 months
-    const card = { id: `${id}:${s.date}`, marker: id, name: s.name, kind, food: t.food, supplement: null, doctor: false, line: null, retestAt, src: t.src,
+    const card = { id: `${id}:${s.date}`, marker: id, name: s.name, kind, food: kind === 'stepdown' ? [] : t.food, supplement: null, doctor: false, line: null, retestAt, src: t.src,
       why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}${s.previous ? `, ${s.value > s.previous.value ? 'up' : s.value < s.previous.value ? 'down' : 'the same as'} ${s.value === s.previous.value ? '' : 'from '}${s.previous.value} on ${s.previous.date}` : ''}`.replace(/\s+/g, ' ').trim() };
-    if (kind === 'stepdown') card.line = tier ? `Back in range. If you have been taking a ${t.name.toLowerCase()} supplement, you can drop to the everyday dose (${tier.dose}) or stop.` : `Back in range. If you have been taking a ${t.name.toLowerCase()} supplement, you can stop it and keep the food.`;
+    if (kind === 'stepdown') { card.line = `Back inside your lab's range. If you started a ${t.name.toLowerCase()} supplement for this, ask your pharmacist or doctor whether to keep taking it.`; out.push(card); continue; }
     // No age on file: food only, and a pharmacist for anything more. Never a reason to ask for the age to use the app.
     if (noAge && !restricted) { card.line = (card.line ? card.line + ' ' : '') + 'Your age is not on file, so the app shows food only. A pharmacist can tell you whether a supplement suits you.'; card.restricted = true; out.push(card); continue; }
     if (restricted) { card.line = kid ? 'Under 18: food first. Ask a parent and your doctor before any supplement.' : `You told the app about ${restricted}, so check supplements with your pharmacist or doctor.`; card.restricted = true; out.push(card); continue; }
+    // Nothing declared is not the same as "no conditions and no medicines": food only until the person confirms it.
+    if (c.confirmedNone !== true) { card.line = 'The app shows food only until you confirm that no health condition and no regular medicine applies to you. A pharmacist can tell you whether a supplement suits you.'; card.restricted = true; card.needsConfirm = true; out.push(card); continue; }
     if (tier) {
       // One number for the dose line and the clash line (sim100 B8): what fits under the upper limit after what they
       // already take. Never a suggestion that would take the total over the limit (sim100 B4).

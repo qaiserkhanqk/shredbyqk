@@ -140,6 +140,9 @@ export function mainSleeps(sessions) {
  *     nightly: { hrv_sdnn|hrv_rmssd|breathing_rate: { [night]: { value, source, sourceName, n } } } }
  * Overnight readings count for a night only when they fall inside that night's main sleep.
  */
+/** Minutes asleep for a night: the main sleep plus split-sleep blocks of 90+ minutes (naps are not added). The one
+ *  definition every reader uses (13 Dec 2026 review R4: 5 h + 2.5 h read as 7.5 h on Today but 5 h in Health and patterns). */
+export const nightSleepMin = n => (+n?.asleepMin || 0) + (+n?.splitMin || 0);
 export function summariseHealth(samples) {
   const main = mainSleeps(sleepSessions(samples));
   const res = { nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {}, skin_temp: {} } };
@@ -202,9 +205,9 @@ export function healthSignals(h, today, params = PARAMS) {
   const res = { any: false, learning: [], rhr: null, hrv: null, sleep: null, breathing: null, lighter: false, reasons: [], lines: [] };
   if (!h) return res;
   const lastNight = addDays(today, -1);
-  // Sleep: last night's main sleep only.
+  // Sleep: last night's main sleep plus split-sleep blocks (naps not added).
   const n = h.nights?.[lastNight];
-  if (n) { res.sleep = { hours: +(n.asleepMin / 60).toFixed(1), source: n.sourceName }; res.lines.push(`Sleep last night: ${fmtH(n.asleepMin)} (from ${n.sourceName}).`); }
+  if (n) { const m = nightSleepMin(n); res.sleep = { hours: +(m / 60).toFixed(1), source: n.sourceName }; res.lines.push(`Sleep last night: ${fmtH(m)} (from ${n.sourceName}).`); }
   // Resting heart rate: today's value, or yesterday's (watches often finish today's later in the day).
   const rs = h.daily?.resting_hr, rsrc = primarySource(rs);
   // A reading from another device than the one the normal was learned from is never compared with it (ledger 14,

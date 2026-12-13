@@ -52,7 +52,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { parseFatSecret } from '../js/fatsecret.js';
 import { catalogue as appCatalogue } from '../js/foodphoto.js';
-import { answer as chatAnswer, speak, voiceOn, rewordSummary } from './chat-assistant.mjs';
+import { answer as chatAnswer, speak, voiceOn, voiceAllowed, rewordSummary } from './chat-assistant.mjs';
 import { TASK as REWORD_TASK } from '../js/summary-reword.js';
 import { foodPrompt } from '../js/voicefood.js';
 import { makeClaudeFood, ClaudeFoodError, imageSize, CLAUDE_MODELS, costOf } from './food-claude.mjs';
@@ -437,6 +437,7 @@ export const server = http.createServer(async (req, res) => {
     const who = await caller(req);
     if (!who) { res.statusCode = 401; return res.end('{"error":"sign in"}'); }
     if (!voiceOn()) { res.statusCode = 501; return res.end('{"error":"no voice"}'); }
+    if (!(await voiceAllowed(who))) { res.statusCode = 403; return res.end('{"error":"adults only"}'); } // under 18 or age unknown
     if (!allow('voice:' + who, Date.now(), 2)) { res.statusCode = 429; return res.end('{"error":"busy"}'); }
     try { const q = JSON.parse(body || '{}'); const a = await speak(q.text); res.setHeader('content-type', 'audio/wav'); res.setHeader('cache-control', 'private, max-age=86400'); return res.end(a); }
     catch (e) { console.error('voice:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end('{"error":"failed"}'); }

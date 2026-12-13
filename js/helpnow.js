@@ -11,12 +11,38 @@ export const COUNTRIES = Object.freeze([
   { id: 'pakistan', label: 'Pakistan', lines: [['Rescue (ambulance)', NUMBERS.pakistan.ambulance], ['Police', NUMBERS.pakistan.police]], note: '1122 covers all of Punjab but only parts of other provinces, so 15 is shown too.' },
   { id: 'uk', label: 'UK', lines: [['Emergency', NUMBERS.uk.emergency], ['Samaritans, any time', NUMBERS.uk.samaritans]] },
   { id: 'us', label: 'USA', lines: [['Suicide and crisis line', NUMBERS.us.crisis], ['Emergency', NUMBERS.us.emergency]] },
+  // Widely published national emergency numbers, not yet checked like the four above (js/safety.js): `unchecked`.
+  { id: 'canada', label: 'Canada', lines: [['Emergency', NUMBERS.canada.emergency]], unchecked: true },
+  { id: 'australia', label: 'Australia', lines: [['Emergency', NUMBERS.australia.emergency]], unchecked: true },
+  { id: 'germany', label: 'Germany', lines: [['Emergency', NUMBERS.germany.emergency]], unchecked: true },
+  { id: 'india', label: 'India', lines: [['Emergency', NUMBERS.india.emergency]], unchecked: true },
+  { id: 'singapore', label: 'Singapore', lines: [['Ambulance', NUMBERS.singapore.ambulance]], unchecked: true },
 ]);
-/** The person's chosen country, else from their profile, else none (then UAE and Pakistan are both shown). */
+/** Anywhere the app has no number for: never another country's number (13 Dec 2026 review, mind.md M02). */
+export const LOCAL = Object.freeze({ id: 'other', label: 'Where you are', lines: [], note: 'Call your local emergency number now. If you are not sure of it, ask someone near you to call.' });
+/* What people type for a country (profile, sign-up, travel) → the ids above. Lower case, dots and "the" removed. */
+const ALIASES = {
+  uae: ['uae', 'ae', 'united arab emirates', 'emirates', 'dubai', 'abu dhabi', 'sharjah', 'ajman', 'ras al khaimah', 'fujairah', 'umm al quwain', 'al ain'],
+  pakistan: ['pakistan', 'pk', 'pak'],
+  uk: ['uk', 'gb', 'gbr', 'united kingdom', 'great britain', 'britain', 'england', 'scotland', 'wales', 'northern ireland'],
+  us: ['us', 'usa', 'united states', 'united states of america', 'america'],
+  canada: ['canada', 'ca', 'can'], australia: ['australia', 'au', 'aus'], germany: ['germany', 'de', 'deu', 'deutschland'],
+  india: ['india', 'in', 'ind', 'bharat'], singapore: ['singapore', 'sg', 'sgp'],
+};
+const ALIAS = new Map(Object.entries(ALIASES).flatMap(([id, l]) => l.map(a => [a, id])));
+/** A typed country → one of the ids above, 'other' for any other place, or null when nothing was given. */
+export function countryId(v) {
+  const k = String(v ?? '').toLowerCase().replace(/\./g, '').replace(/^the\s+/, '').replace(/\s+/g, ' ').trim();
+  if (!k) return null;
+  return ALIAS.get(k) || (COUNTRIES.some(c => c.id === k) ? k : 'other');
+}
+/** The person's chosen country, else from their profile, else none (then UAE and Pakistan are both shown).
+ *  A country the app has no number for gets the neutral "call your local emergency number" line, never the UAE/Pakistan
+ *  pair: a wrong country's number can cost time. */
 export function countriesFor(S) {
-  const pick = S?.help?.country || S?.profile?.country;
-  const c = COUNTRIES.find(x => x.id === String(pick || '').toLowerCase());
-  return c ? [c] : COUNTRIES.slice(0, 2);
+  const id = countryId(S?.help?.country) || countryId(S?.profile?.country);
+  if (!id) return COUNTRIES.slice(0, 2);
+  return [COUNTRIES.find(x => x.id === id) || LOCAL];
 }
 export const tel = n => `tel:${String(n).replace(/\s+/g, '')}`;
 
@@ -37,6 +63,16 @@ export const OPTIONS = Object.freeze([
   { id: 'person', label: 'Reach someone I trust', open: 'person' },
 ]);
 export const SMALL_STEPS = Object.freeze(['Drink a glass of water', 'Step outside or open a window for two minutes', 'Wash your face with cool water', 'Send one message to someone you like', 'Put on one song you know well', 'Stand up and stretch your arms']);
+/** The small steps that suit this person (13 Dec 2026 review, mind.md M02): no "drink water" with a fluid limit (or a
+ *  declared kidney or heart condition, or blood-pressure medicine: the same rule as js/brain-today.js fluidText), and
+ *  seated versions when they chose seated only (Profile, S.profile.seated). */
+export function smallSteps(S) {
+  const p = S?.profile || {}, h = p.health || {}, f = new Set([...(p.healthFlags || []), ...(S?.food?.supp?.flags || [])]);
+  const fluid = !!(p.fluidLimit || h.bpMeds || f.has('kidney') || f.has('heart')), seated = !!p.seated;
+  return SMALL_STEPS.filter(s => !(fluid && /\bdrink\b/i.test(s))).map(s => !seated ? s
+    : s === 'Stand up and stretch your arms' ? 'Stretch your arms up where you sit'
+      : s === 'Step outside or open a window for two minutes' ? 'Open a window or look outside for two minutes' : s);
+}
 
 const tools = S => (S.mindTools ||= {});
 /** Options in a fixed order; ones the person said not to suggest are left out (still reachable under "All tools"). */

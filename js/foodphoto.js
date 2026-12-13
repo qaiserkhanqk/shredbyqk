@@ -43,12 +43,16 @@ export function consensus(samples) {
   ok.forEach((s, si) => {
     const seen = new Set();
     s.items.forEach((it, ii) => {
+      // A detection with no amount (0, negative, not a number) or zero confidence is not a sighting: it never becomes
+      // "1 serving, 50% sure" (13 Dec 2026 review, food.md F4). A missing amount still means one serving.
+      const sv = it?.servings == null || it.servings === '' ? 1 : +it.servings, cf = it?.confidence == null || it.confidence === '' ? 0.5 : +it.confidence;
+      if (!(Number.isFinite(sv) && sv > 0) || !(Number.isFinite(cf) && cf > 0)) return;
       const id = DISH[it.dish] ? it.dish : 'other:' + String(it.other_name || 'unknown').toLowerCase().trim();
-      if (seen.has(id)) { const g = by.get(id); g.servings[g.servings.length - 1] += +it.servings || 0; return; } // two piles of the same dish
+      if (seen.has(id)) { const g = by.get(id); g.servings[g.servings.length - 1] += sv; return; } // two piles of the same dish
       seen.add(id);
       if (!by.has(id)) by.set(id, { id, order: si * 100 + ii, servings: [], meat: [], oil: [], conf: [], alt: [], name: it.other_name });
       const g = by.get(id);
-      g.servings.push(+it.servings || 1); g.meat.push(it.meat_share || 'na'); g.oil.push(it.oil || 'na'); g.conf.push(+it.confidence || 0.5);
+      g.servings.push(sv); g.meat.push(it.meat_share || 'na'); g.oil.push(it.oil || 'na'); g.conf.push(Math.min(1, cf));
       if (DISH[it.alternative] && it.alternative !== it.dish) g.alt.push(it.alternative);
     });
   });
@@ -62,6 +66,7 @@ export function consensus(samples) {
     // The runner-up the model named most often ("naan, or roghni naan?"), or another dish the samples disagreed on.
     alternative: g.alt.length ? mode(g.alt) : null,
     agree: g.servings.length / ok.length,
+    support: g.servings.length, of: ok.length, // how many of the answers saw it, to show beside "please check"
   }));
   const setting = mode(ok.map(s => s.setting || 'unsure'));
   const scene = mode(ok.map(s => s.scene || 'plate'));

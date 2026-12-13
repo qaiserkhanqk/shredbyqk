@@ -25,16 +25,21 @@ ok('haemoglobin 95 g/L → urgent', band('hb', e('hb', 95, 3, { lo: 120, hi: 155
 // flag. It is 'preferred' (no automatic plan change). Without a lab range, 'borderline' and its actions are unchanged (below).
 ok('haemoglobin 125 inside lab range 120–155 → preferred (was borderline)', band('hb', e('hb', 125, 3, { lo: 120, hi: 155 })) === 'preferred');
 ok('haemoglobin 140 → optimal', band('hb', e('hb', 140, 3, { lo: 120, hi: 155 })) === 'optimal');
-ok('vitamin D 40 nmol/L (no lab range) → out; 60 → borderline; 90 → optimal', band('vitd', e('vitd', 40)) === 'out' && band('vitd', e('vitd', 60)) === 'borderline' && band('vitd', e('vitd', 90)) === 'optimal');
-ok('B12 120 → out; 180 → borderline; 300 → optimal', band('b12', e('b12', 120)) === 'out' && band('b12', e('b12', 180)) === 'borderline' && band('b12', e('b12', 300)) === 'optimal');
-ok('HbA1c 5.4 → optimal; 6.0 → borderline; 6.8 → out; 9.5 → urgent', band('hba1c', e('hba1c', 5.4)) === 'optimal' && band('hba1c', e('hba1c', 6.0)) === 'borderline' && band('hba1c', e('hba1c', 6.8)) === 'out' && band('hba1c', e('hba1c', 9.5)) === 'urgent');
-ok('fasting glucose 5.0 → optimal; 6.2 → borderline; 7.5 → out', band('glucose', e('glucose', 5.0)) === 'optimal' && band('glucose', e('glucose', 6.2)) === 'borderline' && band('glucose', e('glucose', 7.5)) === 'out');
-ok('LDL 2.5 → optimal; 3.2 → borderline; 4.2 (lab high 3.4) → out', band('ldl', e('ldl', 2.5)) === 'optimal' && band('ldl', e('ldl', 3.2)) === 'borderline' && band('ldl', e('ldl', 4.2, 3, { hi: 3.4 })) === 'out');
-ok('triglycerides 1.2 → optimal; 1.6 → borderline', band('tg', e('tg', 1.2)) === 'optimal' && band('tg', e('tg', 1.6)) === 'borderline');
-ok('hs-CRP 0.6 → optimal; 2 → borderline; 5 → out; 12 → urgent', band('crp', e('hscrp', 0.6)) === 'optimal' && band('crp', e('hscrp', 2)) === 'borderline' && band('crp', e('hscrp', 5)) === 'out' && band('crp', e('hscrp', 12)) === 'urgent');
-ok('omega-3 index 3% → out; 6% → borderline; 9% → optimal', band('omega3', e('omega3', 3)) === 'out' && band('omega3', e('omega3', 6)) === 'borderline' && band('omega3', e('omega3', 9)) === 'optimal');
+// 13 Dec 2026 review (clinical.md missing range): with no range printed on the report a result is 'none' (needs its lab
+// range); the app's typical range no longer bands it 'out' or 'borderline' or drives any action. The band checks below
+// now carry the lab range (the same numbers the defaults used), and inside it the app's target is 'preferred' (no action).
+const L = (id, si, lo, hi, x = {}) => e(id, si, 3, { ...(lo != null ? { lo } : {}), ...(hi != null ? { hi } : {}), ...x });
+ok('vitamin D 40 nmol/L (no lab range) → none (needs its lab range); 60 and 90 too', ['40', '60', '90'].every(v => band('vitd', e('vitd', +v)) === 'none'));
+ok('vitamin D, lab range 50–250: 40 → out; 60 → preferred; 90 → optimal', band('vitd', L('vitd', 40, 50, 250)) === 'out' && band('vitd', L('vitd', 60, 50, 250)) === 'preferred' && band('vitd', L('vitd', 90, 50, 250)) === 'optimal');
+ok('B12 lab range 148–664: 120 → out; 180 → preferred; 300 → optimal', band('b12', L('b12', 120, 148, 664)) === 'out' && band('b12', L('b12', 180, 148, 664)) === 'preferred' && band('b12', L('b12', 300, 148, 664)) === 'optimal');
+ok('HbA1c lab up to 6.4: 5.4 → optimal; 6.0 → preferred; 6.8 → out; 9.5 → urgent (urgent needs no lab range)', band('hba1c', L('hba1c', 5.4, null, 6.4)) === 'optimal' && band('hba1c', L('hba1c', 6.0, null, 6.4)) === 'preferred' && band('hba1c', L('hba1c', 6.8, null, 6.4)) === 'out' && band('hba1c', e('hba1c', 9.5)) === 'urgent');
+ok('fasting glucose lab 3.9–6.9: 5.0 → optimal; 6.2 → preferred; 7.5 → out', band('glucose', L('glucose', 5.0, 3.9, 6.9)) === 'optimal' && band('glucose', L('glucose', 6.2, 3.9, 6.9)) === 'preferred' && band('glucose', L('glucose', 7.5, 3.9, 6.9)) === 'out');
+ok('LDL lab up to 3.4: 2.5 → optimal; 3.2 → preferred; 4.2 → out', band('ldl', L('ldl', 2.5, null, 3.4)) === 'optimal' && band('ldl', L('ldl', 3.2, null, 3.4)) === 'preferred' && band('ldl', L('ldl', 4.2, null, 3.4)) === 'out');
+ok('triglycerides lab up to 1.7: 1.2 → optimal; 1.6 → preferred', band('tg', L('tg', 1.2, null, 1.7)) === 'optimal' && band('tg', L('tg', 1.6, null, 1.7)) === 'preferred');
+ok('hs-CRP lab up to 3: 0.6 → optimal; 2 → preferred; 5 → out; 12 → urgent', band('crp', L('hscrp', 0.6, null, 3)) === 'optimal' && band('crp', L('hscrp', 2, null, 3)) === 'preferred' && band('crp', L('hscrp', 5, null, 3)) === 'out' && band('crp', e('hscrp', 12)) === 'urgent');
+ok('omega-3 index lab 4 and above: 3% → out; 6% → preferred; 9% → optimal', band('omega3', L('omega3', 3, 4)) === 'out' && band('omega3', L('omega3', 6, 4)) === 'preferred' && band('omega3', L('omega3', 9, 4)) === 'optimal');
 ok('HDL inside the lab low (men 1.1 / lo 1.0, women 1.3 / lo 1.2) → preferred (was borderline)', band('hdl', e('hdl', 1.1, 3, { lo: 1.0 }), 'male') === 'preferred' && band('hdl', e('hdl', 1.3, 3, { lo: 1.2 }), 'female') === 'preferred');
-ok('HDL with no lab range: men 1.1 → still borderline', band('hdl', e('hdl', 1.1), 'male') === 'borderline');
+ok('HDL with no lab range: men 1.1 → none (was borderline; 13 Dec 2026 review)', band('hdl', e('hdl', 1.1), 'male') === 'none');
 ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c', 'glucose', 'ldl', 'hdl', 'tg', 'hscrp', 'tsh', 'alt', 'ast', 'creat', 'egfr', 'testo', 'omega3'].every(id => RULES.some(r => r.markers.includes(id))));
 
 /* ---------- Update: low hb → changes, with a Why line ---------- */
@@ -87,16 +92,19 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   const S = S0([e('hb', 90, 1, { lo: 120, hi: 155 })]);
   const card = BP.update(S, NOW);
   ok('urgent haemoglobin: no plan changes, "see your doctor soon"', card.urgent.length === 1 && !Object.keys(S.bloodPlan.changes).length);
-  ok('urgent: the hold is on for a week', BP.holdActive(S.bloodPlan, NOW + 6 * DAY) && !BP.holdActive(S.bloodPlan, NOW + 8 * DAY));
+  // 13 Dec 2026 review (clinical.md aging): an urgent hold is no longer lost after a week; it stays until resolved.
+  ok('urgent: the hold stays on past a week, until the person says it was seen to', BP.holdActive(S.bloodPlan, NOW + 6 * DAY) && BP.holdActive(S.bloodPlan, NOW + 8 * DAY));
   const adj = BP.adjust({ level: 'normal', load: 1, setDelta: 1, note: '' }, S.bloodPlan, NOW + DAY);
   ok('urgent: no added sets that week', adj.setDelta <= 0 && /No increase this week/.test(adj.note));
   ok('urgent: adjust leaves a lighter day lighter', BP.adjust({ load: 0.9, setDelta: -1 }, S.bloodPlan, NOW + DAY).setDelta === -1);
   ok('no hold: adjust changes nothing', BP.adjust({ setDelta: 1 }, BP.blank(), NOW).setDelta === 1);
+  ok('resolved: "I\'ve seen a doctor" ends the hold', BP.resolveUrgent(S, null, NOW + 8 * DAY) && !BP.holdActive(S.bloodPlan, NOW + 8 * DAY) && BP.update(S, NOW + 9 * DAY) === null && !BP.holdActive(S.bloodPlan, NOW + 9 * DAY));
 }
 
 /* ---------- Training into upcoming sessions ---------- */
 {
-  const S = S0([e('hba1c', 6.0)]); BP.update(S, NOW);
+  // 13 Dec 2026 review: plan actions need the lab's range, so these results carry one (HbA1c lab up to 5.6).
+  const S = S0([e('hba1c', 6.0, 3, { hi: 5.6 })]); BP.update(S, NOW);
   const items = [['squat', 3, 8, 90], ['rdl', 3, 8, 90], ['lunge', 3, 10, 60], ['plank', 3, '30s', 45]];
   const days = [0, 1, 2, 3].map(d => BP.forSession(items, S.bloodPlan, LIB, { dayIndex: d, planLen: 4, have: ['bodyweight', 'dumbbell', 'barbell'] }));
   ok('high HbA1c: easy cardio added on 2 of 4 days', days.filter(r => r.cardio).length === 2, days.map(r => r.cardio));
@@ -110,20 +118,22 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   const rf = BP.forSession(items, F.bloodPlan, LIB, { dayIndex: 0, planLen: 4 });
   ok('isolated ferritin flag leaves training unchanged', !rf.lighter && rf.items.every((item,i)=>item[1]===items[i][1]));
   ok('…the other days are not lighter', [1, 2, 3].every(d => !BP.forSession(items, L.bloodPlan, LIB, { dayIndex: d, planLen: 4 }).lighter));
-  const C = S0([e('hscrp', 5)]); BP.update(C, NOW);
+  const C = S0([e('hscrp', 5, 3, { hi: 3 })]); BP.update(C, NOW);
   ok('raised CRP: deload check and sleep target up', C.bloodPlan.changes['crp:deloadCheck'] && C.bloodPlan.changes['crp:sleepUp']);
 }
 
 /* ---------- Coach edit ---------- */
 {
-  const S = S0([e('hba1c', 6.0)]); BP.update(S, NOW);
+  const S = S0([e('hba1c', 6.0, 3, { hi: 5.6 })]); BP.update(S, NOW);
   const got = BP.applyCoachEdits(S, { at: new Date(NOW + DAY).toISOString(), edits: { 'hba1c:easyCardio': { perWeek: 3, note: 'Walk with your kids' }, 'hba1c:lessSugar': { remove: true } } }, NOW + DAY);
   ok('coach: change times a week and add a note', S.bloodPlan.changes['hba1c:easyCardio'].perWeek === 3 && /Your coach: Walk with your kids/.test(BP.changeText(S.bloodPlan.changes['hba1c:easyCardio'])));
   ok('coach: remove a change (out of the plan, not re-added)', !BP.active(S.bloodPlan).some(c => c.key === 'hba1c:lessSugar') && got.includes('hba1c:lessSugar'));
   ok('coach: the same edit version is applied once', BP.applyCoachEdits(S, { at: new Date(NOW + DAY).toISOString(), edits: { 'hba1c:easyCardio': { perWeek: 1 } } }).length === 0);
   ok('coach: a card tells the client', BP.openCard(S.bloodPlan).coach?.length === 2);
-  const sync = BP.forSync(S);
-  ok('sync: results with band and changes with removed flag', sync.results[0].band === 'borderline' && sync.changes.find(c => c.key === 'hba1c:lessSugar').removed);
+  // 13 Dec 2026 review (clinical.md disclosure): nothing reaches the coach unless the person said yes (shareBloods).
+  ok('sync: private by default (no results, changes or hold)', JSON.stringify(BP.forSync(S)) === JSON.stringify({ status: 'private', results: [], changes: [], hold: null }));
+  const sync = BP.forSync({ ...S, profile: { ...S.profile, shareBloods: true } });
+  ok('sync with consent: results with band and changes with removed flag', sync.results[0].band === 'out' && sync.changes.find(c => c.key === 'hba1c:lessSugar').removed);
 }
 
 /* ---------- Weekly reminders (blood tests are part of coaching) ---------- */
@@ -181,7 +191,7 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   ok('what to test: everyone gets the core panel', ['full blood count (CBC)', 'ferritin', 'vitamin D', 'vitamin B12', 'HbA1c', 'lipid profile', 'liver and kidney tests', 'TSH'].every(t => wm.core.includes(t) && ww.core.includes(t)));
   ok('…men add total testosterone and SHBG; women add prolactin, with mid-luteal progesterone optional and timed', wm.add.join() === 'total testosterone,SHBG' && ww.add.join() === 'prolactin' && /about 7 days before your expected period/.test(ww.optional[0].note));
   // Coach status
-  ok('coach status: never uploaded / retest due / up to date', BP.forSync(fresh()).status === 'never' && BP.bloodsStatus(R, due + W) === 'current' && statusAtDue === 'retest');
+  ok('coach status: private by default; never uploaded / retest due / up to date', BP.forSync(fresh()).status === 'private' && BP.forSync({ ...fresh(), profile: { sex: 'female', shareBloods: true } }).status === 'never' && BP.bloodsStatus(R, due + W) === 'current' && statusAtDue === 'retest');
 }
 
 /* ---------- Read-only signals for other modules ---------- */

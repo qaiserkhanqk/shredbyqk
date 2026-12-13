@@ -107,11 +107,32 @@ export function atKneeBend(report, k) {
   return fin(vals[i]) ? +vals[i] : null;
 }
 
+/**
+ * May this measurement be used at all? One check shared by the cards, key numbers, rules, good lines and the release
+ * check (13 Dec 2026 review, movement.md: a row the server marked hidden and unreliable still made a headline and three
+ * drills). Explicit hidden or not-shown status beats a number in the row.
+ */
+export function usable(report, k) {
+  const r = report?.rows?.find(x => x.k === k); if (!r) return false;
+  if ((report.deep?.hidden || []).includes(k)) return false;
+  if (report.deep?.reliability?.[k]?.shown === false) return false;
+  if (r.measured === false) return false;
+  return [r.min, r.max, r.at].some(fin);
+}
+/** Keys of the rows that may be used. */
+export const usableKeys = report => (report?.rows || []).map(r => r.k).filter(k => usable(report, k));
+// Left/right comparisons and the rows they are made from.
+const SIDE_KEYS = { 'Knee bend': ['kneeL', 'kneeR'], 'Hip bend': ['hipL', 'hipR'], 'Knee alignment': ['valgusL', 'valgusR'] };
+const sideUsable = (report, x) => { const ks = SIDE_KEYS[x.name]; return fin(x.diff) && (!ks || ks.every(k => usable(report, k))); };
+// Movements with a key moment (deepest point, ball release). For these, 'key' means that moment only.
+const KEYED = ['squat', 'bowling'];
+
 /** The value of a measurement: at the key moment, max / min over the clip, or at about 60° of knee bend ('knee60'). */
 export function metricValue(report, k, moment = 'key') {
-  const r = report?.rows?.find(x => x.k === k); if (!r) return null;
+  const r = report?.rows?.find(x => x.k === k); if (!r || !usable(report, k)) return null;
   if (moment === 'knee60') return atKneeBend(report, k);
-  const v = moment === 'min' ? r.min : moment === 'max' ? r.max : (r.at ?? r.max);
+  // A missing key-moment value is unknown: it is never replaced by the clip's maximum (13 Dec 2026 review).
+  const v = moment === 'min' ? r.min : moment === 'max' ? r.max : r.at;
   return fin(v) ? +v : null;
 }
 
@@ -119,7 +140,8 @@ const HEADLINE = { squat: ['kneeL', 'kneeR', 'trunkLean'], sprint: ['hipL', 'hip
 /** A few numbers to track over time: [{ k, label, v }] (rounded). */
 export function keyNumbers(report) {
   const keys = HEADLINE[report?.preset] || HEADLINE.other;
-  return keys.map(k => { const r = report.rows.find(x => x.k === k); const v = metricValue(report, k); return r && v != null ? { k, label: r.name, v: round(v) } : null; }).filter(Boolean);
+  const moment = KEYED.includes(report?.preset) ? 'key' : 'max';
+  return keys.map(k => { const r = report.rows.find(x => x.k === k); const v = metricValue(report, k, moment); return r && v != null ? { k, label: r.name, v: round(v) } : null; }).filter(Boolean);
 }
 
 /* ---------- The automatic draft (rule table) ---------- */
@@ -140,10 +162,10 @@ export function evaluate(rule, report) {
   }
   const metrics = Array.isArray(rule.metric) ? rule.metric : [rule.metric];
   if (metrics[0].startsWith('asym:')) {
-    const x = report.sides.find(s => s.name === metrics[0].slice(5)); if (!x || !fin(x.diff)) return null;
+    const x = report.sides.find(s => s.name === metrics[0].slice(5)); if (!x || !sideUsable(report, x)) return null;
     if (!(x.diff > rule.test.gt && (rule.test.pct == null || x.pct >= rule.test.pct))) return null;
     const weak = x.left < x.right ? 'L' : 'R';
-    return { v: round(x.diff), side: weak, extra: { weak: SIDE[weak], strong: SIDE[weak === 'L' ? 'R' : 'L'] }, score: over(x.diff, rule.test),
+    return { v: round(x.diff), side: weak, metrics: SIDE_KEYS[x.name] || [], extra: { weak: SIDE[weak], strong: SIDE[weak === 'L' ? 'R' : 'L'] }, score: over(x.diff, rule.test),
       why: `${x.name}: left about ${round(x.left)}°, right about ${round(x.right)}°, a ${round(x.diff)}° (${x.pct}%) difference (rule: more than ${rule.test.gt}° and ${rule.test.pct}%).` };
   }
   // Several metrics (e.g. knee L and R for depth): the one furthest past the threshold.
@@ -157,7 +179,7 @@ export function evaluate(rule, report) {
   // A list of alternatives (valgus OR hip in/out) is one measurement; a list of sides (knee L, knee R) fires on either.
   if (!best) return null;
   const when = rule.moment === 'max' ? 'highest over the clip' : rule.moment === 'min' ? 'lowest over the clip' : rule.moment === 'knee60' ? 'about 60° of knee bend on the way down' : (report.key?.label?.toLowerCase() || 'key moment');
-  return { v: round(best.v), side: rule.side || null, score: best.score, k: best.k,
+  return { v: round(best.v), side: rule.side || null, score: best.score, k: best.k, metrics: [best.k],
     why: `${metricName(report, best.k)}: about ${round(best.v)}${rule.unit ?? '°'} at the ${when} (rule: ${rule.test.gt != null ? 'more than ' + rule.test.gt : 'less than ' + rule.test.lt}${rule.unit ?? '°'}).` };
 }
 
@@ -171,12 +193,19 @@ export const drillsFor = (rule, preset) => (rule.drills?.[preset] || rule.drills
  */
 export function draftFor(report, { lib = null, now = Date.now(), rules = RULES } = {}) {
   const hits = [], coachFlags = [];
+  // No usable measurement (empty rows, nothing tracked, everything hidden): a retake or a manual review, with no praise
+  // and no drills (13 Dec 2026 review, movement.md: empty rows produced two positive lines).
+  const ok = usableKeys(report), unusable = (report?.rows || []).map(r => r.k).filter(k => !ok.includes(k));
+  if (!ok.length || report?.info?.trackedFraction === 0) return { findings: [], coachFlags: [], retestAt: now + RETEST.soonerDays * DAY, rulesVersion: 1, retake: true, unusable };
+  // A squat or bowling test whose key moment (deepest point, release) is unknown for every measurement: the rules read
+  // that moment, so nothing can be judged and nothing can be praised either.
+  if (KEYED.includes(report.preset) && !ok.some(k => fin(report.rows.find(r => r.k === k).at))) return { findings: [], coachFlags: [], retestAt: now + RETEST.soonerDays * DAY, rulesVersion: 1, retake: true, keyMissing: true, unusable };
   for (const rule of rules) {
     const e = evaluate(rule, report); if (!e) continue;
     const text = fill(rule.text, { v: e.v ?? '', side: SIDE[e.side] || '', ...(e.extra || {}) });
     if (rule.athlete === false) { coachFlags.push({ rule: rule.id, text, why: e.why }); continue; }
     const drills = drillsFor(rule, report.preset).filter(d => !lib || lib[d.id]);
-    hits.push({ rule: rule.id, priority: rule.priority, score: e.score || 0, text, why: e.why, drills, swap: (rule.swap || []).filter(id => !lib || lib[id]) });
+    hits.push({ rule: rule.id, priority: rule.priority, score: e.score || 0, text, why: e.why, drills, swap: (rule.swap || []).filter(id => !lib || lib[id]), ...(e.metrics ? { metrics: e.metrics } : {}) });
   }
   // Knee-in on both sides, or ankle on both: keep both (they are side-specific programmes) but share drills once.
   hits.sort((a, b) => a.priority - b.priority || b.score - a.score);
@@ -185,12 +214,13 @@ export function draftFor(report, { lib = null, now = Date.now(), rules = RULES }
   if (findings.length < FINDINGS.min) for (const g of goodLines(report, findings)) { if (findings.length >= FINDINGS.min) break; findings.push(g); }
   const sooner = findings.some(f => f.priority === 1);
   const retestAt = now + (sooner ? RETEST.soonerDays : RETEST.days) * DAY;
-  return { findings, coachFlags, retestAt, rulesVersion: 1 };
+  return { findings, coachFlags, retestAt, rulesVersion: 1, ...(unusable.length ? { unusable } : {}) };
 }
 
 function goodLines(report, have) {
   const ids = new Set(have.map(f => f.rule)), out = [];
-  if (report.sides.length && !ids.has('asymKnee') && !ids.has('asymHip')) out.push({ rule: 'good:noAsym', priority: 9, text: GOOD_LINES.noAsym, why: report.sides.map(s => `${s.name}: ${round(s.diff)}° difference`).join('; '), drills: [], swap: [] });
+  const sides = report.sides.filter(x => sideUsable(report, x));
+  if (sides.length && !ids.has('asymKnee') && !ids.has('asymHip')) out.push({ rule: 'good:noAsym', priority: 9, text: GOOD_LINES.noAsym, why: sides.map(s => `${s.name}: ${round(s.diff)}° difference`).join('; '), drills: [], swap: [] });
   const knee = Math.max(metricValue(report, 'kneeL') ?? -1, metricValue(report, 'kneeR') ?? -1);
   if (report.preset === 'squat' && knee >= 80 && !ids.has('shallowSquat')) out.push({ rule: 'good:depth', priority: 9, text: fill(GOOD_LINES.depthOk, { v: round(knee) }), why: `Knee bend at the deepest point about ${round(knee)}°.`, drills: [], swap: [] });
   const lean = metricValue(report, 'trunkLean');
@@ -215,7 +245,8 @@ function goodLines(report, have) {
 
 /** Check a draft before it goes to the athlete. lib: the exercise library. Returns a list of problems (empty = fine). */
 export function checkDraft(draft, lib = null) {
-  const errs = [], f = draft?.findings || [];
+  const errs = [], f = draft?.findings || [], unusable = draft?.unusable || [];
+  if (draft?.retake) errs.push(draft.keyMissing ? 'The key moment of this test wasn\'t found, so nothing can be judged: ask for a retake or review the video yourself.' : 'No usable measurements in this test: ask for a retake or review the video yourself.');
   if (f.length < 1) errs.push('Add at least one finding.');
   if (f.length > FINDINGS.max) errs.push(`At most ${FINDINGS.max} findings.`);
   f.forEach((x, i) => {
@@ -225,6 +256,8 @@ export function checkDraft(draft, lib = null) {
     const bad = t.match(BANNED); if (bad) errs.push(`Finding ${i + 1}: rephrase “${bad[0]}”. These are coaching estimates, not medical findings.`);
     for (const d of x.drills || []) if (lib && !lib[d.id]) errs.push(`Finding ${i + 1}: “${d.id}” isn’t in the exercise library.`);
     if ((x.drills || []).length > 4) errs.push(`Finding ${i + 1}: four exercises at most.`);
+    const bad2 = (x.metrics || []).filter(k => unusable.includes(k));
+    if (bad2.length) errs.push(`Finding ${i + 1} rests on a measurement that wasn't reliable enough to show (${bad2.join(', ')}). Remove it or retest.`);
   });
   if (!(draft?.retestAt > 0)) errs.push('Pick a retest date.');
   return errs;

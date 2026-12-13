@@ -213,6 +213,11 @@ const busy = new Set(); // one answer per client at a time (a client often sends
  * Answer what the client is waiting for, if Muhammad should. Returns { posted, kind: 'reply'|'handover'|null, why }.
  * deps lets the tests swap the database and the model.
  */
+/** May this client's text go to a voice provider? Adults only, the same rule as the model (13 Dec 2026 review, mind.md
+ *  M03: /chat-voice had no server-side age check). Unknown age or no profile → no. */
+export async function voiceAllowed(clientId, { db = supabase(), now = Date.now() } = {}) {
+  try { const p = await db.profile(clientId); return !!p && isAdult({ age: p.age, ageBand: p.ageBand ?? p.age_band }, now); } catch { return false; }
+}
 export async function answer(clientId, { db = supabase(), ai = think, now = Date.now(), searchOn = canSearch(), gemini = usesGemini() } = {}) {
   if (!/^[\w-]{1,64}$/.test(String(clientId))) return { posted: false, why: 'bad id' }; // goes into a query: letters, digits, - and _ only
   if (busy.has(clientId)) return { posted: false, why: 'already answering' };
@@ -230,8 +235,10 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
     const pre = preRoute(text, { age: profile.age, coachName });
     let reason = pre.reason || null, reply = pre.reply || null;
     const flagWhy = pre.reply ? pre.flag : null;
-    // Under 18 or age unknown, on Gemini: no model at all (not even to translate the handover).
-    const noAI = gemini && !isAdult({ age: profile.age }, now);
+    // Under 18 or age unknown: no model at all, whichever provider is set up (not even to translate the handover).
+    // The owner's policy is adults only for any AI provider, not only Gemini (13 Dec 2026 review, mind.md M03): the
+    // provider flag no longer opens a path for minors. `gemini` is kept in the signature for callers and tests.
+    const noAI = !isAdult({ age: profile.age, ageBand: profile.ageBand ?? profile.age_band }, now);
     if (!reason && !reply && noAI) reason = 'Under 18 or age not set: QK replies himself';
     // 2. Otherwise ask the model, which can also hand over. It gets the parts of the app this message is about.
     if (!reason && !reply) {

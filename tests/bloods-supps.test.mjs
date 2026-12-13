@@ -57,7 +57,9 @@ const ids = l => l.main.map(x => x.id);
 }
 /* ---------- Supplements from blood results ---------- */
 const sig = (id, band, side, extra = {}) => ({ id, name: { vitd: 'Vitamin D', b12: 'Vitamin B12', omega3: 'Omega-3 index', mg: 'Magnesium', ferritin: 'Ferritin', tsh: 'TSH', testo: 'Testosterone', k: 'Potassium', alt: 'ALT', creat: 'Creatinine' }[id] || id, band, side, value: 1, unit: '', date: '2026-12-01', at: Date.parse('2026-12-01'), ...extra });
-const adult = { age: 30, flags: [] };
+// 13 Dec 2026 review (clinical.md medication): a dose needs an explicit "no conditions, no regular medicines"
+// (confirmedNone). Nothing ticked is not "none", so the dose tests below use a confirmed adult.
+const adult = { age: 30, flags: [], confirmedNone: true };
 const UL = { vitd: 4000, omega3: 2000, mg: 350, folate: 1000 };
 const top = c => { const xs = (c.supplement?.dose || '').replace(/,/g, '').match(/\d+(\.\d+)?/g)?.map(Number) || []; const g = /\bg\b/.test(c.supplement?.dose || '') ? 1000 : 1; return Math.max(0, ...xs) * g; };
 {
@@ -66,12 +68,14 @@ const top = c => { const xs = (c.supplement?.dose || '').replace(/,/g, '').match
   ok('…never above the adult upper limit', low.every(c => !UL[c.marker] || top(c) <= UL[c.marker]), low.map(c => [c.marker, top(c)]));
   ok('…vitamin D tops out at 4,000 IU, no megadose', top(low[0]) === 4000 && !/50,000|weekly/i.test(JSON.stringify(low)));
   ok('…each with a retest date 8–12 weeks out', low.every(c => c.retestAt - Date.parse('2026-12-01') >= 8 * 7 * 864e5 && c.retestAt - Date.parse('2026-12-01') <= 12 * 7 * 864e5));
+  // 13 Dec 2026 review (clinical.md missing range and medication): an in-range result gives no card and no
+  // "maintenance" dose (D 100 inside 50–250 returned a dose object); back in range after a low gives no dose either.
   const norm = SUPP.fromBloods([sig('vitd', 'optimal', null)], adult)[0];
-  ok('normal result → maintenance dose (1,000–2,000 IU), with a retest date', norm.kind === 'maintain' && /1,000–2,000 IU/.test(norm.supplement.dose) && norm.retestAt > 0);
+  ok('normal result → no card, no maintenance dose', norm === undefined, norm);
   const step = SUPP.fromBloods([sig('vitd', 'optimal', null, { value: 75, previousBand: 'out', previousSide: 'low', previous: { value: 30, date: '2026-09-01' } })], adult)[0];
-  ok('retest back in range → steps down to maintenance or stop, with a Why line', step.kind === 'stepdown' && /drop to the everyday dose|or stop/.test(step.line) && /up from 30/.test(step.why));
+  ok('retest back in range → no dose, ask the pharmacist about stopping, with a Why line', step.kind === 'stepdown' && !step.supplement && /pharmacist or doctor whether to keep taking it/.test(step.line) && /up from 30/.test(step.why));
   ok('food always comes first: food actions, then the supplement as a second step', low.every(c => c.food.length && /top up faster/.test(c.supplement.lead)));
-  ok('no routine doctor or pharmacist line on these cards', [...low, norm].every(c => !c.line && !c.doctor && !/doctor|pharmacist/i.test(JSON.stringify(c.supplement))));
+  ok('no routine doctor or pharmacist line on these cards', [...low].every(c => !c.line && !c.doctor && !/doctor|pharmacist/i.test(JSON.stringify(c.supplement))));
   ok('wording: "support"/"top up", never treat, cure or fix', !/\b(treat|cure|fix)\b/i.test(JSON.stringify([low, norm, step])));
 }
 {
@@ -91,12 +95,12 @@ const top = c => { const xs = (c.supplement?.dose || '').replace(/,/g, '').match
   ok('pregnancy → no dosed suggestion', !preg.supplement && /pregnancy/.test(preg.line));
   const kid = SUPP.fromBloods([sig('vitd', 'out', 'low'), sig('ferritin', 'out', 'low')], { age: 16, flags: [] });
   ok('under 18 → food first only, "ask a parent and your doctor"', kid.every(c => !c.supplement && /Ask a parent and your doctor/.test(c.line)));
-  const none = SUPP.fromBloods([sig('vitd', 'out', 'low')], { age: 30, flags: ['veg', 'lowSun'] })[0];
+  const none = SUPP.fromBloods([sig('vitd', 'out', 'low')], { age: 30, flags: ['veg', 'lowSun'], confirmedNone: true })[0];
   ok('no condition or medicine (vegetarian, indoors are not conditions) → the tiered dose', !!none.supplement && !none.line);
 }
 {
   const mine = [{ name: 'Vitamin D3', dose: '2000 IU' }, { name: 'Multivitamin', contains: 'vitamin D3 1000 IU' }];
-  const c = SUPP.fromBloods([sig('vitd', 'out', 'low')], { age: 30, flags: [], mine })[0];
+  const c = SUPP.fromBloods([sig('vitd', 'out', 'low')], { age: 30, flags: [], mine, confirmedNone: true })[0];
   ok('own stack + the app\'s suggestion would pass the upper limit → flagged, with the room left', /would go over the upper limit/.test(c.clash) && /at most 1,000 IU more/.test(c.clash), c.clash);
   const cl = SUPP.clashes([{ name: 'Vitamin D3', dose: '4000 IU' }, { name: 'Multivitamin', contains: 'vitamin D3 2000 IU' }]);
   ok('clash checker: duplicate vitamin D over the upper limit', cl.some(x => x.id === 'vitd' && x.level === 'warn' && /4,000 IU/.test(x.text)));
@@ -117,7 +121,8 @@ const top = c => { const xs = (c.supplement?.dose || '').replace(/,/g, '').match
   ok('blood log: low vitamin D → top-up', c?.kind === 'topup', c);
   S.longevity.bloods.push(e('vitd', 95, '2026-09-01'));
   c = SUPP.fromBloods(BP.getBloodsSignals(S), { age: 30 })[0];
-  ok('…after the retest, back in range → maintenance or stop', c?.kind === 'stepdown' && /1,000–2,000 IU/.test(c.supplement.dose), c);
+  // 13 Dec 2026 review (clinical.md): no previous low result authorises a dose; back in range → no dose.
+  ok('…after the retest, back in range → no dose, a pharmacist line', c?.kind === 'stepdown' && !c.supplement, c);
 }
 /* ---------- The reminder names the personal list ---------- */
 {

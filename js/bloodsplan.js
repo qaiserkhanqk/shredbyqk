@@ -27,7 +27,8 @@ export function ensure(S) {
   for (const [k, v] of Object.entries(blank())) if (w[k] == null) w[k] = v;
   return w;
 }
-const logOf = S => S?.longevity?.bloods || [];
+// Only saved results that can be read reach the plan, signals or supplements (13 Dec 2026 review, clinical.md validation).
+const logOf = S => B.validLog(S?.longevity?.bloods || []);
 const sexOf = S => S?.profile?.sex || (S?.profile?.gender === 'man' ? 'male' : S?.profile?.gender === 'woman' ? 'female' : null);
 
 /* ---------- 1. Bands ---------- */
@@ -50,14 +51,18 @@ export function band(rule, entry, sex) {
     || (rule.urgentTimesHigh && range.hi != null && v > rule.urgentTimesHigh * range.hi))
     return { band: 'urgent', side: range.lo != null && v < range.lo ? 'low' : range.hi != null && v > range.hi ? 'high' : (u.below != null && v < u.below ? 'low' : 'high'), range };
   if (rule.privateReview && range.source !== 'lab') return {band:'none',side:null,range};
+  // No range printed on the report: the result needs its lab range before anything changes. The typical range is shown
+  // as information only and never starts a plan action, a Today change or a supplement (13 Dec 2026 review, clinical.md
+  // missing range). Urgent values above still go to the doctor route.
+  if (range.source !== 'lab') return { band: 'none', side: null, range, needsLabRange: true };
   if (range.lo != null && v < range.lo) return { band: 'out', side: 'low', range };
   if (range.hi != null && v > range.hi) return { band: 'out', side: 'high', range };
   let o = pickSex(rule.optimal, sex, entry.id);
   if (rule.optimalPad && range.lo != null) o = [range.lo + rule.optimalPad, null];
   // Inside the lab's own printed range, the app's preferred target is a preference, not a lab flag (review 12 Dec 2026,
   // same as ferritin 40): band 'preferred', described privately, with no automatic plan, meal, supplement or Today
-  // change. With no lab range entered, the app's typical range applies and 'borderline' keeps its plan actions.
-  const pref = range.source === 'lab' ? 'preferred' : 'borderline';
+  // change. (With no lab range the result never gets here: see 'none' above.)
+  const pref = 'preferred';
   if (o && o[0] != null && v < o[0]) return { band: pref, side: 'low', range };
   if (o && o[1] != null && v > o[1]) return { band: pref, side: 'high', range };
   return { band: 'optimal', side: null, range };
@@ -72,7 +77,7 @@ export function latestFor(rule, log) {
 export function actionsFor(rule, b, sex) {
   if (rule.men && sex !== 'male') return { kind: 'none', actions: [] };
   if (b.band === 'urgent') return { kind: 'urgent', actions: [] };
-  if (rule.privateReview) return {kind:'none',actions:[]};
+  if (rule.privateReview || b.band === 'none') return {kind:'none',actions:[]};
   if (b.band === 'optimal' || b.band === 'preferred') return { kind: 'clear', actions: [] }; // preferred: inside the lab range
   const acts = rule[b.side]?.[b.band] || [];
   if ((rule.doctorOnly || []).includes(b.side) || !acts.length) return { kind: b.band === 'out' ? 'doctor' : 'none', actions: [] };
@@ -82,9 +87,11 @@ export function actionsFor(rule, b, sex) {
 /* ---------- Wording ---------- */
 const MONTH = t => new Date(t).toLocaleDateString('en-GB', { month: 'long' });
 const fmt = (e, si) => B.show(B.marker(e.id), e.unit, si);
+const fmtNow = e => B.shown(e).value; // the result itself: the number as typed from the report
 export function rangeText(e, r) {
-  if (r.source === 'none' || (r.lo == null && r.hi == null)) return 'no range saved';
-  const name = r.source === 'lab' ? 'lab range' : 'typical range';
+  if (r.source === 'none' || (r.lo == null && r.hi == null)) return 'needs its lab range';
+  if (r.source !== 'lab') return `needs its lab range; ${rangeText(e, { ...r, source: 'lab' }).replace('lab range', 'typical range')}, for information only`;
+  const name = 'lab range';
   if (r.lo != null && r.hi != null) return `${name} ${fmt(e, r.lo)}–${fmt(e, r.hi)}`;
   return r.lo != null ? `${name} ${fmt(e, r.lo)} and above` : `${name} up to ${fmt(e, r.hi)}`;
 }
@@ -92,7 +99,7 @@ export function rangeText(e, r) {
 export function whyText(rule, e, r, prev) {
   const m = B.marker(e.id), name = rule.markers.length > 1 ? m.name : rule.name;
   const was = prev ? `, ${prev.si > e.si ? 'down' : prev.si < e.si ? 'up' : 'the same as'}${prev.si === e.si ? '' : ' from'} ${fmt(e, prev.si)} in ${MONTH(prev.at)}` : '';
-  return `${name} ${fmt(e, e.si)} ${e.unit} (${rangeText(e, r)})${was}`;
+  return `${name} ${fmtNow(e)} ${B.shown(e).unit} (${rangeText(e, r)})${was}`;
 }
 
 /* ---------- 2. Update after an upload ---------- */
@@ -122,6 +129,7 @@ export function retireLegacyFerritin(w) {
 }
 /** A result older than this never changes the plan or suggests a supplement: it is due for a retest instead. */
 export const STALE_DAYS = 365;
+const sigOf = (e, stale) => JSON.stringify([e.id, e.at, e.si, e.unit || null, e.lo ?? null, e.hi ?? null, !!stale]);
 export function update(S, now = Date.now()) {
   const w = ensure(S), log = logOf(S), sex = sexOf(S);
   const card = { id: `bp_${now}`, at: now, day: null, added: [], kept: [], removed: [], doctor: [], urgent: [] };
@@ -136,10 +144,16 @@ export function update(S, now = Date.now()) {
       for (const c of mine) delete w.changes[c.key];
       if (mine.length) card.removed.push({ rule: rule.id, why: `${rule.name}: result removed`, back: false, keys: mine.map(c => c.key), texts: mine.map(c => c.text) });
       delete w.markers[rule.id];
+      // The result itself was deleted: its hold goes too (other urgent results keep theirs).
+      if (w.urgentOpen?.[rule.id]) { delete w.urgentOpen[rule.id]; if (!Object.keys(w.urgentOpen).length) w.holdUntil = Math.min(w.holdUntil || 0, now); }
     }
     if (!e || !B.marker(e.id)) continue;
-    const seen = w.markers[rule.id]; if (seen && seen.sampleAt >= e.at && seen.si === e.si) continue;
-    const b = band(rule, e, sex), stale = now - e.at > STALE_DAYS * DAY, why = whyText(rule, e, b.range, prev);
+    // The cache key is the whole result (value, unit, lab range) plus whether it is over a year old, so a corrected range
+    // or the passing of time re-evaluates: retained state always equals a fresh evaluation (13 Dec 2026 review, clinical.md
+    // correction and aging).
+    const stale = now - e.at > STALE_DAYS * DAY, sig = sigOf(e, stale);
+    const seen = w.markers[rule.id]; if (seen && seen.sig === sig) continue;
+    const b = band(rule, e, sex), why = whyText(rule, e, b.range, prev);
     // Urgent values still reach the doctor route even when old; everything else waits for a fresh result.
     const what0 = actionsFor(rule, b, sex), what = stale && what0.kind !== 'urgent' ? { kind: 'stale', actions: [] } : what0;
     card.day = Math.max(card.day || 0, e.at);
@@ -149,7 +163,10 @@ export function update(S, now = Date.now()) {
     const gone = mine.filter(c => !wantKeys.has(c.key));
     for (const c of gone) delete w.changes[c.key];
     if (gone.length) card.removed.push({ rule: rule.id, why, back: b.band === 'optimal', keys: gone.map(c => c.key), texts: gone.map(c => c.text) });
-    if (what.kind === 'urgent') { card.urgent.push({ rule: rule.id, why }); w.holdUntil = Math.max(w.holdUntil || 0, now + HOLD_DAYS * DAY); }
+    if (what.kind === 'urgent') { card.urgent.push({ rule: rule.id, why });
+      // An urgent result holds until the person says it has been seen to, however old it gets (13 Dec 2026 review).
+      if (!(w.resolved?.[rule.id] >= e.at)) { if (w.urgentOpen?.[rule.id]?.sampleAt !== e.at) w.holdUntil = Math.max(w.holdUntil || 0, now + HOLD_DAYS * DAY); (w.urgentOpen ||= {})[rule.id] = { sampleAt: e.at, why }; } }
+    else if (w.urgentOpen?.[rule.id] && w.urgentOpen[rule.id].sampleAt < e.at) delete w.urgentOpen[rule.id]; // a newer, non-urgent result
     if (what.kind === 'doctor') card.doctor.push({ rule: rule.id, why });
     for (const a of want) {
       const key = keyOf(rule.id, a.id);
@@ -159,8 +176,8 @@ export function update(S, now = Date.now()) {
         sampleAt: e.at, since: now, ...(a.perWeek ? { perWeek: a.perWeek } : {}), startIndex: 0 };
       card.added.push(key);
     }
-    const retestAt = stale ? now : b.band === 'optimal' || b.band === 'preferred' ? null : Math.max(e.at + (rule.retestWeeks || RETEST_WEEKS) * WEEK, now + 2 * WEEK);
-    w.markers[rule.id] = { band: b.band, side: b.side, sampleAt: e.at, si: e.si, unit: e.unit, id: e.id, retestAt, why, ...(stale ? { stale: true } : {}) };
+    const retestAt = stale ? now : ['optimal', 'preferred', 'none'].includes(b.band) ? null : Math.max(e.at + (rule.retestWeeks || RETEST_WEEKS) * WEEK, now + 2 * WEEK);
+    w.markers[rule.id] = { band: b.band, side: b.side, sampleAt: e.at, si: e.si, unit: e.unit, id: e.id, retestAt, why, sig, ...(stale ? { stale: true } : {}) };
   }
   if (!card.added.length && !card.removed.length && !card.doctor.length && !card.urgent.length) return null;
   // One card per upload: results saved on the same sample day join the card that is still open.
@@ -250,8 +267,15 @@ export function todayNotes(state) {
   const seen = new Set();
   return active(state).filter(c => c.area === 'recovery' && !seen.has(c.action) && seen.add(c.action)).map(changeText);
 }
-/** An urgent result in the last week: no training intensity increase. */
-export const holdActive = (state, now = Date.now()) => (state?.holdUntil || 0) > now;
+/** An urgent result in the last week, or one not yet marked as seen to: no training intensity increase. */
+export const holdActive = (state, now = Date.now()) => (state?.holdUntil || 0) > now || Object.keys(state?.urgentOpen || {}).length > 0;
+/** "I've seen a doctor about this": the person resolves the urgent hold for one rule's result (or all). */
+export function resolveUrgent(S, ruleId = null, now = Date.now()) {
+  const w = ensure(S), open = w.urgentOpen || {}, ids = ruleId ? [ruleId] : Object.keys(open);
+  let n = 0; for (const id of ids) if (open[id]) { (w.resolved ||= {})[id] = open[id].sampleAt; delete open[id]; n++; }
+  if (n && !Object.keys(open).length) w.holdUntil = Math.min(w.holdUntil || 0, now);
+  return n > 0;
+}
 /** The day's adjustment (js/personal.js combine), with no added sets while the hold is on. */
 export function adjust(r, state, now = Date.now()) {
   if (!holdActive(state, now)) return r;
@@ -265,6 +289,10 @@ export function adjust(r, state, now = Date.now()) {
 /** For the coach: 'never' (no results uploaded), 'retest' (a retest date reached) or 'current'. */
 export const bloodsStatus = (S, now = Date.now()) => (!logOf(S).length ? 'never' : retestsDue(S, now).length ? 'retest' : 'current');
 export function forSync(S) {
+  // Blood results are private: the coach copy carries no marker names, values, ranges, reasons or dates unless the person
+  // has said yes to sharing them (S.profile.shareBloods === true; no screen asks yet, so it is off). Linking a coach is not
+  // consent (13 Dec 2026 review, clinical.md disclosure; privacy.html: a coach never sees bloods).
+  if (S?.profile?.shareBloods !== true) return { status: 'private', results: [], changes: [], hold: null };
   // Coach linking alone does not authorise disclosing a private marker.
   const publicLog=logOf(S).filter(e=>e.id!=='ferritin');
   if(!publicLog.length && !holdActive(S?.bloodPlan))return {status:'never',results:[],changes:[],hold:null};
@@ -409,12 +437,19 @@ export function getBloodsSignals(S, now = Date.now()) {
     const xs = log.filter(e => e.id === id).sort((a, b) => a.at - b.at), last = xs.at(-1), prev = xs.length > 1 ? xs.at(-2) : null, m = B.marker(id);
     const rule = RULES.find(r => r.markers.includes(id) && (!r.men || sex === 'male'));
     let band = 'none', side = null;
+    // With no lab range printed, a result is 'none' (needs its lab range) unless it is urgent or for a doctor soon; the
+    // typical range never feeds the brain or the supplement cards (13 Dec 2026 review, clinical.md missing range).
     const bandOf = x => { if (rule && !m?.hormone) { const b = band_(rule, x, sex); return [b.band, b.side]; }
-      const a = B.assess(x, sex); return [a.level === 'within' ? 'within' : a.level === 'none' ? 'none' : 'outside', a.where || null]; };
+      const a = B.assess(x, sex);
+      if (a.rangeSource !== 'lab' && a.level !== 'urgent' && a.level !== 'review') return ['none', null];
+      return [a.level === 'within' ? 'within' : a.level === 'none' ? 'none' : 'outside', a.where || null]; };
     [band, side] = bandOf(last); const [previousBand, previousSide] = prev ? bandOf(prev) : [null, null];
     const d = prev ? last.si - prev.si : null, eps = Math.abs(prev?.si || 0) * 0.05;
-    return { id, name: m?.name || id, band, side, value: last.si, unit: last.unit, date: B.dayKey(last.at), at: last.at,
-      trend: prev == null ? null : Math.abs(d) <= eps ? 'flat' : d > 0 ? 'up' : 'down', previous: prev ? { value: prev.si, date: B.dayKey(prev.at) } : null, previousBand, previousSide,
+    // value and unit always belong together: the number as on the report, in its unit; si / siUnit is the stored number
+    // (13 Dec 2026 review, clinical.md units: 12 ng/mL showed as 29.952 "ng/mL"). previous is shown in the same unit.
+    const now_ = B.shown(last), prevValue = prev ? B.show(m, now_.unit, prev.si) : null;
+    return { id, name: m?.name || id, band, side, value: now_.value, unit: now_.unit, si: last.si, siUnit: m?.units[0] || null, date: B.dayKey(last.at), at: last.at,
+      trend: prev == null ? null : Math.abs(d) <= eps ? 'flat' : d > 0 ? 'up' : 'down', previous: prev ? { value: prevValue, si: prev.si, date: B.dayKey(prev.at) } : null, previousBand, previousSide,
       stale: now - last.at > STALE_DAYS * DAY, hormone: !!m?.hormone, retestDue: due.has(id) || now - last.at > STALE_DAYS * DAY, ...(last.phase ? { phase: last.phase } : {}), ...(last.time ? { time: last.time } : {}) };
   }).sort((a, b) => b.at - a.at);
 }

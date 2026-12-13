@@ -86,7 +86,8 @@ for (const [who, profile] of [['16-year-old', { ...base, age: 16 }], ['age not s
 {
   let asked = 0; const d = db({ ...base, age: 16 });
   const r = await answer(base.id, { db: d, now, gemini: false, ai: async () => { asked++; return '{"reply":"2 anday nashte mein."}'; } });
-  check('server, not Gemini (e.g. OpenAI): left as it was', asked === 1 && r.kind === 'reply', { asked, r });
+  // Deliberate change, 13 Dec 2026 review (mind.md M03): adults only for every AI provider, not only Gemini.
+  check('server, not Gemini (e.g. OpenAI), 16-year-old: model never called either', asked === 0 && r.kind === 'handover', { asked, r });
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

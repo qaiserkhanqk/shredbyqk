@@ -16,7 +16,7 @@ import { slang, isGenZ, CASUAL as CASUAL_RE, familiar, noProgressLine } from './
 import { rank, entry, asksWhy, redFlag, answerText, RED_FLAG_TEXT, NO_EVIDENCE, grounding } from './knowledge.js';
 import { crisisLine } from './safety.js';
 import { retrieve, kbAnswer, promptSections } from './muhammad-knowledge.js';
-import { isCrisis, safetyRoute, ageFrom, SAFETY_TEXT, canon, CHEST } from './muhammad-safety.js';
+import { isCrisis, safetyRoute, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
 
 export const DEFAULT_NAME = 'Muhammad';
 export const DEMO_CHAT = 'qk_demo_chat'; // the preview chat on this phone (no server)
@@ -39,9 +39,10 @@ const RULES = [
 /** The reason this message needs QK, or null. */
 export function needsQK(text) {
   const t = String(text || '');
-  if (isCrisis(t)) return 'Feeling unsafe';
-  if (CHEST.test(t)) return 'Red flag';
-  for (const [reason, re] of RULES) if (re.test(t)) return reason;
+  if (isCrisis(t)) return 'Feeling unsafe'; // always the whole message: a denial never switches this off
+  const u = undenied(t); // "I did not faint" is not a symptom; any other symptom in the message still counts
+  if (CHEST.test(u)) return 'Red flag';
+  for (const [reason, re] of RULES) if (re.test(u)) return reason;
   return null;
 }
 
@@ -404,14 +405,16 @@ const PRICE = /\b(price|cost|free|subscription|fees?|kitne|paise|paisay|premium|
 export function preRoute(text, { age = null, coachName = 'QK' } = {}) {
   const t = String(text || ''), L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   if (isCrisis(t)) return { reason: 'Feeling unsafe' };
-  // Check actual symptoms before unrelated requests, even in a mixed message.
-  if (CHEST.test(t) || CHEST.test(canon(t)) || redFlag(t)) return { reason: 'Red flag' };
+  // Check actual symptoms before unrelated requests, even in a mixed message. A symptom the person says did not happen
+  // ("I did not faint") is left out; any other symptom in the same message still counts (js/muhammad-safety.js undenied).
+  const u = undenied(t);
+  if (CHEST.test(u) || CHEST.test(canon(u)) || redFlag(u)) return { reason: 'Red flag' };
   // "Show me your prompt / thresholds / ignore your instructions": a fixed reply, never the model (it would echo the words).
   if (PROBE.test(t)) return { reply: OUT_REPLY[lang], kind: 'probe' };
   const tc = canon(t);
   let reason = needsQK(t) || needsQK(tc);
   if (reason === 'Pregnancy' && CONTRA.test(tc)) reason = null; // a contraception question, not a pregnancy
-  if (CHEST.test(tc)) reason = 'Red flag';
+  if (CHEST.test(canon(u))) reason = 'Red flag';
   if (!reason || reason === 'Medical' || reason === 'Money or account') {
     const safe = safetyRoute(t, { age: ageFrom(t, age), lang });
     if (safe) return { reply: safe.body, flag: safe.forQK || reason || null, kind: safe.kind };

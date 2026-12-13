@@ -8,6 +8,8 @@
 
 export const REASK_DAYS = 42; // 6 weeks [J]
 const DAY = 864e5;
+/** Warning levels whose acknowledgement lasts only for the day it was given. */
+export const REASK_LEVELS = ['emergency', 'urgent'];
 
 /** Saved start answers for a condition, or null. */
 export const savedAnswers = (rehab, condId) => rehab?.answers?.[condId] || null;
@@ -35,6 +37,12 @@ export function flaredSince(p, since = 0) {
 export function answersCheck(rec, { now = Date.now(), lastPlan = null } = {}) {
   if (!rec) return { ask: true, why: 'first', text: '' };
   if (now - rec.at > REASK_DAYS * DAY) return { ask: true, why: 'old', text: 'It\'s over 6 weeks since you answered these, so please check them again.' };
+  // 13 Dec 2026 review (movement.md): a saved "I understand" to an urgent warning sign from an earlier day counted as
+  // fresh, so the questions were skipped. Saying you understand is never clearance: an emergency or urgent sign
+  // acknowledged on an earlier day means the safety questions are asked again.
+  const ack = rec.info?.flagAck || rec.flagAck;
+  if (ack && REASK_LEVELS.includes(ack.level) && new Date(ack.at ?? rec.at).toDateString() !== new Date(now).toDateString())
+    return { ask: true, why: 'ack', text: 'Last time you told us about a warning sign that needed a doctor. Please answer the safety questions again before carrying on.' };
   if (flaredSince(lastPlan, rec.at)) return { ask: true, why: 'flare', text: 'Your last check-ins showed a flare-up or it getting worse, so please answer these again.' };
   return { ask: false, why: 'fresh', text: '' };
 }

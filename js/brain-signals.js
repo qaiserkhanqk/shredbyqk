@@ -10,7 +10,7 @@
 // until those exist the adapter returns empty and those rules simply never fire.
 // Pure apart from reading the adapters; tests/daybrain.test.mjs. Rules: js/brain-rules.js. Decision: js/brain-today.js.
 import { loadSpike, dayKey } from './load.js';
-import { addDays } from './health.js';
+import { addDays, nightSleepMin } from './health.js';
 import { isEstimate, measured } from './readyone.js';
 import { targets, maintenance } from './nutrition.js';
 import { e1rm } from './bests.js';
@@ -101,7 +101,7 @@ function recovery(S, today, out, opts) {
   const h = S.health?.data || {}, last = addDays(today, -1), from = addDays(today, -BASE_DAYS - 1);
   // Sleep: what they typed today wins, else last night's main sleep from Apple Health / Health Connect.
   const nights = h.nights || {}, typed = (S.readiness || []).find(r => dayKey(r.at) === today && +r.sleepH > 0);
-  const nightH = n => (n.asleepMin + (n.splitMin || 0)) / 60; // split sleep counts; naps do not (js/health.js)
+  const nightH = n => nightSleepMin(n) / 60; // split sleep counts; naps do not (js/health.js)
   const night = nights[last], hours = typed ? +typed.sleepH : night ? nightH(night) : null;
   if (hours != null) {
     const base = baselineOf(Object.entries(nights).filter(([k]) => k >= from && k < last).map(([, n]) => nightH(n)), MIN_BASE.health);

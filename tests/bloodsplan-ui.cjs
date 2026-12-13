@@ -70,7 +70,8 @@ function reportPdf() {
       if (!(await h.vis('#bdAdd'))) await h.tap('[data-bdup]');
       check('Bloods page: a PDF or typing (no photo reader in a browser)', await p.isDisabled('[data-lgbscan]') && !!(await p.$('#bdPdf')) && !!(await p.$('#lgbVal')));
       await p.evaluate(() => document.querySelectorAll('#bdAdd details').forEach(d => { d.open = true; }));
-      await p.selectOption('#lgbId', 'hb'); await p.fill('#lgbVal', '105'); await h.tap('[data-lgbadd]'); await p.waitForTimeout(600);
+      // 13 Dec 2026 review (clinical.md missing range): plan changes need the lab's printed range, so it is typed too.
+      await p.selectOption('#lgbId', 'hb'); await p.fill('#lgbVal', '105'); await p.fill('#lgbLo', '120'); await p.fill('#lgbHi', '155'); await h.tap('[data-lgbadd]'); await p.waitForTimeout(600);
       check('typed result saved', ((await h.S()).longevity?.bloods || []).some(x => x.id === 'hb'), JSON.stringify((await h.S()).longevity?.bloods || null));
       await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(1200);
       const st = await h.S();
@@ -154,7 +155,7 @@ function reportPdf() {
     {
       const { c, p, errs } = await ctx(), h = helpers(p);
       await signUp(p); await p.waitForTimeout(600);
-      await h.setS(`S.longevity ||= {}; S.longevity.bloods = [{ id: 'hba1c', si: 6.0, unit: '%', at: Date.now() - 3 * ${DAY} }];`); await p.goto('https://shred.local/'); await p.waitForTimeout(1200);
+      await h.setS(`S.longevity ||= {}; S.longevity.bloods = [{ id: 'hba1c', si: 6.0, unit: '%', hi: 5.6, at: Date.now() - 3 * ${DAY} }]; /* lab range: 13 Dec 2026 review */`); await p.goto('https://shred.local/'); await p.waitForTimeout(1200);
       check('HbA1c 6.0 → changes', !!(await h.S()).bloodPlan.changes['hba1c:easyCardio']);
       await p.evaluate(() => localStorage.setItem('qk_coach_bloodplan', JSON.stringify({ 'this-phone': { at: new Date(Date.now() + 1000).toISOString(), edits: { 'hba1c:lessSugar': { remove: true }, 'hba1c:easyCardio': { perWeek: 3, note: 'Walk after iftar' } } } })));
       await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
@@ -217,6 +218,11 @@ function reportPdf() {
       check('"Tests to request" card: first name only, no Rx, lab or doctor can advise', /Tests to request/.test(card) && /Bilal/.test(card) && !/Ahmed|℞|\bRx\b/.test(card) && /lab or your doctor can advise/.test(card), card);
       await h.setS(`S.longevity ||= {}; S.longevity.bloods = [{ id: 'vitd', si: 35, unit: 'nmol/L', at: Date.now() - 2 * ${DAY}, lo: 50, hi: 150 }];`);
       await p.goto('https://shred.local/'); await p.waitForTimeout(1000); await toBloods(p);
+      // 13 Dec 2026 review (clinical.md medication): no dose until the person confirms no conditions and no regular medicines.
+      const pre = await h.text('#bpSupps');
+      check('unconfirmed: food first, no dose, and the "no conditions, no medicines" button', /Food first/.test(pre) && !/4,000 IU|top up faster/.test(pre) && await h.vis('#bpSupps [data-bpsupp=confirmnone]'), pre);
+      await h.tap('#bpSupps [data-bpsupp=confirmnone]'); await p.waitForTimeout(400);
+      check('…the answer is saved', (await h.S()).food?.supp?.confirmedNone === true);
       const sup = await h.text('#bpSupps');
       check('supplements from results: food first, then "if you\'d rather top up faster"', sup.indexOf('Food first') >= 0 && sup.indexOf('Food first') < sup.indexOf('top up faster') && /4,000 IU/.test(sup), sup);
       check('…no routine doctor line on the card', !/doctor|pharmacist/i.test(await h.text('[data-suppcard^="vitd"]')));
