@@ -4,6 +4,8 @@ import { crisisLine as localHelp } from './safety.js';
 import { videoHtml } from './exvideos.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
+import * as SD from './signup-draft.js';
+import { RUN_GOALS } from './run-adapter.js'; // sign-up draft, kept apart from the live plan until Use my plan (complete brief, section 2)
 import { localUserId as cycleLocalUserId, hasCycleRecord } from './cycle/store.js';
 const cycleVault = () => hasCycleRecord(); // presence of the encrypted Cycle record, for the owner check (js/owner.js) // owner tag for sign-up cycle answers held in memory
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
@@ -5720,9 +5722,12 @@ function applyCycleFlag() {
   // A man never sees period tracking (product owner, 2026-12-06), in Profile as at sign-up.
   const man = S.profile.gender === 'man'; // their own sign-up answer (the profile's default sex is 'male', so not that)
   if (man && readFlags().cycleTracking) setFlag('cycleTracking', false);
-  $('#profileCycle').closest('label').hidden = man;
+  $('#profileCycle').closest('label').hidden = man; drawMeCycle();
   $('#profileCycle').disabled = minor; $('#profileCycleNote').hidden = !minor; $('#profileCycleNote').textContent = minor ? ABOUT_NOTES.under18 : '';
   const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ $('#cycleTabBtn').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = true; /* its own tab (QK, 2026-12-06), plus the Home card */ if (!on && $('#cycle').classList.contains('on')) tab('today'); $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
+// Availability is not tracking: opening it shows Cycle's own consent screen; nothing is saved before she agrees.
+function drawMeCycle() { const b = $('#meCycle'); if (b) b.hidden = !(S.profile.gender === 'woman' && +S.profile.age >= 18) || !!S.prefs?.cycleHidden; }
+$('#meCycle')?.addEventListener('click', () => tab('cycle'));
 $('#flagCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 $('#profileCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 
@@ -5740,10 +5745,7 @@ function renderAbout() {
   const r = personalise({ gender: about.gender, age: about.age, periods: about.periods, notNow: about.notNow });
   $('#aboutYou').innerHTML = `<div class="about-q"><b>Which best describes you?</b>${chips('gender', GENDERS)}</div>
     <label class="field about-q" id="aboutAge"><b>How old are you?</b><input id="aboutYears" type="number" inputmode="numeric" min="13" max="99" placeholder="e.g. 30" value="${about.years || ''}"></label>
-    <div class="about-q" id="aboutPeriods" ${r.ask.periods ? '' : 'hidden'}><b>Would you like to track your periods?</b>${chips('periods', PERIODS)}</div>
-    <div class="about-q" id="aboutNotNow" ${r.ask.notNow ? '' : 'hidden'}><b>Which applies to you?</b>${chips('notNow', NOT_NOW)}</div>
-    ${r.flags.cycleTracking ? `<div class="about-q" id="aboutCycle">${cycleSetup.setupHTML(about.cycle || {}, { id: 'obCycleSetup' })}</div>` : ''}
-    <p class="note" id="aboutNote" ${r.note ? '' : 'hidden'}>${esc(r.note || '')}</p>
+    <p class="note" id="aboutNote" ${about.age === 'under18' ? '' : 'hidden'}>${esc(about.age === 'under18' ? (r.note || '') : '')}</p>
     <p class="note">Stays on this phone. Change it any time.</p>`;
   $('#aboutYears').onchange = e => { const v = Math.round(+e.target.value); about.years = v >= 13 && v <= 99 ? v : undefined; delete about.periods; delete about.notNow; renderAbout(); };
 }
@@ -5760,10 +5762,12 @@ function applyAbout() {
   const yrs = Math.round(+$('#aboutYears')?.value); if (yrs >= 13 && yrs <= 99) { about.years = yrs; if (S.profile.age !== yrs) S.profile.ageSetAt = Date.now(); S.profile.age = yrs; $('#pAge') && ($('#pAge').value = yrs); persist(); }
   about.age = ageBandOf(about.years);
   if (S.profile.aboutDone || !about.gender) return null;
-  const a = { gender: about.gender, age: about.age, periods: about.periods, notNow: about.notNow };
+  // Complete brief (13 Dec 2026), stage 7: period, pregnancy and life-stage questions are asked only inside the private
+  // Cycle route, after consent. Sign-up records sex and age only; it never switches tracking on.
+  const a = { gender: about.gender, age: about.age };
   const r = personalise(a);
-  if ((r.ask.age && !a.age) || (r.ask.periods && !a.periods) || (r.ask.notNow && !a.notNow)) return null; // not finished: ask again next time
-  for (const [k, v] of Object.entries(r.flags)) setFlag(k, v);
+  if (r.ask.age && !a.age) return null; // age still open: ask again next time
+  if (a.age === 'under18' && readFlags().cycleTracking) setFlag('cycleTracking', false);
   S.profile.gender = about.gender; S.profile.ageBand = a.age || null; S.profile.aboutDone = true;
   if (r.sex) { S.profile.sex = r.sex; $('#pSex').value = r.sex; }
   persist(); applyCycleFlag();
@@ -5800,10 +5804,22 @@ if (new URLSearchParams(location.search).get('start') === 'today' && joined()) {
 // Short sign-up (QK, 2026-12-12, docs/research/ux-benchmark-2026-12-12-mind-signup-overall.md 4.6): six screens at most.
 // Focus, goal (or sport and position, or the injury), about you, height and weight, training, plan. Everything else is
 // asked later, one question a day on Home (js/laterq.js). OB_ALL also lists the retired screens so they stay hidden.
-const OB_STEPS = ['ob2', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obAbout', 'obBody', 'obTrain', 'ob3'];
-const OB_ALL = [...OB_STEPS, 'obPosture', 'obActivity', 'obFood', 'obMind', 'obBloods'];
+// The nine stages (QK complete brief, 13 Dec 2026, section 2): Welcome · About you · Primary goal · Lifestyle · Your plan
+// (route questions only) · Nutrition · Optional health · Personalised plan · Home. Screens map onto stages below.
+const OB_STEPS = ['ob2', 'obAbout', 'obBody', 'obRoute', 'obLife', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obHybridQ', 'obWell', 'obTrain', 'obFood', 'obMind', 'obBloods', 'ob3'];
+const OB_ALL = [...OB_STEPS, 'obPosture', 'obActivity'];
+const OB_STAGE = { obAbout: 'about', obBody: 'about', obRoute: 'goal', obLife: 'lifestyle', obGoal: 'plan', obSport: 'plan', obRole: 'plan', obInjury: 'plan', obHybridQ: 'plan', obWell: 'plan', obTrain: 'plan', obFood: 'food', obMind: 'health', obBloods: 'health', ob3: 'review' };
 const obHist = []; let obCur = 'ob2';
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
+// The sign-up draft (js/signup-draft.js): owner-scoped, on this phone only, never holding cycle or reproductive answers.
+const OB_DRAFT_KEY = 'shred_signup_draft';
+const obOwner = () => { try { return cloud?.uid || cycleLocalUserId(); } catch { return null; } };
+let obDraft = null;
+function saveObDraft() { try { if (obDraft) localStorage.setItem(OB_DRAFT_KEY, JSON.stringify(obDraft)); } catch { /* storage blocked: the draft lives for this session */ } }
+function loadObDraft() { try { return SD.loadDraft(localStorage.getItem(OB_DRAFT_KEY), obOwner()); } catch { return null; } }
+const draftSet = (sec, k, v) => { if (!obDraft) obDraft = SD.blankDraft(obOwner()); obDraft = SD.setAnswer(obDraft, sec, k, v); saveObDraft(); };
+let obAth = null; // the sport, role, level and season being chosen: becomes S.athlete only on Use my plan
+let obHyb = null; // the gym + running week being chosen: becomes S.hybrid only on Use my plan
 let obArea = null, obGoalKey = null, obHybrid = false; // obHybrid: picked Hybrid athlete on the focus step (area stays 'physical')
 const obStep = (n, back = false) => {
   const id = typeof n === 'number' ? [null, 'ob2', 'ob3'][n - 1] : n;
@@ -5813,10 +5829,12 @@ const obStep = (n, back = false) => {
   $('#obIntro').hidden = id !== 'ob2'; $('#welcome').classList.toggle('stepped', id !== 'ob2');
   // Step counter: physical health has one more question (the goal).
   // Each branch has its own questions: physical health the goal, athletes their sport and position, rehab the injury.
-  const order = OB_STEPS.filter(x => (x !== 'obGoal' || !obArea || (obArea === 'physical' && !obHybrid)) && (!['obSport', 'obRole'].includes(x) || obArea === 'performance') && (x !== 'obInjury' || obArea === 'rehab') && (x !== 'obTrain' || !obArea || obArea === 'physical' || obArea === 'performance')), i = order.indexOf(id);
+  // Route-aware progress: the stages this route shows (rehab and wellbeing have no food stage).
+  const order = SD.stagesFor(obDraft?.route), i = Math.max(0, order.indexOf(OB_STAGE[id]));
+  if (obDraft && id !== 'ob2') { obDraft = { ...obDraft, screen: id }; saveObDraft(); } // resume here after a restart
   $('#obProgress').hidden = id === 'ob2'; if ($('#obPrivacy')) $('#obPrivacy').hidden = id !== 'ob2';
-  $('#obStepText').textContent = id === 'ob3' ? 'Last step' : `Step ${i + 1} of ${order.length}`;
-  $('#obBar').style.width = `${Math.round((i + 1) / order.length * 100)}%`;
+  $('#obStepText').textContent = id === 'ob3' ? 'Last step' : `Step ${i + 1} of ${order.length + 1}`;
+  $('#obBar').style.width = `${Math.round((i + 1) / (order.length + 1) * 100)}%`;
   $('#welcome').scrollTo?.(0, 0);
 };
 // Back: one screen at a time. The screens keep what was tapped; a new focus clears the answers that hung off the old one.
@@ -5827,22 +5845,111 @@ $('#obBack').onclick = () => { const prev = obHist.pop(); if (prev) obStep(prev,
 // It is stored as area 'physical' (focus 'train') with goal 'hybrid', so the later steps treat it as physical health;
 // obHybrid only drops the goal question from the step counter.
 const OB_HYBRID = '<button type="button" id="obHybrid" data-area="hybrid" data-focus="train"><b>Hybrid athlete</b><span>Run and lift</span></button>';
-function drawObAreas() { $('#obAreas').innerHTML = [...journey.AREAS.filter(a => a.id !== 'mental'), ...journey.AREAS.filter(a => a.id === 'mental')].map(a => `<button type="button" data-area="${a.id}" data-focus="${a.focus}"><b>${esc(a.label)}</b><span>${esc(a.sub)}</span></button>${a.id === 'performance' ? OB_HYBRID : ''}`).join(''); }
-const toAbout = () => { if (S.profile.aboutDone) return toBody(); renderAbout(); obStep('obAbout'); };
-$('#ob2').onclick = e => {
+// Stage 3: five routes (js/signup-draft.js ROUTES); data-area keeps the identifiers the rest of the app uses.
+const OB_ROUTE_AREA = { physical: 'physical', sport: 'performance', hybrid: 'hybrid', rehab: 'rehab', wellbeing: 'mental' };
+function drawObAreas() { $('#obAreas').innerHTML = SD.ROUTES.map(r => `<button type="button" data-area="${OB_ROUTE_AREA[r.id]}" data-route="${r.id}" data-focus="${r.focus}"${r.id === 'hybrid' ? ' id="obHybrid"' : ''}><b>${esc(r.label)}</b><span>${esc(r.sub)}</span></button>`).join(''); }
+function drawObAreasOld() { $('#obAreas').innerHTML = [...journey.AREAS.filter(a => a.id !== 'mental'), ...journey.AREAS.filter(a => a.id === 'mental')].map(a => `<button type="button" data-area="${a.id}" data-focus="${a.focus}"><b>${esc(a.label)}</b><span>${esc(a.sub)}</span></button>${a.id === 'performance' ? OB_HYBRID : ''}`).join(''); }
+const toAbout = () => { renderAbout(); if ($('#aboutName') && S.profile.name) $('#aboutName').value = S.profile.name; obStep('obAbout'); };
+const toRoute = () => { drawObAreas(); obStep('obRoute'); };
+$('#obMake').onclick = () => { obDraft ||= loadObDraft() || SD.blankDraft(obOwner()); saveObDraft(); toAbout(); };
+// Sign in: the existing email code in Me › Your coach. Nothing is set up or invented for them meanwhile.
+$('#obSignIn').onclick = () => { $('#welcome').hidden = true; bindPlan(); renderToday(); tab('progress'); setTimeout(() => { const c = $('#coachLink'); if (c) { c.hidden = false; c.open = true; c.scrollIntoView?.({ block: 'center' }); } }, 300); };
+$('#obExplore').onclick = () => { $('#qkStart').hidden = false; $('#obStart').hidden = true; $('#qkStart').scrollIntoView?.({ block: 'start' }); };
+$('#obRoute').onclick = e => {
   const b = e.target.closest('[data-area]'); if (!b) return;
+  obDraft = SD.chooseRoute(obDraft || SD.blankDraft(obOwner()), b.dataset.route || (b.dataset.area === 'hybrid' ? 'hybrid' : b.dataset.area === 'performance' ? 'sport' : b.dataset.area === 'mental' ? 'wellbeing' : b.dataset.area)); saveObDraft();
+  obAth = obDraft.route === 'sport' ? obAth : null; obHyb = obDraft.route === 'hybrid' ? obHyb : null; // a new route clears the old route's choices
   obHybrid = b.dataset.area === 'hybrid'; obArea = obHybrid ? 'physical' : b.dataset.area;
   // A changed mind (Back, then another focus): drop what belonged to the earlier choice.
   if (obArea !== 'performance') delete S.athlete; if (obArea !== 'rehab') delete S.profile.injuryArea; if (!obHybrid) delete S.hybridOffer; delete S.profile.goal; obGoalKey = null;
   try { getVideoLandmarker().catch(() => {}); } catch {} // warm the model up in the background; never block the next step
-  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; S.hybridOffer = true; persist(); return toAbout(); } // the hybrid week is built on the Training tab
+  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; persist(); return toLife(); }
   S.profile.area = obArea; S.profile.focus = b.dataset.focus; persist();
+  if (obArea !== 'physical' && obArea !== 'performance') { obGoalKey = journey.goalFor(obArea); if (obGoalKey) S.profile.goal = obGoalKey; persist(); }
+  toLife();
+};
+// After stage 4, the route's own questions (stage 5). Only what the chosen route needs.
+function toRouteQs() {
+  if (obHybrid) return toHybridQ();
   if (obArea === 'physical') { drawObGoals(); return obStep('obGoal'); }
   if (obArea === 'performance') { drawObSports(); return obStep('obSport'); }
   if (obArea === 'rehab') { drawObInjuries(); return obStep('obInjury'); }
-  obGoalKey = journey.goalFor(obArea); if (obGoalKey) S.profile.goal = obGoalKey; persist();
-  toAbout();
+  drawObWell(); obStep('obWell');
+}
+/* Stage 4 · Lifestyle. Work sets the daily-movement estimate once (no double counting with steps). */
+const OB_WORK_BAND = { seated: 'sitting', mixed: 'light', feet: 'active', physical: 'very' };
+const OB_SHIFTS = [['regular', 'Regular hours'], ['changing', 'Changing shifts']];
+const OB_LIMIT = [['none', 'No'], ['yes', 'Yes']];
+function drawObLife() {
+  const pick = (list, key, attr) => list.map(([k, l]) => { const on = S.profile[key] === k; return `<button type="button" class="${on ? 'on' : ''}" data-${attr}="${k}" aria-pressed="${on}"><b>${esc(l)}</b></button>`; }).join('');
+  $('#obWork').innerHTML = pick(SD.WORK, 'workType', 'work');
+  $('#obExp').innerHTML = pick(SD.EXPERIENCE, 'trainingAge', 'exp');
+  $('#obShifts').innerHTML = pick(OB_SHIFTS, 'shifts', 'shift');
+  const lim = S.profile.limitation ? 'yes' : (S.profile.limitationNone ? 'none' : null);
+  $('#obLimit').innerHTML = OB_LIMIT.map(([k, l]) => `<button type="button" class="${lim === k ? 'on' : ''}" data-limit="${k}" aria-pressed="${lim === k}"><b>${l}</b></button>`).join('');
+  $('#obLimitWhere').hidden = lim !== 'yes';
+  $('#obLimitWhere').innerHTML = AREAS.map(a => { const on = S.profile.limitation?.area === a; return `<button type="button" class="${on ? 'on' : ''}" data-limwhere="${esc(a)}" aria-pressed="${on}"><b>${esc(a)}</b></button>`; }).join('');
+}
+const toLife = () => { drawObLife(); obStep('obLife'); };
+$('#obLife').onclick = e => {
+  const w = e.target.closest('[data-work]'), x = e.target.closest('[data-exp]'), sh = e.target.closest('[data-shift]'), l = e.target.closest('[data-limit]'), lw = e.target.closest('[data-limwhere]');
+  if (w) { S.profile.workType = w.dataset.work; S.profile.stepsBand = OB_WORK_BAND[w.dataset.work]; markAsked('activity'); draftSet('lifestyle', 'work', w.dataset.work); }
+  else if (x) { S.profile.trainingAge = x.dataset.exp; draftSet('lifestyle', 'experience', x.dataset.exp); }
+  else if (sh) { S.profile.shifts = sh.dataset.shift; draftSet('lifestyle', 'shifts', sh.dataset.shift); }
+  else if (l) { if (l.dataset.limit === 'none') { delete S.profile.limitation; S.profile.limitationNone = true; } else { S.profile.limitation ||= { at: Date.now() }; delete S.profile.limitationNone; } draftSet('lifestyle', 'limitation', l.dataset.limit); }
+  else if (lw) { S.profile.limitation = { area: lw.dataset.limwhere, at: Date.now() }; draftSet('lifestyle', 'limitationArea', lw.dataset.limwhere); }
+  else return;
+  persist(); drawObLife();
 };
+$('#obLifeNext').onclick = () => toRouteQs();
+$('#obLifeSkip').onclick = () => toRouteQs();
+/* Stage 5 · General wellbeing: one priority, a time of day, and a first step. No gym, calories or days. */
+const OB_WELL = [['sleep', 'Sleep', 'Wind down and sleep better'], ['stress', 'Stress', 'Calm in a few minutes'], ['focus', 'Focus', 'Clearer, steadier attention'], ['move', 'Everyday movement', 'Walk and move more']];
+const OB_WELL_TIME = [['morning', 'Morning'], ['evening', 'Evening'], ['any', 'Any time']];
+function drawObWell() {
+  const w = S.profile.wellbeing || {};
+  $('#obWellPick').innerHTML = OB_WELL.map(([k, l, sub]) => `<button type="button" class="${w.priority === k ? 'on' : ''}" data-well="${k}" aria-pressed="${w.priority === k}"><b>${esc(l)}</b><span>${esc(sub)}</span></button>`).join('');
+  $('#obWellTime').innerHTML = OB_WELL_TIME.map(([k, l]) => `<button type="button" class="${w.time === k ? 'on' : ''}" data-welltime="${k}" aria-pressed="${w.time === k}"><b>${esc(l)}</b></button>`).join('');
+}
+$('#obWell').onclick = e => {
+  const a = e.target.closest('[data-well]'), t = e.target.closest('[data-welltime]'); if (!a && !t) return;
+  const w = (S.profile.wellbeing ||= {});
+  if (a) { w.priority = a.dataset.well; draftSet('plan', 'priority', a.dataset.well); } else { w.time = t.dataset.welltime; draftSet('plan', 'time', t.dataset.welltime); }
+  persist(); drawObWell();
+};
+$('#obWellNext').onclick = () => toMind();
+/* Stage 5 · Gym + running: one combined week (js/hybrid.js). Run days are chosen here and can be changed before Use my plan. */
+const OB_DOW = [1, 2, 3, 4, 5, 6, 0], OB_DOW_NAME = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function obHybDefault() { return { runGoal: 'general', active: 5, gym: 3, run: 2, runDows: [2, 6], doubles: false }; }
+function drawObHybrid() {
+  const h = obHyb ||= obHybDefault();
+  $('#obRunGoal').innerHTML = [{ id: 'general', name: 'Just build a base' }, ...RUN_GOALS.filter(g => g.id !== 'general')].map(g => `<button type="button" class="${h.runGoal === g.id ? 'on' : ''}" data-rungoal="${g.id}" aria-pressed="${h.runGoal === g.id}"><b>${esc(g.name || g.label || g.id)}</b></button>`).join('');
+  $('#obActiveDays').innerHTML = [3, 4, 5, 6].map(n => `<button type="button" class="${h.active === n ? 'on' : ''}" data-active="${n}" aria-pressed="${h.active === n}">${n}</button>`).join('');
+  const splits = []; for (let r = 1; r < h.active; r++) splits.push([h.active - r, r]);
+  $('#obSplit').innerHTML = splits.map(([g, r]) => { const on = h.gym === g && h.run === r; return `<button type="button" class="${on ? 'on' : ''}" data-split="${g}:${r}" aria-pressed="${on}"><b>${g} gym + ${r} run${r > 1 ? 's' : ''}</b></button>`; }).join('');
+  $('#obRunDays').innerHTML = OB_DOW.map(d => { const on = h.runDows.includes(d); return `<button type="button" class="day ${on ? 'on' : ''}" data-rundow="${d}" aria-pressed="${on}">${OB_DOW_NAME[d]}</button>`; }).join('');
+  $('#obDoubles').checked = !!h.doubles;
+  const err = h.runDows.length !== h.run ? `Pick ${h.run} run day${h.run > 1 ? 's' : ''} (you have ${h.runDows.length}).` : '';
+  $('#obHybridErr').hidden = !err; $('#obHybridErr').textContent = err;
+}
+const toHybridQ = () => { drawObHybrid(); obStep('obHybridQ'); };
+$('#obHybridQ').onclick = e => {
+  const h = obHyb ||= obHybDefault();
+  const g = e.target.closest('[data-rungoal]'), a = e.target.closest('[data-active]'), sp = e.target.closest('[data-split]'), d = e.target.closest('[data-rundow]');
+  if (g) h.runGoal = g.dataset.rungoal;
+  else if (a) { h.active = +a.dataset.active; if (h.gym + h.run !== h.active) { h.run = Math.min(h.run, h.active - 1); h.gym = h.active - h.run; } h.runDows = h.runDows.slice(0, h.run); }
+  else if (sp) { const [gg, rr] = sp.dataset.split.split(':').map(Number); h.gym = gg; h.run = rr; h.runDows = h.runDows.slice(0, rr); }
+  else if (d) { const n = +d.dataset.rundow, i = h.runDows.indexOf(n); if (i >= 0) h.runDows.splice(i, 1); else if (h.runDows.length < h.run) h.runDows.push(n); else { h.runDows.shift(); h.runDows.push(n); } }
+  else return;
+  draftSet('plan', 'activeDays', h.active); drawObHybrid();
+};
+$('#obDoubles').onchange = e => { (obHyb ||= obHybDefault()).doubles = e.target.checked; draftSet('plan', 'doubles', e.target.checked); };
+$('#obHybridNext').onclick = () => {
+  const h = obHyb ||= obHybDefault(); if (h.runDows.length !== h.run) return drawObHybrid();
+  draftSet('plan', 'activeDays', h.active); draftSet('plan', 'split', `${h.gym}:${h.run}`); draftSet('plan', 'runDays', h.runDows.slice());
+  toFood();
+};
+const toFood = () => { drawObFood(); obStep('obFood'); };
 let obSportId = null;
 function drawObSports() { $('#obSports').innerHTML = athletes.SPORTS.map(sp => `<button type="button" data-obsport="${sp.id}"><b>${sp.icon || ''} ${esc(sp.name)}</b></button>`).join(''); }
 $('#obSports').onclick = e => {
@@ -5853,21 +5960,22 @@ $('#obSports').onclick = e => {
 $('#obRoles').onclick = e => {
   const b = e.target.closest('[data-obrole]'); if (!b || !obSportId) return;
   // Their sport sets the programme and the Performance lab (one place, so they can't disagree).
-  S.athlete = { sport: obSportId, role: b.dataset.obrole, phase: 'pre', season: { start: Date.now(), matchDays: [] } };
-  S.combine = { ...(S.combine || {}), sport: obSportId, role: b.dataset.obrole };
-  obGoalKey = journey.goalFor('performance'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toAbout();
+  // Held in the draft: S.athlete and the Performance lab are set only on Use my plan. Season is chosen, never assumed.
+  obAth = { sport: obSportId, role: b.dataset.obrole, level: obAth?.sport === obSportId ? obAth.level : undefined, phase: obAth?.sport === obSportId ? obAth.phase : undefined };
+  draftSet('plan', 'sport', obSportId); draftSet('plan', 'role', b.dataset.obrole);
+  obGoalKey = journey.goalFor('performance'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toTrain();
 };
 function drawObInjuries() { $('#obInjuries').innerHTML = AREAS.map(a => `<button type="button" data-obinjury="${esc(a)}"><b>${esc(a)}</b></button>`).join(''); }
 $('#obInjuries').onclick = e => {
   const b = e.target.closest('[data-obinjury]'); if (!b) return;
-  S.profile.injuryArea = b.dataset.obinjury; rehabArea = b.dataset.obinjury;
-  obGoalKey = journey.goalFor('rehab'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toAbout();
+  S.profile.injuryArea = b.dataset.obinjury; rehabArea = b.dataset.obinjury; draftSet('plan', 'injuryArea', b.dataset.obinjury);
+  obGoalKey = journey.goalFor('rehab'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toMind(); // rehab: no food or workout questions
 };
 function drawObGoals() { $('#obGoals').innerHTML = journey.PHYSICAL_GOALS.map(g => `<button type="button" data-goal="${g.goal}"><b>${esc(g.label)}</b><span>${esc(g.sub)}</span></button>`).join(''); }
 $('#obGoals').onclick = e => {
   const b = e.target.closest('[data-goal]'); if (!b) return;
-  obGoalKey = b.dataset.goal; S.profile.goal = obGoalKey; persist();
-  toAbout();
+  obGoalKey = b.dataset.goal; S.profile.goal = obGoalKey; draftSet('plan', 'goal', obGoalKey); persist();
+  toTrain();
 };
 // Where they train and how many days a week (QK, 2026-12-04): asked once here, so the Train tab shows one programme
 // built for them instead of a list to choose from. Athletes train where their sport puts them, so only days are asked.
@@ -5883,9 +5991,10 @@ function drawObTrain() {
   const where = S.profile.trainPlace || 'gym', n = S.profile.daysWanted || 3;
   $('#obWhereQ').hidden = obArea === 'performance';
   // Competitive athletes: their level and where they are in the season (sign-up level 3).
-  const ath = obArea === 'performance' && S.athlete, lv = S.athlete?.level, ph = S.athlete?.phase || 'pre';
-  $('#obLevelQ').hidden = $('#obSeasonQ').hidden = true; // asked later on Home (js/laterq.js); pre-season is the default
-  if (false && ath) {
+  // Sport: level and season are asked here, once, after sport and position (complete brief: never twice, never assumed).
+  const ath = obArea === 'performance' && obAth, lv = obAth?.level, ph = obAth?.phase;
+  $('#obLevelQ').hidden = $('#obSeasonQ').hidden = !ath;
+  if (ath) {
     $('#obLevels').innerHTML = athletes.LEVELS.map(l => `<button type="button" data-level="${l.id}" class="${l.id === lv ? 'on' : ''}" aria-pressed="${l.id === lv}"><b>${esc(l.name)}</b><span>${esc(l.sub)}</span></button>`).join('');
     $('#obSeason').innerHTML = athletes.PHASES.filter(x => ['off', 'pre', 'in'].includes(x.id)).map(x => `<button type="button" data-season="${x.id}" class="${x.id === ph ? 'on' : ''}" aria-pressed="${x.id === ph}"><b>${esc(x.name)}</b><span>${esc(x.sub)}</span></button>`).join('');
   }
@@ -5918,8 +6027,8 @@ $('#obTrain').onclick = e => {
   else if (d) S.profile.daysWanted = +d.dataset.daysn;
   else if (sty) { S.profile.trainStyle = sty.dataset.style; if (sty.dataset.style === 'pilates' && S.profile.trainPlace && S.profile.trainPlace !== 'gym') S.profile.trainPlace = 'none'; }
   else if (bgl) S.profile.dietGoal = bgl.dataset.bodygoal;
-  else if (lv && S.athlete) S.athlete.level = lv.dataset.level;
-  else if (se && S.athlete) S.athlete.phase = se.dataset.season;
+  else if (lv && obAth) { obAth.level = lv.dataset.level; draftSet('plan', 'level', obAth.level); }
+  else if (se && obAth) { obAth.phase = se.dataset.season; draftSet('plan', 'season', obAth.phase); }
   else if (pl) {
     if (pl.dataset.play === 'yes') { obPlaysOpen = true; drawObTrain(); return; }
     if (pl.dataset.play === 'none') { obPlaysOpen = false; delete S.profile.playsSport; S.profile.also = (S.profile.also || []).filter(x => x !== 'sport'); }
@@ -5931,9 +6040,12 @@ $('#obTrain').onclick = e => {
 $('#obTrainNext').onclick = () => {
   S.profile.trainPlace ||= 'gym'; S.profile.daysWanted ||= 3; if (obArea !== 'performance') S.profile.trainStyle ||= 'strength';
   if ((obArea === 'performance' || obHybrid) && !S.profile.dietGoal) S.profile.dietGoal = 'maintain';
-  persist(); toPlan();
+  draftSet('plan', 'days', S.profile.daysWanted); persist(); toFood();
 };
-$('#aboutNext').onclick = () => { obRoute = applyAbout(); toBody(); };
+$('#aboutNext').onclick = () => {
+  const nm = ($('#aboutName')?.value || '').trim(); if (nm) { S.profile.name = nm; if ($('#pName')) $('#pName').value = nm; persist(); }
+  obRoute = applyAbout(); toBody();
+};
 // Height and weight, in cm or ft + in, kg or lb.
 let obHU = 'cm', obWU = 'kg';
 function toBody() {
@@ -5961,15 +6073,16 @@ $('#obBody').onclick = e => {
   }
 };
 $('#obBodyNext').onclick = () => {
-  const b = readBody(), err = journey.checkBody(b);
+  const b = readBody(), err = journey.checkBody(b, { weightOptional: true });
   $('#obBodyErr').hidden = !err; $('#obBodyErr').textContent = err || '';
   if (err) return;
   if ($('#obCountry')?.value) S.profile.shopsIn = $('#obCountry').value;
-  S.profile.heightCm = b.heightCm; S.profile.weightKg = b.weightKg; if (obWU === 'lb' && S.profile.units == null) S.profile.units = 'lb';
+  if (b.heightCm) S.profile.heightCm = b.heightCm; if (b.weightKg > 0) S.profile.weightKg = b.weightKg; else draftSet('about', 'weightKg', null); // no weight: no invented calorie target
+  if (obWU === 'lb' && S.profile.units == null) S.profile.units = 'lb';
   persist(); afterBody();
 };
 // Rehab and mind have no training question: straight to the plan.
-const afterBody = () => (obArea === 'physical' || obArea === 'performance') ? toTrain() : toPlan();
+const afterBody = () => toRoute(); // stage 3 follows "About you"
 $('#obBodySkip').onclick = () => afterBody();
 // Posture check for everyone, whatever the goal (QK, 2026-12-03). The camera part runs right after sign-up.
 $('#obPostureGo').onclick = () => { S.profile.postureNext = true; persist(); drawObSteps(); obStep('obActivity'); };
@@ -5991,7 +6104,7 @@ const OB_SHIFT = [['', 'The same every day', 'Simple and steady'], ['on', 'A bit
 function drawObFood() {
   const pick = (list, key, attr, subs = true) => list.map(([id, label, sub]) => { const on = (S.profile[key] || list[0][0]) === id; return `<button type="button" class="${on ? 'on' : ''}" data-${attr}="${id}" aria-pressed="${on}" aria-label="${esc(label)}: ${esc(sub)}"><b>${esc(label)}</b>${subs ? `<span>${esc(sub)}</span>` : ''}</button>`; }).join('');
   $('#obDiet').innerHTML = pick(OB_DIETS, 'dietStyle', 'diet', false);
-  $('#obShift').innerHTML = pick(OB_SHIFT, 'trainShift', 'shift');
+  $('#obShift').innerHTML = pick(OB_SHIFT, 'trainShift', 'shift'); drawObAllergy();
   // Pace only matters on a cut. Default "steady" is shown first; nothing is saved unless they tap one.
   const losing = N.dietGoal(S.profile) === 'lose'; $('#obPaceQ').hidden = !losing;
   if (losing) $('#obPace').innerHTML = N.PACES.map(pc => { const on = S.profile.pace === pc.id; return `<button type="button" class="${on ? 'on' : ''}" data-pace="${pc.id}" aria-pressed="${on}" aria-label="${esc(pc.label)}: ${esc(pc.sub)}"><b>${esc(pc.label)}</b><span>${pc.pct}% weekly</span></button>`; }).join('');
@@ -6005,9 +6118,30 @@ $('#obFood').onclick = e => {
   if (pc) S.profile.pace = pc.dataset.pace;
   if (d || sh || pc) { persist(); drawObFood(); }
 };
-const toMind = () => { drawObMind(); obStep('obMind'); };
+const cycleEligible = () => S.profile.gender === 'woman' && +S.profile.age >= 18; // 18+ policy; unknown age: not offered
+const toMind = () => { drawObMind(); $('#obCycleOffer').hidden = !cycleEligible() || S.prefs?.cycleHidden; obStep('obMind'); };
+// "Explore Cycle" / "Sleep support" / "Maybe later": a choice of where to go after sign-up; nothing is saved or tracked.
+$('#obCycleOffer').onclick = e => { const b = e.target.closest('[data-cyoffer]'); if (!b) return; obCycleNext = b.dataset.cyoffer === 'later' ? null : b.dataset.cyoffer; $$('#obCycleOffer [data-cyoffer]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); };
+let obCycleNext = null;
 $('#obFoodNext').onclick = () => { S.profile.dietStyle ||= 'balanced'; persist(); toMind(); };
-$('#obFoodSkip').onclick = toMind;
+$('#obFoodSkip').onclick = toMind; // skipping keeps allergies "unknown": nothing is called allergy-safe
+const OB_ALLERGY = [['none', 'None'], ['known', 'Yes'], ['unknown', 'Not sure']];
+function drawObAllergy() {
+  const st = S.food?.allergyState || 'unknown', items = S.food?.restrict?.avoid || [], asked = !!S.food?.allergyAt;
+  $('#obAllergy').innerHTML = OB_ALLERGY.map(([k, l]) => { const on = asked && st === k; return `<button type="button" class="${on ? 'on' : ''}" data-allergy="${k}" aria-pressed="${on}"><b>${l}</b></button>`; }).join('');
+  $('#obAllergyItems').hidden = !(asked && st === 'known');
+  $('#obAllergyItems').innerHTML = SD.ALLERGENS.map(([k, l]) => `<button type="button" class="mchip ${items.includes(k) ? 'on' : ''}" data-allergen="${k}" aria-pressed="${items.includes(k)}">${esc(l)}</button>`).join('');
+  $('#obNoCal').checked = !!S.profile.noCalories;
+}
+$('#obAllergyQ').onclick = e => {
+  const a = e.target.closest('[data-allergy]'), it = e.target.closest('[data-allergen]'); if (!a && !it) return;
+  S.food ||= {}; const r = (S.food.restrict ||= {}); r.avoid ||= [];
+  if (a) { S.food.allergyState = a.dataset.allergy; S.food.allergyAt = Date.now(); if (a.dataset.allergy === 'none') r.avoid = r.avoid.filter(x => !SD.ALLERGENS.some(([k]) => k === x)); }
+  else { const k = it.dataset.allergen, i = r.avoid.indexOf(k); if (i >= 0) r.avoid.splice(i, 1); else r.avoid.push(k); S.food.allergyState = 'known'; } // applied to meal ranking straight away (a safety restriction)
+  try { obDraft && (obDraft = SD.setAllergies(obDraft, S.food.allergyState, r.avoid.filter(x => SD.ALLERGENS.some(([k]) => k === x)))); saveObDraft(); } catch { /* "Yes" with nothing ticked yet */ }
+  persist(); drawObAllergy();
+};
+$('#obNoCal').onchange = e => { S.profile.noCalories = e.target.checked; persist(); };
 // Sleep and stress, 1 to 10: a starting point Muhammad and the Mind plan work from (js/assist.js coachNotes).
 const obMind = { sleep: null, stress: null };
 function drawObMind() {
@@ -6035,34 +6169,59 @@ function toPlan() {
   S.profile.stepsBand ||= journey.NOT_SURE_BAND; S.profile.dietStyle ||= 'balanced';
   const home = obArea === 'physical' && homeProgram(S.profile.trainPlace);
   const id = obArea === 'performance' && S.athlete ? `ath-${S.athlete.sport}-${S.athlete.role}-${S.athlete.phase}` : home || (obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true) : journey.AREA_PROGRAM[obArea]);
-  const p = id && programById(id);
+  const p = !obHybrid && obArea !== 'mental' && id && programById(id); // wellbeing: a first step, never a workout plan
+  // A preview only (complete brief, stage 8): nothing is activated until Use my plan.
   if (p) {
-    // Their days a week when the programme can be re-packed; otherwise the programme's own number of days.
     const nd = freq.canAdapt(p) && S.profile.daysWanted ? freq.clampDays(S.profile.daysWanted) : freq.defaultDaysFor(p);
-    if (S.plan.days.length && S.plan.days.length !== (freq.canAdapt(p) ? nd : p.days)) S.plan.days = [];
-    S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(freq.canAdapt(p) ? { days: nd } : {}) };
-    if (S.profile.goal === 'hybrid') S.trainPick = { kind: 'hybrid', at: Date.now() + 1 }; // a hybrid sign-up: the hybrid week is the programme on Training (js/trainmode.js)
-    if (!S.plan.days.length) { S.plan.days = defaultDays(nd); S.profile.weeklyGoal = nd; }
-    S.profile.trainDays = S.plan.days.length;
+    const want = freq.canAdapt(p) ? nd : p.days, keep = obPreview?.id === id && obPreview.days?.length === want ? obPreview.days : (S.plan.days.length === want ? S.plan.days.slice() : defaultDays(want));
+    obPreview = { id, nd, adapt: freq.canAdapt(p), days: keep, rev: obDraft?.rev ?? 0 };
     drawObDays(); drawObKnow(p);
-    $('#obDaysNote').textContent = 'Tap to change.'; // the Training line above says how many days the programme uses
-  }
+    $('#obDaysNote').textContent = 'Tap to change your days.';
+  } else obPreview = { id: null, hybrid: obHybrid ? { ...(obHyb ||= obHybDefault()) } : null, days: [], rev: obDraft?.rev ?? 0 };
   $('#obDays').hidden = $('#obDaysNote').hidden = !p; if (!p) $('#obKnowWrap').hidden = true;
-  persist(); drawObPlan(p); obStep(3);
+  persist(); drawObPlan(p); drawObWeek(p); obStep(3);
+}
+let obPreview = null;
+// The next seven dates with what happens on each (actual dates, rest stays rest).
+function drawObWeek(p) {
+  const box = $('#obWeek'); if (!box) return;
+  const today = new Date(); today.setHours(12, 0, 0, 0); const rows = [];
+  const runs = obPreview?.hybrid ? obPreview.hybrid.runDows : [], gyms = obPreview?.hybrid ? OB_DOW.filter(d => !runs.includes(d)).slice(0, obPreview.hybrid.gym) : (obPreview?.days || []);
+  const v = p && (obPreview?.adapt ? daysView(p, obPreview.nd) : p); let gi = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today); d.setDate(today.getDate() + i); const dow = d.getDay();
+    const label = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    let what = 'Rest';
+    if (runs.includes(dow)) what = gyms.includes(dow) ? 'Run + gym' : 'Run';
+    else if (gyms.includes(dow)) what = obPreview?.hybrid ? 'Gym' : (v?.plan?.[gi++ % (v.plan.length || 1)]?.name || 'Workout');
+    rows.push(`<div class="ob-week-row"><span>${esc(label)}</span><b>${esc(what)}</b></div>`);
+  }
+  box.hidden = !(p || obPreview?.hybrid); box.innerHTML = rows.join('');
 }
 function drawObPlan(p) {
-  const t = N.targets(S.profile), area = obArea || 'physical';
-  const training = p ? `${esc(p.name)}, ${S.plan.days.length} days a week.`
+  // Stage 8 answers three things: what is my plan, why does it fit me, what do I do first (complete brief, section 2).
+  const t = !S.profile.noCalories && S.profile.weightKg > 0 ? N.targets(S.profile) : null, area = obArea || 'physical', h = obPreview?.hybrid;
+  const nDays = obPreview?.days?.length || 0, lim = S.profile.limitation?.area;
+  const WELL_FIRST = { sleep: 'Tonight: a 10-minute wind-down in Mind.', stress: 'Today: a 3-minute breathing break in Mind.', focus: 'Today: a short focus session in Mind.', move: 'Today: a 10-minute easy walk.' };
+  const training = h ? `Gym + running: ${h.gym} gym day${h.gym > 1 ? 's' : ''} and ${h.run} run${h.run > 1 ? 's' : ''} on ${h.active} separate days${h.doubles ? ' (doubles allowed)' : ''}.`
+    : p ? `${esc(p.name)}, ${nDays} day${nDays === 1 ? '' : 's'} a week${S.profile.minutesWanted ? `, about ${S.profile.minutesWanted} min` : ''}.`
     : area === 'rehab' ? 'Your rehab plan comes first: a few safety questions, then step-by-step exercises. Gym sessions open when rehab says you\'re ready.'
-    : 'Pick a programme on the Training tab when you\'re ready.';
-  const food = t ? `About ${t.kcal.toLocaleString()} kcal · ${t.protein} g protein a day.`
-    : 'Add your height, weight and age in Nutrition > Your targets to get your daily calories.';
-  $('#obPlan').innerHTML = [['Training', training], ['Food', food], ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)]]
-    .map(([k, v]) => `<div class="ob-plan-row"><b>${k}</b><span>${v}</span></div>`).join('');
+    : area === 'mental' ? 'No workout plan needed. Your plan is one small daily step.'
+    : 'Choose a programme on the Training tab when you\'re ready.';
+  const why = [S.profile.trainingAge && `${SD.EXPERIENCE.find(x => x[0] === S.profile.trainingAge)?.[1]} level`, S.profile.workType && `${SD.WORK.find(x => x[0] === S.profile.workType)?.[1].toLowerCase()} work`, p && S.profile.trainPlace && S.profile.trainPlace !== 'gym' ? 'home kit' : p && 'gym', obAth && `${obAth.sport}${obAth.level ? ', ' + obAth.level : ''}`].filter(Boolean).join(' · ');
+  const food = S.profile.noCalories ? 'No calorie numbers, as you asked. Meal ideas follow how you like to eat.'
+    : t ? `Estimate: about ${t.kcal.toLocaleString()} kcal · ${t.protein} g protein a day. It adjusts with your weekly check-ins.`
+    : 'No calorie target yet: add your weight in Nutrition if you want one.';
+  const first = lim ? `First: the safety check for your ${esc(lim.toLowerCase())} in Rehab, before any workout.`
+    : area === 'mental' ? (WELL_FIRST[S.profile.wellbeing?.priority] || 'Today: pick one small step in Mind.')
+    : area === 'rehab' ? 'First: the safety questions in Rehab.'
+    : (p || h) ? 'First: today\'s session from Home, or rest if today is a rest day.' : 'First: look around; nothing is set up yet.';
+  const rows = [['Training', training], ...(why ? [['Why it fits', esc(why)]] : []), ...(area === 'rehab' || area === 'mental' ? [] : [['Food', food]]), ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)], ['Next', first]];
+  $('#obPlan').innerHTML = rows.map(([k, v]) => `<div class="ob-plan-row"><b>${k}</b><span>${v}</span></div>`).join('');
 }
 // "I know my numbers": the program's big lifts, weight × reps. QK turns them into day-1 working weights.
 function drawObKnow(p) {
-  const v = freq.canAdapt(p) ? daysView(p, S.program?.days || p.days) : p, seen = new Set();
+  const v = freq.canAdapt(p) ? daysView(p, obPreview?.nd || S.program?.days || p.days) : p, seen = new Set();
   const lifts = v.plan.flatMap(d => d.items.map(it => it[0])).filter(id => (prog.liftClass(LIB[id]) || '').startsWith('big') && !seen.has(id) && seen.add(id)).slice(0, 4);
   $('#obKnowWrap').hidden = !lifts.length;
   $('#obKnow').innerHTML = lifts.map(id => `<div class="know-row" data-know="${id}"><span>${esc(LIB[id].name)}</span><label class="field"><input type="number" inputmode="decimal" min="0" placeholder="${unit()}" aria-label="${esc(LIB[id].name)} weight (${unit()})" data-kk></label><span class="muted">×</span><label class="field"><input type="number" inputmode="numeric" min="1" max="20" placeholder="reps" aria-label="${esc(LIB[id].name)} reps" data-kr></label></div>`).join('');
@@ -6081,9 +6240,36 @@ function saveObKnow() {
   if (n) persist();
 }
 const OB_ORDER = [1, 2, 3, 4, 5, 6, 0], OB_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-function drawObDays() { $('#obDays').innerHTML = OB_ORDER.map(d => `<button type="button" class="day ${S.plan.days.includes(d) ? 'on' : ''}" data-day="${d}" aria-pressed="${S.plan.days.includes(d)}">${OB_NAMES[d]}</button>`).join(''); }
-$('#obDays').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; const d = +b.dataset.day, i = S.plan.days.indexOf(d); i >= 0 ? S.plan.days.splice(i, 1) : S.plan.days.push(d); if (S.plan.days.length) S.profile.weeklyGoal = S.plan.days.length; persist(); drawObDays(); };
+function drawObDays() { const sel = obPreview?.days || S.plan.days; $('#obDays').innerHTML = OB_ORDER.map(d => `<button type="button" class="day ${sel.includes(d) ? 'on' : ''}" data-day="${d}" aria-pressed="${sel.includes(d)}">${OB_NAMES[d]}</button>`).join(''); }
+// Changing days on the review edits the preview, and the week list follows it at once (no stale preview).
+$('#obDays').onclick = e => { const b = e.target.closest('[data-day]'); if (!b || !obPreview) return; const L = obPreview.days, d = +b.dataset.day, i = L.indexOf(d); i >= 0 ? L.splice(i, 1) : L.push(d); drawObDays(); drawObWeek(obPreview.id && programById(obPreview.id)); };
+// Applies the accepted preview to the live state, once (SD.commit says whether this acceptance is new).
+function applyObPreview() {
+  const pv = obPreview || {};
+  if (obArea === 'performance' && obAth) {
+    S.athlete = { sport: obAth.sport, role: obAth.role, ...(obAth.level ? { level: obAth.level } : {}), phase: obAth.phase || 'pre', season: { start: Date.now(), matchDays: [] } };
+    S.combine = { ...(S.combine || {}), sport: obAth.sport, role: obAth.role };
+  }
+  if (obHybrid && pv.hybrid) {
+    const h = pv.hybrid;
+    S.hybrid = { startedAt: Date.now(), run: { goal: h.runGoal, days: h.run }, side: { kind: 'gym', goal: 'general', days: h.gym }, priority: 'balanced', prefs: { v: 1, activeDays: h.active, runDows: h.runDows.slice(), doubles: !!h.doubles } };
+    S.trainPick = { kind: 'hybrid', at: Date.now() };
+  } else if (pv.id) {
+    const p = programById(pv.id);
+    S.program = { id: pv.id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(pv.adapt ? { days: pv.nd } : {}) };
+    S.plan.days = pv.days.slice(); S.profile.weeklyGoal = S.profile.trainDays = S.plan.days.length;
+    if (p && S.trainPick?.kind === 'hybrid') delete S.trainPick;
+  }
+}
 $('#obDone').onclick = () => {
+  // Commit once (js/signup-draft.js): a double tap, restart or retried save keeps one plan; a live workout is never replaced.
+  obDraft ||= SD.blankDraft(obOwner());
+  const live = !!(S.live || S.session?.live || S.workout?.live);
+  const res = SD.commit(obDraft, { rev: obPreview?.rev ?? obDraft.rev, programId: obPreview?.id || (obPreview?.hybrid ? 'hybrid' : null) }, { owner: obDraft.owner, liveWorkout: live });
+  if (!res.ok && res.reason === 'stale') { toPlan(); toast('Your answers changed, so the plan was rebuilt. Check it again.'); return; }
+  if (!res.ok && res.reason === 'live-workout') { toast('Finish or end the workout in progress first. Your plan is saved for later.'); return; }
+  if (res.ok && !res.already) applyObPreview();
+  if (res.ok) { obDraft = res.draft; saveObDraft(); }
   S.profile.startedAt ||= Date.now(); // the day they joined, whichever questions they skipped (first-day guide, learning and the lifelong record start from it)
   const em = $('#welcomeEmail').value.trim();
   if (!journey.emailOk(em)) { if ($('#obExtras')) $('#obExtras').open = true; $('#welcomeErr').hidden = false; $('#welcomeErr').textContent = 'That email doesn\'t look right. Check it, or leave it empty for now.'; return; }
@@ -6091,18 +6277,37 @@ $('#obDone').onclick = () => {
   finishWelcome();
 };
 $('#obSkip').onclick = () => finishWelcome();
+// Decide later: Home opens with no plan invented; the draft waits and Home offers to finish it.
+$('#obLater').onclick = () => { if (obDraft) { obDraft = { ...obDraft, screen: 'ob3', deferred: Date.now() }; saveObDraft(); } S.profile.planDeferred = Date.now(); finishWelcome(); };
+$('#obEdit').onclick = () => { const prev = obHist.pop(); if (prev) obStep(prev, true); };
 function finishWelcome() {
   const nm = $('#welcomeName').value.trim(); if (nm && !S.profile.name) { S.profile.name = nm; $('#pName').value = nm; }
   S.profile.signedUp = true; S.profile.startedAt ||= Date.now(); if (S.profile.quickStart) S.profile.fullSetup = Date.now(); persist(); meInitial(); // signedUp, not the name, says sign-up is finished
   saveObKnow();
   if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan');
+  if (S.program || S.hybrid) delete S.profile.planDeferred;
   $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday(); tab(obRoute === 'cycle' ? 'cycle' : 'today');
-  if (S.profile.goal === 'athlete' && !S.athlete) setTimeout(() => { tab('train'); openAthlete('sport'); }, 600);
+  if (obCycleNext === 'explore') setTimeout(() => tab('cycle'), 400); // she asked to look: the Cycle screen asks for consent first and saves nothing before it
+  else if (obCycleNext === 'sleep') setTimeout(() => tab('brain'), 400);
+  if (S.profile.goal === 'athlete' && !S.athlete && !S.profile.planDeferred) setTimeout(() => { tab('train'); openAthlete('sport'); }, 600);
   if (obArea === 'rehab' && S.profile.injuryArea) setTimeout(() => { rehabArea = S.profile.injuryArea; tab('rehab'); }, 600);
   else if (S.profile.postureNext && obRoute !== 'cycle') setTimeout(() => tab('scan'), 600);
   say(`${greeting(S.profile.name)} ${nudgeLine()}`, { id: 'greet', priority: 'high' });
 }
-if (!joined()) drawObAreas(); // sign-up opens on the focus question
+if (!joined()) drawObAreas();
+// Resume a sign-up draft after a restart (same account only; js/signup-draft.js loadDraft checks the owner).
+const OB_DRAW = { obAbout: () => toAbout(), obBody: () => toBody(), obRoute: () => toRoute(), obLife: () => toLife(), obGoal: () => { drawObGoals(); obStep('obGoal'); }, obSport: () => { drawObSports(); obStep('obSport'); }, obInjury: () => { drawObInjuries(); obStep('obInjury'); }, obHybridQ: () => toHybridQ(), obWell: () => { drawObWell(); obStep('obWell'); }, obTrain: () => toTrain(), obFood: () => toFood(), obMind: () => toMind(), obBloods: () => obStep('obBloods'), ob3: () => toPlan() };
+function resumeObDraft(d) {
+  obDraft = d; const r = d.route, P = k => SD.answer(d, 'plan', k);
+  obHybrid = r === 'hybrid'; obArea = r ? SD.route(r).area : null; obGoalKey = obHybrid ? 'hybrid' : P('goal') || null;
+  if (r === 'sport' && P('sport')) obAth = { sport: P('sport'), role: P('role'), level: P('level'), phase: P('season') };
+  if (r === 'hybrid' && P('split')) { const [g, rr] = String(P('split')).split(':').map(Number); obHyb = { ...obHybDefault(), active: P('activeDays') || g + rr, gym: g, run: rr, runDows: P('runDays') || [], doubles: !!P('doubles') }; }
+  (OB_DRAW[d.screen === 'obRole' ? 'obSport' : d.screen] || toAbout)();
+}
+{
+  const d0 = !joined() || S.profile.planDeferred ? loadObDraft() : null;
+  if (d0 && d0.screen && !d0.accepted) { $('#obResume').hidden = false; $('#obResume').onclick = () => resumeObDraft(d0); }
+}
 // Quick start (js/quickstart-ui.js): the first screen's "What would you like help with today?".
 QSUI.init({
   S: () => S, persist: () => persist(), renderToday: () => renderToday(), tab: t => tab(t), toast: t => toast(t),

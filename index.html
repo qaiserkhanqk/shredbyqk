@@ -969,6 +969,8 @@
           <label class="field">Sex (body-fat formula)<select id="pSex"><option value="male">Male</option><option value="female">Female</option></select></label>
           <label class="field">Height (cm)<input id="pHeight" type="number" inputmode="decimal"></label>
         </div>
+        <!-- Private tools (complete brief, stage 7): Cycle is available to eligible adult women without switching anything on. -->
+        <button type="button" class="ghost" id="meCycle" hidden>Private tools: Cycle</button>
         <label class="check"><input type="checkbox" id="profileCycle"> Period and cycle tracking</label>
         <p class="muted small" id="profileCycleNote" hidden></p>
         <label class="field">Weights in<select id="pUnit"><option value="kg">Kilograms (kg)</option><option value="lb">Pounds (lb)</option></select></label>
@@ -1362,11 +1364,14 @@
   <button class="linkbtn ob-back" type="button" id="obBack" hidden>&larr; Back</button>
   <div class="ob-progress" id="obProgress" hidden><span id="obStepText">Step 2 of 6</span><i><b id="obBar"></b></i></div>
   <div class="ob" id="obAbout" hidden>
+    <h2 class="display h2">A little about you</h2>
+    <label class="field about-q"><b>What should we call you? <span class="muted small">(optional)</span></b><input id="aboutName" autocomplete="given-name" maxlength="40" placeholder="Your first name"></label>
     <div class="about" id="aboutYou"></div>
     <button class="cta" type="button" id="aboutNext">Next</button>
   </div>
   <div class="ob" id="obBody" hidden>
     <h2 class="display h2">Your height and weight</h2>
+    <p class="note" style="margin:0">Used for calorie and protein estimates. Weight is optional; without it, no calorie target is made up.</p>
     <label class="field" hidden>Where do you live?<select id="obCountry" aria-describedby="obCountryWhy"></select></label>
     <p class="note" id="obCountryWhy" style="margin:0" hidden>So your food plan uses what you can buy there.</p>
     <div class="ob-unit"><b>Height</b><span class="ob-seg" role="group" aria-label="Height unit"><button type="button" data-hu="cm" class="on" aria-pressed="true">cm</button><button type="button" data-hu="ftin" aria-pressed="false">ft + in</button></span></div>
@@ -1391,8 +1396,15 @@
     <div class="ob-pick" id="obSteps" role="group" aria-label="How active is a normal day?"></div>
   </div>
   <div class="ob" id="ob2">
-    <!-- Quick start (QK intelligence brief, 2026-12-12, js/quickstart-ui.js): useful in one tap, no survey first. -->
-    <div class="qk-start stack" id="qkStart">
+    <!-- Stage 1 · Welcome (QK complete brief, 13 Dec 2026, section 2): make a plan, sign in, or explore first. -->
+    <div class="stack ob-start" id="obStart">
+      <button class="cta" type="button" id="obResume" hidden>Continue where you left off</button>
+      <button class="cta" type="button" id="obMake">Make my plan</button>
+      <button class="ghost" type="button" id="obSignIn">Sign in</button>
+      <button class="linkbtn" type="button" id="obExplore">Explore first</button>
+    </div>
+    <!-- Quick start (QK intelligence brief, 2026-12-12, js/quickstart-ui.js): "Explore first", useful in one tap. -->
+    <div class="qk-start stack" id="qkStart" hidden>
       <h2 class="display h2">What would you like help with today?</h2>
       <div class="ob-pick" role="group" aria-label="What would you like help with today?">
         <button type="button" data-qs-intent="strength" aria-pressed="false"><b>Strength</b></button>
@@ -1405,8 +1417,39 @@
       <label class="check small" title="Off: your choices last for this session only"><input type="checkbox" id="qkRemember" aria-describedby="qkRememberWhy"> Remember on this phone</label><span id="qkRememberWhy" hidden>Off: your choices last for this session only.</span>
       <button type="button" class="linkbtn" id="qkStartSkip">Skip</button>
     </div>
-    <h2 class="display h2" id="obFocusTitle">What's your main focus?</h2>
-    <div class="ob-pick" id="obAreas" role="group" aria-label="What's your main focus?"></div>
+  </div>
+  <!-- Stage 3 · Primary goal: one focus, five routes (js/signup-draft.js ROUTES). -->
+  <div class="ob" id="obRoute" hidden>
+    <h2 class="display h2" id="obFocusTitle">What are you training for?</h2>
+    <div class="ob-pick" id="obAreas" role="group" aria-label="What are you training for?"></div>
+  </div>
+  <!-- Stage 4 · Lifestyle: work, movement, experience, shifts and any limitation. -->
+  <div class="ob" id="obLife" hidden>
+    <h2 class="display h2">What does your usual week look like?</h2>
+    <div class="about-q"><b>Your work</b><div class="ob-pick ob-row4" id="obWork" role="group" aria-label="Your work"></div></div>
+    <div class="about-q"><b>Training so far</b><div class="ob-pick ob-row4" id="obExp" role="group" aria-label="Training so far"></div></div>
+    <div class="about-q"><b>Shifts</b><div class="ob-pick" id="obShifts" role="group" aria-label="Your shifts"></div></div>
+    <div class="about-q"><b>Anything that limits exercise right now?</b><span class="muted small">Pain, an injury or a doctor's advice. This comes before any exercise is suggested.</span><div class="ob-pick" id="obLimit" role="group" aria-label="Anything that limits exercise right now?"></div><div class="ob-pick" id="obLimitWhere" role="group" aria-label="Where?" hidden></div></div>
+    <button class="cta" type="button" id="obLifeNext">Next</button>
+    <button class="linkbtn" type="button" id="obLifeSkip">Do this later</button>
+  </div>
+  <!-- Stage 5 · Gym + running: run goal, active days, split and the run weekdays (js/hybrid.js). -->
+  <div class="ob" id="obHybridQ" hidden>
+    <h2 class="display h2">Your gym and running week</h2>
+    <div class="about-q"><b>Running goal</b><div class="ob-pick" id="obRunGoal" role="group" aria-label="Running goal"></div></div>
+    <div class="about-q"><b>Active days a week</b><div class="ob-scale" id="obActiveDays" role="group" aria-label="Active days a week"></div></div>
+    <div class="about-q"><b>Gym and run split</b><div class="ob-pick" id="obSplit" role="group" aria-label="Gym and run split"></div></div>
+    <div class="about-q"><b>Run days</b><span class="muted small">Tap the days you want to run.</span><div class="days" id="obRunDays" role="group" aria-label="Run days"></div></div>
+    <label class="check small"><input type="checkbox" id="obDoubles"> Allow two sessions on one day</label>
+    <p class="err small" id="obHybridErr" role="alert" hidden></p>
+    <button class="cta" type="button" id="obHybridNext">Next</button>
+  </div>
+  <!-- Stage 5 · General wellbeing: one priority and a time of day. No gym, calories or days. -->
+  <div class="ob" id="obWell" hidden>
+    <h2 class="display h2">What would help most?</h2>
+    <div class="ob-pick" id="obWellPick" role="group" aria-label="What would help most?"></div>
+    <div class="about-q"><b>Best time for you</b><div class="ob-pick" id="obWellTime" role="group" aria-label="Best time for you"></div></div>
+    <button class="cta" type="button" id="obWellNext">Next</button>
   </div>
   <div class="ob" id="obGoal" hidden>
     <h2 class="display h2">What's your goal?</h2>
@@ -1443,6 +1486,8 @@
     <h2 class="display h2">How you like to eat</h2>
     <p class="note" style="margin:0">Calories stay the same.</p>
     <div class="ob-pick" id="obDiet" role="group" aria-label="How do you like to eat? Sets your mix of protein, carbs and fat; calories stay the same."></div>
+    <div class="about-q" id="obAllergyQ"><b>Any food allergies?</b><span class="muted small">Foods you name are kept out of every meal idea. Skipping is not the same as "none".</span><div class="ob-pick" id="obAllergy" role="group" aria-label="Any food allergies?"></div><div class="chips-wrap" id="obAllergyItems" role="group" aria-label="Which foods?" hidden></div></div>
+    <label class="check small"><input type="checkbox" id="obNoCal"> Don't show me calories</label>
     <div class="about-q" id="obPaceQ" hidden><b>Pace</b><span class="muted small">Minimum calories always apply.</span><div class="ob-pick" id="obPace" role="group" aria-label="Pick a pace: about this share of your weight a week"></div></div>
     <!-- Asked later as well (Nutrition > Your targets), so folded here (ease-of-use pass, 2026-12-09). -->
     <details class="ob-know" id="obFoodMore"><summary>More options</summary>
@@ -1453,9 +1498,13 @@
     <button class="linkbtn" type="button" id="obFoodSkip">Skip for now</button>
   </div>
   <div class="ob" id="obMind" hidden>
-    <h2 class="display h2">Sleep and stress</h2>
+    <h2 class="display h2">Anything else you'd like us to consider?</h2>
+    <p class="note" style="margin:0">All optional. Continue in one tap.</p>
     <div class="about-q"><b>Sleep quality</b><span class="muted small">1 = badly, 10 = great</span><div class="ob-scale" id="obSleep" role="group" aria-label="How well do you sleep, 1 to 10"></div></div>
     <div class="about-q"><b>Stress level</b><span class="muted small">1 = calm, 10 = very stressed</span><div class="ob-scale" id="obStress" role="group" aria-label="How stressed do you feel, 1 to 10"></div></div>
+    <!-- Cycle is available privately to eligible adult women; nothing is saved or switched on here. -->
+    <div class="about-q" id="obCycleOffer" hidden><b>Private Cycle tools</b><span class="muted small">In Me › Private tools. Nothing is saved unless you choose to.</span><div class="ob-pick" role="group" aria-label="Private Cycle tools"><button type="button" data-cyoffer="explore" aria-pressed="false"><b>Explore Cycle</b></button><button type="button" data-cyoffer="sleep" aria-pressed="false"><b>Sleep support</b></button><button type="button" data-cyoffer="later" aria-pressed="false"><b>Maybe later</b></button></div></div>
+    <p class="muted small" style="margin:0" id="obDevicesNote">A watch or ring is optional. Connect one later in Settings; nothing asks for access now.</p>
     <button class="cta" type="button" id="obMindNext">Next</button>
     <button class="linkbtn" type="button" id="obMindSkip">Skip for now</button>
   </div>
@@ -1470,8 +1519,10 @@
     <button class="linkbtn" type="button" data-obchoice="none" id="obBloodsNone">I don't have any</button>
   </div>
   <div class="ob" id="ob3" hidden>
-    <h2 class="display h2">Your plan</h2>
+    <h2 class="display h2">Does this fit your week?</h2>
     <div class="ob-plan" id="obPlan"></div>
+    <div class="ob-week" id="obWeek" aria-label="Your week"></div>
+    <details class="ob-know" id="obCompareWrap" hidden><summary>Compare plans</summary><div class="ob-pick" id="obCompare" role="group" aria-label="Other plans that fit"></div></details>
     <p class="note" style="margin:0" id="obDaysNote">Tap to change.</p>
     <div class="days" id="obDays" role="group" aria-label="Training days, tap to change"></div>
     <label class="field" id="welcomeNameWrap" style="width:100%;text-align:left"><input id="welcomeName" aria-label="Your first name (optional)" placeholder="Your first name (optional)" autocomplete="given-name"></label>
@@ -1484,7 +1535,8 @@
     <button class="linkbtn" type="button" id="obSkip">Skip the email</button>
     </details>
     <p class="err small" id="welcomeErr" role="alert" hidden></p>
-    <button class="cta" type="button" id="obDone">Start</button>
+    <button class="cta" type="button" id="obDone">Use my plan</button>
+    <div class="row" style="gap:10px;justify-content:center"><button class="ghost" type="button" id="obEdit">Edit</button><button class="linkbtn" type="button" id="obLater">Decide later</button></div>
   </div>
   <p class="note" id="obPrivacy">Camera video is analysed on your phone and is not uploaded.</p>
   <p class="note"><a class="linkbtn" href="privacy.html" id="obPrivacyLink" data-privacy>Privacy policy</a></p>

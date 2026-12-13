@@ -40,8 +40,10 @@ export const ftInFromCm = cm => { const t = Math.round((+cm || 0) / 2.54); retur
 export const kgFromLb = lb => (+lb > 0 ? Math.round(+lb * 0.45359237 * 10) / 10 : null);
 export const lbFromKg = kg => (+kg > 0 ? Math.round(+kg / 0.45359237) : null);
 /** Height and weight the app can use, or a plain-words reason. */
-export function checkBody({ heightCm, weightKg }) {
+// Weight is optional at sign-up (complete brief, stage 2): empty is allowed and never becomes zero; a typed value is checked.
+export function checkBody({ heightCm, weightKg }, { weightOptional = false } = {}) {
   if (!(heightCm >= 120 && heightCm <= 230)) return 'Height should be between 120 and 230 cm (3 ft 11 in to 7 ft 6 in).';
+  if (weightOptional && !(weightKg > 0)) return null;
   if (!(weightKg >= 30 && weightKg <= 300)) return 'Weight should be between 30 and 300 kg (66 to 660 lb).';
   return null;
 }

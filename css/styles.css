@@ -1432,6 +1432,12 @@ body.no-scroll { overflow: hidden; }
 .ob-plan-row { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); }
 .ob-plan-row b { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--z2); }
 .ob-plan-row span { font-size: .95rem; }
+/* Stage 8 week list: actual dates, rest stays rest (complete brief, 13 Dec 2026). Uses the plan-row surface tokens. */
+.ob-week { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+.ob-week-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; font-size: .92rem; min-height: 44px; align-items: center; }
+.ob-week-row + .ob-week-row { border-top: 1px solid var(--line); }
+.ob-week-row b { font-weight: 600; }
+.ob-start { width: 100%; gap: 10px; }
 .welcome .err { color: var(--bad); margin: 0; }
 .chat-go { margin-top: 6px; border: 0; border-radius: 99px; padding: 9px 16px; min-height: 40px; font-weight: 700; background: var(--z2); color: var(--on-accent); cursor: pointer; }
 
