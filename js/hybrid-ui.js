@@ -27,7 +27,7 @@ const RUNS = () => (S().runs ||= []);
 const PRIV = () => (S().runPrivacy ||= { zones: [], shareMap: false, heatOptIn: false });
 const SEGS = () => (S().runSegments ||= []);
 const GEAR = () => (S().runGear ||= []);
-const todayDow = () => (new Date().getDay() + 6) % 7;
+const todayDow = () => H.toMon0(new Date().getDay()); // the one Sunday-zero → Monday-zero conversion (js/hybrid.js)
 const km = m => (m / 1000).toFixed(2);
 let view = 'week', openRun = null, segDraft = null, routeDraft = [];
 
@@ -51,7 +51,9 @@ function weekNo() { const h = HY(); return Math.max(1, Math.floor((Date.now() - 
 export function currentWeek() {
   const h = HY(); if (!h) return null;
   const sport = h.side.kind === 'sport' ? SPORTS.find(s => s.id === h.side.sport) : null;
-  const w = H.hybridWeek({ run: h.run, side: { ...h.side, sport }, priority: h.priority, week: weekNo(), vdot: S().run?.test?.vdot || null, S: S() });
+  // The calendar solver lays out the week (weekly preferences in h.prefs, when set); the list, gymFor and todayGym all read this one week.
+  const w = H.hybridWeek({ run: h.run, side: { ...h.side, sport }, priority: h.priority, week: weekNo(), vdot: S().run?.test?.vdot || null, S: S(),
+    prefs: h.prefs, weekStart: H.mondayOf(Date.now()), lastValid: h.lastValid || null });
   const lvl = readinessLevel(); if (!lvl || lvl === 'go') return { w, note: '' };
   const a = H.adjustDay(w, todayDow(), lvl); return { w: a.week, note: a.note };
 }
@@ -130,6 +132,7 @@ function weekHtml() {
   return `<div class="card stack" id="hyWeekCard"><div class="row" style="justify-content:space-between"><span class="eyebrow">Week ${w.week}${w.deload ? ' · lighter week' : w.taper ? ' · taper' : ''} · ${esc(w.runGoal)}</span><button type="button" class="linkbtn" id="hyEdit">Change</button></div>
     ${note ? `<p class="small" id="hyReadyNote" style="margin:0"><b>${esc(note)}</b></p>` : ''}
     ${w.warnings.map(x => `<p class="small" style="margin:0">${esc(x)}</p>`).join('')}
+    ${w.conflict ? `<p class="small" id="hyConflict" style="margin:0"><b>${esc(w.conflict.message)}</b></p>` : w.migration?.pending ? `<p class="small" id="hyMigrate" style="margin:0">${esc(w.migration.message)}</p>` : ''}
     <div id="hyWeek">${w.days.map(d => `<div class="hy-day ${d.dow === td ? 'today' : ''}" data-dow="${d.dow}"><span class="hy-dn">${H.DAY_NAMES[d.dow].slice(0, 3)}${d.dow === td ? '<br><span class="muted small">today</span>' : ''}</span><div>
       ${d.items.length ? d.items.map(s => `<details><summary class="hy-item"><b>${esc(s.title)}</b>${tag(s)}</summary><span class="small">${esc(s.detail)}</span>${s.kind === 'run' && d.dow === td ? ' <button type="button" class="linkbtn" data-hyview="record">Record this run</button>' : ''}</details>`).join('') : '<span class="muted small">Rest</span>'}
       ${d.why.map(x => `<p class="hy-why">Why: ${esc(x)}</p>`).join('')}</div></div>`).join('')}</div>
