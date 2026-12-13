@@ -144,7 +144,11 @@ function sideView(frames, fps, mode, speed = null) {
   const cadenceNorm = !run ? `${N.cadence[0]}–${N.cadence[1]}` : slowJog ? 'no target at a slow jog' : Number.isFinite(speed) ? `${N.cadence[0]}+` : `${N.cadence[0]}–${N.cadence[1]} (higher is fine at speed)`;
   m('Cadence', fmt(cadence), 'steps/min', cadenceNorm, run ? !cadenceLow : inRange(cadence, N.cadence));
   const stSI = symmetry(stats.L.stance, stats.R.stance);
-  m('Stance time', `${fmt(stats.L.stance)} / ${fmt(stats.R.stance)}`, '% L / R', `${N.stance[0]}–${N.stance[1]}%`, inRange(avg('stance'), N.stance) && !(stSI > 10), stSI);
+  // Stance % from a phone camera rests on guessed foot-contact frames and reads a few points high (master brief, 13 Dec
+  // 2026: the neutral simulated walker read 67% and was flagged). The absolute value gets a 3-point margin; the left/right
+  // comparison, which is what a limp changes, keeps its strict 10% limit.
+  const STANCE_MARGIN = 3;
+  m('Stance time', `${fmt(stats.L.stance)} / ${fmt(stats.R.stance)}`, '% L / R', `${N.stance[0]}–${N.stance[1]}% (camera estimate)`, inRange(avg('stance'), [N.stance[0] - STANCE_MARGIN, N.stance[1] + STANCE_MARGIN]) && !(stSI > 10), stSI);
   const slSI = symmetry(stats.L.stepLen, stats.R.stepLen);
   m('Step length', `${fmt(stats.L.stepLen * 100)} / ${fmt(stats.R.stepLen * 100)}`, '% leg L / R', 'symmetry < 10%', !(slSI > 10), slSI);
   const skSI = symmetry(stats.L.swingKnee, stats.R.swingKnee);

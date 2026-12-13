@@ -11,6 +11,7 @@ import * as L from '../js/laterq.js';
 import * as A from '../js/personal-model-app.js';
 import * as K from '../js/askbudget.js';
 import * as PM from '../js/personal-model.js';
+import * as G from '../js/gait.js';
 
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
@@ -134,6 +135,18 @@ const set = (st, t, ex = 'squat') => ({ ...st, at: t, ex, reps: 8, kg: 40 });
   ok('most misses unanswered: a summary, not a number', out[2].state === 'descriptive' && out[3].state === 'descriptive' && out[2].p == null, [out[2], out[3]]);
   ok('the summary does not ask for more logging', !/log more|please log|remember to log/i.test(out[2].text || ''));
   ok('every number carries how much is known (coverage)', out[0].coverage === 1 && out[1].coverage === 0.8);
+}
+
+// --- Gait: the neutral walker is not flagged; one-legged views stay unilateral ------------------------------------
+{
+  const run = (v, scale) => G.analyseGait(Array.from({ length: 240 }, (_, i) => {
+    const a = G.simulateWalker(i / 30, { asym: false, farVis: v }), b = G.simulateWalker(i / 30, { asym: true, farVis: v });
+    return { t: i * 1000 / 30, px: a.map((p, j) => p ? { ...p, x: p.x + (b[j].x - p.x) * scale, y: p.y + (b[j].y - p.y) * scale } : p) };
+  }), { mode: 'walk' });
+  const neutral = run(1, 0), strong = run(1, 1), oneLeg = run(0.4, 1);
+  ok('neutral simulated walker: no finding, "balanced"', neutral.findings.length === 1 && neutral.findings[0].ok, neutral.findings.map(f => f.title));
+  ok('pronounced synthetic difference: right-side hip and uneven steps found', strong.findings.some(f => /hip extension \(right/i.test(f.title)) && strong.findings.some(f => /Uneven steps/.test(f.title)));
+  ok('far leg hidden: no left/right conclusion, one recapture cue', oneLeg.legs !== 'both' && !oneLeg.findings.some(f => /Uneven|right side/.test(f.title)) && oneLeg.findings.some(f => /Only your/.test(f.title)));
 }
 
 console.log(fail ? `master-brief: ${fail} of ${pass + fail} FAILED` : `master-brief: all ${pass} pass`);
