@@ -167,9 +167,9 @@ Column E is unknown everywhere: no person outside this session has checked anyth
 | Add the watch target in Xcode and test on a paired watch | High (watch feature) | QK at the Mac |
 | ~~"I hate running" should swap runs~~ | Done (f51c0a5) | — |
 | ~~Mind tab height; Nutrition day tag row~~ | Done (d7c1ecb) | — |
-| Weekly question cap (`ASK_FLAGS.weekly`) on or off | Decision | QK |
-| Gain review rule (12 weeks, 5%) | Decision | QK may tune |
-| WHOOP / Oura / Garmin developer accounts | Decision, cost | QK |
+| Weekly question cap (`ASK_FLAGS.weekly`) | **Decided by QK, 13 Dec: keep one a day** (flag stays off) | — |
+| Gain review rule (12 weeks, 5%) | **Decided by QK, 13 Dec: keep 12 weeks / 5%** | — |
+| WHOOP / Oura / Garmin developer accounts | **Decided by QK, 13 Dec: leave for now** (Apple Watch first) | — |
 | Dietitian review of nutrient records; clinical review of rehab and bloods wording | Review | Professional |
 
 **Next highest-value improvement:** get the watch app onto a real watch and run the acceptance workout. This is the only phase-1 item code cannot finish alone.
