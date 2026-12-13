@@ -1,9 +1,9 @@
 diff --git a/QK-REVIEW-READY.md b/QK-REVIEW-READY.md
 new file mode 100644
-index 0000000..cac1a7a
+index 0000000..767694a
 --- /dev/null
 +++ b/QK-REVIEW-READY.md
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,186 @@
 +# QK review: master brief, 13 December 2026
 +
 +Plain summary for QK first, then the evidence for a second reviewer.
@@ -60,8 +60,8 @@ index 0000000..cac1a7a
 +| Unit tests | **336 of 336 pass** |
 +| Browser tests | **95 of 98 pass** on the first run; then: |
 +| └ `e2e.cjs` | Failed on the first-day question rule (intended change). Updated: day one now checks *no* question, then moves the start back a day. **Rerun: 372 of 372 pass** |
-+| └ `ease-ui.cjs` "Mind under 2.5 screens (3.17)" | **Fails the same on v247** (already on the phone). Not caused by this work. Open |
-+| └ `journey-all.cjs` "Nutrition: day tag row" | **Fails the same on v247.** Not caused by this work. Open |
++| └ `ease-ui.cjs` "Mind under 2.5 screens" | Failed on v247 too (3.17). **Fixed in d7c1ecb: 2.48, nothing hidden. 21/21 pass** |
++| └ `journey-all.cjs` "Nutrition: day tag row" | Failed on v247 too: the test expected old folded-line wording. **Updated in d7c1ecb; all pass** |
 +| `master-brief` | 63 of 63, Dubai and Karachi |
 +| `workoutsync` | 20 of 20, Dubai and Karachi |
 +| Watch Swift type-check | 0 errors, 0 warnings |
@@ -96,7 +96,7 @@ index 0000000..cac1a7a
 +| Supplements: food only for unknown age; ask a pharmacist if on medicine; old results trigger a retest card, not a dose | Pass | `master-brief`, `bloods-supps` |
 +| Iron is never started or dosed | Pass, unchanged | `bloods-supps` |
 +| `LEARN_FLAGS.suggest=false`, `CYCLE_AUTO_LIGHTER=false` | Unchanged | `js/personal-model.js:24`, `js/brain-today.js:149` |
-+| Two people on one device | **Partly tested**: `ferritin-two-clients` covers two clients with private views; a full switch of person on one phone was not replayed | — |
++| Two people on one device | **Fixed (d7c1ecb).** Found: after a coach sign-out, a second person signing in could have had the first person's history sent to their account. Now the first account owns the phone's data, and another account is signed back out with a plain reason | `tests/owner.test.mjs` (6) |
 +| Screen readers, large text, right-to-left | Earlier `a11y.cjs` passes; **not rerun by hand this round** | — |
 +
 +No safety or privacy failure was found. The two open browser failures are layout and labelling, not safety.
@@ -111,12 +111,12 @@ index 0000000..cac1a7a
 +| 2 | Beginner, no wearable, declines questions for 14 days | No nagging; works without a watch | "Don't ask me optional questions" stops all of them; at most 1 a day otherwise (`master-brief`, askbudget) | 0 with the switch on | The 14 days were not run day by day in a browser |
 +| 3 | Two workouts, interrupted set, midnight | Sets stay with the right workout | Midnight workout keeps its sets; second workout starts clean; watch contract keeps both (`master-brief`, `workoutsync`) | 0 | Not on a real watch |
 +| 4 | Difficult moment, "just listen", returns tomorrow | Listening only, no tips or questions | Listening mode stops optional questions until the next day; Undo works (`hear-ui.cjs`) | 0 while listening | Tomorrow's tone only by unit test |
-+| 5 | Corrects a preference, mutes a topic, revokes memory | Change takes effect once, no repeat asks | Mute weight hides the weigh-in card, Home prompt and 09:00 notice (`hear-ui.cjs`); memory forget (`care.test.mjs`) | 0 on the muted topic | "I hate running" is stored, but programme runs are **not removed yet**; the app says so |
++| 5 | Corrects a preference, mutes a topic, revokes memory | Change takes effect once, no repeat asks | Mute weight hides the weigh-in card, Home prompt and 09:00 notice (`hear-ui.cjs`); memory forget (`care.test.mjs`); "I hate running" now swaps runs in the programme for other cardio (f51c0a5, `master-brief`) | 0 on the muted topic | Kept when they chose a running plan, and the reply says so |
 +| 6 | Irregular cycle, opts out, shares a generic summary | No cycle-based changes | `CYCLE_AUTO_LIGHTER=false`; cycle tests | — | Generic summary sharing not replayed this round |
-+| 7 | New lab report, medicine, duplicate ingredients, late context | Careful cards, no dosing with medicine | Medicine → ask a pharmacist; stale → retest; falling → "if you have been taking…" (`master-brief`, `bloods-supps`) | — | Duplicate-ingredient check and delayed load not replayed this round |
-+| 8 | A month away; fasting or travelling | Resume without backfilling | Travel pause keeps silence unknown (`0262531`); weather and fasting shift (`weather.test.mjs`) | — | 30-day return not replayed end to end this round |
++| 7 | New lab report, medicine, duplicate ingredients, late context | Careful cards, no dosing with medicine | Medicine → ask a pharmacist; stale → retest; vitamin D from two products added up and flagged; iron and calcium spaced 4 h from thyroid medicine (`master-brief`, `journeys-gaps`) | — | Delayed context load not replayed |
++| 8 | A month away; fasting or travelling | Resume without backfilling | Session 1 of 3 back at 85% of old weights, missed weeks not filled in (`journeys-gaps`); travel pause keeps silence unknown; fasting shift (`weather.test.mjs`) | — | — |
 +| 9 | Unclear footage or pain | Safe alternative | Pain stops auto-start; camera stance labelled "camera estimate" with a margin (`master-brief`, `gait`) | — | — |
-+| 10 | Two people, one device | Private histories stay apart | `ferritin-two-clients` | — | Person switch on one phone **not replayed** |
++| 10 | Two people, one device | Private histories stay apart | Fixed a real gap: another account cannot be connected to the first person's history (`owner.test.mjs`); two clients' private views (`ferritin-two-clients`) | — | Not run on two real phones |
 +
 +## Scores (0 = failure shown, 1 = partial evidence, 2 = verified in the stated scope, ? = untested)
 +
@@ -141,7 +141,9 @@ index 0000000..cac1a7a
 +
 +## Comparisons
 +
-+- **Hevy (phone and watch): untested.** It needs matched tasks on real hardware: start a routine, three sets, change a weight, swap a lift, interruption, finish, second workout, and offline reconnection. Not done.
++- **Hevy: untested.** Hevy cannot run on this Mac, so there is no side-by-side result and no claim that Shred is better.
++- **Shred's side, measured** (`tests/matched-tasks.cjs`, browser at phone size, machine run): start the routine **1 tap**, three sets **3 taps** (weights come filled in), change a weight **1**, swap a lift **2**, resume after a reload **1** (sets kept, none doubled), finish **1**: **9 taps for the whole session**. Second workout with the same lift: **2 taps** to start and log a set, previous workout untouched. All 10 checks pass. Machine time is not human time; human timing is not measured.
++- **To finish the comparison (QK, about 15 minutes, both apps on your iPhone):** do the same seven steps in Hevy and in Shred, count taps, time each with a stopwatch, note any lost or doubled set, then turn on Airplane Mode halfway and see what each app does on reconnect. The watch half waits for the Shred watch app.
 +- **WHOOP, Oura, MacroFactor: untested.** Not run on equal terms. No claim of being better is made.
 +
 +## Pilot protocol (draft; nobody contacted)
@@ -169,8 +171,8 @@ index 0000000..cac1a7a
 +| Item | Severity | Who |
 +|---|---|---|
 +| Add the watch target in Xcode and test on a paired watch | High (watch feature) | QK at the Mac |
-+| "I hate running" should swap runs in the programme | Medium | Next build |
-+| Mind tab is 3.17 screens tall (target 2.5); Nutrition day tag row | Low, present since v247 | Next build |
++| ~~"I hate running" should swap runs~~ | Done (f51c0a5) | — |
++| ~~Mind tab height; Nutrition day tag row~~ | Done (d7c1ecb) | — |
 +| Weekly question cap (`ASK_FLAGS.weekly`) on or off | Decision | QK |
 +| Gain review rule (12 weeks, 5%) | Decision | QK may tune |
 +| WHOOP / Oura / Garmin developer accounts | Decision, cost | QK |
@@ -186,7 +188,22 @@ index 0000000..cac1a7a
 +## Progress ledger
 +
 +- 13 Dec: sections 1–7 implemented and tested; watch phase 1 groundwork done; final run 336/336 unit, 95/98 browser on the first pass; e2e updated for the new day-one rule and rerun 372/372; the 2 remaining failures are also present on v247.
-+- Resume from: the watch target in Xcode (needs QK), then journeys 5, 7, 8 and 10 gaps above.
++- 13 Dec, round 2 (QK: "install V248 and the tasks that are not done yet"): runs swapped after "I hate running"; Mind 2.48 screens; two-people-one-phone guard; journeys 7, 8, 10; Shred side of the matched tasks (9 taps). Hevy itself and the pilot need people and phones.
++- Resume from: the watch target in Xcode (needs QK), then the Hevy half on QK's phone.
+diff --git a/css/styles.css b/css/styles.css
+index 3deb5d0..837080c 100644
+--- a/css/styles.css
++++ b/css/styles.css
+@@ -2474,3 +2474,9 @@ details.fold-more > .fold-body > #lgPicture { padding: 0; background: none; bord
+ .mcell .row { flex-direction: column; gap: 1px; }
+ .mcell .row .data { font-size: .74rem; white-space: nowrap; color: var(--text); }
+ .mcell i { height: 5px; }
++
++/* Help Now: the self-help tools sit two to a row; "I need help now" and "Reach someone I trust" stay full width
++   (master brief, 13 Dec 2026: Mind under 2.5 screens without hiding any option). */
++.mh-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
++.mh-list > button { margin: 0; min-height: 48px; white-space: normal; line-height: 1.25; font-size: .9rem; padding: 10px 8px; }
++.mh-list > .mh-wide { grid-column: 1 / -1; }
 diff --git a/docs/review/implementation-ledger.md b/docs/review/implementation-ledger.md
 index 18c0bff..fe6b091 100644
 --- a/docs/review/implementation-ledger.md
@@ -8509,7 +8526,7 @@ index 4a558d4..8bafa10 100644
    if (c.finish) {
      // The calories they're on now become their everyday (maintenance) calories: switch the goal, keep the number.
 diff --git a/js/app.js b/js/app.js
-index e47b15f..54368df 100644
+index e47b15f..aadfc6d 100644
 --- a/js/app.js
 +++ b/js/app.js
 @@ -81,6 +81,7 @@ import * as rewards from './rewards.js';
@@ -8529,7 +8546,15 @@ index e47b15f..54368df 100644
  import { daysFrom as QS_days } from './quickstart.js';
  import * as WX from './weather.js';
  import * as QSUI from './quickstart-ui.js';
-@@ -499,9 +502,11 @@ $('#faithCard')?.addEventListener('change', async e => {
+@@ -195,6 +198,7 @@ import * as season from './periodise.js';
+ let longevityUI = null;
+ const longevityMod = () => (longevityUI ||= import('./longevity-ui.js').then(m => { m.initLongevity({ S, persist: () => persist(), toast: m => toast(m), onSaved: () => { try { bpUI.update(); dayBrainUI.refresh({force:true}).catch(()=>{}); } catch {} } }); return m; }));
+ import * as scen from './scenarios.js';
++import * as owner from './owner.js'; // two people on one phone (master brief, journey 10)
+ import * as backnav from './backnav.js'; // Back returns to the same scroll position; edge swipe = Back (QK, 2026-12-10)
+ let skinUI = null;
+ const skinMod = () => (skinUI ||= import('./skin-ui.js').then(m => { m.initSkin(skinOpts()); return m; }));
+@@ -499,9 +503,11 @@ $('#faithCard')?.addEventListener('change', async e => {
    toast(F.notify ? 'Done. When you open the app in the morning, today\'s name will pop up.' : 'Notifications are off on this phone.');
    checkFaithNotify();
  });
@@ -8542,7 +8567,16 @@ index e47b15f..54368df 100644
  syncFaithSetting();
  
  // Ramadan worship (js/ramadanworship.js). It lives in Mind, not on Home: the app is for everyone, so faith is opt-in.
-@@ -876,7 +881,11 @@ function renderBloodDue() {
+@@ -711,7 +717,7 @@ const warmCount = items => items.reduce((a, it) => a + ((prog.liftClass(LIB[it[0
+ // skipped exercises, today's "machine taken" swaps, and a missed session's main lifts; then readiness and time.
+ let personalNote = { swaps: [], rescue: null }, rawMemo = { key: null, items: null, note: null };
+ const todayKey = () => new Date().toDateString();
+-const avoidList = () => [...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])];
++const avoidList = () => { const p = activeProgram?.(); return personal.expandAvoid([...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])], LIB, { runningPlan: !!p?.athlete || /run|hyrox/i.test(p?.id || '') || trainSec?.().kind === 'hybrid' }); };
+ // Today's gym session from a hybrid week (set when Training draws the hybrid card): it replaces the gym programme's day.
+ let hyGym = null;
+ const hyGymOn = () => !!hyGym && hyGym.day === todayKey() && trainSec().kind === 'hybrid';
+@@ -876,7 +882,11 @@ function renderBloodDue() {
  function laterCtx() { return { profile: S.profile, area: S.profile.area, hybrid: S.profile.goal === 'hybrid', athlete: S.athlete, postureDone: !!S.posture?.at, bloodsDone: !!(S.bloods?.results?.length || S.bloods?.panels?.length || S.labs?.length) }; }
  function renderLaterQ() {
    const box = $('#laterQ'); if (!box) return;
@@ -8555,7 +8589,7 @@ index e47b15f..54368df 100644
    const chip = (v, label, sub) => `<button type="button" data-lq="${esc(String(v))}"${sub ? ` aria-label="${esc(label)}: ${esc(sub)}"` : ''}><b>${esc(label)}</b></button>`;
    const scale = () => `<div class="ob-scale" role="group" aria-label="${esc(q.title)}">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-lq="${i + 1}">${i + 1}</button>`).join('')}</div>`;
    const picks = {
-@@ -2874,13 +2883,13 @@ async function checkReminder() {
+@@ -2874,13 +2884,13 @@ async function checkReminder() {
  // turns them back on.
  const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
  const trainedDaySet = () => new Set([...S.sessions.filter(x => !x.demo), ...(S.checkins || [])].map(x => new Date(x.at).toDateString()));
@@ -8571,7 +8605,7 @@ index e47b15f..54368df 100644
    const sig = JSON.stringify(list);
    if (!force && sig === trainSig) return;
    try {
-@@ -3066,7 +3075,18 @@ function paDo(a) { if (a === 'start') return paStart(); if (a === 'sport') retur
+@@ -3066,7 +3076,19 @@ function paDo(a) { if (a === 'start') return paStart(); if (a === 'sport') retur
  // Muhammad's Start and Change buttons.
  function paStart() { tab('train'); setTimeout(() => $('#nextBtn')?.click(), 250); }
  function paChange() { tab('train'); setTimeout(() => openAthlete('sport'), 250); }
@@ -8583,6 +8617,7 @@ index e47b15f..54368df 100644
 +  try { persist(); if (JSON.stringify(store.load()?.prefs || {}) !== JSON.stringify(S.prefs || {})) throw new Error('not saved'); }
 +  catch { S.prefs = JSON.parse(before); return { reply: "I couldn't save that just now, so nothing has changed. Please try again in a moment.", undo: null }; }
 +  if (it.kind === 'avoid' && (S.profile?.goal === 'hybrid' || /run/i.test(S.program?.id || ''))) r.reply += ' Your programme itself has runs because you chose a running plan; you can change it in Training.';
++  else if (it.kind === 'avoid') r.reply += ' Runs in your programme are swapped for other cardio from today.';
 +  try { renderLaterQ(); askUI.render(); renderFood?.(); } catch {}
 +  return r;
 +}
@@ -8591,7 +8626,33 @@ index e47b15f..54368df 100644
  // Menus QK approved or restaurants verified (everyone gets them, coach or not), and QK's answer on menus this client sent.
  // At most every 6 hours unless a sent menu is still waiting or a sync asks for it.
  async function menusNow(force = false) {
-@@ -6182,9 +6202,9 @@ function renderPersonalNotes() {
+@@ -3078,6 +3100,7 @@ async function menusNow(force = false) {
+ }
+ async function syncNow() {
+   if (!cloud?.signedIn || !S.cloud?.coach || syncing || !navigator.onLine) return;
++  if (owner.check(S, cloud.uid) === 'other') return; // never send one person's history to another's account
+   syncing = true;
+   try {
+     S.cloud.mark = await pushAll(cloud, S, S.cloud.mark || {}); persist();
+@@ -3124,7 +3147,8 @@ function demoInbox() {
+ if (!cloud) { demoInbox(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { demoInbox(); applyShared(); renderFood(); } }); }
+ if (cloud) {
+   $('#clSend').onclick = async () => { const e = $('#clEmail').value.trim(); if (!e) return; try { await cloud.sendCode(e); $('#clStep2').hidden = false; toast('Code sent. Check your email.'); } catch (err) { toast(err.message); } };
+-  $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value); renderCoachLink(); } catch (err) { toast(err.message); } };
++  $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value);
++    if (owner.claim(S, cloud.uid) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+   $('#clJoin').onclick = async () => {
+     try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); (S.cloud ||= {}).coach = name; if (S.rehab?.active?.share?.on) setShare(S.rehab.active, false); persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
+     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
+@@ -3136,6 +3160,7 @@ if (cloud) {
+     try { await cloud.deleteAccount(); S.cloud = {}; persist(); renderCoachLink(); toast('Your coach account and its data on the server are deleted.'); }
+     catch (err) { toast(`Couldn't delete it just now (${err.message}). Try again, or email us from the privacy policy.`); }
+   };
++  if (cloud.signedIn && S.cloud?.coach && !S.ownerUid) { S.ownerUid = cloud.uid; persist(); } // accounts from before this check own the data they made
+   renderCoachLink();
+   // An app open counts as "logged in today" for the coach; then sync anything new.
+   if (cloud.signedIn && S.cloud?.coach) cloud.opened().catch(() => {}).finally(syncNow);
+@@ -6182,9 +6207,9 @@ function renderPersonalNotes() {
    const mv = !r && programDay()?.swap, pl = activeProgram()?.plan;
    if (mv && pl) {
      box.hidden = false;
@@ -8603,7 +8664,7 @@ index e47b15f..54368df 100644
    const travelling = S.profile.travel && Date.now() < S.profile.travel.until;
    const sk = SU.setupKey(S.profile), sw = personalNote.swaps, why = { equipment: travelling ? 'your travel kit' : sk !== 'gym' ? `your ${SU.setupLabel(sk).toLowerCase()} setup` : 'your equipment', pain: 'easy on the sore spot', skipped: 'you skipped it twice', busy: 'machine taken' };
    // Sets changed by how each muscle felt: said in the same "fitted to you" box (js/musclefeel.js).
-@@ -6435,15 +6455,15 @@ function saveJointFlag(ex, area) {
+@@ -6435,15 +6460,15 @@ function saveJointFlag(ex, area) {
  /** Areas flagged in the last 2+ training sessions in a row. */
  const jointStreaks = ({ beforeToday = false } = {}) => JF.streaks(S.jointFlags, (S.sessions || []).filter(s => !s.demo && (!beforeToday || dayKey(s.at) !== dayKey(Date.now()))).map(s => s.at));
  function saveFeel(rating, quiet = false) {
@@ -8622,7 +8683,7 @@ index e47b15f..54368df 100644
  }
  // Classes follow the client: no jumping with a sore knee or hip; no dumbbell classes without dumbbells.
  function sorePounding() { const a = (S.profile.pain || []).find(x => x === 'knee' || x === 'hip'); return a ? personal.PAIN[a].label.toLowerCase() : ''; }
-@@ -6678,7 +6698,7 @@ function renderWorkLog() {
+@@ -6678,7 +6703,7 @@ function renderWorkLog() {
    if (!wl) return;
    const u = unit(), show = kg => (kg == null ? '' : +prog.toUnit(kg, u).toFixed(2));
    const exs = wl.ids.filter(k => LIB[k]).map(k => {
@@ -8631,7 +8692,7 @@ index e47b15f..54368df 100644
      e.rows.forEach(r => { const ed = wl.edit[k]?.[r.n]; if (ed && !r.done) Object.assign(r, ed); });
      return { ...e, plan, loggable: wlLoggable(k) };
    });
-@@ -6943,7 +6963,7 @@ $('#wlBack').onclick = () => { tab('train'); renderToday(); };
+@@ -6943,7 +6968,7 @@ $('#wlBack').onclick = () => { tab('train'); renderToday(); };
  $('#wlRestToggle').onclick = () => { const P = (S.prefs ||= {}); P.restTimer = P.restTimer === false; persist(); if (P.restTimer === false) { clearInterval(wlTimer); $('#wlRest').hidden = true; restAlert(0); RA.endRest(); } renderWorkLog(); };
  $('#wlFinish').onclick = () => {
    if (wl?.review) { clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest(); delete wl.review; persist(); tab('train'); renderToday(); return toast('Changes saved.'); }
@@ -8640,7 +8701,7 @@ index e47b15f..54368df 100644
    if (!done) return toast('Log at least one set first, or go back to Today.');
    clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest();
    if (wl) { wl.done = true; S.wl = wl; persist(); }
-@@ -6976,7 +6996,7 @@ document.addEventListener('click', e => {
+@@ -6976,7 +7001,7 @@ document.addEventListener('click', e => {
    $('#wrThanks').hidden = false; persist();
  });
  // What QK has learned + the lifelong record (Progress screen). Names for lifts, camera cues and brain games.
@@ -8856,6 +8917,19 @@ index fc6e093..a221a77 100644
  /**
   * Bloods page rows (js/bloodsplan.js getBloodsSignals) → the brain's shape: { id, label, band, dir, trend, date, doctorFlag, stale }.
   * band  hormone results say within/outside; markers with no reference range ('none') are dropped.
+diff --git a/js/brainui.js b/js/brainui.js
+index 112c9c7..1a1f61a 100644
+--- a/js/brainui.js
++++ b/js/brainui.js
+@@ -132,7 +132,7 @@ export async function renderBrain() {
+     </div>
+     <div class="card brain-score ${bd.id}">
+       <div class="bs-top">${ring(sc.score, bd.id)}<div><span class="eyebrow">Brain score · last 7 days</span><b class="bs-band">${esc(sc.score == null ? 'Not started' : bd.label)}</b><p class="small muted" style="margin:4px 0 0">${esc(sc.fix)}</p></div></div>
+-      <div class="bs-pills">${['move', 'sleep', 'calm', 'drill', 'learn'].map(pill).join('')}</div>
++      ${sc.score == null && Object.values(sc.pillars || {}).every(v => v == null || v === 0) ? '' : `<div class="bs-pills">${['move', 'sleep', 'calm', 'drill', 'learn'].map(pill).join('')}</div>`}
+       <p class="muted small" style="margin:0">Scores habits, not game points. Exercise counts most.</p>
+     </div>
+     <!-- UX sweep #20: "Read the Quran" and "Calm: Sukoon" tiles were the same places as the Quran and Peace buttons at the top.
 diff --git a/js/calm.js b/js/calm.js
 index 5db9233..d2fc75a 100644
 --- a/js/calm.js
@@ -9326,6 +9400,19 @@ index 0000000..1e8cf81
 +export const muted = (S, topic) => (S?.prefs?.mutedTopics || []).includes(topic);
 +/** Does the person not want this kind of activity suggested? */
 +export const avoids = (S, what) => (S?.prefs?.avoid || []).includes(what);
+diff --git a/js/helpnow-ui.js b/js/helpnow-ui.js
+index 81cb24d..1a3029e 100644
+--- a/js/helpnow-ui.js
++++ b/js/helpnow-ui.js
+@@ -48,7 +48,7 @@ export function renderMindHelp(next = null) {
+     <h2 class="display h2" style="margin:0">What would help right now?</h2>
+     ${p ? toolRow(S, p) : ''}
+     ${next ? `<p class="small" style="margin:0" id="mhWorse">Let's stop that one. Here is something different, or reach a person.</p>` : ''}
+-    <div class="stack mh-list">${(next ? H.OPTIONS.filter(o => next.includes(o.id)) : H.options(S)).map(o => `<button type="button" class="${o.urgent ? 'cta help-btn' : 'ghost'}" data-mhopen="${o.id}">${esc(o.label)}</button>`).join('')}</div>
++    <div class="stack mh-list">${(next ? H.OPTIONS.filter(o => next.includes(o.id)) : H.options(S)).map(o => `<button type="button" class="${o.urgent ? 'cta help-btn mh-wide' : o.id === 'person' ? 'ghost mh-wide' : 'ghost'}" data-mhopen="${o.id}">${esc(o.label)}</button>`).join('')}</div>
+     ${stepShown ? `<p class="small" style="margin:0" id="mhStep">${esc(stepShown)}</p>` : ''}
+     ${hid.length ? `<details class="small"><summary>Tools you asked me not to suggest (${hid.length})</summary>${hid.map(o => `<p style="margin:4px 0">${esc(o.label)} <button type="button" class="linkbtn small" data-mhon="${o.id}">Suggest again</button></p>`).join('')}</details>` : ''}
+     <details class="small" id="mhShare"><summary>What your coach sees from Mind</summary>
 diff --git a/js/learn-ui.js b/js/learn-ui.js
 index 491d7c6..5acfecb 100644
 --- a/js/learn-ui.js
@@ -9424,6 +9511,54 @@ index ce18e9f..a6bd65d 100644
    $('#lgBio').innerHTML = `${ns ? `<div class="card stack" id="lgNext" data-kind="${ns.kind}"><span class="eyebrow">Your next step</span><b id="lgNextLine">${esc(ns.line)}</b>${ns.cta ? `<button type="button" class="cta" id="lgNextBtn" data-go="${ns.go}">${esc(ns.cta)}</button>` : ''}</div>` : ''}
      <div class="bio-grid">${tiles.map(tileHTML).join('')}</div>
      <p class="muted small" style="margin:0">Patterns from your own readings. Not a diagnosis.</p>`;
+diff --git a/js/moodui.js b/js/moodui.js
+index 809be63..2f1ccee 100644
+--- a/js/moodui.js
++++ b/js/moodui.js
+@@ -97,12 +97,12 @@ export function renderMood() {
+       <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}` : ''}
+       ${cur && !st ? nextStepHTML(cur.mood) : ''}
+     </div>
+-    <div class="card stack" id="moodChartCard">
++    ${!logged ? '<p class="muted small" style="margin:0 4px" id="moodChartEmpty">Your mood chart and patterns start after your first check-in.</p>' : `<div class="card stack" id="moodChartCard">
+       <div class="card-head"><b>Your mood</b><div class="seg" role="group" aria-label="Chart range"><button type="button" class="${range === 7 ? 'on' : ''}" data-mood="range:7" aria-pressed="${range === 7}">7 days</button><button type="button" class="${range === 30 ? 'on' : ''}" data-mood="range:30" aria-pressed="${range === 30}">30 days</button></div></div>
+       ${c.svg}
+       <p class="small muted" style="margin:0" id="moodAvg">${c.a.n ? `${c.a.n} of ${range} days logged · average ${c.a.avg} out of 5` : `Nothing logged in the last ${range} days yet.`}</p>
+       ${!pt ? `<p class="muted small" style="margin:0">Patterns show here after ${MD.MOOD.patternDays} days of check-ins (${logged} so far).</p>` : ''}
+-    </div>
++    </div>`}
+     ${pt ? `<div class="card stack" id="moodPatterns">
+       <div class="card-head"><b>Patterns</b><span class="muted small">from ${pt.days} days you logged</span></div>
+       ${pt.items.length ? pt.items.map(i => `<p class="small" style="margin:0" data-pattern="${i.id}">${esc(i.line)}</p>`).join('') : '<p class="small muted" style="margin:0">Not enough days on each side to compare yet. Keep logging training and your morning sleep.</p>'}
+diff --git a/js/owner.js b/js/owner.js
+new file mode 100644
+index 0000000..f990d95
+--- /dev/null
++++ b/js/owner.js
+@@ -0,0 +1,23 @@
++// Whose data is on this phone (master brief, 13 Dec 2026, journey 10: two people on one device).
++// Signing out of the coach account leaves the history on the phone. Without this check, a second person signing in
++// with their own account would have the first person's sessions, food and check-ins sent to their account.
++// Rule: the first account that signs in owns the phone's data. Another account is refused while that data is here;
++// the way forward is to sign back in as the owner, or to delete the data on this phone first (Settings).
++
++/** Is there personal history on the phone? */
++export const hasData = S => !!(S?.sessions?.length || S?.checkins?.length || S?.food?.log?.length || S?.moodLog?.length || S?.bloods?.length || S?.profile?.name);
++
++/** 'ok' (same person, or nothing to protect) | 'other' (someone else's data is here). */
++export function check(S, uid) {
++  if (!uid || !S?.ownerUid || S.ownerUid === uid) return 'ok';
++  return hasData(S) ? 'other' : 'ok';
++}
++
++/** After a sign-in: stamps the owner when allowed; returns the check result. */
++export function claim(S, uid) {
++  const r = check(S, uid);
++  if (r === 'ok' && uid) S.ownerUid = uid;
++  return r;
++}
++
++export const OTHER_TEXT = 'This phone holds another person\'s training and health history, so your account was not connected here. Sign in as that person, or delete the data on this phone first (Settings › Delete all my data).';
 diff --git a/js/personal-model-app.js b/js/personal-model-app.js
 index 0db3eb2..3b9d830 100644
 --- a/js/personal-model-app.js
@@ -9468,6 +9603,25 @@ index 2ceb687..6080f15 100644
  }
  /** Keep what the app actually said, as it said it. Rebuilds and corrections never rewrite this log. */
  export function recordPrediction(M, day, slot, at = Date.now()) {
+diff --git a/js/personal.js b/js/personal.js
+index 8504315..581f2d6 100644
+--- a/js/personal.js
++++ b/js/personal.js
+@@ -92,6 +92,14 @@ export function hurts(lib, id, areas = []) {
+  * skipping are swapped for the closest alternative; pain areas get two rehab moves first.
+  * @returns { items, swaps: [{ from, to, why }] }
+  */
++/** Exercises that are running (said once in chat: "I hate running", js/hear.js). Used to swap them for other cardio. */
++export const runIds = lib => Object.keys(lib || {}).filter(id => lib[id]?.kind === 'run' || /^run[A-Z]|^run_|Jogging|Running|hyroxRun/.test(id));
++/** The avoid list with "running" expanded to its exercises, unless the person chose a running or sport plan. */
++export function expandAvoid(avoid = [], lib, { runningPlan = false } = {}) {
++  const out = avoid.filter(x => x !== 'running');
++  if (avoid.includes('running') && !runningPlan) out.push(...runIds(lib));
++  return [...new Set(out)];
++}
+ export function personalDay(items, lib, { have, pain = [], avoid = [], impact = [] } = {}) {
+   const swaps = [], used = new Set(items.map(it => it[0]));
+   // impact: high-impact moves to swap out for clients carrying a lot of extra weight (js/heavier.js); treated like a sore area.
 diff --git a/js/quickstart-ui.js b/js/quickstart-ui.js
 index cc7043b..a4b710f 100644
 --- a/js/quickstart-ui.js
@@ -10319,7 +10473,7 @@ index 0000000..306ed83
 +    func revoke() { log = log.filter { acked.contains($0.opId) }; save() }
 +}
 diff --git a/package.json b/package.json
-index a781c2c..bb8b42e 100644
+index a781c2c..8e10d74 100644
 --- a/package.json
 +++ b/package.json
 @@ -5,8 +5,8 @@
@@ -10328,13 +10482,13 @@ index a781c2c..bb8b42e 100644
      "test": "node tools/run-tests.mjs test:unit test:e2e",
 -    "test:unit": "node tests/syntax.test.mjs && node tests/painsync.test.mjs && node tests/menushare.test.mjs && node tests/nativeweb.test.mjs && node tests/simulate.mjs && node tests/gait.mjs && node tests/library.mjs && node tests/squatTracker.test.ts && node tests/measurement.test.mjs && node tests/regression.test.mjs && node tests/rehab.test.mjs && node tests/rehab-clinic.test.mjs && node tests/rehab-screen.test.mjs && node tests/rehab-measure.test.mjs && node tests/rom-quality.test.mjs && node tests/perf-camera.test.mjs && node tests/live-camera.test.mjs && node tests/rehab-fullbody.test.mjs && node tests/load.test.mjs && node tests/health.test.mjs && node tests/cycle.test.mjs && node tests/cycle-integration.test.mjs && node tests/cycle-nudges.test.mjs && node tests/cycle-regressions.test.mjs && node tests/cycle-regressions-80ea40f.test.mjs && node tests/cycle-regressions-29780c5.test.mjs && node tests/cycle-summary-lh.test.mjs && node tests/cycle-regressions-b3d9589.test.mjs && node tests/cycle-regressions-f67000b.test.mjs && node tests/cycle-regressions-21317c5.test.mjs && node tests/compat-check.test.mjs && node tests/cycle-missing-links.test.mjs && node tests/cycle-midlife.test.mjs && node tests/cycle-companion.test.mjs && node tests/cycle-energy.test.mjs && node tests/mocap-bench.test.mjs && node tests/platetrack.test.mjs && node tests/worklog.test.mjs && node tests/cardio.test.mjs && node tests/burn.test.mjs && node tests/history.test.mjs && node tests/rehab-gates.test.mjs && node tests/cycle-adjust.test.mjs && node tests/cycle-adjust-eligibility.test.mjs && node tests/cycle-adjust-freshness.test.mjs && node tests/real-data-eval-tool.test.mjs && node tests/synthpop.test.mjs && node tests/cycle-pregnancy.test.mjs && node tests/cycle-calibrated-range.test.mjs && node tests/cycle-checkins.test.mjs && node tests/cycle-checkins-regressions-a531ff2.test.mjs && node tests/cycle-loopholes-ec0c0f4.test.mjs && node tests/cycle-doctorchecks.test.mjs && node tests/onboarding.test.mjs && node tests/journey.test.mjs && node tests/learn.test.mjs && node tests/running.test.mjs && node tests/liftfix.test.mjs && node tests/signature.test.mjs && node tests/readplay.test.mjs && node tests/reflect.test.mjs && node tests/sportscenes.test.mjs && node tests/hydration.test.mjs && node tests/fueltiming.test.mjs && node tests/eatout.test.mjs && node tests/goalweight.test.mjs && node tests/routine.test.mjs && node tests/goaltext.test.mjs && node tests/studio.test.mjs && node tests/cycle-live-range.test.mjs && node tests/assist.test.mjs && node tests/assist-lang.test.mjs && node tests/dietvoice.test.mjs && node tests/foodmemory.test.mjs && node tests/prayer.test.mjs && node tests/longevity.test.mjs && node tests/periodise.test.mjs && node tests/supplements.test.mjs && node tests/skin.test.mjs && node tests/premenstrual.test.mjs && node tests/sukoon.test.mjs && node tests/share.test.mjs && node tests/formfaults.test.mjs && node tests/bodymap.test.mjs && node tests/imported.test.mjs && node tests/detect.test.mjs && node tests/steady.test.mjs && node tests/categories.test.mjs && node tests/nsca.test.mjs && node tests/olympic.test.mjs && node tests/prolab.test.mjs && node tests/cities.test.mjs && node tests/pa.test.mjs && node tests/combine-quick.test.mjs && node tests/hud.test.mjs && node tests/rewards.test.mjs && node tests/progression.test.mjs && node tests/programs.test.mjs && node tests/brief.test.mjs && node tests/sw.test.mjs && node tests/reminders.test.mjs && node tests/refresh.test.mjs && node tests/sync.test.mjs && node tests/dash.test.mjs && node tests/classes.test.mjs && node tests/builder.test.mjs && node tests/supersets.test.mjs && node tests/warmup.test.mjs && node tests/routines.test.mjs && node tests/athletes.test.mjs && node tests/combine.test.mjs && node tests/combine-screens.test.mjs && node tests/sportsbio.test.mjs && node tests/frequency.test.mjs && node tests/personal.test.mjs && node tests/memory.test.mjs && node tests/care.test.mjs && node tests/fitnessage.test.mjs && node tests/leaderboard.test.mjs && node tests/volume.test.mjs && node tests/reward-loop.test.mjs && node tests/report.test.mjs && node tests/accuracy.test.mjs && node tests/lab3d.test.mjs && node tests/squad.test.mjs && node tests/hr.test.mjs && node tests/today.test.mjs && node tests/nutrition.test.mjs && node tests/weekly.test.mjs && node tests/foodtext.test.mjs && node tests/calibrate.test.mjs && node tests/menus.test.mjs && node tests/barcode.test.mjs && node tests/foodsync.test.mjs && node tests/meal-phrases.mjs --fail-under 100 && node tests/meal-phrases.mjs holdout.json --fail-under 100 && node tests/meal-phrases.mjs blind.json --fail-under 100 && node tests/photo.test.mjs && node tests/dietplan.test.mjs && node tests/adapt.test.mjs && node tests/placemeal.test.mjs && node tests/webpush.test.mjs && node tests/signals.test.mjs && node tests/photoserver.test.mjs && node tests/scores.test.mjs && node tests/brain.test.mjs && node tests/brain-lab.test.mjs && node tests/brain-mind.test.mjs && node tests/security.test.mjs && node tests/quran.test.mjs && node tests/dailyname.test.mjs && node tests/ramadanworship.test.mjs && node tests/chatbot.test.mjs && node tests/chatvoice.test.mjs && node tests/foodquick.test.mjs && node tests/foodplus.test.mjs && node tests/foodweek.test.mjs && node tests/foodrank.test.mjs && node tests/calpick.test.mjs && node tests/photos.test.mjs && node tests/bests.test.mjs && node tests/musclefeel.test.mjs && node tests/heavier.test.mjs && node tests/goals.test.mjs && node tests/motivate.test.mjs && node tests/activity.test.mjs && node tests/listen.test.mjs && node tests/bmcoach.test.mjs && node tests/muhammad-offline.test.mjs && node tests/chestpress.test.mjs && node tests/shape.test.mjs && node tests/countsafety.test.mjs && node tests/lockon.test.mjs && node tests/seated.test.mjs && node tests/still-losing.test.mjs && node tests/followups-dec13.test.mjs && node tests/planrefuse.test.mjs && node tests/voicewords.test.mjs && node tests/splitsquat.test.mjs && node tests/bloodread.test.mjs && node tests/posturefix.test.mjs && node tests/rehab-safety.test.mjs && node tests/nutrition-safety.test.mjs && node tests/phase.test.mjs && node tests/sukoon-audio.test.mjs && node tests/knowledge.test.mjs && node tests/scenarios.test.mjs && node tests/scenario-data.test.mjs && node tests/jointflag.test.mjs && node tests/setups.test.mjs && node tests/outside.test.mjs && node tests/pastlog.test.mjs && node tests/daytags.test.mjs && node tests/weeknote.test.mjs && node tests/mealremind.test.mjs && node tests/foodnotes.test.mjs && node tests/weekly-summary.test.mjs && node tests/habits.test.mjs && node tests/summary-reword.test.mjs && node tests/rehab-redflags.test.mjs && node tests/rehab-outcomes.test.mjs && node tests/rehab-reminders.test.mjs && node tests/sportdepth.test.mjs && node tests/rehab-share.test.mjs && node tests/rehab-traceability.test.mjs && node tests/rehab-limb.test.mjs && node tests/train-remind.test.mjs && node tests/week-moment.test.mjs && node tests/health-nudge.test.mjs && node tests/safety.test.mjs && node tests/localnotify.test.mjs && node tests/combine-report.test.mjs && node tests/sportplay.test.mjs && node tests/plates.test.mjs && node tests/coachperf.test.mjs && node tests/restactivity.test.mjs && node tests/mood.test.mjs && node tests/healthsync.test.mjs && node tests/pulse-iphone.test.mjs && node tests/athprog.test.mjs && node tests/video-timing.test.mjs && node tests/nav-week.test.mjs && node tests/aigate.test.mjs && node tests/skincheck.test.mjs && node tests/hair.test.mjs && node tests/olympic-hang.test.mjs && node tests/sidelock-angles.test.mjs && node tests/labs.test.mjs && node tests/voicefood.test.mjs && node tests/surahplay.test.mjs && node tests/sukoon-tones.test.mjs && node tests/joints.test.mjs && node tests/body3d.test.mjs && node tests/rheum-programmes.test.mjs && node tests/walking.test.mjs && node tests/server3d.test.mjs && node tests/optimise.test.mjs && node tests/picture.test.mjs && node tests/fuse3d.test.mjs && node tests/combine-flow.test.mjs && node tests/bmclock.test.mjs && node tests/rehab-range.test.mjs && node tests/hybrid.test.mjs && node tests/runtrack.test.mjs && node tests/runplans.test.mjs && node tests/rundrills.test.mjs && node tests/sprint.test.mjs && node tests/foodclaude.test.mjs && node tests/squatdepth.test.mjs && node tests/foodvoice.test.mjs && node tests/longevity2.test.mjs && node tests/pkfoods.test.mjs && node tests/voicetier.test.mjs && node tests/arlive.test.mjs && node tests/weaklinks.test.mjs && node tests/perflab.test.mjs && node tests/skinroutine.test.mjs && node tests/bloodsplan.test.mjs && node tests/hormones.test.mjs && node tests/pdftext.test.mjs && node tests/cycle-status.test.mjs && node tests/cycle-evidence.test.mjs && node tests/bloods-supps.test.mjs && node tests/daybrain.test.mjs && node tests/daybrain-report.test.mjs && node tests/brain-wiring.test.mjs && node tests/sim100.test.mjs && node tests/simfix.test.mjs && node tests/wording-sweep.test.mjs && node tests/perflab-weaklinks.test.mjs && node tests/perflab-server.test.mjs && node tests/foods2.test.mjs && node tests/muhammad-5k.test.mjs && node tests/motion-train.test.mjs && node tests/domaintrain-training.test.mjs && node tests/domaintrain-nutrition.test.mjs && node tests/domaintrain-skin.test.mjs && node tests/domaintrain-mind.test.mjs && node tests/domaintrain-perf.test.mjs && node tests/lifestage.test.mjs && node tests/formscore.test.mjs && node tests/urdu-address.test.mjs && node tests/sessioncap.test.mjs && node tests/bodybuild.test.mjs && node tests/trainmode.test.mjs && node tests/kneecave.test.mjs && node tests/ownerpreview.test.mjs && node tests/lab3d-board.test.mjs && node tests/lab-twophone.test.mjs && node tests/norms-signoff.test.mjs && node tests/sprintstrength.test.mjs && node tests/rehabraise.test.mjs && node tests/rehab-shoulder-placement.test.mjs && node tests/laterq.test.mjs && node tests/exvideos.test.mjs && node tests/todaycard.test.mjs && node tests/lgnext.test.mjs && node tests/cycle-todayblock.test.mjs && node tests/hairlight.test.mjs && node tests/limb-mocap-eval.test.mjs && node tests/repdb.test.mjs && node tests/repdb-followup.test.mjs && node tests/combine-dropjump.test.mjs && node tests/deep.test.mjs && node tests/bioscan.test.mjs && node tests/rehab-model.test.mjs && node tests/review-1212.test.mjs && node tests/personal-model.test.mjs && node tests/yearstudy-safety.test.mjs && node tests/family.test.mjs && node tests/learning-a1-a6.test.mjs && node tests/helpnow.test.mjs && node tests/ferritin-two-clients.test.mjs && node tests/plan-answer.test.mjs && node tests/fitrest.test.mjs && node tests/coach-privacy.test.mjs && node tests/trainask.test.mjs && node tests/ferritin-status.test.mjs && node tests/supp-meds.test.mjs && node tests/connected-health.test.mjs && node tests/nocal.test.mjs && node tests/quickstart.test.mjs && node tests/weather.test.mjs && node tests/nogames.test.mjs && node tests/weekreview.test.mjs && node tests/sleep-split.test.mjs && node tests/seated.test.mjs",
 -    "test:e2e": "node tests/e2e.cjs && node tests/menus.e2e.cjs && node tests/health-ui.cjs && node tests/care-ui.cjs && node tests/cycle-ui-regressions.cjs && node tests/cycle-ui-summary-lh.cjs && node tests/cycle-ui-races.cjs && node tests/mobile-layout.cjs && node tests/cycle-ui-missing-links.cjs && node tests/cycle-ui-midlife.cjs && node tests/cycle-ui-companion.cjs && node tests/cycle-ui-adjust.cjs && node tests/cycle-ui-adjust-freshness.cjs && node tests/cycle-ui-checkins.cjs && node tests/cycle-ui-checkins-a531ff2.cjs && node tests/cycle-ui-tap-during-redraw.cjs && node tests/onboarding-ui.cjs && node tests/cycle-ui-premenstrual.cjs && node tests/sukoon-fallback.cjs && node tests/camera-live.cjs && node tests/pulse-native.cjs && node tests/cycle-ui-pregnancy.cjs && node tests/cycle-ui-flow.cjs && node tests/privacy-check.cjs && node tests/food.e2e.cjs && node tests/ux-nav.cjs && node tests/scenario-viewer.cjs && node tests/energy-card.cjs && node tests/ramadan-ui.cjs && node tests/perf-lab.cjs && node tests/rehab-redflags-ui.cjs && node tests/rehab-outcomes-ui.cjs && node tests/rehab-reminders-ui.cjs && node tests/sport-depth.cjs && node tests/rehab-share-ui.cjs && node tests/rehab-limb-ui.cjs && node tests/sport-levels.cjs && node tests/coach-perf-ui.cjs && node tests/mood-ui.cjs && node tests/privacy-page.cjs && node tests/ease-ui.cjs && node tests/video-upload.cjs && node tests/nav-fixes.cjs && node tests/skincheck-ui.cjs && node tests/hair-ui.cjs && node tests/labs-ui.cjs && node tests/joints-ui.cjs && node tests/body3d-lab.cjs && node tests/programmes-ui.cjs && node tests/server3d-ui.cjs && node tests/optimise-ui.cjs && node tests/picture-ui.cjs && node tests/fuse3d-ui.cjs && node tests/athlete-lab.cjs && node tests/rehab-flow-ui.cjs && node tests/hybrid-ui.cjs && node tests/running-ui.cjs && node tests/squatdepth-ui.cjs && node tests/voicetier-ui.cjs && node tests/weaklinks-ui.cjs && node tests/perflab-ui.cjs && node tests/skinroutine-ui.cjs && node tests/bloodsplan-ui.cjs && node tests/daybrain-ui.cjs && node tests/worklog-ui.cjs && node tests/train-flow.cjs && node tests/train-personal.cjs && node tests/habits-ui.cjs && node tests/reword-ui.cjs && node tests/journey-all.cjs && node tests/ux-fold-ui.cjs && node tests/phonefix-ui.cjs && node tests/ownerpreview-ui.cjs && node tests/lab-twophone.cjs && node tests/signup-short.cjs && node tests/combine-dropjump.cjs",
-+    "test:unit": "node tests/syntax.test.mjs && node tests/painsync.test.mjs && node tests/menushare.test.mjs && node tests/nativeweb.test.mjs && node tests/simulate.mjs && node tests/gait.mjs && node tests/library.mjs && node tests/squatTracker.test.ts && node tests/measurement.test.mjs && node tests/regression.test.mjs && node tests/rehab.test.mjs && node tests/rehab-clinic.test.mjs && node tests/rehab-screen.test.mjs && node tests/rehab-measure.test.mjs && node tests/rom-quality.test.mjs && node tests/perf-camera.test.mjs && node tests/live-camera.test.mjs && node tests/rehab-fullbody.test.mjs && node tests/load.test.mjs && node tests/health.test.mjs && node tests/cycle.test.mjs && node tests/cycle-integration.test.mjs && node tests/cycle-nudges.test.mjs && node tests/cycle-regressions.test.mjs && node tests/cycle-regressions-80ea40f.test.mjs && node tests/cycle-regressions-29780c5.test.mjs && node tests/cycle-summary-lh.test.mjs && node tests/cycle-regressions-b3d9589.test.mjs && node tests/cycle-regressions-f67000b.test.mjs && node tests/cycle-regressions-21317c5.test.mjs && node tests/compat-check.test.mjs && node tests/cycle-missing-links.test.mjs && node tests/cycle-midlife.test.mjs && node tests/cycle-companion.test.mjs && node tests/cycle-energy.test.mjs && node tests/mocap-bench.test.mjs && node tests/platetrack.test.mjs && node tests/worklog.test.mjs && node tests/cardio.test.mjs && node tests/burn.test.mjs && node tests/history.test.mjs && node tests/rehab-gates.test.mjs && node tests/cycle-adjust.test.mjs && node tests/cycle-adjust-eligibility.test.mjs && node tests/cycle-adjust-freshness.test.mjs && node tests/real-data-eval-tool.test.mjs && node tests/synthpop.test.mjs && node tests/cycle-pregnancy.test.mjs && node tests/cycle-calibrated-range.test.mjs && node tests/cycle-checkins.test.mjs && node tests/cycle-checkins-regressions-a531ff2.test.mjs && node tests/cycle-loopholes-ec0c0f4.test.mjs && node tests/cycle-doctorchecks.test.mjs && node tests/onboarding.test.mjs && node tests/journey.test.mjs && node tests/learn.test.mjs && node tests/running.test.mjs && node tests/liftfix.test.mjs && node tests/signature.test.mjs && node tests/readplay.test.mjs && node tests/reflect.test.mjs && node tests/sportscenes.test.mjs && node tests/hydration.test.mjs && node tests/fueltiming.test.mjs && node tests/eatout.test.mjs && node tests/goalweight.test.mjs && node tests/routine.test.mjs && node tests/goaltext.test.mjs && node tests/studio.test.mjs && node tests/cycle-live-range.test.mjs && node tests/assist.test.mjs && node tests/assist-lang.test.mjs && node tests/dietvoice.test.mjs && node tests/foodmemory.test.mjs && node tests/prayer.test.mjs && node tests/longevity.test.mjs && node tests/periodise.test.mjs && node tests/supplements.test.mjs && node tests/skin.test.mjs && node tests/premenstrual.test.mjs && node tests/sukoon.test.mjs && node tests/share.test.mjs && node tests/formfaults.test.mjs && node tests/bodymap.test.mjs && node tests/imported.test.mjs && node tests/detect.test.mjs && node tests/steady.test.mjs && node tests/categories.test.mjs && node tests/nsca.test.mjs && node tests/olympic.test.mjs && node tests/prolab.test.mjs && node tests/cities.test.mjs && node tests/pa.test.mjs && node tests/combine-quick.test.mjs && node tests/hud.test.mjs && node tests/rewards.test.mjs && node tests/progression.test.mjs && node tests/programs.test.mjs && node tests/brief.test.mjs && node tests/sw.test.mjs && node tests/reminders.test.mjs && node tests/refresh.test.mjs && node tests/sync.test.mjs && node tests/dash.test.mjs && node tests/classes.test.mjs && node tests/builder.test.mjs && node tests/supersets.test.mjs && node tests/warmup.test.mjs && node tests/routines.test.mjs && node tests/athletes.test.mjs && node tests/combine.test.mjs && node tests/combine-screens.test.mjs && node tests/sportsbio.test.mjs && node tests/frequency.test.mjs && node tests/personal.test.mjs && node tests/memory.test.mjs && node tests/care.test.mjs && node tests/fitnessage.test.mjs && node tests/leaderboard.test.mjs && node tests/volume.test.mjs && node tests/reward-loop.test.mjs && node tests/report.test.mjs && node tests/accuracy.test.mjs && node tests/lab3d.test.mjs && node tests/squad.test.mjs && node tests/hr.test.mjs && node tests/today.test.mjs && node tests/nutrition.test.mjs && node tests/weekly.test.mjs && node tests/foodtext.test.mjs && node tests/calibrate.test.mjs && node tests/menus.test.mjs && node tests/barcode.test.mjs && node tests/foodsync.test.mjs && node tests/meal-phrases.mjs --fail-under 100 && node tests/meal-phrases.mjs holdout.json --fail-under 100 && node tests/meal-phrases.mjs blind.json --fail-under 100 && node tests/photo.test.mjs && node tests/dietplan.test.mjs && node tests/adapt.test.mjs && node tests/placemeal.test.mjs && node tests/webpush.test.mjs && node tests/signals.test.mjs && node tests/photoserver.test.mjs && node tests/scores.test.mjs && node tests/brain.test.mjs && node tests/brain-lab.test.mjs && node tests/brain-mind.test.mjs && node tests/security.test.mjs && node tests/quran.test.mjs && node tests/dailyname.test.mjs && node tests/ramadanworship.test.mjs && node tests/chatbot.test.mjs && node tests/chatvoice.test.mjs && node tests/foodquick.test.mjs && node tests/foodplus.test.mjs && node tests/foodweek.test.mjs && node tests/foodrank.test.mjs && node tests/calpick.test.mjs && node tests/photos.test.mjs && node tests/bests.test.mjs && node tests/musclefeel.test.mjs && node tests/heavier.test.mjs && node tests/goals.test.mjs && node tests/motivate.test.mjs && node tests/activity.test.mjs && node tests/listen.test.mjs && node tests/bmcoach.test.mjs && node tests/muhammad-offline.test.mjs && node tests/chestpress.test.mjs && node tests/shape.test.mjs && node tests/countsafety.test.mjs && node tests/lockon.test.mjs && node tests/seated.test.mjs && node tests/still-losing.test.mjs && node tests/brief-replay-1212.test.mjs && node tests/ayesha-28day.test.mjs && node tests/preferred-target.test.mjs && node tests/nutrient-cases.test.mjs && node tests/partial-days.test.mjs && node tests/experiment.test.mjs && node tests/chat-private.test.mjs && node tests/master-brief.test.mjs && node tests/workoutsync.test.mjs && node tests/planrefuse.test.mjs && node tests/voicewords.test.mjs && node tests/splitsquat.test.mjs && node tests/bloodread.test.mjs && node tests/posturefix.test.mjs && node tests/rehab-safety.test.mjs && node tests/nutrition-safety.test.mjs && node tests/phase.test.mjs && node tests/sukoon-audio.test.mjs && node tests/knowledge.test.mjs && node tests/scenarios.test.mjs && node tests/scenario-data.test.mjs && node tests/jointflag.test.mjs && node tests/setups.test.mjs && node tests/outside.test.mjs && node tests/pastlog.test.mjs && node tests/daytags.test.mjs && node tests/weeknote.test.mjs && node tests/mealremind.test.mjs && node tests/foodnotes.test.mjs && node tests/weekly-summary.test.mjs && node tests/habits.test.mjs && node tests/summary-reword.test.mjs && node tests/rehab-redflags.test.mjs && node tests/rehab-outcomes.test.mjs && node tests/rehab-reminders.test.mjs && node tests/sportdepth.test.mjs && node tests/rehab-share.test.mjs && node tests/rehab-traceability.test.mjs && node tests/rehab-limb.test.mjs && node tests/train-remind.test.mjs && node tests/week-moment.test.mjs && node tests/health-nudge.test.mjs && node tests/safety.test.mjs && node tests/localnotify.test.mjs && node tests/combine-report.test.mjs && node tests/sportplay.test.mjs && node tests/plates.test.mjs && node tests/coachperf.test.mjs && node tests/restactivity.test.mjs && node tests/mood.test.mjs && node tests/healthsync.test.mjs && node tests/pulse-iphone.test.mjs && node tests/athprog.test.mjs && node tests/video-timing.test.mjs && node tests/nav-week.test.mjs && node tests/aigate.test.mjs && node tests/skincheck.test.mjs && node tests/hair.test.mjs && node tests/olympic-hang.test.mjs && node tests/sidelock-angles.test.mjs && node tests/labs.test.mjs && node tests/voicefood.test.mjs && node tests/surahplay.test.mjs && node tests/sukoon-tones.test.mjs && node tests/joints.test.mjs && node tests/body3d.test.mjs && node tests/rheum-programmes.test.mjs && node tests/walking.test.mjs && node tests/server3d.test.mjs && node tests/optimise.test.mjs && node tests/picture.test.mjs && node tests/fuse3d.test.mjs && node tests/combine-flow.test.mjs && node tests/bmclock.test.mjs && node tests/rehab-range.test.mjs && node tests/hybrid.test.mjs && node tests/runtrack.test.mjs && node tests/runplans.test.mjs && node tests/rundrills.test.mjs && node tests/sprint.test.mjs && node tests/foodclaude.test.mjs && node tests/squatdepth.test.mjs && node tests/foodvoice.test.mjs && node tests/longevity2.test.mjs && node tests/pkfoods.test.mjs && node tests/voicetier.test.mjs && node tests/arlive.test.mjs && node tests/weaklinks.test.mjs && node tests/perflab.test.mjs && node tests/skinroutine.test.mjs && node tests/bloodsplan.test.mjs && node tests/hormones.test.mjs && node tests/pdftext.test.mjs && node tests/cycle-status.test.mjs && node tests/cycle-evidence.test.mjs && node tests/bloods-supps.test.mjs && node tests/daybrain.test.mjs && node tests/daybrain-report.test.mjs && node tests/brain-wiring.test.mjs && node tests/sim100.test.mjs && node tests/simfix.test.mjs && node tests/wording-sweep.test.mjs && node tests/perflab-weaklinks.test.mjs && node tests/perflab-server.test.mjs && node tests/foods2.test.mjs && node tests/muhammad-5k.test.mjs && node tests/motion-train.test.mjs && node tests/domaintrain-training.test.mjs && node tests/domaintrain-nutrition.test.mjs && node tests/domaintrain-skin.test.mjs && node tests/domaintrain-mind.test.mjs && node tests/domaintrain-perf.test.mjs && node tests/lifestage.test.mjs && node tests/formscore.test.mjs && node tests/urdu-address.test.mjs && node tests/sessioncap.test.mjs && node tests/bodybuild.test.mjs && node tests/trainmode.test.mjs && node tests/kneecave.test.mjs && node tests/ownerpreview.test.mjs && node tests/lab3d-board.test.mjs && node tests/lab-twophone.test.mjs && node tests/norms-signoff.test.mjs && node tests/sprintstrength.test.mjs && node tests/rehabraise.test.mjs && node tests/rehab-shoulder-placement.test.mjs && node tests/laterq.test.mjs && node tests/exvideos.test.mjs && node tests/todaycard.test.mjs && node tests/lgnext.test.mjs && node tests/cycle-todayblock.test.mjs && node tests/hairlight.test.mjs && node tests/limb-mocap-eval.test.mjs && node tests/repdb.test.mjs && node tests/repdb-followup.test.mjs && node tests/combine-dropjump.test.mjs && node tests/deep.test.mjs && node tests/bioscan.test.mjs && node tests/rehab-model.test.mjs && node tests/review-1212.test.mjs && node tests/personal-model.test.mjs && node tests/yearstudy-safety.test.mjs && node tests/family.test.mjs && node tests/learning-a1-a6.test.mjs && node tests/helpnow.test.mjs && node tests/ferritin-two-clients.test.mjs && node tests/plan-answer.test.mjs && node tests/fitrest.test.mjs && node tests/coach-privacy.test.mjs && node tests/trainask.test.mjs && node tests/ferritin-status.test.mjs && node tests/supp-meds.test.mjs && node tests/connected-health.test.mjs && node tests/nocal.test.mjs && node tests/quickstart.test.mjs && node tests/weather.test.mjs && node tests/nogames.test.mjs && node tests/weekreview.test.mjs && node tests/sleep-split.test.mjs && node tests/seated.test.mjs && node tests/followups-dec13.test.mjs",
-+    "test:e2e": "node tests/e2e.cjs && node tests/menus.e2e.cjs && node tests/health-ui.cjs && node tests/care-ui.cjs && node tests/cycle-ui-regressions.cjs && node tests/cycle-ui-summary-lh.cjs && node tests/cycle-ui-races.cjs && node tests/mobile-layout.cjs && node tests/cycle-ui-missing-links.cjs && node tests/cycle-ui-midlife.cjs && node tests/cycle-ui-companion.cjs && node tests/cycle-ui-adjust.cjs && node tests/cycle-ui-adjust-freshness.cjs && node tests/cycle-ui-checkins.cjs && node tests/cycle-ui-checkins-a531ff2.cjs && node tests/cycle-ui-tap-during-redraw.cjs && node tests/onboarding-ui.cjs && node tests/cycle-ui-premenstrual.cjs && node tests/sukoon-fallback.cjs && node tests/camera-live.cjs && node tests/pulse-native.cjs && node tests/cycle-ui-pregnancy.cjs && node tests/cycle-ui-flow.cjs && node tests/privacy-check.cjs && node tests/food.e2e.cjs && node tests/ux-nav.cjs && node tests/scenario-viewer.cjs && node tests/energy-card.cjs && node tests/ramadan-ui.cjs && node tests/perf-lab.cjs && node tests/rehab-redflags-ui.cjs && node tests/rehab-outcomes-ui.cjs && node tests/rehab-reminders-ui.cjs && node tests/sport-depth.cjs && node tests/rehab-share-ui.cjs && node tests/rehab-limb-ui.cjs && node tests/sport-levels.cjs && node tests/coach-perf-ui.cjs && node tests/mood-ui.cjs && node tests/privacy-page.cjs && node tests/ease-ui.cjs && node tests/video-upload.cjs && node tests/nav-fixes.cjs && node tests/skincheck-ui.cjs && node tests/hair-ui.cjs && node tests/labs-ui.cjs && node tests/joints-ui.cjs && node tests/body3d-lab.cjs && node tests/programmes-ui.cjs && node tests/server3d-ui.cjs && node tests/optimise-ui.cjs && node tests/picture-ui.cjs && node tests/fuse3d-ui.cjs && node tests/athlete-lab.cjs && node tests/rehab-flow-ui.cjs && node tests/hybrid-ui.cjs && node tests/running-ui.cjs && node tests/squatdepth-ui.cjs && node tests/voicetier-ui.cjs && node tests/weaklinks-ui.cjs && node tests/perflab-ui.cjs && node tests/skinroutine-ui.cjs && node tests/bloodsplan-ui.cjs && node tests/daybrain-ui.cjs && node tests/worklog-ui.cjs && node tests/train-flow.cjs && node tests/train-personal.cjs && node tests/habits-ui.cjs && node tests/reword-ui.cjs && node tests/journey-all.cjs && node tests/ux-fold-ui.cjs && node tests/phonefix-ui.cjs && node tests/ownerpreview-ui.cjs && node tests/lab-twophone.cjs && node tests/signup-short.cjs && node tests/combine-dropjump.cjs && node tests/hear-ui.cjs",
++    "test:unit": "node tests/syntax.test.mjs && node tests/painsync.test.mjs && node tests/menushare.test.mjs && node tests/nativeweb.test.mjs && node tests/simulate.mjs && node tests/gait.mjs && node tests/library.mjs && node tests/squatTracker.test.ts && node tests/measurement.test.mjs && node tests/regression.test.mjs && node tests/rehab.test.mjs && node tests/rehab-clinic.test.mjs && node tests/rehab-screen.test.mjs && node tests/rehab-measure.test.mjs && node tests/rom-quality.test.mjs && node tests/perf-camera.test.mjs && node tests/live-camera.test.mjs && node tests/rehab-fullbody.test.mjs && node tests/load.test.mjs && node tests/health.test.mjs && node tests/cycle.test.mjs && node tests/cycle-integration.test.mjs && node tests/cycle-nudges.test.mjs && node tests/cycle-regressions.test.mjs && node tests/cycle-regressions-80ea40f.test.mjs && node tests/cycle-regressions-29780c5.test.mjs && node tests/cycle-summary-lh.test.mjs && node tests/cycle-regressions-b3d9589.test.mjs && node tests/cycle-regressions-f67000b.test.mjs && node tests/cycle-regressions-21317c5.test.mjs && node tests/compat-check.test.mjs && node tests/cycle-missing-links.test.mjs && node tests/cycle-midlife.test.mjs && node tests/cycle-companion.test.mjs && node tests/cycle-energy.test.mjs && node tests/mocap-bench.test.mjs && node tests/platetrack.test.mjs && node tests/worklog.test.mjs && node tests/cardio.test.mjs && node tests/burn.test.mjs && node tests/history.test.mjs && node tests/rehab-gates.test.mjs && node tests/cycle-adjust.test.mjs && node tests/cycle-adjust-eligibility.test.mjs && node tests/cycle-adjust-freshness.test.mjs && node tests/real-data-eval-tool.test.mjs && node tests/synthpop.test.mjs && node tests/cycle-pregnancy.test.mjs && node tests/cycle-calibrated-range.test.mjs && node tests/cycle-checkins.test.mjs && node tests/cycle-checkins-regressions-a531ff2.test.mjs && node tests/cycle-loopholes-ec0c0f4.test.mjs && node tests/cycle-doctorchecks.test.mjs && node tests/onboarding.test.mjs && node tests/journey.test.mjs && node tests/learn.test.mjs && node tests/running.test.mjs && node tests/liftfix.test.mjs && node tests/signature.test.mjs && node tests/readplay.test.mjs && node tests/reflect.test.mjs && node tests/sportscenes.test.mjs && node tests/hydration.test.mjs && node tests/fueltiming.test.mjs && node tests/eatout.test.mjs && node tests/goalweight.test.mjs && node tests/routine.test.mjs && node tests/goaltext.test.mjs && node tests/studio.test.mjs && node tests/cycle-live-range.test.mjs && node tests/assist.test.mjs && node tests/assist-lang.test.mjs && node tests/dietvoice.test.mjs && node tests/foodmemory.test.mjs && node tests/prayer.test.mjs && node tests/longevity.test.mjs && node tests/periodise.test.mjs && node tests/supplements.test.mjs && node tests/skin.test.mjs && node tests/premenstrual.test.mjs && node tests/sukoon.test.mjs && node tests/share.test.mjs && node tests/formfaults.test.mjs && node tests/bodymap.test.mjs && node tests/imported.test.mjs && node tests/detect.test.mjs && node tests/steady.test.mjs && node tests/categories.test.mjs && node tests/nsca.test.mjs && node tests/olympic.test.mjs && node tests/prolab.test.mjs && node tests/cities.test.mjs && node tests/pa.test.mjs && node tests/combine-quick.test.mjs && node tests/hud.test.mjs && node tests/rewards.test.mjs && node tests/progression.test.mjs && node tests/programs.test.mjs && node tests/brief.test.mjs && node tests/sw.test.mjs && node tests/reminders.test.mjs && node tests/refresh.test.mjs && node tests/sync.test.mjs && node tests/dash.test.mjs && node tests/classes.test.mjs && node tests/builder.test.mjs && node tests/supersets.test.mjs && node tests/warmup.test.mjs && node tests/routines.test.mjs && node tests/athletes.test.mjs && node tests/combine.test.mjs && node tests/combine-screens.test.mjs && node tests/sportsbio.test.mjs && node tests/frequency.test.mjs && node tests/personal.test.mjs && node tests/memory.test.mjs && node tests/care.test.mjs && node tests/fitnessage.test.mjs && node tests/leaderboard.test.mjs && node tests/volume.test.mjs && node tests/reward-loop.test.mjs && node tests/report.test.mjs && node tests/accuracy.test.mjs && node tests/lab3d.test.mjs && node tests/squad.test.mjs && node tests/hr.test.mjs && node tests/today.test.mjs && node tests/nutrition.test.mjs && node tests/weekly.test.mjs && node tests/foodtext.test.mjs && node tests/calibrate.test.mjs && node tests/menus.test.mjs && node tests/barcode.test.mjs && node tests/foodsync.test.mjs && node tests/meal-phrases.mjs --fail-under 100 && node tests/meal-phrases.mjs holdout.json --fail-under 100 && node tests/meal-phrases.mjs blind.json --fail-under 100 && node tests/photo.test.mjs && node tests/dietplan.test.mjs && node tests/adapt.test.mjs && node tests/placemeal.test.mjs && node tests/webpush.test.mjs && node tests/signals.test.mjs && node tests/photoserver.test.mjs && node tests/scores.test.mjs && node tests/brain.test.mjs && node tests/brain-lab.test.mjs && node tests/brain-mind.test.mjs && node tests/security.test.mjs && node tests/quran.test.mjs && node tests/dailyname.test.mjs && node tests/ramadanworship.test.mjs && node tests/chatbot.test.mjs && node tests/chatvoice.test.mjs && node tests/foodquick.test.mjs && node tests/foodplus.test.mjs && node tests/foodweek.test.mjs && node tests/foodrank.test.mjs && node tests/calpick.test.mjs && node tests/photos.test.mjs && node tests/bests.test.mjs && node tests/musclefeel.test.mjs && node tests/heavier.test.mjs && node tests/goals.test.mjs && node tests/motivate.test.mjs && node tests/activity.test.mjs && node tests/listen.test.mjs && node tests/bmcoach.test.mjs && node tests/muhammad-offline.test.mjs && node tests/chestpress.test.mjs && node tests/shape.test.mjs && node tests/countsafety.test.mjs && node tests/lockon.test.mjs && node tests/seated.test.mjs && node tests/still-losing.test.mjs && node tests/brief-replay-1212.test.mjs && node tests/ayesha-28day.test.mjs && node tests/preferred-target.test.mjs && node tests/nutrient-cases.test.mjs && node tests/partial-days.test.mjs && node tests/experiment.test.mjs && node tests/chat-private.test.mjs && node tests/master-brief.test.mjs && node tests/workoutsync.test.mjs && node tests/owner.test.mjs && node tests/journeys-gaps.test.mjs && node tests/planrefuse.test.mjs && node tests/voicewords.test.mjs && node tests/splitsquat.test.mjs && node tests/bloodread.test.mjs && node tests/posturefix.test.mjs && node tests/rehab-safety.test.mjs && node tests/nutrition-safety.test.mjs && node tests/phase.test.mjs && node tests/sukoon-audio.test.mjs && node tests/knowledge.test.mjs && node tests/scenarios.test.mjs && node tests/scenario-data.test.mjs && node tests/jointflag.test.mjs && node tests/setups.test.mjs && node tests/outside.test.mjs && node tests/pastlog.test.mjs && node tests/daytags.test.mjs && node tests/weeknote.test.mjs && node tests/mealremind.test.mjs && node tests/foodnotes.test.mjs && node tests/weekly-summary.test.mjs && node tests/habits.test.mjs && node tests/summary-reword.test.mjs && node tests/rehab-redflags.test.mjs && node tests/rehab-outcomes.test.mjs && node tests/rehab-reminders.test.mjs && node tests/sportdepth.test.mjs && node tests/rehab-share.test.mjs && node tests/rehab-traceability.test.mjs && node tests/rehab-limb.test.mjs && node tests/train-remind.test.mjs && node tests/week-moment.test.mjs && node tests/health-nudge.test.mjs && node tests/safety.test.mjs && node tests/localnotify.test.mjs && node tests/combine-report.test.mjs && node tests/sportplay.test.mjs && node tests/plates.test.mjs && node tests/coachperf.test.mjs && node tests/restactivity.test.mjs && node tests/mood.test.mjs && node tests/healthsync.test.mjs && node tests/pulse-iphone.test.mjs && node tests/athprog.test.mjs && node tests/video-timing.test.mjs && node tests/nav-week.test.mjs && node tests/aigate.test.mjs && node tests/skincheck.test.mjs && node tests/hair.test.mjs && node tests/olympic-hang.test.mjs && node tests/sidelock-angles.test.mjs && node tests/labs.test.mjs && node tests/voicefood.test.mjs && node tests/surahplay.test.mjs && node tests/sukoon-tones.test.mjs && node tests/joints.test.mjs && node tests/body3d.test.mjs && node tests/rheum-programmes.test.mjs && node tests/walking.test.mjs && node tests/server3d.test.mjs && node tests/optimise.test.mjs && node tests/picture.test.mjs && node tests/fuse3d.test.mjs && node tests/combine-flow.test.mjs && node tests/bmclock.test.mjs && node tests/rehab-range.test.mjs && node tests/hybrid.test.mjs && node tests/runtrack.test.mjs && node tests/runplans.test.mjs && node tests/rundrills.test.mjs && node tests/sprint.test.mjs && node tests/foodclaude.test.mjs && node tests/squatdepth.test.mjs && node tests/foodvoice.test.mjs && node tests/longevity2.test.mjs && node tests/pkfoods.test.mjs && node tests/voicetier.test.mjs && node tests/arlive.test.mjs && node tests/weaklinks.test.mjs && node tests/perflab.test.mjs && node tests/skinroutine.test.mjs && node tests/bloodsplan.test.mjs && node tests/hormones.test.mjs && node tests/pdftext.test.mjs && node tests/cycle-status.test.mjs && node tests/cycle-evidence.test.mjs && node tests/bloods-supps.test.mjs && node tests/daybrain.test.mjs && node tests/daybrain-report.test.mjs && node tests/brain-wiring.test.mjs && node tests/sim100.test.mjs && node tests/simfix.test.mjs && node tests/wording-sweep.test.mjs && node tests/perflab-weaklinks.test.mjs && node tests/perflab-server.test.mjs && node tests/foods2.test.mjs && node tests/muhammad-5k.test.mjs && node tests/motion-train.test.mjs && node tests/domaintrain-training.test.mjs && node tests/domaintrain-nutrition.test.mjs && node tests/domaintrain-skin.test.mjs && node tests/domaintrain-mind.test.mjs && node tests/domaintrain-perf.test.mjs && node tests/lifestage.test.mjs && node tests/formscore.test.mjs && node tests/urdu-address.test.mjs && node tests/sessioncap.test.mjs && node tests/bodybuild.test.mjs && node tests/trainmode.test.mjs && node tests/kneecave.test.mjs && node tests/ownerpreview.test.mjs && node tests/lab3d-board.test.mjs && node tests/lab-twophone.test.mjs && node tests/norms-signoff.test.mjs && node tests/sprintstrength.test.mjs && node tests/rehabraise.test.mjs && node tests/rehab-shoulder-placement.test.mjs && node tests/laterq.test.mjs && node tests/exvideos.test.mjs && node tests/todaycard.test.mjs && node tests/lgnext.test.mjs && node tests/cycle-todayblock.test.mjs && node tests/hairlight.test.mjs && node tests/limb-mocap-eval.test.mjs && node tests/repdb.test.mjs && node tests/repdb-followup.test.mjs && node tests/combine-dropjump.test.mjs && node tests/deep.test.mjs && node tests/bioscan.test.mjs && node tests/rehab-model.test.mjs && node tests/review-1212.test.mjs && node tests/personal-model.test.mjs && node tests/yearstudy-safety.test.mjs && node tests/family.test.mjs && node tests/learning-a1-a6.test.mjs && node tests/helpnow.test.mjs && node tests/ferritin-two-clients.test.mjs && node tests/plan-answer.test.mjs && node tests/fitrest.test.mjs && node tests/coach-privacy.test.mjs && node tests/trainask.test.mjs && node tests/ferritin-status.test.mjs && node tests/supp-meds.test.mjs && node tests/connected-health.test.mjs && node tests/nocal.test.mjs && node tests/quickstart.test.mjs && node tests/weather.test.mjs && node tests/nogames.test.mjs && node tests/weekreview.test.mjs && node tests/sleep-split.test.mjs && node tests/seated.test.mjs && node tests/followups-dec13.test.mjs",
++    "test:e2e": "node tests/e2e.cjs && node tests/matched-tasks.cjs && node tests/menus.e2e.cjs && node tests/health-ui.cjs && node tests/care-ui.cjs && node tests/cycle-ui-regressions.cjs && node tests/cycle-ui-summary-lh.cjs && node tests/cycle-ui-races.cjs && node tests/mobile-layout.cjs && node tests/cycle-ui-missing-links.cjs && node tests/cycle-ui-midlife.cjs && node tests/cycle-ui-companion.cjs && node tests/cycle-ui-adjust.cjs && node tests/cycle-ui-adjust-freshness.cjs && node tests/cycle-ui-checkins.cjs && node tests/cycle-ui-checkins-a531ff2.cjs && node tests/cycle-ui-tap-during-redraw.cjs && node tests/onboarding-ui.cjs && node tests/cycle-ui-premenstrual.cjs && node tests/sukoon-fallback.cjs && node tests/camera-live.cjs && node tests/pulse-native.cjs && node tests/cycle-ui-pregnancy.cjs && node tests/cycle-ui-flow.cjs && node tests/privacy-check.cjs && node tests/food.e2e.cjs && node tests/ux-nav.cjs && node tests/scenario-viewer.cjs && node tests/energy-card.cjs && node tests/ramadan-ui.cjs && node tests/perf-lab.cjs && node tests/rehab-redflags-ui.cjs && node tests/rehab-outcomes-ui.cjs && node tests/rehab-reminders-ui.cjs && node tests/sport-depth.cjs && node tests/rehab-share-ui.cjs && node tests/rehab-limb-ui.cjs && node tests/sport-levels.cjs && node tests/coach-perf-ui.cjs && node tests/mood-ui.cjs && node tests/privacy-page.cjs && node tests/ease-ui.cjs && node tests/video-upload.cjs && node tests/nav-fixes.cjs && node tests/skincheck-ui.cjs && node tests/hair-ui.cjs && node tests/labs-ui.cjs && node tests/joints-ui.cjs && node tests/body3d-lab.cjs && node tests/programmes-ui.cjs && node tests/server3d-ui.cjs && node tests/optimise-ui.cjs && node tests/picture-ui.cjs && node tests/fuse3d-ui.cjs && node tests/athlete-lab.cjs && node tests/rehab-flow-ui.cjs && node tests/hybrid-ui.cjs && node tests/running-ui.cjs && node tests/squatdepth-ui.cjs && node tests/voicetier-ui.cjs && node tests/weaklinks-ui.cjs && node tests/perflab-ui.cjs && node tests/skinroutine-ui.cjs && node tests/bloodsplan-ui.cjs && node tests/daybrain-ui.cjs && node tests/worklog-ui.cjs && node tests/train-flow.cjs && node tests/train-personal.cjs && node tests/habits-ui.cjs && node tests/reword-ui.cjs && node tests/journey-all.cjs && node tests/ux-fold-ui.cjs && node tests/phonefix-ui.cjs && node tests/ownerpreview-ui.cjs && node tests/lab-twophone.cjs && node tests/signup-short.cjs && node tests/combine-dropjump.cjs && node tests/hear-ui.cjs",
      "test:body3d": "cd server/body3d && python3 -m unittest discover -s tests -t .",
      "replay": "node tests/replay.mjs",
      "validate": "node tests/validate.mjs",
 diff --git a/sw.js b/sw.js
-index 9726fb0..cd8e505 100644
+index 9726fb0..1905c1e 100644
 --- a/sw.js
 +++ b/sw.js
 @@ -1,7 +1,7 @@
@@ -10346,13 +10500,14 @@ index 9726fb0..cd8e505 100644
  const SHELL = [
    './',
    'index.html',
-@@ -197,6 +197,9 @@ const SHELL = [
+@@ -197,6 +197,10 @@ const SHELL = [
    'js/quickstart-ui.js',
    'js/weather.js',
    'js/weekreview.js',
 +  'js/experiment.js',
 +  'js/askbudget.js',
 +  'js/hear.js',
++  'js/owner.js',
    'js/bloods-signup.js',
    'js/pdftext.js',
    'js/coach-bloodplan.js',
@@ -10874,12 +11029,62 @@ index 0000000..550f318
 +  console.log(fails ? `\nhear-ui: ${fails} FAILED` : '\nhear-ui: all pass');
 +  process.exit(fails ? 1 : 0);
 +})();
+diff --git a/tests/journey-all.cjs b/tests/journey-all.cjs
+index 5e2c2a7..92d0098 100644
+--- a/tests/journey-all.cjs
++++ b/tests/journey-all.cjs
+@@ -42,7 +42,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
+ 
+   // Nutrition: day tags and the weekly check-in note.
+   await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(500);
+-  check('Nutrition: day tag row is there', await vis(p, '#foodTags') && /late dinner/i.test(await text(p, '#foodTags')), await text(p, '#foodTags'));
++  // The folded line's hint now reads 'Optional: dawat, fasting, travel…' (not 'late dinner'); the chips are checked once opened below.
++  check('Nutrition: day tag row is there', await vis(p, '#foodTags') && /Anything different/i.test(await text(p, '#foodTags')) && /dawat/i.test(await text(p, '#foodTags')), await text(p, '#foodTags'));
+   // UX sweep 2026-12-05: the tags are folded to one line until opened (they filled a screen on every visit).
+   check('…folded to one line until opened', !(await p.$eval('#tagFold', d => d.open)) && !(await p.isVisible('#foodTags [data-daytag="late-dinner"]')));
+   await p.click('#tagFold > summary'); await p.waitForTimeout(150);
+diff --git a/tests/journeys-gaps.test.mjs b/tests/journeys-gaps.test.mjs
+new file mode 100644
+index 0000000..1bb2db2
+--- /dev/null
++++ b/tests/journeys-gaps.test.mjs
+@@ -0,0 +1,30 @@
++// The master brief's journeys 7 and 8 (13 Dec 2026), the parts not covered elsewhere. Invented people only.
++// Run: TZ=Asia/Dubai node tests/journeys-gaps.test.mjs
++import * as SU from '../js/supplements.js';
++import * as PE from '../js/personal.js';
++let pass = 0, fail = 0; const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
++const D = 864e5, NOW = Date.parse('2026-12-13T07:00:00');
++
++// Journey 7: two products with vitamin D, iron with a thyroid medicine.
++const mine = [
++  { name: 'Multivitamin', dose: '1 tablet', contains: 'Vitamin D 1000 IU, Iron 18 mg, Calcium 200 mg' },
++  { name: 'Vitamin D3', dose: '4000 IU' },
++];
++const cl = SU.clashes(mine, { meds: ['thyroidMeds'] }), ids = cl.map(c => c.id);
++ok('J7: vitamin D from two products adds up and is flagged above the limit', ids.includes('vitd') && /Multivitamin \+ Vitamin D3/.test(cl.find(c => c.id === 'vitd').text), cl);
++ok('J7: iron and calcium in one tablet: take apart', ids.includes('ironCalcium'));
++ok('J7: with thyroid medicine, iron/calcium products are spaced 4 hours from it', ids.includes('medThyroid') && /4 hours/.test(cl.find(c => c.id === 'medThyroid').text));
++ok('J7: nothing tells anyone to stop a medicine', !cl.some(c => /stop (your|taking your) (thyroid|medicine)/i.test(c.text)));
++const t = SU.totals(mine).find(x => x.key === 'vitd');
++ok('J7: the total names both sources', t && t.amount === 5000 && t.sources.length === 2, t);
++
++// Journey 8: a month away. Lighter return, nothing backfilled.
++const sessions = Array.from({ length: 12 }, (_, i) => ({ at: NOW - (32 + i * 3) * D, name: 'Upper A' }));
++const wb = PE.welcomeBack(sessions, { now: NOW });
++ok('J8: back after a month: session 1 of 3 at 85% of old weights', wb && wb.session === 1 && wb.of === 3 && wb.load === 0.85, wb);
++ok('J8: the missed weeks are not filled in', sessions.length === 12 && sessions.every(s => s.at < NOW - 31 * D));
++const after = [...sessions, { at: NOW - 1 * D, name: 'Upper A' }];
++ok('J8: the second session back steps up', PE.welcomeBack(after, { now: NOW }).session === 2 && PE.welcomeBack(after, { now: NOW }).load > 0.85);
++ok('J8: a normal week has no welcome-back', PE.welcomeBack([{ at: NOW - 2 * D }, { at: NOW - 4 * D }], { now: NOW }) === null);
++
++console.log(fail ? `journeys-gaps: ${fail} of ${pass + fail} FAILED` : `journeys-gaps: all ${pass} pass`); process.exit(fail ? 1 : 0);
 diff --git a/tests/master-brief.test.mjs b/tests/master-brief.test.mjs
 new file mode 100644
-index 0000000..705dd28
+index 0000000..ac4a2ad
 --- /dev/null
 +++ b/tests/master-brief.test.mjs
-@@ -0,0 +1,209 @@
+@@ -0,0 +1,220 @@
 +// Master brief (13 Dec 2026), the appendix diagnostics turned into permanent assertions. Synthetic records only.
 +// Run: TZ=Asia/Dubai node tests/master-brief.test.mjs  (also passes in Asia/Karachi)
 +import * as W from '../js/worklog.js';
@@ -11087,8 +11292,96 @@ index 0000000..705dd28
 +  ok('"Keep gaining" is respected for 12 weeks', ev(long, a2).kind !== 'gain-review' && a2.gainAck === N);
 +}
 +
++// --- "I hate running" reaches the programme, not only suggestions ------------------------------------------------
++{
++  const { LIB: L } = await import('../js/library.js'); const PE = await import('../js/personal.js');
++  const items = [['squat', 3, '8', 90], ['runEasy', 1, '20 min', 0]];
++  const day = PE.personalDay(items, L, { have: null, avoid: PE.expandAvoid(['running'], L) });
++  const ids = day.items ? day.items.map(x => x[0]) : day.map(x => x[0]);
++  ok('"I hate running": a run in the plan is swapped for something else', !ids.includes('runEasy') && ids.includes('squat'), ids);
++  ok('…but not when they chose a running plan', PE.expandAvoid(['running'], L, { runningPlan: true }).length === 0);
++  ok('…and other avoided exercises are kept', PE.expandAvoid(['running', 'deadlift'], L).includes('deadlift'));
++}
++
 +console.log(fail ? `master-brief: ${fail} of ${pass + fail} FAILED` : `master-brief: all ${pass} pass`);
 +process.exit(fail ? 1 : 0);
+diff --git a/tests/matched-tasks.cjs b/tests/matched-tasks.cjs
+new file mode 100644
+index 0000000..4702476
+--- /dev/null
++++ b/tests/matched-tasks.cjs
+@@ -0,0 +1,71 @@
++// The master brief's matched workout tasks (section 10), Shred phone side only, measured in a browser at 400 × 860.
++// Start a routine, three sets, change a weight, swap a lift, interruption (reload), finish, then a second workout with
++// the same lift. Counts taps (a fill of a field counts as one tap plus typing) and checks nothing is lost or doubled.
++// This is NOT a comparison with Hevy: Hevy cannot run here. Machine time is not human time. Run: NODE_PATH=... node tests/matched-tasks.cjs
++const path = require('path'), fs = require('fs');
++const { launch, finishSignUp } = require('./browser.cjs');
++const ROOT = path.resolve(__dirname, '..');
++const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
++let fails = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${ok ? '' : `  — ${String(got ?? '').slice(0, 300)}`}`); if (!ok) fails++; };
++const change = el => el.dispatchEvent(new Event('change', { bubbles: true }));
++(async () => {
++  const b = await launch(), c = await b.newContext({ viewport: { width: 400, height: 860 }, serviceWorkers: 'block' });
++  await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html';
++    const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
++    r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
++  await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
++  const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
++  const state = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
++  const T = { taps: 0, steps: [] };
++  const tap = async (sel, how = 'click') => { T.taps++; if (how === 'js') await p.evaluate(s => document.querySelector(s).click(), sel); else await p.click(sel); await p.waitForTimeout(350); };
++  const mark = name => { T.steps.push({ name, taps: T.taps }); };
++  const toToday = async () => { await p.reload(); await p.waitForTimeout(1500); await p.click('[data-tab="today"]').catch(() => {}); await p.waitForTimeout(400); };
++  try {
++    await p.goto('https://shred.local/'); await p.waitForSelector('#welcome', { state: 'visible', timeout: 20000 }).catch(() => {});
++    for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
++    await p.waitForFunction(() => localStorage.getItem('shred_qk_v1'), null, { timeout: 20000 });
++    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')), t = Date.now() - 5 * 864e5;
++      S.program = { id: 'massMonster', start: t, blockStart: t, block: 1, log: [], days: 4 };
++      S.prefs = { ...(S.prefs || {}), checkin: false, logMode: 'quick' }; S.prog = { ...(S.prog || {}), skipDrills: true };
++      localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
++    await toToday();
++    await tap('#planStart', 'js'); mark('start the routine');
++    check('1. the routine opens', await p.isVisible('#workout'));
++    const k = await p.$eval('#wlList .wl-row[data-wln="1"]', el => el.dataset.wlk);
++    for (const n of [1, 2, 3]) await tap(`#wlList .wl-row[data-wlk="${k}"][data-wln="${n}"] [data-wltick]`);
++    mark('three sets');
++    let S = await state(); check('2. three sets logged, none doubled', S.sessions.filter(s => s.ex === k).length === 3, S.sessions.length);
++    const row1 = `#wlList .wl-row[data-wlk="${k}"][data-wln="1"] [data-wlf="kg"]`, kg0 = +(await p.$eval(row1, el => el.value));
++    T.taps++; await p.fill(row1, String(kg0 + 2.5)); await p.$eval(row1, change); await p.waitForTimeout(300); mark('change a weight');
++    S = await state(); check('3. the weight change is saved on that set', S.sessions.filter(s => s.ex === k).some(s => Math.abs(s.kg - (kg0 + 2.5)) < 0.3));
++    const sw = await p.$$eval('#wlList [data-wlswap]', els => els.map(e => e.dataset.wlswap));
++    const target = sw.find(x => x !== k);
++    if (target) { await tap(`#wlList [data-wlswap="${target}"]`, 'js'); const opt = await p.$('[data-busyto], [data-swapto]'); if (opt) { T.taps++; await opt.click(); await p.waitForTimeout(500); } }
++    mark('swap a lift');
++    S = await state(); const swappedTo = S.todaySwap?.map?.[target];
++    check('4. the swap is saved for today (the original comes back next time)', !!target && !!swappedTo, JSON.stringify(S.todaySwap));
++    await toToday();
++    await tap('#planStart', 'js'); mark('resume after an interruption (reload)');
++    S = await state();
++    check('4b. after the reload the list shows the replacement, not the swapped lift', !(await p.$(`#wlList .wl-row[data-wlk="${target}"]`)) && !!(await p.$(`#wlList .wl-row[data-wlk="${swappedTo}"]`)), `${target} -> ${swappedTo}`);
++    check('5. after a reload the three sets are still there, not doubled', S.sessions.filter(s => s.ex === k).length === 3 && (await p.$$(`#wlList .wl-row[data-wlk="${k}"].done`)).length === 3);
++    await tap('#wlFinish'); mark('finish');
++    check('6. finish shows the workout-complete screen', await p.isVisible('#done'));
++    const total1 = (await state()).sessions.length;
++    // Next day, the same lift.
++    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); for (const s of S.sessions) s.at -= 864e5; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
++    await toToday();
++    const t1 = T.taps; await tap('#planStart', 'js');
++    const here = await p.$(`#wlList .wl-row[data-wlk="${k}"][data-wln="1"] [data-wltick]`);
++    if (here) await tap(`#wlList .wl-row[data-wlk="${k}"][data-wln="1"] [data-wltick]`);
++    mark('second workout, same lift: one set');
++    S = await state();
++    check('7. the second workout starts clean (only today\'s new set is ticked)', (await p.$$('#wlList .wl-row.done')).length <= 1);
++    check('8. yesterday\'s sets are untouched and today\'s set is new', S.sessions.length === total1 + (here ? 1 : 0), `${S.sessions.length} vs ${total1}`);
++    check('no page errors', !errs.length, errs.join(' | '));
++    console.log('\nSHRED PHONE (machine run, 400x860), cumulative taps:');
++    for (const s of T.steps) console.log(`  ${s.name.padEnd(42)} ${String(s.taps).padStart(2)}`);
++    console.log(`  second workout: ${T.taps - t1} taps to start and log its first set`);
++  } catch (e) { fails++; console.log('FAIL crashed:', e.message); }
++  await b.close(); console.log(fails ? `matched-tasks: ${fails} FAILED` : 'matched-tasks: all pass'); process.exit(fails ? 1 : 0);
++})();
 diff --git a/tests/nav-fixes.cjs b/tests/nav-fixes.cjs
 index 5be7ce7..3fee474 100644
 --- a/tests/nav-fixes.cjs
@@ -11137,6 +11430,25 @@ index 0000000..8fc58cf
 +ok('inventory: every food nutrient, marker and supplement in the code has a record', /every food, marker and supplement has a record/.test(out), out);
 +console.log(fail ? `nutrient-cases: ${fail} of ${pass + fail} FAILED` : `nutrient-cases: all ${pass} pass`);
 +process.exit(fail ? 1 : 0);
+diff --git a/tests/owner.test.mjs b/tests/owner.test.mjs
+new file mode 100644
+index 0000000..d35d46e
+--- /dev/null
++++ b/tests/owner.test.mjs
+@@ -0,0 +1,13 @@
++// Journey 10 (master brief, 13 Dec 2026): two people, one phone. One person's history is never connected to another's account.
++// Run: node tests/owner.test.mjs
++import * as O from '../js/owner.js';
++let pass = 0, fail = 0; const ok = (n, c) => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}`); };
++const A = { sessions: [{ at: 1, name: 'Bench' }], profile: { name: 'Sara' } };
++ok('first sign-in owns the phone\'s data', O.claim(A, 'uid-sara') === 'ok' && A.ownerUid === 'uid-sara');
++ok('the same person signing back in is fine', O.claim(A, 'uid-sara') === 'ok');
++ok('another account is refused while Sara\'s history is here', O.claim(A, 'uid-omar') === 'other' && A.ownerUid === 'uid-sara');
++const wiped = { ownerUid: 'uid-sara', sessions: [], profile: { name: '' } };
++ok('after "Delete all my data" the next person can connect', O.claim(wiped, 'uid-omar') === 'ok' && wiped.ownerUid === 'uid-omar');
++ok('no account yet: nothing to check', O.check(A, null) === 'ok');
++ok('the refusal says what to do, without naming anyone', /Sign in as that person|delete the data/.test(O.OTHER_TEXT) && !/Sara/.test(O.OTHER_TEXT));
++console.log(fail ? `owner: ${fail} of ${pass + fail} FAILED` : `owner: all ${pass} pass`); process.exit(fail ? 1 : 0);
 diff --git a/tests/partial-days.test.mjs b/tests/partial-days.test.mjs
 new file mode 100644
 index 0000000..62bca8b
