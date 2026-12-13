@@ -328,5 +328,36 @@ reset role;
 select pg_temp.check('joining another coach removes the old coach''s assignment', (select count(*) from public.coach_programs) = 0);
 update public.profiles set coach_id = '00000000-0000-0000-0000-0000000000c1' where id = '00000000-0000-0000-0000-00000000000a';
 
+-- "Mark as seen" on a support request (ack_support, 13 Dec 2026 review): the client cannot set it, another coach cannot,
+-- the client's own coach can while a request is open, and not for someone else's client or with no request.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+set role authenticated;
+update public.profiles set care = '{"support":{"at":1765600000000,"state":"delivered"}}', support_ack_at = now() where id = auth.uid();
+select pg_temp.check('client cannot mark their own support request seen', (select care->'support' is not null and support_ack_at is null from public.profiles where id = auth.uid()));
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
+set role authenticated;
+do $$ begin perform public.ack_support('00000000-0000-0000-0000-00000000000a'); perform pg_temp.check('another coach cannot mark it seen', false);
+exception when others then perform pg_temp.check('another coach cannot mark it seen', true); end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+set role authenticated;
+select pg_temp.check('coach marks their client''s support request seen', public.ack_support('00000000-0000-0000-0000-00000000000a') is not null and (select support_ack_at is not null from public.profiles where id = '00000000-0000-0000-0000-00000000000a'));
+do $$ begin perform public.ack_support('00000000-0000-0000-0000-00000000000b'); perform pg_temp.check('coach cannot mark someone else''s client', false);
+exception when others then perform pg_temp.check('coach cannot mark someone else''s client', true); end $$;
+reset role;
+update public.profiles set care = null, support_ack_at = null where id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+set role authenticated;
+do $$ begin perform public.ack_support('00000000-0000-0000-0000-00000000000a'); perform pg_temp.check('no open request: nothing to mark seen', false);
+exception when others then perform pg_temp.check('no open request: nothing to mark seen', true); end $$;
+reset role;
+-- "I didn't log everything" goes with the food day.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+set role authenticated;
+insert into public.food_days (client_id, at, kcal, incomplete) values (auth.uid(), '2026-12-13', 300, true);
+select pg_temp.check('a food day can be marked incomplete', (select incomplete from public.food_days where client_id = auth.uid() and at = '2026-12-13'));
+reset role;
+
 select (case when ok then 'ok   ' else 'FAIL ' end) || name from pg_temp.results;
 select case when bool_and(ok) then 'rls: all pass' else 'rls: FAILED' end from pg_temp.results;

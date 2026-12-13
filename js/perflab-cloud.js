@@ -46,7 +46,7 @@ export function perfCloud(cloud) {
     },
     saveDraft: (testId, draft) => q(`/rest/v1/perf_tests?id=eq.${encodeURIComponent(testId)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { draft } }),
     /** Approve & send: the database writes the athlete's version and marks the test released, in one step. */
-    approve: (t, draft, lib) => { const v = P.athleteVersion(t, draft, lib); return rpc('perf_approve', { tid: t.id, new_draft: draft, content: { findings: v.findings, retestAt: v.retestAt, keyNumbers: v.keyNumbers, presetName: v.presetName } }); },
+    approve: (t, draft, lib) => { const v = P.athleteVersion(t, draft, lib); return rpc('perf_approve', { tid: t.id, new_draft: draft, content: { ...(draft.manualReview ? { manualReview: { at: draft.manualReview.at, label: draft.manualReview.label } } : {}), findings: v.findings, retestAt: v.retestAt, keyNumbers: v.keyNumbers, presetName: v.presetName } }); },
     addAthlete: (clubId, a) => q('/rest/v1/perf_athletes', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { club_id: clubId, name: a.name, birth_date: a.dob || null, team: a.team || null, position: a.position || null } }).then(r => athlete(r[0])),
     uid: () => cloud.uid,
   };

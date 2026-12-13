@@ -118,12 +118,17 @@ end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
 
--- The app can never change role, invite code or coach: only join_coach() and the SQL editor can.
+-- 2026-12-13: when the coach marked the client's support request as seen (set only through ack_support() below).
+-- Added here, before protect_profile() reads it.
+alter table public.profiles add column if not exists support_ack_at timestamptz;
+-- The app can never change role, invite code or coach: only join_coach() and the SQL editor can. Nor can a client mark
+-- their own support request as seen: only their coach can, through ack_support().
 create or replace function public.protect_profile() returns trigger
 language plpgsql as $$
 begin
   if current_user = 'authenticated' then
     new.role := old.role; new.invite_code := old.invite_code; new.coach_id := old.coach_id;
+    new.support_ack_at := old.support_ack_at;
   end if;
   return new;
 end $$;
@@ -675,3 +680,26 @@ drop policy if exists "coach writes brain" on public.coach_brain;
 create policy "coach writes brain" on public.coach_brain for all using (public.is_my_client(client_id)) with check (coach_id = auth.uid() and public.is_my_client(client_id));
 drop policy if exists "client reads own brain" on public.coach_brain;
 create policy "client reads own brain" on public.coach_brain for select using (client_id = auth.uid());
+
+-- 2026-12-13 (13 Dec 2026 review, coach.md C1 / mind.md M06): "Mark as seen" on a client's support request.
+-- Only the client's own coach, only while the client's synced care summary holds a request (care.support.at, ms).
+-- Stores the later of now and the request time (at most an hour ahead), so a phone clock a little ahead still sees
+-- "seen"; the app shows "Your coach has seen it" only when support_ack_at is at or after its request time.
+create or replace function public.ack_support(cid uuid) returns timestamptz
+language plpgsql security definer set search_path = public as $$
+declare req numeric; t timestamptz;
+begin
+  if auth.uid() is null or not public.is_my_client(cid) then raise exception 'not your client'; end if;
+  select case when jsonb_typeof(care->'support'->'at') = 'number' then (care->'support'->>'at')::numeric end into req
+    from public.profiles where id = cid;
+  if req is null then raise exception 'no open support request'; end if;
+  t := least(greatest(now(), to_timestamp(req / 1000.0)), now() + interval '1 hour');
+  update public.profiles set support_ack_at = t where id = cid;
+  return t;
+end $$;
+revoke execute on function public.ack_support(uuid) from public, anon;
+grant execute on function public.ack_support(uuid) to authenticated;
+
+-- 2026-12-13 (13 Dec 2026 review, coach.md C2): the client marked the day "I didn't log everything"
+-- (js/foodsync.js foodDayRows). The coach's weekly summary never reads such a day as a low day.
+alter table public.food_days add column if not exists incomplete boolean not null default false;

@@ -18,7 +18,7 @@ import { addDays } from './health.js';
 const DAY = 864e5;
 export function state(S, now = Date.now()) {
   const b = (S.dayBrain ||= {});
-  b.since ||= now; b.days ||= {}; b.planned ||= {}; b.habits ||= {};
+  b.since ||= now; b.days ||= {}; b.planned ||= {}; b.habits ||= {}; b.offers ||= {};
   return b;
 }
 const cap1 = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -114,6 +114,20 @@ export function decideToday(S, opts = {}) {
   }
   const undone = st.days[day]?.undone || {};
   for (const c of changes) c.undone = c.tier > TIER.safety && !!undone[c.setting];
+  // Her own "easier" tap on a private offer card (13 Dec 2026, recovery.md R1). Added after locks and caps: it is her
+  // choice, never the brain's. A safety hold always wins (no easier session is added on a hold day), and a setting a
+  // safety or recovery rule already made at least as easy is left alone.
+  const holdNow = changes.some(c => c.tier <= TIER.safety && ['rest', 'rest-day'].includes(c.value));
+  const chosen = st.offers[day] || {};
+  for (const [id, choice] of Object.entries(chosen)) {
+    if (choice !== 'easier' || holdNow || !OFFER_EASIER[id]) continue;
+    for (const [setting, value] of Object.entries(OFFER_EASIER[id])) {
+      const have = changes.find(c => c.setting === setting && !c.undone);
+      if (have && ((have.tier <= TIER.safety && have.rule !== 'coach.override') || dir(setting, have.value) <= dir(setting, value))) continue;
+      if (have) changes = changes.filter(c => c !== have);
+      changes.push({ setting, value, rule: id, tier: RULE[id]?.tier ?? TIER.cycle, text: SETTINGS[setting][value].text, why: 'You chose an easier session for today', private: true, offer: id, undone: false });
+    }
+  }
 
   // Cards: support first, the plan card, the heads-up, then the rules' own cards (doctor lines before tips). Max 3.
   const cards = [];
@@ -124,7 +138,7 @@ export function decideToday(S, opts = {}) {
   const hold = changes.some(c => c.tier <= TIER.safety && ['rest', 'rest-day'].includes(c.value));
   const fcText = fc && !hold ? forecastText(fc, day, changes) : null;
   if (fcText) cards.push({ kind: 'forecast', id: `forecast.${fc.kind}`, text: fcText });
-  const ruleCards = fired.filter(r => r.card).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
+  const ruleCards = fired.filter(r => r.card && !(r.card.offer && chosen[r.id])).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
   for (const p of pats?.items || []) if (p.kind === 'skin') ruleCards.push({ kind: 'pattern', id: `pattern.${p.id}`, tier: TIER.low, text: `Pattern noticed: ${p.text.replace(/^./, c => c.toLowerCase())}` });
   ruleCards.sort((a, b) => a.tier - b.tier || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.dna - b.dna);
   for (const c of ruleCards) if (!cards.some(x => x.id === c.id) && !(hold && c.tier > TIER.recovery)) cards.push(c);
@@ -147,6 +161,26 @@ export function decideToday(S, opts = {}) {
  * unused). Set true to bring automatic lighter days back.
  */
 export const CYCLE_AUTO_LIGHTER = false;
+/** What "Review an easier option" applies, per offer card: today only, the same lighter session the energy card uses. */
+export const OFFER_EASIER = Object.freeze({ 'cycle.period-cramps': Object.freeze({ intensity: 'lighter', volume: 'less' }) });
+/**
+ * Her answer to an offer card: 'keep' | 'easier' | 'skip'. Stored for TODAY only (local day key), so it expires at local
+ * midnight. Nothing changes without this tap. Keep and Skip just dismiss the card for today.
+ */
+export function chooseOffer(S, day, id, choice) {
+  if (!['keep', 'easier', 'skip'].includes(choice) || !RULE[id]?.card?.offer) return false;
+  const st = state(S);
+  for (const k of Object.keys(st.offers)) if (k < day) delete st.offers[k];
+  (st.offers[day] ||= {})[id] = choice;
+  return true;
+}
+/** Undo an "easier" choice: today goes back to the written plan and the offer card shows again. */
+export function undoOffer(S, day, id) {
+  const st = state(S), o = st.offers[day];
+  if (!o?.[id]) return false;
+  delete o[id]; if (!Object.keys(o).length) delete st.offers[day];
+  return true;
+}
 const LIGHTER = Object.freeze({ intensity: ['rest', 'lighter'], volume: ['less'], session: ['rest-day'] });
 /** True when today's effective plan (changes that were not undone) carries less load than the written plan. */
 export const effectivelyLighter = changes => changes.some(c => !c.undone && (LIGHTER[c.setting] || []).includes(c.value));
@@ -163,7 +197,8 @@ export function forecastText(fc, day, changes) {
 /** Save today's decision (what the flip-flop rule reads tomorrow) and any planned lighter day. */
 export function applyToday(S, d, now = Date.now()) {
   const st = state(S, now), prev = st.days[d.day] || {};
-  st.days[d.day] = { at: now, set: Object.fromEntries(d.changes.map(c => [c.setting, c.value])), rules: Object.fromEntries(d.changes.map(c => [c.setting, c.rule])), undone: prev.undone || {}, ...(d.ill ? { ill: true } : {}) };
+  const own = d.changes.filter(c => !c.offer); // her own offer tap is not the brain's setting (the no-flip rule reads these)
+  st.days[d.day] = { at: now, set: Object.fromEntries(own.map(c => [c.setting, c.value])), rules: Object.fromEntries(own.map(c => [c.setting, c.rule])), undone: prev.undone || {}, ...(d.ill ? { ill: true } : {}) };
   st.sync = forSync(S, d);
   if (d.plannedNext && d.plannedNext.day > d.day && !st.planned[d.plannedNext.day]) st.planned[d.plannedNext.day] = { ...d.plannedNext, at: now };
   const cut = addDays(d.day, -21);
@@ -202,7 +237,8 @@ export function forSync(S, d) {
   if (!d) return null;
   const priv = d.changes.some(c => c.private || isPrivateRule(c.rule, d)) || d.fired.some(id => isPrivateRule(id, d));
   const note = d.coachNote && priv ? 'Not raised: a safety or recovery flag today' : d.coachNote;
-  const changes = d.changes.filter(c => !((c.private || isPrivateRule(c.rule, d)) && !['intensity', 'volume', 'session'].includes(c.setting)))
+  // An offer she answered on her phone (cycle) never goes to the coach at all, not even as "lighter".
+  const changes = d.changes.filter(c => !c.offer).filter(c => !((c.private || isPrivateRule(c.rule, d)) && !['intensity', 'volume', 'session'].includes(c.setting)))
     .map(c => { const p = c.private || isPrivateRule(c.rule, d); return { setting: c.setting, value: c.value, text: c.text, rule: p ? 'private' : c.rule, undone: !!c.undone, why: p ? 'A private signal on their phone' : c.why }; });
   return { day: d.day, locked: d.locked, ...(note ? { coachNote: note } : {}), changes,
     flags: d.explain.fired.filter(f => f.tier <= TIER.recovery && !isPrivateRule(f.id, d)).map(f => f.id) };

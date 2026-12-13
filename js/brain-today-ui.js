@@ -58,16 +58,19 @@ export const decision = () => last;
 export function update() { render(); if (!last || Date.now() - lastAt > 10 * 60e3 || last.day !== dayKey(Date.now())) refresh().catch(e => console.warn('day brain', e)); }
 
 /* ---------- Home ---------- */
+const OFFER_LABEL = { keep: 'Keep plan', easier: 'Review an easier option', skip: 'Skip' };
 const habitBtns = c => (c.habit ? `<div class="btn-row"><button type="button" class="ghost" data-bx="habit:${c.habit}:0">Not today</button><button type="button" class="cta" data-bx="habit:${c.habit}:1">Done</button></div>` : '');
 function cardHTML(c, d) {
   if (c.kind === 'support') return `<div class="card stack bx-card" data-bxcard="support"><span class="eyebrow">Checking in</span><p style="margin:0">${esc(c.text)}</p><p class="muted small" style="margin:0">${esc(crisisLine('en'))}</p><div class="btn-row"><button type="button" class="ghost" data-mood="help">Find a helpline</button><button type="button" class="cta" data-mood="qk">Message QK</button></div></div>`;
   if (c.kind === 'plan') {
-    const items = d.changes.map(x => `<li class="${x.undone ? 'muted' : ''}"><b>${esc(x.text)}</b>${x.why ? `<br><span class="muted small">${esc(x.why)}</span>` : ''}${x.undone ? ' <span class="muted small">(undone)</span>' : x.rule === 'coach.override' || x.tier <= 1 ? '' : ` <button type="button" class="linkish small" data-bx="undo:${x.setting}">Undo</button>`}</li>`), rows = items.join('');
+    const items = d.changes.map(x => `<li class="${x.undone ? 'muted' : ''}"><b>${esc(x.text)}</b>${x.why ? `<br><span class="muted small">${esc(x.why)}</span>` : ''}${x.undone ? ' <span class="muted small">(undone)</span>' : x.offer ? ` <button type="button" class="linkish small" data-bx="offerundo:${esc(x.offer)}">Undo</button>` : x.rule === 'coach.override' || x.tier <= 1 ? '' : ` <button type="button" class="linkish small" data-bx="undo:${x.setting}">Undo</button>`}</li>`), rows = items.join('');
     return `<div class="card stack bx-card" id="bxPlan" data-bxcard="plan"><span class="eyebrow">Today</span><b>${d.locked && !d.changes.length ? 'Your coach set today\'s plan' : 'Today\'s plan was adjusted'}</b>${items.length > 3 ? `<ul class="bx-list">${items.slice(0, 3).join('')}</ul><details class="more-list"><summary>Show all ${items.length}</summary><ul class="bx-list">${items.slice(3).join('')}</ul></details>` : rows ? `<ul class="bx-list">${rows}</ul>` : ''}${c.note ? `<p class="small" style="margin:0" data-bxcoachnote>${esc(c.note)}</p>` : ''}${d.doctor ? `<p class="muted small" style="margin:0">${esc(d.doctor)}</p>` : ''}<div class="btn-row"><button type="button" class="ghost" data-bx="explain" id="bxWhy">Why?</button></div></div>`;
   }
   const eyebrow = { forecast: 'Heads up', doctor: 'Worth a check', mind: 'Mind', habit: 'Small habit', pattern: 'Pattern noticed', skin: 'Skin', test: 'Next test', tip: 'Tip' }[c.kind] || 'Tip';
+  // A private offer (13 Dec 2026, recovery.md R1): nothing changes until she taps. Easier is for today only, with an Undo.
+  const offer = Array.isArray(c.offer) ? `<div class="btn-row" role="group" aria-label="Today's session">${c.offer.map(o => `<button type="button" class="${o === 'easier' ? 'cta' : 'ghost'}" data-bx="offer:${esc(c.id)}:${o}">${OFFER_LABEL[o] || esc(o)}</button>`).join('')}</div>` : '';
   const go = c.go ? `<div class="btn-row"><button type="button" class="ghost" data-bx="go:${c.go}">Open</button></div>` : '';
-  return `<div class="card stack bx-card" data-bxcard="${esc(c.id)}"><span class="eyebrow">${eyebrow}</span><p style="margin:0">${esc(c.text)}</p>${habitBtns(c)}${go}${c.kind === 'forecast' ? '<div class="btn-row"><button type="button" class="ghost" data-bx="explain">Why?</button></div>' : ''}</div>`;
+  return `<div class="card stack bx-card" data-bxcard="${esc(c.id)}"><span class="eyebrow">${eyebrow}</span><p style="margin:0">${esc(c.text)}</p>${habitBtns(c)}${offer}${go}${c.kind === 'forecast' ? '<div class="btn-row"><button type="button" class="ghost" data-bx="explain">Why?</button></div>' : ''}</div>`;
 }
 export function render() {
   const el = $('#brainHome'); if (!el || !host) return;
@@ -154,6 +157,13 @@ async function onClick(e) {
   const b = e.target.closest('[data-bx]'); if (!b || !host) return;
   const [act, a1, a2] = b.dataset.bx.split(':'), s = S(), k = last?.day;
   if (act === 'undo' && k) { BT.undo(s, k, a1); const c = last.changes.find(x => x.setting === a1); if (c) c.undone = true; host.persist(); host.toast('Undone. Today goes back to your plan for that.'); host.onChange?.(); }
+  else if (act === 'offer' && k) {
+    if (!BT.chooseOffer(s, k, a1, a2)) return;
+    host.persist();
+    host.toast(a2 === 'easier' ? 'Easier session set for today only. Tap Undo to go back to your plan.' : a2 === 'keep' ? 'Plan kept.' : 'Okay. Your plan stays as written.');
+    await refresh({ force: true }); return; // refresh() redraws, and tells the host when the plan changed
+  }
+  else if (act === 'offerundo' && k) { BT.undoOffer(s, k, a1); host.persist(); host.toast('Undone. Today goes back to your plan.'); await refresh({ force: true }); return; }
   else if (act === 'explain') openExplain();
   else if (act === 'prefs') host.openSheet(prefsHTML());
   else if (act === 'report') { (s.dayBrain ||= {}).reportOpen = dayKey(Date.now()).slice(0, 7); await openReport(); }

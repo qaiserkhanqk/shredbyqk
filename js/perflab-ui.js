@@ -78,7 +78,7 @@ function recordCard(gate, me) {
 }
 
 function reportCard(r) {
-  return `<div class="card stack pf-report"><span class="eyebrow">${r.sample ? 'Sample · invented numbers · ' : ''}${esc(r.presetName)} · ${day(r.at)}</span><h3 class="display h3" style="margin:0">From your coach</h3>
+  return `<div class="card stack pf-report"><span class="eyebrow">${r.sample ? 'Sample · invented numbers · ' : ''}${esc(r.presetName)} · ${day(r.at)}${r.manualReview?.label ? ` · ${esc(r.manualReview.label)}` : ''}</span><h3 class="display h3" style="margin:0">From your coach</h3>
     ${findingCardsHtml(r)}
     <p class="muted small" style="margin:0">Retest around ${day(r.retestAt)}. Coaching estimates, not a medical test.</p></div>`;
 }

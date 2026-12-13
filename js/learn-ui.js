@@ -8,8 +8,9 @@ import * as PMA from './personal-model-app.js';
 import { dayKey } from './load.js';
 import { review as weekReview, monthReview, plannedDays } from './weekreview.js';
 import * as EXP from './experiment.js';
+import { decision as brainDecision } from './brain-today-ui.js';
 
-let ctx = null, showAll = false;
+let ctx = null, showAll = false, pmForgetAsk = false;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const AREA = { training: 'Training', schedule: 'Schedule', movement: 'How you move', food: 'Food', recovery: 'Recovery', brain: 'Brain', strength: 'Strength' };
@@ -29,6 +30,16 @@ export function initLearn(c) {
   document.addEventListener('click', e => { const b = e.target.closest('[data-qkforget]'); if (!b) return; (ctx.S.firstChoices || []).splice(+b.dataset.qkforget, 1); delete ctx.S.qkToday; ctx.persist(); renderLearn(); ctx.toast?.('Forgotten.'); });
   document.addEventListener('change', e => { if (e.target.id !== 'qkRememberLearn') return; (ctx.S.prefs ||= {}).remember = e.target.checked; if (!e.target.checked) delete ctx.S.qkToday; ctx.persist(); renderLearn(); });
   document.addEventListener('click', e => { const b = e.target.closest('[data-careforget]'); if (!b) return; care.forget(ctx.S, b.dataset.careforget); ctx.persist(); renderLearn(); });
+  // "Forget what the app has learned": a confirm step, then PM.forget() wipes the model and keeps today as forgotOn, so
+  // nothing logged before today is read again by the model or the pattern cards (js/personal-model.js).
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-pmforget]'); if (!b) return;
+    const v = b.dataset.pmforget;
+    if (v === 'ask') { pmForgetAsk = true; return renderLearn(); }
+    pmForgetAsk = false;
+    if (v === 'yes') { PM.forget(PMA.model(ctx.S), dayKey(Date.now())); ctx.persist(); ctx.toast?.('Forgotten. The app starts learning again from today.'); }
+    renderLearn();
+  });
   // "What I've learned about you": the person can confirm, correct or hide anything the personal model says.
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-pmfb]'); if (!b) return;
@@ -46,7 +57,8 @@ const VERB = { confirm: 'That\'s right', reject: 'Not right', hide: 'Hide' };
 const MAT = ['', 'Getting to know you', 'Knows your normal', 'Spots your patterns', 'Can look ahead', 'Keeps up as you change'];
 /** "What I've learned about you", "No longer true" and "How your plan has evolved", from js/personal-model.js. */
 function modelHTML(S) {
-  const M = S.pmodel; if (!PM.LEARN_FLAGS.enabled || !M?.since) return '';
+  const M = S.pmodel; if (!PM.LEARN_FLAGS.enabled || !M) return '';
+  if (!M.since) return M.forgotOn ? `<span class="eyebrow">What I've learned about you</span><p class="muted small" style="margin:0" id="pmForgotOn">Forgotten on ${esc(day(M.forgotOn + 'T12:00'))}. The app learns again from your logs after that day only.</p>` : '';
   const today = dayKey(Date.now()), ins = PM.insights(M, today), gone = PM.retired(M), mat = PM.maturity(M, today);
   const evolved = (M.decisions || []).filter(x => x.changes.length).slice(-6).reverse();
   const area = { recovery: 'Recovery', wellbeing: 'Wellbeing', training: 'Training' };
@@ -56,16 +68,30 @@ function modelHTML(S) {
     ${gone.length ? `<span class="eyebrow">No longer true</span><div class="stack" style="gap:4px">${gone.map(g => `<span class="small muted">${g.id === 'sleep-energy' ? 'Short nights no longer go with low energy for you' : esc(g.id)} (since ${esc(day(g.since))}).</span>`).join('')}</div>` : ''}
     <div class="lr-row" id="pmLevels">${Object.entries(mat).map(([k, v]) => `<span class="lr-tag">${esc(area[k])}</span><span class="small">${esc(MAT[v])}</span>`).join(' ')}</div>
     ${evolved.length ? `<span class="eyebrow">How your plan has evolved</span><div class="stack" style="gap:4px" id="pmEvolved">${evolved.map(x => `<span class="small"><span class="muted">${esc(day(x.day + 'T12:00'))}:</span> ${esc(x.changes.map(c => c.text).join('; '))}${x.hold ? ' (rest day for safety)' : ''}</span>`).join('')}</div>` : ''}
-    <p class="muted small" style="margin:0">Learned on this phone from your own logs only. Days you didn't log count as unknown, not missed. This is not medical advice.</p>`;
+    <p class="muted small" style="margin:0">Learned on this phone from your own logs only. Days you didn't log count as unknown, not missed. This is not medical advice.</p>
+    ${forgetHTML(M)}`;
+}
+/** "Forget what the app has learned", with a confirm step. */
+function forgetHTML(M) {
+  const since = M.forgotOn ? `<p class="muted small" style="margin:0" id="pmForgotOn">Learning again since ${esc(day(M.forgotOn + 'T12:00'))}. Nothing logged before then is used.</p>` : '';
+  if (!pmForgetAsk) return `${since}<div class="btn-row"><button type="button" class="linkbtn small" id="pmForget" data-pmforget="ask">Forget what the app has learned</button></div>`;
+  return `${since}<div class="card stack" id="pmForgetConfirm" style="gap:6px"><p class="small" style="margin:0"><b>Forget everything the app has learned about you?</b> Your patterns, your answers here and how your plan evolved are wiped, and nothing logged before today is used again. Your workouts, food and other logs stay.</p>
+    <div class="btn-row"><button type="button" class="cta" data-pmforget="yes" id="pmForgetYes">Yes, forget it</button><button type="button" class="ghost" data-pmforget="no" id="pmForgetNo">Cancel</button></div></div>`;
 }
 /** "What you told QK" (QK intelligence brief, section 02): the quick-start choices saved with Remember on, each with
  *  Forget, and the Remember switch itself. Forgetting removes the item from every later decision on this phone. */
 const INTENT = { strength: 'Strength', quiet: 'A quiet break', move: 'Easy movement' };
 // The weekly review (js/weekreview.js): four short lines, under a minute to read.
+/** Today's safety hold from the daily brain's live decision (js/brain-today-ui.js), when it is today's. */
+export function holdToday(d = null, now = Date.now()) {
+  let x = d; if (!x) { try { x = brainDecision(); } catch { x = null; } }
+  return !!(x?.hold && x.day === dayKey(now));
+}
 function weekHTML(S) {
-  let r; try { r = weekReview(S, { weights: [...(S.food?.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], planned: (S.plan?.days || []).length }); } catch (e) { console.warn('week review', e); return ''; }
+  // A hold (illness, urgent bloods) always wins: the review says rest, and no "try a different time" offer is shown.
+  let r; try { r = weekReview(S, { weights: [...(S.food?.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], planned: (S.plan?.days || []).length, hold: holdToday() }); } catch (e) { console.warn('week review', e); return ''; }
   const row = (k, v) => `<div class="lr-row"><span class="lr-tag">${k}</span><span class="small">${esc(v)}</span></div>`;
-  return `<span class="eyebrow">Your week</span><div class="stack" style="gap:6px" id="weekReview">${row('Changed', r.changed)}${row('Helped', r.helped)}${row('Not sure', r.uncertain)}${row('Next', r.next)}</div>${fourWeeks(S)}${tryThis(S)}`;
+  return `<span class="eyebrow">Your week</span><div class="stack" style="gap:6px" id="weekReview">${row('Changed', r.changed)}${row('Helped', r.helped)}${row('Not sure', r.uncertain)}${row('Next', r.next)}</div>${fourWeeks(S)}${r.hold ? '' : tryThis(S)}`;
 }
 function toldHTML(S) {
   const told = (S.firstChoices || []).map((x, i) => ({ ...x, i })).reverse(), on = S.prefs?.remember === true;

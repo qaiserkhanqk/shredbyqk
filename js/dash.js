@@ -65,7 +65,7 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
     cleanReps: clean, medal: rewardProgress(clean).earned.at(-1) || null,
     checkin: checks.length ? checks.map(c => ({ ...c, at: ms(c.at) })).sort((a, b) => b.at - a.at)[0] : null,
     food: foodCard(p.food_week, food, now),
-    care: p.care || null,
+    care: careWithAck(p.care || null, p.support_ack_at),
   };
 }
 
@@ -123,6 +123,20 @@ export function supportDelivered(S, now = Date.now()) { const ms = S?.mindShare;
 export function supportAcknowledged(S, now = Date.now()) { const ms = S?.mindShare; if (['pending', 'delivered'].includes(supportState(ms, now))) { ms.ack = true; ms.ackAt = now; } return supportState(ms, now); }
 /** The person took the request back. */
 export function withdrawSupport(S, now = Date.now()) { const ms = S?.mindShare; if (supportState(ms, now) && !ms.withdrawnAt) ms.withdrawnAt = now; return supportState(ms, now); }
+/**
+ * The server's "a person saw it" (profiles.support_ack_at, set only by the coach through ack_support() in
+ * supabase/schema.sql) covers this request when it is at or after the request time (13 Dec 2026 review, coach.md C1).
+ * Never true without a server timestamp: "seen" is never assumed.
+ */
+export function ackCovers(ms, ackAt) {
+  const t = typeof ackAt === 'number' ? ackAt : Date.parse(ackAt ?? '');
+  return !!(ms && ms.at > 0 && Number.isFinite(t) && t >= ms.at);
+}
+/** Coach side: the client's care summary, with the request shown as seen once the server's ack covers it. */
+export function careWithAck(care, ackAt) {
+  if (!care?.support || care.support.state === 'acknowledged' || !ackCovers(care.support, ackAt)) return care || null;
+  return { ...care, support: { ...care.support, state: 'acknowledged' } };
+}
 /** Is there a request the coach has not answered yet? Reads care.support, or the older care.mind field. */
 export const openSupport = care => (care?.support ? ['pending', 'delivered'].includes(care.support.state) : care?.mind === 'struggling');
 /** What the person is told. Never "sent" before the server confirmed it. phase: 'sending' | 'sent' | 'offline' | 'failed'. */
