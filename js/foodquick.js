@@ -33,8 +33,18 @@ export function mealFor(t = Date.now(), ramadan = false) {
 // the app lists for Ramadans through 2030 (domaintrain, 10 Dec 2026). With `fast` ({ suhoorEnds, iftar } in local decimal
 // hours, from js/prayer.js fasting()) the meal is put just after sunset / just before Fajr instead.
 const HOUR = { Breakfast: 8, Lunch: 13, Snack: 17, Dinner: 20, Sehri: 3.5, Iftar: 19, Late: 22 };
+const at = (t, h) => { const d = new Date(t); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return d.getTime(); };
 /** A time for "I'm logging this meal for that day": now if it's today and the slot is now, else the slot's usual hour. */
 export function timeFor(meal, daysAgo = 0, now = Date.now(), ramadan = false, fast = null) {
+  // Today's Iftar is never stamped inside the fast: in Ramadan "Iftar" runs from 9 am, so logging it at 3 pm used to
+  // record 3 pm. Before sunset it defaults to sunset (that day's Maghrib, or 19:00 without prayer times); from sunset on,
+  // now. Sehri after Fajr goes back to just before Fajr. The person can still set their own time on the entry
+  // (13 Dec 2026 review, food.md F5).
+  if (!daysAgo && ramadan && meal === 'Iftar') {
+    const sunset = at(now, fast && Number.isFinite(fast.iftar) ? fast.iftar : HOUR.Iftar);
+    return now < sunset ? sunset : now;
+  }
+  if (!daysAgo && ramadan && meal === 'Sehri' && fast && Number.isFinite(fast.suhoorEnds) && now >= at(now, fast.suhoorEnds)) return at(now, fast.suhoorEnds - 0.5);
   if (!daysAgo && mealFor(now, ramadan) === meal) return now;
   let h = HOUR[meal] ?? 12;
   if (fast && meal === 'Iftar' && Number.isFinite(fast.iftar)) h = fast.iftar + 0.25;

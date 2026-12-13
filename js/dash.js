@@ -79,21 +79,59 @@ export function overview(cards) {
 }
 
 /**
- * "Needs you today": the few clients worth the coach's time right now, most urgent first, each with one reason and
- * one thing to do. Order: sore or rough days (look after them), gone quiet (3+ days), slipping this week, then a
- * personal best to cheer. At most `max`, one line per client.
+ * "Needs you today": the clients worth the coach's time right now, most urgent first, each with one reason and
+ * one thing to do. Order: an open request for support (always first, never cut off), sore or rough days (look after
+ * them), gone quiet (3+ days), slipping this week, then a personal best to cheer. One line per client. Routine lines
+ * stop at `max`; support requests are all shown, however many there are (13 Dec 2026 review, coach.md C1: a 7th
+ * simultaneous request must not drop off).
  */
 export function needsYou(cards = [], { max = 6 } = {}) {
-  const out = [];
+  const asks = [], out = [];
   for (const c of cards) {
     const care = c.care || {};
-    if (care.pain?.length || care.rough7 >= 2 || care.moodLow) out.push({ id: c.id, name: c.name, rank: 0, why: [care.moodLow ? `low mood ${care.moodLow} days in a row` : '', care.pain?.length ? `sore ${care.pain.join(', ')}` : '', care.rough7 >= 2 ? `${care.rough7} rough days this week` : ''].filter(Boolean).join(' · '), action: 'Check in' });
+    const why = [care.moodLow ? `low mood ${care.moodLow} days in a row` : '', care.pain?.length ? `sore ${care.pain.join(', ')}` : '', care.rough7 >= 2 ? `${care.rough7} rough days this week` : ''].filter(Boolean);
+    if (openSupport(care)) asks.push({ id: c.id, name: c.name, rank: -1, support: true, at: care.support?.at ?? null, why: ['asked for support', ...why].join(' · '), action: 'Reply' });
+    else if (why.length) out.push({ id: c.id, name: c.name, rank: 0, why: why.join(' · '), action: 'Check in' });
     else if (c.status === 'inactive') out.push({ id: c.id, name: c.name, rank: 1, why: c.daysAway == null ? 'has not started yet' : `quiet for ${c.daysAway} days`, action: 'Send a nudge' });
     else if (c.status === 'slipping') out.push({ id: c.id, name: c.name, rank: 2, why: `${c.daysTrained} of ${c.weeklyGoal} sessions this week`, action: 'Encourage' });
     else if (c.prs?.length) out.push({ id: c.id, name: c.name, rank: 3, why: `${c.prs.length} personal best${c.prs.length > 1 ? 's' : ''} this week`, action: 'Send a cheer' });
   }
-  return out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)).slice(0, max);
+  // Oldest request first: the person who has waited longest.
+  asks.sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || a.name.localeCompare(b.name));
+  return [...asks, ...out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)).slice(0, Math.max(0, max))];
 }
+
+/* ---------- Asking the coach for support (13 Dec 2026 review, coach.md C1) ----------
+ * An explicit "ask my coach for support" is its own event, separate from mood sharing: it reaches the coach whether
+ * or not "share low mood" is on, and nothing else from the check-in goes with it (no faces, notes or journal).
+ * Stored on the phone as S.mindShare = { at, answer: 'struggling', deliveredAt?, ack?/ackAt?, withdrawnAt? }.
+ * States: pending (saved here, the server has not confirmed it) → delivered (the server confirmed the sync) →
+ * acknowledged (a person saw it) → withdrawn (the person took it back). Open for SUPPORT_DAYS, like Help now.
+ * Urgent help (Help now numbers) never depends on any of this. */
+export const SUPPORT_DAYS = 7;
+export function supportState(ms, now = Date.now()) {
+  if (!ms || ms.answer !== 'struggling' || !(ms.at > 0) || now - ms.at >= SUPPORT_DAYS * D) return null;
+  if (ms.withdrawnAt) return 'withdrawn';
+  if (ms.ack || ms.ackAt) return 'acknowledged';
+  return ms.deliveredAt ? 'delivered' : 'pending';
+}
+/** A new request (replaces an older one). */
+export const askSupport = (S, now = Date.now()) => (S.mindShare = { at: now, answer: 'struggling' });
+/** Call only after the server confirmed the sync that carried the request. */
+export function supportDelivered(S, now = Date.now()) { const ms = S?.mindShare; if (supportState(ms, now) === 'pending') ms.deliveredAt = now; return supportState(ms, now); }
+/** A person (the coach) saw it. */
+export function supportAcknowledged(S, now = Date.now()) { const ms = S?.mindShare; if (['pending', 'delivered'].includes(supportState(ms, now))) { ms.ack = true; ms.ackAt = now; } return supportState(ms, now); }
+/** The person took the request back. */
+export function withdrawSupport(S, now = Date.now()) { const ms = S?.mindShare; if (supportState(ms, now) && !ms.withdrawnAt) ms.withdrawnAt = now; return supportState(ms, now); }
+/** Is there a request the coach has not answered yet? Reads care.support, or the older care.mind field. */
+export const openSupport = care => (care?.support ? ['pending', 'delivered'].includes(care.support.state) : care?.mind === 'struggling');
+/** What the person is told. Never "sent" before the server confirmed it. phase: 'sending' | 'sent' | 'offline' | 'failed'. */
+export const SUPPORT_TOAST = Object.freeze({
+  sending: 'Sending to your coach… If you need help now, call your emergency number.',
+  sent: 'Sent to your coach. They see that you asked for support, nothing else from this check-in.',
+  offline: 'Will send when you\'re online. If you need help now, call your emergency number.',
+  failed: 'Not sent yet. It will try again. If you need help now, call your emergency number.',
+});
 
 /**
  * What the coach should know to look after the client: sore areas, rough days this week, travel, Ramadan.
@@ -112,16 +150,19 @@ export function careSummary(S, now = Date.now()) {
   };
   const fa = visibleTests(S,now).at(-1);
   if (fa) care.fitAge = { fa: fa.fitnessAge, age: fa.age, at: fa.at, ifStopped: null };
-  if (S?.mindShare && now - S.mindShare.at < wk) care.mind = S.mindShare.answer;
+  // Asked for support: its own event, never gated by mood sharing (coach.md C1). A withdrawn request is not shown.
+  const sr = supportState(S?.mindShare, now);
+  if (sr && sr !== 'withdrawn') care.support = { at: S.mindShare.at, state: sr };
+  if (S?.mindShare && now - S.mindShare.at < wk && !S.mindShare.withdrawnAt) care.mind = S.mindShare.answer;
   // Mood check-in: only how many lowest-face days in a row (3+), never the faces, energy or note (js/mood.js).
   // Only if the person turned it on (Mind → What your coach sees). A coach link alone is not consent (QK brief 12 Dec).
   const ml = S?.profile?.shareMoodLow === true ? moodForSync(S, now) : null; if (ml) care.moodLow = ml.lowDays;
   const lastRep = Object.values(S?.reports || {}).sort((x, y) => (x.week < y.week ? -1 : 1)).pop();
   if (lastRep && now - Date.parse(lastRep.week) < 15 * D) care.week = { days: lastRep.days, planned: lastRep.planned, kg: lastRep.kg, prs: lastRep.prs };
-  return care.pain.length || care.rough7 || care.travel || care.ramadan || care.fitAge || care.mind || care.moodLow || care.week ? care : null;
+  return care.pain.length || care.rough7 || care.travel || care.ramadan || care.fitAge || care.mind || care.support || care.moodLow || care.week ? care : null;
 }
 /** Short chips for the coach: "Sore: knee", "2 rough days", "Travelling", "Ramadan". */
-export const careChips = c => (c ? [...(c.pain?.length ? [`Sore: ${c.pain.join(', ')}`] : []), ...(c.rough7 ? [`${c.rough7} rough day${c.rough7 > 1 ? 's' : ''}`] : []), ...(c.travel ? ['Travelling'] : []), ...(c.ramadan ? ['Ramadan'] : []), ...(c.week ? [`Last week ${c.week.days}/${c.week.planned} days · ${c.week.kg >= 1000 ? (c.week.kg / 1000).toFixed(1) + ' t' : c.week.kg + ' kg'}${c.week.prs ? ` · ${c.week.prs} PR${c.week.prs > 1 ? 's' : ''}` : ''}`] : []), ...(c.mind ? [c.mind === 'struggling' ? 'Asked for support' : 'Feeling low'] : []), ...(c.moodLow ? [`Low mood ${c.moodLow} days in a row`] : []), ...(c.fitAge ? [`Fitness Age ${c.fitAge.fa} (${c.fitAge.fa - c.fitAge.age > 0 ? '+' : ''}${c.fitAge.fa - c.fitAge.age})`] : [])] : []);
+export const careChips = c => (c ? [...(c.pain?.length ? [`Sore: ${c.pain.join(', ')}`] : []), ...(c.rough7 ? [`${c.rough7} rough day${c.rough7 > 1 ? 's' : ''}`] : []), ...(c.travel ? ['Travelling'] : []), ...(c.ramadan ? ['Ramadan'] : []), ...(c.week ? [`Last week ${c.week.days}/${c.week.planned} days · ${c.week.kg >= 1000 ? (c.week.kg / 1000).toFixed(1) + ' t' : c.week.kg + ' kg'}${c.week.prs ? ` · ${c.week.prs} PR${c.week.prs > 1 ? 's' : ''}` : ''}`] : []), ...(c.mind || c.support ? [c.mind && c.mind !== 'struggling' && !c.support ? 'Feeling low' : c.support?.state === 'acknowledged' ? 'Asked for support (seen)' : 'Asked for support'] : []), ...(c.moodLow ? [`Low mood ${c.moodLow} days in a row`] : []), ...(c.fitAge ? [`Fitness Age ${c.fitAge.fa} (${c.fitAge.fa - c.fitAge.age > 0 ? '+' : ''}${c.fitAge.fa - c.fitAge.age})`] : [])] : []);
 
 /** Ready-made messages. {name} is the client's first name. */
 export const TEMPLATES = {

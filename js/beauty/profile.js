@@ -7,11 +7,14 @@
 //   chooseSkinType(S, type, sensitive)      the user's own choice; overrides the suggestion everywhere
 //   skinType(S)                     → { type, sensitive, source: 'chosen'|'suggested'|null, why }
 //   isMinor(S)                      under 18 (age or age band)
-//   isPregnant(S)                   pregnancy or breastfeeding flagged in the profile (healthFlags / pregnant)
+//   isPregnant(S)                   pregnant or breastfeeding, said on any screen (js/lifestage.js lifeStage)
+//   avoidsProducts(S)               pregnant, breastfeeding or trying: retinoid / pregnancy conflicts blocked
 //   setConcerns(S, part, answers)   the escalation answers ("anything worrying?") for 'skin' or 'hair'
 //   wipe(S, part)                   deletes that part ('skin' | 'hair')
 //   clean(q, v) / answer(questions, profile, id, v) / toggle(...) / missing(questions, profile) / has(profile, id, opt)
 //                                   generic one-or-many question sets (hair profile: S.beauty.hair.profile)
+import { lifeStage } from '../lifestage.js';
+
 export function beauty(S) { const b = (S.beauty ||= {}); b.skin ||= {}; b.hair ||= {}; return b; }
 
 export function setSkinAnswers(S, answers, suggestion) {
@@ -26,7 +29,32 @@ export function skinType(S) {
   return { type: null, sensitive: false, source: null, why: [] };
 }
 export const isMinor = S => S.profile?.ageBand === 'under18' || (+S.profile?.age > 0 && +S.profile.age < 18);
-export const isPregnant = S => (S.profile?.healthFlags || []).some(f => /pregnan|breastfeed/i.test(f)) || S.profile?.pregnant === true || S.beauty?.pregnant === true;
+// One resolver for every screen (13 Dec 2026 review, skin-genetics.md P0): the Skin routine's answer, the Cycle set-up and
+// the profile flags all count, so the routine, the ingredient checker and the product checker agree.
+export const isPregnant = S => { const l = lifeStage(S); return l.pregnant || l.breastfeeding; };
+/** Retinoids and the pregnancy product conflicts are blocked: pregnant, breastfeeding or trying for a baby. */
+export const avoidsProducts = S => lifeStage(S).avoidProducts;
+/** The life-stage answer as the routine question's value ('pregnant'|'breastfeeding'|'trying'|null). */
+export function pregAnswer(S) { const l = lifeStage(S); return l.pregnant ? 'pregnant' : l.breastfeeding ? 'breastfeeding' : l.trying ? 'trying' : null; }
+/**
+ * The ingredient suggestions (js/skincare.js recommend) for someone trying for a baby, who is not pregnant or
+ * breastfeeding: retinoids left out with a neutral note that never says "pregnant". rec is recommend()'s result.
+ */
+export function forPlanning(rec, S) {
+  const l = lifeStage(S); if (!rec || !l.trying || l.pregnant || l.breastfeeding) return rec;
+  return { ...rec, ingredients: rec.ingredients.filter(i => !i.retinoid), notes: ['Retinoids (retinol, retinal, tretinoin) are left out because you told the app you are trying for a baby.', ...rec.notes] };
+}
+/** The product checker for someone trying for a baby (not pregnant or breastfeeding): the retinoid conflict applies to
+ *  them too, worded without calling them pregnant. check = js/skincare.js checkIngredients (passed in so this module stays
+ *  free of the checker); text and who as for it. Everyone else gets check(text, who) unchanged. */
+export function checkForPlanning(check, text, who, S) {
+  const res = check(text, who), l = lifeStage(S);
+  if (!l.trying || l.pregnant || l.breastfeeding) return res;
+  const ret = check(text, { pregnant: true }).flags.find(f => f.group === 'retinoid');
+  if (!ret) return res;
+  const flag = { ...ret, relevant: true, who: 'trying', why: 'Retinoids are best avoided when trying for a baby.' };
+  return { ...res, flags: [flag, ...res.flags.filter(f => f.label !== ret.label)] };
+}
 export function setConcerns(S, part, answers) { beauty(S)[part].concerns = { ...answers, at: Date.now() }; }
 export function wipe(S, part) { if (S.beauty) S.beauty[part] = {}; }
 

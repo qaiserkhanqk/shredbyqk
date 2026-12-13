@@ -51,7 +51,7 @@ const DAY = 864e5;
   check('bloods loop: two reports → at "See the change", earlier steps marked done', /See the change/.test(await text('#lgLoop li[aria-current=step]')) && (await p.$$('#lgLoop li.done')).length === 3);
   check('loop line says how many results moved', /1 result moved since your last report/.test(await text('#lgLoopLine')), await text('#lgLoopLine'));
   check('no pill chips that look selected; "Your latest results" lists only the 2 entered tests', !(await p.$('#lgBloods .pill')) && (await p.$$('#bdLatest [data-lgcard]')).length === 2);
-  check('nothing shows as selected before you choose it', !(await p.$('#lgBloods .chip.on, #lgBloods [aria-pressed=true], #lgBloods input[type=checkbox]:checked')));
+  check('nothing shows as selected before you choose it', !(await p.$('#lgBloods .chip.on, #lgBloods [aria-pressed=true], #lgBloods input[type=checkbox]:checked:not(#bdShareCoach)'))); // sharing with the coach is on unless switched off (QK, 13 Dec 2026)
   await p.click('#bdLatest [data-lghist=vitd]'); await p.waitForTimeout(400);
   check('More on a result opens that test\'s history', await p.isVisible('[data-lgcard=vitd] .lg-hist'));
   check('groups in lab-report order, each folded (only the one with an open result unfolds) with "N of M entered"', await p.evaluate(() => { const g = [...document.querySelectorAll('#bdGroups details.bd-group')]; return g.length >= 9 && g.filter(d => d.open).length <= 1 && /^Full blood count/.test(g[0].innerText) && /of \d+ entered/.test(g[0].querySelector('summary').innerText); }));

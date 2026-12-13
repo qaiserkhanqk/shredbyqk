@@ -151,10 +151,18 @@ export function foods(profile = {}, hasDish = () => true) {
   const meat = /gosht|qeema|fish/, egg = /egg|omelette/, dairy = /dahi|milk/;
   return FOODS.filter(f => hasDish(f.dish)).filter(f => profile.diet === 'vegan' ? !meat.test(f.dish) && !egg.test(f.dish) && !dairy.test(f.dish) : profile.diet === 'veg' ? !meat.test(f.dish) : true);
 }
-/** Was eating far below target on most logged days? days: [{ kcal, protein, items }] for the last 7 days; t: targets. */
+/** A day logged fully enough to judge (13 Dec 2026 review, skin-genetics.md P1 hair): not marked "I didn't log everything",
+ *  and food from at least two different meals. A single snack is a partial day: unknown, never "ate too little". */
+const mealOfItem = e => e?.meal || (Number.isFinite(e?.at) ? (h => (h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Snack' : 'Dinner'))(new Date(e.at).getHours()) : null);
+export function coveredDay(d) {
+  if (!d || d.incomplete || !Array.isArray(d.items) || d.items.length < 2) return false;
+  return new Set(d.items.map(mealOfItem).filter(Boolean)).size >= 2;
+}
+/** Was eating far below target on most fully logged days? days: [{ kcal, protein, items, incomplete? }] for the last
+ *  7 days; t: targets. Fewer than 4 fully logged days → false (not enough to say). */
 export function lowFood(days = [], t = null) {
   if (!t?.kcal || !t?.protein) return false;
-  const logged = days.filter(d => d.items?.length); if (logged.length < 4) return false;
+  const logged = days.filter(coveredDay); if (logged.length < 4) return false;
   return logged.filter(d => d.kcal < 0.7 * t.kcal || d.protein < 0.7 * t.protein).length >= Math.ceil(logged.length * 0.6);
 }
 

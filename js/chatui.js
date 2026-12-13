@@ -12,11 +12,12 @@ import { getLang } from './food-ur.js';
 import { loadPlaces } from './menus.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import { hindiToRoman } from './translit.js';
-import { preRoute, needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply, knowledgeReply, motivateReply } from './chatbot.js';
+import { preRoute, needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply, knowledgeReply, motivateReply, helpCountryOf } from './chatbot.js';
 import { navIntent } from './journey.js';
 import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
 import { replyLang, slang, SLANG_KIND } from './assist-i18n.js';
 import { saysDislike } from './dietvoice.js';
+import { parseMeal } from './foodtext.js';
 import { readFlags } from './cycle/flags.js';
 export { DEMO_CHAT };
 
@@ -184,9 +185,11 @@ async function send() {
   $('#chatText').value = '';
   const mine = { id: 'local' + Date.now(), sender: 'client', body: text.slice(0, 2000), created_at: new Date().toISOString() };
   // A support reply must be visible even if the next network operation fails.
-  const route = preRoute(text, {age:X.S.profile?.age});
+  // Help numbers follow the Help Now country (13 Dec 2026 review, mind.md M02).
+  const country = helpCountryOf(X.S);
+  const route = preRoute(text, {age:X.S.profile?.age, country});
   if (route.reason==='Feeling unsafe' || route.reason==='Red flag' || route.kind==='support') {
-    const answer = offlineReply(text,{age:X.S.profile?.age,coachName:coachName()});
+    const answer = offlineReply(text,{age:X.S.profile?.age,coachName:coachName(),country});
     rows.push(mine, {id:'local-help-'+Date.now(),sender:'assistant',body:answer.body,created_at:new Date().toISOString()});
     waitUntil=0;render();
     if (!live()) { store.set(DEMO_CHAT, rows.slice(-100)); return; }
@@ -263,7 +266,18 @@ async function send() {
     try {
       const c = X.assistCtx();
       // Food is never logged from chat without a tap: Muhammad says what he heard, with Add and Fix buttons.
-      if (intent === 'log-food' && X.previewMeal) {
+      // A food rule ("I'm allergic to eggs") or a food they didn't eat ("I didn't have the roti") is never a meal: say so
+      // instead of "couldn't find that food" (13 Dec 2026 review, food.md F1/F3).
+      const pm = intent === 'log-food' ? parseMeal(mealText(text)) : null;
+      if (pm && (pm.rule || pm.negated)) {
+        const roman = replyLang(text) !== 'en';
+        let kept = []; if (pm.rule && X.dislike) { try { kept = X.dislike(text) || []; } catch (e) { console.warn('dislike', e); } }
+        nav = { reply: pm.negated ? (roman ? 'Theek hai, kuch log nahi kiya.' : 'Nothing logged.')
+          : kept.length ? (roman ? `Note kar liya: ${kept.join(', ').toLowerCase()} aap ke plan se bahar rahega. Kuch log nahi kiya.` : `Noted, kept out of your plan: ${kept.join(', ').toLowerCase()}. Nothing logged.`)
+          : (roman ? 'Kuch log nahi kiya. Kaunsa khana plan se bahar rakhna hai, yeh Food > What the app has learned mein add karein.' : 'Nothing logged. To keep a food out of your plan, add it under Food > What the app has learned.'),
+          go: 'food', label: 'Food' };
+      }
+      if (intent === 'log-food' && X.previewMeal && !nav) {
         const t = mealText(text), pv = X.previewMeal(t), roman = replyLang(text) !== 'en';
         if (pv) {
           // "2 rotis", "1 katori daal masoor": the amount alone when it already names the food.
@@ -273,7 +287,7 @@ async function send() {
           nav = { reply: roman ? `Suna: ${list}. Taqreeban ${pv.kcal.toLocaleString('en-GB')} kcal.${miss} Add kar dun?` : `Here's what I heard: ${list}. About ${pv.kcal.toLocaleString('en-GB')} kcal.${miss} Shall I add it?`, act: { type: 'log', text: t } };
         }
       }
-      if (intent === 'log-food' && !nav && !X.previewMeal) c.logged = X.logMeal(mealText(text)), c.food = X.assistCtx().food;
+      if (intent === 'log-food' && !nav && !X.previewMeal && !(pm && (pm.rule || pm.negated))) c.logged = X.logMeal(mealText(text)), c.food = X.assistCtx().food;
       if (intent === 'diet-plan') c.dietPlan = X.makePlan?.(text);
       if (intent === 'supplements') c.supplements = X.supplements?.();
       const L = replyLang(text), a = assistAnswer(intent, c, L);
@@ -355,7 +369,7 @@ function demoReply(text) {
     const all = store.get(DEMO_CHAT) || [], now = new Date().toISOString();
     all.push({ id: Date.now(), sender: 'client', body: text, created_at: now, ...(reason ? { flagged: reason } : {}) });
     const last = [...all].reverse().find(m => m.sender !== 'client')?.kb || null;
-    const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK', last, age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match' });
+    const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK', last, age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match', country: helpCountryOf(X.S) });
     all.push({ id: Date.now() + 1, sender: 'assistant', body: r.body, ...(r.entry ? { kb: r.entry } : {}), created_at: new Date().toISOString() });
     store.set(DEMO_CHAT, all.slice(-100)); rows = all; waitUntil = 0; render();
   }, 700);

@@ -28,7 +28,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
       S.sessions = (S.sessions || []).concat([1, 2].map(h => ({ at: now - h * 3600e3, ex: 'squat', name: 'Squat', kg: 60, reps: 5 })));
       S.dayBrain = { reportOpen: dk(now).slice(0, 7) };
       // A real low-ferritin result in the Bloods log: reaches the brain through the providers js/app.js registers.
-      S.longevity = { ...(S.longevity || {}), bloods: [{ id: 'ferritin', si: 18, unit: 'µg/L', at: now - 20 * 864e5, lo: 30, hi: 400 }, { id: 'vitd', si: 30, unit: 'nmol/L', at: now - 20 * 864e5 }] };
+      S.longevity = { ...(S.longevity || {}), bloods: [{ id: 'ferritin', si: 18, unit: 'µg/L', at: now - 20 * 864e5, lo: 30, hi: 400 }, { id: 'vitd', si: 30, unit: 'nmol/L', at: now - 20 * 864e5, lo: 50, hi: 250 }] }; // a printed lab range: without one a result changes nothing (13 Dec 2026 review, clinical.md missing range)
       localStorage.setItem('shred_qk_v1', JSON.stringify(S));
     });
     await p.goto('https://shred.local/'); await p.waitForTimeout(1800);

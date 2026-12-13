@@ -21,7 +21,8 @@ const S = {
   profile: { sex: 'male', age: 40 },
   fitage: [{ at: NOW - 60 * DAY, fitnessAge: 44, age: 40 }, { at: NOW - 2 * DAY, fitnessAge: 41, age: 40 }],
   vitals: [{ at: NOW - 9 * DAY, kind: 'hr', bpm: 66 }, { at: NOW - DAY, kind: 'hrv', bpm: 61, rmssd: 48.4 }],
-  skinCheck: { checks: [{ at: NOW - 30 * DAY, zones: { nose: { scores: { shine: 80 } } } }, { at: NOW - DAY, zones: { nose: { scores: { shine: 30 } } } }] },
+  // Both checks carry matching light: only checks in similar light get an arrow (13 Dec 2026 review (skin-genetics.md SK-L42)).
+  skinCheck: { checks: [{ at: NOW - 30 * DAY, light: { L: 60, side: 0, warm: 0 }, zones: { nose: { scores: { shine: 80 } } } }, { at: NOW - DAY, light: { L: 61, side: 1, warm: 0 }, zones: { nose: { scores: { shine: 30 } } } }] },
   beauty: { hair: { counts: [{ at: NOW - 14 * DAY, n: 60 }, { at: NOW - 7 * DAY, n: 62 }] } },
   longevity: { bloods: [{ id: 'hba1c', si: 6.1, unit: '%', at: NOW - 20 * DAY }, { id: 'hdl', si: 1.4, unit: 'mmol/L', at: NOW - 20 * DAY }] },
   scans: [{ at: NOW - 40 * DAY, bf: 22 }, { at: NOW - 3 * DAY, bf: 20.5 }],
@@ -31,6 +32,8 @@ check('fitness age: latest value, arrow down from 44 to 41', T.fitage.value === 
 check('heart: resting pulse with HRV beside it, opens the heart screen', T.heart.value === '61' && /HRV 48 ms/.test(T.heart.sub) && T.heart.dir === 'down' && T.heart.go === 'vitals', JSON.stringify(T.heart));
 check('heart: Apple Health resting heart rate is used too', BIO.tiles({ health: { data: { daily: { resting_hr: { '2026-12-09': { value: 58.2 } } } } } }).find(t => t.id === 'heart').value === '58');
 check('skin: number of checks, visible signs went down', T.skin.value === '2' && T.skin.dir === 'down' && T.skin.go === 'skin');
+// 13 Dec 2026 review (skin-genetics.md SK-L42): checks with no light record are not compared, so no arrow.
+check('skin: no light record, no arrow', (t => t.dir == null && /same light/.test(t.sub))(BIO.tiles({ skinCheck: { checks: S.skinCheck.checks.map(({ light, ...c }) => c) } }).find(t => t.id === 'skin')));
 check('hair: comb count, a change of 2 is "about the same"', T.hair.value === '62' && T.hair.dir === 'same');
 check('bloods: 2 tests, 1 to look at (HbA1c above the typical range), opens the bloods screen', T.bloods.value === '2' && T.bloods.look === 1 && /1 to look at/.test(T.bloods.sub) && T.bloods.go === 'bloods', JSON.stringify(T.bloods));
 check('body composition shown when there is data: body fat, arrow down', T.body.value === '20.5' && T.body.dir === 'down' && T.body.go === 'bodycomp');

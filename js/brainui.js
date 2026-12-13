@@ -173,6 +173,7 @@ function doNext() {
   if (nx.kind === 'quran') return startReview();
   if (nx.kind === 'lesson') return openLesson(nx.id);
   if (nx.kind === 'game') return nx.game === 'grid' ? startGrid() : nx.game === 'clash' ? startClash() : showGames();
+  if (ctx.S.prefs?.secularCalm) return showGames(); // secular by request (js/hear.js): the games, not Quran memory
   ctx.go('quran');
 }
 
@@ -542,8 +543,9 @@ function startPvt() {
     }
     saveGame({ game: 'pvt', score: s.score, median: s.median, mean: s.mean, lapses: s.lapses, falseStarts: s.falseStarts, n: s.n, secs });
     const t = B.pvtTrend(brain().games), sleep = lastSleep();
-    const verdict = t.verdict === 'baseline' ? 'This is a starting point. Do it on a few mornings to learn your usual.'
-      : t.verdict === 'slower' ? `${t.delta} ms slower than your usual. Slower days often follow short sleep.`
+    // A measurement for her own interest only (13 Dec 2026 review, mind.md M05): no sleep verdict, no training advice.
+    const verdict = t.verdict === 'baseline' ? `Building your baseline: checks on ${B.PVT_BASE_DAYS + 1} different days in the last two weeks are needed before a comparison (${t.days.length} so far). Extra checks on the same day don't add a day.`
+      : t.verdict === 'slower' ? `${t.delta} ms slower than your usual. Phone checks vary from day to day; it doesn't change your training.`
       : t.verdict === 'faster' ? `${-t.delta} ms faster than your usual.` : 'About your usual.';
     $('#pvEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">Median ${s.median} ms</h2>
       <div class="kv"><span>Median reaction time</span><span class="num">${s.median} ms</span><span>Lapses (slower than 500 ms)</span><span class="num">${s.lapses}</span><span>False starts</span><span class="num">${s.falseStarts}</span><span>Taps counted</span><span class="num">${s.n}</span>${t.usual != null ? `<span>Your usual</span><span class="num">${t.usual} ms</span>` : ''}${sleep ? `<span>Sleep you logged</span><span class="num">${sleep} h</span>` : ''}</div>

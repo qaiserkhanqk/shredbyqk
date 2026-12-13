@@ -27,7 +27,9 @@ const sexOf = s => (s === 'female' ? 'female' : 'male');
 /** Is this complete enough to calculate? Returns the missing pieces (empty = ready). */
 export function missing({ sex, age, waistCm, rhr } = {}) {
   const m = [];
-  if (!sex) m.push('sex');
+  // The model has male and female equations only. Any other value ('unknown', a typo, a legacy import) abstains like a
+  // blank answer, instead of quietly using the male equation (13 Dec 2026 review, skin-genetics.md P1 longevity).
+  if (sex !== 'male' && sex !== 'female') m.push('sex');
   if (!(age >= MIN_AGE && age <= MAX_AGE)) m.push('age');
   if (!(waistCm >= 50 && waistCm <= 200)) m.push('waist');
   if (!(rhr >= 30 && rhr <= 130)) m.push('rhr');

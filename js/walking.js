@@ -13,7 +13,8 @@
 //   • Otherwise a manual timer: the person starts it at the start of a brisk walk and stops it at the end.
 //   On a day with both, the higher of the two counts (never the sum) [J].
 // Weekly plan: starts at 5 brisk 10s a week. Met the target → +2 next week (up to 21, three a day). Did at least 60% →
-// same again. Less → 2 fewer (never below 3) [J: start, step, cap and the 60% hold rule]. No promise of any result.
+// same again. Less → 2 fewer (never below 3) [J: start, step, cap and the 60% hold rule]. Only recorded days can lower
+// it: a week with no record keeps the target (13 Dec 2026 review, T03). No promise of any result.
 // Pure functions; tested by tests/walking.test.mjs.
 
 export const BRISK_CADENCE = 100;   // steps a minute
@@ -105,19 +106,40 @@ export function nextTarget(target, done, plan = PLAN) {
   return Math.max(plan.floor, target - plan.step);
 }
 
+/** Was anything recorded for this day (an Apple Health read that found step samples, or a timer walk)? A day with no
+ *  record is unknown, not zero: no permission, phone left at home, travel or a manual-only week all look the same. */
+export function dayObserved(day) {
+  return !!(day && (day.health || (day.timer || []).length));
+}
+/** Days with a record needed before a week's shortfall may lower the next target: more than half the week [J]. */
+export const MIN_OBSERVED_DAYS = 4;
+
 /**
- * The plan week by week, from the start day in 7-day blocks up to now. Each: { week (1-based), from, to, target, done }.
- * The last entry is the current week.
+ * The plan week by week, from the start day in 7-day blocks up to now. Each: { week (1-based), from, to, target, done,
+ * observedDays, basis, change, why }. The last entry is the current week; its why explains its target.
+ * Only recorded data can lower a target (13 Dec 2026 review, training.md T03: a blank week cut 5 → 3). A week with
+ * nothing recorded keeps the target ("no data"). A week recorded on most days that fell short may lower it, and says so.
+ * Too few recorded days to judge: the target holds. Meeting the target always counts, whatever the coverage.
  */
 export function walkingWeeks(W, now = Date.now(), plan = PLAN) {
   if (!W?.startedAt) return [];
   const d0 = new Date(W.startedAt); d0.setHours(0, 0, 0, 0);
-  const out = []; let target = plan.start;
+  const out = []; let target = plan.start, why = null, change = 'start';
   for (let i = 0, from = d0.getTime(); from <= now; i++, from += 7 * DAY) {
-    let done = 0;
-    for (let j = 0; j < 7; j++) done += dayBouts(W.days?.[dayKeyOf(from + j * DAY + 12 * 3600e3)]);
-    out.push({ week: i + 1, from, to: from + 7 * DAY, target, done });
-    target = nextTarget(target, done, plan);
+    let done = 0, observedDays = 0;
+    for (let j = 0; j < 7; j++) { const day = W.days?.[dayKeyOf(from + j * DAY + 12 * 3600e3)]; done += dayBouts(day); if (dayObserved(day)) observedDays++; }
+    const basis = !observedDays ? 'none' : observedDays < MIN_OBSERVED_DAYS ? 'partial' : 'observed';
+    out.push({ week: i + 1, from, to: from + 7 * DAY, target, done, observedDays, basis, change, why });
+    const next = nextTarget(target, done, plan);
+    if (next >= target || basis === 'observed') {
+      change = next > target ? 'up' : next < target ? 'down' : 'same';
+      why = change === 'down' ? `Last week's record shows ${done} of ${target} brisk 10s across ${observedDays} days, so this week asks for ${next}, a gentler step.` : null;
+      target = next;
+    } else {
+      change = 'held';
+      why = basis === 'none' ? `Nothing was recorded last week, so the target stays at ${target}. If you walked, update from Apple Health or log it with the timer.`
+        : `Only ${observedDays} ${observedDays === 1 ? 'day was' : 'days were'} recorded last week, which isn't enough to change the target, so it stays at ${target}.`;
+    }
   }
   return out;
 }

@@ -8,8 +8,10 @@ import { measured } from './readyone.js';
 import { nightSleepMin } from './health.js';
 
 const DAY = 864e5;
-/** Which digest fields come from which data source (Settings → "What the brain uses" switches). */
-export const FIELDS_OF = Object.freeze({ health: ['sleep', 'hrv', 'rmssd'], checkin: ['energy', 'mood', 'stress', 'sore'], training: ['rpe', 'slot', 'done', 'minutes'] });
+/** Which digest fields come from which data source (Settings → "What the brain uses" switches). Sleep belongs to the
+ *  source that recorded it ('sleep:health' device nights, 'sleep:checkin' typed in a check-in): turning check-ins off
+ *  removes check-in sleep from every stored day, however old (13 Dec 2026 review, coach.md C3), and leaves device sleep. */
+export const FIELDS_OF = Object.freeze({ health: ['sleep:health', 'hrv', 'rmssd'], checkin: ['energy', 'mood', 'stress', 'sore', 'sleep:checkin'], training: ['rpe', 'slot', 'done', 'minutes'] });
 
 /** The model, upgraded in place when it was saved by an older version (its stored days are re-read and re-learned). */
 export function model(S) {
@@ -154,7 +156,9 @@ export function update(S, d = null, now = Date.now()) {
   if (off.some(f => !was.includes(f))) PM.purge(M, off);
   M.off = off;
   // Re-read the last 14 days every time (late logs, edits, a watch that synced late, deletions), older days once.
-  const back = dayKey(now - 14 * DAY), from = M.last && M.last < back ? M.last : M.last ? back : dayKey(now - 120 * DAY);
+  const back = dayKey(now - 14 * DAY), from0 = M.last && M.last < back ? M.last : M.last ? back : dayKey(now - 120 * DAY);
+  // "Forget what you've learned" (PM.forget): days logged before it are never read back in.
+  const from = M.forgotOn && M.forgotOn > from0 ? M.forgotOn : from0;
   // Calendar plan revisions: a dated record of what was planned before it happened, and later corrected outcomes kept
   // apart from it (M.forecasts / M.evaluations, js/workout-evidence.js). Never rewritten afterwards.
   const trainingOff = offList(S).includes('training');
@@ -167,7 +171,7 @@ export function update(S, d = null, now = Date.now()) {
   // the sessions list is really loaded: a missing list is an incomplete load, never a deletion.
   if (Array.isArray(S.sessions) && !S.modelLoading?.training && !trainingOff) {
     const appDays = new Set(S.sessions.filter(x => x && !x.demo && Number.isFinite(x.at)).map(x => dayKey(x.at)));
-    for (const k of Object.keys(M.rows)) if (k < from && (M.rows[k].opps || []).some(o => o.src === 'app') && !appDays.has(k)) {
+    for (const k of Object.keys(M.rows)) if (k < from && (!M.forgotOn || k >= M.forgotOn) && (M.rows[k].opps || []).some(o => o.src === 'app') && !appDays.has(k)) {
       const R = rowsFrom(S, k, k, now, events); PM.unobserve(M, k); if (R[k]) PM.observe(M, k, R[k]);
     }
   }

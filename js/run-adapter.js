@@ -90,7 +90,13 @@ export function runWeek(goal, o = {}) {
   const g = runGoal(goal), days = Math.max(1, Math.min(6, Math.round(o.days) || 3)), week = Math.max(1, o.week || 1);
   const done = (w, engine) => { const f = fitRuns(w.sessions.map(norm), days, o); return { kind: w.kind || 'build', weeks: w.weeks || null, sessions: f.sessions, fit: { requested: days, before: w.sessions.length, removed: f.removed, added: f.added, converted: f.converted }, engine }; };
   if (typeof R.runningWeek === 'function' && o.S && goal !== 'speed') { // the stateful engine in js/running.js
-    try { const w = R.runningWeek({ ...o.S, run: { ...(o.S.run || {}), plan: { id: g.plan || goal, goal, days: Math.max(3, Math.min(5, days)), startedAt: Date.now() } } }, week);
+    // Keep the runner's saved baseline (weekly km, longest recent run, gentler pacing, level) when the plan is rebuilt for
+    // the hybrid goal; dropping it gave 14.4 km instead of the saved plan's 11.4 km (13 Dec 2026 review, training.md T06).
+    // Explicit options win over the saved plan. The saved weekdays belong to the old layout, so they are not carried.
+    const saved = o.S.run?.plan || {}, base = {};
+    for (const k of ['weeklyKm', 'longestKm', 'slower', 'level', 'division', 'sport']) if (saved[k] != null) base[k] = saved[k];
+    if (o.weeklyKm != null) base.weeklyKm = o.weeklyKm; if (o.longest30Km != null) base.longestKm = o.longest30Km; if (o.slower != null) base.slower = !!o.slower;
+    try { const w = R.runningWeek({ ...o.S, run: { ...(o.S.run || {}), plan: { ...base, id: g.plan || goal, goal, days: Math.max(3, Math.min(5, days)), startedAt: Date.now() } } }, week);
       // runningWeek lays runs out on days ({ days: [{ items }] }); older engines returned { sessions }. Take the runs either way.
       const list = w ? (Array.isArray(w.sessions) ? w.sessions : (w.days || []).flatMap(d => d.items.filter(x => x.kind === 'run'))) : [];
       if (list.length) { const x = { kind: w.kind, weeks: w.of || w.weeks, sessions: list.map(norm) }; return done(goal === 'hyrox' ? hyroxify(x, week) : x, 'runningWeek'); } } catch { /* fall back below */ }

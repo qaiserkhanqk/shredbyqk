@@ -18,6 +18,7 @@ export const P = Object.freeze({
                                                // same days has it (her own rate on other days), and unlikely by chance [J]
   rpeMinEach: 4, rpeMinDiff: 0.8,              // effort: 4+ sessions each side, 0.8+ points apart
   shortSleepH: 6, preDays: 4, periodDays: 2,
+  silentDays: 30,                              // nothing logged for 30+ days: no pattern is shown on old evidence
 });
 const OUT = Object.freeze({ lowMood: 'low mood', irritable: 'irritability', lowEnergy: 'low energy', sore: 'sore muscles', cramps: 'cramps', cravings: 'cravings', breakouts: 'breakouts' });
 const BANNED = /\bwill\b|hormon|oestrogen|estrogen|progesterone|testosterone|depress|anxiety|diagnos|disorder|caus(e|ed|es)\b/i;
@@ -25,25 +26,29 @@ const BANNED = /\bwill\b|hormon|oestrogen|estrogen|progesterone|testosterone|dep
 export const wordingOk = t => !BANNED.test(String(t));
 const list = xs => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
-/** One row per day with what was logged: { key: { lowMood, irritable, lowEnergy, sore, cramps, cravings, breakouts, rpe, sleepH } }. */
+/** One row per day with what was logged: { key: { lowMood, irritable, lowEnergy, sore, cramps, cravings, breakouts, rpe, sleepH } }.
+ *  13 Dec 2026 review (year.md learning experiment): the person's choices reach this reader too. A source switched off
+ *  under "What the brain uses" (S.dayBrainPrefs.off) is not read, and nothing logged before "forget what you've learned"
+ *  (S.pmodel.forgotOn, js/personal-model.js forget) is read again. */
 export function dayTable(S, now = Date.now(), days = 180) {
-  const T = {}, from = dayKey(now - days * DAY), row = k => (T[k] ||= {});
-  for (const e of S.moodLog || []) {
+  const off = S?.dayBrainPrefs?.off || {}, forgot = S?.pmodel?.forgotOn;
+  const T = {}, from0 = dayKey(now - days * DAY), from = forgot && forgot > from0 ? forgot : from0, row = k => (T[k] ||= {});
+  if (!off.checkin) for (const e of S.moodLog || []) {
     if (e.day < from) continue; const r = row(e.day), x = e.x || {};
     if (e.mood) r.lowMood = e.mood <= 2;
     if (e.energy) r.lowEnergy = e.energy === 1;
     for (const [k, f] of [['irritable', 'irritability'], ['cramps', 'cramps'], ['cravings', 'cravings']]) if (Number.isFinite(x[f])) r[k] = x[f] >= 2;
     if (x.breakouts != null) r.breakouts = !!x.breakouts;
   }
-  for (const c of measured(S.readiness)) { // one-tap estimates are not learned from (review 02C)
+  if (!off.checkin) for (const c of measured(S.readiness)) { // one-tap estimates are not learned from (review 02C)
     const k = dayKey(c.at); if (k < from) continue; const r = row(k);
     if (Number.isFinite(c.soreness)) r.sore = c.soreness >= 5;
     if (Number.isFinite(c.fatigue) && r.lowEnergy == null) r.lowEnergy = c.fatigue >= 5;
     if (+c.sleepH > 0) r.sleepH = +c.sleepH;
   }
-  for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const d = addDays(k, 1); if (d >= from && T[d]?.sleepH == null) row(d).sleepH = nightSleepMin(n) / 60; }
-  for (const [k, f] of Object.entries(S.skin?.feel || {})) if (k >= from && f?.tags) row(k).breakouts = f.tags.includes('spots');
-  for (const l of S.loads || []) { const k = dayKey(l.at); if (k >= from && l.rpe > 0) row(k).rpe = +l.rpe; }
+  if (!off.health) for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const d = addDays(k, 1); if (d >= from && T[d]?.sleepH == null) row(d).sleepH = nightSleepMin(n) / 60; }
+  if (!off.skin) for (const [k, f] of Object.entries(S.skin?.feel || {})) if (k >= from && f?.tags) row(k).breakouts = f.tags.includes('spots');
+  if (!off.training) for (const l of S.loads || []) { const k = dayKey(l.at); if (k >= from && l.rpe > 0) row(k).rpe = +l.rpe; }
   return T;
 }
 const logged = r => Object.keys(OUT).some(k => r[k] != null);
@@ -78,11 +83,21 @@ function link(T, inFactor, outcome) {
  * @returns { ready: { days, cycles }, items: [{ id, kind, outcomes, hits, of, text }] }
  */
 export function findPatterns(S, { now = Date.now(), cycle = null, food = null } = {}) {
+  const off = S?.dayBrainPrefs?.off || {};
+  if (off.cycle) cycle = null; if (off.food) food = null; // switched off by the person: not read here either
   const T = dayTable(S, now), natural = cycle?.status === 'natural', starts = natural ? [...(cycle.starts || [])].sort() : [];
   const complete = starts.length >= 2 ? starts.length - 1 : 0, ready = gate(T, complete), items = [];
+  // Silence (13 Dec 2026 review): with nothing logged for P.silentDays, no pattern is shown on old evidence.
+  const lastLogged = Object.keys(T).filter(k => logged(T[k])).sort().pop();
+  ready.recent = !!lastLogged && lastLogged >= addDays(dayKey(now), -P.silentDays);
+  if (!ready.recent) { ready.days = false; ready.cycles = false; }
+  // "Short nights → low energy" is the same link the personal model shows; hidden or rejected there, it is not shown
+  // here either (it used to come back through this reader; year.md learning experiment, "User hides link").
+  const pm = S?.pmodel?.feedback?.['sleep-energy'], today = dayKey(now);
+  const energyHidden = pm?.verdict === 'hide' || (pm?.verdict === 'reject' && (!pm.until || today < pm.until));
   if (ready.days) {
     const short = k => (T[k]?.sleepH == null ? null : T[k].sleepH < P.shortSleepH), outs = [];
-    for (const o of Object.keys(OUT)) { if (o === 'cramps') continue; const l = link(T, short, o); if (l.ok) outs.push({ o, ...l }); }
+    for (const o of Object.keys(OUT)) { if (o === 'cramps' || (o === 'lowEnergy' && energyHidden)) continue; const l = link(T, short, o); if (l.ok) outs.push({ o, ...l }); }
     if (outs.length) { const hits = Math.min(...outs.map(x => x.hits)), of = Math.max(...outs.map(x => x.of)); items.push({ id: 'sleep', kind: 'sleep', outcomes: outs.map(x => x.o), hits, of, text: `After nights under 6 hours you often log ${list(outs.map(x => OUT[x.o]))} (seen after ${hits} of ${of} short nights).` }); }
     // Session effort after short nights.
     const a = [], b = []; for (const r of Object.values(T)) if (r.rpe && r.sleepH != null) (r.sleepH < P.shortSleepH ? a : b).push(r.rpe);

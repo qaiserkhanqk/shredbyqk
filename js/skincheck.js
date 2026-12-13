@@ -418,7 +418,9 @@ export function sinceStart(checks) {
   const fair = xs.slice(0, -1).find(c => similarLight(c.light, cur.light)), base = fair || xs[0];
   const a = faceScores(base.zones), b = faceScores(cur.zones), days = Math.round((cur.at - base.at) / 864e5);
   const series = SIGNS.filter(s => !s.counted).map(s => ({ id: s.id, label: s.label, points: xs.map(c => ({ at: c.at, v: faceScores(c.zones)[s.id] })).filter(p => p.v != null) })).filter(x => x.points.length >= 2);
-  const rows = SIGNS.filter(s => !s.counted && a[s.id] != null && b[s.id] != null).map(s => { const d = b[s.id] - a[s.id]; return { id: s.id, label: s.label, start: a[s.id], now: b[s.id], change: d, word: d <= -8 ? 'less visible' : d >= 8 ? 'more visible' : 'about the same' }; });
+  // No check in similar light: nothing is compared, so no "more" or "less visible" here either (13 Dec 2026 review,
+  // skin-genetics.md P1 photography). The photos stay as dated references.
+  const rows = !fair ? [] : SIGNS.filter(s => !s.counted && a[s.id] != null && b[s.id] != null).map(s => { const d = b[s.id] - a[s.id]; return { id: s.id, label: s.label, start: a[s.id], now: b[s.id], change: d, word: d <= -8 ? 'less visible' : d >= 8 ? 'more visible' : 'about the same' }; });
   return { base, cur, days, count: xs.length, fairLight: !!fair, rows, series,
-    note: fair ? 'Compared with your first check in similar light. Light, angle and camera move these numbers too.' : 'Your first check was taken in different light, so treat this comparison as rough. Use the same spot and time of day.' };
+    note: fair ? 'Compared with your first check in similar light. Light, angle and camera move these numbers too.' : 'Your earlier checks were taken in different light, so they are not compared. Retake in the same spot and time of day, or keep them as dated references.' };
 }

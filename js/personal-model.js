@@ -91,7 +91,7 @@ function learnDay(M, day, r) {
   if (t >= M.nextReview) { review(M, day); M.nextReview = t + 7; }
 }
 const trim = (M, day) => { const cut = keyOf(dayIndex(day) - KEEP_DAYS); for (const k of Object.keys(M.rows)) if (k < cut) delete M.rows[k]; };
-const KEEP = ['feedback', 'schedule', 'decisions', 'lastOffer', 'said', 'labels', 'off', 'tools', 'forecasts', 'evaluations'];
+const KEEP = ['feedback', 'schedule', 'decisions', 'lastOffer', 'said', 'labels', 'off', 'tools', 'forecasts', 'evaluations', 'forgotOn'];
 /**
  * Re-learn everything from the stored days, in day order. The same days always give the same model, whatever order
  * they arrived in. What the app actually said at the time (M.said) and the person's feedback are kept as they were.
@@ -168,9 +168,23 @@ export function judge([a, b, c, d]) {
   return 'unclear';
 }
 const LINK = 'sleep-energy';
+/** A link goes quiet when no day with both of its signals has been seen for this many days (13 Dec 2026 review,
+ *  year.md "A separate learning experiment": with no observations after day 180 it stayed active until day 365). */
+export const SILENT_DAYS = 30;
+/** The last day with both sleep and energy logged, or null. */
+export function lastPaired(M) { let last = null; for (const [k, r] of Object.entries(M.rows)) if (isNum(r.sleep) && isNum(r.energy) && (!last || k > last)) last = k; return last; }
+const silentSince = (M, day) => { const l = lastPaired(M); return !l || dayIndex(day) - dayIndex(l) > SILENT_DAYS; };
 /** Weekly review: recent 56 days lead; the long history can only support, never override, a recent 'against'. */
 function review(M, day) {
   M.reviews++;
+  // Silence: nothing new to judge by. An active link fades (it needs fresh support to show again), a candidate goes.
+  const S0 = M.links[LINK];
+  if (S0 && silentSince(M, day) && ['active', 'candidate'].includes(S0.status)) {
+    S0.history.push({ day, from: S0.status, to: S0.status === 'active' ? 'fading' : 'none', why: 'no recent logs' });
+    S0.status = S0.status === 'active' ? 'fading' : 'none'; S0.since = day; S0.streak = 0; S0.checked = day;
+    if (S0.history.length > 24) S0.history.splice(0, S0.history.length - 24);
+    return;
+  }
   const recent = judge(counts(M, day, 56)), long = judge(counts(M, day, 182));
   const fb = M.feedback[LINK];
   const vote = recent === 'support' || (recent !== 'against' && recent !== 'sparse' && long === 'support') ? 1 : recent === 'against' ? -1 : 0;
@@ -186,8 +200,16 @@ function review(M, day) {
   if (L.history.length > 24) L.history.splice(0, L.history.length - 24);
   if (fb?.verdict === 'reject' && L.status === 'active' && day < fb.until) L.hidden = true; else delete L.hidden;
 }
-/** Active, not hidden by the person: this is what may be shown. */
-export const linkOn = (M, id = LINK) => M.links[id]?.status === 'active' && !M.links[id].hidden && M.feedback[id]?.verdict !== 'hide';
+/** Active, not hidden by the person: this is what may be shown. With `day`, also not gone quiet (no day with both
+ *  signals in the last SILENT_DAYS days), so a link is never shown on old evidence between two weekly reviews. */
+export const linkOn = (M, id = LINK, day = null) => M.links[id]?.status === 'active' && !M.links[id].hidden && M.feedback[id]?.verdict !== 'hide'
+  && !(M.feedback[id]?.verdict === 'reject' && day && day < M.feedback[id].until) && !(day && id === LINK && silentSince(M, day));
+/** Has the person hidden this link, or rejected it within the last 90 days? Every reader of the same link (the
+ *  pattern cards in js/brain-patterns.js too) must honour this. */
+export function linkHidden(M, id = LINK, day = null) {
+  const f = M?.feedback?.[id];
+  return f?.verdict === 'hide' || (f?.verdict === 'reject' && (!day || !f.until || day < f.until));
+}
 
 /** The person's say: 'confirm', 'reject' (hidden 90 days unless it keeps coming back) or 'hide' (never shown). */
 export function feedback(M, id, verdict, day) {
@@ -223,6 +245,9 @@ function scoreAndLearn(P, t, slot, y) {
  * Chance a planned session at `slot` gets done, for `day` (24-hour horizon). Insufficient data says so instead of a
  * number. `calibrated` is true only after 60 scored predictions that beat the frozen comparator.
  */
+/** Share of a slot's planned sessions that must have an answer before a number is shown (else a summary). At 0.95 an
+ *  unanswered day can shift the number by at most about 5 points, and the text says how many were left out. */
+export const COVER_MIN = 0.95;
 export function predict(M, day, slot) {
   const P = M.pred, i = slot === 'pm' ? 1 : 0, n = P.all[i][1];
   if (M.descriptiveOnly) return { what: 'activity logged', state: 'descriptive', n };
@@ -233,13 +258,15 @@ export function predict(M, day, slot) {
   // below 80% coverage the app gives a summary of what is known instead of a number, and never asks for more logs.
   const slotName = slot === 'pm' ? 'pm' : 'am', unknown = Object.values(M.rows).reduce((a, r) => a + (r?.opps || []).filter(x => x.slot === slotName && x.status === 'unknown').length, 0);
   const coverage = n + unknown ? n / (n + unknown) : 0;
-  if (unknown && coverage < 0.8) return { what: `session done (${slot})`, state: 'descriptive', n, unknown, coverage: Math.round(coverage * 100) / 100,
+  if (unknown && coverage < COVER_MIN) return { what: `session done (${slot})`, state: 'descriptive', n, unknown, coverage: Math.round(coverage * 100) / 100,
     text: `${done} done, ${n - done} not done, ${unknown} with no answer. Too many days have no answer to give a fair chance, so this is a summary, not a prediction.` };
   if (done === n) return { what: `session done (${slot})`, state: 'descriptive', n, text: `${n} ${slot === 'pm' ? 'afternoon/evening' : 'morning'} sessions logged. No confirmed misses, so there is no rate to predict from.` };
-  // With some days unanswered, the number is read as if those days were not done: missing answers can only lower it.
-  const p = mixP(P, dayIndex(day), i) * (unknown ? coverage : 1);
+  // 13 Dec 2026 review (coach.md C3): the number comes from answered days only and unanswered days never move it
+  // (they used to multiply it down while the text said they were left out). Coverage is reported beside it, and below
+  // COVER_MIN there is no number at all, so unanswered days can neither lower nor raise what is shown.
+  const p = mixP(P, dayIndex(day), i);
   const calibrated = P.n >= 60 && P.brier / P.n < (P.brierFrozen / P.n) * 0.97;
-  return { what: `session done (${slot})`, horizon: '24h', p: Math.round(p * 100) / 100, n, unknown, coverage: Math.round(coverage * 100) / 100, basis: `${n} logged ${slot === 'pm' ? 'afternoon/evening' : 'morning'} sessions`, calibrated, confidence: n >= 30 && calibrated ? 'moderate' : 'low', expires: keyOf(dayIndex(day) + 1), limits: 'From your own logs only; days you did not log are left out.' };
+  return { what: `session done (${slot})`, horizon: '24h', p: Math.round(p * 100) / 100, n, unknown, coverage: Math.round(coverage * 100) / 100, basis: `${n} logged ${slot === 'pm' ? 'afternoon/evening' : 'morning'} sessions`, calibrated, confidence: n >= 30 && calibrated ? 'moderate' : 'low', expires: keyOf(dayIndex(day) + 1), limits: unknown ? `From your own logs only; ${unknown} day${unknown === 1 ? '' : 's'} with no answer ${unknown === 1 ? 'is' : 'are'} left out of this number.` : 'From your own logs only; days you did not log are left out.' };
 }
 /** Keep what the app actually said, as it said it. Rebuilds and corrections never rewrite this log. */
 export function recordPrediction(M, day, slot, at = Date.now()) {
@@ -345,7 +372,7 @@ export function maturity(M, day) { const d = maturityDetail(M, day); return Obje
 // ── 8. "What I've learned about you" (plain words, with the evidence) ─────────────────────────────────────────────
 export function insights(M, day) {
   const out = [], L = M.links[LINK];
-  if (L && linkOn(M)) {
+  if (L && linkOn(M, LINK, day)) {
     const [a, b, c, d] = L.counts;
     out.push({ id: LINK, kind: 'link', text: 'Your energy is usually lower after nights under 6 hours.', evidence: `${a} of ${b} short nights were followed by low energy, against ${c} of ${d} other nights (last 56 days).`, since: L.since, can: ['confirm', 'reject', 'hide'] });
   }
@@ -360,14 +387,22 @@ export function insights(M, day) {
 /** Links that used to hold and stopped (shown under "No longer true"). */
 export const retired = M => Object.values(M.links).filter(l => l.status === 'retired').map(l => ({ id: l.id, since: l.since }));
 
-/** Withdrawal of everything: wipe all that was learned, the digest and the feedback. The app's own logs have their own delete paths. */
-export function forget(M) { for (const k of Object.keys(M)) delete M[k]; Object.assign(M, newModel(null)); return M; }
+/** Withdrawal of everything: wipe all that was learned, the digest and the feedback. The app's own logs have their own
+ *  delete paths. `day` (YYYY-MM-DD) is kept as M.forgotOn: nothing logged before it is read again, by the model
+ *  (js/personal-model-app.js) or by the pattern cards (js/brain-patterns.js), so "forget" reaches every reader. */
+export function forget(M, day = null) { for (const k of Object.keys(M)) delete M[k]; Object.assign(M, newModel(null), day ? { forgotOn: day } : {}); return M; }
 /**
  * Withdrawal of one kind of data (e.g. Apple Health switched off): remove those fields from every stored day and
  * re-learn from what is left, so a revoked source can never come back through the model. Feedback is kept.
  */
+// A field may name its origin, 'sleep:health' or 'sleep:checkin' (13 Dec 2026 review, coach.md C3): device sleep and
+// self-reported sleep are withdrawn independently, across every stored day. Sleep with no recorded origin goes with either.
 export function purge(M, fields) {
-  for (const r of Object.values(M.rows)) for (const f of fields) { if (f === 'done' || f === 'slot') { delete r.opps; delete r.opportunities; } else delete r[f]; if (f === 'sleep') delete r.sleepSource; }
+  for (const r of Object.values(M.rows)) for (const f of fields) {
+    const [name, origin] = String(f).split(':');
+    if (origin) { if (name === 'sleep' && (!r.sleepSource || r.sleepSource === origin)) { delete r.sleep; delete r.sleepSource; } continue; }
+    if (f === 'done' || f === 'slot') { delete r.opps; delete r.opportunities; } else delete r[f]; if (f === 'sleep') delete r.sleepSource;
+  }
   if (fields.includes('slot') || fields.includes('done')) { delete M.forecasts; delete M.evaluations; delete M.lastOffer; M.schedule = null; }
   for (const k of Object.keys(M.rows)) if (!Object.keys(M.rows[k]).length) delete M.rows[k];
   return rebuild(M);

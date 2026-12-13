@@ -3,7 +3,7 @@
 // Initialised by js/skin-ui.js. Stores numbers and answers only, in S.beauty.skin.routine; ticks go in S.skin.done
 // (the Skin page's existing format, so the sunscreen count keeps working) and the daily rating in S.skin.feel.
 // No evidence labels in the UI (QK, 2026-12-10): sources live in data/skin-routine-sources.json and the docs.
-import { setBreastfeeding, skinSays } from './lifestage.js';
+import { setBreastfeeding, skinSays, setLifeStage, skinStage } from './lifestage.js';
 import * as R from './skinroutine.js';
 import * as A from './skinactives.js';
 import * as BP from './beauty/profile.js';
@@ -27,7 +27,9 @@ function answers() {
   const a = { ...(rs().answers || {}) }, t = BP.skinType(X.S);
   if (!a.type && t.type) a.type = t.type;
   if (!a.sensitive && t.type) a.sensitive = t.sensitive ? 'yes' : 'no';
-  if (BP.isPregnant(X.S) && (!a.preg || a.preg === 'no')) a.preg = 'pregnant'; // safety first: the profile says so
+  // Safety first: an answer from another screen (profile, Cycle set-up) applies here too, with its own word, so
+  // breastfeeding is never shown as pregnant (13 Dec 2026 review, skin-genetics.md P0).
+  const other = BP.pregAnswer(X.S); if (other && (!a.preg || a.preg === 'no')) a.preg = other;
   return a;
 }
 const ready = () => !R.missing(answers()).length;
@@ -190,6 +192,7 @@ function onClick(e) {
     if (miss.length) return X.toast(`Answer: ${R.QUESTIONS.find(q => q.id === miss[0]).q}`);
     rs().answers = { type: d.type, sensitive: d.sensitive, concerns: d.concerns, preg: d.preg, rx: d.rx, at: Date.now() };
     if (X.S.profile) setBreastfeeding(X.S.profile, 'skin', skinSays(rs().answers)); // holds the calorie cut in Food (js/lifestage.js)
+    if (X.S.profile) setLifeStage(X.S.profile, 'skin', skinStage(rs().answers)); // pregnancy too, the same on every screen
     BP.chooseSkinType(X.S, d.type, d.sensitive === 'yes'); // one skin type across the app
     X.draftR = null; X.editR = false; X.persist(); X.toast('Your routine is ready'); return renderSkinRoutine();
   }

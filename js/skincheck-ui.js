@@ -142,7 +142,7 @@ function recContext() {
   return { type: t.type, sensitive: t.sensitive, typeWhy: t.why, concerns: c && c.lightOk !== false ? C.concernsFrom(c.zones) : {}, pregnant: BP.isPregnant(X.S), minor: BP.isMinor(X.S) };
 }
 function renderRecs() {
-  const ctx = recContext(), r = C.recommend(ctx), sponsored = r.ingredients.flatMap(i => productsFor(i.id)).find(p => p.sponsored);
+  const ctx = recContext(), r = BP.forPlanning(C.recommend(ctx), X.S), sponsored = r.ingredients.flatMap(i => productsFor(i.id)).find(p => p.sponsored);
   $('#scRecs').innerHTML = `<div class="card-head"><b>Suggested routine and ingredients</b><span class="muted small">ingredients, not brands</span></div>
     <span class="eyebrow">Every day</span>${r.routine.map(evidenceCard).join('')}
     ${r.ingredients.length ? `<span class="eyebrow">For what your check or answers showed</span>${r.ingredients.map(evidenceCard).join('')}` : `<p class="muted small" style="margin:0">${latest() ? 'Nothing in your last check or answers called for more than the basics.' : 'Take a check and answer the questions to see ingredient suggestions.'}</p>`}
@@ -182,10 +182,10 @@ const ING_PREFS = [['itchy', 'Gets dry, itchy patches'], ['darkMarks', 'Marks st
 const ingPrefs = () => (st().ingPrefs ||= {});
 function ingWho() {
   const t = BP.skinType(X.S), latestC = latest(), fc = latestC ? K.faceCounts(latestC.zones) : {}, pf = ingPrefs();
-  return { sensitive: t.sensitive, type: t.type, pregnant: BP.isPregnant(X.S), breakoutProne: (fc.breakouts || 0) >= 3, itchy: !!pf.itchy, darkMarks: !!pf.darkMarks, halal: pf.halal === true };
+  return { sensitive: t.sensitive, type: t.type, pregnant: BP.isPregnant(X.S), trying: BP.avoidsProducts(X.S) && !BP.isPregnant(X.S), breakoutProne: (fc.breakouts || 0) >= 3, itchy: !!pf.itchy, darkMarks: !!pf.darkMarks, halal: pf.halal === true };
 }
 function ingForLine(w) {
-  const bits = [w.type && C.TYPES[w.type], w.sensitive && 'sensitive', w.breakoutProne && 'breaks out easily', w.itchy && 'itchy patches', w.darkMarks && 'marks that stay', w.pregnant && 'pregnant or breastfeeding', w.halal && 'halal'].filter(Boolean);
+  const bits = [w.type && C.TYPES[w.type], w.sensitive && 'sensitive', w.breakoutProne && 'breaks out easily', w.itchy && 'itchy patches', w.darkMarks && 'marks that stay', w.pregnant && 'pregnant or breastfeeding', w.trying && 'trying for a baby', w.halal && 'halal'].filter(Boolean);
   return bits.length ? `Checking for: ${bits.join(', ')}.` : 'Answer the skin-type questions above so the check fits your skin.';
 }
 function renderIngr() {
@@ -198,7 +198,7 @@ function renderIngr() {
     <button type="button" class="ghost" data-sc="ingCheck">Check</button><div id="scIngOut" class="stack" style="gap:4px">${X.ingOut || ''}</div>`;
 }
 function ingResult(text) {
-  const r = C.checkIngredients(text, ingWho());
+  const r = BP.checkForPlanning(C.checkIngredients, text, ingWho(), X.S); // trying for a baby: retinoid conflict applies, never called pregnant
   if (!r.count) return `<p class="muted small" style="margin:0">${esc(r.note)}</p>`;
   const rows = r.flags.map(f => `<div class="ev-card ${f.relevant ? 'sc-flag-hot' : ''}" data-flag="${f.group}"><b class="small">${esc(f.label)}${f.relevant ? ' · relevant to you' : ''}</b><p class="small" style="margin:0">${esc(f.matched.join(', '))}</p><p class="muted small" style="margin:0">${esc(f.why)}</p></div>`).join('');
   return `<p class="small" style="margin:0">${r.count} ingredients read. ${r.flags.length ? `${r.flags.length} to know about:` : 'None of the listed irritants or pore-cloggers found.'}</p>${rows}

@@ -1,6 +1,7 @@
 // The "Help now" screen (#help) and the Mind card "What would help right now?" (#mindHelp). Logic: js/helpnow.js.
 // Loaded with the app shell (precached), so it works offline. Sends nothing unless the person taps "Let QK know".
 import * as H from './helpnow.js';
+import { askSupport, SUPPORT_TOAST } from './dash.js';
 import * as PM from './personal-model.js';
 import { model } from './personal-model-app.js';
 import { dayKey } from './load.js';
@@ -79,7 +80,7 @@ export function initHelp(x) {
     const t = e.target.closest?.('[data-helpset],[data-helpask],[data-mhopen],[data-mhans],[data-mhon]'); if (!t) return;
     const S = X.S;
     if (t.dataset.helpset) { (S.help ||= {}).country = t.dataset.helpset; X.persist(); return renderHelp(); }
-    if (t.dataset.helpask != null) { S.mindShare = { at: Date.now(), answer: 'struggling' }; X.persist(); X.toast?.(navigator.onLine ? 'QK will see that you asked for support. Nothing else.' : 'QK will see that you asked for support when you are back online.'); return renderHelp(); }
+    if (t.dataset.helpask != null) { askSupport(S); X.persist(); X.toast?.(navigator.onLine ? SUPPORT_TOAST.sending : SUPPORT_TOAST.offline); X.syncNow?.(); /* 'sent' only after the server confirms (13 Dec 2026 review, coach.md C1) */ return renderHelp(); }
     if (t.dataset.mhopen) return open(t.dataset.mhopen);
     if (t.dataset.mhon) { H.answer(S, t.dataset.mhon, 'on'); X.persist(); return renderMindHelp(); }
     if (t.dataset.mhans) {

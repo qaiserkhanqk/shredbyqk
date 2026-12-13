@@ -5,11 +5,22 @@
 //     done after a short-on-time choice). Never a cause it cannot show.
 //   • The next step is optional and singular. No step at all is a valid answer ("keep the same week").
 //   • At most 110 words in total (about 30 seconds at a normal reading speed).
+import { RULE, TIER } from './brain-rules.js';
+
 const DAY = 864e5;
 export const MAX_WORDS = 110;
 const dk = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const real = (S, from, to) => [...(S.sessions || []).filter(s => !s.demo), ...(S.classes || []), ...(S.checkins || [])].filter(s => s && s.at >= from && s.at < to);
+// A confirmed training day needs a real workout: demo sets, warm-up-only sets (type 'W') and deleted sets never count,
+// the same rule as the local model (js/personal-model-app.js opportunities; 13 Dec 2026 review, coach.md C4).
+export const isWorkout = s => !!s && !s.demo && !s.deleted && s.type !== 'W';
+const real = (S, from, to) => [...(S.sessions || []).filter(isWorkout), ...(S.classes || []).filter(c => c && !c.deleted), ...(S.checkins || []).filter(c => c && !c.deleted)].filter(s => s && s.at >= from && s.at < to);
+/** A safety hold on that stored day (illness, urgent bloods...): a safety-tier rule set rest, or the day is marked ill. */
+export function holdOn(day) {
+  if (!day) return false;
+  if (day.ill || day.hold) return true;
+  return Object.entries(day.rules || {}).some(([setting, id]) => RULE[id]?.tier <= TIER.safety && ['rest', 'rest-day'].includes(day.set?.[setting]));
+}
 const days = list => new Set(list.map(s => dk(s.at))).size;
 export const words = t => String(t).trim().split(/\s+/).filter(Boolean).length;
 
@@ -29,7 +40,11 @@ export function review(S = {}, o = {}) {
   const now = o.now ?? Date.now(), from = now - 7 * DAY, prevFrom = now - 14 * DAY;
   const tw = days(real(S, from, now)), lw = days(real(S, prevFrom, from)), planned = Math.max(0, +o.planned || 0);
   const bdays = Object.entries(S.dayBrain?.days || {}).filter(([k]) => k >= dk(from) && k <= dk(now));
-  const adj = bdays.filter(([, d]) => Object.keys(d.set || {}).length), kept = adj.filter(([, d]) => Object.keys(d.set).some(s => !d.undone?.[s]));
+  const adj = bdays.filter(([, d]) => Object.keys(d.set || {}).length);
+  // "Kept" needs a record of that day: a logged workout. A change that was simply not undone, with nothing logged, is
+  // not something the person can be said to have kept (13 Dec 2026 review, coach.md C4).
+  const loggedOn = new Set(real(S, from - DAY, now + 1).map(x => dk(x.at)));
+  const kept = adj.filter(([k, d]) => loggedOn.has(k) && Object.keys(d.set).some(s => !d.undone?.[s]));
   const short = (S.firstChoices || []).filter(c => c.at >= from && c.mins && c.mins <= 20).length;
   const wpw = weightPerWeek(o.weights, now), sleeps = (S.mindLog || []).filter(m => m.at >= from && m.sleep != null).length;
 
@@ -51,14 +66,17 @@ export function review(S = {}, o = {}) {
   { const w = +S.profile?.weightKg, h = +S.profile?.heightCm / 100; if (w && h && !(+S.profile?.age < 18) && w / (h * h) < 18.5) doctor = 'Your weight is below the healthy range for your height. Please talk to your doctor before changing anything else.'; }
   // Under 18 the adult cut-off does not apply; a steady fall is enough to point to a parent and a doctor.
   if (+S.profile?.age < 18 && wpw != null && wpw <= -0.25) doctor = 'Your weight has been going down. Please tell a parent and check with your doctor before changing anything else.';
-  if (S.dayBrain?.days?.[dk(now)]?.ill || (S.profile?.pregnant && !S.profile?.pregnancyCleared)) next = 'Nothing to add this week. Rest and recovery come first.';
+  // A safety hold always wins: no session, no loading, on every screen (13 Dec 2026 review, coach.md C4). o.hold lets the
+  // caller pass today's live decision (js/brain-today.js decideToday().hold) as well as the stored day.
+  const hold = !!o.hold || holdOn(S.dayBrain?.days?.[dk(now)]);
+  if (hold || (S.profile?.pregnant && !S.profile?.pregnancyCleared)) next = 'Nothing to add this week. Rest and recovery come first.';
   else if (planned && tw < planned) { const d = new Date(now + DAY); next = `Optional: one short session on ${WD[d.getDay()]}, even 10 minutes.`; }
   else if (gaps[0]?.startsWith('weight')) next = 'Optional: weigh in on two mornings this week, same time, after the toilet.';
   else if (gaps.some(g => g.startsWith('sleep'))) next = 'Optional: tap how you slept on three mornings.';
   if (doctor) next = doctor; // a doctor prompt is never replaced by an optional tip
 
   const text = [`What changed: ${changed}`, `What helped: ${helped}`, `Uncertain: ${uncertain}`, `Next: ${next}`].join('\n');
-  return { changed, helped, uncertain, next, text, words: words(text) };
+  return { changed, helped, uncertain, next, text, words: words(text), hold };
 }
 
 /**

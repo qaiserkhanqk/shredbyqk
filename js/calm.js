@@ -28,7 +28,24 @@ function unlockPlayer() {
 }
 
 // 5 minutes is the shortest breathing dose linked to a clear benefit (SCIENCE.md §10).
-const prefs = () => (ctx.S.calmPrefs ||= { tones: 'before', mode: 'binaural', minutes: 5, reciter: RECITERS[0].id, quran: true, cue: true, breath: 'slow', hr: false });
+// Faith content is an equal choice (13 Dec 2026 review, mind.md M04): a new person starts with no recitation, no dua and
+// no background tone, and is offered "recitation and dua" or "quiet" side by side after the breathing. quran: null =
+// not chosen yet; true = recitation and dua; false = quiet. Older saved settings (no v) keep what they had, dua included.
+const prefs = () => {
+  const p = (ctx.S.calmPrefs ||= { v: 2, tones: 'off', mode: 'binaural', minutes: 5, reciter: RECITERS[0].id, quran: null, dua: null, cue: true, breath: 'slow', hr: false });
+  if (!p.v) { p.v = 2; if (p.dua == null) p.dua = true; } // saved before 13 Dec 2026: the dua step was always shown
+  return p;
+};
+/** Did the person ask to keep calm secular (js/hear.js "leave faith out")? Then no faith text anywhere in Sukoon. */
+export const secular = S => S?.prefs?.secularCalm === true;
+/** Recitation: only when chosen, never for a secular choice. */
+export const recitationOn = (S, p = S?.calmPrefs || {}) => !secular(S) && p.quran === true;
+/** The dua step: with the recitation choice, or kept on its own; never for a secular choice. */
+export const duaOn = (S, p = S?.calmPrefs || {}) => !secular(S) && (p.dua === true || (p.dua == null && p.quran === true));
+/** Not chosen yet (and not secular): the session offers the two options side by side after the breathing. */
+export const faithUnchosen = (S, p = S?.calmPrefs || {}) => !secular(S) && p.quran == null && p.dua == null;
+/** Any faith wording (verse, hadith, Alhamdulillah) may be shown only to someone who chose it. */
+export const faithOn = (S, p = S?.calmPrefs || {}) => recitationOn(S, p) || duaOn(S, p);
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export function initCalm(c) {
@@ -84,10 +101,15 @@ export function startCalmNow() { askBefore(); }
 export function renderCalm() {
   const g = GOAL[goalId], p = prefs();
   $('#calmGoals').innerHTML = GOALS.map(x => `<button type="button" class="goal ${x.id === goalId ? 'on' : ''}" data-goal="${x.id}" aria-pressed="${x.id === goalId}"><b>${esc(x.name)}</b><span>${esc(x.blurb)}</span></button>`).join('');
-  $('#calmDetail').innerHTML = `
+  const sec = secular(ctx.S), rec = recitationOn(ctx.S, p), du = duaOn(ctx.S, p), open = faithUnchosen(ctx.S, p);
+  const breathTxt = `${p.minutes} min ${p.breath === 'sigh' ? 'cyclic sighing' : 'slow breathing'}`;
+  // Secular: no surah, verse or dua anywhere. Not chosen yet: the recitation is shown as one of two equal options.
+  $('#calmDetail').innerHTML = sec ? `
+    <div><span class="eyebrow">${esc(g.name)}</span><h2 class="display h2" style="margin-top:4px">Breathing</h2></div>
+    <p class="muted small" style="margin:0">${breathTxt}${p.hr ? ' · heart rate before and after' : ''}</p>` : `
     <div><span class="eyebrow">${esc(g.name)}</span><h2 class="display h2" style="margin-top:4px">${esc(passageLabel(g))}</h2></div>
     <p class="verse">${g.why ? `<span class="muted small">Why this surah: </span>` : ''}“${esc(g.meaning)}” <span class="muted small">(${esc(g.key)})</span></p>
-    <p class="muted small" style="margin:0">${p.minutes} min ${p.breath === 'sigh' ? 'cyclic sighing' : 'slow breathing'} · ${p.quran && !ctx.S.prefs?.secularCalm ? 'recitation' : 'no recitation'}${ctx.S.prefs?.secularCalm ? '' : ' · dua'}${p.hr ? ' · heart rate before and after' : ''}</p>`;
+    <p class="muted small" style="margin:0">${breathTxt} · ${open ? 'then your choice: recitation and dua, or quiet' : `${rec ? 'recitation' : 'no recitation'}${du ? ' · dua' : ''}`}${p.hr ? ' · heart rate before and after' : ''}</p>`;
   $('#calmSettings').innerHTML = `
     <label class="field">Breathing style<select id="cBreath">${Object.entries(PATTERNS).map(([k, v]) => `<option value="${k}" ${(p.breath || 'slow') === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
     <label class="check"><input type="checkbox" id="cHr" ${p.hr ? 'checked' : ''}> Measure my heart rate before and after (30 s each, fingertip on the camera)</label>
@@ -98,16 +120,24 @@ export function renderCalm() {
     <label class="field">Tone type<select id="cMode">
       <option value="binaural" ${p.mode === 'binaural' ? 'selected' : ''}>Binaural (headphones)</option>
       <option value="isochronic" ${p.mode === 'isochronic' ? 'selected' : ''}>Pulsing (phone speaker)</option></select></label>
-    ${p.tones === 'off' ? '' : `<p class="ev ${g.evidence}"><b>${g.band} ${g.beat} Hz on a ${g.carrier} Hz tone. Evidence: ${g.evidence}.</b> ${esc(EVIDENCE[g.evidence])}</p>
-    <p class="small" id="cToneSpec" style="margin:0">${esc(toneSpec(g, p.mode).text)} Each goal has its own pitch so you can tell them apart. The pitch is not chosen to treat or ease anything. Don’t use while driving or when you need to stay alert. Keep the volume low.</p>
+    <p class="ev ${g.evidence}"><b>${g.band} ${g.beat} Hz on a ${g.carrier} Hz tone. Evidence: ${g.evidence}.</b> ${esc(EVIDENCE[g.evidence])}</p>
+    ${p.tones === 'off' ? '' : `<p class="small" id="cToneSpec" style="margin:0">${esc(toneSpec(g, p.mode).text)} Each goal has its own pitch so you can tell them apart. The pitch is not chosen to treat or ease anything. Don’t use while driving or when you need to stay alert. Keep the volume low.</p>
     <button type="button" class="ghost sm" id="cHear">Play a 6-second sample</button>`}
     <label class="field">Breathing<select id="cMin">${[[2, '2 minutes (quick, less effect)'], [3, '3 minutes'], [5, '5 minutes (recommended)'], [10, '10 minutes']].map(([m, l]) => `<option value="${m}" ${p.minutes === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    ${sec ? `<p class="small" style="margin:0" id="cSecular">Faith content is off, as you asked. <button type="button" class="linkbtn small" id="cFaithBack">Show the recitation and dua options again</button></p>` : `
     <label class="field">Reciter<select id="cRec">${RECITERS.map(r => `<option value="${r.id}" ${p.reciter === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
-    <label class="check"><input type="checkbox" id="cQuran" ${p.quran ? 'checked' : ''}> Play the recitation (needs internet)</label>
+    <label class="check"><input type="checkbox" id="cQuran" ${rec ? 'checked' : ''}> Play the recitation (needs internet)</label>
+    <label class="check"><input type="checkbox" id="cDua" ${du ? 'checked' : ''}> End with a dua</label>`}
     <label class="check"><input type="checkbox" id="cRemind" ${ctx.S.calmRemind?.on ? 'checked' : ''}> Remind me every day</label>
     ${ctx.S.calmRemind?.on ? `<label class="field">Reminder time<input id="cRemindTime" type="time" value="${esc(ctx.S.calmRemind.time || '')}"></label>` : ''}`;
   const bind = (id, k, f = v => v) => $(id).onchange = e => { p[k] = f(e.target.type === 'checkbox' ? e.target.checked : e.target.value); ctx.persist(); renderCalm(); };
-  bind('#cBreath', 'breath'); bind('#cHr', 'hr'); bind('#cCue', 'cue'); bind('#cTones', 'tones'); bind('#cMode', 'mode'); bind('#cMin', 'minutes', Number); bind('#cRec', 'reciter'); bind('#cQuran', 'quran');
+  bind('#cBreath', 'breath'); bind('#cHr', 'hr'); bind('#cCue', 'cue'); bind('#cTones', 'tones'); bind('#cMode', 'mode'); bind('#cMin', 'minutes', Number);
+  if (!sec) {
+    bind('#cRec', 'reciter');
+    // Ticking either box is a choice; the other stays as it was (an unchosen dua follows the recitation choice).
+    $('#cQuran').onchange = e => { p.quran = e.target.checked; if (p.dua == null) p.dua = e.target.checked; ctx.persist(); renderCalm(); };
+    $('#cDua').onchange = e => { p.dua = e.target.checked; if (p.quran == null) p.quran = false; ctx.persist(); renderCalm(); };
+  } else $('#cFaithBack').onclick = () => { (ctx.S.prefs ||= {}).secularCalm = false; ctx.persist(); renderCalm(); };
   $('#cHear') && ($('#cHear').onclick = () => { const t = toneSpec(g, p.mode); tones.start({ beat: t.beat, carrier: t.carrier, mode: t.mode, volume: 0.6, seconds: 6 }); });
   $('#cRemind').onchange = e => setMindReminder(e.target.checked).then(renderCalm);
   $('#cRemindTime') && ($('#cRemindTime').onchange = e => e.target.value && setMindReminder(true, e.target.value));
@@ -162,7 +192,7 @@ function showSupport(onContinue) {
   openSheet(`<div><span class="eyebrow" style="color:var(--warn)">You don't have to handle this alone</span><h2 class="display h2" id="calmSheetTitle" style="margin-top:6px;font-size:1.3rem">Get support now</h2></div>
     <div class="finding"><b>If you might hurt yourself or someone else, or you feel unsafe, call your emergency number now.</b>
       <p>${CRISIS_FULL}</p></div>
-    <p class="muted small" style="margin:0">Sukoon is a short calming exercise. It isn't treatment for an anxiety disorder, depression or panic attacks. If you feel like this often, please talk to your doctor. Seeking treatment is part of tawakkul, not a lack of it: "Make use of medical treatment, for Allah has not made a disease without appointing a remedy for it." (Sunan Abi Dawud 3855)</p>
+    <p class="muted small" style="margin:0">Sukoon is a short calming exercise. It isn't treatment for an anxiety disorder, depression or panic attacks. If you feel like this often, please talk to your doctor.${faithOn(ctx.S, prefs()) ? ' Seeking treatment is part of tawakkul, not a lack of it: "Make use of medical treatment, for Allah has not made a disease without appointing a remedy for it." (Sunan Abi Dawud 3855)' : ''}</p>
     <div class="btn-row"><a class="ghost" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline</a>${onContinue ? '<button class="cta" type="button" id="cCont">Continue to breathing</button>' : '<button class="cta" type="button" id="cCont">Close</button>'}</div>`);
   $('#cCont').onclick = () => { closeSheet(); onContinue?.(); };
 }
@@ -171,7 +201,7 @@ function showSupport(onContinue) {
 function unlockAudio() {
   const p = prefs();
   if (p.tones !== 'off' || p.cue !== false) tones.unlock();
-  if (p.quran) unlockPlayer();
+  if (recitationOn(ctx.S, p) || faithUnchosen(ctx.S, p)) unlockPlayer();
 }
 
 async function begin(before, hr0 = null) {
@@ -196,7 +226,7 @@ function setStep(step, eyebrow, title) {
 function breathe() {
   const { g, p } = run;
   const cue = p.cue !== false, still = reducedMotion();
-  setStep('breathe', `${g.name} · step 1 of 3`, cue ? 'Breathe with the sound, eyes closed if you like' : 'Breathe with the circle');
+  setStep('breathe', `${g.name}${stepsOf(p) > 1 ? ` · step 1 of ${stepsOf(p)}` : ''}`, cue ? 'Breathe with the sound, eyes closed if you like' : 'Breathe with the circle');
   if (p.tones !== 'off') { const t = toneSpec(g, p.mode); run.tonesOn = tones.start({ beat: t.beat, carrier: t.carrier, mode: t.mode, volume: 0.6 }); } // g.pulse: too fast to hear as a binaural beat (toneSpec)
   const total = p.minutes * 60, start = performance.now(), pat = PATTERNS[p.breath] || PATTERNS.slow, sigh = pat === PATTERNS.sigh;
   const WORD = { in: sigh ? 'Breathe in through your nose' : 'Breathe in', top: 'Top up: one more short breath in', out: sigh ? 'Long, slow breath out' : 'Breathe out' };
@@ -220,16 +250,34 @@ function breathe() {
   run.raf = requestAnimationFrame(tick);
 }
 
+// Steps in this session: breathing, then the recitation and/or dua the person chose (or the choice itself).
+const stepsOf = p => faithUnchosen(ctx.S, p) ? 2 : 1 + (recitationOn(ctx.S, p) ? 1 : 0) + (duaOn(ctx.S, p) ? 1 : 0);
+
+// Not chosen yet: two equal options, side by side, same size and style. Nothing is pre-selected; the choice is kept
+// and can be changed any time under Sukoon settings.
+function choose() {
+  const { g, p } = run;
+  setStep('listen', `${g.name} · step 2 of 2`, 'What would you like now?');
+  $('#calmVerseRef').textContent = ''; $('#calmVerseText').textContent = '';
+  $('#calmAyah').textContent = 'You can change this later in Sukoon settings.';
+  $('#calmLinks').innerHTML = `<div class="btn-row"><button class="ghost" type="button" id="calmChooseQuran">Quran recitation and dua</button><button class="ghost" type="button" id="calmChooseQuiet">Quiet, no recitation</button></div>`;
+  $('#calmChooseQuran').onclick = () => { p.quran = true; p.dua = true; ctx.persist(); $('#calmLinks').innerHTML = ''; listen(); };
+  $('#calmChooseQuiet').onclick = () => { p.quran = false; p.dua = false; ctx.persist(); $('#calmLinks').innerHTML = ''; finish(false); };
+}
+
 function listen() {
   const { g, p } = run;
   tones.stop(3); // the Quran is listened to in silence (7:204)
-  if (!p.quran || ctx.S.prefs?.secularCalm) return dua(); // "leave faith out" (js/hear.js): no recitation
-  setStep('listen', `${g.name} · step 2 of 3`, 'Listen');
+  if (faithUnchosen(ctx.S, p)) return choose();
+  if (!recitationOn(ctx.S, p)) return dua(); // "leave faith out" (js/hear.js) or quiet chosen: no recitation
+  setStep('listen', `${g.name} · step 2 of ${stepsOf(p)}`, 'Listen');
   run.list = playlist(g, p.reciter); run.idx = 0;
   $('#calmVerseRef').textContent = passageLabel(g);
   $('#calmVerseText').textContent = `“${g.meaning}” (${g.key})`;
   $('#calmLinks').innerHTML = '';
   if (ctx.linkOnly) return showLinks('Open the recitation, listen, then come back and tap Next.');
+  // Offline: the recitation can't stream, so say so at once instead of waiting for it to stall. The choice is kept.
+  if (globalThis.navigator?.onLine === false) return showLinks(`You're offline, so the recitation can't play now. ${duaOn(ctx.S, p) ? 'Tap Next for the dua, or' : 'You can'} open it on Quran.com when you're back online.`);
   playAyah();
 }
 
@@ -277,9 +325,9 @@ function playAyah() {
 function dua() {
   clearTimeout(run.stall); if (run.audio) { run.audio.onended = run.audio.onerror = run.audio.onplaying = null; run.audio.pause(); }
   tones.stop(2);
-  if (ctx.S.prefs?.secularCalm) return finish(false); // secular by request: breathing only, no dua step
-  const { g } = run, d = g.dua;
-  setStep('dua', `${g.name} · step 3 of 3`, 'Make dua');
+  if (!duaOn(ctx.S, run.p)) return finish(false); // secular by request, or quiet chosen: no dua step
+  const { g, p } = run, d = g.dua;
+  setStep('dua', `${g.name} · step ${stepsOf(p)} of ${stepsOf(p)}`, 'Make dua');
   $('#calmDua').innerHTML = `<p class="dua-t">${esc(d.t)}</p><p>${esc(d.m)}</p><span class="muted small">${esc(d.src)}</span>${d.also ? `<p class="muted small" style="margin:8px 0 0">${esc(d.also)}</p>` : ''}`;
 }
 
@@ -319,7 +367,7 @@ function rateAfter(r, early, hr1) {
     ctx.persist(); closeSheet(); renderCalm();
     const d = r.before != null && after != null ? r.before - after : null;
     const hrTxt = r.hr0 && hr1 ? ` Heart rate ${r.hr0} → ${hr1}.` : '';
-    ctx.toast((d > 0 ? `Tension down ${d} point${d > 1 ? 's' : ''}. Alhamdulillah.` : d === null ? 'Saved.' : 'Saved. Some days it takes longer, and that\'s normal.') + hrTxt);
+    ctx.toast((d > 0 ? `Tension down ${d} point${d > 1 ? 's' : ''}.${faithOn(ctx.S, r.p) ? ' Alhamdulillah.' : ''}` : d === null ? 'Saved.' : 'Saved. Some days it takes longer, and that\'s normal.') + hrTxt);
     if (after >= 9) showSupport();
     else if (!ctx.S.calmRemind) setTimeout(offerReminder, 2200); // after the toast has gone; asked again next time if she has moved on
   };

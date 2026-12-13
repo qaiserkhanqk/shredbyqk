@@ -209,13 +209,22 @@ export function pvtScore(trials) {
   return { n: ok.length, median: med, mean: ok.length ? Math.round(mean(ok)) : null, fastest: ok.length ? Math.min(...ok) : null, lapses, falseStarts,
     score: med == null ? 0 : Math.max(0, Math.round(1000 - med) - 25 * (lapses + falseStarts)) };
 }
-/** Trend over days: the latest check of each day, your usual (median of up to 7 earlier checks, needs 2) and how today compares. */
+/** Earlier testing days needed before "your usual" is shown (each a different local date inside the window). */
+export const PVT_BASE_DAYS = 2;
+/**
+ * Trend over days: the latest check of each local day in the last `days` days (the chart), your usual (median of the
+ * latest checks of up to 7 EARLIER distinct days in that same window, needs PVT_BASE_DAYS) and how the latest day compares.
+ * 13 Dec 2026 review (mind.md M05): the comparison uses exactly the days the chart shows. Checks older than the window and
+ * extra retries on the same day never build the baseline; a retry today replaces today's check instead of becoming
+ * "your usual". A measurement only: nothing else reads it (no sleep penalty, no injury forecast, no workout change).
+ */
 export function pvtTrend(games = [], now = Date.now(), days = 14) {
   const all = games.filter(g => g.game === 'pvt' && g.median != null && g.at <= now).sort((a, b) => a.at - b.at);
   const byDay = new Map(); for (const g of all) if (g.at > now - days * DAY) byDay.set(dayKey(g.at), g);
-  const last = all[all.length - 1] || null, before = all.slice(0, -1).slice(-7).map(g => g.median);
-  const usual = before.length >= 2 ? Math.round(median(before)) : null, delta = last && usual != null ? last.median - usual : null;
-  return { days: [...byDay.values()].map(g => ({ at: g.at, median: g.median, lapses: g.lapses || 0 })), last, usual, delta,
+  const shown = [...byDay.values()], last = shown[shown.length - 1] || null;
+  const before = shown.slice(0, -1).slice(-7).map(g => g.median);
+  const usual = before.length >= PVT_BASE_DAYS ? Math.round(median(before)) : null, delta = last && usual != null ? last.median - usual : null;
+  return { days: shown.map(g => ({ at: g.at, median: g.median, lapses: g.lapses || 0 })), last, usual, delta, baseDays: before.length,
     verdict: delta == null ? 'baseline' : delta > PVT.changeMs ? 'slower' : delta < -PVT.changeMs ? 'faster' : 'usual' };
 }
 /** Suggest the check in the morning (5–11 am) if it hasn't been done today. */
@@ -459,7 +468,7 @@ const PILLARS = {
   sleep: { name: 'Sleep', w: 0.2, fix: 'Aim for 7–9 hours with a fixed wake-up time.' },
   calm: { name: 'Calm', w: 0.15, fix: 'Three 5-minute Sukoon sessions this week.' },
   drill: { name: 'Speed & games', w: 0.2, fix: 'Three Speed Flash sessions this week.' },
-  learn: { name: 'Learn & remember', w: 0.15, fix: 'Review your Quran verses or read a lesson on 3 days this week.' },
+  learn: { name: 'Learn & remember', w: 0.15, fix: 'Review your Quran verses or read a lesson on 3 days this week.', fixSecular: 'Read a lesson or play a memory game on 3 days this week.' },
 };
 export const PILLAR_NAMES = Object.fromEntries(Object.entries(PILLARS).map(([k, v]) => [k, v.name]));
 
@@ -486,7 +495,7 @@ export function brainScore(S, now = Date.now()) {
   const low = keys.slice().sort((a, b) => (p[a] - p[b]) || (PILLARS[b].w - PILLARS[a].w))[0];
   return {
     score, pillars: Object.fromEntries(Object.keys(p).map(k => [k, p[k] == null ? null : Math.round(p[k])])),
-    fix: score == null ? 'Do one Speed Flash session to get your Brain score.' : p[low] >= 100 ? 'Everything is on track this week. Keep it going.' : PILLARS[low].fix,
+    fix: score == null ? 'Do one Speed Flash session to get your Brain score.' : p[low] >= 100 ? 'Everything is on track this week. Keep it going.' : (S.prefs?.secularCalm && PILLARS[low].fixSecular) || PILLARS[low].fix,
     detail: { moveDays, sleepH: sleepH == null ? null : Math.round(sleepH * 10) / 10, calm, speed, games, learnDays },
   };
 }
@@ -508,5 +517,6 @@ export function brainNext(S, quranSets = [], now = Date.now()) {
   // The main button always starts something (brain 2.4 #1): the game not played last, so the two take turns.
   if (!doneToday(B.games)) { const last = (B.games || []).filter(g => g.game === 'clash' || g.game === 'grid').slice(-1)[0]?.game, id = last === 'clash' ? 'grid' : 'clash', g = GAMES.find(x => x.id === id);
     return { kind: 'game', game: id, title: g.name, sub: g.sub, cta: `Start ${g.name}` }; }
+  if (S.prefs?.secularCalm) return { kind: 'done', title: 'Brain work done for today', sub: 'Read a lesson, or rest. Sleep is when it all sticks.', cta: 'See the games' };
   return { kind: 'done', title: 'Brain work done for today', sub: 'Learn a new verse, or rest. Sleep is when it all sticks.', cta: 'Learn a verse' };
 }

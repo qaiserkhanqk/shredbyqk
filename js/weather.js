@@ -41,28 +41,48 @@ export function atHour(fc, dateKey, hhmm, now = Date.now()) {
 
 /**
  * The temperature today's brain should use for the session, with where it came from.
- * o = { fc, dateKey, time: 'HH:MM', venue: 'outdoor'|'hot'|'very-hot'|undefined (the person's own mark), now }
+ * o = { fc, dateKey, time: 'HH:MM', venue: 'outdoor'|'hot'|'very-hot'|undefined (the person's own mark), now, place? (the chosen city) }
  * Returns { tempC|null, source: 'forecast'|null, note } — the person's own mark is read separately (js/brain-signals.js).
  */
 export function sessionTemp(o = {}) {
   if (!o.venue) return { tempC: null, source: null, note: 'Indoor or not marked as outdoors: no weather advice.' };
   if (o.venue !== 'outdoor') return { tempC: null, source: null, note: 'You said it is hot: that is used, not the forecast.' };
+  // A forecast for another city is no forecast (13 Dec 2026 review, recovery.md R5). Only checked when the place is given.
+  if (o.place !== undefined && !samePlace(o.fc, o.place)) return { tempC: null, source: null, note: 'Forecast not used: it is for another place. Tap Hot or Very hot if it is.' };
   const a = atHour(o.fc, o.dateKey, o.time, o.now);
   if (a.tempC == null) return { tempC: null, source: null, note: `Forecast not used: ${a.why}. Tap Hot or Very hot if it is.` };
   return { tempC: a.tempC, source: 'forecast', note: `Forecast for ${o.time}: feels like ${a.tempC}°C.` };
 }
 
-/** Fetch and keep a fresh forecast when the person turned it on and picked a city. Never throws; keeps the old one on failure. */
+/** Is this forecast for that place (same rounded city), from this provider? No place given → unknown → false. */
+export function samePlace(fc, place) {
+  if (!fc || !Number.isFinite(place?.lat) || !Number.isFinite(place?.lng)) return false;
+  const c = coarse(place.lat, place.lng);
+  return fc.lat === c.lat && fc.lng === c.lng && (!fc.provider || fc.provider === PROVIDER);
+}
+
+/** Fetch and keep a fresh forecast when the person turned it on and picked a city. Never throws.
+ *  13 Dec 2026 review (recovery.md R5): the kept forecast belongs to one place. A different city makes it unusable at
+ *  once (it is dropped, so a failed fetch leaves "no forecast", never the old city's), and an answer that arrives after a
+ *  newer request, or for a city no longer chosen, is thrown away. */
 export async function refresh(S, fetchFn, now = Date.now(), place = S.prefs?.prayer) {
   const p = S.prefs || {}, city = place;
-  if (p.weather !== true) return { ok: false, why: 'off' };
-  if (!Number.isFinite(city?.lat) || !Number.isFinite(city?.lng)) return { ok: false, why: 'no city chosen' };
-  if (S.weather?.fetchedAt && now - S.weather.fetchedAt < 60 * 60e3) return { ok: true, why: 'fresh' };
+  if (p.weather !== true) { delete S.weather; return { ok: false, why: 'off' }; }
+  if (!Number.isFinite(city?.lat) || !Number.isFinite(city?.lng)) { delete S.weather; return { ok: false, why: 'no city chosen' }; }
+  const here = samePlace(S.weather, city);
+  // Another city: the old forecast must never be used for this one. (A record with no place on it is never "fresh";
+  // it can only age out through the 3-hour rule.)
+  if (S.weather && !here && Number.isFinite(S.weather.lat)) delete S.weather;
+  if (here && S.weather.fetchedAt && now - S.weather.fetchedAt >= 0 && now - S.weather.fetchedAt < 60 * 60e3) return { ok: true, why: 'fresh' };
+  const want = coarse(city.lat, city.lng), ticket = `${want.lat},${want.lng}@${now}`;
+  S.weatherAsk = ticket; // only the newest request may write
   try {
     const res = await fetchFn(urlFor(city), { cache: 'no-store' });
     if (!res?.ok) return { ok: false, why: `service unavailable (${res?.status || 'no answer'})` };
     const fc = parse(await res.json()); if (!fc) return { ok: false, why: 'unreadable answer' };
-    S.weather = { fetchedAt: now, ...coarse(city.lat, city.lng), hours: fc.hours, provider: PROVIDER };
+    if (S.weatherAsk !== ticket) return { ok: false, why: 'a newer request replaced this one' };
+    S.weather = { fetchedAt: now, ...want, hours: fc.hours, provider: PROVIDER };
     return { ok: true, why: null };
   } catch (e) { return { ok: false, why: 'no connection' }; }
+  finally { if (S.weatherAsk === ticket) delete S.weatherAsk; }
 }

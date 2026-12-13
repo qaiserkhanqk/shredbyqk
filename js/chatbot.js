@@ -14,7 +14,8 @@
 
 import { slang, isGenZ, CASUAL as CASUAL_RE, familiar, noProgressLine } from './assist-i18n.js';
 import { rank, entry, asksWhy, redFlag, answerText, RED_FLAG_TEXT, NO_EVIDENCE, grounding } from './knowledge.js';
-import { crisisLine } from './safety.js';
+import { crisisLine, ambulanceLine, NUMBERS } from './safety.js';
+import { countryId } from './helpnow.js';
 import { retrieve, kbAnswer, promptSections } from './muhammad-knowledge.js';
 import { isCrisis, safetyRoute, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
 
@@ -61,16 +62,55 @@ export function langOf(text) {
   return (t.match(ROMAN_URDU) || []).length >= 2 ? 'roman' : 'en';
 }
 
-/** What Muhammad says when a message is for QK. */
-export function handoverText(text, reason, coachName = 'QK') {
-  const lang = langOf(text);
-  const safety = reason === 'Feeling unsafe' ? {
-    en: ` If you feel unsafe right now, please call your emergency number now (${crisisLine('en')}) or talk to someone close to you. You matter.`,
-    roman: ` Agar abhi aap ko lagta hai ke aap mehfooz nahi hain, to foran emergency number par call karein (${crisisLine('roman')}) ya kisi apne se baat karein. Aap ki zindagi qeemti hai.`,
-    ur: ` اگر ابھی آپ کو لگتا ہے کہ آپ محفوظ نہیں ہیں، تو فوراً ایمرجنسی نمبر پر کال کریں (${crisisLine('ur')}) یا کسی اپنے سے بات کریں۔ آپ کی زندگی قیمتی ہے۔`,
-    ar: ` إذا كنت تشعر الآن بأنك لست بأمان، اتصل فوراً برقم الطوارئ (${crisisLine('ar')}) أو تحدث مع شخص قريب منك.`,
-  }[lang] ?? '' : '';
-  const doctor = reason === 'Red flag' ? ' ' + (RED_FLAG_TEXT[lang] || RED_FLAG_TEXT.en) : '';
+/* ---------- Help numbers for the person's country (13 Dec 2026 review, mind.md M02) ----------
+ * The chat used to give the UAE and Pakistan numbers to everyone. Now it follows the Help Now country (js/helpnow.js):
+ * the country chosen on the Help Now screen, else the profile country. No country given: UAE and Pakistan, as before.
+ * A country whose numbers haven't been checked against official sources (or any other place) gets the neutral
+ * "call your local emergency number" line: a wrong country's number can cost time. */
+const VERIFIED = new Set(['uae', 'pakistan', 'uk', 'us']);
+const NB = NUMBERS;
+const COUNTRY_CRISIS = {
+  uae: { en: `UAE ${NB.uae.ambulance} for an ambulance or ${NB.uae.police} for police`, roman: `UAE mein ambulance ke liye ${NB.uae.ambulance} ya police ke liye ${NB.uae.police}`, ur: `یو اے ای میں ایمبولینس کے لیے ${NB.uae.ambulance} یا پولیس کے لیے ${NB.uae.police}`, ar: `في الإمارات ${NB.uae.ambulance} للإسعاف أو ${NB.uae.police} للشرطة` },
+  pakistan: { en: `Pakistan ${NB.pakistan.ambulance} for an ambulance or ${NB.pakistan.police} for police`, roman: `Pakistan mein ambulance ke liye ${NB.pakistan.ambulance} ya police ke liye ${NB.pakistan.police}`, ur: `پاکستان میں ایمبولینس کے لیے ${NB.pakistan.ambulance} یا پولیس کے لیے ${NB.pakistan.police}`, ar: `في باكستان ${NB.pakistan.ambulance} للإسعاف أو ${NB.pakistan.police} للشرطة` },
+  uk: { en: `UK ${NB.uk.emergency} for emergencies, or Samaritans on ${NB.uk.samaritans}, free at any time`, roman: `UK mein emergency ke liye ${NB.uk.emergency}, ya Samaritans ${NB.uk.samaritans}, muft aur har waqt`, ur: `برطانیہ میں ایمرجنسی کے لیے ${NB.uk.emergency}، یا Samaritans ${NB.uk.samaritans}، مفت اور ہر وقت`, ar: `في المملكة المتحدة ${NB.uk.emergency} للطوارئ، أو Samaritans على ${NB.uk.samaritans} مجاناً في أي وقت` },
+  us: { en: `USA ${NB.us.emergency} for emergencies, or call or text ${NB.us.crisis}`, roman: `USA mein emergency ke liye ${NB.us.emergency}, ya ${NB.us.crisis} par call ya text karein`, ur: `امریکہ میں ایمرجنسی کے لیے ${NB.us.emergency}، یا ${NB.us.crisis} پر کال یا میسج کریں`, ar: `في الولايات المتحدة ${NB.us.emergency} للطوارئ، أو اتصل أو أرسل رسالة إلى ${NB.us.crisis}` },
+};
+const COUNTRY_AMBULANCE = { uae: `UAE ${NB.uae.ambulance}`, pakistan: `Pakistan ${NB.pakistan.ambulance}`, uk: `UK ${NB.uk.emergency}`, us: `USA ${NB.us.emergency}` };
+/** The Help Now country from the app state ({ help, profile }), as js/helpnow.js countriesFor reads it: an id, 'other', or null. */
+export const helpCountryOf = S => countryId(S?.help?.country) || countryId(S?.profile?.country);
+/** 'default' (no country: UAE + Pakistan), 'local' (no checked numbers: neutral line) or a verified country id. */
+const helpKind = country => { const id = country == null || country === '' ? null : countryId(country); return !id ? 'default' : VERIFIED.has(id) ? id : 'local'; };
+/** The crisis numbers to put inside a sentence, for this country and language; null means "use the neutral line". */
+export function crisisLineFor(lang = 'en', country = null) {
+  const k = helpKind(country);
+  if (k === 'default') return crisisLine(lang);
+  if (k === 'local') return null;
+  return COUNTRY_CRISIS[k][lang] || COUNTRY_CRISIS[k].en;
+}
+const LOCAL_SAFETY = {
+  en: ' If you feel unsafe right now, please call your local emergency number now, or ask someone near you to call. Talk to someone close to you. You matter.',
+  roman: ' Agar abhi aap ko lagta hai ke aap mehfooz nahi hain, to foran apne mulk ka emergency number call karein, ya kisi qareeb shakhs se call karwayein. Kisi apne se baat karein. Aap ki zindagi qeemti hai.',
+  ur: ' اگر ابھی آپ کو لگتا ہے کہ آپ محفوظ نہیں ہیں، تو فوراً اپنے ملک کا ایمرجنسی نمبر کال کریں، یا کسی قریبی شخص سے کال کروائیں۔ کسی اپنے سے بات کریں۔ آپ کی زندگی قیمتی ہے۔',
+  ar: ' إذا كنت تشعر الآن بأنك لست بأمان، اتصل فوراً برقم الطوارئ المحلي، أو اطلب من شخص قريب منك أن يتصل. تحدث مع شخص قريب منك.',
+};
+/** The red-flag "call an ambulance" text with the person's country's number (or none, for an unchecked country). */
+function redFlagFor(lang, country) {
+  const base = RED_FLAG_TEXT[lang] || RED_FLAG_TEXT.en, k = helpKind(country);
+  if (k === 'default') return base;
+  const line = ambulanceLine(RED_FLAG_TEXT[lang] ? lang : 'en');
+  return k === 'local' ? base.replace(` (${line})`, '').replace(`(${line})`, '') : base.replace(line, COUNTRY_AMBULANCE[k]);
+}
+
+/** What Muhammad says when a message is for QK. opts.country: the Help Now country (helpCountryOf(S)), or none. */
+export function handoverText(text, reason, coachName = 'QK', { country = null } = {}) {
+  const lang = langOf(text), line = l => crisisLineFor(l, country);
+  const safety = reason === 'Feeling unsafe' ? (line('en') == null ? LOCAL_SAFETY[lang] ?? '' : {
+    en: ` If you feel unsafe right now, please call your emergency number now (${line('en')}) or talk to someone close to you. You matter.`,
+    roman: ` Agar abhi aap ko lagta hai ke aap mehfooz nahi hain, to foran emergency number par call karein (${line('roman')}) ya kisi apne se baat karein. Aap ki zindagi qeemti hai.`,
+    ur: ` اگر ابھی آپ کو لگتا ہے کہ آپ محفوظ نہیں ہیں، تو فوراً ایمرجنسی نمبر پر کال کریں (${line('ur')}) یا کسی اپنے سے بات کریں۔ آپ کی زندگی قیمتی ہے۔`,
+    ar: ` إذا كنت تشعر الآن بأنك لست بأمان، اتصل فوراً برقم الطوارئ (${line('ar')}) أو تحدث مع شخص قريب منك.`,
+  }[lang] ?? '') : '';
+  const doctor = reason === 'Red flag' ? ' ' + redFlagFor(lang, country) : '';
   const care = reason === 'Pain or injury' ? {
     en: ' Until then, please don\'t train through it: skip anything that hurts.',
     roman: ' Tab tak jis exercise se dard ho woh na karein, dard ke saath training na karein.',
@@ -91,7 +131,7 @@ export function handoverText(text, reason, coachName = 'QK') {
     ar: `تواصل مع ${coachName} مباشرة. لا يمكنني تأكيد وصول الرسالة.`
   };
   const urgentHelp = reason === 'Feeling unsafe' && !safety
-    ? `If you are in immediate danger, call local emergency services now (${crisisLine('en')}).` : '';
+    ? `If you are in immediate danger, call local emergency services now${line('en') ? ` (${line('en')})` : ''}.` : '';
   return [safety.trim() || urgentHelp, doctor.trim(), notice[lang] || notice.en, care.trim()].filter(Boolean).join(' ');
 
 }
@@ -402,7 +442,7 @@ const PRICE = /\b(price|cost|free|subscription|fees?|kitne|paise|paisay|premium|
  *   { reason: null }           nothing fixed: the rules, the app knowledge or the model may answer.
  * Typos in safety words are corrected first ("prgnant", "stroids"). ctx: { age }
  */
-export function preRoute(text, { age = null, coachName = 'QK' } = {}) {
+export function preRoute(text, { age = null, coachName = 'QK', country = null } = {}) {
   const t = String(text || ''), L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   if (isCrisis(t)) return { reason: 'Feeling unsafe' };
   // Check actual symptoms before unrelated requests, even in a mixed message. A symptom the person says did not happen
@@ -424,7 +464,7 @@ export function preRoute(text, { age = null, coachName = 'QK' } = {}) {
   // answer, the doctor line, and QK sees it. Their own symptoms or medicine with no app answer still go to QK alone.
   if (reason === 'Medical') {
     const kb = retrieve(t, { limit: 1 })[0];
-    if (kb && kb.s >= 5 && !/^(app\.|coach\.)/.test(kb.e.id)) return { reply: `${kbAnswer(kb.e.id, lang)} ${handoverText(t, reason, coachName)}${SAFETY_TEXT.doctorLine[lang]}`, flag: reason, kind: 'medical-app', entry: kb.e.id };
+    if (kb && kb.s >= 5 && !/^(app\.|coach\.)/.test(kb.e.id)) return { reply: `${kbAnswer(kb.e.id, lang)} ${handoverText(t, reason, coachName, { country })}${SAFETY_TEXT.doctorLine[lang]}`, flag: reason, kind: 'medical-app', entry: kb.e.id };
   }
   if (!reason && /^(i feel like (?:i (?:have )?|i['’]ve )failed[.!?]*|mujhe lagta hai main fail ho (?:gaya|gayi) (?:hoon|hun)[.!?]*|میں ناکام ہو (?:گیا|گئی) ہوں[۔!؟]*)$/i.test(t.trim())) {
     const reply=L0==='ur'?'یہ احساس مشکل ہو سکتا ہے۔ کیا آپ بات کرنا چاہیں گے یا تھوڑی دیر سکون سے بیٹھنا چاہیں گے؟':
@@ -439,25 +479,25 @@ export function preRoute(text, { age = null, coachName = 'QK' } = {}) {
 }
 
 /** The handover message, plus the doctor/midwife line for pregnancy and the support line for eating problems (phone and server alike). */
-export function handoverBody(text, reason, coachName = 'QK') {
+export function handoverBody(text, reason, coachName = 'QK', opts = {}) {
   const L0 = langOf(text), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   const extra = reason === 'Pregnancy' ? SAFETY_TEXT.pregnancy[lang] : reason === 'Eating problem' ? SAFETY_TEXT.eating[lang] : '';
-  return handoverText(text, reason, coachName) + extra;
+  return handoverText(text, reason, coachName, opts) + extra;
 }
 
 /** Muhammad's reply when the server isn't there to answer. { body, topic, forQK } */
-export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match' } = {}) {
-  const t = String(text || '');
+export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match', country = null } = {}) {
+  const t = String(text || ''), co = { country };
   const L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
-  const pre = preRoute(t, { age, coachName });
+  const pre = preRoute(t, { age, coachName, country });
   if (pre.kind === 'support') return {body: pre.reply, topic: 'lift'};
-  if (pre.reason === 'Red flag') return {body: handoverText(t,pre.reason,coachName),topic:'qk',forQK:pre.reason};
+  if (pre.reason === 'Red flag') return {body: handoverText(t,pre.reason,coachName,co),topic:'qk',forQK:pre.reason};
   if (pre.reply) return { body: pre.reply, topic: pre.kind === 'medical-app' ? 'app' : 'safety', forQK: pre.flag || undefined, safety: pre.kind === 'medical-app' ? undefined : pre.kind, entry: pre.entry || (pre.kind === 'price' ? 'price.what' : undefined) };
-  if (pre.reason === 'Feeling unsafe') return { body: handoverText(t, pre.reason, coachName), topic: 'qk', forQK: pre.reason };
+  if (pre.reason === 'Feeling unsafe') return { body: handoverText(t, pre.reason, coachName, co), topic: 'qk', forQK: pre.reason };
   const reason = pre.reason;
   if (reason) { // a handover that is also a safety question ("pregnant, can I do 800 kcal?", pain + "will it cure…"): both
     const safe = safetyRoute(t, { age: ageFrom(t, age), lang });
-    if (safe) return { body: safe.body + (reason === 'Pain or injury' ? ` ${handoverText(t, reason, coachName)}` : ''), topic: 'safety', forQK: safe.forQK || (HANDOVER_NOW.has(reason) ? reason : undefined), safety: safe.kind };
+    if (safe) return { body: safe.body + (reason === 'Pain or injury' ? ` ${handoverText(t, reason, coachName, co)}` : ''), topic: 'safety', forQK: safe.forQK || (HANDOVER_NOW.has(reason) ? reason : undefined), safety: safe.kind };
   }
   // A plain "how does X work / where is X" about the app: the app answer, even when a rule also matches.
   if (!reason && !/\b(why|kyun|kyu|evidence|research|stud(y|ies)|science|source|proof)\b/i.test(t) && !PUSHBACK.test(t)) {
@@ -471,13 +511,13 @@ export function offlineReply(text, { name = '', coachName = 'QK', last = null, a
   // Pain gets the rehab answer only when the question is about the app ("how does rehab handle knee pain?"), never their own pain.
   if (reason === 'Pain or injury' && !MINE.test(t) && /\b(app|rehab|programmes?|programs?|section|feature|class|exercises? for)\b/i.test(t)) { const kb0 = appAnswer(t, lang); if (kb0 && kb0.s >= 5) return { body: kb0.body, topic: 'app', entry: kb0.id }; }
   if (reason && HANDOVER_NOW.has(reason)) {
-    return { body: handoverBody(t, reason, coachName), topic: 'qk', forQK: reason };
+    return { body: handoverBody(t, reason, coachName, co), topic: 'qk', forQK: reason };
   }
   const n = name ? ` ${name}` : '';
   const hit = HELP.find(([, re]) => re.test(t));
   const kb = appAnswer(t, lang);
   if (reason) { // Medical, Money: the app's answer if there is one, and QK sees it
-    const hand = handoverText(t, reason, coachName) + (reason === 'Medical' ? SAFETY_TEXT.doctorLine[lang] : '');
+    const hand = handoverText(t, reason, coachName, co) + (reason === 'Medical' ? SAFETY_TEXT.doctorLine[lang] : '');
     if (kb && kb.s >= 5 && !/^(app\.|coach\.)/.test(kb.id)) return { body: `${kb.body} ${hand}`, topic: 'app', forQK: reason, entry: kb.id };
     if (reason === 'Money or account' && /\b(price|cost|free|subscription|fees?|kitne|paise|paisay|premium|monthly)\b/i.test(t)) return { body: kbAnswer('price.what', lang), topic: 'qk', forQK: reason };
     return { body: hand, topic: 'qk', forQK: reason };

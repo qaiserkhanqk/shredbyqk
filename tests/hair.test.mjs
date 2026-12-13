@@ -73,7 +73,11 @@ check('foods: vegetarian gets no meat or fish', H.foods({ diet: 'veg' }).every(f
 check('foods: only dishes that exist in the food list', H.foods({}, id => id === 'rajma').map(f => f.dish).join() === 'rajma');
 const nut = readFileSync(new URL('../js/nutrition.js', import.meta.url), 'utf8');
 check('every suggested dish id exists in js/nutrition.js', H.FOODS.every(f => nut.includes(`D('${f.dish}'`)), H.FOODS.filter(f => !nut.includes(`D('${f.dish}'`)).map(f => f.dish).join());
-check('lowFood: needs 4 logged days, then most under 70% of target', H.lowFood([...Array(5)].map(() => ({ items: [1], kcal: 900, protein: 30 })), { kcal: 1800, protein: 90 }) && !H.lowFood([{ items: [1], kcal: 900, protein: 30 }], { kcal: 1800, protein: 90 }) && !H.lowFood([...Array(5)].map(() => ({ items: [1], kcal: 1700, protein: 85 })), { kcal: 1800, protein: 90 }));
+// 13 Dec 2026 review (skin-genetics.md P1 hair): a day counts only when logged from two meals or more (a single entry is a
+// partial day, unknown), so the fixture days now carry two meals.
+const two = [{ meal: 'Breakfast' }, { meal: 'Dinner' }];
+check('lowFood: needs 4 logged days, then most under 70% of target', H.lowFood([...Array(5)].map(() => ({ items: two, kcal: 900, protein: 30 })), { kcal: 1800, protein: 90 }) && !H.lowFood([{ items: two, kcal: 900, protein: 30 }], { kcal: 1800, protein: 90 }) && !H.lowFood([...Array(5)].map(() => ({ items: two, kcal: 1700, protein: 85 })), { kcal: 1800, protein: 90 }));
+check('lowFood: single-entry days are partial, never "too little"', !H.lowFood([...Array(5)].map(() => ({ items: [1], kcal: 900, protein: 30 })), { kcal: 1800, protein: 90 }));
 
 // Comb count
 let c = H.logCount([], 12, NOW);
