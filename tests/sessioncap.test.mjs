@@ -40,7 +40,8 @@ ok('timed run unchanged', itemSecs(['runEasy', 1, '40 min', 0]) === 40 * 60 + 15
 }
 // A run done as its own session is fitted on its own, not dropped.
 {
-  const r = C.fitDay(day('engineIron', 'Lift + long run'), 30, LIB);
+  // Engine & Iron's old lift + long run day (split on 13 Dec 2026); the rule still applies to any day that says so.
+  const r = C.fitDay([['deadlift', 3, '3', 210], ['dbBench', 3, '8-10', 90], ['farmerCarry', 3, '40m', 60], ['runLong', 1, '60 min', 0, 'Later in the day or the next morning']], 30, LIB);
   const s = C.sessionsOf(r.items);
   ok('own session: two sessions', s.length === 2, r.items);
   ok('own session: each fits', s.every(x => dayMinutes(x, 0, LIB) <= 30), s.map(x => dayMinutes(x, 0, LIB)));

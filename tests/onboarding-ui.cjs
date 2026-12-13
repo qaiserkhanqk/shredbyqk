@@ -72,8 +72,9 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       // complete brief 13 Dec 2026 §2/§7: agreeing in Cycle is what switches tracking on, so the tab appears only now.
       check('…agreeing switched tracking on', (await flags(p)).cycleTracking === true);
       const tops = await p.$$eval('.tabs nav button:not([hidden])', bs => bs.map(x => Math.round(x.getBoundingClientRect().top)));
-      check('…and the bottom bar stays on one row with six tabs, Cycle included', tops.length === 6 && new Set(tops).size === 1, JSON.stringify(tops));
-      check('…and the cycle screen needs no back link (it is a tab)', !(await visible(p, '#cycle .back')));
+      /* QK 13 Dec 2026: five tabs for everyone; Cycle opens from the Home card */
+      check('…and the bottom bar stays at five tabs on one row', tops.length === 5 && new Set(tops).size === 1, JSON.stringify(tops));
+      check('…and the cycle screen has a back link to Home', await visible(p, '#cycle .back'));
       check('after consent, Zara asks when her last period started', await visible(p, '#cyZaraFirst') && /last period/i.test(await p.textContent('#cyZaraFirst')));
       await p.fill('#cyZaraLast', day(-5)); await p.fill('#cyZaraBefore', day(-33)); await p.click('[data-act=zaraFirstSave]'); await p.waitForTimeout(800);
       const est = (await p.textContent('#cyEstimate')).replace(/\s+/g, ' ');

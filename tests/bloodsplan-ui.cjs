@@ -181,7 +181,7 @@ function reportPdf() {
       // "Explore Cycle" should open Cycle with its consent. If it doesn't (reported separately by onboarding-ui), turn
       // tracking on the way the app offers, in Me > Profile, so the Cycle checks below still run.
       if (!(await h.vis('#cyAgree'))) { await p.click('#meBtn'); await p.waitForTimeout(300); if (!(await p.$eval('#profileCard', d => d.open))) await p.click('#profileCard summary'); if (!(await p.isChecked('#profileCycle'))) await p.click('#profileCycle'); await p.waitForTimeout(400); }
-      if (!(await h.vis('#cyAgree'))) { await p.click('.tabs [data-tab=cycle]').catch(() => {}); await p.waitForTimeout(500); }
+      if (!(await h.vis('#cyAgree'))) { /* QK 13 Dec 2026: five tabs for everyone; Cycle opens from the Home card */ await p.click('.tabs [data-tab=today]').catch(() => {}); await p.click('#homeCycle .hc-open').catch(() => {}); await p.waitForTimeout(500); }
       await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(1200);
       await p.evaluate(() => { const d = document.querySelector('#cyYourCycle'); if (d) d.open = true; });
       await h.tap('#cySetup [data-cysetup=contraception][data-val=pill]'); await p.waitForTimeout(600);

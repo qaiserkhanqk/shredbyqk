@@ -366,10 +366,12 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   p.on('dialog', d => d.accept());
   const dayStr = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const cy = async (sel, ms = 350) => { await tap(sel); await p.waitForTimeout(ms); };
-  check('cycle: no Cycle tab by default (flag off)', !(await p.isVisible('.tabs [data-tab=cycle]')));
+  /* QK 13 Dec 2026: five tabs for everyone; Cycle opens from the Home card */
+  check('cycle: no Cycle tab, and no Home cycle card by default (flag off)', !(await p.isVisible('.tabs [data-tab=cycle]')) && await p.evaluate(() => document.getElementById('homeCycle').hidden));
   await go('progress'); await tap('#diagCard summary'); await tap('#flagCycle'); await tap('#diagCard summary');
-  check('cycle: Cycle tab shown once the prototype flag is on', await p.isVisible('.tabs [data-tab=cycle]'));
-  await p.click('.tabs [data-tab=cycle]'); await p.waitForSelector('#cyConsent');
+  await go('today');
+  check('cycle: flag on: still five tabs, and the Cycle card sits on the front of Home', !(await p.isVisible('.tabs [data-tab=cycle]')) && await p.isVisible('#homeCycle .hc-open'));
+  await p.click('#homeCycle .hc-open'); await p.waitForSelector('#cyConsent');
   check('cycle: consent screen first, says no sharing and not contraception', /not contraception/.test(await p.textContent('#cyConsent')) && /Nothing is shared/.test(await p.textContent('#cyConsent')));
   await cy('[data-act=consent]');
   check('cycle: consent needs the box ticked', await p.isVisible('#cyConsent'));
@@ -830,7 +832,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // Setup is one short line; QK says the coaching commands out loud when the set starts.
   await p.goto('https://shred.local/'); await go('train'); await p.fill('#exSearch', 'deadlift');
-  await tap('[data-train=deadlift]');
+  await tap('.ex-card[data-train=deadlift]'); // the library result: since the brief's recommender, today's programme list (hidden) can hold deadlift too
   check('setup: one short instruction, no wall of text', (await p.$$('#setupSteps li')).length === 1);
   check('progression: first weighted set asks for a starting weight', /First time/.test(await p.textContent('#rxLine')), await p.textContent('#rxLine'));
   await p.click('#startCam');

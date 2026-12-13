@@ -34,7 +34,7 @@ const OWN = ['shred_owner_preview', 'shred_owner_preview_on'];
     // QK: a man, with a plan of his own.
     await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); Object.assign(S.profile, { name: 'Real QK', sex: 'male', gender: 'man', age: 38 }); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); localStorage.setItem('shred_flags_v2', JSON.stringify({ cycleTracking: false })); });
     await p.reload(); await settle();
-    check('male profile: the Cycle tab and Home cycle card are hidden', await p.isHidden('#cycleTabBtn') && await p.isHidden('#homeCycle'));
+    check('male profile: the Cycle tab and Home cycle card are hidden', await p.isHidden('#homeCycle'));
     await openDiag();
     check('the Owner preview switch is hidden by default', await p.isHidden('#ownerPreviewCard'));
     for (let i = 0; i < 6; i++) await p.click('#diagTable [data-appver]');
@@ -48,8 +48,9 @@ const OWN = ['shred_owner_preview', 'shred_owner_preview_on'];
     check('switching it on shows "View as"', await p.isVisible('#opPick'));
     await Promise.all([p.waitForEvent('load'), p.selectOption('#opPick', 'regular')]); await settle();
     check('a banner says who is being viewed and that the data is not changed', await p.isVisible('#opBanner') && /Owner preview: viewing as Woman, regular cycle\. Your data isn't changed\./.test(await p.textContent('#opBanner')), await p.textContent('#opBanner').catch(() => ''));
-    check('the Cycle tab and the Home cycle card show (the card may sit under "More for today")', await p.isVisible('#cycleTabBtn') && await p.evaluate(() => !document.getElementById('homeCycle').hidden));
-    await p.click('#cycleTabBtn'); await p.waitForTimeout(1500);
+    /* QK 13 Dec 2026: five tabs for everyone; Cycle opens from the Home card */
+    check('the Home cycle card shows on the front of Home, never folded', await p.isVisible('#homeCycle .hc-open'));
+    await p.click('#homeCycle .hc-open'); await p.waitForTimeout(1500);
     const cyc = await p.textContent('#cycle');
     check('the Cycle screen shows her demo cycle (not "switched off")', !/switched off/i.test(cyc) && /period/i.test(cyc) && cyc.length > 400, cyc.slice(0, 300));
     // Anything the app writes during the preview goes to the in-memory copy only.
@@ -58,7 +59,7 @@ const OWN = ['shred_owner_preview', 'shred_owner_preview_on'];
     check('during the preview the real stored data is byte-identical, even after the app wrote to it', dDiff.length === 0 && !('preview_only_key' in during), dDiff.join(' '));
     check('the switch stays on in Settings during the preview', await (async () => { await openDiag(); return p.isChecked('#opSwitch'); })());
     await Promise.all([p.waitForEvent('load'), p.click('#opBanner')]); await settle();
-    check('tapping the banner exits: banner gone, cycle hidden again', await p.isHidden('#opBanner') && await p.isHidden('#cycleTabBtn'));
+    check('tapping the banner exits: banner gone, cycle hidden again', await p.isHidden('#opBanner') && await p.isHidden('#homeCycle'));
     const after = await snapshot();
     const diff = diffOf(restartStamp(before), restartStamp(after));
     check('after turning it off every stored value (plan, targets, daily brain, flags) is as before, apart from the restart time stamp', diff.length === 0, diff.map(k => `${k}: ${String(before[k]).slice(0, 80)} → ${String(after[k]).slice(0, 80)}`).join(' | '));

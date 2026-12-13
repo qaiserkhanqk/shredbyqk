@@ -42,6 +42,14 @@
     </div>
     <!-- Daily name of Allah (js/dailyname.js, renderFaithCard in js/app.js): first card on Home, never folded (QK, 2026-12-11). -->
     <div class="card faith-card" id="faithCard" hidden></div>
+    <!-- Cycle on the front of Home for women who switched tracking on (QK, 13 Dec 2026: five tabs for everyone, Cycle
+         here instead of a sixth tab). The line comes from the encrypted record via js/cycle/ui.js homeSummary(); nothing
+         about her cycle is stored in the main app data. "Hide details" keeps only "Your cycle" on screen. -->
+    <div class="card stack home-cycle" id="homeCycle" hidden>
+      <button type="button" class="hc-open" data-go="cycle"><span class="eyebrow">Your cycle</span><b id="hcLine">Open Cycle</b><span class="muted small" id="hcSub" hidden></span></button>
+      <button type="button" class="cta" id="hcAct" hidden></button>
+      <button type="button" class="linkbtn small" id="hcHide">Hide details on Home</button>
+    </div>
     <details class="fold" id="qkHelp"><summary>Get help now</summary>
       <p>If you are in immediate danger, call local emergency services. Do not wait for a coach reply.</p>
       <p id="qkHelpLine"></p><p id="qkHelpUr" dir="rtl" lang="ur"></p></details>
@@ -93,7 +101,6 @@
     <!-- Evening mood check-in when today is not logged, or Muhammad's card after three very low days (js/moodui.js). -->
     <div class="stack" id="moodHome" hidden></div>
     <div class="stack" id="brainHome" hidden></div>
-    <button type="button" class="card b-card home-cycle" data-go="cycle" id="homeCycle" hidden><span><span class="eyebrow">Your cycle</span><b>Log today</b><span class="muted small">Log your period and see an estimated range for the next one.</span></span></button>
     <div class="card stack" id="bloodDue" hidden></div>
     <button type="button" class="card chat-card" id="chatCard" hidden></button>
     <button type="button" class="card recover-card" id="recoverCard" hidden><span class="eyebrow" id="recoverEyebrow">Recovery</span><b id="recoverTitle"></b><span class="muted small" id="recoverSub"></span></button>
@@ -1117,7 +1124,7 @@
     <button type="button" class="on tab-home" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Home</button>
     <button type="button" data-tab="longevity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3c0 6 10 6 10 12s-10 6-10 6"/><path d="M17 3c0 6-10 6-10 12s10 6 10 6"/><path d="M8.5 7h7M8.5 17h7"/></svg>Longevity</button>
     <button type="button" data-tab="brain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h1V4z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h-1V4z"/></svg>Mind</button>
-    <button type="button" data-tab="cycle" id="cycleTabBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16"/></svg>Cycle</button>
+    <!-- No Cycle tab: five tabs for everyone (QK, 13 Dec 2026). Cycle opens from the Home card. -->
   </nav>
 </div>
 

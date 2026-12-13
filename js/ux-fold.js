@@ -22,13 +22,14 @@ const HOME_PRIORITY = [
   'guideSlot',    // first-day tour
   'homeWeigh',    // weigh-in day
   'homeFood', 'weekMoment', 'ramadanHome', 'healthNudge', 'habitsCard', 'assignCard', 'worryDue',
-  'homeCycle', 'bloodDue', 'recoverCard', 'memCard', 'backupNudge', 'wlHome', 'lifeCards',
+  'bloodDue', 'recoverCard', 'memCard', 'backupNudge', 'wlHome', 'lifeCards',
 ];
 // Safety first: Muhammad's low-mood card is never folded and does not count towards the 2.
 // The daily name of Allah (#faithCard) is not in this list at all: it sits first on Home and is never folded (QK, 2026-12-11).
 // The first-day tour is never folded either: in the evening the mood check-in used to take its place and push it into
 // "More", so a new user never saw it (UX sweep #26; found 2026-12-12).
-const ALWAYS = el => (el.id === 'moodHome' && !!el.querySelector('#moodCareHome')) || el.id === 'guideSlot';
+// Cycle sits on the front of Home for women who track (QK, 13 Dec 2026: five tabs, Cycle on Home), so it never folds.
+const ALWAYS = el => (el.id === 'moodHome' && !!el.querySelector('#moodCareHome')) || el.id === 'guideSlot' || el.id === 'homeCycle';
 const HOME_KEEP = 2;
 // Brain card: the first card stays; any further daily-brain cards (habit, report…) go into the fold.
 

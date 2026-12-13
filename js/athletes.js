@@ -130,7 +130,7 @@ export const SPORTS = [
         { power: ['yLateralBound', 'jumpSquat'], strength: ['bulgarian', 'reverseLunge', 'singleLegRdl'], trunk: ['pallof'], protect: ['pronYTW'], condition: 'turn505' }),
       // Brief section 3 (13 Dec 2026): left, right, or "I play both / unsure" with a balanced option, never an invented side.
       role('both', 'Both sides / not sure', 'Balanced: the overhead and acceleration work of the left side with the change of direction and repeated efforts of the right.',
-        { power: ['mbShotPut', 'yLateralBound'], strength: ['squat', 'bulgarian', 'singleLegRdl'], trunk: ['cableChop'], protect: ['pronYTW'], condition: 'turn505' }),
+        { power: ['mbShotPut', 'yLateralBound'], strength: ['squat', 'bulgarian', 'singleLegRdl'], trunk: ['cableChop'], protect: ['pronYTW', 'platePinch'], condition: 'turn505' }),
     ],
     gaps: 'Padel injury research is mostly surveys; programmes borrow from tennis and handball.',
     season: { off: 'Strength, the aerobic base and the shoulder programme (3 times a week).', pre: 'Power and rally-length intervals (10–15 s on).', in: 'Short heavy sessions; shoulder and ankle work in the warm-up.', peak: 'Tournament week: short primers, no new exercises, shoulder work in the warm-up.', rtp: 'Back from injury, once cleared: straight running, then court movement, then strokes and smashes, then match play.' },

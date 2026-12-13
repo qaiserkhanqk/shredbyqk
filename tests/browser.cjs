@@ -51,6 +51,7 @@ async function finishSignUp(p, { tap = 'click', route = 'wellbeing' } = {}) {
 }
 async function openCycle(p, { tap = 'click' } = {}) {
   await finishSignUp(p, { tap });
-  await p[tap]('.tabs [data-tab=cycle]'); // its own tab for women who track periods (QK, 2026-12-06)
+  // QK 13 Dec 2026: five tabs for everyone; Cycle opens from its card on the front of Home.
+  await p[tap]('.tabs [data-tab=today]'); await p.waitForTimeout(150); await p[tap]('#homeCycle .hc-open');
 }
 module.exports = { launch, chosen, NAMES, finishSignUp, openCycle };

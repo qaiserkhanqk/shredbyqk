@@ -138,6 +138,33 @@ export async function energyAnswer(action, value) {
   } catch { return false; }
 }
 export { lighterToday }; // moved to energy.js; kept here for older callers
+
+/* ---------- Home's Cycle card (QK, 13 Dec 2026) ----------
+   The same "Today" line as the Cycle screen (js/cycle/todayblock.js) and its one button. Only that text and her own tap
+   cross into the app; the record stays encrypted here. */
+export async function homeSummary() {
+  if (!flags().cycleTracking) return null;
+  await ensureRepo(); if (!repo) return null;
+  try {
+    const s = repo.read(); if (!M.hasConsent(s)) return { line: 'Finish setting up Cycle', button: null };
+    const { today } = now(), est = estimateNext(s, today);
+    const open = [...s.periods].reverse().find(p => p.start && p.start <= today && !p.end);
+    const b = todayBlock({ est, today, human, openPeriod: open ? { start: open.start, day: diffDays(open.start, today) + 1 } : null, startedToday: !!open && open.start === today,
+      asking: !!periodCheckIn(s, today) || M.pendingPrompts(s, today).length > 0, pregnancy: !!s.situation?.pregnant });
+    return b ? { line: b.line, sub: b.sub || '', button: b.button } : { line: 'Open Cycle', button: null };
+  } catch { return null; }
+}
+/** Home's button: only today's start or end, on her tap. Returns true when saved. */
+export async function homeAct(a) {
+  await ensureRepo(); if (!repo) return false;
+  const t = now().today;
+  try {
+    if (a === 'logStartToday') await repo.update(s => M.logPeriodStart(s, t, { today: t }));
+    else if (a === 'logEndToday') await repo.update(s => { const p = [...s.periods].reverse().find(x => x.start <= t && !x.end); if (!p) throw new M.CycleError('NOT_FOUND'); M.logPeriodEnd(s, p.id, t, { today: t }); });
+    else return false;
+    toast(a === 'logStartToday' ? 'Period start saved' : 'Period end saved'); return true;
+  } catch (e) { toast(MSG[e.code] || 'That didn\'t work. Nothing was changed.'); return false; }
+}
 /** For the skin check's patterns: cycle labels for these dates ('period' | 'premenstrual' | 'other'), or null when
  *  cycle tracking is off, she has not consented, or the store can't be opened. Labels only; nothing is stored. */
 export async function cycleTagsFor(keys) {

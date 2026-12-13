@@ -968,6 +968,7 @@ function renderToday() {
   try { dayBrainUI.update(); } catch (e) { console.warn('day brain', e); }
   try { renderHomeFood(); } catch (e) { console.warn('home food', e); }
   try { renderTodayCard(); } catch (e) { console.warn('today card', e); } // after the food line and weigh-in are drawn
+  drawHomeCycle().catch(() => {});
   try { renderWalkCard(); } catch (e) { console.warn('walk card', e); }
   try { const w = mindMod.worryState(S.worry), el = $('#worryDue'); if (el) { el.hidden = w.phase !== 'due'; if (w.phase === 'due') el.innerHTML = `<span><span class="eyebrow">Worry time</span><b style="display:block">${w.open} parked ${w.open === 1 ? 'worry' : 'worries'} to look at now</b><span class="muted small">15 minutes, then it's done for today.</span></span>`; } } catch {}
   try { renderMoodHome(); } catch (e) { console.warn('mood home', e); }
@@ -5485,6 +5486,21 @@ if (S.prefs?.weather) WX.refresh(S, (u, o) => fetch(u, o), Date.now(), prayerOpt
 // Home's Today card: one sentence, one button (js/todaycard.js). The Start button keeps its own handler from
 // renderNext; every other action gets #tcBtn, so exactly one filled button shows.
 let lastStep = null;
+// Home's Cycle card: where she is and one button, or just "Your cycle" when she hides the details (QK, 2026-12-13).
+const HC_HIDE = 'qk_cycle_home_discreet';
+async function drawHomeCycle() {
+  const card = $('#homeCycle'); if (!card || card.hidden) return;
+  let hide = false; try { hide = localStorage.getItem(HC_HIDE) === '1'; } catch { /* storage blocked: show details */ }
+  $('#hcHide').textContent = hide ? 'Show details on Home' : 'Hide details on Home';
+  const set = (line, sub, btn) => { $('#hcLine').textContent = line; $('#hcSub').textContent = sub || ''; $('#hcSub').hidden = !sub;
+    $('#hcAct').hidden = !btn; if (btn) { $('#hcAct').textContent = btn.label; $('#hcAct').dataset.act = btn.act; } };
+  if (hide) return set('Open Cycle', '', null);
+  const x = await cycleMod().then(m => m.homeSummary()).catch(() => null);
+  if (!x) return set('Open Cycle', '', null);
+  set(x.line || 'Open Cycle', x.sub, x.button);
+}
+$('#hcHide')?.addEventListener('click', () => { try { localStorage.getItem(HC_HIDE) === '1' ? localStorage.removeItem(HC_HIDE) : localStorage.setItem(HC_HIDE, '1'); } catch { /* blocked */ } drawHomeCycle(); });
+$('#hcAct')?.addEventListener('click', async () => { const a = $('#hcAct').dataset.act; if (await cycleMod().then(m => m.homeAct(a)).catch(() => false)) drawHomeCycle(); });
 function renderTodayCard() {
   const box = $('#todayCard'); if (!box || !lastStep) return;
   const f = (() => { try { return foodLeftToday(); } catch { return null; } })();
@@ -5787,7 +5803,7 @@ function applyCycleFlag() {
   if (man && readFlags().cycleTracking) setFlag('cycleTracking', false);
   $('#profileCycle').closest('label').hidden = man; drawMeCycle();
   $('#profileCycle').disabled = minor; $('#profileCycleNote').hidden = !minor; $('#profileCycleNote').textContent = minor ? ABOUT_NOTES.under18 : '';
-  const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ $('#cycleTabBtn').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = true; /* its own tab (QK, 2026-12-06), plus the Home card */ if (!on && $('#cycle').classList.contains('on')) tab('today'); $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
+  const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = false; /* five tabs for everyone; Cycle opens from the Home card (QK, 2026-12-13) */ drawHomeCycle(); if (!on && $('#cycle').classList.contains('on')) tab('today'); $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
 // Availability is not tracking: opening it shows Cycle's own consent screen; nothing is saved before she agrees.
 function drawMeCycle() { const b = $('#meCycle'); if (b) b.hidden = !(S.profile.gender === 'woman' && +S.profile.age >= 18) || !!S.prefs?.cycleHidden; }
 const exploreCycle = () => cycleMod().then(m => { m.exploreCycle(); tab('cycle'); });
@@ -7621,7 +7637,6 @@ function guideCard() {
   const P = S.prefs || {}, st = S.profile?.startedAt;
   if (P.guided || !st || Date.now() - st > 3 * 864e5) return '';
   const i = Math.min(P.guideStep || 0, GUIDE.length - 1), g = { ...GUIDE[i] };
-  if (i === 2 && !$('#cycleTabBtn')?.hidden) g.text = g.text.replace('Longevity and Mind', 'Longevity, Mind and Cycle');
   // The spotlight only while Home is open, so two tabs never look selected at once (flow review 2026-12-06 #1).
   setTimeout(() => { $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); if ($('#today')?.classList.contains('on')) $(g.spot)?.classList.add('guide-spot'); }, 0);
   return `<div class="card stack guide-card" id="guideCard"><span class="eyebrow">${esc(S.prefs?.botName || 'Muhammad')} · ${i + 1} of ${GUIDE.length}</span><p style="margin:0">${esc(g.text)}</p>

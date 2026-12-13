@@ -127,14 +127,14 @@ export const PROGRAMS = [
   },
   {
     id: 'engineIron', name: 'Engine & Iron', goal: 'Hybrid', level: 'Intermediate', days: 5, weeks: 12,
-    tagline: 'Strong and fit at the same time. Lift three days, run three.',
+    tagline: 'Strong and fit at the same time. Two heavy lifting days, three runs.',
     method: 'Concurrent (hybrid) training: heavy, low-volume lifting kept apart from mostly easy running, so strength and endurance both improve.',
     plan: [
-      d('Lift: lower', 'Heavy legs', [['squat', 4, '5', 180], ['rdl', 3, '6', 150], ['bulgarian', 3, '8/side', 90], ['sidePlank', 3, '30s', 30]]),
+      d('Lift: lower', 'Heavy legs', [['squat', 4, '5', 180], ['deadlift', 3, '3', 210], ['bulgarian', 3, '8/side', 90], ['sidePlank', 4, '30s', 30]]),
       d('Run: easy', 'Zone 2', [['runEasy', 1, '40 min', 0]]),
-      d('Lift: upper', 'Heavy push and pull', [['benchPress', 4, '5', 180], ['pullUp', 4, '6-8', 120], ['press', 3, '6-8', 120], ['dbRow', 3, '8-10', 90]]),
+      d('Lift: upper', 'Heavy push and pull', [['benchPress', 4, '5', 180], ['pullUp', 4, '6-8', 120], ['press', 3, '6-8', 120], ['dbRow', 3, '8-10', 90], ['farmerCarry', 3, '40m', 60]]),
       d('Run: quality', 'Tempo', [['runTempo', 1, '25 min', 0], ['singleCalf', 3, '12/side', 45]]),
-      d('Lift + long run', 'Full body, then go long', [['deadlift', 3, '3', 210], ['dbBench', 3, '8-10', 90], ['farmerCarry', 3, '40m', 60], ['runLong', 1, '60 min', 0, 'Later in the day or the next morning']]),
+      d('Run: long', 'Long and easy', [['runLong', 1, '60 min', 0]]),
     ],
   },
   {
@@ -566,7 +566,7 @@ function CATALOGUE_ADDITIONS() {
       plan: [
         d('Full body A', 'Squat and bench', [['squat', 3, '5-8', 150], ['benchPress', 3, '5-8', 150], ['latPulldown', 2, '8-10', 90], ['plank', 2, '30s', 45]]),
         d('Full body B', 'Hinge and press', [['rdl', 3, '6-8', 150], ['press', 3, '5-8', 120], ['cableRow', 2, '8-10', 90], ['reverseLunge', 2, '8/side', 75]]),
-        d('Full body C', 'Legs, push and pull', [['legPress', 3, '8-10', 120], ['dbBench', 3, '8-10', 90], ['dbRow', 2, '8-10', 75], ['pallof', 2, '10/side', 45]]),
+        d('Full body C', 'Legs, push and pull', [['legPress', 3, '8-10', 120], ['dbBench', 2, '8-10', 90], ['dbRow', 3, '8-10', 75], ['pallof', 2, '10/side', 45]]),
       ],
     },
     {
