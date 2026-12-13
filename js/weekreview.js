@@ -47,11 +47,15 @@ export function review(S = {}, o = {}) {
 
   let next = 'Nothing to change: keep the same week.';
   // Below the healthy range for their height: point to a doctor, never "nothing to change" (compliance review, 2026-12-12).
-  { const w = +S.profile?.weightKg, h = +S.profile?.heightCm / 100; if (w && h && !(+S.profile?.age < 18) && w / (h * h) < 18.5) next = 'Your weight is below the healthy range for your height. Please talk to your doctor before changing anything else.'; }
+  let doctor = '';
+  { const w = +S.profile?.weightKg, h = +S.profile?.heightCm / 100; if (w && h && !(+S.profile?.age < 18) && w / (h * h) < 18.5) doctor = 'Your weight is below the healthy range for your height. Please talk to your doctor before changing anything else.'; }
+  // Under 18 the adult cut-off does not apply; a steady fall is enough to point to a parent and a doctor.
+  if (+S.profile?.age < 18 && wpw != null && wpw <= -0.25) doctor = 'Your weight has been going down. Please tell a parent and check with your doctor before changing anything else.';
   if (S.dayBrain?.days?.[dk(now)]?.ill || (S.profile?.pregnant && !S.profile?.pregnancyCleared)) next = 'Nothing to add this week. Rest and recovery come first.';
   else if (planned && tw < planned) { const d = new Date(now + DAY); next = `Optional: one short session on ${WD[d.getDay()]}, even 10 minutes.`; }
   else if (gaps[0]?.startsWith('weight')) next = 'Optional: weigh in on two mornings this week, same time, after the toilet.';
   else if (gaps.some(g => g.startsWith('sleep'))) next = 'Optional: tap how you slept on three mornings.';
+  if (doctor) next = doctor; // a doctor prompt is never replaced by an optional tip
 
   const text = [`What changed: ${changed}`, `What helped: ${helped}`, `Uncertain: ${uncertain}`, `Next: ${next}`].join('\n');
   return { changed, helped, uncertain, next, text, words: words(text) };
