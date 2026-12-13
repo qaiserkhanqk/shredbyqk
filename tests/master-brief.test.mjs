@@ -10,6 +10,7 @@ import * as Q from '../js/quickstart.js';
 import * as L from '../js/laterq.js';
 import * as A from '../js/personal-model-app.js';
 import * as K from '../js/askbudget.js';
+import * as PM from '../js/personal-model.js';
 
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
@@ -115,6 +116,24 @@ const set = (st, t, ex = 'squat') => ({ ...st, at: t, ex, reps: 8, kg: 40 });
   const S3 = { profile: { quickStart: N - 5 * D }, prefs: {} }; K.shown(S3, 'later:sleep', N - 3 * D);
   ok('weekly experiment (off by default): when on, one in any 7 days', K.allowed(S3, 'trainAsk', N).ok && !K.allowed(S3, 'trainAsk', N, { flags: { weekly: true } }).ok);
   ok('the ledger keeps topic and time only, never the question or the answer', Object.keys(S3.askLog[0]).sort().join() === 'at,day,topic');
+}
+
+// --- Prediction: unanswered days never make the app more confident ------------------------------------------------
+{
+  const out = [1, .5, .2, 0].map(rate => {
+    const m = PM.newModel(null);
+    for (let i = 0; i < 100; i++) {
+      const d = new Date(Date.UTC(2026, 5, 1 + i)).toISOString().slice(0, 10);
+      const status = i % 5 < 3 ? 'completed' : Math.floor(i / 5) % 10 < rate * 10 ? 'missed' : 'unknown';
+      PM.observe(m, d, { opps: [{ id: d, slot: 'am', status }] });
+    }
+    return PM.predict(m, '2026-09-09', 'am');
+  });
+  ok('60 of 100 done, every miss logged: about 0.59', Math.abs(out[0].p - 0.59) < 0.03, out[0]);
+  ok('half the misses unanswered: never above the all-logged figure', out[1].p == null || out[1].p <= out[0].p + 0.02, out[1]);
+  ok('most misses unanswered: a summary, not a number', out[2].state === 'descriptive' && out[3].state === 'descriptive' && out[2].p == null, [out[2], out[3]]);
+  ok('the summary does not ask for more logging', !/log more|please log|remember to log/i.test(out[2].text || ''));
+  ok('every number carries how much is known (coverage)', out[0].coverage === 1 && out[1].coverage === 0.8);
 }
 
 console.log(fail ? `master-brief: ${fail} of ${pass + fail} FAILED` : `master-brief: all ${pass} pass`);

@@ -228,10 +228,18 @@ export function predict(M, day, slot) {
   if (M.descriptiveOnly) return { what: 'activity logged', state: 'descriptive', n };
   if (n < 8) return { what: `session done (${slot})`, state: 'insufficient', n, need: 8 - n };
   const done = P.all[i][0];
+  // Selective reporting (master brief, 13 Dec 2026): if many planned sessions in this slot were never answered, the
+  // logged ones are not a fair sample (people log the days that went well). Unanswered days never raise the chance:
+  // below 80% coverage the app gives a summary of what is known instead of a number, and never asks for more logs.
+  const slotName = slot === 'pm' ? 'pm' : 'am', unknown = Object.values(M.rows).reduce((a, r) => a + (r?.opps || []).filter(x => x.slot === slotName && x.status === 'unknown').length, 0);
+  const coverage = n + unknown ? n / (n + unknown) : 0;
+  if (unknown && coverage < 0.8) return { what: `session done (${slot})`, state: 'descriptive', n, unknown, coverage: Math.round(coverage * 100) / 100,
+    text: `${done} done, ${n - done} not done, ${unknown} with no answer. Too many days have no answer to give a fair chance, so this is a summary, not a prediction.` };
   if (done === n) return { what: `session done (${slot})`, state: 'descriptive', n, text: `${n} ${slot === 'pm' ? 'afternoon/evening' : 'morning'} sessions logged. No confirmed misses, so there is no rate to predict from.` };
-  const p = mixP(P, dayIndex(day), i);
+  // With some days unanswered, the number is read as if those days were not done: missing answers can only lower it.
+  const p = mixP(P, dayIndex(day), i) * (unknown ? coverage : 1);
   const calibrated = P.n >= 60 && P.brier / P.n < (P.brierFrozen / P.n) * 0.97;
-  return { what: `session done (${slot})`, horizon: '24h', p: Math.round(p * 100) / 100, n, basis: `${n} logged ${slot === 'pm' ? 'afternoon/evening' : 'morning'} sessions`, calibrated, confidence: n >= 30 && calibrated ? 'moderate' : 'low', expires: keyOf(dayIndex(day) + 1), limits: 'From your own logs only; days you did not log are left out.' };
+  return { what: `session done (${slot})`, horizon: '24h', p: Math.round(p * 100) / 100, n, unknown, coverage: Math.round(coverage * 100) / 100, basis: `${n} logged ${slot === 'pm' ? 'afternoon/evening' : 'morning'} sessions`, calibrated, confidence: n >= 30 && calibrated ? 'moderate' : 'low', expires: keyOf(dayIndex(day) + 1), limits: 'From your own logs only; days you did not log are left out.' };
 }
 /** Keep what the app actually said, as it said it. Rebuilds and corrections never rewrite this log. */
 export function recordPrediction(M, day, slot, at = Date.now()) {
