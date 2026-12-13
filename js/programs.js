@@ -57,7 +57,7 @@ export const PROGRAMS = [
   },
   {
     id: 'shredCircuit', name: 'Shred Circuit', goal: 'Fat loss', level: 'All levels', days: 4, weeks: 8,
-    tagline: 'Fast circuits, short rest, and a finisher that keeps you burning.',
+    tagline: 'Fast circuits, short rest, and a hard finisher to end each session.',
     method: 'Metabolic resistance training: big-muscle moves in circuits of 12–15 reps with 30–45 s rest, then a short conditioning finisher.',
     plan: [
       d('Full body A', 'Squat-push-pull circuit', [['gobletSquat', 4, '12-15', 30], ['pushUp', 4, '10-15', 30], ['dbRow', 4, '12-15', 30], ['kbSwing', 4, '15', 45], ['burpee', 3, '30s', 30, 'Finisher']]),

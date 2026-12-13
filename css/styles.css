@@ -2474,3 +2474,14 @@ details.fold-more > .fold-body > #lgPicture { padding: 0; background: none; bord
 .mcell .row { flex-direction: column; gap: 1px; }
 .mcell .row .data { font-size: .74rem; white-space: nowrap; color: var(--text); }
 .mcell i { height: 5px; }
+
+/* Hybrid week on Training: each day opens to show its exercises (13 Dec 2026). */
+details.hy-hero-day { display: block; }
+details.hy-hero-day > summary { display: grid; grid-template-columns: 40px 1fr 14px; gap: 8px; align-items: center; cursor: pointer; list-style: none; min-height: 32px; }
+details.hy-hero-day > summary::-webkit-details-marker { display: none; }
+details.hy-hero-day > summary .chev { transition: transform .15s; color: var(--muted); }
+details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
+.hy-day-body { margin: 6px 0 8px 48px; font-weight: 400; display: grid; gap: 6px; }
+.hy-ex { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .86rem; }
+.hy-ex li { display: flex; justify-content: space-between; gap: 10px; }
+@media (prefers-reduced-motion: reduce) { details.hy-hero-day > summary .chev { transition: none; } }

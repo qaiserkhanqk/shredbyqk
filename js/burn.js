@@ -45,10 +45,14 @@ export const liftMet = sets => {
   const m = r.reduce((a, b) => a + b, 0) / r.length;
   return m >= 3 ? 3.5 : m <= 1 ? 6.0 : 5.0;
 };
+export const SET_MIN = 3;
 /** Estimate: lifting minutes × lifting MET + each cardio block at its machine's MET, all × body weight. */
 export function estimate({ minutes, kg, sets = [], cardio = [] }) {
   if (!(kg > 0) || !(minutes > 0)) return null;
-  const cMin = cardio.reduce((a, c) => a + (c.mins || 0), 0), lift = Math.max(0, minutes - cMin);
+  // Lifting time is capped by the sets actually logged: about 3 minutes a set (the set plus its rest). Without the
+  // cap, a screen left open counted as training (QK, 2026-12-13: 7 push-ups showed 75 kcal).
+  const lifts = sets.filter(s => !s.machine).length, cMin = cardio.reduce((a, c) => a + (c.mins || 0), 0);
+  const lift = Math.min(Math.max(0, minutes - cMin), lifts * SET_MIN);
   const k = liftMet(sets.filter(s => s.kg > 0)) * kg * lift / 60 + cardio.reduce((a, c) => a + machine(c.machine).met * kg * (c.mins || 0) / 60, 0);
   return { kcal: Math.round(k / 5) * 5, how: 'estimate' };
 }
@@ -60,5 +64,5 @@ export function sessionBurn({ samples = [], from, to, kg, age, sex, sets = [], c
   const h = fromHeartRate(samples, from, to, { kg, age, sex });
   if (h) return { ...h, line: `From your heart rate (average ${h.avgHr} bpm) on ${h.source}` };
   const e = estimate({ minutes: Math.round((to - from) / 60e3), kg, sets, cardio });
-  return e ? { ...e, line: 'Estimate from your weight, time and effort. Wear a watch for a closer number.' } : null;
+  return e ? { ...e, line: 'Estimate from your weight, time and effort. Linking a watch adds your heart rate.' } : null;
 }

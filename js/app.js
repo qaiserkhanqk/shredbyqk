@@ -269,7 +269,7 @@ initDone({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say
 // The card on Today, and a cheer from QK the first time a journey or a day badge is reached (each one once).
 function renderWalkCard() {
   const box = $('#walkCard'); if (!box) return;
-  const w = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null });
+  const w = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null, since: S.profile.startedAt || 0 });
   box.hidden = !w; if (!w) return;
   box.innerHTML = `<span class="eyebrow">Walking</span><h2 class="display h2" style="margin:6px 0 2px;font-size:1.2rem">${esc(w.headline)}</h2>
     ${w.nextLine ? `<div class="bar" aria-hidden="true"><i style="width:${w.progress.pct}%"></i></div><p class="small" style="margin:0">${esc(w.nextLine)}</p>` : ''}
@@ -277,7 +277,7 @@ function renderWalkCard() {
     <p class="muted small" style="margin:6px 0 0;font-size:.72rem">${esc(w.note)}</p>`;
 }
 function walkNews() {
-  const w = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null }); if (!w) return;
+  const w = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null, since: S.profile.startedAt || 0 }); if (!w) return;
   const today = dayKey(Date.now()), seen = (S.walkSeen ||= []);
   const fresh = [...w.justReached.map(j => ({ id: 'j_' + j.id, text: j.from ? `You've walked the distance from ${j.from} to ${j.to}!` : `You've walked ${j.name}!` })),
     ...w.badges.map(b => ({ id: `b_${b.name}_${today}`, text: `${b.name}! ${b.why}.` }))].filter(x => !seen.includes(x.id));
@@ -305,7 +305,7 @@ function doneFacts() {
   const days = S.plan?.days || [], names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   let nextPlanned = null;
   if (!program && days.length) for (let i = 1; i <= 7; i++) { const wd = (new Date().getDay() + i) % 7; if (days.includes(wd)) { nextPlanned = i === 1 ? 'tomorrow' : names[wd]; break; } }
-  let walk = null; try { walk = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null }); } catch {}
+  let walk = null; try { walk = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null, since: S.profile.startedAt || 0 }); } catch {}
   // With a programme, the week is the programme's week (same numbers as the Train tab); otherwise the weekly goal.
   return { streak: store.streak(S), weekDone: program ? program.doneThisWeek : store.thisWeek(S), weekGoal: program ? program.perWeek : S.profile.weeklyGoal || 4, cleanBefore, cleanAfter, program, nextPlanned, walk };
 }
@@ -718,7 +718,7 @@ let personalNote = { swaps: [], rescue: null }, rawMemo = { key: null, items: nu
 const todayKey = () => new Date().toDateString();
 const avoidList = () => [...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])];
 // Today's gym session from a hybrid week (set when Training draws the hybrid card): it replaces the gym programme's day.
-let hyGym = null;
+let hyGym = null, hyPick = null;
 const hyGymOn = () => !!hyGym && hyGym.day === todayKey() && trainSec().kind === 'hybrid';
 function dayItemsRaw() {
   if (hyGymOn()) {
@@ -3812,8 +3812,12 @@ function renderHero() {
   if (trainSec().kind === 'hybrid') {
     if (!box.querySelector('#hyTrainLine')) box.innerHTML = '<div class="prog-line" id="hyTrainLine"><span><span class="eyebrow">Your programme · Hybrid athlete</span><b>Loading your week…</b></span></div>';
     hybridMod().then(m => { if (trainSec().kind !== 'hybrid') return; box.innerHTML = m.trainCardHtml(); $('#hyTrainLine').onclick = () => tab('hybrid');
-      const g = m.todayGym(); hyGym = g ? { ...g, day: todayKey() } : null; rawMemo.key = null;
-      if ($('#hyStartGym')) $('#hyStartGym').onclick = () => openOverview();
+      // Today's session, or another day's the person chose to do today (kept until midnight).
+      const useGym = () => { const g = hyPick?.day === todayKey() ? m.gymFor(hyPick.dow) || m.todayGym() : m.todayGym(); hyGym = g ? { ...g, day: todayKey() } : null; rawMemo.key = null; };
+      useGym();
+      if ($('#hyStartGym')) $('#hyStartGym').onclick = () => { hyPick = null; useGym(); openOverview(); };
+      box.querySelectorAll('[data-hygym]').forEach(b => { b.onclick = () => { hyPick = { dow: +b.dataset.hygym, day: todayKey() }; useGym(); if (hyGym) openOverview(); }; });
+      box.querySelectorAll('[data-hyrun]').forEach(b => { b.onclick = () => { tab('hybrid'); m.renderHybrid('record'); }; });
       if ($('#hyStartRun')) $('#hyStartRun').onclick = () => { tab('hybrid'); m.renderHybrid('record'); };
     }).catch(e => console.warn('hybrid card', e));
     return;
@@ -3952,14 +3956,26 @@ function openHistory(month = histMonth, day = histDay) {
 }
 $('#histLine')?.addEventListener('click', () => openHistory(null, null));
 // "Other programmes" (QK 2026-12-11): picking one makes it the programme on Training and the old one stops showing.
-$('#hybridLine')?.addEventListener('click', () => { if (S.hybrid) { S.trainPick = { kind: 'hybrid', at: Date.now() }; persist(); } $('#progSwitch').open = false; tab('hybrid'); }); // no week yet: it becomes the programme once saved
+$('#hybridLine')?.addEventListener('click', () => { if (S.hybrid) { S.trainPick = { kind: 'hybrid', at: Date.now() }; persist(); toast('Your hybrid week is now your programme on Training.'); } $('#progSwitch').open = false; tab('hybrid'); }); // no week yet: it becomes the programme once saved
 $('#pickGym')?.addEventListener('click', () => {
   $('#progSwitch').open = false;
-  const ap = S.program?.id ? activeProgram() : null;
-  if (ap && !ap.athlete) { S.trainPick = { kind: 'gym', at: Date.now() }; persist(); renderPrograms(); renderToday(); return toast(`Back to ${ap.name}.`); }
+  const ap = S.program?.id ? activeProgram() : null, back = ap && !ap.athlete;
   const goal = S.profile.goal && S.profile.goal !== 'hybrid' ? S.profile.goal : 'recomp';
   const rec = homeProgram(S.profile.trainPlace) || pickProgram(goal) || pickProgram('recomp') || COLLECTIONS[0]?.ids?.[0];
-  if (rec) startProgram(rec);
+  const t = back ? ap : rec && programById(rec); if (!t) return;
+  // Asks first and says what changes (QK, 2026-12-13: "I tap on it, it shows me a circuit, it gets chosen. I don't
+  // understand the flow"). Before this, one tap swapped the programme with only a toast.
+  const k = trainSec().kind, from = k === 'hybrid' ? 'hybrid week' : k === 'sport' ? 'sport programme' : k === 'rehab' ? 'rehab plan' : 'current programme';
+  const nd = back ? S.program.days || t.days : freq.canAdapt(t) ? startDays(t) : t.days;
+  openSheet(`<span class="eyebrow">Change programme</span><h2 class="display h2" style="margin:6px 0">Switch to ${esc(t.name)}?</h2>
+    <p style="margin:0">${esc(t.tagline || '')} ${nd} days a week${t.home ? ' at home' : ' in the gym'}.</p>
+    <p class="muted small" style="margin:8px 0 0">Training will show this in place of your ${from}. Nothing is deleted: your ${from} is kept, and you can switch back from Change programme at any time.</p>
+    <div class="btn-row"><button class="ghost" type="button" data-sheetback>Keep my ${from}</button><button class="cta" type="button" id="pickGymGo">Switch</button></div>`);
+  $('#pickGymGo').onclick = () => {
+    closeSheet();
+    if (back) { S.trainPick = { kind: 'gym', at: Date.now() }; persist(); renderPrograms(); renderToday(); return toast(`${ap.name} is now your programme on Training.`); }
+    startProgram(rec);
+  };
 });
 $('#rsheetBody').addEventListener('click', e => {
   const m = e.target.closest('[data-histm]'); if (m) { const d = new Date(histMonth.y, histMonth.m + +m.dataset.histm, 1); return openHistory({ y: d.getFullYear(), m: d.getMonth() }, histDay); }
@@ -4003,7 +4019,7 @@ function showProgram(id) {
   const flex = freq.canAdapt(base), n = flex ? (on ? S.program.days || base.days : startDays(base)) : base.days, p = on ? withSport(daysView(base, n)) : daysView(base, n);
   const cuts = p.adapted?.cut || [];
   const daysHTML = flex ? `<div class="seg days-seg" role="group" aria-label="Days a week">${freq.DAY_CHOICES.map(d => `<button type="button" data-pdays="${d}" class="${d === n ? 'on' : ''}" aria-pressed="${d === n}">${d} days</button>`).join('')}</div>
-    <p class="muted small" style="margin:0" id="daysWhy">${n === base.days ? `Built for ${base.days} days a week.` : `Re-packed from ${base.days} to ${n} days a week: the same weekly sets for each muscle${cuts.length ? ` (${cuts.length} accessor${cuts.length === 1 ? 'y' : 'ies'} one or two sets lighter to keep sessions a sensible length)` : ''}.`} If your weeks show a different pattern, the app adjusts this by itself and tells you.</p>` : '';
+    <p class="muted small" style="margin:0" id="daysWhy">${n === base.days ? `Built for ${base.days} days a week.` : p.adapted?.rotated ? `Set to ${n} days a week: the same ${base.plan.length} full-body sessions take turns, so each week picks up where the last one stopped.` : `Re-packed from ${base.days} to ${n} days a week: the same weekly sets for each muscle${cuts.length ? ` (${cuts.length} accessor${cuts.length === 1 ? 'y' : 'ies'} one or two sets lighter to keep sessions a sensible length)` : ''}.`} If your weeks show a different pattern, the app adjusts this by itself and tells you.</p>` : '';
   openSheet(`<div><span class="eyebrow">${esc(p.goal)} · ${esc(p.level)}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(p.name)}</h2></div>
     <p style="margin:0">${esc(progText(p))}</p>
     <p class="muted small" style="margin:0"><b>How it works:</b> ${esc(p.method)} The app picks your weights from how each session went.</p>

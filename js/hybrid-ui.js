@@ -15,6 +15,7 @@ import { bestsFor, e1rm } from './bests.js';
 import { allWeights } from './adapt.js';
 import { readOutsideWorkouts, canReadHealth } from './health.js';
 import { cloudOn } from './cloud-config.js';
+import { LIB } from './library.js';
 
 let ctx = { S: {}, persist() {}, toast() {}, say() {}, go() {} };
 export function initHybrid(c) { ctx = { ...ctx, ...c }; injectCss(); }
@@ -145,7 +146,21 @@ export function trainCardHtml() {
     <span class="muted small">About ${w.runKm} km running · ${w.hardDays} hard day${w.hardDays === 1 ? '' : 's'} this week · today: ${today?.items.length ? today.items.map(s => esc(s.title)).join(' + ') : 'rest'}</span></span><span class="chev" aria-hidden="true">›</span></button>
     ${note ? `<p class="small" style="margin:0"><b>${esc(note)}</b></p>` : ''}
     ${startHtml(today)}
-    <div class="card" id="hyTrainWeek">${w.days.map(d => `<div class="hy-hero-day${d.dow === td ? ' today' : ''}"><span>${H.DAY_NAMES[d.dow].slice(0, 3)}</span><span>${list(d)}</span></div>`).join('')}</div>`;
+    <p class="muted small" style="margin:0">Tap a day to see its exercises. You can start any day's workout, not only today's.</p>
+    <div class="card" id="hyTrainWeek">${w.days.map(d => d.items.length ? `<details class="hy-hero-day${d.dow === td ? ' today' : ''}"${d.dow === td ? ' open' : ''}><summary><span>${H.DAY_NAMES[d.dow].slice(0, 3)}</span><span>${list(d)}</span><span class="chev" aria-hidden="true">›</span></summary>${d.items.map(s => dayBody(s, d.dow, td)).join('')}</details>`
+      : `<div class="hy-hero-day"><span>${H.DAY_NAMES[d.dow].slice(0, 3)}</span><span>${list(d)}</span></div>`).join('')}</div>`;
+}
+// One session inside a day on Training: a gym session lists its exercises and can be started; a run shows what to do.
+function dayBody(s, dow, td) {
+  if (s.kind === 'gym' && s.items?.length) return `<div class="hy-day-body"><b class="small">${esc(s.title)}</b><ul class="hy-ex">${s.items.map(it => `<li><span>${esc(LIB[it[0]]?.name || it[0])}</span><span class="muted">${it[1]} × ${esc(it[2])}</span></li>`).join('')}</ul>
+    ${dow === td ? '' : `<button type="button" class="ghost full" data-hygym="${dow}">Start this workout today</button>`}</div>`;
+  return `<div class="hy-day-body"><b class="small">${esc(s.title)}</b><p class="small muted" style="margin:2px 0 0">${esc(s.detail || '')}</p>${s.kind === 'run' && dow !== td ? `<button type="button" class="ghost full" data-hyrun="${dow}">Record this run today</button>` : ''}</div>`;
+}
+/** The gym session on a day of the hybrid week ({ name, items }), or null: any day can be started (QK 2026-12-13). */
+export function gymFor(dow) {
+  if (!HY()) return null;
+  const g = currentWeek().w.days.find(d => d.dow === +dow)?.items.find(s => s.kind === 'gym' && s.items?.length);
+  return g ? { name: g.title, items: g.items, detail: g.detail } : null;
 }
 
 /** Today's gym session in the hybrid week ({ name, items } with programme-day items), or null (QK 2026-12-12: "where is the workout?"). */
