@@ -42,7 +42,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
 
   // Nutrition: day tags and the weekly check-in note.
   await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(500);
-  check('Nutrition: day tag row is there', await vis(p, '#foodTags') && /late dinner/i.test(await text(p, '#foodTags')), await text(p, '#foodTags'));
+  // The folded line's hint now reads 'Optional: dawat, fasting, travel…' (not 'late dinner'); the chips are checked once opened below.
+  check('Nutrition: day tag row is there', await vis(p, '#foodTags') && /Anything different/i.test(await text(p, '#foodTags')) && /dawat/i.test(await text(p, '#foodTags')), await text(p, '#foodTags'));
   // UX sweep 2026-12-05: the tags are folded to one line until opened (they filled a screen on every visit).
   check('…folded to one line until opened', !(await p.$eval('#tagFold', d => d.open)) && !(await p.isVisible('#foodTags [data-daytag="late-dinner"]')));
   await p.click('#tagFold > summary'); await p.waitForTimeout(150);

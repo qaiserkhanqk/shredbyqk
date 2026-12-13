@@ -48,7 +48,7 @@ export function renderMindHelp(next = null) {
     <h2 class="display h2" style="margin:0">What would help right now?</h2>
     ${p ? toolRow(S, p) : ''}
     ${next ? `<p class="small" style="margin:0" id="mhWorse">Let's stop that one. Here is something different, or reach a person.</p>` : ''}
-    <div class="stack mh-list">${(next ? H.OPTIONS.filter(o => next.includes(o.id)) : H.options(S)).map(o => `<button type="button" class="${o.urgent ? 'cta help-btn' : 'ghost'}" data-mhopen="${o.id}">${esc(o.label)}</button>`).join('')}</div>
+    <div class="stack mh-list">${(next ? H.OPTIONS.filter(o => next.includes(o.id)) : H.options(S)).map(o => `<button type="button" class="${o.urgent ? 'cta help-btn mh-wide' : o.id === 'person' ? 'ghost mh-wide' : 'ghost'}" data-mhopen="${o.id}">${esc(o.label)}</button>`).join('')}</div>
     ${stepShown ? `<p class="small" style="margin:0" id="mhStep">${esc(stepShown)}</p>` : ''}
     ${hid.length ? `<details class="small"><summary>Tools you asked me not to suggest (${hid.length})</summary>${hid.map(o => `<p style="margin:4px 0">${esc(o.label)} <button type="button" class="linkbtn small" data-mhon="${o.id}">Suggest again</button></p>`).join('')}</details>` : ''}
     <details class="small" id="mhShare"><summary>What your coach sees from Mind</summary>

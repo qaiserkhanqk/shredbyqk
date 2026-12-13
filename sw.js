@@ -200,6 +200,7 @@ const SHELL = [
   'js/experiment.js',
   'js/askbudget.js',
   'js/hear.js',
+  'js/owner.js',
   'js/bloods-signup.js',
   'js/pdftext.js',
   'js/coach-bloodplan.js',

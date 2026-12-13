@@ -97,12 +97,12 @@ export function renderMood() {
       <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}` : ''}
       ${cur && !st ? nextStepHTML(cur.mood) : ''}
     </div>
-    <div class="card stack" id="moodChartCard">
+    ${!logged ? '<p class="muted small" style="margin:0 4px" id="moodChartEmpty">Your mood chart and patterns start after your first check-in.</p>' : `<div class="card stack" id="moodChartCard">
       <div class="card-head"><b>Your mood</b><div class="seg" role="group" aria-label="Chart range"><button type="button" class="${range === 7 ? 'on' : ''}" data-mood="range:7" aria-pressed="${range === 7}">7 days</button><button type="button" class="${range === 30 ? 'on' : ''}" data-mood="range:30" aria-pressed="${range === 30}">30 days</button></div></div>
       ${c.svg}
       <p class="small muted" style="margin:0" id="moodAvg">${c.a.n ? `${c.a.n} of ${range} days logged · average ${c.a.avg} out of 5` : `Nothing logged in the last ${range} days yet.`}</p>
       ${!pt ? `<p class="muted small" style="margin:0">Patterns show here after ${MD.MOOD.patternDays} days of check-ins (${logged} so far).</p>` : ''}
-    </div>
+    </div>`}
     ${pt ? `<div class="card stack" id="moodPatterns">
       <div class="card-head"><b>Patterns</b><span class="muted small">from ${pt.days} days you logged</span></div>
       ${pt.items.length ? pt.items.map(i => `<p class="small" style="margin:0" data-pattern="${i.id}">${esc(i.line)}</p>`).join('') : '<p class="small muted" style="margin:0">Not enough days on each side to compare yet. Keep logging training and your morning sleep.</p>'}
