@@ -199,6 +199,7 @@ const SHELL = [
   'js/weekreview.js',
   'js/experiment.js',
   'js/askbudget.js',
+  'js/hear.js',
   'js/bloods-signup.js',
   'js/pdftext.js',
   'js/coach-bloodplan.js',

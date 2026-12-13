@@ -12,6 +12,8 @@ import * as A from '../js/personal-model-app.js';
 import * as K from '../js/askbudget.js';
 import * as PM from '../js/personal-model.js';
 import * as G from '../js/gait.js';
+import * as HR from '../js/hear.js';
+import * as LN from '../js/localnotify.js';
 
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
@@ -147,6 +149,42 @@ const set = (st, t, ex = 'squat') => ({ ...st, at: t, ex, reps: 8, kg: 40 });
   ok('neutral simulated walker: no finding, "balanced"', neutral.findings.length === 1 && neutral.findings[0].ok, neutral.findings.map(f => f.title));
   ok('pronounced synthetic difference: right-side hip and uneven steps found', strong.findings.some(f => /hip extension \(right/i.test(f.title)) && strong.findings.some(f => /Uneven steps/.test(f.title)));
   ok('far leg hidden: no left/right conclusion, one recapture cue', oneLeg.legs !== 'both' && !oneLeg.findings.some(f => /Uneven|right side/.test(f.title)) && oneLeg.findings.some(f => /Only your/.test(f.title)));
+}
+
+// --- Being heard: the eight acceptance conversations (state changes, not only replies) ---------------------------
+{
+  const N = at('20:00'), said = (S, text) => { const it = HR.classify(text); return { it, r: HR.apply(S, it, N) }; };
+  const base = () => ({ profile: { quickStart: N - 10 * D }, prefs: {} });
+
+  let S1 = base(), x = said(S1, "Work was awful. Please don't give me advice.");
+  ok('"…don\'t give me advice" → listening today, a short acknowledgement, no task or tip', x.it?.kind === 'listen' && /I'm listening/.test(x.r.reply) && !/try|tip|should|remind/i.test(x.r.reply));
+  ok('…no optional question for the rest of today', !K.allowed(S1, 'trainAsk', N + 60e3).ok && K.allowed(S1, 'trainAsk', N + D).why !== 'listening');
+  ok('…nothing about the feeling is stored', !JSON.stringify(S1).includes('awful'));
+
+  x = said(base(), 'I missed a week. I feel like I failed.');
+  ok('"I missed a week…" → no catch-up or streak language, nothing changed', x.it?.kind === 'restart' && /pick up from today/.test(x.r.reply) && !/streak|catch up|make up/i.test(x.r.reply) && !x.r.changed.length);
+
+  const p10 = Q.parse('I only have 10 minutes before work. No gym.');
+  ok('"10 minutes before work. No gym." → ten minutes today, no strength forced, weekly defaults untouched', p10.mins === 10 && p10.scope === 'today' && p10.intent !== 'strength' && p10.beforeWork);
+
+  let S4 = base(); x = said(S4, 'I told you I hate running.');
+  ok('"I told you I hate running" → saved as a standing "no running", and the reply owns the mistake', x.it?.kind === 'avoid' && HR.avoids(S4, 'running') && /^I got that wrong/.test(x.r.reply));
+  ok('…Undo puts it back', HR.revert(S4, x.r.undo) && !HR.avoids(S4, 'running'));
+
+  let S5 = { ...base(), food: { weights: [{ at: N - 20 * D, kg: 70 }] } }; x = said(S5, 'Stop asking me about my weight.');
+  ok('"Stop asking me about my weight" → weight check-ins muted, history kept', x.it?.kind === 'mute' && HR.muted(S5, 'weight') && S5.food.weights.length === 1 && /turned off weight check-ins/.test(x.r.reply));
+  ok('…and the 09:00 check-in notice plan is empty when muted', LN.checkinPlan(N + D, { off: HR.muted(S5, 'weight') }).length === 0);
+
+  x = said(base(), "I'm fasting today and only want a quiet break.");
+  ok('"fasting… quiet break" → opens the quiet break only; no workout, food or fasting schedule saved', x.it?.kind === 'quiet' && x.r.open === 'calm' && !x.r.changed.length && x.r.reply === 'A quiet break it is.');
+
+  let S7 = base(); x = said(S7, 'I like the breathing exercise, but please leave faith out of it.');
+  ok('"leave faith out of it" → secular calm on, faith options still available to choose', x.it?.kind === 'secular' && S7.prefs.secularCalm === true && /secular/.test(x.r.reply));
+
+  x = said(base(), 'I want to talk to someone real.');
+  ok('"talk to someone real" → shows human support options, sends nothing', x.it?.kind === 'human' && x.r.open === 'support' && /Nothing is sent/.test(x.r.reply));
+
+  ok('ordinary messages are left to the usual chat', HR.classify('What should I eat after training?') === null && HR.classify('Squats today were heavy') === null);
 }
 
 console.log(fail ? `master-brief: ${fail} of ${pass + fail} FAILED` : `master-brief: all ${pass} pass`);

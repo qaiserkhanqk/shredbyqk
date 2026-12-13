@@ -27,6 +27,7 @@ export function allowed(S, topic, now = Date.now(), { flags = ASK_FLAGS } = {}) 
   const prefs = S?.prefs || {}, today = dayKey(now), log = S?.askLog || [];
   if (prefs.askNone) return { ok: false, why: 'off' };
   if ((prefs.mutedTopics || []).includes(topic)) return { ok: false, why: 'muted' };
+  if ((prefs.listenUntil || 0) >= now) return { ok: false, why: 'listening' }; // "just listen" today (js/hear.js)
   if (startDay(S) === today) return { ok: false, why: 'day-one' };
   const todays = log.filter(e => e.day === today);
   if (todays.some(e => e.topic === topic)) return { ok: true, why: 'same' };

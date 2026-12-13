@@ -87,7 +87,7 @@ export function renderCalm() {
   $('#calmDetail').innerHTML = `
     <div><span class="eyebrow">${esc(g.name)}</span><h2 class="display h2" style="margin-top:4px">${esc(passageLabel(g))}</h2></div>
     <p class="verse">${g.why ? `<span class="muted small">Why this surah: </span>` : ''}“${esc(g.meaning)}” <span class="muted small">(${esc(g.key)})</span></p>
-    <p class="muted small" style="margin:0">${p.minutes} min ${p.breath === 'sigh' ? 'cyclic sighing' : 'slow breathing'} · ${p.quran ? 'recitation' : 'no recitation'} · dua${p.hr ? ' · heart rate before and after' : ''}</p>`;
+    <p class="muted small" style="margin:0">${p.minutes} min ${p.breath === 'sigh' ? 'cyclic sighing' : 'slow breathing'} · ${p.quran && !ctx.S.prefs?.secularCalm ? 'recitation' : 'no recitation'}${ctx.S.prefs?.secularCalm ? '' : ' · dua'}${p.hr ? ' · heart rate before and after' : ''}</p>`;
   $('#calmSettings').innerHTML = `
     <label class="field">Breathing style<select id="cBreath">${Object.entries(PATTERNS).map(([k, v]) => `<option value="${k}" ${(p.breath || 'slow') === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
     <label class="check"><input type="checkbox" id="cHr" ${p.hr ? 'checked' : ''}> Measure my heart rate before and after (30 s each, fingertip on the camera)</label>
@@ -223,7 +223,7 @@ function breathe() {
 function listen() {
   const { g, p } = run;
   tones.stop(3); // the Quran is listened to in silence (7:204)
-  if (!p.quran) return dua();
+  if (!p.quran || ctx.S.prefs?.secularCalm) return dua(); // "leave faith out" (js/hear.js): no recitation
   setStep('listen', `${g.name} · step 2 of 3`, 'Listen');
   run.list = playlist(g, p.reciter); run.idx = 0;
   $('#calmVerseRef').textContent = passageLabel(g);
@@ -277,6 +277,7 @@ function playAyah() {
 function dua() {
   clearTimeout(run.stall); if (run.audio) { run.audio.onended = run.audio.onerror = run.audio.onplaying = null; run.audio.pause(); }
   tones.stop(2);
+  if (ctx.S.prefs?.secularCalm) return finish(false); // secular by request: breathing only, no dua step
   const { g } = run, d = g.dua;
   setStep('dua', `${g.name} · step 3 of 3`, 'Make dua');
   $('#calmDua').innerHTML = `<p class="dua-t">${esc(d.t)}</p><p>${esc(d.m)}</p><span class="muted small">${esc(d.src)}</span>${d.also ? `<p class="muted small" style="margin:8px 0 0">${esc(d.also)}</p>` : ''}`;

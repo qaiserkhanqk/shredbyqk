@@ -188,6 +188,7 @@ import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
 import * as ASK from './askbudget.js';
+import * as HEAR from './hear.js';
 import { daysFrom as QS_days } from './quickstart.js';
 import * as WX from './weather.js';
 import * as QSUI from './quickstart-ui.js';
@@ -3074,7 +3075,18 @@ function paDo(a) { if (a === 'start') return paStart(); if (a === 'sport') retur
 // Muhammad's Start and Change buttons.
 function paStart() { tab('train'); setTimeout(() => $('#nextBtn')?.click(), 250); }
 function paChange() { tab('train'); setTimeout(() => openAthlete('sport'), 250); }
-initChat({ hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+// Being heard (js/hear.js): apply, save, and only then reply. If the save fails, nothing changed and the reply says so.
+function chatHeard(text) {
+  const it = HEAR.classify(text); if (!it) return null;
+  const before = JSON.stringify(S.prefs || {}), r = HEAR.apply(S, it); if (!r) return null;
+  try { persist(); if (JSON.stringify(store.load()?.prefs || {}) !== JSON.stringify(S.prefs || {})) throw new Error('not saved'); }
+  catch { S.prefs = JSON.parse(before); return { reply: "I couldn't save that just now, so nothing has changed. Please try again in a moment.", undo: null }; }
+  if (it.kind === 'avoid' && (S.profile?.goal === 'hybrid' || /run/i.test(S.program?.id || ''))) r.reply += ' Your programme itself has runs because you chose a running plan; you can change it in Training.';
+  try { renderLaterQ(); askUI.render(); renderFood?.(); } catch {}
+  return r;
+}
+function chatUnheard(u) { const ok = HEAR.revert(S, u); if (ok) { persist(); try { renderLaterQ(); askUI.render(); renderFood?.(); } catch {} } return ok; }
+initChat({ heard: chatHeard, unheard: chatUnheard, hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 // Menus QK approved or restaurants verified (everyone gets them, coach or not), and QK's answer on menus this client sent.
 // At most every 6 hours unless a sent menu is still waiting or a sync asks for it.
 async function menusNow(force = false) {
