@@ -204,7 +204,7 @@ export const DEPTH = {
   },
   padel: {
     directions: d('linear:2 cod:3 lateral:3 vertical:2'),
-    roles: { left: d('linear:2 cod:3 lateral:3 vertical:3'), right: d('linear:2 cod:3 lateral:3 vertical:1') },
+    roles: { left: d('linear:2 cod:3 lateral:3 vertical:3'), right: d('linear:2 cod:3 lateral:3 vertical:1'), both: d('linear:2 cod:3 lateral:3 vertical:2') },
     segments: {
       speed: 'First steps to the net and back: 2–5 m bursts, again and again.',
       power: 'Smashes and the jump to reach a lob: rotational throws and jumps.',

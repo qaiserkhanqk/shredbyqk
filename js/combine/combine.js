@@ -132,6 +132,7 @@ export const WEIGHTS = {
   'boxing:power': w('power:3 upper:3 trunk:2 reactive:2 aerobic:1 symmetry:1'),
   'padel:left': w('power:3 agility:2 reactive:2 trunk:2 symmetry:2 aerobic:1'),
   'padel:right': w('agility:3 aerobic:2 reactive:2 symmetry:2 trunk:1 power:1'),
+  'padel:both': w('agility:3 power:2 reactive:2 symmetry:2 trunk:2 aerobic:1'), // balanced side (brief section 3, 13 Dec 2026)
   'tennis:aggressive': w('power:3 reactive:2 agility:2 trunk:2 upper:2 symmetry:1 aerobic:1'),
   'tennis:allcourt': w('agility:3 power:2 reactive:2 aerobic:2 speed:2 trunk:2 symmetry:1 upper:1'),
   'tennis:counter': w('agility:3 aerobic:3 reactive:2 symmetry:2 trunk:1 power:1'),
