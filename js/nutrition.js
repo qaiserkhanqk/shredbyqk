@@ -1321,6 +1321,15 @@ export const STILL_LOSING = 'Your weight is still going down, and it is already 
 export function stillLosing(p = {}, trend = null, now = Date.now()) {
   return deficitHeld(p, now) === 'underweight' && !!trend && trend.spanDays >= 14 && trend.perWeek <= -0.2;
 }
+/** Under 18 and losing (12 Dec 2026): the adult height-and-weight cut-off does not apply to someone still growing, so no
+ *  number is judged. A steady fall over three weeks or more is enough to say: tell a parent, see a doctor. */
+export const STILL_LOSING_U18 = 'Your weight has been going down for a few weeks. Under 18 your body is still growing, so please tell a parent and check with your doctor. The app will not suggest anything that lowers your weight further.';
+export const STILL_LOSING_TEXT = Object.freeze({ underweight: STILL_LOSING, under18: STILL_LOSING_U18 });
+/** Which doctor prompt applies, or null: 'underweight' (adult, see stillLosing) or 'under18'. */
+export function stillLosingWhy(p = {}, trend = null, now = Date.now()) {
+  if (stillLosing(p, trend, now)) return 'underweight';
+  return deficitHeld(p, now) === 'under18' && !!trend && trend.spanDays >= 21 && trend.perWeek <= -0.25 ? 'under18' : null;
+}
 /** The food goal the numbers actually use: "lose" turns into "maintain" when a deficit is held back (see above). */
 export function effectiveGoal(p = {}, now = Date.now()) {
   const g = dietGoal(p);

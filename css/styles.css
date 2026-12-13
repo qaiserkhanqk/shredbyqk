@@ -2467,3 +2467,10 @@ details.fold-more > .fold-body > #lgPicture { padding: 0; background: none; bord
 /* "Did you train today?" (js/trainask-ui.js) */
 #trainAsk .trask-row { flex-wrap: wrap; gap: 8px; }
 #trainAsk .linkbtn { align-self: flex-start; }
+
+/* Nutrition: calories, protein, carbs, fat and fibre on one line (QK, 13 Dec 2026) */
+.macro-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.mcell { font-size: .72rem; gap: 4px; }
+.mcell .row { flex-direction: column; gap: 1px; }
+.mcell .row .data { font-size: .74rem; white-space: nowrap; color: var(--text); }
+.mcell i { height: 5px; }

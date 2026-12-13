@@ -98,7 +98,7 @@ export function explainHTML(d = last) {
     ${lost ? `<details><summary class="muted small">Rules that didn't change anything</summary><ul class="bx-list">${lost}</ul></details>` : ''}
     ${ign ? `<b>Not used today</b><ul class="bx-list">${ign}</ul>` : ''}
     <div class="mood-energy" role="group" aria-label="Training outdoors today"><span class="muted small">Training outdoors today?</span>${[['outdoor', 'Yes'], ['hot', 'Hot'], ['very-hot', 'Very hot']].map(([v, w]) => `<button type="button" class="mood-chip${od === v ? ' on' : ''}" data-bx="outdoor:${v}" aria-pressed="${od === v}">${w}</button>`).join('')}</div>
-    ${host.weatherLine ? `<p class="muted small" style="margin:0" id="bxWeather">${esc(host.weatherLine(od))} <button type="button" class="linkbtn small" data-bx="weather">${host.weatherOn?.() ? 'Stop using the forecast' : 'Use the local forecast'}</button></p>` : ''}
+    ${host.weatherLine ? `<p class="muted small" style="margin:0" id="bxWeather">${esc(host.weatherLine(od))} <button type="button" class="linkbtn small" data-bx="weather">${host.weatherOn?.() ? 'Stop using the forecast' : 'Use the local forecast'}</button>${host.weatherOn?.() ? '' : ' <span id="bxWeatherNote">Turning it on sends your city\'s approximate location (to about 10 km) to Open-Meteo, a weather service. Like any website, it also sees your internet address. No name or health data is sent.</span>'}</p>` : ''}
     <p class="muted small" style="margin:0">These are patterns in your own numbers, not a diagnosis. Ask a doctor about anything that worries you.</p>
     <div class="btn-row"><button type="button" class="ghost" data-bx="prefs" id="bxPrefsBtn">What the brain uses</button></div></div>`;
 }

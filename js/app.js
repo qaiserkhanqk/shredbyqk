@@ -138,7 +138,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { applyShared, menuDecisions, initFood, renderFood, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
+import { applyShared, menuDecisions, initFood, renderFood, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -5503,6 +5503,7 @@ function renderHomeFood() {
     $('#hfTitle').textContent = S.prefs?.noCalories === true ? 'Log a meal' : f.left >= 0 ? `${n} kcal left` : `${n} kcal above today`; // calorie-free mode (js/nocal.js)
     $('#hfSub').textContent = f.count ? `${f.count} logged today · log a meal` : 'Nothing logged yet · log a meal';
   }
+  { const x = $('#hfExtra'), line = homeFoodLine(); if (x) { x.textContent = line; x.hidden = !line; } }
   el.setAttribute('aria-label', `Nutrition: ${$('#hfTitle').textContent}. ${$('#hfSub').textContent}. Opens Nutrition.`);
   renderHomeWeigh();
 }

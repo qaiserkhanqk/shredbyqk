@@ -98,7 +98,7 @@ export function render() {
   const ask = c.ask ? `<div class="chips-scroll" role="group" aria-label="What would you like help with today?">${Object.entries(QS.INTENTS).map(([k, v]) => `<button type="button" class="chip" data-qk-intent="${k}">${esc(v.label)}</button>`).join('')}</div>` : '';
   const startLbl = { workout: 'Start workout', calm: 'Start the quiet break', walk: 'Open Training' }[c.start];
   el.innerHTML = `<span class="eyebrow">${esc(c.eyebrow)}</span><b>${esc(c.line)}</b>
-    ${c.why ? `<details class="fold"><summary>Why this?</summary><p class="small">${esc(c.why)}</p><p class="small muted">${remember() ? 'Saved on this phone. You can turn this off in the first-day card or Settings.' : 'Not saved: this choice is for this session only.'}</p></details>` : ''}
+    ${c.why ? `<details class="fold"><summary>Why this?</summary><p class="small">${esc(c.why)}</p><p class="small muted">${remember() ? 'Saved on this phone. You can turn this off in the first-day card or Settings.' : 'This choice won\'t be remembered after you close the app. The minutes you picked are kept on this phone until midnight.'}</p></details>` : ''}
     ${ask}${minBtns}
     <div class="row" style="gap:8px;flex-wrap:wrap">${startLbl ? `<button type="button" class="cta" data-qk-act="${c.start}">${startLbl}</button>` : ''}
     ${c.alt ? `<button type="button" class="chip" data-qk-intent="${c.alt}">${cur?.mins || 10}-minute walk or stretch</button>` : ''}

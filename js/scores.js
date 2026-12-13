@@ -31,7 +31,7 @@ export function nutritionScore(S, now = Date.now()) {
   // Days marked "I didn't log everything" never count (same rule as the weekly report): a half-logged day is not a low day.
   const inc = S.food?.incomplete || {}, dk = dayKey;
   const days = Array.from({ length: 7 }, (_, i) => now - i * DAY).filter(t => !inc[dk(t)]).map(t => N.dayTotals(log, t)).filter(d => d.items.length >= 2);
-  if (!t || days.length < 3) return out(null, 'Log your meals on 3 days this week to see this.', 'Snap or say each meal for a few days.');
+  if (!t || days.length < 3) return out(null, `Log your meals on 3 days this week to see this${t && days.length ? ` (${days.length} of 3 so far)` : ''}.`, 'Snap or say each meal for a few days.');
   const cal = mean(days.map(d => clamp(100 - Math.abs(d.kcal - t.kcal) / t.kcal * 200)));
   const pro = clamp(mean(days.map(d => d.protein)) / t.protein * 100);
   const rep = weekReport({ log, profile: p, now, weights: [], sessions: S.sessions || [], incomplete: inc });
