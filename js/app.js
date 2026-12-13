@@ -6679,7 +6679,7 @@ function renderWorkLog() {
   if (!wl) return;
   const u = unit(), show = kg => (kg == null ? '' : +prog.toUnit(kg, u).toFixed(2));
   const exs = wl.ids.filter(k => LIB[k]).map(k => {
-    const plan = wlPlan(k), e = WL.exerciseRows(WL.forWorkout(S.sessions, wl), k, plan, { extra: wl.extra[k] || 0, nextKg: wl.next[k] ?? null, types: wl.types?.[k] || {} });
+    const plan = wlPlan(k), e = WL.exerciseRows(WL.forWorkout(S.sessions, wl), k, plan, { extra: wl.extra[k] || 0, nextKg: wl.next[k] ?? null, types: wl.types?.[k] || {}, since: WL.workoutSince(wl) });
     e.rows.forEach(r => { const ed = wl.edit[k]?.[r.n]; if (ed && !r.done) Object.assign(r, ed); });
     return { ...e, plan, loggable: wlLoggable(k) };
   });
@@ -6944,7 +6944,7 @@ $('#wlBack').onclick = () => { tab('train'); renderToday(); };
 $('#wlRestToggle').onclick = () => { const P = (S.prefs ||= {}); P.restTimer = P.restTimer === false; persist(); if (P.restTimer === false) { clearInterval(wlTimer); $('#wlRest').hidden = true; restAlert(0); RA.endRest(); } renderWorkLog(); };
 $('#wlFinish').onclick = () => {
   if (wl?.review) { clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest(); delete wl.review; persist(); tab('train'); renderToday(); return toast('Changes saved.'); }
-  const done = wl?.ids.some(k => WL.todaySets(WL.forWorkout(S.sessions, wl), k).length > 0);
+  const done = wl?.ids.some(k => WL.todaySets(WL.forWorkout(S.sessions, wl), k, Date.now(), WL.workoutSince(wl)).length > 0);
   if (!done) return toast('Log at least one set first, or go back to Today.');
   clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest();
   if (wl) { wl.done = true; S.wl = wl; persist(); }
