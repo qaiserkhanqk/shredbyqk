@@ -9,7 +9,7 @@
 
 const role = (id, name, desc, picks, extra = {}) => ({ id, name, desc, ...picks, ...extra });
 
-import { BLOCKS, dose as blockDose } from './periodise.js';
+import { BLOCKS, dose as blockDose, microcycle } from './periodise.js';
 import { fitReps } from './reprange.js';
 import { DIRECTIONS, ranked as rankedDirections, drillDose, rtpOpen } from './sportdepth.js';
 export const SPORTS = [
@@ -128,6 +128,9 @@ export const SPORTS = [
         { power: ['mbShotPut', 'skaterBounds'], strength: ['squat', 'nordic', 'bulgarian'], trunk: ['cableChop'], protect: ['pronYTW', 'platePinch'], condition: 'turn505' }),
       role('right', 'Right side (drive)', 'More defence and longer rallies: repeated efforts and change of direction.',
         { power: ['yLateralBound', 'jumpSquat'], strength: ['bulgarian', 'reverseLunge', 'singleLegRdl'], trunk: ['pallof'], protect: ['pronYTW'], condition: 'turn505' }),
+      // Brief section 3 (13 Dec 2026): left, right, or "I play both / unsure" with a balanced option, never an invented side.
+      role('both', 'Both sides / not sure', 'Balanced: the overhead and acceleration work of the left side with the change of direction and repeated efforts of the right.',
+        { power: ['mbShotPut', 'yLateralBound'], strength: ['squat', 'bulgarian', 'singleLegRdl'], trunk: ['cableChop'], protect: ['pronYTW'], condition: 'turn505' }),
     ],
     gaps: 'Padel injury research is mostly surveys; programmes borrow from tennis and handball.',
     season: { off: 'Strength, the aerobic base and the shoulder programme (3 times a week).', pre: 'Power and rally-length intervals (10–15 s on).', in: 'Short heavy sessions; shoulder and ankle work in the warm-up.', peak: 'Tournament week: short primers, no new exercises, shoulder work in the warm-up.', rtp: 'Back from injury, once cleared: straight running, then court movement, then strokes and smashes, then match play.' },
@@ -210,6 +213,29 @@ export const PHASES = [
   { id: 'rtp', name: 'Return to play', sub: 'Back from injury, step by step' },
 ];
 
+/* Season in ordinary words (brief section 3, 13 Dec 2026): explained when it is asked, and never silently set to
+   pre-season. sportWeek() returns needs: ['season'] until the person picks one. */
+export const SEASON_WORDS = Object.freeze({
+  off: 'Off-season: no matches for a while. The time to build strength, muscle and fitness.',
+  pre: 'Preparation (pre-season): the weeks before matches start. Strength is turned into speed and power.',
+  in: 'Competition (in-season): matches most weeks. Short sessions keep you strong and fresh for game day.',
+  peak: 'Taper: a big match, tournament or race is close. Less work, so you arrive fresh and sharp.',
+  rtp: 'Return to play: coming back from an injury once you have been cleared. Step by step back to full training.',
+});
+export const seasonChoices = () => PHASES.map(p => ({ id: p.id, name: p.name, sub: p.sub, words: SEASON_WORDS[p.id] }));
+
+/* Sport search (brief section 3): the selector is built from SPORTS; common spellings find the right sport. */
+export const SPORT_ALIASES = Object.freeze({
+  padel: ['paddle', 'paddle tennis', 'padel tennis', 'pádel'], football: ['soccer'], hockey: ['field hockey'],
+  mma: ['mixed martial arts', 'cage fighting'], marathon: ['running', 'road running'], hyrox: ['hyrox race', 'fitness racing'],
+});
+/** Sports matching a search, best match first: the name or id, then an alias. Empty query → every sport. */
+export function findSports(query = '') {
+  const q = String(query).trim().toLowerCase(); if (!q) return [...SPORTS];
+  const score = s => { const n = s.name.toLowerCase(); return n === q || s.id === q ? 3 : n.startsWith(q) ? 2 : (SPORT_ALIASES[s.id] || []).some(a => a === q || a.startsWith(q)) ? 1.5 : n.includes(q) ? 1 : (SPORT_ALIASES[s.id] || []).some(a => a.includes(q)) ? 0.5 : 0; };
+  return SPORTS.map(s => [s, score(s)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+}
+
 // Competitive level, asked at sign-up (QK, 2026-12-06). Recorded with the athlete and shown on the programme.
 export const LEVELS = [
   { id: 'pro', name: 'Professional', sub: 'Paid to play, or a national squad' },
@@ -278,7 +304,16 @@ export const TIERS = [
 ];
 // Sign-up level → training level. Semi-pro maps to competitive amateur because most semi-pros also work (judgement).
 const LEVEL_TIER = { rec: 'rec', school: 'am', club: 'am', semi: 'am', pro: 'pro' };
-export const tierOf = a => (TIERS.some(t => t.id === a?.tier) ? a.tier : LEVEL_TIER[a?.level] || 'am');
+/** The training level a sign-up level maps to, or null for an unknown level. */
+export const tierForLevel = level => LEVEL_TIER[level] || null;
+/* A saved tier wins (an explicit choice), except when it was derived from a level that has since changed: an athlete
+   saved with { tier, tierFrom: 'club' } who is now { level: 'pro' } gets the pro tier (brief section 3, 13 Dec 2026).
+   Records without tierFrom keep their tier, as before. */
+export const tierOf = a => {
+  const saved = TIERS.some(t => t.id === a?.tier) ? a.tier : null;
+  const stale = saved && a.tierFrom && a.level && a.tierFrom !== a.level && LEVEL_TIER[a.level];
+  return saved && !stale ? saved : LEVEL_TIER[a?.level] || 'am';
+};
 export const tierById = id => TIERS.find(t => t.id === id) || TIERS[1];
 
 /* The week, by training level and phase. Day keys: gym days (S1 heavy strength, P1 power + protect, S2 second strength
@@ -303,6 +338,31 @@ export const OLY = {
   pro: { off: ['yHangPowerClean', 'hangHighPull'], pre: ['yHangPowerClean', 'yPushPress', 'jumpShrug'], in: ['yCleanPull', 'jumpShrug'], peak: ['jumpShrug'] },
 };
 export const OLY_IDS = ['yHangPowerClean', 'yCleanPull', 'yPushPress', 'jumpShrug', 'hangHighPull'];
+/* Without explicit weightlifting competence (brief section 3, 13 Dec 2026: Olympic-lift variants need explicit
+   competence, the right kit and supervision where needed), each derivative becomes a simpler jump or throw with the same
+   intent: triple extension for the pulls, an overhead throw for the push press. Used when opts.olympic === false. */
+export const OLY_ALT = Object.freeze({ yHangPowerClean: 'trapBarJump', yCleanPull: 'trapBarJump', hangHighPull: 'yMedicineBallScoopThrow', jumpShrug: 'jumpSquat', yPushPress: 'yStandingTwoArmOverheadThrow' });
+
+/* How many sessions a week: a real choice (brief section 3). Before, an amateur's off- and pre-season template always
+   gave 4 days. Keys as in WEEK; '+' adds the role's conditioning piece. Endurance roles (their runs follow the gym
+   days) use END_MENU with no '+', so a run is never stacked onto a gym day as well as on its own day. */
+export const SESSION_MENU = Object.freeze({
+  rec: { off: { 2: ['S1', 'P1'], 3: ['S1', 'P1', 'S2+'] }, pre: { 2: ['PA', 'SP+'], 3: ['PA', 'SP+', 'C1'] }, in: { 1: ['MA'], 2: ['MA', 'MB'] }, peak: { 1: ['SA'], 2: ['SA', 'SB'] } },
+  am: { off: { 2: ['S1', 'P1'], 3: ['S1', 'P1', 'S2+'] }, pre: { 2: ['PA', 'SP+'], 3: ['PA', 'SP+', 'PB'] }, in: { 1: ['MA'], 2: ['MA', 'MB+'] }, peak: { 1: ['SA'], 2: ['SA', 'SB'] } },
+  pro: {
+    off: { 2: ['S1', 'P1'], 3: ['S1', 'P1', 'U1'], 4: ['S1', 'P1', 'U1', 'S2'], 5: ['S1', 'P1', 'U1', 'S2', 'C1'], 6: ['S1', 'P1', 'C1', 'U1', 'S2', 'C2'] },
+    pre: { 2: ['PA', 'SP+'], 3: ['PA', 'U1', 'SP+'], 4: ['PA', 'U1', 'SP+', 'PB'], 5: ['PA', 'U1', 'SP+', 'PB', 'C1'], 6: ['PA', 'U1', 'SP', 'PB', 'C1', 'C2'] },
+    in: { 2: ['MA', 'MB'], 3: ['MA', 'MB', 'C3'] }, peak: { 2: ['SA', 'SB'] },
+  },
+});
+const END_MENU = { off: ['S1', 'S2', 'P1'], pre: ['PA', 'SP', 'PB'], in: ['MA', 'MB'], peak: ['SA', 'SB'] };
+/** The gym-day keys for a chosen number of sessions (the nearest the menu has). */
+export function menuKeys(tier, phase, n, endurance = false) {
+  if (endurance) { const m = END_MENU[phase] || []; return m.slice(0, Math.max(1, Math.min(m.length, n))); }
+  const m = SESSION_MENU[tier]?.[phase]; if (!m) return null;
+  const counts = Object.keys(m).map(Number), k = counts.reduce((a, c) => (Math.abs(c - n) < Math.abs(a - n) ? c : a), counts[0]);
+  return [...m[k]];
+}
 
 /* Conditioning matched to each sport's energy demands (docs/athlete-programming-logic.md, section 4).
    C1/C2: the two conditioning days of the phase; C3: the in-season top-up. */
@@ -348,7 +408,8 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
   const k = r.volume || 1, I = (id, cat) => it(lib, id, cat, phase, k, blk);
   const protect = uniq([...(sp.protect || []), ...(r.protect || [])]);
   const P = r.power || [], S = r.strength || [], T = r.trunk || [];
-  const B = base(r, lib), olyList = r.runs ? [] : (OLY[tier][phase] || []);
+  // opts.olympic === false: no weightlifting competence confirmed, so simpler jumps and throws (OLY_ALT) take their place.
+  const B = base(r, lib), olyList = r.runs ? [] : (OLY[tier][phase] || []).map(id => (opts.olympic === false ? OLY_ALT[id] || id : id));
   // Weightlifting: always sets of 3 (2 in the taper), sets from the power dose.
   const Oly = i => { const id = olyList[i]; const x = id && lib[id] && I(id, 'power'); return x ? [x[0], x[1], phase === 'peak' ? '2' : '3', x[3]] : null; };
   const week = opts.week || 1, dirs = rankedDirections(sportId, roleId) || [], D = (i, ph = phase) => dirs[i] ? drill(lib, dirs[i], ph, week) : null;
@@ -377,6 +438,9 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
   };
   let keys;
   if (phase === 'rtp') keys = null;
+  // opts.keys: the exact gym days (sportWeek places them on the calendar); opts.sessions: how many a week (SESSION_MENU).
+  else if (Array.isArray(opts.keys) && opts.keys.length) keys = opts.keys.filter(k => DAYS[k.replace('+', '')]);
+  else if (opts.sessions) keys = menuKeys(tier, phase, +opts.sessions, !!r.runs) || WEEK[tier][phase];
   else if (r.runs) keys = ENDURANCE_WEEK[tier][phase] || WEEK[tier][phase];
   else keys = WEEK[tier][phase];
   let days = [];
@@ -384,6 +448,7 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
     for (const key of keys) {
       const add = key.endsWith('+'), d = DAYS[key.replace('+', '')]();
       if (add) d.items.push(piece);
+      if (opts.keys) d.key = key.replace('+', ''); // which template day, for sportWeek's calendar
       days.push(d);
     }
   } else {
@@ -436,4 +501,131 @@ const focusNote = f => !f ? '' : ` From your Athlete Combine: ${[f.limiter && `y
 /** Parse an athlete programme id back into its parts (for saved state). */
 export function parseId(id) {
   const m = /^ath-([a-z]+)-([A-Za-z]+)-(off|pre|in|peak|rtp)$/.exec(id || ''); return m ? { sport: m[1], role: m[2], phase: m[3] } : null;
+}
+
+/* ---------- One sport week on a calendar (QK brief 13 Dec 2026, section 3) ----------
+   Pure. Gym sessions, team practice, matches, conditioning and runs share one Monday-to-Sunday calendar, so a day with
+   practice and a gym session is counted as a double, not hidden. Days are JavaScript day numbers: 0 Sunday … 6 Saturday. */
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
+const DAY_NAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const SPREAD = { 1: [3], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6] };
+const HEAVY = new Set(['S1', 'S2', 'PA', 'PB', 'U1', 'MA', 'C1', 'C2']);
+const PRACTICE_NAME = { padel: ['Court technique', 'Match simulation'] };
+const dayIdx = d => WEEKDAYS.indexOf(d);
+const gap = (a, b) => Math.min(Math.abs(dayIdx(a) - dayIdx(b)), 7 - Math.abs(dayIdx(a) - dayIdx(b)));
+
+/** Choices offered for a sport week: gym sessions a week for this level and season, and total days for prepared professionals. */
+export function weekChoices(tier, season) {
+  if (['off', 'pre'].includes(season)) return tier === 'pro' ? { sessions: [2, 3, 4, 5], days: [5, 6] } : { sessions: [2, 3] };
+  if (season === 'in') return tier === 'pro' ? { sessions: [2, 3] } : { sessions: [1, 2] };
+  if (season === 'peak') return { sessions: tier === 'pro' ? [2] : [1, 2] };
+  return { sessions: [3] };
+}
+
+/**
+ * A week of training for one athlete.
+ * @param q { sport (id or search text, e.g. 'paddle'), role, level: 'pro'|'semi'|'club'|'school'|'rec', season: 'off'|'pre'|'in'|'peak'|'rtp',
+ *            practiceDays: [day numbers], matchDays: [day numbers], sessions: gym sessions (amateurs 2 or 3),
+ *            days: total training days for a prepared professional in off/pre (5 or 6), prepared: false if a professional
+ *            is not yet conditioned for that load, olympic: true only with confirmed weightlifting competence, lib }
+ * @returns without a season: { needs: ['season'], seasons, note }. Otherwise { sport, role, tier, season, phase, choices, sessions,
+ *          calendar: [7 × { day, name, items: [{ type, name, key? }], load }], program, counts: { trainingDays, gymSessions,
+ *          practice, matches, doubles, rest }, notes, warnings, olympic: { used, swapped }, seasonText }
+ */
+export function sportWeek(q = {}) {
+  const lib = q.lib || {};
+  const sp = sportById(q.sport) || findSports(q.sport || '')[0];
+  if (!sp || !q.sport) return { needs: ['sport'], sports: SPORTS.map(s => ({ id: s.id, name: s.name })), note: 'Pick your sport.' };
+  const roles = sp.roles || [];
+  const role = roles.find(r => r.id === q.role) || roles.find(r => r.id === 'both') || roles[0];
+  // Season is never assumed: the person picks it, with each option explained in plain words.
+  if (!PHASES.some(p => p.id === q.season)) return { needs: ['season'], sport: sp.id, role: role?.id, seasons: seasonChoices(), note: 'Which part of your season are you in? It changes the whole week, so we ask rather than guess.' };
+  const season = q.season, tier = tierForLevel(q.level) || (TIERS.some(t => t.id === q.level) ? q.level : 'am');
+  const match = [...new Set(q.matchDays || [])].filter(d => d >= 0 && d < 7);
+  const practice = [...new Set(q.practiceDays || [])].filter(d => d >= 0 && d < 7 && !match.includes(d));
+  const choices = weekChoices(tier, season), notes = [], warnings = [];
+  const endurance = !!role?.runs, twoMatches = match.length >= 2, build = season === 'off' || season === 'pre';
+  let phase = season, gymN, totalDays = null;
+  if (season === 'rtp') gymN = 3;
+  else if (twoMatches) {
+    // Two matches: a maintenance week whatever the season label. One strength session (professionals add a short primer), nothing heavy the day before a match.
+    phase = build ? 'in' : season; gymN = tier === 'pro' ? 2 : 1;
+    notes.push('Two matches this week: one short strength session well away from both games, plus recovery. The build waits for a quieter week.');
+  } else if (tier === 'pro' && build && q.prepared !== false && endurance) {
+    // Endurance professionals: the runs and stations are training days too, so the gym takes what is left (at least 2).
+    totalDays = [5, 6].includes(+q.days) ? +q.days : 5;
+    const runs = (role.runs[season] || []).length + 1; // + the professional's second easy run
+    gymN = Math.max(2, Math.min(3, totalDays - runs - practice.length));
+    notes.push(`${totalDays} training days: runs and stations on ${Math.min(runs, totalDays - gymN)}, the gym on ${gymN}.`);
+  } else if (tier === 'pro' && build && q.prepared !== false) {
+    totalDays = [5, 6].includes(+q.days) ? +q.days : 5;
+    gymN = Math.max(2, Math.min(5, totalDays - practice.length - (totalDays === 6 ? 1 : 0)));
+    notes.push(`${totalDays} training days: ${practice.length} on court or with the team, ${gymN} gym or conditioning sessions${totalDays === 6 ? ', and one easy technical day' : ''}.`);
+  } else {
+    const allowed = tier === 'pro' && build ? [2, 3] : choices.sessions, want = +q.sessions || allowed[allowed.length - 1];
+    gymN = allowed.includes(want) ? want : allowed.reduce((a, c) => (Math.abs(c - want) < Math.abs(a - want) ? c : a), allowed[0]);
+    if (q.sessions && gymN !== +q.sessions) warnings.push(`${q.sessions} sessions is outside what we plan for this level and season; you have ${gymN}.`);
+    if (tier === 'pro' && build && q.prepared === false) warnings.push('Not yet conditioned for a 5 or 6 day week: build up with these sessions first.');
+  }
+  let keys = season === 'rtp' ? null : menuKeys(tier, phase, gymN, endurance);
+  if (keys && twoMatches) keys = tier === 'pro' ? ['MA', 'SB'] : ['MA'];
+  if (keys && endurance) keys = keys.map(k => k.replace('+', '')); // their runs have their own days
+  const olympic = q.olympic === true;
+  const program = buildProgram(sp.id, role.id, phase, lib, null, { tier, olympic, ...(keys ? { keys } : {}) });
+  if (!program) return { needs: ['role'], sport: sp.id, roles: roles.map(r => ({ id: r.id, name: r.name })) };
+  // HYROX: a farmer carry in the gym is the same work as the farmers station; keep the station.
+  if (program.plan.some(d => d.items.some(it => it[0] === 'hyroxFarmers'))) for (const d of program.plan) if (d.kind === 'gym') d.items = d.items.filter(it => it[0] !== 'farmerCarry');
+  // Over the chosen number of days: the optional second easy run goes first.
+  if (totalDays && endurance && program.plan.length + practice.length > totalDays) { program.plan = program.plan.filter(d => d.name !== 'Easy run 2'); program.days = program.plan.length; }
+  const sixth = totalDays === 6 && !endurance;
+
+  // ---- Everything on one calendar ----
+  const cal = new Map(WEEKDAYS.map(d => [d, []]));
+  for (const d of match) cal.get(d).push({ type: 'match', name: 'Match' });
+  const pNames = PRACTICE_NAME[sp.id] || ['Team practice', 'Team practice'];
+  practice.forEach((d, i) => cal.get(d).push({ type: 'practice', name: practice.length > 1 && i === practice.length - 1 ? pNames[1] : pNames[0] }));
+  const beforeMatch = d => match.some(m => (m - d + 7) % 7 === 1), afterMatch = d => match.some(m => (d - m + 7) % 7 === 1);
+  const used = [];
+  const ok = (d, key, allowDouble) => !match.includes(d) && !used.includes(d) && !(afterMatch(d) && key !== 'SB') && !(HEAVY.has(key) && beforeMatch(d)) && (allowDouble || !practice.includes(d));
+  const place = (day, wanted) => {
+    for (const allowDouble of [false, true]) {
+      const order = [...WEEKDAYS].sort((a, b) => gap(a, wanted) - gap(b, wanted) || dayIdx(a) - dayIdx(b));
+      const d = order.find(x => ok(x, day.key || day.kind, allowDouble));
+      if (d != null) {
+        used.push(d); cal.get(d).push({ type: day.kind, name: day.name, ...(day.key ? { key: day.key } : {}) });
+        if (practice.includes(d)) notes.push(`${DAY_NAME[d]} is a double: ${day.name.toLowerCase()} and practice. Lift after practice, or at least 6 hours apart.`);
+        return d;
+      }
+    }
+    warnings.push(`No safe day left for ${day.name}; it is left out this week.`); return null;
+  };
+  const gymDays = program.plan.filter(d => d.kind === 'gym'), otherDays = program.plan.filter(d => d.kind !== 'gym');
+  // Match weeks follow the match-day pattern (js/periodise.js): strength about 4 days out, a primer 2 days out.
+  const targets = match.length ? microcycle({ matchDays: match }).filter(x => x.kind === 'A' || x.kind === 'B').map(x => x.day) : [];
+  const spread = SPREAD[Math.min(6, Math.max(1, gymDays.length))];
+  gymDays.forEach((d, i) => place(d, targets[i] ?? spread[i] ?? 1));
+  // Conditioning and runs: one each on its own day where there is room.
+  otherDays.forEach(d => place(d, WEEKDAYS.find(x => !used.includes(x) && !match.includes(x) && !practice.includes(x)) ?? 0));
+  if (sixth) {
+    const free = WEEKDAYS.find(x => cal.get(x).length === 0);
+    if (free != null) cal.get(free).push({ type: 'technical', name: 'Easy technical session', optional: true });
+    else notes.push('No free day for a sixth, easy technical session this week, so it is left out.');
+  }
+  for (const m of match) { const r = (m + 1) % 7; if (cal.get(r).length === 0) cal.get(r).push({ type: 'recovery', name: 'Recovery: easy movement and mobility' }); }
+  const TRAIN = ['gym', 'practice', 'conditioning', 'run', 'technical'];
+  const loadOf = items => items.some(i => i.type === 'match') ? 'match' : items.filter(i => TRAIN.includes(i.type)).length >= 2 || items.some(i => i.type === 'gym' && HEAVY.has(i.key)) ? 'hard' : items.some(i => TRAIN.includes(i.type) && i.type !== 'technical') ? 'moderate' : items.length ? 'light' : 'rest';
+  const calendar = WEEKDAYS.map(d => ({ day: d, name: DAY_NAME[d], items: cal.get(d), load: loadOf(cal.get(d)) }));
+  const counts = {
+    trainingDays: calendar.filter(c => c.items.some(i => TRAIN.includes(i.type))).length,
+    gymSessions: calendar.reduce((a, c) => a + c.items.filter(i => i.type === 'gym').length, 0),
+    practice: practice.length, matches: match.length,
+    doubles: calendar.filter(c => c.items.filter(i => TRAIN.includes(i.type) || i.type === 'match').length >= 2).length,
+    rest: calendar.filter(c => !c.items.length).length,
+  };
+  const ids = new Set(program.plan.flatMap(d => d.items.map(it => it[0])));
+  if (!olympic && !endurance && (OLY[tier]?.[phase] || []).length) notes.push('Weightlifting moves are swapped for jumps and throws with the same purpose. Tell us if a coach has taught you the lifts and we will add them.');
+  return {
+    sport: sp.id, role: role.id, tier, season, phase, choices, sessions: gymN, calendar, program, counts, notes, warnings,
+    olympic: { used: OLY_IDS.filter(id => ids.has(id)), swapped: !olympic }, seasonText: SEASON_WORDS[season],
+  };
 }

@@ -7,6 +7,10 @@
 // Volume is summarised per program as working sets per week, so programs can be compared.
 
 import { BODY_PROGRAMS } from './bodybuild.js';
+import { canAdapt, adapt, MIN_DAYS } from './frequency.js';
+import { dayMinutes } from './warmup.js';
+import { liftClass } from './progression.js';
+import { hurts, PAIN } from './personal.js';
 
 const d = (name, focus, items) => ({ name, focus, items });
 
@@ -230,6 +234,7 @@ export const PROGRAMS = [
     ],
   },
   ...BODY_PROGRAMS, // muscle building at home with nothing or with bands (js/bodybuild.js)
+  ...CATALOGUE_ADDITIONS(), // fat loss and recomposition options (QK brief 13 Dec 2026, section 3), defined below
 ];
 
 /** Reps text → numeric scheme for the progression engine, or null for time / distance work. */
@@ -284,26 +289,31 @@ export function missedSwap(prog, active, { weekdays = [], now = Date.now(), rank
 export const byId = id => PROGRAMS.find(p => p.id === id);
 
 /**
- * How the Train tab groups programs. Each program sits in exactly one collection.
+ * How the Train tab groups programs. Each program sits in one collection, except where a collection lists it under
+ * `shared` too (Anywhere Burn is a fat-loss option as well as an at-home one: brief section 3).
  * A program's `desc` (optional) is the longer description shown on its card and page; until it is
  * written, the tagline is shown instead.
+ * Lose fat, Build muscle and Recomposition each list five real options (QK brief 13 Dec 2026, section 3); before,
+ * Lose fat held only Shred Circuit and recomposition started the same programmes as Build muscle.
  */
 export const COLLECTIONS = [
   { key: 'muscle', name: 'Build muscle', sub: 'Size, shape and definition', ids: ['massMonster', 'elitePhysique', 'hypertrophyLab', 'inferno', 'gainsEngine'] },
+  { key: 'recomp', name: 'Recomposition', sub: 'Lose fat and build muscle', ids: ['threeDayBalance', 'foundation', 'homeProgression', 'upperLower', 'strengthBase'] },
   { key: 'strength', name: 'Get strong', sub: 'Heavier every week', ids: ['strengthBuilder', 'powerPump', 'platformPrep'] },
-  { key: 'lean', name: 'Lose fat', sub: 'Burn hard, keep your muscle', ids: ['shredCircuit'] },
+  { key: 'lean', name: 'Lose fat', sub: 'Lose fat, keep your muscle', ids: ['shredCircuit', 'strengthFirst', 'liftWalk', 'firstSteps', 'anywhereBurn'], shared: ['anywhereBurn'] },
   { key: 'athletic', name: 'Athletic', sub: 'Power, speed and spring', ids: ['powerStrength', 'athleteMode', 'springLoaded', 'barSpeed'] },
   { key: 'engine', name: 'Fitness & races', sub: 'HYROX and hybrid', ids: ['raceReady', 'engineIron'] },
   { key: 'shape', name: 'Shape & mobility', sub: 'Glutes, core and hips', ids: ['gluteLab', 'coreControl'] },
   { key: 'home', name: 'At home', sub: 'No gym needed', ids: ['anywhereBurn', 'dumbbellDen', 'bandStrong', 'bodyBuild', 'bandBuild'] },
 ];
-/** The collection a program belongs to. */
-export const collectionOf = id => COLLECTIONS.find(c => c.ids.includes(id)) || null;
+/** The collection a program belongs to (its home collection when it is also shared into another). */
+export const collectionOf = id => COLLECTIONS.find(c => c.ids.includes(id) && !(c.shared || []).includes(id)) || COLLECTIONS.find(c => c.ids.includes(id)) || null;
 
 /** Sign-up goals and the program each one starts. `beginner` is used for people new to lifting. */
 export const GOALS = [
   { key: 'lose', label: 'Lose fat', sub: 'Gym circuits that burn', program: 'shredCircuit' },
-  { key: 'recomp', label: 'Lose fat and build muscle', sub: 'Body recomposition', program: 'hypertrophyLab', beginner: 'gainsEngine' },
+  // Section 3: recomposition starts its own programmes, no longer the Build muscle ones (was hypertrophyLab / gainsEngine).
+  { key: 'recomp', label: 'Lose fat and build muscle', sub: 'Body recomposition', program: 'threeDayBalance', beginner: 'foundation' },
   { key: 'muscle', label: 'Build muscle', sub: 'Size, shape and definition', program: 'hypertrophyLab', beginner: 'gainsEngine' },
   { key: 'powerbuild', label: 'Strong and muscular', sub: 'Power building', program: 'powerPump', beginner: 'gainsEngine' },
   { key: 'strength', label: 'Get stronger', sub: 'Heavy squat, bench, deadlift and press', program: 'strengthBuilder', beginner: 'gainsEngine' },
@@ -329,3 +339,323 @@ export function pickProgram(goalKey, isNew = false) {
 }
 /** Default training days for a program, if the lifter hasn't picked any: spread through the week. */
 export const defaultDays = n => ({ 1: [3], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6] }[n] || [1, 3, 5]);
+
+/* ---------- Choosing a programme: one best fit plus a fair comparison (QK brief 13 Dec 2026, section 3) ----------
+   Pure: recommend() reads the catalogue and the exercise library and nothing else, so onboarding can preview it.
+   It never fills a list with plans that don't fit and never repeats one: if the filters leave two, it returns two
+   and says which filter did it. */
+
+/** The three goal catalogues, from the collections above. */
+export const CATALOGUE = Object.freeze({
+  lose: COLLECTIONS.find(c => c.key === 'lean').ids,
+  muscle: COLLECTIONS.find(c => c.key === 'muscle').ids,
+  recomp: COLLECTIONS.find(c => c.key === 'recomp').ids,
+});
+/** At-home programmes that also serve a goal for someone training at home (they live in the At home collection). */
+const AT_HOME_ALSO = { lose: [], muscle: ['dumbbellDen', 'bodyBuild', 'bandBuild'], recomp: [] };
+const GOAL_ALIAS = { lose: 'lose', fat: 'lose', fatloss: 'lose', 'fat loss': 'lose', lean: 'lose', muscle: 'muscle', build: 'muscle', gain: 'muscle', mass: 'muscle', recomp: 'recomp', recomposition: 'recomp', 'body recomposition': 'recomp' };
+export const goalKey = g => GOAL_ALIAS[String(g || '').trim().toLowerCase()] || null;
+export const RECOMP_HINT = 'Body recomposition may fit both goals.';
+const RECOMP_WHY = 'Recomposition aims to lose some fat while building muscle: progress on each is slower than chasing one goal at a time, but you work towards both. It is a suggestion; you can keep the goal you picked.';
+
+/** Where someone trains → which programme settings they can use. A gym has dumbbells and bands too. */
+export const SETTINGS = Object.freeze(['gym', 'dumbbells', 'bands', 'none']);
+const CAN_USE = { gym: ['gym', 'dumbbells', 'bands', 'none'], dumbbells: ['dumbbells', 'none'], bands: ['bands', 'none'], none: ['none'] };
+/** The setting a programme needs: its `home` kit, or a gym. */
+export const equipmentOf = p => (p?.home && CAN_USE[p.home] ? p.home : 'gym');
+// Library equipment each home setting covers (things found in most homes count as nothing extra).
+const HOUSEHOLD = ['Bodyweight', 'None', 'No equipment', 'Mat', 'Chair', 'Towel', 'Table', 'Wall', 'Bench', 'Step', 'Cushion'];
+const KIT = { none: HOUSEHOLD, dumbbells: [...HOUSEHOLD, 'Dumbbell', 'Dumbbells'], bands: [...HOUSEHOLD, 'Band'] };
+export const exerciseFits = (lib, id, setting) => setting === 'gym' || !!(lib?.[id] && KIT[setting]?.includes(lib[id].equipment));
+
+/** Training age, from the sign-up answer (starting / returning / regular / advanced). */
+export const EXPERIENCE = Object.freeze(['starting', 'returning', 'regular', 'advanced']);
+const LEVEL_SUITS = { Beginner: EXPERIENCE, 'All levels': EXPERIENCE, Intermediate: ['returning', 'regular', 'advanced'], Advanced: ['advanced'] };
+/** Specialist blocks: shown to experienced lifters who compare plans, never picked as anyone's default. */
+export const SPECIALIST = Object.freeze(['inferno']);
+export const suitsExperience = (p, exp) => !exp || (p.experience || LEVEL_SUITS[p.level] || EXPERIENCE).includes(exp);
+
+const AEROBIC_DAY = new Set(['walk', 'aerobic', 'run', 'conditioning']);
+const aerobicItem = (lib, id) => { const x = lib?.[id]; return !!x && (x.kind === 'run' || x.kind === 'cardio' || ['walk', 'bikeEasy'].includes(id)); };
+const liftingDays = p => (p.plan || []).filter(d => !AEROBIC_DAY.has(d.kind));
+/** Working sets a week from lifting: easy walks and aerobic days are logged separately and not counted. */
+export function liftSets(p, lib) {
+  const per = p.days / p.plan.length;
+  return liftingDays(p).reduce((a, d) => a + d.items.reduce((b, it) => b + (aerobicItem(lib, it[0]) ? 0 : it[1]), 0), 0) * per;
+}
+/** Working sets a week per main muscle (the exercise's first muscle), lifting days only. */
+export function setsPerMuscle(p, lib) {
+  const per = p.days / p.plan.length, out = {};
+  for (const d of liftingDays(p)) for (const it of d.items) { if (aerobicItem(lib, it[0])) continue; const m = lib?.[it[0]]?.muscles?.[0] || 'Other'; out[m] = (out[m] || 0) + it[1] * per; }
+  return out;
+}
+const warmupsOf = (lib, items) => items.reduce((a, it) => { const c = lib?.[it[0]] ? liftClass(lib[it[0]]) || '' : ''; return a + (c.startsWith('big') ? 3 : c === 'mid' ? 1 : 0); }, 0);
+/** Minutes for each session (warm-up included), and the longest one. */
+export function sessionMinutes(p, lib) {
+  const each = (p.plan || []).map(d => dayMinutes(d.items, warmupsOf(lib, d.items), lib));
+  return { each, longest: Math.max(0, ...each) };
+}
+
+/**
+ * What is wrong with a programme record, if anything: [] when it is valid.
+ * Checks blank days, repeated exercises in a day, unknown exercise ids, a renamed copy of another programme, kit the
+ * programme's setting doesn't have, a level that doesn't match the training ages it claims, an implausible session
+ * length, and (for records that declare them) the weekly set count and the days.
+ */
+export function validateProgram(p, lib, all = PROGRAMS) {
+  const bad = [];
+  if (!p?.id || !p.name) bad.push('identity: needs an id and a name');
+  if (!Array.isArray(p?.plan) || !p.plan.length) return [...bad, 'days: no sessions'];
+  if (!Number.isInteger(p.days) || p.days < 1 || p.days > 7) bad.push(`days: ${p.days} is not 1–7`);
+  if (p.goals && p.days !== p.plan.length) bad.push(`days: says ${p.days} but plans ${p.plan.length}`);
+  const setting = equipmentOf(p);
+  p.plan.forEach((d, i) => {
+    if (!d.items?.length) bad.push(`blank day: session ${i + 1} (${d.name || 'unnamed'}) has no exercises`);
+    const seen = new Set();
+    for (const it of d.items || []) {
+      if (!Array.isArray(it) || !(it[1] > 0)) bad.push(`item: ${JSON.stringify(it)} in ${d.name}`);
+      if (seen.has(it[0])) bad.push(`duplicate: ${it[0]} twice in ${d.name}`); seen.add(it[0]);
+      if (lib && !lib[it[0]]) bad.push(`unknown exercise: ${it[0]}`);
+      else if (lib && !exerciseFits(lib, it[0], setting)) bad.push(`equipment: ${it[0]} needs ${lib[it[0]].equipment}, not available with ${setting}`);
+    }
+  });
+  const sig = q => (q.plan || []).map(d => (d.items || []).map(it => `${it[0]}×${it[1]}`).join(',')).join('|');
+  const twin = all.find(q => q !== p && q.id !== p.id && sig(q) === sig(p));
+  if (twin) bad.push(`duplicate programme: same sessions as ${twin.id}`);
+  if (all.some(q => q !== p && q.id === p.id)) bad.push(`duplicate id: ${p.id}`);
+  if (!LEVEL_SUITS[p.level]) bad.push(`level: ${p.level} is not Beginner, Intermediate, Advanced or All levels`);
+  else if (p.experience && p.experience.some(e => !LEVEL_SUITS[p.level].includes(e))) bad.push(`level: ${p.level} does not suit ${p.experience.filter(e => !LEVEL_SUITS[p.level].includes(e)).join(', ')}`);
+  if (p.experience && p.experience.some(e => !EXPERIENCE.includes(e))) bad.push('level: unknown training age');
+  if (lib) {
+    const { each } = sessionMinutes(p, lib);
+    const lifts = p.plan.map((d, i) => [d, each[i]]).filter(([d]) => !AEROBIC_DAY.has(d.kind)).map(([, m]) => m);
+    if (lifts.some(m => m < 15 || m > 90)) bad.push(`duration: sessions of ${lifts.join(', ')} min (15–90 is plausible)`);
+    if (p.minutes != null && Math.abs(Math.max(0, ...lifts) - p.minutes) > 15) bad.push(`duration: says ${p.minutes} min, sessions take about ${Math.max(0, ...lifts)}`);
+    if (p.sets != null && Math.abs(liftSets(p, lib) - p.sets) > 0.01) bad.push(`sets: says ${p.sets} a week, plans ${liftSets(p, lib)}`);
+  }
+  if (p.goals) for (const k of ['effort', 'progress', 'recovery', 'absence', 'swaps', 'experience', 'minutes', 'sets']) if (p[k] == null) bad.push(`missing: ${k}`);
+  if (p.swaps && lib) for (const [from, tos] of Object.entries(p.swaps)) for (const to of tos) if (!lib[to]) bad.push(`swap: ${from} → unknown ${to}`);
+  return bad;
+}
+
+const LIMITS = {
+  equipment: s => `your equipment (${s === 'none' ? 'no equipment' : s === 'gym' ? 'a gym' : s})`,
+  days: n => `${n} day${n === 1 ? '' : 's'} a week`,
+  minutes: m => `${m} minutes a session`,
+  experience: e => `your training experience (${e})`,
+  injuries: a => `the areas you asked us to protect (${a.join(', ')})`,
+};
+
+/**
+ * One best programme for a goal, plus the others that genuinely fit, for "Compare plans".
+ * @param q { goal: 'lose'|'muscle'|'recomp' (or a list of two, e.g. ['lose','muscle']), equipment: 'gym'|'dumbbells'|'bands'|'none',
+ *            days: sessions a week available, minutes: per session, experience: 'starting'|'returning'|'regular'|'advanced',
+ *            injuries: ['knee', ...] (js/personal.js PAIN keys) }
+ * @param o { lib } the exercise library (session minutes, injury checks and re-packing days need it)
+ * @returns { goal, best, options, limitedBy: [{ filter, removed, text }], note, suggest? }
+ *   best / options entries: { id, name, days, minutes, sets, equipment, level, why, adapted?, swaps? }
+ */
+export function recommend(q = {}, { lib } = {}) {
+  const asked = (Array.isArray(q.goal) ? q.goal : q.goals || [q.goal]).map(goalKey).filter(Boolean);
+  const both = asked.includes('lose') && asked.includes('muscle');
+  const goal = asked[0] || null;
+  const out = { goal, best: null, options: [], limitedBy: [], note: '' };
+  // Wanting to lose fat and build muscle: suggest recomposition, don't force it.
+  if (both) out.suggest = { goal: 'recomp', text: RECOMP_HINT, why: RECOMP_WHY };
+  if (!goal) { out.note = 'Pick a goal first: fat loss, build muscle or body recomposition.'; return out; }
+  const setting = CAN_USE[q.equipment] ? q.equipment : 'gym';
+  const days = q.days == null ? null : Math.max(0, Math.round(+q.days));
+  const minutes = q.minutes == null ? null : +q.minutes;
+  const exp = EXPERIENCE.includes(q.experience) ? q.experience : null;
+  const injuries = (q.injuries || []).filter(a => PAIN[a]);
+  const pool = [...new Set([...(CATALOGUE[goal] || []), ...(setting === 'gym' ? [] : AT_HOME_ALSO[goal] || [])])].map(byId).filter(Boolean);
+  const removed = { equipment: 0, days: 0, minutes: 0, experience: 0, injuries: 0 };
+  const fits = [];
+  for (const p0 of pool) {
+    if (!CAN_USE[setting].includes(equipmentOf(p0))) { removed.equipment++; continue; }
+    if (!suitsExperience(p0, exp) || (SPECIALIST.includes(p0.id) && ['starting', 'returning'].includes(exp))) { removed.experience++; continue; }
+    let p = p0;
+    if (days != null && p.days > days) {
+      // Fewer days: a programme that can be re-packed (js/frequency.js) keeps its weekly sets in fewer sessions.
+      if (lib && canAdapt(p) && days >= MIN_DAYS) p = adapt(p, days, lib);
+      if (p.days > days) { removed.days++; continue; }
+    }
+    const mins = lib ? sessionMinutes({ ...p, plan: liftingDays(p) }, lib).longest : p.minutes || null;
+    if (minutes != null && mins != null && mins > minutes + 5) { removed.minutes++; continue; }
+    let swaps = [];
+    if (injuries.length && lib) {
+      const items = liftingDays(p).flatMap(d => d.items).filter(it => !aerobicItem(lib, it[0]));
+      const sore = items.filter(it => hurts(lib, it[0], injuries));
+      // Mostly built from moves that load a protected area: not a fair option. A few: the usual swaps handle them.
+      if (sore.length > items.length / 2) { removed.injuries++; continue; }
+      swaps = [...new Set(sore.map(it => it[0]))].map(id => ({ id, to: (p.swaps?.[id] || []).find(x => lib[x] && !hurts(lib, x, injuries)) || null }));
+    }
+    fits.push({ p, mins, swaps });
+  }
+  // Best fit: suits their training age exactly, uses the days they have without going over, their own kit, then
+  // catalogue order. Specialist blocks never come first.
+  const levelScore = p => (exp === 'starting' || exp === 'returning' ? { Beginner: 3, 'All levels': 2 }[p.level] || 0 : exp === 'advanced' ? { Advanced: 3, Intermediate: 2, 'All levels': 1 }[p.level] || 0 : { Intermediate: 2, 'All levels': 2, Beginner: 1 }[p.level] || 0);
+  const score = ({ p, swaps }) => levelScore(p) * 4 - (days != null ? Math.abs(days - p.days) : 0) * 2 + (equipmentOf(p) === setting ? 1 : 0) - (SPECIALIST.includes(p.id) ? 100 : 0) - swaps.length;
+  const order = id => (CATALOGUE[goal] || []).indexOf(id) === -1 ? 99 : CATALOGUE[goal].indexOf(id);
+  fits.sort((a, b) => score(b) - score(a) || order(a.p.id) - order(b.p.id));
+  const card = ({ p, mins, swaps }) => ({
+    id: p.id, name: p.name, days: p.days, minutes: mins, sets: lib ? liftSets(p, lib) : weeklySets(p), equipment: equipmentOf(p), level: p.level,
+    why: whyLine(p, { setting, days, exp }), ...(p.adapted ? { adapted: p.adapted } : {}), ...(swaps.length ? { swaps } : {}),
+  });
+  out.options = fits.map(card);
+  out.best = out.options.find(o => !SPECIALIST.includes(o.id)) || null;
+  if (out.best) out.options = [out.best, ...out.options.filter(o => o !== out.best)];
+  const value = { equipment: setting, days, minutes, experience: exp, injuries };
+  out.limitedBy = Object.entries(removed).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([filter, n]) => ({ filter, removed: n, text: LIMITS[filter](value[filter]) }));
+  const n = out.options.length;
+  out.note = !n ? `No plan for this goal fits ${out.limitedBy.map(l => l.text).join(' and ') || 'these answers'}. Changing one of those would open up options.`
+    : n < 5 && out.limitedBy.length ? `${n} plan${n === 1 ? ' fits' : 's fit'}: ${out.limitedBy[0].text} ruled out ${out.limitedBy[0].removed}${out.limitedBy.length > 1 ? `, and ${out.limitedBy.slice(1).map(l => `${l.text} ${l.removed}`).join(', ')}` : ''}.`
+    : '';
+  return out;
+}
+const whyLine = (p, { exp }) => [
+  `${p.days} day${p.days === 1 ? '' : 's'} a week${p.adapted ? ` (packed from ${p.adapted.from})` : ''}`,
+  equipmentOf(p) === 'gym' ? 'gym' : equipmentOf(p) === 'none' ? 'no equipment' : `${equipmentOf(p)} at home`,
+  p.level === 'Beginner' && (exp === 'starting' || exp === 'returning') ? 'built for starting out' : p.level.toLowerCase(),
+].join(' · ');
+
+/* ---------- Section 3 catalogue: the new fat-loss and recomposition programmes (QK brief, 13 Dec 2026) ----------
+   Every older programme keeps its id and data. Each new record carries, besides the usual fields:
+     goals       sign-up goal keys it serves ('lose', 'recomp')
+     sets        working sets a week from lifting (walks and easy aerobic days are logged separately, not counted)
+     minutes     planned minutes for the longest lifting session, warm-up included (checked against warmup.dayMinutes)
+     experience  training ages it suits: 'starting' | 'returning' | 'regular' | 'advanced'
+     effort      how hard each working set should be (reps in reserve); rest is on every item, as elsewhere
+     progress    how the load or reps go up (the rep ranges feed js/progression.js: a range = double progression)
+     recovery    the lighter week: { every: weeks, sets: share of sets kept, note }
+     absence     what happens after time off (the welcome-back ramp in js/personal.js)
+     swaps       substitutions for kit or comfort: { exerciseId: [real library ids] }
+   Days with kind 'walk' or 'aerobic' are easy sessions logged on their own date, never stacked on a lifting day.
+   Design targets for QK's coaching review (brief section 3); the set counts match the brief's table. A function
+   declaration so PROGRAMS (above) can include it. */
+function CATALOGUE_ADDITIONS() {
+  const d = (name, focus, items, extra = {}) => ({ name, focus, items, ...extra });
+  const recovery = every => ({ every, sets: 0.6, note: `Every ${every}th week is lighter: about 60% of your sets at the same weights, so the work turns into progress.` });
+  const absence = { after: 14, note: 'Back after 2 weeks or more off: carry on with the next session in the rotation. The first 2 to 4 sessions start at 75–90% of your old weights and build back up.' };
+  const RIR = (lo, hi) => `Stop each working set with ${lo}–${hi} good reps still in the tank. Never train to failure on the main lifts.`;
+  const WALK = 'Easy pace: you can talk in full sentences. Logged as its own session.';
+  const EASY = 'Easy effort: you can talk in full sentences. Bike, rower, brisk walk or an easy jog all count. Logged as its own session.';
+  return [
+    {
+      id: 'firstSteps', name: 'First Steps', goal: 'Fat loss', goals: ['lose'], level: 'Beginner', days: 2, weeks: 8, home: 'dumbbells',
+      tagline: 'Two short full-body days with a pair of dumbbells. Walk on other days if you like.',
+      method: 'Two full-body sessions of 8 working sets: a squat, a hinge, a push, a pull and the trunk, 8–12 controlled reps. Low volume so the habit sticks; optional easy walks on other days add movement without extra soreness.',
+      sets: 16, minutes: 25, experience: ['starting', 'returning'],
+      effort: RIR(3, 4), progress: 'When you reach the top of the rep range on every set, the next session goes up one dumbbell step and back to the bottom of the range.',
+      recovery: recovery(6), absence,
+      optional: [['walk', 1, '30 min', 0, 'Optional, on any non-lifting day. ' + WALK]],
+      swaps: { gobletSquat: ['xDumbbellSquat', 'xBodyweightSquat'], inclinePushUp: ['pushUp', 'xDumbbellFloorPress'], dbRow: ['xBentOverDumbbellRow', 'towelRow'], xStiffLeggedDumbbellDeadlift: ['singleLegBridge', 'singleLegRdl'], reverseLunge: ['xDumbbellSplitSquat', 'stepUp'], xStandingDumbbellShoulderPress: ['pikePushUp', 'xBandedShoulderPress'], deadBug: ['birdDog', 'plank'], plank: ['deadBug', 'sidePlank'] },
+      plan: [
+        d('Full body A', 'Squat, push, pull, trunk', [['gobletSquat', 2, '10-12', 90], ['inclinePushUp', 2, '8-12', 75], ['dbRow', 2, '10-12', 75], ['deadBug', 2, '8/side', 45]]),
+        d('Full body B', 'Hinge, lunge, press, plank', [['xStiffLeggedDumbbellDeadlift', 2, '10-12', 90], ['reverseLunge', 2, '8/side', 75], ['xStandingDumbbellShoulderPress', 2, '10-12', 75], ['plank', 2, '30s', 45]]),
+      ],
+    },
+    {
+      id: 'strengthFirst', name: 'Strength First', goal: 'Fat loss', goals: ['lose'], level: 'Beginner', days: 3, weeks: 10,
+      tagline: 'Three full-body strength days. Get stronger while you lose fat, no finisher required.',
+      method: 'Three full-body sessions of 10 working sets built on the main lifts in 5–10 reps. Keeping heavy work while eating less helps hold on to muscle; there is no conditioning finisher, so the effort goes into lifting well.',
+      sets: 30, minutes: 40, experience: ['starting', 'returning', 'regular'],
+      effort: RIR(2, 3), progress: 'Main lifts go up a small step whenever every set reaches the top of its range; accessories use the same double progression.',
+      recovery: recovery(5), absence,
+      swaps: { squat: ['gobletSquat', 'legPress'], benchPress: ['dbBench', 'machinePress'], latPulldown: ['chinUp', 'bandPulldown'], rdl: ['xStiffLeggedDumbbellDeadlift', 'hipThrust'], press: ['dbShoulderPress', 'landminePress'], cableRow: ['dbRow', 'chestRow'], reverseLunge: ['xDumbbellSplitSquat', 'stepUp'], legPress: ['gobletSquat', 'hackSquat'], dbBench: ['machinePress', 'pushUp'], dbRow: ['chestRow', 'cableRow'], pallof: ['deadBug', 'sidePlank'], plank: ['deadBug', 'sidePlank'] },
+      plan: [
+        d('Full body A', 'Squat and bench', [['squat', 3, '5-8', 150], ['benchPress', 3, '5-8', 150], ['latPulldown', 2, '8-10', 90], ['plank', 2, '30s', 45]]),
+        d('Full body B', 'Hinge and press', [['rdl', 3, '6-8', 150], ['press', 3, '5-8', 120], ['cableRow', 2, '8-10', 90], ['reverseLunge', 2, '8/side', 75]]),
+        d('Full body C', 'Legs, push and pull', [['legPress', 3, '8-10', 120], ['dbBench', 3, '8-10', 90], ['dbRow', 2, '8-10', 75], ['pallof', 2, '10/side', 45]]),
+      ],
+    },
+    {
+      id: 'liftWalk', name: 'Lift & Walk', goal: 'Fat loss', goals: ['lose'], level: 'All levels', days: 5, weeks: 8,
+      tagline: 'Three lifting days and two easy walks, each on its own day.',
+      method: 'Three full-body lifting sessions of 8 working sets, plus two easy 30-minute walks logged as separate sessions. Walking adds movement with little extra fatigue, so the lifting stays good.',
+      sets: 24, minutes: 35, experience: ['starting', 'returning', 'regular', 'advanced'],
+      effort: RIR(2, 3), progress: 'Lifts use double progression: top of the range on every set, then a small step up. Walks can grow to 45 minutes once 30 feels easy.',
+      recovery: recovery(6), absence,
+      swaps: { gobletSquat: ['xDumbbellSquat', 'legPress'], dbBench: ['pushUp', 'machinePress'], cableRow: ['dbRow', 'chestRow'], rdl: ['xStiffLeggedDumbbellDeadlift', 'hipThrust'], latPulldown: ['chinUp', 'bandPulldown'], dbShoulderPress: ['xStandingDumbbellShoulderPress', 'landminePress'], legPress: ['gobletSquat', 'hackSquat'], machinePress: ['dbBench', 'pushUp'], dbRow: ['chestRow', 'cableRow'], walk: ['yWalkingTreadmill', 'bikeEasy'] },
+      plan: [
+        d('Lift A', 'Squat, push, pull', [['gobletSquat', 3, '8-12', 90], ['dbBench', 3, '8-12', 90], ['cableRow', 2, '10-12', 75]], { kind: 'gym' }),
+        d('Walk 1', 'Easy walk', [['walk', 1, '30 min', 0, WALK]], { kind: 'walk' }),
+        d('Lift B', 'Hinge, pull, press', [['rdl', 3, '8-10', 120], ['latPulldown', 3, '8-12', 90], ['dbShoulderPress', 2, '10-12', 75]], { kind: 'gym' }),
+        d('Walk 2', 'Easy walk', [['walk', 1, '30 min', 0, WALK]], { kind: 'walk' }),
+        d('Lift C', 'Legs, push, row', [['legPress', 3, '10-12', 120], ['machinePress', 3, '10-12', 75], ['dbRow', 2, '10-12', 75]], { kind: 'gym' }),
+      ],
+    },
+    {
+      id: 'foundation', name: 'Foundation', goal: 'Body recomposition', goals: ['recomp'], level: 'Beginner', days: 2, weeks: 8,
+      tagline: 'Two repeatable full-body days. Learn the lifts and add load steadily.',
+      method: 'The same two full-body sessions of 9 working sets every week. Repeating them builds skill on each lift, and steady load increases drive both muscle gain and fat loss for people new to lifting.',
+      sets: 18, minutes: 30, experience: ['starting', 'returning'],
+      effort: RIR(2, 3), progress: 'Each lift goes up a small step once every set reaches the top of its range; the movements stay the same so the skill keeps improving.',
+      recovery: recovery(6), absence,
+      swaps: { gobletSquat: ['legPress', 'xDumbbellSquat'], dbBench: ['machinePress', 'pushUp'], latPulldown: ['chinUp', 'bandPulldown'], rdl: ['xStiffLeggedDumbbellDeadlift', 'hipThrust'], dbShoulderPress: ['xStandingDumbbellShoulderPress', 'landminePress'], cableRow: ['dbRow', 'chestRow'] },
+      plan: [
+        d('Full body A', 'Squat, press, pull down', [['gobletSquat', 3, '8-10', 90], ['dbBench', 3, '8-10', 90], ['latPulldown', 3, '8-12', 90]]),
+        d('Full body B', 'Hinge, press up, row', [['rdl', 3, '8-10', 120], ['dbShoulderPress', 3, '8-10', 90], ['cableRow', 3, '10-12', 75]]),
+      ],
+    },
+    {
+      id: 'threeDayBalance', name: 'Three-Day Balance', goal: 'Body recomposition', goals: ['recomp'], level: 'All levels', days: 3, weeks: 10,
+      tagline: 'Three full-body days, each with a different main lift.',
+      method: 'Three full-body sessions of 10 working sets that rotate the emphasis: squat, then hinge, then single leg and overhead press. Every main muscle is trained two or three times a week at moderate volume.',
+      sets: 30, minutes: 40, experience: ['starting', 'returning', 'regular'],
+      effort: RIR(1, 3), progress: 'Main lifts: a small step up when every set reaches the top of its range. Accessories: add reps first, then load.',
+      recovery: recovery(5), absence,
+      swaps: { squat: ['gobletSquat', 'legPress'], benchPress: ['dbBench', 'machinePress'], cableRow: ['dbRow', 'chestRow'], lateralRaise: ['cableLateral', 'xSeatedLateralRaise'], rdl: ['xStiffLeggedDumbbellDeadlift', 'hipThrust'], latPulldown: ['chinUp', 'bandPulldown'], inclinePress: ['xNeutralGripInclineDumbbellPress', 'pushUp'], hammerCurl: ['curl', 'cableCurl'], bulgarian: ['reverseLunge', 'xDumbbellSplitSquat'], press: ['dbShoulderPress', 'landminePress'], chestRow: ['dbRow', 'cableRow'], hipThrust: ['singleLegBridge', 'xBarbellGluteBridge'] },
+      plan: [
+        d('Squat day', 'Squat, bench, row', [['squat', 3, '6-8', 150], ['benchPress', 3, '6-8', 150], ['cableRow', 2, '10-12', 75], ['lateralRaise', 2, '12-15', 45]]),
+        d('Hinge day', 'Hinge, pull down, incline', [['rdl', 3, '8-10', 120], ['latPulldown', 3, '8-12', 90], ['inclinePress', 2, '8-12', 90], ['hammerCurl', 2, '10-12', 45]]),
+        d('Single-leg day', 'Split squat, press, glutes', [['bulgarian', 3, '8/side', 90], ['press', 3, '6-8', 120], ['chestRow', 2, '10-12', 75], ['hipThrust', 2, '8-12', 90]]),
+      ],
+    },
+    {
+      id: 'homeProgression', name: 'Home Progression', goal: 'Body recomposition', goals: ['recomp'], level: 'All levels', days: 3, weeks: 10, home: 'dumbbells',
+      tagline: 'Three dumbbell days at home. More reps first, then heavier dumbbells.',
+      method: 'Three full-body dumbbell sessions of 8 working sets. With a fixed pair of dumbbells, progress comes from reps: work up through a wide range (8–15), then slow the lowering or move to the next dumbbell.',
+      sets: 24, minutes: 30, experience: ['starting', 'returning', 'regular'],
+      effort: RIR(1, 3), progress: 'Add reps each week until every set reaches the top of the range, then use a heavier dumbbell or a 3-second lowering and start again at the bottom.',
+      recovery: recovery(5), absence,
+      swaps: { gobletSquat: ['xDumbbellSquat', 'xBodyweightSquat'], xDumbbellFloorPress: ['pushUp', 'deficitPushUp'], xBentOverDumbbellRow: ['dbRow', 'tableRow'], xStiffLeggedDumbbellDeadlift: ['singleLegRdl', 'singleLegBridge'], xStandingDumbbellShoulderPress: ['pikePushUp', 'xBandedShoulderPress'], dbRow: ['xNeutralGripDumbbellRow', 'towelRow'], xDumbbellSplitSquat: ['reverseLunge', 'chairBulgarian'], pushUp: ['inclinePushUp', 'xDumbbellFloorPress'], xNeutralGripDumbbellRow: ['dbRow', 'tableRow'] },
+      plan: [
+        d('Full body A', 'Squat, floor press, row', [['gobletSquat', 3, '10-15', 75], ['xDumbbellFloorPress', 3, '8-15', 75], ['xBentOverDumbbellRow', 2, '10-15', 75]]),
+        d('Full body B', 'Hinge, overhead press, one-arm row', [['xStiffLeggedDumbbellDeadlift', 3, '10-15', 90], ['xStandingDumbbellShoulderPress', 3, '8-15', 75], ['dbRow', 2, '10-15', 60]]),
+        d('Full body C', 'Split squat, push-up, row', [['xDumbbellSplitSquat', 3, '8-12', 75, 'Each leg'], ['pushUp', 3, '8-20', 60], ['xNeutralGripDumbbellRow', 2, '10-15', 60]]),
+      ],
+    },
+    {
+      id: 'upperLower', name: 'Upper / Lower', goal: 'Body recomposition', goals: ['recomp'], level: 'Intermediate', days: 4, weeks: 10,
+      tagline: 'Two upper and two lower days. Each region twice a week.',
+      method: 'An upper/lower split of four 9-set sessions: one heavier and one lighter day for each half of the body, so every muscle is trained twice a week with time to recover in between.',
+      sets: 36, minutes: 35, experience: ['regular', 'advanced'],
+      effort: RIR(1, 2), progress: 'Heavier days (6–8 reps) go up a small step when every set reaches 8; lighter days add reps up to the top of the range first.',
+      recovery: recovery(5), absence,
+      swaps: { benchPress: ['dbBench', 'machinePress'], bentRow: ['chestRow', 'dbRow'], dbShoulderPress: ['press', 'landminePress'], squat: ['hackSquat', 'legPress'], rdl: ['xStiffLeggedDumbbellDeadlift', 'hipThrust'], calfRaise: ['seatedCalf', 'singleCalf'], inclinePress: ['xNeutralGripInclineDumbbellPress', 'pushUp'], latPulldown: ['chinUp', 'pullUp'], lateralRaise: ['cableLateral', 'xSeatedLateralRaise'], legPress: ['hackSquat', 'gobletSquat'], hipThrust: ['xBarbellGluteBridge', 'singleLegBridge'], lyingLegCurl: ['seatedLegCurl', 'slidingLegCurl'] },
+      plan: [
+        d('Upper A', 'Heavier: bench, row, press', [['benchPress', 3, '6-8', 150], ['bentRow', 3, '6-8', 120], ['dbShoulderPress', 3, '8-10', 90]]),
+        d('Lower A', 'Heavier: squat, hinge, calves', [['squat', 3, '6-8', 180], ['rdl', 3, '8-10', 120], ['calfRaise', 3, '10-15', 45]]),
+        d('Upper B', 'Lighter: incline, pull down, shoulders', [['inclinePress', 3, '8-12', 90], ['latPulldown', 3, '8-12', 90], ['lateralRaise', 3, '12-15', 45]]),
+        d('Lower B', 'Lighter: legs and glutes', [['legPress', 3, '10-12', 120], ['hipThrust', 3, '8-12', 90], ['lyingLegCurl', 3, '10-12', 60]]),
+      ],
+    },
+    {
+      id: 'strengthBase', name: 'Strength & Base', goal: 'Body recomposition', goals: ['recomp'], level: 'Intermediate', days: 5, weeks: 10,
+      tagline: 'Three strength days and two easy aerobic sessions, each on its own day.',
+      method: 'Three full-body strength sessions of 11 working sets (heavy 3–5 rep main lifts, then 8–10 rep accessories) and two easy 30-minute aerobic sessions on separate days. The easy work builds fitness without taking much away from the lifting.',
+      sets: 33, minutes: 45, experience: ['regular', 'advanced'],
+      effort: RIR(1, 2), progress: 'Main lifts go up a small step when every set of 5 is done with 1–2 reps to spare; accessories use double progression. Aerobic sessions can grow to 40 minutes.',
+      recovery: recovery(5), absence,
+      swaps: { squat: ['frontSquat', 'hackSquat'], benchPress: ['dbBench', 'machinePress'], cableRow: ['dbRow', 'chestRow'], deadlift: ['trapBarDeadlift', 'rdl'], press: ['dbShoulderPress', 'landminePress'], pullUp: ['latPulldown', 'chinUp'], bulgarian: ['reverseLunge', 'xDumbbellSplitSquat'], dbBench: ['inclinePress', 'pushUp'], chestRow: ['dbRow', 'cableRow'], plank: ['deadBug', 'sidePlank'], bikeEasy: ['walk', 'yRowingStationary', 'runEasy'], yRowingStationary: ['bikeEasy', 'walk', 'runEasy'] },
+      plan: [
+        d('Strength A', 'Squat, bench, row', [['squat', 4, '5', 180], ['benchPress', 4, '5', 150], ['cableRow', 3, '8-10', 90]], { kind: 'gym' }),
+        d('Easy aerobic 1', 'Easy bike or walk', [['bikeEasy', 1, '30 min', 0, EASY]], { kind: 'aerobic' }),
+        d('Strength B', 'Deadlift, press, pull-up', [['deadlift', 3, '3-5', 210], ['press', 4, '5', 150], ['pullUp', 4, '5-8', 120]], { kind: 'gym' }),
+        d('Easy aerobic 2', 'Easy row or jog', [['yRowingStationary', 1, '30 min', 0, EASY]], { kind: 'aerobic' }),
+        d('Strength C', 'Single leg, press, row, trunk', [['bulgarian', 3, '8/side', 90], ['dbBench', 3, '8-10', 90], ['chestRow', 3, '8-10', 90], ['plank', 2, '45s', 45]], { kind: 'gym' }),
+      ],
+    },
+  ];
+}
