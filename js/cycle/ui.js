@@ -4,7 +4,8 @@ import { cycleSays } from '../lifestage.js';
 import * as HMUI from '../hormones-ui.js'; // test-strip marks and the likely window inside this page's history (no second calendar)
 import * as M from './model.js';
 import * as CS from './status.js'; // "Your cycle" answers → what this page shows (js/cycle/status-rules.js)
-import { setupHTML, nextSetup, takePending } from './setup-ui.js';
+import { setupHTML, nextSetup, takePending, statedHTML, STATED_SPANS } from './setup-ui.js';
+import { setStatedTiming, clearStatedTiming, statedTiming } from './stated.js';
 import { estimateNext, typicalPeriodLength, DISCLAIMER } from './predict.js';
 import { findPatterns, patternStatus, evidenceText, insightForToday, forecastCheckins } from './patterns.js';
 import { phaseInfo, PHASE_EDUCATION } from './phase.js';
@@ -32,6 +33,7 @@ import { doctorCard, hideDoctorChecks, overdueNextStep, TITLE as DOCTOR_TITLE, S
 import { comfortSuggestions, pendingComfortQuestions, logComfortTry, answerComfort, deleteComfort, ANSWERS, REVIEW_STATUS } from './comfort.js';
 import { energyToday, markEnergyChoice, lighterToday, LIGHTER_KEY } from './energy.js';
 import { todayBlock } from './todayblock.js';
+import { IMPACT_QUESTION, IMPACT_ANCHORS, logImpact, deleteImpact, impactOn, impactProminence } from './impact.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MSG = {
@@ -208,9 +210,9 @@ function render() {
   // questions, Zara does not ask as well.
   const pmNow = f.premenstrualPatterns ? premenstrualNow(s, today, est) : null;
   const askedToday = !!pmNow || !!periodCheckIn(s, today);
-  root.innerHTML = [banner(), todayHTML(s, est, today, cst, f), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
+  root.innerHTML = [banner(), todayHTML(s, est, today, cst, f), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', impactSupportHTML(s, today), f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
     f.phaseEducation && cst.show.phaseCards && !HMUI.phasePaused() ? phaseHTML(s, today, tempShift, est) : '', historyHTML(s), HMUI.cycleCardHTML(lhOn(s) ? Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {}, cst), f.patternInsights ? patternsHTML(s, today, f) : '', remindersHTML(s, est, today, nowMin),
-    wearableHTML(s, today, f, tempShift), `<details class="card" id="cyYourCycle"><summary><span class="eyebrow">Your cycle: contraception and situation</span></summary><div style="margin-top:10px">${setupHTML(s.setup || {}, { id: 'cySetup' })}</div></details>`, situationHTML(s, f), settingsHTML(s, f)].join('');
+    wearableHTML(s, today, f, tempShift), `<details class="card" id="cyYourCycle"><summary><span class="eyebrow">Your cycle: contraception and situation</span></summary><div style="margin-top:10px">${setupHTML(s.setup || {}, { id: 'cySetup' })}${statedHTML(statedTiming(s))}</div></details>`, situationHTML(s, f), settingsHTML(s, f)].join('');
   for (const id of open) { const d = root.querySelector('#' + id); if (d) d.open = true; }
   restoreInputs(unsaved);
   checkPickedDate(unsaved);
@@ -238,12 +240,12 @@ function showCheckDateNote() {
 
 /* Unsaved form input survives redraws (defect found by the simultaneous-save browser test on this fix: a redraw
    triggered by another tab reset the date field to today, so the person's click saved today instead of their date). */
-const FORM = '#cyDate, #cyFlow, #cyFlowImpact, #cyPainImpact, #cyCheckDate, #cyZaraLast, #cyZaraBefore, #cyUnwell, #cyTravel, #cyAlcohol, #cyLateNight, #cyRoomTemp, #cyRemKind, #cyRemTime, #cyLh, #cySumMonths, [data-sym]';
-const inputKey = el => el.id || `sym:${el.dataset.sym}`;
+const FORM = '#cyDate, #cyFlow, #cyFlowImpact, #cyPainImpact, #cyCheckDate, #cyZaraLast, #cyZaraBefore, #cyUnwell, #cyTravel, #cyAlcohol, #cyLateNight, #cyRoomTemp, #cyRemKind, #cyRemTime, #cyLh, #cySumMonths, [data-sym], input[name="cyImpact"]';
+const inputKey = el => el.id || (el.name === 'cyImpact' ? `impact:${el.value}` : `sym:${el.dataset.sym}`);
 function unsavedInputs() {
   const out = {};
   for (const el of root.querySelectorAll(FORM)) {
-    if (el.type === 'checkbox') { if (el.checked !== el.defaultChecked) out[inputKey(el)] = { checked: el.checked }; }
+    if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked !== el.defaultChecked) out[inputKey(el)] = { checked: el.checked }; }
     else if (el.tagName === 'SELECT') { const def = [...el.options].find(o => o.defaultSelected)?.value ?? el.options[0]?.value; if (el.value !== def) out[inputKey(el)] = { value: el.value }; }
     else if (el.value !== el.defaultValue) out[inputKey(el)] = { value: el.value };
   }
@@ -389,6 +391,7 @@ function logHTML(s, today) {
     <div class="grid2" id="cyFlowRow"><label class="field">Flow, if you are on your period<select id="cyFlow"><option value="">Not logged</option>${Object.entries(M.FLOW).map(([v, l]) => `<option value="${v}" ${d.flow === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="field">${esc(M.IMPACT_QUESTIONS.flowImpact)}<select id="cyFlowImpact"><option value="">Not logged</option>${Object.entries(M.IMPACT).map(([v, l]) => `<option value="${v}" ${d.flowImpact === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     ${cats.length ? `<div class="grid2">${cats.map(([k, c]) => `<label class="field">${c.label}<select data-sym="${k}"><option value="">Not logged</option>${c.options.map(([v, l]) => `<option value="${v}" ${d[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}${M.categoryOn(s, 'pain') ? `<label class="field">${esc(M.IMPACT_QUESTIONS.painImpact)}<select id="cyPainImpact"><option value="">Not logged</option>${Object.entries(M.IMPACT).map(([v, l]) => `<option value="${v}" ${d.painImpact === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>` : '<p class="muted small">Symptom logging is off. You can switch categories on in settings below.</p>'}
+    ${impactHTML(impactOn(s, today))}
     ${lhOn(s) ? `<label class="field">Ovulation test (LH), as you read it<select id="cyLh"><option value="">Not logged</option>${Object.entries(M.LH_RESULTS).map(([v, l]) => `<option value="${v}" ${d.lh === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
     <div class="btn-row"><label class="check"><input type="checkbox" id="cyUnwell" ${d.unwell ? 'checked' : ''}> Unwell</label><label class="check"><input type="checkbox" id="cyTravel" ${d.travel ? 'checked' : ''}> Travelling</label></div>
     ${s.consent.wearable ? `<div class="stack" id="cyNight"><b class="small">The night of this date (optional)</b><div class="btn-row"><label class="check"><input type="checkbox" id="cyAlcohol" ${d.alcohol ? 'checked' : ''}> Alcohol</label><label class="check"><input type="checkbox" id="cyLateNight" ${d.lateNight ? 'checked' : ''}> Late night</label><label class="check"><input type="checkbox" id="cyRoomTemp" ${d.hotOrColdRoom ? 'checked' : ''}> Very hot or cold room</label></div>
@@ -398,6 +401,20 @@ function logHTML(s, today) {
 }
 
 const lhOn = s => flags().lhTests && !!s.consent.lhTests;
+
+/* Cycle Impact (js/cycle/impact.js): optional, no default, 0–10 as plain radio buttons so every value can be chosen
+   and changed with a keyboard or screen reader. "Not logged" clears it. */
+function impactHTML(v) {
+  const opt = (val, text, aria) => `<label class="check"><input type="radio" name="cyImpact" value="${val}" ${String(v ?? '') === String(val) ? 'checked' : ''} aria-label="${esc(aria)}"> ${esc(text)}</label>`;
+  return `<fieldset class="stack" id="cyImpactRow"><legend class="small"><b>${esc(IMPACT_QUESTION)}</b> (optional)</legend>
+    <p class="muted small" id="cyImpactHelp">0 = ${esc(IMPACT_ANCHORS[0].toLowerCase())}, 5 = ${esc(IMPACT_ANCHORS[5].toLowerCase())}, 10 = ${esc(IMPACT_ANCHORS[10].toLowerCase())}.</p>
+    <div class="btn-row" role="radiogroup" aria-describedby="cyImpactHelp">${opt('', 'Not logged', 'Not logged')}${Array.from({ length: 11 }, (_, i) => opt(i, String(i), IMPACT_ANCHORS[i] ? `${i}: ${IMPACT_ANCHORS[i]}` : String(i))).join('')}</div></fieldset>`;
+}
+/* A 7–10 answer today moves help higher on this private screen only. No score, streak or ranking. */
+function impactSupportHTML(s, today) {
+  if (impactProminence(s, today) !== 'raised') return '';
+  return `<div class="card stack" id="cyImpactSupport"><span class="eyebrow">Today</span><p class="small">You said cycle symptoms got in the way of a lot today. Go easy on yourself. If this happens often, or something is new or severe, it is worth talking to a doctor or nurse. Your doctor summary and comfort ideas are below.</p></div>`;
+}
 
 /* Learning stage (js/cycle/learning.js): how much the app has learned from her own logs, and, with a band, how many
    nights were recorded and whether last night was. Missing nights are never filled in. */
@@ -628,6 +645,10 @@ async function notifyDue() {
 const val = sel => root.querySelector(sel)?.value;
 async function onClick(e) {
   const cs = e.target.closest('[data-cysetup]');
+  const cst2 = e.target.closest('[data-cystated]');
+  if (cst2 && repo) { const k = cst2.dataset.cystated, span = STATED_SPANS[k]; // read now, not inside the transaction
+    return act(s => { if (s.stated?.sleepBefore?.nights && `${s.stated.sleepBefore.nights.min}-${s.stated.sleepBefore.nights.max}` === k) clearStatedTiming(s, 'sleepBefore');
+      else setStatedTiming(s, 'sleepBefore', { nights: { min: span.min, max: span.max } }, { tz: deviceTimeZone() }); }, 'Saved'); }
   if (cs && repo) { const q = cs.dataset.cysetup, v = cs.dataset.val; return act(s => CS.applySetup(s, nextSetup(s.setup || {}, q, v), M.setSituation), 'Saved'); }
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'resetStorage') { // recovery path (audit 1.4): works without an open repository
@@ -677,7 +698,10 @@ async function onClick(e) {
     spottingToday: () => act((s, t) => answerSpotting(s, t), 'Spotting saved'),
     notYet: () => act((s, t) => answerNotYet(s, t), 'Noted for today'),
     dismissPrompt: () => act((s, t) => M.dismissPrompt(s, ds.key, t)),
-    saveDay: () => act((s, t) => M.logDay(s, snapDate, { ...dayForm }, { today: t }), 'Saved'),
+    saveDay: () => act((s, t) => { const { impact, ...fields } = dayForm; M.logDay(s, snapDate, fields, { today: t });
+      if (impact === undefined) return; // question not shown
+      if (impact === null) { if (impactOn(s, snapDate) != null) deleteImpact(s, snapDate); }
+      else if (impactOn(s, snapDate) !== impact) logImpact(s, snapDate, impact, { today: t, tz: deviceTimeZone(), source: 'typed' }); }, 'Saved'),
     deletePeriod: () => act(s => M.deletePeriod(s, pid), 'Period deleted'),
     eraseSit: () => act(s => M.eraseSituation(s, ds.key), 'Deleted'),
     companionAnswer: () => {
@@ -756,6 +780,7 @@ function daySnapshot() {
   root.querySelectorAll('[data-sym]').forEach(x => { f[x.dataset.sym] = x.value || null; });
   const lh = root.querySelector('#cyLh'); if (lh) f.lh = lh.value || null;
   for (const [id, k] of [['#cyFlow', 'flow'], ['#cyFlowImpact', 'flowImpact'], ['#cyPainImpact', 'painImpact']]) { const el = root.querySelector(id); if (el) f[k] = el.value || null; } // only when shown
+  if (root.querySelector('#cyImpactRow')) { const r = root.querySelector('input[name="cyImpact"]:checked'); f.impact = r && r.value !== '' ? Number(r.value) : null; } // kept out of logDay (impact.js)
   return f;
 }
 /* Picking another date shows what is already saved for THAT date (2026-11-29). Before, the form kept showing today's
@@ -766,6 +791,7 @@ function loadDayForm(date) {
   root.querySelectorAll('#cyLog [data-sym]').forEach(x => { x.value = d[x.dataset.sym] || ''; });
   for (const [id, k] of [['#cyLh', 'lh'], ['#cyFlow', 'flow'], ['#cyFlowImpact', 'flowImpact'], ['#cyPainImpact', 'painImpact']]) { const el = root.querySelector(id); if (el) el.value = d[k] || ''; }
   for (const [id, k] of [['#cyUnwell', 'unwell'], ['#cyTravel', 'travel'], ['#cyAlcohol', 'alcohol'], ['#cyLateNight', 'lateNight'], ['#cyRoomTemp', 'hotOrColdRoom']]) { const el = root.querySelector(id); if (el) el.checked = !!d[k]; }
+  const iv = impactOn(repo.read(), date); root.querySelectorAll('input[name="cyImpact"]').forEach(x => { x.checked = x.value === String(iv ?? ''); });
 }
 async function onChange(e) {
   const t = e.target; if (!repo) return;
