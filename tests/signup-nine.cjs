@@ -90,7 +90,10 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       check('hybrid preview (the Training solver): five active dates, two runs, no double', rows.filter(x => x !== 'Rest').length === 5 && rows.filter(x => /run/i.test(x)).length === 2 && !rows.some(x => /\+/.test(x)), rows.join(','));
       const dows = await p.$$eval('#obWeek .ob-week-row', xs => xs.map(x => x.textContent));
       check('…runs on Tuesday and Saturday', dows.filter(x => /run/i.test(x)).every(x => /^(Tue|Sat)/.test(x)), dows.join(' | '));
-      await p.click('#obDone'); await p.waitForTimeout(300); const s = await S(p);
+      const todayRow = rows[0];
+      await p.click('#obDone'); await p.waitForTimeout(600); const s = await S(p);
+      const tc = await p.textContent('#todayCard');
+      check('Home agrees with the review for today (a rest day stays a rest day)', todayRow === 'Rest' ? /Rest/.test(tc) && !/Start today/.test(tc) : /run|session|workout/i.test(tc), todayRow + ' | ' + tc.replace(/\s+/g, ' '));
       check('hybrid: the week is saved with Tuesday and Saturday runs locked (Monday-zero 1 and 5)', JSON.stringify(s.hybrid?.prefs?.runDays?.must) === '[1,5]' && s.hybrid?.side?.days === 3 && s.hybrid?.prefs?.activeDays === 5, JSON.stringify(s.hybrid));
       check('…and the hybrid week is the Training programme', s.trainPick?.kind === 'hybrid');
       await c.close(); }

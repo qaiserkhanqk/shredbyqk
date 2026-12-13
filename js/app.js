@@ -837,7 +837,20 @@ function withCardio(items) {
   return [...items, [id, 1, `${LIB[id].hold / 60} min`, 0]];
 }
 const todayItems = () => { const items = dayItems(); return items ? items.map(it => [it[0], `${it[1]}×${it[2]}`]) : TODAY_DEFAULT; };
-const todayName = () => { if (hyGymOn()) return `Hybrid athlete: ${hyGym.name}`; const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Glute Builder'; };
+// Hybrid members: Home follows the solved week (js/hybrid.js), so a rest day stays a rest day and a run day says run.
+let hyDaysMemo = { key: null, days: null };
+function hybridToday() {
+  if (!S.hybrid || trainSec?.().kind !== 'hybrid') return null;
+  const key = JSON.stringify([S.hybrid, HYB.mondayOf(Date.now())]);
+  if (hyDaysMemo.key !== key) {
+    let w = null; try { w = HYB.hybridWeek({ run: S.hybrid.run, side: S.hybrid.side, priority: S.hybrid.priority, week: 1, prefs: S.hybrid.prefs, weekStart: HYB.mondayOf(Date.now()), S }); } catch { w = null; }
+    hyDaysMemo = { key, days: w?.days || null };
+  }
+  const days = hyDaysMemo.days; if (!days) return null;
+  const today = days.find(d => d.dow === HYB.toMon0(new Date().getDay())) || { items: [] };
+  return { planDays: days.filter(d => d.items.length).map(d => HYB.toSun0(d.dow)), today };
+}
+const todayName = () => { if (hyGymOn()) return `Hybrid athlete: ${hyGym.name}`; const h = hybridToday(); if (h) return h.today.items.some(x => x.kind === 'run') ? 'Today\'s run' : h.today.items.length ? 'Today\'s session' : 'Rest day'; const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Your workout'; };
 const ICONS = {
   hipThrust: '<path d="M6 20h9l8-5 8 3M23 15l3 11M6 28h14"/><circle cx="23" cy="13" r="3.5"/>',
   squat: '<circle cx="18" cy="6" r="3.5"/><path d="M18 10l2 10-8 4 2 10M20 20l6 6-2 8"/>',
@@ -5534,10 +5547,11 @@ function renderNext(level) {
   const morningDue = p ? p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3) : null;
   if (level === undefined) { const t = todayCheck(), band = bandToday(S); level = t ? recommendToday({ check: t, history: S.readiness.filter(x => x !== t), sessions: S.loads, band }).level : band.lighter ? 'adjust' : null; }
   const step = nextStep({
-    hour: now.getHours(), weekday: now.getDay(), plan: S.plan || { days: [] }, focus: S.profile.focus || 'train', readiness: level,
+    hour: now.getHours(), weekday: now.getDay(), plan: hybridToday() ? { ...(S.plan || {}), days: hybridToday().planDays } : S.plan || { days: [] }, focus: S.profile.focus || 'train', readiness: level,
     trainedToday: S.sessions.some(s => !s.demo && dayKey(s.at) === today) || S.checkins.some(x => dayKey(x.at) === today),
     calmedToday: (S.calm || []).some(x => dayKey(x.at) === today),
-    neverTrained: !S.sessions.some(x => !x.demo),
+    // A week confirmed at sign-up (complete brief, stage 9): a rest day stays a rest day, even on day one.
+    neverTrained: !S.profile.planAcceptedAt && !S.sessions.some(x => !x.demo),
     rehab: p ? { name: c.name, phase: p.phase, phases: c.phases.length, morningDue: !!morningDue } : null,
     workout: { name: todayName(), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()), count: todayItems().length },
     inProgress: wlOpen(),
@@ -6252,8 +6266,11 @@ function drawObWeek(p) {
     let w = null; try { const c = obHybCfg(obPreview.hybrid); w = HYB.hybridWeek({ ...c, week: 1, weekStart: HYB.mondayOf(Date.now()), S: {} }); } catch (e) { console.warn('hybrid preview', e); }
     obPreview.hybridWeek = w;
     if (w?.conflict) rows.push(`<p class="err small" role="alert" style="margin:8px 16px">${esc(w.conflict.message)}</p>`);
-    for (const d of w?.days || []) {
-      const label = d.date ? new Date(d.date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : HYB.DAY_NAMES?.[d.dow] || '';
+    // The next seven dates from today (never days already past); each takes its weekday's slot in the solved week.
+    for (let i = 0; i < 7 && w?.days; i++) {
+      const dt = new Date(today); dt.setDate(today.getDate() + i);
+      const d = w.days.find(x => x.dow === HYB.toMon0(dt.getDay())) || { items: [] };
+      const label = dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
       const what = d.items.length ? d.items.map(x => x.kind === 'run' ? (x.type === 'long' ? 'Longer run' : x.hard ? 'Run (hard)' : 'Easy run') : 'Gym').join(' + ') : 'Rest';
       rows.push(`<div class="ob-week-row"><span>${esc(label)}</span><b>${esc(what)}</b></div>`);
     }
@@ -6319,7 +6336,7 @@ function drawObDays() { const sel = obPreview?.days || S.plan.days; $('#obDays')
 $('#obDays').onclick = e => { const b = e.target.closest('[data-day]'); if (!b || !obPreview) return; const L = obPreview.days, d = +b.dataset.day, i = L.indexOf(d); i >= 0 ? L.splice(i, 1) : L.push(d); drawObDays(); drawObWeek(obPreview.id && programById(obPreview.id)); };
 // Applies the accepted preview to the live state, once (SD.commit says whether this acceptance is new).
 function applyObPreview() {
-  const pv = obPreview || {};
+  const pv = obPreview || {}; S.profile.planAcceptedAt = Date.now();
   if (obArea === 'performance' && obAth) {
     S.athlete = { sport: obAth.sport, role: obAth.role, ...(obAth.level ? { level: obAth.level } : {}), phase: obAth.phase || 'pre', season: { start: Date.now(), matchDays: [] } };
     S.combine = { ...(S.combine || {}), sport: obAth.sport, role: obAth.role };
