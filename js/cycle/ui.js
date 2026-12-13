@@ -4,7 +4,7 @@ import { cycleSays } from '../lifestage.js';
 import * as HMUI from '../hormones-ui.js'; // test-strip marks and the likely window inside this page's history (no second calendar)
 import * as M from './model.js';
 import * as CS from './status.js'; // "Your cycle" answers → what this page shows (js/cycle/status-rules.js)
-import { setupHTML, nextSetup, PENDING_KEY } from './setup-ui.js';
+import { setupHTML, nextSetup, takePending } from './setup-ui.js';
 import { estimateNext, typicalPeriodLength, DISCLAIMER } from './predict.js';
 import { findPatterns, patternStatus, evidenceText, insightForToday, forecastCheckins } from './patterns.js';
 import { phaseInfo, PHASE_EDUCATION } from './phase.js';
@@ -13,7 +13,7 @@ import { syncChannel, cyclePlan } from '../localnotify.js';
 import { MockWearable, SwlDs07Adapter, HumeBandAdapter, normalise, summariseNights, mergeNights, nightTable, METRICS } from './wearables.js';
 import { retrospectiveShift } from './tempshift.js';
 import { HealthAdapter, canReadHealth, cycleTempNights, storeName as healthStoreName } from '../health.js';
-import { openCycleRepo, indexedDbKeys, indexedDbStorage, migrateLegacyLocalStorage, webLock, resetCycleStorage } from './store.js';
+import { openCycleRepo, indexedDbKeys, indexedDbStorage, migrateLegacyLocalStorage, webLock, resetCycleStorage, localUserId } from './store.js';
 import { today as localToday, localMinutes, addDays, diffDays, human, deviceTimeZone } from './dates.js';
 import { readFlags, setFlag, FLAG_DEFS } from './flags.js';
 import { previewScenario } from '../ownerpreview.js';
@@ -195,8 +195,8 @@ function render() {
   try { syncCycleNative(s); } catch (e) { console.warn('cycle reminders', e); }
   if (!M.hasConsent(s)) { root.innerHTML = consentHTML(f); return; }
   // Answers from sign-up wait (unencrypted, on this phone only) until she has agreed here; then they move into the encrypted store.
-  const pending = (() => { try { return JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch { return null; } })();
-  if (pending) { try { localStorage.removeItem(PENDING_KEY); } catch {} act(st => CS.applySetup(st, { ...(st.setup || {}), ...pending }, M.setSituation)); return; }
+  const pending = takePending((() => { try { return localUserId(); } catch { return null; } })());
+  if (pending) { act(st => CS.applySetup(st, { ...(st.setup || {}), ...pending }, M.setSituation)); return; }
   const open = [...root.querySelectorAll('details[id][open]')].map(d => d.id); // keep sections the user opened
   const unsaved = unsavedInputs(); // a redraw (e.g. another tab saved) must never change what the person typed
   const est = estimateNext(s, today);

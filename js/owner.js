@@ -5,17 +5,18 @@
 // the way forward is to sign back in as the owner, or to delete the data on this phone first (Settings).
 
 /** Is there personal history on the phone? */
-export const hasData = S => !!(S?.sessions?.length || S?.checkins?.length || S?.food?.log?.length || S?.moodLog?.length || S?.bloods?.length || S?.profile?.name);
+// `vault`: an encrypted Cycle record is on the phone (js/cycle/store.js hasCycleRecord), which S alone cannot show.
+export const hasData = (S, { vault = false } = {}) => !!(vault || S?.sessions?.length || S?.checkins?.length || S?.food?.log?.length || S?.moodLog?.length || S?.bloods?.length || S?.profile?.name);
 
 /** 'ok' (same person, or nothing to protect) | 'other' (someone else's data is here). */
-export function check(S, uid) {
+export function check(S, uid, o = {}) {
   if (!uid || !S?.ownerUid || S.ownerUid === uid) return 'ok';
-  return hasData(S) ? 'other' : 'ok';
+  return hasData(S, o) ? 'other' : 'ok';
 }
 
 /** After a sign-in: stamps the owner when allowed; returns the check result. */
-export function claim(S, uid) {
-  const r = check(S, uid);
+export function claim(S, uid, o = {}) {
+  const r = check(S, uid, o);
   if (r === 'ok' && uid) S.ownerUid = uid;
   return r;
 }

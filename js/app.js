@@ -4,6 +4,8 @@ import { crisisLine as localHelp } from './safety.js';
 import { videoHtml } from './exvideos.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
+import { localUserId as cycleLocalUserId, hasCycleRecord } from './cycle/store.js';
+const cycleVault = () => hasCycleRecord(); // presence of the encrypted Cycle record, for the owner check (js/owner.js) // owner tag for sign-up cycle answers held in memory
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
 import * as personal from './personal.js';
 import * as R1 from './readyone.js';
@@ -3100,7 +3102,7 @@ async function menusNow(force = false) {
 }
 async function syncNow() {
   if (!cloud?.signedIn || !S.cloud?.coach || syncing || !navigator.onLine) return;
-  if (owner.check(S, cloud.uid) === 'other') return; // never send one person's history to another's account
+  if (owner.check(S, cloud.uid, { vault: await cycleVault() }) === 'other') return; // never send one person's history to another's account
   syncing = true;
   try {
     S.cloud.mark = await pushAll(cloud, S, S.cloud.mark || {}); persist();
@@ -3148,7 +3150,7 @@ if (!cloud) { demoInbox(); document.addEventListener('visibilitychange', () => {
 if (cloud) {
   $('#clSend').onclick = async () => { const e = $('#clEmail').value.trim(); if (!e) return; try { await cloud.sendCode(e); $('#clStep2').hidden = false; toast('Code sent. Check your email.'); } catch (err) { toast(err.message); } };
   $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value);
-    if (owner.claim(S, cloud.uid) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+    if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
     try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); (S.cloud ||= {}).coach = name; if (S.rehab?.active?.share?.on) setShare(S.rehab.active, false); persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
@@ -5767,7 +5769,7 @@ function applyAbout() {
   // "Your cycle" answers wait on this phone until the cycle screen's own consent, then move into its encrypted store.
   // ("Not right now: pregnant / after a birth" already opens pregnancy mode, which asks for the due or birth date.)
   const cyc = about.cycle;
-  try { if (r.flags.cycleTracking && cycleSetup.answered(cyc)) localStorage.setItem(cycleSetup.PENDING_KEY, JSON.stringify(cyc)); } catch {}
+  if (r.flags.cycleTracking && cycleSetup.answered(cyc)) cycleSetup.holdPending(cyc, (() => { try { return cycleLocalUserId(); } catch { return null; } })()); // memory only until Cycle consent
   return r.route;
 }
 

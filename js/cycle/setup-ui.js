@@ -4,7 +4,20 @@ import { CONTRACEPTION, AFFECTS, REGULARITY } from './status-rules.js';
 import { cleanSetup, toggleAffect } from './status.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const PENDING_KEY = 'shred_cycle_setup_pending'; // sign-up answers, moved into the encrypted cycle store once she has consented there
+// Legacy key (before 13 Dec 2026): sign-up answers sat here unencrypted and unowned until Cycle consent. It is never
+// written now and anything found under it is untrusted: dropped unread, never attached to whoever opens Cycle next
+// (complete brief, section 9: no reproductive answers in a shared pending key before consent).
+export const PENDING_KEY = 'shred_cycle_setup_pending';
+// Sign-up answers now wait in memory only, tagged with the local account they came from, until she consents in Cycle.
+// If the app restarts first they are gone and Cycle simply asks again; nothing sensitive is stored before consent.
+let held = null;
+export function holdPending(cyc, owner) { held = cyc ? { cyc, owner: owner || null, at: Date.now() } : null; }
+/** The held answers for this account, once. Another account's (or an unowned) hold is discarded. */
+export function takePending(owner) {
+  const h = held; held = null;
+  try { globalThis.localStorage?.removeItem(PENDING_KEY); } catch { /* blocked storage: nothing to drop */ }
+  return h && h.owner && h.owner === owner ? h.cyc : null;
+}
 
 const chip = (q, v, label, on) => `<button type="button" class="mchip ${on ? 'on' : ''}" data-cysetup="${q}" data-val="${v}" aria-pressed="${!!on}">${esc(label)}</button>`;
 /** The three questions. setup: current answers (or {}). */
