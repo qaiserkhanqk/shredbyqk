@@ -1,6 +1,7 @@
 // OA class, RA flare days and the brisk walking plan in the real app (js/programmes-ui.js, 2026-12-10).
 // Run: node tests/programmes-ui.cjs
 const { launch } = require('./browser.cjs');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream' };
@@ -24,8 +25,8 @@ const D = 864e5;
       await tap('#safetyGo'); await tap('#seePlan'); await tap('#startPlan'); await p.waitForTimeout(400);
     };
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); // short sign-up 2026-12-12: focus, injury, about, body, plan (name optional, on the plan)
-    await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
-    await tap('#aboutNext'); await tap('#obBodySkip'); await p.fill('#welcomeName', 'Test'); await tap('#obDone'); await p.waitForTimeout(800);
+    // complete brief 13 Dec 2026 §2: sign-up is now Welcome → about you → body → route → week → route questions → food → optional health → plan (shared helper).
+    await signUp(p, { route: 'rehab', injury: 'Knee', name: 'Test' }); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__shred.S.profile.age = 60; });
 
     // 1. OA class: listed under Knee and Hip.

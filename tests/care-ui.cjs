@@ -2,6 +2,7 @@
 // pause, and the switch in Make it yours. Separate from tests/e2e.cjs so these run even when an earlier step there breaks.
 // Run: node tests/care-ui.cjs   (needs Playwright; NODE_PATH=…/node_modules)
 const { launch } = require('./browser.cjs');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
@@ -25,9 +26,8 @@ const DAY = 864e5;
 
     // Sign up the short way.
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
-    // Short sign-up (2026-12-12): focus, goal, about, body, training, plan; the name is on the plan screen.
-    for (const s of ['#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#aboutNext', '#obBodySkip', '#obTrainNext']) { await p.click(s); await p.waitForTimeout(150); }
-    await p.fill('#welcomeName', 'Sara'); await p.click('#obDone'); await p.waitForTimeout(150);
+    // complete brief 13 Dec 2026 §2: nine-stage sign-up (Welcome first, route after body, name on About you) via the shared helper.
+    await signUp(p, { goal: 'muscle', name: 'Sara' }); await p.waitForTimeout(150);
     check('signed up and on the app', (await read()).profile?.name === 'Sara');
 
     // 1. Chat memory: said 3 days ago → "How's the hip today?"; "Worse" (no major signs) → rehab plan, not a doctor.

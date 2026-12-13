@@ -17,25 +17,31 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); return { c, p }; // short sign-up (2026-12-12): opens on the focus question
   }
-  // Short sign-up (2026-12-12): after the branch's own question come about you, height and weight, training (physical
-  // and athletes only; onTrain taps things there), then the plan, where the optional name now lives.
-  const finish = async (p, onTrain) => { await p.click('#aboutNext'); await p.click('#obBodySkip'); if (await p.isVisible('#obTrainNext')) { if (onTrain) await onTrain(); await p.click('#obTrainNext'); } await p.fill('#welcomeName', 'Test'); await p.click('#obDone'); await p.waitForTimeout(900); };
+  // complete brief 13 Dec 2026 §2: Welcome → about you (optional name) → height and weight → the route → the usual week
+  // come first (toRoute, then pick); after the route's own question come training (physical and athletes; onTrain taps
+  // things there), food (not rehab), optional health and bloods (all skipped), then the plan.
+  const toRoute = async p => { await p.click('#obMake'); await p.fill('#aboutName', 'Test'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.waitForTimeout(150); };
+  const pick = async (p, area) => { await p.click(`#obAreas [data-area=${area}]`); await p.click('#obLifeSkip'); await p.waitForTimeout(150); };
+  const finish = async (p, onTrain) => { if (await p.isVisible('#obTrainNext')) { if (onTrain) await onTrain(); await p.click('#obTrainNext'); } if (await p.isVisible('#obFoodSkip')) await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(900); };
   const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
   const screenOn = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
   try {
     // The choices, in order, with mind last and quieter.
-    { const { c, p } = await fresh();
+    { const { c, p } = await fresh(); await toRoute(p);
       const areas = await p.$$eval('#obAreas [data-area] b', bs => bs.map(b => b.textContent.trim()));
-      check('sign-up: physical health, injury rehab, competitive athlete, hybrid athlete, then mind and sleep', areas.join('|') === 'Physical health|Injury rehab|Competitive athlete|Hybrid athlete|Mainly mind and sleep', areas.join('|'));
+      // complete brief 13 Dec 2026 §2: the five routes were renamed and reordered (sport and Gym + running before rehab).
+      check('sign-up: physical health, sports performance, gym + running, injury rehab, then general wellbeing', areas.join('|') === 'Physical health|Sports performance|Gym + running|Injury rehab|General wellbeing', areas.join('|'));
       await c.close(); }
-    // Losing weight: sign-up no longer has a food step (2026-12-12), so the pace and the check-in day are set where
-    // they live now, Nutrition > Your targets.
-    { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=physical]'); await p.waitForTimeout(150);
+    // Losing weight: the pace is offered on the sign-up food step and can be skipped; the pace and the check-in day can
+    // always be set where they live, Nutrition > Your targets.
+    { const { c, p } = await fresh(); await toRoute(p);
+      await pick(p, 'physical');
       await p.click('#obGoals [data-goal=lose]');
-      await p.click('#aboutNext'); await p.click('#obBodySkip'); const paceAtTrain = await p.isVisible('#obPaceQ'); await p.click('#obTrainNext');
-      check('lose: sign-up does not ask the pace (no food step)', !paceAtTrain && !(await p.isVisible('#obPaceQ')) && !(await p.isVisible('#obFood')) && (await p.isVisible('#ob3')));
-      await p.click('#obDone'); await p.waitForTimeout(900);
+      const paceAtTrain = await p.isVisible('#obPaceQ'); await p.click('#obTrainNext');
+      // complete brief 13 Dec 2026 §2: the food step is back (stage 6), so losing weight is offered the pace there,
+      // optional (was: no food step, no pace question at sign-up).
+      check('lose: the pace is asked on the food step only, and can be skipped', !paceAtTrain && await p.isVisible('#obFood') && await p.isVisible('#obPaceQ') && await p.isVisible('#obFoodSkip'));
+      await finish(p);
       await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
       await p.evaluate(() => { document.querySelector('#foodMore').open = true; document.querySelector('#foodTargets').open = true; }); // Your targets sits under Nutrition's "More"
       check('lose: Nutrition > Your targets offers relaxed / steady / faster', (await p.$$eval('#tPace option', os => os.map(o => o.value).filter(Boolean))).join() === 'relaxed,steady,faster', (await p.$$eval('#tPace option', os => os.map(o => o.value))).join());
@@ -45,8 +51,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await c.close(); }
     // Deleted 2026-12-12: "muscle: no pace question" checked the sign-up food step, which no longer exists for any goal.
     // Athlete: sport → position → their sport's programme.
-    { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=performance]'); await p.waitForTimeout(150);
+    { const { c, p } = await fresh(); await toRoute(p);
+      await pick(p, 'performance');
       check('athlete: asked for the sport', await p.isVisible('#obSport'));
       await p.click('#obSports [data-obsport=football]'); await p.waitForTimeout(150);
       const roles = await p.$$eval('#obRoles [data-obrole]', bs => bs.map(b => b.dataset.obrole));
@@ -58,8 +64,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       check('athlete: Performance lab has the same sport and position', st.combine?.sport === 'football' && st.combine?.role === role);
       await c.close(); }
     // Rehab: which area → the rehab plan.
-    { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=rehab]'); await p.waitForTimeout(150);
+    { const { c, p } = await fresh(); await toRoute(p);
+      await pick(p, 'rehab');
       check('rehab: asked where the injury is', await p.isVisible('#obInjury'));
       const first = await p.$eval('#obInjuries [data-obinjury]', b => b.dataset.obinjury);
       await p.click('#obInjuries [data-obinjury]'); await p.waitForTimeout(150); await finish(p); await p.waitForTimeout(800);
@@ -70,9 +76,10 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // asks it as one of the daily questions (#laterQ). The four questions before it are marked answered here (seeded
     // in localStorage) so the posture one is today's.
     { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]');
+      // complete brief 13 Dec 2026 §2: nine stages now; posture is still checked absent after every one of them.
       const seen = []; const note = async () => seen.push(await p.isVisible('#obPosture'));
-      await p.click('#aboutNext'); await note(); await p.click('#obBodySkip'); await note(); await p.click('#obTrainNext'); await note(); await p.click('#obDone'); await p.waitForTimeout(1200);
+      for (const sel of ['#obMake', '#aboutNext', '#obBodySkip', '#obAreas [data-area=physical]', '#obLifeSkip', '#obGoals [data-goal=muscle]', '#obTrainNext', '#obFoodSkip', '#obMindSkip', '#obBloodsLater']) { await p.click(sel); await note(); }
+      await p.click('#obDone'); await p.waitForTimeout(1200);
       check('posture: not a sign-up step, and sign-up ends on Home, not the camera', !seen.includes(true) && (await screenOn(p)) === 'today' && (await S(p)).profile.postureNext === undefined, `${seen} ${await screenOn(p)}`);
       await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); const now = Date.now(); s.profile.laterQ = { done: { activity: now, sleep: now, diet: now, stress: now } }; for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (s.profile[k]) s.profile[k] -= 864e5; /* not day one (master brief) */ localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
       await p.reload(); await p.waitForTimeout(800);
@@ -89,20 +96,20 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       check('posture: "Done today" is saved', /Done today/.test(await p.textContent('#homePosture')) && (await S(p)).posture.done.length === 1);
       await c.close(); }
     // Where you train and days a week (QK, 2026-12-04): home with dumbbells gets the dumbbell programme; 5 days re-packs a gym one.
-    { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]');
+    { const { c, p } = await fresh(); await toRoute(p);
+      await pick(p, 'physical'); await p.click('#obGoals [data-goal=muscle]');
       await finish(p, async () => { await p.click('#obWhere [data-where=home]'); await p.click('#obEquip [data-where=dumbbells]'); await p.click('#obDaysN [data-daysn="3"]'); });
       check('home with dumbbells: starts Dumbbell Den', (await S(p)).program?.id === 'dumbbellDen', (await S(p)).program?.id);
       await c.close(); }
-    { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]');
+    { const { c, p } = await fresh(); await toRoute(p);
+      await pick(p, 'physical'); await p.click('#obGoals [data-goal=muscle]');
       await finish(p, () => p.click('#obDaysN [data-daysn="5"]'));
       const st = await S(p);
       check('gym, 5 days: the goal\'s programme on 5 days, 5 training days picked', st.program?.days === 5 && st.plan?.days?.length === 5, JSON.stringify([st.program, st.plan?.days]));
       await c.close(); }
     // Five tabs, Me on Home.
-    { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=lose]'); await finish(p);
+    { const { c, p } = await fresh(); await toRoute(p);
+      await pick(p, 'physical'); await p.click('#obGoals [data-goal=lose]'); await finish(p);
       await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(200); /* today's exercises are in the workout overview (Start on Training, 2026-12-04) */
       const todayTxt = await p.evaluate(() => { window.__shred.openOverview(); const t = document.querySelector('#rsheetBody')?.textContent || ''; document.querySelector('#rsheetBack').click(); return t; });
       check('fat loss: today\'s workout ends with 20 min easy cardio', /Easy Cardio · 20 min/.test(todayTxt), todayTxt.slice(0, 300));

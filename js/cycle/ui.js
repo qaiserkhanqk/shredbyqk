@@ -48,10 +48,11 @@ const MSG = {
 let repo = null, root = null, onLifeStage = null, toast = () => {}, openErr = null, notified = new Set(), timer = null;
 let summaryMonths = null; // the doctor summary is shown only after the person asks; it is rebuilt on each render and never stored
 const flags = () => readFlags();
+let onTracking = null; // app hook: tracking was switched on by her consent here
 const now = () => ({ today: localToday(), nowMin: localMinutes(Date.now(), deviceTimeZone()) });
 
 export async function initCycle(opts) {
-  root = opts.root; toast = opts.toast; onLifeStage = opts.onLifeStage || null;
+  root = opts.root; toast = opts.toast; onLifeStage = opts.onLifeStage || null; onTracking = opts.onTracking || null;
   root.addEventListener('click', onClick); root.addEventListener('change', onChange);
   // Never swap the page under her finger: a redraw between press and release means the browser fires no click, so
   // her tap was silently lost (found investigating the intermittent Firefox two-tab failures, 2026-11-27). A redraw
@@ -175,9 +176,13 @@ export async function periodStartsForHair() {
   } catch { return null; }
 }
 
+// Private tools › Cycle (complete brief, stage 7): opening it shows the consent screen even before tracking is on.
+// Nothing is saved until she agrees there; agreeing is what switches tracking on.
+let exploring = false;
+export function exploreCycle() { exploring = true; }
 export async function renderCycle() {
   if (!root) return;
-  if (!flags().cycleTracking) { root.innerHTML = '<p class="muted small">Period tracking is switched off. Turn it on in Profile.</p>'; return; }
+  if (!flags().cycleTracking && !exploring) { root.innerHTML = '<p class="muted small">Period tracking is switched off. Turn it on in Profile.</p>'; return; }
   await ensureRepo();
   if (repo && !(await repo.refresh().catch(e => { openErr = e.code || 'UNKNOWN'; repo = null; return true; }))) { await reopen(); await ensureRepo(); }
   if (openErr) {
@@ -667,6 +672,7 @@ async function onClick(e) {
     consent: async () => {
       if (!root.querySelector('#cyAgree')?.checked) return toast('Tick the box to agree first.');
       await act(s => M.giveConsent(s), 'Cycle tracking is on');
+      if (!flags().cycleTracking) { setFlag('cycleTracking', true); exploring = false; onTracking?.(); } // her own agreement, in Cycle
       // "Not right now" at sign-up: open the mode she chose, ready to fill in (she still fills it in herself).
       const intent = onboardIntent(), sit = root.querySelector('#cySituation');
       if (sit && ['pregnant', 'postpartum', 'menopause'].includes(intent)) { sit.open = true; (root.querySelector('#cyPregStart') || sit).scrollIntoView?.({ block: 'center' }); }

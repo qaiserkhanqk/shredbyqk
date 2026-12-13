@@ -5,10 +5,10 @@
 // opts: route ('physical'|'sport'|'hybrid'|'rehab'|'wellbeing'; default physical), gender ('man'|'woman'|'other'),
 // age (number), name, heightCm, weightKg, goal (physical goal id), sport, role, level, season, injury (area label),
 // days (days a week on the training screen), well (wellbeing priority), finish (false: stop on the plan review),
-// accept ('use'|'later'). Returns nothing; the caller checks state.
+// accept ('use'|'later'), cycle ('explore'|'sleep'|'later': answers the private Cycle offer at stage 7), tap ('click' default, or 'tap' for touch contexts). Returns nothing; the caller checks state.
 const AREA = { physical: 'physical', sport: 'performance', hybrid: 'hybrid', rehab: 'rehab', wellbeing: 'mental' };
 async function signUp(p, o = {}) {
-  const route = o.route || 'physical', tap = async sel => { await p.click(sel); await p.waitForTimeout(60); };
+  const route = o.route || 'physical', how = o.tap || 'click', tap = async sel => { await p[how](sel); await p.waitForTimeout(60); };
   await tap('#obMake');
   // Stage 2 · About you
   if (o.name) await p.fill('#aboutName', o.name);
@@ -38,7 +38,8 @@ async function signUp(p, o = {}) {
   // Stage 6 · Nutrition (not shown for rehab and wellbeing)
   if (route !== 'rehab' && route !== 'wellbeing') await tap('#obFoodSkip');
   // Stage 7 · Optional health
-  await tap('#obMindSkip');
+  if (o.cycle) { await tap(`#obCycleOffer [data-cyoffer=${o.cycle}]`); await tap('#obMindNext'); } // private Cycle offer (adult women only)
+  else await tap('#obMindSkip');
   await tap('#obBloodsLater');
   // Stage 8 · Personalised plan
   if (o.finish === false) return;

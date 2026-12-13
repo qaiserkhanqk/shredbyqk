@@ -2,6 +2,7 @@
 // water, one-tap photo (mocked recognition server), and QK's weekly report.
 // Run: node tests/food.e2e.cjs [screenshot-dir]   (needs Playwright + Chromium)
 const { chromium } = require('playwright');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), SHOTS = process.argv[2];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg' };
@@ -43,8 +44,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const rows = () => p.$$('#foodLog .row');
 
   await p.goto('https://shred.local/');
-  await p.click('#obAreas [data-area=physical]'); await p.click('[data-goal=muscle]'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obTrainNext'); await p.fill('#welcomeName', 'Sara'); /* short sign-up 2026-12-12: focus, goal, about, body, training, plan (name optional, on the plan) */
-  await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
+  // complete brief 13 Dec 2026 §2: nine-stage sign-up via the shared helper. The old Monday tap on the plan screen is
+  // dropped: "Use my plan" now saves the training-day count from the days on the review (the old flow kept 3 even after
+  // the tap left 2), so the plan's default three days keep the 3-training-day target this file was written against.
+  await signUp(p, { goal: 'muscle', name: 'Sara' });
   // No photo server yet: Snap is hidden rather than shown and useless (QK's phone, 2026-11-30).
   check('today: "Snap meal" hidden until the photo server is set up', !(await p.isVisible('#snapMeal')));
   await p.click('#meBtn'); await p.click('#profileCard summary');

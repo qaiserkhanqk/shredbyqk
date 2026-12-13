@@ -37,18 +37,14 @@ async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
 }
 
 /** Gets past the sign-up if it is showing and leaves the app on its first screen. Returning users skip it.
- *  Short sign-up (QK, 2026-12-12): the focus question is the first screen; "calm" (mind) goes focus → about you →
- *  body (skipped) → plan, where the optional name is filled ("Test") before Start. No food, mind, posture, activity
- *  or bloods step any more: those are asked later by the Home card #laterQ. */
+ *  complete brief 13 Dec 2026 §2: the sign-up now opens on Welcome ("Make my plan"); the helper walks the nine-stage
+ *  flow on the General wellbeing route (the old "calm" focus) with the optional name "Test", skipping every optional
+ *  step, then "Use my plan". */
 async function finishSignUp(p, { tap = 'click' } = {}) {
   // Right after goto the app may not have shown the sign-up yet; checking too early skipped it and left it covering the page.
   await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(400);
   if (!(await p.isVisible('#welcome').catch(() => false))) return;
-  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip', '#obTrainNext']) {
-    if (await p.isVisible(sel).catch(() => false)) { await p[tap](sel); await p.waitForTimeout(120); }
-  }
-  if (await p.isVisible('#welcomeName').catch(() => false)) await p.fill('#welcomeName', 'Test');
-  if (await p.isVisible('#obDone').catch(() => false)) await p[tap]('#obDone');
+  if (await p.isVisible('#obMake').catch(() => false)) await require('./lib/signup.cjs').signUp(p, { route: 'wellbeing', name: 'Test', tap });
   await p.waitForTimeout(200);
 }
 async function openCycle(p, { tap = 'click' } = {}) {

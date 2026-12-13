@@ -2,6 +2,7 @@
 // is saved, nothing is sent, Undo puts it back, and the setting is honoured on the screen it belongs to.
 // Run: NODE_PATH=<playwright> node tests/hear-ui.cjs
 const { launch } = require('./browser.cjs');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
@@ -19,8 +20,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
     const K = 'shred_qk_v1', read = () => p.evaluate(k => JSON.parse(localStorage.getItem(k) || '{}'), K);
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
-    for (const s of ['#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#aboutNext', '#obBodySkip', '#obTrainNext']) { await p.click(s); await p.waitForTimeout(150); }
-    await p.fill('#welcomeName', 'Sara'); await p.click('#obDone'); await p.waitForTimeout(300);
+    // complete brief 13 Dec 2026 §2: nine-stage sign-up (Welcome first, route after body, name on About you) via the shared helper.
+    await signUp(p, { goal: 'muscle', name: 'Sara' }); await p.waitForTimeout(300);
     const say = async t => { await p.fill('#chatText', t); await p.press('#chatText', 'Enter'); await p.waitForTimeout(500); return p.evaluate(() => [...document.querySelectorAll('#chatThread .chat-msg')].at(-1)?.innerText || ''); };
     await p.evaluate(() => { scrollTo(0, 0); }); await p.click('#chatFab'); await p.waitForTimeout(300);
 

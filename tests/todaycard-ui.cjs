@@ -1,6 +1,7 @@
 // Home's Today card in the browser (QK, 2026-12-12): one sentence and exactly one filled button under the greeting.
 // Run: node tests/todaycard-ui.cjs
 const { launch } = require('./browser.cjs');
+const { signUp: walk } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream' };
@@ -21,12 +22,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.addInitScript(h => { Date.prototype.getHours = function () { return h; }; }, hour);
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
-    await p.click(`#obAreas [data-area=${area}]`);
-    if (area === 'physical') await p.click('#obGoals [data-goal]');
-    if (area === 'rehab') await p.click('#obInjuries [data-obinjury]');
-    await p.click('#aboutYou [data-gender=man]').catch(() => {});
-    await p.click('#aboutNext'); await p.click('#obBodySkip');
-    if (area === 'physical') await p.click('#obTrainNext');
+    // complete brief 13 Dec 2026 §2: nine-stage sign-up via the shared helper (route after body), stopping on the plan review.
+    await walk(p, { route: area === 'mental' ? 'wellbeing' : area, gender: 'man', finish: false });
     return { c, p };
   }
   const card = p => p.evaluate(() => {
@@ -61,7 +58,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await p.click('#obDone'); await p.waitForTimeout(900);
       let t = await card(p);
       check('no session, morning: the card asks how you feel, with one button', t.shown && t.other === 'Answer' && !t.start && /How do you feel today/.test(t.line), JSON.stringify(t));
-      await p.click('#tcBtn'); await p.waitForTimeout(700);
+      await p.click('#tcBtn', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(700); // a failed check above must not stop the later cases
       check('Answer brings the feel question into view', await p.evaluate(() => { const r = document.querySelector('#readyCard').getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }));
       await p.click('#readyCard [data-feel]').catch(() => {}); await p.waitForTimeout(700);
       t = await card(p);
@@ -74,7 +71,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await p.click('#obDone'); await p.waitForTimeout(900);
       const t = await card(p);
       check('no session, late evening: wind down with Calm now', t.other === 'Calm now' && /wind down/.test(t.line), JSON.stringify(t));
-      await p.click('#tcBtn'); await p.waitForTimeout(700);
+      await p.click('#tcBtn', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(700);
       check('Calm now opens the calm screen', (await screenOn(p)) === 'calm', await screenOn(p));
       await c.close();
     }

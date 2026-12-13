@@ -2,6 +2,7 @@
 // a clinician enters one in clinician mode, and the report shows the trend against the MCID.
 // Run: node tests/rehab-outcomes-ui.cjs
 const { launch } = require('./browser.cjs');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream' };
@@ -18,8 +19,8 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     const tap = async sel => { await p.click(sel); await p.waitForTimeout(150); };
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
     // Short sign-up (2026-12-12): focus first, no posture/activity/food/mind/bloods steps; the name is on the plan screen.
-    await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
-    await tap('#aboutNext'); await tap('#obBodySkip'); await p.fill('#welcomeName', 'Test'); await tap('#obDone'); await p.waitForTimeout(800);
+    // complete brief 13 Dec 2026 §2: sign-up is now Welcome → about you → body → route → week → route questions → food → optional health → plan (shared helper).
+    await signUp(p, { route: 'rehab', injury: 'Knee', name: 'Test' }); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
     await tap('#condList [data-screen]');
     for (let i = 0; ; i++) { const rows = await p.$$('#flagList .flag-q'); if (i >= rows.length) break; await (await rows[i].$('.no')).click(); }

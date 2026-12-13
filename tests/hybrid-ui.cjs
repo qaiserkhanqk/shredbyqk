@@ -24,22 +24,23 @@ const MOCK_GEO = () => {
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const tap = async sel => { await p.click(sel); await p.waitForTimeout(150); };
     const text = async sel => (await p.textContent(sel)) || '';
-    // Short sign-up (2026-12-12): the focus question is first; hybrid has no goal screen: about you, body, training, plan.
+    // complete brief 13 Dec 2026 §2: Welcome → about you → body → route ("Gym + running", the old "Hybrid athlete") →
+    // usual week → hybrid's own week questions → food → optional health → plan. The route list now comes after the body step.
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
-    check('sign-up offers "Hybrid athlete" on the first focus choice, right after the competitive athlete', await p.isVisible('#obAreas #obHybrid') && await p.evaluate(() => document.querySelector('#obAreas [data-area=performance]').nextElementSibling?.id === 'obHybrid'));
+    await tap('#obMake'); await p.fill('#aboutName', 'Test'); await tap('#aboutNext'); await tap('#obBodySkip');
+    // complete brief 13 Dec 2026 §2: label "Hybrid athlete" became "Gym + running"; still right after the sport route.
+    check('sign-up offers "Gym + running" on the route choice, right after sports performance', await p.isVisible('#obAreas #obHybrid') && /Gym \+ running/.test(await text('#obHybrid')) && await p.evaluate(() => document.querySelector('#obAreas [data-area=performance]').nextElementSibling?.id === 'obHybrid'));
     check('the goal step has no separate hybrid button any more', (await p.$$('#obGoal #obHybrid')).length === 0);
     await tap('#obHybrid');
-    check('hybrid skips the goal question (straight to about you), stored as physical health', await p.isVisible('#obAbout') && await p.evaluate(() => window.__shred.S.profile.area === 'physical' && window.__shred.S.profile.focus === 'train'));
+    // complete brief 13 Dec 2026 §2: every route goes to the usual week next (was: straight to about you, which now comes first).
+    check('hybrid skips the goal question (to the usual week), stored as physical health', await p.isVisible('#obLife') && !(await p.isVisible('#obGoal')) && await p.evaluate(() => window.__shred.S.profile.area === 'physical' && window.__shred.S.profile.focus === 'train'));
     check('choosing it sets the hybrid goal', await p.evaluate(() => window.__shred.S.profile.goal === 'hybrid'));
-    await tap('#aboutNext'); await tap('#obBodySkip');
-    // 2026-12-12: the body-goal and style rows left sign-up ("Keep it" and strength are the defaults; the body goal is
-    // changed in Nutrition). The old checks "Gain muscle sets the food goal" and "Pilates at home hides the kit" are
-    // deleted: those rows are never shown here, and the Home style question is not asked of hybrid athletes.
-    check('hybrid is asked the training questions after the body step, without the body-goal or style rows', await p.isVisible('#obTrain') && !(await p.isVisible('#obBodyQ')) && !(await p.isVisible('#obStyleQ')));
-    await tap('#obWhere [data-where=home]');
-    check('home shows the kit choices', await p.isVisible('#obEquip [data-where=dumbbells]'));
-    await tap('#obWhere [data-where=gym]');
-    await tap('#obTrainNext'); await p.fill('#welcomeName', 'Test'); await tap('#obDone');
+    await tap('#obLifeSkip');
+    // complete brief 13 Dec 2026 §2: hybrid now has its own week questions (#obHybridQ) instead of the shared training
+    // step, so the old "home shows the kit choices" check has no hybrid screen to run on; the body-goal and style rows
+    // must still not appear.
+    check('hybrid is asked its own week questions, without the body-goal or style rows', await p.isVisible('#obHybridQ') && await p.isVisible('#obRunGoal') && await p.isVisible('#obRunDays') && !(await p.isVisible('#obBodyQ')) && !(await p.isVisible('#obStyleQ')));
+    await tap('#obHybridNext'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obDone');
     await p.waitForTimeout(600);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
 
@@ -47,12 +48,20 @@ const MOCK_GEO = () => {
     await p.evaluate(() => document.querySelector('[data-tab=train]')?.click()); await p.waitForTimeout(300);
     // A hybrid sign-up: the hybrid week is the programme on Training (QK 2026-12-11), so the entry is the programme card.
     await p.waitForSelector('#hyTrainLine', { timeout: 4000 }).catch(() => {});
-    check('the Training tab shows the hybrid programme card, asking to build the week', await p.isVisible('#hyTrainLine') && /Build your hybrid week/.test(await text('#progHero')));
-    await tap('#hyTrainLine'); await p.waitForSelector('#hySetup', { timeout: 4000 }).catch(() => {});
-    check('the hybrid screen opens on the setup', await p.isVisible('#hySetup'));
+    // complete brief 13 Dec 2026 §2: "Use my plan" now saves the hybrid week chosen at sign-up, so Training shows that
+    // week (was: a card asking to build it) and the hybrid screen opens on the week; the setup is one Edit away.
+    check('the Training tab shows the hybrid programme card with the week from sign-up', await p.isVisible('#hyTrainLine') && /HYBRID ATHLETE|Hybrid athlete/i.test(await text('#progHero')) && !/Build your hybrid week/.test(await text('#progHero')), (await text('#progHero')).slice(0, 120));
+    await tap('#hyTrainLine'); await p.waitForSelector('#hyWeek .hy-day', { timeout: 4000 }).catch(() => {});
+    check('the hybrid screen opens on the saved week', (await p.$$('#hyWeek .hy-day')).length === 7 && await p.isVisible('#hyEdit'));
+    await tap('#hyEdit'); await p.waitForSelector('#hySetup', { timeout: 4000 }).catch(() => {});
+    check('Edit opens the setup', await p.isVisible('#hySetup'));
     await p.selectOption('#hyRunGoal', 'half'); await p.selectOption('#hyRunDays', '4');
     await p.selectOption('#hyGymGoal', 'strength'); await p.selectOption('#hyGymDays', '3'); await p.selectOption('#hyPriority', 'run');
     await tap('#hySave'); await p.waitForTimeout(300);
+    // complete brief 13 Dec 2026 section 4: sign-up saved 5 active days with no doubles, so 4 runs + 3 gym cannot fit. The
+    // setup now stays open with the solver's explanation and one-tap fixes, instead of saving an all-rest week.
+    check('a week that cannot fit is explained, with fixes, and not saved', await p.isVisible('#hySaveConflict') && (await p.$$('#hySaveConflict [data-hychoice]')).length > 0 && await p.evaluate(() => window.__shred.S.hybrid.side.goal !== 'strength'), await text('#hySaveConflict').catch(() => ''));
+    await tap('#hySaveConflict [data-hychoice="0"]'); await p.waitForTimeout(300);
     check('one week with 7 days shows', (await p.$$('#hyWeek .hy-day')).length === 7);
     const wk = await text('#hyWeek');
     check('the week has a long run, gym sessions and "Why" lines', /Long run/i.test(wk) && /Why:/.test(wk) && await p.evaluate(() => window.__shred.S.hybrid.side.goal === 'strength'));
@@ -60,7 +69,10 @@ const MOCK_GEO = () => {
     // Switching to sport regenerates
     await tap('#hyEdit'); await tap('[data-hyside=sport]');
     check('switching to "+ Sport" shows sport, match day and training days', await p.isVisible('#hySport') && await p.isVisible('#hyMatchDay') && (await p.$$('#hyPractice [data-hyprac]')).length === 7);
-    await p.selectOption('#hySport', 'football'); await p.selectOption('#hyMatchDay', '5'); await tap('#hySave');
+    await p.selectOption('#hySport', 'football'); await p.selectOption('#hyMatchDay', '5'); await tap('#hySave'); await p.waitForTimeout(300);
+    // complete brief 13 Dec 2026 section 4: the same saved 5-day limit applies to the sport week; when it cannot fit,
+    // the person picks one of the whole fixes offered (each is checked to fit before it is shown).
+    if (await p.isVisible('#hySaveConflict')) { check('the sport week offers a fix that fits', (await p.$$('#hySaveConflict [data-hychoice]')).length > 0, await text('#hySaveConflict')); await tap('#hySaveConflict [data-hychoice="0"]'); await p.waitForTimeout(300); }
     check('the sport week shows the match on Saturday', /Match/i.test(await text('#hyWeek .hy-day[data-dow="5"]')));
 
     // Record a simulated run: 2.2 km north at 3.3 m/s, with a 30 s stop at 1.1 km.

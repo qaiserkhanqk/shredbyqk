@@ -2,6 +2,7 @@
 // mean" and are never added unless picked, a restaurant's name is not a food, and nothing is saved before Log it.
 // Run: node tests/voicetier-ui.cjs [screenshot-dir]   (needs Playwright + Chromium)
 const { chromium } = require('playwright');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), SHOTS = process.argv[2];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg' };
@@ -22,7 +23,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const shot = async n => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: true }); };
 
   await p.goto('https://shred.local/');
-  await p.click('#obAreas [data-area=physical]'); await p.click('[data-goal=muscle]'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obTrainNext'); await p.fill('#welcomeName', 'Sara'); /* short sign-up 2026-12-12: focus, goal, about, body, training, plan (name optional, on the plan) */
+  await signUp(p, { goal: 'muscle', name: 'Sara', finish: false }); /* complete brief 13 Dec 2026 §2: nine-stage sign-up via the shared helper; stops on the plan review */
   await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
   await p.click('.tabs [data-tab=food]');
 

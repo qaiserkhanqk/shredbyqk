@@ -1,6 +1,7 @@
 // Screenshots of the main journeys for QK (2026-12-06): a woman tracking her cycle, someone in knee rehab, an athlete.
 // Run: node tests/screens-flow.cjs [cycle|rehab|athlete]   → docs/screenshots/flow-2026-12-06/*.png
 const { launch } = require('./browser.cjs');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'docs/screenshots/flow-2026-12-06');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
@@ -18,7 +19,9 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.goto('https://shred.local/'); await p.waitForTimeout(500); return { c, p }; // short sign-up (2026-12-12): opens on the focus question; the name is typed on the plan screen
   }
   const tap = async (p, sel) => { await p.click(sel); await p.waitForTimeout(200); };
-  const rest = async p => { await tap(p, '#aboutNext'); await tap(p, '#obBodySkip'); if (await p.isVisible('#obTrainNext')) await tap(p, '#obTrainNext'); await p.fill('#welcomeName', 'Sara'); await tap(p, '#obDone'); await p.waitForTimeout(1000); };
+  // complete brief 13 Dec 2026 §2: the nine-stage sign-up via the shared helper; a woman who wants her cycle picks
+  // "Explore Cycle" in the private offer (stage 7) instead of answering a period question on About you.
+  const walk = async (p, o) => { await signUp(p, { name: 'Sara', ...o }); await p.waitForTimeout(1000); };
   // Whole page in one image with the tab bar where it really sits (a full-page capture paints fixed bars mid-page).
   const shot = async (p, name) => { await p.waitForTimeout(400); const h = Math.min(6000, await p.evaluate(() => document.documentElement.scrollHeight));
     await p.setViewportSize({ width: 390, height: Math.max(844, h) }); await p.waitForTimeout(300); await p.screenshot({ path: path.join(OUT, name + '.png') });
@@ -27,9 +30,7 @@ fs.mkdirSync(OUT, { recursive: true });
   try {
     if (!ONLY || ONLY === 'cycle') { // A woman who tracks her periods
       const { c, p } = await fresh();
-      await tap(p, '#obAreas [data-area=physical]'); await tap(p, '#obGoals [data-goal=lose]'); // then about you (training comes after height and weight now)
-      await tap(p, '#aboutYou [data-about=gender][data-val="woman"]'); await p.fill('#aboutYears', '29'); await p.dispatchEvent('#aboutYears', 'change'); await p.waitForTimeout(150);
-      await tap(p, '#aboutYou [data-about=periods][data-val="yes"]'); await rest(p);
+      await walk(p, { goal: 'lose', gender: 'woman', age: 29, cycle: 'explore' });
       await shot(p, '01-cycle-consent');
       await p.check('#cyAgree'); await tap(p, '[data-act=consent]'); await p.waitForTimeout(500);
       await p.fill('#cyZaraLast', day(-5)); await p.fill('#cyZaraBefore', day(-33)); await tap(p, '[data-act=zaraFirstSave]'); await p.waitForTimeout(800);
@@ -40,7 +41,7 @@ fs.mkdirSync(OUT, { recursive: true });
     }
     if (!ONLY || ONLY === 'rehab') { // Knee rehab
       const { c, p } = await fresh();
-      await tap(p, '#obAreas [data-area=rehab]'); await tap(p, '#obInjuries [data-obinjury=Knee]'); await rest(p);
+      await walk(p, { route: 'rehab', injury: 'Knee' });
       await p.evaluate(() => { window.__shred.S.profile.age = 30; });
       await shot(p, '05-rehab-start');
       await tap(p, '#condList [data-cond=mcl]');
@@ -54,9 +55,11 @@ fs.mkdirSync(OUT, { recursive: true });
     }
     if (!ONLY || ONLY === 'athlete') { // Performance: football midfielder
       const { c, p } = await fresh();
-      await tap(p, '#obAreas [data-area=performance]'); await tap(p, '#obSports [data-obsport=football]');
+      await tap(p, '#obMake'); await p.fill('#aboutName', 'Sara'); await tap(p, '#aboutNext'); await tap(p, '#obBodySkip');
+      await tap(p, '#obAreas [data-area=performance]'); await tap(p, '#obLifeSkip'); await tap(p, '#obSports [data-obsport=football]');
       const roles = await p.$$eval('#obRoles [data-obrole]', bs => bs.map(x => x.dataset.obrole)); await tap(p, `#obRoles [data-obrole="${roles.find(r => /mid/i.test(r)) || roles[0]}"]`);
-      await rest(p);
+      for (const sel of ['#obTrainNext', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obDone']) await tap(p, sel);
+      await p.waitForTimeout(1000);
       await go(p, 'today'); await shot(p, '10-home-athlete');
       await go(p, 'train'); await shot(p, '11-training-athlete');
       await p.click('#athleteTools [data-go=combine]'); await p.waitForTimeout(600); await p.evaluate(() => window.scrollTo(0, 0)); await shot(p, '12-performance-lab-combine');
@@ -64,9 +67,7 @@ fs.mkdirSync(OUT, { recursive: true });
     }
     if (!ONLY || ONLY === 'tour') { // Every tab for a woman who tracks her periods, with the default features
       const { c, p } = await fresh();
-      await tap(p, '#obAreas [data-area=physical]'); await tap(p, '#obGoals [data-goal=lose]'); // then about you (training comes after height and weight now)
-      await tap(p, '#aboutYou [data-about=gender][data-val="woman"]'); await p.fill('#aboutYears', '29'); await p.dispatchEvent('#aboutYears', 'change'); await p.waitForTimeout(150);
-      await tap(p, '#aboutYou [data-about=periods][data-val="yes"]'); await rest(p);
+      await walk(p, { goal: 'lose', gender: 'woman', age: 29, cycle: 'explore' });
       await p.check('#cyAgree'); await tap(p, '[data-act=consent]'); await p.waitForTimeout(500);
       await p.fill('#cyZaraLast', day(-5)); await p.fill('#cyZaraBefore', day(-33)); await tap(p, '[data-act=zaraFirstSave]'); await p.waitForTimeout(800);
       for (const [t, n] of [['today', '21-tour-home'], ['train', '22-tour-training'], ['food', '23-tour-nutrition'], ['longevity', '24-tour-longevity'], ['brain', '25-tour-mind'], ['cycle', '26-tour-cycle']]) { await go(p, t); await shot(p, n); }

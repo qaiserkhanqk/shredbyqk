@@ -190,7 +190,7 @@ import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
 let cycleUI = null;
 let hybridUI = null; // hybrid athlete + run recording (js/hybrid-ui.js)
 const hybridMod = () => (hybridUI ||= import('./hybrid-ui.js').then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t) }); return m; }));
-const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onLifeStage: x => { if (lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding)) persist(); } }); return m; }));
+const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => applyCycleFlag(), onLifeStage: x => { if (lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding)) persist(); } }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
@@ -5546,12 +5546,15 @@ function renderNext(level) {
   const p = S.rehab?.active, c = p && COND[p.cond];
   const morningDue = p ? p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3) : null;
   if (level === undefined) { const t = todayCheck(), band = bandToday(S); level = t ? recommendToday({ check: t, history: S.readiness.filter(x => x !== t), sessions: S.loads, band }).level : band.lighter ? 'adjust' : null; }
+  // General wellbeing with no training plan (complete brief, stage 3): no workout day, and no "rest day" either.
+  const noTraining = S.profile.focus === 'calm' && !activeProgram() && !hybridToday();
   const step = nextStep({
     hour: now.getHours(), weekday: now.getDay(), plan: hybridToday() ? { ...(S.plan || {}), days: hybridToday().planDays } : S.plan || { days: [] }, focus: S.profile.focus || 'train', readiness: level,
     trainedToday: S.sessions.some(s => !s.demo && dayKey(s.at) === today) || S.checkins.some(x => dayKey(x.at) === today),
     calmedToday: (S.calm || []).some(x => dayKey(x.at) === today),
     // A week confirmed at sign-up (complete brief, stage 9): a rest day stays a rest day, even on day one.
     neverTrained: !S.profile.planAcceptedAt && !S.sessions.some(x => !x.demo),
+    noTraining,
     rehab: p ? { name: c.name, phase: p.phase, phases: c.phases.length, morningDue: !!morningDue } : null,
     workout: { name: todayName(), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()), count: todayItems().length },
     inProgress: wlOpen(),
@@ -5565,7 +5568,7 @@ function renderNext(level) {
   // it used to open one exercise on its own, with no list and no way to move between exercises); calm is second.
   // A check-in that says rest, or a calm-focus day with no session planned: still one tap from training.
   if (step.kind === 'calm' && step.eyebrow === 'Recovery day') step.kind = 'rest';
-  if (step.kind === 'calm' && step.eyebrow === 'For you today') Object.assign(step, { kind: 'rest', eyebrow: 'Rest day', title: 'Rest is part of the plan', sub: 'If you want to move today, a short walk or a calm session is plenty.' });
+  if (step.kind === 'calm' && step.eyebrow === 'For you today' && !noTraining) Object.assign(step, { kind: 'rest', eyebrow: 'Rest day', title: 'Rest is part of the plan', sub: 'If you want to move today, a short walk or a calm session is plenty.' });
   // A workout offered on a day that isn't one of their training days (first session, or a programme day falling on a
   // rest day): say so, so the card agrees with the calendar's "Rest" (UX sweep #24).
   if (step.kind === 'workout' && S.plan?.days?.length && !S.plan.days.includes(new Date().getDay())) step.eyebrow = /lighter/.test(step.eyebrow) ? 'Optional today · go a bit lighter' : 'Optional today · rest day'; // keep the readiness advice
@@ -5787,7 +5790,8 @@ function applyCycleFlag() {
   const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ $('#cycleTabBtn').hidden = !on; if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = true; /* its own tab (QK, 2026-12-06), plus the Home card */ if (!on && $('#cycle').classList.contains('on')) tab('today'); $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
 // Availability is not tracking: opening it shows Cycle's own consent screen; nothing is saved before she agrees.
 function drawMeCycle() { const b = $('#meCycle'); if (b) b.hidden = !(S.profile.gender === 'woman' && +S.profile.age >= 18) || !!S.prefs?.cycleHidden; }
-$('#meCycle')?.addEventListener('click', () => tab('cycle'));
+const exploreCycle = () => cycleMod().then(m => { m.exploreCycle(); tab('cycle'); });
+$('#meCycle')?.addEventListener('click', exploreCycle);
 $('#flagCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 $('#profileCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
 
@@ -6378,7 +6382,7 @@ function finishWelcome() {
   if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan');
   if (S.program || S.hybrid) delete S.profile.planDeferred;
   $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday(); tab(obRoute === 'cycle' ? 'cycle' : 'today');
-  if (obCycleNext === 'explore') setTimeout(() => tab('cycle'), 400); // she asked to look: the Cycle screen asks for consent first and saves nothing before it
+  if (obCycleNext === 'explore') setTimeout(exploreCycle, 400); // she asked to look: the Cycle screen asks for consent first and saves nothing before it
   else if (obCycleNext === 'sleep') setTimeout(() => tab('brain'), 400);
   if (S.profile.goal === 'athlete' && !S.athlete && !S.profile.planDeferred) setTimeout(() => { tab('train'); openAthlete('sport'); }, 600);
   if (obArea === 'rehab' && S.profile.injuryArea) setTimeout(() => { rehabArea = S.profile.injuryArea; tab('rehab'); }, 600);

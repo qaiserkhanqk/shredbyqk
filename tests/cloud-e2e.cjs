@@ -2,6 +2,7 @@
 // Runs the real app and dashboard in Chromium against a fake Supabase (in memory), so no account is needed.
 // Run: node tests/cloud-e2e.cjs
 const { chromium } = require('playwright');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
@@ -85,7 +86,7 @@ function fakeSupabase(route) {
   // Client: sign up, log two sets (injected), connect to the coach.
   const c = await ctx.newPage(); c.on('pageerror', e => errs.push('client: ' + e.message));
   await c.goto('https://shred.local/');
-  await c.click('#obAreas [data-area=physical]'); await c.click('[data-goal=lose]'); await c.click('#aboutNext'); await c.click('#obBodySkip'); await c.click('#obTrainNext'); await c.fill('#welcomeName', 'Sara'); /* short sign-up 2026-12-12: focus, goal, about, body, training, plan (name optional, on the plan) */ await c.click('#obDone');
+  await signUp(c, { goal: 'lose', name: 'Sara' }); /* complete brief 13 Dec 2026 §2: nine-stage sign-up via the shared helper */
   await c.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); const now = Date.now(); S.sessions = [0, 1].map(i => ({ at: now - 3600e3 + i * 6e4, ex: 'squat', name: 'Back Squat', reps: 8, good: 8 - i, kg: 60 })); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await c.reload(); await c.waitForTimeout(400);
   await c.click('#meBtn'); await c.click('#coachLink summary');

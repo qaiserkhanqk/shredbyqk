@@ -2,6 +2,7 @@
 // on a held meal, Training's next-set outline, Longevity's next step, Brain's first step, Mind's support link and the
 // step after a mood tap. Run: node tests/screens-ui.cjs
 const { launch } = require('./browser.cjs');
+const { signUp: walk } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream' };
@@ -20,11 +21,10 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
-    await p.click(`#obAreas [data-area=${area}]`);
-    if (area === 'physical') await p.click('#obGoals [data-goal]');
-    await p.click('#aboutYou [data-gender=man]').catch(() => {});
-    await p.click('#aboutNext'); await p.click('#obBodySkip');
-    if (area === 'physical') { for (let i = 0; i < 7 && await p.$('#obDays [data-day][aria-pressed=false]'); i++) await p.click('#obDays [data-day][aria-pressed=false]'); await p.click('#obTrainNext'); }
+    // complete brief 13 Dec 2026 §2: nine-stage sign-up via the shared helper (route after body), stopping on the plan
+    // review so a physical plan can train every day (today always has a workout).
+    await walk(p, { route: area === 'mental' ? 'wellbeing' : area, gender: 'man', finish: false });
+    if (area === 'physical') for (let i = 0; i < 7 && await p.$('#obDays [data-day][aria-pressed=false]'); i++) await p.click('#obDays [data-day][aria-pressed=false]');
     await p.click('#obDone'); await p.waitForTimeout(900);
     return { c, p };
   }

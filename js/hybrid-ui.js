@@ -48,12 +48,15 @@ function readinessLevel() {
   try { return recommendToday({ check: c, history: R.filter(x => x !== c), sessions: S().loads || [] }).level; } catch { return null; }
 }
 function weekNo() { const h = HY(); return Math.max(1, Math.floor((Date.now() - (h?.startedAt || Date.now())) / (7 * 864e5)) + 1); }
+function weekFor(h) {
+  const sport = h.side.kind === 'sport' ? SPORTS.find(s => s.id === h.side.sport) : null;
+  return H.hybridWeek({ run: h.run, side: { ...h.side, sport }, priority: h.priority, week: weekNo(), vdot: S().run?.test?.vdot || null, S: S(),
+    prefs: h.prefs, weekStart: H.mondayOf(Date.now()), lastValid: h.lastValid || null });
+}
 export function currentWeek() {
   const h = HY(); if (!h) return null;
-  const sport = h.side.kind === 'sport' ? SPORTS.find(s => s.id === h.side.sport) : null;
   // The calendar solver lays out the week (weekly preferences in h.prefs, when set); the list, gymFor and todayGym all read this one week.
-  const w = H.hybridWeek({ run: h.run, side: { ...h.side, sport }, priority: h.priority, week: weekNo(), vdot: S().run?.test?.vdot || null, S: S(),
-    prefs: h.prefs, weekStart: H.mondayOf(Date.now()), lastValid: h.lastValid || null });
+  const w = weekFor(h);
   const lvl = readinessLevel(); if (!lvl || lvl === 'go') return { w, note: '' };
   const a = H.adjustDay(w, todayDow(), lvl); return { w: a.week, note: a.note };
 }
@@ -398,7 +401,9 @@ document.addEventListener('click', async e => {
   if (!document.getElementById('hybrid')?.contains(t)) return;
   const side = t.closest('[data-hyside]'); if (side) { const d = readSetupInto(draft()); d.side.kind = side.dataset.hyside; if (d.side.kind === 'sport') d.side.sport ||= SPORTS[0].id; else { d.side.goal ||= 'general'; d.side.days ||= 2; } return drawSetupWith(d); }
   const pr = t.closest('[data-hyprac]'); if (pr) { const d = draft(); const i = +pr.dataset.hyprac, P = (d.side.practiceDays ||= []); d.side.practiceDays = P.includes(i) ? P.filter(x => x !== i) : [...P, i].sort(); return drawSetupWith(d); }
-  if (id === 'hySave') { const d = draft(); const x = readSetupInto(d); S().hybrid = x; delete S().hybridDraft; S().trainPick = { kind: 'hybrid', at: Date.now() };  /* the hybrid week is now the programme on Training (js/trainmode.js) */ ctx.persist(); ctx.toast('Your hybrid week is ready.'); return renderHybrid('week'); }
+  const hc = t.closest('[data-hychoice]');
+  if (hc && saveConflict) { const c = saveConflict.choices[+hc.dataset.hychoice]; if (!c) return; saveConflict = null; S().hybridDraft = c.draft; return trySave(c.draft); }
+  if (id === 'hySave') return trySave(readSetupInto(draft()));
   if (id === 'hyEdit') { S().hybridDraft = structuredClone(h); return drawSetupWith(S().hybridDraft); }
   if (id === 'hyRecStart') { S().runGearDefault = $('#hyRecGear')?.value || ''; return startRec(); }
   if (id === 'hyRecPause' && rec) { rec.manualPause = !rec.manualPause; if (!rec.manualPause) { rec.resumeNext = true; rec.seg++; } ctx.say(rec.manualPause ? 'Paused.' : 'Resumed.'); return renderHybrid(); }
@@ -445,6 +450,36 @@ document.addEventListener('change', async e => {
 });
 // The setup form keeps a draft while it is open, so switching Gym/Sport or tapping training days doesn't lose choices.
 function draft() { return (S().hybridDraft ||= structuredClone(HY() || { startedAt: Date.now(), run: { goal: 'k10', days: 3 }, side: { kind: 'gym', goal: 'general', days: 2, practiceDays: [1, 3], matchDay: 5 }, priority: 'balanced' })); }
+// Complete brief, section 4: a setup whose sessions cannot fit the saved weekly preferences (e.g. 5 days, no doubles
+// chosen at sign-up, then 4 runs + 3 gym) is never saved as an empty week. The setup stays open with the solver's
+// own explanation and one-tap fixes (explainConflict choices); the previous week stays in place until one is chosen.
+let saveConflict = null;
+// Each button is a whole fix: a choice that still does not fit is joined with the next choice it needs (at most two
+// steps, e.g. "Add a day, and allow a double on Tuesday"); session-count choices are kept as they are.
+function applyChoice(x, c) {
+  const y = structuredClone(x);
+  if (c.prefs) y.prefs = { ...(y.prefs || {}), ...c.prefs }; // raw form, as sign-up saves it (hybridWeek normalises; weekPrefs is not idempotent)
+  if (c.session?.total) { // fewer sessions: take them from the side that does not come first, keeping one of each
+    let over = (y.run.days || 0) + (y.side.kind === 'gym' ? y.side.days || 0 : 0) - c.session.total;
+    while (over > 0) { if (y.side.kind === 'gym' && y.priority !== 'gym' && y.side.days > 1) y.side.days--; else if (y.run.days > 1) y.run.days--; else if (y.side.kind === 'gym' && y.side.days > 1) y.side.days--; else break; over--; } }
+  return y;
+}
+function fullFixes(x, choices) {
+  const out = [];
+  for (const c of choices) {
+    const y = applyChoice(x, c), w = weekFor(y);
+    if (w.ok) { out.push({ label: c.label, draft: y }); continue; }
+    for (const c2 of w.conflict?.choices || []) { const z = applyChoice(y, c2); if (weekFor(z).ok) { out.push({ label: `${c.label}, and ${c2.label.charAt(0).toLowerCase()}${c2.label.slice(1)}`, draft: z }); break; } }
+  }
+  return out.slice(0, 3);
+}
+function trySave(x) {
+  if (x.prefs) { const w = weekFor(x); if (!w.ok && w.conflict) { saveConflict = { draft: x, choices: fullFixes(x, w.conflict.choices || []) }; drawSetupWith(x);
+    const box = document.createElement('div'); box.className = 'card stack'; box.id = 'hySaveConflict'; box.setAttribute('role', 'alert');
+    box.innerHTML = `<p class="small" style="margin:0"><b>${esc(w.conflict.message)}</b></p>${saveConflict.choices.length ? `<div class="row" style="flex-wrap:wrap;gap:8px">${saveConflict.choices.map((c, i) => `<button type="button" class="mchip" data-hychoice="${i}">${esc(c.label)}</button>`).join('')}</div>` : '<p class="muted small" style="margin:0">Change the run or gym days above.</p>'}`;
+    $('#hybridRoot').prepend(box); return; } }
+  saveConflict = null; S().hybrid = x; delete S().hybridDraft; S().trainPick = { kind: 'hybrid', at: Date.now() }; ctx.persist(); ctx.toast('Your hybrid week is ready.'); return renderHybrid('week');
+}
 function readSetupInto(d) {
   if ($('#hyRunGoal')) d.run = { goal: $('#hyRunGoal').value, days: +$('#hyRunDays').value };
   if ($('#hyPriority')) d.priority = $('#hyPriority').value;

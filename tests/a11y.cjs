@@ -3,6 +3,7 @@
 // If axe-core is missing the run FAILS (exit 1) and says so; it never reports a skipped audit as passed.
 // Critical and serious violations fail; moderate and minor ones are listed. Run: node tests/a11y.cjs
 const { launch, openCycle } = require('./browser.cjs');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
@@ -65,15 +66,20 @@ const ALL = { cycleTracking: true, phaseEducation: true, patternInsights: true, 
       const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
       const cl = async s => { await p.click(s); await p.waitForTimeout(250); };
       await p.goto('https://shred.local/'); await p.waitForTimeout(700);
-      // Short sign-up (2026-12-12): focus, goal, about you, height and weight, training, plan (with the optional name).
-      // The name, posture, activity, food and sleep-and-stress screens are gone, so their audits went with them.
-      await audit(p, 'sign-up: main focus'); await cl('[data-focus=train]');
-      await audit(p, 'sign-up: goal'); await cl('#obGoals [data-goal=lose]');
-      await cl('#aboutYou [data-about=gender][data-val=woman]'); await p.fill('#aboutYears', '31'); await p.dispatchEvent('#aboutYears', 'change'); await p.waitForTimeout(150);
+      // complete brief 13 Dec 2026 §2: nine-stage sign-up; every stage is audited, including the new welcome, route,
+      // usual week, food, optional health (with the private Cycle offer for an adult woman), bloods and plan review.
+      await audit(p, 'sign-up: welcome'); await cl('#obMake');
+      await p.fill('#aboutName', 'Sara'); await cl('#aboutYou [data-about=gender][data-val=woman]'); await p.fill('#aboutYears', '31'); await p.dispatchEvent('#aboutYears', 'change'); await p.waitForTimeout(150);
       await audit(p, 'sign-up: about you'); await cl('#aboutNext');
       await audit(p, 'sign-up: height and weight'); await p.fill('#obHeightCm', '163'); await p.fill('#obWeight', '70'); await cl('#obBodyNext');
+      await audit(p, 'sign-up: what are you training for'); await cl('#obAreas [data-area=physical]');
+      await audit(p, 'sign-up: your usual week'); await cl('#obLifeSkip');
+      await audit(p, 'sign-up: goal'); await cl('#obGoals [data-goal=lose]');
       await audit(p, 'sign-up: training'); await cl('#obTrainNext');
-      await p.fill('#welcomeName', 'Sara'); await audit(p, 'sign-up: plan'); await cl('#obDone'); await p.waitForTimeout(600);
+      await audit(p, 'sign-up: food'); await cl('#obFoodSkip');
+      await audit(p, 'sign-up: optional health and private Cycle offer'); await cl('#obMindSkip');
+      await audit(p, 'sign-up: bloods'); await cl('#obBloodsLater');
+      await audit(p, 'sign-up: plan'); await cl('#obDone'); await p.waitForTimeout(600);
       await p.goto('https://shred.local/'); await p.waitForTimeout(900);
       for (const [t, label] of [['today', 'Home'], ['train', 'Training'], ['food', 'Nutrition'], ['brain', 'Mind']]) {
         await p.click(`.tabs [data-tab=${t}]`); await p.waitForTimeout(600); await audit(p, `${label} tab`);
@@ -92,8 +98,7 @@ const ALL = { cycleTracking: true, phaseEducation: true, patternInsights: true, 
       const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
       const cl = async s => { await p.click(s); await p.waitForTimeout(250); };
       await p.goto('https://shred.local/'); await p.waitForTimeout(500);
-      for (const s of ['#obAreas [data-area=rehab]', '#obInjuries [data-obinjury=Knee]', '#aboutNext', '#obBodySkip']) await cl(s); // rehab has no training step
-      await p.fill('#welcomeName', 'Test'); await cl('#obDone');
+      await signUp(p, { route: 'rehab', injury: 'Knee', name: 'Test' }); // complete brief 13 Dec 2026 §2: nine-stage sign-up via the shared helper
       await p.evaluate(() => { window.__shred.S.profile.age = 40; window.__shred.S.profile.ageSetAt = Date.now(); });
       await p.waitForSelector('#jtCard', { timeout: 5000 });
       for (const sec of ['diary', 'map', 'meds', 'bone', 'fn', 'review', 'about']) {

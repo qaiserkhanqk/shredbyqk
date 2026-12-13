@@ -1,6 +1,7 @@
 // Rehab red flags in the real app (comparison doc 2026-12-06, Part 1 gap #4): the under-18 gate on the safety check,
 // "Stop: something feels wrong" pausing the programme, and the discharge screen. Run: node tests/rehab-redflags-ui.cjs
 const { launch } = require('./browser.cjs');
+const { signUp: walkSignUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream' };
@@ -15,8 +16,8 @@ async function signUp(b, errs) {
   const tap = async sel => { await p.click(sel); await p.waitForTimeout(150); };
   await p.goto('https://shred.local/'); await p.waitForTimeout(400);
   // Short sign-up (2026-12-12): focus first, no posture/activity/food/mind/bloods steps; the name is on the plan screen.
-  await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
-  await tap('#aboutNext'); await tap('#obBodySkip'); await p.fill('#welcomeName', 'Test'); await tap('#obDone'); await p.waitForTimeout(800);
+  // complete brief 13 Dec 2026 §2: sign-up is now Welcome → about you → body → route → week → route questions → food → optional health → plan (shared helper).
+  await walkSignUp(p, { route: 'rehab', injury: 'Knee', name: 'Test' }); await p.waitForTimeout(800);
   return { c, p, tap };
 }
 const answer = async (p, pick = () => 'no') => {

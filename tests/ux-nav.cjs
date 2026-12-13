@@ -1,6 +1,7 @@
 // UX sweep, December 2026 (docs/ux-sweep-2026-12.md): navigation and Home fixes #16–#20, #25, #26.
 // Run: node tests/ux-nav.cjs   (E2E_BROWSER=chromium|firefox|webkit)
 const { launch, finishSignUp } = require('./browser.cjs');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
@@ -23,8 +24,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // sign-up has no food step; the eating question is asked later on Home (#laterQ). Sign-up here is just the way in.
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
   await p.waitForSelector('#welcome', { timeout: 5000 }).catch(() => {});
-  for (const sel of ['#ob2 [data-focus=calm]', '#aboutNext', '#obBodySkip']) { await p.click(sel); await p.waitForTimeout(150); }
-  await p.fill('#welcomeName', 'Sara'); await p.click('#obDone'); await p.waitForTimeout(400); // the name (for #16's "S") is typed on the plan screen now
+  // complete brief 13 Dec 2026 §2: Welcome → … → plan; the name (for #16's "S") is typed on About you now. Wellbeing route as before (the old "calm" focus).
+  await signUp(p, { route: 'wellbeing', name: 'Sara' }); await p.waitForTimeout(400);
   for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
 
   // #26: the tour is the first thing under the greeting while it's unfinished.

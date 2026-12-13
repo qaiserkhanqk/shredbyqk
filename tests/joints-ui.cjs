@@ -1,5 +1,6 @@
 // Joints, flares and medicines on the Rehab page (js/joints-ui.js), in the real app. Run: node tests/joints-ui.cjs
 const { launch } = require('./browser.cjs');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream' };
@@ -18,8 +19,8 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     const text = sel => p.textContent(sel);
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
     // Short sign-up (2026-12-12): focus first, no posture/activity/food/mind/bloods steps; the name is on the plan screen.
-    await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
-    await tap('#aboutNext'); await tap('#obBodySkip'); await p.fill('#welcomeName', 'Test'); await tap('#obDone'); await p.waitForTimeout(800);
+    // complete brief 13 Dec 2026 §2: sign-up is now Welcome → about you → body → route → week → route questions → food → optional health → plan (shared helper).
+    await signUp(p, { route: 'rehab', injury: 'Knee', name: 'Test' }); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; window.__shred.S.profile.ageSetAt = Date.now(); });
     const appSrc = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
     check('the joints screens load lazily (no static import in app.js)', !/^import .*joints/m.test(appSrc) && /import\('\.\/joints-ui\.js'\)/.test(appSrc));

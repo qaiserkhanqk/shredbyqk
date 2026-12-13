@@ -1,4 +1,4 @@
-// Bloods plan on screen. Sign-up no longer has a bloods step (short sign-up, 2026-12-12): Home asks "Have recent blood
+// Bloods plan on screen. Sign-up's bloods step offers "I'll do it later" (complete brief 13 Dec 2026 §2); Home asks "Have recent blood
 // results?" as one of its daily questions and results go in on the Bloods page → the plan has the bloods changes and
 // the Home card says what changed (Why line, Undo); no results → the normal plan, and the reminder on day 7; "Don't
 // ask again" stops it; the simplified Bloods page (header, needs attention, plan changes, everything else folded); a
@@ -39,14 +39,16 @@ function reportPdf() {
     tap: async s => { await p.click(s); await p.waitForTimeout(200); },
   });
   const toBloods = async p => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(500); };
-  // Short sign-up (2026-12-12): focus, goal, about you, height and weight, training, plan (name typed there), Start.
-  // Returns true if the retired bloods step (#obBloods) was ever on screen.
+  // complete brief 13 Dec 2026 §2: Welcome → about you (name) → height and weight → route → usual week → goal →
+  // training → food → optional health → bloods ("I'll do it later") → plan. Returns what the bloods step offered.
   const signUp = async p => {
-    let sawBloods = false; const look = async () => { sawBloods ||= await p.isVisible('#obBloods').catch(() => false); };
+    const seen = { bloods: false, later: false };
     await p.goto('https://shred.local/'); await p.waitForTimeout(500);
-    for (const s of ['#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#aboutNext', '#obBodySkip', '#obTrainNext']) { await p.click(s); await p.waitForTimeout(150); await look(); }
-    await p.fill('#welcomeName', 'Sara'); await p.click('#obDone'); await look();
-    return sawBloods;
+    await p.click('#obMake'); await p.fill('#aboutName', 'Sara');
+    for (const s of ['#aboutNext', '#obBodySkip', '#obAreas [data-area=physical]', '#obLifeSkip', '#obGoals [data-goal=muscle]', '#obTrainNext', '#obFoodSkip', '#obMindSkip']) { await p.click(s); await p.waitForTimeout(150); }
+    seen.bloods = await p.isVisible('#obBloods').catch(() => false); seen.later = await p.isVisible('#obBloodsLater').catch(() => false);
+    await p.click('#obBloodsLater'); await p.click('#obDone');
+    return seen;
   };
 
   try {
@@ -55,7 +57,9 @@ function reportPdf() {
       const { c, p, errs } = await ctx(), h = helpers(p);
       const saw = await signUp(p); await p.waitForTimeout(1000);
       const s0 = await h.S();
-      check('sign-up: no bloods step, and nothing saved for bloods', !saw && !s0.longevity?.signup && !Object.keys(s0.bloodPlan?.changes || {}).length, JSON.stringify(s0.longevity || null));
+      // complete brief 13 Dec 2026 §2: sign-up has a bloods step again (stage 7), with "I'll do it later" (was: no
+      // bloods step). Choosing later saves only that choice (longevity.signup = later) and no blood results or plan changes.
+      check('sign-up: the bloods step can be put off with "I\'ll do it later", and no results or plan changes are saved', saw.bloods && saw.later && (!s0.longevity?.signup || s0.longevity.signup.choice === 'later') && !Object.keys(s0.bloodPlan?.changes || {}).length, JSON.stringify({ saw, l: s0.longevity || null }));
       // Home asks it as the last of the daily questions; the earlier ones are marked answered here (seeded in localStorage).
       await h.setS(`S.profile.laterQ = { done: Object.fromEntries(['level', 'activity', 'sleep', 'diet', 'stress', 'posture', 'style', 'sport'].map(i => [i, Date.now()])) }; for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (S.profile[k]) S.profile[k] -= 864e5;`); // not day one (master brief)
       await p.goto('https://shred.local/'); await p.waitForTimeout(900);
@@ -86,10 +90,12 @@ function reportPdf() {
       const { c, p, errs } = await ctx(), h = helpers(p);
       await signUp(p); await p.waitForTimeout(1000);
       let st = await h.S();
-      // 2026-12-12: there is no "I'll do it later" choice to save (longevity.signup); the reminder counts from sign-up day.
-      check('no results: normal plan, no bloods changes, no card', !Object.keys(st.bloodPlan?.changes || {}).length && !(await h.vis('#bpHome .bp-card')) && !st.longevity?.signup);
-      check('no results: no reminder before day 7, and the count starts at sign-up', !(await h.vis('#bpNudge')) && Date.now() - (st.bloodPlan?.ask?.since || 0) < 60000, JSON.stringify(st.bloodPlan?.ask || null));
-      await h.setS(`S.profile.sex = 'female'; S.bloodPlan.ask.since = Date.now() - 7 * ${DAY} - 1000;`); await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
+      // complete brief 13 Dec 2026 §2: "I'll do it later" at the bloods step is saved again (longevity.signup), and the
+      // day-7 reminder counts from that choice (was: no such choice; the count started from ask.since only).
+      const since = st.longevity?.signup?.at || st.bloodPlan?.ask?.since || 0;
+      check('no results: normal plan, no bloods changes, no card', !Object.keys(st.bloodPlan?.changes || {}).length && !(await h.vis('#bpHome .bp-card')) && (!st.longevity?.signup || st.longevity.signup.choice === 'later'));
+      check('no results: no reminder before day 7, and the count starts at sign-up', !(await h.vis('#bpNudge')) && Date.now() - since < 60000, JSON.stringify({ ask: st.bloodPlan?.ask || null, signup: st.longevity?.signup || null }));
+      await h.setS(`S.profile.sex = 'female'; S.bloodPlan.ask.since = Date.now() - 7 * ${DAY} - 1000; if (S.longevity?.signup) S.longevity.signup.at = Date.now() - 7 * ${DAY} - 1000;`); await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
       const nudge = await h.text('#bpNudge');
       check('day 7: the reminder on Home, tied to what bloods unlock for her', /We can link your cycle, cramps, mood and energy to your results/.test(nudge) && /CBC/.test(nudge) && /TSH/.test(nudge) && /Prolactin/.test(nudge), nudge);
       check('…with Upload results, Remind me next month, Stop these reminders', await h.vis('#bpNudge [data-bp=upload]') && await h.vis('#bpNudge [data-bp=later]') && await h.vis('#bpNudge [data-bp=never]'));
@@ -162,17 +168,24 @@ function reportPdf() {
     /* ---------- 5. Cycle set-up at sign-up (focus first, then about you; short sign-up 2026-12-12) → cycle page status; morning temperature on Bloods ---------- */
     {
       const { c, p, errs } = await ctx(), h = helpers(p);
-      await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('[data-area=mental]'); await p.waitForTimeout(200);
+      // complete brief 13 Dec 2026 §2: sign-up asks no period, contraception or cycle question (was: "Your cycle"
+      // questions after a Yes on About you). Adult women are offered Cycle privately at the optional-health step; the
+      // contraception answer is given inside Cycle, after consent, in its own settings (#cySetup).
+      await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('#obMake'); await p.fill('#aboutName', 'Hina');
       await p.click('#aboutYou [data-about=gender][data-val=woman]'); await p.fill('#aboutYears', '30'); await p.dispatchEvent('#aboutYears', 'change'); await p.waitForTimeout(100);
-      await p.click('#aboutYou [data-about=periods][data-val=yes]');
-      check('sign-up: "Your cycle" questions appear for a woman who tracks her periods', await h.vis('#obCycleSetup') && /Hormonal contraception\?/.test(await h.text('#obCycleSetup')) && /PMOS, previously called PCOS/.test(await h.text('#obCycleSetup')));
-      await h.tap('#obCycleSetup [data-cysetup=contraception][data-val=pill]'); await h.tap('#obCycleSetup [data-cysetup=regularity][data-val=regular]');
-      check('answers are marked as chosen', await p.getAttribute('#obCycleSetup [data-cysetup=contraception][data-val=pill]', 'aria-pressed') === 'true');
-      for (const sel of ['#aboutNext', '#obBodySkip', '#obTrainNext']) { if (await p.isVisible(sel).catch(() => false)) await p.click(sel); await p.waitForTimeout(150); }
-      await p.fill('#welcomeName', 'Hina'); await p.click('#obDone');
-      await p.waitForTimeout(600);
+      check('sign-up: no period, contraception or cycle question on About you', !(await h.vis('#obCycleSetup')) && !(await h.vis('#aboutPeriods')) && !/contracep|period/i.test(await h.text('#obAbout')));
+      for (const sel of ['#aboutNext', '#obBodySkip', '#obAreas [data-area=mental]', '#obLifeSkip', '#obWellNext']) { await p.click(sel); await p.waitForTimeout(150); }
+      check('sign-up: Cycle is offered privately on the optional health step', await h.vis('#obCycleOffer'));
+      await p.click('#obCycleOffer [data-cyoffer=explore]'); await p.click('#obMindNext'); await p.click('#obBloodsLater'); await p.click('#obDone');
+      await p.waitForTimeout(1500);
+      // "Explore Cycle" should open Cycle with its consent. If it doesn't (reported separately by onboarding-ui), turn
+      // tracking on the way the app offers, in Me > Profile, so the Cycle checks below still run.
+      if (!(await h.vis('#cyAgree'))) { await p.click('#meBtn'); await p.waitForTimeout(300); if (!(await p.$eval('#profileCard', d => d.open))) await p.click('#profileCard summary'); if (!(await p.isChecked('#profileCycle'))) await p.click('#profileCycle'); await p.waitForTimeout(400); }
       if (!(await h.vis('#cyAgree'))) { await p.click('.tabs [data-tab=cycle]').catch(() => {}); await p.waitForTimeout(500); }
       await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(1200);
+      await p.evaluate(() => { const d = document.querySelector('#cyYourCycle'); if (d) d.open = true; });
+      await h.tap('#cySetup [data-cysetup=contraception][data-val=pill]'); await p.waitForTimeout(600);
+      check('answers are marked as chosen', await p.getAttribute('#cySetup [data-cysetup=contraception][data-val=pill]', 'aria-pressed') === 'true');
       const card = await h.text('#cyStatus');
       check('cycle page: the pill → no ovulation estimate, says why in one line', /hormonal contraception usually stops ovulation/.test(card), card);
       check('…and the answers are kept in the cycle settings', await p.getAttribute('#cySetup [data-cysetup=contraception][data-val=pill]', 'aria-pressed') === 'true');

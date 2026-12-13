@@ -15,7 +15,9 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 // }
 export function nextStep(s) {
   // A new client's first session is today, whatever the weekday: being told "rest day" on day 1 loses people.
-  const planned = !s.plan?.days?.length || s.plan.days.includes(s.weekday) || !!s.neverTrained;
+  // A member with no training plan at all (General wellbeing; complete brief, stage 3) has no workout day: an empty
+  // day list means "every day" only when a training plan exists.
+  const planned = !s.noTraining && (!s.plan?.days?.length || s.plan.days.includes(s.weekday) || !!s.neverTrained);
   const late = s.hour >= 21;
 
   if (s.rehab?.morningDue) return {

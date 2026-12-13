@@ -20,8 +20,11 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); return { c, p };
   }
-  const toTrain = async p => { await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.waitForTimeout(150); }; // about you, height and weight, then the training step
-  const finish = async p => { if (await p.isVisible('#obAbout')) await toTrain(p); await p.click('#obTrainNext'); await p.fill('#welcomeName', 'Test'); await p.click('#obDone'); await p.waitForTimeout(900); };
+  // complete brief 13 Dec 2026 §2: Welcome → about you (optional name) → height and weight → the route → the usual week
+  // come before the route's own questions; after training come food, optional health and bloods (skipped), then the plan.
+  const toRoute = async p => { await p.click('#obMake'); await p.fill('#aboutName', 'Test'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.waitForTimeout(150); };
+  const pick = async (p, area) => { await toRoute(p); await p.click(`#obAreas [data-area=${area}]`); await p.click('#obLifeSkip'); await p.waitForTimeout(150); };
+  const finish = async p => { await p.click('#obTrainNext'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(900); };
   // The Home card asks one question a day in a fixed order. To reach a later one today, the ones before it are marked
   // answered in localStorage (seeded, not tapped: tapping them would take a day each).
   const askNow = async (p, before) => { await p.evaluate(ids => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.laterQ = { done: Object.fromEntries(ids.map(i => [i, Date.now()])) }; for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (s.profile[k]) s.profile[k] -= 864e5; /* not day one (master brief) */ localStorage.setItem('shred_qk_v1', JSON.stringify(s)); }, before); await p.reload(); await p.waitForTimeout(800); };
@@ -30,13 +33,14 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
   const vis = (p, s) => p.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, s);
   try {
     // Level names on the first question.
-    { const { c, p } = await fresh();
+    { const { c, p } = await fresh(); await toRoute(p);
       const areas = await p.$$eval('#obAreas [data-area] b', bs => bs.map(x => x.textContent.trim()));
-      check('main focus offers "Competitive athlete"', areas.includes('Competitive athlete') && !areas.includes('Professional athlete'), areas.join('|'));
+      // complete brief 13 Dec 2026 §2: the route is now called "Sports performance" (was "Competitive athlete").
+      check('the route choice offers "Sports performance"', areas.includes('Sports performance') && !areas.includes('Professional athlete'), areas.join('|'));
       await c.close(); }
     // Level 1: general. Sign-up does not ask about sport; Home does, and "No" saves nothing.
     { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]'); await toTrain(p);
+      await pick(p, 'physical'); await p.click('#obGoals [data-goal=muscle]'); await p.waitForTimeout(150);
       check('general: the training step is shown, without the sport question', await vis(p, '#obTrain') && !(await vis(p, '#obPlaysQ')) && !(await vis(p, '#obPerWeekQ')));
       check('general: no level or season question', !(await vis(p, '#obLevelQ')) && !(await vis(p, '#obSeasonQ')));
       await finish(p); let st = await S(p);
@@ -49,7 +53,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await c.close(); }
     // Level 2: plays padel (picked on the Home card, which starts it at 2 times a week).
     { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal=muscle]'); await finish(p);
+      await pick(p, 'physical'); await p.click('#obGoals [data-goal=muscle]'); await finish(p);
       await askNow(p, BEFORE_SPORT);
       await p.click('#laterQ [data-lq=padel]'); await p.waitForTimeout(400);
       // Deleted 2026-12-12: "times a week appears after picking one" (#obPerWeekQ) was a row of the sign-up training step,
@@ -64,21 +68,27 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       const prog = await p.evaluate(() => [...document.querySelectorAll('#today, #train, #homeWorkout, #rsheet')].map(x => x.innerText).join(' '));
       check('plays a sport: padel prevention work shows in the programme', /Band External Rotation|Eccentric Wrist Extension/.test(prog), prog.slice(0, 300));
       await c.close(); }
-    // Level 3: competitive athlete. Sign-up starts them in pre-season; Home asks the level first.
+    // Level 3: competitive athlete.
+    // complete brief 13 Dec 2026 §2: level and season are asked once at sign-up, on the training step after sport and
+    // position (was: no level or season at sign-up, pre-season assumed, and the level asked later on Home). The Home
+    // card no longer needs to ask the level of a new sign-up who answered it.
     { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=performance]'); await p.click('#obSports [data-obsport=cricket]'); await p.waitForTimeout(150);
-      await p.click('#obRoles [data-obrole=fastSide]'); await toTrain(p);
-      check('athlete: the training step asks no level, season or sport-player question', await vis(p, '#obTrain') && !(await vis(p, '#obLevelQ')) && !(await vis(p, '#obSeasonQ')) && !(await vis(p, '#obPlaysQ')));
+      await pick(p, 'performance'); await p.click('#obSports [data-obsport=cricket]'); await p.waitForTimeout(150);
+      await p.click('#obRoles [data-obrole=fastSide]'); await p.waitForTimeout(150);
+      check('athlete: the training step asks level and season, not the sport-player question', await vis(p, '#obTrain') && await vis(p, '#obLevelQ') && await vis(p, '#obSeasonQ') && !(await vis(p, '#obPlaysQ')));
+      check('athlete: five levels to choose from', (await p.$$('#obLevels [data-level]')).length === 5, String((await p.$$('#obLevels [data-level]')).length));
+      check('athlete: nothing is saved as the athlete before Use my plan', !(await S(p)).athlete);
+      await p.click('#obLevels [data-level=club]'); await p.click('#obSeason [data-season=pre]');
       await finish(p); let st = await S(p);
-      check('athlete: pre-season is the default, pre-season programme, no level yet', st.athlete?.phase === 'pre' && !st.athlete?.level && st.program?.id === 'ath-cricket-fastSide-pre', JSON.stringify({ a: st.athlete, id: st.program?.id }));
+      check('athlete: level and season saved from sign-up, pre-season programme', st.athlete?.phase === 'pre' && st.athlete?.level === 'club' && st.program?.id === 'ath-cricket-fastSide-pre', JSON.stringify({ a: st.athlete, id: st.program?.id }));
       await askNow(p, []); // the next day: no optional question on day one (master brief, 13 Dec 2026)
-      check('athlete: Home asks the level first (five levels)', /What level do you play at/.test(await p.textContent('#laterQ')) && (await p.$$('#laterQ .ob-pick [data-lq]')).length === 5, await p.textContent('#laterQ'));
-      await p.click('#laterQ [data-lq=club]'); await p.waitForTimeout(300); st = await S(p);
-      check('athlete: level saved from the Home card, programme unchanged', st.athlete?.level === 'club' && st.program?.id === 'ath-cricket-fastSide-pre', JSON.stringify({ a: st.athlete, id: st.program?.id }));
+      check('athlete: Home does not ask the level again', !/What level do you play at/.test(await p.textContent('#laterQ').catch(() => '')), await p.textContent('#laterQ').catch(() => ''));
+      st = await S(p);
+      check('athlete: level and programme unchanged the next day', st.athlete?.level === 'club' && st.program?.id === 'ath-cricket-fastSide-pre', JSON.stringify({ a: st.athlete, id: st.program?.id }));
       await c.close(); }
     // Results from lab equipment in the Combine.
     { const { c, p } = await fresh();
-      await p.click('#obAreas [data-area=performance]'); await p.click('#obSports [data-obsport=football]'); await p.waitForTimeout(150);
+      await pick(p, 'performance'); await p.click('#obSports [data-obsport=football]'); await p.waitForTimeout(150);
       const role = await p.$eval('#obRoles [data-obrole]', x => x.dataset.obrole); await p.click(`#obRoles [data-obrole="${role}"]`); await p.waitForTimeout(150); await finish(p);
       await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); Object.assign(S.combine, { ready: true, age: 24, sex: 'm' }); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
       await p.reload(); await p.waitForTimeout(700);

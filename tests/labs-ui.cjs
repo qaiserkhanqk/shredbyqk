@@ -3,6 +3,7 @@
 // value. The phone's reader (native TextScan) is stood in for by a stub that returns the made-up report text in
 // tests/fixtures/lab-reports.mjs. Run: node tests/labs-ui.cjs   (needs Playwright; NODE_PATH=…/node_modules)
 const { launch } = require('./browser.cjs');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
@@ -26,10 +27,9 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       addListener: (n, f) => { globalThis.__prog = f; return Promise.resolve({ remove() { globalThis.__prog = null; } }); },
       scan: async () => { globalThis.__prog?.({ page: 3, of: 25 }); await new Promise(r => setTimeout(r, 50)); return { lines: ls, pages: 25, pageCount: 25, truncated: false }; } } } }; }, lines);
 
-    // Short sign-up (2026-12-12): focus, goal, about you, height and weight, training, then the plan with the optional name.
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
-    for (const s of ['#obAreas [data-area=physical]', '#obGoals [data-goal=muscle]', '#aboutNext', '#obBodySkip', '#obTrainNext']) { await p.click(s); await p.waitForTimeout(150); }
-    await p.fill('#welcomeName', 'Omar'); await p.click('#obDone'); await p.waitForTimeout(150);
+    // complete brief 13 Dec 2026 §2: nine-stage sign-up (Welcome first, route after body, name on About you) via the shared helper.
+    await signUp(p, { goal: 'muscle', name: 'Omar' }); await p.waitForTimeout(150);
     await p.evaluate(k => { const S = JSON.parse(localStorage.getItem(k)); S.profile.sex = 'male'; localStorage.setItem(k, JSON.stringify(S)); }, K);
     await p.goto('https://shred.local/'); await p.waitForTimeout(600);
     const bloods = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(300); };
