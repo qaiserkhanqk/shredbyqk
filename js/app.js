@@ -716,7 +716,7 @@ const warmCount = items => items.reduce((a, it) => a + ((prog.liftClass(LIB[it[0
 // skipped exercises, today's "machine taken" swaps, and a missed session's main lifts; then readiness and time.
 let personalNote = { swaps: [], rescue: null }, rawMemo = { key: null, items: null, note: null };
 const todayKey = () => new Date().toDateString();
-const avoidList = () => [...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])];
+const avoidList = () => { const p = activeProgram?.(); return personal.expandAvoid([...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])], LIB, { runningPlan: !!p?.athlete || /run|hyrox/i.test(p?.id || '') || trainSec?.().kind === 'hybrid' }); };
 // Today's gym session from a hybrid week (set when Training draws the hybrid card): it replaces the gym programme's day.
 let hyGym = null;
 const hyGymOn = () => !!hyGym && hyGym.day === todayKey() && trainSec().kind === 'hybrid';
@@ -3082,6 +3082,7 @@ function chatHeard(text) {
   try { persist(); if (JSON.stringify(store.load()?.prefs || {}) !== JSON.stringify(S.prefs || {})) throw new Error('not saved'); }
   catch { S.prefs = JSON.parse(before); return { reply: "I couldn't save that just now, so nothing has changed. Please try again in a moment.", undo: null }; }
   if (it.kind === 'avoid' && (S.profile?.goal === 'hybrid' || /run/i.test(S.program?.id || ''))) r.reply += ' Your programme itself has runs because you chose a running plan; you can change it in Training.';
+  else if (it.kind === 'avoid') r.reply += ' Runs in your programme are swapped for other cardio from today.';
   try { renderLaterQ(); askUI.render(); renderFood?.(); } catch {}
   return r;
 }

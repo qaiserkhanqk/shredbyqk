@@ -205,5 +205,16 @@ const set = (st, t, ex = 'squat') => ({ ...st, at: t, ex, reps: 8, kg: 40 });
   ok('"Keep gaining" is respected for 12 weeks', ev(long, a2).kind !== 'gain-review' && a2.gainAck === N);
 }
 
+// --- "I hate running" reaches the programme, not only suggestions ------------------------------------------------
+{
+  const { LIB: L } = await import('../js/library.js'); const PE = await import('../js/personal.js');
+  const items = [['squat', 3, '8', 90], ['runEasy', 1, '20 min', 0]];
+  const day = PE.personalDay(items, L, { have: null, avoid: PE.expandAvoid(['running'], L) });
+  const ids = day.items ? day.items.map(x => x[0]) : day.map(x => x[0]);
+  ok('"I hate running": a run in the plan is swapped for something else', !ids.includes('runEasy') && ids.includes('squat'), ids);
+  ok('…but not when they chose a running plan', PE.expandAvoid(['running'], L, { runningPlan: true }).length === 0);
+  ok('…and other avoided exercises are kept', PE.expandAvoid(['running', 'deadlift'], L).includes('deadlift'));
+}
+
 console.log(fail ? `master-brief: ${fail} of ${pass + fail} FAILED` : `master-brief: all ${pass} pass`);
 process.exit(fail ? 1 : 0);
