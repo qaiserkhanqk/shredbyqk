@@ -22,7 +22,9 @@ export function foodDayRows(uid, S, now = Date.now(), days = 8) {
     // Empty days are sent too (kcal 0): a day the client cleared must also clear on the coach's side.
     const sum = key => items.reduce((a, e) => a + (e[key] || 0), 0);
     out.push({ client_id: uid, at: k, kcal: r(sum('kcal')), protein: r(sum('protein')), carbs: r(sum('carbs')), fat: r(sum('fat')), water, steps,
-      items: items.map(e => ({ meal: e.meal, name: e.name, label: e.label, kcal: r(e.kcal), src: e.source })) });
+      items: items.map(e => ({ meal: e.meal, name: e.name, label: e.label, kcal: r(e.kcal), src: e.source })),
+      // "I didn't log everything this day" (js/food.js S.food.incomplete): the coach's summary never reads it as a low day.
+      incomplete: !!f.incomplete?.[k] });
   }
   return out;
 }

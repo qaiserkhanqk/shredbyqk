@@ -10,6 +10,10 @@
 //  4. where the two disagree by more than a threshold the less trusted value is dropped for that frame and counted;
 //     an angle where that happens often is flagged.
 // Nothing here makes a number "accurate": it is still an estimate from one camera.
+// Missing stays missing (13 Dec 2026 review): a hidden or missing point arrives as NaN (js/lab3d.js), null, '' or junk;
+// none of it is read as 0°, an angle the instant report calls "not measured" (seen in too few frames) is not fused
+// from its few frames, a key moment with no value is null (not NaN), and the report names what stayed unmeasured.
+import { MIN_COVERAGE } from './lab3d.js';
 
 export const ENGINE_LABEL = { apple: 'Apple 3D', camera2d: '2D camera', server: 'server 3D' };
 export const fusedEngineName = instant => `${ENGINE_LABEL[instant] || ENGINE_LABEL.camera2d} + ${ENGINE_LABEL.server}`;
@@ -34,7 +38,10 @@ export const FUSE_OPTS = { spikeDeg: 25, minDisagreeDeg: 10, disagreeSigmas: 2, 
 const fin = Number.isFinite;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const median = a => { const s = a.filter(fin).sort((x, y) => x - y); if (!s.length) return NaN; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-const num = v => (v == null || !fin(+v) ? NaN : +v);
+/** A number, or NaN: only real numbers and numeric text count. null, '', true, [] and objects are missing, not 0°. */
+const num = v => (typeof v === 'number' ? (fin(v) ? v : NaN) : typeof v === 'string' && v.trim() !== '' && fin(+v) ? +v : NaN);
+/** Same rule as js/lab3d.js report(): seen in too few frames means "not measured", so the few values are dropped. */
+const covered = v => v.filter(fin).length >= Math.max(2, MIN_COVERAGE * v.length);
 
 /** Spread (degrees) of one engine for one angle. */
 export function sigmaFor(engine, key, { conf = null, tracked = 1 } = {}) {
@@ -115,14 +122,18 @@ export function align(A, B, { maxLagSec = FUSE_OPTS.maxLagSec } = {}) {
  */
 export function instantInput({ engine, t, series, angles = null }) {
   const keys = new Set(); series.forEach(m => Object.keys(m || {}).forEach(k => PLANE[k] && keys.add(k)));
-  const s = {}; for (const k of keys) s[k] = despike(series.map(m => num(m?.[k])));
-  const conf = angles ? Object.fromEntries(Object.entries(angles).map(([k, a]) => [k, a?.confidence])) : null;
-  return { engine: engine === 'apple' ? 'apple' : 'camera2d', t: t.slice(), s, conf };
+  const s = {}, notMeasured = [];
+  for (const k of keys) { const v = despike(series.map(m => num(m?.[k]))); if (covered(v)) s[k] = v; else notMeasured.push(k); }
+  const conf = angles ? Object.fromEntries(Object.entries(angles).map(([k, a]) => [k, num(a?.confidence)])) : null;
+  return { engine: engine === 'apple' ? 'apple' : 'camera2d', t: (t || []).map(num), s, conf, notMeasured };
 }
 /** The server's result: { series: { t: [], key: [] }, info: { trackedFraction } }. */
 export function serverInput(result) {
-  const S = result?.series || {}, t = (S.t || []).map(num);
-  const s = {}; for (const [k, v] of Object.entries(S)) if (k !== 't' && PLANE[k] && Array.isArray(v)) s[k] = despike(v.map(num));
+  const S = result?.series || {}, t0 = (Array.isArray(S.t) ? S.t : []).map(num);
+  // Frames without a usable time (or out of order) can't be placed on the clock: they are dropped from every angle.
+  const keep = []; let last = -Infinity; t0.forEach((x, i) => { if (fin(x) && x > last) { keep.push(i); last = x; } });
+  const t = keep.map(i => t0[i]);
+  const s = {}; for (const [k, v] of Object.entries(S)) if (k !== 't' && PLANE[k] && Array.isArray(v)) { const d = despike(keep.map(i => num(v[i]))); if (d.some(fin)) s[k] = d; }
   return { engine: 'server', t, s, tracked: num(result?.info?.trackedFraction) };
 }
 
@@ -174,13 +185,16 @@ export function fuse(A, B, { names = {}, keyIndex = null, opts = {} } = {}) {
     angles[k] = {
       k, name: names[k] || k, plane, sources, series,
       min: Math.min(...v), max: Math.max(...v), range: Math.max(...v) - Math.min(...v),
-      at: keyIndex == null ? null : series[keyIndex] ?? null,
+      at: keyIndex == null || !fin(series[keyIndex]) ? null : series[keyIndex],
       sigma: +sigma.toFixed(1), serverShare: both ? +(wb / (wa + wb)).toFixed(2) : sources.includes('server') ? 1 : 0,
       disagreeFrac: +disagreeFrac.toFixed(2), flag, offset: +offset.toFixed(1),
     };
     angles[k].note = noteFor(angles[k], A.engine);
   }
-  return { engine: fusedEngineName(A.engine), sync: { ...sync, weak }, t: A.t.slice(), angles };
+  // Angles nobody measured (instant "not measured" or empty, and nothing usable from the server): kept by key so the
+  // report can say "not measured".
+  const missing = [...new Set([...(A.notMeasured || []), ...keys])].filter(k => PLANE[k] && !angles[k]);
+  return { engine: fusedEngineName(A.engine), sync: { ...sync, weak }, t: A.t.slice(), angles, missing, names };
 }
 
 /** A short line under each angle: which engines it came from, and whether they disagreed. */
@@ -203,6 +217,9 @@ export function noteFor(a, instant) {
 export function fusedReport(f, { order = [], keyLabel = null, preset = '', otherFlags = [] } = {}) {
   const ks = [...order.filter(k => f.angles[k]), ...Object.keys(f.angles).filter(k => !order.includes(k))];
   const rows = ks.map(k => { const a = f.angles[k]; return { key: k, name: a.name, min: a.min, max: a.max, range: a.range, at: a.at, sources: a.sources, flag: a.flag, note: a.note, sigma: a.sigma }; });
+  // Rows of the instant report that neither engine measured: named here as "not measured" (no number, no row that a
+  // caller could round to 0°). js/lab-ui.js shows them through flagsHTML(..., notMeasured).
+  const notMeasured = [...new Set([...order.filter(k => !f.angles[k]), ...(f.missing || []).filter(k => order.includes(k))])].map(k => f.names?.[k] || k);
   const flags = [];
   for (const [l, r, nm] of [['kneeL', 'kneeR', 'Knee bend'], ['hipL', 'hipR', 'Hip bend']]) {
     const A = f.angles[l]?.max, B = f.angles[r]?.max;
@@ -214,7 +231,7 @@ export function fusedReport(f, { order = [], keyLabel = null, preset = '', other
   const dis = rows.filter(r => r.flag).map(r => r.name.toLowerCase());
   if (dis.length) flags.push(`The two engines disagreed on ${dis.join(', ')}. Those numbers are less certain: film again side-on with the whole body in view.`);
   if (f.sync.weak) flags.push('The two results couldn\'t be lined up in time with confidence, so the combined numbers are less certain.');
-  return { preset, key: keyLabel, rows, flags, engine: f.engine };
+  return { preset, key: keyLabel, rows, flags, engine: f.engine, notMeasured };
 }
 
 /* ---------- Scaling input for the server (OpenSim) ---------- */

@@ -7,6 +7,7 @@ import * as H from './habits.js';
 import { LOCAL_ID } from './dash.js';
 import { DEMO_HABITS } from './habits-ui.js';
 import { addSummaryInput } from './coach-summary.js';
+import { habitCoverage, coverageText, habitCoverageText } from './weekly-summary.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -41,7 +42,8 @@ export async function loadHabits(ids = []) {
 /** Small chip next to the client in the list: "Habits 64%". */
 export function habitChip(id) {
   const s = statsOf(id); if (!s || s.rate == null) return '';
-  return ` · <span class="sc-chip ${s.rate >= 80 ? 'good' : s.rate >= 50 ? 'mid' : 'low'}">Habits ${s.rate}%${s.streak >= 2 ? ` · ${s.streak}d streak` : ''}</span>`;
+  const cov = habitCoverage(s);
+  return ` · <span class="sc-chip ${s.rate >= 80 ? 'good' : s.rate >= 50 ? 'mid' : 'low'}"${cov ? ` title="${coverageText(cov)}"` : ''}>Habits ${s.rate}%${cov ? ` · ${cov.n}/${cov.m} days logged` : ''}${s.streak >= 2 ? ` · ${s.streak}d streak` : ''}</span>`;
 }
 
 const kindOptions = () => Object.entries(H.KINDS).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('');
@@ -50,8 +52,8 @@ export function habitsHTML(c) {
   const first = esc(c.name.split(' ')[0]), list = assignedOf(c.id), s = statsOf(c.id), edited = !!ctx.state.hbEdit[c.id];
   const perById = Object.fromEntries((s?.per || []).map(x => [x.id, x]));
   return `<div class="cd-food cd-habits"><span class="eyebrow">Habits${edited ? ' · unsaved changes' : ctx.state.coachHabits[c.id] ? ' · set by you' : ''}</span>
-    ${s ? `<p class="small" style="margin:0"><b>${s.done} of ${s.possible}</b> done in the last 7 days (${s.rate}%)${s.streak ? ` · streak ${s.streak} day${s.streak > 1 ? 's' : ''}` : ''}</p>` : `<p class="muted small" style="margin:0">${list.length ? 'No ticks synced yet.' : `No habits yet. Add one for ${first} below.`}</p>`}
-    ${list.length ? `<div class="stack" style="gap:4px">${list.map((h, i) => { const p = perById[h.id]; return `<div class="hb-row"><span>${esc(H.habitLabel(h))}</span><span class="muted small">${p ? `${p.done} of ${p.possible}` : '–'}</span><button type="button" class="cdp-x" data-hbdel="${i}" aria-label="Remove ${esc(H.habitLabel(h))}">✕</button></div>`; }).join('')}</div>` : ''}
+    ${s ? `<p class="small" style="margin:0"><b>${s.done} of ${s.possible}</b> done in the last 7 days (${s.rate}%)${habitCoverage(s) ? ` · ${coverageText(habitCoverage(s))}` : ''}${s.streak ? ` · streak ${s.streak} day${s.streak > 1 ? 's' : ''}` : ''}</p>${habitCoverage(s) && habitCoverage(s).n < habitCoverage(s).m ? '<p class="muted small" style="margin:0">Days with no tick or reading are unknown, not missed.</p>' : ''}` : `<p class="muted small" style="margin:0">${list.length ? 'No ticks synced yet.' : `No habits yet. Add one for ${first} below.`}</p>`}
+    ${list.length ? `<div class="stack" style="gap:4px">${list.map((h, i) => { const p = perById[h.id]; return `<div class="hb-row"><span>${esc(H.habitLabel(h))}</span><span class="muted small">${p ? `${p.done} of ${p.possible}${habitCoverageText(p) ? ` · ${habitCoverageText(p)}` : ''}` : '–'}</span><button type="button" class="cdp-x" data-hbdel="${i}" aria-label="Remove ${esc(H.habitLabel(h))}">✕</button></div>`; }).join('')}</div>` : ''}
     <div class="hb-add"><select id="hbKind" aria-label="Habit type">${kindOptions()}</select><input id="hbTarget" placeholder="8000" aria-label="Target"><input id="hbLabel" maxlength="60" placeholder="e.g. 10 min walk after dinner" aria-label="Custom habit" hidden><button type="button" class="ghost" data-hbadd>Add</button></div>
     <p class="muted small" style="margin:0" id="hbHint">Steps: daily target. Ticks itself when the phone has steps from Apple Health or Health Connect.</p>
     <textarea id="hbNote" maxlength="200" placeholder="A note for ${first} (optional)">${esc(ctx.state.hbEdit[c.id]?.note ?? ctx.state.coachHabits[c.id]?.note ?? '')}</textarea>

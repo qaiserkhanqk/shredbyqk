@@ -5,6 +5,7 @@
 import * as H from './habits.js';
 import { canSyncSteps, storeName } from './activity.js';
 import * as N from './nutrition.js';
+import { habitCoverage } from './weekly-summary.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -79,7 +80,7 @@ export function renderHabits() {
   const pausedNow = H.paused(S.habits.pauses, H.dayKey(Date.now()));
   const autoSteps = canSyncSteps();
   box.hidden = false;
-  box.innerHTML = `<div class="card-head" style="margin:0"><div><span class="eyebrow">Habits from QK</span><b class="hb-title">Today: ${done} of ${list.length} done</b></div>${st.rate != null ? `<span class="muted small">Last 7 days ${st.rate}%${st.streak >= 2 ? ` · ${st.streak}-day streak` : ''}</span>` : ''}</div>
+  box.innerHTML = `<div class="card-head" style="margin:0"><div><span class="eyebrow">Habits from QK</span><b class="hb-title">Today: ${done} of ${list.length} done</b></div>${st.rate != null ? `<span class="muted small">Last 7 days ${st.rate}%${(c => (c ? ` · logged on ${c.n} of ${c.m} days` : ''))(habitCoverage(st))}${st.streak >= 2 ? ` · ${st.streak}-day streak` : ''}</span>` : ''}</div>
     ${S.habits.note ? `<p class="muted small" style="margin:0">QK: “${esc(S.habits.note)}”</p>` : ''}
     <div class="hb-list" role="list">${list.map(h => `<button type="button" role="listitem" class="hb-item ${h.done ? 'on' : ''}" data-habit="${esc(h.id)}" aria-pressed="${h.done}">
       <span class="hb-box" aria-hidden="true">${h.done ? '✓' : ''}</span><span><b>${esc(h.text)}</b>${h.kind === 'steps' ? `<span class="muted small">${h.stepsToday.toLocaleString('en-US')} steps today${h.auto ? ` · ticked by the app from ${esc(storeName())}` : autoSteps ? ` · ticks itself from ${esc(storeName())}` : ' · tap when done'}</span>` : h.kind === 'protein' ? `<span class="muted small">${proteinLine(h)}</span>` : ''}</span></button>`).join('')}</div>

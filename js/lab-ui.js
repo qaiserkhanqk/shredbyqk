@@ -358,7 +358,7 @@ function showFused(result) {
   // History: the instant entry becomes the combined one (same test, better estimate).
   const S = ctx.S, i = (S.lab || []).findIndex(h => h.at === cur.histAt);
   const entry = { ...(i >= 0 ? S.lab[i] : lab.summary(cur.rep, cur.meta)), engine: fused.engine,
-    rows: rep.rows.map(r => ({ k: r.key, min: Math.round(r.min), max: Math.round(r.max), at: r.at == null || !Number.isFinite(r.at) ? null : Math.round(r.at), src: r.sources, ...(r.flag ? { disagree: true } : {}) })), flags: rep.flags };
+    rows: rep.rows.map(r => ({ k: r.key, min: Number.isFinite(r.min) ? Math.round(r.min) : null, max: Number.isFinite(r.max) ? Math.round(r.max) : null, /* never 0 for a missing value (13 Dec 2026 review) */ at: r.at == null || !Number.isFinite(r.at) ? null : Math.round(r.at), src: r.sources, ...(r.flag ? { disagree: true } : {}) })), flags: rep.flags };
   if (i >= 0) S.lab[i] = entry; else (S.lab ||= []).push(entry);
   ctx.persist(); drawHistory();
   ctx.say?.(`Server result added. ${rep.rows.filter(r => r.flag).length ? 'The two engines disagree on some angles.' : 'The two engines agree.'}`);

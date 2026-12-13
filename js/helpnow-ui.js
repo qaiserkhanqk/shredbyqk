@@ -1,7 +1,7 @@
 // The "Help now" screen (#help) and the Mind card "What would help right now?" (#mindHelp). Logic: js/helpnow.js.
 // Loaded with the app shell (precached), so it works offline. Sends nothing unless the person taps "Let QK know".
 import * as H from './helpnow.js';
-import { askSupport, SUPPORT_TOAST } from './dash.js';
+import { askSupport, supportState, withdrawSupport, SUPPORT_TOAST } from './dash.js';
 import * as PM from './personal-model.js';
 import { model } from './personal-model-app.js';
 import { dayKey } from './load.js';
@@ -13,7 +13,7 @@ const LABEL = Object.fromEntries(H.OPTIONS.map(o => [o.id, o.label]));
 
 export function renderHelp() {
   const root = $('#helpRoot'); if (!root || !X) return;
-  const S = X.S, shown = H.countriesFor(S), share = S.mindShare && Date.now() - S.mindShare.at < 7 * 864e5;
+  const S = X.S, shown = H.countriesFor(S), st = supportState(S.mindShare);
   root.innerHTML = `
     <div class="card stack help-now" id="helpCall">
       <p style="margin:0"><b>If you might hurt yourself, or you are in danger, call now.</b></p>
@@ -32,10 +32,21 @@ export function renderHelp() {
     </div>
     <div class="card stack" id="helpCoach">
       <p style="margin:0">This app does not read your notes or check-ins for emergencies, and your coach is not told anything unless you choose to.</p>
-      ${share ? `<p class="small" style="margin:0" id="helpAsked">You asked QK for support. ${S.mindShare.ack ? 'A person has seen it.' : 'Not yet seen by a person. If you need help now, call a number above.'}</p>`
-        : '<button type="button" class="ghost" data-helpask>Let QK know I asked for support</button><p class="muted small" style="margin:0">QK would see only that you asked for support. Not your notes, moods or what you wrote.</p>'}
+      ${st && st !== 'withdrawn' ? askedHTML(st)
+        : `${st === 'withdrawn' ? '<p class="muted small" style="margin:0" id="helpWithdrawn">You took back your request. Your coach is not shown it.</p>' : ''}<button type="button" class="ghost" data-helpask>Let QK know I asked for support</button><p class="muted small" style="margin:0">QK would see only that you asked for support. Not your notes, moods or what you wrote.</p>`}
     </div>`;
 }
+
+/* An open request: where it is (13 Dec 2026 review, mind.md M06). "Seen" only when the server said so (js/app.js
+ * syncNow reads profiles.support_ack_at); "sent" only after the server confirmed the sync. Taking it back sends nothing
+ * more to the coach: the next sync removes it from their list (js/dash.js careSummary). */
+const ASKED = {
+  pending: () => `Sending to your coach… Not yet seen by a person.${navigator.onLine === false ? ' It will send when you\'re online.' : ''} If you need help now, call a number above.`,
+  delivered: () => 'Sent to your coach. Not yet seen by a person. If you need help now, call a number above.',
+  acknowledged: () => 'Your coach has seen it.',
+};
+const askedHTML = st => `<p class="small" style="margin:0" id="helpAsked" data-support="${st}"><b>You asked QK for support.</b> ${esc(ASKED[st]())}</p>
+      <button type="button" class="linkbtn small" data-helpwithdraw>Take back my request</button>`;
 
 const toolRow = (S, id) => `<div class="stack" id="mhAsk" data-mhpending="${id}">
     <p style="margin:0"><b>${esc(LABEL[id])}: did this help?</b></p>
@@ -77,10 +88,16 @@ function open(id) {
 export function initHelp(x) {
   X = x;
   document.addEventListener('click', e => {
-    const t = e.target.closest?.('[data-helpset],[data-helpask],[data-mhopen],[data-mhans],[data-mhon]'); if (!t) return;
+    const t = e.target.closest?.('[data-helpset],[data-helpask],[data-helpwithdraw],[data-mhopen],[data-mhans],[data-mhon]'); if (!t) return;
     const S = X.S;
     if (t.dataset.helpset) { (S.help ||= {}).country = t.dataset.helpset; X.persist(); return renderHelp(); }
     if (t.dataset.helpask != null) { askSupport(S); X.persist(); X.toast?.(navigator.onLine ? SUPPORT_TOAST.sending : SUPPORT_TOAST.offline); X.syncNow?.(); /* 'sent' only after the server confirms (13 Dec 2026 review, coach.md C1) */ return renderHelp(); }
+    if (t.dataset.helpwithdraw != null) {
+      const was = supportState(S.mindShare); if (!was || was === 'withdrawn') return renderHelp();
+      withdrawSupport(S); X.persist();
+      X.toast?.(was === 'pending' ? 'Taken back. Nothing more goes to your coach.' : 'Taken back. It comes off your coach\'s list the next time the app syncs.');
+      X.syncNow?.(); return renderHelp();
+    }
     if (t.dataset.mhopen) return open(t.dataset.mhopen);
     if (t.dataset.mhon) { H.answer(S, t.dataset.mhon, 'on'); X.persist(); return renderMindHelp(); }
     if (t.dataset.mhans) {

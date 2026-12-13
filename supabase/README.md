@@ -129,3 +129,11 @@ Paste `schema.sql` into the SQL Editor and run it again (safe to re-run). It add
   it started (through `accept_program()`). Joining another coach removes the old coach's assignment.
 The dashboard's Alerts card (readiness below the client's usual 3 days running, load ratio above 1.5, jump height 10%
 below their last 3, missed check-ins) works from these. Servers that haven't re-run the schema just skip them.
+
+## 11. Support requests marked as seen, and half-logged food days (re-run the schema)
+Paste `schema.sql` into the SQL Editor and run it again (safe to re-run; added 13 Dec 2026). It adds:
+- `profiles.support_ack_at` and `ack_support()`: the dashboard's **Mark as seen** on a client who asked for support.
+  Only that client's own coach can set it, and only while a request is open; the client's app can't set it. The app
+  says "Your coach has seen it" only once this is set for that request. The client can still take a request back.
+- `food_days.incomplete`: days the client marked "I didn't log everything". The weekly summary never reads them as low days.
+Servers that haven't re-run the schema still sync food (without the mark); **Mark as seen** shows an error until it's run.

@@ -61,6 +61,8 @@ export class Cloud {
   /* ---- client ---- */
   joinCoach(code) { return this.req('/rest/v1/rpc/join_coach', { method: 'POST', body: { code } }); }
   me() { return this.req(`/rest/v1/profiles?id=eq.${this.uid}&select=*`).then(r => r?.[0] || null); }
+  /** When my coach marked my support request as seen (profiles.support_ack_at, ISO), or null. Only the coach can set it. */
+  supportAck() { return this.req(`/rest/v1/profiles?id=eq.${this.uid}&select=support_ack_at`).then(r => r?.[0]?.support_ack_at || null); }
   /** Save this phone's push address so check-in reminders reach it while the app is closed. */
   savePush(sub) { const j = sub.toJSON ? sub.toJSON() : sub; return this.upsert('push_subs', [{ client_id: this.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }], 'endpoint'); }
   /** The plan QK edited for me, or null. */
@@ -115,6 +117,9 @@ export class Cloud {
   /** Coach or physio: the rehab programmes their clients chose to share (newest first). */
   rehabRecords(ids) { return ids.length ? this.req(`/rest/v1/rehab_records?client_id=in.(${ids.join(',')})&select=client_id,programme_id,cond,record,consent_at,updated_at&order=updated_at.desc`) : Promise.resolve([]); }
   clients() { return this.req(`/rest/v1/profiles?coach_id=eq.${this.uid}&select=*`); }
+  /** Coach: "I have seen this client's support request" (ack_support() in supabase/schema.sql: own clients only, and only
+   *  while a request is open). Returns the time the server stored (ISO); the client's app shows "seen" from it. */
+  ackSupport(clientId) { return this.req('/rest/v1/rpc/ack_support', { method: 'POST', body: { cid: clientId } }); }
   since(table, ids, fromIso) {
     if (!ids.length) return Promise.resolve([]);
     return this.req(`/rest/v1/${table}?client_id=in.(${ids.join(',')})&at=gte.${encodeURIComponent(fromIso)}&order=at.asc&limit=10000`);
@@ -194,7 +199,10 @@ export async function pushAll(cloud, S, mark = {}) {
   try {
     // First, so the week (with a check-in note or day-tag patterns, even with no food logged) still goes if a food table is missing.
     food = foodWeekSummary(S);
-    await cloud.upsert('food_days', foodDayRows(uid, S), 'client_id,at');
+    const days = foodDayRows(uid, S);
+    // A server set up before food_days.incomplete existed refuses the column: send the days without it.
+    try { await cloud.upsert('food_days', days, 'client_id,at'); }
+    catch (e) { if (!/incomplete/i.test(e.message || '')) throw e; await cloud.upsert('food_days', days.map(({ incomplete, ...d }) => d), 'client_id,at'); }
     await cloud.upsert('places', placeRows(uid, S), 'client_id,name');
   } catch (e) { console.warn('food sync skipped:', e.message); }
   // The next check-in date (for reminders while the app is closed) and the full diet plan (for QK to edit).

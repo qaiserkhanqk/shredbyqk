@@ -24,6 +24,21 @@ const LEVEL_WEIGHT = { bad: 3, warn: 1, info: 0, good: 0 };
 /** Complete food days needed before protein or calories are judged against target (as js/weekly.js `enough`). */
 export const MIN_COMPLETE_DAYS = 3;
 
+/**
+ * How much of the week habit numbers rest on (js/habits.js habitStats day states): { n, m } = days with any habit
+ * known / days with any habit due. Unknown days (no tick, no reading, a stopped feed) are never misses. Null for stats
+ * without day states (older shape), so nothing is guessed.
+ */
+export function habitCoverage(hs) {
+  const due = new Set(), known = new Set();
+  for (const h of hs?.per || []) for (const [k, st] of Object.entries(h?.states || {})) { due.add(k); if (st !== 'unknown') known.add(k); }
+  return due.size ? { n: known.size, m: due.size } : null;
+}
+/** "logged on 5 of 7 days", or '' when unknown. */
+export const coverageText = c => (c ? `logged on ${c.n} of ${plural(c.m, 'day')}` : '');
+/** One habit's coverage, from habitStats per[i]: "logged on 5 of 7 days", or ''. */
+export const habitCoverageText = h => (Number.isFinite(h?.observed) && Number.isFinite(h?.possible) && h.possible ? coverageText({ n: h.observed, m: h.possible }) : '');
+
 /** 'legs' | 'upper' | null (mixed or unknown) for a day's exercises, by each exercise's main muscle. */
 export function dayRegion(exIds = [], muscleOf = () => null) {
   const ms = exIds.map(muscleOf).filter(Boolean); if (!ms.length) return null;
@@ -155,8 +170,14 @@ export function weeklySummary(x = {}, { now = Date.now() } = {}) {
 
   // 7. Habits QK assigned.
   const hs = x.habitStats;
-  if (hs?.possible) add('habits', hs.rate >= 80 ? 'good' : hs.rate >= 50 ? 'info' : 'warn', `Habits done ${hs.done} of ${hs.possible} (${hs.rate}%)${hs.streak >= 2 ? `, ${hs.streak}-day streak` : ''}.`,
-    hs.per.map(h => [h.label, `${h.done} of ${h.possible}`]));
+  // With day states, the level is judged on known days only and the line says how many days were logged: a day
+  // with no tick or reading is unknown, never a miss (13 Dec 2026 review, mind.md M06).
+  if (hs?.possible) {
+    const cov = habitCoverage(hs), obs = Number.isFinite(hs.observed) ? hs.observed : null;
+    const r = cov ? (obs ? Math.round(hs.done / obs * 100) : null) : hs.rate;
+    add('habits', r == null ? 'info' : r >= 80 ? 'good' : r >= 50 ? 'info' : 'warn', `Habits done ${hs.done} of ${hs.possible} (${hs.rate}%)${cov ? `, ${coverageText(cov)}` : ''}${hs.streak >= 2 ? `, ${hs.streak}-day streak` : ''}.`,
+      [...hs.per.map(h => [h.label, `${h.done} of ${h.possible}${habitCoverageText(h) ? ` (${habitCoverageText(h)})` : ''}`]), ...(cov ? [['Days logged', `${cov.n} of ${cov.m}`]] : [])]);
+  }
 
   // 8. The client's weekly check-in note (their own words and chosen reasons). Two shapes are read:
   //    { note: text, reasons: [ids] } and the nutrition check-in note { labels: [text], reasons: [ids], text, held }.

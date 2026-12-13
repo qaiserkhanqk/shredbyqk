@@ -1,5 +1,5 @@
 // First import on purpose: the owner preview sandbox must be in place before any module reads storage.
-import { askSupport, supportState, supportDelivered, SUPPORT_TOAST } from './dash.js'; // support request: 'sent' only after the server has it (13 Dec 2026 review, coach.md C1)
+import { askSupport, supportState, supportDelivered, supportAcknowledged, ackCovers, SUPPORT_TOAST } from './dash.js'; // support request: 'sent' only after the server has it (13 Dec 2026 review, coach.md C1)
 import * as OP from './ownerpreview.js';
 import { crisisLine as localHelp } from './safety.js';
 import { videoHtml } from './exvideos.js';
@@ -365,7 +365,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 let toastTimer;
 const NO_WEBGL = 'This browser can\'t run the pose analysis: it needs graphics acceleration (WebGL). Turn on hardware acceleration in your browser settings, or try another browser.';
 const noWebGL = e => e?.message === 'webgl_unavailable';
-initHelp({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), brain: () => brainMod() });
+initHelp({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), brain: () => brainMod(), syncNow: () => syncNow() });
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2600); }
 
 /* ---------- Coach avatar ---------- */
@@ -2318,7 +2318,9 @@ function finishTest() {
     return;
   }
   const mPerPx = scaleFromHeight(frames.slice(0, 20), (S.profile.heightCm || 0) / 100);
-  const r = mode === 'gait' ? analyseGait(frames, { mode: gaitMode }) : mode === 'jump' ? analyseJumps(frames, { mPerPx, heightM: (S.profile.heightCm || 0) / 100 || null, clockChecked: source !== 'file' })
+  // Treadmill speed is read before the analysis so the cadence and overstride lines use it (13 Dec 2026 review, movement.md).
+  const tmKmh = mode === 'gait' ? parseFloat($('#tmSpeed')?.value) : NaN;
+  const r = mode === 'gait' ? analyseGait(frames, { mode: gaitMode, speed: tmKmh > 0 ? tmKmh / 3.6 : null }) : mode === 'jump' ? analyseJumps(frames, { mPerPx, heightM: (S.profile.heightCm || 0) / 100 || null, clockChecked: source !== 'file' })
     : mode === 'land' ? analyseLanding(frames) : mode === 'bowl' ? analyseBowling(frames, { arm: $('#bowlArm').value, view: $('#bowlView').value }) : analyseSingleLegSquat(frames);
   recorder2.finish({ mode, quality: q, result: summarise(mode, r) });
   const box = $('#gaitResult'); box.hidden = false;
@@ -2327,7 +2329,7 @@ function finishTest() {
   if (q.score < 40) return fail('The recording quality was too low for an accurate result. ' + (q.issues[0] || ''));
   if (mode === 'gait') {
     if (!r.ok) return fail(r.reason);
-    const speed = parseFloat($('#tmSpeed').value);
+    const speed = tmKmh;
     if (speed > 0 && r.cadence) r.strideCm = Math.round((speed / 3.6) / (r.cadence / 120) * 100); // stride length = speed ÷ strides per second
     if (!demo) { S.gaits.push({ at: Date.now(), mode: r.mode, view: r.view, cadence: r.cadence, strideCm: r.strideCm, findings: r.findings.map(f => f.title), quality: q.score }); persist(); }
     box.innerHTML = qHTML + gaitHTML(r, demo) + (r.mode === 'run' ? runTechniqueHTML(r) + sigBlock('run', gaitNumbers(r), demo) : '');
@@ -3134,6 +3136,7 @@ async function menusNow(force = false) {
   try { const ch = await pullMenus(cloud, S); f.sharedPulled = Date.now(); if (ch) { applyShared(); menuDecisions(); renderFood(); } persist(); }
   catch (e) { console.warn('shared menus skipped:', e.message); }
 }
+const helpRefresh = () => { try { if ($('#help')?.classList.contains('on')) renderHelp(); } catch (e) { console.warn('help', e); } };
 async function syncNow() {
   if (!cloud?.signedIn || !S.cloud?.coach || syncing || !navigator.onLine) return;
   if (owner.check(S, cloud.uid, { vault: await cycleVault() }) === 'other') return; // never send one person's history to another's account
@@ -3141,7 +3144,13 @@ async function syncNow() {
   try {
     const wasPending = supportState(S.mindShare) === 'pending';
     S.cloud.mark = await pushAll(cloud, S, S.cloud.mark || {});
-    if (wasPending && supportDelivered(S) === 'delivered') toast(SUPPORT_TOAST.sent); // confirmed by the server, not assumed
+    if (wasPending && supportDelivered(S) === 'delivered') { toast(SUPPORT_TOAST.sent); helpRefresh(); } // confirmed by the server, not assumed
+    // "Your coach has seen it": only when the server's ack (set by the coach, profiles.support_ack_at) covers this
+    // request, never assumed (13 Dec 2026 review, coach.md C1 / mind.md M06). Older servers without the column skip it.
+    if (supportState(S.mindShare) === 'delivered') {
+      const ack = await cloud.supportAck().catch(() => null);
+      if (ackCovers(S.mindShare, ack) && supportAcknowledged(S) === 'acknowledged') { toast('Your coach has seen your request.'); helpRefresh(); }
+    }
     persist();
     await menusNow(true);
     // A diet plan QK edited on the dashboard replaces the app's own.
@@ -4491,8 +4500,14 @@ function startCond(c, opts = {}) {
   const key = answersKey(c, opts), rec = savedAnswers(S.rehab, key), chk = answersCheck(rec, { lastPlan: lastPlanFor(S.rehab, c.id) });
   if (chk.ask || !rec?.a || !rec?.info || !COND[rec.cond2]) return openSafety(c, { ...opts, reask: chk.text });
   const info = { ...rec.info, key, origCond: c.id, saved: rec.at };
-  if (opts.screen) { S.rehab.intake = { cond: rec.cond2, info, a: rec.a, queue: screenQueue(opts.area), idx: 0, results: [], startedAt: Date.now() }; persist(); return openScreenRunner(); }
-  showPlan(COND[rec.cond2], info, rec.a);
+  const go = () => { if (opts.screen) { S.rehab.intake = { cond: rec.cond2, info, a: rec.a, queue: screenQueue(opts.area), idx: 0, results: [], startedAt: Date.now() }; persist(); return openScreenRunner(); } showPlan(COND[rec.cond2], info, rec.a); };
+  // Saved answers never skip the safety check on their own: one question first, every visit (13 Dec 2026 review,
+  // movement.md). Anything new or worse → the full safety questions again.
+  openSheet(`<div><span class="eyebrow">Quick safety check</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Anything new since ${esc(fmtDate(rec.at))}?</h2>
+    <p class="small" style="margin:6px 0 0">New numbness or tingling, weakness, fever, pain at night or at rest, swelling, or not being able to put weight on it?</p></div>
+    <div class="btn-row"><button type="button" class="cta" id="rkNothing">No, nothing new</button><button type="button" class="ghost" id="rkNew">Yes, something new or worse</button></div>`);
+  $('#rkNothing').onclick = go;
+  $('#rkNew').onclick = () => openSafety(c, { ...opts, reask: 'You said something is new or worse, so please answer the safety questions again.' });
 }
 // Range tests that can be done now (a test a surgeon's timeline holds back stays cautious). One-sided tests: the sore
 // side when known, else both sides so they can be compared.

@@ -86,6 +86,8 @@ Optional tuning (leave unset to start): `CHAT_MODEL`, `CHAT_FALLBACK_MODEL`, `CH
 - A message about pain, medicine or pregnancy must go to QK, not be answered.
 - Food photo: three real plates. Notification: Actions → Push reminders → Run workflow.
 - `tests/rls.sh` (privacy rules) and `tests/cloud-e2e.cjs` against the real project.
+- Support request: on a client phone, Help now → "Let QK know"; on the dashboard press **Mark as seen**; after the next
+  sync the phone says "Your coach has seen it". Then "Take back my request" on a new one removes it from the dashboard.
 - Load test before launch: `docs/LOAD-TESTING.md`.
 
 ## 6. Things that still need you or your professionals before clients use it

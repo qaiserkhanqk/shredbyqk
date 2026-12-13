@@ -297,8 +297,11 @@ export function welcomeBack(sessions = [], { now = Date.now() } = {}) {
 /** Combine today's adjustments (readiness, welcome back, Ramadan): the lightest load and fewest sets win. */
 export function combine(...adj) {
   const a = adj.filter(Boolean); if (!a.length) return null;
-  // Any reason to go lighter wins over a reason to add a set.
-  const ds = a.map(x => x.setDelta ?? 0), setDelta = ds.some(d => d < 0) ? Math.min(...ds) : Math.max(...ds);
+  // Any reason to go lighter wins over a reason to add a set. A lighter weight or a hold from any source (the day's
+  // brain, readiness, comeback ramp, Ramadan) also blocks an added set, so a day never reads "lighter session" and
+  // "one more set" together (13 Dec 2026 adaptive audit).
+  const ds = a.map(x => x.setDelta ?? 0), easier = a.some(x => (x.load ?? 1) < 1 || x.hold);
+  const setDelta = ds.some(d => d < 0) ? Math.min(...ds) : easier ? 0 : Math.max(...ds);
   return { level: a.find(x => x.level)?.level || 'normal', load: Math.min(...a.map(x => x.load ?? 1)), setDelta, ...(a.some(x => x.hold) ? { hold: true } : {}), note: a.map(x => x.note).filter(Boolean).join(' ') };
 }
 

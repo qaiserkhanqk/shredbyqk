@@ -2,7 +2,7 @@
 // With no server configured (js/cloud-config.js) it shows sample clients so the coach can try it.
 import { CLOUD, cloudOn } from './cloud-config.js';
 import { Cloud } from './sync.js';
-import { clientCard, sortCards, overview, TEMPLATES, fill, demoData, localClient, LOCAL_ID, DEMO_INBOX, careChips, needsYou, openSupport } from './dash.js';
+import { clientCard, sortCards, overview, TEMPLATES, fill, demoData, localClient, LOCAL_ID, DEMO_INBOX, careChips, needsYou, openSupport, careWithAck } from './dash.js';
 import { LIB } from './library.js';
 import { byId as programById } from './programs.js';
 import { EXERCISES, allRules } from './exercises.js';
@@ -82,7 +82,9 @@ function render() {
   // truly nothing, including no request (13 Dec 2026 review, coach.md C1).
   const ny = needsYou(state.cards), asks = ny.filter(x => x.support).length;
   $('#cdTodayCount').textContent = ny.length ? `${ny.length} to look at${asks ? ` · ${asks} asked for support` : ''}` : '';
-  $('#cdTodayList').innerHTML = ny.length ? ny.map(x => `<button type="button" class="cd-today${x.support ? ' ask' : ''}" data-today="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="why">${esc(x.why)}</span></span><span class="cd-act">${esc(x.action)} ›</span></button>`).join('')
+  // A support row also carries "Mark as seen": the client's app then says "Your coach has seen it" (server ack only).
+  $('#cdTodayList').innerHTML = ny.length ? ny.map(x => { const row = `<button type="button" class="cd-today${x.support ? ' ask' : ''}" data-today="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="why">${esc(x.why)}</span></span><span class="cd-act">${esc(x.action)} ›</span></button>`;
+    return x.support ? `<div class="cd-today-ask" style="display:flex;gap:6px;align-items:stretch">${row}<button type="button" class="ghost" data-ackseen="${esc(x.id)}" style="flex:none" aria-label="Mark ${esc(x.name)}'s request as seen">Mark as seen</button></div>` : row; }).join('')
     : state.cards.some(c => openSupport(c.care)) ? '' : '<p class="empty">Nobody needs you right now. Everyone is on track.</p>';
   $('#cdStats').innerHTML = [
     ['', ov.total, 'clients'], ['good', ov.onTrack, 'on track'], ['warn', ov.slipping, 'slipping'], ['bad', ov.inactive, 'inactive (3+ days)'],
@@ -99,6 +101,27 @@ function render() {
   renderDetail();
 }
 
+/* The client asked for support (13 Dec 2026 review, coach.md C1): when, and "Mark as seen" until you do. The client's
+ * app shows "Your coach has seen it" only from the server's ack (ack_support() in supabase/schema.sql). */
+function supportHTML(c) {
+  const sp = c.care?.support; if (!sp) return '';
+  const seen = sp.state === 'acknowledged';
+  return `<div class="cd-food" id="cdSupport" data-support="${esc(sp.state)}"><span class="eyebrow">Asked for support${sp.at ? ` · ${ago(sp.at)}` : ''}</span>
+    <p class="small" style="margin:0">${seen ? 'Marked as seen. Their app says your coach has seen it.' : 'Only that they asked: no notes, moods or check-in answers. Reply, then mark it as seen so they know a person saw it.'}</p>
+    ${seen ? '' : `<div class="btn-row"><button type="button" class="cta" data-ackseen="${esc(c.id)}">Mark as seen</button></div>`}</div>`;
+}
+async function ackSupport(id) {
+  const c = state.cards.find(x => x.id === id); if (!c?.care?.support || c.care.support.state === 'acknowledged') return;
+  try {
+    const at = state.demo ? new Date().toISOString() : await cloud.ackSupport(id);
+    const p = state.raw?.profiles.find(x => x.id === id); if (p) p.support_ack_at = at;
+    c.care = careWithAck(c.care, at);
+    render();
+    toast(state.demo ? `Sample mode: ${c.name.split(' ')[0]}'s app would say their coach has seen it.` : `Marked as seen. ${c.name.split(' ')[0]}'s app shows it next time it syncs.`);
+  } catch (err) { toast(`Couldn't mark as seen: ${err.message}`); }
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-ackseen]'); if (b) { e.stopPropagation(); ackSupport(b.dataset.ackseen); } }, true);
+
 const healthOf = id => { const v = state.raw?.profiles.find(p => p.id === id)?.scores?.health; return Number.isFinite(v) ? Math.round(v) : null; };
 function renderDetail() {
   const c = state.cards.find(x => x.id === state.sel), box = $('#cdDetail');
@@ -107,6 +130,7 @@ function renderDetail() {
   const kind = c.status === 'on track' ? 'cheer' : 'nudge', sent = state.sent[c.id] || [];
   const fault = c.topFault ? (RULES_BY_ID[c.topFault.id] || c.topFault.id) : null;
   box.innerHTML = `<div><span class="cd-badge ${statusCls(c.status)}">${c.status}</span><h2 class="display h2" style="margin-top:6px">${esc(c.name)}</h2><p class="muted small" style="margin:2px 0 0">${esc(c.reason)}</p></div>
+    ${supportHTML(c)}
     <div class="cd-scores">${scoreChips(state.raw?.profiles.find(p => p.id === c.id)?.scores)}</div>
     ${state.extra ? chatHTML(c) : ''}
     <div class="cd-kv">

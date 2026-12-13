@@ -6,20 +6,57 @@
 import * as P from './perflab.js';
 import { perfCloud } from './perflab-cloud.js';
 import { LIB } from './library.js';
+import { BANNED } from './perflab-rules.js';
+
+/* ---------- Manual review of a retake (13 Dec 2026 review) ---------- */
+// A test whose rows were unusable (nothing tracked, key moment missing) gets a "retake" draft that Approve & send
+// refuses, and keeps refusing. The coach can still review the video and release by hand: they tick that they watched
+// it and write a short note. The release carries only that note: no automatic findings, drills or key numbers (those
+// would come from the unusable rows), and it is marked "released after coach review".
+export const MANUAL_LABEL = 'Released after coach review';
+export const MANUAL_NOTE = { min: 10, max: 280 };
+
+/** The draft to release after the coach's own review, or { errors }. draft: the test's retake draft. */
+export function manualDraft(draft, { reviewed = false, note = '', by = null, now = Date.now() } = {}) {
+  const errors = [], text = String(note ?? '').trim();
+  if (!draft?.retake) errors.push('Only a test that needs a retake can be released by manual review.');
+  if (reviewed !== true) errors.push('Tick that you watched the video and reviewed this test yourself.');
+  if (text.length < MANUAL_NOTE.min) errors.push(`Write a short note for the athlete (at least ${MANUAL_NOTE.min} characters).`);
+  if (text.length > MANUAL_NOTE.max) errors.push(`The note is too long (${MANUAL_NOTE.max} characters at most).`);
+  const bad = text.match(BANNED); if (bad) errors.push(`Rephrase “${bad[0]}”. These are coaching notes, not medical findings.`);
+  if (errors.length) return { errors };
+  const retestAt = draft.retestAt > 0 ? draft.retestAt : now + 14 * 864e5;
+  return { draft: { findings: [{ rule: 'coach:manual', priority: 1, text, why: 'The coach reviewed the video; the automatic measurements were not usable.', drills: [], swap: [] }],
+    coachFlags: [], retestAt, rulesVersion: draft.rulesVersion || 1, ...(draft.unusable ? { unusable: draft.unusable } : {}),
+    manualReview: { reviewedVideo: true, note: text, by, at: now, label: MANUAL_LABEL } } };
+}
+
+/** The test as the release sees it: no key numbers (they come from the unusable rows). */
+export const manualTest = t => ({ ...t, keyNumbers: [] });
+
+/** Local (no server) manual release: approve the manual draft, then mark the athlete's version. Returns the new db. */
+export function manualRelease(db, uid, testId, { reviewed = false, note = '', lib = null, now = Date.now() } = {}) {
+  const t = db.tests.find(x => x.id === testId); if (!t) throw new Error('Test not found.');
+  const m = manualDraft(t.draft, { reviewed, note, by: uid, now });
+  if (m.errors) { const e = new Error(m.errors[0]); e.errors = m.errors; throw e; }
+  const next = P.approve({ ...db, tests: db.tests.map(x => (x.id === testId ? manualTest(x) : x)) }, uid, testId, { draft: m.draft, lib, now });
+  return { ...next, releases: next.releases.map(r => (r.testId === testId ? { ...r, keyNumbers: [], manualReview: { at: now, label: MANUAL_LABEL } } : r)) };
+}
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' });
 const isoDay = t => new Date(t).toISOString().slice(0, 10);
 let X = null; // { state, cloud, toast }
-const st = { db: null, uid: null, r: null, club: null, ath: null, test: null, draft: null, errs: [], cmp: null };
+const st = { db: null, uid: null, r: null, club: null, ath: null, test: null, draft: null, errs: [], cmp: null, manual: { reviewed: false, note: '' } };
 
 export function initCoachPerfLab(x) {
   X = x;
   const root = $('#pfCoachRoot'); if (!root) return;
   root.addEventListener('click', onClick);
   root.addEventListener('change', onChange);
-  root.addEventListener('input', e => { const i = e.target.dataset.pfText; if (i != null && st.draft) { st.draft = P.editFinding(st.draft, +i, e.target.value); } });
+  root.addEventListener('input', e => { const i = e.target.dataset.pfText; if (i != null && st.draft) { st.draft = P.editFinding(st.draft, +i, e.target.value); }
+    if (e.target.id === 'pfManualNote') st.manual.note = e.target.value; });
 }
 
 export async function loadPerfLab() {
@@ -33,7 +70,7 @@ export async function loadPerfLab() {
 
 function pickTest(id) {
   st.test = id; const t = st.db.tests.find(x => x.id === id);
-  st.draft = t ? structuredClone(t.draft) : null; st.errs = [];
+  st.draft = t ? structuredClone(t.draft) : null; st.errs = []; st.manual = { reviewed: false, note: '' };
 }
 
 function render() {
@@ -84,13 +121,24 @@ function draftView(t) {
       <button type="button" class="ghost pf-x" data-pf-rmf="${i}">Remove this finding</button></div>`).join('')}
     <label class="field">Retest date<input type="date" id="pfRetest" value="${isoDay(d.retestAt)}"></label>
     ${st.errs.length ? `<div class="cd-err" id="pfErrs">${st.errs.map(esc).join('<br>')}</div>` : ''}
-    <div class="btn-row"><button type="button" class="cta" id="pfApprove">Approve &amp; send</button><button type="button" class="ghost" id="pfSaveDraft">Save edits</button></div></div>`;
+    <div class="btn-row"><button type="button" class="cta" id="pfApprove">Approve &amp; send</button><button type="button" class="ghost" id="pfSaveDraft">Save edits</button></div>
+    ${d.retake ? manualView(d) : ''}</div>`;
+}
+
+/** A retake: why Approve refuses, and the coach's own review and release path. */
+function manualView(d) {
+  return `<div class="card stack" id="pfManual" style="gap:6px"><span class="eyebrow">Review and release manually</span>
+    <p class="muted small" style="margin:0">${d.keyMissing ? 'The key moment of this test wasn\'t found' : 'No measurement in this test was usable'}, so the app wrote nothing and Approve &amp; send stays blocked. Ask for a retake, or watch the video yourself and send a short note. The athlete gets your note only: no automatic findings, drills or numbers.</p>
+    <label class="check small"><input type="checkbox" id="pfManualReviewed" ${st.manual.reviewed ? 'checked' : ''}> I watched the video and reviewed this test myself</label>
+    <label class="field">Your note for the athlete<textarea id="pfManualNote" rows="3" maxlength="${MANUAL_NOTE.max}" placeholder="What you saw and what to do next">${esc(st.manual.note)}</textarea></label>
+    <div class="btn-row"><button type="button" class="ghost" id="pfManualRelease">Release after my review</button></div></div>`;
 }
 
 function sentView(t) {
   const rel = st.db.releases.find(r => r.testId === t.id);
   const d = t.draft;
-  return `<div class="card stack" id="pfSent"><span class="eyebrow">Sent to the athlete${t.releasedAt ? ` · ${day(t.releasedAt)}` : ''}</span>
+  return `<div class="card stack" id="pfSent"><span class="eyebrow">${d?.manualReview ? `${esc(MANUAL_LABEL)}` : 'Sent to the athlete'}${t.releasedAt ? ` · ${day(t.releasedAt)}` : ''}</span>
+    ${d?.manualReview ? '<p class="muted small" style="margin:0">The automatic measurements were not usable, so only your note was sent.</p>' : ''}
     <ol class="small stack" style="margin:0;padding-left:18px;gap:6px">${(rel?.findings || d.findings).map(f => `<li>${esc(f.text)}${f.drills?.length ? `<span class="muted"> — ${f.drills.map(x => esc(x.name || LIB[x.id]?.name || x.id)).join(', ')}</span>` : ''}</li>`).join('')}</ol>
     <p class="muted small" style="margin:0">Retest around ${day((rel || d).retestAt)}.</p></div>`;
 }
@@ -146,10 +194,12 @@ function curves(r) {
 
 function historyView(T) {
   if (T.length < 1) return '';
-  const presets = [...new Set(T.map(t => t.preset))], p = presets.includes(st.cmp) ? st.cmp : T.at(-1).preset, H = T.filter(t => t.preset === p);
+  // Retakes and manual releases have no usable numbers: their key numbers are not shown or compared.
+  const noNums = t => !!(t.draft?.retake || t.draft?.manualReview);
+  const presets = [...new Set(T.map(t => t.preset))], p = presets.includes(st.cmp) ? st.cmp : T.at(-1).preset, H = T.filter(t => t.preset === p && !noNums(t));
   const rows = H.length >= 2 ? P.compare(H[0], H.at(-1)) : [];
   return `<div class="stack" id="pfHistory" style="gap:6px"><span class="eyebrow">History</span>
-    ${T.map(t => `<div class="sq-row"><span>${day(t.at)}</span><span>${esc(P.PRESETS[t.preset] || t.preset)}</span><span class="muted small">${(t.keyNumbers || []).slice(0, 2).map(k => `${esc(k.label)} ${k.v}°`).join(' · ')}</span><span class="muted small">${t.status === 'released' ? `${(t.draft?.findings || []).length} notes sent` : 'to review'}</span></div>`).join('')}
+    ${T.map(t => `<div class="sq-row"><span>${day(t.at)}</span><span>${esc(P.PRESETS[t.preset] || t.preset)}</span><span class="muted small">${noNums(t) ? 'no usable numbers' : (t.keyNumbers || []).slice(0, 2).map(k => `${esc(k.label)} ${k.v}°`).join(' · ')}</span><span class="muted small">${t.status === 'released' ? (t.draft?.manualReview ? 'coach review sent' : `${(t.draft?.findings || []).length} notes sent`) : 'to review'}</span></div>`).join('')}
     <label class="field">Compare first and latest<select id="pfCmp">${presets.map(x => `<option value="${x}" ${x === p ? 'selected' : ''}>${esc(P.PRESETS[x] || x)}</option>`).join('')}</select></label>
     ${rows.length ? `<div id="pfCompare">${rows.map(x => `<div class="lab-row"><span>${esc(x.label)}</span><span>${day(H[0].at)}: about ${x.base}°</span><span>${day(H.at(-1).at)}: about ${x.latest}°</span><b>${x.change > 0 ? '+' : ''}${x.change}°</b></div>`).join('')}</div>` : '<p class="muted small" style="margin:0">Two tests of the same movement are needed to compare.</p>'}</div>`;
 }
@@ -179,12 +229,21 @@ async function onClick(e) {
       else await persistDb(P.approve(st.db, st.uid, t.id, { draft: st.draft, lib: LIB }), X.state.demo ? 'Sent. Open the app on this device to see the athlete’s view.' : 'Sent to the athlete.');
     } catch (err) { st.errs = err.errors || [err.message]; render(); }
   }
+  if (b.id === 'pfManualRelease' && t) {
+    const m = manualDraft(t.draft, { reviewed: st.manual.reviewed, note: st.manual.note, by: st.uid });
+    if (m.errors) { st.errs = m.errors; return render(); }
+    try {
+      if (st.r) { await st.r.approve(manualTest(t), m.draft, LIB); st.db = await st.r.staffDb(); render(); X.toast(`${MANUAL_LABEL}: sent.`); }
+      else await persistDb(manualRelease(st.db, st.uid, t.id, { reviewed: st.manual.reviewed, note: st.manual.note, lib: LIB }), `${MANUAL_LABEL}: sent.`);
+    } catch (err) { st.errs = err.errors || [err.message]; render(); }
+  }
 }
 
 function onChange(e) {
   const el = e.target;
   if (el.id === 'pfClub') { st.club = el.value; st.ath = null; st.test = null; return render(); }
   if (el.id === 'pfCmp') { st.cmp = el.value; return render(); }
+  if (el.id === 'pfManualReviewed') { st.manual.reviewed = el.checked; return; }
   if (el.id === 'pfRetest' && st.draft) { const t = Date.parse(el.value + 'T09:00:00Z'); if (t > 0) st.draft = { ...st.draft, retestAt: t }; return; }
   if (el.dataset.pfSwap && el.value) { const [i, j] = el.dataset.pfSwap.split(':').map(Number); st.draft = P.swapDrill(st.draft, i, j, el.value); render(); }
 }
