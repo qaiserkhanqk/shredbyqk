@@ -1164,7 +1164,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('weekly report: wins, training with kg lifted, health, sleep & mind, one focus', /Wins/.test(rt) && /kg lifted|tonnes lifted/.test(rt) && /Your health/.test(rt) && /Sleep & mind/.test(rt) && /Next week, one thing/.test(rt), rt.slice(0, 300));
   // Longevity (2026-12-10): "Know your biology" tiles and "Your picture"; the blood log is its own screen behind the Blood results tile.
   await go('longevity'); await p.waitForTimeout(200);
-  check('longevity: the overview shows the next step, the biology tiles (no Genes placeholder) and no "Your checks" card', (await p.$$('#lgBio .bio-tile')).length >= 5 && !!(await p.$('#lgNext')) && !(await p.$('#lgBio [data-bio=genes]')) && !(await p.$('#lgTests')) && !(await p.$('[data-lgopen]')));
+  check('longevity: the overview shows the next step, the biology tiles (Genes greyed out, not a button) and no "Your checks" card', (await p.$$('#lgBio .bio-tile')).length >= 5 && !!(await p.$('#lgNext')) && !!(await p.$('#lgBio div[data-bio=genes][aria-disabled=true]')) && !(await p.$('#lgBio button[data-bio=genes]')) && !(await p.$('#lgTests')) && !(await p.$('[data-lgopen]')));
   await go('bloods'); await p.waitForTimeout(250);
   check('bloods: the tile opens the Bloods screen with a Back button to Longevity', await p.isVisible('#bloods') && await p.isVisible('#lgBloods') && (await p.getAttribute('#bloods > .back', 'data-back')) === 'longevity');
   // The typed entry sits in a fold ("Type a result instead"); open it as a user would, and again after each save redraws it.
