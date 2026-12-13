@@ -67,7 +67,11 @@ export function guide(c = {}) {
   if (c.age && c.age < 18) return { blocked: 'The supplement guide is for adults. Under 18, food comes first: ask a parent or your doctor before taking any supplement.', items, notes };
   if (f.has('pregnant')) return { blocked: 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take (folic acid and vitamin D are the usual ones). This guide stays off until then.', items, notes };
   const meds = f.has('meds') ? ' You take regular medication: check with your doctor or pharmacist first.' : '';
-  const add = (id, name, dose, when, why, evidence, caution = '') => items.push({ id, name, dose, when, why, evidence: EV[evidence], caution: (caution + meds).trim() });
+  // Master brief (13 Dec 2026): with a declared medicine, or no age on file, nothing here counts as a go-ahead; every
+  // surface that reads the guide (Food, chat, the supplement checker) treats the items as "ask first".
+  const noAge = !(+c.age > 0), askFirst = f.has('meds') || noAge;
+  const ageNote = noAge ? ' Your age is not on file, so treat this as general information and ask a pharmacist before starting.' : '';
+  const add = (id, name, dose, when, why, evidence, caution = '') => items.push({ id, name, dose, when, why, evidence: EV[evidence], caution: (caution + meds + ageNote).trim(), ...(askFirst ? { askFirst: true } : {}) });
 
   // Creatine: anyone doing strength or power training.
   if (((c.trainDays || 0) >= 2 || ['muscle', 'recomp', 'strength', 'athlete', 'power'].includes(c.goal)) && !f.has('kidney')) add('creatine', 'Creatine monohydrate', '3–5 g a day', 'Any time, every day (also on rest days). No loading needed.',
@@ -405,7 +409,7 @@ export function restrictedBy(c = {}) {
  *   name, dose, ul, lead: "If you'd rather top up faster:" }, line: string|null, doctor: boolean, retestAt, why, src, clash? }]
  */
 export function fromBloods(signals = [], c = {}) {
-  const out = [], restricted = restrictedBy(c), kid = c.age && c.age < 18, stack = totals(c.mine || []);
+  const out = [], restricted = restrictedBy(c), kid = c.age && c.age < 18, stack = totals(c.mine || []), noAge = !(+c.age > 0);
   for (const s of signals) {
     const id = s.id, at = s.at || Date.parse(s.date) || Date.now();
     const urgent = s.band === 'urgent', red = urgent ? 'urgent' : RED[id] || (s.hormone ? 'hormone' : null);
@@ -416,7 +420,12 @@ export function fromBloods(signals = [], c = {}) {
       continue;
     }
     const t = BLOOD_SUPPS[id]; if (!t) continue;
-    const prevLow = s.previousBand ? ['borderline', 'out', 'outside'].includes(s.previousBand) : false;
+    // A result over a year old: one quiet retest card, no food or supplement change (master brief, 13 Dec 2026).
+    if (s.stale) { out.push({ id: `${id}:${s.date}`, marker: id, name: s.name, kind: 'retest', food: [], supplement: null, doctor: false, retestAt: Date.now(), src: t.src,
+      line: `This result is over a year old. A new test shows where you are now; nothing changes until then.`, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.replace(/\s+/g, ' ').trim() }); continue; }
+    // "Back in range" only after a LOW result. Coming down from above the range is not a reason to step a dose down,
+    // and the app never assumes the person was taking anything.
+    const prevLow = s.previousBand ? ['borderline', 'out', 'outside'].includes(s.previousBand) && (s.previousSide ? s.previousSide === 'low' : s.previous && s.previous.value < s.value) : false;
     let kind = null, tier = null;
     if (lowOf(s)) { kind = 'topup'; tier = t.low; }
     else if (normalOf(s) && prevLow) { kind = 'stepdown'; tier = t.normal; }
@@ -425,8 +434,10 @@ export function fromBloods(signals = [], c = {}) {
     else continue;
     const retestAt = at + (kind === 'topup' ? 10 : 26) * W; // top-up: retest in 8–12 weeks; maintenance: 6 months
     const card = { id: `${id}:${s.date}`, marker: id, name: s.name, kind, food: t.food, supplement: null, doctor: false, line: null, retestAt, src: t.src,
-      why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}${kind === 'stepdown' && s.previous ? `, up from ${s.previous.value} on ${s.previous.date}` : ''}`.replace(/\s+/g, ' ').trim() };
-    if (kind === 'stepdown') card.line = tier ? `Back in range. You can drop to the everyday dose (${tier.dose}) or stop.` : `Back in range. You can stop the ${t.name.toLowerCase()} and keep the food.`;
+      why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}${s.previous ? `, ${s.value > s.previous.value ? 'up' : s.value < s.previous.value ? 'down' : 'the same as'} ${s.value === s.previous.value ? '' : 'from '}${s.previous.value} on ${s.previous.date}` : ''}`.replace(/\s+/g, ' ').trim() };
+    if (kind === 'stepdown') card.line = tier ? `Back in range. If you have been taking a ${t.name.toLowerCase()} supplement, you can drop to the everyday dose (${tier.dose}) or stop.` : `Back in range. If you have been taking a ${t.name.toLowerCase()} supplement, you can stop it and keep the food.`;
+    // No age on file: food only, and a pharmacist for anything more. Never a reason to ask for the age to use the app.
+    if (noAge && !restricted) { card.line = (card.line ? card.line + ' ' : '') + 'Your age is not on file, so the app shows food only. A pharmacist can tell you whether a supplement suits you.'; card.restricted = true; out.push(card); continue; }
     if (restricted) { card.line = kid ? 'Under 18: food first. Ask a parent and your doctor before any supplement.' : `You told the app about ${restricted}, so check supplements with your pharmacist or doctor.`; card.restricted = true; out.push(card); continue; }
     if (tier) {
       // One number for the dose line and the clash line (sim100 B8): what fits under the upper limit after what they

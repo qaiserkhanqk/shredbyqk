@@ -92,6 +92,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('plan: a mistyped email is caught', await p.isVisible('#welcomeErr') && await p.isVisible('#obDone'));
   await p.fill('#welcomeEmail', 'sara@example.com'); await p.click('#obDone');
   check('sign-up saved height, weight (lb → kg), age, email and the name; steps and diet start on safe defaults', await p.evaluate(() => { const p = window.__shred.S.profile; return p.heightCm === 165 && Math.abs(p.weightKg - 63.5) < 0.2 && p.age === 30 && p.stepsBand === 'light' && p.dietStyle === 'balanced' && p.signedUp === true && p.name === 'Sara' && p.email === 'sara@example.com' && p.area === 'physical'; }), JSON.stringify(await p.evaluate(() => window.__shred.S.profile)));
+  // Master brief (13 Dec 2026): no optional question on the day someone starts. Check that, then move the start back a day.
+  check('home: no optional question on day one', !(await p.isVisible('#laterQ')));
+  await p.evaluate(() => { const S = window.__shred.S; for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (S.profile[k]) S.profile[k] -= 864e5; const dk = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }; S.trainAsk = { [dk(Date.now())]: 'later', [dk(Date.now() - 864e5)]: 'later' }; /* an evening run on a planned day: "Did you train?" would take the day's one optional question */ localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(800);
   check('home: one quick question a day; the first is daily activity, in step bands with "Not sure"', await p.isVisible('#laterQ') && /How active is a normal day/.test(await p.textContent('#laterQ')) && (await p.$$('#laterQ .ob-pick [data-lq]')).length === 6 && /Not sure/.test(await p.textContent('#laterQ')) && await p.isVisible('#laterQ [data-lq=skip]'), await p.textContent('#laterQ').catch(() => ''));
   await p.click('#laterQ [data-lq=active]'); await p.waitForTimeout(200);
   check('home: the answer is saved and the card closes for today', await p.evaluate(() => window.__shred.S.profile.stepsBand === 'active') && !(await p.isVisible('#laterQ')));
@@ -1164,7 +1168,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('weekly report: wins, training with kg lifted, health, sleep & mind, one focus', /Wins/.test(rt) && /kg lifted|tonnes lifted/.test(rt) && /Your health/.test(rt) && /Sleep & mind/.test(rt) && /Next week, one thing/.test(rt), rt.slice(0, 300));
   // Longevity (2026-12-10): "Know your biology" tiles and "Your picture"; the blood log is its own screen behind the Blood results tile.
   await go('longevity'); await p.waitForTimeout(200);
-  check('longevity: the overview shows the next step, the biology tiles (no Genes placeholder) and no "Your checks" card', (await p.$$('#lgBio .bio-tile')).length >= 5 && !!(await p.$('#lgNext')) && !(await p.$('#lgBio [data-bio=genes]')) && !(await p.$('#lgTests')) && !(await p.$('[data-lgopen]')));
+  check('longevity: the overview shows the next step, the biology tiles (Genes greyed out, not a button) and no "Your checks" card', (await p.$$('#lgBio .bio-tile')).length >= 5 && !!(await p.$('#lgNext')) && !!(await p.$('#lgBio div[data-bio=genes][aria-disabled=true]')) && !(await p.$('#lgBio button[data-bio=genes]')) && !(await p.$('#lgTests')) && !(await p.$('[data-lgopen]')));
   await go('bloods'); await p.waitForTimeout(250);
   check('bloods: the tile opens the Bloods screen with a Back button to Longevity', await p.isVisible('#bloods') && await p.isVisible('#lgBloods') && (await p.getAttribute('#bloods > .back', 'data-back')) === 'longevity');
   // The typed entry sits in a fold ("Type a result instead"); open it as a user would, and again after each save redraws it.

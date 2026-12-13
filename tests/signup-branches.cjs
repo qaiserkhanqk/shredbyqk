@@ -74,7 +74,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       const seen = []; const note = async () => seen.push(await p.isVisible('#obPosture'));
       await p.click('#aboutNext'); await note(); await p.click('#obBodySkip'); await note(); await p.click('#obTrainNext'); await note(); await p.click('#obDone'); await p.waitForTimeout(1200);
       check('posture: not a sign-up step, and sign-up ends on Home, not the camera', !seen.includes(true) && (await screenOn(p)) === 'today' && (await S(p)).profile.postureNext === undefined, `${seen} ${await screenOn(p)}`);
-      await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); const now = Date.now(); s.profile.laterQ = { done: { activity: now, sleep: now, diet: now, stress: now } }; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
+      await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); const now = Date.now(); s.profile.laterQ = { done: { activity: now, sleep: now, diet: now, stress: now } }; for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (s.profile[k]) s.profile[k] -= 864e5; /* not day one (master brief) */ localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
       await p.reload(); await p.waitForTimeout(800);
       check('posture: offered on Home as the quick question', await p.isVisible('#laterQ') && /Check how you stand/.test(await p.textContent('#laterQ')), await p.textContent('#laterQ'));
       await p.click('#laterQ [data-lq=go]'); await p.waitForTimeout(800);

@@ -83,6 +83,41 @@ States: **tested** (implemented and tested) · **unverified** (implemented, not 
 | Underweight and still losing → doctor prompt on Food (found by the simulation) | `js/nutrition.js`, `js/food.js` | still-losing 6 |
 | Simulator: 150,000 people × 365 days, health layer, `--mix adult3y` | `tools/simulate-6mo.mjs`, `tools/sim-qk/health.mjs` | see the simulation reports |
 
+## Second round, from the five-star review (QK-Health-Claude-Code.md, 12 December, late)
+
+The review's replay (section 7) is now a permanent test, `tests/brief-replay-1212.test.mjs` (27 checks, run in Dubai
+and Karachi time). Status of each row it named, on this branch:
+
+| Row | Status before tonight's second round | Now | Test |
+|---|---|---|---|
+| Ferritin 18 / 40 / 65 against the same printed range | already worked (private flag only at 18, no planner, plan or coach effect) | protected | brief-replay-1212 |
+| A preferred target acting as a lab flag on **other** markers (vitamin D 60 in 50–250, B12 200 in 150–900, haemoglobin 125, HDL) | **reproduced failure**: meals, supplement and daylight cards, Today rule | fixed: "In range", nothing changes | preferred-target 13, bloodsplan 86 |
+| Deleting a blood result | **reproduced failure**: its cards stayed | fixed | nutrient-cases 11 |
+| Two workouts on one day | already worked (workout ids) | protected; second workout now keeps its own rating, notes carry the id (**reproduced failure** fixed) | brief-replay-1212 |
+| Watch copy imported twice | already worked (normal importer) | protected | brief-replay-1212 |
+| Fitness age at days 13–90 | already worked | tile now also says "update due" | brief-replay-1212 |
+| Learning model: old deleted session left behind | **reproduced failure** | fixed (only when the sessions list is loaded) | brief-replay-1212, personal-model 38 |
+| Family tile "2 relatives noted" for one mother | **reproduced failure** | "2 entries noted" | family 28, family-ui |
+| 12 Food: partial / blank / complete-low days | member report worked; coach copy and food score **did not** honour "I didn't log everything" | fixed; report shows "5 of 7 days counted" and why | partial-days 6 |
+| 05 Habits: auto + manual once, travel pause, silence unknown | once: worked; pause: **missing**; silence was "missed" | pause added; manual silence is "unknown" | habits, habits-ui 26 |
+| 18 Weather: outdoor → indoor, fasting shift | worked | end-to-end test through Today | weather 20 |
+| 19 Chat: no private detail in the assistant prompt | worked by construction | protected | chat-private 5 |
+| 21 Corrections reaching month/year views | **reproduced failure**: month summaries frozen | rebuilt for the last 13 months | brief-replay-1212 |
+| 22 Personal experiments | missing | "Try this for me": reminder timing, honest verdicts | experiment 16, fourweeks-ui 6 |
+| Ayesha day 1–28 | not scripted | scripted with variants; "Last four weeks" fold added | ayesha-28day 31, fourweeks-ui |
+| Nutrient inventory (29 draft names) | not done | 11 have a supported path, 18 none; records **not reviewed** | nutrient-cases (inventory check) |
+| Cohort check (handoff `check-cohort.mjs`) | not run | 10,000 profiles, 10.96 M person-days, Karachi and Dubai: v235 drifted 9,185 profiles without input, this branch 0; evening-import mismatches 0 | handoff script |
+| Fair baseline (level 4 software part) | not run | done: v235 v. current v. no-adaptation baseline | `docs/scenarios/compare-1y-15k/summary.md` |
+| 20 Coach reply on the completion screen | — | not built: the member chat has no offline queue (failed sends are returned, never shown as sent); a per-workout reply needs a server change | — |
+| 09 Live watch logging | — | not built; needs a paired-device project | — |
+| 01 Help Now wording in three languages, 07 child mode, 10/B camera accuracy, DNA | — | externally gated (clinical review, safeguards, reference data) | — |
+
+### The two lab profiles (fictional, same printed ferritin range 30–400)
+
+- **18 µg/L:** private card "Your report flags low ferritin. Worth asking your doctor about it. Nothing in your training
+  changes." Today: no change. Coach copy: no marker, value, rule name or reason. Appointment summary only on request.
+- **40 µg/L:** no flag, no card, no change, nothing to the coach. Same for 65 µg/L.
+
 ## Simulations (software tests on made-up people)
 
 - 150,000 × 365 days: 0 safety breaks across 16 rules. One crash was found and fixed.
@@ -90,6 +125,10 @@ States: **tested** (implemented and tested) · **unverified** (implemented, not 
 - 10,000 adults × 3 years: 0 safety breaks and 0 crashes. New finding: on the gain goal, weight drifted up +34% over
   three years. Report: `docs/scenarios/three-year-adult10k/summary.md`.
 - sim100, 100 detailed personas: 0 crashes, the same on the previous code.
+
+- **Three-way, 15,000 × 1 year** (`docs/scenarios/compare-1y-15k/summary.md`): safety-rule breaks v235 2 kinds
+  (ferritin changed the plan on its own for 3,474 people; thyroid medicine with a binding supplement for 1,155),
+  this branch 0. Adapting v. never adapting: reached goal 61.5% v. 42.9%, stalls 6.5% v. 11.5%. Simulated only.
 
 ## Decisions only QK can make
 
@@ -101,17 +140,24 @@ States: **tested** (implemented and tested) · **unverified** (implemented, not 
 3. **Low mood and the coach.** 53,589 times in the year-long run a struggling person said they felt low and nothing
    reached QK, because sharing is opt-in. Should Muhammad offer a one-tap "tell QK" when low mood repeats?
 4. **Gain goal.** Should the app offer to switch to maintain once a gain goal is reached?
+6. **Preferred targets with no lab range entered.** Tonight's fix applies when the lab printed its own range. When no
+   range is entered, the app's typical range is used and "borderline" still adds food cards. Should that also become
+   description only?
+7. **Nutrient records.** `docs/review/nutrient-inventory.md` lists 29 rows, none reviewed. A dietitian or clinician
+   should sign each before any wording changes.
+8. **"Try this for me" thresholds.** At least 4 answered days each side, and 15 points apart before it says "more" or
+   "fewer". QK may want different numbers.
 5. **Google Fonts.** The first screen loads fonts from Google (reported by the offline test). Self-hosting them removes
    that outbound call.
 
 ## Not done, and why
 
-- `check-cohort.mjs`: the brief asks to run it, but it does not exist anywhere on this Mac (searched the repo and
-  Downloads). Blocked until the file is provided.
-- Fair-baseline comparison (needed for level 4): not run. It needs the previous build and this build replayed on identical
-  histories, which is the next piece of work.
-- Ayesha day 1–28 scripted journey, nutrients.json reconciliation, "Try this for me" experiments, Pakistani household
-  measures review, 5- and 10-year memory archives: not done this run.
+- `check-cohort.mjs` was found in the handoff folder and has now been run (see above).
+- Level 4 still needs a **real** task comparison with people; the simulations cannot award it, and level 5 needs a
+  consented pilot.
+- Not done: coach reply tied to a workout (needs a server change), live watch logging, Pakistani household measures
+  review, 5- and 10-year memory archives, cycle doctor report export, recovery "contributing nights" view, Help Now
+  three-language review (needs qualified reviewers).
 
 ## Rollback
 
@@ -120,6 +166,6 @@ reset the branch to the commit before `62e7430` (only after QK agrees; nothing w
 
 ## Resume note
 
-Next failing check: none in the changed areas. Two browser checks that already failed before this work still fail
-(`ux-nav` 2, `a11y` 1); the before/after comparison shows they are not new. Start next with the fair-baseline comparison
-(level 4) and the Ayesha day 1–28 journey.
+Branch `claude/qk-health-update`, service worker v245, nothing pushed. Next: the coach reply tied to a finished workout
+(needs a `workout_id` column on `chats`), then the cycle doctor report export. Two browser checks that already failed
+before this work (`ux-nav`, `a11y`) are tracked in the morning report's test table.

@@ -54,8 +54,12 @@ export function band(rule, entry, sex) {
   if (range.hi != null && v > range.hi) return { band: 'out', side: 'high', range };
   let o = pickSex(rule.optimal, sex, entry.id);
   if (rule.optimalPad && range.lo != null) o = [range.lo + rule.optimalPad, null];
-  if (o && o[0] != null && v < o[0]) return { band: 'borderline', side: 'low', range };
-  if (o && o[1] != null && v > o[1]) return { band: 'borderline', side: 'high', range };
+  // Inside the lab's own printed range, the app's preferred target is a preference, not a lab flag (review 12 Dec 2026,
+  // same as ferritin 40): band 'preferred', described privately, with no automatic plan, meal, supplement or Today
+  // change. With no lab range entered, the app's typical range applies and 'borderline' keeps its plan actions.
+  const pref = range.source === 'lab' ? 'preferred' : 'borderline';
+  if (o && o[0] != null && v < o[0]) return { band: pref, side: 'low', range };
+  if (o && o[1] != null && v > o[1]) return { band: pref, side: 'high', range };
   return { band: 'optimal', side: null, range };
 }
 /** The rule's latest result (of any of its markers), and the one before it. */
@@ -69,7 +73,7 @@ export function actionsFor(rule, b, sex) {
   if (rule.men && sex !== 'male') return { kind: 'none', actions: [] };
   if (b.band === 'urgent') return { kind: 'urgent', actions: [] };
   if (rule.privateReview) return {kind:'none',actions:[]};
-  if (b.band === 'optimal') return { kind: 'clear', actions: [] };
+  if (b.band === 'optimal' || b.band === 'preferred') return { kind: 'clear', actions: [] }; // preferred: inside the lab range
   const acts = rule[b.side]?.[b.band] || [];
   if ((rule.doctorOnly || []).includes(b.side) || !acts.length) return { kind: b.band === 'out' ? 'doctor' : 'none', actions: [] };
   return { kind: 'plan', actions: acts };
@@ -116,15 +120,28 @@ export function retireLegacyFerritin(w) {
   });
   return changed;
 }
+/** A result older than this never changes the plan or suggests a supplement: it is due for a retest instead. */
+export const STALE_DAYS = 365;
 export function update(S, now = Date.now()) {
   const w = ensure(S), log = logOf(S), sex = sexOf(S);
   const card = { id: `bp_${now}`, at: now, day: null, added: [], kept: [], removed: [], doctor: [], urgent: [] };
   retireLegacyFerritin(w);
   for (const rule of RULES) {
     if(rule.privateReview)continue;
-    const { last: e, prev } = latestFor(rule, log); if (!e || !B.marker(e.id)) continue;
+    const { last: e, prev } = latestFor(rule, log);
+    // Result deleted: remove everything this rule added (review 12 Dec 2026). Only when the results list is really
+    // loaded; a missing list is an incomplete load, never a deletion.
+    if (!e && Array.isArray(S?.longevity?.bloods)) {
+      const mine = Object.values(w.changes).filter(c => c.rule === rule.id);
+      for (const c of mine) delete w.changes[c.key];
+      if (mine.length) card.removed.push({ rule: rule.id, why: `${rule.name}: result removed`, back: false, keys: mine.map(c => c.key), texts: mine.map(c => c.text) });
+      delete w.markers[rule.id];
+    }
+    if (!e || !B.marker(e.id)) continue;
     const seen = w.markers[rule.id]; if (seen && seen.sampleAt >= e.at && seen.si === e.si) continue;
-    const b = band(rule, e, sex), what = actionsFor(rule, b, sex), why = whyText(rule, e, b.range, prev);
+    const b = band(rule, e, sex), stale = now - e.at > STALE_DAYS * DAY, why = whyText(rule, e, b.range, prev);
+    // Urgent values still reach the doctor route even when old; everything else waits for a fresh result.
+    const what0 = actionsFor(rule, b, sex), what = stale && what0.kind !== 'urgent' ? { kind: 'stale', actions: [] } : what0;
     card.day = Math.max(card.day || 0, e.at);
     const mine = Object.values(w.changes).filter(c => c.rule === rule.id);
     const want = what.kind === 'plan' ? what.actions : [], wantKeys = new Set(want.map(a => keyOf(rule.id, a.id)));
@@ -142,8 +159,8 @@ export function update(S, now = Date.now()) {
         sampleAt: e.at, since: now, ...(a.perWeek ? { perWeek: a.perWeek } : {}), startIndex: 0 };
       card.added.push(key);
     }
-    const retestAt = b.band === 'optimal' ? null : Math.max(e.at + (rule.retestWeeks || RETEST_WEEKS) * WEEK, now + 2 * WEEK);
-    w.markers[rule.id] = { band: b.band, side: b.side, sampleAt: e.at, si: e.si, unit: e.unit, id: e.id, retestAt, why };
+    const retestAt = stale ? now : b.band === 'optimal' || b.band === 'preferred' ? null : Math.max(e.at + (rule.retestWeeks || RETEST_WEEKS) * WEEK, now + 2 * WEEK);
+    w.markers[rule.id] = { band: b.band, side: b.side, sampleAt: e.at, si: e.si, unit: e.unit, id: e.id, retestAt, why, ...(stale ? { stale: true } : {}) };
   }
   if (!card.added.length && !card.removed.length && !card.doctor.length && !card.urgent.length) return null;
   // One card per upload: results saved on the same sample day join the card that is still open.
@@ -394,10 +411,10 @@ export function getBloodsSignals(S, now = Date.now()) {
     let band = 'none', side = null;
     const bandOf = x => { if (rule && !m?.hormone) { const b = band_(rule, x, sex); return [b.band, b.side]; }
       const a = B.assess(x, sex); return [a.level === 'within' ? 'within' : a.level === 'none' ? 'none' : 'outside', a.where || null]; };
-    [band, side] = bandOf(last); const previousBand = prev ? bandOf(prev)[0] : null;
+    [band, side] = bandOf(last); const [previousBand, previousSide] = prev ? bandOf(prev) : [null, null];
     const d = prev ? last.si - prev.si : null, eps = Math.abs(prev?.si || 0) * 0.05;
     return { id, name: m?.name || id, band, side, value: last.si, unit: last.unit, date: B.dayKey(last.at), at: last.at,
-      trend: prev == null ? null : Math.abs(d) <= eps ? 'flat' : d > 0 ? 'up' : 'down', previous: prev ? { value: prev.si, date: B.dayKey(prev.at) } : null, previousBand,
-      hormone: !!m?.hormone, retestDue: due.has(id), ...(last.phase ? { phase: last.phase } : {}), ...(last.time ? { time: last.time } : {}) };
+      trend: prev == null ? null : Math.abs(d) <= eps ? 'flat' : d > 0 ? 'up' : 'down', previous: prev ? { value: prev.si, date: B.dayKey(prev.at) } : null, previousBand, previousSide,
+      stale: now - last.at > STALE_DAYS * DAY, hormone: !!m?.hormone, retestDue: due.has(id) || now - last.at > STALE_DAYS * DAY, ...(last.phase ? { phase: last.phase } : {}), ...(last.time ? { time: last.time } : {}) };
   }).sort((a, b) => b.at - a.at);
 }

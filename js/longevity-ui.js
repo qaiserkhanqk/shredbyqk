@@ -41,8 +41,9 @@ const tileHTML = t => {
 
 export function renderLongevity() {
   const S = X.S;
-  // "Your next step" leads (js/lgnext.js). The "Genes, coming soon" tile is left out until there is something behind it.
-  const tiles = BIO.tiles(S, { genes: false }), ns = nextStep(tiles);
+  // "Your next step" leads (js/lgnext.js). The Genes tile is back after Family history (QK, 13 Dec 2026: "bring it back"):
+  // greyed out, not tappable, never a value, and never the next step.
+  const tiles = BIO.tiles(S), ns = nextStep(tiles);
   $('#lgBio').innerHTML = `${ns ? `<div class="card stack" id="lgNext" data-kind="${ns.kind}"><span class="eyebrow">Your next step</span><b id="lgNextLine">${esc(ns.line)}</b>${ns.cta ? `<button type="button" class="cta" id="lgNextBtn" data-go="${ns.go}">${esc(ns.cta)}</button>` : ''}</div>` : ''}
     <div class="bio-grid">${tiles.map(tileHTML).join('')}</div>
     <p class="muted small" style="margin:0">Patterns from your own readings. Not a diagnosis.</p>`;

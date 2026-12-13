@@ -23,7 +23,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const shot = async (n, sel) => { if (!process.env.SHOT) return; const el = sel && await p.$(sel); await (el || p).screenshot({ path: `${process.env.SHOT}-${n}.png`, ...(el ? {} : { fullPage: true }) }); };
   try {
     await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(800);
-    await setS(`S.plan ||= {}; S.plan.days = [1]; S.plan.time = '18:30'; S.sessions = (S.sessions || []).filter(x => x.demo);`);
+    await setS(`S.plan ||= {}; S.plan.days = [1]; S.plan.time = '18:30'; S.sessions = (S.sessions || []).filter(x => x.demo); for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (S.profile[k]) S.profile[k] -= 864e5;`); // not day one (master brief)
     await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
     const t0 = await text('#trainAsk');
     check('Monday 21:00, planned 18:30, nothing logged: Home asks "Did you train today?"', await vis('#trainAsk') && /Did you train today\?/.test(t0) && /Yes, I trained/.test(t0) && /Moved it/.test(t0) && /Skipped it/.test(t0) && /Not now/.test(t0), t0);

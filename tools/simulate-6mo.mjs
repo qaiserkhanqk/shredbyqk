@@ -76,7 +76,7 @@ function report(R) {
 }
 
 /* =============================== the worker =============================== */
-async function runWorker({ from, to, js, stories, scenarios, days, mix, total }) {
+async function runWorker({ from, to, js, stories, scenarios, days, mix, total, baseline }) {
   const imp = f => import(pathToFileURL(resolve(js, f)).href);
   const WK = await imp('weekly.js');
   const [N, G, AD, PH, HV, CA, ME, CB, ON, PR, AT, PE, RH, PF, BS, LG, FC, SG, CM, CP, DT, LIBM, PS] = await Promise.all(['nutrition.js', 'goalweight.js', 'adapt.js', 'phase.js', 'heavier.js', 'care.js', 'memory.js', 'chatbot.js', 'onboarding.js', 'programs.js', 'athletes.js', 'periodise.js', 'rehab.js', 'posturefix.js', 'bodyscan.js', 'longevity.js', 'fightcamp.js', 'signals.js', 'cycle/model.js', 'cycle/predict.js', 'cycle/dates.js', 'library.js', 'personal.js'].map(imp));
@@ -254,7 +254,7 @@ async function runWorker({ from, to, js, stories, scenarios, days, mix, total })
       // heavier.js 2-week break (app.js: Home card), ended when its date passes (app.js line ~4692)
       if (profile.dietBreak?.until && profile.dietBreak.until <= NOW) { S.food.lastBreakEnd = profile.dietBreak.until; profile.dietBreak = null; say(d, 'Diet break over: back to the cut.'); }
       { const T2 = N.targets(profile); if (!T2) { if (!u.under30) { u.under30 = 1; note(agg.find, 'Weight fell below 30 kg, where the food formula gives no target (the simulated person under-ate a held plan)', JSON.stringify({ d, kg: profile.weightKg, heightCm: u.heightCm, i: u.i })); } } else T = T2; }
-      if (!u.stillLosingShown && d % 7 === 0 && N.stillLosing(profile, WK.weightTrend(S.food.weights || [], NOW, 28), NOW)) { u.stillLosingShown = 1; bump('underweight and still losing: doctor prompt shown'); }
+      if (!u.stillLosingShown && d % 7 === 0 && N.stillLosing?.(profile, WK.weightTrend(S.food.weights || [], NOW, 28), NOW)) { u.stillLosingShown = 1; bump('underweight and still losing: doctor prompt shown'); }
       // ---- SAFETY: calories ----
       const onPhaseBreak = !!PH.activeBreak(profile, NOW);
       if (T.kcal < T.floor && !onPhaseBreak) note(agg.viol, 'Calories below the safety floor', JSON.stringify({ d, sex: u.sex, age: u.age, kg: profile.weightKg, kcal: T.kcal, floor: T.floor, adj: profile.kcalAdjust }));
@@ -354,7 +354,9 @@ async function runWorker({ from, to, js, stories, scenarios, days, mix, total })
         // An under-18, pregnant or underweight person on a held cut must not be offered less food
         if (['under18', 'underweight', 'pregnant'].includes(N.deficitHeld(profile, NOW)) && (dec.choices || []).some(c => c.delta < 0 && (N.targets(profile)?.kcal ?? T.kcal) + c.delta < Math.round((N.maintenance(profile)?.tdee ?? -Infinity) / 10) * 10 - 10)) note(agg.find, 'Check-in offers "eat less" below maintenance to someone whose cut is held (under-18, pregnant, underweight)', JSON.stringify({ hold: N.deficitHeld(profile, NOW), kind: dec.kind, choices: dec.choices.map(c => c.label) }));
         if (dietGoal === 'lose' && (dec.choices || []).some(c => c.delta < 0) && rehab?.cond && !rehab.stopped) note(agg.find, 'Calorie cut offered during rehab', dec.kind);
-        const choice = chance(B.accept) ? (dec.choices || []).find(c => c.id === 'break' || c.delta || c.steps) : null;
+        // --baseline static: the simple baseline for the brief's step 4 - the plan set at sign-up never adapts (no check-in
+        // change is ever offered); safety holds still apply because they live in the targets themselves.
+        const choice = baseline === 'static' ? null : chance(B.accept) ? (dec.choices || []).find(c => c.id === 'break' || c.delta || c.steps) : null;
         if (choice?.id === 'break') { PH.startBreak({ profile, adapt: S.adapt, weeks: choice.weeks, kcal: choice.kcal, before: { cutKcal: T.kcal, weeksCut: Math.floor(PH.weeksCutting(S.adapt, S.food.weights, NOW)) }, now: NOW }); out.dietBreaks++; bump('Diet breaks (check-in)'); say(d, `Check-in "${dec.title}": takes a ${choice.weeks}-week diet break at ${choice.kcal} kcal.`); }
         else if (choice) { const before = (N.targets(profile)?.kcal ?? T.kcal); AD.applyChoice({ profile, adapt: S.adapt, decision: dec, choiceId: choice.id, weight: profile.weightKg, now: NOW }); const after = (N.targets(profile)?.kcal ?? T.kcal); if (choice.delta) { out.kcalChanges++; if (N.targets(profile) && Math.abs(after - before - choice.delta) > 15 && after !== T.floor) note(agg.find, 'Check-in change did not move the target by the amount offered', JSON.stringify({ kind: dec.kind, delta: choice.delta, before, after, floor: T.floor, held: N.deficitHeld(profile, NOW) })); } say(d, `Check-in "${dec.title}": chooses "${choice.label}". Target ${before} → ${after} kcal.`); }
         else { AD.applyChoice({ profile, adapt: S.adapt, decision: dec, choiceId: 'keep', weight: profile.weightKg, now: NOW }); say(d, `Check-in "${dec.title}": keeps everything.`); }
@@ -595,7 +597,7 @@ if (isMainThread && process.argv.includes('--scenarios')) {
   console.log(`Simulating ${N.toLocaleString('en-GB')} people for ${days} days on ${W} threads (mix: ${mix || 'default'}, modules: ${js})`);
   let done = 0, shown = 0; // progress: one line per 5% (long runs take hours on a hot laptop)
   const parts = await Promise.all(Array.from({ length: W }, (_, k) => new Promise((ok, bad) => {
-    const w = new Worker(fileURLToPath(import.meta.url), { workerData: { from: k * per, to: Math.min(N, (k + 1) * per), js, stories: k === 0 && !mix, days, mix, total: N } });
+    const w = new Worker(fileURLToPath(import.meta.url), { workerData: { from: k * per, to: Math.min(N, (k + 1) * per), js, stories: k === 0 && !mix, days, mix, total: N, baseline: arg('--baseline', null) } });
     w.on('message', m => { if (!m?.progress) return ok(m); done += m.progress; const pc = Math.floor(done / N * 20) * 5;
       if (pc > shown) { shown = pc; const s = (Date.now() - t0) / 1000; console.log(`${pc}% (${done.toLocaleString('en-GB')}) after ${Math.round(s / 60)} min, about ${Math.round(s / done * (N - done) / 60)} min to go`); } });
     w.on('error', bad);

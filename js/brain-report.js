@@ -129,9 +129,9 @@ function bloodsCard(B, mk) {
   // The brain's bloods (js/brain-signals.js bloodsForBrain) say stale: true once a retest is due, and carry the band of
   // the result before (sim100 B6). A marker "improved" when its band moved closer to optimal.
   const n = b => ms.filter(m => m.band === b).length, due = ms.filter(m => m.stale || m.retestDue).length;
-  const RANKB = { optimal: 0, within: 0, borderline: 1, out: 2, outside: 2, urgent: 3 };
+  const RANKB = { optimal: 0, preferred: 0, within: 0, borderline: 1, out: 2, outside: 2, urgent: 3 };
   const improved = ms.filter(m => m.previousBand && RANKB[m.band] != null && RANKB[m.previousBand] != null && RANKB[m.band] < RANKB[m.previousBand]).length;
-  return { inRange: n('optimal'), borderline: n('borderline'), out: n('out') + n('urgent'), improved: improved || null, retests: due || null };
+  return { inRange: n('optimal') + n('preferred'), borderline: n('borderline'), out: n('out') + n('urgent'), improved: improved || null, retests: due || null };
 }
 function skin(S, mk) {
   const done = Object.entries(S.skin?.done || {}).filter(([k]) => k.startsWith(mk)).map(([, v]) => v);

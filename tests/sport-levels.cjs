@@ -24,7 +24,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
   const finish = async p => { if (await p.isVisible('#obAbout')) await toTrain(p); await p.click('#obTrainNext'); await p.fill('#welcomeName', 'Test'); await p.click('#obDone'); await p.waitForTimeout(900); };
   // The Home card asks one question a day in a fixed order. To reach a later one today, the ones before it are marked
   // answered in localStorage (seeded, not tapped: tapping them would take a day each).
-  const askNow = async (p, before) => { await p.evaluate(ids => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.laterQ = { done: Object.fromEntries(ids.map(i => [i, Date.now()])) }; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); }, before); await p.reload(); await p.waitForTimeout(800); };
+  const askNow = async (p, before) => { await p.evaluate(ids => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.laterQ = { done: Object.fromEntries(ids.map(i => [i, Date.now()])) }; for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (s.profile[k]) s.profile[k] -= 864e5; /* not day one (master brief) */ localStorage.setItem('shred_qk_v1', JSON.stringify(s)); }, before); await p.reload(); await p.waitForTimeout(800); };
   const BEFORE_SPORT = ['activity', 'sleep', 'diet', 'stress', 'posture', 'style'];
   const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
   const vis = (p, s) => p.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, s);
@@ -71,6 +71,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       check('athlete: the training step asks no level, season or sport-player question', await vis(p, '#obTrain') && !(await vis(p, '#obLevelQ')) && !(await vis(p, '#obSeasonQ')) && !(await vis(p, '#obPlaysQ')));
       await finish(p); let st = await S(p);
       check('athlete: pre-season is the default, pre-season programme, no level yet', st.athlete?.phase === 'pre' && !st.athlete?.level && st.program?.id === 'ath-cricket-fastSide-pre', JSON.stringify({ a: st.athlete, id: st.program?.id }));
+      await askNow(p, []); // the next day: no optional question on day one (master brief, 13 Dec 2026)
       check('athlete: Home asks the level first (five levels)', /What level do you play at/.test(await p.textContent('#laterQ')) && (await p.$$('#laterQ .ob-pick [data-lq]')).length === 5, await p.textContent('#laterQ'));
       await p.click('#laterQ [data-lq=club]'); await p.waitForTimeout(300); st = await S(p);
       check('athlete: level saved from the Home card, programme unchanged', st.athlete?.level === 'club' && st.program?.id === 'ath-cricket-fastSide-pre', JSON.stringify({ a: st.athlete, id: st.program?.id }));

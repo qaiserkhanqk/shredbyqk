@@ -80,6 +80,8 @@ export function initChat(x) {
   $('#chatSpeak').onchange = e => { X.S.chatSpeak = e.target.checked; X.persist(); if (e.target.checked) { const last = [...rows].reverse().find(r => r.sender !== 'client'); if (last) play(last); } };
   $('#chatThread').onclick = e => {
     const g = e.target.closest('[data-chatgo]'); if (g) { closeChat(); X.go?.(g.dataset.chatgo); return; }
+    const un = e.target.closest('[data-chatundo]');
+    if (un) { const r = rows.find(x => String(x.id) === un.dataset.chatundo); if (!r?.undo) return; const ok = X.unheard?.(r.undo); r.undone = ok ? 'Undone: back as it was.' : 'Could not undo just now.'; if (ok) delete r.undo; if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); return render(); }
     const pa = e.target.closest('[data-chatpa]');
     if (pa) { const [id, i] = pa.dataset.chatpa.split('|'), r = rows.find(x => String(x.id) === id), act = r?.acts?.[+i]; if (!act) return; closeChat(); X.paDo?.(act.a); return; }
     const ac = e.target.closest('[data-chatact]'), fx = e.target.closest('[data-chatfix]');
@@ -124,7 +126,7 @@ export async function checkReplies() {
 function render() {
   const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${botName()}</span>` : '';
   const body = $('#chatThread');
-  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
+  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
     : `<p class="muted small chat-empty">Ask anything about your food, training or plan, in any language. Type, or tap 🎤 and talk. Anything about pain, injuries, medicine or payments goes straight to ${esc(coachName())}.</p>`;
   const last = rows[rows.length - 1], waiting = Date.now() < waitUntil && last?.sender === 'client';
   // No reply yet (the server is busy or down): the message is safe, and QK sees every chat.
@@ -193,6 +195,14 @@ async function send() {
       await X.cloud.sendChat(mine.body,X.S.cloud.coachId);
     } catch { X.toast('Message not sent. The help above is available offline.'); }
     return;
+  }
+  // Being heard (js/hear.js, master brief section 2): "stop asking about my weight", "I hate running", "just listen"...
+  // The smallest change the words allow, saved first, then said, with Undo. These stay on the phone: nothing is sent.
+  let heard = null; try { heard = X.heard?.(text) || null; } catch (e) { console.warn('heard', e); }
+  if (heard) {
+    rows.push(mine, { id: 'heard' + Date.now(), sender: 'assistant', body: heard.reply, ...(heard.undo ? { undo: heard.undo } : {}), ...(heard.open ? { go: heard.open, goLabel: heard.open === 'calm' ? 'a quiet break' : 'support options' } : {}), created_at: new Date().toISOString() });
+    if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
+    return render();
   }
   // Remember what they mention (a sore hip, a match on Saturday, a bad night) so QK can check on it later (js/care.js).
   try { X.hear?.(text); } catch {}

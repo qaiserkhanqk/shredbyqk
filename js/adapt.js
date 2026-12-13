@@ -113,6 +113,8 @@ export function evaluate(o) {
   // diet, without the "metabolism" claims). Each week while the trend holds, about +150 kcal; stop when the trend climbs.
   const su = stepUpDecision({ o, adapt, goal, pct, change, said, now });
   if (su) return su;
+  const gr = gainReview({ o, adapt, goal, change, said, now });
+  if (gr) return gr;
   if (goal === 'lose' && flat && well?.poor) return { kind: 'rough-week', change, title: 'A tough week',
     message: `${said}. ${well.sleepH != null && well.sleepH < 6 ? `You slept about ${well.sleepH} hours a night` : 'Your mornings felt rough'} this week. Short sleep and stress can make you hold water and feel hungrier. That can hide progress on the scale for a week or so. Keep your food the same and protect your sleep; the app checks again next week.`,
     choices: pick({ id: 'keep', label: 'Keep everything as it is' }, moreSteps(1000)) };
@@ -162,6 +164,27 @@ export function goalReached(weights = [], goalKg, now = Date.now()) {
   const near = weights.filter(w => w.at <= now && w.at > now - 7 * DAY && w.kg > 0);
   return !!(goalKg > 0 && near.length && near.reduce((a, w) => a + w.kg, 0) / near.length <= goalKg);
 }
+/**
+ * Gaining never runs on with no end (master brief, 13 Dec 2026; the 3-year simulation saw +34% on the gain goal). At a
+ * check-in, once the 7-day average is at a set goal weight, or 5%+ above the first weigh-in of the last year after at
+ * least 12 weeks, the person is asked once: keep gaining, or hold this weight. Holding moves calories to maintenance.
+ * "Keep gaining" is respected for 12 weeks before it is asked again. Nothing changes without a tap.
+ */
+export const GAIN_REVIEW = Object.freeze({ minWeeks: 12, pct: 0.05, quietWeeks: 12 });
+function gainReview({ o, adapt, goal, change, said, now }) {
+  if (goal !== 'gain' || o.rehab) return null;
+  if (adapt.gainAck && now - adapt.gainAck < GAIN_REVIEW.quietWeeks * 7 * DAY) return null;
+  const ws = (o.weights || []).filter(w => w.kg > 0 && w.at <= now && w.at > now - 365 * DAY).sort((a, b) => a.at - b.at);
+  const near = ws.filter(w => w.at > now - 7 * DAY); if (!ws.length || !near.length) return null;
+  const avg = near.reduce((a, w) => a + w.kg, 0) / near.length, first = ws[0];
+  const atGoal = o.goalKg > 0 && avg >= o.goalKg;
+  const longGain = now - first.at >= GAIN_REVIEW.minWeeks * 7 * DAY && avg >= first.kg * (1 + GAIN_REVIEW.pct);
+  if (!atGoal && !longGain) return null;
+  const up = Math.round((avg - first.kg) * 10) / 10;
+  return { kind: 'gain-review', change, title: atGoal ? 'You reached your goal weight' : 'Time to look at your gain',
+    message: `${said}. ${atGoal ? 'Your average weight is at your goal.' : `You are about ${up} kg up since ${new Date(first.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.`} Do you want to keep gaining, or hold this weight from now on? Holding moves your calories to your everyday (maintenance) amount.`,
+    choices: [{ id: 'hold', label: 'Hold this weight from now on', toMaintenance: true }, { id: 'keepgain', label: 'Keep gaining', ackGain: true }] };
+}
 function stepUpDecision({ o, adapt, goal, pct, change, said, now }) {
   if (o.rehab) return null;
   const s = adapt.stepUp, kcal = o.target?.kcal, burn = +o.burn || +o.target?.tdee || 0;
@@ -198,6 +221,8 @@ export function applyChoice({ profile, adapt, decision, choiceId, weight, burn =
     } else profile.kcalAdjust = Math.max(-600, Math.min(600, (+profile.kcalAdjust || 0) + c.delta));
   }
   if (c.steps) adapt.stepGoal = c.steps;
+  if (c.ackGain) adapt.gainAck = now;
+  if (c.toMaintenance) { profile.dietGoal = 'maintain'; profile.goalPlan = null; delete profile.pace; profile.kcalAdjust = 0; delete adapt.gainAck; }
   if (c.stepUp) adapt.stepUp = { ...(adapt.stepUp || { since: now }), last: now };
   if (c.finish) {
     // The calories they're on now become their everyday (maintenance) calories: switch the goal, keep the number.

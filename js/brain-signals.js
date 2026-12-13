@@ -36,7 +36,7 @@ export async function readCycle(S) {
   try { const c = await f(S); return c && typeof c === 'object' ? c : null; } catch { return null; }
 }
 /* ---------- Translators: the Bloods page and the cycle screen speak slightly differently from the brain ---------- */
-const HORMONE_BAND = { within: 'optimal', outside: 'out' };
+const HORMONE_BAND = { within: 'optimal', outside: 'out', preferred: 'optimal' }; // preferred: inside the lab range (js/bloodsplan.js band)
 /**
  * Bloods page rows (js/bloodsplan.js getBloodsSignals) → the brain's shape: { id, label, band, dir, trend, date, doctorFlag, stale }.
  * band  hormone results say within/outside; markers with no reference range ('none') are dropped.

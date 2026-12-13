@@ -101,7 +101,9 @@ export function weekReport(o) {
   };
   const trend = weightTrend(o.weights || [], now);
   const steps = avgSteps(o.steps || {}, keys);
-  const report = { noCalories: nc, days: keys, logged: n, trained: trainDays.size, avg: A, week, target: t, goal, trend, water: { avg: waterAvg, okDays: waterOk, goal: waterGoal(kg) }, steps, wins: [], focus: [], notes: [], enough: n >= 3 };
+  // Which days count and why the others do not (review 12 Dec 2026): shown on the report and kept for the coach copy.
+  const excluded = keys.filter(k => !full.includes(k)).map(k => ({ day: k, why: o.incomplete?.[k] ? 'marked incomplete' : byDay[k].length ? 'too little logged' : 'nothing logged' }));
+  const report = { noCalories: nc, days: keys, counted: full, excluded, logged: n, trained: trainDays.size, avg: A, week, target: t, goal, trend, water: { avg: waterAvg, okDays: waterOk, goal: waterGoal(kg) }, steps, wins: [], focus: [], notes: [], enough: n >= 3 };
   if (!report.enough) {
     report.line = n ? `${n} full day${n > 1 ? 's' : ''} logged so far. Log your meals for a few more days and the app will read your week.` : 'Log your meals this week and the app will read your week for you.';
     return report;

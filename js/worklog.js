@@ -11,9 +11,14 @@ export const BLOCK_DAYS = 28;
 
 const dayStart = now => { const d = new Date(now); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
-/** Sets of exercise k logged today, oldest first. */
-export const todaySets = (sessions, k, now = Date.now()) => {
-  const t0 = dayStart(now);
+/** Where "this workout" begins: the start of today, or of the day a still-open workout began. A workout running from
+ *  23:54 to 00:03 keeps its sets after midnight (master brief, 13 Dec 2026). */
+export const workoutSince = (w, now = Date.now()) =>
+  w?.identity && !w.review && Number.isFinite(w.start) ? Math.min(dayStart(now), dayStart(w.start)) : dayStart(now);
+
+/** Sets of exercise k logged today (or since `since`), oldest first. */
+export const todaySets = (sessions, k, now = Date.now(), since = dayStart(now)) => {
+  const t0 = since;
   return sessions.filter(s => s.ex === k && s.at >= t0 && !s.demo).sort((a, b) => a.at - b.at);
 };
 
@@ -27,8 +32,8 @@ export function overrideHolds(o, sessions, k, now = Date.now()) {
 }
 
 /** The last earlier day this exercise was trained: its sets, oldest first (the "Previous" column). */
-export function previousSets(sessions, k, now = Date.now()) {
-  const t0 = dayStart(now), past = sessions.filter(s => s.ex === k && s.at < t0 && !s.demo && (s.reps || s.kg));
+export function previousSets(sessions, k, now = Date.now(), since = dayStart(now)) {
+  const t0 = since, past = sessions.filter(s => s.ex === k && s.at < t0 && !s.demo && (s.reps || s.kg));
   if (!past.length) return [];
   const lastDay = dayStart(Math.max(...past.map(s => s.at)));
   return past.filter(s => dayStart(s.at) === lastDay).sort((a, b) => a.at - b.at);
@@ -42,9 +47,9 @@ export function previousSets(sessions, k, now = Date.now()) {
  * Not-yet-done rows carry the weight forward from the last logged set today (what you'd type in Hevy anyway),
  * otherwise QK's planned weight.
  */
-export function exerciseRows(sessions, k, plan, { extra = 0, now = Date.now(), nextKg = null, types = {} } = {}) {
+export function exerciseRows(sessions, k, plan, { extra = 0, now = Date.now(), nextKg = null, types = {}, since = dayStart(now) } = {}) {
   // Warm-ups (type W) are left out of "Previous" and of the weight carried forward, so working sets line up.
-  const done = todaySets(sessions, k, now), prev = previousSets(sessions, k, now).filter(s => s.type !== 'W');
+  const done = todaySets(sessions, k, now, since), prev = previousSets(sessions, k, now, since).filter(s => s.type !== 'W');
   const n = Math.max(plan.sets + extra, done.length);
   const last = done.filter(d => d.type !== 'W').pop();
   // Each row has a planned type (W rows come from "Add warm-up sets" or a tap on the set number). Done warm-ups
@@ -140,6 +145,17 @@ export function workoutStamp(w) {
 // During migration old, unstamped ticks are kept on a resumed legacy list.
 export function forWorkout(sessions, w, now = Date.now()) {
   if (!w?.identity || w.review) return sessions;
-  const start = dayStart(now);
+  const start = workoutSince(w, now);
   return sessions.filter(s => s.at < start || s.workoutId === w.identity.workoutId || (!s.workoutId && w.legacy));
+}
+
+// One rating per workout (review 12 Dec 2026, item 09). With a workout id, a second workout the same day gets its own
+// rating instead of overwriting the first; tapping again on the same workout changes it. Without an id (older data,
+// a class), the old one-per-day rule applies. Returns the list (mutated in place).
+export function rateWorkout(feels, rating, { at = Date.now(), workoutId = null } = {}) {
+  const F = feels || [], last = F[F.length - 1];
+  const same = workoutId ? F.find(f => f.workoutId === workoutId)
+    : last && !last.workoutId && dayStart(last.at) === dayStart(at) ? last : null;
+  if (same) same.rating = rating; else F.push({ at, rating, ...(workoutId ? { workoutId } : {}) });
+  return F;
 }

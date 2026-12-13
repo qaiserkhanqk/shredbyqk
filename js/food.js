@@ -1576,6 +1576,7 @@ function renderWeek() {
     <div class="wk-block"><span class="eyebrow">${tr('Went well')}</span><ul class="wins">${r.wins.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>
     ${r.focus.length ? `<div class="wk-block"><span class="eyebrow">${tr('For next week')}</span>${r.focus.map(f => `<div class="focus"><b>${esc(f.title)}</b><p>${esc(f.why)}</p><p class="tip">${esc(f.tip)}</p>${f.nutrients ? `<div class="nut">${f.nutrients.map(n => `<span class="ftag">${esc(n)}</span>`).join('')}</div>` : ''}</div>`).join('')}</div>` : ''}
     ${r.notes.length ? `<div class="wk-block"><span class="eyebrow">${tr('Worth knowing')}</span>${r.notes.map(n => `<p class="muted small" style="margin:4px 0 0">${esc(n)}</p>`).join('')}</div>` : ''}
+    ${daysCountedHTML(r)}
     ${weekInsightHTML({ fold: true })}
     <p class="qk-line"><span class="eyebrow">QK</span> ${esc(r.line)}</p>
     <button type="button" class="ghost full" id="wkShare">${tr('Send my week to QK')}</button>`;
@@ -1970,6 +1971,13 @@ function weekInsight() {
   const made = WK.weekMadeOf({ log: F().log });
   return { pat: pat && !(p.bigDays || []).includes(pat.dow) ? pat : null, made };
 }
+// Which days the week used, and why the others were left out (review 12 Dec 2026). Folded: one tap to see it.
+function daysCountedHTML(r) {
+  if (!r.counted) return '';
+  const wd = k => new Date(k + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short' });
+  const out = (r.excluded || []).map(x => `${wd(x.day)} (${x.why})`);
+  return `<details class="wk-block" id="wkDays"><summary class="small">${r.counted.length} of 7 days counted</summary><p class="muted small" style="margin:4px 0 0">${esc(`Counted: ${r.counted.map(wd).join(', ') || 'none'}.${out.length ? ` Left out: ${out.join(', ')}.` : ''} A day you mark "I didn't log everything" is never read as a low day. Editing a meal updates this at once.`)}</p></details>`;
+}
 function weekInsightHTML({ fold = false } = {}) {
   const { pat, made } = weekInsight();
   if (!pat && !made) return '';
@@ -1986,7 +1994,8 @@ function weekInsightHTML({ fold = false } = {}) {
 function renderWeight() {
   const box = $('#foodWeight'), ws = allWeights(ctx.S), A = adaptState(), last = ws[ws.length - 1];
   const trendNow = last ? FP.trendAt(ws, last.at) : null;
-  const ser = weightSeries(ws, wRange), due = checkinDue(ws, A);
+  const wMuted = (ctx.S.prefs?.mutedTopics || []).includes('weight'); // js/hear.js: the person asked for no weight check-ins
+  const ser = weightSeries(ws, wRange), due = !wMuted && checkinDue(ws, A);
   const fmtKg = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)} kg`;
   const p = ctx.S.profile, t = N.targets(p);
   if (due && !decision && last && last.at > Date.now() - 2 * 864e5) decision = currentDecision();
@@ -2149,7 +2158,7 @@ function renderMealRemindInfo() {
 // iPhone: a local notification at 09:00 on the check-in day, so it arrives with the app closed. Web: shown while the
 // app is open on that day. Its own setting: only "Reminders: off" stops it, not the training-day reminder switch.
 async function checkinNotice() {
-  const off = notifyLevel(ctx.S) === 'off', A = adaptState(), W = allWeights(ctx.S);
+  const off = notifyLevel(ctx.S) === 'off' || (ctx.S.prefs?.mutedTopics || []).includes('weight'), A = adaptState(), W = allWeights(ctx.S);
   await LNX.syncChannel('checkin', LNX.checkinPlan(nextCheckinAt(W, A), { off }));
   if (off || LN() || !('Notification' in window) || Notification.permission !== 'granted') return;
   const today = new Date().toDateString();
@@ -2375,7 +2384,7 @@ export function saveWeighIn(value) {
 export function weighInToday(now = Date.now()) {
   const ws = allWeights(ctx.S), last = ws[ws.length - 1], today = FP.dayKey(now);
   const weighed = !!last && FP.dayKey(last.at) === today;
-  return { due: checkinDue(ws, adaptState(), now) && !weighed, first: !ws.length, unit: ctx.S.profile.unit === 'lb' ? 'lb' : 'kg', last: last?.kg ?? null };
+  return { due: !(ctx.S.prefs?.mutedTopics || []).includes('weight') && checkinDue(ws, adaptState(), now) && !weighed, first: !ws.length, unit: ctx.S.profile.unit === 'lb' ? 'lb' : 'kg', last: last?.kg ?? null };
 }
 /** For Home's food line (js/app.js, UX sweep #25): today's calories left against the same target as the calories card. */
 export function foodLeftToday() {

@@ -68,7 +68,7 @@ const top = c => { const xs = (c.supplement?.dose || '').replace(/,/g, '').match
   ok('…each with a retest date 8–12 weeks out', low.every(c => c.retestAt - Date.parse('2026-12-01') >= 8 * 7 * 864e5 && c.retestAt - Date.parse('2026-12-01') <= 12 * 7 * 864e5));
   const norm = SUPP.fromBloods([sig('vitd', 'optimal', null)], adult)[0];
   ok('normal result → maintenance dose (1,000–2,000 IU), with a retest date', norm.kind === 'maintain' && /1,000–2,000 IU/.test(norm.supplement.dose) && norm.retestAt > 0);
-  const step = SUPP.fromBloods([sig('vitd', 'optimal', null, { previousBand: 'out', previous: { value: 30, date: '2026-09-01' } })], adult)[0];
+  const step = SUPP.fromBloods([sig('vitd', 'optimal', null, { value: 75, previousBand: 'out', previousSide: 'low', previous: { value: 30, date: '2026-09-01' } })], adult)[0];
   ok('retest back in range → steps down to maintenance or stop, with a Why line', step.kind === 'stepdown' && /drop to the everyday dose|or stop/.test(step.line) && /up from 30/.test(step.why));
   ok('food always comes first: food actions, then the supplement as a second step', low.every(c => c.food.length && /top up faster/.test(c.supplement.lead)));
   ok('no routine doctor or pharmacist line on these cards', [...low, norm].every(c => !c.line && !c.doctor && !/doctor|pharmacist/i.test(JSON.stringify(c.supplement))));

@@ -126,25 +126,36 @@ export function autoTick(store, opts = {}, now = Date.now()) {
  * the overall rate, and the streak of days with every habit done (today counts once done; an unfinished today
  * doesn't break the streak).
  */
-export function habitStats(list = [], log = {}, { now = Date.now(), days = 7, steps = {}, protein = {}, proteinTarget = null } = {}) {
+export function habitStats(list = [], log = {}, { now = Date.now(), days = 7, steps = {}, protein = {}, proteinTarget = null, pauses = [] } = {}) {
   const o = { steps, protein, proteinTarget };
   const keys = Array.from({ length: days }, (_, i) => dayKey(now - (days - 1 - i) * D));
+  const off = k => paused(pauses, k);
   const per = list.map(h => {
-    const ks = keys.filter(k => !h.since || k >= h.since);
-    const doneDays = ks.filter(k => isDone(h, k, log, o));
-    return { id: h.id, kind: h.kind, label: habitLabel(h), done: doneDays.length, possible: ks.length, doneDays, missedDays: ks.filter(k => !doneDays.includes(k)) };
+    const ks = keys.filter(k => (!h.since || k >= h.since) && !off(k));
+    const doneDays = ks.filter(k => isDone(h, k, log, o)), rest = ks.filter(k => !doneDays.includes(k));
+    // Silence is not failure (review 12 Dec 2026): a manual habit with no tick is unknown; only a habit the app measures
+    // itself (steps, protein) can say the target was not reached.
+    const measured = !!KINDS[h.kind]?.auto || h.kind === 'protein';
+    return { id: h.id, kind: h.kind, label: habitLabel(h), done: doneDays.length, possible: ks.length, doneDays, missedDays: measured ? rest : [], unknownDays: measured ? [] : rest };
   });
   const done = per.reduce((a, x) => a + x.done, 0), possible = per.reduce((a, x) => a + x.possible, 0);
-  const byDay = keys.map(k => { const hs = list.filter(h => !h.since || k >= h.since); return { day: k, of: hs.length, done: hs.filter(h => isDone(h, k, log, o)).length }; });
+  const byDay = keys.map(k => { const hs = off(k) ? [] : list.filter(h => !h.since || k >= h.since); return { day: k, of: hs.length, done: hs.filter(h => isDone(h, k, log, o)).length, ...(off(k) ? { paused: true } : {}) }; });
   let streak = 0;
   for (let i = byDay.length - 1; i >= 0; i--) {
-    const d = byDay[i]; if (!d.of) break;
+    const d = byDay[i]; if (d.paused) continue; // a paused day (travel, illness) neither counts nor breaks the streak
+    if (!d.of) break;
     if (d.done === d.of) streak++;
     else if (i === byDay.length - 1) continue; // today isn't over yet
     else break;
   }
   return { per, done, possible, rate: possible ? Math.round(done / possible * 100) : null, streak, byDay };
 }
+
+/** Pauses (travel, illness): [{ from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }]. Earlier progress is kept; paused days are left
+ *  out of done / possible and skipped by the streak. */
+export const paused = (pauses = [], day) => (pauses || []).some(p => p?.from && day >= p.from && (!p.to || day <= p.to));
+export function pause(store, from, to = null) { return { ...store, pauses: [...(store?.pauses || []).filter(p => p.from !== from), { from, ...(to ? { to } : {}) }] }; }
+export function resume(store, day) { return { ...store, pauses: (store?.pauses || []).map(p => (!p.to || p.to >= day) && p.from <= day ? { ...p, to: dayKey(Date.parse(day + 'T12:00:00') - D) } : p).filter(p => !p.to || p.to >= p.from) }; }
 
 /** Today's list for Home: each habit with done / auto (reached without a tap), and today's steps or protein. */
 export function today(store, { now = Date.now(), steps = {}, protein = {}, proteinTarget = null } = {}) {
@@ -159,7 +170,7 @@ export function forSync(store, now = Date.now()) {
   if (!store?.list?.length) return null;
   const from = dayKey(now - 13 * D), log = {};
   for (const [k, v] of Object.entries(store.log || {})) if (k >= from) log[k] = v;
-  return { list: store.list, log, at: store.at || null };
+  return { list: store.list, log, at: store.at || null, ...(store.pauses?.length ? { pauses: store.pauses.slice(-6) } : {}) };
 }
 
 /** Reminder time 'HH:MM' → { hour, minute } (null when invalid). */
@@ -170,6 +181,6 @@ export function reminderDue(store, { now = Date.now(), steps = {}, protein = {},
   if (!store?.remind?.on || !store.list?.length) return false;
   const at = reminderAt(store.remind.time); if (!at) return false;
   const d = new Date(now); if (d.getHours() * 60 + d.getMinutes() < at.hour * 60 + at.minute) return false;
-  if (store.remind.shown === dayKey(now)) return false;
+  if (store.remind.shown === dayKey(now) || paused(store.pauses, dayKey(now))) return false; // no reminder while paused
   return today(store, { now, steps, protein, proteinTarget }).some(h => !h.done);
 }

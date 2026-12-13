@@ -63,7 +63,7 @@ function emptyWeek(S, now) {
 export function foodWeekSummary(S, now = Date.now()) {
   const f = S.food; if (!f?.log?.length) return f ? emptyWeek(S, now) : null;
   const weights = [...(f.weights || []), ...(S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))];
-  const rep = weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile || {}, rehab: !!S.rehab?.active, now });
+  const rep = weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile || {}, rehab: !!S.rehab?.active, now, incomplete: f.incomplete || {} }); // same days as the member sees (review 12 Dec 2026)
   return {
     at: new Date(now).toISOString(), logged: rep.logged, enough: rep.enough,
     phase: (() => {

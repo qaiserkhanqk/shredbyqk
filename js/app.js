@@ -81,6 +81,7 @@ import * as rewards from './rewards.js';
 import * as prog from './progression.js';
 import * as brief from './brief.js';
 import { icsFor, dueToday, upcomingTraining, missesInRow, noReminderTime, TRAIN_ID_BASE, TRAIN_MAX } from './reminders.js';
+import * as EXP from './experiment.js';
 import { notifyLevel } from './signals.js';
 import * as refresh from './refresh.js';
 import { CLOUD, cloudOn } from './cloud-config.js';
@@ -186,6 +187,8 @@ const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCy
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
+import * as ASK from './askbudget.js';
+import * as HEAR from './hear.js';
 import { daysFrom as QS_days } from './quickstart.js';
 import * as WX from './weather.js';
 import * as QSUI from './quickstart-ui.js';
@@ -499,9 +502,11 @@ $('#faithCard')?.addEventListener('change', async e => {
   toast(F.notify ? 'Done. When you open the app in the morning, today\'s name will pop up.' : 'Notifications are off on this phone.');
   checkFaithNotify();
 });
-function syncFaithSetting() { const c = $('#faithShow'); if (c) c.checked = S.faith?.hide !== true; }
+function syncFaithSetting() { const c = $('#faithShow'); if (c) c.checked = S.faith?.hide !== true; const a = $('#askNone'); if (a) a.checked = !!S.prefs?.askNone; }
 wireDeepKeySetting();
 $('#faithShow')?.addEventListener('change', e => { (S.faith ||= {}).hide = !e.target.checked; persist(); renderFaithCard(); });
+// The zero option for optional questions (js/askbudget.js): Home questions and "Did you train?" stop until turned back on.
+$('#askNone')?.addEventListener('change', e => { (S.prefs ||= {}).askNone = e.target.checked; persist(); renderLaterQ(); askUI.render(); toast(e.target.checked ? 'Optional questions are off.' : 'Optional questions are back on, one a day at most.'); });
 syncFaithSetting();
 
 // Ramadan worship (js/ramadanworship.js). It lives in Mind, not on Home: the app is for everyone, so faith is opt-in.
@@ -876,7 +881,11 @@ function renderBloodDue() {
 function laterCtx() { return { profile: S.profile, area: S.profile.area, hybrid: S.profile.goal === 'hybrid', athlete: S.athlete, postureDone: !!S.posture?.at, bloodsDone: !!(S.bloods?.results?.length || S.bloods?.panels?.length || S.labs?.length) }; }
 function renderLaterQ() {
   const box = $('#laterQ'); if (!box) return;
-  const q = laterq.next(laterCtx(), S.profile.laterQ); box.hidden = !q; if (!q) { box.innerHTML = ''; return; }
+  // One optional question a day across Home and "Did you train?", none on day one (js/askbudget.js). "Did you train?"
+  // goes first when it is due, because its day passes; the Home question can wait.
+  const q0 = laterq.next(laterCtx(), S.profile.laterQ), q = q0 && !PMA.trainAsk(S) && ASK.allowed(S, 'later:' + q0.id).ok ? q0 : null;
+  box.hidden = !q; if (!q) { box.innerHTML = ''; return; }
+  ASK.shown(S, 'later:' + q.id);
   const chip = (v, label, sub) => `<button type="button" data-lq="${esc(String(v))}"${sub ? ` aria-label="${esc(label)}: ${esc(sub)}"` : ''}><b>${esc(label)}</b></button>`;
   const scale = () => `<div class="ob-scale" role="group" aria-label="${esc(q.title)}">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-lq="${i + 1}">${i + 1}</button>`).join('')}</div>`;
   const picks = {
@@ -2874,13 +2883,13 @@ async function checkReminder() {
 // turns them back on.
 const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
 const trainedDaySet = () => new Set([...S.sessions.filter(x => !x.demo), ...(S.checkins || [])].map(x => new Date(x.at).toDateString()));
-const trainMisses = () => missesInRow(S.plan, { trainedDays: trainedDaySet(), since: S.prog?.remindSince || Date.now() });
+const trainMisses = () => missesInRow(S.plan, { trainedDays: trainedDaySet(), since: S.prog?.remindSince || Date.now(), leadMin: EXP.leadNow(S) });
 let trainSig = null;
 async function syncTrainReminders(force = false) {
   const LN = nativeLN(); if (!LN) return;
   if (wiping) return;
   const on = !!S.profile.remind && !!S.prog?.remindSince && notifyLevel(S) !== 'off';
-  const list = on ? upcomingTraining(S.plan, { trainedToday: trainedDaySet().has(new Date().toDateString()), misses: trainMisses() }) : [];
+  const list = on ? upcomingTraining(S.plan, { trainedToday: trainedDaySet().has(new Date().toDateString()), misses: trainMisses(), leadMin: EXP.leadNow(S) }) : [];
   const sig = JSON.stringify(list);
   if (!force && sig === trainSig) return;
   try {
@@ -3066,7 +3075,18 @@ function paDo(a) { if (a === 'start') return paStart(); if (a === 'sport') retur
 // Muhammad's Start and Change buttons.
 function paStart() { tab('train'); setTimeout(() => $('#nextBtn')?.click(), 250); }
 function paChange() { tab('train'); setTimeout(() => openAthlete('sport'), 250); }
-initChat({ hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+// Being heard (js/hear.js): apply, save, and only then reply. If the save fails, nothing changed and the reply says so.
+function chatHeard(text) {
+  const it = HEAR.classify(text); if (!it) return null;
+  const before = JSON.stringify(S.prefs || {}), r = HEAR.apply(S, it); if (!r) return null;
+  try { persist(); if (JSON.stringify(store.load()?.prefs || {}) !== JSON.stringify(S.prefs || {})) throw new Error('not saved'); }
+  catch { S.prefs = JSON.parse(before); return { reply: "I couldn't save that just now, so nothing has changed. Please try again in a moment.", undo: null }; }
+  if (it.kind === 'avoid' && (S.profile?.goal === 'hybrid' || /run/i.test(S.program?.id || ''))) r.reply += ' Your programme itself has runs because you chose a running plan; you can change it in Training.';
+  try { renderLaterQ(); askUI.render(); renderFood?.(); } catch {}
+  return r;
+}
+function chatUnheard(u) { const ok = HEAR.revert(S, u); if (ok) { persist(); try { renderLaterQ(); askUI.render(); renderFood?.(); } catch {} } return ok; }
+initChat({ heard: chatHeard, unheard: chatUnheard, hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 // Menus QK approved or restaurants verified (everyone gets them, coach or not), and QK's answer on menus this client sent.
 // At most every 6 hours unless a sent menu is still waiting or a sync asks for it.
 async function menusNow(force = false) {
@@ -6182,9 +6202,9 @@ function renderPersonalNotes() {
   const mv = !r && programDay()?.swap, pl = activeProgram()?.plan;
   if (mv && pl) {
     box.hidden = false;
-    box.innerHTML = `<b>Missed ${WDAY_(mv.missedDays[mv.missedDays.length - 1])}? Your week moved.</b><p class="muted small">Today: ${esc(pl[mv.index].name)}, the more important session. ${esc(pl[mv.dropped].name)} is left out this week, so the rest of your week keeps its days.</p><div class="btn-row"><button class="ghost" type="button" id="swapOff">Keep the old order</button></div>`;
+    box.innerHTML = `<b>No session logged on ${WDAY_(mv.missedDays[mv.missedDays.length - 1])}, so your week moved.</b><p class="muted small">Today: ${esc(pl[mv.index].name)}, the more important session. ${esc(pl[mv.dropped].name)} is left out this week, so the rest of your week keeps its days.</p><div class="btn-row"><button class="ghost" type="button" id="swapOff">Keep the old order</button></div>`;
   }
-  if (r) box.innerHTML = `<b>Missed ${r.missedDays.map(d => WDAY_(d)).join(' and ')}? Nothing is lost.</b><p class="muted small">Today also has the main lifts from ${esc(r.nextName)}: ${r.added.map(id => esc(LIB[id]?.name || id)).join(', ')}. One set lighter each, so it still fits.</p><div class="btn-row"><button class="ghost" type="button" id="rescueOff">Just today's session</button></div>`;
+  if (r) box.innerHTML = `<b>No session logged on ${r.missedDays.map(d => WDAY_(d)).join(' and ')}. Nothing is lost.</b><p class="muted small">Today also has the main lifts from ${esc(r.nextName)}: ${r.added.map(id => esc(LIB[id]?.name || id)).join(', ')}. One set lighter each, so it still fits.</p><div class="btn-row"><button class="ghost" type="button" id="rescueOff">Just today's session</button></div>`;
   const travelling = S.profile.travel && Date.now() < S.profile.travel.until;
   const sk = SU.setupKey(S.profile), sw = personalNote.swaps, why = { equipment: travelling ? 'your travel kit' : sk !== 'gym' ? `your ${SU.setupLabel(sk).toLowerCase()} setup` : 'your equipment', pain: 'easy on the sore spot', skipped: 'you skipped it twice', busy: 'machine taken' };
   // Sets changed by how each muscle felt: said in the same "fitted to you" box (js/musclefeel.js).
@@ -6435,15 +6455,15 @@ function saveJointFlag(ex, area) {
 /** Areas flagged in the last 2+ training sessions in a row. */
 const jointStreaks = ({ beforeToday = false } = {}) => JF.streaks(S.jointFlags, (S.sessions || []).filter(s => !s.demo && (!beforeToday || dayKey(s.at) !== dayKey(Date.now()))).map(s => s.at));
 function saveFeel(rating, quiet = false) {
-  const F = (S.feels ||= []), last = F[F.length - 1];
-  if (last && dayKey(last.at) === dayKey(Date.now())) last.rating = rating; else F.push({ at: Date.now(), rating });
+  S.feels = WL.rateWorkout(S.feels ||= [], rating, { workoutId: S.wl?.identity?.workoutId || null });
   persist(); if (quiet) return;
   const f = memory.sessionFeel(S.feels);
   toast(f ? f.note : 'Got it. The app remembers how each workout felt.');
 }
 function saveWorkoutNote(text) {
   const t = String(text || '').trim().slice(0, 500); if (!t) return;
-  (S.workoutNotes ||= []).push({ at: Date.now(), text: t }); S.workoutNotes = S.workoutNotes.slice(-30); persist();
+  const workoutId = S.wl?.identity?.workoutId; // the note belongs to the workout just finished (review 12 Dec 2026)
+  (S.workoutNotes ||= []).push({ at: Date.now(), text: t, ...(workoutId ? { workoutId } : {}) }); S.workoutNotes = S.workoutNotes.slice(-30); persist();
 }
 // Classes follow the client: no jumping with a sore knee or hip; no dumbbell classes without dumbbells.
 function sorePounding() { const a = (S.profile.pain || []).find(x => x === 'knee' || x === 'hip'); return a ? personal.PAIN[a].label.toLowerCase() : ''; }
@@ -6678,7 +6698,7 @@ function renderWorkLog() {
   if (!wl) return;
   const u = unit(), show = kg => (kg == null ? '' : +prog.toUnit(kg, u).toFixed(2));
   const exs = wl.ids.filter(k => LIB[k]).map(k => {
-    const plan = wlPlan(k), e = WL.exerciseRows(WL.forWorkout(S.sessions, wl), k, plan, { extra: wl.extra[k] || 0, nextKg: wl.next[k] ?? null, types: wl.types?.[k] || {} });
+    const plan = wlPlan(k), e = WL.exerciseRows(WL.forWorkout(S.sessions, wl), k, plan, { extra: wl.extra[k] || 0, nextKg: wl.next[k] ?? null, types: wl.types?.[k] || {}, since: WL.workoutSince(wl) });
     e.rows.forEach(r => { const ed = wl.edit[k]?.[r.n]; if (ed && !r.done) Object.assign(r, ed); });
     return { ...e, plan, loggable: wlLoggable(k) };
   });
@@ -6943,7 +6963,7 @@ $('#wlBack').onclick = () => { tab('train'); renderToday(); };
 $('#wlRestToggle').onclick = () => { const P = (S.prefs ||= {}); P.restTimer = P.restTimer === false; persist(); if (P.restTimer === false) { clearInterval(wlTimer); $('#wlRest').hidden = true; restAlert(0); RA.endRest(); } renderWorkLog(); };
 $('#wlFinish').onclick = () => {
   if (wl?.review) { clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest(); delete wl.review; persist(); tab('train'); renderToday(); return toast('Changes saved.'); }
-  const done = wl?.ids.some(k => WL.todaySets(WL.forWorkout(S.sessions, wl), k).length > 0);
+  const done = wl?.ids.some(k => WL.todaySets(WL.forWorkout(S.sessions, wl), k, Date.now(), WL.workoutSince(wl)).length > 0);
   if (!done) return toast('Log at least one set first, or go back to Today.');
   clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest();
   if (wl) { wl.done = true; S.wl = wl; persist(); }
@@ -6976,7 +6996,7 @@ document.addEventListener('click', e => {
   $('#wrThanks').hidden = false; persist();
 });
 // What QK has learned + the lifelong record (Progress screen). Names for lifts, camera cues and brain games.
-initLearn({ S, persist: () => persist(), lineChart, areaOf: careAreaOf,
+initLearn({ S, persist: () => persist(), lineChart, areaOf: careAreaOf, reminders: () => syncTrainReminders(true),
   targets: () => { try { const t = N.targets(S.profile); return t ? { kcal: t.kcal, protein: t.protein } : null; } catch { return null; } },
   names: () => ({ ...Object.fromEntries(Object.values(LIB).map(x => [x.id, x.name])), ...Object.fromEntries([...BRAIN_GAMES, ...BRAIN_LAB].map(g => ['brain:' + g.id, g.name])) }),
   faultLabels: () => Object.fromEntries(Object.values(EXERCISES).flatMap(allRules).map(r => [r.id, r.cue || r.id])) });

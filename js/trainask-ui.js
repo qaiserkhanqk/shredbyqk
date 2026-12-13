@@ -3,6 +3,7 @@
 // learning model (js/personal-model-app.js answerPlan → S.oppLog). "Not now" records nothing: the day stays unknown,
 // never a miss. Answers stay on this phone. It changes nothing in the plan.
 import * as PMA from './personal-model-app.js';
+import * as ASK from './askbudget.js';
 
 let H = null; // { S(), persist(), toast(t), onChange(), decision() }
 const DONE = { completed: 'Noted: you trained. To add the details, use "Trained without the app?" in Training.', rescheduled: 'Noted: moved to another day. That session stays next.', missed: 'Noted: skipped. That session stays next.' };
@@ -30,5 +31,7 @@ export function askHTML(q) {
 
 export function render() {
   const el = document.getElementById('trainAsk'); if (!el || !H) return;
-  const h = askHTML(PMA.trainAsk(H.S())); el.innerHTML = h; el.hidden = !h;
+  const S = H.S(), q0 = PMA.trainAsk(S), q = q0 && ASK.allowed(S, 'trainAsk').ok ? q0 : null;
+  if (q) ASK.shown(S, 'trainAsk');
+  const h = askHTML(q); el.innerHTML = h; el.hidden = !h;
 }

@@ -20,21 +20,32 @@ const URDU_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
  *  { mins, scope:'today'|null, beforeWork, intent } — every field may be null. The words themselves are not kept. */
 export function parse(text = '') {
   const t = String(text).replace(/[۰-۹]/g, d => URDU_DIGITS.indexOf(d)).toLowerCase().replace(/\s+/g, ' ').trim();
-  const out = { mins: null, scope: null, beforeWork: false, intent: null };
+  const out = { mins: null, scope: null, beforeWork: false, intent: null, pain: false };
   if (!t) return out;
   const unit = '(?:min(?:ute|utes|s|at|ut)?\\b|منٹ)'; // \b does not work after Urdu letters
-  let m = new RegExp(`(\\d{1,3})\\s*-?\\s*${unit}`).exec(t);
+  // "Usually 45 minutes, today only 10": the number in the today-clause wins and stays a one-off (master brief, 13 Dec).
+  const all = [...t.matchAll(new RegExp(`(\\d{1,3})\\s*-?\\s*${unit}`, 'g'))];
+  const todayAt = Math.max(...['today', 'aaj', 'آج', 'only', 'sirf', 'bas', 'just'].map(w => t.lastIndexOf(w)));
+  let m = all.length > 1 && todayAt >= 0 ? (all.find(x => x.index > todayAt) || all.at(-1)) : all[0] || null;
   if (!m) { for (const [w, n] of Object.entries(WORDS)) if (new RegExp(`\\b${w}\\s+${unit}`).test(t)) { m = [w, n]; break; } }
   if (!m && /\b(?:half an hour|aadha ghanta|adha ghanta)\b/.test(t)) m = ['', 30];
   if (!m && /\ban hour\b|\bek ghanta\b/.test(t)) m = ['', 60];
   if (m) { const n = +m[1] || WORDS[m[1]] || m[1]; if (n >= 3 && n <= 180) out.mins = +n; }
   if (out.mins && /\b(today|aaj|only|sirf|bas|just)\b/.test(t)) out.scope = 'today';
   if (out.mins) out.scope ||= 'today'; // a time given in passing is about today unless they say "usually"
-  if (/\busually\b|\bevery (?:day|weekday)\b|\bhamesha\b/.test(t)) out.scope = 'standing';
-  out.beforeWork = /before work|kaam se pehle|office se pehle|duty se pehle/.test(t);
-  if (/\b(strength|weights?|gym|workout|lift|train(?:ing)?|warzish|exercise)\b/.test(t)) out.intent = 'strength';
-  else if (/\b(quiet|calm|breath\w*|stress|relax|sukoon|break)\b/.test(t)) out.intent = 'quiet';
-  else if (/\b(walk|stretch|mobility|move|chal\w*)\b/.test(t)) out.intent = 'move';
+  const todayClause = all.length > 1 && todayAt >= 0;
+  if (/\busually\b|\bevery (?:day|weekday)\b|\bhamesha\b/.test(t) && !todayClause) out.scope = 'standing';
+  out.beforeWork = /before (?:work|a meeting|my meeting|office|my shift|class)|kaam se pehle|office se pehle|duty se pehle/.test(t);
+  // Pain is never started past: the screen stops and offers the gentle choices instead of committing (master brief).
+  out.pain = /\b(pain\w*|hurts?|hurting|injur\w*|dard|sore|ache|aching)\b|درد/.test(t);
+  // "No gym", "gym nahi", "without weights": the negated word is not what they want.
+  const u = t.replace(/\b(?:no|not|without|skip(?:ping)?|can'?t go to(?: the)?|not going to(?: the)?)\s+(?:the\s+)?(?:gym|weights?|workout|lifting|training|warzish)\b/g, ' ')
+    .replace(/\b(?:gym|weights?|workout|warzish)\s+(?:nahi|nahin|nai|na|nhi)\b/g, ' ');
+  const walk = /\b(walk(?!\w*\s+to\b)\w*|stretch\w*|mobility|move|chal\w*|chahal\s*qadmi|sair)\b|چہل قدمی|واک|سیر/.test(u);
+  if (/\b(strength|weights?|gym|workout|lift\w*|train(?:ing)?|warzish|exercise)\b|ورزش/.test(u) && !walk) out.intent = 'strength';
+  else if (walk) out.intent = 'move';
+  else if (/\b(quiet|calm|breath\w*|stress|relax|sukoon|break)\b|سکون/.test(u)) out.intent = 'quiet';
+  else if (/\b(strength|weights?|gym|workout|lift\w*|train(?:ing)?|warzish|exercise)\b/.test(u)) out.intent = 'strength';
   return out;
 }
 

@@ -57,7 +57,7 @@ function reportPdf() {
       const s0 = await h.S();
       check('sign-up: no bloods step, and nothing saved for bloods', !saw && !s0.longevity?.signup && !Object.keys(s0.bloodPlan?.changes || {}).length, JSON.stringify(s0.longevity || null));
       // Home asks it as the last of the daily questions; the earlier ones are marked answered here (seeded in localStorage).
-      await h.setS(`S.profile.laterQ = { done: Object.fromEntries(['level', 'activity', 'sleep', 'diet', 'stress', 'posture', 'style', 'sport'].map(i => [i, Date.now()])) };`);
+      await h.setS(`S.profile.laterQ = { done: Object.fromEntries(['level', 'activity', 'sleep', 'diet', 'stress', 'posture', 'style', 'sport'].map(i => [i, Date.now()])) }; for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (S.profile[k]) S.profile[k] -= 864e5;`); // not day one (master brief)
       await p.goto('https://shred.local/'); await p.waitForTimeout(900);
       check('Home asks "Have recent blood results?" with one button, and "Not now"', /Have recent blood results\?/.test(await h.text('#laterQ')) && /Add my results/.test(await h.text('#laterQ [data-lq=go]')) && await h.vis('#laterQ [data-lq=skip]'), await h.text('#laterQ'));
       await h.tap('#laterQ [data-lq=go]'); await p.waitForTimeout(500);

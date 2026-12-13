@@ -9,7 +9,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const read = () => { try { return JSON.parse(localStorage.getItem(DEMO_KEY) || '{}') || {}; } catch { return {}; } };
 const day = t => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '–');
 const STATUS = { never: 'never uploaded', current: 'up to date', retest: 'retest due' };
-const BAND = { optimal: 'good', borderline: 'borderline', out: 'out of range', urgent: 'see a doctor soon' };
+const BAND = { optimal: 'good', preferred: 'within the lab range', borderline: 'borderline', out: 'out of range', urgent: 'see a doctor soon' };
 let ctx; // { state, cloud, toast, renderDetail }
 
 export function initCoachBloodPlan(c) {

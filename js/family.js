@@ -87,10 +87,11 @@ export function doctorList(S, { bloods = [] } = {}) {
   return out;
 }
 
-/** The Longevity tile. */
+/** The Longevity tile. Counts entries (one per relative and condition): one mother with two conditions is 2 entries,
+ *  never "2 relatives" (review 12 Dec 2026). */
 export function tile(S) {
   const h = history(S), n = h.rows.length;
-  if (h.status === 'reported') return { id: 'family', title: 'Family history', go: 'family', at: h.at, value: `${n}`, unit: n === 1 ? 'relative noted' : 'relatives noted', sub: 'Private to you', dir: null };
+  if (h.status === 'reported') return { id: 'family', title: 'Family history', go: 'family', at: h.at, value: `${n}`, unit: n === 1 ? 'entry noted' : 'entries noted', sub: 'Private to you', dir: null };
   if (h.status === 'unanswered') return { id: 'family', title: 'Family history', go: 'family', at: null, value: null, unit: '', sub: null, dir: null };
   return { id: 'family', title: 'Family history', go: 'family', at: h.at, value: 'Answered', unit: '', sub: STATUS[h.status], dir: null };
 }
