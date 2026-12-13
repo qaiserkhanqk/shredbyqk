@@ -72,10 +72,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodTargets summary');
   await p.fill('#tWeight', '80'); await p.dispatchEvent('#tWeight', 'change');
   await p.fill('#tAge', '30'); await p.dispatchEvent('#tAge', 'change');
-  check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /\/ 2,610/.test(await p.textContent('#foodToday')), await p.textContent('#tSummary'));
+  check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /\/ ?2,610/.test(await p.textContent("#foodToday")), await p.textContent('#tSummary'));
   check('calories card: "Left" shows the number once, without repeating the target under it', !/\//.test(await p.textContent('#foodToday .food-sum .left')), await p.textContent('#foodToday .food-sum .left'));
   { await p.fill('#tHeight', '160'); await p.dispatchEvent('#tHeight', 'change');
-    check('height changed under Your targets changes the calories and Profile', !/\/ 2,610/.test(await p.textContent('#foodToday')) && await p.inputValue('#pHeight') === '160', await p.textContent('#tSummary'));
+    check('height changed under Your targets changes the calories and Profile', !/\/ ?2,610/.test(await p.textContent("#foodToday")) && await p.inputValue('#pHeight') === '160', await p.textContent('#tSummary'));
     await p.fill('#tHeight', '178'); await p.dispatchEvent('#tHeight', 'change'); }
 
   // Search → sheet → log
@@ -141,8 +141,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // Water
   await p.click('#foodToday [data-water="1"]'); await p.click('#foodToday [data-water="1"]');
   check('water is in litres: two +250 ml taps → 0.5 L of 2.75 L', /0\.5 L \/ 2\.75 L/.test(await p.textContent('#waterNow')), await p.textContent('#waterNow'));
-  await p.click('#foodToday [data-water="2"]'); await p.fill('#waterCustom', '0.75'); await p.click('#foodToday [data-wateradd]');
-  check('water: +500 ml and a typed 0.75 L add up (1.75 L)', /1\.75 L \/ 2\.75 L/.test(await p.textContent('#waterNow')), await p.textContent('#waterNow'));
+  await p.click('#foodToday [data-water="2"]'); await p.click('#foodToday [data-water="2"]'); await p.click('#foodToday [data-water="1"]');
+  check('one water control only: no second box to type litres into', !(await p.$('#waterCustom')));
+  check('water: +500 ml twice and +250 ml add up (1.75 L)', /1\.75 L \/ 2\.75 L/.test(await p.textContent('#waterNow')), await p.textContent('#waterNow'));
 
 
   // Type (or say) the whole meal
@@ -431,7 +432,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('memory card: what the app has learned, from this phone\'s food', /What the app has learned about you/.test(await p.textContent('#foodMemory')));
   // Day tags (js/daytags.js): one tap per tag for the day, stored per day; the patterns block says what it needs.
   { const tg = await p.textContent('#foodTags');
-    check('day tags: desi tags for today, no alcohol', /Tag today/.test(tg) && /Late dinner/.test(tg) && /Dawat/.test(tg) && /Chai after 6pm/.test(tg) && /Sweets \/ mithai/.test(tg) && !/alcohol/i.test(tg), tg.slice(0, 200));
+    check('day tags: desi tags for today, no alcohol', /Anything different today\?/.test(tg) && /Late dinner/.test(tg) && /Dawat/.test(tg) && /Chai after 6pm/.test(tg) && /Sweets \/ mithai/.test(tg) && !/alcohol/i.test(tg), tg.slice(0, 200));
     await p.click('#foodTags [data-daytag="dawat"]'); await p.waitForTimeout(100);
     const saved = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')).food.dayTags || {}; return Object.values(s).flat(); });
     check('day tags: a tap is saved on that day', saved.includes('dawat') && await p.$eval('#foodTags [data-daytag="dawat"]', b => b.getAttribute('aria-pressed') === 'true'), saved);
@@ -503,7 +504,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.waitForTimeout(300);
   { const pl = await p.evaluate(() => window.__shred.S.food.plan), txt = JSON.stringify(pl), diary = await p.textContent('#foodLog');
     check('plan has 4 meals with options', pl.meals.length === 4 && pl.meals.reduce((n, m) => n + m.options.length, 0) >= 6);
-    check('plan gives exact amounts (grams, rotis)', /\d+ g raw/.test(txt) && /\d rotis?/.test(txt), txt.slice(0, 200));
+    check('plan gives exact amounts (grams, rotis)', /\d+ g raw/.test(txt) && /[\d½] rotis?/.test(txt), txt.slice(0, 200));
     check('plan includes the cereal they asked for', /Cereal and milk/.test(txt));
     check('no beef when they said no beef', !/Beef/.test(txt));
     check('the plan is in Today\'s food, still to eat', /still to eat today|From your plan/i.test(diary));
@@ -575,9 +576,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#foodSearch', 'pulao'); await p.waitForTimeout(250);
   check('your recipe is in search', /Your recipe/.test(await p.textContent('#foodResults')));
   await p.fill('#foodSearch', ''); await p.click('#foodDayTitle');
-  await p.$eval('#foodToday .sum-more', d => { d.open = true; }); await p.click('#foodToday [data-nutrient=iron]');
-  check('foods high in iron, with the daily amount', /iron/i.test(await p.textContent('#foodSheetBody')) && /a day/.test(await p.textContent('#foodSheetBody')));
-  await p.click('#foodSheetBody [data-pback]');
+  check('calories, protein, carbs, fat and fibre on one line, nothing folded away', (await p.$$('#macroLine .mcell')).length === 5 && !(await p.$('#foodToday .sum-more')) && /Calories.*Protein.*Carbs.*Fat.*Fibre/s.test(await p.textContent('#macroLine')));
+  check('no nutrient picker on the Nutrition screen', !(await p.$('#foodToday [data-nutrient]')));
   if (await p.$('#foodPlan [data-plan=grocery]')) {
     await p.click('#foodPlan [data-plan=grocery]');
     check('shopping list from the plan, by aisle', /Shopping list/.test(await p.textContent('#foodSheetBody')) && (await p.$$('#foodSheetBody [data-pgot]')).length > 2);
@@ -794,7 +794,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('mic languages: Urdu, English, Arabic…', /اردو/.test(await p.textContent('#chatMicLang')) && /العربية/.test(await p.textContent('#chatMicLang')));
   await p.fill('#chatText', 'My knee hurts when I squat'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   const th = await p.textContent('#chatThread');
-  check('injury → "QK will reply to you himself. I\'ve forwarded your message"', /QK will reply to you himself\. I've forwarded your message to him/.test(th), th.slice(-160));
+  check('injury → "Please contact QK directly", no promise that the message was delivered', /Please contact QK directly\. I can’t confirm delivery here/.test(th), th.slice(-160));
   check('chat: "my knee hurts" is remembered so QK can check on it in a few days (js/care.js)', await p.evaluate(() => (JSON.parse(localStorage.getItem('shred_qk_v1')).care?.heard || []).some(h => h.kind === 'pain' && h.key === 'knee' && h.nextAt > Date.now() + 2 * 864e5)));
   // Offline Muhammad (assistCtx → chatFoodToday().notes): the day-tag pattern lines and this week's check-in note.
   await p.evaluate(() => {
@@ -831,12 +831,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('PA: "salam" gets Wa alaikum salam, their sport and the Performance Lab', /Wa alaikum salam/.test(th.slice(-400)) && /Cricket/.test(th.slice(-400)) && /Performance Lab/.test(th.slice(-300)), th.slice(-300)); }
   check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.getAttribute('#chatFab', 'aria-label')));
   await p.fill('#chatText', 'میرے گھٹنے میں درد ہے'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
-  check('Urdu in → Urdu handover', /آپ کو خود جواب دیں گے/.test(await p.textContent('#chatThread')));
+  check('Urdu in → Urdu handover', /QK سے براہِ راست رابطہ کریں/.test(await p.textContent('#chatThread')));
   // Play a reply aloud: no server here, so the phone's own voice reads it in the message's language.
   await p.evaluate(() => { window.__spoke = []; Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ lang: 'ur-PK', name: 'Urdu' }, { lang: 'en-IN', name: 'English' }], cancel() {}, speak: u => window.__spoke.push([u.lang, u.text]) } }); });
   await p.evaluate(() => [...document.querySelectorAll('#chatThread .chat-msg.assistant [data-play]')].pop().click()); await p.waitForTimeout(100);
   const spoke = await p.evaluate(() => window.__spoke);
-  check('▶ Play reads the Urdu reply in an Urdu voice', spoke.length === 1 && spoke[0][0] === 'ur-PK' && /خود جواب/.test(spoke[0][1]), JSON.stringify(spoke).slice(0, 120));
+  check('▶ Play reads the Urdu reply in an Urdu voice', spoke.length === 1 && spoke[0][0] === 'ur-PK' && /براہِ راست رابطہ/.test(spoke[0][1]), JSON.stringify(spoke).slice(0, 120));
   await p.check('#chatSpeak'); await p.waitForTimeout(100);
   await p.fill('#chatText', 'protein?'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   check('"Read replies aloud" plays new replies by itself', (await p.evaluate(() => window.__spoke.length)) >= 3);

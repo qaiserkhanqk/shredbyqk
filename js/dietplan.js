@@ -47,13 +47,13 @@ export const FOODS = Object.fromEntries([
   f('daalMoong', 'Daal moong (home-cooked)', dish('daal_moong'), 'katori', 0.5, 0.5, 2, {}),
   f('palakPaneer', 'Palak paneer (home-cooked)', dish('palak_paneer'), 'katori', 0.5, 0.5, 2, { tags: ['dairy'] }),
   f('eggs', 'Eggs, boiled or omelette', ing('egg'), 'egg', 1, 1, 4, { per: 50, tags: ['egg'] }),
-  f('eggWhites', 'Egg whites', ing('eggWhite'), 'white', 1, 0, 6, { per: 33, tags: ['egg'] }),
+  f('eggWhites', 'Egg whites', ing('eggWhite'), 'egg white', 1, 0, 6, { per: 33, tags: ['egg'] }),
   f('greekYogurt', 'Greek yoghurt, low fat', ing('greekYogurt'), 'g', 50, 100, 300, { tags: ['dairy'] }),
   f('dahi', 'Dahi (yogurt)', ing('dahi'), 'g', 50, 100, 250, { tags: ['dairy'] }),
   f('whey', 'Whey protein', ing('whey'), 'scoop', 0.5, 0.5, 2, { per: 30, tags: ['dairy'] }),
   f('milk', 'Milk, low fat', ing('milkLow'), 'ml', 50, 150, 400, { tags: ['dairy'] }),
   // Carbs
-  f('roti', 'Roti (medium, 80 g, no ghee)', dish('roti'), 'roti', 0.5, 1, 4, { tags: ['gluten'] }),
+  f('roti', 'Roti / chapati (medium, 80 g each, no ghee)', dish('roti'), 'roti', 0.5, 1, 4, { tags: ['gluten'] }),
   f('paratha', 'Paratha (small, home, light ghee)', dish('paratha'), 'paratha', 1, 1, 2, { tags: ['gluten'], size: 's' }),
   f('bread', 'Brown bread', ing('brownBread'), 'slice', 1, 1, 4, { per: 30, tags: ['gluten'] }),
   f('rice', 'Rice, cooked', ing('riceCooked'), 'g', 25, 100, 450, {}),
@@ -122,7 +122,7 @@ export const LIKES = {
 };
 // What each chip means in foods.
 export const LIKE_FOODS = {
-  eggs: ['andaFry', 'eggs', 'boiledEgg'], paratha: ['paratha', 'alooParatha'], roti: ['roti', 'chapati'],
+  eggs: ['andaFry', 'eggs', 'boiledEgg'], paratha: ['paratha', 'alooParatha'], roti: ['roti'], // the thin phulka is no longer planned: a home chapati is the 80 g roti (QK, 13 Dec 2026)
   chicken: ['chicken', 'chickenTikka'], bbq: ['chickenTikka', 'chickenTikkaChest', 'chickenBoti', 'seekhKebab', 'reshmiKebab'], karahi: ['chickenKarahi', 'muttonKarahi'],
   qeema: ['qeema', 'chickenQeema'], kebabs: ['seekhKebab', 'reshmiKebab', 'shamiKebab'], fruit: ['banana', 'apple', 'orange', 'guava', 'dates'], lassi: ['lassi', 'sweetLassi'],
   greekYogurt: ['greekYogurt', 'dahi'], dahi: ['dahi', 'raita'], daal: ['daal', 'daalMoong'], paneer: ['paneer', 'palakPaneer'], sweet: ['mithai', 'kheer'],
@@ -208,7 +208,7 @@ const SIDE = { foods: ['salad', 'sabzi'], fixed: true, opt: true, rot: true };
 const TEMPLATES = {
   breakfast: [
     { name: 'Paratha and anda', slots: [{ foods: ['paratha', 'alooParatha'], key: true }, { foods: ['andaFry', 'eggs'] }, { foods: ['eggWhites'], boost: true, opt: true }, CHAI] },
-    { name: 'Anda and roti', slots: [{ foods: ['andaFry', 'eggs', 'boiledEgg'], key: true }, { foods: ['roti', 'chapati', 'paratha'] }, { foods: ['eggWhites'], boost: true, opt: true }, CHAI] },
+    { name: 'Anda and roti', slots: [{ foods: ['andaFry', 'eggs', 'boiledEgg'], key: true }, { foods: ['roti', 'paratha'] }, { foods: ['eggWhites'], boost: true, opt: true }, CHAI] },
     { name: 'Bread, peanut butter and eggs', slots: [{ foods: ['bread'], key: true }, { foods: ['peanutButter'], liked: true, opt: true }, { foods: ['boiledEgg', 'andaFry', 'eggs'] }, { foods: ['eggWhites'], boost: true, opt: true }, CHAI] },
     { name: 'Avocado toast', slots: [{ foods: ['avocado'], key: true }, { foods: ['bread'] }, { foods: ['boiledEgg', 'eggWhites', 'greekYogurt', 'milk'], boost: true, opt: true }] },
     { name: 'Peanut butter toast', slots: [{ foods: ['peanutButter'], key: true }, { foods: ['bread'] }, { foods: ['boiledEgg', 'eggWhites', 'greekYogurt', 'milk'], boost: true, opt: true }, { foods: ['banana'], opt: true }, CHAI] },
@@ -220,13 +220,13 @@ const TEMPLATES = {
   main: [
     // One template per protein; the carb alternates between the client's choices.
     ...['chickenTikka', 'chickenTikkaChest', 'chicken', 'chickenKarahi', 'chickenBoti', 'seekhKebab', 'reshmiKebab', 'chickenSalan', 'muttonKarahi', 'qeema', 'chickenQeema', 'shamiKebab', 'fish', 'salmon', 'beef', 'mutton', 'paneer', 'tofu', 'soya', 'palakPaneer'].map(p => ({
-      name: FOODS[p].name.replace(/ \(.*\)$/, ''), slots: [{ foods: [p], key: true }, { foods: ['roti', 'chapati', 'rice'], carb: true }, SIDE, { foods: ['raita', 'dahi'], liked: true, opt: true }, { foods: ['chicken', 'eggWhites', 'soya', 'tofu', 'greekYogurt'], boost: true, opt: true }],
+      name: FOODS[p].name.replace(/ \(.*\)$/, ''), slots: [{ foods: [p], key: true }, { foods: ['roti', 'rice'], carb: true }, SIDE, { foods: ['raita', 'dahi'], liked: true, opt: true }, { foods: ['chicken', 'eggWhites', 'soya', 'tofu', 'greekYogurt'], boost: true, opt: true }],
     })),
     { name: 'Biryani day', slots: [{ foods: ['biryani'], key: true }, { foods: ['raita'], fixed: true, opt: true }, { foods: ['salad'], fixed: true, opt: true }, { foods: ['chickenTikka', 'chicken'], boost: true, opt: true }] },
     ...['daal', 'cholay', 'rajma', 'daalMoong'].map(p => ({
-      name: FOODS[p].name.replace(/ \(.*\)$/, ''), slots: [{ foods: [p], key: true }, { foods: ['roti', 'chapati', 'rice'], carb: true }, { foods: ['chicken', 'boiledEgg', 'soya', 'paneer', 'tofu', 'greekYogurt', 'dahi'], boost: true, opt: true }, SIDE],
+      name: FOODS[p].name.replace(/ \(.*\)$/, ''), slots: [{ foods: [p], key: true }, { foods: ['roti', 'rice'], carb: true }, { foods: ['chicken', 'boiledEgg', 'soya', 'paneer', 'tofu', 'greekYogurt', 'dahi'], boost: true, opt: true }, SIDE],
     })),
-    { name: 'Sabzi with protein', slots: [{ foods: ['sabzi'], key: true, fixed: true }, { foods: ['roti', 'chapati'], carb: true }, { foods: ['chicken', 'chickenTikka', 'boiledEgg', 'paneer', 'tofu', 'soya', 'greekYogurt'] }, { foods: ['raita', 'dahi'], liked: true, opt: true }] },
+    { name: 'Sabzi with protein', slots: [{ foods: ['sabzi'], key: true, fixed: true }, { foods: ['roti'], carb: true }, { foods: ['chicken', 'chickenTikka', 'boiledEgg', 'paneer', 'tofu', 'soya', 'greekYogurt'] }, { foods: ['raita', 'dahi'], liked: true, opt: true }] },
   ],
   snack: [
     { name: 'Fruit and nuts', slots: [{ foods: FRUIT, key: true }, { foods: ['nuts', 'peanutButter'], opt: true }, { foods: ['greekYogurt', 'whey', 'boiledEgg', 'eggWhites'], boost: true, opt: true }] },
@@ -300,7 +300,8 @@ const likedSet = a => new Set(expand([...(a.likes?.breakfast || []), ...(a.likes
 const kindOf = name => /breakfast/i.test(name) ? 'breakfast' : /snack/i.test(name) ? 'snack' : 'main';
 
 // Turn one template into concrete foods for this client, or null if it doesn't fit them.
-function fill(tpl, kind, a, turn) {
+const famOf = id => Object.keys(LIKE_FOODS).find(k => LIKE_FOODS[k].includes(id)) || id;
+function fill(tpl, kind, a, turn, usedToday = null) {
   const likesHere = new Set(expand(a.likes?.[kind])), liked = likedSet(a);
   const items = [];
   for (const s of tpl.slots) {
@@ -309,6 +310,8 @@ function fill(tpl, kind, a, turn) {
     if (s.carb) { const lc = pool.filter(id => liked.has(id)); if (lc.length) pool = lc; }
     else if (!s.key) { const lp = pool.filter(id => liked.has(id)); if (lp.length) pool = lp; }
     if (!pool.length) { if (s.opt) continue; return null; }
+    // Not the same extra in every meal (QK, 13 Dec 2026: boiled eggs in both snacks): unused ones go first.
+    if (usedToday && !s.key && !s.carb && !s.fixed) pool = [...pool.filter(id => !usedToday.has(famOf(id))), ...pool.filter(id => usedToday.has(famOf(id)))];
     const id = pool[(s.key || s.carb || s.rot ? turn : 0) % pool.length];
     if (items.some(it => it.id === id)) continue;
     items.push({ id, amount: s.fixed ? 1 : FOODS[id].min, boost: !!s.boost, fixed: !!s.fixed });
@@ -317,8 +320,19 @@ function fill(tpl, kind, a, turn) {
   return items.length ? items : null;
 }
 
+// Spoon, cup and piece sizes: 1 tbsp peanut butter 15 g, 1 tsp 5 g; 23 almonds weigh 28 g; 1 cup dry oats 80 g,
+// 1 cup cooked rice 160 g, 1 cup 250 ml (USDA household measures, rounded).
+const cups = x => { const c = Math.round(x * 4) / 4; return `about ${N.fmtN(c)} cup${c > 1 ? 's' : ''}`; };
+const HOUSEHOLD = {
+  peanutButter: g => (g % 15 === 0 ? `${g / 15} tbsp` : `${N.fmtN(g / 5)} tsp`),
+  nuts: g => `about ${Math.round(g / 1.2)} almonds`,
+  oats: g => cups(g / 80), rice: g => cups(g / 160), milk: ml => cups(ml / 250),
+  dahi: g => cups(g / 245), greekYogurt: g => cups(g / 245),
+};
 function describe(it) {
   const fd = FOODS[it.id], a = it.amount;
+  // Everyday measures first, grams beside them (QK, 13 Dec 2026: "most people don't know what 10 g is").
+  const h = HOUSEHOLD[it.id]; if (h) return `${h(a)} (${Math.round(a)} ${fd.unit})`;
   if (fd.unit === 'g') return `${Math.round(a)} g${fd.raw ? ' raw' : ''}${fd.yield ? ` (about ${Math.round(a * fd.yield / 5) * 5} g cooked)` : ''}`;
   if (fd.unit === 'ml') return `${Math.round(a)} ml`;
   const c = a * (fd.count || 1), n = N.fmtN(c), plural = c <= 1 || ['katori', 'tsp'].includes(fd.unit) ? fd.unit : fd.unit + 's'; // count: units in one serving (reshmi: 2 kebabs)
@@ -371,12 +385,13 @@ export function vary(plan) {
   if (!plan) return plan;
   const used = new Set(), titles = new Set();
   const ids = o => o.items.filter(i => !SIDES.includes(i.id) && !/^Extra: /.test(i.name)).map(i => familyOf({ items: [i] }));
-  const rep = o => (used.has(ids(o)[0]) ? 3 : 0) + (titles.has(o.title) ? 2 : 0); // the leading food and the meal; a shared banana doesn't count
+  const extras = o => o.items.filter(i => /^Extra: /.test(i.name) || i.id === 'boiledEgg').map(i => famOf(i.id));
+  const rep = o => (used.has(ids(o)[0]) ? 3 : 0) + (titles.has(o.title) ? 2 : 0) + (extras(o).some(f => used.has(f)) ? 1 : 0); // the leading food, the meal, then a repeated extra; a shared banana doesn't count
   for (const m of plan.meals) {
     const os = m.options; if (!os?.length) continue;
     let i = 0; os.forEach((o, k) => { if (rep(o) < rep(os[i]) && (fits(o, m) || !fits(os[0], m))) i = k; });
     if (i > 0) os.unshift(...os.splice(i, 1));
-    ids(os[0]).forEach(f => used.add(f)); titles.add(os[0].title);
+    ids(os[0]).forEach(f => used.add(f)); extras(os[0]).forEach(f => used.add(f)); titles.add(os[0].title);
   }
   plan.day = plan.meals.reduce((d, m) => { const o = m.options[0]; if (o) for (const k of KEYS) d[k] += o.total[k]; else if (m.out) for (const k of KEYS) d[k] += m.target[k]; return d; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
   // Reordering changes the day's totals, so the "can't reach the target" note is worked out again (domaintrain, 2026-12-10).
@@ -401,6 +416,7 @@ function buildPlan(a, T, seed = 0) {
   if (a.likes.breakfast.includes('chanaChaat')) a.likes = { ...a.likes, breakfast: a.likes.breakfast.filter(x => x !== 'chanaChaat'), snack: [...new Set([...(a.likes.snack || []), 'chanaChaat'])] };
   const split = SPLITS[a.meals] || SPLITS[4];
   let mainTurn = seed, lastMain = null;
+  const usedToday = new Set(); // families (eggs, chicken…) the earlier meals of the day already lead with or add
   const meals = split.map(([name, share], mi) => {
     // a.shape (optional): this day's own share of each macro per meal (eating out, or food timed around training).
     const sh = a.shape?.[mi], kind = kindOf(name), target = Object.fromEntries(KEYS.map(k => [k, T[k] * (sh ? sh[k] : share)]));
@@ -421,7 +437,7 @@ function buildPlan(a, T, seed = 0) {
     for (let t = 0; t < turns && options.length < want; t++) {
       for (let k = 0; k < tpls.length && options.length < want; k++) {
         const off = seed + (kind === 'main' ? mainTurn : mi), tpl = k < nPref ? tpls[(k + off) % nPref] : tpls[nPref + (k - nPref + off) % (tpls.length - nPref || 1)];
-        const items = fill(tpl, kind, aa, t + seed + mi);
+        const items = fill(tpl, kind, aa, t + seed + mi, usedToday);
         if (!items) continue;
         const sig = items.map(i => i.id).sort().join('+');
         if (seen.has(sig)) continue;
@@ -463,6 +479,7 @@ function buildPlan(a, T, seed = 0) {
     // Lunch and dinner lead with different dishes (QK ticked keema and chane and got chane twice).
     if (kind === 'main' && lastMain && familyOf(options[0]) === lastMain) { const i = options.findIndex(o => familyOf(o) !== lastMain); if (i > 0) options.unshift(...options.splice(i, 1)); }
     if (kind === 'main') { mainTurn += 2; lastMain = familyOf(options[0]); }
+    for (const it of options[0]?.items || []) if (/^Extra: /.test(it.name) || ['andaFry', 'eggs', 'boiledEgg'].includes(it.id)) usedToday.add(famOf(it.id));
     return { name, share, target, options };
   });
   const day = meals.reduce((s, m) => { const o = m.options[0]; if (o) for (const k of KEYS) s[k] += o.total[k]; else if (m.out) for (const k of KEYS) s[k] += m.target[k]; return s; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });

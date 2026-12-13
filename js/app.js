@@ -137,7 +137,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { applyShared, menuDecisions, initFood, renderFood, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
+import { applyShared, menuDecisions, initFood, renderFood, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -704,7 +704,6 @@ const programDay = () => {
   return sw ? { ...d, index: sw.index, day: p.plan[sw.index], swap: sw } : d;
 };
 // Minutes allowed today: a one-off "short on time" cap, else the client's budget for this weekday.
-const noCal = () => S.prefs?.noCalories === true; // calorie-free mode (js/nocal.js): no calorie numbers anywhere
 const capToday = () => { const c = personal.minutesFor(S.plan?.minutes, S.timeCap?.day === new Date().toDateString() ? S.timeCap.mins : null); return personal.ramadanOn(S.profile) ? Math.min(c || personal.RAMADAN.maxMinutes, personal.RAMADAN.maxMinutes) : c; };
 // Rough count of warm-up sets for a day (heavy barbell lifts get about three).
 const warmCount = items => items.reduce((a, it) => a + ((prog.liftClass(LIB[it[0]]) || '').startsWith('big') ? 3 : prog.liftClass(LIB[it[0]]) === 'mid' ? 1 : 0), 0);
@@ -3589,7 +3588,7 @@ function renderTrainDay() {
   const ts = daySets.map(x => x.at), span = ts.length > 1 ? Math.round((Math.max(...ts) - Math.min(...ts)) / 60e3) : 0;
   const mins = span >= 5 ? span : daySets.reduce((a, x) => a + (x.mins || 0), 0);
   const burn = (S.burns || []).find(b => HIST.dayKey(b.at) === key), ob = OW.dayBurn(S.outside, key, kgUser), kcal = (burn?.kcal || 0) + (ob?.kcal || 0);
-  const facts = [det.length ? `${det.reduce((a, e) => a + e.sets.length, 0)} sets` : '', mins ? `about ${mins} min` : '', vol ? `${prog.fmtW(Math.round(vol), unit())} lifted` : '', kcal && !noCal() ? `about ${kcal} kcal${ob && burn ? ' with outside workouts' : ''}` : ''].filter(Boolean).join(' · ');
+  const facts = [det.length ? `${det.reduce((a, e) => a + e.sets.length, 0)} sets` : '', mins ? `about ${mins} min` : '', vol ? `${prog.fmtW(Math.round(vol), unit())} lifted` : '', kcal ? `about ${kcal} kcal${ob && burn ? ' with outside workouts' : ''}` : ''].filter(Boolean).join(' · ');
   const when = new Date(key + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   box.hidden = false;
   box.innerHTML = `<div class="tday-head"><div><span class="eyebrow">${esc(when)}</span><b class="tday-name">${esc(name || (outs.length ? 'Outside workouts' : 'Nothing logged'))}</b></div>
@@ -3919,7 +3918,7 @@ function openHistory(month = histMonth, day = histDay) {
   const setTxt = setLabel;
   const outs = OW.onDay(S.outside, histDay), outHTML = outs.length ? `<ul class="hist-out">${outs.map(w => `<li>${esc(OW.line(w, S.profile.weightKg))}</li>`).join('')}</ul>` : '';
   const dayHTML = det.length
-    ? `<p class="muted small" style="margin:0">${det.reduce((a, e) => a + e.sets.length, 0)} sets${kg ? ` · ${prog.fmtW(Math.round(kg), unit())} lifted` : ''}${burn && !noCal() ? ` · about ${burn.kcal} kcal` : ''}</p>
+    ? `<p class="muted small" style="margin:0">${det.reduce((a, e) => a + e.sets.length, 0)} sets${kg ? ` · ${prog.fmtW(Math.round(kg), unit())} lifted` : ''}${burn ? ` · about ${burn.kcal} kcal` : ''}</p>
        <ol class="hist-day">${det.map(e => `<li><b>${esc(e.name)}</b><span>${e.sets.map(setTxt).join(', ')}</span></li>`).join('')}</ol>${outHTML}`
     : outHTML || '<p class="muted small" style="margin:0">No training logged this day.</p>';
   openSheet(`<div class="stack" style="gap:14px">
@@ -5503,6 +5502,7 @@ function renderHomeFood() {
     $('#hfTitle').textContent = S.prefs?.noCalories === true ? 'Log a meal' : f.left >= 0 ? `${n} kcal left` : `${n} kcal above today`; // calorie-free mode (js/nocal.js)
     $('#hfSub').textContent = f.count ? `${f.count} logged today · log a meal` : 'Nothing logged yet · log a meal';
   }
+  { const x = $('#hfExtra'), line = homeFoodLine(); if (x) { x.textContent = line; x.hidden = !line; } }
   el.setAttribute('aria-label', `Nutrition: ${$('#hfTitle').textContent}. ${$('#hfSub').textContent}. Opens Nutrition.`);
   renderHomeWeigh();
 }
@@ -6785,14 +6785,14 @@ function cardioBlock(e, it, how) {
   const c = ((wl.cardio ||= {})[e.k] ||= { m: S.prefs?.cardioMachine || 'treadmill', min: CARDIO.plannedMinutes(it) });
   const kg = S.profile.weightKg, done = S.sessions.filter(x => x.ex === e.k && !x.demo && new Date(x.at).toDateString() === todayKey()).pop();
   if (done) return `<div class="wl-ex complete cardio" data-wlcardio="${e.k}"><div class="wl-exhead"><b>Cardio</b><span class="muted small">Done ✓</span></div>
-    <p style="margin:0"><b>${esc(CARDIO.byId(done.machine).name)} · ${done.mins} min</b>${done.kcal && !noCal() ? ` · about ${done.kcal} kcal` : ''}</p>
+    <p style="margin:0"><b>${esc(CARDIO.byId(done.machine).name)} · ${done.mins} min</b>${done.kcal ? ` · about ${done.kcal} kcal` : ''}</p>
     <button type="button" class="linkbtn" data-cdundo="${done.at}">Undo</button></div>`;
   const est = CARDIO.kcal(c.m, c.min, kg);
   return `<div class="wl-ex cardio" data-wlcardio="${e.k}"><div class="wl-exhead"><b>Cardio · ${c.min} min</b><span class="muted small">0/1 done</span></div>
     <p class="muted small" style="margin:0">Easy pace: you can talk, but not sing.</p>
     <div class="cd-chips" role="group" aria-label="Machine">${CARDIO.MACHINES.map(m => `<button type="button" data-cdm="${m.id}" class="${m.id === c.m ? 'on' : ''}" aria-pressed="${m.id === c.m}">${esc(m.name)}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="Minutes">${CARDIO.MINUTES.map(n => `<button type="button" data-cdmin="${n}" class="${n === c.min ? 'on' : ''}">${n} min</button>`).join('')}</div>
-    <p class="muted small" style="margin:0">${esc(CARDIO.byId(c.m).how)}. ${noCal() ? '' : est ? `About <b>${est} kcal</b> for ${Math.round(kg)} kg.${CARDIO.byId(c.m).estimate ? ` <span id="cdEstNote">${esc(CARDIO.byId(c.m).note)}</span>` : ''}` : 'Add your weight in Me to see the calories.'}</p>
+    <p class="muted small" style="margin:0">${esc(CARDIO.byId(c.m).how)}. ${est ? `About <b>${est} kcal</b> for ${Math.round(kg)} kg.${CARDIO.byId(c.m).estimate ? ` <span id="cdEstNote">${esc(CARDIO.byId(c.m).note)}</span>` : ''}` : 'Add your weight in Me to see the calories.'}</p>
     ${how}
     <button type="button" class="cta" data-cddone>Done</button></div>`;
 }
@@ -6811,7 +6811,7 @@ $('#wlList').addEventListener('click', e => {
       const kcal = CARDIO.kcal(c.m, c.min, S.profile.weightKg);
       S.sessions.push({ ...activeStamp(), at: Date.now(), ex: k, name: LIB[k].name, reps: 1, mins: c.min, machine: c.m, kcal, manual: true });
       logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
-      say(kcal && !noCal() ? `${c.min} minutes done. About ${kcal} calories.` : `${c.min} minutes of cardio done.`, { priority: 'high' });
+      say(kcal ? `${c.min} minutes done. About ${kcal} calories.` : `${c.min} minutes of cardio done.`, { priority: 'high' });
       return renderWorkLog();
     }
     const un = t.closest('[data-cdundo]'); if (un) { S.sessions = S.sessions.filter(x => !(x.ex === k && x.at === +un.dataset.cdundo)); persist(); return renderWorkLog(); }

@@ -181,13 +181,13 @@ export function check(s = {}, c = {}) {
   // Caffeine: the research dose is per kg, but the flag is EFSA's 200 mg at a time, and no personal figure above 400 mg is shown.
   const lo = k.perKg ? (c.weightKg ? k.perKg[0] * c.weightKg : null) : k.lo, max = k.max, studyTop = k.perKg && c.weightKg ? Math.min(400, Math.round(k.perKg[1] * c.weightKg / 10) * 10) : null;
   const d = parseDose(s.dose, k.unit);
-  if (!d) return out('nodose', `${where}. Add the dose from the label to check it. The research used ${k.used}.`);
+  if (!d) return out('nodose', `${where}. Add the dose from the label to check it. The usual dose is ${k.used}.`);
   const amt = `${n(d.amount)} ${d.unit}`;
-  if (d.amount > max) return out('above', `${amt} is above what the research used, which was ${k.used}.${studyTop ? ` Studies used up to about ${n(studyTop)} mg for your weight.` : ''}${k.overNote ? ' ' + k.overNote : ''} ${k.maxWhy || 'Ask QK, or your doctor or pharmacist, before staying at this dose.'}`);
-  if (k.hi != null && d.amount > k.hi) return out('ok', `${where}. ${amt} is more than most studies used (${k.used}).${k.noExtra ? ' They found no extra benefit above that.' : ''}`, k.overNote || '');
-  if (lo == null) return out('nodose', `${where}. The research used ${k.used}. Add your weight in your profile to check your dose.`);
-  if (d.amount < lo * 0.5 && k.id !== 'b12') return out('ok', `${where}. ${amt} is below what studies used (${k.used}). Ask QK before changing your dose.`);
-  return out('ok', `${where}. ${amt} is within the range studies used (${k.used}).`);
+  if (d.amount > max) return out('above', `${amt} is above the usual dose, which is ${k.used}.${studyTop ? ` For your weight, up to about ${n(studyTop)} mg has been used.` : ''}${k.overNote ? ' ' + k.overNote : ''} ${k.maxWhy || 'Ask QK, or your doctor or pharmacist, before staying at this dose.'}`);
+  if (k.hi != null && d.amount > k.hi) return out('ok', `${where}. ${amt} is more than the usual dose (${k.used}).${k.noExtra ? ` Taking more than ${k.used} has not been shown to add benefit.` : ''}`, k.overNote || '');
+  if (lo == null) return out('nodose', `${where}. The usual dose is ${k.used}. Add your weight in your profile to check your dose.`);
+  if (d.amount < lo * 0.5 && k.id !== 'b12') return out('ok', `${where}. ${amt} is below the usual dose (${k.used}). Ask QK before changing your dose.`);
+  return out('ok', `${where}. ${amt} is a usual dose.`);
 }
 
 /* ---------- Daily totals across everything taken (QK, 2026-12-05) ----------
