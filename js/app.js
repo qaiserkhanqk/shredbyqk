@@ -881,6 +881,8 @@ function renderBloodDue() {
 }
 // One short question a day on Home (js/laterq.js): what sign-up no longer asks. Tapping an answer saves it and closes
 // the card until tomorrow; "Not now" asks again another day, and after two of those it stops (it stays in Settings).
+// Topics the person actually answered (not defaults filled in by a skipped sign-up): never asked again on Home.
+const markAsked = k => { (S.profile.asked ||= {})[k] = Date.now(); };
 function laterCtx() { return { profile: S.profile, area: S.profile.area, hybrid: S.profile.goal === 'hybrid', athlete: S.athlete, postureDone: !!S.posture?.at, bloodsDone: !!(S.bloods?.results?.length || S.bloods?.panels?.length || S.labs?.length) }; }
 function renderLaterQ() {
   const box = $('#laterQ'); if (!box) return;
@@ -907,8 +909,8 @@ function renderLaterQ() {
     if (b.dataset.lqweek) { S.profile.playsSport = sportplay.cleanPlay({ ...S.profile.playsSport, perWeek: +b.dataset.lqweek }); S.profile.laterQ = laterq.answered(S.profile.laterQ, 'sport'); persist(); toast('Saved. Thank you.'); return renderToday(); }
     if (!skip) {
       if (q.id === 'level' && S.athlete) S.athlete.level = v;
-      else if (q.id === 'activity') S.profile.stepsBand = v.split(':')[0];
-      else if (q.id === 'diet') S.profile.dietStyle = v;
+      else if (q.id === 'activity') { S.profile.stepsBand = v.split(':')[0]; markAsked('activity'); }
+      else if (q.id === 'diet') { S.profile.dietStyle = v; markAsked('diet'); }
       else if (q.id === 'style') S.profile.trainStyle = v;
       else if (q.id === 'sleep' || q.id === 'stress') { const n = +v; S.profile[q.id + 'Score'] = n; (S.mindLog ||= []).push({ at: Date.now(), sleep: q.id === 'sleep' ? n : null, stress: q.id === 'stress' ? n : null }); }
       else if (q.id === 'sport' && v !== 'none') {
@@ -5979,7 +5981,7 @@ function drawObSteps() {
 }
 $('#obSteps').onclick = e => {
   const b = e.target.closest('[data-steps]'); if (!b) return;
-  S.profile.stepsBand = b.dataset.steps; persist();
+  S.profile.stepsBand = b.dataset.steps; markAsked('activity'); persist();
   drawObFood(); obStep('obFood');
 };
 // How they like to eat (QK, 2026-12-05: choices that need the client's answer go in sign-up, not on the Food tab).
@@ -5998,7 +6000,7 @@ function drawObFood() {
 $('#obCheckinDay')?.addEventListener('change', e => { S.food ||= {}; const A = (S.food.adapt ||= {}); if (e.target.value === '') delete A.checkinDow; else A.checkinDow = +e.target.value; persist(); });
 $('#obFood').onclick = e => {
   const d = e.target.closest('[data-diet]'), sh = e.target.closest('[data-shift]'), pc = e.target.closest('[data-pace]');
-  if (d) S.profile.dietStyle = d.dataset.diet;
+  if (d) { S.profile.dietStyle = d.dataset.diet; markAsked('diet'); }
   if (sh) S.profile.trainShift = sh.dataset.shift;
   if (pc) S.profile.pace = pc.dataset.pace;
   if (d || sh || pc) { persist(); drawObFood(); }

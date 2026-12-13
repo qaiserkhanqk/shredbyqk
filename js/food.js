@@ -368,6 +368,7 @@ export function initFood(c) {
       // A new cut starts its own clock for diet breaks; leaving the cut ends any break.
       if (key === 'dietGoal' && p.dietGoal !== el.value) { if (el.value === 'lose') adaptState().cutStart = Date.now(); if (p.dietBreak) endBreak({ profile: p, adapt: adaptState() }); }
       p[key] = el.value;
+      if (key === 'dietStyle') (p.asked ||= {}).diet = Date.now(); // answered here: Home never asks it again (js/laterq.js)
       // Height and sex also live under Profile: keep that form showing the same values.
       if (key === 'heightCm' && $('#pHeight')) $('#pHeight').value = el.value;
       if (key === 'sex' && $('#pSex')) $('#pSex').value = el.value;

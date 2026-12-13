@@ -4,9 +4,9 @@
 //   st = S.profile.laterQ = { done: { [id]: timestamp }, day: 'YYYY-MM-DD' of the last answer or "not now" }
 export const QUESTIONS = Object.freeze([
   { id: 'level', title: 'What level do you play at?', why: 'Sets how hard your sport sessions start.', when: c => c.area === 'performance' && c.athlete && !c.athlete.level },
-  { id: 'activity', title: 'How active is a normal day?', why: 'Sharpens your daily calories. Until then the app uses a middle estimate.', when: () => true },
+  { id: 'activity', title: 'How active is a normal day?', why: 'Sharpens your daily calories. Until then the app uses a middle estimate.', when: c => !c.profile.asked?.activity }, // complete brief: never re-ask a topic already answered (sign-up, Settings or here)
   { id: 'sleep', title: 'How well do you sleep?', why: '1 = badly, 10 = great. A starting point for your Mind plan.', when: c => !c.profile.sleepScore },
-  { id: 'diet', title: 'How do you like to eat?', why: 'Sets your mix of protein, carbs and fat. Calories stay the same.', when: () => true },
+  { id: 'diet', title: 'How do you like to eat?', why: 'Sets your mix of protein, carbs and fat. Calories stay the same.', when: c => !c.profile.asked?.diet },
   { id: 'stress', title: 'How stressed do you feel most days?', why: '1 = calm, 10 = very stressed.', when: c => !c.profile.stressScore },
   { id: 'posture', title: 'Check how you stand', why: 'Two photos. The app adds a short daily routine from what it sees.', action: true, when: c => !c.postureDone },
   { id: 'style', title: 'What kind of training do you enjoy?', why: 'Adds Pilates sessions next to your strength work if you want them.', when: c => c.area === 'physical' && !c.hybrid },

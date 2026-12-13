@@ -17,6 +17,10 @@ ok(st.done.sleep, 'put off twice: stops asking');
 ok(!L.QUESTIONS.filter(q => q.when(ctx({ area: 'rehab' }))).some(q => ['style', 'sport', 'level'].includes(q.id)), 'rehab is not asked training-style, sport or level');
 ok(!L.QUESTIONS.filter(q => q.when(ctx({ hybrid: true }))).some(q => ['style', 'sport'].includes(q.id)), 'hybrid is not asked style or sport');
 ok(L.remaining(ctx({ postureDone: true, bloodsDone: true, profile: { sleepScore: 7, stressScore: 3, playsSport: { sport: 'x' } } }), { done: { activity: 1, diet: 1, style: 1 } }) === 0, 'nothing left once all are answered');
+// Complete brief (13 Dec 2026): a topic answered at sign-up or in Settings is never asked again; defaults are not answers.
+ok(L.next(ctx({ profile: { asked: { activity: 1 } } }), {}, '2026-12-15').id === 'sleep', 'activity answered at sign-up: not asked on Home');
+ok(!L.QUESTIONS.filter(q => q.when(ctx({ profile: { asked: { activity: 1, diet: 1 } } }))).some(q => ['activity', 'diet'].includes(q.id)), 'activity and diet answered: neither is asked');
+ok(L.next(ctx({ profile: { stepsBand: 'light', dietStyle: 'balanced' } }), {}, '2026-12-15').id === 'activity', 'a filled-in default is not an answer: still asked once');
 const text = L.QUESTIONS.map(q => q.title + ' ' + q.why).join(' ').toLowerCase();
 for (const w of ['accurate', 'validated', 'diagnos', 'cure', 'treat']) ok(!text.includes(w), `wording: no "${w}"`);
 console.log(`laterq: all pass (${n})`);
