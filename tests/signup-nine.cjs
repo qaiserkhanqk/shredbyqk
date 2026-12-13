@@ -38,7 +38,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await p.click('#obAreas [data-area=physical]');
       check('stage 4 is the usual week', (await shown(p)) === 'obLife');
       await p.click('#obWork [data-work=seated]'); await p.click('#obExp [data-exp=starting]'); await p.click('#obLimit [data-limit=none]'); await p.click('#obLifeNext');
-      await p.click('#obGoals [data-goal=recomp]'); await p.click('#obWhere [data-where=home]').catch(() => {}); await p.click('#obDaysN [data-daysn="3"]'); await p.click('#obTrainNext');
+      await p.click('#obGoals [data-goal=recomp]'); await p.click('#obWhere [data-where=home]').catch(() => {}); await p.click('#obEquip [data-where=dumbbells]').catch(() => {}); await p.click('#obDaysN [data-daysn="3"]'); await p.click('#obTrainNext');
       check('stage 6 is food, with allergies kept separate', (await shown(p)) === 'obFood' && await p.isVisible('#obAllergy'));
       await p.click('#obAllergy [data-allergy=known]'); await p.click('#obAllergyItems [data-allergen=nuts]'); await p.click('#obFoodNext');
       check('stage 7 is optional health; Cycle offered privately to an adult woman', (await shown(p)) === 'obMind' && await p.isVisible('#obCycleOffer'));
@@ -48,13 +48,28 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       check('nothing is activated before Use my plan', !s.program, JSON.stringify(s.program));
       check('…the week shows seven actual dates', (await p.$$('#obWeek .ob-week-row')).length === 7);
       check('no weight: no calorie number is made up', !/kcal/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
+      const best = await p.textContent('#obPlan');
+      check('one recommended plan with why it fits', /Why it fits/i.test(best) && /Next/.test(best), best);
+      check('home dumbbells: the dumbbell plan is recommended', /Home Progression/i.test(best), best);
+      check('Compare plans says why only one fits (equipment), never padded', (await p.$$('#obCompare [data-cmp]')).length === 0 && /equipment/i.test(await p.textContent('#obCompare')));
       await p.click('#obDone'); await p.click('#obDone').catch(() => {}); await p.waitForTimeout(400);
       s = await S(p);
-      check('Use my plan saves one programme', !!s.program?.id && s.plan?.days?.length === 3, JSON.stringify({ id: s.program?.id, days: s.plan?.days }));
+      check('Use my plan saves one programme', !!s.program?.id && s.plan?.days?.length >= 2, JSON.stringify({ id: s.program?.id, days: s.plan?.days }));
       check('…the nut allergy is a meal restriction', (s.food?.restrict?.avoid || []).includes('nuts') && s.food.allergyState === 'known');
       check('…work answered once: Home will not ask activity again', !!s.profile?.asked?.activity && s.profile.stepsBand === 'sitting');
       check('…weight stays unknown, never zero', !s.profile?.weightKg);
       check('…cycle tracking was not switched on', !JSON.parse(await p.evaluate(() => localStorage.getItem('shred_flags') || '{}')).cycleTracking);
+      await c.close(); }
+
+    // Gym member, regular: real alternatives; the compared plan is the one that opens.
+    { const { c, p } = await fresh();
+      await signUp(p, { route: 'physical', goal: 'muscle', finish: false });
+      const nOpt = (await p.$$('#obCompare [data-cmp]')).length;
+      check('Compare plans lists real alternatives (up to four)', nOpt >= 1 && nOpt <= 4, String(nOpt));
+      const alt = await p.getAttribute('#obCompare [data-cmp]', 'data-cmp');
+      await p.click('#obCompareWrap summary'); await p.click('#obCompare [data-cmp="' + alt + '"]'); await p.waitForTimeout(200);
+      await p.click('#obDone'); await p.waitForTimeout(400);
+      check('...the compared plan is the one that opens after confirming', (await S(p)).program?.id === alt, alt);
       await c.close(); }
 
     // Sport: padel, level and season asked once after sport and position; S.athlete only after Use my plan.

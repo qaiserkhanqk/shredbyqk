@@ -5,6 +5,7 @@ import { videoHtml } from './exvideos.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
 import * as SD from './signup-draft.js';
+import * as PC from './plan-change.js'; // Keep / Adjust / Move / Rest, one generic today-only change (complete brief, section 9)
 import { RUN_GOALS } from './run-adapter.js';
 import * as HYB from './hybrid.js'; // the same calendar solver the Training tab uses, so the sign-up preview is the saved week // sign-up draft, kept apart from the live plan until Use my plan (complete brief, section 2)
 import { localUserId as cycleLocalUserId, hasCycleRecord } from './cycle/store.js';
@@ -100,6 +101,7 @@ import { jumpCheck } from './combine/flow.js';
 import { analyseBowling, analyseLanding } from './sportsbio.js';
 import { initAssign } from './assign-ui.js';
 import { Cloud, pushAll, pullMenus } from './sync.js';
+import { recommend as recommendProgram } from './programs.js';
 import { PROGRAMS, scheme as progScheme, weeklySets, currentDay, missedSwap, byId as builtinById, GOALS, pickProgram, defaultDays, COLLECTIONS, collectionOf } from './programs.js';
 import * as builder from './builder.js';
 import * as SS from './supersets.js';
@@ -743,6 +745,8 @@ function dayItemsRaw() {
   if (!lightWeek()) { const r = MF.applyAdjust(items, MF.setAdjust(S.muscleFeel, S.program.blockStart || S.program.start || 0), LIB); items = r.items; vol = r.changed; }
   const sw = S.todaySwap?.day === todayKey() ? S.todaySwap.map : {};
   items = items.map(it => (sw[it[0]] ? [sw[it[0]], ...it.slice(1)] : it));
+  const pch = S.planChange?.changes?.[todaySessionId(d)];
+  if (pch?.after?.items && pch.choice === 'adjust') { const keepS = new Map(pch.after.items.map(x => [x.id, x.sets])); items = items.filter(it => keepS.has(it[0])).map(it => [it[0], keepS.get(it[0]), ...it.slice(2)]); }
   let rescue = null;
   if (!d.doneToday && !d.swap && S.rescueOff !== todayKey() && p.plan.length > 1) {
     const b = personal.behind((S.program.log || []).slice(S.program.restartAt || 0), { perWeek: p.days, weekdays: S.plan?.days || [], since: S.program.daysSince || S.program.start });
@@ -5477,11 +5481,52 @@ function renderTodayCard() {
   // The Start button (Start, Continue, or Calm now on a rest day) shows only when the card says so and renderNext
   // armed it (data-on); this runs more than once a render, so it never reads the button's own hidden state.
   const hs = $('#hwStart'), tb = $('#tcBtn'), own = c.act === 'start' && hs.dataset.on === '1';
+  drawTcChange(own);
   hs.hidden = !own; tb.hidden = own; if (own) return;
   if (c.act === 'start') { tb.textContent = 'Open Training'; tb.onclick = () => tab('train'); return; }
   tb.textContent = c.cta;
   const see = sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); };
   tb.onclick = { rehab: () => tab('rehab'), feel: () => see('#readyCard'), weigh: () => see('#homeWeigh'), food: () => tab('food'), calm: () => { tab('calm'); startCalmNow(); }, week: () => tab('progress') }[c.act];
+}
+// "Change today's session": the person's own choice (never an unsolicited prompt). Preview before Apply; Undo after.
+const todaySessionId = d => `${todayKey()}:${S.program?.id || 'plan'}:${d?.index ?? 0}`;
+function drawTcChange(startShown) {
+  const b = $('#tcChange'); if (!b) return;
+  const d = S.program && programDay(), id = d && todaySessionId(d), ch = id && S.planChange?.changes?.[id];
+  b.hidden = !(startShown && d?.day && !d.doneToday) && !ch;
+  b.textContent = ch ? 'Today was changed · Undo' : 'Change today\'s session';
+  b.onclick = () => ch ? undoTodayChange(id) : openTodayChange(d);
+}
+function todaySession(d) {
+  const items = (dayItemsRaw() || []).map(it => ({ id: it[0], sets: +it[1] || 1, main: (prog.liftClass(LIB[it[0]]) || '').startsWith('big'), optional: /finisher|burnout/i.test(LIB[it[0]]?.name || '') }));
+  const minutes = Math.max(20, Math.round(items.reduce((n, it) => n + it.sets, 0) * 2.6 / 5) * 5);
+  return { id: todaySessionId(d), date: todayKey(), kind: 'gym', minutes, items };
+}
+let pcOpen = null;
+function openTodayChange(d) {
+  const sess = todaySession(d), free = [1, 2, 3].map(i => dayKey(Date.now() + i * 864e5)).filter(k => !(S.plan?.days || []).includes(new Date(k + 'T12:00:00').getDay()));
+  pcOpen = PC.propose({ session: sess, planRev: S.program?.block * 1000 + (S.program?.log || []).length, signals: [{ level: 'choice', source: 'person' }], freeDates: free, now: Date.now() });
+  if (!pcOpen) return;
+  const a = pcOpen.after.adjust, names = it => esc(LIB[it.id]?.name || it.id);
+  const diff = a ? `<p class="small" style="margin:0"><b>Now:</b> about ${sess.minutes} min · ${sess.items.length} exercises</p><p class="small" style="margin:0"><b>Shorter:</b> about ${a.minutes} min · ${a.items.map(it => `${names(it)} ${it.sets}×`).join(', ')}</p>` : '';
+  const LBL = { keep: 'Keep it as planned', adjust: 'Shorter session', move: `Move to ${pcOpen.after.move ? new Date(pcOpen.after.move + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long' }) : ''}`, rest: 'Rest today' };
+  openSheet(`<h2 class="display h2">Change today's session</h2>${diff}<p class="muted small">Today only. Your programme and past sessions stay as they are. You can undo this.</p>
+    <div class="ob-pick" role="group" aria-label="Choose">${pcOpen.options.map(o => `<button type="button" data-pc="${o}"><b>${esc(LBL[o])}</b></button>`).join('')}</div>`);
+  $('#rsheetBody').onclick = e => {
+    const b = e.target.closest('[data-pc]'); if (!b || !pcOpen) return;
+    const live = !!(S.live || S.session?.live);
+    const r = PC.apply(S.planChange || {}, pcOpen, b.dataset.pc, { planRev: S.program?.block * 1000 + (S.program?.log || []).length, owner: 'me', proposalOwner: 'me', now: Date.now(), started: live });
+    if (!r.ok) { toast(r.reason === 'started' ? 'A workout is in progress; it was not changed.' : 'This offer is out of date. Open it again.'); closeSheet(); return; }
+    S.planChange = r.state; if (r.change?.choice === 'move') S.planChange.moved = { from: todayKey(), to: r.change.after.date };
+    rawMemo.key = null; persist(); closeSheet(); renderToday(); pcOpen = null;
+    if (r.change) toast(r.change.choice === 'rest' ? 'Rest today. Nothing counts against you.' : r.change.choice === 'move' ? 'Moved. Today is a rest day.' : 'Shorter session ready.');
+  };
+}
+function undoTodayChange(id) {
+  const logged = (S.sessions || []).filter(x => x.at > (S.planChange?.changes?.[id]?.at || 0) && dayKey(x.at) === todayKey()).length;
+  let r = PC.undo(S.planChange || {}, id, { loggedSince: logged });
+  if (!r.ok && r.reason === 'reconfirm') { if (!confirm('You have logged sets since the change. Undo anyway? Your logged sets stay.')) return; r = PC.undo(S.planChange || {}, id, { loggedSince: logged, confirm: true }); }
+  if (r.ok) { S.planChange = r.state; rawMemo.key = null; persist(); renderToday(); toast('Back to the original session.'); }
 }
 function renderNext(level) {
   const today = dayKey(Date.now()), now = new Date();
@@ -6171,21 +6216,34 @@ initBloodsSignup({ S: () => S, persist: () => persist(), toast: t => toast(t), n
 function toPlan() {
   // Defaults for what sign-up no longer asks; each is refined by a Home question later (js/laterq.js).
   S.profile.stepsBand ||= journey.NOT_SURE_BAND; S.profile.dietStyle ||= 'balanced';
+  // Physical health: the catalogue recommender (js/programs.js recommend) picks one best fit and up to four to compare.
+  obRec = obArea === 'physical' && !obHybrid && obGoalKey ? recommendProgram({ goal: obGoalKey, equipment: S.profile.trainPlace || 'gym', days: S.profile.daysWanted || null, minutes: S.profile.minutesWanted || null, experience: S.profile.trainingAge || null, injuries: S.profile.limitation?.area ? [S.profile.limitation.area] : [] }, { lib: LIB }) : null;
+  const picked = obPreview?.pick && obRec?.options.some(o => o.id === obPreview.pick) ? obPreview.pick : null;
   const home = obArea === 'physical' && homeProgram(S.profile.trainPlace);
-  const id = obArea === 'performance' && S.athlete ? `ath-${S.athlete.sport}-${S.athlete.role}-${S.athlete.phase}` : home || (obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true) : journey.AREA_PROGRAM[obArea]);
+  // Sport: the season is never silently assumed; without one the preview says it is shown as pre-season and asks.
+  const id = obArea === 'performance' && obAth ? `ath-${obAth.sport}-${obAth.role}-${obAth.phase || 'pre'}` : picked || obRec?.best?.id || home || (obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true) : journey.AREA_PROGRAM[obArea]);
   const p = !obHybrid && obArea !== 'mental' && id && programById(id); // wellbeing: a first step, never a workout plan
   // A preview only (complete brief, stage 8): nothing is activated until Use my plan.
   if (p) {
     const nd = freq.canAdapt(p) && S.profile.daysWanted ? freq.clampDays(S.profile.daysWanted) : freq.defaultDaysFor(p);
     const want = freq.canAdapt(p) ? nd : p.days, keep = obPreview?.id === id && obPreview.days?.length === want ? obPreview.days : (S.plan.days.length === want ? S.plan.days.slice() : defaultDays(want));
-    obPreview = { id, nd, adapt: freq.canAdapt(p), days: keep, rev: obDraft?.rev ?? 0 };
+    obPreview = { id, nd, adapt: freq.canAdapt(p), days: keep, rev: obDraft?.rev ?? 0, pick: picked };
     drawObDays(); drawObKnow(p);
     $('#obDaysNote').textContent = 'Tap to change your days.';
   } else obPreview = { id: null, hybrid: obHybrid ? { ...(obHyb ||= obHybDefault()) } : null, days: [], rev: obDraft?.rev ?? 0 };
   $('#obDays').hidden = $('#obDaysNote').hidden = !p; if (!p) $('#obKnowWrap').hidden = true;
-  persist(); drawObPlan(p); drawObWeek(p); obStep(3);
+  persist(); drawObPlan(p); drawObWeek(p); drawObCompare(); obStep(3);
 }
-let obPreview = null;
+let obPreview = null, obRec = null;
+// "Compare plans": the other plans that fit, with why; and which answer ruled others out (never padded with unsuitable plans).
+function drawObCompare() {
+  const w = $('#obCompareWrap'); if (!w) return;
+  const others = (obRec?.options || []).filter(o => o.id !== obPreview?.id);
+  w.hidden = !others.length && !obRec?.suggest && !obRec?.note;
+  $('#obCompare').innerHTML = others.map(o => `<button type="button" data-cmp="${esc(o.id)}" aria-pressed="false"><b>${esc(o.name)}</b><span>${esc(o.why)}${o.minutes ? ` · about ${o.minutes} min` : ''}</span></button>`).join('')
+    + (obRec?.suggest ? `<p class="muted small" style="margin:6px 0">${esc(obRec.suggest.text)}</p>` : '') + (obRec?.note ? `<p class="muted small" style="margin:6px 0">${esc(obRec.note)}</p>` : '');
+}
+$('#obCompare')?.addEventListener('click', e => { const b = e.target.closest('[data-cmp]'); if (!b) return; obPreview = { ...(obPreview || {}), pick: b.dataset.cmp, days: [] }; toPlan(); $('#obCompareWrap').open = false; });
 // The next seven dates with what happens on each (actual dates, rest stays rest).
 function drawObWeek(p) {
   const box = $('#obWeek'); if (!box) return;
@@ -6217,9 +6275,10 @@ function drawObPlan(p) {
   // Stage 8 answers three things: what is my plan, why does it fit me, what do I do first (complete brief, section 2).
   const t = !S.profile.noCalories && S.profile.weightKg > 0 ? N.targets(S.profile) : null, area = obArea || 'physical', h = obPreview?.hybrid;
   const nDays = obPreview?.days?.length || 0, lim = S.profile.limitation?.area;
+  const seasonNote = area === 'performance' && obAth && !obAth.phase ? ' Season not chosen: shown as pre-season. Go back to change it.' : '';
   const WELL_FIRST = { sleep: 'Tonight: a 10-minute wind-down in Mind.', stress: 'Today: a 3-minute breathing break in Mind.', focus: 'Today: a short focus session in Mind.', move: 'Today: a 10-minute easy walk.' };
   const training = h ? `Gym + running: ${h.gym} gym day${h.gym > 1 ? 's' : ''} and ${h.run} run${h.run > 1 ? 's' : ''} on ${h.active} separate days${h.doubles ? ' (doubles allowed)' : ''}.`
-    : p ? `${esc(p.name)}, ${nDays} day${nDays === 1 ? '' : 's'} a week${S.profile.minutesWanted ? `, about ${S.profile.minutesWanted} min` : ''}.`
+    : p ? `${esc(p.name)}, ${nDays} day${nDays === 1 ? '' : 's'} a week${S.profile.minutesWanted ? `, about ${S.profile.minutesWanted} min` : ''}.${esc(seasonNote)}`
     : area === 'rehab' ? 'Your rehab plan comes first: a few safety questions, then step-by-step exercises. Gym sessions open when rehab says you\'re ready.'
     : area === 'mental' ? 'No workout plan needed. Your plan is one small daily step.'
     : 'Choose a programme on the Training tab when you\'re ready.';
