@@ -14,6 +14,8 @@ import * as PM from '../js/personal-model.js';
 import * as G from '../js/gait.js';
 import * as HR from '../js/hear.js';
 import * as LN from '../js/localnotify.js';
+import * as AD from '../js/adapt.js';
+import * as NU from '../js/nutrition.js';
 
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
@@ -185,6 +187,22 @@ const set = (st, t, ex = 'squat') => ({ ...st, at: t, ex, reps: 8, kg: 40 });
   ok('"talk to someone real" → shows human support options, sends nothing', x.it?.kind === 'human' && x.r.open === 'support' && /Nothing is sent/.test(x.r.reply));
 
   ok('ordinary messages are left to the usual chat', HR.classify('What should I eat after training?') === null && HR.classify('Squats today were heavy') === null);
+}
+
+// --- Gain goal: progression ends with a choice, not a drift -------------------------------------------------------
+{
+  const N = at('09:00'), P = { sex: 'male', age: 30, heightCm: 178, weightKg: 70, activity: 'moderate', dietGoal: 'gain' };
+  const series = (from, perWeek, weeks) => Array.from({ length: weeks * 7 }, (_, i) => ({ at: N - (weeks * 7 - 1 - i) * D, kg: Math.round((from + perWeek * i / 7) * 10) / 10 }));
+  const ev = (weights, adapt = {}, extra = {}) => AD.evaluate({ weights, goal: 'gain', target: NU.targets(P), adapt, avgSteps: 6000, now: N, ...extra });
+  const long = series(70, 0.3, 16), early = series(70, 0.3, 6);
+  ok('16 weeks of gaining (+6%): the check-in asks keep gaining or hold', ev(long).kind === 'gain-review', ev(long).kind);
+  ok('6 weeks in: no review yet', ev(early).kind !== 'gain-review');
+  ok('a set goal weight reached: asked straight away', ev(early, {}, { goalKg: 71 }).kind === 'gain-review');
+  const prof = { ...P }, adapt = {}, d = ev(long);
+  AD.applyChoice({ profile: prof, adapt, decision: d, choiceId: 'hold', now: N });
+  ok('"Hold this weight" moves to maintenance calories (not the surplus)', prof.dietGoal === 'maintain' && prof.kcalAdjust === 0 && NU.targets(prof).kcal < NU.targets(P).kcal, [NU.targets(prof).kcal, NU.targets(P).kcal]);
+  const a2 = {}; AD.applyChoice({ profile: { ...P }, adapt: a2, decision: d, choiceId: 'keepgain', now: N });
+  ok('"Keep gaining" is respected for 12 weeks', ev(long, a2).kind !== 'gain-review' && a2.gainAck === N);
 }
 
 console.log(fail ? `master-brief: ${fail} of ${pass + fail} FAILED` : `master-brief: all ${pass} pass`);
