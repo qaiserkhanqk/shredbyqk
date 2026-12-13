@@ -141,10 +141,11 @@ const NAME_DIGITS = { b12: [12], hba1c: [1], vitd: [25], egfr: [1.73], apob: [10
 /**
  * Find known tests in the report's text lines.
  * @param lines string[] in reading order (all pages)
- * @returns {{ found: {id, name, group, value, unit, q?, labLow?, labHigh?, entry}[], unreadable: string[], date: object|null }}
+ * @returns {{ found: {id, name, group, value, unit, q?, labLow?, labHigh?, entry}[], needUnit: {id, name, group, value, unit: '', units, labLow?, labHigh?}[], unreadable: string[], date: object|null }}
+ *   needUnit: results printed without a unit; nothing is assumed, the person picks one (B.readResult refuses a missing unit).
  */
 export function readReport(lines = [], now = Date.now()) {
-  const raw = lines.map(x => String(x || '').trim()).filter(Boolean), L = raw.map(norm), found = [], seen = new Set(), unreadable = [];
+  const raw = lines.map(x => String(x || '').trim()).filter(Boolean), L = raw.map(norm), found = [], seen = new Set(), unreadable = [], needUnit = [];
   for (let i = 0; i < L.length; i++) {
     if (SKIP_LINE.test(L[i])) continue;
     for (const m of MARKERS) {
@@ -169,8 +170,13 @@ export function readReport(lines = [], now = Date.now()) {
       const near = unitsIn(ctx.slice(valAt).replace(/^[\d,]+(?:\.\d+)?/, '').split(/\d/)[0])[0];
       let unit = near ? unitFor(m, near.u) : null;
       if (near && !unit) continue; // a different measure (a percentage where the count was wanted)
-      if (!unit) { const any = units.map(x => unitFor(m, x.u)).find(Boolean); unit = any || (units.length || m.strict ? null : m.units[0]); }
-      if (!unit) continue;
+      if (!unit) unit = units.map(x => unitFor(m, x.u)).find(Boolean) || null;
+      // No unit printed for this test: the app no longer assumes the stored one (13 Dec 2026 review, clinical.md). The
+      // number goes to needUnit, so the person picks the unit from their report before it can be saved.
+      if (!unit) {
+        if (!units.length && !m.strict && !qm && !needUnit.some(x => x.id === m.id)) needUnit.push({ id: m.id, name: m.name, group: m.group, value, unit: '', units: [...m.units], ...(range?.lo != null ? { labLow: range.lo } : {}), ...(range?.hi != null ? { labHigh: range.hi } : {}) });
+        continue;
+      }
       const r = readResult({ id: m.id, value, unit, labLow: range?.lo ?? '', labHigh: range?.hi ?? '' });
       if (!r.ok) { unreadable.push(m.name); continue; }
       seen.add(m.id);
@@ -179,7 +185,10 @@ export function readReport(lines = [], now = Date.now()) {
       found.push({ id: m.id, name: m.name, group: m.group, value, unit, ...(q ? { q } : {}), ...(range?.lo != null ? { labLow: range.lo } : {}), ...(range?.hi != null ? { labHigh: range.hi } : {}), entry: r.entry });
     }
   }
-  return { found, unreadable: [...new Set(unreadable)].filter(n => !found.some(f => f.name === n)), date: findReportDate(raw, now) };
+  // A test read without a unit (needUnit) is also named in `unreadable`, so a screen that has no unit picker yet still
+  // tells the person to type that one in with its unit, rather than dropping it silently.
+  const pickUnit = needUnit.filter(x => !found.some(f => f.id === x.id));
+  return { found, needUnit: pickUnit, unreadable: [...new Set([...unreadable, ...pickUnit.map(x => x.name)])].filter(n => !found.some(f => f.name === n)), date: findReportDate(raw, now) };
 }
 
 // ---------- The date the sample was taken ----------

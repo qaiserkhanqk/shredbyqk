@@ -1,6 +1,6 @@
 // Cycle tracking screen. Talks only to the encrypted repository. Cycle content is never passed to the coach
 // voice (which may use a remote TTS endpoint), the main app store, the session recorder or the error log.
-import { cycleSays } from '../lifestage.js';
+import { cycleSays, cycleStage } from '../lifestage.js';
 import * as HMUI from '../hormones-ui.js'; // test-strip marks and the likely window inside this page's history (no second calendar)
 import * as M from './model.js';
 import * as CS from './status.js'; // "Your cycle" answers → what this page shows (js/cycle/status-rules.js)
@@ -236,7 +236,9 @@ function render() {
   const est = estimateNext(s, today);
   const cst = CS.statusOf(s.setup, { starts: s.periods.map(p => p.start).filter(Boolean), today, situation: s.situation || {} });
   // Breastfeeding ticked here holds the calorie cut in Food (js/lifestage.js): only that yes/no goes out, no cycle data.
-  if (onLifeStage && s.setup) try { onLifeStage({ breastfeeding: cycleSays(s.setup) }); } catch { /* the cycle screen still draws */ }
+  // stage: pregnant / breastfeeding / recent birth as separate answers (js/lifestage.js setLifeStage), so pregnancy said
+  // here holds the cut and blocks products on every screen too (13 Dec 2026 review, recovery.md R2). Yes/no only.
+  if (onLifeStage && s.setup) try { onLifeStage({ breastfeeding: cycleSays(s.setup), stage: cycleStage(s.setup) }); } catch { /* the cycle screen still draws */ }
   const tempShift = f.temperatureResearch && est.lastStart ? retrospectiveShift(s, est.lastStart, addDays(today, 1)) : null;
   // One check-in a day (product owner, 2026-11-27): on a day she gets "Has your period started?" or her premenstrual
   // questions, Zara does not ask as well.

@@ -88,11 +88,13 @@ function withBase(sig, base, { log = false } = {}) {
   return { ...sig, baseline: base, dev: r1(dev), pct: base.mean ? Math.round(dev / base.mean * 100) : null, z: base.sd > 0 ? r1(dev / base.sd) : 0 };
 }
 const vsNormal = (pct, word = 'normal') => (pct == null ? '' : pct === 0 ? `at your ${word}` : `${Math.abs(pct)}% ${pct < 0 ? 'below' : 'above'} your ${word}`);
-/** Values of a { 'YYYY-MM-DD': { value, source } } series between two keys, one source only (the most common). */
-function series(obj, from, to) {
+/** Values of a { 'YYYY-MM-DD': { value, source } } series between two keys, one source only: the given one (the device
+ *  today's reading came from), else the most common. 13 Dec 2026 review (recovery.md R3): a new watch or ring is never
+ *  compared with the old device's normal; it builds its own (missing provenance is its own source). */
+function series(obj, from, to, only = null) {
   const rows = Object.entries(obj || {}).filter(([k, v]) => k >= from && k <= to && Number.isFinite(+v?.value));
   const n = {}; for (const [, v] of rows) n[v.source] = (n[v.source] || 0) + 1;
-  const src = Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const src = only ? only.source : Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0];
   return rows.filter(([, v]) => v.source === src).sort(([a], [b]) => a.localeCompare(b));
 }
 
@@ -109,7 +111,8 @@ function recovery(S, today, out, opts) {
   }
   // HRV: last night against the 28 nights before (log scale; SDNN and RMSSD are never mixed).
   for (const t of ['hrv_sdnn', 'hrv_rmssd']) {
-    const s = series(h.nightly?.[t], from, last), lastRow = s.find(([k]) => k === last); if (!lastRow) continue;
+    const all = h.nightly?.[t], lastRow = all?.[last] && Number.isFinite(+all[last].value) ? [last, all[last]] : null; if (!lastRow) continue;
+    const s = series(all, from, last, { source: lastRow[1].source });
     const base = baselineOf(s.filter(([k]) => k < last).map(([, v]) => Math.log(v.value)), MIN_BASE.health);
     const sig = withBase({ key: 'hrv', area: 'recovery', label: 'HRV last night', value: Math.round(lastRow[1].value), unit: 'ms', at: last, source: lastRow[1].sourceName || 'Apple Health' }, base, { log: true });
     sig.say = sig.baseline ? `HRV ${vsNormal(sig.pct)}` : `HRV ${sig.value} ms`;
@@ -118,7 +121,7 @@ function recovery(S, today, out, opts) {
   // Resting heart rate: today's value, else yesterday's.
   const rs = h.daily?.resting_hr; const rDay = [today, last].find(d => rs?.[d]);
   if (rDay) {
-    const s = series(rs, addDays(rDay, -BASE_DAYS), addDays(rDay, -1)), base = baselineOf(s.map(([, v]) => +v.value), MIN_BASE.health);
+    const s = series(rs, addDays(rDay, -BASE_DAYS), addDays(rDay, -1), { source: rs[rDay].source }), base = baselineOf(s.map(([, v]) => +v.value), MIN_BASE.health);
     const sig = withBase({ key: 'rhr', area: 'recovery', label: 'Resting heart rate', value: Math.round(rs[rDay].value), unit: 'bpm', at: rDay, source: rs[rDay].sourceName || 'Apple Health' }, base);
     sig.say = sig.baseline ? `resting heart rate ${Math.round(Math.abs(sig.dev))} bpm ${sig.dev >= 0 ? 'above' : 'below'} your normal` : `resting heart rate ${sig.value} bpm`;
     out.rhr = sig;
@@ -126,7 +129,7 @@ function recovery(S, today, out, opts) {
   // Wrist temperature at night: S.health nightly summary (js/health.js, read for everyone who allows it), or passed in.
   const temp = opts.wristTemp || h.nightly?.skin_temp;
   if (temp?.[last]) {
-    const s = series(temp, from, last), base = baselineOf(s.filter(([k]) => k < last).map(([, v]) => +v.value), MIN_BASE.health);
+    const s = series(temp, from, last, { source: temp[last].source }), base = baselineOf(s.filter(([k]) => k < last).map(([, v]) => +v.value), MIN_BASE.health);
     const sig = withBase({ key: 'wristTemp', area: 'recovery', label: 'Wrist temperature at night', value: r1(+temp[last].value), unit: '°C', at: last, source: temp[last].sourceName || 'Apple Health' }, base);
     sig.say = sig.baseline ? `wrist temperature ${Math.abs(sig.dev).toFixed(1)}°C ${sig.dev >= 0 ? 'above' : 'below'} your normal` : `wrist temperature ${sig.value}°C`;
     out.wristTemp = sig;
@@ -279,7 +282,15 @@ export async function readDna(S) {
   const f = fnOf('getDnaSignals'); if (!f) return {};
   try { return cleanDna(await f(S)); } catch { return {}; }
 }
-export const cleanDna = d => Object.fromEntries(Object.entries(d || {}).filter(([k, v]) => DNA_TRAITS.includes(k) && v != null && typeof v !== 'object'));
+// The values each trait may take (13 Dec 2026 review, skin-genetics.md Genetics): anything else, including free text, a
+// number or a disease-risk field, is dropped. An engineering vocabulary for the dormant reader; to be confirmed against
+// the report format before the feature is switched on.
+export const DNA_VALUES = Object.freeze({
+  powerEndurance: ['power', 'endurance', 'mixed'], caffeine: ['fast', 'slow', 'typical'], lactose: ['tolerant', 'intolerant', 'typical'],
+  vitaminD: ['low', 'typical'], omega3: ['low', 'typical'], appetite: ['higher', 'typical'], sun: ['sensitive', 'typical'], hairThinning: ['higher', 'typical'],
+});
+export const cleanDna = d => Object.fromEntries(Object.entries(d && typeof d === 'object' && !Array.isArray(d) ? d : {})
+  .filter(([k, v]) => DNA_TRAITS.includes(k) && typeof v === 'string' && (DNA_VALUES[k] || []).includes(v)));
 /** DNA's weight: about 30% at the start, falling to about 10% by week 12 as the person's own data builds up. [J] */
 export function dnaWeight(startAt, now = Date.now()) {
   const wk = Math.max(0, (now - (startAt || now)) / (7 * DAY));
@@ -360,6 +371,9 @@ export function gather(S, opts = {}) {
   // Support for low mood is never switched off [J] (domaintrain, 2026-12-10): turning check-ins off as a brain source stops
   // them changing the plan, not the "talk to someone" card after two low weeks.
   for (const key of Object.keys(out)) { if (key === 'moodLow14') continue; const src = sourceOf(key) || (key === 'sleep' && out.sleep.source !== 'your check-in' ? 'health' : null); if (src && prefs.off?.[src]) delete out[key]; }
+  // Cramps belong to both check-ins and cycle tracking: either one switched off removes them everywhere, including the
+  // explanation (13 Dec 2026 review, recovery.md R1).
+  if (prefs.off?.cycle) delete out.cramps;
   for (const [src, v] of Object.entries(prefs.off || {})) if (v) ignored.push({ source: src, why: `${SOURCES[src]?.label || src}: switched off by you` });
   const ctx = {
     female: p.sex === 'female', minor: p.ageBand === 'under18' || (+p.age > 0 && +p.age < 18), goal: p.goal || null,

@@ -26,7 +26,8 @@ for (const preg of ['pregnant', 'trying', 'breastfeeding']) {
   ok(`${preg}: SPF last`, r.am.at(-1).id === 'spf');
 }
 const rxPreg = R.buildRoutine({ ...base, preg: 'pregnant', rx: ['retinoid'] });
-ok('pregnant + prescribed retinoid: told to ask the prescriber', rxPreg.notes.some(n => /stop it and ask your prescriber/.test(n)) && /Ask your prescriber/.test(rxPreg.pm.find(s => s.id === 'rx').line), rxPreg.notes);
+// 13 Dec 2026 review (skin-genetics.md P0): the app never tells anyone to stop a prescribed medicine; it says to ask the prescriber.
+ok('pregnant + prescribed retinoid: told to ask the prescriber', rxPreg.notes.some(n => /ask your prescriber/.test(n) && !/\bstop\b/i.test(n)) && /Ask your prescriber/.test(rxPreg.pm.find(s => s.id === 'rx').line), rxPreg.notes);
 const sens = R.buildRoutine({ type: 'oily', sensitive: 'yes', concerns: ['pigment'], preg: 'no', rx: ['none'] });
 ok('thin to thick: niacinamide before azelaic', sens.am.filter(s => s.slot === 'treat').map(s => s.id).join('>') === 'niacinamide>azelaic', sens.am.map(s => s.id));
 const red = R.buildRoutine({ ...base, preg: 'no' }, { adjust: [{ rule: 'redness' }] });

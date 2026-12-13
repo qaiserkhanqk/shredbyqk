@@ -27,7 +27,8 @@ for (let d = 0; d < 7; d++) if (![2, 3, 6].includes(d)) food.push({ at: dayKey(n
 const s = weeklySummary({ id: 'a', name: 'Sara', goal: 'lose', weeklyGoal: 4, planDays: [1, 2, 4, 5], sets, muscleOf, regions: reg,
   food, target: { kcal: 2000, protein: 140 }, weightPerWeek: -0.4, signals: { sleepH: 6.2, rough: 1, mornings: 4 }, care: null, lastSeen: now - 3600e3 }, { now });
 check('training: "Trained 3 of 4 planned days."', line(s, 'training')?.text === 'Trained 3 of 4 planned days.', line(s, 'training')?.text);
-check('…facts list the planned and the missed day', line(s, 'training').facts.some(([k, v]) => k === 'Planned days missed' && v === 'Thu 3'), JSON.stringify(line(s, 'training').facts));
+// 13 Dec 2026 review (coach.md C4): a planned day with nothing logged is "not logged", never "missed".
+check('…facts list the planned and the unlogged day', line(s, 'training').facts.some(([k, v]) => k === 'Planned days not logged' && v === 'Thu 3') && !JSON.stringify(line(s, 'training').facts).includes('missed'), JSON.stringify(line(s, 'training').facts));
 check('…one short is a warning, not red', line(s, 'training').level === 'warn');
 check('skipped: "Skipped 2 leg days."', line(s, 'skip-legs')?.text === 'Skipped 2 leg days.', line(s, 'skip-legs')?.text);
 check('…upper body was done, so no upper line', !line(s, 'skip-upper'));
@@ -55,7 +56,9 @@ const opt = weeklySummary({ id: 'c', name: 'Omar', weeklyGoal: 3, sets: [...legD
   habitStats: { per: [{ label: 'Walk 8,000 steps', done: 5, possible: 7 }, { label: 'In bed by 23:00', done: 2, possible: 7 }], done: 7, possible: 14, rate: 50, streak: 0 } }, { now });
 check('pain flags from sets and from a list: 2 times, joints named', line(opt, 'pain')?.text === 'Pain flagged 2 times: shoulder (Bench), knee (Back Squat).' && line(opt, 'pain').level === 'bad', line(opt, 'pain')?.text);
 check('check-in note shown with reasons, the note behind it', line(opt, 'checkin')?.text === 'Week marked: shaadi, travelling.' && line(opt, 'checkin').facts.some(([k, v]) => k === 'Note' && v === 'Cousin\'s shaadi all week'), line(opt, 'checkin')?.text);
-check('a note with no reasons is quoted', line(weeklySummary({ checkin: { note: 'Felt flat', at: at(1) }, lastSeen: now }, { now }), 'checkin')?.text === 'Check-in note: “Felt flat”.');
+// 13 Dec 2026 review (coach.md C2): the client's own words stay in the facts (one tap), never in the line text, which can
+// go to the optional rewording service.
+check('a note with no reasons: the line says there is a note, the words are behind it', (() => { const l = line(weeklySummary({ checkin: { note: 'Felt flat', at: at(1) }, lastSeen: now }, { now }), 'checkin'); return l?.text === 'Left a check-in note (tap to read).' && l.facts.some(([k, v]) => k === 'Note' && v === 'Felt flat'); })());
 check('habits: "Habits done 7 of 14 (50%)."', line(opt, 'habits')?.text === 'Habits done 7 of 14 (50%).', line(opt, 'habits')?.text);
 check('…each habit\'s count behind it', line(opt, 'habits').facts[1][1] === '2 of 7');
 check('weight goal "muscle" +0.8 → warning', line(weeklySummary({ goal: 'muscle', weightPerWeek: 0.8, lastSeen: now }, { now }), 'weight').level === 'warn');

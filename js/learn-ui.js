@@ -119,7 +119,7 @@ function tryThis(S) {
   const btn = (v, t) => `<button type="button" class="linkbtn small" data-exp="${v}">${esc(t)}</button>`;
   let body;
   if (!e || e.status === 'declined' || e.status === 'kept') body = `<p class="small" style="margin:6px 0 0">Your training reminder comes ${cur} minutes before. Try a different time for two weeks and compare with the two weeks before?</p><p style="margin:4px 0 0">${EXP.LEADS.filter(l => l !== cur).map(l => btn(l, `${l} min before`)).join(' · ')}</p>`;
-  else body = `<p class="small" style="margin:6px 0 0">${esc(r.text)}</p><p class="muted small" style="margin:4px 0 0">${esc(`Trial ${e.trialFrom} to ${e.trialTo}. Days you cancel or move are left out; days with no record stay unknown.`)}</p><p style="margin:4px 0 0">${e.status === 'running' && r.verdict === 'running' ? btn('stop', 'Stop the trial') : `${r.verdict === 'better' ? btn('keep', `Keep ${e.trialLead} min`) + ' · ' : ''}${btn('decline', 'No thanks')} · ${btn('reset', 'Forget it')}`}</p>`;
+  else body = `<p class="small" style="margin:6px 0 0">${esc(r.text)}</p><p class="muted small" style="margin:4px 0 0">${esc(`Trial ${e.trialFrom} to ${e.trialTo}.${r.verdict === 'running' ? ' No result until it ends.' : ''} Days you cancel or move are left out; days with no record stay unknown.`)}</p><p style="margin:4px 0 0">${e.status === 'running' && r.verdict === 'running' ? btn('stop', 'Stop the trial') : `${r.verdict === 'better' ? btn('keep', `Keep ${e.trialLead} min`) + ' · ' : ''}${btn('decline', 'No thanks')} · ${btn('reset', 'Forget it')}`}</p>`;
   return `<details class="note" id="tryThis" style="margin-top:8px"${e?.status === 'running' ? ' open' : ''}><summary>Try this for me</summary>${body}</details>`;
 }
 

@@ -4,7 +4,7 @@ import { visibleTests, liveFitAge } from './fitnessage.js';
 // to open it. Pure (tests/biology.test.mjs). Wording rules: these are patterns in the person's own readings. No health
 // score, no grade, no diagnosis. Arrows show direction only (up / down / same), never "better" or "worse".
 // There is no genetic data in the app: the Genes tile is a "coming soon" placeholder that never shows a value.
-import { faceScores } from './skincheck.js';
+import { faceScores, similarLight } from './skincheck.js';
 import { latestAll } from './bloods.js';
 import { tile as familyTile } from './family.js';
 
@@ -42,7 +42,10 @@ function skin(S) {
   const avg = c => { const f = faceScores(c.zones), v = SKIN_SIGNS.map(k => f[k]).filter(x => x != null); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : null; };
   const n = (S.skinCheck?.checks || []).length;
   return { id: 'skin', title: 'Skin', go: 'skin', at: a?.at ?? lastOf(S.skinCheck?.checks || []).pop()?.at ?? null,
-    value: n ? `${n}` : null, unit: n ? (n === 1 ? 'skin check' : 'skin checks') : '', sub: a && b ? 'Visible signs vs last check' : null, dir: a && b ? dir(avg(b), avg(a), 8) : null };
+    // Only two checks in similar light are compared, as on the Skin screen (13 Dec 2026 review, skin-genetics.md P1):
+    // different light gives no arrow, just a prompt to retake in the same light.
+    ...(() => { const fair = a && b && similarLight(b.light, a.light); return { sub: a && b ? (fair ? 'Visible signs vs last check' : 'Retake in the same light to compare') : null, dir: fair ? dir(avg(b), avg(a), 8) : null }; })(),
+    value: n ? `${n}` : null, unit: n ? (n === 1 ? 'skin check' : 'skin checks') : '' };
 }
 function hair(S) {
   const xs = lastOf(S.beauty?.hair?.counts || []), a = xs[xs.length - 1], b = xs[xs.length - 2];

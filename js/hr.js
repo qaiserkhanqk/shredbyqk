@@ -244,7 +244,7 @@ export function vitalNotes(vitals = [], now = Date.now()) {
   const p = latest('pvt');
   if (p) {
     const b = vsBaseline(p.speed, hist('pvt', 'speed'), { now });
-    if (b.status === 'low') notes.push({ level: 'adjust', text: `Alertness ${Math.abs(b.pct)}% slower than your normal: you may be short on sleep. Take extra care with heavy or technical lifts.` });
+    if (b.status === 'low') notes.push({ level: 'adjust', text: `Alertness check ${Math.abs(b.pct)}% slower than your usual. Phone checks vary from day to day.` /* no sleep or training advice from a reaction task (13 Dec 2026 review, mind.md M05) */ });
     else if (b.status === 'building') notes.push({ level: 'info', text: `Alertness recorded. ${b.need} more test${b.need > 1 ? 's' : ''} until it's compared with your normal.` });
     else notes.push({ level: 'go', text: 'Alertness in your normal range.' });
   }

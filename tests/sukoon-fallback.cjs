@@ -38,6 +38,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await p.click('[data-goal=anxiety]'); await p.click('#calmStart'); await p.click('#cBefore [data-v="3"]').catch(() => {});
     await p.click('#cCont').catch(() => {}); await p.waitForTimeout(1200);
     await p.click('#calmSkip'); // breathing → listen
+    await p.click('#calmChooseQuran').catch(() => {}); // faith content is an equal choice, not the default (13 Dec 2026 review, mind.md M04)
     return { c, p };
   }
   const links = p => p.$$eval('#calmLinks a[href^="https://quran.com/"]', as => as.length).catch(() => 0);

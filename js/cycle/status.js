@@ -81,7 +81,11 @@ export function statusOf(setup, { starts = [], today, situation = {} } = {}) {
   }
   if (status === 'pregnant') paused = true;
   if (status === 'thyroid' && today && looksIrregular(starts, today)) lines.push(r.irregularLine);
-  return { status, label: r.label, show, lines, paused };
+  // Breastfeeding and a recent birth share the postpartum status for the cycle features (periods paused), but they are
+  // different answers everywhere else: a recent birth is not breastfeeding (13 Dec 2026 review, recovery.md R2). Food,
+  // products and supplements read these through js/lifestage.js lifeStage().
+  const breastfeeding = a.has('breastfeeding'), recentBirth = a.has('recentBaby') || (!!situation.postpartum && !breastfeeding);
+  return { status, label: r.label, show, lines, paused, breastfeeding, recentBirth, pregnant: has.pregnant };
 }
 
 /** Very irregular cycles from her log (no cause implied): a spread of 20+ days or a cycle over 45 days, in the last

@@ -46,7 +46,8 @@ check('streak: 3 full days (B only counts from its start), today unfinished does
 // Changed 12 Dec 2026 (review: silence is not failure): a yes/no habit with no tick is unknown, not missed.
 check('un-ticked days of a yes/no habit listed as unknown for the coach, not missed', s.per[0].unknownDays.join() === [k(6), k(4)].join() && !s.per[0].missedDays.length, JSON.stringify(s.per[0]));
 { const st = H.habitStats([{ id: 'st', kind: 'steps', target: 8000, since: k(13) }], {}, { now, steps: { [k(0)]: 9000, [k(1)]: 3000 } });
-  check('a measured habit (steps) can say not reached', st.per[0].missedDays.includes(k(1)) && !st.per[0].unknownDays.length, JSON.stringify(st.per[0])); }
+  // 13 Dec 2026 review (mind.md M06): days with no step reading are unknown, not missed; only k(1) (3,000 steps) is a miss.
+  check('a measured habit (steps) can say not reached', st.per[0].missedDays.join() === k(1) && st.per[0].unknownDays.length === 5 && !st.per[0].unknownDays.includes(k(1)), JSON.stringify(st.per[0])); }
 { const auto = H.habitStats([{ id: 'st', kind: 'steps', target: 8000, since: k(13) }], H.toggle({}, k(0), 'st'), { now, steps: { [k(0)]: 9000 } });
   check('an automatic step entry plus a manual tick count once', auto.per[0].doneDays.filter(d => d === k(0)).length === 1 && auto.per[0].done === 1); }
 { const pz = [{ from: k(5), to: k(3) }], sp = H.habitStats(list, log, { now, pauses: pz });

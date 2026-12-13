@@ -59,6 +59,7 @@ export function walkingHtml(now = Date.now()) {
   const h = w.days?.[dayKeyOf(now)]?.health;
   return `<div class="card stack" id="walkPlan"><span class="eyebrow">Brisk walking plan</span>
     <b id="walkWeek">${esc(weekWords(cur))}</b>
+    ${cur?.why ? `<span class="muted small" id="walkWhy">${esc(cur.why)}</span>` : ''}
     <span class="small" id="walkToday">Today: ${today} brisk 10${today === 1 ? '' : 's'}${h ? ` (Apple Health: ${h.briskMin} brisk minutes in spells of 10 or more)` : ''}</span>
     ${w.timerStart ? `<span class="small" id="walkRunning">Timer running since ${new Date(w.timerStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>` : ''}
     <div class="btn-row"><button type="button" class="${w.timerStart ? 'cta' : 'ghost'}" id="walkTimer">${w.timerStart ? 'Stop the brisk walk' : 'Start a brisk walk timer'}</button>${canReadHealth() ? '<button type="button" class="ghost" id="walkSync">Update from Apple Health</button>' : ''}</div>

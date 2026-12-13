@@ -138,6 +138,7 @@ function fakeSupabase(route) {
   check('client: the chat button is on Today once connected', await c.isVisible('#chatFab'));
   await c.click('#chatFab'); /* Everyday questions (food, protein, today's workout) are answered on the phone now (js/chatui.js send); this one only QK can answer, so it goes to the server. */ await c.fill('#chatText', 'QK bhai, aap ka gym Dubai mein kis jagah hai?'); await c.click('#chatForm .cta'); await c.waitForTimeout(500);
   check('server: the message is stored for QK', DB.chats.length === 1 && DB.chats[0].sender === 'client' && DB.chats[0].coach_id === COACH);
+  if (DB.profiles['client-0'] && DB.profiles['client-0'].age == null) DB.profiles['client-0'].age = 28; // the AI is adults only and needs a known age (13 Dec 2026 review, mind.md M03)
   check('Muhammad answers', (await answer('client-0', { db, ai })).kind === 'reply');
   check('Muhammad knew her profile and QK\'s own words', !!prompt && /Name: sara/i.test(prompt.system) && /Huge first session/.test(prompt.system), prompt ? prompt.system.slice(0, 300) : 'no prompt');
   await c.waitForTimeout(3500);

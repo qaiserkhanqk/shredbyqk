@@ -232,7 +232,7 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
     const text = go.pending.map(m => m.body).join('\n');
     // 1. The rules first: some messages are QK's alone, whatever the model would say; some get a fixed safety answer
     //    (steroids, iron, megadoses, "do I have PCOS?", under-18 cutting…) that QK may also see (js/muhammad-safety.js).
-    const pre = preRoute(text, { age: profile.age, coachName });
+    const pre = preRoute(text, { age: profile.age, coachName, country: profile.help?.country || profile.country }); // same country as the phone (13 Dec 2026 review)
     let reason = pre.reason || null, reply = pre.reply || null;
     const flagWhy = pre.reply ? pre.flag : null;
     // Under 18 or age unknown: no model at all, whichever provider is set up (not even to translate the handover).
@@ -256,7 +256,7 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
     if (!lastNow || lastNow.sender !== 'client' || lastNow.id !== go.pending[go.pending.length - 1].id) return { posted: false, why: 'conversation moved on' };
     if (reason) {
       await db.flag(go.pending.map(m => m.id), reason);
-      let body = handoverBody(text, reason, coachName);
+      let body = handoverBody(text, reason, coachName, { country: profile.help?.country || profile.country });
       // A language we have no fixed words for (Pashto, Hindi, Punjabi…): the model translates; English if it can't.
       if (langOf(text) === 'other' && !noAI) body = readAnswer(await ai(translatePrompt(body, text)).catch(() => null))?.reply || body;
       await db.post({ client_id: clientId, coach_id: coach.id, sender: 'assistant', body });

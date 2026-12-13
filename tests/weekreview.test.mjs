@@ -17,7 +17,9 @@ const W = [at(18), at(12), at(6), at(1)].map((a, i) => ({ at: a, kg: 80 - i * 0.
 const r = review(busy, { now: NOW, weights: W, planned: 4 });
 ok('changed: training days this week and last, and planned', /3 training days this week \(2 the week before\), 4 planned/.test(r.changed), r.changed);
 ok('changed: weight trend only with enough weigh-ins', /fell about 0\.\d kg a week/.test(r.changed), r.changed);
-ok('helped: only what they did and kept (1 of 2 adjusted days kept; one short session)', /kept 1 of 2/.test(r.helped) && /20 minutes or less once/.test(r.helped), r.helped);
+// 13 Dec 2026 review (coach.md C4): "kept" needs a logged workout that day. The fixture's kept day (2 days ago) has no
+// log, so it is no longer called kept; the day with a log (3 days ago) is checked in tests/review-coach.test.mjs.
+ok('helped: only what they did and kept (no log on the adjusted days, so nothing called kept; one short session)', !/kept/.test(r.helped) && /20 minutes or less once/.test(r.helped), r.helped);
 ok('next: one optional step because training fell short of the plan', /^Optional: one short session on \w+day/.test(r.next), r.next);
 ok(`under a minute: at most ${MAX_WORDS} words`, r.words <= MAX_WORDS && empty.words <= MAX_WORDS, r.words);
 ok('four lines exactly', r.text.split('\n').length === 4);

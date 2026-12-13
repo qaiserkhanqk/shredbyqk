@@ -16,7 +16,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     if (p === '/chat') {
       const q = JSON.parse(r.request().postData() || '{}'); calls.push(q);
       // Bilal's lines (he marked a sore knee) come back with a changed number; everyone else's are faithful.
-      const tamper = q.lines.some(l => /sore/i.test(l));
+      // Sore areas are never sent for rewording now (13 Dec 2026 review, coach.md C2), so Bilal is told apart by his skipped days.
+      const tamper = q.lines.some(l => /Skipped 2 upper-body days/i.test(l));
       const lines = q.lines.map(l => tamper ? l.replace(/\d+/, n => String(+n + 1)) : `In short: ${l}`);
       return r.fulfill({ status: 200, body: JSON.stringify({ lines }), headers: { 'content-type': 'application/json' } });
     }

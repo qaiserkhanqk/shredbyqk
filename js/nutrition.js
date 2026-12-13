@@ -1154,11 +1154,18 @@ export function estimate(ref, opts = {}) {
 // Packaged foods from a barcode (Open Food Facts). Label values are per 100 g, so they're precise.
 const PRODUCTS = {};
 export const registerProduct = p => { if (p?.code) PRODUCTS[p.code] = p; return p; };
+// A nutrient the label doesn't give (null or missing in per100) stays null here, never 0: null × grams would quietly
+// become 0 and then add to the day as "no protein" (13 Dec 2026 review, food.md F4). `unknown` names those nutrients
+// so the log can show them as unknown.
+const PRODUCT_MACROS = ['protein', 'carbs', 'fat', 'fibre'];
+const per100Of = (v, key, m) => { const x = v?.[key]; return x == null || x === '' || !Number.isFinite(+x) ? null : +x * m; };
 export function estimateProduct(p, opts = {}) {
-  const grams = opts.grams ?? (opts.servings ?? 1) * (p.servingG || 100), m = grams / 100, v = p.per100;
-  const k = v.kcal * m;
-  return { kcal: k, protein: v.protein * m, carbs: v.carbs * m, fat: v.fat * m, fibre: (v.fibre || 0) * m, grams,
-    low: round10(k * 0.95), high: round10(k * 1.05), parts: { fat: v.fat * m * 9, meat: 0, rest: k - v.fat * m * 9 } };
+  const grams = opts.grams ?? (opts.servings ?? 1) * (p.servingG || 100), m = grams / 100, v = p.per100 || {};
+  const k = per100Of(v, 'kcal', m) ?? 0;
+  const [protein, carbs, fat, fibre] = PRODUCT_MACROS.map(key => per100Of(v, key, m));
+  const unknown = PRODUCT_MACROS.filter(key => per100Of(v, key, m) === null);
+  return { kcal: k, protein, carbs, fat, fibre, grams, ...(unknown.length ? { unknown } : {}),
+    low: round10(k * 0.95), high: round10(k * 1.05), parts: { fat: fat == null ? null : fat * 9, meat: 0, rest: fat == null ? null : k - fat * 9 } };
 }
 
 // ---------- Restaurant-chain items (js/food-chains.js, pk-foods CHAINS research 2026-12-10) ----------
@@ -1312,6 +1319,9 @@ export function deficitHeld(p = {}, now = Date.now()) {
   if (w && hM && w / (hM * hM) < 18.5) return 'underweight';
   // Breastfeeding shares the pregnancy reason and text: no cut (domaintrain, 10 Dec 2026; it was missed before).
   if ((p.healthFlags || []).some(f => f === 'pregnant' || f === 'breastfeeding') || p.pregnant === true || p.breastfeeding === true) return 'pregnant';
+  // The same answer from any screen holds the cut (13 Dec 2026 review, skin-genetics.md P0): pregnancy or breastfeeding
+  // said in the Skin routine or Cycle set-up (js/lifestage.js setLifeStage). Trying for a baby or a recent birth alone don't.
+  if (Object.values(p.lifeStageFrom || {}).some(v => v?.pregnant === true || v?.breastfeeding === true)) return 'pregnant';
   if (+p.dietBreak?.until > now) return 'break';
   return null;
 }

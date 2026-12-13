@@ -2,7 +2,7 @@
 // With no server configured (js/cloud-config.js) it shows sample clients so the coach can try it.
 import { CLOUD, cloudOn } from './cloud-config.js';
 import { Cloud } from './sync.js';
-import { clientCard, sortCards, overview, TEMPLATES, fill, demoData, localClient, LOCAL_ID, DEMO_INBOX, careChips, needsYou } from './dash.js';
+import { clientCard, sortCards, overview, TEMPLATES, fill, demoData, localClient, LOCAL_ID, DEMO_INBOX, careChips, needsYou, openSupport } from './dash.js';
 import { LIB } from './library.js';
 import { byId as programById } from './programs.js';
 import { EXERCISES, allRules } from './exercises.js';
@@ -78,10 +78,12 @@ function render() {
   const ov = overview(state.cards);
   // Needs you today: a short list, most urgent first; tap one to open that client.
   renderAlerts();
-  const ny = needsYou(state.cards);
-  $('#cdTodayCount').textContent = ny.length ? `${ny.length} to look at` : '';
-  $('#cdTodayList').innerHTML = ny.length ? ny.map(x => `<button type="button" class="cd-today" data-today="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="why">${esc(x.why)}</span></span><span class="cd-act">${esc(x.action)} ›</span></button>`).join('')
-    : '<p class="empty">Nobody needs you right now. Everyone is on track.</p>';
+  // Every open support request is listed, first, however many there are; "Nobody needs you" only when there is
+  // truly nothing, including no request (13 Dec 2026 review, coach.md C1).
+  const ny = needsYou(state.cards), asks = ny.filter(x => x.support).length;
+  $('#cdTodayCount').textContent = ny.length ? `${ny.length} to look at${asks ? ` · ${asks} asked for support` : ''}` : '';
+  $('#cdTodayList').innerHTML = ny.length ? ny.map(x => `<button type="button" class="cd-today${x.support ? ' ask' : ''}" data-today="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="why">${esc(x.why)}</span></span><span class="cd-act">${esc(x.action)} ›</span></button>`).join('')
+    : state.cards.some(c => openSupport(c.care)) ? '' : '<p class="empty">Nobody needs you right now. Everyone is on track.</p>';
   $('#cdStats').innerHTML = [
     ['', ov.total, 'clients'], ['good', ov.onTrack, 'on track'], ['warn', ov.slipping, 'slipping'], ['bad', ov.inactive, 'inactive (3+ days)'],
     ['', ov.openedToday, 'opened the app today'], ['good', ov.prs, 'personal bests this week'],

@@ -8,9 +8,12 @@
 //     true = the client tapped it; 'steps' / 'food' = ticked by the app (Apple Health steps, food-log protein)
 //   synced to the coach:          { list, log (last 14 days) }  (numbers and labels only)
 
-const D = 864e5;
+
 export const MAX_HABITS = 8;
 export const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+/** The local calendar day `n` days before `now` (calendar arithmetic, not 24-hour steps, so a 23-hour or 25-hour day
+ *  around a clock change never repeats or skips a date; 13 Dec 2026 review, mind.md M06). */
+export const daysBack = (now, n) => { const x = new Date(now); return dayKey(new Date(x.getFullYear(), x.getMonth(), x.getDate() - n, 12)); };
 
 export const KINDS = {
   steps: { name: 'Daily steps', unit: 'steps', def: 8000, min: 1000, max: 30000, auto: true },
@@ -88,6 +91,11 @@ export function autoHit(h, day, { steps = {}, protein = {}, proteinTarget = null
   return false;
 }
 
+/** The day's number from a feed, or null when there is none: no data, no permission or a feed that stopped is unknown,
+ *  never 0 (and never "missed"). A zero is read as "nothing recorded", since a phone that was not carried or a feed
+ *  without permission also reports nothing. */
+const reading = (map, day) => { const v = Number(map?.[day]); return Number.isFinite(v) && v > 0 ? v : null; };
+
 /** Is this habit done on this day? A tick in the log, or reached on its own (steps, protein; see autoHit). */
 export function isDone(h, day, log = {}, opts = {}) {
   if (log[day]?.[h.id]) return true;
@@ -117,26 +125,61 @@ export function autoTick(store, opts = {}, now = Date.now()) {
     const cur = log[day]?.[h.id], hit = autoHit(h, day, o);
     if (!cur && hit) { set(h.id, h.kind === 'protein' ? 'food' : 'steps'); ticked.push(h.id); }
     else if (cur === 'food' && !hit) { set(h.id, null); unticked.push(h.id); }
+    // A same-day correction to the step count (a duplicate import removed, a watch re-sync) takes the app's tick back
+    // too, like a deleted meal does for protein (13 Dec 2026 review, mind.md M06). Only on a real lower reading: a
+    // missing feed is unknown and leaves the tick alone. A tap (true) is never touched.
+    else if (cur === 'steps' && !hit && reading(o.steps, day) != null) { set(h.id, null); unticked.push(h.id); }
   }
   return { store: ticked.length || unticked.length ? { ...store, log } : store, ticked, unticked };
 }
 
 /**
+ * One habit on one day: 'complete' | 'missed' | 'partial' | 'unknown' | 'paused' | null (before it was assigned).
+ *   complete  ticked, or reached on its own (steps, protein)
+ *   missed    a measured habit (steps, protein) with a real reading under the target on a finished day, before the feed's
+ *             last import; or the person's own "not done" (log value false)
+ *   partial   a real reading under the target on a day that may not be fully counted yet: today, or the day of the last
+ *             import (opts.lastImport: { steps: ms, protein: ms }) when the feed stopped during it
+ *   unknown   no reading (no data, no permission, the feed stopped) or a manual habit with no tick: silence is never a miss
+ *   paused    a travel or illness pause
+ */
+export function dayState(h, day, log = {}, { steps = {}, protein = {}, proteinTarget = null, pauses = [], now = Date.now(), lastImport = {} } = {}) {
+  if (h.since && day < h.since) return null;
+  if (paused(pauses, day)) return 'paused';
+  const o = { steps, protein, proteinTarget };
+  if (isDone(h, day, log, o)) return 'complete';
+  if (log[day]?.[h.id] === false) return 'missed';
+  const measured = h.kind === 'steps' || h.kind === 'protein';
+  if (!measured) return 'unknown';
+  const v = reading(h.kind === 'steps' ? steps : protein, day);
+  if (v == null) return 'unknown';
+  const last = lastImport?.[h.kind], lastDay = Number.isFinite(last) ? dayKey(last) : null;
+  if (day >= dayKey(now) || (lastDay && day >= lastDay)) return 'partial';
+  return 'missed';
+}
+
+/**
  * The last `days` days (today included): for each habit, done / possible days (only days since it was assigned),
  * the overall rate, and the streak of days with every habit done (today counts once done; an unfinished today
- * doesn't break the streak).
+ * doesn't break the streak). Each habit also carries its day states (see dayState), how many days are actually known
+ * (observed) and the coverage, so a rate is never shown without how much of the week it rests on.
+ * opts.lastImport = { steps: ms, protein: ms }: when each feed last brought in valid data (optional).
  */
-export function habitStats(list = [], log = {}, { now = Date.now(), days = 7, steps = {}, protein = {}, proteinTarget = null, pauses = [] } = {}) {
+export function habitStats(list = [], log = {}, { now = Date.now(), days = 7, steps = {}, protein = {}, proteinTarget = null, pauses = [], lastImport = {} } = {}) {
   const o = { steps, protein, proteinTarget };
-  const keys = Array.from({ length: days }, (_, i) => dayKey(now - (days - 1 - i) * D));
+  // Local calendar days, oldest first: seven distinct dates whatever the clock does (DST, 23:10 schedules).
+  const keys = Array.from({ length: days }, (_, i) => daysBack(now, days - 1 - i));
   const off = k => paused(pauses, k);
   const per = list.map(h => {
     const ks = keys.filter(k => (!h.since || k >= h.since) && !off(k));
-    const doneDays = ks.filter(k => isDone(h, k, log, o)), rest = ks.filter(k => !doneDays.includes(k));
-    // Silence is not failure (review 12 Dec 2026): a manual habit with no tick is unknown; only a habit the app measures
-    // itself (steps, protein) can say the target was not reached.
-    const measured = !!KINDS[h.kind]?.auto || h.kind === 'protein';
-    return { id: h.id, kind: h.kind, label: habitLabel(h), done: doneDays.length, possible: ks.length, doneDays, missedDays: measured ? rest : [], unknownDays: measured ? [] : rest };
+    const states = Object.fromEntries(ks.map(k => [k, dayState(h, k, log, { ...o, pauses, now, lastImport })]));
+    const of = st => ks.filter(k => states[k] === st);
+    const doneDays = of('complete'), missedDays = of('missed'), partialDays = of('partial'), unknownDays = of('unknown');
+    // Silence is not failure (reviews 12 and 13 Dec 2026): no tick, no reading or a stopped feed is unknown; only a real
+    // reading under the target on a finished day (or the person's own "no") is a miss.
+    const observed = doneDays.length + missedDays.length + partialDays.length;
+    return { id: h.id, kind: h.kind, label: habitLabel(h), done: doneDays.length, possible: ks.length, doneDays, missedDays, partialDays, unknownDays,
+      pausedDays: keys.filter(k => (!h.since || k >= h.since) && off(k)), states, observed, coverage: ks.length ? Math.round(observed / ks.length * 100) / 100 : null };
   });
   const done = per.reduce((a, x) => a + x.done, 0), possible = per.reduce((a, x) => a + x.possible, 0);
   const byDay = keys.map(k => { const hs = off(k) ? [] : list.filter(h => !h.since || k >= h.since); return { day: k, of: hs.length, done: hs.filter(h => isDone(h, k, log, o)).length, ...(off(k) ? { paused: true } : {}) }; });
@@ -148,14 +191,15 @@ export function habitStats(list = [], log = {}, { now = Date.now(), days = 7, st
     else if (i === byDay.length - 1) continue; // today isn't over yet
     else break;
   }
-  return { per, done, possible, rate: possible ? Math.round(done / possible * 100) : null, streak, byDay };
+  const observed = per.reduce((a, x) => a + x.observed, 0);
+  return { per, done, possible, rate: possible ? Math.round(done / possible * 100) : null, observed, coverage: possible ? Math.round(observed / possible * 100) / 100 : null, streak, byDay };
 }
 
 /** Pauses (travel, illness): [{ from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }]. Earlier progress is kept; paused days are left
  *  out of done / possible and skipped by the streak. */
 export const paused = (pauses = [], day) => (pauses || []).some(p => p?.from && day >= p.from && (!p.to || day <= p.to));
 export function pause(store, from, to = null) { return { ...store, pauses: [...(store?.pauses || []).filter(p => p.from !== from), { from, ...(to ? { to } : {}) }] }; }
-export function resume(store, day) { return { ...store, pauses: (store?.pauses || []).map(p => (!p.to || p.to >= day) && p.from <= day ? { ...p, to: dayKey(Date.parse(day + 'T12:00:00') - D) } : p).filter(p => !p.to || p.to >= p.from) }; }
+export function resume(store, day) { return { ...store, pauses: (store?.pauses || []).map(p => (!p.to || p.to >= day) && p.from <= day ? { ...p, to: daysBack(Date.parse(day + 'T12:00:00'), 1) } : p).filter(p => !p.to || p.to >= p.from) }; }
 
 /** Today's list for Home: each habit with done / auto (reached without a tap), and today's steps or protein. */
 export function today(store, { now = Date.now(), steps = {}, protein = {}, proteinTarget = null } = {}) {
@@ -168,7 +212,7 @@ export function today(store, { now = Date.now(), steps = {}, protein = {}, prote
 /** What goes to the coach: the habits and the last 14 days of ticks (labels and yes/no only). */
 export function forSync(store, now = Date.now()) {
   if (!store?.list?.length) return null;
-  const from = dayKey(now - 13 * D), log = {};
+  const from = daysBack(now, 13), log = {};
   for (const [k, v] of Object.entries(store.log || {})) if (k >= from) log[k] = v;
   return { list: store.list, log, at: store.at || null, ...(store.pauses?.length ? { pauses: store.pauses.slice(-6) } : {}) };
 }

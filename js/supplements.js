@@ -1,3 +1,4 @@
+import { lifeStage as lifeStageOf } from './lifestage.js';
 // Supplement guide: a short, personal list built from the client's goal, training, food log and what they tell the app.
 // Food first: every item says what in THEIR data led to it. Doses are the ones used in the research cited.
 //   creatine      3–5 g a day of creatine monohydrate (ISSN position stand, Kreider 2017)
@@ -406,7 +407,7 @@ export function contextOf(S = {}, { cycleStatus = null } = {}) {
     // Explicit "none of these" for conditions and medicines; nothing ticked is NOT the same (13 Dec 2026 review).
     confirmedNone: S.food?.supp?.confirmedNone === true || p.healthConfirmedNone === true,
     // Pregnancy, breastfeeding or trying, from any screen that asked.
-    lifeStage: p.breastfeeding === true || p.pregnant === true || p.tryingToConceive === true || (preg && preg !== 'no') ? true : false,
+    lifeStage: p.breastfeeding === true || p.pregnant === true || p.tryingToConceive === true || (preg && preg !== 'no') || lifeStageOf(S, { cycleStatus }).restrictSupps ? true : false, // any screen (13 Dec 2026 review, R2)
     minor: p.ageBand === 'under18' };
 }
 /** Why this person gets food-only advice, as words for "You told the app about [X]…", or null. */

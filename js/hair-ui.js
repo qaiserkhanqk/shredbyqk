@@ -39,7 +39,9 @@ const region = () => H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.place?.
 const minor = () => isMinor(X.S);
 /** Last 7 days of food against targets (js/nutrition.js through X.N); false when there is no food log or no targets. */
 function foodLow(endAt = Date.now()) {
-  try { const t = X.N?.targets(X.S.profile); if (!t) return null; const days = [0, 1, 2, 3, 4, 5, 6].map(i => X.N.dayTotals(X.S.food?.log || [], endAt - i * DAY)); return days.filter(d => d.items.length).length >= 4 ? H.lowFood(days, t) : null; } catch { return null; }
+  // Only fully logged days count: a day marked "I didn't log everything" or with one snack is unknown (13 Dec 2026 review).
+  try { const t = X.N?.targets(X.S.profile); if (!t) return null; const inc = X.S.food?.incomplete || {}, key = at => { const x = new Date(at); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+    const days = [0, 1, 2, 3, 4, 5, 6].map(i => ({ ...X.N.dayTotals(X.S.food?.log || [], endAt - i * DAY), incomplete: !!inc[key(endAt - i * DAY)] })); return days.filter(H.coveredDay).length >= 4 ? H.lowFood(days, t) : null; } catch { return null; }
 }
 /** Weekly sources for the pattern engine, from the app's own logs. */
 function sources() {

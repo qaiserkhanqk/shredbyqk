@@ -94,7 +94,8 @@ export function buildRoutine(a = {}, ctx = {}) {
   else if (rx.length) notes.push('You use a prescription product: use it exactly as your prescriber told you. No other retinoids, acids or benzoyl peroxide are added here.');
   // [J] Domain training, 10 Dec 2026: a prescribed retinoid and pregnancy, trying or breastfeeding. NICE NG198 and AAD:
   // topical retinoids are not for use in pregnancy or when planning one; the prescriber decides what replaces it.
-  if (preg && rx.includes('retinoid')) notes.push('You said you are pregnant, trying to get pregnant or breastfeeding and you use a prescribed retinoid: stop it and ask your prescriber or pharmacist what to use instead.');
+  // 13 Dec 2026 review (skin-genetics.md P0): the app never tells anyone to stop a prescribed medicine; the prescriber decides.
+  if (preg && rx.includes('retinoid')) notes.push('You said you are pregnant, trying to get pregnant or breastfeeding and you use a prescribed retinoid. Please ask your prescriber or pharmacist about it soon: they will tell you what to do with it and what to use instead.');
 
   const am = [], pm = [];
   const G = id => GUIDE[id];

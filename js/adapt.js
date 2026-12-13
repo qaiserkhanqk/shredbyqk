@@ -63,6 +63,9 @@ export function stepGoal(adapt = {}, avgSteps = 0) {
  */
 export function evaluate(o) {
   const now = o.now ?? Date.now(), adapt = o.adapt || {}, goal = o.goal || 'maintain';
+  // Weigh-ins in date order whatever order they arrive in (late imports, a reversed list), with exact repeats dropped:
+  // the same weigh-ins must always give the same decision (13 Dec 2026 review, food.md F5).
+  o = { ...o, weights: sortWeights(o.weights) };
   // Weigh-ins on days the client marked before a period (w.cyc, js/signals.js cycleTag) can read high: the trend skips
   // them when the other weigh-ins still show two weeks or more, and they can never be the reason targets go down.
   const untagged = (o.weights || []).filter(w => !w.cyc), tagged7 = (o.weights || []).some(w => w.cyc && w.at > now - 7 * DAY && w.at <= now);
@@ -96,6 +99,9 @@ export function evaluate(o) {
   const said = kg <= -0.05 ? `You're down ${r1(-kg)} kg over the last two weeks` : kg >= 0.05 ? `You're up ${r1(kg)} kg over the last two weeks` : 'Your weight has held steady over the last two weeks';
   const lower = d => {
     if (o.rehab && d < 0) return null;
+    // Eating less is only offered when enough days are in the food log to tell a real stall from meals that never got
+    // logged. Silence is not poor adherence, and a quiet log is not a reason to cut (13 Dec 2026 review, food.md F5).
+    if (d < 0 && !enoughLogs) return null;
     // The check-in adjustment is capped at ±600 kcal (applyChoice): past the cap the button would do nothing.
     if (o.target && Math.abs((+o.target.adjust || 0) + d) > 600 && Math.sign(d) === Math.sign(+o.target.adjust || 0)) return null;
     return o.target && d < 0 && o.target.kcal + d < (o.target.floor || 1200) ? null : { id: 'kcal', label: `Eat ${Math.abs(d)} kcal ${d < 0 ? 'less' : 'more'} a day`, delta: d };
@@ -105,6 +111,8 @@ export function evaluate(o) {
   const pick = (...xs) => xs.filter(Boolean);
   // The small signals (js/signals.js) come first: they explain a fortnight better than the scale alone.
   const sig = o.signals || {}, cyc = sig.cycle, well = sig.wellbeing, str = sig.strength, eng = sig.engagement;
+  const loggedDays = eng && eng.foodDays14 != null && Number.isFinite(+eng.foodDays14) ? +eng.foodDays14 : null;
+  const enoughLogs = loggedDays == null || loggedDays >= MIN_LOG_DAYS_FOR_CUT;
   const flat = pct > -0.15;
   if ((cyc?.inWindow || tagged7) && (goal === 'lose' ? flat : pct > 0)) return { kind: 'cycle', change, title: 'Days before your period',
     message: `${said}. ${tagged7 ? 'Some of this week\'s weigh-ins fall on the days before your period, and the' : 'The'} scale can read higher on these days. The app keeps your targets as they are; weigh in again next week.`,
@@ -121,7 +129,8 @@ export function evaluate(o) {
   if (goal === 'lose' && !flat && str?.change != null && str.change <= -5) return { kind: 'strength-drop', change, title: 'Your lifts are dipping',
     message: `${said}, but your strength is down about ${Math.abs(str.change)}% over the same weeks. That's a sign the cut is a bit steep. A little more food keeps the muscle you're working for.`,
     choices: pick(lower(100), { id: 'keep', label: 'Keep everything as it is' }) };
-  const fewLogs = eng && eng.foodDays14 < 4 ? ` (You logged food on ${eng.foodDays14} of the last 14 days, so the app is reading the scale more than your meals. A photo a day makes this sharper.)` : '';
+  const fewLogs = loggedDays != null && loggedDays < 4 ? ` (You logged food on ${loggedDays} of the last 14 days, so the app is reading the scale more than your meals. A photo a day makes this sharper.)`
+    : !enoughLogs ? ` (You logged food on ${loggedDays} of the last 14 days. The app suggests eating less only once about half the days are in the log, so it can tell a real pause from meals that weren't logged.)` : '';
 
   if (goal === 'lose') {
     if (pct > 0.25) return { kind: 'gaining', change, title: 'The scale went up',
@@ -156,6 +165,17 @@ export function evaluate(o) {
   return { kind: pct > 0 ? 'drift-up' : 'drift-down', change, title: pct > 0 ? 'Drifting up a little' : 'Drifting down a little',
     message: `${said}. A small change brings it back to steady.`,
     choices: pick(lower(pct > 0 ? -100 : 100), pct > 0 ? moreSteps(1500) : null, keep) };
+}
+
+/** Days with food logged (of the last 14) before the app will offer eating less. */
+export const MIN_LOG_DAYS_FOR_CUT = 7;
+/** Weigh-ins oldest first; exact repeats (same time and weight, e.g. a re-imported entry) kept once. */
+export function sortWeights(ws = []) {
+  const seen = new Set(), out = [];
+  for (const w of [...(ws || [])].filter(w => w && Number.isFinite(+w.at)).sort((a, b) => a.at - b.at || (a.kg - b.kg))) {
+    const k = `${w.at}|${w.kg}|${w.cyc ? 1 : 0}`; if (seen.has(k)) continue; seen.add(k); out.push(w);
+  }
+  return out;
 }
 
 export const STEP_UP_KCAL = 150;
