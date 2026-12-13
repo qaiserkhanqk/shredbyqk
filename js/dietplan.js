@@ -311,7 +311,7 @@ function fill(tpl, kind, a, turn, usedToday = null) {
     else if (!s.key) { const lp = pool.filter(id => liked.has(id)); if (lp.length) pool = lp; }
     if (!pool.length) { if (s.opt) continue; return null; }
     // Not the same extra in every meal (QK, 13 Dec 2026: boiled eggs in both snacks): unused ones go first.
-    if (usedToday && !s.key && !s.carb && !s.fixed) pool = [...pool.filter(id => !usedToday.has(famOf(id))), ...pool.filter(id => usedToday.has(famOf(id)))];
+    if (usedToday && s.boost) pool = [...pool.filter(id => !usedToday.has(famOf(id))), ...pool.filter(id => usedToday.has(famOf(id)))];
     const id = pool[(s.key || s.carb || s.rot ? turn : 0) % pool.length];
     if (items.some(it => it.id === id)) continue;
     items.push({ id, amount: s.fixed ? 1 : FOODS[id].min, boost: !!s.boost, fixed: !!s.fixed });
@@ -385,7 +385,7 @@ export function vary(plan) {
   if (!plan) return plan;
   const used = new Set(), titles = new Set();
   const ids = o => o.items.filter(i => !SIDES.includes(i.id) && !/^Extra: /.test(i.name)).map(i => familyOf({ items: [i] }));
-  const extras = o => o.items.filter(i => /^Extra: /.test(i.name) || i.id === 'boiledEgg').map(i => famOf(i.id));
+  const extras = o => o.items.filter(i => ['andaFry', 'eggs', 'boiledEgg'].includes(i.id)).map(i => famOf(i.id));
   const rep = o => (used.has(ids(o)[0]) ? 3 : 0) + (titles.has(o.title) ? 2 : 0) + (extras(o).some(f => used.has(f)) ? 1 : 0); // the leading food, the meal, then a repeated extra; a shared banana doesn't count
   for (const m of plan.meals) {
     const os = m.options; if (!os?.length) continue;
@@ -405,8 +405,10 @@ function byProtein(plan) {
   // Vegetarians: options within 3 g of the meal's protein count as level, and the one with fewer calories leads, so a
   // bigger bowl of daal doesn't beat paneer or tofu at the same protein (domaintrain, 10 Dec 2026).
   const veg = VEG_DIETS.includes(plan.answers?.diet);
+  // Level on protein: the more concentrated source (soya, tofu, paneer) leads over daal.
+  const strong = o => { const i = VEG_PROTEIN.main.indexOf(o.items[0]?.id); return i < 0 ? 99 : i; };
   const gap = (o, m) => { const d = Math.abs(o.total.protein - m.target.protein); return veg ? Math.floor(d / 3) : d; };
-  for (const m of plan.meals) { const own = o => veg || (fits(o, m) && !(plan.answers?.boosted || []).includes(familyOf(o))); m.options = m.options.map((o, i) => ({ o, i })).sort((x, y) => (own(y.o) - own(x.o)) || (gap(x.o, m) - gap(y.o, m)) || (veg ? x.o.total.kcal - y.o.total.kcal : 0) || (x.i - y.i)).map(x => x.o); }
+  for (const m of plan.meals) { const own = o => veg || (fits(o, m) && !(plan.answers?.boosted || []).includes(familyOf(o))); m.options = m.options.map((o, i) => ({ o, i })).sort((x, y) => (own(y.o) - own(x.o)) || (gap(x.o, m) - gap(y.o, m)) || (veg ? strong(x.o) - strong(y.o) : 0) || (veg ? x.o.total.kcal - y.o.total.kcal : 0) || (x.i - y.i)).map(x => x.o); }
   return plan;
 }
 function buildPlan(a, T, seed = 0) {
@@ -479,7 +481,7 @@ function buildPlan(a, T, seed = 0) {
     // Lunch and dinner lead with different dishes (QK ticked keema and chane and got chane twice).
     if (kind === 'main' && lastMain && familyOf(options[0]) === lastMain) { const i = options.findIndex(o => familyOf(o) !== lastMain); if (i > 0) options.unshift(...options.splice(i, 1)); }
     if (kind === 'main') { mainTurn += 2; lastMain = familyOf(options[0]); }
-    for (const it of options[0]?.items || []) if (/^Extra: /.test(it.name) || ['andaFry', 'eggs', 'boiledEgg'].includes(it.id)) usedToday.add(famOf(it.id));
+    for (const it of options[0]?.items || []) if (['andaFry', 'eggs', 'boiledEgg'].includes(it.id)) usedToday.add(famOf(it.id)); // eggs only: other extras may repeat so protein is not lost
     return { name, share, target, options };
   });
   const day = meals.reduce((s, m) => { const o = m.options[0]; if (o) for (const k of KEYS) s[k] += o.total[k]; else if (m.out) for (const k of KEYS) s[k] += m.target[k]; return s; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });

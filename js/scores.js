@@ -25,13 +25,17 @@ export function band(score) {
 }
 const out = (score, why, fix, extra = {}) => ({ score: score == null ? null : r0(clamp(score)), band: band(score == null ? null : clamp(score)), why, fix, ...extra });
 
-/** Nutrition: calories near target, protein, veg and fruit, and logging. Needs 3 logged days in 7. */
+/** Nutrition: calories near target, protein, veg and fruit, and logging, over the last 7 days.
+ *  From the first logged meal there is an early score (QK asked twice, 2026-12-13: "I added my calories and there's
+ *  still no score"); it is labelled early until 3 days are logged. A diet plan is a target, not food eaten. */
 export function nutritionScore(S, now = Date.now()) {
   const p = S.profile || {}, t = N.targets(p), log = S.food?.log || [];
   // Days marked "I didn't log everything" never count (same rule as the weekly report): a half-logged day is not a low day.
   const inc = S.food?.incomplete || {}, dk = dayKey;
-  const days = Array.from({ length: 7 }, (_, i) => now - i * DAY).filter(t => !inc[dk(t)]).map(t => N.dayTotals(log, t)).filter(d => d.items.length >= 2);
-  if (!t || days.length < 3) return out(null, `Log your meals on 3 days this week to see this${t && days.length ? ` (${days.length} of 3 so far)` : ''}.`, 'Snap or say each meal for a few days.');
+  const days = Array.from({ length: 7 }, (_, i) => now - i * DAY).filter(t => !inc[dk(t)]).map(t => N.dayTotals(log, t)).filter(d => d.items.length >= 1);
+  if (!t) return out(null, 'Add your weight, height and age to see this.', 'Finish your profile first.');
+  if (!days.length) return out(null, 'Log your first meal today to see this. Your diet plan sets the target; the score comes from what you log as eaten.', 'Snap, say or search a meal on Nutrition.');
+  const early = days.length < 3;
   const cal = mean(days.map(d => clamp(100 - Math.abs(d.kcal - t.kcal) / t.kcal * 200)));
   const pro = clamp(mean(days.map(d => d.protein)) / t.protein * 100);
   const rep = weekReport({ log, profile: p, now, weights: [], sessions: S.sessions || [], incomplete: inc });
@@ -45,7 +49,7 @@ export function nutritionScore(S, now = Date.now()) {
     logging: 'Log every day this week: one photo per meal is enough.',
   };
   const low = Object.entries(parts).sort((a, b) => a[1] - b[1])[0][0];
-  return out(score, `Calories ${r0(cal)}, protein ${r0(pro)}, veg and fruit ${r0(veg)}, logging ${r0(logged)} (of 100).`, FIX[low], { parts });
+  return out(score, `${early ? `Early score from ${days.length} day${days.length === 1 ? '' : 's'}; it settles after 3 logged days and updates as you log the rest of today. ` : ''}Each part is out of 100: calories ${r0(cal)}, protein ${r0(pro)}, veg and fruit ${r0(veg)}, logging ${r0(logged)}.`, FIX[low], { parts, early });
 }
 
 /** Recovery: the one-tap morning card (sleep, tiredness, stress, soreness), last 7 days. Needs 3 mornings. */

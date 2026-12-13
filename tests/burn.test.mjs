@@ -21,9 +21,11 @@ check('heart rate: Keytel 2005 for a 30-year-old 80 kg man at 130 bpm, 60 min', 
 check('…a woman of the same age and weight comes out lower', B.fromHeartRate(hrRows(20, 130), from, to, { ...man, sex: 'female' }).kcal < r.kcal);
 check('heart rate: too few readings, or no age/sex → not used', B.fromHeartRate(hrRows(5, 130), from, to, man) === null && B.fromHeartRate(hrRows(20, 130), from, to, { kg: 80 }) === null);
 
-const sets = [{ kg: 60, reps: 8, rir: 2 }, { kg: 60, reps: 8, rir: 1 }];
+const sets = Array.from({ length: 20 }, (_, i) => ({ kg: 60, reps: 8, rir: i % 2 ? 1 : 2 })); // 20 sets fill the hour
 r = B.estimate({ minutes: 60, kg: 80, sets });
 check('estimate: 60 min moderate lifting, 80 kg = 5.0 × 80 × 1 h = 400', r?.kcal === 400, JSON.stringify(r));
+r = B.estimate({ minutes: 11, kg: 80, sets: [{ reps: 7 }] });
+check('estimate: one set with the screen open 11 minutes counts about 3 minutes, not 11 (QK, 13 Dec 2026)', r?.kcal === 20, JSON.stringify(r));
 check('estimate: easy sets use 3.5, hard sets 6.0', B.liftMet([{ rir: 4 }]) === 3.5 && B.liftMet([{ rir: 0 }]) === 6.0 && B.liftMet([]) === 5.0);
 r = B.estimate({ minutes: 60, kg: 80, sets, cardio: [{ machine: 'bike', mins: 20 }] });
 check('estimate: 20 of the 60 min on the bike use the bike (40 × 5.0 + 20 × 6.8)', r?.kcal === Math.round((5 * 80 * 40 / 60 + 6.8 * 80 * 20 / 60) / 5) * 5, JSON.stringify(r));
