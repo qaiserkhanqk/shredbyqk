@@ -41,7 +41,11 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       const s = await S(p);
       check('finishing without a name lands on Home', (await screenOn(p)) === 'today' && !(await p.isVisible('#welcome')));
       check('…and is saved as signed up with safe defaults', s.profile.signedUp === true && !s.profile.name && s.profile.stepsBand === 'light' && s.profile.dietStyle === 'balanced', JSON.stringify([s.profile.signedUp, s.profile.stepsBand, s.profile.dietStyle]));
-      check('Home shows one quick question', await p.isVisible('#laterQ') && /How active is a normal day/.test(await p.textContent('#laterQ')));
+      // Master brief (13 Dec 2026): no optional question on the day they start; from the next day, one at most.
+      check('day one: Home shows no optional question', !(await p.isVisible('#laterQ')));
+      await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (s.profile[k]) s.profile[k] -= 864e5; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
+      await p.reload(); await p.waitForTimeout(600);
+      check('next day: Home shows one quick question', await p.isVisible('#laterQ') && /How active is a normal day/.test(await p.textContent('#laterQ')));
       await p.click('#laterQ [data-lq=active]').catch(() => p.click('#laterQ .ob-pick [data-lq]'));
       await p.waitForTimeout(300);
       check('answering it closes the card for today', !(await p.isVisible('#laterQ')));

@@ -187,6 +187,7 @@ const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCy
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
+import * as ASK from './askbudget.js';
 import { daysFrom as QS_days } from './quickstart.js';
 import * as WX from './weather.js';
 import * as QSUI from './quickstart-ui.js';
@@ -500,9 +501,11 @@ $('#faithCard')?.addEventListener('change', async e => {
   toast(F.notify ? 'Done. When you open the app in the morning, today\'s name will pop up.' : 'Notifications are off on this phone.');
   checkFaithNotify();
 });
-function syncFaithSetting() { const c = $('#faithShow'); if (c) c.checked = S.faith?.hide !== true; }
+function syncFaithSetting() { const c = $('#faithShow'); if (c) c.checked = S.faith?.hide !== true; const a = $('#askNone'); if (a) a.checked = !!S.prefs?.askNone; }
 wireDeepKeySetting();
 $('#faithShow')?.addEventListener('change', e => { (S.faith ||= {}).hide = !e.target.checked; persist(); renderFaithCard(); });
+// The zero option for optional questions (js/askbudget.js): Home questions and "Did you train?" stop until turned back on.
+$('#askNone')?.addEventListener('change', e => { (S.prefs ||= {}).askNone = e.target.checked; persist(); renderLaterQ(); askUI.render(); toast(e.target.checked ? 'Optional questions are off.' : 'Optional questions are back on, one a day at most.'); });
 syncFaithSetting();
 
 // Ramadan worship (js/ramadanworship.js). It lives in Mind, not on Home: the app is for everyone, so faith is opt-in.
@@ -877,7 +880,11 @@ function renderBloodDue() {
 function laterCtx() { return { profile: S.profile, area: S.profile.area, hybrid: S.profile.goal === 'hybrid', athlete: S.athlete, postureDone: !!S.posture?.at, bloodsDone: !!(S.bloods?.results?.length || S.bloods?.panels?.length || S.labs?.length) }; }
 function renderLaterQ() {
   const box = $('#laterQ'); if (!box) return;
-  const q = laterq.next(laterCtx(), S.profile.laterQ); box.hidden = !q; if (!q) { box.innerHTML = ''; return; }
+  // One optional question a day across Home and "Did you train?", none on day one (js/askbudget.js). "Did you train?"
+  // goes first when it is due, because its day passes; the Home question can wait.
+  const q0 = laterq.next(laterCtx(), S.profile.laterQ), q = q0 && !PMA.trainAsk(S) && ASK.allowed(S, 'later:' + q0.id).ok ? q0 : null;
+  box.hidden = !q; if (!q) { box.innerHTML = ''; return; }
+  ASK.shown(S, 'later:' + q.id);
   const chip = (v, label, sub) => `<button type="button" data-lq="${esc(String(v))}"${sub ? ` aria-label="${esc(label)}: ${esc(sub)}"` : ''}><b>${esc(label)}</b></button>`;
   const scale = () => `<div class="ob-scale" role="group" aria-label="${esc(q.title)}">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-lq="${i + 1}">${i + 1}</button>`).join('')}</div>`;
   const picks = {

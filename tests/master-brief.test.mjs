@@ -7,6 +7,9 @@ import * as BS from '../js/brain-signals.js';
 import * as T from '../js/brain-today.js';
 import * as H from '../js/family.js';
 import * as Q from '../js/quickstart.js';
+import * as L from '../js/laterq.js';
+import * as A from '../js/personal-model-app.js';
+import * as K from '../js/askbudget.js';
 
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
@@ -87,6 +90,31 @@ const set = (st, t, ex = 'squat') => ({ ...st, at: t, ex, reps: 8, kg: 40 });
   ok('"walk to the gym and lift" is still strength', p('walk to the gym and lift for 30 minutes').intent === 'strength');
   ok('Remember off keeps nothing; Remember on keeps one stated example, never the words', Q.observation({ intent: 'move', mins: 10 }, false) === null && !('text' in (Q.observation({ intent: 'move', mins: 10, scope: 'today' }, true) || {})));
   ok('a one-off walk card shows a walk and nothing about attendance', (c => c.start === 'walk' && !/every|streak|missed/i.test(c.line + c.why))(Q.card({ intent: 'move', mins: 10 })));
+}
+
+// --- Optional questions: one shared allowance across Home and "Did you train?" -----------------------------------
+{
+  const N = at('20:00');
+  const ctx = { profile: { signedUp: true, age: 30, quickStart: N }, area: 'physical' };
+  const S0 = { ...ctx, plan: { days: [0, 1, 2, 3, 4, 5, 6], time: '08:00' }, sessions: [], prefs: {} };
+  let st = {}, shownDays = 0, both = 0, dayOne = 0;
+  for (let i = 0; i < 14; i++) {
+    const t = N + i * D, d = L.dayKey(new Date(t));
+    const tr = A.trainAsk(S0, t), trOk = tr && K.allowed(S0, 'trainAsk', t).ok; if (trOk) K.shown(S0, 'trainAsk', t);
+    const q = L.next(ctx, st, d), qOk = q && !tr && K.allowed(S0, 'later:' + q.id, t).ok; if (qOk) { K.shown(S0, 'later:' + q.id, t); st = L.answered(st, q.id, { skip: true, today: d, now: t }); }
+    if (tr && !trOk) A.askLater(S0, tr.day, t); else if (tr) A.askLater(S0, tr.day, t); // declines everything
+    if (trOk || qOk) shownDays++; if (trOk && qOk) both++; if (i === 0 && (trOk || qOk)) dayOne++;
+  }
+  ok('14 evenings, declining everything: nothing on day one', dayOne === 0);
+  ok('…never two optional questions on the same day', both === 0);
+  ok('…and at most one a day in all', shownDays <= 13, shownDays);
+  const S1 = { profile: { quickStart: N - 5 * D }, prefs: { askNone: true } };
+  ok('the zero option stops every optional question', !K.allowed(S1, 'trainAsk', N).ok && !K.allowed(S1, 'later:sleep', N).ok);
+  const S2 = { profile: { quickStart: N - 5 * D }, prefs: {} }; K.mute(S2, 'later:diet');
+  ok('a muted topic is never asked; others still can be', !K.allowed(S2, 'later:diet', N).ok && K.allowed(S2, 'later:sleep', N).ok);
+  const S3 = { profile: { quickStart: N - 5 * D }, prefs: {} }; K.shown(S3, 'later:sleep', N - 3 * D);
+  ok('weekly experiment (off by default): when on, one in any 7 days', K.allowed(S3, 'trainAsk', N).ok && !K.allowed(S3, 'trainAsk', N, { flags: { weekly: true } }).ok);
+  ok('the ledger keeps topic and time only, never the question or the answer', Object.keys(S3.askLog[0]).sort().join() === 'at,day,topic');
 }
 
 console.log(fail ? `master-brief: ${fail} of ${pass + fail} FAILED` : `master-brief: all ${pass} pass`);
