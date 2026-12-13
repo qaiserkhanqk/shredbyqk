@@ -21,7 +21,9 @@ check('no heavy legs the day before the long run', !w.days[long - 1].items.some(
 check('rest day after the long run, with its reason', w.days[6].items.length === 0 && /Rest after the long run/.test(w.days[6].why[0]));
 const pair = w.days.find(d => d.items.some(s => s.kind === 'run' && s.hard) && d.items.some(s => s.kind === 'gym' && s.legs === 'heavy'));
 check('hard run and heavy legs share a day, run in the morning, legs in the evening (running first)', pair && pair.items[0].kind === 'run' && pair.items[0].slot === 'am' && pair.items[1].slot === 'pm' && /6 hours/.test(pair.why.join()));
-const ws = H.hybridWeek({ run: { goal: 'k5', days: 3 }, side: { kind: 'gym', goal: 'muscle', days: 3 }, priority: 'strength', week: 2 });
+// Section 4 of QK's complete brief (13 Dec 2026): no doubles until deliberately enabled on named dates. Six sessions
+// on six free dates now stay apart; the morning/evening pairing is checked with a double allowed on Tuesday and five days.
+const ws = H.hybridWeek({ run: { goal: 'k5', days: 3 }, side: { kind: 'gym', goal: 'muscle', days: 3 }, priority: 'strength', week: 2, prefs: { activeDays: 5, doubles: [1] } });
 const ps = ws.days.find(d => d.items.some(s => s.kind === 'gym' && s.legs === 'heavy') && d.items.some(s => s.kind === 'run' && s.hard));
 check('strength first: the lift is in the morning and the run later', ps && ps.items[0].kind === 'gym' && ps.items[0].slot === 'am' && /strength is your priority/.test(ps.why.join()));
 check('running first allows only 1 heavy-leg gym day', H.gymSessions('strength', 3, { priority: 'run' }).filter(s => s.legs === 'heavy').length <= 1);

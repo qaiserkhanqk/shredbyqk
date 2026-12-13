@@ -385,8 +385,9 @@ export const CAMERA_CLAIMS = Object.freeze({
 
 /* ---------- The running week, for the schedule and other screens ---------- */
 const dkey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-/** Default run weekdays (0 = Sunday) by number of sessions: hard days apart, the long run at the weekend [J]. */
-export const RUN_DAYS = Object.freeze({ 2: [2, 5], 3: [2, 4, 6], 4: [2, 3, 4, 6], 5: [1, 2, 3, 4, 6], 6: [1, 2, 3, 4, 5, 6] });
+/** Default run weekdays (0 = Sunday, as Date.getDay(); the hybrid week is Monday-zero and converts only through
+ *  toMon0/toSun0 in js/hybrid.js) by number of sessions: hard days apart, the long run at the weekend [J]. */
+export const RUN_DAYS = Object.freeze({ 1: [6], 2: [2, 5], 3: [2, 4, 6], 4: [2, 3, 4, 6], 5: [1, 2, 3, 4, 6], 6: [1, 2, 3, 4, 5, 6] });
 const age = S => +S?.profile?.age || null;
 /** The plan for this person, from what is saved in S.run (template, days, test, gait add-ons). */
 export function planFor(S) {
