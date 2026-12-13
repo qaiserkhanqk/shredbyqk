@@ -130,10 +130,10 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   ok('coach: remove a change (out of the plan, not re-added)', !BP.active(S.bloodPlan).some(c => c.key === 'hba1c:lessSugar') && got.includes('hba1c:lessSugar'));
   ok('coach: the same edit version is applied once', BP.applyCoachEdits(S, { at: new Date(NOW + DAY).toISOString(), edits: { 'hba1c:easyCardio': { perWeek: 1 } } }).length === 0);
   ok('coach: a card tells the client', BP.openCard(S.bloodPlan).coach?.length === 2);
-  // 13 Dec 2026 review (clinical.md disclosure): nothing reaches the coach unless the person said yes (shareBloods).
-  ok('sync: private by default (no results, changes or hold)', JSON.stringify(BP.forSync(S)) === JSON.stringify({ status: 'private', results: [], changes: [], hold: null }));
-  const sync = BP.forSync({ ...S, profile: { ...S.profile, shareBloods: true } });
-  ok('sync with consent: results with band and changes with removed flag', sync.results[0].band === 'out' && sync.changes.find(c => c.key === 'hba1c:lessSugar').removed);
+  // QK 13 Dec 2026: a linked coach sees blood results; the client can switch it off (shareBloods: false).
+  ok('sync switched off: private (no results, changes or hold)', JSON.stringify(BP.forSync({ ...S, profile: { ...S.profile, shareBloods: false } })) === JSON.stringify({ status: 'private', results: [], changes: [], hold: null }));
+  const sync = BP.forSync(S);
+  ok('sync by default: results with band and changes with removed flag', sync.results[0].band === 'out' && sync.changes.find(c => c.key === 'hba1c:lessSugar').removed);
 }
 
 /* ---------- Weekly reminders (blood tests are part of coaching) ---------- */
@@ -191,7 +191,7 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   ok('what to test: everyone gets the core panel', ['full blood count (CBC)', 'ferritin', 'vitamin D', 'vitamin B12', 'HbA1c', 'lipid profile', 'liver and kidney tests', 'TSH'].every(t => wm.core.includes(t) && ww.core.includes(t)));
   ok('…men add total testosterone and SHBG; women add prolactin, with mid-luteal progesterone optional and timed', wm.add.join() === 'total testosterone,SHBG' && ww.add.join() === 'prolactin' && /about 7 days before your expected period/.test(ww.optional[0].note));
   // Coach status
-  ok('coach status: private by default; never uploaded / retest due / up to date', BP.forSync(fresh()).status === 'private' && BP.forSync({ ...fresh(), profile: { sex: 'female', shareBloods: true } }).status === 'never' && BP.bloodsStatus(R, due + W) === 'current' && statusAtDue === 'retest');
+  ok('coach status: private when switched off; never uploaded / retest due / up to date', BP.forSync({ ...fresh(), profile: { sex: 'female', shareBloods: false } }).status === 'private' && BP.forSync(fresh()).status === 'never' && BP.bloodsStatus(R, due + W) === 'current' && statusAtDue === 'retest');
 }
 
 /* ---------- Read-only signals for other modules ---------- */

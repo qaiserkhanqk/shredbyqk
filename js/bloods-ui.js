@@ -89,6 +89,8 @@ export function initBloods(x) {
   const root = $('#bloods'); if (!root) return;
   root.addEventListener('click', onClick);
   root.addEventListener('change', e => {
+    // Blood results go to a linked coach unless switched off here (QK, 13 Dec 2026).
+    if (e.target.id === 'bdShareCoach') { (X.S.profile ||= {}).shareBloods = e.target.checked; X.persist(); X.toast(e.target.checked ? 'Your coach can see your blood results.' : 'Your coach no longer sees your blood results.'); return; }
     if (e.target.id === 'lgbRDate' && reading) { reading.day = e.target.value; renderBloods(); }
     if (e.target.id === 'bdPdf' && e.target.files?.[0]) readPdf(e.target.files[0]);
     if (e.target.id === 'lgbDate' && !$('#lgbPhaseRow')?.hidden) { $('#lgbCday').value = ''; fillCycleDay(); }
@@ -144,6 +146,7 @@ export function renderBloods() {
     </div>
     <div class="stack bd-groups" id="bdGroups">${groups.map(groupHTML).join('')}<p class="muted small" id="bdNoMatch" style="margin:0" hidden>No test with that name.</p></div>
     </div></details>
+    <label class="check small" id="bdShareWrap"><input type="checkbox" id="bdShareCoach" ${S.profile?.shareBloods === false ? '' : 'checked'}> Share my blood results with my coach</label>
     <p class="muted small bd-foot" style="margin:0">General guidance, not a diagnosis.</p>`;
   const sel = $('#lgbId'), units = () => { $('#lgbUnit').innerHTML = B.marker(sel.value).units.map(u => `<option>${esc(u)}</option>`).join(''); extras(); };
   sel.onchange = units; units();

@@ -289,10 +289,10 @@ export function adjust(r, state, now = Date.now()) {
 /** For the coach: 'never' (no results uploaded), 'retest' (a retest date reached) or 'current'. */
 export const bloodsStatus = (S, now = Date.now()) => (!logOf(S).length ? 'never' : retestsDue(S, now).length ? 'retest' : 'current');
 export function forSync(S) {
-  // Blood results are private: the coach copy carries no marker names, values, ranges, reasons or dates unless the person
-  // has said yes to sharing them (S.profile.shareBloods === true; no screen asks yet, so it is off). Linking a coach is not
-  // consent (13 Dec 2026 review, clinical.md disclosure; privacy.html: a coach never sees bloods).
-  if (S?.profile?.shareBloods !== true) return { status: 'private', results: [], changes: [], hold: null };
+  // QK, 13 Dec 2026: "the blood test should be visible" to the coach. A linked coach sees blood results; the client is
+  // told when connecting (index.html #clStep3, privacy.html) and can switch it off on the Bloods screen
+  // (S.profile.shareBloods === false). Off → no marker names, values, ranges, reasons or dates (review, clinical.md).
+  if (S?.profile?.shareBloods === false) return { status: 'private', results: [], changes: [], hold: null };
   // Coach linking alone does not authorise disclosing a private marker.
   const publicLog=logOf(S).filter(e=>e.id!=='ferritin');
   if(!publicLog.length && !holdActive(S?.bloodPlan))return {status:'never',results:[],changes:[],hold:null};

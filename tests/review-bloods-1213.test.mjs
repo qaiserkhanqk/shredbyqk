@@ -128,13 +128,13 @@ const state = (S, now = T) => { P.update(S, now); return { actions: P.active(S.b
   const e2 = read('e2', 300).entry, S = { profile: { sex: 'female' }, longevity: { bloods: [e2] } };
   ok('oestradiol in a woman, no range: not "All within range"', !/All within/.test(tiles(S).find(t => t.id === 'bloods').sub), tiles(S).find(t => t.id === 'bloods').sub);
 }
-/* 9. Coach copy: private by default */
+/* 9. Coach copy: shared by default (QK, 13 Dec 2026), nothing when the client switches it off */
 {
   const S = person([read('vitd', 100, 50, 250).entry, read('glucose', 15, 3.9, 6.9).entry, read('ferritin', 10, 30, 400).entry]); P.update(S, T);
-  const out = JSON.stringify(P.forSync(S));
-  ok('coach copy without consent: no marker names, values, ranges or hold', out === JSON.stringify({ status: 'private', results: [], changes: [], hold: null }) && !/vitd|Vitamin|glucose|100|250|ferritin/i.test(out), out);
-  const shared = P.forSync({ ...S, profile: { ...S.profile, shareBloods: true } });
-  ok('with consent: results go, never ferritin', shared.results.length > 0 && !JSON.stringify(shared).includes('erritin'), shared.results.map(r => r.rule));
+  const out = JSON.stringify(P.forSync({ ...S, profile: { ...S.profile, shareBloods: false } }));
+  ok('coach copy switched off: no marker names, values, ranges or hold', out === JSON.stringify({ status: 'private', results: [], changes: [], hold: null }) && !/vitd|Vitamin|glucose|100|250|ferritin/i.test(out), out);
+  const shared = P.forSync(S);
+  ok('by default: results go, never ferritin', shared.results.length > 0 && !JSON.stringify(shared).includes('erritin'), shared.results.map(r => r.rule));
 }
 console.log(fails ? `review-bloods-1213: ${fails} of ${n} FAILED` : `review-bloods-1213: all ${n} pass`);
 process.exit(fails ? 1 : 0);
