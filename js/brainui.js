@@ -132,7 +132,7 @@ export async function renderBrain() {
     </div>
     <div class="card brain-score ${bd.id}">
       <div class="bs-top">${ring(sc.score, bd.id)}<div><span class="eyebrow">Brain score · last 7 days</span><b class="bs-band">${esc(sc.score == null ? 'Not started' : bd.label)}</b><p class="small muted" style="margin:4px 0 0">${esc(sc.fix)}</p></div></div>
-      <div class="bs-pills">${['move', 'sleep', 'calm', 'drill', 'learn'].map(pill).join('')}</div>
+      ${sc.score == null && Object.values(sc.pillars || {}).every(v => v == null || v === 0) ? '' : `<div class="bs-pills">${['move', 'sleep', 'calm', 'drill', 'learn'].map(pill).join('')}</div>`}
       <p class="muted small" style="margin:0">Scores habits, not game points. Exercise counts most.</p>
     </div>
     <!-- UX sweep #20: "Read the Quran" and "Calm: Sukoon" tiles were the same places as the Quran and Peace buttons at the top.

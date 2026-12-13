@@ -2485,3 +2485,8 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .hy-ex { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .86rem; }
 .hy-ex li { display: flex; justify-content: space-between; gap: 10px; }
 @media (prefers-reduced-motion: reduce) { details.hy-hero-day > summary .chev { transition: none; } }
+/* Help Now: the self-help tools sit two to a row; "I need help now" and "Reach someone I trust" stay full width
+   (master brief, 13 Dec 2026: Mind under 2.5 screens without hiding any option). */
+.mh-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mh-list > button { margin: 0; min-height: 48px; white-space: normal; line-height: 1.25; font-size: .9rem; padding: 10px 8px; }
+.mh-list > .mh-wide { grid-column: 1 / -1; }

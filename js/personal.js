@@ -92,6 +92,14 @@ export function hurts(lib, id, areas = []) {
  * skipping are swapped for the closest alternative; pain areas get two rehab moves first.
  * @returns { items, swaps: [{ from, to, why }] }
  */
+/** Exercises that are running (said once in chat: "I hate running", js/hear.js). Used to swap them for other cardio. */
+export const runIds = lib => Object.keys(lib || {}).filter(id => lib[id]?.kind === 'run' || /^run[A-Z]|^run_|Jogging|Running|hyroxRun/.test(id));
+/** The avoid list with "running" expanded to its exercises, unless the person chose a running or sport plan. */
+export function expandAvoid(avoid = [], lib, { runningPlan = false } = {}) {
+  const out = avoid.filter(x => x !== 'running');
+  if (avoid.includes('running') && !runningPlan) out.push(...runIds(lib));
+  return [...new Set(out)];
+}
 export function personalDay(items, lib, { have, pain = [], avoid = [], impact = [] } = {}) {
   const swaps = [], used = new Set(items.map(it => it[0]));
   // impact: high-impact moves to swap out for clients carrying a lot of extra weight (js/heavier.js); treated like a sore area.
