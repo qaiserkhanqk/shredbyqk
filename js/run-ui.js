@@ -63,6 +63,8 @@ function paceCardHTML() {
   return '';
 }
 /** One line on the week: planned runs longer than the runs logged lately allow (js/running.js logCheck). */
+/** Gym + running load this week (js/trainload.js): a suggestion to hold back, with its caveat. Never changes the plan. */
+function loadOfferHTML(wk) { return wk?.load?.note ? `<p class="small" id="runLoadNote" style="margin:0">${esc(wk.load.note)} <span class="muted">${esc(wk.load.caveat)}</span></p>` : ''; }
 function logCheckHTML(wk) { return wk?.check?.note ? `<p class="small" id="runLogCheck" style="margin:0"><b>${esc(wk.check.note)}</b></p>` : ''; }
 
 function pickerHTML(f, slow) {
@@ -105,6 +107,7 @@ function planHTML() {
       <p class="muted small" style="margin:0">Week ${wk.week} of ${wk.of}${wk.week === cur ? ' (this week)' : ''}${wk.kind !== 'build' ? ` · ${wk.kind}` : ''}${wk.km ? ` · about ${wk.km} km` : ''}</p>
       <button type="button" class="linkbtn" data-runweek="${wk.week + 1}" ${wk.week >= wk.of ? 'disabled' : ''} aria-label="Next week">›</button></div>
     ${logCheckHTML(wk)}
+    ${loadOfferHTML(wk)}
     <div class="stack" style="gap:8px">${wk.days.map(day).join('')}</div>
     ${add.length ? `<div class="stack" id="runAddons"><b class="small">Added from your checks</b>${add.map(a => `<div class="run-sess"><span class="small">${esc(a.because)}</span><span class="muted small">${esc(addonText(a))}</span><button type="button" class="linkbtn" data-runremove="${esc(a.id)}">Remove</button></div>`).join('')}</div>` : ''}
     <ul class="small lf-todo">${notes.slice(0, 5).map(n => `<li>${esc(n)}</li>`).join('')}</ul><button type="button" class="linkbtn" id="runPlanStop">Stop this plan</button></div>`;

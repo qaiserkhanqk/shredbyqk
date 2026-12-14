@@ -38,6 +38,7 @@ export const MIC_LANGS = [['ur-PK', 'Urdu · اردو'], ['en-IN', 'English'], [
 let X, rows = [], open = false, pollT = null, waitUntil = 0, rec = null, spoken = new Set();
 /** x: { cloud (or null), S, persist, toast } */
 export function initChat(x) {
+  setTimeout(() => { try { syncAiChatSwitch(); } catch {} }, 0);
   X = x;
   $('#chatCard').onclick = openChat;
   // The Muhammad button above the tabs: tap to chat, hold to talk (it opens the chat and starts listening).
@@ -311,7 +312,27 @@ async function send() {
   // Under 18 or age unknown: the message still goes to QK, but the app never asks the AI (Gemini terms); the server's
   // safety-net job hands it to QK without the AI too (tools/chat-assistant.mjs).
   const url = base(), token = X.cloud.session?.access_token;
-  if (url && token && aiAllowed()) fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' }).then(() => load()).then(render).catch(() => {});
+  if (url && token && aiAllowed() && aiChatOk()) fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' }).then(() => load()).then(render).catch(() => {});
+}
+
+/* ---------- AI replies: ask once (Apple 5.1.2(i), 14 Dec 2026) ---------- */
+// Wording from docs/research/mind-support-audit-2026-12-14.md section 4. Asked once, before the first message the AI would
+// answer. "No" is a full answer: every message still reaches QK, who replies himself. Changeable under Profile → Privacy.
+// The yes/no is also saved to profiles.ai_chat_ok so the server can refuse the AI without it (CHAT_AI_CONSENT=required).
+export const AI_CHAT_TEXT = "Muhammad's replies are written by an AI service run by another company (Google, OpenAI or Anthropic). Your message, first name, goal and food and training summary are sent to it to write the reply. Your mood, cycle and journal are never sent.\n\nOK: allow AI replies.\nCancel: no, QK only (he replies himself).";
+export function aiChatOk({ ask = globalThis.confirm } = {}) {
+  const S = X.S, c = S.aiChat;
+  if (c && typeof c.ok === 'boolean') return c.ok;
+  if (typeof ask !== 'function') return false; // nothing can be asked: no AI until they say yes
+  setAiChat(!!ask(AI_CHAT_TEXT));
+  return S.aiChat.ok;
+}
+// Profile → Privacy switch: shows the saved answer (unchecked until they say yes).
+export function syncAiChatSwitch() { const el = document.getElementById('aiChatOn'); if (el && X?.S) el.checked = X.S.aiChat?.ok === true; }
+if (typeof document !== 'undefined') document.addEventListener('change', e => { if (e.target?.id === 'aiChatOn' && X?.S) setAiChat(e.target.checked); });
+export function setAiChat(ok) {
+  X.S.aiChat = { ok: !!ok, at: Date.now() }; X.persist(); syncAiChatSwitch();
+  try { X.cloud?.updateMe?.({ ai_chat_ok: !!ok })?.catch?.(() => {}); } catch {}
 }
 
 /* ---------- Voice ---------- */

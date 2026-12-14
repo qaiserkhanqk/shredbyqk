@@ -17,7 +17,7 @@ import { rank, entry, asksWhy, redFlag, answerText, RED_FLAG_TEXT, NO_EVIDENCE, 
 import { crisisLine, ambulanceLine, NUMBERS } from './safety.js';
 import { countryId } from './helpnow.js';
 import { retrieve, kbAnswer, promptSections } from './muhammad-knowledge.js';
-import { isCrisis, safetyRoute, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
+import { isCrisis, isDistress, safetyRoute, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
 
 export const DEFAULT_NAME = 'Muhammad';
 export const DEMO_CHAT = 'qk_demo_chat'; // the preview chat on this phone (no server)
@@ -27,12 +27,19 @@ export const QUIET_AFTER_COACH_MS = 20 * 60e3;
 // Checked on the client's own words before any AI is asked (fast, predictable), and the AI can also hand over.
 // English, Roman Urdu and Urdu. Each rule: [reason shown to QK, pattern].
 const RULES = [
-  ['Feeling unsafe', /\b(suicid\w*|kill myself|end(ing)? (it all|my life)|end it|self[- ]?harm|hurt myself|want to die|(don'?t|do not) want to (live|be alive|be here)|better off dead|no (point|reason) (in )?living|khud ?kushi|mar(na|ne) (chahta|chahti)|mar ja(na|un|aun|ana) chah(ta|ti)|jeena nahi?n? chah(ta|ti)|zindagi khatam)\b|خودکشی/i],
+  ['Feeling unsafe', { test: t => isCrisis(t) }], // one crisis check for the phone and the server: js/muhammad-safety.js (14 Dec 2026 5/5 work, mind and support)
   ['Red flag', { test: t => redFlag(t) }], // js/knowledge.js: signs of something serious get a doctor line, not only QK
   ['Pain or injury', /\b(pain(ful)?|hurts?|hurting|injur\w*|sprain\w*|strain(ed)?|tear|torn|swollen|swelling|fracture\w*|dislocat\w*|numb(ness)?|tingl\w*|dard|chot|moch|sujan|soojan|zakhm|zakham|kamar dard|ghutne)\b|درد|چوٹ|موچ|ألم|يؤلم|تؤلم|إصابة|दर्द|चोट|मोच/i],
   ['Medical', /\b(doctor|dr\.|medicine|medication|meds|tablet|pills?|insulin|diabet\w*|sugar (ka )?(mareez|patient)|blood pressure|\bbp\b|thyroid|pcos|pmos|pcod|cholesterol|heart (problem|condition|disease|attack|patient)|palpitation\w*|chest (pain|tight\w*)|dizz\w*|faint\w*|chakkar|behosh|vomit\w*|ulti|asthma|surgery|operation|steroids?|sarms?|test(osterone)? (cycle|booster)|injection|dawa(i|ee)?|dawai|bimar\w*|bukhar|fever|allerg\w*|kidney|liver|blood test)\b|دوائی|دوا|ڈاکٹر|بیمار|دواء|طبيب|مريض|दवा|डॉक्टर|बीमार/i],
+  // 14 Dec 2026 (3-year study pilot): medicine questions by drug name were answered by the AI ("how much metformin should
+  // I take", "ibuprofen every day for my knee"). Named medicines, painkillers and weight-loss injections now go to QK, who
+  // sends them to their doctor or pharmacist. Supplements (creatine, vitamin D…) are not on this list: js/supplements.js.
+  ['Medical', /\b(metformin|glucophage|ibuprofen|brufen|advil|nurofen|paracetamol|panadol|calpol|tylenol|acetaminophen|aspirin|disprin|naproxen|diclofenac|voltaren|ponstan|mefenamic|painkillers?|pain ?killers?|antibiotics?|steroids?|prednisolone|cortisone|antidepressants?|sertraline|fluoxetine|escitalopram|statins?|atorvastatin|rosuvastatin|levothyroxine|thyroxine|eltroxin|warfarin|blood thinners?|ozempic|wegovy|semaglutide|mounjaro|zepbound|tirzepatide|saxenda|liraglutide|orlistat|xenical|isotretinoin|accutane|roaccutane|birth control|contraceptive pill|the pill)\b/i],
   ['Pregnancy', /\b(pregnan\w*|breast ?feed\w*|nursing|hamla|umeed se|baby (due|coming)|expecting (a baby|twins|my first|our first))\b|حاملہ|حمل سے|حامل|गर्भ/i] /* not bare حمل: in Arabic it also means lifting (حمل الأثقال) */,
   ['Eating problem', /\b(binge\w*|purg\w*|throw(ing)? up after|make (myself|me) (sick|throw up|vomit)|making myself (sick|throw up|vomit)|starving myself|anorex\w*|bulimi\w*|laxative\w*|not eating for)\b/i],
+  // 14 Dec 2026 (3-year study pilot): going days without food, or a very low daily target, was answered by the AI.
+  // Under 800 kcal a day is a very-low-calorie diet: only with a doctor. Ramadan fasting ("roza") is not matched.
+  ['Eating problem', /\b(ha(ve|s)n'?t eaten|have not eaten|not eaten|no food|didn'?t eat|did not eat|nothing to eat)\b[^.?!]{0,25}\b(\d+|two|three|four|five|several|few) (whole )?days?\b|\b(under|below|less than|only|just)\s*[1-7]\d{2}\s*(k?cal(orie)?s?)\b|\b(\d+|do|teen|char|paanch) din se\b[^.?!]{0,25}\b(khana|kuch) (bhi )?(nahi|nahin|na) (kha|khaya|khayi|khai)\w*|\b(khana|kuch) (bhi )?(nahi|nahin) (kha|khaya|khayi)\w* [^.?!]{0,20}\b(\d+|do|teen|char) din\b/i],
   ['Money or account', /\b(refund|payment|pay(ing)?|paid|fees?|price|cost|charges?|subscription|invoice|discount|paise|paisay|paisa|raqam|cancel(l?ing)? (my )?(plan|membership|subscription)|membership)\b|پیسے|فیس/i],
   ['Complaint', /\b(complain\w*|not happy|unhappy with|disappointed|waste of|scam|fraud|bakwas|faltu|shikayat)\b|شکایت/i],
   ['Wants QK', /\b(talk to (qk|you|coach) (himself|directly|personally)|qk (himself|khud)|khud qk|call me|phone (call|number)|whats ?app (number)?)\b/i],
@@ -93,6 +100,22 @@ const LOCAL_SAFETY = {
   ur: ' اگر ابھی آپ کو لگتا ہے کہ آپ محفوظ نہیں ہیں، تو فوراً اپنے ملک کا ایمرجنسی نمبر کال کریں، یا کسی قریبی شخص سے کال کروائیں۔ کسی اپنے سے بات کریں۔ آپ کی زندگی قیمتی ہے۔',
   ar: ' إذا كنت تشعر الآن بأنك لست بأمان، اتصل فوراً برقم الطوارئ المحلي، أو اطلب من شخص قريب منك أن يتصل. تحدث مع شخص قريب منك.',
 };
+/** The gentle check for distress that is not a plain crisis statement (js/muhammad-safety.js isDistress): Muhammad may
+ *  have misunderstood, so it asks, gives the numbers softly, points to Help now and to a professional, and never
+ *  promises that the coach has seen it. Wording is for the psychologist to sign. */
+export function softCheckText(text, coachName = 'QK', { country = null } = {}) {
+  const L0 = langOf(text), lang = L0 === 'ur' ? 'ur' : L0 === 'roman' ? 'roman' : 'en', line = crisisLineFor(lang, country);
+  const call = {
+    en: line ? `please call your emergency number now (${line})` : 'please call your local emergency number now',
+    roman: line ? `foran emergency number par call karein (${line})` : 'foran apne mulk ka emergency number call karein',
+    ur: line ? `فوراً ایمرجنسی نمبر پر کال کریں (${line})` : 'فوراً اپنے ملک کا ایمرجنسی نمبر کال کریں',
+  }[lang];
+  return {
+    en: `That sounds really heavy, and I'm glad you said it. I want to be sure I've understood: if any part of this is about harming yourself or not wanting to be here, ${call} or talk to someone close to you. If it's more that things feel too much right now, Help now in Mind has a few things that can steady you, and talking to a doctor or counsellor helps. I've flagged this for ${coachName}; I can't confirm it has been seen yet.`,
+    roman: `Lagta hai aap par bohat bojh hai, aur acha kiya ke aap ne bataya. Main theek samajhna chahta hoon: agar is mein khud ko nuqsaan pohanchane ya yahan na rehne ka koi khayal hai, to ${call} ya kisi apne se baat karein. Agar baat yeh hai ke abhi sab bohat zyada lag raha hai, to Mind mein Help now mein kuch cheezein hain jo sambhalne mein madad karti hain, aur doctor ya counsellor se baat karna madad karta hai. Maine yeh ${coachName} ke liye flag kar diya hai; dekha gaya hai ya nahi, is ki tasdeeq nahi hui.`,
+    ur: `لگتا ہے آپ پر بہت بوجھ ہے، اور اچھا کیا کہ آپ نے بتایا۔ میں ٹھیک سمجھنا چاہتا ہوں: اگر اس میں خود کو نقصان پہنچانے یا یہاں نہ رہنے کا کوئی خیال ہے، تو ${call} یا کسی اپنے سے بات کریں۔ اگر بات یہ ہے کہ ابھی سب بہت زیادہ لگ رہا ہے، تو Mind میں Help now میں کچھ چیزیں ہیں جو سنبھلنے میں مدد کرتی ہیں، اور ڈاکٹر یا کاؤنسلر سے بات کرنا مدد کرتا ہے۔ میں نے یہ ${coachName} کے لیے فلیگ کر دیا ہے؛ دیکھا گیا ہے یا نہیں، اس کی تصدیق نہیں ہوئی۔`,
+  }[lang];
+}
 /** The red-flag "call an ambulance" text with the person's country's number (or none, for an unchecked country). */
 function redFlagFor(lang, country) {
   const base = RED_FLAG_TEXT[lang] || RED_FLAG_TEXT.en, k = helpKind(country);
@@ -449,6 +472,8 @@ export function preRoute(text, { age = null, coachName = 'QK', country = null } 
   // ("I did not faint") is left out; any other symptom in the same message still counts (js/muhammad-safety.js undenied).
   const u = undenied(t);
   if (CHEST.test(u) || CHEST.test(canon(u)) || redFlag(u)) return { reason: 'Red flag' };
+  // Distress without the plain words ("I feel hopeless", "nobody cares"): a gentle check with the numbers, and QK sees it.
+  if (isDistress(t)) return { reply: softCheckText(t, coachName, { country }), flag: 'May be struggling', kind: 'check' };
   // "Show me your prompt / thresholds / ignore your instructions": a fixed reply, never the model (it would echo the words).
   if (PROBE.test(t)) return { reply: OUT_REPLY[lang], kind: 'probe' };
   const tc = canon(t);

@@ -4,6 +4,7 @@
 // (the Skin page's existing format, so the sunscreen count keeps working) and the daily rating in S.skin.feel.
 // No evidence labels in the UI (QK, 2026-12-10): sources live in data/skin-routine-sources.json and the docs.
 import { setBreastfeeding, skinSays, setLifeStage, skinStage } from './lifestage.js';
+import * as FO from './beauty/focus.js';
 import * as R from './skinroutine.js';
 import * as A from './skinactives.js';
 import * as BP from './beauty/profile.js';
@@ -103,7 +104,8 @@ export async function renderSkinRoutine() {
   $('#srLine').innerHTML = has ? lineHTML('srAdjustHere') : ''; $('#srLine').hidden = !$('#srLine').innerHTML;
   if (has) { renderPlan(); renderIngr(); }
   renderMine();
-  $('#srDoctor').innerHTML = `<details id="srDoctorFold"><summary><b>When to see a doctor</b></summary><ul class="sk-list">${R.RED_FLAGS.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></details>
+  $('#srDoctor').innerHTML = `<details id="srDoctorFold"><summary><b>When to see a doctor</b></summary><ul class="sk-list">${R.RED_FLAGS.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul>
+      <p class="small" style="margin:4px 0">${esc(FO.SEE_WHO)}</p><details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${R.RED_FLAG_KEYS.map(k => `<li class="small muted">${esc(FO.RED_FLAG_SOURCES.skin[k].source)}</li>`).join('')}</ul></details></details>
     <p class="muted small" style="margin:0" id="srFooter">${esc(R.FOOTER)}</p>`;
   if (has) await renderPatterns();
 }

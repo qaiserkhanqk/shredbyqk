@@ -142,7 +142,10 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('Training tools: map my body, test how you move, check how you stand', await vis('#bodyMapTile') && await vis('#train [data-go=gait]') && await vis('#postureTile'));
 
   // Next day, set 1 far heavier than planned (QK, 2026-12-04): no typo question; "How did it feel?" re-plans the rest.
-  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.sessions.forEach(x => { x.at -= 864e5; }); delete S.wl; delete S.checkin; S.prog = { ...(S.prog || {}), override: {} }; S.program.log = []; delete S.program.pick; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  // 14 Dec 2026 5/5 work (training): a known lift now starts with an automatic lighter warm-up row (QK's rule), which
+  // would become row 1. The checks below are about working sets, so "Warm-up set first" is switched off here; the
+  // default itself is tested in tests/qk-1214-sets.cjs.
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.sessions.forEach(x => { x.at -= 864e5; }); delete S.wl; delete S.checkin; S.prog = { ...(S.prog || {}), override: {} }; S.program.log = []; delete S.program.pick; S.prefs = { ...(S.prefs || {}), warmFirst: false }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
   await tap('#nextBtn'); await tap('#planStart'); await p.waitForTimeout(400);
   const r1 = `[data-wlex="${ex}"] .wl-row[data-wln="1"]`, r2 = `[data-wlex="${ex}"] .wl-row[data-wln="2"]`;

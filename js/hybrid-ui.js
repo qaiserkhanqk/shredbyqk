@@ -10,7 +10,7 @@ import * as G from './segments.js';
 import * as SO from './runsocial.js';
 import { SPORTS } from './athletes.js';
 import { recommendToday, dayKey, sessionLoad } from './load.js';
-import { paces, maxHr, paceOffer, acceptPaceOffer, declinePaceOffer, logCheck } from './running.js';
+import { paces, maxHr, paceOffer, acceptPaceOffer, declinePaceOffer, logCheck, loadOffer } from './running.js';
 import { bestsFor, e1rm } from './bests.js';
 import { allWeights } from './adapt.js';
 import { readOutsideWorkouts, canReadHealth } from './health.js';
@@ -58,6 +58,11 @@ function weekFor(h) {
 function hyLogCheck(w) {
   const mon = H.mondayOf(Date.now()), at = dow => { const [y, m, d] = H.addDaysIso(mon, dow).split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
   return logCheck(S(), { days: w.days.map(d => ({ at: at(d.dow), items: d.items.filter(x => x.kind === 'run').map(x => ({ kind: 'run', title: x.title, km: +x.km || 0 })) })) });
+}
+/* Gym + running load together (js/trainload.js, 14 Dec 2026 5/5 work (training)): a suggestion only, with its caveat. */
+function hyLoadOffer(w) {
+  const mon = H.mondayOf(Date.now()), at = dow => { const [y, m, d] = H.addDaysIso(mon, dow).split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+  return loadOffer(S(), { days: w.days.map(d => ({ at: at(d.dow), items: d.items.filter(x => x.kind === 'run').map(x => ({ kind: 'run', title: x.title, km: +x.km || 0, band: x.band, key: x.key })) })) });
 }
 function hyPaceCard() {
   const o = paceOffer(S()); if (!o) return '';
@@ -145,6 +150,7 @@ function weekHtml() {
   return `<div class="card stack" id="hyWeekCard"><div class="row" style="justify-content:space-between"><span class="eyebrow">Week ${w.week}${w.deload ? ' · lighter week' : w.taper ? ' · taper' : ''} · ${esc(w.runGoal)}</span><button type="button" class="linkbtn" id="hyEdit">Change</button></div>
     ${note ? `<p class="small" id="hyReadyNote" style="margin:0"><b>${esc(note)}</b></p>` : ''}
     ${(c => (c?.note ? `<p class="small" id="hyLogCheck" style="margin:0"><b>${esc(c.note)}</b></p>` : ''))(hyLogCheck(w))}
+    ${(o => (o?.note ? `<p class="small" id="hyLoadNote" style="margin:0">${esc(o.note)} <span class="muted">${esc(o.caveat)}</span></p>` : ''))(hyLoadOffer(w))}
     ${hyPaceCard()}
     ${w.warnings.map(x => `<p class="small" style="margin:0">${esc(x)}</p>`).join('')}
     ${w.conflict ? `<p class="small" id="hyConflict" style="margin:0"><b>${esc(w.conflict.message)}</b></p>` : w.migration?.pending ? `<p class="small" id="hyMigrate" style="margin:0">${esc(w.migration.message)}</p>` : ''}

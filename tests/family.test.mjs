@@ -24,7 +24,8 @@ check('an unknown status is refused', F.save(adult(), 'maybe') === null);
   const h = F.history(S);
   check('two relatives with the same condition stay two rows', h.rows.filter(r => r.k === 'diabetes').length === 2);
   check('grandparent keeps the side; heart keeps the age', h.rows[2].side === 'maternal' && h.rows[2].ageAt === 'before50');
-  check('plain line: "Grandparent, mother\'s side: Heart attack… before 50"', F.describe(h.rows[2]) === "Grandparent, mother's side: Heart attack, stroke or heart disease, before 50", F.describe(h.rows[2]));
+  // 14 Dec 2026 5/5 work (family): stroke became its own entry, so the heart label no longer includes it.
+  check('plain line: "Grandparent, mother\'s side: Heart attack… before 50"', F.describe(h.rows[2]) === "Grandparent, mother's side: Heart attack or heart disease, before 50", F.describe(h.rows[2]));
   check('plain line with a type: "Father: Diabetes (Type 2)"', F.describe(h.rows[0]) === 'Father: Diabetes (Type 2)');
   check('forget deletes it all', F.forget(S) && !S.family && F.history(S).status === 'unanswered'); }
 
@@ -37,10 +38,10 @@ check('an unknown status is refused', F.save(adult(), 'maybe') === null);
 // The doctor list: topics to raise, never a diagnosis, risk figure or test the app orders.
 { const S = adult(); F.save(S, 'reported', F.CONDITIONS.map(c => ({ k: c.k, who: 'mother' })), { kept: true });
   const plain = F.doctorList(S), withBloods = F.doctorList(S, { bloods: ['hba1c', 'ldl'] });
-  check('one item per condition', plain.length === F.CONDITIONS.length, plain.map(x => x.id));
+  check('one item per condition', plain.length === F.CONDITIONS.length, plain.map(x => x.id)); // cancer with no kind given is one line
   check('existing results are mentioned: bring your HbA1c / cholesterol', /take your latest HbA1c/.test(withBloods.find(x => x.id === 'diabetes').text) && /cholesterol result/.test(withBloods.find(x => x.id === 'heart').text));
   check('thalassaemia + HbA1c on file: notes it can affect how HbA1c is read', /HbA1c result is read/.test(withBloods.find(x => x.id === 'thal').text));
-  const words = JSON.stringify([plain, withBloods, F.STATUS, F.CONDITIONS]);
+  const words = JSON.stringify([plain, withBloods, F.STATUS, F.CONDITIONS]); // 14 Dec 2026: now also covers each line's check, age and source
   check('no "you have / you will / risk of / likely to / diagnos / cure / prevent / genes" wording', !/you have|you will|risk of|likely to|chance of|diagnos|cure|prevent|\bgene|\bDNA|carrier of/i.test(words), words.match(/you have|you will|risk of|likely to|chance of|diagnos|cure|prevent|\bgene|\bDNA|carrier of/i));
   check('no banned words', !/unlock|elevate|revolution|game-changer|holistic/i.test(words));
   check('nothing for "none", "don\'t know" or "prefer not to say"', ['none', 'unknown', 'private'].every(s => { const T = adult(); F.save(T, s); return F.doctorList(T).length === 0; })); }
@@ -52,7 +53,9 @@ check('tile is there before any answer, with no value', (t => t && t.go === 'fam
 
 // Privacy: family history never leaves the phone and never changes the plan.
 const readers = readdirSync('js').filter(f => f.endsWith('.js')).filter(f => /S\.family|\bfamily\.js|from '\.\/family/.test(readFileSync(`js/${f}`, 'utf8')));
-check('only the family files, the Longevity tile and screen read it', readers.sort().join() === 'biology.js,family-ui.js,family.js,longevity-ui.js', readers);
+// 14 Dec 2026 5/5 work (family): the Bloods screen (this phone only) now shows which saved results are worth taking to
+// the doctor because of the family note, so bloods-ui.js reads it too. Still no sync, coach, cloud, AI or plan file.
+check('only the family files, the Longevity tile and screen, and the Bloods screen read it', readers.sort().join() === 'biology.js,bloods-ui.js,family-ui.js,family.js,longevity-ui.js', readers);
 const syncish = readdirSync('js').filter(f => /sync|cloud|coach|brain|ai|chat|muhammad|signals|adapt/i.test(f));
 check(`no sync, coach, cloud, AI or plan file touches it (${syncish.length} files checked)`, syncish.every(f => !/family/i.test(readFileSync(`js/${f}`, 'utf8').replace(/\/\/.*$/gm, '')) || !/S\.family|family\.js/.test(readFileSync(`js/${f}`, 'utf8'))), syncish.filter(f => /S\.family|family\.js/.test(readFileSync(`js/${f}`, 'utf8'))));
 

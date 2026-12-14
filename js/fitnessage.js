@@ -7,7 +7,9 @@
 //      women =  78.00 − 0.297·age − 0.270·waist − 0.110·restingHR + 2.674·PA
 //    PA = 1 when you meet the activity guideline (150 min moderate or 75 min vigorous a week), else 0.
 // 2. Fitness Age: the age at which healthy Norwegians of your sex average that VO2max
-//    (HUNT 3 fitness study, 4,631 healthy adults, Aspenes et al. 2011, doi:10.1371/journal.pone.0064319, Table 2).
+//    (HUNT 3 fitness study. 14 Dec 2026 citation check: the DOI below is Loe H et al. 2013, PLoS One 8(5):e64319, PMID 23691196,
+//    3,816 adults, not Aspenes 2011. The coefficients are not in the abstract: a full-text check is still owed.
+//    doi:10.1371/journal.pone.0064319, Table 2).
 // Estimated fitness predicts mortality: each 1 MET (3.5 mL/kg/min) higher ≈ 15% lower all-cause death risk in men
 // (Nes et al. 2014, doi:10.1249/MSS.0000000000000219).
 
@@ -16,7 +18,7 @@ export const EQ = {
   female: { c: 78.0, age: 0.297, waist: 0.27, rhr: 0.11, pa: 2.674 },
 };
 
-// Mean VO2max (mL/kg/min) by age group, healthy HUNT 3 participants (Aspenes 2011, Table 2). Plotted at group mid-age.
+// Mean VO2max (mL/kg/min) by age group, healthy HUNT 3 participants (Loe 2013, PMID 23691196, Table 2; see the note above). Plotted at group mid-age.
 export const REF = {
   male: [[25, 54.4], [35, 49.1], [45, 47.2], [55, 42.6], [65, 39.2], [75, 35.3]],
   female: [[25, 43.0], [35, 40.0], [45, 38.4], [55, 34.4], [65, 31.1], [75, 28.3]],

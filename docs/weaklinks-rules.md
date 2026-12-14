@@ -13,6 +13,7 @@ Lab programme covers the same fault, the weak link here stands down until that p
 | Step | Rule | [J] |
 |---|---|---|
 | A set "shows" a pattern | the camera cue fired on **≥ 2 reps and ≥ 30 %** of the set (one noisy rep never counts) | [J] needs QK sign-off |
+| Faults that last through a rep (hips sagging, hips high) | counted **once per rep** they are seen in, so they can reach the 2 reps / 30 % line (before 14 Dec 2026 they counted once per unbroken spell, so a push-up set with sagging hips never "showed" it) | [J] needs QK sign-off |
 | Confirmed from training | **≥ 2 such sets** (any sessions) within **28 days** | [J] needs QK sign-off |
 | Confirmed from an assessment | **once** from a deliberate test (knee check, single-leg jump, ankle/shoulder range, body map, or `recordFinding`) | [J] needs QK sign-off |
 | Added when | from the **next** session (sets found during today's workout don't change today's plan) | [J] needs QK sign-off |
@@ -29,6 +30,7 @@ Lab programme covers the same fault, the weak link here stands down until that p
 |---|---|---|---|---|---|---|---|
 | Knees moving inwards | 1 | squat cue `sq_valgus`; knee check > 10° | Banded Lateral Walk 2×12/side warm-up; Side-lying Hip Abduction 2×12/side warm-up; Step-down 2×8/side end; Single-leg Glute Bridge 2×10/side end | 3 | 3 wk | knee, hip | [J] needs QK sign-off |
 | Lower back arching or trunk tipping forward (QK's split-squat case) | 2 | split-squat/lunge `lu_torso`; hip thrust `ht_arch`; press `pr_lean`; plank `pl_sag`; push-up `pu_sag` | Dead Bug 2×8/side warm-up; Bird Dog 2×8/side warm-up; Kneeling Hip Flexor 2×30s/side warm-up; Plank 2×30s end | 3 | 3 wk | back | [J] needs QK sign-off |
+| Hips lifting high instead of one straight line (push-up, plank). Added 14 Dec 2026 after QK's phone session. The notice adds: "Hips lifting high often goes with the trunk (core) or shoulders tiring" (never a diagnosis) | 3 | push-up `pu_pike`; plank `pl_pike` | Dead Bug 2×8/side warm-up; Bird Dog 2×8/side warm-up; Plank 2×20-30s end; Incline Push-up 2×8 end | 3 | 3 wk | back | [J] needs QK sign-off |
 | Lower back rounding at the bottom of a squat or in a hinge (butt wink) | 2 | squat `sq_round`; Romanian deadlift `rdl_round` (iPhone 3D tracking only) | Hip Hinge with Dowel 2×8 warm-up; Knee-to-Wall Ankle Mobility 2×10/side warm-up; Dead Bug 2×8/side warm-up; Goblet Squat 2×8 end, only as deep as the back stays still | 3 | 3 wk | back | [J] needs QK sign-off |
 | One side doing more of the work | 2 | `sq_shift`, `pr_even`, `vp_even`; knee check L/R gap > 5° | Dumbbell Split Squat 2×8/side end; Single-leg RDL 2×8/side end; Step-down 2×8/side end ("weaker side first") | 2 | 4 wk | – | [J] needs QK sign-off |
 | Gap between left and right single-leg jump | 2 | Combine single-leg hop gap > 15 % | Single-leg Balance 2×30s/side warm-up; Step-down 2×8/side end; Single-leg Glute Bridge 2×10/side end | 2 | 4 wk | knee | [J] needs QK sign-off |

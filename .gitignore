@@ -10,3 +10,4 @@ tests/load/tokens.json
 
 # Every case from the scenario matrix (regenerate with: node tools/matrix.mjs)
 docs/scenarios/matrix/*.csv
+tools/study3y/out/

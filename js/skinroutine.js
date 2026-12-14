@@ -7,6 +7,7 @@
 // data/skin-routine-sources.json). Cosmetic guidance only: nothing here diagnoses, treats or promises a result.
 import * as Z from './skinzones.js';
 import { GUIDE } from './skinactives.js';
+import { fisherP, fdr } from './beauty/patterns.js';
 
 const DAY = 864e5;
 export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -290,17 +291,23 @@ export function feelPatterns(feel = {}, life = {}, tags = null) {
     const hi = f === 'sleep' ? xs.filter(o => o.x < m) : xs.filter(o => o.x > m), lo = f === 'sleep' ? xs.filter(o => o.x >= m) : xs.filter(o => o.x <= m);
     if (hi.length < PATTERN_MIN.side || lo.length < PATTERN_MIN.side) continue;
     const a = hi.filter(o => bad(o.k)).length, b = lo.filter(o => bad(o.k)).length;
-    lines.push({ factor: f, text: `Skin "not great" on ${a} of ${hi.length} days after ${PFACT[f].more}, and ${b} of ${lo.length} after ${f === 'glycaemic' ? 'less' : PFACT[f].less}.` });
+    lines.push({ factor: f, p: fisherP(a, hi.length, b, lo.length), text: `Skin "not great" on ${a} of ${hi.length} days after ${PFACT[f].more}, and ${b} of ${lo.length} after ${f === 'glycaemic' ? 'less' : PFACT[f].less}.` });
   }
   if (tags) {
     const pre = days.filter(k => tags[k] === 'premenstrual'), rest = days.filter(k => tags[k] && tags[k] !== 'premenstrual');
-    if (pre.length >= 3 && rest.length >= 3) lines.unshift({ factor: 'cycle', text: `Skin "not great" on ${pre.filter(bad).length} of ${pre.length} days in the week before a period, and ${rest.filter(bad).length} of ${rest.length} at other times.` });
+    if (pre.length >= 3 && rest.length >= 3) lines.unshift({ factor: 'cycle', p: fisherP(pre.filter(bad).length, pre.length, rest.filter(bad).length, rest.length), text: `Skin "not great" on ${pre.filter(bad).length} of ${pre.length} days in the week before a period, and ${rest.filter(bad).length} of ${rest.length} at other times.` });
   }
   if (!lines.length) return null;
+  // 14 Dec 2026 5/5 work (skin): the counts are always shown; "clear" is said only when the gap passes the
+  // false-discovery rule over every comparison the app can try (the four factors and the cycle).
+  fdr(lines, Object.keys(PFACT).length + 1);
+  for (const l of lines) { l.clear = !!l.pass; l.text += l.clear ? ' A clear gap in your records.' : ' Not a clear gap: this could be chance.'; }
   return { lines, basis: `Based on ${days.length} days you rated over ${span} days. Patterns in your own records, not proof that one causes the other.` };
 }
 
 /* ---------- 6. When to see a doctor (red flags; plain, never a finding of the app) ---------- */
+/** What each line below rests on (same order), keys of js/beauty/focus.js RED_FLAG_SOURCES.skin. */
+export const RED_FLAG_KEYS = Object.freeze(['mole', 'acne', 'rash', 'product']);
 export const RED_FLAGS = Object.freeze([
   'A mole or spot that changes size, shape or colour, itches or bleeds.',
   'Breakouts that are painful, deep, leave scars, or don\'t settle after a few months of care.',

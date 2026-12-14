@@ -1,6 +1,8 @@
 // The "Help now" screen (#help) and the Mind card "What would help right now?" (#mindHelp). Logic: js/helpnow.js.
 // Loaded with the app shell (precached), so it works offline. Sends nothing unless the person taps "Let QK know".
 import * as H from './helpnow.js';
+import * as MA from './mind-adapt.js'; // one matched Mind tool a day (14 Dec 2026); stays on this phone, never in coach copies
+import { careDue } from './mood.js';
 import { askSupport, supportState, withdrawSupport, SUPPORT_TOAST } from './dash.js';
 import * as PM from './personal-model.js';
 import { model } from './personal-model-app.js';
@@ -32,8 +34,8 @@ export function renderHelp() {
     </div>
     <div class="card stack" id="helpCoach">
       <p style="margin:0">This app does not read your notes or check-ins for emergencies, and your coach is not told anything unless you choose to.</p>
-      ${st && st !== 'withdrawn' ? askedHTML(st)
-        : `${st === 'withdrawn' ? '<p class="muted small" style="margin:0" id="helpWithdrawn">You took back your request. Your coach is not shown it.</p>' : ''}<button type="button" class="ghost" data-helpask>Let QK know I asked for support</button><p class="muted small" style="margin:0">QK would see only that you asked for support. Not your notes, moods or what you wrote.</p>`}
+      ${st && st !== 'withdrawn' ? askedHTML(st, S)
+        : `${H.supportStage(S.mindShare) === 'expired-unseen' ? `<p class="small" style="margin:0" id="helpExpired">${esc(H.supportLine(S.mindShare))}</p>` : ''}${st === 'withdrawn' ? '<p class="muted small" style="margin:0" id="helpWithdrawn">You took back your request. Your coach is not shown it.</p>' : ''}<button type="button" class="ghost" data-helpask>Let QK know I asked for support</button><p class="muted small" style="margin:0">QK would see only that you asked for support. Not your notes, moods or what you wrote.</p>`}
     </div>`;
 }
 
@@ -45,8 +47,11 @@ const ASKED = {
   delivered: () => 'Sent to your coach. Not yet seen by a person. If you need help now, call a number above.',
   acknowledged: () => 'Your coach has seen it.',
 };
-const askedHTML = st => `<p class="small" style="margin:0" id="helpAsked" data-support="${st}"><b>You asked QK for support.</b> ${esc(ASKED[st]())}</p>
-      <button type="button" class="linkbtn small" data-helpwithdraw>Take back my request</button>`;
+// 14 Dec 2026 5/5 work (mind and support): the stage and its words come from js/helpnow.js supportLine(), which also says
+// "not signed in", "still not sent", "still not seen after a day" (the three states that were silent before).
+const askedHTML = (st, S) => { const o = { signedIn: !!S?.cloud?.session, online: navigator.onLine !== false }, stage = H.supportStage(S?.mindShare, Date.now(), o) || st;
+  return `<p class="small" style="margin:0" id="helpAsked" data-support="${st}" data-stage="${stage}"><b>You asked QK for support.</b> ${esc(H.supportLine(S?.mindShare, Date.now(), o) || ASKED[st]())}</p>
+      <button type="button" class="linkbtn small" data-helpwithdraw>Take back my request</button>`; };
 
 const toolRow = (S, id) => `<div class="stack" id="mhAsk" data-mhpending="${id}">
     <p style="margin:0"><b>${esc(LABEL[id])}: did this help?</b></p>
@@ -56,7 +61,16 @@ const toolRow = (S, id) => `<div class="stack" id="mhAsk" data-mhpending="${id}"
 export function renderMindHelp(next = null) {
   const root = $('#mindHelp'); if (!root || !X) return;
   const S = X.S, p = H.pending(S), hid = H.hidden(S);
-  root.innerHTML = `<div class="card stack" id="mhCard">
+  // One two-week support message only: the low-mood care card (js/mood.js careDue) keeps that job, so mind-adapt's own
+  // two-week card ('talk') is not shown, and no tool card shows on a day the care card is up. Which two-week rule stays
+  // is on the psychologist's sign-off list (docs/research/mind-support-audit-2026-12-14.md).
+  let ma = null; try { ma = careDue(S, Date.now()) ? null : MA.offer(S, Date.now()); if (ma?.id === 'talk') ma = null; } catch { ma = null; }
+  adaptShown = ma;
+  root.innerHTML = `${ma ? `<div class="card stack" id="maCard" data-ma="${ma.id}">
+    <b>${esc(ma.title)}</b><p class="small" style="margin:0">${esc(ma.body)}</p>${ma.note ? `<p class="muted small" style="margin:0">${esc(ma.note)}</p>` : ''}
+    <div class="row" style="gap:8px;flex-wrap:wrap">${ma.actions.map(x => `<button type="button" class="${x.id === 'notnow' ? 'ghost' : 'primary'}" data-maact="${x.id}">${esc(x.label)}</button>`).join('')}</div>
+    <details class="small"><summary>Why this?</summary><p class="muted" style="margin:4px 0 0">${esc(ma.evidence)}</p></details>
+  </div>` : ''}<div class="card stack" id="mhCard">
     <h2 class="display h2" style="margin:0">What would help right now?</h2>
     ${p ? toolRow(S, p) : ''}
     ${next ? `<p class="small" style="margin:0" id="mhWorse">Let's stop that one. Here is something different, or reach a person.</p>` : ''}
@@ -72,6 +86,16 @@ export function renderMindHelp(next = null) {
   </div>`;
 }
 
+let adaptShown = null;
+// mind-adapt's tool → what opens: breathing is the Calm screen (slow breathing first); worry and step reuse Help's own.
+const ADAPT_OPEN = { sukoon: 'rest', worry: 'worry', step: 'step', help: 'help' };
+function adaptAct(action) {
+  const o = adaptShown; if (!o) return;
+  MA.respond(X.S, o, action, Date.now()); X.persist(); adaptShown = null;
+  if (action === 'open') return open(ADAPT_OPEN[o.open] || 'help');
+  if (action === 'person') return open('person');
+  renderMindHelp();
+}
 function open(id) {
   const S = X.S;
   if (id === 'help') return X.go('help');
@@ -88,6 +112,7 @@ function open(id) {
 export function initHelp(x) {
   X = x;
   document.addEventListener('click', e => {
+    const m = e.target.closest?.('#maCard [data-maact]'); if (m) return adaptAct(m.dataset.maact);
     const t = e.target.closest?.('[data-helpset],[data-helpask],[data-helpwithdraw],[data-mhopen],[data-mhans],[data-mhon]'); if (!t) return;
     const S = X.S;
     if (t.dataset.helpset) { (S.help ||= {}).country = t.dataset.helpset; X.persist(); return renderHelp(); }

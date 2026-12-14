@@ -15,6 +15,7 @@ import { isEstimate, measured } from './readyone.js';
 import { targets, maintenance } from './nutrition.js';
 import { e1rm } from './bests.js';
 import { RULES } from './bloods-rules.js';
+import { brainSignal } from './trainload.js';
 
 const DAY = 864e5;
 export const BASE_DAYS = 28;
@@ -227,6 +228,8 @@ function recovery(S, today, out, opts) {
 function load(S, today, out, now) {
   const sp = loadSpike(S.loads || [], now);
   if (sp.ratio != null) out.acwr = { key: 'acwr', area: 'load', label: 'This week\'s training load vs your last 3 weeks', value: sp.ratio, unit: '×', baseline: { mean: sp.chronic, n: 21 }, dev: sp.thisWeek - sp.chronic, pct: Math.round((sp.ratio - 1) * 100), at: today, source: 'your training log', say: `training load ${Math.round((sp.ratio - 1) * 100)}% ${sp.ratio >= 1 ? 'above' : 'below'} your last 3 weeks` };
+  // 14 Dec 2026: gym and running load together (js/trainload.js). Offer only, ranked below every safety hold.
+  const tl = brainSignal(S, { now }); if (tl.known) out.trainload = { key: 'trainload', area: 'load', label: 'Gym and running load this week', value: tl.ratio, level: tl.level, line: tl.line, offerOnly: true };
 }
 
 /** Food per day for the last `days` days (only days with real logs): { key: { kcal, protein } }. */

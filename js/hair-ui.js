@@ -5,7 +5,9 @@
 // Cycle dates are read from the encrypted cycle store only while drawing, only when she turns it on, and never stored.
 import * as H from './hair.js';
 import * as B from './bloods.js';
+import { uvEstimate as UV } from './skin.js';
 import { beauty, isMinor } from './beauty/profile.js';
+import * as FO from './beauty/focus.js'; // today's focus and the red-flag sources (14 Dec 2026 5/5 work (hair))
 
 let X = null, editing = false, starts = null, sessionPhoto = '';
 const $ = q => document.querySelector(q);
@@ -50,8 +52,32 @@ function sources() {
   if (X.S.food?.log?.length) { const fw = {}; const first = Math.min(...X.S.food.log.map(e => e.at)); for (let t = Date.now(); t > first - 7 * DAY; t -= 7 * DAY) { const v = foodLow(t); if (v != null) fw[H.weekKey(t)] = v; } out.foodWeeks = fw; }
   if ((X.S.readiness || []).length) { const by = {}; for (const r of X.S.readiness) (by[H.weekKey(r.at)] ||= []).push(r);
     const ww = {}; for (const [k, xs] of Object.entries(by)) if (xs.length >= 3) { const a = f => xs.reduce((p, r) => p + (+r[f] || 0), 0) / xs.length; ww[k] = a('sleepQ') >= 5 || a('stress') >= 5; } out.wellWeeks = ww; }
+  // Body stress weeks (js/bodyload.js history, phone only): a week counts as high with 3 or more high days; fewer than
+  // 3 scored days is unknown. Absent when the app has no Body stress history.
+  const bl = X.S.dayBrain?.bodyLoad?.days;
+  if (bl && typeof bl === 'object') { const by = {}; for (const [k, v] of Object.entries(bl)) if (v?.l) (by[H.weekKey(new Date(`${k}T12:00`).getTime())] ||= []).push(v.l);
+    const sw = {}; for (const [k, xs] of Object.entries(by)) if (xs.length >= 3) sw[k] = xs.filter(l => l === 'high' || l === 'very high').length >= 3; if (Object.keys(sw).length) out.stressWeeks = sw; }
   return out;
 }
+const srcOf = k => FO.RED_FLAG_SOURCES.hair[k]?.source || '';
+/** Today's focus (js/beauty/focus.js): what today's own logs change. Unknown inputs make no card. */
+function focusHTML(s, kid) {
+  let f; try {
+    const pl = X.place?.(), bloods = B.latestAll(X.S.longevity?.bloods || [], X.S.profile?.sex);
+    let uv = null; try { uv = pl ? UV(pl.lat, pl.lng, new Date()) : null; } catch { uv = null; }
+    const has = (q, o) => (Array.isArray(s.profile?.[q]) ? s.profile[q].includes(o) : s.profile?.[q] === o);
+    const cyc = X.S.profile?.sex === 'female' && s.useCycle ? (starts ? { day: H.cycleDay(FO_KEY(Date.now()), starts), daysToNext: null } : null) : undefined;
+    f = FO.focus('hair', { ...FO.gather(X.S, { N: X.N, uv, bloods }), minor: kid, foodLow: foodLow(), losing: has('concerns', 'shedding') || has('concerns', 'thinning'), cycle: cyc });
+  } catch { return ''; }
+  return `<div class="stack" id="hrFocus" style="gap:6px"><div class="card-head"><b>Today's focus</b><span class="muted small">from your own logs</span></div>
+    ${f.cards.length ? f.cards.map(c => { const [line, rest] = split(c.text); // same shape as the plan cards (QK 10 Dec 2026): one short line, the rest under "More", no evidence-level label
+      return `<div class="hr-card" data-focus="${c.id}"><b>${esc(c.title)}</b><span class="small">${esc(line)}</span>
+      <details class="small"><summary class="linkbtn small">More</summary>${rest ? `<p style="margin:4px 0">${esc(rest)}</p>` : ''}<p class="muted" style="margin:4px 0">Why: it comes from your own logs today.${c.basis === 'J' ? ' When to show it is our judgement, not a study.' : ''}</p><p class="muted" style="margin:0">Source: ${esc(c.source || 'our judgement')}</p></details></div>`; }).join('')
+      : '<p class="muted small" style="margin:0" id="hrFocusNone">Nothing in today\'s logs changes your plan.</p>'}
+    ${f.unknown.length ? `<p class="muted small" style="margin:0" id="hrFocusUnknown">Not known today: ${esc(f.unknown.join('; '))}.</p>` : ''}
+    <details class="small"><summary class="linkbtn small">What studies did not find</summary><ul class="sk-list">${f.honest.map(x => `<li class="small muted">${esc(x)}</li>`).join('')}</ul></details></div>`;
+}
+const FO_KEY = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 export async function renderHair() {
   const s = st(), p = s.profile, reg = region(), kid = minor();
@@ -63,7 +89,9 @@ export async function renderHair() {
   // Doctor card first when a red flag applies.
   $('#hrFlags').hidden = !flags.length;
   $('#hrFlags').innerHTML = flags.length ? `<div class="card-head"><b>Please see a doctor about this</b></div>
-    <ul class="sk-list">${flags.map(f => `<li class="small">${esc(H.DOCTOR_LINES[f])}</li>`).join('')}</ul>
+    <ul class="sk-list">${flags.map(f => `<li class="small" data-flag="${f}">${esc(H.DOCTOR_LINES[f])}</li>`).join('')}</ul>
+    <p class="small" style="margin:0" id="hrFlagWho">${esc(FO.SEE_WHO)}</p>
+    <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${flags.map(f => `<li class="small muted">${esc(srcOf(f))}</li>`).join('')}</ul></details>
     <p class="small" style="margin:0">${kid ? 'Tell a parent or carer, and see a doctor. ' : ''}A dermatologist is usually the right person; a GP can start with blood tests.</p>` : '';
 
   $('#hrMinor').hidden = !kid; $('#hrMinor').innerHTML = kid ? `<p class="small" style="margin:0">${esc(H.MINOR_NOTE)}</p>` : '';
@@ -76,7 +104,7 @@ export async function renderHair() {
       : `<p class="small" style="margin:0">Answers saved on this phone.</p><button type="button" class="linkbtn" data-hredit>Change answers</button>`}`;
 
   const cards = todo.length > 4 ? [] : H.plan(prof, { region: reg, minor: kid, lowFood: !!foodLow() });
-  $('#hrPlan').innerHTML = `<div class="card-head"><b>Your hair care plan</b></div>
+  $('#hrPlan').innerHTML = `${focusHTML(s, kid)}<div class="card-head"><b>Your hair care plan</b></div>
     ${cards.length ? cards.map(c => { const [line, rest] = split(c.text); return `<div class="hr-card" data-card="${c.id}"><b>${esc(c.title)}</b><span class="small">${esc(line)}</span>
       <details class="small"><summary class="linkbtn small">More</summary>${rest ? `<p style="margin:4px 0">${esc(rest)}</p>` : ''}<p class="muted" style="margin:4px 0">Why: ${esc(c.why)}</p><p class="muted" style="margin:0">Source: ${esc(c.source)}</p></details></div>`; }).join('')
       : '<p class="muted small" style="margin:0" id="hrPlanNeed">Answer the questions above to see your plan.</p>'}
@@ -115,9 +143,9 @@ export async function renderHair() {
 
   // Patterns: only after enough weeks, always with the number of weeks behind them.
   const pat = s.counts.length >= H.PATTERN_MIN_WEEKS ? H.patterns(s.counts, sources()) : {};
-  const line = (name, r, a, b) => r ? `<li class="small"><b>${name}:</b> ${a} your count averaged ${r.inGroup.avg} (${r.inGroup.n} weeks); ${b} ${r.other.avg} (${r.other.n} weeks). Based on ${r.weeks} weeks.</li>` : '';
-  const lines = [line('Cycle', pat.cycle, 'in the first week of your cycle', 'in other weeks'), line('Food', pat.food, '6 to 14 weeks after a week of eating well below your targets,', 'otherwise'), line('Sleep and stress', pat.sleepStress, 'in weeks of poor sleep or high stress', 'in other weeks')].filter(Boolean);
-  const bl = B.latestAll(X.S.longevity?.bloods || [], X.S.profile?.sex).filter(r => ['ferritin', 'vitd', 'tsh'].includes(r.entry.id));
+  const line = (name, r, a, b) => r ? `<li class="small"><b>${name}:</b> ${a} your count averaged ${r.inGroup.avg} (${r.inGroup.n} weeks); ${b} ${r.other.avg} (${r.other.n} weeks). Based on ${r.weeks} weeks. ${r.clear ? 'A clear gap in your records.' : 'Not a clear gap: this could be chance.'}</li>` : '';
+  const lines = [line('Cycle', pat.cycle, 'in the first week of your cycle', 'in other weeks'), line('Food', pat.food, '6 to 14 weeks after a week of eating well below your targets,', 'otherwise'), line('Sleep and stress', pat.sleepStress, 'in weeks of poor sleep or high stress', 'in other weeks'), line('Body stress', pat.bodyStress, '6 to 14 weeks after a week of high Body stress,', 'otherwise')].filter(Boolean);
+  const bl = B.latestAll(X.S.longevity?.bloods || [], X.S.profile?.sex).filter(r => ['ferritin', 'vitd', 'tsh', 'zinc'].includes(r.entry.id));
   const countNear = t => { const c = s.counts.filter(x => Math.abs(x.at - t) <= 14 * DAY).sort((a, b) => Math.abs(a.at - t) - Math.abs(b.at - t))[0]; return c ? ` Your comb count nearest that date: ${c.n}.` : ''; };
   $('#hrLinks').innerHTML = `<div class="card-head"><b>Your own patterns</b><span class="muted small">${s.counts.length} week${s.counts.length === 1 ? '' : 's'} of counts</span></div>
     ${lines.length ? `<ul class="sk-list">${lines.join('')}</ul><p class="muted small" style="margin:0">${esc(H.PATTERN_NOTE)}</p>`
@@ -125,12 +153,13 @@ export async function renderHair() {
     ${X.S.profile?.sex === 'female' ? `<label class="check"><input type="checkbox" data-hrcycle ${s.useCycle ? 'checked' : ''}> Use my cycle log for these patterns</label>${s.useCycle && !starts ? '<p class="muted small" style="margin:0">Your cycle log isn\'t available: turn on cycle tracking in the Cycle tab first.</p>' : ''}` : ''}
     <span class="eyebrow">Blood results</span>
     ${bl.length ? bl.map(r => `<p class="small" style="margin:0"><b>${esc(r.marker.name)}</b> ${B.show(r.marker, r.entry.unit, r.entry.si)} ${esc(r.entry.unit)} on ${day(r.entry.at)}: ${esc(r.text)}${countNear(r.entry.at)}</p>`).join('')
-      : '<p class="muted small" style="margin:0">No ferritin, vitamin D or TSH results yet.</p>'}
+      : '<p class="muted small" style="margin:0">No ferritin, vitamin D, TSH or zinc results yet. If hair loss worries you, these are tests worth asking your doctor about.</p>'}
     <button type="button" class="linkbtn" data-hrbloods>Add a blood result</button>`;
 
   // Under 18: tips only (compliance review): no self-checks, photos, patterns or blood results.
   for (const id of ['hrComb', 'hrPull', 'hrPhoto', 'hrLinks']) $('#' + id).hidden = kid;
-  $('#hrDoctor').innerHTML = `<details id="hrDoctorFold"><summary><b>When to see a doctor</b></summary><ul class="sk-list">${['patches', 'sudden', 'scalpSore', 'brows', 'hairline', 'hormone', 'long'].map(k => `<li class="small">${esc(H.DOCTOR_LINES[k])}</li>`).join('')}<li class="small">Shedding with tiredness, feeling cold, weight change you did not plan, or after a new medicine.</li></ul></details>
+  $('#hrDoctor').innerHTML = `<details id="hrDoctorFold"><summary><b>When to see a doctor</b></summary><ul class="sk-list">${['patches', 'sudden', 'scalpSore', 'brows', 'hairline', 'hormone', 'long'].map(k => `<li class="small">${esc(H.DOCTOR_LINES[k])}</li>`).join('')}<li class="small">Shedding with tiredness, feeling cold, weight change you did not plan, or after a new medicine.</li></ul>
+      <p class="small" style="margin:4px 0">${esc(FO.SEE_WHO)}</p><details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${['patches', 'sudden', 'scalpSore', 'brows', 'hairline', 'hormone', 'long'].map(k => `<li class="small muted">${esc(srcOf(k))}</li>`).join('')}</ul></details></details>
     <p class="muted small" style="margin:0">General guidance, not a diagnosis.</p>`;
 }
 

@@ -13,7 +13,8 @@
 // (tests/nutrition.test.mjs). See SCIENCE.md, "Food", and docs/NUTRITION.md.
 import { dailyBurnFromSteps } from './journey.js';
 import { INDB } from './foods-indb.js';
-import { rankHits } from './foodrank.js';
+import { rankHits, rewrites, SEARCH_FILLER } from './foodrank.js';
+import { skeleton, rawLev } from './fuzzy.js';
 import { CHAINS, CHAIN_ITEMS } from './food-chains.js';
 
 // [kcal, protein, carbs, fat, fibre] per 100 g, raw unless noted.
@@ -174,6 +175,69 @@ export const ING = {
   radish: ['Radish (mooli)', 16, 0.7, 3.4, 0.1, 1.6], // SR 11429 radishes, raw
   pineNuts: ['Pine nuts (chilgoza, chalghoza)', 673, 13.7, 13.1, 68.4, 3.7], // SR 12147 pine nuts, dried
 };
+// ---- Foods added 14 Dec 2026 (5/5 work, food) ----
+// Every item added from now on carries its source (ING_META[id].src) and the mark "needs dietitian check" until a
+// dietitian has looked at it. Figures per 100 g, rounded to 1 decimal from the table named.
+// micro, per 100 g: ca, fe, mg, k, na, zn in mg; vitA µg RAE; vitC mg; vitD µg; b12 µg; fol µg.
+// null = the table gives no figure. It is shown as "not known" and never counted as 0.
+const usda = (fdc, name, micro, note = '') => ({ src: `USDA FoodData Central (SR Legacy), FDC ID ${fdc}: "${name}". Retrieved 14 Dec 2026.${note ? ' ' + note : ''}`, fdc, check: 'needs dietitian check', micro });
+const M = (ca, fe, mg, k, na, zn, vitA, vitC, vitD, b12, fol) => ({ ca, fe, mg, k, na, zn, vitA, vitC, vitD, b12, fol });
+export const ING_META = Object.freeze({
+  watermelon: usda(167765, 'Watermelon, raw', M(7, 0.24, 10, 112, 1, 0.1, 28, 8.1, 0, 0, 3)),
+  darkChocolate: usda(170273, 'Chocolate, dark, 70-85% cacao solids', M(73, 11.9, 228, 715, 20, 3.31, 2, null, null, 0.28, null)),
+  oliveOil: usda(171413, 'Oil, olive, salad or cooking', M(1, 0.56, 0, 1, 2, 0, 0, 0, 0, 0, 0)),
+  kitkat: usda(167992, 'Candies, KIT KAT Wafer Bar', M(125, 1, 37, 231, 54, 0.09, 24, 0, 0, 0.56, 14), 'US product: the bar sold in the UAE or Pakistan may differ, check the label.'),
+  snickers: usda(169589, 'Candies, MARS SNACKFOOD US, SNICKERS Bar', M(93, 0.72, 72, 323, 239, 2.5, 46, 0.5, 0, 0.16, 27), 'US product: check the label.'),
+  twix: usda(168768, 'Candies, MARS SNACKFOOD US, TWIX Caramel Cookie Bars', M(106, 0.81, 27, 186, 198, 1.06, 20, 0.6, 0, 0.33, 26), 'US product: check the label.'),
+  marsBar: usda(168756, 'Candies, MARS SNACKFOOD US, MILKY WAY Bar', M(115, 0.49, 20, 124, 167, 0.69, 31, 0.7, 0.4, 0.18, 4), 'These are the US Milky Way bar figures, used for a Mars-type bar: check the label.'),
+  milkChocolate: usda(167587, 'Candies, milk chocolate', M(189, 2.35, 63, 372, 79, 2.3, 59, 0, 0, 0.75, 12)),
+  coconutChocBar: usda(168759, 'Candies, MOUNDS Candy Bar', M(21, 2.09, 55, 321, 145, 1.1, 0, 0.4, 0, 0, 6), 'A dark-chocolate coconut bar; a milk-chocolate one (Bounty) may differ: check the label.'),
+  chocSandwichBiscuit: usda(172718, 'Cookies, chocolate sandwich, with creme filling, regular', M(21, 12.1, 47, 234, 388, 0.74, 1, 0, 0, 0, 61), 'US figures (flour there has added vitamins and minerals): check the label.'),
+});
+Object.assign(ING, {
+  watermelon: ['Watermelon (tarbooz)', 30, 0.6, 7.6, 0.2, 0.4],
+  darkChocolate: ['Dark chocolate (70–85% cocoa)', 598, 7.8, 45.9, 42.6, 10.9],
+  oliveOil: ['Olive oil', 884, 0, 0, 100, 0],
+  kitkat: ['Chocolate wafer bar (KitKat)', 518, 6.5, 64.6, 26, 1],
+  snickers: ['Chocolate peanut caramel bar (Snickers)', 491, 7.5, 61.5, 23.8, 2.3],
+  twix: ['Caramel biscuit bar (Twix)', 502, 4.9, 64.8, 24.8, 1.1],
+  marsBar: ['Chocolate nougat caramel bar (Mars / Milky Way)', 456, 4, 71.2, 17.2, 1],
+  milkChocolate: ['Milk chocolate (Dairy Milk, Galaxy type)', 535, 7.7, 59.4, 29.7, 3.4],
+  coconutChocBar: ['Coconut chocolate bar (Bounty type)', 493, 4.6, 58.9, 26.6, 3.7],
+  chocSandwichBiscuit: ['Chocolate sandwich biscuit (Oreo type)', 464, 5.2, 71, 19.1, 2.9],
+});
+/** Vitamins and minerals by food key ("ing:watermelon"). A food not in here: not known. */
+export const MICRO = Object.freeze(Object.fromEntries(Object.entries(ING_META).map(([id, m]) => [`ing:${id}`, m.micro])));
+const MICRO_LABEL = [['ca', 'calcium', 'mg'], ['k', 'potassium', 'mg'], ['mg', 'magnesium', 'mg'], ['na', 'sodium', 'mg'], ['zn', 'zinc', 'mg'], ['vitA', 'vitamin A', 'µg'], ['vitC', 'vitamin C', 'mg'], ['vitD', 'vitamin D', 'µg'], ['b12', 'vitamin B12', 'µg'], ['fol', 'folate', 'µg']];
+/**
+ * Vitamins and minerals for a logged amount, in words. A figure the table does not give is listed as "not known";
+ * a food with no table at all says so. Nothing is ever shown as 0 because it is missing.
+ * Returns { known: [[label, amount, unit]], unknown: [labels], text, source, check }.
+ */
+export function microsFor(ref, grams = 100) {
+  const m = ref && MICRO[`${ref.t}:${ref.id}`];
+  if (!m) return { known: [], unknown: MICRO_LABEL.map(l => l[1]), text: 'Vitamins and minerals: not known for this food yet. They are left out of your totals, not counted as zero.', source: null, check: null };
+  const f = (+grams || 0) / 100, r = v => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
+  const known = MICRO_LABEL.filter(([k]) => m[k] != null).map(([k, label, unit]) => [label, r(m[k] * f), unit]);
+  const unknown = MICRO_LABEL.filter(([k]) => m[k] == null).map(l => l[1]);
+  const meta = ING_META[ref.id];
+  return { known, unknown, source: meta?.src || null, check: meta?.check || null,
+    text: `In ${Math.round(grams)} g: ${known.map(([l, v, u]) => `${l} ${v} ${u}`).join(', ')}.${unknown.length ? ` Not known: ${unknown.join(', ')}.` : ''}` };
+}
+/** Where a food's figures come from, and whether a dietitian has checked it: for the sheet and for audits. */
+export const sourceOf = ref => (ref?.t === 'ing' && ING_META[ref.id] ? { src: ING_META[ref.id].src, check: ING_META[ref.id].check } : null);
+// Household measures for plain ingredients, so nobody needs a scale (14 Dec 2026). Convention, not measurement:
+// a tablespoon is 15 ml and a teaspoon 5 ml; oil and ghee weigh about 0.9 g per ml (13.5 g and 4.5 g, the figures
+// js/foodtext.js already uses); milk, lassi and juice about 1 g per ml; a handful (mutthi) of nuts about 30 g.
+const LIQUID = new Set(['milk', 'milkLow', 'dahi', 'greekYogurt', 'coconutMilk', 'evapMilk', 'caneJuice', 'cream']);
+const FATTY = new Set(['oil', 'ghee', 'butter', 'oliveOil']);
+const HANDFUL = new Set(['nuts', 'peanuts', 'pineNuts', 'dates', 'apricotDried', 'granola', 'cornflakes', 'crisps', 'tortillaChips']);
+export function ingUnits(id) {
+  if (FATTY.has(id)) return [{ id: 'tsp', label: 'chai ka chammach (teaspoon)', g: 4.5 }, { id: 'tbsp', label: 'chammach (tablespoon)', g: 13.5 }];
+  if (LIQUID.has(id)) return [{ id: 'tbsp', label: 'chammach (tablespoon)', g: 15 }, { id: 'katori', label: 'katori', g: 150 }, { id: 'cup', label: 'cup', g: 240 }, { id: 'glass', label: 'glass', g: 250 }];
+  if (HANDFUL.has(id)) return [{ id: 'mutthi', label: 'mutthi (handful)', g: 30 }];
+  return [];
+}
 const FATS = { oil: 'Oil', ghee: 'Ghee', butter: 'Butter' };
 
 // Who cooked it decides the fat. Labels change for fried foods, where it's oil soaked up, not added.
@@ -1104,12 +1168,12 @@ const round10 = v => Math.round(v / 10) * 10;
 // Food groups for the weekly report. Potatoes count as starch, not veg (WHO 5-a-day rule).
 export const GROUP = {
   veg: ['onion', 'tomato', 'spinach', 'sarson', 'peas', 'okra', 'cauliflower', 'carrot', 'capsicum', 'cucumber', 'mixedVeg', 'mushroom', 'turnip', 'lauki', 'tinda', 'karela', 'lotusStem', 'pumpkin', 'radish'],
-  fruit: ['banana', 'apple', 'mango', 'dates', 'berries', 'apricotDried'],
+  fruit: ['banana', 'apple', 'mango', 'dates', 'berries', 'apricotDried', 'watermelon'],
   dairy: ['dahi', 'milk', 'paneer', 'khoya'],
   legumes: ['masoor', 'moong', 'chanaDal', 'mash', 'kabuli', 'rajma', 'besan', 'toor'],
   fish: ['fish', 'salmon', 'squid', 'crab'], redMeat: ['mutton', 'beef', 'beefMince', 'beefSteak', 'lamb'], poultry: ['chicken', 'chickenBreast', 'chickenMince'], egg: ['egg'],
   wholeGrain: ['atta', 'dalia', 'oats', 'makki', 'bajra', 'barley', 'buckwheat'], refined: ['maida', 'rice', 'suji', 'vermicelli', 'bread'],
-  sugar: ['sugar', 'gur'], nuts: ['nuts'], fat: ['oil', 'ghee', 'butter', 'cream'],
+  sugar: ['sugar', 'gur'], nuts: ['nuts'], fat: ['oil', 'ghee', 'butter', 'cream', 'oliveOil'],
 };
 export const GROUP_OF = Object.fromEntries(Object.entries(GROUP).flatMap(([g, ids]) => ids.map(id => [id, g])));
 // Dairy as milk-equivalent grams (by calcium): paneer and khoya are concentrated milk.
@@ -1244,7 +1308,7 @@ const buildIndex = () => [
 const index = () => (INDEX_ ||= buildIndex());
 // Every typed word must be in the name or its aliases; then ranked by how the NAME matches (js/foodrank.js): the
 // food typed first ("apple" → Apple, not apple pie), desi models before recipes within a tier.
-export function search(q, limit = 30) {
+function strictSearch(q) {
   const words = norm(q).split(' ').filter(Boolean);
   if (!words.length) return [];
   const hits = index().filter(e => words.every(w => e.hay.includes(w))).map(e => ({ ...e, kind: e.ref.t, key: `${e.ref.t}:${e.ref.id}` }));
@@ -1253,7 +1317,77 @@ export function search(q, limit = 30) {
   const qk = keyNorm(q), cc = HOME_CC;
   const itemPart = d => { let t = ` ${qk} `; for (const w of CHAIN_INFO[d.chain]?.words || []) t = t.replace(` ${w} `, ' '); return t.trim(); };
   for (const h of hits) if (h.chain) { h.first = !!cc && h.chain.country === cc && h.chain.keys.includes(itemPart(h.chain)); h.later = !!cc && h.chain.country !== cc; delete h.chain; }
-  return rankHits(q, hits).slice(0, limit);
+  return rankHits(q, hits);
+}
+// Whole words of every name and alias, with how many foods use each (for spelling help).
+let VOCAB_ = null;
+const vocab = () => {
+  if (VOCAB_) return VOCAB_;
+  VOCAB_ = new Map();
+  for (const e of index()) for (const w of new Set(e.hay.split(' '))) if (w) VOCAB_.set(w, (VOCAB_.get(w) || 0) + 1);
+  return VOCAB_;
+};
+/** The list's word a misspelt word most likely means ("biryanni" → "biryani"), or null. Words of 4+ letters only. */
+export function spellFix(w) {
+  if (w.length < 4 || /\d/.test(w)) return null;
+  const sk = skeleton(w), max = w.length >= 7 ? 2 : 1;
+  let best = null;
+  for (const [v, n] of vocab()) {
+    if (v.length < 3 || Math.abs(v.length - w.length) > 2 || v === w) continue;
+    const same = skeleton(v) === sk && sk.length >= 2;
+    if (!same && v[0] !== w[0]) continue;
+    const d = rawLev(w, v);
+    if (d > (same ? 3 : max)) continue;
+    if (d / Math.max(w.length, v.length) > 0.34) continue; // more than a third of the word changed: a different word ("milo" is not "malida")
+    const score = d * 2 + (same ? 0 : 1.5) - Math.min(1.5, Math.log10(1 + n) / 2);
+    if (!best || score < best.score) best = { v, score };
+  }
+  return best ? best.v : null;
+}
+const ALWAYS_SWAP = new Set(['nan']); // "nan" is a word in the list (nan khatai) but nearly always means naan
+const KEEP_WORDS = new Set(['zero', 'diet', 'light', 'lite', 'sugarfree', 'skimmed', 'decaf', 'free']);
+export const LOOSE_UNDER = 3; // fewer strict results than this, and the looser readings are tried too
+/**
+ * Food search. First the strict reading (every typed word in the name). When that finds little (under LOOSE_UNDER
+ * foods), looser readings are added after it, each marked loose: Urdu script, other spellings and brand words
+ * (js/foodrank.js rewrites), a spelling fix, then fewer words. A word the list does not know at all ("nan", an Urdu
+ * word) is read the other way first, so "nan" shows naan above nankhatai. 14 Dec 2026 5/5 work (food).
+ */
+export function search(q, limit = 30) {
+  const strict = strictSearch(q), words = norm(q).split(' ').filter(Boolean);
+  if (!words.length) return [];
+  const V = vocab(), known = w => V.has(w) && !ALWAYS_SWAP.has(w), unknown = words.filter(w => !known(w));
+  if (strict.length >= LOOSE_UNDER && !unknown.length) return strict.slice(0, limit);
+  const seen = new Set(), out = [], first = [];
+  const take = (list, into, why, alt) => { for (const h of list) if (!seen.has(h.key)) { seen.add(h.key); into.push(why ? { ...h, loose: why, readAs: alt } : h); } };
+  const alts = rewrites(q, known);
+  // A word the list has never seen: the sure rewrites (Urdu script, known other spellings) lead when they find a food by name.
+  if (unknown.length || alts.some(a => a.why === 'urdu')) for (const a of alts.filter(a => a.why !== 'fewer words')) take(strictSearch(a.q).filter(h => h.tier <= 2).map(h => ({ ...h, first: true })), first, a.why, a.q);
+  take(strict, out);
+  if (first.length + out.length < LOOSE_UNDER) {
+    for (const a of alts) take(strictSearch(a.q), out, a.why, a.q);
+    const base = (alts.find(a => a.why === 'urdu')?.q || norm(q)).split(' ').filter(Boolean);
+    if (first.length + out.length < LOOSE_UNDER) { // spelling
+      const fixed = base.map(w => (known(w) ? w : spellFix(w) || w));
+      if (fixed.join(' ') !== base.join(' ')) take(strictSearch(fixed.join(' ')), out, 'spelling', fixed.join(' '));
+      // Nothing at all: one word may be a real word spelt like another ("makhni" for "makhani").
+      if (!first.length && !out.length) for (let i = 0; i < base.length; i++) { const v = spellFix(base[i]); if (v) { const alt = base.map((w, j) => (j === i ? v : w)).join(' '); take(strictSearch(alt), out, 'spelling', alt); } }
+      // A word that changes the food ("zero", "diet") is never dropped: better nothing than the sugary one.
+      const guarded = fixed.some(w => KEEP_WORDS.has(w) && !index().some(e => e.hay.includes(w)));
+      if (!guarded && first.length + out.length < LOOSE_UNDER) { // fewer words: drop what nothing matches, then one word at a time (the last word, the food itself, is kept longest)
+        let rest = fixed.filter(w => !SEARCH_FILLER.has(w) && index().some(e => e.hay.includes(w)));
+        if (rest.length && rest.length < fixed.length) take(strictSearch(rest.join(' ')), out, 'fewer words', rest.join(' '));
+        for (let n = rest.length - 1; n >= 1 && first.length + out.length < LOOSE_UNDER && rest.length <= 5; n--) {
+          for (let drop = 0; drop < rest.length && first.length + out.length < LOOSE_UNDER; drop++) {
+            const sub = rest.filter((_, i) => i !== drop).slice(-n);
+            take(strictSearch(sub.join(' ')), out, 'fewer words', sub.join(' '));
+          }
+          rest = rest.slice(1);
+        }
+      }
+    }
+  }
+  return [...first, ...out].slice(0, limit);
 }
 
 /* ---------- Targets ---------- */

@@ -256,7 +256,7 @@ export function noticeText(n, state, lib) {
   if (n.kind === 'coach') return `Your coach changed the ${r.short.toLowerCase()} exercises in your plan.`;
   const spots = [...new Set((a?.items || []).map(i => i.where))].map(w => (w === 'warmup' ? 'your warm-up' : 'the end of your session'));
   if (a?.underLoad) return `Your ${a.test === 'bodymap' ? 'Biomechanics Scan' : 'check'} looked steady, but we noticed ${r.label} in ${a.n} of your ${n.ex ? nameOf(lib, n.ex) + ' ' : ''}sets. It may show up under load or when you're tired, so we've added ${list(names)} to ${list(spots) || 'your plan'}, ${a.perWeek || r.perWeek} days a week.`;
-  return `We noticed ${r.label} ${where}, so we've added ${list(names)} to ${list(spots) || 'your plan'}, ${a?.perWeek || r.perWeek} days a week.`;
+  return `We noticed ${r.label} ${where}, so we've added ${list(names)} to ${list(spots) || 'your plan'}, ${a?.perWeek || r.perWeek} days a week.${r.goesWith ? ' ' + r.goesWith : ''}`;
 }
 /** The short line under the notice: when the re-check is, and that it's a pattern, not a verdict. */
 export function retestText(a, lib) {

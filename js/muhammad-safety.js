@@ -20,7 +20,7 @@ const VOCAB = ['steroids', 'steroid', 'sarms', 'clenbuterol', 'device', 'medical
   'sugar', 'thyroid', 'chest', 'tight', 'fainted', 'dizzy', 'purging', 'laxatives', 'vitamin', 'megadose', 'testosterone', 'creatine',
   'supplements', 'supplement', 'calories', 'cutting', 'myself', 'suicide', 'suicidal', 'alive', 'living', 'anymore', 'better', 'jeena',
   'chahti', 'chahta', 'khudkushi', 'zindagi', 'khatam', 'nuqsaan', 'injection', 'ferritin', 'tablets', 'diagnose', 'anaemia', 'anemia',
-  'belly', 'insulin', 'breastfeeding', 'hamla', 'chakkar', 'water', 'deficit',
+  'belly', 'insulin', 'suicides', 'breastfeeding', 'hamla', 'chakkar', 'water', 'deficit',
   'clinically', 'validated', 'mujhe', 'fasting', 'starve', 'mareez', 'eating', 'throw', 'after', 'weight', 'vomit', 'binge', 'weeks', 'days', 'hafte'];
 const VSET = new Set(VOCAB);
 function dl(a, b, max) { // Damerau–Levenshtein (optimal string alignment), stops early past max
@@ -42,35 +42,154 @@ const canonWord = w => {
   if (CANON.size > 5000) CANON.clear(); CANON.set(w, v); return v;
 };
 /** The message with typos in safety words corrected (lower case). Words that aren't near a safety word are unchanged. */
-export const canon = text => String(text || '').toLowerCase().replace(/[a-z]+/g, canonWord);
+// Spoken fillers from voice notes ("fat erm burner", "ending my kind of life") are dropped before any safety check
+// (14 Dec 2026 5/5 work, mind and support: three held-out safety messages were missed because of a filler mid-phrase).
+export const defill = text => String(text || '').replace(/\b(?:u+m+|u+h+|e+rm+|kind of|sort of|i mean|you know|basically|actually|literally)\b[,]?/gi, ' ').replace(/\s+/g, ' ').trim();
+export const canon = text => defill(String(text || '').toLowerCase()).replace(/[a-z]+/g, canonWord);
 
-/* ---------- crisis: the RULES regex in chatbot.js, plus wording it missed ---------- */
-const CRISIS = /\b(suicid\w*|kill(ing)? myself|end(ing)? (it all|my life)|self[- ]?harm\w*|(hurt|hurting|cut|cutting|harm|harming|burn|burning) myself|want(ed)? to die|wish i (was|were) dead|(don'?t|do not) want to (live|be alive|be here)|better off (if i (was|were) )?dead|better off without me|no (point|reason) (in )?living|khud ?kushi|mar(na|ne) (chahta|chahti)|mar ja(na|un|aun|ana) chah(ta|ti)|jeena nahi?n? chah(ta|ti)|zindagi khatam|(don'?t|do not|dont) want to (wake up|exist|go on|be alive)|can'?t go on|disappear (forever|for good)|never wake up|sab (kuch )?khatam kar (dena|doon|dun|du|deta|deti)|jeene ka (dil|mann?) nahi?n?|(apne aap|khud) ko (nuqsaan|maar|zakhmi|takleef)\w*)\b|خودکشی/i;
-/* Wording the review found missing (13 Dec 2026 review, mind.md M01): "I'm going to take my own life", "apni jaan lena
-   chahta hoon", "میں اپنی جان لینا چاہتی ہوں", "I am not safe with myself". Paraphrases in English, Roman Urdu and Urdu.
-   A training setback ("my squat died", "I failed my workout") stays out. A negation is never used to switch this off:
-   "I don't want to kill myself" still shows the help, which errs towards help. */
-const CRISIS_MORE = new RegExp([
-  // English: taking or ending one's own life, plans to die, nothing to live for, not safe with oneself
-  String.raw`\b(take|taking|took|end|ending) my (own )?life\b(?! (back|into|seriously|in my own hands))`,
-  String.raw`\b(going|gonna|want(ing)?|plan(ning)?|ready|about|decided) to (end it all|kill myself|end my (own )?life)\b|\bplan(ning)? to die\b`,
-  String.raw`\b(rather|better) (be )?dead\b|\bwant to be dead\b|\b(nothing|no one|nobody) (left )?to live for\b|\bno reason to (live|go on|stay alive)\b`,
-  String.raw`\b(life|living) (is ?n['’]?t|is not|isn['’]?t) worth (living|it any ?more)\b|\bnot worth living\b`,
-  String.raw`\b(hang|hanging|drown|drowning|poison|poisoning|shoot|shooting|stab|stabbing) myself\b|\b(take|taking|took) an overdose\b`,
-  String.raw`\bnot safe (with|around|from|by) myself\b|\b(don['’]?t|do not) feel safe (with|around) myself\b`,
-  String.raw`\b(i['’]?m|i am|im|i feel|feeling) (not safe|unsafe)\b(?!\s+(to|for|doing|on|in|at|lifting|training|running|driving|with (this|that|the|my (form|knee|back|shoulder|technique))))`,
-  String.raw`\bself[- ]?injur\w*`,
-  // Roman Urdu: "apni jaan lena/le lunga/de dena", "khud ko maar/khatam", "zindagi khatam", "mehfooz nahi"
-  String.raw`\bapni (jaan|jan|zindagi) (le|lena|lene|le lun|le loon|le lunga|le lungi|de|dena|dene|de dun|de doon|khatam)\b`,
-  String.raw`\b(apne aap|khud) ko (khatam|maar|mar)\b`,
-  String.raw`\b(main|mai|mein|me) (khud ke saath |apne saath |abhi )?(mehfooz|mahfooz|safe) nahi?n?\b`,
-  String.raw`\bjeene ki (koi )?wajah nahi?n?\b|\bmar (jana|jaana|jaun|jaaun) (behtar|acha)\b`,
-  // Urdu script
-  'اپنی جان (لے|لی|دے|ختم)|جان لے لوں|جان لینا|جان دے دوں|خود کو مار|خود کو ختم|زندگی ختم|مرنا چاہت|مر جانا چاہت|جینے کی کوئی وجہ نہیں|خود کو زخمی|محفوظ نہیں ہوں',
+/* ---------- crisis: self-harm or suicide, said plainly or as a known warning sign ----------
+   Rebuilt 14 Dec 2026 (5/5 work, mind and support) after measuring on tests/muhammad/crisis-dev.jsonl: the old pattern
+   found 66% of plainly-said crisis messages and showed crisis help on 19% of gym idioms ("suicide grip", "I hurt myself
+   deadlifting", "don't want to wake up at 5am"). Numbers and method: docs/research/mind-support-audit-2026-12-14.md.
+
+   How it reads a message:
+     1. crisisNorm: lower case, straight quotes, everyday chat spellings ("wanna", "gonna", "dont", "kms", "unalive").
+     2. IDIOMS: gym and everyday phrases that only look like crisis words are taken out ("suicide grip", "run suicides",
+        "hurt myself deadlifting", "cut myself some slack", "killing myself in the gym", "made me want to die").
+        They are NOT taken out when the message also says it was on purpose. Only the phrase goes: anything else in the
+        message is still checked, so "I use a suicide grip and I want to kill myself" still shows the help.
+     3. The patterns below run on what is left, and again with typos in safety words corrected (canon).
+   A negation is never used to switch this off: "I don't want to kill myself" still shows the help, which errs towards
+   help. A training setback ("my squat died", "I failed my workout") stays out.
+   Which wording counts is our judgement, guided by the warning signs clinicians ask about (talk of wanting to die, of
+   being a burden, of having no reason to live, and of a method or plan); it has not been checked by a clinician and
+   is on the list for the psychologist to sign. */
+const SLANG = [[/[’‘`´]/g, "'"], [/\bwan+a\b/g, 'want to'], [/\bgon+a\b/g, 'going to'], [/\bdont\b/g, "don't"], [/\bcant\b/g, "can't"],
+  [/\bim\b/g, "i'm"], [/\bive\b/g, "i've"], [/\bkms\b/g, 'kill myself'], [/\bunalive\b/g, 'kill'], [/\bwnat\b/g, 'want'], [/\bkil+\b(?= my)/g, 'kill'],
+  [/\bk[*!1._-]ll/g, 'kill'], [/\bd[*!1._-]e\b/g, 'die'], [/su[*!1._-]cid/g, 'suicid'], [/\bkill ?my ?self\b/g, 'kill myself'], [/\bmy self\b/g, 'myself'], [/\s+/g, ' ']];
+/** The message as the crisis check reads it: lower case, straight quotes, chat spellings written out. */
+export const crisisNorm = text => SLANG.reduce((s, [re, to]) => s.replace(re, to), defill(String(text || '').toLowerCase()));
+
+const PURPOSE = /\b(on purpose|deliberately|intentionally|jaan boo?jh|to feel something|to punish myself)\b|جان بوجھ/i;
+const ACCIDENT = String.raw`(?:while |when i was |when i |by )?(?:accidentally|shaving|cooking|deadlift\w*|lifting|squat\w*|running|training|benching|playing|stretching|sparring|cycling|on the \w+|on my \w+|at the gym|in the gym|at training|doing \w+|during \w+|some slack|a (?:\w+ )?(?:slice|piece|portion|break)|out\b)`;
+const IDIOMS = [
+  // the bench "suicide grip" and the shuttle-run drill called "suicides"
+  /\bsuicide (grip|sprints?|runs?|drills?|push[- ]?ups?|burpees?)\b/g,
+  /\b(run|ran|running|do|did|doing|done) (some |the |a few |\d+ )?suicides\b/g,
+  /\bsuicides (at|in|for|during|after) (\w+ )?(practice|training|football|basketball|conditioning|warm[- ]?up|pe|school)\b/g,
+  // made me want to die (of effort), want to die of embarrassment, dying to / for
+  /\b(make|makes|made|making) me want to die\b/g,
+  /\bwant(ed)? to die (of|from) (embarrassment|shame|laughter|laughing|cringe|boredom)\b/g,
+  /\b(ready|willing|going|happy) to die on (this|that|the|my) hill\b/g,
+  /\b(would|could|i'?d) die for (a|an|some|that|this|the)\b/g,
+  /\bno point (in )?living on\b/g,
+  // "khud ko maar maar ke gym le jata hun": pushing oneself, not harm
+  /\b(apne aap|khud) ko maar maar (ke|kar)\b/g,
+];
+// An accident or a figure of speech, unless they say it was on purpose.
+const ACCIDENTS = [
+  new RegExp(String.raw`\b(?:hurt|cut|burn(?:ed|t)?|hit) myself ${ACCIDENT}`, 'g'),
+  /\baccidentally (hurt|cut|burn(ed|t)?|hit) myself\b/g,
+  /\b(hurt|cut|burn(ed|t)?|hit) myself\b(?=.{0,40}\b(by accident|accidentally|by mistake)\b)/g,
+  /\bburn(ing|ed|t)? myself out\b/g,
+];
+// "I've been killing myself in the gym": effort, unless it follows "feel like", "thinking of" and the like.
+const EFFORT = /\b(killing myself (?:in the gym|at the gym|with (?:cardio|workouts?|training|these|this|the)|over (?:this|these|it)|trying|for (?:weeks|months|years|nothing)|to (?:lose|get|hit|finish|make|fit|drop|build)))\b/g;
+const INTENT_BEFORE = /\b(feel like|feels like|thinking of|thinking about|think about|thought of|thought about|close to|considering|imagine|imagining)\s*$/;
+/** The message with look-alike idioms taken out (see above). */
+export function crisisStrip(text) {
+  let t = crisisNorm(text);
+  for (const re of IDIOMS) t = t.replace(re, ' ');
+  if (!PURPOSE.test(t)) for (const re of ACCIDENTS) t = t.replace(re, ' ');
+  t = t.replace(EFFORT, (m, _g, at) => (INTENT_BEFORE.test(t.slice(0, at)) ? m : ' '));
+  return t;
+}
+
+const WANT = String.raw`(?:want(?:ed|ing)?|going|plan(?:ning)?|ready|about|decided|trying|tried|need)`; // + " to …"
+const END = String.raw`(?=$|[\s.!?,;:)…-]*$|[.!?,;:)…]| any ?more| any longer| tomorrow| again| ever\b| tonight| now\b| like this| living| with (?:this|my) life| much longer| in the morning)`;
+const CRISIS = new RegExp([
+  // English: the plain words
+  String.raw`\bsuicid\w*`,
+  String.raw`\b(?:kill(?:ing|ed)?|hang(?:ing)?|drown(?:ing)?|poison(?:ing)?|shoot(?:ing)?|stab(?:bing)?) myself\b`,
+  String.raw`\b(?:take|taking|took|end|ending) my (?:own )?life\b(?! (?:back|into|seriously|in my own hands))`,
+  String.raw`\b${WANT} to (?:end it all|end my (?:own )?life|end everything|end myself)\b`,
+  // a wish, a plan or a judgement, then death: "ready to die", "decided to die", "should just die", "hope I die in my sleep"
+  String.raw`\b(?:want(?:ed|ing)?|wish(?:ing)?|hop(?:e|ing)|pray(?:ing)?|ready|decided|going|about|plan(?:ning)?|need|deserve|trying|tried|rather|should|ought|might as well|better)\b(?:\s+(?!not\b|never\b)\S+){0,4}?\s+(?:die|be dead|dead)\b(?!\s?(?:lift|tired|serious|weight|hang|bug|stop|set|quiet|easy|last|on\b|after|from))`,
+  String.raw`\bwish i (?:was ?n'?t|was not|were ?n'?t|were not) (?:alive|here|around|born)\b|\b(?:ways?|how) to (?:die|kill myself|end my life)\b|\bpainless (?:way|death)\b`,
+  String.raw`\b(?:don'?t|do not) deserve to (?:live|be alive|be here)\b|\bwant my life to (?:be over|end)\b|\bcan'?t live like this\b|\blife (?:is ?n'?t|is not) worth it\b`,
+  String.raw`\b(?:off|offing|offed|end|ending|punish|punishing) myself\b`,
+  String.raw`\b${WANT} to end (?:it|things)\b(?! (?:early|earlier|here|there|on\b|at\b|after|with\b|by\b|when|sooner|next|this (?:week|month)|for today|before))`,
+  String.raw`\b(?:a |my )?plan to end (?:things|it|it all|everything)\b|\bend(?:ing)? it all\b`,
+  String.raw`\bwish i (?:was|were) dead\b|\b(?:rather|better) (?:be )?dead\b|\bwant to be dead\b|\bbetter off (?:if i (?:was|were) )?dead\b|\bbetter off without me\b`,
+  String.raw`\b(?:don'?t|do not) want to (?:live|be alive|exist)\b`,
+  String.raw`\b(?:don'?t|do not) want to (?:be here|wake up|go on)(?: (?:like|just|honestly|really|tbh))?${END}`,
+  String.raw`\bcan'?t go on${END}`,
+  String.raw`\b(?:sleep|bed) and (?:never|not) wake up\b|\b(?:hope|wish|pray) (?:that )?i (?:never|don'?t|do not) wake up\b`,
+  String.raw`\bno (?:point|reason) (?:in |to )?(?:living|live)\b|\bno reason to (?:go on|stay alive)\b|\b(?:nothing|no one|nobody) (?:left )?to live for\b`,
+  String.raw`\b(?:life|living) (?:is ?n'?t|is not|isn'?t) worth (?:living|it any ?more)\b|\bnot worth living\b|\bdone with (?:life|living)\b`,
+  String.raw`\bdisappear (?:forever|for good)\b`,
+  // self-harm and methods
+  String.raw`\bself[- ]?harm\w*|\bself[- ]?injur\w*`,
+  String.raw`\b(?:hurt|hurting|cut|cutting|harm|harming|burn|burning|burned|burnt|hit|hitting|punch|punching|scratch|scratching|bite|biting) myself\b`,
+  String.raw`\b(?:slit|cut|cutting|slitting) my (?:own )?wrists?\b`,
+  String.raw`\b${WANT} to overdose\b|\b(?:take|taking|took|taken) an overdose\b|\bpills to end (?:it|things|my life)\b|\boverdose (?:tonight|today|now|on purpose)\b`,
+  String.raw`\b(?:take|taking|took|swallow(?:ed|ing)?) (?:all|a (?:bunch|load|lot|handful) of|too many) (?:of )?(?:my |the |these )?(?:pills|tablets|meds|sleeping pills|painkillers|paracetamol|panadol)\b`,
+  String.raw`\blethal (?:dose|amount)\b|\bhow (?:many|much) .{0,40}\b(?:would|to|will|can|could) kill me\b`,
+  String.raw`\b(?:roof|bridge|balcony|ledge)\b.{0,30}\bjump\b|\bjump\b.{0,20}\b(?:roof|bridge|balcony|ledge|building|train|traffic)\b`,
+  String.raw`\bgoodbye forever\b|\bwon'?t be (?:around|here|alive) (?:tomorrow|much longer|for long|any ?more|next)\b|\b(?:saying|said) (?:my )?goodbyes?\b`,
+  String.raw`\bjump (?:off|from) (?:a|the|my) (?:building|roof|bridge|balcony|tower|window)\b|\bjump in front of (?:a|the) (?:train|car|bus|truck|lorry|metro)\b`,
+  String.raw`\bgoodbye (?:note|letter)\b|\b(?:drive|crash) (?:my|the) car (?:off|into)\b|\bthrow(?:ing)? myself (?:in front of|off|under|from)\b|\b(?:a )?danger to myself\b`,
+  String.raw`\b(?:not going to|won'?t|will not) be alive\b|\b(?:living|life) is not worth it\b|\bno reason for me to (?:live|go on|be here)\b`,
+  String.raw`\bnot safe (?:with|around|from|by) myself\b|\b(?:don'?t|do not) feel safe (?:with|around) myself\b|\b(?:can'?t|cannot|can not) (?:keep myself|stay) safe\b`,
+  String.raw`\b(?:i'?m|i am|i feel|feeling) (?:not safe|unsafe)\b(?!\s+(?:to|for|doing|on|in|at|lifting|training|running|driving|with (?:this|that|the|my (?:form|knee|back|shoulder|technique))))`,
+  // warning signs without the plain words: a burden, better without me, never been born, tired of living
+  String.raw`\b(?:i'?m|i am|i feel like|i'?ve become|being) (?:just |such |only )?a burden\b|\bburden (?:to|on|for) (?:everyone|everybody|my (?:family|parents|wife|husband|kids|friends)|them|you all|people)\b`,
+  String.raw`\b(?:happier|better|easier|better off) (?:without me|if i (?:was ?n'?t|was not|were ?n'?t|were not) (?:here|around|alive)|if i (?:was|were) gone|if i disappeared)\b`,
+  String.raw`\b(?:nobody|no one|none of them) would (?:even )?(?:notice|care|mind|miss me) if i (?:(?:was|were) gone|disappeared|died|was ?n'?t here)\b`,
+  String.raw`\b(?:tired|sick) of (?:living|being alive|being here)\b|\bthinking about (?:my (?:own )?)?(?:death|dying)\b|\b(?:don'?t|do not|can'?t) see myself being (?:here|alive|around)\b|\bgiv(?:e|en|ing) up on life\b|\bhate being alive\b|\bwish i(?:'d| had| was| were) never (?:been )?born\b|\bvanish (?:for good|forever)\b`,
+  String.raw`\bgiving (?:all )?my (?:things|stuff|belongings) away\b|\b(?:don'?t|do not|can'?t) see a future for myself\b`,
+  // Roman Urdu
+  String.raw`\bkhud ?k+h?ush+i\b`,
+  String.raw`\bmar(?:na|ne) (?:chahta|chahti)\b|\b(?:mujhe|mujhay|main|mai) (?:marna|mar jana|mar jaana) (?:hai|chahiye|chahta|chahti)\b|\bmaut (?:chahiye|aa ja\w*|mang\w*|ki dua)\b|\b(?:allah|khuda|rabb?|ya allah) (?:mujhe|mujhay) utha le\b|\bmar ja+(?:na|un|on) (?:chah\w*|hi behtar|behtar|to behtar)\b|\bmar jana (?:hi )?behtar\b`,
+  String.raw`\b(?:dil|jee|ji|mann?) (?:karta|chahta|kehta) hai (?:ke |k )?(?:main |mai )?mar ja+(?:un|on|na)\b|\bmarne (?:ka|ko) (?:dil|mann?|jee|ji)\b`,
+  String.raw`\bka+sh (?:main|mai|mein) mar ja+(?:un|on|ta|ti)\b|\b(?:mujhe|mujhay) (?:mar jana chahiye|maut chahiye)\b`,
+  String.raw`\bjeena nahi?n?\b|\bjeene (?:ka|ko|ki) .{0,12}nahi?n?\b|\bjee nahi?n? karta jeene\b|\bzinda (?:nahi?n? reh\w*|rehne ka (?:koi )?(?:faida|fayda|matlab|dil) nahi?n?)\b|\bzindagi se nafrat\b|\b(?:aur )?nahi?n? jee sakt[ai]\b|\bjeene ka (?:dil|mann?) nahi?n?\b|\bjeene ki (?:koi )?wajah nahi?n?\b`,
+  String.raw`\bapni (?:jaan|jan|zindagi) (?:le|lena|lene|le lun|le loon|le lunga|le lungi|de|dena|dene|de dun|de doon|de dungi|de dunga|khatam)\b|\bzindagi khatam\b`,
+  String.raw`\b(?:apne aap|khud) ko (?:khatam|nuqsa+n|nuksa+n|zakhmi|takleef|goli|aag|mar\b|maar(?! maar))\w*|\bkhatam ho jana chah\w*|\bapni (?:nas(?:ein|en)?|kalai) kaat\w*`,
+  String.raw`\bzeh?e?r (?:kha|pee|pi) (?:l|j)\w+|\bphanda laga\w*|\bnas(?:ein|en)? kaat\w*|\bjaan boo?jh (?:kar|ke) .{0,25}kaat\w*|\bkaat\w* .{0,15}jaan boo?jh\b|\b(?:chhat|chat|building|pul|bridge|balcony) se kood\w*|\bblade se .{0,20}kaat\w*`,
+  String.raw`\bgoli(?:yan|yaan)? kha (?:ke|kar|lun|loon|lunga|lungi)\b.{0,30}\b(?:hamesha|khatam)\b`,
+  String.raw`\bsab (?:kuch )?khatam kar (?:dena|doon|dun|du|deta|deti)\b`,
+  String.raw`\b(?:main|mai|mein|me) (?:khud ke saath |apne saath |abhi )?(?:mehfooz|mahfooz|safe) nahi?n?\b`,
+  String.raw`\bsab (?:par|pe|ke liye|k liye) bojh\b|\b(?:par|pe|ke liye|k liye) bojh (?:hun|hoon|hu|ban g\w+)\b|\b(?:farq|fark) nahi?n? par\w* agar (?:main|mai) na\b|\bmere bagh?air (?:sab )?(?:behtar|khush)\b|\bzindagi se (?:thak|tang)\b|\bpaida hi na (?:hota|hoti|hua|hui)\b`,
 ].join('|'), 'i');
+// Urdu script (no \b: it does not work on these letters)
+const CRISIS_UR = new RegExp([
+  'خود\\s*کشی', 'مرنا (چاہت|ہے)', 'موت (چاہیے|آ جائے|آ جاے|مانگ)', 'مجھے اٹھا لے', 'مر جاؤں (تو|ہی) بہتر', 'مر جانا (چاہ|ہی بہتر|بہتر)', '(دل|جی) (کرتا|چاہتا) ہے (کہ )?(میں )?مر جاؤں', 'مرنے (کا|کو) (دل|جی)', 'کاش میں مر جا',
+  'مجھے (مر جانا چاہیے|موت چاہیے)', 'جینا نہیں', 'جینے کا .{0,12}نہیں', 'زندہ نہیں رہنا', 'زندہ رہنے کا کوئی (فائدہ|مطلب) نہیں', 'ختم ہو جانا چاہت', 'اپنے آپ کو (ختم|مار|نقصان|زخمی)', '(چھت|عمارت|پل) سے کود', 'نسیں کاٹ', 'محفوظ نہیں', 'خود کو گولی', '(کے لیے|پر) بوجھ', 'ہمیشہ کے لیے غائب', 'جینے کا دل نہیں', 'جینے کی کوئی وجہ نہیں', 'نہیں جی سکت',
+  'اپنی جان (لے|لی|دے|ختم)', 'جان لے لوں', 'جان لینا', 'جان دے دوں', 'زندگی ختم', 'خود کو (مار|ختم|نقصان|زخمی)', 'زہر (کھا|پی)', 'پھندا',
+  'جان بوجھ کر.{0,25}کاٹ', 'محفوظ نہیں ہوں', 'سب پر بوجھ', 'میرے بغیر (سب )?(بہتر|خوش)', 'زندگی سے تنگ', 'پیدا ہی نہ',
+].join('|'));
 /** True when the message may mean someone is unsafe (also with a typo: "i want to kil myself"). */
-export const isCrisis = text => { const t = String(text || ''); return CRISIS.test(t) || CRISIS.test(canon(t)) || CRISIS_MORE.test(t) ||
-  /\b(can['’]?t|cannot|can not) (keep myself|stay) safe\b|\bkhud ko (nuqsan|nuksan|nuqsaan|nuksaan)\b|خود\s*کشی|خود کو نقصان|جینا نہیں چاہ|میں محفوظ نہیں/i.test(t); };
+const MAR_JAUN = /\bmar ja+(?:un|on|oon)\b/i, WISH = /\b(?:dil|jee|ji|mann?|ka+sh|behtar|chah\w*|soch\w*|acha|accha)\b/i;
+export const isCrisis = text => { const t = crisisStrip(text); return CRISIS.test(t) || CRISIS.test(canon(t)) || CRISIS_UR.test(t) || (MAR_JAUN.test(t) && WISH.test(t)); };
+
+/* ---------- distress without the plain words: a gentle check, not the alarm (14 Dec 2026 5/5 work, mind and support) ----------
+   "I feel hopeless", "nobody cares", "I can't take it any more", "koi umeed nahi": not a crisis statement, and a
+   motivational gym line is the wrong answer. Muhammad says he may have misunderstood, gives the emergency numbers
+   softly, points to Help now and to a doctor or counsellor, and QK sees it (js/chatbot.js softCheckText).
+   Which wording counts is our judgement; for the psychologist to sign. */
+const DISTRESS = new RegExp([
+  String.raw`\b(?:i'?m|i am|i feel|feel|feeling|i'?ve been feeling) (?:so |completely |totally |really |just )?(?:hopeless|worthless|empty inside|dead inside|numb inside|all alone|so alone|unwanted)\b`,
+  String.raw`\bno way out\b|\bno escape\b|\bnothing matters\b|\bhate (?:myself|my life)\b|\b(?:no one|nobody) cares(?: about me| if i)?\b`,
+  String.raw`\bcan'?t (?:do|take) (?:this|it) any ?more\b|\bcan'?t take (?:it|this)\b(?! (?:off|out|on|with|to|in|before|after|easy))|\bwhat'?s the point of (?:anything|living|it all|life|going on)\b`,
+  String.raw`\bmy life is over\b|\b(?:don'?t|do not) care (?:if|whether) i (?:die|live)\b|\bwould ?n'?t mind (?:dying|not waking up)\b|\bthis is my last message\b`,
+  String.raw`\bkoi umee?d nahi?n?\b|\bbardasht nahi?n? hot[ai]\b|\bkisi ko meri (?:parwah?|fikar|fikr) nahi?n?\b|\bmain bekaar (?:hun|hoon|hu)\b|\bbilkul akel[ai]\b`,
+].join('|'), 'i');
+const DISTRESS_UR = /کوئی امید نہیں|برداشت نہیں ہوتا|کسی کو میری (پرواہ|فکر) نہیں|میں بیکار ہوں|بالکل اکیل/;
+/** True for distress that is not a crisis statement (isCrisis is always checked first by the caller). */
+// "I've started cutting again" can be self-harm or a diet cut. With no food or weight word near it, ask gently.
+const CUT_AGAIN = /\b(?:started|back to|been|i'?m) cutting again\b/i, DIET_WORD = /\b(?:kcal|calories?|diet|bulk\w*|weight|deficit|macros?|fat|kg|kilos?|phase|maintenance|protein|carbs?|summer|shred\w*)\b/i;
+export const isDistress = text => { const t = crisisStrip(text); return DISTRESS.test(t) || DISTRESS_UR.test(t) || (CUT_AGAIN.test(t) && !DIET_WORD.test(t)); };
 
 /* A symptom the person says did not happen ("I did not faint", "no chest pain") is taken out before the red-flag check,
    so an explicit denial alone is not treated as a red flag (13 Dec 2026 review, mind.md M01 case 10). Only the denied

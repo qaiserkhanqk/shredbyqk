@@ -65,6 +65,11 @@ export function rehabRaiseLine(c) {
   return Number.isFinite(range) ? Math.min(def, range - REHAB_RAISE.personalMargin) : def;
 }
 
+function bodyScale(s) {
+  const ok = q => q && (q.v ?? 1) >= 0.3, seg = (a, b) => (ok(a) && ok(b) ? dist(a, b) : 0);
+  const v = Math.max(seg(s.sh, s.hip), seg(s.hip, s.kn), seg(s.kn, s.an));
+  return v > 0 ? v : null;
+}
 // Signed offset of p from line a->c as a fraction of |ac|. Negative = above the line on screen.
 function offsetFromLine(a, p, c) {
   const L = dist(a, c) || 1;
@@ -94,6 +99,11 @@ function common(p, side) {
     // Head in line with the back: ear-shoulder-hip, ~170-180 neutral; looking up hard or letting the head drop bends it.
     neck: s.ear && s.ear.v >= 0.5 ? angle(s.ear, s.sh, s.hip) : null,
     torsoLean: fromVertical(s.hip, s.sh),
+    // Thigh from vertical, degrees: ~0-20 standing or hinging, 60-90 in a push-up or plank (posture gates, 14 Dec 2026).
+    thighLean: s.hip && s.kn && (s.hip.v ?? 1) >= 0.3 && (s.kn.v ?? 1) >= 0.3 ? fromVertical(s.hip, s.kn) : null,
+    // Body size in the picture, pixels: the longest of torso, thigh and shin (one of them is always close to side-on to
+    // the lens, so leaning or squatting barely changes it). It grows when the person walks towards the camera.
+    scale: bodyScale(s),
     // Segment ratios: limb proportions change "correct" positions from person to person.
     femurTorso: dist(s.hip, s.kn) / (dist(s.sh, s.hip) || 1),
     // Side-on or facing the camera, from this frame alone (the rep engine can re-decide its view from these: autoView).
@@ -170,6 +180,13 @@ const movedBy = (m, c, k, lim) => !!c?.top && c.top[k] != null && Math.abs(m[k] 
 export const STAND_KNEE_RATIO = 0.75;
 // LUNGE_HIP_MAX: lunge bottom, hips above the floor as a share of standing (see lu_depth).
 export const LUNGE_HIP_MAX = 0.7;
+// HEEL_LIFT (14 Dec 2026, QK's goblet squats with 25 kg: heels lifting, not caught). The heel's rise above its own
+//   standing position, as a share of foot length (heel to toes): 0.17 is the foot tipped about 10° (sin 10° = 0.17),
+//   roughly 3-4 cm under the heel of an adult foot. It was 0.3 (about 17°, 6 cm+): only a heel far off the floor showed.
+//   OUR JUDGEMENT, not a published cut-off: research links limited ankle bend to heel lift and knee/trunk changes in the
+//   squat (docs/research/sets-warmup-failure-2026-12-14.md, part C) but gives no camera threshold. Needs real clips.
+// FEET_VIS: the heel and toe landmarks must be at least this clear, else the heels are "not seen", never "fine".
+export const HEEL_LIFT = 0.17, FEET_VIS = 0.5;
 export const VALGUS_RATIO = 0.9, STACK_MAX = 0.35, ROUND_DEG = 15, ARCH_DEG = 8, SQUARE_MAX_DEG = 30;
 // Side-shift checks need the body square to the camera (turnOf below); unknown turn (no 3D landmarks) = judged as before.
 const squareOn = c => !(c?.top?.turn > SQUARE_MAX_DEG);
@@ -203,6 +220,20 @@ const FREE_SQUATS = ex => !!ex.free;
 const FEET_DOWN_PRESS = ex => ex.bench === 'feet';
 const BENCH_PRESS = ex => !!ex.bench;
 
+// Posture gates (14 Dec 2026, QK's phone). All OUR JUDGEMENT (set on synthetic poses, tests/qk-1214-camera.test.mjs):
+// PRONE: push-up / plank position. torsoMin and thighMin: trunk and thigh at least this far from vertical (an incline
+//   push-up on a table is about 40-45°; standing or a standing hinge leaves the thigh under 25°). A wall push-up
+//   (body 15-20° from upright) is NOT counted by the camera: it cannot be told from standing. handBelow: wrists below the shoulders by this share of the trunk. shRise: shoulders rise this share of
+//   the trunk from the bottom of the rep to the top.
+// THRUST_TORSO_MIN: hip thrust / bridge top, trunk from vertical. HINGE_TORSO_MIN + KNEE_LIFT_THIGH: a "hinge" whose
+//   trunk stays within 20° of upright while the thigh swings past 40° is a knee lift, not a hinge.
+export const PRONE = Object.freeze({ torsoMin: 35, thighMin: 30, handBelow: 0.2, shRise: 0.08 });
+export const THRUST_TORSO_MIN = 40, HINGE_TORSO_MIN = 20, KNEE_LIFT_THIGH = 40;
+// Floor and seat exercises (crunch, leg raise, leg extension, leg curl): degrees from upright. [J], 14 Dec 2026.
+export const FLOOR = { trunkDown: 50, thighSeat: 45, thighUp: 30 };
+const proneBody = m => (m.torsoLean == null || m.torsoLean >= PRONE.torsoMin) && (m.thighLean == null || m.thighLean >= PRONE.thighMin);
+const handsBelow = m => { const s = m.s; if (!s?.wr || !s?.sh || (s.wr.v ?? 1) < 0.3) return true; return s.wr.y - s.sh.y > PRONE.handBelow * (dist(s.sh, s.hip) || 1); };
+
 const squatLeanLimit = m => Math.min(60, Math.max(38, 45 + (m.femurTorso - 0.85) * 60));
 
 export const EXERCISES = {
@@ -219,7 +250,8 @@ export const EXERCISES = {
       m.armFlex = angle(s.hip, s.sh, s.el); // upper arm vs torso: high in a front rack, low if the elbows drop
       // Heel rise: how far the heel sits above the toe, as a fraction of foot length.
       // Judged against the lifter's own standing value (ctx.base), so camera tilt cancels out.
-      if (s.he && s.ft && s.he.v > 0.4 && s.ft.v > 0.4) m.heelLift = (s.ft.y - s.he.y) / (dist(s.he, s.ft) || 1);
+      // Only when the heel and toes are clearly seen (FEET_VIS): a guessed foot gives a guessed heel.
+      if (s.he && s.ft && s.he.v >= FEET_VIS && s.ft.v >= FEET_VIS) m.heelLift = (s.ft.y - s.he.y) / (dist(s.he, s.ft) || 1);
       // Knee and ankle gaps and each foot's standing reference (js/kneecave.js) in every view: the knee-cave check
       // decides from the body's turn whether it can see the knees (square on or three-quarter), not from the view.
       m.kneeGap = dist(p[25], p[26]);
@@ -236,7 +268,7 @@ export const EXERCISES = {
         cue: 'Knees drifting in. Push them out over your toes.', yes: 'Yes, knees tracking out. That\'s it.', tag: 'Knees out', src: 'S1',
         why: 'Knees caving in (valgus) shifts load onto the inner knee ligaments.' },
       { id: 'sq_heels', view: 'side', only: FREE_SQUATS, priority: 2,
-        test: (m, c) => m.heelLift != null && c?.base?.heelLift != null && m.heelLift - c.base.heelLift > 0.3,
+        test: (m, c) => m.heelLift != null && c?.base?.heelLift != null && m.heelLift - c.base.heelLift > HEEL_LIFT,
         cue: 'Keep your whole foot down and push the floor away through your heels.', yes: 'Heels down. Much better.', tag: 'Heels down', src: 'S1',
         why: 'When the heels lift, the weight rolls onto the toes and the knees take load the hips should share.' },
       { id: 'sq_feet', priority: 2, test: (m, c) => feetMoved(m, c, 0.2),
@@ -276,6 +308,10 @@ export const EXERCISES = {
 
   hipThrust: {
     track: 'hip', name: 'Hip Thrust', view: 'side', primary: 'hip', downT: 125, upT: 155, concentric: 'up',
+    // Shoulders on the bench or the floor: the trunk is tipped well back at the top. A standing hinge opens the hip the
+    // same way with the trunk upright, so it is not a hip thrust rep (posture audit, 14 Dec 2026).
+    posture: m => m.torsoLean == null || m.torsoLean >= THRUST_TORSO_MIN, postureAt: 'top',
+    postureSay: 'is done with your shoulders on a bench or the floor',
     setup: 'Side-on, camera at bench height about two metres away. Shoulders, hips, knees and feet visible.',
     metrics(p, view, side) {
       const m = common(p, side);
@@ -307,6 +343,11 @@ export const EXERCISES = {
 
   pushUp: {
     track: 'sh', name: 'Push-up', view: 'side', primary: 'elbow', downT: 105, upT: 150, concentric: 'up',
+    // QK's phone, 14 Dec 2026: standing and hip-hinging counted as a push-up, and so did standing and pushing the arms
+    // forward. A push-up rep needs the push-up position from start to finish: body near horizontal (trunk AND thighs),
+    // hands on the floor or a support below the shoulders, and the shoulders travelling up as the arms straighten.
+    posture: m => proneBody(m) && handsBelow(m), minShRise: PRONE.shRise,
+    postureSay: 'is done in the push-up position: hands down, body in one line',
     setup: 'Camera on the floor, side-on, about two metres away.',
     metrics(p, view, side) {
       const m = common(p, side);
@@ -344,6 +385,9 @@ export const EXERCISES = {
     // A hinge keeps the knees soft: a squat (knees well bent at the bottom) is not an RDL rep. Not for lifts that start
     // from the floor with bent knees (deadlift, clean and snatch deadlifts, swings, pull-throughs).
     shape: (_t, bottom, ex) => bottom?.knee == null || ex?.skipRules?.includes('rdl_squat') || /clean|snatch/i.test(ex?.name || '') || bottom.knee >= SHAPE.hingeKneeMin,
+    // A hinge tips the trunk forward. Lifting a knee (a step, a march) closes the hip angle with the trunk upright and the
+    // thigh swung up: not a rep.
+    bottomOk: b => !(b?.thighLean > KNEE_LIFT_THIGH && b?.torsoLean < HINGE_TORSO_MIN),
     setup: 'Side-on, camera at hip height, whole body in frame.',
     metrics(p, view, side) {
       const m = common(p, side), s = m.s, T = dist(s.sh, s.hip) || 1;
@@ -465,6 +509,9 @@ export const EXERCISES = {
 
   lunge: {
     track: 'hip', name: 'Lunge', view: 'side', primary: 'knee', downT: 115, upT: 155, concentric: 'up',
+    // The hips drop in a lunge, split squat or step-up and come back up. Walking bends the knee as far without the hips
+    // dropping, so a rep needs the hips to rise from the bottom by a tenth of the trunk length (true when unseen).
+    minHipRise: 0.1,
     setup: 'Side-on, camera at hip height. Leave room in frame for the step.',
     metrics(p, view, side) {
       const m = common(p, side), s = m.s;
@@ -619,6 +666,8 @@ export const EXERCISES = {
 
   vPull: {
     track: 'wr', name: 'Vertical Pull', view: 'front', primary: 'elbow', downT: 85, upT: 150, concentric: 'down',
+    // The arms finish long ABOVE the shoulders (a pull-up's hang, a pulldown's top). A curl straightens the arm by the side.
+    shape: top => top.armOut == null || top.armOut >= SHAPE.pullOverheadMin,
     setup: 'Facing the camera, arms and hands fully in frame at the top.',
     metrics(p, view, side) {
       const m = common(p, side);
@@ -693,6 +742,8 @@ export const EXERCISES = {
 
   dip: {
     track: 'sh', name: 'Dip', view: 'side', primary: 'elbow', downT: 110, upT: 150, concentric: 'up',
+    // Arms straighten down by the sides (or behind, on a bench). Pushing the hands out in front is not a dip.
+    shape: top => top.armOut == null || top.armOut <= SHAPE.dipArmMax,
     setup: 'Side-on, camera at chest height. Whole upper body in frame.',
     metrics: (p, view, side) => common(p, side),
     bottom: [
@@ -806,6 +857,8 @@ export const EXERCISES = {
     track: 'sh', name: 'Crunch', view: 'side', primary: 'torsoAngle', downT: 72, upT: 82, concentric: 'down', minRange: 12,
     setup: 'Lying side-on to the camera, camera on the floor about two metres away.',
     metrics(p, view, side) { const m = common(p, side); m.torsoAngle = fromVertical(m.s.hip, m.s.sh); return m; },
+    // Standing and bowing forward (straight legs under the hips) is not a crunch (14 Dec 2026 posture audit). [J]
+    bottomOk: b => !(b?.thighLean != null && b.thighLean < FLOOR.thighUp && b?.knee != null && b.knee > 150),
     bottom: [
       { id: 'cr_short', priority: 3, test: m => m.torsoAngle > 68, cue: 'Bring your chest down toward your belt.', yes: 'Good crunch.',
         why: 'The abs flex the spine. Curling, not just lifting the head, is what trains them.' },
@@ -816,6 +869,9 @@ export const EXERCISES = {
     track: 'an', name: 'Leg Raise', view: 'side', primary: 'hipLine', downT: 125, upT: 160, concentric: 'down',
     setup: 'Side-on to the camera, whole body in frame.',
     metrics(p, view, side) { const m = common(p, side); m.hipLine = angle(m.s.sh, m.s.hip, m.s.an); return m; },
+    // The trunk is lying down, or hanging with the hands above the shoulders, at both ends of the rep: a standing hip
+    // hinge closes the same angle but starts upright with the hands down (14 Dec 2026 posture audit). [J]
+    posture: m => m.torsoLean == null || m.torsoLean >= FLOOR.trunkDown || !!(m.s?.wr && m.s?.sh && m.s.wr.y < m.s.sh.y),
     bottom: [
       { id: 'lr_high', priority: 3, test: (m, c) => m.hipLine > lim(c, 'legRaise', 115), cue: 'Lift your legs up to ninety degrees.', yes: 'Good height.',
         why: 'Lifting higher makes the lower abs curl the pelvis, not just the hip flexors.' },
@@ -826,6 +882,9 @@ export const EXERCISES = {
     track: 'an', name: 'Leg Extension', view: 'side', primary: 'knee', downT: 110, upT: 160, concentric: 'up',
     setup: 'Side-on to the camera, hip, knee and ankle in frame.',
     metrics: (p, view, side) => common(p, side),
+    // Seated: the thigh rests on the seat. Standing up from a squat straightens the knee too, with the thigh upright
+    // at the top (14 Dec 2026 posture audit). [J]
+    posture: m => m.thighLean == null || m.thighLean >= FLOOR.thighSeat, postureAt: 'top',
     top: [{ id: 'ke_lockout', priority: 3, test: (m, c) => m.knee < lim(c, 'lockKnee', 165), cue: 'Kick the pad all the way up until it stops.', yes: 'Full squeeze.', why: 'The quads are fully contracted only at full knee extension.' }],
   },
 
@@ -833,12 +892,17 @@ export const EXERCISES = {
     track: 'an', name: 'Leg Curl', view: 'side', primary: 'knee', downT: 95, upT: 150, concentric: 'down',
     setup: 'Side-on to the camera, hip, knee and ankle in frame.',
     metrics: (p, view, side) => common(p, side),
+    // Lying or seated: with the leg straight the thigh is near level. Standing and squatting or kicking a heel back
+    // bends the knee the same way with the thigh upright (14 Dec 2026 posture audit). [J]
+    posture: m => m.thighLean == null || m.thighLean >= FLOOR.thighSeat, postureAt: 'top',
     bottom: [{ id: 'kf_short', priority: 3, test: m => m.knee > 85, cue: 'Curl your heels all the way towards your glutes.', yes: 'Full curl.', why: 'Hamstrings are trained best through their full range.' }],
     top: [{ id: 'kf_extend', priority: 3, test: (m, c) => m.knee < lim(c, 'reachKnee', 150), cue: 'Let your legs straighten fully between reps.', yes: 'Full stretch.', why: 'The stretched position builds the most hamstring strength.' }],
   },
 
   plank: {
     track: 'hip', name: 'Plank', view: 'side', primary: 'line', downT: -1, upT: 999, hold: true, concentric: 'up',
+    // Seconds only count in the plank position (body near horizontal): standing in front of the camera is not a plank.
+    posture: m => proneBody(m),
     setup: 'Side-on to the camera, camera on the floor about two metres away.',
     metrics(p, view, side) {
       const m = common(p, side);
@@ -906,7 +970,7 @@ export const allRules = ex => [...(ex.bottom || []), ...(ex.ascent || []), ...(e
  */
 // A rep takes at least this long from leaving the top to getting back (fast reps are ~0.8–1 s), and moves the main
 // joint at least this far. Lying exercises need the torso at least this far from upright.
-const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T', 'armOut', 'turn', 'spineBend', 'leanBack', 'standH', 'kcShinL', 'kcShinR', 'kcToeL', 'kcToeR'];
+const STEADY_KEYS = ['anXn', 'hipXn', 'shiftXn', 'sideTilt', 'anX', 'T', 'armOut', 'turn', 'spineBend', 'leanBack', 'standH', 'kcShinL', 'kcShinR', 'kcToeL', 'kcToeR', 'heelLift', 'scale'];
 /** Movement fingerprints (degrees of upper arm from the body, at the straight-arm end of the rep). */
 /** Counting starts only after this many steady frames in the start position (a new camera's first frames jump). */
 export const READY_FRAMES = 15, SIT_MAX_DROP = 0.45, STAND_MIN = 1.3, STAND_OF_MAP = 0.8;
@@ -916,7 +980,7 @@ export function notStanding(m, ex, standRef) {
   if (m.thighDrop != null && m.thighDrop < SIT_MAX_DROP) return true;
   return m.standH != null && m.standH < (standRef ? standRef * STAND_OF_MAP : STAND_MIN);
 }
-export const SHAPE = { curlMax: 45, pressMin: 55, overheadMin: 120, hingeKneeMin: 110, WRONG_REPS: 2 };
+export const SHAPE = { curlMax: 45, pressMin: 55, overheadMin: 120, hingeKneeMin: 110, pullOverheadMin: 100, dipArmMax: 75, WRONG_REPS: 2 };
 export const MIN_REP_MS = 500, MIN_ROM_DEG = 25, LYING_MIN = 40, WRONG_POSE_FRAMES = 45; // 40: an incline bench (up to 45° from flat) still counts
 /** Side lock: the other side must look clearer by this much summed visibility (6 joints) for this many frames in a row. */
 export const SIDE_SWITCH_VIS = 0.1, SIDE_SWITCH_FRAMES = 10;
@@ -933,6 +997,16 @@ export const SHALLOW = { id: 'shallow', priority: 1, cue: 'That one was too shor
 // with the depth reached, so the screen can say "Not counted" on that rep. Not a form fault: never in the fault tally.
 export const NOT_DEEP = { id: 'not_deep', priority: 1, cue: 'Not counted. Go down to about thigh-parallel.', yes: 'That one counted.', tag: 'Lower', wrong: 'Not deep enough to count',
   why: 'A squat rep counts at about thigh-parallel (knee bent to about 90°) or deeper.' };
+
+// "Set ended" guard (14 Dec 2026, QK's phone: after a set, walking to pick up the phone counted 2 more reps).
+// When the counter starts it remembers where the lifter is and how big they are in the picture (home). Counting pauses
+// ('away' event) when, for `frames` frames in a row, the body is `grow`× bigger or `shrink`× smaller than at home
+// (walking to or from the camera), or the hips are more than `walk` body-lengths (longest of trunk, thigh, shin) sideways from home, or the exercise position is
+// lost for `poseFrames` (stood up from push-ups). It starts again only back near home (within `backScale` in size and
+// `backWalk` in place) in the start position. All OUR JUDGEMENT, set on synthetic walks; needs real clips.
+export const AWAY = Object.freeze({ grow: 1.35, shrink: 0.65, walk: 1.0, frames: 8, poseFrames: 30, backScale: 0.25, backWalk: 0.6, notHomeFrames: 30 });
+/** A rep's bottom frame was unclear: a clear frame within this many degrees of it is judged instead (14 Dec 2026). */
+export const NEAR_BOTTOM_DEG = 8;
 
 /** Is this exercise done standing? Leg patterns always; arm patterns unless the name says seated, bench, machine… */
 export const standingFor = ex => ['squat', 'rdl', 'lunge', 'calf', 'olyPull'].includes(ex.patternKey || '') ||
@@ -955,7 +1029,7 @@ export class RepEngine {
     this.faultTally = {}; this.tempo = []; // [{ecc, con}] seconds per rep
     this.tLeaveTop = null; this.tBottom = null; this.roms = [];
     this.base = null; this.ascentSnap = null; // base = start position (standing / set up on the bench)
-    this.liveSeen = new Set(); this.liveCount = {};
+    this.liveSeen = new Set(); this.liveCount = {}; this.bottomSure = null;
     this.unsureReps = 0; this.checkTally = {}; // reps counted but not judged (joint hidden); screening flags
     // Depth line (squats): a rep counts only at about 90° knee / thigh-parallel or deeper, unless a rehab plan or the
     // lifter's own range sets a smaller one. this.dep follows the deepest point of the rep in progress.
@@ -965,6 +1039,40 @@ export class RepEngine {
     // rehab plan (P.rehab). opts.collect keeps each rep's frames on the rep event (modelRows), for training and logs.
     this.modelOn = opts?.model !== false && !!(modelFor(ex.libId, 'side') || modelFor(ex.libId, 'front')) && (!!ex.rehab || !!P?.rehab);
     this.collect = this.modelOn || !!opts?.collect; this.modelLog = []; this.pre = []; this.repRows = null; this.repAlways = new Set();
+    // One tally for "clean": goodReps is the ONLY clean count (live label, voice, streak, summary, saved set all read it).
+    this.alwaysReps = {}; this.feetUnseenReps = 0; this.cleanStreak = 0; this.bestStreak = 0;
+    this.home = null; this.away = null; this.awayN = 0; this.offPoseN = 0; this.notHomeN = 0;
+    // Walking exercises move through the picture on purpose: no place check (lunge family), no guard at all (walks, carries).
+    this.guardOff = !!ex.hold || /walking|sandbag|carry|sled/i.test(ex.name || '');
+    this.placeOff = this.guardOff || (ex.patternKey || '') === 'lunge' || /lunge|step/i.test(ex.name || '');
+  }
+  /** Reps counted but not judged, and reps judged: clean + faulty = judged; judged + notJudged = reps. */
+  get judgedReps() { return this.reps - this.unsureReps - (this.modelUnsureReps || 0) - (this.pendingTop ? 1 : 0); }
+  /** Is the lifter near where the set started (size in the picture, and place unless the exercise travels)? */
+  nearHome(m) {
+    const h = this.home; if (!h || !(m.scale > 0)) return true;
+    if (Math.abs(m.scale / h.scale - 1) > AWAY.backScale) return false;
+    const x = m.s?.hip?.x;
+    return this.placeOff || h.x == null || x == null || Math.abs(x - h.x) / h.scale <= AWAY.backWalk;
+  }
+  /** Pause counting: the lifter left the spot or the exercise position. A rep in progress is dropped; a rep already
+   *  counted and waiting for its lockout check is judged now. Returns the events to send. */
+  leave(why, t) {
+    const ev = [];
+    if (this.pendingTop) ev.push(...this.finishRep());
+    this.away = { why, t }; this.awayN = 0; this.offPoseN = 0; this.notHomeN = 0;
+    this.phase = 'top'; this.dep = this.newDep(); this.gapPending = false; this.gapLow = null; this.dipMin = null;
+    this.disarm(); this.topSnap = null;
+    ev.push({ type: 'away', why, reps: this.reps });
+    return ev;
+  }
+  /** The app's "carry on here" button: the lifter really did move; this is the new spot. */
+  rehome() { this.away = null; this.home = null; this.disarm(); }
+  /** The rep's shoulders rose from the bottom by the exercise's minimum (true when it can't be measured). */
+  shRose(m) {
+    const b = this.bottomSnap, r = this.ex.minShRise;
+    if (!r || !b?.s?.sh || !m.s?.sh || (b.s.sh.v ?? 1) < 0.3 || (m.s.sh.v ?? 1) < 0.3) return true;
+    return (b.s.sh.y - m.s.sh.y) / (b.T || dist(b.s.sh, b.s.hip) || 1) >= r;
   }
   newDep() { return { reached: false, n: 0, known: false, gap: false, best: null }; }
   /** Is a rep under way (past the start of the way down)? A short loss of the body then mustn't restart the set. */
@@ -1108,6 +1216,15 @@ export class RepEngine {
       return events;
     }
     this.wrongPose = 0;
+    const poseGate = ex.posture && ex.postureAt !== 'top' && !ex.hold ? ex.posture : null;
+    // Paused after leaving the spot or the position: nothing arms or counts until the lifter is back near home, in the
+    // exercise position, for a few frames. Then the usual start-position wait runs again.
+    if (this.away) {
+      const back = this.nearHome(m) && (!poseGate || poseGate(m));
+      this.awayN = back ? this.awayN + 1 : 0;
+      if (this.awayN < AWAY.frames) return events;
+      this.away = null; this.awayN = 0; events.push({ type: 'back' });
+    }
     // Start position first (QK's phone, 2026-11-30: switching camera counted 2 reps): nothing counts until the lifter
     // has been seen steadily at the start of the movement for READY_FRAMES frames. Re-armed after losing the body.
     if (!this.armed) {
@@ -1116,7 +1233,12 @@ export class RepEngine {
       // Arms on steadiness alone (audit 2026-12-06: with borderline visibility every frame was "unsure", the counter never
       // started and said nothing). Reps seen unclearly are still counted but not judged (per-rep unsure, below).
       // engine.unclear: ~2 s at the start with the joints unclear, for the caller to ask for a better camera position.
-      const h = this.hist, steady = h.length >= 5 && Math.max(...h) - Math.min(...h) < 8;
+      // 14 Dec 2026: the start position must also be THIS exercise's position (push-ups: down on the hands, body in one
+      // line), and, once reps have been counted, near where the set started: a new "start" beside the phone is not the
+      // same set. Steady but somewhere else for ~1 s: the set is paused and the app says so.
+      const h = this.hist, inPose = !poseGate || poseGate(m), atHome = this.guardOff || !this.reps || this.nearHome(m);
+      const steady = h.length >= 5 && Math.max(...h) - Math.min(...h) < 8 && inPose && atHome;
+      if (!atHome && inPose) { if (++this.notHomeN >= AWAY.notHomeFrames) return this.leave('moved', t); } else this.notHomeN = 0;
       this.readyN = steady ? (this.readyN || 0) + 1 : 0;
       this.unclearN = m.unsure ? (this.unclearN || 0) + 1 : 0; this.unclear = this.unclearN >= UNCLEAR_FRAMES;
       if (this.autoView && m.viewGuess) { (this.viewVotes ||= []).push(m.viewGuess); if (this.viewVotes.length > READY_FRAMES) this.viewVotes.shift(); }
@@ -1127,10 +1249,25 @@ export class RepEngine {
         const other = this.view === 'front' ? 'side' : 'front', n = this.viewVotes.filter(x => x === other).length;
         if (n >= AUTO_VIEW_SHARE * this.viewVotes.length) { this.view = other; this.readyN = READY_FRAMES - 5; this.recent = []; this.viewVotes = []; return events; }
       }
-      if (this.readyN >= READY_FRAMES) { this.armed = true; this.unclearN = 0; this.unclear = false; this.phase = v < this.downT ? 'bottom' : 'top'; if (this.phase === 'bottom') { this.base ||= { ...this.topSnap }; this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {}; } }
+      if (this.readyN >= READY_FRAMES) {
+        // Home: where the set starts and how big the lifter is there. Kept for the whole set once a rep has counted.
+        if ((!this.home || !this.reps) && this.topSnap?.scale > 0) this.home = { scale: this.topSnap.scale, x: this.topSnap.s?.hip?.x ?? null };
+        this.offPoseN = 0; this.driftN = 0;
+      }
+      if (this.readyN >= READY_FRAMES) { this.armed = true; this.unclearN = 0; this.unclear = false; this.phase = v < this.downT ? 'bottom' : 'top'; if (this.phase === 'bottom') { this.base ||= { ...this.topSnap }; this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {}; this.bottomSure = null; } }
       return events;
     }
 
+    // Set-ended guard: bigger or smaller in the picture, feet far from home, or the exercise position lost.
+    if (!this.guardOff && this.home && m.scale > 0) {
+      const k = m.scale / this.home.scale, hx = m.s?.hip?.x, far = !this.placeOff && this.home.x != null && hx != null && Math.abs(hx - this.home.x) / this.home.scale > AWAY.walk;
+      this.driftN = k > AWAY.grow || k < AWAY.shrink || far ? (this.driftN || 0) + 1 : 0;
+      if (this.driftN >= AWAY.frames) return [...events, ...this.leave(k > AWAY.grow ? 'closer' : k < AWAY.shrink ? 'further' : 'moved', t)];
+    }
+    if (poseGate) {
+      this.offPoseN = poseGate(m) ? 0 : this.offPoseN + 1;
+      if (this.offPoseN >= AWAY.poseFrames) { if (this.reps) return [...events, ...this.leave('position', t)]; this.disarm(); this.offPoseN = 0; return events; }
+    }
     // First frame after frames were lost (gap): still going down → the bottom will be seen; otherwise the lifter turned
     // round while unseen, so the bottom of the rep is taken as unseen (counted, not judged, if they stand back up).
     if (this.gapPending) {
@@ -1138,7 +1275,7 @@ export class RepEngine {
       if (v < this.gapLow - 3) this.dep.gap = false;
       else if (this.phase === 'top') {
         this.base ||= { ...this.topSnap }; this.phase = 'bottom'; this.bottomSnap = { ...m, [ex.primary]: Math.min(this.gapLow, v), unsure: true };
-        this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {};
+        this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {}; this.bottomSure = null;
       }
       this.gapLow = null;
     }
@@ -1149,9 +1286,11 @@ export class RepEngine {
       // Relative lines (rehab raise): measured from where this person rests, so a small-range rep still counts.
       if (ex.relRise && this.topSnap) { const rest = this.topSnap[ex.primary]; this.downT = rest - ex.relRise; this.upT = rest - ex.relBack; }
       this.watchShallow(v, m, t, events);
-      if (v < this.downT) { this.base ||= { ...this.topSnap }; this.phase = 'bottom'; this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {}; }
+      if (v < this.downT) { this.base ||= { ...this.topSnap }; this.phase = 'bottom'; this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; this.liveSeen = new Set(); this.liveCount = {}; this.bottomSure = null; }
     } else {
       if (v < this.bottomSnap[ex.primary]) { this.bottomSnap = { ...m }; this.tBottom = t; this.ascentSnap = null; }
+      // The deepest frame that was seen clearly (see NEAR_BOTTOM_DEG).
+      if (!m.unsure && (!this.bottomSure || v <= this.bottomSure[ex.primary])) this.bottomSure = { ...m };
       const b = this.bottomSnap[ex.primary];
       // LIVE: faults that can be judged mid-rep are reported the moment they show (held ~0.2 s),
       // so the coach can correct the rep while it's happening, like a coach standing next to you.
@@ -1184,6 +1323,12 @@ export class RepEngine {
         this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1; this.dep = this.newDep();
         if ((this.sitting = (this.sitting || 0) + 1) === 1) events.push({ type: 'posture', need: 'standing' });
       }
+      // Not this exercise's position (14 Dec 2026): standing and hinging or pushing the arms forward is not a push-up; a
+      // knee lift is not a hinge. Not counted. Said once a set.
+      else if (v > this.upT && ((ex.posture && ((ex.postureAt !== 'top' && !ex.posture(this.bottomSnap)) || !ex.posture(m))) || (ex.bottomOk && !ex.bottomOk(this.bottomSnap)) || !this.shRose(m))) {
+        this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1; this.dep = this.newDep();
+        if ((this.offPosition = (this.offPosition || 0) + 1) === 1) events.push({ type: 'posture', need: 'position' });
+      }
       else if (v > this.upT && ex.shape && !ex.shape(this.steadySnap(m), this.bottomSnap, ex)) {
         this.phase = 'top'; this.topSnap = this.steadySnap(m); this.tLeaveTop = t; this.rejected = (this.rejected || 0) + 1; this.dep = this.newDep();
         if ((this.wrongShape = (this.wrongShape || 0) + 1) === SHAPE.WRONG_REPS) events.push({ type: 'posture', need: 'shape' });
@@ -1198,6 +1343,10 @@ export class RepEngine {
         this.wrongShape = 0; this.tCounted = t;
         const depthUnseen = this.depthOn && !this.dep.reached; // only here when the depth couldn't be seen
         if (depthUnseen) this.bottomSnap = { ...this.bottomSnap, unsure: true };
+        // The very bottom frame was unclear (a weight or an arm in front of the knee) but a clear frame sits within a few
+        // degrees of it: judge the rep on that frame, at the depth that was counted, instead of leaving it "not judged"
+        // (QK's goblet squats, 14 Dec 2026: 13 good reps, 1 judged).
+        else if (this.bottomSnap.unsure && this.bottomSure && this.bottomSure[ex.primary] - this.bottomSnap[ex.primary] <= NEAR_BOTTOM_DEG) this.bottomSnap = { ...this.bottomSure, [ex.primary]: this.bottomSnap[ex.primary] };
         this.repDepth = this.depthOn ? { reached: this.dep.reached, unseen: depthUnseen, best: this.dep.best } : null; this.dep = this.newDep();
         const bs = this.bottomSnap, r2 = x => x == null ? null : Math.round(x * 100) / 100;
         this.lastCount = { bottom: Math.round(bs[ex.primary]), top: Math.round(v), standH: r2(m.standH), standRef: r2(this.standRef), thighDrop: r2(m.thighDrop),
@@ -1230,48 +1379,73 @@ export class RepEngine {
     // Give ~12 frames at the top to reach full lockout before judging it.
     if (this.pendingTop) {
       if (v > this.topSnap[ex.primary]) { this.topSnap = this.steadySnap(m); this.tLeaveTop = t; }
-      if (++this.topFrames >= 12 || this.phase === 'bottom') {
-        this.pendingTop = false;
-        const c = { ...this.ctx(), bottom: this.repBottom };
-        const found = [...this.repFaults, ...(this.topSnap.unsure ? [] : this.rules(ex.top).filter(r => r.test(this.topSnap, c)))]
-          .sort((a, b) => a.priority - b.priority);
-        let faults = found.filter(f => !f.screen), checks = found.filter(f => f.screen);
-        const unsure = this.repUnsure;
-        // Form model (js/rehab-model.js): decides the rep where it beat the rules on the lab data. Rule faults it clears
-        // become replay notes (checks), not dropped; a fault only it sees gets the general "check this rep" flag; strong
-        // disagreement is shown as "not sure".
-        const rows = this.repRows || [], ruleFlag = faults.length > 0 || this.repAlways.size > 0;
-        const model = this.modelOn && !unsure ? judgeRep(ex.libId, this.view, rows, ruleFlag) : null;
-        // A priority-1 (safety) fault is never softened by the model: it stays a counted fault with its cue
-        // (ChatGPT review 04E, 2026-12-12). Only lower-priority faults become replay notes.
-        if (model?.demote) { checks = [...checks, ...faults.filter(f => f.priority !== 1)]; faults = faults.filter(f => f.priority === 1); }
-        if (model?.flagged && !faults.length) faults.push(MODEL_FLAG);
-        const modelUnsure = !!model?.unsure;
-        // Both verdicts logged with the set, so the model can be checked on real phone clips later.
-        if (model) this.modelLog.push({ rep: this.reps, p: model.p, rule: model.ruleFlag ? 1 : 0, flagged: model.flagged ? 1 : 0, unsure: modelUnsure ? 1 : 0, mode: model.mode, v: model.version });
-        faults.forEach(f => { this.faultTally[f.id] = (this.faultTally[f.id] || 0) + 1; });
-        checks.forEach(f => { this.checkTally[f.id] = (this.checkTally[f.id] || 0) + 1; });
-        if (unsure) this.unsureReps++;
-        else if (!faults.length && !modelUnsure) this.goodReps++;
-        const rom = Math.abs(this.topSnap[ex.primary] - this.bottomSnap[ex.primary]);
-        this.roms.push({ rom, clean: !faults.length && !unsure });
-        events.push({ type: 'rep', reps: this.reps, faults, checks, unsure, live: this.repLive || [], tempo: this.tempo[this.tempo.length - 1], vl: this.velocityLoss(), rom, depth: this.repDepth || undefined,
-          model: model || undefined, modelUnsure: modelUnsure || undefined, ruleFlag, modelRows: this.collect ? rows : undefined });
-        this.repRows = null;
-      }
+      if (++this.topFrames >= 12 || this.phase === 'bottom') events.push(...this.finishRep());
     }
 
     // Continuous faults must persist ~10 frames (~0.33 s) — a "bandwidth" so brief wobbles are ignored.
+    // In the tally a continuous fault counts once for every REP it showed in (14 Dec 2026): it used to count once per
+    // unbroken spell, so hips held too high for a whole set of push-ups was "1" and never reached the weak-link rules.
+    // A hold has no reps: there it still counts once per spell.
     for (const r of this.rules(ex.always)) {
       this.alwaysCount[r.id] = !m.unsure && !r.screen && r.test(m, this.ctx()) ? (this.alwaysCount[r.id] || 0) + 1 : 0;
-      if (this.alwaysCount[r.id] >= 10 && (this.phase === 'bottom' || this.pendingTop)) this.repAlways.add(r.id);
+      const inRep = this.phase === 'bottom' || this.pendingTop;
+      if (this.alwaysCount[r.id] >= 10 && inRep) { this.repAlways.add(r.id); (this.repCont ||= new Set()).add(r.id); }
       if (this.alwaysCount[r.id] === 10) {
-        this.faultTally[r.id] = (this.faultTally[r.id] || 0) + 1;
+        if (ex.hold) this.faultTally[r.id] = (this.faultTally[r.id] || 0) + 1;
         events.push({ type: 'fault', faults: [r] });
       }
     }
     return events;
   }
+
+  /** Judge the rep that was just counted (called ~12 frames after it, or as the next rep starts). Returns [rep event]. */
+  finishRep() {
+    const ex = this.ex;
+    this.pendingTop = false;
+    const c = { ...this.ctx(), bottom: this.repBottom };
+    const found = [...this.repFaults, ...(this.topSnap.unsure ? [] : this.rules(ex.top).filter(r => r.test(this.topSnap, c)))]
+      .sort((a, b) => a.priority - b.priority);
+    let faults = found.filter(f => !f.screen), checks = found.filter(f => f.screen);
+    const unsure = this.repUnsure;
+    // Form model (js/rehab-model.js): decides the rep where it beat the rules on the lab data. Rule faults it clears
+    // become replay notes (checks), not dropped; a fault only it sees gets the general "check this rep" flag; strong
+    // disagreement is shown as "not sure".
+    const rows = this.repRows || [], ruleFlag = faults.length > 0 || this.repAlways.size > 0;
+    const model = this.modelOn && !unsure ? judgeRep(ex.libId, this.view, rows, ruleFlag) : null;
+    // A priority-1 (safety) fault is never softened by the model: it stays a counted fault with its cue
+    // (ChatGPT review 04E, 2026-12-12). Only lower-priority faults become replay notes.
+    if (model?.demote) { checks = [...checks, ...faults.filter(f => f.priority !== 1)]; faults = faults.filter(f => f.priority === 1); }
+    if (model?.flagged && !faults.length) faults.push(MODEL_FLAG);
+    const modelUnsure = !!model?.unsure;
+    // Both verdicts logged with the set, so the model can be checked on real phone clips later.
+    if (model) this.modelLog.push({ rep: this.reps, p: model.p, rule: model.ruleFlag ? 1 : 0, flagged: model.flagged ? 1 : 0, unsure: modelUnsure ? 1 : 0, mode: model.mode, v: model.version });
+    // Continuous faults (hips sagging, body swinging) that showed during this rep. Where the form model cleared the
+    // rep's rule faults, they stay with the model's verdict (replay notes), as before.
+    const always = unsure || model?.demote ? [] : [...(this.repCont || [])]; this.repCont = new Set();
+    faults.forEach(f => { this.faultTally[f.id] = (this.faultTally[f.id] || 0) + 1; });
+    always.forEach(id => { this.faultTally[id] = (this.faultTally[id] || 0) + 1; this.alwaysReps[id] = (this.alwaysReps[id] || 0) + 1; });
+    checks.forEach(f => { this.checkTally[f.id] = (this.checkTally[f.id] || 0) + 1; });
+    // ONE definition of a clean rep (14 Dec 2026): seen clearly, judged, and no fault of any kind. The live "N clean"
+    // label, the spoken streak and milestones, the summary and the saved set all use this flag and goodReps. A rep that
+    // was counted but not judged is neither clean nor faulty: it leaves the streak as it is.
+    const judged = !unsure && !modelUnsure, clean = judged && !faults.length && !always.length;
+    if (unsure) this.unsureReps++;
+    else if (modelUnsure) this.modelUnsureReps = (this.modelUnsureReps || 0) + 1;
+    if (clean) this.goodReps++;
+    if (judged) { this.cleanStreak = clean ? this.cleanStreak + 1 : 0; this.bestStreak = Math.max(this.bestStreak, this.cleanStreak); }
+    // Heels (free squats, side-on): were the feet seen on this rep? Not seen is "couldn't check", never "heels fine".
+    const heels = this.rules(ex.bottom).some(r => r.id === 'sq_heels');
+    const feetUnseen = heels && !unsure && (this.repBottom?.heelLift == null || this.base?.heelLift == null);
+    if (feetUnseen) this.feetUnseenReps++;
+    const rom = Math.abs(this.topSnap[ex.primary] - this.bottomSnap[ex.primary]);
+    this.roms.push({ rom, clean });
+    const ev = { type: 'rep', reps: this.reps, faults, checks, unsure, clean, judged, always, streak: this.cleanStreak, goodReps: this.goodReps, feetUnseen: feetUnseen || undefined,
+      live: this.repLive || [], tempo: this.tempo[this.tempo.length - 1], vl: this.velocityLoss(), rom, depth: this.repDepth || undefined,
+      model: model || undefined, modelUnsure: modelUnsure || undefined, ruleFlag, modelRows: this.collect ? rows : undefined };
+    this.repRows = null;
+    return [ev];
+  }
+
 }
 
 // Reps-in-reserve from velocity loss (approximate, from VBT literature: ~20% loss ≈ half the

@@ -15,6 +15,7 @@
 // Pure, unit tested (tests/running.test.mjs, tests/runplans.test.mjs).
 import { warmup, BY_ID } from './rundrills.js';
 import { addonIds } from './gaitplan.js';
+import { runOffer } from './trainload.js';
 
 const r1 = v => Math.round(v * 10) / 10;
 const f1 = v => Math.floor(v * 10 + 1e-9) / 10; // down to 0.1 km: a cap rounded up could pass its own limit
@@ -463,6 +464,10 @@ export function runningWeek(S, weekIndex, { now = Date.now() } = {}) {
   const out = { week: n, of: pl.weeks.length, kind: w.kind, km: w.km, name: pl.name, template: pl.template, start: start.getTime(), days };
   // Checked against the runs actually logged (14 Dec 2026 5/5 work (training)): see logCheck below. Null with no runs logged.
   out.check = logCheck(S, out, { now });
+  // Gym and running load together (js/trainload.js; 14 Dec 2026 5/5 work (training)): when this week is well above the
+  // person's usual, an OFFER to hold the long run where it was. Only for the week being run; null when steady or not
+  // known. It never raises anything: the suggestion is at or under this plan's own limit (logCheck's cap).
+  out.load = n === weekNumber(R, pl, now) ? loadOffer(S, out, { now }) : null;
   return out;
 }
 /** The running items on one calendar day (a timestamp), or []. */
@@ -555,6 +560,11 @@ export function longestLogged(S, now = Date.now()) {
   const from = now - 30 * DAYMS, km = [...(S?.runs || []).filter(r => !r?.demo && r?.at > from && r.at <= now).map(r => (+r.distM || 0) / 1000),
     ...(S?.run?.log || []).filter(r => r?.at > from && r.at <= now).map(r => +r.km || 0)].filter(x => x > 0);
   return km.length ? r1(Math.max(...km)) : null;
+}
+/** js/trainload.js runOffer with this plan's own one-run limit passed in, so an offer can never exceed it. */
+export function loadOffer(S, week, { now = Date.now() } = {}) {
+  const longest = longestLogged(S, now) ?? (S?.run?.plan?.longestKm > 0 ? S.run.plan.longestKm : null);
+  return runOffer(S, week, { now, cap: longest != null ? f1(longest * RULES.SESSION_CAP) : null });
 }
 /**
  * This week's planned runs checked against what was really run: a planned run more than 10% past the longest run

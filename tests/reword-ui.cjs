@@ -16,8 +16,10 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     if (p === '/chat') {
       const q = JSON.parse(r.request().postData() || '{}'); calls.push(q);
       // Bilal's lines (he marked a sore knee) come back with a changed number; everyone else's are faithful.
-      // Sore areas are never sent for rewording now (13 Dec 2026 review, coach.md C2), so Bilal is told apart by his skipped days.
-      const tamper = q.lines.some(l => /Skipped 2 upper-body days/i.test(l));
+      // Sore areas are never sent for rewording now (13 Dec 2026 review, coach.md C2), so Bilal is told apart by his short
+      // nights (dash.js demo: 5.9 h). 14 Dec 2026: skipped days depend on the weekday (on a Monday Sara also skips upper-body
+      // days), so they no longer pick him out.
+      const tamper = q.lines.some(l => /5\.9 h a night/.test(l));
       const lines = q.lines.map(l => tamper ? l.replace(/\d+/, n => String(+n + 1)) : `In short: ${l}`);
       return r.fulfill({ status: 200, body: JSON.stringify({ lines }), headers: { 'content-type': 'application/json' } });
     }

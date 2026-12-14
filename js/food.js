@@ -8,6 +8,7 @@
 //  - Water taps, weigh-ins, and QK's weekly report (js/weekly.js).
 import * as NOCAL from './nocal.js';
 import * as N from './nutrition.js';
+import { initSuppCheck, renderSuppCheck } from './suppcheck-ui.js'; // "Check what I take" (14 Dec 2026; js/suppcheck.js, evidence in docs/research/supplement-check-evidence-2026-12-14.md)
 import * as CP from './calpick.js';
 import { hindiToRoman } from './translit.js';
 import { voiceFoodText, voiceFoodInfo } from './voicefood.js';
@@ -149,6 +150,9 @@ function stepsCard() {
 }
 export function initFood(c) {
   ctx = c; F(); applyShared();
+  // No readLabel yet: the food-label reader returns a nutrition panel, not supplement ingredients, so photo reading stays off
+  // until a supplement-label reader exists on the server. Typed or picked entries only.
+  try { initSuppCheck({ S: ctx.S, persist: () => ctx.persist(), toast: m => ctx.toast?.(m), MICRO: N.MICRO, cycleStatus: () => null }); } catch (e) { console.warn('supplement check', e); }
   NOCAL.watch($('#food'), () => NOCAL.on(ctx.S)); // calorie-free mode (js/nocal.js)
   $('#tNoCal') && ($('#tNoCal').checked = NOCAL.on(ctx.S));
   $('#tNoCal') && ($('#tNoCal').onchange = e => { (ctx.S.prefs ||= {}).noCalories = e.target.checked; ctx.persist(); renderFood(); ctx.toast(e.target.checked ? 'Calorie-free: meals, portions and protein only. Your plan is unchanged.' : 'Calories are shown again.'); });
@@ -599,6 +603,7 @@ function onMySupp(e) {
 }
 function renderSupp() {
   const box = $('#foodSupp'); if (!box) return;
+  try { renderSuppCheck(); } catch (e) { console.warn('supplement check', e); }
   // Clutter before the first step: the guide waits until targets exist, unless they already keep a list (UX sweep #10).
   box.hidden = !N.targets(ctx.S.profile) && !(F().supp?.mine || []).length; if (box.hidden) { box.innerHTML = ''; return; }
   const c = suppContext(), g = SUPP.guide(c), mine = new Set(F().supp?.flags || []), took = suppTook(), future = viewDays < 0;
@@ -1038,8 +1043,10 @@ function renderResults() {
   const foodHits = res.map(e => {
     const est = N.estimate(e.ref, defaultOpts(e.ref));
     const unit = e.ref.t === 'dish' ? N.serveLabel(N.DISH[e.ref.id], 1) : e.ref.t === 'indb' ? (N.lookup(e.ref).food[7] || 'serving') : '100 g';
+    // A looser reading of what was typed (another spelling, Urdu script, fewer words) says so: 14 Dec 2026 5/5 work (food).
+    const loose = e.loose ? `<span class="ftag">Closest match${e.readAs ? ` for “${esc(e.readAs)}”` : ''}</span> ` : '';
     return { name: e.name, kind: e.ref.t, key: e.key, alias: e.alias, first: e.first, later: e.later,
-      html: `<button type="button" class="row food-hit" data-ref='${JSON.stringify(e.ref)}'><div><b>${esc(e.name)}</b><div class="muted small">${tag(e)} ${esc(unit)}</div></div><span class="r data">${fmt(est.kcal)} kcal</span></button>` };
+      html: `<button type="button" class="row food-hit" data-ref='${JSON.stringify(e.ref)}'><div><b>${esc(e.name)}</b><div class="muted small">${loose}${tag(e)} ${esc(unit)}</div></div><span class="r data">${fmt(est.kcal)} kcal</span></button>` };
   });
   const bcHit = (p, label, kind) => ({ name: p.name, kind, key: `bc:${p.code}`,
     html: `<button type="button" class="row food-hit" data-ref='${JSON.stringify({ t: 'bc', id: p.code })}'><div><b>${esc(p.name)}</b><div class="muted small"><span class="ftag">${label}</span> ${esc(p.servingLabel || '100 g')}</div></div><span class="r data">${fmt(N.estimate({ t: 'bc', id: p.code }, {}).kcal)} kcal</span></button>` });
@@ -1134,7 +1141,12 @@ function renderSheet() {
   // "Roti" can mean a naan or a roghni naan: one tap to say which one.
   const fam = N.family(d);
   if (fam.length > 1 && !cur.official) html += `<div class="fq"><span class="eyebrow">${tr('Which one?')}</span><div class="chips-scroll fam" role="group" aria-label="Which ${esc(d.fam)}">${fam.map(x => `<button type="button" class="mchip ${x.id === d.id ? 'on' : ''}" data-fam="${x.id}" aria-pressed="${x.id === d.id}">${esc(x.name)}</button>`).join('')}</div></div>`;
-  if (ref.t === 'ing' || (ref.t === 'bc' && !hit.food.servingG)) html += `<label class="field">How much (grams)<input id="fsGrams" type="number" inputmode="decimal" value="${opts.grams}"></label>`;
+  if (ref.t === 'ing' || (ref.t === 'bc' && !hit.food.servingG)) {
+    html += `<label class="field">How much (grams)<input id="fsGrams" type="number" inputmode="decimal" value="${opts.grams}"></label>`;
+    // No scale needed: a chammach of oil, a glass of milk, a mutthi of nuts (js/nutrition.js ingUnits). 14 Dec 2026 5/5 work (food).
+    const units = ref.t === 'ing' ? N.ingUnits(ref.id) : [];
+    if (units.length) html += `<div class="fq"><span class="eyebrow">Or pick a measure</span><div class="chips-scroll" role="group" aria-label="Household measure">${units.map(u => `<button type="button" class="mchip" data-ingunit="${u.g}">1 ${esc(u.label)} · ${u.g} g</button>`).join('')}</div></div>`;
+  }
   else html += `<div class="stepper"><button type="button" data-step="-0.5" aria-label="Less">−</button><div><b class="num" id="fsServe"></b></div><button type="button" data-step="0.5" aria-label="More">+</button></div>`;
   if (d && !cur.official) {
     if (d.sizes) html += `<div class="fq"><span class="eyebrow">${tr('Size')}</span>${seg('size', N.SIZES, opts.size)}</div>`;
@@ -1177,6 +1189,8 @@ function renderSheetResult() {
     <div class="split" aria-label="Where the calories come from"><i class="sf" style="width:${pf}%"></i><i class="sm" style="width:${pm}%"></i><i class="sr" style="width:${Math.max(0, 100 - pf - pm)}%"></i></div>
     <p class="muted small" style="margin:0">${d && e.fatGrams > 0 ? `${e.fatLabel}: ${r0(e.fatGrams)} g, ${r0(pf)}% of the calories. ` : `Fat gives ${r0(pf)}% of the calories. `}${pm > 0 ? `Meat or protein: ${r0(pm)}%.` : ''}</p>
     ${cur.official?.fromMenu ? '<p class="muted small" style="margin:0">From the calories on the menu. Protein, carbs and fat are split the way this dish usually is.</p>' : cur.official ? `<p class="muted small" style="margin:0">Published by the chain for ${esc(cur.official.source)}. No chain publishes Pakistan values yet, and portions here can differ, so the range is ±10%.</p>` : ''}
+    ${ref.t === 'ing' ? `<p class="muted small" style="margin:0" id="fsMicro">${esc(N.microsFor(ref, e.grams).text)}</p>` : ''}
+    ${N.sourceOf(ref) ? `<p class="muted small" style="margin:0" id="fsSource">Source: ${esc(N.sourceOf(ref).src)} Not yet checked by a dietitian.</p>` : ''}
     ${e.fried ? '<p class="warn-note small">This recipe counts all the frying oil as eaten, so it reads too high. For samosas, pakoray and puris use the QK estimate instead.</p>' : ''}`;
 }
 
@@ -1185,6 +1199,9 @@ function onSheetClick(e) {
   if (cur?.mode === 'place') return onPlaceClick(e);
   if (cur?.mode === 'menu') return onMenuClick(e);
   if (e.target.closest('#fsStar') && cur?.mode === 'food') return toggleStar();
+  // A household measure adds to the grams: tap "chammach" twice for two (the box stays editable).
+  const iu = e.target.closest('[data-ingunit]');
+  if (iu && cur?.mode === 'food') { const g = +iu.dataset.ingunit, box = $('#fsGrams'); cur.opts.grams = cur.unitTapped ? Math.round((cur.opts.grams + g) * 10) / 10 : g; cur.unitTapped = true; if (box) box.value = cur.opts.grams; return renderSheetResult(); }
   if (cur?.mode === 'scan') return;
   if (e.target.closest('#fsMenuSnap')) return $('#fsMenuPhoto')?.click();
   const st = e.target.closest('[data-step]');
@@ -1981,7 +1998,7 @@ function burnHTML() {
   const prev = [...hist].reverse().find(h => h.tdeeEst), ch = b?.known && prev ? Math.round((b.kcal - prev.tdeeEst) / 10) * 10 : null;
   const x = burnText(b, ch);
   if (!x.known) return `<p class="muted small burn-unknown" style="margin:0">${esc(x.text)}</p>`;
-  return `<p class="small burn" style="margin:0">Your estimated burn: <b class="data">${esc(x.head)}</b>${esc(x.change)} (${esc(x.range)}). <span class="muted">${esc(x.how)}</span></p>`;
+  return `<p class="small burn" style="margin:0">Your estimated burn: <b class="data">${esc(x.head)}</b>${esc(x.change)} (${esc(x.range)}). <span class="muted">${esc(x.how)} ${esc(x.caveat || '')}</span></p>`;
 }
 // Your patterns and what your week was made of (js/foodweek.js): from the client's own logs, shown at the check-in
 // and folded into the weekly report. One fix at most each, worded as an option.

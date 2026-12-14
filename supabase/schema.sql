@@ -719,3 +719,6 @@ revoke update on public.chats from authenticated;
 grant update (read_at, handled_at, seen_by_coach_at) on public.chats to authenticated;
 revoke update on public.menu_submissions from authenticated;
 grant update (status, note, reviewed_at) on public.menu_submissions to authenticated;
+
+-- 14 Dec 2026: AI replies consent (supabase/migrations/20261214_ai_chat_ok.sql).
+alter table public.profiles add column if not exists ai_chat_ok boolean not null default false;

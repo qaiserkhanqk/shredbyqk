@@ -10,6 +10,7 @@
 // keeps the cycle day and phase, and cortisol the time of day, because their ranges depend on them.
 // Logic: js/bloods.js; everything stays on the phone.
 import * as B from './bloods.js';
+import * as FAM from './family.js';
 import * as BP from './bloodsplan.js';
 import { RULES } from './bloods-rules.js';
 import { pdfLines } from './pdftext.js';
@@ -134,6 +135,7 @@ export function renderBloods() {
     <div id="bpBloods">${bloodsHTML()}</div>
     <div id="cnBloods">${connectionsHTML()}</div>
     <div id="bdHormones">${hormonesHTML()}</div>
+    ${trendsHTML(S)}${planHistoryHTML(S)}${familyHTML(S)}
     <details class="card bd-all" id="bdAll"${openHist && (inAll || !need.some(x => x.r.entry.id === openHist)) ? ' open' : ''}><summary><b>All results and markers</b></summary>
     <div class="stack" style="gap:12px;margin-top:10px">
     <div class="stack" id="bdLatest"><b>Your results</b>
@@ -226,8 +228,31 @@ function detailHTML(r, s, prev) {
     <button type="button" class="linkbtn" data-lghist="${esc(r.entry.id)}">History</button>`;
 }
 function retestHTML() {
-  const xs = BP.retests(X.S.bloodPlan).filter(x => x.at > Date.now()).slice(0, 4);
-  return xs.length ? `<p class="muted small" style="margin:0" id="bdRetest">Retest, if your doctor agrees: ${xs.map(x => `${esc(x.name)} around ${day(x.at)}`).join('; ')}.</p>` : '';
+  // 14 Dec 2026 5/5 work (bloods): a retest whose date has passed is said first, and stays until a newer result is saved.
+  const all = BP.retestList(X.S), due = all.filter(x => x.due), xs = all.filter(x => !x.due).slice(0, 4);
+  return (due.length ? `<p class="small" style="margin:0" id="bdRetestDue"><b>Retest due:</b> ${due.map(x => `${esc(x.name)} (since ${esc(x.date)})`).join('; ')}. A new result shows whether your plan changes are working.</p>` : '')
+    + (xs.length ? `<p class="muted small" style="margin:0" id="bdRetest">Retest, if your doctor agrees: ${xs.map(x => `${esc(x.name)} around ${day(x.at)}`).join('; ')}.</p>` : '');
+}
+/* ---- 14 Dec 2026 5/5 work (bloods): direction across uploads, the dated plan record, and the family link ---- */
+function trendsHTML(S) {
+  const xs = BP.trajectories(S); if (!xs.length) return '';
+  const n = k => xs.filter(x => x.dir === k).length, head = [n('worsening') + n('crossed') ? `${n('worsening') + n('crossed')} to show your doctor` : '', n('improving') ? `${n('improving')} improving` : '', n('steady') ? `${n('steady')} steady` : ''].filter(Boolean).join(' · ');
+  return `<details class="card" id="bdTrends"><summary><b>How your results are moving</b><span class="muted small bd-line"> ${esc(head || `${xs.length} with two or more results`)}</span></summary>
+    <ul class="small" style="margin:8px 0 0;padding-left:1.1em">${xs.map(x => `<li data-bdtrend="${esc(x.id)}" data-dir="${x.dir}">${esc(x.text)}</li>`).join('')}</ul>
+    <p class="muted small" style="margin:6px 0 0">${esc(BP.TRAJ_NOTE)}</p></details>`;
+}
+function planHistoryHTML(S) {
+  const xs = BP.planHistory(S); if (!xs.length) return '';
+  return `<details class="card" id="bdPlanHistory"><summary><b>What your results changed in your plan</b><span class="muted small bd-line"> ${xs.length} update${xs.length === 1 ? '' : 's'}</span></summary>
+    <div class="stack" style="gap:8px;margin-top:8px">${xs.slice(0, 12).map(h => `<div class="small"><b>${esc(h.date)}</b>${h.sample ? ` <span class="muted">(results from ${esc(h.sample)})</span>` : ''}<ul style="margin:2px 0 0;padding-left:1.1em">${h.lines.map(l => `<li>${esc(l.text)}${l.why ? ` <span class="muted">Why: ${esc(l.why)}</span>` : ''}</li>`).join('')}</ul></div>`).join('')}</div></details>`;
+}
+function familyHTML(S) {
+  let link; try { const bloods = store().bloods.map(b => ({ id: b.id, at: b.at })); link = BP.familyLink(S, { ask: FAM.markersToAsk(S, { bloods }), emphasis: FAM.emphasis(S) }); } catch { return ''; }
+  if (!link.ask.length) return '';
+  return `<details class="card" id="bdFamily"><summary><b>From your family history</b><span class="muted small bd-line"> private to this phone</span></summary>
+    <ul class="small" style="margin:8px 0 0;padding-left:1.1em">${link.ask.map(a => `<li data-bdfam="${esc(a.id)}"><b>${esc(a.label)}</b> (you noted: ${esc(a.because.join(', ').toLowerCase())}). ${a.trend ? esc(a.trend.text) : a.onFile ? 'One result saved. Take it to your next appointment.' : 'No result saved yet. Worth asking your doctor about.'}</li>`).join('')}
+    ${link.overlap.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+    <p class="muted small" style="margin:6px 0 0">Your doctor decides which tests you need. Family history is not a diagnosis. <button type="button" class="linkbtn" data-go="family">Open Family history</button></p></details>`;
 }
 
 function groupHTML(g) {

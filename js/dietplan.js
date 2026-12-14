@@ -20,12 +20,14 @@ const ing = id => ({ t: 'ing', id }), dish = id => ({ t: 'dish', id });
 const ING_TAGS = {
   // Ghee is clarified butter: it still carries milk protein, so a dairy allergy keeps it out too (13 Dec 2026 review,
   // food.md F1: fail closed). Chocolate and chocolate spread are counted as dairy unless known otherwise.
-  dairy: ['dahi', 'milk', 'milkLow', 'paneer', 'cream', 'khoya', 'butter', 'ghee', 'cheese', 'mozzarella', 'greekYogurt', 'whey', 'creamCheese', 'mascarpone', 'feta', 'halloumi', 'burrata', 'evapMilk', 'condensedMilk', 'iceCream', 'frozenYogurt', 'qurut', 'chocolate', 'chocSauce', 'hazelnutSpread'],
+  dairy: ['dahi', 'milk', 'milkLow', 'paneer', 'cream', 'khoya', 'butter', 'ghee', 'cheese', 'mozzarella', 'greekYogurt', 'whey', 'creamCheese', 'mascarpone', 'feta', 'halloumi', 'burrata', 'evapMilk', 'condensedMilk', 'iceCream', 'frozenYogurt', 'qurut', 'chocolate', 'chocSauce', 'hazelnutSpread',
+    // 14 Dec 2026: the chocolate bars added from USDA (food-logging round). Dark chocolate and the coconut bar are counted too: fail closed.
+    'kitkat', 'snickers', 'twix', 'marsBar', 'milkChocolate', 'coconutChocBar', 'chocSandwichBiscuit', 'darkChocolate'],
   egg: ['egg', 'eggWhite', 'mayo'],
-  gluten: ['atta', 'maida', 'suji', 'bread', 'brownBread', 'bun', 'pasta', 'pita', 'bagel', 'tortilla', 'couscous', 'phyllo', 'dalia', 'vermicelli', 'barley', 'granola'],
+  gluten: ['atta', 'maida', 'suji', 'bread', 'brownBread', 'bun', 'pasta', 'pita', 'bagel', 'tortilla', 'couscous', 'phyllo', 'dalia', 'vermicelli', 'barley', 'granola', 'kitkat', 'twix', 'chocSandwichBiscuit'],
   // "Nuts" keeps peanuts out as well (fail closed); a peanut allergy alone uses the peanut tag.
-  nuts: ['nuts', 'peanutButter', 'peanuts', 'hazelnutSpread', 'pineNuts'],
-  peanut: ['peanutButter', 'peanuts'],
+  nuts: ['nuts', 'peanutButter', 'peanuts', 'hazelnutSpread', 'pineNuts', 'snickers'],
+  peanut: ['peanutButter', 'peanuts', 'snickers'],
   sesame: ['sesame', 'tahini'],
   soy: ['tofu', 'soyaChunks', 'soySauce', 'miso'],
   fish: ['fish', 'salmon', 'tuna'],
@@ -513,7 +515,9 @@ function buildPlan(a, T, seed = 0) {
         const cooks = items.some(i => i.amount > 0 && FOODS[i.id].cook);
         const kept = items.filter(i => i.amount > 0 && (i.id !== 'oil' || cooks));
         options.push({
-          title: tpl.name, named: pref.size ? named(tpl) : false,
+          // 14 Dec 2026 (3-year study pilot): a title naming nuts when the plan keeps nuts out (allergy or dislike) read as
+          // if they were in the meal. The items were already nut-free; now the title is too.
+          title: (tpl.name === 'Fruit and nuts' && !kept.some(it => ['nuts', 'peanutButter'].includes(it.id))) ? 'Fruit snack' : tpl.name, named: pref.size ? named(tpl) : false,
           items: kept.map(it => ({ id: it.id, amount: it.amount, name: (it.boost && !['eggWhites', 'whey'].includes(it.id) ? 'Extra: ' : '') + FOODS[it.id].name, amountLabel: describe(it), ref: FOODS[it.id].ref, opts: optsFor(it.id, it.amount), ...Object.fromEntries(KEYS.map(k => [k, perUnit(it.id)[k] * it.amount])) })),
           total, error,
         });

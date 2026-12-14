@@ -10,6 +10,10 @@
 //                 holdActive() stop any intensity increase for a week after an urgent result.
 //  4. retest      a retest date per marker (8–12 weeks); the next upload compares and removes what is back in range.
 //  5. coach       forSync() for the dashboard; applyCoachEdits() takes the coach's removals and edits.
+//  7. trend       trajectory(): each marker across uploads, improving / steady / worsening against the lab's own range,
+//                 with dates; planHistory(): the dated record of what each upload changed in the plan; retestList().
+//                 No lab range → no direction (and no plan change, as before). Never a forecast of a future value.
+//                 Evidence and limits: docs/research/bloods-trend-evidence-2026-12-14.md.
 //  6. nudge       bloods stay optional: nudgeDue() gives at most one gentle reminder a week (no cap); snooze and stop are respected.
 // Wording: patterns, never causes; never a diagnosis or a treatment; supplements are "talk to your doctor".
 // Pure (no DOM); tests/bloodsplan.test.mjs.
@@ -180,6 +184,7 @@ export function update(S, now = Date.now()) {
     w.markers[rule.id] = { band: b.band, side: b.side, sampleAt: e.at, si: e.si, unit: e.unit, id: e.id, retestAt, why, sig, ...(stale ? { stale: true } : {}) };
   }
   if (!card.added.length && !card.removed.length && !card.doctor.length && !card.urgent.length) return null;
+  remember(w, card, now); // 14 Dec 2026 5/5 work (bloods): the dated "what changed in your plan" record
   // One card per upload: results saved on the same sample day join the card that is still open.
   const open = w.cards.find(c => !c.done && c.day && card.day && B.dayKey(c.day) === B.dayKey(card.day));
   if (open) { for (const k of ['added', 'kept', 'removed', 'doctor', 'urgent']) open[k] = [...(open[k] || []), ...card[k]]; open.at = now; w.cards = w.cards.slice(-CARD_MAX); return open; }
@@ -452,4 +457,102 @@ export function getBloodsSignals(S, now = Date.now()) {
       trend: prev == null ? null : Math.abs(d) <= eps ? 'flat' : d > 0 ? 'up' : 'down', previous: prev ? { value: prevValue, si: prev.si, date: B.dayKey(prev.at) } : null, previousBand, previousSide,
       stale: now - last.at > STALE_DAYS * DAY, hormone: !!m?.hormone, retestDue: due.has(id) || now - last.at > STALE_DAYS * DAY, ...(last.phase ? { phase: last.phase } : {}), ...(last.time ? { time: last.time } : {}) };
   }).sort((a, b) => b.at - a.at);
+}
+
+
+/* ---------- 8. Trend across uploads (14 Dec 2026 5/5 work (bloods)) ---------- */
+// What "honest" means here (docs/research/bloods-trend-evidence-2026-12-14.md):
+//  • direction is judged ONLY against the range the lab printed. No lab range on the latest result → 'no-range'.
+//  • two results differ by day-to-day biology and by the lab's own measurement error, so a small move is "steady"
+//    (Fraser 2012, reference change values, PMID 21958344). TRAJ.steady = 5% is OUR JUDGEMENT [J], the same cut the
+//    brain signal already used; it is not a per-marker reference change value. A clinician should set those.
+//  • female sex hormones taken in different cycle phases, and cortisol at different times of day, are not compared.
+//  • the app never extrapolates to a future value: with two or three points that would be a guess.
+export const TRAJ = Object.freeze({ steady: 0.05, historyMax: 60 });
+export const TRAJ_WORD = Object.freeze({ improving: 'Improving', steady: 'Steady', worsening: 'Worsening', crossed: 'Changed side', 'no-range': 'Needs the lab\'s range', 'not-comparable': 'Not comparable' });
+const fmtDay = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const outside = (e, r) => (r.lo != null && e.si < r.lo ? (r.lo - e.si) / Math.abs(r.lo || 1) : r.hi != null && e.si > r.hi ? (e.si - r.hi) / Math.abs(r.hi || 1) : 0);
+const stepDir = (a, b, sex, fallback) => { // a → b
+  const ra = B.rangeFor(a, sex).source === 'lab' ? B.rangeFor(a, sex) : fallback, rb = B.rangeFor(b, sex).source === 'lab' ? B.rangeFor(b, sex) : fallback;
+  const da = outside(a, ra), db = outside(b, rb), wa = B.whereIn(a.si, ra), wb = B.whereIn(b.si, rb);
+  if (da === 0 && db === 0) return 'steady';
+  if (Math.abs(b.si - a.si) <= Math.abs(a.si) * TRAJ.steady && wa === wb) return 'steady';
+  if (wa !== 'within' && wb !== 'within' && wa !== wb) return 'crossed';
+  return db < da ? 'improving' : db > da ? 'worsening' : 'steady';
+};
+/**
+ * One marker across uploads. null with fewer than two results on different days.
+ * @returns { id, name, n, from, to, dir, word, run, within, points: [{ at, date, value, unit }], text }
+ *   dir: 'improving' (closer to, or back inside, the lab's range) | 'steady' | 'worsening' (further outside, or newly
+ *   outside) | 'crossed' (from one side of the range to the other) | 'no-range' | 'not-comparable'
+ *   run: how many results in a row (ending with the latest) moved the same way.
+ */
+export function trajectory(log = [], id, sex) {
+  const m = B.marker(id); if (!m) return null;
+  const pts = [];
+  for (const e of B.validLog(log).filter(x => x.id === id).sort((a, b) => a.at - b.at)) { if (pts.length && B.dayKey(pts[pts.length - 1].at) === B.dayKey(e.at)) pts[pts.length - 1] = e; else pts.push(e); }
+  if (pts.length < 2) return null;
+  const last = pts[pts.length - 1], prev = pts[pts.length - 2], r = B.rangeFor(last, sex);
+  const show = e => { const v = B.shown(e); return `${v.value} ${v.unit}`.trim(); };
+  const base = { id, name: m.name, n: pts.length, from: pts[0].at, to: last.at, points: pts.map(e => ({ at: e.at, date: B.dayKey(e.at), ...B.shown(e) })) };
+  const span = `${show(prev)} on ${fmtDay(prev.at)}, then ${show(last)} on ${fmtDay(last.at)}`;
+  const done = (dir, run, text) => ({ ...base, dir, word: TRAJ_WORD[dir], run, within: B.whereIn(last.si, r) === 'within', text });
+  if (r.source !== 'lab') return done('no-range', 0, `${m.name}: ${span}. Add the range printed on your report to see which way it is heading.`);
+  if ((last.phase || prev.phase) && last.phase !== prev.phase) return done('not-comparable', 0, `${m.name}: ${span}. These were taken at different points in your cycle, so they are not compared.`);
+  if ((last.time || prev.time) && last.time !== prev.time) return done('not-comparable', 0, `${m.name}: ${span}. These were taken at different times of day, so they are not compared.`);
+  const dir = stepDir(prev, last, sex, r);
+  let run = 1; for (let i = pts.length - 2; i > 0; i--) { if (stepDir(pts[i - 1], pts[i], sex, r) === dir) run++; else break; }
+  const range = `${r.lo != null && r.hi != null ? `${B.show(m, B.shown(last).unit, r.lo)} to ${B.show(m, B.shown(last).unit, r.hi)}` : r.lo != null ? `${B.show(m, B.shown(last).unit, r.lo)} or more` : `up to ${B.show(m, B.shown(last).unit, r.hi)}`}`;
+  const inside = B.whereIn(last.si, r) === 'within', runs = run >= 2 ? ` The same direction for ${run + 1} results in a row.` : '';
+  const text = dir === 'steady' ? `${m.name}: steady. ${span}; ${inside ? 'inside' : 'still outside'} your lab's range (${range}).`
+    : dir === 'improving' ? `${m.name}: improving. ${span}; ${inside ? 'back inside' : 'closer to'} your lab's range (${range}).${runs}`
+    : dir === 'worsening' ? `${m.name}: worsening. ${span}; ${B.whereIn(prev.si, B.rangeFor(prev, sex).source === 'lab' ? B.rangeFor(prev, sex) : r) === 'within' ? 'now outside' : 'further from'} your lab's range (${range}). Worth showing your doctor.${runs}`
+    : `${m.name}: ${span}; it moved from one side of your lab's range (${range}) to the other. Worth showing your doctor.`;
+  return done(dir, run, text);
+}
+/** Every marker with two or more results, the ones heading the wrong way first. */
+export function trajectories(S) {
+  const log = logOf(S), sex = S?.profile?.sex, rank = { worsening: 0, crossed: 1, improving: 2, steady: 3, 'no-range': 4, 'not-comparable': 5 };
+  return [...new Set(log.map(e => e.id))].map(id => trajectory(log, id, sex)).filter(Boolean).sort((a, b) => rank[a.dir] - rank[b.dir] || b.to - a.to);
+}
+export const TRAJ_NOTE = 'Direction is judged against the range your own lab printed. Two results can differ a little for ordinary reasons, so small moves show as steady. The app does not forecast future results.';
+
+/** update() calls this for every card it makes: what this upload changed in the plan, kept with its date. */
+function remember(w, card, now) {
+  const name = id => RULE[id]?.name || id, lines = [];
+  for (const k of card.added) { const c = w.changes[k]; if (c) lines.push({ kind: 'added', rule: c.rule, text: c.text, why: c.why }); }
+  for (const r of card.removed) for (const t of r.texts || []) lines.push({ kind: 'removed', rule: r.rule, text: t, why: r.why, back: !!r.back });
+  for (const d of card.doctor) lines.push({ kind: 'doctor', rule: d.rule, text: `${name(d.rule)}: for your doctor, no change to your plan`, why: d.why });
+  for (const u of card.urgent) lines.push({ kind: 'urgent', rule: u.rule, text: `${name(u.rule)}: please see your doctor soon; no harder training for ${HOLD_DAYS} days`, why: u.why });
+  if (!lines.length) return;
+  (w.history ||= []).push({ at: now, day: card.day || null, lines });
+  w.history = w.history.slice(-TRAJ.historyMax);
+}
+/**
+ * "What changed in your plan because of your results", newest first.
+ * @returns [{ at, date, sample, lines: [{ kind: 'added'|'removed'|'doctor'|'urgent', text, why }] }]
+ */
+export function planHistory(S) {
+  return [...(S?.bloodPlan?.history || [])].sort((a, b) => b.at - a.at).map(h => ({ at: h.at, date: fmtDay(h.at), sample: h.day ? fmtDay(h.day) : null,
+    lines: h.lines.map(l => ({ kind: l.kind, rule: l.rule, why: l.why, text: l.kind === 'added' ? `Added: ${l.text}` : l.kind === 'removed' ? `${l.back ? 'Removed (back in range)' : 'Removed'}: ${l.text}` : l.text })) }));
+}
+/** Every retest date, due ones first: [{ rule, name, at, due: boolean, date }]. A due retest stays until a newer result. */
+export function retestList(S, now = Date.now()) {
+  const due = new Set(retestsDue(S, now).map(d => d.rule));
+  return retests(S?.bloodPlan).map(x => ({ ...x, due: due.has(x.rule), date: fmtDay(x.at) })).filter(x => x.due || x.at > now).sort((a, b) => (b.due - a.due) || a.at - b.at);
+}
+
+/* ---------- 9. Bloods ↔ family history ↔ food emphasis (phone only) ---------- */
+const FAMILY_FOOD = Object.freeze({ fibre: ['fibreFoods'], dash: [], boneFood: ['vitDFoods'] });
+/**
+ * Joins what the family note asks about with what is saved here. The caller passes the family module's own outputs
+ * (its markersToAsk() and emphasis()), so this file never reads the family note itself and nothing here is synced.
+ * @returns { ask: [{ id, label, because, onFile, trend }], overlap: [string] }
+ */
+export function familyLink(S, { ask = [], emphasis = [] } = {}) {
+  const log = logOf(S), sex = S?.profile?.sex, mine = active(S?.bloodPlan);
+  const rows = ask.map(a => ({ ...a, trend: trajectory(log, a.id, sex) }));
+  const overlap = [];
+  for (const e of emphasis) for (const c of mine) if ((FAMILY_FOOD[e.id] || []).includes(c.action)) overlap.push(`"${c.text}" is already in your plan from your ${RULE[c.rule]?.name || c.rule} result. It also fits what you noted about your family.`);
+  return { ask: rows, overlap: [...new Set(overlap)] };
 }

@@ -1,0 +1,303 @@
+# 300 held-out food searches, written on 14 Dec 2026 BEFORE the search was measured or changed (5/5 work, food).
+# One per line: category | what a person types | a pattern the NAME of a top-5 result must match.
+# Do not edit to make a number look better. New lists get a new file.
+en | apple | apple
+en | banana | banana
+en | boiled egg | egg
+en | scrambled eggs | scrambl|egg
+en | oats | oat
+en | porridge | porridge|oat
+en | white rice | rice
+en | brown rice | brown rice
+en | chicken breast | chicken breast
+en | grilled chicken | grill.*chicken|chicken.*grill
+en | salmon | salmon
+en | tuna | tuna
+en | greek yogurt | yog(h)?urt|dahi
+en | milk | milk
+en | whole wheat bread | bread
+en | toast | toast|bread
+en | peanut butter | peanut butter
+en | almonds | almond
+en | walnuts | walnut|akhrot
+en | dates | date|khajoor
+en | orange juice | orange juice
+en | black coffee | coffee
+en | green tea | green tea
+en | latte | latte
+en | cappuccino | cappuccino
+en | protein shake | protein shake|whey
+en | whey protein | whey
+en | omelette | omelet
+en | pancakes | pancake
+en | cornflakes | corn ?flakes
+en | avocado | avocado
+en | sweet potato | sweet potato|shakarkand
+en | potato | potato|aloo
+en | french fries | fries
+en | pizza | pizza
+en | burger | burger
+en | chicken sandwich | sandwich
+en | pasta | pasta
+en | spaghetti | spaghetti|pasta
+en | caesar salad | caesar|salad
+en | hummus | hummus|hommos
+en | lentil soup | lentil|da+l
+en | chicken soup | chicken.*soup|yakhni
+en | steak | steak
+en | lamb chops | chop
+en | fish fillet | fish
+en | shrimp | shrimp|prawn|jheenga
+en | cheese | cheese
+en | cottage cheese | cottage|paneer
+en | butter | butter|makhan
+en | olive oil | olive oil
+en | honey | honey|shehad
+en | mango | mango|aam
+en | watermelon | watermelon|tarbooz
+en | grapes | grape|angoor
+en | cucumber | cucumber|kheera
+en | tomato | tomato|tamatar
+en | chickpeas | chickpea|chana|chole
+en | kidney beans | kidney|rajma|lobia
+en | dark chocolate | chocolate
+ru | roti | roti|chapati
+ru | chapati | chapati|roti
+ru | paratha | paratha
+ru | aloo paratha | aloo.*paratha
+ru | naan | naan
+ru | garlic naan | naan
+ru | chicken karahi | chicken karahi
+ru | mutton karahi | mutton karahi
+ru | chicken biryani | chicken biryani
+ru | beef biryani | biryani
+ru | pulao | pulao
+ru | yakhni pulao | pulao
+ru | daal chawal | da+l chawal
+ru | daal mash | mash
+ru | chana daal | chana da+l
+ru | masoor ki daal | masoor
+ru | nihari | nihari
+ru | haleem | haleem
+ru | paye | paye|paya
+ru | qeema | qeema|keema
+ru | aloo qeema | aloo.*(qeema|keema)|(qeema|keema).*aloo
+ru | aloo gosht | aloo gosht
+ru | palak gosht | palak gosht
+ru | bhindi | bhindi|okra
+ru | aloo gobi | aloo gobi
+ru | palak paneer | palak paneer
+ru | saag | saag
+ru | makki ki roti | makki
+ru | chicken tikka | chicken tikka
+ru | seekh kabab | seekh
+ru | chapli kabab | chapli
+ru | shami kabab | shami
+ru | chicken korma | korma
+ru | butter chicken | butter chicken
+ru | chicken handi | handi
+ru | chicken jalfrezi | jalfrezi
+ru | anda paratha | (anda|egg).*paratha|paratha.*(anda|egg)
+ru | halwa puri | halwa puri
+ru | chana | chana|chole
+ru | cholay | chana|chole|cholay
+ru | lobia | lobia
+ru | rajma | rajma
+ru | kadhi pakora | kadhi|karhi
+ru | pakora | pakora
+ru | samosa | samosa
+ru | dahi bhalla | dahi (bhalla|baray|bara|vada)
+ru | chaat | chaat
+ru | gol gappay | gol ?gapp|pani puri
+ru | bun kabab | bun kabab
+ru | kheer | kheer
+ru | gajar ka halwa | gajar
+ru | gulab jamun | gulab jamun
+ru | jalebi | jalebi
+ru | ras malai | ras ?malai
+ru | suji ka halwa | suji|sooji
+ru | zarda | zarda
+ru | firni | firni|phirni
+ru | lassi | lassi
+ru | meethi lassi | lassi
+ru | chai | chai|tea
+ru | doodh patti | doodh patti|chai
+ru | kashmiri chai | kashmiri
+ru | raita | raita
+ru | dahi | dahi|yog
+ru | achar | achar|pickle
+ru | khichdi | khichdi|khichri
+ru | sabzi | sabzi|vegetable
+ru | tinday | tinda
+ru | karela | karela
+ru | lauki | lauki|kaddu|ghiya
+ru | baingan ka bharta | bharta
+ru | aloo matar | aloo mat+ar
+ru | anda curry | (anda|egg).*curry
+ru | machli | machli|fish
+ru | fried fish | fish
+ru | chicken roast | roast
+ru | sajji | sajji
+ru | chicken shawarma | shawarma
+ru | paneer tikka | paneer tikka
+ru | poha | poha
+ur | روٹی | roti|chapati
+ur | چاول | rice|chawal
+ur | دال | da+l
+ur | چکن کڑاہی | chicken karahi
+ur | بریانی | biryani
+ur | چکن بریانی | chicken biryani
+ur | نہاری | nihari
+ur | حلیم | haleem
+ur | پراٹھا | paratha
+ur | آلو پراٹھا | aloo.*paratha
+ur | نان | naan
+ur | چائے | chai|tea
+ur | دودھ | milk|doodh
+ur | دہی | dahi|yog
+ur | انڈا | egg|anda
+ur | ابلا انڈا | egg
+ur | قیمہ | qeema|keema
+ur | آلو گوشت | aloo gosht
+ur | پالک | palak|spinach
+ur | ساگ | saag
+ur | چنے | chana|chole
+ur | سموسہ | samosa
+ur | پکوڑے | pakora
+ur | کھیر | kheer
+ur | حلوہ پوری | halwa puri
+ur | سیخ کباب | seekh
+ur | چپلی کباب | chapli
+ur | شامی کباب | shami
+ur | لسی | lassi
+ur | پلاؤ | pulao
+ur | کیلا | banana|kela
+ur | سیب | apple|seb
+ur | آم | mango|aam
+ur | کھجور | date|khajoor
+ur | مچھلی | fish|machli
+ur | بھنڈی | bhindi|okra
+ur | دال چاول | da+l chawal
+ur | گاجر کا حلوہ | gajar
+ur | رائتہ | raita
+ur | مرغی | chicken|murgh
+uae | big mac | big mac
+uae | mcchicken | mcchicken
+uae | mcdonalds fries | fries
+uae | zinger | zinger
+uae | kfc twister | twister
+uae | kfc mighty zinger | zinger
+uae | whopper | whopper
+uae | shawarma | shawarma
+uae | albaik chicken | al ?baik
+uae | falafel | falafel
+uae | falafel sandwich | falafel
+uae | manakish | mana(k|q)(i|ee)sh|manousheh
+uae | zaatar manakish | za.?atar
+uae | mandi | mandi
+uae | chicken mandi | mandi
+uae | kabsa | kabsa|machboos
+uae | machboos | machboos|majboos|kabsa
+uae | shish tawook | tawook|taouk
+uae | mixed grill | grill
+uae | arayes | arayes
+uae | fattoush | fattoush
+uae | tabbouleh | tabb?ouleh
+uae | moutabal | m(o)?utabb?al|baba g
+uae | kunafa | k(u)?nafa|kunafeh
+uae | luqaimat | luqaimat|lgeimat
+uae | karak chai | karak
+uae | harees | harees
+uae | subway chicken teriyaki | teriyaki
+uae | starbucks caramel frappuccino | frappuccino
+uae | starbucks latte | latte
+uae | tim hortons iced capp | iced capp
+uae | dominos pepperoni pizza | pepperoni
+uae | pizza hut margherita | margherita
+uae | hardees burger | hardee
+uae | nandos quarter chicken | nando|quarter chicken|peri
+uae | five guys cheeseburger | cheeseburger
+uae | mcarabia | mcarabia
+uae | chicken nuggets | nugget
+uae | mcflurry | mcflurry
+uae | glazed donut | dough?nut|donut
+brand | nutella | nutella
+brand | coca cola | coca.?cola|coke|cola
+brand | coke zero | zero|diet
+brand | pepsi | pepsi|cola
+brand | 7up | 7 ?up|sprite|lemon
+brand | red bull | red bull|energy drink
+brand | kitkat | kit ?kat
+brand | snickers | snickers
+brand | oreo | oreo
+brand | digestive biscuits | digestive
+brand | lays chips | lay.?s|crisps|chips
+brand | pringles | pringles|crisps|chips
+brand | maggi noodles | maggi|noodle
+brand | indomie | indomie|noodle
+brand | nescafe | nescaf|coffee
+brand | milo | milo
+brand | tang | tang
+brand | rooh afza | rooh afza
+brand | nido milk powder | nido|milk powder
+brand | almarai milk | milk
+brand | laban | laban
+brand | activia yogurt | activia|yog
+brand | kelloggs corn flakes | corn ?flakes
+brand | weetabix | weetabix
+brand | quaker oats | oat
+brand | heinz ketchup | ketchup
+brand | mayonnaise | mayo
+brand | philadelphia cream cheese | cream cheese
+brand | kiri cheese | kiri|cheese
+brand | laughing cow | laughing cow|cheese
+brand | kinder bueno | bueno|kinder
+brand | galaxy chocolate | galaxy|chocolate
+brand | cadbury dairy milk | dairy milk|chocolate
+brand | twix | twix
+brand | mars bar | mars
+brand | bounty | bounty
+brand | sooper biscuit | sooper|biscuit
+brand | lipton tea | lipton|tea
+brand | vimto | vimto
+brand | protein bar | protein bar
+typo | biryanni | biryani
+typo | biriyani | biryani
+typo | briyani | biryani
+typo | chiken karahi | chicken karahi
+typo | chicken kadhai | chicken karahi
+typo | karhai | karahi
+typo | nehari | nihari
+typo | halim | haleem
+typo | parata | paratha
+typo | pratha | paratha
+typo | parantha | paratha
+typo | chapatti | chapati|roti
+typo | rotti | roti
+typo | nan | naan
+typo | dal chawal | da+l chawal
+typo | dhal | da+l
+typo | daal makhni | makhani
+typo | kheema | qeema|keema
+typo | seekh kebab | seekh
+typo | shawerma | shawarma
+typo | shwarma | shawarma
+typo | samosay | samosa
+typo | pakoray | pakora
+typo | pakoda | pakora
+typo | jalaibi | jalebi
+typo | gulab jaman | gulab jamun
+typo | rasmalai | ras ?malai
+typo | lasi | lassi
+typo | chay | chai|tea
+typo | yoghurt | yog(h)?urt|dahi
+typo | bannana | banana
+typo | avacado | avocado
+typo | omlette | omelet
+typo | sandwhich | sandwich
+typo | brocoli | broccoli
+typo | cappucino | cappuccino
+typo | spagetti | spaghetti|pasta
+typo | humus | hummus|hommos
+typo | falafal | falafel
+typo | pulaw | pulao
