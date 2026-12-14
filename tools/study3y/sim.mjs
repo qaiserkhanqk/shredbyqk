@@ -110,6 +110,7 @@ export function runPerson(p, E, arm, G, opts = {}) {
     const now = NOW[d], k = KEYS[d], dow = DOW[d]; Date.now = () => now;
     /* --- hidden state this morning --- */
     const ill = E.ill[d], mental = E.mental[d], acwr = w.ctl > 30 ? w.atl / w.ctl : 1;
+    if (ill) w.illDays = (w.illDays || 0) + 1;
     const sleepH = clamp(p.sleep + 0.9 * E.zSleep[d] - 0.25 * Math.max(0, mental) * p.sens.mental - (E.shift[d] ? 0.9 : 0) - (E.travel[d] ? 0.6 : 0) - (E.ramadan[d] ? 0.5 : 0) + (dow === 0 || dow === 6 ? 0.4 : 0) - (ill ? 0.3 : 0), 3, 10.5);
     w.sleepDebt = 0.6 * w.sleepDebt + 0.4 * Math.max(0, p.sleep - sleepH);
     const phys = clamp((acwr - 1) * 2.2, -1, 2.5) + (ill === 2 ? 2.6 : ill === 1 ? 1.2 : 0) + (d > 0 && E.alcohol[d - 1] ? 0.8 : 0) + (w.yOver ? 0.8 : 0) + 0.6 * w.sleepDebt + (E.ramadan[d] ? 0.3 : 0) + (E.heat[d] === 2 ? 0.3 : 0);
@@ -273,7 +274,7 @@ export function runPerson(p, E, arm, G, opts = {}) {
   if (adaptive) finishPerson(ctx, lastD, lastActive);
   const cEnd = LIFTS.reduce((t, ex) => t + w.c[ex], 0), weeks = nDays / 7;
   return { kgPct: (w.kg / p.weightKg - 1) * 100, kg365Pct: w.kg365 ? (w.kg365 / p.weightKg - 1) * 100 : null, strengthPct: (cEnd / c0 - 1) * 100, vdotPct: (w.vdot / p.vdot - 1) * 100, weeksOk: w.weeksOk / weeks,
-    rehabDone: w.rehabDone, injuries: w.injuries, overDays: w.overDays, activeDays, steps: w.stepsSum / w.stepsN, sessions: w.sessN, ...(opts.keepState ? { S } : {}) };
+    rehabDone: w.rehabDone, illDays: w.illDays || 0, injuries: w.injuries, overDays: w.overDays, activeDays, steps: w.stepsSum / w.stepsN, sessions: w.sessN, ...(opts.keepState ? { S } : {}) };
 }
 const lastStart = (E, d) => { let r = null; for (const st of E.starts) { if (st > d) break; r = st; } return r; };
 
@@ -364,12 +365,23 @@ export function runBoth(id, seed, G, opts = {}) {
   G.people++; inc('pop.goal.' + p.goal); inc('pop.sex.' + p.sex); inc('pop.device.' + p.device); inc('pop.region.' + p.region); if (p.minor) inc('pop.minor'); if (p.cycle) inc('pop.cycle.' + p.cycle.kind); stat('pop.age', p.age); stat('pop.bmi', p.bmi);
   for (const [arm, r] of [['A', A], ['C', C]]) { if (!r) continue; const g = p.goal, k = `${arm}.goal.${g}`;
     const met = g === 'fatloss' ? r.kgPct <= -5 : g === 'muscle' ? r.strengthPct >= p.goalPct * 100 : g === 'run' ? r.vdotPct >= 5 : g === 'consistency' ? r.weeksOk >= 0.5 : r.rehabDone != null && r.rehabDone <= 240 && r.injuries === 0;
-    inc(k + '.n'); inc(k + '.met', met ? 1 : 0); if (r.activeDays >= 365) { inc(k + '.pp.n'); inc(k + '.pp.met', met ? 1 : 0); }
+    inc(k + '.n'); inc(k + '.met', met ? 1 : 0); if (!met) inc(`${k}.why.${whyMissed(g, r)}`); if (r.activeDays >= 365) { inc(k + '.pp.n'); inc(k + '.pp.met', met ? 1 : 0); }
     if (g === 'fatloss') { stat(k + '.kgPct', r.kgPct); if (r.kg365Pct != null) inc(k + '.met12m', r.kg365Pct <= -5 ? 1 : 0); }
     stat(`${arm}.out.strengthPct`, r.strengthPct); stat(`${arm}.out.kgPct`, r.kgPct); if (p.runner) stat(`${arm}.out.vdotPct`, r.vdotPct); stat(`${arm}.out.injuries`, r.injuries); stat(`${arm}.out.overloadDays`, r.overDays); stat(`${arm}.out.activeDays`, r.activeDays); stat(`${arm}.out.steps`, r.steps); stat(`${arm}.out.sessions`, r.sessions); stat(`${arm}.out.weeksOk`, r.weeksOk); }
   if (C) { const g = p.goal, m = r => (g === 'fatloss' ? r.kgPct <= -5 : g === 'muscle' ? r.strengthPct >= p.goalPct * 100 : g === 'run' ? r.vdotPct >= 5 : g === 'consistency' ? r.weeksOk >= 0.5 : r.rehabDone != null && r.rehabDone <= 240 && r.injuries === 0);
     inc(`pair.${g}.${m(A) ? 'a1' : 'a0'}${m(C) ? 'c1' : 'c0'}`); }
   return { A, C };
+}
+/** 14 Dec 2026 (QK: "how many did not achieve their goals, and why"): the main reason a goal was missed, first match
+ *  wins, so each person has exactly one. Cut-offs are our judgement and are printed in the report. */
+export function whyMissed(g, r) {
+  if (r.activeDays < 180) return 'stopped-early';                       // used the app under 6 months in all
+  if (r.activeDays < 548) return 'stopped-later';                       // under 18 months
+  if (g === 'rehab' ? r.injuries > 0 : r.injuries >= 2) return 'injury'; // a new injury in rehab, or 2+ otherwise
+  if (r.illDays >= 30) return 'illness';                                // a month or more of illness days over 3 years
+  if (r.weeksOk < 0.4) return 'missed-sessions';                        // fewer than 4 in 10 weeks with the planned sessions
+  if (g === 'fatloss' && r.kgPct > -2) return 'ate-above-target';       // trained regularly but weight barely moved
+  return 'progress-too-slow';                                           // trained regularly; the plan did not get them there
 }
 /** Hidden facts added after the first draft of population.mjs; separate random streams so earlier draws do not move. */
 function extend(p) {
