@@ -703,3 +703,19 @@ grant execute on function public.ack_support(uuid) to authenticated;
 -- 2026-12-13 (13 Dec 2026 review, coach.md C2): the client marked the day "I didn't log everything"
 -- (js/foodsync.js foodDayRows). The coach's weekly summary never reads such a day as a low day.
 alter table public.food_days add column if not exists incomplete boolean not null default false;
+
+-- 2026-12-14 (first run on a real Supabase project): say who may use the tables, instead of relying on the project's
+-- "grant API access automatically" setting. Signed-out visitors (anon) get no table at all except the public menus;
+-- signed-in users get the tables, and the row rules above decide which rows. This block must stay LAST: the table-wide
+-- grant would otherwise undo the column limits on messages, chats and menu_submissions, so they are repeated after it.
+revoke all on all tables in schema public from anon;
+alter default privileges in schema public revoke all on tables from anon;
+grant select on public.shared_places to anon;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage on all sequences in schema public to authenticated;
+revoke update on public.messages from authenticated;
+grant update (read_at) on public.messages to authenticated;
+revoke update on public.chats from authenticated;
+grant update (read_at, handled_at, seen_by_coach_at) on public.chats to authenticated;
+revoke update on public.menu_submissions from authenticated;
+grant update (status, note, reviewed_at) on public.menu_submissions to authenticated;

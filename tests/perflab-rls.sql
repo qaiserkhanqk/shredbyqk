@@ -115,7 +115,11 @@ do $$ begin perform public.perf_server_add_test('00000000-0000-0000-0000-0000000
 insert into pg_temp.ids select 'srv', public.perf_server_add_test('00000000-0000-0000-0000-0000000000a4', (select v from pg_temp.ids where k = 'a'), 'squat', 'SAM 3D Body + OpenSim (server)', '[]', '{"rows":[]}');
 reset role;
 select pg_temp.check('server add: saved for review with no draft', (select status = 'review' and draft is null and recorded_by = '00000000-0000-0000-0000-0000000000a4' from public.perf_tests where id = (select v from pg_temp.ids where k = 'srv')));
+-- 2026-12-14: test set-up only. The guard stops even an admin clearing consent directly (found on the first live run),
+-- so this stands in for the athlete withdrawing: it opens the same flag perf_withdraw_consent() does.
+select set_config('perf.consent', 'on', false);
 update public.perf_athletes set adult_consent_at = null where id = (select v from pg_temp.ids where k = 'a');
+select set_config('perf.consent', 'off', false);
 set role service_role;
 do $$ begin perform public.perf_server_add_test('00000000-0000-0000-0000-0000000000a4', (select v from pg_temp.ids where k = 'a'), 'squat', 'x', '[]', '{}');
   perform pg_temp.check('server add: refused without consent', false); exception when others then perform pg_temp.check('server add: refused without consent', true); end $$;

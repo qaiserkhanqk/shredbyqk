@@ -322,7 +322,9 @@ set role authenticated;
 select pg_temp.check('client reads the programme QK set', (select program_id from public.coach_programs) = 'ath-cricket-spin-pre');
 update public.coach_programs set program_id = 'gluteLab', accepted_at = now();
 select pg_temp.check('client cannot change the assignment directly', (select program_id = 'ath-cricket-spin-pre' and accepted_at is null from public.coach_programs));
-select pg_temp.check('client accepts it through accept_program()', public.accept_program() = 'ath-cricket-spin-pre' and (select accepted_at is not null from public.coach_programs));
+-- 2026-12-14: call, then look, as two steps. One SELECT cannot see a change made by a function it called itself, so the
+-- old one-line form failed on a real server although the function works (first live run, Supabase).
+do $$ declare r text; begin r := public.accept_program(); perform pg_temp.check('client accepts it through accept_program()', r = 'ath-cricket-spin-pre' and (select accepted_at is not null from public.coach_programs)); end $$;
 select public.join_coach('zzzzzz');
 reset role;
 select pg_temp.check('joining another coach removes the old coach''s assignment', (select count(*) from public.coach_programs) = 0);
@@ -342,7 +344,8 @@ exception when others then perform pg_temp.check('another coach cannot mark it s
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
 set role authenticated;
-select pg_temp.check('coach marks their client''s support request seen', public.ack_support('00000000-0000-0000-0000-00000000000a') is not null and (select support_ack_at is not null from public.profiles where id = '00000000-0000-0000-0000-00000000000a'));
+-- 2026-12-14: two steps, for the same reason as accept_program() above.
+do $$ declare t timestamptz; begin t := public.ack_support('00000000-0000-0000-0000-00000000000a'); perform pg_temp.check('coach marks their client''s support request seen', t is not null and (select support_ack_at is not null from public.profiles where id = '00000000-0000-0000-0000-00000000000a')); end $$;
 do $$ begin perform public.ack_support('00000000-0000-0000-0000-00000000000b'); perform pg_temp.check('coach cannot mark someone else''s client', false);
 exception when others then perform pg_temp.check('coach cannot mark someone else''s client', true); end $$;
 reset role;
