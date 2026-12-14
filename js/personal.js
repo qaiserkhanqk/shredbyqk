@@ -305,7 +305,8 @@ export const minutesFor = (budget = {}, cap = null, now = Date.now()) => cap || 
 // Maximal strength holds up fairly well over a few weeks off (lockdown studies: Washif et al. 2026,
 // doi:10.5114/biolsport.2026.153307), but jumping straight back to old weights invites soreness and strain.
 // QK starts lighter and ramps back over a few sessions (practical rule, not a research finding).
-const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const memo1 = (f, max = 4096) => { const m = new Map(); return x => { if (typeof x !== 'number' && typeof x !== 'string') return f(x); let v = m.get(x); if (v === undefined) { if (m.size >= max) m.clear(); v = f(x); m.set(x, v); } return v; }; }; // 14 Dec 2026: small cache for hot date helpers (same answers, much faster; profiled in tools/study3y)
+const dayStart = memo1(t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); });
 /** @returns null or { gapDays, session, of, load, setDelta, note } */
 export function welcomeBack(sessions = [], { now = Date.now() } = {}) {
   const days = [...new Set(sessions.filter(s => !s.demo && s.at <= now).map(s => dayStart(s.at)))].sort((a, b) => a - b);

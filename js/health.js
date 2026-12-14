@@ -59,7 +59,8 @@ const localKey = (t, tz) => new Date(t + tz * 60e3).toISOString().slice(0, 10);
 /** A sleep's label: the local date of its start minus 12 h, so a sleep starting after midnight belongs to the evening
  *  before (the same convention as js/cycle/wearables.js nightOf). The sleep that ends on the morning of D is night D−1. */
 export const nightLabel = (t, tz) => localKey(t - 12 * 3600e3, tz);
-export const addDays = (key, n) => new Date(Date.parse(key + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
+const memo2 = (f, max = 8192) => { const m = new Map(); return (a, b) => { if (typeof a !== 'string' || typeof b !== 'number') return f(a, b); const k = a + '|' + b; let v = m.get(k); if (v === undefined) { if (m.size >= max) m.clear(); v = f(a, b); m.set(k, v); } return v; }; }; // 14 Dec 2026: small cache, same answers
+export const addDays = memo2((key, n) => new Date(Date.parse(key + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10));
 const median = v => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 const mean = v => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 const sd = v => { const m = mean(v); return v.length > 1 ? Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length - 1)) : 0; };
