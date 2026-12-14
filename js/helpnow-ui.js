@@ -68,7 +68,7 @@ export function renderMindHelp(next = null) {
   adaptShown = ma;
   root.innerHTML = `${ma ? `<div class="card stack" id="maCard" data-ma="${ma.id}">
     <b>${esc(ma.title)}</b><p class="small" style="margin:0">${esc(ma.body)}</p>${ma.note ? `<p class="muted small" style="margin:0">${esc(ma.note)}</p>` : ''}
-    <div class="row" style="gap:8px;flex-wrap:wrap">${ma.actions.map(x => `<button type="button" class="${x.id === 'notnow' ? 'ghost' : 'primary'}" data-maact="${x.id}">${esc(x.label)}</button>`).join('')}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${ma.actions.map(x => `<button type="button" class="${x.id === 'notnow' ? 'ghost' : 'cta'}" data-maact="${x.id}">${esc(x.label)}</button>`).join('')}</div>
     <details class="small"><summary>Why this?</summary><p class="muted" style="margin:4px 0 0">${esc(ma.evidence)}</p></details>
   </div>` : ''}<div class="card stack" id="mhCard">
     <h2 class="display h2" style="margin:0">What would help right now?</h2>

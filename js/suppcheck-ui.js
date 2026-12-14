@@ -43,7 +43,7 @@ function productHTML(p, item) {
   if (p.pending) return `<div class="card stack sc-product sc-pending" data-product="${esc(p.id)}"><div class="card-head"><b>${esc(p.product)}</b><span class="muted small">read from your photo</span></div>
     <p class="small" style="margin:0">Check each line against the label. The app has not judged anything yet.</p>
     <ul class="small" style="margin:0;padding-left:18px">${(item?.ingredients || []).map(i => `<li>${esc(i.name)}${i.amount ? `: ${esc(i.amount)} ${esc(i.unit)}` : ': no amount read'}</li>`).join('')}</ul>
-    <div class="row" style="gap:8px"><button type="button" class="primary" data-scconfirm="${esc(p.id)}">Yes, this matches my label</button><button type="button" class="ghost" data-scdel="${esc(p.id)}">Remove it, I'll type it</button></div></div>`;
+    <div class="row" style="gap:8px"><button type="button" class="cta" data-scconfirm="${esc(p.id)}">Yes, this matches my label</button><button type="button" class="ghost" data-scdel="${esc(p.id)}">Remove it, I'll type it</button></div></div>`;
   return `<div class="card stack sc-product" data-product="${esc(p.id)}"><div class="card-head"><b>${esc(p.product)}</b><span class="muted small">${esc(reason)}</span></div>
     ${p.rows.map(rowHTML).join('')}
     <button type="button" class="linkbtn small" data-scdel="${esc(p.id)}" aria-label="Remove ${esc(p.product)} from this check">Remove</button></div>`;
@@ -65,7 +65,7 @@ function formHTML() {
     <label class="small" for="scPerDay">Servings a day</label><input id="scPerDay" type="number" inputmode="numeric" min="1" max="10" value="1">
     <label class="small" for="scReason">Why do you take it?</label>
     <select id="scReason">${SC.REASONS.map(r => `<option value="${r.id}">${esc(r.label)}</option>`).join('')}</select>
-    <div class="row" style="gap:8px"><button type="submit" class="primary">Check it</button><button type="button" class="ghost" data-sccancel>Cancel</button></div>
+    <div class="row" style="gap:8px"><button type="submit" class="cta">Check it</button><button type="button" class="ghost" data-sccancel>Cancel</button></div>
     ${X?.readLabel ? `<label class="small" for="scPhoto">Or take a photo of the label. You will check what was read before the app judges it.</label><input id="scPhoto" type="file" accept="image/*" capture="environment">` : ''}
   </form>`;
 }
@@ -74,15 +74,17 @@ export function renderSuppCheck() {
   const root = $('#suppCheck'); if (!root || !X) return;
   const S = X.S, items = SC.list(S), res = SC.assess(items, context(S, { now: Date.now(), MICRO: X.MICRO || {}, cycleStatus: X.cycleStatus?.() || null }));
   const mine = (S.food?.supp?.mine || []).filter(m => !items.some(i => i.product === m.name));
-  root.innerHTML = `<div class="stack" id="scRoot">
-    <div class="card-head"><b>Check what I take</b><span class="muted small">private to this phone</span></div>
+  // 14 Dec 2026: a fold, closed until something is added or the form is open, so the Food tab stays short (ease-ui).
+  const unfold = open || items.length > 0 || scOpen;
+  root.innerHTML = `<details class="stack" id="scRoot"${unfold ? ' open' : ''}>
+    <summary class="card-head"><b>Check what I take</b><span class="muted small">private to this phone</span></summary>
     <p class="muted small" style="margin:0">Add the supplements you already take. For each ingredient the app says whether published studies support it for your reason, whether your food already covers it, and whether your total is above the upper level. It only uses a fixed table of studies; anything outside the table is "can't assess", never a guess.</p>
     ${res.restricted ? `<p class="small sc-restricted" id="scRestricted" style="margin:0">${esc(res.restricted)}</p>` : ''}
     ${totalsHTML(res.totals)}
     ${res.products.map(p => productHTML(p, items.find(i => i.id === p.id))).join('')}
-    ${open ? formHTML() : `<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="primary" data-scadd>Add a supplement</button>${mine.length ? `<button type="button" class="ghost" data-scmine>Bring in the ${mine.length} on my list</button>` : ''}</div>`}
+    ${open ? formHTML() : `<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-scadd>Add a supplement</button>${mine.length ? `<button type="button" class="ghost" data-scmine>Bring in the ${mine.length} on my list</button>` : ''}</div>`}
     ${res.notes.map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}
-  </div>`;
+  </details>`;
 }
 
 function save() {
@@ -95,8 +97,10 @@ function save() {
   open = false; pick = ''; X.persist(); renderSuppCheck();
 }
 
+let scOpen = false;
 export function initSuppCheck(x) {
   X = x;
+  document.addEventListener('toggle', e => { if (e.target?.id === 'scRoot') scOpen = e.target.open; }, true);
   document.addEventListener('click', e => {
     const t = e.target.closest?.('#scRoot [data-scadd],#scRoot [data-sccancel],#scRoot [data-scdel],#scRoot [data-scconfirm],#scRoot [data-scmine]'); if (!t) return;
     if (t.dataset.scadd != null) { open = true; pick = ''; return renderSuppCheck(); }
