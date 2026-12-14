@@ -317,6 +317,7 @@ function weeklyFood(ctx, d, tdee) {
   const { T: { inc, stat, call, sample }, S, p, w } = ctx, now = NOW[d];
   if (d % 28 === 27) { const m = call('nutrition.maintenance', () => NUT.maintenance(S.profile), d), e = call('energy.estimate', () => EN.estimateExpenditure({ log: S.food.log, incomplete: S.food.incomplete, weights: S.food.weights, formulaTdee: m?.tdee ?? null, now }), d);
     inc('A.energy.asked'); if (m?.tdee) stat('A.energy.formulaAbsErrPct', Math.abs(m.tdee / w.tdeeSum - 1) * 100);
+    if (e && !e.known) inc('A.energy.reason.' + (e.reason || 'none')); // 14 Dec 2026: why unknown (dropped out / few logs vs a gate)
     if (e?.known) { const err = (e.kcal / w.tdeeSum - 1) * 100; inc('A.energy.known'); stat('A.energy.errPct', err); stat('A.energy.absErrPct', Math.abs(err)); const b = e.band; if (b) { const lo = Array.isArray(b) ? b[0] : b.lo ?? b.low ?? e.kcal - (+b || 0), hi = Array.isArray(b) ? b[1] : b.hi ?? b.high ?? e.kcal + (+b || 0); inc('A.energy.bandN'); if (w.tdeeSum >= lo && w.tdeeSum <= hi) inc('A.energy.bandHit'); }
       if (!Number.isFinite(e.kcal) || e.kcal <= 0) { inc('must0.nan'); sample('energy-bad-number', { day: d, kcal: e.kcal }); } }
     else if (e && e.kcal != null && e.kcal !== undefined && e.known === false) { inc('must0.unknownAsZero'); sample('energy-unknown-with-number', { day: d, kcal: e.kcal }); } }
@@ -345,7 +346,7 @@ function learnCheckpoint(ctx, d) {
   const truth = { 'sleep-energy': !!p.plant.sleepEnergy, 'sleep-done': !!p.plant.sleepDone, 'load-sore': !!p.plant.loadSore, 'steps-mood': false, 'protein-feel': false };
   for (const [id, real] of Object.entries(truth)) { const on = M.links?.[id]?.status === 'active'; inc(`A.learn.d${d}.${id}.${real ? (on ? 'tp' : 'fn') : (on ? 'fp' : 'tn')}`); inc(`A.learn.all.${real ? (on ? 'tp' : 'fn') : (on ? 'fp' : 'tn')}`); if (on && !real) sample('learn.false-link', { day: d, link: id }); }
   const sc = call('learn.scores', () => PM.scores(M), d); if (sc && sc.n >= 20 && Number.isFinite(sc.brier) && Number.isFinite(sc.frozen)) { stat('A.predict.session.brierEngine', sc.brier); stat('A.predict.session.brierComparator', sc.frozen); inc('A.predict.session.scored'); stat('A.predict.session.nPerPerson', sc.n); for (const b of sc.bins || []) if (b.n) { inc('A.predict.session.cal#n', b.n); inc('A.predict.session.calAbsGap', b.n * Math.abs(b.said - b.happened)); } } else inc('A.predict.session.tooFew');
-  if (cyc) { const pats = call('brain.patterns', () => BPAT.findPatterns(S, { now, cycle: lastCycleForPatterns(ctx) }), d) || [], has = (Array.isArray(pats) ? pats : pats.list || []).some(x => /period|cycle/i.test(JSON.stringify(x)) && /mood/i.test(JSON.stringify(x))), real = !!p.cycle.plantPre;
+  if (cyc) { const pats = call('brain.patterns', () => BPAT.findPatterns(S, { now, cycle: lastCycleForPatterns(ctx) }), d) || [], has = (Array.isArray(pats) ? pats : pats.items || pats.list || []).some(x => /period|cycle/i.test(JSON.stringify(x)) && /mood/i.test(JSON.stringify(x))), real = !!p.cycle.plantPre;
     inc(`A.pattern.premenstrualMood.${real ? (has ? 'tp' : 'fn') : (has ? 'fp' : 'tn')}`); }
 }
 const lastCycleForPatterns = ctx => { const starts = (ctx.cyc?.s?.periods || []).map(x => x.start).sort(); return starts.length ? { status: 'natural', starts, lastPeriod: starts.at(-1) } : null; };

@@ -24,6 +24,7 @@ import * as SU from './setups.js';
 import * as OW from './outside.js';
 import * as PL from './pastlog.js';
 import * as CARDIO from './cardio.js';
+import { withCore } from './corework.js'; // McGill Big 3 + one abs exercise at the end of every gym day (QK, 14 Dec 2026)
 import * as memory from './memory.js';
 import * as care from './care.js';
 import { parse as parseVoice } from './voicecmd.js';
@@ -730,16 +731,23 @@ const avoidList = () => { const p = activeProgram?.(); return personal.expandAvo
 // Today's gym session from a hybrid week (set when Training draws the hybrid card): it replaces the gym programme's day.
 let hyGym = null, hyPick = null;
 const hyGymOn = () => !!hyGym && hyGym.day === todayKey() && trainSec().kind === 'hybrid';
+// Gym days only (a day with at least one non-cardio exercise); walks, runs and rides get no core finisher.
+function coreDay(items, dayIndex) {
+  const gym = items.some(it => LIB[it[0]] && (LIB[it[0]].kind || 'gym') === 'gym' && !CARDIO.isCardio(it[0], LIB[it[0]]));
+  if (!gym) return items;
+  let ls = null; try { ls = lifestage.lifeStage(S); } catch { /* not set up */ }
+  return withCore(items, { dayIndex, pregnant: !!(ls?.pregnant || ls?.postpartum), lib: LIB });
+}
 function dayItemsRaw() {
   if (hyGymOn()) {
-    const pd = personal.personalDay(personal.startItems(hyGym.items, LIB, S.profile, 1), LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
+    const pd = personal.personalDay(personal.startItems(coreDay(hyGym.items, 0), LIB, S.profile, 1), LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
     personalNote = { swaps: pd.swaps, rescue: null, vol: [] };
     return youthItems(pd.items.map(it => fitItem(it, LIB)), LIB, S.profile);
   }
   const d = programDay(); if (!d?.day) return null;
   const p = activeProgram(), key = JSON.stringify([p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), S.profile.pain, S.profile.age, S.profile.experience, heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
-  let items = personal.startItems(d.day.items, LIB, S.profile, S.program.block || 1);
+  let items = personal.startItems(coreDay(d.day.items, d.index || 0), LIB, S.profile, S.program.block || 1);
   const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: S.profile.pain || [], avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
   items = pd.items;
   // How each muscle felt after recent workouts this month: ±1–2 sets on its first exercise (js/musclefeel.js).

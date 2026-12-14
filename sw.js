@@ -230,7 +230,7 @@ const SHELL = [
   'js/bodyload.js',
   'js/bodyload-ui.js',
   'js/mind-adapt.js',
-  'js/trainload.js',
+  'js/trainload.js', 'js/corework.js',
   'js/suppcheck-ui.js',
   'js/beauty/focus.js',
   'js/suppcheck.js',
