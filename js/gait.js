@@ -5,10 +5,11 @@
 //    most-forward point relative to the pelvis, toe-off = its most-backward point.
 //  - Side view (sagittal): cadence, stance %, step length, knee flexion at contact and in swing,
 //    hip extension in late stance, trunk lean, left/right symmetry (Robinson et al. 1987).
-//  - Front view (frontal): pelvic drop (Trendelenburg sign), knee alignment, step width.
+//  - Front view (frontal): pelvic drop (hips level or not), knee alignment, step width.
 //  - Norms: walking (Perry & Burnfield, Gait Analysis), running (Heiderscheit 2011 on cadence
 //    and overstriding). This is a movement screen, not a clinical gait lab.
 import { angle, dist, mid, viewOf, fromVertical } from './angles.js';
+import { poseQuality } from './measure-quality.js';
 
 const SIDE = {
   L: { hip: 23, knee: 25, ankle: 27, heel: 29, toe: 31 },
@@ -74,7 +75,11 @@ export function analyseGait(frames, { mode = 'walk', speed = null } = {}) {
   if (!(footTravel(frames) >= MIN_FOOT_TRAVEL)) return { ok: false, still: true, reason: NOT_WALKING };
   const views = frames.map(f => viewOf(f.px));
   const view = views.filter(v => v === 'side').length >= views.length / 2 ? 'side' : 'front';
-  return view === 'side' ? sideView(frames, fps, mode, speed) : frontView(frames, fps, mode);
+  const r = view === 'side' ? sideView(frames, fps, mode, speed) : frontView(frames, fps, mode);
+  // good / fair / poor for this film (14 Dec 2026 5/5 work (measurement)): leg joints seen, frame rate, length, jitter.
+  // Side-on only the measured leg(s) count; front-on both legs.
+  if (r.ok) { const legs = r.legs === 'L' ? ['L'] : r.legs === 'R' ? ['R'] : ['L', 'R']; r.quality = poseQuality(frames, { joints: legs.flatMap(k => [SIDE[k].hip, SIDE[k].knee, SIDE[k].ankle]), kind: 'gait', fps }); }
+  return r;
 }
 
 export const NOT_WALKING = 'We couldn\'t see you walking, so there is no result this time. Try again: walk at your usual pace for about 6 seconds with your whole body in view.';
@@ -204,7 +209,7 @@ function sideView(frames, fps, mode, speed = null) {
   if (mode === 'run' && (stats.L.strike > strikeMax || stats.R.strike > strikeMax || avg('contactKnee') < N.contactKnee[0])) findings.push({ title: 'Overstriding', why: 'The foot lands well ahead of the hips with a near-straight knee, which acts like a brake on every step.', fix: ['Raise cadence 5–10%', 'Think "land under you"', 'A-skips and quick-feet drills'] });
   if (lowest('hipExt') < N.hipExt[0]) findings.push({ title: `Limited hip extension (${weaker('hipExt')} side)`, why: 'The thigh doesn\'t travel far enough behind the body at push-off. Common with tight hip flexors from sitting and under-active glutes; it shortens the stride.', fix: ['Half-kneeling hip-flexor stretch 2×45 s', 'Glute bridges and hip thrusts', 'Split squats'] });
   if (avg('swingKnee') < N.swingKnee[0]) findings.push({ title: 'Stiff-knee swing', why: 'The knee doesn\'t bend enough while the leg swings through, which reduces toe clearance and can mean tight quads or weak hip flexors.', fix: ['Quad stretch', 'High-knee marching', 'Hamstring curls'] });
-  if (slSI > 10 || stSI > 10) findings.push({ title: `Uneven steps (${slSI > 10 ? 'step length' : 'stance time'} differs ${fmt(Math.max(slSI || 0, stSI || 0))}%)`, why: 'One leg is doing more work, or one side is being protected. Asymmetry over 10% is worth addressing, and over 15% after an injury suggests incomplete rehab.', fix: ['Single-leg work, weaker side first', 'Single-leg balance 3×30 s', 'See a physio if there was an injury'] });
+  if (slSI > 10 || stSI > 10) findings.push({ title: `Uneven steps (${slSI > 10 ? 'step length' : 'stance time'} differs ${fmt(Math.max(slSI || 0, stSI || 0))}%)`, why: 'Your two sides moved differently in this film. A difference over 10% is worth working on; after an injury, check it with your physio.' /* 14 Dec 2026 5/5 work (measurement): no rehab verdict from one film */, fix: ['Single-leg work, weaker side first', 'Single-leg balance 3×30 s', 'See a physio if there was an injury'] });
   if (stNear && !(stSI > 10)) findings.push({ title: `Stance time outside the typical range, but only slightly (within the camera margin)`, why: `Your stance time read ${fmt(stAvg)}%, just outside the ${N.stance[0]}–${N.stance[1]}% reference. A phone camera reads this a few points high, so treat it as something to recheck rather than a fault.`, fix: [] });
   if (trunk > N.trunk[1]) findings.push({ title: 'Leaning forward', why: 'Extra forward trunk lean often compensates for weak glutes or limited hip extension.', fix: ['Tall posture cue: "head to the ceiling"', 'Glute and back-extensor strength'] });
   // The summary must agree with the numbers (ChatGPT review 02D, 2026-12-12): a side comparison needs both legs, a
@@ -263,7 +268,8 @@ function frontView(frames, fps, mode) {
     { label: 'Cadence (estimate)', value: fmt(cadence, 0), unit: 'steps/min', norm: `${cadNorm[0]}–${cadNorm[1]}`, ok: mode === 'run' ? cadence >= cadNorm[0] : cadence >= cadNorm[0] && cadence <= cadNorm[1] },
   ];
   const findings = [];
-  if (Math.max(dropL, dropR) >= 5) findings.push({ title: `Hip drop on the ${dropR > dropL ? 'right' : 'left'} (Trendelenburg sign)`, why: `When you stand on your ${dropR > dropL ? 'left' : 'right'} leg the opposite hip sinks, which points to a weak glute medius on the standing side. Linked to knee and lower-back pain.`, fix: [`Side-lying abduction, ${dropR > dropL ? 'left' : 'right'} side first`, 'Single-leg stance with level hips', 'Lateral band walks'] });
+  // 14 Dec 2026 5/5 work (measurement): one camera can't see a cause, so the finding says what was seen, not why (audit 3.2 wording).
+  if (Math.max(dropL, dropR) >= 5) findings.push({ title: `Hip drop on the ${dropR > dropL ? 'right' : 'left'}`, why: `When you stood on your ${dropR > dropL ? 'left' : 'right'} leg, your hips weren't level: the opposite hip sank. Hip strength work on the standing side is a common way to train this.`, fix: [`Side-lying abduction, ${dropR > dropL ? 'left' : 'right'} side first`, 'Single-leg stance with level hips', 'Lateral band walks'] });
   if (Math.max(vL, vR) >= 5) findings.push({ title: `Knee drifts inward (${vL > vR ? 'left' : 'right'})`, why: 'Dynamic knee valgus loads the inside of the knee and is linked to patellofemoral pain.', fix: ['Clamshells', 'Banded squats, knees out', 'Short-foot drill'] });
   if (width < 0.4) findings.push({ title: 'Narrow, crossover steps', why: 'Feet landing close to or across the midline increase hip and IT-band load.', fix: ['Run or walk along a line, feet either side', 'Hip abductor strength'] });
   // The summary must agree with the numbers: a metric with no number is "not measured", and a red metric without its

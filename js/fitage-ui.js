@@ -1,6 +1,7 @@
 // Fitness Age screen: three inputs (waist, resting heart rate, activity), one big number, what would make you younger.
 // Maths and sources: fitnessage.js and SCIENCE.md "Fitness Age".
 import * as FA from './fitnessage.js';
+import { fitnessAgeRange } from './longevity.js';
 import { measureCamera } from './vitals.js';
 
 const $ = s => document.querySelector(s);
@@ -100,7 +101,7 @@ function calculate() {
 function show(t, prev, note = '') {
   const box = $('#faResult'); box.hidden = false;
   const change=prev ? t.fitnessAge-prev.fitnessAge : null;
-  box.innerHTML = `<span class="eyebrow">${esc(note)}</span><div class="fa-big"><span class="num">${t.fitnessAge}</span><b>Estimated fitness age</b></div>
+  box.innerHTML = `<span class="eyebrow">${esc(note)}</span><div class="fa-big"><span class="num">${t.fitnessAge}</span><b>Estimated fitness age</b></div>${(r => r ? `<p class="muted small">${esc(r.text)}</p>` : '')(fitnessAgeRange({ vo2: t.vo2, sex: t.sex }))}
     <p class="muted small">Activity answer · ${t.active === true?'Yes':t.active === false?'No':'Unavailable'}${t.activityConfirmed?'':' (older record, confirmation unknown)'}</p>
     ${change==null?'':`<p class="small">Change since last estimate · ${change>0?'+':''}${change} years</p>`}
     <p class="muted small">Changing the activity answer can shift the estimate sharply, even when your other measurements stay the same.</p>`;

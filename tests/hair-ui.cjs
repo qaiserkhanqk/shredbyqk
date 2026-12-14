@@ -19,7 +19,9 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   await p.evaluate(() => { const S = window.__shred.S; S.profile.shopsIn = 'ae'; S.profile.sex = 'female'; S.profile.age = 30; delete S.profile.ageBand; });
 
   await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300);
-  check('Longevity shows a Hair button', await p.isVisible('#longevity [data-go=hair]'));
+  // 14 Dec 2026: the Longevity tab can now hold more than one Hair button (the biology tile and the new focus/lever
+  // cards), so any one of them being visible counts.
+  check('Longevity shows a Hair button', await p.evaluate(() => [...document.querySelectorAll('#longevity [data-go=hair]')].some(b => b.offsetParent)));
   await p.click('#longevity [data-go=hair]'); await p.waitForTimeout(500);
   check('Hair screen opens', await p.evaluate(() => document.querySelector('#hair').classList.contains('on')));
   check('UAE: water pre-filled as desalinated, with the reason', await p.evaluate(() => window.__shred.S.beauty.hair.profile.water === 'desal') && /desalinated/.test(await text('#hrWaterWhy')), await text('#hrProfile'));
@@ -48,7 +50,10 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   await p.fill('#hrCount', '14'); await p.click('[data-hrcount]'); await p.waitForTimeout(200);
   check('comb count saved', await p.evaluate(() => window.__shred.S.beauty.hair.counts.length === 1 && window.__shred.S.beauty.hair.counts[0].n === 14) && /Last count 14/.test(await text('#hrComb')));
   check('patterns hidden below 6 weeks', /after 6 weekly counts/.test(await text('#hrLinks')) && /you have 1/.test(await text('#hrLinks')), await text('#hrLinks'));
-  await p.evaluate(() => { const S = window.__shred.S, W = 7 * 864e5, now = Date.now();
+  // 14 Dec 2026: each count and its three check-ins must fall in one week. Anchored to the latest Wednesday noon that has
+  // passed, so the fixture holds on every weekday (from "now" it failed on Mondays and Tuesdays).
+  await p.evaluate(() => { const S = window.__shred.S, W = 7 * 864e5, d0 = new Date(); d0.setHours(12, 0, 0, 0);
+    d0.setDate(d0.getDate() - ((d0.getDay() - 3 + 7) % 7)); if (d0.getTime() > Date.now()) d0.setDate(d0.getDate() - 7); const now = d0.getTime();
     S.beauty.hair.counts = [10, 12, 30, 11, 32, 12, 31, 10].map((n, i) => ({ at: now - (7 - i) * W, n }));
     S.readiness = []; S.beauty.hair.counts.forEach((c, i) => { for (let d = 0; d < 3; d++) S.readiness.push({ at: c.at - d * 864e5, sleepQ: i % 2 ? 2 : 6, stress: i % 2 ? 2 : 6 }); }); });
   await p.click('#hair > .back'); await p.waitForTimeout(200); await p.click('#longevity [data-go=hair]'); await p.waitForTimeout(400);

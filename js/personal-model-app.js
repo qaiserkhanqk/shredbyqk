@@ -11,7 +11,9 @@ const DAY = 864e5;
 /** Which digest fields come from which data source (Settings → "What the brain uses" switches). Sleep belongs to the
  *  source that recorded it ('sleep:health' device nights, 'sleep:checkin' typed in a check-in): turning check-ins off
  *  removes check-in sleep from every stored day, however old (13 Dec 2026 review, coach.md C3), and leaves device sleep. */
-export const FIELDS_OF = Object.freeze({ health: ['sleep:health', 'hrv', 'rmssd'], checkin: ['energy', 'mood', 'stress', 'sore', 'sleep:checkin'], training: ['rpe', 'slot', 'done', 'minutes'] });
+// 14 Dec 2026 5/5 work (learning): steps (phone or watch, S.food.steps) belong to 'health' and protein (food log) to
+// 'food', for the new links; switching either off removes them from every stored day like the others.
+export const FIELDS_OF = Object.freeze({ health: ['sleep:health', 'hrv', 'rmssd', 'steps'], checkin: ['energy', 'mood', 'stress', 'sore', 'sleep:checkin'], training: ['rpe', 'slot', 'done', 'minutes'], food: ['protein'] });
 
 /** The model, upgraded in place when it was saved by an older version (its stored days are re-read and re-learned). */
 export function model(S) {
@@ -98,6 +100,8 @@ function retained(S, old, off, day) {
     if(checkMissing) keep('sore','stress');
     if(loading.checkin || !Array.isArray(S.moodLog)) keep('mood','energy');
   }
+  if(!off.has('health') && (loading.health || !S.food?.steps)) keep('steps');
+  if(!off.has('food') && (loading.food || !Array.isArray(S.food?.log))) keep('protein');
   if(!off.has('health') && (loading.health || !data?.nightly?.hrv_sdnn || (S.modelCoverage?.health && day<S.modelCoverage.health))) keep('hrv');
   if(old.sleepSource==='health' ? !off.has('health') && healthMissing :
      old.sleepSource==='checkin' ? !off.has('checkin') && checkMissing :
@@ -130,6 +134,11 @@ export function rowsFrom(S, from, to, now=Infinity, events=opportunityFacts(S.op
     for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const r = row(shift(k)); if (r && n?.asleepMin > 0) { r.sleep = nightSleepMin(n) / 60; r.sleepSource = 'health'; } }
     for (const [k, v] of Object.entries(S.health?.data?.nightly?.hrv_sdnn || {})) { const r = row(shift(k)); if (r && Number.isFinite(v?.value)) r.hrv = v.value; }
     for (const [k, v] of Object.entries(S.health?.data?.nightly?.hrv_rmssd || {})) { const r = row(shift(k)); if (r && Number.isFinite(v?.value)) r.rmssd = v.value; }
+  }
+  if (!off.has('health') && !loading.health) for (const [k, v] of Object.entries(S.food?.steps || {})) { const r = row(k); if (r && v > 0) r.steps = +v; } // 0 = not allowed or not synced: unknown
+  if (!off.has('food') && !loading.food && Array.isArray(S.food?.log)) {
+    const day = {}; for (const e of chronological(S.food.log, now)) if (e?.at > 0 && +e.protein > 0) { const k = dayKey(e.at); day[k] = (day[k] || 0) + +e.protein; }
+    for (const [k, g] of Object.entries(day)) { const r = row(k); if (r) r.protein = Math.round(g); }
   }
   if (!off.has('training') && !loading.training) {
     // A cache that has not loaded (no sessions array) keeps the stored days; an explicitly empty list is real.

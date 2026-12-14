@@ -125,6 +125,9 @@ export function lightCheck(now, first = null) {
   return { ok: true, text: first == null ? 'Good light. Use this same spot and time of day for the next ones.' : 'The light matches your first photo.' };
 }
 /** When to see a skin doctor: said plainly, never as a finding of the app. */
+/** What each line below rests on (same order). Full records: docs/research/hair-skin-evidence-2026-12-14.md.
+ *  14 Dec 2026 5/5 work (skin). The lines describe what the person sees and never name a condition. */
+export const SEE_A_DOCTOR_KEYS = Object.freeze(['mole', 'acne', 'rash', 'itch']);
 export const SEE_A_DOCTOR = Object.freeze([
   'A mole or spot that changes size, shape or colour, bleeds, or looks different from your others.',
   'Painful, deep or scarring breakouts, or acne that has not improved after 3 months of care.',

@@ -96,3 +96,35 @@ export const pending = (S, now = Date.now()) => (S.mindPending && now - S.mindPe
 
 /** Whether the coach sees a low-mood streak count. Off unless the person turns it on (a coach link is not consent). */
 export const shareMoodLow = S => S?.profile?.shareMoodLow === true;
+
+/* ---------- The support request, said honestly at every stage (14 Dec 2026 5/5 work, mind and support) ----------
+   js/dash.js supportState() gives pending / delivered / acknowledged / withdrawn, and nothing after 7 days. Three things
+   were never said: the request cannot leave a phone that is not signed in; a request can sit unseen for a day or more;
+   and after 7 days it drops off the coach's list without the person being told. Times are our judgement [J]. Pure. */
+export const SUPPORT_STAGE = Object.freeze({ slowSendMs: 60 * 60e3, unseenMs: 24 * 36e5, days: 7 });
+/** @param ms S.mindShare  @returns null | 'signed-out' | 'pending' | 'pending-long' | 'delivered' | 'unseen-long' | 'acknowledged' | 'withdrawn' | 'expired-unseen' */
+export function supportStage(ms, now = Date.now(), { signedIn = true } = {}) {
+  if (!ms || ms.answer !== 'struggling' || !(ms.at > 0)) return null;
+  if (ms.withdrawnAt) return now - ms.at < SUPPORT_STAGE.days * 864e5 ? 'withdrawn' : null;
+  const seen = !!(ms.ack || ms.ackAt);
+  if (now - ms.at >= SUPPORT_STAGE.days * 864e5) return seen || ms.expiredToldAt ? null : 'expired-unseen';
+  if (seen) return 'acknowledged';
+  if (ms.deliveredAt) return now - ms.deliveredAt >= SUPPORT_STAGE.unseenMs ? 'unseen-long' : 'delivered';
+  if (!signedIn) return 'signed-out';
+  return now - ms.at >= SUPPORT_STAGE.slowSendMs ? 'pending-long' : 'pending';
+}
+const ago = ms => { const h = Math.floor(ms / 36e5); return h < 48 ? `${Math.max(h, 1)} hour${h === 1 ? '' : 's'}` : `${Math.floor(h / 24)} days`; };
+/** The words for each stage. Never "sent" before the server confirmed it, never "seen" before a person saw it. */
+export function supportLine(ms, now = Date.now(), { signedIn = true, online = true } = {}) {
+  const st = supportStage(ms, now, { signedIn }), help = ' If you need help now, call a number above.';
+  return {
+    'signed-out': 'Not sent: you are not signed in, so this cannot reach your coach. Not yet seen by a person. It will send after you sign in (Profile).' + help,
+    pending: `Sending to your coach… Not yet seen by a person.${online ? '' : ' It will send when you\'re online.'}` + help,
+    'pending-long': `Still not sent after ${ms ? ago(now - ms.at) : ''}.${online ? ' The app keeps trying.' : ' It will send when you\'re online.'} Your coach has not been told yet.` + help,
+    delivered: 'Sent to your coach. Not yet seen by a person.' + help,
+    'unseen-long': `Sent to your coach ${ms ? ago(now - ms.deliveredAt) : ''} ago. Still not seen by a person. If it can't wait, reach someone you trust or call a number above.`,
+    acknowledged: 'Your coach has seen it.',
+    withdrawn: 'You took back your request. Your coach is not shown it.',
+    'expired-unseen': 'Your request was not seen within 7 days and is no longer on your coach\'s list. You can ask again, or reach someone you trust.',
+  }[st] || '';
+}

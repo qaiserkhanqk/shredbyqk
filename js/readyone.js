@@ -67,3 +67,13 @@ export function feelWord(r) {
   if (FEEL_WORD[r.feel]) return FEEL_WORD[r.feel];
   return 'Morning check-in done';
 }
+
+/** Earlier three-tap answers (sleep, soreness, energy, all three given) for the personal readiness score
+ *  (js/personal.js readiness, history option), oldest first, leaving out the day `excludeDay` (today). Only answers the
+ *  person tapped count; a one-tap "Great / OK / Rough" has no three answers and is not guessed into them
+ *  (14 Dec 2026 5/5 work (training)). */
+export function tapHistory(list, { excludeDay = null, dayKey = null } = {}) {
+  const ok = v => typeof v === 'string' && v;
+  return (Array.isArray(list) ? list : []).filter(r => r?.at > 0 && ok(r.sleep) && ok(r.sore) && ok(r.energy) && !(excludeDay && dayKey && dayKey(r.at) === excludeDay))
+    .sort((a, b) => a.at - b.at).map(r => ({ at: r.at, sleep: r.sleep, sore: r.sore, energy: r.energy }));
+}

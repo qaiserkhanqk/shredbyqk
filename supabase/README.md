@@ -13,11 +13,16 @@ names, steps, profile, pain and injury flags, weekly summaries and chats. Video 
 1. In the project: **SQL Editor → New query**.
 2. Paste the whole of `supabase/schema.sql` and press **Run**. It should say "Success". (Already set up before food tracking? Run it again: it adds the `food_days` and `places` tables and keeps your data.)
 
+3. Then paste and run each file in `supabase/migrations/`, oldest first (blood plan, running, Performance Lab). They are safe to run again.
+4. **Check the privacy rules on your real project** (optional, 2 minutes): run `node tools/rls-live.mjs some-folder`, paste each of the two files it writes into the SQL Editor and press Run, choosing **Run without RLS** if asked (that question is about the test's own temporary table). The run always ends in an "error" that carries the result, which is how it undoes its own throwaway users. A pass reads `LIVE-RESULT pass=99 fail=0` and `pass=26 fail=0`.
+
+Signed-out visitors can read only the shared restaurant menus. `schema.sql` sets this itself, so the **Data API** boxes you tick when creating the project don't matter.
+
 ## 3. Turn on email codes
 1. **Authentication → Sign In / Providers → Email**: make sure Email is enabled.
 2. **Authentication → Emails → Magic Link** template: replace the body with something like
    `Your Shred by QK code is {{ .Token }}`. The app asks for the 6-digit code, so the email must show `{{ .Token }}`.
-3. For more than a few sign-ups an hour, add your own email sender under **Authentication → SMTP**.
+3. **You need your own email sender first.** On the free plan Supabase won't let you edit the template (step 2) until one is set under **Authentication → Emails → SMTP Settings**, and its built-in sender emails a link, not the code. Brevo or Resend have free plans.
    Supabase's built-in sender is rate-limited and meant for testing.
 
 ## 4. Make yourself the coach

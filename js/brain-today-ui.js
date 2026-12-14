@@ -1,4 +1,5 @@
 // The daily brain on screen (logic: js/brain-today.js, js/brain-report.js).
+//   Home (#bodyLoadHome) the daily Body stress card (js/bodyload-ui.js), drawn from the same decision.
 //   Home (#brainHome)  at most 3 cards: support, "Today's plan was adjusted" (each change with its reason and Undo),
 //                      the heads-up card, then small tips (habits with Done / Not today). Plus the monthly report card.
 //   Explain sheet      every signal used, its value against the person's normal, which rule won and why, what was
@@ -12,6 +13,8 @@ import * as BR from './brain-report.js';
 import { crisisLine } from './safety.js';
 import { dayKey } from './load.js';
 import * as PMA from './personal-model-app.js';
+import * as BO from './brain-outcomes.js';
+import * as BLU from './bodyload-ui.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22,6 +25,7 @@ const fmtV = s => (typeof s.value === 'boolean' ? 'yes' : `${s.value}${s.unit &&
 /** host: { S(), persist(), toast(), go(tab), openSheet(html), cycleOn(), rehabArea(), tempC(), onChange() } */
 export function initBrainToday(h) {
   host = h;
+  BLU.init();
   document.addEventListener('click', onClick);
   document.addEventListener('change', onChange);
   if (/[?&]report=1/.test(location.search)) setTimeout(() => openReport(), 600);
@@ -58,13 +62,16 @@ export const decision = () => last;
 export function update() { render(); if (!last || Date.now() - lastAt > 10 * 60e3 || last.day !== dayKey(Date.now())) refresh().catch(e => console.warn('day brain', e)); }
 
 /* ---------- Home ---------- */
+// The shadow outcome loop's one honest line (14 Dec 2026 5/5 work, brain): how earlier lighter days went, from her own logs,
+// only on a lighter day and only with 4 or more lighter days whose outcome is known. Never a claim about health.
+const outcomeLine = d => { try { return BO.lighterLine(S().dayBrain?.outcomes?.log, d.changes, d.day); } catch { return null; } };
 const OFFER_LABEL = { keep: 'Keep plan', easier: 'Review an easier option', skip: 'Skip' };
 const habitBtns = c => (c.habit ? `<div class="btn-row"><button type="button" class="ghost" data-bx="habit:${c.habit}:0">Not today</button><button type="button" class="cta" data-bx="habit:${c.habit}:1">Done</button></div>` : '');
 function cardHTML(c, d) {
   if (c.kind === 'support') return `<div class="card stack bx-card" data-bxcard="support"><span class="eyebrow">Checking in</span><p style="margin:0">${esc(c.text)}</p><p class="muted small" style="margin:0">${esc(crisisLine('en'))}</p><div class="btn-row"><button type="button" class="ghost" data-mood="help">Find a helpline</button><button type="button" class="cta" data-mood="qk">Message QK</button></div></div>`;
   if (c.kind === 'plan') {
     const items = d.changes.map(x => `<li class="${x.undone ? 'muted' : ''}"><b>${esc(x.text)}</b>${x.why ? `<br><span class="muted small">${esc(x.why)}</span>` : ''}${x.undone ? ' <span class="muted small">(undone)</span>' : x.offer ? ` <button type="button" class="linkish small" data-bx="offerundo:${esc(x.offer)}">Undo</button>` : x.rule === 'coach.override' || x.tier <= 1 ? '' : ` <button type="button" class="linkish small" data-bx="undo:${x.setting}">Undo</button>`}</li>`), rows = items.join('');
-    return `<div class="card stack bx-card" id="bxPlan" data-bxcard="plan"><span class="eyebrow">Today</span><b>${d.locked && !d.changes.length ? 'Your coach set today\'s plan' : 'Today\'s plan was adjusted'}</b>${items.length > 3 ? `<ul class="bx-list">${items.slice(0, 3).join('')}</ul><details class="more-list"><summary>Show all ${items.length}</summary><ul class="bx-list">${items.slice(3).join('')}</ul></details>` : rows ? `<ul class="bx-list">${rows}</ul>` : ''}${c.note ? `<p class="small" style="margin:0" data-bxcoachnote>${esc(c.note)}</p>` : ''}${d.doctor ? `<p class="muted small" style="margin:0">${esc(d.doctor)}</p>` : ''}<div class="btn-row"><button type="button" class="ghost" data-bx="explain" id="bxWhy">Why?</button></div></div>`;
+    return `<div class="card stack bx-card" id="bxPlan" data-bxcard="plan"><span class="eyebrow">Today</span><b>${d.locked && !d.changes.length ? 'Your coach set today\'s plan' : 'Today\'s plan was adjusted'}</b>${items.length > 3 ? `<ul class="bx-list">${items.slice(0, 3).join('')}</ul><details class="more-list"><summary>Show all ${items.length}</summary><ul class="bx-list">${items.slice(3).join('')}</ul></details>` : rows ? `<ul class="bx-list">${rows}</ul>` : ''}${c.note ? `<p class="small" style="margin:0" data-bxcoachnote>${esc(c.note)}</p>` : ''}${d.doctor ? `<p class="muted small" style="margin:0">${esc(d.doctor)}</p>` : ''}${outcomeLine(d) ? `<p class="muted small" style="margin:0" data-bxoutcome>${esc(outcomeLine(d))}.</p>` : ''}<div class="btn-row"><button type="button" class="ghost" data-bx="explain" id="bxWhy">Why?</button></div></div>`;
   }
   const eyebrow = { forecast: 'Heads up', doctor: 'Worth a check', mind: 'Mind', habit: 'Small habit', pattern: 'Pattern noticed', skin: 'Skin', test: 'Next test', tip: 'Tip' }[c.kind] || 'Tip';
   // A private offer (13 Dec 2026, recovery.md R1): nothing changes until she taps. Easier is for today only, with an Undo.
@@ -75,6 +82,7 @@ function cardHTML(c, d) {
 export function render() {
   const el = $('#brainHome'); if (!el || !host) return;
   const d = last, s = S(), out = [];
+  try { BLU.render(d?.bodyLoad || null); } catch (e) { console.warn('body stress', e); } // its own card, above the brain's cards
   if (d) {
     const k = d.day, done = s.dayBrain?.habits?.[k] || {}, dismissed = s.dayBrain?.dismissed?.[k] || {};
     for (const c of d.cards) if (!(c.habit && done[c.habit] != null) && !dismissed[c.id]) out.push(cardHTML(c, d));

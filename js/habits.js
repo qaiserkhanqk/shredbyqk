@@ -34,12 +34,16 @@ export function cleanHabit(h) {
   let target = null;
   if (h.kind === 'steps' || h.kind === 'water') target = clampN(h.target ?? k.def, k);
   if (h.kind === 'steps') target = Math.round(target / 100) * 100;
-  if (h.kind === 'water') target = Math.round(target * 10) / 10;
+  // Water to 0.05 L (was 0.1), so a 0.25 L suggested step such as 2.75 L survives the coach saving it (14 Dec 2026 5/5 work (training)).
+  if (h.kind === 'water') target = Math.round(target * 20) / 20;
   if (h.kind === 'protein') target = h.target == null || h.target === '' ? null : Math.round(clampN(h.target, k));
   if (h.kind === 'bed') target = cleanTime(h.target) || k.def;
   const label = cleanText(h.label);
   if (h.kind === 'custom' && !label) return null;
-  return { id, kind: h.kind, target, label: label || null, ...(h.since ? { since: String(h.since).slice(0, 10) } : {}) };
+  // The coach's own step size for suggestions (14 Dec 2026 5/5 work (training)): steps, grams, litres or minutes
+  // (bed), and adapt: false to switch suggestions off for this habit. Kept only when they make sense.
+  const st = +h.step, stepOk = STEP_DEF[h.kind] != null && Number.isFinite(st) && st > 0 && st <= STEP_DEF[h.kind].max;
+  return { id, kind: h.kind, target, label: label || null, ...(h.since ? { since: String(h.since).slice(0, 10) } : {}), ...(stepOk ? { step: st } : {}), ...(h.adapt === false ? { adapt: false } : {}) };
 }
 
 /** What the client reads on Home. */
@@ -69,8 +73,15 @@ export function applyAssignment(store, assignment, now = Date.now()) {
   const cur = store || {};
   if (cur.at && a.at && Date.parse(cur.at) >= Date.parse(a.at)) return null;
   const old = Object.fromEntries((cur.list || []).map(h => [h.id, h]));
-  const list = a.habits.map(h => ({ ...h, since: old[h.id]?.since || dayKey(now) }));
-  return { ...cur, list, at: a.at, note: a.note, log: cur.log || {}, remind: cur.remind || { on: false, time: '20:00' } };
+  // A target the client picked from a suggestion (changed.by 'client'): kept on the habit while the coach keeps that
+  // target; when the coach sets another, the coach's wins and suggestions for it wait 2 weeks (14 Dec 2026 5/5 work (training)).
+  const stepOff = { ...(cur.stepOff || {}) };
+  const list = a.habits.map(h => {
+    const ch = old[h.id]?.changed, keep = ch && String(ch.to) === String(h.target);
+    if (ch && !keep) stepOff[h.id] = dayKey(now);
+    return { ...h, since: old[h.id]?.since || dayKey(now), ...(keep ? { changed: ch } : {}) };
+  });
+  return { ...cur, list, at: a.at, note: a.note, log: cur.log || {}, remind: cur.remind || { on: false, time: '20:00' }, ...(Object.keys(stepOff).length ? { stepOff } : {}) };
 }
 
 /** Protein grams logged per day from the food log (S.food.log): { 'YYYY-MM-DD': grams }. */
@@ -228,3 +239,66 @@ export function reminderDue(store, { now = Date.now(), steps = {}, protein = {},
   if (store.remind.shown === dayKey(now) || paused(store.pauses, dayKey(now))) return false; // no reminder while paused
   return today(store, { now, steps, protein, proteinTarget }).some(h => !h.done);
 }
+
+
+/* ---------- Habits that adapt: the next step, or an easier one (14 Dec 2026 5/5 work (training)) ---------- */
+// After 2 weeks with a habit, the app suggests a change, never makes one: hit on 85%+ of the days it could tell, the
+// next step; hit on under 40%, an easier step. Only days with a real answer count (a tick, a reading, a "not done");
+// unknown days and paused days are left out, as in habitStats, and at least 7 of the 14 days must be known. The step is
+// the coach's (habit.step) or QK's default below; the coach can switch suggestions off (adapt: false) and can change
+// any target the client picks. Steps and thresholds are coaching defaults (habit-shaping practice: small steps once a
+// habit is steady), not trial results.
+export const STEP_DEF = Object.freeze({
+  steps: { step: 1000, max: 5000, up: 20000, down: 3000 },
+  water: { step: 0.25, max: 1, up: 4, down: 1 },
+  protein: { step: 10, max: 40, up: 400, down: 30 },
+  bed: { step: 15, max: 60, up: '21:00', down: '23:45' }, // minutes earlier (harder) or later (easier)
+});
+export const ADAPT = Object.freeze({ days: 14, minKnown: 7, high: 0.85, low: 0.4, quiet: 14 });
+const toMin = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+const fromMin = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+const daysSince = (now, day) => (day ? Math.round((Date.parse(dayKey(now) + 'T12:00:00') - Date.parse(day + 'T12:00:00')) / 864e5) : Infinity);
+/** The new target one step harder ('up') or easier ('down'), or null when there is no room (a limit, no number). */
+export function stepTarget(h, dir, { proteinTarget = null, weightKg = null } = {}) {
+  const D = STEP_DEF[h.kind]; if (!D) return null;
+  const st = +h.step > 0 ? +h.step : D.step;
+  if (h.kind === 'bed') { const cur = toMin(h.target || '23:00'), to = dir === 'up' ? cur - st : cur + st; return dir === 'up' ? (to >= toMin(D.up) ? fromMin(to) : null) : (to <= toMin(D.down) ? fromMin(to) : null); }
+  const cur = h.kind === 'protein' ? proteinGoal(h, proteinTarget) : Number(h.target); if (!(cur > 0)) return null;
+  // Protein never suggested past 2.2 g per kg of body weight (the top of the usual sports range); the coach can go further.
+  const up = h.kind === 'protein' && weightKg > 0 ? Math.min(D.up, Math.round(2.2 * weightKg)) : D.up;
+  const round = h.kind === 'water' ? v => Math.round(v * 100) / 100 : h.kind === 'steps' ? v => Math.round(v / 100) * 100 : Math.round;
+  const to = round(dir === 'up' ? cur + st : cur - st);
+  return dir === 'up' ? (to <= up ? to : null) : (to >= D.down ? to : null);
+}
+/**
+ * Suggestions for the client, at most one per habit: [{ id, dir: 'up'|'down', from, to, hit, known, label, text }].
+ * opts as habitStats (steps, protein, proteinTarget, lastImport) plus weightKg; store.stepOff = { [id]: day } (a "not
+ * now" keeps that habit quiet for 2 weeks); a habit changed (habit.changed.at) or assigned in the last 2 weeks waits.
+ */
+export function stepOffers(store, { now = Date.now(), steps = {}, protein = {}, proteinTarget = null, lastImport = {}, weightKg = null } = {}) {
+  const out = [], pauses = store?.pauses || [], log = store?.log || {};
+  for (const h of store?.list || []) {
+    if (h.adapt === false || !STEP_DEF[h.kind]) continue;
+    if (daysSince(now, h.since) < ADAPT.days || daysSince(now, h.changed?.at) < ADAPT.days || daysSince(now, store?.stepOff?.[h.id]) < ADAPT.quiet) continue;
+    // The 14 finished days before today (today isn't over, so it can't count as a miss).
+    const keys = Array.from({ length: ADAPT.days }, (_, i) => daysBack(now, ADAPT.days - i)).filter(k => (!h.since || k >= h.since) && !paused(pauses, k));
+    const states = keys.map(k => dayState(h, k, log, { steps, protein, proteinTarget, pauses, now, lastImport }));
+    const hit = states.filter(x => x === 'complete').length, known = states.filter(x => x === 'complete' || x === 'missed' || x === 'partial').length;
+    if (known < ADAPT.minKnown) continue;
+    const share = hit / known, dir = share >= ADAPT.high ? 'up' : share < ADAPT.low ? 'down' : null; if (!dir) continue;
+    const to = stepTarget(h, dir, { proteinTarget, weightKg }); if (to == null) continue;
+    const from = h.kind === 'protein' ? proteinGoal(h, proteinTarget) : h.target, label = habitLabel({ ...h, target: to }), was = habitLabel(h);
+    const text = dir === 'up'
+      ? `You did “${was}” on ${hit} of the ${known} days the app could tell in the last 2 weeks. Ready for the next step: ${label.charAt(0).toLowerCase() + label.slice(1)}?`
+      : `“${was}” was done on ${hit} of the ${known} days the app could tell in the last 2 weeks. A smaller step can make it stick: ${label.charAt(0).toLowerCase() + label.slice(1)} for now?`;
+    out.push({ id: h.id, kind: h.kind, dir, from, to, hit, known, label, text: `${text} This is a suggestion: nothing changes unless you tap, and QK (your coach) can change it.` });
+  }
+  return out;
+}
+/** The client tapped the suggestion: the habit's target changes, marked as their choice so the coach sees it. */
+export function acceptStep(store, offer, now = Date.now()) {
+  const list = (store?.list || []).map(h => (h.id === offer.id ? { ...h, target: offer.to, changed: { at: dayKey(now), from: offer.from ?? null, to: offer.to, dir: offer.dir, by: 'client' } } : h));
+  return { ...store, list };
+}
+/** "Not now": no suggestion for this habit for 2 weeks. */
+export function declineStep(store, id, now = Date.now()) { return { ...store, stepOff: { ...(store?.stepOff || {}), [id]: dayKey(now) } }; }

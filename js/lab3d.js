@@ -254,7 +254,7 @@ export function report(rec, { preset = 'squat', bowlArm = 'R', series = null, ke
   if (preset === 'bowling') {
     const e = bowlArm === 'L' ? 'elbowL' : 'elbowR', hz = rec.info.hz, from = Math.max(0, ki - Math.round(0.15 * hz));
     const before = Math.max(...M.slice(from, ki + 1).map(m => m[e])), ext = before - M[ki][e];
-    if (Number.isFinite(ext)) flags.push(`Bowling elbow: straightened about ${Math.round(ext)}° in the last 0.15 s before release (bent ${Math.round(before)}° → ${Math.round(M[ki][e])}°). ${ext > 15 ? 'Above the 15° the ICC allows: get an accredited lab test before any decision.' : 'Within the 15° the ICC allows.'} Screening only: official tests use accredited labs.`);
+    if (Number.isFinite(ext)) flags.push(`Bowling elbow: straightened about ${Math.round(ext)}° in the last 0.15 s before release (bent ${Math.round(before)}° → ${Math.round(M[ki][e])}°). ${ext > 15 ? 'More than the 15° line the ICC uses: only an accredited lab test can decide.' : 'Under the 15° line the ICC uses on this reading, which is not a ruling: only an accredited lab test can decide.'} Screening only: official tests use accredited labs.` /* 14 Dec 2026 5/5 work (measurement): no legality verdict from phones at 30 Hz (audit 3.1) */);
     const sideBendAtRelease = Math.abs(M[ki].sideBend);
     if (rot && sideBendAtRelease > 45) flags.push(`Trunk side-bend at release about ${Math.round(sideBendAtRelease)}°. Side-bend helps pace; large amounts are something bowling coaches watch closely in young fast bowlers (Bayne 2016). Have a bowling coach review the action.`);
     const sepRange = Math.max(...M.map(m => m.shoulderRot)) - Math.min(...M.map(m => m.shoulderRot));

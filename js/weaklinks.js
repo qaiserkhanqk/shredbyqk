@@ -14,10 +14,16 @@
 //  5. notices    one short card (Home and the workout): what we noticed, what was added, Undo / Not now.
 //  6. retest     after 3–4 weeks the same movement is checked again; clean → the corrective comes out, with a notice.
 //  7. coach      forSync() goes to the coach dashboard; applyCoachEdits() takes the coach's removals and edits.
+// Confidence (14 Dec 2026 5/5 work (measurement)): only a camera result labelled good (js/measure-quality.js) can add or
+// clear a weak link. A fair or poor one is practice feedback: it is left out here, both as "seen" and as "clean".
+// Results saved before labels existed (no label at all) keep the old rule.
 // Wording: "we noticed" and "pattern", never a diagnosis or a cause. Pure (no DOM); tests/weaklinks.test.mjs.
 import { RULES, RULE, MAX_PER_SESSION, CONFIRM_SETS, CONFIRM_WINDOW_DAYS, FAULT_MIN_REPS, FAULT_MIN_SHARE, RETEST_CLEAN, UNDO_WEEKS, NOT_NOW_WEEKS, TEST_LIMITS as T, kindOfFault } from './correctives-rules.js';
 import { canDo, hurts } from './personal.js';
 import { personalFor } from './bodymap.js';
+import { canDrive, setLevel } from './measure-quality.js';
+// A saved result may carry the 0–100 recording score (`quality`) and/or the good/fair/poor label (`level`): both must allow it.
+const trusted = x => canDrive(x?.quality) && canDrive(x?.level);
 
 const DAY = 864e5, WEEK = 7 * DAY;
 export const NOTE_PREFIX = 'Added: ';
@@ -35,7 +41,7 @@ export const setShows = (n, reps) => n >= FAULT_MIN_REPS && (!(reps > 0) || n / 
 /** A finding from a test the app doesn't read itself yet (3D Lab, hip or upper-back rotation). Deliberate = assessment. */
 export function recordFinding(S, f, now = Date.now()) {
   if (!RULE[f?.kind]) return null;
-  const w = ensure(S), o = { at: f.at || now, kind: f.kind, source: f.source || 'assessment', seen: f.seen !== false, ...(f.ex ? { ex: f.ex } : {}), ...(f.test ? { test: f.test } : {}) };
+  const w = ensure(S), o = { at: f.at || now, kind: f.kind, source: f.source || 'assessment', seen: f.seen !== false, ...(f.ex ? { ex: f.ex } : {}), ...(f.test ? { test: f.test } : {}), ...(f.quality != null ? { quality: f.quality } : {}), ...(f.level != null ? { level: f.level } : {}) };
   w.findings.push(o); w.findings = w.findings.slice(-200);
   return o;
 }
@@ -49,6 +55,7 @@ export function collect(S, lib, now = Date.now()) {
   const out = [], since = now - 26 * WEEK;
   for (const s of S.sessions || []) {
     if (s.demo || !(s.at > since) || !(s.reps > 0) || s.manual) continue;
+    if (!canDrive(setLevel(s))) continue; // camera couldn't see this set well: practice feedback, never a plan change
     const pat = lib[s.ex]?.pattern; if (!pat) continue;
     const seen = {};
     for (const [id, n] of Object.entries(s.faults || {})) { const k = kindOfFault(id); if (k && RULE[k].camera[id] === pat && setShows(n, s.reps)) seen[k] = id; }
@@ -56,7 +63,7 @@ export function collect(S, lib, now = Date.now()) {
   }
   // Knee check (js/kneetest.js): { at, L, R } mean knee angle in from the hip–ankle line, degrees.
   for (const k of lastOf(S.knees)) {
-    if (!(k.at > since)) continue;
+    if (!(k.at > since) || !trusted(k)) continue;
     const L = Number.isFinite(k.L) ? k.L : null, R = Number.isFinite(k.R) ? k.R : null; if (L == null && R == null) continue;
     out.push({ at: k.at, kind: 'kneeValgus', source: 'assessment', test: 'knee', seen: Math.max(L ?? -99, R ?? -99) > T.kneeFppaDeg });
     if (L != null && R != null) out.push({ at: k.at, kind: 'asymmetry', source: 'assessment', test: 'knee', seen: Math.abs(L - R) > T.kneeSideGapDeg });
@@ -75,6 +82,7 @@ export function collect(S, lib, now = Date.now()) {
   const tests = [...(S.rehab?.active?.tests || []), ...(S.rehab?.intake?.results || [])];
   for (const t of lastOf(tests)) {
     if (!(t.at > since)) continue;
+    if ((t.method || 'camera') === 'camera' && !trusted(t)) continue; // phone-on-limb results have no camera label
     if (t.test === 'ankleDorsiflexion') {
       const lo = Math.min(...[t.value, t.L, t.R].filter(Number.isFinite)), lsi = Number.isFinite(t.L) && Number.isFinite(t.R) && Math.max(t.L, t.R) > 0 ? Math.min(t.L, t.R) / Math.max(t.L, t.R) * 100 : 100;
       if (Number.isFinite(lo)) out.push({ at: t.at, kind: 'ankleDF', source: 'assessment', test: 'range', seen: lo < T.ankleDeg || lsi < T.ankleLsi });
@@ -91,8 +99,8 @@ export function collect(S, lib, now = Date.now()) {
   }
   // Combine single-leg jump: { L, R } heights; a gap over 15% of the better leg.
   const h = S.combine?.results?.slHop;
-  if (h && h.L > 0 && h.R > 0 && (h.at || 0) > since) out.push({ at: h.at, kind: 'hopAsym', source: 'assessment', test: 'hop', seen: Math.abs(h.L - h.R) / Math.max(h.L, h.R) * 100 > T.hopGapPct });
-  const extra = (S.weakLinks?.findings || []).filter(f => f.at > since);
+  if (h && h.L > 0 && h.R > 0 && (h.at || 0) > since && trusted(h)) out.push({ at: h.at, kind: 'hopAsym', source: 'assessment', test: 'hop', seen: Math.abs(h.L - h.R) / Math.max(h.L, h.R) * 100 > T.hopGapPct });
+  const extra = (S.weakLinks?.findings || []).filter(f => f.at > since && trusted(f));
   return [...out, ...extra].sort((a, b) => a.at - b.at);
 }
 
@@ -248,7 +256,7 @@ export function noticeText(n, state, lib) {
   if (n.kind === 'coach') return `Your coach changed the ${r.short.toLowerCase()} exercises in your plan.`;
   const spots = [...new Set((a?.items || []).map(i => i.where))].map(w => (w === 'warmup' ? 'your warm-up' : 'the end of your session'));
   if (a?.underLoad) return `Your ${a.test === 'bodymap' ? 'Biomechanics Scan' : 'check'} looked steady, but we noticed ${r.label} in ${a.n} of your ${n.ex ? nameOf(lib, n.ex) + ' ' : ''}sets. It may show up under load or when you're tired, so we've added ${list(names)} to ${list(spots) || 'your plan'}, ${a.perWeek || r.perWeek} days a week.`;
-  return `We noticed ${r.label} ${where}, so we've added ${list(names)} to ${list(spots) || 'your plan'}, ${a?.perWeek || r.perWeek} days a week.`;
+  return `We noticed ${r.label} ${where}, so we've added ${list(names)} to ${list(spots) || 'your plan'}, ${a?.perWeek || r.perWeek} days a week.${r.goesWith ? ' ' + r.goesWith : ''}`;
 }
 /** The short line under the notice: when the re-check is, and that it's a pattern, not a verdict. */
 export function retestText(a, lib) {

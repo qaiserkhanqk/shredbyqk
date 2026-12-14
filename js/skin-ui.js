@@ -4,6 +4,8 @@ import * as K from './skin.js';
 import * as Z from './skinzones.js';
 import * as C from './skincare.js';
 import * as BP from './beauty/profile.js';
+import * as FO from './beauty/focus.js'; // today's focus and the red-flag sources (14 Dec 2026 5/5 work (skin))
+import * as BL from './bloods.js';
 import * as RU from './skinroutine-ui.js'; // personal routine, tracker and weak-link loop (2026-12-10)
 
 let X = null;
@@ -37,6 +39,26 @@ export function initSkin(x) {
 /** Where they are, for the sun estimate: the prayer-times city or location if set, otherwise unknown. */
 const place = () => X.place?.() || null;
 
+/** Today's focus (js/beauty/focus.js). Cycle: only the days to her next expected period, read through the cycle
+ *  module's own consent check while drawing; never stored, never synced. */
+async function focusHTML(uv) {
+  try {
+    const S = X.S, kid = BP.isMinor(S), sk = BP.beauty(S).skin || {}, today = dayKey(Date.now());
+    let cyc; if (S.profile?.sex === 'female' && !kid) { cyc = null; try { const m = await import('./cycle/ui.js'), inp = await m.hormoneInputs?.(); if (inp?.nextStart) cyc = { day: null, daysToNext: Math.round((new Date(`${inp.nextStart}T12:00`) - new Date(`${today}T12:00`)) / DAY) }; else if (inp === null) cyc = undefined; } catch { cyc = undefined; } }
+    const acne = [].concat(sk.routine?.answers?.concerns || []).includes('breakouts'); // her own answer in the Skin routine
+    const trained = (S.sessions || []).some(x => !x.demo && Number.isFinite(x?.at) && dayKey(x.at) === today);
+    const f = FO.focus('skin', { ...FO.gather(S, { N: X.N, uv, bloods: BL.latestAll(S.longevity?.bloods || [], S.profile?.sex) }), minor: kid, acne, cycle: cyc, trainedToday: trained });
+    const cards = f.cards.filter(c => c.id !== 'sun'); // the sun line is already the card above
+    return `<div class="stack" id="skFocus" style="gap:6px"><span class="eyebrow">Today's focus, from your own logs</span>
+      ${cards.length ? cards.map(c => { const m = String(c.text).match(/^.*?[.!?](\s|$)/), line = m ? m[0].trim() : c.text, rest = String(c.text).slice(line.length).trim(); // one short line, the rest under "More", no evidence-level label (same as the hair cards, QK 10 Dec 2026)
+        return `<div class="hr-card" data-focus="${c.id}"><b>${esc(c.title)}</b><span class="small">${esc(line)}</span>
+        <details class="small"><summary class="linkbtn small">More</summary>${rest ? `<p style="margin:4px 0">${esc(rest)}</p>` : ''}<p class="muted" style="margin:4px 0">Why: it comes from your own logs today.${c.basis === 'J' ? ' When to show it is our judgement, not a study.' : ''}</p><p class="muted" style="margin:0">Source: ${esc(c.source || 'our judgement')}</p></details></div>`; }).join('')
+        : '<p class="muted small" style="margin:0" id="skFocusNone">Nothing else in today\'s logs changes your routine.</p>'}
+      ${f.unknown.length ? `<p class="muted small" style="margin:0" id="skFocusUnknown">Not known today: ${esc(f.unknown.join('; '))}.</p>` : ''}
+      <details class="small"><summary class="linkbtn small">What studies did not find</summary><ul class="sk-list">${f.honest.map(x => `<li class="small muted">${esc(x)}</li>`).join('')}</ul></details></div>`;
+  } catch { return ''; }
+}
+
 export async function renderSkin() {
   const s = st(), now = Date.now(), today = s.done[dayKey(now)] || { am: [], pm: [] }, routine = s.routine || K.DEFAULT_ROUTINE, pl = place();
   const uv = pl ? K.uvEstimate(pl.lat, pl.lng, new Date()) : null, sun = uv == null ? null : K.sunAdvice(uv);
@@ -44,7 +66,10 @@ export async function renderSkin() {
   $('#skSun').innerHTML = `<div class="card-head"><b>Sun right now</b>${pl ? `<span class="muted small">${esc(pl.name)}</span>` : ''}</div>
     ${sun ? `<p style="margin:0" id="skSunText">${esc(sun.text)}</p>` : '<p class="muted small" style="margin:0">Pick your city in Me &gt; Profile to see the UV here.</p>'}
     <p class="muted small" style="margin:0">Sunscreen on ${K.sunscreenDays(s.done, now)} of the last 7 days.</p>
-    ${sun ? '<details><summary class="linkbtn small">More</summary><p class="muted small" style="margin:4px 0 0">Estimated for a clear sky from the sun\'s height. Cloud lowers it.</p></details>' : ''}`;
+    ${sun ? '<details><summary class="linkbtn small">More</summary><p class="muted small" style="margin:4px 0 0">Estimated for a clear sky from the sun\'s height. Cloud lowers it.</p></details>' : ''}
+    <div id="skFocusSlot"></div>`;
+  // Today's focus is filled in afterwards: it waits for the cycle module, and the rest of the page must not wait for it.
+  focusHTML(uv).then(h => { const el = $('#skFocusSlot'); if (el) el.innerHTML = h; }).catch(() => {});
 
   const steps = part => routine[part].map(step => `<label class="check"><input type="checkbox" data-skstep="${part}|${esc(step)}" ${today[part]?.includes(step) ? 'checked' : ''}> ${esc(step)}</label>`).join('');
   const streak = K.routineStreak(s.done, routine, now);
@@ -68,7 +93,8 @@ export async function renderSkin() {
     <label class="cta sk-file">Take this week's photo<input type="file" id="skFile" accept="image/*" capture="user" hidden></label>
     ${s.photos.length ? '<button type="button" class="linkbtn del" data-skdelall>Delete all my skin photos</button>' : ''}`;
 
-  $('#skDoctor').innerHTML = `<details id="skDoctorFold"><summary><b>When to see a doctor</b></summary><ul class="sk-list">${K.SEE_A_DOCTOR.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></details>
+  $('#skDoctor').innerHTML = `<details id="skDoctorFold"><summary><b>When to see a doctor</b></summary><ul class="sk-list">${K.SEE_A_DOCTOR.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul>
+      <p class="small" style="margin:4px 0">${esc(FO.SEE_WHO)}</p><details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${K.SEE_A_DOCTOR_KEYS.map(k => `<li class="small muted">${esc(FO.RED_FLAG_SOURCES.skin[k].source)}</li>`).join('')}</ul></details></details>
     <p class="muted small" style="margin:0">Cosmetic guidance, not a diagnosis.</p>`;
 }
 

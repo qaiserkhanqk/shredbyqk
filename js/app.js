@@ -42,7 +42,8 @@ import { MotionTracker, romSummary, torsoLen } from './motion.js';
 import { analyseGait } from './gait.js';
 import { analyseJumps, jumpReadiness } from './jump.js';
 import { analyseSingleLegSquat } from './kneetest.js';
-import { BarTracker, estimate1RM, velocityZone } from './vbt.js';
+import { BarTracker, estimate1RM, velocityZone, speedLabel } from './vbt.js';
+import { practiceNote } from './measure-quality.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps, nearSideJoints, majorityView, timingPrecision } from './measure.js';
 import { probeInterval, seekFrame, stepPlan, resolveSlow } from './videostep.js';
 import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
@@ -222,7 +223,7 @@ const hairMod = () => (hairUI ||= import('./hair-ui.js').then(m => { m.initHair(
 import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
-import { formScore, repsLine } from './formscore.js';
+import { formScore, repsLine, setTally, cleanLabel, SetPraise } from './formscore.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
 import { wireDeepKeySetting } from './deep-config.js';
 import { initHelp, renderHelp, renderMindHelp } from './helpnow-ui.js'; // Help now + "What would help right now?" (offline, QK brief 12 Dec) // Settings → Deep analysis key (hidden unless switched on)
@@ -770,6 +771,10 @@ function readyToday() {
   if (S.checkin?.day === todayKey()) return S.checkin.r;
   const c = (S.readiness || []).find(x => dayKey(x.at) === dayKey(Date.now())); if (!c) return null;
   const lvl = recommendToday({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads || [] }).level, a = MORNING[lvl];
+  // Her own three answers, against her usual ones once 10+ exist (js/personal.js readiness, 14 Dec 2026 5/5 work,
+  // training). It can only make the day easier than the morning check did, never harder.
+  const own = c.sleep && c.sore && c.energy ? personal.readiness({ sleep: c.sleep, sore: c.sore, energy: c.energy }, { history: R1.tapHistory(S.readiness, { excludeDay: todayKey(), dayKey }) }) : null;
+  if (own?.basis === 'personal' && own.load < (a ? personal.readiness(a).load : 1)) return { ...own, note: own.note || 'Your answers today are below your usual, so today is a little lighter.' };
   return a ? { ...personal.readiness(a), note: lvl === 'recover' ? 'Your morning check says recover. The app made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.' : 'Your morning check says go lighter: 5% off every lift and one set fewer on the extras. Main lifts keep all their sets.' } : null;
 }
 // Everything that changes today's load: how they feel, coming back from a break, Ramadan, how the last workouts felt.
@@ -1416,6 +1421,30 @@ function markFault(rule, fixed) {
   live.marks.push({ t: (performance.now() - live.recT0) / 1000, label: fixed ? (rule.yes || `Fixed: ${rule.tag || rule.cue}`) : (rule.wrong || rule.cue), fix: fixed ? '' : (rule.tag || ''), ok: !!fixed });
 }
 
+// A note that stays on the live screen until its cause is gone: counting paused, wrong camera angle.
+let liveNoteKind = '';
+function liveNote(text, kind = '', btn = '') {
+  const el = $('#liveNote'); if (!el) return;
+  liveNoteKind = text ? kind : ''; el.hidden = !text;
+  $('#liveNoteTxt').textContent = text || ''; $('#liveNoteBtn').hidden = !btn; $('#liveNoteBtn').textContent = btn || '';
+}
+// What the camera has found so far this set, kept on the live screen (QK, 14 Dec 2026: "highlight what I am doing
+// wrong"). One chip per fault: a mark and a word for how serious (not colour alone), the count, and the fix.
+function faultChips(ex, tally, { max = 0, now = [] } = {}) {
+  const rules = allRules(ex), nowIds = new Set(now.map(f => f.id));
+  const rows = [...new Set([...Object.keys(tally || {}), ...nowIds])].map(id => ({ n: tally?.[id] || 0, rule: rules.find(r => r.id === id) })).filter(f => f.rule && !f.rule.screen)
+    .sort((a, b) => (a.rule.priority || 9) - (b.rule.priority || 9) || b.n - a.n);
+  return (max ? rows.slice(0, max) : rows).map(({ n, rule }) => {
+    const first = rule.priority === 1;
+    return `<li class="fchip ${first ? 'p1' : 'p2'}"><span class="fchip-k">${first ? '✕ Fix first' : '! Work on'}</span><b>${esc(rule.wrong || rule.tag || 'Check your form')}</b>${n ? `<span class="fchip-n">${n} rep${n === 1 ? '' : 's'}</span>` : ''}<span class="fchip-fix">→ ${esc(rule.cue)}</span></li>`;
+  }).join('');
+}
+function renderLiveFaults(now = []) {
+  const el = $('#liveFaults'); if (!el) return;
+  const html = engine && live && !live.replaying ? faultChips(curEx(), engine.faultTally, { max: 2, now }) : '';
+  el.innerHTML = html; el.hidden = !html;
+}
+
 let bannerT;
 function showBanner(rule, fixed) {
   const el = $('#faultBanner'); if (!rule) return;
@@ -1498,6 +1527,8 @@ function formFrame(px, ctx, t) {
     // autoView: the view is re-decided from the ready frames, not taken from frame 1.
     engine = new RepEngine(ex, ex.view === 'either' ? view : ex.view, live.P, { autoView: true }); fb = new FeedbackCoach({ countAloud: !!S.prefs?.countAloud });
     live.cleanBase = rewards.lifetimeClean(S.sessions, isHoldId); // reward milestones count from here
+    live.praise = new SetPraise(rewards.crossed); // each milestone is said once a set (14 Dec 2026)
+    live.feetSaid = false; liveNote(''); renderLiveFaults();
   }
   // Side-on, measured on the rep engine's locked side, so the smoothed angles don't jump to the far side's.
   const raw = ex.metrics(px, engine.view, engine.lockedSide?.()), m = { ...raw };
@@ -1523,8 +1554,12 @@ function formFrame(px, ctx, t) {
   live.lost = 0;
   // About 2 s without starting because the joints aren't clear: say so once, instead of staying silent.
   if (engine?.unclear && !live.saidUnclear) { live.saidUnclear = true; speak('I can\'t see you clearly yet. Step back or turn the way the set-up shows.', { id: 'unclear_start', priority: 'high' }); }
-  if (ex.view !== 'either' && view !== ex.view) { if (++live.wrong === 60) speak(ex.view === 'side' ? 'Turn side-on to the camera for this one.' : 'Face the camera for this one.', { id: ex.view === 'side' ? 'wrong_view' : 'wrong_view_front', priority: 'high' }); }
-  else live.wrong = 0;
+  // Wrong camera angle: said once, and kept on screen for as long as it lasts (14 Dec 2026: QK's kettlebell swings
+  // "were not read at all" with nothing on screen to say why).
+  if (ex.view !== 'either' && view !== ex.view) {
+    if (++live.wrong === 60) speak(ex.view === 'side' ? 'Turn side-on to the camera for this one.' : 'Face the camera for this one.', { id: ex.view === 'side' ? 'wrong_view' : 'wrong_view_front', priority: 'high' });
+    if (live.wrong >= 45 && !quiet && !engine?.away) liveNote(ex.view === 'side' ? `I can't read ${ex.name} from this angle. Put the phone to your side, at hip height, whole body in view.` : `I can't read ${ex.name} from this angle. Face the camera, whole body in view.`, 'view');
+  } else { live.wrong = 0; if (liveNoteKind === 'view') liveNote(''); }
 
   // Map me first (QK, 2026-11-30): on the real camera nothing counts until the person has stood in full view for ~1.5 s.
   // Their proportions then filter out frames that aren't them (a chair moving, someone walking past).
@@ -1552,7 +1587,8 @@ function formFrame(px, ctx, t) {
       if (r?.ok) { p = { y: r.y * live.plateF }; live.plateLost = 0; ctx.save(); ctx.strokeStyle = '#9FD0B6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(r.x * live.plateF, p.y, live.plateR, 0, 2 * Math.PI); ctx.stroke(); ctx.restore(); }
       else if (++live.plateLost === 15) { $('#status').textContent = 'Plate out of sight: bar speed paused. Keep the plate side-on to the camera.'; setTimeout(() => live && ($('#status').textContent = ''), 3000); }
     } else p = ex.patternKey === 'squat' ? { y: (px[11].y + px[12].y) / 2 } : raw.s.wr;
-    if (p) bar.push(t, p.y, live.mPerPx);
+    // The source is kept so a body point is never called bar speed (14 Dec 2026 5/5 work, measurement; audit B4).
+    if (p) bar.push(t, p.y, live.mPerPx, live.plate ? 'plate' : ex.patternKey === 'squat' ? 'shoulder' : 'wrist');
   }
   // Holds (plank): time in position, and time in GOOD position, instead of reps.
   if (ex.hold) {
@@ -1579,6 +1615,21 @@ function formFrame(px, ctx, t) {
       if (!quiet) say(`That doesn't look like ${ex.name}, so I'm not counting it. Change the exercise if you've switched.`, { id: 'posture_shape', priority: 'high' });
       continue;
     }
+    // Not this exercise's position (push-ups done standing, a knee lift for a hinge): not counted. Said once a set.
+    if (ev.type === 'posture' && ev.need === 'position') {
+      $('#repLine').textContent = `That isn't the ${ex.name} position, so it isn't counted.`; $('#repLine').className = 'rep-line u';
+      if (!quiet) say(`${ex.name} ${ex.postureSay || 'has its own start position'}, so I'm not counting those.`, { id: 'posture_position', priority: 'high' });
+      continue;
+    }
+    // Left the spot or the position (walked to the phone, stood up): counting is paused until they are back.
+    if (ev.type === 'away') {
+      if (!quiet) {
+        liveNote(ev.why === 'position' ? `Counting paused: you left the ${ex.name} position. Get back into it to carry on, or tap Done.` : 'Counting paused: you moved away from your spot. Step back to carry on, or tap Done.', 'away', ev.why === 'position' ? '' : 'Count from here');
+        if (!live.awaySaid) { live.awaySaid = true; say('Counting paused. Tap Done if the set is over.', { id: 'away', priority: 'high' }); }
+      }
+      continue;
+    }
+    if (ev.type === 'back') { if (liveNoteKind === 'away') liveNote(''); continue; }
     if (ev.type === 'posture') {
       $('#repLine').textContent = `Set for ${ex.name}: done lying on a bench. Reps aren't counted standing.`; $('#repLine').className = 'rep-line u';
       if (!quiet) say(`I'm set for ${ex.name}, which is done lying on a bench, so I'm not counting these. Lie on the bench side-on to the camera, or change the exercise.`, { id: 'posture_lying', priority: 'high' });
@@ -1596,16 +1647,23 @@ function formFrame(px, ctx, t) {
       live.lastRepT = t;
       ev.drift = motion.endRep();
       $('#repNum').textContent = engine.reps;
-      flash(ev.faults.length ? 'bad' : 'good');
-      const dot = document.createElement('i'); dot.className = ev.unsure || ev.modelUnsure ? 'u' : ev.faults.length ? 'f' : ''; dot.dataset.rom = ev.rom || 0; $('#dots').appendChild(dot);
+      // ev.clean / ev.judged come from the rep engine and are the only source of "clean" (14 Dec 2026): a rep that was
+      // counted but not judged gets no green flash and no red one.
+      if (ev.judged) flash(ev.clean ? 'good' : 'bad');
+      const dot = document.createElement('i'); dot.className = !ev.judged ? 'u' : ev.clean ? '' : 'f'; dot.dataset.rom = ev.rom || 0; $('#dots').appendChild(dot);
       // Visual feedback after every rep (Weakley 2023: visual beat verbal): bar height = depth vs your best rep.
       const all = [...$('#dots').children], best = Math.max(1, ...all.map(d => +d.dataset.rom));
       all.forEach(d => { d.style.height = `${Math.max(20, Math.round(+d.dataset.rom / best * 100))}%`; });
       const depthPct = Math.round((ev.rom || 0) / best * 100), slow = ev.vl >= 0.25;
       $('#repLine').textContent = ev.unsure ? `Rep ${engine.reps} counted · couldn't see clearly, not judged` : ev.modelUnsure ? `Rep ${engine.reps} counted · not sure about this one, check the replay` : `Rep ${engine.reps} · ${depthPct >= 95 ? 'full range' : depthPct + '% range'} · ${slow ? 'slowing down' : 'speed holding'}`;
-      $('#repLine').className = `rep-line ${ev.unsure || ev.modelUnsure ? 'u' : ev.faults.length ? 'f' : 'ok'}`;
+      $('#repLine').className = `rep-line ${!ev.judged ? 'u' : ev.clean ? 'ok' : 'f'}`;
       if (ev.unsure && !live.saidUnsure && !quiet) { live.saidUnsure = true; say("Rep counted. I couldn't see your joints clearly, so I didn't judge that one.", { id: 'unsure_' + Date.now(), priority: 'low' }); }
-      $('#cleanCt').textContent = `${engine.goodReps} clean`;
+      $('#cleanCt').textContent = cleanLabel(setTally(engine));
+      // Heels (free squats, side-on): the feet were not clearly in view, so the heels were not checked. Said once.
+      if (ev.feetUnseen && engine.feetUnseenReps === 2 && !live.feetSaid && !quiet) {
+        live.feetSaid = true; say("I couldn't see your feet, so I'm not checking your heels. Keep your feet in the picture.", { id: 'feet_unseen', priority: 'low' });
+      }
+      renderLiveFaults();
       $('#vlKnob').style.left = Math.min(100, ev.vl / .5 * 100) + '%';
       $('#vlTxt').textContent = ev.vl < .1 ? 'fresh' : ev.vl < .25 ? `−${Math.round(ev.vl * 100)}%` : `−${Math.round(ev.vl * 100)}% · near failure`;
       if (vbtOn() && live.mPerPx) { const v = bar.closeRep(); if (v) { live.lastV = v; $('#vlTxt').textContent = `${v.mcv.toFixed(2)} m/s ${live.plate ? '±0.05' : '(est.)'}`; } }
@@ -1620,17 +1678,20 @@ function formFrame(px, ctx, t) {
     if (ev.type === 'rep') {
       // Rep read-out on the body and a shout at clean-streak milestones. No vibration: the phone is
       // propped up or on the floor, and a buzz can shift it out of position.
-      const streak = hud.rep(t, engine.reps, !ev.faults.length);
-      const tier = !ev.faults.length && live.source !== 'demo' ? rewards.crossed(live.cleanBase + engine.goodReps - 1, live.cleanBase + engine.goodReps) : null;
-      if (tier) { hud.celebrate(t, `${tier.n} clean reps`, tier.name); say(rewards.cheer(tier, S.profile.name), { id: 'tier_' + tier.n, priority: 'now' }); }
-      else if (!line && [5, 10, 15, 20].includes(streak)) say(`${streak} clean in a row. That's how it's done.`, { id: 'streak_' + streak, priority: 'low' });
-      else if (!line && streak === 3) hud.celebrate(t, '3 clean in a row', 'On fire');
+      // 14 Dec 2026 (QK): the streak on screen, the spoken milestones and the summary all read the engine's own clean
+      // flag and streak; each milestone is given out once a set (SetPraise), so "25 clean reps" cannot repeat.
+      hud.rep(t, engine.reps, ev.judged ? ev.clean : null, ev.streak);
+      const pr = (live.praise ||= new SetPraise(rewards.crossed)).after(ev, live.source === 'demo' ? -1e9 : live.cleanBase);
+      if (pr?.tier) { hud.celebrate(t, `${pr.tier.n} clean reps`, pr.tier.name); say(rewards.cheer(pr.tier, S.profile.name), { id: 'tier_' + pr.tier.n, priority: 'now' }); }
+      else if (pr?.streak && !line) say(`${pr.streak} clean in a row. That's how it's done.`, { id: 'streak_' + pr.streak, priority: 'low' });
+      else if (pr?.first3 && !line) hud.celebrate(t, '3 clean in a row', 'On fire');
     }
     // On screen, at the same moment as the voice: what's wrong, what to do, and the graphic on the body.
     const cued = line?.id && ev.faults.find(f => line.id === f.id || line.id === f.id + '_short');
     if (line?.id?.startsWith('yes_')) { fx.fixed(awaiting, t); showBanner(awaiting, true); markFault(awaiting, true); }
     else if (cued) { fx.cue(cued, t); showBanner(cued); markFault(cued); }
-    else if (ev.type === 'rep' && !ev.faults.length) fx.clean(t);
+    else if (ev.type === 'rep' && ev.clean) fx.clean(t);
+    if (ev.type !== 'rep' && ev.faults?.length) renderLiveFaults(ev.faults);
   }
   if (quiet) return;
   motion.draw(ctx);
@@ -1713,7 +1774,7 @@ function adoptExercise(res, t, replay) {
   const ex = curEx();
   $('#liveEyebrow').textContent = ex.name; $('#liveTitle').textContent = `Set ${setsToday(exKey) + 1}`;
   $('#repLbl').textContent = ex.hold ? 'seconds' : 'reps'; $('#repNum').textContent = '0'; $('#dots').innerHTML = ''; $('#repLine').textContent = ''; $('#repLine').className = 'rep-line'; $('#cleanCt').textContent = '0 clean';
-  $('#detectChip').classList.add('found'); $('#detectTxt').textContent = `${res.label} ✓`; $('#faultBanner').hidden = true; live.badUntil = 0;
+  $('#detectChip').classList.add('found'); $('#detectTxt').textContent = `${res.label} ✓`; $('#faultBanner').hidden = true; live.badUntil = 0; liveNote(''); renderLiveFaults();
   $('#detectAlt').hidden = !res.alt; if (res.alt) $('#detectAlt').textContent = `Or ${res.alt.label.toLowerCase()}?`;
   $('#detectChange').hidden = false;
   const tip = (TIPS[ex.patternKey] || []).map(t => t[0]).slice(0, 1).join(' ');
@@ -1727,7 +1788,7 @@ function adoptExercise(res, t, replay) {
 function saveQuietSet() {
   if (!engine?.reps || !exKey) return;
   const ex = curEx(), reps = engine.reps;
-  S.sessions.push({ ...activeStamp(), at: Date.now(), ex: exKey, name: ex.name, reps, good: engine.goodReps, faults: engine.faultTally, vl: engine.velocityLoss(), tempo: engine.tempo, roms: engine.roms.map(r => Math.round(r.rom)), auto: true, formModel: engine.modelLog?.length ? engine.modelLog : undefined });
+  S.sessions.push({ ...activeStamp(), at: Date.now(), ex: exKey, name: ex.name, reps, good: engine.goodReps, unsure: setTally(engine).notJudged || undefined, faults: engine.faultTally, vl: engine.velocityLoss(), tempo: engine.tempo, roms: engine.roms.map(r => Math.round(r.rom)), auto: true, formModel: engine.modelLog?.length ? engine.modelLog : undefined });
   persist(); live.sets.push(`${ex.name} ${reps}`); toast(`${ex.name}: ${reps} reps saved`);
 }
 
@@ -1760,25 +1821,34 @@ function endSet() {
   stopLive();
   $('#live').hidden = true; $('#summary').hidden = false;
   $('#scoreRing').parentElement.hidden = false; $('#sTable').hidden = false; $('#romBars').parentElement.hidden = !!hold;
-  const ex = curEx(), reps = hold ? held : (engine?.reps || 0), good = hold ? goodHeld : (engine?.goodReps || 0), tally = engine?.faultTally || {};
+  // One tally (js/formscore.js setTally), the same numbers the live screen showed: clean + faulty + not judged = reps.
+  const tl = setTally(engine);
+  const ex = curEx(), reps = hold ? held : tl.reps, good = hold ? goodHeld : tl.clean, tally = engine?.faultTally || {};
+  liveNote('');
   const rules = allRules(ex);
   const faults = Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ n, rule: rules.find(r => r.id === id) })).filter(f => f.rule);
   const tempo = engine?.tempo || [], vl = engine?.velocityLoss() || 0, roms = engine?.roms || [];
   const avg = k => tempo.length ? (tempo.reduce((a, t) => a + t[k], 0) / tempo.length).toFixed(1) : '–';
   const prev = [...S.sessions].reverse().find(x => x.ex === exKey);
-  const score = reps ? Math.round(good / reps * 100) : 0, prevScore = prev?.reps ? Math.round(prev.good / prev.reps * 100) : null;
+  // Form score over the reps that were judged; reps the camera could not judge are left out, not counted against it.
+  const score = hold ? (reps ? Math.round(good / reps * 100) : 0) : (tl.score ?? 0), prevScore = prev ? formScore([prev]) : null;
   const typical = (S.romTyp || {})[exKey] || 0;
   const rs = romSummary(roms, typical), drift = motion.drifts.length ? Math.max(...motion.drifts) : 0;
 
   $('#sumEyebrow').textContent = `${ex.name} · set ${setsToday(exKey) + 1}`;
   $('#scoreRing').hidden = false;
-  $('#sReps').textContent = hold ? `${reps} s` : reps; $('#sClean').textContent = hold ? `${good} s in good position` : `${good} clean`;
+  $('#sReps').textContent = hold ? `${reps} s` : reps; $('#sClean').textContent = hold ? `${good} s in good position` : cleanLabel(tl);
   $('#sCompare').textContent = !reps ? 'No reps counted. Check the camera angle in the setup tips.' : prevScore == null ? 'First set logged. Next time you\'ll see your progress here.' : score > prevScore ? `Up from ${prevScore}% last time.` : `Last time: ${prevScore}%.`;
   if (live?.sets?.length) $('#sCompare').textContent += ` Also saved this session: ${live.sets.join(', ')} reps.`;
   const L = 2 * Math.PI * 50;
-  $('#scoreRing').innerHTML = `<circle cx="60" cy="60" r="50" fill="none" style="stroke:var(--surface-2)" stroke-width="11"/><circle cx="60" cy="60" r="50" fill="none" stroke="url(#zoneStroke)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - score / 100)}" transform="rotate(-90 60 60)"/><text x="60" y="64" text-anchor="middle" style="fill:var(--text)" font-family="Archivo, sans-serif" font-weight="800" font-size="26">${score}%</text><text x="60" y="81" text-anchor="middle" style="fill:var(--muted)" font-family="Figtree, sans-serif" font-size="10">form score</text>`;
-  $('#scoreRing').setAttribute('aria-label', `Form score ${score} percent`);
+  $('#scoreRing').innerHTML = `<circle cx="60" cy="60" r="50" fill="none" style="stroke:var(--surface-2)" stroke-width="11"/><circle cx="60" cy="60" r="50" fill="none" stroke="url(#zoneStroke)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - score / 100)}" transform="rotate(-90 60 60)"/><text x="60" y="64" text-anchor="middle" style="fill:var(--text)" font-family="Archivo, sans-serif" font-weight="800" font-size="26">${!hold && reps && tl.score == null ? '–' : score + '%'}</text><text x="60" y="81" text-anchor="middle" style="fill:var(--muted)" font-family="Figtree, sans-serif" font-size="10">form score</text>`;
+  $('#scoreRing').setAttribute('aria-label', !hold && reps && tl.score == null ? 'Form score: not judged' : `Form score ${score} percent`);
   const top = faults[0]?.rule;
+  // What the camera found, each with its fix, highlighted above everything else.
+  const feetNote = !hold && engine?.feetUnseenReps ? `<li class="fchip p0"><span class="fchip-k">? Not checked</span><b>Heels</b><span class="fchip-n">${engine.feetUnseenReps} rep${engine.feetUnseenReps === 1 ? '' : 's'}</span><span class="fchip-fix">I couldn't see your feet. Keep them in the picture, side-on.</span></li>` : '';
+  const judgeNote = !hold && tl.notJudged ? `<li class="fchip p0"><span class="fchip-k">? Not judged</span><b>${tl.notJudged} rep${tl.notJudged === 1 ? '' : 's'}</b><span class="fchip-fix">Counted, but a joint was hidden at the key moment, so they are neither clean nor faulty. Check the camera set-up.</span></li>` : '';
+  const chips = (reps ? faultChips(ex, tally) : '') + feetNote + judgeNote;
+  $('#sFaults').innerHTML = chips; $('#sFaultsBox').hidden = !chips;
   $('#sFocusBox').hidden = !reps;
   $('#sFocus').textContent = top ? top.cue : 'Nothing to fix. Same again next set.';
   $('#sWhy').textContent = top ? top.why : '';
@@ -1807,7 +1877,7 @@ function endSet() {
     const kg = weighted && parseFloat($('#setKg').value) > 0 ? prog.fromUnit(parseFloat($('#setKg').value), unit()) : undefined;
     const rx = live?.rx;
     S.sessions.push(lastSet = { ...activeStamp(), at: Date.now(), ex: exKey, name: ex.name, reps, good, faults: tally, vl, tempo, roms: roms.map(r => Math.round(r.rom)), kg, demo: live?.source === 'demo' || undefined,
-      unsure: engine?.unsureReps || undefined, checks: Object.keys(engine?.checkTally || {}).length ? engine.checkTally : undefined, view: engine?.view, vis: live?.visN ? Math.round(live.visSum / live.visN * 100) / 100 : undefined,
+      unsure: tl.notJudged || undefined, checks: Object.keys(engine?.checkTally || {}).length ? engine.checkTally : undefined, view: engine?.view, vis: live?.visN ? Math.round(live.visSum / live.visN * 100) / 100 : undefined,
       formModel: engine?.modelLog?.length ? engine.modelLog : undefined, // model and rules per rep (js/rehab-model.js)
       ...(rx ? { target: rx.reps, mode: rx.mode === 'wave' ? 'wave' : undefined, wave: rx.day, rxKg: rx.kg, planSets: plannedSets(exKey) } : {}) }); // planSets: the day's agreed sets (review T02)
     logProgramDay(exKey);
@@ -1935,6 +2005,8 @@ const showAngles = () => { try { return localStorage.getItem('qk_angles') === '1
 $('#readout').hidden = !showAngles();
 $('#anglesBtn').onclick = () => { const on = !showAngles(); try { localStorage.setItem('qk_angles', on ? '1' : '0'); } catch {} $('#readout').hidden = !on; $('#anglesBtn').textContent = on ? 'Hide angles' : 'Angles'; };
 $('#anglesBtn').textContent = showAngles() ? 'Hide angles' : 'Angles';
+// "Count from here": the lifter really did move; the place they are in now becomes the spot for the rest of the set.
+$('#liveNoteBtn').onclick = () => { engine?.rehome?.(); liveNote(''); };
 $('#endLive').onclick = () => { if (!live) return; ['gait', 'jump', 'sls', 'rom', 'land', 'bowl', 'bodymap', ...COMBINE_MODES].includes(live.mode) ? finishTest() : endSet(); };
 // Switching cameras: let go of the old one fully before opening the other (an iPhone can return a black picture otherwise).
 $('#flipCam').onclick = () => { const m = live?.mode || 'form'; live && (live.done = true); facingChosen = true; facing = facing === 'user' ? 'environment' : 'user'; stopLive(); live = null; const v = $('#video'); v.srcObject = null; setTimeout(() => startLive({ mode: m, source: 'camera' }), 400); };
@@ -1945,7 +2017,8 @@ $('#doneBtn').onclick = () => {
   // else the Training screen underneath.
   const back = wl && !wl.done && wl.day === todayKey() && (camFromWork || $('#workout').classList.contains('on')); camFromWork = false;
   stopRest(); $('#summary').hidden = true;
-  if (back) { tab('workout'); return renderWorkLog(); }
+  // 14 Dec 2026 (QK): the list opened at the top after a form check; it now comes back to the exercise he is on.
+  if (back) { tab('workout'); renderWorkLog(); return wlFocus(exKey); }
   flow = null; keepAwake(false);
   const under = $('.screen.on')?.id; tab(under && under !== 'workout' && hubOf(under) === 'train' ? under : 'train'); renderToday();
 };
@@ -2324,14 +2397,15 @@ function finishTest() {
     : mode === 'land' ? analyseLanding(frames) : mode === 'bowl' ? analyseBowling(frames, { arm: $('#bowlArm').value, view: $('#bowlView').value }) : analyseSingleLegSquat(frames);
   recorder2.finish({ mode, quality: q, result: summarise(mode, r) });
   const box = $('#gaitResult'); box.hidden = false;
-  const qHTML = qualityHTML(q);
+  const pn = practiceNote(r?.quality); // fair or poor camera view: practice feedback, never a plan change
+  const qHTML = qualityHTML(q) + (pn ? `<p class="muted small" id="practiceNote" style="margin:6px 0">${esc(pn)}</p>` : '');
   const fail = msg => { box.innerHTML = `${qHTML}<div class="card"><b>No result yet</b><p class="muted small" style="margin:6px 0 0">${esc(msg)}</p></div>`; say(msg, { id: 'test_fail_' + Date.now(), priority: 'high' }); tab('gait'); };
   if (q.score < 40) return fail('The recording quality was too low for an accurate result. ' + (q.issues[0] || ''));
   if (mode === 'gait') {
     if (!r.ok) return fail(r.reason);
     const speed = tmKmh;
     if (speed > 0 && r.cadence) r.strideCm = Math.round((speed / 3.6) / (r.cadence / 120) * 100); // stride length = speed ÷ strides per second
-    if (!demo) { S.gaits.push({ at: Date.now(), mode: r.mode, view: r.view, cadence: r.cadence, strideCm: r.strideCm, findings: r.findings.map(f => f.title), quality: q.score }); persist(); }
+    if (!demo) { S.gaits.push({ at: Date.now(), mode: r.mode, view: r.view, cadence: r.cadence, strideCm: r.strideCm, findings: r.findings.map(f => f.title), quality: q.score, ...(r.quality?.level ? { level: r.quality.level } : {}) }); persist(); }
     box.innerHTML = qHTML + gaitHTML(r, demo) + (r.mode === 'run' ? runTechniqueHTML(r) + sigBlock('run', gaitNumbers(r), demo) : '');
     if (r.mode === 'run') runUi().then(m => m.afterGait(r, demo, box)).catch(e => console.warn('run add-ons', e)); // "Add to my plan" (js/gaitplan.js)
     const issues = r.findings.filter(f => !f.ok);
@@ -2537,17 +2611,28 @@ function unitLabels() {
 function blockWeek() { return S.program ? Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1) : 0; }
 /** Week 4 of a gym programme's month is a deload: same weights (strength: back to week 1's %), about 2/3 of the sets.
  *  Athlete programmes plan their own deloads (periodise.js). (QK, 2026-12-04) */
-function deloadWeek() { const p = S.program && activeProgram(); return !!p && !p.athlete && blockWeek() === 4; }
+// Week 4 of a programme month is the planned light week, unless the one light-week decision holds it back (a comeback,
+// or a light week that ended under a week ago): never two light weeks back to back (14 Dec 2026 5/5 work, training).
+function blockDeloadWeek() { const p = S.program && activeProgram(); return !!p && !p.athlete && blockWeek() === 4; }
+function deloadWeek() { return blockDeloadWeek() && lightWeek(); }
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+let lwMemo = null;
+/** One decision for light weeks (js/personal.js lightWeekDecision): every trigger in one place, spaced apart. */
+function lightDecision() {
+  const P = (S.prog ||= {}), now = Date.now(), p = S.program && activeProgram();
+  const key = [S.sessions.length, S.readiness?.length || 0, P.lightAt, P.lastDeload, P.lightOfferAt, (P.resets || []).length, p?.id, blockWeek()].join('|');
+  if (lwMemo && lwMemo.key === key && sameDay(lwMemo.at, now) && now - lwMemo.at < 60e3) return lwMemo.d;
+  const d = personal.lightWeekDecision({ sessions: S.sessions, checks: (S.readiness || []).filter(R1.isRough).map(c => ({ at: c.at, level: c.level || 'rest' })),
+    profile: S.profile, prog: P, blockWeek: p && !p.athlete ? blockWeek() : 0, athlete: !!p?.athlete,
+    learned: (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })(), now });
+  if (d.start) { if (d.kind === 'block') P.lastDeload = now; else P.lightAt = now; persist(); }
+  lwMemo = { key: [S.sessions.length, S.readiness?.length || 0, P.lightAt, P.lastDeload, P.lightOfferAt, (P.resets || []).length, p?.id, blockWeek()].join('|'), at: now, d };
+  return d;
+}
+function lightWeek() { return !!lightDecision().light; }
 /** Strength programmes ("Get strong"): this week's target in % of the estimated max. */
 const PCT_WAVE = [0.75, 0.825, 0.9, 0.75];
 function strengthPct() { const p = S.program && activeProgram(); return p && collectionOf(S.program.id)?.key === 'strength' ? PCT_WAVE[blockWeek() - 1] : null; }
-function lightWeek() {
-  const P = (S.prog ||= {}), now = Date.now(), W = 7 * 864e5;
-  if (deloadWeek()) { if (now - (P.lastDeload || 0) > W) { P.lastDeload = now; persist(); } return true; }
-  if (P.lightAt && now - P.lightAt < W) return true;
-  if (prog.lightWeekDue(S.sessions, { now, lastLight: Math.max(P.lightAt || 0, P.lastDeload || 0), resets: P.resets || [], every: personal.lightEvery(S.profile) })) { P.lightAt = now; persist(); return true; }
-  return false;
-}
 // The prescription for an exercise, with a coach/lifter override if one was set since the last session.
 function rxFor(k) {
   const item = LIB[k]; if (!item) return null;
@@ -2833,7 +2918,7 @@ function nextInFlow(first, finish) {
   const k = flowNextId();
   stopRest(); $('#summary').hidden = true; $('#flowNext').hidden = true;
   // Workout list on: after a camera set or a coached exercise, go back to the list (the list finishes the workout).
-  if (!finish && wl && wl.day === todayKey() && quickMode()) { $('#setup').hidden = true; tab('workout'); return renderWorkLog(); }
+  if (!finish && wl && wl.day === todayKey() && quickMode()) { $('#setup').hidden = true; tab('workout'); renderWorkLog(); return wlFocus(exKey); }
   if (!k || finish) return finishFlow();
   function finishFlow() {
     const trained = flow.items; flow = null; voiceListen(false); keepAwake(false); tab('train'); renderToday();
@@ -4234,11 +4319,13 @@ function renderVBT(ex, reps) {
     return;
   }
   const best = Math.max(...vr.map(r => r.mcv)), loss = bar.velocityLoss(), load = parseFloat($('#loadKg').value) || null;
+  const src = vr.every(r => r.source === 'plate') ? 'plate' : vr[0].source;
+  $('#vbtLabel') && ($('#vbtLabel').textContent = speedLabel(src));
   $('#vbtBest').textContent = `${best.toFixed(2)} m/s`; $('#vbtZone').textContent = velocityZone(best);
   $('#vbtBars').innerHTML = vr.map(r => `<i style="height:${Math.max(6, r.mcv / best * 100)}%" title="${r.mcv.toFixed(2)} m/s"></i>`).join('');
   const lift = ex.patternKey === 'squat' ? 'squat' : ex.patternKey === 'bench' ? 'bench' : ex.patternKey === 'rdl' ? 'deadlift' : ex.patternKey === 'press' ? 'press' : ex.patternKey === 'row' ? 'row' : 'default';
   S.vbt ||= [];
-  if (load && live?.source !== 'demo') { S.vbt.push({ at: Date.now(), ex: exKey, loadKg: load, mcv: best }); persist(); }
+  if (load && live?.source !== 'demo') { S.vbt.push({ at: Date.now(), ex: exKey, loadKg: load, mcv: best, source: src }); persist(); }
   const month = Date.now() - 30 * 864e5, sets = S.vbt.filter(v => v.ex === exKey && v.at > month);
   const e = estimate1RM(sets, lift);
   $('#vbtTable').innerHTML = `<span>Mean speed, first rep</span><span>${vr[0].mcv.toFixed(2)} m/s</span><span>Peak speed</span><span>${Math.max(...vr.map(r => r.peak)).toFixed(2)} m/s</span>
@@ -5361,9 +5448,10 @@ async function finishRom(frames, q) {
 // Save one measurement, from the camera or the phone sensor, into the movement check or the programme.
 function storeRom(cfg, r, quality) {
   const d = ROM_TESTS[cfg.romId], p = plan();
-  const rec = { at: Date.now(), test: cfg.romId, side: cfg.side || r.side || null, value: r.value, L: r.L, R: r.R, quality, method: r.method || 'camera',
+  // level: the camera's good / fair / poor label; only a good one may add correctives (js/measure-quality.js, 14 Dec 2026).
+  const rec = { at: Date.now(), test: cfg.romId, side: cfg.side || r.side || null, value: r.value, L: r.L, R: r.R, quality, ...(r.quality?.level ? { level: r.quality.level } : {}), method: r.method || 'camera',
     ...(r.trials?.length ? { trials: r.trials } : {}), ...(r.spread != null ? { spread: r.spread } : {}), ...(r.pastStraightNote ? { pastStraight: r.pastStraight } : {}) };
-  const unsure = r.issues?.[0] || '';
+  const unsure = [r.issues?.[0], practiceNote(r.quality)].filter(Boolean).join(' ');
   if (cfg.intake && S.rehab.intake) {
     const ik = S.rehab.intake; ik.results.push(rec); ik.idx++; persist();
     say(`${d.name}: done.`, { id: 'rom_' + Date.now(), priority: 'high' });
@@ -6589,8 +6677,7 @@ function renderPersonalNotes() {
   $('#readyNote').hidden = !adj?.note;
   if (adj?.note) { $('#readyNote').textContent = adj.note + ramadanTrainLine(); $('#readyNote').className = 'ready-note ' + (adj.load < 0.9 ? 'rest' : adj.load < 1 || adj.setDelta < 0 ? 'easy' : 'normal'); }
   // An early light week: three rough days this week, or every lift stalled.
-  const P = (S.prog ||= {}), lw = !lightWeek() && Date.now() - (P.lightOfferAt || 0) > 7 * 864e5
-    ? personal.lightWeekOffer(S.sessions, (S.readiness || []).filter(R1.isRough).map(c => ({ at: c.at, level: c.level || 'rest' }))) : null;
+  const P = (S.prog ||= {}), lw = lightDecision().offer; // the one light-week decision spaces and limits offers
   $('#lightNews').hidden = !lw;
   if (lw) $('#lightNews').innerHTML = `<b>${lw.why === 'fatigue' ? 'A light week might help' : 'Time for a reset'}</b><p class="muted small">${esc(lw.note)}</p><div class="btn-row"><button class="ghost" type="button" data-lw="no">Not now</button><button class="cta" type="button" data-lw="yes">Take a light week</button></div>`;
 }
@@ -7006,7 +7093,62 @@ function openWorkLog(ids) {
   if (wl && !wl.identity && !wl.done) wl.legacy = true;
   if (!wl || wl.day !== todayKey() || wl.done) wl = { day: todayKey(), start: Date.now(), extra: {}, edit: {}, next: {}, feel: null };
   WL.workoutStamp(wl); wl.ids = ids; S.wl = wl; persist(); tab('workout'); renderWorkLog(); keepAwake?.(true);
+  if (wl.ids.some(k => S.sessions.some(x => x.ex === k && x.at >= wl.start))) wlFocus(); // a workout already under way reopens at the next set
   clearInterval(wlClock); wlClock = setInterval(() => { if (!$('#workout').classList.contains('on')) return; const s = Math.floor((Date.now() - wl.start) / 1000); $('#wlTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+}
+/**
+ * Bring the exercise the lifter is on into view (QK, 14 Dec 2026: after a form check or "next" the list opened at the
+ * top, not at exercise 5). k: the exercise just done. If it still has sets to do, its card; else the card holding the
+ * next set to do. tab() scrolls a newly shown screen to the top, so this runs after it and again once the list is drawn.
+ */
+function wlFocus(k) {
+  const go = () => {
+    if (!$('#workout')?.classList.contains('on')) return;
+    const card = k ? document.querySelector(`#wlList [data-wlex="${k}"], #wlList [data-wlcardio="${k}"], #wlList [data-wlcoachcard="${k}"]`) : null;
+    const next = document.querySelector('#wlList .wl-row.wl-next');
+    const el = card?.querySelector('.wl-row:not(.done)') ? card : next?.closest('.wl-ex') || card;
+    if (!el) return;
+    const head = (document.querySelector('#workout .wl-top')?.getBoundingClientRect().height || 0) + 12;
+    globalThis.scrollTo?.(0, Math.max(0, el.getBoundingClientRect().top + (globalThis.scrollY || 0) - head - 56));
+  };
+  go(); globalThis.requestAnimationFrame?.(go); setTimeout(go, 150); setTimeout(go, 400);
+}
+/** Who is training today, for the last-set rule (js/worklog.js lastSetRule). */
+function wlWho() {
+  const p = S.profile || {}; let ls = null, hold = false;
+  try { ls = lifestage.lifeStage(S); } catch { /* not set up */ }
+  try { const a = todayAdjust(); hold = !!(a?.hold || (a?.load != null && a.load < 1)); } catch { /* no brain yet */ }
+  return { minor: p.ageBand === 'under18' || (+p.age > 0 && +p.age < 18), rehab: !!S.rehab?.active, pain: (p.pain || []).length > 0, pregnant: !!(ls?.pregnant || ls?.postpartum), hold, beginner: p.experience === 'new' };
+}
+/**
+ * QK's rule (14 Dec 2026): the first set of a weighted exercise is a lighter warm-up set and the second is the first
+ * working set. Added once per exercise per workout, in front of the planned working sets (they are not reduced), as a
+ * warm-up row: not counted in totals, bests or progression. Not added on a lift's first time ever (that first set finds
+ * the working weight), on exercises without a weight, or when switched off (Warm-up set first: off).
+ */
+function wlAutoWarm(k, plan) {
+  const A = (wl.auto ||= {}); if (A[k] != null || wl.review) return;
+  A[k] = 0;
+  if (S.prefs?.warmFirst === false || !plan.cls || !(plan.kg > 0) || wlFirstTime(k)) return;
+  if (Object.values(wl.types?.[k] || {}).includes('W') || wl.warm?.[k] || S.sessions.some(x => x.ex === k && x.at >= WL.workoutSince(wl))) return;
+  const u = unit(), w = WL.warmFirst(plan.kg, plan.reps); if (!w) return;
+  const kg = prog.floorLoad(w.kg, plan.cls, u, !!S.profile.micro); if (!(kg > 0) || kg >= plan.kg) return;
+  (wl.types ||= {})[k] = WL.insertRow(wl.types[k], 1, 'W'); wl.edit[k] = WL.insertRow(wl.edit[k], 1, { kg, reps: w.reps });
+  wl.extra[k] = (wl.extra[k] || 0) + 1; A[k] = 1;
+}
+/** Take the automatic warm-up row out again (switched off, or replaced by the heavier lift's ramp of warm-ups). */
+function wlDropAutoWarm(k) {
+  if (wl.auto?.[k] !== 1 || wl.types?.[k]?.[1] !== 'W') return false;
+  if (S.sessions.some(x => x.ex === k && x.type === 'W' && x.at >= WL.workoutSince(wl))) return false; // already done: it stays
+  wl.types[k] = WL.removeRow(wl.types[k], 1); wl.edit[k] = WL.removeRow(wl.edit[k], 1); wl.extra[k] = (wl.extra[k] || 0) - 1; wl.auto[k] = 0;
+  return true;
+}
+/** A toast with one button (Undo). Stays a little longer than a plain toast. */
+function toastAct(msg, label, fn) {
+  const t = $('#toast'); t.textContent = msg + ' ';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'linkbtn toast-act'; b.textContent = label;
+  b.onclick = () => { t.hidden = true; fn(); }; t.appendChild(b);
+  t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
 }
 /** Working sets logged today for one exercise (warm-ups left out). */
 const workToday = k => { const d = new Date(); d.setHours(0, 0, 0, 0); return S.sessions.filter(s => s.ex === k && s.at >= d.getTime() && s.type !== 'W').length; };
@@ -7069,10 +7211,14 @@ function wlWarmCard() {
 function renderWorkLog() {
   if (!wl) return;
   const u = unit(), show = kg => (kg == null ? '' : +prog.toUnit(kg, u).toFixed(2));
+  const who = wlWho();
   const exs = wl.ids.filter(k => LIB[k]).map(k => {
-    const plan = wlPlan(k), e = WL.exerciseRows(WL.forWorkout(S.sessions, wl), k, plan, { extra: wl.extra[k] || 0, nextKg: wl.next[k] ?? null, types: wl.types?.[k] || {}, since: WL.workoutSince(wl) });
+    const plan = wlPlan(k); wlAutoWarm(k, plan);
+    const e = WL.exerciseRows(WL.forWorkout(S.sessions, wl), k, plan, { extra: wl.extra[k] || 0, nextKg: wl.next[k] ?? null, types: wl.types?.[k] || {}, since: WL.workoutSince(wl) });
     e.rows.forEach(r => { const ed = wl.edit[k]?.[r.n]; if (ed && !r.done) Object.assign(r, ed); });
-    return { ...e, plan, loggable: wlLoggable(k) };
+    // The last working set of the exercise carries the last-set rule (js/worklog.js lastSetRule).
+    const work = e.rows.filter(r => r.type !== 'W'), lastRow = work.length >= 2 ? work[work.length - 1] : null, rule = WL.lastSetRule(LIB[k], who);
+    return { ...e, plan, loggable: wlLoggable(k), rule, lastN: lastRow?.n ?? null };
   });
   const p = WL.progress(exs);
   $('#wlTitle').textContent = todayName?.() || 'Workout';
@@ -7085,23 +7231,25 @@ function renderWorkLog() {
     const vid = videoHtml(e.k, it.name, esc); // demo video with its credit (js/exvideos.js)
     // Pictures (RepDB, credit in Settings): start and end pose, loaded only when the fold opens.
     const pics = it.img?.length ? `<div class="ex-pics">${it.img.map((src, i) => `<img src="${esc(src)}" alt="${esc(it.name)}: ${it.img.length > 1 ? (i ? 'end position' : 'start position') : 'position'}" loading="lazy" decoding="async" width="128" height="128">`).join('')}</div>` : '';
-    const how = it.guide || vid || pics ? `<details class="fold"><summary class="muted small">How to do it</summary>${vid || pics}${it.guide ? `<p class="small" style="margin:6px 0 0">${esc(it.guide)}</p>` : ''}</details>` : '';
+    const how = it.guide || vid || pics ? `<details class="fold"><summary class="${vid ? 'small wl-hasvid' : 'muted small'}">${vid ? 'Watch the video · how to do it' : 'How to do it'}</summary>${vid || pics}${it.guide ? `<p class="small" style="margin:6px 0 0">${esc(it.guide)}</p>` : ''}</details>` : '';
     if (CARDIO.isCardio(e.k, it)) return cardioBlock(e, it, how);
-    if (!e.loggable) return `<div class="wl-ex${e.complete ? ' complete' : ''}"><div class="wl-exhead"><b>${esc(it.name)}</b><span class="muted small">${e.doneCount}/${e.planned} done</span></div>
+    if (!e.loggable) return `<div class="wl-ex${e.complete ? ' complete' : ''}" data-wlcoachcard="${e.k}"><div class="wl-exhead"><b>${esc(it.name)}</b><span class="muted small">${e.doneCount}/${e.planned} done</span></div>
       <p class="muted small" style="margin:0">${esc(String(item(e.k)?.[1] || e.planned))} × ${esc(String(item(e.k)?.[2] || ''))}. QK coaches this one with a timer.</p>${how}
       <div class="wl-tools"><button type="button" class="cta" data-wlcoach="${e.k}">${e.complete ? 'Do it again' : 'Start with QK'}</button></div></div>`;
     return `<div class="wl-ex${e.complete ? ' complete' : ''}" data-wlex="${e.k}">
       <div class="wl-exhead"><button type="button" class="wl-name" data-wlhist="${e.k}" aria-label="${esc(it.name)}: history"><b>${esc(it.name)}</b><span class="chev" aria-hidden="true">›</span></button><div class="wl-tools">${tools}</div></div>
       ${note ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${exNote(e.k)}${jointLine(e)}${stallLine(e)}${warmLine(e, first)}${how}
       <div class="wl-grid head"><span>Set</span><span>Previous</span><span>${e.plan.cls ? u : ''}</span><span>Reps</span><span>✓</span></div>
-      ${e.rows.map(r => `<div class="wl-grid wl-row${r.done ? ' done' : ''}" data-wlk="${e.k}" data-wln="${r.n}" ${r.done ? `data-wlat="${r.at}"` : ''}>
-        <button type="button" class="n wl-type${r.type ? ' t-' + r.type : ''}" data-wltype aria-label="Set ${r.n}: ${esc(WL.SET_TYPE_NAME[r.type || ''])}. Tap to change the set type.">${r.type || r.wn || r.n}</button><span class="prev">${r.prev ? (r.prev.kg != null ? `${show(r.prev.kg)} ${u} × ${r.prev.reps}` : `${r.prev.reps} reps`) : '–'}</span>
+      ${e.rows.map(r => `<div class="wl-grid wl-row${r.done ? ' done' : ''}${r.type ? ' ty-' + r.type : ''}" data-wlk="${e.k}" data-wln="${r.n}" ${r.done ? `data-wlat="${r.at}"` : ''} ${r.n === e.lastN && !r.type ? `data-wllast="${e.rule.mode}"` : ''}>
+        <span class="n wl-type${r.type ? ' t-' + r.type : ''}" aria-hidden="true">${r.type || r.wn || r.n}</span><span class="prev">${r.prev ? (r.prev.kg != null ? `${show(r.prev.kg)} ${u} × ${r.prev.reps}` : `${r.prev.reps} reps`) : '–'}</span>
         ${e.plan.cls ? `<input type="number" inputmode="decimal" step="0.5" min="0" data-wlf="kg" value="${show(r.kg)}" aria-label="Weight, set ${r.n}">` : '<span></span>'}
         <input type="number" inputmode="numeric" min="1" data-wlf="reps" value="${r.reps ?? ''}" aria-label="Reps, set ${r.n}">
         <button type="button" class="wl-tick" data-wltick aria-label="${r.done ? `Undo set ${r.n}` : `Log set ${r.n}`}">✓</button>
+        <div class="wl-meta"><label class="wl-typesel"><span>Set type</span><select data-wltypesel aria-label="Set ${r.n} type">${WL.SET_TYPES.map(ty => `<option value="${ty}" ${ty === (r.type || '') ? 'selected' : ''} ${ty === 'F' && !e.rule.failureOk && r.type !== 'F' ? 'disabled' : ''}>${WL.SET_TYPE_LABEL[ty]}${ty === 'F' && !e.rule.failureOk ? ' (not today)' : ''}</option>`).join('')}</select></label>${r.n === e.lastN && !r.type ? `<span class="wl-lastchip">Last set · ${e.rule.left} left</span>` : ''}${r.done ? '' : `<button type="button" class="linkbtn wl-del" data-wldel aria-label="Remove set ${r.n}">Remove</button>`}</div>
         ${r.done ? pbLine(e.k, r.at) : ''}
         ${r.done && wl.feel === r.at ? `<div class="wl-feel"><span>How did it feel? <span class="opt">optional</span></span>${[[4, 'Easy'], [2.5, 'Good'], [1, 'Hard'], [0, 'Max']].map(([v, l]) => `<button type="button" data-wlfeel="${v}" class="${r.rir === v ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
       </div>`).join('')}
+      ${e.lastN && !e.complete ? `<p class="wl-lastnote small">${esc(e.rule.text)}${e.rule.failureOk ? '' : ` To-failure sets are off (${esc(e.rule.why)}).`}</p>` : ''}
       <div class="wl-foot"><button type="button" class="linkbtn wl-add" data-wladd="${e.k}">+ Add set</button>${S.exNotes?.[e.k] || wl.noteEdit === e.k ? '' : `<button type="button" class="linkbtn wl-add" data-wlnote="${e.k}">+ Note</button>`}</div>
     </div>`;
   }).join('');
@@ -7112,6 +7260,7 @@ function renderWorkLog() {
     if (wl.justTicked && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) nextRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   wl.justTicked = false;
   $('#wlRestToggle').textContent = `Rest timer: ${S.prefs?.restTimer === false ? 'off' : 'on'}`;
+  if ($('#wlWarmToggle')) $('#wlWarmToggle').textContent = `Warm-up set first: ${S.prefs?.warmFirst === false ? 'off' : 'on'}`;
   $('#wlHelp').hidden = (S.workouts || []).length >= 2; // after two workouts the ✓ explains itself
   $('#wlFinish').textContent = wl.review ? 'Save changes' : p.done >= p.total && p.total ? 'Finish workout ✓' : 'Finish workout';
 }
@@ -7220,7 +7369,9 @@ $('#wlList').addEventListener('click', e => {
     if (!v.reps) return toast('Enter the reps first.');
     // No typo question: what they lift is what they lift (QK, 2026-12-04).
     const ty = wl.types?.[k]?.[row.dataset.wln] || '';
-    const s = { ...activeStamp(), at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: ty === 'F' ? 0 : 2.5, manual: true, target: plan.reps, planSets: plannedSets(k), ...(ty ? { type: ty } : {}) };
+    // last: this was the exercise's last working set and what it was asked to be ('near' = 0-1 reps left, 'reserve' =
+    // 2 left). A flag for the record only: js/progression.js reads rir and type, as before.
+    const s = { ...activeStamp(), at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: ty === 'F' ? 0 : 2.5, manual: true, target: plan.reps, planSets: plannedSets(k), ...(ty ? { type: ty } : {}), ...(row.dataset.wllast && !ty ? { last: row.dataset.wllast } : {}) };
     S.sessions.push(lastSet = s); logProgramDay(k); persist(); wl.justTicked = true; setTimeout(() => syncNow?.(), 2000);
     if (ty !== 'W') delete wl.edit[k]?.[row.dataset.wln]; // a warm-up row keeps its own weight if the set is undone
     // Ask how it felt only where it matters: a lift's first set ever (sets the working weight) and the last
@@ -7253,13 +7404,17 @@ $('#wlList').addEventListener('click', e => {
     }
     persist(); wl.feel = null; return renderWorkLog();
   }
-  const ty = t.closest('[data-wltype]');
-  if (ty) { // set type: working → warm-up → drop → to failure
-    const row = ty.closest('.wl-row'), k = row.dataset.wlk, n = row.dataset.wln, at = +row.dataset.wlat || 0;
-    const cur = at ? S.sessions.find(x => x.ex === k && x.at === at)?.type || '' : wl.types?.[k]?.[n] || '', nx = WL.nextType(cur);
-    if (at) { const x = S.sessions.find(y => y.ex === k && y.at === at); if (x) { if (nx) x.type = nx; else delete x.type; if (nx === 'F') x.rir = 0; persist(); } }
-    else ((wl.types ||= {})[k] ||= {})[n] = nx;
-    toast(WL.SET_TYPE_NAME[nx]); return renderWorkLog();
+  // Remove a set that has not been done (14 Dec 2026, QK: "there is add a set but no way to delete one"). The rows
+  // above it move down; Undo in the toast puts it back exactly as it was.
+  const del = t.closest('[data-wldel]');
+  if (del) {
+    const row = del.closest('.wl-row'), k = row.dataset.wlk, n = +row.dataset.wln, total = document.querySelectorAll(`#wlList .wl-row[data-wlk="${k}"]`).length;
+    if (total <= 1) return toast('An exercise keeps at least one set. Use Swap to change the exercise.');
+    const before = { types: { ...(wl.types?.[k] || {}) }, edit: { ...(wl.edit[k] || {}) }, extra: wl.extra[k] || 0, auto: wl.auto?.[k] };
+    (wl.types ||= {})[k] = WL.removeRow(wl.types[k], n); wl.edit[k] = WL.removeRow(wl.edit[k], n); wl.extra[k] = before.extra - 1;
+    if (n === 1 && wl.auto?.[k] === 1) wl.auto[k] = 0;
+    persist(); renderWorkLog();
+    return toastAct(`Set ${n} removed.`, 'Undo', () => { wl.types[k] = before.types; wl.edit[k] = before.edit; wl.extra[k] = before.extra; if (before.auto != null) (wl.auto ||= {})[k] = before.auto; persist(); renderWorkLog(); });
   }
   const stl = t.closest('[data-wlstall]');
   if (stl) {
@@ -7283,6 +7438,7 @@ $('#wlList').addEventListener('click', e => {
   }
   const wu = t.closest('[data-wlwarm]');
   if (wu) { // put the suggested warm-ups in front of the working sets, as W rows
+    wlDropAutoWarm(wu.dataset.wlwarm); // the ramp of warm-ups replaces the single automatic one
     const k = wu.dataset.wlwarm, list = JSON.parse(wu.dataset.sets), m = list.length, shift = o => Object.fromEntries(Object.entries(o || {}).map(([n, v]) => [+n + m, v]));
     wl.types ||= {}; wl.types[k] = shift(wl.types[k]); wl.edit[k] = shift(wl.edit[k]);
     list.forEach((x, i) => { wl.types[k][i + 1] = 'W'; wl.edit[k][i + 1] = { kg: x.kg, reps: x.reps }; });
@@ -7326,12 +7482,27 @@ function saveNote(inp) {
 $('#wlList').addEventListener('focusout', e => { const i = e.target.closest?.('[data-wlnotein]'); if (i) saveNote(i); });
 $('#wlList').addEventListener('keydown', e => { const i = e.target.closest?.('[data-wlnotein]'); if (i && e.key === 'Enter') { e.preventDefault(); saveNote(i); } });
 $('#wlList').addEventListener('change', e => {
+  // Set type, chosen from a labelled list (14 Dec 2026, QK: a tap on the set number changed the type by accident).
+  const sel = e.target.closest('[data-wltypesel]');
+  if (sel) {
+    const row = sel.closest('.wl-row'), k = row.dataset.wlk, n = row.dataset.wln, at = +row.dataset.wlat || 0, nx = sel.value;
+    if (nx === 'F' && !WL.lastSetRule(LIB[k], wlWho()).failureOk) { toast('To-failure sets are off for this exercise today.'); return renderWorkLog(); }
+    if (at) { const x = S.sessions.find(y => y.ex === k && y.at === at); if (x) { if (nx) x.type = nx; else delete x.type; if (nx === 'F') x.rir = 0; persist(); } }
+    else { ((wl.types ||= {})[k] ||= {})[n] = nx; persist(); }
+    toast(WL.SET_TYPE_NAME[nx]); return renderWorkLog();
+  }
   const inp = e.target.closest('[data-wlf]'); if (!inp) return;
   const row = inp.closest('.wl-row'), k = row.dataset.wlk, n = row.dataset.wln, at = +row.dataset.wlat || 0, v = wlRowVals(row);
   if (at) { const s = S.sessions.find(x => x.ex === k && x.at === at); if (s) { if (v.reps) s.reps = v.reps; if (v.kg !== undefined) s.kg = v.kg; persist(); renderWorkLog(); } return; }
   ((wl.edit[k] ||= {})[n] = { ...(v.kg !== undefined ? { kg: v.kg } : {}), ...(v.reps ? { reps: v.reps } : {}) });
 });
 $('#wlBack').onclick = () => { tab('train'); renderToday(); };
+if ($('#wlWarmToggle')) $('#wlWarmToggle').onclick = () => {
+  const P = (S.prefs ||= {}); P.warmFirst = P.warmFirst === false;
+  if (wl && P.warmFirst === false) for (const k of wl.ids) wlDropAutoWarm(k);
+  if (wl && P.warmFirst !== false) for (const k of wl.ids) if (wl.auto?.[k] === 0 && !S.sessions.some(x => x.ex === k && x.at >= WL.workoutSince(wl))) delete wl.auto[k];
+  persist(); renderWorkLog(); toast(P.warmFirst === false ? 'Warm-up set first: off.' : 'Warm-up set first: on. A lighter set is added before the working sets.');
+};
 $('#wlRestToggle').onclick = () => { const P = (S.prefs ||= {}); P.restTimer = P.restTimer === false; persist(); if (P.restTimer === false) { clearInterval(wlTimer); $('#wlRest').hidden = true; restAlert(0); RA.endRest(); } renderWorkLog(); };
 $('#wlFinish').onclick = () => {
   if (wl?.review) { clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest(); delete wl.review; persist(); tab('train'); renderToday(); return toast('Changes saved.'); }

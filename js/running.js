@@ -15,6 +15,7 @@
 // Pure, unit tested (tests/running.test.mjs, tests/runplans.test.mjs).
 import { warmup, BY_ID } from './rundrills.js';
 import { addonIds } from './gaitplan.js';
+import { runOffer } from './trainload.js';
 
 const r1 = v => Math.round(v * 10) / 10;
 const f1 = v => Math.floor(v * 10 + 1e-9) / 10; // down to 0.1 km: a cap rounded up could pass its own limit
@@ -460,7 +461,14 @@ export function runningWeek(S, weekIndex, { now = Date.now() } = {}) {
   const lift = S.plan?.days || [], pool = [...days.filter(d => lift.includes(d.weekday)), ...runDays.filter(d => d.items.every(x => x.band === 'easy' || x.kind !== 'run')), ...days];
   const used = new Set();
   for (const d of pool) { if (used.size >= w.strength.perWeek) break; if (used.has(d.key) || hardNext(d)) continue; used.add(d.key); d.items.push({ kind: 'strength', key: `${n}-s${used.size}`, title: lift.includes(d.weekday) ? 'Runner strength (add to today\'s workout)' : 'Runner strength', detail: w.strength.items.map(x => `${x.name}: ${x.dose}`).join('. '), items: w.strength.items, done: !!R.done?.[`${n}-s${used.size}`] }); }
-  return { week: n, of: pl.weeks.length, kind: w.kind, km: w.km, name: pl.name, template: pl.template, start: start.getTime(), days };
+  const out = { week: n, of: pl.weeks.length, kind: w.kind, km: w.km, name: pl.name, template: pl.template, start: start.getTime(), days };
+  // Checked against the runs actually logged (14 Dec 2026 5/5 work (training)): see logCheck below. Null with no runs logged.
+  out.check = logCheck(S, out, { now });
+  // Gym and running load together (js/trainload.js; 14 Dec 2026 5/5 work (training)): when this week is well above the
+  // person's usual, an OFFER to hold the long run where it was. Only for the week being run; null when steady or not
+  // known. It never raises anything: the suggestion is at or under this plan's own limit (logCheck's cap).
+  out.load = n === weekNumber(R, pl, now) ? loadOffer(S, out, { now }) : null;
+  return out;
 }
 /** The running items on one calendar day (a timestamp), or []. */
 export function runningDay(S, at, { now = Date.now() } = {}) {
@@ -478,4 +486,95 @@ export function runningDays(S, fromAt, toAt) {
     for (const d of runningWeek(S, wk).days) if (d.items.length) out[d.key] = d.items;
   }
   return out;
+}
+
+/* ---------- Re-checking paces and run lengths against logged runs (14 Dec 2026 5/5 work (training)) ---------- */
+// Logged runs live in S.runs (recorded or imported: { id, at, distM, movingSec, rpe, hrAvg, best: { '5k': secs, … } })
+// and S.run.log (ticked plan runs: { at, km }, no time). Paces are re-estimated only from runs with a distance and a
+// time, with the same Daniels–Gilbert equations as the test. Rules (app defaults, not trial results):
+//   - Up: any run (or the fastest 5 or 10 km inside one) of 3 km+ that fits a fitness number 3% or more above the
+//     current one. A run that wasn't all-out can only understate fitness, so one run is enough. A jump over 20% is
+//     treated as a GPS or entry error and ignored.
+//   - Down: only from hard runs (effort 8/10 or more, or average heart rate 88%+ of the age estimate). Easy runs never
+//     lower paces. Two hard runs in 3 weeks, both 5% or more below, are needed; the new number is the better of them.
+//   - Offered, never applied by itself; at most once every 3 weeks (an offer, a "no" and a new test all count); the
+//     offer names the run(s) it rests on.
+const PACE_RULES = Object.freeze({ up: 1.03, down: 0.95, implausible: 1.2, minM: 3000, hardRpe: 8, hardHr: 0.88, every: 21, window: 42, downN: 2, downWindow: 21 });
+export { PACE_RULES };
+const DAYMS = 864e5;
+const runDate = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+/** Was this run clearly hard? true / false / null (no effort or heart rate recorded: unknown, so never used to lower). */
+export function hardRun(r, { age = null } = {}) {
+  const mx = maxHr(age), rpe = +r?.rpe, hr = +r?.hrAvg;
+  if (rpe >= PACE_RULES.hardRpe) return true;
+  if (mx && hr > 0 && hr >= PACE_RULES.hardHr * mx) return true;
+  if (rpe > 0 || (mx && hr > 0)) return false;
+  return null;
+}
+/** The pace evidence in one run: the whole run, and the fastest 5 and 10 km inside it. [{ what, distM, secs, vdot }] */
+function efforts(r) {
+  const out = [], secs = +r.movingSec || +r.secs || 0, distM = +r.distM || 0;
+  if (distM >= PACE_RULES.minM && secs > 0) out.push({ what: 'the whole run', distM, secs, vdot: vdot(distM, secs) });
+  for (const [id, m] of [['5k', 5000], ['10k', 10000]]) { const s = +r.best?.[id]; if (s > 0 && m < distM - 1) out.push({ what: `the fastest ${m / 1000} km in it`, distM: m, secs: s, vdot: vdot(m, s) }); }
+  return out.filter(e => e.vdot > 0);
+}
+/**
+ * "Update your paces?" from logged runs, or null.
+ * @param S  app state: S.run.test.vdot (current paces), S.run.paceOfferAt (last offer or answer), S.runs, S.profile.age
+ * @returns null or { dir: 'up'|'down', from, to, runs: [{ id, at, title, what, distM, secs, vdot, rpe, hrAvg }], easy: [old, new], threshold: [old, new], title, text }
+ */
+export function paceOffer(S, { now = Date.now() } = {}) {
+  const R = S?.run, cur = +R?.test?.vdot; if (!(cur > 0)) return null;
+  if (now - (+R.paceOfferAt || 0) < PACE_RULES.every * DAYMS || now - (+R.test.at || 0) < PACE_RULES.every * DAYMS) return null;
+  const age = +S.profile?.age || null, since = Math.max(+R.test.at || 0, now - PACE_RULES.window * DAYMS);
+  const runs = (S.runs || []).filter(r => r && !r.demo && r.at > since && r.at <= now);
+  const ev = r => efforts(r).map(e => ({ id: r.id, at: r.at, title: r.title || 'Run', rpe: r.rpe ?? null, hrAvg: r.hrAvg ?? null, ...e }));
+  const out = (dir, to, used) => {
+    const P0 = paces(cur), P1 = paces(to), word = dir === 'up' ? 'faster' : 'slower';
+    const lines = used.map(u => `${u.title} on ${runDate(u.at)}: ${u.what}, ${r1(u.distM / 1000)} km in ${fmtTime(u.secs)}${u.rpe ? `, effort ${u.rpe}/10` : ''}${u.hrAvg ? `, average heart rate ${Math.round(u.hrAvg)}` : ''}`);
+    return { dir, from: cur, to, runs: used, easy: [P0.easy.text, P1.easy.text], threshold: [P0.threshold.text, P1.threshold.text], title: 'Update your paces?',
+      text: `${dir === 'up' ? 'Your running has moved on' : 'Your last hard runs were slower than your paces expect'}: ${lines.join('; ')}. That fits a fitness number of ${to} (now ${cur}), so your paces would be ${word}: easy ${P1.easy.text} (now ${P0.easy.text}), threshold ${P1.threshold.text} (now ${P0.threshold.text}).${dir === 'down' ? ' Heat, a cold or a hilly route can slow a run too: if one of those explains it, keep your paces.' : ''} Nothing changes unless you tap Update.` };
+  };
+  // Up: the single best effort, if clearly better and believable.
+  const ups = runs.flatMap(ev).filter(e => e.vdot >= cur * PACE_RULES.up && e.vdot <= cur * PACE_RULES.implausible).sort((a, b) => b.vdot - a.vdot);
+  if (ups.length) return out('up', ups[0].vdot, [ups[0]]);
+  // Down: hard runs only (easy or unknown-effort runs never lower paces), at least 2 in 3 weeks, every one of them slower.
+  const hard = runs.filter(r => r.at > now - PACE_RULES.downWindow * DAYMS && hardRun(r, { age }) === true)
+    .map(r => ev(r).find(e => e.what === 'the whole run')).filter(Boolean);
+  if (hard.length >= PACE_RULES.downN && hard.every(e => e.vdot <= cur * PACE_RULES.down)) {
+    const best = hard.reduce((a, b) => (b.vdot > a.vdot ? b : a));
+    return out('down', best.vdot, [...hard].sort((a, b) => a.at - b.at));
+  }
+  return null;
+}
+/** The person tapped Update: new paces from the offer. The old test is kept (prev) so the change can be undone. */
+export function acceptPaceOffer(R, offer, now = Date.now()) {
+  const e = offer.runs.reduce((a, b) => (Math.abs(b.vdot - offer.to) < Math.abs(a.vdot - offer.to) ? b : a));
+  return { ...R, test: { at: now, kind: null, distM: e.distM, secs: e.secs, vdot: offer.to, source: 'run', runId: e.id, prev: R.test ? { ...R.test, prev: undefined } : null }, paceOfferAt: now };
+}
+/** "Not now": no new offer for 3 weeks. */
+export const declinePaceOffer = (R, now = Date.now()) => ({ ...R, paceOfferAt: now });
+
+/** Longest run actually logged in the 30 days before `now` (S.runs distance, S.run.log km), or null with none. */
+export function longestLogged(S, now = Date.now()) {
+  const from = now - 30 * DAYMS, km = [...(S?.runs || []).filter(r => !r?.demo && r?.at > from && r.at <= now).map(r => (+r.distM || 0) / 1000),
+    ...(S?.run?.log || []).filter(r => r?.at > from && r.at <= now).map(r => +r.km || 0)].filter(x => x > 0);
+  return km.length ? r1(Math.max(...km)) : null;
+}
+/** js/trainload.js runOffer with this plan's own one-run limit passed in, so an offer can never exceed it. */
+export function loadOffer(S, week, { now = Date.now() } = {}) {
+  const longest = longestLogged(S, now) ?? (S?.run?.plan?.longestKm > 0 ? S.run.plan.longestKm : null);
+  return runOffer(S, week, { now, cap: longest != null ? f1(longest * RULES.SESSION_CAP) : null });
+}
+/**
+ * This week's planned runs checked against what was really run: a planned run more than 10% past the longest run
+ * logged in the last 30 days (missed weeks, a break) gets a shorter suggestion. Nothing is logged: null (unknown, the
+ * plan stands as built from what the person said at the start).
+ * @returns null or { longest, cap, over: [{ key, title, km, suggestKm }], note }
+ */
+export function logCheck(S, week, { now = Date.now() } = {}) {
+  const longest = longestLogged(S, now); if (longest == null || !week) return null;
+  const cap = f1(longest * RULES.SESSION_CAP), over = [];
+  for (const d of week.days || []) for (const it of d.items || []) if (it.kind === 'run' && !it.done && d.at + DAYMS > now && it.km > cap + 1e-9) over.push({ key: it.key, title: it.title, km: it.km, suggestKm: Math.max(1, cap) });
+  return { longest, cap, over, note: over.length ? `Your longest run in the last 30 days is ${longest} km, so keep every run to about ${cap} km for now (no more than 10% past it): ${over.map(o => `${o.title} → ${o.suggestKm} km`).join('; ')}.` : null };
 }

@@ -100,6 +100,7 @@
     <button type="button" class="card b-card" id="worryDue" hidden></button>
     <!-- Evening mood check-in when today is not logged, or Muhammad's card after three very low days (js/moodui.js). -->
     <div class="stack" id="moodHome" hidden></div>
+    <div class="stack" id="bodyLoadHome" hidden></div>
     <div class="stack" id="brainHome" hidden></div>
     <div class="card stack" id="bloodDue" hidden></div>
     <button type="button" class="card chat-card" id="chatCard" hidden></button>
@@ -282,6 +283,7 @@
     <div class="card"><div class="card-head day-head"><b id="foodDayTitle">Today’s food</b><div class="day-nav" id="foodDayNav"></div></div><div class="list" id="foodLog"></div></div>
     <div class="card stack" id="foodTags"></div>
     <div class="card stack plan-card"><div class="stack" id="foodPlan"></div><div class="stack plan-supp" id="foodSupp"></div></div>
+      <div class="card stack" id="suppCheck"></div>
     <!-- Simpler Food page (QK, 2026-11-30: "I get lost… where is my plan? what do I have to eat?"): the day, the search,
          today's food with the plan's meals still to eat, the plan. Weight, the weekly report and targets fold here. -->
     <details class="card fold food-more" id="foodMore"><summary><b>Weight, weekly report and targets</b></summary>
@@ -850,7 +852,7 @@
   <section class="screen" id="workout">
     <button type="button" class="back" id="wlBack">‹ Training</button>
     <div class="page-head"><div><span class="eyebrow" id="wlEyebrow">Today's workout</span><h1 class="display h1" id="wlTitle">Workout</h1></div></div>
-    <div class="wl-stats"><span><b id="wlDone">0/0</b> sets</span><span><b id="wlVol">0</b> <span id="wlVolU">kg</span> volume</span><span><b id="wlTime">0:00</b> time</span><button type="button" class="linkbtn" id="wlRestToggle">Rest timer: on</button></div>
+    <div class="wl-stats"><span><b id="wlDone">0/0</b> sets</span><span><b id="wlVol">0</b> <span id="wlVolU">kg</span> volume</span><span><b id="wlTime">0:00</b> time</span><button type="button" class="linkbtn" id="wlRestToggle">Rest timer: on</button><button type="button" class="linkbtn" id="wlWarmToggle">Warm-up set first: on</button></div>
     <p class="muted small" style="margin:0" id="wlHelp">Weights are filled in from your plan. Tap ✓ when a set is done. Tap a ticked set to undo it. Tap an exercise name for its history.</p>
     <div class="wl-rest" id="wlRest" hidden><span>Rest</span><b id="wlRestT">1:30</b><button type="button" class="linkbtn" id="wlRestAdd">+15 s</button><button type="button" class="linkbtn" id="wlRestSkip">Skip</button></div>
     <div id="wlList" class="stack"></div>
@@ -1078,6 +1080,11 @@
         </div>
       </div>
     </details>
+    <!-- AI replies in coach chat (Apple 5.1.2(i), js/chatui.js aiChatOk/setAiChat, 14 Dec 2026). -->
+    <div class="card stack" id="aiChatCard">
+      <label class="check"><input type="checkbox" id="aiChatOn"> AI replies from Muhammad</label>
+      <p class="muted small" style="margin:0">On: your message, first name, goal and food and training summary go to an AI company (Google, OpenAI or Anthropic) to write the reply. Mood, cycle and journal never go. Off: QK replies himself.</p>
+    </div>
     <a class="card coach-dash-link" href="privacy.html" id="privacyLink" data-privacy><span><b>Privacy policy</b><span class="muted small">What the app keeps, what it sends and how to delete it.</span></span><span aria-hidden="true">→</span></a>
     <!-- Credits (2026-12-11): RepDB's free licence needs this visible link for the exercise pictures. -->
     <p class="muted small" id="creditsLine" style="margin:0 4px">Exercise data by <a href="https://repdb.co" target="_blank" rel="noopener nofollow">RepDB (repdb.co)</a>. Some exercise names and muscles from free-exercise-db (public domain).</p>
@@ -1197,12 +1204,14 @@
       <div class="countdown num" id="countdown" hidden></div>
       <div class="tempo-ring" id="tempoRing" hidden><div class="word" id="tempoWord"></div></div>
       <div class="status" id="status"></div>
+      <div class="live-note" id="liveNote" role="status" hidden><span id="liveNoteTxt"></span><button type="button" class="ghost" id="liveNoteBtn" hidden></button></div>
       <div class="cue" id="cueBox">
         <span class="hint" id="cueHint">Tap QK: "how was that?"</span>
         <span class="orb-slot" data-size="56" id="liveOrb"></span>
         <p data-coach-caption></p>
       </div>
     </div>
+    <ul class="fchips live-chips" id="liveFaults" aria-label="Found so far this set" hidden></ul>
     <div class="meters" id="formMeters">
       <div class="meter"><div class="row"><span class="eyebrow">Reps</span><span class="data muted small" id="cleanCt">0 clean</span><span class="rep-line" id="repLine" aria-live="polite"></span></div><div class="dots" id="dots"></div></div>
       <div class="meter"><div class="row"><span class="eyebrow">Rep speed</span><span class="data muted small" id="vlTxt">fresh</span></div><div class="speed"><i id="vlKnob"></i></div></div>
@@ -1235,10 +1244,11 @@
     <div class="was-right" id="wasRight" hidden><span class="small"><b>Was QK right?</b> One tap makes QK more accurate.</span>
       <div class="seg"><button type="button" data-wr="right">Spot on</button><button type="button" data-wr="count">Rep count off</button><button type="button" data-wr="cue" id="wrCue">That cue was wrong</button></div>
       <span class="muted small" id="wrThanks" hidden>Thanks. QK learns from this.</span></div>
+    <div class="card stack" id="sFaultsBox" hidden><span class="eyebrow">What the camera found</span><ul class="fchips" id="sFaults"></ul></div>
     <div class="one-thing" id="sFocusBox"><span class="eyebrow" style="color:var(--warn)">One thing for next set</span><p id="sFocus"></p><p class="why" id="sWhy"></p></div>
     <div class="card"><span class="eyebrow">Range of motion per rep</span><div class="rom-bars" id="romBars" style="margin-top:12px"></div><p class="muted small" style="margin:10px 0 0" id="romNote"></p></div>
     <div class="card stack" id="vbtCard" hidden>
-      <div class="card-head" style="margin:0"><div><span class="eyebrow">Bar speed</span><div class="num" style="font-size:2rem;margin-top:4px" id="vbtBest">–</div></div><span class="chip-note" id="vbtZone"></span></div>
+      <div class="card-head" style="margin:0"><div><span class="eyebrow" id="vbtLabel">Bar speed</span><div class="num" style="font-size:2rem;margin-top:4px" id="vbtBest">–</div></div><span class="chip-note" id="vbtZone"></span></div>
       <div class="rom-bars" id="vbtBars"></div>
       <div class="kv" id="vbtTable"></div>
       <p class="muted small" style="margin:0" id="vbtNote"></p>

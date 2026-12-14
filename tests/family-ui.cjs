@@ -41,7 +41,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await p.click('[data-famsave]'); await p.waitForTimeout(400);
     t = await screen();
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
-    check('both relatives are listed in plain words', /Father: Diabetes \(Type 2\)/.test(t) && /Grandparent, father's side: Heart attack, stroke or heart disease, before 50/.test(t), t.slice(0, 400));
+    check('both relatives are listed in plain words', /Father: Diabetes \(Type 2\)/.test(t) && /Grandparent, father's side: Heart attack or heart disease, before 50/.test(t), t.slice(0, 400));
     check('the doctor list uses the HbA1c already on the phone', /take your latest HbA1c or glucose result/.test(t) && /Heart disease in the family/.test(t));
     check('it says it is not a diagnosis or a risk score', /not a diagnosis/.test(t) && /does not give you a risk score/.test(t));
     check('no banned or claim words on the screen', !/you will get|risk of|likely to|cure|prevent|unlock|elevate|game-changer|accurate|validated/i.test(t));

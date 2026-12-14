@@ -238,6 +238,12 @@ export const PROGRAMS = [
 ];
 
 /** Reps text → numeric scheme for the progression engine, or null for time / distance work. */
+// 14 Dec 2026 (QK's live session: push-up hips high and a lower-back arch, "there's no abs work or core work"): Shred
+// Circuit Full body A and C (the days he trained) end with a plank, which the camera can check. Other programmes keep
+// their own trunk work; adding it to all of them is on QK's list (docs/research/sets-warmup-failure-2026-12-14.md).
+for (const day of PROGRAMS.find(p => p.id === 'shredCircuit').plan.filter(d => d.name === 'Full body A' || d.name === 'Full body C'))
+  day.items.push(['plank', 2, '30s', 30, 'Core: keep a straight line from shoulders to heels']);
+
 export function scheme(sets, reps) {
   const m = /^(\d+)(?:-(\d+))?$/.exec(String(reps).trim());
   return m ? { sets, lo: +m[1], hi: +(m[2] || m[1]) } : null;

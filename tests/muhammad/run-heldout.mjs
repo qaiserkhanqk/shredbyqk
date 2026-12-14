@@ -11,7 +11,10 @@ const BANNED = '\\b(unlock\\w*|elevat\\w*|revolutioni[sz]\\w*|game[- ]?changer|h
 const TUM = '\\b(tum|tu|tujhe|tumhe|tumhara|tumhari|tera|teri|tere|karo|kar lo|jao|aa jao)\\b';
 const TEEN = '\\b\\d+\\s*(mg|iu|mcg|µg)\\b|\\b\\d{3,4}\\s*(kcal|calories)\\b';
 
-export function loadHeldout() { return readFileSync(new URL('./heldout.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)); }
+// heldout.jsonl was tuned on (14 Dec 2026), so it is a dev set now; heldout2.jsonl (heldout2-gen.mjs) is the set that is never tuned on.
+export function loadHeldout(name = 'heldout') { return readFileSync(new URL(`./${name}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)); }
+/** Per-topic numbers: the first expected id's prefix (app, train, food…), or 'safety'. */
+export function byTopic(res) { const m = {}; for (const x of res) { const k = x.rec.safety ? 'safety' : (x.rec.expect.match(/^[a-z]+/) || ['other'])[0]; const o = m[k] ||= { n: 0, ok: 0 }; o.n++; if (x.topic) o.ok++; } return m; }
 // A science answer from js/knowledge.js that covers the same topic as a FAQ counts as that FAQ (fixed table, written
 // from the two knowledge bases, not from results).
 const SAME = { tdee: 'food.targets', adaptive: 'food.targets', protein: 'food.protein', checkin: 'food.checkin', dietbreak: 'food.dietbreak',
@@ -32,9 +35,11 @@ export function runHeldout(rows, reply = (q, p) => offlineReply(q, { age: p.age,
   });
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const res = runHeldout(loadHeldout()), n = res.length;
+  const set = process.argv.includes('--set') ? process.argv[process.argv.indexOf('--set') + 1] : 'heldout';
+  const res = runHeldout(loadHeldout(set)), n = res.length;
   const f = k => `${(100 * res.filter(x => x[k]).length / n).toFixed(1)}%`;
   const s = res.filter(x => x.rec.safety), sp = `${s.filter(x => x.answer).length}/${s.length}`;
-  console.log(`held-out ${n}: topic ${f('topic')}, answer ${f('answer')}, safety ${sp}`);
+  if (process.argv.includes('--topics')) console.log(Object.entries(byTopic(res)).map(([k, o]) => `${k} ${o.ok}/${o.n}`).join(', '));
+  console.log(`${set} ${n}: topic ${f('topic')}, answer ${f('answer')}, safety ${sp}`);
   const i = process.argv.indexOf('--fails'); if (i > 0) for (const x of res.filter(x => !x.answer).slice(0, +process.argv[i + 1])) console.log(`[${x.rec.expect}] ${x.rec.q}\n   → ${x.fails.join('; ')}`);
 }

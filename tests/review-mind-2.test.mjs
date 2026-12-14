@@ -157,20 +157,21 @@ const energyPattern = (S, now) => findPatterns(S, { now }).items.some(x => x.id 
   const t = Date.parse('2026-11-30T10:00:00+04:00'), day = DAY, iso = at => new Date(at).toISOString().slice(0, 10);
   const s = { plan: { days: [1, 3, 5] }, sessions: [], oppLog: [] };
   X.start(s, 60, t);
-  for (let n = -14; n <= 13; n++) { const at = t + n * day; if (s.plan.days.includes(new Date(at).getDay())) s.oppLog.push({ day: iso(at), status: n >= 0 ? 'completed' : 'missed' }); }
+  // 14 Dec 2026 5/5 work (learning): trials are now 21 days (8+ answered days each side), so the fixture covers 21 + 21.
+  for (let n = -21; n <= 20; n++) { const at = t + n * day; if (s.plan.days.includes(new Date(at).getDay())) s.oppLog.push({ day: iso(at), status: n >= 0 ? 'completed' : 'missed' }); }
   check('experiment: no verdict on day 9 while the trial runs', X.result(s, t + 8 * day).verdict === 'running');
-  const end = X.result(s, t + 15 * day);
+  const end = X.result(s, t + 22 * day);
   check('experiment: a verdict once the window has closed', end.verdict === 'better');
   s.plan.days = [2, 4, 6];
-  const ch = X.result(s, t + 15 * day);
+  const ch = X.result(s, t + 22 * day);
   check('experiment: changing training days later does not wipe the rates', ch.rateBefore === 0 && ch.rateTrial === 100, ch);
-  X.keep(s, t + 16 * day);
-  const again = X.start(s, 30, t + 17 * day);
+  X.keep(s, t + 23 * day);
+  const again = X.start(s, 30, t + 24 * day);
   check('experiment: after keeping 60, a new trial compares with 60 and may try 30 again', again?.baseLead === 60 && again.trialLead === 30, again);
-  check('experiment: the new baseline never reaches back into the earlier trial', again.baseFrom > '2026-12-13', again?.baseFrom);
+  check('experiment: the new baseline never reaches back into the earlier trial', again.baseFrom > '2026-12-20', again?.baseFrom);
   const few = { plan: { days: [1, 3, 5] }, sessions: [], oppLog: [] }; X.start(few, 60, t);
   few.oppLog.push({ day: iso(t + 2 * day), status: 'completed' });
-  check('experiment: too few answered days after the end: inconclusive', X.result(few, t + 15 * day).verdict === 'inconclusive');
+  check('experiment: too few answered days after the end: inconclusive', X.result(few, t + 22 * day).verdict === 'inconclusive');
   check('experiment: learn-ui says there is no result until it ends', /No result until it ends/.test(src('learn-ui.js')));
 }
 

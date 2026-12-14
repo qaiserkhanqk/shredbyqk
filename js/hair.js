@@ -244,7 +244,22 @@ export function patterns(counts = [], src = {}) {
     return back.length < 4 ? null : back.some(Boolean);
   });
   if (src.wellWeeks) out.sleepStress = PT.compare(pts, p => src.wellWeeks[p.wk] ?? null);
+  // 14 Dec 2026 5/5 work (hair): Body stress weeks (js/bodyload.js, when the app has it) and hot or high-UV weeks.
+  if (src.stressWeeks) out.bodyStress = PT.compare(pts, p => { // like food: shedding follows a trigger by about 3 months
+    const back = [...Array(9)].map((_, i) => src.stressWeeks[weekKey(p.at - (6 + i) * WEEK)]).filter(v => v != null);
+    return back.length < 4 ? null : back.some(Boolean);
+  });
+  // False-discovery rule (js/beauty/patterns.js): a comparison is "clear" only when it passes Benjamini–Hochberg at
+  // q = 0.05 over all PATTERN_KINDS comparisons the app can try, whether or not each had enough data. A comparison
+  // that is not clear still shows its averages, but is worded as "no clear pattern".
+  const got = Object.values(out).filter(Boolean);
+  PT.fdr(got, PATTERN_KINDS.length);
+  for (const r of got) { r.clear = !!r.pass && Math.abs(r.diff) >= PATTERN_MIN_DIFF; }
   return out;
 }
+export const PATTERN_KINDS = Object.freeze(['cycle', 'food', 'sleepStress', 'bodyStress']);
+/** Smallest gap in average hairs per count worth calling a pattern. Our judgement [J]: under the comb count's own
+ *  week-to-week wobble nothing is said. */
+export const PATTERN_MIN_DIFF = 5;
 export const PATTERN_MIN_WEEKS = PT.MIN_WEEKS;
 export const PATTERN_NOTE = PT.NOTE;

@@ -24,7 +24,25 @@ export function inputs(S, now = Date.now()) {
   const pulse = v('restHr') ?? (S.vitals || []).filter(x => x.bpm && now - x.at <= 30 * DAY).slice(-1)[0]?.bpm ?? null;
   return { age: +p.age || null, sex: p.sex, heightCm: +p.heightCm || null, fitnessAge: fa ? fa.fitnessAge : null, pushups: v('pushups'),
     strengthPerWeek: (S.sessions || []).some(x => !x.demo) ? days.size / 4 : null, srt: v('srt'), oneLeg: v('oneLeg'),
-    steps: steps.length >= 3 ? steps.reduce((a, b) => a + b, 0) / steps.length : null, waist: v('waist'), restHr: pulse, sleepQ: sleep.length >= 3 ? sleep.reduce((a, b) => a + b, 0) / sleep.length : null, grip: v('grip') };
+    steps: steps.length >= 3 ? steps.reduce((a, b) => a + b, 0) / steps.length : null, waist: v('waist'), restHr: pulse, sleepQ: sleep.length >= 3 ? sleep.reduce((a, b) => a + b, 0) / sleep.length : null, grip: v('grip'), ...sleepSpread(S, now) };
+}
+
+/** Night-to-night variation in logged sleep hours over the last 14 days (standard deviation, minutes): the app's
+ *  stand-in for sleep regularity. Fewer than 7 nights → unknown. One entry per night (the latest). */
+export function sleepSpread(S, now = Date.now()) {
+  const by = {}; for (const r of S.readiness || []) if (Number.isFinite(r?.sleepH) && r.sleepH > 0 && r.sleepH <= 16 && now - r.at <= 14 * DAY && r.at <= now) by[new Date(r.at).toDateString()] = r.sleepH;
+  const h = Object.values(by); if (h.length < L.SLEEP_SD.minNights) return { sleepSdMin: null, sleepNights: h.length };
+  const m = h.reduce((a, b) => a + b, 0) / h.length;
+  return { sleepSdMin: Math.round(Math.sqrt(h.reduce((a, b) => a + (b - m) ** 2, 0) / (h.length - 1)) * 60), sleepNights: h.length };
+}
+/** "What matters most for you" (js/longevity.js weakestLever): adapts to the lowest of the five levers with data. */
+function leverHTML(S) {
+  let w; try { const hold = (S.bloodPlan?.holdUntil || 0) > Date.now(); w = L.weakestLever(inputs(S), { hold }); } catch { return ''; }
+  return `<div class="card stack" id="lgLever" data-lever="${w.lever ? w.lever.id : ''}"><span class="eyebrow">What matters most for you</span>
+    ${w.lever ? `<b id="lgLeverName">${esc(w.lever.label)}${w.lever.value ? `: ${esc(w.lever.value)}` : ''}</b><p class="small" style="margin:0">${esc(w.lever.text)}</p>` : ''}
+    <p class="muted small" style="margin:0" id="lgLeverWhy">${esc(w.why)}</p>
+    ${w.unknown.length ? `<p class="muted small" style="margin:0" id="lgLeverUnknown">Not measured yet: ${w.unknown.map(u => `${esc(u.label.toLowerCase())} (${esc(u.need.replace(/\.$/, '').toLowerCase())})`).join('; ')}.</p>` : ''}
+    <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${w.all.map(l => `<li class="small muted"><b>${esc(l.label)}</b>: ${esc(l.source)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">${esc(L.LEVER_NOTE)}</p></details></div>`;
 }
 
 export function initLongevity(x) { X = x; initBloods(x); initFamily(x); }
@@ -46,6 +64,7 @@ export function renderLongevity() {
   const tiles = BIO.tiles(S), ns = nextStep(tiles);
   $('#lgBio').innerHTML = `${ns ? `<div class="card stack" id="lgNext" data-kind="${ns.kind}"><span class="eyebrow">Your next step</span><b id="lgNextLine">${esc(ns.line)}</b>${ns.cta ? `<button type="button" class="cta" id="lgNextBtn" data-go="${ns.go}">${esc(ns.cta)}</button>` : ''}</div>` : ''}
     <div class="bio-grid">${tiles.map(tileHTML).join('')}</div>
+    ${leverHTML(S)}
     <p class="muted small" style="margin:0">Patterns from your own readings. Not a diagnosis.</p>`;
   PU.renderPicture(S);
 }

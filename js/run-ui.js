@@ -37,6 +37,7 @@ export function renderRun(form = null) {
   const cond = A.isAthlete() && S.athlete?.sport ? runMod.conditioning(S.athlete.sport, S.athlete.phase || 'pre', { mas: R.mas || null }) : null;
   A.openSheet(`<h2 class="display h2" id="rsheetTitle">Running</h2>
     ${recheckHTML()}
+    ${paceCardHTML()}
     <div class="card stack"><b>${P ? 'Your paces' : 'Step 1: one test run'}</b>
       ${P ? `<div class="stack" style="gap:6px">${Object.values(P).map(b => `<div class="lf-row"><span><b>${esc(b.name)}</b><br><span class="muted small">${esc(b.feel)}</span></span><span class="data">${esc(b.text)}</span></div>`).join('')}</div>
         <p class="small" style="margin:0">From this, a 10 km is about ${pred.k10.text} and a half marathon about ${pred.half.text}. Marathon: ${esc(pred.marathon.text)}.</p><p class="muted small" style="margin:0">${esc(pred.marathon.note)} Paces follow a widely used coaching system; how each one should feel matters more than the number.</p>` : '<p class="muted small" style="margin:0">Warm up for 10 minutes, then run it all-out on a flat route. Your time sets every pace in your plan.</p>'}
@@ -50,6 +51,21 @@ export function renderRun(form = null) {
     <button type="button" class="ghost full" data-go="gait" id="runGaitGo">Film my running for a technique check</button>`);
   const kind = $('#runTestKind'), sync = () => { const c = +kind.value === 0; $('#runDistWrap').hidden = !c; $('#runTimeWrap').hidden = c; }; kind.onchange = sync; sync();
 }
+
+/* "Update your paces?" from logged runs (js/running.js paceOffer): offered, never applied by itself, with Undo after an
+   update (14 Dec 2026 5/5 work (training)). */
+function paceCardHTML() {
+  const R = RUN(), o = runMod.paceOffer(A.S);
+  if (o) return `<div class="card stack" id="runPaceOffer"><b>${esc(o.title)}</b><p class="small" style="margin:0">${esc(o.text)}</p>
+    <div class="btn-row"><button type="button" class="ghost" id="runPaceNo">Not now</button><button type="button" class="cta" id="runPaceYes">Update</button></div></div>`;
+  if (R.test?.source === 'run' && R.test.prev && Date.now() - R.test.at < 21 * 864e5)
+    return `<div class="card stack" id="runPaceUndoCard"><p class="small" style="margin:0">Paces updated from your run on ${esc(new Date(R.test.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))} (fitness number ${esc(R.test.vdot)}, was ${esc(R.test.prev.vdot)}).</p><button type="button" class="linkbtn" id="runPaceUndo">Undo</button></div>`;
+  return '';
+}
+/** One line on the week: planned runs longer than the runs logged lately allow (js/running.js logCheck). */
+/** Gym + running load this week (js/trainload.js): a suggestion to hold back, with its caveat. Never changes the plan. */
+function loadOfferHTML(wk) { return wk?.load?.note ? `<p class="small" id="runLoadNote" style="margin:0">${esc(wk.load.note)} <span class="muted">${esc(wk.load.caveat)}</span></p>` : ''; }
+function logCheckHTML(wk) { return wk?.check?.note ? `<p class="small" id="runLogCheck" style="margin:0"><b>${esc(wk.check.note)}</b></p>` : ''; }
 
 function pickerHTML(f, slow) {
   const id = f?.id || 'k5', T = runMod.TEMPLATES[id], L = id === 'marathon' ? runMod.MARATHON_LEVELS[f?.level || 'intermediate'] : null, days = L ? L.days : T.days;
@@ -90,6 +106,8 @@ function planHTML() {
     <div class="row"><button type="button" class="linkbtn" data-runweek="${wk.week - 1}" ${wk.week <= 1 ? 'disabled' : ''} aria-label="Previous week">‹</button>
       <p class="muted small" style="margin:0">Week ${wk.week} of ${wk.of}${wk.week === cur ? ' (this week)' : ''}${wk.kind !== 'build' ? ` · ${wk.kind}` : ''}${wk.km ? ` · about ${wk.km} km` : ''}</p>
       <button type="button" class="linkbtn" data-runweek="${wk.week + 1}" ${wk.week >= wk.of ? 'disabled' : ''} aria-label="Next week">›</button></div>
+    ${logCheckHTML(wk)}
+    ${loadOfferHTML(wk)}
     <div class="stack" style="gap:8px">${wk.days.map(day).join('')}</div>
     ${add.length ? `<div class="stack" id="runAddons"><b class="small">Added from your checks</b>${add.map(a => `<div class="run-sess"><span class="small">${esc(a.because)}</span><span class="muted small">${esc(addonText(a))}</span><button type="button" class="linkbtn" data-runremove="${esc(a.id)}">Remove</button></div>`).join('')}</div>` : ''}
     <ul class="small lf-todo">${notes.slice(0, 5).map(n => `<li>${esc(n)}</li>`).join('')}</ul><button type="button" class="linkbtn" id="runPlanStop">Stop this plan</button></div>`;
@@ -194,6 +212,12 @@ function onClick(e) {
     if (!v || v < 15 || v > 90) return A.toast(kind ? 'Enter your time like 25:00.' : 'Enter how many metres you covered in 12 minutes.');
     R.test = { at: Date.now(), kind, distM, secs, vdot: v }; A.persist(); renderRun(); return A.toast('Paces set from your test.');
   }
+  if (id === 'runPaceYes' || id === 'runPaceNo') {
+    const o = runMod.paceOffer(S); if (!o) return renderRun();
+    A.S.run = id === 'runPaceYes' ? runMod.acceptPaceOffer(R, o) : runMod.declinePaceOffer(R); A.persist(); renderRun();
+    return A.toast(id === 'runPaceYes' ? 'Paces updated from your run. You can undo it.' : 'Paces kept. No new suggestion for 3 weeks.');
+  }
+  if (id === 'runPaceUndo' && R.test?.prev) { R.test = R.test.prev; A.persist(); renderRun(); return A.toast('Back to your earlier paces.'); }
   if (id === 'runPlanStart') {
     const f = readForm(); R.injured = $('#runInjured').checked;
     const slow = runMod.slowerTrack({ injuredLastYear: R.injured, bmi: bmi(), age: +S.profile?.age || null, novice: !R.test && !R.log.length });

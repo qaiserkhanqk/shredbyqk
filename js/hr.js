@@ -120,21 +120,30 @@ function movAvg(x, w) {
 // Time each beat precisely. A single peak sample is noisy (camera noise is a large fraction of the pulse), so:
 // 1) average all beats into one template, 2) slide the template over each beat and take the best match,
 // 3) refine between frames with a parabola through the match scores. This uses the whole beat shape, not one point.
+// 4) estimate how precisely each beat could be timed (14 Dec 2026 5/5 work (measurement)): the noise left after the
+// template is taken away, over the template's steepness (the standard limit for timing a known shape in white noise).
+// Stored as `timingSd` (ms). It is used for the quality label only, never to change the HRV number: the estimate
+// depends on a noise model that has not been checked against a chest strap.
 function refineBeats(x, peaks, fs) {
   const pre = Math.round(fs * 0.25), post = Math.round(fs * 0.45), L = pre + post + 1, maxLag = Math.round(fs * 0.12);
   const ok = peaks.filter(p => p - pre - maxLag - 1 >= 0 && p + post + maxLag + 1 < x.length);
-  if (ok.length < 4) return peaks.map(i => i);
+  if (ok.length < 4) { const a = peaks.map(i => i); a.timingSd = NaN; return a; }
   const tpl = new Float64Array(L);
   for (const p of ok) for (let k = 0; k < L; k++) tpl[k] += x[p - pre + k] / ok.length;
   const tm = tpl.reduce((a, v) => a + v, 0) / L; for (let k = 0; k < L; k++) tpl[k] -= tm;
   const score = (c) => { let m = 0; for (let k = 0; k < L; k++) m += x[c - pre + k]; m /= L; let s = 0; for (let k = 0; k < L; k++) s += (x[c - pre + k] - m) * tpl[k]; return s; };
-  return peaks.map(p => {
+  let slope = 0; for (let k = 1; k < L - 1; k++) slope += ((tpl[k + 1] - tpl[k - 1]) / 2) ** 2;
+  let res = 0, rn = 0;
+  for (const p of ok) { let m = 0; for (let k = 0; k < L; k++) m += x[p - pre + k]; m /= L; for (let k = 0; k < L; k++) { res += (x[p - pre + k] - m - tpl[k]) ** 2; rn++; } }
+  const out = peaks.map(p => {
     if (!ok.includes(p)) return p;
     let best = p, bs = -Infinity;
     for (let c = p - maxLag; c <= p + maxLag; c++) { const v = score(c); if (v > bs) { bs = v; best = c; } }
     const a = score(best - 1), b = bs, c2 = score(best + 1), d = a - 2 * b + c2;
     return best + (d < 0 ? 0.5 * (a - c2) / d : 0);
   });
+  out.timingSd = slope > 0 && rn ? Math.sqrt(res / rn / slope) / fs * 1000 : NaN;
+  return out;
 }
 
 // The camera's real frame rate, rounded to a common rate (30, 60, 120, 240). Timing is resampled at this rate,
@@ -173,7 +182,7 @@ export function ppgHeartRate(samples, { fs = frameRate(samples), minBeats = 8 } 
   if (c.rr.length < minBeats) return { ok: false, reason: `No clear pulse. Cover ${FINGER_SPOT} completely, and press gently.` };
   const quality = 1 - c.pctRemoved;
   if (quality < 0.75) return { ok: false, reason: 'The signal was too noisy. Keep your hand still and try again.' };
-  return { ok: true, bpm: Math.round(60000 / median(c.rr)), beats: c.rr.length, quality: Math.round(quality * 100) / 100, rr: c.rr };
+  return { ok: true, bpm: Math.round(60000 / median(c.rr)), beats: c.rr.length, quality: Math.round(quality * 100) / 100, rr: c.rr, timingSd: Number.isFinite(at.timingSd) ? Math.round(at.timingSd * 100) / 100 : null };
 }
 
 // HRV estimate from a 60-second fingertip recording. Stricter than heart rate: one wrong beat distorts RMSSD.
@@ -197,7 +206,22 @@ export function ppgHrv(samples, opts = {}) {
   if (secs + 1 < HRV_MIN_SECS) return hrOnly(`HRV needs a full minute of steady signal, and this reading had ${Math.round(secs)} seconds.`, { secs: Math.round(secs) });
   const h = hrvReading(r.rr, { minBeats: 40, maxArtefacts: 0.1 });
   if (!h.ok || r.quality < 0.9) return hrOnly('the signal wasn\'t steady enough for the whole minute. Rest your hand on a table and try again.');
-  return { ...h, bpm: r.bpm };
+  return { ...h, bpm: r.bpm, ...hrvConfidence(h.rmssd, r.timingSd, fps) };
+}
+
+// good / fair / poor for one HRV reading (14 Dec 2026 5/5 work (measurement)). Timing noise on each beat adds to RMSSD:
+// the successive difference of beat gaps carries the noise of 3 beat times (weights 1, −2, 1), so a timing spread of
+// s ms adds about √6·s ms "on top" (floorMs). When that floor is a large share of the reading, the reading is mostly
+// camera noise: fair from a quarter, poor from a half. Below 100 fps a reading is at best fair (frame timing).
+// The floor only labels the reading; the number itself is not adjusted.
+export const HRV_FLOOR_SHARE = { fair: 0.25, poor: 0.5 };
+export function hrvConfidence(rmssdMs, timingSd, fps) {
+  const floorMs = Number.isFinite(timingSd) ? Math.round(Math.sqrt(6) * timingSd * 10) / 10 : null, share = floorMs != null && rmssdMs > 0 ? floorMs / rmssdMs : null;
+  const reasons = []; let level = 'good';
+  if (share != null && share >= HRV_FLOOR_SHARE.poor) { level = 'poor'; reasons.push('camera timing noise is about half the reading or more'); }
+  else if (share != null && share >= HRV_FLOOR_SHARE.fair) { level = 'fair'; reasons.push('camera timing noise is a large part of this reading'); }
+  if (fps < 100 && level === 'good') { level = 'fair'; reasons.push(`filmed at ${Math.round(fps)} frames a second; 100+ times each beat more closely`); }
+  return { floorMs, confidence: { level, reasons } };
 }
 
 /* ---------- Personal baseline ---------- */
@@ -306,7 +330,12 @@ export function fitCorrection(pairs) {
   const sxx = X.reduce((s, x) => s + (x - mx) ** 2, 0);
   const b = sxx > 1e-9 ? X.reduce((s, x, i) => s + (x - mx) * (Y[i] - my), 0) / sxx : 1, a = my - b * mx;
   const mae = f => mean(p.map(x => Math.abs(f(x.cam) - x.ref)));
-  return { ok: true, n: p.length, a, b, maeBefore: Math.round(mae(c => c) * 10) / 10, maeAfter: Math.round(mae(c => Math.exp(a + b * Math.log(c))) * 10) / 10 };
+  // Audit B7 (14 Dec 2026 5/5 work (measurement)): the error after correction is leave-one-out: each pair is corrected
+  // by a fit made WITHOUT it. Before, it was measured on the same pairs the fit was made from, which flatters it.
+  // maeFit keeps the old in-sample figure for reference.
+  const fit1 = (xs, ys) => { const ux = mean(xs), uy = mean(ys), vxx = xs.reduce((s, x) => s + (x - ux) ** 2, 0); const bb = vxx > 1e-9 ? xs.reduce((s, x, i) => s + (x - ux) * (ys[i] - uy), 0) / vxx : 1; return [uy - bb * ux, bb]; };
+  const loo = mean(p.map((x, i) => { const [aa, bb] = fit1(X.filter((_, j) => j !== i), Y.filter((_, j) => j !== i)); return Math.abs(Math.exp(aa + bb * X[i]) - x.ref); }));
+  return { ok: true, n: p.length, a, b, maeBefore: Math.round(mae(c => c) * 10) / 10, maeAfter: Math.round(loo * 10) / 10, maeFit: Math.round(mae(c => Math.exp(a + b * Math.log(c))) * 10) / 10, heldOut: true };
 }
 export const applyCorrection = (rmssd, c) => c?.ok ? Math.round(Math.exp(c.a + c.b * Math.log(rmssd)) * 10) / 10 : rmssd;
 

@@ -59,8 +59,11 @@ export const RULES = Object.freeze([
   /* ---- 1.5 Rehab ---- */
   { id: 'rehab.protect', tier: 1.5, area: 'rehab', blocksIncrease: true, why: ['rehab'], when: { s: 'rehab' }, set: {} },
   /* ---- 2 Recovery, mood and stress ---- */
-  { id: 'recovery.hrv-and-sleep', tier: 2, area: 'recovery', why: ['hrv', 'sleep'], when: { all: [{ s: 'hrv', f: 'z', op: '<', v: -1 }, { s: 'sleep', op: '<', v: 6 }] }, set: { intensity: 'lighter', volume: 'less' } },
-  { id: 'recovery.hrv-low', tier: 2, area: 'recovery', why: ['hrv'], when: { s: 'hrv', f: 'z', op: '<', v: -1 }, set: { intensity: 'lighter' } },
+  // 14 Dec 2026 5/5 work (brain): HRV changes the plan only when it is low for more than one night: the 7-night average
+  // below the person's normal by more than her own usual week-to-week spread, or two very low nights running
+  // (js/brain-signals.js hrvTrend, which cites the HRV-guided training studies). One low night alone was mostly noise.
+  { id: 'recovery.hrv-and-sleep', tier: 2, area: 'recovery', why: ['hrv', 'sleep'], when: { all: [{ s: 'hrv', f: 'steadyLow', op: '==', v: true }, { s: 'sleep', op: '<', v: 6 }] }, set: { intensity: 'lighter', volume: 'less' } },
+  { id: 'recovery.hrv-low', tier: 2, area: 'recovery', why: ['hrv'], when: { s: 'hrv', f: 'steadyLow', op: '==', v: true }, set: { intensity: 'lighter' } },
   { id: 'recovery.rhr-high', tier: 2, area: 'recovery', why: ['rhr'], when: { all: [{ s: 'rhr', f: 'dev', op: '>=', v: 5 }, { s: 'rhr', f: 'z', op: '>=', v: 2 }] }, set: { intensity: 'lighter' } },
   { id: 'recovery.very-short-sleep', tier: 2, area: 'recovery', why: ['sleep'], when: { s: 'sleep', op: '<', v: 5 }, set: { intensity: 'lighter', recovery: 'sleep-early' } },
   { id: 'recovery.short-sleep', tier: 2, area: 'recovery', why: ['sleep'], when: { s: 'sleep', op: '<', v: 6 }, set: { recovery: 'sleep-early' } },
@@ -78,6 +81,22 @@ export const RULES = Object.freeze([
   { id: 'recovery.outdoor', tier: 2, area: 'heat', why: ['heat'], when: { s: 'heat', op: '==', v: 'outdoor' }, set: { recovery: 'fluids' } },
   { id: 'mind.low-mood', tier: 2, area: 'mind', why: ['mood'], when: { s: 'mood', op: '<=', v: 2 }, set: {},
     card: C('A low day. A short Mind session, like three good things or a few minutes of breathing, is there if you want it.', 'mind', { go: 'brain' }) },
+  // Without a watch (14 Dec 2026 5/5 work, brain): once 7 or more real check-ins exist, answers are also read against the
+  // person's own 28-day normal, not only the fixed cut-offs above. "Well above your normal" is 1.5 SD (SD floored so a
+  // very steady answerer needs a real change) and at least a set number of points [J]: PERSONAL in js/brain-signals.js.
+  // One-tap answers are estimates: they never build the normal and never fire these (they still meet the fixed rules).
+  { id: 'recovery.checkin-personal', tier: 2, area: 'recovery', needs: ['noWatch'], why: ['wellness'], when: { all: [{ s: 'wellness', f: 'pz', op: '>=', v: 1.5 }, { s: 'wellness', f: 'dev', op: '>=', v: 3 }] }, set: { intensity: 'lighter' } },
+  { id: 'recovery.soreness-personal', tier: 2, area: 'recovery', needs: ['noWatch'], why: ['soreness'], when: { all: [{ s: 'soreness', f: 'pz', op: '>=', v: 1.5 }, { s: 'soreness', f: 'dev', op: '>=', v: 2 }, { s: 'soreness', op: '>=', v: 4 }] }, set: { volume: 'less' } },
+  { id: 'recovery.sleep-personal', tier: 2, area: 'recovery', needs: ['noWatch'], why: ['sleep'], when: { all: [{ s: 'sleep', f: 'personal', op: '==', v: true }, { s: 'sleep', f: 'pz', op: '<=', v: -1.5 }, { s: 'sleep', f: 'dev', op: '<=', v: -1 }] }, set: { recovery: 'sleep-early' } },
+  { id: 'mind.low-mood-personal', tier: 2, area: 'mind', needs: ['noWatch'], why: ['mood'], when: { all: [{ s: 'mood', f: 'pz', op: '<=', v: -1.5 }, { s: 'mood', f: 'dev', op: '<=', v: -1 }, { s: 'mood', op: '>', v: 2 }] }, set: {},
+    card: C('A lower day than usual for you. A short Mind session, like three good things or a few minutes of breathing, is there if you want it.', 'mind', { go: 'brain' }) },
+  // Body stress (14 Dec 2026, js/bodyload.js): the daily score is a SUMMARY of the HRV, heart-rate, sleep and temperature
+  // signals the rules above already read, so it never lightens a session by itself (that would count them twice). The one
+  // rule: high on 3 of the last 5 days, today included → an earlier night, plus an offer of an easier session that only
+  // her own tap applies (today only, with Undo). Several days matter more than one [R: Plews 2012, 2013; Kiviniemi 2007];
+  // "3 of 5" is ours [J]. docs/research/body-load-evidence-2026-12-14.md.
+  { id: 'recovery.body-stress-run', tier: 2, area: 'recovery', why: ['bodyLoad'], when: { s: 'bodyLoad', f: 'run', op: '==', v: true }, set: { recovery: 'sleep-early' },
+    card: C('Your body stress has been high on 3 of the last 5 days. Your plan stays as written. You can keep it, or choose an easier session for today only.', 'tip', { offer: ['keep', 'easier', 'skip'] }) },
   /* ---- 3 Bloods (bands come from the bloods module; results over 6 months old never change the plan) ---- */
   { id: 'bloods.vitd-low', tier: 3, area: 'bloods', why: ['blood.vitd'], when: lowBlood('vitd'), set: { food: 'vitamin-d' } },
   { id: 'bloods.b12-low', tier: 3, area: 'bloods', why: ['blood.b12'], when: lowBlood('b12'), set: { food: 'b12' } },

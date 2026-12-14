@@ -106,7 +106,7 @@ export function clashScore(trials) {
 }
 
 export const GAMES = [
-  { id: 'speed', name: 'Speed Flash', sub: 'Spot the car, find the star. Trains how fast you take things in.', minutes: 4, proven: true },
+  { id: 'speed', name: 'Speed Flash', sub: 'Spot the car, find the star. Trains how fast you take things in.', minutes: 4, trialTask: true }, // modelled on a trial's task; nothing here is "proven" for this app (14 Dec 2026 5/5 work, mind and support)
   { id: 'grid', name: 'Memory Grid', sub: 'Repeat the pattern. It grows each time you get it right.', minutes: 3 },
   { id: 'clash', name: 'Colour Clash', sub: 'Tap the ink, not the word. 45 seconds of focus.', minutes: 1 },
   { id: 'order', name: 'Verse Order', sub: 'Put the words of a verse you\'re learning back in order.', minutes: 2, quran: true },
@@ -184,7 +184,7 @@ const HUMAN_MS = 100; // faster than this is a guess, not a reaction
 
 export const LAB = [
   { id: 'pvt', name: 'Alertness check', minutes: 3, measure: true, sub: 'Tap the moment the counter starts. Best in the morning.',
-    claim: 'A short alertness check like the one sleep researchers use. Slower days often follow short sleep. It measures; it does not train.' },
+    claim: 'A same-day alertness check against your own usual, like the short test sleep researchers use. Slower days often follow short sleep. It measures; it does not train anything.' },
   { id: 'gonogo', name: 'Go / no-go', minutes: 1, sub: 'Tap on green. Hold back on red.',
     claim: 'Practises holding back as well as going fast. You get better at this game; we don\'t claim it changes driving or sport.' },
   { id: 'choice', name: 'Choice reaction', minutes: 1, sub: 'Four pads. Tap the one that lights up.',
@@ -200,7 +200,10 @@ export const LAB = [
 /** Alertness check (psychomotor vigilance task, PVT). A counter starts after a random 2–10 s wait; tap as fast as you can.
  *  Reported: median reaction time, lapses (slower than 500 ms, or no tap at all) and false starts (tap before the
  *  counter, or under 100 ms). The standard test is 10 minutes; 3-minute versions are used on phones. */
-export const PVT = { seconds: 180, shortSeconds: 120, waitMin: 2000, waitMax: 10000, lapseMs: 500, timeoutMs: 5000, changeMs: 25, morning: [5, 11] };
+// changeMs: the smallest difference ever called a change [J]. noiseMin / noiseK: once there are 4 earlier days, the
+// person's own day-to-day spread is worked out and a difference must be bigger than 1.5 × that spread (and 25 ms) to be
+// called faster or slower [J] (14 Dec 2026 5/5 work, mind and support; docs/research/mind-support-evidence-2026-12-14.md).
+export const PVT = { seconds: 180, shortSeconds: 120, waitMin: 2000, waitMax: 10000, lapseMs: 500, timeoutMs: 5000, changeMs: 25, noiseMin: 4, noiseK: 1.5, morning: [5, 11] };
 export const pvtWait = (rand = Math.random) => between(PVT.waitMin, PVT.waitMax, rand);
 /** trials: reaction ms per signal; null = false start; PVT.timeoutMs = no tap (counted as a lapse). */
 export function pvtScore(trials) {
@@ -217,6 +220,9 @@ export const PVT_BASE_DAYS = 2;
  * 13 Dec 2026 review (mind.md M05): the comparison uses exactly the days the chart shows. Checks older than the window and
  * extra retries on the same day never build the baseline; a retry today replaces today's check instead of becoming
  * "your usual". A measurement only: nothing else reads it (no sleep penalty, no injury forecast, no workout change).
+ * Day-to-day noise: `noise` is the person's own spread between earlier days (1.4826 × the median distance from their
+ * usual, a standard robust stand-in for the SD), known from 4 earlier days; `band` is how big a difference must be before
+ * it is called a change. Under 4 days the spread is unknown (null), never 0, and the fixed 25 ms is used.
  */
 export function pvtTrend(games = [], now = Date.now(), days = 14) {
   const all = games.filter(g => g.game === 'pvt' && g.median != null && g.at <= now).sort((a, b) => a.at - b.at);
@@ -224,8 +230,10 @@ export function pvtTrend(games = [], now = Date.now(), days = 14) {
   const shown = [...byDay.values()], last = shown[shown.length - 1] || null;
   const before = shown.slice(0, -1).slice(-7).map(g => g.median);
   const usual = before.length >= PVT_BASE_DAYS ? Math.round(median(before)) : null, delta = last && usual != null ? last.median - usual : null;
-  return { days: shown.map(g => ({ at: g.at, median: g.median, lapses: g.lapses || 0 })), last, usual, delta, baseDays: before.length,
-    verdict: delta == null ? 'baseline' : delta > PVT.changeMs ? 'slower' : delta < -PVT.changeMs ? 'faster' : 'usual' };
+  const noise = before.length >= PVT.noiseMin ? Math.round(1.4826 * median(before.map(v => Math.abs(v - median(before))))) : null;
+  const band = Math.max(PVT.changeMs, noise == null ? 0 : Math.round(PVT.noiseK * noise));
+  return { days: shown.map(g => ({ at: g.at, median: g.median, lapses: g.lapses || 0 })), last, usual, delta, baseDays: before.length, noise, band,
+    verdict: delta == null ? 'baseline' : delta > band ? 'slower' : delta < -band ? 'faster' : 'usual' };
 }
 /** Suggest the check in the morning (5–11 am) if it hasn't been done today. */
 export function pvtDue(games = [], now = Date.now()) {
@@ -417,8 +425,8 @@ export const LESSONS = [
       'In studies, slow breathing, about 6 breaths a minute, is linked to calmer heart rhythms and lower stress ratings. "Verily, in the remembrance of Allah do hearts find rest." (13:28)'],
     action: 'Do a 5-minute Sukoon session when you feel tense.',
     quiz: { q: 'Which breathing pace is linked to calmer heart rhythms?', options: ['Fast and shallow', 'About 6 breaths a minute', 'Holding your breath'], answer: 1 } },
-  { id: 'speed', title: 'The one drill with long-term evidence', mins: 2, go: 'speed',
-    body: ['In the ACTIVE trial, 2,800 adults aged 65 and over did about 10 hours of speed training. Twenty years later, speed training with booster sessions was linked to about 25% fewer dementia diagnoses. The trial did not test younger adults.',
+  { id: 'speed', title: 'The one drill with a long-term trial', mins: 2, go: 'speed',
+    body: ['In the ACTIVE trial, 2,800 adults aged 65 and over did about 10 hours of speed training. Twenty years later, speed training with booster sessions was linked to about 25% fewer dementia diagnoses. The trial did not test younger adults, and another researcher has argued the result is not secure once you allow for how many comparisons were made.',
       'Memory and reasoning drills in the same trial showed no such link, and speed training without boosters didn\'t either. Speed Flash is modelled on the trial\'s task; it is our own version, not the trial\'s software. That\'s why it has a first block and then boosters.'],
     action: 'Finish your first block: 10 Speed Flash sessions.',
     quiz: { q: 'In ACTIVE, which speed-training group had fewer dementia diagnoses?', options: ['The one with booster sessions', 'The one that played at night', 'Anyone who played brain games'], answer: 0 } },

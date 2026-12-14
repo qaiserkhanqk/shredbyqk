@@ -28,7 +28,8 @@ const ALLOW = [
   { file: /^(nutrition|foods-indb|foodtext|food-mishear|places-[\w-]+)\.js$/, re: /\b(yogurt|color)\b/ },
   // Muhammad's matcher (fx-muhammad5k): search words and synonym lists of what people type ("change my program",
   // "program badlo", "therapist counsellor counselor"). Muhammad's answers use "programme" and "counsellor".
-  { file: /^muhammad-knowledge\.js$/, re: /\b(program|counselor)\b/ },
+  // 14 Dec 2026: "estrogen" added for the same reason (people type the US spelling; the answer says "oestrogen").
+  { file: /^muhammad-knowledge\.js$/, re: /\b(program|counselor|estrogen)\b/ },
   // Roman Urdu: "program" is how پروگرام is written in Roman Urdu.
   { file: /^assist-i18n\.js$/, re: /\bprogram\b/, when: /\b(chunein|nahi|mein)\b/ },
 ];

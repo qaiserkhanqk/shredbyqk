@@ -15,6 +15,7 @@ import { isEstimate, measured } from './readyone.js';
 import { targets, maintenance } from './nutrition.js';
 import { e1rm } from './bests.js';
 import { RULES } from './bloods-rules.js';
+import { brainSignal } from './trainload.js';
 
 const DAY = 864e5;
 export const BASE_DAYS = 28;
@@ -98,6 +99,63 @@ function series(obj, from, to, only = null) {
   return rows.filter(([, v]) => v.source === src).sort(([a], [b]) => a.localeCompare(b));
 }
 
+/* ---------- HRV: a steadier recovery trigger (14 Dec 2026 5/5 work, brain) ---------- */
+// One low HRV night is mostly noise: night-to-night HRV moves a lot even when nothing is wrong. HRV-guided training
+// studies (Kiviniemi and colleagues, 2007 onward; Plews and colleagues, 2012 to 2014; Vesterinen and colleagues, 2016)
+// act on a rolling 7-day average of ln(rMSSD) compared with the person's own longer baseline and a "normal" band. We do
+// the same. The width of the band is ours, tuned on simulated nights [J] (tests/brain-5of5.test.mjs): real HRV nights
+// are correlated (a low night tends to follow a low night), so a band of 0.5 x the SD of single nights fired on about 21%
+// of ordinary days. The band is now 1.5 x the SD of the person's OWN 7-night averages from her history (up to 90 nights
+// before the window, same device), which already carries that correlation: about 8 to 9% of ordinary days, while still
+// catching nearly all week-long dips of 1.5 SD. While the history is short (under 56 nights) the band is wider (1.8 x),
+// because a spread from few weeks is itself uncertain; under 28 nights there is no trend at all (unknown, never "low").
+// The band is never narrower than the classic smallest worthwhile change (0.5 x the SD of single nights).
+// Two very low nights in a row (each z < -2 against its own 28-night normal) also count: a sharp drop should not wait.
+// Each night is clipped to the baseline mean +/- 2.5 SD before averaging, so one extreme night (often a measurement
+// artefact) cannot move the week on its own. SDNN (iPhone) gets the same rule on its own log scale, never mixed with rMSSD.
+export const HRV_TREND = Object.freeze({ window: 7, minWindow: 5, baseNights: 90, minBase: 28, fullBase: 56, band: 1.5, bandEarly: 1.8, swcFloor: 0.5, minMeans: 14, lowZ: -2, lowRun: 2, clipSd: 2.5 });
+/** z of one night's log HRV against the 28 nights before it (same device), or null below MIN_BASE.health nights. */
+function nightZ(all, day, src) {
+  const v = +all?.[day]?.value; if (!(v > 0) || all[day].source !== src) return null;
+  const base = baselineOf(series(all, addDays(day, -BASE_DAYS), addDays(day, -1), { source: src }).map(([, x]) => Math.log(x.value)), MIN_BASE.health);
+  return base && base.sd > 0 ? (Math.log(v) - base.mean) / base.sd : null;
+}
+/**
+ * The HRV trend for last night. all: { 'YYYY-MM-DD': { value, source } }. Pure.
+ * @returns { trend: { mean, n, base, band, means, pct, below } | null, lowRun, steadyLow }
+ *   trend.below  the 7-night mean of ln(HRV) is below the baseline before that window by more than the band
+ *                (1.5 x the SD of her own 7-night averages in that baseline; 1.8 x while it is under 56 nights;
+ *                never under 0.5 x the SD of single nights)
+ *   lowRun       very low nights in a row (z < -2), ending last night; unknown nights end the run
+ *   steadyLow    trend.below, or lowRun >= 2. Unknown (not enough nights) is never "low".
+ */
+export function hrvTrend(all, last, src) {
+  const T = HRV_TREND, w0 = addDays(last, -(T.window - 1));
+  const win = series(all, w0, last, { source: src }).map(([, v]) => Math.log(v.value)).filter(Number.isFinite);
+  const b0 = addDays(w0, -T.baseNights), hist = series(all, b0, addDays(w0, -1), { source: src }).map(([k, v]) => [k, Math.log(v.value)]).filter(([, v]) => Number.isFinite(v));
+  const base = baselineOf(hist.map(([, v]) => v), T.minBase);
+  let trend = null;
+  if (base && base.sd > 0 && win.length >= T.minWindow) {
+    const lo = base.mean - T.clipSd * base.sd, hi = base.mean + T.clipSd * base.sd, clip = v => Math.min(hi, Math.max(lo, v));
+    // Her own 7-night averages inside the baseline (each with at least minWindow nights).
+    const byDay = new Map(hist), means = [];
+    for (let e = addDays(b0, T.window - 1); e < w0; e = addDays(e, 1)) {
+      const xs = []; for (let i = 0; i < T.window; i++) { const v = byDay.get(addDays(e, -i)); if (v != null) xs.push(clip(v)); }
+      if (xs.length >= T.minWindow) means.push(mean(xs));
+    }
+    if (means.length >= T.minMeans && sd(means) > 0) {
+      const m = mean(win.map(clip)), band = Math.max(T.swcFloor * base.sd, (hist.length < T.fullBase ? T.bandEarly : T.band) * sd(means));
+      trend = { mean: m, n: win.length, base, band, means: means.length, pct: Math.round((Math.exp(m - base.mean) - 1) * 100), below: m < base.mean - band };
+    }
+  }
+  let lowRun = 0;
+  for (let i = 0; i < T.window; i++) { const z = nightZ(all, addDays(last, -i), src); if (z == null || !(z < T.lowZ)) break; lowRun++; }
+  return { trend, lowRun, steadyLow: !!trend?.below || lowRun >= T.lowRun };
+}
+/** Spread used for the personal check-in triggers: a very steady answerer's SD is floored so one point is not "3 SD" [J]. */
+export const PERSONAL = Object.freeze({ z: 1.5, sdFloor: { item: 0.75, sum: 1.5, sleepH: 0.5, mood: 0.5 }, minDev: { item: 2, sum: 3, sleepH: 1, mood: 1 } });
+const pzOf = (sig, floor) => (sig.baseline && Number.isFinite(sig.dev) ? r1(sig.dev / Math.max(sig.baseline.sd || 0, floor)) : null);
+
 /* ---------- Area readers ---------- */
 function recovery(S, today, out, opts) {
   const h = S.health?.data || {}, last = addDays(today, -1), from = addDays(today, -BASE_DAYS - 1);
@@ -106,8 +164,12 @@ function recovery(S, today, out, opts) {
   const nightH = n => nightSleepMin(n) / 60; // split sleep counts; naps do not (js/health.js)
   const night = nights[last], hours = typed ? +typed.sleepH : night ? nightH(night) : null;
   if (hours != null) {
-    const base = baselineOf(Object.entries(nights).filter(([k]) => k >= from && k < last).map(([, n]) => nightH(n)), MIN_BASE.health);
-    out.sleep = withBase({ key: 'sleep', area: 'recovery', label: 'Sleep last night', value: r1(hours), unit: 'h', at: today, source: typed ? 'your check-in' : night.sourceName || 'Apple Health', say: !typed && night?.splitMin ? `${hm(hours)} sleep in two blocks (${hm(night.asleepMin / 60)} + ${hm(night.splitMin / 60)})` : `${hm(hours)} sleep` }, base);
+    const watchBase = baselineOf(Object.entries(nights).filter(([k]) => k >= from && k < last).map(([, n]) => nightH(n)), MIN_BASE.health);
+    // No watch (14 Dec 2026 5/5 work, brain): typed hours get their own normal from the hours typed on the last 28 days'
+    // check-ins (7 or more). One-tap answers carry no hours and never join it.
+    const typedBase = typed && !watchBase ? baselineOf(measured((S.readiness || []).filter(r => r.at > Date.parse(from) && dayKey(r.at) !== today)).map(r => +r.sleepH).filter(h => h > 0), MIN_BASE.checkin) : null;
+    out.sleep = withBase({ key: 'sleep', area: 'recovery', label: 'Sleep last night', value: r1(hours), unit: 'h', at: today, source: typed ? 'your check-in' : night.sourceName || 'Apple Health', say: !typed && night?.splitMin ? `${hm(hours)} sleep in two blocks (${hm(night.asleepMin / 60)} + ${hm(night.splitMin / 60)})` : `${hm(hours)} sleep` }, watchBase || typedBase);
+    if (typedBase) { out.sleep.personal = true; out.sleep.pz = pzOf(out.sleep, PERSONAL.sdFloor.sleepH); if (out.sleep.dev < 0) out.sleep.say = `${hm(hours)} sleep, ${hm(Math.abs(out.sleep.dev))} under your usual`; }
   }
   // HRV: last night against the 28 nights before (log scale; SDNN and RMSSD are never mixed).
   for (const t of ['hrv_sdnn', 'hrv_rmssd']) {
@@ -115,7 +177,13 @@ function recovery(S, today, out, opts) {
     const s = series(all, from, last, { source: lastRow[1].source });
     const base = baselineOf(s.filter(([k]) => k < last).map(([, v]) => Math.log(v.value)), MIN_BASE.health);
     const sig = withBase({ key: 'hrv', area: 'recovery', label: 'HRV last night', value: Math.round(lastRow[1].value), unit: 'ms', at: last, source: lastRow[1].sourceName || 'Apple Health' }, base, { log: true });
-    sig.say = sig.baseline ? `HRV ${vsNormal(sig.pct)}` : `HRV ${sig.value} ms`;
+    // The steadier trigger (14 Dec 2026 5/5 work, brain): a 7-night trend or two low nights in a row, never one night.
+    const tr = hrvTrend(all, last, lastRow[1].source);
+    Object.assign(sig, { trend: tr.trend, lowRun: tr.lowRun, steadyLow: tr.steadyLow });
+    sig.say = !sig.baseline ? `HRV ${sig.value} ms`
+      : tr.trend?.below ? `HRV over the last ${tr.trend.n} nights ${vsNormal(tr.trend.pct)}`
+      : tr.lowRun >= HRV_TREND.lowRun ? `HRV well below your normal ${tr.lowRun} nights running (${vsNormal(sig.pct)} last night)`
+      : `HRV ${vsNormal(sig.pct)}`;
     out.hrv = sig; break;
   }
   // Resting heart rate: today's value, else yesterday's.
@@ -143,12 +211,25 @@ function recovery(S, today, out, opts) {
     if (!Number.isFinite(todayC[k])) continue;
     const base = baselineOf(measured(checks.filter(r => r !== todayC)).map(r => r[k]), MIN_BASE.checkin);
     out[k] = withBase({ key: k, area: k === 'stress' ? 'mind' : 'recovery', label: `${words[k][0].toUpperCase()}${words[k].slice(1)} (1 good to 7 bad)`, value: todayC[k], unit: '/7', at: today, source: est ? 'your one-tap answer' : 'your check-in', say: est ? `you said you feel ${String(todayC.feel).toLowerCase()} today` : `${words[k]} ${todayC[k]} out of 7`, ...(est ? { estimated: true } : {}) }, est ? null : base);
+    if (!est && out[k].baseline) { out[k].pz = pzOf(out[k], PERSONAL.sdFloor.item); if (out[k].dev > 0) out[k].say = `${words[k]} ${todayC[k]} out of 7, above your usual ${r1(out[k].baseline.mean)}`; }
+  }
+  // The whole morning check-in against the person's own normal (14 Dec 2026 5/5 work, brain): the four answers added up
+  // (Hooper and Mackinnon's wellness index, 4 good to 28 bad), only when all four were answered, never from a one-tap.
+  const KEYS4 = ['sleepQ', 'fatigue', 'stress', 'soreness'], sum4 = r => (KEYS4.every(k => Number.isFinite(r?.[k])) ? KEYS4.reduce((a, k) => a + r[k], 0) : null);
+  if (todayC && !est && sum4(todayC) != null) {
+    const base = baselineOf(measured(checks.filter(r => r !== todayC)).map(sum4).filter(Number.isFinite), MIN_BASE.checkin);
+    const w = withBase({ key: 'wellness', area: 'recovery', label: 'Morning check-in total (4 good to 28 bad)', value: sum4(todayC), unit: '/28', at: today, source: 'your check-in' }, base);
+    w.pz = pzOf(w, PERSONAL.sdFloor.sum);
+    w.say = w.baseline ? `your morning check-in added up to ${w.value}, against your usual ${Math.round(w.baseline.mean)} (lower is better)` : `your morning check-in added up to ${w.value} of 28`;
+    out.wellness = w;
   }
 }
 
 function load(S, today, out, now) {
   const sp = loadSpike(S.loads || [], now);
   if (sp.ratio != null) out.acwr = { key: 'acwr', area: 'load', label: 'This week\'s training load vs your last 3 weeks', value: sp.ratio, unit: '×', baseline: { mean: sp.chronic, n: 21 }, dev: sp.thisWeek - sp.chronic, pct: Math.round((sp.ratio - 1) * 100), at: today, source: 'your training log', say: `training load ${Math.round((sp.ratio - 1) * 100)}% ${sp.ratio >= 1 ? 'above' : 'below'} your last 3 weeks` };
+  // 14 Dec 2026: gym and running load together (js/trainload.js). Offer only, ranked below every safety hold.
+  const tl = brainSignal(S, { now }); if (tl.known) out.trainload = { key: 'trainload', area: 'load', label: 'Gym and running load this week', value: tl.ratio, level: tl.level, line: tl.line, offerOnly: true };
 }
 
 /** Food per day for the last `days` days (only days with real logs): { key: { kcal, protein } }. */
@@ -220,6 +301,7 @@ function mind(S, today, out, now) {
   if (e?.mood) {
     const base = baselineOf((S.moodLog || []).filter(x => x.day < today && x.day >= dayKey(now - 28 * DAY)).map(x => x.mood), MIN_BASE.checkin);
     out.mood = withBase({ key: 'mood', area: 'mind', label: 'Mood today (1 to 5)', value: e.mood, unit: '/5', at: today, source: 'your mood check-in', say: `mood ${e.mood} out of 5` }, base);
+    out.mood.pz = pzOf(out.mood, PERSONAL.sdFloor.mood);
   }
   const lf = moodLowFortnight(S.moodLog, now);
   if (lf) out.moodLow14 = { key: 'moodLow14', area: 'mind', label: 'Low mood, last 2 weeks', value: lf.low, unit: `of ${lf.days} days`, at: today, source: 'your mood check-in', say: `low mood on ${lf.low} of the last ${lf.days} days you logged` };
@@ -308,7 +390,7 @@ export function ramadanNear(today) {
 /* ---------- What the brain uses (Settings): sources the person switched off ---------- */
 export const SOURCES = Object.freeze({
   health: { label: 'Apple Health / Health Connect (sleep, HRV, resting heart rate, temperature)', keys: ['hrv', 'rhr', 'wristTemp', 'wakeSpread', 'wakeShift'] },
-  checkin: { label: 'Morning and mood check-ins', keys: ['soreness', 'fatigue', 'stress', 'sleepQ', 'mood', 'moodLow14', 'ill', 'irritability', 'cravings', 'cramps'] },
+  checkin: { label: 'Morning and mood check-ins', keys: ['soreness', 'fatigue', 'stress', 'sleepQ', 'wellness', 'mood', 'moodLow14', 'ill', 'irritability', 'cravings', 'cramps'] },
   food: { label: 'Food log and weigh-ins', keys: ['kcal', 'protein', 'ea', 'weightTrend'] },
   training: { label: 'Training log and camera', keys: ['acwr', 'adherence', 'stall', 'rpe', 'weakLinks'] },
   skin: { label: 'Skin', keys: ['breakouts', 'skinRoutine'] },
@@ -383,6 +465,9 @@ export function gather(S, opts = {}) {
     // Shift work [J]: said so in the profile, or a wake time that varies by 3+ hours (SD) over 14 nights, which is a
     // rota rather than a habit (domaintrain, 2026-12-10). Turns off clock-time caffeine and fixed-wake advice.
     shift: p.shiftWork === true || (out.wakeSpread?.value ?? 0) >= SHIFT_SPREAD_MIN,
+    // No wearable data in use today (none connected, out of date, or switched off): the check-in's personal triggers
+    // apply (14 Dec 2026 5/5 work, brain). With a watch, its HRV, heart rate and sleep lead as before.
+    noWatch: !out.hrv && !out.rhr && !out.wristTemp && !(out.sleep && out.sleep.source !== 'your check-in'),
   };
   if (ctx.pregnant) out.pregnant = { key: 'pregnant', area: 'safety', label: 'Pregnancy', value: true, at: today, source: 'your profile', say: 'pregnancy mode is on', private: true };
   return { day: today, signals: out, ctx, ignored };

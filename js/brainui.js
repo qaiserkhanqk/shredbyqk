@@ -545,11 +545,15 @@ function startPvt() {
     const t = B.pvtTrend(brain().games), sleep = lastSleep();
     // A measurement for her own interest only (13 Dec 2026 review, mind.md M05): no sleep verdict, no training advice.
     const verdict = t.verdict === 'baseline' ? `Building your baseline: checks on ${B.PVT_BASE_DAYS + 1} different days in the last two weeks are needed before a comparison (${t.days.length} so far). Extra checks on the same day don't add a day.`
-      : t.verdict === 'slower' ? `${t.delta} ms slower than your usual. Phone checks vary from day to day; it doesn't change your training.`
-      : t.verdict === 'faster' ? `${-t.delta} ms faster than your usual.` : 'About your usual.';
-    $('#pvEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">Median ${s.median} ms</h2>
+      : t.verdict === 'slower' ? `${t.delta} ms slower than your usual, which is more than your normal day-to-day spread. It doesn't change your training.`
+      : t.verdict === 'faster' ? `${-t.delta} ms faster than your usual, which is more than your normal day-to-day spread.` : `About your usual${t.delta ? ` (${Math.abs(t.delta)} ms ${t.delta > 0 ? 'slower' : 'faster'}, inside your normal day-to-day spread)` : ''}.`;
+    // The person's own test-to-test noise, shown so a small difference is not read as news (14 Dec 2026 5/5 work, mind and support).
+    const noiseLine = t.verdict === 'baseline' ? '' : t.noise != null ? `Your checks usually move by about ±${Math.max(t.noise, 1)} ms from one day to the next. A difference under ${t.band} ms is treated as no change.`
+      : `Not enough days yet to know your own day-to-day spread (4 earlier days are needed), so a difference under ${t.band} ms is treated as no change.`;
+    $('#pvEnd').innerHTML = `<div class="stack"><span class="eyebrow">Today's alertness check</span><h2 class="display h2" style="margin:0">Median ${s.median} ms</h2>
       <div class="kv"><span>Median reaction time</span><span class="num">${s.median} ms</span><span>Lapses (slower than 500 ms)</span><span class="num">${s.lapses}</span><span>False starts</span><span class="num">${s.falseStarts}</span><span>Taps counted</span><span class="num">${s.n}</span>${t.usual != null ? `<span>Your usual</span><span class="num">${t.usual} ms</span>` : ''}${sleep ? `<span>Sleep you logged</span><span class="num">${sleep} h</span>` : ''}</div>
       <p style="margin:0">${esc(verdict)}</p>
+      ${noiseLine ? `<p class="small" id="pvNoise" style="margin:0">${esc(noiseLine)}</p>` : ''}
       ${t.days.length > 1 ? `<div><span class="eyebrow">Your last checks</span><div class="lo-times" id="pvTrend" style="justify-content:flex-start;margin-top:6px">${t.days.slice(-7).map(d => `<span>${new Date(d.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}: ${d.median} ms${d.lapses ? `, ${d.lapses} lapse${d.lapses === 1 ? '' : 's'}` : ''}</span>`).join('')}</div></div>` : ''}
       ${claim('pvt')}
       <p class="muted small" style="margin:0">This check is sensitive to sleep loss: after a short night, reaction times get slower and lapses go up. A phone adds its own delay, so compare with yourself, not with published numbers. It is not a medical test.</p>

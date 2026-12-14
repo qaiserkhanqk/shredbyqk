@@ -1,6 +1,7 @@
 // Shared measurement helpers: real-world scale, frame rate, and recording-quality checks.
 // Pure functions (no DOM) so they can be unit-tested and reused by every test.
 import { dist, mid } from './angles.js';
+import { poseQuality } from './measure-quality.js';
 
 export const G = 9.80665; // m/s², standard gravity
 export const OLYMPIC_PLATE_M = 0.45; // standard bumper/competition plate diameter (450 mm)
@@ -101,7 +102,10 @@ export function assessQuality(frames, { w, h, joints = [11, 12, 23, 24, 25, 26, 
   if (w && h && inFrame / n < 0.9) issues.push('Part of your body left the frame. Step back so you stay fully in view.');
   if (view && viewOf && viewMatch / n < 0.7) issues.push(view === 'side' ? 'Turn side-on to the camera.' : 'Face the camera straight on.');
   const score = Math.round(100 * Math.min(1, frames.length / minFrames) * (visOk / n) * (w && h ? inFrame / n : 1) * (view && viewOf ? Math.max(0.3, viewMatch / n) : 1) * (tooSlow ? 0.6 : 1));
-  return { ok: issues.length === 0, score, issues, notes, fps: Math.round(fps) };
+  // good / fair / poor for this recording (14 Dec 2026 5/5 work (measurement)): js/measure-quality.js. The score above
+  // still decides "too low to show"; the label says whether a shown result is a trackable number or practice feedback.
+  const confidence = frames.length ? poseQuality(frames, { joints, kind: minFps >= 50 ? 'timing' : 'angle', fps }) : null;
+  return { ok: issues.length === 0, score, issues, notes, fps: Math.round(fps), confidence };
 }
 
 /** Linear regression y = a + b·x. Returns {a, b, r2}. */

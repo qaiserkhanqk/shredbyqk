@@ -180,7 +180,7 @@ function dashHTML(c) {
       <button class="cta" type="button" data-cprog="ath-${c.sport}-${c.role}-${phase}">Open my programme</button>
       <button class="ghost" type="button" data-cact="share">Share my profile with QK</button>
       ${p.done ? '<button class="ghost" type="button" data-cact="report">Print or save my report (PDF)</button>' : ''}</div>
-    <p class="muted small" style="margin:0">Guide bands are provisional ranges from published team-sport testing, not a validated norm, and are under review by QK. Camera readings are not yet checked against lab equipment. This is a performance screen. It doesn't diagnose injuries or medical conditions.</p>`;
+    <p class="muted small" style="margin:0">Guide bands are provisional ranges from published team-sport testing, not a population norm, and are under review by QK. Camera readings are not yet checked against lab equipment. This is a performance screen. It doesn't diagnose injuries or medical conditions.</p>`;
 }
 
 function limiterHTML(p, r) {
@@ -553,7 +553,7 @@ export function reportHTML(c = C(), now = Date.now()) {
     ${checks ? `<h4>Movement checks</h4><ul>${checks}</ul>` : ''}
     ${dj.length ? `<h4>${e(DJ_NAME)} (optional)</h4><ul>${dj.map(l => `<li>${e(l.text)}</li>`).join('')}</ul><p class="muted">Compared only with the athlete's own earlier screens and their other leg.</p>` : ''}
     <h4>Programme</h4><p>${focus ? `Each session opens with ${[focus.limiter && `work for the #1 limiter (${e(focus.limiter.name.toLowerCase())})`, focus.fixes?.length && `movement work for ${e(focus.fixes.map(x => x.title.toLowerCase()).join(' and '))}`].filter(Boolean).join(', then ')}.` : 'The sport programme runs without combine changes.'}</p>
-    <p class="muted">Guide bands are provisional ranges from published team-sport testing, not a validated norm. Camera readings are estimates and have not been checked against lab equipment. A performance screen, not a medical assessment.</p></div>`;
+    <p class="muted">Guide bands are provisional ranges from published team-sport testing, not a population norm. Camera readings are estimates and have not been checked against lab equipment. A performance screen, not a medical assessment.</p></div>`;
 }
 
 function printReport() {

@@ -28,6 +28,16 @@ export const RULES = Object.freeze([
     // lu_torso is the cue QK's camera coach gave in his Bulgarian split squats (its "possibly" line is core bracing).
     camera: { lu_torso: 'lunge', ht_arch: 'hipThrust', rdl_arch: 'rdl', pr_lean: 'press', pl_sag: 'plank', pu_sag: 'pushUp' },
     add: [x('deadBug', 2, '8/side'), x('birdDog', 2, '8/side'), x('yKneelingHipFlexor', 2, '30s/side'), x('plank', 2, '30s', 'accessory')],
+    // goesWith (14 Dec 2026, QK's push-ups: "connect it to an area, like the split squats"): one plain line on what the
+    // pattern often goes with. [J] coaching judgement; "often goes with", never a cause or a diagnosis.
+    goesWith: 'A lower back that arches or hips that drop often go with the trunk (core) not holding the body line when it tires.',
+    perSession: 2, perWeek: 3, retestWeeks: 3, areas: ['back'], rehab: ['Lower back'] },
+  // Hips held too high in a push-up or plank (QK's phone, 14 Dec 2026). The piked shape shortens the lever, so it is
+  // often how the body makes the hold easier when the trunk or shoulders tire. [J].
+  { id: 'bodyLine', priority: 3, label: 'your hips lifting high instead of one straight line from shoulders to heels', short: 'Hips too high',
+    camera: { pu_pike: 'pushUp', pl_pike: 'plank' },
+    add: [x('deadBug', 2, '8/side'), x('birdDog', 2, '8/side'), x('plank', 2, '20-30s, hips level with your shoulders', 'accessory'), x('inclinePushUp', 2, '8, one straight line', 'accessory')],
+    goesWith: 'Hips lifting high often goes with the trunk (core) or shoulders tiring: the higher shape makes the hold easier.',
     perSession: 2, perWeek: 3, retestWeeks: 3, areas: ['back'], rehab: ['Lower back'] },
   // Butt wink (QK, 2026-12-11): the lower back rounding at the bottom of a squat or in a hinge. Read from the iPhone's
   // 3D tracking only (js/exercises.js roundedBack needs ARKit's spine joint), so the web camera never fires it.

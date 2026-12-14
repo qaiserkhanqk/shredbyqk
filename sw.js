@@ -1,7 +1,7 @@
 // Offline support: the app shell and the default model are cached at install, so the app opens with no
 // signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
 // its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v254';
+const CACHE = 'shred-qk-v256';
 const SHELL = [
   './',
   'index.html',
@@ -20,6 +20,7 @@ const SHELL = [
   'js/coach-menus.js',
   'js/activity.js',
   'js/adapt.js',
+  'js/energy.js',
   'js/angles.js',
   'js/arlive.js',
   'js/tracker-table.js',
@@ -225,6 +226,14 @@ const SHELL = [
   'js/brain-rules.js',
   'js/brain-patterns.js',
   'js/brain-today.js',
+  'js/brain-outcomes.js',
+  'js/bodyload.js',
+  'js/bodyload-ui.js',
+  'js/mind-adapt.js',
+  'js/trainload.js',
+  'js/suppcheck-ui.js',
+  'js/beauty/focus.js',
+  'js/suppcheck.js',
   'js/brain-report.js',
   'js/brain-checkin.js',
   'js/brain-today-ui.js',
@@ -286,6 +295,7 @@ const SHELL = [
   'js/bloodread.js',
   'js/longevity.js',
   'js/measure.js',
+  'js/measure-quality.js',
   'js/memory.js',
   'js/menus.js',
   'js/mind.js',

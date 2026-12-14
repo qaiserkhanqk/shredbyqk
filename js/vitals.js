@@ -19,7 +19,7 @@ export function initVitals(c) {
   ctx = c; ctx.S.vitals ||= [];
   $('#vHr').onclick = async () => { const r = await measureCamera({ mode: 'hr' }); if (r) { save({ kind: 'hr', bpm: r.bpm, source: r.source || 'camera' }); renderVitals(); } };
   // When HRV couldn't be given (less than a minute of good signal), the heart rate from the same reading is kept.
-  const hrvRun = mode => async () => { const r = await measureCamera({ mode }); if (r?.hrOnly) { save({ kind: 'hr', bpm: r.bpm, source: 'camera' }); renderVitals(); } else if (r) { save({ kind: 'hrv', rmssd: r.rmssd, ln: r.ln, bpm: r.bpm, raw: r.raw, corrected: r.corrected || undefined, secs: r.secs || (mode === 'hrv2' ? 120 : 60) }); renderVitals(); } return r; };
+  const hrvRun = mode => async () => { const r = await measureCamera({ mode }); if (r?.hrOnly) { save({ kind: 'hr', bpm: r.bpm, source: 'camera' }); renderVitals(); } else if (r) { save({ kind: 'hrv', rmssd: r.rmssd, ln: r.ln, bpm: r.bpm, raw: r.raw, corrected: r.corrected || undefined, secs: r.secs || (mode === 'hrv2' ? 120 : 60), level: r.confidence?.level || undefined }); renderVitals(); } return r; };
   morningHrv = hrvRun('hrv');
   $('#vHrv').onclick = hrvRun('hrv');
   $('#vHrv2').onclick = hrvRun('hrv2');
@@ -319,6 +319,10 @@ function showResult(mode, r) {
     ? `HRV estimate (RMSSD), heart rate about ${r.bpm} bpm. RMSSD: how much the gap between heartbeats varies. Higher usually means better recovered. Compare with your own readings.${r.corrected ? ` Corrected using ${fit.n} chest-strap comparisons (camera read ${r.raw} ms).` : ''} Not a medical reading.`
     : 'Heart rate estimate from your fingertip, for your own tracking. Not a medical reading.';
   if (r.secs) $('#mWhat').textContent += ` Worked out from the first ${r.secs} seconds: your finger moved after that.`;
+  // 14 Dec 2026 5/5 work (measurement): say how much to trust this reading (good / fair / poor from hr.js hrvConfidence).
+  const lvl = hrv && r.confidence?.level;
+  // The body-pose practiceNote talks about filming the whole body, so the fingertip reading has its own wording.
+  if (lvl) $('#mWhat').textContent += ` Reading quality: ${lvl}.` + (lvl === 'good' ? '' : ` ${r.confidence.reasons.length ? r.confidence.reasons.join('; ').replace(/^./, c => c.toUpperCase()) + '. ' : ''}${lvl === 'poor' ? 'Use this as a rough guide only, not a number to track. Rest your hand on a table, keep your fingertip still over the lens and light, and try again.' : 'Treat this as a guide.'}`);
   const val = !!ctx.S.validation?.on && r.source !== 'taps';
   $('#mRef').hidden = !val; $('#mRefVal').value = '';
   $('#mRefLbl').textContent = hrv ? 'Chest strap HRV (RMSSD, ms) for the same minute' : 'Chest strap heart rate (bpm) right now';
@@ -338,7 +342,7 @@ function renderValidation() {
   const hr = pairsOf('hr'), hv = pairsOf('hrv'), fit = fitCorrection(hv);
   const hrErr = hr.length ? (hr.reduce((s, p) => s + Math.abs(p.cam - p.ref), 0) / hr.length).toFixed(1) : null;
   $('#valStats').innerHTML = `<span>Heart-rate comparisons</span><span class="num">${hr.length}${hrErr ? ` · off by ${hrErr} bpm on average` : ''}</span>
-    <span>HRV comparisons</span><span class="num">${hv.length}${fit.ok ? ` · off by ${fit.maeBefore} ms → ${fit.maeAfter} ms corrected` : ''}</span>`;
+    <span>HRV comparisons</span><span class="num">${hv.length}${fit.ok ? ` · off by ${fit.maeBefore} ms → ${fit.maeAfter} ms corrected (checked on readings left out of the fit)` : ''}</span>`;
   $('#valFixWrap').hidden = !fit.ok; $('#valFix').checked = !!v.useFix && fit.ok;
   $('#valNeed').textContent = fit.ok ? '' : `${fit.need} more HRV comparison${fit.need > 1 ? 's' : ''} before a correction can be worked out.`;
   $('#valExport').disabled = !v.pairs.length;

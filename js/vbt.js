@@ -15,15 +15,32 @@ import { linearFit } from './measure.js';
 // a lifter's own true-1RM velocity, once known, should replace these.
 export const MVT = { squat: 0.30, bench: 0.17, deadlift: 0.15, press: 0.20, row: 0.40, default: 0.25 };
 export const BAR_POINT = { squat: 'shoulder', default: 'wrist' };
+// What the speed was followed from (14 Dec 2026 5/5 work (measurement), audit B4 "bar speed is really wrist speed").
+// Only the plate (js/platetrack.js) follows the bar itself; a wrist or shoulder point moves with the body, not the bar,
+// so its speed is named for what it is and never feeds a 1-rep-max estimate as if it were bar speed.
+export const SPEED_SOURCE = {
+  plate: { label: 'Bar speed', note: 'followed from the plate' },
+  wrist: { label: 'Hand speed (estimate)', note: 'followed from your wrists, not the bar' },
+  shoulder: { label: 'Shoulder speed (estimate)', note: 'followed from your shoulders, not the bar' },
+  body: { label: 'Body-point speed (estimate)', note: 'followed from a point on your body, not the bar' },
+};
+/** The honest name for a speed from this source: "Bar speed" only when the plate was followed. */
+export const speedLabel = source => (SPEED_SOURCE[source] || SPEED_SOURCE.body).label;
+/** The source for a lift when no plate is tracked: shoulders for a back squat, wrists otherwise. */
+export const bodySource = lift => (BAR_POINT[lift] || BAR_POINT.default);
 
 export class BarTracker {
-  constructor({ minRomM = 0.12 } = {}) { this.samples = []; this.cut = 0; this.minRomM = minRomM; this.reps = []; }
-  reset() { this.samples = []; this.cut = 0; this.reps = []; }
+  constructor({ minRomM = 0.12 } = {}) { this.samples = []; this.cut = 0; this.minRomM = minRomM; this.reps = []; this.source = null; }
+  reset() { this.samples = []; this.cut = 0; this.reps = []; this.source = null; }
 
-  /** @param t ms  @param yPx bar point vertical pixel position  @param mPerPx scale */
-  push(t, yPx, mPerPx) {
+  /**
+   * @param t ms  @param yPx tracked point's vertical pixel position  @param mPerPx scale
+   * @param source 'plate' | 'wrist' | 'shoulder' (SPEED_SOURCE). Left out: 'body' (a body point, not the bar).
+   * A rep mixing sources is labelled by the least direct one.
+   */
+  push(t, yPx, mPerPx, source = 'body') {
     if (yPx == null || !mPerPx) return;
-    this.samples.push({ t, h: -yPx * mPerPx }); // height in metres, up = positive
+    this.samples.push({ t, h: -yPx * mPerPx, src: SPEED_SOURCE[source] ? source : 'body' }); // height in metres, up = positive
   }
 
   /**
@@ -59,7 +76,8 @@ export class BarTracker {
     const romM = raw[e0].h - raw[s0].h, dt = (raw[e0].t - raw[s0].t) / 1000;
     if (romM < this.minRomM || dt <= 0.05) return null;
     const peak = v[pk];
-    const rep = { mcv: romM / dt, peak, romM, conMs: Math.round(dt * 1000) };
+    const srcs = new Set(raw.slice(s0, e0 + 1).map(p => p.src || 'body')), source = srcs.size === 1 ? [...srcs][0] : 'body';
+    const rep = { mcv: romM / dt, peak, romM, conMs: Math.round(dt * 1000), source, label: speedLabel(source), barSpeed: source === 'plate' };
     this.reps.push(rep);
     return rep;
   }
@@ -87,6 +105,10 @@ function smoothSeries(s) {
  * @returns { e1rm, slope, intercept, r2, mvt, reliable } or null
  */
 export function estimate1RM(sets, lift = 'default') {
+  // A set saved with a body-point source (wrist, shoulder) measured the body, not the bar: no 1-rep max from it
+  // (14 Dec 2026 5/5 work (measurement); a 0.03 m/s bias moves a bench e1RM by about 4 kg, audit 3.1). Sets saved
+  // before sources were recorded have none and are used as before.
+  sets = sets.filter(s => s.source == null || s.source === 'plate');
   const loads = [...new Set(sets.map(s => s.loadKg))];
   if (loads.length < 2) return null;
   const best = loads.map(l => ({ l, v: Math.max(...sets.filter(s => s.loadKg === l).map(s => s.mcv)) }));
